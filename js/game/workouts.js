@@ -643,7 +643,8 @@ const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
 function instead(c, wk, rng, had) {
   const fits = /** @type {const} */ (['heavy', 'mate', 'late', 'kids', 'town']).flatMap((id) => {
     /** @type {Decision} */ const D = DECISIONS[id];
-    if (had(id) || !D.when(c, wk)) return [];
+    let ok = false; try { ok = !had(id) && D.when(c, wk); } catch { /* ignore */ }
+    if (!ok) return [];
     const who = D.who?.(c);
     return D.who && !who ? [] : [{ id, who, p: D.p }];
   });

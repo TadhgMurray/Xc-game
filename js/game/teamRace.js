@@ -76,6 +76,19 @@ function qualified(def, sheets, uid, { season, key, div, sex }) {
   if (wi < 0) return false;
   return !!at(sheets, sheetKey(stepOf(season, wi, 'xc', def), div))?.q[uid];
 }
+/**
+ * Known already that nobody on the team is in a division's championship at step g: the round before it was run and
+ * no one got through, or nobody was in that one either.
+ * @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @returns {boolean}
+ */
+export function nobodyIn(def, sheets, g, div) {
+  const dm = divMeet(def, g, div), key = dm && !dm.meet.track ? dm.meet.needs : null;
+  if (!dm || !key) return false;
+  const wi = teamSchedule(def, dm.pos.season, dm.sex).findIndex((e) => e.type === 'meet' && e.meet.key === key);
+  if (wi < 0) return false;
+  const before = stepOf(dm.pos.season, wi, 'xc', def), sh = at(sheets, sheetKey(before, div));
+  return sh ? !Object.values(sh.q).some(Boolean) : nobodyIn(def, sheets, before, div);
+}
 // The members in a division's cross country race at step g, as entries. A member who hasn't set
 // the week races as they last were; an old injury counts down. A redshirt runs open meets only,
 // unattached.
@@ -730,7 +743,7 @@ export function setWeek(c, g) {
  * @typedef {{races:RaceLine[], live:boolean}} TrackDiv
  * @typedef {XcDiv | TrackDiv} DivResult
  * @typedef {{g:number, part:TeamPart, week:number, name:string, course:string, champ:boolean, needs:string|null,
- *   divs:Partial<Record<string, DivResult>>}} MeetRow
+ *   divs:Partial<Record<string, DivResult>>, out:string[]}} MeetRow (out: the divisions nobody here got through to)
  */
 // The team's meets in a season, with each division's team result (cross country), or each
 // member's races (track: `races`, [{ uid, ev, place, time, of }]).
@@ -751,13 +764,13 @@ export function seasonResults(def, sheets, season) {
         if (!row) {
           row = {
             g, part, week: e.week, name: e.meet.name, course: e.meet.course, champ: !!e.meet.champ,
-            needs: e.meet.needs ?? null, divs: {},
+            needs: e.meet.needs ?? null, divs: {}, out: [],
           };
           out.push(row);
         }
         const res = part === 'xc'
           ? xcResult(at(sheets, sheetKey(g, div))) : trackResult(at(byStep, `${g}|${div}`) ?? []);
-        if (res) row.divs[div] = res;
+        if (res) row.divs[div] = res; else if (nobodyIn(def, sheets, g, div)) row.out.push(div);
       });
     }
   }

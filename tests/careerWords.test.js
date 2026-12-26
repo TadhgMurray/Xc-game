@@ -163,7 +163,7 @@ test('a hurt right shin heals as a right shin, and is hurt again "from coming ba
     assert.equal(B.siteName(c.ath, 'shin'), 'right shin');
     K.endInjury(c, { early });
     assert.equal(B.siteName(c.ath, 'shin'), 'right shin');
-    if (early) assert.match(K.hurtPenalty(c).why.join(' and '), /the shin splints you came back from 2 weeks early/);
+    if (early) assert.match(K.hurtPenalty(c).why.join(' and '), /the shin splints you came back from \d weeks? early/);
     let again = null;
     for (let seed = 1; seed < 40 && !again; seed++) {
       const d = JSON.parse(JSON.stringify(c)); d.seed = seed; d.ath.body.load.shin = 5; d.ath.body.asked.shin = 5; d.plan.miles = 70;

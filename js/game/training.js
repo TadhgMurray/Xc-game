@@ -532,6 +532,8 @@ export function rehabWeek(a, { tier, miles }) {
   return R.heal;
 }
 
+/** Shin splints have healed; the rest has. @param {string} type */
+export const has = (type) => (type === 'shin' ? 'have' : 'has');
 /** Weeks until you're back, at the pace of the rehab plan you picked (`plan`, to ask about another). @param {{ injury?: number, body?: Partial<Body> }} a @param {string} [plan] */
 export function weeksOut(a, plan) {
   const inj = a.body?.inj;

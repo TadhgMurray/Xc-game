@@ -354,10 +354,11 @@ export function injure(c, type, rng, o = {}) {
 }
 
 // The injury is over: healed, or you came back `early` weeks before it was.
-/** (`early` is the weeks left at full rest; `said`, the weeks your rehab plan still had) @param {Career} c @param {{quiet?:boolean, early?:number, said?:number}} [o] */
-export function endInjury(c, { quiet = false, early = 0, said = early } = {}) {
+/** @param {Career} c @param {{quiet?:boolean, early?:number}} [o] */
+export function endInjury(c, { quiet = false, early = 0 } = {}) {
   const a = c.ath, b = a.body, inj = b.inj;
   if (!inj) return;
+  const said = early && B.weeksOut(a); // (the weeks your rehab plan still had: `early` is them at full rest)
   const h = b.hist.find((x) => x.kind === 'injury' && x.id === inj.id);
   if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = said; }
   b.inj = null; a.injury = 0;
@@ -519,7 +520,7 @@ export function returnEarly(c) {
   const a = c.ath, b = bodyOf(a);
   if (!b.inj || !(a.injury > 0)) return 0;
   const early = a.injury;
-  endInjury(c, { early, said: B.weeksOut(a) });
+  endInjury(c, { early });
   saveCareer(c);
   return early;
 }
