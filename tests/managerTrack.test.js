@@ -360,3 +360,11 @@ test('manager: a meet where only the relay ran has the relay as its best result'
   const conf = d.history.find((h) => h.key === 'tconf');
   assert.ok(conf.relay?.key === '4x800' && conf.relay.place >= 1, `the league meet's 4×800: ${JSON.stringify(conf.relay)}`);
 });
+
+test('manager: the season review says where the team came at the meet its goal was about', async () => {
+  const { goalPlace } = await import('../js/ui/managerTrack.js');
+  const goal = { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
+  assert.equal(goalPlace({ goal, rows: [{ key: 'conf', teamPlace: 1 }, { key: 'state', teamPlace: 5 }] }), 'The team came 5th.');
+  assert.equal(goalPlace({ goal, rows: [{ key: 'state', teamPlace: null }] }), "The team didn't get there.");
+  assert.equal(goalPlace({ goal: { ...goal, key: 'conf' }, rows: [] }), "The team didn't score there.");
+});

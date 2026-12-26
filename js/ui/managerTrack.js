@@ -214,6 +214,16 @@ export function xcEndButtons(d) {
   const ind = TM.canStart(d, 'indoor');
   return `${ind ? `<button class="btn go" data-x="indoor" ${BIG}>Indoor season</button>` : ''}<button class="btn ${ind ? '' : 'go'}" data-x="outdoor" ${ind ? '' : BIG}>${ind ? 'Skip indoors' : 'Outdoor track season'}</button><button class="btn ghost" id="m-off">Skip track: graduation and recruiting</button><p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:14px">${ind ? 'Indoors first, then outdoors.' : esc(or(TM.noIndoorWhy(d), ''))} Seniors graduate after the track season.</p>`;
 }
+/** Where the team came at the meet the season's goal was about. @param {ReturnType<typeof D.seasonReview>} rev */
+export function goalPlace({ goal, rows }) {
+  const place = rows.find((h) => h.key === goal.key)?.teamPlace;
+  return place ? `The team came ${ordinal(place)}.` : `The team didn't ${goal.key === 'conf' ? 'score there' : 'get there'}.`;
+}
+/** The final ranking, as the hub has it. @param {ReturnType<typeof D.seasonReview>} rev @param {string} tier */
+const rankLine = ({ rank, srank }, tier) => {
+  const nat = rank ? `${ordinal(rank)} nationally` : 'unranked nationally';
+  return `Final ranking: ${tier === 'hs' ? `${ordinal(srank)} in the state, ` : ''}${nat}.`;
+};
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function xcEnd(app, d, flash, { offseason, start }) {
   const rev = D.seasonReview(d); TM.closePart(d); D.saveDynasty(d);
@@ -221,7 +231,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
-    head: `<p class="lead">${esc(d.team.name)} finished the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p>`,
+    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier)}</p>`,
     style: 'display:grid;gap:22px',
     body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
