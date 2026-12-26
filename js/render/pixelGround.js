@@ -56,58 +56,62 @@ export class PxBatch {
       r.length = 0;
     }
   }
-  /** draw, on a picture w by h art pixels: what lies off it left out, and a great many (a wide start's twenty thousand) put in
-   * one picture first, drawn once. The same pixels. @param {CanvasRenderingContext2D} ctx @param {number} a @param {number} w @param {number} h */
-  drawOn(ctx, a, w, h) {
-    w = Math.ceil(w); h = Math.ceil(h);
-    let n = 0, top = h, bot = 0;
-    for (const r of this.m.values()) {
-      let k = 0;
-      for (let i = 0; i < r.length; i += 4) {
-        const x = r[i], y = r[i + 1], x1 = x + r[i + 2], y1 = y + r[i + 3];
-        if (x1 <= 0 || y1 <= 0 || x >= w || y >= h) continue;
-        if (y < top) top = y;
-        if (y1 > bot) bot = y1;
-        if (k !== i) { r[k] = x; r[k + 1] = y; r[k + 2] = r[i + 2]; r[k + 3] = r[i + 3]; }
-        k += 4;
-      }
-      r.length = k; n += k / 4;
-    }
-    top = Math.max(0, top); bot = Math.min(h, bot);
-    if (n > MANY && ctx.globalAlpha === 1 && whole(ctx, a) && this.sheet(w, h, top, bot)) {
-      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(SHEET.c, 0, top, w, bot - top, 0, top / a, w / a, (bot - top) / a);
-      ctx.imageSmoothingEnabled = sm;
-      return;
-    }
-    this.draw(ctx, a);
+}
+
+/** every color a mark has had: its place in COLS, and there what it is in a picture's memory @type {Map<string, number>} */
+const COL = new Map(), /** @type {number[]} */ COLS = [], /** @type {string[]} */ NAMES = [];
+/**
+ * Marks put in one picture and drawn once: a wide start has twenty thousand pixels of them, and each a call of its own was
+ * most of the side view's ground. The same picture as a PxBatch's, whose colors lie over each other in the order they
+ * first came: a color's rank here, kept for each pixel put.
+ */
+class Stamps {
+  constructor() {
+    this.w = 0; this.h = 0; this.high = 0; this.top = 0; this.bot = 0; this.n = 0; this.off = /** @type {PxBatch | null} */ (null);
+    this.rank = new Uint16Array(64); this.d = new Uint32Array(0); this.z = new Uint16Array(0);
+    /** @type {HTMLCanvasElement | null} */ this.c = null; /** @type {CanvasRenderingContext2D | null} */ this.x = null; /** @type {ImageData | null} */ this.img = null;
   }
-  /** the marks on rows top to bot written into SHEET, and let go of; false (none let go of) if a color isn't plain
-   * @param {number} w @param {number} h @param {number} top @param {number} bot */
-  sheet(w, h, top, bot) {
-    for (const [col, r] of this.m) if (r.length && !/^#[0-9a-f]{6}$/i.test(col)) return false;
-    const T = SHEET;
-    if (!T.img || T.img.width !== w || T.img.height < h) {
-      T.c = document.createElement('canvas'); T.c.width = w; T.c.height = h;
-      T.x = /** @type {CanvasRenderingContext2D} */ (T.c.getContext('2d', { willReadFrequently: true }));
-      T.img = T.x.createImageData(w, h); T.d = new Uint32Array(T.img.data.buffer);
+  /** for a picture w by h art pixels, a of them to a unit of ctx's (where they don't lie on whole pixels: drawn one by one)
+   * @param {CanvasRenderingContext2D} ctx @param {number} a @param {number} w @param {number} h */
+  begin(ctx, a, w, h) {
+    this.off = ctx.globalAlpha === 1 && whole(ctx, a) ? null : new PxBatch();
+    w = Math.ceil(w); h = Math.ceil(h);
+    if (!this.off && (w !== this.w || h > this.h)) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      this.c = c; this.x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
+      this.img = this.x.createImageData(w, h); this.d = new Uint32Array(this.img.data.buffer); this.z = new Uint16Array(w * h);
+      this.w = w; this.h = h;
     }
-    const d = T.d; d.fill(0, top * w, bot * w);
-    for (const [col, r] of this.m) {
-      const c = parseInt(col.slice(1), 16), v = (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0;
-      for (let i = 0; i < r.length; i += 4) {
-        const x0 = Math.max(0, r[i]), x1 = Math.min(w, r[i] + r[i + 2]), y1 = Math.min(bot, r[i + 1] + r[i + 3]);
-        for (let y = Math.max(top, r[i + 1]); y < y1; y++) for (let x = x0, o = y * w + x0; x < x1; x++, o++) d[o] = v;
-      }
-      r.length = 0;
+    if (this.rank.length < COLS.length + 64) this.rank = new Uint16Array(COLS.length + 256);
+    this.rank.fill(0); this.n = 0; this.top = this.high = h; this.bot = 0;
+  }
+  /** a mark (shapeOf) at X, Y @param {number[]} M @param {number} X @param {number} Y */
+  put(M, X, Y) {
+    if (this.off) { for (let i = 0; i < M.length; i += 5) this.off.px(X + M[i + 1], Y + M[i + 2], NAMES[M[i]], M[i + 3], M[i + 4]); return; }
+    const { w, high, rank, d, z } = this;
+    for (let i = 0; i < M.length; i += 5) {
+      const k = M[i], R = rank[k] || (rank[k] = ++this.n);
+      const x0 = Math.max(0, X + M[i + 1]), x1 = Math.min(w, X + M[i + 1] + M[i + 3]), y0 = Math.max(0, Y + M[i + 2]), y1 = Math.min(high, Y + M[i + 2] + M[i + 4]);
+      if (x0 >= x1 || y0 >= y1) continue;
+      if (y0 < this.top) this.top = y0;
+      if (y1 > this.bot) this.bot = y1;
+      for (let y = y0; y < y1; y++) for (let x = x0, o = y * w + x0; x < x1; x++, o++) if (z[o] <= R) { z[o] = R; d[o] = COLS[k]; }
     }
-    T.x.putImageData(T.img, 0, 0, 0, top, w, bot - top);
-    return true;
+  }
+  /** @param {CanvasRenderingContext2D} ctx @param {number} a */
+  end(ctx, a) {
+    if (this.off) { this.off.draw(ctx, a); this.off = null; return; }
+    const { w, top, bot } = this, H = bot - top;
+    if (H <= 0) return;
+    const x = /** @type {CanvasRenderingContext2D} */ (this.x), sm = ctx.imageSmoothingEnabled;
+    x.putImageData(/** @type {ImageData} */ (this.img), 0, 0, 0, top, w, H);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(/** @type {HTMLCanvasElement} */ (this.c), 0, top, w, H, 0, top / a, w / a, H / a);
+    ctx.imageSmoothingEnabled = sm;
+    this.d.fill(0, top * w, bot * w); this.z.fill(0, top * w, bot * w);
   }
 }
-/** how many marks are quicker put in a picture first */ const MANY = 1000;
-/** that picture (one for the page) @type {{ c: HTMLCanvasElement, x: CanvasRenderingContext2D, img: ImageData | null, d: Uint32Array }} */
-const SHEET = { c: /** @type {any} */ (null), x: /** @type {any} */ (null), img: null, d: new Uint32Array(0) };
+/** the page's one */ const STAMPS = new Stamps();
 /** whether art pixels lie on whole pixels of ctx's canvas (its own numbers are half as fine) @param {CanvasRenderingContext2D} ctx @param {number} a */
 function whole(ctx, a) {
   const t = ctx.getTransform();
@@ -215,6 +219,21 @@ const DRAW = {
 };
 /** @param {PxBatch} B @param {Theme} th @param {Kind} kind @param {At} p */
 const mark = (B, th, kind, p) => DRAW[kind](B, kitOf(th), p);
+/** a mark's pixels from where it lies, for Stamps.put: color, x, y, width, height in fives @param {Theme} th @param {Kind} kind
+ * @param {{ u: number, v: number }} p @param {boolean} big */
+function shapeOf(th, kind, { u, v }, big) {
+  /** @type {number[]} */ const M = [];
+  const to = { px(/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ col, w = 1, h = 1) {
+    let k = COL.get(col);
+    if (k === undefined) {
+      const c = parseInt(col.slice(1), 16);
+      COL.set(col, (k = COLS.length)); NAMES.push(col); COLS.push((0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0);
+    }
+    M.push(k, x, y, w, h);
+  } };
+  mark(/** @type {PxBatch} */ (/** @type {unknown} */ (to)), th, kind, { X: 0, Y: 0, u, v, big });
+  return M;
+}
 
 /**
  * Patches: smooth noise over the ground (s along the course, l across it, in meters), so marks
@@ -295,17 +314,18 @@ function courseKind(r, s, l, g) {
 // --- the side view ------------------------------------------------------------------------
 /**
  * A place in the field where a mark may lie: its slot c (half meters across), the draw r it lies there by if under how
- * thick marks are (th, less far off and in snow), where it is, what it is, and its own two draws.
- * @typedef {{ c: number, r: number, s: number, ll: number, th: number, kind: Kind, u: number, v: number }} Place
+ * thick marks are (th, less far off and in snow), where it is, what it is, its own two draws, and its shapes (shapeOf).
+ * @typedef {{ c: number, r: number, s: number, ll: number, th: number, kind: Kind, u: number, v: number,
+ *   near?: number[], far?: number[] }} Place
  */
 /** @typedef {{ w: number, lo: number, hi: number, L: Place[] }} FieldMeter one meter's places, for slots lo to hi */
-/** each side view's meters worked out so far @type {WeakMap<object, { of: unknown, m: Map<number, FieldMeter> }>} */
+/** each side view's meters worked out so far @type {WeakMap<object, { of: unknown, th: unknown, m: Map<number, FieldMeter> }>} */
 const FIELD = new WeakMap();
 /** a view's meters, at most max of them (the oldest go first: those behind)
- * @template T @param {WeakMap<object, { of: unknown, m: Map<number, T> }>} all @param {SideScene} sc @param {number} max */
+ * @template T @param {WeakMap<object, { of: unknown, th: unknown, m: Map<number, T> }>} all @param {SideScene} sc @param {number} max */
 function keptMeters(all, sc, max) {
   let K = all.get(sc);
-  if (K?.of !== sc.track) all.set(sc, (K = { of: sc.track, m: new Map() }));
+  if (!K || K.of !== sc.track || K.th !== sc.theme) all.set(sc, (K = { of: sc.track, th: sc.theme, m: new Map() }));
   for (const k of K.m.keys()) { if (K.m.size <= max) break; K.m.delete(k); }
   return K.m;
 }
@@ -336,21 +356,25 @@ function fieldAt(sc, K, m, c0, c1) {
  * {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
 export function pxFieldSide(sc, ctx, s0, s1) {
-  const a = sc.dpr, top = sc.topDepth, B = new PxBatch(), snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
+  const a = sc.dpr, top = sc.topDepth, B = STAMPS, snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
   const K = keptMeters(FIELD, sc, Math.max(260, (s1 - s0) * 2));
+  B.begin(ctx, a, sc.W * a, sc.H * a);
   for (let m = Math.floor(s0); m < s1; m++) {
     const yTop = Math.min(sc.gy(m) - top * sc.dpm, sc.farTreeBase + 2) * a;
     const c0 = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2, { w, L } = fieldAt(sc, K, m, c0, Math.ceil(top * 2));
-    for (const { c, r, s, ll, th, kind, u, v } of L) {
+    for (const p of L) {
+      const { c, r, s, ll, th } = p;
       if (c < c0) continue;
       if (c >= top * 2) break;
       const l = c / 2, far = l > 0 ? clamp((l - w) / (top - w + 1), 0, 1) : 0;
       if (r > th * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
-      const p = { X: Math.round(sc.sx(s) * a), Y: Math.round(sc.ly(s, ll) * a), u, v, big: far < 0.45 };
-      if (p.Y >= yTop + 1) mark(B, sc.theme, kind, p);
+      const Y = Math.round(sc.ly(s, ll) * a);
+      if (Y < yTop + 1) continue;
+      if (far < 0.45) B.put((p.near ??= shapeOf(sc.theme, p.kind, p, true)), Math.round(sc.sx(s) * a), Y);
+      else B.put((p.far ??= shapeOf(sc.theme, p.kind, p, false)), Math.round(sc.sx(s) * a), Y);
     }
   }
-  B.drawOn(ctx, a, sc.W * a, sc.H * a);
+  B.end(ctx, a);
 }
 
 /**
@@ -359,9 +383,10 @@ export function pxFieldSide(sc, ctx, s0, s1) {
  * @param {SideScene} sc @param {CanvasRenderingContext2D} ctx @param {number} a0 @param {number} b0
  */
 export function pxCourseSide(sc, ctx, a0, b0) {
-  const tr = sc.track, st = sc.race.weather?.state(), B = new PxBatch(), still = sc.wet ? 0.4 : 0;
+  const tr = sc.track, st = sc.race.weather?.state(), B = STAMPS, still = sc.wet ? 0.4 : 0;
   const wet = clamp(tr.wet + (st ? st.rain * 0.6 : still), 0, 1), snow = st?.snow ?? 0, dpr = sc.dpr;
   const K = keptMeters(COURSE, sc, Math.max(130, (b0 - a0) * 2)), lie = 1 - snow * 0.6;
+  B.begin(ctx, dpr, sc.W * dpr, sc.H * dpr);
   for (let m = Math.floor(a0); m < b0; m++) {
     const sm = clamp(m, 0, tr.D), i = tr.idx(sm), w = tr.widthAt(sm), ln = lineAt(tr, m, w, i);
     const hw = Math.min(w * 0.5, 0.9 + w * 0.04);
@@ -375,27 +400,30 @@ export function pxCourseSide(sc, ctx, a0, b0) {
       g.mud = (g.onLine ? ln.mud : ln.firm) + wet * 0.3;
       // (what it is hangs on the ground's wet only in mud: else it's the same till the line moves on or off it)
       const muddy = g.t === 'mud' || (g.onLine && g.mud > 0.45), on = g.onLine ? 1 : 0;
-      if (muddy || p.on !== on) { p.kind = courseKind(p.k, p.s, p.l, g); p.on = muddy ? -1 : on; }
-      if (!p.kind) continue;
-      p.X = Math.round(sc.sx(p.s) * dpr); p.Y = Math.round(sc.ly(p.s, p.l) * dpr);
-      mark(B, sc.theme, p.kind, p);
+      if (muddy || p.on !== on) {
+        const kind = courseKind(p.k, p.s, p.l, g);
+        if (kind !== p.kind) { p.kind = kind; p.M = kind && shapeOf(sc.theme, kind, p, true); }
+        p.on = muddy ? -1 : on;
+      }
+      if (p.M) B.put(p.M, Math.round(sc.sx(p.s) * dpr), Math.round(sc.ly(p.s, p.l) * dpr));
     }
   }
-  B.drawOn(ctx, dpr, sc.W * dpr, sc.H * dpr);
+  B.end(ctx, dpr);
 }
 /**
  * A place on the course where a mark may lie: its draw r, under how thick marks are there (th, less in snow), where it is, the
- * draw its kind goes by (k), and the kind it was, on the running line or off it (on: 1 or 0; -1 to be asked again).
- * @typedef {At & { r: number, th: number, s: number, l: number, k: number, kind: Kind | null, on: number }} CoursePlace
+ * draw its kind goes by (k), its own two draws, and the kind it was and its shape (M), on the running line or off it (on: 1 or 0;
+ * -1 to be asked again).
+ * @typedef {{ r: number, th: number, s: number, l: number, k: number, u: number, v: number, kind: Kind | null, M: number[] | null, on: number }} CoursePlace
  */
-/** each side view's meters of course worked out so far @type {WeakMap<object, { of: unknown, m: Map<number, CoursePlace[]> }>} */
+/** each side view's meters of course worked out so far @type {WeakMap<object, { of: unknown, th: unknown, m: Map<number, CoursePlace[]> }>} */
 const COURSE = new WeakMap();
 /** the places of meter m, w wide, worked out once @param {number} m @param {number} w */
 function courseAt(m, w) {
   /** @type {CoursePlace[]} */ const L = [];
   for (let c = 0; c < w * 3; c++) {
     const key = m * 7919 + c, r = rnd(key, 1), l = (c + rnd(key, 3)) / 3, s = m + rnd(key, 2), th = 0.55 * thick(s, l);
-    if (r <= th) L.push({ r, th, s, l, k: rnd(key, 4), kind: null, on: -1, X: 0, Y: 0, u: rnd(key, 5), v: rnd(key, 6), big: true });
+    if (r <= th) L.push({ r, th, s, l, k: rnd(key, 4), u: rnd(key, 5), v: rnd(key, 6), kind: null, M: null, on: -1 });
   }
   return L;
 }
