@@ -265,7 +265,9 @@ export function riskLine(wr) {
 /** @param {Career} c */
 export function nextMeetLine(c) {
   const nx = c.sched.slice(c.wi + 1).find((x) => x.type === 'meet' && !K.meetSkipped(c, x)), m = K.meetOf(nx);
-  return nx && m ? `Next meet: ${m.name} at ${m.track ? T.venueName(m) : courseOf(m.course)?.name}, week ${nx.week}.` : 'No more meets.';
+  if (!nx || !m) return 'No more meets.';
+  const at = (m.track ? T.venueName(m) : courseOf(m.course)?.name) ?? '';
+  return `Next meet: ${m.name}${m.name.includes(at) ? '' : ` at ${at}`}, week ${nx.week}.`; // (not "Cinque Mulini at Cinque Mulini")
 }
 /**
  * What a week (or weeks) did: a week's report, or the sum of several.

@@ -170,3 +170,13 @@ test("a record that beats the holder's own says so, and the season page and the 
   for (const f of ['ui/careerTrack.js', 'ui/coach.js']) assert.doesNotMatch(read(f), /replace\(' m', ''\)/); // ("2 mile" read as "2ile")
   assert.match(read('ui/recruiting.js'), /visitsLeft > 0\) return 'Make your visits/);
 });
+
+test('the last indoor meet isn\'t the last track meet, and a meet named for its course says it once', async () => {
+  const { lastRace } = await import('../js/game/pastRunners.js'), { nextMeetLine } = await import('../js/ui/careerPanels.js');
+  const c = /** @type {any} */ ({ tier: 'pro', season: 9, last: 9, ath: { age: 30 }, part: 'track', track: { season: 'indoor' } }), meet = { key: 'iusa' };
+  assert.equal(lastRace(c, meet, false), 'Your last indoor meet');
+  c.track.season = 'outdoor'; assert.equal(lastRace(c, meet, false), 'Your last track meet');
+  const to = (/** @type {string} */ name, /** @type {string} */ course) => nextMeetLine(/** @type {any} */ ({ wi: 0, qual: {}, sched: [{ week: 1, type: 'train' }, { week: 2, type: 'meet', meet: { name, course } }] }));
+  assert.equal(to('Cinque Mulini', 'cinque'), 'Next meet: Cinque Mulini, week 2.');
+  assert.match(to('National trials', 'franklin'), /^Next meet: National trials at Franklin Park, week 2\.$/);
+});
