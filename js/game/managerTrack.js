@@ -707,15 +707,16 @@ function pickRivals(d, mine) {
   take([...all].sort((a, b) => b.s - a.s).slice(0, 15), 'national');
   return out;
 }
-export const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival',
-  national: 'National rival' };
+const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival', national: 'National rival' };
+/** What a rival is: a college's second is from its region, not its state. @param {Dynasty} d @param {string} [k] @returns {string | undefined} */
+export const rivalKind = (d, k = '') => (k === 'region' && d.tier === 'college' ? 'Regional rival' : /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[k]);
 /** @param {Dynasty} d @param {string} id @param {boolean} won @param {string} meet @param {Line[]} lines */
 function h2hAdd(d, id, won, meet, lines) {
   const h = (d.h2h[id] ??= { w: 0, l: 0 });
   if (won) h.w++; else h.l++;
   h.last = { s: d.season, meet, won };
   const rv = d.rivals.find((x) => x.id === id);
-  const kind = /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[rv?.kind ?? ''];
+  const kind = rivalKind(d, rv?.kind);
   if (!kind) return;
   const vs = `${rivalName(d, id)} (${kind.toLowerCase()})`;
   lines.push({ t: `${won ? 'Ahead of' : 'Behind'} ${vs}. ${h.w}–${h.l} against them now.`, k: won ? 'good' : '' });

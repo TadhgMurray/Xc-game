@@ -34,7 +34,6 @@ const { ovr, fullName, shortName } = D;
 const EV = /** @type {Record<string, { short: string } | undefined>} */ (EVENTS);
 const WHY = /** @type {Record<string, string | undefined>} */ (TM.WHY);
 const PART_NAME = /** @type {Record<string, string | undefined>} */ (TM.PART_NAME);
-const RIVAL_KIND = /** @type {Record<string, string | undefined>} */ (TM.RIVAL_KIND);
 const evShort = (/** @type {number | string | undefined} */ ev) => EV[String(ev)]?.short ?? eventName(String(ev));
 const raceLabel = (/** @type {Race} */ r) => (r.relay !== undefined ? CR.relayName(r.relay) : eventName(r.ev));
 const who = (/** @type {Dynasty} */ d, /** @type {string} */ id) => D.byId(d, id) ?? { first: '?', last: '' };
@@ -261,7 +260,7 @@ export function rivalsPanel(d) {
   const row = (/** @type {{ id: string, kind: string }} */ r) => {
     const h = h2h[r.id] ?? { w: 0, l: 0 }, t = /** @type {{ colors?: string[] }} */ (D.teamName(d, r.id));
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
-    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(RIVAL_KIND[r.kind] ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
+    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
   return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
