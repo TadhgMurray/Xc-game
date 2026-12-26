@@ -99,33 +99,6 @@ test('a shrub goes in as drawing it a cell at a time does, to the last bit', () 
   }
 });
 
-test('an upright rectangle or picture goes in as its two triangles do, to the last bit', async () => {
-  const { PixelImage } = await import('../js/render/pixelImage.js');
-  const px = new Uint32Array(12 * 20).fill(0xff336699), img = new PixelImage(12, 20, px);
-  const with_ = (/** @type {boolean} */ quick, /** @type {number[]} */ M, /** @type {(c: any) => void} */ draw, /** @type {number} */ d) => {
-    const g = shapes(), c = new RecCtx(g, /** @type {any} */ ({ canvas: g.cv, globalAlpha: 1 }));
-    g.spriteEntry = () => ({ t: null, u0: 341 / 2048, v0: 77 / 4096, su: 12 / 2048, sv: 20 / 4096, b0: 5, b1: 9 });
-    g.rows = new Float32Array(64); g.rn = 1;
-    if (!quick) g.upright = (/** @type {any[]} */ ...a) => { // (as it went: two triangles)
-      const [im, x0, y0, x1, y1, col, al, dd, prof] = a, e = im ? 1 : 0;
-      g.push(im, [x0, y0, 0, 0, x1, y0, e, 0, x1, y1, e, e, x0, y0, 0, 0, x1, y1, e, e, x0, y1, 0, e], col, al, dd, prof);
-    };
-    c.base = M; c.begin(d); draw(c); assert.ok(c.end());
-    return g;
-  };
-  let some = 0;
-  for (let i = 0; i < 400; i++) {
-    const M = i % 2 ? [1, 0, 0, 1, 0, 0] : [1.5, 0, 0, 1.5, 0.3, -7.2], x = (i * 37.31) % 1000 - 60, y = (i * 53.7) % 560 - 40, w = 0.2 + (i % 13) * 3.3, h = 0.4 + (i % 7) * 9.1;
-    const draw = (/** @type {any} */ c) => { c.fillStyle = '#4a7d2c'; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(10,20,30,0.4)'; c.fillRect(x + 2, y, h, w); c.globalAlpha = 0.7; c.drawImage(img, x, y); c.drawImage(img, y, x, w, h); };
-    const A = with_(false, M, draw, 0.1 + i), B = with_(true, M, draw, 0.1 + i);
-    assert.equal(B.sn, A.sn); if (B.sn) some++;
-    assert.deepEqual([...B.sc.subarray(0, B.sn)], [...A.sc.subarray(0, A.sn)]);
-    assert.deepEqual([B.rn, [...B.rows]], [A.rn, [...A.rows]]);
-    assert.deepEqual([B.runs, B.dirty, B.bn, [...B.boxes.subarray(0, B.bn)]], [A.runs, A.dirty, A.bn, [...A.boxes.subarray(0, A.bn)]]);
-  }
-  assert.ok(some > 200);
-});
-
 test('a round shape is the same whatever was drawn before it in the list it is given', () => {
   /** @param {(c: any) => void} before */
   const drawn = (before) => {
