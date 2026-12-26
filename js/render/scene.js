@@ -83,6 +83,8 @@ function lyingOf(race) {
   const odds = c.theme.dry ? 0.15 : 0.5, deep = c.theme.dry ? 0.25 : 0.45;
   return wet || u(17) < odds ? 0.3 + u(29) * deep : 0;
 }
+/** what each team wears @param {SceneRace} race */
+const kitsOf = (race) => Object.values(race.teams).map(kitFor);
 /** a gray sky in it, or none said (quantizer) @param {SceneRace} race */
 function grayOf({ weather: wx }) { return wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
@@ -244,6 +246,7 @@ export class Scene {
     // water lying in the hollows from earlier in the week: on some race days, rain today or not
     // (never in a dry country); deeper on a wet day. Seeded by the race, so it holds all race.
     this.lying = lyingOf(race);
+    /** how wet its course is at the gun, as its mesh is made */ this.wetAt0 = race.track.wet;
     this.hays = this.track.features.filter((f) => f.type === 'hay');
     this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player ?? race.runners[0]).s;
@@ -258,10 +261,15 @@ export class Scene {
   /** Whether a race looks as this one's does, all but its runners: the same course, distance, sky, water lying on it and
    * teams' tents, in the style drawn in now (a view made for one will do for the other: ui/aheadView.js). @param {SceneRace} race */
   looksLike(race) {
-    const was = this.race, T = was.track, t = race.track, kits = (/** @type {SceneRace} */ r) => Object.values(r.teams).map(kitFor);
+    const was = this.race;
+    return this.sameLand(race) && lyingOf(race) === this.lying && race.track.wet === this.wetAt0 && grayOf(race) === grayOf(was) && same(kitsOf(was), kitsOf(race));
+  }
+  /** whether it is run over the same land, all but its teams, its sky and the water lying there the same @param {SceneRace} race */
+  sameLand(race) {
+    const was = this.race, T = was.track, t = race.track;
     return race.course === was.course && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
       same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
-      lyingOf(race) === this.lying && !race.weather === !was.weather && grayOf(race) === grayOf(was) && same(kits(was), kits(race)) && this.style === styleFrom(store.get('harrier.gfx'));
+      !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && this.style === styleFrom(store.get('harrier.gfx'));
   }
   /** another race that looks the same (looksLike) in the place of this one @param {SceneRace} race */
   swapRace(race) {
@@ -284,9 +292,11 @@ export class Scene {
     this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
     this.out.clearRect(0, 0, this.cv.width, this.cv.height);
   }
-  /** Another race on the same land, looking the same (looksLike), after the one before it: all as it was before that. @param {SceneRace} race */
+  /** Another race on the same land (sameLand), after the one before it: all as it was before that, and what it has otherwise made again. @param {SceneRace} race */
   again(race) {
+    const was = this.race, teams = !same(kitsOf(was), kitsOf(race)), lying = lyingOf(race), water = lying !== this.lying || race.track.wet !== this.wetAt0;
     this.swapRace(race);
+    this.lying = lying; this.wetAt0 = race.track.wet;
     this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0;
     this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
@@ -294,9 +304,9 @@ export class Scene {
     // (the people's pictures made afresh, and the colors kept for them: left from the race before, more of the land's shades
     // were left as they are than in a race of its own)
     if (this.art) this.pp = new PixelPeople(this);
-    this.quant?.forget(); this.gq?.forget();
+    if (grayOf(race) !== grayOf(was)) this.newPalette(); else { this.quant?.forget(); this.gq?.forget(); }
     this.fallSky();
-    this.chase?.again();
+    this.chase?.again(teams, water);
   }
 
   // put the side view's camera straight on the runner it follows, as if it had been there all
@@ -384,12 +394,7 @@ export class Scene {
     this.sideAfresh();
     this.treeKinds = treeKindsOf(theme);
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
-    if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
-    if (!this.gq && this.quant && gpuQuantOk()) {
-      const sh = this.opts.shared, q = this.quant;
-      try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
-      catch { this.gq = null; }
-    }
+    if (sameQ) this.gpuPalette(); else this.newPalette();
     this.treeMaps = new Set(); this.treePx = 0; this.gk = null;
     // vignette + grain
     const v = document.createElement('canvas'); v.width = Math.round(W * dpr / 2); v.height = Math.round(H * dpr / 2);
@@ -406,6 +411,18 @@ export class Scene {
     gc.putImageData(id, 0, 0);
     this.grain = this.ctx.createPattern(gr, 'repeat');
     this.fallSky();
+  }
+  /** the race's palette, and the pass on the GPU that puts it on */
+  newPalette() {
+    this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = this.course;
+    this.gpuPalette();
+  }
+  gpuPalette() {
+    if (!this.gq && this.quant && gpuQuantOk()) {
+      const sh = this.opts.shared, q = this.quant;
+      try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
+      catch { this.gq = null; }
+    }
   }
   /** the side view's layers, and how far making either view ready in the background has got, as before a race */
   sideAfresh() {

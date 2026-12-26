@@ -150,11 +150,11 @@ export function dropRested() {
   resting = null;
   if (r) { clearInterval(r.timer); r.scene.dispose(); }
 }
-/** it, for a race that looks the same; for another it is let go of @param {Race} race */
+/** it, for a race over the same land; for another it is let go of @param {Race} race */
 function takeRested(race) {
   const r = resting;
   if (!r) return null;
-  if (!r.scene.looksLike(race)) { dropRested(); return null; }
+  if (!r.scene.sameLand(race)) { dropRested(); return null; }
   resting = null; clearInterval(r.timer);
   const { cv } = r.scene;
   sized(cv, window.innerWidth, window.innerHeight);

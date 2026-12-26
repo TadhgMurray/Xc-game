@@ -24,7 +24,7 @@ function sceneOf(race) {
   const s = Object.create(Scene.prototype);
   s.useStyle.call(Object.assign(s, { cv: { style: {} } }), null);
   s.race = race; s.track = race.track; s.course = race.course; s.theme = race.course.theme;
-  s.lying = Scene.lyingOf(race);
+  s.lying = Scene.lyingOf(race); s.wetAt0 = race.track.wet;
   let again = 0;
   s.chase = { forRunners() { again++; } };
   return { s, again: () => again };
@@ -43,6 +43,14 @@ const lying = new Set(Array.from({ length: 12 }, (_, k) => Scene.lyingOf(raceOf(
 ok(lying.size > 1, 'water lies there on some days');
 const wet = Array.from({ length: 12 }, (_, k) => raceOf({ seed: k + 1 })).find((r) => Scene.lyingOf(r) !== s.lying);
 ok(wet && !s.looksLike(wet), 'nor a day with other water lying');
+// (after a race the scene does for more than that: Scene.again makes the tents and the water again)
+ok(s.sameLand(wet) && s.sameLand(raceOf({ field: 6 })), 'the same land whoever runs, and wet or dry');
+ok(!s.sameLand(raceOf({ course: 'mtsac' })) && !s.sameLand(raceOf({ D: 4000 })), 'but not another course or distance');
+ok(!s.sameLand(raceOf({ teams: 24 })), 'nor a start wide enough for many more');
+{
+  const damp = raceOf(); damp.track.wet = s.wetAt0 + 0.3;
+  ok(!s.looksLike(damp) && s.sameLand(damp), 'a course wet at the gun: the same land, looking another way');
+}
 
 // where a course goes, made a piece at a time, is what is made at once, and is kept
 for (const [id, D] of /** @type {[string, number][]} */ ([['holmdel', 5000], ['mtsac', 8000]])) {

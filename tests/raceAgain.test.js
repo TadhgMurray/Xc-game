@@ -40,3 +40,15 @@ test('the pass without a GPU too', () => {
   assert.deepEqual(q.apply(px()).data, fresh);
   assert.notEqual(q.era, era, 'the sky\'s colors are to be kept again');
 });
+test('the tents stand where they stood, whoever\'s they are', async () => {
+  const { raceDayLayout, ChaseScenery } = await import('../js/render/chaseScenery.js');
+  const n = 600, at = (/** @type {(i: number) => number} */ f) => Float64Array.from({ length: n }, (_, i) => f(i));
+  const g = { X: at((i) => i * 3), Y: at(() => 0), TX: at(() => 1), TY: at(() => 0), hw: at(() => 4), lap: n, finish: 500, start: 100, seed: 7, usa: true, clear: () => true };
+  const teams = (/** @type {number} */ k, /** @type {string} */ p) => Array.from({ length: k }, (_, i) => ({ id: p + i }));
+  const A = raceDayLayout({ ...g, teams: teams(8, 'a') }), B = raceDayLayout({ ...g, teams: teams(5, 'b') });
+  assert.ok(A.filter((t) => t.kind === 'tent').length > 20);
+  const v = Object.create(ChaseScenery.prototype);
+  v.things = A; v.sc = { race: { teams: Object.fromEntries(teams(5, 'b').map((t) => [t.id, t])) } };
+  v.newTeams();
+  assert.deepEqual(A, B);
+});

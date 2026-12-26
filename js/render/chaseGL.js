@@ -417,10 +417,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[],
- * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
- * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn */
+ * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn; of: what it is, of those another
+ * race may have made again (redo), and vb, eb: its corners and indices */
 
 /** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
@@ -478,6 +479,7 @@ export class GroundGL {
     /** @type {Mesh[]} */ this.meshes = [];
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
+    /** the ground's own textures (buildSteps) @type {Record<string, WebGLTexture>} */ this.tex = {};
     this.land = landOf(v);
     /** @type {Generator<unknown, void> | null} the meshes still being made */
     this.pend = this.buildSteps();
@@ -492,14 +494,14 @@ export class GroundGL {
     if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
   }
   /** the rest of the meshes, at once */
-  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.spritesOr(); } }
+  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost && !this.own) this.spritesOr(); } }
   /** a few milliseconds more of them: true once they're all made (none more this call once they wait on the worker)
    * @param {number} [ms] */
   more(ms = 8) {
     const t0 = performance.now();
     while (this.pend && performance.now() - t0 < ms) {
       const r = this.pend.next();
-      if (r.done) { this.pend = null; if (!this.lost) this.spritesOr(); } else if (r.value === WAIT) break;
+      if (r.done) { this.pend = null; if (!this.lost && !this.own) this.spritesOr(); } else if (r.value === WAIT) break;
     }
     return !this.pend;
   }
@@ -742,9 +744,11 @@ export class GroundGL {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   /** the last race's sprites let go of, the atlas empty as before a race (ChaseView.again): the same sprite somewhere else on it
-   * than in a race of its own came out a pixel different at an edge */
-  again() {
+   * than in a race of its own came out a pixel different at an edge. And what is to be made again, begun (redo: more goes on with it).
+   * @param {boolean} course @param {boolean} built */
+  again(course, built) {
     if (this.lost || !this.own) return;
+    if (course || built) this.pend = this.redo(course, built);
     for (const e of this.own.keys()) { if (e.t) this.gl.deleteTexture(e.t); e.live = false; e.t = null; }
     this.own.clear(); this.spx = 0;
     this.dropShelves(this.shelves.length);
@@ -1285,7 +1289,7 @@ export class GroundGL {
    */
   *meshOf(V, r, tex, bias, vb = null) {
     const o = yield* this.vaoOf(V, r.I, vb);
-    return { vao: o.vao, n: r.I.length, tex, bias, parts: r.P, keys: r.K, use: r.use, vb: o.vb };
+    return { vao: o.vao, n: r.I.length, tex, bias, parts: r.P, keys: r.K, use: r.use, vb: o.vb, eb: o.eb };
   }
 
   /**
@@ -1398,7 +1402,7 @@ export class GroundGL {
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
-    /** @type {Record<string, WebGLTexture>} */ const tex = {};
+    const { tex } = this;
     for (const [k, c] of Object.entries(T)) { tex[k] = this.texture(c); yield; }
     this.photo = yield* this.photoOf(photoJ);
     yield;
@@ -1414,7 +1418,7 @@ export class GroundGL {
     // field around it, a pale band with hard edges)
     const lay = [tex.verge, tex.dirt, tex.mud, tex.grit], under = yield* this.layMesh(false, lay);
     if (under) this.meshes.push(under);
-    this.meshes.push(yield* this.courseMesh(lay));
+    this.meshes.push({ ...yield* this.courseMesh(lay), of: 'course' });
     const over = yield* this.layMesh(true, lay);
     if (over) this.meshes.push(over);
     for (const o of tracksOf(v)) this.meshes.push(yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit])); // (over the course, which ends at its edge)
@@ -1461,6 +1465,25 @@ export class GroundGL {
     this.hide = hide;
   }
 
+  /**
+   * What another race over the land has otherwise made again, in the place of what was there: the course (the water lying on it), and
+   * what stands by it (the teams' tents). @param {boolean} course @param {boolean} built @returns {Generator<unknown, void>}
+   */
+  *redo(course, built) {
+    const { tex } = this, was = this.meshes, /** @type {Mesh[]} */ made = [];
+    this.meshes = made;
+    try {
+      if (course) made.push({ ...yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]), of: 'course' });
+      if (built) yield* this.structMesh(tex.grit);
+    } finally { this.meshes = was; }
+    const gl = this.gl;
+    this.meshes = was.map((m) => {
+      const n = m.of && made.find((o) => o.of === m.of);
+      if (!n) return m;
+      gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb ?? null); gl.deleteBuffer(m.eb ?? null);
+      return n;
+    });
+  }
   /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
    * ground's, where they overlap, which is drawn in front of it) @returns {Generator<unknown, void>} */
   *gridLevels() {
@@ -2067,7 +2090,7 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600 });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
   }
