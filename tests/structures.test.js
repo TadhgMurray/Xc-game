@@ -135,3 +135,17 @@ test('the Great Park balloon is one ball standing on its landing, not drawn flat
   const z = B[0].faces.flatMap((/** @type {any} */ f) => f.p.map((/** @type {number[]} */ p) => p[2])), f = B[0].foot[0], x = f.reduce((/** @type {number} */ a, /** @type {number[]} */ p) => a + p[0] / f.length, 0), y = f.reduce((/** @type {number} */ a, /** @type {number[]} */ p) => a + p[1] / f.length, 0);
   assert.ok(Math.abs(Math.max(...z) - landOf(v)(x, y) - 35.8) < 1, 'its height (118 feet)');
 });
+
+test('no grass tufts on the mapped roads beside a course', async () => {
+  const { OPEN, viewOf } = await import('../tools/structures.mjs'), { onRoad } = await import('../js/render/xcTracks.js');
+  const road = { roads: [['s', 7, 0, 0, 0, 100, 0], ['s', 7, 2, 0, 50, 100, 50]] };
+  assert.ok(onRoad(road, 50, 3) && onRoad(road, 50, -4.2) && !onRoad(road, 50, 5) && !onRoad(road, 50, 50), 'its asphalt and shoulders, and not under a bridge');
+  const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'montauban')), { teams: 8 }));
+  let by = 0, on = 0;
+  for (let m = 700; m < 900; m++) {
+    const T = v.scn.tuftRow(m, 'grass');
+    for (let o = 0; o < T.n * 15; o += 15) if (Math.abs(T.V[o + 12]) > v.hw(m)) { by++; if (onRoad(v, T.V[o + 2], T.V[o + 3])) on++; }
+  }
+  assert.ok(by > 500, `only ${by} tufts beside the course`);
+  assert.equal(on, 0, `${on} tufts on the road beside the course`);
+});

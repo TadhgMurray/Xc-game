@@ -198,6 +198,38 @@ function squaresOf(v) {
 /** whether a point is on a venue's other ground, or within m of it (a meter at the most)
  * @param {View} v @param {number} x @param {number} y @param {number} [m] */
 export const onGround = (v, x, y, m = 0) => squaresOf(v).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some((q) => inFour(q, x, y, m)) ?? false;
+/** the pieces of the mapped roads (x0, y0, x1, y1, half as wide, its shoulders too) by the same squares @type {WeakMap<any[][], Map<number, number[][]>>} */
+const ROADS = new WeakMap();
+/** the squares a piece of road is on: a square's length of it at a time (a long one's box would be most of the map) @param {number[]} piece @returns {Set<number>} */
+function squaresAlong([x0, y0, x1, y1, h]) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / SQ) || 1, on = new Set();
+  const lo = (/** @type {number} */ a, /** @type {number} */ d) => Math.floor((a + Math.min(0, d) - h) / SQ), hi = (/** @type {number} */ a, /** @type {number} */ d) => Math.floor((a + Math.max(0, d) + h) / SQ);
+  const dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x0 + dx * i, b = y0 + dy * i;
+    for (let x = lo(a, dx); x <= hi(a, dx); x++) for (let y = lo(b, dy); y <= hi(b, dy); y++) on.add(sq(x, y));
+  }
+  return on;
+}
+/** @param {any[][]} roads [kind, how wide, bits (2: a bridge), x, y, ...] */
+function roadSquares(roads) {
+  const got = ROADS.get(roads);
+  if (got) return got;
+  /** @type {Map<number, number[][]>} */ const M = new Map();
+  for (const r of roads) if (!(r[2] & 2)) for (let k = 3; k + 3 < r.length; k += 2) { // (the grass grows under a bridge)
+    const piece = [...r.slice(k, k + 4), r[1] / 2 + 0.8];
+    for (const q of squaresAlong(piece)) M.set(q, [...M.get(q) ?? [], piece]);
+  }
+  ROADS.set(roads, M);
+  return M;
+}
+/** whether a point is on one of the mapped roads around the course, as they are drawn @param {{ roads?: any[][] }} v @param {number} x @param {number} y */
+export function onRoad(v, x, y) {
+  return !!v.roads?.length && !!roadSquares(v.roads).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some(([x0, y0, x1, y1, h]) => {
+    const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x0 + dx * t - x, y0 + dy * t - y) < h;
+  });
+}
 /** whether something r meters around standing at a point would be on a venue's other ground or its track (paved.js): a tent, a
  * bus, a fan @param {View} v @param {number} x @param {number} y @param {number} r */
 export function standsOn(v, x, y, r) {
