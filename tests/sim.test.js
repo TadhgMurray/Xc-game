@@ -287,6 +287,8 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// the injury risk on a coach's page, against how many are hurt
+await import('./coachRisk.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)

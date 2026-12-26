@@ -230,7 +230,10 @@ export function onClick(app, ctx, b, done, { save }) {
   const p = ctx.plan, d = b.dataset, fin = () => { save(); done(); };
   if (W.isSlot(d.trSlot)) { swapSheet(app, ctx, d.trSlot, fin); return true; }
   if (d.tr === 'target') { targetPicker(app, ctx.owner, () => { if (ctx.auto) ctx.setAuto(true); fin(); }); return true; }
-  if (d.trPreset) { p.focus = d.trPreset; p.swaps = {}; ctx.setAuto(false); } else if (d.trChoose) { if (ctx.career) W.choose(ctx.career, d.trChoose); }
+  if (d.trPreset) {
+    // (the one the coach picked: the plan stays the coach's)
+    if (!ctx.auto || p.focus !== d.trPreset) { p.focus = d.trPreset; p.swaps = {}; ctx.setAuto(false); }
+  } else if (d.trChoose) { if (ctx.career) W.choose(ctx.career, d.trChoose); }
   else if (d.trWarm) W.ensureWk(ctx.owner).warm = d.trWarm;
   else if (d.tr === 'auto') ctx.setAuto(!ctx.auto);
   else return false;
