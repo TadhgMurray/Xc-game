@@ -830,6 +830,12 @@ function qualify(c, meet, q, cur) {
   c.qual[meet.key] = any;
   return lines;
 }
+/** Does a place and time at a meet get anyone to the next one? @param {TrackMeet} meet @param {import('../sim/types.js').DivKey} div @param {number} ev @param {{ place: number, time: number }} d */
+export function getsThrough(meet, div, ev, d) {
+  /** @type {Partial<Record<string, Partial<Record<string, Partial<Record<number, number>>>>>>} */
+  const all = meet.indoor ? I.INDOOR_STANDARDS : STANDARDS, q = meet.qualify;
+  return !!q && !!qualifiedBy(d, q, ev, all[q.std ?? '']?.[div]?.[ev]);
+}
 /** @param {{ place?: number | null, time?: number | null } | undefined} d @param {Qualify} q @param {number} ev @param {number | undefined} std @returns {'place' | 'time' | null} */
 export function qualifiedBy(d, q, ev, std) {
   const top = (typeof q.top === 'object' ? q.top[ev] : q.top) ?? 3;
