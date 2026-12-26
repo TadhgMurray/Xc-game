@@ -3,7 +3,7 @@
 
 import { esc, clamp, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
-import { raceDistance, eventName, xcDist, courseFor } from '../data/courses.js';
+import { meetDistance, eventName, xcDist, courseFor } from '../data/courses.js';
 import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, worstNiggle, injuryFor, injuryName, injuryChances } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
@@ -67,7 +67,7 @@ export const meter = (label, v, max = 1, warn = false, txt) => `<div class="mete
 /** the race distance at a meet: your next event on the track (a relay's key, for a relay) @param {Career} c @param {Meet} meet @returns {number | string} */
 export function meetDist(c, meet) {
   if (meet.track) return T.nextEvent(c, meet) ?? T.seasonEvents(c)[0];
-  return meet.champDist && c.sex === 'M' ? 10000 : raceDistance(courseFor(meet.course), K.divFor(c.tier, c.sex));
+  return meetDistance(meet, courseFor(meet.course), K.divFor(c.tier, c.sex), c.sex);
 }
 /** @param {Career} c */
 function nextDist(c) {
