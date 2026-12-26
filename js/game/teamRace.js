@@ -5,7 +5,7 @@
 import { RNG, hashStr, ordinal, fmtTime } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { courseFor, raceDistance } from '../data/courses.js';
+import { courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
@@ -222,7 +222,7 @@ export function teamSetup(def, inp) {
   const nTeams = Math.max(1, (meet.nTeams ?? 0) - nInc);
   const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, from: meet.from, exclude, ...opts });
   return { pos, meet, teamId: team.id, cfg: {
-    course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
+    course, divKey: div, distance: meetDistance(meet, course, div, sex),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
       meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet)),

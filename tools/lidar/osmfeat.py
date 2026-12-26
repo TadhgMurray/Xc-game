@@ -90,7 +90,9 @@ def clear_runs(pts, gap):
         if not ok[k] and cur: runs.append(cur); cur = []
     if cur: runs.append(cur)
     # a stretch shorter than 6 m is a stub by the course: dropped
-    return [r for r in runs if len(r) > 1 and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) > 6]
+    # (and one the photo shows isn't there, by a point listed in water.json under 'noroad')
+    gone = lambda r: any(math.hypot(x - p[0], y - p[1]) < 5 for x, y in SEEN.get('noroad', []) for p in r)
+    return [r for r in runs if len(r) > 1 and not gone(r) and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) > 6]
 
 
 # lanes and widths (m) by kind; a motorway's carriageway with its shoulders

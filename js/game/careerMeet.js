@@ -3,7 +3,7 @@
 
 import { RNG, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
-import { courseById, courseFor, raceDistance } from '../data/courses.js';
+import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
@@ -171,7 +171,7 @@ export function buildMeet(c, meet, { more = [], players = [] } = {}) {
 export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex), course = courseFor(meet.course);
-  const dist = meet.champDist && c.sex === 'M' ? 10000 : raceDistance(course, divKey);
+  const dist = meetDistance(meet, course, divKey, c.sex);
   const level = BASE_LEVEL[c.tier] + meet.lvl;
   const { team, out, include } = meetEntry(c, meet, rng);
   const humans = [...(out ? [] : [c.ath.id]), ...players];

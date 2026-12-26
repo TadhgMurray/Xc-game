@@ -53,6 +53,7 @@ export const KNOWN = {
   hardwick: [[808, -203, 'a street end between houses']],
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
+  polegreen: [[153, -450, 'the drive ends at the field']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
