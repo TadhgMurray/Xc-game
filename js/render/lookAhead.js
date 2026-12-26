@@ -25,7 +25,7 @@ function lensAt(v, s, back) {
 }
 
 export class LookAhead {
-  /** the race's clock at the last frame, and what goes by of it a frame, smoothed */ t = NaN; h = 0;
+  /** the race's clock at the last frame, and what goes by of it a frame, smoothed */ t = NaN; h = -0; // (-0: kept as a fraction from the start)
   no = 0;
   /** once a frame, the camera set @param {View} v */
   look(v) {
