@@ -11,11 +11,12 @@ import { hashStr } from '../js/util.js';
 // Taken from the engine as it was at 5a1af94. A change meant to alter races alters these: take them again with
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
 // (dual, Griak's high school 5K, taken again when it got its real route: js/sim/route.js; it was 734213800 on the lap's end.)
+// (pro, LaVern Gibson's, taken again when it got its real route; it was 570698370.)
 // (Those with a player on auto pace taken again when it began to keep a little back.)
 // (mile and hsSteeple, high school fields, taken again when their fronts were made as fast as real ones: liftFront, sim/trackEvents.js.)
 // (All taken again when the feed's words were left out of them, WORDS their own number: not a race changed.)
 const WAS = {
-  shelby210: 1052484511, mtsac210: 2320271540, vcp154: 4176884993, crystal84: 2214199366, dual: 1757026593, pro: 570698370,
+  shelby210: 1052484511, mtsac210: 2320271540, vcp154: 4176884993, crystal84: 2214199366, dual: 1757026593, pro: 1331786339,
   watched: 2478472049, moments: 1313158861, cuts: 3082617776, cutsTrack: 4158039785, t800: 1069275170, t1500: 3616981458,
   mile: 2733012882, steeple: 740395021, hsSteeple: 3649785764, oval: 80478407, oval1000: 2970581328, t10000: 3995177322,
   r4x400: 2948287362, r4x800: 1336449952, dmr: 1321293472, two: 918890840,
@@ -31,6 +32,7 @@ test('every kind of race is the race it was, to the last bit', async () => {
 });
 
 // All players' records can only check a run on the engine it was run on: races changed on purpose are a new engine.
+// (Not a course that got its real route: a route has a board of its own, js/sim/route.js routeVersion. Only this line, then.)
 test('races that changed are a new engine', () => {
   const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
   assert.equal(now, '2: 1632640631', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');

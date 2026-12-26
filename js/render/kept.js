@@ -177,7 +177,7 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   const px = v.cx + ((dx * v.sy_ - dy * v.cy_) * F) / d, py = v.cyS - ((fwd * v.sp_ + dz * v.cp_) * F) / d, sky = /** @type {{ sky: number }} */ (g.kept).sky;
   const w = clamp(0.028 * k, 1, 5), n = Math.max(1, Math.round(w * (Math.abs(M[0]) || 1)));
   const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
-  corners(0, x, yt, x + n, yt, x + n, y1, x, y1);
+  corners(0, x, yt, x + n, yt, x + n, y1, x, y1); v.sc.steady.rect(x, yt, n, y1 - yt);
   strip(g, 1, hazy(POLE, d, sky, fog), 1, dd);
   if (A[6] < 0) return true;
   const t = py - 0.95 * k, fw = 0.26 * k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * k;
@@ -212,6 +212,7 @@ export function drawRope(g, v, { P: R, o, st }, c, dd, fog, M) {
   for (let i = 0; i < n; i += 2) {
     const X1 = Math.round(M[0] * P[i] + M[4]) + c0, Y1 = Math.round(M[3] * P[i + 1] + M[5]) + c0;
     if (i) {
+      v.sc.steady.line(X0 - c0, Y0 - c0, X1 - c0, Y1 - c0, w);
       const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), ox = flat ? 0 : h, oy = flat ? h : 0;
       const ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
       const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;

@@ -25,9 +25,9 @@ glendoveer 5000 1w1h3sa 31 9 24 1 -10 6
 glendoveer 6000 1w1h3sa 29 9 24 1 -11 6
 glendoveer 8000 1w1h3sa 33 13 24 1 -11 6
 glendoveer 10000 1w1h3sa 30 9 24 1 -10 6
-lavern 5000 1vyqrep 17 4 13 0 -5 5
-lavern 6000 1vyqrep 17 3 13 0 -5 5
-lavern 10000 1vyqrep 17 4 13 0 -5 5
+lavern 5000 1vyqrep1a7wv5e 18 4 13 0 -5 5
+lavern 6000 1vyqrep7y70y3 17 4 13 0 -5 5
+lavern 10000 1vyqrep8e1huj 17 4 13 0 -6 5
 zimmer 5000 4mqva0 16 5 7 0 -1 5
 zimmer 6000 4mqva0 16 5 7 0 -1 5
 zimmer 8000 4mqva0g5dxme 18 7 7 0 -1 5
@@ -52,10 +52,10 @@ cinque 5000 1mmftow 42 2 16 0 -13 36
 cinque 6000 1mmftow 42 3 16 0 -13 36
 cinque 8000 1mmftow 42 2 16 0 -13 36
 cinque 10000 1mmftow 40 1 16 0 -13 35
-apalachee 5000 1vlmnzg 17 4 5 0 -8 16
-apalachee 6000 1vlmnzg 15 2 5 0 -8 16
-apalachee 8000 1vlmnzg 17 4 5 0 -8 16
-apalachee 10000 1vlmnzg 18 6 5 0 -8 16
+apalachee 5000 1vlmnzg5cbpew 13 0 5 0 -8 16
+apalachee 6000 1vlmnzg1mrq8j3 14 1 5 0 -7 16
+apalachee 8000 1vlmnzgv0kmkp 14 1 5 0 -8 16
+apalachee 10000 1vlmnzg1bjagyj 15 2 5 0 -8 16
 osu 5000 1t1sgom6l11ov 13 7 6 0 -5 5
 osu 6000 1t1sgomgt2ec 17 8 7 0 -3 5
 osu 8000 1t1sgomed8ste 14 6 7 0 -4 5
@@ -136,9 +136,9 @@ mcalpine 6000 rx25z0 -11 4 2 0 -4 -13
 mcalpine 8000 rx25z0 -10 6 2 0 -5 -13
 mcalpine 10000 rx25z0 -10 5 2 0 -4 -13
 dannehl 5000 1qmhq0t 12 7 13 0 -4 -4
-dannehl 6000 1qmhq0t 10 5 13 0 -4 -4
-dannehl 8000 1qmhq0t 9 5 13 0 -4 -4
-dannehl 10000 1qmhq0t 12 7 13 0 -4 -4
+dannehl 6000 1qmhq0t1khylz4 11 6 13 0 -5 -4
+dannehl 8000 1qmhq0tvkaslr 13 8 14 0 -4 -6
+dannehl 10000 1qmhq0t1cmghef 11 7 14 0 -4 -6
 hershey 5000 1ifkv8p 30 18 13 0 -6 5
 hershey 6000 1ifkv8p 34 23 13 0 -8 5
 hershey 8000 1ifkv8p 34 22 13 0 -7 5
@@ -176,9 +176,9 @@ atapuerca 4068 x3blkj 83 1 16 0 -16 82
 atapuerca 6102 x3blkj 84 1 16 0 -16 82
 atapuerca 6821 x3blkj 85 2 16 0 -15 82
 atapuerca 8136 x3blkj 84 1 16 0 -16 82
-wakemed 5000 3udvv7 11 6 6 0 -6 5
-wakemed 6000 3udvv7 19 15 6 0 -7 5
-wakemed 8000 3udvv7 12 7 6 0 -7 5
+wakemed 5000 3udvv7eoia2t 12 7 6 0 -6 5
+wakemed 6000 3udvv7m2orna 12 7 6 0 -6 5
+wakemed 8000 3udvv7190u2xg 12 7 6 0 -6 5
 wakemed 10000 3udvv7 12 8 6 0 -7 5
 chamberscreek 5000 6ach81 12 2 15 1 -11 5
 chamberscreek 6000 6ach81 13 3 15 1 -10 5
@@ -269,8 +269,8 @@ sunkenmeadow 5000 zpveoy 63 15 18 0 -2 33
 sunkenmeadow 6000 zpveoy 59 12 17 0 -3 33
 sunkenmeadow 8000 zpveoy 61 12 18 0 -3 34
 sunkenmeadow 10000 zpveoy 62 15 18 0 -3 33
-yankton 5000 15keil1 9 1 13 0 -10 5
-yankton 6000 15keil1 9 1 13 0 -11 5
+yankton 5000 15keil12w5o7t 1 1 13 0 -19 5
+yankton 6000 15keil165nz4i 9 1 13 0 -10 5
 yankton 10000 15keil1 10 1 13 0 -10 5
 forestakers 5000 1p1ckpi 25 3 15 0 -7 14
 forestakers 6000 1p1ckpi18pv6yg 26 3 15 0 -7 14
@@ -542,4 +542,7 @@ natchitoches 4828 scn29i 13 2 14 0 -10 7
 parkhurst 5000 60evky 31 4 10 0 -7 25
 cabell 5000 12vc7bs 56 13 10 0 -11 43
 hpa 5000 19fo8q 92 41 14 0 -4 41
+liu 5000 b2v12oemdrl 7 2 8 0 -4 0
+liu 6000 b2v121rdce2f 6 1 8 0 -4 1
+liu 8000 b2v121b47vuv 6 2 8 0 -4 0
 `;
