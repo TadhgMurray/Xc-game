@@ -2,7 +2,8 @@
 // (a phone drops one it has no room for) comes back as the same player, and has its runner back.
 import { okPid } from './protocol.js';
 const KEY = 'harrier.seat', KEEP_MS = 10 * 60000;
-/** @typedef {{ code: string, pid: string }} Seat */
+/** more: what a league's or a team's race needs to be built again (js/ui/leagueLive.js, js/ui/teamLive.js)
+ * @typedef {{ code: string, pid: string, kind?: 'league' | 'team', more?: Record<string, unknown> }} Seat */
 
 /** Kept only while out of sight: a tab copied from this one doesn't sit in the same seat. Returns how to
  * keep it now (the page is closing) and how to stop.
@@ -10,8 +11,8 @@ const KEY = 'harrier.seat', KEEP_MS = 10 * 60000;
 export function holdSeat(seat) {
   const put = () => { const s = seat(); if (s) try { sessionStorage.setItem(KEY, JSON.stringify({ ...s, at: Date.now() })); } catch { /* no storage */ } };
   const see = () => { if (document.visibilityState === 'hidden') put(); else drop(); };
-  document.addEventListener('visibilitychange', see);
-  return { put, stop: () => { document.removeEventListener('visibilitychange', see); } };
+  document.addEventListener('visibilitychange', see); globalThis.addEventListener?.('pagehide', put);
+  return { put, stop: () => { document.removeEventListener('visibilitychange', see); globalThis.removeEventListener?.('pagehide', put); } };
 }
 function drop() { try { sessionStorage.removeItem(KEY); } catch { /* no storage */ } }
 
@@ -20,6 +21,7 @@ export function takeSeat(now = Date.now()) {
   try {
     const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     drop();
-    return s && typeof s.code === 'string' && okPid(s.pid) && now - s.at < KEEP_MS ? { code: s.code, pid: s.pid } : null;
+    return s && typeof s.code === 'string' && okPid(s.pid) && now - s.at < KEEP_MS 
+      ? { code: s.code, pid: s.pid, ...(s.kind === 'league' || s.kind === 'team' ? { kind: s.kind, more: Object(s.more) } : {}) } : null;
   } catch { return null; }
 }
