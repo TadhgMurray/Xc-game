@@ -11,7 +11,7 @@ import { bandPage, tableHtml } from './pageKit.js';
 /** @typedef {import('./screenTypes.js').Runner} Runner */
 /** @typedef {import('./screenTypes.js').RelayDef} RelayDef */
 
-/** to the hundredth, rounded as the hub and the records round them @param {number} t */
+/** to the hundredth, as the hub and the records give it @param {number} t */
 const fmtTime = (t) => fmtRaw(t, 2);
 /** a gap behind the winners, in hundredths as the times are @param {number} t */
 const fmtGap = (t) => gapRaw(t, 2);
