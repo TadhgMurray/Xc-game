@@ -240,7 +240,7 @@ function* boxSteps(v, aw, kind, ci, cj, up, ring) {
   // (each judged against the box as it was, or a road along one end creeps in along a side)
   const [A0, A1, B0, B1] = [a0, a1, b0, b1];
   for (let p = 0; p < lap; p += 2) {
-    const [pa, pb] = local(X[p], Y[p]), m = hwL[p] + 4;
+    const [pa, pb] = local(X[p], Y[p]), m = hwL[p] + (v.sc.course.id === 'mtsac' && p > 2440 && p < 2616 ? 6.4 : 4); // (the planted bed under its wall)
     if (pa < A0 - m || pa > A1 + m || pb < B0 - m || pb > B1 + m) continue;
     const cut = [pa + m - A0, A1 - (pa - m), pb + m - B0, B1 - (pb - m)], k = cut.indexOf(Math.min(...cut));
     if (k === 0) a0 = Math.max(a0, pa + m); else if (k === 1) a1 = Math.min(a1, pa - m);
