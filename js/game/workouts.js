@@ -638,22 +638,6 @@ function partnerOf(c) {
 }
 /** (a save can hold a question the game no longer asks) @param {WeekEvent} ev */
 const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
-/**
- * In the heat's place, in a week that isn't hot: a question that comes in any season and fits the week, by how often each is asked.
- * @param {WCareer} c @param {Week} wk @param {RNG} rng @param {(id: DecisionId) => boolean} had @param {(() => string[]) | undefined} racing @returns {{ id?: DecisionId, who?: string }}
- */
-function instead(c, wk, rng, had, racing) {
-  const fits = /** @type {const} */ (['heavy', 'mate', 'late', 'kids', 'town']).flatMap((id) => {
-    /** @type {Decision} */ const D = DECISIONS[id];
-    let ok = false; try { ok = !had(id) && D.when(c, wk); } catch { /* ignore */ }
-    if (!ok) return [];
-    const who = D.who?.(c, racing?.());
-    return D.who && !who ? [] : [{ id, who, p: D.p }];
-  });
-  let x = rng.next() * fits.reduce((t, f) => t + f.p, 0);
-  const got = fits.find((f) => (x -= f.p) <= 0);
-  return got ? { id: got.id, ...(got.who ? { who: got.who } : {}) } : {};
-}
 /** what's still asked in a week of cross-training: the rest are about running @type {string[]} */
 const OFF_FEET = ['fresh', 'dance'];
 /**
@@ -679,7 +663,6 @@ export function weekDecision(c, wk, racing) {
   const recent = Array.isArray(w.recent) ? w.recent : [];
   /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
-  let cool = false; // the heat was drawn for a week that isn't hot
   const cross = c.ath.body?.mode === 'cross';
   let cool = false; // the heat was drawn for a week that isn't hot
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
