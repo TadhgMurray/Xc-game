@@ -96,9 +96,14 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   /** whose account a Google one is linked to @type {Map<string, string>} */
   const byGoogle = new Map(Object.entries(users.users).filter(([, u]) => u.google).map(([uid, u]) => [u.google, uid]));
   const saveUsers = () => write(file('users.json'), users);
-  const saveTokens = () => write(file('tokens.json'), tokens);
-  // forget tokens that have run out
-  for (const [k, t] of Object.entries(tokens)) if (!(t.exp > now())) delete tokens[k];
+  let soon = null;
+  const saveTokens = () => { clearTimeout(soon); soon = null; write(file('tokens.json'), tokens); };
+  // Many signing in at once: one write for them all, not the whole file for each. (The server gone in between: they sign in
+  // again. Signing out, and a new password, are written at once: saveTokens.)
+  const saveTokensSoon = () => { soon ??= setTimeout(() => { forget(); saveTokens(); }, 250); };
+  /** tokens that have run out */
+  function forget() { for (const [k, t] of Object.entries(tokens)) if (!(t.exp > now())) delete tokens[k]; }
+  forget();
 
   // --- rate limits on signing up and in: per address and per username ------------------------
   const hits = new Map();
@@ -113,10 +118,9 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   /** @param {string} uid @param {boolean} [g] signed in with Google just now: a new password may be set for a while */
   function newToken(uid, g = false) {
     const t = now();
-    for (const [k, v] of Object.entries(tokens)) if (!(v.exp > t)) delete tokens[k];
     const token = crypto.randomBytes(32).toString('base64url');
     tokens[sha(token)] = { uid, exp: t + TOKEN_DAYS * 864e5, ...(g ? { g: t } : {}) };
-    saveTokens();
+    saveTokensSoon();
     return token;
   }
   function who(req) {
@@ -410,5 +414,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  }, { counts, close: marks.close });
+  }, { counts, close: () => { if (soon) saveTokens(); marks.close(); } });
 }
