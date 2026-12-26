@@ -668,7 +668,7 @@ export class RaceView {
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
   /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
   /** one more of them: false once they all are */
-  rehearse = () => (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))();
+  rehearse() { return (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))(); }
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
