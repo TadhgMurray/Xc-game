@@ -1,0 +1,7 @@
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const ids=process.argv.slice(2);
+(async()=>{const R='/home/user/Xc-game';const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg','.gz':'application/octet-stream','.json':'application/json'};
+const s=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(d)})}).listen(0);await new Promise(r=>setTimeout(r,100));
+const b=await chromium.launch();const p=await b.newPage();let L=[];p.on('response',async r=>{const u=new URL(r.url()).pathname;if(ids.some(i=>u.includes(i))){let n=0;try{n=(await r.body()).length}catch{}L.push(u+' '+n)}});
+await p.goto('http://127.0.0.1:'+s.address().port+'/');await p.waitForSelector('[data-go=quick]');await p.click('[data-go=quick]');await p.waitForSelector('[data-course]');await p.waitForTimeout(5000);console.log('race setup open:',L);L=[];
+for(const i of ids.slice(0,1)){await p.click(`[data-course=${i}]`);await p.waitForTimeout(3000);console.log('course chosen',i,L);L=[];await p.click('#q-go');await p.waitForSelector('[data-o=go]');await p.click('[data-o=go]');await p.waitForTimeout(6000);console.log('race',L)}
+await b.close();s.close()})()

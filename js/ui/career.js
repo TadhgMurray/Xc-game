@@ -367,10 +367,7 @@ const ACTS = new Map(Object.entries({
   race: (app, c, W) => raceMeet(app, c, meetOf(W), true),
   sim: (app, c, W) => raceMeet(app, c, meetOf(W), false),
   tactic: tacticModal,
-  retire: (app, c) => {
-    const pro = c.tier === 'pro';
-    ask(app, `<h3>${pro ? 'Hang up the spikes?' : 'Abandon this career?'}</h3><p>${pro ? 'Your career ends here.' : `This deletes the save for good.${K.careerSlots.list().length > 1 ? ' Your other careers stay.' : ''}`}</p>`, [pro ? 'Retire' : 'Delete career', 'Keep going'], () => (pro ? summary(app, c) : (K.deleteCareer(c.slot), app.home())));
-  },
+  retire: (app, c) => (c.tier === 'pro' ? askRetire(app, c, () => summary(app, c)) : askAbandon(app, c)),
 }));
 
 /** @param {App} app @param {Career} c @param {Week} W */
@@ -584,6 +581,16 @@ function signingDay(app, c) {
 /** @param {App} app @param {Career} c */
 function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash} */ flash) => goalPage(app, c, () => hub(app, c, flash)) }); }
 
+const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
+/** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
+export function askRetire(app, c, yes) {
+  const gone = c.mp ? 'Your career ends here.' : `Your career ends here, and this deletes the save for good. You see how it went one last time.${others()}`;
+  ask(app, `<h3>Hang up the spikes?</h3><p>${gone}</p>`, ['Retire', 'Keep going'], yes);
+}
+/** @param {App} app @param {Career} c */
+function askAbandon(app, c) {
+  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); app.home(); });
+}
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {
   const o = K.proOffer(c);
@@ -592,7 +599,7 @@ function proDecision(app, c) {
     head: `<p class="lead">${o.sponsored ? 'A pro club wants you.' : 'No money, but you can still race.'}</p>`,
     body: `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${o.sponsored ? 'Sign and turn pro' : 'Keep running, unsponsored'}</button><button class="btn" data-x="retire">Retire</button></div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else summary(app, c); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else askRetire(app, c, () => summary(app, c)); } });
 }
 
 /** @type {Record<import('./screenTypes.js').Tier, string>} */

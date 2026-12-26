@@ -115,6 +115,17 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   albufeira: () => import('../data/lidar/albufeira.js'),
   cave: () => import('../data/lidar/cave.js'),
   nrc: () => import('../data/lidar/nrc.js'),
+  hardwick: () => import('../data/lidar/hardwick.js'),
+  falkirk: () => import('../data/lidar/falkirk.js'),
+  stromlo: () => import('../data/lidar/stromlo.js'),
+  toro: () => import('../data/lidar/toro.js'),
+  wood: () => import('../data/lidar/wood.js'),
+  lisbon: () => import('../data/lidar/lisbon.js'),
+  casper: () => import('../data/lidar/casper.js'),
+  cedarville: () => import('../data/lidar/cedarville.js'),
+  calvin: () => import('../data/lidar/calvin.js'),
+  pennstate: () => import('../data/lidar/pennstate.js'),
+  thetford: () => import('../data/lidar/thetford.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -223,6 +234,17 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   albufeira: () => import('../data/osm/albufeira.js'),
   cave: () => import('../data/osm/cave.js'),
   nrc: () => import('../data/osm/nrc.js'),
+  hardwick: () => import('../data/osm/hardwick.js'),
+  falkirk: () => import('../data/osm/falkirk.js'),
+  stromlo: () => import('../data/osm/stromlo.js'),
+  toro: () => import('../data/osm/toro.js'),
+  wood: () => import('../data/osm/wood.js'),
+  lisbon: () => import('../data/osm/lisbon.js'),
+  casper: () => import('../data/osm/casper.js'),
+  cedarville: () => import('../data/osm/cedarville.js'),
+  calvin: () => import('../data/osm/calvin.js'),
+  pennstate: () => import('../data/osm/pennstate.js'),
+  thetford: () => import('../data/osm/thetford.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -242,6 +264,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   mandria: 'Regione Piemonte ICE 2009-2011 lidar DTM 5 m (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings; Geoportale Nazionale orthophoto',
   bartlett: 'USGS 3DEP LiDAR and The National Map orthoimagery',
   albufeira: 'Direção-Geral do Território lidar DTM (CC BY 4.0, via Mapterhorn) and OrtoSat2023, Meta/WRI canopy heights, OpenStreetMap buildings',
+  lisbon: 'Direção-Geral do Território lidar DTM (CC BY 4.0, via Mapterhorn) and OrtoSat2023, Meta/WRI canopy heights, OpenStreetMap buildings',
   italica: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
@@ -250,6 +273,9 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   plouay: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
   laeken: 'Digitaal Hoogtemodel Vlaanderen II land (via Mapterhorn) and NGI/IGN Belgium orthophoto (open license), Meta/WRI canopy heights, OpenStreetMap buildings',
   wollaton: 'Environment Agency lidar land (OGL, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
+  hardwick: 'Environment Agency National LIDAR Programme 2021 (OGL v3), OpenStreetMap buildings',
+  falkirk: 'Scottish Government and Fugro LiDAR phase 4, Crown copyright 2020 (OGL v3), OpenStreetMap buildings',
+  stromlo: 'Geoscience Australia 5 m lidar land (via Mapterhorn) and ACT Government aerial photo (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings',
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
   oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
@@ -261,7 +287,7 @@ export const hasLidar = (id) => id in HAS;
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
 /** venues with land and trees but no aerial photo (none free to use): not asked for, so there's no failed request */
-const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament', 'wollaton']);
+const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament', 'wollaton', 'hardwick', 'falkirk']);
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
