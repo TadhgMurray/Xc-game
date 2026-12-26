@@ -124,7 +124,7 @@ export class Scene {
     this.out = this.ctx;
     this.opts = opts;
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
-    this.time = 0; this.dtLast = 0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
+    this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
