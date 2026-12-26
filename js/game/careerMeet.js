@@ -22,6 +22,7 @@ import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetForecastFor } from './weekWeather.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
+import { noteClose } from './followers.js';
 import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
 
 /**
@@ -267,6 +268,7 @@ export function recordMeet(c, race, meet) {
   if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines, meet.st && meet.key !== 'state' ? missLine(meet, meet.qualify, { P, res, teams, tRes }) : '');
   c.history.push(entry);
   if (P) firsts(c, entry, tRes, out.lines);
+  noteClose(c, race, entry.key);
   hooks.recorded?.(c, race, meet, entry);
   c.results[c.season + ':' + meet.key] = entry;
   noteMeet(c, meet, P, tRes, entry);

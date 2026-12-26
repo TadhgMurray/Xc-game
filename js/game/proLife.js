@@ -7,6 +7,7 @@ import { ensureBody, liftEnd, recoverBody } from './training.js';
 import { proChoices } from './schedule.js';
 import { proOffer, joinClub, note, formSeconds } from './career.js';
 import { clubById, clubFor } from './clubs.js';
+import { toPro } from './followers.js';
 
 /** @typedef {import('./career.js').Career} Career @typedef {import('./career.js').Meet} Meet */
 /** @typedef {'camp' | 'therapy' | 'early'} Buy @typedef {'strong' | 'weak' | 'home'} Pick */
@@ -72,7 +73,7 @@ export function newWinter(c) {
       if (to && to.id !== c.team.id) joinClub(c, to);
     }
     /** @type {Winter} */
-    const w = { s: c.season, lvl, saved: end ? end.left : old?.saved ?? 0, picks: { 2: 'strong', 4: 'strong' }, buy: [], med: 0 };
+    const w = { s: c.season, lvl, saved: (end ? end.left : old?.saved ?? 0) + toPro(c, lvl, !old), picks: { 2: 'strong', 4: 'strong' }, buy: [], med: 0 };
     c.pro = w;
     for (const k of old?.buy ?? []) if (canBuy(c, k)) w.buy.push(k); // (last winter's, marked again if you can pay for them)
   }

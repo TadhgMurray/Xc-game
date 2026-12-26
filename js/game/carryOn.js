@@ -7,15 +7,16 @@ import { rideOf } from './busHome.js';
 import { weekDecision } from './workouts.js';
 import { trialNow } from './trial.js';
 import { shortMeet } from './schedule.js';
+import { newDeal, postDue } from './followers.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {NonNullable<ReturnType<typeof D.loadDynasty>>} Dynasty */
 /** @typedef {ReturnType<typeof K.advanceWeek>} Report */
 /** Why it stopped: the race is here, the season is over, or something needs you.
- * @typedef {'race' | 'over' | 'injury' | 'sore' | 'worn' | 'healed' | 'letter' | 'question' | 'team' | 'bus'} Why */
+ * @typedef {'race' | 'over' | 'injury' | 'sore' | 'worn' | 'healed' | 'letter' | 'question' | 'team' | 'bus' | 'deal' | 'post'} Why */
 
 /** What needs you, in words. @type {Partial<Record<Why, string>>} */
-const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', worn: 'training is wearing you down', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home' };
+const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', worn: 'training is wearing you down', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home', deal: 'someone would like a deal with you', post: 'a deal wants a post from you this week' };
 /** What the week's report says when it stopped before the race ('' when it didn't). @param {Why} why */
 export const stoppedLine = (why) => (NEEDS[why] ? `Stopped early: ${NEEDS[why]}.` : '');
 
@@ -29,6 +30,8 @@ export function stopAt(c, rep, st) {
   if (bad.length) return 'worn';
   if (rep.healed) return 'healed';
   if (bigNews(c)) return 'letter';
+  if (newDeal(c)) return 'deal';
+  if (postDue(c)) return 'post';
   if (raceNow(c)) return 'race';
   if (trialNow(c)) return 'question';
   const ev = c.ath.injury > 0 ? null : weekDecision(c, K.thisWeek(c));

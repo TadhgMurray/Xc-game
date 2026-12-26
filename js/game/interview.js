@@ -3,7 +3,7 @@
 
 import { hashStr } from '../util.js';
 import { note } from './career.js';
-import { realRecord } from './records.js';
+import { tookRecord } from './records.js';
 import { isIndoor } from './indoor.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
@@ -65,17 +65,10 @@ const PRINTED = {
 };
 /** what the diary says of a first contract, after college or straight from high school */
 const SIGNED = /^You (signed a professional contract|turned pro) /;
-const DIVS = /** @type {const} */ ({ hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] });
 
 /** @param {Career} c @returns {Press} */
 const press = (c) => { const p = c.press; return p?.s === c.season && Array.isArray(p.seen) && Array.isArray(p.done) ? p : { s: c.season, n: p?.n ?? 0, seen: [], done: [] }; };
 
-/** Whether this took a course's or stadium's real record, and not one you already held. @param {Career} c @param {Row} h */
-function tookRecord(c, h) {
-  const D = Number(h.event ?? h.dist), div = DIVS[h.tier][c.sex === 'F' ? 1 : 0], real = realRecord(h.course, div, D), t = h.time;
-  if (h.place !== 1 || !t || !real || t >= real.t) return false;
-  return !c.history.some((x) => x !== h && x.course === h.course && Number(x.event ?? x.dist) === D && x.tier === h.tier && !!x.time && x.time <= t && !x.relay);
-}
 /** @param {Career} c @param {Row} h @returns {Kind | null} */
 function kindOf(c, h) {
   if (h.relay) return null;

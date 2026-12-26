@@ -26,6 +26,7 @@ import * as RV from './rivals.js';
 import { goodbyes } from './goal.js';
 import { workEnd } from './yearWork.js';
 import { settle } from './proLife.js';
+import { fameDays, mendFame } from './followers.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -217,6 +218,7 @@ export * from './careerMeet.js';
  * @property {Rival[]} rivals
  * @property {import('./chute.js').Spoken} [chute] what you've said in the finish chute this season
  * @property {import('./interview.js').Press} [press] this season's interviews
+ * @property {import('./followers.js').Fame} [fame] followers, deals and the money from them
  * @property {Rival[]} exRivals
  * @property {{name:string, short:string, mate?:{first:string, last:string}}} [from] the high school you left (oldSchool.js)
  * @property {{s:number, w:number, t?:1, i?:1, fit:number, fat:number, f:number}[]} formHist
@@ -470,6 +472,7 @@ function migrateFields(c, s) {
   c.region = home ?? 'Northeast';
   if (c.tier === 'hs' && c.team && c.team.region !== c.region) c.team.region = c.region;
   if (!isObj(s.schools)) c.schools = {}; // saves from before schools changed
+  mendFame(c);
 }
 /** @param {Career} c @param {Saved<Career>} s */
 function migrateBodies(c, s) {
@@ -631,7 +634,7 @@ export function thisWeek(c, plan = c.plan) {
   });
   if (plan !== c.plan) return wk;
   W.weekDecision(c, wk, () => racingNext(c));
-  return W.decidedWeek(c, wk);
+  return fameDays(c, W.decidedWeek(c, wk));
 }
 /** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
 function racingNext(c) {

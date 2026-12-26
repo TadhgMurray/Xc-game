@@ -24,6 +24,7 @@ import * as I from './indoor.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
+import { noteClose } from './followers.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
@@ -653,7 +654,7 @@ export function recordTrackRace(c, race, meet, ev0) {
   const result = { lines: [], ev };
   if (P?.time) raced(c, { race, meet, ev, P: { place: P.place, time: P.time, r: P }, entry, out: result, t, cur });
   else Object.assign(entry, { place: null, why: cur.why ?? 'injured' });
-  c.history.push(entry);
+  c.history.push(entry); noteClose(c, race, meet.key);
   cur.done[ev] = { place: entry.place ?? null, time: entry.time ?? null, of: res.length, pr: !!entry.pr };
   K.saveCareer(c);
   return result;
