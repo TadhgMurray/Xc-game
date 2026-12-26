@@ -454,14 +454,14 @@ export function fan(v, ctx, it) {
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
 }
+const COLD = { cold: true }, WARM = { cold: false };
 /**
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param
  * {import('./sceneryShared.js').Fan} who
  */
 function spectator(v, ctx, p, who) {
-  const sc = v.sc;
-  if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, { cold: sc.cold })) drawSpectatorFront(ctx, p.x, p.y, p.k, who,
-      sc.time, { cold: sc.cold });
+  const sc = v.sc, o = sc.cold ? COLD : WARM;
+  if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, o)) drawSpectatorFront(ctx, p.x, p.y, p.k, who, sc.time, o);
 }
 /**
  * A thin fiberglass stake, a little taller than the rope, with a flag on some.
