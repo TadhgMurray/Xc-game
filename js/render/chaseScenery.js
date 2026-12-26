@@ -14,7 +14,8 @@
 
 import { onGround, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
-import { clamp, mix, shade, rgba, RNG, hashStr } from '../util.js';
+import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
+import { THING } from './tuftsGL.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
@@ -182,6 +183,34 @@ export function tuftsSeen(T, k, keep) {
   L.length = c; T.at = k; T.keep = keep; T.nextK = nk; T.nextKeep = nq;
   return L;
 }
+/** each row of tufts made, a number of its own */ let GEN = 0;
+/** a row's tufts for the graphics card: order: where each starts in V, those drawn from furthest off first; K: how big the row is seen
+ * when each is first drawn; N: things (blades) up to and with it; n: all of them; flat: the sides with leaves or stones; scrub: a bush might hide some; x, y, z: a
+ * place in its midst @typedef {{ gen: number, K: number[], N: number[], order: number[], n: number, flat: number, scrub: boolean, x: number, y: number, z: number }} TuftSort */
+/** @param {TuftRow} T @param {TuftSort} S @param {number} Q how fast they thicken as the row nears (tuftsTo's keep) */
+export function tuftOrder(T, S, Q) {
+  const { V } = T, at = (/** @type {number} */ o) => (V[o] < 0 ? V[o + 1] : Math.max(V[o + 1], 4 + Q * V[o])), O = S.order;
+  O.length = T.n; for (let i = 0; i < T.n; i++) O[i] = i * TUFT;
+  O.sort((a, b) => at(a) - at(b));
+  S.gen = T.gen; S.K.length = T.n; S.N.length = T.n; S.n = 0; S.flat = 0; S.scrub = false;
+  for (let i = 0; i < T.n; i++) { const o = O[i]; S.K[i] = at(o); S.n += V[o + 5] < 4 ? V[o + 14] : 1; S.N[i] = S.n; if (V[o + 5] >= 4) S.flat |= 1 << V[o + 10]; if (V[o + 8] > 0) S.scrub = true; }
+  if (T.n) { S.x = V[2]; S.y = V[3]; S.z = V[4]; }
+}
+/** the row's things in that order into A, THING numbers each: how many @param {TuftRow} T @param {TuftSort} S @param {Float32Array} A */
+export function tuftList(T, S, A) {
+  const { V, B } = T;
+  let w = 0;
+  for (const o of S.order) {
+    const kind = V[o + 5], blade = kind < 4, nb = blade ? V[o + 14] : 1, H = V[o + 6] * V[o + 7];
+    for (let j = 0, e = V[o + 13]; j < nb; j++, e += 3, w += THING) {
+      A[w] = V[o + 2] - S.x; A[w + 1] = V[o + 3] - S.y; A[w + 2] = V[o + 4] - S.z;
+      if (blade) { A[w + 4] = (j - nb / 2) * 0.012 * V[o + 7]; A[w + 5] = (B[e] * 0.7 + B[e + 1] * 0.3) * H; A[w + 6] = H; A[w + 7] = H * B[e + 2]; }
+      else if (kind < 7) { A[w + 4] = B[e] * V[o + 6]; A[w + 5] = B[e + 1] * V[o + 6]; } else A[w + 4] = V[o + 6];
+      A[w + 8] = o / TUFT; A[w + 9] = kind; A[w + 10] = V[o + 10];
+    }
+  }
+  return S.n;
+}
 /** how far toward the lens from a tuft it is looked for a bush (hidByScrub), meters */
 const SCRUB_AT = [0.8, 1.6, 2.6, 4];
 export class ChaseScenery {
@@ -201,6 +230,8 @@ export class ChaseScenery {
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
   /** @type {string | null} */ tlKey = null;
   /** @type {(HTMLCanvasElement & { q: number })[] | null} */ tl = null;
+  /** the sky and tree lines of a new height, under way (chaseBaked.js)
+   * @type {{ [k in 'sky' | 'lines']?: { key: string, g: Generator<unknown, unknown> } }} */ later = {};
   /** @type {Record<string, TreeSprite[]>} */ spr = {};
 
   /** @param {View} cv */
@@ -848,7 +879,6 @@ export class ChaseScenery {
   tufts(ctx, clipY) {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, real = this.real, W = this.sc.W, tr = this.sc.track;
     const P = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-    let lw = 1;
     const tall = tallNear(cv.tall, cv.cam, 80); // (most often none)
     const { x: camX, y: camY, z: camZ } = cv.cam, { cy_, sy_, cp_, sp_, F, cx, cyS } = cv;
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
@@ -861,7 +891,6 @@ export class ChaseScenery {
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
       const cy = clipY(m), T = this.tuftRow(m, onT), { V, B } = T, L = tuftsSeen(T, mid.k, keep), n = L.length;
-      lw = Math.max(1, 0.013 * mid.k);
       /** how steeply the ground is seen left, middle and right, where something needs it (NaN: not asked yet) */
       const vy = VY; vy[0] = NaN; vy[1] = mid.vy; vy[2] = NaN;
       for (let q = 0; q < n; q++) {
@@ -899,7 +928,9 @@ export class ChaseScenery {
       }
     }
     const g = th.rough;
-    ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
+    // (one width for them all, the far ones': by the last row's distance, as it was, every blade was 5 or 6 thick, and took 15
+    // times as long to draw, wherever the course doubles back and that row stands by the lens)
+    ctx.lineCap = 'round'; ctx.lineWidth = real ? 1 : 1.5;
     // half see-through, so each takes the ground's own color under it (solid, in the theme's one grass color, over the
     // photograph's ground they read as dark specks, dirt scattered on the grass)
     ctx.globalAlpha = 0.5;
@@ -912,6 +943,49 @@ export class ChaseScenery {
     ctx.fillStyle = shade(th.dirt, -0.12); ctx.fill(P[7]);
     ctx.fillStyle = mix(th.dirt, '#fff2d6', 0.12); ctx.fill(P[8]);
   }
+  /**
+   * tufts(), by the graphics card (tuftsGL.js): each row there is sent, and how many of its things to draw. The same things in the
+   * same places: what hides one is asked here still, of those that anything might. @param {import('./tuftsGL.js').TuftsGL} G @param {(s: number) => number} clipY
+   */
+  tuftsTo(G, clipY) {
+    const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track, cam = cv.cam, Q = this.real ? 30 : 45;
+    const tall = tallNear(cv.tall, cam, 80), vy = VY, lines = G.L;
+    G.begin();
+    for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
+      const mid = this.rowBasis(m, 1, 0, MID);
+      if (!mid || mid.k < 1.2) continue;
+      const k = mid.k, keep = clamp((k - 4) / Q, 0, 1);
+      if (keep <= 0 && !th.dry) continue;
+      const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
+      if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
+      const cy = clipY(m), T = this.tuftRow(m, onT), S = (T.S ??= { gen: 0, K: [], N: [], order: [], n: 0, flat: 0, scrub: false, x: 0, y: 0, z: 0 });
+      if (S.gen !== T.gen) tuftOrder(T, S, Q);
+      if (!G.has(m, T.gen)) G.put(m, T.gen, tuftList(T, S, G.room(S.n)));
+      // (sorted by how big a row has to be seen for each to be drawn: so many of the first)
+      let lo = 0, hi = S.K.length;
+      while (lo < hi) { const h = (lo + hi) >> 1; if (S.K[h] <= k) lo = h + 1; else hi = h; }
+      if (!lo) continue;
+      const { V } = T;
+      if (tall.length || S.scrub || G.hides(m)) for (let q = 0; q < lo; q++) {
+        const o = S.order[q];
+        G.hide(m, o / TUFT, (tall.length > 0 && behindTall(tall, cam, V[o + 2], V[o + 3], V[o + 4])) || (V[o + 8] > 0 && this.hidByScrub(V[o + 2], V[o + 3], V[o + 11], V[o + 8])));
+      }
+      vy[1] = mid.vy;
+      for (let g = 0; g < 3; g += 2) vy[g] = S.flat & (1 << g) ? (this.rowBasis(m, g, (g - 1) * (cv.hw(m) + 3), MID2) ?? mid).vy : 0;
+      G.row(m, S.N[lo - 1], S.x - cam.x, S.y - cam.y, S.z - cam.z, cy, vy);
+    }
+    if (G.L !== lines) this.tuftsTo(G, clipY); // (a row with more than there was room for: the list made anew, and all of them sent again)
+  }
+  /** each kind's color, as tufts() has them: r, g, b, how solid @returns {Float32Array} */
+  tuftColors() {
+    const th = this.th, g = th.rough, key = `${g}|${th.dirt}|${this.real}`;
+    if (this._tuftCol?.key !== key) {
+      const C = [shade(g, this.real ? -0.17 : -0.2), shade(g, -0.1), mix(g, '#f1edc0', 0.3), mix(g, '#d9c26a', 0.5), '#8a5a2c', '#b07a36', '#6e4a2a', shade(th.dirt, -0.12), mix(th.dirt, '#fff2d6', 0.12)];
+      this._tuftCol = { key, C: Float32Array.from(C.flatMap((c) => { const n = hexInt(c); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]; })) };
+    }
+    return this._tuftCol.C;
+  }
+  /** @type {{ key: string, C: Float32Array } | undefined} */ _tuftCol;
   /** the rows tufts() will ask for from here, worked out a row a step @returns {Generator<void, void>} */
   *tuftSteps() {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track;
@@ -937,8 +1011,8 @@ export class ChaseScenery {
     const hw = cv.hw(m), aw = this.aerial, at = aw ? cv.at(m) : null;
     // (in the lists of the row that was here before: new ones for the rows coming into view, a few kilobytes each and
     // kept for seconds, were the most of what the collector's long pauses had to clear)
-    /** @type {TuftRow} */ const T = had ?? { m, V: [], B: [], n: 0, nb: 0, L: [], at: NaN, keep: 0, nextK: 0, nextKeep: 0 };
-    T.m = m; T.n = 0; T.nb = 0; T.at = NaN;
+    /** @type {TuftRow} */ const T = had ?? { m, gen: 0, V: [], B: [], n: 0, nb: 0, L: [], at: NaN, keep: 0, nextK: 0, nextKeep: 0 };
+    T.m = m; T.n = 0; T.nb = 0; T.at = NaN; T.gen = ++GEN;
     // what the land is beside the course there (a venue's aerial): no straw on a road, a parking lot or a lawn
     const land = at && aw ? (/** @type {number} */ off) => { const [x, y] = cv.side(at, off); return aw.kindM(x, y); } : undefined;
     const lo = -(hw + 6), hi = hw + 6;
@@ -1049,7 +1123,7 @@ export class ChaseScenery {
  * no scrub), how far into the meter, which side of the course (0, 1, 2), how high the course is there, how far
  * across, and its shape: where in B it starts, and how many blades. (The lists may be longer than what is in them.)
  * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number, L: number[], at: number, keep: number,
- *   nextK: number, nextKeep: number }} TuftRow (L to nextKeep: tuftsSeen's)
+ *   nextK: number, nextKeep: number, gen: number, S?: TuftSort }} TuftRow (L to nextKeep: tuftsSeen's)
  */
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT

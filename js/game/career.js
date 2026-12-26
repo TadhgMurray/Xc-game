@@ -3,9 +3,10 @@
 import { RNG, clamp, store } from '../util.js';
 import { makeAthlete, ovr, physiology, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
+import { HS_TEAMS } from '../data/names.js';
+import { clubFor, realClubs } from './clubs.js';
 import { BASE_LEVEL, teamFromTuple } from './fields.js';
-import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
+import { seasonSchedule, collegeCareerSchedule, fixFields, DRIFT } from './schedule.js';
 import {
   trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel, ensureBody,
 } from './training.js';
@@ -116,6 +117,8 @@ export * from './careerMeet.js';
  * @property {string} [host]
  * @property {boolean} [champDist]
  * @property {boolean} [clubs]
+ * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
+ * @property {boolean} [guest] a race you run as a guest, on no team
  * @property {boolean} [track]
  * @property {boolean} [indoor]
  * @property {boolean} [double]
@@ -187,6 +190,7 @@ export * from './careerMeet.js';
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
  * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
+ * @property {{ s: number, by: Record<string, number[]> }} [ran] the college season's last three cross country races, as places on the team
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
  * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
@@ -230,6 +234,7 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {number} [last] the season you've said is your last (pastRunners.js)
  * @property {string|null} [profile]
  * @property {number} [joinedAt]
  * @property {string} [slot] the save slot it lives in (slots.js)
@@ -396,8 +401,9 @@ export function migrateCareer(raw) {
   try {
     migrateFields(c, s);
     migrateBodies(c, s);
+    if (c.tier === 'pro') realClubs(c, c.pro?.lvl ?? proOffer(c).step); // saves from before the clubs were real ones
     R.ensureRecruit(c);
-    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } // (before the track's state, which reads it)
+    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } else if (c.tier === 'pro') fixFields(c.sched); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programs
@@ -620,10 +626,32 @@ export function formSeconds(f, dist, sex, tier) {
 const selScore = (a) => ovr(a.a) + freshness(a) * 120;
 
 // Healthy runners in the order the coach would pick them. Includes you unless you're out.
-/** @param {Career} c @returns {{ath:Athlete, me:boolean, sc:number}[]} */
+// Rating and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
+// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a better-rated one who's been 8th.
+/** @typedef {{ath:Athlete, me:boolean, sc:number, rank:number, ran:number[]}} Depth */
+export const RACES = 3;
+const RAN_COUNTS = 0.5;
+/** Your team's places at a cross country meet, kept for the coach's pick. @param {Career} c @param {string[]} ids in order */
+export function noteRan(c, ids) {
+  if (c.ran?.s !== c.season || !isObj(c.ran.by)) c.ran = { s: c.season, by: {} };
+  const by = c.ran.by;
+  ids.forEach((id, i) => { by[id] = [...(Array.isArray(by[id]) ? by[id] : []), i + 1].slice(-RACES); });
+}
+/** @param {Career} c @returns {Depth[]} */
 export function depthChart(c) {
-  const list = c.mates.filter((m) => !m.injury).map((m) => ({ ath: m, me: false, sc: selScore(m) }));
-  if (!c.ath.injury && !c.redshirt) list.push({ ath: c.ath, me: true, sc: selScore(c.ath) });
+  const by = c.ran?.s === c.season && isObj(c.ran.by) ? c.ran.by : {};
+  const of = (/** @type {Athlete} */ a, me = false) => ({ ath: a, me, sc: selScore(a), rank: 0, ran: Array.isArray(by[a.id]) ? by[a.id] : [] });
+  const list = c.mates.filter((m) => !m.injury).map((m) => of(m));
+  if (!c.ath.injury && !c.redshirt) list.push(of(c.ath, true));
+  list.sort((x, y) => y.sc - x.sc);
+  const paper = list.map((x) => x.sc), last = paper.length - 1;
+  list.forEach((x, i) => { x.rank = i + 1; });
+  for (const x of list) {
+    if (x.ran.length < 2) continue;
+    // (worth what the runner of that place is worth on paper, between two of them if it falls there)
+    const at = Math.min(last, x.ran.reduce((s, p) => s + p, 0) / x.ran.length - 1), lo = Math.floor(at), hi = Math.min(last, lo + 1);
+    x.sc += (paper[lo] + (paper[hi] - paper[lo]) * (at - lo) - x.sc) * RAN_COUNTS;
+  }
   list.sort((x, y) => y.sc - x.sc);
   const T = c.trial, seven = T?.s === c.season && c.part !== 'track' ? T.seven : null; // (a time trial settled it: trial.js)
   if (seven) list.sort((x, y) => Number(seven.includes(y.ath.id)) - Number(seven.includes(x.ath.id)));
@@ -769,7 +797,7 @@ function decision(c) {
   if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return 'recruit'; }
   if (c.tier === 'college' && !c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
   if (c.tier === 'college' && (c.colSeasons ?? 0) >= 4) return 'pro-decision';
-  return c.tier === 'pro' && c.ath.age >= 36 ? 'retire' : null;
+  return c.tier === 'pro' && (c.ath.age >= 36 || c.last === c.season) ? 'retire' : null; // (or you said it was your last: pastRunners.js)
 }
 // teammates grow a year; seniors graduate and freshmen arrive
 /** @param {Career} c @param {RNG} rng */
@@ -912,10 +940,10 @@ export function returnFromPortal(c) {
 /** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
 export function turnPro(c, { team } = {}) {
   const rng = new RNG(c.seed + 9001);
-  const sponsored = proOffer(c).sponsored;
+  const { sponsored, club: drawn } = proOffer(c);
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
-  const drawn = teamFromTuple(PRO_CLUBS[Math.floor(rng.next() * PRO_CLUBS.length)], 'p');
+  rng.next(); // (the club was drawn here once: the runners after it are as they were)
   c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
   c.plan.miles = MILES.pro.def;
@@ -926,7 +954,14 @@ export function turnPro(c, { team } = {}) {
   for (const t of rvNews) note(c, t);
 }
 
-/** @param {Career} c */
+/** Another club, and its runners. @param {Career} c @param {Team} team */
+export function joinClub(c, team) {
+  c.team = team;
+  c.mates = makeMates(new RNG(c.seed + 9001 + c.season * 31), c, 7);
+  note(c, `You joined ${team.name}.`, 'good');
+}
+
+/** What waits after college: a club, and its contract. @param {Career} c */
 export function proOffer(c) {
   const o = ovr(c.ath.a);
   /** @param {string} key the best college place at a national final */
@@ -936,5 +971,9 @@ export function proOffer(c) {
   };
   const best = bestAt('nationals'), trackBest = bestAt('tncaa');
   // an NCAA track final counts too: a top-eight finish is an All-American
-  return { sponsored: o >= 74 || best <= 15 || trackBest <= 8, best, trackBest, o };
+  const sponsored = o >= 74 || best <= 15 || trackBest <= 8;
+  // (the step of its contract: see CONTRACTS in proLife.js)
+  let step = 0;
+  if (sponsored) step = o >= 74 ? 2 : 1;
+  return { sponsored, best, trackBest, o, step, club: clubFor(c, step) };
 }

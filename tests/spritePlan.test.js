@@ -69,8 +69,9 @@ test('from behind the soonest wanted goes first, however small, then those with 
 });
 
 test("a fan's next size is asked for the frame after they first are seen, not only once they have changed size", () => {
-  const pp = people(), sp = { seed: 5, h: 1.8, cheer: 0 }, keyAt = (/** @type {number} */ kk, /** @type {number} */ at) => `f5|${kk}|${at}`, asked = (/** @type {number} */ t) => {
-    pp.tick(); pp.sends.length = 0; pp.planFan(/** @type {any} */ (sp), [20, 0, t], keyAt, (/** @type {number} */ kk) => /** @type {any} */ ({ kind: 'f', k: kk }));
+  const pp = people(), sp = { seed: 5, h: 1.8, cheer: 0 }, q = { k: 20, at: 0, cold: false, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 };
+  const asked = (/** @type {number} */ t) => {
+    pp.tick(); pp.sends.length = 0; pp.planFan(/** @type {any} */ (sp), q, 0, t);
     return pp.sends.map((/** @type {any} */ p) => p.k);
   };
   assert.deepEqual(asked(20), [], 'which way they go is not known yet');
@@ -105,4 +106,22 @@ test('a runner whose own sprite is late: one of theirs made already, theirs shru
   assert.ok(pp.back(ctx, b, 0, 0, 45 / px, {}) && put[0].k > 45 / px, 'a teammate\'s, shrunk');
   spent();
   assert.equal(pp.back(ctx, who('d'), 0, 0, 300 / px, {}), false, 'but none blown up past 1.6 times');
+});
+
+test('at speed, one so near the next size or pose that it may be that one: both are asked for, the likelier first', () => {
+  const pp = people(8), r = runner(9), q = /** @type {any[]} */ ([]);
+  const plan = pp.plan.bind(pp); pp.plan = (/** @type {any} */ p) => { q.push(p); plan(p); };
+  for (let i = 0; i < 6; i++) { r.phase = 0.2 + i * 0.5; q.length = 0; draw(pp, r, { k: 40, t: 40 }); } // (a pose is 0.785)
+  const near = q.filter((p) => p.due > 4), sure = q.filter((p) => p.due <= 4);
+  assert.ok(near.every((p) => !sure.some((o) => o.key === p.key)));
+  const poses = (/** @type {number} */ phase) => { const p1 = people(8), r1 = runner(10); for (let i = 0; i < 6; i++) { r1.phase = phase - (5 - i) * 0.5; draw(p1, r1, { k: 40, t: 40 }); } return new Set([...p1.going].map((k) => k.split('|')[2])); };
+  assert.ok(poses(Math.PI / 4 * 5 - 0.5 - 0.01).has('5') && poses(Math.PI / 4 * 5 - 0.5 - 0.01).has('4'), 'a hair short of pose 5 a frame on: 4, and 5');
+});
+
+test('one coming into the picture is asked for as they will be then', () => {
+  const r = /** @type {any} */ ({ phase: 1, ath: { id: 'z', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } });
+  const s = people(8), L = [{ j: 1, k: 100, turn: 1 }, { j: 2, k: 90, turn: 1 }, { j: 3, k: 80, turn: 0 }]; s.tick();
+  s.soon(r, {}, 0.5, L, 2);
+  assert.deepEqual(s.sends.map((/** @type {any} */ p) => [p.back.at, p.back.tn, p.due]), [[1, 1, 1], [2, 1, 2]]);
+  s.sends.length = 0; s.soon(r, {}, -3, L, 2); assert.equal(s.sends.length, 0, 'a jump of the stride: not known');
 });

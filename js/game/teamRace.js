@@ -11,6 +11,7 @@ import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
 import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
 import * as K from './career.js';
+import { keepRunner } from './pastRunners.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import * as CR from './careerRelay.js';
@@ -219,7 +220,7 @@ export function teamSetup(def, inp) {
   const region = tier === 'hs' && !meet.big && meet.key !== 'nationals' ? def.region : null;
   const exclude = [...new Set([team.id, ...include.map((x) => x.team.id), ...(tier === 'pro' ? ['nUSA'] : [])])];
   const nTeams = Math.max(1, (meet.nTeams ?? 0) - nInc);
-  const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, exclude, ...opts });
+  const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, from: meet.from, exclude, ...opts });
   return { pos, meet, teamId: team.id, cfg: {
     course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
@@ -495,7 +496,7 @@ export function seasonBreak(c, def) {
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
   else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${def.name}.`); }
-  else if (st === 'retire') { c.over = true; lines.push('Time to retire.'); }
+  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);
     c.mates = teamMates(def, c.sex, c.season);

@@ -1,12 +1,14 @@
 // A pro's winter: its two pages (the invitations, then the contract and the money), its panel on the hub, and how it went
 // on the season's last page. The rules are in game/proLife.js.
-import { esc } from '../util.js';
+import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
-import { courseById } from '../data/courses.js';
-import { bandPage, footBar, onPage, panel } from './pageKit.js';
+import { courseById, eventName } from '../data/courses.js';
+import { bandPage, footBar, onPage, panel, BIG } from './pageKit.js';
+import { clubPlace } from '../game/clubs.js';
 import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
 import * as RV from '../game/rivals.js';
+import { isLast } from '../game/pastRunners.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
 const STYLE = 'display:grid;gap:22px;max-width:900px';
@@ -52,7 +54,7 @@ const deal = (c) => {
   let next = 'Do it and they offer more next winter. Miss it and the next one is smaller.';
   if (w.lvl === 1) next = 'Do it and they offer more next winter. Miss it and the contract ends.';
   if (w.lvl === P.CONTRACTS.length - 1) next = 'Do it and they sign you again. Miss it and the next one is smaller.';
-  return `<p>${esc(D.wants)}</p><p class="muted">${next}</p>`;
+  return `<p>${esc(D.wants)}</p><p class="muted">${isLast(c) ? 'It\'s your last winter, so there\'s no next contract to race for.' : next}</p>`;
 };
 /** @param {App} app @param {Career} c @param {() => void} onDone */
 function moneyPage(app, c, onDone) {
@@ -77,6 +79,23 @@ function moneyPage(app, c, onDone) {
   } });
 }
 
+/** After college: the club, what it pays and wants, and why it wants you. @param {Career} c */
+export function proPage(c) {
+  const o = K.proOffer(c), D = P.CONTRACTS[o.step], club = esc(o.club.name), rows = P.bestCollege(c), alone = !c.mp; // (a shared career has no money)
+  const pay = `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living. That leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
+  const none = `<p>They have a place for you, but no contract.${alone ? ' A part-time job pays for your living.' : ''}</p>${alone ? `<p>${esc(D.wants)}</p>` : ''}`;
+  let offer = none;
+  if (o.sponsored) offer = alone ? pay : '<p>A professional contract.</p>';
+  const why = rows.length ? `<ul class="sched">${rows.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ` : ''}of ${h.of}, in ${fmtTime(Number(h.time), h.track ? 2 : 0)}</small></span><span class="rs">${ordinal(Number(h.place))}</span></li>`).join('')}</ul>` : '';
+  return {
+    crumbs: '<span class="tag">Graduation</span>', title: club, style: STYLE, screen: 'pro-offer',
+    head: `<p class="lead">${esc(clubPlace(o.club.id))}. ${o.sponsored ? 'They want you to turn pro.' : 'You can run for them unsponsored.'}</p>`,
+    body: panel(o.sponsored ? 'The offer' : 'No contract yet', offer) + (why ? panel(o.sponsored ? 'Why they want you' : 'Your best in college', why) : '')
+      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${o.sponsored ? 'Sign and turn pro' : 'Keep running'}</button></div>`
+      + `<div class="btn-row pro-stop"><button class="btn" data-x="retire">Retire</button><span class="muted">${c.mp ? 'Your career ends after college.' : 'Your career ends after college. You\'re asked once more.'}</span></div>`,
+  };
+}
+
 /** On the hub: what they want, and how it's going. @param {Career} c */
 export function proPanel(c) {
   const w = P.winter(c);
@@ -87,12 +106,13 @@ export function proPanel(c) {
 
 /** @param {Career} c @param {P.Winter} w @param {P.WinterEnd} e */
 function offerHtml(c, w, e) {
-  const club = esc(c.team.name), D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
-  if (!w.lvl) return how + (e.lvl ? `<p><b>${club} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
+  const club = esc(c.team.name), to = P.nextClub(c), next = esc(to.name), moves = to.id !== c.team.id, D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
+  if (isLast(c)) return `${how}<p>That was your last winter as a pro, so there's nothing left to sign.</p>`;
+  if (!w.lvl) return how + (e.lvl ? `<p><b>${next} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
   if (!e.lvl) return `${how}<p><b>${club} won't renew your contract.</b> You can still run for them, with a job to pay for it.</p>`;
-  if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for. <b>${club} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;
+  if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for${moves ? `, and ${club} won't renew` : ''}. <b>${next} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;
   if (e.lvl === w.lvl) return `${how}<p><b>${club} signs you again for ${P.usd(D.pay)}.</b></p>`;
-  return `${how}<p>That's what they asked for, and they offer more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
+  return `${how}<p>That's what they asked for, and ${moves ? `<b>${next}</b> offers` : 'they offer'} more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay${moves ? ` with ${club}` : ''} on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
 }
 /** How the winter went, first on the season's last page. @param {Career} c */
 export function proEndHtml(c) {

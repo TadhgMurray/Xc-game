@@ -9,8 +9,8 @@
 // have been baked here anyway, and what is drawn is the same: page and workers draw on the same kind of canvas (pixel.js
 // rasterize; tests/spriteWorker.test.js).
 
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: Int32Array, prof?: Int16Array }} Made canvas: a side view's
- * runner, ready to be drawn, cols: its colors, 0xRRGGBB, and prof: its outline (PixelImage) */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made canvas: a side view's
+ * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
 /** a worker, the orders not sent to it yet, those it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
  * @typedef {{ w: Worker, out: object[], jobs: Map<number, Done>, since: number, looks: number }} Hand */
@@ -59,10 +59,10 @@ function hire() {
   h.w.onmessage = (e) => {
     h.since = Date.now(); h.looks = 0;
     if (e.data[0]?.took >= 0) took += (e.data[0].took / e.data.length - took) * 0.1;
-    for (const { id, px, pp, cut, pic, cols, prof, err } of e.data) {
+    for (const { id, px, pp, cut, pic, cols, err } of e.data) {
       const done = h.jobs.get(id);
       h.jobs.delete(id);
-      done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols, prof });
+      done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols: cols ?? undefined });
     }
   };
   h.w.onerror = (e) => letGo(h, e.message);

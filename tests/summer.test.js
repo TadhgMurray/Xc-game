@@ -30,7 +30,8 @@ test('a sensible summer brings most of the team to the start line, and big miles
 });
 test('the numbers on the cards are what the summers come to, and working them out changes nothing', () => {
   for (const k of ['slow', 'big']) {
-    const seeds = [11, 12, 13, 14, 15, 16], said = mean(seeds.map((s) => { const d = team(s), was = JSON.stringify(d), g = CO.summerGuess(d, k); assert.equal(JSON.stringify(d), was); return g / d.roster.length; }));
+    // (enough teams that who is on them hardly matters: their ids, and traits from those, hang on how many runners were made before)
+    const seeds = Array.from({ length: 24 }, (_, i) => 11 + i), said = mean(seeds.map((s) => { const d = team(s), was = JSON.stringify(d), g = CO.summerGuess(d, k); assert.equal(JSON.stringify(d), was); return g / d.roster.length; }));
     const did = mean(seeds.map((s) => { const d = team(s); CO.pickSummer(d, k); return through(d); }));
     assert.ok(Math.abs(said - did) < 0.12, `${k}: said ${said}, did ${did}`);
   }

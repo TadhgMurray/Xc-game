@@ -5,7 +5,7 @@ import { RNG, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, raceDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
-import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
+import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
 import { askLift, askRace } from './asks.js';
@@ -14,7 +14,7 @@ import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
 import {
-  hooks, note, saveCareer, current, program, divFor, depthChart, ensureCol, collegePoll, pollRank, formSeconds,
+  hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetMonth } from './schedule.js';
@@ -51,12 +51,12 @@ import { raced } from './proLife.js';
 export const USA_TEAM = {
   id: 'tME', name: 'United States', short: 'USA', colors: ['#0a3161', '#ffffff'], kitStyle: 'band',
 };
-/** @type {Team} */
-export const UNATTACHED = {
-  id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band',
-};
+export { UNATTACHED };
 /** @param {Career} c @param {Meet|null} [meet] */
-export const myTeamForRace = (c, meet) => (c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team);
+export const myTeamForRace = (c, meet) => {
+  if (meet?.guest) return UNATTACHED;
+  return c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team;
+};
 
 /** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean}} Squad */
 // Who runs for you at this meet, and whether you do.
@@ -65,6 +65,7 @@ export const myTeamForRace = (c, meet) => (c.tier === 'pro' && !meet?.clubs ? US
 export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0, why = c.weekOut ?? 'injured' } = {}) {
   /** @param {Athlete[]} athletes @returns {Squad} */
   const out = (athletes) => ({ runs: false, why, athletes });
+  if (meet.guest) return injured ? out([]) : { runs: true, athletes: [c.ath] };
   if (c.tier !== 'college') {
     const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a))
       .slice(0, c.tier === 'pro' ? 5 : 6);
@@ -192,7 +193,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, exclude };
+  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
@@ -261,7 +262,10 @@ export function recordMeet(c, race, meet) {
       s: c.season, tier: c.tier, title: meet.name, place: 1, team: true, label: `Team title, ${meet.name}`,
     });
   }
-  if (c.tier === 'college') updatePoll(c, teams);
+  if (c.tier === 'college') {
+    updatePoll(c, teams);
+    noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
+  }
   if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines);
   c.history.push(entry);
   hooks.recorded?.(c, race, meet, entry);
