@@ -80,3 +80,19 @@ test('a tuft hidden stays so until it is shown again, and not in the row that co
   assert.equal(G.hides(5 + 128), false); assert.equal(G.hid.reduce((a, b) => a + b, 0), 0);
   G.hide(5, 5000, true); assert.equal(G.hides(5), false);
 });
+
+test('before the gun the rows ahead are made, none in the place of one in view, and the ones out of view twice', () => {
+  const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype), R = new Array(256), /** @type {number[]} */ made = [];
+  s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true }; s._rows = { on: [], R };
+  s.sc = { race: { t: 0 }, track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
+  s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (Math.abs(m) + 1), vy: 20 });
+  s.tuftRow = (/** @type {number} */ m) => {
+    if (R[m & 255]?.m === m) return R[m & 255];
+    made.push(m); return (R[m & 255] = { ...rowOf(20, m + 3), m, gen: made.length });
+  };
+  for (let i = 0; i < 400; i++) s.tuftsTo(G, () => 400);
+  const times = (/** @type {number} */ m) => made.filter((x) => x === m).length;
+  for (let m = 0; m < 250; m++) { assert.equal(R[m & 255].m, m); assert.equal(times(m), m < 84 ? 1 : 2, `row ${m}`); }
+  const n = made.length; s.sc.race.t = 1; s.cv.cs = 160; s.tuftsTo(G, () => 400);
+  assert.equal(made.length, n, 'the race finds them made');
+});
