@@ -883,6 +883,7 @@ export class ChaseView {
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
+    if (jump && sc.pp) sc.pp.cutAt = sc.pp.frameNo;
     // smoothing runs in race time, so the camera keeps up at 8x or 32x just as it does at 1x
     /** @param {number} rate */
     const ease = (rate) => 1 - Math.exp(-dt * rate * Math.max(1, sc.timeScale || 1));
@@ -1061,7 +1062,9 @@ export class ChaseView {
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {
-    this.F = Math.max(W * 0.62, Hv * 0.95);
+    const F = Math.max(W * 0.62, Hv * 0.95), { pp } = this.sc;
+    if (F !== this.F && pp) pp.cutAt = pp.frameNo;
+    this.F = F;
     this.cx = W / 2; this.cyS = Hv * 0.44;
     this.cy_ = Math.cos(this.yaw); this.sy_ = Math.sin(this.yaw); this.cp_ = Math.cos(this.pitch);
     this.sp_ = Math.sin(this.pitch);
