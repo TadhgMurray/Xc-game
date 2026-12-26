@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { ENGINE } from '../js/sim/engine.js';
+import { hashStr } from '../js/util.js';
 
 // Taken from the engine as it was at 5a1af94. A change meant to alter races alters these: take them again with
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
@@ -20,4 +22,10 @@ const WAS = {
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
   assert.deepEqual(JSON.parse(stdout), WAS);
+});
+
+// All players' records can only check a run on the engine it was run on: races changed on purpose are a new engine.
+test('races that changed are a new engine', () => {
+  const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
+  assert.equal(now, '1: 623212114', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });

@@ -1,0 +1,94 @@
+// All players' records on the server: a run is checked before it is listed, one a player, and can be taken down.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { kinds } from './raceKinds.mjs';
+import { RunRecorder, whole, stepsIn, TICK } from '../js/game/runLog.js';
+import { boardKey, dayKey, keyOfRace, okKey, anyRoute, routeOf } from '../js/game/boards.js';
+import { okName, shownName } from '../js/game/okName.js';
+import { dailyRace } from '../js/ui/daily.js';
+import { dailyOn, dayOf } from '../js/game/daily.js';
+
+const { startRelay } = await import('../server/relay.mjs');
+const all = await kinds();
+
+/** a run of a race, sent as the game sends it; push: how hard */
+function run(race, push = 1) {
+  const rec = new RunRecorder(race), c = race.player.ctrl, k = { over: 0 };
+  Object.assign(c, { auto: false, touched: true, dialSet: true, effort: push });
+  while (!race.player.done) { const n = whole(0.09, k), m = stepsIn(n); rec.before(n); for (let j = 0; j < m; j++) race.step(n / TICK / m); rec.after(); }
+  return JSON.parse(JSON.stringify({ o: rec.note, l: rec.log }));
+}
+const KEYS = ['a', 'b', 'c'].map((x) => x.repeat(32));
+
+async function server(dir) {
+  const R = await startRelay({ port: 0, host: '127.0.0.1', data: dir });
+  const call = async (method, p, body, token) => {
+    const r = await fetch(`http://127.0.0.1:${R.port}/api/${p}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { status: r.status, body: await r.json() };
+  };
+  const board = async (b, me = '') => (await call('GET', `marks?b=${encodeURIComponent(b)}&me=${me}`)).body;
+  const sent = async (b, x) => {
+    const r = await call('POST', 'marks', { b, ...x });
+    for (let i = 0; r.body.s === 'wait' && i < 300; i++) { r.body.s = (await call('GET', `marks/run?me=${r.body.id}&b=${encodeURIComponent(b)}`)).body.s; await new Promise((f) => setTimeout(f, 50)); }
+    return r;
+  };
+  return { R, call, board, sent };
+}
+
+test('a run is checked, listed, bettered, renamed and taken down', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-marks-'));
+  let S = await server(dir);
+  try {
+    const race = all.t1500(3), b = keyOfRace(race), slow = run(race, 0.93), fast = run(all.t1500(3), 1);
+    assert.ok(fast.l.t < slow.l.t);
+    const A = { key: KEYS[0], name: 'Ana  <b>' }, r1 = await S.sent(b, { ...A, ...slow });
+    assert.equal(r1.status, 202); assert.equal(r1.body.s, 'ok');
+    let B = await S.board(b, r1.body.id);
+    assert.equal(B.me, 1); assert.equal(B.rows[0].n, 'Ana b'); assert.equal(B.rows[0].rn, 'Riley Shaw'); assert.ok(B.rows[0].r > 300, 'its rating');
+    assert.equal(B.rows[0].t, Math.round(slow.l.t * 100) / 100);
+    // no key or uid of theirs is given out
+    assert.ok(!JSON.stringify(B).includes(KEYS[0]));
+    // a better one takes its place; a worse one is not even waited for
+    assert.equal((await S.sent(b, { ...A, ...fast })).body.s, 'ok');
+    assert.equal((await S.sent(b, { ...A, ...slow })).body.s, 'own');
+    B = await S.board(b, r1.body.id); assert.equal(B.of, 1); assert.equal(B.rows[0].t, Math.round(fast.l.t * 100) / 100);
+    // a time that isn't the run's, a better runner than there was, a run for another board
+    const lie = structuredClone(fast); lie.l.t -= 5;
+    const other = await S.sent(b, { key: KEYS[1], name: 'Ben', ...lie }); assert.equal(other.body.s, 'no');
+    const strong = structuredClone(fast); strong.o.R[strong.o.me][2][0] = 99; assert.equal((await S.sent(b, { key: KEYS[1], name: 'Ben', ...strong })).body.s, 'no');
+    assert.equal((await S.sent(boardKey('vcp', 'hsB', 5000), { key: KEYS[1], name: 'Ben', ...fast })).status, 400);
+    for (const bad of [{ name: '' }, { name: 'h1tler' }, { key: 'x' }, { l: null }, { o: { ...fast.o, c: '../x' } }]) assert.equal((await S.sent(b, { key: KEYS[1], name: 'Ben', ...fast, ...bad })).status, 400);
+    assert.equal((await S.board(b)).of, 1);
+    // it's all there after a restart, and signing in brings it along
+    await S.R.close(); S = await server(dir);
+    const token = (await S.call('POST', 'signup', { user: 'ana', pass: 'longenough' })).body.token;
+    const named = await S.call('POST', 'marks/name', { key: KEYS[0], name: 'Ana Two' }, token);
+    B = await S.board(b, named.body.id); assert.equal(B.me, 1); assert.equal(B.of, 1); assert.equal(B.rows[0].n, 'Ana Two');
+    await S.call('POST', 'marks/clear', { key: KEYS[0] }, token);
+    assert.equal((await S.board(b)).of, 0);
+    assert.ok(!fs.readdirSync(path.join(dir, 'marks', 'by')).length); assert.ok(!fs.readdirSync(path.join(dir, 'marks', 'queue')).length);
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
+test('the race of the day: the day makes the race, and the first try stands', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-marks-')), S = await server(dir), day = dayOf();
+  try {
+    const mk = (p) => run(dailyRace(dailyOn(day), 'Zed Zed'), p).l, a = mk(0.95), z = mk(1), b = dayKey(day);
+    const [r, s] = [await S.sent(b, { key: KEYS[0], name: 'Ana', day, l: a }), await S.sent(b, { key: KEYS[1], name: 'Ben', day, l: z })];
+    assert.equal(r.body.s, 'ok'); assert.equal(s.body.s, 'ok');
+    assert.equal((await S.sent(b, { key: KEYS[0], name: 'Ana', day, l: z })).body.s, 'own');
+    const B = await S.board(b, r.body.id); assert.equal(B.of, 2); assert.equal(B.me, 2); assert.deepEqual(B.rows.map((x) => x.n), ['Ben', 'Ana']);
+    assert.equal((await S.sent(dayKey(day - 3), { key: KEYS[2], name: 'Cy', day: day - 3, l: z })).status, 400);
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
+test('boards and names', () => {
+  const k = boardKey('vcp', 'hsB', 5000);
+  assert.ok(okKey(k)); assert.ok(okKey('t|i|colW|1609')); assert.ok(okKey('d|20813'));
+  assert.equal(anyRoute(k), 'x|vcp|hsB|5000'); assert.notEqual(routeOf('vcp'), routeOf('mtsac'));
+  for (const bad of ['', 'x', 'd|1', 'x|nowhere|a|hsB|5000', 'x|vcp|../|hsB|5000', 't|q|hsB|800', '__proto__', 5]) assert.ok(!okKey(bad), String(bad));
+  for (const n of ['Jordan Reyes', 'Dick Van Dyke', 'Nazir', 'Pornchai', 'Harshit', 'Nigeria', 'Cassandra', 'Therapist', 'Kikelomo', 'Dickinson', 'José', '李雷', 'Hancock', 'A J']) assert.ok(okName(n), n);
+  for (const n of ['fuckyou', 'F.U.C.K', 'n1gger', 'niggggger', 'xXfaggotXx', 'a nazi', 'b1tch', 'c u n t']) assert.ok(!okName(n), n);
+  assert.equal(shownName(' <i>Ana</i>\u202e  "x" '), 'iAnai x');
+});

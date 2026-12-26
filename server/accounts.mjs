@@ -8,6 +8,7 @@
 //   profiles/<uid>.json   each person's profile and stats, as the game sends it
 //   leagues/<code>.json   a league: members, each member's athlete entry and results
 //   teams/<code>.json     a team career: owner, members and each member's row
+//   marks/                all players' records (server/marks.mjs, with its own calls: /api/marks)
 // Every write goes to a temporary file first and is then renamed over the old one.
 //
 // HTTP API (JSON in and out; send the token as "Authorization: Bearer <token>"):
@@ -33,6 +34,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { marksApi } from './marks.mjs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -81,11 +83,11 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
 
   // --- rate limits on signing up and in: per address and per username ------------------------
   const hits = new Map();
-  function limited(key, max) {
-    const t = now(), h = (hits.get(key) || []).filter((x) => t - x < 60000);
+  function limited(key, max, span = 60000) {
+    const t = now(), h = (hits.get(key) || []).filter((x) => t - x < span);
     if (h.length >= max) { hits.set(key, h); return true; }
     h.push(t); hits.set(key, h);
-    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 60000)) hits.delete(k);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 36e5)) hits.delete(k);
     return false;
   }
 
@@ -138,6 +140,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     return [200, { token: newToken(uid), uid, user: u.user }];
   }
 
+  const marks = marksApi({ dir, now, limited, log, changed: () => respCache.clear() }); // all players' records
   async function route(req, url, body, ip) {
     const p = url.pathname.replace(/\/+$/, ''), M = req.method;
     if (p === '/api/hello' && M === 'GET') return [200, { accounts: true }];
@@ -148,6 +151,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       return [200, { names: Object.fromEntries(ids.filter((id) => users.users[id]).map((id) => [id, users.users[id].user])) }];
     }
     const me = who(req);
+    if (p.startsWith('/api/marks')) return marks.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
     if (!me) return [401, { error: 'Sign in first.' }];
     if (p === '/api/signout' && M === 'POST') { delete tokens[me.key]; saveTokens(); return [200, { ok: true }]; }
     if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user }];
@@ -316,5 +320,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  }, { counts });
+  }, { counts, close: marks.close });
 }
