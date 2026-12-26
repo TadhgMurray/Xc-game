@@ -2,7 +2,7 @@
 // Where the day's tents, buses and fans go at a venue with ground of its own drawn (data/paved.js): a tent that would stand
 // on a road, a lot or the track is put up on the nearest free grass by the course, and a fan who would be on a marked
 // running track stands a little farther out or along the rope. Nobody is left out for it. Worked out once.
-import { ownTrack, standsOn } from './xcTracks.js';
+import { onRoad, ownTrack, standsOn } from './xcTracks.js';
 import { PAVED } from '../data/paved.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -60,16 +60,19 @@ function nearest(v, t, free) {
   return null;
 }
 
-/** where a fan stands who'd be at s, off m past the course's edge: there, or moved off a marked track (none in water: fanOK)
+/** where a fan stands who'd be at s, off m past the course's edge: there, or moved off a marked track or a road beside the course (none in water: fanOK)
  * @param {View} v @param {number} s @param {number} side @param {number} off @returns {[number, number] | null} its s and
  *   how far out; null, no room for one */
 export function fanPlace(v, s, side, off) {
   const bad = (/** @type {number} */ t, /** @type {number} */ o) => {
     const [x, y] = v.side(v.at(t), side * (v.hw(t) + o));
-    return ownTrack(v, x, y);
+    return ownTrack(v, x, y) || onRoad(v, x, y);
   };
   if (!v.fanOK(s, side, off)) return null;
   if (!bad(s, off)) return [s, off];
-  for (let o = 0; o <= 14; o += 0.5) for (const a of [0, 1, -1, 2, -2, 4, -4, 7, -7]) if (s + a > 0 && !bad(s + a, off + o) && v.fanOK(s + a, side, off + o)) return [s + a, off + o];
-  return null;
+  for (const near of [[0, 1, -1, 2, -2, 4, -4, 7, -7], [12, -12, 18, -18, 26, -26]]) for (let o = 0; o <= 14; o += 0.5) for (const a of near) {
+    if (s + a > 0 && !bad(s + a, off + o) && v.fanOK(s + a, side, off + o)) return [s + a, off + o];
+  }
+  const [x, y] = v.side(v.at(s), side * (v.hw(s) + off));
+  return ownTrack(v, x, y) ? null : [s, off]; // (road all about: at its edge, as anyone would)
 }

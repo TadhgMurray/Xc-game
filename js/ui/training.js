@@ -3,7 +3,7 @@
 // week's workouts and what the training did.
 
 import { words } from '../game/asks.js';
-import { esc, clamp, fmtTime } from '../util.js';
+import { esc, clamp, fmtTime, minus } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
@@ -75,7 +75,7 @@ export function seasonStrip(c) {
   if (wo > 0) toGo = `${wo} week${wo > 1 ? 's' : ''} to the ${nm}`; else if (wo === 0) toGo = `${nm} this week`;
   return `<div class="splan">
     <div class="splan-h"><span><span class="label">Season plan</span><b title="${esc(PHASES[ph].what)}">${PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
-    <div class="splan-row${sp.weeks.length > 14 ? ' dense' : ''}" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === week ? 'now' : ''} ${x.week < week ? 'done' : ''}" title="Week ${x.week}: ${PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : ''}${!x.target && x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
+    <div class="splan-row${sp.weeks.length > 14 ? ' dense' : ''}" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === week ? 'now' : ''} ${x.week < week ? 'done' : ''}" title="Week ${minus(x.week)}: ${PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : ''}${!x.target && x.meet ? '●' : ''}<i>${minus(x.week)}</i></span>`).join('')}</div>
   </div>`;
 }
 /** @param {App} app @param {WPlanner} c @param {() => void} done */
@@ -106,7 +106,7 @@ export function weekGrid(wk) {
 function weekKeys(wk, { ath, est, event }) {
   const keys = wk.days.filter((d) => isKey(d.s)).map((d) => {
     const t = ath && est ? W.targetText(ath, est, d.s, event) : '';
-    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t)}</span>` : ''}</li>`;
+    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : ''}</li>`;
   }).join('');
   return keys ? `<ul class="wkeys">${keys}</ul>` : '';
 }

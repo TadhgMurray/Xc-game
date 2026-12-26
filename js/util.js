@@ -60,6 +60,8 @@ export function signPct(f) {
   if (Math.abs(f) < 0.0005) s = '±';
   return `${s}${Math.abs(f * 100).toFixed(1)}%`;
 }
+/** a number with a real minus: −2 @param {number} n */
+export const minus = (n) => String(n).replace('-', '−');
 /** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
 export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
 /** Names in a sentence: "A", "A and B", "A, B and C". @param {string[]} l */

@@ -304,7 +304,7 @@ function letters(c, r, s, entry) {
   const rest = fresh.slice(3).map((p) => p.name);
   if (rest.length) {
     const more = rest.length === 1 ? 'one more program' : `${rest.length} more programs`;
-    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${rest.join(', ')}.` });
+    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${stop(rest.join(', '))}` });
     news.push(`${rest.length === 1 ? 'A letter' : 'Letters'} from ${more}.`);
   }
   return news;
