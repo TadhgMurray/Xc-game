@@ -459,20 +459,24 @@ function cellOf(r, i, j, rows, NC, sun) {
 /** a shrub's cells as rectangles (kept.js drawCells): its foot, then up each column those of one color as one
  * @param {Shrub} o @param {number} NC @param {number} NR @param {number} sun */
 function shrubCells(o, NC, NR, sun) {
-  const C = [4, Math.round(NC * 0.1), Math.round(NC * 0.9), 0, 1];
+  // (put together in one list kept for it, and copied out)
+  const C = CELLS;
+  let n = 5;
+  C[0] = 4; C[1] = Math.round(NC * 0.1); C[2] = Math.round(NC * 0.9); C[3] = 0; C[4] = 1;
   for (let i = 0; i < NC; i++) {
     const rows = rowsOf(o, i, NC, NR);
     let j0 = 0, c0 = -1;
     for (let j = 0; j < rows; j++) {
       const c = cellOf(o.r, i, j, rows, NC, sun);
       if (c === c0) continue;
-      if (c0 >= 0) C.push(c0, i, i + 1, j0, j);
+      if (c0 >= 0) { C[n] = c0; C[n + 1] = i; C[n + 2] = i + 1; C[n + 3] = j0; C[n + 4] = j; n += 5; }
       c0 = c; j0 = j;
     }
-    if (c0 >= 0) C.push(c0, i, i + 1, j0, rows);
+    if (c0 >= 0) { C[n] = c0; C[n + 1] = i; C[n + 2] = i + 1; C[n + 3] = j0; C[n + 4] = rows; n += 5; }
   }
-  return Uint8Array.from(C);
+  return C.slice(0, n);
 }
+/** shrubCells' list as it is made: a column's cells are at most as many as its rows, five numbers each */ const CELLS = new Uint8Array(5 + 40 * 256 * 5);
 /** a shrub's four colors in the haze */ const SHRUB_FOG = ['', '', '', ''];
 /** A chaparral shrub: a low ragged mound of gray-green, its own shadow at its foot.
  * @param {View} v @param {Ctx} ctx @param {Shrub} o @param {Fog} fog */
