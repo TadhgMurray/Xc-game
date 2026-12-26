@@ -144,7 +144,7 @@ export function raceDayLayout(g) {
 }
 
 /** what's baked for a course and style is kept under @param {View['sc']} sc */
-const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+export const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
 /** the ground's tiles for it made ahead, one a step, each put on the picture's own canvas as a pattern once, unseen: a tile
  * is only painted when first used, and the lot at once was a sixth of a second on a slow phone
  * @param {View['sc']} sc @returns {Generator<unknown, void>} */
@@ -201,6 +201,8 @@ export class ChaseScenery {
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
   /** @type {string | null} */ tlKey = null;
   /** @type {(HTMLCanvasElement & { q: number })[] | null} */ tl = null;
+  /** the sky and tree lines of a new height, under way (chaseBaked.js)
+   * @type {{ [k in 'sky' | 'lines']?: { key: string, g: Generator<unknown, unknown> } }} */ later = {};
   /** @type {Record<string, TreeSprite[]>} */ spr = {};
 
   /** @param {View} cv */

@@ -39,6 +39,7 @@ import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from '.
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { takePlanted, takePlanting } from './planted.js';
+import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -997,6 +998,7 @@ export class ChaseView {
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
     while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);
+    if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
