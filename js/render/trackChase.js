@@ -442,7 +442,7 @@ function lineW(view, ctx, pts, col, wid) {
  */
 /**
  * The infield, in world space: the curb's oval filled with mown stripes (indoors, the arena floor)
- * and the field-event areas, clipped to the curb.
+ * and the field-event areas. (Not clipped to the curb: what goes past it goes under the track, drawn next.)
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
@@ -451,9 +451,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   /** @type {P3[]} */
   const curb = I.curb.map(([x, y]) => [x, y, z]);
   if (!view.poly(ctx, curb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
-  ctx.save();
-  ctx.beginPath();
-  if (view.path?.(ctx, curb)) ctx.clip();
   /** @type {Ground} */
   const G = {
     view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
@@ -469,7 +466,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   // the steeplechase water jump inside the second bend, when this race doesn't use it
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
-  ctx.restore();
 }
 /**
  * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the

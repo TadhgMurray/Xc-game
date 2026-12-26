@@ -12,6 +12,7 @@ import * as K from '../game/career.js';
 import { divOf, divName } from '../game/programs.js';
 import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
+import { wayLine } from '../game/homeState.js';
 import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
 import { evMeters, evShort } from '../data/events.js';
@@ -67,8 +68,12 @@ export function trackMeetHead(c, meet, en, going) {
   const at = meetTimeText(meet.name, course, evMeters(evs[0] ?? 1609), K.divFor(c.tier, c.sex));
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
   if (meet.champ) tag = ' <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${at && `${at}, `}${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${at && `${at}, `}${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${wayHtml(going ? '' : evs.map((ev) => [ev, wayLine(meet, Number(ev))]).filter((x) => x[1])
+    .map(([ev, t], _, all) => (all.length > 1 ? `${eventName(ev)}: ${t}` : t)).join(' '))}${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
+
+/** Who goes on from a real state's meet. @param {string} t */
+export const wayHtml = (t) => (t ? `<p class="muted" style="margin:4px 0 0">${esc(t)}</p>` : '');
 
 /** @param {Ev | null | undefined} next @param {Going} going */
 function nextLine(next, going) {
@@ -138,10 +143,15 @@ const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor stand
 /** @param {Career} c @param {ReturnType<typeof T.eventOutlook>} outlook @param {number[]} pick @param {boolean} indoor */
 function pickerBody(c, outlook, pick, indoor) {
   const best = outlook[0].ev, stdName = c.tier === 'college' ? divName(STD[indoor ? 'indoor' : 'outdoor'].college, divOf(K.program(c))) : STD[indoor ? 'indoor' : 'outdoor'][c.tier];
+  const stdOf = (/** @type {number} */ ev) => {
+    if (indoor) return stdName;
+    if (T.natsOnly(c, ev)) return 'nationals standard';
+    return c.tier === 'hs' && T.stateTime(c, ev) ? 'time for State' : stdName;
+  };
   const plans = outlook.map((o) => {
     const i = pick.indexOf(o.ev), note = T.eventNote(c, o.ev, indoor);
     let role = i === 1 ? ', double' : ''; if (i === 0) role = ', main';
-    return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${role}</b><span>Trial ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${!indoor && T.natsOnly(c, o.ev) ? 'nationals standard' : stdName} (${markT(o.std)})${o.ev === best ? '<br><b class="cpick">Coach\'s pick</b>' : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</span></button>`;
+    return `<button class="plan ${i >= 0 ? 'on' : ''}" data-ev="${o.ev}"><b>${esc(eventName(o.ev))}${role}</b><span>Trial ${markT(o.t)}<br>${o.ratio <= 1 ? 'Under' : `${((o.ratio - 1) * 100).toFixed(1)}% off`} the ${stdOf(o.ev)} (${markT(o.std)})${o.ev === best ? '<br><b class="cpick">Coach\'s pick</b>' : ''}${note ? `<br><small>${esc(note)}</small>` : ''}</span></button>`;
   }).join('');
   return `<p>${c.tier === 'pro' ? 'Pick an event.' : 'Pick one event, or two to double.'}</p><div class="plan-grid">${plans}</div>${indoor && I.relaysLine(c) ? `<p class="muted" style="font-size:14px;margin:0">${esc(I.relaysLine(c))}</p>` : ''}`;
 }
