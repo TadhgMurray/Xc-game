@@ -18138,7 +18138,7 @@ export const XC_COURSES_2 = [
       trees: 'autumn', grass: '#6f9347', rough: '#8f8a55', dirt: '#8a7050', crowd: 1.3, leaves: true },
   },
   {
-    id: 'timpanogos', exact: true, name: 'Timpanogos Golf Club', place: 'Provo, Utah', country: 'USA', region: 'Mountain',
+    id: 'timpanogos', exact: true, name: 'Timpanogos Golf Club', place: 'Provo, Utah', country: 'USA', region: 'West',
     blurb: 'Brigham Young\'s home course, on flat ground between the freeway and Utah Lake with the Wasatch standing over it. Each 2 km lap goes around one lake, over beside the canal and back between two more, and at 4,500 feet nobody gets the air back.',
     meets: 'NCAA Mountain Regional (2021); Brigham Young home meets',
     // the 2 km loop of the 2021 NCAA Mountain Regional, from the course map in the meet's manual, a line on an aerial photo,
