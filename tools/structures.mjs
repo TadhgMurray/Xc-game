@@ -65,23 +65,23 @@ const startOf = (v) => Array.from({ length: 7 }, (_, k) => { const a = v.at(k * 
 /** a course's structures, where each is and what is wrong with it, and the course's line @param {any} course @param {{ div?: string, meters?: number }} [o] */
 export async function audit(course, o) {
   const v = await viewOf(course, o), P = placeOf(v, landOf(v));
-  return { L: structuresOf(v).map((s) => { const r = check(s, { ...P, eyes: P.eyesOf(s) }); return { kind: s.kind, name: s.name, r, bad: faults(r), mid: s.foot.length ? middle(s) : null, box: s.foot.length ? boxed(s) : null }; }), line: lineOf(v), start: startOf(v), way: v.madeWay };
+  return { L: structuresOf(v).map((s) => { const r = check(s, { ...P, eyes: P.eyesOf(s) }); return { kind: s.kind, name: s.name, r, bad: faults(r), mid: s.foot.length ? middle(s) : null, box: s.foot.length ? boxed(s) : null }; }), line: lineOf(v), start: startOf(v) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const A = process.argv.slice(2), all = A.includes('--all'), jf = A.includes('--json') ? A[A.indexOf('--json') + 1] : null;
-  const ids = A.filter((a, i) => !a.startsWith('--') && A[i - 1] !== '--json'), out = {}, lines = {}, starts = {}, ways = {};
+  const ids = A.filter((a, i) => !a.startsWith('--') && A[i - 1] !== '--json'), out = {}, lines = {}, starts = {};
   let bad = 0, n = 0;
   for (const id of ids.length ? ids : OPEN.map((c) => c.id)) {
     const [name, m] = id.split('@'), c = OPEN.find((q) => q.id === name);
     if (!c) { console.log(`no course ${name}`); bad++; continue; }
-    const { L, line, start, way } = await audit(c, m ? { meters: +m } : {}), K = /** @type {Record<string, number[]>} */ ({});
+    const { L, line, start } = await audit(c, m ? { meters: +m } : {}), K = /** @type {Record<string, number[]>} */ ({});
     for (const q of L) { const k = (K[q.kind] ??= [0, 0]); k[0]++; if (q.bad.length) k[1]++; }
     console.log(`${id}: ${Object.entries(K).map(([k, [a, b]]) => `${a} ${k}${b ? ` (${b} at fault)` : ''}`).join(', ') || 'nothing built'}`);
     for (const q of L) if (all || q.bad.length) console.log(`   ${q.name}: ${q.bad.join('; ') || 'whole'}${q.r.at && q.bad.length ? `  [${q.r.at.map((x) => x.toFixed(1)).join(', ')}]` : ''}`);
-    n += L.length; bad += L.filter((q) => q.bad.length).length; out[id] = L; lines[id] = line; starts[id] = start; ways[id] = way;
+    n += L.length; bad += L.filter((q) => q.bad.length).length; out[id] = L; lines[id] = line; starts[id] = start;
   }
   console.log(`${n} structures, ${bad} at fault`);
-  if (jf) writeFileSync(jf, JSON.stringify({ out, lines, starts, ways }));
+  if (jf) writeFileSync(jf, JSON.stringify({ out, lines, starts }));
   process.exitCode = bad ? 1 : 0;
 }

@@ -8,7 +8,8 @@ Where they stand: Microsoft's Global ML Building Footprints (https://github.com/
 outlines drawn from aerial and satellite photographs. How tall: the course's own laser scan (USGS 3DEP), the roof over the ground
 beside it. Left out: one the game has already (js/data/osm, the course's own structures), under --minarea, within --clear of the
 course, across a street, under half of it a roof in the scan (gone, or never there: built since, it is listed by name of 'keep' in
-outlines.json, looked at on the photograph), and those listed there under 'not'. A course with no scan: heights by size.
+outlines.json, looked at on the photograph), and those listed there under 'not' ('drawn': by
+hand on the photograph, in place of a wrong one). A course with no scan: heights by size.
 Needs: pip install "laspy[lazrs]" numpy scipy
 """
 import argparse, csv, io, json, math, os, re, subprocess, sys, time, urllib.request, zlib
@@ -21,12 +22,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..
 ap = argparse.ArgumentParser()
 ap.add_argument('--id', required=True); ap.add_argument('--work', required=True)
 ap.add_argument('--reach', type=float, default=700); ap.add_argument('--minarea', type=float, default=20)
-ap.add_argument('--clear', type=float, default=8); ap.add_argument('--merc', action='store_true', help="the fit is in fetch.py's metres")
+ap.add_argument('--clear', type=float, default=8)
 o = ap.parse_args()
 os.makedirs(o.work, exist_ok=True)
 SEEN = json.load(open(os.path.join(HERE, 'outlines.json'))).get(o.id, {})
 F = json.load(open(os.path.join(HERE, 'fits', o.id + '.json'))); lat0, lon0 = F['lat'], F['lon']
-o.merc = (o.merc or SEEN.get('merc', False)) and 'ways' not in F
+o.merc = 'ways' not in F  # (the fit's own metres: fetch.py's, local web mercator, but for geofit.py's: frame.py)
 A = np.array(F['A'], float); M = np.linalg.inv(np.vstack([A, [0, 0, 1]]))
 C0 = math.cos(math.radians(lat0)); KX, KY, R = 111320 * C0, 110540, 6378137.0
 MY0 = math.log(math.tan(math.pi / 4 + math.radians(lat0) / 2))
@@ -214,7 +215,7 @@ def roof(p):
 
 at = lambda c, key: any(math.dist(c, q) < 6 for q in SEEN.get(key, []))
 n = dict(all=0, have=0, course=0, street=0, small=0, far=0, gone=0, seen=0); out = []; gone = []
-for p in sorted((world(r)[:-1] for r in rings), key=lambda p: -area(p)):
+for p in sorted([world(r)[:-1] for r in rings] + [np.array(q, float) for q in SEEN.get('drawn', [])], key=lambda p: -area(p)):
     n['all'] += 1; c = p.mean(0); W = walls(p); d = T.query(W)[0].min()
     if d > o.reach: n['far'] += 1; continue
     if area(p) < o.minarea: n['small'] += 1; continue

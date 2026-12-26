@@ -15,7 +15,6 @@ const DIRT = '#b59c7a';
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
-const DOORS = ['#6b2f2a', '#2f3b4c', '#e4ddcc', '#4a3527', '#3b4a3c'];
 const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
 const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
 
@@ -441,19 +440,9 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], tiny(1.2) ? glazed(k) : wall, false, false); }
       if (!top) S.face(hi, tint(roof), false, false);
     } else S.prism(p, zb, zt, wall, tint(roof), top ? 2 : 1);
-    if (top && !H) S.loft([at(eave, zt - 0.08), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof });
-    else if (top) {
-      S.loft([at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: 1 });
-      // (the eaves' edge, 18 cm: where it is seen from the course and over a quarter of a pixel; their underside, only from near by)
-      const [lo, hi] = [at(eave, zt - 0.08), at(eave, zt + 0.1)];
-      if (!tiny(4 * 0.18)) for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], roof, false, false); }
-      if (off < 60) S.face(lo.reverse(), roof, false, false);
-    }
-    // near enough to tell them apart (a third of a meter over a pixel: about 90 m off on a phone or a laptop): windows one by one, and a door on
-    // the longest wall seen from the course; farther off a story's windows are one band
-    const near = !tiny(0.33), hall = area >= 400 || h > 9;
-    let front = -1, fd = 3;
-    if (near) for (let k = 0; k < m; k++) { const q = p[(k + 1) % m], d = Math.hypot(q[0] - p[k][0], q[1] - p[k][1]); if (see[k] && d > fd) { fd = d; front = k; } }
+    // (the eaves' edge, 18 cm: left out where it is under a quarter of a pixel)
+    const edge = !tiny(4 * 0.18);
+    if (top) S.loft([...(edge ? [at(eave, zt - 0.08)] : []), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: edge ? 0 : 1 });
     for (let k = 0; k < m; k++) {
       if (!see[k]) continue;
       const [ax, ay] = p[k], [bx, by] = p[(k + 1) % m], ex = bx - ax, ey = by - ay, d = Math.hypot(ex, ey), nx = ey / d, ny = -ex / d;
@@ -468,23 +457,11 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       for (let f = 0; f < fl; f++) {
         const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
         if (z1 > zt - 0.3) break;
-        if (!near) { quad(pad, d - pad, z0, z1, win); continue; }
-        const { c, w, n: nw } = panes(d, hall), door = k === front && !f ? Math.floor(nw * (0.3 + 0.5 * H1(n, 73))) : -1;
-        for (let j = 0; j < nw; j++) {
-          const a = (d - nw * c) / 2 + (j + 0.5) * c;
-          if (j !== door) quad(a - w / 2, a + w / 2, z0, z1, win);
-          else quad(a - (hall ? 1 : 0.5), a + (hall ? 1 : 0.5), zf, zf + 2.1, hall ? win : rgb(DOORS[Math.floor(H1(n, 74) * DOORS.length)]));
-        }
+        quad(pad, d - pad, z0, z1, win);
       }
     }
   });
   return S.list;
-}
-/** A story's windows along a wall d long: how many, how far apart from middle to middle and how wide, m. A house's about 1.1 m
- * wide; a school's or a hall's wider and closer. @param {number} d @param {boolean} hall */
-function panes(d, hall) {
-  const n = clamp(hall ? Math.floor((d - 0.6) / 3.2) : Math.round((d - 0.6) / 2.7), 1, 16), c = (d - 0.6) / n;
-  return { n, c, w: hall ? c * 0.62 : Math.min(1.15, c * 0.5) };
 }
 /** how far from the camera houses are drawn, m (chaseGL.js) */
 export const BLD_NEAR = 550;
@@ -557,11 +534,12 @@ export const bldGeom = (osm, hz, way = null, px = Infinity) => meshOf(bldSolids(
 /**
  * A lane's line in stretches of equal length: a circle around each (x, y, z, r: four numbers of C), a car's place on it
  * (Traffic.update) and the longest car's reach, and a meter over, inside it.
+ * B: a box around every car on it (x0, y0, z0, x1, y1, z1), for what hides it (GroundHide.hidden).
  * far: how far off (m a pixel) the largest car is under a pixel. @param {Lane} ln @param {{ len: number, hgt: number }[]} cars
  */
 function stretches(ln, cars) {
-  const { q, off } = ln, m = q.L.length, T = q.L[m - 1], n = Math.max(1, Math.round(T / 60)), C = new Float64Array(n * 4);
-  const len = cars.reduce((a, c) => Math.max(a, c.len), 0), far = cars.reduce((a, c) => Math.max(a, c.len, 3 * c.hgt), 0);
+  const { q, off } = ln, m = q.L.length, T = q.L[m - 1], n = Math.max(1, Math.round(T / 60)), C = new Float64Array(n * 4), B = new Float64Array(n * 6);
+  const len = cars.reduce((a, c) => Math.max(a, c.len), 0), far = cars.reduce((a, c) => Math.max(a, c.len, 3 * c.hgt), 0), top = cars.reduce((a, c) => Math.max(a, c.hgt), 0);
   for (let i = 0, k0 = 0; i < n; i++) {
     const a0 = (T * i) / n - 0.01, a1 = (T * (i + 1)) / n + 0.01;
     while (k0 < m - 2 && q.L[k0 + 1] < a0) k0++;
@@ -576,8 +554,9 @@ function stretches(ln, cars) {
       if (q.L[k] > a1) break;
     }
     C.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + len + 1], i * 4);
+    B.set([x0 - len - 1, y0 - len - 1, z0, x1 + len + 1, y1 + len + 1, z1 + top], i * 6);
   }
-  return { n, C, far };
+  return { n, C, B, far };
 }
 
 const SHAPE = 8;
@@ -623,10 +602,12 @@ export class Traffic {
     /** for each lane, where along it the course goes over it: from, to, ... @type {Map<Lane, number[]>} */ this.under = new Map();
     // each lane's line in stretches of about 60 m, each with a circle around it and its longest car: most of a highway is
     // out of the picture, and a car there needs no more than which stretch it is on (update)
-    /** @type {{ n: number, C: Float64Array, far: number, at: number }[]} */ this.st = [];
+    /** @type {{ n: number, C: Float64Array, B: Float64Array, far: number, at: number }[]} */ this.st = [];
     let ns = 0;
     for (const ln of lanes) { const s = stretches(ln, this.cars.filter((c) => c.lane === ln)); this.st.push({ ...s, at: ns }); ns += s.n; }
-    /** whether the lens may see any of each stretch (all the lanes') */ this.see = new Uint8Array(ns).fill(1);
+    /** whether the lens may see any of each stretch (all the lanes'): 2 once the ground in front is known not to hide it */ this.see = new Uint8Array(ns).fill(1);
+    /** every stretch's box */ this.box = new Float64Array(ns * 6);
+    for (const { B, at } of this.st) this.box.set(B, at * 6);
     /** for each car: where on its lane it starts and how far it goes a second (1: the lane's length), its lane's stretches,
      * the first of them (a train's coach, away at times: none, looked at itself) */
     this.where = new Float64Array(this.cars.length * 4);
@@ -658,10 +639,11 @@ export class Traffic {
   /**
    * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in
    * pixels a meter away) is left out, and one the lens can't see (pl: GroundGL.prepFrustum's planes: most of a highway is off
-   * to the sides or behind). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
-   * @param {Float64Array | null} [pl]
+   * to the sides or behind). Nor one on a stretch behind a hill (hide: this frame's; at Crystal half of those on a stretch in the
+   * picture). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   * @param {Float64Array | null} [pl] @param {import('./groundHide.js').GroundHide | null} [hide]
    */
-  update(t, cam = null, px = 0, pl = null) {
+  update(t, cam = null, px = 0, pl = null, hide = null) {
     const V = this.V;
     // (each side's plane's length: a car's middle no further past any than its own length is in view)
     const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
@@ -677,7 +659,12 @@ export class Traffic {
     for (let i = 0; i < cars.length; i++) {
       // (over a thousand cars a frame, a few dozen of them in view)
       const m = W[i * 4 + 2];
-      if (m) { const u = W[i * 4] + W[i * 4 + 1] * t; if (!see[W[i * 4 + 3] + Math.min(m - 1, Math.floor((u - Math.floor(u)) * m))]) continue; }
+      if (m) {
+        const u = W[i * 4] + W[i * 4 + 1] * t, k = W[i * 4 + 3] + Math.min(m - 1, Math.floor((u - Math.floor(u)) * m));
+        if (!see[k]) continue;
+        // (looked at once a frame, and only where there is a car)
+        if (hide && see[k] === 1) { if (hide.hidden(this.box, k * 6, 0, 0)) { see[k] = 0; continue; } see[k] = 2; }
+      }
       const car = cars[i];
       const q = car.lane.q, T = q.L[q.L.length - 1];
       let a;

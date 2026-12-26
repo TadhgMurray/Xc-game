@@ -45,14 +45,3 @@ test('houses as the race draws them: all a runner can see, and nothing else', ()
   const had = new Set(all.flatMap((s) => s.faces.map(key)));
   assert.deepEqual(seen[0].faces.filter((f) => !had.has(key(f))), []);
 });
-
-test('a house by the course has windows one by one and one door, far off a band', () => {
-  const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
-  const box = (x, w, l) => [6, x, 90, x + w, 90, x + w, 90 + l, x, 90 + l], flat = () => 0;
-  const wide = (f) => Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), on = (b) => bldSolids([b], flat, 0, way, 275)[0].faces.filter((f) => f.decal && f.p[2][2] > 1);
-  const doors = (L) => L.filter((f) => Math.abs(f.p[0][2]) < 0.01 && Math.abs(f.p[2][2] - 2.1) < 0.01), house = on(box(230, 10, 14)), hall = on(box(230, 20, 40)), far = on(box(420, 10, 14));
-  assert.equal(doors(house).length, 1); assert.equal(doors(hall).length, 1);
-  assert.ok(house.length > 6 && house.every((f) => wide(f) < 1.2), 'a house: narrow windows');
-  assert.ok(hall.filter((f) => wide(f) < 2.6).length === hall.length && hall.length > house.length, 'a hall: rows of them');
-  assert.equal(doors(far).length, 0); assert.ok(far.length && far.every((f) => wide(f) > 8), 'far off: a band a wall');
-});

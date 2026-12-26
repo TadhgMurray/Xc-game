@@ -190,3 +190,9 @@ test('a college race is "College Women" on its own page: NAIA and junior college
   const { DIVISIONS, raceDiv } = await import('../js/data/courses.js');
   assert.deepEqual(['colW', 'colM', 'hsG', 'proM'].map((k) => raceDiv(DIVISIONS[k])), ['College Women', 'College Men', 'HS Girls', 'Senior Men']);
 });
+
+test('a ranking from after track says so, and one from an older save is as it was', async () => {
+  const { ranked } = await import('../js/ui/manager.js');
+  const h = { s: 2, rank: 10, goal: 'Top 10', met: true, rows: [] };
+  assert.deepEqual([{ ...h, trk: true }, h, { ...h, rank: 0, trk: true }].map(ranked), ['ranked 10th after track', 'ranked 10th', 'unranked after track']);
+});

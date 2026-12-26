@@ -7,13 +7,13 @@ const { freshness } = await import('../js/game/training.js');
 const K = await import('../js/game/career.js'), W = await import('../js/game/workouts.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const seeded = (s, f) => { const r = new RNG(s), k = Math.random; Math.random = () => r.next(); try { return f(); } finally { Math.random = k; } };
-const make = (seed) => seeded(seed, () => K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'F', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed }));
+const make = (seed, region = 'Midwest') => seeded(seed, () => K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'F', region, school: HS_TEAMS[region][0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed }));
 const NEW = { rain: ['mud', 'track'], exams: ['run', 'sleep'], late: ['run', 'sleep'], kids: ['own', 'help'], town: ['race', 'long'], heat: ['hot', 'early'] };
 
 test('no question comes more than twice in a season', () => {
   const kinds = new Set(); let asked = 0, seasons = 0;
   for (let s = 1; s <= 12; s++) {
-    const c = make(s);
+    const c = make(s, s % 2 ? 'Midwest' : 'South'); // (the South has the hot weeks)
     for (let y = 0; y < 3; y++) {
       const n = {}; seasons++;
       while (c.wi < c.sched.length) {
@@ -33,7 +33,7 @@ test('the new ones: one answer gains more, the other is fresher for it', () => {
   for (const [id, [work, rest]] of Object.entries(NEW)) {
     let gain = 0, form = 0, n = 0;
     for (let s = 1; s <= 10; s++) {
-      const c = make(s); c.ath.injury = 0; c.plan.focus = id === 'rain' ? 'hills' : 'threshold';
+      const c = make(s, id === 'heat' ? 'South' : 'Midwest'); c.ath.injury = 0; c.plan.focus = id === 'rain' ? 'hills' : 'threshold';
       c.wi = c.sched.findIndex((e, i) => (e.type === 'meet') === (id === 'late') && i > 0 && (id !== 'late' || !/^(dual|conf)$/.test(e.meet.key))); // (the late bus is from a trip)
       K.thisWeek(c); c.wk.ev = { key: c.wk.ev.key, id: null, choice: null };
       const wk = K.thisWeek(c), D = W.DECISIONS[id]; assert.ok(D.when(c, wk), id);
