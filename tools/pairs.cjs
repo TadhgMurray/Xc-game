@@ -44,7 +44,7 @@ function sent() {
       await pg.evaluate(async ({ seed, at, speed }) => {
         const S = globalThis.__film.screen, f = S.filmStep.bind(S), nap = () => new Promise((r) => requestAnimationFrame(r));
         let k = 0; S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
-        S.hud(0); for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
+        S.hud(0); for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); S.hud(1 / 60); await nap(); }
         if (!S.state.warm) throw new Error('never warm');
         globalThis.__K.stub = true; k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
         const race = S.race, tr = race.track, sc = S.scene, fo = () => sc.follow ?? race.player, seek = (ok) => { S.state.speed = 1; let n = 0; while (!ok() && !race.done && n++ < 40000) S.filmStep(0.1, true); };
