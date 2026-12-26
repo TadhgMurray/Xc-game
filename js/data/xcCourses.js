@@ -1242,7 +1242,7 @@ export const XC_COURSES = [
       [66.43, 76.49], [66.96, 73.97], [67.51, 71.46], [67.61, 70.85]],
     source: { map: 'official Oklahoma State course maps, traced on the NAIP photo', elev: 'USGS 3DEP LiDAR' },
     theme: { sky: ['#5b93d6', '#efe3c8'], sun: [0.7, 0.24, '#fff3d4'], backdrop: 'prairie', back: '#9c9070',
-      trees: 'bare', grass: '#8f9655', rough: '#a3895a', dirt: '#9c5d3d', crowd: 1 },
+      trees: 'autumn', grass: '#8f9655', rough: '#a3895a', dirt: '#9c5d3d', crowd: 1 },
   },
   {
     id: 'khp', name: 'Kentucky Horse Park', place: 'Lexington, Kentucky', country: 'USA', region: 'South',
