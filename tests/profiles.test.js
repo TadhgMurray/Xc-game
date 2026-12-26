@@ -160,6 +160,6 @@ test('a career PR is the best at any level: a pro\'s first 10,000 m isn\'t "your
   const pr = (/** @type {any} */ race) => recordRace(race, { mode: 'career', career }).lines.map((l) => l.t).find((t) => /^PR/.test(t)) ?? '';
   assert.match(pr(run('colM')), /your first\.$/);
   const mine = Object.values(loadBook().pbs['c:77'].rows)[0].t, next = run('proM'), t = /** @type {number} */ (next.humans[0].time);
-  assert.match(pr(next), t < mine - 0.005 ? /, by [\d.]+ s\.$/ : /^PR still /);
+  assert.match(pr(next), t < mine - 0.005 ? /, by ([\d.]+ s|\d+:[\d.]+)\.$/ : /^PR still /);
   assert.equal(Object.keys(loadBook().pbs['c:77'].rows).length, 2, 'the book still keeps each level apart');
 });

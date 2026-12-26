@@ -31,7 +31,8 @@ test('it stops for a sore leg, an injury, a question, an offer and a first lette
   const c = make(3), quiet = /** @type {any} */ ({ body: [], events: [], gains: {}, injured: 0 });
   c.news = []; c.wi = 0;
   assert.equal(CA.stopAt(c, { ...quiet, injured: 3 }, 'ok'), 'injury');
-  assert.equal(CA.stopAt(c, { ...quiet, body: [{ t: 'Your calf is tight.', k: 'bad' }] }, 'ok'), 'sore');
+  assert.equal(CA.stopAt(c, { ...quiet, body: [{ t: 'Your calf is tight, 3 of 5.', k: 'bad' }] }, 'ok'), 'sore');
+  assert.equal(CA.stopAt(c, { ...quiet, body: [{ t: '5 race-pace weeks in a row. Your legs feel flat.', k: 'bad' }] }, 'ok'), 'worn', 'flat legs are not sore ones');
   assert.equal(CA.stopAt(c, { ...quiet, healed: true }, 'ok'), 'healed');
   assert.equal(CA.stopAt(c, quiet, 'season-end'), 'over');
   c.news = ['Oregon offered you a spot, half scholarship.'];

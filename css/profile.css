@@ -9,6 +9,9 @@
 .who button:hover { color: var(--hi, #fff); }
 
 /* ---------- the profile page ---------- */
+/* (a long user name as a title goes on a second line, not off the side) */
+.band h1, .band h2 { overflow-wrap: anywhere; }
+.tc-week .when { margin-top: 5px; }
 .pf-h { display: flex; align-items: center; gap: 12px; }
 .pf-h .kit-dot { width: 26px; height: 26px; border-color: #fff; }
 .pf-h canvas.sprite { height: 72px; margin: -8px 0 -6px; flex: none; }
@@ -55,6 +58,7 @@
 /* ---------- leagues ---------- */
 .lg { display: grid; gap: 22px; }
 .lg .grid2 h3 { margin-bottom: 8px; }
+@media (max-width: 400px) { .lg table.res td { overflow-wrap: anywhere; } .lg table.res :is(th, td) { padding-inline: 5px; } .lg table.res td.pl { width: 30px; } } /* (Won and Lost stay in sight beside a long name) */
 .lg-code b { color: var(--ink); font-size: 44px; }
 .lg-code .label, .lg-code small { color: var(--mute); }
 .lg-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 2px solid var(--ink); background: var(--hi2); padding: 10px 12px; }

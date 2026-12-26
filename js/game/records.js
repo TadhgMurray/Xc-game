@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, fmtTime, ordinal, gapS } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -140,7 +140,6 @@ const REAL_ROWS = [
   ['laeken', 'proW', 9000, 2020, 'Karoline Bjerkeli Grøvdal (Norway)', 'European champion, 2023'],
   ['sunkenmeadow', 'hsB', 5000, 932.3, 'John Gregorek (St. Anthony\'s)', 'Course record'],
   ['sunkenmeadow', 'hsG', 5000, 1012.97, 'Katelyn Tuohy (North Rockland)', 'Course record'],
-  ['yankton', 'colM', 10000, 1806.8, 'Dylan Sprecker (Pittsburg State)', 'Winning time, 2026 NCAA Division II Central Regional'],
   ['forestakers', 'colM', 8000, 1391.6, 'Abdel Laadjel (Oregon)', 'Winning time, 2025 Big Ten Championships'],
   ['forestakers', 'colW', 6000, 1171.3, 'Diana Cherotich (Oregon)', 'Winning time, 2025 Big Ten Championships'],
   ['hopkinton', 'colM', 8000, 1475.22, 'Jake Velazquez (Keene State)', 'Winning time, 2024 NCAA Division III East Regional'],
@@ -255,6 +254,10 @@ const REAL_ROWS = [
   ['grahamcreek', 'colW', 5000, 997.9, 'Molly Jones (Coastal Carolina)', 'Winning time, 2023 Sun Belt Championships'],
   ['osage', 'colM', 8000, 1445.4, 'Alex Nolan (Southern Indiana)', 'Winning time, 2026 Ohio Valley Conference Championships'],
   ['osage', 'colW', 6000, 1236.8, 'Shelby Lamb', 'Winning time, 2026 Ohio Valley Conference Championships'],
+  ['bluesky', 'colM', 8000, 1495.3, 'Duncan Robinson (Iona)', 'Winning time, 2026 Metro Conference Championships'],
+  ['bluesky', 'colW', 6000, 1285.2, 'Hannah Snayd (Fairfield)', 'Winning time, 2026 Metro Conference Championships'],
+  ['youthtowne', 'colM', 8000, 1424.7, 'Izaiah Steury (IU Indy)', 'Winning time, 2026 Horizon League Championships'],
+  ['youthtowne', 'colW', 6000, 1219.98, 'Julia Dill (Robert Morris)', 'Winning time, 2026 Horizon League Championships'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
@@ -373,6 +376,15 @@ const REAL_ROWS = [
   ['spokane', 'hsB', 5000, 862.7, 'Garrett Faught (Oregon Distance Project)', 'Winning time, 2026 NXR Northwest'],
   ['amend', 'colM', 10000, 1825.5, 'Mario Giannini (Chico State)', 'Winning time, 2024 NCAA Division II West Regional'],
   ['amend', 'colW', 6000, 1192.7, 'Rosie Fordham (Alaska Fairbanks)', 'Winning time, 2024 NCAA Division II West Regional'],
+  ['parkhurst', 'hsB', 5000, 913.6, 'Luka Rout (Fargo Davies)', 'Class A winning time and state meet record, 2026 NDHSAA state championships'],
+  ['parkhurst', 'hsG', 5000, 1010, 'Ruby Ihmels (Century)', 'Class A winning time, 2026 NDHSAA state championships'],
+  ['yankton', 'colM', 10000, 1806.8, 'Dylan Sprecker (Pittsburg State)', 'Winning time, 2026 NCAA Division II Central Regional'],
+  ['natchitoches', 'hsB', 4828, 892.3, 'Brennan Robin (Parkway)', 'Division I winning time, 2026 LHSAA state championships'],
+  ['natchitoches', 'hsG', 4828, 1072.2, "Hannah Schneider (St. Joseph's Academy)", 'Division I winning time, 2026 LHSAA state championships'],
+  ['cabell', 'hsB', 5000, 939.7, 'Micah Gainer (University)', 'AAAA winning time, 2026 WVSSAC state championships'],
+  ['cabell', 'hsG', 5000, 1074, 'Sadie Yates (Musselman)', 'AAAA winning time, 2026 WVSSAC state championships'],
+  ['hpa', 'hsB', 5000, 1043.1, 'Stephen Kozuma (Radford)', 'Division I winning time, 2026 HHSAA state championships'],
+  ['hpa', 'hsG', 5000, 1188.9, 'Kaitlyn Bitterman (Mililani)', 'Division I winning time, 2026 HHSAA state championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
@@ -590,8 +602,8 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     return;
   }
   if (W.time < prev.t - 0.005) {
-    const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev, W)} mark.` });
+    const by = gapS(prev.t - W.time);
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
     out.record = true;
   }
   const P = yours(race);
@@ -638,7 +650,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
 /** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
 function lifeBest(o, pk) {
   const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
-  return Object.entries(o.rows).filter(([k]) => any(k) === any(pk)).map(([, r]) => r).sort((a, b) => a.t - b.t)[0];
+  return Object.entries(o.rows).reduce((/** @type {PBOwner['rows'][string]} */ best, [k, r]) => (r && any(k) === any(pk) && (!best || r.t < best.t) ? r : best), undefined);
 }
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
@@ -661,7 +673,7 @@ function personalBest(x, P) {
   }
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = best ? `by ${(best.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
   } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);

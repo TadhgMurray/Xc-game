@@ -214,7 +214,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  * The rest of the side camera the scenery uses: the ground line gy at s, pixels a meter of depth,
  * the camera's position, the top of the visible depth, the venue's look and its textures.
  * @typedef {SideCam & { H: number, theme: Theme, camS: number, topDepth: number, farTreeBase: number,
- *   dpm: number, dpr: number, gfx: string, ctx: CanvasRenderingContext2D, geom: Oval | null,
+ *   dpm: number, dpr: number, gfx: string, pixel: boolean, ctx: CanvasRenderingContext2D, geom: Oval | null,
  *   gy(s: number): number, lapAt(s: number): number }} SideScene
  */
 /** A point on the chase camera's course line, its heading and curvature. */

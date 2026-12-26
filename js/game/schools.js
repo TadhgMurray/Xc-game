@@ -112,3 +112,9 @@ export function hsSchool(short) {
   const prestige = 42 + (h % 39);
   return { prestige, facilities: clamp(1 + Math.floor((prestige - 42) / 13 + ((h >>> 8) % 3) / 3), 1, 3) };
 }
+
+/**
+ * The off-season page tells all of a school's year, with why. The diary keeps what changed, in a word: '' for nothing.
+ * @param {string} t a line from schoolSeason
+ */
+export const diaryLine = (t) => (/prestige holds at|^Facilities fund/.test(t) ? '' : t.replace(/( from \d+ to \d+): .*/, '$1.'));

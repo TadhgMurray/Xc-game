@@ -27,6 +27,7 @@ span.mp-name { font-weight: 700; }
 .mp-me.locked { opacity: .6; }
 .mp-join { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
 .mp-join-row { display: flex; gap: 8px; max-width: 320px; }
+.mp-join-row .btn { white-space: nowrap; }
 .mp-join-row input { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
 .mp-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 14px; }
 .mp-code .label { color: var(--dim); margin: 0; }
@@ -114,7 +115,7 @@ span.mp-name { font-weight: 700; }
 .mp-touch .timer .dist, .mp-touch #h-board, .mp-touch .hud-where .n, .mp-touch .hud-where .wx, .mp-touch .hud-where .c { display: none; }
 .mp-touch .hud-where { flex: 1 1 0; max-width: none; padding: 4px 8px; margin: 0; border-left: 1px solid var(--board3); order: 2; }
 .mp-touch .hud-where .s { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-touch .hud-top .iconbtn { height: 38px; min-width: 38px; padding: 0 8px; font-size: 13px; }
+.mp-touch .hud-top .iconbtn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 13px; }
 .mp-touch .speed .cbtn { min-height: 32px; min-width: 34px; padding-left: 4px; padding-right: 4px; }
 .mp-touch .prof-box .lbl { flex-wrap: nowrap; }
 .mp-touch .mp-btns { flex: 1; grid-auto-rows: minmax(44px, 1fr); }

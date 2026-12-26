@@ -76,6 +76,30 @@ function qualified(def, sheets, uid, { season, key, div, sex }) {
   if (wi < 0) return false;
   return !!at(sheets, sheetKey(stepOf(season, wi, 'xc', def), div))?.q[uid];
 }
+/**
+ * Known already that nobody on the team is in a division's championship at step g: the round before it was run and
+ * no one got through, or nobody was in that one either. On the track that takes the rows too: who was in what.
+ * @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @param {Rows} [rows] @returns {boolean}
+ */
+export function nobodyIn(def, sheets, g, div, rows) {
+  const dm = divMeet(def, g, div), key = dm?.meet.needs;
+  if (!dm || !key || (dm.meet.track && !rows)) return false;
+  const { season, part } = dm.pos, wi = teamSchedule(def, season, dm.sex, part).findIndex((e) => e.type === 'meet' && e.meet.key === key);
+  if (wi < 0) return false;
+  const before = stepOf(season, wi, part, def);
+  if (dm.meet.track) return nobodyIn(def, sheets, before, div, rows) || noneThrough(def, sheets, before, div, rows ?? {});
+  const sh = at(sheets, sheetKey(before, div));
+  return sh ? !Object.values(sh.q).some(Boolean) : nobodyIn(def, sheets, before, div);
+}
+/** A track meet everyone has set the week of and run, and no one got further. @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @param {Rows} rows */
+function noneThrough(def, sheets, g, div, rows) {
+  const meet = meetAt(def, g, DIVS[div].sex);
+  if (!meet?.track || Object.values(rows).some((r) => isIn(r, g) && r.ath?.sex === DIVS[div].sex && !r.ath.over && !Object.keys(r.set).some((k) => Number(k) >= g))) return false;
+  return trackRaces(def, rows, g, div).filter((ev) => !isRelay(ev)).every((ev) => {
+    const sh = at(sheets, sheetKey(g, div, ev));
+    return sh && !Object.values(sh.m).some(([place, cs]) => T.getsThrough(meet, div, Number(ev), { place, time: cs / 100 }));
+  });
+}
 // The members in a division's cross country race at step g, as entries. A member who hasn't set
 // the week races as they last were; an old injury counts down. A redshirt runs open meets only,
 // unattached.
@@ -730,12 +754,12 @@ export function setWeek(c, g) {
  * @typedef {{races:RaceLine[], live:boolean}} TrackDiv
  * @typedef {XcDiv | TrackDiv} DivResult
  * @typedef {{g:number, part:TeamPart, week:number, name:string, course:string, champ:boolean, needs:string|null,
- *   divs:Partial<Record<string, DivResult>>}} MeetRow
+ *   divs:Partial<Record<string, DivResult>>, out:string[]}} MeetRow (out: the divisions nobody here got through to)
  */
 // The team's meets in a season, with each division's team result (cross country), or each
 // member's races (track: `races`, [{ uid, ev, place, time, of }]).
-/** @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} season */
-export function seasonResults(def, sheets, season) {
+/** @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} season @param {Rows} [rows] who was in what: without them, nothing is said of a track championship nobody got to */
+export function seasonResults(def, sheets, season, rows) {
   /** @type {MeetRow[]} */
   const out = [];
   /** @type {Record<string, Sheet[]>} */
@@ -751,13 +775,13 @@ export function seasonResults(def, sheets, season) {
         if (!row) {
           row = {
             g, part, week: e.week, name: e.meet.name, course: e.meet.course, champ: !!e.meet.champ,
-            needs: e.meet.needs ?? null, divs: {},
+            needs: e.meet.needs ?? null, divs: {}, out: [],
           };
           out.push(row);
         }
         const res = part === 'xc'
           ? xcResult(at(sheets, sheetKey(g, div))) : trackResult(at(byStep, `${g}|${div}`) ?? []);
-        if (res) row.divs[div] = res;
+        if (res) row.divs[div] = res; else if (nobodyIn(def, sheets, g, div, rows)) row.out.push(div);
       });
     }
   }

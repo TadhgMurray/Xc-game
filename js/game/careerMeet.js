@@ -1,10 +1,10 @@
 // Career mode: meets. Who runs, the field, the race, and recording the result. career.js
 // re-exports all of it.
 
-import { RNG, clamp, fmtTime, ordinal, stop } from '../util.js';
+import { RNG, clamp, fmtTime, ordinal, signPct, stop } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
-import { Race, meetForecast } from '../sim/race.js';
+import { Race } from '../sim/race.js';
 import { wayKey } from '../sim/route.js';
 import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
@@ -18,7 +18,8 @@ import {
   hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
-import { meetMonth } from './schedule.js';
+import { meetForecastFor } from './weekWeather.js';
+export { meetForecastFor };
 import { raced } from './proLife.js';
 
 /**
@@ -95,14 +96,6 @@ function collegeSquad(c, meet, injured, out) {
   if (top7.some((x) => x.me)) return { runs: true, athletes: top };
   return meet.open ? { runs: true, athletes: [...top, me] } : { runs: false, why: 'not-selected', athletes: top };
 }
-
-// the forecast for a cross country meet, the same in the preview and on race day
-// (a shared or team career's runners all go by the save's seed, `c.mp.fseed`, so everyone's preview is the race's)
-/** @param {Career} c @param {Meet|null} [meet] */
-export const meetForecastFor = (c, meet) => (meet && !meet.track
-  ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`,
-      meetMonth(c.tier, c.sched, meet))
-  : null);
 
 // Who runs for a career at a meet, and how they come into it: the squad, the teams to put in the
 // field, and the athlete's form on the day (rolled from `rng`). Notes the form in the save.
@@ -331,7 +324,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   const f = c.raceForm.f, L = formLabel(f), sec = formSeconds(f, race.D, c.sex, c.tier);
   entry.form = +f.toFixed(4);
   out.form = { f, label: L.label, sec };
-  out.lines.push(`Race-day form ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}%, ${L.label.toLowerCase()}.`);
+  out.lines.push(`Race-day form ${signPct(f)}, ${L.label.toLowerCase()}.`);
   c.lastRaceForm = { ...c.raceForm, s: c.season, w: entry.week, meet: meet.name };
 }
 // a fall: a sprained ankle, or only grazes

@@ -54,8 +54,16 @@ export function fmtTime(sec, dec = 1) {
 /** @param {number} mps @param {'mi'|'km'} unit */
 export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
     '—' : `${fmtTime((unit === 'mi' ? 1609.344 : 1000) / mps, 0)}/${unit}`);
+/** a form change, signed, with a real minus @param {number} f */
+export function signPct(f) {
+  let s = f > 0 ? '+' : '−';
+  if (Math.abs(f) < 0.0005) s = '±';
+  return `${s}${Math.abs(f * 100).toFixed(1)}%`;
+}
 /** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
 export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
+/** Names in a sentence: "A", "A and B", "A, B and C". @param {string[]} l */
+export const list = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 /** @param {number} n */
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'],
     v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
@@ -64,6 +72,8 @@ export const goalText = (g) => (g === 1 ? 'win' : `top ${g}`);
 /** how far behind the winner someone finished: 5.9, 1:05.9 (no 0: in front of the seconds alone) @param {number} sec
  * @param {number} [dec] decimals */
 export const fmtGap = (sec, dec = 1) => (sec < 60 - 0.5 / 10 ** dec ? Math.max(0, sec).toFixed(dec) : fmtTime(sec, dec));
+/** the same with its unit: 12.3 s, 1:14.3 @param {number} sec @param {number} [dec] */
+export const gapS = (sec, dec = 1) => fmtGap(sec, dec) + (sec < 60 - 0.5 / 10 ** dec ? ' s' : '');
 /** the same in words that count: under a tenth in hundredths, never none @param {number} sec */
 export const closeGap = (sec) => (sec <= 0.09 ? (Math.max(1, Math.ceil(sec * 100 - 1e-6)) / 100).toFixed(2) : fmtGap(sec));
 // an effort as the dial shows it: whole percents, with the half steps the buttons move in
