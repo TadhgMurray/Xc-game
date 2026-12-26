@@ -20,6 +20,7 @@ const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
 /** @type {Promise<Record<string, { kind: string, name: string, bad: string[], mid: number[] | null }[]>> | null} */ let all = null;
 /** each course's line at each distance @type {Record<string, number[][]>} */ const LINES = {};
 /** the ground each race's start takes: x, y, how far to each side @type {Record<string, number[][]>} */ const STARTS = {};
+/** what made way for each race's start, by name @type {Record<string, string[]>} */ const WAYS = {};
 /** every course's structures, measured by as many processes as there are cores (four at most) */
 const audits = () => (all ??= (async () => {
   const runs = OPEN.flatMap((c) => [...new Set([raceDistance(c, 'colM'), raceDistance(c, 'hsB'), ...(c.id === 'mtsac' ? [5000, 6000, 8000, 10000] : [])])].map((m) => `${c.id}@${m}`));
@@ -30,7 +31,7 @@ const audits = () => (all ??= (async () => {
       let err = '';
       p.stderr.on('data', (d) => { err += d; });
       p.on('error', fail);
-      p.on('close', () => { try { const r = JSON.parse(readFileSync(f, 'utf8')); Object.assign(out, r.out); Object.assign(LINES, r.lines); Object.assign(STARTS, r.starts); done(null); } catch { fail(new Error(err || 'no list written')); } });
+      p.on('close', () => { try { const r = JSON.parse(readFileSync(f, 'utf8')); Object.assign(out, r.out); Object.assign(LINES, r.lines); Object.assign(STARTS, r.starts); Object.assign(WAYS, r.ways); done(null); } catch { fail(new Error(err || 'no list written')); } });
     })));
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.deepEqual(Object.keys(out).sort(), runs.sort());
@@ -71,7 +72,7 @@ test('every structure stands in the same place whatever the distance raced', asy
   for (const c of OPEN) {
     // (by the high school race: its line is the true one, where a longer race's is bent to join its finish to its start)
     const first = `${c.id}@${raceDistance(c, 'hsB')}`;
-    for (const k of Object.keys(A).filter((q) => q !== first && q.startsWith(`${c.id}@`))) for (const [a, b] of [[first, k], [k, first]]) for (const n of strayed(A[a], A[b], LINES[a], LINES[b], [...STARTS[a], ...STARTS[b]])) bad.push(`${b}: ${n} is not where it is in ${a}`);
+    for (const k of Object.keys(A).filter((q) => q !== first && q.startsWith(`${c.id}@`))) for (const [a, b] of [[first, k], [k, first]]) for (const n of strayed(A[a], A[b], LINES[a], LINES[b], [...STARTS[a], ...STARTS[b]])) if (!WAYS[a].includes(n)) bad.push(`${b}: ${n} is not where it is in ${a}`);
   }
   assert.deepEqual(bad, []);
   const one = (/** @type {number} */ x) => [{ kind: 'stand', name: 'stand', mid: [x, 0] }], line = [[0, 0], [20, 0]];
@@ -116,6 +117,17 @@ test('the check sees what stands on the way from one lap to the next, or on a tr
   const b = v.structs.find((/** @type {any} */ q) => q.name === 'scoreboard').foot.flat(), mid = [0, 1].map((k) => b.reduce((/** @type {number} */ a, /** @type {number[]} */ q) => a + q[k], 0) / b.length);
   assert.ok(Math.hypot(mid[0] - 436.7, mid[1] + 214) < 2, `the scoreboard at ${mid}`);
   assert.ok(v.structs.filter((/** @type {any} */ q) => q.kind === 'berm').every((/** @type {any} */ q) => q.foot.flat().every((/** @type {number[]} */ p) => p[1] > o.y)));
+});
+
+test('what stands by a few well-known courses is there, in its place, but for a race whose start goes over it', async () => {
+  const A = await audits(), names = (/** @type {string} */ k) => A[k].map((q) => q.name), has = (/** @type {string} */ k, /** @type {string} */ n) => { const q = A[k].find((s) => s.name === n); assert.ok(q?.mid, `${k}: ${n}`); return q.mid; };
+  const near = (/** @type {number[]} */ m, /** @type {number} */ x, /** @type {number} */ y) => assert.ok(Math.hypot(m[0] - x, m[1] - y) < 12, `${m} is not by ${x}, ${y}`);
+  const of = (/** @type {string} */ id) => Object.keys(A).filter((k) => k.startsWith(`${id}@`));
+  for (const k of of('franklin')) { near(has(k, 'White Stadium, west'), 586, -435); near(has(k, 'White Stadium, east'), 716, -410); assert.equal(names(k).filter((n) => n.startsWith('bear dens')).length, 15); }
+  for (const k of of('woodward')) { near(has(k, 'amphitheater'), 645, -565); near(has(k, 'restrooms'), 484, -607); }
+  for (const k of of('lavern')) { near(has(k, 'awards stand'), -85, -419); for (const n of ['finish building', 'pavilion']) assert.ok(names(k).includes(n) !== WAYS[k].includes(n), `${k}: ${n}`); }
+  const v = await viewOf(OPEN.find((c) => c.id === 'lavern'), { div: 'colW' });
+  assert.deepEqual([v.madeWay, v.structs.some((/** @type {any} */ s) => s.name === 'finish building')], [[], true]);
 });
 
 test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {

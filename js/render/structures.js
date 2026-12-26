@@ -10,6 +10,7 @@ import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { grandstand } from './oaklawn.js';
+import { ownBuilds, builtInstead } from './ownBuilds.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -36,6 +37,9 @@ export function* structureSteps(v, land) {
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
+  const own = S.list.length;
+  ownBuilds(course.id, S, land);
+  if (S.list.length > own) makeWay(v, S.list, own);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {
     const lap = v.sc.track.lap, k = `${f.type} ${Math.round(((f.at % lap) + lap) % lap)}`;
@@ -46,6 +50,17 @@ export function* structureSteps(v, land) {
   }
   if (course.landmarks?.some((l) => l.kind === 'greatballoon')) for (const l of placeLandmarks(course, v)) if (l.kind === 'greatballoon') balloon(S, l, land);
   return S.list;
+}
+/** None of those from the i-th on stands in this race's way: a big field's start can be 80 m across, and sweeps over what is by it. What
+ * isn't there for that is named in v.madeWay. @param {View} v @param {import('./solids.js').Structure[]} list @param {number} i */
+function makeWay(v, list, i) {
+  const clear = v.clearOf(), free = (/** @type {[number, number][]} */ p) => p.every(([x, y], k) => {
+    const [bx, by] = p[(k + 1) % p.length], n = Math.ceil(Math.hypot(bx - x, by - y) / 2) || 1;
+    for (let q = 0; q < n; q++) if (!clear(x + ((bx - x) * q) / n, y + ((by - y) * q) / n, 0.8)) return false;
+    return true;
+  });
+  const all = list.splice(i), stay = all.filter((s) => s.foot.every(free));
+  list.push(...stay); v.madeWay = all.filter((s) => !stay.includes(s)).map((s) => s.name);
 }
 /** What the day of the race brings: its tents, buses and cars. Apart from the rest, which is the same whoever races and is
  * made before the race is (aheadSteps.js). @param {View} v @param {Land} land @returns {Generator<void, import('./solids.js').Structure[]>} */
@@ -157,6 +172,7 @@ export function clearHouses(v, blds) {
   /** @type {Set<number>} */ const by = new Set(), sq = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / 64) * 100003 + Math.floor(y / 64);
   for (let p = 0; p < lap; p += 8) for (const i of [-64, 0, 64]) for (const j of [-64, 0, 64]) by.add(sq(X[p] + i, Y[p] + j));
   return blds.filter((b) => {
+    if (builtInstead(v.sc.course.id, b)) return false;
     let far = true, big = 0;
     for (let k = 1; k + 1 < b.length && far; k += 2) {
       const e = k + 3 < b.length ? k + 2 : 1, n = Math.ceil(Math.max(Math.abs(b[e] - b[k]), Math.abs(b[e + 1] - b[k + 1])) / 60) || 1;

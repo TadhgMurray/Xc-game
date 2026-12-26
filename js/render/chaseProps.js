@@ -14,6 +14,7 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { millFrame } from './structures.js';
+import { BUILT_FLAT } from './ownBuilds.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -115,7 +116,7 @@ export function landmarks(v, F) {
   if (v.terrain) return;
   const lmp = [];
   for (const lm of v.lms ?? []) {
-    if (lm.def.solid) continue;
+    if (lm.def.solid || BUILT_FLAT[sc.course.id] === lm.kind) continue;
     // (on the one ground, standing on the land drawn under it: at its own height it hung over a hollow, or sank into a rise)
     const p = v.proj(lm.x, lm.y, v.gnd ? v.landZ(lm.x, lm.y) : (lm.base ?? sc.track.minE) * EX), z = lm.zoom ?? 1;
     if (p && p.d >= 40 && p.x + (lm.def.w / 2) * p.k * z >= 0 && p.x - (lm.def.w / 2) * p.k * z <= W) lmp.push(
