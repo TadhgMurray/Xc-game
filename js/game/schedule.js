@@ -65,7 +65,7 @@ export const REGIONS = {
 };
 /** The region's courses, an old 'West' as California. @param {string} region @returns {Region} */
 export const regionOf = (region) => REGIONS[hsRegion(region) ?? 'Northeast'] ?? REGIONS.Northeast;
-// college home courses by NCAA region (team manager)
+// where a college team's conference and regional meets are, by NCAA region (team manager; its opener is on its own course)
 /** @type {Partial<Record<string, string>>} */
 const COLLEGE_HOME = {
   Northeast: 'vcp', 'Mid-Atlantic': 'holmdel', Southeast: 'khp', South: 'apalachee', 'Great Lakes': 'lavern',
@@ -93,7 +93,7 @@ const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgo
 
 /**
  * @typedef {{teamMode?:boolean, conf?:{short:string, meet?:string}|null, confTeams?:number,
- *   regionTeams?:number, div?:import('./programs.js').Div, dreg?:string}} SchedOpts
+ *   regionTeams?:number, div?:import('./programs.js').Div, dreg?:string, own?:string}} SchedOpts
  */
 // Division II, Division III and the NAIA hold their own championships. In the game each moves
 // between three (the NAIA two) of the courses the game has, one a season.
@@ -181,12 +181,12 @@ function hsTeamSchedule(R, region) {
 }
 
 /** @param {string} region @param {number} season @param {SchedOpts} o @returns {SchedEntry[]} */
-function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false, div = 'D1', dreg }) {
+function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false, div = 'D1', dreg, own }) {
   const home = COLLEGE_HOME[region] ?? 'franklin';
-  if (div !== 'D1') return smallTeamSchedule(region, season, { conf, confTeams, regionTeams, div, dreg });
+  if (div !== 'D1') return smallTeamSchedule(region, season, { conf, confTeams, regionTeams, div, dreg, own });
   return [
     T(1),
-    M(2, { key: 'dual', name: 'Season opener', course: home, nTeams: 4, lvl: 0 }),
+    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, nTeams: 4, lvl: 0 }),
     T(3),
     M(4, { key: 'invite', name: 'Zimmer Invitational', course: 'zimmer', nTeams: 22, lvl: 4, big: true }),
     T(5),
@@ -218,12 +218,12 @@ function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTe
  * @param {string} region @param {number} season @param {SchedOpts & { div: import('./programs.js').Div }} o
  * @returns {SchedEntry[]}
  */
-function smallTeamSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 16, div, dreg }) {
+function smallTeamSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 16, div, dreg, own }) {
   const D = DIVISIONS[div], home = COLLEGE_HOME[region] ?? 'franklin', site = divCourse(div, season);
   const early = Object.hasOwn(EARLY, region) ? EARLY[region] : EARLY.Northeast;
   return [
     T(1),
-    M(2, { key: 'dual', name: 'Season opener', course: home, nTeams: 4, lvl: -2 }),
+    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, nTeams: 4, lvl: -2 }),
     T(3),
     M(4, { key: 'invite', name: early.name, course: early.course, nTeams: 16, lvl: -1 }),
     T(5),

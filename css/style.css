@@ -112,6 +112,7 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .bib.cont .sub { color: rgba(255, 255, 255, .92); }
 /* the race of the day (ui/daily.js): a line of its own under it */
 .bib.day { grid-column: 1 / -1; --strip: var(--gold); min-height: 56px; }
+.bib.wide { grid-column: 1 / -1; }
 
 /* ---------- page header: night sky over a pixel tree line, in the course's colors where there is one ---------- */
 .band, .st-head { position: relative; background: linear-gradient(180deg, #10152a 0 30%, #151b2e 30% 62%, #1b2340 62% 100%); color: #fff; }

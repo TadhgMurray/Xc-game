@@ -45,3 +45,17 @@ test('an order is worked out when there is room for it, as they are drawn then',
   assert.equal(m.length, P.length);
   for (const { spec, box, o } of m) { assert.equal(spec.kind, 'b'); assert.equal(spec.o.bonk, true); assert.equal(spec.o.gloves, true); assert.equal(spec.o.head, 1.1); assert.equal(box.length, 4); assert.ok(o.ss); }
 });
+
+test("a runner drawn with the one they had is not looked up, but every few frames, and it is still their team's last", () => {
+  const pp = people(), r = runner(), mate = { ...runner(), team: r.team, ath: { id: 'b', look: r.ath.look } };
+  names(pp, r, {}); names(pp, r, {}); // (made, then found)
+  let looked = 0; const get = pp.get.bind(pp);
+  pp.get = (/** @type {any[]} */ ...a) => { looked++; return /** @type {any} */ (get)(...a); };
+  for (let i = 0; i < 16; i++) names(pp, r, {});
+  assert.equal(looked, 2);
+  names(pp, mate, {}); names(pp, mate, {});
+  const team = () => [...pp.teamAt.values()].map((t) => t.s), his = team();
+  names(pp, r, {}); names(pp, r, {});
+  assert.ok(team().every((s) => !his.includes(s)), 'theirs again, looked up or not');
+  names(pp, r, { bonk: true }); assert.equal(names(pp, r, { bonk: true }).length, 0); assert.equal(names(pp, r, {}).length, 0);
+});
