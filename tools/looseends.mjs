@@ -51,11 +51,13 @@ export const KNOWN = {
   calvin: [[102, -757, 'a lane ends in the trees']],
   hardwick: [[808, -203, 'a street end between houses']],
   casper: [[957, -272, 'the edge of a parking lot']],
+  devens: [[867, -298, 'a drive ends at a small lot']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
+  devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
   casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
     [887, -724, 'the street beside the course'], [858, -737, 'the street by the lot'], [773, -693, 'the street by the lot']],
   wood: [[882, -574, "the park's concrete path goes on"], [1102, -560, "the park's concrete path goes on"], [959, -516, "the park's concrete path goes on"],
