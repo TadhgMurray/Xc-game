@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
+const { courseById } = await import('../js/data/courses.js');
 const { PAVED } = await import('../js/data/paved.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
@@ -118,7 +119,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).sort(), 'every venue in paved.js is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((k) => PAVED[k].ground).sort(), 'every venue in paved.js with ground of its own is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -129,6 +130,14 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     assert.ok(through.includes(true), `${name}: one piece from end to end`);
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
+  }
+});
+
+test('what is drawn bare starts on the lap, in order', () => {
+  for (const [id, { bare }] of Object.entries(PAVED)) if (bare) {
+    const lap = courseById(id).lap;
+    assert.ok(bare[0][1] <= lap, `${id}: ${bare[0]} of ${lap}`);
+    bare.forEach(([a, b], k) => assert.ok(a < b && a >= (bare[k - 1]?.[1] ?? 0), `${id}: ${a} to ${b}`));
   }
 });
 
