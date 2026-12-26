@@ -2383,6 +2383,7 @@ export class RecCtx {
     /** round()'s, by their sides and their place in the path @type {number[][][]} */ this.rounds = [];
     /** @type {(number[] | null)[]} each subpath's corners' own distances (null or NaN: the thing's) */ this.PD = [];
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
+    /** what a picture's colors are multiplied by (drawMask) @type {ArrayLike<number>} */ this.tint = WHITE;
     /** @type {any[]} */ this.mark = [0, 0, 0, 0, 0, [0, 0, 0, 0]];
     // anything not here can't be put in the 3D picture: the canvas's other methods are stubs that say so (stubbed once
     // below, on the class: a Proxy around it made every property read a frame slow)
@@ -2468,7 +2469,14 @@ export class RecCtx {
     const upright = !m[1] && !m[2] && sx === 0 && sy === 0 && sw === W && sh === H, T = TS;
     T[0] = ax; T[1] = ay; T[2] = u0; T[3] = v0; T[4] = bx; T[5] = by; T[6] = u1; T[7] = v0; T[8] = cx; T[9] = cy; T[10] = u1; T[11] = v1;
     T[12] = ax; T[13] = ay; T[14] = u0; T[15] = v0; T[16] = cx; T[17] = cy; T[18] = u1; T[19] = v1; T[20] = qx; T[21] = qy; T[22] = u0; T[23] = v1;
-    this.g.push(img, T, WHITE, this.globalAlpha, this.d, upright ? /** @type {any} */ (img) : null, null, 24);
+    this.g.push(img, T, this.tint, this.globalAlpha, this.d, upright ? /** @type {any} */ (img) : null, null, 24);
+  }
+  /** a white picture in the fill color, x, y, w by h: one picture does for every color @param {PixelImage} img
+   * @param {number} x @param {number} y @param {number} w @param {number} h */
+  drawMask(img, x, y, w, h) {
+    const c = colorOf(this.fillStyle);
+    if (!c) { this.ok = false; return; }
+    this.tint = c; this.drawImage(img, x, y, w, h); this.tint = WHITE;
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   fillRect(x, y, w, h) {
