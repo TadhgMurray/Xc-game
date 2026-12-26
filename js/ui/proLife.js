@@ -81,7 +81,7 @@ function moneyPage(app, c, onDone) {
 /** After college: the club, what it pays and wants, and why it wants you. @param {Career} c */
 export function proPage(c) {
   const o = K.proOffer(c), D = P.CONTRACTS[o.step], club = esc(o.club.name), rows = P.bestCollege(c), alone = !c.mp; // (a shared career has no money)
-  const pay = `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living, which leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
+  const pay = `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living. That leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
   const none = `<p>They have a place for you, but no contract.${alone ? ' A part-time job pays for your living.' : ''}</p>${alone ? `<p>${esc(D.wants)}</p>` : ''}`;
   let offer = none;
   if (o.sponsored) offer = alone ? pay : '<p>A professional contract.</p>';
