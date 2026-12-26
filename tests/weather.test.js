@@ -137,6 +137,7 @@ const NORMALS = {
   thetford: [-7.9, 20.8], // Union Village Dam, VT (USC00438556)
   principia: [-0.7, 25.9], // St Charles Co Ap, MO (USW00053904)
   devens: [-3.9, 22.4], // Fitchburg Muni Ap, MA (USW00004780)
+  stjames: [-4.9, 22.8], // Lisle-Morton Arboretum, IL (USC00115097)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };
