@@ -10,7 +10,7 @@ import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, 
 import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
 import { routed, realRace } from '../sim/route.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
-import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
+import { hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
@@ -524,7 +524,7 @@ export function atlas(app, sel = 'vcp') {
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
-    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.` : '';
+    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.${hasBuilt(c.id) ? ' Buildings: © OpenStreetMap contributors and Microsoft building footprints (ODbL).' : ''}` : '';
     const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas',
