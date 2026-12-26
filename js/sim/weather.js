@@ -8,7 +8,7 @@
 // rolls what really happens from it with its own seeded stream, so a seed always gives the
 // same weather and the rest of the race's randomness is untouched.
 
-import { clamp } from '../util.js';
+import { clamp, minus } from '../util.js';
 import { wayAt } from './plan.js';
 import { onStretch, saysWhere } from './commentary.js';
 
@@ -490,7 +490,7 @@ export function forecastLines(fc, _course) {
   else if (rainOnShort(fc)) rain = `${fc.peak > 0.55 ? 'The rain could be heavy.' : ''}${fz}`.trim();
   else if (pRain >= 0.05) rain = `${pct(pRain)} chance of ${rainWhen(fc)}${fc.peak > 0.55 ? ', maybe heavy' : ''}.${fz}`;
   return [
-    `${fc.temp}°C, ${skyWords(fc)}, ${w}.`,
+    `${minus(fc.temp)}°C, ${skyWords(fc)}, ${w}.`,
     groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
@@ -507,7 +507,7 @@ function groundLine(g) {
 /** @param {Forecast} fc */
 export function forecastShort(fc) {
   const rain = rainOnShort(fc) ? `, ${pct(fc.pRain ?? 0)} chance of ${rainWhen(fc)}` : '';
-  return `${fc.temp}°C, ${skyWords(fc)}${rain}`;
+  return `${minus(fc.temp)}°C, ${skyWords(fc)}${rain}`;
 }
 
 // --- what really happens -----------------------------------------------------------
@@ -711,7 +711,7 @@ export class LiveWeather {
     if (r > 0.05) sky = `${cap(intensityWord(r))} ${kindWord(this.kind, r)}`;
     const firm = this.wet + this.off < -0.12;
     const ground = this.ground(['ground firm', 'ground soft', 'ground heavy', 'snow lying'], firm);
-    return { text: `${sky} · ${Math.round(this.temp)}°C · wind ${Math.round(w)} m/s${ground}`,
+    return { text: `${sky} · ${minus(Math.round(this.temp))}°C · wind ${Math.round(w)} m/s${ground}`,
       wet: r > 0.05 || this.wet > 0.2, cold: this.temp <= 3 };
   }
   /**
@@ -763,6 +763,6 @@ export class LiveWeather {
     if (Math.abs(last.to - first.to) > 1) wind = `wind swung around to the ${windFrom(last.to)}, ${Math.round(w1)} m/s`;
     const ground = this.ground(['firm ground', 'soft ground', 'heavy ground', 'snow on the ground'],
         this.fc.ground < -0.12);
-    return [rain, Math.abs(t1 - t0) >= 2 ? `${t0}°C falling to ${t1}°C` : `${t0}°C`, wind].join(' · ') + ground;
+    return [rain, Math.abs(t1 - t0) >= 2 ? `${minus(t0)}°C falling to ${minus(t1)}°C` : `${minus(t0)}°C`, wind].join(' · ') + ground;
   }
 }

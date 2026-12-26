@@ -151,7 +151,7 @@ test("coach's plan: follows the phase, backs off when tired, and is kept up week
 });
 
 test('decisions: at most one a week, the same one each time, and it changes the week', () => {
-  const c = make();
+  const c = seeded(7, make);
   let found = 0;
   for (let i = 0; i < 40 && found < 3; i++) {
     c.wi = i % c.sched.length; c.season = 1 + Math.floor(i / c.sched.length);
