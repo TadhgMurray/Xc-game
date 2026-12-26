@@ -163,10 +163,11 @@ export function wayLine(meet, ev = null) {
   if (!meet.track) return xcWay(meet);
   return ev ? trackWay(meet, ev) : '';
 }
+/** The class a career races in, by its state's own name for it: the largest, whose rules these are. @param {string} code @param {boolean} track */
+export const stateClass = (code, track) => STATE_WAYS[code]?.[track ? 'tf' : 'xc']?.cls ?? null;
 /** The way to State for the new career page: a line each for cross country and track. @param {string} code */
 export function wayTo(code) {
   const x = xcPath(code, ''), t = trackPath(code, '', 'M', { 1600: 266 });
   const line = (/** @type {Round[]} */ rounds, /** @type {string} */ none) => (rounds.length ? rounds.map((r) => r.champ).join(', then ') : none);
-  return { xc: line(x.rounds, 'open to every school'), track: line(t.rounds, 'by time alone'), plain: x.plain || t.plain,
-    cls: STATE_WAYS[code]?.xc?.cls ?? null };
+  return { xc: line(x.rounds, 'open to every school'), track: line(t.rounds, 'by time alone'), plain: x.plain || t.plain };
 }

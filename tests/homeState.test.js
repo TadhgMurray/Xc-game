@@ -57,6 +57,7 @@ test('states: Texas goes District, Area, Regional; Colorado by the season; Alaba
   const tx = T.trackSchedule(start('TX'));
   assert.deepEqual(meets(tx).slice(4, 8).map((e) => e.meet.name), ['District meet', 'Area meet', 'Regional meet', 'State championship']);
   assert.equal(meet(tx, 'tsect').qualify.top, 2);
+  assert.deepEqual([meet(tx, 'tstate').st, H.stateClass('TX', true)], ['TX', '6A']);
   assert.equal(H.wayLine(meet(tx, 'tconf'), 1600), 'The top 4 go on.');
   const co = meet(T.trackSchedule(start('CO')), 'tconf').qualify;
   assert.equal(T.qualifiedBy({ place: 1, time: 300 }, co, 1600, undefined), null, 'a win is not enough: it is by time');
