@@ -1,0 +1,8 @@
+{"id":"timpanogos","lap":2000,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"From the Start Line":{"terrain":"grass","width":16,"to":90,"length":145,"map":[[68.08,59.05],[68.08,56.73],[68.07,54.4],[67.89,52.93],[67.23,50.69],[66.38,48.53],[65.33,46.46],[64.07,44.51],[62.64,42.68],[61.18,40.87],[59.75,39.04],[58.84,37.86]],"elev":[[0,1354.2],[20,1354.2],[40,1354.3],[60,1354.3],[80,1354.3],[100,1354.2],[120,1354.3],[145,1354.2]]},
+"The Finish":{"terrain":"grass","width":12,"from":1978,"length":82,"map":[[59.52,55.03],[58.59,52.89],[57.8,50.7],[57.13,48.46],[56.47,46.22],[55.73,43.97],[55.11,42.29]],"elev":[[0,1353.9],[20,1354.1],[40,1354.1],[60,1354.1],[82,1354.0]]}},
+"races":{
+"6000":{"who":"college women","official":6000.0,"run":[["From the Start Line"],["lap",90,2000],["lap",0,2000],["lap",0,1978],["The Finish"]],"length":6115,"source":"2021 NCAA Division I Mountain Regional participant manual, course map"},
+"10000":{"who":"college men","official":10000.0,"run":[["From the Start Line"],["lap",90,2000],["lap",0,2000],["lap",0,2000],["lap",0,2000],["lap",0,1978],["The Finish"]],"length":10115,"source":"2021 NCAA Division I Mountain Regional participant manual, course map"}},
+"noMap":{"5000":"No official map of a race of this distance here was found."}}
