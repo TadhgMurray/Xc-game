@@ -33,6 +33,7 @@ const PLACES = [
   ['Hart Ranch, the campground', 'hartranch', [[620.5, -355], [638, -302.6], [685, -331], [707, -365]]],
   ['Hart Ranch, the finish', 'hartranch', [[203, -267.4], [170, -274]]],
   ['Itálica, the avenue', 'italica', [[681.7, -218.9], [680.4, -136.3], [681.2, -64], [682.4, 16.1]], [true, true]],
+  ['Saint-Galmier, the lane by the far turn', 'galmier', [[473.7, -425.2], [496.9, -352.4], [513.8, -283], [533.9, -236]], [true, true]],
   ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
   ['Montauban, the lane behind the track', 'montauban', [[330.6, -471.6], [318.6, -493], [281.5, -545], [250.8, -580.8], [235, -599.6]], [true, true]],
   ['Fredonia, Ring Road at the start', 'fredonia', [[14.3, -157.4], [66.6, -132], [86.8, -122.1]], [true, true]],
@@ -58,6 +59,9 @@ const PLACES = [
   ['Great Park, the walk by the stadium', 'wood', [[944, -566], [969, -487], [958, -318]]],
   ['Great Park, the walk south', 'wood', [[939, -600], [942, -900]]],
   ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
+  ['Harlow Platts, the north lot', 'harlow', [[176.5, -292.6], [164.6, -307.6], [152.6, -322.8]]],
+  ['Harlow Platts, the south lot', 'harlow', [[95.7, -395.0], [84.6, -409.6], [73.5, -424.4]]],
+  ['Harlow Platts, the traffic circle', 'harlow', [[568.9, -282.4], [561.9, -300.8], [580.3, -307.8], [587.3, -289.4], [568.9, -282.4]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;

@@ -185,6 +185,23 @@ function dropMade(a) {
   letGo(a.px); if (a.pp !== a.px) letGo(a.pp);
   if (a.canvas && 'close' in a.canvas) a.canvas.close(); // (the side view's picture, from a worker)
 }
+/** a sprite: its pixels fine (px, w by h) and proxy (pp, pw by ph), where its feet are (ox, oy), and cv, its proxy as the 3D picture's
+ * list takes it, made when first asked for. A class, so that its getter is one function for them all: hundreds a second are made */
+class Pic {
+  /** @param {Uint32Array} px @param {Uint32Array} pp @param {number[]} size w, h, pw, ph @param {number[]} [cut] */
+  constructor(px, pp, [w, h, pw, ph], cut) {
+    this.px = px; this.w = w; this.h = h; this.pp = pp; this.pw = pw; this.ph = ph; this.cut = cut;
+    /** @type {HTMLCanvasElement | ImageBitmap | undefined} */ this.canvas = undefined;
+    this.ox = 0; this.oy = 0; this.size = w * h + pw * ph;
+    /** @type {number | undefined} */ this.k = undefined;
+    /** @type {number | undefined} */ this.seen = undefined;
+    /** @type {PixelImage | null} */ this.im = null;
+  }
+  get cv() {
+    if (!this.im) { this.im = new PixelImage(this.pw, this.ph, this.pp, this.cut); this.im.solid = true; }
+    return this.im;
+  }
+}
 /** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
 /**
@@ -311,12 +328,12 @@ export class PixelPeople {
     // (and one that comes with its canvas and its colors, the side view's from a worker, has its outline looked for only
     // if it is ever asked for)
     const seen = got?.canvas && got.cols;
-    /** @type {PixelImage | null} */ let im = null;
-    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut); im.solid = true; } return im; };
-    if (seen) this.keep(seen); else this.keepPx(cvOf());
+    const spr = new Pic(px, pp, [w, h, wc, hc], cut);
+    spr.canvas = got?.canvas; spr.ox = ox; spr.oy = oy;
+    if (seen) this.keep(seen); else this.keepPx(spr.cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
-    return { px, w, h, pp, pw: wc, ph: hc, get cv() { return cvOf(); }, canvas: got?.canvas, ox, oy, size: w * h + wc * hc };
+    return spr;
   }
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
@@ -370,7 +387,7 @@ export class PixelPeople {
       // (one that can't be sent is made here when it's wanted)
       const q = this.whole(p);
       if (crewMake({ box: q.box, f: this.f, o: q.o, sun: this.sc.sunDir ?? 1, spec: q.spec },
-        (a) => this.got(p.key, a && { ...a, at: 0 }))) this.going.add(p.key);
+        (a) => this.got(p.key, /** @type {Ahead | null} */ (a)))) this.going.add(p.key);
     }
     P.length = 0;
   }
@@ -741,11 +758,40 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- planNext's own, and how it goes on
   planFast(r, [phase, w], [k, kTrue, v], [a, da, cssK], keyAt, specAt) {
-    const f = this.f, two = this.sc.timeScale >= 16;
+    const f = this.f, two = this.sc.timeScale >= 16, crew = this.toWorker();
     for (let j = 1; j <= AHEAD_BY; j++) {
       const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = sizeOn(kTrue, v, j) / f;
-      const kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(a + da * j, sizeOn(kTrue, v, j) / cssK), key = keyAt(at, kk, tn);
-      if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, due: j, held: covered(r, at, kk) });
+      const css = sizeOn(kTrue, v, j) / cssK, turned = a + da * j, kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(turned, css);
+      const want = (/** @type {number} */ at1, /** @type {number} */ k1, /** @type {number} */ t1, /** @type {number} */ due) => {
+        const key = keyAt(at1, k1, t1);
+        if (this.wanting(key)) this.plan({ key, k: k1, back: { at: at1, tn: t1, specAt }, due, held: covered(r, at1, k1) });
+      };
+      want(at, kk, tn, j);
+      // (so near the next pose, size or turn that a little more or less makes it that one: that too, once there is room. Two in three
+      // of those still made on the page were next to the one asked for)
+      if (!crew) continue; // (made here, they'd only be more to make)
+      const e = 0.02 + 0.03 * j;
+      for (const by of [-e, e]) {
+        const r1 = frameOf(phase + w * j + (by * Math.PI) / 4), a1 = two ? r1 & ~1 : r1, s1 = s * (1 + by / 5), k1 = s < 1 || this.tooBig(s1) ? kk : pband(s1) * f, t1 = turnOf(turned + by / 5, css);
+        if (a1 !== at) want(a1, kk, tn, j + 3);
+        if (k1 !== kk) want(at, k1, tn, j + 3);
+        if (t1 !== tn) want(at, kk, t1, j + 3);
+      }
+    }
+  }
+  /**
+   * The pictures a runner not in the picture yet will come into it with, planned (chaseRunner.js coming).
+   * @param {DrawnRunner} r @param {BackOpts} o @param {number} step how far their stride goes a frame
+   * @param {{ j: number, k: number, turn: number }[]} L how many frames on, their size (pixels a meter) and turn then @param {number} n how many of L
+   */
+  soon(r, o, step, L, n) {
+    if (!(step >= 0 && step < 5) || !this.toWorker() || !this.planning()) return; // (with no worker they'd be made here: no more of them than are drawn)
+    const f = this.f, w = behindOf(r, o), two = this.sc.timeScale >= 16;
+    for (let i = 0; i < n; i++) {
+      const { j, k: s, turn } = L[i], kArt = s * this.sc.dpr;
+      if (this.tooBig(kArt)) continue;
+      const k = pband(kArt) * f, raw = frameOf(r.phase + step * j), at = two ? raw & ~1 : raw, key = w.keyAt(at, k, turn);
+      if (this.wanting(key)) this.plan({ key, k, back: { at, tn: turn, specAt: w.specAt }, due: j, held: covered(r, at, k) });
     }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */

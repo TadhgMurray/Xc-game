@@ -143,3 +143,30 @@ test('fans are looked for where the lens will be, and it and the runner it follo
   assert.deepEqual([f.s, v.cs, v.cam], [106, 92, 'now']);
   f.s = 106.4; assert.deepEqual(go(), [], 'slowly: not looked for');
 });
+
+test('at speed, one so near the next size or pose that it may be that one: both are asked for, the likelier first', () => {
+  const pp = people(8), r = runner(9), q = /** @type {any[]} */ ([]);
+  const plan = pp.plan.bind(pp); pp.plan = (/** @type {any} */ p) => { q.push(p); plan(p); };
+  for (let i = 0; i < 6; i++) { r.phase = 0.2 + i * 0.5; q.length = 0; draw(pp, r, { k: 40, t: 40 }); } // (a pose is 0.785)
+  const near = q.filter((p) => p.due > 4), sure = q.filter((p) => p.due <= 4);
+  assert.ok(near.every((p) => !sure.some((o) => o.key === p.key)));
+  const poses = (/** @type {number} */ phase) => { const p1 = people(8), r1 = runner(10); for (let i = 0; i < 6; i++) { r1.phase = phase - (5 - i) * 0.5; draw(p1, r1, { k: 40, t: 40 }); } return new Set([...p1.going].map((k) => k.split('|')[2])); };
+  assert.ok(poses(Math.PI / 4 * 5 - 0.5 - 0.01).has('5') && poses(Math.PI / 4 * 5 - 0.5 - 0.01).has('4'), 'a hair short of pose 5 a frame on: 4, and 5');
+});
+
+test('one coming into the picture is asked for as they will be then', () => {
+  const r = /** @type {any} */ ({ phase: 1, ath: { id: 'z', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } });
+  const s = people(8), L = [{ j: 1, k: 100, turn: 1 }, { j: 2, k: 90, turn: 1 }, { j: 3, k: 80, turn: 0 }]; s.tick();
+  s.soon(r, {}, 0.5, L, 2);
+  assert.deepEqual(s.sends.map((/** @type {any} */ p) => [p.back.at, p.back.tn, p.due]), [[1, 1, 1], [2, 1, 2]]);
+  s.sends.length = 0; s.soon(r, {}, -3, L, 2); assert.equal(s.sends.length, 0, 'a jump of the stride: not known');
+});
+
+test('with no worker, nothing is asked for beyond what a runner in the picture will surely want', () => {
+  const pp = people(8), r = runner(11), q = /** @type {any[]} */ ([]); pp.toWorker = () => false; pp.planning = () => true; pp.plan = (/** @type {any} */ p) => { q.push(p); };
+  // (from the second frame on: how fast the stride goes isn't known in the first)
+  for (let i = 0; i < 6; i++) { r.phase = 0.2 + i * 0.5; if (i < 2) q.length = 0; draw(pp, r, { k: 40, t: 40 }); }
+  assert.ok(q.length > 0); assert.ok(q.every((p) => !(p.due > 4)));
+  q.length = 0; pp.soon(/** @type {any} */ ({ phase: 1, ath: { id: 'z', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } }), {}, 0.5, [{ j: 1, k: 100, turn: 1 }], 1);
+  assert.equal(q.length, 0);
+});
