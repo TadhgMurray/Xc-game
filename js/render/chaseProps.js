@@ -3,7 +3,7 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
-import { clamp, hexInt, mix, shade, rgba, fmtTime } from '../util.js';
+import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
 import { drawRope, drawStake } from './kept.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
@@ -35,29 +35,36 @@ export const EX = 1.8; // the behind view's vertical exaggeration
 const LABEL_IMGS = new Map();
 /** @type {HTMLCanvasElement | null} */
 let labelCv = null;
+/** @type {Map<string, number>} how wide a label is in a size of type, with all the room it wants */ const LABEL_W = new Map();
 /**
  * Render a text label once into a PixelImage so it can go through RecCtx into the 3D sprite batch
- * without triggering fillText / mid-frame WebGL flushes.
- * @param {string} text @param {string} col @param {number} px @param {number} maxW
+ * without triggering fillText / mid-frame WebGL flushes. Its shape alone, in white: RecCtx.drawMask gives it its color
+ * as it is drawn. (In its own color, which the haze changes with every step nearer, the finish banner's was made anew each
+ * frame for the last 200 m.) @param {string} text @param {string} col @param {number} px @param {number} maxW
  */
 export function labelSprite(text, col, px, maxW) {
   const fsz = Math.max(8, Math.min(64, Math.round(px / 4) * 4));
-  const key = `${text}|${col}|${fsz}|${Math.round(maxW / fsz * 10)}`;
-  let img = LABEL_IMGS.get(key);
-  if (img) return img;
   const cv = (labelCv ??= document.createElement('canvas'));
   const cx = cv.getContext('2d', { willReadFrequently: true });
   if (!cx) return null;
-  const font = `800 ${fsz}px ${FONT}`;
-  cx.font = font;
-  const tw = Math.ceil(Math.min(maxW > 0 ? Math.max(fsz * 0.5, (maxW / px) * fsz) : 1e9, cx.measureText(text).width));
+  const font = `800 ${fsz}px ${FONT}`, wk = `${text}|${fsz}`;
+  let full = LABEL_W.get(wk);
+  if (full === undefined) { cx.font = font; full = cx.measureText(text).width; if (LABEL_W.size > 256) LABEL_W.clear(); LABEL_W.set(wk, full); }
+  // (kept by how wide it comes out, not by the room there was: that changes every frame, and mostly the label fits)
+  const tw = Math.ceil(Math.min(maxW > 0 ? Math.max(fsz * 0.5, (maxW / px) * fsz) : 1e9, full));
+  // (and by how light its color is, in 64 steps: the browser draws light type a hair bolder than dark)
+  const key = `${wk}|${tw}|${Math.min(63, Math.floor(luminance(col) * 64))}`;
+  let img = LABEL_IMGS.get(key);
+  if (img) return img;
   const w = Math.max(2, tw + 4), h = Math.max(2, Math.ceil(fsz * 1.15));
   if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
   cx.clearRect(0, 0, w, h);
   cx.font = font; cx.fillStyle = col; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   cx.fillText(text, w / 2, h / 2, w - 2);
   const d = cx.getImageData(0, 0, w, h).data;
-  img = new PixelImage(w, h, new Uint32Array(d.buffer.slice(0)));
+  const px32 = new Uint32Array(d.buffer.slice(0));
+  for (let i = 0; i < px32.length; i++) px32[i] |= 0xffffff; // (its bytes are r, g, b, a: all white, as solid as it was)
+  img = new PixelImage(w, h, px32);
   if (LABEL_IMGS.size > 256) LABEL_IMGS.clear();
   LABEL_IMGS.set(key, img);
   return img;
@@ -454,14 +461,14 @@ export function fan(v, ctx, it) {
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
 }
+const COLD = { cold: true }, WARM = { cold: false };
 /**
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param
  * {import('./sceneryShared.js').Fan} who
  */
 function spectator(v, ctx, p, who) {
-  const sc = v.sc;
-  if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, { cold: sc.cold })) drawSpectatorFront(ctx, p.x, p.y, p.k, who,
-      sc.time, { cold: sc.cold });
+  const sc = v.sc, o = sc.cold ? COLD : WARM;
+  if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, o)) drawSpectatorFront(ctx, p.x, p.y, p.k, who, sc.time, o);
 }
 /**
  * A thin fiberglass stake, a little taller than the rope, with a flag on some.
@@ -574,7 +581,8 @@ export function kmPost(v, ctx, s, n) {
     const img = labelSprite(text, '#16181b', fpx, w * 0.9);
     if (img) {
       const dh = fpx * 1.15, dw = Math.min(w * 0.9, (img.width / img.height) * dh);
-      ctx.drawImage(/** @type {any} */ (img), p.x - dw / 2, top + h * 0.62 - dh / 2, dw, dh);
+      ctx.fillStyle = '#16181b';
+      /** @type {any} */ (ctx).drawMask(img, p.x - dw / 2, top + h * 0.62 - dh / 2, dw, dh);
       return;
     }
   }
@@ -692,7 +700,8 @@ export function arch(v, ctx, s, [text, col], fog) {
     const img = labelSprite(text, tcol, fpx, maxW);
     if (img) {
       const dh = fpx * 1.15, dw = Math.min(maxW, (img.width / img.height) * dh);
-      ctx.drawImage(/** @type {any} */ (img), cx - dw / 2, cy - dh / 2, dw, dh);
+      ctx.fillStyle = tcol;
+      /** @type {any} */ (ctx).drawMask(img, cx - dw / 2, cy - dh / 2, dw, dh);
       ctx.lineCap = 'butt';
       return;
     }
