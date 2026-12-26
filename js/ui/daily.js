@@ -5,7 +5,7 @@ import { raceDistance, xcDist } from '../data/courses.js';
 import { forecastShort } from '../sim/weather.js';
 import { drawMap } from '../render/overview.js';
 import { aheadRace } from './aheadMeet.js';
-import { countTry, dailyOn, dayName, dayOf, shareText, streak, tries, tryOn, tryText } from '../game/daily.js';
+import { countTry, dailyOn, dayName, dayOf, dayStart, shareText, streak, tries, tryOn, tryText } from '../game/daily.js';
 import { sameRace } from '../game/ghost.js';
 import { activeProfile } from '../game/profiles.js';
 import { runRace } from './raceScreen.js';
@@ -44,6 +44,9 @@ const link = () => { try { return location.protocol === 'https:' && window.top =
 /** @param {Daily} d */
 const share = (d) => { const t = tryOn(d.day); return t ? shareText(t, raceName(d), streak(d.day), link()) : ''; };
 
+/** @param {number} day when the next one comes, on your clock */
+const nextAt = (day) => new Date(dayStart(day + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
 /** @param {App} app */
 export function dailyPage(app) {
   const today = dayOf(), d = dailyOn(today), c = courseOf(d.course);
@@ -53,7 +56,7 @@ export function dailyPage(app) {
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),
-    head: `<p class="lead">${dayName(today)}</p>`,
+    head: `<p class="lead">${dayName(today)}${mine ? `. The next one is up at ${nextAt(today)}.` : ''}</p>`,
     body: `<div class="daily">
         <div class="daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
         <div class="daily-race"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.place)}</div>

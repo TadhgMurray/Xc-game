@@ -97,10 +97,9 @@ const CONTINUE = [
 // 'manager' is the coach mode (a high school or college team; saved as harrier.dynasty). The
 // older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
-  ['career', 'Career'], ['manager', 'Coach'],
-  ['quick', 'Quick race'],
-  ['multi', 'Race friends'], ['atlas', 'Course atlas'],
-  ['records', 'Records'],
+  ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'High school or college'],
+  ['quick', 'Quick race', 'Pick a course and go'], ['multi', 'Race friends', 'One screen or online'],
+  ['atlas', 'Course atlas', 'Maps of every course'], ['records', 'Records', 'Your PRs and top 10s'],
 ];
 const OLD_COACH = ['coach', 'Continue (old coach save)'];
 /** a menu button @param {string} k @param {string} t @param {string} [sub] @param {string} [cls] */
@@ -113,17 +112,17 @@ function renderMenu() {
   const menu = store.get('harrier.coach') && cont?.k !== 'coach' ? [...MENU.slice(0, 2), OLD_COACH, ...MENU.slice(2)] : MENU;
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
-    ${bib('daily', 'Race of the day', 'One race, the same for everyone', 'bib day')}
-    ${menu.map(([k, t]) => bib(k, t)).join('\n    ')}
+    ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
+    ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
 }
-/** the race of the day's line on its button: the course, or how you did today and your days in a row */
+/** the race of the day's line on its button: how you did today and your days in a row (the course is a surprise until you open it) */
 function dailySub() {
-  Promise.all([import('./game/daily.js'), import('./data/courses.js')]).then(([D, C]) => {
+  import('./game/daily.js').then((D) => {
     const today = D.dayOf(), t = D.tryOn(today), run = D.streak(today), sub = $('#menu [data-go=daily] .sub');
-    if (sub) sub.textContent = `${C.courseById(D.courseOn(today))?.name ?? ''}${t ? `: ${D.tryText(t)}` : ', the same for everyone'}${run > 1 ? `. ${run} days in a row` : ''}`;
+    if (sub) sub.textContent = [t && D.tryText(t), run > 1 && `${run} days in a row`].filter(Boolean).join(', ');
   }).catch((e) => console.warn('race of the day', e));
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */

@@ -9,8 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Taken from the engine as it was at 5a1af94. A change meant to alter races alters these: take them again with
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
 // (Those with a player on auto pace taken again when it began to keep a little back.)
-// (The log's words count too: the relays taken again when a team "leads" and "drops" where it had "lead" and "drop".
-// With the old words they came out as before.)
+// (The relays taken again when their exchange lines changed words: "leads", "drops".)
 const WAS = {
   shelby210: 1322963887, mtsac210: 1230763020, vcp154: 2337009929, crystal84: 1152278566, dual: 734213800, pro: 67855234,
   watched: 3092983241, moments: 2673031749, cuts: 3325133816, cutsTrack: 219227609, t800: 2565051218, t1500: 4097602154,

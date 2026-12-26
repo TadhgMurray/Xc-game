@@ -73,7 +73,7 @@ export async function teamEntry(app, note = '') {
   const pg = page(app, 'Team careers', `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
     ${list.length ? `<ul class="pf-list lg-list">${list.map(teamLi).join('')}</ul>` : '<p class="muted">You aren\'t on a team yet.</p>'}
     <div class="grid2">
-      <div><h3>New team</h3><p class="muted mpc-small">You pick the school and when the week moves on.</p><div class="btn-row"><button class="btn go" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}>Make a team</button></div></div>
+      <div><h3>New team</h3><div class="btn-row"><button class="btn go" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}>Make a team</button></div></div>
       <div><h3>Join a team</h3><div class="mp-join-row"><input type="text" id="tc-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Team code"><button class="btn" data-o="join">Join</button></div></div>
     </div>`, { back });
   pg.onkeydown = (e) => { if (e.key === 'Enter' && /** @type {HTMLElement} */ (e.target).id === 'tc-code') $opt('[data-o=join]', pg)?.click(); };
