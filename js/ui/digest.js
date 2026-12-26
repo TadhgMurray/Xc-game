@@ -59,6 +59,7 @@ export function digest(lines) {
 
 /** The flash panel of a week's page. @param {{ title: string, lines: Line[] }} f */
 export function digestHtml(f) {
+  if (!f.lines.length) return '';
   const { top, rest } = digest(f.lines);
   return `<div class="panel wk-rep" id="flash"><h3>${esc(f.title)}</h3>${top.length ? `<div class="log">${top.map(lineHtml).join('')}</div>` : ''}
     ${rest.length ? `<details class="fold"><summary class="btn small">Everything from last week</summary>${logHtml(rest)}</details>` : ''}</div>`;

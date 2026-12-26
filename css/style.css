@@ -927,6 +927,23 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 /* Touch screens have no keyboard: drop the key hints from the race buttons. */
 @media (hover: none) and (pointer: coarse) { .cbtn kbd, .keyhint { display: none; } }
 table.res td.nw { white-space: nowrap; }
+/* the results: your race on the left, the lists on the right */
+.res-2, .res-2 > div { display: grid; gap: 22px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.res-2 .res-hero { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.res-2 .res-hero .place { font-size: clamp(84px, 9vw, 132px); } .res-2 .res-hero .time { font-size: clamp(50px, 5vw, 66px); }
+.res-2 .res-hero > .btn-row { grid-column: 1 / -1; } .res-2.barred .res-hero > .btn-row { display: none; } /* (the same button is in the bar below) */
+.res-own { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: #e4e7f1; }
+.res-2 .report p { margin: 0 0 8px; } .res-2 .report.where p { margin: 0 0 6px; }
+.res-2 .frow .report, .res-2 .frow > .fold-in:has(.splits-fig) { padding: 0 4px; }
+table.short tr.rest { display: none; } table.short tr.gap td { border-top: 3px solid var(--ink); }
+.all-rows { margin: 12px 0 6px 4px; }
+.full-res tbody tr:nth-child(-n+3) td.pl { background-image: linear-gradient(var(--md), var(--md)); background-position: right 6px center; background-size: 26px 26px; background-repeat: no-repeat; padding-right: 15px; } .full-res tbody tr { --md: var(--gold); } .full-res tbody tr:nth-child(2) { --md: var(--silver); } .full-res tbody tr:nth-child(3) { --md: var(--bronze); }
+@media (min-width: 1001px) {
+  .res-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 34px; }
+  .res-2 table.res { font: 14px/1.35 var(--text); font-variant-numeric: tabular-nums; } .res-2 table.res td, .res-2 table.res th { padding-left: 6px; padding-right: 6px; } .res-2 table.res th { font-family: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; }
+  .res-2 .full-res td { white-space: nowrap; } .res-2 > div:last-child > .btn-row { display: none; } /* (the board's own buttons are in sight) */
+}
+@media (max-width: 760px) { .res-2 .full-res table.short :is(th, td):nth-child(3), .res-2 .full-res table.short :is(th, td):nth-child(6) { display: none; } .res-2 .res-hero { padding: 16px; } .res-own { grid-column: 1 / -1; } }
 @media (max-width: 560px) { table.res td .tag { padding: 2px 4px; font-size: 13px; } }
 /* Phones: results tables a size smaller, so a time with its PR tag fits beside the event and place. */
 @media (max-width: 560px) { table.res { font-size: 14px; } table.res td small { font-size: 13px; } }
