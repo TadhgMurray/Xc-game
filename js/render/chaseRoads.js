@@ -12,6 +12,8 @@ const S = 13;
 const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
 /** a horse racing track's dirt (kind d) */
 const DIRT = '#b59c7a';
+/** what a path to a footbridge is of (kind t) */
+const TRAIL = { dirt: '#a08a68', paved: '#8d8c87', bed: '#7d6d54' };
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
@@ -89,7 +91,7 @@ function thin(q, high) {
 }
 
 /**
- * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
+ * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][], water?: number[][] }} osm @param {(x: number, y: number) => number} hz
  * @returns {{ road: { V: Float32Array, I: Uint32Array, on: Float32Array }, paint: { V: Float32Array, I: Uint32Array, on: Float32Array }, lanes: Lane[], bridges: import('./solids.js').Structure[] }}
  *   bridges: what holds up those on one, and their walls; on: per corner of road and paint, how far over the land it is,
  *   NaN on a bridge (drape.js, which lays the rest on the land all over: here only the corners are)
@@ -142,14 +144,38 @@ export function roadGeom(osm, hz) {
       }
     }
   };
+  /** the path on from a footbridge: bare ground, worn away to nothing at its far end (where the map's goes on under the
+   * trees, a photograph shows it or nothing does) @param {ReturnType<typeof sample>} q @param {number} hw @param {[number, number, number]} c
+   * @param {boolean} whole not worn away: it comes out on a street */
+  const trail = (q, hw, c, whole) => {
+    const T = q.L[q.L.length - 1], m = q.x.length;
+    for (let k = 0; k < m; k++) {
+      const b = V.length / S, h = whole ? hw : hw * clamp(0.12 + (T - q.L[k]) / 12, 0, 1);
+      for (const o of [h, -h]) {
+        const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
+        on.push(0); V.push(x, y, hz(x, y), c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      }
+      if (k) I.push(b - 1, b - 2, b, b - 1, b, b + 1);
+    }
+  };
   const B = new Solids(), ends = bridgeEnds([...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1) }))], hz);
+  /** a bridge with nothing under it as drawn: its deck on the ground all the way, and no water there. It was two walls across
+   * a field, or across the road it goes over; it is laid on the land as the road beside it is. @param {ReturnType<typeof sample>} q @param {number} o */
+  const flat = (q, o) => q.x.every((x, k) => q.z[k] - hz(x, q.y[k]) < 0.9 && !(osm.water && inWater(osm.water, x, q.y[k], o + 6)));
   let way = 0, /** whether the way being made is a bridge */ up = false;
   /** a lane's line: at the land's own height there, not the road's middle's @param {ReturnType<typeof sample>} q @param {number} o */
   const along = (q, o) => (up || !o ? q : { ...q, z: q.x.map((x, k) => hz(x + q.nx[k] * o, q.y[k] + q.ny[k] * o)) });
   const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb(ROAD.shoulder);
   for (const r of osm.roads) {
-    const [kind, w, flags] = r, xy = r.slice(3), e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, w / 2 + 1.1), q = thin(q0, !!e || kind === 'd'), hw = w / 2;
+    const [kind, w, flags] = r, xy = r.slice(3), hw = w / 2;
+    let e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, hw + 1.1);
+    if (e && kind !== 'f' && flat(sample(xy, true, hz, e), hw)) { e = null; q0 = sample(xy, false, hz); }
+    const q = thin(q0, !!e || kind === 'd');
     up = !!e;
+    if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4) }, e, hz); continue; }
+    if (kind === 't') { trail(q0, hw, rgb(flags & 8 ? TRAIL.paved : TRAIL.dirt), !!(flags & 4)); continue; }
+    if (kind === 'b') { trail(q0, hw, rgb(TRAIL.bed), false); continue; } // (a creek's bed, dry most of the year)
+    if (kind === 'u') continue;
     if (e) bridge(B, q, hw + 1.1, e, hz);
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
@@ -171,7 +197,9 @@ export function roadGeom(osm, hz) {
   // the railroads: a bed of ballast, the sleepers' dark band and two steel rails on it
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
-    const e = ends[way++], q0 = sample(r.slice(1), !!(r[0] & 2), hz, e, 2.4), q = thin(q0, !!e);
+    let e = ends[way++], q0 = sample(r.slice(1), !!(r[0] & 2), hz, e, 2.4);
+    if (e && flat(sample(r.slice(1), true, hz, e), 2.4)) { e = null; q0 = sample(r.slice(1), false, hz); }
+    const q = thin(q0, !!e);
     up = !!e;
     if (e) bridge(B, q, 2.4, e, hz);
     strip(q, -1.9, 1.9, ballast, 0, V, I);
@@ -236,6 +264,73 @@ function bridge(S, q, o, e, hz) {
   if (e.land[1]) { s.ends.push({ p: at(m - 1, 0, 0), to: 'ground', r: o + 10 }); post(T - 0.8, 0.8); }
 }
 
+/**
+ * A footbridge, or a path's or a drive's (kind f): planks on two girders, a railing along each side (a long one's a truss, as
+ * they are made), a concrete block under each end and posts under the middle of a long one. It clears what it is over: a
+ * creek the land's grid hardly shows by a slight arch, a road by as much as a truck needs, and then with a stair or a ramp
+ * down at an end left in the air. @param {Solids} S @param {ReturnType<typeof sample>} q @param {{ hw: number, high: boolean }} o half its
+ * width, and whether it is over a road or a railroad @param {Ends} e @param {(x: number, y: number) => number} hz
+ */
+function pathBridge(S, q, { hw, high }, e, hz) {
+  const m = q.x.length, T = q.L[m - 1], long = T > 16, wood = '#93826a', post = long ? '#5d4a3e' : '#7b6a54', C = '#b3b0a6';
+  const s = S.begin('path bridge', 'path bridge'), over = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ k, /** @type {number} */ w) => Math.max(...[-w, 0, w].map((o) => hz(x + q.nx[k] * o, y + q.ny[k] * o)));
+  // (the ground all across it, but at an end its middle's: there it comes down to it)
+  const g = q.x.map((x, k) => over(x, q.y[k], k, hw * clamp(Math.min(e.land[0] ? q.L[k] : 9, e.land[1] ? T - q.L[k] : 9) / 2.5, 0, 1))), need = high ? 4.9 : 0.55;
+  const line = q.x.map((_, k) => e.z[0] + ((e.z[1] - e.z[0]) * q.L[k]) / (T || 1) + 0.08);
+  // how far its middle half has to come up; as an arch where that is gentle, and all of it, its ends too, by the rest
+  let up = 0;
+  for (let k = 0; k < m; k++) { const u = q.L[k] / T; if (u > 0.25 && u < 0.75) up = Math.max(up, g[k] + need - line[k]); }
+  const arch = Math.min(up, T / 24), lift = up - arch < 0.3 ? 0 : up - arch;
+  const z = line.map((h, k) => { const u = q.L[k] / T; return Math.max(h + lift + arch * Math.min(1, 4 * u * (1 - u) * 1.34), g[k] + 0.06); });
+  /** the points that make its line (all of them where the ground comes up to it) @type {number[]} */ const K = [0], tight = z.some((h, k) => h < g[k] + 0.07);
+  for (let k = 1; k < m; k++) if (k === m - 1 || q.L[k] - q.L[K[K.length - 1]] >= (tight ? 1 : 3.9)) K.push(k);
+  const at = (/** @type {number} */ k, /** @type {number} */ w, /** @type {number} */ h) => /** @type {[number, number, number]} */ ([q.x[k] + q.nx[k] * w, q.y[k] + q.ny[k] * w, z[k] + h]);
+  S.loft(K.map((k) => [at(k, -hw, 0), at(k, hw, 0), at(k, hw, -0.14), at(k, -hw, -0.14)]), (i) => (i === 0 ? wood : '#6f6150'));
+  const deep = clamp(T / 28, 0.28, 0.8), H = 1.15;
+  for (const sd of [-1, 1]) {
+    const o = sd * (hw - 0.09);
+    S.loft(K.map((k) => [at(k, o - 0.09, -0.1), at(k, o + 0.09, -0.1), at(k, o + 0.09, -0.1 - deep), at(k, o - 0.09, -0.1 - deep)]), post);
+    K.forEach((k, i) => {
+      S.beam(at(k, o, -0.1), at(k, o, H), 0.11, 0.11, post);
+      if (!i) return;
+      const j = K[i - 1];
+      S.beam(at(j, o, H), at(k, o, H), 0.12, 0.09, post);
+      S.beam(at(j, o, 0.62), at(k, o, 0.62), 0.05, 0.08, post, true);
+      if (long) { const [a, b] = i % 2 ? [0.05, H] : [H, 0.05]; S.beam(at(j, o, a), at(k, o, b), 0.07, 0.07, post, true); }
+      else S.beam(at(j, o, 0.3), at(k, o, 0.3), 0.05, 0.08, post, true);
+    });
+  }
+  /** a block across under it at point k, `along` thick each way, w to each side @param {number} k @param {number} along @param {number} w */
+  const block = (k, along, w) => {
+    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [q.x[k] + q.nx[k] * j * w + q.ny[k] * i * along, q.y[k] + q.ny[k] * j * w - q.nx[k] * i * along]);
+    S.prism(c, Math.min(z[k] - 0.5, ...c.map(([a, b]) => hz(a, b))) - 0.6, z[k] - 0.12, C, C, 0);
+  };
+  const n = Math.floor(T / 22);
+  for (let i = 1; i <= n; i++) { let k = 0; while (k < m - 1 && q.L[k] < (T * i) / (n + 1)) k++; if (z[k] - g[k] > 0.8) block(k, 0.25, hw * 0.7); }
+  for (const [k, on] of /** @type {[number, boolean][]} */ ([[0, e.land[0]], [m - 1, e.land[1]]])) {
+    if (!on) continue;
+    block(k, 0.5, hw + 0.15);
+    const drop = z[k] - g[k], sg = k ? 1 : -1, tx = q.ny[k] * sg, ty = -q.nx[k] * sg;
+    if (drop < 0.22) { s.ends.push({ p: at(k, 0, 0), to: 'ground', r: hw + 3 }); continue; }
+    // left in the air: a ramp down to where it meets the ground, one in five, its sides solid
+    /** @type {number[][]} */ const R = [];
+    for (let d = 0; d <= 40; d += 1.5) {
+      const x = q.x[k] + tx * d, y = q.y[k] + ty * d, h = z[k] - d / 5, l = hz(x, y), c = over(x, y, k, hw);
+      if (h <= l + 0.05 || d > 38) { R.push([x, y, l + 0.05]); break; }
+      R.push([x, y, Math.max(h, c + 0.05)]);
+    }
+    const P = (/** @type {number[]} */ r, /** @type {number} */ w, /** @type {number} */ h) => /** @type {[number, number, number]} */ ([r[0] + q.nx[k] * w, r[1] + q.ny[k] * w, h]), W = hw + 0.1;
+    S.loft(R.map((r) => { const b = Math.min(hz(r[0] + q.nx[k] * W, r[1] + q.ny[k] * W), hz(r[0] - q.nx[k] * W, r[1] - q.ny[k] * W), r[2] - 0.05) - 0.5; return [P(r, -W, r[2]), P(r, W, r[2]), P(r, W, b), P(r, -W, b)]; }), (i) => (i === 0 ? '#a7a398' : C));
+    for (const w of [-hw + 0.09, hw - 0.09]) for (let i = 0; i < R.length; i += 2) {
+      const a = R[i], b = R[Math.min(R.length - 1, i + 2)];
+      S.beam(P(a, w, a[2] - 0.05), P(a, w, a[2] + H), 0.09, 0.09, post);
+      if (b !== a) S.beam(P(a, w, a[2] + H), P(b, w, b[2] + H), 0.09, 0.09, post);
+    }
+    const f = R[R.length - 1];
+    s.ends.push({ p: P(f, 0, f[2]), to: 'ground', r: hw + 3 });
+  }
+}
+
 /** each water's box: x from, to, y from, to @type {WeakMap<number[], number[]>} */
 const wetBox = new WeakMap();
 /** @param {number[]} w */
@@ -271,14 +366,51 @@ export function inWater(waters, x, y, m = 0) {
   return false;
 }
 
+/** from x0 to x1, stopping at each even g meters between @param {number} x0 @param {number} x1 @param {number} g */
+function stops(x0, x1, g) {
+  const X = [x0];
+  for (let x = Math.floor(x0 / g + 1) * g; x < x1 - 0.01; x += g) if (x > x0 + 0.01) X.push(x);
+  if (x1 > x0) X.push(x1);
+  return X;
+}
+/** a ring's edges, each from its lower end up @param {number[]} q x, y, ... @returns {number[][]} */
+function edgesOf(q) {
+  const n = q.length;
+  /** @type {number[][]} */ const E = [];
+  for (let k = 0; k < n; k += 2) { const j = (k + 2) % n; if (q[k + 1] !== q[j + 1]) E.push(q[k + 1] < q[j + 1] ? [q[k], q[k + 1], q[j], q[j + 1]] : [q[j], q[j + 1], q[k], q[k + 1]]); }
+  return E;
+}
+/** whether a point is inside a ring @param {number[]} q x, y, ... @param {number} x @param {number} y */
+const within = (q, x, y) => edgesOf(q).filter((e) => e[1] <= y && e[3] > y && e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]) < x).length % 2 === 1;
+/** a shore with a corner wherever it goes in or out under a footbridge @param {number[]} q x, y, ... @param {number[][]} decks @returns {number[]} */
+function metBy(q, decks) {
+  if (!decks.length) return q;
+  const E = decks.flatMap(edgesOf), n = q.length;
+  /** @type {number[]} */ const out = [];
+  for (let k = 0; k < n; k += 2) {
+    const j = (k + 2) % n, x = q[k], y = q[k + 1], dx = q[j] - x, dy = q[j + 1] - y;
+    /** @type {number[]} */ const at = [];
+    for (const [a, b, c, d] of E) {
+      const den = dx * (d - b) - dy * (c - a);
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((a - x) * (d - b) - (b - y) * (c - a)) / den, u = ((a - x) * dy - (b - y) * dx) / den;
+      if (t > 1e-6 && t < 1 - 1e-6 && u >= 0 && u <= 1) at.push(t);
+    }
+    out.push(x, y);
+    for (const t of at.sort((p, r) => p - r)) out.push(x + dx * t, y + dy * t);
+  }
+  return out;
+}
+
 /**
  * Open water: a pond or a river as a flat sheet on the land as drawn, darker by its shore, with a wet bank around it and
  * short glints lying across it. (The photograph's dark water, brightened to the grass around it, read as low grass.)
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
  * @param {(x: number, y: number) => number} hz
+ * @param {number[][]} [decks] the planks of the footbridges the course runs over, x, y, ... around each: no water on top of them
  * @returns {{ water: { V: Float32Array, I: Uint32Array }, glint: { V: Float32Array, I: Uint32Array } }}
  */
-export function waterGeom(waters, hz) {
+export function waterGeom(waters, hz, decks = []) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const GV = [];
@@ -290,7 +422,7 @@ export function waterGeom(waters, hz) {
     /** @type {number[][]} */ const rings = [];
     let y0 = Infinity, y1 = -Infinity;
     for (let r = 0, i = 1; r < w[0]; r++) {
-      const n = w[i], q = w.slice(i + 1, i + 1 + 2 * n); i += 1 + 2 * n; rings.push(q);
+      const q = metBy(w.slice(i + 1, i + 1 + 2 * w[i]), decks), n = q.length / 2; i += 1 + 2 * w[i]; rings.push(q);
       for (let k = 0; k < n; k++) {
         const j = (k + 1) % n, a = [q[2 * k], q[2 * k + 1]], b = [q[2 * j], q[2 * j + 1]];
         zs.push(hz(a[0], a[1])); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]);
@@ -315,7 +447,8 @@ export function waterGeom(waters, hz) {
       V.push(x, y, level(x, y), ...deep.map((d, i) => d + (pale[i] - d) * t), 0, 0, 0, 0, 0, 0, 1);
       return V.length / S - 1;
     };
-    const ys = [...new Set(E.flatMap((e) => [e[1], e[3]]))];
+    const over = decks.map(edgesOf).filter((D) => D.some((e) => e[1] < y1 && e[3] > y0));
+    const ys = [...new Set([...E, ...over.flat()].flatMap((e) => [e[1], e[3]]))].filter((y) => y >= y0 && y <= y1);
     // (a wide river's pieces bigger, its glints fewer: the Ohio past Angel Mounds was 53,000 triangles)
     let area = 0;
     for (const q of rings) { const n = q.length / 2; let a = 0; for (let k = 0; k < n; k++) { const j = (k + 1) % n; a += q[2 * k] * q[2 * j + 1] - q[2 * j] * q[2 * k + 1]; } area += (Math.abs(a) / 2) * (q === rings[0] ? 1 : -1); }
@@ -325,17 +458,30 @@ export function waterGeom(waters, hz) {
     for (let k = 0; k + 1 < ys.length; k++) {
       const a = ys[k], b = ys[k + 1];
       if (b - a < 0.02) continue;
-      const m = (a + b) / 2, on = E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
+      const m = (a + b) / 2, meet = (/** @type {number[][]} */ E) => E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
         const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
         return [at(m), at(a), at(b)];
       }).sort((p, q) => p[0] - q[0]);
+      let on = meet(E);
+      for (const D of over) { // (what is left either side of the planks)
+        const d = meet(D);
+        for (let j = 0; j + 1 < d.length; j += 2) {
+          /** @type {number[][]} */ const left = [];
+          for (let k = 0; k + 1 < on.length; k += 2) {
+            const [L, R] = [on[k], on[k + 1]];
+            if (d[j][0] >= R[0] || d[j + 1][0] <= L[0]) { left.push(L, R); continue; }
+            if (d[j][0] > L[0]) left.push(L, d[j]);
+            if (d[j + 1][0] < R[0]) left.push(d[j + 1], R);
+          }
+          on = left;
+        }
+      }
       for (let j = 0; j + 1 < on.length; j += 2) {
-        const L = on[j], R = on[j + 1], n = still ? 1 + Math.floor((R[0] - L[0]) / 40) : 1 + Math.floor((R[0] - L[0]) / (step * 1.6));
-        let p0 = -1, p1 = -1;
-        for (let f = 0; f <= n; f++) {
-          const u = f / n, c0 = put(L[1] + (R[1] - L[1]) * u, a), c1 = put(L[2] + (R[2] - L[2]) * u, b);
-          if (f) I.push(p0, c0, c1, p0, c1, p1);
-          p0 = c0; p1 = c1;
+        const L = on[j], R = on[j + 1], gap = still ? 40 : step * 1.6, A = stops(L[1], R[1], gap), C = stops(L[2], R[2], gap);
+        // (corners at the same places along a line for the row below it and the row above: else the ground showed in thin lines between them)
+        let i0 = 0, i1 = 0, p0 = put(A[0], a), p1 = put(C[0], b);
+        while (i0 + 1 < A.length || i1 + 1 < C.length) {
+          if (i1 + 1 === C.length || (i0 + 1 < A.length && A[i0 + 1] <= C[i1 + 1])) { const c = put(A[++i0], a); I.push(p0, c, p1); p0 = c; } else { const c = put(C[++i1], b); I.push(p0, c, p1); p1 = c; }
         }
         // glints
         const g = Math.floor(((b - a) * (R[0] - L[0]) * sparse) / 30 + H1(k * 31 + j, id + 5));
@@ -350,13 +496,16 @@ export function waterGeom(waters, hz) {
       }
     }
     // the bank: a strip of wet earth along the shore, half of it under the water's edge
+    const bx = boxOf(w), others = waters.filter((v) => { const c = v === w ? null : wetBox.get(v) ?? boxOf(v); return c && c[0] < bx[1] && c[1] > bx[0] && c[2] < bx[3] && c[3] > bx[2]; });
     for (const q of rings) {
       const n = q.length / 2;
       let prev = -1;
       for (let k = 0; k <= n; k++) {
         const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = q[2 * b] - q[2 * a], dy = q[2 * b + 1] - q[2 * a + 1], d = Math.hypot(dx, dy) || 1, o = V.length / S;
         for (const f of [-0.35, 0.35]) { const x = q[2 * i] - (dy / d) * f, y = q[2 * i + 1] + (dx / d) * f; V.push(x, y, Math.max(level(x, y), hz(x, y)) + 0.01, ...bank, 0, 0, 0, 0, 0, 0, 1); }
-        if (prev >= 0) I.push(prev, prev + 1, o, prev + 1, o + 1, o);
+        // (none where a creek runs into other water, or out of it, or under the planks)
+        const mx = (q[2 * a] + q[2 * i]) / 2, my = (q[2 * a + 1] + q[2 * i + 1]) / 2;
+        if (prev >= 0 && !(others.length && inWater(others, mx, my, 0.5)) && !decks.some((D) => within(D, mx, my))) I.push(prev, prev + 1, o, prev + 1, o + 1, o);
         prev = o;
       }
     }
