@@ -361,7 +361,10 @@ export class Scene {
   // people baked in one view are kept in all of them, as they share those people: pixelPeople.js)
   quantizer() {
     if (!this.pixel) return null;
-    const sh = this.opts.shared, newQ = () => new Quantizer(scenePalette(this.theme, this.course));
+    const sh = this.opts.shared, wx = this.race.weather;
+    // (gray today, or once it rains: a course's usual sky can be clear)
+    const gray = wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined;
+    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray));
     if (!sh) return newQ();
     if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
     return sh.quant.q;
