@@ -22,6 +22,8 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // the grass the lane comes out on
+  pocatello: { bare: [[4961, 4995]] },
   // the grass past the fence
   lane: { bare: [[1750, 1796], [3871, 3935]] },
   // the open grass at the back wall, by the creek and before the wash
