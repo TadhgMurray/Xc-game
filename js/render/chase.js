@@ -1516,6 +1516,7 @@ export class ChaseView {
       }
     }
     if (!lazy) this.glv?.finish();
+    if (this.glv?.lost) this.glv = null;
     return this.glv;
   }
   /** how far off each of them is, in a list kept from frame to frame. (On its own: within glItems, long as it is, the lens's sums were
