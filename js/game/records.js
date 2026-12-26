@@ -264,6 +264,8 @@ const REAL_ROWS = [
   ['killens', 'hsG', 5000, 1054.4, 'Anna Bockius (Padua Academy)', 'Delaware Division I champion, 2025'],
   ['ponaganset', 'hsB', 5000, 896.09, 'David Principe Jr (La Salle)', 'Rhode Island champion, 2016'],
   ['ponaganset', 'hsG', 5000, 1049.28, 'Eleanor Lawler (South Kingstown)', 'Rhode Island champion, 2015'],
+  ['oakville', 'hsB', 5000, 874.29, 'Ethan Edgeworth (Cold Springs)', 'Course record, 2023 Alabama state meet'],
+  ['oakville', 'hsG', 5000, 1023.04, 'Amaris Tyynismaa (Montgomery Catholic)', 'Alabama champion, 2014'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

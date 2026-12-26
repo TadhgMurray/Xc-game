@@ -121,6 +121,7 @@ export const CLIMATE = {
   bethpage: { rain: 0.33, snow: 0 },
   killens: { rain: 0.32, snow: 0 },
   ponaganset: { rain: 0.33, snow: 0.01 },
+  oakville: { rain: 0.33, snow: 0 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -222,6 +223,7 @@ export const SEASON = {
   bethpage: [12.1, 11.4],
   killens: [11.6, 11.2],
   ponaganset: [12.3, 11.1],
+  oakville: [10.6, 11.4],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
