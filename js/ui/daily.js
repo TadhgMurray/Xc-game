@@ -59,7 +59,7 @@ export function dailyPage(app) {
   const today = dayOf(), d = dailyOn(today), c = courseOf(d.course);
   if (!c) { app.home(); return; }
   const race = dailyRace(d), mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
-  aheadRace({ course: c, distance: race.D, n: race.runners.length }); // (its ground begun while you read)
+  aheadRace({ course: c, distance: race.D, n: race.runners.length, solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),

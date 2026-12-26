@@ -4,6 +4,7 @@
 import { esc, clamp, fmtTime, ordinal, stop } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
+import { fmtFlat } from '../game/bests.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestOfSeason } from '../game/proLife.js';
@@ -74,7 +75,7 @@ function profileHtml(c) {
   const s = R.recruitScore(c), b = R.best5k(c), hist = c.history.filter(placed).filter((h) => h.tier === 'hs');
   const br = hist.filter(rated).sort((x, y) => y.rating.pts - x.rating.pts)[0];
   const hs = hist.filter(bigMeet).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
-  const brTitle = br ? esc(`${br.meet}: worth ${fmtTime(br.rating.flat, br.rating.ev < 3000 ? 1 : 0)} for ${eventName(br.rating.ev)} on a flat track`) : '';
+  const brTitle = br ? esc(`${br.meet}: worth ${fmtFlat(br.rating)} on a flat track`) : '';
   return panel('What coaches see', `<div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div title="${brTitle}"><span class="label">Best rating</span><b class="num">${br ? br.rating.pts : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${R.trackPRs(c).map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
     ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ${esc(or(h.venue, courseName(h.course)))}` : esc(courseName(h.course))}</small></span><span class="rs">${ordinal(h.place)}, ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet.</p>'}`);
 }

@@ -145,3 +145,21 @@ test('a new account names a player who never gave a name, and a new runner is of
     assert.deepEqual(P.runnerName({ ...p, name: 'Player 1', account: { kind: 'relay', uid: 'u1', user: 'ben_runs' } }), { first: 'Jordan', last: 'ben_runs' });
   } finally { unstash(); LS.removeItem('harrier.mp'); }
 });
+
+test('a career PR is the best at any level: a pro\'s first 10,000 m isn\'t "your first" when they ran it in college', async () => {
+  const { recordRace, loadBook } = await import('../js/game/records.js'), { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js');
+  const { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG } = await import('../js/util.js');
+  const run = (/** @type {string} */ divKey) => {
+    const f = makeField(new RNG(2), { divKey, nTeams: 2, level: 60 });
+    const r = new Race({ course: courseById('vcp'), divKey, distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: [f.entrants[0].ath.id], seed: 5, meetName: 'Test' });
+    for (const x of r.humans) x.ctrl.auto = true;
+    while (!r.done) r.step(0.5);
+    return r;
+  };
+  const career = /** @type {any} */ ({ seed: 77, season: 1, tier: 'college', year: 4 });
+  const pr = (/** @type {any} */ race) => recordRace(race, { mode: 'career', career }).lines.map((l) => l.t).find((t) => /^PR/.test(t)) ?? '';
+  assert.match(pr(run('colM')), /your first\.$/);
+  const mine = Object.values(loadBook().pbs['c:77'].rows)[0].t, next = run('proM'), t = /** @type {number} */ (next.humans[0].time);
+  assert.match(pr(next), t < mine - 0.005 ? /, by [\d.]+ s\.$/ : /^PR still /);
+  assert.equal(Object.keys(loadBook().pbs['c:77'].rows).length, 2, 'the book still keeps each level apart');
+});
