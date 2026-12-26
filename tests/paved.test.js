@@ -9,6 +9,7 @@ const { courseById } = await import('../js/data/courses.js');
 const { PAVED } = await import('../js/data/paved.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
+const { photoOwn } = await import('../js/render/chaseGL.js');
 const { onOval, ovalAround } = await import('../js/sim/plan.js');
 
 /** a place: its course, points the ground goes through without a gap, and whether its first and last are on a road the map has
@@ -131,6 +132,12 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
   }
+});
+
+test("ground drawn bare takes the photograph's color where the ground around it does", () => {
+  assert.equal(photoOwn([0.42, 0.5, 0.3], 1), 1, 'grass in the sun');
+  assert.equal(photoOwn([0.3, 0.45, 0.44], 1), 0, "a tree's blue-green");
+  assert.equal(photoOwn([0.42, 0.5, 0.3], 0.3), 0, 'deep shade');
 });
 
 test('what is drawn bare starts on the lap, in order', () => {
