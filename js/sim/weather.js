@@ -104,6 +104,9 @@ export const CLIMATE = {
   albufeira: { rain: 0.2 },
   cave: { rain: 0.09 },
   nrc: { rain: 0.22 },
+  hardwick: { rain: 0.35, snow: 0.12 },
+  falkirk: { rain: 0.4, snow: 0.15 },
+  stromlo: { rain: 0.22 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -188,6 +191,9 @@ export const SEASON = {
   albufeira: [6.3, 2.3],
   cave: [10.9, 11.5],
   nrc: [11.9, 10.8],
+  hardwick: [6, 2.7],
+  falkirk: [6, 2.7],
+  stromlo: [-7.5, 8.9],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
