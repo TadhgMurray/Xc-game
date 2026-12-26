@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, letGo, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
@@ -218,6 +219,7 @@ export class ChaseView {
 
   /** @param {Scene} scene */
   constructor(scene) {
+    /** @type {LookAhead | undefined} */ this.lookOn = undefined;
     this.sc = scene; this.ready = false;
     /** @type {Float64Array | undefined} at()'s table: the meters asked */ this._atK = undefined;
     /** @type {At[] | undefined} and its answers */ this._atV = undefined;
@@ -1502,6 +1504,7 @@ export class ChaseView {
     const { W, H, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);
+    if (dt > 0) (this.lookOn ??= new LookAhead()).look(this); // (who comes into view soon: their pictures asked for)
     if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
     const at = this.spot(f.s); at.s = f.s; // (s: up on a bank, as they are drawn)

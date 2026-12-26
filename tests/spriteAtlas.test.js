@@ -119,12 +119,6 @@ test('a baked sprite\'s pixels are all there or not at all, so it may go to the 
   }
 });
 
-test('a sprite from the worker, its outline already found, is the picture the page would have made of it', () => {
-  const w = 20, h = 16, cut = [3, 2, 12, 11], px = new Uint32Array(9 * 9).fill(0xff102030); px[0] = 0; px.fill(0, 72);
-  const a = new PixelImage(w, h, px, cut), b = new PixelImage(w, h, px, cut, new Int16Array(a.prof));
-  assert.deepEqual(b, a);
-});
-
 test('a card that can\'t make the sprites\' program or textures: the 3D picture is let go of, with no error thrown', () => {
   const { warn } = console; console.warn = () => {};
   try {

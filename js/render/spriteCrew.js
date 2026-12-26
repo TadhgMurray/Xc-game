@@ -9,11 +9,15 @@
 // have been baked here anyway, and what is drawn is the same: page and workers draw on the same kind of canvas (pixel.js
 // rasterize; tests/spriteWorker.test.js).
 
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: Int32Array, prof?: Int16Array }} Made canvas: a side view's
- * runner, ready to be drawn, cols: its colors, 0xRRGGBB, and prof: its outline (PixelImage) */
+import { openLot } from './spriteLot.js';
+
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made px, pp: only lent, in a buffer that goes
+ * back to the worker once Done has had them (spriteLot.js); canvas: a side view's
+ * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
 /** a worker, the orders not sent to it yet, those it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
- * @typedef {{ w: Worker, out: object[], jobs: Map<number, Done>, since: number, looks: number }} Hand */
+ * back: buffers to go back to it with the next orders
+ * @typedef {{ w: Worker, back: ArrayBuffer[], out: object[], jobs: Map<number, Done>, since: number, looks: number }} Hand */
 
 const Q = typeof location !== 'undefined' ? location.search : '';
 const CORES = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
@@ -55,15 +59,19 @@ function letGo(h, why) {
 /** @returns {Hand} */
 function hire() {
   /** @type {Hand} */
-  const h = { w: new Worker(scriptUrl(), { type: 'module' }), out: [], jobs: new Map(), since: 0, looks: 0 };
+  const h = { w: new Worker(scriptUrl(), { type: 'module' }), back: [], out: [], jobs: new Map(), since: 0, looks: 0 };
   h.w.onmessage = (e) => {
     h.since = Date.now(); h.looks = 0;
-    if (e.data[0]?.took >= 0) took += (e.data[0].took / e.data.length - took) * 0.1;
-    for (const { id, px, pp, cut, pic, cols, prof, err } of e.data) {
+    const { buf, took: ms, pics, cols } = e.data;
+    let n = 0;
+    openLot(buf, (i, id, a) => {
       const done = h.jobs.get(id);
-      h.jobs.delete(id);
-      done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols, prof });
-    }
+      n++; h.jobs.delete(id);
+      if (a && pics) { /** @type {Made} */ (a).canvas = pics[i] ?? undefined; /** @type {Made} */ (a).cols = cols[i] ?? undefined; }
+      done?.(a);
+    });
+    if (ms >= 0 && n) took += (ms / n - took) * 0.1;
+    h.back.push(buf);
   };
   h.w.onerror = (e) => letGo(h, e.message);
   return h;
@@ -93,12 +101,13 @@ export function crewLook() {
 /** the orders since the last went, in one message: 600 a second of each went one by one at 8x, and the browser's handling of
  * a message is much the same however little is in it, a tenth of a slow laptop's time @param {Hand} h */
 function post(h) {
-  const Q = h.out;
+  const Q = h.out, B = h.back;
   h.out = [];
   if (!crew?.includes(h)) return; // (let go since: given back already)
-  try { h.w.postMessage(Q); return; } catch { /* (something in one of them that can't be sent: each by itself, then) */ }
+  if (B.length) { Q.unshift({ back: B }); h.back = []; }
+  try { h.w.postMessage(Q, B); return; } catch { /* (something in one of them that can't be sent: each by itself, then) */ }
   for (const m of Q) {
-    try { h.w.postMessage([m]); }
+    try { h.w.postMessage([m], 'back' in m ? B : []); }
     catch { const { id } = /** @type {{ id: number }} */ (m), done = h.jobs.get(id); h.jobs.delete(id); done?.(null); }
   }
 }
