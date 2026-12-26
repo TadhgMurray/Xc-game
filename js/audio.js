@@ -546,7 +546,7 @@ export const sound = {
   },
   // Start listening for the first gesture (and for the sound controls) on the page.
   listen() {
-    if (listening || typeof window === 'undefined') return;
+    if (listening || typeof document === 'undefined') return;
     listening = true;
     const wake = () => this.unlock();
     window.addEventListener('pointerdown', wake, true);
