@@ -5,7 +5,7 @@ import { wordAfter } from './chute.js';
 import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
-import { eventName } from '../data/courses.js';
+import { eventIn, eventName } from '../data/courses.js';
 import { siteName } from '../game/training.js';
 import * as K from '../game/career.js';
 import { divOf, divName } from '../game/programs.js';
@@ -71,7 +71,7 @@ export function trackMeetHead(c, meet, en, going) {
 /** @param {Ev | null | undefined} next @param {Going} going */
 function nextLine(next, going) {
   if (next == null) return 'All your races are run.';
-  return `Next: ${isRelayKey(next) ? relayLine(going.relay) : `the ${eventName(String(next))}`}.`;
+  return `Next: ${isRelayKey(next) ? relayLine(going.relay) : `the ${eventIn(String(next))}`}.`;
 }
 /** @param {{ on: boolean, sb: number | null, rank: number | null }} x */
 function listRank(x) {
@@ -222,7 +222,7 @@ function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
   const nx = cur.events.at(cur.events.indexOf(ev) + 1), relay = isRelayKey(ev);
   const race = relay ? T.buildTrackRace(c, meet, ev) : K.applyRaceHurt(c, T.buildTrackRace(c, meet, ev)), hurt = c.raceHurt;
   let label = 'Back to training';
-  if (nx != null) label = isRelayKey(nx) ? `On to the ${evShort(nx)}` : `On to the ${eventName(nx)}`;
+  if (nx != null) label = isRelayKey(nx) ? `On to the ${evShort(nx)}` : `On to the ${eventIn(nx)}`;
   const wi = c.wi, myTeam = T.meetInProgress(c, meet)?.unattached ? 'open' : c.team.id;
   const rec = once(() => {
     const out = /** @type {{ lines: string[], pr?: boolean, form?: { sec: number } | null }} */ (T.recordTrackRace(c, race, meet, ev));
@@ -244,7 +244,7 @@ function between(app, meet, c, lines, run) {
   const ev = T.nextEvent(c, meet), cur = T.meetInProgress(c, meet);
   bandPage(app, {
     crumbs: `<span class="tag">${esc(meet.name)}</span>`,
-    title: esc(isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventName(String(ev))}`),
+    title: esc(isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventIn(String(ev))}`),
     head: `<p class="lead">${esc(isRelayKey(ev) ? `You run ${relayLine(cur?.relay)}.` : "Your second race of the meet, so your legs won't be quite fresh.")}</p>`,
     style: 'display:grid;gap:18px', screen: 'career-double',
     body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button></div>`,

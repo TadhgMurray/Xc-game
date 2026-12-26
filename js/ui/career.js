@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
@@ -219,7 +219,7 @@ function weekButtons(c, W, mp) {
     if (W.going && !W.tRuns) return `<button class="btn go" data-act="t-sim" ${BIG}>Finish the meet</button>`;
     if (!W.tRuns) return `<button class="btn dark" data-act="t-rest">${outLabel(a, W.outWhy, ['Rest up (injured)', `Rest up (resting your ${esc(siteName(a, a.body.modeSite))})`, 'Train through the meet'])}</button>`;
     const many = (W.going ? 1 : W.ten?.events.length ?? 0) > 1;
-    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventName(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
+    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventIn(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
   }
   if (W.raceWeek && W.sq?.runs) return `<button class="btn go" data-act="race" ${BIG}>Race it</button><button class="btn" data-act="sim">Simulate the race</button>`;
   if (W.raceWeek) return `<button class="btn dark" data-act="sim">${outLabel(a, W.outWhy, ['Watch from the side (injured)', 'Watch from the side (resting)', 'Watch the team race'])}</button>`;
@@ -589,7 +589,7 @@ function seasonLine(c, part) {
   const t = c.trophies.filter((x) => x.s === c.season && meets.has(x.title));
   if (t.length) return `${t.map((x) => x.label).join('; ')}.`;
   const best = bestResult(K.seasonSummary(c));
-  return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventName(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
+  return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
 }
 
 /** @param {App} app @param {Career} c */

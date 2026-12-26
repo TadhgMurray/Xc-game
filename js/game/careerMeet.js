@@ -364,7 +364,7 @@ function champLines(c, meet, place) {
     c.trophies.push({ s: c.season, tier: c.tier, title: meet.name, place, label: what });
   }
   const Name = meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1);
-  if (place === 1) note(c, `${Name}. You're the ${label.toLowerCase()}.`, 'good');
+  if (place === 1) note(c, `${Name}. You're the ${/^NCAA|^NAIA/.test(label) ? label : label.toLowerCase()}.`, 'good');
 }
 // Through to the next round: as a team, an at-large bid on the poll, or on your own (the top few
 // who are not on a qualifying team).

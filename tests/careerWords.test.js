@@ -15,6 +15,12 @@ test('an event inside a sentence is in lower case', () => {
   assert.equal(eventIn(5000), eventName(5000)); assert.equal(eventIn('4x800'), eventName('4x800'));
 });
 
+test('a championship name in capitals stays so, and no sentence has the Mile in it', () => {
+  const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
+  for (const f of ['ui/career.js', 'ui/recruiting.js', 'ui/careerTrack.js', 'game/track.js', 'game/indoor.js', 'game/records.js', 'game/recruiting.js', 'game/workouts.js']) assert.ok(!/the \$\{(esc\()?eventName/.test(read(f)), f);
+  assert.match(read('game/careerMeet.js'), /NCAA.*label : label.toLowerCase/);
+});
+
 test('racing is said once among the reasons for a sore spot', () => {
   const at = (cause) => topCauses({ body: { cause: { shin: cause } } }, 'shin');
   assert.deepEqual(at({ race: 1, downhill: 0.9, volume: 0.5 }), ['downhill', 'volume']);
