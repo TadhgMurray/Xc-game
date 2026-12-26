@@ -49,3 +49,10 @@ test('hurt, nobody runs a long run or goes to altitude', async () => {
   Math.random = was;
   assert.equal(hurt, 0); assert.ok(well > 0, 'they still happen to a runner who is running');
 });
+
+test('the health line and the injury panel give the same weeks', async () => {
+  const { healthMeter } = await import('../js/ui/careerPanels.js'), { weeksOut } = await import('../js/game/training.js');
+  const ath = { injury: 5, body: { inj: { type: 'achilles', left: 4.6, plan: 'physio', chosen: true }, load: {} } };
+  assert.equal(healthMeter(/** @type {any} */ ({ ath })).txt, `Out, ${weeksOut(/** @type {any} */ (ath))} wk`);
+  assert.notEqual(weeksOut(/** @type {any} */ (ath)), 5, 'therapy is quicker than rest');
+});
