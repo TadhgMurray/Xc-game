@@ -432,6 +432,10 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
       }
       out.push({ x: mx, y: my, ux, uy, str, r: R - w / 2, w, a, b, t0, dir });
       easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1);
+      if (real?.str && b0 >= lap - 1) { // the way on from the finish leaves from where the track has it
+        const [x, y] = ov(t0 + dir * (lap - k)), dx = x - cx[0], dy = y - cy[0];
+        for (let p = 0; p < real.ease; p++) { const q = 1 - p / real.ease, e = q * q * (3 - 2 * q); cx[p] += dx * e; cy[p] += dy * e; }
+      }
       continue;
     }
     if (b0 >= lap - 1) {

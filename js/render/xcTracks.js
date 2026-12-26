@@ -20,6 +20,8 @@ const FIELDS = {
   mtsac: { pitch: [[-53.9, -26.9], [-55, 27.4], [59.6, 27.4], [59.9, -25.8]] },
   elgoibar: { turf: 51, lines: [92, 60] },
   lane: { turf: -57 },
+  natchitoches: { pitch: [[-69, -10.8], [-68.8, 28], [51.6, 25.7], [50.9, -20.4]] },
+  cabell: { turf: 55.5 },
 };
 
 /** the tracks of a race's course @param {View} v @returns {TrackOval[]} */
@@ -46,7 +48,8 @@ export function trackAt(v, x, y, more = 0) {
     const F = FIELDS[v.sc.course.id];
     const turf = F?.turf ?? 0;
     let green = !!turf && a * Math.sign(turf) < Math.abs(turf);
-    if (F?.pitch) green = Math.abs(a) < 58 && Math.abs(b) < 27;
+    const inside = (/** @type {number[][]} */ P, /** @type {number} */ k, /** @type {number} */ u) => u > Math.min(...P.map((c) => c[k])) && u < Math.max(...P.map((c) => c[k]));
+    if (F?.pitch) green = inside(F.pitch, 0, a) && inside(F.pitch, 1, b);
     return d < 0 && green ? 'turf' : 'track';
   }
   return null;
