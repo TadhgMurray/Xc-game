@@ -29,7 +29,7 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
-import { ownTrack, trackAt, trackColor } from './xcTracks.js';
+import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
@@ -2173,7 +2173,7 @@ export class ChaseView {
   planks() {
     return (this.decks ?? []).map(({ at, len }) => {
       const n = Math.max(1, Math.ceil(len / 2)), a = [], b = [];
-      for (let i = 0; i <= n; i++) { const s = at - len / 2 + (len * i) / n, p = this.at(s), h = this.hw(s) + 0.1; a.push(...this.side(p, -h)); b.unshift(...this.side(p, h)); }
+      for (let i = 0; i <= n; i++) { const s = at - len / 2 + (len * i) / n, p = this.at(s); a.push(...this.side(p, -railOut(this, s, -1) - 0.3)); b.unshift(...this.side(p, railOut(this, s, 1) + 0.3)); }
       return [...a, ...b];
     });
   }
