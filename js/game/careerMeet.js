@@ -1,7 +1,7 @@
 // Career mode: meets. Who runs, the field, the race, and recording the result. career.js
 // re-exports all of it.
 
-import { RNG, clamp, fmtTime, ordinal, stop } from '../util.js';
+import { RNG, clamp, fmtTime, ordinal, stop, signedPct } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -331,7 +331,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   const f = c.raceForm.f, L = formLabel(f), sec = formSeconds(f, race.D, c.sex, c.tier);
   entry.form = +f.toFixed(4);
   out.form = { f, label: L.label, sec };
-  out.lines.push(`Race-day form ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}%, ${L.label.toLowerCase()}.`);
+  out.lines.push(`Race-day form ${signedPct(f)}, ${L.label.toLowerCase()}.`);
   c.lastRaceForm = { ...c.raceForm, s: c.season, w: entry.week, meet: meet.name };
 }
 // a fall: a sprained ankle, or only grazes

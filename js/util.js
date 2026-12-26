@@ -56,6 +56,8 @@ export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
     '—' : `${fmtTime((unit === 'mi' ? 1609.344 : 1000) / mps, 0)}/${unit}`);
 /** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
 export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
+/** a share, signed, in percent: "+1.2%", and "±0.0%" for next to nothing @param {number} f */
+export const signedPct = (f) => { const s = (f * 100).toFixed(1); return `${+s ? (f > 0 ? '+' : '') : '±'}${+s ? s : '0.0'}%`; };
 /** @param {number} n */
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'],
     v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
