@@ -2,7 +2,7 @@
 // get to is pressed once, on a page loaded afresh with the same saves, --cpu times slower; its longest task in the --ms after the
 // click is kept (tools/menus.cjs times a known few; tools/waits.cjs the engine alone).
 //   node tools/clicks.cjs [--root .] [--cpu 4] [--save save.json] [--depth 5] [--max 400] [--over 100] [--ms 1500] [--phone 1] [--only text] [--profile 1]
-// --save: a browser's storage as JSON (tools/careerplay.cjs writes one). --only: the clicks whose path has this text. --profile: what
+// --save: a browser's storage as JSON (tools/careerplay.cjs writes one). --only: from the first screen, only by the buttons with this text. --profile: what
 // each over --over spends it on: js/sim and js/game, the screens' own js, or the browser (layout, paint). A race isn't gone into.
 const { chromium } = require('playwright'), fs = require('fs'), { opt, serve, patch } = require('./pagekit.cjs');
 const cpu = +opt('cpu', 4), depth = +opt('depth', 5), max = +opt('max', 400), over = +opt('over', 100), ms = +opt('ms', 1500), only = opt('only', ''), prof = !!opt('profile', '');
@@ -42,7 +42,13 @@ const press = async ([b, ms]) => {
     await pg.route(/^https?:\/\/(?!127)/, (x) => x.abort()); await pg.addInitScript(patch, [1, true]);
     await pg.addInitScript((s) => { if (!localStorage.length) for (const k in s) localStorage.setItem(k, s[k]); const L = (globalThis.__T = []); new PerformanceObserver((l) => { for (const e of l.getEntries()) L.push([e.startTime, e.duration]); }).observe({ type: 'longtask' }); }, save);
     await pg.goto(S.url); await pg.waitForSelector('.screen.on button'); await pg.waitForTimeout(500);
-    for (const x of path) if (!(await pg.evaluate(press, [x, 250]))) { await ctx.close(); return null; }
+    const is = async () => { const x = await pg.evaluate(buttons); return x.page + x.sig; };
+    for (const x of path) { // (a page can be a second and more in coming: its code is fetched)
+      const was = await is();
+      if (!(await pg.evaluate(press, [x, 50]))) { await ctx.close(); return null; }
+      for (let i = 0; i < 40 && (await is()) === was; i++) await pg.waitForTimeout(100);
+      await pg.waitForTimeout(200);
+    }
     return { ctx, pg, cdp: await ctx.newCDPSession(pg) };
   };
   while (Q.length && n < max) {
@@ -53,7 +59,7 @@ const press = async ([b, ms]) => {
     for (const x of here.list) {
       if (n >= max) break;
       const name = `${here.page}: ${x.t || x.kind}`; if (rows.some((r) => r.key === `${here.page}|${x.kind}` && r.n > 1)) continue;
-      if (only && ![...path.map((y) => y.t), name].join(' > ').includes(only)) { if (path.length < depth) Q.push({ path: [...path, x] }); continue; }
+      if (only && !path.length && !name.includes(only)) continue;
       const p = await open(path); if (!p) break;
       n++; await p.pg.waitForTimeout(400); await p.cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu }); await p.pg.waitForTimeout(300);
       if (prof) { await p.cdp.send('Profiler.enable'); await p.cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await p.cdp.send('Profiler.start'); }
