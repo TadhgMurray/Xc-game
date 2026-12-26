@@ -35,6 +35,7 @@ async function onPage(use, bare) {
 async function compare() {
   const { spritePixels, drawOf } = await import(/** @type {any} */ ('/js/render/spriteBake.js'));
   const { PixelImage } = await import(/** @type {any} */ ('/js/render/pixelImage.js'));
+  const { openLot } = await import(/** @type {any} */ ('/js/render/spriteLot.js'));
   const kinds = { page: 0, off: 0 }, get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = /** @type {any} */ (function (/** @type {any[]} */ ...a) { kinds.page++; return get.apply(/** @type {any} */ (this), /** @type {any} */ (a)); });
   const O = /** @type {any} */ (globalThis).OffscreenCanvas;
@@ -42,7 +43,7 @@ async function compare() {
   // (two of them, as with ?twocrew=1: each makes every one)
   const hands = [1, 2].map(() => new Worker('/js/spriteWorker.js', { type: 'module' }));
   const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
-    w.onmessage = (e) => { const [a] = e.data; if (a.err) x(new Error(a.err)); else r(a); }; w.onerror = (e) => x(new Error(e.message)); w.postMessage([m]);
+    w.onmessage = ({ data: { buf, pics, cols } }) => openLot(buf, (/** @type {number} */ i, /** @type {number} */ _id, /** @type {any} */ a) => (a ? r({ ...a, pic: pics?.[i], cols: cols?.[i] }) : x(new Error('not made')))); w.onerror = (e) => x(new Error(e.message)); w.postMessage([m]);
   });
   const canvas = (/** @type {number} */ w, /** @type {number} */ h) => /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }));
   const pictureOf = (/** @type {any} */ a, /** @type {number} */ W, /** @type {number} */ H) => {
@@ -100,16 +101,21 @@ test("a runner's sprite is the same pixels made on the page or on either worker"
   assert.equal(r.pics, 70, 'and the side view\'s pictures');
 }, false));
 
-/** (in the page) sixty asked for in one message, one of them nonsense: each back once, as it would be alone, in how many messages */
+/** (in the page) sixty asked for in one message, their buffers sent back to be filled again, one of them nonsense: each back once, as it would be alone, in how many messages */
 async function lots() {
+  const { openLot } = await import(/** @type {any} */ ('/js/render/spriteLot.js'));
   const ask = (/** @type {number} */ k) => ({ box: [k + 4, k * 2 + 8, (k + 4) >> 1, k * 2 + 6], f: 1, o: { ss: 1, cover: 1 }, sun: 1, spec: { kind: 'b', k, at: k % 16,
     look: { height: 1.7, skin: '#c68642', hair: '#2b1b10', hairStyle: 'short', shoe: '#f2f2f2', sock: '#ffffff' }, kit: { primary: '#232d4b', secondary: '#f84c1e', style: 'plain', shorts: '#131929' },
     o: { gloves: false, bonk: false, bib: true, hurdle: 0, turn: 0, head: 1.1, px: 1 / k, headband: false } } });
-  const w = new Worker('/js/spriteWorker.js', { type: 'module' }), sum = (/** @type {any} */ a) => (a.err ? 'bad' : a.px.reduce((/** @type {number} */ s, /** @type {number} */ v) => (Math.imul(s, 31) + v) | 0, a.px.length));
+  const w = new Worker('/js/spriteWorker.js', { type: 'module' }), sum = (/** @type {any} */ a) => (!a ? 'bad' : a.px.reduce((/** @type {number} */ s, /** @type {number} */ v) => (Math.imul(s, 31) + v) | 0, a.px.length));
   const go = (/** @type {any[]} */ Q) => new Promise((r, x) => {
     const got = /** @type {any[]} */ ([]); let msgs = 0;
     w.onerror = (e) => x(new Error(e.message));
-    w.onmessage = (e) => { msgs++; got.push(...e.data); if (got.length >= Q.length) r({ msgs, got: got.map((a) => [a.id, sum(a)]) }); };
+    w.onmessage = ({ data: { buf } }) => {
+      msgs++; openLot(buf, (/** @type {number} */ _i, /** @type {number} */ id, /** @type {any} */ a) => got.push([id, sum(a)]));
+      w.postMessage([{ back: [buf] }], [buf]); // (to be filled again: whatever was in it is written over)
+      if (got.length >= Q.length) r({ msgs, got });
+    };
     w.postMessage(Q);
   });
   const Q = Array.from({ length: 60 }, (_, i) => (i === 30 ? { id: i, box: [8, 8, 4, 6], f: 1, o: {}, sun: 1, spec: null } : { id: i, ...ask(14 + i) }));
