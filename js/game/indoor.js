@@ -15,6 +15,8 @@ import { clamp, hashStr } from '../util.js';
 import { INDOOR_EVENTS, MILE, TWO_MILE } from '../data/indoor.js';
 import { eventIn } from '../data/courses.js';
 import { teamPool } from './fields.js';
+import { stateTeams } from './homeState.js';
+import { stateName } from './hsLeague.js';
 import { PROGRAMS, conferenceOf, confMembers, divOf, divName } from './programs.js';
 import * as K from './career.js';
 import { at } from './netCheck.js';
@@ -24,7 +26,7 @@ import { at } from './netCheck.js';
  * @typedef {import('./career.js').Meet} Meet
  * @typedef {import('./career.js').SchedEntry} SchedEntry
  * @typedef {import('./career.js').TrackState} TrackState
- * @typedef {Pick<Career, 'tier'|'sex'|'season'|'region'|'seed'|'team'> & {prog?:string|null}} CalOf
+ * @typedef {Pick<Career, 'tier'|'sex'|'season'|'region'|'state'|'seed'|'team'> & {prog?:string|null}} CalOf
  *   what a calendar is drawn up from (a career, or a team career's or a manager's stand-in)
  * @typedef {'state'|'nats'|'ncaa'|'pro'} Std
  */
@@ -132,10 +134,10 @@ export function indoorSchedule(c) {
 /** @param {CalOf} c */
 function hsSchedule(c) {
   const reg = c.region || 'Northeast';
-  const others = teamPool('hs', reg).filter((t) => t.name !== c.team.name);
+  const st = c.state ?? '', others = (st ? stateTeams(st) : teamPool('hs', reg)).filter((t) => t.name !== c.team.name);
   const host = others.at(hashStr(c.seed + ':i:' + c.season) % Math.max(1, others.length)) ?? { name: 'County' };
   /** @param {string} name */
-  const local = (name) => ({ course: 'tracknb', venue: { name, place: reg }, local: true });
+  const local = (name) => ({ course: 'tracknb', venue: { name, place: st ? stateName(st) : reg }, local: true, ...(st ? { st } : {}) });
   const home = local(`${host.name} fieldhouse`);
   return [
     T(1),

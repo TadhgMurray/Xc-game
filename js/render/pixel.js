@@ -19,13 +19,24 @@ export const styleFrom = (_v) => 'pixel';
 /** @param {unknown} _s @returns {Style} */
 export const nextStyle = (_s) => STYLES[0];
 
+/** the picture is as near this many art pixels wide as whole ones come to: a 1920 px screen's, with somebody just ahead some 70 of them tall */
+const WIDE = 480;
+/** held upright it is its height that people's size goes by, and they are as big as in a picture this many times its height wide */
+const TALL = 0.83;
+/** and no more art pixels than this in all, beyond what there were (a phone's own graphics card has to paint them) */
+const MOST = 190000;
 /**
- * Device pixels per art pixel: a whole number, so every art pixel is the same size on screen.
- * About 440 CSS pixels per art pixel of screen: 3 on a 1280 px laptop, 2 on a phone.
- * @param {number} cssW @param {number} [dpr]
+ * Device pixels per art pixel: a whole number, so every art pixel is the same size on screen, and the one that has a runner most nearly as many
+ * of them tall on every screen. (By the width of the window in steps of 440, a runner was made of 57 at one size, 71 at another, 52 on a phone.)
+ * @param {number} cssW @param {number} [dpr] @param {number} [cssH] the race's picture's height (0: a view of a split
+ * screen or the photo finish, by its width alone)
  */
-export function artScale(cssW, dpr = 1) {
-  return Math.max(1, Math.round(Math.max(2, Math.round(cssW / 440)) * dpr));
+export function artScale(cssW, dpr = 1, cssH = 0) {
+  const was = Math.max(1, Math.round(Math.max(2, Math.round(cssW / 440)) * dpr)), w = Math.max(cssW, cssH * TALL) * dpr;
+  if (!cssH) return was;
+  // (the whole number most nearly right as a ratio, up or down)
+  const n = Math.max(1, Math.floor(w / WIDE)), near = w / WIDE / n > (n + 1) / (w / WIDE) ? n + 1 : n;
+  return Math.min(was, Math.max(near, Math.ceil(dpr * Math.sqrt((cssW * cssH) / MOST))));
 }
 
 /** @type {RGB} */
@@ -174,6 +185,8 @@ export class Quantizer {
     this.rowG = -1; this.rowB = -1; this.rowN = -1;
     this.rowR = new Int32Array(n); this.rowD = new Int32Array(n); this.rowHex = new Int32Array(n);
   }
+  /** whether a color is kept already @param {number} rgb 0xRRGGBB */
+  has(rgb) { return (this.keepBits[rgb >>> 3] & (1 << (rgb & 7))) !== 0; }
   /** @param {number} rgb 0xRRGGBB */
   keep(rgb) {
     const i = rgb >>> 3, bit = 1 << (rgb & 7);

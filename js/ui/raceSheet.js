@@ -7,6 +7,7 @@ import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
 import { raceDiv } from '../data/courses.js';
+import { hourText } from '../data/hours.js';
 import { distLabel } from './results.js';
 import { factsRow } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
@@ -200,6 +201,11 @@ export const pauseHtml = (race, controls, steer = null, showFps = false, ghost =
         <div class="st-body">${controls}<div class="st-sec"><h4>Settings</h4>${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${speedPicker()}${sound.panel()}${music.panel()}</div></div>
         <div class="st-foot"><button class="btn go" data-o="resume">Resume</button><button class="btn" data-o="sim">Sim to finish</button><button class="btn ghost" data-o="quit">Leave race</button><button class="report-link" data-o="report">Report a problem</button></div></div>`;
 
+/** when it is run and in what weather @param {Race} race */
+function dayLine(race) {
+  const t = hourText(race), w = race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`;
+  return t ? `${t[0].toUpperCase()}${t.slice(1)}, ${w}` : w;
+}
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
  * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string }} o coach: the pick of your coach's place; plan: planning the race
@@ -209,7 +215,7 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
-        <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`)}.</p></div>
+        <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(dayLine(race))}.</p></div>
       <div class="st-body">
         <div>${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
         <div>${coach}${yourKick(race)}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>

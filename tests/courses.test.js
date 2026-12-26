@@ -37,10 +37,10 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
     // no course is dead level: all at one height is a profile that was never filled in
     if (!c.track) assert.ok(new Set(c.elev.map((p) => p[1])).size > 3, `${c.id} heights filled in`);
     // a lap ends where it starts, unless the course finishes on a track away from its start (Mt. SAC)
-    // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs)
+    // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs; Parliament Hill's is 13 m up from it)
     const m0 = c.map[0], m1 = c.map[c.map.length - 1];
     const offStart = c.s[c.s.length - 1][3] === 'track' || Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) > 1.5;
-    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 8 : 1), `${c.id} closed lap`);
+    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 14 : 1), `${c.id} closed lap`);
     assert.ok(c.map.length >= 10 && c.map.every((p) => p.length === 2 && p.every(Number.isFinite)), `${c.id} map`);
     for (const f of c.features || []) assert.ok(f.at >= 0 && f.at <= c.lap && f.type, `${c.id} feature`);
     for (const lm of c.landmarks || []) assert.ok(LANDMARKS[lm.kind], `${c.id} landmark ${lm.kind} is drawn`);
@@ -1199,6 +1199,15 @@ test('Bucknell: distances, source, laps and times', () => {
   assert.equal(c.s.filter((s) => s[2].startsWith('Beside the Fairway')).length, 4, 'four laps');
   assert.ok(Math.abs(champWinner('bucknell', 'colM', null, 70) / 1428.3 - 1) < 0.03, 'men 8K (23:48.3 in 2026)');
   assert.ok(Math.abs(champWinner('bucknell', 'colW', null, 70) / 1181.6 - 1) < 0.05, 'women 6K (19:41.6 in 2026)');
+});
+
+test('Brookside: distances, source, loops and times', () => {
+  const c = courseById('brookside');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((s) => s[2].startsWith('The Long Fairway')).length, 2, 'two loops');
+  assert.ok(Math.abs(champWinner('brookside', 'hsB', null, 65) / 866.7 - 1) < 0.03, 'boys (14:26.7 in 2018)');
+  assert.ok(Math.abs(champWinner('brookside', 'hsG', null, 65) / 992.2 - 1) < 0.03, 'girls (16:32.2 in 2018)');
 });
 
 test('Highland Park: distances, source and times', () => {

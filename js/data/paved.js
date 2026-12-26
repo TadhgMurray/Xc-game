@@ -39,6 +39,7 @@ export const PAVED = {
   mis: { more: () => import('./paved/mis.js') },
   pomona: { oval: { at: [329.8, -190.5], u: [0, 1], str: 84.4, r: 36.3, w: 10, lanes: 8, col: BLUE },
     bare: [[425, 541], [1323, 1450], [3534, 3660], [5744, 5871], [7956, 8068]], more: () => import('./paved/pomona.js') },
+  cedarville: { more: () => import('./paved/cedarville.js') },
   wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], more: () => import('./paved/wakemed.js') },
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]], more: () => import('./paved/woodward.js') },
   holyrood: { more: () => import('./paved/holyrood.js') },
@@ -118,6 +119,7 @@ export const PAVED = {
   vcp: { more: () => import('./paved/vcp.js') },
   liu: { more: () => import('./paved/liu.js') },
   bucknell: { more: () => import('./paved/bucknell.js') },
+  brookside: { more: () => import('./paved/brookside.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

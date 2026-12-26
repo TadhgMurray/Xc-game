@@ -139,6 +139,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   stromlo: () => import('../data/lidar/stromlo.js'),
   toro: () => import('../data/lidar/toro.js'),
   wood: () => import('../data/lidar/wood.js'),
+  brookside: () => import('../data/lidar/brookside.js'),
   lisbon: () => import('../data/lidar/lisbon.js'),
   casper: () => import('../data/lidar/casper.js'),
   cedarville: () => import('../data/lidar/cedarville.js'),
@@ -327,6 +328,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   stromlo: () => import('../data/osm/stromlo.js'),
   toro: () => import('../data/osm/toro.js'),
   wood: () => import('../data/osm/wood.js'),
+  brookside: () => import('../data/osm/brookside.js'),
   lisbon: () => import('../data/osm/lisbon.js'),
   casper: () => import('../data/osm/casper.js'),
   cedarville: () => import('../data/osm/cedarville.js'),
@@ -436,7 +438,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
   oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
-  glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+  glendoveer: 'State of Oregon lidar (DOGAMI) land and tree heights, NAIP photo, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */
 export const hasLidar = (id) => id in HAS;

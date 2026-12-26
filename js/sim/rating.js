@@ -379,6 +379,16 @@ export function* courseRatingSteps(c, D) {
 }
 
 /**
+ * What a start sheet asks of a course and its day (courseRating, conditions), worked out a piece at a time and kept.
+ * @param {Course} c @param {number} D @param {Day} day @returns {Generator<void, void>}
+ */
+export function* ratingSteps(c, D, day) {
+  yield* courseRatingSteps(c, D);
+  yield;
+  yield* tableSteps(profile(c, D), c, day);
+}
+
+/**
  * The day against the course on a cool, still, ordinary day, for the reference runner: the
  * factor (1.02 is 2% slower) and its parts.
  * @param {Course|string} c @param {number} D @param {Day|null} day

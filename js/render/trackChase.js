@@ -27,7 +27,7 @@ import {
 /** @typedef {import('./stadium.js').StandKind} StandKind */
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
- * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean },
+ * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -235,8 +235,11 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
   // room for an outside water jump
   const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
+  // (the grass past it, over the foot of the boards farther on)
+  const w = view.vergeW(a);
+  view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
   /** @type {Side['quad']} */
   const quad = (o1, h1, o2, h2, col) => {
@@ -439,7 +442,7 @@ function lineW(view, ctx, pts, col, wid) {
  */
 /**
  * The infield, in world space: the curb's oval filled with mown stripes (indoors, the arena floor)
- * and the field-event areas, clipped to the curb.
+ * and the field-event areas. (Not clipped to the curb: what goes past it goes under the track, drawn next.)
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
@@ -448,9 +451,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   /** @type {P3[]} */
   const curb = I.curb.map(([x, y]) => [x, y, z]);
   if (!view.poly(ctx, curb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
-  ctx.save();
-  ctx.beginPath();
-  if (view.path?.(ctx, curb)) ctx.clip();
   /** @type {Ground} */
   const G = {
     view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
@@ -466,7 +466,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   // the steeplechase water jump inside the second bend, when this race doesn't use it
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
-  ctx.restore();
 }
 /**
  * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the

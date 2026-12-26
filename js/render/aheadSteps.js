@@ -4,21 +4,23 @@ import { Track } from '../sim/track.js';
 import { buildPlan } from '../sim/plan.js';
 import { routed } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
+import { fieldMapSteps } from './aerialFields.js';
 import { aerialWorld } from './aerialWorld.js';
 import { ChaseView } from './chase.js';
 import { GroundGL, landOf } from './chaseGL.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { lidarOf } from './lidar.js';
+import { themeIn } from './light.js';
 import { keepPlanted, keepPlanting } from './planted.js';
 import { meshOfSteps } from './solids.js';
 import { treeKindsOf } from './backdrop.js';
 
 /**
  * The course laid out and planted as ChaseView.buildSteps does it, and the jobs GroundGL.buildSteps then starts, started:
- * a view that is never drawn. @param {any} course @param {number} D @param {number} n runners
+ * a view that is never drawn. @param {any} course @param {number} D @param {number} n runners @param {import('../data/hours.js').Hour} [hour] the light it is run in
  * @returns {Generator<unknown, void>}
  */
-export function* aheadSteps(course, D, n) {
+export function* aheadSteps(course, D, n, hour = 'day') {
   course = routed(course, D);
   const track = new Track(course, D, { startWidth: startOf(n) });
   yield;
@@ -27,11 +29,14 @@ export function* aheadSteps(course, D, n) {
   const v = Object.create(ChaseView.prototype);
   Object.assign(v, { gnd: null, open: null, aTrees: new Map(), blocks: [], raised: [], fields: [], geom: null, indoor: false },
     yield* chasePlanSteps(plan, !!course.exact));
-  v.sc = { course, track, race: { plan, track }, theme: course.theme, treeKinds: treeKindsOf(course.theme) };
+  const theme = themeIn(course.theme, hour);
+  v.sc = { course, track, race: { plan, track }, theme, treeKinds: treeKindsOf(theme) };
   v.scn = { aerial: aerialWorld(course, plan) };
+  // (first of all where its lawns are: the side view's first picture waits for that)
+  if (v.scn.aerial) yield* fieldMapSteps(Object.create(v), v.scn.aerial, course.id);
   let was = { ...v };
   const news = () => { const o = /** @type {Record<string, any>} */ ({}); for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
-  const from = { plan, land: lidarOf(course.id), theme: course.theme, kinds: v.sc.treeKinds, track }, run = v.plantSteps(), r = run.next();
+  const from = { plan, land: lidarOf(course.id), theme, kinds: v.sc.treeKinds, track }, run = v.plantSteps(), r = run.next();
   if (!r.done) {
     // (a race that starts meanwhile goes on with it: planted.js)
     keepPlanting(from, run, () => ({ aTrees: v.aTrees, ...news() }));

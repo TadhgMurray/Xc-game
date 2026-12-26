@@ -2,6 +2,7 @@
 
 import { RNG, esc, store } from '../util.js';
 import { raceDistance, xcDist } from '../data/courses.js';
+import { hourOf, hourText } from '../data/hours.js';
 import { forecastShort } from '../sim/weather.js';
 import { drawMap } from '../render/overview.js';
 import { aheadRace } from './aheadMeet.js';
@@ -61,7 +62,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   const c = courseOf(d.course);
   if (!c || !race) { app.home(); return; }
   const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
-  aheadRace({ course: c, distance: race.D, n: race.runners.length, solo: true }); // (its ground begun while you read)
+  aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),
@@ -69,7 +70,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
     body: `<div class="daily">
         <div class="daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
         <div class="daily-race"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.place)}</div>
-          ${factsRow([['Race', `${DIVS[d.div].label}, ${xcDist(race.D)}`], ['Starters', race.runners.length], ['Weather', fc ? forecastShort(fc) : null]])}
+          ${factsRow([['Race', `${DIVS[d.div].label}, ${xcDist(race.D)}`], ['Starters', race.runners.length], ['Weather', fc ? [hourText(race), forecastShort(fc)].filter(Boolean).join(', ') : null]])}
           ${mine ? `<p class="daily-mine"><span>Your counted try</span><b>${tryText(mine)}</b></p>` : `<p>Your first try counts.</p>`}
           <div class="btn-row">${mine ? '<button class="btn go" data-o="share">Copy result</button><button class="btn" data-o="race">Run it again</button>' : '<button class="btn go" data-o="race">To the start line</button>'}</div></div>
         ${run || best > 1 ? `<div class="daily-run"><b>${run}</b><span>${run === 1 ? 'day' : 'days'} in a row</span>${best > run ? `<small>Your best is ${best}</small>` : ''}</div>` : ''}

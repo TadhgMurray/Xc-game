@@ -157,7 +157,7 @@ const ST = new Float64Array(16 + FULL.P.length), LEGS = new Float64Array(16);
 /** how far the shadow just thrown goes across the screen, CSS pixels */ const SHADE = [0, 0];
 /** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
 export function sunClear(sc) {
-  if (sc.course.indoor) return 0;
+  if (sc.course.indoor || sc.light?.lamps) return 0;
   const st = sc.race.weather?.state();
   if (!st) return sc.course.weather === 'clear' ? 1 : 0;
   return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
@@ -183,7 +183,7 @@ function sunShadow(v, F, r, q, foot) {
   if (SUN.of !== F) sunNow(v, F);
   const { k, A, B, Z } = SUN;
   if (k < 0.05 || foot.k < SUN_K) return 0;
-  const L = r.ath.look.height * 0.95, dz = v.gnd ? slopeOut(v, r, q, L, foot.k > 60 ? 1 : 3) : 0;
+  const L = r.ath.look.height * 0.95 * (v.sc.light?.long ?? 1), dz = v.gnd ? slopeOut(v, r, q, L, foot.k > 60 ? 1 : 3) : 0;
   // the head's end and a meter to the side, as the lens has them, from the feet's
   const cx = (foot.x - v.cx) / foot.k, cy = (v.cyS - foot.y) / foot.k, td = foot.d + A[2] * L + Z[2] * dz, sd = foot.d + B[2];
   if (td < NEAR || sd < NEAR) return 0;

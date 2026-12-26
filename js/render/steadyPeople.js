@@ -74,6 +74,7 @@ export class SteadyPeople {
     /** @type {ImageData | null} */ this.ropeMask = null;
     /** the part of the picture with a rope by someone in it, art pixels: left, top, right, bottom */ this.part = [0, 0, 0, 0];
     /** each one's kind (cut) @type {number[]} */ this.kinds = [];
+    /** on a track: lines run by everyone, so all of them are held alone, as by a rope */ this.lines = false;
     /** the cells with a rope in */ this.roped = new Uint8Array(0); /** whether each has a rope in their box */ this.by1 = new Uint8Array(256);
     /** the people alone, and the ropes @type {HTMLCanvasElement | null} */ this.cv = null; /** @type {HTMLCanvasElement | null} */ this.ropeCv = null;
     /** where the last placed go, CSS pixels @type {[number, number]} */ this.at = [0, 0];
@@ -160,7 +161,7 @@ export class SteadyPeople {
         const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
         out.drawImage(this.kinds[i / 4] > 1 ? them : img, x, y, cw, ch, px + x * A, py + y * A, cw * A, ch * A);
       }
-      if (P[2]) {
+      if (P[2] && this.nr) {
         const [l, t, r, b] = P;
         this.ropeCv = only(this.ropeCv, /** @type {ImageData} */ (this.ropeMask), img, P);
         out.drawImage(this.ropeCv, l, t, r - l, b - t, dx + l * A, dy + t * A, (r - l) * A, (b - t) * A);
@@ -220,7 +221,7 @@ export class SteadyPeople {
       v = ON + i / 4 + 1;
       if (im && near[i / 4]) rows(outline(im)[0], who[o], who[o + 1], who[o + 2]);
     }
-    this.apart(M, W, H);
+    if (this.nr) this.apart(M, W, H);
     return (this.cv = only(this.cv, D, img, this.part));
   }
   /** the ropes taken from the people's part M, W by H, where nobody is in front of them, and into a part of their own
@@ -261,7 +262,7 @@ export class SteadyPeople {
     for (let i = 0; i < this.n; i += 4) {
       const x0 = Math.max(0, Math.floor((B[i] * css - px) / C)), x1 = Math.min(cw, Math.ceil((B[i + 2] * css - px) / C));
       const y0 = Math.max(0, Math.floor((B[i + 1] * css - py) / C)), y1 = Math.min(ch, Math.ceil((B[i + 3] * css - py) / C));
-      let by = 0;
+      let by = this.lines ? 1 : 0;
       if (Q) for (let y = y0; y < y1 && !by; y++) for (let x = x0; x < x1 && !by; x++) by = Q[y * cw + x];
       near[i / 4] = by;
       if (x1 <= x0 || y1 <= y0) continue;

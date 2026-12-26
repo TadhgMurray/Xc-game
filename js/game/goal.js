@@ -5,7 +5,7 @@ import { fullName } from '../sim/athlete.js';
 import { courseById, meetDistance } from '../data/courses.js';
 import { divFor, flat5k } from './career.js';
 import { active, scopeOf } from './rivals.js';
-import { shortMeet } from './schedule.js';
+import { meetKey, shortMeet } from './schedule.js';
 import { inJv } from './varsity.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -74,7 +74,7 @@ export function goalsOf(c) {
   return c.goal;
 }
 /** You can change your mind until the first championship. @param {Career} c */
-export const canPick = (c) => !!goalsOf(c) && !c.history.some((h) => h.s === c.season && !h.track && ['conf', 'state', 'regional', 'nationals', 'trials'].includes(h.key));
+export const canPick = (c) => !!goalsOf(c) && !c.history.some((h) => h.s === c.season && !h.track && ['conf', 'state', 'regional', 'nationals', 'trials'].includes(meetKey(h)));
 /** @param {Career} c @param {string} k */
 export function pickGoal(c, k) {
   const G = goalsOf(c);

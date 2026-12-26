@@ -107,6 +107,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {string[]|null} [prefer] these first (a regional meet), then `near`, then everyone else
  * @property {string[]|null} [near]
  * @property {Team[]|null} [teams] exactly these teams, in this order (coach mode's high-school league)
+ * @property {Team[]|null} [pool] the teams to draw from (a real state's schools)
  * @property {Athlete[]} [avoid] runners who race alongside but are added later (a track or relay field)
  * @property {number|null} [event] a track event; null for cross country
  * @property {boolean} [stars]
@@ -180,8 +181,8 @@ function fieldPool(rng, o, div) {
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))
     : teamPool(div.tier, r, div.sex, only ? null : o.div ?? 'D1')).filter((t) => !exclude.includes(t.id));
-  let pool = only ? all(null).filter((t) => only.includes(t.id)) : all(o.region);
-  if (!only && !clubs && pool.length < nTeams) pool = all(null);
+  let pool = only ? all(null).filter((t) => only.includes(t.id)) : o.pool?.filter((t) => !exclude.includes(t.id)) ?? all(o.region);
+  if (!only && !o.pool && !clubs && pool.length < nTeams) pool = all(null);
   rng.shuffle(pool);
   /** @param {Team} t */
   const rank = (t) => {

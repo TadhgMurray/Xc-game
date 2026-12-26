@@ -4,15 +4,18 @@
 // A race's own Scene is kept the same way once it is over, for the same race run again or the next over that land (rest).
 
 import { WarmPump } from './warmPump.js';
+import { hourOf } from '../data/hours.js';
 import { stopAhead } from '../render/ahead.js';
 import { dropBaked, lookedAt, raced } from '../render/bakeCache.js';
 import { cutWork, dropEarly, workerOn } from '../render/buildPool.js';
 import { dropPlanted } from '../render/planted.js';
 import { Scene } from '../render/scene.js';
+import { raceDay, ratingSteps } from '../sim/rating.js';
 import { routeSteps } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
 import { store } from '../util.js';
 import { barHeight } from './raceScreen.js';
+import { FIELD } from './raceWarm.js';
 import { farAble, FarView } from './viewHand.js';
 
 /** @typedef {import('../sim/race.js').Race} Race */
@@ -71,6 +74,7 @@ const canBegin = (race) => viewEarly(race.course);
 export function beginView(race, still, mode = 'player') {
   if (kept?.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
   dropView(true);
+  sheetSoon(race);
   const was = canBegin(race) ? takeRested(race) : null;
   if (was) { keep(was, still); return; }
   dropRested(true);
@@ -79,6 +83,23 @@ export function beginView(race, still, mode = 'player') {
   const n = ++turn, bit = (/** @type {() => void} */ f) => setTimeout(() => { if (n === turn && !kept && still()) f(); }, 0);
   // (a piece at a time: all at once it held the page up for a tenth of a second on a phone)
   bit(() => { barFor(race, mode); bit(() => start(race, still, mode)); });
+}
+/** ms after a view is begun until the rest is: nobody presses start sooner, and what the page is still at goes first */ const SHEET = 300;
+/** What else the press would wait for, once the view needs none of the page's time: the start sheet's words on the course and the day, and
+ * the way of the small race its code is made ready by (raceWarm.js). A piece at a time, and kept. @param {Race} race */
+function sheetSoon(race) {
+  const all = function* () {
+    yield* ratingSteps(race.course, race.D, raceDay(race));
+    yield* routeSteps(race.course, race.D, startOf(Math.min(FIELD, race.runners.length)));
+  }, g = all();
+  let tries = 0;
+  const on = () => {
+    if (!kept && tries++ < 20) { setTimeout(on, 100); return; } // (not begun on yet)
+    if (kept?.scene.race !== race) return;
+    if (performance.now() - touched < HOLD || (kept.pump && !kept.pump.done)) { setTimeout(on, HOLD); return; }
+    try { if (!g.next().done) setTimeout(on, 0); } catch (e) { console.warn('start sheet not begun early', e); }
+  };
+  if (!race.course.track && !race.relay) setTimeout(on, SHEET);
 }
 /**
  * The same for a race still to be made: where it goes first, a piece at a time (kept: most of what making it takes).
@@ -179,10 +200,11 @@ export function dropView(more) {
   if (!s) return;
   letGo(s, more); if (!(s instanceof FarView)) cutWork();
 }
-/** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n */
-export function restsOver(course, D, n) {
+/** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n
+ * @param {import('../data/hours.js').Hour} [hour] the light it is run in */
+export function restsOver(course, D, n, hour = 'day') {
   const was = resting?.scene.race;
-  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n);
+  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour;
 }
 /** the view on the worker, made or kept, if there is one */
 export const farNow = () => { const v = kept?.scene ?? resting?.scene; return v instanceof FarView && !v.gone ? v : null; };

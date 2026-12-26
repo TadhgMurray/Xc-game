@@ -11,13 +11,15 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {typeof import('./render/viewPack.js')} */ let P;
 /** @type {typeof import('./render/viewOpts.js').VIEW} */ let look;
 /** @type {Scene} */ let scene;
+/** a split screen's, one a player: what is told is for one of them (i) @type {Scene[] | null} */ let views = null;
+/** what they share (scene.js opts) */ const shared = { tick: 0 };
 /** @type {Scene['race']} */ let race;
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
 /** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
 /** its last race's scene kept as it was (Scene.rest); not (left before it was all made): the next is made afresh */ let rested = false;
 /** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
-/** from behind, the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
-const inDepth = () => { if (scene.view !== 'chase') return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
+/** from behind, the ground in 3D (but a track's, drawn on the canvas everywhere), or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = (s = scene) => { if (s.view !== 'chase' || race.course.track) return; const g = s.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
@@ -30,12 +32,12 @@ const sized = (cv, W, H) => {
 async function ready(n) {
   const [, , , { WarmPump }, , , , { lookedAt }] = await code;
   pump?.off();
-  const p = (pump = new WarmPump()), step = () => (early ? lookedAt(scene.course.id, () => scene.warmUp()) : scene.warmUp());
+  const p = (pump = new WarmPump()), step = () => (early ? lookedAt(scene.course.id, () => scene.warmUp()) : (views ?? [scene]).every((s) => s.warmUp()));
   // (looked at now and then as well: what waits on the GPU has no answer to wake it)
   const go = () => {
     if (p !== pump) return;
     if (!p.on(step) || !p.done) { setTimeout(go, 16); return; }
-    if (!scene.landOnly) inDepth();
+    if (!scene.landOnly) for (const s of views ?? [scene]) inDepth(s);
     post({ k: 'warm', n, shape: localStorage.getItem('harrier.shape') });
   };
   go();
@@ -51,11 +53,11 @@ const DO = {
       import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page), import('./render/bakeCache.js'), import('./render/buildPool.js'), import('./render/planted.js')]);
   },
   /** a race to come: its ground and its pictures begun, as the page does for one it draws itself (ahead.js)
-   * @param {{ course: any, D: number, n: number }} m */
-  async ahead({ course, D, n }) {
+   * @param {{ course: any, D: number, n: number, hour: import('./data/hours.js').Hour }} m */
+  async ahead({ course, D, n, hour }) {
     const [{ preloadChase }, , , , { aheadOf }, { loadLidar }] = await code;
     if (scene) return;
-    loadLidar(course.id); preloadChase(); aheadOf(course, D, n);
+    loadLidar(course.id); preloadChase(); aheadOf(course, D, n, hour);
   },
   /** what any race over a course needs @param {{ id: string }} m */
   async load({ id }) {
@@ -79,6 +81,33 @@ const DO = {
     race = P.raceFrom(m.q);
     if (early) lookedAt(race.course.id, () => scene.setRace(race)); else scene.setRace(race);
     await ready(m.n);
+  },
+  /** a split screen's race @param {{ kept: Record<string, string | null>, win: number[], dpr: number, q: Picture,
+   *   views: { cv: HTMLCanvasElement, W: number, H: number, bar: number, view: Scene['view'], art: number, clouds: ImageData | null, res?: number, reach?: number, near?: number }[] }} m */
+  async split(m) {
+    const [{ Scene }, pk, { VIEW }] = await code;
+    P = pk; look = VIEW; settle(m.kept);
+    Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
+    race = P.raceFrom(m.q);
+    views = m.views.map(({ cv, W, H, bar: b, view, art, clouds, ...o }) => {
+      sized(cv, W, H);
+      const s = /** @type {Scene} */ (new Scene(cv, { ...o, hardClip: true, clouds, shared, artW: () => art }));
+      s.view = view; s.insetBottom = b; s.setRace(race);
+      return s;
+    });
+    scene = views[0];
+    await ready(1);
+  },
+  /** a picture of each @param {{ A: Float64Array<ArrayBuffer>[] }} m */
+  draws({ A }) {
+    shared.tick++;
+    try {
+      views?.forEach((s, i) => {
+        const v = P.unpack(A[i], race, s, look);
+        if (v !== s.viewNext) s.turnTo(v);
+        s.frame(A[i][1]); inDepth(s); // (turned to the one from behind, its ground is made as it is drawn)
+      });
+    } finally { post({ k: 'drawn', A }, A.map((a) => a.buffer)); }
   },
   /** another race in its place, over the land the last was: the same to look at, or (again) the next after that one is over
    * @param {{ n: number, again: boolean, kept: Record<string, string | null>, q: Picture }} m */
@@ -127,8 +156,8 @@ const DO = {
   },
   /** what lies over the picture @param {{ covers: number[][] }} m */
   over(m) { scene.covers = m.covers; },
-  /** @param {{ W: number, H: number, dpr: number, clouds: ImageData | null }} m */
-  size(m) { scene.opts.clouds = m.clouds; globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
+  /** @param {{ W: number, H: number, dpr: number, clouds: ImageData | null, art?: number }} m */
+  size(m) { scene.opts.clouds = m.clouds; if (m.art) { const { art } = m; scene.opts.artW = () => art; } globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
   /** @param {{ A: Float64Array<ArrayBuffer> }} m */
   draw({ A }) {
     const v = P.unpack(A, race, scene, look);
@@ -138,6 +167,7 @@ const DO = {
 };
 /** @type {Promise<unknown>} */ let last = Promise.resolve();
 const act = async (/** @type {any} */ m) => {
+  if (views && m.i !== undefined) scene = views[m.i];
   try { await DO[m.k](m); } catch (err) { post({ k: 'err', in: m.k, err: String(/** @type {any} */ (err)?.stack ?? err) }); }
 };
 globalThis.onmessage = (/** @type {MessageEvent} */ { data: m }) => {

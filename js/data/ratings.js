@@ -20,10 +20,10 @@ balboa 5000 6nxa3z 8 14 0 0 -10 3
 balboa 6000 6nxa3z 13 19 0 0 -10 3
 balboa 8000 6nxa3z 6 13 0 0 -10 3
 balboa 10000 6nxa3z 8 15 0 0 -10 3
-glendoveer 5000 1w1h3sa 31 9 24 1 -10 6
-glendoveer 6000 1w1h3sa 29 9 24 1 -11 6
-glendoveer 8000 1w1h3sa 33 13 24 1 -11 6
-glendoveer 10000 1w1h3sa 30 9 24 1 -10 6
+glendoveer 5000 14t1o9xlap2 28 7 24 1 -9 5
+glendoveer 6000 14t1o9xh9dfyr 30 9 24 1 -9 5
+glendoveer 8000 14t1o9xi1auci 29 7 24 1 -9 5
+glendoveer 10000 14t1o9x15oure6 33 12 24 0 -9 5
 lavern 5000 1vyqrep1a7wv5e 18 4 13 0 -5 5
 lavern 6000 1vyqrep7y70y3 17 4 13 0 -5 5
 lavern 10000 1vyqrep8e1huj 17 4 13 0 -6 5
@@ -31,10 +31,10 @@ zimmer 5000 4mqva0 16 5 7 0 -1 5
 zimmer 6000 4mqva0 16 5 7 0 -1 5
 zimmer 8000 4mqva0g5dxme 18 7 7 0 -1 5
 zimmer 10000 4mqva0h4pdna 17 6 7 0 -1 5
-parliament 5000 g67q92 108 5 98 0 0 6
-parliament 6000 g67q92 109 2 102 0 -1 6
-parliament 8000 g67q92 118 12 101 0 -1 5
-parliament 12000 g67q92 118 12 101 0 -1 5
+parliament 5000 1u2p6o0lap2 112 26 87 0 -6 5
+parliament 6000 1u2p6o0l5rc71 115 26 91 0 -6 4
+parliament 8000 1u2p6o01xbbhtj 109 21 89 0 -6 5
+parliament 12000 1u2p6o0vrm84b 110 21 89 0 -6 5
 holyrood 5000 19vitpk 24 3 26 0 -10 6
 holyrood 6000 19vitpk 25 4 26 0 -10 6
 holyrood 8000 19vitpk 24 3 26 0 -10 6
@@ -51,8 +51,8 @@ cinque 5000 1mmftow 42 2 16 0 -13 36
 cinque 6000 1mmftow 42 3 16 0 -13 36
 cinque 8000 1mmftow 42 2 16 0 -13 36
 cinque 10000 1mmftow 40 1 16 0 -13 35
-apalachee 5000 1vlmnzg5cbpew 13 0 5 0 -8 16
-apalachee 6000 1vlmnzg1mrq8j3 14 1 5 0 -7 16
+apalachee 5000 1vlmnzg5cbpew 12 0 5 0 -8 16
+apalachee 6000 1vlmnzg1mrq8j3 13 0 5 0 -7 16
 apalachee 8000 1vlmnzgv0kmkp 14 1 5 0 -8 16
 apalachee 10000 1vlmnzg1bjagyj 15 2 5 0 -8 16
 osu 5000 1t1sgom6l11ov 13 7 6 0 -5 5
@@ -196,9 +196,9 @@ plouay 5970 ep6phq129atk 163 13 41 0 -18 126
 plouay 7680 ep6phq157vvn 163 13 41 0 -17 126
 plouay 9010 ep6phq176z6ta 163 12 41 0 -17 126
 plouay 10010 ep6phq1059erh 163 13 41 0 -17 126
-cedarville 5000 1p8124g 27 1 9 0 -6 23
-cedarville 6000 1p8124g 30 3 9 0 -5 23
-cedarville 8000 1p8124g 30 3 9 0 -5 23
+cedarville 5000 191jvqyz8z9l 29 3 9 0 -6 23
+cedarville 6000 191jvqdtlwmc 27 3 9 0 -8 23
+cedarville 8000 191jvq1qe5wn 28 3 9 0 -6 23
 calvin 5000 oe7pg7 47 7 13 0 -6 33
 calvin 6000 oe7pg7 44 4 13 0 -6 33
 calvin 8000 oe7pg7 45 5 13 0 -6 33
@@ -206,8 +206,8 @@ pennstate 4023 1dmx85l 50 13 10 0 -5 32
 pennstate 6000 1dmx85l 47 10 10 0 -5 32
 pennstate 8369 1dmx85l 41 3 10 0 -5 32
 thetford 5020 18x83nn 84 24 21 0 -4 43
-principia 5000 1495qct 37 6 15 0 -8 24
-principia 6000 1495qct 38 8 15 0 -9 24
+principia 5000 1495qct17ojrvl 35 5 15 0 -9 24
+principia 6000 1495qct6bfzhl 36 5 15 0 -9 23
 principia 8000 1495qct 36 6 15 0 -9 24
 devens 5000 h5b9tz 40 6 15 0 -5 23
 stjames 4023 1mk70zh 54 6 18 0 -5 35
@@ -236,8 +236,8 @@ ungxc 5000 1wumpst 65 4 19 0 -3 45
 ungxc 8000 1wumpst 66 4 19 0 -3 45
 deerfield 5000 1hgqof 78 8 21 0 -6 54
 rvxc 5000 19wifer 42 2 15 0 -8 32
-silvercreek 5000 taqpx3 57 7 18 0 0 32
-silvercreek 6000 taqpx3 57 7 18 0 0 32
+silvercreek 5000 taqpx31e1sqxu 47 3 18 0 -6 33
+silvercreek 6000 taqpx31falbi4 50 2 18 0 -3 32
 silvercreek 10000 taqpx3 52 4 18 0 -2 32
 trentham 4000 hvyip1 80 1 27 1 -9 60
 trentham 6000 hvyip1 80 1 27 1 -9 60
@@ -547,4 +547,5 @@ liu 8000 b2v121b47vuv 6 2 8 0 -4 0
 bucknell 5000 k1bufv7jqiwg 18 10 8 0 -6 5
 bucknell 6000 k1bufv1nlvlph 18 11 8 0 -5 5
 bucknell 8000 k1bufv1vzwwzl 19 11 8 0 -5 5
+brookside 4828 ikamd210ww7wp 7 4 2 0 -4 5
 `;

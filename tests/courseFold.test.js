@@ -36,6 +36,8 @@ assert.deepEqual([opens().kind, opens().track, opens().course, opens().name, ope
 
 // a course picked before that the game no longer has: the page opens on another
 assert.equal(quickState({ kind: 'xc', course: 'gone', track: 'gone too' }, {}).course, 'vcp');
+for (const div of ['zz', 'toString', 5, null]) assert.equal(quickState({ div }, {}).div, 'hsB', 'a damaged division');
+assert.equal(quickState({ div: 'colW' }, {}).div, 'colW'); assert.equal(quickState({ level: 'zz' }, {}).level, 'star'); assert.deepEqual(quickState({ ev: 'x' }, {}).ev, {});
 assert.equal(quickState({ kind: 'track', course: 'gone', track: 'gone too' }, {}).track, 'hayward');
 assert.equal(quickState({ kind: 'xc', course: 'mtsac' }, {}).course, 'mtsac');
 assert.equal(quickState({}, { course: 'shelby' }).course, 'shelby');
