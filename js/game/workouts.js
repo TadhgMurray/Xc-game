@@ -843,12 +843,12 @@ export function peakLine(c, meet) {
   if (form >= (best.form ?? 0) - 0.001) return { t: `You peaked right, ${signPct(form)} on the day.`, k: 'good' };
   // (your best race all season is no miss, whatever your legs were like)
   const pts = here.rating?.pts ?? 0;
-  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at ${shortMeet(best.meet)}.`, k: 'good' };
+  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at the ${best.meet}.`, k: 'good' };
   const a = c.ath;
   let miss = (a.sharp ?? 0) < 0.3 ? 'You were fresh but not sharp.' : 'It just wasn\'t your day.';
   if ((c.raceForm?.fat ?? a.fatigue) > 0.75) miss = 'You came in tired.';
   if ((a.stale ?? 0) >= 0.25) miss = 'Too much race pace left you flat.';
-  return { t: `That wasn't your peak. You were sharper at ${shortMeet(best.meet)}. ${miss}`, k: 'bad' };
+  return { t: `That wasn't your peak. You were sharper at the ${best.meet}. ${miss}`, k: 'bad' };
 }
 /** the key of the race you're peaking for (ask before the race is recorded: qualifying moves it on) @param {WCareer} c */
 export const aimOf = (c) => targetMeet(c)?.meet.key ?? null;
