@@ -32,7 +32,8 @@ import { digestHtml, fold, foldRow, wireFolds, weekBar, offSight } from './diges
 import { active as tutOn } from '../game/tutorial.js';
 import { onPage, ask, q, val, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
-import { slotPicker } from './slots.js';
+import { slotPicker, KEPT } from './slots.js';
+import { keepCoach } from '../game/pastCoach.js';
 import { runOut } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -71,7 +72,7 @@ const FOCI = /** @type {Record<string, { label: string }>} */ (FOCUS);
 export const hasDynasty = () => !!D.loadDynasty();
 /** Coach on the menu: the saved programs to pick from, or (with none) a new one. @param {App} app */
 export function managerEntry(app) {
-  slotPicker(app, { slots: D.dynastySlots, title: 'Coach', noun: 'coaching save', newLabel: 'New program', screen: 'mgr-slots',
+  slotPicker(app, { slots: D.dynastySlots, title: 'Coach', noun: 'coaching save', past: (raw) => { const d = D.migrateDynasty(raw); return d?.history.length ? () => keepCoach(d) : null; }, newLabel: 'New program', screen: 'mgr-slots',
     open: () => openDynasty(app), create: (back) => setup(app, back) });
 }
 /** Continue coaching on the menu: straight into the program coached last. @param {App} app */
@@ -387,7 +388,7 @@ function onAct(app, d, act, meet) {
     const said = summerLines(lines, n);
     return hub(app, d, { title: `${plural(n, 'summer week')} done`, lines: said.length ? said.slice(-12) : [{ t: 'A quiet summer.', k: 'good' }] });
   }
-  if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career here and deletes the save for good.${D.dynastySlots.list().length > 1 ? ' Your other programs stay.' : ''}</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(d.slot); app.home(); });
+  if (act === 'quit') return ask(app, `<h3>Retire from coaching?</h3><p>This ends your coaching career here and deletes the save for good.${d.history.length ? ` ${KEPT}` : ''}${D.dynastySlots.list().length > 1 ? ' Your other programs stay.' : ''}</p>`, ['Retire', 'Keep coaching'], () => { D.deleteDynasty(d.slot); keepCoach(d); app.home(); });
   if (!meet) return;
   if (act === 'meet') { const rep = D.advanceWeek(d); TM.beginMeet(d, meet); D.saveDynasty(d); return meetDay(app, d, weekLines(rep, d)); }
   if (act === 'simmeet') { const rep = D.advanceWeek(d); void MT.simMeet(app, d, meet).then((lines) => next(app, d, { title: meet.name, lines: [...lines, ...weekLines(rep, d)] }, { raced: true })); return; }

@@ -526,7 +526,7 @@ export function seasonBreak(c, def) {
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
   else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${stop(def.name)}`); }
-  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
+  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past careers on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);
     c.mates = teamMates(def, c.sex, c.season);
