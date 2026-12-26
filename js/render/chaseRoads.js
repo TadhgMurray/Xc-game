@@ -104,16 +104,17 @@ export function roadGeom(osm, hz) {
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
-  const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
+  const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
     const O = VV === V ? on : pon;
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
       for (const o of [o0, o1]) {
+        const d = !worn || up ? 99 : o === (worn < 0 ? o0 : o1) ? 0 : o1 - o0;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
-        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
       }
       if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
       prev = b;
@@ -129,7 +130,7 @@ export function roadGeom(osm, hz) {
       const o = -hw + (2 * hw * i) / n, z = at(o);
       for (let k = 0; k < m; k++, b++) {
         on.push(0);
-        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
+        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1 + hw - Math.abs(o));
         if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
       }
     }
@@ -154,9 +155,9 @@ export function roadGeom(osm, hz) {
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
-    strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
+    strip(q, -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
     strip(q, -hw, hw, col, 0, V, I);
-    strip(q, hw, hw + 0.8, shoulder, 0, V, I);
+    strip(q, hw, hw + 1.2, shoulder, 0, V, I, null, 1);
     if (kind === 'm' || kind === 'l') {
       const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
       // (one-way: traffic along the way; on the right, its left edge yellow)
