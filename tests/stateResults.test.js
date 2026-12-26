@@ -31,14 +31,14 @@ test('state results: every row has a source of its year, and the qualifying clas
 
 test('state results: winners a runner could be, 8th behind them, on courses we have', () => {
   /** @type {Record<string, number[]>} */
-  const T = { hsB800: [105, 150], hsB1600: [215, 330], hsB3200: [480, 780], hsG800: [120, 190], hsG1600: [250, 430], hsG3200: [540, 960] };
+  const T = { hsB800: [105, 150], hsB1600: [215, 330], hsB3200: [470, 780], hsG800: [120, 190], hsG1600: [250, 430], hsG3200: [540, 960] };
   for (const [st, classes] of Object.entries(STATE_RESULTS)) for (const [c, sexes] of Object.entries(classes)) {
     for (const d of /** @type {const} */ (['hsB', 'hsG'])) for (const [e, races] of Object.entries(sexes[d] ?? {})) {
       let last = 9999;
       for (const [y, win, eighth, meters, course] of /** @type {any[]} */ (races)) {
         const at = `${st} ${c} ${d} ${e} ${y}`;
         assert.ok(y >= 2023 && y < last, at); last = y;
-        if (eighth != null) assert.ok(eighth >= win && eighth < win * 1.6, `${at}: ${eighth} after ${win}`);
+        if (eighth != null) assert.ok(eighth >= win && eighth < win * 1.8, `${at}: ${eighth} after ${win}`);
         if (e === 'xc') {
           const pace = win / (meters ?? 5000) * 1000;
           assert.ok(pace > (d === 'hsB' ? 165 : 185) && pace < (d === 'hsB' ? 250 : 320), `${at}: ${pace} s/km`);

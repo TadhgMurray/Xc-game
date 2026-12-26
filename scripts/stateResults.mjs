@@ -23,7 +23,7 @@ export function stateResultsFile() {
   return `// Made by scripts/stateResults.mjs from tools/stateResults.json, which has the source of every time: don't change it here.
 // Real State meets, state by state and class by class, the largest class first ('all': one class; 'MOC': the meet of champions, or a race all classes run together).
 // Each race: [year, winner, 8th place], the newest year first, in seconds; 8th is null where fewer finished. 1600 and 3200 are 1500 and 3000 m, or the mile
-// and two miles, where the state runs those (stateMeets.js, runs). xc: [year, winner, 8th place, meters (null: not said), our course or null].
+// and two miles, where the state runs those (stateMeets.js, runs; Vermont too). xc: [year, winner, 8th place, meters (null: not said), our course or null].
 // What isn't there was not found.
 
 /** @typedef {[number, number, number | null]} StateRace */
