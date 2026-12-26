@@ -5,7 +5,7 @@
 // Every run of your own to the line is timed as you go, whether it's on or not, so there's one to race when you
 // turn it on; the fastest is kept, in some 700 bytes, and the KEEP last set are.
 
-import { store, clamp, fmtTime } from '../util.js';
+import { store, clamp, fmtTime, gapS } from '../util.js';
 import { activeProfile } from './profiles.js';
 import { wayKey } from '../sim/route.js';
 
@@ -125,7 +125,7 @@ export class Ghost {
 /** The results' line on it. @param {Run} old @param {number} T your time now @param {boolean} [last] it was your last run,
  * not your best @returns {{ k: '' | 'good', t: string }} */
 export function ghostLine(old, T, last = false) {
-  const d = Math.abs(T - old.T), by = d < 0.05 ? '' : ` by ${d.toFixed(1)} s`;
+  const d = Math.abs(T - old.T), by = d < 0.05 ? '' : ` by ${gapS(d)}`;
   if (last) return T < old.T ? { k: 'good', t: `You beat your last run${by}.` } : { k: '', t: `Your last run beat you${by}: ${fmtTime(old.T)}.` };
   if (T < old.T) return { k: 'good', t: `You beat your ghost${by}. This run is the one to beat now.` };
   return { k: '', t: `Your ghost beat you${by}: ${fmtTime(old.T)} is still the one to beat.` };

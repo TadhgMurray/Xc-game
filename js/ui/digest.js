@@ -20,7 +20,7 @@ const ABOUT = [
   [/\bsore\b|niggle|injur|sprain|\bhurt\b|healed|to go\.$|has settled|got worse|, \d of 5|fine again|\bis back\b/i, MUST],
   [/^You did it/, MUST],
   [/letter|offer|committed|\bsigned\b|will watch you|will be watching/i, MUST],
-  [/qualif|advance|through to|at-large|national team|standard|season is over/i, MUST],
+  [/qualif|advance|through to|at-large|national team|made the US team|standard|season is over/i, MUST],
   [/fed up|quit the team|asked|promise/i, MUST],
   [/\d(st|nd|rd|th) of \d+ (in|with|teams)|^Team: |placed \d/, 2.6],
   [/ on the team, (up|down|about)|after that Sunday run/, 2.4],

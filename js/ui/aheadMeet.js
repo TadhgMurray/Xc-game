@@ -59,13 +59,14 @@ export function aheadSoon(ask, still = onPage(), wait = STAY) {
 }
 /**
  * @template C @param {C} c the career, left as it is @param {(copy: C) => { course: { id: string }, distance: number,
- *   entrants: unknown[] }} setup the race it would run now @param {string} [mode] what you do in it (raceScreen.js)
+ *   entrants: unknown[] }} setup the race it would run now @param {string} [mode] what you do in it (raceScreen.js); 'live': run with others,
+ *   which takes no view made before it, only the ground
  */
 export function aheadMeet(c, setup, mode = 'player') {
   const still = onPage();
   aheadSoon(() => {
     const o = setup(structuredClone(c));
-    if (/** @type {Coming['course']} */ (o.course).track || !workerOn() || store.get('harrier.viewPick') === 'side') return coming(o);
+    if (mode === 'live' || /** @type {Coming['course']} */ (o.course).track || !workerOn() || store.get('harrier.viewPick') === 'side') return coming(o);
     // (its whole view, made for a race of the copy's: the real one looks the same, and takes it)
     aheadLoad(o.course, mode === 'player');
     beginRace({ course: /** @type {any} */ (o.course), D: o.distance, n: o.entrants.length }, () => new Race(/** @type {any} */ (o)), still, mode);

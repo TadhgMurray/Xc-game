@@ -26,6 +26,7 @@ import { bindMeetSpeed, measureFor, meetSpeed, showMeetSpeed } from './netSpeed.
 import { CHECKS, sameCheck, sentCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
+import { aheadMeet } from './aheadMeet.js';
 import { runOut } from './runOut.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
@@ -307,6 +308,8 @@ function livePage(app, title, body, onLeave) {
   });
   onPage({ sel: '[data-o=leave]', click: onLeave });
 }
+/** the course begun on here while you wait: what the career's page began is on the view's worker, which draws no race run with others @param {Career} c */
+const liveAhead = (c) => { aheadMeet(c, (k) => K.meetSetup(k, meetNow(k)), 'live'); };
 /** @param {string} html */
 const setBody = (html) => { const b = q('#lv-body'); if (b) b.innerHTML = html; };
 
@@ -358,7 +361,7 @@ async function hostLive(app, c, friend) {
       <p class="muted mpc-small">Your game runs the race. If they drop out, the computer runs for them.</p>`, leave);
     const b = q('#lv-go');
     if (b) b.onclick = start;
-    bindMeetSpeed(S);
+    bindMeetSpeed(S); liveAhead(c);
   };
   const pack = () => packField(/** @type {never} */ (race), { hostUid: me.uid, guestUid: friend.uid });
   S.on('players', () => { if (!started) show(); else maybeGo(); });
@@ -444,6 +447,7 @@ async function joinLive(app, c, friend, was = null) {
   /** @param {string} t */
   const off = (t) => { S.close(); backToHub(app, c, 'Live race', [{ t }]); };
   livePage(app, meet.name, `<p>Joining <b>${esc(friend.n)}</b>'s race…</p>`, () => { S.close(); hub(app, c); });
+  liveAhead(c);
   /** @type {Field | null} */
   let field = null;
   const hear = (/** @type {Field} */ f) => {

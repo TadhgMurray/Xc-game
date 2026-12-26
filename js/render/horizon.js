@@ -19,7 +19,7 @@ export function skyline(id) {
   const s = HORIZONS[id];
   let out = null;
   if (s) {
-    const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), u16 = (i) => b[i] | (b[i + 1] << 8);
+    const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), u16 = (/** @type {number} */ i) => b[i] | (b[i + 1] << 8);
     const z0 = u16(0) - 1000, pts = [];
     for (let band = 0, o = 2; band < 3; band++) {
       const row = [];

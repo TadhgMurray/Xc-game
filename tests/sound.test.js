@@ -7,7 +7,7 @@ import { crowdSamples } from '../js/voices.js';
 
 /** every sound started: when, and until when */ const played = /** @type {{ at: number, end: number }[]} */ ([]);
 let now = 0;
-const param = () => { const p = { value: 0, setValueAtTime: ok, setTargetAtTime: ok, exponentialRampToValueAtTime: ok, linearRampToValueAtTime: ok }; return p; };
+const param = () => { const p = { value: 0, cancelScheduledValues: ok, setValueAtTime: ok, setTargetAtTime: ok, exponentialRampToValueAtTime: ok, linearRampToValueAtTime: ok }; return p; };
 function ok(/** @type {number} */ v) { assert.ok(Number.isFinite(v), `a level or a pitch that isn't a number: ${v}`); }
 const node = (o = {}) => ({ connect() {}, disconnect() {}, gain: param(), frequency: param(), Q: param(), pan: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), ...o });
 const source = () => { /** @type {any} */ const s = node({ start(at = now, _o = 0, d = Infinity) { s.p = { at, end: s.loop ? Infinity : at + d }; if (!s.loop) played.push(s.p); }, stop(at = now) { if (s.p) s.p.end = at; } }); return s; };

@@ -3,6 +3,7 @@
 import { factsRow } from './facts.js';
 import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
+import { raceDiv } from '../data/courses.js';
 import { heroHtml, goHtml, continueButtons, weatherText, raceTitle } from './results.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
@@ -90,7 +91,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   bandPage(app, {
     style: 'display:grid;gap:34px',
     title: esc(raceTitle(race)),
-    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
+    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${raceDiv(race.div)} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
     body: `${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
       <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3><p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>${tableHtml(cols, rows, 'res')}</div>
