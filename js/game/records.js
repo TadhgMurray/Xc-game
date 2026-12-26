@@ -304,6 +304,8 @@ const REAL_ROWS = [
   ['monu', 'hsG', 5000, 1067.1, 'Vivian Jack (The Classical Academy)', 'Class 4A Region 5 winning time, 2026'],
   ['ggp', 'proM', 10000, 1746, 'Garrett Heath (Brooks Beasts)', 'USATF Club Championships winning time, 2015'],
   ['ggp', 'proW', 6000, 1191, 'Amy Van Alstine (Northern Arizona Elite)', 'USATF Club Championships winning time, 2015'],
+  ['barge', 'hsB', 6000, 1148, 'Caleb Wagener', 'NZ Secondary Schools champion, 2025'],
+  ['barge', 'hsG', 4000, 874, 'Siena Mackley', 'NZ Secondary Schools champion, 2025'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
