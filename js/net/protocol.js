@@ -589,7 +589,7 @@ export function decodeInput(m) {
   const b = int(m.b, 0, 31), effort = typeof m.e === 'number' && m.e >= 0 ? num(m.e, 700, 1400, 1000) / 1000 : null;
   return {
     rid: /** @type {number} */ (m.rid), effort, surge: !!(b & 1), follow: !!(b & 2), auto: !!(b & 4),
-    touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1, fill: m.rs === 2,
+    touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1, ...(m.rs === 2 ? { fill: true } : {}),
     steerAssist: m.sm !== 1, ...(m.ak ? { ask: int(m.ak, 0, 255) } : {}),
   };
 }
