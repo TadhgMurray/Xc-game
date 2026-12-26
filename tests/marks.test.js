@@ -117,6 +117,18 @@ test('who is who in an online lobby: only you can sit in your seat, with your ow
     assert.deepEqual(await who(), { p1: a.body.no, p2: b.body.no }); assert.deepEqual(await who('WXYZ'), {}); // (another room says nothing)
   } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
+test('a route measured again starts a board of its own: the times of the old one stand apart', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-route-')), now = boardKey('zimmer', 'colM', 10000), was = now.replace(routeOf('zimmer', 10000), 'other1');
+  assert.ok(now !== was && okKey(was) && routeOf('zimmer', 10000) !== routeOf('zimmer', 8000));
+  fs.mkdirSync(path.join(dir, 'marks', 'boards'), { recursive: true });
+  const row = (id, t) => ({ id, n: id, rn: 'A B', r: 900, t, d: '2026-12-20', e: 1 });
+  for (const [f, key, rows] of [['a', was, [row('d0000000000000001', 1700)]], ['b', now, [row('d0000000000000002', 1750)]]]) fs.writeFileSync(path.join(dir, 'marks', 'boards', `${f}.json`), JSON.stringify({ key, rows }));
+  const S = await server(dir);
+  try {
+    const body = await S.board(now);
+    assert.deepEqual([body.rows.map((r) => r.t), body.of, body.old.map((l) => l.map((r) => r.t))], [[1750], 1, [[1700]]]);
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
 test('boards and names', () => {
   const k = boardKey('vcp', 'hsB', 5000);
   assert.ok(okKey(k)); assert.ok(okKey('t|i|colW|1609')); assert.ok(okKey('d|20813'));
