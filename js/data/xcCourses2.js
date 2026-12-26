@@ -17994,8 +17994,9 @@ export const XC_COURSES_2 = [
     // the 8K of the North Coast Athletic Conference meets, from the college's own course map, a line drawn on an aerial photo. It was fitted
     // to the NAIP photo (median 2.6 m, 90% within 3.7). On the way to the river the line is moved up to 10 m, onto the track that shows in
     // the laser scan. As traced it is 7939 m, stretched 0.8% to the official 8000. The three loops share one line; the map draws them side by side.
-    // Under the trees by the river and in the college woods the line is only as good as the map, about 10 m
-    lap: 8067, dist: { proM: 8000, proW: 6000, colM: 8000, colW: 6000, hs: 5000 }, rough: 1.05, mud: 0.3, temp: 9, weather: 'overcast',
+    // Under the trees by the river and in the college woods the line is only as good as the map, about 10 m. High school races are
+    // 5.3 km: a 5K would start on the riverbank, with no room for a wide line
+    lap: 8067, dist: { proM: 8000, proW: 6000, colM: 8000, colW: 6000, hs: 5300 }, rough: 1.05, mud: 0.3, temp: 9, weather: 'overcast',
     elev: [[0, 286.6], [20, 286.5], [40, 286.4], [60, 286.5], [80, 286.6], [100, 286.6], [120, 286.5], [140, 286.5], [160, 286.4], [180, 286.4],
       [200, 286.2], [220, 286.0], [240, 285.9], [260, 285.8], [280, 285.8], [300, 285.8], [320, 285.8], [340, 285.8], [360, 285.7], [380, 285.8],
       [400, 285.8], [420, 285.7], [440, 285.4], [460, 284.7], [480, 284.6], [500, 284.7], [520, 284.8], [540, 284.8], [560, 284.8], [580, 284.9],
