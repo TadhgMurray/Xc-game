@@ -180,7 +180,7 @@ test('coach: a workout only says slower when the runner really is', () => {
   let read = 0, down = 0;
   for (let seed = 1; seed <= 8; seed++) {
     const d = dyn(seed), was = new Map();
-    for (let w = 0; w < 14 && d.phase === 'season'; w++) {
+    for (let w = 0; w < 30; w++) {
       M.advanceWeek(d);
       for (const g of Object.values(d.tw?.groups ?? {})) for (const r of g?.rows ?? []) {
         const a = M.byId(d, r.id);
