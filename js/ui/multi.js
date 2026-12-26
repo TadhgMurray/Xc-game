@@ -23,6 +23,7 @@ import { splitScreen } from './splitScreen.js';
 import { cutShort, cutPress } from './cutHud.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
+import { gamepads } from './screenFit.js';
 
 export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP_MS, BG_MS } from './multiNet.js';
 
@@ -41,9 +42,6 @@ export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP
  *   held: Map<string, number>, ctl: Controls[], pads: Pad[], ptrs: Map<number, Ptr> }} Local
  */
 
-export function gamepads() {
-  try { return [...navigator.getGamepads()].filter((p) => p && p.connected !== false); } catch { return []; }
-}
 const touchDevice = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 
 // --- what a player needs to see, shared by every console -----------------------------------
