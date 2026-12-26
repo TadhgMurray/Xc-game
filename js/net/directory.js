@@ -7,6 +7,7 @@
 // are still escaped wherever they are shown. A listing that stops being refreshed is dropped.
 
 import { PROTO, MAX_ONLINE, cleanCode, cleanName, cleanSetup, okPid, isMsg } from './protocol.js';
+import { DEF_SPEED } from './pace.js';
 
 /** @typedef {import('./transport.js').Chan} Chan */
 /** @typedef {NonNullable<ReturnType<typeof cleanListing>>} Listing */
@@ -21,12 +22,12 @@ export const LIST_MS = 4000, STALE_MS = 15000;
 export function cleanListing(x, ok) {
   if (!isMsg(x) || x.v !== PROTO || !okPid(x.pid)) return null;
   const code = cleanCode(x.code), ph = x.ph === 'lobby' || x.ph === 'race' || x.ph === 'done' ? x.ph : null;
-  const setup = cleanSetup({ kind: x.kind, place: x.place, div: x.div, ev: x.ev, field: x.field, weather: 'live', seed: 1 }, ok);
+  const setup = cleanSetup({ kind: x.kind, place: x.place, div: x.div, ev: x.ev, field: x.field, speed: x.sp, weather: 'live', seed: 1 }, ok);
   if (!code || !setup || !ph) return null;
   const n = typeof x.n === 'number' && Number.isInteger(x.n) ? Math.max(1, Math.min(MAX_ONLINE, x.n)) : 1;
   const { kind, place, div, ev, field } = setup;
   return {
-    pid: x.pid, code, nm: cleanName(x.nm, ''), host: cleanName(x.host), kind, place, div, ev, field, n, max: MAX_ONLINE, ph,
+    pid: x.pid, code, nm: cleanName(x.nm, ''), host: cleanName(x.host), kind, place, div, ev, field, n, max: MAX_ONLINE, ph, speed: setup.speed ?? DEF_SPEED,
     s: typeof x.s === 'number' && Number.isInteger(x.s) ? x.s : 0,
   };
 }
