@@ -37,6 +37,8 @@ const NATIONAL = {
 };
 /** @type {Record<string, string>} */
 const NATIONAL_AT = { tnats: 'nats', inbni: 'nats', tarcadia: 'arcadia' };
+// (a state's league meet and rounds have its code too: only these are its State)
+const STATE_KEYS = ['tstate', 'istate'];
 
 /** Where `t` is in a falling line of times, as its level. @param {number[]} at @param {number[]} T @param {number} t */
 function levelIn(at, T, t) {
@@ -94,7 +96,7 @@ function xcLevels(state, div, cls) {
 export function realFront({ key, st: state, cls }, div, meters) {
   const e = near(meters), nat = NATIONAL_AT[key ?? ''];
   if (nat) return over(levels(div, e, ...NATIONAL[nat][div][e]), meters);
-  const m = state ? marksOf(state, div, e, cls) : null;
+  const m = state && STATE_KEYS.includes(key ?? '') ? marksOf(state, div, e, cls) : null;
   if (!state || !m) return null;
   const L = levels(div, e, m[0], m[1] ?? null), own = cls == null ? null : STATE_MARKS[state][cls]?.[div];
   if (own?.xc && !own[e]) {
@@ -115,7 +117,7 @@ export function realFront({ key, st: state, cls }, div, meters) {
 export function stateField(state, { div, ev, cls }) {
   if (!state) return null;
   if (ev != null) {
-    const e = near(ev), L = realFront({ st: state, cls }, div, ev), k = (ev / e) ** 1.07;
+    const e = near(ev), L = realFront({ key: 'tstate', st: state, cls }, div, ev), k = (ev / e) ** 1.07;
     return L && { win: timeFor(div, e, L.win) * k, eighth: timeFor(div, e, L.eighth - (e === 800 ? 4 : 0)) * k, lvl: 9, wide: 1 };
   }
   const L = xcLevels(state, div, cls), m = marksOf(state, div, 'xc', cls);

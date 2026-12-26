@@ -15,7 +15,7 @@ const mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 function run(div, ev, meet) {
   const home = { id: 'zz', name: 'zz', short: 'zz', colors: ['#000', '#fff'] }, won = [], eighth = [];
   for (let s = 1; s <= 7; s++) {
-    const f = T.trackEntrants(new RNG(s * 31), { tier: 'hs', sex: div === 'hsB' ? 'M' : 'F', meet: { n: 14, teams: 11, lvl: 9, depth: 3, ...meet }, ev, include: [], myTeam: home, region: 'South' });
+    const f = T.trackEntrants(new RNG(s * 31), { tier: 'hs', sex: div === 'hsB' ? 'M' : 'F', meet: { key: 'tstate', n: 14, teams: 11, lvl: 9, depth: 3, ...meet }, ev, include: [], myTeam: home, region: 'South' });
     const r = new Race({ course: courseById('drake'), divKey: div, distance: ev, entrants: f.entrants, teams: f.teams, scoring: { scorers: 5, max: 7 }, seed: s, raceDay: true, weather: false });
     r.simulateToEnd(0.2);
     const t = r.results().map((x) => x.r.time);
@@ -51,11 +51,12 @@ test('State: no state, or one with no results, is told so and races the usual fi
   assert.equal(stateField(null, { div: 'hsB', ev: 1600 }), null);
   assert.equal(stateField('ZZ', { div: 'hsB', ev: null }), null);
   assert.equal(realFront({ key: 'tstate' }, 'hsB', 1600), null);
+  assert.equal(realFront({ key: 'tconf', st: 'TX' }, 'hsB', 1600), null, 'its league meet is not its State');
   assert.equal(realFront({ key: 'tstate', st: 'constructor' }, 'hsB', 1600), null);
   assert.deepEqual(run('hsB', 1600, { st: 'ZZ' }), run('hsB', 1600, {}));
 });
 
 test('State: California\'s divisions run one 1600, and a slower division is behind on the track as it is over the country', () => {
-  const at = (cls) => realFront({ st: 'CA', cls }, 'hsB', 1600), all = at('MOC');
+  const at = (cls) => realFront({ key: 'tstate', st: 'CA', cls }, 'hsB', 1600), all = at('MOC');
   for (const cls of Object.keys(STATE_MARKS.CA)) assert.ok(at(cls).win <= all.win && at(cls).win > all.win - 12, cls);
 });
