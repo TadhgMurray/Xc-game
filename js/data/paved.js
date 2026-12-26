@@ -185,6 +185,8 @@ export const PAVED = {
     { surf: 'road', over: true, way: [[340.5, -1220.2, 7], [400, -1219.8, 7], [480, -1220, 7], [560, -1220.6, 7], [620, -1221.4, 7], [650, -1221.2, 7], [663, -1219.4, 7]] },
     { surf: 'road', over: true, way: [[618.3, -828.9, 7], [615.1, -816.7, 7], [614.3, -799.9, 7], [613.9, -793.5, 7]] },
   ] },
+  // the open grass down to the dam
+  wingate: { bare: [[1123, 1185], [4130, 4192], [7136, 7198]] },
   // Walnut Avenue and Sigourney Street, along the park's edge
   franklin: { ground: [
     { surf: 'road', over: true, way: [[374.2, -470.8, 7.4], [386.8, -464.7, 7.4], [400.6, -455.9, 7.4]] },
