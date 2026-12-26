@@ -144,7 +144,7 @@ export function raceDayLayout(g) {
 }
 
 /** what's baked for a course and style is kept under @param {View['sc']} sc */
-const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+export const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
 /** the ground's tiles for it made ahead, one a step, each put on the picture's own canvas as a pattern once, unseen: a tile
  * is only painted when first used, and the lot at once was a sixth of a second on a slow phone
  * @param {View['sc']} sc @returns {Generator<unknown, void>} */
