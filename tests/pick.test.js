@@ -34,10 +34,10 @@ test('good races move you up, bad ones down, and one race says nothing yet', () 
 });
 test('the page says why, in or out, with the coach\'s list', () => {
   const up = ran(make(9), [1, 4, 2]), n = K.mySpot(up);
-  assert.match(line(up), new RegExp(`You&#39;re in, #${n} of 7\\. Your last three races moved you up from #9: 1st, 4th and 2nd on the team\\.|You're in, #${n} of 7\\. Your last three races moved you up from #9: 1st, 4th and 2nd on the team\\.`));
+  assert.match(line(up), new RegExp(`You&#39;re in, #${n} of 7\\. Rating and form alone would have you #9\\. Your last three races moved you up: 1st, 4th and 2nd on the team\\.|You're in, #${n} of 7\\. Rating and form alone would have you #9\\. Your last three races moved you up: 1st, 4th and 2nd on the team\\.`));
   assert.match(line(up), /<td>You<\/td><td>\d+<\/td><td>1st, 4th, 2nd<\/td>/);
   const down = ran(make(5), [8, 8]), five = K.depthChart(make(5)).find((x) => x.me).rank;
-  assert.match(line(down), new RegExp(`Your last two races moved you down from #${five}: 8th and 8th on the team`));
+  assert.match(line(down), new RegExp(`Rating and form alone would have you #${five}\\. Your last two races moved you down: 8th and 8th on the team`));
   assert.match(line(make(12)), /re out: #12, and seven run\.<\/p>$/, 'nothing about races before there are any');
   const tried = make(9), seven = K.depthChart(tried).slice(0, 7).map((x) => x.ath.id); ran(tried, [1, 4, 2]); tried.trial = { s: tried.season, how: 'sim', seven };
   assert.equal(K.squadFor(tried, conf(tried)).runs, false); assert.match(line(tried), /The time trial settled it\.<\/p>$/);

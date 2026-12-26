@@ -543,7 +543,7 @@ function weekNote(d, meet) {
   return `${rideOf(d) ? to('#bus', 'A word on the bus') : ''}${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
 }
 /** the seven's freshness, on average @param {Dynasty} d */
-const readyText = (d) => { const s = sevenOf(d), v = s.length ? s.reduce((n, a) => n + freshness(a), 0) / s.length : 0; return `Readiness ${(v >= 0 ? '+' : '') + (v * 100).toFixed(1)}%`; };
+const readyText = (d) => { const s = sevenOf(d), v = s.length ? s.reduce((n, a) => n + freshness(a), 0) / s.length : 0; return `Readiness ${v > -0.0005 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`; };
 /** Who races: open beside the week on a computer and in a race week, a row on a phone else. @param {Dynasty} d @param {boolean} raceWeek */
 function sevenPanel(d, raceWeek) {
   if (TM.inTrack(d)) return '';

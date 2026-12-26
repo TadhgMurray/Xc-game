@@ -37,6 +37,9 @@ export function syncLeagues({ force = false } = {}) {
       for (const L of s.list) {
         if (L.uid && L.uid !== me.uid) continue; // joined from another account
         try {
+          // (read first: what another device of theirs has put there stays)
+          const got = LG.cleanLeague(await getLeague(L.code), L.code);
+          L.results = LG.mergeResults(L.results, got.results[me.uid] ?? []);
           // (no runner yet: the table can still be read, so a failed write mustn't stop the read)
           await putLeague(L.code, { entry: entry ?? undefined, results: L.results, name: L.name }).catch((e) => console.warn('league write', L.code, e));
           L.cache = LG.cleanLeague(await getLeague(L.code), L.code);

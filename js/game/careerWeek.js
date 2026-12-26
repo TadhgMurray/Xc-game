@@ -275,7 +275,7 @@ function bodyWeek(c, inputs, rng, report) {
   if (site == null) { settle(c, report); checkFlare(c, report); return; }
   const re = fragile?.site === site;
   const sev = clamp((b.load[site] - 3) / 2.5, 0, 1) + (re ? 0.2 : 0);
-  const type = B.injuryType(a, site, rng), cause = re ? 'early' : B.topCauses(a, site, 1)[0] ?? null;
+  const type = B.injuryType(a, site, rng), cause = re && fragile?.early ? 'early' : B.topCauses(a, site, 1)[0] ?? null;
   const inj = injure(c, type, rng, { site, sev, cause, re });
   report.injured = inj.total; report.injury = inj;
   report.body.push({
@@ -298,7 +298,7 @@ function rehab(c, report) {
   inj.plans = { ...inj.plans, [plan]: (inj.plans?.[plan] ?? 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
-  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed.`, k: 'good' }); }
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `Your ${B.injuryName(inj.type)} healed.`, k: 'good' }); }
   else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
 }
 
@@ -366,7 +366,7 @@ export function endInjury(c, { quiet = false, early = 0 } = {}) {
   // the rehab included a return to running: the comeback isn't judged as a jump from zero
   const floor = Math.round(c.plan.miles * 0.75);
   a.miHist = a.miHist.map((x) => Math.max(x, floor));
-  if (isSite(inj.site)) comeback(b, inj.site, early);
+  if (isSite(inj.site)) { b.side[inj.site] = inj.side ?? b.side[inj.site] ?? 'left'; comeback(b, inj.site, early); }
   const label = B.injuryName(inj.type);
   if (early) note(c, `Back ${wks(early)} early from ${label}.`, 'bad');
   else note(c, `Back running after ${label}.`, 'good');
@@ -551,7 +551,7 @@ export function hurtPenalty(c) {
   if (bk && sinceBack(c, bk) <= 2) {
     pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
     const L = B.injuryName(bk.type);
-    why.push(bk.early ? `${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
+    why.push(bk.early ? `the ${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
   }
   pen = Math.min(0.015, pen);
   return pen > 0 ? { pen: +pen.toFixed(4), why } : null;

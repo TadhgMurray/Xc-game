@@ -86,7 +86,9 @@ function leadLine(c, signing, opts) {
   if (committed && (signing || c.year >= 4)) return `Committed to ${stop(committed.name)}`;
   if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
-  return c.year < 4 ? 'Coaches are watching.' : 'Make your visits, then commit.';
+  if (c.year < 4) return 'Coaches are watching.';
+  if (r.visitsLeft > 0) return 'Make your visits, then commit.';
+  return Object.keys(r.offers).length ? 'Your visits are done, so commit when you\'re ready.' : 'Your visits are done, but offers can still come if you race well.';
 }
 
 /** @type {Record<string, string>} */
