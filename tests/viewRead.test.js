@@ -138,6 +138,52 @@ test('the worker draws a race without being asked to, and has nothing to say aga
   });
 });
 
+test('one worker has the view before its race, in it, and for the next over that land; another course\'s is begun on it too', { skip: !chromium && 'no browser here', timeout: 200000 }, async () => {
+  await onPage('', async (pg) => {
+    /** @type {string[]} */ const said = [];
+    pg.on('console', (/** @type {any} */ m) => { if (/view worker|view not begun/.test(m.text())) said.push(m.text()); });
+    await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
+    await pg.reload();
+    await pg.evaluate(`globalThis.setUp = ${setUp}`);
+    const up = () => pg.workers().filter((/** @type {any} */ w) => /viewWorker/.test(w.url())).length;
+    const r = await pg.evaluate(async () => {
+      const { race, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp({ course: 'shelby' });
+      const [{ viewHand, FarView }, { sameRace }, { Race }] = await Promise.all(['/js/ui/viewHand.js', '/js/game/ghost.js', '/js/sim/race.js'].map((p) => import(/** @type {any} */ (p))));
+      const /** @type {any} */ out = {}, till = async (/** @type {() => boolean} */ f) => { for (let i = 0; i < 9000 && !f(); i++) await nap(); return f(); };
+      const drawn = async (/** @type {any} */ of, /** @type {any} */ far) => {
+        const s = new Scene(cv); s.view = 'chase'; s.setRace(of);
+        const h = viewHand(s, true, far);
+        await till(() => h.gone || h.ready());
+        h.draw(1 / 60); await h.settled();
+        return h;
+      };
+      const far = new FarView(sameRace(race), { W: 800, H: 450, bar: 40, early: true });
+      out.early = await till(() => far.warm || far.gone); out.like = far.looksLike(race);
+      far.swapRace(race);
+      let h = await drawn(race, far);
+      out.first = h.n > 0 && h.shown && h.w === far.w;
+      const kept = h.leave(); out.kept = kept === far && !far.cv.isConnected;
+      far.rest();
+      // (another field: the same land, though it looks otherwise)
+      const c = race.cfg, ids = Object.keys(c.teams).slice(0, 5), next = new Race({ ...c, seed: 77, teams: Object.fromEntries(ids.map((k) => [k, c.teams[k]])), entrants: c.entrants.filter((/** @type {any} */ e) => ids.includes(e.teamId)), playerIds: [] });
+      out.land = far.sameLand(next) && !far.looksLike(next);
+      far.again(next); h = await drawn(next, far);
+      out.again = h.n > 0 && !h.gone;
+      const w = far.w; h.leave()?.giveBack();
+      const other = new FarView(sameRace(race), { W: 800, H: 450 });
+      out.same = other.w === w && far.gone; out.other = await till(() => other.warm || other.gone) && !other.gone;
+      other.giveBack();
+      return out;
+    });
+    assert.deepEqual(said, []);
+    for (const k of ['early', 'like', 'first', 'kept', 'land', 'again', 'same', 'other']) assert.ok(r[k], `${k}: ${JSON.stringify(r)}`);
+    // (given back with nothing to come: it goes)
+    assert.equal(up(), 1);
+    for (let i = 0; i < 90 && up(); i++) await pg.waitForTimeout(100);
+    assert.equal(up(), 0);
+  });
+});
+
 test('a replay opened over the results lets the next race\'s worker go, and closed, has it begun again', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
   await onPage('', async (pg) => {
     await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });

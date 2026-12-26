@@ -27,7 +27,8 @@ import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
-import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
+import { groundKey, keptGround } from './groundStore.js';
+import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
@@ -35,12 +36,12 @@ import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
-import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
+import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
-import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
+import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { takePlanted, takePlanting } from './planted.js';
 import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
@@ -721,9 +722,10 @@ export class ChaseView {
   }
   /**
    * The pairs of lap meters on different stretches that run over each other (a crossing, a start on the finish
-   * straight), with how much (1 at the same spot): p, q, weight in threes. @returns {number[]}
+   * straight), with how much (1 at the same spot): p, q, weight in threes; some hundred meters at a time.
+   * @returns {Generator<void, number[]>}
    */
-  sharedGround() {
+  *sharedGround() {
     const { X, Y, hwL, lap } = this, open = !!this.openEnd(), CELL = 12, grid = new Map(), out = [];
     const key = (/** @type {number} */ a, /** @type {number} */ b) => a * 100003 + b;
     for (let p = 0; p < lap; p++) {
@@ -733,6 +735,7 @@ export class ChaseView {
     /** the cells around the last meter's, those with any of the course in them (a dozen meters in a row share them) @type {number[][]} */
     let near = [], was = NaN;
     for (let p = 0; p < lap; p++) {
+      if (p && !(p % 256)) yield;
       const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [], at = key(cx, cy);
       if (at !== was) {
         was = at; near = [];
@@ -787,6 +790,7 @@ export class ChaseView {
     };
     const T = new Float64Array(lap);
     for (let p = 0; p < lap; p++) {
+      if (p && !(p % 512)) yield;
       const L = Math.hypot(TX[p], TY[p]) || 1;
       T[p] = elevRaw(p) * EX;
       across({ x: X[p], y: Y[p], tx: TX[p] / L, ty: TY[p] / L, k: K[p] }, T[p], hwL[p], 1, p);
@@ -801,36 +805,42 @@ export class ChaseView {
     }
     const dem = demOf(this.sc.course.id, this.placed), base = dem ? (/** @type {number} */ x, /** @type {number} */ y) => dem(x, y) : null;
     const P = Float64Array.from(pts);
-    // where stretches lie on the same ground (a crossing, legs side by side) their profiles disagree, by as much as
-    // 15 m; fitted as they are, the ground went between them with a sharp bend in each (a crease across the
-    // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
-    // the rest of the course keeps its own heights.
+    /** @returns {Generator<unknown, import('./ground.js').Ground>} */
+    const solve = function* (/** @type {ChaseView} */ v) {
+      // where stretches lie on the same ground (a crossing, legs side by side) their profiles disagree, by as much as
+      // 15 m; fitted as they are, the ground went between them with a sharp bend in each (a crease across the
+      // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
+      // the rest of the course keeps its own heights.
+      yield;
+      const pairs = yield* v.sharedGround();
+      yield;
+      if (pairs.length) {
+        // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
+        let most = 0;
+        for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
+        const c = /** @type {Float64Array} */ (yield* wait(job('agree', [T, pairs, open, clamp(20 + most * 8, 40, 160)]))); // (on the worker)
+        for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
+      }
+      yield;
+      // with the land measured from the air, the ground reaches its edge (up to 600 m past the course): the hills, roads
+      // and houses around the course stand on the land as it is, not on the course's ground carried on flat
+      const Lm = lidarOf(v.sc.course.id);
+      let pad = 120;
+      if (Lm && base) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let k = 0; k < P.length; k += 4) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
+        const lx0 = Lm.x0 + 8, lx1 = Lm.x0 + Lm.nx * Lm.step - 8, ly0 = Lm.y0 + 8, ly1 = Lm.y0 + Lm.ny * Lm.step - 8;
+        pad = clamp(Math.max(x0 - lx0, lx1 - x1, y0 - ly0, ly1 - y1), 120, 600);
+      }
+      // (solved on the worker, the base's heights it needs worked out here first: buildPool.js)
+      return yield* fitGroundSteps(P, { base, pad, *solve(pts, o) {
+        const at = yield* groundBase(pts, o);
+        return yield* wait(job('solveGround', [pts, { C: o.C, pad: o.pad, bend: o.bend ?? GROUND_BEND, stretch: o.stretch ?? GROUND_STRETCH, at }]));
+      } });
+    };
     yield;
-    const pairs = this.sharedGround();
-    yield;
-    if (pairs.length) {
-      // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
-      let most = 0;
-      for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
-      const c = /** @type {Float64Array} */ (yield* wait(job('agree', [T, pairs, open, clamp(20 + most * 8, 40, 160)]))); // (on the worker)
-      for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
-    }
-    yield;
-    // with the land measured from the air, the ground reaches its edge (up to 600 m past the course): the hills, roads
-    // and houses around the course stand on the land as it is, not on the course's ground carried on flat
-    const Lm = lidarOf(this.sc.course.id);
-    let pad = 120;
-    if (Lm && base) {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let k = 0; k < P.length; k += 4) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); y0 = Math.min(y0, P[k + 1]); y1 = Math.max(y1, P[k + 1]); }
-      const lx0 = Lm.x0 + 8, lx1 = Lm.x0 + Lm.nx * Lm.step - 8, ly0 = Lm.y0 + 8, ly1 = Lm.y0 + Lm.ny * Lm.step - 8;
-      pad = clamp(Math.max(x0 - lx0, lx1 - x1, y0 - ly0, ly1 - y1), 120, 600);
-    }
-    // (solved on the worker, the base's heights it needs worked out here first: buildPool.js)
-    const G = yield* fitGroundSteps(P, { base, pad, *solve(pts, o) {
-      const at = yield* groundBase(pts, o);
-      return yield* wait(job('solveGround', [pts, { C: o.C, pad: o.pad, bend: o.bend ?? GROUND_BEND, stretch: o.stretch ?? GROUND_STRETCH, at }]));
-    } });
+    // (solved once: kept in the browser for the next race over it)
+    const G = yield* keptGround(groundKey(this.sc.course.id, this.placed, open, [P, hwL, X, Y], [this.buildGroundSteps, this.sharedGround]), () => solve(this));
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
@@ -919,36 +929,54 @@ export class ChaseView {
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
-  warmUp() {
+  warmUp(cap = 24) {
     const sc = this.sc;
     if (!this.ready && lidarPending(sc.course.id)) { waitOff(); return false; } // (its land and trees still loading)
     if (!this.ready) { // build in slices so warm-up completes fast without starving input or rendering
       // (none more this call once it waits on the worker: buildPool.js)
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
-      while (performance.now() - t0 < 16) {
+      while (performance.now() - t0 < Math.min(cap, 16)) {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
-        if (r.value === WAIT) { this.warmScn(t0, 40); break; } // (nothing else to do this frame: most of it)
+        if (r.value === WAIT) { if (this.scn && !this.warmScn(t0, Math.min(cap, 16))) goOn(); break; } // (and on with them till they are made)
       }
       return false;
     }
-    if (this.scn && !this.warmScn(performance.now(), 24)) return false;
+    if (sc.landOnly) return !this.scn || this.warmScn(performance.now(), cap); // (no more than this yet: nothing on the GPU: aheadView.js)
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
-      this.glWarm = this.glOn(true)?.more(20) ?? true;
+      const t0 = performance.now();
+      this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
       if (this.glWarm) restWorkers();
+      // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
+      else if (this.scn && waitedSince(t0) && !this.warmScn(t0, Math.min(cap, 16))) goOn();
       return false;
     }
+    if (this.scn && !this.warmScn(performance.now(), cap)) return false;
     // then its first picture drawn unseen, and waited for while the GPU makes it (preDraw): the first frame waited as
     // long on the GPU, the page frozen; this way the 3, 2, 1 goes on meanwhile. (Not waited for where there's no worker,
     // a film: nothing is waited for there)
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
     // (and meanwhile all that stands in it made ready, a few milliseconds a call)
-    if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now()); return false; }
+    if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now(), Math.min(cap, 16)); return false; }
     if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
     waitOff();
     return false;
+  }
+  /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
+  forRunners() { this.rehearsed = false; this._rh = undefined; }
+  /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
+   * @param {boolean} teams its teams others @param {boolean} water more or less water lying on it, or none */
+  again(teams, water) {
+    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.snapped = false;
+    this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
+    this.seen = new WeakMap(); this._runI = new WeakMap();
+    this._laid = undefined; this._kmLate = undefined;
+    if (teams) { this.scn?.newTeams(); newTents(this, landOf(this)); }
+    this.glv?.again(water, teams);
+    if (teams || water) { this.glWarm = undefined; this.glPre = undefined; }
+    this.forRunners();
   }
   /** the 3D ground drawn once as the first frame will see it, not shown (GroundGL.preDraw): the camera's state as it was
    * after, so the first frame is just as it would have been */
@@ -977,7 +1005,7 @@ export class ChaseView {
    * second after it the field stood there in plain drawings, a sprite or two made a frame.)
    * @param {number} t0
    */
-  rehearse(t0) {
+  rehearse(t0, ms = 16) {
     const gl = this.glv, sc = this.sc;
     // (only a race yet to start, in this view: one under way has moved on before it is seen)
     if (!gl || gl.lost || gl.softGL || !sc.pp || sc.view !== 'chase' || sc.race.t !== 0) return true;
@@ -985,7 +1013,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._rh ??= this.rehearseSteps(gl));
-      while (!(done = !!g.next().done) && performance.now() - t0 < 16);
+      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
     });
     if (done) this._rh = undefined;
     return done || !this._rh;
@@ -1031,6 +1059,7 @@ export class ChaseView {
       const tr = sc.track, bridges = featuresOf(tr, 'bridge');
       for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, bridges); if (!(n % 50)) yield; }
     }
+    if (sc.course.id === 'mtsac') { worldFences(this); yield; }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
@@ -1052,7 +1081,7 @@ export class ChaseView {
     const sc = this.sc, scn = this.scn, Hv = sc.H - sc.insetBottom, size = `${sc.W}:${Hv}`;
     if (!scn) return true;
     const last = /** @type {string | undefined} */ (this.warmFor);
-    if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; }
+    if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; if (last) this.forRunners(); }
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
     while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);

@@ -13,6 +13,8 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {Scene} */ let scene;
 /** @type {Scene['race']} */ let race;
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
+/** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
+/** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
 /** the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
 const inDepth = () => { const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
@@ -23,13 +25,29 @@ const sized = (cv, W, H) => {
 
 /** pictures the page is making small @type {Map<string, (im: ImageBitmap | null) => void>} */ const asked = new Map();
 
-/** @type {Record<string, (m: any) => unknown>} */
+/** made ready, all of it or as far as it is wanted yet: the page is told, with the number it asked with @param {number} n */
+async function ready(n) {
+  const [, , , { WarmPump }, , , , { lookedAt }] = await code;
+  pump?.off();
+  const p = (pump = new WarmPump()), step = () => (early ? lookedAt(scene.course.id, () => scene.warmUp()) : scene.warmUp());
+  // (looked at now and then as well: what waits on the GPU has no answer to wake it)
+  const go = () => {
+    if (p !== pump) return;
+    if (!p.on(step) || !p.done) { setTimeout(go, 16); return; }
+    if (!scene.landOnly) inDepth();
+    post({ k: 'warm', n, shape: localStorage.getItem('harrier.shape') });
+  };
+  go();
+}
+const settle = (/** @type {Record<string, string | null>} */ kept) => { for (const [k, v] of Object.entries(kept)) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
+
+/** what the page asks, one after another (some wait for code) @type {Record<string, (m: any) => unknown>} */
 const DO = {
   /** the drawing's code and fonts, whether for a race or for one to come @param {{ page: import('./render/standIn.js').PageFacts }} m */
   open(m) {
     standIn(m.page, (url) => new Promise((r) => { asked.set(url, r); post({ k: 'shrink', url }); }));
     code = Promise.all([import('./render/scene.js'), import('./render/viewPack.js'), import('./render/viewOpts.js'), import('./ui/warmPump.js'),
-      import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page)]);
+      import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page), import('./render/bakeCache.js'), import('./render/buildPool.js'), import('./render/planted.js')]);
   },
   /** a race to come: its ground and its pictures begun, as the page does for one it draws itself (ahead.js)
    * @param {{ course: any, D: number, n: number }} m */
@@ -38,24 +56,54 @@ const DO = {
     if (scene) return;
     loadLidar(course.id); preloadChase(); aheadOf(course, D, n);
   },
-  /** @param {{ kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement, W: number, H: number, q: Picture }} m */
+  /** what any race over a course needs @param {{ id: string }} m */
+  async load({ id }) {
+    const [{ preloadChase }, , , , , { loadLidar }, , , { warmWorkers }] = await code;
+    loadLidar(id); preloadChase(); warmWorkers();
+  },
+  /** @param {{ n: number, bar: number, early: boolean, land: boolean, kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement, W: number, H: number, q: Picture }} m */
   async start(m) {
-    const [{ Scene }, pk, { VIEW }, { WarmPump }, { stopAhead }] = await code;
+    const [{ Scene }, pk, { VIEW }, , { stopAhead }, , , { dropBaked, lookedAt }] = await code;
     P = pk; look = VIEW;
-    stopAhead();
-    for (const [k, v] of Object.entries(m.kept)) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    stopAhead(); settle(m.kept);
+    early = m.early; bar = m.bar || bar;
+    if (early) dropBaked(m.q.course.id);
     Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
     sized(m.cv, m.W, m.H);
     // (it makes the other view's pieces before the gun as the page would: their colors are kept from the palette, and the ground shows it)
     scene = new Scene(m.cv, { hardClip: true });
     scene.view = 'chase';
-    scene.insetBottom = bar;
+    scene.insetBottom = bar; scene.landOnly = m.land;
     race = P.raceFrom(m.q);
-    scene.setRace(race);
-    const pump = new WarmPump();
-    // (looked at now and then as well: what waits on the GPU has no answer to wake it)
-    const go = () => { if (!pump.on(() => scene.warmUp()) || !pump.done) { setTimeout(go, 16); return; } inDepth(); post({ k: 'warm', shape: localStorage.getItem('harrier.shape') }); };
-    go();
+    if (early) lookedAt(race.course.id, () => scene.setRace(race)); else scene.setRace(race);
+    await ready(m.n);
+  },
+  /** another race in its place, over the land the last was: the same to look at, or (again) the next after that one is over
+   * @param {{ n: number, again: boolean, kept: Record<string, string | null>, q: Picture }} m */
+  race(m) {
+    settle(m.kept);
+    race = P.raceFrom({ ...m.q, course: race.course, plan: race.plan });
+    if (m.again) scene.again(race); else scene.swapRace(race);
+    return ready(m.n);
+  },
+  /** its race is on @param {{ n: number, W: number, H: number, dpr: number }} m */
+  async on(m) {
+    const [, , , , { stopAhead }, , , { raced }] = await code;
+    stopAhead(); early = false; scene.landOnly = false; raced(race.course.id);
+    if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
+    return ready(m.n);
+  },
+  /** its race is over */
+  rest() {
+    if (!scene.canRest()) throw new Error('nothing to keep');
+    pump?.off(); pump = null; scene.rest();
+  },
+  /** let go of, another to be begun */
+  async drop() {
+    const [, , , , { stopAhead }, , , { dropBaked }, { cutWork, dropEarly }, { dropPlanted }] = await code;
+    pump?.off(); pump = null;
+    scene?.dispose(); cutWork(); stopAhead(); dropEarly(); dropPlanted(); dropBaked('');
+    /** @type {any} */ (scene) = null; bar = 0;
   },
   /** the bar below the picture, before the first (each picture says it after that: viewPack.js) @param {{ b: number }} m */
   bar(m) { bar = m.b; if (scene) scene.insetBottom = bar; },
@@ -76,6 +124,11 @@ const DO = {
     try { inDepth(); scene.frame(A[1]); } finally { post({ k: 'drawn', A }, [A.buffer]); }
   },
 };
-globalThis.onmessage = async (/** @type {MessageEvent} */ e) => {
-  try { await DO[e.data.k](e.data); } catch (err) { post({ k: 'err', in: e.data.k, err: String(/** @type {any} */ (err)?.stack ?? err) }); }
+/** @type {Promise<unknown>} */ let last = Promise.resolve();
+const act = async (/** @type {any} */ m) => {
+  try { await DO[m.k](m); } catch (err) { post({ k: 'err', in: m.k, err: String(/** @type {any} */ (err)?.stack ?? err) }); }
+};
+globalThis.onmessage = (/** @type {MessageEvent} */ { data: m }) => {
+  // (a picture made small is waited for by what is under way)
+  if (m.k === 'small' || m.k === 'open') void act(m); else last = last.then(() => act(m));
 };
