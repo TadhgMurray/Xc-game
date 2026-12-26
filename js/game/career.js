@@ -188,6 +188,7 @@ export * from './careerMeet.js';
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
  * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
+ * @property {{ s: number, by: Record<string, number[]> }} [ran] the college season's last three cross country races, as places on the team
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
  * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
  * @property {Record<string, string>} coaches college coaches' names, by program
@@ -622,10 +623,32 @@ export function formSeconds(f, dist, sex, tier) {
 const selScore = (a) => ovr(a.a) + freshness(a) * 120;
 
 // Healthy runners in the order the coach would pick them. Includes you unless you're out.
-/** @param {Career} c @returns {{ath:Athlete, me:boolean, sc:number}[]} */
+// Rating and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
+// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a better-rated one who's been 8th.
+/** @typedef {{ath:Athlete, me:boolean, sc:number, rank:number, ran:number[]}} Depth */
+export const RACES = 3;
+const RAN_COUNTS = 0.5;
+/** Your team's places at a cross country meet, kept for the coach's pick. @param {Career} c @param {string[]} ids in order */
+export function noteRan(c, ids) {
+  if (c.ran?.s !== c.season || !isObj(c.ran.by)) c.ran = { s: c.season, by: {} };
+  const by = c.ran.by;
+  ids.forEach((id, i) => { by[id] = [...(Array.isArray(by[id]) ? by[id] : []), i + 1].slice(-RACES); });
+}
+/** @param {Career} c @returns {Depth[]} */
 export function depthChart(c) {
-  const list = c.mates.filter((m) => !m.injury).map((m) => ({ ath: m, me: false, sc: selScore(m) }));
-  if (!c.ath.injury && !c.redshirt) list.push({ ath: c.ath, me: true, sc: selScore(c.ath) });
+  const by = c.ran?.s === c.season && isObj(c.ran.by) ? c.ran.by : {};
+  const of = (/** @type {Athlete} */ a, me = false) => ({ ath: a, me, sc: selScore(a), rank: 0, ran: Array.isArray(by[a.id]) ? by[a.id] : [] });
+  const list = c.mates.filter((m) => !m.injury).map((m) => of(m));
+  if (!c.ath.injury && !c.redshirt) list.push(of(c.ath, true));
+  list.sort((x, y) => y.sc - x.sc);
+  const paper = list.map((x) => x.sc), last = paper.length - 1;
+  list.forEach((x, i) => { x.rank = i + 1; });
+  for (const x of list) {
+    if (x.ran.length < 2) continue;
+    // (worth what the runner of that place is worth on paper, between two of them if it falls there)
+    const at = Math.min(last, x.ran.reduce((s, p) => s + p, 0) / x.ran.length - 1), lo = Math.floor(at), hi = Math.min(last, lo + 1);
+    x.sc += (paper[lo] + (paper[hi] - paper[lo]) * (at - lo) - x.sc) * RAN_COUNTS;
+  }
   list.sort((x, y) => y.sc - x.sc);
   const T = c.trial, seven = T?.s === c.season && c.part !== 'track' ? T.seven : null; // (a time trial settled it: trial.js)
   if (seven) list.sort((x, y) => Number(seven.includes(y.ath.id)) - Number(seven.includes(x.ath.id)));

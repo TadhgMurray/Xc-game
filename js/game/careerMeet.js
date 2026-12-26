@@ -14,7 +14,7 @@ import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
 import {
-  hooks, note, saveCareer, current, program, divFor, depthChart, ensureCol, collegePoll, pollRank, formSeconds,
+  hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetMonth } from './schedule.js';
@@ -258,7 +258,10 @@ export function recordMeet(c, race, meet) {
       s: c.season, tier: c.tier, title: meet.name, place: 1, team: true, label: `Team title, ${meet.name}`,
     });
   }
-  if (c.tier === 'college') updatePoll(c, teams);
+  if (c.tier === 'college') {
+    updatePoll(c, teams);
+    noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
+  }
   if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines);
   c.history.push(entry);
   hooks.recorded?.(c, race, meet, entry);
