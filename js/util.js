@@ -54,6 +54,12 @@ export function fmtTime(sec, dec = 1) {
 /** @param {number} mps @param {'mi'|'km'} unit */
 export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
     '—' : `${fmtTime((unit === 'mi' ? 1609.344 : 1000) / mps, 0)}/${unit}`);
+/** a form change, signed, with a real minus @param {number} f */
+export function signPct(f) {
+  let s = f > 0 ? '+' : '−';
+  if (Math.abs(f) < 0.0005) s = '±';
+  return `${s}${Math.abs(f * 100).toFixed(1)}%`;
+}
 /** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
 export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
 /** @param {number} n */

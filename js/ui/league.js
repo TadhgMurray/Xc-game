@@ -37,6 +37,9 @@ export function syncLeagues({ force = false } = {}) {
       for (const L of s.list) {
         if (L.uid && L.uid !== me.uid) continue; // joined from another account
         try {
+          // (read first: what another device of theirs has put there stays)
+          const got = LG.cleanLeague(await getLeague(L.code), L.code);
+          L.results = LG.mergeResults(L.results, got.results[me.uid] ?? []);
           // (no runner yet: the table can still be read, so a failed write mustn't stop the read)
           await putLeague(L.code, { entry: entry ?? undefined, results: L.results, name: L.name }).catch((e) => console.warn('league write', L.code, e));
           L.cache = LG.cleanLeague(await getLeague(L.code), L.code);
@@ -69,7 +72,7 @@ export async function leagueEntry(app, note = '') {
   const s = LG.loadLeagues(), c = loadCareer();
   page(app, 'Leagues', `
     ${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-    <p class="lg-me">${c ? `Your runner in leagues: <b>${esc(fullName(c.ath))}</b>, ${esc(c.team.name)} (your career).` : 'Start a career and your runner joins your leagues. Until then you can still see the table.'}</p>
+    <p class="lg-me">${c ? `Your runner in leagues: <b>${esc(fullName(c.ath))}</b>, ${esc(c.team.name)} (your career).` : `Start a career and your runner joins your leagues.${s.list.length ? ' Until then you can still see the table.' : ''}`}</p>
     ${s.list.length ? `<ul class="pf-list lg-list">${s.list.map((/** @type {League} */ L) => `<li><span><b>${esc(L.name)}</b><small>Code ${esc(L.code)}${L.cache ? `, ${L.cache.members.length} in it` : ''}</small></span><span class="r"><button class="btn small" data-open="${esc(L.code)}">Open</button></span></li>`).join('')}</ul>` : '<p class="muted">You aren\'t in a league yet.</p>'}
     <p class="muted pf-small">Everyone plays their own career, and your runners meet in races.</p>
     <div class="grid2">

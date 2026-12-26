@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
@@ -221,6 +222,7 @@ export class ChaseView {
 
   /** @param {Scene} scene */
   constructor(scene) {
+    /** (made with the view: made at the gun, the browser threw the drawing's fast code away) */ this.lookOn = new LookAhead();
     this.sc = scene; this.ready = false;
     /** @type {Float64Array | undefined} at()'s table: the meters asked */ this._atK = undefined;
     /** @type {At[] | undefined} and its answers */ this._atV = undefined;
@@ -918,7 +920,7 @@ export class ChaseView {
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);
     const rollT = g?.bank ?
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
-    if (jump || isNaN(this.roll)) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
+    if (jump || isNaN(this.roll)) this.roll = rollT || -0; /* (as dt in frame's F) */ else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
@@ -1530,6 +1532,7 @@ export class ChaseView {
     const { W, H, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);
+    if (dt > 0) this.lookOn.look(this); // (who comes into view soon: their pictures asked for)
     if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
     const at = this.spot(f.s); at.s = f.s; // (s: up on a bank, as they are drawn)
@@ -1548,7 +1551,7 @@ export class ChaseView {
     this._S = S; // for sAtDepth, as things are listed
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
-        dt };
+        dt: dt || -0 }; // (never a whole number: from 0 before the gun to a fraction after it, all that reads F lost its fast code)
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)

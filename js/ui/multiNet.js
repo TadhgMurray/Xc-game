@@ -17,7 +17,7 @@ import { AskLine, limitSpeeds, speedRules } from './netSpeed.js';
 import { cutsOf, hear, nothingTold, putBack, takeCuts } from '../net/cutSync.js';
 import { skyOf, takeSky } from '../net/skySync.js';
 import { outHtml } from './cutHud.js';
-import { padHelp } from './raceSheet.js';
+import { keysHelp, onTouch, padHelp } from './raceSheet.js';
 import { hasJumps } from './raceJump.js';
 import { hasRolls } from './raceRoll.js';
 import { hasCalls } from '../sim/packCall.js';
@@ -47,12 +47,12 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ pid: string, lobby: import('./netSpeed.js').RaceLobby & { rid: number, chat?: Line[] }, chat?: Line[], list?: () => import('../net/protocol.js').Player[], say(t: string): boolean, on(ev: string, f: (...a: never[]) => void): () => void,
  *   run?: { on(): boolean, able(): boolean, ready(): boolean } | null, gone?: Iterable<string>, prev?: string | null, close(): void, sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[], sky?: import('../net/skySync.js').Sky): void }} Sess
  * @typedef {{ p: string, nm: string, t: string }} Line
- * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string }} NetOpts
+ * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string, onEnd?: () => void }} NetOpts onEnd: this game has run the race to its end
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
  *   canFinish?: () => boolean, hold?: () => void, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
  *   askSpeed?: (v: number) => void, advance?: (dt: number) => void, between?: () => void, drawn?: () => void, spectate?: () => void }} NetHooks
- * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onLobby: (() => void) | null,
+ * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onEnd?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
  *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks, mid: Between,
  *   side: { offs: (() => void)[], timers: ReturnType<typeof setInterval>[] },
@@ -114,12 +114,12 @@ const KEYS = [['↑ ↓', 'Push or ease your effort.'], ['Space', 'Hold to surge
   ['V', 'Side view or behind.'], ['Esc', 'Leave the race. It doesn\'t pause: the others are still running.']];
 
 /** @param {object} raceIn @param {object} session @param {NetOpts} opts @returns {NetHooks} */
-export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLabel = 'Back to the menu' }) {
+export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLabel = 'Back to the menu', onEnd }) {
   const race = /** @type {NetRace} */ (raceIn), S = /** @type {Sess} */ (session);
   const me = race.humans.find((r) => r.pid === S.pid) ?? null, run = /** @type {import('../sim/race.js').Race} */ (/** @type {unknown} */ (race));
   /** @type {Net} */
   const N = {
-    race, S, host, onLeave, onLobby, outLabel, me, rid: S.lobby.rid,
+    race, S, host, onLeave, onLobby, outLabel, onEnd, me, rid: S.lobby.rid,
     held: holdCtrls(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race))),
     api: null, offs: [], timers: [], side: { offs: [], timers: [] }, H: /** @type {NetHooks} */ ({}), mid: new Between(race), cost: { ms: 0, n: 0 }, line: null,
   };
@@ -147,7 +147,11 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
       if (k) N.H.askSpeed?.(NET_SPEEDS[Number(k[1]) - 1]);
       return !!k;
     },
-    keysHtml: () => `${padHelp({ jumps: hasJumps(run), rolls: hasRolls(run) }, !!me && hasCalls(run, /** @type {any} */ (me)), false)}<div class="keys k">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`,
+    keysHtml: () => {
+      const ground = { jumps: hasJumps(run), rolls: hasRolls(run) }, team = !!me && hasCalls(run, /** @type {any} */ (me));
+      if (onTouch()) return `${keysHelp(ground, team, false)}<p class="muted">Leaving doesn't pause the race. The others are still running.</p>`;
+      return `${padHelp(ground, team, false)}<div class="keys k">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
+    },
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
     menu: () => menu(N),
@@ -322,7 +326,7 @@ function attachHost(N, took = null) {
     if (me?.out) return outCard(N, !left.length);
     return left.length && me ? meCard(me, `Waiting for ${left.map((r) => esc(nameOf(r))).join(', ')}. Results come up when every player is in.`) : null;
   };
-  H.ended = () => { S.finish(finOf(race), race.cuts ? cutsOf(asCut(race)) : undefined, skyOf(race)); };
+  H.ended = () => { S.finish(finOf(race), race.cuts ? cutsOf(asCut(race)) : undefined, skyOf(race)); N.onEnd?.(); };
 }
 
 /** The host has gone and the race goes on from here: the clock, the speed and everyone's controls as they were.

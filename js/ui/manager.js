@@ -261,7 +261,7 @@ function hub(app, d, flash) {
   const e = /** @type {Wk} */ (D.current(d)), skipped = D.meetSkipped(d, e), raceWeek = e.type === 'meet' && !skipped;
   const rank = D.poll(d).findIndex((x) => 'me' in x) + 1, track = TM.inTrack(d);
   const nat = rank ? `${ordinal(rank)} in the country` : 'Unranked', stands = d.tier === 'hs' ? `${ordinal(D.stateRank(d))} in the state, ${rank ? `${ordinal(rank)} nationally` : 'unranked nationally'}` : nat;
-  const head = `${esc(W.lc(DIVS[D.divOf(d)].label).replace(/^./, (x) => x.toUpperCase()))}, ${esc(d.coach)}. Prestige ${d.prestige}.<br>${stands}.${track ? '' : ` ${esc(d.goal.text)}`}`;
+  const head = `${esc(W.lc(DIVS[D.divOf(d)].label).replace(/^./, (x) => x.toUpperCase()))}, ${esc(d.coach)}. Prestige ${d.prestige}.<br>${stands}.${track ? '' : ` Goal: ${esc(d.goal.text.replace(/^./, (x) => x.toLowerCase()))}`}`;
   let title = D.inSummer(d) ? 'Summer training' : 'Training week';
   const meet = raceWeek ? D.meetOf(e) : null;
   if (meet) title = meet.name;
@@ -546,7 +546,7 @@ function weekNote(d, meet) {
 function sevenPanel(d) {
   const seven = sevenOf(d), avg = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
   const row = (/** @type {Ath} */ a, /** @type {number} */ i) => `<div data-ath="${a.id}" style="display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><b class="num" style="font:800 18px var(--cond)">${i + 1}</b><span>${a.id === d.packLeader ? '★ ' : ''}<b>${esc(fullName(a))}</b> <span class="muted" style="font-size:13px">${esc(TM.yrText(d, a, D.yrLabel))}, ${TACT[a.tactic].label}, ${esc(PERS[a.pers]?.label ?? '')}</span> ${buyBar(a)}</span>${stateTag(a)}<span class="tag">${ovr(a.a)}</span></div>`;
-  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${(avg >= 0 ? '+' : '') + (avg * 100).toFixed(1)}%. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
+  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${avg > -0.0005 ? '+' : '−'}${Math.abs(avg * 100).toFixed(1)}%. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
 }
 /** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped */
 function weekTab(d, e, raceWeek, skipped) {
@@ -792,7 +792,7 @@ function ranPanel(d) {
   return r ? panel(`As a runner: ${esc(r.name)}`, `<p style="margin:0 0 8px">${plural(r.seasons, 'season')}, ${plural(r.races, 'race')}, ${plural(r.wins, 'win')}, ${plural(r.titles, 'title')}, peak ${r.peak} OVR</p>${r.best.length ? `<div class="chips">${r.best.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}`) : '';
 }
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
-const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, final rank ${h.rank ? ordinal(h.rank) : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
+const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, ${h.rank ? `ranked ${ordinal(h.rank)}` : 'unranked'}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
 /** @param {Dynasty} d */
 function historyTab(d) {
   const hist = d.hist ?? [];

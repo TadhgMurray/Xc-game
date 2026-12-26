@@ -7,7 +7,7 @@
 import { clamp } from '../util.js';
 import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
-import { gridLodSteps } from './groundLod.js';
+import { gridLodSteps, packLod } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
@@ -129,8 +129,9 @@ export function* gridJob(V, o) {
   const { nx, ny, mask } = o, cx = nx - 1;
   const draw = mask ? (/** @type {number} */ a, /** @type {number} */ b) => mask[b * cx + a] === 1 : () => true;
   const L = yield* gridLodSteps(V, { nx, ny, even: o.even, B: o.B, mark: o.mark, full: o.full, draw });
-  if (!o.first) return { L, use: null, tex: null };
-  const use = pieceUse(cornerUse(V, nx * ny), L.I, L.P);
+  if (!o.first) { packLod(L); return { L, use: null, tex: null }; }
+  const use = pieceUse(cornerUse(V, nx * ny), /** @type {Uint32Array} */ (L.I), L.P);
+  packLod(L);
   return { L, use, tex: Math.max(nx, ny) > (o.maxTex ?? 0) ? null : gridTex(V, nx, ny) };
 }
 /** a grid's colors, weights and slopes as two textures' numbers (GroundGL.gridTextures): null where a corner has more

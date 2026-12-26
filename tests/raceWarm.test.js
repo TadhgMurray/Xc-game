@@ -9,7 +9,7 @@ import { Race } from '../js/sim/race.js';
 const all = await kinds('');
 
 test('a race warmed up for is the race it would have been', () => {
-  for (const k of ['dual', 'moments', 't1500']) {
+  for (const k of ['dual', 'moments', 't1500', 'r4x400', 'dmr']) {
     const was = fingerprint(all[k](5), 0.1), race = all[k](5), warm = raceWarmer(race);
     let n = 0;
     while (!warm(8)) assert.ok(++n < 5000, `${k} never ends`);

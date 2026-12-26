@@ -540,9 +540,11 @@ function meetResult(d, meet, tm, pts) {
   const best = [...raced].sort((x, y) => x.place - y.place).at(0);
   const who = best ? byId(d, best.id) : undefined;
   const top = best ? { name: fullName(who ?? { first: '', last: '' }), place: best.place, ev: best.ev } : null;
+  const relay = tm.races.flatMap((r) => { const place = r.relay != null ? tm.done[r.k]?.place : 0; return r.relay != null && place ? [{ key: r.relay, place }] : []; })
+    .sort((x, y) => x.place - y.place).at(0);
   const entry = { s: d.season, part: d.part, track: true, week: d.sched.at(d.wi)?.week ?? 0, meet: meet.name,
     key: meet.key, course: meet.course, teamPlace: pts?.place ?? null, of: pts?.of ?? 0, score: pts?.score ?? null, top,
-    n: raced.length, prs: raced.filter((x) => x.pr).length };
+    n: raced.length, prs: raced.filter((x) => x.pr).length, ...(relay ? { relay } : {}) };
   return { entry, n: raced.length };
 }
 /**
@@ -705,15 +707,16 @@ function pickRivals(d, mine) {
   take([...all].sort((a, b) => b.s - a.s).slice(0, 15), 'national');
   return out;
 }
-export const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival',
-  national: 'National rival' };
+const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival', national: 'National rival' };
+/** What a rival is: a college's second is from its region, not its state. @param {Dynasty} d @param {string} [k] @returns {string | undefined} */
+export const rivalKind = (d, k = '') => (k === 'region' && d.tier === 'college' ? 'Regional rival' : /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[k]);
 /** @param {Dynasty} d @param {string} id @param {boolean} won @param {string} meet @param {Line[]} lines */
 function h2hAdd(d, id, won, meet, lines) {
   const h = (d.h2h[id] ??= { w: 0, l: 0 });
   if (won) h.w++; else h.l++;
   h.last = { s: d.season, meet, won };
   const rv = d.rivals.find((x) => x.id === id);
-  const kind = /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[rv?.kind ?? ''];
+  const kind = rivalKind(d, rv?.kind);
   if (!kind) return;
   const vs = `${rivalName(d, id)} (${kind.toLowerCase()})`;
   lines.push({ t: `${won ? 'Ahead of' : 'Behind'} ${vs}. ${h.w}–${h.l} against them now.`, k: won ? 'good' : '' });

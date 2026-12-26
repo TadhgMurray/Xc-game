@@ -17,10 +17,11 @@
 import { grown, trim } from './corners.js';
 
 /**
- * @typedef {{ nbx: number, nby: number, bx: number[], by: number[], nx: number, kind: Int8Array, I: Uint32Array,
+ * @typedef {{ nbx: number, nby: number, bx: number[], by: number[], nx: number, kind: Int8Array, I: Uint32Array | Uint16Array,
  *   at: Int32Array, nv: Uint8Array, err: Float32Array, edge: Uint32Array, P: Float32Array }} GridLod
  * A grid's blocks (nbx by nby; bx, by: the cells they start at, and the end): kind 1 drawn at any of its levels,
- * 0 always in full (cells not on the grid's spacing), -1 none of its cells drawn. I: every block's levels' indices;
+ * 0 always in full (cells not on the grid's spacing), -1 none of its cells drawn. I: every block's levels' indices
+ * (16 bits each, from the block's first corner: packLod);
  * per block and level (up to LV): at, first index and how many; err, how far it strays (m); edge, which corners along
  * each side it has (bits: south, north, west, east). nv: how many levels a block has. P: per block as Mesh.parts.
  */
@@ -207,6 +208,25 @@ export function* gridLodSteps(V, o) {
 }
 
 /**
+ * A grid's indices in half the room: each how far on it is from its block's first corner. The list is the largest thing
+ * a race keeps (25 MB at Tom Sawyer Park as whole numbers). Left as it is where a block is too large for that. @param {GridLod} L
+ */
+export function packLod(L) {
+  const { nbx, nby, bx, by, nx, at, nv, I } = L, most = (/** @type {number[]} */ c) => c.reduce((m, v, i) => (i ? Math.max(m, v - c[i - 1]) : m), 0);
+  if (I instanceof Uint16Array || most(by) * nx + most(bx) > 65535) return;
+  const J = new Uint16Array(I.length);
+  for (let bi = 0; bi < nbx * nby; bi++) {
+    if (!nv[bi]) continue;
+    // (a block's levels lie one after another)
+    const o = first(L, bi), j = (bi * LV + nv[bi] - 1) * 2;
+    for (let i = at[bi * LV * 2], e = at[j] + at[j + 1]; i < e; i++) J[i] = I[i] - o;
+  }
+  L.I = J;
+}
+/** a block's first corner @param {GridLod} L @param {number} bi */
+const first = ({ nbx, bx, by, nx }, bi) => { const p = bi % nbx; return by[(bi - p) / nbx] * nx + bx[p]; };
+
+/**
  * One block's levels, into L and K.I. @param {GridLod} L @param {Work} K
  * @param {Parameters<typeof gridLodSteps>[1]} o @param {number} bi
  */
@@ -323,7 +343,8 @@ export class GridIndex {
   /** a block's indices into b at n @param {Int8Array} lev @param {number} bi @param {Uint32Array} b @param {number} n @returns {number} written after */
   write(lev, bi, b, n) {
     const { at, I } = this.L, j = (bi * LV + lev[bi]) * 2;
-    for (let i = at[j], e = i + at[j + 1]; i < e; i++) b[n++] = I[i];
+    const o = I instanceof Uint16Array ? first(this.L, bi) : 0; // (packLod)
+    for (let i = at[j], e = i + at[j + 1]; i < e; i++) b[n++] = o + I[i];
     return lev[bi] ? sides(this.L, lev, bi, b, n) : n;
   }
   /**
