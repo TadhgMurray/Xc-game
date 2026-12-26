@@ -6,6 +6,7 @@ import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventIn, eventName } from '../data/courses.js';
+import { meetTimeText } from '../data/hours.js';
 import { siteName } from '../game/training.js';
 import * as K from '../game/career.js';
 import { divOf, divName } from '../game/programs.js';
@@ -13,7 +14,7 @@ import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
 import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
-import { evShort } from '../data/events.js';
+import { evMeters, evShort } from '../data/events.js';
 import { runRace } from './raceScreen.js';
 import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
@@ -63,9 +64,10 @@ export function trackMeetHead(c, meet, en, going) {
     const next = T.nextEvent(c, meet);
     line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. ${nextLine(next, going)}`;
   } else set = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
+  const at = meetTimeText(meet.name, course, evMeters(evs[0] ?? 1609), K.divFor(c.tier, c.sex));
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
   if (meet.champ) tag = ' <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${at && `${at}, `}${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
 /** @param {Ev | null | undefined} next @param {Going} going */

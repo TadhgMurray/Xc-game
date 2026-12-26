@@ -1,0 +1,89 @@
+// The light of a race, by the time of day it is run at (data/hours.js): where the sun stands and what color it is, the
+// sky, how long the shadows are, and at night the lamps. Worked out once for a race and the same all through it; kept as
+// scene.light, read by whatever draws. By day everything here leaves the picture as it was.
+import { litCourse } from '../data/hours.js';
+import { clamp, mix } from '../util.js';
+
+/** @typedef {import('../data/hours.js').Hour} Hour */
+/** @typedef {[number, number, number]} Three */
+/** a lamp by the course: at which meter of the race, on which side of the way @typedef {{ s: number, side: number }} Lamp */
+/**
+ * @typedef {object} Light
+ * @property {Hour} hour
+ * @property {{ dir: Three, up: number, col: Three }} sun dir: toward it, one long (x, y, up); up: degrees above the horizon; col: 0 to 1
+ * @property {{ top: string, low: string, ambient: Three }} sky ambient: what light comes from all of it (0 to 1)
+ * @property {{ col: string, dist: number, low: number }} fog dist: m to where the haze is complete; low: how much of it lies on the ground (0 to 1)
+ * @property {number} exposure 1: as by day
+ * @property {number} glow how far bright things shine beyond their edges, 0: not
+ * @property {number} shafts 0: none
+ * @property {{ shadow: Three, mid: Three, high: Three } | null} grade what the picture is multiplied by, dark to bright
+ * @property {number} long how many times as long as by day a shadow is
+ * @property {boolean} lamps whether lamps are lit
+ * @property {number} park how far a whole park lit for its own night meet is lighter between them, 0 to 1
+ */
+
+/** the sun's height by day, as the land is lit (chaseGL.js) */ const DAY_UP = 34;
+/** @type {Record<Hour, { up: number, col: string, ambient: Three, long: number, exposure: number, glow: number, sky: ((top: string) => [string, string]) | null }>} */
+const KINDS = {
+  morning: { up: 14, col: '#ffd08a', ambient: [1, 0.92, 0.82], long: 2.6, exposure: 1, glow: 0.15, sky: (t) => [mix(t, '#6f8fbe', 0.6), '#ffcf9a'] },
+  day: { up: DAY_UP, col: '', ambient: [1, 1, 1], long: 1, exposure: 1, glow: 0, sky: null },
+  evening: { up: 11, col: '#ffb765', ambient: [0.98, 0.84, 0.76], long: 2.6, exposure: 1, glow: 0.2, sky: (t) => [mix(t, '#56649c', 0.7), '#ffb27c'] },
+  night: { up: -20, col: '#c6d2ff', ambient: [0.42, 0.47, 0.65], long: 1, exposure: 0.5, glow: 0.6, sky: null },
+};
+/** the sun's place on a theme's picture (across, down), and its color @type {Record<Hour, (s: [number, number, string]) => [number, number, string]>} */
+const SUN = {
+  morning: ([x]) => [x, 0.62, KINDS.morning.col],
+  day: (s) => s,
+  evening: ([x]) => [(x + 0.5) % 1, 0.66, KINDS.evening.col], // (gone over to the other side since)
+  night: ([x, , c]) => [x, -9, c],
+};
+/** the themes made so far: always the same one for the same, as what is made from a theme is kept by it @type {WeakMap<object, Partial<Record<Hour, any>>>} */
+const THEMES = new WeakMap();
+/** A course's colors in this light: its own by day. (Its ground's never change: the picture is lit as a whole, lightOver.js.)
+ * @template {{ sky: any, sun: any, lights?: boolean }} T @param {T} th @param {Hour} hour @returns {T} */
+export function themeIn(th, hour) {
+  if (hour === 'day') return th;
+  let of = THEMES.get(th);
+  if (!of) THEMES.set(th, (of = {}));
+  const sky = KINDS[hour].sky;
+  return (of[hour] ??= { ...th, ...(sky ? { sky: sky(th.sky[0]) } : {}), sun: SUN[hour](th.sun), ...(hour === 'night' ? { lights: true } : {}) });
+}
+const three = (/** @type {string} */ h) => /** @type {Three} */ ([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
+/** How a race is lit. @param {any} course @param {{ fc?: { sky?: string } } | null | undefined} weather the day's (none: the course's usual) @param {Hour} hour @returns {Light} */
+export function lightOf(course, weather, hour) {
+  const k = KINDS[hour], th = themeIn(course.theme, hour), az = th.sun[0] * Math.PI * 2, up = (k.up * Math.PI) / 180, foggy = (weather?.fc?.sky ?? course.weather) === 'fog';
+  return {
+    hour, sun: { dir: [Math.cos(az) * Math.cos(up), Math.sin(az) * Math.cos(up), Math.sin(up)], up: k.up, col: three(th.sun[2]) },
+    sky: { top: th.sky[0], low: th.sky[1], ambient: k.ambient },
+    fog: { col: th.sky[1], dist: foggy ? 260 : 1500, low: hour === 'morning' ? mist(course, weather) : 0 },
+    exposure: k.exposure, glow: k.glow, shafts: 0, grade: null, long: k.long, lamps: hour === 'night' && !course.indoor, park: litCourse(course) ? 0.75 : 0,
+  };
+}
+/** mist lying at daybreak: on a cool, still, damp morning; none in a dry country @param {any} course @param {any} weather */
+function mist(course, weather) {
+  const fc = weather?.fc;
+  if ((fc?.sky ?? course.weather) === 'fog') return 1;
+  if (course.theme.dry || course.track) return 0;
+  return clamp((15 - (fc?.temp ?? course.temp)) / 6, 0, 1) * clamp((4.5 - (fc?.wind?.speed ?? 2)) / 2, 0, 1);
+}
+
+/** a lamp every so many meters, on one side and then the other */ export const GAP = 24;
+/** how high they hang, m */ export const LAMP_H = 7.5;
+/** @type {WeakMap<object, Lamp[]>} */ const LAMPS = new WeakMap();
+/** The lamps along a race's course: at the same places of the way each time around, none on a bridge or under a roof. @param {any} tr its track @returns {Lamp[]} */
+export function lampsOf(tr) {
+  const had = LAMPS.get(tr);
+  if (had) return had;
+  /** @type {Lamp[]} */ const L = [], over = tr.features.filter((/** @type {any} */ f) => f.type === 'bridge' || f.type === 'roof');
+  const put = (/** @type {number} */ s, /** @type {number} */ n) => {
+    if (!over.some((/** @type {any} */ f) => s > f.at - 2 && s < f.at + (f.len ?? 0) + 2)) L.push({ s, side: n % 2 ? 1 : -1 });
+  };
+  for (let s = 0, was = -1; s < tr.D; s++) {
+    const n = Math.floor(tr.lapAt[s] / GAP);
+    if (n !== was && s - (L.at(-1)?.s ?? -GAP) > GAP / 2) put(s, n);
+    was = n;
+  }
+  put(tr.D + 14, 0);
+  LAMPS.set(tr, L);
+  return L;
+}

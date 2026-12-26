@@ -4,7 +4,8 @@
 import { once } from './settle.js';
 import { esc, fmtTime, ordinal, stop, list, signPct } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
-import { courseById, courseFor, DIVISIONS, xcDist, eventName } from '../data/courses.js';
+import { courseById, courseFor, DIVISIONS, meetDistance, xcDist, eventName } from '../data/courses.js';
+import { meetTimeText } from '../data/hours.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
 import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
@@ -526,8 +527,8 @@ function weekHead(d, e, raceWeek, skipped) {
   if (TM.inTrack(d)) return MT.trackWeekCard(d, meet, raceWeek, skipped);
   if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'The bought-in and gritty ones run most of what you give them, the others less.' : 'Past their peak mileage, add about 5% a week. Big jumps get runners hurt.'}</p>`;
   if (raceWeek && meet) {
-    const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, ${meet.qualify.teams === 1 ? 'the winning team advances' : `top ${meet.qualify.teams} teams advance`}` : ''}</p>${fcMore(fc, c)}`;
+    const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet), dk = D.divOf(d), at = meetTimeText(meet.name, c, meetDistance(meet, c, dk, d.sex), dk);
+    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${at && `${at}, `}${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, ${meet.qualify.teams === 1 ? 'the winning team advances' : `top ${meet.qualify.teams} teams advance`}` : ''}</p>${fcMore(fc, c)}`;
   }
   if (skipped && meet) return `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team didn't qualify. A training week.</p>`;
   const nx = d.sched.slice(d.wi + 1).flatMap((x) => (x.type === 'meet' ? [x] : [])).find((x) => !x.meet.track && !D.meetSkipped(d, x));

@@ -1,6 +1,6 @@
 // When real meets are run: local start times, each with its source, and how high the sun stands then (degrees, worked
-// out from the place and the date; under 0 it has set, under -6 it is dark). Data only: nothing reads it yet, and it
-// must never change a race, only its light. Searched in December 2026; `note` says what is uncertain.
+// out from the place and the date; under 0 it has set, under -6 it is dark). Read by hours.js:
+// it never changes a race, only its light. Searched in December 2026; `note` says what is uncertain.
 // The exact day is a guess for Desert Twilight, Payton Jordan 2024, Mt. SAC 2017 and Herculis (a few days move the sun by
 // a degree or two); their times are from the source.
 // `dist` 0: every race of the meet. `sex` '': both. Meets not here have no time that was found.
@@ -115,9 +115,10 @@ export const START_TIMES = [
 // between them, picked by the meet and the seed, so it is always the same one.
 /** @type {Record<string, {days:string, from:string, to:string}>} */
 export const USUAL_TIMES = {
-  hsXc: { days: 'Saturday', from: '08:00', to: '09:00' },
+  hsXc: { days: 'Saturday', from: '08:00', to: '10:30' }, // (the first race from 8 to 9, the varsity's up to an hour and a half later)
   collegeXc: { days: 'Friday or Saturday', from: '09:30', to: '11:00' },
   champXc: { days: 'Saturday', from: '10:00', to: '12:00' },
   smallTrack: { days: 'any', from: '16:00', to: '18:00' },
-  nightTrack: { days: 'Friday', from: '19:00', to: '21:30' }, // college twilight meets and Friday track meets
+  eveningTrack: { days: 'Friday', from: '17:30', to: '19:50' }, // a high school league's or section's finals
+  nightTrack: { days: 'Friday', from: '19:00', to: '21:30' }, // twilight and Friday meets, big invitationals and finals
 };
