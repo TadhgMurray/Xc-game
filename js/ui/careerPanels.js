@@ -291,7 +291,7 @@ export function gainLines(rep) {
 /** @param {Career} c */
 export function healthMeter(c) {
   const a = c.ath;
-  if (a.injury > 0) return { v: 0.12, warn: true, txt: `Out, ${a.injury} wk` };
+  if (a.injury > 0) return { v: 0.12, warn: true, txt: `Out, ${weeksOut(a)} wk` };
   /** @type {{ level: number, load: number } | null} */
   const w = worstNiggle(a);
   if (w && w.level >= 2) return { v: clamp(1 - w.load / 6, 0.15, 1), warn: w.level >= 3, txt: `Sore, ${w.level}/5` };
