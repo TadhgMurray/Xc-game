@@ -712,21 +712,10 @@ function* gauntletWall(S, v, land) {
  * comes down, to the ground. @param {Solids} S @param {View} v @param {Land} land
  */
 function footbridge(S, v, land) {
-  const at = v.sc.track.D - v.sc.track.lap + 2596, half = 1.4, top = 5.35;
-  // (raced further than a lap, the course is joined into a loop and other stretches of it come close by: the bridge then
-  // stands at the nearest place with room for its stairs; a bank to its path on each side with room for one)
-  const place = (/** @type {number} */ s) => { const a = v.at(s); return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) }; };
-  const room = (/** @type {number} */ q, /** @type {number} */ sd, /** @type {[number, number]} */ u, /** @type {number} */ w0, /** @type {number} */ w1) => {
-    const L = Math.max(9.4, v.hw(q) + 3);
-    return !!clearRun(v, placer(place(q)), { u, w: sd < 0 ? [-L - w1, -L - w0] : [L + w0, L + w1] }, u[1] - u[0] - 0.1);
-  };
-  // which way a side's stair goes down: back the way the runners come, or on, or (2) straight out from the road, where a
-  // big race's start is on that ground
-  const way = (/** @type {number} */ q, /** @type {number} */ sd) => (room(q, sd, [-15, 2], 0.5, 3.1) ? -1 : room(q, sd, [-2, 15], 0.5, 3.1) ? 1 : room(q, sd, [-1.5, 1.5], 0.5, 14) ? 2 : 0);
-  let s = -1;
-  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && way(q, -1) && way(q, 1)) s = q;
-  if (s < 0) return;
-  const F = place(s), z = F.z, P = placer(F), L = Math.max(9.4, v.hw(s) + 3);
+  const half = 1.4, top = 5.35;
+  // (where it is on the map and in the aerial photographs, from the training track's plaza to the bed by the lot)
+  const [ax, ay, bx, by] = [343.3, -384.6, 352.7, -400.4], l = Math.hypot(bx - ax, by - ay), L = l / 2;
+  const F = { x: (ax + bx) / 2, y: (ay + by) / 2, tx: (by - ay) / l, ty: -(bx - ax) / l, z: land(347.6, -391) }, z = F.z, P = placer(F);
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
   S.begin('footbridge', 'footbridge over Lot L');
   const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd', grass = shade(v.sc.theme.rough, -0.04);
@@ -752,10 +741,10 @@ function footbridge(S, v, land) {
     box(S, P, [-1.8, 1.8, Math.min(sd * (L + 0.2), sd * (L + 3.1)), Math.max(sd * (L + 0.2), sd * (L + 3.1)), top - 0.4, top], CONC_LT, { top: path });
     cover([[-1.8, sd * (L - 1)], [1.8, sd * (L - 1)], [1.8, sd * (L + 3.1)], [-1.8, sd * (L + 3.1)]]);
     // the stair, beside the road
-    const to = way(s, sd), go = to === 2 ? 0 : to, w = sd * (L + 1.65), f = stair(S, P, go ? { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g } : { u: 0, w: sd * (L + 3.1), du: 0, dw: sd, top, wide: 2, base: g }, ground);
+    const go = 1, w = sd * (L + 1.65), f = stair(S, P, go ? { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g } : { u: 0, w: sd * (L + 3.1), du: 0, dw: sd, top, wide: 2, base: g }, ground);
     S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1] + (go ? 0 : 0.2 * sd), f[2]), to: 'ground' });
     cover(go ? [[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]] : [[-1.4, w], [1.4, w], [1.4, f[1] + sd], [-1.4, f[1] + sd]]);
-    const banks = !!go && room(s, sd, [-5, 5], 0, 27);
+    const banks = false;
     if (!go) for (const e of [-1.7, 1.7]) railing(S, [P(e, sd * (L + 0.3), top), P(e, sd * (L + 3), top)], STEEL);
     else railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), ...(banks ? [] : [P(1.7 * go, sd * (L + 3), top)])], STEEL);
     if (!banks) continue;
@@ -770,6 +759,23 @@ function footbridge(S, v, land) {
     cover([[-wide(top), T[0][0]], [wide(top), T[0][0]], [1.6, end[0]], [-1.6, end[0]]]);
     for (const e of [-1.15, 1.15]) railing(S, T.filter((q) => q[1] - ground(0, q[0]) > 0.7).map(([wt, h]) => P(e, wt, h)), STEEL, { gap: 3 });
   }
+  // the ramp, two runs up from the sidewalk between beds, and the walk along its top to the bridge
+  const up = (/** @type {number[][]} */ pts, /** @type {number} */ wide) => {
+    const n = pts.length, rows = pts.map(([x, y, h], k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / m, ny = (b[0] - a[0]) / m, g = land(x, y); return { x, y, h: g + h, g, nx, ny }; });
+    S.loft(rows.map((q) => [[-1, q.g - 0.8], [-1, q.h], [1, q.h], [1, q.g - 0.8]].map(([e, h]) => /** @type {P3} */ ([q.x + (q.nx * e * wide) / 2, q.y + (q.ny * e * wide) / 2, h]))), (k) => (k === 1 ? path : CONC));
+    for (const e of [-1, 1]) railing(S, rows.map((q) => /** @type {P3} */ ([q.x + (q.nx * e * (wide - 0.2)) / 2, q.y + (q.ny * e * (wide - 0.2)) / 2, q.h])), STEEL);
+  };
+  const line = (/** @type {number[]} */ a, /** @type {number[]} */ b) => Array.from({ length: 6 }, (_, k) => [0, 1, 2].map((q) => a[q] + ((b[q] - a[q]) * k) / 5));
+  // the low steel rail along the lot's edge, beside the road, and along the bed the bridge comes down in
+  for (const L of [[[400, -365], [391, -370.6], [383, -375.6], [375, -381.4], [370, -387.6], [367.2, -395]], [[360.4, -388.4], [355.4, -391.6], [351.4, -394]], [[345.6, -397.2], [340.4, -400.2]]]) {
+    S.begin('rail', 'rail by the lot');
+    railing(S, L.map(([x, y]) => /** @type {P3} */ ([x, y, land(x, y)])), '#3b3431', { h: 0.8, gap: 2.5, bars: [1, 0.5], t: 0.09 });
+  }
+  S.begin('ramp', 'ramp to the footbridge');
+  up(line([321.2, -370.6, 0.05], [332.2, -382, 1.9]), 2);
+  up(line([333.4, -381.4, 1.9], [325.4, -363.2, 3.7]), 2);
+  up(line([328, -361.4, 3.7], [342.2, -383.4, top - 0.05]), 3);
+  S.cur.foot.push(/** @type {any} */ ([[320, -371], [325, -361], [330, -360.5], [344, -382.5], [333, -384]]));
 }
 
 /** Reservoir Hill's lattice tower: four legs leaning in to the top, a ring of struts and a cross on each side a stage,
