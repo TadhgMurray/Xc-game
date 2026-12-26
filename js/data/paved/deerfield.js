@@ -1,0 +1,3 @@
+// (the street across the course, the drive under it, and on until it's a dirt path under the trees)
+/** @type {import('../paved.js').Ground[]} */
+export const GROUND = [{ surf: 'road', over: true, way: [[507, -257.5, 7], [507.2, -253.5, 7], [507.3, -249.4, 7]] }, { surf: 'road', over: true, way: [[551.9, -396.9, 7], [556.6, -400.6, 7], [560.9, -405, 7]] }, { surf: 'road', over: true, way: [[542.6, -448.8, 7], [531, -462, 7], [519, -477, 7], [506, -494, 7], [495.2, -511.3, 7]] }, { surf: 'road', over: true, way: [[463.8, -647.6, 7], [460, -668, 7], [456, -690, 7], [451, -713, 6]] }, { surf: 'dirt', way: [[453, -704, 6], [451, -713, 5.6], [437, -737, 4], [424, -757, 3], [410, -777, 2.4]] }];

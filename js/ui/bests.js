@@ -12,7 +12,7 @@ import { TIER_SHORT } from './screenTypes.js';
 /** @param {HistoryEntry} h */
 const row = (h) => `<li><span class="wk bnum" title="Rating">${h.rating?.pts}</span><span class="t">${esc(h.meet)}<small>${
   esc(whereText(h))}, ${ordinal(h.place ?? 0)} in ${fmtTime(h.time, h.track ? 2 : 1)}, S${h.s} ${TIER_SHORT[h.tier]}</small></span>`
-  + `<span class="rs" title="What it was worth on a flat track">${esc(fmtFlat(h.rating))}${h.rating?.est
+  + `<span class="rs" title="What it was worth on a flat track">${esc(fmtFlat(h.rating).replace(/ m$/, '\u00a0m'))}${h.rating?.est
     ? ' <small class="muted" title="Rated before ratings kept the day\'s weather: on the course\'s usual day">≈</small>'
     : ''}</span></li>`;
 

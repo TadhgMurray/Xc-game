@@ -346,6 +346,45 @@ test('someone who comes to watch once a race is on can ask the host for it, and 
   assert.ok(!H.list().some((p) => p.pid === 'late'), 'and is not in the race');
 });
 
+test('a page loaded again in a race is the same player: told of the race at once, with their runner back and their words heard', () => {
+  for (const bye of [true, false]) { // (closed as a page is, or gone without a word)
+    const net = memNet(); now = 1000;
+    const H = host(net), g = guest(net, 'g1'), o = guest(net, 'g2');
+    tickAll(H, g, o); g.setMe({ ready: true }); o.setMe({ ready: true });
+    assert.ok(g.say('first')); H.start(5);
+    const got = events(H, ['gone', 'back', 'input']);
+    if (bye) g.close(); else g.chan.leave();
+    const back = guest(net, 'g1', { again: true }); tickAll(H, back);
+    assert.equal(back.lobby?.ph, 'race', 'it knows the race'); assert.ok(back.lobby.pl.some((p) => p.pid === 'g1'), 'and is in it');
+    back.sendInput(P.encodeInput(back.lobby.rid, { surge: true }));
+    assert.deepEqual(got.map((x) => x.slice(0, 2)), [...(bye ? [['gone', 'g1'], ['back', 'g1']] : []), ['input', 'g1']]);
+    H.reopen(); now += 5000; tickAll(H, back, o);
+    assert.ok(back.say('second')); tickAll(H, back);
+    assert.equal(H.chat.at(-1).t, 'second');
+    // and the lobby is not told in full again and again
+    let n = 0; H.start(6); tickAll(H, back, o); net.lose((t, d) => { if (t === 'lobby' && d.pl) n++; return false; });
+    pass(10000, H, back, o); assert.ok(n <= 1, `told ${n} times in 10 s`);
+  }
+});
+test('a seat is kept only while the page is away, once, and not for long', async () => {
+  const mem = new Map(), on = {}, had = [globalThis.sessionStorage, globalThis.document];
+  const put = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  put('sessionStorage', { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) });
+  put('document', { visibilityState: 'visible', addEventListener: (t, f) => { on[t] = f; }, removeEventListener: (t) => { delete on[t]; } });
+  try {
+    const { holdSeat, takeSeat } = await import('../js/net/seat.js');
+    let racing = true; const h = holdSeat(() => (racing ? { code: 'ABCD', pid: 'pabc123' } : null)), see = (v) => { document.visibilityState = v; on.visibilitychange(); };
+    assert.equal(takeSeat(), null);
+    see('hidden'); see('visible'); assert.equal(takeSeat(), null, 'back in sight: a copied tab finds nothing');
+    see('hidden'); assert.deepEqual(takeSeat(), { code: 'ABCD', pid: 'pabc123' }); assert.equal(takeSeat(), null, 'once');
+    h.put(); assert.equal(takeSeat(Date.now() + 3600000), null, 'an hour on it is another day');
+    racing = false; h.put(); assert.equal(takeSeat(), null, 'the race is over');
+    h.stop(); assert.ok(!on.visibilitychange);
+    holdSeat(() => ({ code: 'TRX', pid: 'pabc123', kind: 'team', more: { team: 'ABC', g: 3 } })).put();
+    assert.deepEqual(takeSeat(), { code: 'TRX', pid: 'pabc123', kind: 'team', more: { team: 'ABC', g: 3 } });
+    mem.set('harrier.seat', '{"code":"ABCD","pid":"<b>","at":9e15}'); assert.equal(takeSeat(), null);
+  } finally { put('sessionStorage', had[0]); put('document', had[1]); }
+});
 test('each player has a connection dot: a round trip, or quiet', () => {
   const net = memNet(); now = 1000;
   const H = host(net), g = guest(net, 'g1');
@@ -488,5 +527,22 @@ for (const [kind, start] of RELAYS) test(`${kind}: the relay: a directory room t
     for (const H of hosts) H.close();
     for (const c of open) try { c.leave(); } catch { /* gone */ }
     await relay.close();
+  }
+});
+
+test('the results of an online race lead with your own place, not the best of everyone\'s', async () => {
+  const { sheetOf, hero, whereHtml } = await import('../js/ui/results.js'), { makeField, scoringFor } = await import('../js/game/fields.js');
+  const { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js'), { RNG } = await import('../js/util.js');
+  const f = makeField(new RNG(4), { divKey: 'hsB', nTeams: 2, level: 60 }), ids = [f.entrants[0], f.entrants[3]].map((e) => e.ath.id);
+  const race = new Race({ course: courseById('vcp'), divKey: 'hsB', distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: ids, seed: 5 });
+  for (const r of race.humans) r.ctrl.auto = true;
+  while (!race.done) race.step(0.5);
+  const [a, b] = [...race.humans].sort((x, y) => x.place - y.place), top = () => Number(/class="place">(\d+)/.exec(hero(sheetOf(race, {})))?.[1]);
+  assert.equal(top(), a.place, 'on one screen, the best of you');
+  race.online = true;
+  for (const me of [a, b]) {
+    race.localId = me.ath.id;
+    assert.equal(top(), me.place);
+    assert.ok(!/Your runners/.test(whereHtml(sheetOf(race, { myTeam: me.teamId }))));
   }
 });

@@ -201,6 +201,8 @@ export class HostSession extends Session {
     };
     this.prev = okPid(opts.prev) ? opts.prev : null;
     this.gone = /** @type {Set<string>} */ (new Set());
+    /** those of them who said goodbye, not only fell silent */
+    this.byes = /** @type {Set<string>} */ (new Set());
     this.out = new Set(Array.isArray(L.out) ? L.out.filter(okPid) : []);
     this.outProf = /** @type {Set<string>} */ (new Set());
     this.n = 0;
@@ -221,11 +223,11 @@ export class HostSession extends Session {
       if (inp?.rid !== this.lobby.rid || this.lobby.ph !== 'race' || this.out.has(d.from)) return;
       // (someone who came to watch once it was on has no runner to steer: only that they need the race sent is passed on.
       // Without it they waited for a start that had been)
-      if (!p) { if (inp.resync) this.emit('input', d.from, inp); return; }
+      if (!p) { if (inp.resync || inp.fill) this.emit('input', d.from, inp); return; }
       p.seen = this.now(); this.back(d.from);
       this.emit('input', d.from, inp);
     });
-    this.hear(T.bye, (d) => { if (this.players.has(d.from)) this.drop(d.from); });
+    this.hear(T.bye, (d) => { if (this.players.has(d.from)) { this.byes.add(d.from); this.drop(d.from); } });
     this.hear(T.lobby, (d) => this.onRivalLobby(d));
     this.every(HELLO_MS, () => {
       const now = this.now();
@@ -276,6 +278,8 @@ export class HostSession extends Session {
     const had = this.players.get(p.pid), now = this.now(), racing = this.lobby.ph === 'race';
     if (had) this.measure(had, d, now);
     else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
+    // (one who knows no host yet had their page loaded again: they have nothing of the lobby)
+    if (had && racing && d.name != null && !d.to) this._needFull = true;
     if (had && racing) { had.seen = now; this.back(p.pid); this.hearSay(had, d.say, now); return; }
     // the player's own pick of team stands unless the host has moved them since (a higher tv)
     if (had && (had.tv ?? 0) > (p.tv ?? 0)) Object.assign(p, { tm: had.tm, tv: had.tv });
@@ -305,6 +309,13 @@ export class HostSession extends Session {
    * more are with has it; as many, the one that went on with it.
    * @param {Msg & { from: string }} d */
   onRivalRace(d) {
+    // (it has run it to its end: those are the results)
+    const res = /** @type {{ rid?: unknown } | null | undefined} */ (d.res);
+    if (d.ph !== 'race' && res?.rid === this.lobby.rid && this.players.has(d.from)) {
+      const L = cleanLobby(d, this.kits, this.ok);
+      if (L) this.yieldTo(d.from, L);
+      return;
+    }
     if (d.ph !== 'race' || d.rid !== this.lobby.rid) return;
     const theyFollowMe = d.prev === this.pid, iFollowThem = this.prev === d.from, twins = !!this.prev && d.prev === this.prev;
     if (!theyFollowMe && !iFollowThem && !twins) return;
@@ -418,7 +429,7 @@ export class HostSession extends Session {
     if (!this.gone.has(pid)) { this.gone.add(pid); this.emit('gone', pid); }
   }
   /** @param {string} pid */
-  back(pid) { if (this.gone.delete(pid)) this.emit('back', pid); }
+  back(pid) { this.byes.delete(pid); if (this.gone.delete(pid)) this.emit('back', pid); }
   /** take a player out of the lobby: they are told, and can't come back into this one @param {string} pid */
   kick(pid) {
     const p = this.players.get(pid);
@@ -455,7 +466,7 @@ export class HostSession extends Session {
   start(seed, { later = false } = {}) {
     this.lobby.setup = { ...this.lobby.setup, seed };
     for (const p of [...this.players.values()]) if (!p.gv) this.players.delete(p.pid);
-    this.lobby.ph = 'race'; this.lobby.rid++; this.lobby.res = null; this.lobby.ck = 0; this.gone.clear();
+    this.lobby.ph = 'race'; this.lobby.rid++; this.lobby.res = null; this.lobby.ck = 0; this.gone.clear(); this.byes.clear();
     if (!later) this.broadcast();
     return { rid: this.lobby.rid, setup: this.lobby.setup, players: this.list().map(({ ping: _p, ...p }) => p) };
   }
@@ -555,7 +566,8 @@ const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?
 
 export class GuestSession extends Session {
   /** handoff: the lobby goes on when its host leaves. takeover: so does a race (as it does with handoff)
-   * @param {Chan} chan @param {SessionOpts & { handoff?: boolean, takeover?: boolean, hostPid?: string }} opts */
+   * @param {Chan} chan @param {SessionOpts & { handoff?: boolean, takeover?: boolean, hostPid?: string, again?: boolean }} opts
+   * (again: the same player as before their page was loaded again) */
   constructor(chan, opts) {
     super(chan, opts);
     const now = this.now();
@@ -572,12 +584,17 @@ export class GuestSession extends Session {
     this.lobby = /** @type {Lobby | null} */ (null);
     this.lastT = /** @type {number | null} */ (null);
     this.offSince = /** @type {number | null} */ (null);
-    this.lastAt = 0; this.sayN = 0;
+    this.lastAt = 0;
+    this.sayN = opts.again ? Math.floor(Date.now() / 1000) : 0; // (above any the host has had from them)
     /** @type {{ i: number, t: string, k: number } | null} */
     this.pending = null;
     this.hear(T.lobby, (d) => this.onLobby(d));
     this.hear(T.snap, (d) => this.onSnap(d));
-    this.hear(T.bye, (d) => { if (this.state.kind === 'joined' && d.from === this.state.hostPid) this.hostLost('left'); });
+    /** who said goodbye while there was no host to hear it */
+    this.left = /** @type {Set<string>} */ (new Set());
+    this.hear(T.bye, (d) => {
+      if (this.state.kind === 'joined') { this.left.clear(); if (d.from === this.state.hostPid) this.hostLost('left'); } else this.left.add(d.from);
+    });
     this.every(HELLO_MS, () => this.beat());
     this.presence();
     this.hello();
@@ -635,7 +652,9 @@ export class GuestSession extends Session {
     if (st.kind === 'gone' || (st.kind === 'handoff' && d.from === st.from)) return;
     if (st.kind === 'taking') {
       if (d.from === st.from) { this.heardAgain(st); return; }
-      if (d.ph !== 'race' || d.rid !== this.lobby?.rid) return;
+      // (or it has been run to its end meanwhile: then its results)
+      const rid = this.lobby?.rid, res = /** @type {{ rid?: unknown } | null | undefined} */ (d.res);
+      if (d.ph === 'race' ? d.rid !== rid : res?.rid !== rid) return;
     }
     // (someone has gone on with the race, and this game hadn't yet noticed that its host is gone)
     if (st.kind === 'joined' && d.from !== st.hostPid && !(d.prev === st.hostPid && this.hostFaint(st))) return;
@@ -792,7 +811,7 @@ export class GuestSession extends Session {
     if (gone < GATHER_MS) return;
     const first = st.order.slice(0, st.order.indexOf(this.pid)).every((/** @type {string} */ p) => st.able.has(p)) ? GATHER_MS : UNHEARD_MS;
     if (k >= 0 && gone >= first + k * TAKE_STEP_MS) {
-      if (this.run?.ready()) this.promoteRace(st.from); else st.able.delete(this.pid);
+      if (this.run?.ready()) this.promoteRace(st.from, st.why); else st.able.delete(this.pid);
       return;
     }
     if (gone < (line.length ? UNHEARD_MS + line.length * TAKE_STEP_MS : 0) + TAKE_NONE_MS) return;
@@ -801,8 +820,8 @@ export class GuestSession extends Session {
     this.state = { kind: 'handoff', from: st.from, why: st.why, at: st.at, ph: 'race', order: st.order };
     this.emit('handoff', { why: st.why, name, ph: 'race' });
   }
-  /** @param {string} from */
-  promoteRace(from) {
+  /** @param {string} from @param {string} why */
+  promoteRace(from, why) {
     const L = /** @type {Lobby} */ (this.lobby);
     this.state = { kind: 'gone', why: 'promoted' };
     this.retire();
@@ -810,6 +829,8 @@ export class GuestSession extends Session {
       ...this.opts(), setup: L.setup, prev: from, players: L.pl.map((/** @type {Player} */ p) => ({ ...p, ping: undefined })), racing: { ck: L.ck ?? 0 },
       lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, out: L.out },
     });
+    for (const pid of this.left) if (H.players.has(pid)) { H.gone.add(pid); H.byes.add(pid); }
+    if (why === 'left') H.byes.add(from);
     this.successor = H;
     H.broadcast();
     this.emit('host', H);
