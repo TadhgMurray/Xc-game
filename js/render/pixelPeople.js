@@ -52,7 +52,7 @@ const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
 const FAN_FRAMES = 300;
 /**
  * A sprite to make ahead: its cache key and size (fine pixels a meter), box, what it is and supersampling.
- * @typedef {{ key: string, k: number, box?: number[], spec?: Spec, o?: { ss: number, cover: number }, back?: { at: number, tn: number, specAt: (at: number, kk: number, tn: number) => Spec }, guess?: number, near?: boolean, held?: boolean, from?: { code: number } }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full,
+ * @typedef {{ key: string, k: number, box?: number[], spec?: Spec, o?: { ss: number, cover: number }, back?: { at: number, tn: number, specAt: (at: number, kk: number, tn: number) => Spec }, guess?: number, near?: boolean, held?: boolean, due?: number, from?: { code: number } }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full,
  * held: a runner's, with one as good to stand in if it's late (covered), back: a runner's from behind, its box, spec and o worked out only once there is room for it (whole), from: what was planned from, forgotten if there was no room to ask (so it is planned again)
  */
 /** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, cols?: number[] }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
@@ -154,8 +154,10 @@ const NOW = [0, 0, 0, 0, 0, 0];
 
 /** which go to the workers (spriteCrew.js) first: runners' surest, then the fans near enough to need one of their own (fan: made there and
  * then if it isn't ready), runners' other ones, the rest of the fans; of a runner's, those that would be made on the page if late before
- * those with another to stand in @param {Plan} p */
+ * those with another to stand in, and from behind the soonest wanted first (due, in frames; 10 on is as a near fan's). By size alone
+ * the far half of a big pack never had a turn @param {Plan} p */
 const rank = (p) => {
+  if (p.due !== undefined) return (p.held ? 1.5 : 0) + Math.min(1.4, p.due * 0.1);
   if (p.spec?.kind !== 'f') return p.guess ? 2 + (p.held ? 0.5 : 0) : Number(!!p.held) * 1.5;
   return p.near ? 1 : 3;
 };
@@ -701,17 +703,21 @@ export class PixelPeople {
   }
   /** planNext's, once there is something new to ask for: the next two frames of the stride (n1, n2), at the size and turn they are
    * now and those they're about to be @param {DrawnRunner} r @param {number[]} at @param {number[]} size @param {number[]} turns
-   * @param {{ code: number }} from @param {(at: number, kk: number, tn: number) => string} keyAt
+   * @param {{ code: number, w: number }} from @param {(at: number, kk: number, tn: number) => string} keyAt
    * @param {(at: number, kk: number, tn: number) => Spec} specAt */
   // eslint-disable-next-line max-params -- planNext's own, and what it found
   planThese(r, [n1, n2, fr], [k, k2], [turn, t2], from, keyAt, specAt) {
-    const next = (/** @type {number} */ at, /** @type {number} */ kk, /** @type {number} */ guess, tn = turn) => {
+    // (frames until the next pose, and the one after)
+    const w = Math.max(from.w, 1e-3), P = Math.PI / 4, d1 = Math.min(30, (P - (((r.phase % P) + P) % P)) / w), d2 = d1 + P / w;
+    const next = (/** @type {number} */ at, /** @type {number} */ kk, /** @type {number} */ due, tn = turn) => {
       const key = keyAt(at, kk, tn);
-      if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, guess, from, held: covered(r, at, kk) });
+      if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, due, from, held: covered(r, at, kk) });
     };
-    next(n1, k, 0); next(n2, k, 1);
-    if (k2 !== k) { next(n1, k2, 0); next(n2, k2, 1); next(fr, k2, 1); }
-    if (t2 !== turn) { next(n1, k, 0, t2); next(fr, k, 0, t2); next(n2, k, 1, t2); }
+    next(n1, k, d1); next(n2, k, d2);
+    // (another size or turn is some frames off yet: SOON at most)
+    const o1 = Math.max(d1, SOON - 2), o2 = Math.max(d2, SOON - 2), o0 = SOON - 2;
+    if (k2 !== k) { next(n1, k2, o1); next(n2, k2, o2); next(fr, k2, o0); }
+    if (t2 !== turn) { next(n1, k, o1, t2); next(fr, k, o0, t2); next(n2, k, o2, t2); }
   }
   /**
    * planNext at speed, when a runner is at another pose nearly every frame and passes some by: the pose and the size
@@ -726,7 +732,7 @@ export class PixelPeople {
     for (let j = 1; j <= AHEAD_BY; j++) {
       const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = sizeOn(kTrue, v, j) / f;
       const kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(a + da * j, sizeOn(kTrue, v, j) / cssK), key = keyAt(at, kk, tn);
-      if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, guess: j > 2 ? 1 : 0, held: covered(r, at, kk) });
+      if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, due: j, held: covered(r, at, kk) });
     }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
@@ -796,6 +802,8 @@ export class PixelPeople {
     // (how much nearer they came since last frame: 1 / size goes evenly, as they stand still)
     const z = 1 / kTrue, v = m?.no === this.frameNo - 1 ? z - m.z : 0;
     if (m) { m.z = z; m.no = this.frameNo; }
+    // (coming or going, as is seen the frame after they first are: their next size is asked for then, not made here when it comes)
+    if (m && !m.dir && v) { m.dir = v < 0 ? 1 : -1; m.code = -1; }
     if (m?.code === code) return; // (planned already at this size and moment)
     if (!m) {
       m = { k, dir: 0, code: -1, z, no: this.frameNo }; this.fanK.set(sp.seed, m);
