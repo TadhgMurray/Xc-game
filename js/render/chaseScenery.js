@@ -879,7 +879,6 @@ export class ChaseScenery {
   tufts(ctx, clipY) {
     const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, real = this.real, W = this.sc.W, tr = this.sc.track;
     const P = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()];
-    let lw = 1;
     const tall = tallNear(cv.tall, cv.cam, 80); // (most often none)
     const { x: camX, y: camY, z: camZ } = cv.cam, { cy_, sy_, cp_, sp_, F, cx, cyS } = cv;
     // from just behind the lens (looking down a hill or around a bend, ground a meter or two ahead is well up the
@@ -892,7 +891,6 @@ export class ChaseScenery {
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
       const cy = clipY(m), T = this.tuftRow(m, onT), { V, B } = T, L = tuftsSeen(T, mid.k, keep), n = L.length;
-      lw = Math.max(1, 0.013 * mid.k);
       /** how steeply the ground is seen left, middle and right, where something needs it (NaN: not asked yet) */
       const vy = VY; vy[0] = NaN; vy[1] = mid.vy; vy[2] = NaN;
       for (let q = 0; q < n; q++) {
@@ -930,7 +928,9 @@ export class ChaseScenery {
       }
     }
     const g = th.rough;
-    ctx.lineCap = 'round'; ctx.lineWidth = lw * (real ? 1 : 1.5);
+    // (one width for them all, the far ones': by the last row's distance, as it was, every blade was 5 or 6 thick, and took 15
+    // times as long to draw, wherever the course doubles back and that row stands by the lens)
+    ctx.lineCap = 'round'; ctx.lineWidth = real ? 1 : 1.5;
     // half see-through, so each takes the ground's own color under it (solid, in the theme's one grass color, over the
     // photograph's ground they read as dark specks, dirt scattered on the grass)
     ctx.globalAlpha = 0.5;
