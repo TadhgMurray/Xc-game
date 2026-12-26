@@ -75,6 +75,8 @@ let broken = false, listening = false;
 let bufs = null;
 /** @type {{ murmur: AudioBuffer, cheer: AudioBuffer } | null} */
 let voices = null, voicing = false;
+/** who is waiting for them: the last race to ask @type {(() => void) | null} */
+let voiced = null;
 /** @type {Session | null} */
 let sess = null;
 // a race's sound (the crowd, the wind) stops while the tab is put away: the race it went with isn't drawn then
@@ -131,10 +133,11 @@ function makeBuffers(a) {
  * handed to `done`. With no worker, on the page a little at a time between frames @param {AudioContext} a @param {() => void} done */
 function crowdVoices(a, done) {
   if (voices) { done(); return; }
+  voiced = done; // (a race opened while they're still being made for the one before: they're this one's now)
   if (voicing) return;
   voicing = true;
   const buf = (/** @type {Float32Array} */ s) => { const b = a.createBuffer(1, s.length, VOICE_RATE); b.getChannelData(0).set(s); return b; };
-  const made = (/** @type {Float32Array[]} */ [m, c]) => { if (!voicing) return; voicing = false; voices = { murmur: buf(m), cheer: buf(c) }; done(); };
+  const made = (/** @type {Float32Array[]} */ [m, c]) => { if (!voicing) return; voicing = false; voices = { murmur: buf(m), cheer: buf(c) }; const f = voiced; voiced = null; f?.(); };
   const here = () => {
     const V = crowdSamples(), step = () => {
       try { const r = V.next(); if (r.done) { made(r.value); return; } } catch { voicing = false; return; }
