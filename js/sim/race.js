@@ -139,6 +139,8 @@ export function takeDial(race, r) {
 export const newCtrl = () => ({ auto: false, effort: 1.0, surge: false, follow: false, touched: undefined, dialSet: undefined, base: undefined,
   steer: undefined, dip: undefined, held: undefined, kick: undefined, steerAssist: undefined, jump: undefined, letgo: undefined });
 
+/** the share of the tank auto pace keeps for the finish */
+const AUTO_KEEP = 0.07;
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
 const COVER_STYLE = { pack: 0.75, front: 0.85, even: 0.15 };
 /** across the course from everyone: where a neighbor who has finished is put */
@@ -529,13 +531,24 @@ export class Race {
       c.touched = true;
       if (!c.dialSet) { c.dialSet = true; c.effort = this.defaultEffort(r); }
     }
-    if (c.auto) { this.decide(r); return r.target; }
+    if (c.auto) { r.hillAtk = null; this.decide(r); return this.withinMeans(r, r.target); }
     const ahead = c.follow ? this.groupAhead(r, 12) : null;
     const own = hillPace(this, r, ahead ? Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008) : ref * c.effort); // (attacking a climb: harder)
     const cov = holdPlayerCover(this, r); // a move you went with: his pace, or yours if that's quicker
     return cov != null ? Math.max(cov, own) : own;
   }
 
+  /**
+   * Auto pace runs the race for you, so it doesn't gamble as the field does: until the kick it holds back AUTO_KEEP of the tank,
+   * and with little left it goes with no one and presses no hill it can't pay for. (An even pace that ends on nothing was
+   * a blow-up on a hilly course as soon as anything went a little over.) @param {Runner} r @param {number} tgt
+   */
+  withinMeans(r, tgt) {
+    const ph = r.ph, dRem = this.legEnd(r) - r.s;
+    if (isShortEv(this.ev) || r.s - this.legStart(r) < 180 + ph.startBoost * 40 || (dRem < 900 && this.kickFeasible(r))) return tgt;
+    const f = 1 - (r.w - ph.dprime * AUTO_KEEP) / this.remE(r), safe = f <= 0.02 ? ph.vmax : this.csNow(r) / f;
+    return Math.min(tgt, safe * (1 + r.noise + 0.04 * clamp((r.w / ph.dprime - 0.3) / 0.5, 0, 1)));
+  }
   /** @param {Runner} r */
   inStartSprint(r) { return r.s < 150; }
   /** A sensible, slightly safe default: getting the most out of the race is up to you. @param {Runner} r */
