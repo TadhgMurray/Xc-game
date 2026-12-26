@@ -1,7 +1,7 @@
 // Recruiting for career mode: college coaches watch your high school results, write, offer and host
 // official visits, and you commit and sign. Later, the transfer portal between college seasons.
 
-import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
+import { RNG, clamp, hashStr, fmtTime, ordinal, stop } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
@@ -373,8 +373,8 @@ function rivalCommits(c) {
     const p = pool.length ? rng.pick(pool) : all[rng.int(0, all.length - 1)];
     rv.commit = p.id;
     msg(c, { kind: 'news', pid: p.id, title: 'Rival commits',
-      text: `Your rival ${fullName(rv.ath)} has committed to ${p.name}.` });
-    return `Your rival ${fullName(rv.ath)} committed to ${p.name}.`;
+      text: `Your rival ${fullName(rv.ath)} has committed to ${stop(p.name)}` });
+    return `Your rival ${fullName(rv.ath)} committed to ${stop(p.name)}`;
   });
 }
 

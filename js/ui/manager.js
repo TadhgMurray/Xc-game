@@ -2,7 +2,7 @@
 // history and coaching career), meet days, season review, job offers and recruiting.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, courseFor, DIVISIONS, xcDist, eventName } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
@@ -150,7 +150,7 @@ function jobs(app, d, grads) {
     const o = J.offers[+i];
     ask(app, `<h3>Take the job at ${esc(o.name)}?</h3><p>${esc(TIER_WORD[o.tier])}, prestige ${o.prestige}. You leave ${esc(d.team.name)} and its runners behind. Your trophies and records go with you.</p>`, ['Take the job', 'Not yet'], () => {
       D.takeJob(d, +i);
-      app.toast(`Welcome to ${d.team.name}.`);
+      app.toast(`Welcome to ${stop(d.team.name)}`);
       recruiting(app, d);
     });
   } });

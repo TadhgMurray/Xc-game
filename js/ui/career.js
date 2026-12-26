@@ -3,7 +3,7 @@
 // careerTrack.js.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, injuryName } from '../game/training.js';
@@ -410,7 +410,7 @@ const ACTS = new Map(Object.entries({
   tactic: tacticModal,
   'say-last': (app, c) => ask(app, '<h3>Make this your last season?</h3><p>You race it to the end, and then your career is over. You can change your mind until then.</p>', ['My last season', 'Not yet'], () => {
     if (PR.sayLast(c)) K.note(c, 'You said this season would be your last.', '');
-    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${c.team.name}.` }] });
+    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${stop(c.team.name)}` }] });
   }),
   unsay: (app, c) => { if (PR.unsay(c)) K.note(c, 'You changed your mind, and you keep running.', 'good'); K.saveCareer(c); hub(app, c); },
   retire: (app, c) => (c.tier === 'pro' ? askRetire(app, c, () => summary(app, c)) : askAbandon(app, c)),
