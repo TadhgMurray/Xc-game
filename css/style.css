@@ -391,6 +391,14 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .pl-place { --pin: #8d93a6; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px; align-self: stretch; color: var(--ink); padding: 4px 12px 6px; margin: -10px 0 -10px -14px; min-width: 96px; border-top: 6px solid var(--flag);
   background: linear-gradient(var(--pin), var(--pin)) 5px 4px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 5px) 4px / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) 5px calc(100% - 4px) / 4px 4px no-repeat, linear-gradient(var(--pin), var(--pin)) calc(100% - 5px) calc(100% - 4px) / 4px 4px no-repeat, var(--paper); }
 .pl-place b { font: 400 74px/.95 var(--lcd); font-variant-numeric: tabular-nums; min-width: 1.4em; }
+/* a field of a hundred or more: room for its last place from the start (at 100th the box grew, the buttons took a second row and the whole picture moved),
+   and on screens where that row was full, the buttons a little tighter */
+.pl-place.big b { min-width: 3ch; }
+@media (max-width: 1000px) and (min-height: 521px), (min-width: 1241px) and (max-width: 1310px) and (min-height: 521px) {
+  .console:has(.pl-place.big) .btns { gap: 4px; } .console:has(.pl-place.big) .btns .cbtn { padding-left: 9px; padding-right: 9px; }
+}
+@media (max-width: 760px) and (min-height: 521px) { .console:has(.pl-place.big) .btns .cbtn { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 760px), (max-height: 520px) { .console:has(.pl-place.big) { column-gap: 7px; } .pl-place.big { padding-left: 3px; padding-right: 3px; } }
 .pl-place span { font: 600 14px/1.2 var(--text); color: var(--mute); }
 .ctrls { display: grid; gap: 8px; align-content: center; }
 .gauge-row { display: grid; grid-template-columns: 4.8em minmax(0, 1fr) 3em; gap: 12px; align-items: center; font: 600 14px/1.1 var(--text); color: var(--dim); }
