@@ -20,7 +20,8 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { mtsacTrails, coursePaint } from './mtsacProps.js';
+import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
@@ -302,9 +303,8 @@ float vnoise(vec3 p) { // value noise: soft blobs a unit across (1-fetch 3D look
   return mix(rg.x, rg.y, f.z);
 }
 void main() {
-  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
-    float p = mod(vW.x - uRope.x, uRope.z);
-    if (p < uRope.y) discard;
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope.z: how near that is; vW.x, z: its middle)
+    if (distance(vW.xz, uCam.xy) <= uRope.z) discard;
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
@@ -2061,22 +2061,19 @@ export class GroundGL {
    * at the rope's height, hidden by the ground in front of it. @param {WebGLTexture[]} tex
    */
   *ropeMesh(tex) {
-    const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
+    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), Q = (PTS + 1) * 3;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
-    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const side of [-1, 1]) {
-      let prev = -1;
-      for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
-        if (s % 400 === 398) yield;
-        const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side)) { prev = -1; continue; }
-        const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
-        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
-        if (prev >= 0) I.push(prev, k);
-        prev = k;
+    for (let i = 0; i < (R?.n ?? 0); i++) {
+      if (i % 200 === 199) yield;
+      // (from stake to stake, by the third; each span's own middle with every corner, so all of it goes at once where it is drawn near)
+      const { P, M } = /** @type {import('./ropes.js').Ropes} */ (R);
+      for (let q = 0; q <= PTS; q += 4) {
+        const o = i * Q + q * 3, k = V.length / 13;
+        V.push(P[o], P[o + 1], P[o + 2] - 0.05, c[0], c[1], c[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
+        if (q) I.push(k - 1, k);
       }
     }
     if (!I.length) return null;
@@ -2357,7 +2354,7 @@ export class GroundGL {
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
-        gl.uniform3f(uL.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
+        gl.uniform3f(uL.uRope, 0, 0, ropeNear);
         this.drawParts(m, 0, true);
         continue;
       }
