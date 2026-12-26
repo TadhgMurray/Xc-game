@@ -51,11 +51,19 @@ test('daily: the first try counts, days in a row, and the line to send', () => {
   assert.deepEqual(D.tryOn(100), [100, 9, 84, 112410]);
   D.countTry(101, { place: 0, of: 84, time: null });
   assert.equal(D.tryText(D.tryOn(101)), 'Did not finish');
-  assert.equal(D.streak(101), 2); assert.equal(D.streak(102), 2, 'still on, today not run yet'); assert.equal(D.streak(103), 0);
+  assert.equal(D.streak(101), 0, 'left: not a day, and the run is over'); assert.equal(D.tries().best, 1);
+  D.countTry(102, { place: 3, of: 84, time: 1000 }); assert.equal(D.streak(102), 1, 'from one again');
+  D.countTry(103, { place: 3, of: 84, time: 1000 });
+  assert.equal(D.streak(103), 2); assert.equal(D.streak(104), 2, 'still on, today not run yet'); assert.equal(D.streak(105), 0);
   D.countTry(105, { place: 2, of: 84, time: 1000 });
   assert.equal(D.streak(105), 1); assert.equal(D.tries().best, 2);
   for (let i = 0; i < 60; i++) D.countTry(106 + i, { place: 2, of: 84, time: 1000 });
   assert.equal(D.streak(165), 61, 'longer than the days kept'); assert.equal(D.tries().days.length, 40);
   assert.equal(D.shareText([FIRST, 9, 84, 112410], 'Parliament Hill, HS Boys 5K', 4), 'Harrier race of the day, Dec 25: Parliament Hill, HS Boys 5K. 9th of 84, 18:44.1. 4 days in a row.');
+  // days counted before a race had to be finished stay
+  const id = Object.keys(JSON.parse(localStorage.getItem('harrier.daily')).by)[0];
+  localStorage.setItem('harrier.daily', JSON.stringify({ v: 1, by: { [id]: { days: [[101, 0, 84, 0], [100, 9, 84, 112410]], run: 2, best: 2 } } }));
+  assert.equal(D.streak(101), 2);
+  D.countTry(102, { place: 3, of: 84, time: 1000 }); assert.equal(D.streak(102), 3);
   localStorage.removeItem('harrier.daily');
 });
