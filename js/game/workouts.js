@@ -317,7 +317,7 @@ export const PHASES = {
  * @typedef {{ s: number, part: string, w: number, n: number }} LastWeek
  * @typedef {{ log: LogRow[], hist: HistWeek[], gains: Record<string, Record<string, Partial<Record<string, number>>>>,
  *   count: Record<string, Partial<Record<string, number>>>, target: Partial<Record<string, string>>,
- *   est: number, warm: string, ev?: WeekEvent, recent?: unknown, last?: LastWeek }} WkState
+ *   est: number, warm: string, ev?: WeekEvent, recent?: unknown, asked?: { s: number, n: Record<string, number> }, last?: LastWeek }} WkState
  * @typedef {{ season: number, part?: string, wi: number, sched: SchedEntry[], qual?: Partial<Record<string, unknown>>, wk?: unknown, ath?: Ath }} WPlanner
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean, sex?: string, weeks?: number,
  *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
@@ -467,7 +467,7 @@ export const DECISIONS = {
   },
   heavy: {
     when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek && raceLeft(c),
-    p: 0.6,
+    p: 0.2,
     text: (_c, wk) => `Coach asks how your legs are. They're heavy, with ${aSess(wk.days[1].s)} on Tuesday and ${aSess(wk.days[3].s)} on Thursday.`,
     opts: { push: { label: 'Say they\'re fine', sub: 'You gain from both, and race on more tired legs' }, ease: { label: 'Tell the truth', sub: 'You lose Thursday\'s session' } },
     def: 'push',
@@ -477,7 +477,7 @@ export const DECISIONS = {
     },
   },
   mate: {
-    when: (_c, wk) => hard(wk.days[3].s), p: 0.3, who: A.dropped,
+    when: (_c, wk) => hard(wk.days[3].s), p: 0.11, who: A.dropped,
     text: (c, _wk, who) => {
       const m = A.mateOf(c, who), W = A.words(c), next = c.sched[c.wi]?.type === 'meet' ? 'Saturday' : 'next Saturday';
       return m ? `${fullName(m)} got dropped last week and hasn't said much since. ${W.He}'s ${ordinal(A.spotOf(c, m))} on the team, and you race ${next}.` : '';
@@ -492,7 +492,7 @@ export const DECISIONS = {
     },
   },
   fresh: {
-    when: (c) => c.tier !== 'pro', p: 0.07, who: A.freshman,
+    when: (c) => c.tier !== 'pro', p: 0.035, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
     opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury you saw coming' } },
     def: 'leave',
@@ -502,7 +502,7 @@ export const DECISIONS = {
     },
   },
   rival: {
-    when: (c, wk) => c.tier === 'hs' && c.part !== 'track' && wk.days[6].s === 'long', p: 0.07, who: A.nearRival,
+    when: (c, wk) => c.tier === 'hs' && c.part !== 'track' && wk.days[6].s === 'long', p: 0.04, who: A.nearRival,
     text: (c, _wk, who) => { const r = c.rivals?.find((x) => x.ath.id === who); return r ? `${fullName(r.ath)} of ${r.team.name} asks if you want to do Sunday's long run together.` : ''; },
     opts: { go: { label: 'Run it together', sub: 'A hard one. It makes you both better' }, solo: { label: 'Run with your team', sub: 'Easier legs, and no help to a rival' } },
     def: 'solo',
@@ -516,7 +516,7 @@ export const DECISIONS = {
   },
   dance: {
     when: (c) => c.tier === 'hs' && c.part !== 'track' && (c.sched[c.wi]?.week ?? 0) >= 3,
-    p: 0.05,
+    p: 0.04,
     who: (c) => partnerOf(c)?.id,
     text: (c, _wk, who) => `Homecoming is Saturday night, and ${nameOf(c, who)} wants you there.`,
     opts: { go: { label: 'Go', sub: 'A good night, and a tired Sunday' }, skip: { label: 'Stay in', sub: 'A good long run on Sunday' } },
@@ -534,6 +534,71 @@ export const DECISIONS = {
     def: 'own',
     apply: (a, ch, say) => { if (ch === 'follow') a.morale += 0.03; else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } },
   },
+  rain: {
+    when: (c, wk) => c.part !== 'track' && hillSlot(wk) !== null && !wk.raceWeek && (c.mates ?? []).length >= 3, p: 0.3, who: (c) => partnerOf(c)?.id,
+    text: (c, wk, who) => {
+      const two = (c.mates ?? []).find((m) => m.id !== who && !(m.injury > 0));
+      return `It's rained for two days, and ${hillSlot(wk) === 'k1' ? 'Tuesday' : 'Thursday'} is hills. ${nameOf(c, who)}${two ? ` and ${fullName(two)} are` : ' is'} going to the track instead.`;
+    },
+    opts: { mud: { label: 'Run them in the mud', sub: 'Better in soft races, a little more tired' }, track: { label: 'Go to the track', sub: 'More speed and fresher legs, no hill work' } },
+    def: 'mud',
+    apply: (a, ch, say) => {
+      if (ch === 'mud') { a.a.mud = Math.min(99, a.a.mud + 0.8); a.fatigue += 0.03; a.morale += 0.03; say('You ran your hills in the mud, and came back brown to the knees. Terrain +0.8.', 'good'); }
+      else { a.fatigue = Math.max(0, a.fatigue - 0.02); say('You ran quick 400s on the track, and kept your legs out of the mud.', 'good'); }
+    },
+  },
+  exams: {
+    when: (c, wk) => c.tier !== 'pro' && hard(wk.days[3].s), p: 0.07,
+    text: (_c, wk) => `Three exams this week, and you're short of sleep. Thursday's session is ${aSess(wk.days[3].s)}.`,
+    opts: { run: { label: 'Fit it all in', sub: 'You keep the session, and start next week tired' }, sleep: { label: 'Sleep instead', sub: 'Fresher legs. You lose Thursday\'s session' } },
+    def: 'run',
+    apply: (a, ch, say) => {
+      if (ch === 'run') { a.fatigue += 0.05; liftEnd(a, 0.1); say('You ran, studied and slept five hours a night. You could do with a quiet week.'); }
+      else { a.morale += 0.02; say('You slept through Thursday\'s session, and the exams went fine.', 'good'); }
+    },
+  },
+  late: {
+    when: (_c, wk) => wk.raceWeek && wk.days[6].s === 'long', p: 0.05,
+    text: (c) => `You won't be home from Saturday's race until 2 in the morning. ${c.tier === 'pro' ? 'Your group runs' : 'The team runs'} long at 8.`,
+    opts: { run: { label: 'Get up and run', sub: 'You keep your long run, on no sleep' }, sleep: { label: 'Sleep in', sub: 'A short easy run later. Fresher next week' } },
+    def: 'run',
+    apply: (a, ch, say) => {
+      if (ch === 'run') { a.fatigue += 0.05; liftEnd(a, 0.12); say('You were there at 8 on Sunday, on five hours\' sleep.'); }
+      else { a.morale += 0.03; say('You slept until 11 on Sunday and jogged in the afternoon.', 'good'); }
+    },
+  },
+  kids: {
+    when: (c, wk) => c.part !== 'track' && hard(wk.days[3].s) && !wk.raceWeek, p: 0.08,
+    text: (c) => `${c.tier === 'pro' ? 'A local youth' : 'The middle school'} team wants a runner to help at practice on Thursday, when you'd be doing your own.`,
+    opts: { help: { label: 'Help out', sub: 'Good for your spirits and your racecraft. No session' }, own: { label: 'Do your session', sub: 'You\'re fitter for it' } },
+    def: 'own',
+    apply: (a, ch, say) => {
+      if (ch !== 'help') { liftEnd(a, 0.1); return; }
+      a.morale += 0.05; a.a.iq = Math.min(99, a.a.iq + 0.3);
+      say('You showed forty kids how to start slower than they want to. Racecraft +0.3.', 'good');
+    },
+  },
+  town: {
+    when: (c, wk) => c.part !== 'track' && !wk.raceWeek && wk.days[6].s === 'long', p: 0.045,
+    text: () => 'There\'s a 5K in town on Sunday morning. It would be instead of your long run.',
+    opts: { race: { label: 'Run the 5K', sub: 'Good for your kick and speed, and hard on the legs' }, long: { label: 'Run long', sub: 'Endurance, and easier legs' } },
+    def: 'long',
+    apply: (a, ch, say) => {
+      if (ch !== 'race') return;
+      a.fatigue += 0.07; a.a.kck = Math.min(99, a.a.kck + 0.3); a.a.spd = Math.min(99, a.a.spd + 0.2); a.morale += 0.04;
+      say('You ran the town 5K hard to the line. Kick +0.3, Speed +0.2.', 'good');
+    },
+  },
+  heat: {
+    when: (c) => c.part !== 'track' && (c.sched[c.wi]?.week ?? 9) <= 3, p: 0.11,
+    text: () => 'It\'s going to be hot all week. You can run at 5:30 in the morning, or in the afternoon heat.',
+    opts: { early: { label: 'Run at 5:30', sub: 'Cooler and easier, and early to bed' }, hot: { label: 'Run in the heat', sub: 'It builds endurance, and takes more out of you' } },
+    def: 'early',
+    apply: (a, ch, say) => {
+      if (ch === 'hot') { liftEnd(a, 0.15); a.fatigue += 0.07; say('You ran in the heat all week and got used to it. Endurance +0.1.', 'good'); }
+      else { a.fatigue = Math.max(0, a.fatigue - 0.03); a.morale -= 0.01; say('You ran at 5:30 all week, and were asleep by 9.'); }
+    },
+  },
   altitude: {
     when: (c) => c.tier === 'pro' && c.part !== 'track' && !c.pro, // (a pro who runs their own winter pays for a camp)
     p: 0.07,
@@ -544,6 +609,11 @@ export const DECISIONS = {
   },
 };
 /** @typedef {keyof typeof DECISIONS} DecisionId */
+/** no question comes up more than this in a season */
+export const ASK_MOST = 2;
+/** the day a week's hills are on, if it has any @param {Week} wk @returns {'k1' | 'k2' | null} */
+function hillSlot(wk) { return wk.days[1].s === 'hills' ? 'k1' : wk.days[3].s === 'hills' ? 'k2' : null; }
+
 /** @param {WCareer} c @param {string | undefined} id */
 function nameOf(c, id) { const m = A.mateOf(c, id); return m ? fullName(m) : 'A teammate'; }
 /** The best of your teammates, if better than you. @param {WCareer} c */
@@ -564,16 +634,18 @@ export function weekDecision(c, wk) {
   if (w.ev?.key === key && known(w.ev)) return w.ev.id ? w.ev : null;
   const rng = new RNG((c.seed || 1) + c.season * 389 + c.wi * 53 + (c.part === 'track' ? 7 : 0));
   const recent = Array.isArray(w.recent) ? w.recent : [];
+  /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || recent.includes(id)) continue;
+      if (!rng.chance(D.p) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
       if (ok && D.who && !(ev.who = D.who(c))) ok = false;
       if (ok) { ev.id = id; break; }
     }
   }
-  w.ev = ev; w.recent = [...recent, ev.id].slice(-3);
+  if (ev.id) asked.n[ev.id] = (asked.n[ev.id] ?? 0) + 1;
+  w.asked = asked; w.ev = ev; w.recent = [...recent, ev.id].slice(-3);
   return ev.id ? ev : null;
 }
 /** @param {WeekEvent | null} ev */
@@ -597,6 +669,9 @@ export function decidedWeek(c, wk) {
   if (ev?.id === 'heavy' && ch === 'ease') return rebuild(wk, 'k2', 'easy');
   if (ev?.id === 'mate' && ch === 'with') return rebuild(wk, 'k2', 'easy');
   if (ev?.id === 'rival' && ch === 'go') return rebuild(wk, 'long', 'prog');
+  if (ev?.id === 'rain' && ch === 'track') return rebuild(wk, hillSlot(wk) ?? 'k1', 'fast');
+  if ((ev?.id === 'exams' && ch === 'sleep') || (ev?.id === 'kids' && ch === 'help')) return rebuild(wk, 'k2', 'easy');
+  if ((ev?.id === 'late' && ch === 'sleep') || (ev?.id === 'town' && ch === 'race')) return rebuild(wk, 'long', 'easy');
   return wk;
 }
 /** @param {Week} wk @param {Slot} slot @param {SessionKey} s */
