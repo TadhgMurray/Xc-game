@@ -899,24 +899,24 @@ export class ChaseView {
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
-  warmUp() {
+  warmUp(cap = 24) {
     const sc = this.sc;
     if (!this.ready && lidarPending(sc.course.id)) { waitOff(); return false; } // (its land and trees still loading)
     if (!this.ready) { // build in slices so warm-up completes fast without starving input or rendering
       // (none more this call once it waits on the worker: buildPool.js)
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
-      while (performance.now() - t0 < 16) {
+      while (performance.now() - t0 < Math.min(cap, 16)) {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
-        if (r.value === WAIT) { this.warmScn(t0, 40); break; } // (nothing else to do this frame: most of it)
+        if (r.value === WAIT) { this.warmScn(t0, cap < 16 ? cap : 40); break; } // (nothing else to do this frame: most of it)
       }
       return false;
     }
-    if (this.scn && !this.warmScn(performance.now(), 24)) return false;
+    if (this.scn && !this.warmScn(performance.now(), cap)) return false;
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
-      this.glWarm = this.glOn(true)?.more(20) ?? true;
+      this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
       if (this.glWarm) restWorkers();
       return false;
     }
@@ -925,11 +925,13 @@ export class ChaseView {
     // a film: nothing is waited for there)
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
     // (and meanwhile all that stands in it made ready, a few milliseconds a call)
-    if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now()); return false; }
+    if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now(), Math.min(cap, 16)); return false; }
     if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
     waitOff();
     return false;
   }
+  /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
+  forRunners() { this.rehearsed = false; this._rh = undefined; }
   /** the 3D ground drawn once as the first frame will see it, not shown (GroundGL.preDraw): the camera's state as it was
    * after, so the first frame is just as it would have been */
   preDraw() {
@@ -957,7 +959,7 @@ export class ChaseView {
    * second after it the field stood there in plain drawings, a sprite or two made a frame.)
    * @param {number} t0
    */
-  rehearse(t0) {
+  rehearse(t0, ms = 16) {
     const gl = this.glv, sc = this.sc;
     // (only a race yet to start, in this view: one under way has moved on before it is seen)
     if (!gl || gl.lost || gl.softGL || !sc.pp || sc.view !== 'chase' || sc.race.t !== 0) return true;
@@ -965,7 +967,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._rh ??= this.rehearseSteps(gl));
-      while (!(done = !!g.next().done) && performance.now() - t0 < 16);
+      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
     });
     if (done) this._rh = undefined;
     return done || !this._rh;
@@ -1032,7 +1034,7 @@ export class ChaseView {
     const sc = this.sc, scn = this.scn, Hv = sc.H - sc.insetBottom, size = `${sc.W}:${Hv}`;
     if (!scn) return true;
     const last = /** @type {string | undefined} */ (this.warmFor);
-    if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; }
+    if (last !== size) { this.warmFor = size; this.warmed = false; scn.warmG = undefined; if (last) this.forRunners(); }
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
     while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);

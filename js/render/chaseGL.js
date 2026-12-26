@@ -1284,7 +1284,9 @@ export class GroundGL {
     // which tiles each block looks up, and the grid as textures: buildJobs.js gridJob)
     const { L, use, tex: t0 } = yield* this.wait(this.job('gridJob', [V, { nx, ny, even, B, mark: null, full: true, mask: o.mask,
       first: true, maxTex: gl.getParameter(gl.MAX_TEXTURE_SIZE) }]));
+    yield;
     const { vao, eb } = yield* this.vaoOf(V, null);
+    yield;
     const P = L.P, NB = P.length / 8;
     const t = t0 ? yield* this.gridTextures(t0, nx, ny) : null, e = even[0], f = even[1];
     /** @type {Grid} */ const grid = { L, V: /** @type {Float32Array | null} */ (t ? V : null), mark: new Uint8Array((nx - 1) * (ny - 1)),
@@ -1298,23 +1300,12 @@ export class GroundGL {
   /**
    * A grid's colors, weights and slopes as two textures (from buildJobs.js gridJob's numbers), for the shader to work
    * out a coarse block's pixels from as the full grid has them (uGrid), sent up a slice of rows at a time.
-   * @param {Float32Array[]} AB @param {number} nx @param {number} ny @returns {Generator<unknown, WebGLTexture[]>}
+   * @param {Uint8Array[]} AB @param {number} nx @param {number} ny @returns {Generator<unknown, WebGLTexture[]>}
    */
   *gridTextures(AB, nx, ny) {
     const gl = this.gl, rows = Math.max(1, Math.floor(UPLOAD / (nx * 4))), out = [];
     for (let ti = 0; ti < AB.length; ti++) {
-      const d = AB[ti], u8 = new Uint8Array(nx * ny * 4);
-      if (ti === 0) {
-        for (let i = 0; i < u8.length; i++) u8[i] = Math.max(0, Math.min(255, Math.round(d[i] * 255)));
-      } else {
-        for (let i = 0; i < u8.length; i += 4) {
-          u8[i] = Math.max(0, Math.min(255, Math.round(d[i] * 255)));
-          u8[i + 1] = Math.max(0, Math.min(255, Math.round((d[i + 1] * 0.25 + 0.5) * 255)));
-          u8[i + 2] = Math.max(0, Math.min(255, Math.round((d[i + 2] * 0.25 + 0.5) * 255)));
-          u8[i + 3] = 255;
-        }
-      }
-      const t = /** @type {WebGLTexture} */ (gl.createTexture());
+      const u8 = AB[ti], t = /** @type {WebGLTexture} */ (gl.createTexture());
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, nx, ny, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);

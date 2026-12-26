@@ -5,7 +5,8 @@
 
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
-import { roundRect } from './runner.js';
+import { kitFor, roundRect } from './runner.js';
+import { same } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
@@ -71,6 +72,18 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
 const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'liftE', 'dtLast', 'farTreeBase', 'topDepth'];
+/** water lying in the hollows (setRace) @param {SceneRace} race */
+function lyingOf(race) {
+  const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
+  if (c.track) return 0;
+  const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? hashStr(c.id)) >>> 0;
+  const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
+  // a dry country gets it seldom and shallow (a sprinkler, a storm earlier in the week)
+  const odds = c.theme.dry ? 0.15 : 0.5, deep = c.theme.dry ? 0.25 : 0.45;
+  return wet || u(17) < odds ? 0.3 + u(29) * deep : 0;
+}
+/** a gray sky in it, or none said (quantizer) @param {SceneRace} race */
+function grayOf({ weather: wx }) { return wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -216,11 +229,7 @@ export class Scene {
     this.wet = this.course.weather === 'rain' || this.course.weather === 'drizzle';
     // water lying in the hollows from earlier in the week: on some race days, rain today or not
     // (never in a dry country); deeper on a wet day. Seeded by the race, so it holds all race.
-    const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? this.seed) >>> 0;
-    const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
-    // a dry country gets it seldom and shallow (a sprinkler, a storm earlier in the week)
-    const odds = this.theme.dry ? 0.15 : 0.5, deep = this.theme.dry ? 0.25 : 0.45;
-    this.lying = this.course.track ? 0 : (this.wet || u(17) < odds ? 0.3 + u(29) * deep : 0);
+    this.lying = lyingOf(race);
     this.hays = this.track.features.filter((f) => f.type === 'hay');
     this.geom = this.course.track ? ovalOf(this.course) : null; // lanes, and the bank on an indoor oval
     this.camS = (race.player ?? race.runners[0]).s;
@@ -229,6 +238,24 @@ export class Scene {
     this.dropChase();
     this.sunE = null;
     this.resize(true);
+  }
+
+  /** water lying in the hollows on a race's day (for the tests) */ static lyingOf = (/** @type {SceneRace} */ race) => lyingOf(race);
+  /** Whether a race looks as this one's does, all but its runners: the same course, distance, sky, water lying on it and
+   * teams' tents, in the style drawn in now (a view made for one will do for the other: ui/aheadView.js). @param {SceneRace} race */
+  looksLike(race) {
+    const was = this.race, T = was.track, t = race.track, kits = (/** @type {SceneRace} */ r) => Object.values(r.teams).map(kitFor);
+    return race.course === was.course && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+      same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
+      lyingOf(race) === this.lying && !race.weather === !was.weather && grayOf(race) === grayOf(was) && same(kits(was), kits(race)) && this.style === styleFrom(store.get('harrier.gfx'));
+  }
+  /** another race that looks the same (looksLike) in the place of this one @param {SceneRace} race */
+  swapRace(race) {
+    this.race = race; this.track = race.track;
+    this.hays = this.track.features.filter((f) => f.type === 'hay');
+    this.camS = (race.player ?? race.runners[0]).s;
+    this.camElev = this.track.elevAt(Math.max(0, this.camS));
+    this.chase?.forRunners();
   }
 
   // put the side view's camera straight on the runner it follows, as if it had been there all
@@ -387,9 +414,9 @@ export class Scene {
   // people baked in one view are kept in all of them, as they share those people: pixelPeople.js)
   quantizer() {
     if (!this.pixel) return null;
-    const sh = this.opts.shared, wx = this.race.weather;
+    const sh = this.opts.shared;
     // (gray today, or once it rains: a course's usual sky can be clear)
-    const gray = wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined;
+    const gray = grayOf(this.race);
     const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray));
     if (!sh) return newQ();
     if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
@@ -622,13 +649,13 @@ export class Scene {
 
   // While the start sheet hides the race: what the first frame needs is made a piece a call
   // (on a phone that's most of a second in all), so the sheet shows at once. True when done.
-  warmUp() {
+  warmUp(cap = 24) {
     if (!this.hasRace) return true;
     const tLut = performance.now();
     let lut = !this.gq || this.gq.built;
     while (!lut && this.gq) {
       lut = this.gq.buildStep();
-      if (performance.now() - tLut >= (this.view === 'chase' ? 8 : 12)) break;
+      if (performance.now() - tLut >= Math.min(cap, this.view === 'chase' ? 8 : 12)) break;
     }
     // (the palette pass run once on the GPU as soon as its table is made, unseen: its first run, its shaders made ready
     // and the table sent up, was a good part of the first frame)
@@ -638,7 +665,7 @@ export class Scene {
       const ch = this.ensureChase();
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
-      if (!ch || !ch.warmUp() || !lut) return false;
+      if (!ch || !ch.warmUp(cap) || !lut) return false;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;
     }

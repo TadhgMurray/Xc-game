@@ -126,7 +126,16 @@ const PLAN_CACHE = new WeakMap();
  * @returns {Plan}
  */
 export function buildPlan(course, tr) {
-  if (tr.D > tr.lap && !course.track && !course.oval) return longPlan(course, tr);
+  const g = planSteps(course, tr);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** the same, a piece at a time (kept, as it is: the race that asks for it next has it at once)
+ * @param {Course} course @param {Parameters<typeof buildPlan>[1]} tr @returns {Generator<void, Plan>} */
+export function* planSteps(course, tr) {
+  if (tr.D > tr.lap && !course.track && !course.oval) {
+    if (!longKept(course, tr)) yield* planSteps(course, lapOf(course, tr));
+    return longPlan(course, tr);
+  }
   const key = `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}:${course.oval ? JSON.stringify(course.oval) : ''}`;
   let byKey = PLAN_CACHE.get(course.map);
   if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
@@ -136,6 +145,7 @@ export function buildPlan(course, tr) {
   const path = coursePath(course);
   const mk = lap / path.len;
   const { hwL, terrL, ampRaw } = widths(course, tr, n);
+  yield;
   const bx = new Float32Array(lap), by = new Float32Array(lap);
   for (let p = 0; p < lap; p++) { const [mx, my] = pointAt(path, p / lap); bx[p] = mx * mk; by[p] = -my * mk; }
   // a course whose map doesn't come back to the start (a gap of more than a few strides). Raced further than one lap
@@ -146,11 +156,15 @@ export function buildPlan(course, tr) {
   // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
   // jitter of the trace is smoothed out, and its trails don't wiggle
   const exact = !!course.exact, placed = { k: mk, ox: 0, oy: 0 };
+  yield;
   const [cx, cy] = course.oval ? ovalLine(course, n) : resample(...smoothLoop(bx, by, hwL, lap, open, exact), lap, n, open, exact, placed);
+  yield;
   const ovals = course.track ? [] : trueOvals(course, [cx, cy], lap, n, placed);
   // trails wiggle (the amplitude blurred so they ease in and out of it); the track doesn't
   let amp = new Float32Array(n);
+  yield;
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
+  yield;
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
   // direction along the course, over a long enough span that the tapes 25 m out from the
   // center run smooth rather than zigzagging
@@ -175,6 +189,11 @@ export function buildPlan(course, tr) {
   return plan;
 }
 
+const longKey = (/** @type {{ D: number, lap: number, width: ArrayLike<number> }} */ tr) => `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}`;
+/** @param {Course} course @param {{ D: number, lap: number, width: ArrayLike<number> }} tr */
+const longKept = (course, tr) => PLAN_CACHE.get(course.map)?.get(longKey(tr))?.src === course.s;
+/** one lap of it @param {Course} course @param {{ lap: number, width: ArrayLike<number> }} tr */
+const lapOf = (course, tr) => new Track(course, Math.floor(tr.lap), { startWidth: tr.width[0] });
 /**
  * A race of more than one lap over a cross country course: every lap on the line of the course as it's raced once around,
  * and where that ends away from its start, a link from each lap to the next (the last runs on to the finish).
@@ -182,12 +201,12 @@ export function buildPlan(course, tr) {
  * @param {Course} course @param {{ lap: number, D: number, offset: number, width: ArrayLike<number>, linkAt: (s: number) => number }} tr @returns {Plan}
  */
 function longPlan(course, tr) {
-  const key = `${tr.D}:${tr.lap}:${Math.round(tr.width[0] * 100)}`;
+  const key = longKey(tr);
   let byKey = PLAN_CACHE.get(course.map);
   if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
   const hit = byKey.get(key);
   if (hit?.src === course.s) return hit;
-  const once = buildPlan(course, new Track(course, Math.floor(tr.lap), { startWidth: tr.width[0] })), { hwL } = widths(course, tr, once.n);
+  const once = buildPlan(course, lapOf(course, tr)), { hwL } = widths(course, tr, once.n);
   /** @type {Plan & { src: object }} */
   const plan = { ...once, hwL, src: course.s };
   if (once.open && course.link) {

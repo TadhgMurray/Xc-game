@@ -4,6 +4,9 @@ import { esc, RNG, store, clamp, fmtTime } from '../util.js';
 import { COURSES, TRACK_EVENTS, eventName, xcDist, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
+import { Track } from '../sim/track.js';
+import { planSteps } from '../sim/plan.js';
+import { startOf } from '../sim/startWidth.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
@@ -389,7 +392,37 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }));
+  clearTimeout(soon);
+  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
+  // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
+  withCode((m) => m.aheadLoad(course));
+  soon = setTimeout(() => {
+    if (!onSetup() || st.course !== id) return;
+    // (where the course goes, a piece at a time: kept, and most of what making the race takes)
+    const g = planSteps(course, new Track(course, raceDistance(course, st.div), { startWidth: startOf(f.n * (tier === 'pro' ? 6 : 7)) }));
+    const on = () => {
+      if (!onSetup() || st.course !== id) return;
+      if (!g.next().done) { soon = setTimeout(on, 0); return; }
+      withCode((m) => { try { m.beginView(soloSoon(st), onSetup); } catch (e) { console.warn('race not begun early', e); } });
+    };
+    soon = setTimeout(on, 0);
+  }, 250 * 2 ** Math.min(3, flicked));
+  flicked = id === last ? flicked : flicked + 1; last = id;
+  clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
+}
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let soon;
+/** courses picked one after another (none for 4 s: begun again): each waits twice as long before anything is made for it, as the last was made for nothing */
+let flicked = 0, last = '';
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let calm;
+const onSetup = () => !!$opt('#q-go')?.offsetParent;
+/** the race to come, made while it is set up: for which settings, and from which seed
+ * @type {{ key: string, seed: number, race: ReturnType<typeof soloRace> } | null} */
+let coming = null;
+/** it; made again from the same seed where the settings are others (the same teams, where they can be) @param {QuickState} st */
+function soloSoon(st) {
+  const key = JSON.stringify(st);
+  if (coming?.key !== key) { const seed = coming?.seed ?? (Math.random() * 1e9) | 0; coming = { key, seed, race: soloRace(new RNG(seed), st) }; }
+  return coming.race;
 }
 
 /**
@@ -406,6 +439,7 @@ let going = false;
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
@@ -418,7 +452,9 @@ function start(app, st) {
     run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => /** @type {RaceCode} */ (code).localHooks(r, humans, { split: splitOn(st) }) });
     return;
   }
-  run(app, st, soloRace(rng, st), { same: sameRace });
+  const race = trk || st.role !== 'race' ? soloRace(rng, st) : soloSoon(st);
+  coming = null;
+  run(app, st, race, { same: sameRace });
 }
 /**
  * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.

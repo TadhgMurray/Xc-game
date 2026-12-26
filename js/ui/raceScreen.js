@@ -9,6 +9,7 @@ import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { noteBar, takeView, dropView } from './aheadView.js';
 import { waitedSince } from '../render/buildPool.js';
 import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -86,7 +87,21 @@ export function runRace(app, opts) {
   dropLast();
   leaveMeet();
   const v = new RaceView(app, opts);
+  dropView(); // (one made for another race)
   return { scene: v.scene, cleanup: v.cleanup };
+}
+
+/** How tall the bar below the picture will be in a race you run: laid out once, unseen (aheadView.js). @param {Race} race */
+export function barHeight(race) {
+  const root = $('#scr-race');
+  if (root.classList.contains('on')) return 0;
+  root.dataset.assist = store.get('harrier.assist') ?? 'full';
+  root.style.visibility = 'hidden';
+  root.innerHTML = raceHtml(race, race.course.country === 'USA' ? 'mi' : 'km', MODE_CTRLS.player(/** @type {any} */ ({ race })));
+  root.classList.add('on');
+  const h = $('#console', root).offsetHeight;
+  root.classList.remove('on'); root.innerHTML = ''; root.style.visibility = '';
+  return h;
 }
 
 /** @type {Partial<Record<string, (v: RaceView, down: boolean) => boolean | void>>} */
@@ -159,8 +174,11 @@ export class RaceView {
     this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
     this.root.classList.remove('drawn');
     app.show('race');
-    this.scene = /** @type {RaceScene} */ (new Scene($canvas('.race-cv', this.root)));
-    this.scene.setRace(race);
+    // (the view made while the page before was up, if it is this race's: aheadView.js)
+    const ahead = this.mp ? null : takeView(race), cv = $canvas('.race-cv', this.root);
+    if (ahead) cv.replaceWith(ahead.cv);
+    this.scene = /** @type {RaceScene} */ (ahead ?? new Scene(cv));
+    if (ahead) ahead.resize(); else this.scene.setRace(race);
     sound.begin(race);
     this.setView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase');
     this.coachR = this.followMine();
@@ -803,6 +821,7 @@ export class RaceView {
     const { el, state, scene } = this, ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
+    if (!this.mp) noteBar(this.mode, ch);
     scene.hideBottom = el.console.offsetWidth >= this.root.clientWidth - 1 ? ch : 0;
   }
   /** what lies over the picture, for the name tags to keep clear of (scene.js clearOf) */

@@ -88,6 +88,15 @@ function letIdleGo() {
   for (let i = ws.length - 1; i >= 0; i--) if (!ws[i].n) ws.splice(i, 1)[0].w.terminate();
 }
 
+/** What is being made is wanted by nobody any more: the workers in the middle of it stopped at once, and new ones started for the next. */
+export function cutWork() {
+  for (let i = ws.length - 1; i >= 0; i--) if (ws[i].n) {
+    const [o] = ws.splice(i, 1);
+    o.w.terminate();
+    for (const [id, j] of pend) if (j.at === o) { j.sent = false; pend.delete(id); }
+  }
+}
+
 /**
  * Start a job (buildJobs.js JOBS[name] with args): on a worker if there is one (its arguments copied to it, so they
  * stay here, unchanged, for the page to make it with should the worker fail). @param {string} name @param {any[]} args

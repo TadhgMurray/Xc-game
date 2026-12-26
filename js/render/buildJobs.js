@@ -123,7 +123,7 @@ export function* treeMeshes(trees, sun, bark, O, part = 0) {
  * @param {Float32Array} V @param {{ nx: number, ny: number, even: number[], B: number, mark: Uint8Array | null, full?: boolean,
  *   mask: Uint8Array | null, first?: boolean, maxTex?: number }} o mask: per cell, whether it is drawn (none: all of them);
  *   first: the use and the textures too; maxTex: the largest texture there may be
- * @returns {Generator<void, { L: import('./groundLod.js').GridLod, use: Uint8Array | null, tex: Float32Array[] | null }>}
+ * @returns {Generator<void, { L: import('./groundLod.js').GridLod, use: Uint8Array | null, tex: Uint8Array[] | null }>}
  */
 export function* gridJob(V, o) {
   const { nx, ny, mask } = o, cx = nx - 1;
@@ -136,10 +136,11 @@ export function* gridJob(V, o) {
 /** a grid's colors, weights and slopes as two textures' numbers (GroundGL.gridTextures): null where a corner has more
  * than the shader takes for granted @param {Float32Array} V @param {number} nx @param {number} ny */
 function gridTex(V, nx, ny) {
-  const A = new Float32Array(nx * ny * 4), B = new Float32Array(nx * ny * 4);
+  // (made whole numbers of here: done on the page, it was a frozen tenth of a second on a phone)
+  const A = new Uint8Array(nx * ny * 4), B = new Uint8Array(nx * ny * 4), by = (/** @type {number} */ v) => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let j = 0, o = 0; j < nx * ny; j++, o += S) {
-    A[j * 4] = V[o + 3]; A[j * 4 + 1] = V[o + 4]; A[j * 4 + 2] = V[o + 5]; A[j * 4 + 3] = V[o + 6];
-    B[j * 4] = V[o + 7]; B[j * 4 + 1] = V[o + 10]; B[j * 4 + 2] = V[o + 11];
+    A[j * 4] = by(V[o + 3]); A[j * 4 + 1] = by(V[o + 4]); A[j * 4 + 2] = by(V[o + 5]); A[j * 4 + 3] = by(V[o + 6]);
+    B[j * 4] = by(V[o + 7]); B[j * 4 + 1] = by(V[o + 10] * 0.25 + 0.5); B[j * 4 + 2] = by(V[o + 11] * 0.25 + 0.5); B[j * 4 + 3] = 255;
     if (V[o + 8] || V[o + 9] || V[o + 12] !== 1) return null;
   }
   return [A, B];
@@ -265,8 +266,11 @@ function unpackRows(a) {
 }
 /** The jobs whose thousands of small objects are sent to the worker as arrays of numbers, moved to it: copied as they
  * are, one by one, they held the page up (buildPool.js job). move: the arrays made here for it
- * @type {Record<string, (a: any[]) => { args: any[], move: ArrayBuffer[] }>} */
+ * @type {Record<string, (a: any[]) => { args: any[], move: ArrayBuffer[] } | null>} */
 export const PACK = {
+  // (copied here in one go: copied by the sending, a large mesh took twice as long)
+  parts: ([V, I, ...r]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(), i = I.slice(); return { args: [v, i, ...r], move: [v.buffer, i.buffer] }; },
+  gridJob: ([V, o]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(); return { args: [v, o], move: [v.buffer] }; },
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
@@ -275,6 +279,8 @@ export const PACK = {
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
 export const UNPACK = {
+  parts: (a) => a,
+  gridJob: (a) => a,
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
   osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}) }, ...r],
 };
