@@ -87,7 +87,7 @@ test('moments: going with a move holds his pace, bringing a teammate makes you t
     if (closing) closed++;
     if (packed) assert.equal(packed.packLeader, P.ath.id);
     const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-    if (covered) assert.match(lines, /You went with \d+ moves? and let/);
+    if (covered) assert.match(lines, /You went with [1-9]\d* moves? and let/);
   }
   assert.ok(went >= 10, `a move came in ${went} of 20`);
   assert.ok(closed >= went * 0.7, `went after them in ${closed} of ${went}`);

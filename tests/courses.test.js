@@ -1153,6 +1153,22 @@ test('Graham Creek: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('grahamcreek', 'colW', null, 68) / 997.9 - 1) < 0.03, 'women 5K (16:37.9 in 2023)');
 });
 
+test('Osage Centre: distances, source and times', () => {
+  const c = courseById('osage');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('osage', 'colM', null, 71) / 1445.4 - 1) < 0.03, 'men 8K (24:05.4 in 2026)');
+  assert.ok(Math.abs(champWinner('osage', 'colW', null, 71) / 1236.8 - 1) < 0.03, 'women 6K (20:36.8 in 2026)');
+});
+
+test('Blue Sky: distances, source and times', () => {
+  const c = courseById('bluesky');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('bluesky', 'colM', null, 65) / 1495.3 - 1) < 0.03, 'men 8K (24:55.3 in 2026)');
+  assert.ok(Math.abs(champWinner('bluesky', 'colW', null, 65) / 1285.2 - 1) < 0.03, 'women 6K (21:25.2 in 2026)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);

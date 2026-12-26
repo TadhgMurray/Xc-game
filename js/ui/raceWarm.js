@@ -14,6 +14,8 @@ const START = 160, START_DT = 0.1;
  * the lean, the line) makes them another kind of thing to the browser, and all the code made fast till then was thrown away in the
  * middle of the finish: steps took three times as long. Here it has all happened before any is made fast */
 const END = 600, END_DT = 0.12;
+/** a relay is a dozen runners at most and a few minutes: run whole, with every exchange, in no more steps than this */
+const RELAY = 6000;
 
 /** what this page has run already: the course and the track use different code @type {Set<string>} */
 const ran = new Set();
@@ -21,12 +23,13 @@ const ran = new Set();
 export const warmAgain = () => ran.clear();
 
 /** @param {Race} race */
-const kindOf = (race) => (race.course.track ? 'track' : 'course');
+const kindOf = (race) => { if (race.cfg.relay) return 'relay'; return race.course.track ? 'track' : 'course'; };
 
 /** A race like this one, never shown (exported for the test). @param {Race} race @param {number} [n] how many run it */
 export function likeRace(race, n = FIELD) {
   const c = race.cfg, entrants = c.entrants.slice(0, n);
-  const w = new Race({ course: c.course, divKey: c.divKey, distance: c.distance, entrants, teams: c.teams, seed: 7, playerIds: entrants.length ? [entrants[0].ath.id] : [], raceDay: c.raceDay });
+  /** @type {typeof Race} (a relay has code of its own) */ const Kind = c.relay ? /** @type {any} */ (race.constructor) : Race;
+  const w = new Kind({ course: c.course, relay: c.relay, divKey: c.divKey, distance: c.distance, entrants, teams: c.teams, seed: 7, playerIds: c.relay ? c.playerIds : entrants.slice(0, 1).map((e) => e.ath.id), raceDay: c.raceDay });
   w.moments = race.moments;
   // (their lists of splits copied from the race to come, empty: a list that has held fractions is another kind of thing to the browser, and
   // once one has, every list made at that place in the code starts as one, where those of the race to come were made before)
@@ -71,7 +74,10 @@ function settle(race) {
 export function raceWarmer(race) {
   /** @type {Race|null} */ let w = null;
   /** what is left: how many run, how many steps, how long a step, and if it's the end of a race @type {{ n: number, left: number, dt: number, end?: boolean }[]} */
-  const todo = ran.has(kindOf(race)) || race.cfg.relay ? [] : [{ n: FIELD, left: END, dt: END_DT, end: true }, { n: FIELD, left: STEPS, dt: DT }, { n: Infinity, left: START, dt: START_DT }];
+  const todo = [];
+  if (ran.has(kindOf(race))) return () => true;
+  if (race.cfg.relay) todo.push({ n: Infinity, left: RELAY, dt: DT });
+  else todo.push({ n: FIELD, left: END, dt: END_DT, end: true }, { n: FIELD, left: STEPS, dt: DT }, { n: Infinity, left: START, dt: START_DT });
   return (ms) => {
     const go = todo[0];
     if (!go) return true;

@@ -15,7 +15,6 @@ import { climbsOf } from './climbs.js';
 import { jumpAhead, tapLine } from './jumpTiming.js';
 import { callLine } from './packCall.js';
 import { canLetGo, rollLine } from './downhill.js';
-import { scoreTeams } from './scoring.js';
 
 /** @typedef {import('./types.js').Runner} Runner */
 /** @typedef {import('./race.js').Race} Race */
@@ -139,21 +138,66 @@ function catching(r, o, gap, dRem) {
   return was != null && run > 100 && ((was - gap) / run) * dRem > gap;
 }
 /**
+ * Where a team would stand were its runner at place `at` to have place j, for each j asked: scoring.js scoreTeams' own rules, by numbers
+ * in arrays. (Every team's score worked out in full for each runner ahead was 10 to 20 ms on a slow computer, in one step of the race.)
+ * No two teams are level: a team's fifth has a place no other's has.
+ * @param {Runner[]} now @param {Partial<import('./scoring.js').Scoring>} scoring @param {number} at
+ */
+function placer(now, { scorers = 5, max = 7 }, at) {
+  /** @type {Map<string, number>} */ const nums = new Map();
+  const n = now.length, team = new Int32Array(n), count = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const id = now[i].teamId;
+    let t = nums.get(id);
+    if (t === undefined) nums.set(id, (t = nums.size));
+    team[i] = t; count[t]++;
+  }
+  const T = nums.size, open = nums.get('open') ?? -1, me = team[at];
+  for (let i = 0; i < n; i++) if (count[team[i]] < scorers || team[i] === open) team[i] = -1; // (too few to score)
+  const seen = new Int32Array(T), score = new Int32Array(T), next = new Int32Array(T), last = new Int32Array(T);
+  const ahead = (/** @type {number} */ a, /** @type {number} */ b) => (score[a] - score[b] || next[a] - next[b] || last[a] - last[b]) < 0;
+  return {
+    me, num: (/** @type {string} */ id) => nums.get(id) ?? -1, ahead,
+    /** the team's place, from 0 (-1: it doesn't score) @param {number} j */
+    with(j) {
+      if (team[at] < 0) return -1;
+      seen.fill(0); score.fill(0); next.fill(9999);
+      for (let q = 0, place = 0; q < n; q++) {
+        const moved = q >= j && q <= at, from = q === j ? at : q - 1, t = team[moved ? from : q];
+        if (t < 0 || ++seen[t] > max) continue;
+        place++;
+        if (seen[t] <= scorers) { score[t] += place; last[t] = place; } else if (seen[t] === scorers + 1) next[t] = place;
+      }
+      let to = 0;
+      for (let t = 0; t < T; t++) if (seen[t] && t !== me && ahead(t, me)) to++;
+      return to;
+    },
+    /** the team in front of it, as last placed @returns {number} */
+    front() {
+      let up = -1;
+      for (let t = 0; t < T; t++) if (seen[t] && t !== me && ahead(t, me) && (up < 0 || ahead(up, t))) up = t;
+      return up;
+    },
+  };
+}
+/**
  * Who decides it, as the race stands. @param {Race} race @param {Runner} r @param {number} dRem
  * @returns {{ who: Runner, one: One } | null}
  */
 export function decider(race, r, dRem) {
-  const now = race.standings(), at = now.indexOf(r), S = scoreTeams(now, race.scoring), i = S.findIndex((t) => t.teamId === r.teamId);
-  if (i < 1 || at < 1) return null;
-  const up = S[i - 1].teamId;
+  const now = race.standings(), at = now.indexOf(r);
+  if (at < 1) return null;
+  const P = placer(now, race.scoring, at), i = P.with(at);
+  if (i < 1) return null;
+  const up = P.front();
   for (let j = at - 1; j >= 0; j--) {
     const o = now[j], gap = o.s - r.s;
     if (o.done || gap > ONE_FAR || gap > dRem / 28) return null; // (further than there's time to close)
     if (gap < ONE_NEAR || o.teamId === r.teamId || o.fall) continue;
-    const then = [...now.slice(0, j), r, ...now.slice(j, at), ...now.slice(at + 1)], P = scoreTeams(then, race.scoring);
-    const to = P.findIndex((t) => t.teamId === r.teamId);
-    if (to >= i || P.findIndex((t) => t.teamId === up) < to || catching(r, o, gap, dRem)) continue;
-    return { who: o, one: { n: now.slice(0, j + 1).filter((q) => q.teamId === o.teamId).length, gap, over: up, to: to + 1 } };
+    const to = P.with(j);
+    if (to >= i || P.ahead(up, P.me) || catching(r, o, gap, dRem)) continue;
+    const over = now.find((q) => P.num(q.teamId) === up)?.teamId ?? '';
+    return { who: o, one: { n: now.slice(0, j + 1).filter((q) => q.teamId === o.teamId).length, gap, over, to: to + 1 } };
   }
   return null;
 }
@@ -407,7 +451,7 @@ function moveLines(race, r, T) {
   if (!T.moves.length) return [];
   const went = T.moves.filter((x) => x.went), let_ = T.moves.filter((x) => !x.went);
   /** @type {{ t: string, k: string }[]} */
-  const out = [{ t: `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.`, k: '' }];
+  const out = [{ t: went.length ? `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.` : `You let ${many(let_.length, 'move')} go.`, k: '' }];
   const rt = r.time ?? 0;
   const lost = let_.map((x) => ({ x, o: byId(race, x.id) })).find(({ o }) => o?.time != null && o.time < rt);
   if (lost?.o) out.push({ t: `You let ${shortName(lost.o.ath)} go at ${at(race, lost.x.s)} and finished ${gapText(rt - (lost.o.time ?? 0))} behind.`, k: 'bad' });

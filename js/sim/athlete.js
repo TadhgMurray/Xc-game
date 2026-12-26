@@ -218,4 +218,4 @@ export const dayFormRoll = (rng, ath) => clamp(rng.normal(0, (2.2 - 0.016 * ath.
 /** @param {{ first: string, last: string, mono?: boolean }} a */
 export const fullName = (a) => (a.mono ? a.first : `${a.first} ${a.last}`);
 /** @param {{ first: string, last: string, mono?: boolean }} a */
-export const shortName = (a) => (a.mono ? a.first : `${a.first[0]}. ${a.last}`);
+export const shortName = (a) => (a.mono ? a.first : a.first === 'Player' && +a.last > 0 ? `Player ${a.last}` : `${a.first[0]}. ${a.last}`); // (Player 1, not P. 1)
