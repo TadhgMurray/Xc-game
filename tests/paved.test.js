@@ -69,6 +69,7 @@ const PLACES = [
   ['Hyères, the dirt across to the far side', 'hyeres', [[341.4, -487], [393, -492.4], [448.4, -487]]],
   ['Saint-Galmier, the lane by the far turn', 'galmier', [[473.7, -425.2], [496.9, -352.4], [513.8, -283], [533.9, -236]], [true, true]],
   ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
+  ['Vittel, the gravel training track', 'vittel', [[387.2, -433.4], [615.0, -405.4], [751.7, -662.7], [636.0, -888.1], [421.8, -723.8]]],
   ['Montauban, the lane behind the track', 'montauban', [[330.6, -471.6], [318.6, -493], [281.5, -545], [250.8, -580.8], [235, -599.6]], [true, true]],
   ['Fredonia, Ring Road at the start', 'fredonia', [[14.3, -157.4], [66.6, -132], [86.8, -122.1]], [true, true]],
   ['Fredonia, Ring Road by the woods', 'fredonia', [[308, -122.1], [346.6, -141.3], [389.6, -162.8]], [true, true]],
