@@ -1051,15 +1051,7 @@ export class Scene {
     if (R < img.height) over(out, img, [dx, dy], { r0: R, n: img.height - R, w, h });
     out.drawImage(back, 0, 0, w, R * A);
     over(out, front, [dx, dy], { r0: 0, n: R, w, h: R * A, whole: false });
-    // (someone up against the far country: it, where it is, and then them)
-    this.steady.blit(out, img, o, ([x, y, cw, ch], X, Y) => {
-      if (y >= R) return img;
-      const n = Math.min(ch, R - y);
-      if (n < ch) out.drawImage(img, x, R, cw, ch - n, X, Y + n * A, cw * A, (ch - n) * A);
-      out.drawImage(back, X / A, Y / A, cw, n, X, Y, cw * A, n * A);
-      out.drawImage(front, x, y, cw, n, X, Y, cw * A, n * A);
-      return null;
-    });
+    this.steady.blit(out, img, o);
   }
 
   // ---------------------------------------------------------------- projection
