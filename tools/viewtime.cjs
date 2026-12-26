@@ -2,8 +2,9 @@
 // perf.cjs can't see. The gun at 1x, then the speed put up five seconds in, as people play it. No GPU here: its calls are not made once
 // the race is warm, so this is the processor's side only.
 //
-//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker] [--size 1366x768] [--json file]
+//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--n 200] [--speed 32] [--secs 60] [--cpu 4] [--seeds 1,2,3] [--ways page,worker] [--size 1366x768] [--json file]
 //
+// --n 84: a normal field, over 5 km. --secs: so many seconds of it at that speed, not all of the race (which at 2x takes a quarter of an hour).
 // --cpu slows the page alone (Chrome slows no worker), so the worker's drawing is slowed here: its clock runs as many times faster while it
 // draws, so what is held to so many milliseconds a picture (sprites) stops when it would on such a machine, and it is then held as long.
 // Handing the picture over costs a worker about a millisecond at full speed, slowed as well. Each line: between one picture and the next (ms),
@@ -11,7 +12,7 @@
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve, opt } = require('./pagekit.cjs');
 const src = fs.readFileSync(path.join(__dirname, 'perf.cjs'), 'utf8'), at = src.indexOf('function patch(seed)');
 const patch = eval('(' + src.slice(at, src.indexOf('\n}\n', at) + 2) + ')'); // (the GPU's calls, and the random numbers seeded)
-const root = path.resolve(opt('root', path.join(__dirname, '..'))), cpu = +opt('cpu', 4), speed = +opt('speed', 32), div = opt('div', 'colM'), [W, H] = opt('size', '1366x768').split('x').map(Number);
+const root = path.resolve(opt('root', path.join(__dirname, '..'))), cpu = +opt('cpu', 4), speed = +opt('speed', 32), secs = +opt('secs', 0), few = +opt('n', 200) < 100, [W, H] = opt('size', '1366x768').split('x').map(Number);
 /** how much slower than here a page slowed cpu times really runs (measured at 4: 4.24), and the handing over, ms */
 const SLOW = cpu > 1 ? cpu * 1.06 : 1, HAND = 1.1 * (SLOW - 1);
 const DRAW = 'inDepth(); scene.frame(A[1]);';
@@ -38,7 +39,7 @@ async function race(course, way, seed) {
     p.on('console', (m) => { if (/view worker/.test(m.text())) console.log(m.text().slice(0, 300)); });
     await p.route('**/viewWorker.js*', async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: timed(await x.text()) }); });
     await p.addInitScript(patch, 1);
-    await p.addInitScript(([c, d]) => { localStorage.setItem('harrier.viewPick', '"chase"'); localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: d, field: 'champ' })); }, [course, div]);
+    await p.addInitScript(([c, d]) => { localStorage.setItem('harrier.viewPick', '"chase"'); localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: d, field: d === 'hsB' ? 'inv' : 'champ' })); }, [course, few ? 'hsB' : 'colM']);
     await p.goto(`${S.url}?film&worker${way.replace('page', '').replace('worker', '&viewworker=1')}`);
     await p.click('#menu [data-go=quick]'); await p.waitForSelector('#q-go');
     await p.evaluate((s) => { globalThis.__reseed(s); document.querySelector('#q-go').click(); }, seed);
@@ -63,7 +64,8 @@ async function race(course, way, seed) {
     }, speed);
     const c = await p.context().newCDPSession(p);
     if (cpu > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    await p.waitForFunction(() => { const r = globalThis.__film.screen.race; return r.player.done || r.done; }, null, { timeout: 280000, polling: 1000 });
+    if (secs) await p.waitForTimeout(5000 + secs * 1000);
+    else await p.waitForFunction(() => { const r = globalThis.__film.screen.race; return r.player.done || r.done; }, null, { timeout: 280000, polling: 1000 });
     const F = await p.evaluate(() => globalThis.__frames), L = w ? await w.evaluate(() => globalThis.__log) : F;
     return { course, way, seed, runners, L, F };
   } finally { await b.close(); S.close(); }
