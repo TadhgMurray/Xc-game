@@ -252,14 +252,14 @@ export class RaceView {
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
   setView(v, pick = false) {
-    this.scene.view = v;
+    if (pick && !FILM) this.scene.turnTo(v); else { this.scene.turning = 0; this.scene.view = v; }
     if (pick) store.set('harrier.viewPick', v);
     const b = $('#h-view', this.root);
     b.textContent = v === 'chase' ? 'Side view' : 'Behind';
     b.classList.toggle('on', v === 'chase');
     this.mp?.onView?.(v);
   }
-  flipView() { this.setView(this.scene.view === 'chase' ? 'side' : 'chase', true); }
+  flipView() { this.setView(this.scene.viewNext === 'chase' ? 'side' : 'chase', true); }
   /** @param {number} s @param {boolean} [user] */
   setSpeed = (s, user = true) => {
     this.state.speed = s;

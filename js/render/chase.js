@@ -212,6 +212,7 @@ export class ChaseView {
   /** @type {boolean | undefined} */ glWarm;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
   /** what stands in it is made ready (rehearse) */ rehearsed = false;
+  /** @type {Generator<void, void> | undefined} the same, switched to in the race (coming) */ _cm;
   /** @type {Generator<void, void> | undefined} */ _rh;
 
   /** @param {Scene} scene */
@@ -967,8 +968,28 @@ export class ChaseView {
     if (done) this._rh = undefined;
     return done || !this._rh;
   }
-  /** rehearse a thing a step, the camera set as for the first frame @param {GroundGL} gl @returns {Generator<void, void>} */
-  *rehearseSteps(gl) {
+  /**
+   * Switched to with the race under way: its pictures made ready unseen, the nearest first, a few milliseconds a frame while the other
+   * view stays up (Scene.turnTo). (Made in its first frame, with the pack in it, that was a tenth of a second of a still page.)
+   * @param {number} t0 @param {number} ms @returns {boolean} whether it can be shown: all there is to make is made
+   */
+  coming(t0, ms) {
+    const gl = this.glv, sc = this.sc;
+    if (!this.ready || !gl || gl.lost || gl.softGL || !sc.pp) return true;
+    let done = false;
+    this.asFirst(() => {
+      if (sc.pixel) this.snap(sc.H - sc.insetBottom);
+      const g = (this._cm ??= this.rehearseSteps(gl, true));
+      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
+    });
+    if (done) this._cm = undefined;
+    return done || !this._cm;
+  }
+  /** the other view chosen again before it was shown, or it is shown: the next time from the start */
+  notComing() { this._cm = undefined; }
+  /** rehearse a thing a step, the camera set as for the first frame @param {GroundGL} gl @param {boolean} [near] the nearest first
+   * @returns {Generator<void, void>} */
+  *rehearseSteps(gl, near = false) {
     const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
     const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
     if (this.scn) yield* this.scn.tuftSteps();
@@ -984,6 +1005,7 @@ export class ChaseView {
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
+    if (near) items.sort((p, q) => Math.abs(p.s - cs - BACK) - Math.abs(q.s - cs - BACK));
     for (const it of items) {
       if (it.k === 'finish') continue;
       pp.fresher();
