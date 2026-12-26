@@ -8,6 +8,7 @@
 
 import { Race } from './race.js';
 import { shortName } from './athlete.js';
+import { onStretch } from './commentary.js';
 import { isSteeple } from '../data/events.js';
 import { clamp, ordinal } from '../util.js';
 
@@ -71,7 +72,7 @@ export function roomFor(course, D) {
   return D < 3000 || isSteeple(D) ? 0 : Math.floor((D * (1 - SOONEST)) / apart(course));
 }
 /** where a cut is, for a sentence: "on Back Hills", "with 3 laps to go" @param {Cut} c */
-export const whereCut = (c) => (c.laps ? `with ${c.name}` : `on ${c.name.replace(/^The /, 'the ')}`);
+export const whereCut = (c) => (c.laps ? `with ${c.name}` : onStretch(c.name));
 
 /** @param {Race} race @param {number[]} keep @returns {Cut[]} */
 function lapCuts({ D, course, runners }, keep) {

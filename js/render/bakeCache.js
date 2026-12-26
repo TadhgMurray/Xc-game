@@ -3,6 +3,9 @@
 /** @type {Map<string, unknown>} */
 const keep = new Map();
 const MAX = 24;
+/** those made before their race (picturesAhead.js) that none has asked for yet, and the course each is of
+ * @type {Map<string, string>} */
+const early = new Map();
 
 /**
  * The value kept under `key`, or make() it and keep it.
@@ -13,6 +16,7 @@ const MAX = 24;
  */
 export function cached(key, make) {
   const had = keep.has(key), v = had ? /** @type {T} */ (keep.get(key)) : make();
+  early.delete(key);
   keep.delete(key); keep.set(key, v); // now the most recent
   if (!had) for (const k of keep.keys()) { if (keep.size <= MAX) break; keep.delete(k); }
   return v;
@@ -26,6 +30,20 @@ export function* cachedSteps(key, make) {
   if (keep.has(key)) return cached(key, () => /** @type {T} */ (keep.get(key)));
   const v = yield* make();
   return cached(key, () => v);
+}
+
+/**
+ * One made before its race, if it isn't here already. @param {string} key @param {string} id the course's
+ * @param {Generator<unknown, unknown>} g what makes it, and keeps it under the key @returns {Generator<unknown, void>}
+ */
+export function* bakeAhead(key, id, g) {
+  if (keep.has(key)) return;
+  yield* g;
+  early.set(key, id);
+}
+/** those made for a race that never came let go of, but for this course's @param {string} id */
+export function dropBaked(id) {
+  for (const [k, of] of early) if (of !== id) { early.delete(k); keep.delete(k); }
 }
 
 /** A key for what a course's look depends on: its id, theme and weather.

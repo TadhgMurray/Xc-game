@@ -70,6 +70,7 @@ export const KNOWN = {
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
+  lisbon: [[171, -368, 'the park lane goes on across the field, past the real start']],
 };
 
 /** how far from (x, y) to a line of points from index s on @param {ArrayLike<number>} q

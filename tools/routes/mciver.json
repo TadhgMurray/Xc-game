@@ -1,0 +1,7 @@
+{"id":"mciver","lap":8327,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",327,0]],"length":8000,"source":"Lewis & Clark College 2024 NCAA Division III West Regional 8K course map","note":"The lap as traced."},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",327,2240],["lap",4244,0]],"length":5996,"source":"Lewis & Clark College 2024 NCAA Division III West Regional 6K course map","note":"The women skip the cut through after the first loop and go straight on along the river."}},
+"noMap":{"5000":"No official map of a 5 km race here was found."}}

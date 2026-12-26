@@ -5,9 +5,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
-const { PAVED } = await import('../js/data/paved.js');
+const { courseById } = await import('../js/data/courses.js');
+const { PAVED } = await import('../js/data/paved.js'), { ROUTES } = await import('../js/data/routes.js'), { routed } = await import('../js/sim/route.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
+const { photoOwn } = await import('../js/render/chaseGL.js');
 const { onOval, ovalAround } = await import('../js/sim/plan.js');
 
 /** a place: its course, points the ground goes through without a gap, and whether its first and last are on a road the map has
@@ -173,15 +175,33 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
   }
 });
 
-test('the stretches drawn as the ground they lie on are on the lap, and drawn so', async () => {
-  for (const id of Object.keys(PAVED)) {
-    const v = PAVED[id].bare?.length ? await view(id) : null;
-    for (const [a, b] of PAVED[id].bare ?? []) {
-      if (id === 'saxton' && a > v.lap) continue; // (its later laps, which its first already covers)
-      assert.ok(a >= 0 && b > a && b <= v.lap, `${id}: ${a} to ${b} is on its ${v.lap} m lap`);
-      for (const p of [a, (a + b) / 2, b]) assert.ok(bareAt(v, p), `${id}: bare at ${p}`);
+test("ground drawn bare takes the photograph's color where the ground around it does", () => {
+  assert.equal(photoOwn([0.42, 0.5, 0.3], 1), 1, 'grass in the sun');
+  assert.equal(photoOwn([0.3, 0.45, 0.44], 1), 0, "a tree's blue-green");
+  assert.equal(photoOwn([0.42, 0.5, 0.3], 0.3), 0, 'deep shade');
+});
+
+test('what is drawn bare starts on the lap, in order', () => {
+  for (const [id, { bare }] of Object.entries(PAVED)) if (bare) {
+    const lap = courseById(id).lap;
+    assert.ok(bare[0][1] <= lap, `${id}: ${bare[0]} of ${lap}`);
+    bare.forEach(([a, b], k) => assert.ok(a < b && a >= (bare[k - 1]?.[1] ?? 0), `${id}: ${a} to ${b}`));
+  }
+});
+
+test('a race on a real route is drawn bare on the same ground as the lap is', () => {
+  let n = 0;
+  for (const [id, { bare }] of Object.entries(PAVED)) if (bare) {
+    const base = courseById(id);
+    for (const [a, b] of bare) for (const p of [a, (a + b) / 2, b]) assert.ok(bareAt({ sc: { course: base } }, p), `${id}: bare at ${p}`);
+    for (const D of Object.keys(ROUTES[id]?.races ?? {}).map(Number)) {
+      const course = routed(base, D), of = course.route?.of;
+      if (!of) continue;
+      n++;
+      for (let i = 0; i < D; i++) assert.equal(bareAt({ sc: { course } }, i), bare.some(([a, b]) => of[i] >= a && of[i] <= b), `${id} ${D}: at ${i}, the lap's ${of[i]}`);
     }
   }
+  assert.ok(n > 10, `${n} races`);
 });
 
 test("Pomona's track is whole, blue and lined", async () => {
@@ -193,7 +213,7 @@ test("Pomona's track is whole, blue and lined", async () => {
   assert.equal(trackColor(v), '#4d7fae');
   for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
   assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
-  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
+  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt({ sc: { course: courseById('pomona') } }, p));
 });
 
 test('nothing by the course is lost to that ground: tents, buses, fans and stakes', async () => {
@@ -216,7 +236,8 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.equal(onGrass(v, was, () => false).length, was.length);
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
-      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
+      const [ex, ey] = v.side(v.at(s), side * v.hw(s));
+      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);

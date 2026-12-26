@@ -22,6 +22,7 @@ function loadAerials(again) {
 /** @typedef {{ at?: number[], dir: number, dist: number, name?: string, kind: string }} Mark */
 /**
  * @typedef {object} MapCourse
+ * @property {object} [route]  one race's real route (sim/route.js): its map goes from the start to the finish
  * @property {string} id
  * @property {number} lap
  * @property {number[][]} map  points in map units (0-100)
@@ -94,10 +95,10 @@ export function pointAt(path, frac) {
 
 /** @type {WeakMap<object, Path>} */
 const pathCache = new WeakMap();
-/** the course line, smoothed (cached) @param {{ map: number[][] }} course */
+/** the course line, smoothed (cached) @param {{ map: number[][], route?: object }} course */
 export function coursePath(course) {
   let p = pathCache.get(course);
-  if (!p) pathCache.set(course, (p = smoothPath(course.map)));
+  if (!p) pathCache.set(course, (p = smoothPath(course.map, course.route ? 1 : 10))); // (a real route's is every 5 m already)
   return p;
 }
 
@@ -414,7 +415,8 @@ function paintArrows({ ctx, course, at, full, thick }) {
 function paintMarks({ ctx, course, at, full, mini, boxes }) {
   if (full) {
     ctx.font = '700 10px Barlow, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let k = 1000; k < course.lap - 150; k += 1000) {
+    if (course.route) paintKms(ctx, course, at, boxes);
+    else for (let k = 1000; k < course.lap - 150; k += 1000) {
       const [x, y] = at(k);
       ctx.fillStyle = '#fff'; ctx.strokeStyle = MAG; ctx.lineWidth = 1.6; dot(ctx, x, y, 8); ctx.fill(); ctx.stroke();
       ctx.fillStyle = MAG; ctx.fillText(`${k / 1000}K`, x, y + 0.5);
@@ -426,8 +428,28 @@ function paintMarks({ ctx, course, at, full, mini, boxes }) {
   ctx.strokeStyle = mini ? '#fff' : MAG; ctx.lineWidth = full ? 2.2 : 1.8;
   trace(ctx, 2, (k) => [sx0 + Math.cos(a + (k * TAU) / 3) * r, sy0 + Math.sin(a + (k * TAU) / 3) * r]);
   ctx.closePath(); ctx.stroke();
-  if (!mini) for (const rr of [r * 0.55, r * 0.85]) { dot(ctx, sx0, sy0, rr); ctx.stroke(); }
+  // (a real route finishes where it does, not back at its start)
+  const [fx, fy] = course.route ? at(course.lap) : [sx0, sy0];
+  if (!mini || course.route) for (const rr of [r * 0.55, r * 0.85]) { dot(ctx, fx, fy, rr); ctx.stroke(); }
   boxes.push([sx0 - r, sy0 - r, sx0 + r, sy0 + r]);
+  if (course.route) boxes.push([fx - r, fy - r, fx + r, fy + r]);
+}
+
+/** a real route's km markers: those that come at the same place, on another time past it, on one board
+ * @param {Ctx} ctx @param {MapCourse} course @param {(s: number) => Pt} at @param {number[][]} boxes */
+function paintKms(ctx, course, at, boxes) {
+  /** @type {{ x: number, y: number, k: number[] }[]} */ const signs = [];
+  for (let k = 1; k * 1000 < course.lap - 150; k++) {
+    const [x, y] = at(k * 1000), by = signs.find((g) => Math.hypot(g.x - x, g.y - y) < 17);
+    if (by) by.k.push(k); else signs.push({ x, y, k: [k] });
+  }
+  for (const { x, y, k } of signs) {
+    const t = `${k.join(', ')}K`, w = Math.max(8, ctx.measureText(t).width / 2 + 5);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = MAG; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(x - w, y - 8, w * 2, 16, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = MAG; ctx.fillText(t, x, y + 0.5);
+    boxes.push([x - w - 1, y - 9, x + w + 1, y + 9]);
+  }
 }
 
 /** @type {Record<string, string | undefined>} */
@@ -710,7 +732,7 @@ const baseByKey = new Map();
 
 /** what a map's static part is kept under, on a canvas W x H at dpr @param {MapCourse} course @param {[number, number, number]} at
  * @param {MapOpts} opts @param {unknown} ph its photograph, if that has come */
-const baseKey = (course, [W, H, dpr], opts, ph) => `${course.id}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}|${AERIAL_IDS.has(course.id) && aerialMod ? 1 : 0}`;
+const baseKey = (course, [W, H, dpr], opts, ph) => `${course.id}|${course.route ? course.lap : ''}|${W}|${H}|${dpr}|${!!opts.labels}|${!!opts.race}|${course.map.length}|${opts.casing ?? ''}|${ph ? 1 : 0}|${AERIAL_IDS.has(course.id) && aerialMod ? 1 : 0}`;
 /**
  * How near a card's map is to being drawn: 2, painted before at this size (it only has to be copied); 1, all there to be
  * painted; 0, its photograph on the way (asked for now if it wasn't), and `come` called when it is here.
@@ -882,7 +904,7 @@ export function drawProfile(el, opts) {
     profileFill(x, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface: !!opts.surface });
     x.fillStyle = mute;
     kmTicks(x, X, [D, W, H, bottom], !!opts.axis);
-    if (opts.labels) profileLabels(x, secs, [X, top, base], [opts.labelInk, ink]);
+    if (opts.labels) profileLabels(x, secs, [X, top, base, W], [opts.labelInk, ink]);
     pb = { key, c, ml, base, top, lo, span };
     profBases.set(cv, pb);
   }
@@ -991,15 +1013,16 @@ function kmTicks(ctx, X, [D, W, H, bottom], axis) {
 }
 
 /** section starts and names along the top
- *  @param {Ctx} ctx @param {Span[]} secs @param {[(s: number) => number, number, number]} frame
+ *  @param {Ctx} ctx @param {Span[]} secs @param {[(s: number) => number, number, number, number]} frame
  *  @param {[string | undefined, string]} inks */
-function profileLabels(ctx, secs, [X, top, base], [labelInk, ink]) {
+function profileLabels(ctx, secs, [X, top, base, W], [labelInk, ink]) {
   ctx.font = '600 12px Barlow, sans-serif'; ctx.textAlign = 'left';
   let lastX = -999;
   for (const s of secs) {
     const x = X(s.start), tw = ctx.measureText(s.name).width;
     ctx.fillStyle = 'rgba(255,255,255,0.25)'; if (!labelInk) ctx.fillRect(x, top - 4, 1, base - top + 4);
-    if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60)) { ctx.fillStyle = labelInk ?? ink; ctx.fillText(s.name,
+    if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60) && x + 3 + tw <= W) { // (one the picture's edge would cut: left out)
+      ctx.fillStyle = labelInk ?? ink; ctx.fillText(s.name,
       x + 3, 14); lastX = x + tw + 6; }
   }
 }

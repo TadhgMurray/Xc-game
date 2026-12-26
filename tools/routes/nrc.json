@@ -1,0 +1,5 @@
+{"id":"nrc","lap":5122,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",122,5122]],"length":5000,"source":"OSSAA meet guide course map of 2025, traced on the NAIP photo","note":"The lap as traced."}}}
