@@ -154,6 +154,12 @@ export const CLIMATE = {
   deerfield: { rain: 0.28, snow: 0 },
   silvercreek: { rain: 0.35, snow: 0.05 },
   rvxc: { rain: 0.28, snow: 0 },
+  choctaw: { rain: 0.28, snow: 0 },
+  stockton: { rain: 0.28, snow: 0.02 },
+  willow: { rain: 0.3, snow: 0.03 },
+  cfnw: { rain: 0.28, snow: 0 },
+  utk: { rain: 0.3, snow: 0 },
+  mcfar: { rain: 0.25, snow: 0 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -288,6 +294,12 @@ export const SEASON = {
   deerfield: [12.6, 9.1],
   silvercreek: [12.7, 11.5],
   rvxc: [12.45, 10.5],
+  choctaw: [9.8, 10.8],
+  stockton: [11.9, 11],
+  willow: [13.3, 10.9],
+  cfnw: [12.8, 9],
+  utk: [11, 9.1],
+  mcfar: [11, 9.2],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
