@@ -699,7 +699,16 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 table.roster th, table.roster td { padding-left: 4px; padding-right: 4px; }
 table.roster select { width: auto; font: 500 14px var(--text); padding: 4px 1px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 table.roster input[type=checkbox], table.roster input[type=radio] { width: 20px; height: 20px; accent-color: var(--sel); }
-table.roster td.stars { font-size: 13px; }
+table.roster td.stars { font-size: 13px; } table.roster td:nth-child(10) .tag { white-space: nowrap; } table.roster td:nth-child(10) { min-width: 8.5em; }
+/* the roster's few columns: who runs, year, OVR, miles, 5K shape, status; with plans open, who's ticked and their plan too */
+table.few tr > * { display: none; } table.few tr > :is(:nth-child(2), :nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(20), :nth-child(23)) { display: table-cell; }
+table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; } table.few td:nth-child(4) { width: 40%; } table.few tbody tr.mine + tr:not(.mine) td { border-top: 3px solid var(--ink); }
+#tab-body:has([data-fold=plans][open]) table.few tr > :is(:nth-child(1), :nth-child(10)) { display: table-cell; }
+@media (max-width: 560px) {
+  table.few th, table.few td { padding: 8px 4px; } table.few th { font-size: 11px; } table.few .tag { white-space: normal; }
+  table.few tr > :is(:nth-child(5), :nth-child(7)) { display: none !important; } #tab-body:has([data-fold=plans][open]) table.few tr > :is(:nth-child(6), :nth-child(20)) { display: none; }
+  #tabs:has([data-tab=roster]) button { padding-left: 8px; padding-right: 8px; font-size: 14px; }
+}
 .btn[disabled] { opacity: .45; cursor: default; }
 #modal .card { max-width: min(640px, 94vw); }
 .band .tag { color: var(--ink); background: var(--paper); border-color: var(--paper); }
