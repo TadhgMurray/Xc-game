@@ -292,11 +292,11 @@ const meProfile = () => { const p = activeProfile(loadProfiles()); return { kit:
 const profOf = (c) => publicId(profileById(c.profile) ?? activeProfile(loadProfiles()));
 /** and the friend's account @param {NonNullable<Me>} me @param {string} uid */
 const friendProf = (me, uid) => `${me.kind === 'claude' ? 'c' : 'a'}:${uid}`.slice(0, 64);
-/** @param {App} app @param {string} room */
-async function openRoom(app, room) {
+/** @param {App} app @param {string} room @param {string} [key] */
+async function openRoom(app, room, key) {
   const tr = await pickTransport();
   if (!tr) { app.toast('No connection here.'); return null; }
-  try { return await tr.open(room); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
+  try { return await tr.open(room, key); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
 }
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
@@ -423,18 +423,18 @@ function finishLive(app, c, race, meet) {
 
 // --- joining ------------------------------------------------------------------------------------------------
 /** a page that goes in the middle of the race comes back to it @param {Career} c @param {LiveRace} race @param {HostSession | GuestSession} S @param {Field | null} f */
-const keepSeat = (c, race, S, f) => { const mk = meetKey(c); return holdSeat(() => (race.done || !f ? null : { code: S.code, pid: S.pid, kind: 'league', more: { mk, f } })); };
+const keepSeat = (c, race, S, f) => { const mk = meetKey(c); return holdSeat(() => (race.done || !f ? null : { code: S.code, pid: S.pid, key: S.chan.key, kind: 'league', more: { mk, f } })); };
 /** (the career is as it was before the week: it is kept once the race is over) @param {App} app @param {import('../net/seat.js').Seat} s */
-export async function backToLeagueRace(app, { code, pid, more }) {
+export async function backToLeagueRace(app, { code, pid, key, more }) {
   const c = /** @type {Career | null} */ (K.loadCareer()), me = await whoAmI(), f = /** @type {Field | undefined} */ (more?.f);
   if (!c || !me || !f || !Array.isArray(f.ents) || meetKey(c) !== more?.mk || !K.meetOf(K.current(c))) return;
   const uid = f.hu === me.uid ? f.gu : f.hu, a = f.ents.find((x) => x?.a?.id === LG.leagueId(uid))?.a;
-  if (a) await joinLive(app, c, { uid, n: `${a.first} ${a.last}`.slice(0, 40), e: null, host: code, code: '' }, { pid, f });
+  if (a) await joinLive(app, c, { uid, n: `${a.first} ${a.last}`.slice(0, 40), e: null, host: code, code: '' }, { pid, key, f });
 }
-/** @param {App} app @param {Career} c @param {Friend} friend @param {{ pid: string, f: Field } | null} [was] the seat they had, and the race */
+/** @param {App} app @param {Career} c @param {Friend} friend @param {{ pid: string, key?: string, f: Field } | null} [was] the seat they had, and the race */
 async function joinLive(app, c, friend, was = null) {
   const meet = meetNow(c), room = String(friend.host);
-  const chan = await openRoom(app, room);
+  const chan = await openRoom(app, room, was?.key);
   if (!chan) return;
   const me = /** @type {NonNullable<Me>} */ (await whoAmI());
   const S = new GuestSession(chan, { pid: was?.pid ?? makePid(), again: !!was, code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS, takeover: true });
