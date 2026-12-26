@@ -368,3 +368,16 @@ test('manager: the season review says where the team came at the meet its goal w
   assert.equal(goalPlace({ goal, rows: [{ key: 'state', teamPlace: null }] }), "The team didn't get there.");
   assert.equal(goalPlace({ goal: { ...goal, key: 'conf' }, rows: [] }), "The team didn't score there.");
 });
+
+test('manager: a recruit who committed in the season is on the team, not up for late signing as well', () => {
+  const d = dyn({ tier: 'college', sex: 'M', team: COLLEGES.find((x) => x[0] === 'Michigan') }, 4);
+  runPart(d);
+  d.roster.splice(0, 3); // room for them
+  const two = d.prospects.filter(M.live).slice(0, 2);
+  for (const p of two) p.committed = true;
+  M.beginOffseason(d);
+  for (const p of two) {
+    assert.ok(d.roster.some((a) => a.id === p.id), 'joined');
+    assert.ok(!d.prospects.some((x) => x.id === p.id), 'and off the list');
+  }
+});
