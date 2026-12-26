@@ -76,6 +76,13 @@ test('a relay is as it is at every exchange: who has the baton, who waits and wh
   }
 });
 
+test('a race gone into in the middle: everyone is in their lane from the first picture, not on the way there from the start', () => {
+  const race = raceAt('shelby'), far = /** @type {any} */ (raceFrom(structuredClone(pictureOf(race))));
+  assert.ok(far.runners.every((/** @type {any} */ r) => r.vl === null)); // (scene.js easeLanes puts them where they are)
+  race.runners[0].vl = 2.5; // (one the page has drawn goes on from there)
+  assert.equal(/** @type {any} */ (raceFrom(structuredClone(pictureOf(race)))).runners[0].vl, 2.5);
+});
+
 test('a steeplechase: where the barriers are, and the next one for each runner, by which they are seen to jump', () => {
   const course = /** @type {any} */ (TRACKS).find((/** @type {any} */ c) => c.id === 'hayward'), f = makeField(new RNG(3), { divKey: 'colM', nTeams: 4 });
   const race = /** @type {any} */ (new Race(/** @type {any} */ ({ course, divKey: 'colM', distance: 3001, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9 })));
