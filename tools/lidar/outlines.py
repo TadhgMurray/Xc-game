@@ -227,6 +227,7 @@ for p in sorted((world(r)[:-1] for r in rings), key=lambda p: -area(p)):
     if s < 0.5 and not at(c, 'keep'): n['gone'] += 1; gone.append([round(float(v), 1) for v in c] + [round(a), round(float(s), 2), round(float(d))]); continue
     p = fewer(p); a = area(p); big = a > 700 or mid > 8
     h = (mid if big else ridge) if mid else (2.6 if a < 35 else 3.2 if a < 70 else 5.5 if a < 400 else 6)
+    if h > 2 * a ** 0.5: h = 2.6 if a < 35 else 3.2 if a < 70 else 5.5  # (over twice as tall as it is wide: a tree or a mast, not its roof)
     have.add(p); out.append([round(max(2.3, min(h, 60)), 1)] + [round(float(v), 1) for q in p for v in q])
 json.dump(gone, open(os.path.join(o.work, o.id + '.gone.json'), 'w'))
 out.sort(key=lambda b: (b[1], b[2]))

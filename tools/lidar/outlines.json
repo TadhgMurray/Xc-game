@@ -1,5 +1,5 @@
 {
  "sunwillows": {"tiles": true},
- "hartranch": {"tiles": true},
+ "hartranch": {"tiles": true, "keep": [[-248.7, -206.8], [-270.7, -174.3], [-287.0, -149.4], [-233.0, -124.3], [-197.1, -178.3]], "why": "kept: five houses built since the scan"},
  "saukie": {"not": [[96.7, 39.1]], "why": "a water tower on legs, 52 m high"}
 }

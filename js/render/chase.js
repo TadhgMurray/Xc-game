@@ -1059,6 +1059,8 @@ export class ChaseView {
     if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
+  /** the drawn pixels a meter is, a meter from the lens, for the picture as it is (lens), rounded up to the next 25 */
+  pixels() { const { W, H, dpr } = this.sc; return W && dpr ? Math.ceil((Math.max(W * 0.62, H * 0.95) * dpr) / 25) * 25 : Infinity; }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {
     this.F = Math.max(W * 0.62, Hv * 0.95);

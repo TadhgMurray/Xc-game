@@ -380,6 +380,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
 /** the venues with buildings OpenStreetMap hasn't got (tools/lidar/outlines.py), each its data module: they go with OSM_HAS's */
 const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>>} */ ({
   deerfield: () => import('../data/built/deerfield.js'),
+  hartranch: () => import('../data/built/hartranch.js'),
   kearney: () => import('../data/built/kearney.js'),
   oaklawn: () => import('../data/built/oaklawn.js'),
   obetz: () => import('../data/built/obetz.js'),
