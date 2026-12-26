@@ -298,7 +298,7 @@ function rehab(c, report) {
   inj.plans = { ...inj.plans, [plan]: (inj.plans?.[plan] ?? 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
-  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed.`, k: 'good' }); }
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `Your ${B.injuryName(inj.type)} healed.`, k: 'good' }); }
   else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
 }
 

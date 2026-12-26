@@ -510,9 +510,9 @@ function backEarly(app, c) {
   const p = Math.min(1, Math.max(0.08 + 0.12 * Math.max(0, L - 3), 0.06) * (1.3 + 0.8 * n));
   const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} hasn't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance a week it goes again`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} ${/splints$/.test(I.label) ? "haven't" : "hasn't"} healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance a week it goes again`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
     ['Come back now', 'Keep rehabbing'],
-    () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before ${injuryName(inj.type)} has healed.`, k: 'bad' }] }); },
+    () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
 }
 
