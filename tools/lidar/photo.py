@@ -21,7 +21,8 @@ ap.add_argument('--out', default=None)
 o = ap.parse_args()
 UA = {'User-Agent': 'harrier-course-tool/1.0'}
 
-F = json.load(open(o.fit)); A = np.array(F['A']); M, t = A[:, :2], A[:, 2]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from frame import merc as inmerc
+F = json.load(open(o.fit)); A = inmerc(F); M, t = A[:, :2], A[:, 2]
 src = open(os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')).read()
 W = json.loads(re.search(r'"?box"?\s*:\s*(\[[^\]]*\])', src).group(1))  # the module's world box
 EN = np.array([[W[0], W[1]], [W[2], W[1]], [W[2], W[3]], [W[0], W[3]]]) @ M.T + t

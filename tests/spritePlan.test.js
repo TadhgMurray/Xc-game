@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 /** @type {any[]} */ const got = [];
 const G = /** @type {any} */ (globalThis);
-G.Worker = class { postMessage(/** @type {any} */ m) { got.push(m); } terminate() {} };
+G.Worker = class { postMessage(/** @type {any[]} */ Q) { got.push(...Q); } terminate() {} };
 G.OffscreenCanvas = class {};
 G.location = { search: '', href: 'http://x/' };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
@@ -50,13 +50,13 @@ test('no room at the worker: asked for again the next frame, not taken as asked'
   assert.ok(want.every((/** @type {string} */ k) => pp.going.has(k)));
 });
 
-test('the worker is asked first for those with nothing to stand in', () => {
+test('the worker is asked first for those with nothing to stand in', async () => {
   const pp = people(), n = got.length, spec = (/** @type {number} */ id) => ({ kind: 'b', id });
   pp.sends.push(.../** @type {any[]} */ ([
     { key: 'a', k: 90, spec: spec(1), guess: 0, held: true }, { key: 'b', k: 50, spec: spec(2), guess: 1 },
     { key: 'c', k: 20, spec: spec(3), guess: 0, held: false }, { key: 'd', k: 70, spec: { kind: 'f', id: 4 }, near: true },
     { key: 'e', k: 95, spec: spec(5), guess: 1, held: true }]));
-  pp.send();
+  pp.send(); await Promise.resolve(); // (sent together, once all are asked for)
   assert.deepEqual(got.slice(n).map((m) => m.spec.id), [3, 4, 1, 2, 5]);
 });
 

@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
+const OWN = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
+globalThis.localStorage ??= OWN;
 const M = await import('../js/game/manager.js'), B = await import('../js/game/busHome.js'), W = await import('../js/data/busWords.js');
 const { HS_TEAMS } = await import('../js/data/names.js'), { RNG } = await import('../js/util.js'), { busCard } = await import('../js/ui/busHome.js');
 const CE = await import('../js/game/coachEvents.js'), CA = await import('../js/game/carryOn.js');
@@ -63,7 +64,9 @@ test('the bus home: nothing is said twice in years, and a card is fit to print',
   const all = [...Object.values(W.QUOTES), ...Object.values(W.FROM_THEM), ...Object.values(W.SAY.lift), ...Object.values(W.SAY.push), W.SAY.rest].flat();
   assert.equal(new Set(all).size, all.length); assert.ok(all.length > 110); assert.ok(all.every((t) => t.length < 90 && !/[\u2013\u2014"]/.test(t)));
 });
-test('the bus home: no coach question the same week, and a save without any of it loads', () => {
+test('the bus home: no coach question the same week, and a save without any of it loads', (t) => {
+  // (a store that keeps things: in sim.test.js an earlier file's may keep nothing)
+  const was = globalThis.localStorage; globalThis.localStorage = OWN; t.after(() => { globalThis.localStorage = was; });
   const d = fresh(); talk(d); d.wi--; M.nextWeek(d); assert.equal(CE.eventOf(d), null); assert.ok(B.rideOf(d));
   assert.equal(CA.stopCoach(d, { fedUp: [], quit: [], injuries: [], sore: [] }, 'ok'), 'bus', 'carrying on to the next race stops for them');
   M.saveDynasty(d); assert.ok(B.rideOf(M.loadDynasty()));

@@ -62,7 +62,9 @@ test('the money adds up, and you can\'t spend what you don\'t have', () => {
   assert.ok(P.toggleBuy(c, 'camp') && P.toggleBuy(c, 'early'));
   assert.equal(P.left(c), 4000);
   assert.equal(P.toggleBuy(c, 'therapy'), false, 'two of the three on this contract');
-  P.toggleBuy(c, 'early'); P.startWinter(c);
+  P.toggleBuy(c, 'early');
+  const two = at(3, 2); assert.ok(P.toggleBuy(two, 'camp') && P.toggleBuy(two, 'therapy'), 'any two, with nothing saved'); assert.equal(P.left(two), 500);
+  P.startWinter(c);
   ran(c, strong(c), 1); ran(c, 'trials', 2); P.settle(c);
   assert.equal(c.pro.end.left, 1000 + 35000 - 12000 - 15000 + 5000 + 2000);
   const left = c.pro.end.left; P.settle(c); assert.equal(c.pro.end.left, left, 'once');
