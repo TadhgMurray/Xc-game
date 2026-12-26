@@ -140,9 +140,14 @@ export function lineCost(tr, s, o, mudK, ahead = 40) {
   return evalSamples(tr.lines?.c ?? null, tr.wet, o, mudK, count, Infinity);
 }
 
-/** Shared bend evaluation for bendLines and chooseMudLine.
- * @param {Track} tr @param {number} i @param {number} s @param {number} bend @param {number} mudK */
-function scanBend(tr, i, s, bend, mudK) {
+/** a bend's lines: its inside and what that costs, the cheapest and what it costs, and how much is gained by it */
+const newBend = () => ({ inO: 0.5, inside: 0.5, best: { o: 0.5, c: 0.5 }, gain: 0.5, bend: 0.5 });
+/** chooseMudLine's, written over by each runner's */ const BEND = newBend();
+
+/** Shared bend evaluation for bendLines and chooseMudLine, into out.
+ * @param {Track} tr @param {number} i @param {number} s @param {number} bend @param {number} mudK @param {ReturnType<typeof newBend>} out */
+// eslint-disable-next-line max-params -- asked for by every runner on a muddy bend, twice a second
+function scanBend(tr, i, s, bend, mudK, out) {
   const w = tr.width[i], wa = Math.min(w, tr.wAhead[i]), half = Math.max(0, wa / 2 - 0.65);
   const dir = bend > 0 ? 1 : -1, inO = -dir * half, Lc = tr.lines?.c ?? null, wet = tr.wet;
   fillSamples(tr, s, 10);
@@ -153,7 +158,8 @@ function scanBend(tr, i, s, bend, mudK) {
     const o = inO + dir * OFFSETS[k], c = evalSamples(Lc, wet, o, mudK, 10, bestC);
     if (c < bestC) { bestO = o; bestC = c; }
   }
-  return { inO, inside, best: { o: bestO, c: bestC }, gain: (inside - bestC) / inside, bend };
+  out.inO = inO; out.inside = inside; out.best.o = bestO; out.best.c = bestC; out.gain = (inside - bestC) / inside; out.bend = bend;
+  return out;
 }
 
 /** The inside of the bend coming up and the cheapest line over the next 40 m.
@@ -161,7 +167,7 @@ function scanBend(tr, i, s, bend, mudK) {
 export function bendLines(tr, s, mudK) {
   const i = tr.idx(s), bend = tr.bendAhead[i];
   if (!tr.lines || Math.abs(bend) <= 0.003 || !tr.churnCap[i]) return null;
-  return scanBend(tr, i, s, bend, mudK);
+  return scanBend(tr, i, s, bend, mudK, newBend());
 }
 
 /** @param {Runner} r */
@@ -177,7 +183,7 @@ export function chooseMudLine(race, r) {
   const leadMul = r.curPlace <= 3 && r.s < race.D * 0.6 ? 0.3 : 1;
   const sVal = sense(r);
   if (sVal >= (baseShare + 0.15) * leadMul) return;
-  const b = scanBend(tr, i, r.s, bend, r.ph.mudK);
+  const b = scanBend(tr, i, r.s, bend, r.ph.mudK, BEND);
   if (b.gain < 0.003 || b.best.o === b.inO) return;
   const share = (baseShare + (b.gain > 0.02 ? 0.15 : 0)) * leadMul;
   if (sVal < share) r.mudO = b.best.o;
@@ -192,8 +198,9 @@ export function mudCue(race, P) {
   return wide ? 'You\'re out wide on the firmer ground' : 'Inside\'s cut up, wider is firmer';
 }
 
-/** For drawing: where the churned line runs at race meter i. @param {Track} tr @param {number} i */
-export function going(tr, i) {
+/** For drawing: where the churned line runs at race meter i. @param {Track} tr @param {number} i
+ * @param {{ o: number | null, k: number, rut: number, firm: number }} [out] written over with it, if given */
+export function going(tr, i, out = { o: null, k: 0, rut: 0, firm: 0 }) {
   const L = tr.lines;
   if (!L || !tr.churnCap[i]) return null;
   const k = lapP(tr, i) * BANDS, half = tr.width[i] / 2;
@@ -207,5 +214,6 @@ export function going(tr, i) {
     if (c < mn) { mn = c; oMn = o; }
   }
   const o = sw > 1e-6 ? so / sw : null;
-  return { o, k: mx, rut: mudAtO(tr, i, o ?? 0), firm: mudAtO(tr, i, oMn) };
+  out.o = o; out.k = mx; out.rut = mudAtO(tr, i, o ?? 0); out.firm = mudAtO(tr, i, oMn);
+  return out;
 }
