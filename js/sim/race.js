@@ -134,6 +134,13 @@ export function takeDial(race, r) {
   c.dialSet = true; c.auto = false; c.follow = false; c.kick = false; r.cover = null; r.hillAtk = null; // the dial is yours again
 }
 
+/** a runner's controls, nothing pressed: all they ever hold named at once (added one by one as keys were first pressed, they were a
+ * different kind of thing to the browser each time, and code made fast for the last was thrown away) @returns {import('./types.js').Ctrl} */
+export const newCtrl = () => ({ auto: false, effort: 1.0, surge: false, follow: false, touched: undefined, dialSet: undefined, base: undefined,
+  steer: undefined, dip: undefined, held: undefined, kick: undefined, steerAssist: undefined, jump: undefined, letgo: undefined });
+
+/** the share of the tank auto pace keeps for the finish */
+const AUTO_KEEP = 0.07;
 /** how readily each tactic covers a move, before the late-race default @type {Record<string, number>} */
 const COVER_STYLE = { pack: 0.75, front: 0.85, even: 0.15 };
 /** across the course from everyone: where a neighbor who has finished is put */
@@ -264,14 +271,19 @@ export class Race {
       blocked: false, draft: false, bonk: false, bonkLogged: false,
       done: false, time: null, place: 0, splits: [], kmPlace: [],
       phase: this.rng.range(0, Math.PI * 2), hop: 0,
-      ctrl: isPlayer ? { auto: false, effort: 1.0, surge: false, follow: false } : null,
+      ctrl: isPlayer ? newCtrl() : null,
       order: null, packLeader: e.packLeader ?? null,
       curPlace: i + 1, contact: 0, lean: 0,
-      es: undefined, wPrev: undefined, mudO: null, cover: null, coverSeen: undefined, coverT: undefined,
+      es: NaN, wPrev: NaN, mudO: null, cover: null, coverSeen: undefined, coverT: undefined,
       fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
       moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null,
+      // what the pictures keep on them. (Named here, not added as each was first drawn: with one or another missing they were four
+      // kinds of thing to the browser, none of them the kind the race's code was made fast for before the gun, raceWarm.js)
+      vl: undefined, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
+      // your steering and your way down a hill; a guillotine race's and a steeplechase's
+      steerT: undefined, roll: undefined, out: undefined, nj: undefined, jmp: undefined, jumps: undefined, wet: undefined, blindJump: undefined, blindLogT: undefined, jumpFalls: undefined, tap: undefined, taps: undefined,
     };
   }
 
@@ -479,7 +491,7 @@ export class Race {
     for (; j >= 0; j--) {
       const o = ord[j], ds = o.s - rs;
       if (ds > 25) return null;
-      if (ds < 2 || o.done || !(o.vEq > (o.es ?? o.vEq) * 1.05 && o.v > rv)) continue;
+      if (ds < 2 || o.done || !(o.vEq > (o.es >= 0 ? o.es : o.vEq) * 1.05 && o.v > rv)) continue;
       return r.coverSeen === o.ath.id && this.t - (r.coverT ?? 0) < 40 ? null : o;
     }
     return null;
@@ -519,13 +531,24 @@ export class Race {
       c.touched = true;
       if (!c.dialSet) { c.dialSet = true; c.effort = this.defaultEffort(r); }
     }
-    if (c.auto) { this.decide(r); return r.target; }
+    if (c.auto) { r.hillAtk = null; this.decide(r); return this.withinMeans(r, r.target); }
     const ahead = c.follow ? this.groupAhead(r, 12) : null;
     const own = hillPace(this, r, ahead ? Math.min(r.ph.vmax, ahead.v * this.track.cost(r.s, r.ph) * 1.008) : ref * c.effort); // (attacking a climb: harder)
     const cov = holdPlayerCover(this, r); // a move you went with: his pace, or yours if that's quicker
     return cov != null ? Math.max(cov, own) : own;
   }
 
+  /**
+   * Auto pace runs the race for you, so it doesn't gamble as the field does: until the kick it holds back AUTO_KEEP of the tank,
+   * and with little left it goes with no one and presses no hill it can't pay for. (An even pace that ends on nothing was
+   * a blow-up on a hilly course as soon as anything went a little over.) @param {Runner} r @param {number} tgt
+   */
+  withinMeans(r, tgt) {
+    const ph = r.ph, dRem = this.legEnd(r) - r.s;
+    if (isShortEv(this.ev) || r.s - this.legStart(r) < 180 + ph.startBoost * 40 || (dRem < 900 && this.kickFeasible(r))) return tgt;
+    const f = 1 - (r.w - ph.dprime * AUTO_KEEP) / this.remE(r), safe = f <= 0.02 ? ph.vmax : this.csNow(r) / f;
+    return Math.min(tgt, safe * (1 + r.noise + 0.04 * clamp((r.w / ph.dprime - 0.3) / 0.5, 0, 1)));
+  }
   /** @param {Runner} r */
   inStartSprint(r) { return r.s < 150; }
   /** A sensible, slightly safe default: getting the most out of the race is up to you. @param {Runner} r */
@@ -563,7 +586,7 @@ export class Race {
     let ups = 0;
     for (let i = 0; i < n; i++) {
       const r = o[i];
-      const fast = !r.done && r.vEq > (r.es ?? r.vEq) * 1.05;
+      const fast = !r.done && r.vEq > (r.es >= 0 ? r.es : r.vEq) * 1.05;
       soaS[i] = soa0[i] = r.s; soaL[i] = r.done ? FAR : r.l; soaV[i] = r.v; up[i] = fast ? 1 : 0; if (fast) ups++;
       soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0; soaIdx[i] = r.idx; rank[r.idx] = i;
     }
@@ -575,7 +598,7 @@ export class Race {
         soaS[i] = r.s; soaV[i] = r.v;
       } else {
         this.stepRunner(r, i, dt);
-        const fast = !r.done && r.vEq > (r.es ?? r.vEq) * 1.05 ? 1 : 0;
+        const fast = !r.done && r.vEq > (r.es >= 0 ? r.es : r.vEq) * 1.05 ? 1 : 0;
         soaS[i] = r.s; soaL[i] = r.done ? FAR : r.l; soaV[i] = r.v; this._ups += fast - up[i]; up[i] = fast;
         soaDone[i] = r.done ? 1 : 0; soaFall[i] = r.fall ? 1 : 0;
       }
@@ -650,7 +673,7 @@ export class Race {
     this.spend(r, v * c - cs, dt);
     r.draft = draft;
     // effort, smoothed over a few seconds: a jump above it is a surge (not just a downhill)
-    const es0 = r.es ?? r.vEq;
+    const es0 = r.es >= 0 ? r.es : r.vEq;
     r.es = es0 + (r.vEq - es0) * (dt / 6 < 1 ? dt / 6 : 1);
     if (r.roll || r.ctrl?.letgo) v = letGoStep(this, r, v, dt); // letting go down a hill (downhill.js)
     r.v = v;
@@ -742,7 +765,7 @@ export class Race {
    * @param {Runner} r @param {number} w @param {number} dt @param {boolean} steering
    */
   chooseLine(r, w, dt, steering) {
-    if (r.wPrev != null && w !== r.wPrev) { const sh = (w - r.wPrev) * 0.5; r.l += sh; r.lt += sh; }
+    if (w !== r.wPrev && r.wPrev >= 0) { const sh = (w - r.wPrev) * 0.5; r.l += sh; r.lt += sh; }
     r.wPrev = w;
     const wa0 = this.track.aheadWidth(r.s);
     const wa = w < wa0 ? w : wa0;

@@ -28,11 +28,6 @@ import { shortName } from '../sim/athlete.js';
 // and bigger runners in a small view).
 const RES = [1, 1, 0.85, 0.75, 0.75], REACH = [0, 0, 0, 230, 230], NEAR = [0, 0, 0, 1.3, 1.3];
 
-// The screens split screen is the first choice on: a laptop, a TV, a tablet held sideways.
-// On a phone, even held sideways, the shared view is.
-/** @param {number} w @param {number} h */
-export const splitFits = (w, h) => w >= 900 && h >= 480;
-
 /**
  * Columns and rows for n views in a w x h area: two side by side or one above the other,
  * whichever makes views nearer the shape of a TV picture; three or four in quarters.

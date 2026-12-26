@@ -5,13 +5,15 @@ import { ordinal } from '../util.js';
 import { courseById } from '../data/courses.js';
 import { ensureBody, liftEnd, recoverBody } from './training.js';
 import { proChoices } from './schedule.js';
-import { proOffer, note, formSeconds } from './career.js';
+import { proOffer, joinClub, note, formSeconds } from './career.js';
+import { clubById, clubFor } from './clubs.js';
 
 /** @typedef {import('./career.js').Career} Career @typedef {import('./career.js').Meet} Meet */
 /** @typedef {'camp' | 'therapy' | 'early'} Buy @typedef {'strong' | 'weak' | 'home'} Pick */
 /**
- * @typedef {{ met: boolean, how: string, lvl: number, pick: 'go' | 'stay', prizes: { t: string, d: number }[], left: number }} WinterEnd
- *   `lvl`: the contract offered for next winter (0 none). `pick`: sign it, or stay on this one (when it grew)
+ * @typedef {{ met: boolean, how: string, lvl: number, pick: 'go' | 'stay', prizes: { t: string, d: number }[], left: number, club?: string }} WinterEnd
+ *   `lvl`: the contract offered for next winter (0 none), by `club` (yours, or one that has a contract like that).
+ *   `pick`: sign it, or stay on this one (when it grew)
  * @typedef {{ s: number, lvl: number, saved: number, picks: Record<string, Pick>, buy: Buy[], set?: boolean, med: number, end?: WinterEnd | null }} Winter
  *   `saved`: from the winters before. `med`: physical therapy paid week by week
  */
@@ -57,22 +59,34 @@ const abroad = (m) => !!m && courseById(m.course)?.country !== 'USA';
 /** @param {Career} c */
 const meets = (c) => c.sched.flatMap((e) => (e.type === 'meet' ? [e.meet] : []));
 
-/** The step of a first contract: as good as the offer after college. @param {Career} c */
-const firstStep = (c) => { const o = proOffer(c); if (!o.sponsored) return 0; return o.o >= 74 ? 2 : 1; };
 
 /** A new winter, as its season starts. @param {Career} c @returns {boolean} whether it has pages to show */
 export function newWinter(c) {
   if (c.tier !== 'pro' || c.mp || c.part === 'track' || c.phase) return false;
   if (c.pro?.s !== c.season) {
     const old = c.pro ?? null, end = old?.end;
-    let lvl = old ? old.lvl : firstStep(c);
-    if (end && end.pick !== 'stay') lvl = end.lvl;
+    let lvl = old ? old.lvl : proOffer(c).step;
+    if (end && end.pick !== 'stay') {
+      const to = end.lvl && end.club ? clubById(end.club) : null;
+      lvl = end.lvl;
+      if (to && to.id !== c.team.id) joinClub(c, to);
+    }
     /** @type {Winter} */
     const w = { s: c.season, lvl, saved: end ? end.left : old?.saved ?? 0, picks: { 2: 'strong', 4: 'strong' }, buy: [], med: 0 };
     c.pro = w;
     for (const k of old?.buy ?? []) if (canBuy(c, k)) w.buy.push(k); // (last winter's, marked again if you can pay for them)
   }
   return pending(c);
+}
+
+/** How much a college result says to a club: how big the meet was, less for every place down. @type {Record<string, number>} */
+const WEIGHS = { nationals: 100, tncaa: 100, incaa: 100, regional: 70, tregional: 70, conf: 60, tconf: 60, iconf: 55 };
+/** The three college results a club would look at first, one a meet a season. @param {Career} c */
+export function bestCollege(c) {
+  const v = (/** @type {{ key: string, place?: number | null }} */ h) => (WEIGHS[h.key] ?? 40) - 12 * Math.log2(Number(h.place));
+  const seen = new Set();
+  return c.history.filter((h) => h.tier === 'college' && Number(h.place) > 0).sort((a, b) => v(b) - v(a) || b.s - a.s)
+    .filter((h) => { const k = `${h.key}:${h.s}`; return seen.has(k) ? false : seen.add(k); }).slice(0, 3);
 }
 
 // --- the money ------------------------------------------------------------------
@@ -167,6 +181,8 @@ export function raced(c, meet, D) {
 }
 
 // --- the contract ----------------------------------------------------------------
+/** The club with next winter's offer. @param {Career} c */
+export const nextClub = (c) => clubById(winter(c)?.end?.club ?? '') ?? c.team;
 /** What you've done of what they want. @param {Career} c */
 export function progress(c) {
   const w = winter(c), K = CONTRACTS[w?.lvl ?? 0], rows = c.history.filter((h) => h.s === c.season && !h.track && !!h.place), all = meets(c);
@@ -185,7 +201,8 @@ export function settle(c) {
   const w = racing(c);
   if (!w?.set || w.end) return;
   const { met, how } = progress(c), won = prizes(c), step = met ? 1 : -1;
-  w.end = { met, how, lvl: Math.max(0, Math.min(CONTRACTS.length - 1, w.lvl + step)), pick: 'go', prizes: won, left: left(c) + sum(won) };
+  const lvl = Math.max(0, Math.min(CONTRACTS.length - 1, w.lvl + step));
+  w.end = { met, how, lvl, pick: 'go', prizes: won, left: left(c) + sum(won), ...(lvl ? { club: clubFor(c, lvl).id } : {}) };
 }
 /** Sign for more, or stay where you are. @param {Career} c @param {string} k */
 export function answerOffer(c, k) {

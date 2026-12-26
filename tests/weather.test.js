@@ -131,6 +131,10 @@ const NORMALS = {
   unm: [2.7, 26.1], // Albuquerque Intl Ap, NM (USW00023050)
   genesee: [-3.2, 22.4], // Rochester Gtr Intl Ap, NY (USW00014768)
   fredonia: [-2.3, 22.3], // Fredonia, NY (USC00303033)
+  cedarville: [-1.0, 23.4], // Xenia 6 Sse, OH (USC00339361)
+  calvin: [-4.6, 21.8], // East Grand Rapids, MI (USC00202375)
+  pennstate: [-2.7, 22.3], // State College, PA (USC00368449)
+  thetford: [-7.9, 20.8], // Union Village Dam, VT (USC00438556)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };

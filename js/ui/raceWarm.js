@@ -7,6 +7,9 @@ import { Race } from '../sim/race.js';
 
 /** how many run it, how many steps they run, and how long a step is (s) */
 const FIELD = 32, STEPS = 1500, DT = 0.18;
+/** and then the start once more, with everybody: rows behind the line and a crowd shoulder to shoulder, which a few runners never
+ * show. Without it the code made fast was thrown away at the gun, and the first steps took twenty times what they take now */
+const START = 160, START_DT = 0.1;
 
 /** what this page has run already: the course and the track use different code @type {Set<string>} */
 const ran = new Set();
@@ -14,12 +17,21 @@ const ran = new Set();
 /** @param {Race} race */
 const kindOf = (race) => (race.course.track ? 'track' : 'course');
 
-/** A race like this one, never shown (exported for the test). @param {Race} race */
-export function likeRace(race) {
-  const c = race.cfg, entrants = c.entrants.slice(0, FIELD);
+/** A race like this one, never shown (exported for the test). @param {Race} race @param {number} [n] how many run it */
+export function likeRace(race, n = FIELD) {
+  const c = race.cfg, entrants = c.entrants.slice(0, n);
   const w = new Race({ course: c.course, divKey: c.divKey, distance: c.distance, entrants, teams: c.teams, seed: 7, playerIds: entrants.length ? [entrants[0].ath.id] : [], raceDay: c.raceDay });
   w.moments = race.moments;
   return w;
+}
+
+/** Each part of the race read once. As races run, a number that was whole in all of them (a speed of 0) becomes a fraction, and the
+ * browser keeps such things in a new way from then on, and those made before in the old until they are next used by code not
+ * yet made fast. This race was made before: used first at the gun, it had the fast code thrown away @param {Race} race */
+function settle(race) {
+  let n = race.t + race.track.D;
+  for (const r of race.runners) n += r.s + r.ph.cs + r.ath.a.end + (r.ctrl?.effort ?? 0);
+  return n;
 }
 
 /**
@@ -28,16 +40,18 @@ export function likeRace(race) {
  */
 export function raceWarmer(race) {
   /** @type {Race|null} */ let w = null;
-  let left = ran.has(kindOf(race)) || race.cfg.relay ? 0 : STEPS;
+  /** what is left: how many run, how many steps, how long a step */
+  const todo = ran.has(kindOf(race)) || race.cfg.relay ? [] : [{ n: FIELD, left: STEPS, dt: DT }, { n: Infinity, left: START, dt: START_DT }];
   return (ms) => {
-    if (left <= 0) return true;
+    const go = todo[0];
+    if (!go) return true;
     try {
-      if (!w) { w = likeRace(race); return false; } // (a frame of its own)
+      if (!w) { w = likeRace(race, go.n); return false; } // (a frame of its own)
       const t0 = performance.now();
-      while (left > 0 && !w.done && performance.now() - t0 < ms) { w.step(DT); left--; }
-      if (w.done) left = 0;
-    } catch (e) { console.error(e); left = 0; } // (the race itself doesn't need it)
-    if (left <= 0) { ran.add(kindOf(race)); w = null; }
-    return left <= 0;
+      while (go.left > 0 && !w.done && performance.now() - t0 < ms) { w.step(go.dt); go.left--; }
+      if (w.done || go.left <= 0) { todo.shift(); w = null; }
+    } catch (e) { console.error(e); todo.length = 0; } // (the race itself doesn't need it)
+    if (!todo.length) { ran.add(kindOf(race)); w = null; settle(race); }
+    return !todo.length;
   };
 }
