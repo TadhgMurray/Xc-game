@@ -66,9 +66,9 @@ import { ovalOf, altitudeCS, altitudeReserve } from '../data/oval.js';
  *   laneC: (j: number) => number }} Geo
  */
 
-// finish times rounded up to the hundredth, as photo-finish timing does
+// finish times to the hundredth, rounded as the results and records round them
 /** @param {number} t */
-const fmtFin = (t) => fmtTime(Math.ceil(t * 100 - 1e-6) / 100, 2);
+const fmtFin = (t) => fmtTime(t, 2);
 
 /** @type {Record<string, RelayDef>} */
 export const RELAYS = {
