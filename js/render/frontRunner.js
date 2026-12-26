@@ -14,8 +14,8 @@ export const METAL = { 1: ['#f0b429', '#fff0a8', '#b07a12'], 2: ['#c3cad3', '#ff
 /**
  * A runner facing the camera, standing. x, y: between the feet; s: pixels a meter.
  * round: an arm over each neighbor's shoulder; hold: something held in front. lift: something held up over the head. bib: '' for a small one with no number to read
- * @typedef {'down' | 'up' | 'one' | 'clap' | 'hold' | 'round' | 'back' | 'side' | 'lift'} Arms
- * @typedef {{ arms?: Arms, medal?: Metal | null, bib?: number | '' | null, smile?: boolean, prize?: Prize | null, coat?: string }} FrontOpts prize: held at the side ('side'); coat: a jacket over the singlet
+ * @typedef {'down' | 'up' | 'one' | 'clap' | 'hold' | 'round' | 'back' | 'front' | 'lift'} Arms
+ * @typedef {{ arms?: Arms, medal?: Metal | null, bib?: number | '' | null, smile?: boolean, prize?: Prize | null, coat?: string }} FrontOpts prize: held out in one hand ('front'); coat: a jacket over the singlet
  * @param {Ctx} ctx @param {number} x @param {number} y @param {number} s @param {Look} look @param {Kit} kit @param {FrontOpts} [o]
  */
 // eslint-disable-next-line max-params -- as drawSpectatorFront's
@@ -77,7 +77,7 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
     [...t].forEach((c, i) => DIGITS[+c]?.forEach((row, j2) => { for (let b = 0; b < 3; b++) if (row & (4 >> b)) R('#1c1c22', x0 + Math.round((W - w) / 2) + (i * 4 + b) * big, y0 + H - 5 * big - 1 + j2 * big, big, big); }));
   }
   if (o.medal) medalOn(ctx, sh, o.medal);
-  if (arms === 'side') { reach(-1, [0.243, -1.1, 0.222, -0.86]); if (o.prize) drawPrize(ctx, 0.25, o.prize.kind === 'wing' ? -0.5 : -0.68, 1, o.prize); reach(1, [0.275, -1.1, 0.25, -0.86]); }
+  if (arms === 'front') { reach(-1, [0.243, -1.1, 0.222, -0.86]); reach(1, [0.265, -1.08, 0.36, -0.84]); if (o.prize) drawPrize(ctx, 0.39, -0.83, 1, o.prize); disc(ctx, hand, 0.37, -0.825, 0.04); }
   if (arms === 'clap') for (const d of [-1, 1]) reach(d, [0.25, -1.12, 0.03, -1.22]);
   if (arms === 'hold') for (const d of [-1, 1]) reach(d, [0.25, -1.12, 0.1, -1.0]);
   head(ctx, look, kit, [0, Math.round(hy * px) / px, rx, ry], !!o.smile, px);

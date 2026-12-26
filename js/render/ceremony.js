@@ -4,6 +4,7 @@
 // (Scene.staged) that draws the course as it does for a race, with nobody running. Every figure is drawn once at the size it is
 // seen at and kept: the camera slides along the line at one distance from it, and cuts wherever it comes nearer.
 
+import { shortName } from '../sim/athlete.js';
 import { hashStr, shade } from '../util.js';
 import { bake } from './pixel.js';
 import { drawPrize, drawRunnerFront, drawTrophy, METAL } from './frontRunner.js';
@@ -25,8 +26,8 @@ import { drawSpectatorFront } from './spectators.js';
 /** What the camera takes in: its middle, how wide, from how high up and how high, m; to: where its middle moves to
  * @typedef {{ x: number, w: number, low: number, top: number, to?: number }} Shot */
 
-/** how far apart they stand in the line, m, and beside a podium */
-const GAP = 0.66, BESIDE = 0.64;
+/** how far apart they stand in the line, m; where each holds something out; and beside a podium */
+const GAP = 0.66, HOLDING = 0.88, BESIDE = 0.64;
 /** the podium's three: [how far right, how high] */
 const PODIUM = [[0, 0.58], [-0.86, 0.38], [0.86, 0.26]];
 /** the medal of all those past third, and the coaches' All-American one, on its dark ribbon */
@@ -39,10 +40,11 @@ const SLIDE = 0.8, WAIT = 0.9, ALONG = 4.2, FAR = 5;
 /**
  * Where each of the n honored stands, [right, toward you, up]. In the line: the second, the winner and the third,
  * then the rest in order. On steps: the first three on the podium, the others beside it.
- * @param {number} n @param {boolean} [steps] @returns {[number, number, number][]}
+ * @param {number} n @param {boolean} [steps] @param {number} [held] how many hold a trophy @returns {[number, number, number][]}
  */
-export function stand(n, steps = false) {
-  if (!steps) return Array.from({ length: n }, (_, j) => [((n > 1 ? [1, 0][j] ?? j : j) - (n - 1) / 2) * GAP, 0, 0]);
+export function stand(n, steps = false, held = 0) {
+  const at = (/** @type {number} */ i) => Math.min(i, held) * HOLDING + Math.max(0, i - held) * GAP;
+  if (!steps) return Array.from({ length: n }, (_, j) => [at(n > 1 ? [1, 0][j] ?? j : j) - at(n - 1) / 2, 0, 0]);
   return Array.from({ length: n }, (_, j) => (j < 3 ? [PODIUM[j][0], 0.05, PODIUM[j][1] + 0.06] : [((j - 3) % 2 ? 1 : -1) * (1.72 + ((j - 3) >> 1) * BESIDE), -0.1, 0]));
 }
 
@@ -126,7 +128,8 @@ export class Stage {
   constructor(scene, C, name, yours, colors = null) {
     this.sc = scene; this.C = C; this.name = name; this.colors = colors;
     /** the place of the one the camera goes close to: you, or the first of your team */ this.you = yourPlace(C, yours);
-    this.track = !!scene.course.track; this.now = 0; this.steps = C.set.stage === 'steps'; this.spots = stand(C.n, this.steps);
+    /** and yours alone: the one with the tag */ this.mine = yourPlace(C, { me: yours.me });
+    this.track = !!scene.course.track; this.now = 0; this.steps = C.set.stage === 'steps'; this.spots = stand(C.n, this.steps, Math.max(C.set.wood, C.set.wing));
     this.still = typeof window !== 'undefined' && 'matchMedia' in window && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     /** where the camera slides from, at the start of a call @type {number | null} */ this.from = null;
     /** @type {ChaseView | null} */ this.ch = null;
@@ -176,7 +179,7 @@ export class Stage {
   }
   deckW() { return Math.max((this.steps ? 2 * Math.max(1.4, ...this.spots.map(([x]) => Math.abs(x))) + 2.3 : this.lineW() + 1.6), this.C.set.wing ? 19 : 7.6); }
   /** how wide the line is */
-  lineW() { return (this.C.n - 1) * GAP + 0.7; }
+  lineW() { return 2 * Math.max(...this.spots.map(([x]) => Math.abs(x))) + 0.7; }
   /** the banner: how high its foot, how far back and how wide */
   hang() { return { z: this.steps ? 3.05 : 2.35, y: -1.9, w: this.steps ? 5.2 : 6 }; }
   /** the ground under a spot right and toward you of the middle @param {number} X @param {number} Y @param {boolean} [own] */
@@ -191,8 +194,8 @@ export class Stage {
   shot(i) {
     const c = this.C.calls[i], B = this.hang(), { narrow, C } = this;
     if (c.k === 'team') {
-      const wide = narrow ? 5.6 : 6.4, whole = C.set.wing && c.place === 1 && !narrow; // (the champions with the other teams either side of them)
-      return { x: this.teamX(c.place) + (C.set.wing ? 0 : 0.4), low: 0, w: whole ? 12.4 : wide, top: narrow ? 2.75 : 3.1 };
+      const wide = (narrow ? 5.6 : 6.4) + (C.set.wood > 1 ? 1.8 : 0), whole = C.set.wing && c.place === 1 && !narrow; // (the champions with the other teams either side of them)
+      return { x: this.teamX(c.place) + (C.set.wing ? 0 : 0.5), low: 0, w: whole ? 12.4 : wide, top: narrow ? 2.75 : 3.1 };
     }
     if (this.steps) {
       const all = { x: 0, low: 0, w: Math.max(this.deckW() - 1.4, B.w) + 0.5, top: B.z + 0.95 }, p = c.k === 'one' ? c.from : this.you;
@@ -269,22 +272,22 @@ export class Stage {
       if (called) arms = beat || p > 3 ? 'one' : 'up'; else if (!from && p < 4) arms = /** @type {Arms[]} */ (['up', 'one', 'down'])[j]; else if (p <= to) arms = IDLE[h % IDLE.length];
       /** @type {import('./frontRunner.js').Prize | null} */ let held = null;
       if (p <= wood) held = { kind: 'wood', h: 0.4, metal: METAL[p] ?? METAL[3] }; else if (p <= wing) held = { kind: 'wing', h: win ? 0.6 : 0.42 };
-      if (held) arms = 'side';
+      if (held) arms = 'front';
       L.push(runner(r, { arms, medal: medalOf(C, p), bib: win && wing ? null : bibOf(r), smile: called || h % 4 !== 1, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, this.spots[j]));
     });
     return L;
   }
   /** a team with its trophy, its coach beside them @param {Thing[]} L @param {number} place @param {number} x0 */
   team(L, place, x0) {
-    const { C } = this, t = C.teams.find((x) => x.place === place), { wood, wing } = C.set, gap = wing ? 0.56 : 0.66;
+    const { C } = this, t = C.teams.find((x) => x.place === place), { wood, wing } = C.set, apart = wood > 1 ? HOLDING : GAP, gap = wing ? 0.56 : apart;
     if (!t) return;
     const n = t.runners.length, order = TEAM.filter((k) => k < n), mid = order.indexOf(0), win = place === 1;
     order.forEach((k, j) => {
       const r = t.runners[k], end = j === 0 || j === n - 1;
       /** @type {Arms} */ let arms = end ? 'one' : 'round';
       /** @type {import('./frontRunner.js').Prize | null} */ let held = null;
-      if (k === 0) arms = win && (wood || wing) ? 'lift' : 'hold'; else if (wood > 1) { arms = 'side'; held = { kind: 'wood', h: 0.38, metal: METAL[place] ?? METAL[3] }; }
-      L.push(runner(r, { arms, medal: wood || wing ? null : METAL[place] ?? REST, bib: k && !(win && wing) ? bibOf(r) : null, smile: true, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, [x0 + (j - mid) * gap, k ? 0 : 0.12, 0]));
+      if (k === 0) arms = win && (wood || wing) ? 'lift' : 'hold'; else if (wood > 1) { arms = 'front'; held = { kind: 'wood', h: 0.38, metal: METAL[place] ?? METAL[3] }; }
+      L.push(runner(r, { arms, medal: wood || wing ? null : METAL[place] ?? REST, bib: win && wing ? null : bibOf(r), smile: true, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, [x0 + (j - mid) * gap, k ? 0 : 0.12, 0]));
     });
     if (wood) L.push(prize(x0, 0.2, win ? 1.9 : 0.5, { kind: 'wood', h: 0.68, metal: METAL[place] ?? METAL[3] }));
     else if (wing) L.push(prize(x0, 0.2, win ? 1.9 : 0.8, { kind: 'star', h: win ? 0.72 : 0.5 }));
@@ -327,16 +330,16 @@ export class Stage {
       const c = this.sprite(it, p.k * dpr), h = Math.round(it.h * (Math.round(p.k * dpr * 4) / 4));
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, Math.round(p.x * dpr) - c.width / 2, Math.round(p.y * dpr) - h); ctx.restore();
     }
-    this.mark(ctx, ch);
   }
-  /** you, in a group: an arrow over your head @param {Ctx} ctx @param {ChaseView} ch */
-  mark(ctx, ch) {
-    const c = this.C.calls[this.now], p = this.you;
-    if (c.k !== 'group' || p < c.from || p > c.to) return;
-    const [x, y, z] = this.spots[p - 1], g = this.spot(x, y), q = ch.proj(g.x, g.y, g.z + z + 1.94);
-    if (!q) return;
-    const w = Math.max(5, 0.13 * q.k);
-    for (const [d, col] of /** @type {[number, string][]} */ ([[2, '#10131f'], [0, '#ffd23a']])) fillPath(ctx, col, [q.x - w - d, q.y - w - d, q.x + w + d, q.y - w - d, q.x, q.y + d * 1.5]);
+  /** you, up there: the race's own tag, over your head @param {Ctx} ctx the page's canvas, once the picture is on it */
+  tag(ctx) {
+    const { ch, sc } = this, c = this.C.calls[this.now], p = this.mine; if (!ch || c.k === 'team' || !p || (c.k !== 'all' && p < c.from)) return;
+    const r = this.C.who[p - 1], [x, y, z] = this.spots[p - 1], g = this.spot(x, y), q = ch.proj(g.x, g.y, g.z + z + (r.ath.look.height || 1.75) + 0.05);
+    if (!q || q.x < 0 || q.x > sc.W) return;
+    const fs = Math.min(17, Math.max(13, Math.round(q.k * 0.13))), th = fs + 8, name = `${p} · ${shortName(r.ath).toUpperCase()}`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.font = `700 ${fs}px "Barlow Condensed", sans-serif`;
+    const tw = ctx.measureText(name).width + 12, bx = Math.min(sc.W - tw / 2 - 4, Math.max(tw / 2 + 4, q.x));
+    sc.tagAt(ctx, name, [bx, q.y - th / 2 - 5, tw, th, q.x], [r.tag ?? '#e2231a', '#fff']);
   }
   /** those watching, behind the rope: the course's own @param {Ctx} ctx @param {ChaseView} ch */
   crowd(ctx, ch) {
@@ -351,7 +354,7 @@ export class Stage {
   }
   /** Some of a call's figures, the next's unless told, made before it is shown. @param {number} ms no longer than this @param {number} [i] @returns {boolean} whether all of them are */
   ahead(ms, i = this.now + 1) {
-    const { ch, C } = this, t0 = performance.now(); if (!ch || !C.calls[i]) return true;
+    const { C } = this, ch = this.ch ?? this.sc.chase, t0 = performance.now(); if (!ch || !C.calls[i]) return true;
     const was = { cam: ch.cam, yaw: ch.yaw, pitch: ch.pitch, lastF: ch.lastF }, t = this.t;
     let done = true;
     const { x, to = x } = this.shot(i), reach = [Math.max(0, x - to), Math.max(0, to - x)];

@@ -74,6 +74,7 @@ class CeremonyView {
   make(ms) {
     if (this.warm) return true;
     if (!this.scene.warmUp(ms)) return false;
+    if (!this.seen && !this.stage.ahead(ms, 0)) return false; // (its figures first, or its first frame makes them all)
     if (!this.seen) { this.seen = true; this.scene.frame(0); return false; }
     if (!this.kept && !(this.kept = this.photo(ms))) return false;
     return (this.warm = this.stage.ahead(ms, 0));
@@ -129,6 +130,7 @@ class CeremonyView {
     el.style.setProperty('--mc', c.metal);
     el.innerHTML = `<div class="n">${c.n}</div><div class="w"><b class="nm">${c.name}</b><div class="sb">${c.sub}</div></div>${c.end ? `<div class="tm">${c.end}</div>` : ''}`;
     el.hidden = false;
+    $('.ca-top b', this.root).textContent = this.C.calls[this.i].k === 'team' ? 'Team awards' : this.C.title;
   }
   onResize = () => { this.scene.resize(); };
   /** @param {KeyboardEvent} e */

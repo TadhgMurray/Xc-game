@@ -85,6 +85,7 @@ test('ceremony: over the country all of them stand in one straight line in order
     assert.equal(L.length, n); assert.ok(L.every(([, y, z]) => y === 0 && z === 0), `${n}: one behind or over another`);
     const S = [...x].sort((a, b) => a - b); for (let i = 1; i < n; i++) assert.ok(S[i] - S[i - 1] > 0.6, `${n}: ${i}`);
     assert.ok(Math.abs(S[0] + S[n - 1]) < 1e-9);
+    const H = stand(n, false, 15).map((a) => a[0]).sort((a, b) => a - b); for (let i = 1; i < n; i++) assert.ok(H[i] - H[i - 1] > (i <= 15 ? 0.8 : 0.6), `${n}: ${i}, holding`);
     if (n > 2) assert.ok(x[1] < x[0] && x[0] < x[2]);
     for (let i = 3; i < n; i++) assert.ok(x[i] > x[i - 1]);
   }
