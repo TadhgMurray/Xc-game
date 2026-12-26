@@ -633,7 +633,7 @@ function guessSummers(d) {
 function soreCard(d) {
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length;
   if (!sore.length) return summerCard(d);
-  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off all ${left}` : 'All easing off ✓'}</button>`;
+  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? left > 2 ? `Ease off all ${left}` : left > 1 ? 'Ease off both' : 'Ease off the last one' : 'All easing off ✓'}</button>`;
   return summerCard(d) + soreList(sore, sore.length > 1 ? all : '');
 }
 /** @param {Ath[]} sore @param {string} all the button for all of them */
