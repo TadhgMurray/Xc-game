@@ -10,7 +10,7 @@ import { plural } from './pageKit.js';
 /** @typedef {{ k: string, label: string, list: Course[] }} Fold */
 
 /** each row and the regions in it (js/data/courses.js), nearest first @type {[string, string[]][]} */
-const ROWS = [['Northeast', ['Northeast']], ['South', ['South', 'Southeast', 'Southwest']], ['Midwest', ['Midwest']], ['West', ['West', 'Northwest']],
+const ROWS = [['Northeast', ['Northeast']], ['South', ['South', 'Southeast', 'Southwest']], ['Midwest', ['Midwest']], ['West', ['West', 'Northwest', 'Mountain']], ['Canada', ['Canada']],
   ['Europe', ['Europe']], ['Africa, Asia, Pacific', ['Africa', 'Asia', 'Pacific']]];
 
 /** @param {boolean} trk @returns {Fold[]} */
