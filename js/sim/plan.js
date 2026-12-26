@@ -359,7 +359,8 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
     let sxx = 0, syy = 0, sxy = 0;
     for (let p = a; p < b; p++) { const dx = cx[p] - mx, dy = cy[p] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
     let th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th);
-    const str = 84.39, R = 36.8 + w / 2, L = 2 * str + 2 * Math.PI * R;
+    const real = course.exact ? course.oval400 : undefined; // (the track itself, measured)
+    const str = real?.str ?? 84.39, R = (real?.r ?? 36.8) + w / 2, L = 2 * str + 2 * Math.PI * R;
     /** the oval's point t meters around from the start of the far end's bend @param {number} t @returns {[number, number]} */
     const ov = (t) => { flat(t, UV, 0); const u = UV[0], v = UV[1]; return [mx + u * ux - v * uy, my + u * uy + v * ux]; };
     const UV = new Float64Array(2);
@@ -419,15 +420,22 @@ function trueOvals(course, [cx, cy], lap, n, placed) {
     // a finish on the track is where a straight ends (the finish line at the end of the home straight)
     // (a course traced exactly keeps the oval where the map has it, as it best fits)
     if (course.exact) {
-      const real = course.oval400;
       if (real) { // where the track itself was measured: the course moved onto it, the trail in bent to meet it
         mx = real.at[0] * placed.k + placed.ox; my = -real.at[1] * placed.k + placed.oy; ux = Math.cos(real.turn); uy = Math.sin(real.turn);
         const ends = [Math.PI * R + str, L].map((te) => (((te - dir * (lap - a)) % L) + L) % L), far = (/** @type {number} */ t) => Math.min(Math.abs(t - t0), L - Math.abs(t - t0));
         t0 = far(ends[0]) < far(ends[1]) ? ends[0] : ends[1];
+        if (real.str) { // (its own straights measured too: the finish stays where the map has it on them)
+          let be = Infinity;
+          for (let t = 0; t < L; t++) { const e = off(t, dir, be); if (e < be) { be = e; t0 = t; } }
+        }
         bendTo([cx, cy], a, ov(t0), real.ease);
       }
       out.push({ x: mx, y: my, ux, uy, str, r: R - w / 2, w, a, b, t0, dir });
       easeOval(cx, cy, [a, b], (p) => ov(t0 + dir * (p - k)), b0 >= lap - 1);
+      if (real?.str && b0 >= lap - 1) { // the way on from the finish leaves from where the track has it
+        const [x, y] = ov(t0 + dir * (lap - k)), dx = x - cx[0], dy = y - cy[0];
+        for (let p = 0; p < real.ease; p++) { const q = 1 - p / real.ease, e = q * q * (3 - 2 * q); cx[p] += dx * e; cy[p] += dy * e; }
+      }
       continue;
     }
     if (b0 >= lap - 1) {
