@@ -301,3 +301,5 @@ await import('./courseFold.test.js');
 await import('./sound.test.js');
 await import('./autoPace.test.js');
 await import('./newHeight.test.js');
+// the grass near the lens, by the graphics card (tuftsGL.js)
+await import('./tuftsGL.test.js');
