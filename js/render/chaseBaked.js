@@ -329,7 +329,10 @@ export function* skyPanoSteps(scn, F, Hv) {
     yield;
     const { c, x } = canvas(Math.round((S.c.width / S.q) * r), Math.round((S.c.height / S.q) * r));
     x.drawImage(S.c, 0, 0, c.width, c.height);
+    x.getImageData(0, 0, 1, 1);
+    yield;
     if (scn.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
+    yield;
     veil(scn, x, c.width, c.height);
     return { c, q: r };
   });
@@ -364,6 +367,7 @@ function* makeSky(scn, F, Hv) {
           ch / q);
     }
     x.globalAlpha = 1;
+    x.getImageData(0, 0, 1, 1); // (drawn as it goes: else all of them when it is first read)
   }
   return { c, q };
 }

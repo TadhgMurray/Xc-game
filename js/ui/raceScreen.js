@@ -127,7 +127,7 @@ const MODE_CTRLS = {
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_HOW = {
   player: (v) => v.controlsSec(),
-  manager: (v) => v.race.onCourse ? coachHow(v.race) : '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>: they kick for the line from there, on whatever their reserve (the bar) holds.</p></div>',
+  manager: (v) => v.race.onCourse ? coachHow(v.race) : '<div class="st-sec"><h4>Your runners</h4><p style="margin:0 0 8px">Tap a name to follow them. You can tell a runner to <b>Push</b> for 75 s, or to <b>Settle</b>. In the last 1200 m Push becomes <b>Go</b>, and they kick for the line with whatever reserve (the bar) they have left.</p></div>',
   coach: (v) => `<div class="st-sec"><h4>From the side</h4><p style="margin:0 0 8px">${esc(v.opts.coach?.intro ?? '')}</p></div>`,
   watch: () => '',
 };
@@ -251,8 +251,7 @@ export class RaceView {
     root.onpointerup = this.onPointerUp;
     root.onpointercancel = this.onPointerUp;
     root.onclick = (e) => this.onClick(e);
-    const bd = $('#board', root), held = () => { this.boardHeld = performance.now(); };
-    bd.addEventListener('touchmove', held, { passive: true }); bd.addEventListener('wheel', held, { passive: true });
+    for (const k of ['touchmove', 'wheel']) $('#board', root).addEventListener(k, this.onBoard, { passive: true });
     if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
@@ -681,6 +680,8 @@ export class RaceView {
     const run = this.rec?.run;
     return [...(this.plan?.lines() ?? []), ...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
   }
+  /** the board scrolled by hand */
+  onBoard = () => { this.boardHeld = performance.now(); };
   cleanup = () => {
     const { root } = this;
     this.pump.off(); this.trial?.(true);
@@ -693,6 +694,8 @@ export class RaceView {
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
+    // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
+    for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
     dropLast(); // (one before it, if it is still to go)
     going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
     setTimeout(dropLast, 80);

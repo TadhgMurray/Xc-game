@@ -30,13 +30,13 @@ const USED = 100, TURN = 3;
 /** what an answer does, by who hears it (mo: morale); rest also takes fatigue and a little fitness off them @type {Record<Kind, Record<string, Fx>>} */
 export const EFFECT = {
   lift: {
-    worrier: { mo: 0.08, t: 'What a worrier needs to hear' }, leader: { mo: 0.04, t: 'Morale up. They pass it on' },
+    worrier: { mo: 0.08, t: 'Good for a worrier' }, leader: { mo: 0.04, t: 'Morale up. They pass it on' },
     racer: { mo: 0.02, buy: -0.02, t: 'A racer may hear pity' }, grinder: { mo: 0.03, t: 'Morale up a little' },
     free: { mo: 0.04, t: 'Morale up' }, steady: { mo: 0.05, t: 'Morale up' },
   },
   push: {
     worrier: { mo: -0.06, t: 'A worrier will lie awake on it' }, leader: { buy: 0.03, t: 'Buy-in up. Leaders like it straight' },
-    racer: { mo: 0.02, buy: 0.05, t: 'A racer wants it straight' }, grinder: { buy: 0.04, t: 'Buy-in up. Something to work at' },
+    racer: { mo: 0.02, buy: 0.05, t: 'A racer wants it straight' }, grinder: { buy: 0.04, t: 'Buy-in up. Grinders like a job to do' },
     free: { mo: -0.02, buy: -0.02, t: 'Freelancers don\'t like being told' }, steady: { buy: 0.02, t: 'Buy-in up a little' },
   },
   rest: {

@@ -58,7 +58,7 @@ export function openReport(ctx = {}) {
   ov.innerHTML = `<div class="card sheetc report">
     <div class="st-head plain"><h3>Report a problem</h3></div>
     <div class="st-body">
-      <p class="muted">Say what went wrong and where. Only the people making the game read it. Nobody else in the game sees it.</p>
+      <p class="muted">Say what went wrong and where. Only the people making the game will see it.</p>
       <textarea maxlength="2000" rows="5" placeholder="What happened?"></textarea>
       ${shot ? `<label class="rp-shot"><input type="checkbox" checked> Include a picture of the screen<img src="${shot}" alt=""></label>` : ''}
       <p class="rp-msg muted" aria-live="polite"></p>
@@ -83,7 +83,7 @@ export function openReport(ctx = {}) {
     /** @type {HTMLButtonElement} */ (b).disabled = true; msg.textContent = 'Sending…';
     const ok = await send([item]).catch(() => false);
     if (!ok) store.set(WAIT_KEY, [...waiting(), { ...item, shot: null }].slice(-KEEP));
-    msg.textContent = ok ? 'Sent. Thanks.' : "It couldn't be sent just now, so it's kept on this device and goes the next time it can.";
+    msg.textContent = ok ? 'Sent. Thanks.' : "It couldn't be sent. It's saved on this device and will go out next time.";
     setTimeout(() => ov.remove(), ok ? 1200 : 4000);
   });
 }

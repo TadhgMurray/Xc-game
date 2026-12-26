@@ -153,9 +153,9 @@ export async function leaguePage(app, code) {
   /** @param {{ m: string, vs: string, live?: boolean, me: number, th: number, d: number }} r */
   const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
   page(app, L.name, `
-    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this code from Leagues.</small></div>
+    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small></small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
-    <p class="muted pf-small">A win is finishing ahead of a league friend at a meet. Friends turn up in your races when they'd plausibly be there: the same level and region, or a championship or big invitational. When they aren't online, the computer runs them on their real ratings.</p>
+    <p class="muted pf-small">A win is finishing ahead of a league friend at a meet.</p>
     <div class="grid2">
       <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>
       <div><h3>Your recent meets</h3>${mine.length ? `<ul class="pf-list">${mine.map(meet).join('')}</ul>` : '<p class="muted">No meets against league friends yet.</p>'}</div>

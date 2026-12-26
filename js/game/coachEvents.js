@@ -84,8 +84,8 @@ export function eventCard(d, ev) {
       return { label: 'A runner asks', text: `${fullName(a)} (JV, ${ovr(a.a)}) wants a place in the seven at the ${ev.meet ?? 'meet'}. ${shortName(out)} (${ovr(out.a)}) would sit out.`,
         yes: ['Give them the race', `In for ${shortName(out)}. Big buy-in lift; ${shortName(out)} won't love it`], no: ['Not this time', a.pers === 'racer' ? 'A racer takes that hard' : 'A little disappointed'] };
     case 'flat':
-      return { label: 'Heavy legs', text: 'The seven look flat on the warm-up: tired from the last few weeks.',
-        yes: ["Cut Thursday's session", 'Fresher legs this week, a little fitness given up'], no: ['Keep the plan', 'The work goes in, tired or not'] };
+      return { label: 'Heavy legs', text: 'The seven look flat on the warm-up. They\'re tired from the last few weeks.',
+        yes: ["Cut Thursday's session", 'Fresher legs this week, a little fitness given up'], no: ['Keep the plan', 'They do the work tired'] };
     case 'teamRun':
       return { label: 'The seniors ask', text: "They want Saturday's long run as one team run on the trails, all together at the slowest runner's pace.",
         yes: ['Do it', 'Buy-in up for everyone, leaders most; the seven lose a little of the run'], no: ['Keep it on the roads', 'Grinders are happy; the leaders less so'] };
@@ -120,7 +120,7 @@ const ANSWER = {
   flat(d, yes) {
     if (!yes) return { t: 'The seven trained through the heavy legs.', k: '' };
     for (const r of sevenOf(d)) { r.fatigue = clamp(r.fatigue - 0.15, 0, 1.6); r.fitness = clamp(r.fitness - 0.02, 0, 1.3); }
-    return { t: "Thursday's session cut: the seven are fresher.", k: 'good' };
+    return { t: "You cut Thursday's session, and the seven are fresher.", k: 'good' };
   },
   teamRun(d, yes) {
     if (!yes) {
@@ -131,7 +131,7 @@ const ANSWER = {
     const lift = { leader: 0.06, grinder: 0.02 };
     for (const r of d.roster) buy(r, lift[r.pers] ?? 0.04);
     for (const r of sevenOf(d)) r.fitness = clamp(r.fitness - 0.008, 0, 1.3);
-    return { t: 'A team long run on the trails: the whole team bought in a little more.', k: 'good' };
+    return { t: 'The team did its long run together on the trails. Everyone bought in a little more.', k: 'good' };
   },
   extra(d, yes, ev, rng) {
     const a = byId(d, ev.id);
