@@ -1058,8 +1058,8 @@ export class RaceView {
     // Warm aggressively while the start sheet is up (24 ms/frame) so the course is usually ready
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
-    const hand = this.hand?.on ? this.hand : null;
-    if (hand) state.warm = hand.ready();
+    const hand = this.hand?.on ? this.hand : null, ready = this.hand?.ready() ?? false; // (asked in the side view too: it is how the worker hears of the bar)
+    if (hand) state.warm = ready;
     else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)

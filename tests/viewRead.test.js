@@ -156,3 +156,19 @@ test('a replay opened over the results lets the next race\'s worker go, and clos
     assert.equal(await till(1), 1);
   });
 });
+
+test('a race begun from the side tells the view worker how high the bar is, before it is asked for a picture', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      localStorage.setItem('harrier.viewPick', '"side"');
+      localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: 'shelby', div: 'hsB', field: 'inv' }));
+      const told = /** @type {any} */ (globalThis).told = /** @type {any[]} */ ([]), post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (/** @type {any} */ m, /** @type {any} */ ...a) { if (m?.k === 'bar' || m?.k === 'draw') told.push(m.k === 'bar' ? m.b : m.k); return post.call(this, m, ...a); };
+    });
+    await pg.goto(new URL('index.html', pg.url()).href);
+    await pg.click('#menu [data-go=quick]'); await pg.click('#q-go');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.some((/** @type {any} */ b) => b > 0), null, { timeout: 60000 });
+    assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told.includes('draw'))));
+  });
+});
