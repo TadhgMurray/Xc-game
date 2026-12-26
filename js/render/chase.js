@@ -29,7 +29,7 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
-import { GROUND_COL } from './aerialWorld.js';
+import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
@@ -37,7 +37,7 @@ import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
-import { buildFieldSteps, fieldItems } from './aerialFields.js';
+import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
@@ -199,6 +199,7 @@ export class ChaseView {
   /** @type {{ x0: number, y0: number, nx: number, ny: number, H: Uint8Array } | null} where the scrub stands (plantLidar) */ scrub = null;
   /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
   /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
+  /** @type {import('./aerialWorld.js').AerialWorld | null} the venue's map, once the side view has its lawns (lawnSteps) */ lawn = null;
   /** @type {Uint8Array | null} each map cell's field kind (0 none; 99 a raised field's dirt track) */ fieldKind = null;
   /** @type {import('./aerialFields.js').Raised[]} a venue's raised fields, by aerialFields.js */ raised = [];
   /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
@@ -251,6 +252,19 @@ export class ChaseView {
   // ---------------------------------------------------------------- geometry
   /** the geometry and all that stands on it, at once (or the rest of it, if it was begun a piece at a time) */
   build() { drive(this._bs ??= this.buildSteps()); this._bs = undefined; }
+  /** What the side view shows of a venue's map but its buildings (sideAerial.js), before the rest is built: the line, and where its lawns are.
+   * All of it is kept, and used again by buildSteps. @returns {Generator<void, void>} */
+  *lawnSteps() {
+    const { course, race: { plan } } = this.sc;
+    if (this.ready || this.lawn || course.track || !AERIALS[course.id]) return;
+    Object.assign(this, yield* chasePlanSteps(plan, !!course.exact));
+    yield;
+    const aw = aerialWorld(course, plan);
+    if (!aw) return;
+    yield;
+    const M = yield* fieldMapSteps(this, aw, course.id);
+    this.fieldLift = M.lift; this.fieldKind = M.kind; this.lawn = aw;
+  }
   /** the same, a piece at a time: a generator, yielding between pieces (warmUp drives it a few milliseconds a frame) */
   *buildSteps() {
     const sc = this.sc, course = sc.course, plan = sc.race.plan;
@@ -1800,12 +1814,22 @@ export class ChaseView {
     else chaseTrackGrain(this, ctx, F.cs); // the rubber grain close to the camera
   }
   /**
+   * Where the ground and what stands on it are cut off for the nearer ground at y. On a track, all of it drawn on the canvas, at
+   * the foot of that row of art pixels: a cut inside one is soft on a page and hard on a worker (softClip.js), which drew the far
+   * straight's line half as high, with bits missing. @param {CanvasRenderingContext2D} ctx @param {number} y
+   */
+  cutAt(ctx, y) {
+    if (!this.sc.course.track) return y;
+    const k = ctx.getTransform().d;
+    return Math.ceil(y * k - 0.02) / k;
+  }
+  /**
    * An item, clipped at the line cy; no clip where nothing it draws reaches the line (most things:
    * a clip costs as much as a tree).
    * @param {Frame} F @param {Item} it @param {number} cy
    */
   clipped(F, it, cy) {
-    const { ctx, W, H } = F, free = cy >= H || it.noClip === true || this.lowest(it) < cy;
+    const { ctx, W, H } = F, free = (cy = this.cutAt(F.ctx, cy)) >= H || it.noClip === true || this.lowest(it) < cy;
     if (!free) { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); }
     this.item(it, F);
     if (!free) ctx.restore();
@@ -1894,7 +1918,7 @@ export class ChaseView {
     for (let j = S.length - 2; j >= 0; j--) {
       const a = S[j], b = S[j + 1];
       if (!a.c && !b.c && a.s > F.cs + 2) continue;
-      const cy = clip[j];
+      const cy = this.cutAt(ctx, clip[j]);
       if (cy < H) { ctx.save(); ctx.beginPath(); ctx.rect(-W, -H, 3 * W, cy + H); ctx.clip(); }
       if (trk) this.trackStrip(F, a, b); else this.courseStrip(F, a, b);
       if (cy < H) ctx.restore();

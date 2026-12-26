@@ -13,7 +13,7 @@ import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
-import { eventFit, specialize, hurdling } from '../sim/trackEvents.js';
+import { pickSpecialists, hurdling } from '../sim/trackEvents.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, confMembers, conferenceOf, divOf, divName } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
@@ -561,9 +561,7 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
     ...(tier === 'hs' && meet.local ? { region, pool } : {}),
     ...(tier === 'college' ? collegePool(meet, sex, prog, strength) : {}) });
   // the event's specialists: speed for an 800, hurdling for a steeple
-  const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k)
-    .slice(0, need).map((x) => x.e);
-  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   /** @type {import('../sim/types.js').Entrant[]} */
   const entrants = [];
   /** @type {Record<string, Team>} */

@@ -90,6 +90,8 @@ async function inspectCourse(b, port, course) {
   await pg.click('#q-go'); await pg.waitForTimeout(400);
   await pg.click('[data-o=go]');
   await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
+  // (the bar is hidden below: what it covered drawn too, or an old frame shows there, as in film.cjs --bare)
+  await pg.evaluate(() => { Object.defineProperty(globalThis.__film.screen.scene, 'hideBottom', { get: () => 0, set() {} }); });
   await pg.evaluate(() => { const S = globalThis.__film.screen; S.state.speed = 1; for (let k = 0; k < 40; k++) S.filmStep(0); });
   await pg.addStyleTag({ content: 'body *{visibility:hidden!important} .race-cv{visibility:visible!important}' });
   await pg.evaluate(hook);

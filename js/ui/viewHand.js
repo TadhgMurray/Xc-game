@@ -1,6 +1,6 @@
 // The page's side of the race drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
 // race, the sound and the panels, and sends the race's places as soon as the worker has drawn the last. For what isn't drawn there
-// (several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
+// (several people sharing one picture, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
 import { letAheadGo } from '../render/ahead.js';
 import { keptNow, pageFacts, shrunk } from '../render/standIn.js';
@@ -125,7 +125,8 @@ export class FarView {
     this.hand = hand; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
     this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
   }
-  canRest() { return this.warm && !this.gone; }
+  /** (not a track's: it is ready in no time, and is made afresh on the page too) */
+  canRest() { return this.warm && !this.gone && !this.race.course.track; }
   /** the race is over: kept for the next (Scene.rest) */
   rest() { this.hand = null; this.w.postMessage({ k: 'rest' }); }
   /** @param {{ k: string, n?: number, A?: Float64Array<ArrayBuffer>, err?: string, url?: string, shape?: string | null }} m */
@@ -149,11 +150,23 @@ export class FarView {
   }
 }
 
+/** what one view was last told @typedef {{ W: number, H: number, dpr: number, covers: number[][] | null, told: unknown[] }} Told */
+/** @param {Scene} s @param {Told} was @param {(m: Record<string, unknown>) => void} post */
+function tellOf(s, was, post) {
+  const t = was.told, dpr = window.devicePixelRatio;
+  if (s.W !== was.W || s.H !== was.H || dpr !== was.dpr) { was.W = s.W; was.H = s.H; was.dpr = dpr; post({ k: 'size', W: s.W, H: s.H, dpr, clouds: pageClouds(s) }); }
+  if (s.covers !== was.covers) { was.covers = s.covers; post({ k: 'over', covers: s.covers }); }
+  if (t.length && t[0] === s.rival && t[1] === s.highlightTeam && t[2] === s.labels && t[3] === s.ghost) return;
+  was.told = [s.rival, s.highlightTeam, s.labels, s.ghost];
+  post({ k: 'set', rival: s.rival?.idx ?? -1, team: s.highlightTeam, labels: s.labels, zoom: t.length ? null : s.zoom, ghost: s.ghost && { ...s.ghost, ph: undefined } });
+}
+
 export class ViewHand {
   /** @param {Scene} scene the page's own, which has the settings, and draws what isn't drawn there @param {FarView | null} [far] */
   constructor(scene, far = null) {
     this.scene = scene;
     /** it failed, or is over with: the page draws */ this.gone = false;
+    /** the page has its own picture made already (SplitHand) */ this.made = false;
     /** pictures drawn */ this.n = 0;
     /** how long since the picture last sent, s */ this.owed = 0;
     /** something has moved since */ this.fresh = false;
@@ -210,15 +223,7 @@ export class ViewHand {
     this.w.postMessage({ k: 'draw', A }, [A.buffer]);
   }
   /** what has been changed since it was last told */
-  tell() {
-    const s = this.scene, t = this.told, dpr = window.devicePixelRatio;
-    if (s.W !== this.W || s.H !== this.H || dpr !== this.dpr) { this.W = s.W; this.H = s.H; this.dpr = dpr; this.w.postMessage({ k: 'size', W: s.W, H: s.H, dpr, clouds: pageClouds(s) }); }
-    if (s.covers !== this.covers) { this.covers = s.covers; this.w.postMessage({ k: 'over', covers: s.covers }); }
-    if (t.length && t[0] === s.rival && t[1] === s.highlightTeam && t[2] === s.labels && t[3] === s.ghost) return;
-    const first = !t.length;
-    this.told = [s.rival, s.highlightTeam, s.labels, s.ghost];
-    this.w.postMessage({ k: 'set', rival: s.rival?.idx ?? -1, team: s.highlightTeam, labels: s.labels, zoom: first ? s.zoom : null, ghost: s.ghost && { ...s.ghost, ph: undefined } });
-  }
+  tell() { tellOf(this.scene, this, (m) => { this.w.postMessage(m); }); }
   /** (for the tests and tools) once all that was sent is drawn @returns {Promise<void>} */
   settled() { return this.busy ? new Promise((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
   /** the race is over: its view, if it is one to keep @param {boolean} [stay] it failed: its last picture stays up
@@ -233,4 +238,85 @@ export class ViewHand {
     return null;
   }
   dispose() { this.leave()?.dispose(); }
+}
+
+/** @param {Scene[]} scenes a split screen's views of one race (splitScreen.js) @param {() => number} artW @returns {SplitHand | null} */
+export function splitHand(scenes, artW) {
+  if (!ON || !drawable(scenes[0].race)) return null;
+  try { return new SplitHand(scenes, artW); } catch (e) { console.warn('view worker unavailable', e); return null; }
+}
+/** A split screen's views, all drawn by one worker, one after another, from one race there: a picture of each is asked for at once, and the
+ * next once they are all drawn. To the race's screen it is as a ViewHand is. */
+export class SplitHand {
+  /** @param {Scene[]} scenes the page's own @param {() => number} artW the whole screen's width */
+  constructor(scenes, artW) {
+    this.scenes = scenes; this.artW = artW;
+    this.gone = this.warm = this.busy = this.fresh = this.made = false; this.n = this.owed = 0;
+    /** (its pictures are in the players' own parts of the screen) @type {HTMLCanvasElement | null} */ this.cv = null;
+    /** @type {ViewHand['late']} */ this.late = null;
+    /** @type {(() => void) | null} */ this.idle = null;
+    const { race } = scenes[0], dpr = window.devicePixelRatio || 1, n = roomFor(race);
+    /** @type {Float64Array<ArrayBuffer>[] | null} */ this.A = scenes.map(() => new Float64Array(n));
+    /** @type {(Told & { bar: number, art: number })[]} */ this.was = scenes.map((s) => ({ W: s.W, H: s.H, dpr, covers: null, told: [], bar: s.insetBottom, art: artW() }));
+    this.cvs = scenes.map((s) => { const c = document.createElement('canvas'); c.className = s.cv.className; return c; });
+    const w = (this.w = open()), offs = this.cvs.map((c) => c.transferControlToOffscreen());
+    w.onmessage = (e) => { this.hear(e.data); };
+    w.onerror = (e) => { this.fail(e.message); };
+    try {
+      w.postMessage({ k: 'split', kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr, q: pictureOf(race),
+        views: scenes.map((s, i) => ({ cv: offs[i], W: s.W, H: s.H, bar: s.insetBottom, view: s.view, art: artW(), clouds: pageClouds(s), res: s.opts.res, reach: s.opts.reach, near: s.opts.near })) }, offs);
+    } catch (e) { w.terminate(); throw e; }
+    letAheadGo();
+  }
+  get on() { return !this.gone; }
+  /** all of them ready to draw */
+  ready() {
+    if (!this.warm) this.scenes.forEach((s, i) => { const t = this.was[i]; if (t.bar !== s.insetBottom) { t.bar = s.insetBottom; this.w.postMessage({ k: 'bar', i, b: t.bar }); } });
+    return this.warm;
+  }
+  /** @param {{ k: string, A?: Float64Array<ArrayBuffer>[], err?: string, url?: string }} m */
+  hear(m) {
+    if (this.gone) return;
+    if (m.k === 'err') this.fail(m.err);
+    else if (m.k === 'shrink') small(this.w, m.url ?? '');
+    else if (m.k === 'warm') this.warm = true;
+    else {
+      this.A = m.A ?? null; this.busy = false;
+      if (!this.n++) this.scenes.forEach((s, i) => { s.cv.after(this.cvs[i]); });
+      if (this.fresh) { const after = this.late?.(); try { this.send(); } finally { after?.(); } } else this.idle?.();
+    }
+  }
+  /** @param {number} dt */
+  draw(dt) {
+    if (this.gone || !this.warm) return false;
+    this.moved(dt);
+    if (!this.busy) this.send();
+    return true;
+  }
+  /** @param {number} dt */
+  moved(dt) { this.owed = Math.min(MOST, this.owed + dt); this.fresh = true; }
+  room() { return this.on && this.warm ? Math.max(0, HOLD - this.owed) : Infinity; }
+  send() {
+    const { A } = this, art = this.artW();
+    if (!A) return;
+    this.scenes.forEach((s, i) => {
+      const t = this.was[i];
+      if (t.art !== art) { t.art = art; t.W = -1; } // (its art pixels are as big as the whole screen's would be)
+      tellOf(s, t, (m) => { this.w.postMessage({ ...m, i, art }); });
+      pack(A[i], s.race, s, this.owed, VIEW, s.view === 'side');
+    });
+    this.owed = 0; this.fresh = false; this.busy = true; this.A = null;
+    this.w.postMessage({ k: 'draws', A }, A.map((a) => a.buffer));
+  }
+  /** @returns {Promise<void>} */
+  settled() { return this.busy ? new Promise((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
+  /** @param {unknown} why */
+  fail(why) { console.warn('view worker let go', why); this.leave(true); }
+  /** @param {boolean} [stay] its last pictures stay up till the page has its own (clear) @returns {null} */
+  leave(stay = false) {
+    if (!this.gone) { this.gone = true; this.w.terminate(); this.idle?.(); }
+    if (!stay) this.clear();
+    return null;
+  }
+  clear() { for (const c of this.cvs) c.remove(); }
 }

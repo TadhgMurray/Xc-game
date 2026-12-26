@@ -1,6 +1,7 @@
 // The fans' pictures in the view from behind (pixelPeople.js fan): one made for each look a fan has, no more. Imported by sim.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Lately } from '../js/render/lately.js';
 
 const { fanMoves, PixelPeople } = await import('../js/render/pixelPeople.js');
 const { drawSpectatorFront } = await import('../js/render/spectators.js');
@@ -31,8 +32,8 @@ test('a fan seen the same again takes the picture they had: none made, none aske
   const sc = { dpr: 1, timeScale: 1, opts: {} };
   /** @type {any} */ const P = Object.create(PixelPeople.prototype);
   let made = 0, asked = 0;
-  Object.assign(P, { sc, f: 1, art: { height: 400 }, frameNo: 0, bt: 0, ff: 0, fans: new Map(), fanAt: new Map(), fanQ: new WeakMap(), cache: new Map(), mem: { px: 0 },
-    ahead: new Map(), going: new Set(), put() {}, planning: () => true, plan: () => { asked++; },
+  Object.assign(P, { sc, f: 1, art: { height: 400 }, frameNo: 0, bt: 0, ff: 0, fans: new Lately(), fanAt: new Map(), fanQ: new WeakMap(), cache: new Lately(), mem: { px: 0 },
+    ahead: new Lately(), going: new Set(), put() {}, planning: () => true, plan: () => { asked++; },
     sprite: () => { made++; return { size: 1 }; } });
   const run = (/** @type {any} */ sp, /** @type {number} */ s, /** @type {number} */ t) => { P.frameNo++; made = 0; asked = 0; assert.equal(P.fan(null, 0, 0, s, sp, t, { cold: false }), true); return [made, asked]; };
   const far = fanOf({});
