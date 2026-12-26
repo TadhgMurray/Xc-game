@@ -66,7 +66,9 @@ async function race(course, way, seed) {
     if (cpu > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (secs) await p.waitForTimeout(5000 + secs * 1000);
     else await p.waitForFunction(() => { const r = globalThis.__film.screen.race; return r.player.done || r.done; }, null, { timeout: 280000, polling: 1000 });
-    const F = await p.evaluate(() => globalThis.__frames), L = w ? await w.evaluate(() => globalThis.__log) : F;
+    // (up to here: reading the results out holds the page up, and the worker's picture that waits on it)
+    const end = Date.now(), upTo = (/** @type {number[][]} */ l) => l.filter((x) => x[0] < end);
+    const F = upTo(await p.evaluate(() => globalThis.__frames)), L = w ? upTo(await w.evaluate(() => globalThis.__log)) : F;
     return { course, way, seed, runners, L, F };
   } finally { await b.close(); S.close(); }
 }
