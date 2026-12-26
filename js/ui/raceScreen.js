@@ -9,7 +9,7 @@ import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
-import { noteBar, takeView, dropView } from './aheadView.js';
+import { noteBar, takeView, dropView, dropRested, restView } from './aheadView.js';
 import { waitedSince } from '../render/buildPool.js';
 import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -178,6 +178,7 @@ export class RaceView {
     this.root.classList.remove('drawn');
     app.show('race');
     // (the view made while the page before was up, if it is this race's: aheadView.js)
+    if (this.mp) dropRested();
     const ahead = this.mp ? null : takeView(race), cv = $canvas('.race-cv', this.root);
     if (ahead) cv.replaceWith(ahead.cv);
     this.scene = /** @type {RaceScene} */ (ahead ?? new Scene(cv));
@@ -741,7 +742,8 @@ export class RaceView {
     // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
     for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
     dropLast(); // (one before it, if it is still to go)
-    going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
+    // (kept for the next race over that land, if there is one: aheadView.js)
+    if (this.mp || !restView(this.scene)) going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
     setTimeout(dropLast, 80);
     // the pause sheet's handler held this view, and through it the scene, in the hidden page until the next race
     for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;

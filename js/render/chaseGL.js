@@ -741,6 +741,16 @@ export class GroundGL {
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
+  /** the last race's sprites let go of, the atlas empty as before a race (ChaseView.again): the same sprite somewhere else on it
+   * than in a race of its own came out a pixel different at an edge */
+  again() {
+    if (this.lost || !this.own) return;
+    for (const e of this.own.keys()) { if (e.t) this.gl.deleteTexture(e.t); e.live = false; e.t = null; }
+    this.own.clear(); this.spx = 0;
+    this.dropShelves(this.shelves.length);
+    this.wipe(0, this.atlasH);
+    this.ax = 4; this.ay = 1; this.shelves = [{ y0: 1, y1: 1, on: [] }]; this.clean = this.atlasH; this.cleanTop = 0;
+  }
   /** the shelves just ahead of the newest let go, ATLAS_AHEAD rows of them, and wiped, while nothing waits to be drawn
    * (once a frame): a frame's new sprites then have room without one of its own sprites in the way */
   atlasAhead() {

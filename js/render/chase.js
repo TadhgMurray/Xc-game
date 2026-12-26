@@ -964,6 +964,17 @@ export class ChaseView {
   }
   /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
   forRunners() { this.rehearsed = false; this._rh = undefined; }
+  /** what is on the GPU let go of, the land it was made from kept */
+  dropGL() { this.glv?.dispose(); this.glv = undefined; this.glWarm = undefined; this.glPre = undefined; }
+  /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved */
+  again() {
+    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.snapped = false;
+    this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
+    this.seen = new WeakMap(); this._runI = new WeakMap();
+    this._laid = undefined; this._kmLate = undefined;
+    this.glv?.again();
+    this.forRunners();
+  }
   /** the 3D ground drawn once as the first frame will see it, not shown (GroundGL.preDraw): the camera's state as it was
    * after, so the first frame is just as it would have been */
   preDraw() {

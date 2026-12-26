@@ -143,6 +143,7 @@ export class Quantizer {
     this.keepBits = new Uint8Array(1 << 21);
     /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
     this.onKeep = null;
+    /** which race's colors are kept (forget): another each time */ this.era = {};
     // nearest()'s row: the green and blue last asked for, and (once asked for again) the colors near enough to them to
     // be the answer for some red: their reds, how far off the green and blue are, and which they are
     this.rowG = -1; this.rowB = -1; this.rowN = -1;
@@ -155,6 +156,8 @@ export class Quantizer {
     this.keepBits[i] |= bit;
     this.onKeep?.(rgb);
   }
+  /** none kept: another race, its own pictures to be made (Scene.again) */
+  forget() { this.keepBits.fill(0); this.era = {}; }
   /**
    * the palette color for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
    * {number} b

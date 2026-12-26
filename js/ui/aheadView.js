@@ -1,6 +1,7 @@
 // The behind view of a race to come, made while the page before it is being read: the race's own Scene, on a canvas nobody
 // sees yet, made ready between the frames as the race screen itself would (warmPump.js), and handed to the race screen as
 // far as it has got (raceScreen.js). One is kept, for one race; another begun, or the page left, lets it go.
+// A race's own Scene is kept the same way once it is over, for the same race run again or the next over that land (rest).
 
 import { WarmPump } from './warmPump.js';
 import { stopAhead } from '../render/ahead.js';
@@ -22,6 +23,10 @@ import { barHeight } from './raceScreen.js';
 /** @typedef {{ scene: Scene, pump: WarmPump, still: () => boolean, timer: ReturnType<typeof setInterval>, left: number }} Kept */
 /** @type {Kept | null} */
 let kept = null;
+/** the last race's, over @type {{ scene: Scene, timer: ReturnType<typeof setInterval> } | null} */
+let resting = null;
+/** how long after that page is gone it is still kept (ms): the page a quick race is set up on begins on its race a second or so after it is opened */
+const REST = 4000;
 let touched = -Infinity;
 const touch = () => { touched = performance.now(); if (kept) kept.pump.off(); };
 /** the height of the bar below the race's picture, by the page's size and what the race is for: the sky is made for the height above it
@@ -61,6 +66,9 @@ export const canBegin = (race) => workerOn() && typeof document !== 'undefined' 
 export function beginView(race, still, mode = 'player') {
   if (kept?.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
   dropView();
+  const was = canBegin(race) ? takeRested(race) : null;
+  if (was) { keep(was, still); return; }
+  dropRested();
   if (!canBegin(race)) return;
   stopAhead(); dropEarly(); dropPlanted(); dropBaked(race.course.id); // (one course's pictures kept, not those of all looked at)
   const n = ++turn, bit = (/** @type {() => void} */ f) => setTimeout(() => { if (n === turn && !kept && still()) f(); }, 0);
@@ -93,6 +101,10 @@ function start(race, still, mode) {
   scene.view = 'chase'; scene.landOnly = small();
   scene.insetBottom = barFor(race, mode);
   lookedAt(race.course.id, () => { scene.setRace(/** @type {any} */ (race)); });
+  keep(scene, still);
+}
+/** made ready between the frames, while its page is there @param {Scene} scene @param {() => boolean} still */
+function keep(scene, still) {
   /** @type {Kept} */ const k = (kept = { scene, pump: new WarmPump(), still, left: 0, timer: setInterval(() => look(k), LOOK) });
   for (const e of ['scroll', 'wheel', 'pointerdown', 'touchmove']) document.addEventListener(e, touch, { passive: true, capture: true });
 }
@@ -112,6 +124,43 @@ function stop() {
   for (const e of ['scroll', 'wheel', 'pointerdown', 'touchmove']) document.removeEventListener(e, touch, { capture: true });
   return k.scene;
 }
+/**
+ * A race over: its scene kept for the next one over that land (its canvas with it), if it can be; false: the caller's to let go of.
+ * Only as long as the page after it is up (its results, or the page the race was set up on; not the menu), or the race after is begun from
+ * them. @param {Scene} scene
+ */
+export function restView(scene) {
+  dropRested();
+  if (!workerOn() || !scene.canRest()) return false;
+  scene.rest(small());
+  let gone = 0;
+  /** @type {Element | null} */ let page = null;
+  const look = () => {
+    page ??= document.querySelector('.screen.on:not(#scr-race)')?.firstElementChild ?? null;
+    const t = performance.now();
+    if (!page || (page.isConnected && page.closest('.on:not(#scr-title)'))) gone = t; else if (t - gone > REST) dropRested();
+  };
+  gone = performance.now();
+  resting = { scene, timer: setInterval(look, 250) };
+  return true;
+}
+/** the last race's let go of (another scene is to be made: a replay, a race of several players) */
+export function dropRested() {
+  const r = resting;
+  resting = null;
+  if (r) { clearInterval(r.timer); r.scene.dispose(); }
+}
+/** it, for a race that looks the same; for another it is let go of @param {Race} race */
+function takeRested(race) {
+  const r = resting;
+  if (!r) return null;
+  if (!r.scene.looksLike(race)) { dropRested(); return null; }
+  resting = null; clearInterval(r.timer);
+  const { cv } = r.scene;
+  sized(cv, window.innerWidth, window.innerHeight);
+  r.scene.again(/** @type {any} */ (race));
+  return r.scene;
+}
 /** let go of: its jobs on the workers with it */
 export function dropView() {
   const s = stop();
@@ -120,9 +169,10 @@ export function dropView() {
 }
 /** The view made for a race, as far as it has got, or one that looks the same; none: null. @param {Race} race @returns {Scene | null} */
 export function takeView(race) {
-  const s = stop();
+  let s = stop();
+  if (s && !s.looksLike(race)) { s.dispose(); cutWork(); s = null; }
+  if (s) dropRested(); else s = takeRested(race);
   if (!s) return null;
-  if (!s.looksLike(race)) { s.dispose(); cutWork(); return null; }
   if (s.race !== race) s.swapRace(race);
   s.landOnly = false; raced(race.course.id);
   delete /** @type {any} */ (s.cv).clientWidth; delete /** @type {any} */ (s.cv).clientHeight;
@@ -130,3 +180,5 @@ export function takeView(race) {
 }
 /** (for the tests, and tools timing the way in) */
 export const viewKept = () => kept && { scene: kept.scene, done: kept.pump.done };
+/** (the same) */
+export const viewResting = () => resting?.scene ?? null;

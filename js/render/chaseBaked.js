@@ -274,8 +274,8 @@ export function sky(scn, ctx, W, Hv, horizon) {
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
   // (and the clouds' own colors: snapped to the palette, white clouds came out as dull blue-gray bars)
   const qk = /** @type {any} */ (sc).quant;
-  if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk) {
-    /** @type {any} */ (P).kept = qk;
+  if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk.era) {
+    /** @type {any} */ (P).kept = qk.era;
     const d = /** @type {CanvasRenderingContext2D} */ (P.c.getContext('2d', { willReadFrequently: true })).getImageData(0, 0, P.c.width, P.c.height).data;
     const seen = new Set();
     for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 8) seen.add((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]);

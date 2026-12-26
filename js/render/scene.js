@@ -271,6 +271,33 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.chase?.forRunners();
   }
+  /** Whether what it is made of can do for another race, once this one is over: the behind view, and never the side view. */
+  canRest() {
+    const v = this.chase;
+    return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && this.view === 'chase' && !this.sideShown && !this.opts.shared && !this.course.track;
+  }
+  /** Its race over: what a race looked at again needs none of let go of; all: what is on the GPU too (a phone). @param {boolean} all */
+  rest(all) {
+    if (all) this.chase?.dropGL();
+    this.follow = this.ghost = this.rival = null; this.highlightTeam = null;
+    this.parts = []; this.rain = []; this.flakes = [];
+    this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
+    this.out.clearRect(0, 0, this.cv.width, this.cv.height);
+  }
+  /** Another race on the same land, looking the same (looksLike), after the one before it: all as it was before that. @param {SceneRace} race */
+  again(race) {
+    this.swapRace(race);
+    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0;
+    this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
+    this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
+    this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
+    // (the people's pictures made afresh, and the colors kept for them: left from the race before, more of the land's shades
+    // were left as they are than in a race of its own)
+    if (this.art) this.pp = new PixelPeople(this);
+    this.quant?.forget(); this.gq?.forget();
+    this.fallSky();
+    this.chase?.again();
+  }
 
   // put the side view's camera straight on the runner it follows, as if it had been there all
   // along (the title screen's race starts mid-race: without this the first second was the
@@ -354,16 +381,7 @@ export class Scene {
     }
     // the clouds, far tree line, tree sprites and the side view's layers are made when first
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
-    this.farDone = this.sideDone = false; this._sq = undefined;
-    /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
-    this.building = 0; /** the view on its way is ready: shown next frame */ this.turned = false; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
-    /** @type {Ctx | undefined} */ this.unseenOn = undefined;
-    /** @type {Generator<void, void> | undefined} */
-    this._su = undefined;
-    /** @type {SteadyPeople | undefined} */
-    this.steadyOff = undefined;
-    this.pwQ = null; this.pwDone = this.pwOn = false; // the other view, made in the background (prewarm)
-    this.side = null;
+    this.sideAfresh();
     this.treeKinds = treeKindsOf(theme);
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
@@ -387,7 +405,24 @@ export class Scene {
       id.data[i + 3] = 12; }
     gc.putImageData(id, 0, 0);
     this.grain = this.ctx.createPattern(gr, 'repeat');
-    // rain, and snow when the weather is live
+    this.fallSky();
+  }
+  /** the side view's layers, and how far making either view ready in the background has got, as before a race */
+  sideAfresh() {
+    this.farDone = this.sideDone = false; this._sq = undefined;
+    /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
+    this.building = 0; /** the view on its way is ready: shown next frame */ this.turned = false; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
+    /** @type {Ctx | undefined} */ this.unseenOn = undefined;
+    /** @type {Generator<void, void> | undefined} */
+    this._su = undefined;
+    /** @type {SteadyPeople | undefined} */
+    this.steadyOff = undefined;
+    this.pwQ = null; this.pwDone = this.pwOn = false; // the other view, made in the background (prewarm)
+    this.side = null;
+  }
+  /** rain, and snow when the weather is live: each drop and flake somewhere in the picture */
+  fallSky() {
+    const { W, H, course } = this;
     const live = !!this.race.weather, nRain = live ? 320 : DROPS[course.weather] ?? 0;
     this.rain = Array.from({ length: nRain }, () => ({ x: Math.random() * W, y: Math.random() * H,
       l: 10 + Math.random() * 16,

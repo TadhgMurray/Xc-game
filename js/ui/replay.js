@@ -3,6 +3,7 @@
 
 import { esc } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { dropRested } from './aheadView.js';
 import { Replay, decidedText } from '../game/replay.js';
 import { Pacer } from './pacer.js';
 import { $, $canvas } from './screenTypes.js';
@@ -31,6 +32,7 @@ class ReplayView {
     page.prepend(this.root); // (first on the page: the phone's Back button looks for its ←)
     // (couldn't be drawn: gone again, not left over the results)
     try {
+      dropRested(); // (two of them at once is more than a phone has room for)
       this.scene = new Scene($canvas('.race-cv', this.root), { noPrewarm: true });
       this.scene.setRace(this.rp.race);
     } catch (e) { this.root.remove(); throw e; }
