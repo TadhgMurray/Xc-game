@@ -181,3 +181,17 @@ test('coach: saves load back, old and odd saves are mended, and the career save 
   C.deleteCoach();
   assert.equal(C.loadCoach(), null);
 });
+
+test('coach: a week a step at a time, a hurt runner\'s team racing without them, is the week in one go', () => {
+  const g = twoAthletes();
+  while (!C.active(g).some((e) => K.weekNow(e.c).type === 'meet')) C.simWeek(g);
+  for (const e of C.active(g)) e.c.ath.injury = 3;
+  // (such a race draws its seed: the same draws for both)
+  const h = structuredClone(g), at = [], was = Math.random; let k = 0; Math.random = () => (k = (k * 16807 + 11) % 2147483647) / 2147483647;
+  C.startWeek(g); k = 0;
+  const it = C.startWeekSteps(h); let r = it.next();
+  while (!r.done) { at.push(r.value.i / r.value.n); assert.ok(!h.pending, 'not said to be done before it is'); r = it.next(); }
+  assert.ok(at.length > 100 && at.every((x, i) => x < 1 && x >= (at[i - 1] ?? 0)), `${at.length} steps`);
+  Math.random = was;
+  assert.equal(r.value, h.pending); assert.deepEqual(h, g);
+});
