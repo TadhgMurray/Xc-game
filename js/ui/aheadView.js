@@ -4,6 +4,7 @@
 
 import { WarmPump } from './warmPump.js';
 import { stopAhead } from '../render/ahead.js';
+import { dropBaked, lookedAt, raced } from '../render/bakeCache.js';
 import { cutWork, dropEarly, workerOn } from '../render/buildPool.js';
 import { dropPlanted } from '../render/planted.js';
 import { Scene } from '../render/scene.js';
@@ -61,7 +62,7 @@ export function beginView(race, still, mode = 'player') {
   if (kept?.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
   dropView();
   if (!canBegin(race)) return;
-  stopAhead(); dropEarly(); dropPlanted();
+  stopAhead(); dropEarly(); dropPlanted(); dropBaked(race.course.id); // (one course's pictures kept, not those of all looked at)
   const n = ++turn, bit = (/** @type {() => void} */ f) => setTimeout(() => { if (n === turn && !kept && still()) f(); }, 0);
   // (a piece at a time: all at once it held the page up for a tenth of a second on a phone)
   bit(() => { barFor(race, mode); bit(() => start(race, still, mode)); });
@@ -91,7 +92,7 @@ function start(race, still, mode) {
   const scene = new Scene(cv);
   scene.view = 'chase'; scene.landOnly = small();
   scene.insetBottom = barFor(race, mode);
-  scene.setRace(/** @type {any} */ (race));
+  lookedAt(race.course.id, () => { scene.setRace(/** @type {any} */ (race)); });
   /** @type {Kept} */ const k = (kept = { scene, pump: new WarmPump(), still, left: 0, timer: setInterval(() => look(k), LOOK) });
   for (const e of ['scroll', 'wheel', 'pointerdown', 'touchmove']) document.addEventListener(e, touch, { passive: true, capture: true });
 }
@@ -99,9 +100,9 @@ function start(race, still, mode) {
 function look(k) {
   if (kept !== k) return;
   const t = performance.now();
-  if (!k.still()) { if (!k.left) { k.left = t; k.pump.off(); } if (t - k.left > GONE) dropView(); return; }
+  if (!k.still()) { if (!k.left) { k.left = t; k.pump.off(); } if (t - k.left > GONE) { dropView(); dropBaked(''); } return; }
   k.left = 0;
-  if (!k.pump.done && t - touched > HOLD) k.pump.on(() => k.scene.warmUp(PIECE));
+  if (!k.pump.done && t - touched > HOLD) k.pump.on(() => lookedAt(k.scene.course.id, () => k.scene.warmUp(PIECE)));
 }
 function stop() {
   const k = kept;
@@ -123,7 +124,7 @@ export function takeView(race) {
   if (!s) return null;
   if (!s.looksLike(race)) { s.dispose(); cutWork(); return null; }
   if (s.race !== race) s.swapRace(race);
-  s.landOnly = false;
+  s.landOnly = false; raced(race.course.id);
   delete /** @type {any} */ (s.cv).clientWidth; delete /** @type {any} */ (s.cv).clientHeight;
   return s;
 }
