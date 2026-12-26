@@ -122,7 +122,7 @@ setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
     // (told before the race, not after: it is in the table already)
     const meet = meetKey(c) ? K.meetOf(K.current(c)) : null, got = meet ? LG.alreadyIn(c, meet) : [];
     was.hidden = !got.length;
-    was.innerHTML = got.map(({ n, r }) => `<span>Your result against <b>${esc(n)}</b> at this meet is already in: you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${r.d.toFixed(1)} s`}. That one counts in your league, not this race.</span>`).join('');
+    was.innerHTML = got.map(({ n, r }) => `League: already decided against <b>${esc(n)}</b>, you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${r.d.toFixed(1)} s`}.`).join('<br>');
     const f = friendsHere().at(0);
     el.hidden = !f;
     if (f) el.innerHTML = `<span><b>${esc(f.n)}</b> from your league is at this meet right now.</span><button class="btn small go" \
@@ -131,7 +131,7 @@ data-act="lg-live">${f.host ? 'Join their live race' : 'Race it live together'}<
   watch.onChange = paint;
   setTimeout(paint, 0);
   return {
-    head: '<div id="lg-in" class="lg-live" hidden></div><div id="lg-live" class="lg-live" hidden></div>',
+    head: '<div id="lg-live" class="lg-live" hidden></div>', atMeet: '<p id="lg-in" class="wk-where" hidden></p>',
     /** @param {string | undefined} act */
     onAct(act) {
       if (act !== 'lg-live') return false;
