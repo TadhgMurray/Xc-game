@@ -88,8 +88,8 @@ const runnerRow = (d, meet, en) => (/** @type {Ath} */ a) => {
 /** @param {Dynasty} d */
 export function entriesPanel(d) {
   const meet = entryMeet(d), en = /** @type {Entries} */ (meet ? TM.meetEntries(d, meet) : { races: [], why: {} });
-  let rule = 'three a team in an event';
-  if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'everyone who qualified can run' : `${n} a team in an event, best suited first`; }
+  let rule = 'three per team in an event';
+  if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'everyone who qualified can run' : `${n === 3 ? 'three' : 'four'} per team in an event, best suited first`; }
   const rows = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a));
   return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each, or one if the meet allows no double. ${rule.replace(/^./, (x) => x.toUpperCase())}.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
 }
