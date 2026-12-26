@@ -6,6 +6,7 @@ import { clamp, mix, rgba, fmtTime } from '../util.js';
 import { roundRect } from './runner.js';
 import { poly, polyline, disc } from './backdrop.js';
 import { H1, TAU, drawRailing } from './sideView.js';
+import { sunClear } from './chaseRunner.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -22,6 +23,8 @@ export function drawFeatures(sc, ctx, s0, s1, layer) {
     else if (key === 'mill|back') millBack(sc, ctx, f.at);
     else if (key === 'mill|front') millFront(sc, ctx, f.at);
     else if (key === 'bridge|front') bridge(sc, ctx, f);
+    else if (key === 'barn|back') barnBack(sc, ctx, f.at, f.at + len);
+    else if (key === 'barn|front') barnFront(sc, ctx, f.at, f.at + len);
     else if (key === 'roof|front') roof(sc, ctx, f.at, f.at + len);
   }
   const D = sc.track.D;
@@ -150,6 +153,120 @@ function car(ctx, cx, cy, ppm, col) {
   poly(ctx, 'rgba(170,200,220,0.75)', cx + L * 0.28, cy - Hc * 1.02, cx + L * 0.35, cy - Hc * 1.55, cx + L * 0.67,
     cy - Hc * 1.55, cx + L * 0.76, cy - Hc * 1.02);
   for (const wx of [0.2, 0.8]) disc(ctx, cx + L * wx, cy - 0.22 * ppm, 0.3 * ppm, '#151515');
+}
+
+/** The barn at Hopkinton (barn.js), its near wall and roof left off so the race shows: its height at the eaves, the ridge and the loft, m, and how
+ * far past the way the posts, the stalls' fronts and the far wall stand */
+const BARN = { eave: 4.9, ridge: 8.3, loft: 2.72, post: 0.8, stall: 1.95, wall: 4.6 };
+/** a post every so many meters of it, from a to b @param {number} a @param {number} b */
+const posts = (a, b) => Array.from({ length: 6 }, (_, i) => a + 0.45 + ((b - a - 0.9) * i) / 5);
+/** how far along and how much nearer the sun's light comes for each meter down, there */ const SUN_A = 1.39, SUN_B = 0.47;
+/** where it gets in at the near end: from u0 to u1 across from the far side, z0 to z1 up, how bright @type {number[][]} */
+const SUNNY = [[4.5, 8.4, 0, 3.5, 0.4], ...Array.from({ length: 7 }, (_, i) => [4.62 + i * 0.53, 5.05 + i * 0.53, 3.86, 4.45, 0.26]), [4.4, 5.15, 5.65, 7.05, 0.22], [10.8, 10.95, 0, 2.6, 0.26], [11.5, 11.6, 0, 1.8, 0.2]];
+/** its far side painted once for a size, and put down each frame @type {{ key: string, cv: HTMLCanvasElement | null }} */
+const PAINTED = { key: '', cv: null };
+const BROWNS = ['#33251a', '#3d2c1f', '#4a3625', '#574029', '#634932'], STRAW = ['#a88a48', '#b99a55', '#93773b', '#c4a763'];
+/** what stands behind the runners: the floor, the far wall, the roof's boards, the loft with its hay, the stalls, the far posts @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
+function barnBack(sc, ctx, a, b) {
+  const ppm = sc.ppm, mid = (a + b) / 2, w = sc.track.widthAt(a), xa = sc.sx(a), xb = sc.sx(b), far = sc.ly(mid, w + BARN.wall), low = sc.gy(mid) + 0.5 * ppm, top = far - BARN.ridge * ppm;
+  poly(ctx, '#6f583d', xa, sc.gy(a) + 0.5 * ppm, xa, far, xb, far, xb, sc.gy(b) + 0.5 * ppm);
+  for (let k = 0; k < 60; k++) { // earth and chaff trodden into it
+    const s = a + H1(k, 311) * (b - a), y = far + H1(k, 312) * (sc.gy(s) - far);
+    ctx.fillStyle = k % 3 ? 'rgba(40,26,14,0.22)' : 'rgba(196,167,99,0.5)'; ctx.fillRect(sc.sx(s), y, (0.15 + H1(k, 313) * (k % 3 ? 0.7 : 0.2)) * ppm, Math.max(1, 0.05 * ppm));
+  }
+  for (const [x, d] of [[xa, 1], [xb, -1]]) poly(ctx, 'rgba(200,170,122,0.35)', x, low, x, far, x + d * 1.1 * ppm, far, x + d * 2 * ppm, low); // (day in at the doors)
+  // the sun, from behind them and past the barn (barn.js barnSun): in at the near door, through the panes over it and a window, between boards. For each meter
+  // up it got in, it lies SUN_A farther along the floor and SUN_B nearer, fainter toward its end
+  const sun = sunClear(/** @type {any} */ (sc)), across = w + BARN.wall;
+  if (sun > 0) {
+    ctx.save(); ctx.beginPath(); ctx.moveTo(xa, far); ctx.lineTo(xb, far); ctx.lineTo(xb, sc.gy(b) + 0.5 * ppm); ctx.lineTo(xa, sc.gy(a) + 0.5 * ppm); ctx.clip();
+    for (const [u0, u1, z0, z1, k] of SUNNY) for (let j = 0, n = Math.ceil((z1 - z0) / 0.25); j < n; j++) {
+      const h = [z0 + ((z1 - z0) * j) / n, z0 + ((z1 - z0) * (j + 1)) / n], f = (j + 0.5) / n;
+      ctx.fillStyle = `rgba(232,200,140,${(k * sun * Math.min(1, (1 - f) / 0.4 + 0.12)).toFixed(2)})`; ctx.beginPath();
+      for (const [u, z] of [[u0, h[0]], [u1, h[0]], [u1, h[1]], [u0, h[1]]]) ctx.lineTo(Math.round(sc.sx(a + SUN_A * z)), Math.round(sc.ly(a + SUN_A * z, across - u - SUN_B * z)));
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  const yS = sc.ly(mid, w + BARN.stall), yP = sc.ly(mid, w + BARN.post), W = Math.ceil(xb - xa), H = Math.ceil(yS - top) + 2, key = `${ppm.toFixed(2)}|${W}|${Math.round(yS - far)}|${Math.round(yP - far)}`;
+  if (PAINTED.key !== key) {
+    const cv = PAINTED.cv ?? (PAINTED.cv = document.createElement('canvas'));
+    cv.width = Math.max(1, W); cv.height = Math.max(1, H); PAINTED.key = key;
+    farSide(/** @type {Ctx} */ (cv.getContext('2d')), ppm, b - a, { far: far - top, stall: yS - top, post: yP - top });
+  }
+  if (PAINTED.cv) ctx.drawImage(PAINTED.cv, Math.round(xa), Math.round(top));
+  const beam = yP - BARN.eave * ppm;
+  for (const s of posts(a, b)) {
+    const x = sc.sx(s), foot = sc.ly(s, w + BARN.post);
+    ctx.fillStyle = '#5b412b'; ctx.fillRect(x - 0.12 * ppm, beam, 0.24 * ppm, foot - beam); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 0.05 * ppm, beam, 0.07 * ppm, foot - beam);
+    ctx.fillStyle = '#6f6b66'; ctx.fillRect(x - 0.22 * ppm, foot - 0.1 * ppm, 0.44 * ppm, 0.16 * ppm);
+  }
+}
+/** The barn's far side, m meters of it, from inside: y's down from the ridge of where its wall, its stalls and its posts meet the floor
+ * @param {Ctx} c @param {number} ppm @param {number} m @param {{ far: number, stall: number, post: number }} y */
+function farSide(c, ppm, m, y) {
+  const px = (/** @type {number} */ v) => v * ppm, put = (/** @type {string} */ col, /** @type {number} */ u, /** @type {number} */ yy, /** @type {number} */ w, /** @type {number} */ h) => { c.fillStyle = col; c.fillRect(px(u), yy, Math.max(1, px(w)), Math.max(1, px(h))); };
+  const eave = y.far - px(BARN.eave), P = posts(0, m);
+  c.fillStyle = '#2f2117'; c.fillRect(0, 0, px(m) + 2, y.far);
+  for (let i = 0; i < 9; i++) for (let u = 0, k = 0; u < m; k++) { const l = 2 + H1(i * 9 + k, 321) * 3; c.fillStyle = BROWNS[Math.floor(H1(i * 9 + k, 322) * 4)]; c.fillRect(px(u), (eave * i) / 9, px(l), eave / 9 - Math.max(1, ppm * 0.02)); u += l; } // the roof's boards
+  for (let i = 0; i < 22; i++) { const u = 0.3 + (i * (m - 0.7)) / 21; put('#2f2117', u, 0, 0.1, eave / ppm); } // rafters
+  put('#5d432d', 0, eave * 0.5, m, 0.16);
+  for (let u = 0, i = 0; u < m; i++) { // the wall's boards, day between some
+    const d = 0.18 + H1(i, 301) * 0.25;
+    for (let k = 0; k < 4; k++) { c.fillStyle = BROWNS[Math.floor(H1(i * 5 + k, 302) * 5)]; c.fillRect(px(u), eave + (px(BARN.eave) * k) / 4, px(d) + 1, px(BARN.eave) / 4 + 1); }
+    put('rgba(12,8,5,0.55)', u, eave, 0.02, BARN.eave);
+    if (H1(i, 303) < 0.35) put('rgba(226,200,150,0.85)', u, eave + px(0.3 + H1(i, 304) * 1.8), 0.03, 0.6 + H1(i, 305) * 1.8);
+    u += d;
+  }
+  put('#5d432d', 0, eave, m, 0.24);
+  // the stalls: straw in them, their mangers and partitions, their fronts
+  for (let i = 0; i < 5; i++) {
+    const u = P[i], v = P[i + 1], gate = i % 2 ? u + 0.08 : v - 1.38;
+    put('#5b4630', u + 0.5, y.far - px(0.85), v - u - 1, 0.4); for (let k = 0; k < 9; k++) put(STRAW[k & 3], u + 0.55 + k * ((v - u - 1.2) / 9), y.far - px(0.92 + H1(i * 9 + k, 331) * 0.12), 0.4, 0.12);
+    for (let k = 0; k < 40; k++) put(STRAW[k & 3], u + 0.3 + H1(i * 40 + k, 332) * (v - u - 0.8), y.far + (y.stall - y.far) * H1(i * 40 + k, 333), 0.25, 0.06);
+    for (let j = 0; j < 4; j++) { const h = y.stall - px(0.36 + j * 0.3); if (i % 2) put(BROWNS[2 + ((i + j) % 3)], u + 1.42, h, v - u - 1.42, 0.24); else put(BROWNS[2 + ((i + j) % 3)], u, h, v - u - 1.42, 0.24); put('#7b5d3f', gate, y.stall - px(0.32 + j * 0.33), 1.3, 0.12); }
+    c.strokeStyle = '#7b5d3f'; c.lineWidth = Math.max(1, px(0.09)); c.beginPath(); c.moveTo(px(gate + 0.05), y.stall - px(0.22)); c.lineTo(px(gate + 1.25), y.stall - px(1.28)); c.stroke();
+  }
+  for (const u of P) put('#6a4c33', u - 0.07, y.stall - px(1.55), 0.14, 1.55);
+  // the loft: its edge, hay in heaps and bales up to the roof
+  const deck = y.post - px(BARN.loft);
+  for (let i = 0; i < 5; i++) {
+    const u = P[i], v = P[i + 1];
+    if (H1(i, 341) < 0.6) { // a heap: its body, darker low down, and wisps lying every way on it
+      const w = v - u - 0.5, up = (/** @type {number} */ f) => (1.5 + H1(i, 343) * 0.7) * Math.sin(Math.PI * f) ** 0.6 * (0.9 + H1(Math.round(f * 12) + i * 20, 347) * 0.2);
+      for (const [q, col] of /** @type {[number, string][]} */ ([[1, STRAW[1]], [0.72, STRAW[0]], [0.4, STRAW[2]]])) { c.fillStyle = col; c.beginPath(); c.moveTo(px(u + 0.2), deck); for (let k = 0; k <= 12; k++) c.lineTo(px(u + 0.2 + (w * k) / 12), deck - px(up(k / 12) * q)); c.lineTo(px(u + 0.2 + w), deck); c.fill(); }
+      c.lineWidth = Math.max(1, px(0.035));
+      for (let k = 0; k < 46; k++) { const f = 0.05 + 0.9 * H1(i * 70 + k, 342), x = px(u + 0.2 + w * f), t = deck - px(up(f) * H1(i * 70 + k, 344)), r = H1(i * 70 + k, 348) * 2 - 1; c.strokeStyle = k % 3 ? STRAW[3] : '#7d642f'; c.beginPath(); c.moveTo(x, t); c.lineTo(x + px(0.3), t + px(0.22 * r)); c.stroke(); }
+    }
+    else for (let q = 0; q < 4; q++) for (let r = 0; r < 4 - (q >> 1); r++) { const x = u + 0.35 + r * 0.97 + (q & 1) * 0.2, t = deck - px((q + 1) * 0.385); put(STRAW[(q * 3 + r) & 3], x, t, 0.94, 0.37); put('rgba(60,42,16,0.4)', x, t + px(0.33), 0.94, 0.05); for (const e of [0.22, 0.7]) put('#6b5427', x + e, t, 0.03, 0.37); }
+    for (let k = 0; k < 5; k++) put(STRAW[k & 3], u + 0.4 + H1(i * 5 + k, 345) * (v - u - 0.8), deck, 0.08, 0.15 + H1(i * 5 + k, 346) * 0.35);
+  }
+  put('#634932', 0, deck, m, 0.09); put('#3d2c1f', 0, deck + px(0.09), m, 0.16); put('#5d432d', 0, deck - px(0.78), m, 0.07);
+  // the beam over the posts, its braces, the string of lights under it
+  const beam = y.post - px(BARN.eave);
+  put('#6a4c33', 0, beam, m, 0.27);
+  c.strokeStyle = '#5d432d'; c.lineWidth = Math.max(1, px(0.13));
+  for (const u of P) for (const e of [-1, 1]) if (u + e > 0.3 && u + e < m - 0.3) { c.beginPath(); c.moveTo(px(u), beam + px(1.05)); c.lineTo(px(u + e * 0.95), beam + px(0.2)); c.stroke(); }
+  for (let i = 0; i < 5; i++) for (let k = 1; k < 8; k++) { const f = k / 8, x = P[i] + (P[i + 1] - P[i]) * f; put('#241f1b', x - 0.3, beam + px(0.3 + 1.7 * f * (1 - f)), 0.6, 0.02); put(k % 2 ? '#ffe6a6' : '#ffd27a', x - 0.04, beam + px(0.32 + 1.7 * f * (1 - f)), 0.08, 0.1); }
+  c.fillStyle = 'rgba(18,11,6,0.16)'; c.fillRect(0, 0, px(m), y.stall);
+}
+/** and in front of them: its shade over all of it, the near posts and their beam, the ends and the roof cut through at the ridge
+ * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
+function barnFront(sc, ctx, a, b) {
+  const ppm = sc.ppm, mid = (a + b) / 2, w = sc.track.widthAt(a), xa = sc.sx(a), xb = sc.sx(b), far = sc.ly(mid, w + BARN.wall), top = far - BARN.ridge * ppm, near = -0.8;
+  ctx.fillStyle = 'rgba(24,15,8,0.15)';
+  ctx.beginPath(); ctx.moveTo(xa, top); ctx.lineTo(xb, top); ctx.lineTo(xb, sc.gy(b) + 0.5 * ppm); ctx.lineTo(xa, sc.gy(a) + 0.5 * ppm); ctx.fill();
+  const beam = sc.ly(mid, near) - BARN.eave * ppm;
+  for (const s of posts(a, b)) {
+    const x = sc.sx(s) - 0.12 * ppm, y = sc.ly(s, near);
+    ctx.fillStyle = '#6b4e35'; ctx.fillRect(x, beam, 0.24 * ppm, y - beam);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 0.16 * ppm, beam, 0.08 * ppm, y - beam);
+  }
+  ctx.fillStyle = '#6b4e35'; ctx.fillRect(xa, beam, xb - xa, 0.26 * ppm);
+  ctx.fillStyle = '#5a3f2a'; // the ends over their doorways, seen edge on
+  for (const x of [xa - 0.1 * ppm, xb - 0.1 * ppm]) ctx.fillRect(x, top, 0.2 * ppm, sc.ly(mid, w) - 3.5 * ppm - top);
+  ctx.fillStyle = '#a3a2a0'; ctx.fillRect(xa - 0.35 * ppm, top - 0.22 * ppm, xb - xa + 0.7 * ppm, 0.24 * ppm);
+  ctx.fillStyle = '#5a3f2a'; ctx.fillRect(xa - 0.35 * ppm, top + 0.02 * ppm, xb - xa + 0.7 * ppm, 0.1 * ppm);
 }
 
 /** a covered stretch: the roof's underside over the runners, and its edge

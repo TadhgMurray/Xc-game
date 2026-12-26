@@ -1096,9 +1096,9 @@ export class Scene {
 
   /** @param {number} s */
   inWoods(s) { return this.track.terr[this.track.idx(s)] === 'woods'; }
-  /** @param {number} s @param {number} [pad] */
+  /** on a bridge, or in a barn: no tape, fan or grass beside the way there @param {number} s @param {number} [pad] */
   onBridge(s, pad = 0) {
-    return this.track.features.some((f) => f.type === 'bridge' && Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad);
+    return this.track.features.some((f) => (f.type === 'bridge' ? Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad : f.type === 'barn' && s > f.at - pad && s < f.at + (f.len ?? 0) + pad));
   }
 
   /** whether meter s is on a roof the course runs over (nothing grows on the glass front below) @param {number} s */
