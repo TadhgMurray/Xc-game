@@ -379,11 +379,15 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
 });
 /** the venues with buildings OpenStreetMap hasn't got (tools/lidar/outlines.py), each its data module: they go with OSM_HAS's */
 const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>>} */ ({
+  bigspring: () => import('../data/built/bigspring.js'),
   deerfield: () => import('../data/built/deerfield.js'),
   hartranch: () => import('../data/built/hartranch.js'),
+  holmdel: () => import('../data/built/holmdel.js'),
   kearney: () => import('../data/built/kearney.js'),
   oaklawn: () => import('../data/built/oaklawn.js'),
   obetz: () => import('../data/built/obetz.js'),
+  ohiontr: () => import('../data/built/ohiontr.js'),
+  rutledge: () => import('../data/built/rutledge.js'),
   sandersferry: () => import('../data/built/sandersferry.js'),
   saukie: () => import('../data/built/saukie.js'),
   sunwillows: () => import('../data/built/sunwillows.js'),

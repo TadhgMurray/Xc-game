@@ -225,6 +225,7 @@ for p in sorted((world(r)[:-1] for r in rings), key=lambda p: -area(p)):
         if (q[m] < rw[k[m]] + 0.3).any() or within(p, np.array(rp)[[i for i in ROAD.query_ball_point(c, np.hypot(*(p - c).T).max())]]).any(): n['street'] += 1; continue
     s, ridge, mid = roof(p) if scan else (1, 0, 0); a = area(p)
     if s < 0.5 and not at(c, 'keep'): n['gone'] += 1; gone.append([round(float(v), 1) for v in c] + [round(a), round(float(s), 2), round(float(d))]); continue
+    if s < 0.5: ridge = mid = 0  # (kept, though the scan is older than it: its height by its size)
     p = fewer(p); a = area(p); big = a > 700 or mid > 8
     h = (mid if big else ridge) if mid else (2.6 if a < 35 else 3.2 if a < 70 else 5.5 if a < 400 else 6)
     if h > 2 * a ** 0.5: h = 2.6 if a < 35 else 3.2 if a < 70 else 5.5  # (over twice as tall as it is wide: a tree or a mast, not its roof)

@@ -1,5 +1,14 @@
 {
- "sunwillows": {"tiles": true},
+ "sunwillows": {"tiles": true, "keep": [[1068.2, -625.6]], "why": "kept: built since the scan, seen on the photograph"},
  "hartranch": {"tiles": true, "keep": [[-248.7, -206.8], [-270.7, -174.3], [-287.0, -149.4], [-233.0, -124.3], [-197.1, -178.3]], "why": "kept: five houses built since the scan"},
- "saukie": {"not": [[96.7, 39.1]], "why": "a water tower on legs, 52 m high"}
+ "saukie": {"not": [[96.7, 39.1]], "why": "a water tower on legs, 52 m high"},
+ "holmdel": {"keep": [[1008.8, 209.8], [40.4, -544.1], [1079.5, 85.6], [405.9, -1263.0], [316.9, -822.2], [288.7, -934.6]], "why": "built since the scan, seen on the photograph"},
+ "bigspring": {"keep": [[13.6, -174.1]], "why": "built since the scan, seen on the photograph"},
+ "ohiontr": {"keep": [[-86.9, -1162.9]], "why": "built since the scan, seen on the photograph"},
+ "wartburg": {"keep": [[203.6, -245.0], [-21.8, -103.3], [-152.3, -9.6]], "why": "kept: built since the scan, seen on the photograph"},
+ "kearney": {"keep": [[202.5, -74.8]], "why": "kept: built since the scan, seen on the photograph"},
+ "obetz": {"keep": [[606.0, 166.4]], "why": "kept: built since the scan, seen on the photograph"},
+ "oaklawn": {"keep": [[730.6, 140.2]], "why": "kept: built since the scan, seen on the photograph"},
+ "sandersferry": {"keep": [[-293.7, 189.8]], "why": "kept: built since the scan, seen on the photograph"},
+ "woodward": {"keep": [[-244.2, -1401.5]], "why": "kept: built since the scan, seen on the photograph"}
 }
