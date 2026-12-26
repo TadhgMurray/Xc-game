@@ -227,6 +227,7 @@ export class ChaseView {
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
+    /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the ground they were set on @type {unknown} */ this._ropeG = undefined; /** @type {unknown} */ this._ropeT = undefined;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
@@ -2038,9 +2039,10 @@ export class ChaseView {
   ropeItems(items) {
     const R = this.ropes, gl = this.glv, { x: cx, y: cy } = this.cam, S = this._S;
     if (!R) return;
+    const n = this.ropesUp(R) ? R.n : R.n0;
     if (this._ropeG !== this.gnd || this._ropeT !== this.terrain) { this._ropeG = this.gnd; this._ropeT = this.terrain; this._ropeI = []; }
     const { M, last } = R, L = this._ropeI;
-    for (let i = 0, o = 0; i < R.n; i++, o += 3) {
+    for (let i = 0, o = 0; i < n; i++, o += 3) {
       const dx = M[o] - cx, dy = M[o + 1] - cy, d2 = dx * dx + dy * dy;
       if (d2 > ROPE_NEAR * ROPE_NEAR) continue;
       if (gl ? gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ < -4) continue;
@@ -2049,6 +2051,26 @@ export class ChaseView {
       this.ropeItem(items, L[k + 4] ??= this.ropeNew(R, i, 4), S);
       if (last[i]) this.ropeItem(items, L[k + 5] ??= this.ropeNew(R, i, 5), S);
     }
+  }
+  /** whether the ropes over the start's ground are up: once the whole field is off it, and put up while none of them is in the picture
+   * (or, always in it, before the race is back there) @param {import('./ropes.js').Ropes} R */
+  ropesUp(R) {
+    const cs = this.cs ?? 0, first = this._laid === undefined;
+    if (R.n === R.n0) return true;
+    if (this._laid && cs > R.after) return true;
+    this._laid = false;
+    if (cs <= R.after || this.sc.race.runners.some((r) => !r.done && !r.out && r.s < R.after + 3)) return false;
+    if (!first) {
+      const { M, S, n0, n } = R, gl = this.glv;
+      let next = Infinity, seen = false;
+      for (let i = n0; i < n; i++) {
+        const o = i * 3, dx = M[o] - this.cam.x, dy = M[o + 1] - this.cam.y;
+        if (S[i * 2] > cs && S[i * 2] < next) next = S[i * 2];
+        seen ||= gl ? !gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ > -4;
+      }
+      if (seen && next - cs > 260) return false;
+    }
+    return (this._laid = true);
   }
   /** one of them listed; without the 3D picture, where it sorts among the strips @param {Item[]} items @param {Item} it @param {Sample[] | undefined} S */
   ropeItem(items, it, S) {

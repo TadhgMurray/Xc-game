@@ -73,22 +73,34 @@ export function ropesOf(v) {
   /** how it lies to it: across, beside, or the same way on another lap @param {number} s @param {number} t */
   const lie = (s, t) => { const P = W.P, i = I(s), j = I(t), c = P[i + 2] * P[j + 2] + P[i + 3] * P[j + 3];
     return Math.hypot(P[i] - P[j], P[i + 1] - P[j + 1]) < 1.5 && Math.abs(c) > 0.95 ? 'lap' : Math.abs(c) < 0.7 ? 'cross' : 'beside'; };
-  const over = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ s, /** @type {number} */ more) => passes(W, x, y).filter((q) => q.deep > more && other(s, q.t)).sort((a, c) => c.deep - a.deep)[0];
+  const over = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ s, /** @type {number} */ more, from = -99) => passes(W, x, y).filter((q) => q.deep > more && q.t > from && other(s, q.t)).sort((a, c) => c.deep - a.deep)[0];
   const inWay = [], gaps = [], fans = [], fence = [], cells = new Map(), Q = (PTS + 1) * 3;
   for (let i = 0; i < R.n; i++) for (let c = 0; c <= PTS; c++) {
-    const o = i * Q + c * 3, x = R.P[o], y = R.P[o + 1], s = R.S[i * 2] + ((R.S[i * 2 + 1] - R.S[i * 2]) * c) / PTS, side = R.side[i], q = over(x, y, s, EDGE);
+    // (the later ones go up once everyone is 3 m past there: ropesUp in chase.js)
+    const o = i * Q + c * 3, x = R.P[o], y = R.P[o + 1], s = R.S[i * 2] + ((R.S[i * 2 + 1] - R.S[i * 2]) * c) / PTS, side = R.side[i], q = over(x, y, s, EDGE, i < R.n0 ? -99 : R.after + 3);
     if (q) inWay.push({ s, side, what: `${c % PTS ? 'rope' : 'stake'} ${lie(s, q.t)}`, t: q.t, deep: q.deep });
     const k = `${Math.floor(x / 4)}|${Math.floor(y / 4)}`, l = cells.get(k); if (l) l.push([x, y]); else cells.set(k, [[x, y]]);
   }
-  const roped = (/** @type {number} */ x, /** @type {number} */ y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${Math.floor(x / 4) + i}|${Math.floor(y / 4) + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < 2) return true; return false; };
+  const roped = (/** @type {number} */ x, /** @type {number} */ y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${Math.floor(x / 4) + i}|${Math.floor(y / 4) + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < 2.5) return true; return false; };
+  /** the start's own rope within 8 m, where the way runs over the start's ground */
+  const start = (/** @type {number} */ x, /** @type {number} */ y) => { for (let i = 0; i < R.n0 * (PTS + 1) * 3; i += 6) if (Math.abs(R.P[i] - x) < 9 && Math.hypot(R.P[i] - x, R.P[i + 1] - y) < 9) return true; return false; };
   /** whether the way bends so hard there that its inner edge hardly moves on, or folds back (the rope goes straight past) */
   const folds = (/** @type {number} */ s, /** @type {number} */ side) => { const a = v.at(s), [x0, y0] = v.side(v.at(s - 1), side * v.hw(s - 1)), [x1, y1] = v.side(v.at(s + 1), side * v.hw(s + 1)); return (x1 - x0) * a.tx + (y1 - y0) * a.ty < 1; };
   // each side of each meter: roped, or why not
   /** @type {Record<string, number>} */ const why = {};
   for (let s = 0; s < ropeTo - 2; s += 2) for (const side of [-1, 1]) {
     const [x, y] = v.side(v.at(s), side * v.hw(s)), r = roped(x, y) ? 'roped' : tr.terr[tr.idx(s)] === 'track' || ownTrack(v, x, y) ? 'track' : mtsac && !mtsacRoped(tr, s, side) ? 'fence' : onBridge(s) ? 'bridge'
-      : passes(W, x, y, 1).some((q) => other(s, q.t)) ? 'another way' : folds(s, side) ? 'inside a hairpin' : '';
+      : passes(W, x, y, 1).some((q) => other(s, q.t) && (s <= R.after || q.t > R.after || lie(s, q.t) === 'cross')) ? 'another way' : folds(s, side) ? 'inside a hairpin' : s > R.after && passes(W, x, y).some((q) => q.t <= R.after) && start(x, y) ? 'the start\'s rope by it' : '';
     if (r) why[r] = (why[r] ?? 0) + 2; else gaps.push({ s, side, what: 'gap' });
+  }
+  // each end of each rope: at another's, at the edge of another stretch, at a fence, a track, a bridge, a building or water, or at the start or the run-in's barriers
+  const loose = [];
+  for (let i = 0; i < R.n; i++) for (const e of [0, 1]) if (e ? R.last[i] : !i || R.last[i - 1]) {
+    const o = i * Q + e * PTS * 3, x = R.P[o], y = R.P[o + 1], s = R.S[i * 2 + e], side = R.side[i];
+    let by = s < 3 || s > ropeTo - 4 || onBridge(s) || passes(W, x, y, 1.6).some((q) => other(s, q.t));
+    for (let j = 0; j < R.n && !by; j++) if (Math.abs(j - i) > 1 || (e ? j > i : j < i)) for (let c = 0; c <= PTS; c++) { const p = j * Q + c * 3; if (Math.hypot(R.P[p] - x, R.P[p + 1] - y) < 1.5) by = true; }
+    for (let q = s - 4; q <= s + 4 && !by; q++) { const [ex, ey] = v.side(v.at(q), side * v.hw(q)); by = tr.terr[tr.idx(Math.max(0, Math.min(D, Math.round(q))))] === 'track' || ownTrack(v, ex, ey) || (mtsac && !mtsacRoped(tr, q, side)) || v.builtAt(ex, ey) || v.wetAt(ex, ey, 1); }
+    if (!by) loose.push({ s, side, what: `end${i < R.n0 ? '' : ' late'}` });
   }
   for (let mm = 0; mm < D; mm++) for (const i of [v._fanI[mm] ?? (() => { /** @type {any[]} */ const L = []; v.fanAt(L, mm, bridges); return L[0]; })(), ...v.scn.crowdAt(mm)]) {
     if (!i) continue;
@@ -105,7 +117,7 @@ export function ropesOf(v) {
   for (const t of trees) { const shrub = !!t.L?.shrub, q = passes(W, t.x, t.y).find((p) => p.deep > (shrub ? 0.3 : 0.1)); if (q) things.push({ s: q.t, side: 0, what: shrub ? 'bush' : 'tree', deep: q.deep }); }
   for (const t of v.scn.dayThings()) { const q = passes(W, t.x, t.y, 1.5)[0]; if (q) things.push({ s: q.t, side: 0, what: t.kind, deep: q.deep }); }
   for (let k = 1000; k < D; k += 1000) { const [sd, o] = v.kmPlace(k), [x, y] = v.side(v.at(k), sd * (v.hw(k) + o)), q = passes(W, x, y).find((p) => p.deep > 0 && Math.abs(p.t - k) < 800); if (q) things.push({ s: k, side: sd, what: 'km board', deep: q?.deep ?? o, t: q?.t }); }
-  return { D, ms, n: R.n, inWay: places(inWay), gaps: places(gaps), fans: places(fans), fence: places(fence), things, why };
+  return { D, ms, n: R.n, late: R.n - R.n0, inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
 }
 const drive = (/** @type {Generator<void, any>} */ g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
@@ -118,13 +130,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   /** @type {[any, number, string][]} */
   const races = (ids.length ? ids : OPEN.map((c) => c.id)).flatMap((id) => { const [n, m] = id.split('@'), c = OPEN.find((q) => q.id === n); if (!c) throw new Error(`no course ${n}`); return distances(c).filter(([d]) => !m || d === +m).map(([d, k]) => /** @type {[any, number, string]} */ ([c, d, k])); }).filter((_, i) => i % pn === pi - 1);
   /** @type {any[]} */ const out = [];
-  const K = ['inWay', 'gaps', 'fans', 'fence', 'things'];
+  const K = ['inWay', 'gaps', 'loose', 'fans', 'fence', 'things'];
   const m = (/** @type {any[]} */ L) => L.reduce((a, q) => a + (q.what === 'gap' ? q.n * 2 : /^rope/.test(q.what) ? q.n / 2 : 0), 0);
   for (const [c, d, div] of races) {
     const r = ropesOf(await viewOf(c, { div, meters: d }));
     out.push({ id: c.id, div, ...r });
     const kinds = /** @type {Record<string, number>} */ ({}); for (const q of r.inWay) if (/^rope/.test(q.what)) kinds[q.what] = (kinds[q.what] ?? 0) + q.n / 2;
-    console.log(`${c.id}@${d}: ${K.map((k) => `${k} ${r[k].length}${m(r[k]) ? ` (${m(r[k])} m)` : ''}`).join(', ')} | ${r.n} lengths in ${r.ms.toFixed(0)} ms | ${JSON.stringify(kinds)} | ${JSON.stringify(r.why)}`);
+    console.log(`${c.id}@${d}: ${K.map((k) => `${k} ${r[k].length}${m(r[k]) ? ` (${m(r[k])} m)` : ''}`).join(', ')} | ${r.n} lengths (${r.late} later) in ${r.ms.toFixed(0)} ms | ${JSON.stringify(kinds)} | ${JSON.stringify(r.why)}`);
     if (list) for (const k of K) for (const q of r[k]) console.log(`   ${k} ${q.what} ${q.from ?? q.s}-${q.to ?? q.s} side ${q.side}${q.t != null ? ` in the way at ${q.t}` : ''}${q.deep != null ? `, ${q.deep.toFixed(1)} m in` : ''}`);
   }
   console.log(`${out.length} races: ${K.map((k) => `${k} ${out.reduce((a, r) => a + r[k].length, 0)} places on ${new Set(out.filter((r) => r[k].length).map((r) => r.id)).size} courses, ${out.reduce((a, r) => a + m(r[k]), 0)} m`).join('; ')}`);

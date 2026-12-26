@@ -15,6 +15,7 @@ for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wa
     const say = (/** @type {any[]} */ L) => L.map((q) => `${q.what} at ${Math.round(q.from ?? q.s)}`).join(', ');
     assert.equal(r.inWay.length, 0, say(r.inWay));
     assert.ok(r.gaps.reduce((a, q) => a + q.n * 2, 0) <= 6, say(r.gaps));
+    assert.ok(r.loose.length <= 1, say(r.loose));
     assert.equal(r.fans.length + r.fence.length + r.things.length, 0, say([...r.fans, ...r.fence, ...r.things]));
     // each length ends where the next begins, on one stake; no stake is far from the next
     for (let i = 0, Q = (PTS + 1) * 3; i < R.n; i++) {
@@ -24,3 +25,21 @@ for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wa
     }
   });
 }
+
+test('the rope over the ground the field started on goes up once everyone is through, and unseen', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', meters: 4828 });
+  ropesOf(v);
+  const R = v.ropes, up = (/** @type {number} */ cs, /** @type {number[]} */ at, /** @type {boolean} */ seen) => {
+    Object.assign(v, { cs, glv: { out: () => !seen } }); v.sc.race = { runners: at.map((s) => ({ s, done: false })) };
+    return v.ropesUp(R);
+  };
+  v.cam = { x: 0, y: 0, z: 2 };
+  assert.ok(R.n > R.n0 && R.after > 100, 'some go up later');
+  // both sides of the Airstrip, run across the start's ground after the footbridge
+  for (const side of [-1, 1]) assert.ok([...Array(R.n).keys()].some((i) => i >= R.n0 && R.side[i] === side && R.S[i * 2] > 2590 && R.S[i * 2] < 2690), `side ${side}`);
+  assert.equal(up(0, [0, 0], false), false, 'at the gun');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after - 20], false), false, 'someone is still on it');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after + 20], true), false, 'in the picture');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after + 20], false), true);
+  assert.equal(up(2600, [2600], true), true, 'and stays');
+});
