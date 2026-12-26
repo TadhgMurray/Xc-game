@@ -650,7 +650,7 @@ function shapeLine(d, before) {
   const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
   let k = '';
   if (W !== 0) k = W > 0 ? 'good' : 'bad';
-  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${W || A ? `${dir(W)} this week, ${dir(A)}` : 'no change this week or'} since the season began.`, k };
+  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average${W || A ? `, ${dir(W)} this week, ${dir(A)} since the season began` : ''}.`, k };
 }
 /** An injured runner falls out of the seven automatically. @param {Dynasty} d */
 function benchInjured(d) {
