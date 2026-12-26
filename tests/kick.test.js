@@ -6,9 +6,9 @@ const { RNG } = await import('../js/util.js');
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
-const { physiology, kickPhysiology, usableKick, kickOf, kickIn, wholeReserve } = await import('../js/sim/athlete.js');
+const { kickKind, physiology, kickPhysiology, usableKick, kickOf, kickIn, wholeReserve } = await import('../js/sim/athlete.js');
 const MO = await import('../js/sim/moments.js');
-const { showKick, kickMark } = await import('../js/ui/raceStatus.js');
+const { showKick, kickMark, kickOn } = await import('../js/ui/raceStatus.js');
 
 function field(seed, { id = 'belmont', me = false, D = 5000, relay } = {}) {
   const course = [...COURSES, ...TRACKS].find((c) => c.id === id), f = makeField(new RNG(seed), { divKey: 'hsB', nTeams: 10 });
@@ -80,4 +80,40 @@ test('kick: as it comes in, the bar gains just what the green showed', () => {
   while (!P.kickOpen) { was = P.w / wholeReserve(P); green = Number(kickMark(P).split(' ')[0]) / 100; race.step(0.02); }
   assert.ok(green > 0.05); assert.ok(Math.abs(P.w / wholeReserve(P) - was - green) < 0.015, `${was} and ${green} made ${P.w / wholeReserve(P)}`);
   assert.equal(kickMark(P), '');
+});
+
+test('kick: three kinds, a kicker short and fast, a strength runner little of one, and the same reserve in all', () => {
+  const K = kickOf(5000, false), of = (kck) => { const ath = { a: { end: 60, spd: 58, hil: 58, mud: 58, kck, iq: 58, con: 58 }, sex: 'M' }; return { kind: kickKind(ath), q: kickPhysiology(physiology(ath), ath, K), was: physiology(ath).dprime }; };
+  const [f, u, s] = [of(70), of(55), of(45)];
+  assert.deepEqual([f.kind, u.kind, s.kind], ['fast', 'usual', 'small']);
+  assert.deepEqual([f.q.kickM, u.q.kickM, s.q.kickM], [400, 600, 600]);
+  assert.ok(f.q.kick > u.q.kick * 1.2 && s.q.kick < u.q.kick * 0.6);
+  for (const x of [f, u, s]) assert.ok(Math.abs(x.q.dprime + x.q.kick - x.was) < 1.5, x.kind);
+  const all = [1, 2, 3, 4].flatMap((n) => field(n).runners.map((r) => kickKind(r.ath))), part = (k) => all.filter((x) => x === k).length / all.length;
+  assert.ok(part('fast') > 0.08 && part('fast') < 0.28 && part('small') > 0.1 && part('small') < 0.38 && part('usual') > 0.45);
+});
+
+test('kick: a fast one is the quickest finish, and a small one still a finish', () => {
+  const by = { fast: [], usual: [], small: [] };
+  for (const seed of [1, 2, 3, 4]) {
+    const race = field(seed), at = new Map(), E = race.track.E, e = (s) => E[race.track.idx(s)];
+    while (!race.done) { for (const r of race.runners) if (!at.has(r) && race.D - r.s <= 400) at.set(r, [race.t, r.s]); race.step(0.25); }
+    for (const r of race.runners) { const [t, s] = at.get(r); if (!r.bonks) by[r.ph.kickKind].push((e(race.D) - e(s)) / (r.time - t) / (e(race.D) / r.time)); }
+  }
+  const m = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length]));
+  assert.ok(m.fast > m.usual + 0.03 && m.usual > m.small + 0.01 && m.small > 0.99, JSON.stringify(m));
+});
+
+test('kick: you are told when someone near you goes, three times at most, and the bar says when yours is in', () => {
+  let told = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const race = field(seed, { me: true }), P = race.player; P.ctrl.auto = true;
+    assert.equal(kickOn(P), false);
+    while (!P.kickOpen) race.step(0.1);
+    assert.equal(kickOn(P), P.kickLeft > 0.15 * P.ph.kick && !P.bonk);
+    while (!race.done) race.step(0.1);
+    const said = race.events.filter((e) => /^\S.* kicks, \d+ m (ahead|back)\.$/.test(e.text));
+    assert.ok(said.length <= 3 && said.every((e) => e.who === P.ath.id)); told += said.length;
+  }
+  assert.ok(told > 0);
 });

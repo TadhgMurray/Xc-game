@@ -41,7 +41,7 @@ test('moments: none unless the race offers them, and few enough not to nag', () 
   runWith(off, () => true);
   assert.ok(off.player.tally, 'the player keeps a tally');
   assert.equal(off.player.tally.moves.length, 0);
-  const on = playerRace(1);
+  const on = playerRace(2);
   const seen = runWith(on, () => null);
   assert.ok(seen.move >= 1 && seen.move <= 8, `moves offered: ${seen.move}`);
   assert.equal(seen.kick, 1, 'one kick offer');

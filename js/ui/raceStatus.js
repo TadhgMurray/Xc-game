@@ -3,7 +3,7 @@
 // the wind, the rivals around you).
 
 import { esc, clamp, fmtTime, ordinal, effPct } from '../util.js';
-import { shortName, wholeReserve, kickWord } from '../sim/athlete.js';
+import { shortName, wholeReserve, kickWord, kindWord } from '../sim/athlete.js';
 import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
 import { barsOf } from './bars.js';
@@ -59,6 +59,8 @@ export function pressed(P) {
 }
 /** the kick on the end of the reserve bar: how much of it could be used now, and how much there was, in % of the bar @param {Runner} P */
 export const kickMark = (P) => { const all = wholeReserve(P); return P.ph.kick && !P.kickOpen ? `${Math.round((P.kickLeft / all) * 100)} ${Math.round((P.ph.kick / all) * 100)}` : ''; };
+/** is the kick in the bar with the rest: green, and called so @param {Runner} P */
+export const kickOn = (P) => P.kickOpen && !P.done && !P.bonk && P.kickLeft > 0.15 * P.ph.kick;
 /** @param {HTMLElement} tank @param {string} v */
 export function showKick(tank, v) {
   if (tank.dataset.kick === v) return;
@@ -90,6 +92,7 @@ export function playerHud(c, P, root, words = true) {
   m.cue = cue ? '1' : ''; // (and once more when it has gone)
   put('eff', effPct(eff), (v) => { setText($('#c-eff', root), v); });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
+  put('name', kickOn(P) ? 'Kick' : 'Reserve', (v) => { tank.classList.toggle('kick', v === 'Kick'); if (tank.previousElementSibling) setText(/** @type {HTMLElement} */ (tank.previousElementSibling), v); });
   put('gas', Math.round(g * 100) + '%', (v) => { setText($('#c-gas', root), v); });
   groundButton(root, cue, race, P, c.state.speed);
   callButtons(root, race, P);
@@ -138,7 +141,18 @@ function status(c, P, cs) {
     st.unshift(`<span class="kick">${P.cover.from == null ? `With ${nm}'s move` : `Going after ${nm}`}</span>`);
   }
   if (ctrlOf(P).kick) st.unshift('<span class="kick">Kicking for home, Ease to stop</span>');
+  kickSaid(c, P, st);
   return st;
+}
+
+/** how far before a kick comes in it's counted down to */
+const SOON = 200;
+/** the kick: how far to it, and that it's in. First of all that's said, for as long as it's news @param {Ctx} c @param {Runner} P @param {string[]} st */
+function kickSaid(c, P, st) {
+  if (!P.ph.kick || P.bonk) return;
+  const left = P.kickLeft / P.ph.kick, to = c.race.legEnd(P) - P.s - P.ph.kickM;
+  if (lasting(c, 'kickSaid', P.kickOpen, 8)) st.unshift(`<span class="kick">${kickWord(left, P.ph.kickKind)}</span>`);
+  else if (!P.kickOpen && to < SOON && left > 0.15) st.unshift(`<span class="kick">Your ${kindWord(P.ph.kickKind)} in ${Math.max(10, Math.ceil(to / 10) * 10)} m</span>`);
 }
 
 /** the jump to time, or how it went; else the small target, unless the race is asking something @param {Ctx} c @param {Runner} P @param {string[]} st */
@@ -191,7 +205,6 @@ function closing(c, P, st, autoStart, cs) {
   if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
     st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
   }
-  if (P.ph.kick && !autoStart && lasting(c, 'kickSaid', P.kickOpen, 12)) st.push(`<span class="kick">${kickWord(P.kickLeft / P.ph.kick)}</span>`);
   if (autoStart) return; // the start sprint eases off by itself at 150 m: no reserve forecast yet
   if (assist !== 'none' && steady(P, 'spending', P.vEq > cs * 1.002, race.t, c.state.speed)) st.push(reserveLine(race, P, cs));
   else if (lasting(c, 'refill', P.w / P.ph.dprime < 0.98 && !P.bonk, 20)) st.push('<span>Reserve refilling</span>');

@@ -17,7 +17,7 @@ import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
 import { barsOf } from './bars.js';
 import { wholeReserve } from '../sim/athlete.js';
-import { kickMark, showKick } from './raceStatus.js';
+import { kickMark, kickOn, showKick } from './raceStatus.js';
 import { pressed } from './raceStatus.js';
 import { setHtml, setText } from './patch.js';
 import { reserveLasts, steady } from './steady.js';
@@ -328,7 +328,7 @@ function hudOne(L, i, assist, words) {
   const put = (sel, v) => { const e = at(sel); if (e.textContent !== v) setText(e, v); };
   const bars = barsOf(/** @type {HTMLElement} */ (el)), { tank } = bars;
   bars.set(pos(g.eff), pos(g.sus), clamp(g.gas, 0, 1)); showKick(tank, kickMark(P));
-  tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
+  tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08); tank.classList.toggle('kick', kickOn(P));
   const cue = jumpCue(race, P), was = `${pressed(P)}${cue ? ' jump' : ''}`;
   if (!words && !cue && el.dataset.was === was) return; // (the words ten times a second, or at a press: raceScreen.js hudTurn)
   el.dataset.was = was;

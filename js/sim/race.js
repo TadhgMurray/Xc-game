@@ -287,7 +287,7 @@ export class Race {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
       bib: e.bib ?? 100 + i, isPlayer,
       tactic: e.tactic ?? ath.tactic,
-      s: 0, l: 1, lt: 1, lv: 0, v: 0, vEq: 0, w: ph.dprime, kickLeft: ph.kick, kickOpen: false, judge,
+      s: 0, l: 1, lt: 1, lv: 0, v: 0, vEq: 0, w: ph.dprime, kickLeft: ph.kick, kickOpen: false, went: false, told: 0, judge,
       target: ph.cs, decideIn: (i % 5) * 0.08,
       noise: 0, laneBias: this.rng.next(), passT: 0,
       blocked: false, draft: false, bonk: false, bonkLogged: false,
@@ -418,10 +418,27 @@ export class Race {
     else if (r.order?.type === 'go' && dRem < GO_M) tgt = ph.vmax; // the coach says go: all of it, whatever's left
     else tgt = this.cruise(r, dRem);
     if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
+    if (r.kickOpen && !r.went) this.goes(r, tgt);
     if (this.track.lines) chooseMudLine(this, r); // the inside of a muddy bend or the firmer outside
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
     r.target = tgt * (1 + r.noise);
   }
+  /**
+   * Is this where they go: a fast kick as it comes in, another's when they sprint? Told to a runner it's near, a few times.
+   * @param {Runner} r @param {number} tgt
+   */
+  goes(r, tgt) {
+    if (r.bonk || r.kickLeft < 0.3 * r.ph.kick || (r.ph.kickKind !== 'fast' && tgt < r.ph.vmax * 0.99)) return;
+    r.went = true;
+    if (r.isPlayer || this.legEnd(r) < this.D) return;
+    for (const p of this.runners) {
+      const g = r.s - p.s;
+      if (!p.isPlayer || p.done || g > 25 || g < -12 || p.s < this.D * 0.6 || (p.told ?? 0) > 2) continue;
+      p.told = (p.told ?? 0) + 1;
+      this.log(`${shortName(r.ath)} kicks, ${Math.max(1, Math.round(Math.abs(g)))} m ${g > 0 ? 'ahead' : 'back'}.`, 'player', p);
+    }
+  }
+
   /** The pace between the start and the kick, by style. @param {Runner} r @param {number} dRem */
   cruise(r, dRem) {
     const ph = r.ph, sus = this.sustainable(r);
@@ -528,6 +545,7 @@ export class Race {
   condition(r) {
     if (r.done) return { label: 'Finished', k: '' };
     if (r.bonk) return { label: 'Blown up', k: 'bad' };
+    if (r.went) return { label: 'Kicking', k: 'kick' };
     const f = r.w / r.ph.dprime;
     if (f > 0.65) return { label: 'Looks easy', k: 'good' };
     return f > 0.35 ? { label: 'Working', k: '' } : { label: 'Hurting', k: 'bad' };
@@ -803,17 +821,17 @@ export class Race {
   keepKick(r, ex, dt) {
     const k = r.ph.kick;
     if (this.legEnd(r) - r.s <= r.ph.kickM) {
-      const can = usableKick(r.kickLeft, r.w, this.kickK?.base ?? k);
+      const can = usableKick(r.kickLeft, r.w, r.ph.kickBase ?? k);
       if (r.tally && can < r.kickLeft - 0.1 * k) r.tally.kickAte = 'bare';
       kickIn(r.ph, r.w);
       r.kickOpen = true; r.kickLeft = can; r.w += can;
-      if (r.isPlayer) this.log(`${r.ph.kickM} m to go. ${kickWord(can / k)}.`, 'player', r);
+      if (r.isPlayer) this.log(`${r.ph.kickM} m to go. ${kickWord(can / k, r.ph.kickKind)}.`, 'player', r);
       return;
     }
     let gone = 0;
     if (r.bonk) gone = 1 / 90;
     else if (r.w < r.ph.dprime * 0.02 && r.ph.kickM > 200) gone = 1 / 240;
-    else if (r.ph.kickM === 600 && r.s > 400 && ex > r.ph.cs * 0.1) gone = 1 / 300;
+    else if (this.kickK?.m === 600 && r.s > 400 && ex > r.ph.cs * 0.1) gone = 1 / 300;
     if (!gone) return;
     r.kickLeft = Math.max(0, r.kickLeft - k * gone * dt);
     if (r.tally && r.tally.kickAte !== 'blew') r.tally.kickAte = r.bonk ? 'blew' : 'hard';

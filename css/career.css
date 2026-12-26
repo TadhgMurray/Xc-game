@@ -193,6 +193,7 @@ table.h2h td small { font-size: 13px; }
 .frow > .fold-in > .panel:only-child > h3:first-child, .frow > .fold-in > .panel:only-child > .fc-h > h3 { display: none; }
 .frow .decide.warm { border: 0; padding: 0; margin: 0; } .frow .decide.warm > .label { display: none; }
 .goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .goal-row h3, .goal-row p { margin: 0; } .goal-row p { flex: 1 1 12em; }
+.mins { border-collapse: collapse; } .mins th, .mins td { text-align: left; padding: 4px 14px 4px 0; font-variant-numeric: tabular-nums; } .mins th { font-weight: 700; padding-right: 22px; } .mins + p { margin: 10px 0 0; }
 .wk-where { margin: 4px 0 12px; line-height: 1.45; } .wk-where .mp-fc { display: inline; }
 .wk-fit .tut-link { float: none; margin: 0; padding: 4px 0; }
 .offs > :is(.frows, .btn-row, .goal-row) { content-visibility: visible; } /* (closed they cost nothing, and it cut their edges off) */
