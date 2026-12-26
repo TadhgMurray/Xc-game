@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 167 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 168 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and twenty-eight more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and twenty-nine more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -387,6 +387,8 @@ Hippodrome Roberty at Le Pontet, beside Avignon, France (French championships of
 
 Hippodrome de la Plage at Hyères, France (European championships of 2015) is traced from the official course map, drawn over an aerial view. Its track and single trees were matched to the IGN photo: 3 m at the middle, 7 m at the 90th percentile, 12 m at worst. The race is the start loop, two short loops and four long ones, as the split points in the official results confirm. In the pinewood the line is moved to clear the trunks in the laser scan. As traced, the start is 994 m (1,095 on the map), the short loop 1,290 (1,310), the long loop 1,631 (1,550) and the finish 236 (202), and the whole is stretched 2.0% to the real 10,117 m. The hairpins are opened to a 7 m radius, and the mounds, the sand and the logs are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 260 m stretch joins the finish to the start and is run only in races longer than 10,117 m. The land and trees are from IGN's laser scan (LiDAR HD, September 2022) and the photo is IGN's BD ORTHO.
 
+Fanshawe Golf Course at London, Ontario (Canadian championships of 2024 and 2025) is traced from the official course map, a line drawn on an aerial photo. It was matched to the province's 2025 photo all along the line, where patches of ground agree to 0.8 m at the middle and 2.2 m at the worst tenth. As traced the 10 km is 9,931 m, stretched 0.7%. About 80 m of the smaller loop is hidden on the map under the pines and is joined straight there. The 10 km is four laps with that smaller loop; the 8, 6 and 4 km are four, three and two laps without it, and by the map those come to 8.4, 6.3 and 4.3 km (`tools/routes/fanshawe.json`). The land and the trees are from the province's laser scan.
+
 Circuito El Pinillo at Almodóvar del Río, Spain (Spanish championships of 2026) is traced from the federation's two course plans, lines drawn on an aerial photo. They were matched to the IGN photo all along the line, where patches of ground agree to 0.9 m at the middle and 2.1 m at the worst tenth; the two plans, matched apart, agree with each other to 2 to 4 m along most of the lap. The long lap is 1,694 m as traced and 1,760 m in the official results, so distances are stretched 5.8%, more than at most courses. The senior race is five laps; the plan calls it 9 km, but five laps at the official length, the first one 61 m shorter, make 8,739 m, which is what the game runs. The route of each other race, one of them with a lap of the shorter circuit, is in `tools/routes/almodovar.json`. No times were found for the senior races, so they are not checked against real ones. The land is the IGN's 5 m model, so the motocross circuit's jumps are not there. The trees are read off the photo one crown at a time and their heights are estimated from the crowns' width.
 
 Cerro de los Ángeles at Getafe, Spain (Spanish championships of 2025) is traced from the federation's course plan, a line drawn on an aerial photo. It was matched to the IGN photo all along the line, where patches of ground agree to 0.4 m at the middle and 1.4 m at the worst tenth. The lap is 1,971 m as traced and 1,972 m in the official results; the game's line cuts the corners the plan draws square, so the senior race of five laps is stretched 1.3%. The under-20 race is three laps. The under-18 race is two laps of a shorter circuit that turns back through the pines, then one of the long one (`tools/routes/getafe.json`). The land is the IGN's 5 m model made from laser scans, so small bumps are not there, and the trees are placed from canopy heights read off satellite images: the woods are where they are, but not each trunk.
@@ -561,6 +563,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Hippodrome Joseph Desjoyaux, Saint-Galmier, 10.22 km / 8.42 km (2017 French championships) | 29:51 / 27:44 |
 | Hippodrome Roberty, Le Pontet, 11.9 km / 6.9 km (2014 French championships) | 35:50 / 23:20 |
 | Hippodrome de la Plage, Hyères, 10.117 km / 8.087 km (2015 European championships) | 28:53 / 26:03 |
+| Fanshawe Golf Course, London, Ontario, 10 km (2025 Canadian championships) | 29:11 / 33:01 |
 | Circuito El Pinillo, Almodóvar del Río, 8.739 km (2026 Spanish championships, a world-class field) | 26:02 / 29:34 |
 | Cerro de los Ángeles, Getafe, 9.86 km (2025 Spanish championships, a world-class field) | 29:42 / 33:33 |
 | Kenyon College, Gambier, 8 km / 6 km (2025 NCAC) | 25:30 / 21:43 |

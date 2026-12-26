@@ -1102,6 +1102,14 @@ test('Hippodrome de la Plage: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
 });
 
+test('Fanshawe Golf Course: distances, source and times', () => {
+  const c = courseById('fanshawe');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 10000, 8000, 8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'Ontario lidar ground and surface models, 0.5 m' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('fanshawe', 'proM', null, 78) / 1771 - 1) < 0.03, 'men 10K (29:31 in 2025)');
+  assert.ok(Math.abs(champWinner('fanshawe', 'proW', null, 78) / 1978 - 1) < 0.03, 'women 10K (32:58 in 2025)');
+});
+
 test('Circuito El Pinillo: distances, source and times', () => {
   const c = courseById('almodovar');
   assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8739, 8739, 5219, 5219, 4628]);
