@@ -121,6 +121,7 @@ export const CLIMATE = {
   stanfordgc: { rain: 0.05 },
   oaklawn: { rain: 0.3 },
   reno: { rain: 0.16, snow: 0.05 },
+  ashton: { rain: 0.27 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -222,6 +223,7 @@ export const SEASON = {
   stanfordgc: [5.4, 10.0],
   oaklawn: [11.3, 11.25],
   reno: [11.4, 11.4],
+  ashton: [14.7, 11.1],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
