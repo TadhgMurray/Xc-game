@@ -298,9 +298,16 @@ function prospectStatus(d, p) {
  */
 export function prospectTable(d, list) {
   const isC = d.tier === 'college', pick = d.turnout === 'pick' || !d.turnout;
-  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r num"><b>${CO.mpw(p)}</b></td><td class="r">${ovr(p.a)}</td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${isC ? `<td>${interestBar(p)}</td><td style="white-space:nowrap">${prospectStatus(d, p)}</td>` : `<td>${pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : ''}</td>`}</tr>`;
+  // (what can be done about them is the last column, or under the name on a phone, where that column would be off the edge)
+  const under = !!globalThis.matchMedia?.('(max-width: 760px)').matches;
+  /** @param {Ath} p */
+  const act = (p) => {
+    if (isC) return prospectStatus(d, p);
+    return pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : '';
+  };
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r num"><b>${CO.mpw(p)}</b></td><td class="r">${ovr(p.a)}</td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${isC ? `<td>${interestBar(p)}</td>` : ''}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
   /** @type {(string | [string, string])[]} */
-  const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest', ''] : [''])];
+  const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest'] : []), ...(under ? [] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
   const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
   return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}`;

@@ -20,7 +20,8 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { mtsacTrails, coursePaint } from './mtsacProps.js';
+import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
@@ -309,9 +310,8 @@ float vnoise(vec3 p) { // value noise: soft blobs a unit across (1-fetch 3D look
   return mix(rg.x, rg.y, f.z);
 }
 void main() {
-  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
-    float p = mod(vW.x - uRope.x, uRope.z);
-    if (p < uRope.y) discard;
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope.z: how near that is; vW.x, z: its middle)
+    if (distance(vW.xz, uCam.xy) <= uRope.z) discard;
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
@@ -415,7 +415,7 @@ function keep(c, e) {
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[],
  * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
@@ -1448,8 +1448,10 @@ export class GroundGL {
     }
     for (const m of treeMeshes) this.meshes.push(m);
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
-    const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
-    if (rope) this.meshes.push(rope);
+    for (const late of [false, true]) {
+      const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge], late);
+      if (rope) this.meshes.push(rope);
+    }
     yield;
     yield* this.gridLevels();
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
@@ -2071,28 +2073,26 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
   /**
    * The rope along both edges, far off (near the camera it is drawn with the runners, chase.js): a line a pixel wide
    * at the rope's height, hidden by the ground in front of it. @param {WebGLTexture[]} tex
+   * @param {boolean} late those put up once the field has gone from the start (ropes.js)
    */
-  *ropeMesh(tex) {
-    const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
+  *ropeMesh(tex, late) {
+    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), Q = (PTS + 1) * 3;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
-    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const side of [-1, 1]) {
-      let prev = -1;
-      for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
-        if (s % 400 === 398) yield;
-        const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side) || v.drawnBefore(s)) { prev = -1; continue; }
-        const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
-        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.sc.course.route ? s : v.lapPos(s), 0, 0, 0, 0, 0, 1);
-        if (prev >= 0) I.push(prev, k);
-        prev = k;
+    for (let i = late ? R?.n0 ?? 0 : 0; i < ((late ? R?.n : R?.n0) ?? 0); i++) {
+      if (i % 200 === 199) yield;
+      // (from stake to stake, by the third; each span's own middle with every corner, so all of it goes at once where it is drawn near)
+      const { P, M } = /** @type {import('./ropes.js').Ropes} */ (R);
+      for (let q = 0; q <= PTS; q += 4) {
+        const o = i * Q + q * 3, k = V.length / 13;
+        V.push(P[o], P[o + 1], P[o + 2] - 0.05, c[0], c[1], c[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
+        if (q) I.push(k - 1, k);
       }
     }
     if (!I.length) return null;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true, late };
   }
 
   /**
@@ -2366,10 +2366,11 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
       if (m.lines) {
+        if (m.late && !this.v._laid) continue;
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
-        gl.uniform3f(uL.uRope, v.ropeFrom(ropeNear - 2), ropeNear - 2, v.lap);
+        gl.uniform3f(uL.uRope, 0, 0, ropeNear);
         this.drawParts(m, 0, true);
         continue;
       }

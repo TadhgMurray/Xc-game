@@ -152,12 +152,19 @@ export async function leaguePage(app, code) {
     const e = C.entries[r.uid];
     return `<tr class="${r.uid === L.uid ? 'me' : ''}"><td class="pl">${r.rank}</td><td>${esc(who(r.uid))}${noTag(numberOf(r.uid))}</td><td>${e ? `${esc(e.first)} ${esc(e.last)}<small class="muted"> ${esc(LEVEL[e.tier])}, season ${e.s}</small>` : '<span class="muted">No runner yet</span>'}</td><td class="opt">${e ? `<span class="swatch" style="background:${esc(e.team.colors[0])}"></span>${esc(e.team.name)}` : ''}</td><td class="r">${r.w}</td><td class="r">${r.l}</td></tr>`;
   };
-  /** @param {{ m: string, vs: string, live?: boolean, me: number, th: number, d: number }} r */
-  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
+  /** why a result of mine isn't the one in the table: they ran the meet too and theirs stands, or I had one there before
+   * @param {League['results'][number]} r */
+  const notCounted = (r) => {
+    const key = LG.meetingKey(L.uid, r), S = T.stands.get(key), mineToo = L.results.find((x) => LG.meetingKey(L.uid, x) === key);
+    if (!S || (mineToo === r && S.won === (r.me < r.th ? L.uid : r.vs))) return '';
+    return S.by === L.uid ? '. Not counted: an earlier one here was' : '. Not counted: their own result was';
+  };
+  /** @param {League['results'][number]} r */
+  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : ''}${notCounted(r)}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
   page(app, L.name, `
     <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this.</small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
-    <p class="muted pf-small">A win is finishing ahead of a league friend at a meet.</p>
+    <p class="muted pf-small">A win is finishing ahead of a league friend at a meet. If you both run the same meet, each in your own career, only one of the two results counts.</p>
     <div class="grid2">
       <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}${noTag(numberOf(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>
       <div><h3>Your recent meets</h3>${mine.length ? `<ul class="pf-list">${mine.map(meet).join('')}</ul>` : '<p class="muted">No meets against league friends yet.</p>'}</div>
