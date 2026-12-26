@@ -602,7 +602,7 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${before.n === fullName(W.ath) && !(before.me && yours(race)) ? 'their own' : whose(race, before)} ${before.r}.` });
   }
 }
 
