@@ -27,6 +27,7 @@ export const KNOWN = {
   hyeres: [[497, -335, "a street end at the track's fence"]],
   challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin'], [487, -507, 'the lane becomes a footpath under the trees']],
   obetz: [[659, -361, 'the drive ends at the field']],
+  saxton: [[422, -364, 'the edge of a parking lot, at the trees']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
   harkness: [[217, -200, 'the edge of a parking lot']],
   cinque: [[52, -223, 'the mill yard'], [44, -153, 'the farm yard'], [339, -208, 'the course turns off the road into a field'],

@@ -67,6 +67,8 @@ const PLACES = [
   ['Spa Thermal Park, the road below it', 'spa', [[421.3, -584.3], [423.8, -594.4], [426, -606.3]], [true, true]],
   ['Massey, Albany Drive', 'massey', [[217, -233.9], [224, -235.7], [231, -237.5]], [true, true]],
   ['Massey, the farm lane', 'massey', [[222.4, -219.8], [220.6, -227], [220.9, -234.9]], [true, true]],
+  ['Saxton Field, the parking lot', 'saxton', [[441.1, -333.7], [453.6, -324.3], [469.3, -308.6], [478.7, -299.2]]],
+  ['Saxton Field, its way out', 'saxton', [[482.5, -315.5], [492.5, -323.0], [498.8, -330.5], [502.5, -337.4], [505.0, -343.1]], [false, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;
