@@ -404,7 +404,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Cave Creek Golf Course, 5 km (2025 Arizona state championships) | 15:33 / 17:45 |
 | North Rock Creek, 5 km (2025 Oklahoma state championships) | 15:29 |
 | Hardwick Park, 12.4 km (2026 English National) | 37:21 |
-| Stromlo Forest Park, Canberra, 10 km (2025 Australian World Cross trials) | 29:05 / 32:26 |
+| Stromlo Forest Park, Canberra, 10 km (2025 Australian World Cross trials) | 29:40 / 33:06 |
 | Callendar Park, 10 km (2026 Scottish National) | 30:08 / 34:06 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
