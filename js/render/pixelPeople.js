@@ -161,6 +161,20 @@ const fanKey = (sp, k, at, cold) => `f${sp.seed}|${k}|${at}|${cold ? 1 : 0}|${sp
 const fanSpec = (sp, k, at, cold) => ({ kind: 'f', k, sp, tf: (((at + 0.5) / 6) * Math.PI * 2 - sp.seed) / 7, o: { cold } });
 /** for a sprite known to be there: never called @returns {never} */
 const NONE = () => { throw new Error('PixelPeople: the sprite was there'); };
+/** noteFor's: whose, size, pose and turn, as read from a sprite's name */ const NOTE = [0, 0, 0, 0];
+/** the first four numbers of a name (keyAt: b, then numbers with | between), into NOTE: a sprite's arrival, some twenty a frame, with no text cut
+ * up for it @param {string} key */
+export function numbersOf(key) {
+  let n = 0, v = 0, neg = false, dec = 0;
+  for (let i = 1; n < 4; i++) {
+    const c = key.charCodeAt(i);
+    if (c >= 48 && c <= 57) { if (dec) { v += (c - 48) * dec; dec /= 10; } else v = v * 10 + c - 48; } else if (c === 45) neg = true; else if (c === 46) dec = 0.1; else {
+      NOTE[n++] = neg ? -v : v; v = 0; neg = false; dec = 0;
+      if (c !== 124) break; // (the end)
+    }
+  }
+  return NOTE;
+}
 /** planNext's numbers, written over for each runner */
 const NOW = [0, 0, 0, 0, 0, 0];
 
@@ -521,9 +535,13 @@ export class PixelPeople {
   /** a picture made (ahead, or here and never drawn: the rest of a stride) put down in its runner's list, by its name (keyAt: whose, size, pose, turn) @param {string} key */
   noteFor(key) {
     if (key.charCodeAt(0) !== 98) return; // (b: from behind)
-    const [id, k, at, tn] = key.slice(1).split('|').map(Number), L = this.theirs.get(id);
-    const e = { key, k, at, tn };
-    if (!L) this.theirs.set(id, [e]); else if (!L.some((o) => o.key === key)) { if (L.length >= 12) L.shift(); L.push(e); }
+    numbersOf(key);
+    const id = NOTE[0], k = NOTE[1], at = NOTE[2], tn = NOTE[3], L = this.theirs.get(id);
+    if (!L) { this.theirs.set(id, [{ key, k, at, tn }]); return; }
+    for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.k === k && o.at === at && o.tn === tn && o.key === key) return; }
+    // (the oldest one's place taken again: no more of them made than are kept)
+    const e = L.length >= 12 ? /** @type {typeof L[number]} */ (L.shift()) : { key, k, at, tn };
+    e.key = key; e.k = k; e.at = at; e.tn = tn; L.push(e);
   }
   /** the likest of a runner's pictures made ahead to the one wanted, or null: the nearest in size, then in the stride and the turn
    * @param {DrawnRunner} r @param {number} k @param {number} fr @param {number} turn */
