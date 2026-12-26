@@ -13,7 +13,7 @@ import { drive, meshZ } from '../js/render/ground.js';
 import { lidarOf } from '../js/render/lidar.js';
 import { tracksOf } from '../js/render/xcTracks.js';
 
-const UNDER = 0.01, STEP = 0.5, ROAD = 0.68, LINE = 0.3; // (650 m from the course, and 270)
+const UNDER = 0.01, STEP = 0.5, ROAD = 0.68, LINE = 0.3, HID = 0.025; // (650 m from the course, and 270; what the margin the course is drawn with hides)
 /** @typedef {{ lo: number, hi: number, n: number, under: number, over: number, tris: number, at?: number[] }} Lie at: where it is worst */
 
 /** the ground as drawn: the one ground's mesh, and the venue's land past it @param {any} v @returns {(x: number, y: number) => number} */
@@ -28,8 +28,10 @@ export function drawnOf(v) {
 
 /** how a mesh lies on the ground @param {ArrayLike<number>} V @param {ArrayLike<number>} I @param {(x: number, y: number) => number} land
  * @param {(x: number, y: number) => number} most how far over it is far
- * @param {number} [far] only what is laid over it by less than this (most): what is near enough to be drawn @returns {Lie} */
-export function lie(V, I, land, most, far = Infinity) {
+ * @param {number} [far] only what is laid over it by less than this (most): what is near enough to be drawn
+ * @param {number} [under] how far under it is far @returns {Lie} */
+// eslint-disable-next-line max-params -- each as it says
+export function lie(V, I, land, most, far = Infinity, under = UNDER) {
   /** @type {Lie} */ const r = { lo: 0, hi: 0, n: 0, under: 0, over: 0, tris: I.length / 3 };
   for (let k = 0; k < I.length; k += 3) {
     const [a, b, c] = [I[k] * 13, I[k + 1] * 13, I[k + 2] * 13], ax = V[a], ay = V[a + 1], bx = V[b], by = V[b + 1], cx = V[c], cy = V[c + 1];
@@ -42,7 +44,7 @@ export function lie(V, I, land, most, far = Infinity) {
       if (m > far) return;
       const d = V[a + 2] + (V[b + 2] - V[a + 2]) * s + (V[c + 2] - V[a + 2]) * t - land(x, y);
       r.n++;
-      if (d < -UNDER) r.under++;
+      if (d < -under) r.under++;
       if (d > m) r.over++;
       if (d < r.lo || d > r.hi) { if (Math.abs(d) > Math.max(-r.lo, r.hi)) r.at = [Math.round(x), Math.round(y)]; r.lo = Math.min(r.lo, d); r.hi = Math.max(r.hi, d); }
     };
@@ -56,7 +58,7 @@ export function lie(V, I, land, most, far = Infinity) {
 /** each kind of flat thing on a view's course, as its mesh @param {any} v @returns {Record<string, { V: ArrayLike<number>, I: ArrayLike<number> }>} */
 export function flatsOf(v) {
   const G = v.gnd, osm = lidarOf(v.sc.course.id)?.osm, tex = /** @type {any} */ ([]);
-  /** @type {any} */ const gl = Object.assign(Object.create(GroundGL.prototype), { v, // eslint-disable-next-line require-yield
+  /** @type {any} */ const gl = Object.assign(Object.create(GroundGL.prototype), { v, land: landOf(v), fieldColor: () => [0.3, 0.4, 0.2], // eslint-disable-next-line require-yield
     meshSteps: function* (/** @type {any} */ V, /** @type {any} */ I) { return { V, I }; } });
   /** @type {Record<string, any>} */ const out = {};
   if (osm) {
@@ -68,13 +70,14 @@ export function flatsOf(v) {
   }
   for (const over of [false, true]) { const m = drive(gl.layMesh(over, tex)); if (m) out[over ? 'over' : 'paving'] = m; }
   for (const o of tracksOf(v)) out.track = drive(gl.ovalMesh(o, tex));
+  out.course = drive(gl.courseMesh(tex));
   return out;
 }
 
 /** how all of it lies @param {any} v */
 export function lies(v) {
   const land = drawnOf(v), lift = liftBy(wayOf(v), 0.04), most = (/** @type {number} */ x, /** @type {number} */ y) => lift(x, y) * 2 + 0.03;
-  return Object.fromEntries(Object.entries(flatsOf(v)).filter(([, m]) => m.I.length).map(([k, m]) => [k, lie(m.V, m.I, land, most, k === 'road' ? ROAD : k === 'lines' ? LINE : Infinity)]));
+  return Object.fromEntries(Object.entries(flatsOf(v)).filter(([, m]) => m.I.length).map(([k, m]) => [k, lie(m.V, m.I, land, most, k === 'road' ? ROAD : k === 'lines' ? LINE : Infinity, k === 'course' ? HID : UNDER)]));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
