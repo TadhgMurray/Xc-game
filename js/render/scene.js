@@ -16,7 +16,7 @@ import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
-import { cached, lookKey } from './bakeCache.js';
+import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
@@ -149,7 +149,7 @@ export class Scene {
     /** the first art row the page covers (hideClip) */ this.clipRow = Infinity;
     /** @type {string | CanvasGradient} */ this.skyGrad = '';
     /** @type {HTMLCanvasElement | null} */ this._back = null;
-    /** @type {HTMLCanvasElement | null} */ this.backTileChase = null;
+    /** the behind view's skyline (backChaseSteps), once made @type {HTMLCanvasElement | null | undefined} */ this._backC = undefined;
     /** @type {HTMLCanvasElement} */ this.cloudTile;
     /** @type {HTMLCanvasElement} */ this.farTreeTile;
     /** @type {HTMLCanvasElement} */ this.vignette;
@@ -161,7 +161,7 @@ export class Scene {
     /** @type {unknown} */ this.gk = null; // the pixel style's ground set (pixelGround.js)
     this.farDone = false; this.sideDone = false;
     /** @type {(() => void | boolean)[] | undefined} */ this._sq = undefined; // the side view's pieces, being made (warmUp)
-    /** @type {(() => void | boolean)[] | null} */ this.pwQ = null; this.pwDone = false;
+    /** @type {(() => void | boolean)[] | null} */ this.pwQ = null; this.pwDone = false; /** the behind view's first frame drawn */ this.pwOn = false;
     // the pixel style's tree redraws (pxTree)
     /** @type {Set<Map<number, HTMLCanvasElement>>} */ this.treeMaps = new Set();
     this.treePx = 0; this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -288,15 +288,8 @@ export class Scene {
     // the backdrop is kept for the next race on this course in this style at this size (bakeCache.js)
     // (made when the side view first wants it, or among its other pieces: the behind view mostly has its own)
     this._back = null;
-    // the behind view draws the real hills itself (horizon.js), so its tile keeps only the venue's
-    // buildings and trees, not the made-up ridges
-    this.backTileChase = !this.opts.sideOnly && skyline(course.id ?? '') ? cached(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
-      let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
-        theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop, true);
-      if (this.gfx === 'real') c = soften(c, this.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1);
-      if (this.pixel) flattenScene(c);
-      return c;
-    }) : null;
+    // (the behind view's own as well, before its first frame: made here, it kept the start sheet waiting)
+    this._backC = undefined; this._backG = undefined;
     // a track: one tile per kind of stand the venue has, and a fence where it has none
     this.standTiles = {};
     if (course.track) {
@@ -313,7 +306,7 @@ export class Scene {
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false; this._sq = undefined;
     /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
-    this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
+    this.pwQ = null; this.pwDone = this.pwOn = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = treeKindsOf(theme);
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
@@ -345,6 +338,29 @@ export class Scene {
       v: 700 + Math.random() * 400 }));
     this.flakes = Array.from({ length: live ? 260 : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H,
       r: 1.4 + Math.random() * 2.4, v: 40 + Math.random() * 60, p: Math.random() * TAU }));
+  }
+  /**
+   * The behind view's backdrop. It draws the real hills itself (horizon.js), so its tile keeps only the venue's buildings and
+   * trees, not the made-up ridges: null where the hills aren't known. @returns {Generator<unknown, HTMLCanvasElement | null>}
+   */
+  *backChaseSteps() {
+    const { course, theme, H, dpr } = this, sc = this;
+    if (this.opts.sideOnly || !skyline(course.id ?? '')) return null;
+    return /** @type {HTMLCanvasElement} */ (yield* cachedSteps(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, function* () {
+      let c = makeBackdrop(sc, TILE_W, Math.round(H * 0.34), theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop, true);
+      yield;
+      if (sc.gfx === 'real') { c = soften(c, sc.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1); yield; }
+      if (sc.pixel) flattenScene(c);
+      return c;
+    }));
+  }
+  /** it, made now if it isn't yet */
+  get backTileChase() { while (this._backC === undefined) this.backChaseStep(); return this._backC; }
+  /** being made @type {Generator<unknown, HTMLCanvasElement | null> | undefined} */ _backG = undefined;
+  /** a piece of it */
+  backChaseStep() {
+    const r = (this._backG ??= this.backChaseSteps()).next();
+    if (r.done) { this._backC = r.value; this._backG = undefined; }
   }
   /** the side view's backdrop @returns {HTMLCanvasElement} */
   get backTile() {
@@ -410,6 +426,7 @@ export class Scene {
     // (not for the title's race, which only ever shows the side view: it built a whole 3D view for each course it ran)
     if (this.opts.noPrewarm || this.opts.sideOnly || !this.hasRace || this.pwDone) return;
     if ((this.race?.t ?? 0) > 0 && this.frameNo < 20) return;
+    if (this.view === 'chase' && !this.pwOn) { this.pwOn = true; return; } // (not in the behind view's first frame, the longest there is)
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.1) return;
     if ((this.race?.t ?? 0) > 0 && this.dtLast > 0.04 && (this.frameNo % 8 !== 0)) return;
     if (this.view === 'chase') {
@@ -606,6 +623,8 @@ export class Scene {
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
     if (this.view === 'chase') {
       const ch = this.ensureChase();
+      if (this._backC === undefined) { this.backChaseStep(); return false; }
+      if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
       if (!ch || !ch.warmUp() || !lut) return false;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;

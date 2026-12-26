@@ -246,8 +246,7 @@ export class RaceView {
     root.onpointerup = this.onPointerUp;
     root.onpointercancel = this.onPointerUp;
     root.onclick = (e) => this.onClick(e);
-    const bd = $('#board', root), held = () => { this.boardHeld = performance.now(); };
-    bd.addEventListener('touchmove', held, { passive: true }); bd.addEventListener('wheel', held, { passive: true });
+    for (const k of ['touchmove', 'wheel']) $('#board', root).addEventListener(k, this.onBoard, { passive: true });
     if (window.innerWidth < 760 || window.innerHeight < 520) $('#board', root).classList.add('hidden-sm');
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
@@ -675,6 +674,8 @@ export class RaceView {
     const run = this.rec?.run;
     return [...(this.plan?.lines() ?? []), ...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
   }
+  /** the board scrolled by hand */
+  onBoard = () => { this.boardHeld = performance.now(); };
   cleanup = () => {
     const { root } = this;
     this.pump.off();
@@ -687,6 +688,8 @@ export class RaceView {
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
+    // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
+    for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
     this.scene.dispose?.(); // (its WebGL contexts let go of now: a browser allows only so many)
     // the pause sheet's handler held this view, and through it the scene, in the hidden page until the next race
     for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;
