@@ -150,7 +150,7 @@ export class Quantizer {
   constructor(pal, laid = []) {
     this.pal = pal;
     /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
-     * @type {RGB[][]} */ this.laid = [];
+     * @type {(RGB[] | undefined)[]} */ this.laid = [];
     const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
     for (const q of laid) for (let g = Math.max(0, q[1] - reach); g <= Math.min(255, q[1] + reach); g++) (this.laid[g] ??= []).push(q);
     const n = pal.length;

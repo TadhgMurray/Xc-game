@@ -105,13 +105,14 @@ export function roadGeom(osm, hz) {
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
-    const O = VV === V ? on : pon;
+    const O = VV === V ? on : pon, wears = worn !== 0 && !up;
+    const side = worn < 0 ? o0 : o1, edge = wears ? side : NaN, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
       for (const o of [o0, o1]) {
-        const d = !worn || up ? 99 : o === (worn < 0 ? o0 : o1) ? 0 : o1 - o0;
+        const d = o === edge ? 0 : inner;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
         VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
