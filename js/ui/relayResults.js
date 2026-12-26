@@ -50,7 +50,7 @@ export function relayReport(race) {
   let how = `by ${margin.toFixed(1)} seconds`;
   if (margin < 0.5) how = 'at the line';
   else if (margin < 3) how = `by ${margin.toFixed(2)} seconds`;
-  const out = [`${W.team?.name ?? 'The winners'} won the ${R.name} in ${fmtTime(W.time ?? 0)} ${how}, ${shortName(W.ath)} on the anchor.`];
+  const out = [`${W.team?.name ?? 'The winners'} won the ${R.name.replace(/^D(?=istance)/, 'd')} in ${fmtTime(W.time ?? 0)} ${how}, ${shortName(W.ath)} on the anchor.`];
   // the fastest split on each leg
   const fl = R.legs.flatMap((_d, k) => {
     const best = res.map(({ r }) => ({ r, t: legs(r)[k] })).filter((x) => x.t != null)

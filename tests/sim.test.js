@@ -300,6 +300,8 @@ await import('./homeCourse.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');
+await import('./fieldWide.test.js');
+await import('./careerWords.test.js');
 await import('./signing.test.js');
 await import('./retire.test.js');
 // the courses folded by region (ui/courseFold.js)

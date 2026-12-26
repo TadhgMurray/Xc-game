@@ -51,10 +51,10 @@ export function drawRunner(v, F, r, { s }) {
   stride(sc, r, F.dt);
   const focus = r === v.lastF || !!r.isPlayer;
   SHADE[0] = SHADE[1] = 0;
-  if (p.x < -p.k || p.x > sc.W + p.k) return; // off screen
+  if (p.x < -p.k || p.x > sc.W + p.k) { coming(v, r, p, q.a); return; } // off screen
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
-  if (!focus && p.d < 1.8) return;
+  if (!focus && p.d < LENS_D) { coming(v, r, p, q.a); return; }
   // (where their head is, all the same, for their name)
   if (!focus && r !== sc.ghost && unseen(v, F, r, p)) { r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * p.k; return; }
   let fade = focus ? 1 : fadeFor(v.focusP, p);
@@ -78,6 +78,39 @@ export function drawRunner(v, F, r, { s }) {
   FIG.s = s; FIG.off = off; FIG.hop = hop; FIG.p = p; FIG.fade = fade; FIG.hurdle = hurdleAmount(jp);
   figure(v, F.ctx, r, FIG);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
+}
+/** a runner nearer the lens than this isn't drawn, and one out of the picture farther off than NEAR_BY isn't looked out for (m); those
+ * nearer are, so many frames on */
+const LENS_D = 1.8, NEAR_BY = 12, COMING = 7;
+/** how far from the lens those out of the picture were, their stride, in which frame, and how much each goes on a frame
+ * @type {WeakMap<object, { d: number, p: number, no: number, v: number, w: number }>} */
+const outs = new WeakMap();
+/** the frames on one will be in the picture (coming), written over: how many, their size and how they're turned then */
+const THEN = [0, 0, 0, 0].map(() => ({ j: 1, k: 0.5, turn: 0 }));
+/**
+ * A runner by the lens but not in the picture (coming up from behind it, nearly always): the pictures they come into it with are
+ * asked of the worker. They are the biggest there are, and the page made each in the very frame it was wanted, 3 to 10 ms on a
+ * slow one. @param {View} v @param {Runner} r @param {Proj} p @param {{ tx: number, ty: number }} way the course's there
+ */
+function coming(v, r, p, way) {
+  const { sc } = v, { pp } = sc;
+  if (!pp || p.d > NEAR_BY || r.fall || r === sc.ghost) return;
+  const no = pp.frameNo, m = outs.get(r), n = m ? no - m.no : 0;
+  if (!m) { outs.set(r, { d: p.d, p: r.phase, no, v: 0, w: 0 }); return; }
+  if (n < 1) return; // (a second view's)
+  const dv = (p.d - m.d) / n;
+  m.v = n > 3 || !m.v ? dv : m.v * 0.7 + dv * 0.3; m.w = (r.phase - m.p) / n; m.d = p.d; m.p = r.phase; m.no = no;
+  if (n > 3 || Math.abs(m.v) > 1.5 || (p.d < LENS_D && m.v <= 0)) return; // (seen since, or a cut of the camera; or falling back)
+  // (where they are across the lens and under it: there they stay as they come on)
+  const R = (p.x - v.cx) / p.k, U = (v.cyS - p.y) / p.k, dir = Math.atan2(way.ty, way.tx);
+  let c = 0;
+  for (let j = 1; j <= COMING && c < THEN.length; j++) {
+    const d = p.d + m.v * j, k = v.F / d, up = U + ((d - p.d) * v.sp_) / v.cp_, x = v.cx + R * k;
+    if (d < LENS_D || x < -k || x > sc.W + k) continue; // (as drawRunner leaves them out)
+    const fwd = d * v.cp_ + up * v.sp_, t = THEN[c++];
+    t.j = j; t.k = k; t.turn = turnOf(angDiff(dir, Math.atan2(fwd * v.sy_ - R * v.cy_, fwd * v.cy_ + R * v.sy_)), k);
+  }
+  if (c) pp.soon(r, { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton }, m.w, THEN, c);
 }
 /** a runner's box, corner to corner, for unseen */ const BOX = [0, 0, 0, 0, 0, 0];
 /**

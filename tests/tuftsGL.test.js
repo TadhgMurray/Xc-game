@@ -31,6 +31,17 @@ test('the first so many of a row are the tufts the canvas would draw, however ne
   }
 });
 
+test('those first seen at the same size stay in the order they were made', () => {
+  for (const n of [0, 1, 300, 1200]) {
+    const T = rowOf(n, 7), /** @type {any} */ S = sorted();
+    for (let o = 0; o < n * TUFT; o += TUFT) { T.V[o + 1] = Math.round(T.V[o + 1] / 40) * 40; if (T.V[o] > 0) T.V[o] = Math.round(T.V[o] * 5) / 5; }
+    const at = (/** @type {number} */ o) => (T.V[o] < 0 ? T.V[o + 1] : Math.max(T.V[o + 1], 4 + 45 * T.V[o]));
+    tuftOrder(T, S, 45);
+    const want = Array.from({ length: n }, (_, i) => i * TUFT).sort((a, b) => at(a) - at(b));
+    assert.deepEqual(S.order, want); assert.deepEqual(S.K, want.map(at));
+  }
+});
+
 test('each blade is sent where it stands, as tall and leaning as the canvas has it', () => {
   const T = rowOf(120, 5), /** @type {any} */ S = sorted();
   tuftOrder(T, S, 45);
@@ -56,7 +67,7 @@ const card = () => new Proxy({}, { get: (_, k) => (k === 'getExtension' ? () => 
 
 test('a row with more than there is room for: the list made longer, and every row of the frame sent again', () => {
   const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype);
-  const rows = Array.from({ length: 90 }, (_, m) => Object.assign(rowOf(m === 40 ? 700 : 60, m + 3), { m, gen: m + 1 }));
+  const rows = Array.from({ length: 256 }, (_, m) => Object.assign(rowOf(m === 40 ? 700 : 60, m + 3), { m, gen: m + 1 }));
   s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true };
   s.sc = { track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
   s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (m + 1), vy: 20 });
@@ -81,18 +92,19 @@ test('a tuft hidden stays so until it is shown again, and not in the row that co
   G.hide(5, 5000, true); assert.equal(G.hides(5), false);
 });
 
-test('before the gun the rows ahead are made, none in the place of one in view, and the ones out of view twice', () => {
+test('rows are made ready ahead of the lens, before the gun and as they go by, each once and none in the place of one in view', () => {
   const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype), R = new Array(256), /** @type {number[]} */ made = [];
   s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true }; s._rows = { on: [], R };
   s.sc = { race: { t: 0 }, track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
-  s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (Math.abs(m) + 1), vy: 20 });
+  s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (Math.abs(m - s.cv.cs) + 1), vy: 20 });
   s.tuftRow = (/** @type {number} */ m) => {
     if (R[m & 255]?.m === m) return R[m & 255];
     made.push(m); return (R[m & 255] = { ...rowOf(20, m + 3), m, gen: made.length });
   };
-  for (let i = 0; i < 400; i++) s.tuftsTo(G, () => 400);
-  const times = (/** @type {number} */ m) => made.filter((x) => x === m).length;
-  for (let m = 0; m < 250; m++) { assert.equal(R[m & 255].m, m); assert.equal(times(m), m < 84 ? 1 : 2, `row ${m}`); }
-  const n = made.length; s.sc.race.t = 1; s.cv.cs = 160; s.tuftsTo(G, () => 400);
-  assert.equal(made.length, n, 'the race finds them made');
+  const ready = (/** @type {number} */ m0) => { for (let i = 0; i < 400; i++) s.tuftsTo(G, () => 400); for (let m = m0; m < m0 + 250; m++) assert.equal(R[m & 255].m, m); };
+  ready(0);
+  s.sc.race.t = 1;
+  for (const m of [30, 60, 160]) { s.cv.cs = m + 2; const n = made.length; s.tuftsTo(G, () => 400); assert.ok(made.slice(n).every((x) => x >= m + 82), 'those in view were ready'); ready(m); }
+  assert.equal(new Set(made).size, made.length);
+  s.cv.cs = 602; ready(600); s.cv.cs = 12; ready(10); // (the lens somewhere else)
 });
