@@ -27,7 +27,7 @@ function field(id, divKey, assist, distance = 0) {
  * with a slow runner put right in front of them: how far it wandered, and how long they were held up (on Manual
  * only shoulders and heels move them, and the line they drift back to stays put). @param {boolean | undefined} assist
  */
-function stretch(assist, { id = 'vcp', div = 'hsB', t0 = 155, secs = 60 } = {}) {
+function stretch(assist, { id = 'vcp', div = 'hsB', t0 = 180, secs = 60 } = {}) {
   const { race, Pl } = field(id, div, assist);
   while (race.t < t0) race.step(0.1);
   // a slower runner right on the player's line, a stride ahead
