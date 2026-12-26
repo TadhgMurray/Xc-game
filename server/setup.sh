@@ -5,7 +5,8 @@
 #
 # Settings (environment variables): DOMAIN (harrierxc.com), WORKERS (race processes: the
 # cores less two, at least one), REPO, BRANCH, STATS_PASSWORD (to set or change the password of
-# the stats page, /stats; otherwise one is made up the first time and kept).
+# the stats page, /stats; otherwise one is made up the first time and kept), GOOGLE_CLIENT_ID (turns on
+# "Sign in with Google", README.md; kept from then on, and off turns it off).
 #
 # What it sets up: Node 22 and Caddy; the game in /srv/harrier, built into dist/; accounts in
 # /var/lib/harrier; three services that start with the machine and come back if they stop
@@ -100,6 +101,7 @@ User=harrier
 WorkingDirectory=$APP
 Environment=HOST=127.0.0.1 PORT=8787 DATA=$DATA TRUST_PROXY=1 ORIGINS=$ORIGINS WORKER_PORTS=8800-$((8800 + WORKERS - 1))
 EnvironmentFile=-/etc/harrier/stats.env
+EnvironmentFile=-/etc/harrier/google.env
 ExecStart=/usr/local/bin/node server/relay.mjs
 Restart=always
 RestartSec=2
@@ -137,6 +139,15 @@ chmod 600 "$PASSFILE"
 # handed to the relay, which checks it (the page asks for it itself: phones don't show a browser password pop-up)
 printf 'STATS_PASSWORD=%s\n' "$(cat "$PASSFILE")" > /etc/harrier/stats.env
 chmod 600 /etc/harrier/stats.env
+
+# Google's client id, once given (it isn't a secret: every page that shows the button has it)
+case "${GOOGLE_CLIENT_ID:-}" in
+  '') ;;
+  off) rm -f /etc/harrier/google.env ;;
+  *[!A-Za-z0-9._-]*) echo "GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com"; exit 1 ;;
+  *.apps.googleusercontent.com) printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID" > /etc/harrier/google.env ;;
+  *) echo "GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com"; exit 1 ;;
+esac
 
 UPSTREAMS=""
 for i in $(seq 0 $((WORKERS - 1))); do UPSTREAMS="$UPSTREAMS 127.0.0.1:$((8800 + i))"; done

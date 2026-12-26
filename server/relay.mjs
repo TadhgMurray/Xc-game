@@ -130,7 +130,7 @@ function pumpWsData(c, d, { maxMsg, core, sendRaw, kill }) {
   }
 }
 
-export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, workerPorts = [], log = () => {} } = {}) {
+export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir = 500, dirEveryMs = 1000, maxMsg = 64 * 1024, origins = null, data = null, staticDir = null, authPerMin = 10, trustProxy = false, google = null, workerPorts = [], log = () => {} } = {}) {
   const all = new Set();
   let nextId = 1;
   const writeSafe = (c, out) => {
@@ -156,7 +156,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
   };
   const wsCtx = { maxMsg, core, sendRaw, kill };
 
-  const api = data ? accountApi({ dir: data, origins, authPerMin, trustProxy, log }) : null;
+  const api = data ? accountApi({ dir: data, origins, authPerMin, trustProxy, google, log }) : null;
   const serveStatic = staticDir ? makeStatic(staticDir) : null;
   const stats = statsApi({ core, workerPorts, dir: data, counts: api?.counts ?? null, log, trustProxy, origins });
   const server = http.createServer((req, res) => {
@@ -204,7 +204,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [a, b = a] = r.split('-').map(Number);
     return Number.isInteger(a) && Number.isInteger(b) && b >= a && b - a < 256 ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [];
   });
-  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, workerPorts, log: (...a) => console.log(new Date().toISOString(), ...a) }).then((r) => {
+  startRelay({ port, host: process.env.HOST || '0.0.0.0', origins, data, staticDir, trustProxy, google: { clientId: process.env.GOOGLE_CLIENT_ID || '' }, workerPorts, log: (...a) => console.log(new Date().toISOString(), ...a) }).then((r) => {
     console.log(`Harrier relay listening on port ${r.port}${data ? `, accounts in ${data}` : ''}${staticDir ? `, static ${staticDir}` : ''}`);
     // stopped (a restart, setup.sh run again): what's kept is written first (the stats' visits)
     for (const sig of /** @type {const} */ (['SIGTERM', 'SIGINT'])) process.once(sig, () => { r.close().finally(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); });
