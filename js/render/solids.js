@@ -3,8 +3,10 @@
 // top, each face wound outward. No drawing here and nothing of the page's: numbers in, a mesh's corners out
 // (chaseGL.js: position, color, texture weights (none: plain color), normal, 13 floats).
 
+import { METAL, GLASS } from './mirror.js';
+
 /** @typedef {[number, number, number]} P3 */
-/** @typedef {{ p: P3[], c: number[], fine: boolean, n: P3, decal: boolean }} Face p: its corners, counterclockwise from outside; fine:
+/** @typedef {{ p: P3[], c: number[], fine: boolean, n: P3, decal: boolean, g?: number }} Face g: how it shines (mirror.js; none: plain); p: its corners, counterclockwise from outside; fine:
  * only drawn near the lens; n: its outward normal; decal: it lies on a solid's side (a window), not one of its own */
 /**
  * One structure: what it is, its faces, and for one that carries something (a bridge, a stair) its ends, each where it
@@ -68,9 +70,12 @@ export function triangles(p) {
 const same = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 1e-6;
 
 /** Structures, made one after another: start one (begin), then its solids. */
+/** steel and glass, by their colors (structures.js) @type {Record<string, number>} */
+const SHINES = { '#9aa2a8': METAL, '#3d4b59': GLASS, '#cfd2d6': METAL };
 export class Solids {
   constructor() {
     /** @type {Structure[]} */ this.list = [];
+    /** how what is made next shines (mirror.js), but for steel's and glass's own colors */ this.gloss = 1;
     /** @type {Structure} */ this.cur = { kind: '', name: '', faces: [], ends: [], foot: [] };
   }
   /** a new structure: all made after is part of it @param {string} kind @param {string} name @returns {Structure} */
@@ -84,7 +89,7 @@ export class Solids {
   face(p, col, fine = false, decal = true) {
     const n = areaNormal(p), d = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
     if (d < 1e-7) return;
-    this.cur.faces.push({ p, c: typeof col === 'string' ? rgbOf(col) : col, fine, n: [n[0] / d, n[1] / d, n[2] / d], decal });
+    this.cur.faces.push({ p, c: typeof col === 'string' ? rgbOf(col) : col, fine, n: [n[0] / d, n[1] / d, n[2] / d], decal, g: typeof col === 'string' ? SHINES[col] ?? this.gloss : this.gloss });
   }
   /**
    * A solid through a row of rings, each the same number of corners around: its sides from ring to ring and a cap at
@@ -173,13 +178,13 @@ export function* meshOfSteps(list, fine) {
   for (const s of list) for (const f of s.faces) {
     if (f.fine !== fine) continue;
     if (++c % 3000 === 0) yield;
-    const b = o / 13, k = lit(f.n);
+    const b = o / 13, k = lit(f.n), G = f.g ?? 1;
     const r = Math.min(1, f.c[0] * k), g = Math.min(1, f.c[1] * k), bl = Math.min(1, f.c[2] * k);
     for (const q of f.p) {
       V[o] = q[0]; V[o + 1] = q[1]; V[o + 2] = q[2]; V[o + 3] = r; V[o + 4] = g; V[o + 5] = bl;
       // (a beam's corner: from its middle, and its gap)
       if (q.length > 3) for (let j = 3; j < 7; j++) V[o + 3 + j] = /** @type {number[]} */ (q)[j];
-      V[o + 10] = f.n[0]; V[o + 11] = f.n[1]; V[o + 12] = f.n[2];
+      V[o + 10] = f.n[0] * G; V[o + 11] = f.n[1] * G; V[o + 12] = f.n[2] * G;
       o += 13;
     }
     if (f.p.length === 4 && convex(f)) { I[m] = b; I[m + 1] = b + 1; I[m + 2] = b + 2; I[m + 3] = b; I[m + 4] = b + 2; I[m + 5] = b + 3; m += 6; }

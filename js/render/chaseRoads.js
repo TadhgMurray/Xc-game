@@ -3,6 +3,7 @@
 // Each is vertices of the ground's mesh format (chaseGL.js): position, color, texture weights (none: plain color),
 // normal, 13 floats.
 
+import { GLASS } from './mirror.js';
 import { clamp } from '../util.js';
 import { Corners } from './corners.js';
 import { rnd as H1 } from './pixelGround.js';
@@ -655,13 +656,15 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       for (let f = 0; f < fl; f++) {
         const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
         if (z1 > zt - 0.3) break;
-        if (!near) { quad(pad, d - pad, z0, z1, win); continue; }
+        S.gloss = GLASS;
+        if (!near) { quad(pad, d - pad, z0, z1, win); S.gloss = 1; continue; }
         const { c, w, n: nw } = panes(d, hall), door = k === front && !f ? Math.floor(nw * (0.3 + 0.5 * H1(n, 73))) : -1;
         for (let j = 0; j < nw; j++) {
           const a = (d - nw * c) / 2 + (j + 0.5) * c;
           if (j !== door) quad(a - w / 2, a + w / 2, z0, z1, win);
           else quad(a - (hall ? 1 : 0.5), a + (hall ? 1 : 0.5), zf, zf + 2.1, hall ? win : rgb(DOORS[Math.floor(H1(n, 74) * DOORS.length)]));
         }
+        S.gloss = 1;
       }
     }
   });
