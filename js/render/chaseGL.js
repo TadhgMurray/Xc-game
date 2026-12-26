@@ -22,7 +22,7 @@ import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
-import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
@@ -1750,7 +1750,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2101,15 +2101,19 @@ export class GroundGL {
       const sh = v.scn ? (/** @type {string} */ c) => v.scn?.courseColor(/** @type {any} */ ({ s }), c) ?? c : (/** @type {string} */ c) => c;
       base = sh(base);
       if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
+      const deck = !!v.decks?.length && inF(v.decks, s); // (a footbridge's planks)
+      if (deck) { base = sh(Math.round(s * 2) & 1 ? '#a39277' : '#837359'); lawnHere = false; }
+      const L = deck ? railOut(v, s, -1) + 0.3 : hw, R = deck ? railOut(v, s, 1) + 0.3 : hw; // (its planks go on under the rails)
       for (const f of OFF) {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
         // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
-        const [x, y] = v.side(a, f * (Math.abs(f) === 1 ? hw + EDGE : hw)), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
+        const [x, y] = v.side(a, f * ((f < 0 ? L : R) + (Math.abs(f) === 1 && !deck ? EDGE : 0))), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
           (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
         let col = base;
         /** @type {number[]} */ let w;
-        if (terr === 'grass') {
+        if (deck) w = [0, 0, 0, 1];
+        else if (terr === 'grass') {
           if (lawnHere) {
             const g = grassAt(x, y, 1 - line * 0.5, s, bare);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
@@ -2121,7 +2125,7 @@ export class GroundGL {
           w = [0, 1 - m * line, m * line, 0];
         } else if (terr === 'mud') w = [0, 0, 1, 0];
         else w = [0, 0, 0, 1];
-        vert(x, y, rgb(col), w, Math.abs(f) === 1 ? 0 : hw * (1 - Math.abs(f)) + EDGE);
+        vert(x, y, rgb(col), w, deck ? 9 : Math.abs(f) === 1 ? 0 : hw * (1 - Math.abs(f)) + EDGE); // (planks end clean)
       }
       const twice = v.drawnBefore(s);
       if (rows && !again && !(twice && was)) for (let k = 0; k + 1 < nn; k++) {
@@ -2133,7 +2137,7 @@ export class GroundGL {
       again = !again && nn !== half * 2 + 1;
       if (again) continue;
       if (s >= s1 - 1e-6) break;
-      s = Math.min(s1, s + 2);
+      s = Math.min(s1, s + (deck ? 0.5 : 2)); // (its planks, a pair to a meter)
     }
     // the start and finish lines
     for (const sl of open ? [0, D] : [0]) {
