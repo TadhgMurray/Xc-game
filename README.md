@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 121 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 129 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Eighty-two more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Ninety more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -333,6 +333,22 @@ St. James Farm in Warrenville, Illinois (CCIW Championships, Gil Dodds Invitatio
 
 Bethpage State Park in Farmingdale, New York (NCAA Northeast Regional of 2026, NCAA Division II East Regional of 2018) is the men's 10K from the 2018 regional's map: arrows on Google's map, which lies within a few meters of OpenStreetMap's roads and trails. The order and the turns are the map's, the line in the woods is the trail as mapped on OpenStreetMap, moved up to 4 m between trees that the lidar shows, and the polo field is from the arrows. It is 9,995 m. The first four mile marks fall within 90 m of where they should; the fifth and sixth come about 330 m early. The 6K is the last part of the 10K, not the regional's own. A 476 m stretch joins the finish to the start and is run only in races longer than 10,000 m. The land and trees are from USGS 3DEP lidar (the USGS_LPC_NY_LongIsland_Z18_2014_LAS_2015 survey).
 
+Portneuf Wellness Complex in Pocatello (Idaho state championships, 2020 and 2026) is from the course map in the state association's 2020 manual. The map is drawn over the park's design plan, so it is matched to the NAIP photo by 36 features the two share, and a feature left out of the match lands about 5 m from its place. The line was moved up to 8 m where the park was built otherwise than planned. It is 4,984 m as traced, stretched 0.3% to 5 km. The land and trees are from USGS 3DEP lidar flown in 2023. The photo was taken in summer, so the park's own dry turf is tinted green, as it is for the race in October.
+
+Milo McIver State Park in Estacada, Oregon (NCAA Division III West Regional, 2024) is from the host's 8 km course map, drawn on an aerial photo and registered on the NAIP photo to 1.1 m. It is 7,986 m as traced off the map, a 2 km loop and then the full loop twice, and the map's 1, 2 and 5 km marks fall within 50 m of where they should. The 6 km and 5 km are the last part of it: the women's real course but for its first 200 m, which leave from the start here. The land and trees are from USGS 3DEP lidar flown in 2024.
+
+Eagle Island State Park near Boise (Nike Cross Regionals Northwest, to 2024) is from the event's course map, a red line drawn on an aerial photo. It is matched to the NAIP photo by 20 features the two share, and a feature left out of the match lands about 4 m from its place. The map does not say how it is run, but its three mile marks fall within 75 m of where they should only on two laps, counterclockwise. It is 4,897 m as traced, stretched 2.1% to 5 km. The land and trees are from USGS 3DEP lidar flown in 2023.
+
+Stanford Golf Course in Stanford, California (Stanford Invitational, 2018) is from Stanford's own course map, drawn on an aerial photo and registered on the NAIP photo to 1.1 m. It is 8,151 m as traced off the map, shortened 1.9% to 8 km, a short run in and then four laps of 1,995 m, and the map's marks from 1 to 6 km fall within 50 m of where they should. The 6 km and 5 km are the last part of it; the high school 5 km cut its first lap short instead. The land and trees are from USGS 3DEP lidar flown in 2020.
+
+Killens Pond State Park in Felton, Delaware (Delaware state championships) is the 5K from the park's own cross country map, a drawn trail map on a sign. The order, the turns, the start and the finish are the map's, and the line between them is the trail as mapped on OpenStreetMap. That is 5,115 m; with its turns eased the line here is 5,020 m, shrunk 0.4%. The three mile marks fell within 20 m of where they should before the easing. Every division runs 5,000 m. A 161 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the DE_Statewide_1_B23 survey).
+
+Ponaganset's Covered Bridge Trail in Glocester, Rhode Island (Rhode Island state championships, New England Championships) is the 5K from the school's own map of the course, drawn on a survey grid; the school says a USATF course measurer certified it at 5,000 m. The trail is as mapped on OpenStreetMap, which the map fits to 10 m on average; the three trips over the fields are from the map, to 10 to 20 m. That is 5,035 m; with its turns eased the line here is 4,917 m, stretched 1.7%. Every division runs 5,000 m. A 151 m stretch joins the finish to the start and is run only in races longer than that. Two small ponds mapped in the woods by the start are left out, as the photograph shows only trees there. The land and trees are from USGS 3DEP lidar (the RI_Statewide_1_D22 survey).
+
+Oakville Indian Mounds in Danville, Alabama (Alabama state championships, Jesse Owens Classic) is the 5K from the park's own map, the route on an aerial photo with its mile marks, registered on the NAIP photo to 1.8 m. The painted line is 4,842 m (the map's own scale bar is out, as it was printed at another size); with its turns eased the line here is 4,738 m, stretched 5.5%. The three mile marks fall within 50 m of where they should. Every division runs 5,000 m. A 99 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the AL_17Co_1_2020 survey).
+
+Queensbury, New York (New York state championships, Queensbury Invitational) is the 5K from the map in the 2023 USATF Region 1 meet's program, the route on an aerial photo, registered on the NAIP photo to 1.3 m. The painted line is 5,012 m; with its turns eased the line here is 4,957 m, stretched 0.9%. Both mile marks fall within 60 m of where they should. Every division runs 5,000 m. A 388 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the NY_Hudson_1_D22 survey).
+
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
@@ -442,6 +458,14 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Fort Devens, 5 km (2025 Massachusetts Championships, Division 1) | 15:34 / 17:35 |
 | St. James Farm, 8 km (2017 Gil Dodds Invitational) | 25:06 |
 | Bethpage State Park, 10 km / 6 km (2026 NCAA Northeast Regional) | 30:13 / 19:54 |
+| Portneuf Wellness Complex, 5 km (2026 Idaho state championships) | 15:28 / 17:41 |
+| Milo McIver, 8 km and 6 km (2024 NCAA Division III West Regional) | 24:11 / 20:33 |
+| Eagle Island, 5 km (2024 Nike Cross Northwest) | 14:44 / 16:56 |
+| Stanford Golf Course, 8 km and 6 km (2018 Stanford Invitational) | 23:51 / 20:16 / 14:31 / 16:32 |
+| Killens Pond State Park, 5 km (2025 Delaware state championships) | 15:39 / 17:42 |
+| Ponaganset Covered Bridge Trail, 5 km (2016 and 2015 Rhode Island state championships) | 14:54 / 17:24 |
+| Oakville Indian Mounds, 5 km (2023 and 2014 Alabama state championships) | 14:50 / 17:19 |
+| Queensbury, 5 km (2026 and 2025 New York state championships, Class B) | 15:17 / 17:18 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |

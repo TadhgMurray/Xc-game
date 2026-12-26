@@ -3,6 +3,7 @@
 // length, and a race draws only on its own random numbers, so every result is the same to the last digit.
 
 import { rateRaceSteps } from '../sim/rating.js';
+import { decidedOnce } from '../game/replay.js';
 
 /** @typedef {import('../sim/race.js').Race} Race */
 /** @typedef {{ modal: (html: string) => HTMLElement, closeModal: () => void }} Modals the part of the app used here */
@@ -63,6 +64,20 @@ export async function runOutAll(app, races, dt, each, note) {
     for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
     m.classList.remove('running'); delete m.dataset.lock; app.closeModal();
   }
+}
+/** What a race's results ask of it, made while its end is still on the screen, a few milliseconds a frame: its ratings, and the move
+ * that decided it (with the page itself, one frame of a tenth of a second, over half of one on a slow computer).
+ * @param {Race} race @param {import('../game/replay.js').Tape | null} [tape] @returns {(ms: number) => void} */
+export function resultsAhead(race, tape = null) {
+  const g = (function* () {
+    if (!race._ratings && !race.cuts) { const rr = yield* rateRaceSteps(race); race._ratings ??= rr; }
+    yield;
+    if (tape) decidedOnce(tape);
+  })();
+  let over = false;
+  return (ms) => {
+    try { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) over = !!g.next().done; } catch (e) { over = true; console.warn('results', e); } // (as where they are shown: results.js)
+  };
 }
 /** its field's ratings, a slice at a time (the bar is full: a moment more of it), as its results will have them (a cut
  * race's have none) @param {Race} race */
