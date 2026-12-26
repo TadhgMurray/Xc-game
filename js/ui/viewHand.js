@@ -119,7 +119,6 @@ export class ViewHand {
     const s = this.scene;
     // (the side view made here as ever, a piece a frame, and once asked for its pictures: the race is drawn there meanwhile)
     if (this.on && this.warm) { s.dtLast = dt; s.frameNo++; s.pp?.tick(); if ((s.turning ?? 0) > 0) s.turn(); else s.prewarm(); }
-    if (!this.warm) this.ready(); // (a race begun in the side view: the bar told all the same, or its sky was made again at the first picture from behind)
     if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
     this.moved(dt);
     if (!this.busy) this.send();
