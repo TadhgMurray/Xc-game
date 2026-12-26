@@ -308,10 +308,16 @@ export const GUESSES = 6;
 export function summerOnce(d, k, i) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
   const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
-    roster: d.roster.map((a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) })) });
-  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: { settled: [], freelance: [], sore: [], fedUp: [], quit: [] } });
+    roster: d.roster.map(copyOf) });
+  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
   return t.roster.filter((a) => a.sore || a.injury > 0).length;
 }
+
+/** The runner's copy, to try a week or a summer on. @param {TeamRunner} a @returns {TeamRunner} */
+const copyOf = (a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) });
+const noReport = () => ({ settled: [], freelance: [], sore: [], fedUp: [], quit: [] });
+/** This week run by a copy of a runner: the chance of an injury in it. @param {Team} d @param {TeamRunner} a @param {{ rng: RNG, raceWeek: boolean, fac: number }} o */
+export const weekOnce = (d, a, o) => runnerWeek(d, copyOf(a), { ...o, rep: noReport() }).r.risk ?? 0;
 
 /** @param {Team} d @returns {Phase} */
 export function teamPhase(d) { const e = d.sched.at(d.wi); return e ? W.phaseAt(d, e.week) : 'base'; }

@@ -96,6 +96,11 @@ export const PAVED = {
   blueriver: { more: () => import('./paved/blueriver.js') },
   cottonwood: { more: () => import('./paved/cottonwood.js') },
   abbey: { more: () => import('./paved/abbey.js') },
+  vittel: { more: () => import('./paved/vittel.js') },
+  kenyon: { more: () => import('./paved/kenyon.js') },
+  getafe: { more: () => import('./paved/getafe.js') },
+  almodovar: { more: () => import('./paved/almodovar.js') },
+  fanshawe: { more: () => import('./paved/fanshawe.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */
