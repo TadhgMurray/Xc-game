@@ -240,7 +240,7 @@ function meet(W, runs) {
   /** @type {{ L: number[], end: number, x: number, y: number, late: boolean, done: boolean }[]} */ const ends = [];
   for (const { L, late } of runs) for (const end of [0, 1]) { const k = end ? L.length - 3 : 0; ends.push({ L, end, x: L[k], y: L[k + 1], late, done: false }); }
   // (the nearest pairs first: only what is left over reaches further)
-  for (const reach of [3.5, 7, 11]) for (const e of ends) {
+  for (const reach of [3.5, 7, 10]) for (const e of ends) {
     if (e.done) continue;
     /** @type {typeof ends[0] | null} */ let to = null;
     let d = reach;
@@ -252,19 +252,18 @@ function meet(W, runs) {
     if (e.end) e.L.push(to.x, to.y, e.L[e.L.length - 1]); else e.L.unshift(to.x, to.y, e.L[2]);
     e.done = to.done = true;
   }
-  // (one that ends beside another rope is tied to that, or run straight on to one a little way ahead)
+  // (one that ends beside another rope is tied to that)
   /** @type {Map<number, number[]>} */ const posts = new Map();
   runs.forEach(({ L, late }, r) => { for (let k = 0; k < L.length; k += 3) { const c = key(L[k], L[k + 1]), g = posts.get(c); if (g) g.push(L[k], L[k + 1], r, +late); else posts.set(c, [L[k], L[k + 1], r, +late]); } });
   for (const e of ends) if (!e.done) {
-    const n = e.L.length, b = e.end ? n - 6 : 3, l = Math.hypot(e.x - e.L[b], e.y - e.L[b + 1]) || 1, ux = (e.x - e.L[b]) / l, uy = (e.y - e.L[b + 1]) / l;
-    let d = 11 ** 2, /** @type {[number, number] | null} */ to = null;
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
-      const g = posts.get(key(e.x + i * CELL, e.y + j * CELL)) ?? [];
-      for (let k = 0; k < g.length; k += 4) { const q = (g[k] - e.x) ** 2 + (g[k + 1] - e.y) ** 2; if (q < d && runs[g[k + 2]].L !== e.L && +e.late >= g[k + 3] && (q < 3.5 ** 2 || (g[k] - e.x) * ux + (g[k + 1] - e.y) * uy > 0.8 * Math.sqrt(q))) { d = q; to = [g[k], g[k + 1]]; } }
+    let d = 3.5 ** 2, /** @type {[number, number] | null} */ to = null;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const g = posts.get(key(e.x + i * 3.5, e.y + j * 3.5)) ?? [];
+      for (let k = 0; k < g.length; k += 4) { const q = (g[k] - e.x) ** 2 + (g[k + 1] - e.y) ** 2; if (q < d && runs[g[k + 2]].L !== e.L && +e.late >= g[k + 3]) { d = q; to = [g[k], g[k + 1]]; } }
     }
     if (!to || d < 0.05) continue;
     const [x, y] = to;
-    if ([1, 2, 3, 4, 5, 6, 7].some((k) => deep(W, e.x + ((x - e.x) * k) / 8, e.y + ((y - e.y) * k) / 8, NaN, 0, e.late) > LANE)) continue;
+    if ([1, 2, 3, 4].some((k) => deep(W, e.x + ((x - e.x) * k) / 5, e.y + ((y - e.y) * k) / 5, NaN, 0, e.late) > LANE)) continue;
     if (e.end) e.L.push(x, y, e.L[e.L.length - 1]); else e.L.unshift(x, y, e.L[2]);
     e.done = true;
   }
