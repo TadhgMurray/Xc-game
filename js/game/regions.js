@@ -1,6 +1,6 @@
-// High school regions. The game follows the Nike Cross Regionals (NXR) map, without New York: eight
+// High school regions. The game follows the Nike Cross Regionals (NXR) map, New York aside: eight
 // regions, each its own states, as MileSplit's NXR qualifier hub lists them (California is a region
-// of its own; New York, a region of its own too, is left out of the game). Older saves used four
+// of its own; for New York, a region of its own too, see LATE_STATES). Older saves used four
 // regions, with one 'West' for California, Arizona and Nevada: those become California or the
 // Southwest by the school (hsRegion, migrateHsSchool).
 
@@ -26,6 +26,10 @@ export const REGION_STATES = {
   Northeast: [['PA', 'Pennsylvania'], ['NJ', 'New Jersey'], ['MA', 'Massachusetts'], ['CT', 'Connecticut'],
     ['NH', 'New Hampshire'], ['ME', 'Maine'], ['RI', 'Rhode Island'], ['VT', 'Vermont']],
 };
+
+/** New York, a Nike region of its own, joined the game late, for runner careers: in the Northeast, but not one of the states its coaching
+ * seasons are made from (a saved league has its schools and the size of its fields from those). @type {Record<string, [string, string][]>} */
+export const LATE_STATES = { Northeast: [['NY', 'New York']] };
 
 /** A line for the region: its states by name. @param {string} region */
 export const statesLine = (region) => (REGION_STATES[region] ?? []).map(([, n]) => n).join(', ');

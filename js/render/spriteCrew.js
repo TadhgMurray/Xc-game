@@ -17,7 +17,7 @@ import { openLot } from './spriteLot.js';
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
 /** a worker, the orders not sent to it yet, those it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
  * back: buffers to go back to it with the next orders
- * @typedef {{ w: Worker, back: ArrayBuffer[], out: object[], jobs: Map<number, Done>, since: number, looks: number }} Hand */
+ * @typedef {{ w: Worker, back: ArrayBuffer[], out: object[], jobs: (Done | null)[], free: number[], n: number, since: number, looks: number }} Hand */
 
 const Q = typeof location !== 'undefined' ? location.search : '';
 const CORES = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
@@ -40,7 +40,6 @@ export const roomFor = (frame, took) => Math.max(EACH, Math.min(MOST, Math.round
  * page left in the background draws none, and hears nothing.) */
 const SILENT_MS = 8000, SILENT_FRAMES = 240;
 /** @type {Hand[] | null} */ let crew = null;
-let seq = 0;
 
 /** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
 function scriptUrl() {
@@ -53,20 +52,26 @@ function letGo(h, why) {
   console.warn('sprite worker unavailable', why);
   crew = crew.filter((q) => q !== h);
   h.w.terminate();
-  for (const done of h.jobs.values()) done(null);
-  h.jobs.clear();
+  for (let id = 0; id < h.jobs.length; id++) taken(h, id)?.(null);
+}
+/** the one who asked for order id, no longer kept: the order's number goes to another. (In a Map, some twenty in and out a frame, what they
+ * held stayed in memory long after: lately.js) @param {Hand} h @param {number} id */
+function taken(h, id) {
+  const done = h.jobs[id];
+  if (done) { h.jobs[id] = null; h.free.push(id); h.n--; }
+  return done;
 }
 /** @returns {Hand} */
 function hire() {
   /** @type {Hand} */
-  const h = { w: new Worker(scriptUrl(), { type: 'module' }), back: [], out: [], jobs: new Map(), since: 0, looks: 0 };
+  const h = { w: new Worker(scriptUrl(), { type: 'module' }), back: [], out: [], jobs: [], free: [], n: 0, since: 0, looks: 0 };
   h.w.onmessage = (e) => {
     h.since = Date.now(); h.looks = 0;
     const { buf, took: ms, pics } = e.data;
     let n = 0;
     openLot(buf, (i, id, a) => {
-      const done = h.jobs.get(id);
-      n++; h.jobs.delete(id);
+      const done = taken(h, id);
+      n++;
       if (a && pics) /** @type {Made} */ (a).canvas = pics[i] ?? undefined;
       done?.(a);
     });
@@ -95,7 +100,7 @@ export function crewLook() {
   lookedAt = now;
   if (d < 250) frame += (d - frame) * 0.1; // (longer: a pause, or a page that was in the background)
   for (const h of crew ?? []) {
-    if (h.jobs.size && ++h.looks > SILENT_FRAMES && Date.now() - h.since > SILENT_MS) letGo(h, 'no answer');
+    if (h.n && ++h.looks > SILENT_FRAMES && Date.now() - h.since > SILENT_MS) letGo(h, 'no answer');
   }
 }
 /** the orders since the last went, in one message: 600 a second of each went one by one at 8x, and the browser's handling of
@@ -108,16 +113,16 @@ function post(h) {
   try { h.w.postMessage(Q, B); return; } catch { /* (something in one of them that can't be sent: each by itself, then) */ }
   for (const m of Q) {
     try { h.w.postMessage([m], 'back' in m ? B : []); }
-    catch { const { id } = /** @type {{ id: number }} */ (m), done = h.jobs.get(id); h.jobs.delete(id); done?.(null); }
+    catch { taken(h, /** @type {{ id: number }} */ (m).id)?.(null); }
   }
 }
 /** a sprite asked of the one with the least to do, sent with whatever else is asked for now; false if it can't be @param {object} what
  * @param {Done} done */
 export function crewMake(what, done) {
   if (!crewOn() || !crew) return false;
-  const h = crew.reduce((a, b) => (b.jobs.size < a.jobs.size ? b : a)), id = ++seq;
+  const h = crew.reduce((a, b) => (b.n < a.n ? b : a)), id = h.free.pop() ?? h.jobs.length;
   if (h.out.push({ id, ...what }) === 1) queueMicrotask(() => post(h));
-  if (!h.jobs.size) { h.since = Date.now(); h.looks = 0; }
-  h.jobs.set(id, done);
+  if (!h.n) { h.since = Date.now(); h.looks = 0; }
+  h.jobs[id] = done; h.n++;
   return true;
 }

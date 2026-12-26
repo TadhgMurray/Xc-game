@@ -13,7 +13,7 @@ import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
-import { eventFit, specialize, hurdling } from '../sim/trackEvents.js';
+import { pickSpecialists, hurdling } from '../sim/trackEvents.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, confMembers, conferenceOf, divOf, divName } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
@@ -25,6 +25,8 @@ import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { estimate } from './trackEstimate.js';
+import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
+import { stateName } from './hsLeague.js';
 
 export { estimate, hurdling };
 
@@ -77,6 +79,8 @@ const colLate = (r) => (['Northeast', 'Mid-Atlantic', 'Southeast', 'South'].incl
 /** @type {Partial<Record<string, string>>} */
 const HS_STATE = { West: 'hilmer', California: 'hilmer', Northwest: 'hayward', Midwest: 'drake', Heartland: 'drake',
   South: 'myers' };
+/** The same for a career in a real state: only where the state's own meet has been. @type {Partial<Record<string, string>>} */
+const STATE_TRACK = { IA: 'drake', OR: 'hayward', CA: 'hilmer', TX: 'myers' };
 // The NCAA outdoor First Round is split East and West by the cross country regions: the West takes
 // the Midwest, Mountain, South Central and West regions (so Iowa State and Oklahoma State go West),
 // the East the Great Lakes, Mid-Atlantic, Northeast, South and Southeast. (A high school region
@@ -159,6 +163,8 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   /** @param {number} ev @returns {number | undefined} */
   const std = (ev) => {
     if (indoor) return I.indoorStd(c, ev);
+    const own = c.tier === 'hs' && c.state ? stateTime(c, ev) : null; // (what gets you to your own State)
+    if (own) return own;
     // a high schooler's 5000 and steeple are only run at nationals: measured against that
     const ref = natsOnly(c, ev) ? 'nats' : REF_STD[c.tier];
     return STANDARDS[ref][divKey][ev] ?? NaN;
@@ -168,6 +174,12 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
     return { ev, t, std: s, ratio: t / (s ?? NaN) };
   })
     .sort((a, b) => a.ratio - b.ratio);
+}
+/** The time that gets a runner to their own state's State meet, by the state's rule (null: no time does). @param {import('./indoor.js').CalOf} c @param {number} ev */
+export function stateTime(c, ev) {
+  if (!c.state) return null;
+  const base = STANDARDS.state[K.divFor('hs', c.sex)], { rounds, alone } = trackPath(c.state, c.team.id, c.sex, base), q = alone ?? rounds.at(-1)?.qualify;
+  return q?.times?.[ev] ?? null;
 }
 /** a high school event only held at nationals @param {{ tier: string }} c @param {number} ev */
 export const natsOnly = (c, ev) => c.tier === 'hs' && (ev === 5000 || ev === SC2000);
@@ -197,7 +209,7 @@ function calendar(meets) {
   }
   return weeks;
 }
-/** @param {number} week @param {Omit<TrackMeet, 'track'>} meet @returns {SchedEntry} */
+/** @param {number} week @param {Omit<TrackMeet, 'track'>} meet @returns {K.MeetEntry} */
 const M = (week, meet) => ({ week, type: 'meet', meet: { track: true, double: false, depth: 1, ...meet } });
 // High school meets run the 800, 1600 and 3200; outdoor nationals the 800, mile, two mile, 5000
 // and 2000 m steeple. College meets the 800, 1500, steeple, 5000 and 10,000 (no 10,000 at a home
@@ -227,31 +239,53 @@ export function trackSchedule(c) {
 }
 /** @param {import('./indoor.js').CalOf} c @returns {SchedEntry[]} */
 function hsSchedule(c) {
-  const reg = c.region, home = homeTrack(reg), team = c.team.name;
-  const others = teamPool('hs', reg).filter((t) => t.name !== team);
+  const reg = c.region, home = homeTrack(reg), team = c.team.name, st = c.state ?? '';
+  const others = (st ? stateTeams(st) : teamPool('hs', reg)).filter((t) => t.name !== team);
   /** @param {string} salt */
   const pick = (salt) => others.at(hashStr(c.seed + salt + c.season) % Math.max(1, others.length));
   const host = pick(':') ?? { name: 'County' }, host2 = pick(':sect:') ?? host;
   const [bigId, bigName] = HS_BIG[reg] ?? ['drake', 'Drake Relays'];
-  const state = HS_STATE[reg];
+  const state = st ? STATE_TRACK[st] : HS_STATE[reg], place = st ? stateName(st) : reg;
   /** @param {string} name */
-  const at = (name) => ({ course: home, venue: { name: `${name} track`, place: reg }, local: true, double: true, events: HS_EV });
-  const big = { n: 16, teams: 40, lvl: 8, big: true, events: HS_EV };
+  const at = (name) => ({ course: home, venue: { name: `${name} track`, place }, local: true, double: true, events: HS_EV, ...(st ? { st } : {}) });
+  const big = { n: 16, teams: 40, lvl: 8, big: true, events: HS_EV }, rounds = st ? stateRounds(c, st, at(host2.name)) : null;
   return calendar([
     M(3, { key: 'topen', name: `${team} Spring Opener`, ...at(team), n: 10, teams: 3, lvl: -2 }),
     M(4, { key: 'tinvite', name: `${host.name} Invitational`, ...at(host.name), n: 14, teams: 11, lvl: 1 }),
     // the national distance meet: the best high school runners in the country fly in
     M(6, { key: 'tarcadia', name: 'Arcadia Invitational', course: 'arcadia', ...big }),
     M(8, { key: 'trelays', name: bigName, course: bigId, ...big }),
-    M(10, { key: 'tconf', name: 'League championship', ...at(host2.name), n: 12, teams: 8, lvl: 1, champ: 'League' }),
-    M(11, { key: 'tsect', name: `${reg} sectional`, ...at(host2.name), n: 14, teams: 11, lvl: 4, depth: 2, champ: 'Sectional',
-      qualify: { top: 4, std: 'state' } }),
+    ...(rounds ?? [
+      M(10, { key: 'tconf', name: 'League championship', ...at(host2.name), n: 12, teams: 8, lvl: 1, champ: 'League' }),
+      M(11, { key: 'tsect', name: `${reg} sectional`, ...at(host2.name), n: 14, teams: 11, lvl: 4, depth: 2, champ: 'Sectional',
+        qualify: { top: 4, std: 'state' } })]),
     M(12, { key: 'tstate', name: 'State championship', ...at(''), course: state ?? home,
-      venue: state ? null : { name: 'State university track', place: reg }, n: 14, teams: 11, lvl: 9, depth: 3, champ: 'State',
-      needs: 'tsect', qualify: { top: 3, std: 'nats' } }),
+      venue: state ? null : { name: 'State university track', place }, n: 14, teams: 11, lvl: 9, depth: 3, champ: 'State',
+      needs: rounds?.at(-1)?.meet.key ?? 'tsect', qualify: { top: 3, std: 'nats' } }),
     M(14, { key: 'tnats', name: 'Outdoor Nationals', course: 'hayward', n: 16, teams: 40, lvl: 16, depth: 2, champ: 'National',
       needs: 'tstate', events: NATS_EV }),
   ]);
+}
+/**
+ * The league meet and the rounds after it in a real state (homeState.js), up to the week before State. The last of them is
+ * 'tsect', unless there is only the league meet.
+ * @param {import('./indoor.js').CalOf} c @param {string} st @param {Pick<TrackMeet, 'course' | 'venue' | 'local' | 'double' | 'events' | 'st'>} at
+ */
+function stateRounds(c, st, at) {
+  const { rounds, league, alone } = trackPath(st, c.team.id, c.sex, STANDARDS.state[K.divFor('hs', c.sex)]);
+  const first = league ? rounds[0] : null, rest = league ? rounds.slice(1) : rounds;
+  const q = first?.qualify ?? alone;
+  /** @type {K.MeetEntry[]} */
+  const out = [M(rest.length || first ? 11 - rest.length : 10, { key: 'tconf', name: first?.name ?? 'League championship', ...at,
+    n: 12, teams: 8, lvl: 1, champ: first?.champ ?? 'League', ...(q ? { qualify: q } : {}) })];
+  let needs = first ? 'tconf' : '';
+  rest.forEach((r, i) => {
+    const end = i === rest.length - 1, key = end ? 'tsect' : `tq${i + 1}`;
+    out.push(M(11 - rest.length + i + 1, { key, name: r.name, ...at, n: 14, teams: 11, lvl: end ? 4 : 2, depth: 2, champ: r.champ,
+      qualify: r.qualify, ...(needs ? { needs } : {}) }));
+    needs = key;
+  });
+  return out;
 }
 /** @param {import('./indoor.js').CalOf} c @returns {SchedEntry[]} */
 function collegeSchedule(c) {
@@ -500,7 +534,7 @@ function mySide(c, cur, ev) {
 /**
  * @typedef {K.Include} Include
  * @typedef {{ tier: Tier, sex: K.Sex, meet: TrackMeet, ev: number, include: Include[], myTeam: Team,
- *   region?: string, prog?: ReturnType<typeof K.program>, strength?: Partial<Record<string, number>> | null }} FieldOpts
+ *   region?: string, pool?: Team[] | null, prog?: ReturnType<typeof K.program>, strength?: Partial<Record<string, number>> | null }} FieldOpts
  */
 /**
  * The same field from a career-like object (the team manager passes its program as one).
@@ -508,13 +542,13 @@ function mySide(c, cur, ev) {
  * @param {TrackMeet} meet @param {number} ev @param {Include[]} include @param {RNG} rng
  */
 export const trackField = (c, meet, ev, include, rng) => trackEntrants(rng, { tier: c.tier, sex: c.sex, meet, ev, include,
-  myTeam: c.team, region: c.region, prog: c.tier === 'college' ? K.program(c) : null, strength: c.col?.str ?? null });
+  myTeam: c.team, region: c.region, pool: meetTeams(meet, c.team.id), prog: c.tier === 'college' ? K.program(c) : null, strength: c.col?.str ?? null });
 /**
  * The field for one event: `include` (the school's runners and the rivals) and the rest, picked
  * for the event. Team careers (teamCareer.js) build the same race on every phone from this.
  * @param {RNG} rng @param {FieldOpts} o
  */
-export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, region, prog = null, strength = null }) {
+export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, region, pool = null, prog = null, strength = null }) {
   const have = include.reduce((s, x) => s + x.athletes.length, 0);
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // a pool of runners, the best of it taken: a seeded section, or a final's qualifiers
@@ -524,12 +558,10 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
     clubs: !!meet.clubs, avoid: include.flatMap((x) => x.athletes), event: ev,
     // only a few clubs: a rival's club still fields others
     exclude: meet.clubs ? [myTeam.id] : [myTeam.id, ...include.map((x) => x.team.id)],
-    ...(tier === 'hs' && meet.local ? { region } : {}),
+    ...(tier === 'hs' && meet.local ? { region, pool } : {}),
     ...(tier === 'college' ? collegePool(meet, sex, prog, strength) : {}) });
   // the event's specialists: speed for an 800, hurdling for a steeple
-  const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k)
-    .slice(0, need).map((x) => x.e);
-  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   /** @type {import('../sim/types.js').Entrant[]} */
   const entrants = [];
   /** @type {Record<string, Team>} */
@@ -817,17 +849,24 @@ function qualify(c, meet, q, cur) {
   /** @type {Partial<Record<string, Partial<Record<string, Partial<Record<number, number>>>>>>} */
   const all = meet.indoor ? I.INDOOR_STANDARDS : STANDARDS;
   const stds = all[q.std ?? '']?.[K.divFor(c.tier, c.sex)] ?? {};
-  for (const ev of cur.events.filter((x) => !CR.isRelayKey(x)).map(Number)) {
-    const d = cur.done[ev];
+  // (a state that goes by the season's best takes one from a meet you missed, too)
+  const evs = q.best && !cur.events.length ? runsAt(meet, seasonEvents(c), c.sex).run : cur.events.filter((x) => !CR.isRelayKey(x)).map(Number);
+  for (const ev of evs) {
+    const ran = cur.done[ev], sb = q.best ? seasonBest(c, ev)?.time : null;
+    const d = sb && sb < (ran?.time ?? Infinity) ? { ...ran, time: sb } : ran;
     const how = qualifiedBy(d, q, ev, stds[ev]);
     for (const ch of new Set([ev, ...cur.from?.[ev] ?? []])) Object.assign(c.qual, { [`${meet.key}:${ch}`]: !!how, [`${meet.key}:${ch}How`]: how });
     any ||= !!how;
-    if (!d?.place) continue;
+    if (!d?.place) {
+      if (how && next?.type === 'meet') lines.push(`Your ${eventName(ev)} this season gets you to the ${next.meet.name}.`);
+      continue;
+    }
     const head = `${ordinal(d.place)} in the ${eventIn(ev)}`;
-    if (next?.type === 'meet') lines.push(throughLine(meet, q, how, head, next.meet.name));
+    if (next?.type === 'meet') lines.push(meet.st && !q.std ? stateLine(meet, how, head, next.meet.name, ev) : throughLine(meet, q, how, head, next.meet.name));
     else if (how) lines.push(...nationalTeam(c, meet, ev));
   }
   c.qual[meet.key] = any;
+  if (meet.st && !any && !q.std && meet.key !== 'tstate') c.qual[`${meet.key}Miss`] = `You didn't make State. ${lines.length ? `At the ${meet.name}: ${lines.join(' ')}` : `You didn't run the ${meet.name}.`}`;
   return lines;
 }
 /** Does a place and time at a meet get anyone to the next one? @param {TrackMeet} meet @param {import('../sim/types.js').DivKey} div @param {number} ev @param {{ place: number, time: number }} d */
@@ -839,8 +878,15 @@ export function getsThrough(meet, div, ev, d) {
 /** @param {{ place?: number | null, time?: number | null } | undefined} d @param {Qualify} q @param {number} ev @param {number | undefined} std @returns {'place' | 'time' | null} */
 export function qualifiedBy(d, q, ev, std) {
   const top = (typeof q.top === 'object' ? q.top[ev] : q.top) ?? 3;
-  if (d?.place && d.place <= top) return 'place';
-  return d?.time && std && d.time <= std ? 'time' : null;
+  const t = q.times ? q.times[ev] : std, min = q.min?.[ev];
+  if (d?.place && d.place <= top && (!min || (d.time && d.time <= min))) return 'place';
+  if (q.next && (d?.place ?? 99) > top + q.next) return null; // (the time lets in only the next to finish)
+  return d?.time && t && d.time <= t ? 'time' : null;
+}
+/** How a real state's round went for you: through, on time, or not and what it took. @param {TrackMeet} meet @param {'place'|'time'|null} how @param {string} head @param {string} next @param {number} ev */
+function stateLine(meet, how, head, next, ev) {
+  if (how === 'place') return `${head}, through to the ${next}.`;
+  return how ? `${head}. Your time gets you to the ${next}.` : `${head}. Not enough for the ${next}. ${wayLine(meet, ev)}`.trim();
 }
 /** @param {TrackMeet} meet @param {Qualify} q @param {'place'|'time'|null} how @param {string} head @param {string} next */
 function throughLine(meet, q, how, head, next) {

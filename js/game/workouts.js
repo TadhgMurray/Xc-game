@@ -2,7 +2,7 @@
 
 import { clamp, RNG, fmtTime, ordinal, signPct } from '../util.js';
 import { eventIn, eventName } from '../data/courses.js';
-import { shortMeet } from './schedule.js';
+import { meetKey, shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 import * as A from './asks.js';
@@ -865,7 +865,7 @@ export function seasonGains(c, s = c.season, part = c.part ?? 'xc') {
 /** @param {WCareer} c @param {{ key: string }} meet @returns {Line | null} */
 export function peakLine(c, meet) {
   const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null);
-  const here = me.find((h) => h.key === meet.key);
+  const here = me.find((h) => meetKey(h) === meet.key);
   if (T?.meet.key !== meet.key || !here || me.length < 2) return null;
   const others = me.filter((h) => h !== here), form = here.form ?? 0;
   const best = others.reduce((b, h) => ((h.form ?? 0) > (b.form ?? 0) ? h : b), others[0]);
@@ -887,7 +887,7 @@ export const aimOf = (c) => targetMeet(c)?.meet.key ?? null;
  * @param {WCareer} c @param {{ key: string, name: string }} meet @param {string | null} aim aimOf, before the race @returns {Line | null}
  */
 export function throughLine(c, meet, aim) {
-  const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null), here = me.find((h) => h.key === meet.key);
+  const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null), here = me.find((h) => meetKey(h) === meet.key);
   if (aim !== meet.key || !T || T.meet.key === aim || !here || me.length < 2) return null;
   const form = here.form ?? 0, at = shortMeet(meet.name), on = shortMeet(T.meet.name);
   const best = Math.max(...me.filter((h) => h !== here).map((h) => h.form ?? 0));
