@@ -82,6 +82,7 @@ async function reads(o) {
   far.runners.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
     watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => race.runners[i].ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
   });
+  far.cuts?.forEach((/** @type {any} */ c, /** @type {number} */ i) => { watch(c, () => race.cuts[i], 'race.cuts'); });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
   s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
@@ -104,7 +105,7 @@ async function reads(o) {
   return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, t: race.t };
 }
 
-// (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
+// (the last is the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
   ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],

@@ -19,8 +19,8 @@ const MOST = 60, FAR = 40;
 /** (in the page) how the two differ at each place @param {any} o */
 async function compare(o) {
   const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
-  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { RNG }, { Scene }, { Quantizer }, { viewHand, FarView }, { sameRace }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js', '/js/sim/race.js',
-    '/js/util.js', '/js/render/scene.js', '/js/render/pixel.js', '/js/ui/viewHand.js', '/js/game/ghost.js'].map(get));
+  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { RNG }, { Scene }, { Quantizer }, { viewHand, FarView }, { sameRace }, { CutRace }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js', '/js/sim/race.js',
+    '/js/util.js', '/js/render/scene.js', '/js/render/pixel.js', '/js/ui/viewHand.js', '/js/game/ghost.js', '/js/sim/guillotine.js'].map(get));
   Quantizer.prototype.keep = () => {}; Math.random = () => 0.999; // (no mud, no leaves: each would have its own)
   const W = Worker, nap = () => new Promise((r) => { requestAnimationFrame(r); });
   globalThis.Worker = /** @type {any} */ (class extends W {
@@ -33,7 +33,7 @@ async function compare(o) {
     }
   });
   const course = { ...[...COURSES, ...TRACKS].find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: o.teams ?? 8 });
-  const race = new Race({ course, divKey: div, distance: o.dist ?? raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9 });
+  const race = new (o.cuts ? CutRace : Race)({ cuts: o.cuts, course, divKey: div, distance: o.dist ?? raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9 });
   const [a, b] = [0, 1].map(() => {
     const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
     const s = new Scene(cv); s.view = o.view ?? 'side'; s.follow = race.runners[5]; s.insetBottom = 60; s.setRace(race); return s;
@@ -57,7 +57,7 @@ async function compare(o) {
     return new Uint32Array(x.getImageData(0, 0, a.cv.width, a.cv.height).data.buffer);
   };
   const out = [];
-  for (const at of [0, 25, 300]) {
+  for (const at of o.at ?? [0, 25, 300]) {
     while (race.t < at) race.step(0.1);
     // (till the camera has come to rest and both have every picture)
     for (let i = 0; i < 70 && !h.gone; i++) { const dt = i < 40 ? 0.1 : 0; a.frame(dt); h.draw(dt); await h.settled(); await nap(); }
@@ -82,7 +82,8 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
   try {
     // (a clear sky, whose clouds are cut at their feet; hills, where the far side of the field slants)
     for (const o of process.env.CASES ? JSON.parse(process.env.CASES) : [{ course: 'shelby', day: { weather: 'clear' } }, { course: 'mtsac', day: { weather: 'overcast' } },
-      { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' }]) {
+      { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' },
+      { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 440, 1200] }]) {
       const pg = await b.newPage({ viewport: { width: 640, height: 820 } });
       /** @type {string[]} */ const said = [];
       pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });

@@ -7,15 +7,16 @@ import { COURSES, raceDistance } from '../js/data/courses.js';
 import { makeField, scoringFor } from '../js/game/fields.js';
 import { facesIn } from '../js/render/standIn.js';
 import { drawable, pack, pictureOf, raceFrom, roomFor, unpack } from '../js/render/viewPack.js';
+import { CutRace } from '../js/sim/guillotine.js';
 import { Race } from '../js/sim/race.js';
 import { viewHand } from '../js/ui/viewHand.js';
 import { RNG } from '../js/util.js';
 
 /** @param {string} id @param {any} [more] @returns {any} */
-function raceAt(id, more = {}) {
+function raceAt(id, more = {}, Kind = /** @type {any} */ (Race)) {
   const course = /** @type {any} */ (COURSES).find((/** @type {any} */ c) => c.id === id), div = 'colM';
   const f = makeField(new RNG(3), { divKey: div, nTeams: 6 });
-  return new Race(/** @type {any} */ ({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9, ...more }));
+  return new Kind(/** @type {any} */ ({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9, ...more }));
 }
 const sets = () => /** @type {any} */ ({ timeScale: 1, zoomTarget: 1.2, insetBottom: 170, hideBottom: 160, follow: null, ghost: null, fixedS: null });
 
@@ -60,6 +61,19 @@ test('the day\'s forecast goes with it: the palette and the side view are made b
   assert.deepEqual(far.fc, wx.fc); assert.deepEqual(far.events, wx.events);
 });
 
+test('a guillotine race: where its gates stand, and who is out at them', () => {
+  const race = /** @type {any} */ (raceAt('shelby', { cuts: 'standard' }, CutRace)), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race));
+  assert.ok(race.cuts.length > 2); assert.deepEqual(far.cuts, race.cuts.map((/** @type {any} */ c) => ({ k: c.k, s: c.s })));
+  let most = 0;
+  while (!race.done) {
+    for (let i = 0; i < 100; i++) race.step(0.1);
+    pack(A, race, sets(), 0.016, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false });
+    assert.deepEqual(far.runners.map((r) => !!r.out), race.runners.map((/** @type {any} */ r) => !!r.out));
+    most = race.outs.length;
+  }
+  assert.ok(most > 20);
+});
+
 test('one array serves every picture: nothing is made for it', () => {
   const race = raceAt('shelby'), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race)), order = far.order, first = far.runners[0];
   for (let k = 0; k < 3; k++) { race.step(0.1); pack(A, race, sets(), 0.016, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false }); }
@@ -69,7 +83,7 @@ test('one array serves every picture: nothing is made for it', () => {
 test('a race it has no way to draw stays the page\'s, and so does every race nobody asked it for', () => {
   const race = raceAt('shelby');
   assert.ok(drawable(race));
-  for (const k of ['steeple', 'cuts', 'onCourse', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  for (const k of ['steeple', 'onCourse', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
   assert.ok(!drawable(Object.create(race, { course: { value: { ...race.course, track: true } } })), 'a track');
   assert.ok(drawable(Object.create(race, { online: { value: true } })), 'online, it is as any other');
   assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);
