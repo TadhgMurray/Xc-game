@@ -337,7 +337,7 @@ export function onProspectClick(app, d, b) {
   if (visit) return D.visit(d, visit) || true;
   if (offer) {
     const r = D.offer(d, offer);
-    if (r === 'full') app.toast(d.tier === 'college' ? 'No more offers: three more than the spots open.' : 'No roster spots left.');
+    if (r === 'full') app.toast(d.tier === 'college' ? 'You can have three more offers out than spots open. Take one back first.' : 'No roster spots left.');
     return true;
   }
   return false;
