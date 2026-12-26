@@ -21,7 +21,7 @@ const RANK = ['world', 'nation', 'pro', 'state', 'record'];
 /** @type {Record<string, Kind>} the meets whose winner is asked */
 const TITLES = {
   state: 'state', istate: 'state', tstate: 'state',
-  nationals: 'nation', tnats: 'nation', inbni: 'nation', tncaa: 'nation', incaa: 'nation', trials: 'nation', tusa: 'nation', iusa: 'nation',
+  nationals: 'nation', brooks: 'nation', tnats: 'nation', inbni: 'nation', tncaa: 'nation', incaa: 'nation', trials: 'nation', tusa: 'nation', iusa: 'nation',
   worlds: 'world',
 };
 /** who asks @type {Record<Kind, string>} */
