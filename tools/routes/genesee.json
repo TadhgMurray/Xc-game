@@ -1,0 +1,6 @@
+{"id":"genesee","lap":8257,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men (about 3.5 loops)","official":8000.0,"run":[["lap",257,8257]],"length":8000,"source":"2025 NCAA Division III Niagara regional manual course maps"},
+"6000":{"who":"college women (about 2.5 loops)","official":6000.0,"run":[["lap",257,1500],["lap",3501,8257]],"length":5999,"source":"2025 NCAA Division III Niagara regional manual course maps"}}}
