@@ -56,7 +56,6 @@ export const CLIMATE = {
   plouay: { rain: 0.45 },
   laeken: { rain: 0.45, snow: 0.05 },
   wollaton: { rain: 0.4, snow: 0.05 },
-  yankton: { rain: 0.2, snow: 0.12 },
   forestakers: { rain: 0.35, snow: 0.06 },
   hopkinton: { rain: 0.3, snow: 0.05 },
   stlawrence: { rain: 0.35, snow: 0.1 },
@@ -179,6 +178,10 @@ export const CLIMATE = {
   choctaw: { rain: 0.18 },
   spokane: { rain: 0.25, snow: 0.05 },
   amend: { rain: 0.1, snow: 0.12 },
+  parkhurst: { rain: 0.12, snow: 0.08 },
+  yankton: { rain: 0.2, snow: 0.12 },
+  natchitoches: { rain: 0.19 },
+  cabell: { rain: 0.21, snow: 0.02 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -214,7 +217,6 @@ export const SEASON = {
   plouay: [6, 3.3],
   laeken: [7.5, 12.3],
   wollaton: [6.5, 3.2],
-  yankton: [12.5, 11.7],
   forestakers: [13, 11.0],
   hopkinton: [13, 11.5],
   stlawrence: [14, 11.5],
@@ -337,6 +339,10 @@ export const SEASON = {
   choctaw: [9.8, 11.2],
   spokane: [11.6, 11.2],
   amend: [12.9, 11.3],
+  parkhurst: [16.6, 10.8],
+  yankton: [12.5, 11.7],
+  natchitoches: [10, 11.5],
+  cabell: [11.8, 11],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
