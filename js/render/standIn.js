@@ -3,7 +3,7 @@
 // on the page and asks for the same things.
 
 /** @typedef {{ family: string, src: string, d: Record<string, string | undefined> }} Face */
-/** @typedef {{ base: string, hrefs: Record<string, string | null>, kept: Record<string, string | null>, dpr: number,
+/** @typedef {{ base: string, hrefs: Record<string, string | null>, kept: Record<string, string | null>, dpr: number, win: number[],
  *   faces: Face[], sheets: string[] }} PageFacts sheets: of fonts from another site, which the page isn't let read */
 
 /** what a font is told beside its name and address: in a stylesheet, and to FontFace */
@@ -22,10 +22,12 @@ export function pageFacts(ids, keys) {
     try { rules = sheet.cssRules; } catch { if (sheet.href) sheets.push(sheet.href); continue; }
     for (const r of rules) if (r instanceof CSSFontFaceRule) faces.push(faceOf((k) => r.style.getPropertyValue(k) || undefined, sheet.href ?? document.baseURI));
   }
-  return { base: document.baseURI, dpr: window.devicePixelRatio || 1, faces, sheets,
+  return { base: document.baseURI, dpr: window.devicePixelRatio || 1, win: [window.innerWidth, window.innerHeight], faces, sheets,
     hrefs: Object.fromEntries(ids.map((id) => [id, document.getElementById(id)?.getAttribute('href') ?? null])),
-    kept: Object.fromEntries(keys.map((k) => { try { return [k, localStorage.getItem(k)]; } catch { return [k, null]; } })) };
+    kept: keptNow(keys) };
 }
+/** the settings as they are @param {string[]} keys @returns {Record<string, string | null>} */
+export const keptNow = (keys) => Object.fromEntries(keys.map((k) => { try { return [k, localStorage.getItem(k)]; } catch { return [k, null]; } }));
 
 /** the page's part in that @param {string} url @returns {Promise<ImageBitmap | null>} */
 export const shrunk = (url) => new Promise((res) => {
@@ -43,7 +45,7 @@ const SMALL = 24;
 /** @param {PageFacts} f @param {(url: string) => Promise<ImageBitmap | null>} shrink */
 export function standIn(f, shrink) {
   const g = /** @type {any} */ (globalThis), kept = new Map(Object.entries(f.kept));
-  g.window = g; g.devicePixelRatio = f.dpr;
+  g.window = g; g.devicePixelRatio = f.dpr; [g.innerWidth, g.innerHeight] = f.win;
   g.HTMLCanvasElement = OffscreenCanvas; g.CanvasRenderingContext2D = OffscreenCanvasRenderingContext2D;
   g.localStorage = { getItem: (/** @type {string} */ k) => kept.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { kept.set(k, v); },
     removeItem: (/** @type {string} */ k) => { kept.delete(k); } };

@@ -7,6 +7,7 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @typedef {import('./render/scene.js').Scene} Scene */
 /** @typedef {import('./render/viewPack.js').Picture} Picture */
 
+/** @type {Promise<any[]>} */ let code;
 /** @type {typeof import('./render/viewPack.js')} */ let P;
 /** @type {typeof import('./render/viewOpts.js').VIEW} */ let look;
 /** @type {Scene} */ let scene;
@@ -24,12 +25,26 @@ const sized = (cv, W, H) => {
 
 /** @type {Record<string, (m: any) => unknown>} */
 const DO = {
-  /** @param {{ page: import('./render/standIn.js').PageFacts, cv: HTMLCanvasElement, W: number, H: number, q: Picture }} m */
-  async start(m) {
+  /** the drawing's code and fonts, whether for a race or for one to come @param {{ page: import('./render/standIn.js').PageFacts }} m */
+  open(m) {
     standIn(m.page, (url) => new Promise((r) => { asked.set(url, r); post({ k: 'shrink', url }); }));
-    const [{ Scene }, pk, { VIEW }, { WarmPump }] = await Promise.all([import('./render/scene.js'), import('./render/viewPack.js'), import('./render/viewOpts.js'),
-      import('./ui/warmPump.js'), loadFonts(m.page)]);
+    code = Promise.all([import('./render/scene.js'), import('./render/viewPack.js'), import('./render/viewOpts.js'), import('./ui/warmPump.js'),
+      import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page)]);
+  },
+  /** a race to come: its ground and its pictures begun, as the page does for one it draws itself (ahead.js)
+   * @param {{ course: any, D: number, n: number }} m */
+  async ahead({ course, D, n }) {
+    const [{ preloadChase }, , , , { aheadOf }, { loadLidar }] = await code;
+    if (scene) return;
+    loadLidar(course.id); preloadChase(); aheadOf(course, D, n);
+  },
+  /** @param {{ kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement, W: number, H: number, q: Picture }} m */
+  async start(m) {
+    const [{ Scene }, pk, { VIEW }, { WarmPump }, { stopAhead }] = await code;
     P = pk; look = VIEW;
+    stopAhead();
+    for (const [k, v] of Object.entries(m.kept)) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
     sized(m.cv, m.W, m.H);
     // (it makes the other view's pieces before the gun as the page would: their colors are kept from the palette, and the ground shows it)
     scene = new Scene(m.cv, { hardClip: true });
@@ -39,7 +54,7 @@ const DO = {
     scene.setRace(race);
     const pump = new WarmPump();
     // (looked at now and then as well: what waits on the GPU has no answer to wake it)
-    const go = () => { if (!pump.on(() => scene.warmUp()) || !pump.done) { setTimeout(go, 16); return; } inDepth(); post({ k: 'warm' }); };
+    const go = () => { if (!pump.on(() => scene.warmUp()) || !pump.done) { setTimeout(go, 16); return; } inDepth(); post({ k: 'warm', shape: localStorage.getItem('harrier.shape') }); };
     go();
   },
   /** the bar below the picture, before the first (each picture says it after that: viewPack.js) @param {{ b: number }} m */

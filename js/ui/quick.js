@@ -395,7 +395,7 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }));
+  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players < 2 && !cutsOn(st) }));
 }
 
 /**

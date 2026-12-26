@@ -3,9 +3,10 @@
 // (the side view, several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
 import { letAheadGo } from '../render/ahead.js';
-import { pageFacts, shrunk } from '../render/standIn.js';
+import { keptNow, pageFacts, shrunk } from '../render/standIn.js';
 import { VIEW } from '../render/viewOpts.js';
 import { drawable, pack, pictureOf, roomFor } from '../render/viewPack.js';
+import { store } from '../util.js';
 
 /** @typedef {import('../render/scene.js').Scene} Scene */
 
@@ -14,7 +15,7 @@ const Q = typeof location !== 'undefined' ? location.search : '';
 const ON = (/[?&]film\b/.test(Q) ? /[?&]viewworker=1\b/ : /^(?!.*[?&]viewworker=0\b)/).test(Q) && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && navigator.hardwareConcurrency >= 4
   && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function';
 /** what the drawing asks the settings for */
-const KEPT = ['harrier.gfx', 'harrier.front', 'harrier.camHeight'];
+const KEPT = ['harrier.gfx', 'harrier.front', 'harrier.camHeight', 'harrier.shape'];
 /** the most a picture moves on by (s), however long the last one took */
 const MOST = 0.25;
 /** the most of the race one picture may move on by (s of its own time), as on the page (raceScreen.js paced): without it one drawn late at
@@ -23,9 +24,45 @@ const HOLD = 0.05;
 
 /** @param {Scene} scene @param {boolean} alone one person's own race, on a screen of their own @returns {ViewHand | null} */
 export function viewHand(scene, alone) {
-  if (!ON || !alone || !drawable(scene.race)) return null;
+  if (!ON || !alone || !drawable(scene.race)) { dropAhead(); return null; }
   try { return new ViewHand(scene); } catch (e) { console.warn('view worker unavailable', e); return null; }
 }
+
+/** the worker with a race to come begun on it @type {{ w: Worker, timer: ReturnType<typeof setInterval> } | null} */
+let begun = null;
+/** a page left so long (ms) and no race begun: it goes */
+const LEFT = 5000;
+
+/** a worker, with the drawing's code on its way */
+function open() {
+  const el = document.getElementById('view-worker'), url = new URL(el?.getAttribute('href') ?? 'js/viewWorker.js', document.baseURI);
+  // (what the drawing is asked for in the page's address, asked for there)
+  for (const [k, v] of new URLSearchParams(Q)) url.searchParams.set(k, v);
+  const w = new Worker(url, { type: 'module' });
+  try { w.postMessage({ k: 'open', page: pageFacts(['build-worker', 'sprite-worker'], KEPT) }); } catch (e) { w.terminate(); throw e; }
+  return w;
+}
+const small = (/** @type {Worker} */ w, /** @type {string} */ url) => { void shrunk(url).then((im) => { w.postMessage({ k: 'small', url, im }, im ? [im] : []); }); };
+/**
+ * A race of your own to come: its ground and pictures made there while the page before it is read, not here (ahead.js), where the
+ * race would have no use for them. @param {import('../render/chase.js').Course} course @param {number} D @param {number} n
+ * @param {() => boolean} still whether that page is still up @returns {boolean} false where the page draws, and is to begin on them itself
+ */
+export function viewAhead(course, D, n, still) {
+  if (!ON || course.track || store.get('harrier.viewPick') === 'side') return false;
+  try {
+    const w = begun?.w ?? open();
+    if (begun) clearInterval(begun.timer);
+    let left = 0;
+    begun = { w, timer: setInterval(() => { if (still()) left = 0; else if ((left += 1000) >= LEFT) dropAhead(); }, 1000) };
+    w.onmessage = (e) => { if (e.data.k === 'shrink') small(w, e.data.url); else if (e.data.k === 'err') { console.warn('view not begun early', e.data.err); dropAhead(); } };
+    w.onerror = () => { dropAhead(); };
+    w.postMessage({ k: 'ahead', course, D, n });
+    return true;
+  } catch (e) { console.warn('view not begun early', e); dropAhead(); return false; }
+}
+function takeAhead() { const w = begun?.w; if (begun) clearInterval(begun.timer); begun = null; return w; }
+export function dropAhead() { takeAhead()?.terminate(); }
 
 export class ViewHand {
   /** @param {Scene} scene the page's own, which has the settings, and draws what isn't drawn there */
@@ -40,12 +77,9 @@ export class ViewHand {
     /** the race brought up to the moment, as a picture is about to be sent (raceScreen.js) @type {(() => void) | null} */ this.late = null;
     /** its canvas is on the screen, over the page's own */ this.shown = false;
     /** @type {(() => void) | null} */ this.idle = null;
-    const el = document.getElementById('view-worker'), url = new URL(el?.getAttribute('href') ?? 'js/viewWorker.js', document.baseURI);
-    // (what the drawing is asked for in the page's address, asked for there)
-    for (const [k, v] of new URLSearchParams(Q)) url.searchParams.set(k, v);
     const q = pictureOf(scene.race), room = roomFor(scene.race);
     /** @type {Float64Array<ArrayBuffer> | null} */ this.A = new Float64Array(room);
-    this.w = new Worker(url, { type: 'module' });
+    this.w = takeAhead() ?? open();
     this.w.onmessage = (e) => { this.hear(e.data); };
     this.w.onerror = (e) => { this.fail(e.message); };
     const cv = (this.cv = document.createElement('canvas'));
@@ -53,7 +87,7 @@ export class ViewHand {
     const off = cv.transferControlToOffscreen();
     /** @type {unknown[]} what it was last told */ this.told = [];
     /** @type {number[][] | null} */ this.covers = null;
-    try { this.w.postMessage({ k: 'start', page: pageFacts(['build-worker', 'sprite-worker'], KEPT), cv: off, W: scene.W, H: scene.H, q }, [off]); } catch (e) { this.w.terminate(); throw e; }
+    try { this.w.postMessage({ k: 'start', kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: window.devicePixelRatio || 1, cv: off, W: scene.W, H: scene.H, q }, [off]); } catch (e) { this.w.terminate(); throw e; }
     /** the height of the bar below the picture, as last told while it got ready */ this.bar = -1;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
     scene.cv.after(cv);
@@ -68,12 +102,12 @@ export class ViewHand {
     if (!this.warm && b !== this.bar) { this.bar = b; this.w.postMessage({ k: 'bar', b }); }
     return this.warm;
   }
-  /** @param {{ k: string, A?: Float64Array<ArrayBuffer>, in?: string, err?: string, url?: string }} m */
+  /** @param {{ k: string, A?: Float64Array<ArrayBuffer>, in?: string, err?: string, url?: string, shape?: string | null }} m */
   hear(m) {
     if (this.gone) return;
     if (m.k === 'err') { this.fail(m.err); return; }
-    if (m.k === 'warm') { this.warm = true; return; }
-    if (m.k === 'shrink') { const { url = '' } = m; void shrunk(url).then((im) => { this.w.postMessage({ k: 'small', url, im }, im ? [im] : []); }); return; }
+    if (m.k === 'warm') { this.warm = true; if (m.shape) store.setRaw('harrier.shape', m.shape); return; }
+    if (m.k === 'shrink') { small(this.w, m.url ?? ''); return; }
     this.A = m.A ?? null; this.busy = false; this.n++;
     if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
     if (this.fresh && this.on) { this.late?.(); this.send(); } else this.idle?.();

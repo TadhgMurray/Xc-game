@@ -14,7 +14,8 @@ let gen = 0, now = '';
 /** the page's spare time, or a moment of it where a browser won't say (Safari) @param {(ms: number) => void} f */
 const spare = (f) => {
   if (globalThis.requestIdleCallback) globalThis.requestIdleCallback((d) => f(Math.min(8, d.timeRemaining())));
-  else setTimeout(() => f(4), 40);
+  else if (typeof document !== 'undefined' && document.body) setTimeout(() => f(4), 40);
+  else setTimeout(() => f(12), 0); // (on the view's worker, with nothing to hold up: viewWorker.js)
 };
 
 /**
@@ -48,4 +49,4 @@ export function aheadOf(course, D, n) {
 /** no more of it: a race is starting, or another course was picked (the jobs begun are kept for the race) */
 export function stopAhead() { gen++; now = ''; }
 /** nor any use for what was begun: the race is drawn elsewhere (ui/viewHand.js), and its workers held on to all they made it with */
-export function letAheadGo() { stopAhead(); dropEarly(); dropPlanted(); restWorkers(); }
+export function letAheadGo() { stopAhead(); dropEarly(); dropPlanted(); dropBaked(''); restWorkers(); }

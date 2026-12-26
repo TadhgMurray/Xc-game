@@ -124,12 +124,16 @@ test('the worker draws a race without being asked to, and has nothing to say aga
     await pg.reload();
     await pg.evaluate(`globalThis.setUp = ${setUp}`);
     const r = await pg.evaluate(async () => {
-      const { race, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp({ course: 'shelby' }), { viewHand } = await import(/** @type {any} */ ('/js/ui/viewHand.js'));
+      const { race, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp({ course: 'shelby' }), { viewHand, viewAhead } = await import(/** @type {any} */ ('/js/ui/viewHand.js'));
+      // (begun on before it, as the page it is set up on does: the race takes that very worker)
+      let made = 0; const W = Worker; globalThis.Worker = /** @type {any} */ (class extends W { constructor(/** @type {any} */ u, /** @type {any} */ o) { super(u, o); if (/viewWorker/.test(String(u))) made++; } });
+      const early = viewAhead(race.course, race.D, race.runners.length, () => true);
+      for (let i = 0; i < 200; i++) await nap();
       const s = new Scene(cv); s.view = 'chase'; s.setRace(race);
       const h = viewHand(s, true);
       for (let i = 0; i < 9000 && h && !h.gone && h.n < 12; i++) { if (h.ready()) { race.step(1 / 60); h.draw(1 / 60); } await nap(); }
-      return { made: !!h, gone: h?.gone, n: h?.n, shown: h?.shown };
+      return { early, workers: made, made: !!h, gone: h?.gone, n: h?.n, shown: h?.shown };
     });
-    assert.deepEqual(said, []); assert.ok(r.made && !r.gone && r.shown && r.n >= 12, JSON.stringify(r));
+    assert.deepEqual(said, []); assert.ok(r.early); assert.equal(r.workers, 1); assert.ok(r.made && !r.gone && r.shown && r.n >= 12, JSON.stringify(r));
   });
 });

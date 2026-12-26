@@ -7,8 +7,10 @@ import { warmWorkers } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
 import { courseRating } from '../sim/rating.js';
+import { dropAhead, viewAhead } from './viewHand.js';
 
-/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number }} Coming the race to come, n running */
+/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean }} Coming the race to come,
+ * n running; solo: you alone at the keys, on a screen of your own */
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
 /** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
@@ -19,9 +21,11 @@ const onPage = () => { const page = document.querySelector('.screen.on')?.firstE
 /** @param {{ course: Coming['course'], distance: number, entrants: unknown[] }} o a race all but built @returns {Coming} */
 export const coming = ({ course, distance, entrants }) => ({ course, distance, n: entrants.length });
 /** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o */
-export function aheadRace({ course, distance, n }) {
+export function aheadRace({ course, distance, n, solo }) {
   if (course.track) return;
-  loadLidar(course.id); preloadChase(); warmWorkers();
+  loadLidar(course.id); preloadChase();
+  if (solo && viewAhead(/** @type {any} */ (course), distance, n, onPage())) { stopAhead(); return; } // (made where it'll be drawn)
+  dropAhead(); warmWorkers();
   aheadOf(/** @type {any} */ (course), distance, n);
 }
 /**
@@ -42,10 +46,10 @@ export function aheadSoon(ask, still = onPage()) {
 }
 /**
  * @template C @param {C} c the career, left as it is @param {(copy: C) => { course: { id: string }, distance: number,
- *   entrants: unknown[] }} setup the race it would run now
+ *   entrants: unknown[] }} setup the race it would run now @param {boolean} [solo] you run it yourself, alone
  */
-export function aheadMeet(c, setup) {
-  aheadSoon(() => coming(setup(structuredClone(c))));
+export function aheadMeet(c, setup, solo) {
+  aheadSoon(() => ({ ...coming(setup(structuredClone(c))), solo }));
 }
 /** the race is on: it makes the rest itself */
 export function leaveMeet() { clearTimeout(timer); stopAhead(); }
