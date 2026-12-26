@@ -16,3 +16,10 @@ test('a meet\'s short name is the right meet, and reads in a sentence', async ()
 test('the week after a race doesn\'t say Training twice', () => {
   assert.match(read('ui/career.js'), /if \(!\/\^Training\/\.test\(l\.t\)\) l\.t = `Training: /);
 });
+
+test('the race report says where you were once', async () => {
+  const { yourLine } = await import('../js/ui/results.js');
+  const line = (/** @type {number[]} */ kmPlace, /** @type {number} */ place) => yourLine(/** @type {any} */ ({ course: { track: null } }), /** @type {any} */ ({ time: 1900, place, kmPlace, splits: [], falls: 0 }));
+  assert.doesNotMatch(line([13, 18, 20], 21), /at one point/, 'the first split has said it');
+  assert.match(line([13, 5, 20], 21), /from 13th at 1K.*were 5th at one point/);
+});
