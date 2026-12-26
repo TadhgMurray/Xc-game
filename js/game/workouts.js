@@ -6,6 +6,7 @@ import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 import * as A from './asks.js';
+import { weekTemp } from './weekWeather.js';
 
 /** @typedef {import('./training.js').Tier} Tier */
 /** @typedef {import('./training.js').Attr} Attr */
@@ -439,6 +440,10 @@ export const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1
 const sessName = (s) => lc(SESSIONS[s].label);
 /** with its article, if it takes one: "a tempo run", "hill repeats" @param {SessionKey} s */
 const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : /^[aeiou]/i.test(SESSIONS[s].label) ? 'an ' : 'a '}${sessName(s)}`;
+/** a week over this, °C, is a hot one: the race's own forecast, or at home */
+export const HOT = 24;
+/** the first weeks of cross country @param {WCareer} c */
+const early = (c) => c.part !== 'track' && (c.sched[c.wi]?.week ?? 9) <= 3;
 /** this week's race is a trip: not a home meet or a high school's own league @param {WCareer} c */
 const farAway = (c) => { const e = c.sched.at(c.wi); return e?.type === 'meet' && !e.meet.local && e.meet.key !== 'dual' && !(c.tier === 'hs' && e.meet.key === 'conf'); };
 /** @param {Ath} a */
@@ -593,7 +598,7 @@ export const DECISIONS = {
     },
   },
   heat: {
-    when: (c) => c.part !== 'track' && (c.sched[c.wi]?.week ?? 9) <= 3, p: 0.11,
+    when: (c) => early(c) && (weekTemp(/** @type {import('./career.js').Career} */ (/** @type {unknown} */ (c))) ?? 0) > HOT, p: 0.11,
     text: () => 'It\'s going to be hot all week. You can run at 5:30 in the morning, or in the afternoon heat.',
     opts: { early: { label: 'Run at 5:30', sub: 'Cooler and easier, and early to bed' }, hot: { label: 'Run in the heat', sub: 'It builds endurance, and takes more out of you' } },
     def: 'early',
@@ -631,6 +636,21 @@ function partnerOf(c) {
 }
 /** (a save can hold a question the game no longer asks) @param {WeekEvent} ev */
 const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
+/**
+ * In the heat's place, in a week that isn't hot: a question that comes in any season and fits the week, by how often each is asked.
+ * @param {WCareer} c @param {Week} wk @param {RNG} rng @param {(id: DecisionId) => boolean} had @returns {{ id?: DecisionId, who?: string }}
+ */
+function instead(c, wk, rng, had) {
+  const fits = /** @type {const} */ (['heavy', 'mate', 'late', 'kids', 'town']).flatMap((id) => {
+    /** @type {Decision} */ const D = DECISIONS[id];
+    if (had(id) || !D.when(c, wk)) return [];
+    const who = D.who?.(c);
+    return D.who && !who ? [] : [{ id, who, p: D.p }];
+  });
+  let x = rng.next() * fits.reduce((t, f) => t + f.p, 0);
+  const got = fits.find((f) => (x -= f.p) <= 0);
+  return got ? { id: got.id, ...(got.who ? { who: got.who } : {}) } : {};
+}
 /** @param {WCareer} c @param {Week} wk */
 export function weekDecision(c, wk) {
   const w = ensureWk(c), key = `${keyOf(c)}:${c.wi}`;
@@ -639,13 +659,16 @@ export function weekDecision(c, wk) {
   const recent = Array.isArray(w.recent) ? w.recent : [];
   /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
+  let cool = false; // the heat was drawn for a week that isn't hot
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
       if (!rng.chance(D.p) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
       if (ok && D.who && !(ev.who = D.who(c))) ok = false;
       if (ok) { ev.id = id; break; }
+      if (id === 'heat' && early(c)) cool = true;
     }
+    if (cool && !ev.id) Object.assign(ev, instead(c, wk, rng, (id) => recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST));
   }
   if (ev.id) asked.n[ev.id] = (asked.n[ev.id] ?? 0) + 1;
   w.asked = asked; w.ev = ev; w.recent = [...recent, ev.id].slice(-3);
