@@ -38,8 +38,8 @@ test('the page says why, in or out, with the coach\'s list', () => {
   assert.match(line(up), /<td>You<\/td><td>\d+<\/td><td>1st, 4th, 2nd<\/td>/);
   const down = ran(make(5), [8, 8]), five = K.depthChart(make(5)).find((x) => x.me).rank;
   assert.match(line(down), new RegExp(`Your last two races moved you down from #${five}: 8th and 8th on the team`));
-  assert.match(line(make(12)), /re out, #12, and seven go\.<\/p>$/, 'nothing about races before there are any');
-  const tried = ran(make(9), [1, 4, 2]); tried.trial = { s: tried.season, how: 'sim', seven: K.depthChart(make(9)).slice(0, 7).map((x) => x.ath.id) };
+  assert.match(line(make(12)), /re out: #12, and seven run\.<\/p>$/, 'nothing about races before there are any');
+  const tried = make(9), seven = K.depthChart(tried).slice(0, 7).map((x) => x.ath.id); ran(tried, [1, 4, 2]); tried.trial = { s: tried.season, how: 'sim', seven };
   assert.equal(K.squadFor(tried, conf(tried)).runs, false); assert.match(line(tried), /The time trial settled it\.<\/p>$/);
 });
 test('races are kept for the whole team, three each, and a save without them is picked as before', () => {
