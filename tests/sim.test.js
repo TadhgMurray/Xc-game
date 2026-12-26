@@ -312,6 +312,7 @@ await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
 await import('./startTimes.test.js');
+await import('./hours.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');

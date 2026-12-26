@@ -2,6 +2,7 @@
 // Normal races use 7-byte deterministic lockstep frames; late join / drift fallback uses
 // stateless compact binary snapshots (self-contained, zero state, ~6x smaller than JSON).
 
+import { cleanHour } from '../data/hours.js';
 import { clamp } from '../util.js';
 import { wholeReserve } from '../sim/athlete.js';
 import { cleanCuts } from './cutSync.js';
@@ -18,7 +19,7 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
+ *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour, seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
  *   speed?: number, full?: true }} Setup cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
@@ -162,6 +163,8 @@ function cleanChatLog(a) {
 
 /** how fast it goes, where that isn't the usual @param {Msg} s @returns {{ speed?: number, full?: true }} */
 const cleanPace = (s) => { const speed = cleanSpeed(s.speed); return { ...(speed !== DEF_SPEED ? { speed } : {}), ...(s.full === true ? { full: true } : {}) }; };
+/** the time of day picked for it, where one is @param {Msg} s @returns {{ hour?: import('../data/hours.js').Hour }} */
+const hourIn = (s) => { const hour = cleanHour(s.hour); return hour ? { hour } : {}; };
 /** @param {unknown} s @param {Checks} ok @returns {Setup | null} */
 export function cleanSetup(s, ok) {
   if (!isMsg(s)) return null;
@@ -174,7 +177,7 @@ export function cleanSetup(s, ok) {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
     ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
-    ...cleanPace(s),
+    ...hourIn(s), ...cleanPace(s),
   };
 }
 

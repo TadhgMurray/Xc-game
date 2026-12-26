@@ -17,6 +17,7 @@ import {
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
 import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
+import { sideLamps } from './lightOver.js';
 import { sunIn, easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
@@ -63,6 +64,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
   drawWet(sc, ctx, s0, s1);
   if (bits) yield;
+  if (sc.light?.lamps && isXc(sc)) sideLamps(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
   sideGates(sc, ctx, s0, s1, 'back');
   if (bits) yield;
@@ -178,8 +180,9 @@ function stadium(sc, ctx) {
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);
     if (x == null || pr.k !== 'mast') continue;
-    drawMast(ctx, x, base, Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3),
-      mix('#f6f3df', haze, 0.15));
+    const up = Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2));
+    drawMast(ctx, x, base, up, mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
+    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.12 });
   }
   stands(sc, ctx, opp, (k) => kindH({ grand: sh, open: sh, none: tileH * 0.7 }, k));
   // the scoreboard stands on the infield, in front of the far side
@@ -189,6 +192,7 @@ function stadium(sc, ctx) {
     const bw = Math.min(sc.W * 0.13, 150), bhgt = bw * 0.42, y1 = base - Math.min(sh * 0.45, bhgt * 0.8);
     drawBoard(ctx, x - bw / 2, y1 - bhgt, x + bw / 2, y1, base + 4, boardInfo(sc.race), { frame: mix('#3a4048', haze,
       0.2) });
+    sc.shining.board = [x - bw / 2, y1 - bhgt, x + bw / 2, y1];
   }
 }
 

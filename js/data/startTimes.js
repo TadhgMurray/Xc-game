@@ -1,6 +1,6 @@
 // When real meets are run: local start times, each with its source, and how high the sun stands then (degrees, worked
-// out from the place and the date; under 0 it has set, under -6 it is dark). Data only: nothing reads it yet, and it
-// must never change a race, only its light. Searched in December 2026; `note` says what is uncertain.
+// out from the place and the date; under 0 it has set, under -6 it is dark). Read by hours.js:
+// it never changes a race, only its light. Searched in December 2026; `note` says what is uncertain.
 // The exact day is a guess for Desert Twilight, Payton Jordan 2024, Mt. SAC 2017 and Herculis (a few days move the sun by
 // a degree or two); their times are from the source.
 // `dist` 0: every race of the meet. `sex` '': both. Meets not here have no time that was found.
@@ -18,6 +18,11 @@ export const START_TIMES = [
     { dist: 0, sex: '', date: '2025-09-20', t: '20:00', sun: -15 },
   ], from: 'https://cityofirvine.gov/node/9596',
     note: 'Friday 17:00 to 23:00 and Saturday 15:00 to 23:00, the fast races late; 20:00 is chosen from within that' },
+  { name: 'Cool Breeze Invitational', course: 'brookside', races: [
+    { dist: 0, sex: 'W', date: '2018-09-07', t: '21:14', sun: -25 },
+    { dist: 0, sex: 'M', date: '2018-09-07', t: '21:34', sun: -29 },
+  ], from: 'https://ca.milesplit.com/articles/246921/national-power-claremont-tops-field-opening-at-cool-breeze',
+    note: 'the seeded races, under portable floodlights; the first varsity races are earlier, about 20:34' },
   { name: 'Augustana Twilight', course: 'yankton', races: [
     { dist: 0, sex: 'M', date: '2026-09-04', t: '21:15', sun: -14 },
     { dist: 0, sex: 'W', date: '2026-09-04', t: '21:45', sun: -19 },
@@ -39,6 +44,57 @@ export const START_TIMES = [
     { dist: 0, sex: 'W', date: '2023-02-18', t: '17:30', sun: 29 },
     { dist: 0, sex: 'M', date: '2023-02-18', t: '18:30', sun: 16 },
   ], from: 'https://www.watchathletics.com/page/3626/world-athletics-cross-country-championships-2023-event-schedule' },
+  { name: 'Van Cortlandt Invitational', course: 'vcp', races: [
+    { dist: 0, sex: 'M', date: '2016-10-08', t: '12:51', sun: 43 },
+    { dist: 0, sex: 'W', date: '2016-10-08', t: '14:58', sun: 34 },
+  ], from: 'https://ny.milesplit.com/articles/192832/manhattan-live-updates-and-results',
+    note: 'the Manhattan Invitational: the first varsity races; the day begins at 9:05' },
+  { name: 'Louisville Classic', course: 'tomsawyer', races: [
+    { dist: 0, sex: 'M', date: '2025-10-04', t: '13:00', sun: 46 },
+    { dist: 0, sex: 'W', date: '2025-10-04', t: '13:30', sun: 47 },
+  ], from: 'https://ky.milesplit.com/meets/691863-louisville-xc-classic-2025/info',
+    note: 'the high school varsity; the colleges run first, from 9:00' },
+  { name: 'Mt. SAC Invitational', course: 'mtsac', races: [
+    { dist: 0, sex: 'M', date: '2025-10-25', t: '09:35', sun: 27 },
+    { dist: 0, sex: 'W', date: '2025-10-25', t: '10:03', sun: 31 },
+  ], from: 'https://runmtsac.com/wp-content/uploads/2025/10/ScheduleHS.pdf',
+    note: 'the team sweepstakes of the bigger schools' },
+  { name: 'Panorama Farms Invitational', course: 'panorama', races: [
+    { dist: 0, sex: 'M', date: '2024-10-12', t: '11:30', sun: 40 },
+    { dist: 0, sex: 'W', date: '2024-10-12', t: '10:45', sun: 34 },
+  ], from: 'https://va.milesplit.com/meets/596820-albemarle-invitational-2024/info',
+    note: 'the high school meet held there, the Albemarle Invitational' },
+  { name: 'Terre Haute Invitational', course: 'lavern', races: [
+    { dist: 0, sex: 'M', date: '2024-10-05', t: '21:00', sun: -19 },
+    { dist: 0, sex: 'W', date: '2024-10-05', t: '21:30', sun: -25 },
+  ], from: 'https://in.milesplit.com/meets/709341-nike-xc-town-twilight-invitational-2025/info',
+    note: 'the Nike XC Town Twilight, under lights' },
+  { name: 'Foot Locker Nationals', course: 'balboa', races: [
+    { dist: 0, sex: 'M', date: '2023-12-09', t: '10:00', sun: 29 },
+    { dist: 0, sex: 'W', date: '2023-12-09', t: '09:15', sun: 24 },
+  ], from: 'https://world-track.org/2023/12/how-to-watch-the-2023-foot-locker-cross-country-championships/' },
+  { name: 'Cinque Mulini', course: 'cinque', races: [
+    { dist: 0, sex: 'M', date: '2025-11-23', t: '12:30', sun: 24 },
+    { dist: 0, sex: 'W', date: '2025-11-23', t: '11:50', sun: 24 },
+  ], from: 'https://cinquemulini.org/wp-content/uploads/sites/78/2025/11/93ma-Cinque-Mulini-Comunicato-stampa-22-novembre-2025.docx' },
+  { name: 'Cross de Elgoibar', course: 'elgoibar', races: [
+    { dist: 0, sex: 'M', date: '2022-01-09', t: '13:15', sun: 25 },
+    { dist: 0, sex: 'W', date: '2022-01-09', t: '12:30', sun: 24 },
+  ], from: 'https://carrerasdemontana.com/2022/01/07/cross-elgoibar-2022-el-world-cross-country-tour-a-euskadi/amp/' },
+  { name: 'Cross de Atapuerca', course: 'atapuerca', races: [
+    { dist: 0, sex: 'M', date: '2025-11-23', t: '13:20', sun: 27 },
+    { dist: 0, sex: 'W', date: '2025-11-23', t: '12:45', sun: 27 },
+  ], from: 'https://atletismorfea.es/sites/default/files/2025-11/Normas%20reguladoras%20-%20Cross%202025%20-%20Clubes.pdf',
+    note: 'the Spanish club championships run there with it' },
+  { name: 'Parliament Hill National', course: 'parliament', races: [
+    { dist: 0, sex: 'M', date: '2018-02-24', t: '15:00', sun: 19 },
+    { dist: 0, sex: 'W', date: '2018-02-24', t: '14:20', sun: 23 },
+  ], from: 'https://englishcrosscountry.co.uk/news/timetable-changed-for-the-nationals-and-relays/' },
+  { name: 'National trials', course: '', races: [
+    { dist: 0, sex: 'M', date: '2025-12-06', t: '12:55', sun: 21 },
+    { dist: 0, sex: 'W', date: '2025-12-06', t: '13:50', sun: 18 },
+  ], from: 'https://usatf.org/events/2025/2025-26-usatf-cross-country-championships',
+    note: 'the USATF championships, in Portland' },
   { name: 'Payton Jordan Invitational', course: 'stanford', races: [
     { dist: 0, sex: '', date: '2018-05-03', t: '20:57', sun: -11 },
     { dist: 10000, sex: 'M', date: '2024-05-01', t: '22:00', sun: -22 },
@@ -115,9 +171,14 @@ export const START_TIMES = [
 // between them, picked by the meet and the seed, so it is always the same one.
 /** @type {Record<string, {days:string, from:string, to:string}>} */
 export const USUAL_TIMES = {
-  hsXc: { days: 'Saturday', from: '08:00', to: '09:00' },
-  collegeXc: { days: 'Friday or Saturday', from: '09:30', to: '11:00' },
+  hsXc: { days: 'Saturday', from: '08:00', to: '10:30' }, // (the first race from 8 to 9, the varsity's up to an hour and a half later)
+  // (these four from the schedules of some thirty meets of 2020 to 2026: a high school state or section meet from 8:15 to 10:40, a college
+  // invitational from 8:15 to 11:50, an NCAA regional from 8:30 to noon)
+  hsChamp: { days: 'Saturday', from: '08:30', to: '11:00' },
+  collegeXc: { days: 'Friday or Saturday', from: '08:30', to: '11:00' },
+  regionalXc: { days: 'Friday', from: '08:30', to: '12:00' },
   champXc: { days: 'Saturday', from: '10:00', to: '12:00' },
   smallTrack: { days: 'any', from: '16:00', to: '18:00' },
-  nightTrack: { days: 'Friday', from: '19:00', to: '21:30' }, // college twilight meets and Friday track meets
+  eveningTrack: { days: 'Friday', from: '17:30', to: '19:50' }, // a high school league's or section's finals
+  nightTrack: { days: 'Friday', from: '19:00', to: '21:30' }, // twilight and Friday meets, big invitationals and finals
 };
