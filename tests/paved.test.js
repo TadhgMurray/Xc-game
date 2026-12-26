@@ -88,10 +88,21 @@ const PLACES = [
   ['Great Park, the promenade', 'wood', [[100, -561], [500, -564], [800, -569.5], [1100, -568], [1284, -650]]],
   ['Great Park, the walk by the stadium', 'wood', [[944, -566], [969, -487], [958, -318]]],
   ['Great Park, the walk south', 'wood', [[939, -600], [942, -900]]],
+  ['Deerfield, the street', 'deerfield', [[507, -257.5], [507.3, -249.4]], [true, true]],
+  ['Deerfield, the park road', 'deerfield', [[551.9, -396.9], [560.9, -405]], [true, true]],
+  ['Deerfield, the drive', 'deerfield', [[542.6, -448.8], [519, -477], [495.2, -511.3]], [true, true]],
+  ['Rancocas Valley, the entrance road', 'rvxc', [[521.8, -710.1], [513.2, -751.1]], [true, true]],
+  ['Rancocas Valley, the lane by the stadium', 'rvxc', [[605.3, -334.3], [580.2, -329.4]], [true, true]],
+  ['Rancocas Valley, the lane to the highway', 'rvxc', [[835.7, -212.3], [837.8, -197.1]], [true, true]],
   ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
   ['Harlow Platts, the north lot', 'harlow', [[176.5, -292.6], [164.6, -307.6], [152.6, -322.8]]],
   ['Harlow Platts, the south lot', 'harlow', [[95.7, -395.0], [84.6, -409.6], [73.5, -424.4]]],
   ['Harlow Platts, the traffic circle', 'harlow', [[568.9, -282.4], [561.9, -300.8], [580.3, -307.8], [587.3, -289.4], [568.9, -282.4]], [true, true]],
+  ['Spa Thermal Park, the drive', 'spa', [[382.6, -475], [375.9, -458.6], [368.3, -442.1], [363.7, -431.8], [362.3, -428.2]], [true, false]],
+  ['Spa Thermal Park, the parking lot', 'spa', [[356.3, -418.4], [352.2, -409.2], [351.0, -394.8], [351.2, -382.4], [352.7, -373.7], [356.8, -367.5], [363.0, -364.4], [369.2, -367.0], [373.0, -374.2], [373.3, -384.5], [373.0, -396.8], [371.5, -408.2], [367.6, -417.4]]],
+  ['Spa Thermal Park, the road below it', 'spa', [[421.3, -584.3], [423.8, -594.4], [426, -606.3]], [true, true]],
+  ['Massey, Albany Drive', 'massey', [[217, -233.9], [224, -235.7], [231, -237.5]], [true, true]],
+  ['Massey, the farm lane', 'massey', [[222.4, -219.8], [220.6, -227], [220.9, -234.9]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;

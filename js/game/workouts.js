@@ -1,7 +1,7 @@
 // Training weeks built from real sessions, the workouts they produce, and the season plan.
 
 import { clamp, RNG, fmtTime, ordinal } from '../util.js';
-import { eventName } from '../data/courses.js';
+import { eventIn, eventName } from '../data/courses.js';
 import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
@@ -283,7 +283,7 @@ export function workoutLine(r) {
 /** @param {Workout | null | undefined} r @param {Ath} ath @param {number | null} [event] */
 export function shapeLine(r, ath, event) {
   if (!r?.shape) return '';
-  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for the ${eventName(event)}` : '';
+  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for the ${eventIn(event)}` : '';
   return `${fmtTime(r.shape, 0)} 5K shape${at}.`;
 }
 

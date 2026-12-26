@@ -151,6 +151,10 @@ const NORMALS = {
   gcsu: [7.5, 27.7], // Milledgeville, GA (USC00095874)
   bourbon: [0, 24.4], // Cynthiana, KY (USC00151998)
   belfast: [-6.8, 19.3], // Belfast, ME (USC00170480)
+  ungxc: [5.8, 26], // Gainesville, GA (USW00053838)
+  deerfield: [-2.1, 23.1], // Woonsocket, RI (USC00379423)
+  rvxc: [-0.7, 24.2], // Mount Holly, NJ (USC00286964)
+  silvercreek: [-1.8, 23.6], // Akron, OH (USW00014813)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };

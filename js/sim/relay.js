@@ -184,12 +184,12 @@ export function specialize(ath, dist, rng) {
 const LEG_ORDER = [1, 3, 2, 0];
 /**
  * @param {RNG} rng
- * @param {{ divKey: DivKey, relay: string, nTeams: number, level: number, include?: Included[] }} o
+ * @param {{ divKey: DivKey, relay: string, nTeams: number, level: number, pool?: Partial<import('../game/fields.js').FieldOpts>, include?: Included[] }} o
  */
-export function relayField(rng, { divKey, relay, nTeams, level, include = [] }) {
+export function relayField(rng, { divKey, relay, nTeams, level, pool = {}, include = [] }) {
   const R = RELAYS[relay];
   const avoid = /** @type {never[]} */ (include.flatMap((inc) => inc.legs));
-  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, region: undefined, avoid, stars: false });
+  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, region: undefined, avoid, stars: false, ...pool });
   /** @type {Record<string, Athlete[]>} */
   const byTeam = {};
   for (const e of f.entrants) {

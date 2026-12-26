@@ -3,7 +3,7 @@
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
 import { store, fmtTime, ordinal } from '../util.js';
-import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance,
+import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
@@ -314,6 +314,21 @@ const REAL_ROWS = [
   ['bourbon', 'hsG', 5000, 1027.6, 'Ciara O\'Shea (Madison Central)', 'Kentucky Class 3A champion, 2022'],
   ['belfast', 'hsB', 5000, 903.74, 'Colby Flynn (Bishop Hendricken)', 'New England champion, 2026'],
   ['belfast', 'hsG', 5000, 1002.1, 'Madeleine Lane (Hopkinton)', 'New England champion, 2026'],
+  ['barge', 'hsB', 6000, 1148, 'Caleb Wagener', 'NZ Secondary Schools champion, 2025'],
+  ['barge', 'hsG', 4000, 874, 'Siena Mackley', 'NZ Secondary Schools champion, 2025'],
+  ['hagley', 'proM', 10000, 1877, 'Connor Melton', 'NZ champion, 2025'],
+  ['hagley', 'proW', 10000, 2139, 'Hannah Gapes', 'NZ champion, 2025'],
+  ['spa', 'proM', 9000, 1694.2, 'Ronan Lee', 'North Island champion, 2026'],
+  ['massey', 'hsB', 6000, 1142, 'Daniel Prescott (St Thomas of Canterbury)', 'NZ Secondary Schools champion, 2023'],
+  ['massey', 'hsG', 4000, 851, "Catherine Lund (Otago Girls' High School)", 'NZ Secondary Schools champion, 2023'],
+  ['ungxc', 'colM', 8000, 1491.6, 'Avery Jaynes (Augusta)', 'Peach Belt champion, 2024'],
+  ['ungxc', 'colW', 5000, 1042.5, 'Taylor Stone (Flagler)', 'Peach Belt champion, 2024'],
+  ['deerfield', 'hsB', 5000, 960.21, 'Shepherd Butler (Bishop Hendricken)', 'RITCA Injury Fund Carnival, 2026'],
+  ['deerfield', 'hsG', 5000, 1126.12, 'Carly Gill (Barrington)', 'RITCA Injury Fund Carnival, 2026'],
+  ['rvxc', 'hsB', 5000, 985.99, 'Patrick Ditmars (Cherokee)', 'Burlington County Open, 2021'],
+  ['rvxc', 'hsG', 5000, 1117.07, 'Nicole Clifford (Cherokee)', 'Burlington County Open, 2021'],
+  ['silvercreek', 'colM', 10000, 1752.7, 'William Zegarski (Butler)', 'NCAA Great Lakes Regional champion, 2024'],
+  ['silvercreek', 'colW', 6000, 1169.7, 'Mercy Kinyanjui (Toledo)', 'NCAA Great Lakes Regional champion, 2024'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
@@ -529,7 +544,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   }
   if (W.time < prev.t - 0.005) {
     const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${prev.n}'s mark.` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
     out.record = true;
   }
   const P = race.player;
@@ -544,7 +559,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
  * The all-time list by rating, across courses and tracks.
  * @param {Rec} x
  */
-function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
+function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
   if (!rr) return;
   const before = book.rated[div]?.at(0);
   for (const y of res.slice(0, TOP_RATED)) {
@@ -555,10 +570,12 @@ function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, 
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${before.n}'s ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
   }
 }
 
+/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
+const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
@@ -567,7 +584,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${pm.n}'s ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm)} ${fm(pm.t)}.` });
   out.meetRecord = true;
 }
 
@@ -586,7 +603,7 @@ function personalBest(x, P) {
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
   const pp = o.rows[pk];
-  const thing = trk ? `the ${eventName(D)}` : `${where} (${distText(D, trk)})`;
+  const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
     out.pb = true;
