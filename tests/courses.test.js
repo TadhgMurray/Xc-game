@@ -12,6 +12,7 @@ const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { REAL_RECORDS } = await import('../js/game/records.js');
 const { seasonSchedule, collegeCareerSchedule, REGIONS, ncaaCourse } = await import('../js/game/schedule.js');
 const { routed } = await import('../js/sim/route.js');
+const { ROUTES } = await import('../js/data/routes.js');
 const { PROGRAMS } = await import('../js/game/programs.js');
 
 test('course data: sections, heights, map, landmarks, theme and source are complete', () => {
@@ -1217,6 +1218,15 @@ test('Hayward High School: distances, source, laps and times', () => {
   assert.equal(c.s.filter((s) => s[2].startsWith('The Blacktop')).length, 2, 'twice over the blacktop');
   assert.ok(Math.abs(champWinner('haywardhs', 'hsB', null, 58) / 914.7 - 1) < 0.03, 'boys (15:14.7 in 2025)');
   assert.ok(Math.abs(champWinner('haywardhs', 'hsG', null, 58) / 1038.8 - 1) < 0.03, 'girls (17:18.8 in 2025)');
+});
+
+test('Newhall Park: distances, source, both real routes and times', () => {
+  const c = courseById('newhall');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.deepEqual(Object.keys(ROUTES.newhall.races), ['3219', '4828'], '2 miles and 3 miles');
+  assert.ok(Math.abs(champWinner('newhall', 'hsB', null, 62) / 895.7 - 1) < 0.03, 'boys (14:55.7 in 2026)');
+  assert.ok(Math.abs(champWinner('newhall', 'hsG', null, 62) / 1033.7 - 1) < 0.03, 'girls (17:13.7 in 2026)');
 });
 
 test('Highland Park: distances, source and times', () => {
