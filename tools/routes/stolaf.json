@@ -1,0 +1,6 @@
+{"id":"stolaf","lap":8121,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Turn for the Line":{"terrain":"grass","width":12,"from":5805,"to":8106,"length":141,"map":[[43.45,34.06],[44.7,33.31],[45.51,33.06],[46.01,33.1],[46.44,33.38],[46.77,33.76],[46.92,34.25],[47.03,35.35],[46.81,36.61],[46.4,38.43],[46.01,40.27],[45.83,41.79]],"elev":[[0,301.5],[20,302.4],[40,303.8],[60,304.1],[80,304.2],[100,304.1],[120,304.0],[140,304.0],[141,304.0]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",121,8121]],"length":8000,"source":"2026 NCAA Division III regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",121,5805],["Turn for the Line"],["lap",8106,8121]],"length":5839,"source":"2026 NCAA Division III regional manual course maps"}}}

@@ -1,0 +1,6 @@
+{"id":"unm","lap":10191,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Across at the Top":{"terrain":"grass","width":7,"from":5042,"to":5621,"length":47,"map":[[80.18,26.61],[79.94,27.74],[79.42,28.56],[78.52,28.87],[77.71,28.36],[76.89,27.13],[76.14,25.67],[75.84,25.28]],"elev":[[0,1567.1],[20,1567.4],[40,1567.0],[47,1566.9]]}},
+"races":{
+"10000":{"who":"college men","official":10000.0,"run":[["lap",191,10191]],"length":10000,"source":"2026 NCAA Division I Mountain regional manual course maps: women once around with the long east fairway, once without it, then the finish"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",191,5042],["Across at the Top"],["lap",5621,6520],["lap",9873,10191]],"length":6115,"source":"2026 NCAA Division I Mountain regional manual course maps: women once around with the long east fairway, once without it, then the finish"}}}

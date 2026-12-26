@@ -1,0 +1,6 @@
+{"id":"angelmounds","lap":10100,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"The Women's Turn":{"terrain":"grass","width":8,"from":6663,"to":6856,"length":307,"map":[[14.26,38.56],[16.08,38.06],[18.56,37.23],[20.25,36.36],[21.52,36.07],[24.71,35.79],[27.9,35.54],[29.93,35.36],[31.58,34.79],[34.55,33.59],[36.99,32.3],[37.82,32.05],[38.66,32.25],[39.15,32.94],[39.17,33.81],[38.57,35.9],[37.45,38.9],[36.34,41.91],[35.73,44.6],[35.82,45.45],[36.3,46.18],[36.9,46.8],[37.74,47.03],[40.2,47.28]],"elev":[[0,114.8],[20,114.6],[40,114.7],[60,114.7],[80,114.8],[100,114.8],[120,114.9],[140,115.0],[160,115.1],[180,115.4],[200,115.4],[220,115.5],[240,115.6],[260,115.4],[280,115.4],[300,116.0],[307,116.1]]}},
+"races":{
+"10000":{"who":"college men (2K, 3K, 2K, 3K)","official":10000.0,"run":[["lap",100,10100]],"length":10000,"source":"2025 NCAA Division I regional manual course map: men 2K, 3K, 2K, 3K; women the 3K loop twice"},
+"6000":{"who":"college women (3K, 3K)","official":6000.0,"run":[["lap",100,1750],["lap",6013,6663],["The Women's Turn"],["lap",6856,9587],["The Women's Turn"],["lap",9780,10100]],"length":5965,"source":"2025 NCAA Division I regional manual course map: men 2K, 3K, 2K, 3K; women the 3K loop twice"}}}

@@ -1,0 +1,6 @@
+{"id":"arcade","lap":10131,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Short Turn":{"terrain":"grass","width":10,"from":3035,"to":3768,"length":188,"map":[[36.68,55.75],[36.14,56.52],[35.71,57.24],[35.16,57.74],[34.46,58.19],[33.18,59.11],[31.87,60.62],[31.45,61.57],[31.25,62.6],[31.39,63.53],[31.78,64.62],[32.43,65.44],[33.21,66.14],[34.18,66.54],[35.2,66.79],[36.14,66.7],[38.41,66.23],[39.54,65.98]],"elev":[[0,16.4],[20,16.6],[40,17.4],[60,17.6],[80,17.4],[100,18.3],[120,18.8],[140,19.0],[160,18.8],[180,18.0],[188,17.7]]}},
+"races":{
+"10000":{"who":"college men (3 laps)","official":10000.0,"run":[["lap",131,10131]],"length":10000,"source":"2026 NCAA Division I West regional, 6K and 10K course maps, Arcade Creek (Sacramento State)"},
+"6000":{"who":"college women (2 laps, with the short turn)","official":6000.0,"run":[["lap",131,3035],["Short Turn"],["lap",3768,6300],["lap",9664,10131]],"length":6092,"source":"2026 NCAA Division I West regional, 6K and 10K course maps, Arcade Creek (Sacramento State)"}}}

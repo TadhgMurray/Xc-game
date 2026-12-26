@@ -1,0 +1,6 @@
+{"id":"wartburg","lap":8112,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",112,8112]],"length":8000,"source":"2023 NCAA Division III regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",112,5790],["lap",7779,8112]],"length":6017,"source":"2023 NCAA Division III regional manual course maps"}}}

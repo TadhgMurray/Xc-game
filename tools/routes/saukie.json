@@ -1,0 +1,6 @@
+{"id":"saukie","lap":8084,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Turn on the First Fairway":{"terrain":"grass","width":9,"from":2500,"to":3580,"length":133,"map":[[54.31,2.19],[57.04,2.42],[59.77,2.64],[62.5,2.86],[63.86,3.02],[64.53,3.34],[65.01,3.91],[65.19,4.63],[64.99,5.33],[64.47,5.86],[62.64,6.93],[61.62,7.38]],"elev":[[0,208.6],[20,208.1],[40,207.5],[60,207.9],[80,208.0],[100,208.0],[120,207.9],[133,208.0]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",84,8084]],"length":8000,"source":"2026 NCAA Division III regional manual course maps (women 2 x 3K)"},
+"6000":{"who":"college women (2 laps of 3K)","official":6000.0,"run":[["lap",84,2500],["Turn on the First Fairway"],["lap",3580,6461],["Turn on the First Fairway"],["lap",7539,8084]],"length":6109,"source":"2026 NCAA Division III regional manual course maps (women 2 x 3K)"}}}

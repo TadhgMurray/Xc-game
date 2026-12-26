@@ -1,0 +1,7 @@
+{"id":"lockhaven","lap":8264,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Over the Farm Road":{"terrain":"grass","width":8,"from":2005,"to":5605,"length":68,"map":[[26.92,76.57],[28.48,78.28],[29.95,80.06],[31.38,81.87],[31.52,82.03]],"elev":[[0,170.7],[20,170.7],[40,170.7],[60,170.8],[68,170.8]]},
+"Inside the Pines":{"terrain":"grass","width":8,"from":5845,"to":8061,"length":226,"map":[[51.77,96.36],[52.36,95.12],[52.93,93.87],[53.31,93.24],[54.54,91.26],[55.76,89.27],[56.98,87.3],[58.26,85.35],[59.59,83.44],[61.11,81.68],[62.63,79.92],[64.1,78.11],[65.19,76.69]],"elev":[[0,171.2],[20,171.2],[40,171.1],[60,170.9],[80,170.9],[100,170.8],[120,170.5],[140,170.3],[160,170.4],[180,170.6],[200,170.7],[220,170.6],[226,170.6]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",264,8264]],"length":8000,"source":"2026 NCAA Division III regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",264,2005],["Over the Farm Road"],["lap",5605,6675],["lap",2560,2425,"back"],["lap",6970,7305],["lap",2090,1980,"back"],["lap",3723,5845],["Inside the Pines"],["lap",8061,8264]],"length":6011,"source":"2026 NCAA Division III regional manual course maps"}}}
