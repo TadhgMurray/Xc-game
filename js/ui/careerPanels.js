@@ -4,7 +4,7 @@
 import { esc, clamp, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { meetDistance, eventIn, xcDist, courseFor } from '../data/courses.js';
-import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, worstNiggle, injuryFor, injuryName, injuryChances } from '../game/training.js';
+import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName, injuryChances } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
@@ -104,7 +104,7 @@ export function formGuide(c, e, raceWeek) {
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
     <div class="fb-txt">${raceBit ? `<p>${raceBit}</p>` : ''}
-      ${c.lastRaceForm ? `<p class="muted">${sgn(c.lastRaceForm.f)} at the ${esc(c.lastRaceForm.meet)}.</p>` : ''}${formTip(pf)}
+      ${c.lastRaceForm ? `<p class="muted">It was ${sgn(c.lastRaceForm.f)} at the ${esc(c.lastRaceForm.meet)}.</p>` : ''}${formTip(pf)}
     </div></div>`;
 }
 
@@ -298,7 +298,7 @@ export function niggleCard(c) {
   const ch = /** @type {Partial<Record<string, number>>} */ (injuryChances(a, { start: b.load, mode: 'train' }))[s] ?? 0;
   const raceSec = K.formSeconds(0.003 * Math.max(1, L - 1), Number(nextDist(c)), c.sex, c.tier);
   return `<div class="formbox bad" id="niggle"><div class="fb-num"><span class="label">Niggle</span><b class="num">${L}/5</b><span class="tag red">${esc(cap(NIGGLE_WORD[L]))}</span></div><div class="fb-txt">
-    <p><b>${esc(cap(nm))} is ${esc(NIGGLE_WORD[L])}, ${L} of 5.</b> ${why.length ? `From ${esc(why.join(' and '))}. ` : ''}It could turn into ${esc(injuryName(injuryFor(s) ?? ''))} and put you out for ${I.min}–${I.max} weeks.</p>
+    <p><b>${esc(cap(nm))} is ${esc(NIGGLE_WORD[L])}, ${L} of 5.</b> ${why.length ? `From ${esc(becauseOf(why))}. ` : ''}It could turn into ${esc(injuryName(injuryFor(s) ?? ''))} and put you out for ${I.min}–${I.max} weeks.</p>
     <div class="plan-grid">
       <button class="plan" data-niggle="rest"><b>Rest it</b><span>About ${wks(K.settleWeeks(c, 'rest', s))} with no racing. The quickest fix.</span></button>
       <button class="plan" data-niggle="cross"><b>Cross-train</b><span>About ${wks(K.settleWeeks(c, 'cross', s))}, and you can race.</span></button>
@@ -349,7 +349,7 @@ export function bodyPanel(c) {
   const m = /** @type {{ mul: number }} */ (K.bodyMods(c)), prog = K.program(c), inj = a.injury > 0 ? b.inj : null;
   const rows = sites.map((s) => {
     const L = niggleLevel(b.load[s]), why = topCauses(a, s, 2).map((k) => CAUSE[k]);
-    return `<div class="niggle-row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center"><b style="font-size:15px">${esc(cap(siteName(a, s)))}</b><span class="meter"><span class="bar ${L >= 3 ? 'warn' : ''}" style="display:block"><i style="width:${clamp(b.load[s] / 5, 0, 1) * 100}%"></i></span></span><b class="num" style="font:700 17px var(--cond);white-space:nowrap">${L} of 5</b></div><small class="muted" style="display:block;font-size:13px;margin-top:2px">${esc(cap(NIGGLE_WORD[L]))}${why.length ? `, from ${esc(why.join(' and '))}` : ''}${siteMode(b, s)}</small></div>`;
+    return `<div class="niggle-row" style="padding:7px 0;border-bottom:1px solid var(--line)"><div style="display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center"><b style="font-size:15px">${esc(cap(siteName(a, s)))}</b><span class="meter"><span class="bar ${L >= 3 ? 'warn' : ''}" style="display:block"><i style="width:${clamp(b.load[s] / 5, 0, 1) * 100}%"></i></span></span><b class="num" style="font:700 17px var(--cond);white-space:nowrap">${L} of 5</b></div><small class="muted" style="display:block;font-size:13px;margin-top:2px">${esc(cap(NIGGLE_WORD[L]))}${why.length ? `, from ${esc(becauseOf(why))}` : ''}${siteMode(b, s)}</small></div>`;
   }).join('');
   const season = bodyHist(c, { s: c.season, part: c.part }).filter((h) => h.kind === 'injury');
   const modNote = prog && (m.mul < 0.95 || m.mul > 1.05) ? `<p class="muted" style="font-size:13px;margin:8px 0 0">Niggles build ${m.mul < 0.95 ? 'slower' : 'faster'} here.</p>` : '';
@@ -383,7 +383,7 @@ function injuryLi(h, career) {
   return `<li><span class="wk">${career ? `S${h.s}` : `W${h.w}`}</span><span class="t"><b>${esc(INJ[h.type]?.label ?? 'Injury')}</b>${h.site ? ` (${esc(where(h))})` : ''}${h.re ? ', again' : ''}<small>${cause}${out}${ctx}</small></span><span class="rs"><span class="tag red">${h.out ?? h.weeks} wk</span></span></li>`;
 }
 /** @param {BodyEvent} h */
-const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(h.why.join(' and '))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
+const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
 /** @param {Career} c @param {BodyEvent[]} list @param {string} title @param {{ career?: boolean }} [o] */
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
   if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">Healthy all season.</p>');
