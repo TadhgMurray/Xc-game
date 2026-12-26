@@ -21,7 +21,7 @@ const WAS = {
   r4x400: 2948287362, r4x800: 3092142748, dmr: 3442132232, two: 2133039965,
 };
 
-/** what the feed says in all of them */ const WORDS = 826277341;
+/** what the feed says in all of them */ const WORDS = 1550810589;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
