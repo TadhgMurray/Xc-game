@@ -39,7 +39,7 @@ test('nobody held: everyone where they are', () => {
   st.hold(null, a);
   assert.deepEqual([...st.place({}, 10.4, 20.7)], [10.4, 20.7]);
   st.add(10, 20, 100);
-  assert.equal(st.boxes.length, 0);
+  assert.equal(st.n, 0);
 });
 
 test('the rectangles put on again cover everyone, never overlap, and take whole art pixels to whole screen pixels', () => {
@@ -49,7 +49,7 @@ test('the rectangles put on again cover everyone, never overlap, and take whole 
     const drawn = [], out = { drawImage: (_, ...r) => drawn.push(r) }, sub = [rnd() * 3 - 1.5, rnd() * 3 - 1.5];
     st.hold({ x: 640 + rnd(), y: 300 + rnd() }, a);
     for (let i = 0; i < (round % 3 ? 84 : 210); i++) st.add(rnd() * 1400 - 60, rnd() * 800 - 40, 20 + rnd() * 90, rnd() * 80 - 40, rnd() * 20);
-    const px = Math.round(sub[0] + st.x * A), py = Math.round(sub[1] + st.y * A), boxes = st.boxes.slice();
+    const px = Math.round(sub[0] + st.x * A), py = Math.round(sub[1] + st.y * A), boxes = st.boxes.slice(0, st.n);
     const on = { dx: Math.round(sub[0]), dy: Math.round(sub[1]), w: W * A, h: H * A, A, sub, css: 1 };
     st.blit(/** @type {any} */ (out), /** @type {any} */ ({ width: W }), on);
     if (px === on.dx && py === on.dy) { assert.equal(drawn.length, 0); continue; }
