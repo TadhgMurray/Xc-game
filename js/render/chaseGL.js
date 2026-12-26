@@ -45,6 +45,7 @@ const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; ho
 const LOD_TOL = 2.4;
 /** how much of the sprites' atlas (its rows) is kept free for a frame's new sprites (GroundGL.atlasAhead) */
 const ATLAS_AHEAD = 384;
+/** the shapes a frame's sprites have room for from the start */ const ROOM = 8192;
 /** bytes sent up to the GPU a step (GroundGL.fill): a big buffer all at once was a long freeze of its own */
 const UPLOAD = 1 << 20;
 /** and of the venue's photograph, a band of its rows at a time (GroundGL.photoOf) */
@@ -530,11 +531,11 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE0); gl.uniform1i(su.t, 0);
       gl.bindVertexArray(svao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf ?? null);
-      // (room at once for more than a frame has been seen to draw, 2,400 shapes: grown in the race it was made anew there)
-      this._sbufCap = SPR * 4 * 4096;
+      // (room at once for more than a frame has been seen to draw, 6,000 shapes in a pack at Mt. SAC: grown in the race it was made anew there)
+      this._sbufCap = SPR * 4 * ROOM;
       gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
-      this.quadIndex(4096); this.sendRows();
+      this.quadIndex(ROOM); this.sendRows();
       gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
