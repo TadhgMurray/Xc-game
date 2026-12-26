@@ -2,7 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
-import { RNG, hashStr, clamp, store, fmtTime, ordinal } from '../util.js';
+import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -449,7 +449,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   ensureCareer(d);
   startSeason(d);
   for (const a of d.roster) CO.buildUp(d, a);
-  note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
+  note(d, `${d.coach} takes over at ${stop(t.name)} ${BUILDS[build].sub}.`, 'good');
   markTour(d); // a brand new program gets the training tour
   saveDynasty(d);
   return d;
@@ -1095,7 +1095,7 @@ function recruitWeek(d, rng) {
     // a commit needs an offer, real interest, and a place still open next year
     if (p.offered && openNext(d) > 0 && (p.interest ?? 0) > 0.62 && rng.chance(((p.interest ?? 0) - 0.55) * 0.22)) {
       p.committed = true;
-      out.push({ t: `${fullName(p)} has committed to ${d.team.name}.`, k: 'good' });
+      out.push({ t: `${fullName(p)} has committed to ${stop(d.team.name)}`, k: 'good' });
       note(d, `${fullName(p)} committed.`, 'good');
       continue;
     }
@@ -1284,7 +1284,7 @@ export function jobMarket(d, rev, rng) {
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
-  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${d.team.name}.`);
+  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${stop(d.team.name)}`);
   d.jobs = null; d.phase = 'recruit';
   saveDynasty(d);
   return true;
