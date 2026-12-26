@@ -184,6 +184,23 @@ function dropMade(a) {
   letGo(a.px); if (a.pp !== a.px) letGo(a.pp);
   if (a.canvas && 'close' in a.canvas) a.canvas.close(); // (the side view's picture, from a worker)
 }
+/** a sprite: its pixels fine (px, w by h) and proxy (pp, pw by ph), where its feet are (ox, oy), and cv, its proxy as the 3D picture's
+ * list takes it, made when first asked for. A class, so that its getter is one function for them all: hundreds a second are made */
+class Pic {
+  /** @param {Uint32Array} px @param {Uint32Array} pp @param {number[]} size w, h, pw, ph @param {number[]} [cut] */
+  constructor(px, pp, [w, h, pw, ph], cut) {
+    this.px = px; this.w = w; this.h = h; this.pp = pp; this.pw = pw; this.ph = ph; this.cut = cut;
+    /** @type {HTMLCanvasElement | ImageBitmap | undefined} */ this.canvas = undefined;
+    this.ox = 0; this.oy = 0; this.size = w * h + pw * ph;
+    /** @type {number | undefined} */ this.k = undefined;
+    /** @type {number | undefined} */ this.seen = undefined;
+    /** @type {PixelImage | null} */ this.im = null;
+  }
+  get cv() {
+    if (!this.im) { this.im = new PixelImage(this.pw, this.ph, this.pp, this.cut); this.im.solid = true; }
+    return this.im;
+  }
+}
 /** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
 /**
@@ -309,12 +326,12 @@ export class PixelPeople {
     // (and one that comes with its canvas and its colors, the side view's from a worker, has its outline looked for only
     // if it is ever asked for)
     const seen = got?.canvas && got.cols;
-    /** @type {PixelImage | null} */ let im = null;
-    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut); im.solid = true; } return im; };
-    if (seen) this.keep(seen); else this.keepPx(cvOf());
+    const spr = new Pic(px, pp, [w, h, wc, hc], cut);
+    spr.canvas = got?.canvas; spr.ox = ox; spr.oy = oy;
+    if (seen) this.keep(seen); else this.keepPx(spr.cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
-    return { px, w, h, pp, pw: wc, ph: hc, get cv() { return cvOf(); }, canvas: got?.canvas, ox, oy, size: w * h + wc * hc };
+    return spr;
   }
   /**
    * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
@@ -368,7 +385,7 @@ export class PixelPeople {
       // (one that can't be sent is made here when it's wanted)
       const q = this.whole(p);
       if (crewMake({ box: q.box, f: this.f, o: q.o, sun: this.sc.sunDir ?? 1, spec: q.spec },
-        (a) => this.got(p.key, a && { ...a, at: 0 }))) this.going.add(p.key);
+        (a) => this.got(p.key, /** @type {Ahead | null} */ (a)))) this.going.add(p.key);
     }
     P.length = 0;
   }
