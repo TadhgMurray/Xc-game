@@ -185,6 +185,9 @@ export function mtsacEdge(tr, s, side) {
   return null;
 }
 
+/** Whether that side is roped: no fence, wall or track there. @param {{ lap: number, D: number }} tr @param {number} s @param {number} side */
+export const mtsacRoped = (tr, s, side) => !mtsacEdge(tr, s, side) && !(side < 0 && inSpans(mtsacMeter(tr, s), IRON_L));
+
 /** Shoulder overrides for track-finish sections (any XC course) and Mt. SAC's viewing lawn & stadium stands.
  * @param {View} v @param {Frame} F @param {Sample} a @param {Sample} b @param {{ d: number, vw: number }} o */
 export function xcSpecialVerge(v, F, a, b, { d, vw }) {

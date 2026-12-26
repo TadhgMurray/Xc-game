@@ -70,5 +70,6 @@ exports.sums = (P, keep = () => true) => {
   return { self, tot };
 };
 
-/** quick race: the course looked for by its id, so its card is on the page (they're folded by region) */
-exports.find = async (pg, course) => { await pg.waitForSelector('#c-find, [data-course]'); await pg.evaluate((c) => { const f = document.querySelector('#c-find'); if (f) { f.value = c; f.dispatchEvent(new Event('input', { bubbles: true })); } }, course); };
+/** quick race: the course looked for by its id, so its card is on the page (they're folded by region), and the race's code in
+ * (code: false: not waited for). A Start pressed before that draws up the field later, when others have used Math.random: another race. */
+exports.find = async (pg, course, { code = true } = {}) => { if (code) await pg.evaluate(async () => { await (await import(new URL('js/ui/quick.js', location.href).href)).raceCode?.(); }); await pg.waitForSelector('#c-find, [data-course]'); await pg.evaluate((c) => { const f = document.querySelector('#c-find'); if (f) { f.value = c; f.dispatchEvent(new Event('input', { bubbles: true })); } }, course); };

@@ -14,7 +14,7 @@ import { lineAt } from './sideScenery.js';
 /** @typedef {import('./chaseScenery.js').ChaseScenery} ChaseScenery */
 /**
  * The side view, as far as its ground needs it (scene.js).
- * @typedef {{ theme: Theme, dpr: number, track: Track, topDepth: number, H: number, dpm: number,
+ * @typedef {{ theme: Theme, dpr: number, track: Track, topDepth: number, W: number, H: number, dpm: number,
  *   farTreeBase: number, wet?: boolean, race: { weather?: { state(): { snow: number, rain: number } } | null },
  *   inWoods(s: number): boolean, gy(s: number): number, sx(s: number): number, ly(s: number, l: number): number }}
  *   SideScene
@@ -56,6 +56,62 @@ export class PxBatch {
       r.length = 0;
     }
   }
+  /** draw, on a picture w by h art pixels: what lies off it left out, and a great many (a wide start's twenty thousand) put in
+   * one picture first, drawn once. The same pixels. @param {CanvasRenderingContext2D} ctx @param {number} a @param {number} w @param {number} h */
+  drawOn(ctx, a, w, h) {
+    w = Math.ceil(w); h = Math.ceil(h);
+    let n = 0, top = h, bot = 0;
+    for (const r of this.m.values()) {
+      let k = 0;
+      for (let i = 0; i < r.length; i += 4) {
+        const x = r[i], y = r[i + 1], x1 = x + r[i + 2], y1 = y + r[i + 3];
+        if (x1 <= 0 || y1 <= 0 || x >= w || y >= h) continue;
+        if (y < top) top = y;
+        if (y1 > bot) bot = y1;
+        if (k !== i) { r[k] = x; r[k + 1] = y; r[k + 2] = r[i + 2]; r[k + 3] = r[i + 3]; }
+        k += 4;
+      }
+      r.length = k; n += k / 4;
+    }
+    top = Math.max(0, top); bot = Math.min(h, bot);
+    if (n > MANY && ctx.globalAlpha === 1 && whole(ctx, a) && this.sheet(w, h, top, bot)) {
+      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(SHEET.c, 0, top, w, bot - top, 0, top / a, w / a, (bot - top) / a);
+      ctx.imageSmoothingEnabled = sm;
+      return;
+    }
+    this.draw(ctx, a);
+  }
+  /** the marks on rows top to bot written into SHEET, and let go of; false (none let go of) if a color isn't plain
+   * @param {number} w @param {number} h @param {number} top @param {number} bot */
+  sheet(w, h, top, bot) {
+    for (const [col, r] of this.m) if (r.length && !/^#[0-9a-f]{6}$/i.test(col)) return false;
+    const T = SHEET;
+    if (!T.img || T.img.width !== w || T.img.height < h) {
+      T.c = document.createElement('canvas'); T.c.width = w; T.c.height = h;
+      T.x = /** @type {CanvasRenderingContext2D} */ (T.c.getContext('2d', { willReadFrequently: true }));
+      T.img = T.x.createImageData(w, h); T.d = new Uint32Array(T.img.data.buffer);
+    }
+    const d = T.d; d.fill(0, top * w, bot * w);
+    for (const [col, r] of this.m) {
+      const c = parseInt(col.slice(1), 16), v = (0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)) >>> 0;
+      for (let i = 0; i < r.length; i += 4) {
+        const x0 = Math.max(0, r[i]), x1 = Math.min(w, r[i] + r[i + 2]), y1 = Math.min(bot, r[i + 1] + r[i + 3]);
+        for (let y = Math.max(top, r[i + 1]); y < y1; y++) for (let x = x0, o = y * w + x0; x < x1; x++, o++) d[o] = v;
+      }
+      r.length = 0;
+    }
+    T.x.putImageData(T.img, 0, 0, 0, top, w, bot - top);
+    return true;
+  }
+}
+/** how many marks are quicker put in a picture first */ const MANY = 1000;
+/** that picture (one for the page) @type {{ c: HTMLCanvasElement, x: CanvasRenderingContext2D, img: ImageData | null, d: Uint32Array }} */
+const SHEET = { c: /** @type {any} */ (null), x: /** @type {any} */ (null), img: null, d: new Uint32Array(0) };
+/** whether art pixels lie on whole pixels of ctx's canvas (its own numbers are half as fine) @param {CanvasRenderingContext2D} ctx @param {number} a */
+function whole(ctx, a) {
+  const t = ctx.getTransform();
+  return t.b === 0 && t.c === 0 && Math.abs(t.a / a - 1) < 1e-6 && Math.abs(t.d / a - 1) < 1e-6 && t.e % 1 === 0 && t.f % 1 === 0;
 }
 
 /** @type {WeakMap<Theme, ReturnType<typeof makeKit>>} */
@@ -245,10 +301,11 @@ function courseKind(r, s, l, g) {
 /** @typedef {{ w: number, lo: number, hi: number, L: Place[] }} FieldMeter one meter's places, for slots lo to hi */
 /** each side view's meters worked out so far @type {WeakMap<object, { of: unknown, m: Map<number, FieldMeter> }>} */
 const FIELD = new WeakMap();
-/** a view's meters, at most max of them (the oldest go first: those behind) @param {SideScene} sc @param {number} max */
-function keptField(sc, max) {
-  let K = FIELD.get(sc);
-  if (K?.of !== sc.track) FIELD.set(sc, (K = { of: sc.track, m: new Map() }));
+/** a view's meters, at most max of them (the oldest go first: those behind)
+ * @template T @param {WeakMap<object, { of: unknown, m: Map<number, T> }>} all @param {SideScene} sc @param {number} max */
+function keptMeters(all, sc, max) {
+  let K = all.get(sc);
+  if (K?.of !== sc.track) all.set(sc, (K = { of: sc.track, m: new Map() }));
   for (const k of K.m.keys()) { if (K.m.size <= max) break; K.m.delete(k); }
   return K.m;
 }
@@ -280,7 +337,7 @@ function fieldAt(sc, K, m, c0, c1) {
  */
 export function pxFieldSide(sc, ctx, s0, s1) {
   const a = sc.dpr, top = sc.topDepth, B = new PxBatch(), snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
-  const K = keptField(sc, Math.max(260, (s1 - s0) * 2));
+  const K = keptMeters(FIELD, sc, Math.max(260, (s1 - s0) * 2));
   for (let m = Math.floor(s0); m < s1; m++) {
     const yTop = Math.min(sc.gy(m) - top * sc.dpm, sc.farTreeBase + 2) * a;
     const c0 = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2, { w, L } = fieldAt(sc, K, m, c0, Math.ceil(top * 2));
@@ -293,7 +350,7 @@ export function pxFieldSide(sc, ctx, s0, s1) {
       if (p.Y >= yTop + 1) mark(B, sc.theme, kind, p);
     }
   }
-  B.draw(ctx, a);
+  B.drawOn(ctx, a, sc.W * a, sc.H * a);
 }
 
 /**
@@ -303,23 +360,44 @@ export function pxFieldSide(sc, ctx, s0, s1) {
  */
 export function pxCourseSide(sc, ctx, a0, b0) {
   const tr = sc.track, st = sc.race.weather?.state(), B = new PxBatch(), still = sc.wet ? 0.4 : 0;
-  const wet = clamp(tr.wet + (st ? st.rain * 0.6 : still), 0, 1), snow = st?.snow ?? 0;
+  const wet = clamp(tr.wet + (st ? st.rain * 0.6 : still), 0, 1), snow = st?.snow ?? 0, dpr = sc.dpr;
+  const K = keptMeters(COURSE, sc, Math.max(130, (b0 - a0) * 2)), lie = 1 - snow * 0.6;
   for (let m = Math.floor(a0); m < b0; m++) {
     const sm = clamp(m, 0, tr.D), i = tr.idx(sm), w = tr.widthAt(sm), ln = lineAt(tr, m, w, i);
     const hw = Math.min(w * 0.5, 0.9 + w * 0.04);
+    let L = K.get(m);
+    if (!L) K.set(m, (L = courseAt(m, w)));
     /** @type {Ground} */
     const g = { t: tr.terr[i], wet, leaves: !!sc.theme.leaves, onLine: false, edge: false, mud: 0, dry: !!sc.theme.dry };
-    for (let c = 0; c < w * 3; c++) {
-      const key = m * 7919 + c, l = (c + rnd(key, 3)) / 3, s = m + rnd(key, 2);
-      if (rnd(key, 1) > 0.55 * thick(s, l) * (1 - snow * 0.6)) continue;
-      g.onLine = Math.abs(l - ln.lc) < hw * 1.15; g.edge = l < 0.5 || l > w - 0.5;
+    for (const p of L) {
+      if (p.r > p.th * lie) continue;
+      g.onLine = Math.abs(p.l - ln.lc) < hw * 1.15; g.edge = p.l < 0.5 || p.l > w - 0.5;
       g.mud = (g.onLine ? ln.mud : ln.firm) + wet * 0.3;
-      const kind = courseKind(rnd(key, 4), s, l, g), X = Math.round(sc.sx(s) * sc.dpr);
-      const Y = Math.round(sc.ly(s, l) * sc.dpr);
-      if (kind) mark(B, sc.theme, kind, { X, Y, u: rnd(key, 5), v: rnd(key, 6), big: true });
+      // (what it is hangs on the ground's wet only in mud: else it's the same till the line moves on or off it)
+      const muddy = g.t === 'mud' || (g.onLine && g.mud > 0.45), on = g.onLine ? 1 : 0;
+      if (muddy || p.on !== on) { p.kind = courseKind(p.k, p.s, p.l, g); p.on = muddy ? -1 : on; }
+      if (!p.kind) continue;
+      p.X = Math.round(sc.sx(p.s) * dpr); p.Y = Math.round(sc.ly(p.s, p.l) * dpr);
+      mark(B, sc.theme, p.kind, p);
     }
   }
-  B.draw(ctx, sc.dpr);
+  B.drawOn(ctx, dpr, sc.W * dpr, sc.H * dpr);
+}
+/**
+ * A place on the course where a mark may lie: its draw r, under how thick marks are there (th, less in snow), where it is, the
+ * draw its kind goes by (k), and the kind it was, on the running line or off it (on: 1 or 0; -1 to be asked again).
+ * @typedef {At & { r: number, th: number, s: number, l: number, k: number, kind: Kind | null, on: number }} CoursePlace
+ */
+/** each side view's meters of course worked out so far @type {WeakMap<object, { of: unknown, m: Map<number, CoursePlace[]> }>} */
+const COURSE = new WeakMap();
+/** the places of meter m, w wide, worked out once @param {number} m @param {number} w */
+function courseAt(m, w) {
+  /** @type {CoursePlace[]} */ const L = [];
+  for (let c = 0; c < w * 3; c++) {
+    const key = m * 7919 + c, r = rnd(key, 1), l = (c + rnd(key, 3)) / 3, s = m + rnd(key, 2), th = 0.55 * thick(s, l);
+    if (r <= th) L.push({ r, th, s, l, k: rnd(key, 4), kind: null, on: -1, X: 0, Y: 0, u: rnd(key, 5), v: rnd(key, 6), big: true });
+  }
+  return L;
 }
 
 // --- the behind view ----------------------------------------------------------------------
