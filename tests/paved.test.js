@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { courseById } = await import('../js/data/courses.js');
 const { PAVED } = await import('../js/data/paved.js'), { ROUTES } = await import('../js/data/routes.js'), { routed } = await import('../js/sim/route.js');
-const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
+const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, trackPieces, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
 const { photoOwn } = await import('../js/render/chaseGL.js');
 const { onOval, ovalAround } = await import('../js/sim/plan.js');
@@ -52,8 +52,11 @@ const PLACES = [
   ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
   ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
   ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
-  ['Mt. SAC, the Airstrip', 'mtsac', [[186, -142], [237.6, -228], [300, -342], [359, -454]]],
-  ['Mt. SAC, the lot by it', 'mtsac', [[350, -418], [390, -390]]],
+  ['Mt. SAC, the Airstrip', 'mtsac', [[97, -5], [150, -98], [180, -150], [238, -250], [290, -340], [324, -400], [355, -455], [360, -474]]],
+  ['Mt. SAC, the lot by it', 'mtsac', [[354, -436], [373, -416], [374, -396], [380, -387]]],
+  ['Mt. SAC, the road into the lot', 'mtsac', [[392, -367.5], [413, -349.6], [432, -338.8], [448.5, -331.4], [461, -325.5], [469, -320], [473, -304], [475, -209]]],
+  ['Mt. SAC, the lot across the lawn', 'mtsac', [[243, -308], [288, -396]]],
+  ["Mt. SAC, the stadium's plaza", 'mtsac', [[349, -198], [382, -195], [398, -191.5], [457, -205.5], [492, -197]]],
   ['McAlpine, by the lake', 'mcalpine', [[52, -973], [30, -1003], [-4, -1041], [-48, -1063]]],
   ['McAlpine, the greenway', 'mcalpine', [[180.2, -582], [163, -620.5], [131, -680], [92, -762]]],
   ['Balboa, Upas Street', 'balboa', [[626.8, 5], [690, 7], [750.5, 3.6]], [true, true]],
@@ -313,6 +316,24 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
   return Math.hypot(a + t * u - x, b + t * w - y);
 })));
 
+test("the field inside a running track goes right out to its curb, around the bends too", async () => {
+  let n = 0;
+  for (const id of Object.keys(PAVED)) {
+    if (PAVED[id].oval) continue; // (its own, and only as much of its field as differs from the ground there: Pomona)
+    const v = await view(id);
+    for (const o of tracksOf(v)) {
+      n++;
+      const P = trackPieces(v, o), edge = P.slice(0, -1).flatMap(({ rows }) => rows.slice(1).flatMap((r, i) => [0, r.length - 1].map((k) => [rows[i][k], r[k]])));
+      for (let s = 0; s < ovalAround(o); s += 1.5) {
+        const [x, y] = onOval(o, s, -o.w / 2 - 0.02); // (just inside the curb: what's there is inside a piece, or within a few centimeters of one's edge)
+        const near = Math.min(...edge.map(([a, b]) => { const ux = b[0] - a[0], uy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(a[0] + t * ux - x, a[1] + t * uy - y); }));
+        assert.ok(near < 0.6, `${id}: ${near.toFixed(2)} m of bare ground inside the curb at ${s} m around`);
+      }
+    }
+  }
+  assert.ok(n, 'there is one');
+});
+
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
   assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].more || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
@@ -440,7 +461,7 @@ test('a point is on the other ground just when one of its pieces has it, all alo
     return Math.abs(s) === 4;
   };
   for (const id of ['mtsac', 'pomona', 'oakville', 'elgoibar']) {
-    const v = await view(id), four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+    const v = await view(id), four = groundOf(v).filter(({ g }) => !g.litter).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
     let on = 0, off = 0;
     for (let s = 0; s < v.sc.track.D; s += 1.7) for (let o = -13; o <= 13; o += 2.3) {
       const [x, y] = v.side(v.at(s), o);
@@ -452,4 +473,15 @@ test('a point is on the other ground just when one of its pieces has it, all alo
     }
     assert.ok(on > 20 && off > 20, `${id}: ${on} on it, ${off} not`);
   }
+});
+
+test('the race is on the road behind the trees, between its curbs, and under the footbridge onto the Airstrip', async () => {
+  const v = /** @type {any} */ (await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', teams: 8 })), { X, Y, hwL } = v;
+  for (let s = 2462; s < 2646; s++) {
+    const dx = X[s + 1] - X[s - 1], dy = Y[s + 1] - Y[s - 1], l = Math.hypot(dx, dy), w = s < 2606 ? hwL[s] - 0.3 : 0;
+    assert.ok(l / 2 > 0.9 && l / 2 < 1.05, `${s} m: a meter is ${(l / 2).toFixed(2)} m of road`);
+    for (const o of [-w, 0, w]) assert.ok(onGround(v, X[s] - (o * dy) / l, Y[s] + (o * dx) / l), `${s} m, ${o.toFixed(1)} m across`);
+  }
+  const at = [343.3 + 352.7, -384.6 - 400.4].map((q) => q / 2); // (the footbridge, from one landing to the other)
+  assert.ok(Math.min(...Array.from(X, (x, s) => Math.hypot(x - at[0], Y[s] - at[1]))) < 2.5, 'under the footbridge');
 });

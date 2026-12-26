@@ -12,6 +12,7 @@ import { kitFor } from './runner.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
+import { lotL } from './mtsacField.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./solids.js').P3} P3 */
@@ -713,31 +714,21 @@ function* gauntletWall(S, v, land) {
 }
 
 /**
- * The blue steel footbridge over the Lot L road (OpenStreetMap way 1228383237, 17.6 m, square across the road; video 5:40):
- * trusses on two concrete piers, a landing at each end with a stair down beside the road, and beyond it the bank the footpath
- * comes down, to the ground. @param {Solids} S @param {View} v @param {Land} land
+ * The blue steel footbridge over the Lot L road (video 5:40): trusses from the training track's bank, where its deck runs out level
+ * onto the plaza, to a concrete tower on the island by the lot, with a landing and the only stair: along the road, and
+ * back beside the deck to the ground. @param {Solids} S @param {View} v @param {Land} land
  */
 function footbridge(S, v, land) {
-  const at = v.sc.track.D - v.sc.track.lap + 2596, half = 1.4, top = 5.35;
-  // (raced further than a lap, the course is joined into a loop and other stretches of it come close by: the bridge then
-  // stands at the nearest place with room for its stairs; a bank to its path on each side with room for one)
-  const place = (/** @type {number} */ s) => { const a = v.at(s); return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) }; };
-  const room = (/** @type {number} */ q, /** @type {number} */ sd, /** @type {[number, number]} */ u, /** @type {number} */ w0, /** @type {number} */ w1) => {
-    const L = Math.max(9.4, v.hw(q) + 3);
-    return !!clearRun(v, placer(place(q)), { u, w: sd < 0 ? [-L - w1, -L - w0] : [L + w0, L + w1] }, u[1] - u[0] - 0.1);
-  };
-  // which way a side's stair goes down: back the way the runners come, or on, or (2) straight out from the road, where a
-  // big race's start is on that ground
-  const way = (/** @type {number} */ q, /** @type {number} */ sd) => (room(q, sd, [-15, 2], 0.5, 3.1) ? -1 : room(q, sd, [-2, 15], 0.5, 3.1) ? 1 : room(q, sd, [-1.5, 1.5], 0.5, 14) ? 2 : 0);
-  let s = -1;
-  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && way(q, -1) && way(q, 1)) s = q;
-  if (s < 0) return;
-  const F = place(s), z = F.z, P = placer(F), L = Math.max(9.4, v.hw(s) + 3);
+  const at = lotL(v), half = 1.4;
+  if (!at) return;
+  const F = { x: at.x, y: at.y, tx: at.tx, ty: at.ty, z: land(at.x, at.y) }, P = placer(F), L = at.half, go = at.go, z = F.z;
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
+  // (level with the ground it comes out on)
+  const on = L + 3, top = Math.max(...[-1.4, 0, 1.4].map((u) => ground(u, on))) + 0.04;
   S.begin('footbridge', 'footbridge over Lot L');
-  const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd', grass = shade(v.sc.theme.rough, -0.04);
+  const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd';
   const cover = (/** @type {number[][]} */ q) => S.cur.foot.push(/** @type {any} */ (q.map(([u, w]) => P(u, w, 0).slice(0, 2))));
-  box(S, P, [-half, half, -L - 0.2, L + 0.2, top - 0.35, top], '#8b949a', { top: path });
+  box(S, P, [-half, half, -L - 0.2, on, top - 0.35, top], '#8b949a', { top: path });
   for (const e of [-half, half]) {
     const c = e < 0 ? blue : dark, n = 8;
     S.beam(P(e, -L, top - 0.1), P(e, L, top - 0.1), 0.18, 0.36, c);
@@ -749,32 +740,35 @@ function footbridge(S, v, land) {
     }
     railing(S, [P(e * 0.9, -L, top), P(e * 0.9, L, top)], blue, { h: 1.1, gap: 2.3, bars: [1, 0.75, 0.5, 0.25] });
   }
-  for (const sd of [-1, 1]) {
-    const g = Math.min(ground(0, sd * L), ground(0, sd * (L + 3.2)), ground(-2, sd * (L + 1)), ground(2, sd * (L + 1))) - 1;
-    // the pier under its end and the landing on it
-    box(S, P, [-1.7, 1.7, Math.min(sd * (L - 1), sd * (L + 3)), Math.max(sd * (L - 1), sd * (L + 3)), g, top - 0.35], CONC);
-    for (const e of [-1, 1]) joints(S, (a, h, o) => P(e * (1.7 + o), sd * a, h), L - 1, L + 3, g, () => top - 0.4);
-    joints(S, (a, h, o) => P(a, sd * (L - 1 - o), h), -1.7, 1.7, g, () => top - 0.4);
-    box(S, P, [-1.8, 1.8, Math.min(sd * (L + 0.2), sd * (L + 3.1)), Math.max(sd * (L + 0.2), sd * (L + 3.1)), top - 0.4, top], CONC_LT, { top: path });
-    cover([[-1.8, sd * (L - 1)], [1.8, sd * (L - 1)], [1.8, sd * (L + 3.1)], [-1.8, sd * (L + 3.1)]]);
-    // the stair, beside the road
-    const to = way(s, sd), go = to === 2 ? 0 : to, w = sd * (L + 1.65), f = stair(S, P, go ? { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g } : { u: 0, w: sd * (L + 3.1), du: 0, dw: sd, top, wide: 2, base: g }, ground);
-    S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1] + (go ? 0 : 0.2 * sd), f[2]), to: 'ground' });
-    cover(go ? [[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]] : [[-1.4, w], [1.4, w], [1.4, f[1] + sd], [-1.4, f[1] + sd]]);
-    const banks = !!go && room(s, sd, [-5, 5], 0, 27);
-    if (!go) for (const e of [-1.7, 1.7]) railing(S, [P(e, sd * (L + 0.3), top), P(e, sd * (L + 3), top)], STEEL);
-    else railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), ...(banks ? [] : [P(1.7 * go, sd * (L + 3), top)])], STEEL);
-    if (!banks) continue;
-    // the bank the path comes down on, one in four, its sides grassed, to where it meets the ground
-    /** @type {number[][]} */ const T = [];
-    for (let t = 0; t < 60; t += 1.5) { const wt = sd * (L + 3 + t), h = top - t / 4, gr = Math.max(ground(0, wt), ground(-1.3, wt), ground(1.3, wt)); T.push([wt, Math.max(h, gr + 0.06)]); if (h <= gr + 0.06 && t > 3) { const we = sd * (L + 4.5 + t); T.push([we, ground(0, we) + 0.05]); break; } }
-    const G = (/** @type {number} */ u, /** @type {number} */ wt) => ground(u, wt) - 0.1;
-    S.loft(T.map(([wt, h]) => { const k = Math.max(0.3, h - ground(0, wt)) * 1.4, o = 1.3 + k; return [[-o, G(-o, wt)], [-1.35, h - 0.05], [-1.2, h], [1.2, h], [1.35, h - 0.05], [o, G(o, wt)], [o, G(o, wt) - 0.8], [-o, G(-o, wt) - 0.8]].map(([u, q]) => P(u, wt, q)); }),
-        (k) => (k > 0 && k < 4 ? path : grass), { cap: grass });
-    const end = T[T.length - 1], wide = (/** @type {number} */ h) => 1.3 + h * 1.4;
-    S.cur.ends.push({ p: P(0, end[0], end[1]), to: 'ground' });
-    cover([[-wide(top), T[0][0]], [wide(top), T[0][0]], [1.6, end[0]], [-1.6, end[0]]]);
-    for (const e of [-1.15, 1.15]) railing(S, T.filter((q) => q[1] - ground(0, q[0]) > 0.7).map(([wt, h]) => P(e, wt, h)), STEEL, { gap: 3 });
+  /** the least the ground is under a box @param {number} u0 @param {number} u1 @param {number} w0 @param {number} w1 */
+  const under = (u0, u1, w0, w1) => Math.min(ground(u0, w0), ground(u1, w0), ground(u0, w1), ground(u1, w1)) - 1;
+  // the track's side: its seat, a concrete wall set in the bank
+  const s0 = L - 0.6, s1 = L + 1.2, gs = under(-2, 2, s0, s1);
+  box(S, P, [-2.1, 2.1, s0, s1, gs, top - 0.35], CONC);
+  joints(S, (a, h, o) => P(a, s0 - o, h), -2.1, 2.1, gs, () => top - 0.4);
+  S.cur.ends.push({ p: P(0, on, top), to: 'ground' });
+  // the lot's side: the tower, with the landing on it
+  const g = under(-1.8, 1.8, -L - 3, -L + 1);
+  box(S, P, [-1.7, 1.7, -L - 3, -L + 1, g, top - 0.35], CONC);
+  for (const e of [-1, 1]) joints(S, (a, h, o) => P(e * (1.7 + o), -a, h), L - 1, L + 3, g, () => top - 0.4);
+  joints(S, (a, h, o) => P(a, -L + 1 + o, h), -1.7, 1.7, g, () => top - 0.4);
+  box(S, P, [-1.8, 1.8, -L - 3.1, -L - 0.2, top - 0.4, top], CONC_LT, { top: path });
+  cover([[-1.8, -L + 1], [1.8, -L + 1], [1.8, -L - 3.1], [-1.8, -L - 3.1]]);
+  // the stair: a flight along the road, a landing, and a flight back beside the deck
+  const mid = top * 0.48, w = -L - 1.75, f = stair(S, P, { u: 1.8 * go, w, du: go, dw: 0, top, to: mid, wide: 2.1, base: g }, ground);
+  const u0 = f[0], u1 = u0 + 2.2 * go, um = (u0 + u1) / 2, h = f[2], box2 = [Math.min(u0, u1), Math.max(u0, u1)];
+  box(S, P, [box2[0], box2[1], w - 1.05, w + 1.05, g, h], CONC, { top: path });
+  joints(S, (a, q, o) => P(u1 + go * o, a, q), w - 1.05, w + 1.05, g, () => h - 0.05);
+  const e = stair(S, P, { u: um, w: w + 1.05, du: 0, dw: 1, top: h, wide: 2.1, base: g }, ground);
+  S.cur.ends.push({ p: P(e[0], e[1] + 0.2, e[2]), to: 'ground' });
+  cover([[1.8 * go, w - 1.2], [u1, w - 1.2], [u1, w + 1.2], [1.8 * go, w + 1.2]]);
+  cover([[u0, w + 1.05], [u1, w + 1.05], [u1, e[1] + 0.8], [u0, e[1] + 0.8]]);
+  railing(S, [P(1.7 * go, -L - 3, top), P(-1.7 * go, -L - 3, top), P(-1.7 * go, -L - 0.3, top)], STEEL);
+  railing(S, [P(u0, w - 0.95, h), P(u1 - 0.1 * go, w - 0.95, h), P(u1 - 0.1 * go, w + 0.95, h)], STEEL);
+  // the low steel rail along the lot's edge, beside the road, and along the bed the bridge comes down in
+  for (const L of [[[400, -365], [391, -370.6], [383, -375.6], [375, -381.4], [370, -387.6], [367.2, -395]], [[360.4, -388.4], [355.4, -391.6], [351.4, -394]], [[345.6, -397.2], [340.4, -400.2]]]) {
+    S.begin('rail', 'rail by the lot');
+    railing(S, L.map(([x, y]) => /** @type {P3} */ ([x, y, land(x, y)])), '#3b3431', { h: 0.8, gap: 2.5, bars: [1, 0.5], t: 0.09 });
   }
 }
 
