@@ -1,4 +1,4 @@
-// Recruiting: a school's card ranks it in the season you'd run there, and an inbox message says whose weeks it counts.
+// Recruiting and college: a school's card ranks it in the season you'd run there, and an inbox message says whose weeks it counts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -33,4 +33,19 @@ test('inbox: a call in the track season says so, and an older message still read
   assert.match(inboxHtml(c), /Season 1, indoor week 3</);
   r.inbox = [{ id: 1, s: 3, w: 0, read: true, kind: 'offer', pid: null, title: 'a', text: 'b' }, { id: 2, s: 3, w: 6, read: true, kind: 'letter', pid: null, title: 'a', text: 'b' }];
   assert.match(inboxHtml(c), /End of season 3<.*Season 3, week 6</s);
+});
+
+test('college: Washington U. ends a sentence once, its titles are Division III, and nationals beats the home opener', async () => {
+  const T = await import('../js/game/track.js'), { bestOfSeason } = await import('../js/game/proLife.js');
+  const c = career(7);
+  c.year = 4;
+  K.goToCollege(c, { progId: 'cWASH', schol: 'need' });
+  assert.match(c.log.map((/** @type {{ text: string }} */ x) => x.text).join('|'), /You signed with Washington U\. /);
+  assert.ok(!JSON.stringify(c.log).includes('U..'));
+  assert.equal(T.champOf(c, /** @type {any} */ ({ champ: 'NCAA' })), 'NCAA Division III');
+  assert.equal(T.champOf(c, /** @type {any} */ ({ champ: 'Conference' })), 'Conference');
+  const row = (/** @type {string} */ key, /** @type {number} */ place, pts = 900) => ({ s: 6, tier: 'college', key, place, of: 14, rating: { pts } });
+  c.history = [row('iopen', 1, 1055), row('tncaa', 2, 990), row('conf', 1, 1000)];
+  assert.equal(bestOfSeason(c, 6)?.key, 'tncaa');
+  assert.equal(bestOfSeason(c, 5), null);
 });
