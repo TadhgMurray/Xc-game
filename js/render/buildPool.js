@@ -155,11 +155,15 @@ export function* wait(j) {
 /** told of each answer (warmPump.js) @type {(() => void) | null} */ let heard = null;
 /** f called at each answer from a worker, or nothing any more @param {(() => void) | null} f */
 export const onAnswer = (f) => { heard = f; };
+/** an answer from elsewhere waited for the same way (groundStore.js) */
+export const answered = () => { heard?.(); };
 let WAITED = -Infinity;
 /** whether a making waited on the worker since t (performance.now()): no use spinning on it (raceScreen.js) @param {number} t */
 export const waitedSince = (t) => WAITED >= t;
 /** a making waiting on something off the page (the GPU: chase.js warmUp), as on the worker: not spun on either */
 export const waitOff = () => { WAITED = performance.now(); };
+/** there is other work to go on with meanwhile: not waiting after all (warmPump.js) */
+export const goOn = () => { WAITED = -Infinity; };
 
 /** a job started and waited on @param {string} name @param {any[]} args */
 export function* run(name, args) { return yield* wait(job(name, args)); }
