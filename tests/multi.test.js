@@ -320,3 +320,55 @@ test('a full online room (64 people) races; one more is told it is full', () => 
   let k = 0; while (!race.done && k++ < 40000) race.step(0.25);
   assert.ok(race.done);
 });
+
+/** a game on a relay: what it hears, and as whom it speaks */
+async function relayGame(url, pid, { key, room = 'SEAT' } = {}) {
+  const c = await wsTransport(url).open(room, key), got = [];
+  c.on('hello', (d) => got.push(d)); c.presence({ pid });
+  return { c, got, key: c.key, say: (n) => c.emit('hello', { v: P.PROTO, from: pid, n }), heard: (from) => got.filter((d) => d.from === from).map((d) => d.n) };
+}
+const soon = (ms) => new Promise((r) => setTimeout(r, ms));
+for (const [kind, start] of RELAYS) test(`${kind}: nobody speaks for another player, here or on their way back; they themselves do`, { skip: typeof WebSocket !== 'function' }, async () => {
+  const relay = await start({ port: 0, host: '127.0.0.1' }), url = `ws://127.0.0.1:${relay.port}`;
+  try {
+    const host = await relayGame(url, 'phost'), ana = await relayGame(url, 'pana');
+    await soon(350); ana.say(1);
+    const rogue = await relayGame(url, 'pana'); await soon(350); rogue.say('rogue'); await soon(100);
+    assert.deepEqual(host.heard('pana'), [1], 'while they are here');
+    // a player's own words under another's name
+    rogue.c.presence({ pid: 'prog' }); await soon(350); rogue.c.emit('hello', { v: P.PROTO, from: 'pana', n: 'rogue' }); rogue.c.emit('hello', { v: P.PROTO, from: 'prog', n: 'own' }); await soon(100);
+    assert.deepEqual([host.heard('pana'), host.heard('prog')], [[1], ['own']]);
+    // their page is loaded again: gone for a moment
+    ana.c.leave(); await soon(100);
+    const again = await relayGame(url, 'pana'); await soon(350); again.say('rogue'); rogue.c.presence({ pid: 'pana' }); await soon(350); rogue.c.emit('hello', { v: P.PROTO, from: 'pana', n: 'rogue' }); await soon(100);
+    assert.deepEqual(host.heard('pana'), [1], 'while they are away');
+    const back = await relayGame(url, 'pana', { key: ana.key }); await soon(350); back.say(2); await soon(100);
+    assert.deepEqual(host.heard('pana'), [1, 2], 'with the token of before they are themselves');
+    // and with the old connection still open (a network changed): the new one is heard at once
+    const twice = await relayGame(url, 'pana', { key: ana.key }); await soon(350); twice.say(3); await soon(100);
+    assert.deepEqual(host.heard('pana'), [1, 2, 3]);
+    for (const g of [host, rogue, again, twice]) g.c.leave(); back.c.leave();
+  } finally { await relay.close(); }
+});
+test('the relay with an older game, and an older relay with this one', { skip: typeof WebSocket !== 'function' }, async () => {
+  const { createRoomCore } = await import('../server/roomCore.mjs');
+  // an older game: a token of 12 letters, or none; back after a cut on a new connection
+  for (const resume of ['abcdefghijkl', undefined]) {
+    const out = [], core = createRoomCore({ sendJson() {}, broadcastJson: (room, m) => { if (m.t === 'peers') out.push(m.peers.map((p) => p.data?.pid ?? null)); }, sendBin() {}, broadcastBin() {} });
+    const peer = (id) => ({ id, room: null, slot: 0, presence: null, tokens: 200, last: Date.now() }), join = (p, pid) => { core.onText(p, JSON.stringify({ t: 'join', room: 'R', resume })); core.onText(p, JSON.stringify({ t: 'presence', data: { pid } })); };
+    const a = peer('a'), h = peer('h'); core.join(h, 'R', 'h'.repeat(24)); core.onText(h, '{"t":"presence","data":{"pid":"ph"}}'); join(a, 'pa');
+    assert.deepEqual(out.at(-1), ['ph', 'pa']);
+    const b = peer('b'); join(b, 'pa'); // (the first one's end not noticed yet)
+    if (resume) assert.deepEqual(out.at(-1), ['ph', 'pa'], 'the old connection is gone at once'); else { core.leave(a, true); assert.deepEqual(out.at(-1), ['ph', 'pa']); }
+    core.leave(b, true); core.leave(h, true); assert.equal(core.seats.size, 0, 'nothing is kept of a room that is over'); core.close();
+  }
+  // an older relay: takes no token, keeps no ids, and stamps each message all the same
+  const relay = await startRelay({ port: 0, host: '127.0.0.1' }), url = `ws://127.0.0.1:${relay.port}`, { seated } = Object.getPrototypeOf(createRoomCore({}));
+  const proto = Object.getPrototypeOf(createRoomCore({})), join = proto.join;
+  proto.seated = () => true; proto.join = function (p, room) { return join.call(this, p, room, null); };
+  try {
+    const host = await relayGame(url, 'phost'), ana = await relayGame(url, 'pana'); await soon(350); ana.say(1); await soon(50); ana.c.leave(); await soon(100);
+    const back = await relayGame(url, 'pana', { key: ana.key }); await soon(350); back.say(2); await soon(100);
+    assert.deepEqual(host.heard('pana'), [1, 2]); host.c.leave(); back.c.leave();
+  } finally { proto.seated = seated; proto.join = join; await relay.close(); }
+});

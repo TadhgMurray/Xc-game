@@ -149,11 +149,11 @@ export async function simulateNow(app, T, need, { show = true, panels = null } =
 }
 
 // --- racing it live: the online race, with this team's race in it --------------------------------------------
-/** @param {App} app @param {string} code */
-async function openRoom(app, code) {
+/** @param {App} app @param {string} code @param {string} [key] */
+async function openRoom(app, code, key) {
   const tr = await pickTransport();
   if (!tr) { app.toast('No connection here.'); return null; }
-  try { return await tr.open(code); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
+  try { return await tr.open(code, key); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
 }
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
@@ -324,21 +324,21 @@ async function hostLive(app, T, need) {
 
 /** @typedef {{ T: Team, need: Need, inp: Inputs, race: TeamRace, S: HostSession | GuestSession }} OnNow a race that's on, to be left */
 /** a page that goes in the middle of the race comes back to it @param {Team} T @param {Need} need @param {Inputs} inp @param {TeamRace} race @param {HostSession | GuestSession} S */
-const keepSeat = (T, need, inp, race, S) => holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid, kind: 'team', more: { team: T.code, g: need.g, div: need.div, ev: need.ev ?? null, inp } }));
+const keepSeat = (T, need, inp, race, S) => holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid, key: S.chan.key, kind: 'team', more: { team: T.code, g: need.g, div: need.div, ev: need.ev ?? null, inp } }));
 /** @param {App} app @param {import('../net/seat.js').Seat} s */
-export async function backToTeamRace(app, { code, pid, more }) {
+export async function backToTeamRace(app, { code, pid, key, more }) {
   await import('./teamCareer.js'); // (its pages)
   const T = /** @type {Team | null} */ (TC.teamByCode(String(more?.team)));
   if (!T || (await whoAmI())?.uid !== T.uid) return;
   const st = stateOf(T), { need } = /** @type {{ need: Need | null }} */ (tc.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
   if (need?.g !== more?.g || need?.div !== more?.div || (need?.ev ?? null) !== more?.ev || !need) { screens.step(app, T); return; }
   void watchRoom(T, { g: need.g, div: need.div, ev: need.ev ?? null, host: null });
-  await joinLive(app, T, need, { host: code, n: 'your team' }, { pid, inp: more?.inp });
+  await joinLive(app, T, need, { host: code, n: 'your team' }, { pid, key, inp: more?.inp });
 }
-/** @param {App} app @param {Team} T @param {Need} need @param {HostPeer} host @param {{ pid: string, inp: unknown } | null} [was] the seat they had, and the race */
+/** @param {App} app @param {Team} T @param {Need} need @param {HostPeer} host @param {{ pid: string, key?: string, inp: unknown } | null} [was] the seat they had, and the race */
 async function joinLive(app, T, need, host, was = null) {
   setView('live', T);
-  const chan = await openRoom(app, host.host); if (!chan) { screens.step(app, T); return; }
+  const chan = await openRoom(app, host.host, was?.key); if (!chan) { screens.step(app, T); return; }
   const kind = (await backend()).kind;
   const S = new GuestSession(chan, { pid: was?.pid ?? makePid(), again: !!was, code: host.host, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: OK, takeover: true });
   /** @type {TeamRace | null} */

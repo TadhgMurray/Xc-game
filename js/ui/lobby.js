@@ -113,7 +113,7 @@ function onEntry(app, me, b) {
   }
 }
 
-/** @param {App} app @param {string} [note] @param {{ join?: string, pid?: string }} [opts] pid: who they were in it */
+/** @param {App} app @param {string} [note] @param {{ join?: string, pid?: string, key?: string }} [opts] pid, key: who they were in it */
 export function multiEntry(app, note = '', opts = {}) {
   newFlow();
   const me = myself();
@@ -140,7 +140,7 @@ export function multiEntry(app, note = '', opts = {}) {
     if (!mine().name) { const n = await profileName(); if (n) me.name = cleanName(n); }
     if (stale(f) || !q('#lb-online')) return;
     box.innerHTML = onlineHtml(me);
-    if (opts.join) joinRace(app, me, opts.join, { pid: opts.pid });
+    if (opts.join) joinRace(app, me, opts.join, { pid: opts.pid, key: opts.key });
   });
 }
 /** @param {App} app */
@@ -160,7 +160,7 @@ export function backToRace(app) {
   const s = takeSeat();
   if (s?.kind === 'team') void import('./teamLive.js').then((m) => m.backToTeamRace(app, s));
   else if (s?.kind === 'league') void import('./leagueLive.js').then((m) => m.backToLeagueRace(app, s));
-  else if (s) multiEntry(app, '', { join: s.code, pid: s.pid });
+  else if (s) multiEntry(app, '', { join: s.code, pid: s.pid, key: s.key });
 }
 /** @param {string} code */
 export function inviteLink(code) {
@@ -298,8 +298,8 @@ async function hostRace(app, me, { pub = false } = {}) {
   if (!S.lobby.setup) S.setSetup(defaultSetup());
   goLobby(app, S);
 }
-/** @param {App} app @param {Me} me @param {string} code @param {{ quick?: string[] | null, pid?: string }} [o] */
-async function joinRace(app, me, code, { quick = null, pid } = {}) {
+/** @param {App} app @param {Me} me @param {string} code @param {{ quick?: string[] | null, pid?: string, key?: string }} [o] */
+async function joinRace(app, me, code, { quick = null, pid, key } = {}) {
   saveMe(me);
   const f = newFlow();
   connecting(app, `Joining race ${code}…`, () => multiEntry(app));
@@ -307,7 +307,7 @@ async function joinRace(app, me, code, { quick = null, pid } = {}) {
   if (stale(f)) return;
   if (!tr) return multiEntry(app, OFFLINE);
   let chan;
-  try { chan = await openRoom(tr, code); } catch (e) { console.warn(e); }
+  try { chan = await openRoom(tr, code, undefined, key); } catch (e) { console.warn(e); }
   if (stale(f)) { chan?.leave(); return; }
   if (!chan) return quick ? quickJoin(app, deps(app, me), quick) : multiEntry(app, NO_CONNECT);
   const S = new GuestSession(chan, { pid: pid ?? makePid(), again: !!pid, code, me, kits: KIT_KEYS, ok: CHECKS, handoff: true });
@@ -592,7 +592,7 @@ function hostLobby(app, S, note = '') {
 }
 /** a page that goes in the middle of the race comes back to it @param {Session} S @param {{ done: boolean }} race */
 const keepSeat = (S, race) => {
-  const u = ui(S), h = holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid }));
+  const u = ui(S), h = holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid, key: S.chan.key }));
   u.seat = h.put; u.offs.push(() => { u.seat = undefined; h.stop(); });
 };
 /** @param {App} app @param {HostSession} S */

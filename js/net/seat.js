@@ -2,8 +2,8 @@
 // (a phone drops one it has no room for) comes back as the same player, and has its runner back.
 import { okPid } from './protocol.js';
 const KEY = 'harrier.seat', KEEP_MS = 10 * 60000;
-/** more: what a league's or a team's race needs to be built again (js/ui/leagueLive.js, js/ui/teamLive.js)
- * @typedef {{ code: string, pid: string, kind?: 'league' | 'team', more?: Record<string, unknown> }} Seat */
+/** key: what the relay knows this game by. more: what a league's or a team's race needs to be built again (js/ui/leagueLive.js, js/ui/teamLive.js)
+ * @typedef {{ code: string, pid: string, key?: string, kind?: 'league' | 'team', more?: Record<string, unknown> }} Seat */
 
 /** Kept only while out of sight: a tab copied from this one doesn't sit in the same seat. Returns how to
  * keep it now (the page is closing) and how to stop.
@@ -22,6 +22,6 @@ export function takeSeat(now = Date.now()) {
     const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null');
     drop();
     return s && typeof s.code === 'string' && okPid(s.pid) && now - s.at < KEEP_MS 
-      ? { code: s.code, pid: s.pid, ...(s.kind === 'league' || s.kind === 'team' ? { kind: s.kind, more: Object(s.more) } : {}) } : null;
+      ? { code: s.code, pid: s.pid, ...(typeof s.key === 'string' && /^[a-z0-9]{12,40}$/.test(s.key) ? { key: s.key } : {}), ...(s.kind === 'league' || s.kind === 'team' ? { kind: s.kind, more: Object(s.more) } : {}) } : null;
   } catch { return null; }
 }
