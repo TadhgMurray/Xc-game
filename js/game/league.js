@@ -155,6 +155,12 @@ export function cleanLeague(x, code) {
   }
   return out;
 }
+/** My results as this device has them and as the league has them, in one: some may be from another device, or from before this
+ * one left the league and came back. Oldest first. @param {LeagueResult[]} mine @param {LeagueResult[]} theirs */
+export function mergeResults(mine, theirs) {
+  const all = new Map([...theirs, ...mine].map((r) => [[r.vs, r.s, r.k, r.at].join('|'), r]));
+  return [...all.values()].sort((a, b) => a.at - b.at).slice(-MAX_RESULTS);
+}
 /** @param {unknown} x @returns {LeagueResult|null} */
 function cleanResult(x) {
   const r = rec(x);

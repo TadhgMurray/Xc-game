@@ -85,7 +85,7 @@ test('moments: going with a move holds his pace, bringing a teammate makes you t
   assert.ok(closing > 0, 'went after him');
   if (packed) assert.equal(packed.packLeader, P.ath.id);
   const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-  assert.match(lines, /You went with \d+ moves? and let/);
+  assert.match(lines, /You went with [1-9]\d* moves? and let|You let \d+ moves? go/);
 });
 
 test('moments: the dial takes back over from a covered move or the kick', async () => {

@@ -6,7 +6,7 @@
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
-import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
+import { RNG, clamp, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
@@ -683,8 +683,7 @@ function formLine(c, D, what, entry, o) {
   const f = rf.f, L = formLabel(f), sec = K.formSeconds(f, D, c.sex, c.tier);
   entry.form = +f.toFixed(4);
   o.form = { f, label: L.label, sec };
-  o.lines.push(`Race-day form: ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}% (${L.label}), worth about ${Math.abs(sec)} s `
-    + `${sec >= 0 ? 'in your favor' : 'against you'}.`);
+  o.lines.push(`Race-day form: ${signPct(f)} (${L.label}), worth ${sec ? `about ${Math.abs(sec)} s ${sec > 0 ? 'in your favor' : 'against you'}` : 'less than a second'}.`);
   c.lastRaceForm = { ...rf, s: c.season, w: K.current(c)?.week ?? 0, meet: what, t: 1 };
 }
 /** Whose champion you are: a Division III title is a Division III title. @param {TCareer} c @param {TrackMeet} meet */
