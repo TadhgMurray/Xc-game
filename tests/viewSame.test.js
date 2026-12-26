@@ -85,7 +85,7 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
       { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' },
       { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 440, 1200] },
       // (a track from behind, its lines cut off where nearer ground hides them)
-      { course: 'hayward', dist: 5000, teams: 3, view: 'chase' }, { course: 'franklinfield', dist: 3001, teams: 3, view: 'chase', at: [0, 62, 105] }]) {
+      { course: 'hayward', dist: 5000, teams: 3, view: 'chase' }, { course: 'hayward', dist: 3001, teams: 3, view: 'chase', at: [0, 62, 105] }]) {
       const pg = await b.newPage({ viewport: { width: 640, height: 820 } });
       /** @type {string[]} */ const said = [];
       pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
