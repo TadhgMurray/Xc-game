@@ -267,5 +267,5 @@ export const PRO_CLUBS = [
   ['Atlanta Track Club', 'ATC', '#e0312f', '#ffffff', 2, 'Atlanta, Georgia'], ['Minnesota Distance Elite', 'MDE', '#14284b', '#76bc43', 2, 'Minneapolis, Minnesota'],
   ['New York Athletic Club', 'NYAC', '#ffffff', '#c8102e', 2, 'New York City'], ['Peninsula Distance Club', 'PDC', '#4f9a47', '#ffffff', 1, 'Redwood City, California'],
   ['GRC Tracksmith', 'GRC', '#0b4db3', '#ffffff', 1, 'Washington, D.C.'], ['Garden State Track Club', 'GSTC', '#1a1a1a', '#f2ea1c', 1, 'New Jersey'],
-  ['Driftless Distance Project', 'DDP', '#1a1a1a', '#e84fa8', 1, 'southwest Wisconsin'], ['HOKA Aggies Running Club', 'ARC', '#22307a', '#ffffff', 1, 'Northern California'],
+  ['Driftless Distance Project', 'DDP', '#1a1a1a', '#e84fa8', 1, 'Southwest Wisconsin'], ['HOKA Aggies Running Club', 'ARC', '#22307a', '#ffffff', 1, 'Northern California'],
 ];

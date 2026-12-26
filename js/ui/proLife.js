@@ -1,9 +1,10 @@
 // A pro's winter: its two pages (the invitations, then the contract and the money), its panel on the hub, and how it went
 // on the season's last page. The rules are in game/proLife.js.
-import { esc } from '../util.js';
+import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
-import { courseById } from '../data/courses.js';
-import { bandPage, footBar, onPage, panel } from './pageKit.js';
+import { courseById, eventName } from '../data/courses.js';
+import { bandPage, footBar, onPage, panel, BIG } from './pageKit.js';
+import { clubPlace } from '../game/clubs.js';
 import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
 import * as RV from '../game/rivals.js';
@@ -75,6 +76,23 @@ function moneyPage(app, c, onDone) {
     if (b.id === 'pro-start') { P.startWinter(c); K.saveCareer(c); onDone(); return; }
     if (b.dataset.buy && P.toggleBuy(c, b.dataset.buy)) moneyPage(app, c, onDone);
   } });
+}
+
+/** After college: the club, what it pays and wants, and why it wants you. @param {Career} c */
+export function proPage(c) {
+  const o = K.proOffer(c), D = P.CONTRACTS[o.step], club = esc(o.club.name), rows = P.bestCollege(c), alone = !c.mp; // (a shared career has no money)
+  const pay = `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living, which leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
+  const none = `<p>They have a place for you, but no contract.${alone ? ' A part-time job pays for your living.' : ''}</p>${alone ? `<p>${esc(D.wants)}</p>` : ''}`;
+  let offer = none;
+  if (o.sponsored) offer = alone ? pay : '<p>A professional contract.</p>';
+  const why = rows.length ? `<ul class="sched">${rows.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ` : ''}of ${h.of}, in ${fmtTime(Number(h.time), h.track ? 2 : 0)}</small></span><span class="rs">${ordinal(Number(h.place))}</span></li>`).join('')}</ul>` : '';
+  return {
+    crumbs: '<span class="tag">Graduation</span>', title: club, style: STYLE, screen: 'pro-offer',
+    head: `<p class="lead">${esc(clubPlace(o.club.id))}. ${o.sponsored ? 'They want you to turn pro.' : 'You can run for them unsponsored.'}</p>`,
+    body: panel(o.sponsored ? 'The offer' : 'No contract yet', offer) + (why ? panel(o.sponsored ? 'Why they want you' : 'Your best in college', why) : '')
+      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>${o.sponsored ? 'Sign and turn pro' : 'Keep running'}</button></div>`
+      + `<div class="btn-row pro-stop"><button class="btn" data-x="retire">Retire</button><span class="muted">${c.mp ? 'Your career ends after college.' : 'Your career ends after college. You\'re asked once more.'}</span></div>`,
+  };
 }
 
 /** On the hub: what they want, and how it's going. @param {Career} c */
