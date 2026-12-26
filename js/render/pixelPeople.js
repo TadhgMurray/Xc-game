@@ -756,7 +756,7 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- planNext's own, and how it goes on
   planFast(r, [phase, w], [k, kTrue, v], [a, da, cssK], keyAt, specAt) {
-    const f = this.f, two = this.sc.timeScale >= 16;
+    const f = this.f, two = this.sc.timeScale >= 16, crew = this.toWorker();
     for (let j = 1; j <= AHEAD_BY; j++) {
       const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = sizeOn(kTrue, v, j) / f;
       const css = sizeOn(kTrue, v, j) / cssK, turned = a + da * j, kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(turned, css);
@@ -767,6 +767,7 @@ export class PixelPeople {
       want(at, kk, tn, j);
       // (so near the next pose, size or turn that a little more or less makes it that one: that too, once there is room. Two in three
       // of those still made on the page were next to the one asked for)
+      if (!crew) continue; // (made here, they'd only be more to make)
       const e = 0.02 + 0.03 * j;
       for (const by of [-e, e]) {
         const r1 = frameOf(phase + w * j + (by * Math.PI) / 4), a1 = two ? r1 & ~1 : r1, s1 = s * (1 + by / 5), k1 = s < 1 || this.tooBig(s1) ? kk : pband(s1) * f, t1 = turnOf(turned + by / 5, css);
@@ -782,7 +783,7 @@ export class PixelPeople {
    * @param {{ j: number, k: number, turn: number }[]} L how many frames on, their size (pixels a meter) and turn then @param {number} n how many of L
    */
   soon(r, o, step, L, n) {
-    if (!(step >= 0 && step < 5) || !this.planning()) return;
+    if (!(step >= 0 && step < 5) || !this.toWorker() || !this.planning()) return; // (with no worker they'd be made here: no more of them than are drawn)
     const f = this.f, w = behindOf(r, o), two = this.sc.timeScale >= 16;
     for (let i = 0; i < n; i++) {
       const { j, k: s, turn } = L[i], kArt = s * this.sc.dpr;

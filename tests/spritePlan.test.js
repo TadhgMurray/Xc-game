@@ -125,3 +125,12 @@ test('one coming into the picture is asked for as they will be then', () => {
   assert.deepEqual(s.sends.map((/** @type {any} */ p) => [p.back.at, p.back.tn, p.due]), [[1, 1, 1], [2, 1, 2]]);
   s.sends.length = 0; s.soon(r, {}, -3, L, 2); assert.equal(s.sends.length, 0, 'a jump of the stride: not known');
 });
+
+test('with no worker, nothing is asked for beyond what a runner in the picture will surely want', () => {
+  const pp = people(8), r = runner(11), q = /** @type {any[]} */ ([]); pp.toWorker = () => false; pp.planning = () => true; pp.plan = (/** @type {any} */ p) => { q.push(p); };
+  // (from the second frame on: how fast the stride goes isn't known in the first)
+  for (let i = 0; i < 6; i++) { r.phase = 0.2 + i * 0.5; if (i < 2) q.length = 0; draw(pp, r, { k: 40, t: 40 }); }
+  assert.ok(q.length > 0); assert.ok(q.every((p) => !(p.due > 4)));
+  q.length = 0; pp.soon(/** @type {any} */ ({ phase: 1, ath: { id: 'z', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } }), {}, 0.5, [{ j: 1, k: 100, turn: 1 }], 1);
+  assert.equal(q.length, 0);
+});
