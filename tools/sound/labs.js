@@ -1,6 +1,7 @@
 // Ideas for the race's sound that aren't in the game: rec.cjs --lab name plays one over the real race in place of what
 // the game has, so the two can be heard side by side. Nothing here is loaded by the game.
 import * as M from './make.js';
+import { real } from './real.js';
 import { Kit, Near } from '../../js/soundKit.js';
 import { bankOf, breaths as breathsOf, footfalls, herdOf, scale, SEED } from './bank.js';
 import { H1 } from '../../js/render/sideView.js';
@@ -128,6 +129,7 @@ async function besideOf(race) {
 
 /** @type {Record<string, (u: any) => any>} */
 export const labs = {
+  real,
   /** the weather and the ground by the course: rain on your jacket, on the grass and off the trees, wind in the trees that are there, a stream */
   async nature(u) {
     const K = desk(u), { race, ac } = u, by = await besideOf(race), bare = race.course.theme.trees === 'bare'; K.mute('rain', 'wind');
