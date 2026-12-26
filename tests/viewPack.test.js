@@ -55,6 +55,7 @@ test('a race it has no way to draw stays the page\'s, and so does every race nob
   const race = raceAt('shelby');
   assert.ok(drawable(race));
   for (const k of ['steeple', 'cuts', 'onCourse', 'online', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  assert.ok(!drawable(Object.create(race, { course: { value: { ...race.course, track: true } } })), 'a track');
   assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);
 });
 

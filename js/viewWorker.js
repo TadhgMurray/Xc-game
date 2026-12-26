@@ -11,6 +11,8 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {typeof import('./render/viewOpts.js').VIEW} */ let look;
 /** @type {Scene} */ let scene;
 /** @type {Scene['race']} */ let race;
+/** the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = () => { const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
@@ -35,7 +37,7 @@ const DO = {
     scene.setRace(race);
     const pump = new WarmPump();
     // (looked at now and then as well: what waits on the GPU has no answer to wake it)
-    const go = () => { if (pump.on(() => scene.warmUp()) && pump.done) post({ k: 'warm' }); else setTimeout(go, 16); };
+    const go = () => { if (!pump.on(() => scene.warmUp()) || !pump.done) { setTimeout(go, 16); return; } inDepth(); post({ k: 'warm' }); };
     go();
   },
   /** @param {{ url: string, im: ImageBitmap | null }} m */
@@ -52,7 +54,7 @@ const DO = {
   /** @param {{ A: Float64Array<ArrayBuffer> }} m */
   draw({ A }) {
     P.unpack(A, race, scene, look);
-    try { scene.frame(A[1]); } finally { post({ k: 'drawn', A }, [A.buffer]); }
+    try { inDepth(); scene.frame(A[1]); } finally { post({ k: 'drawn', A }, [A.buffer]); }
   },
 };
 globalThis.onmessage = async (/** @type {MessageEvent} */ e) => {
