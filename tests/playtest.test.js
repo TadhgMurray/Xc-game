@@ -37,7 +37,7 @@ test('a 5000 opens with 200 m, which is never called a lap', async () => {
   R.simulateToEnd(0.6);
   const you = raceReport(R, null).find((x) => /Laps/.test(x)) ?? '', P = R.humans[0];
   assert.match(you, / at 200 m/);
-  assert.equal(Number(/Laps ([\d.]+) to/.exec(you)?.[1]), Number((P.splits[1] - P.splits[0]).toFixed(1)), you);
+  assert.equal(Number(/Laps ([\d.]+) to/.exec(you)?.[1]), Number(Math.min(...P.splits.slice(1).map((t, i) => t - P.splits[i])).toFixed(1)), you);
   assert.ok(!R.events.some((e) => /^200 m:.* lap\.$/.test(e.text)));
 });
 

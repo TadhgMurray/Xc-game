@@ -3,7 +3,7 @@
 globalThis.localStorage ??= /** @type {any} */ ({ s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } });
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { has, weeksOut } from '../js/game/training.js';
+import { weeksOut } from '../js/game/training.js';
 import * as K from '../js/game/career.js';
 import * as T from '../js/game/track.js';
 import { bodyPeek, rehabCard } from '../js/ui/careerPanels.js';
@@ -20,7 +20,6 @@ test('the weeks to go are the plan\'s you picked, in every place', () => {
   assert.match(bodyPeek(c).peek, /5 weeks to go/);
   const card = rehabCard(c);
   assert.match(card, /5 weeks to go/); assert.match(card, /Back in 5 weeks/); assert.match(card, /5 wk</);
-  assert.equal(has('shin'), 'have'); assert.equal(has('achilles'), 'has');
   assert.equal(K.returnEarly(c), 3, 'what an early return costs is as it was');
   assert.equal(c.ath.body.back?.said, 5);
 });

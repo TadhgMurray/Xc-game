@@ -2,7 +2,7 @@
 // history and coaching career), meet days, season review, job offers and recruiting.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal, stop, list, signedPct } from '../util.js';
+import { esc, fmtTime, ordinal, stop, list, signPct } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, courseFor, DIVISIONS, xcDist, eventName } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
@@ -546,7 +546,7 @@ function weekNote(d, meet) {
 function sevenPanel(d) {
   const seven = sevenOf(d), avg = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
   const row = (/** @type {Ath} */ a, /** @type {number} */ i) => `<div data-ath="${a.id}" style="display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><b class="num" style="font:800 18px var(--cond)">${i + 1}</b><span>${a.id === d.packLeader ? '★ ' : ''}<b>${esc(fullName(a))}</b> <span class="muted" style="font-size:13px">${esc(TM.yrText(d, a, D.yrLabel))}, ${TACT[a.tactic].label}, ${esc(PERS[a.pers]?.label ?? '')}</span> ${buyBar(a)}</span>${stateTag(a)}<span class="tag">${ovr(a.a)}</span></div>`;
-  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${signedPct(avg)}. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
+  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${signPct(avg)}. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
 }
 /** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped */
 function weekTab(d, e, raceWeek, skipped) {

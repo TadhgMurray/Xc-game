@@ -252,7 +252,7 @@ function groupPanel(g) {
 /** @param {import('../game/career.js').MeetResult | undefined} res @param {boolean} sk @param {boolean} dnq */
 function resultText(res, sk, dnq) {
   const events = res && 'events' in res ? res.events : [];
-  if (events.length) return events.filter((r) => r.place).map((r) => `${ordinal(r.place ?? 0)} ${esc(eventName(r.ev).replace(' m', ''))}`).join('<br>') || 'DNS';
+  if (events.length) return events.filter((r) => r.place).map((r) => `${ordinal(r.place ?? 0)} ${esc(eventName(r.ev).replace(/ m$/, ''))}`).join('<br>') || 'DNS';
   if (res) return res.place ? `${ordinal(res.place)}, ${fmtTime('time' in res ? res.time : null, 0)}` : 'DNS';
   if (sk) return 'Skipped';
   return dnq ? 'DNQ' : '';
