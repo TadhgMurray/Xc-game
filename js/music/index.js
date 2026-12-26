@@ -174,7 +174,6 @@ function panelHtml() {
 }
 function pageGame() {
   return `<div class="panel"><h3>Harrier soundtrack</h3>
-    <p>Chiptune written by the game as it plays: easy-going in the menus, building lap by lap through a race, the drums coming in mid-race and the lead on the run-in, and a slow outro once you're over the line. Every song is new.</p>
     <div class="mus-row mus-big">${transport()}<span class="mus-now">${esc(nowText())}</span></div></div>`;
 }
 function pageFiles() {

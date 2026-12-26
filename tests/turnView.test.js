@@ -6,8 +6,8 @@ import { Scene } from '../js/render/scene.js';
 /** @param {object} o what the scene has @param {number} needs frames the behind view takes to be ready */
 const scene = (o, needs) => {
   const s = Object.create(Scene.prototype), did = { coming: 0, again: 0 };
-  Object.assign(s, { view: 'side', turning: 0, race: { t: 60 }, opts: {}, pp: { fresher() {} },
-    chase: { ready: true, coming: () => ++did.coming >= needs, notComing: () => { did.again++; } } }, o);
+  Object.assign(s, { view: 'side', turning: 0, building: 0, hasRace: true, sideShown: false, sideDone: true, race: { t: 60 }, opts: {}, pp: { fresher() {} },
+    chase: { glWarm: true, coming: () => ++did.coming >= needs, notComing: () => { did.again++; } } }, o);
   return { s, did };
 };
 
@@ -30,7 +30,24 @@ test('pressed again before it is shown, the side view stays', () => {
   assert.equal(s.view, 'side'); assert.equal(s.viewNext, 'side'); assert.equal(s.turning, 0);
 });
 
-test('at once before the gun, in a split screen, and to the side view', () => {
-  for (const o of [{ race: { t: 0 } }, { opts: { shared: {} } }, { chase: null }]) { const { s } = scene(o, 5); s.turnTo('chase'); assert.equal(s.view, 'chase'); }
-  const { s } = scene({ view: 'chase' }, 5); s.turnTo('side'); assert.equal(s.view, 'side');
+test('a behind view not made yet is made in pieces first, before the gun or after', () => {
+  for (const t of [0, 60]) {
+    const { s } = scene({ race: { t } }, 1); let made = 0;
+    s.chase.glWarm = false; s.chase.warmUp = () => { if (++made === 20) s.chase.glWarm = true; };
+    s.turnTo('chase');
+    for (let i = 0; i < 20; i++) { s.turn(); assert.equal(s.view, 'side'); }
+    s.turn(); assert.equal(s.view, 'chase');
+  }
+});
+
+test('the side view is drawn unseen the first time only', () => {
+  const { s } = scene({ view: 'chase' }, 1); let n = 0;
+  s.sideUnseen = () => ++n >= 4;
+  s.turnTo('side'); assert.equal(s.viewNext, 'side');
+  s.turn(); s.turn(); s.turn(); assert.equal(s.view, 'chase'); s.turn(); assert.equal(s.view, 'side');
+  s.view = 'chase'; s.sideShown = true; s.turnTo('side'); assert.equal(s.view, 'side');
+});
+
+test('at once in a split screen', () => {
+  const { s } = scene({ opts: { shared: {} } }, 5); s.turnTo('chase'); assert.equal(s.view, 'chase');
 });

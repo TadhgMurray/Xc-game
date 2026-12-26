@@ -158,6 +158,10 @@ export const CLIMATE = {
   deerfield: { rain: 0.28, snow: 0 },
   silvercreek: { rain: 0.35, snow: 0.05 },
   rvxc: { rain: 0.28, snow: 0 },
+  halswell: { rain: 0.27 },
+  saxton: { rain: 0.27 },
+  agrodome: { rain: 0.37 },
+  ascot: { rain: 0.27 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -296,6 +300,10 @@ export const SEASON = {
   deerfield: [12.6, 9.1],
   silvercreek: [12.7, 11.5],
   rvxc: [12.45, 10.5],
+  halswell: [-5.5, 6.5],
+  saxton: [-5.3, 6.6],
+  agrodome: [-5.1, 6.6],
+  ascot: [-5.5, 6.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -428,7 +436,7 @@ export function forecastLines(fc, _course) {
       'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   const fz = fc.pFrozen >= 0.3 ? ' It could fall as snow.' : '';
   const pRain = fc.pRain ?? 0;
-  let rain = 'No rain is forecast.';
+  let rain = 'No rain in the forecast.';
   if (fc.rain0 > 0) rain = `${pct(fc.pHeavier ?? 0)} chance it gets heavier, ${pct(fc.pEase ?? 0)} it clears.${fz}`;
   else if (pRain >= 0.05) {
     const when = fc.window[0] < 0.3 ? 'early' : 'late', how = fc.peak > 0.55 ? ', maybe heavy' : '';
@@ -445,9 +453,9 @@ export function forecastLines(fc, _course) {
 }
 /** @param {number} g */
 function groundLine(g) {
-  if (g > 0.18) return 'It\'s soft and heavy underfoot.';
-  if (g > 0.06) return 'It\'s a little soft underfoot.';
-  return g < -0.12 ? 'It\'s firm and fast underfoot.' : 'Underfoot it\'s about as usual.';
+  if (g > 0.18) return 'The footing is soft and heavy.';
+  if (g > 0.06) return 'The footing is a little soft.';
+  return g < -0.12 ? 'The footing is firm and fast.' : 'The footing is about normal.';
 }
 /** @param {Forecast} fc */
 export function forecastShort(fc) {

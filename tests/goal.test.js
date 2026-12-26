@@ -35,7 +35,7 @@ test('how it went', () => {
   ran(c, { time: t.v + 3.2 });
   assert.match(G.goalEnd(c).t, /3\.2 s short\.$/); assert.equal(G.goalEnd(c).k, 'bad');
   ran(c, { time: t.v - 0.5, meet: 'State championship', key: 'big' });
-  assert.match(G.goalEnd(c).t, /at State, in the last race you had\.$/); assert.equal(G.goalEnd(c).k, 'good');
+  assert.match(G.goalEnd(c).t, /at State, in your last race\.$/); assert.equal(G.goalEnd(c).k, 'good');
   G.pickGoal(c, 'rival');
   assert.match(G.goalEnd(c).t, /never met/);
   c.h2h[r.id] = { w: r.w + 2, l: r.l + 1 };
