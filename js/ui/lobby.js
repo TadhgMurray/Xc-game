@@ -9,6 +9,7 @@ import { KIT_KEYS } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
 import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
+import { TAKE_VER } from '../net/pace.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
 import { aheadSoon } from './aheadMeet.js';
 import { buildMpRace, sameCheck, sentCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
@@ -334,6 +335,9 @@ function playersList(list, myPid, { kick = false, hostPing = null, arm = null, t
   };
   let how = teams.length ? 'Everyone races for their team.' : 'Runners in the same uniform race as one team.';
   if (alone) how = 'Everyone races alone: no team scores.';
+  // (their game can't go on with a race whose host has gone, nor follow one that does: session.js canTake)
+  const old = list.find((p) => (p.gv ?? 0) < TAKE_VER);
+  if (old) how += ` ${esc(old.name)} has an older version: the race ends if the host leaves.`;
   return `<ul class="mp-list${teams.length ? ' teams' : ''}">${groupByTeam(list, teams, li)}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. ${how}</p>`;
 }
 /** the rules of a guillotine race in a line, for those here now @param {Setup} s @param {Player[]} pl */

@@ -12,18 +12,14 @@ import { bandPage, tableHtml } from './pageKit.js';
 /** @typedef {import('./screenTypes.js').Runner} Runner */
 /** @typedef {import('./screenTypes.js').RelayDef} RelayDef */
 
-/**
- * Times are rounded up to the hundredth, as photo-finish timing does (this also keeps 119.996
- * from printing as 1:60.00).
- * @param {number} t
- */
-const fmtTime = (t) => fmtRaw(Math.sign(t) * Math.ceil(Math.abs(t) * 100 - 1e-6) / 100, 2);
+/** to the hundredth, as the hub and the records give it @param {number} t */
+const fmtTime = (t) => fmtRaw(t, 2);
 /** a gap behind the winners, in hundredths as the times are @param {number} t */
-const fmtGap = (t) => gapRaw(Math.ceil(t * 100 - 1e-6) / 100, 2);
+const fmtGap = (t) => gapRaw(t, 2);
 /** @param {number | null | undefined} t */
 const split = (t) => {
   if (t == null) return '—';
-  return t < 60 ? t.toFixed(2) : fmtTime(t);
+  return t < 59.995 ? t.toFixed(2) : fmtTime(t);
 };
 
 /** a team's place in the relay: every runner in a relay race has one @param {Runner} r */
@@ -66,7 +62,7 @@ export function relayReport(race) {
   let s = `Your team finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}.`;
   if (mine >= 0) {
     const rank = res.map(({ r }) => legs(r)[mine]).filter((t) => t != null).sort((a, b) => a - b).indexOf(sp[mine] ?? NaN) + 1;
-    s += ` Your leg ${split(sp[mine])}, ${ordinal(rank)} fastest.`;
+    s += ` Your leg ${split(sp[mine])}, ${rank === 1 ? 'the' : ordinal(rank)} fastest on that leg.`;
   }
   out.push(s);
   return out;
@@ -81,10 +77,20 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   const rank = (r, k) => 1 + res.filter((x) => (legs(x.r)[k] ?? Infinity) < (legs(r)[k] ?? Infinity)).length;
   const by = P?.time ? fmtGap(P.time - (W?.time ?? 0)) : '', gap = P?.time && P.place > 1 ? `${by}${by.includes(':') ? '' : ' s'} behind ${winners}` : 'Winners';
   const hero = P?.time
+<<<<<<< HEAD
     ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<p class="res-own">${esc(P.team?.name ?? '')}. ${gap}.${mine >= 0 ? `<br>Your leg <b>${split(legs(P)[mine])}</b>, ${ordinal(rank(P, mine))} fastest.` : ''}</p>`, go)
     : heroHtml(1, 'st', W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2), `<p class="res-own">${winners}.</p>`, go);
   const own = at ? slotOf(at).legs.map((L, k) => `<tr class="${race.playerIds.has(L.ath.id) ? 'me' : ''}"><td>${R.legs[k]} m</td><td>${esc(shortName(L.ath))}</td><td class="r"><b class="num">${split(legs(at)[k])}</b></td><td class="r">${legs(at)[k] == null ? '' : ordinal(rank(at, k))}</td></tr>`).join('') : '';
   const cells = (/** @type {Runner} */ r) => {
+=======
+    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
+      P.place === 1 ? 'the winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, goHtml('res-go', continueLabel, again))
+    : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, goHtml('res-go', continueLabel, again));
+  /** @type {(string | readonly [string, string])[]} */
+  const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
+    ...R.legs.map((d, k) => /** @type {const} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))];
+  const rows = res.map(({ place, r }) => {
+>>>>>>> df19fbb6a5c963aad4c6e271e4e5aa0c2381d358
     const sp = legs(r);
     return slotOf(r).legs.map((L, k) => {
       const me = race.playerIds.has(L.ath.id), fast = sp[k] != null && sp[k] === best[k];

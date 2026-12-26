@@ -33,7 +33,7 @@ export function inboxHtml(c, n = 40) {
   if (!box.length) return '<p class="muted">Nothing yet.</p>';
   return `<ul class="inbox">${box.map((m) => {
     const p = m.pid ? programById(m.pid) : null;
-    return `<li class="msg ${m.read ? '' : 'new'} k-${m.kind}"><span class="cl" style="background:${p ? p.colors[0] : 'var(--line)'}"></span><div><div class="msg-h"><b>${esc(m.title)}</b><span class="tag">${KIND[m.kind] ?? 'Note'}</span></div><p>${esc(m.text)}</p><span class="muted when">Season ${m.s}, week ${m.w}</span></div></li>`;
+    return `<li class="msg ${m.read ? '' : 'new'} k-${m.kind}"><span class="cl" style="background:${p ? p.colors[0] : 'var(--line)'}"></span><div><div class="msg-h"><b>${esc(m.title)}</b><span class="tag">${KIND[m.kind] ?? 'Note'}</span></div><p>${esc(m.text)}</p><span class="muted when">${m.w ? `Season ${m.s}, ${m.in ? `${m.in} ` : ''}week ${m.w}` : `End of season ${m.s}`}</span></div></li>`;
   }).join('')}</ul>`;
 }
 
@@ -51,7 +51,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
     ['Program', `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
     ['School', `Academics ${esc(a.academics)}, campus life ${esc(a.life)}, facilities ${esc(a.facilities)}<br><span class="muted">${esc(a.climate)}. ${esc(a.aid)}.</span>`],
     ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
-    ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home?.name)}`],
+    ['Where', `${esc(p.region)} region, ${esc(v.dist.label.toLowerCase())}, home course ${esc(v.home?.name)}`],
     ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
     ...(visited ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
   ];
