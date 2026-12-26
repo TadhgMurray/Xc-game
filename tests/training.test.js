@@ -358,3 +358,9 @@ test('manager: walk-ons are keen, and some are late bloomers', () => {
   }
   assert.ok(bloom > 2 && bloom < 25, `${bloom} of 40 late bloomers`);
 });
+
+test('swapping a session: what it builds can be read on the chosen one too', async () => {
+  const css = (await import('node:fs')).readFileSync(new URL('../css/training.css', import.meta.url), 'utf8');
+  assert.match(css, /\.plan\.on \.sw-meta \{ color: #fff; \}/);
+  assert.doesNotMatch(css, /\.sw-meta \{[^}]*!important/, 'nothing there to beat the chosen one\'s color');
+});
