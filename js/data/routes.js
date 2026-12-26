@@ -79,6 +79,8 @@ export const ROUTES = /** @type {any} */ ({
       10000: {"run":[[422,10422]],"by":"2023 NCAA Division I South regional manual, 6K and 10K course maps"} } },
   bowdoin: { pieces: [],
     races: { 5000: {"run":[[438,5438]],"by":"official Dutchess County Parks course map (2014), traced on the NAIP photo"} } },
+  brookside: { pieces: [],
+    races: { 4828: {"run":[[271,5098]],"by":"Cool Breeze Evening Invitational course map, 2019"} } },
   bucknell: { pieces: [],
     races: { 5000: {"run":[[2904,8261]],"by":"no map found: the last part of the course, from the open fairway"},
       6000: {"run":[[79,565],[2692,8261]],"by":"Bucknell University's own course map"},
