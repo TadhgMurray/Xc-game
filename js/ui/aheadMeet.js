@@ -2,15 +2,17 @@
 // race is set up on does. How wide the start is depends on how many run. A meet's field says it in a career: it is picked
 // on a copy of the career (1 to 2 ms), and thrown away once counted.
 
+import { beginRace, dropRested, farNow, restsOver, viewEarly } from './aheadView.js';
 import { aheadOf, stopAhead } from '../render/ahead.js';
 import { warmWorkers } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
+import { Race } from '../sim/race.js';
 import { courseRating } from '../sim/rating.js';
-import { dropAhead, viewAhead } from './viewHand.js';
+import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 
-/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean }} Coming the race to come,
- * n running; solo: you alone at the keys, on a screen of your own */
+/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean, viewed?: boolean }} Coming the race to come,
+ * n running; solo: you alone at the keys, on a screen of your own (whoever else is in it); viewed: its view is begun on already */
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
 /** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
@@ -22,12 +24,18 @@ const onPage = () => { const page = document.querySelector('.screen.on')?.firstE
 
 /** @param {{ course: Coming['course'], distance: number, entrants: unknown[] }} o a race all but built @returns {Coming} */
 export const coming = ({ course, distance, entrants }) => ({ course, distance, n: entrants.length });
-/** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o */
-export function aheadRace({ course, distance, n, solo }) {
+/** What any race over a course needs, on its way. @param {{ id: string }} course @param {boolean} [solo] yours alone: fetched where it'll be drawn */
+export function aheadLoad(course, solo) {
+  if (solo && viewLoad(course.id, onPage(), farNow())) return;
+  loadLidar(course.id); preloadChase(); warmWorkers();
+}
+/** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o @param {() => boolean} [still] whether it is still to come */
+export function aheadRace({ course, distance, n, solo }, still = onPage()) {
   if (course.track) return;
-  loadLidar(course.id); preloadChase();
-  if (solo && viewAhead(/** @type {any} */ (course), distance, n, onPage())) { stopAhead(); return; } // (made where it'll be drawn)
-  dropAhead(); warmWorkers();
+  if (restsOver(course, distance, n)) return; // (the last race's view, still here, is its)
+  dropRested(true);
+  if (solo && viewAhead(/** @type {any} */ (course), distance, n, still)) { stopAhead(); return; } // (made where it'll be drawn)
+  dropAhead(); aheadLoad(course);
   aheadOf(/** @type {any} */ (course), distance, n);
 }
 /**
@@ -43,17 +51,25 @@ export function aheadSoon(ask, still = onPage(), wait = STAY) {
     try {
       const o = ask();
       if (!o) return;
-      aheadRace(o);
+      if (!o.viewed) aheadRace(o, still);
       if (!o.course.track) timer = setTimeout(() => { if (still()) courseRating(/** @type {any} */ (o.course), o.distance); }, RATE);
     } catch (e) { console.warn('race not begun early', e); }
   }, wait);
 }
 /**
  * @template C @param {C} c the career, left as it is @param {(copy: C) => { course: { id: string }, distance: number,
- *   entrants: unknown[] }} setup the race it would run now @param {boolean} [solo] you run it yourself, alone
+ *   entrants: unknown[] }} setup the race it would run now @param {string} [mode] what you do in it (raceScreen.js)
  */
-export function aheadMeet(c, setup, solo) {
-  aheadSoon(() => ({ ...coming(setup(structuredClone(c))), solo }));
+export function aheadMeet(c, setup, mode = 'player') {
+  const still = onPage();
+  aheadSoon(() => {
+    const o = setup(structuredClone(c));
+    if (!viewEarly(o.course)) return { ...coming(o), solo: mode === 'player' };
+    // (its whole view, made for a race of the copy's: the real one looks the same, and takes it)
+    aheadLoad(o.course, mode === 'player');
+    beginRace({ course: /** @type {any} */ (o.course), D: o.distance, n: o.entrants.length }, () => new Race(/** @type {any} */ (o)), still, mode);
+    return { ...coming(o), viewed: true };
+  });
 }
 /** the race is on: it makes the rest itself */
 export function leaveMeet() { clearTimeout(timer); asked = null; stopAhead(); }

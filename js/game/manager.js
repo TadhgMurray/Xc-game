@@ -74,7 +74,7 @@ import { shape5k } from './workouts.js';
  *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],
  *   preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
  *   left?: { name: string, ovr: number }[], prospects: Member[] | null, points: number,
- *   hist?: { s: number, rank: number, goal: string, met: boolean, team?: string,
+ *   hist?: { s: number, trk?: boolean, rank: number, goal: string, met: boolean, team?: string,
  *     rows: { meet: string, place: number | null, of: number }[] }[],
  *   rep: number, career: Stint[], jobs?: Jobs | null,
  *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
@@ -811,7 +811,8 @@ function xcEntry(d, meet, of, mine, lead) {
     teamPlace: mine?.place ?? null, of, score: mine?.score ?? null, top };
   d.history.push(entry);
   d.results[`${d.season}:${meet.key}`] = entry;
-  const as = mine ? `${ordinal(mine.place)} as a team` : 'no team score';
+  let as = mine ? `${ordinal(mine.place)} as a team` : 'no team score';
+  if (mine?.place === 1 && meet.champ) as = 'team champions';
   note(d, `${meet.name}: ${as}.`, mine && mine.place <= 3 ? 'good' : '');
 }
 /**
@@ -855,7 +856,6 @@ function xcRunner(d, race, meet, a, x) {
 function xcTitles(d, meet, mine, ours) {
   if (mine?.place === 1) {
     d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 });
-    note(d, `${meet.name}: team champions.`, 'good');
   } else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });
   const w = ours.find((x) => x.place === 1);
   if (!w) return [];
@@ -941,7 +941,7 @@ export function beginOffseason(d) {
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
   d.hist ??= [];
-  d.hist.push({ s: d.season, rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
+  d.hist.push({ s: d.season, ...(TM.inTrack(d) ? { trk: true } : {}), rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
     rows: rev.rows.map((r) => ({ meet: r.meet, place: r.teamPlace, of: r.of })) });
   note(d, `${grads.length} senior${grads.length === 1 ? '' : 's'} graduate.`);
   if (left.length) note(d, `${left.map(fullName).join(' and ')} entered the transfer portal and left.`, 'bad');
@@ -1104,7 +1104,7 @@ function recruitWeek(d, rng) {
     if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1))) {
       const t = rng.pick(others);
       p.gone = t ? t[0] : 'another program';
-      if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${p.gone}.`, k: 'bad' });
+      if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${stop(p.gone)}`, k: 'bad' });
     }
   }
   return out;
@@ -1344,7 +1344,7 @@ export function takeJob(d, i) {
   d.prospects = makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   const up = o.tier === 'college' && oldTier === 'hs' ? ', a step up to college' : '';
-  note(d, `${d.coach} ${fired ? 'was let go by' : 'left'} ${oldName} and takes over at ${t.name}${up}.`, 'good');
+  note(d, `${d.coach} ${fired ? '' : `left ${oldName} and `}takes over at ${t.name}${up}.`, 'good'); // (let go: the notebook has it already)
   saveDynasty(d);
   return true;
 }

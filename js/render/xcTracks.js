@@ -16,10 +16,13 @@ const WHITE = '#f1eee6';
  * the straights from the middle and across; turf: grass from curb to curb as far as this along the way the straights lie (m
  * from the middle; under 0, from there on), the track's surface past it, with a soccer field marked on it, if any, so long and wide */
 /** @type {Record<string, { pitch?: number[][], turf?: number, lines?: [number, number] }>} */
-const FIELDS = {
+export const FIELDS = {
   mtsac: { pitch: [[-53.9, -26.9], [-55, 27.4], [59.6, 27.4], [59.9, -25.8]] },
   elgoibar: { turf: 51, lines: [92, 60] },
   lane: { turf: -57 },
+  natchitoches: { pitch: [[-69, -10.8], [-68.8, 28], [51.6, 25.7], [50.9, -20.4]] },
+  cabell: { turf: 55.5 },
+  hpa: { pitch: [[-57.5, 20.7], [-56.3, -24.4], [56.8, -26.7], [58.3, 28.9]] },
 };
 
 /** the tracks of a race's course @param {View} v @returns {TrackOval[]} */
@@ -42,11 +45,12 @@ export function trackAt(v, x, y, more = 0) {
     const a = (x - o.x) * o.ux + (y - o.y) * o.uy, b = (y - o.y) * o.ux - (x - o.x) * o.uy;
     const d = Math.hypot(Math.max(0, Math.abs(a) - o.str / 2), b) - o.r;
     if (d > o.w + more) continue;
-    if (d < 0 && o === OVALS[v.sc.course.id]) continue; // (the field inside left as the ground is)
     const F = FIELDS[v.sc.course.id];
+    if (d < 0 && !F && o === OVALS[v.sc.course.id]) continue; // (the field inside left as the ground is)
     const turf = F?.turf ?? 0;
     let green = !!turf && a * Math.sign(turf) < Math.abs(turf);
-    if (F?.pitch) green = Math.abs(a) < 58 && Math.abs(b) < 27;
+    const inside = (/** @type {number[][]} */ P, /** @type {number} */ k, /** @type {number} */ u) => u > Math.min(...P.map((c) => c[k])) && u < Math.max(...P.map((c) => c[k]));
+    if (F?.pitch) green = inside(F.pitch, 0, a) && inside(F.pitch, 1, b);
     return d < 0 && green ? 'turf' : 'track';
   }
   return null;
@@ -70,7 +74,7 @@ export function trackPieces(v, o) {
   /** @type {Piece[]} */ const out = [];
   const past = (F.turf ?? 0) < 0, cut = Math.min(end, F.turf ?? -end), whole = o !== OVALS[v.sc.course.id];
   if (cut > -end && (whole || !past)) out.push({ rows: field(-end, cut), col: past ? null : 'turf' });
-  if (whole && cut < end) out.push({ rows: field(cut, end), col: past ? 'turf' : null });
+  if ((whole || F.pitch) && cut < end) out.push({ rows: field(cut, end), col: past ? 'turf' : null });
   if (F.pitch) { const [A, B, C, D] = F.pitch.map(([p, q]) => from(o, p, q)), a = row(A, D, 29), b = row(B, C, 29); out.push({ rows: a.map((p, i) => row(p, b[i], 18)), col: 'turf' }); }
   const n = Math.ceil(L / 2);
   out.push({ rows: Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_u, k) => onOval(o, (i / n) * L, (k / 4 - 0.5) * o.w))), col: null });

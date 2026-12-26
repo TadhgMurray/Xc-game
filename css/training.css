@@ -125,6 +125,11 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
   .wd small { font-size: 13px; }
   .sp-w i { font-size: 13px; }
 }
+/* (the smallest phones: "Fartlek" and "Strides" whole) */
+@media (max-width: 359px) {
+  .wd { padding-left: 0; padding-right: 0; }
+  .wd b { font-size: 12px; letter-spacing: -.4px; margin: 0 -2px; }
+}
 @media (max-width: 420px) {
   .dopts, .dopts.summers { grid-template-columns: minmax(0, 1fr); }
 }

@@ -2,10 +2,18 @@
 // long frame the race makes up its time gently, the picture moving on with it (raceScreen.paced).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SteadyPeople } from '../js/render/steadyPeople.js';
+import { SteadyPeople, outline } from '../js/render/steadyPeople.js';
+import { PixelImage } from '../js/render/pixelImage.js';
 import { paced } from '../js/ui/raceScreen.js';
 
 const A = 3, a = 1 / A; // screen pixels an art pixel, a laptop's
+
+/** what each canvas made here was last given to show, by the pixel */ const shown = new Map();
+globalThis.ImageData ??= /** @type {any} */ (class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } });
+globalThis.document ??= /** @type {any} */ ({ createElement: () => {
+  const cv = { width: 0, height: 0, getContext: () => ({ drawImage() {}, putImageData(d) { shown.set(cv, new Uint32Array(d.data.slice().buffer)); } }) };
+  return cv;
+} });
 
 /** where on the screen someone truly at x is put, the camera's fraction of an art pixel being sub (screen pixels) */
 const put = (st, r, x, sub) => st.place(r, x - sub, 100)[0] + Math.round(sub + st.x * A);
@@ -65,6 +73,51 @@ test('the rectangles put on again cover everyone, never overlap, and take whole 
         for (let x = Math.max(0, Math.floor((boxes[k] - px) / A)); x < Math.min(W, (boxes[k + 2] - px) / A); x++) assert.equal(seen[y * W + x], 1, 'someone left out');
       }
     }
+  }
+});
+
+test('a rope by a runner stays where the rest of the picture is, but where they are in front of it', () => {
+  const W = 120, H = 80, w = 9, h = 20, px = new Uint32Array(w * h);
+  for (let y = 2; y < 18; y++) for (let x = 2; x < 7; x++) px[y * w + x] = 0xff112233;
+  const im = new PixelImage(w, h, px), body = (x, y) => x >= 52 && x < 57 && y >= 32 && y < 48;
+  let moved = 0;
+  for (let i = 0; i < 60; i++) {
+    const st = new SteadyPeople(), sub = [((i * 0.37) % 3) - 1.5, ((i * 0.23) % 3) - 1.5], drawn = [];
+    st.hold({ x: 54 / a + ((i * 7) % 10) / 10 + 0.01, y: 50 / a + ((i * 3) % 10) / 10 }, a);
+    st.line(0, 36, 119, 40, 1); // (one behind them, then them, then one in front)
+    st.place({}, 54 / a, 50 / a); st.figure(im, 50, 30, 1); st.add(54 / a, 50 / a, 30);
+    st.line(0, 44, 119, 42, 1);
+    const n = st.nr, on = { dx: Math.round(sub[0]), dy: Math.round(sub[1]), w: W * A, h: H * A, A, sub, css: 1 };
+    const rope = (k) => [st.ropes[k], st.ropes[k + 1]], at = Array.from({ length: n / 5 }, (_, k) => rope(k * 5));
+    assert.equal(at.length, n ? 240 : 0);
+    st.blit(/** @type {any} */ ({ drawImage: (img, ...r) => drawn.push([img, ...r]) }), /** @type {any} */ ({ width: W }), on);
+    if (!drawn.length) continue;
+    moved++;
+    const them = shown.get(st.cv), ropes = shown.get(st.ropeCv), last = drawn.at(-1);
+    assert.equal(last[0], st.ropeCv, 'the ropes go on last');
+    assert.ok(last[5] - last[1] * A === on.dx && last[6] - last[2] * A === on.dy, 'where the rest of the picture is');
+    const [l, t, r, b] = st.part;
+    at.forEach(([x, y], k) => {
+      if (x < l || x >= r || y < t || y >= b) return;
+      const hid = k < 120 && body(x, y), o = y * W + x;
+      assert.equal(!!ropes[o], !hid || at.slice(120).some((p) => p[0] === x && p[1] === y), `the rope at ${x}, ${y}`);
+      if (!hid) assert.equal(them[o], 0, `the rope at ${x}, ${y} went with them`);
+    });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (body(x, y) && !ropes[y * W + x]) assert.ok(them[y * W + x], 'all of them');
+  }
+  assert.ok(moved > 30);
+});
+
+test("a runner's outline is every pixel of them, and with an art pixel around it each one that touches them", () => {
+  let a1 = 7; const rnd = () => (a1 = (a1 * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 40; k++) {
+    const w = 12, h = 14, px = Uint32Array.from({ length: w * h }, () => (rnd() < 0.25 ? 0xff000001 : 0)), im = new PixelImage(w, h, px);
+    const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && !!px[y * w + x], by = (x, y) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => on(x + i, y + j)));
+    outline(im).forEach((S, g) => {
+      const seen = new Set();
+      for (let i = 0; i < S.length; i += 3) for (let x = S[i + 1]; x < S[i + 2]; x++) seen.add(`${x},${S[i]}`);
+      for (let y = -2; y < h + 2; y++) for (let x = -2; x < w + 2; x++) assert.equal(seen.has(`${x},${y}`), (g ? by : on)(x, y), `${x}, ${y}, ${g}`);
+    });
   }
 });
 

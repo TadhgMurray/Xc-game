@@ -184,6 +184,7 @@ table.h2h td small { font-size: 13px; }
 .frow > summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .frow > summary b { font: 400 26px/1 var(--lcd); white-space: nowrap; }
 .frow > summary span { font-size: 15px; line-height: 1.3; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .frow > summary span.warn { color: var(--flag); }
+@media (max-width: 560px) { .frow > summary span { white-space: normal; text-wrap: balance; } } /* (two lines rather than half of one) */
 .frow > summary::after, .frow[open] > summary::after { content: ""; align-self: center; width: 14px; height: 14px; background: linear-gradient(var(--ink), var(--ink)) center / 14px 4px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 4px 14px no-repeat; }
 .frow[open] > summary { background: var(--sel); color: #fff; } .frow[open] > summary span { visibility: hidden; }
 .frow[open] > summary::after { background: linear-gradient(#fff, #fff) center / 14px 4px no-repeat; }
@@ -192,6 +193,7 @@ table.h2h td small { font-size: 13px; }
 .frow > .fold-in > .panel:only-child > h3:first-child, .frow > .fold-in > .panel:only-child > .fc-h > h3 { display: none; }
 .frow .decide.warm { border: 0; padding: 0; margin: 0; } .frow .decide.warm > .label { display: none; }
 .goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .goal-row h3, .goal-row p { margin: 0; } .goal-row p { flex: 1 1 12em; }
+.mins { border-collapse: collapse; } .mins th, .mins td { text-align: left; padding: 4px 14px 4px 0; font-variant-numeric: tabular-nums; } .mins th { font-weight: 700; padding-right: 22px; } .mins + p { margin: 10px 0 0; }
 .wk-where { margin: 4px 0 12px; line-height: 1.45; } .wk-where .mp-fc { display: inline; }
 .wk-fit .tut-link { float: none; margin: 0; padding: 4px 0; }
 .offs > :is(.frows, .btn-row, .goal-row) { content-visibility: visible; } /* (closed they cost nothing, and it cut their edges off) */
@@ -206,7 +208,7 @@ table.h2h td small { font-size: 13px; }
 .foot-t i { font-style: normal; }
 .warn { color: var(--flag); font-weight: 600; }
 .phone { display: none; }
-.foot-to { appearance: none; background: none; border: 0; padding: 4px 16px 4px 0; color: #ffd75e; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.foot-to { appearance: none; background: none; border: 0; padding: 16px 16px 6px 0; margin-top: -12px; color: #ffd75e; font: 600 15px/1.2 var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
 .foot-bar .btn.dark { background: var(--flag); }
 @media (max-width: 760px) {
   .phone { display: block; } .tag > .phone { display: inline; }

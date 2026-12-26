@@ -104,16 +104,18 @@ export function roadGeom(osm, hz) {
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
-  const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
-    const O = VV === V ? on : pon;
+  const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
+    const O = VV === V ? on : pon, wears = worn !== 0 && !up;
+    const side = worn < 0 ? o0 : o1, edge = wears ? side : NaN, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
       for (const o of [o0, o1]) {
+        const d = o === edge ? 0 : inner;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
-        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
       }
       if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
       prev = b;
@@ -129,7 +131,7 @@ export function roadGeom(osm, hz) {
       const o = -hw + (2 * hw * i) / n, z = at(o);
       for (let k = 0; k < m; k++, b++) {
         on.push(0);
-        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
+        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1 + hw - Math.abs(o));
         if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
       }
     }
@@ -154,9 +156,9 @@ export function roadGeom(osm, hz) {
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
-    strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
+    strip(q, -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
     strip(q, -hw, hw, col, 0, V, I);
-    strip(q, hw, hw + 0.8, shoulder, 0, V, I);
+    strip(q, hw, hw + 1.2, shoulder, 0, V, I, null, 1);
     if (kind === 'm' || kind === 'l') {
       const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
       // (one-way: traffic along the way; on the right, its left edge yellow)
@@ -475,11 +477,12 @@ export const bldGeom = (osm, hz) => meshOf(bldSolids(osm.blds, hz), false);
 /**
  * A lane's line in stretches of equal length: a circle around each (x, y, z, r: four numbers of C), a car's place on it
  * (Traffic.update) and the longest car's reach, and a meter over, inside it.
+ * B: a box around every car on it (x0, y0, z0, x1, y1, z1), for what hides it (GroundHide.hidden).
  * far: how far off (m a pixel) the largest car is under a pixel. @param {Lane} ln @param {{ len: number, hgt: number }[]} cars
  */
 function stretches(ln, cars) {
-  const { q, off } = ln, m = q.L.length, T = q.L[m - 1], n = Math.max(1, Math.round(T / 60)), C = new Float64Array(n * 4);
-  const len = cars.reduce((a, c) => Math.max(a, c.len), 0), far = cars.reduce((a, c) => Math.max(a, c.len, 3 * c.hgt), 0);
+  const { q, off } = ln, m = q.L.length, T = q.L[m - 1], n = Math.max(1, Math.round(T / 60)), C = new Float64Array(n * 4), B = new Float64Array(n * 6);
+  const len = cars.reduce((a, c) => Math.max(a, c.len), 0), far = cars.reduce((a, c) => Math.max(a, c.len, 3 * c.hgt), 0), top = cars.reduce((a, c) => Math.max(a, c.hgt), 0);
   for (let i = 0, k0 = 0; i < n; i++) {
     const a0 = (T * i) / n - 0.01, a1 = (T * (i + 1)) / n + 0.01;
     while (k0 < m - 2 && q.L[k0 + 1] < a0) k0++;
@@ -494,8 +497,9 @@ function stretches(ln, cars) {
       if (q.L[k] > a1) break;
     }
     C.set([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + len + 1], i * 4);
+    B.set([x0 - len - 1, y0 - len - 1, z0, x1 + len + 1, y1 + len + 1, z1 + top], i * 6);
   }
-  return { n, C, far };
+  return { n, C, B, far };
 }
 
 const SHAPE = 8;
@@ -541,10 +545,14 @@ export class Traffic {
     /** for each lane, where along it the course goes over it: from, to, ... @type {Map<Lane, number[]>} */ this.under = new Map();
     // each lane's line in stretches of about 60 m, each with a circle around it and its longest car: most of a highway is
     // out of the picture, and a car there needs no more than which stretch it is on (update)
-    /** @type {{ n: number, C: Float64Array, far: number, at: number }[]} */ this.st = [];
+    /** @type {{ n: number, C: Float64Array, B: Float64Array, far: number, at: number }[]} */ this.st = [];
     let ns = 0;
-    for (const ln of lanes) { const s = stretches(ln, this.cars.filter((c) => c.lane === ln)); this.st.push({ ...s, at: ns }); ns += s.n; }
-    /** whether the lens may see any of each stretch (all the lanes') */ this.see = new Uint8Array(ns).fill(1);
+    /** @type {Map<Lane, typeof this.cars>} */ const on = new Map(lanes.map((ln) => [ln, []]));
+    for (const c of this.cars) on.get(c.lane)?.push(c);
+    for (const ln of lanes) { const s = stretches(ln, on.get(ln) ?? []); this.st.push({ ...s, at: ns }); ns += s.n; }
+    /** whether the lens may see any of each stretch (all the lanes'): 2 once the ground in front is known not to hide it */ this.see = new Uint8Array(ns).fill(1);
+    /** every stretch's box */ this.box = new Float64Array(ns * 6);
+    for (const { B, at } of this.st) this.box.set(B, at * 6);
     /** for each car: where on its lane it starts and how far it goes a second (1: the lane's length), its lane's stretches,
      * the first of them (a train's coach, away at times: none, looked at itself) */
     this.where = new Float64Array(this.cars.length * 4);
@@ -576,10 +584,11 @@ export class Traffic {
   /**
    * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in
    * pixels a meter away) is left out, and one the lens can't see (pl: GroundGL.prepFrustum's planes: most of a highway is off
-   * to the sides or behind). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
-   * @param {Float64Array | null} [pl]
+   * to the sides or behind). Nor one on a stretch behind a hill (hide: this frame's; at Crystal half of those on a stretch in the
+   * picture). @param {number} t @param {{ x: number, y: number } | null} [cam] @param {number} [px]
+   * @param {Float64Array | null} [pl] @param {import('./groundHide.js').GroundHide | null} [hide]
    */
-  update(t, cam = null, px = 0, pl = null) {
+  update(t, cam = null, px = 0, pl = null, hide = null) {
     const V = this.V;
     // (each side's plane's length: a car's middle no further past any than its own length is in view)
     const nl = pl ? Math.hypot(pl[6], pl[7], pl[8]) : 0, nr = pl ? Math.hypot(pl[9], pl[10], pl[11]) : 0;
@@ -595,7 +604,12 @@ export class Traffic {
     for (let i = 0; i < cars.length; i++) {
       // (over a thousand cars a frame, a few dozen of them in view)
       const m = W[i * 4 + 2];
-      if (m) { const u = W[i * 4] + W[i * 4 + 1] * t; if (!see[W[i * 4 + 3] + Math.min(m - 1, Math.floor((u - Math.floor(u)) * m))]) continue; }
+      if (m) {
+        const u = W[i * 4] + W[i * 4 + 1] * t, k = W[i * 4 + 3] + Math.min(m - 1, Math.floor((u - Math.floor(u)) * m));
+        if (!see[k]) continue;
+        // (looked at once a frame, and only where there is a car)
+        if (hide && see[k] === 1) { if (hide.hidden(this.box, k * 6, 0, 0)) { see[k] = 0; continue; } see[k] = 2; }
+      }
       const car = cars[i];
       const q = car.lane.q, T = q.L[q.L.length - 1];
       let a;

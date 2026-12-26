@@ -8,7 +8,7 @@
 // rolls what really happens from it with its own seeded stream, so a seed always gives the
 // same weather and the rest of the race's randomness is untouched.
 
-import { clamp } from '../util.js';
+import { clamp, minus } from '../util.js';
 import { wayAt } from './plan.js';
 import { onStretch, saysWhere } from './commentary.js';
 
@@ -56,7 +56,6 @@ export const CLIMATE = {
   plouay: { rain: 0.45 },
   laeken: { rain: 0.45, snow: 0.05 },
   wollaton: { rain: 0.4, snow: 0.05 },
-  yankton: { rain: 0.2, snow: 0.12 },
   forestakers: { rain: 0.35, snow: 0.06 },
   hopkinton: { rain: 0.3, snow: 0.05 },
   stlawrence: { rain: 0.35, snow: 0.1 },
@@ -119,6 +118,8 @@ export const CLIMATE = {
   osage: { rain: .22, snow: .03 },
   bluesky: { rain: .24, snow: .02 },
   youthtowne: { rain: .25, snow: .03 },
+  liu: { rain: .22, snow: .01 },
+  bucknell: { rain: .25, snow: .03 },
   getafe: { rain: .2, snow: .02 },
   almodovar: { rain: .28 },
   fanshawe: { rain: .3, snow: .12 },
@@ -179,6 +180,11 @@ export const CLIMATE = {
   choctaw: { rain: 0.18 },
   spokane: { rain: 0.25, snow: 0.05 },
   amend: { rain: 0.1, snow: 0.12 },
+  parkhurst: { rain: 0.12, snow: 0.08 },
+  yankton: { rain: 0.2, snow: 0.12 },
+  natchitoches: { rain: 0.19 },
+  cabell: { rain: 0.21, snow: 0.02 },
+  hpa: { rain: 0.22 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -214,7 +220,6 @@ export const SEASON = {
   plouay: [6, 3.3],
   laeken: [7.5, 12.3],
   wollaton: [6.5, 3.2],
-  yankton: [12.5, 11.7],
   forestakers: [13, 11.0],
   hopkinton: [13, 11.5],
   stlawrence: [14, 11.5],
@@ -277,6 +282,8 @@ export const SEASON = {
   osage: [11, 10.95],
   bluesky: [12.5, 10.95],
   youthtowne: [12, 10.95],
+  liu: [14, 9.5],
+  bucknell: [12.4, 11],
   getafe: [10, 1.8],
   almodovar: [9.5, 1.8],
   fanshawe: [13, 12],
@@ -337,6 +344,11 @@ export const SEASON = {
   choctaw: [9.8, 11.2],
   spokane: [11.6, 11.2],
   amend: [12.9, 11.3],
+  parkhurst: [16.6, 10.8],
+  yankton: [12.5, 11.7],
+  natchitoches: [10, 11.5],
+  cabell: [11.8, 11],
+  hpa: [1.9, 10.9],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -480,7 +492,7 @@ export function forecastLines(fc, _course) {
   else if (rainOnShort(fc)) rain = `${fc.peak > 0.55 ? 'The rain could be heavy.' : ''}${fz}`.trim();
   else if (pRain >= 0.05) rain = `${pct(pRain)} chance of ${rainWhen(fc)}${fc.peak > 0.55 ? ', maybe heavy' : ''}.${fz}`;
   return [
-    `${fc.temp}°C, ${skyWords(fc)}, ${w}.`,
+    `${minus(fc.temp)}°C, ${skyWords(fc)}, ${w}.`,
     groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
@@ -497,7 +509,7 @@ function groundLine(g) {
 /** @param {Forecast} fc */
 export function forecastShort(fc) {
   const rain = rainOnShort(fc) ? `, ${pct(fc.pRain ?? 0)} chance of ${rainWhen(fc)}` : '';
-  return `${fc.temp}°C, ${skyWords(fc)}${rain}`;
+  return `${minus(fc.temp)}°C, ${skyWords(fc)}${rain}`;
 }
 
 // --- what really happens -----------------------------------------------------------
@@ -701,7 +713,7 @@ export class LiveWeather {
     if (r > 0.05) sky = `${cap(intensityWord(r))} ${kindWord(this.kind, r)}`;
     const firm = this.wet + this.off < -0.12;
     const ground = this.ground(['ground firm', 'ground soft', 'ground heavy', 'snow lying'], firm);
-    return { text: `${sky} · ${Math.round(this.temp)}°C · wind ${Math.round(w)} m/s${ground}`,
+    return { text: `${sky} · ${minus(Math.round(this.temp))}°C · wind ${Math.round(w)} m/s${ground}`,
       wet: r > 0.05 || this.wet > 0.2, cold: this.temp <= 3 };
   }
   /**
@@ -753,6 +765,6 @@ export class LiveWeather {
     if (Math.abs(last.to - first.to) > 1) wind = `wind swung around to the ${windFrom(last.to)}, ${Math.round(w1)} m/s`;
     const ground = this.ground(['firm ground', 'soft ground', 'heavy ground', 'snow on the ground'],
         this.fc.ground < -0.12);
-    return [rain, Math.abs(t1 - t0) >= 2 ? `${t0}°C falling to ${t1}°C` : `${t0}°C`, wind].join(' · ') + ground;
+    return [rain, Math.abs(t1 - t0) >= 2 ? `${minus(t0)}°C falling to ${minus(t1)}°C` : `${minus(t0)}°C`, wind].join(' · ') + ground;
   }
 }

@@ -8,8 +8,12 @@ import assert from 'node:assert/strict';
 const TC = await import('../js/game/teamCareer.js');
 const K = await import('../js/game/career.js');
 const CR = await import('../js/game/careerRelay.js');
+const { RNG } = await import('../js/util.js');
 const { raceCheck } = await import('../js/ui/quickMulti.js');
 
+// the same seasons every time (a career's own draws come from Math.random)
+const draw = new RNG(5);
+Math.random = () => draw.next();
 const H = 3600e3;
 const T0 = Date.UTC(2026, 0, 5, 9);
 const wire = (x) => JSON.parse(JSON.stringify(x));
@@ -74,16 +78,23 @@ test('team careers with track: each member runs their own events, one sheet per 
   const [A, B, C] = m.Ts;
   let now = T0;
   const end = TC.stepOf(2, 0, 'xc', m.def);
+  const run = new Set(), out = new Set(); // the meets run, and those it was said nobody got to
   let trackSheets = 0, relays = 0; // eslint-disable-line prefer-const
   for (let g = 0; g < end; g++) {
     now += 2 * H;
     assert.equal(week(m, now), g);
+    const s = TC.teamState(A, now);
+    for (const k of Object.keys(s.sheets)) run.add(k.split('|').slice(0, 2).join('|'));
+    for (const x of TC.seasonResults(s.def, s.sheets, 1, s.rows)) for (const d of x.out) if (x.part !== 'xc') out.add(`${x.g}|${d}`);
   }
   for (const T of m.Ts) play(T, m.Ts, m.share, now += H, { setIt: false });
   m.share();
   const st = TC.teamState(A, now);
+  for (const k of Object.keys(st.sheets)) run.add(k.split('|').slice(0, 2).join('|')); // (the last week's race is run on the way to the next season)
   for (const s of Object.values(st.sheets)) { if (s.ev != null) trackSheets++; if (CR.isRelayKey(s.ev)) relays++; }
   assert.ok(trackSheets >= 6, `track meets have a sheet per event (${trackSheets})`);
+  for (const k of out) assert.ok(!run.has(k), `nobody at ${k}, and it was run`);
+  for (const x of TC.seasonResults(st.def, {}, 1)) if (x.needs && x.part !== 'xc' && TC.meetAt(st.def, x.g, 'F')?.needs !== 'tlist') for (const d of ['hsG', 'hsB']) assert.ok(run.has(`${x.g}|${d}`) !== out.has(`${x.g}|${d}`), `${x.name}, ${d}: run, or nobody got there`);
   // everyone moved through the parts together and is in season 2's cross country
   for (const T of m.Ts) { assert.equal(T.c.season, 2); assert.equal(T.c.part, 'xc'); assert.equal(TC.careerStep(T.c), end); }
   // each member's history has their track races, and the times are the sheet's

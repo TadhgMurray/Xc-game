@@ -12,7 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { onGround, onRoad, trackAt } from './xcTracks.js';
+import { FIELDS, onGround, onRoad, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { THING } from './tuftsGL.js';
@@ -46,7 +46,7 @@ const SHADE = new WeakMap();
 /**
  * Something standing by the course on race day.
  * @typedef {{ p: number, x: number, y: number, tx: number, ty: number, side: number, kind: 'tent' | 'bus' | 'car',
- *   team: Parameters<typeof import('./runner.js').kitFor>[0] | null, seed: number, margin: number }} Thing
+ *   team: Parameters<typeof import('./runner.js').kitFor>[0] | null, whose?: number | null, seed: number, margin: number }} Thing
  */
 /** @typedef {{ d: number, col: string, fog: Fog, cy?: number }} Look how a strip is drawn: its depth, color and haze (cy: the crest line it is hidden below) */
 /** @typedef {Look & { woods: boolean, vw: number, dA: number, dB: number, special: boolean }} Verge */
@@ -136,8 +136,8 @@ export function raceDayLayout(g) {
         if (terr?.[q] === 'track') continue;
         const x = X[q] + TY[q] * side * d, y = Y[q] - TX[q] * side * d;
         if (!clear(x, y, dist * 0.6) || g.taken?.(x, y)) continue;
-        const team = teams.length ? teams[Math.floor(R.next() * teams.length)] : null;
-        things.push({ p: q, x, y, tx: TX[q], ty: TY[q], side, kind, team, seed: R.int(0, 1e6), margin: dist * 0.6 });
+        const whose = teams.length ? R.next() : null, team = whose === null ? null : teams[Math.floor(whose * teams.length)];
+        things.push({ p: q, x, y, tx: TX[q], ty: TY[q], side, kind, team, whose, seed: R.int(0, 1e6), margin: dist * 0.6 });
         placed++;
       }
       if (placed > 3) break; // one side is enough where there's room
@@ -827,9 +827,14 @@ export class ChaseScenery {
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
-      taken: (x, y) => (!PAVED[sc.course.id]?.oval && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track: onGrass)
+      taken: (x, y) => ((!PAVED[sc.course.id]?.oval || !!FIELDS[sc.course.id]) && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track with no field of its own: onGrass)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3)));
     return (this.things = onGrass(cv, day, (x, y, m) => built.some((p) => nearHouse(p, x, y, m))));
+  }
+  /** another race's teams in the tents: where each stands is the same whoever they are (raceDayLayout) */
+  newTeams() {
+    const teams = /** @type {Thing['team'][]} */ (Object.values(this.sc.race.teams));
+    for (const t of this.things ?? []) if (typeof t.whose === 'number') t.team = teams[Math.floor(t.whose * teams.length)];
   }
   /**
    * Add this frame's race-day things to chase.js's list of items (sorted far to near there): tents,

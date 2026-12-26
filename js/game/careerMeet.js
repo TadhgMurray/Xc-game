@@ -4,7 +4,7 @@
 import { RNG, clamp, fmtTime, ordinal, signPct, stop } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
-import { Race, meetForecast } from '../sim/race.js';
+import { Race } from '../sim/race.js';
 import { wayKey } from '../sim/route.js';
 import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
@@ -18,8 +18,10 @@ import {
   hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
-import { meetMonth } from './schedule.js';
+import { meetForecastFor } from './weekWeather.js';
+export { meetForecastFor };
 import { raced } from './proLife.js';
+import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -59,7 +61,7 @@ export const myTeamForRace = (c, meet) => {
   return c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team;
 };
 
-/** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean}} Squad */
+/** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean, jv?:boolean}} Squad */
 // Who runs for you at this meet, and whether you do.
 // `why`: 'injured', or 'resting' a niggle (see outThisWeek)
 /** @param {Career} c @param {Meet} meet @param {{injured?:boolean, why?:RaceWhy}} [o] @returns {Squad} */
@@ -67,6 +69,7 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
   /** @param {Athlete[]} athletes @returns {Squad} */
   const out = (athletes) => ({ runs: false, why, athletes });
   if (meet.guest) return injured ? out([]) : { runs: true, athletes: [c.ath] };
+  if (!injured && inJv(c, meet)) return { runs: true, athletes: jvTeam(c), jv: true };
   if (c.tier !== 'college') {
     const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a))
       .slice(0, c.tier === 'pro' ? 5 : 6);
@@ -96,14 +99,6 @@ function collegeSquad(c, meet, injured, out) {
   return meet.open ? { runs: true, athletes: [...top, me] } : { runs: false, why: 'not-selected', athletes: top };
 }
 
-// the forecast for a cross country meet, the same in the preview and on race day
-// (a shared or team career's runners all go by the save's seed, `c.mp.fseed`, so everyone's preview is the race's)
-/** @param {Career} c @param {Meet|null} [meet] */
-export const meetForecastFor = (c, meet) => (meet && !meet.track
-  ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`,
-      meetMonth(c.tier, c.sched, meet))
-  : null);
-
 // Who runs for a career at a meet, and how they come into it: the squad, the teams to put in the
 // field, and the athlete's form on the day (rolled from `rng`). Notes the form in the save.
 /** @param {Career} c @param {Meet} meet @param {RNG} rng */
@@ -111,7 +106,7 @@ export function meetEntry(c, meet, rng) {
   const team = myTeamForRace(c, meet), me = c.ath, sq = squadFor(c, meet), out = !sq.runs;
   const extra = { [me.id]: { freshness: freshness(me), dayForm: dayFormRoll(rng, me) + (me.morale - 0.6) * 0.01 } };
   c.raceForm = out ? null : { f: extra[me.id].freshness, fit: me.fitness, fat: me.fatigue };
-  c.raceWhy = whyOf(sq);
+  c.raceWhy = whyOf(sq); c.raceJv = sq.jv || undefined;
   /** @type {Include[]} */
   const include = sq.unattached
     ? [{ team, athletes: sq.athletes }, { team: UNATTACHED, athletes: [me], extra }]
@@ -173,17 +168,17 @@ export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex), course = courseFor(meet.course);
   const dist = meetDistance(meet, course, divKey, c.sex);
-  const level = BASE_LEVEL[c.tier] + meet.lvl;
-  const { team, out, include } = meetEntry(c, meet, rng);
+  const { team, sq, out, include } = meetEntry(c, meet, rng), jv = sq.jv ? JV_FIELD[c.sex] : null; // (varsity.js)
+  const level = BASE_LEVEL[c.tier] + meet.lvl + (jv?.level ?? 0);
   const humans = [...(out ? [] : [c.ath.id]), ...players];
   for (const o of more) joinMore(o, meet, include, humans);
   const opts = fieldOpts(c, meet);
   addRivals(c, meet, include, rng, { divKey, level, strength: opts.strength ?? null, myTeam: team, more });
   hooks.field?.(c, meet, include, { divKey, team }); // friends in a league (league.js)
-  const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts });
+  const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts, ...(jv ? { wide: jv.wide, floor: jv.floor } : {}) });
   return {
     course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans,
-    scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) ?? undefined,
+    scoring: scoringFor(c.tier), meetName: raceName(meet, !!jv), forecast: meetForecastFor(c, meet) ?? undefined,
   };
 }
 
@@ -252,13 +247,13 @@ export function recordMeet(c, race, meet) {
     ranRace(c, race, meet, P, { entry, out });
     afterRace(c, race, P, tRes, out);
     out.lines.push(...rvLines, ...raced(c, meet, race.D));
-    if (meet.champ) champLines(c, meet, P.place);
+    if (meet.champ && !c.raceJv) champLines(c, meet, P.place);
   } else {
     entry.place = null; entry.why = c.raceWhy ?? 'injured';
     out.lines.push(WHY_LINE[entry.why] || WHY_LINE.injured);
   }
   out.lines.push(...askRace(c, race));
-  if (meet.champ && tRes?.place === 1) {
+  if (meet.champ && !c.raceJv && tRes?.place === 1) {
     c.trophies.push({
       s: c.season, tier: c.tier, title: meet.name, place: 1, team: true, label: `Team title, ${meet.name}`,
     });
@@ -269,6 +264,7 @@ export function recordMeet(c, race, meet) {
   }
   if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines);
   c.history.push(entry);
+  if (P) firsts(c, entry, tRes, out.lines);
   hooks.recorded?.(c, race, meet, entry);
   c.results[c.season + ':' + meet.key] = entry;
   noteMeet(c, meet, P, tRes, entry);
@@ -283,9 +279,9 @@ function xcEntry(c, race, meet, tRes, nTeams) {
   const res = race.results();
   /** @type {XcResult} */
   const entry = {
-    s: c.season, tier: c.tier, year: c.year, week: current(c)?.week ?? 0, meet: meet.name, key: meet.key,
+    s: c.season, tier: c.tier, year: c.year, week: current(c)?.week ?? 0, meet: raceName(meet, c.raceJv), key: c.raceJv ? `${meet.key}-jv` : meet.key,
     course: meet.course, dist: race.D, of: res.length, teamPlace: tRes?.place ?? null,
-    teamScore: tRes?.score ?? null, teams: nTeams, win: res[0]?.r.time ?? null,
+    teamScore: tRes?.score ?? null, teams: nTeams, win: res[0]?.r.time ?? null, ...(c.raceJv ? { jv: true } : {}),
   };
   return entry;
 }
@@ -297,10 +293,16 @@ function noteMeet(c, meet, P, tRes, entry) {
   const of = entry.of;
   const team = tRes ? `; team ${ordinal(tRes.place)}` : '';
   if (P) {
-    const t = `${meet.name}: ${ordinal(P.place)} of ${of} in ${fmtTime(Number(P.time))}${team}.`;
+    const t = `${entry.meet}: ${ordinal(P.place)} of ${of} in ${fmtTime(Number(P.time))}${team}.`;
     note(c, t, P.place <= 3 ? 'good' : '');
   }
   else if (tRes) note(c, `${meet.name}: the team placed ${ordinal(tRes.place)}. ${WHY_LINE[entry.why ?? ''] || ''}`);
+}
+/** The day you make the seven, and a whole minute broken for 5K (varsity.js): first of the lines, and in the diary.
+ * @param {Career} c @param {XcResult} entry @param {TeamScore|undefined} tRes @param {string[]} lines */
+function firsts(c, entry, tRes, lines) {
+  const k = tRes ? tRes.runners.findIndex((x) => x.r.ath.id === 'me') : -1;
+  for (const t of [minuteLine(c), c.raceJv ? null : madeSeven(c, k >= 0 ? k + 1 : null)]) if (t) { lines.unshift(t); note(c, t, 'good'); entry.firsts = entry.firsts ? `${t}\n${entry.firsts}` : t; }
 }
 // Your race: the entry, racing hurt, falls, the course PR and the rating.
 /**

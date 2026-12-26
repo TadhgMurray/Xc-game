@@ -128,6 +128,27 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   return P;
 }
 
+/** asphalt, its shoulders and paving, as chaseRoads.js and chaseGL.js color them */
+const LAID = ['#55585b', '#5c5f62', '#5f6164', '#696a6b', '#7a7a76', '#8e8e88'];
+/** how close (dist2) a color has to be to one of laidGrays to be made that */
+const LAID_NEAR = 80;
+
+/**
+ * The grays of the roads and lots, darker and lighter as the land turns to the sun and on into the haze (chaseGL.js).
+ * With the scene's few grays only, a flat road went from its own gray to a green one at a hard straight edge some way on.
+ * Apart from the palette, for what is that very gray only: among its colors they took gray-green hills and walls too.
+ * @param {{ sky: string[] }} theme @returns {RGB[]}
+ */
+export function laidGrays(theme) {
+  /** @type {RGB[]} */
+  const P = [];
+  for (const h of LAID) for (let k = -4; k <= 4; k++) for (let f = 0; f <= 16; f++) {
+    const c = hexToRgb(mix(mix(h, k > 0 ? '#ffffff' : '#000000', Math.abs(k) * 0.035), theme.sky[1], f / 26));
+    if (!P.some((q) => dist2(q, c) < 24)) P.push(c);
+  }
+  return P;
+}
+
 /** as far off (dist2) as a color may be from the palette's and still be made one of them */
 const FAR = 9 * 34 * 34;
 
@@ -136,9 +157,13 @@ const FAR = 9 * 34 * 34;
  * are left as they are; colors marked with keep() (the sprites') are never touched.
  */
 export class Quantizer {
-  /** @param {RGB[]} pal */
-  constructor(pal) {
+  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
+  constructor(pal, laid = []) {
     this.pal = pal;
+    /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
+     * @type {(RGB[] | undefined)[]} */ this.laid = [];
+    const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
+    for (const q of laid) for (let g = Math.max(0, q[1] - reach); g <= Math.min(255, q[1] + reach); g++) (this.laid[g] ??= []).push(q);
     const n = pal.length;
     this.palR = new Uint8Array(n);
     this.palG = new Uint8Array(n);
@@ -154,6 +179,7 @@ export class Quantizer {
     this.keepBits = new Uint8Array(1 << 21);
     /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
     this.onKeep = null;
+    /** which race's colors are kept (forget): another each time */ this.era = {};
     // nearest()'s row: the green and blue last asked for, and (once asked for again) the colors near enough to them to
     // be the answer for some red: their reds, how far off the green and blue are, and which they are
     this.rowG = -1; this.rowB = -1; this.rowN = -1;
@@ -168,11 +194,26 @@ export class Quantizer {
     this.keepBits[i] |= bit;
     this.onKeep?.(rgb);
   }
+  /** none kept: another race, its own pictures to be made (Scene.again) */
+  forget() { this.keepBits.fill(0); this.era = {}; }
+  /** the roads' gray this is, or -1 @param {number} r @param {number} g @param {number} b */
+  laidGray(r, g, b) {
+    const near = this.laid[g];
+    if (!near || Math.abs(r - g) > 24 || Math.abs(b - g) > 40) return -1;
+    let best = -1, bd = LAID_NEAR;
+    for (const q of near) {
+      const dr = r - q[0], dg = g - q[1], db = b - q[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; best = (q[0] << 16) | (q[1] << 8) | q[2]; }
+    }
+    return best;
+  }
   /**
    * the palette color for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
    * {number} b
    */
   nearest(r, g, b) {
+    const own = this.laidGray(r, g, b);
+    if (own >= 0) return own;
     if (g === this.rowG && b === this.rowB) return this.inRow(r);
     this.rowG = g; this.rowB = b; this.rowN = -1;
     let best = -2, bd = FAR;
@@ -551,7 +592,9 @@ function kmeans(S, n) {
  * `alpha` (so a soft edge becomes a step). Works on the pixel data in place.
  * @param {Uint8ClampedArray} d @param {number} n @param {{ alpha?: number[] }} [o]
  */
-export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
+export function posterizeData(d, n, o) { const g = dataSteps(d, n, o); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** the same in a few pieces @param {Uint8ClampedArray} d @param {number} n @param {{ alpha?: number[] }} [o] @returns {Generator<void, RGB[]>} */
+function* dataSteps(d, n, { alpha = [0, 1] } = {}) {
   const A = Uint8Array.from({ length: 256 }, (_, v) => {
     const a = v / 255;
     return Math.round(alpha.reduce((best, l) => (Math.abs(l - a) < Math.abs(best - a) ? l : best)) * 255);
@@ -560,16 +603,20 @@ export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
   let m = 0;
   for (let j = 3; j < d.length; j += 4) { const a = A[d[j]]; d[j] = a; if (a) on[m++] = j - 3; }
   if (!m) return [];
+  yield;
   const step = Math.max(1, Math.floor(m / 3000)), S = /** @type {RGB[]} */ ([]);
   for (let k = 0; k < m; k += step) { const j = on[k]; S.push([d[j], d[j + 1], d[j + 2]]); }
   /** @param {RGB} p */
   const lum = (p) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
   S.sort((p, q) => lum(p) - lum(q));
+  yield;
   const { C, near } = kmeans(S, n);
+  yield;
   // each color met is looked up once
   /** @type {Map<number, RGB>} */
   const seen = new Map();
   for (let k = 0; k < m; k++) {
+    if (k && !(k % 100000)) yield;
     const j = on[k], key = (d[j] << 16) | (d[j + 1] << 8) | d[j + 2];
     let q = seen.get(key);
     if (!q) seen.set(key, (q = C[near(d.subarray(j, j + 3))]));
@@ -582,10 +629,17 @@ export function posterizeData(d, n, { alpha = [0, 1] } = {}) {
  * @returns {T}
  */
 export function posterize(c, n, o) {
-  const x = c?.width && c.height ? c.getContext('2d') : null;
-  if (!x) return c;
-  const img = x.getImageData(0, 0, x.canvas.width, x.canvas.height);
-  posterizeData(img.data, n, o);
-  x.putImageData(img, 0, 0);
+  for (const _ of posterizeSteps(c, n, o));
   return c;
+}
+/** the same in a few pieces (a sky in one was 50 ms of a phone's page) @param {HTMLCanvasElement | null | undefined} c @param {number} n
+ * @param {{ alpha?: number[] }} [o] @returns {Generator<void, void>} */
+export function* posterizeSteps(c, n, o) {
+  const x = c?.width && c.height ? c.getContext('2d') : null;
+  if (!x) return;
+  const img = x.getImageData(0, 0, x.canvas.width, x.canvas.height);
+  yield;
+  yield* dataSteps(img.data, n, o);
+  yield;
+  x.putImageData(img, 0, 0);
 }

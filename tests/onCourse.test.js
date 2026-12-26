@@ -167,16 +167,27 @@ test('on the course: the calls work through the race model', () => {
 });
 
 test('on the course: tuck in sits on the runner ahead, in their shelter', () => {
-  const { race, team } = teamRace('lavern', 7);
-  const c = CS.setupCoach(race, team);
-  for (let g = 0; g < 400; g++) race.step(0.25);
-  const r = race.order.find((x) => x.teamId === team && !x.done && race.groupAhead(x, 15));
-  assert.ok(r, 'someone with a runner just ahead');
-  r.ath.pers = 'steady'; r.ath.buy = 1;
-  r.tuck = { until: race.t + 60 };
-  for (let g = 0; g < 8; g++) race.step(0.25);
-  if (r.tuck && r.tuckOn) assert.ok(Math.abs(r.lt - r.tuckOn.l) < 0.6, 'lined up behind them');
-  void c;
+  // (over a few races: in any one, someone can be in the way just then)
+  const gap = (/** @type {boolean} */ tuck) => {
+    /** @type {number[]} */ const off = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const { race, team } = teamRace('lavern', seed);
+      CS.setupCoach(race, team);
+      for (let g = 0; g < 400; g++) race.step(0.25);
+      const r = race.order.find((x) => x.teamId === team && !x.done && race.groupAhead(x, 15));
+      if (!r) continue;
+      const a = race.groupAhead(r, 15);
+      r.ath.pers = 'steady'; r.ath.buy = 1;
+      if (tuck) r.tuck = { until: race.t + 60 };
+      for (let g = 0; g < 20; g++) race.step(0.25);
+      const on = tuck ? r.tuckOn : a;
+      if (on) off.push(Math.abs(r.lt - on.l));
+    }
+    return { mid: off.sort((x, y) => x - y)[off.length >> 1], n: off.length };
+  };
+  const on = gap(true), free = gap(false);
+  assert.ok(on.n >= 8, 'someone with a runner just ahead');
+  assert.ok(on.mid < 1 && on.mid < free.mid * 0.6, `lined up behind them: ${on.mid.toFixed(2)} m off, ${free.mid.toFixed(2)} without`);
 });
 
 test('on the course: deterministic, and a coach who says nothing changes nothing', () => {
@@ -215,7 +226,7 @@ test('climbs: the course read for its hills', () => {
   const { race } = teamRace('vcp');
   const cl = climbsOf(race.track);
   assert.ok(cl.length >= 2);
-  assert.ok(cl.some((c) => /Cemetery/.test(c.name)), cl.map((c) => c.name).join(', '));
+  assert.ok(cl.some((c) => /Back Hills/.test(c.name)), cl.map((c) => c.name).join(', '));
   for (const c of cl) assert.ok(c.rise >= 5 && c.len >= 60 && c.crest > c.foot);
   const { race: flat } = teamRace('cinque');
   assert.ok(climbsOf(flat.track).length <= 1);

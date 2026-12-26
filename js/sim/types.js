@@ -63,8 +63,9 @@
  * @property {Feature[]} features
  * @property {Landmark[]} landmarks
  * @property {[number, number][]} map the course drawn on a 0-100 map, y down
- * @property {{ at: [number, number], turn: number, lanes: number, ease: number, col?: string }} [oval400] the running track the course goes onto, as it was measured: its middle
- *   (map units), which way its straights lie (radians, world), its lanes, over how many meters before it the course bends to meet it, and its color if not red
+ * @property {{ at: [number, number], turn: number, lanes: number, ease: number, col?: string, str?: number, r?: number }} [oval400] the running track the course goes onto, as it was measured: its middle
+ *   (map units), which way its straights lie (radians, world), its lanes, over how many meters before it the course bends to meet it, its color if not red,
+ *   and the length of its straights and the radius to its curb where they were measured too (m; else a standard track's)
  * @property {{ out: number, back: number, terr: Terrain, w: number, at: [number, number][] }} [link] raced for more than a lap, the way
  *   from each lap to the next where the course ends away from its start: how far before the finish it leaves the lap and how far after
  *   the start it joins it (m; it is as long as the two together), its ground and width, and where it goes (map units, evenly spaced)
@@ -130,7 +131,8 @@
  * Ratings turned into the race model: critical speed and its drift, the W' tank, top speed,
  * and how hills, mud and the kick treat them. Speeds m/s, W' meters.
  * @typedef {{ cs: number, dprime: number, vmax: number, drift: number, upK: number, downK: number,
- *   mudK: number, kickEff: number, noise: number, startBoost: number, hill: number }} Physiology
+ *   mudK: number, kickEff: number, noise: number, startBoost: number, hill: number, kick: number, kickM: number, kicker?: number,
+ *   kickKind?: import('./athlete.js').KickKind, kickBase?: number }} Physiology
  */
 
 /**
@@ -194,6 +196,11 @@
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
  * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)
+ * @property {number} kickLeft the kick they still have, meters of the reserve (athlete.js kickPhysiology)
+ * @property {number} judge how far they misjudge it, of the tank: under 0, they go out too hard (race.js saving)
+ * @property {boolean} [went] they've gone for the line with it
+ * @property {number} [told] how many who went they've been told of
+ * @property {boolean} kickOpen in the last ph.kickM: it's in the tank with the rest
  * @property {number} [kickNo] meters to go when the player said not yet to the kick
  * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)
  * @property {string|null} packLeader

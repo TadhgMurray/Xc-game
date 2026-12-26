@@ -819,7 +819,7 @@ function courseBridge(S, v, f, land) {
   for (const sd of [-1, 1]) {
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const q = Math.max(0, Math.min(D, s)), [x, y] = v.side(v.at(q), sd * (v.hw(q) + o)); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     // (none across the way in where another stretch of the course comes onto it)
-    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.1); })))) {
+    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.4); })))) {
       S.loft(R.map((s) => [at(s, 0.35, -0.8), at(s, 0.35, 0.95), at(s, 0.7, 0.95), at(s, 0.7, -0.8)]), '#a09c90');
       for (let k = 0; k + 1 < R.length; k++) S.beam(at(R[k], 0.52, 1.25), at(R[k + 1], 0.52, 1.25), 0.07, 0.07, rail);
       for (const s of R.filter((_, k) => k % 2 === 0)) S.beam(at(s, 0.52, 0.9), at(s, 0.52, 1.28), 0.1, 0.1, rail);
@@ -829,6 +829,14 @@ function courseBridge(S, v, f, land) {
 }
 
 const CARS = ['#c8ccd0', '#2b2f36', '#8a1c22', '#1f3f6e', '#e8e8e4', '#5a6068', '#2f5a3a'];
+/** the tents among a view's structures put up again in place of those there, their teams others (ChaseScenery.newTeams) @param {View} v @param {Land} land */
+export function newTents(v, land) {
+  const S = new Solids(), at = new Map((v.structs ?? []).map((s, i) => [s.name, i]));
+  for (const [i, t] of (v.scn?.dayThings() ?? []).entries()) if (t.kind === 'tent') dayThing(S, t, land, i);
+  const L = v.structs?.slice() ?? [];
+  for (const s of S.list) L[/** @type {number} */ (at.get(s.name))] = s;
+  v.structs = L;
+}
 /** a wheel: eight sides, its axle across @param {Solids} S @param {ReturnType<typeof placer>} P @param {number} u @param {number} w
  * @param {number} r @param {number} t */
 // eslint-disable-next-line max-params -- where it is

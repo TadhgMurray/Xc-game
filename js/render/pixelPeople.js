@@ -28,7 +28,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /** @typedef {{ cache: Lately<string, Sprite>, px: number, store: PixelStore, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
- * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
+ * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
  *   art: { width: number, height: number } | null, quant?: { keep(c: number): void, has(c: number): boolean } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
@@ -693,6 +693,8 @@ export class PixelPeople {
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     // (onto a canvas: its pixels needed on one now)
     const img = /** @type {CanvasImageSource} */ (/** @type {any} */ (ctx).isRec ? spr.cv : canvasOf(spr));
+    const G = /** @type {any} */ (ctx), T = G.isRec ? G.m : null;
+    this.sc.steady?.figure(spr.cv, X + (T ? T[4] : 0), Y + (T ? T[5] : 0), sc);
     const L = this.layer, w = (spr.pw * sc) / a, h = (spr.ph * sc) / a;
     if (!L) {
       // (upright, as all but a runner falling or on a bank are: straight into the 3D picture's list)

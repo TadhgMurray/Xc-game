@@ -8,6 +8,7 @@ const { HS_TEAMS } = await import('../js/data/names.js');
 const seeded = (s, f) => { const r = new RNG(s), k = Math.random; Math.random = () => r.next(); try { return f(); } finally { Math.random = k; } };
 const race = (seed, slow) => seeded(seed, () => {
   const c = K.newCareer({ first: 'Ben', last: 'Ruiz', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[2], archetype: 'balanced', talent: 'walkon', tactic: 'pack', seed });
+  if (slow) c.mates = []; // (varsity, not the JV race: game/varsity.js)
   if (slow) for (const k of Object.keys(c.ath.a)) c.ath.a[k] = Math.max(1, c.ath.a[k] - 23);
   c.wi = c.sched.findIndex((e) => e.type === 'meet');
   const r = K.buildMeet(c, c.sched[c.wi].meet); r.player.ctrl.auto = true; r.simulateToEnd(0.6); return r;
