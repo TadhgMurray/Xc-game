@@ -5,6 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
@@ -607,7 +608,8 @@ export function loadLidar(id) {
     RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
-  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
+  const ground = moreGround(id).catch(() => {}); // (without it the course is drawn all the same)
+  PEND.set(id, Promise.all([data, photo, ground]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
     .catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */

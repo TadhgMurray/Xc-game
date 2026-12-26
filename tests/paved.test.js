@@ -129,7 +129,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].more || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -141,6 +141,29 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
   }
+});
+
+test("a venue's other ground comes with its land: a file each, none of it for the other venues' races", async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), at = new URL('../js/data/', import.meta.url), { hasLidar } = await import('../js/render/lidar.js');
+  const more = Object.keys(PAVED).filter((id) => PAVED[id].more);
+  assert.deepEqual(readdirSync(new URL('paved/', at)).sort(), more.map((id) => `${id}.js`).sort());
+  for (const id of more) {
+    assert.ok(hasLidar(id), `${id} has land to come with`);
+    assert.ok((await /** @type {any} */ (PAVED[id]).more()).GROUND.length, id);
+    assert.ok(readFileSync(new URL('paved.js', at), 'utf8').includes(`${id}.js`), id);
+  }
+  // a page of its own, where nothing has come yet: no ground, and not kept as none
+  const fresh = await import(/** @type {any} */ ('../js/data/paved.js?fresh'));
+  assert.ok(Object.values(fresh.PAVED).every((v) => !v.ground), 'nothing comes before it is asked for');
+  await fresh.moreGround('mis'); await fresh.moreGround('lane'); await fresh.moreGround('nowhere');
+  assert.deepEqual(fresh.PAVED.mis.ground, PAVED.mis.ground);
+  assert.deepEqual(Object.keys(fresh.PAVED).filter((id) => fresh.PAVED[id].ground), ['mis']);
+  const v = /** @type {any} */ ({ sc: { course: { id: 'soon' } } }), g = PAVED.mis.ground;
+  PAVED.soon = { more: async () => ({ GROUND: g ?? [] }) };
+  assert.equal(groundOf(v).length, 0); assert.equal(onGround(v, 314, -299), false);
+  PAVED.soon.ground = g;
+  assert.ok(groundOf(v).length && onGround(v, 314, -299), 'laid once it has come');
+  delete PAVED.soon;
 });
 
 test("ground drawn bare takes the photograph's color where the ground around it does", () => {
