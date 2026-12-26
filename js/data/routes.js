@@ -203,6 +203,8 @@ export const ROUTES = /** @type {any} */ ({
       8000: {"run":[[126,8126]],"by":"Connecticut College, Harkness Memorial State Park course page: written turn by turn description, and map"} } },
   harlow: { pieces: [],
     races: { 5000: {"run":[[208,5208]],"by":"TEAM Boulder and USATF 5 km course map, 2022"} } },
+  haywardhs: { pieces: [],
+    races: { 4828: {"run":[[194,5021]],"by":"CIF North Coast Section course map, 2025"} } },
   hopkinton: { pieces: [["First Lap Cutoff","grass",8,[50.07,64.12,50.13,66.44,50.45,67.46,51.22,68.45,53.36,70.61,56.07,72.36,58.33,73.43,60.76,74.03,62,73.93,62.49,73.72],[[0,117.2],[20,117.3],[40,117.9],[60,117.5],[80,116.6],[99,116.2]]]],
     races: { 5000: {"run":[[460,1154],0,[4115,8368]],"by":"Hopkinton Runners Society / USATF New England 5,000 m course map: half a lap, then two full laps"},
       6000: {"run":[[368,1500],[3499,8368]],"by":"2024 NCAA Division III East regional manual and 2025 Division II regional manual course maps (2K laps)"},
