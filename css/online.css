@@ -112,5 +112,5 @@ table.marks .mk-run { color: var(--mute); }
 #d-board { max-width: 520px; }
 #d-board h3 { margin-bottom: 8px; }
 @media (max-width: 560px) { .rec-pick > .seg { width: auto; } }
-.pno { color: var(--mute); font-weight: 400; font-size: .8em; white-space: nowrap; }
+.pno { color: var(--mute); font-weight: 400; font-size: max(12px, .8em); white-space: nowrap; }
 .rec-card .pno { color: var(--dim); }
