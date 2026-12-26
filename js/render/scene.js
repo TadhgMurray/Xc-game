@@ -46,8 +46,8 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean, hardClip?: boolean, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
- *   canvas); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
+ *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
