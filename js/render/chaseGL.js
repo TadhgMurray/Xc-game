@@ -23,7 +23,7 @@ import { ROPE, inF } from './chaseProps.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
-import { lidarOf } from './lidar.js';
+import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
@@ -1702,7 +1702,7 @@ export class GroundGL {
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
-    for (let i = 0; i < list.length; i++) { if (!onGround(v, list[i].x, list[i].y, 0.5)) trees.push(one(list[i], i)); if (!((i + 1) % 500)) yield; }
+    for (let i = 0; i < list.length; i++) { if (!onGround(v, list[i].x, list[i].y, 0.5)) trees.push(one(list[i], treeNo(list[i].x, list[i].y))); if (!((i + 1) % 500)) yield; }
     // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
     // crowns' shapes alone past them; the rest are crowns' shapes everywhere. A square switches whole, at TREE_NEAR
     // meters, where a twig is less than a pixel: nothing seen changes
