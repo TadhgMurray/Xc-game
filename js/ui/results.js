@@ -69,14 +69,16 @@ function winHow(margin, hasSecond) {
   if (margin < 1) return 'in a sprint';
   return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
 }
+/** a stretch of the course after "on": the Bridge, the back straight @param {string} s */
+const onThe = (s) => s.replace(/^The /, 'the ').replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`);
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
   const how = winHow(second ? (second.time ?? 0) - (W.time ?? 0) : 0, !!second);
   const leads = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
-  const wn = shortName(W.ath), kp = W.kmPlace, lastKp = kp[kp.length - 1];
+  const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${lastLead.where.replace(/^The /, 'the ')}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${onThe(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -93,7 +95,7 @@ function yourLine(race, P) {
   }
   if (kp.length) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
-    s += `, from ${ordinal(kp[0])} at ${U.first}`;
+    s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
     if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
   }
@@ -159,7 +161,8 @@ function finishHow(r) { if (r.dive) return 'dived'; return r.dipAt != null ? 'di
 /** @param {Runner[]} g */
 function photoCaption([a, b]) {
   const d = (b.time ?? 0) - (a.time ?? 0), by = d < 0.005 ? 'by a thousandth' : `by ${d.toFixed(2)} s`;
-  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${shortName(a.ath)} ${finishHow(a)}; ${shortName(b.ath)} ${finishHow(b)}.`;
+  const how = finishHow(a) === finishHow(b) ? `Both ${finishHow(a)}` : `${shortName(a.ath)} ${finishHow(a)}, ${shortName(b.ath)} ${finishHow(b)}`;
+  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${how}.`;
 }
 
 /** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
@@ -200,14 +203,14 @@ function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
 /** out at a cut (a guillotine race) @param {Race} race @param {Runner} p @param {string} label @param {Again} [again] */
 function outTop(race, p, label, again) {
   const h = outHero(race, p);
-  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Run it again: same field, same weather.</p>` : ''), goHtml('res-go', label, again));
+  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Same field and weather if you run it again.</p>` : ''), goHtml('res-go', label, again));
 }
 /** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
 function againNote(res, p, again) {
   if (!again) return '';
   if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
   const a = res[p.place - 2]?.r, gap = a ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
-  return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
+  return `<p class="again-note">${gap}Same field and weather if you run it again${again.ghost ? ', with your last run alongside' : ''}.</p>`;
 }
 /**
  * Two or more of you in one race on one screen: each of you, best placed first (only the first
@@ -340,7 +343,7 @@ function whereHtml({ race, P, myTeam }) {
 export const raceTitle = (race) => race.meetName || race.course.name;
 
 /** @param {NonNullable<NextUp>} up @param {string} back */
-const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it, and you can go straight on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
+const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it to go on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
   `${up.ask ? '<button class="btn go" id="res-ask">Answer a question</button>' : ''}${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`).replace('>', () => `>${up.ask ? `<div class="foot-ask">${up.ask}</div>` : ''}`);
 /** The bar's buttons, and the question's: once it's answered, the way on. @param {NonNullable<NextUp>} up @param {ResultsOpts} o @param {string} back */
 function nextClicks(up, o, back) {

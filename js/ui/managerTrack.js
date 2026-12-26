@@ -216,7 +216,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
-    head: `<p class="lead">${esc(d.team.name)} finish the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p>`,
+    head: `<p class="lead">${esc(d.team.name)} finished the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p>`,
     style: 'display:grid;gap:22px',
     body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });

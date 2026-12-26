@@ -135,7 +135,7 @@ function jobs(app, d, grads) {
   const J = d.jobs;
   if (!J) return recruiting(app, d, grads);
   const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
-  const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} have let you go.</b> Pick your next job.</p>`
+  const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} let you go.</b> Pick your next job.</p>`
     : `<p class="lead">Other programs have noticed. Take a job, or stay at ${esc(d.team.name)}.</p>`;
   const season = last ? `Season ${last.s}: ${last.rank ? `ranked ${ordinal(last.rank)}` : 'unranked'}, goal ${last.met ? 'met' : 'missed'}. ` : '';
   bandPage(app, {

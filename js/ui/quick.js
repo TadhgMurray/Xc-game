@@ -206,8 +206,8 @@ export const STRENGTHS = {
   allround: { label: 'All-rounder', sub: 'No weak spot', mod: {} },
   kicker: { label: 'Kicker', sub: 'Fast finish', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
   grinder: { label: 'Grinder', sub: 'Goes long', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
-  climber: { label: 'Climber', sub: 'Loves hills', mod: { hil: 14, kck: -5, spd: -3 } },
-  mudder: { label: 'Mudder', sub: 'Loves mud', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
+  climber: { label: 'Climber', sub: 'Strong uphill', mod: { hil: 14, kck: -5, spd: -3 } },
+  mudder: { label: 'Mudder', sub: 'Good in mud', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
   steepler: { label: 'Steepler', sub: 'Clean over barriers', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
 };
 /** @type {Record<Level, number>} */
@@ -317,7 +317,7 @@ export function quickRace(app, preset = {}) {
     const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : [])].join(', ');
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
-      head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', pageCls: 'q-page', screen: 'quick',
+      head: '<p class="lead">A single race, outside any career.</p>', pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), '<button class="btn go" id="q-go"><span class="wide">To the start line</span><span class="slim">Start line</span></button>'),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
       body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
