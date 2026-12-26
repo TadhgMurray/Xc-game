@@ -3,9 +3,11 @@
 //
 //   x|vcp|1a2b3c|hsB|5000   cross country: the course, its route as it is measured now, the division, the distance
 //   t|o|hsB|1600            a track event, on any outdoor track (i: indoors)
+//   s|x|vcp|1a2b3c|hsB|5000, s|t|o|hsB|1600   the same, everyone with the same runner in the same race (ui/sameRunner.js)
 //   d|20812                 a day's race of the day
 
-import { DIVISIONS, courseById } from '../data/courses.js';
+import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
+import { INDOOR_QUICK } from '../data/indoor.js';
 import { hashStr } from '../util.js';
 
 /** A row: who, and by which of their runners, how good a run it was, the time and the day; e: the engine it
@@ -35,15 +37,25 @@ export function boardKey(id, div, D) {
 }
 /** @param {boolean} indoor @param {string} div @param {number} ev */
 export const trackKey = (indoor, div, ev) => `t|${indoor ? 'i' : 'o'}|${div}|${Math.round(ev)}`;
+/** the board where everyone has the same runner @param {string} key a course's or an event's */
+export const sameKey = (key) => `s|${key}`;
+/** Is there a race for this Same runner board: a distance the course is raced at now, an event the division runs? @param {string} key */
+export function okSame(key) {
+  if (key[0] !== 's' || !okKey(key)) return false;
+  const p = key.split('|'), div = /** @type {keyof typeof DIVISIONS} */ (p[p.length - 2]), D = Number(p[p.length - 1]), c = courseById(p[2]);
+  if (p[1] === 't') return (p[2] === 'i' ? INDOOR_QUICK : TRACK_EVENTS)[DIVISIONS[div].tier].includes(D);
+  return !!c && p[3] === routeOf(p[2]) && Math.round(raceDistance(c, div)) === D;
+}
 /** @param {number} day */
 export const dayKey = (day) => `d|${day}`;
 /** the board a race is for @param {import('../sim/race.js').Race} race */
 export const keyOfRace = (race) => boardKey(race.course.id, race.divKey, race.cfg.distance);
-/** the same race whatever the route: the course's boards, old and new. @param {string} key */
-export const anyRoute = (key) => { const p = key.split('|'); return p[0] === 'x' ? `x|${p[1]}|${p[3]}|${p[4]}` : key; };
+/** the same race whatever the route: the course's boards, old and new. @param {string} key @returns {string} */
+export const anyRoute = (key) => { if (key[0] === 's') return `s|${anyRoute(key.slice(2))}`; const p = key.split('|'); return p[0] === 'x' ? `x|${p[1]}|${p[3]}|${p[4]}` : key; };
 /** @param {unknown} key @returns {key is string} */
 export function okKey(key) {
   if (typeof key !== 'string' || key.length > 60) return false;
+  if (key.startsWith('s|')) return /^s\|[xt]\|/.test(key) && okKey(key.slice(2));
   const p = key.split('|');
   if (p[0] === 'd') return p.length === 2 && /^\d{5}$/.test(p[1]);
   if (!Object.hasOwn(DIVISIONS, p[p.length - 2] ?? '') || !/^\d{3,5}$/.test(p[p.length - 1])) return false;

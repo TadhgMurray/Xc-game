@@ -6,10 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { kinds } from './raceKinds.mjs';
 import { RunRecorder, whole, stepsIn, TICK } from '../js/game/runLog.js';
-import { boardKey, dayKey, keyOfRace, okKey, anyRoute, routeOf } from '../js/game/boards.js';
+import { boardKey, dayKey, keyOfRace, okKey, okSame, anyRoute, routeOf, sameKey, trackKey } from '../js/game/boards.js';
 import { okName, shownName } from '../js/game/okName.js';
 import { accountId, deviceId, playerNumbers } from '../server/numbers.mjs';
 import { dailyRace } from '../js/ui/daily.js';
+import { sameRunnerRace } from '../js/ui/sameRunner.js';
 import { dailyOn, dayOf } from '../js/game/daily.js';
 
 const { startRelay } = await import('../server/relay.mjs');
@@ -86,6 +87,22 @@ test('the race of the day: the day makes the race, and the first try stands', as
     assert.equal((await S.sent(b, { key: KEYS[0], name: 'Ana', day, l: z })).body.s, 'own');
     const B = await S.board(b, r.body.id); assert.equal(B.of, 2); assert.equal(B.me, 2); assert.deepEqual(B.rows.map((x) => x.n), ['Ben', 'Ana']);
     assert.equal((await S.sent(dayKey(day - 3), { key: KEYS[2], name: 'Cy', day: day - 3, l: z })).status, 400);
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
+test('Same runner: the board makes the race, whoever runs it', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-same-')), S = await server(dir);
+  try {
+    const b = sameKey(trackKey(false, 'hsB', 800)), race = sameRunnerRace(b, 'Tess Q'), { l } = run(race);
+    assert.equal(race.player.ath.last, 'Q');
+    const x = await S.sent(b, { key: KEYS[0], name: 'Tess Q', same: b, l });
+    assert.equal(x.body.s, 'ok');
+    const B = await S.board(b, x.body.id); assert.equal(B.me, 1); assert.equal(B.rows[0].rn, '');
+    // not a run of another race, nor one for a board there's no race for
+    const other = sameKey(trackKey(false, 'hsG', 800));
+    assert.equal((await S.sent(other, { key: KEYS[1], name: 'Ben', same: other, l })).body.s, 'no');
+    for (const k of [sameKey(trackKey(false, 'hsB', 801)), 's|d|20813', `s|${b}`, 's|x|vcp|old|hsB|4023']) assert.equal((await S.sent(k, { key: KEYS[1], name: 'Ben', same: k, l })).status, 400, k);
+    for (const k of [boardKey('vcp', 'hsG', 4023), trackKey(true, 'proM', 1500)]) { assert.ok(okSame(sameKey(k)), k); assert.ok(sameRunnerRace(sameKey(k)).player); }
+    assert.equal(anyRoute(sameKey('x|vcp|old|hsB|4023')), 's|x|vcp|hsB|4023');
   } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
 test('boards and names', () => {

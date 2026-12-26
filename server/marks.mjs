@@ -8,7 +8,7 @@
 // A player is known by a key their game makes up (only its hash is kept), or by their account when signed in.
 //
 //   GET  /api/marks?b=<board>&me=<id>     a board: rows, how many, your place
-//   POST /api/marks   { key, name, b, o | day, l }   a run      { id, s: 'wait' | 'slow' | 'own' }
+//   POST /api/marks   { key, name, b, o | day | same, l }   a run      { id, s: 'wait' | 'slow' | 'own' }
 //   GET  /api/marks/run?me=<id>&b=<board>            how it went  { s: 'wait' | 'ok' | 'no' | '', no: your number }
 //   POST /api/marks/name { key, name }    listed under another name
 //   POST /api/marks/clear { key }         all your marks taken down
@@ -116,12 +116,13 @@ export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3
     return { rows: told(shown), of: rows.length, me: i < 0 ? null : i + 1, old: mine.filter((k) => k !== key).map((k) => told(boards.get(k).rows.slice(0, 10))).filter((r) => r.length), Ds };
   }
   function send(b, id, ip) {
-    const s = Number.isInteger(b.day) ? { day: b.day, l: b.l } : { o: b.o, l: b.l };
+    let s = Number.isInteger(b.day) ? { day: b.day, l: b.l } : { o: b.o, l: b.l };
+    if (typeof b.same === 'string') s = { same: b.same, l: b.l };
     const name = shownName(b.name);
     if (!name || !okName(name)) return [400, { error: 'Pick another name.' }];
     if (!okSent(s)) return [400, { error: "That run can't be read." }];
     if (s.l.e !== ENGINE) return [409, { error: 'Reload the page for the newest version.' }];
-    const key = s.day != null ? dayKey(s.day) : boardKey(s.o.c, s.o.div, s.o.D);
+    const key = s.same ?? (s.day != null ? dayKey(s.day) : boardKey(s.o.c, s.o.div, s.o.D));
     if (key !== b.b || !okKey(key)) return [400, { error: "That run isn't for that board." }];
     if (s.day != null && s.day !== today(now()) && s.day !== today(now() - 36e5)) return [400, { error: 'That day is over.' }];
     const why = no(key, id, s.l.t);

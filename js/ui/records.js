@@ -12,7 +12,7 @@ import { onPage, segButtons, bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {keyof typeof DIVISIONS} DivKey */
-/** @typedef {{ kind: 'xc' | 'track', venue: string | null, div: DivKey, D: number | null, all: boolean, indoor: boolean }} View all: all players' marks; indoor: their track events indoors */
+/** @typedef {{ kind: 'xc' | 'track', venue: string | null, div: DivKey, D: number | null, all: '' | 'all' | 'same', indoor: boolean }} View all: all players' marks, or theirs with the same runner; indoor: their track events indoors */
 
 /** @param {{ d?: string, y?: number | string }} e */
 const when = (e) => [e.d, e.y].filter(Boolean).join(', ');
@@ -28,7 +28,7 @@ const me = (on) => `class="${on ? 'me' : ''}"`;
 /** @returns {View} */
 function savedView() {
   const s = store.get('harrier.recview') ?? {};
-  return { kind: s.kind === 'track' ? 'track' : 'xc', venue: s.venue ?? null, div: s.div in DIVISIONS ? s.div : 'hsB', D: s.D ?? null, all: s.all === true && hasBoards(), indoor: s.indoor === true };
+  return { kind: s.kind === 'track' ? 'track' : 'xc', venue: s.venue ?? null, div: s.div in DIVISIONS ? s.div : 'hsB', D: s.D ?? null, all: hasBoards() && (s.all === 'all' || s.all === 'same') ? s.all : '', indoor: s.indoor === true };
 }
 
 /** The view as it can be shown (a venue and distance there are races for), kept for next time @param {View} st */
@@ -36,7 +36,7 @@ function resolve(st) {
   const book = R.loadBook(), trk = st.kind === 'track', list = R.venueList(book)[st.kind];
   const places = st.all && trk ? list.filter((v) => !!courseById(v.id)?.indoor === st.indoor) : list;
   const venue = places.find((v) => v.id === st.venue) ?? places[0];
-  const more = st.all && !trk ? theirs.get(`${venue.id}|${st.div}`) ?? [] : [];
+  const more = st.all === 'all' && !trk ? theirs.get(`${venue.id}|${st.div}`) ?? [] : [];
   const dists = [...new Set([...R.distancesFor(venue.id, st.div, st.all ? undefined : book), ...more])].sort((a, b) => a - b);
   const D = st.D != null && dists.includes(st.D) ? st.D : dists[0];
   Object.assign(st, { venue: venue.id, D });
@@ -49,7 +49,7 @@ function pickHtml(st, { trk, list, venue, dists, D }) {
   const place = `<div><label class="label" for="r-venue">${trk ? 'Stadium' : 'Course'}</label><select id="r-venue">${list.map((v) => `<option value="${esc(v.id)}" ${v.id === venue.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>`;
   const oval = `<div><span class="label">Track</span><div class="seg" data-k="oval">${segButtons([['out', 'Outdoors'], ['in', 'Indoors']], st.indoor ? 'in' : 'out')}</div></div>`;
   return `<div class="rec-pick">
-      ${hasBoards() ? `<div class="seg" data-k="who">${segButtons([['mine', 'Yours'], ['all', 'All players']], st.all ? 'all' : 'mine')}</div>` : ''}
+      ${hasBoards() ? `<div class="seg" data-k="who">${segButtons([['mine', 'Yours'], ['all', 'All players'], ['same', 'Same runner']], st.all || 'mine')}</div>` : ''}
       <div class="seg" data-k="kind">${segButtons([['xc', 'Cross country'], ['track', 'Track']], st.kind)}</div>
       ${st.all && trk ? oval : place}
       <div><span class="label">Division</span><div class="seg" data-k="div">${segButtons(Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), st.div)}</div></div>
@@ -62,7 +62,7 @@ const seen = new Map();
 const theirs = new Map();
 /** All players' side. @param {View} st @param {boolean} off there was no connection */
 function allBody(st, off) {
-  const x = resolve(st), v = { venue: x.venue, div: st.div, D: x.D, trk: x.trk, indoor: st.indoor }, b = seen.get(keyOf(v));
+  const x = resolve(st), v = { venue: x.venue, div: st.div, D: x.D, trk: x.trk, indoor: st.indoor, same: st.all === 'same' }, b = seen.get(keyOf(v));
   return `${pickHtml(st, x)}${b ? boardHtml(b, v) : `<p class="muted" id="r-wait">${off ? '' : 'Loading…'}</p>`}${choiceHtml()}<div class="btn-row"><button class="btn" data-nav="home">Menu</button></div>`;
 }
 
@@ -126,10 +126,10 @@ export function recordsPage(app) {
   /** no connection: your own, and a line that says so */ let off = false;
   /** all players' board asked for, and drawn if it's still the one looked at */
   const load = async () => {
-    const x = resolve(st), key = keyOf({ venue: x.venue, div: st.div, D: x.D, trk: x.trk, indoor: st.indoor }), was = JSON.stringify(st), b = await board(key);
+    const x = resolve(st), key = keyOf({ venue: x.venue, div: st.div, D: x.D, trk: x.trk, indoor: st.indoor, same: st.all === 'same' }), was = JSON.stringify(st), b = await board(key);
     if (!st.all || JSON.stringify(st) !== was || !document.querySelector('#scr-page .rec-pick')) return;
     const old = JSON.stringify(seen.get(key) ?? null);
-    if (b) { seen.set(key, b); if (!x.trk) theirs.set(`${x.venue.id}|${st.div}`, b.Ds); } else { off = true; st.all = false; }
+    if (b) { seen.set(key, b); if (!x.trk && st.all === 'all') theirs.set(`${x.venue.id}|${st.div}`, b.Ds); } else { off = true; st.all = ''; }
     if (!b || JSON.stringify(b) !== old) draw();
   };
   const render = () => { off = false; draw(); if (st.all) void load(); };
@@ -149,9 +149,15 @@ export function recordsPage(app) {
         return;
       }
       if (choiceClick(b, render)) return;
+      if (b.hasAttribute('data-run')) {
+        const x = resolve(st), key = keyOf({ venue: x.venue, div: st.div, D: x.D, trk: x.trk, indoor: st.indoor, same: true });
+        /** @type {HTMLButtonElement} */ (b).disabled = true;
+        import('./sameRunner.js').then((m) => m.runSame(app, key, () => recordsPage(app)), (e) => app.loadFailed(e));
+        return;
+      }
       const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
       if (!k || !v) return;
-      if (k === 'who') { st.all = v === 'all'; } else if (k === 'oval') { st.indoor = v === 'in'; st.venue = null; } else if (k === 'D') st.D = +v;
+      if (k === 'who') { st.all = v === 'mine' ? '' : /** @type {'all' | 'same'} */ (v); } else if (k === 'oval') { st.indoor = v === 'in'; st.venue = null; } else if (k === 'D') st.D = +v;
       else {
         if (k === 'kind') { st.kind = v === 'track' ? 'track' : 'xc'; st.venue = null; } else st.div = /** @type {DivKey} */ (v);
         st.D = null;

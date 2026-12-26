@@ -26,7 +26,7 @@ import { $canvas, courseOf, DIVS } from './screenTypes.js';
 /** @typedef {import('../game/daily.js').Daily} Daily */
 
 /** what you're called: as in your quick races, or your profile's name */
-const yourName = () => String(/** @type {{ name?: string } | null} */ (store.get('harrier.quick'))?.name ?? '').trim() || activeProfile().name;
+export const yourName = () => String(/** @type {{ name?: string } | null} */ (store.get('harrier.quick'))?.name ?? '').trim() || activeProfile().name;
 
 /**
  * A day's race, the same for everyone: the field is drawn before your name goes on your runner, so it can't change it,
@@ -35,6 +35,10 @@ const yourName = () => String(/** @type {{ name?: string } | null} */ (store.get
 export function dailyRace(d, name = yourName()) {
   const race = /** @type {Race} */ (soloRace(new RNG(d.seed), { kind: 'xc', course: d.course, track: '', ev: {}, div: d.div, field: d.field, role: 'race',
     level: 'star', str: 'allround', name: 'Race Day', players: 1, mp: localPlayers(undefined) }));
+  return dayRunner(race, name);
+}
+/** Your name on the runner everyone has. @param {Race} race @param {string} name */
+export function dayRunner(race, name) {
   const P = race.player, [first, ...rest] = name.split(' ');
   if (P) Object.assign(P.ath, { first, last: rest.join(' ') || first, mono: !rest.length });
   return race;
@@ -84,7 +88,7 @@ export function dailyPage(app) {
 async function allToday(day) {
   const b = await board(dayKey(day)), el = document.querySelector('#d-board');
   if (!b?.rows.length || !(el instanceof HTMLElement)) return;
-  el.innerHTML = `<h3 class="daily-h">All players, same runner</h3>${boardTable(b.rows, { trk: false, daily: true, me: me().id, at: b.me })}`;
+  el.innerHTML = `<h3 class="daily-h">All players, same runner</h3>${boardTable(b.rows, { trk: false, same: true, me: me().id, at: b.me })}`;
   el.hidden = false;
 }
 
