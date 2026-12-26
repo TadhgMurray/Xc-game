@@ -96,6 +96,7 @@ export function looseEnds(v) {
   const onCourse = (d, p) => d < 3 && (HARD.has(terrL[p]) || terrL[p] === 'dirt');
   for (const r of [...roads, ...rails]) {
     const { q, s } = r, n = q.length, ends = [[q[s], q[s + 1]], [q[n - 2], q[n - 1]]];
+    if (r.kind === 't' || r.kind === 'u') continue; // (a path worn away to nothing, chaseRoads.js; a footbridge the course runs on)
     if (Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]) < MEETS) continue; // (a loop closes on itself)
     ends.forEach(([x, y], e) => {
       const [d, p] = off(x, y);

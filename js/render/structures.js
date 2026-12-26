@@ -42,6 +42,8 @@ export function* structureSteps(v, land) {
     if (f.type === 'mill') mill(S, v, /** @type {any} */ (f), land);
     if (f.type === 'bridge') courseBridge(S, v, /** @type {any} */ (f), land);
   }
+  /** @type {Set<number>} */ const decks = new Set();
+  for (const d of v.decks ?? []) { const lap = v.sc.track.lap, k = Math.round((((d.at % lap) + lap) % lap) / 4); if (!decks.has(k)) { decks.add(k); pathDeck(S, v, d, land); } }
   if (course.landmarks?.some((l) => l.kind === 'greatballoon')) for (const l of placeLandmarks(course, v)) if (l.kind === 'greatballoon') balloon(S, l, land);
   return S.list;
 }
@@ -129,21 +131,69 @@ export function* clearRoads(v, roads, land) {
   // (the way is far from most of a road: how far off, at most, a point can be and still count as alongside it)
   let far = 0; for (let p = 0; p < v.lap; p++) far = Math.max(far, v.hwL[p]);
   const F2 = (far + 8) ** 2 + 14 ** 2;
+  /** as laid on the ground (a footbridge: its path) @param {any[]} r */
+  const laid = (r) => [r[0] === 'f' ? 't' : r[0], r[1], r[0] === 'f' ? r[2] & 8 : r[2] & ~2, ...r.slice(3)];
+  const clear = v.clearOf(), D = v.sc.track.D, had = (v.sc.track.features ?? []).filter((f) => f.type === 'bridge');
+  /** @type {NonNullable<View['decks']>} */ const decks = [];
+  v.decks = decks;
+  /** whether the course itself runs over a footbridge (its line is within a few meters of the map's): then its planks and rails are the course's there (v.decks, pathDeck), as
+   * wide as it is @param {any[]} r */
+  const runsOn = (r) => {
+    let len = 0; for (let k = 3; k + 3 < r.length; k += 2) len += Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]);
+    const mx = (r[3] + r[r.length - 2]) / 2, my = (r[4] + r[r.length - 1]) / 2, reach = (len / 2 + far + 6) ** 2;
+    /** @type {number[]} */ let on = [];
+    let any = false;
+    const done = () => {
+      if (on.length >= len * 0.5) {
+        any = true;
+        const a = on[0], b = on[on.length - 1], at = (a + b) / 2;
+        if (on.every((s) => v.hw(s) <= 5) && !had.some((f) => Math.abs(f.at - at) < (f.len ?? 20) / 2 + len)) decks.push({ type: 'bridge', at, len: Math.max(4, b - a) });
+      }
+      on = [];
+    };
+    for (let s = 0; s <= D; s++) {
+      const c = v.at(s);
+      let hit = false;
+      if ((c.x - mx) ** 2 + (c.y - my) ** 2 < reach) for (let k = 3; k + 3 < r.length && !hit; k += 2) {
+        const ux = r[k + 2] - r[k], uy = r[k + 3] - r[k + 1], l = Math.hypot(ux, uy) || 1, t = ((c.x - r[k]) * ux + (c.y - r[k + 1]) * uy) / l;
+        hit = t > -1 && t < l + 1 && Math.abs((c.x - r[k]) * uy - (c.y - r[k + 1]) * ux) / l < v.hw(s) + 3 && Math.abs(ux * c.tx + uy * c.ty) / l > 0.75;
+      }
+      if (hit) on.push(s); else if (on.length) done();
+    }
+    if (on.length) done();
+    return any;
+  };
   /** @param {any[]} r */
   const one = (r) => {
     if (!(r[2] & 2)) return r;
-    const n = r.length, z0 = land(r[3], r[4]), z1 = land(r[n - 2], r[n - 1]);
+    if (r[0] === 'f' && runsOn(r)) return ['u', 8, 0, ...r.slice(3)]; // (not drawn, but no tuft or tree grows there)
+    const room = r[0] === 'f' ? r[1] / 2 + 0.9 : 5, n = r.length, z0 = land(r[3], r[4]), z1 = land(r[n - 2], r[n - 1]);
     for (let k = 3; k + 3 < n; k += 2) {
       const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 4) || 1;
       for (let i = 0; i <= m; i++) {
         const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
-        if (onLink(v, x, y, 5)) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
-        for (let p = 0; p < v.lap; p += 2) if ((x - v.X[p]) ** 2 + (y - v.Y[p]) ** 2 < F2 && alongside(v, p, x, y, 5) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return [...r.slice(0, 2), r[2] & ~2, ...r.slice(3)];
+        if (onLink(v, x, y, room)) return laid(r);
+        for (let p = 0; p < v.lap; p += 2) if ((x - v.X[p]) ** 2 + (y - v.Y[p]) ** 2 < F2 && alongside(v, p, x, y, room) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return laid(r);
       }
     }
     return r;
   };
-  for (const r of roads) { out.push(one(r)); if (r[2] & 2) yield; }
+  /** a path cut where the course is: worn ground beside it, not over it @param {any[]} r @returns {any[][]} */
+  const cut = (r) => {
+    /** @type {any[][]} */ const L = [];
+    /** @type {number[]} */ let on = [];
+    const end = (/** @type {number} */ f) => { if (on.length >= 4) L.push(['t', r[1], f, ...on]); on = []; };
+    for (let k = 3; k + 3 < r.length; k += 2) {
+      const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 2) || 1;
+      for (let i = 0; i < m + (k + 5 >= r.length ? 1 : 0); i++) {
+        const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
+        if (clear(x, y, r[1] / 2 + 0.3)) on.push(x, y); else end(r[2] | 4);
+      }
+    }
+    end(r[2]);
+    return L;
+  };
+  for (const r of roads) { if (r[0] === 't') out.push(...cut(r)); else out.push(one(r)); if (r[2] & 2 || r[0] === 't') yield; }
   return out;
 }
 
@@ -824,6 +874,39 @@ function courseBridge(S, v, f, land) {
       for (let k = 0; k + 1 < R.length; k++) S.beam(at(R[k], 0.52, 1.25), at(R[k + 1], 0.52, 1.25), 0.07, 0.07, rail);
       for (const s of R.filter((_, k) => k % 2 === 0)) S.beam(at(s, 0.52, 0.9), at(s, 0.52, 1.28), 0.1, 0.1, rail);
       for (const s of [R[0], R[R.length - 1]]) S.beam(at(s, 0.62, -0.8), at(s, 0.62, 1.5), 0.5, 0.5, '#a5a297'); // its end posts, stone
+    }
+  }
+}
+
+/** A footbridge the course runs over (clearRoads finds it; its planks are the course's own color there, chaseGL.js courseMesh): a
+ * timber rail along each edge, just outside it, on a beam down its side into the bank. @param {Solids} S @param {View} v
+ * @param {{ at: number, len: number }} d @param {Land} land */
+function pathDeck(S, v, d, land) {
+  const n = Math.max(2, Math.round(d.len / 1.6)), clear = v.clearOf(), D = v.sc.track.D, wood = '#7b6a54';
+  S.begin('path deck', `deck@${Math.round(d.at)}`);
+  for (const sd of [-1, 1]) {
+    // (how far out the rail runs at each post: clear of the way's edge as it bends there)
+    const out = Array.from({ length: n + 3 }, (_, i) => {
+      const s = Math.max(0, Math.min(D, d.at - d.len / 2 + (d.len * (i - 1)) / n)), q = v.at(s), p = Math.round(v.lapPos(s));
+      let o = v.hw(s);
+      for (let k = 0; k < 12; k++) {
+        const [x, y] = v.side(q, sd * (o + 0.12));
+        if ([-4, -3, -2, -1, 0, 1, 2, 3, 4].every((e) => alongside(v, (p + e + v.lap) % v.lap, x, y, 0.2) <= 0)) break;
+        o += 0.15;
+      }
+      return o;
+    });
+    const at = (/** @type {number} */ i, /** @type {number} */ o, /** @type {number} */ h) => {
+      const s = Math.max(0, Math.min(D, d.at - d.len / 2 + (d.len * i) / n)), k = Math.floor(i) + 1, w = out[k] + (out[Math.min(n + 2, k + 1)] - out[k]) * (i - Math.floor(i));
+      const [x, y] = v.side(v.at(s), sd * (w + o));
+      return /** @type {P3} */ ([x, y, Math.max(land(x, y), v.z(s) - 0.4) + h]);
+    };
+    for (const R of runs(0, n, 1, (i) => [-0.75, -0.4, 0, 0.4, 0.75].every((e) => [0.12, 0.45].every((o) => { const p = at(i + e, o, 0); return clear(p[0], p[1], 0.02); })))) {
+      S.loft(R.map((i) => [at(i, 0.12, -0.9), at(i, 0.12, 0.12), at(i, 0.42, 0.12), at(i, 0.42, -0.9)]), '#6b5c49');
+      R.forEach((i, k) => {
+        S.beam(at(i, 0.3, -0.1), at(i, 0.3, 1.12), 0.12, 0.12, wood);
+        if (k) for (const [h, t] of [[1.14, 0.1], [0.78, 0.07], [0.44, 0.07]]) S.beam(at(R[k - 1], 0.3, h), at(i, 0.3, h), 0.07, t, wood);
+      });
     }
   }
 }

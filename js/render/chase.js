@@ -233,6 +233,7 @@ export class ChaseView {
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
     /** and the roads (clearRoads) @type {any[][] | undefined} */ this.roads = undefined;
+    /** the footbridges it runs over (clearRoads) @type {{ type: 'bridge', at: number, len: number }[] | undefined} */ this.decks = undefined;
     /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
     /** the solid ones close by the course (structures.js behindTall) @type {import('./structures.js').Tall[] | undefined} */ this.tall = undefined;
     /** whether what is built there is made (builtSteps) */ this.stood = false;
@@ -1008,7 +1009,7 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      const tr = sc.track, o = { bridges: featuresOf(tr, 'bridge'), ropeTo: this.scn?.barrierFrom() ?? tr.D, mtsac: sc.course.id === 'mtsac' };
+      const tr = sc.track, o = { bridges: this.bridgesOf(), ropeTo: this.scn?.barrierFrom() ?? tr.D, mtsac: sc.course.id === 'mtsac' };
       for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, cs, o); if (!(n % 50)) yield; }
     }
     const items = [...this.itemsFrom(cs, sMax)];
@@ -2002,12 +2003,14 @@ export class ChaseView {
     if (!it) this._runI.set(r, (it = { s: 0.5, d: 0.5, k: 'runner', r }));
     it.s = r.s; items.push(it);
   }
+  /** the bridges it runs over: the course's own, and the footbridges */
+  bridgesOf() { const L = featuresOf(this.sc.track, 'bridge'); return /** @type {Feature[]} */ (this.decks?.length ? [...L, ...this.decks] : L); }
   /**
    * Fans, the rope and its stakes, km boards, mills and bales on a cross country course. @param {Item[]} items @param
    * {number} cs @param {number} sMax
    */
   courseItems(items, cs, sMax) {
-    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
+    const tr = this.sc.track, D = tr.D, bridges = this.bridgesOf(), ropeTo = this.scn?.barrierFrom() ?? D;
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
     { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }

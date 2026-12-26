@@ -2003,6 +2003,8 @@ export class GroundGL {
       const sh = v.scn ? (/** @type {string} */ c) => v.scn?.courseColor(/** @type {any} */ ({ s }), c) ?? c : (/** @type {string} */ c) => c;
       base = sh(base);
       if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
+      const deck = !!v.decks?.length && inF(v.decks, s); // (a footbridge's planks)
+      if (deck) { base = sh(Math.round(s * 2) & 1 ? '#a39277' : '#837359'); lawnHere = false; }
       for (const f of OFF) {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
@@ -2011,7 +2013,8 @@ export class GroundGL {
           (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
         let col = base;
         /** @type {number[]} */ let w;
-        if (terr === 'grass') {
+        if (deck) w = [0, 0, 0, 1];
+        else if (terr === 'grass') {
           if (lawnHere) {
             const g = grassAt(x, y, 1 - line * 0.5, s);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
@@ -2034,7 +2037,7 @@ export class GroundGL {
       again = !again && nn !== half * 2 + 1;
       if (again) continue;
       if (s >= s1 - 1e-6) break;
-      s = Math.min(s1, s + 2);
+      s = Math.min(s1, s + (deck ? 0.5 : 2)); // (its planks, a pair to a meter)
     }
     // the start and finish lines
     for (const sl of open ? [0, D] : [0]) {
@@ -2076,7 +2079,7 @@ export class GroundGL {
     const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
-    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
+    const bridges = [...tr.features.filter((f) => f.type === 'bridge'), ...v.decks ?? []], mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
     for (const side of [-1, 1]) {

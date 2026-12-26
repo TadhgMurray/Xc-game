@@ -1,0 +1,251 @@
+"""The real bridges around each course, from Overture Maps (its roads, railways and water are OpenStreetMap's, ODbL), and what the
+game draws of them: the footbridges, the paths on from them, and the creeks they cross (kinds f and t, and water, in js/data/osm).
+  node tools/bridges.mjs --ways WORK/ways.json         each course's line and how wide it is
+  python3 tools/lidar/bridgemap.py fetch WORK          what the map has within 500 m of each (a while: read from the release's files)
+  python3 tools/lidar/bridgemap.py list WORK           -> tools/lidar/bridges.json, every bridge there: tools/bridges.mjs holds the game to it
+  python3 tools/lidar/bridgemap.py draw WORK [id ...]  -> js/data/osm/<id>.js; then node tools/lidar/pack.mjs <id ...>
+Needs numpy, shapely and pyarrow."""
+import json,math,pickle,re,os,sys,time,collections
+import numpy as np, shapely
+from shapely import wkb, STRtree
+from shapely.geometry import LineString,Point,Polygon
+from shapely.ops import substring,unary_union
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','') ; F=R+'tools/lidar/fits/'; REAL=R+'tools/lidar/bridges.json'
+S=os.path.join(sys.argv[2],'') if len(sys.argv)>2 else sys.exit(__doc__)
+def proj(f,merc):
+    lat0,lon0=f['lat'],f['lon']; KX=111320*math.cos(math.radians(lat0)); M=np.linalg.inv(np.vstack([np.array(f['A'],float),[0,0,1]])); m0=math.log(math.tan(math.pi/4+math.radians(lat0)/2))
+    def w(a):
+        a=np.asarray(a); e=(a[:,0]-lon0)*KX
+        n=(np.log(np.tan(np.pi/4+np.radians(a[:,1])/2))-m0)*6378137*math.cos(math.radians(lat0)) if merc else (a[:,1]-lat0)*110540
+        return np.c_[M[0,0]*e+M[0,1]*n+M[0,2],M[1,0]*e+M[1,1]*n+M[1,2]]
+    return w
+def fetch():
+    import concurrent.futures as cf, pyarrow.fs as pf, pyarrow.parquet as pq, pyarrow.compute as pc
+    fs=pf.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY') or None)
+    R='overturemaps-us-west-2/release/2026-12-16.0/'
+    E=json.load(open(S+'ways.json'))
+    def ll(f,x,y):
+        A=f['A']; e=A[0][0]*x+A[0][1]*y+A[0][2]; n=A[1][0]*x+A[1][1]*y+A[1][2]; return f['lat']+n/110540, f['lon']+e/(111320*math.cos(math.radians(f['lat'])))
+    B={}
+    for c,q in E.items():
+        if not os.path.exists(F+c+'.json'): continue
+        f=json.load(open(F+c+'.json')); b=q['box']; m=500; L=[ll(f,x,y) for x in(b[0]-m,b[2]+m) for y in(b[1]-m,b[3]+m)]
+        B[c]=(min(p[1] for p in L),min(p[0] for p in L),max(p[1] for p in L),max(p[0] for p in L))
+    def foot(p):
+        for k in range(4):
+            try:
+                md=pq.read_metadata(p,filesystem=fs); break
+            except Exception as e: err=e; time.sleep(3)
+        else: raise err
+        ix={md.schema.column(i).path:i for i in range(md.num_columns)}; o=[]
+        for g in range(md.num_row_groups):
+            rg=md.row_group(g); s={k:rg.column(ix['bbox.'+k]).statistics for k in('xmin','ymin','xmax','ymax')}
+            o.append((s['xmin'].min,s['ymin'].min,s['xmax'].max,s['ymax'].max))
+        return p,o
+    def theme(t,cols,out):
+        if os.path.exists(S+out): return
+        P=[i.path for i in fs.get_file_info(pf.FileSelector(R+t)) if i.size]; print(t,len(P),'files',flush=True)
+        with cf.ThreadPoolExecutor(8) as ex: M=list(ex.map(foot,P))
+        J={}
+        for p,o in M:
+            for g,b in enumerate(o):
+                C=[c for c,q in B.items() if b[0]<=q[2] and b[2]>=q[0] and b[1]<=q[3] and b[3]>=q[1]]
+                if C: J.setdefault(p,[]).append((g,C))
+        print(t,'row groups',sum(len(v) for v in J.values()),flush=True); res={c:[] for c in B}
+        def rd(a):
+            p,g,C=a
+            for k in range(4):
+                try: T=pq.ParquetFile(p,filesystem=fs).read_row_group(g,columns=cols+['bbox']); break
+                except Exception as e: err=e; time.sleep(3)
+            else: raise err
+            o=[]; b=T['bbox'].combine_chunks()
+            for c in C:
+                q=B[c]; m=pc.and_(pc.and_(pc.less_equal(b.field('xmin'),q[2]),pc.greater_equal(b.field('xmax'),q[0])),pc.and_(pc.less_equal(b.field('ymin'),q[3]),pc.greater_equal(b.field('ymax'),q[1])))
+                o.append((c,T.filter(m).drop_columns(['bbox']).to_pylist()))
+            return o
+        A=[(p,g,C) for p,v in J.items() for g,C in v]; n=0
+        with cf.ThreadPoolExecutor(4) as ex:
+            for o in ex.map(rd,A):
+                for c,L in o: res[c]+=L
+                n+=1
+                if n%40==0: print(t,n,len(A),flush=True)
+        pickle.dump(res,open(S+out,'wb')); print(t,'kept',sum(map(len,res.values())),flush=True)
+    theme('theme=transportation/type=segment',['id','geometry','subtype','class','subclass','names','road_flags','rail_flags','level_rules','width_rules','road_surface','sources'],'seg.pkl')
+    theme('theme=base/type=water',['id','geometry','subtype','class','names','is_intermittent'],'water.pkl')
+    theme('theme=base/type=infrastructure',['id','geometry','subtype','class','names','height'],'infra.pkl')
+def listed():
+    seg,wat,inf=[pickle.load(open(S+k+'.pkl','rb')) for k in ('seg','water','infra')]; E=json.load(open(S+'ways.json'))
+    W={'motorway':12,'trunk':10,'primary':9,'secondary':8.5,'tertiary':8,'residential':7,'unclassified':6.5,'living_street':6,'service':4.5,'track':3.5,'pedestrian':4,'cycleway':3,'footway':2.4,'path':2,'steps':2.4,'bridleway':2.6}
+    out={}; stat=[]
+    for c,L in seg.items():
+        f=json.load(open(f'{R}tools/lidar/fits/{c}.json'))
+        osm=json.loads(open(f'{R}js/data/osm/{c}.js').read().split('export const OSM = ')[1].rstrip().rstrip(';'))
+        G=[wkb.loads(bytes(w['geometry'])) for w in L]; best=None
+        V=np.array([p for r in osm['roads'] for p in zip(r[3::2],r[4::2])] or [[0,0]]); 
+        if len(V)>400: V=V[::len(V)//400]
+        tr=lambda w,g: shapely.transform(g,w)
+        box=E[c]['box']; V=[p for p in V if box[0]-400<p[0]<box[2]+400 and box[1]-400<p[1]<box[3]+400]
+        for merc in ((False,) if 'ways' in f else (False,True)):
+            w=proj(f,merc); g=[tr(w,x) for x in G]; T=STRtree(g); d=[T.query_nearest(Point(p),return_distance=True)[1][0] for p in V] if V else [9]
+            q=float(np.median(d)) if len(d) else 9
+            if best is None or q<best[0]-.05: best=(q,merc,g)
+        q,merc,g=best; stat.append((round(q,2),c,merc)); w=proj(f,merc)
+        line=STRtree([LineString(E[c]['P'])]); course=LineString(E[c]['P'])
+        ends=collections.defaultdict(list)
+        for i,x in enumerate(g):
+            if x.geom_type!='LineString': continue
+            for p in (x.coords[0],x.coords[-1]): ends[(round(p[0]),round(p[1]))].append(i)
+        WT=[tr(w,wkb.loads(bytes(k['geometry']))) for k in wat[c]]; WS=STRtree(WT) if WT else None
+        IP=[(k,tr(w,wkb.loads(bytes(k['geometry'])))) for k in inf[c] if k['subtype']=='bridge']
+        def lev(k,t):
+            for r in k['level_rules'] or []:
+                b=r['between'] or [0,1]
+                if b[0]<=t<=b[1]: return r['value']
+            return 0
+        T=STRtree(g); B=[]
+        def walk(i,x,p,e,want=45):
+            # the way on from a bridge's end: along its own line, then whichever goes on straightest from there
+            q=Point(p); s=x.project(q); y=substring(x,s,x.length) if e else substring(x,s,0); o=[tuple(p)]; seen={i}
+            while True:
+                if y.geom_type=='LineString':
+                    for a in list(y.coords)[1:]: o.append(a)
+                l=LineString(o).length if len(o)>1 else 0
+                if l>=want: break
+                a=o[-1]; b=o[-2] if len(o)>1 else None
+                if b is None:
+                    z=x.interpolate(max(0,s-3) if e else min(x.length,s+3)); b=(z.x,z.y)
+                best=None
+                for j in ends[(round(a[0]),round(a[1]))]:
+                    if j in seen or L[j]['subtype']=='water': continue
+                    r=g[j]; r=r if math.dist(r.coords[0],a)<=math.dist(r.coords[-1],a) else LineString(list(r.coords)[::-1]); w=r.interpolate(3); u=(a[0]-b[0],a[1]-b[1]); v=(w.x-a[0],w.y-a[1]); cs=(u[0]*v[0]+u[1]*v[1])/((math.hypot(*u)*math.hypot(*v)) or 1)
+                    if best is None or cs>best[0]: best=(cs,j,r)
+                if best is None or best[0]<-.3: break
+                seen.add(best[1]); y=best[2]
+            if len(o)<2: return []
+            return [[round(a,1),round(b,1)] for a,b in substring(LineString(o),0,want).coords]
+        for i,(k,x) in enumerate(zip(L,g)):
+            if x.geom_type!='LineString': continue
+            fl=(k['road_flags'] if k['subtype']=='road' else k['rail_flags']) or []
+            for r in fl:
+                if 'is_bridge' not in (r['values'] or []): continue
+                a,b=r['between'] or [0,1]; y=substring(x,a,b,normalized=True)
+                if y.geom_type!='LineString' or y.length<1.5: continue
+                d=y.distance(course)
+                if d>500: continue
+                t=(a+b)/2; lv=lev(k,t) or 1; over=set()
+                for j in T.query(y):
+                    j=int(j)
+                    if j==i or L[j]['subtype']=='water': continue
+                    p=y.intersection(g[j])
+                    if p.is_empty: continue
+                    p=p if p.geom_type=='Point' else p.representative_point()
+                    if min(Point(y.coords[0]).distance(p),Point(y.coords[-1]).distance(p))<0.6: continue
+                    lj=lev(L[j],g[j].project(p,normalized=True))
+                    if lj<lv: over.add(('rail:' if L[j]['subtype']=='rail' else 'road:')+str(L[j]['class']))
+                if WS is not None:
+                    for j in WS.query(y):
+                        if WT[int(j)].intersects(y) and wat[c][int(j)]['class'] not in ('swimming_pool',): over.add('water:'+wat[c][int(j)]['class'])
+                on=[]
+                for e,(fr,p) in enumerate(((a,y.coords[0]),(b,y.coords[-1]))):
+                    on.append(bool((fr>0.002 if e==0 else fr<0.998) or len(ends[(round(p[0]),round(p[1]))])>1))
+                wd=(k['width_rules'] or [{}])[0].get('value') if k['width_rules'] else None
+                for ik,ip in IP:
+                    if ip.geom_type=='Polygon' and ip.contains(y.interpolate(.5,normalized=True)):
+                        per=y.interpolate(.5,normalized=True); q2=y.interpolate(min(y.length,y.length/2+.5)); dx,dy=q2.x-per.x,q2.y-per.y; n=math.hypot(dx,dy) or 1
+                        cut=LineString([(per.x-dy/n*40,per.y+dx/n*40),(per.x+dy/n*40,per.y-dx/n*40)]).intersection(ip)
+                        if not cut.is_empty: wd=round(cut.length,1)
+                src=[s['record_id'] for s in k['sources'] or [] if (s['between'] or [0,1])[0]<=t<=(s['between'] or [0,1])[1]]
+                # the way on at each end, 30 m of it, for its approaches
+                B.append(dict(sub=k['subtype'],cls=k['class'],surf=next((q['value'] for q in k['road_surface'] or [] if (q['between'] or [0,1])[0]<=t<=(q['between'] or [0,1])[1]),None),name=(k['names'] or {}).get('primary'),lvl=lv,len=round(y.length,1),wd=wd,w=wd or W.get(k['class'],4),d=round(d,1),over=sorted(over),on=on,id=(src or ['?'])[0].split('@')[0],pts=[[round(p[0],1),round(p[1],1)] for p in y.coords],app=[walk(i,x,y.coords[-e],e) for e in (0,1)]))
+        out[c]=B
+    json.dump({s[1]:s[2] for s in stat},open(S+'merc.json','w')); json.dump(out,open(REAL,'w'),separators=(',',':'))
+    stat.sort(reverse=True); print('worst fits',stat[:14]); print('merc',sum(s[2] for s in stat)); A=[b for v in out.values() for b in v]
+    print(len(A),'bridges within 500 m; nothing under',sum(not b['over'] for b in A),'loose end',sum(not all(b['on']) for b in A),'width known',sum(b['wd'] is not None for b in A)); print(collections.Counter(b['cls'] for b in A).most_common()); print('within 100 m',sum(b['d']<100 for b in A))
+def draw():
+    wat=pickle.load(open(S+'water.pkl','rb')); dry={c:{x['id'] for x in L if x['is_intermittent']} for c,L in wat.items()}
+    real=json.load(open(REAL)); W0=json.load(open(S+'ways.json')); only=sys.argv[3:]
+    FOOT={'footway','path','cycleway','pedestrian','steps','bridleway','service','track'}
+    WIDE={'river':6,'canal':5,'stream':2.2,'ditch':1.4,'drain':1.4}
+    mercs=json.load(open(S+'merc.json')); r1=lambda P:[round(float(c),1) for p in P for c in p]; tot=[0,0,0]; left={}
+    for c,BB in real.items():
+        if only and c not in only: continue
+        p=f'{R}js/data/osm/{c}.js'; head,o=open(p).read().split('export const OSM = '); o=json.loads(o.rstrip().rstrip(';'))
+        if any(r[0]=='f' for r in o['roads']): sys.exit(f'{c}: has them already: start from the file without them')
+        f=json.load(open(f'{R}tools/lidar/fits/{c}.json')); w=proj(f,mercs[c]); have=[]; new=[]; ribs=[]
+        course=LineString(W0[c]['P']); way=unary_union([LineString(q).buffer(h) for q,h in W0[c]['runs']])
+        asph=unary_union([LineString(list(zip(r[3::2],r[4::2]))).buffer(r[1]/2+1.3) for r in o['roads'] if len(r)>=7 and LineString(list(zip(r[3::2],r[4::2]))).distance(course)<700] or [Point(0,0).buffer(.01)])
+        for b in BB:
+            q=[]
+            for a in b['pts']:
+                if not q or math.dist(a,q[-1])>.5: q.append(a)
+            if len(q)>1 and math.dist(q[-1],b['pts'][-1])>1e-6: q[-1]=b['pts'][-1]
+            b['pts']=q if len(q)>1 else b['pts']
+        decks=[LineString(list(zip(r[3::2],r[4::2]))).buffer(r[1]/2+4.5,cap_style='flat') for r in o['roads'] if len(r)>=7 and r[2]&2]
+        lines=[(None,LineString(list(zip(r[3::2],r[4::2])))) for r in o['roads'] if len(r)>=7]+[(b['id'],LineString(b['pts'])) for b in BB if b['over'] and b['d']<=350 and b['sub']=='road' and b['cls'] in FOOT and all(len(q)>1 for q in b['app'])]
+        tied=lambda p,b: any(k!=b['id'] and l.distance(Point(p))<3 for k,l in lines)
+        for b in BB:
+            y=LineString(b['pts'])
+            if b['sub']=='road' and b['cls'] in FOOT and b['d']<=350 and b['len']>=3:
+                why=None if b['over'] else 'nothing under it on the map'
+                if not why and not all(len(q)>1 and (LineString(q).length>5 or LineString(q).intersects(asph)) or tied(p,b) for q,p in zip(b['app'],(b['pts'][0],b['pts'][-1]))): why='it leads nowhere on the map'
+                if not why and any(k.intersection(y).length>.6*y.length for k in decks): why="a road bridge's own sidewalk"
+                if not why and any(y.interpolate(.5,normalized=True).distance(q)<2 for q in have): why='mapped twice'
+                if why: left.setdefault(why,[]).append((c,b['len'])); continue
+                have.append(y); wd=min(max(b['wd'] or b['w'],1.6),6); wd=min(wd,max(2,b['len']*.8))
+                up=4 if any(q.startswith(('road:','rail:')) and q.split(':')[1] not in ('footway','path','cycleway','steps','bridleway','service','track','pedestrian') for q in b['over']) else 0
+                new.append(['f',round(wd,1),2|up]+r1(b['pts']))
+                hard=8 if b['cls']=='cycleway' or b['surf']=='paved' else 0
+                for i,q in enumerate(b['app']):
+                    if len(q)<2: continue
+                    q=LineString(q); meets=0
+                    a=q.intersection(asph)
+                    if not a.is_empty: # (up to the street it comes out on)
+                        s=min(q.project(Point(c)) for h in getattr(a,'geoms',[a]) for c in h.coords)
+                        if s<42: q=substring(q,0,max(1.2,s+.8)); meets=4
+                    if q.length>.5: new.append(['t',round(min(wd,3)*(.8 if not hard else 1),1),hard|meets]+r1(q.simplify(.15).coords))
+        # the creeks: those that any bridge drawn here crosses, 160 m of each either way
+        near=[LineString(b['pts']) for b in BB if b['d']<=350 and (b['sub']=='rail' or b['cls'] not in FOOT)]+have
+        lakes=[]
+        for k in o.get('water',[]):
+            n=k[1]; q=k[2:2+2*n]; lakes.append(Polygon(list(zip(q[::2],q[1::2]))).buffer(0))
+        G=[(k,shapely.transform(wkb.loads(bytes(k['geometry'])),w)) for k in wat[c]]
+        lakes+=[g.buffer(0) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' and g.distance(course)<700]; lake=unary_union(lakes) if lakes else None
+        if near:
+            for k,g in G:
+                if g.geom_type!='LineString' or k['class'] not in WIDE or k['id'] in dry.get(c,()): continue
+                for y in near:
+                    if not g.intersects(y): continue
+                    t=g.project(g.intersection(y).representative_point()); q=substring(g,max(0,t-160),min(g.length,t+160)).simplify(.4); h=min(WIDE[k['class']],max(1,y.length*.55))/2
+                    n=max(2,int(q.length/8)); P=[q.interpolate(i/n,normalized=True) for i in range(n+1)]
+                    ribs.append(unary_union([LineString([P[i],P[i+1]]).buffer(h*min(1,max(.25,(n-abs(2*i+1-n))/n*4)),quad_segs=1) for i in range(n)]))
+        # open water right up to a footbridge over it (kept clear of the course by a few meters before there was one)
+        patch=[g.intersection(y.buffer(16,cap_style='flat').intersection(y.buffer(16))) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' for y in have if g.intersects(y)]
+        if patch:
+            patch=unary_union(patch).difference(way).difference(asph); W2=[]; left2=patch
+            for k in o.get('water',[]):
+                R2=[];i=1
+                for _ in range(k[0]): n=k[i]; q=k[i+1:i+1+2*n]; R2.append(list(zip(q[::2],q[1::2]))); i+=1+2*n
+                g=Polygon(R2[0],R2[1:]).buffer(0); near2=[h for h in getattr(patch,'geoms',[patch]) if not h.is_empty and h.geom_type=='Polygon' and h.area>3 and h.distance(g)<4]
+                if near2:
+                    u=unary_union([g.buffer(.6)]+[h.buffer(.6) for h in near2]).buffer(-.6).simplify(.2); u=max(getattr(u,'geoms',[u]),key=lambda h:h.area)
+                    if not u.intersects(way.buffer(-1)) or g.intersects(way.buffer(-1)): k=[1+len(u.interiors)]+[v for r in [u.exterior,*u.interiors] for v in [len(r.coords)-1]+r1(list(r.coords)[:-1])]; tot[1]+=1
+                W2.append(k)
+            o['water']=W2 if W2 else o.get('water',[])
+            if not W2: del o['water']
+            lakes=[Polygon(list(zip(k[2:2+2*k[1]:2],k[3:3+2*k[1]:2]))).buffer(0) for k in W2]+[g.buffer(0) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' and g.distance(course)<700]; lake=unary_union(lakes) if lakes else None
+        if ribs:
+            u=unary_union(ribs).difference(way).difference(asph)
+            if lake is not None: u=u.difference(lake.buffer(.3))
+            u=u.buffer(-.25).buffer(.25,quad_segs=1).simplify(.25); add=[]
+            for g in getattr(u,'geoms',[u]):
+                if g.is_empty or g.geom_type!='Polygon' or g.area<8 or g.distance(course)>400: continue
+                rg=[g.exterior]+[r for r in g.interiors if Polygon(r).area>25]; e=[len(rg)]
+                for r in rg: q=list(r.coords)[:-1]; e+=[len(q)]+r1(q)
+                add.append(e)
+            if add: o['water']=o.get('water',[])+add; tot[1]+=len(add); tot[2]+=sum(e[1] for e in add)
+        if not new and not ribs and not patch: continue
+        o['roads']+=new; tot[0]+=sum(r[0]=='f' for r in new)
+        if new and 'f a footbridge' not in head: head=head.rstrip('\n')+"\n// Roads of kind f: a footbridge, or a path's or a drive's (flags 4: over a road or a railway), and t: the path on from one (flags 8: paved, 4: as far as a street); they and the creeks under the bridges: tools/lidar/bridgemap.py.\n"
+        open(p,'w').write(head+'export const OSM = '+json.dumps(o,separators=(',',':'))+';\n')
+    print('footbridges',tot[0],'creeks',tot[1],'points',tot[2]); print({k:len(v) for k,v in left.items()})
+{'fetch':fetch,'list':listed,'draw':draw}[sys.argv[1]]()
