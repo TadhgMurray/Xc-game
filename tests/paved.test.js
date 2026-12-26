@@ -61,6 +61,9 @@ const PLACES = [
   ['Harlow Platts, the north lot', 'harlow', [[176.5, -292.6], [164.6, -307.6], [152.6, -322.8]]],
   ['Harlow Platts, the south lot', 'harlow', [[95.7, -395.0], [84.6, -409.6], [73.5, -424.4]]],
   ['Harlow Platts, the traffic circle', 'harlow', [[568.9, -282.4], [561.9, -300.8], [580.3, -307.8], [587.3, -289.4], [568.9, -282.4]], [true, true]],
+  ['Spa Thermal Park, the drive', 'spa', [[382.6, -475], [375.9, -458.6], [368.3, -442.1], [363.7, -431.8], [362.3, -428.2]], [true, false]],
+  ['Spa Thermal Park, the parking lot', 'spa', [[356.3, -418.4], [352.2, -409.2], [351.0, -394.8], [351.2, -382.4], [352.7, -373.7], [356.8, -367.5], [363.0, -364.4], [369.2, -367.0], [373.0, -374.2], [373.3, -384.5], [373.0, -396.8], [371.5, -408.2], [367.6, -417.4]]],
+  ['Spa Thermal Park, the road below it', 'spa', [[421.3, -584.3], [423.8, -594.4], [426, -606.3]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;

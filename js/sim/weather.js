@@ -145,6 +145,7 @@ export const CLIMATE = {
   harlow: { rain: 0.2, snow: 0.05 },
   barge: { rain: 0.47 },
   hagley: { rain: 0.24 },
+  spa: { rain: 0.36 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -270,6 +271,7 @@ export const SEASON = {
   harlow: [10.8, 11.1],
   barge: [-4.4, 6.5],
   hagley: [-5.5, 8.1],
+  spa: [-5.3, 7.1],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
