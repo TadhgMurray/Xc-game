@@ -435,6 +435,10 @@ export class GroundGL {
     const rend = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
     this.softGL = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(rend);
     /** @type {any} */ this.md = gl.getExtension('WEBGL_multi_draw');
+    // (a value flat over a triangle is its last corner's in GL, its first's in Metal and Direct3D: there the browser writes every list
+    // of indices over, or adds a shader, for it. Every corner of a sprite has the same, so either will do.)
+    /** @type {any} */ const pv = gl.getExtension('WEBGL_provoking_vertex');
+    pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL);
     this._mdCnt = new Int32Array(256);
     this._mdOff = new Int32Array(256);
     this.noiseTex = this.makeNoiseTex();

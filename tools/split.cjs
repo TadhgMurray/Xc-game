@@ -10,7 +10,7 @@
 // No GPU time, as in tools/perf.cjs.
 const { chromium } = require('playwright'), path = require('path'), { serve, patch, find, opt } = require('./pagekit.cjs');
 const root = path.resolve(opt('root', path.join(__dirname, '..'))), course = opt('course', 'shelby'), at = opt('at', 'bend200'), N = +opt('frames', 360);
-const s = { start84: { n: 84, at: 'start', speed: 1 }, bend84: { n: 84, at: 'bend', speed: 2 }, start200: { n: 200, at: 'start', speed: 1 }, bend200: { n: 200, at: 'bend', speed: 2 }, fast200x16: { n: 200, at: 100, speed: 16 } }[at];
+const s = { start84: { n: 84, at: 'start', speed: 1 }, bend84: { n: 84, at: 'bend', speed: 2 }, start200: { n: 200, at: 'start', speed: 1 }, bend200: { n: 200, at: 'bend', speed: 2 }, fast84x8: { n: 84, at: 100, speed: 8 }, fast200x16: { n: 200, at: 100, speed: 16 } }[at];
 (async () => {
   const sv = await serve(root), b = await chromium.launch(), all = [];
   for (let seed = +opt('seed', 1), end = seed + +opt('seeds', 4); seed < end; seed++) {
