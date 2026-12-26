@@ -100,7 +100,7 @@ export function formLine(c, e) {
   const meet = K.meetOf(e), pf = meet ? K.projectForm(c) : null;
   if (!pf || !meet) return '';
   const { over, meters } = raceOver(c, meet), sec = K.formSeconds(pf.f, meters, c.sex, c.tier);
-  return `Race-day form <b class="${pf.tone}">${sgn(pf.f)}</b>, ${pf.label.toLowerCase()}, <b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.`;
+  return `Race-day form <b class="${pf.tone}">${sgn(pf.f)}</b>, ${pf.label.toLowerCase()}${sec ? `, <b>${sec > 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}` : ''}.`;
 }
 /** @param {Career} c @param {SchedEntry} e @param {boolean} raceWeek */
 export function formGuide(c, e, raceWeek) {
@@ -110,7 +110,7 @@ export function formGuide(c, e, raceWeek) {
   if (!pf) return `<div class="formbox bad"><div class="fb-num"><span class="label">Race-day form</span><b>—</b><span class="tag red">Injured</span></div><div class="fb-txt"><p>Losing ${fitPct(REH.rest.fit)}% fitness a week resting, ${fitPct(REH.cross.fit)}% cross-training.</p></div></div>`;
   const { over, meters } = raceWeek && meet ? raceOver(c, meet) : { over: '', meters: 0 };
   const sec = over ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
-  const raceBit = over ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
+  const raceBit = over && sec ? `<b>${sec > 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
     <div class="fb-txt">${raceBit ? `<p>${raceBit}</p>` : ''}
