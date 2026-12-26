@@ -9,7 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
-import { ALL0, ALL1, SPR, corner } from './spriteCorner.js';
+import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { groundZ, gridZ, meshZ, drive } from './ground.js';
@@ -344,17 +344,21 @@ void main() {
 // the ground in front of them
 const SVS = `#version 300 es
 precision highp float;
-in vec2 aXY; in vec2 aUV; in vec2 aZA; in vec4 aC; in vec4 aB;
-uniform vec2 uSize; uniform float uB; uniform vec4 uAtlas;
+in vec2 aXY; in vec2 aZA; in vec4 aC; in uint aI;
+uniform vec2 uSize; uniform float uB; uniform vec4 uAtlas; uniform highp sampler2D tS;
 out vec2 vUV; out vec4 vC; flat out vec4 vB;
 void main() {
   // aZA.x is 1 / d, so perspective NDC depth (Z_A - Z_B * aZ) interpolates linearly in screen space with zero bowing
   gl_Position = vec4(aXY.x / uSize.x * 2.0 - 1.0, 1.0 - aXY.y / uSize.y * 2.0, ${Z_A} - ${Z_B} * aZA.x, 1.0);
   // (divided by a uniform, 255: a constant, or the attribute normalized, is a multiplication that lands a hair off n / 255,
   // and a see-through shape's pixel, rounded, then came out a level apart)
-  vUV = aUV; vC = vec4(aC.rgb / uB, aZA.y);
+  // (its sprite's row of the list, and which corner of it this is: spriteCorner.js)
+  ivec2 at = ivec2(int((aI >> 2u) & ${ROWS - 1}u) * 2, int((aI >> 2u) / ${ROWS}u));
+  vec4 r = texelFetch(tS, at, 0), b = texelFetch(tS, at + ivec2(1, 0), 0);
+  uint q = aI & 3u;
+  vUV = vec2(q == 1u || q == 2u ? r.z : r.x, q > 1u ? r.w : r.y); vC = vec4(aC.rgb / uB, aZA.y);
   // (half a pixel out: around its box a sprite has a pixel of nothing on every side)
-  vB = (aB + vec4(-0.5, -0.5, 0.5, 0.5)) / uAtlas;
+  vB = (b + vec4(-0.5, -0.5, 0.5, 0.5)) / uAtlas;
 }`;
 const SFS = `#version 300 es
 precision highp float;
@@ -487,8 +491,8 @@ export class GroundGL {
     const { sprog, su, svao, white } = this;
     if (sprog && su && svao && white) { // (a square of the white picture, as flush draws: then cleared, as the first flush clears)
       const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 4);
-      [[0, 0], [8, 0], [8, 8], [0, 8]].forEach(([x, y], k) => V.set([x, y, 0, 0, 1, 1], k * SPR));
-      new Uint32Array(V.buffer).forEach((_, k, U) => { if (k % SPR > 5) U[k] = [0xffffffff, ALL0, ALL1][k % SPR - 6]; });
+      [[0, 0], [8, 0], [8, 8], [0, 8]].forEach(([x, y], k) => V.set([x, y, 1, 1], k * SPR));
+      new Uint32Array(V.buffer).forEach((_, k, U) => { if (k % SPR === 4) U[k] = 0xffffffff; });
       gl.viewport(0, 0, W, H);
       gl.useProgram(sprog);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -501,7 +505,7 @@ export class GroundGL {
       this._sbufCap = SPR * 4 * 4096;
       gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, V);
-      this.quadIndex(4096);
+      this.quadIndex(4096); this.sendRows();
       gl.bindTexture(gl.TEXTURE_2D, white); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
@@ -571,15 +575,16 @@ export class GroundGL {
     this.su = { uSize: gl.getUniformLocation(p, 'uSize'), t: gl.getUniformLocation(p, 't') };
     gl.useProgram(p); gl.uniform1f(gl.getUniformLocation(p, 'uB'), 255);
     const ASZ = (this.atlasSz = 2048), AH = (this.atlasH = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048);
-    gl.uniform4f(gl.getUniformLocation(p, 'uAtlas'), ASZ, AH, ASZ, AH);
+    gl.uniform4f(gl.getUniformLocation(p, 'uAtlas'), ASZ, AH, ASZ, AH); gl.uniform1i(gl.getUniformLocation(p, 'tS'), 9);
     this.svao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     gl.bindVertexArray(this.svao);
     this.sbuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
-    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aXY', 2, 0], ['aUV', 2, 2], ['aZA', 2, 4], ['aC', 4, 6], ['aB', 4, 7]])) {
+    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aXY', 2, 0], ['aZA', 2, 2], ['aC', 4, 4], ['aI', 1, 5]])) {
       const loc = gl.getAttribLocation(p, name);
       gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, n, { aC: gl.UNSIGNED_BYTE, aB: gl.SHORT }[name] ?? gl.FLOAT, false, SPR * 4, off * 4);
+      if (name === 'aI') gl.vertexAttribIPointer(loc, n, gl.UNSIGNED_INT, SPR * 4, off * 4);
+      else gl.vertexAttribPointer(loc, n, name === 'aC' ? gl.UNSIGNED_BYTE : gl.FLOAT, false, SPR * 4, off * 4);
     }
     /** the list of indices (QUAD, for as many as a flush has needed) */ this.sib = gl.createBuffer(); this._sibN = 0;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.sib);
@@ -611,6 +616,12 @@ export class GroundGL {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.whiteEntry = { t: null, u0: 0.5 / ASZ, v0: 0.5 / AH, su: 0, sv: 0, f: 0, px: 0, b0: ALL0, b1: ALL1, live: true, of: this.id, next: null };
     this.white = at;
+    /** the sprites of this flush, a row each of 8 numbers (spriteCorner.js), the first the white one, and how many */ this.rows = new Float32Array(ROWS * 8 * 8);
+    this.rows.set([0.5 / ASZ, 0.5 / AH, 0.5 / ASZ, 0.5 / AH, -32768, -32768, 32767, 32767]); this.rn = 1;
+    /** and as a texture, so many lines of ROWS */ this.rowTex = gl.createTexture(); this._rowH = 0;
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.rowTex);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    gl.activeTexture(gl.TEXTURE0);
     /** this flush's vertices */ this.sv = new Float32Array(SPR * 4 * 4096); this.sc = new Uint32Array(this.sv.buffer);
     this.sn = 0;
     /** @type {[WebGLTexture, number, number][]} runs of one texture: it, first pair of triangles, how many */ this.runs = [];
@@ -767,7 +778,7 @@ export class GroundGL {
   noBoxes() { this.profs?.fill(null, 0, /** @type {number} */ (this.bm) >> 2); this.bn = 0; this.bm = 0; }
   /**
    * Triangles standing d from the lens: x, y (canvas pixels), u, v in fours, three a triangle; an image's (or a solid
-   * color's, with none), tinted c, at alpha. prof: the image's columns (profileOf), when the triangles are it, upright.
+   * color's, with none), tinted c, at alpha; an image's are the two of a rectangle of it, from its top left around. prof: the image's columns (profileOf), when the triangles are it, upright.
    * @param {HTMLCanvasElement | PixelImage | null} img @param {ArrayLike<number>} T @param {ArrayLike<number>} c @param {number} alpha @param {number} d
    * @param {(Int16Array & { h?: number }) | null} [prof] @param {ArrayLike<number> | null} [Ds] each corner's own distance
    * @param {number} [nT] how many of T's numbers are the triangles' (all of them)
@@ -781,7 +792,7 @@ export class GroundGL {
     const W = this.cv.width, H = this.cv.height;
     if (x1 < 0 || y1 < 0 || x0 > W || y0 > H || !(alpha > 0.003)) return;
     const ent = img ? this.spriteEntry(img) : /** @type {Entry} */ (this.whiteEntry), tex = ent.t ?? this.atlasTex;
-    const u0 = ent.u0, v0 = ent.v0, su = ent.su, sv = ent.sv, b0 = ent.b0, b1 = ent.b1, z1 = 1 / Math.max(d, NEAR), col = pack(c), first = this.sn / (SPR * 4);
+    const at = img ? this.row(ent, T[2], T[3], T[10], T[11]) : 0, z1 = 1 / Math.max(d, NEAR), col = pack(c), first = this.sn / (SPR * 4);
     this.svRoom((nT / 12) * SPR * 4);
     const V = this.sv, C = this.sc;
     let o = this.sn;
@@ -793,8 +804,8 @@ export class GroundGL {
         && (!Ds || (Ds[k + 3] === Ds[k] && Ds[k + 4] === Ds[k + 2]));
       for (let q = 0; q < 4; q++) {
         const e = q < 3 ? i + q * 4 : two ? i + 20 : i + 8;
-        V[o] = T[e]; V[o + 1] = T[e + 1]; V[o + 2] = u0 + T[e + 2] * su; V[o + 3] = v0 + T[e + 3] * sv;
-        V[o + 4] = Ds ? 1 / Math.max(Ds[e >> 2], NEAR) : z1; V[o + 5] = alpha; C[o + 6] = col; C[o + 7] = b0; C[o + 8] = b1;
+        V[o] = T[e]; V[o + 1] = T[e + 1]; V[o + 2] = Ds ? 1 / Math.max(Ds[e >> 2], NEAR) : z1; V[o + 3] = alpha;
+        C[o + 4] = col; C[o + 5] = at && at + q;
         o += SPR;
       }
       i += two ? 24 : 12;
@@ -805,6 +816,26 @@ export class GroundGL {
     this.box(x0, y0, x1, y1, prof);
     const D = this.dirty;
     D[0] = Math.min(D[0], x0); D[1] = Math.min(D[1], y0); D[2] = Math.max(D[2], x1); D[3] = Math.max(D[3], y1);
+  }
+  /** a sprite's row in this flush's list, times 4: e's part from u0, v0 to u1, v1 (of its whole picture) @param {Entry} e
+   * @param {number} u0 @param {number} v0 @param {number} u1 @param {number} v1 */
+  row(e, u0, v0, u1, v1) {
+    const n = this.rn++, o = n * 8;
+    if (o + 8 > this.rows.length) { const a = new Float32Array(this.rows.length * 2); a.set(this.rows); this.rows = a; }
+    const R = this.rows;
+    R[o] = e.u0 + u0 * e.su; R[o + 1] = e.v0 + v0 * e.sv; R[o + 2] = e.u0 + u1 * e.su; R[o + 3] = e.v0 + v1 * e.sv;
+    R[o + 4] = (e.b0 << 16) >> 16; R[o + 5] = e.b0 >> 16; R[o + 6] = (e.b1 << 16) >> 16; R[o + 7] = e.b1 >> 16;
+    return n * 4;
+  }
+  /** the list to the GPU, as much of it as there is, its texture left bound */
+  sendRows() {
+    const gl = this.gl, H = this.rows.length / (ROWS * 8);
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.rowTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); // (numbers, not colors)
+    if (this._rowH !== H) { this._rowH = H; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ROWS * 2, H, 0, gl.RGBA, gl.FLOAT, this.rows); }
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWS * 2, Math.ceil(this.rn / ROWS), gl.RGBA, gl.FLOAT, this.rows);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
+    gl.activeTexture(gl.TEXTURE0);
   }
   /** room for n more numbers of vertices @param {number} n */
   svRoom(n) {
@@ -834,16 +865,16 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
-    const ent = /** @type {Entry} */ (this.whiteEntry), D = this.dirty, runs = this.runs, nt = m / 3 - 2; // (triangles)
+    const ent = this.whiteEntry, D = this.dirty, runs = this.runs, nt = m / 3 - 2; // (triangles)
     if (!ent || !this.sv || !D || !runs) return; // (made with the atlas, before anything is drawn)
-    const { u0, v0 } = ent, tex = /** @type {WebGLTexture} */ (this.atlasTex);
+    const tex = /** @type {WebGLTexture} */ (this.atlasTex);
     if (nt < 1) return;
     this.svRoom(((nt + 1) >> 1) * SPR * 4);
     const V = this.sv, C = this.sc, col = pack(c), first = this.sn / (SPR * 4);
     let o = this.sn;
     for (let i = 3; i + 5 < m; i += 6) for (let k = 0; k < 4; k++) { // (two triangles at a time: its first corner, and three next to each other)
       const j = k ? Math.min(i + (k - 1) * 3, m - 3) : 0;
-      V[o] = X[j]; V[o + 1] = X[j + 1]; V[o + 2] = u0; V[o + 3] = v0; V[o + 4] = 1 / Math.max(X[j + 2], NEAR); V[o + 5] = alpha; C[o + 6] = col; C[o + 7] = ALL0; C[o + 8] = ALL1;
+      V[o] = X[j]; V[o + 1] = X[j + 1]; V[o + 2] = 1 / Math.max(X[j + 2], NEAR); V[o + 3] = alpha; C[o + 4] = col; C[o + 5] = 0;
       o += SPR;
     }
     this.sn = o;
@@ -901,7 +932,7 @@ export class GroundGL {
       gl.bufferData(gl.ARRAY_BUFFER, this._sbufCap * 4, gl.STREAM_DRAW);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sc, 0, this.sn);
-    this.quadIndex(this.sn / (SPR * 4));
+    this.quadIndex(this.sn / (SPR * 4)); this.sendRows();
     for (const [t, f, n] of this.runs) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
@@ -919,7 +950,7 @@ export class GroundGL {
         gl.disable(gl.SCISSOR_TEST);
       }
     }
-    this.sn = 0; this.runs.length = 0; this.noBoxes();
+    this.sn = 0; this.rn = 1; this.runs.length = 0; this.noBoxes();
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
   /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
@@ -2239,7 +2270,7 @@ export class GroundGL {
       }
     }
     this.fno++;
-    this.fresh = !ONE_COPY; this.sn = 0; this.runs.length = 0; this.noBoxes();
+    this.fresh = !ONE_COPY; this.sn = 0; this.rn = 1; this.runs.length = 0; this.noBoxes();
     const D0 = this.dirty; D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
   }
 }

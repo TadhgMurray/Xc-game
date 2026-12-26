@@ -9,7 +9,7 @@ const { Race } = await import('../js/sim/race.js');
 const { makeField } = await import('../js/game/fields.js');
 const { ahead, dropEarly, job, jobs, same } = await import('../js/render/buildPool.js');
 const { aheadSteps } = await import('../js/render/aheadSteps.js');
-const { dropPlanted, isPlanted, takePlanted } = await import('../js/render/planted.js');
+const { dropPlanted, isPlanted, keepPlanting, takePlanted, takePlanting } = await import('../js/render/planted.js');
 const { ChaseView } = await import('../js/render/chase.js');
 const { chasePlan } = await import('../js/render/chasePlan.js');
 const { aerialWorld } = await import('../js/render/aerialWorld.js');
@@ -86,6 +86,28 @@ for (const id of ['vcp', 'mtsac', 'lavern']) test(`${id}: planted ahead, the rac
     assert.deepEqual([w.scrub, w.aTrees, w.buckets], [o.scrub, o.aTrees, o.buckets]);
   }
   assert.ok(parts, 'stopped before all was made');
+  // the race starting before it is all planted: its view goes on with the rest, wherever it had come to, and has the same
+  let all = 0; { const G = aheadSteps(course, r.track.D, r.runners.length); while (!isPlanted()) { G.next(); all++; } dropPlanted(); }
+  const whole = planted(course, r);
+  let went = 0;
+  for (const at of [0.03, 0.2, 0.5, 0.8, 0.97]) {
+    const G = aheadSteps(course, r.track.D, r.runners.length);
+    for (let k = 0; k < Math.floor(all * at); k++) G.next();
+    assert.ok(!isPlanted(), 'not all planted yet');
+    const o = from(course, r), h = takePlanting(o);
+    if (h) { keepPlanting(o, (function* () { went++; yield* h.run; })(), h.made); }
+    const w = planted(course, r);
+    for (const k of KEYS) assert.deepEqual(plain(k, w[k] ?? []), plain(k, whole[k] ?? []), `${k}, begun ${at} of the way`);
+    assert.deepEqual(built(w), built(whole), `built, begun ${at} of the way`);
+    assert.equal(takePlanting(o), null, 'once');
+  }
+  assert.ok(went >= 3, `gone on with ${went} times`);
+  { // (another distance or field: begun again)
+    const G = aheadSteps(course, r.track.D, r.runners.length), o = race(course, 'colM', 12);
+    for (let k = 0; k < all / 2; k++) G.next();
+    if (o.plan !== r.plan || o.track.D !== r.track.D) assert.equal(takePlanting(from(course, o)), null);
+    dropPlanted();
+  }
   // a wider field, another distance: not what this race would have made
   for (const [div, n] of [['hsB', 30], ['colM', 12]]) {
     for (const _ of aheadSteps(course, r.track.D, r.runners.length));

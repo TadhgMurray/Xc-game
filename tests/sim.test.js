@@ -145,6 +145,7 @@ await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
 await import('./mtsacMeter.test.js');
+await import('./laneTrack.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
 await import('./chaseScenery.test.js');
 // trees in the behind view stand on the ground, never cut off by ground beyond them
@@ -263,6 +264,8 @@ await import('./paved.test.js');
 await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
+// and the rest of it made between the frames (ui/warmPump.js)
+await import('./warmPump.test.js');
 // a race run to its end in slices (ui/runOut.js)
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)
@@ -285,5 +288,8 @@ await import('./carryOn.test.js');
 await import('./goal.test.js');
 await import('./trial.test.js');
 await import('./asks.test.js');
+await import('./proLife.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
+// the race's sound (audio.js)
+await import('./sound.test.js');

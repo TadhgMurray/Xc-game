@@ -204,24 +204,24 @@ test('behind view: every point of a cross country course is drawn where the cour
   }
 });
 
-test("behind view: around Van Cortlandt's two hairpins the camera stays 6.8 m off the runner, wherever they run, and no other course's is touched", () => {
-  for (const course of COURSES) {
+test('behind view: the camera is never nearer the runner than 6.8 m around a bend, from either edge of every cross country course, comes to that smoothly and only ever straight back; tracks are as they were', () => {
+  for (const course of [...COURSES, ...TRACKS]) {
     const race = raceOn(course, 'hsB'), cv = viewOf(race), tr = race.track, f = race.runners[0];
     cv.sc.follow = f;
-    if (course.id !== 'vcp') {
-      for (let s = 10; s < tr.D; s += 4) assert.equal(cv.held(s), 0, `${course.id} at ${s} m`);
-      continue;
-    }
-    let held = 0;
-    for (const k of [0.06, 0.3, 0.5, 0.7, 0.94]) for (const [a, b] of [[2620, 2665], [2685, 2725]]) {
-      for (let s = a - 30; s < b; s += 0.1) {
-        f.s = s; f.v = 5; f.l = f.vl = tr.widthAt(s) * k; cv.setCamera(0.02);
-        if (s < a) continue;
-        const [x, y] = cv.side(cv.at(s), cv.lat), [ux, uy] = cv.side(cv.at(s - 7.5), cv.lat), d = Math.hypot(cv.cam.x - x, cv.cam.y - y), was = Math.hypot(ux - x, uy - y);
-        assert.ok(d > 6.79, `${d.toFixed(2)} m at ${s.toFixed(1)}, ${k} across`);
-        if (was >= 6.8) assert.ok(Math.abs(d - was) < 1e-6, 'where it was far enough off it is where it was'); else held++;
+    for (const k of [0.06, 0.5, 0.94]) {
+      let last = null, step = 0; // how fast it closes in on them, m a meter run
+      for (let s = 12; s < tr.D - 1; s += 0.25) {
+        f.s = s; f.v = 5; f.l = f.vl = tr.widthAt(s) * k; cv.setCamera(0.05);
+        const [x, y] = cv.side(cv.at(s), cv.lat), [ux, uy] = cv.side(cv.at(s - 7.5), cv.lat), at = `${course.id} at ${s} m, ${k} across`;
+        const d = Math.hypot(cv.cam.x - x, cv.cam.y - y), was = Math.hypot(ux - x, uy - y);
+        if (course.track) { assert.ok(Math.abs(d - was) < 1e-6, at); continue; }
+        assert.ok(d > 6.7999 && d >= was - 1e-6, `${at}: ${d.toFixed(2)} m off`);
+        if (was >= 7.4) assert.ok(d - was < 1e-6, `${at}: moved, though far enough off`);
+        else if (was >= 6.8) assert.ok(d - was < 0.151, `${at}: moved ${(d - was).toFixed(2)} m`);
+        if (was > 0.1) assert.ok(Math.abs(angDiff(Math.atan2(cv.cam.y - y, cv.cam.x - x), Math.atan2(uy - y, ux - x))) < 1e-6, `${at}: seen from another side`);
+        if (last) { const v = d - last.d, w = was - last.was; if (last.v != null) step = Math.max(step, Math.abs(v - last.v) - Math.abs(w - last.w)); last = { d, was, v, w }; } else last = { d, was };
       }
+      assert.ok(step < 0.05, `${course.id}, ${k} across: it stops with a jolt, ${step.toFixed(3)}`);
     }
-    assert.ok(held > 200);
   }
 });

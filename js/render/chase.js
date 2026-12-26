@@ -38,7 +38,7 @@ import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
-import { takePlanted } from './planted.js';
+import { takePlanted, takePlanting } from './planted.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -77,7 +77,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
+ *   | { k: 'fan', at3?: Vec3, atG?: any, atT?: any, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
  *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it?: any, w?: any) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
@@ -92,10 +92,12 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 export { EX }; // vertical exaggeration
 const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
-/** BACK along the course is not that far around a hairpin: at Van Cortlandt's two the camera was 3 or 4 m from the runner,
- * their legs under the panel. So around a bend that brings it within TIGHT m (from the middle of the course: no other course
- * has one) it is held CLOSEST m off, from HELD m before to HELD after, eased in and out over as many again. */
-const CLOSEST = 6.8, TIGHT = 5.5, HELD = 12;
+/** BACK along the course is not that far around a bend: from its inside the camera came to 3 or 4 m from the runner, their legs
+ * under the panel. Cross country it is never nearer than CLOSEST m: moved straight back from them, so it turns no faster, and
+ * eased into it over KNEE m either side (0.15 m further back at most), or it stopped closing in with a jolt. */
+const CLOSEST = 6.8, KNEE = 0.6;
+/** how far off the runner the camera stands, m, if the course has it `gap` m off @param {number} gap */
+const standOff = (gap) => (gap >= CLOSEST + KNEE ? gap : CLOSEST + Math.max(0, gap - CLOSEST + KNEE) ** 2 / (4 * KNEE));
 const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
@@ -175,7 +177,6 @@ export class ChaseView {
   lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
-  /** where its hairpins are, m along it (held) @type {number[] | null} */ tight = null;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
@@ -282,8 +283,11 @@ export class ChaseView {
   *plantSteps() {
     const sc = this.sc, tr = sc.track, course = sc.course, lap = tr.lap, { X, Y, TX, TY, hwL } = this;
     // (planted while the race was being set up: the same, already made)
-    const had = course.track ? null : takePlanted({ plan: sc.race.plan, land: lidarOf(course.id), theme: sc.theme, kinds: sc.treeKinds, track: tr });
+    const from = { plan: sc.race.plan, land: lidarOf(course.id), theme: sc.theme, kinds: sc.treeKinds, track: tr };
+    const had = course.track ? null : takePlanted(from);
     if (had) { Object.assign(this, had); return; }
+    const begun = course.track ? null : takePlanting(from); // (or part of the way there: the rest of it)
+    if (begun) { yield* begun.run; Object.assign(this, begun.made()); return; }
     const clear = this.clearOf();
     /** a point d out to `side` of the course at p @param {number} p @param {number} side @param {number} d */
     const out = (p, side, d) => [X[p] + TY[p] * side * d, Y[p] - TX[p] * side * d];
@@ -853,8 +857,7 @@ export class ChaseView {
     if (jump) this.lat = latT; else this.lat += (latT - this.lat) * ease(3);
     let [cx, cy] = this.side(this.at(cs), this.lat);
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
-    const hold = gap < CLOSEST && gap > 0 ? this.held(f.s) : 0;
-    if (hold > 0) { const k = 1 + hold * (CLOSEST / gap - 1); cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } // (straight back from them)
+    if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
     const hi = VIEW.high, up = hi ? HIGH : UP, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
     const lzFlat = camZ - up + (hi ? 0.85 - HIGH_DIP : 0.85), lz = lzFlat + (this.z(f.s + 12) + 0.85 - (hi ? HIGH_DIP : 0) - lzFlat) * PITCH_FOLLOW;
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
@@ -878,21 +881,6 @@ export class ChaseView {
     if (jump || isNaN(this.roll)) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
-  }
-  /** how much the camera is held off the runner at s, 0 to 1: on a hairpin @param {number} s */
-  held(s) {
-    if (this.sc.course.track) return 0;
-    let on = this.tight;
-    if (!on) {
-      on = this.tight = [];
-      for (let q = BACK; q < this.sc.track.D; q++) { // (looked for once: a millisecond or two)
-        const a = this.at(q), b = this.at(q - BACK);
-        if (Math.hypot(a.x - b.x, a.y - b.y) < TIGHT) on.push(q);
-      }
-    }
-    let k = 0;
-    for (const q of on) k = Math.max(k, Math.min(1, 2 - Math.abs(s - q) / HELD));
-    return k > 0 ? k * k * (3 - 2 * k) : 0;
   }
   /** done with: its WebGL context let go of, and what outside it still held it */
   dispose() { this.glv?.dispose(); dropSun(); }

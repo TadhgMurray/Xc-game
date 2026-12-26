@@ -96,7 +96,7 @@ def national(kind):
         b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / 5), int((N1 - N0 + 120) / 5)
         url = ('https://www.cartografia.servizirl.it/arcgis2/rest/services/BaseMap/DTM5_RL_img/ImageServer/exportImage?'
                f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
-    elif kind in ('dk', 'uk', 'be'): return terrarium('https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', 15, cx, cy)
+    elif kind in ('dk', 'uk', 'be', 'mapterhorn'): return terrarium('https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', 15, cx, cy)
     elif kind == 'au': return terrarium('https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', 14, cx, cy)  # Australia: Geoscience Australia's 5 m lidar ground model (CC BY 4.0), 4 m tiles
     else: return warp(kind, GS)
     f = tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name
@@ -135,6 +135,7 @@ def terrarium(url, z, cx, cy):
     """elevation tiles of 512 px (terrarium: R * 256 + G + B / 256 - 32768). Denmark: the national lidar ground model (DHM/Terræn,
     0.4 m, CC BY 4.0, Klimadatastyrelsen; its own servers want an account), as mapterhorn.com serves it openly: zoom 15 is 1.3 m there.
     The UK: the Environment Agency's 1 m composite and Scotland's lidar (OGL), the same way (used for the relief maps' surroundings).
+    --dtm mapterhorn: anywhere else it has a survey (its attribution.json: mainland Portugal and Spain, coastal Sardinia, Slovakia...).
     Only where Mapterhorn's source is a real survey: elsewhere it stops at zoom 12, Copernicus GLO-30 again"""
     import urllib.request, tempfile, io as _io
     from concurrent.futures import ThreadPoolExecutor
@@ -184,7 +185,7 @@ def gsi_tiles(cx, cy):
     return out
 Z = glo30() if o.dtm == 'glo30' else national(o.dtm)
 if np.isnan(Z).all(): sys.exit('no land')
-if np.isnan(Z).mean() > 0.001 and o.dtm in ('dk', 'uk', 'be', 'au'):
+if np.isnan(Z).mean() > 0.001 and o.dtm in ('dk', 'uk', 'be', 'mapterhorn', 'au'):
     print('land: %.0f%% has no survey, from GLO-30' % (100 * np.isnan(Z).mean())); Z = np.where(np.isnan(Z), glo30(), Z)
 if np.isnan(Z).any():  # (holes: the nearest)
     from scipy import ndimage as ndi

@@ -321,7 +321,7 @@ export const PHASES = {
  * @typedef {{ season: number, part?: string, wi: number, sched: SchedEntry[], qual?: Partial<Record<string, unknown>>, wk?: unknown, ath?: Ath }} WPlanner
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean, sex?: string, weeks?: number,
  *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
- *   history?: HistRow[], raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
+ *   history?: HistRow[], pro?: object, raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
  * @typedef {{ s: number, key: string, meet: string, form?: number | null }} HistRow
  */
 
@@ -491,7 +491,7 @@ export const DECISIONS = {
   fresh: {
     when: (c) => c.tier !== 'pro', p: 0.07, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
-    opts: { tell: { label: 'Tell the coach', sub: 'Safer for the team. You\'ll hear about it' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury' } },
+    opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury you saw coming' } },
     def: 'leave',
     apply: (a, ch, say, _out, c, ev) => {
       A.remember(c, 'easy', ev.who, ch ?? 'leave');
@@ -532,7 +532,7 @@ export const DECISIONS = {
     apply: (a, ch, say) => { if (ch === 'follow') a.morale += 0.03; else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } },
   },
   altitude: {
-    when: (c) => c.tier === 'pro' && c.part !== 'track',
+    when: (c) => c.tier === 'pro' && c.part !== 'track' && !c.pro, // (a pro who runs their own winter pays for a camp)
     p: 0.07,
     text: () => 'Your group is off to Flagstaff for altitude.',
     opts: { go: { label: 'Go to altitude', sub: 'Bigger gains, hard first week' }, stay: { label: 'Stay home', sub: '' } },

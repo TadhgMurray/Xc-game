@@ -12,8 +12,8 @@
 /** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made canvas: a side view's
  * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
-/** a worker, the orders it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
- * @typedef {{ w: Worker, jobs: Map<number, Done>, since: number, looks: number }} Hand */
+/** a worker, the orders not sent to it yet, those it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
+ * @typedef {{ w: Worker, out: object[], jobs: Map<number, Done>, since: number, looks: number }} Hand */
 
 const Q = typeof location !== 'undefined' ? location.search : '';
 const CORES = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
@@ -50,11 +50,14 @@ function letGo(h, why) {
 /** @returns {Hand} */
 function hire() {
   /** @type {Hand} */
-  const h = { w: new Worker(scriptUrl(), { type: 'module' }), jobs: new Map(), since: 0, looks: 0 };
+  const h = { w: new Worker(scriptUrl(), { type: 'module' }), out: [], jobs: new Map(), since: 0, looks: 0 };
   h.w.onmessage = (e) => {
-    const { id, px, pp, cut, pic, cols, err } = e.data, done = h.jobs.get(id);
-    h.jobs.delete(id); h.since = Date.now(); h.looks = 0;
-    done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols: cols ?? undefined });
+    h.since = Date.now(); h.looks = 0;
+    for (const { id, px, pp, cut, pic, cols, err } of e.data) {
+      const done = h.jobs.get(id);
+      h.jobs.delete(id);
+      done?.(err ? null : { px, pp: pp ?? px, cut, canvas: pic ?? undefined, cols: cols ?? undefined });
+    }
   };
   h.w.onerror = (e) => letGo(h, e.message);
   return h;
@@ -78,12 +81,24 @@ export function crewLook() {
     if (h.jobs.size && ++h.looks > SILENT_FRAMES && Date.now() - h.since > SILENT_MS) letGo(h, 'no answer');
   }
 }
-/** a sprite asked of the one with the least to do; false if it can't be @param {object} what @param {Done} done */
+/** the orders since the last went, in one message: 600 a second of each went one by one at 8x, and the browser's handling of
+ * a message is much the same however little is in it, a tenth of a slow laptop's time @param {Hand} h */
+function post(h) {
+  const Q = h.out;
+  h.out = [];
+  if (!crew?.includes(h)) return; // (let go since: given back already)
+  try { h.w.postMessage(Q); return; } catch { /* (something in one of them that can't be sent: each by itself, then) */ }
+  for (const m of Q) {
+    try { h.w.postMessage([m]); }
+    catch { const { id } = /** @type {{ id: number }} */ (m), done = h.jobs.get(id); h.jobs.delete(id); done?.(null); }
+  }
+}
+/** a sprite asked of the one with the least to do, sent with whatever else is asked for now; false if it can't be @param {object} what
+ * @param {Done} done */
 export function crewMake(what, done) {
   if (!crewOn() || !crew) return false;
   const h = crew.reduce((a, b) => (b.jobs.size < a.jobs.size ? b : a)), id = ++seq;
-  try { h.w.postMessage({ id, ...what }); }
-  catch { return false; } // (something in it that can't be sent)
+  if (h.out.push({ id, ...what }) === 1) queueMicrotask(() => post(h));
   if (!h.jobs.size) { h.since = Date.now(); h.looks = 0; }
   h.jobs.set(id, done);
   return true;
