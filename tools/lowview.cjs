@@ -2,23 +2,29 @@
 // middle ones don't have, by function. Every picture of every run counts, as a player has each once; the same races are run several times to
 // tell what is slow every time from what comes once (a collection, code not run before, a sprite come late).
 //
-//   node tools/lowview.cjs [--course mtsac] [--speed 1] [--cpu 4] [--turns 6] [--frames 260] [--seeds 1,2] [--runs 3] [--json prefix]
+//   node tools/lowview.cjs [--course mtsac] [--speed 1] [--cpu 4] [--turns 6] [--frames 260] [--seeds 1,2] [--runs 3] [--json prefix] [--vs a,b] [--gl 1]
 //
 // Chrome slows no worker: as in viewtime.cjs its clock runs faster while it draws and it then sleeps, and ms here are as on the slowed machine.
-// The GPU's calls are not made, but what is sent up is really copied.
+// The GPU's calls are not made, but what is sent up is really copied. --vs: versions (checkouts) side by side, a race of each in turn; with it the time
+// taken sending new sprites up is told apart. --gl 1: the GPU's calls made too (a software one here: use --cpu 1).
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve, opt, find } = require('./pagekit.cjs');
 const src = fs.readFileSync(path.join(__dirname, 'perf.cjs'), 'utf8'), at = src.indexOf('function patch(seed)'), patch = eval('(' + src.slice(at, src.indexOf('\n}\n', at) + 2) + ')');
-const root = path.resolve(opt('root', path.join(__dirname, '..'))), cpu = +opt('cpu', 4), N = +opt('frames', 260), SLOW = cpu > 1 ? cpu * 1.06 : 1, HAND = 1.1 * (SLOW - 1), DRAW = 'inDepth(); scene.frame(A[1]);';
+let root = path.resolve(opt('root', path.join(__dirname, '..'))), cpu = +opt('cpu', 4), N = +opt('frames', 260), SLOW = cpu > 1 ? cpu * 1.06 : 1, HAND = 1.1 * (SLOW - 1), DRAW = 'inDepth(); scene.frame(A[1]);';
 function timed(t) {
   if (!t.includes(DRAW)) throw new Error('viewWorker.js draws another way now: DRAW');
   return t.replace(/standIn\(m\.page,.*\n/, (m) => `${m}(${patch})(1);\n`).replace(DRAW, `inDepth(); {
     globalThis.__scene = scene; const now = Performance.prototype.now.bind(performance), K = globalThis.__K, slow = globalThis.__slow ?? 1, pp = scene.pp, n = pp?.n ?? 0, h = pp?.hits ?? 0; K.tex = K.texB = K.buf = K.newTex = K.draws = 0;
     let own = 0; const PX = pp && Object.getPrototypeOf(pp).pixels; if (PX) pp.pixels = function (...a) { own++; return PX.apply(this, a); };
+    const g = scene.chase?.glv; let Up = globalThis.__up;
+    if (g && !Up) { Up = globalThis.__up = { deep: 0, all: 0, gl: 0, most: 0, n: 0 }; const T = Object.getPrototypeOf(g), G = WebGL2RenderingContext.prototype, sub = G.texSubImage2D;
+      for (const k of ['sendBox', 'gather', 'sendLot']) { const f = T[k]; if (f) T[k] = function (...a) { if (Up.deep++) { try { return f.apply(this, a); } finally { Up.deep--; } } const t = now(); try { return f.apply(this, a); } finally { Up.deep--; Up.all += now() - t; } }; }
+      G.texSubImage2D = function (...a) { if (!Up.deep) return sub.apply(this, a); const t = now(); sub.apply(this, a); const d = now() - t; Up.gl += d; Up.n++; if (d > Up.most) Up.most = d; }; }
+    if (Up) Up.all = Up.gl = Up.most = Up.n = 0;
     const t0 = now(); if (slow > 1) performance.now = () => t0 + (now() - t0) * slow;
     try { scene.frame(A[1]); } finally { delete performance.now; if (PX) delete pp.pixels; }
     const t1 = now(), end = t0 + (t1 - t0) * slow + (slow > 1 ? ${HAND} : 0);
     if (end > now()) Atomics.wait((globalThis.__nap ??= new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer)), 0, 0, end - now());
-    globalThis.__log?.push([t0, t1, race.t, own, (pp?.hits ?? 0) - h, K.tex, K.texB / 1024, K.buf / 1024, K.newTex, K.draws, performance.memory?.usedJSHeapSize ?? 0]);
+    globalThis.__log?.push([t0, t1, race.t, own, (pp?.hits ?? 0) - h, K.tex, K.texB / 1024, K.buf / 1024, K.newTex, K.draws, performance.memory?.usedJSHeapSize ?? 0, Up?.all ?? 0, Up?.gl ?? 0, Up?.most ?? 0, Up?.n ?? 0]);
   }`);
 }
 /** the profiler of a worker, through the page's own session */
@@ -60,15 +66,15 @@ async function race(course, speed, seed) {
       L.sort((x, y) => y[0] - x[0]); const P = []; for (const [t, s] of L) { if (P.length >= turns) break; if (P.every((p) => Math.abs(p[0] - s) > 250)) P.push([s, Math.round(t * 57.3)]); }
       return P.sort((x, y) => x[0] - y[0]);
     }, [D, +opt('turns', 6)]);
-    await w.evaluate(() => { globalThis.__K.stub = true; });
+    await w.evaluate((s) => { globalThis.__K.stub = s; }, !opt('gl', ''));
     for (const [s, deg] of places) {
       await w.evaluate(() => { globalThis.__slow = 1; globalThis.__log = null; });
       await pg.evaluate(async ([s, speed]) => { const S = globalThis.__film.screen, f = () => S.scene.follow ?? S.race.player; let n = 0; S.state.speed = 1; while (f().s < s - 20 - 6 * 2 * speed && !S.race.done && n++ < 40000) S.filmStep(0.1, true); S.state.speed = speed; S.state.autoSlowed = true;
         for (let i = 0; i < 90; i++) { S.filmStep(1 / 60); await S.hand.settled(); } }, [s, speed]);
-      await w.evaluate((k) => { globalThis.__slow = k; globalThis.__log = []; }, SLOW); await send('Profiler.start');
+      await w.evaluate((k) => { globalThis.__slow = k; globalThis.__log = []; }, SLOW); if (!opt('vs', '')) await send('Profiler.start');
       const cal = await w.evaluate(() => { const a = performance.now(); (function calibrate() { while (performance.now() - a < 40); })(); return a; });
       const pos = await pg.evaluate(async (N) => { const S = globalThis.__film.screen, f = () => S.scene.follow ?? S.race.player, R = []; for (let i = 0; i < N && !S.race.done; i++) { S.filmStep(1 / 60); await S.hand.settled(); R.push(f().s); } return R; }, N);
-      const { profile: P } = await send('Profiler.stop'), R = await w.evaluate(() => globalThis.__log), G = stacks(P, R, cal, off); off = G.off;
+      const R = await w.evaluate(() => globalThis.__log), G = opt('vs', '') ? { f: R.map(() => ({ s: [], b: 0 })), off } : stacks((await send('Profiler.stop')).profile, R, cal, off); off = G.off;
       if (R.length !== pos.length) throw new Error(`${R.length} pictures for ${pos.length} steps`);
       R.forEach((r, i) => out.push({ key: `${seed}:${s}#${i}`, i, pos: pos[i], ms: (r[1] - r[0]) * SLOW, r, s: G.f[i].s, between: G.f[i].b }));
     }
@@ -89,7 +95,19 @@ function stacks(P, R, cal, off) {
 }
 const mean = (L, g) => L.reduce((t, x) => t + g(x), 0) / Math.max(1, L.length), mid = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
 const sums = (L) => { const self = new Map(), tot = new Map(); for (const x of L) for (const [st, d] of x.s) { self.set(st[0], (self.get(st[0]) ?? 0) + d / L.length); for (const k of new Set(st)) tot.set(k, (tot.get(k) ?? 0) + d / L.length); } return { self, tot }; };
+async function sideBySide(course, speed) {
+  const V = opt('vs', '').split(','), all = V.map(() => []), runs = +opt('runs', 3);
+  for (let q = 0; q < runs; q++) for (const seed of opt('seeds', '1,2').split(',').map(Number)) for (let j = 0; j < V.length; j++) { const v = (j + q + seed) % V.length; root = path.resolve(V[v]); for (const x of await race(course, speed, seed)) if (x.i >= 10) { x.run = q; all[v].push(x); } }
+  console.log(`\n## ${course} ${speed}x cpu ${cpu}, worker${opt('gl', '') ? ', the GPU calls made (software)' : ''}: ${all[0].length} pictures each`);
+  all.forEach((A, v) => {
+    const by = new Map(); for (const x of A) { const g = by.get(x.key); if (g) g.push(x); else by.set(x.key, [x]); }
+    const L = [...A].sort((a, b) => b.ms - a.ms), W = L.slice(0, Math.ceil(L.length / 100)), M = [...by.values()].map((g) => mid(g.map((x) => x.ms))).sort((a, b) => b - a), n = Math.ceil(M.length / 100), av = (Q) => Q.reduce((t, x) => t + x, 0) / Q.length;
+    const up = (n, Q) => `${n}: sending ${(mean(Q, (x) => x.r[11]) * SLOW).toFixed(2)} ms, of it in the GPU's calls ${(mean(Q, (x) => x.r[12]) * SLOW).toFixed(2)} (longest call ${(Math.max(...Q.map((x) => x.r[13])) * SLOW).toFixed(1)}), ${mean(Q, (x) => x.r[14]).toFixed(1)} calls`;
+    console.log(`${path.basename(V[v]).padEnd(9)} all ${mean(L, (x) => x.ms).toFixed(2)}, slowest 1% ${mean(W, (x) => x.ms).toFixed(2)}, slowest 1% of each picture's middle run ${av(M.slice(0, n)).toFixed(2)}, slowest 5% of those ${av(M.slice(0, n * 5)).toFixed(2)}\n   ${up(`slowest ${W.length}`, W)}\n   ${up('all', L)}\n   ${up('the 1% with most to send', [...A].sort((a, b) => b.r[6] - a.r[6] || b.r[11] - a.r[11]).slice(0, W.length))}`);
+  });
+}
 (async () => {
+  if (opt('vs', '')) { for (const course of opt('course', 'mtsac').split(',')) for (const speed of opt('speed', '1').split(',').map(Number)) await sideBySide(course, speed); return; }
   for (const course of opt('course', 'mtsac').split(',')) for (const speed of opt('speed', '1').split(',').map(Number)) {
     const runs = +opt('runs', 3), by = new Map(), all = []; let mix = 0;
     for (let q = 0; q < runs; q++) for (const seed of opt('seeds', '1,2').split(',').map(Number)) for (const x of await race(course, speed, seed)) { if (x.i < 10) continue; x.run = q; let g = by.get(x.key); if (!g) by.set(x.key, g = []); if (g.length && Math.abs(g[0].pos - x.pos) > 1e-6) mix++; g.push(x); all.push(x); }
