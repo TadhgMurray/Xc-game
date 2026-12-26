@@ -154,7 +154,7 @@ export function* ropeSteps(v, to) {
     done();
   }
   yield;
-  const all = [...runs.filter((r) => !r.late), ...tied(W, v, runs)];
+  const all = spare([...runs.filter((r) => !r.late), ...tied(W, v, runs)]);
   meet(W, all);
   return yield* spansOf(v, W, all);
 }
@@ -193,6 +193,20 @@ function tied(W, v, runs) {
   return out;
 }
 
+/** the ropes without the short ones that only stand beside another, 2.5 m from it at most (a stub between two ropes that open and close)
+ * @param {Run[]} runs @returns {Run[]} */
+function spare(runs) {
+  /** @type {Map<number, number[]>} */ const posts = new Map();
+  runs.forEach(({ L, late }, r) => { for (let k = 0; k < L.length; k += 3) { const c = key(L[k], L[k + 1]), g = posts.get(c); if (g) g.push(L[k], L[k + 1], r, +late); else posts.set(c, [L[k], L[k + 1], r, +late]); } });
+  /** @type {Set<number>} */ const gone = new Set();
+  const served = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ late) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const g = posts.get(key(x + i * 2.5, y + j * 2.5)) ?? []; for (let k = 0; k < g.length; k += 4) if (g[k + 2] !== r && g[k + 3] <= late && !gone.has(g[k + 2]) && (g[k] - x) ** 2 + (g[k + 1] - y) ** 2 < 6.25) return true; }
+    return false;
+  };
+  runs.forEach(({ L, late }, r) => { if (long(L) > 20) return; for (let k = 0; k < L.length; k += 3) if (!served(L[k], L[k + 1], r, +late)) return; gone.add(r); });
+  return runs.filter((_, r) => !gone.has(r));
+}
+
 /** a length of rope: x, y, race meter a point; late: put up once the field has gone from the start @typedef {{ L: number[], side: number, late: boolean }} Run */
 /** how long a line is @param {number[]} L */
 const long = (L) => { let d = 0; for (let k = 3; k < L.length; k += 3) d += Math.hypot(L[k] - L[k - 3], L[k + 1] - L[k - 2]); return d; };
@@ -226,11 +240,11 @@ function meet(W, runs) {
   /** @type {{ L: number[], end: number, x: number, y: number, late: boolean, done: boolean }[]} */ const ends = [];
   for (const { L, late } of runs) for (const end of [0, 1]) { const k = end ? L.length - 3 : 0; ends.push({ L, end, x: L[k], y: L[k + 1], late, done: false }); }
   // (the nearest pairs first: only what is left over reaches further)
-  for (const reach of [3.5, 7]) for (const e of ends) {
+  for (const reach of [3.5, 7, 10]) for (const e of ends) {
     if (e.done) continue;
     /** @type {typeof ends[0] | null} */ let to = null;
     let d = reach;
-    for (const q of ends) { const r = q === e || q.done || q.late !== e.late ? 9 : Math.hypot(q.x - e.x, q.y - e.y); if (r < d) { d = r; to = q; } }
+    for (const q of ends) { const r = q === e || q.done || q.late !== e.late ? 99 : Math.hypot(q.x - e.x, q.y - e.y); if (r < d) { d = r; to = q; } }
     if (!to || d < 0.05) continue;
     let clear = true;
     for (let k = 1; k < 6 && clear; k++) clear = deep(W, e.x + ((to.x - e.x) * k) / 6, e.y + ((to.y - e.y) * k) / 6, NaN, 0, e.late) < LANE;

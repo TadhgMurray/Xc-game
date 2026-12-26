@@ -98,7 +98,9 @@ export function ropesOf(v) {
   for (let i = 0; i < R.n; i++) for (const e of [0, 1]) if (e ? R.last[i] : !i || R.last[i - 1]) {
     const o = i * Q + e * PTS * 3, x = R.P[o], y = R.P[o + 1], s = R.S[i * 2 + e], side = R.side[i];
     let by = s < 3 || s > ropeTo - 4 || onBridge(s) || passes(W, x, y, 1.6).some((q) => other(s, q.t));
-    for (let j = 0; j < R.n && !by; j++) if (Math.abs(j - i) > 1 || (e ? j > i : j < i)) for (let c = 0; c <= PTS; c++) { const p = j * Q + c * 3; if (Math.hypot(R.P[p] - x, R.P[p + 1] - y) < 1.5) by = true; }
+    // (or a step further on: the flat end of the start's ground, or the finish)
+    for (let q = 1; q <= 2 && !by; q++) { const t = Math.max(0, Math.min(D, s + (e ? q : -q))), [ex, ey] = v.side(v.at(t), side * v.hw(t)); by = passes(W, ex, ey, 0).some((k) => other(s, k.t)); }
+    for (let j = 0; j < R.n && !by; j++) if (Math.abs(j - i) > 1 || (e ? j > i : j < i)) for (let c = 0; c <= PTS; c++) { const p = j * Q + c * 3; if (Math.hypot(R.P[p] - x, R.P[p + 1] - y) < 2.5) by = true; }
     for (let q = s - 4; q <= s + 4 && !by; q++) { const [ex, ey] = v.side(v.at(q), side * v.hw(q)); by = tr.terr[tr.idx(Math.max(0, Math.min(D, Math.round(q))))] === 'track' || ownTrack(v, ex, ey) || (mtsac && !mtsacRoped(tr, q, side)) || v.builtAt(ex, ey) || v.wetAt(ex, ey, 1); }
     if (!by) loose.push({ s, side, what: `end${i < R.n0 ? '' : ' late'}` });
   }
