@@ -50,7 +50,7 @@ export function standIn(f, shrink) {
   // (a canvas's style is set by some, and nothing comes of it: it is on no page)
   Object.defineProperty(OffscreenCanvas.prototype, 'style', { configurable: true, get() { return (this._style ??= {}); } });
   g.Image = function Image() { return picture(shrink); };
-  g.document = { baseURI: f.base, hidden: false,
+  g.document = { baseURI: f.base, hidden: false, fonts: g.fonts,
     getElementById: (/** @type {string} */ id) => (f.hrefs[id] ? { getAttribute: () => f.hrefs[id] } : null), querySelector: () => null,
     createElement: (/** @type {string} */ k) => { if (k !== 'canvas') throw new Error(`no ${k} on a worker`); return new OffscreenCanvas(300, 150); } };
 }

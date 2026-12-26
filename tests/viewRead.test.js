@@ -1,0 +1,135 @@
+// What the behind view's drawing reads off a race is sent to the worker that draws it (viewPack.js), whatever is added to either: here
+// the race as the worker has it is drawn in a browser, with a trap on each thing the page's own race has. Read what wasn't sent, or what
+// was sent once and has changed since, and this fails, saying what: it goes in viewPack.js, pictureOf and raceFrom if it stays the same all
+// race, pack and unpack if it doesn't. (Without it the worker stopped, and the page drew the race as if nobody had asked for one.)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+
+const ROOT = new URL('..', import.meta.url);
+/** @type {any} */ let chromium = null;
+try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* (none here) */ }
+
+/** a page of the repository's own in a browser, with nothing on it @param {string} q its query @param {(pg: any) => Promise<void>} use */
+async function onPage(q, use) {
+  const srv = http.createServer(async (rq, r) => {
+    const p = (rq.url ?? '/').split('?')[0];
+    if (p === '/') { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><body></body>'); return; }
+    try {
+      const b = await readFile(new URL('.' + p, ROOT));
+      r.setHeader('content-type', p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'); r.end(b);
+    } catch { r.statusCode = 404; r.end(); }
+  });
+  await new Promise((r) => { srv.listen(0, '127.0.0.1', () => r(null)); });
+  const b = await chromium.launch();
+  try {
+    const pg = await b.newPage({ viewport: { width: 640, height: 400 } });
+    await pg.goto(`http://127.0.0.1:${/** @type {any} */ (srv.address()).port}/${q}`);
+    await use(pg);
+  } finally { await b.close(); srv.close(); }
+}
+
+/** (in the page) a race of a small field, and a canvas @param {any} o */
+async function setUp(o) {
+  const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
+  const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
+    '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
+  const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
+  f.entrants[5].isPlayer = true;
+  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, ...o.cfg });
+  if (o.coach) setupCoach(race, race.runners[5].teamId);
+  const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
+  return { race, pk, Scene, cv, nap: () => new Promise((r) => { setTimeout(r, 4); }) };
+}
+
+/** (in the page) the race as sent, drawn at a few places in it: what was read of it that wasn't there, or wasn't so any more @param {any} o */
+async function reads(o) {
+  const { race, pk, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp(o);
+  if (!pk.drawable(race)) return { drawable: false, bad: [], frames: 0 };
+  const far = pk.raceFrom(structuredClone(pk.pictureOf(race))), bad = new Set(), seen = new Set();
+  let on = false, sending = false; // (on: the drawing's own reads, not the sending's)
+  const plain = (/** @type {any} */ v) => v === null || /^(number|string|boolean)$/.test(typeof v);
+  const same = (/** @type {any} */ a, /** @type {any} */ b) => Object.is(a, b) || (!a && !b);
+  /** a trap on each thing of real's, on what was sent of it @param {any} sent @param {() => any} real @param {string} name */
+  const watch = (sent, real, name) => {
+    if (seen.has(sent)) return;
+    seen.add(sent);
+    const keys = new Set(Object.keys(sent));
+    for (let p = real(); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) keys.add(k);
+    keys.delete('constructor');
+    for (const k of keys) {
+      const had = k in sent, d = Object.getOwnPropertyDescriptor(sent, k);
+      if (d?.get || (had && !d)) continue; // (worked out there as here)
+      let v = sent[k], own = false;
+      Object.defineProperty(sent, k, { configurable: true, enumerable: d?.enumerable ?? false,
+        get() {
+          if (on && !own) {
+            const r = real()?.[k];
+            if (!had && r !== undefined && r !== null) bad.add(`${name}.${k} was not sent`);
+            else if (had && plain(v) && plain(r) && !same(v, r)) bad.add(`${name}.${k} has changed since it was sent`);
+          }
+          return v;
+        },
+        set(x) { v = x; if (!sending) own = true; } }); // (the drawing's own to keep there)
+    }
+  };
+  watch(far, () => race, 'race'); watch(far.track, () => race.track, 'race.track'); watch(far.cfg, () => race.cfg, 'race.cfg');
+  far.runners.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
+    watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => race.runners[i].ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
+  });
+  if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
+  const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
+  s.view = 'chase'; s.follow = race.runners[5]; on = true; s.setRace(far);
+  for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
+  let frames = 0;
+  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null };
+  for (const at of [0, 20, 400, 900, Infinity]) {
+    on = false;
+    while (race.t < at && !race.done) race.step(0.1);
+    if (at === 400) page.follow = race.runners[20];
+    for (let i = 0; i < 6; i++) {
+      on = false; for (let j = 0; j < 3 && at; j++) race.step(1 / 60);
+      pk.pack(A, race, page, 1 / 20, { see: at === 400, high: at === 900 });
+      sending = true; pk.unpack(A, far, s, look); sending = false;
+      on = true; s.frame(1 / 20); frames++; await nap();
+    }
+  }
+  return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, t: race.t };
+}
+
+// (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
+const DAYS = [
+  ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
+  ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
+];
+
+test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
+  for (const [name, o] of DAYS) {
+    await onPage('', async (pg) => {
+      await pg.evaluate(`globalThis.setUp = ${setUp}`);
+      const r = await pg.evaluate(reads, o);
+      assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
+      if (r.drawable) { assert.equal(r.frames, 30); assert.ok(r.ground, `${name}: drawn on the 3D ground`); }
+    });
+  }
+});
+
+test('the worker draws a race, and has nothing to say against it', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('?viewworker=1', async (pg) => {
+    /** @type {string[]} */ const said = [];
+    pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
+    await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
+    await pg.reload();
+    await pg.evaluate(`globalThis.setUp = ${setUp}`);
+    const r = await pg.evaluate(async () => {
+      const { race, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp({ course: 'shelby' }), { viewHand } = await import(/** @type {any} */ ('/js/ui/viewHand.js'));
+      const s = new Scene(cv); s.view = 'chase'; s.setRace(race);
+      const h = viewHand(s, true);
+      for (let i = 0; i < 9000 && h && !h.gone && h.n < 12; i++) { if (h.ready()) { race.step(1 / 60); h.draw(1 / 60); } await nap(); }
+      return { made: !!h, gone: h?.gone, n: h?.n, shown: h?.shown };
+    });
+    assert.deepEqual(said, []); assert.ok(r.made && !r.gone && r.shown && r.n >= 12, JSON.stringify(r));
+  });
+});

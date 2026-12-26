@@ -101,13 +101,6 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
 
 /** the board a sign guy holds, lettered once @type {HTMLCanvasElement | null} */
 let board = null;
-/** The board made before the gun (Scene.prewarm): with the first of him to come up it took 10 to 25 ms of a picture, four times
- * that on a slow laptop. Not before its letters' font is here: it'd keep the wrong ones. */
-export function boardAhead() {
-  const f = globalThis.document?.fonts ?? /** @type {any} */ (globalThis).fonts;
-  if (!f?.check('900 40px Archivo')) return;
-  signBoard()?.getContext('2d')?.getImageData(0, 0, 1, 1); // (drawn now, not when next read)
-}
 function signBoard() {
   if (board || typeof document === 'undefined') return board;
   const c = document.createElement('canvas'); c.width = 200; c.height = 260;

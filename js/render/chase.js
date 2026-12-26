@@ -22,7 +22,6 @@ import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
-import { boardAhead } from './spectators.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -897,8 +896,8 @@ export class ChaseView {
   }
   /** done with: its WebGL context let go of, and what outside it still held it */
   dispose() { this.glv?.dispose(); dropSun(); }
-  /** the labels' sizes of type made ready, and the sign man's board, a piece each (Scene.prewarm) */
-  labelSizes() { return [...labelSizes(), boardAhead]; }
+  /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
+  labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp() {
     const sc = this.sc;
