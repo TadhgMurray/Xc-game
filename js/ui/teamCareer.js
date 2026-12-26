@@ -217,13 +217,13 @@ async function joinPage(app, code) {
   if (!me) return teamEntry(app, 'Sign in first, from your profile.');
   const found = await findTeam(code, me.uid);
   if (typeof found === 'string') return teamEntry(app, found);
-  const { rows, owner, def, others } = found, nm = await namesFor([owner]), made = nm[owner];
+  const { rows, owner, def, others } = found, had = rows[me.uid]?.ath && !rows[me.uid].left ? rows[me.uid].ath : null, nm = await namesFor([owner]), made = nm[owner];
   const clk = tc.clock(def, rows, Date.now(), TC.allSheets(rows)), pos = tc.stepPos(def, clk.g), r = runnerState();
   const render = () => {
     const pg = page(app, def.name, `<div class="mpc-new">
       <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
       ${others.length ? `<ul class="pf-list">${others.map(([, x]) => `<li><span>${esc(x.ath?.first)} ${esc(x.ath?.last)}<small>${esc(x.ath?.cls ?? '')}</small></span><span class="r">${x.ath?.sex === 'F' ? 'Girls' : 'Boys'}</span></li>`).join('')}</ul>` : ''}
-      <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}</p>
+      <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}${had ? ` <b>Your runner here is ${esc(had.first)} ${esc(had.last)}, on another device. Joining here starts a new one in their place.</b>` : ''}</p>
       <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(r)}</div>
       <div class="q-go"><button class="btn go" id="tc-go">Join the team</button><span class="muted" id="tc-err"></span></div></div>`, { back: () => teamEntry(app), tag: 'Join a team', code: '' });
     pg.onchange = () => readRunner(r);
