@@ -483,7 +483,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
 /** A story's windows along a wall d long: how many, how far apart from middle to middle and how wide, m. A house's about 1.1 m
  * wide; a school's or a hall's wider and closer. @param {number} d @param {boolean} hall */
 function panes(d, hall) {
-  const n = clamp(Math.floor((d - 0.6) / (hall ? 3.2 : 2.7)), 1, 16), c = (d - 0.6) / n;
+  const n = clamp(hall ? Math.floor((d - 0.6) / 3.2) : Math.round((d - 0.6) / 2.7), 1, 16), c = (d - 0.6) / n;
   return { n, c, w: hall ? c * 0.62 : Math.min(1.15, c * 0.5) };
 }
 /** how far from the camera houses are drawn, m (chaseGL.js) */
