@@ -13,7 +13,7 @@ const JOIN = 25;
 /**
  * Every climb worth the name: at least 60 m long and 5 m up. Kept on the track (the same
  * ground every time the race asks).
- * @param {Track & { _climbs?: Climb[] }} tr @returns {Climb[]}
+ * @param {Track} tr @returns {Climb[]}
  */
 export function climbsOf(tr) {
   if (tr._climbs) return tr._climbs;

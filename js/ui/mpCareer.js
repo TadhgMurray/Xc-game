@@ -148,13 +148,17 @@ export function handover(app, g, report = null) {
     const o = b.dataset.o;
     if (o === 'menu') return app.home();
     if (o === 'go') { g.turnStart = x.c.weeks ?? 0; S.saveShared(g); return careerScreen(app, x.c); }
-    if (o === 'del') ask(app, '<h3>Delete the shared career?</h3><p>Every runner in it goes. Profiles and their stats stay.</p>', ['Delete', 'Keep it'], () => { S.deleteShared(); app.home(); });
+    if (o === 'del') askClear(app, 'Delete', () => app.home());
   } });
+}
+/** @param {App} app @param {string} yes the button @param {() => void} then */
+function askClear(app, yes, then) {
+  ask(app, '<h3>Delete the shared career?</h3><p>This deletes the save for good, with every runner in it. Profiles and their stats stay.</p>', [yes, 'Keep it'], () => { S.deleteShared(); then(); });
 }
 /** @param {App} app @param {Shared} g */
 function finished(app, g) {
   bandPage(app, { crumbs: '<button class="btn ghost small" data-o="menu">← Menu</button>', title: 'Every career is over', pageCls: 'mpc-hand', body: `${standings(g)}<div class="btn-row"><button class="btn go" data-o="del">Clear it and start again</button></div>` });
-  onPage({ sel: '[data-o]', click: (b) => { if (b.dataset.o === 'menu') app.home(); if (b.dataset.o === 'del') { S.deleteShared(); sharedNew(app); } } });
+  onPage({ sel: '[data-o]', click: (b) => { if (b.dataset.o === 'menu') app.home(); if (b.dataset.o === 'del') askClear(app, 'Clear it', () => sharedNew(app)); } });
 }
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] */
 function route(app, c, flash) {

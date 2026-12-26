@@ -108,6 +108,10 @@ export const CLIMATE = {
   devens: { rain: 0.32, snow: 0.02 },
   stjames: { rain: 0.32, snow: 0 },
   bethpage: { rain: 0.33, snow: 0 },
+  bartlett: { rain: 0.4, snow: 0.08 },
+  albufeira: { rain: 0.2 },
+  cave: { rain: 0.09 },
+  nrc: { rain: 0.22 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -196,6 +200,10 @@ export const SEASON = {
   devens: [13.2, 11.5],
   stjames: [13.9, 10.9],
   bethpage: [12.1, 11.4],
+  bartlett: [12.1, 10.1],
+  albufeira: [6.3, 2.3],
+  cave: [10.9, 11.5],
+  nrc: [11.9, 10.8],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
