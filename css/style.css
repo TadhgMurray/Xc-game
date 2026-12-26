@@ -234,6 +234,7 @@ input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 
 /* tables: the printed meet results sheet. Monospaced columns, ruled with dashes, your line in highlighter */
 .tbl-wrap { overflow-x: auto; background: var(--paper); --bw: 2px; }
+.full-res { content-visibility: auto; contain-intrinsic-size: auto calc(var(--rows) * 33px + 80px); }
 table.res { width: 100%; border-collapse: collapse; font: 14px/1.35 var(--mono); font-variant-numeric: tabular-nums; background: var(--paper); }
 table.res th { text-align: left; font: 700 12px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink); padding: 7px 8px 6px; background: var(--chalk); border-bottom: 2px solid var(--ink); white-space: nowrap; }
 table.res td { padding: 6px 8px; border-bottom: 1px dashed #cbbf9e; vertical-align: middle; }
