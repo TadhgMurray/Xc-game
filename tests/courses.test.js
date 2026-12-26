@@ -1324,17 +1324,17 @@ test('The Course Spokane Valley: distances, source and times', () => {
   const c = courseById('spokane');
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
-  assert.ok(Math.abs(champWinner('spokane', 'colM', null, 69) / 1352.6 - 1) < 0.05, 'men 8K (22:32.6 in 2025)');
-  assert.ok(Math.abs(champWinner('spokane', 'colW', null, 69) / 1175 - 1) < 0.05, 'women 6K (19:35.0 in 2025)');
-  assert.ok(Math.abs(champWinner('spokane', 'hsB', null, 69) / 862.7 - 1) < 0.05, 'boys 5K (14:22.7 in 2026)');
+  assert.ok(Math.abs(champWinner('spokane', 'colM', null, 78) / 1352.6 - 1) < 0.05, 'men 8K (22:32.6 in 2025)');
+  assert.ok(Math.abs(champWinner('spokane', 'colW', null, 73) / 1175 - 1) < 0.05, 'women 6K (19:35.0 in 2025)');
+  assert.ok(Math.abs(champWinner('spokane', 'hsB', null, 68) / 862.7 - 1) < 0.05, 'boys 5K (14:22.7 in 2026)');
 });
 
 test('Choctaw Trails: distances, source and times', () => {
   const c = courseById('choctaw');
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
-  assert.ok(Math.abs(champWinner('choctaw', 'colM', null, 62) / 1469.6 - 1) < 0.05, 'men 8K (24:29.6 in 2024)');
+  assert.ok(Math.abs(champWinner('choctaw', 'colM', null, 69) / 1469.6 - 1) < 0.05, 'men 8K (24:29.6 in 2024)');
   assert.ok(Math.abs(champWinner('choctaw', 'colW', null, 62) / 1294.7 - 1) < 0.05, 'women 6K (21:34.7 in 2024)');
   assert.ok(Math.abs(champWinner('choctaw', 'hsB', null, 62) / 920.2 - 1) < 0.05, 'boys 5K (15:20.2 in 2026)');
-  assert.ok(Math.abs(champWinner('choctaw', 'hsG', null, 62) / 1133.1 - 1) < 0.07, 'girls 5K (18:53.1 in 2026)');
+  assert.ok(Math.abs(champWinner('choctaw', 'hsG', null, 54) / 1133.1 - 1) < 0.07, 'girls 5K (18:53.1 in 2026)');
 });
