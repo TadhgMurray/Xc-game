@@ -131,6 +131,7 @@ export const CLIMATE = {
   goddard: { rain: 0.3, snow: 0 },
   masterson: { rain: 0.28, snow: 0 },
   polegreen: { rain: 0.3, snow: 0.01 },
+  gcsu: { rain: 0.25, snow: 0 },
   highland: { rain: 0.32, snow: 0.01 },
   trentham: { rain: 0.4 },
 };
@@ -243,6 +244,7 @@ export const SEASON = {
   goddard: [12.3, 9.7],
   masterson: [11.9, 9.3],
   polegreen: [11.6, 11],
+  gcsu: [10.1, 10.8],
   highland: [12.4, 10],
   trentham: [-4.7, 6.7],
 };
