@@ -840,7 +840,7 @@ export class PixelPeople {
     if (!this.planning()) return;
     const { a, da, v } = was, cssK = this.sc.dpr * f;
     // (how they'll be turned some frames on)
-    if (was.w > FAST) { this.planFast(r, [r.phase, was.w], [k, kTrue, v], [a, da, cssK], keyAt, specAt); return; }
+    if (was.w > FAST) { this.planFast(r, was, k, keyAt, specAt); return; }
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
     const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
@@ -872,32 +872,36 @@ export class PixelPeople {
   /**
    * planNext at speed, when a runner is at another pose nearly every frame and passes some by: the pose and the size
    * they'll be at in each of the next few frames, and no others @param {DrawnRunner} r
-   * @param {number[]} stride the phase and how far it goes a frame @param {number[]} size the size drawn at, the true one and how much 1 / it grows a frame
-   * @param {number[]} way the angle they face, how much it turns a frame, and the size's pixels to a CSS one (turnOf)
+   * @param {{ t: number, v: number, w: number, a: number, da: number }} was planNext's: their true size and how much 1 / it grows a frame, how far
+   * the stride goes a frame, the angle they face and how much it turns a frame @param {number} k the size drawn at
    * @param {(at: number, kk: number, tn: number) => string} keyAt @param {(at: number, kk: number, tn: number) => Spec} specAt
    */
-  // eslint-disable-next-line max-params -- planNext's own, and how it goes on
-  planFast(r, [phase, w], [k, kTrue, v], [a, da, cssK], keyAt, specAt) {
-    const f = this.f, two = this.sc.timeScale >= 16, crew = this.toWorker();
+  planFast(r, was, k, keyAt, specAt) {
+    // (numbers read here from the one object, and each picture asked for by a method: lists of them and a function made for every runner, four
+    // times over, were the most garbage of anything in a picture at speed)
+    const f = this.f, two = this.sc.timeScale >= 16, crew = this.toWorker(), cssK = this.sc.dpr * f, { t: kTrue, v, w, a, da } = was, phase = r.phase;
     for (let j = 1; j <= AHEAD_BY; j++) {
-      const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, s = sizeOn(kTrue, v, j) / f;
-      const css = sizeOn(kTrue, v, j) / cssK, turned = a + da * j, kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(turned, css);
-      const want = (/** @type {number} */ at1, /** @type {number} */ k1, /** @type {number} */ t1, /** @type {number} */ due) => {
-        const key = keyAt(at1, k1, t1);
-        if (this.wanting(key)) this.plan({ key, k: k1, back: { at: at1, tn: t1, specAt }, due, held: covered(r, at1, k1) });
-      };
-      want(at, kk, tn, j);
+      const raw = frameOf(phase + w * j), at = two ? raw & ~1 : raw, big = sizeOn(kTrue, v, j), s = big / f;
+      const css = big / cssK, turned = a + da * j, kk = s < 1 || this.tooBig(s) ? k : pband(s) * f, tn = turnOf(turned, css);
+      this.wantFast(r, at, kk, tn, j, keyAt, specAt);
       // (so near the next pose, size or turn that a little more or less makes it that one: that too, once there is room. Two in three
       // of those still made on the page were next to the one asked for)
       if (!crew) continue; // (made here, they'd only be more to make)
       const e = 0.02 + 0.03 * j;
-      for (const by of [-e, e]) {
+      for (let by = -e, n = 0; n < 2; n++, by = e) {
         const r1 = frameOf(phase + w * j + (by * Math.PI) / 4), a1 = two ? r1 & ~1 : r1, s1 = s * (1 + by / 5), k1 = s < 1 || this.tooBig(s1) ? kk : pband(s1) * f, t1 = turnOf(turned + by / 5, css);
-        if (a1 !== at) want(a1, kk, tn, j + 3);
-        if (k1 !== kk) want(at, k1, tn, j + 3);
-        if (t1 !== tn) want(at, kk, t1, j + 3);
+        if (a1 !== at) this.wantFast(r, a1, kk, tn, j + 3, keyAt, specAt);
+        if (k1 !== kk) this.wantFast(r, at, k1, tn, j + 3, keyAt, specAt);
+        if (t1 !== tn) this.wantFast(r, at, kk, t1, j + 3, keyAt, specAt);
       }
     }
+  }
+  /** one of planFast's, asked for if it's neither made nor being made @param {DrawnRunner} r @param {number} at @param {number} kk @param {number} tn
+   * @param {number} due @param {(at: number, kk: number, tn: number) => string} keyAt @param {(at: number, kk: number, tn: number) => Spec} specAt */
+  // eslint-disable-next-line max-params -- in one object they'd be garbage again
+  wantFast(r, at, kk, tn, due, keyAt, specAt) {
+    const key = keyAt(at, kk, tn);
+    if (this.wanting(key)) this.plan({ key, k: kk, back: { at, tn, specAt }, due, held: covered(r, at, kk) });
   }
   /**
    * The pictures a runner not in the picture yet will come into it with, planned (chaseRunner.js coming).

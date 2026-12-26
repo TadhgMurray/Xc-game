@@ -153,7 +153,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 - **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
 - **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 178 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 179 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -411,6 +411,8 @@ Graham Creek Nature Preserve in Foley, Alabama (Sun Belt Championships of 2023) 
 
 Osage Centre in Cape Girardeau, Missouri (Ohio Valley Conference Championships of 2026) is traced from the meet's official maps, drawn on an aerial photo that was laid on the NAIP one (0.6 m off typically, nine tenths within 1.5). The line is the middle of the maps' own bands, and the men's 8K comes to 7,987 m as traced. The top of the field is cut off at the edge of the map, so there it follows the mown curve in the photo. The men run a short first loop and three full ones with a hairpin on the far field; the women run three loops without the hairpin, 6,024 m. No official map of a 5K was found, so high school races run the last 5 km of the men's course. Ground, trees and most roofs come from the 2024 USGS scan. The pools of the water park are not drawn, only their paved deck.
 
+Blue Sky Sports Complex in Middletown, New York (Metro Conference Championships of 2026) is traced from the meet's official maps, drawn on an aerial photo that was laid on the NAIP one (1.3 m off typically, nine tenths within 2.1). The line is the middle of the maps' own bands, moved a few meters in three places: to the real gap in the hedge, to the grass beside the drive, and to the clear strip through the barn woods, which the laser scan shows. The men's 8K comes to 7,920 m as traced, and the maps' kilometer pins fall within 75 m of where they should. The maps don't say which way the first loop is run; clockwise is a guess. The women run the same course without the far field, 6,060 m as traced. No official map of a 5K was found, so high school races run the last 5 km of the men's course. Ground, trees and most roofs come from the 2022 USGS scan; a few small sheds have guessed heights.
+
 Highland Park in Attleboro, Massachusetts (2022 BIG EAST and NEWMAC Championships, USATF New England Championships, Highland Park Invitational) is the 5K of the Mark Coogan course from the park's own map, registered on the NAIP photo to 1.5 m. With its turns eased the line here is 4,987 m, stretched 0.3%, and the map's seven marks fall within about 30 m of where they should. Every division runs 5,000 m; the colleges' 8K and 6K there are more laps of it. A 319 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_2_2021 survey).
 
 Georgia College's West Campus course in Milledgeville, Georgia (2025 Peach Belt Championships) is the 8K from the map its Geographic Research Commons made for the meet, registered on the NAIP photo to 0.2 m. The drawn line is 7,675 m; with its turns eased the line here is 7,403 m, stretched 8.1%. College and pro men run 8,000 m; high school, college women and pro women 5,000, the last 5 km of it. A 311 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the GA_Central_1_2018 survey). The west side has been logged since the scan was flown, so the trees there that the photo no longer shows are left out (tools/lidar/fell.py).
@@ -600,6 +602,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Buffalo Park, Flagstaff, 8 km / 4.7 km (2026 Big Sky) | 23:44 / 15:32 |
 | Graham Creek, Foley, 8 km / 5 km (2023 Sun Belt) | 24:03 / 16:43 |
 | Osage Centre, Cape Girardeau, 8 km / 6 km (2026 OVC) | 24:11 / 20:25 |
+| Blue Sky, Middletown, 8 km / 6 km (2026 Metro Conference) | 25:07 / 21:13 |
 | Highland Park, 5 km (2021 Highland Park Invitational) | 15:54 / 17:54 |
 | Georgia College West Campus, 8 km and 5 km (2025 Peach Belt Championships) | 24:53 / 18:35 |
 | Bourbon County Park, 5 km (2022 Kentucky state championships, Class 3A) | 15:24 / 17:04 |
