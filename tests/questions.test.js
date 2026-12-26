@@ -34,7 +34,7 @@ test('the new ones: one answer gains more, the other is fresher for it', () => {
     let gain = 0, form = 0, n = 0;
     for (let s = 1; s <= 10; s++) {
       const c = make(s); c.ath.injury = 0; c.plan.focus = id === 'rain' ? 'hills' : 'threshold';
-      c.wi = c.sched.findIndex((e, i) => (e.type === 'meet') === (id === 'late') && i > 0);
+      c.wi = c.sched.findIndex((e, i) => (e.type === 'meet') === (id === 'late') && i > 0 && (id !== 'late' || !/^(dual|conf)$/.test(e.meet.key))); // (the late bus is from a trip)
       K.thisWeek(c); c.wk.ev = { key: c.wk.ev.key, id: null, choice: null };
       const wk = K.thisWeek(c), D = W.DECISIONS[id]; assert.ok(D.when(c, wk), id);
       const [a, b] = [work, rest].map((opt) => {

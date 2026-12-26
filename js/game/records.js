@@ -607,7 +607,12 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
 }
 
 /** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
-const whose = (race, m) => { const P = yours(race); return m.me && P && m.n === fullName(P.ath) ? 'your' : `${m.n}'s`; };
+const whose = (race, m) => {
+  const P = yours(race), W = race.results()[0]?.r;
+  if (m.me && P && m.n === fullName(P.ath)) return 'your';
+  // (it said "Ember Harmon, 7.6 s under Ember Harmon's mark")
+  return W && m.n === fullName(W.ath) ? `${W.ath.sex === 'F' ? 'her' : 'his'} own` : `${m.n}'s`;
+};
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
