@@ -14,6 +14,7 @@
 import { store, clamp } from './util.js';
 import { music } from './music/index.js';
 import { crowdSamples, VOICE_RATE } from './voices.js';
+import { SoundNodes } from './soundNodes.js';
 
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @typedef {Race['runners'][number]} Runner */
@@ -71,6 +72,8 @@ export const LEVELS = { feet: 0.8, breath: 0.9, pack: 0.9, crowd: 1, bits: 0.9, 
 /** the gun, the bell and the beeps: heard over music too, so they're not a race's beds' @type {GainNode | null} */
 let evOut = null;
 let broken = false, listening = false;
+/** what the short sounds go through, used again @type {SoundNodes | null} */
+let nodes = null;
 /** @type {{ white: AudioBuffer, brown: AudioBuffer, crackle: AudioBuffer } | null} */
 let bufs = null;
 /** @type {{ murmur: AudioBuffer, cheer: AudioBuffer } | null} */
@@ -114,7 +117,7 @@ function ctx() {
     const fit = a.createGain(), round = a.createWaveShaper(); fit.gain.value = 1 / TOPS.over; round.curve = topsCurve();
     out.connect(comp); comp.connect(fit); fit.connect(round); round.connect(a.destination);
     evOut = a.createGain(); evOut.gain.value = LEVELS.events; evOut.connect(out);
-    bufs = makeBuffers(a);
+    bufs = makeBuffers(a); nodes = new SoundNodes(a);
     ac = a;
   } catch { broken = true; ac = null; }
   return ac;
@@ -169,6 +172,7 @@ const voiceUrl = () => new URL(document.getElementById('voice-worker')?.getAttri
 const A = () => /** @type {AudioContext} */ (ac);
 const OUT = () => /** @type {GainNode} */ (out);
 const EV = () => /** @type {GainNode} */ (evOut);
+const N = () => /** @type {SoundNodes} */ (nodes);
 const BUF = () => /** @type {NonNullable<typeof bufs>} */ (bufs);
 /** @param {BiquadFilterType} type @param {number} f @param {number} [q] */
 const filt = (type, f, q = 0.7) => { const x = A().createBiquadFilter(); x.type = type; x.frequency.value = f;
@@ -188,9 +192,9 @@ function panTo(pan, dest) {
   return p;
 }
 /** a gain that rises fast from silence and dies away exponentially @param {number} at @param {number} vol @param
- * {number[]} env */
-function envelope(at, vol, [attack, decay]) {
-  const g = gainNode(0);
+ * {number[]} env @param {AudioNode} dest */
+function envelope(at, vol, [attack, decay], dest) {
+  const g = N().gain(dest);
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(vol, at + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
@@ -214,21 +218,20 @@ function envelope(at, vol, [attack, decay]) {
 function burst({ buf = BUF().white, type = 'bandpass', f = 1000, q = 0.8, at, attack = 0.003, decay = 0.08, vol = 1,
   sweep, rate = 1,
   dest = EV() }) {
-  const s = A().createBufferSource(), fl = filt(type, f, q), g = envelope(at, Math.max(0.0002, vol), [attack, decay]);
+  const s = A().createBufferSource(), fl = N().filter(type, f, q, envelope(at, Math.max(0.0002, vol), [attack, decay], dest));
   s.buffer = buf; s.playbackRate.value = rate;
   if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, at + decay);
-  s.connect(fl); fl.connect(g); g.connect(dest);
-  s.onended = () => { try { s.disconnect(); fl.disconnect(); g.disconnect(); } catch { /* ignore */ } };
+  N().play(s, fl);
   s.start(at, Math.random() * (buf.duration - decay - 0.1), attack + decay + 0.05);
 }
 /** @typedef {{ type?: OscillatorType, f: number, at: number, attack?: number, decay?: number, vol?: number,
  *   to?: number, dest?: AudioNode }} Tone */
 /** an oscillator note, optionally gliding to `to` @param {Tone} t */
 function tone({ type = 'sine', f, at, attack = 0.002, decay = 0.2, vol = 0.3, to, dest = EV() }) {
-  const o = A().createOscillator(), g = envelope(at, vol, [attack, decay]);
+  const o = A().createOscillator();
   o.type = type; o.frequency.setValueAtTime(f, at);
   if (to) o.frequency.exponentialRampToValueAtTime(to, at + decay);
-  o.connect(g); g.connect(dest); o.start(at); o.stop(at + attack + decay + 0.05);
+  N().play(o, envelope(at, vol, [attack, decay], dest)); o.start(at); o.stop(at + attack + decay + 0.05);
 }
 
 // --- events -------------------------------------------------------------------------------
@@ -251,8 +254,7 @@ function bell() {
 }
 /** two beeps and a horn for the player, one beep for anyone else @param {boolean} big */
 function finishBeep(big) {
-  const t = A().currentTime + 0.01, lp = filt('lowpass', 3200, 0.7);
-  lp.connect(EV());
+  const t = A().currentTime + 0.01, lp = N().filter('lowpass', 3200, 0.7, EV());
   for (let k = 0; k < (big ? 2 : 1); k++) tone({ type: 'square', f: 1046, at: t + k * 0.2, attack: 0.004, decay: 0.14,
     vol: big ? 0.16 : 0.08, dest: lp });
   if (big) tone({ type: 'sawtooth', f: 233, at: t + 0.42, attack: 0.03, decay: 0.7, vol: 0.1, dest: lp });
@@ -340,7 +342,7 @@ function claps(vol, dest) {
 /** a cowbell shaken: two clanging partials a hit, a few hits @param {number} vol @param {AudioNode} dest */
 function cowbell(vol, dest) {
   const t0 = A().currentTime + 0.02, n = 3 + Math.floor(Math.random() * 7), gap = 0.11 + Math.random() * 0.07;
-  const f = 540 + Math.random() * 160, bp = filt('bandpass', f * 1.5, 1.4); bp.connect(dest);
+  const f = 540 + Math.random() * 160, bp = N().filter('bandpass', f * 1.5, 1.4, dest);
   for (let k = 0; k < n; k++) {
     const at = t0 + k * gap, v = vol * (k % 2 ? 0.75 : 1);
     tone({ type: 'square', f, at, attack: 0.002, decay: 0.16, vol: v * 0.5, dest: bp });
@@ -360,7 +362,7 @@ function crowdBits(S, [dens, roar], dt, vol, dest) {
   const busy = clamp(dens * 0.8 + roar, 0.05, 1.6), xc = !S.race.course.track;
   S.crowdT = (0.25 + Math.random() * 1.4) / busy;
   if (dens < 0.08 && roar < 0.1) return;
-  const at = panTo((Math.random() * 2 - 1) * 0.7, dest), v = vol * (0.35 + 0.4 * Math.random()) * clamp(dens + roar, 0.3, 1);
+  const at = N().pan((Math.random() * 2 - 1) * 0.7, dest), v = vol * (0.35 + 0.4 * Math.random()) * clamp(dens + roar, 0.3, 1);
   const pick = Math.random();
   if (xc && pick < 0.3) cowbell(v, at);
   else if (pick < (roar > 0.3 ? 0.42 : 0.36)) whistle(v, at);
@@ -384,7 +386,7 @@ function packSteps(S, focus, dt, vol, dest) {
     if (n++ > 14) break;
     if (Math.random() > p) continue;
     const kind = surfaceAt(race, clamp(r.s, 0, race.D));
-    footstep(kind, vol * 0.4 * (1 - d / 10) ** 1.5, panTo(clamp(dl / 6, -0.8, 0.8), dest));
+    footstep(kind, vol * 0.4 * (1 - d / 10) ** 1.5, N().pan(clamp(dl / 6, -0.8, 0.8), dest));
     if (++fired >= maxSteps) break;
   }
   if (fired) S.lastPack = now;
