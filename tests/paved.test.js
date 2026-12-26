@@ -196,7 +196,8 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.equal(onGrass(v, was, () => false).length, was.length);
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
-      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
+      const [ex, ey] = v.side(v.at(s), side * v.hw(s));
+      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);

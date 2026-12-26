@@ -42,15 +42,15 @@ export function boardHtml(b, v) {
 /** your name on the boards, on or off, and all of it taken down */
 export function choiceHtml() {
   const m = mine();
-  return `<div class="mk-choice"><div><span class="label">Put my runs up</span><div class="seg" data-k="share"><button data-v="on" class="${m.on ? 'on' : ''}">On</button><button data-v="off" class="${m.on ? '' : 'on'}">Off</button></div></div>
+  return `<div class="mk-choice"><div><span class="label">Show my runs</span><div class="seg" data-k="share"><button data-v="on" class="${m.on ? 'on' : ''}">On</button><button data-v="off" class="${m.on ? '' : 'on'}">Off</button></div></div>
     <div><label class="label" for="mk-name">Name</label><input type="text" id="mk-name" maxlength="24" autocomplete="off" value="${esc(m.name)}"></div>
-    ${m.id ? '<button class="btn ghost" data-down>Take my marks down</button>' : ''}</div>`;
+    ${m.id ? '<button class="btn ghost" data-down>Delete my marks</button>' : ''}</div>`;
 }
 /** @param {HTMLElement} b a button pressed @param {() => void} again the page drawn again @returns {boolean} it was one of these */
 export function choiceClick(b, again) {
   if (b.closest('[data-k="share"]')) { keepMine({ on: b.dataset.v === 'on' }); again(); return true; }
   if (!b.hasAttribute('data-down')) return false;
-  if (window.confirm('Take all your marks down, for good?')) clearMarks().then(again, (e) => window.alert(e.message));
+  if (window.confirm('Delete all your marks for good?')) clearMarks().then(again, (e) => window.alert(e.message));
   return true;
 }
 /** @param {HTMLInputElement} t @param {() => void} again */

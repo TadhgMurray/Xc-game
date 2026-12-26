@@ -61,6 +61,7 @@
 .mp-ask span { color: var(--gold); margin-left: 6px; }
 .mp-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .mp-speed .label, .mp-speed p { flex: 1 0 100%; margin: 0; }
+#mt-speed { margin: 20px 0 12px; }
 .seg button:disabled { opacity: .35; cursor: default; }
 .mp-wait .btn-row { margin-top: 10px; }
 
@@ -111,5 +112,5 @@ table.marks .mk-run { color: var(--mute); }
 #d-board { max-width: 520px; }
 #d-board h3 { margin-bottom: 8px; }
 @media (max-width: 560px) { .rec-pick > .seg { width: auto; } }
-.pno { color: var(--mute); font-weight: 400; font-size: .8em; white-space: nowrap; }
+.pno { color: var(--mute); font-weight: 400; font-size: max(12px, .8em); white-space: nowrap; }
 .rec-card .pno { color: var(--dim); }
