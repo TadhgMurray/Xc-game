@@ -65,3 +65,16 @@ test('old saves: a question no longer asked, or nothing kept, is no trouble', ()
   x.wk = /** @type {any} */ (null);
   K.thisWeek(x); K.advanceWeek(x);
 });
+
+test('asks: a week with something still to come back is kept in the training record', () => {
+  const c = make(1), weeks = 6;
+  for (let i = 0; i < weeks; i++) {
+    A.remember(c, 'owed', c.mates[0].id, ''); // (always someone who owes you one)
+    K.advanceWeek(c);
+    const w = c.wk, shape = w.log.find((x) => x.shape && x.w === c.sched[c.wi].week)?.shape;
+    assert.equal(w.hist.at(-1).w, c.sched[c.wi].week, `week ${i + 1} is in the season's chart`);
+    assert.equal(w.last.w, c.sched[c.wi].week);
+    if (shape) assert.equal(w.est, shape, 'and the shape you train by is the one just shown');
+    K.nextWeek(c);
+  }
+});
