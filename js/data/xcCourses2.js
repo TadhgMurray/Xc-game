@@ -10457,7 +10457,7 @@ export const XC_COURSES_2 = [
     // cm). Direction from the guide (out of the creek loop, then the dam). The loop is 2,542 m as traced, 1.7% over the official
     // length. The 10 km is four laps, as raced. Every race here is whole laps, so each starts on the real line (the real 8 km and 6
     // km mix in 1 km and 2 km loops).
-    lap: 2500, dist: { proM: 10000, proW: 10000, colM: 10000, colW: 5000, hs: 5000 }, rough: 1.03, mud: 0.1, temp: 14, weather: 'clear',
+    lap: 2500, dist: { proM: 10000, proW: 10000, colM: 10000, colW: 5000, hs: 5000 }, rough: 1.05, mud: 0.1, temp: 14, weather: 'clear',
     elev: [[0, 583.2], [20, 583.4], [40, 583.6], [60, 583.8], [80, 584.0], [100, 584.2], [120, 584.3], [140, 584.3], [160, 583.9], [180, 583.9],
       [200, 584.2], [220, 584.9], [240, 585.9], [260, 586.6], [280, 587.1], [300, 587.7], [320, 588.1], [340, 588.3], [360, 588.2], [380, 587.9],
       [400, 587.2], [420, 587.3], [440, 588.4], [460, 590.5], [480, 592.6], [500, 592.0], [520, 589.0], [540, 587.0], [560, 585.3], [580, 584.1],
