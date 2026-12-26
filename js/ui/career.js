@@ -45,7 +45,7 @@ import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
-import { slotPicker } from './slots.js';
+import { slotPicker, KEPT } from './slots.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
@@ -97,7 +97,7 @@ function openCareer(app) {
 const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back);
 /** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
 export function careerEntry(app) {
-  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
+  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', past: (raw) => { const c = K.migrateCareer(raw); return c && PR.hasRaced(c) ? () => PR.keepCareer(c) : null; }, newLabel: 'New career', screen: 'career-slots',
     open: () => openCareer(app), create: (back) => startCareer(app, back) });
 }
 /** Continue career on the menu: straight into the career played last. @param {App} app */
@@ -633,12 +633,12 @@ function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash
 const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
 /** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
 export function askRetire(app, c, yes) {
-  const gone = c.mp ? 'Your career ends here. Your page is kept under Past runners on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past runners on the menu, with every result.${others()}`;
+  const gone = c.mp ? 'Your career ends here. Your page is kept under Past careers on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past careers on the menu, with every result.${others()}`;
   ask(app, `<h3>Hang up the spikes?</h3><p>${gone}</p>`, ['Retire', 'Keep going'], yes);
 }
 /** @param {App} app @param {Career} c */
 function askAbandon(app, c) {
-  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); app.home(); });
+  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${PR.hasRaced(c) ? ` ${KEPT}` : ''}${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); PR.keepCareer(c); app.home(); });
 }
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {

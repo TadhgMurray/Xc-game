@@ -2,6 +2,7 @@
 // watch or simulate), the week's report, and the end of the year (signing day, contracts, new
 // runners who want you). The rules are in js/game/coach.js; each athlete is a career.
 
+import { keepPersonal } from '../game/pastCoach.js';
 import { esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
@@ -359,7 +360,7 @@ function officeHandlers(app, g, e) {
         return runSteps(app, 'Running the week', C.startWeekSteps(g), (at) => (at.i + runShare(at.race)) / at.n, () => { save(g); route(app, g); });
       }
       if (act === 'year') { C.endYear(g); save(g); return CY.yearEnd(app, g, nav(app, g)); }
-      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); app.home(); });
+      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good. Your runners and their results stay under Past careers on the menu.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); keepPersonal(g); app.home(); });
     },
   });
 }
