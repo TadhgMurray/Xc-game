@@ -34,7 +34,6 @@ export const KNOWN = {
   belgrade: [[451, -153, 'the course turns off a path; there is no photo to show where the path goes'], [372, -202, 'the course turns off a path; there is no photo to show where the path goes'],
     [395, -215, 'the course turns off a path; there is no photo to show where the path goes']],
   mandria: [[505, -149, 'the photo shows no paving going on'], [580, -114, 'the photo shows no paving going on']],
-  mtsac: [[299, -373, 'the course crosses the lawn'], [259, -300, 'the course crosses the lawn']],
   woodward: [[785, -234, 'the photo shows no paving going on']],
   mcalpine: [[-9, -975, 'the path ends at a shelter']],
   wakemed: [[-29, -406, 'a dead end street'], [-10, -244, 'a dead end street'], [-17, -297, 'a dead end street'], [-5, -347, 'a dead end street'], [-16, -135, 'a dead end street']],

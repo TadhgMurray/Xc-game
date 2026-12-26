@@ -7,6 +7,7 @@ const { COURSES, courseById } = await import('../js/data/courses.js');
 const { Track } = await import('../js/sim/track.js');
 const { tracksOf, trackPieces, trackMarks } = await import('../js/render/xcTracks.js');
 const { SIDE } = await import('../js/render/sceneryShared.js');
+const { onGround } = await import('../js/render/xcTracks.js');
 const { mtsacMeter, mtsacEdge, mtsacFenced, mtsacItems, coursePaint } = await import('../js/render/mtsacProps.js');
 
 const { chasePlan } = await import('../js/render/chasePlan.js');
@@ -38,16 +39,19 @@ test('the fences, the wall and the track\'s edge stand at the same place on the 
   }
 });
 
-test('the road\'s lines are painted on the road, each time around', () => {
-  for (const D of RACES) {
-    const tr = trackOf(D), v = /** @type {any} */ ({ sc: { track: tr, course }, hw: () => 5 });
-    let on = 0, road = 0;
-    const lines = coursePaint(v).filter((q) => q[4] === '#e2b430');
-    for (const [a, b] of lines) for (let s = Math.ceil(a) + 1; s < b - 1; s++) { on++; assert.equal(tr.terr[tr.idx(s)], 'paved', `${D} m at ${s}`); }
-    for (let s = 0; s < D; s++) if (tr.terr[tr.idx(s)] === 'paved') road++;
-    // (raced for more than a lap, the link goes in place of some of the road with two)
-    assert.ok(on > road * (tr.link ? 0.8 : 1), `${D} m: ${on} m of the two center lines on ${road} m of road`); // (two lines, but on the way back up the Airstrip)
+test('the road\'s lines are painted along the road itself, once, and never off it', () => {
+  const v = /** @type {any} */ ({ sc: { course } }), lines = coursePaint(v), two = lines.filter((q) => q[2] === '#e2b430');
+  assert.equal(two.length, 2, 'one double line, however many times the course is on the road');
+  assert.equal(new Set(lines.map(([P]) => P[0].join())).size, lines.length, 'no line twice');
+  for (const [P, w, col] of lines) {
+    P.forEach(([x, y], i) => {
+      assert.ok(onGround(v, x, y, 0.5), `${col}: on the road at ${x}, ${y}`);
+      if (i) assert.ok(Math.hypot(x - P[i - 1][0], y - P[i - 1][1]) < 1.1, `${col}: no gap at ${x}, ${y}`);
+    });
+    assert.ok(P.length > 300 && w < 0.5);
   }
+  two[0][0].forEach(([x, y], i) => { const [p, q] = two[1][0][i]; assert.ok(Math.abs(Math.hypot(x - p, y - q) - 0.28) < 0.05, `side by side at ${x}, ${y}`); });
+  assert.deepEqual(coursePaint(/** @type {any} */ ({ sc: { course: { id: 'vcp' } } })), []);
 });
 
 test('what is drawn beside the course comes at its course meters, however far into the race', () => {

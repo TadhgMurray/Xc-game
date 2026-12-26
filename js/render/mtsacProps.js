@@ -8,7 +8,7 @@ import { hexInt, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
-import { onGround, onLink, trackAt } from './xcTracks.js';
+import { groundOf, onGround, onLink, trackAt } from './xcTracks.js';
 import { VEIL, darker, drawCells, letGo, veil } from './kept.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -39,13 +39,6 @@ export const mtsacMeter = (tr, s) => {
   if ((tr.linkAt?.(s) ?? -1) >= 0) return -1;
   return s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap;
 };
-/** the race meters course meter p comes at, each time around, of those from s0 to s1
- * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
-function timesAt(tr, p, s0, s1) {
-  const out = [];
-  for (let s = tr.D - tr.lap + p; s >= s0; s -= tr.lap) if (s <= s1) out.unshift(s);
-  return out;
-}
 
 // Video-accurate Mt. SAC zones (meters along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
 // the Valley Loop is run twice on the one path (LOOP_A to LOOP_A + LOOP the first time), its fences the same both times
@@ -202,30 +195,34 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
 }
 
 /**
- * The paint on the course as lines along it, for the 3D ground (chaseGL.js; a running track's: xcTracks.js): the
- * roads' center lines and curb, and the dashed lane line beside the way back up the Airstrip (video 10:50). Each is
- * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null].
- * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null][]}
+ * The paint on the Airstrip, for the 3D ground (chaseGL.js; a running track's: xcTracks.js): the double yellow line down its
+ * middle, the dashed lane line in its west half (video 10:50), the red curb down its east side as far as the lot, and the gutters. Painted along
+ * the road itself (paved.js), once, however often and at whatever slant the course goes over it: along the course, they were a set
+ * for each time it does, crossing each other and ending wherever it left the road.
+ * Each is [points every meter or so, width (m), color, dash: [on, every] meters or null].
+ * @param {View} v @returns {[number[][], number, string, [number, number] | null][]}
  */
 export function coursePaint(v) {
-  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
-  if (v.sc.course.id !== 'mtsac') return out;
-  // (each time around; a race that starts partway along a stretch of road has its lines from the start)
-  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => {
-    let a = Math.max(0, s), b = Math.min(D, s + q - p);
-    while (a < b && tr.linkAt?.(a) >= 0) a++; // (only as far as it is run on: a link from one lap to the next goes in place of some)
-    while (b > a && tr.linkAt?.(b - 1) >= 0) b--;
-    return [a, b, p];
-  }).filter(([a, b]) => b > a));
-  for (const [a, b, p] of roads) {
-    if (p === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
-      out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
-      continue;
+  if (v.sc.course.id !== 'mtsac') return [];
+  const R = groundOf(v)[0].rows;
+  /** a line along the road: how far across it, 0 to 1 from the first side given, and meters past that; from the first row to
+   * where it gets to y @param {number} f @param {number} o @param {number} y */
+  const along = (f, o, y) => {
+    const P = R.map((r) => {
+      const a = r[0], b = r[r.length - 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]), t = f + o / w;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    });
+    /** @type {number[][]} */ const out = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [p, q] = [P[i], P[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])));
+      for (let k = 0; k < n; k++) { const z = p[1] + ((q[1] - p[1]) * k) / n; if (z >= y) out.push([p[0] + ((q[0] - p[0]) * k) / n, z]); }
     }
-    for (const o of [-0.14, 0.14]) out.push([a, b, () => o, 0.1, '#e2b430', null]);
-    out.push([a, b, (q) => v.hw(q) - 0.1, 0.14, '#b83a32', null]);
-  }
-  return out;
+    return out;
+  };
+  return [[along(0.5, -0.14, -452), 0.1, '#e2b430', null], [along(0.5, 0.14, -452), 0.1, '#e2b430', null],
+    [along(0.76, 0, -446), 0.12, '#ecebe4', [3, 12]], [along(0, 0.1, -404), 0.14, '#b83a32', null],
+    // (its concrete gutters: where the grass begins, the edge of a road and not of a picture)
+    [along(0, -0.2, -404), 0.4, '#bdb7a8', null], [along(1, 0, -440), 0.4, '#bdb7a8', null]];
 }
 
 /** Course-surface overlays: 8-lane track markings & inner curb on track-finish sections, plus Mt. SAC roads & fences.

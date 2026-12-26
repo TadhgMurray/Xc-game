@@ -1774,27 +1774,33 @@ export class GroundGL {
   }
 
   /**
-   * The paint on the course (mtsacProps.js coursePaint): a road's center lines, curbs and dashes, each a thin flat strip
-   * just over the course. @param {WebGLTexture[]} tex
+   * The paint on a road (mtsacProps.js coursePaint): its center lines, curb and dashes, each a thin flat strip, never under a pixel
+   * wide (the shader's uThin) and over the ground by as much as the road is: by less, it sank into the ground here and there and
+   * was a row of dots. @param {WebGLTexture[]} tex
    */
   *paintMesh(tex) {
-    const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
+    const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of coursePaint(v)) {
       const c = rgb(col);
-      let prev = -1;
-      for (let s = s0; s <= s1; s += 0.5) {
-        const on = !dash || (s - s0) % dash[1] < dash[0];
-        if (!on || s < 0 || s > D) { prev = -1; continue; }
-        const a = v.at(s), o = off(s), k = V.length / 13;
-        for (const [x, y] of [v.side(a, o - w / 2), v.side(a, o + w / 2)]) V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      let prev = -1, s = 0;
+      P.forEach(([x, y], i) => {
+        const [ax, ay] = P[Math.max(0, i - 1)], [bx, by] = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+        if (i) s += Math.hypot(x - ax, y - ay);
+        if (dash && s % dash[1] >= dash[0]) { prev = -1; return; }
+        const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        for (const e of [-1, 1]) {
+          const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
+        }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
-      }
+      });
     }
     if (!I.length) return null;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+    yield;
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under

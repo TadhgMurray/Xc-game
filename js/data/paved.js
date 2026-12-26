@@ -66,10 +66,26 @@ export const PAVED = {
     ] },
   // Queen's Drive, under the hairpin and across to where the map takes it up again
   holyrood: { ground: [{ surf: 'road', over: true, way: [[239.4, -396.8, 7.4], [262, -397.1, 7.4], [300, -397.3, 7.4], [330, -397.1, 7.4]] }] },
-  // the Airstrip, the campus road it is, down to where the trail leaves it, and the lot beside it
-  mtsac: { ground: [
-    { surf: 'paved', over: true, way: [[186, -142, 13], [205, -172, 13], [237.6, -228, 13], [270, -293, 13], [300, -342, 13], [321, -382, 13], [343, -421, 13], [359, -454, 13], [364.5, -466, 13]] },
-    { surf: 'paved', over: true, band: [[[345, -405], [356, -432], [366, -455], [368, -472]], [[393, -365], [398, -400], [393, -425], [377, -466]]] },
+  // the Airstrip, the campus road it is, from the avenue down to where the trail leaves it, curb to curb; the lot that opens off it
+  // at its foot, and on by the road that comes in there behind the trees; and the lot across the lawn. The race's start is far wider than
+  // the road, and is over all of these and the grass between them: what's run on is what is there
+  mtsac: { bare: [[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]], ground: [
+    { surf: 'paved', over: true, band: [
+      [[104, 2], [122, -30], [142, -70], [158, -98], [174, -124], [187, -148], [205, -180], [226, -215], [247, -250], [265, -280], [282, -310], [300, -340], [319, -370], [334, -400], [344, -420], [357, -440], [368, -460], [371, -471], [364, -478]],
+      [[89, -9], [105, -35], [125, -73], [142, -99], [159, -124], [171, -150], [188, -180], [209, -215], [230, -250], [247, -283], [264, -308], [281, -340], [299, -372], [313, -400], [323, -420], [334, -441], [346, -461], [352, -472], [357, -478]]] },
+    { surf: 'paved', over: true, band: [
+      [[340, -409], [353, -404], [358, -392], [356, -384], [372, -372], [393, -360]],
+      [[368, -464], [377, -457], [388, -441], [391, -425], [396, -408], [391, -388]]] },
+    { surf: 'paved', over: true, way: [[384, -369, 8], [400, -357, 8], [414, -347, 8], [430, -339, 8], [446, -331, 8], [459, -324, 8], [468, -315, 8], [472, -304, 8], [473, -280, 8], [474, -245, 8], [475, -209, 8]] },
+    // (the lot across the lawn)
+    { surf: 'paved', over: true, band: [
+      [[251, -303], [259, -320], [269, -340], [280, -360], [290, -379], [297, -391]],
+      [[235, -314], [243, -330], [254, -350], [265, -369], [275, -386], [280, -402]]] },
+    // (the stadium's concrete: the plaza the race comes in over, from square across the trail, and around the track's south end, on
+    // under the track, which is drawn over it)
+    { surf: 'paved', col: '#b3ada0', over: true, band: [
+      [[340, -190], [358, -186], [374, -184], [384, -182], [398, -180], [412, -190], [424, -198], [440, -202], [457, -199], [469, -191], [490, -188]],
+      [[340, -213], [358, -204], [373, -199], [379.5, -208], [398, -203], [411, -207], [422, -211], [440, -212.5], [457, -212], [472, -210], [494, -206]]] },
   ] },
   // the gravel path beside the start field, from the lot to the Greenway, the one across to the lake, and the one the finish is on
   mcalpine: { bare: [[231, 256]], ground: [
