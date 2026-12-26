@@ -66,6 +66,7 @@ import * as RV from './rivals.js';
 import { INDOOR_EVENTS } from '../data/indoor.js';
 export * from './teamRace.js';
 export * from './teamSheets.js';
+import { cleanPast, keepSheets } from './teamPast.js';
 import { cleanSheet, sheetKey, allSheets } from './teamSheets.js';
 
 // --- the save and what is shared -------------------------------------------------------------------
@@ -118,7 +119,8 @@ import { cleanSheet, sheetKey, allSheets } from './teamSheets.js';
  *   ents:Record<number, Entry>, set:Record<number, number>, sheets:Record<string, Sheet>, rec:number,
  *   left?:boolean, team?:TeamDef}} Row one per member, shared
  * @typedef {{code:string, uid:string, owner:string, def:TeamDef, c:Career, row:Row, rows:Record<string, Row>,
- *   at:number, dirty:boolean, name?:string}} TeamRec one of this device's teams (`name` once loaded)
+ *   at:number, dirty:boolean, name?:string, past?:import('./teamPast.js').Season[], seen?:number}} TeamRec one of
+ *   this device's teams (`name` once loaded; `past`: what each season came to; `seen`: the last one whose results you've left)
  * @typedef {{g:number, open:number, due:number, set:string[], waiting:string[]}} Clock
  */
 
@@ -738,7 +740,8 @@ function loadTeam(x) {
     const y = okUid(u) ? cleanRow(r, code) : null;
     if (y) rows[u] = y;
   }
-  return { code, uid: t.uid, owner, def, c, row, rows, at: num(t.at, 0, 1e14, 0), dirty: !!t.dirty, name: def.name };
+  return { code, uid: t.uid, owner, def, c, row, rows, at: num(t.at, 0, 1e14, 0), dirty: !!t.dirty, name: def.name, past: cleanPast(t.past),
+    seen: int(t.seen, 0, 99, stepPos(def, Math.max(0, c.mp.rec)).season - 1) }; // (a save from before this: only the season it's in)
 }
 export function saveTeams(s = cur) {
   if (!s) return false;
@@ -808,6 +811,15 @@ export function noteSet(tm, g, now = Date.now()) {
   tm.row.ents = { ...tm.row.ents, [g]: entryOf(tm.c, g, { afterSet: true, rivals: true }) };
   refreshRow(tm);
 }
+// What the sheets say goes into the seasons kept with the save, before they're dropped.
+/** @param {TeamRec} tm @param {ReturnType<typeof teamState>} st */
+export function keepSeasons(tm, st) {
+  const names = Object.fromEntries(Object.entries(st.rows).map(([u, r]) => [u, r.ath]));
+  tm.past ??= [];
+  if (keepSheets(tm.past, st.def, st.sheets, names) && loadTeams().list.includes(tm)) saveTeams();
+}
+/** @param {TeamRec} tm @param {number} s */
+export function sawSeason(tm, s) { tm.seen = s; if (loadTeams().list.includes(tm)) saveTeams(); }
 /** @param {TeamRec} tm @param {Sheet|null} sheet */
 export function addSheet(tm, sheet) {
   if (!sheet) return;

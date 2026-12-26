@@ -18,6 +18,7 @@ import { runRace } from './raceScreen.js';
 import { onPage, q, flashHtml, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { runOut, runOutAll } from './runOut.js';
+import { seasonRows } from './seasons.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -34,6 +35,8 @@ const { ovr, fullName, shortName } = D;
 const EV = /** @type {Record<string, { short: string } | undefined>} */ (EVENTS);
 const WHY = /** @type {Record<string, string | undefined>} */ (TM.WHY);
 const PART_NAME = /** @type {Record<string, string | undefined>} */ (TM.PART_NAME);
+/** in the order they're run */
+const PARTS = ['xc', 'indoor', 'outdoor'];
 const evShort = (/** @type {number | string | undefined} */ ev) => EV[String(ev)]?.short ?? eventName(String(ev));
 const raceLabel = (/** @type {Race} */ r) => (r.relay !== undefined ? CR.relayName(r.relay) : eventName(r.ev));
 const who = (/** @type {Dynasty} */ d, /** @type {string} */ id) => D.byId(d, id) ?? { first: '?', last: '' };
@@ -191,13 +194,34 @@ export function bestResult({ top, relay }) {
   if (relay && (!top || relay.place < top.place)) return `${esc(CR.relayShort(relay.key))} (${ordinal(relay.place)})`;
   return top ? `${esc(top.name)}, ${esc(evShort(top.ev))} (${ordinal(top.place)})` : '—';
 }
+/** @param {Hist[]} rows */
+const trackMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
+/** @param {Hist[]} rows */
+const xcMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Course', 'class="opt"'], ['Team', 'class="r"'], ['Score', 'class="r nar"'], 'First runner'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="opt">${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}${h.score == null ? '' : `<small class="muted nar-in">${h.score} points</small>`}</td><td class="r nar">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+/** The parts of a season that are over (this season's: the ones before the one being run). @param {Dynasty} d @param {number} s */
+function doneIn(d, s) {
+  const over = d.hist?.some((h) => h.s === s), now = PARTS.indexOf(TM.partOf(d));
+  return PARTS.map((part, i) => ({ part, rows: over || i < now ? d.history.filter((h) => h.s === s && (h.track ? h.part ?? 'outdoor' : 'xc') === part) : [] })).filter((x) => x.rows.length);
+}
+/** Every season's results, to open again. @param {Dynasty} d @param {(h: NonNullable<Dynasty['hist']>[number]) => string} line what a finished one came to */
+export function seasonsPanel(d, line) {
+  const rows = (d.hist ?? []).map((h) => ({ s: h.s, peek: line(h) }));
+  if (!rows.some((r) => r.s === d.season) && doneIn(d, d.season).length) rows.push({ s: d.season, peek: 'So far' });
+  return panel('Seasons', rows.length ? seasonRows(`d${d.seed}`, rows, (s) => seasonHtml(d, s)) : '<p class="muted">First season.</p>');
+}
+/** @param {Dynasty} d @param {number} s */
+export function seasonHtml(d, s) {
+  const h = d.hist?.find((x) => x.s === s);
+  return `${h ? `<p style="margin:0"><span class="tag${h.met ? ' green' : ''}">Goal ${h.met ? 'met' : 'missed'}</span> ${esc(h.goal)}</p>` : ''}
+    ${doneIn(d, s).map(({ part, rows }) => panel(PART_NAME[part] ?? part, part === 'xc' ? xcMeets(rows) : trackMeets(rows)) + honorsHtml(TM.honorsFor(d, s, part))).join('')}`;
+}
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function partEnd(app, d, flash, { offseason, start }) {
   const part = TM.partOf(d); TM.closePart(d); D.saveDynasty(d);
   const rows = d.history.filter((h) => h.s === d.season && h.track && h.part === part);
   const hon = TM.honorsFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
   const prs = rows.reduce((s, h) => s + (h.prs ?? 0), 0), canOut = part === 'indoor';
-  const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
+  const tbl = trackMeets(rows);
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season}</span>`,
     title: canOut ? 'Indoor season over' : 'Track season over',
@@ -226,7 +250,7 @@ const rankLine = ({ rank, srank }, tier) => {
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function xcEnd(app, d, flash, { offseason, start }) {
   const rev = D.seasonReview(d); TM.closePart(d); D.saveDynasty(d);
-  const tbl = tableHtml(['Wk', 'Meet', ['Course', 'class="opt"'], ['Team', 'class="r"'], ['Score', 'class="r"'], 'First runner'], rev.rows.map((/** @type {Hist} */ h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="opt">${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td class="r">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+  const tbl = xcMeets(rev.rows);
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
