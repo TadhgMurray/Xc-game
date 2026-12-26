@@ -8,7 +8,7 @@ import { ChaseView } from './chase.js';
 import { GroundGL, landOf } from './chaseGL.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { lidarOf } from './lidar.js';
-import { keepPlanted } from './planted.js';
+import { keepPlanted, keepPlanting } from './planted.js';
 import { meshOfSteps } from './solids.js';
 import { treeKindsOf } from './backdrop.js';
 
@@ -29,10 +29,16 @@ export function* aheadSteps(course, D, n) {
   v.scn = { aerial: aerialWorld(course, plan) };
   let was = { ...v };
   const news = () => { const o = /** @type {Record<string, any>} */ ({}); for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
-  yield* v.plantSteps();
+  const from = { plan, land: lidarOf(course.id), theme: course.theme, kinds: v.sc.treeKinds, track }, run = v.plantSteps(), r = run.next();
+  if (!r.done) {
+    // (a race that starts meanwhile goes on with it: planted.js)
+    keepPlanting(from, run, () => ({ aTrees: v.aTrees, ...news() }));
+    yield r.value;
+    yield* run;
+  }
   // (handed over as soon as it is planted, and each further part once whole: the race may start at any moment)
   /** @type {Record<string, any>} */ const made = { aTrees: v.aTrees, ...news() };
-  keepPlanted({ plan, land: lidarOf(course.id), theme: course.theme, kinds: v.sc.treeKinds, track }, made);
+  keepPlanted(from, made);
   const gl = Object.create(GroundGL.prototype);
   if (v.gnd) {
     gl.v = v; gl._pix = undefined; gl.land = landOf(v);
