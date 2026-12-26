@@ -1,7 +1,7 @@
 // Small wordings and layouts in a race: a goal in words, a gap behind the winner, and the small map's framing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalText, fmtGap, closeGap } from '../js/util.js';
+import { goalText, fmtGap, closeGap, gapS } from '../js/util.js';
 import { overPhoto } from '../js/render/overview.js';
 
 test('a goal of first is a win, not a top 1', () => {
@@ -11,6 +11,7 @@ test('a goal of first is a win, not a top 1', () => {
 test('a gap under a minute is its seconds alone, and rounds over into minutes', () => {
   assert.deepEqual([0, 5.94, 59.94, 59.96, 65.9].map((t) => fmtGap(t)), ['0.0', '5.9', '59.9', '1:00.0', '1:05.9']);
   assert.deepEqual([0.0004, 0.04, 0.094, 0.097, 2.34].map(closeGap), ['0.01', '0.04', '0.1', '0.1', '2.3']); // yours to the next: never none
+  assert.deepEqual([3.21, 59.94, 59.96, 74.3].map((x) => gapS(x)), ['3.2 s', '59.9 s', '1:00.0', '1:14.3']); assert.equal(gapS(84, 0), '1:24');
   assert.deepEqual([0.31, 59.994, 59.996].map((t) => fmtGap(t, 2)), ['0.31', '59.99', '1:00.00']); // a relay's, in hundredths
 });
 
