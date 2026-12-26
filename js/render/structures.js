@@ -10,6 +10,7 @@ import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { grandstand } from './oaklawn.js';
+import { barn } from './barn.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -36,6 +37,7 @@ export function* structureSteps(v, land) {
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
+  if (course.id === 'hopkinton') barn(S, land);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {
     const lap = v.sc.track.lap, k = `${f.type} ${Math.round(((f.at % lap) + lap) % lap)}`;
