@@ -628,7 +628,7 @@ function distancePoints(d, meet, tm, lines) {
   const [winId, winPts] = table[0];
   const pts = { place: i >= 0 ? i + 1 : null, of: table.length, score: i >= 0 ? table[i][1] : 0,
     top: table.slice(0, 3).map(([id, p]) => ({ name: tm.names[id] ?? id, p })) };
-  const won = winId === d.team.id ? '' : `${tm.names[winId]} won them with ${winPts}.`;
+  const won = winId === d.team.id ? '' : `${tm.names[winId]} ${winPts === table.at(i)?.[1] ? `had ${winPts} too, and won them` : `won them with ${winPts}`}.`;
   const t = `Distance points: ${ordinal(i + 1)} of ${table.length} with ${table.at(i)?.[1]}. ${won}`.trim();
   lines.unshift({ t: i >= 0 ? t : 'No distance points.', k: i === 0 ? 'good' : '' });
   if (i === 0) d.trophies.push({ s: d.season, label: `${meet.name}, distance points`, place: 1 });

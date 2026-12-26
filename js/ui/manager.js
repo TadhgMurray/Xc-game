@@ -138,7 +138,7 @@ function jobs(app, d, grads) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: J.fired ? 'Let go' : 'Job offers', head: verdict, style: 'display:grid;gap:18px', screen: 'mgr-jobs',
-    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation ${d.rep} (${sign}${d.rep - J.was}).</p>
+    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation: ${d.rep}${d.rep === J.was ? '' : ` (${sign}${d.rep - J.was})`}.</p>
       <div class="plan-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${J.offers.map((o, i) => offerCard(d, o, i)).join('')}</div>
       <div class="btn-row">${J.fired ? '' : `<button class="btn go" data-stay="1" ${BIG}>Stay at ${esc(d.team.name)}</button>`}</div>`,
   });
@@ -253,6 +253,7 @@ function setup(app, back) {
 
 // ---------------------------------------------------------------- hub
 /** @type {Record<string, (d: Dynasty, e: Wk, raceWeek: boolean, skipped: boolean) => string>} */
+/** @type {Record<string, (d: Dynasty, e: Wk, raceWeek: boolean, skipped: boolean, flash?: Flash) => string>} */
 const TABS = { week: weekTab, roster: rosterTab, recruit: (d) => MT.recruitTab(d), schedule: schedTab, poll: pollTab, history: historyTab };
 /** @param {Dynasty} d */
 const tabNames = (d) => /** @type {[string, string][]} */ ([['week', 'This week'], ['roster', 'Roster'], ...(d.tier === 'college' ? [['recruit', 'Recruiting']] : []), ['schedule', 'Schedule'], ['poll', 'Rankings'], ['history', 'History']]);
@@ -269,7 +270,7 @@ function hub(app, d, flash) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
     head: `<p class="lead">${head}</p>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
-    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
+    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped, flash)}</div>`,
     foot: weekBar(title, weekNote(d, meet), '', weekButtons(d, raceWeek)),
   });
   wireFolds(document);
@@ -553,14 +554,22 @@ function sevenPanel(d, raceWeek) {
   if (!open) return foldRow('seven', 'Racing seven', readyText(d), panel('', `${list}<div class="btn-row">${best}</div>`));
   return panel('', `<div class="fc-h"><h3>Racing seven</h3>${best}</div><p class="muted" style="margin:0 0 4px">${readyText(d)}. ★ pack leader.</p>${list}`);
 }
-/** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped */
-function weekTab(d, e, raceWeek, skipped) {
+/** The newest note the week's report hasn't just told: the report is on the same page. @param {{ text: string }[]} notes @param {Flash} [flash] */
+export function newNote(notes, flash) {
+  const told = (flash?.lines ?? []).map((l) => l.t);
+  return notes.find(({ text }) => {
+    const who = / (?:is hurt|has a sore) /.exec(text), short = who ? text.slice(0, who.index).replace(/^(.).*? /, '$1. ') : '';
+    return !told.some((t) => t === text || (who && (t.startsWith(text.slice(0, who.index + 6)) || (t.startsWith('Sore: ') && t.includes(short)))));
+  })?.text ?? '';
+}
+/** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped @param {Flash} [flash] */
+function weekTab(d, e, raceWeek, skipped, flash) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
   const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8), track = TM.inTrack(d), open = wide() || (raceWeek && !track);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
   const r = D.weekRisk(d);
   const risk = r >= 0.06 ? `<span class="warn">${riskLine(d)}</span> ` : '', seven = sevenPanel(d, raceWeek), list = track ? MT.listPanel(d) : '';
-  const rows = `<div class="frows">${open ? '' : seven}${teamWorkoutPanel(d)}${list ? foldRow('tlist', d.part === 'indoor' ? 'NCAA Indoor list' : 'First Round list', 'Who would go now', list) : ''}${notes.length ? foldRow('notes', 'Notebook', esc(notes[0].text), logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))) : ''}</div>`;
+  const rows = `<div class="frows">${open ? '' : seven}${teamWorkoutPanel(d)}${list ? foldRow('tlist', d.part === 'indoor' ? 'NCAA Indoor list' : 'First Round list', 'Who would go now', list) : ''}${notes.length ? foldRow('notes', 'Notebook', esc(newNote(notes, flash)), logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))) : ''}</div>`;
   const right = `${track ? MT.entriesPanel(d) : ''}${open ? seven : ''}`;
   return `<div class="hub"><div style="display:grid;gap:22px;align-content:start"><div class="week-card">${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>

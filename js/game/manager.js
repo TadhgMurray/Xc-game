@@ -587,7 +587,7 @@ export function advanceWeek(d) {
     weeks[g] ??= wk;
     if (r.injured) {
       rep.injuries.push(a);
-      note(d, `${fullName(a)} is injured (${sore ?? rng.pick(SORE_SITES)}), out ${r.injured} wk.`, 'bad');
+      note(d, `${fullName(a)} is hurt (${sore ?? rng.pick(SORE_SITES)}), out ${r.injured} ${r.injured === 1 ? 'week' : 'weeks'}.`, 'bad');
     }
     if (was && !a.injury) rep.returns.push(a);
     if (ovr(a.a) > before) rep.risers.push(a);

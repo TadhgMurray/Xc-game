@@ -184,3 +184,13 @@ test('two at one screen: the results name each, and call neither "you"', async (
   assert.equal(say(true, 'The jumps cost you 4.0 s.'), 'The jumps cost J. Reyes 4.0 s.');
   assert.equal(say(false, 'You ran 13:31.0 for 2nd.'), 'You ran 13:31.0 for 2nd.');
 });
+
+test("coach: the notebook's row doesn't repeat what the week's report just said", async () => {
+  const { newNote } = await import('../js/ui/manager.js');
+  const notes = [{ text: 'Enzo Gordon has a sore shin.' }, { text: 'Jason Yap is hurt (shin), out 1 week.' }, { text: 'The team did its long run together.' }];
+  const rep = (...t) => ({ title: 'Week done', lines: t.map((x) => ({ t: x, k: 'bad' })) });
+  assert.equal(newNote(notes, undefined), notes[0].text);
+  assert.equal(newNote(notes, rep('Enzo Gordon has a sore shin.')), notes[1].text);
+  assert.equal(newNote(notes, rep('Sore: E. Gordon (shin), W. Wilder (hip).', 'Jason Yap is hurt, out 1 week.')), notes[2].text);
+  assert.equal(newNote(notes.slice(0, 1), rep('Enzo Gordon has a sore shin.')), '');
+});
