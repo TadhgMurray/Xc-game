@@ -21,6 +21,8 @@
 //   GET  /api/profile                      { profile }      (null before the first save)
 //   PUT  /api/profile  { profile }         { ok }
 //   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... }, nos: { u1: 1000, ... } }
+//   POST /api/here     { room, pid, key? } { no }           this player of this online room is me
+//   GET  /api/here?room=<room>&pids=p1,p2  { nos: { p1: 1000 } }   the numbers of those who have said so
 //   POST /api/leagues  { name }            { code }
 //   POST /api/leagues/<code>/join          { ok }
 //   GET  /api/leagues/<code>               { code, name, owner, members, entries, results }
@@ -36,7 +38,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { marksApi } from './marks.mjs';
-import { accountId, deviceId, playerNumbers } from './numbers.mjs';
+import { accountId, deviceId, playerNumbers, whosHere } from './numbers.mjs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -79,6 +81,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   const users = read(file('users.json'), { byName: {}, users: {} });
   const tokens = read(file('tokens.json'), {});
   const numbers = playerNumbers(dir, Object.entries(users.users).map(([uid, u]) => ({ uid, created: u.created ?? 0 })));
+  const here = whosHere(numbers, now);
   const noOf = (uid) => numbers.of(accountId(uid));
   const saveUsers = () => write(file('users.json'), users);
   const saveTokens = () => write(file('tokens.json'), tokens);
@@ -158,6 +161,12 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     }
     const me = who(req);
     if (p.startsWith('/api/marks')) return marks.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
+    if (p === '/api/here' && M === 'GET') return [200, { nos: here.who(String(url.searchParams.get('room')), String(url.searchParams.get('pids') || '').split(',').slice(0, 64)) }];
+    if (p === '/api/here' && M === 'POST') {
+      if (limited('he:' + ip, 60)) return [429, { error: 'Try again later.' }];
+      respCache.clear();
+      return [200, { no: here.sit(body.room, body.pid, me ? accountId(me.uid) : deviceId(body.key)) }];
+    }
     if (!me) return [401, { error: 'Sign in first.' }];
     if (p === '/api/signout' && M === 'POST') { delete tokens[me.key]; saveTokens(); return [200, { ok: true }]; }
     if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user, no: noOf(me.uid) }];

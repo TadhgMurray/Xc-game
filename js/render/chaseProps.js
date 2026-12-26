@@ -4,7 +4,7 @@
 // through the view's camera.
 
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
-import { drawRope, drawStake } from './kept.js';
+import { drawRope, drawStake, placed } from './kept.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
 import { coachMark } from './coachFigure.js';
@@ -27,7 +27,6 @@ import { millFrame } from './structures.js';
 const TAU = Math.PI * 2;
 export const ROPE = '#f1eee6';
 const ROPE_INT = hexInt(ROPE);
-const STAKE = 6;
 const FONT = '"Barlow Condensed", sans-serif';
 export const EX = 1.8; // the behind view's vertical exaggeration
 
@@ -481,7 +480,7 @@ function spectator(v, ctx, p, who) {
  * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
  */
 export function stake(v, ctx, it, fog) {
-  const p = v.pt(spot(v, it.s), it.side * v.hw(it.s));
+  const A = placed(v, it), p = v.proj(A[3], A[4], A[5]);
   if (!p || p.k < 1.5) return;
   const w = clamp(0.028 * p.k, 1, 5), d = p.d;
   ctx.fillStyle = fog('#ece8de', d);
@@ -500,11 +499,6 @@ export function stake(v, ctx, it, fog) {
 }
 /** a rope's points on the picture, x and y of each of its five @type {number[]} */
 const ROPE_AT = [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5];
-/** where the ropes of the last few hundred meters stand: which each is (s, side), and its five points (x, y, z), a fixed
- * room for 512 of them a view (they stand still: worked out again every frame, they were the most of a frame's garbage)
- * @typedef {{ G: any, T: any, K: Float64Array, P: Float64Array }} Ropes @type {WeakMap<object, Ropes>} */
-const ROPES = new WeakMap();
-/** where in its list ropeWorld's last answer starts */ let ROPE_O = 0;
 /** the color of the flag on the stake at meter s ('': it has none) @param {number} s */
 const flagOf = (s) => (H1(s, 61) >= 0.35 ? '' : ['#e2231a', '#f5c400', '#1f5fbf', '#f4f4f0', '#e2231a'][Math.floor(H1(s, 62) * 5)]);
 /** @param {number} s */ const flagInt = (s) => { const c = flagOf(s); return c ? hexInt(c) : -1; };
@@ -515,37 +509,18 @@ const flagOf = (s) => (H1(s, 61) >= 0.35 ? '' : ['#e2231a', '#f5c400', '#1f5fbf'
  */
 export function edgeQuick(g, v, it, dd, fog, M) {
   if (it.k === 'stake') return drawStake(g, v, it, dd, fog, M, flagInt);
-  const R = ropeWorld(v, it.s, it.side);
-  return drawRope(g, v, R, ROPE_O, ROPE_INT, dd, fog, M);
-}
-/** the points of the rope from s on, on one side, in the list given back from ROPE_O
- * @param {View} v @param {number} s0 @param {number} side */
-function ropeWorld(v, s0, side) {
-  let R = ROPES.get(v);
-  if (!R || R.G !== v.gnd || R.T !== v.terrain) ROPES.set(v, (R = { G: v.gnd, T: v.terrain, K: new Float64Array(1024).fill(NaN), P: new Float64Array(512 * 15) }));
-  const i = (((s0 >> 1) & 255) << 1) | (side > 0 ? 1 : 0), { K, P } = R;
-  ROPE_O = i * 15;
-  if (K[i * 2] === s0 && K[i * 2 + 1] === side) return P;
-  K[i * 2] = s0; K[i * 2 + 1] = side;
-  for (let j = 0, o = i * 15; j < 5; j++, o += 3) {
-    const s = s0 + j * 0.5, u = (((s % STAKE) + STAKE) % STAKE) / STAKE, off = side * v.hw(s);
-    v.sideTo(v.at(s), off);
-    P[o] = SIDE[0]; P[o + 1] = SIDE[1];
-    // (on the ground at the course's edge, as the stakes are)
-    P[o + 2] = v.z(s) + v.bank(s, off) + 0.86 - 0.09 * Math.sin(Math.PI * u);
-  }
-  return P;
+  return drawRope(g, v, it, ROPE_INT, dd, fog, M);
 }
 /**
- * Two meters of rope along an edge, sagging between the stakes.
- * @param {View} v @param {Ctx} ctx @param {{ s: number, side: number }} it @param {Fog} fog
+ * A length of rope, sagging between the stakes (ropes.js: five points of it).
+ * @param {View} v @param {Ctx} ctx @param {{ P: ArrayLike<number>, o: number, st: number }} it @param {Fog} fog
  */
 export function rope(v, ctx, it, fog) {
   /** @type {number[]} */
   let pts = ROPE_AT; // (kept from rope to rope: a list grown a point at a time, a rope, was much of a frame's garbage)
   let k0 = 0, d0 = 0, n = 0;
-  const R = ropeWorld(v, it.s, it.side), o = ROPE_O;
-  for (let i = o; i < o + 15; i += 3) {
+  const { P: R, o, st } = it;
+  for (let i = o; i < o + 5 * st; i += st) {
     if (!v.projTo(R[i], R[i + 1], R[i + 2])) continue;
     if (!n) { k0 = PROJ[3]; d0 = PROJ[2]; }
     pts[n++] = PROJ[0]; pts[n++] = PROJ[1];
@@ -598,7 +573,7 @@ export function kmPost(v, ctx, s, n) {
 }
 
 /** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
-const kmAt = (v, s) => { const p = v.pt(spot(v, s), -(v.hw(s) + 0.6)); return !p || p.k < 2 || p.d < 3 ? null : p; };
+const kmAt = (v, s) => { const [sd, off] = v.kmPlace(s), p = v.pt(spot(v, s), sd * (v.hw(s) + off)); return !p || p.k < 2 || p.d < 3 ? null : p; };
 /**
  * All a distance board at s draws on the picture is in this box (css pixels, with room to spare: its legs, board,
  * edge and number, whose type may stand out past a small board), or an empty one off the picture if it draws nothing.
