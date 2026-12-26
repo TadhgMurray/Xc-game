@@ -88,8 +88,8 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
   if (then) console.log(`${then} at ${await at()} s`);
   if (then === 'leave') { await last.close(); pages.pop(); }
   if (then === 'host') {
-    const t = Date.now(); await pages[0].close(); pages.shift();
-    console.log('told after', await Promise.all(pages.map(async (p) => { await p.waitForFunction(() => /The host has left/.test(document.body.innerText), null, { timeout: 30000 }); return Date.now() - t; })), 'ms:', (await last.innerText('.overlay')).split('\n').slice(0, 2)); process.exit(0);
+    await pages[0].close({ runBeforeUnload: true }); pages.shift(); // (as a person closes it: the page is told)
+    await last.waitForFunction(() => /has left/.test(document.querySelector('.toast')?.textContent ?? ''), null, { timeout: 9000 }).then(async () => { console.log('told:', await last.textContent('.toast')); }, () => { console.log('nothing told'); });
   }
   if (then === 'hide') { await last.evaluate(() => globalThis.__hide(true)); await pages[0].waitForTimeout(6000); await last.evaluate(() => globalThis.__hide(false)); console.log(`back at ${await at()} s`); }
   if (then === 'late') {

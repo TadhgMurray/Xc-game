@@ -91,7 +91,7 @@ test('the host leaving the lobby hands it to the next player, with the settings,
   assert.equal(H2.chat.at(-1).t, 'see you at the line');
   // the others hear the new host and follow it
   assert.equal(e2[0][0], 'handoff'); assert.equal(e2[0][1].name, 'Hana host1');
-  assert.deepEqual(e2.at(-1), ['newHost', 'g1']);
+  assert.deepEqual(e2.at(-1), ['newHost', 'g1', 'host1']);
   assert.equal(g2.hostPid, 'g1'); assert.equal(g3.hostPid, 'g1');
   assert.ok(!e2.some((e) => e[0] === 'hostGone'));
   // and the new lobby works: start a race, a guest's controls reach the new host
