@@ -105,8 +105,14 @@ function teamName(view, kb, teamKey, fr) {
  * once (made again every frame, with all that goes to make a sprite there already was, they were a sixth of a race's garbage).
  * @typedef {{ o: BackOpts, look: DrawnRunner['ath']['look'], kit: ReturnType<typeof kitFor>, flags: number, baton: string, names: Map<number, string>,
  *   teamKey: string, primary: string, secondary: string, keyAt: (at: number, kk: number, tn: number) => string,
- *   specAt: (at: number, kk: number, tn: number) => Spec }} Behind
+ *   specAt: (at: number, kk: number, tn: number) => Spec, now: Now }} Behind
  */
+/** the very sprite a runner was last drawn with, whose people it is of, its size, frame of the stride and turn, the frame it was looked up in,
+ * and where it is kept for their team (a, b: teamAt, as emptied gen times). Over half of a pack are drawn with the one they had the frame before
+ * @typedef {{ spr: Sprite | null, pp: PixelPeople | null, k: number, fr: number, turn: number, no: number, a: TeamAt | null, b: TeamAt | null, gen: number }} Now */
+/** a team's last sprite of a size, in a box of its own (so it is written over without being looked up) @typedef {{ s: Sprite }} TeamAt */
+/** looked up again after this many frames all the same, so it stays among those used last (get) */
+const LOOK_AGAIN = 8;
 /** @type {WeakMap<DrawnRunner, Behind>} */
 const behinds = new WeakMap();
 /** @param {DrawnRunner} r @param {BackOpts} o @returns {Behind} */
@@ -114,7 +120,7 @@ function behindOf(r, o) {
   const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.gloves ? 2 : 0) + (o.bib ? 1 : 0), baton = o.baton ?? '';
   let w = behinds.get(r);
   if (!w) behinds.set(r, (w = newBehind(r, o, kit)));
-  if (w.flags !== flags || w.baton !== baton) { w.flags = flags; w.baton = baton; w.names.clear(); }
+  if (w.flags !== flags || w.baton !== baton) { w.flags = flags; w.baton = baton; w.names.clear(); w.now.spr = null; }
   if (w.primary !== kit.primary || w.secondary !== kit.secondary) {
     w.primary = kit.primary; w.secondary = kit.secondary; w.teamKey = `${kit.primary}|${kit.secondary}`;
   }
@@ -138,7 +144,7 @@ function newBehind(r, o, kit) {
       return key;
     },
     specAt: (at, kk, tn) => ({ kind: 'b', k: kk, at, look: w.look, kit: w.kit,
-      o: { ...w.o, turn: tn, head: 1.1, px: 1 / kk, headband: headband(r) } }) };
+      o: { ...w.o, turn: tn, head: 1.1, px: 1 / kk, headband: headband(r) } }), now: { spr: null, pp: null, k: 0, fr: 0, turn: 0, no: 0, a: null, b: null, gen: 0 } };
   return w;
 }
 /** for a sprite known to be there: never called @returns {never} */
@@ -204,8 +210,10 @@ export class PixelPeople {
     /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
      * fans are made */
     this.fanAt = new Map();
-    /** @type {Map<string, Sprite>} same-team cached pixel sprites per view/uniform/frame: stand in for unseen runners while worker bakes their exact sprite (no cartoon flash, no 200-runner freeze) */
+    /** @type {Map<string, TeamAt>} same-team cached pixel sprites per view/uniform/frame: stand in for unseen runners while worker bakes their exact sprite (no cartoon flash, no 200-runner freeze) */
     this.teamAt = new Map();
+    /** how often teamAt has been emptied, and where shows() last put a sprite in it */ this.teamGen = 0;
+    /** @type {TeamAt | null} */ this.teamA = null; /** @type {TeamAt | null} */ this.teamB = null;
     this.ff = 0; // fans made this frame with nothing to stand in
     /** @type {(HTMLCanvasElement | undefined)[]} */
     this.ovs = [];
@@ -442,7 +450,7 @@ export class PixelPeople {
     const kb = this.teamBand(k);
     let teamStand = null;
     if (!anyCached && !mine && teamKey) for (const d of TEAM_BANDS) {
-      const o = this.teamAt.get(teamName(view, kb + d, teamKey, fr)) ?? this.teamAt.get(teamName(view, kb + d, teamKey, -1)) ?? null;
+      const o = (this.teamAt.get(teamName(view, kb + d, teamKey, fr)) ?? this.teamAt.get(teamName(view, kb + d, teamKey, -1)))?.s ?? null;
       if (sizeOk(o)) { teamStand = o; break; }
     }
     const hasStand = anyCached ?? mine ?? teamStand;
@@ -469,9 +477,31 @@ export class PixelPeople {
     last[SLOTS[view][fr]] = s; last[view === 's' ? 's*' : 'b*'] = s;
     if (teamKey) {
       const kb = this.teamBand(k);
-      if (this.teamAt.size > 512) this.teamAt.clear();
-      this.teamAt.set(teamName(view, kb, teamKey, fr), s); this.teamAt.set(teamName(view, kb, teamKey, -1), s);
+      if (this.teamAt.size > 512) { this.teamAt.clear(); this.teamGen++; }
+      this.teamA = this.teamIs(teamName(view, kb, teamKey, fr), s); this.teamB = this.teamIs(teamName(view, kb, teamKey, -1), s);
     }
+    return s;
+  }
+  /** a team's last sprite under a name, now s @param {string} name @param {Sprite} s @returns {TeamAt} */
+  teamIs(name, s) {
+    let t = this.teamAt.get(name);
+    if (t) t.s = s; else this.teamAt.set(name, (t = { s }));
+    return t;
+  }
+  /** a runner's sprite from behind if it is there already, not looked up where it is the one of the frame before; else null
+   * @param {DrawnRunner} r @param {Behind} w @param {number} fr @param {number} k @param {number} turn
+   * @returns {Sprite | null} */
+  // eslint-disable-next-line max-params -- a runner a frame: no object made to carry them
+  same(r, w, fr, k, turn) {
+    const N = w.now;
+    if (N.spr && N.fr === fr && N.k === k && N.turn === turn && N.pp === this && this.frameNo - N.no < LOOK_AGAIN && N.gen === this.teamGen && this.teamAt.size <= 512) {
+      if (N.a && N.b) { N.a.s = N.spr; N.b.s = N.spr; } // (their team's last, as if looked up)
+      return N.spr;
+    }
+    const key = w.keyAt(fr, k, turn);
+    if (!this.cache.has(key)) return (N.spr = null);
+    const s = this.shows(r, 'b', fr, k, w.teamKey, /** @type {Sprite} */ (this.get(key, NONE, true)));
+    N.spr = s; N.pp = this; N.k = k; N.fr = fr; N.turn = turn; N.no = this.frameNo; N.a = this.teamA; N.b = this.teamB; N.gen = this.teamGen;
     return s;
   }
   /**
@@ -493,7 +523,13 @@ export class PixelPeople {
     // (onto a canvas: its pixels needed on one now)
     const img = /** @type {CanvasImageSource} */ (/** @type {any} */ (ctx).isRec ? spr.cv : canvasOf(spr));
     const L = this.layer, w = (spr.pw * sc) / a, h = (spr.ph * sc) / a;
-    if (!L) { ctx.drawImage(img, X / a, Y / a, w, h); return; }
+    if (!L) {
+      // (upright, as all but a runner falling or on a bank are: straight into the 3D picture's list)
+      const g = /** @type {any} */ (ctx), m = g.isRec ? g.m : null, x0 = X / a, y0 = Y / a;
+      if (m && !m[1] && !m[2]) g.g.figure(img, m[0] * x0 + m[4], m[3] * y0 + m[5], m[0] * (x0 + w) + m[4], m[3] * (y0 + h) + m[5], g.globalAlpha, g.d);
+      else ctx.drawImage(img, x0, y0, w, h);
+      return;
+    }
     const ga = ctx.globalAlpha, m = ctx.getTransform();
     // the fine grid needs the sprite square to the art grid at its own size
     const square = sc === 1 && !m.b && !m.c && Math.abs(m.a - a) < 1e-6 && Math.abs(m.d - a) < 1e-6
@@ -823,10 +859,9 @@ export class PixelPeople {
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = pband(big ? this.art.height * 0.78 : kTrue / f) * f;
     const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, turn = o.turn ?? 0;
-    const key = odd ? '' : w.keyAt(fr, k, turn);
+    if (odd) w.now.spr = null;
     // (there already, as most are: nothing made to make it with)
-    const spr = !odd && this.cache.has(key) ? this.shows(r, 'b', fr, k, w.teamKey, /** @type {Sprite} */ (this.get(key, NONE, true)))
-      : this.backNew(r, w, [fr, k, turn], key, big);
+    const spr = (odd ? null : this.same(r, w, fr, k, turn)) ?? this.backNew(r, w, [fr, k, turn], odd ? '' : w.keyAt(fr, k, turn), big);
     if (spr) this.put(ctx, spr, x, y, kTrue);
     if (odd) return !!spr;
     if (!big) {
