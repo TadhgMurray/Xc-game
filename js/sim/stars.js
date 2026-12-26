@@ -26,11 +26,13 @@ const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 /** @param {string} first @param {string} last */
 export const starId = (first, last) => 's-' + slug(first + ' ' + last);
 
-// A US runner races for one of the pro clubs, the same one every time.
-/** @param {string} first @param {string} last */
-export const starClub = (first, last) => {
-  const clubs = /** @type {[string, string][]} */ (PRO_CLUBS);
-  return 'p' + clubs[hashStr(starId(first, last)) % clubs.length][1];
+// A US runner in a race for clubs runs unattached (the clubs are real ones, and nothing here says who runs for which): they
+// take a place in the field that a club would have had, and only some of the clubs' places, the same ones every time.
+const GROUPS = 8;
+/** @param {string} first @param {string} last @param {string} teamId */
+const inPlaceOf = (first, last, teamId) => {
+  const k = PRO_CLUBS.findIndex((t) => 'p' + t[1] === teamId);
+  return k >= 0 && hashStr(starId(first, last)) % GROUPS === k % GROUPS;
 };
 
 /** @type {[number, StarKind[]][]} the kinds that race up to each distance */
@@ -48,12 +50,12 @@ export function starFits(kind, ev) {
 }
 
 /**
- * The stars who could run for this team: a national team (id 'n' + nation) or a US club.
+ * The stars who could run for this team: a national team (id 'n' + nation), or for a US runner, unattached, a club's place.
  * @param {{ id: string }} team @param {string} sex @param {number|null} ev
  */
 export function starsFor(team, sex, ev = null) {
   return STARS.filter(([f, l, nation, s, , kind]) => s === sex && starFits(kind, ev)
-    && (team.id === 'n' + nation || (nation === 'USA' && team.id === starClub(f, l))));
+    && (team.id === 'n' + nation || (nation === 'USA' && inPlaceOf(f, l, team.id))));
 }
 
 /** @param {Star} star @returns {Athlete & { past?: number }} */

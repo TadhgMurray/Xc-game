@@ -11,10 +11,9 @@ import { Race } from '../sim/race.js';
 import { CutRace, LEAST, roomFor } from '../sim/guillotine.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
-import { gameChecks } from '../net/session.js';
+import { gameChecks } from '../net/checks.js';
 import { STRENGTHS, LEVELS, NATIONS, cutsOn, fieldsFor, trackN, trackField } from './quick.js';
-import { gamepads } from './multi.js';
-import { splitFits } from './splitScreen.js';
+import { gamepads, splitFits } from './screenFit.js';
 import { loadProfiles, activeProfile, profileByName, publicId } from '../game/profiles.js';
 import { kitButtons, segButtons, or } from './pageKit.js';
 

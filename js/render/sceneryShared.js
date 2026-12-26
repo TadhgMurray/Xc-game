@@ -72,7 +72,10 @@ export function courseClearGrid(X, Y, hw, lap, radius = 2) {
   /** @type {Map<number, number[]>} */ const grid = new Map();
   /** @param {number} a @param {number} b */
   const key = (a, b) => a * 100003 + b;
+  // half the course's width at each point kept: the most over the meters it stands for (a start is wider all at once)
+  const wide = new Float64Array(Math.ceil(lap / 4));
   for (let p = 0; p < lap; p += 4) {
+    for (let q = Math.max(0, p - 3); q < Math.min(lap, p + 4); q++) wide[p >> 2] = Math.max(wide[p >> 2], hw[q]);
     const k = key(Math.floor(X[p] / cell), Math.floor(Y[p] / cell));
     let bucket = grid.get(k);
     if (!bucket) { bucket = []; grid.set(k, bucket); }
@@ -91,7 +94,7 @@ export function courseClearGrid(X, Y, hw, lap, radius = 2) {
   return (x, y, margin) => {
     const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
     for (const p of about.get(key(cx, cy)) ?? gather(cx, cy)) {
-      const dx = X[p] - x, dy = Y[p] - y, r = hw[p] + margin;
+      const dx = X[p] - x, dy = Y[p] - y, r = wide[p >> 2] + margin;
       if (Math.abs(dx) < r && Math.abs(dy) < r && Math.hypot(dx, dy) < r) return false;
     }
     return true;
