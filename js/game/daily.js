@@ -69,18 +69,18 @@ export function dailyOn(day) {
 // --- your tries ------------------------------------------------------------------------------
 const KEY = 'harrier.daily', KEEP = 40;
 /** A day's counted try: the day, your place (0: not finished), of how many, the time in hundredths. @typedef {[number, number, number, number]} Try */
-/** run: days in a row, up to the newest try @typedef {{ days: Try[], run: number, best: number }} Tries */
+/** run: days in a row finished, up to the newest try (0 if that one wasn't) @typedef {{ days: Try[], run: number, best: number }} Tries */
 /** @param {any} x @returns {x is Try} */
 const good = (x) => Array.isArray(x) && x.length === 4 && x.every((n) => Number.isInteger(n) && n >= 0);
 /** the days tried by whoever is playing, newest first (anything damaged is passed over) @returns {Tries} */
 export function tries() {
   const t = /** @type {any} */ (store.get(KEY))?.by?.[activeProfile().id], days = Array.isArray(t?.days) ? t.days.filter(good) : [];
-  const run = days.length ? Math.max(1, Math.round(Number(t.run)) || 1) : 0;
+  const n = Math.round(Number(t?.run ?? 1)), run = days.length ? Math.max(0, Number.isFinite(n) ? n : 1) : 0;
   return { days, run, best: Math.max(run, Math.round(Number(t?.best)) || 0) };
 }
 /** a day's counted try, or null @param {number} day */
 export const tryOn = (day) => tries().days.find((x) => x[0] === day) ?? null;
-/** days in a row, still going today @param {number} today */
+/** days in a row, still going today: only a race finished is a day @param {number} today */
 export function streak(today) { const { days, run } = tries(); return days.length && days[0][0] >= today - 1 ? run : 0; }
 /**
  * Count a try, the day's first only. @param {number} day @param {{ place: number, of: number, time: number | null }} r
@@ -90,7 +90,7 @@ export function countTry(day, { place, of, time }) {
   const s = /** @type {any} */ (store.get(KEY)), t = tries();
   if (t.days.some((x) => x[0] === day)) return false;
   const newest = t.days[0]?.[0] ?? -1;
-  if (day > newest) t.run = newest === day - 1 ? t.run + 1 : 1;
+  if (day > newest) t.run = time == null ? 0 : (newest === day - 1 ? t.run : 0) + 1;
   t.best = Math.max(t.best, t.run);
   t.days = [/** @type {Try} */ ([day, time == null ? 0 : place, of, Math.round((time ?? 0) * 100)]), ...t.days].sort((a, b) => b[0] - a[0]).slice(0, KEEP);
   store.set(KEY, { v: 1, by: { ...s?.by, [activeProfile().id]: t } });

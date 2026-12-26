@@ -532,6 +532,16 @@ export function rehabWeek(a, { tier, miles }) {
   return R.heal;
 }
 
+/** Shin splints have healed; the rest has. @param {string} type */
+export const has = (type) => (type === 'shin' ? 'have' : 'has');
+/** Weeks until you're back, at the pace of the rehab plan you picked (`plan`, to ask about another). @param {{ injury?: number, body?: Partial<Body> }} a @param {string} [plan] */
+export function weeksOut(a, plan) {
+  const inj = a.body?.inj;
+  if (!inj) return a.injury ?? 0;
+  const R = REHAB[plan ?? (inj.chosen ? inj.plan : 'rest')] ?? REHAB.rest;
+  return Math.max(1, Math.ceil(inj.left / R.heal - 1e-6));
+}
+
 /** Mid-sentence: "shin splints", but "Achilles tendinopathy" and "ITB syndrome". @param {string} type */
 export function injuryName(type) {
   const L = injuryOf(type).label;
