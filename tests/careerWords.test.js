@@ -78,26 +78,6 @@ test('the track summary leaves out cross country\'s titles from a meet of the sa
   assert.equal(seasonLine(c, 'xc'), 'State champion.');
 });
 
-test('the last indoor meet isn\'t the last track meet, and a meet named for its course says it once', async () => {
-  const { lastRace } = await import('../js/game/pastRunners.js'), { nextMeetLine } = await import('../js/ui/careerPanels.js');
-  const c = /** @type {any} */ ({ tier: 'pro', season: 9, last: 9, ath: { age: 30 }, part: 'track', track: { season: 'indoor' } }), meet = { key: 'iusa' };
-  assert.equal(lastRace(c, meet, false), 'Your last indoor meet');
-  c.track.season = 'outdoor'; assert.equal(lastRace(c, meet, false), 'Your last track meet');
-  const to = (/** @type {string} */ name, /** @type {string} */ course) => nextMeetLine(/** @type {any} */ ({ wi: 0, qual: {}, sched: [{ week: 1, type: 'train' }, { week: 2, type: 'meet', meet: { name, course } }] }));
-  assert.equal(to('Cinque Mulini', 'cinque'), 'Next meet: Cinque Mulini, week 2.');
-  assert.match(to('National trials', 'franklin'), /^Next meet: National trials at Franklin Park, week 2\.$/);
-});
-
-test('names in a sentence are a sentence', async () => {
-  const { list } = await import('../js/util.js');
-  assert.deepEqual([['A'], ['A', 'B'], ['A', 'B', 'C']].map(list), ['A', 'A and B', 'A, B and C']);
-});
-
-test('a college race is "College Women" on its own page: NAIA and junior college races aren\'t NCAA ones', async () => {
-  const { DIVISIONS, raceDiv } = await import('../js/data/courses.js');
-  assert.deepEqual(['colW', 'colM', 'hsG', 'proM'].map((k) => raceDiv(DIVISIONS[k])), ['College Women', 'College Men', 'HS Girls', 'Senior Men']);
-});
-
 test("the diary keeps what changed at your school, and not the off-season page's lines over again", async () => {
   const K = await import('../js/game/career.js');
   const c = K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 4 });
@@ -191,10 +171,24 @@ test("a record that beats the holder's own says so, and the season page and the 
   assert.match(read('ui/recruiting.js'), /visitsLeft > 0\) return 'Make your visits/);
 });
 
-test('a ranking from after track says so, and one from an older save is as it was', async () => {
-  const { ranked } = await import('../js/ui/manager.js');
-  const h = { s: 2, rank: 10, goal: 'Top 10', met: true, rows: [] };
-  assert.deepEqual([{ ...h, trk: true }, h, { ...h, rank: 0, trk: true }].map(ranked), ['ranked 10th after track', 'ranked 10th', 'unranked after track']);
+test('the last indoor meet isn\'t the last track meet, and a meet named for its course says it once', async () => {
+  const { lastRace } = await import('../js/game/pastRunners.js'), { nextMeetLine } = await import('../js/ui/careerPanels.js');
+  const c = /** @type {any} */ ({ tier: 'pro', season: 9, last: 9, ath: { age: 30 }, part: 'track', track: { season: 'indoor' } }), meet = { key: 'iusa' };
+  assert.equal(lastRace(c, meet, false), 'Your last indoor meet');
+  c.track.season = 'outdoor'; assert.equal(lastRace(c, meet, false), 'Your last track meet');
+  const to = (/** @type {string} */ name, /** @type {string} */ course) => nextMeetLine(/** @type {any} */ ({ wi: 0, qual: {}, sched: [{ week: 1, type: 'train' }, { week: 2, type: 'meet', meet: { name, course } }] }));
+  assert.equal(to('Cinque Mulini', 'cinque'), 'Next meet: Cinque Mulini, week 2.');
+  assert.match(to('National trials', 'franklin'), /^Next meet: National trials at Franklin Park, week 2\.$/);
+});
+
+test('names in a sentence are a sentence', async () => {
+  const { list } = await import('../js/util.js');
+  assert.deepEqual([['A'], ['A', 'B'], ['A', 'B', 'C']].map(list), ['A', 'A and B', 'A, B and C']);
+});
+
+test('a college race is "College Women" on its own page: NAIA and junior college races aren\'t NCAA ones', async () => {
+  const { DIVISIONS, raceDiv } = await import('../js/data/courses.js');
+  assert.deepEqual(['colW', 'colM', 'hsG', 'proM'].map((k) => raceDiv(DIVISIONS[k])), ['College Women', 'College Men', 'HS Girls', 'Senior Men']);
 });
 
 test('a ranking from after track says so, and one from an older save is as it was', async () => {
