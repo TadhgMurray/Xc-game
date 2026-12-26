@@ -276,8 +276,8 @@ export function quickState(s, preset) {
   let kind = preset.track ? 'track' : (s.kind ?? 'xc');
   if (preset.course) kind = 'xc';
   return {
-    kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev ?? {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div ?? 'hsB',
-    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
+    kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev && typeof s.ev === 'object' ? s.ev : {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div && Object.hasOwn(DIVS, s.div) ? s.div : 'hsB', // (a damaged save kept the page from opening)
+    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: LEVELS.some((l) => l.k === s.level) ? /** @type {QuickState['level']} */ (s.level) : 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
