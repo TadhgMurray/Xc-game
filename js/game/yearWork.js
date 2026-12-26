@@ -10,7 +10,7 @@ import { proChoices } from './schedule.js';
 /** @typedef {{ label: string, d: Partial<Attrs>, sub: string }} WorkDef */
 export const FROM_AGE = 26, HOLD_AGE = 30;
 /** how much of a year's lost endurance holding on saves, of about 1.1: set so 200 careers that always chose it came out level, and again when Kick came to count for more */
-export const HOLD = 0.36;
+export const HOLD = 0.38;
 /** @type {Record<Work, WorkDef>} */
 export const WORK = {
   lap: { label: 'The last lap', d: { kck: 3, spd: 3, hil: -1.9 }, sub: 'Kick +3, Speed +3, Hills −1.9' },
