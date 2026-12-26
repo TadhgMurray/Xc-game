@@ -30,20 +30,19 @@ export const teamsOf = (s) => s.teams ?? [];
 export function teamsBlock(s, tier) {
   const teams = teamsOf(s), trk = s.kind === 'track', people = s.field === 'people';
   const seg = (/** @type {string} */ k, /** @type {[string, string][]} */ opts, /** @type {string} */ on) => `<div class="seg" data-s="${k}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  let body = '<p class="muted mp-small">Runners in the same uniform race as one team.</p>';
+  let body = '<p class="muted mp-small">Same uniform, same team.</p>';
   if (teams.length) {
     const used = new Set(teams.map((t) => t.c.join()));
     const presets = teamPresets(tier).filter((p) => !used.has(p.c.join()));
     const add = teams.length < MAX_TEAMS ? `<div class="mp-tadd"><span class="label">Add a team</span><div class="kits">${presets.map((p) => `<button class="kit" data-tadd="${p.k}" title="${esc(p.name)}" aria-label="Add ${esc(p.name)}" style="--k1:${p.c[0]};--k2:${p.c[1]}"></button>`).join('')}<button class="btn small" data-tadd="custom">Your own</button></div></div>` : `<p class="muted mp-small">${numWord(MAX_TEAMS)} teams at most.</p>`;
-    body = `<div class="mp-teams">${teams.map((t) => teamRow(t, teams.length > 1)).join('')}</div>${add}
-      <p class="muted mp-small">Everyone picks a team in the lobby. You can move people with the team box by their name.</p>`;
+    body = `<div class="mp-teams">${teams.map((t) => teamRow(t, teams.length > 1)).join('')}</div>${add}`;
   }
   let short = '';
-  if (!trk && people) short = '<p class="muted mp-small">No computer runners, so short teams score on what they have: as many score as the smallest team of two or more has.</p>';
+  if (!trk && people) short = '<p class="muted mp-small">As many score as the smallest team of two or more has.</p>';
   else if (!trk) {
     short = `<div><span class="label">Short teams</span>${seg('fill', [['1', 'Fill with computer runners'], ['0', 'Score what each has']], s.fill === false ? '0' : '1')}
-      <p class="muted mp-small">${s.fill === false ? 'Teams race as they are. As many score as the smallest team of two or more has, and the results say so.' : 'A team with fewer than seven people is made up to seven with runners near your level.'}</p></div>`;
-  } else if (teams.length) short = '<p class="muted mp-small">On the track, teams get points for the first eight places (10, 8, 6, 5, 4, 3, 2, 1).</p>';
+      ${s.fill === false ? '<p class="muted mp-small">As many score as the smallest team of two or more has.</p>' : ''}</div>`;
+  } else if (teams.length) short = '<p class="muted mp-small">The first eight score 10, 8, 6, 5, 4, 3, 2, 1.</p>';
   return `<div><span class="label">Teams</span>${seg('teams', [['kit', 'By uniform'], ['set', 'Make teams']], teams.length ? 'set' : 'kit')}${body}</div>${short}`;
 }
 /** @param {Team} t @param {boolean} canGo */

@@ -7,6 +7,7 @@ import { startOf } from './startWidth.js';
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
 import { kickIn, kickOf, kickPhysiology, kickWord, usableKick, wholeReserve, physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
+import { routed } from './route.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
@@ -160,10 +161,10 @@ const FAR = 1e9;
 export class Race {
   /** @param {RaceConfig} cfg */
   constructor(cfg) {
-    const { course, divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
+    const { divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
     this.goal = cfg.goal ?? null;
     this.cfg = cfg;
-    this.course = course;
+    const course = this.course = routed(cfg.course, distance); // (the way this race really goes, where a map says)
     this.divKey = divKey;
     this.div = DIVISIONS[divKey];
     this.meetName = cfg.meetName ?? '';
@@ -212,6 +213,9 @@ export class Race {
     this._pendingFin = 0;
     this._lo = 0;
     this._hi = 0;
+    // (and what else a step's parts tell each other: a number given to one of them or got back was an object made, eleven of them for
+    // each runner's step) how wide the course is there, critical speed, how far above it; track.js costIn's
+    this._w = 0; this._wa = 0; this._cs = 0; this._ex = 0; this._at = new Float64Array(3);
     /** @type {Map<string, Runner>} */
     this._byId = new Map();
     /** the kick everyone has for the end (a relay's legs have their own) */ this.kickK = cfg.relay ? null : kickOf(this.D, !!course.track);
@@ -673,9 +677,12 @@ export class Race {
       if (dl < 0.58 && ds < fds) { frontV = soaV[j]; fds = ds; }
       if (!draft && ds > 0.4 && ds < 2.8) { draft = true; near[r.idx] = soaIdx[j]; }
     }
-    const cs = this.accelerate(r, dt);
+    this.accelerate(r, dt);
+    const cs = this._cs;
     const sPos = rs > 0 ? rs : 0;
-    const c = tr.cost(sPos, r.ph, rl - w * 0.5) * (draft ? tr.draftK[tr.idx(sPos)] : 1);
+    const A = this._at;
+    A[0] = sPos; A[1] = rl - w * 0.5; tr.costIn(A, r.ph);
+    const c = A[2] * (draft ? tr.draftK[tr.idx(sPos)] : 1);
     let v = r.vEq / c;
     const v0 = v;
     r.blocked = false;
@@ -693,15 +700,17 @@ export class Race {
     if (r.fall) v = this.getUp(r, v, cs, dt);
     if (r.tally) tallyStep(this, r, dt, { draft, v0, v });
     // energy is spent on the effort actually run, not the effort intended
-    this.spend(r, v * c - cs, dt);
+    this._ex = v * c - cs;
+    this.spend(r, dt);
     r.draft = draft;
     // effort, smoothed over a few seconds: a jump above it is a surge (not just a downhill)
     const es0 = r.es >= 0 ? r.es : r.vEq;
     r.es = es0 + (r.vEq - es0) * (dt / 6 < 1 ? dt / 6 : 1);
     if (r.roll || r.ctrl?.letgo) v = letGoStep(this, r, v, dt); // letting go down a hill (downhill.js)
     r.v = v;
-    this.chooseLine(r, w, dt, steering);
-    this.jostle(r, i, w, dt);
+    this._w = w;
+    this.chooseLine(r, dt, steering);
+    this.jostle(r, i, dt);
     const leanPrev = r.lean;
     if (this.D - r.s < 9) v = this.dip(r, v);
     if (this.lanes) laneStep(this, r);
@@ -710,14 +719,16 @@ export class Race {
     if (r.tap || r.ctrl?.jump) v = tapStep(this, r, v); // a jump you timed (jumpTiming.js)
     // advance: the inside of a bend is shorter
     const prev = r.s, off = r.l - w * 0.5;
-    r.s += (v * dt) / tr.lineFactor(r.s, off);
-    tr.churn(prev, r.s, off);
-    this.checkpoints(r, i, v, dt);
-    this.finishLine(r, prev + leanPrev, v, dt);
+    A[0] = prev; A[1] = off; tr.lineFactorIn(A);
+    r.s += (v * dt) / A[2];
+    if ((prev < 0 ? -1 : Math.floor(prev)) < Math.floor(r.s)) tr.churn(prev, r.s, off); // (none of it cut up till they are on the next meter)
+    this.checkpoints(r);
+    if (r.splits.length < this.splitAt.length && r.s >= this.splitAt[r.splits.length]) this.splits(r, i, v, dt);
+    if (r.s + r.lean >= this.nextLine(r)) this.finishLine(r, prev + leanPrev, v, dt);
   }
 
   /**
-   * Pick the pace and pick up (or lose) speed toward it; returns critical speed now.
+   * Pick the pace and pick up (or lose) speed toward it; critical speed now is left in this._cs.
    * @param {Runner} r @param {number} dt
    */
   accelerate(r, dt) {
@@ -731,7 +742,7 @@ export class Race {
     const acc = (r.vEq < cs * 0.8 ? 2.2 : 0.7) * (r.accK ?? 1); // relay hook: accK, a sprinter's quicker pick-up
     const diff = tgt - r.vEq, lo = -0.9 * dt, hi = acc * dt;
     r.vEq += Math.min(hi, Math.max(lo, diff));
-    return cs;
+    this._cs = cs;
   }
   /** Who is right in front (and blocking), and whether there's a draft. @param {Runner} r @param {number} i */
   neighbors(r, i) {
@@ -765,9 +776,10 @@ export class Race {
 
   /**
    * Spend (or refill) the tank; run it dry and you blow up.
-   * @param {Runner} r @param {number} ex above critical speed @param {number} dt
+   * this._ex: how far above critical speed. @param {Runner} r @param {number} dt
    */
-  spend(r, ex, dt) {
+  spend(r, dt) {
+    const ex = this._ex;
     if (r.ph.kick && !r.kickOpen) this.keepKick(r, ex, dt);
     if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1) * (r.hillAtk ? HILL_BURN : 1);
     else { const nw = r.w - ex * 0.55 * dt, cap = r.ph.dprime + (r.kickOpen ? r.kickLeft : 0); r.w = nw < cap ? nw : cap; }
@@ -809,30 +821,31 @@ export class Race {
   /**
    * Where across the course the runner is heading. Lanes are measured from the left tape, but
    * when the course widens or narrows both tapes move: shift everyone by half the change so
-   * they keep their place relative to the middle.
-   * @param {Runner} r @param {number} w @param {number} dt @param {boolean} steering
+   * they keep their place relative to the middle. (this._w: the width there.)
+   * @param {Runner} r @param {number} dt @param {boolean} steering
    */
-  chooseLine(r, w, dt, steering) {
+  chooseLine(r, dt, steering) {
+    const w = this._w;
     if (w !== r.wPrev && r.wPrev >= 0) { const sh = (w - r.wPrev) * 0.5; r.l += sh; r.lt += sh; }
     r.wPrev = w;
     const wa0 = this.track.aheadWidth(r.s);
     const wa = w < wa0 ? w : wa0;
     const lo = (w - wa) * 0.5 + 0.35, hi0 = (w + wa) * 0.5 - 0.35, hi = hi0 > lo ? hi0 : lo;
+    this._lo = lo; this._hi = hi; this._wa = wa;
     r.passT -= dt;
     const steer = r.ctrl?.steer;
     if (steering && steer) r.lt = r.l + steer * 1.4;
     // drift in to the curb (the assist; manual steering holds the line)
     else if (steering) { if (this.course.track && r.s > 60 && r.ctrl?.steerAssist !== false) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
-    else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
+    else if (r.passT <= 0) this.aiLine(r);
     r.lt = Math.min(hi, Math.max(lo, r.lt));
-    this._lo = lo;
-    this._hi = hi;
   }
   /**
    * An AI runner's line: a lane of their own in the field, the inside of a bend coming up.
-   * @param {Runner} r @param {number} w @param {number} wa @param {number} lo @param {number} hi
+   * (this._w and this._wa: the width there and the least of it just ahead.) @param {Runner} r
    */
-  aiLine(r, w, wa, lo, hi) {
+  aiLine(r) {
+    const w = this._w, wa = this._wa, lo = this._lo, hi = this._hi;
     r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
     // on the track everyone cuts in to lane one after the break and stays within a lane
     // or so of the curb: running wide on the bends costs meters
@@ -855,11 +868,11 @@ export class Race {
    * Shoulders and heels. Lateral motion has momentum: steering toward the chosen line and
    * shoulder-to-shoulder pushes both set a wanted sideways speed, and the runner eases into
    * it, so a crowded pack drifts instead of shaking. Contact can bring a runner down.
-   * The lane's limits are this._lo and this._hi.
-   * @param {Runner} r @param {number} i @param {number} w @param {number} dt
+   * The lane's limits are this._lo and this._hi, the course's width this._w.
+   * @param {Runner} r @param {number} i @param {number} dt
    */
-  jostle(r, i, w, dt) {
-    const lo = this._lo, hi = this._hi;
+  jostle(r, i, dt) {
+    const lo = this._lo, hi = this._hi, w = this._w;
     const soaS = this._soaS, soaL = this._soaL, soaV = this._soaV;
     const soaFall = this._soaFall, soaIdx = this._soaIdx;
     soaL[i] = FAR; // (not a neighbor of their own; put back once they've moved)
@@ -951,13 +964,16 @@ export class Race {
   }
 
   /**
-   * The gaps behind the leader, the obstacles underfoot and the splits.
-   * @param {Runner} r @param {number} i @param {number} v @param {number} dt
+   * The gaps behind the leader and the obstacles underfoot.
+   * @param {Runner} r
    */
-  checkpoints(r, i, v, dt) {
+  checkpoints(r) {
     const pk = Math.floor(Math.max(0, r.s) / 5);
     if (pk < this.passT.length && this.passT[pk] < 0) this.passT[pk] = this.t;
     r.hop = this.track.obst[this.track.idx(r.s)] > 1.3 ? 1 : 0; // obstacles: hop
+  }
+  /** The splits passed in this step. @param {Runner} r @param {number} i @param {number} v @param {number} dt */
+  splits(r, i, v, dt) {
     while (r.splits.length < this.splitAt.length && r.s >= this.splitAt[r.splits.length]) {
       const at = this.splitAt[r.splits.length];
       // this step has moved r.s on but the clock moves after every runner has: it's t + dt now
@@ -965,13 +981,14 @@ export class Race {
       r.kmPlace.push(i + 1);
     }
   }
+  /** where the next line to be over is (guillotine.js: a cut's) @param {Runner} _r */
+  nextLine(_r) { return this.D; }
   /**
-   * Across the line? The torso decides it: the time is when the chest (feet plus lean) reaches it.
+   * Across the line (their chest is over nextLine). The torso decides it: the time is when the chest (feet plus lean) reaches it.
    * @param {Runner} r @param {number} a0 the chest a step ago @param {number} v @param {number} dt
    */
   finishLine(r, a0, v, dt) {
     const D = this.D, a1 = r.s + r.lean;
-    if (a1 < D) return;
     r.done = true;
     r.time = this.t + clamp((D - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt + this.extraD / Math.max(1, v);
     r.finL = r.l;

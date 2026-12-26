@@ -245,7 +245,7 @@ test('climbs: asked now and then, attacking runs harder up it for a real price, 
   for (let i = 1; i < asks.length; i++) assert.ok(asks[i].t - asks[i - 1].t >= 120, 'two minutes apart at least');
   assert.ok(checked, 'ran it harder');
   const L = MO.breakdown(race, P).map((x) => x.t);
-  assert.ok(L.some((t) => /You attacked .* at .* km: .* up it/.test(t)), L.join('\n'));
+  assert.ok(L.some((t) => /You attacked .* at .* km: .*places?\b/.test(t)), L.join('\n'));
 });
 
 test('climbs: touching the dial ends an attack; run even, nothing changes', () => {

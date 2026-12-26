@@ -1,0 +1,10 @@
+{"id":"vittel","lap":10717,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10200":{"who":"men","official":10200.0,"run":[["lap",517,900],["lap",900,1908],["lap",1908,3714],["lap",3714,5829],["lap",3714,5829],["lap",3714,5829],["lap",10060,10717]],"length":10200,"source":"2019 French championships, athle.fr schedule and course map","note":"S P M G G G F"},
+"9100":{"who":"women","official":9100.0,"run":[["lap",517,900],["lap",900,1908],["lap",900,1908],["lap",1908,3714],["lap",3714,5829],["lap",3714,5829],["lap",10060,10717]],"length":9093,"source":"2019 French championships, athle.fr schedule and course map","note":"S P P M G G F"},
+"7800":{"who":"U20 men","official":7800.0,"run":[["lap",517,900],["lap",900,1908],["lap",1908,3714],["lap",1908,3714],["lap",3714,5829],["lap",10060,10717]],"length":7775,"source":"2019 French championships, athle.fr schedule and course map","note":"S P M M G F"},
+"5700":{"who":"U20 women","official":5700.0,"run":[["lap",517,900],["lap",900,1908],["lap",1908,3714],["lap",1908,3714],["lap",10060,10717]],"length":5660,"source":"2019 French championships, athle.fr schedule and course map","note":"S P M M F"},
+"6000":{"who":"U18 boys","official":6000.0,"run":[["lap",517,900],["lap",900,1908],["lap",1908,3714],["lap",3714,5829],["lap",10060,10717]],"length":5969,"source":"2019 French championships, athle.fr schedule and course map","note":"S P M G F"},
+"4900":{"who":"U18 girls","official":4900.0,"run":[["lap",517,900],["lap",900,1908],["lap",900,1908],["lap",1908,3714],["lap",10060,10717]],"length":4862,"source":"2019 French championships, athle.fr schedule and course map","note":"S P P M F"}}}

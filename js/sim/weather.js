@@ -154,6 +154,14 @@ export const CLIMATE = {
   hagley: { rain: 0.24 },
   spa: { rain: 0.36 },
   massey: { rain: 0.34 },
+  ungxc: { rain: 0.27, snow: 0 },
+  deerfield: { rain: 0.28, snow: 0 },
+  silvercreek: { rain: 0.35, snow: 0.05 },
+  rvxc: { rain: 0.28, snow: 0 },
+  halswell: { rain: 0.27 },
+  saxton: { rain: 0.27 },
+  agrodome: { rain: 0.37 },
+  ascot: { rain: 0.27 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -288,6 +296,14 @@ export const SEASON = {
   hagley: [-5.5, 8.1],
   spa: [-5.3, 7.1],
   massey: [-4.8, 6.6],
+  ungxc: [10.1, 10.8],
+  deerfield: [12.6, 9.1],
+  silvercreek: [12.7, 11.5],
+  rvxc: [12.45, 10.5],
+  halswell: [-5.5, 6.5],
+  saxton: [-5.3, 6.6],
+  agrodome: [-5.1, 6.6],
+  ascot: [-5.5, 6.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -411,8 +427,14 @@ export function makeForecast(course, rng, { wind = null, typicalWind = 2, month 
 /** @param {Forecast} fc */
 const skyWords = (fc) => (fc.rain0 > 0 ? `${intensityWord(fc.rain0)} ${kindWord(fc.kind0, fc.rain0)}` : fc.sky);
 
+/** the chance of rain is on the short line (forecastShort) @param {Forecast} fc */
+const rainOnShort = (fc) => fc.rain0 <= 0 && (fc.pRain ?? 0) >= 0.25;
+/** @param {Forecast} fc */
+const rainWhen = (fc) => `${fc.peak > 0.3 ? '' : 'light '}rain ${fc.window[0] < 0.3 ? 'early' : 'late'}`;
+
 /**
- * What the forecast says, in a few plain lines. The course is not needed (callers still pass it).
+ * What the forecast says beyond its short line (forecastShort), a few plain lines: nothing for what is as usual or
+ * already said there. The first line is the day in full. The course is not needed (callers still pass it).
  * @param {Forecast} fc @param {unknown} [_course]
  */
 export function forecastLines(fc, _course) {
@@ -420,30 +442,28 @@ export function forecastLines(fc, _course) {
       'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   const fz = fc.pFrozen >= 0.3 ? ' It could fall as snow.' : '';
   const pRain = fc.pRain ?? 0;
-  let rain = 'No rain is forecast.';
+  let rain = '';
   if (fc.rain0 > 0) rain = `${pct(fc.pHeavier ?? 0)} chance it gets heavier, ${pct(fc.pEase ?? 0)} it clears.${fz}`;
-  else if (pRain >= 0.05) {
-    const when = fc.window[0] < 0.3 ? 'early' : 'late', how = fc.peak > 0.55 ? ', maybe heavy' : '';
-    rain = `${pct(pRain)} chance of ${fc.peak > 0.3 ? '' : 'light '}rain ${when}${how}.${fz}`;
-  }
+  else if (rainOnShort(fc)) rain = `${fc.peak > 0.55 ? 'The rain could be heavy.' : ''}${fz}`.trim();
+  else if (pRain >= 0.05) rain = `${pct(pRain)} chance of ${rainWhen(fc)}${fc.peak > 0.55 ? ', maybe heavy' : ''}.${fz}`;
   return [
     `${fc.temp}°C, ${skyWords(fc)}, ${w}.`,
     groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
       ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings around'}.`
-      : 'The wind should stay steady.',
-  ];
+      : '',
+  ].filter(Boolean);
 }
 /** @param {number} g */
 function groundLine(g) {
-  if (g > 0.18) return 'It\'s soft and heavy underfoot.';
-  if (g > 0.06) return 'It\'s a little soft underfoot.';
-  return g < -0.12 ? 'It\'s firm and fast underfoot.' : 'Underfoot it\'s about as usual.';
+  if (g > 0.18) return 'The footing is soft and heavy.';
+  if (g > 0.06) return 'The footing is a little soft.';
+  return g < -0.12 ? 'The footing is firm and fast.' : '';
 }
 /** @param {Forecast} fc */
 export function forecastShort(fc) {
-  const rain = fc.rain0 <= 0 && (fc.pRain ?? 0) >= 0.25 ? `, ${pct(fc.pRain ?? 0)} chance of rain` : '';
+  const rain = rainOnShort(fc) ? `, ${pct(fc.pRain ?? 0)} chance of ${rainWhen(fc)}` : '';
   return `${fc.temp}°C, ${skyWords(fc)}${rain}`;
 }
 

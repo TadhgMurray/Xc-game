@@ -74,9 +74,8 @@ export function seasonStrip(c) {
   let toGo = `after the ${nm}`;
   if (wo > 0) toGo = `${wo} week${wo > 1 ? 's' : ''} to the ${nm}`; else if (wo === 0) toGo = `${nm} this week`;
   return `<div class="splan">
-    <div class="splan-h"><span><span class="label">Season plan</span><b>${PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
+    <div class="splan-h"><span><span class="label">Season plan</span><b title="${esc(PHASES[ph].what)}">${PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
     <div class="splan-row${sp.weeks.length > 14 ? ' dense' : ''}" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === week ? 'now' : ''} ${x.week < week ? 'done' : ''}" title="Week ${x.week}: ${PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : ''}${!x.target && x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
-    <p class="muted splan-what">${esc(PHASES[ph].what)}</p>
   </div>`;
 }
 /** @param {App} app @param {WPlanner} c @param {() => void} done */
@@ -201,6 +200,8 @@ export function decisionCard(c, wk) {
   return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk, ev.who))}</p>
     <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
+/** The warm-up picked, for the row it's behind @param {Career} c */
+export const warmupPeek = (c) => esc(WARM_BY_KEY[W.ensureWk(c).warm].label);
 /** @param {Career} c @param {number} temp */
 export function warmupCard(c, temp) {
   const w = W.ensureWk(c);

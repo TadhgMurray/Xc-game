@@ -45,7 +45,8 @@ function resolve(st) {
 function body(st) {
   const { book, trk, list, venue, dists, D, at } = resolve(st);
   const div = DIVISIONS[st.div], what = `${div.short} ${R.distText(D, trk)}`;
-  const top = R.topList(...at, book), rec = top.at(0), real = R.realRecord(...at), pbs = R.pbsFor(...at, { track: trk, book });
+  const top = R.topList(...at, book), rec = top.at(0), real = R.realRecord(...at), pbs = R.pbsFor(...at, { track: trk, book }), was = R.hasOld(venue.id, D);
+  const old = R.oldList(...at, book), oldPbs = new Set(was ? R.pbsFor(...at, { book, old: true }) : []);
   const meets = R.meetRecords(...at, book), cname = R.careerName();
   /** @param {number} t */
   const fm = (t) => R.fmtMark(t, trk);
@@ -66,28 +67,30 @@ function body(st) {
         ${real ? `<div class="rec-real"><span class="label">Real world</span><b class="num">${real.t % 1 ? fm(real.t) : fmtTime(real.t, 0)}</b> ${esc(real.who)}<div class="muted" style="font-size:14px">${esc(real.what)}</div></div>` : ''}
       </div>
       <div>${h3('Your PRs', table(['Runner', ['Time', 'class="r"'], 'Where', ['When', 'class="opt"']],
-        pbs.map((p) => `<tr ${me(p.owner.startsWith('c:') && p.name === cname)}><td>${esc(p.name)} <small class="muted">${p.kind === 'career' ? 'Career' : 'Quick race'}</small></td><td class="r">${fm(p.t)}</td><td>${esc([trk ? p.vn : '', p.mt].filter(Boolean).join(', ') || '—')}</td><td class="opt muted when">${esc(when(p) || '—')}</td></tr>`),
+        [...pbs, ...oldPbs].map((p) => `<tr ${me(p.owner.startsWith('c:') && p.name === cname)}><td>${esc(p.name)} <small class="muted">${p.kind === 'career' ? 'Career' : 'Quick race'}</small></td><td class="r">${fm(p.t)}</td><td>${esc([trk ? p.vn : '', p.mt, oldPbs.has(p) ? 'old route' : ''].filter(Boolean).join(', ') || '—')}</td><td class="opt muted when">${esc(when(p) || '—')}</td></tr>`),
         muted('No PRs yet.')))}</div>
     </div>
-    ${lists(div.short, { top, meets, cname, fm, rated: R.ratedList(st.div, book) })}
-    <div class="btn-row"><button class="btn" data-nav="home">Menu</button>${top.length || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear records</button>' : ''}</div>`;
+    ${lists(div.short, { top, old, meets, cname, fm, rated: R.ratedList(st.div, book) })}
+    <div class="btn-row"><button class="btn" data-nav="home">Menu</button>${top.length || old.length || oldPbs.size || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear records</button>' : ''}</div>`;
 }
 
 /**
  * The lists under the record: the top 10, by rating, meet records and championships.
  * @param {string} dv the division's short name
- * @param {{ top: R.Mark[], meets: R.MeetMark[], rated: R.RatedMark[], cname: string | null, fm: (t: number) => string }} o
+ * @param {{ top: R.Mark[], old: R.Mark[], meets: R.MeetMark[], rated: R.RatedMark[], cname: string | null, fm: (t: number) => string }} o
  */
-function lists(dv, { top, meets, rated, cname, fm }) {
+function lists(dv, { top, old, meets, rated, cname, fm }) {
   return `<div>${h3('All-time top 10', table(['#', ['Time', 'class="r"'], ['Rating', 'class="r" title="Performance rating"'], 'Athlete', ['Team', 'class="opt"'], 'Meet', ['When', 'class="opt"'], ['Mode', 'class="opt"']],
       top.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td class="r muted">${e.r ?? '—'}</td><td>${esc(e.n)}${e.pl ? ` <small class="muted">${ordinal(e.pl)}</small>` : ''}</td><td class="opt">${esc(e.tm)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td><td class="opt muted">${esc(R.modeLabel(e.m))}</td></tr>`),
       muted('Empty so far.')))}</div>
-    <div>${h3(`Best performances by rating: ${esc(dv)}`, '<p class="muted" style="font-size:14px;margin:0 0 8px">Every course and track together. A rating takes the course and the day out of a time: it is World Athletics points for the flat-track 5000 m the run was worth, so a hilly 5K in the mud and a fast 1600 on the track sit on one list.</p>')}
+    ${old.length ? `<div>${h3('Before the real route', `<p class="muted" style="font-size:14px;margin:0 0 8px">Run another way than today. Kept, but not compared.</p>${table(['#', ['Time', 'class="r"'], 'Athlete', 'Meet', ['When', 'class="opt"']],
+      old.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td></tr>`), '')}`)}</div>` : ''}
+    <div>${h3(`Best performances by rating: ${esc(dv)}`, '<p class="muted" style="font-size:14px;margin:0 0 8px">In World Athletics points, for what the run was worth on a flat track.</p>')}
       ${table(['#', ['Rating', 'class="r"'], 'Athlete', ['Time', 'class="r"'], 'Where', ['Worth on a track', 'class="r opt"'], ['When', 'class="opt"']],
         rated.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r"><b>${e.r}</b></td><td>${esc(e.n)}${e.tm ? ` <small class="muted">${esc(e.tm)}</small>` : ''}</td><td class="r">${R.fmtMark(e.t, e.trk)}</td><td>${esc(e.vn)} <small class="muted">${esc(R.distText(e.D, e.trk))}${e.mt ? `, ${esc(e.mt)}` : ''}</small></td><td class="r opt muted">${e.f ? `${fmtTime(e.f, e.ev < 3000 ? 1 : 0)} <small>${esc(eventName(e.ev))}</small>` : '—'}</td><td class="opt muted when">${esc(when(e) || '—')}</td></tr>`),
         muted(`No ${esc(dv)} races in your book yet.`))}</div>
     ${meets.length ? `<div>${h3('Meet records', table(['Meet', ['Time', 'class="r"'], 'Athlete', ['When', 'class="opt"']],
-      meets.map((e) => `<tr ${me(!!e.me)}><td>${esc(e.meet)}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)} <small class="muted">${esc(e.tm)}</small></td><td class="opt muted when">${esc(when(e))}</td></tr>`), ''))}</div>` : ''}
+      meets.map((e) => `<tr ${me(!!e.me)}><td>${esc(e.meet)}${/** @type {{ old?: boolean }} */ (e).old ? ' <small class="muted">old route</small>' : ''}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)} <small class="muted">${esc(e.tm)}</small></td><td class="opt muted when">${esc(when(e))}</td></tr>`), ''))}</div>` : ''}
     <div>${h3(`Championship history${cname ? `: ${esc(cname)}` : ''}`, table(['Season', 'Meet', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Course', 'class="opt"']],
       R.championshipHistory().map((h) => `<tr ${me(h.place === 1)}><td class="muted">${h.season} <small>${esc(h.label)}</small></td><td>${esc(h.meet)}${h.track && h.event ? ` <small class="muted">${eventName(h.event)}</small>` : ''}</td><td class="r"><b>${ordinal(h.place)}</b>${h.of ? ` <small class="muted">of ${h.of}</small>` : ''}</td><td class="r">${h.time ? R.fmtMark(h.time, h.track) : '—'}</td><td class="opt">${esc(h.course)}</td></tr>`),
       muted('No championship races yet.')))}</div>${cutList()}`;
@@ -107,7 +110,6 @@ export function recordsPage(app) {
     screen: 'records', style: 'display:grid;gap:28px',
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>',
     title: 'Records',
-    head: '<p class="lead">From every race you finish, in any mode. Every finisher counts, not just you. Real-world marks are shown where we have them.</p>',
     body: body(st),
   });
   render();

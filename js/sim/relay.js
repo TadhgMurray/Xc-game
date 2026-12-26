@@ -590,12 +590,12 @@ export class RelayRace extends Race {
     if (this.rng.next() < pDrop) {
       R.fumble = { until: this.t + 1.6 + this.rng.next() * 1.8, col: r.baton };
       R.drops = (R.drops ?? 0) + 1;
-      this.log(`${r.team?.name ?? shortName(out)} drop the baton at the ${ordinal(F.k)} exchange.`, 'bonk', r);
+      this.log(`${r.team?.name ?? shortName(out)} drops the baton at the ${ordinal(F.k)} exchange.`, 'bonk', r);
     } else if (wasMine) this.log(`You hand off to ${shortName(out)} in ${ordinal(r.curPlace)}.`, 'player', r);
     else if (this.isMine(r)) {
       this.log(`You have the baton in ${ordinal(r.curPlace)}. Leg ${F.k + 1}: ${R.legs[F.k].dist} m.`, 'player', r);
     } else if (leader) {
-      this.log(`${r.team?.name ?? ''} lead at the ${ordinal(F.k)} exchange. ${shortName(out)} takes over.`, 'split', r);
+      this.log(`${r.team?.name ?? ''} leads at the ${ordinal(F.k)} exchange. ${shortName(out)} takes over.`, 'split', r);
     }
     this.waitNext(r);
     this.lineTimes(r);

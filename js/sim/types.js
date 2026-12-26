@@ -70,6 +70,7 @@
  *   the start it joins it (m; it is as long as the two together), its ground and width, and where it goes (map units, evenly spaced)
  * @property {boolean} [exact] traced point for point off a detailed map: laid out as traced, no smoothing of its bends or wiggle
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
+ * @property {import('./route.js').Route} [route] made for one race, from its real route (route.js): the lap is the race
  * @property {Theme} theme
  * @property {number} [rough] tussocks and plow: a cost on every meter
  * @property {number} [funnel] meters over which the wide start narrows to the course's own width (520)
