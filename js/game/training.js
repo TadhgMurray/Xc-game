@@ -93,10 +93,11 @@ const AGE_GAP = /** @type {[number, number][]} */ ([[14, 18], [15, 14], [16, 10]
 const QUICK = 2.1;
 /**
  * How much faster a career runner improves in high school: up to QUICK times as fast for a phenom's ceiling (all of
- * it from 92, none at 88 and under), so the best get near what their age allows by 17: about 4:00 for the mile, and
- * 4:36 for a girl. The ceilings are the same for everyone. @param {number} pot @param {number} age
+ * it from 92, none at 88 and under), so the best get near what their age allows by 17: usually about 4:04 for 1600 m, and
+ * 4:41 for a girl. A third of that at 14, furthest under it, or a first season would bring a minute over 5 km. The ceilings
+ * are the same for everyone. @param {number} pot @param {number} age
  */
-const early = (pot, age) => (age <= 17 ? 1 + (QUICK - 1) * clamp((pot - 88) / 4, 0, 1) : 1);
+const early = (pot, age) => (age <= 17 ? 1 + (QUICK - 1) * (age < 15 ? 0.3 : 1) * clamp((pot - 88) / 4, 0, 1) : 1);
 /** The most of a lifetime ceiling a runner can have at an age. @param {number} pot @param {number} age */
 export const reachAt = (pot, age) => pot - step(AGE_GAP, age, 0);
 /**
