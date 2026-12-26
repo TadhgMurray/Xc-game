@@ -762,7 +762,7 @@ export class Scene {
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
     const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
-    while (performance.now() - t0 < 16) {
+    while (performance.now() - t0 < Math.min(cap, 16)) {
       const f = q[0];
       if (!f) { this._sq = undefined; this.sideLayers(); return true; }
       if (f() !== false) q.shift();
