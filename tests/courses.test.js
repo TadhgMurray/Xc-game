@@ -948,3 +948,36 @@ test('Queensbury: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('queensbury', 'hsB', null, 66) / 897.6 - 1) < 0.03, 'boys (14:57.6 in 2026)');
   assert.ok(Math.abs(champWinner('queensbury', 'hsG', null, 68) / 1026.2 - 1) < 0.03, 'girls (17:06.2 in 2025)');
 });
+
+test('Hippodrome de Challans: distances, source and times', () => {
+  const c = courseById('challans');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [9840, 8990, 7560, 6130, 4430]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Pond Loop')).length, 2, 'two large loops');
+  assert.ok(Math.abs(champWinner('challans', 'proM', null, 88) / 1727 - 1) < 0.03, 'men 9.84 km (28:47 in 2025)');
+  assert.ok(Math.abs(champWinner('challans', 'proW', null, 88) / 1864 - 1) < 0.05, 'women 8.99 km (31:04 in 2025)');
+});
+
+test('Hunaudières: distances, source and times', () => {
+  const c = courseById('lemans');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [11645, 7385, 7385, 5255, 5775]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Back Fence')).length, 5, 'five large loops');
+  // the 2016 races (37:58 and 27:25) were run in deep mud; the course is set for an ordinary wet spring day
+  const k = champWinner('lemans', 'proM', null, 88) / 2278, q = champWinner('lemans', 'proW', null, 88) / 1645;
+  assert.ok(k > 0.94 && k < 1 && q > 0.93 && q < 1, `${k.toFixed(3)} and ${q.toFixed(3)} of the 2016 winning times`);
+});
+
+test('Hippodrome des Allègres: distances, source and times', () => {
+  const c = courseById('montauban');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [9823, 8623, 7573, 5323, 5825]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('Out to the Golf Course')).length, 3, 'three large loops');
+});
+
+test('Hippodrome de Vittel: distances, source and times', () => {
+  const c = courseById('vittel');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10200, 9100, 7800, 5700, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Stable Yard')).length, 3, 'three large loops');
+});

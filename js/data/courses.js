@@ -253,6 +253,10 @@ export function courseStats(course) {
 // typical race-day wind at each venue, m/s
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
+  vittel: 3,
+  montauban: 3.5,
+  lemans: 3.5,
+  challans: 4.5,
   vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6,
   moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, crystal: 3, lehigh: 3,
   ganscreek: 4,

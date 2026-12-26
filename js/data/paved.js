@@ -117,6 +117,14 @@ export const PAVED = {
     { surf: 'dirt', over: true, way: [[212, -264.5, 0.6], [203, -267.4, 5], [192, -270.4, 9], [180, -272.6, 10], [170, -274, 10]] },
     { surf: 'dirt', way: [[100, -189, 5], [130, -198.5, 5], [160, -212, 5], [180, -222, 4.6], [197, -229.5, 2.4]] },
   ] },
+  // Chemin des Courses, the gravel lane behind the stands, on to the west
+  lemans: { ground: [
+    { surf: 'gravel', way: [[367.7, -467.2, 5], [340, -474.8, 5], [294.9, -486.6, 5], [207.5, -512.7, 5], [153.8, -528.3, 5], [85.8, -549.3, 5], [-28.6, -581.2, 5], [-65.7, -591.8, 5]] },
+  ] },
+  // Chemin de l'Hippodrome, behind the back straight, on as it was in the race's year, before the boulevard cut it
+  montauban: { ground: [
+    { surf: 'road', over: true, way: [[330.6, -471.6, 7], [318.6, -493, 7], [309.5, -505.5, 7], [294.6, -526, 7], [281.5, -545, 7], [270.5, -557.8, 7], [250.8, -580.8, 7], [235, -599.6, 7]] },
+  ] },
   // Ring Road, the campus's, along the start and beside the finish
   fredonia: { ground: [
     { surf: 'road', over: true, way: [[14.3, -157.4, 7], [40.4, -145, 7], [66.6, -132, 7], [72.2, -130.1, 7], [86.8, -122.1, 7]] },
