@@ -239,6 +239,8 @@ const PLACES = [
   ['Hawaii Prep, the parking lot by the ball field', 'hpa', [[341, -510], [341, -595]]],
   ['Spokane Valley, the path around the loop', 'spokane', [[383.2, -267.2], [279.8, -319.1], [188.1, -382.5], [79.1, -409.7], [39.2, -359.8], [30.1, -286]]],
   ['Spokane Valley, the gravel road by the railroad', 'spokane', [[-56.7, -300.9], [-52.9, -222.9], [139.2, -172.1], [391.8, -107.1]]],
+  ['Hyères, the trotting track', 'hyeres', [[467.9, -93.4], [463.6, -169.4], [456.5, -305.1]]],
+  ['Hyères, the wide sand at its south end', 'hyeres', [[325, -510], [328, -550], [350, -590], [350, -620]]],
   ['The Abbey, the parking lot', 'abbey', [[293, -376.3], [293, -422.9]]],
   ['The Abbey, the cart path', 'abbey', [[308.8, -373.2], [359.7, -333.9], [410.6, -315.1]]],
   ['Timpanogos, the cart path by the canal', 'timpanogos', [[885.1, -789.6], [818.9, -551.7], [598.4, -492.3], [740.9, -633]]],
