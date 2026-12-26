@@ -164,7 +164,7 @@ function squadText(c, sq, meet, spot) {
   }
   if (sq.why === 'injured') return "You're injured, so you're watching this one.";
   if (sq.why === 'resting') return `You're resting your ${siteName(c.ath, c.ath.body.modeSite)}, so you're watching this one.`;
-  return sq.why === 'redshirt' ? 'Redshirting.' : `You're out, #${spot}, and seven go.${ranText(c)}`;
+  return sq.why === 'redshirt' ? 'Redshirting.' : `You're out: #${spot}, and seven run.${ranText(c)}`;
 }
 /** @param {Career} c @param {Squad} sq @param {Meet} meet */
 export const selectionLine = (c, sq, meet) => (c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>${picked(c, sq) ? pickTable(c) : ''}` : '');
