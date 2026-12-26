@@ -2,7 +2,7 @@
 // history and coaching career), meet days, season review, job offers and recruiting.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal, stop, list, signPct } from '../util.js';
+import { esc, fmtTime, ordinal, stop, list } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, courseFor, DIVISIONS, xcDist, eventName } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
