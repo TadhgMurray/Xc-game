@@ -59,7 +59,7 @@ test('the page keeps every result in a few kilobytes, and only true things', () 
   P.keepRunner(pro(6)); assert.equal(P.pastRunners().length, 2);
   for (let i = 0; i < 250; i++) c.history.push({ ...c.history[i % 4], s: 1 + (i % 20) });
   assert.ok(JSON.stringify(P.pastOf(c)).length < 16000, 'small');
-  assert.match(endPanels(past, true), /Past runners/); assert.match(endPanels(past, false), /no room/);
+  assert.match(endPanels(past, true), /Past careers/); assert.match(endPanels(past, false), /no room/);
   P.dropRunner(past.id); assert.equal(P.pastRunners().length, 1);
 });
 

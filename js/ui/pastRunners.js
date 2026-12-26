@@ -1,13 +1,12 @@
-// Past runners: the page a finished career leaves behind, the list of them on the menu, and the last season's panel
-// while it's being run. What's kept is in game/pastRunners.js.
+// The page a finished runner leaves behind, and the last season's panel while it's being run. What's kept is in
+// game/pastRunners.js; the list on the menu is pastCareers.js.
 import { esc, fmtTime, ordinal } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { trophyCls } from './careerPanels.js';
-import { ask, bandPage, onPage, panel, plural, tableHtml } from './pageKit.js';
+import { panel, plural, tableHtml } from './pageKit.js';
 import * as P from '../game/pastRunners.js';
 
-/** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career @typedef {P.Past} Past */
-const STYLE = 'display:grid;gap:24px';
+/** @typedef {import('./screenTypes.js').Career} Career @typedef {P.Past} Past */
 
 /** On the hub, in the last season. @param {Career} c */
 export function lastPanel(c) {
@@ -22,7 +21,7 @@ export function lastPanel(c) {
 /** @param {P.Moment} m */
 const momentHtml = (m) => `<p><b>${esc(m.when)}, ${esc(m.meet)}.</b> ${esc(m.t)}</p>`;
 /** What a career comes to, from what's kept of it. @param {Past} p */
-function pastPanels(p) {
+export function pastPanels(p) {
   const met = p.met.map(([nm, tm, w, l]) => `<tr><td><b>${esc(nm)}</b>${tm ? `<br><small class="muted">${esc(tm)}</small>` : ''}</td><td class="r num"><b>${w}–${l}</b></td></tr>`).join('');
   return `${p.end ? panel(p.said ? 'The last race' : 'Their last race', momentHtml(p.end) + (p.said && p.came ? `<p>${esc(p.came)}</p>` : '')) : ''}
     ${p.moments.length ? panel('Races to remember', p.moments.map(momentHtml).join('')) : ''}
@@ -47,38 +46,5 @@ export function wirePast(p) {
 }
 /** The career's last page. @param {Past} p @param {boolean} kept */
 export const endPanels = (p, kept) => pastPanels(p) + panel(kept ? 'Kept' : 'Not kept', kept
-  ? '<p>This page is under <b>Past runners</b> on the menu.</p>'
+  ? '<p>This page is under <b>Past careers</b> on the menu.</p>'
   : '<p>This browser had no room left for this page, so you won\'t see it again. Delete a save to make room for the next one.</p>');
-
-/** @param {number} at */
-const day = (at) => { try { return new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return ''; } };
-/** The list, from the menu. @param {App} app */
-export function pastPage(app) {
-  const l = P.pastRunners();
-  if (!l.length) { app.home(); return; }
-  bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Past runners', screen: 'past',
-    body: `<div class="slot-grid">${l.map((p) => `<article class="pcard slot-card"><span class="cl" style="background:${esc(p.color || 'var(--quiet)')}"></span><div class="slot-body"><div class="pc-h"><h4>${esc(`${p.first} ${p.last}`)}</h4></div>
-      <p class="slot-line">${esc(p.path.join(', '))}</p><p class="slot-more">${esc(P.pastLine(p))}</p><p class="slot-when muted">Finished ${esc(day(p.at))}</p>
-      <div class="btn-row slot-act"><button class="btn go" data-past="${esc(p.id)}">Open</button></div></div></article>`).join('')}</div>`,
-  });
-  onPage({ click: (b) => {
-    if (b.dataset.nav === 'home') { app.home(); return; }
-    if (b.dataset.past) onePage(app, b.dataset.past);
-  } });
-}
-/** @param {App} app @param {string} id */
-function onePage(app, id) {
-  const p = P.pastRunner(id), name = p ? `${p.first} ${p.last}` : '';
-  if (!p) { pastPage(app); return; }
-  bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-x="back">← Past runners</button>', title: esc(name), screen: 'past-one', style: STYLE,
-    head: `<p class="lead">${esc(p.path.join(', '))}. ${esc(P.pastLine(p))}</p>`,
-    body: `${pastPanels(p)}<div class="btn-row"><button class="btn go" data-x="back">Back</button><button class="btn small ghost" data-x="drop">Delete this page</button></div>`,
-  });
-  wirePast(p);
-  onPage({ sel: '[data-x]', click: (b) => {
-    if (b.dataset.x === 'back') pastPage(app);
-    if (b.dataset.x === 'drop') ask(app, `<h3>Delete this page?</h3><p>${esc(name)}'s career goes for good. Nothing else changes.</p>`, ['Delete it', 'Keep it'], () => { P.dropRunner(id); pastPage(app); });
-  } });
-}
