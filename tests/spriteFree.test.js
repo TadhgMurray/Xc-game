@@ -25,3 +25,19 @@ test('one come back twice is let go of, the first kept; one taken keeps its pixe
   pp.frameNo += 1000; pp.got('c', made());
   assert.equal(s.px, a.px); assert.equal(s.px.length, 6); assert.equal(pp.aheadPx, 6);
 });
+
+test('the ones used longest ago go first when it is full, whatever order they are used in, and none is moved in the map', () => {
+  const pp = people(), order = /** @type {string[]} */ ([]); let r = 7, moves = 0;
+  const set = pp.cache.set.bind(pp.cache); pp.cache.set = (k, v) => { moves++; return set(k, v); };
+  for (let i = 0; i < 4000; i++) {
+    r = (r * 1103515245 + 12345) % 2147483648;
+    const k = `k${r % 37}`, at = order.indexOf(k), n = moves;
+    pp.get(k, () => /** @type {any} */ ({ size: 1e6 }), true);
+    assert.equal(moves, n + (at < 0 ? 1 : 0));
+    if (at >= 0) order.splice(at, 1);
+    order.push(k); if (order.length > 24) order.shift();
+    assert.deepEqual([...pp.cache.keys()].sort(), [...order].sort()); assert.equal(pp.mem.px, order.length * 1e6);
+  }
+  const L = []; for (let s = pp.mem.old; s; s = s.next ?? null) L.push(s.key);
+  assert.deepEqual(L, order);
+});
