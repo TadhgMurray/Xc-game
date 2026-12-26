@@ -49,7 +49,7 @@ export function raceHtml(race, unit, ctrls) {
       </div>
       <div class="ticker" id="ticker"></div>
       <div class="console" id="console">
-        <div class="pl-place${race.runners.length > 99 ? ' big' : ''}"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
+        <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
         ${ctrls}
         <div class="prof-box">
           <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
