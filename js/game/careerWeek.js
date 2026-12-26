@@ -581,6 +581,15 @@ function mostRisen(b, start) {
   }
   return up;
 }
+/** The race `w` weeks on, if you're to run one: its load on `a`, a copy. @param {Career} c @param {Athlete} a @param {number} w */
+function raceToCome(c, a, w) {
+  const raced = (/** @type {number} */ i) => { const e = c.sched[i]; return e?.type === 'meet' && !meetSkipped(c, e) && (i > c.wi || !outThisWeek(c)) ? e : null; };
+  const e = raced(c.wi + w);
+  if (!e) return;
+  const trk = c.part === 'track', m = bodyMods(c), before = c.sched[c.wi + w - 1];
+  const b2b = before?.week === e.week - 1 && (w > 0 ? !!raced(c.wi + w - 1) : c.history.some((h) => h.s === c.season && !!h.track === trk && !!h.place && h.week === before.week));
+  B.applyLoad(a, B.raceInputs({ track: trk, event: (isIndoor(c) ? c.track?.ievents : c.track?.events)?.[0], ...(trk ? {} : courseGround(courseById(e.meet.course))), b2b }), { mul: m.mul, siteMul: m.siteMul });
+}
 // This week's chance of an injury on the current plan, and the site to watch. `mode` tries a
 // niggle choice ('train', 'cross', 'rest') for the flaring site without making it.
 /** @param {Career} c @param {Plan} [plan] @param {{mode?:NiggleMode|null}} [o] */
@@ -594,12 +603,12 @@ export function weekRisk(c, plan = c.plan, { mode = null } = {}) {
   const up = mostRisen(b, start), p = B.totalChance(ch);
   const site = Object.keys(ch).sort((x, y) => ch[y] - ch[x])[0] ?? null;
   // the most loaded spot after this week, and the chance of an injury over the next four weeks if
-  // you keep this plan and train through any flare (an injury only ever comes after a flare, so the
+  // you keep this plan, run your races and train through any flare (an injury only ever comes after a flare, so the
   // week's own chance is 0 until something is that sore)
   const top = B.worstNiggle(a);
   const most = top ? { site: top.site, load: top.load, name: B.siteName(a, top.site) } : null;
   let q = 1 - p;
-  for (let w = 1; w < 4; w++) { b.mode = 'train'; q *= 1 - B.totalChance(weekLoad({ ...c, plan }, a, inputs, null).ch); }
+  for (let w = 1; w < 4; w++) { raceToCome(c, a, w - 1); b.mode = 'train'; q *= 1 - B.totalChance(weekLoad({ ...c, plan }, a, inputs, null).ch); }
   const ahead = 1 - q;
   if (!up) return { p, site, up: null, most, ahead };
   const why = B.topCauses(a, up.site, 1).map(cause)[0] ?? null;

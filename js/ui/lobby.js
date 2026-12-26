@@ -9,6 +9,7 @@ import { KIT_KEYS } from '../game/multi.js';
 import { makeCode, makePid, cleanCode, cleanName, MAX_ONLINE, PROTO, CHAT_LEN } from '../net/protocol.js';
 import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
+import { TAKE_VER } from '../net/pace.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
 import { aheadSoon } from './aheadMeet.js';
 import { buildMpRace, sameCheck, sentCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
@@ -334,6 +335,9 @@ function playersList(list, myPid, { kick = false, hostPing = null, arm = null, t
   };
   let how = teams.length ? 'Everyone races for their team.' : 'Runners in the same uniform race as one team.';
   if (alone) how = 'Everyone races alone: no team scores.';
+  // (their game can't go on with a race whose host has gone, nor follow one that does: session.js canTake)
+  const old = list.find((p) => (p.gv ?? 0) < TAKE_VER);
+  if (old) how += ` ${esc(old.name)} has an older version: the race ends if the host leaves.`;
   return `<ul class="mp-list${teams.length ? ' teams' : ''}">${groupByTeam(list, teams, li)}</ul><p class="muted mp-small">${list.length} of ${MAX_ONLINE} places taken, ${ready} ready. ${how}</p>`;
 }
 /** the rules of a guillotine race in a line, for those here now @param {Setup} s @param {Player[]} pl */
@@ -635,7 +639,7 @@ function guestLobby(app, S, note = '') {
     const L = /** @type {Lobby | null} */ (S.lobby);
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-o="leave">← Leave</button>', title: L ? esc(or(L.name, 'In the lobby')) : 'Joining',
-      head: codeBlock(S), pageCls: 'mp-lobby', screen: 'mp-guest',
+      head: L ? codeBlock(S) : '', pageCls: 'mp-lobby', screen: 'mp-guest', // (a code to pass on once there is a race behind it)
       body: `<p class="mp-note" id="lb-note"${note ? '' : ' hidden'}>${esc(note)}</p>
         ${L ? `<div class="grid2"><div><h3>The race</h3><div id="lb-setup">${setupFacts(L.setup, L.pl)}</div><p class="muted" id="lb-phase">${phaseLine(L, S.pid)}</p><div id="lb-watch">${watchBtn(L, S.pid)}</div></div>
           <div><h3>Runners</h3><div id="lb-players"></div><div id="lb-myteam"></div><div id="lb-me">${meEditor(me, me.ready, !!teamsOf(L.setup).length)}</div></div></div>

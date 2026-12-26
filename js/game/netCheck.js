@@ -12,9 +12,9 @@ export const rec = (x) => (typeof x === 'object' && x !== null ? /** @type {Reco
 export const at = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 // text with no markup or control characters, at most `n` long (`d` if there's none)
 /** @param {unknown} s @param {string} [d] @param {number} [n] */
-export const cleanText = (s, d = '', n = 40) => String(s ?? '')
+export const cleanText = (s, d = '', n = 40) => String(s ?? '').replace(/'/g, '\u2019') // (an apostrophe, but not one that markup reads)
   // eslint-disable-next-line no-control-regex -- control characters are what it removes
-  .replace(/[\u0000-\u001f\u007f-\u009f<>&\x22\x27\x60\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n) || d;
+  .replace(/[\u0000-\u001f\u007f-\u009f<>&\x22\x60\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, n) || d;
 /** @param {unknown} s @param {string} d */
 export const hex = (s, d) => (typeof s === 'string' && /^#[0-9a-f]{3,8}$/i.test(s) ? s : d);
 /** @param {unknown} x @param {number} lo @param {number} hi @param {number} d */
