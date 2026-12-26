@@ -164,7 +164,16 @@ test('team careers: data from other members is cleaned, and a result that does n
   assert.ok(!TC.sheetFits(B.c, sheet, B.uid));
   TC.addSheet(A, sheet); share();
   const sb = TC.teamState(B, now);
-  const r = TC.catchUp(B.c, sb.def, { g: sb.clk.g, sheets: sb.sheets, uid: B.uid, now });
+  // a step at a time (js/ui/runOut.js) it is the same meet; and with the page closed in the middle of it, begun again from the save
+  const plain = (c) => { const { rivals, ...x } = wire(K.packCareer(K.migrateCareer(wire(K.packCareer(c))))); return [x, rivals.map((v) => ({ ...v, ath: { ...v.ath, id: '' } }))]; };
+  const stepped = K.migrateCareer(wire(K.packCareer(B.c))), o = { g: sb.clk.g, sheets: sb.sheets, uid: B.uid, now };
+  let n = 0, half = null; const it = TC.catchUpSteps(stepped, sb.def, o); let q = it.next();
+  while (!q.done) { if (++n === 300) half = K.migrateCareer(wire(K.packCareer(stepped))); q = it.next(); }
+  assert.ok(half && n > 600, `${n} steps`); assert.equal(half.history.length, 0);
+  TC.catchUp(half, sb.def, o);
+  const r = TC.catchUp(B.c, sb.def, o);
+  assert.deepEqual(q.value.lines.map((x) => x.lines), r.lines.map((x) => x.lines));
+  assert.deepEqual(plain(stepped), plain(B.c)); assert.deepEqual(plain(half), plain(B.c));
   assert.ok(r.lines[0].local);
   assert.ok(r.lines[0].lines.some((t) => /didn't match/.test(t)));
   assert.equal(B.c.history.length, 1);

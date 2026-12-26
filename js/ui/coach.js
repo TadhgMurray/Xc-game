@@ -17,6 +17,7 @@ import { rivalsPanel, honorsPanel } from './rivals.js';
 import { onPage, ask, q, flashHtml, stars, segButtons, plural, BIG, bandPage, panel } from './pageKit.js';
 import { meter } from './careerPanels.js';
 import * as CY from './coachYear.js';
+import { runSteps, runShare } from './runOut.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Flash} Flash */
@@ -354,7 +355,9 @@ function officeHandlers(app, g, e) {
       if (e && onAthClick(app, g, e, b)) return;
       const act = b.dataset.act;
       if (act === 'prospects') return prospects(app, g);
-      if (act === 'week') { C.startWeek(g); save(g); return route(app, g); }
+      if (act === 'week') { // (a hurt runner's team races without them, here and now)
+        return runSteps(app, 'Running the week', C.startWeekSteps(g), (at) => (at.i + runShare(at.race)) / at.n, () => { save(g); route(app, g); });
+      }
       if (act === 'year') { C.endYear(g); save(g); return CY.yearEnd(app, g, nav(app, g)); }
       if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); app.home(); });
     },

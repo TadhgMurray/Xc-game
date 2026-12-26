@@ -81,6 +81,9 @@ const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 /** @param {unknown} s */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
 
+/** work that can be done a step at a time, all in one go @template T @param {Generator<unknown, T>} it @returns {T} */
+export function allAtOnce(it) { let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+
 // --- storage (may be unavailable inside sandboxed frames) ------------------
 export const store = {
   /** keys another tab has written since this one read them: not written over from here (that lost the other tab's weeks) */

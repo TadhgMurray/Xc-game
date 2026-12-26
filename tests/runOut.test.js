@@ -7,7 +7,7 @@ const { RNG } = await import('../js/util.js');
 const { courseById, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField } = await import('../js/game/fields.js');
-const { runOut, runOutAll, runShare } = await import('../js/ui/runOut.js');
+const { runOut, runOutAll, runShare, runSteps } = await import('../js/ui/runOut.js');
 
 const race = (id, div, nTeams, seed) => {
   const c = courseById(id), f = makeField(new RNG(seed), { divKey: div, nTeams });
@@ -84,4 +84,13 @@ test('what the results need is made after the race is run and rated, a piece a t
   app.closeModal = () => { did.push('closed'); close?.call(app); };
   await runOut(app, r, 0.25, undefined, () => { did.push(r.done && r._ratings ? 'piece' : 'too soon'); return ++n < 4; });
   assert.deepEqual(did, ['piece', 'piece', 'piece', 'piece', 'closed']);
+});
+
+test('the game\'s own work: at once with no card if it is short, else behind one, its bar by what the work says', async () => {
+  const app = page(), said = [];
+  function* work(ms) { for (let i = 0; i < 10; i++) { for (const t = performance.now(); performance.now() - t < ms;); yield i; } return 'done'; }
+  runSteps(app, 'Work', work(0), (i) => i / 10, (v, waited) => said.push([v, waited]));
+  assert.deepEqual(said, [['done', false]]); assert.ok(!app.open);
+  await new Promise((ok) => { runSteps(app, 'Work', work(20), (i) => { said.push(i); return i / 10; }, (v, waited) => { assert.ok(!app.open); ok(said.push([v, waited])); }); assert.ok(app.open && app.m.dataset.lock); });
+  assert.deepEqual(said.at(-1), ['done', true]); assert.equal(app.bar.style.width, '100.0%'); assert.ok(said.slice(1, -1).every((i) => i > 0 && i < 10));
 });
