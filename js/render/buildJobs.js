@@ -9,6 +9,7 @@ import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
+import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 import { meshOf } from './solids.js';
 
@@ -174,16 +175,18 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
   return { dist, woods };
 }
 
+/** @typedef {{ V: Float32Array, I: Uint32Array }} Laid */
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
- * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G
- * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'road' | 'paint' | 'lanes'> & { held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
+ * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
  */
-export function* osmGeom(osm, G) {
+export function* osmGeom(osm, G, way) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
-  const { road, paint, lanes, bridges } = roadGeom(osm, hz);
+  const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
   yield;
+  const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
   return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
 }
 
