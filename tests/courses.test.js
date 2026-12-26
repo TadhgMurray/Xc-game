@@ -996,3 +996,12 @@ test('Hippodrome Roberty: distances, source and times', () => {
   assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
   assert.equal(c.s.filter((q) => q[2].startsWith('The East Side')).length, 4, 'the middle loop and three large ones');
 });
+
+test('Hippodrome de la Plage: distances, source and times', () => {
+  const c = courseById('hyeres');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10117, 8087, 8087, 5947, 4157]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Pinewood')).length, 4, 'four long loops');
+  assert.ok(Math.abs(champWinner('hyeres', 'proM', null, 88) / 1760 - 1) < 0.03, 'men 10.117 km (29:20 in 2015)');
+  assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
+});
