@@ -106,6 +106,7 @@ export const CLIMATE = {
   nrc: { rain: 0.22 },
   toro: { rain: 0.2 },
   wood: { rain: 0.02 },
+  lisbon: { rain: 0.3 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -192,6 +193,7 @@ export const SEASON = {
   nrc: [11.9, 10.8],
   toro: [3.6, 11.5],
   wood: [5.4, 9.6],
+  lisbon: [6.4, 12.3],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
