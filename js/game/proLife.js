@@ -27,7 +27,7 @@ export const LIVING = 12000;
 /** @type {Record<Buy, { cost: number, label: string, short: string, sub: string }>} */
 export const BUYS = {
   camp: { cost: 15000, label: 'Altitude camp in Flagstaff', short: 'camp', sub: 'Three weeks before the season. Endurance +0.6, and a tired first week.' },
-  therapy: { cost: 10000, label: 'Physical therapy all winter', short: 'therapy', sub: 'Your legs recover a little faster every week, and sore spots settle sooner.' },
+  therapy: { cost: 7500, label: 'Physical therapy all winter', short: 'therapy', sub: 'Your legs recover a little faster every week, and sore spots settle sooner.' },
   early: { cost: 5000, label: 'Fly out early', short: 'early flights', sub: 'No tired legs from the trips abroad.' },
 };
 const BUY_KEYS = /** @type {Buy[]} */ (Object.keys(BUYS));

@@ -14,11 +14,12 @@ import { PAVED } from '../data/paved.js';
 const WHITE = '#f1eee6';
 /** the field inside, by course. pitch: its corners in the oval as the aerial photograph has them, m along
  * the straights from the middle and across; turf: grass from curb to curb as far as this along the way the straights lie (m
- * from the middle), the track's surface past it, with a soccer field marked on it, so long and wide */
+ * from the middle; under 0, from there on), the track's surface past it, with a soccer field marked on it, if any, so long and wide */
 /** @type {Record<string, { pitch?: number[][], turf?: number, lines?: [number, number] }>} */
 const FIELDS = {
   mtsac: { pitch: [[-53.9, -26.9], [-55, 27.4], [59.6, 27.4], [59.9, -25.8]] },
   elgoibar: { turf: 51, lines: [92, 60] },
+  lane: { turf: -57 },
 };
 
 /** the tracks of a race's course @param {View} v @returns {TrackOval[]} */
@@ -31,8 +32,8 @@ export const tracksOf = (v) => {
  * @type {Record<string, TrackOval>} */
 const OVALS = Object.fromEntries(Object.entries(PAVED).flatMap(([id, { oval: o }]) => (o
   ? [[id, { x: o.at[0], y: o.at[1], ux: o.u[0], uy: o.u[1], str: o.str, r: o.r, w: o.w, a: 0, b: 0, t0: 0, dir: 1 }]] : [])));
-/** a course's track's color, if not the usual red @param {{ sc: { course: { id: string } } }} v */
-export const trackColor = (v) => PAVED[v.sc.course.id]?.oval?.col ?? null;
+/** a course's track's color, if not the usual red @param {{ sc: { course: { id: string, oval400?: { col?: string } } } }} v */
+export const trackColor = (v) => v.sc.course.oval400?.col ?? PAVED[v.sc.course.id]?.oval?.col ?? null;
 
 /** What a running track has at a world point: its surface, the turf inside, or null, neither; its surface taken to be this much
  * wider (m). @param {View} v @param {number} x @param {number} y @param {number} [more] @returns {'track' | 'turf' | null} */
@@ -43,7 +44,8 @@ export function trackAt(v, x, y, more = 0) {
     if (d > o.w + more) continue;
     if (d < 0 && o === OVALS[v.sc.course.id]) continue; // (the field inside left as the ground is)
     const F = FIELDS[v.sc.course.id];
-    let green = a < (F?.turf ?? -1e9);
+    const turf = F?.turf ?? 0;
+    let green = !!turf && a * Math.sign(turf) < Math.abs(turf);
     if (F?.pitch) green = Math.abs(a) < 58 && Math.abs(b) < 27;
     return d < 0 && green ? 'turf' : 'track';
   }
@@ -66,9 +68,9 @@ export function trackPieces(v, o) {
     });
   };
   /** @type {Piece[]} */ const out = [];
-  const cut = Math.min(end, F.turf ?? -end), whole = o !== OVALS[v.sc.course.id];
-  if (cut > -end) out.push({ rows: field(-end, cut), col: 'turf' });
-  if (whole && cut < end) out.push({ rows: field(cut, end), col: null });
+  const past = (F.turf ?? 0) < 0, cut = Math.min(end, F.turf ?? -end), whole = o !== OVALS[v.sc.course.id];
+  if (cut > -end && (whole || !past)) out.push({ rows: field(-end, cut), col: past ? null : 'turf' });
+  if (whole && cut < end) out.push({ rows: field(cut, end), col: past ? 'turf' : null });
   if (F.pitch) { const [A, B, C, D] = F.pitch.map(([p, q]) => from(o, p, q)), a = row(A, D, 29), b = row(B, C, 29); out.push({ rows: a.map((p, i) => row(p, b[i], 18)), col: 'turf' }); }
   const n = Math.ceil(L / 2);
   out.push({ rows: Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_u, k) => onOval(o, (i / n) * L, (k / 4 - 0.5) * o.w))), col: null });
