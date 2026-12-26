@@ -1,0 +1,72 @@
+// The behind view drawn on a worker (viewWorker.js, a trial): what crosses to it (viewPack.js) is all the drawing reads, and
+// arrives as it was sent; what it can't draw stays the page's; and nobody has it who didn't ask.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { COURSES, raceDistance } from '../js/data/courses.js';
+import { makeField, scoringFor } from '../js/game/fields.js';
+import { facesIn } from '../js/render/standIn.js';
+import { drawable, pack, pictureOf, raceFrom, roomFor, unpack } from '../js/render/viewPack.js';
+import { Race } from '../js/sim/race.js';
+import { viewHand } from '../js/ui/viewHand.js';
+import { RNG } from '../js/util.js';
+
+/** @param {string} id @param {any} [more] @returns {any} */
+function raceAt(id, more = {}) {
+  const course = /** @type {any} */ (COURSES).find((/** @type {any} */ c) => c.id === id), div = 'colM';
+  const f = makeField(new RNG(3), { divKey: div, nTeams: 6 });
+  return new Race(/** @type {any} */ ({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9, ...more }));
+}
+const sets = () => /** @type {any} */ ({ timeScale: 1, zoomTarget: 1.2, insetBottom: 170, hideBottom: 160, follow: null, ghost: null });
+
+test('the race to draw is where the race is, picture after picture', () => {
+  const race = raceAt('mtsac'), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race)), a = sets(), b = sets();
+  a.follow = race.runners[7];
+  for (let k = 0; k < 6; k++) {
+    for (let i = 0; i < 500; i++) race.step(0.1);
+    if (k === 2) race.runners[3].fall = { t0: race.t, dur: 2.5, side: -1 };
+    if (k === 4) race.runners[3].fall = null;
+    pack(A, race, a, 0.016, { see: k % 2 > 0, high: k > 2 });
+    const look = { see: false, high: false };
+    unpack(A, far, b, look);
+    assert.equal(far.t, race.t); assert.deepEqual(look, { see: k % 2 > 0, high: k > 2 });
+    assert.deepEqual([b.timeScale, b.zoomTarget, b.insetBottom, b.hideBottom, b.follow?.idx], [1, 1.2, 170, 160, 7]);
+    assert.deepEqual(far.order.map((r) => r.idx), race.order.map((/** @type {any} */ r) => r.idx));
+    assert.equal(far.leader.idx, race.leader.idx);
+    for (const r of race.runners) {
+      const q = /** @type {any} */ (far.runners[r.idx]);
+      for (const f of ['s', 'l', 'v', 'curPlace', 'place', 'done', 'bonk', 'teamId', 'isPlayer']) assert.equal(q[f], r[f], `${f} of ${r.idx}`);
+      assert.deepEqual(q.fall && { t0: q.fall.t0, dur: q.fall.dur, side: q.fall.side }, r.fall && { t0: r.fall.t0, dur: r.fall.dur, side: r.fall.side });
+      assert.equal(q.ath.id, r.ath.id);
+    }
+    // the ground as the field has cut it up, as far as it can be seen (chase.js reach)
+    const s = Math.floor(a.follow.s), M = race.track.mudness;
+    for (let m = Math.max(0, s - 10); m < Math.min(M.length, s + 660); m++) assert.equal(far.track.mudness[m], M[m], `ground at ${m}`);
+  }
+});
+
+test('one array serves every picture: nothing is made for it', () => {
+  const race = raceAt('shelby'), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race)), order = far.order, first = far.runners[0];
+  for (let k = 0; k < 3; k++) { race.step(0.1); pack(A, race, sets(), 0.016, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false }); }
+  assert.equal(far.order, order); assert.equal(far.runners[0], first);
+});
+
+test('a race it has no way to draw stays the page\'s, and so does every race nobody asked it for', () => {
+  const race = raceAt('shelby');
+  assert.ok(drawable(race));
+  for (const k of ['steeple', 'cuts', 'onCourse', 'online', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);
+});
+
+test('the fonts of a stylesheet the page may not read are found in its text', () => {
+  const css = `/* latin */ @font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 700; font-display: swap;
+    src: url(https://f.example/a.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131; }\n@font-face{font-family:Own;src:url("../b.woff2")}`;
+  assert.deepEqual(facesIn(css, 'https://x.example/css/s.css'), [
+    { family: 'Barlow Condensed', src: 'url("https://f.example/a.woff2") format(\'woff2\')', d: { style: 'normal', weight: '700', stretch: undefined, unicodeRange: 'U+0000-00FF, U+0131' } },
+    { family: 'Own', src: 'url("https://x.example/b.woff2")', d: { style: undefined, weight: undefined, stretch: undefined, unicodeRange: undefined } }]);
+});
+
+test('the built game has it as a program of its own, found by the page\'s link', () => {
+  const at = (/** @type {string} */ f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(at('index.html'), /id="view-worker" href="js\/viewWorker\.js"/); assert.match(at('scripts/build.mjs'), /js\/viewWorker\.js/);
+});
