@@ -611,9 +611,10 @@ let PXT = new Float64Array(1024);
  * thinner than a pixel there, and the palette pass broke it into dashes that crawled as the
  * camera moved.
  * @param {CanvasRenderingContext2D} ctx @param {number[]} pts x, y pairs in the context's units @param {string} col
- * @param {number} w the width in the context's units
+ * @param {number} w the width in the context's units @param {import('./steadyPeople.js').SteadyPeople} [also] told of each piece of it
  */
-export function pxLine(ctx, pts, col, w) {
+// eslint-disable-next-line max-params -- a line's own, and who else is to know
+export function pxLine(ctx, pts, col, w, also) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
   const rec = /** @type {any} */ (ctx).isRec;
   if (rec) { // the stand-in for the canvas that puts it in the 3D picture: a strip n pixels thick a segment, which it
@@ -626,6 +627,7 @@ export function pxLine(ctx, pts, col, w) {
       // (on the same pixels the squares were: a square n wide began n >> 1 left of the point)
       const X1 = Math.round(m.a * pts[i] + m.e) + c0, Y1 = Math.round(m.d * pts[i + 1] + m.f) + c0;
       if (i) {
+        also?.line(X0 - c0, Y0 - c0, X1 - c0, Y1 - c0, n);
         const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), h = n / 2;
         const ox = flat ? 0 : h, oy = flat ? h : 0, ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
         const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;
@@ -647,8 +649,8 @@ export function pxLine(ctx, pts, col, w) {
     if (i) {
       const steps = Math.max(Math.abs(X1 - X0), Math.abs(Y1 - Y0), 1);
       for (let j = i === 2 ? 0 : 1; j <= steps; j++) {
-        path.rect(Math.round(X0 + ((X1 - X0) * j) / steps) - (n >> 1), Math.round(Y0 + ((Y1 - Y0) * j) / steps) - (n >> 1),
-            n, n);
+        const x = Math.round(X0 + ((X1 - X0) * j) / steps) - (n >> 1), y = Math.round(Y0 + ((Y1 - Y0) * j) / steps) - (n >> 1);
+        path.rect(x, y, n, n); also?.rect(x, y, n, n);
       }
     }
     X0 = X1; Y0 = Y1;

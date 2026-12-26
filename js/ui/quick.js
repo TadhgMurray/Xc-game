@@ -15,7 +15,7 @@ import { hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
-import { eventFit, specialize } from '../sim/trackEvents.js';
+import { pickSpecialists } from '../sim/trackEvents.js';
 import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
@@ -274,8 +274,8 @@ export function quickState(s, preset) {
   let kind = preset.track ? 'track' : (s.kind ?? 'xc');
   if (preset.course) kind = 'xc';
   return {
-    kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev ?? {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div ?? 'hsB',
-    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
+    kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev && typeof s.ev === 'object' ? s.ev : {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div && Object.hasOwn(DIVS, s.div) ? s.div : 'hsB', // (a damaged save kept the page from opening)
+    field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: LEVELS.some((l) => l.k === s.level) ? /** @type {QuickState['level']} */ (s.level) : 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
@@ -413,13 +413,13 @@ function ready(st) {
   clearTimeout(soon);
   if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
   // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
-  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  withCode((m) => m.aheadLoad(course, true));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
     withCode((m) => {
       const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
       if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
-      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+      else m.aheadRace({ course, distance: D, n, solo: true }); // (seen from the side: what it stands on all the same)
     });
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;
@@ -533,8 +533,7 @@ export function soloRace(rng, st) {
 export function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include ?? [];
   const f = fieldOf(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes), event: ev });
-  const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
-  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   /** @type {Record<string, Team>} */
   const teams = {};
   const entrants = [];

@@ -110,7 +110,7 @@ N = json.loads(subprocess.run(['node', os.path.join(HERE, 'near.mjs'), o.id], ca
 LINE = np.c_[N['X'], N['Y']]; T = cKDTree(LINE)
 js = open(os.path.join(ROOT, 'js/data/osm', o.id + '.js')).read(); OSM = json.loads(js[js.index('OSM = ') + 6:].rstrip().rstrip(';'))
 have = Feet()
-for b in OSM['blds']: have.add(np.array(b[1:]).reshape(-1, 2))
+for b in OSM['blds']: have.add(np.array(b[1:1 + (len(b) - 1) // 2 * 2]).reshape(-1, 2))  # (a last number: looks.py)
 for f in N['feet']: have.add(f)
 rp, rw = [], []
 for r in OSM['roads']:

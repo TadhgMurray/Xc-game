@@ -546,3 +546,21 @@ test('the results of an online race lead with your own place, not the best of ev
     assert.ok(!/Your runners/.test(whereHtml(sheetOf(race, { myTeam: me.teamId }))));
   }
 });
+
+test('every track event is the same race on every machine, field and all, to the finish', async () => {
+  const { DIVISIONS } = await import('../js/data/courses.js'), { eventsFor, trackEntrants } = await import('../js/game/track.js');
+  const who = ['Ana', 'Ben'].map((name, i) => ({ name, pid: `p${i}`, kit: 'red', level: 'star', str: 'allround' }));
+  for (const div of ['hsB', 'colW', 'colM', 'proM', 'proW']) {
+    for (const ev of eventsFor({ tier: DIVISIONS[div].tier }, false)) {
+      const make = () => buildMpRace({ kind: 'track', place: 'hayward', div, ev, field: 'inv', weather: 'live', seed: 77 }, who), a = make(), b = make();
+      assert.equal(raceCheck(a), raceCheck(b), `${div} ${ev}`);
+      if (ev !== 3001 || div !== 'colM') continue;
+      for (let i = 0; i < 9000 && !a.done; i++) { a.step(0.1); b.step(0.1); assert.equal(P.raceChecksum(a), P.raceChecksum(b), `${ev} at ${a.t.toFixed(1)} s`); }
+      assert.ok(a.done);
+    }
+  }
+  // (and a team career's steeplechase, built on each one's phone)
+  const { RNG } = await import('../js/util.js');
+  const field = () => trackEntrants(new RNG(5), { tier: 'hs', sex: 'M', meet: { key: 'x', name: 'x', lvl: 4, teams: 12, depth: 3 }, ev: 2001, include: [], myTeam: { id: 'none' } }).entrants.map((e) => `${e.ath.first} ${e.ath.last} ${e.ath.hrd}`);
+  assert.deepEqual(field(), field());
+});

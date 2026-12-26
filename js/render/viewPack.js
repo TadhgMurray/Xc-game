@@ -15,6 +15,8 @@ import { clamp } from '../util.js';
  *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
 /** a race to draw, as it is sent @typedef {ReturnType<typeof pictureOf>} Picture */
 
+/** out at a cut of a guillotine race: which one and when, the drawing doesn't ask */
+const OUT = /** @type {SceneRunner['out']} */ (/** @type {unknown} */ ({}));
 const KINDS = ['rain', 'snow', 'sleet'];
 /** the numbers before the runners', and each runner's */
 const HEAD = 32, EACH = 13;
@@ -24,19 +26,20 @@ const BACK = 40, AHEAD = 800;
 /** What can be drawn there so far: a race on foot, with nothing on the course that the race itself moves. Not on a track, whose
  * ground is drawn on the canvas, cut off at lines inside an art pixel: a worker's canvas cuts those hard, and they'd show.
  * @param {SceneRace} race */
-export const drawable = (race) => !race.course.track && !race.steeple && !race.cuts && !race.onCourse && !race.online && !('figures' in race);
+export const drawable = (race) => !race.course.track && !race.steeple && !race.onCourse && !('figures' in race);
 
 /** The race as the drawing wants it, to be sent (postMessage copies it, and what two of its parts share they still share).
  * @param {SceneRace} race */
 export function pictureOf(race) {
   return {
-    t: race.t, D: race.D, seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
+    cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
     player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
   };
 }
-/** a runner's own part in it @param {SceneRunner} r */
-const drawnOf = (r) => ({ idx: r.idx, teamId: r.teamId, s: r.s, l: r.l, v: r.v, vl: r.vl ?? r.l, phase: r.phase, curPlace: r.curPlace, place: r.place, ph: { cs: r.ph.cs } });
+/** a runner's own part in it (vl: not drawn yet, none, and the first picture puts them where they are: sent a race put on to the middle, they
+ * slid there from the start) @param {SceneRunner} r */
+const drawnOf = (r) => ({ idx: r.idx, teamId: r.teamId, s: r.s, l: r.l, v: r.v, vl: r.vl ?? null, phase: r.phase, curPlace: r.curPlace, place: r.place, ph: { cs: r.ph.cs } });
 
 /** The race to draw, from what was sent. @param {Picture} q @returns {SceneRace} */
 export function raceFrom(q) {
@@ -46,12 +49,12 @@ export function raceFrom(q) {
   const runners = /** @type {SceneRunner[]} */ (/** @type {unknown} */ (q.runners.map((r) => ({
     ath: r.ath, team: r.team, teamId: r.teamId, idx: r.idx, isPlayer: r.isPlayer, tag: r.tag, s: r.s, l: r.l, v: r.v, vl: r.vl, phase: r.phase,
     curPlace: r.curPlace, place: r.place, done: false, bonk: false, fall: null, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
-    vEq: 0, ph: r.ph, lean: 0, time: null,
+    vEq: 0, ph: r.ph, lean: 0, time: null, out: undefined,
   }))));
   /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
   const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
     player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
-    steeple: null, cuts: null, onCourse: null,
+    steeple: null, cuts: q.cuts, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };
   return /** @type {SceneRace} */ (/** @type {unknown} */ (race));
 }
@@ -75,7 +78,7 @@ export function pack(A, race, set, dt, look, side = false) {
   for (let i = 0; i < R.length; i++) {
     const r = R[i], d = r.fall;
     A[o] = r.s; A[o + 1] = r.l; A[o + 2] = r.v; A[o + 3] = r.curPlace; A[o + 4] = r.place;
-    A[o + 5] = (r.done ? 1 : 0) + (r.bonk ? 2 : 0) + (d ? 4 : 0);
+    A[o + 5] = (r.done ? 1 : 0) + (r.bonk ? 2 : 0) + (d ? 4 : 0) + (r.out ? 8 : 0);
     if (d) { A[o + 6] = d.t0; A[o + 7] = d.dur; A[o + 8] = d.side; }
     A[o + 9] = O[i].idx; A[o + 10] = r.vEq; A[o + 11] = r.lean ?? 0; A[o + 12] = r.time ?? -1;
     o += EACH;
@@ -103,7 +106,7 @@ export function unpack(A, race, set, look) {
   let o = HEAD;
   for (let i = 0; i < R.length; i++) {
     const r = R[i], k = A[o + 5];
-    r.s = A[o]; r.l = A[o + 1]; r.v = A[o + 2]; r.curPlace = A[o + 3] | 0; r.place = A[o + 4] | 0; r.done = (k & 1) > 0; r.bonk = (k & 2) > 0;
+    r.s = A[o]; r.l = A[o + 1]; r.v = A[o + 2]; r.curPlace = A[o + 3] | 0; r.place = A[o + 4] | 0; r.done = (k & 1) > 0; r.bonk = (k & 2) > 0; r.out = k & 8 ? OUT : undefined;
     if (!(k & 4)) r.fall = null;
     else if (r.fall?.t0 !== A[o + 6]) r.fall = { t0: A[o + 6], dur: A[o + 7], side: A[o + 8] };
     O[i] = R[A[o + 9]]; r.vEq = A[o + 10]; r.lean = A[o + 11]; r.time = A[o + 12] < 0 ? null : A[o + 12];

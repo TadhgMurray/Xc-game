@@ -64,7 +64,7 @@ export function dist2(a, b) {
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
- * @param {{ surface?: string, indoor?: boolean, weather?: string }} [course]
+ * @param {{ surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[] }} [course]
  * @param {boolean} [gray] whether the sky is gray at any time in the race
  */
 export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear') {
@@ -110,9 +110,35 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));
   for (const [h, n] of NATURAL) ramp(h, n).forEach((c) => add(c));
   if (course.surface) ramp(course.surface, 7).forEach((c) => add(c));
+  // (a barn the race runs through: its boards and its hay, in shade too, which had only the ground's shades to go to: green)
+  if (course.features?.some((f) => f.type === 'barn')) for (const h of BARN) ramp(h, 11, 0.62, 0.3).forEach((c) => add(c, 24));
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
+  }
+  return P;
+}
+
+/** old boards, wet, dry and new, and hay (barn.js) */
+const BARN = ['#4b3828', '#8f714f', '#a87a49', '#7d6b5a', '#b0914e', '#705a41'];
+
+/** asphalt, its shoulders and paving, as chaseRoads.js and chaseGL.js color them */
+const LAID = ['#55585b', '#5c5f62', '#5f6164', '#696a6b', '#7a7a76', '#8e8e88'];
+/** how close (dist2) a color has to be to one of laidGrays to be made that */
+const LAID_NEAR = 80;
+
+/**
+ * The grays of the roads and lots, darker and lighter as the land turns to the sun and on into the haze (chaseGL.js).
+ * With the scene's few grays only, a flat road went from its own gray to a green one at a hard straight edge some way on.
+ * Apart from the palette, for what is that very gray only: among its colors they took gray-green hills and walls too.
+ * @param {{ sky: string[] }} theme @returns {RGB[]}
+ */
+export function laidGrays(theme) {
+  /** @type {RGB[]} */
+  const P = [];
+  for (const h of LAID) for (let k = -4; k <= 4; k++) for (let f = 0; f <= 16; f++) {
+    const c = hexToRgb(mix(mix(h, k > 0 ? '#ffffff' : '#000000', Math.abs(k) * 0.035), theme.sky[1], f / 26));
+    if (!P.some((q) => dist2(q, c) < 24)) P.push(c);
   }
   return P;
 }
@@ -125,9 +151,13 @@ const FAR = 9 * 34 * 34;
  * are left as they are; colors marked with keep() (the sprites') are never touched.
  */
 export class Quantizer {
-  /** @param {RGB[]} pal */
-  constructor(pal) {
+  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
+  constructor(pal, laid = []) {
     this.pal = pal;
+    /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
+     * @type {(RGB[] | undefined)[]} */ this.laid = [];
+    const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
+    for (const q of laid) for (let g = Math.max(0, q[1] - reach); g <= Math.min(255, q[1] + reach); g++) (this.laid[g] ??= []).push(q);
     const n = pal.length;
     this.palR = new Uint8Array(n);
     this.palG = new Uint8Array(n);
@@ -158,11 +188,24 @@ export class Quantizer {
   }
   /** none kept: another race, its own pictures to be made (Scene.again) */
   forget() { this.keepBits.fill(0); this.era = {}; }
+  /** the roads' gray this is, or -1 @param {number} r @param {number} g @param {number} b */
+  laidGray(r, g, b) {
+    const near = this.laid[g];
+    if (!near || Math.abs(r - g) > 24 || Math.abs(b - g) > 40) return -1;
+    let best = -1, bd = LAID_NEAR;
+    for (const q of near) {
+      const dr = r - q[0], dg = g - q[1], db = b - q[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; best = (q[0] << 16) | (q[1] << 8) | q[2]; }
+    }
+    return best;
+  }
   /**
    * the palette color for (r, g, b) as 0xRRGGBB, or -2 to leave it @param {number} r @param {number} g @param
    * {number} b
    */
   nearest(r, g, b) {
+    const own = this.laidGray(r, g, b);
+    if (own >= 0) return own;
     if (g === this.rowG && b === this.rowB) return this.inRow(r);
     this.rowG = g; this.rowB = b; this.rowN = -1;
     let best = -2, bd = FAR;

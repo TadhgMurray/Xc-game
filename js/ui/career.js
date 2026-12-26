@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
-import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName, weeksOut, has } from '../game/training.js';
+import { FOCUS, freshness, siteName, INJURIES, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
@@ -23,6 +23,10 @@ import * as WO from '../game/workouts.js';
 import * as CA from '../game/carryOn.js';
 import * as TL from '../game/trial.js';
 import { goalPage, goalPanel, goalEndHtml } from './goal.js';
+import { minutesPanel } from './minutes.js';
+import { inJv } from '../game/varsity.js';
+import { canSkip, canStudy } from '../game/early.js';
+import { careerSeason, careerSeasons, wireSeasons, xcTable } from './seasons.js';
 import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
@@ -41,7 +45,7 @@ import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
-import { slotPicker } from './slots.js';
+import { slotPicker, KEPT } from './slots.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
@@ -80,7 +84,7 @@ const PHIL = /** @type {Record<string, { label: string, sub: string, detail: str
 const TACTIC = /** @type {Record<string, { label: string, tip: string }>} */ (TACTICS);
 const planCard = /** @type {(c: Career, wk: unknown, o: { raceWeek: boolean, champ: boolean, injured: boolean, collegeCoach: { why: string } | null }) => string} */ (/** @type {unknown} */ (TR.planCard));
 const careerCtx = /** @type {(c: Career, o: { autoFn: () => void }) => ReturnType<typeof TR.careerCtx>} */ (/** @type {unknown} */ (TR.careerCtx));
-const board = /** @type {(app: App, c: Career, o: { signing?: boolean, back?: () => void, onSign?: () => void }) => void} */ (/** @type {unknown} */ (recruitingBoard));
+const board = /** @type {(app: App, c: Career, o: { signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void }) => void} */ (/** @type {unknown} */ (recruitingBoard));
 
 export const hasCareer = () => !!K.loadCareer();
 /** the career being played, or an error for the menu to report (main.js) @param {App} app */
@@ -93,7 +97,7 @@ function openCareer(app) {
 const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back);
 /** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
 export function careerEntry(app) {
-  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
+  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', past: (raw) => { const c = K.migrateCareer(raw); return c && PR.hasRaced(c) ? () => PR.keepCareer(c) : null; }, newLabel: 'New career', screen: 'career-slots',
     open: () => openCareer(app), create: (back) => startCareer(app, back) });
 }
 /** Continue career on the menu: straight into the career played last. @param {App} app */
@@ -198,7 +202,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -324,7 +328,7 @@ function sideHtml(c, { prog, trk, e }) {
   const training = foldRow('training', 'Training', 'Workouts and what they did', `${TR.workoutPanel(c)}${formChart(c)}${TR.progressPanel(c)}`);
   const schedule = foldRow('sched', 'Schedule', trk ? `Your events, all ${last} weeks` : `All ${last} weeks`, `${trk ? eventsPanel(c) : ''}${sched}`);
   const under = open ? `<div class="frows">${training}${schedule}${diary}</div>` : '';
-  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
+  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${minutesPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
     ${body}${open ? '' : training}
     ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
     ${prog ? foldRow('program', 'Program', `${ordinal(K.pollRank(c))} nationally`, `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
@@ -332,6 +336,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
     ${open ? '' : schedule}
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
+    ${careerSeasons(c, foldRow)}
     ${open ? '' : diary}</div>
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}` };
 }
@@ -349,7 +354,7 @@ export function hub(app, c, flash, mp = null) {
   app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
-  wireHub(app, c, W, mp); wireFolds($('#scr-page'));
+  wireHub(app, c, W, mp); wireFolds($('#scr-page')); wireSeasons((s) => careerSeason(c, s));
   void lateRecords(c);
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
@@ -459,7 +464,7 @@ function trainWeeks(app, c, toMeet, race) {
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function xcK(t, out) {
   if (/^Race-day form/.test(t)) return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad';
-  return (/qualified|at-large/i.test(t) && !/^Not/.test(t)) || /^You beat/.test(t) ? 'good' : '';
+  return (/qualified|at-large/i.test(t) && !/^Not/.test(t)) || /^You (beat|made the seven)|^Under \d+:00 for 5K/.test(t) ? 'good' : '';
 }
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @param {Career} c @param {Race} race @returns {Line[]} */
@@ -531,24 +536,16 @@ function raceMeet(app, c, meet, live) {
 function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
-  const n = a.injury, out = weeksOut(a), L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
-  // (tried on a copy: the week's own chance, on the plan as it stands)
-  const t = /** @type {Career} */ (JSON.parse(JSON.stringify(c)));
-  K.endInjury(t, { early: n });
-  const p = K.weekRisk(t)?.p ?? 0;
-  const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
+  const early = weeksOut(a), { p, pen, out } = K.backNow(c) ?? { p: 0, pen: 0, out: 0 }, slow = `your first races back will be ${(pen * 100).toFixed(1)}% slower.`;
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(out)} early?</h3><p>${esc(I.label)} ${has(inj.type)}n't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `The chance it goes again in the first week is ${Math.round(p * 100)}%`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  const again = p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance it goes again this week`;
+  ask(app, `<h3>Come back ${wks(early)} early?</h3><p>${esc(I.label)} ${has(inj.type)}n't healed yet. ${p > 0 ? `${again}, and ${slow} If it does, you'll be out for ${wks(out)} or more.` : `It won't go again, but ${slow}`}</p>`,
     ['Come back now', 'Keep rehabbing'],
-    () => { K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(out)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
+    () => { K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(early)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
 }
 
 // ---------------------------------------------------------------- season transitions
-/** @param {HistoryEntry[]} rows */
-const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Course', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<small class="muted opt-in">${esc(courseName(h.course))}</small></td><td class="opt">${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
-
 /** @param {Career} c @param {{ trk: boolean, toTrack: boolean, indoor: boolean }} o */
 function seasonTitle(c, { trk, toTrack, indoor }) {
   if (indoor) return 'Indoor season over';
@@ -588,7 +585,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
@@ -598,6 +595,7 @@ function seasonEnd(app, c, flash) {
     if (b.id === 's-track' && toTrack) return goTrack();
     if (b.id === 's-indoor' && toIndoor) return goIndoor();
     if (b.id === 's-next') return goNext();
+    if (b.id === 's-college') return ask(app, `<h3>Go to college?</h3><p>${c.pro?.lvl ? 'Your contract ends, and what' : 'What'} you've saved goes on it. You run four seasons for a college, and can turn pro again after them.</p>`, ['Go to college', 'Stay pro'], () => { c.study = c.season; goNext(); });
     if (b.dataset.offer && PL.answerOffer(c, b.dataset.offer)) { K.saveCareer(c); seasonEnd(app, c, flash); }
   } });
 }
@@ -623,7 +621,7 @@ export function seasonLine(c, part) {
 /** @param {App} app @param {Career} c */
 function signingDay(app, c) {
   R.signingDay(c); K.saveCareer(c);
-  board(app, c, { signing: true, onSign: () => {
+  board(app, c, { signing: true, onPro: canSkip(c) ? () => proDecision(app, c) : undefined, onSign: () => {
     const p = K.program(c);
     if (!p) throw new Error('signed, but with no college');
     hub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `You join ${c.team.name} (${scholLabel(c.schol).toLowerCase()}).`, k: 'good' }, { t: `Coach ${coachOf(c, p)}: ${PHIL[p.phil].label.toLowerCase()}. ${PHIL[p.phil].detail}` }, { t: `You start at #${K.mySpot(c) ?? '—'} on their depth chart.` }] });
@@ -635,17 +633,17 @@ function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash
 const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
 /** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
 export function askRetire(app, c, yes) {
-  const gone = c.mp ? 'Your career ends here. Your page is kept under Past runners on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past runners on the menu, with every result.${others()}`;
+  const gone = c.mp ? 'Your career ends here. Your page is kept under Past careers on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past careers on the menu, with every result.${others()}`;
   ask(app, `<h3>Hang up the spikes?</h3><p>${gone}</p>`, ['Retire', 'Keep going'], yes);
 }
 /** @param {App} app @param {Career} c */
 function askAbandon(app, c) {
-  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); app.home(); });
+  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${PR.hasRaced(c) ? ` ${KEPT}` : ''}${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); PR.keepCareer(c); app.home(); });
 }
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {
   bandPage(app, proPage(c));
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else askRetire(app, c, () => summary(app, c)); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else if (b.dataset.x === 'college') signingDay(app, c); else askRetire(app, c, () => summary(app, c)); } });
 }
 
 /** The end: the save goes, and the career's page stays (game/pastRunners.js). @param {App} app @param {Career} c */

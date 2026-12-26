@@ -1,7 +1,7 @@
 // A runner in the behind view (chase.js): seen from behind with their shadow and ring, faded where
 // they hide the one we follow, leaning in on a banked bend.
 
-import { underRoof } from './barn.js';
+import { underRoof, barnLight } from './barn.js';
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
@@ -66,6 +66,7 @@ export function drawRunner(v, F, r, { s }) {
     const base = onHay || hop !== 0 ? v.ptTo(q, off, onHay ? 0.5 : 0, BASE) : p;
     if (base && base !== p) { base.x -= hx; base.y -= hy; }
     if (base) {
+      if (st) st.shade(base.x, base.y, 0.46 * p.k, 0.12 * p.k); // (with the ring some have)
       const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall || roof > 0.5 ? 0 : sunShadow(v, F, r, q, base);
       // (the plain one, as nearly all are, straight into the 3D picture's list)
       if (m && !m[1] && !m[2] && !r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) {
@@ -79,7 +80,7 @@ export function drawRunner(v, F, r, { s }) {
   }
   FIG.s = s; FIG.off = off; FIG.hop = hop; FIG.p = p; FIG.fade = fade; FIG.hurdle = hurdleAmount(jp);
   const gl = roof && /** @type {any} */ (F.ctx).isRec ? /** @type {any} */ (F.ctx).g : null;
-  if (gl) gl.light(1 - 0.2 * roof);
+  if (gl) gl.light(barnLight(sc.track.features, r.s, off, roof, v.sunIn));
   figure(v, F.ctx, r, FIG);
   if (gl) gl.light(1);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
@@ -288,7 +289,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
     drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
   }
-  if (xform) ctx.restore();
+  if (xform) { ctx.restore(); sc.steady.pic = null; } // (turned: no picture of them as they are)
   if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
   r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * (1 - down * 0.7) * p.k;
 }

@@ -4,7 +4,7 @@
 
 import { Between } from './between.js';
 import { esc, clamp, lerp, fmtTime, ordinal } from '../util.js';
-import { shortName } from '../sim/athlete.js';
+import { shortName, wholeReserve } from '../sim/athlete.js';
 import { or } from './pageKit.js';
 import {
   decodeWireFrame, encodeSnapBin, encodeInput, applyInput, readFlags, finOf, PER,
@@ -29,7 +29,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ t0: number, dur: number, side: number }} Fall
  * @typedef {{ ath: { id: string, first: string, last: string, mono?: boolean }, pname?: string, pid?: string, idx: number, tag: string, ctrl: Ctrl,
  *   isPlayer?: boolean, s: number, l: number, lt: number, v: number, w: number, vEq: number, target: number,
- *   contact: number, bonks: number, ph: { vmax: number, dprime: number }, done: boolean, place: number, curPlace: number, time: number,
+ *   contact: number, bonks: number, ph: { vmax: number, dprime: number, kick: number, kickM: number }, kickOpen: boolean, kickLeft: number, done: boolean, place: number, curPlace: number, time: number,
  *   fall: Fall | null, bonk: boolean, blocked: boolean, draft: boolean, lean: number, dipAt: number | null, nj: number,
  *   splits: number[], kmPlace: number[], team?: { short?: string }, out?: import('../sim/guillotine.js').Out | null }} Runner
  * @typedef {import('../sim/types.js').LogEvent} RaceEvent
@@ -51,7 +51,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
  *   canFinish?: () => boolean, hold?: () => void, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
- *   askSpeed?: (v: number) => void, advance?: (dt: number) => void, between?: () => void, drawn?: () => void, spectate?: () => void }} NetHooks
+ *   askSpeed?: (v: number) => void, advance?: (dt: number) => void, between?: () => void, drawn?: () => void, oneView?: boolean, spectate?: () => void }} NetHooks
  * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onEnd?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
  *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks, mid: Between,
@@ -129,6 +129,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
   const bye = () => { N.S.close(); };
   globalThis.addEventListener?.('pagehide', bye);
   N.offs.push(() => globalThis.removeEventListener?.('pagehide', bye));
+  N.H.oneView = true; // (one person's screen, whoever else is in it: a worker may draw it, viewHand.js)
   N.H.drawn = () => { N.mid.back(); };
   Object.assign(N.H, {
     /** @param {Api} a */
@@ -724,7 +725,9 @@ function placeOne(race, G, x, { a, b, u, ex }) {
   x.l = b ? lerp(a.r[k + 1], b.r[k + 1], u) : a.r[k + 1];
   if (x.s > s0 && x.s - s0 < 60) race.track.churn(s0, x.s, x.l - race.track.widthAt(x.s) / 2);
   x.v = b ? lerp(a.r[k + 2], b.r[k + 2], u) : a.r[k + 2];
-  x.w = src.r[k + 3] * x.ph.dprime;
+  const w0 = x.w;
+  x.w = src.r[k + 3] * wholeReserve(x);
+  if (x.ph.kick && !x.kickOpen && race.D - x.s <= x.ph.kickM) { x.kickOpen = true; x.kickLeft = clamp(x.w - w0, 0, x.ph.kick); } // (what came in is what they had)
   applyFlags(race, x, src.r[k + 4]);
   const S = race.steeple;
   if (S) { let j = 0; while (j < S.jumps.length && S.jumps[j].at + 4.5 < x.s) j++; x.nj = j; }

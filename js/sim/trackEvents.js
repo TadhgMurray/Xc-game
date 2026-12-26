@@ -515,7 +515,7 @@ export function pace800(race, r, _tgt) {
   // the last 200-300 m: everything that's left. Nobody really speeds up at the end of an
   // 800; whoever slows down least wins it, unless they've saved enough for a true kick.
   if (dRem < P.kick[r.tactic]) return Math.min(ph.vmax, sus * 1.01,
-      race.effortRef(r) * (r.tactic === 'kick' ? 1.02 : 0.99));
+      race.effortRef(r) * ((r.tactic === 'kick' ? 1.02 : 0.99) + (r.kickOpen ? 0.015 : 0)));
   // out hard for position and the break, then the back straight, then the second lap
   if (r.s < 200) return Math.min(ph.vmax, sus * P.out[r.tactic]);
   const base = sus * (r.s < race.D / 2 ? 1 : 0.99) * MID[r.tactic];
@@ -533,8 +533,12 @@ export function pace800(race, r, _tgt) {
 const TANK = { 800: { base: 0.77, f: 1.09, vmax: 1.08 }, 1000: { base: 0.85, f: 1.09, vmax: 1.04 } };
 /** @param {Race} race @param {Physiology} ph @param {Athlete} ath */
 export function eventPhysiology(race, ph, ath) {
-  const E = race.ev === 800 || race.ev === 1000 ? TANK[race.ev] : null;
-  if (!E) return;
+  if (race.ev === 800 || race.ev === 1000) shortTank(ph, ath, TANK[race.ev]);
+}
+/** The 800's tank, for a relay's 800 m leg. @param {Physiology} ph @param {Athlete} ath */
+export const tank800 = (ph, ath) => shortTank(ph, ath, TANK[800]);
+/** @param {Physiology} ph @param {Athlete} ath @param {{ base: number, f: number, vmax: number }} E */
+function shortTank(ph, ath, E) {
   ph.dprime *= E.base * (ath.sex === 'F' ? E.f : 1);
   ph.vmax *= E.vmax; // the first 200 of an 800 is close to a sprint
 }
@@ -554,6 +558,17 @@ export function eventFit(ath, ev) {
   else if (m >= 9000) k -= 0.2 * short;
   if (isSteeple(ev)) k += 0.25 * (hurdling(ath) - 50);
   return k;
+}
+/**
+ * The runners of a field best suited to an event, made specialists of it. Generated ones with no hurdling of their own yet get theirs
+ * here from their name: by their id, new at every making, a steeplechase had other runners on every machine, and nobody could join one online.
+ * @template {{ ath: Athlete }} E @param {E[]} entrants @param {number} ev @param {RNG} rng @param {number} need @param {string} tier @returns {E[]}
+ */
+export function pickSpecialists(entrants, ev, rng, need, tier) {
+  if (isSteeple(ev)) for (const { ath } of entrants) ath.hrd ??= hurdling({ a: ath.a, last: `${ath.first} ${ath.last}` });
+  const picked = entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
+  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  return picked;
 }
 /** @type {Record<string, number>} a steepler's hurdling, by level */
 const HRD = { hs: 48, college: 64, pro: 72 };

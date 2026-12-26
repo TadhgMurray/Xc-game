@@ -15,7 +15,19 @@ const DIRT = '#b59c7a';
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
+const DOORS = ['#6b2f2a', '#2f3b4c', '#e4ddcc', '#4a3527', '#3b4a3c'];
 const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
+/** what roofs are really colored, by the aerial photos (tools/lidar/looks.py, which reads this list), and walls by their kind in OpenStreetMap:
+ * brick, white, gray, stone, wood, red, metal */
+const REAL = ['#33373e', '#4b4e51', '#5a5d60', '#6d6660', '#686c71', '#7a736d', '#787b7d', '#878079', '#898886', '#96918c', '#a09c99', '#a9a7a7', '#b4b3b3', '#bfbebf', '#cbcacc', '#d8d7d9',
+  '#e5e4e6', '#344556', '#4e6475', '#70664c', '#876d5c', '#927b67', '#6a8996', '#ae7666', '#9c8572', '#a68e7c', '#bf8e7b', '#b09989', '#c1aa9a', '#d9aa91', '#dac4b3'];
+const MADE = ['#9a5f4e', '#e2dfd6', '#a9a8a2', '#b8aa8f', '#80634c', '#8a3f35', '#a3b1b8'];
+/** what a building is, where OpenStreetMap says (tools/lidar/looks.py); 0: not known, drawn as a house or a block by its size */
+const BARN = 1, FLATS = 2, SCHOOL = 3, CHURCH = 4, SHOP = 5, OFFICE = 6, WORKS = 7, OPEN = 8, GLASSHOUSE = 9;
+/** what is known of how a building looks, the last of a row that has it: its roof's color and its walls' (0: not known), what it is, how many stories,
+ * and its roof's shape (1 flat, 2 gabled, 3 hipped)
+ * @param {{ length: number, [k: number]: number }} b */
+const lookOf = (b) => { const v = b.length % 2 ? 0 : b[b.length - 1]; return { roof: v % 32, wall: (v >> 5) % 8, use: (v >> 8) % 16, levels: (v >> 12) % 32, shape: (v >> 17) % 4 }; };
 const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
 
 /** @param {string} hex @returns {[number, number, number]} */
@@ -104,16 +116,18 @@ export function roadGeom(osm, hz) {
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
-  const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
-    const O = VV === V ? on : pon;
+  const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
+    const O = VV === V ? on : pon, wears = worn !== 0 && !up;
+    const side = worn < 0 ? o0 : o1, edge = wears ? side : NaN, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
       for (const o of [o0, o1]) {
+        const d = o === edge ? 0 : inner;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
-        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
       }
       if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
       prev = b;
@@ -129,7 +143,7 @@ export function roadGeom(osm, hz) {
       const o = -hw + (2 * hw * i) / n, z = at(o);
       for (let k = 0; k < m; k++, b++) {
         on.push(0);
-        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
+        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1 + hw - Math.abs(o));
         if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
       }
     }
@@ -154,9 +168,9 @@ export function roadGeom(osm, hz) {
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
-    strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
+    strip(q, -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
     strip(q, -hw, hw, col, 0, V, I);
-    strip(q, hw, hw + 0.8, shoulder, 0, V, I);
+    strip(q, hw, hw + 1.2, shoulder, 0, V, I, null, 1);
     if (kind === 'm' || kind === 'l') {
       const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
       // (one-way: traffic along the way; on the right, its left edge yellow)
@@ -420,29 +434,46 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     });
     // the roof: hipped up to its middle on a house, flat on a block; a house's height is to its ridge, so its walls are
     // that less the roof
-    const flat = area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2);
+    const look = lookOf(b), { use } = look, gabled = m === 4 && (look.shape === 2 || (!look.shape && (use === CHURCH || use === GLASSHOUSE)));
+    const flat = look.shape > 1 || gabled ? m > 12 : look.shape === 1 || area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2);
     const zb = zl - 0.4, zt = Math.max(zh + Math.max(2.6, h - rise) * (zh - zl > 3 ? 0.8 : 1), under(p, hz) + 0.4);
-    const wall = WALLS[Math.floor(H1(n, 71) * WALLS.length)], roof = ROOFS[Math.floor(H1(n, 72) * ROOFS.length)], wc = rgb(wall);
+    const wall = use === GLASSHOUSE ? '#b4c6c2' : MADE[look.wall - 1] ?? WALLS[Math.floor(H1(n, 71) * WALLS.length)], roof = use === GLASSHOUSE ? '#c3d2ce' : REAL[look.roof - 1] ?? ROOFS[Math.floor(H1(n, 72) * ROOFS.length)], wc = rgb(wall);
     const eave = flat ? null : offset(p, 0.4), at = (/** @type {number[][]} */ q, /** @type {number} */ z) => q.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, z]));
-    const top = eave && hipped(p, eave);
+    const top = eave && hipped(p, eave, gabled);
+    /** the roof's color, by its side: a gable's ends are wall */ const side = gabled && top ? (/** @type {number} */ k) => { const a = top.q[k], c = top.q[(k + 1) % m]; return Math.hypot(a[0] - c[0], a[1] - c[1]) < 0.1 ? wall : roof; } : roof;
     /** whether what is so high (m) is under a pixel from the course */ const tiny = (/** @type {number} */ v) => off > 0 && v * px < off;
-    const win = wc.map((v, j) => [0.16, 0.2, 0.26][j] + v * 0.12), fl = Math.max(1, Math.round(h / 2.9));
+    const win = wc.map((v, j) => [0.16, 0.2, 0.26][j] + v * 0.12), fl = look.levels || Math.max(1, Math.round(h / 2.9)), sh = look.levels ? clamp((zt - zh - 0.1) / fl, 2.6, 4.6) : 2.9;
     /** a wall's color with its windows' in it, by their share of it @param {number} k */
     const glazed = (k) => {
       const a = p[k], b = p[(k + 1) % m], d = Math.hypot(b[0] - a[0], b[1] - a[1]), zf = Math.max(zs[k], zs[(k + 1) % m]);
-      if (d < 2.4 || zt - zf <= 2.2) return wc;
-      const u = (Math.min(fl, Math.floor((zt - 0.3 - 2.2 - zf) / 2.9) + 1) * 1.2 * (d - 2 * Math.min(0.6, d * 0.14))) / (d * (zt - (zs[k] + zs[(k + 1) % m]) / 2));
+      if (use === BARN || use > OFFICE || d < 2.4 || zt - zf <= 2.2) return wc;
+      const u = (Math.min(fl, Math.floor((zt - 0.3 - 2.2 - zf) / sh) + 1) * 1.2 * (d - 2 * Math.min(0.6, d * 0.14))) / (d * (zt - (zs[k] + zs[(k + 1) % m]) / 2));
       return wc.map((v, j) => v + (win[j] - v) * clamp(u, 0, 1));
     };
+    if (use === OPEN) { // (a roof on posts, nothing under it)
+      S.prism(p, zt - 0.35, zt, tint(roof), tint(roof), 0);
+      if (!tiny(0.3)) for (const [x, y] of offset(p, -0.3) ?? p) S.beam([x, y, hz(x, y) - 0.2], [x, y, zt - 0.3], 0.24, 0.24, '#8f8f8b');
+      return;
+    }
     const see = p.map((q, k) => !H || faces(q, p[(k + 1) % m], H));
     if (H) {
       const [lo, hi] = [at(p, zb), at(p, zt)];
       for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], tiny(1.2) ? glazed(k) : wall, false, false); }
       if (!top) S.face(hi, tint(roof), false, false);
     } else S.prism(p, zb, zt, wall, tint(roof), top ? 2 : 1);
-    // (the eaves' edge, 18 cm: left out where it is under a quarter of a pixel)
-    const edge = !tiny(4 * 0.18);
-    if (top) S.loft([...(edge ? [at(eave, zt - 0.08)] : []), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: edge ? 0 : 1 });
+    if (top && !H) S.loft([at(eave, zt - 0.08), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], side, { cap: roof });
+    else if (top) {
+      S.loft([at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], side, { cap: roof, bare: 1 });
+      // (the eaves' edge, 18 cm: where it is seen from the course and over a quarter of a pixel; their underside, only from near by)
+      const [lo, hi] = [at(eave, zt - 0.08), at(eave, zt + 0.1)];
+      if (!tiny(4 * 0.18)) for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], roof, false, false); }
+      if (off < 60) S.face(lo.reverse(), roof, false, false);
+    }
+    // near enough to tell them apart (a window over a pixel wide: about 190 m off on a phone or a laptop): windows one by one, and a door on
+    // the longest wall seen from the course; farther off a story's windows are one band. A barn, a shed or a garage has its wide door alone
+    const near = !tiny(0.7), hall = use === SCHOOL || use === OFFICE || (use !== FLATS && (area >= 400 || h > 9));
+    let front = -1, fd = 3; // (a church's on its gable end)
+    if (near) for (let k = 0; k < m; k++) { const q = p[(k + 1) % m], d = Math.hypot(q[0] - p[k][0], q[1] - p[k][1]); const v = use === CHURCH && m === 4 ? 400 / d : d; if (see[k] && d > 3 && v > fd) { fd = v; front = k; } }
     for (let k = 0; k < m; k++) {
       if (!see[k]) continue;
       const [ax, ay] = p[k], [bx, by] = p[(k + 1) % m], ex = bx - ax, ey = by - ay, d = Math.hypot(ex, ey), nx = ey / d, ny = -ex / d;
@@ -452,16 +483,46 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
         S.face([[a0, z0], [a1, z0], [a1, z1], [a0, z1]].map(([a, z]) => /** @type {[number, number, number]} */ ([ax + tx * a + nx * q, ay + ty * a + ny * q, z])), cc);
       const foot = Math.min(zs[k], zs[(k + 1) % m]) - 0.1;
       if (!tiny(2 * (zf + 0.35 - foot))) quad(0, d, foot, zf + 0.35, wc.map((v) => v * 0.62));
+      if (flat && near && use !== GLASSHOUSE) quad(0, d, zt - 0.4, zt, wc.map((v) => Math.min(1, v * 1.1 + 0.04))); // (a flat roof's edge)
       if (d < 2.4 || zt - zf <= 2.2 || tiny(1.2)) continue;
+      if (use === CHURCH || use === WORKS || use === GLASSHOUSE) { ownWall(quad, use, { d, zf, zt, wc, win, front: k === front, near }); continue; }
+      if (use === BARN) { const w = Math.min(1.7, d * 0.3); if (k === front) quad(d / 2 - w, d / 2 + w, zf, zf + Math.min(2.8, zt - zf - 0.3), wc.map((v) => v * 0.7)); continue; }
       const pad = Math.min(0.6, d * 0.14);
       for (let f = 0; f < fl; f++) {
-        const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
+        const shop = use === SHOP && !f, z0 = zf + (shop ? 0.5 : 1 + f * sh), z1 = z0 + (shop ? 2 : 1.2);
         if (z1 > zt - 0.3) break;
-        quad(pad, d - pad, z0, z1, win);
+        if (!near) { quad(pad, d - pad, z0, z1, win); continue; }
+        if (shop && zt - z1 > 1) quad(0.1, d - 0.1, z1 + 0.25, z1 + 0.8, wc.map((v) => v * 0.7)); // (the board over a shop's front)
+        const { c, w, n: nw } = panes(d, hall || shop), door = k === front && !f ? Math.floor(nw * (0.3 + 0.5 * H1(n, 73))) : -1;
+        for (let j = 0; j < nw; j++) {
+          const a = (d - nw * c) / 2 + (j + 0.5) * c;
+          if (j !== door) quad(a - w / 2, a + w / 2, z0, z1, win);
+          else quad(a - (hall ? 1 : 0.5), a + (hall ? 1 : 0.5), zf, zf + 2.1, hall ? win : rgb(DOORS[Math.floor(H1(n, 74) * DOORS.length)]));
+        }
       }
     }
   });
   return S.list;
+}
+/** The wall of a church (a row of tall windows and its door), of a works (a strip of windows high up, wide doors) or of a greenhouse (its bars)
+ * @param {(a0: number, a1: number, z0: number, z1: number, c: number[]) => void} quad what lies on it, from a0 to a1 along it @param {number} use
+ * @param {{ d: number, zf: number, zt: number, wc: number[], win: number[], front: boolean, near: boolean }} o */
+function ownWall(quad, use, { d, zf, zt, wc, win, front, near }) {
+  const high = zt - zf, dark = wc.map((v) => v * 0.68), step = use === CHURCH ? 2.9 : use === WORKS ? 12 : 2.4, n = clamp(Math.floor((d - 0.8) / step), 1, 20), c = d / n;
+  if (use === GLASSHOUSE) { if (near) for (let j = 0; j <= n; j++) quad(clamp(j * c - 0.06, 0, d - 0.12), clamp(j * c + 0.06, 0.12, d), zf, zt, [0.93, 0.94, 0.93]); return; }
+  if (use === WORKS) {
+    if (high > 4.5) quad(0.8, d - 0.8, zt - 1.6, zt - 0.7, win);
+    if (front) for (let j = 0; j < n; j++) quad((j + 0.5) * c - Math.min(1.9, d * 0.3), (j + 0.5) * c + Math.min(1.9, d * 0.3), zf, zf + Math.min(3.8, high * 0.7), dark);
+    return;
+  }
+  const door = front ? n >> 1 : -1, z1 = zf + Math.min(high - 0.6, 5.2);
+  for (let j = 0; j < n; j++) { const a = (j + 0.5) * c; if (j === door) quad(a - 0.8, a + 0.8, zf, zf + 2.5, dark); else quad(a - 0.6, a + 0.6, zf + 1.4, z1, win); }
+}
+/** A story's windows along a wall d long: how many, how far apart from middle to middle and how wide, m. A house's about 1.1 m
+ * wide; a school's or a hall's wider and closer. @param {number} d @param {boolean} hall */
+function panes(d, hall) {
+  const n = clamp(hall ? Math.floor((d - 0.6) / 3.2) : Math.round((d - 0.6) / 2.7), 1, 16), c = (d - 0.6) / n;
+  return { n, c, w: hall ? c * 0.62 : Math.min(1.15, c * 0.5) };
 }
 /** how far from the camera houses are drawn, m (chaseGL.js) */
 export const BLD_NEAR = 550;
@@ -512,15 +573,15 @@ function under(p, hz) {
 const tint = (c) => `#${rgb(c).map((v) => Math.round((v * 0.9 + 0.08) * 255).toString(16).padStart(2, '0')).join('')}`;
 /** A roof's upper ring over a footprint, a corner for each of its own: on a square or a long one its ridge, on one with a
  * hollow corner (an L) the same shape further in, k of the way up. @param {number[][]} p @param {number[][]} eave
- * @returns {{ q: number[][], k: number } | null} */
-function hipped(p, eave) {
+ * @param {boolean} [gabled] the ridge from end to end @returns {{ q: number[][], k: number } | null} */
+function hipped(p, eave, gabled = false) {
   const m = p.length, turn = (/** @type {number} */ i) => { const a = eave[(i + m - 1) % m], b = eave[i], c = eave[(i + 1) % m]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); };
   if (eave.every((_, i) => turn(i) > -0.05)) {
     // along its longest wall: the ridge, half its width short of each end
     let l = 0, ux = 1, uy = 0;
     for (let i = 0; i < m; i++) { const a = p[i], b = p[(i + 1) % m], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > l) { l = d; ux = (b[0] - a[0]) / d; uy = (b[1] - a[1]) / d; } }
     const U = p.map(([x, y]) => x * ux + y * uy), W = p.map(([x, y]) => -x * uy + y * ux), u0 = Math.min(...U), u1 = Math.max(...U), w0 = Math.min(...W), w1 = Math.max(...W);
-    const cu = (u0 + u1) / 2, cw = (w0 + w1) / 2, r = Math.max(0, (u1 - u0 - (w1 - w0)) / 2);
+    const cu = (u0 + u1) / 2, cw = (w0 + w1) / 2, r = gabled ? (u1 - u0) / 2 : Math.max(0, (u1 - u0 - (w1 - w0)) / 2);
     return { k: 1, q: U.map((u) => { const a = u1 - u0 < w1 - w0 ? cu : clamp(cu + Math.sign(u - cu) * r, u0, u1); return [a * ux - cw * uy, a * uy + cw * ux]; }) };
   }
   for (const d of [1.8, 1.1, 0.6]) { const q = offset(p, -d); if (q) return { q, k: d / 2.4 }; }

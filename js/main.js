@@ -44,6 +44,7 @@ const app = {
     const p = el('#scr-page'), same = key != null && key === this.pageKey && p.classList.contains('on'),
       top = p.scrollTop;
     const fsel = same ? focusSelector(document.activeElement, p) : null;
+    const foot = !!document.activeElement?.closest('#scr-page .foot-bar'); // (pressed there: the next page's own button is ready for the next press)
     const kept = same && keep ? p.querySelector(keep) : null;
     if (!kept || !pageAround(p, kept, html, keep)) p.innerHTML = html;
     this.pageKey = key;
@@ -51,6 +52,7 @@ const app = {
     p.scrollTop = same ? top : 0;
     if (fsel) { try { /** @type {HTMLElement | null} */ (p.querySelector(fsel))?.focus({ preventScroll: true });
       } catch { /* selector from odd ids */ } }
+    if (foot && !p.contains(document.activeElement)) /** @type {HTMLElement | null} */ (p.querySelector('.foot-bar .btn.go:not(:disabled)'))?.focus({ preventScroll: true });
   },
   home() {
     this.show('title'); renderMenu(); attract.start();
@@ -139,7 +141,7 @@ function renderMenu() {
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
+    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
 }
@@ -191,11 +193,11 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
-  daily: (a) => { import('./ui/daily.js').then((m) => m.dailyPage(a)).catch(loadFailed); },
+  daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
-  past: (a) => { import('./ui/pastRunners.js').then((m) => m.pastPage(a)).catch(loadFailed); },
+  past: (a) => { import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed); },
   careerLast: (a) => { CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
   manager: (a) => { CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   managerLast: (a) => { CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
@@ -269,7 +271,7 @@ function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
     if (k === 'careerLast') CODE.career().catch(() => {});
-    else if (k === 'managerLast') CODE.manager().catch(() => {});
+    else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); }).catch(() => {});
     else CODE.quick().then((m) => m.raceCode()).catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;

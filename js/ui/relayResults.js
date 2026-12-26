@@ -40,7 +40,7 @@ function relayOf(race) {
 
 /** @param {Race} race @returns {string[]} */
 export function relayReport(race) {
-  const { res, R, legs, P, W, mine } = relayOf(race);
+  const { res, R, legs, W } = relayOf(race);
   if (!res.length) return [];
   const second = res[1]?.r;
   const margin = second ? (second.time ?? 0) - (W.time ?? 0) : 0;
@@ -56,15 +56,8 @@ export function relayReport(race) {
   });
   if (fl.length) out.push(`Fastest splits: ${fl.join('; ')}.`);
   const drops = race.runners.filter((r) => slotOf(r).drops);
+  // (your team's own place, time and leg are at the top of the page)
   if (drops.length) out.push(`${drops.map((r) => r.team?.name).join(' and ')} dropped the baton.`);
-  if (!P?.time) return out;
-  const sp = legs(P);
-  let s = `Your team finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}.`;
-  if (mine >= 0) {
-    const rank = res.map(({ r }) => legs(r)[mine]).filter((t) => t != null).sort((a, b) => a - b).indexOf(sp[mine] ?? NaN) + 1;
-    s += ` Your leg ${split(sp[mine])}, ${rank === 1 ? 'the' : ordinal(rank)} fastest on that leg.`;
-  }
-  out.push(s);
   return out;
 }
 
@@ -91,7 +84,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   bandPage(app, {
     style: 'display:grid;gap:34px',
     title: esc(raceTitle(race)),
-    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${raceDiv(race.div)} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
+    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${raceDiv(race.div)} ${R.name.replace(/^D(?=istance)/, 'd')}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
     body: `${hero}
       <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
       <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3><p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>${tableHtml(cols, rows, 'res')}</div>

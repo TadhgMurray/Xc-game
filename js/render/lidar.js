@@ -131,6 +131,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   bluesky: () => import('../data/lidar/bluesky.js'),
   youthtowne: () => import('../data/lidar/youthtowne.js'),
   liu: () => import('../data/lidar/liu.js'),
+  bucknell: () => import('../data/lidar/bucknell.js'),
   getafe: () => import('../data/lidar/getafe.js'),
   almodovar: () => import('../data/lidar/almodovar.js'),
   fanshawe: () => import('../data/lidar/fanshawe.js'),
@@ -318,6 +319,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   bluesky: () => import('../data/osm/bluesky.js'),
   youthtowne: () => import('../data/osm/youthtowne.js'),
   liu: () => import('../data/osm/liu.js'),
+  bucknell: () => import('../data/osm/bucknell.js'),
   getafe: () => import('../data/osm/getafe.js'),
   almodovar: () => import('../data/osm/almodovar.js'),
   fanshawe: () => import('../data/osm/fanshawe.js'),
@@ -465,7 +467,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
   oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
-  glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+  glendoveer: 'State of Oregon lidar (DOGAMI) land and tree heights, NAIP photo, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */
 export const hasLidar = (id) => id in HAS;
@@ -580,12 +582,13 @@ export function decodeOsmBin(u) {
     const h10 = dv.getUint16(p, true); p += 2;
     const npts = dv.getUint16(p, true); p += 2;
     const row = new Array(1 + npts * 2);
-    row[0] = h10 / 10;
+    row[0] = (h10 & 0x7fff) / 10;
     let px = 0, py = 0;
     for (let j = 0; j < npts; j++) {
       px += readVar(); py += readVar();
       row[1 + j * 2] = px / 10; row[2 + j * 2] = py / 10;
     }
+    if (h10 & 0x8000) row.push(readVar()); // (how it looks: chaseRoads.js lookOf)
     blds[i] = row;
   }
   const rails = new Array(nRails);

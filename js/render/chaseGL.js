@@ -25,7 +25,7 @@ import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
-import { joined, meshOfSteps } from './solids.js';
+import { joined, meshOf, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -114,6 +114,8 @@ export function landHi(v) {
 }
 /** @type {WeakMap<object, { G: any, T: any, hi: number }>} */ const HI = new WeakMap();
 
+/** a worn edge: this far (m) the ground comes in over a road, a path or the course, and it out into the ground */
+const EDGE = 0.4;
 const Z_A = ((FAR + NEAR) / (FAR - NEAR)).toFixed(8);
 const Z_B = ((2 * FAR * NEAR) / (FAR - NEAR)).toFixed(8);
 const VS = `#version 300 es
@@ -174,8 +176,20 @@ uniform vec4 uPh; uniform vec4 uPg;
 uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
 // (the land drawn coarse far off: its color, tiles' weights and slope stored in RGBA8 gA/gB)
 uniform vec4 uGrid; uniform vec2 uGridSz; uniform sampler2D gA; uniform sampler2D gB;
+uniform float uWorn; // (what lies on the ground with a worn edge: aN's length is how far in from it, and one: EDGE)
 out vec4 o;
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p) { // (steady: by the place on the ground)
+  vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y);
+}
 void main() {
+  float al = 1.0, ed = vN.z - 1.0;
+  if (uWorn > 0.0 && ed < ${(2 * EDGE).toFixed(2)}) {
+    float n0 = vn(vP.xy * 0.8), n1 = mix(vn(vP.xy * 2.9 + 17.0), 0.5, smoothstep(40.0, 90.0, vD)), n2 = mix(vn(vP.xy * 11.0 + 5.0), 0.5, smoothstep(14.0, 36.0, vD));
+    al = smoothstep(-0.05, 0.16, ed - ${(2 * EDGE).toFixed(2)} * (n0 * 0.4 + n1 * 0.33 + n2 * 0.27) * 1.0);
+    if (al <= 0.0) { o = vec4(0.0); return; }
+  }
   vec3 gC = vC; vec4 gW = vW; vec3 gN = vN;
   if (uGrid.w > 0.0) { // (coarse ground block: native 8-bit bilinear lookup into RGBA8 gA/gB)
     vec2 uvG = (clamp((vP.xy - uGrid.xy) * uGrid.z, vec2(0.0), uGridSz - 1.0) + 0.5) / uGridSz;
@@ -210,7 +224,7 @@ void main() {
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
   c = mix(c, uSnowC, uFog.z);
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
-  o = vec4(c, 1.0);
+  o = vec4(c, al);
 }`;
 
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
@@ -418,8 +432,8 @@ function keep(c, e) {
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[],
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -1242,7 +1256,7 @@ export class GroundGL {
       return;
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
-    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
+    for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uWorn', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
       'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
@@ -1479,7 +1493,7 @@ export class GroundGL {
       const { R, B, W } = yield* this.wait(osmJ);
       if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900 });
       if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650 });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
@@ -1896,11 +1910,24 @@ export class GroundGL {
     for (const { rows, g } of L) {
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
-      const strip = (R, c) => {
-        const base = V.length / 13, N = R[0].length;
-        R.forEach((row, j) => row.forEach(([x, y], i) => {
+      const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
+        const base = V.length / 13, N = R[0].length, hard = g.surf === 'paved' ? 2 : 1, out = EDGE / hard;
+        R.forEach((row, j) => row.forEach(([x0, y0], i) => {
           on.push(up * 0.004);
-          V.push(x, y, 0, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1);
+          const a = Math.hypot(x0 - row[0][0], y0 - row[0][1]), b = Math.hypot(x0 - row[N - 1][0], y0 - row[N - 1][1]);
+          let d = Math.min(e0 ? a + out : 99, e1 ? b + out : 99), x = x0, y = y0;
+          /** whether more such ground lies on past here, away from q: no edge, but a seam @param {number[]} q */
+          const on2 = (q) => { const l = Math.hypot(x0 - q[0], y0 - q[1]) || 1; return onGround(v, x0 + ((x0 - q[0]) * 0.5) / l, y0 + ((y0 - q[1]) * 0.5) / l, 0); };
+          if ((e0 && !i) || (e1 && i === N - 1)) { // (a little out past it)
+            const q = row[i ? i - 1 : 1], l = Math.hypot(x0 - q[0], y0 - q[1]) || 1;
+            if (on2(q)) d = 9;
+            else { x += ((x0 - q[0]) * out) / l; y += ((y0 - q[1]) * out) / l; d = 0; }
+          }
+          if (!g.ring) for (const k of [0, R.length - 1]) {
+            const e = Math.hypot(x0 - R[k][i][0], y0 - R[k][i][1]);
+            if (e < d && !(k === j && on2(R[j ? j - 1 : 1][i]))) d = Math.min(d, e + (k === j ? 0 : out));
+          }
+          V.push(x, y, 0, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1 + d * hard);
           if (!i || !j) return;
           const p = base + j * N + i, q = p - N;
           I.push(q - 1, q, p - 1, q, p, p - 1);
@@ -1909,20 +1936,20 @@ export class GroundGL {
       if (road) for (const e of [0, 1]) strip(rows.map((r) => {
         const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
         return e ? [a, o] : [o, a];
-      }), ROAD.shoulder);
-      strip(rows, col);
+      }), ROAD.shoulder, !e, !!e);
+      strip(rows, col, !road, !road);
       up++;
     }
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
       const a = v.at(sl), b = V.length / 13, hw = v.hw(Math.max(0, sl - 0.5));
       if (!onGround(v, a.x, a.y, 0.3)) continue;
-      for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); on.push(0.03); V.push(x, y, 0, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
+      for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); on.push(0.03); V.push(x, y, 0, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 99); }
       for (let k = 0; k < 6; k++) I.push(b + k, b + k + 1, b + k + 7, b + k + 1, b + k + 8, b + k + 7);
     }
     yield;
     const laid = yield* drapeSteps(V, I, G, liftBy(wayOf(v), 0.04), on);
-    return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
+    return { ...yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]), worn: true };
   }
 
   /** A running track's surface all the way around, and the field inside it (xcTracks.js trackPieces), on the land as drawn
@@ -2007,7 +2034,7 @@ export class GroundGL {
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
     const wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
-    const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water'), barns = tr.features.filter((f) => f.type === 'barn').map((f) => v.at(f.at));
+    const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
     // shader does it): in one flat lawn color, the wide start field showed as a big flat shape with hard straight
     // edges, past the rope, wherever the race came back across it
@@ -2031,7 +2058,12 @@ export class GroundGL {
       if (!q) return ref;
       const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, rL * 0.86, rL * 1.18) / Math.max(l, 0.01);
       const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
-      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1;
+      // (a tree's shade in the photograph is blue: lifted to the grass's own light it was a teal or blue course. Left
+      // out the more, the bluer than the grass itself it is, against its green and its red both: dark but green, or
+      // dry and brown, it stays)
+      const r = rgb(ref), over = (/** @type {number} */ k, /** @type {number} */ least, /** @type {number} */ w) =>
+        clamp((c[2] / Math.max(c[k], 0.01) - Math.max(r[2] / Math.max(r[k], 0.01), least)) / w, 0, 1);
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
       return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
@@ -2039,13 +2071,13 @@ export class GroundGL {
     // (what lies under a whole running track isn't drawn: ovalMesh goes over it)
     const oval = tracksOf(v).length > 0, under = /** @type {boolean[]} */ ([]);
     /** @param {number} x @param {number} y @param {number[]} c @param {number[]} w */
-    const vert = (x, y, c, w) => {
+    const vert = (x, y, c, w, d = 99) => { // (d: m in from its worn edge)
       if (oval) under.push(trackAt(v, x, y, -0.1) !== null);
       // (on the ground as its mesh is drawn, straight between its corners: on the smooth ground's curve the ground
       // came up through it in patches wherever that bulged under the straight)
       const e = 1, z = meshZ(G, x, y);
       V.push(x, y, z, c[0], c[1], c[2], w[0], w[1], w[2], w[3],
-          -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e), 1);
+          -(groundZ(G, x + e, y) - groundZ(G, x - e, y)) / (2 * e) * (1 + d), -(groundZ(G, x, y + e) - groundZ(G, x, y - e)) / (2 * e) * (1 + d), 1 + d);
     };
     // Where a stretch lies on another much wider or narrower than it (a later lap over the wide start field), how much
     // of it does, 0 to 1. There the ground's color is taken every couple of meters across, and the course's own light
@@ -2076,13 +2108,13 @@ export class GroundGL {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
         // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
-        const [x, y] = v.side(a, f * hw), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
+        const [x, y] = v.side(a, f * (Math.abs(f) === 1 ? hw + EDGE : hw)), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
           (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
         let col = base;
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
           if (lawnHere) {
-            const g = grassAt(x, y, 1 - line * 0.5, s, bare || barns.some((q) => Math.hypot(q.x - x, q.y - y) < 90)); // (by a barn, trees' shade in the photograph: a blue lane)
+            const g = grassAt(x, y, 1 - line * 0.5, s, bare);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
@@ -2092,7 +2124,7 @@ export class GroundGL {
           w = [0, 1 - m * line, m * line, 0];
         } else if (terr === 'mud') w = [0, 0, 1, 0];
         else w = [0, 0, 0, 1];
-        vert(x, y, rgb(col), w);
+        vert(x, y, rgb(col), w, Math.abs(f) === 1 ? 0 : hw * (1 - Math.abs(f)) + EDGE);
       }
       const twice = v.drawnBefore(s);
       if (rows && !again && !(twice && was)) for (let k = 0; k + 1 < nn; k++) {
@@ -2120,7 +2152,7 @@ export class GroundGL {
     // ground came up through it by a meter and more, in patches of grass with hard straight edges, so it's split until it
     // is within 5 cm of 3 over it (on a far crest, seen along the ground, the margin hides next to nothing).
     const laid = yield* drapeSteps(V, I, G, () => 0.03, null, Infinity, 0.02);
-return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
+    return { ...yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]), worn: true };
   }
 
   /**
@@ -2137,6 +2169,7 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
   /**
@@ -2431,6 +2464,7 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
     }
     const maxTreeD = Math.max(720, fogD * 1.15);
     for (const m of this.meshes) {
+      if (m.sunny && !this.v.sunIn) continue;
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
@@ -2464,6 +2498,13 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      gl.uniform1f(/** @type {NonNullable<typeof u>} */ (u).uWorn, m.worn ? 1 : 0);
+      if (m.worn) {
+        gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+        this.drawParts(m, 0);
+        gl.disable(gl.BLEND);
+        continue;
+      }
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
       this.drawParts(m, 0);
     }
