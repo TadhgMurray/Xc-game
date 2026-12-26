@@ -102,6 +102,10 @@ test('a runner whose own sprite is late: one of theirs made already, theirs shru
   const big = put.at(-1);
   spent();
   assert.ok(pp.back(ctx, a, 0, 0, 40 / px, {}) && put[0] === big, 'their own, shrunk');
+  // (their own at that size has come meanwhile: taken, with no time left and another to stand in)
+  const K = Math.round(12 * 1.12 ** Math.round(Math.log(40 / px / 12) / Math.log(1.12))), own = big.key.split('|').map((/** @type {string} */ v, /** @type {number} */ i) => (i === 1 ? K : v)).join('|');
+  spent(); pp.ahead.set(own, { px: [], pp: [], at: 0 });
+  assert.ok(pp.back(ctx, a, 0, 0, 40 / px, {}) && put[0].key === own, 'their own, come from the worker');
   spent();
   assert.ok(pp.back(ctx, b, 0, 0, 45 / px, {}) && put[0].k > 45 / px, 'a teammate\'s, shrunk');
   spent();

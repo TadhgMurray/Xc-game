@@ -509,8 +509,9 @@ export class PixelPeople {
     const hasStand = anyCached ?? mine ?? teamStand;
     const near = k / f >= 18;
     const budget = hero ? Infinity : hasStand ? 4.0 : (near ? 12.0 : 8.0);
-    // (one made already by a worker is taken whatever this frame has spent)
-    const wantBake = hero || ((!sb || coarse) && (this.bt < budget || (!hasStand && this.ahead.has(key))));
+    // (one made already by a worker is taken whatever this frame has spent, and whatever could stand in: left there, more than half of
+    // the stand-ins at 32x on a slow page had their own waiting)
+    const wantBake = hero || ((!sb || coarse) && (this.bt < budget || this.ahead.has(key)));
     const s = this.get(key, make, wantBake);
     if (!s) {
       if (queue && !anyCached) queue();
