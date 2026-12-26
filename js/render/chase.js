@@ -23,6 +23,7 @@ import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
+import { underRoof } from './barn.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -901,8 +902,9 @@ export class ChaseView {
     let [cx, cy] = this.side(this.at(cs), this.lat);
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
     if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
-    const hi = VIEW.high, up = hi ? HIGH : UP, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
-    const lzFlat = camZ - up + (hi ? 0.85 - HIGH_DIP : 0.85), lz = lzFlat + (this.z(f.s + 12) + 0.85 - (hi ? HIGH_DIP : 0) - lzFlat) * PITCH_FOLLOW;
+    // (set to high it comes down before a barn's door, and up again past the far one: over the lintel it was in the wall)
+    const hi = VIEW.high ? 1 - Math.min(1, 2 * underRoof(sc.track.features, cs, 9)) : 0, up = UP + (HIGH - UP) * hi, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
+    const lzFlat = camZ - up + 0.85 - HIGH_DIP * hi, lz = lzFlat + (this.z(f.s + 12) + 0.85 - HIGH_DIP * hi - lzFlat) * PITCH_FOLLOW;
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));

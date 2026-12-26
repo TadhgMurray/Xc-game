@@ -66,7 +66,7 @@ export function* routeSteps(course, D, startWidth) {
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
-const LAP_AGAIN = { panorama: 2, tomsawyer: 2 };
+const LAP_AGAIN = { panorama: 2, tomsawyer: 2, hopkinton: 2 };
 
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
  * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
@@ -228,6 +228,19 @@ function sections(legs, D) {
   return out;
 }
 
+/** What stands on the lap (hay, water, a barn), at the race meters it is run by. @param {Course} course @param {ArrayLike<number>} of @param {ArrayLike<number>} back @returns {Course['features']} */
+function placed(course, of, back) {
+  return course.features.flatMap((f) => {
+    // (a mill and a bridge are where their middle is, the others where they begin: run backwards, their other end)
+    const ends = f.type === 'mill' || f.type === 'bridge' ? 0 : f.len ?? 0, out = [];
+    for (let i = 1; i < of.length; i++) {
+      const p = back[i] ? f.at + ends : f.at, a = of[i - 1], b = of[i];
+      if (Math.abs(b - a) < 3 && (back[i] ? a > p && b <= p : a < p && b >= p)) out.push({ ...f, at: i });
+    }
+    return out;
+  });
+}
+
 /** Which race meters are the same ground. @param {ArrayLike<number>} of @returns {{ same: Int32Array, again: Int32Array }} */
 function repeats(of) {
   const n = of.length, same = new Int32Array(n), again = new Int32Array(n).fill(-1), last = Int32Array.from({ length: n }, (_, i) => i);
@@ -258,7 +271,7 @@ function* routeOf(course, run, D) {
   for (let i = 0; i <= D; i += 5) map.push([Math.round(((x[i] - ox) / k) * 1000) / 1000, Math.round(((oy - y[i]) / k) * 1000) / 1000]);
   if (D % 5) map.push([(x[D] - ox) / k, (oy - y[D]) / k]);
   return {
-    lap: D, map, s: sections(legs, D), elev: heights(legs, D),
+    lap: D, map, s: sections(legs, D), elev: heights(legs, D), features: placed(course, of, back),
     route: { base: course, X: Float32Array.from(x), Y: Float32Array.from(y), of: Float32Array.from(of), back: Uint8Array.from(back), ...repeats(of), placed: P.placed ?? { k, ox, oy }, m },
   };
 }

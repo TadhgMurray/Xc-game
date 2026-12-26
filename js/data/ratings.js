@@ -275,9 +275,9 @@ yankton 10000 15keil1 10 1 13 0 -10 5
 forestakers 5000 1p1ckpi 25 3 15 0 -7 14
 forestakers 6000 1p1ckpi18pv6yg 26 3 15 0 -7 14
 forestakers 8000 1p1ckpi 26 3 15 0 -7 14
-hopkinton 5000 13cqbtfietedq 51 11 17 0 -11 34
-hopkinton 6000 13cqbtfeygbji 51 11 17 0 -10 34
-hopkinton 8000 13cqbtf 51 11 17 0 -10 34
+hopkinton 5000 hfd4mw1sy2yxa 50 10 17 0 -11 34
+hopkinton 6000 hfd4mwpadii8 50 11 17 0 -11 34
+hopkinton 8000 hfd4mwlap2 50 10 17 0 -11 34
 stlawrence 5000 1plp4b0 48 0 20 0 -6 34
 stlawrence 6000 1plp4b0ffqa80 56 4 21 0 -4 35
 stlawrence 8000 1plp4b0 54 3 21 0 -5 35

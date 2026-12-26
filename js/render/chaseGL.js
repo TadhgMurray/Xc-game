@@ -389,6 +389,7 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 const pack = (c) => (byte(c[0]) | (byte(c[1]) << 8) | (byte(c[2]) << 16) | 0xff000000) >>> 0;
 const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 const PACKED_WHITE = 0xffffffff;
+/** the color the runners' pictures are lit in just now (GroundGL.light) */ let LIT = PACKED_WHITE;
 /** how many sides an oval so many pixels from its middle to its edge is drawn with @param {number} r */
 function sidesOf(r) {
   if (r < 12) return r < 4 ? 6 : 8;
@@ -934,6 +935,8 @@ export class GroundGL {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
     gl.activeTexture(gl.TEXTURE0);
   }
+  /** how light the runners' pictures from here on are drawn: 1 as they are, less in a barn's shade @param {number} k */
+  light(k) { LIT = k === 1 ? PACKED_WHITE : pack([k, k * 0.98, k * 0.95]); }
   /**
    * A runner's picture, upright, from (x0, y0) to (x1, y1) (canvas pixels), alpha solid and d off: the corners push has of
    * the two triangles RecCtx.drawImage makes of it, written straight in (a pack's worth a frame).
@@ -948,7 +951,7 @@ export class GroundGL {
     let o = this.sn;
     for (let q = 0; q < 4; q++) {
       V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q > 1 ? y1 : y0; V[o + 2] = z1; V[o + 3] = alpha;
-      C[o + 4] = PACKED_WHITE; C[o + 5] = at + q; o += SPR;
+      C[o + 4] = LIT; C[o + 5] = at + q; o += SPR;
     }
     this.laid(/** @type {WebGLTexture} */ (ent.t ?? this.atlasTex), o);
     this.box(x0, y0, x1, y1, /** @type {any} */ (img)); this.soil(x0, y0, x1, y1);
@@ -2004,7 +2007,7 @@ export class GroundGL {
     const open = !!v.openEnd(), s0 = open ? -40 : 0, s1 = open ? D + 70 : v.lap;
     const wet = sc.lying ?? 0;
     const lawn = th.dry && v.scn?.aerial ? GROUND_COL.lawn ?? th.grass : mix(th.grass, '#d9cf9a', 0.12);
-    const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water');
+    const mudC = mix(th.dirt, '#3e2b1d', 0.5), water = tr.features.filter((f) => f.type === 'water'), barns = tr.features.filter((f) => f.type === 'barn').map((f) => v.at(f.at));
     // the grass the course crosses colored as the ground around it is (from the aerial photograph, as the ground's
     // shader does it): in one flat lawn color, the wide start field showed as a big flat shape with hard straight
     // edges, past the rope, wherever the race came back across it
@@ -2079,7 +2082,7 @@ export class GroundGL {
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
           if (lawnHere) {
-            const g = grassAt(x, y, 1 - line * 0.5, s, bare);
+            const g = grassAt(x, y, 1 - line * 0.5, s, bare || barns.some((q) => Math.hypot(q.x - x, q.y - y) < 90)); // (by a barn, trees' shade in the photograph: a blue lane)
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);

@@ -406,6 +406,19 @@ test('Hopkinton Fairgrounds: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('hopkinton', 'colW', null, 67) / 1303.4 - 1) < 0.04, 'women 6K (21:43.4 in 2024)');
 });
 
+test("Hopkinton: every full lap goes through the barn's doors", () => {
+  const c = courseById('hopkinton'), [A, B, C] = [[357.6, -335.8], [366.6, -345], [373.1, -318.8]]; // (its corners: js/render/barn.js)
+  const l = Math.hypot(C[0] - A[0], C[1] - A[1]), ux = (C[0] - A[0]) / l, uy = (C[1] - A[1]) / l, mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
+  for (const [D, times] of [[8000, 3], [6000, 2], [5000, 2]]) {
+    const r = new Race({ course: c, divKey: 'colM', distance: D, entrants: makeField(new RNG(1), { divKey: 'colM', nTeams: 4 }).entrants, seed: 1 }), T = r.track, barns = T.features.filter((f) => f.type === 'barn' && f.at > 0 && f.at < T.D);
+    assert.equal(barns.length, times, `${D} m`);
+    for (const f of barns) for (let k = 0; k <= 23; k++) {
+      const p = Math.round((T.offset + f.at + k) % T.lap), x = r.plan.X[p] - mx, y = r.plan.Y[p] - my, along = x * ux + y * uy, off = Math.abs(x * uy - y * ux);
+      assert.ok(Math.abs(along - k) < 1.5 && off + T.widthAt(f.at + k) / 2 < 1.95, `${D} m, ${k} m in: ${along.toFixed(1)} along, ${off.toFixed(2)} off`);
+    }
+  }
+});
+
 test('St. Lawrence: distances, source and times', () => {
   const c = courseById('stlawrence');
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);

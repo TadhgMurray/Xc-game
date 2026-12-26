@@ -22,6 +22,8 @@ export function drawFeatures(sc, ctx, s0, s1, layer) {
     else if (key === 'mill|back') millBack(sc, ctx, f.at);
     else if (key === 'mill|front') millFront(sc, ctx, f.at);
     else if (key === 'bridge|front') bridge(sc, ctx, f);
+    else if (key === 'barn|back') barnBack(sc, ctx, f.at, f.at + len);
+    else if (key === 'barn|front') barnFront(sc, ctx, f.at, f.at + len);
     else if (key === 'roof|front') roof(sc, ctx, f.at, f.at + len);
   }
   const D = sc.track.D;
@@ -150,6 +152,49 @@ function car(ctx, cx, cy, ppm, col) {
   poly(ctx, 'rgba(170,200,220,0.75)', cx + L * 0.28, cy - Hc * 1.02, cx + L * 0.35, cy - Hc * 1.55, cx + L * 0.67,
     cy - Hc * 1.55, cx + L * 0.76, cy - Hc * 1.02);
   for (const wx of [0.2, 0.8]) disc(ctx, cx + L * wx, cy - 0.22 * ppm, 0.3 * ppm, '#151515');
+}
+
+/** The barn at Hopkinton (barn.js), its near wall and roof left off so the race shows: its height at the eaves and the ridge, m, and how far
+ * past the way the posts and the far wall stand */
+const BARN = { eave: 4.9, ridge: 8.3, post: 0.8, wall: 4.6 };
+/** a post every so many meters of it, from a to b @param {number} a @param {number} b */
+const posts = (a, b) => Array.from({ length: 6 }, (_, i) => a + 0.45 + ((b - a - 0.9) * i) / 5);
+/** what stands behind the runners: the floor, the far wall, the roof's underside, the far posts @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
+function barnBack(sc, ctx, a, b) {
+  const ppm = sc.ppm, w = sc.track.widthAt(a), xa = sc.sx(a), xb = sc.sx(b), far = sc.ly((a + b) / 2, w + BARN.wall), low = sc.gy((a + b) / 2) + 0.5 * ppm, eave = far - BARN.eave * ppm, top = far - BARN.ridge * ppm;
+  poly(ctx, '#7a6245', xa, sc.gy(a) + 0.5 * ppm, xa, far, xb, far, xb, sc.gy(b) + 0.5 * ppm);
+  for (const [x, d] of [[xa, 1], [xb, -1]]) poly(ctx, 'rgba(190,160,115,0.35)', x, low, x, far, x + d * 1.1 * ppm, far, x + d * 2 * ppm, low); // (day in at the doors)
+  ctx.fillStyle = '#5a4330'; ctx.fillRect(xa, eave, xb - xa, far - eave);
+  ctx.fillStyle = '#66503a'; ctx.fillRect(xa - 0.35 * ppm, top, xb - xa + 0.7 * ppm, eave - top);
+  for (let s = a + 0.2, i = 0; s < b - 0.3; s += 0.25 + H1(i, 301) * 0.35, i++) { // its boards, day between some of them
+    const x = sc.sx(s);
+    if (i % 2) { ctx.fillStyle = 'rgba(20,12,6,0.22)'; ctx.fillRect(x, eave, (0.2 + H1(i, 302) * 0.2) * ppm, far - eave); }
+    if (H1(i, 303) < 0.3) { ctx.fillStyle = 'rgba(222,190,140,0.8)'; ctx.fillRect(x, eave + (0.4 + H1(i, 304) * 1.6) * ppm, Math.max(1, 0.035 * ppm), (1 + H1(i, 305) * 2) * ppm); }
+  }
+  ctx.fillStyle = '#48341f';
+  for (let s = a + 0.45; s < b; s += (b - a - 0.9) / 10) ctx.fillRect(sc.sx(s) - 0.06 * ppm, top, 0.12 * ppm, eave - top); // rafters
+  const foot = sc.ly((a + b) / 2, w + BARN.post), beam = foot - BARN.eave * ppm;
+  ctx.fillStyle = '#5b412b';
+  for (const s of posts(a, b)) ctx.fillRect(sc.sx(s) - 0.12 * ppm, beam, 0.24 * ppm, sc.ly(s, w + BARN.post) - beam);
+  ctx.fillRect(xa, beam, xb - xa, 0.26 * ppm);
+}
+/** and in front of them: its shade over all of it, the near posts and their beam, the ends and the roof cut through at the ridge
+ * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
+function barnFront(sc, ctx, a, b) {
+  const ppm = sc.ppm, mid = (a + b) / 2, w = sc.track.widthAt(a), xa = sc.sx(a), xb = sc.sx(b), far = sc.ly(mid, w + BARN.wall), top = far - BARN.ridge * ppm, near = -0.8;
+  ctx.fillStyle = 'rgba(24,15,8,0.15)';
+  ctx.beginPath(); ctx.moveTo(xa, top); ctx.lineTo(xb, top); ctx.lineTo(xb, sc.gy(b) + 0.5 * ppm); ctx.lineTo(xa, sc.gy(a) + 0.5 * ppm); ctx.fill();
+  const beam = sc.ly(mid, near) - BARN.eave * ppm;
+  for (const s of posts(a, b)) {
+    const x = sc.sx(s) - 0.12 * ppm, y = sc.ly(s, near);
+    ctx.fillStyle = '#6b4e35'; ctx.fillRect(x, beam, 0.24 * ppm, y - beam);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 0.16 * ppm, beam, 0.08 * ppm, y - beam);
+  }
+  ctx.fillStyle = '#6b4e35'; ctx.fillRect(xa, beam, xb - xa, 0.26 * ppm);
+  ctx.fillStyle = '#5a3f2a'; // the ends over their doorways, seen edge on
+  for (const x of [xa - 0.1 * ppm, xb - 0.1 * ppm]) ctx.fillRect(x, top, 0.2 * ppm, sc.ly(mid, w) - 3.5 * ppm - top);
+  ctx.fillStyle = '#a3a2a0'; ctx.fillRect(xa - 0.35 * ppm, top - 0.22 * ppm, xb - xa + 0.7 * ppm, 0.24 * ppm);
+  ctx.fillStyle = '#5a3f2a'; ctx.fillRect(xa - 0.35 * ppm, top + 0.02 * ppm, xb - xa + 0.7 * ppm, 0.1 * ppm);
 }
 
 /** a covered stretch: the roof's underside over the runners, and its edge
