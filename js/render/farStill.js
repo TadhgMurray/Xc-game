@@ -61,7 +61,7 @@ export class FarStill {
     // (all or nothing: the softened edge of a hill is part of the hill, and laid over itself comes out whole)
     f.globalCompositeOperation = 'copy'; f.drawImage(n, 0, 0);
     f.globalCompositeOperation = 'source-over'; for (let i = 0; i < 4; i++) f.drawImage(n, 0, 0);
-    // (an art pixel more of the far country all round, under the edge of what's in front as that moves over)
+    // (an art pixel more of the far country all around, under the edge of what's in front as that moves over)
     const H = (this.hole = sized(w, h, this.hole)), x = /** @type {Ctx} */ (H.getContext('2d'));
     x.globalCompositeOperation = 'copy'; x.drawImage(img, 0, 0);
     x.globalCompositeOperation = 'destination-out'; x.drawImage(F, 0, 0);
