@@ -131,6 +131,7 @@ export const CLIMATE = {
   reno: { rain: 0.16, snow: 0.05 },
   ashton: { rain: 0.27 },
   toka: { rain: 0.07 },
+  pierce: { rain: 0.1 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -242,6 +243,7 @@ export const SEASON = {
   reno: [11.4, 11.4],
   ashton: [14.7, 11.1],
   toka: [11.0, 11.7],
+  pierce: [6.6, 11.7],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
