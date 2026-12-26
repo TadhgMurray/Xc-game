@@ -43,3 +43,15 @@ test('the rope over the ground the field started on goes up once everyone is thr
   assert.equal(up(R.after + 50, [R.after + 60, R.after + 20], false), true);
   assert.equal(up(2600, [2600], true), true, 'and stays');
 });
+
+test('a distance board on the ground the field started on goes up with that rope, before it is reached', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'saukie'), { div: 'colW', meters: 6000 });
+  const r = ropesOf(v), R = v.ropes;
+  assert.equal(r.things.length, 0, 'no board where anyone runs');
+  assert.equal(v.kmPlace(1000)[2], true);
+  Object.assign(v, { cam: { x: 0, y: 0, z: 2 }, glv: { out: () => false }, _laid: false, cs: R.after + 20 });
+  v.sc.race = { runners: [{ s: R.after + 20, done: false }] };
+  assert.equal(v.ropesUp(R), false, 'in the picture and still far');
+  v.cs = 800;
+  assert.equal(v.ropesUp(R), true);
+});

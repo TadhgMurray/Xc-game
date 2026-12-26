@@ -306,6 +306,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .race-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .race-load { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(21, 27, 46, .88); color: #fff; font: 700 15px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #070a14; box-shadow: 4px 4px 0 0 #070a14; pointer-events: none; z-index: 3; }
 .race-load[hidden] { display: none; }
+@media (orientation: portrait) { .race-load { top: 36%; white-space: nowrap; } } /* (over the picture, not the gauges) */
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: var(--text); }
 .hud > * { pointer-events: auto; }
 .hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 0; padding: 10px 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
@@ -795,6 +796,22 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .console .prof { height: 52px; }
   .cbtn { min-height: 44px; }
   .speed .cbtn { min-width: 42px; min-height: 42px; }
+  /* a slow pace or a long name takes two lines beside the speeds, not a row of its own that would push the console up */
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: nowrap; }
+  .prof-box .lbl > #c-pace { min-width: 0; margin-block: -2px; text-wrap: balance; overflow-wrap: anywhere; }
+  .prof-box .lbl > .speed { flex: none; }
+}
+/* phones a little narrower than most: a smaller clock, so Pause stays in the row with the other buttons */
+@media (min-width: 356px) and (max-width: 389px) and (min-height: 521px) {
+  .clock { font-size: 32px; padding: 9px 6px 5px; }
+  .dist { padding: 7px 5px 4px; }
+  .hud-top .iconbtn { padding: 0 4px; }
+  .dist b { font-size: 22px; line-height: 1.06; }
+}
+/* (where even a usual pace has no room beside them, it always has its own row) */
+@media (max-width: 356px) and (min-height: 521px) {
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: wrap; }
+  .prof-box .lbl > #c-pace { flex: 0 0 100%; margin-block: 0; min-height: 15px; }
 }
 /* Phones held sideways: no minimap; the status is one line. */
 @media (max-height: 520px) {
@@ -1085,3 +1102,5 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 .meter .v.sm { font-size: 22px; line-height: 30px; }
 .h-fps { position: fixed; right: 10px; bottom: calc(var(--console-h, 110px) + 8px); z-index: 15; pointer-events: none; background: rgba(16, 22, 34, .82); color: #d7e3ff; border: 1px solid rgba(255, 255, 255, .18); padding: 4px 8px; font-size: 12px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .h-fps[hidden] { display: none; }
+/* the prospects' table on a phone: Visit and Offer (or Keep) under the name */
+.act-in { white-space: nowrap; margin-top: 6px; }
