@@ -11,6 +11,7 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {typeof import('./render/viewOpts.js').VIEW} */ let look;
 /** @type {Scene} */ let scene;
 /** @type {Scene['race']} */ let race;
+/** the height of the bar below the picture while it gets ready */ let bar = 0;
 /** the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
 const inDepth = () => { const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
@@ -33,6 +34,7 @@ const DO = {
     // (it makes the other view's pieces before the gun as the page would: their colors are kept from the palette, and the ground shows it)
     scene = new Scene(m.cv, { hardClip: true });
     scene.view = 'chase';
+    scene.insetBottom = bar;
     race = P.raceFrom(m.q);
     scene.setRace(race);
     const pump = new WarmPump();
@@ -40,6 +42,8 @@ const DO = {
     const go = () => { if (!pump.on(() => scene.warmUp()) || !pump.done) { setTimeout(go, 16); return; } inDepth(); post({ k: 'warm' }); };
     go();
   },
+  /** the bar below the picture, before the first (each picture says it after that: viewPack.js) @param {{ b: number }} m */
+  bar(m) { bar = m.b; if (scene) scene.insetBottom = bar; },
   /** @param {{ url: string, im: ImageBitmap | null }} m */
   small(m) { asked.get(m.url)?.(m.im); asked.delete(m.url); },
   /** what is seldom changed @param {{ rival: number, team: string | null, labels: string, zoom: number | null, ghost: Scene['ghost'] }} m */

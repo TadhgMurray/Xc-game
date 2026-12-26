@@ -997,7 +997,7 @@ export class RaceView {
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
     const hand = this.hand?.on ? this.hand : null;
-    if (hand) state.warm = hand.warm;
+    if (hand) state.warm = hand.ready();
     else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)

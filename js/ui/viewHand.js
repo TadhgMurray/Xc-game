@@ -49,12 +49,19 @@ export class ViewHand {
     /** @type {unknown[]} what it was last told */ this.told = [];
     /** @type {number[][] | null} */ this.covers = null;
     try { this.w.postMessage({ k: 'start', page: pageFacts(['build-worker', 'sprite-worker'], KEPT), cv: off, W: scene.W, H: scene.H, q }, [off]); } catch (e) { this.w.terminate(); throw e; }
+    /** the height of the bar below the picture, as last told while it got ready */ this.bar = -1;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
     scene.cv.after(cv);
     scene.opts.noPrewarm = true; // (the page makes no behind view of its own)
   }
   /** the picture is its to draw */
   get on() { return !this.gone && this.scene.view === 'chase' && this.scene.fixedS === null; }
+  /** it is ready to draw; until then told of the bar below the picture, whose height its sky and tree lines are made for */
+  ready() {
+    const b = this.scene.insetBottom;
+    if (!this.warm && b !== this.bar) { this.bar = b; this.w.postMessage({ k: 'bar', b }); }
+    return this.warm;
+  }
   /** @param {{ k: string, A?: Float64Array<ArrayBuffer>, in?: string, err?: string, url?: string }} m */
   hear(m) {
     if (this.gone) return;
