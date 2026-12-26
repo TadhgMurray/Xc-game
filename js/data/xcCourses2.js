@@ -11896,7 +11896,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'lemans', exact: true, name: 'Hunaudières', place: 'Le Mans, France', country: 'FRA', region: 'Europe',
-    blurb: 'The racecourse beside the Le Mans motor circuit, at the end of the Hunaudières straight. Five large laps for the men, weaving from the home straight across the infield, over the trotting track and along the back fence.',
+    blurb: 'The racecourse beside the Le Mans motor circuit, close to the Hunaudières straight. Five large laps for the men, weaving from the home straight across the infield, over the trotting track and along the back fence.',
     meets: 'French Cross Country Championships 2016',
     // the 2016 French championships, from the official course map (the loops drawn on an aerial photo), registered on the IGN photo by
     // matching features (median 1.7 m). The men ran five large laps, 11645 m. As traced the race is 11512 m, stretched 1.2%; the hairpins are
