@@ -1,4 +1,4 @@
-// The behind view drawn off the page's thread, a trial (?viewworker=1): by the same scene.js and chase.js as on the page, on
+// The behind view drawn off the page's thread (?viewworker=0: on it, as where this can't run): by the same scene.js and chase.js as on the page, on
 // the page's own canvas handed over. The race stays on the page, which sends each picture's places (render/viewPack.js) and
 // gets the array back once it is drawn (ui/viewHand.js).
 

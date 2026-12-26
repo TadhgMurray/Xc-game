@@ -116,8 +116,8 @@ test('the drawing reads nothing of a race that the worker is not sent', { skip: 
   }
 });
 
-test('the worker draws a race, and has nothing to say against it', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
-  await onPage('?viewworker=1', async (pg) => {
+test('the worker draws a race without being asked to, and has nothing to say against it', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
     /** @type {string[]} */ const said = [];
     pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
     await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });

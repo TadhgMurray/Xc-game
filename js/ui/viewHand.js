@@ -1,4 +1,4 @@
-// The page's side of the behind view drawn on a worker (viewWorker.js), a trial: ?viewworker=1 in the address. The page keeps the
+// The page's side of the behind view drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
 // race, the sound and the panels, and sends the race's places as soon as the worker has drawn the last. For what isn't drawn there
 // (the side view, several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
@@ -10,8 +10,8 @@ import { drawable, pack, pictureOf, roomFor } from '../render/viewPack.js';
 /** @typedef {import('../render/scene.js').Scene} Scene */
 
 const Q = typeof location !== 'undefined' ? location.search : '';
-/** (nor on a machine of two or three cores: spriteCrew.js) */
-const ON = /[?&]viewworker=1\b/.test(Q) && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && navigator.hardwareConcurrency >= 4
+/** (nor on a machine of two or three cores: spriteCrew.js; nor for the tools that drive the page a frame at a time and look at it, ?film, unless asked) */
+const ON = (/[?&]film\b/.test(Q) ? /[?&]viewworker=1\b/ : /^(?!.*[?&]viewworker=0\b)/).test(Q) && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && navigator.hardwareConcurrency >= 4
   && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function';
 /** what the drawing asks the settings for */
 const KEPT = ['harrier.gfx', 'harrier.front', 'harrier.camHeight'];
