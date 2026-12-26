@@ -203,6 +203,9 @@ export class CutRace extends Race {
     const tgt = super.cruise(r, dRem), c = this._cuts[this.at[r.idx]];
     return c ? this.forTheCut(r, c, tgt) : tgt;
   }
+  /** On auto pace too the cuts are raced for: with a little kept back the player went out ten places sooner, and it never blew up
+   * here. @param {Runner} _r @param {number} tgt */
+  withinMeans(_r, tgt) { return tgt; }
   /** no room to go: the path in the 2 m ahead has all it holds. (Without this the first cut had 53 in 2 m of path, a ball of
    * them, where an ordinary race has 21; with it 22, and the cuts are closer.) @param {Runner} r */
   full(r) {

@@ -11,6 +11,7 @@ import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, onLink, trackAt } from './xcTracks.js';
+import { placeLandmarks } from './landmarks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./solids.js').P3} P3 */
@@ -41,6 +42,7 @@ export function* structureSteps(v, land) {
     if (f.type === 'mill') mill(S, v, /** @type {any} */ (f), land);
     if (f.type === 'bridge') courseBridge(S, v, /** @type {any} */ (f), land);
   }
+  if (course.landmarks?.some((l) => l.kind === 'greatballoon')) for (const l of placeLandmarks(course, v)) if (l.kind === 'greatballoon') balloon(S, l, land);
   return S.list;
 }
 /** What the day of the race brings: its tents, buses and cars. Apart from the rest, which is the same whoever races and is
@@ -746,6 +748,22 @@ function scoreboard(S, v, land) {
 }
 
 // ---------------------------------------------------------------- the rest of the courses
+/** The Great Park's tethered balloon in Irvine, down on its landing (the aerial photograph; 36 m tall by the city's page):
+ * the deck, the gondola's ring, its lines and the ball in gores of two oranges. @param {Solids} S
+ * @param {{ x: number, y: number }} at @param {Land} land */
+function balloon(S, { x, y }, land) {
+  const N = 14, z = land(x, y), P = placer({ x, y, tx: 1, ty: 0, z });
+  const ring = (/** @type {number} */ r, /** @type {number} */ h) => Array.from({ length: N }, (_, i) => P(r * Math.cos((i / N) * 2 * Math.PI), r * Math.sin((i / N) * 2 * Math.PI), h));
+  const low = Math.min(...ring(9, 0).map(([a, b]) => land(a, b) - z));
+  S.begin('balloon', 'great park balloon').foot.push(ring(9.2, 0).map(([a, b]) => [a, b]));
+  S.loft([ring(9, low - 0.5), ring(9, 1.2)], CONC, { cap: CONC_LT, bare: 1 });
+  S.loft([ring(3.6, 1.1), ring(3.6, 3)], '#5a5148');
+  const R = 11.2, C = 24.6, at = (/** @type {number} */ a) => ring(R * Math.cos(a), C + R * Math.sin(a));
+  const from = ring(3.5, 2.9), to = at(-0.72);
+  for (let i = 0; i < N; i += 2) S.beam(from[i], to[i], 0.16, 0.16, '#8a7a66');
+  S.loft([-1.45, -1.05, -0.65, -0.25, 0.15, 0.55, 0.95, 1.3, 1.5].map(at), (k) => (k % 2 ? '#f4a23c' : '#e8841c'), { cap: '#e8841c' });
+}
+
 /** An old mill beside the course (chaseProps.js mill; its wheel, turning, is drawn there): plastered walls on a stone base,
  * windows and a door, a tiled roof with its two slopes, eaves and gables. @param {Solids} S @param {View} v
  * @param {{ at: number }} f @param {Land} land */
