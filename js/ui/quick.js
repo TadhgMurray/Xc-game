@@ -412,7 +412,34 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players < 2 && !cutsOn(st) }));
+  clearTimeout(soon);
+  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
+  // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
+  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  soon = setTimeout(() => {
+    if (!onSetup() || st.course !== id) return;
+    withCode((m) => {
+      const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
+      if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
+      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+    });
+  }, 250 * 2 ** Math.min(3, flicked));
+  flicked = id === last ? flicked : flicked + 1; last = id;
+  clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
+}
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let soon;
+/** courses picked one after another (none for 4 s: begun again): each waits twice as long before anything is made for it, as the last was made for nothing */
+let flicked = 0, last = '';
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let calm;
+const onSetup = () => !!$opt('#q-go')?.offsetParent;
+/** the race to come, made while it is set up: for which settings, and from which seed
+ * @type {{ key: string, seed: number, race: ReturnType<typeof soloRace> } | null} */
+let coming = null;
+/** it; made again from the same seed where the settings are others (the same teams, where they can be) @param {QuickState} st */
+function soloSoon(st) {
+  const key = JSON.stringify(st);
+  if (coming?.key !== key) { const seed = coming?.seed ?? (Math.random() * 1e9) | 0; coming = { key, seed, race: soloRace(new RNG(seed), st) }; }
+  return coming.race;
 }
 
 /**
@@ -429,6 +456,7 @@ let going = false;
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
@@ -441,7 +469,9 @@ function start(app, st) {
     run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => /** @type {RaceCode} */ (code).localHooks(r, humans, { split: splitOn(st) }) });
     return;
   }
-  run(app, st, soloRace(rng, st), { same: sameRace });
+  const race = trk || st.role !== 'race' ? soloRace(rng, st) : soloSoon(st);
+  coming = null;
+  run(app, st, race, { same: sameRace });
 }
 /**
  * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
