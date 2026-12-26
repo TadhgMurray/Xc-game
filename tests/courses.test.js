@@ -1077,3 +1077,27 @@ test('Harlow Platts: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('harlow', 'hsB', null, 58) / 930 - 1) < 0.04, 'men 5K (15:30.0 in 2024)');
   assert.ok(Math.abs(champWinner('harlow', 'hsG', null, 58) / 1073 - 1) < 0.04, 'women 5K (17:53.0 in 2024)');
 });
+
+test('Hippodrome Joseph Desjoyaux: distances, source and times', () => {
+  const c = courseById('galmier');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10220, 8420, 7490, 5780, 4430]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Pond Bends')).length, 2, 'two large loops');
+  assert.equal(c.s.filter((q) => q[2].startsWith('Around the Circle')).length, 2, 'two middle loops');
+});
+
+test('Hippodrome Roberty: distances, source and times', () => {
+  const c = courseById('pontet');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [11900, 6900, 6900, 5500, 5800]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The East Side')).length, 4, 'the middle loop and three large ones');
+});
+
+test('Hippodrome de la Plage: distances, source and times', () => {
+  const c = courseById('hyeres');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10117, 8087, 8087, 5947, 4157]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The Pinewood')).length, 4, 'four long loops');
+  assert.ok(Math.abs(champWinner('hyeres', 'proM', null, 88) / 1760 - 1) < 0.03, 'men 10.117 km (29:20 in 2015)');
+  assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
+});

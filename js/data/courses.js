@@ -261,6 +261,9 @@ export function courseStats(course) {
 // typical race-day wind at each venue, m/s
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
+  hyeres: 3.5,
+  pontet: 4,
+  galmier: 3,
   vittel: 3,
   montauban: 3.5,
   lemans: 3.5,
