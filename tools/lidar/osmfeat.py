@@ -153,6 +153,7 @@ def building(wid, t, pts):
     if d.min() < o.clear: return False  # on the course (or a building it runs through)
     area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
     if area < o.minarea: return False
+    if any(min(x for x, _ in pts) < x0 < max(x for x, _ in pts) and min(y for _, y in pts) < y0 < max(y for _, y in pts) for x0, y0 in SEEN.get('nobld', [])): return False  # (gone by the photo)
     h = None
     try: h = float(t.get('height', '').replace('m', '').strip())
     except ValueError: pass
