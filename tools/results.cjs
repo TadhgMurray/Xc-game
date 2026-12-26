@@ -61,6 +61,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
       const now = async () => +((await page.locator('.crumbs, .tag').allInnerTexts()).join(' ').match(/season (\d+)/i)?.[1] ?? 0), from = await now() || 1;
       for (let i = 0; i < 400; i++) {
         await pg.waitForTimeout(250);
+        if (await on('#modal.running').isVisible()) continue; // (a race being run: the buttons behind its card can't be pressed)
         if (await on('#scr-page [data-act=summer]').isVisible() && await now() > from) return n;
         if (await on('.mt-races').isVisible()) { // the meet's page: its races, then on
           const k = n.track++; let ran = 0;
