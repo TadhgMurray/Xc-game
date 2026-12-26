@@ -14,6 +14,7 @@ import { confMembers, regionPrefer, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
+import { meetTeams, missedState } from './homeState.js';
 import {
   hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
@@ -21,6 +22,7 @@ import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetForecastFor } from './weekWeather.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
+import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -60,7 +62,7 @@ export const myTeamForRace = (c, meet) => {
   return c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team;
 };
 
-/** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean}} Squad */
+/** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean, jv?:boolean}} Squad */
 // Who runs for you at this meet, and whether you do.
 // `why`: 'injured', or 'resting' a niggle (see outThisWeek)
 /** @param {Career} c @param {Meet} meet @param {{injured?:boolean, why?:RaceWhy}} [o] @returns {Squad} */
@@ -68,6 +70,7 @@ export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0,
   /** @param {Athlete[]} athletes @returns {Squad} */
   const out = (athletes) => ({ runs: false, why, athletes });
   if (meet.guest) return injured ? out([]) : { runs: true, athletes: [c.ath] };
+  if (!injured && inJv(c, meet)) return { runs: true, athletes: jvTeam(c), jv: true };
   if (c.tier !== 'college') {
     const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a))
       .slice(0, c.tier === 'pro' ? 5 : 6);
@@ -104,7 +107,7 @@ export function meetEntry(c, meet, rng) {
   const team = myTeamForRace(c, meet), me = c.ath, sq = squadFor(c, meet), out = !sq.runs;
   const extra = { [me.id]: { freshness: freshness(me), dayForm: dayFormRoll(rng, me) + (me.morale - 0.6) * 0.01 } };
   c.raceForm = out ? null : { f: extra[me.id].freshness, fit: me.fitness, fat: me.fatigue };
-  c.raceWhy = whyOf(sq);
+  c.raceWhy = whyOf(sq); c.raceJv = sq.jv || undefined;
   /** @type {Include[]} */
   const include = sq.unattached
     ? [{ team, athletes: sq.athletes }, { team: UNATTACHED, athletes: [me], extra }]
@@ -166,17 +169,17 @@ export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const rng = new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7);
   const divKey = divFor(c.tier, c.sex), course = courseFor(meet.course);
   const dist = meetDistance(meet, course, divKey, c.sex);
-  const level = BASE_LEVEL[c.tier] + meet.lvl;
-  const { team, out, include } = meetEntry(c, meet, rng);
+  const { team, sq, out, include } = meetEntry(c, meet, rng), jv = sq.jv ? JV_FIELD[c.sex] : null; // (varsity.js)
+  const level = BASE_LEVEL[c.tier] + meet.lvl + (jv?.level ?? 0);
   const humans = [...(out ? [] : [c.ath.id]), ...players];
   for (const o of more) joinMore(o, meet, include, humans);
   const opts = fieldOpts(c, meet);
   addRivals(c, meet, include, rng, { divKey, level, strength: opts.strength ?? null, myTeam: team, more });
   hooks.field?.(c, meet, include, { divKey, team }); // friends in a league (league.js)
-  const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts });
+  const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...opts, ...(jv ? { wide: jv.wide, floor: jv.floor } : {}) });
   return {
     course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans,
-    scoring: scoringFor(c.tier), meetName: meet.name, forecast: meetForecastFor(c, meet) ?? undefined,
+    scoring: scoringFor(c.tier), meetName: raceName(meet, !!jv), forecast: meetForecastFor(c, meet) ?? undefined,
   };
 }
 
@@ -187,7 +190,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
+  return { pool: meetTeams(meet, c.team.id), nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
@@ -216,12 +219,13 @@ const QUAL_LINE = {
   indiv: (m) => `You qualified for the ${m} on your own.`,
 };
 // How a qualifying meet went (`how`, null: not through): in the save, and a line about the next round.
-/** @param {Career} c @param {Meet} meet @param {QualHow|null} how @param {string[]} lines */
-export function noteQual(c, meet, how, lines) {
+/** @param {Career} c @param {Meet} meet @param {QualHow|null} how @param {string[]} lines @param {string} [miss] why it wasn't enough, in a real state */
+export function noteQual(c, meet, how, lines, miss = '') {
   c.qual[meet.key] = !!how;
   c.qual[meet.key + 'How'] = how;
   const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
   if (nextM?.type !== 'meet') return;
+  if (!how && miss) { c.qual[`${meet.key}Miss`] = miss; lines.push(miss); return; }
   lines.push(how ? QUAL_LINE[how](nextM.meet.name) : `Not enough to qualify for the ${nextM.meet.name}.`);
 }
 /** @typedef {{lines:string[], pr?:boolean, form?:{f:number, label:string, sec:number}}} MeetOutcome */
@@ -245,13 +249,13 @@ export function recordMeet(c, race, meet) {
     ranRace(c, race, meet, P, { entry, out });
     afterRace(c, race, P, tRes, out);
     out.lines.push(...rvLines, ...raced(c, meet, race.D));
-    if (meet.champ) champLines(c, meet, P.place);
+    if (meet.champ && !c.raceJv) champLines(c, meet, P.place);
   } else {
     entry.place = null; entry.why = c.raceWhy ?? 'injured';
     out.lines.push(WHY_LINE[entry.why] || WHY_LINE.injured);
   }
   out.lines.push(...askRace(c, race));
-  if (meet.champ && tRes?.place === 1) {
+  if (meet.champ && !c.raceJv && tRes?.place === 1) {
     c.trophies.push({
       s: c.season, tier: c.tier, title: meet.name, place: 1, team: true, label: `Team title, ${meet.name}`,
     });
@@ -260,8 +264,9 @@ export function recordMeet(c, race, meet) {
     updatePoll(c, teams);
     noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
   }
-  if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines);
+  if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines, meet.st && meet.key !== 'state' ? missLine(meet, meet.qualify, { P, res, teams, tRes }) : '');
   c.history.push(entry);
+  if (P) firsts(c, entry, tRes, out.lines);
   hooks.recorded?.(c, race, meet, entry);
   c.results[c.season + ':' + meet.key] = entry;
   noteMeet(c, meet, P, tRes, entry);
@@ -276,9 +281,9 @@ function xcEntry(c, race, meet, tRes, nTeams) {
   const res = race.results();
   /** @type {XcResult} */
   const entry = {
-    s: c.season, tier: c.tier, year: c.year, week: current(c)?.week ?? 0, meet: meet.name, key: meet.key,
+    s: c.season, tier: c.tier, year: c.year, week: current(c)?.week ?? 0, meet: raceName(meet, c.raceJv), key: c.raceJv ? `${meet.key}-jv` : meet.key,
     course: meet.course, dist: race.D, of: res.length, teamPlace: tRes?.place ?? null,
-    teamScore: tRes?.score ?? null, teams: nTeams, win: res[0]?.r.time ?? null,
+    teamScore: tRes?.score ?? null, teams: nTeams, win: res[0]?.r.time ?? null, ...(c.raceJv ? { jv: true } : {}),
   };
   return entry;
 }
@@ -290,10 +295,16 @@ function noteMeet(c, meet, P, tRes, entry) {
   const of = entry.of;
   const team = tRes ? `; team ${ordinal(tRes.place)}` : '';
   if (P) {
-    const t = `${meet.name}: ${ordinal(P.place)} of ${of} in ${fmtTime(Number(P.time))}${team}.`;
+    const t = `${entry.meet}: ${ordinal(P.place)} of ${of} in ${fmtTime(Number(P.time))}${team}.`;
     note(c, t, P.place <= 3 ? 'good' : '');
   }
   else if (tRes) note(c, `${meet.name}: the team placed ${ordinal(tRes.place)}. ${WHY_LINE[entry.why ?? ''] || ''}`);
+}
+/** The day you make the seven, and a whole minute broken for 5K (varsity.js): first of the lines, and in the diary.
+ * @param {Career} c @param {XcResult} entry @param {TeamScore|undefined} tRes @param {string[]} lines */
+function firsts(c, entry, tRes, lines) {
+  const k = tRes ? tRes.runners.findIndex((x) => x.r.ath.id === 'me') : -1;
+  for (const t of [minuteLine(c), c.raceJv ? null : madeSeven(c, k >= 0 ? k + 1 : null)]) if (t) { lines.unshift(t); note(c, t, 'good'); entry.firsts = entry.firsts ? `${t}\n${entry.firsts}` : t; }
 }
 // Your race: the entry, racing hurt, falls, the course PR and the rating.
 /**
@@ -372,11 +383,20 @@ function qualifyHow(c, q, { P, res, teams, tRes }) {
   if (tRes && tRes.place <= nTeams) return 'team';
   if (atLarge && tRes && pollRank(c) <= atLarge) return 'atlarge';
   if (!P) return null;
+  if (q.any && P.place <= indiv) return 'indiv'; // (the first runners in, whatever their team did)
   // the individual places go to the best runners not on a team that's through (as at every level)
   const poll = atLarge ? collegePoll(c) : [];
   const rank = (/** @type {string} */ id) => poll.find((r) => r.id === id)?.rank ?? 99;
   const inTeams = new Set(teams.filter((t) => t.place <= nTeams || (atLarge && rank(t.teamId) <= atLarge)).map((t) => t.teamId));
   return res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length < indiv ? 'indiv' : null;
+}
+
+/** State missed at a real state's round, in words. @param {Meet} meet @param {NonNullable<Meet['qualify']>} q
+ * @param {{P:RaceRunner|undefined, res:{place:number, r:RaceRunner}[], teams:TeamScore[], tRes:TeamScore|undefined}} r */
+function missLine(meet, q, { P, res, teams, tRes }) {
+  const inTeams = new Set(teams.filter((t) => t.place <= (q.teams ?? 0)).map((t) => t.teamId)), n = q.indiv ?? 0;
+  const last = n ? res.filter((x) => q.any || !inTeams.has(x.r.teamId)).slice(0, n).at(-1) : null;
+  return missedState(meet.name, q, { me: P ? { place: P.place, time: Number(P.time) } : null, team: tRes?.place ?? null, last: last ? { place: last.place, time: Number(last.r.time) } : null });
 }
 
 // teams that beat the teams ranked above them climb the poll

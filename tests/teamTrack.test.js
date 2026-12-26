@@ -17,6 +17,7 @@ Math.random = () => draw.next();
 const H = 3600e3;
 const T0 = Date.UTC(2026, 0, 5, 9);
 const wire = (x) => JSON.parse(JSON.stringify(x));
+const { cleanPast } = await import('../js/game/teamPast.js');
 const runner = (first, sex, talent = 'prospect') => ({ first, last: 'Test', sex, talent, archetype: 'balanced', tactic: 'pack' });
 
 function makeTeam({ track = true, people = [['ua', 'Ana', 'F'], ['ub', 'Bea', 'F'], ['uc', 'Cal', 'M']], region = 'Northeast' } = {}) {
@@ -82,6 +83,7 @@ test('team careers with track: each member runs their own events, one sheet per 
   let trackSheets = 0, relays = 0; // eslint-disable-line prefer-const
   for (let g = 0; g < end; g++) {
     now += 2 * H;
+    TC.keepSeasons(A, TC.teamState(A, now));
     assert.equal(week(m, now), g);
     const s = TC.teamState(A, now);
     for (const k of Object.keys(s.sheets)) run.add(k.split('|').slice(0, 2).join('|'));
@@ -92,11 +94,16 @@ test('team careers with track: each member runs their own events, one sheet per 
   const st = TC.teamState(A, now);
   for (const k of Object.keys(st.sheets)) run.add(k.split('|').slice(0, 2).join('|')); // (the last week's race is run on the way to the next season)
   for (const s of Object.values(st.sheets)) { if (s.ev != null) trackSheets++; if (CR.isRelayKey(s.ev)) relays++; }
+  TC.keepSeasons(A, st);
   assert.ok(trackSheets >= 6, `track meets have a sheet per event (${trackSheets})`);
   for (const k of out) assert.ok(!run.has(k), `nobody at ${k}, and it was run`);
   for (const x of TC.seasonResults(st.def, {}, 1)) if (x.needs && x.part !== 'xc' && TC.meetAt(st.def, x.g, 'F')?.needs !== 'tlist') for (const d of ['hsG', 'hsB']) assert.ok(run.has(`${x.g}|${d}`) !== out.has(`${x.g}|${d}`), `${x.name}, ${d}: run, or nobody got there`);
   // everyone moved through the parts together and is in season 2's cross country
   for (const T of m.Ts) { assert.equal(T.c.season, 2); assert.equal(T.c.part, 'xc'); assert.equal(TC.careerStep(T.c), end); }
+  // every race anyone ran is kept with the save, long after its sheet has gone from the rows
+  const kept = A.past.find((x) => x.s === 1);
+  for (const T of m.Ts) assert.deepEqual(kept.res.flatMap((r) => r[6].filter((q) => kept.who[q[0]][0] === T.uid).map((q) => q[2])).sort(), T.c.history.filter((h) => h.s === 1 && h.time).map((h) => Math.round(h.time * 100)).sort(), T.uid);
+  assert.deepEqual(cleanPast(wire(A.past)), A.past); assert.ok(JSON.stringify(kept).length < 6000, 'a few kilobytes a season');
   // each member's history has their track races, and the times are the sheet's
   for (const T of [A, B, C]) {
     const tr = T.c.history.filter((h) => h.s === 1 && h.track && h.time && !h.relay);

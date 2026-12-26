@@ -202,12 +202,15 @@ export class Track {
     const elev = new Float32Array(N), width = new Float32Array(N);
     const rain = course.weather === 'rain' || course.weather === 'drizzle' ? 0.12 : 0;
     const ov = course.oval ? ovalOf(course) : null, link = this.link;
+    // the last meters are the finish's, not the next lap's start's, where that is a hill lower (Parliament Hill, 13 m). At the others the
+    // two are within a few meters, and their races stay the same to the last bit.
+    const top = course.elev[course.elev.length - 1][1], apart = Math.abs(top - course.elev[0][1]) > 8;
     const e0 = link ? elevAtLap(course, lap - link.out) : 0, e1 = link ? elevAtLap(course, link.back) : 0;
     for (let i = 0; i < N; i++) {
       const p = (this.offset + i) % lap, q = this.linkAt(i), k = link && q >= 0 ? course.s.length : sectionAtLap(course, p);
       // (from one lap to the next: evenly up or down, on its own ground)
       const terr = link && q >= 0 ? link.terr : course.s[k][3], T = TERRAIN[terr];
-      elev[i] = link && q >= 0 ? lerp(e0, e1, q / (link.out + link.back)) : elevAtLap(course, p);
+      elev[i] = link && q >= 0 ? lerp(e0, e1, q / (link.out + link.back)) : apart && i >= this.D && p < 2 ? top : elevAtLap(course, p);
       this.sec[i] = k; this.terr[i] = terr; width[i] = link && q >= 0 ? link.w : course.s[k][4];
       const soft = T.mudBase > 0 && !T.track;
       this.mudness[i] = clamp(course.mud * T.mudBase + (T.mudBase > 0 ? rain : 0), 0, 1);

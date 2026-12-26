@@ -15,7 +15,8 @@
 // and the DMR start on a waterfall line. The lane widths are the track's own.
 
 import { Race, newCtrl } from './race.js';
-import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
+import { kickOf, kickPhysiology, physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
+import { tank800 } from './trackEvents.js';
 import { NameBook } from './naming.js';
 import { clamp, fmtTime, goalText, ordinal, RNG } from '../util.js';
 import { DIVISIONS } from '../data/courses.js';
@@ -112,7 +113,7 @@ const BATON = ['#f2c230', '#e2231a', '#2f80ed', '#27ae60', '#f2994a', '#9b51e0',
 // --- physiology on a leg ---------------------------------------------------------------
 // The race engine's model is built for 1500 m and up. A 400 m leg is mostly anaerobic, so
 // a quarter-miler gets their own speed and tank from speed and kick; 800 m and longer legs
-// use the normal model with a small per-distance calibration (see the README's relay table).
+// use the open race's.
 const TRACK_COST = 1.05; // the track surface's cost in the engine (TERRAIN.track)
 /**
  * A fresh 400 m runner's average speed over a flying 400, m/s, from the sprint rating.
@@ -122,20 +123,11 @@ function quarterSpeed(R, sex) {
   const v = (7.77 + 0.039 * clamp(R - 50, -30, 26) + 0.0125 * Math.max(0, R - 76)) * 0.967;
   return v * (sex === 'F' ? 0.875 : 1);
 }
-// per-distance calibration for 800 m and longer legs, [tank, speed]: an 800 leans on the tank
-// less than the model's 1500 m calibration gives it (relay winning times: README; open events
-// are unchanged); the very best milers' edge is aerobic
-/** @type {Record<number, { w: number, v: number }>} */
-const LEG_CAL = { 800: { w: 0.01, v: 1.0 }, 1200: { w: 0.006, v: 1.02 }, 1600: { w: 0.006, v: 1.05 } };
-const W_TOP = 0.02;
-/** @param {number} dist @param {number} end @returns {[number, number]} */
-function legK(dist, end) {
-  let d = 1600;
-  if (dist <= 800) d = 800;
-  else if (dist <= 1200) d = 1200;
-  const top = d > 800 ? W_TOP * Math.max(0, end - 82) : 0;
-  return [clamp(1 - LEG_CAL[d].w * (end - 62) - top, 0.6, 1.1), LEG_CAL[d].v];
-}
+// 800 m and longer legs are the open race's own model (the 800's smaller tank too, trackEvents.js), so a leg is what the
+// same runner would run alone, and a second or two quicker: a running start, and the race strung out. The share of speed
+// each leg gets for that.
+/** @type {Record<number, number>} */
+const LEG_V = { 800: 1.012, 1200: 1.018, 1600: 1.01 };
 /**
  * @param {Athlete} ath @param {number} dist @param {{ dayForm?: number, freshness?: number }} o
  * @param {import('./types.js').Division} div
@@ -153,18 +145,19 @@ function legPhysiology(ath, dist, { dayForm = 0, freshness = 0 }, div) {
   }
   // as in an open track race: the anaerobic reserve buys an elite runner less (race.js makeRunner)
   trackPhysiology(ph, ath, div);
-  const [kw, kv] = legK(dist, a.end);
-  ph.dprime *= kw; ph.cs *= kv; ph.vmax *= kv;
+  if (dist <= 800) tank800(ph, ath);
+  const kv = LEG_V[dist] ?? 1;
+  ph.cs *= kv; ph.vmax *= kv;
   return ph;
 }
 
 /**
  * Make a runner into a specialist for their leg: a 400 m runner trades endurance for speed and
- * kick; an 800 m runner leans a little that way.
+ * kick; an 800 m runner leans a little that way. (`deep`: points that are for the longer legs only.)
  * @param {Athlete} ath @param {number} dist @param {RNG} rng
  */
-export function specialize(ath, dist, rng) {
-  const a = ath.a, L = a.end;
+export function specialize(ath, dist, rng, deep = 0) {
+  const a = ath.a, L = a.end - (dist <= 400 ? deep : 0);
   if (dist <= 400) {
     a.spd = clamp(Math.round(L + rng.normal(1, 3)), 20, 99);
     a.kck = clamp(Math.round(L + rng.normal(1, 3)), 20, 99);
@@ -183,13 +176,21 @@ export function specialize(ath, dist, rng) {
 // (second-best leads off, the best anchors).
 const LEG_ORDER = [1, 3, 2, 0];
 /**
+ * How much better than its level a field's 800 m and longer legs are run. A school that gets this far has four good runners,
+ * not one: 9 points at a high school, a few in college. No country has four of the world's best: fewer for the pros. (With
+ * this the winning times are the real ones, see the README.)
+ * @param {number} level
+ */
+const deepBy = (level) => clamp((78 - level) * (level > 78 ? 0.75 : 0.45), -9, 9);
+/**
  * @param {RNG} rng
  * @param {{ divKey: DivKey, relay: string, nTeams: number, level: number, pool?: Partial<import('../game/fields.js').FieldOpts>, include?: Included[] }} o
  */
 export function relayField(rng, { divKey, relay, nTeams, level, pool = {}, include = [] }) {
   const R = RELAYS[relay];
   const avoid = /** @type {never[]} */ (include.flatMap((inc) => inc.legs));
-  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level, region: undefined, avoid, stars: false, ...pool });
+  const deep = relay === '4x400' ? 0 : deepBy(level);
+  const f = makeField(rng, { divKey, nTeams, perTeam: 4, level: level + deep, region: undefined, avoid, stars: false, ...pool });
   /** @type {Record<string, Athlete[]>} */
   const byTeam = {};
   for (const e of f.entrants) {
@@ -204,7 +205,7 @@ export function relayField(rng, { divKey, relay, nTeams, level, pool = {}, inclu
       legs: inc.legs }); }
   for (const [id, aths] of Object.entries(byTeam)) {
     aths.sort((a, b) => b.a.end - a.a.end);
-    const legs = R.legs.map((d, k) => specialize(aths[LEG_ORDER[k]], d, rng));
+    const legs = R.legs.map((d, k) => specialize(aths[LEG_ORDER[k]], d, rng, deep));
     entrants.push({ ath: legs[0], teamId: id, legs });
   }
   return { teams, entrants };
@@ -217,9 +218,10 @@ export function relayField(rng, { divKey, relay, nTeams, level, pool = {}, inclu
  */
 function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) {
   const div = DIVISIONS[divKey], book = new NameBook([me]);
+  const deep = relay === '4x400' ? 0 : deepBy(level);
   return RELAYS[relay].legs.map((d, k) => {
-    if (k !== leg) return specialize(makeAthlete(rng, { sex: div.sex, level: level + 1 - k * 1.2, nation,
-        tier: div.tier, book }), d, rng);
+    if (k !== leg) return specialize(makeAthlete(rng, { sex: div.sex, level: level + deep + 1 - k * 1.2, nation,
+        tier: div.tier, book }), d, rng, deep);
     const copy = { ...me, a: { ...me.a } };
     if (d > 400) return specialize(copy, d, rng);
     copy.a.end = clamp(copy.a.end - 10, 20, 99); copy.a.spd = clamp(copy.a.spd + 3, 20, 99); copy.a.kck =
@@ -299,8 +301,9 @@ const st = (r) => /** @type {RelayState} */ (r.relay);
 export { st as relaySlot };
 
 // ---------------------------------------------------------------------------------------
-/** relays: the runners waiting in the exchange zone @param {Race} race */
-export const figuresOf = (race) => (race instanceof RelayRace ? race.figures : []);
+/** @type {Figure[]} */ const NOBODY = [];
+/** relays: the runners waiting in the exchange zone (a race as a worker has it, to draw, too: render/viewPack.js) @param {Race} race */
+export const figuresOf = (race) => /** @type {{ figures?: Figure[] }} */ (race).figures ?? NOBODY;
 export class RelayRace extends Race {
   /** @param {import('./race.js').RaceConfig} cfg */
   constructor(cfg) {
@@ -375,6 +378,8 @@ export class RelayRace extends Race {
             freshness: e.freshness ?? 0 };
         const ph = legPhysiology(ath, dist, form, this.div);
         if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); }
+        const K = kickOf(dist, true);
+        if (K) kickPhysiology(ph, ath, K);
         const L = { ath, dist, start, end, ph };
         start = end;
         return L;
@@ -394,6 +399,7 @@ export class RelayRace extends Race {
     const R = st(r), L = R.legs[k], E = this.track.E;
     R.k = k;
     r.ath = L.ath; r.ph = L.ph; r.w = L.ph.dprime;
+    r.kickLeft = L.ph.kick; r.kickOpen = false; r.went = false;
     r.tactic = L.ath.tactic;
     r.bonk = false; r.bonkLogged = false; r.csPen = 0; r.bonks = 0; r.cover = null; r.coverSeen =
         undefined; r.order = null;
@@ -405,7 +411,7 @@ export class RelayRace extends Race {
     r.accK = R.accK0 = accK;
     // the even pace for the leg from a full tank: 100% on the effort dial for a 400 or 800 leg
     const re = Math.max(1, E[this.track.idx(L.end)] - E[this.track.idx(Math.max(0, L.start))]);
-    R.ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - L.ph.dprime / re));
+    R.ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - (L.ph.dprime + L.ph.kick) / re));
   }
   gridStart() {
     const G = this.geo();
@@ -521,7 +527,7 @@ export class RelayRace extends Race {
     const L = st(F.slot).legs[F.k];
     if (L.dist <= 400) return L.ph.vmax / TRACK_COST;
     const E = this.track.E, re = Math.max(1, E[this.track.idx(L.end)] - E[this.track.idx(Math.max(0, L.start))]);
-    const ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - L.ph.dprime / re));
+    const ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - (L.ph.dprime + L.ph.kick) / re));
     return ref / TRACK_COST;
   }
   /** @param {Outgoing} F */
@@ -734,9 +740,9 @@ export class RelayRace extends Race {
     /** @param {number} x */
     const clk = (x) => { x = Math.floor(x * 10) / 10; return x < 60 ? x.toFixed(1) : fmtTime(x, 1); };
     const prev = this.legSplits(f).slice(0, R.k).filter((x) => x != null).map(clk).join(' + ');
-    const team = `team ${fmtTime(Math.floor(this.t * 10) / 10, 1)} · leg ${clk(this.legClock(f))}`;
+    const leg = `leg ${clk(this.legClock(f))}`; // (the team's time is the race clock, beside it)
     const splits = prev ? ` · splits ${prev}` : '';
-    return { sec, next: `${shortName(f.ath)} (${f.team?.short ?? ''}) has the baton · ${team}${splits}` };
+    return { sec, next: `${shortName(f.ath)} (${f.team?.short ?? ''}) has the baton · ${leg}${splits}` };
   }
   /** The player's console line. @param {Runner|null|undefined} P */
   relayStatus(P) {

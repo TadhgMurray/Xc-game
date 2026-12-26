@@ -226,7 +226,7 @@ test('climbs: the course read for its hills', () => {
   const { race } = teamRace('vcp');
   const cl = climbsOf(race.track);
   assert.ok(cl.length >= 2);
-  assert.ok(cl.some((c) => /Cemetery/.test(c.name)), cl.map((c) => c.name).join(', '));
+  assert.ok(cl.some((c) => /Back Hills/.test(c.name)), cl.map((c) => c.name).join(', '));
   for (const c of cl) assert.ok(c.rise >= 5 && c.len >= 60 && c.crest > c.foot);
   const { race: flat } = teamRace('cinque');
   assert.ok(climbsOf(flat.track).length <= 1);

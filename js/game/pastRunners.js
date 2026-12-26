@@ -1,10 +1,11 @@
 // The end of a running career: a last season said out loud before it's run, and the page that stays when the save has
-// gone. A page is a few kilobytes (every result, the honors, the records), in a list of its own ('harrier.past').
-import { store, fmtTime, ordinal, hashStr, list } from '../util.js';
+// gone. A page is a few kilobytes (every result, the honors, the records), in the list all finished careers share (pastStore.js).
+import { fmtTime, ordinal, hashStr, list } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
 import { careerHonors, honorText } from './awards.js';
 import { programById } from './programs.js';
+import { allPast, dropPast, keepPast } from './pastStore.js';
 
 /** @typedef {import('./career.js').Career} Career @typedef {import('./career.js').Result} Result */
 /** @typedef {'hs' | 'college' | 'pro'} Tier */
@@ -15,11 +16,10 @@ import { programById } from './programs.js';
  * @typedef {{ v: 1, id: string, at: number, first: string, last: string, sex: 'M' | 'F', team: string, color: string, path: string[], seasons: number,
  *   races: number, wins: number, titles: number, peak: number, end: Moment | null, said: boolean, came: string, moments: Moment[],
  *   trophies: [string, number, number][], honors: [string, number][], prs: [number, number, string, number][],
- *   met: [string, string, number, number][], meets: string[], res: Row[] }} Past
+ *   met: [string, string, number, number][], meets: string[], res: Row[], cut?: boolean }} Past
  *   trophies: label, place, season. prs: event, time, meet, season. met: a runner you raced, their team, your wins, your losses
  */
 
-const KEY = 'harrier.past';
 const TIERS = /** @type {const} */ (['hs', 'college', 'pro']);
 export const LEVELS = ['High school', 'College', 'Pro'];
 /** the last season anyone gets: you turn 36 after it */
@@ -105,19 +105,19 @@ export function pastOf(c, now = Date.now()) {
 /** @param {any} p */
 const ok = (p) => !!p && typeof p === 'object' && typeof p.id === 'string' && typeof p.last === 'string' && ['path', 'moments', 'trophies', 'honors', 'prs', 'met', 'meets', 'res'].every((k) => Array.isArray(p[k]));
 /** The runners kept, latest first. @returns {Past[]} */
-export function pastRunners() {
-  const l = store.get(KEY);
-  return Array.isArray(l) ? l.filter(ok).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0)) : [];
-}
+export const pastRunners = () => /** @type {any[]} */ (allPast()).filter(ok);
 /** @param {string} id */
 export const pastRunner = (id) => pastRunners().find((p) => p.id === id) ?? null;
-export const hasPast = () => (store.raw(KEY)?.length ?? 0) > 2;
 /** Keep a career's page (the same career again takes its own place). @param {Career} c @returns {{ past: Past, kept: boolean }} */
 export function keepRunner(c) {
   const past = pastOf(c);
-  return { past, kept: store.set(KEY, [past, ...pastRunners().filter((p) => p.id !== past.id)]) };
+  return { past, kept: keepPast(past) };
 }
+/** has this career run anything? @param {{ history: { place?: number | null }[] }} c */
+export const hasRaced = (c) => c.history.some((h) => h.place);
+/** The page of a career whose save is deleted before its end. @param {Career} c */
+export const keepCareer = (c) => hasRaced(c) && keepRunner(c).kept;
 /** @param {string} id */
-export const dropRunner = (id) => store.set(KEY, pastRunners().filter((p) => p.id !== id));
+export const dropRunner = (id) => dropPast(id);
 /** The line under a runner's name. @param {Past} p */
 export const pastLine = (p) => [[p.seasons, 'season'], [p.races, 'race'], [p.wins, 'win'], [p.titles, 'title']].map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`).join(', ') + `. At their best: ${p.peak} OVR.`;

@@ -11,13 +11,14 @@ const { RNG, clamp } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
-const { Scene } = await import('../js/render/scene.js');
+const { Scene, basePpm } = await import('../js/render/scene.js');
+const { artScale } = await import('../js/render/pixel.js');
 const { sideTreeList, groundTop, canopyDepth } = await import('../js/render/sideScenery.js');
 
 // [what, W, H, insetBottom]: the title screen's race (the menu covers the bottom of the
 // canvas) on a phone, a sideways phone, a tall phone, a small phone and a laptop; a race
 // on a phone and a laptop
-const SCREENS = [['title phone', 390, 664, 429], ['title sideways', 664, 390, 256], ['title tall', 430, 932, 430], ['title small', 360, 560, 435], ['title laptop', 1280, 720, 395], ['race phone', 390, 600, 0], ['race laptop', 1280, 640, 0]];
+const SCREENS = [['title phone', 390, 664, 429], ['title sideways', 664, 390, 256], ['title tall', 430, 932, 430], ['title small', 360, 560, 435], ['title laptop', 1280, 720, 395], ['race phone', 390, 600, 0], ['race laptop', 1280, 640, 0], ['title big', 2560, 1440, 395], ['race big', 2560, 1360, 0]];
 
 function sceneFor(course) {
   const f = makeField(new RNG(5), { divKey: 'colW', nTeams: 4 });
@@ -31,7 +32,7 @@ function sceneFor(course) {
 function look(sc, s, W, H, inset) {
   const tr = sc.track, Hv = H - inset;
   Object.assign(sc, { W, H, insetBottom: inset });
-  sc.basePpm = clamp(Math.min(W / (W < H ? 16 : 33), H / 17), 10, 42);
+  sc.basePpm = basePpm(false, true, W, H, artScale(W));
   sc.ppm = sc.basePpm; sc.dpm = sc.ppm * 0.42;
   sc.camS = s; sc.camElev = tr.elevAt(clamp(s, 0, tr.D));
   const half = W / 2 / sc.ppm, s0 = s - half - 4, s1 = s + half + 4;
