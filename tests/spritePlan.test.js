@@ -10,7 +10,7 @@ G.Worker = class { postMessage(/** @type {any[]} */ Q) { got.push(...Q); } termi
 G.OffscreenCanvas = class {};
 G.location = { search: '', href: 'http://x/' };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
-const { PixelPeople } = await import('../js/render/pixelPeople.js');
+const { PixelPeople, numbersOf } = await import('../js/render/pixelPeople.js');
 const { turnOf } = await import('../js/render/runner.js');
 
 const people = (timeScale = 4) => new PixelPeople(/** @type {any} */ ({ timeScale, dpr: 1, fine: 1, art: { width: 800, height: 600 } }));
@@ -93,7 +93,7 @@ test('a runner whose own sprite is late: one of theirs made already, theirs shru
   assert.ok(pp.sends.length > 1, 'and the rest of their stride is on order, not this pose only');
   // (one of c's comes back, for a pose gone by)
   const late = pp.sends.find((/** @type {any} */ p) => p.key !== pp.sends[0].key);
-  pp.ahead.set(late.key, { px: [], pp: [], at: 0 });
+  pp.ahead.set(late.key, { px: [], pp: [], at: 0 }); pp.noteFor(late.key); // (as got() does)
   spent();
   assert.ok(pp.back(ctx, c, 0, 0, 40 / px, {}) && put[0].key === late.key, 'theirs, a step off in the stride');
   // (a drawn big; then small, with no time to make another)
@@ -133,4 +133,26 @@ test('with no worker, nothing is asked for beyond what a runner in the picture w
   assert.ok(q.length > 0); assert.ok(q.every((p) => !(p.due > 4)));
   q.length = 0; pp.soon(/** @type {any} */ ({ phase: 1, ath: { id: 'z', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } }), {}, 0.5, [{ j: 1, k: 100, turn: 1 }], 1);
   assert.equal(q.length, 0);
+});
+
+test('one about to come into view with no picture at all: theirs goes to the workers before all else, and then stands in', () => {
+  const r = /** @type {any} */ ({ phase: 1, ath: { id: 'y', look: { hairStyle: 'cap', height: 1.8 } }, team: { colors: ['#111111', '#222222'], id: 't' } });
+  const s = people(8); s.tick();
+  assert.equal(s.hasLike(r, 40, 1.35), false);
+  s.firstOf(r, {}, 40, 0);
+  assert.equal(s.sends.length, 1); assert.equal(s.sends[0].none, true);
+  const { key, k } = s.sends[0];
+  s.ahead.set(key, /** @type {any} */ ({ px: [], pp: [], at: 0 })); s.noteFor(key);
+  assert.ok(s.hasLike(r, 40, 1.35) && !s.hasLike(r, 400, 1.35));
+  assert.equal(s.likest(r, k * 0.8, 5, 1)?.key, key, 'at another size, pose and turn');
+  assert.equal(s.likest(r, k * 2, 5, 1), null, 'never blown up past 1.6 times');
+  s.ahead.delete(key);
+  assert.equal(s.likest(r, k, 5, 1), null, 'nor once it is let go');
+});
+
+test('a sprite\'s name is read for its numbers as splitting it reads them', () => {
+  for (const key of ['b12|40|3|-1|000|', 'b0|13.5|0|0|110|x', 'b209|188|7|1|000|', 'b5|6.75|2|-1|0|', 'b-3|20|1|0', 'b7|40']) {
+    const a = key.slice(1).split('|').map(Number), n = Math.min(4, a.length);
+    assert.deepEqual([...numbersOf(key)].slice(0, n), a.slice(0, n), key);
+  }
 });

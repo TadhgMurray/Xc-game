@@ -1,7 +1,9 @@
 // Every button of the results page, pressed: a race of each kind run to the end, then each row, the full tables, the replay
 // (both views, slow, again, and closed by its button and by Escape), putting the time up among all players' (over a relay
 // started here), copying the result, and each way on. A button it doesn't know is pressed too. A career and a
-// program are started new and taken to a meet, and on until the bar under the results asks the week's question. It stops with an error if
+// program are started new and taken to a meet, and on until the bar under the results asks the week's question. The program then
+// goes on to its next year: every meet left, on the track too (one race watched, one simulated, the rest at once), the season's
+// end, the offers and the new runners. It stops with an error if
 // the page threw, a replay stayed up, a button led nowhere, or no race had a replay.
 //
 //   node tools/results.cjs [--root .] [--w 1280 --h 800] [--only xc,track,cut,watch,daily,relay,career,coach] [--shots dir]
@@ -52,6 +54,30 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
       await pg.click(`[data-go=${R.save}${saved ? 'Last' : ''}]`);
       if (!saved) await pg.click(R.save === 'career' ? '#c-go' : '#m-go');
       await toMeet(); saved ??= await pg.evaluate(() => ({ ...localStorage })); await pg.locator(MEET).first().click();
+    };
+    /** the program on to its next season, a race watched on its first track meets indoors and out; what it went through, counted */
+    const year = async () => {
+      const n = { meets: 0, track: 0, watched: 0 }, page = pg.locator('#scr-page'), on = (/** @type {string} */ s) => pg.locator(s).first();
+      const now = async () => +((await page.locator('.crumbs, .tag').allInnerTexts()).join(' ').match(/season (\d+)/i)?.[1] ?? 0), from = await now() || 1;
+      for (let i = 0; i < 400; i++) {
+        await pg.waitForTimeout(250);
+        if (await on('#scr-page [data-act=summer]').isVisible() && await now() > from) return n;
+        if (await on('.mt-races').isVisible()) { // the meet's page: its races, then on
+          const k = n.track++; let ran = 0;
+          for (; ran < 2 && await on('[data-watch]').isVisible(); ran++) {
+            const watch = !ran && k % 5 === 0; await on(watch ? '[data-watch]' : '[data-sim]').click();
+            if (watch) { await finish(); n.watched++; } else await pg.waitForSelector('#scr-page.on .res-hero', { timeout: 120000 });
+            await page.locator(':is(#res-go3, #res-go):visible').first().click(); await pg.locator('.mt-races').waitFor({ timeout: 60000 });
+          }
+          if (await on('[data-x=rest]').isVisible()) await on('[data-x=rest]').click();
+          await on('[data-x=finish]').click({ timeout: 120000 }); await pg.waitForFunction(() => !document.querySelector('.mt-races'), null, { timeout: 60000 }); continue;
+        }
+        if (await on('#scr-page.on .res-hero').isVisible()) { n.meets++; await page.locator(':is(#res-go3, #res-go):visible').first().click(); continue; }
+        let done = false;
+        for (const s of [...ON.slice(0, 4), '#scr-page [data-stay]', '#sign', '[data-act=meet]', '[data-act=sim]', ...ON.slice(4)]) { const l = on(s); if (await l.isVisible() && await l.isEnabled()) { await l.click(); done = true; break; } }
+        if (!done) await pg.waitForTimeout(1500);
+      }
+      throw new Error(`no next season in 400 presses: ${(await page.innerText()).replace(/\s+/g, ' ').slice(0, 160)}`);
     };
     /** a race to its results */
     const race = async (/** @type {number} */ seed, run = false) => {
@@ -114,6 +140,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
         }
         await pg.locator('#scr-page :is(#res-go3, #res-go):visible').first().click(); await pg.waitForTimeout(500);
       }
+      if (kind === 'coach') { const y = await year(); console.log(`coach: on to the next season, ${y.meets} more meets, ${y.track} on the track, ${y.watched} of their races watched`); if (!y.track || !y.watched) fault('coach: no track meet in the year'); }
       console.log(`${kind}: ${n} on the page, ${ways.length} ways on`);
     } catch (e) { if (shots) await pg.screenshot({ path: path.join(shots, `fault-${kind}.png`) }); fault(`${kind}: ${/** @type {Error} */ (e).message.split('\n').slice(0, 3).join(' ')}`); }
     await cx.close();

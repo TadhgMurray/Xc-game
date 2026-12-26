@@ -134,7 +134,7 @@ const MANAGER = [
     const rows = $$('#scr-page .hub [data-ath]');
     return rows.length ? {
       title: 'Personality and buy-in',
-      html: 'The bar shows how far each runner has bought into your training, and the ones who have get more out of it. Tap a runner if you want to make them your project.',
+      html: 'Runners who have bought into your training get more out of it. Tap one to see how far they have, or to make them your project.',
       at: [() => rows.slice(0, 3), () => rows.slice(0, 1)],
     } : null;
   } },
