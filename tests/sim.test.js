@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
+await import('./types.test.js');
 await import('../js/ui/raceCode.js'); // (before a test puts up a window of its own: ui/report.js listens on the one it finds as it loads)
 const { RNG } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
@@ -302,6 +303,7 @@ await import('./goal.test.js');
 await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
+await import('./slowRunner.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');

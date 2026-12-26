@@ -6,7 +6,7 @@
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
-import { RNG, clamp, fmtTime, ordinal, hashStr, signPct } from '../util.js';
+import { RNG, clamp, gapS, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
@@ -666,7 +666,7 @@ function prOrSb(c, { ev, time, meet, entry, prev, out: o }) {
   if (!prev || time < prev.time) {
     ensureTrack(c).prs[ev] = { time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
     entry.pr = o.pr = true;
-    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${(prev.time - time).toFixed(2)} s.`
+    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${gapS(prev.time - time, 2)}.`
       : `PR in the ${eventIn(ev)}, ${fmtMark(time)}, your first.`);
     return;
   }

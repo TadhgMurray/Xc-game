@@ -89,7 +89,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
     const finish = async (card = true, run = false) => { // run: every meter of it, as a time of your own is only offered then; (run again, it goes straight to the gun)
       await pg.waitForSelector('#scr-race.on', { timeout: 60000 }); const go = pg.locator('#scr-race .overlay [data-o=go]');
       if (card) { await go.waitFor({ timeout: 60000 }); await go.click(); }
-      await pg.waitForTimeout(5000); if (run) await pg.keyboard.press('Digit6'); else { await pg.click('#h-pause'); await pg.click('#scr-race .overlay [data-o=sim]'); }
+      await pg.waitForTimeout(5000); if (run) await pg.keyboard.press('Digit6'); else { const sim = pg.locator('#scr-race .overlay [data-o=sim]'); for (let i = 0; i < 60 && !await sim.isVisible(); i++) { await pg.click('#h-pause'); await sim.waitFor({ timeout: 1000 }).catch(() => {}); } await sim.click(); } // (before the gun the pause button does nothing, and a busy machine takes longer to get there)
       await pg.waitForFunction(() => { /** @type {HTMLElement | null} */ (document.querySelector('#scr-race.on .overlay [data-o=res]'))?.click(); return document.querySelector('#scr-page.on #res-go'); }, null, { timeout: 240000, polling: 500 }); await pg.waitForTimeout(2500);
     };
     const replay = async () => {
