@@ -912,7 +912,8 @@ js/render/                 side-view scene, chase camera (chase.js), landmarks, 
                            realistic-style lighting and textures (realism.js), the pixel style: the
                            style setting, palette and sprite baking (pixel.js), pixel runners and
                            crowds (pixelPeople.js), the fans they will want next made ahead on a worker
-                           (spriteBake.js, js/spriteWorker.js, spriteCrew.js), and the finer grid they are drawn on
+                           (spriteBake.js, js/spriteWorker.js, spriteCrew.js), sent a lot at a time (spriteLot.js) and kept
+                           in room that is used again (pixelStore.js), and the finer grid they are drawn on
                            (pixelFine.js), pixel trees (pixelArt.js) and the pixel ground,
                            banded skies and flat backdrops (pixelGround.js), the sun fading as the
                            weather turns (skyEase.js), baked backdrops, tree sprites and skies kept

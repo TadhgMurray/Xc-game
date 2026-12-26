@@ -19,7 +19,7 @@ s.k = opt('at', 'start84');
 function sent() {
   const G = WebGL2RenderingContext.prototype, K = globalThis.__K; K.buf = 0; K.texB = 0;
   for (const k of ['bufferData', 'bufferSubData']) { const f = G[k]; G[k] = function (...v) { const x = v.find((y) => ArrayBuffer.isView(y)); if (x) K.buf += v[4] ? v[4] * x.BYTES_PER_ELEMENT : x.byteLength; return f.apply(this, v); }; }
-  const f = G.texSubImage2D; G.texSubImage2D = function (...v) { if (v.length === 9 && ArrayBuffer.isView(v[8])) K.texB += v[4] * v[5] * (v[7] === 5126 ? 16 : 4); return f.apply(this, v); };
+  const f = G.texSubImage2D; G.texSubImage2D = function (...v) { if (v.length >= 9 && ArrayBuffer.isView(v[8])) K.texB += v[4] * v[5] * (v[7] === 5126 ? 16 : 4); return f.apply(this, v); };
 }
 
 (async () => {
