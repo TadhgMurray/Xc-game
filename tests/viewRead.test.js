@@ -34,9 +34,9 @@ async function onPage(q, use) {
 /** (in the page) a race of a small field, and a canvas @param {any} o */
 async function setUp(o) {
   const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
-  const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
+  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
     '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
-  const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
+  const course = { ...[...COURSES, ...TRACKS].find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
   f.entrants[5].isPlayer = true;
   const humans = o.online ? [5, 9, 14, 20, 26].map((i) => f.entrants[i].ath.id) : null;
   const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, ...(humans ? { playerIds: humans } : {}), ...o.cfg });
@@ -101,12 +101,13 @@ async function reads(o) {
       on = true; s.frame(1 / 20); frames++; await nap();
     }
   }
-  return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, t: race.t };
+  return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, track: !!race.course.track, t: race.t };
 }
 
 // (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
+  ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
   ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
 ];
 
@@ -117,7 +118,7 @@ test('the drawing reads nothing of a race that the worker is not sent', { skip: 
       await pg.evaluate(`globalThis.setUp = ${setUp}`);
       const r = await pg.evaluate(reads, { ...o, view });
       assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
-      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase', `${name}: from behind, drawn on the 3D ground`); }
+      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase' && !r.track, `${name}: from behind, drawn on the 3D ground`); }
     });
   }
 });

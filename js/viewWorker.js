@@ -13,8 +13,8 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {Scene} */ let scene;
 /** @type {Scene['race']} */ let race;
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
-/** from behind, the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
-const inDepth = () => { if (scene.view !== 'chase') return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
+/** from behind, the ground in 3D (but a track's, drawn on the canvas everywhere), or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = () => { if (scene.view !== 'chase' || race.course.track) return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
