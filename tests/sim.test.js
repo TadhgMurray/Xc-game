@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
+await import('../js/ui/raceCode.js'); // (before a test puts up a window of its own: ui/report.js listens on the one it finds as it loads)
 const { RNG } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
 const { Race, scoreTeams } = await import('../js/sim/race.js');
@@ -163,6 +164,7 @@ await import('./pixel.test.js');
 await import('./flash.test.js');
 // pixel people on their finer grid, faded runners, sprite shading
 await import('./pixelPeople.test.js');
+await import('./fanPictures.test.js');
 // the screens' markup helpers: fact rows and the race console's status lines
 await import('./ui.test.js');
 await import('./courseFind.test.js');
@@ -261,6 +263,8 @@ await import('./pacer.test.js');
 // what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
 await import('./structures.test.js');
 await import('./paved.test.js');
+// no road, bridge or paving by a course that ends in nothing
+await import('./looseends.test.js');
 await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
@@ -299,3 +303,6 @@ await import('./courseFold.test.js');
 // the race's sound (audio.js)
 await import('./sound.test.js');
 await import('./autoPace.test.js');
+await import('./newHeight.test.js');
+// the grass near the lens, by the graphics card (tuftsGL.js)
+await import('./tuftsGL.test.js');

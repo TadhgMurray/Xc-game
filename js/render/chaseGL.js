@@ -9,6 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
+import { TuftsGL } from './tuftsGL.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
@@ -440,6 +441,7 @@ export class GroundGL {
     this.noiseTex = this.makeNoiseTex();
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
+    /** the grass near the lens, once it is wanted @type {TuftsGL | undefined} */ this.tuftsG = undefined;
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
@@ -483,7 +485,7 @@ export class GroundGL {
    * GPU's first use of each program, texture and way of drawing (its shaders made ready for each, the textures sent
    * up), most of half a second with a software GPU, done while the start sheet shows rather than in the first frame.
    * A fence after it: preDone says when the GPU has finished. @param {CanvasRenderingContext2D} ctx
-   * @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
+   * @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: ((s: number) => number) | null }} o
    */
   preDraw(ctx, o) {
     if (this.lost || this.pend) return;
@@ -2146,15 +2148,25 @@ export class GroundGL {
       + fy * ((fy >= 0 ? P[i + 3] : P[i + 6]) - pl[1])
       + fz * ((fz >= 0 ? P[i + 4] : P[i + 7]) - pl[2]);
   }
+  /** the grass near the lens, before the ground it is painted over (tuftsGL.js) @param {TuftsGL} G @param {(s: number) => number} clipY
+   * @param {number} dpr */
+  tuftMasks(G, clipY, dpr) {
+    const v = this.v;
+    if (!v.scn) return;
+    v.scn.tuftsTo(G, clipY);
+    G.masks(v, { w: this.cv.width, h: this.cv.height, dpr, W: v.sc.W });
+  }
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
-   * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number }} o
+   * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: ((s: number) => number) | null }} o
    * @param {boolean} [pre] only on the GPU, not put on ctx, and not counted a frame (preDraw)
    */
-  draw(ctx, { fogD, fogK, snow, ropeNear = 220 }, pre = false) {
+  draw(ctx, { fogD, fogK, snow, ropeNear = 220, tufts }, pre = false) {
     const v = this.v, sc = v.sc, gl = this.gl, cvs = ctx.canvas, th = sc.theme;
     this.prepFrustum();
     if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
+    const TG = tufts || pre ? (this.tuftsG ??= new TuftsGL(gl)) : null;
+    if (TG && tufts) this.tuftMasks(TG, tufts, ctx.getTransform().a || 1);
     gl.viewport(0, 0, cvs.width, cvs.height);
     const sky = rgb(th.sky[1]);
     if (this.own && !this.sn) this.atlasAhead(); // (first: it draws to the atlas, and a picture begun would have to be set aside)
@@ -2261,7 +2273,8 @@ export class GroundGL {
       }
     }
     gl.bindVertexArray(null);
-    if (pre) return;
+    if (pre) { TG?.warm(this.cv.width, this.cv.height); return; }
+    if (TG && v.scn) TG.paint(v.scn.tuftColors());
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)

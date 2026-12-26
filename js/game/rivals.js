@@ -9,7 +9,7 @@
 import { RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { HS_TEAMS, PRO_CLUBS, NATIONS } from '../data/names.js';
+import { HS_TEAMS, PRO_CLUBS, NATIONS, EUROPE } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
 import { programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
 import { hsRegion } from './regions.js';
@@ -366,7 +366,7 @@ const RULES = {
   },
   pro: {
     clubs: { usa: 0.6 }, cinque: { intl: 0.7, usa: 0.5 }, italica: { intl: 0.7, usa: 0.5 }, atapuerca: { intl: 0.7, usa: 0.5 }, elgoibar: { intl: 0.7, usa: 0.5 },
-    edinburgh: { intl: 0.7, usa: 0.5 }, parliament: { intl: 0.6, usa: 0.4 }, euro: { intl: 0.6 },
+    edinburgh: { intl: 0.7, usa: 0.5 }, parliament: { usa: 0.4 }, euro: { intl: 0.6 },
     trials: { usa: 1 }, worlds: { ...A(1), need: 1 },
     tpj: { usa: 0.6 }, tpre: { usa: 0.5, intl: 0.7 }, tbislett: { usa: 0.5, intl: 0.7 }, tnyc: { usa: 0.6, intl: 0.5 },
     tmonaco: { usa: 0.5, intl: 0.7 }, tusa: { usa: 1 }, tzurich: { ...A(1), need: 1 },
@@ -407,6 +407,7 @@ function madeIt(c, rv, prev, q, r) {
  * @param {Career} c @param {Rival} rv @param {Meet} meet
  */
 function teamIn(c, rv, meet) {
+  if (meet.from === 'england') return false; // (England's clubs, and a few guests from here)
   if (!meet.needs || c.tier === 'pro') return true; // national teams come whole
   const teams = schedMeet(c, meet.needs)?.qualify?.teams;
   const tp = rv.res[`${c.season}:${meet.needs}`]?.tp;
@@ -427,6 +428,7 @@ export function attending(c, meet) {
     const p = rule[scopeOf(c, rv)] ?? 0;
     if (rv.team.id === c.team.id || p <= 0) return false;
     if (mine && closed && divOf(programById(rv.team.id)) !== mine) return false;
+    if (meet.from === 'europe' && !EUROPE.includes(rv.ath.nation ?? '')) return false;
     if (rule.same === 'region' && rv.team.region !== c.team.region) return false;
     if (rule.same === 'half' && T.ncaaRegion(rv.team.region) !== T.ncaaRegion(c.team.region)) return false;
     if (p < 1 && hash01(rv.ath.id, c.season, meet.key) >= p) return false;
