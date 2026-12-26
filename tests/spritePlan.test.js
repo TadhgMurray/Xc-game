@@ -10,7 +10,7 @@ G.Worker = class { postMessage(/** @type {any[]} */ Q) { got.push(...Q); } termi
 G.OffscreenCanvas = class {};
 G.location = { search: '', href: 'http://x/' };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
-const { PixelPeople } = await import('../js/render/pixelPeople.js');
+const { PixelPeople, numbersOf } = await import('../js/render/pixelPeople.js');
 const { turnOf } = await import('../js/render/runner.js');
 
 const people = (timeScale = 4) => new PixelPeople(/** @type {any} */ ({ timeScale, dpr: 1, fine: 1, art: { width: 800, height: 600 } }));
@@ -148,4 +148,11 @@ test('one about to come into view with no picture at all: theirs goes to the wor
   assert.equal(s.likest(r, k * 2, 5, 1), null, 'never blown up past 1.6 times');
   s.ahead.delete(key);
   assert.equal(s.likest(r, k, 5, 1), null, 'nor once it is let go');
+});
+
+test('a sprite\'s name is read for its numbers as splitting it reads them', () => {
+  for (const key of ['b12|40|3|-1|000|', 'b0|13.5|0|0|110|x', 'b209|188|7|1|000|', 'b5|6.75|2|-1|0|', 'b-3|20|1|0', 'b7|40']) {
+    const a = key.slice(1).split('|').map(Number), n = Math.min(4, a.length);
+    assert.deepEqual([...numbersOf(key)].slice(0, n), a.slice(0, n), key);
+  }
 });
