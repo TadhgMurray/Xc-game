@@ -47,11 +47,19 @@ export const KNOWN = {
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
+  cedarville: [[609, -985, 'a drive ends at the field']],
+  calvin: [[102, -757, 'a lane ends in the trees']],
+  hardwick: [[808, -203, 'a street end between houses']],
+  casper: [[957, -272, 'the edge of a parking lot']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
+  casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
+    [887, -724, 'the street beside the course'], [858, -737, 'the street by the lot'], [773, -693, 'the street by the lot']],
+  wood: [[882, -574, "the park's concrete path goes on"], [1102, -560, "the park's concrete path goes on"], [959, -516, "the park's concrete path goes on"],
+    [907, -699, 'the photo shows the paving 30 m to the east'], [697, -572, "the park's concrete path goes on"], [514, -694, "the amphitheater's paving"]],
   hershey: [[719, -240, 'the wide drive goes on'], [801, -129, 'the wide drive goes on'], [878, -11, 'a junction']],
   elgoibar: [[231, -19, 'the road goes on to the sports center']],
   ohiontr: [[394, -568, 'the drive goes on into the lots'], [377, -419, 'the drive goes on to a junction']],
