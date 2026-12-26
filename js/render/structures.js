@@ -819,7 +819,7 @@ function courseBridge(S, v, f, land) {
   for (const sd of [-1, 1]) {
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const q = Math.max(0, Math.min(D, s)), [x, y] = v.side(v.at(q), sd * (v.hw(q) + o)); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     // (none across the way in where another stretch of the course comes onto it)
-    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.4); })))) {
+    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.1); })))) {
       S.loft(R.map((s) => [at(s, 0.35, -0.8), at(s, 0.35, 0.95), at(s, 0.7, 0.95), at(s, 0.7, -0.8)]), '#a09c90');
       for (let k = 0; k + 1 < R.length; k++) S.beam(at(R[k], 0.52, 1.25), at(R[k + 1], 0.52, 1.25), 0.07, 0.07, rail);
       for (const s of R.filter((_, k) => k % 2 === 0)) S.beam(at(s, 0.52, 0.9), at(s, 0.52, 1.28), 0.1, 0.1, rail);

@@ -1,6 +1,5 @@
 // The course begun on before a race (js/ui/aheadMeet.js) must be the race's own: its start is as wide as its field needs,
 // so each page's guess at who runs, and how far, is held against the race it comes to. The careers are left as they were.
-import { routed } from '../js/sim/route.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -15,8 +14,7 @@ const TC = await import('../js/game/teamCareer.js');
 const S = await import('../js/game/mpCareer.js');
 const K = await import('../js/game/career.js');
 
-const same = (race, at, D, n, what) => {
-  const course = routed(at, D); // (its own route, where that distance has one there)
+const same = (race, course, D, n, what) => {
   assert.equal(race.course, course, `${what}: the course`);
   assert.equal(race.track.D, D, `${what}: the distance`);
   assert.deepEqual(new Track(course, D, { startWidth: startOf(n) }).width, race.track.width, `${what}: the start, for ${n} guessed and ${race.runners.length} there`);
