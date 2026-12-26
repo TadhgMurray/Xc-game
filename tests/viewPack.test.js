@@ -45,6 +45,13 @@ test('the race to draw is where the race is, picture after picture', () => {
   }
 });
 
+test('the day\'s forecast goes with it: the palette and the side view are made by it', () => {
+  const race = raceAt('mtsac', { weather: true }), wx = race.weather;
+  assert.ok(wx, 'a race with live weather');
+  const far = /** @type {any} */ (raceFrom(structuredClone(pictureOf(race)))).weather;
+  assert.deepEqual(far.fc, wx.fc); assert.deepEqual(far.events, wx.events);
+});
+
 test('one array serves every picture: nothing is made for it', () => {
   const race = raceAt('shelby'), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race)), order = far.order, first = far.runners[0];
   for (let k = 0; k < 3; k++) { race.step(0.1); pack(A, race, sets(), 0.016, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false }); }

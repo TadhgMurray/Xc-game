@@ -30,7 +30,7 @@ export const drawable = (race) => !race.course.track && !race.steeple && !race.c
 export function pictureOf(race) {
   return {
     t: race.t, D: race.D, seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
-    player: race.player?.idx ?? -1, live: !!race.weather,
+    player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
   };
 }
@@ -48,7 +48,7 @@ export function raceFrom(q) {
   }))));
   /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
   const race = { t: q.t, D: q.D, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
-    player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { state: () => sky } : null, sky,
+    player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
     steeple: null, cuts: null, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };
   return /** @type {SceneRace} */ (/** @type {unknown} */ (race));

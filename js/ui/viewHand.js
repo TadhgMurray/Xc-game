@@ -53,7 +53,7 @@ export class ViewHand {
     /** the height of the bar below the picture, as last told while it got ready */ this.bar = -1;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
     scene.cv.after(cv);
-    scene.opts.noPrewarm = true; // (the page makes no behind view of its own)
+    scene.opts.chaseAway = true; // (the page makes no behind view of its own)
     letAheadGo();
   }
   /** the picture is its to draw */
@@ -71,19 +71,23 @@ export class ViewHand {
     if (m.k === 'warm') { this.warm = true; return; }
     if (m.k === 'shrink') { const { url = '' } = m; void shrunk(url).then((im) => { this.w.postMessage({ k: 'small', url, im }, im ? [im] : []); }); return; }
     this.A = m.A ?? null; this.busy = false; this.n++;
+    if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
     if (this.fresh && this.on) this.send(); else this.idle?.();
   }
   /** @param {unknown} why */
   fail(why) { console.warn('view worker let go', why); this.dispose(); }
   /** the picture moved on by dt: drawn as soon as the one before is. False where the page is to draw it @param {number} dt */
   draw(dt) {
-    const on = this.on && this.warm;
-    if (on !== this.shown) { this.shown = on; this.cv.style.display = on ? '' : 'none'; }
-    if (!on) return false;
+    const s = this.scene;
+    // (the side view made here as ever, a piece a frame, and once asked for its pictures: the race is drawn there meanwhile)
+    if (this.on && this.warm) { s.dtLast = dt; s.frameNo++; s.pp?.tick(); if ((s.turning ?? 0) > 0) s.turn(); else s.prewarm(); }
+    if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
     this.owed = Math.min(MOST, this.owed + dt); this.fresh = true;
     if (!this.busy) this.send();
     return true;
   }
+  /** @param {boolean} on */
+  show(on) { this.shown = on; this.cv.style.display = on ? '' : 'none'; }
   send() {
     const { scene, A } = this;
     if (!A) return;
@@ -107,6 +111,6 @@ export class ViewHand {
   dispose() {
     if (this.gone) return;
     this.gone = true; this.w.terminate(); this.cv.remove(); this.idle?.();
-    this.scene.opts.noPrewarm = false;
+    this.scene.opts.chaseAway = false;
   }
 }
