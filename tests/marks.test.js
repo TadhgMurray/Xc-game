@@ -105,6 +105,18 @@ test('Same runner: the board makes the race, whoever runs it', async () => {
     assert.equal(anyRoute(sameKey('x|vcp|old|hsB|4023')), 's|x|vcp|hsB|4023');
   } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
+test('who is who in an online lobby: only you can sit in your seat, with your own number', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-here-')), S = await server(dir);
+  try {
+    const [a, b] = await Promise.all(['ana', 'ben'].map((user) => S.call('POST', 'signup', { user, pass: 'longenough' })));
+    const sit = async (x, token, room = 'ABCD') => (await S.call('POST', 'here', x === 'none' ? { room, pid: 'p9' } : { room, pid: x }, token)).body.no;
+    const who = async (room = 'ABCD') => (await S.call('GET', `here?room=${room}&pids=p1,p2,p9`)).body.nos;
+    assert.deepEqual(await who(), {});
+    assert.equal(await sit('p1', a.body.token), a.body.no); assert.equal(await sit('p2', b.body.token), b.body.no);
+    assert.equal(await sit('p1', b.body.token), 0); assert.equal(await sit('none'), 0); // (taken; and somebody without a number)
+    assert.deepEqual(await who(), { p1: a.body.no, p2: b.body.no }); assert.deepEqual(await who('WXYZ'), {}); // (another room says nothing)
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
 test('boards and names', () => {
   const k = boardKey('vcp', 'hsB', 5000);
   assert.ok(okKey(k)); assert.ok(okKey('t|i|colW|1609')); assert.ok(okKey('d|20813'));
