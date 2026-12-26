@@ -59,3 +59,32 @@ test('the worker is asked first for those with nothing to stand in', () => {
   pp.send();
   assert.deepEqual(got.slice(n).map((m) => m.spec.id), [3, 4, 1, 2, 5]);
 });
+
+test('a runner whose own sprite is late: one of theirs made already, theirs shrunk, or a teammate\'s, never blown up; and their next ones asked for', () => {
+  const look = { height: 1.75, skin: '#855', hair: '#222', hairStyle: 'short', shoes: '#fff' }, team = { colors: ['#c00', '#fff'] };
+  const who = (/** @type {string} */ id, t = team) => /** @type {any} */ ({ id, phase: 0, team: t, ath: { id, look }, isPlayer: false });
+  /** @type {any[]} */ const put = [];
+  const pp = /** @type {any} */ (people()), ctx = /** @type {any} */ ({}), px = 1.75;
+  pp.put = (/** @type {any} */ _c, /** @type {any} */ s) => { put.push(s); };
+  pp.sprite = (/** @type {number[]} */ _b, /** @type {any} */ _d, /** @type {any} */ _o, /** @type {string} */ key) => { pp.ahead.delete(key); return { key, size: 1 }; };
+  const spent = () => { pp.tick(); pp.n = 9; pp.bt = 99; put.length = 0; pp.sends.length = 0; };
+  const a = who('a'), b = who('b'), c = who('c', { colors: ['#00c', '#ff0'] });
+  spent();
+  assert.equal(pp.back(ctx, c, 0, 0, 40 / px, {}), false, 'nothing at all to show: drawn as before');
+  assert.ok(pp.sends.length > 1, 'and the rest of their stride is on order, not this pose only');
+  // (one of c's comes back, for a pose gone by)
+  const late = pp.sends.find((/** @type {any} */ p) => p.key !== pp.sends[0].key);
+  pp.ahead.set(late.key, { px: [], pp: [], at: 0 });
+  spent();
+  assert.ok(pp.back(ctx, c, 0, 0, 40 / px, {}) && put[0].key === late.key, 'theirs, a step off in the stride');
+  // (a drawn big; then small, with no time to make another)
+  pp.tick(); pp.n = 0;
+  assert.ok(pp.back(ctx, a, 0, 0, 90 / px, {}));
+  const big = put.at(-1);
+  spent();
+  assert.ok(pp.back(ctx, a, 0, 0, 40 / px, {}) && put[0] === big, 'their own, shrunk');
+  spent();
+  assert.ok(pp.back(ctx, b, 0, 0, 45 / px, {}) && put[0].k > 45 / px, 'a teammate\'s, shrunk');
+  spent();
+  assert.equal(pp.back(ctx, who('d'), 0, 0, 300 / px, {}), false, 'but none blown up past 1.6 times');
+});
