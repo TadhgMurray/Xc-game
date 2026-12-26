@@ -161,12 +161,14 @@ export class CutRace extends Race {
     if (this.crossed.length) this.count();
     if (this.finishers.length + this.outs.length === this.runners.length) { this.done = true; this.onDone?.(); }
   }
-  /** The line of a cut comes before the finish. @param {Runner} r @param {number} a0 @param {number} v @param {number} dt */
+  /** The line of a cut comes before the finish. @param {Runner} r */
+  nextLine(r) { return this._cuts[this.at[r.idx]]?.s ?? this.D; }
+  /** @param {Runner} r @param {number} a0 @param {number} v @param {number} dt */
   finishLine(r, a0, v, dt) {
     const c = this._cuts[this.at[r.idx]];
     if (!c) { super.finishLine(r, a0, v, dt); return; }
     const a1 = r.s + r.lean;
-    if (a1 >= c.s) this.crossed.push({ r, t: this.t + clamp((c.s - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt });
+    this.crossed.push({ r, t: this.t + clamp((c.s - a0) / Math.max(0.01, a1 - a0), 0, 1) * dt });
   }
   /** Those over a cut in this step, in the order their chests crossed: through, or out. */
   count() {
