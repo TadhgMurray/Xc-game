@@ -11,6 +11,7 @@ import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
+import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
@@ -449,6 +450,7 @@ export class Scene {
     this._su = undefined;
     /** @type {SteadyPeople | undefined} */
     this.steadyOff = undefined;
+    /** the side view's pieces made with nothing waited for (sideLayers) */ this.atOnce = false;
     this.pwQ = null; this.pwDone = this.pwOn = false; // the other view, made in the background (prewarm)
     this.side = null;
   }
@@ -523,10 +525,12 @@ export class Scene {
   sideLayers() {
     if (this.sideDone) return;
     if (this.pwQ?.length) {
+      this.atOnce = true;
       while (this.pwQ.length && !this.sideDone) {
         const f = this.pwQ[0];
         if (f() !== false) this.pwQ.shift();
       }
+      this.atOnce = false;
       if (this.sideDone) return;
     }
     this.farLayers();
@@ -597,6 +601,14 @@ export class Scene {
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
     for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
+    // where the venue's map has lawns: in the first picture, not seconds into the race (sideAerial.js)
+    /** @type {Generator<void, void> | null | undefined} */ let lawn; const t0 = performance.now();
+    P.push(() => {
+      if (this.sideDone || this.opts.sideOnly || this.opts.noPrewarm || !AERIALS[this.course.id]) return true;
+      const cv = this.ensureChase();
+      if (!cv) return this.atOnce || performance.now() - t0 > 3000; // (its program still on its way: not waited for longer than that)
+      return (lawn ??= cv.lawnSteps()).next().done;
+    });
     P.push(() => { // (a tile a piece)
       if (this.sideDone) return true;
       if (this.pixel && !(flatG ??= flattenSideSteps(this.side)).next().done) return false;
