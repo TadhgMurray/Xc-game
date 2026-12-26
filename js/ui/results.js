@@ -24,6 +24,7 @@ import { bandPage, tableHtml, footBar } from './pageKit.js';
 import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { onStretch } from '../sim/commentary.js';
 import { copyLine } from './copyLine.js';
 import { chuteHtml, chuteClicks } from './chute.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
@@ -72,8 +73,6 @@ function winHow(margin, hasSecond) {
   if (margin < 1) return 'in a sprint';
   return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
 }
-/** a stretch of the course after "on": the Bridge, the back straight @param {string} s */
-const onThe = (s) => s.replace(/^The /, 'the ').replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`);
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
   const how = winHow(second ? (second.time ?? 0) - (W.time ?? 0) : 0, !!second);
@@ -81,7 +80,7 @@ function winLine(race, W, second) {
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${onThe(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` ${onStretch(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -445,14 +444,14 @@ export function showResults(app, race, o = {}) {
 /**
  * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
  * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
- * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => boolean} whether there is more to lay out
  */
 export function rehearseResults(race, o) {
   /** @type {HTMLElement | null} */ let box = null;
   /** @type {(() => string)[]} */ let q = [];
   const off = () => { q = []; box?.remove(); box = null; };
   return (over = false) => {
-    if (over || race.relay) { off(); return; }
+    if (over || race.relay) { off(); return false; }
     try {
       if (!box) {
         const S = sheetOf(race, { ...o, again: undefined });
@@ -461,13 +460,14 @@ export function rehearseResults(race, o) {
           () => hero(S), () => whereHtml(S), () => moreRows(S, []), () => peopleTeams(S) + teamTable(S), table];
         box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
         box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
-        document.body.append(box); return;
+        document.body.append(box); return true;
       }
       const f = q.shift();
-      if (!f) { off(); return; }
-      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      if (!f) { off(); return false; }
+      box.innerHTML = `<div class="page"><div class="page-in"><div class="res-2"><div>${f().replace(/ id="[^"]*"/g, '')}</div></div></div></div>`;
       void box.offsetWidth;
-    } catch (e) { off(); console.warn('results', e); }
+      return true;
+    } catch (e) { off(); console.warn('results', e); return false; }
   };
 }
 

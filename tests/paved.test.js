@@ -47,6 +47,7 @@ const PLACES = [
   ['Albufeira, the worn track past the start', 'albufeira', [[258.9, -224.2], [258.4, -221], [257.2, -215], [255.4, -208], [252.5, -202.5]]],
   ['the speedway, all the way around', 'mis', [[314, -299], [215, -586], [188, -910], [250, -1198], [510, -1308], [757, -1010], [893, -452], [918, -247], [797, -50], [599, -17], [406, -170], [314, -299]]],
   ['Pomona, its high jump apron', 'pomona', [[316, -131], [328, -131]]],
+  ['WakeMed, the greenway where it bends off along the trees', 'wakemed', [[718.4, -637.7], [720.2, -657.6], [719, -675.6], [715, -694.8], [704.1, -712.2]]],
   ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
   ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
   ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
@@ -120,7 +121,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((k) => PAVED[k].ground).sort(), 'every venue in paved.js with ground of its own is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -195,7 +196,8 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.equal(onGrass(v, was, () => false).length, was.length);
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
-      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
+      const [ex, ey] = v.side(v.at(s), side * v.hw(s));
+      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);

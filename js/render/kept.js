@@ -165,8 +165,9 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   const A = placed(v, it);
   if (Number.isNaN(A[3])) {
     const q = { a: v.at(it.s), z: v.z(it.s), s: it.s }, [x, y, z] = v.edge(q, it.side * v.hw(it.s), 0);
-    A[3] = x; A[4] = y; A[5] = z; A[6] = flagOf(it.s);
+    A[3] = x; A[4] = y; A[5] = z;
   }
+  if (Number.isNaN(A[6])) A[6] = flagOf(it.s);
   const X = A[3], Y = A[4], Z = A[5];
   if (g.out(X, Y, Z, 2)) return true;
   const { cam, F } = v, dx = X - cam.x, dy = Y - cam.y, dz = Z - cam.z, fwd = dx * v.cy_ + dy * v.sy_, d = fwd * v.cp_ - dz * v.sp_;
@@ -188,17 +189,17 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
 }
 
 /**
- * Two meters of the rope, as chaseProps.js rope() and pxLine draw them: false if they have to. R, o: its five points
- * (ropeWorld), and where in R; c: its color @param {GroundGL} g @param {View} v @param {ArrayLike<number>} R @param {number} o @param {number} c
+ * Two meters of the rope, as chaseProps.js rope() and pxLine draw them: false if they have to. R, o, st: its five points,
+ * where in R the first is and how many numbers on each next one; c: its color @param {GroundGL} g @param {View} v @param {{ P: ArrayLike<number>, o: number, st: number }} it @param {number} c
  * @param {number} dd @param {{ D?: number, K?: number }} fog @param {ArrayLike<number>} M
  */
 // eslint-disable-next-line max-params -- called some dozens of times a frame
-export function drawRope(g, v, R, o, c, dd, fog, M) {
+export function drawRope(g, v, { P: R, o, st }, c, dd, fog, M) {
   if (!direct(g, v, fog)) return false;
-  if (g.out(R[o + 6], R[o + 7], R[o + 8], 3)) return true;
+  if (g.out(R[o + 2 * st], R[o + 2 * st + 1], R[o + 2 * st + 2], st)) return true;
   const { cam, F, cy_: cy, sy_: sy, cp_: cp, sp_: sp } = v, P = ROPE_PX;
   let n = 0, k0 = 0, d0 = 0;
-  for (let i = o; i < o + 15; i += 3) {
+  for (let i = o, e = o + 5 * st; i < e; i += st) {
     const dx = R[i] - cam.x, dy = R[i + 1] - cam.y, dz = R[i + 2] - cam.z, fwd = dx * cy + dy * sy, d = fwd * cp - dz * sp;
     if (d < NEAR) continue;
     if (!n) { k0 = F / d; d0 = d; }

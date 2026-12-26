@@ -5,7 +5,7 @@
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
 import { COPY_TEST } from './copyTest.js';
-import { drawKept, keep, letGo, placed } from './kept.js';
+import { drawKept, keep, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
@@ -30,6 +30,7 @@ import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacIte
 import { GROUND_COL } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
+import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
@@ -40,6 +41,7 @@ import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from '.
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { takePlanted, takePlanting } from './planted.js';
+import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -78,7 +80,8 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /**
  * Something drawn among the runners, far to near.
  * @typedef {Place & ({ k: 'tree', t: Tree } | { k: 'runner', r: Drawn } | { k: 'mast' | 'board', p: number }
- *   | { k: 'fan', at3?: Vec3, atG?: any, atT?: any, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake' | 'rope', side: number }
+ *   | { k: 'fan', at3?: Vec3, atG?: any, atT?: any, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string } | { k: 'stake', side: number }
+ *   | { k: 'rope', side: number, P: Float32Array, o: number, st: number }
  *   | { k: 'km', n: number } | { k: 'hay' | 'mill', f: Feature }
  *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it?: any, w?: any) => void }
  *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
@@ -103,7 +106,7 @@ const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how 
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
-const ROPE_NEAR = 220; // nearer than this the rope is drawn with the runners
+const ROPE_NEAR = 220, ROPE_FINE = 45; // nearer than this the rope is drawn with the runners; and in short lengths
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 const F0 = new Float32Array(0);
@@ -170,9 +173,8 @@ export class ChaseView {
   /** @type {ArrayLike<string>} */ terrL = [];
   /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
-  /** @type {number[][] | undefined} ropeCrosses' answers */ _ropeX;
-  /** @type {Map<number, boolean> | undefined} stakeOff's answers */ _stakeX;
-  /** @type {Map<number, number[]> | undefined} lap meters by 12 m cell, for ropeCrosses */ _ropeGrid;
+  /** the rope, as it stands on the ground all race (ropes.js) @type {import('./ropes.js').Ropes | null} */ ropes = null;
+  /** where each distance board stands: side, meters past the edge @type {Map<number, [number, number]> | undefined} */ _kmX;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
@@ -224,9 +226,10 @@ export class ChaseView {
     /** the 3D view's items, kept from frame to frame (made afresh, a thousand a frame, they were much of its garbage):
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
-    /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
-    /** @type {(Item | null | undefined)[]} */ this._stakeI = [];
-    /** @type {(Item | null | undefined)[]} */ this._ropeI = [];
+    /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
+    /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
+    /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
+    /** the ground they were set on @type {unknown} */ this._ropeG = undefined; /** @type {unknown} */ this._ropeT = undefined;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
@@ -263,6 +266,7 @@ export class ChaseView {
     yield* this.plantSteps();
     yield* this.builtSteps();
     yield* this.daySteps();
+    if (!course.track && !this.indoor) this.ropes = yield* ropeSteps(this, this.scn?.barrierFrom() ?? sc.track.D);
     if (course.track) this.props = trackProps(course); // masts and the scoreboard
     this.ready = true;
   }
@@ -570,13 +574,6 @@ export class ChaseView {
     if (g === i) return false;
     const { X, Y, TX, TY, hwL, terrL } = this;
     return Math.abs((X[i] - X[g]) * TY[g] - (Y[i] - Y[g]) * TX[g]) < 0.15 && Math.abs(hwL[i] - hwL[g]) < 0.1 && terrL[i] === terrL[g];
-  }
-  /** the ground meter the ropes drawn with the runners begin at, `near` m of them (the far ones are left out there) @param {number} near */
-  ropeFrom(near) {
-    const R = this.sc.course.route, a = (this.cs ?? 0) + 2, tr = this.sc.track;
-    if (!R) return this.lapPos(a);
-    const i = clamp(Math.round(a), 0, tr.D), g = tr.placeOf(i);
-    return R.back[i] === R.back[g] ? g : tr.placeOf(clamp(Math.round(a + near), 0, tr.D));
   }
   /** @param {number} s */
   lapPos(s) { return (((this.sc.track.offset + s) % this.lap) + this.lap) % this.lap; }
@@ -1028,8 +1025,8 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      const tr = sc.track, o = { bridges: featuresOf(tr, 'bridge'), ropeTo: this.scn?.barrierFrom() ?? tr.D, mtsac: sc.course.id === 'mtsac' };
-      for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, cs, o); if (!(n % 50)) yield; }
+      const tr = sc.track, bridges = featuresOf(tr, 'bridge');
+      for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, bridges); if (!(n % 50)) yield; }
     }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
@@ -1056,6 +1053,7 @@ export class ChaseView {
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
     while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);
+    if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
@@ -1724,24 +1722,25 @@ export class ChaseView {
    */
   boxOf(it) {
     const k = it.k;
-    if (k === 'runner' || k === 'fan' || k === 'stake') {
-      const a = this.at(it.s), off = k === 'runner' ? this.laneOf(it.r) : it.side * (this.hw(it.s) + (k === 'fan' ? it.off : 0));
+    if (k === 'runner' || k === 'fan') {
+      const a = this.at(it.s), off = k === 'runner' ? this.laneOf(it.r) : it.side * (this.hw(it.s) + it.off);
       const [x, y] = this.side(a, off), p = this.proj(x, y, this.z(it.s) + this.bank(it.s, off));
       if (!p || p.d < 2) return null;
-      const w = k === 'stake' ? 0.3 : k === 'fan' ? 1.4 : 1.1, up = k === 'stake' ? 1.4 : k === 'fan' ? 2.8 : 2.5;
+      const w = k === 'fan' ? 1.4 : 1.1, up = k === 'fan' ? 2.8 : 2.5;
       return [p.x - w * p.k - 3, p.y - up * p.k - 3, p.x + w * p.k + 3, p.y + 0.5 * p.k + 3];
+    }
+    if (k === 'stake') {
+      const A = placed(this, it), p = this.proj(A[3], A[4], A[5]);
+      return !p || p.d < 2 ? null : [p.x - 0.3 * p.k - 3, p.y - 1.4 * p.k - 3, p.x + 0.3 * p.k + 3, p.y + 0.5 * p.k + 3];
     }
     // (a distance board: what it draws, worked out as it draws it; not with the picture turned, as the rest isn't)
     if (k === 'km') return Math.abs(this.roll) > 1e-4 ? null : kmBox(this, it.s);
     if (k === 'rope') {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const t of [0, 2]) {
-        const s = it.s + t, off = it.side * this.hw(s), [x, y] = this.side(this.at(s), off), z = this.z(s) + this.bank(s, off);
-        for (const h of [0, 1]) {
-          const p = this.proj(x, y, z + h);
-          if (!p || p.d < 2) return null;
-          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
-        }
+      for (const q of [0, 4]) for (const h of [0.1, -0.9]) {
+        const o = it.o + q * it.st, p = this.proj(it.P[o], it.P[o + 1], it.P[o + 2] + h);
+        if (!p || p.d < 2) return null;
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
       }
       return [x0 - 4, y0 - 4, x1 + 4, y1 + 4];
     }
@@ -1970,6 +1969,8 @@ export class ChaseView {
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
       ctx.strokeStyle = F.fog(ROPE, d);
       for (const side of [-1, 1]) {
+        this.sideTo(a.a, side * a.hw);
+        if (this.ropes?.inWay(SIDE[0], SIDE[1], a.s)) continue; // (another stretch crosses here)
         const p1 = this.pt(a, side * a.hw, 0.8), p2 = this.pt(b, side * b.hw, 0.8);
         if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ROPE, d), 0);
         else this.line(ctx, p1, p2);
@@ -2027,11 +2028,9 @@ export class ChaseView {
    * {number} cs @param {number} sMax
    */
   courseItems(items, cs, sMax) {
-    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), ropeTo = this.scn?.barrierFrom() ?? D;
-    const mtsac = this.sc.course.id === 'mtsac';
-    // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
-    { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
-    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, cs, { bridges, ropeTo, mtsac });
+    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge');
+    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
+    this.ropeItems(items);
     this.featureItems(items, cs, sMax);
     const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
     if (coach && cc?.at != null) {
@@ -2042,16 +2041,78 @@ export class ChaseView {
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
     if (this.terrain && !this.glv) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
   }
-  /** what stands along the course at meter mm: a fan, the rope, its stakes (each worked out once, then kept) @param {Item[]} items @param {number} mm
-   * @param {number} cs @param {{ bridges: Feature[], ropeTo: number, mtsac: boolean }} o */
-  alongAt(items, mm, cs, { bridges, ropeTo, mtsac }) {
-    const tr = this.sc.track, D = tr.D;
+  /** what stands along the course at meter mm: a fan, a distance board (each worked out once, then kept) @param {Item[]} items @param {number} mm
+   * @param {Feature[]} bridges */
+  alongAt(items, mm, bridges) {
     this.fanAt(items, mm, bridges);
-    const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(tr, mm));
-    // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
-    const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
-        !inF(bridges, mm + 2, 1);
-    this.edgeItems(items, mm, !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope);
+    if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
+  }
+  /**
+   * The rope near the lens, of every stretch of the course: from stake to stake far off, in 2 m lengths nearer, sorted with the
+   * runners so it passes behind and in front of them properly. @param {Item[]} items
+   */
+  ropeItems(items) {
+    const R = this.ropes, gl = this.glv, { x: cx, y: cy } = this.cam, S = this._S;
+    if (!R) return;
+    const n = this.ropesUp(R) ? R.n : R.n0;
+    if (this._ropeG !== this.gnd || this._ropeT !== this.terrain) { this._ropeG = this.gnd; this._ropeT = this.terrain; this._ropeI = []; }
+    const { M, last } = R, L = this._ropeI;
+    for (let i = 0, o = 0; i < n; i++, o += 3) {
+      const dx = M[o] - cx, dy = M[o + 1] - cy, d2 = dx * dx + dy * dy;
+      if (d2 > ROPE_NEAR * ROPE_NEAR) continue;
+      if (gl ? gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ < -4) continue;
+      const near = d2 < ROPE_FINE * ROPE_FINE, k = i * 6;
+      for (let q = near ? 0 : 3; q < (near ? 3 : 4); q++) this.ropeItem(items, L[k + q] ??= this.ropeNew(R, i, q), S);
+      this.ropeItem(items, L[k + 4] ??= this.ropeNew(R, i, 4), S);
+      if (last[i]) this.ropeItem(items, L[k + 5] ??= this.ropeNew(R, i, 5), S);
+    }
+  }
+  /** whether the ropes over the start's ground are up: once the whole field is off it, and put up while none of them is in the picture
+   * (or, always in it, before the race is back there) @param {import('./ropes.js').Ropes} R */
+  ropesUp(R) {
+    const cs = this.cs ?? 0, first = this._laid === undefined;
+    if (R.n === R.n0) return true;
+    if (this._laid && cs > R.after) return true;
+    this._laid = false;
+    if (cs <= R.after || this.sc.race.runners.some((r) => !r.done && !r.out && r.s < R.after + 3)) return false;
+    if (!first) {
+      const { M, S, n0, n } = R, gl = this.glv;
+      let next = Infinity, seen = false;
+      for (let i = n0; i < n; i++) {
+        const o = i * 3, dx = M[o] - this.cam.x, dy = M[o + 1] - this.cam.y;
+        if (S[i * 2] > cs && S[i * 2] < next) next = S[i * 2];
+        seen ||= gl ? !gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ > -4;
+      }
+      if (seen && next - cs > 260) return false;
+    }
+    return (this._laid = true);
+  }
+  /** one of them listed; without the 3D picture, where it sorts among the strips @param {Item[]} items @param {Item} it @param {Sample[] | undefined} S */
+  ropeItem(items, it, S) {
+    if (!this.glv && S?.length) { const A = placed(this, it), d = this.csz(A[0], A[1], A[2]); it.d = d; it.at = it.clipS = this.sAtDepth(S, d); }
+    items.push(it);
+  }
+  /** a length of span i of the rope (q 0 to 2: its thirds; 3: all of it) or the stake at its start (4) or its end (5)
+   * @param {import('./ropes.js').Ropes} R @param {number} i @param {number} q @returns {Item} */
+  ropeNew({ P, S, side }, i, q) {
+    const o = i * (PTS + 1) * 3, st = q === 3 ? 9 : 3, a = q > 3 ? o + (q - 4) * PTS * 3 : q < 3 ? o + q * 12 : o, m = q > 3 ? a : a + 2 * st;
+    const A = Float64Array.of(P[m], P[m + 1], P[m + 2] - 0.86, P[a], P[a + 1], P[a + 2] - 0.86, NaN), pl = { G: this.gnd, T: this.terrain, A };
+    // (s: which stake it is, for its flag)
+    const it = { s: Math.round(S[i * 2 + (q === 5 ? 1 : 0)]), d: 0.5, kept: true, side: side[i], pl };
+    return q > 3 ? { ...it, k: 'stake' } : { ...it, k: 'rope', P, o: a, st };
+  }
+  /** where the distance board at race meter s stands: by the way, on its left if there's room, clear of every stretch
+   * @param {number} s @returns {[number, number]} its side and how far past the edge */
+  kmPlace(s) {
+    const C = (this._kmX ??= new Map()), had = C.get(s), R = this.ropes, a = this.at(s), hw = this.hw(s);
+    if (had || !R) return had ?? [-1, 0.6];
+    /** @type {[number, number]} */ let to = [-1, 0.6];
+    find: for (let o = 0.6; o < 12; o += 0.5) for (const sd of [-1, 1]) {
+      const [x, y] = this.side(a, sd * (hw + o));
+      if (R.clear(x, y) && !this.builtAt(x, y) && !this.wetAt(x, y, 0.5)) { to = [sd, o]; break find; }
+    }
+    C.set(s, to);
+    return to;
   }
   /**
    * A fan by the course at meter mm, more of them near the start and finish and on hills. @param {Item[]} items @param
@@ -2101,99 +2162,6 @@ export class ChaseView {
     const on = this.builtAt, ok = c(x, y, 0.8) && (trackAt(this, x, y) !== 'track' || ownTrack(this, x, y)) && !this.wetAt(x, y, 0.8) && !on(x, y) && !on(x - 0.5, y) && !on(x + 0.5, y) && !on(x, y - 0.5) && !on(x, y + 0.5); // (nor on a running track, off the stretch raced, nor in a wall or a pier, or a shoulder in it)
     M.set(key, ok);
     return ok;
-  }
-  /** whether the stake at meter mm on one side would be driven into a venue's marked running track (paved.js)
-   * @param {number} mm @param {number} side */
-  stakeOff(mm, side) {
-    const C = (this._stakeX ??= new Map()), q = mm * 2 + (side > 0 ? 1 : 0);
-    let r = C.get(q);
-    if (r === undefined) { const [x, y] = this.side(this.at(mm), side * this.hw(mm)); C.set(q, r = ownTrack(this, x, y)); }
-    return r;
-  }
-  /** whether the rope there has neither the stake before it nor the one after @param {number} mm @param {number} side */
-  ropeOff(mm, side) { const m = mm - (mm % 6); return this.stakeOff(m, side) && this.stakeOff(m + 6, side); }
-  /**
-   * Stakes and rope on both edges at meter mm, and a km board. @param {Item[]} items @param {number} mm
-   * @param {boolean} stake @param {boolean} rope
-   */
-  edgeItems(items, mm, stake, rope) {
-    if (stake || rope) for (let side = -1; side <= 1; side += 2) {
-      if ( this.ropeCut(mm, side) || (rope && this.ropeCut(mm + 2, side))) continue;
-      const q = mm * 2 + (side > 0 ? 1 : 0);
-      if (!this.glv) {
-        if (stake) items.push({ s: mm, k: 'stake', side });
-        if (rope) items.push({ s: mm, k: 'rope', side });
-        continue;
-      }
-      // (the same ones every frame, worked out once: null where there is none)
-      if (stake) {
-        let it = this._stakeI[q];
-        if (it === undefined) it = this._stakeI[q] = this.stakeOff(mm, side) ? null : { s: mm, d: 0.5, kept: true, k: 'stake', side };
-        if (it) items.push(it);
-      }
-      if (rope) {
-        let it = this._ropeI[q];
-        if (it === undefined) it = this._ropeI[q] = this.ropeOff(mm, side) ? null : { s: mm, d: 0.5, kept: true, k: 'rope', side };
-        if (it) items.push(it);
-      }
-    }
-    if (mm % 1000 === 0 && mm > 0 && mm < this.sc.track.D) items.push({ s: mm, k: 'km', n: mm / 1000 });
-  }
-  /**
-   * The lap meters of the other stretches of course the edge at race meter mm on one side crosses over (it lies on
-   * their surface, at an angle: one running along another, the lane back down the Airstrip's side, isn't crossing it;
-   * edges that only touch, legs side by side, aren't either). @param {number} mm @param {number} side
-   * @returns {number[]}
-   */
-  ropeCrosses(mm, side) {
-    if (!this.gnd || mm < 0 || mm > this.sc.track.D) return [];
-    const C = (this._ropeX ??= []), key = mm * 2 + (side > 0 ? 1 : 0);
-    let r = C[key];
-    if (r) return r;
-    const { TX, TY, lap, link } = this, { X, Y, hwL, n, of } = this.ways(), CELL = 12, open = !!this.openEnd();
-    if (!this._ropeGrid) {
-      const g = (this._ropeGrid = new Map());
-      for (let q = 0; q < n; q++) {
-        const k = Math.floor(X[q] / CELL) * 100003 + Math.floor(Y[q] / CELL);
-        let c = g.get(k); if (!c) g.set(k, (c = [])); c.push(q);
-      }
-    }
-    const a = this.at(mm), [x, y] = this.side(a, side * (this.hw(mm) + 0.15)), p = Math.floor(this.lapPos(mm));
-    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), L1 = Math.hypot(a.tx, a.ty) || 1;
-    r = [];
-    for (let u = -2; u <= 2; u++) for (let t = -2; t <= 2; t++) for (const q of this._ropeGrid.get((cx + u) * 100003 + cy + t) ?? []) {
-      const m = of(q), gap = Math.abs(p - m);
-      if ((open && !link ? gap : Math.min(gap, lap - gap)) < 60) continue;
-      // (on it, or near enough its edge that the rope would stand across its way in: its drawn width can be more than
-      // its own, the start's wide funnel)
-      const d = Math.hypot(X[q] - x, Y[q] - y);
-      if (d >= hwL[q] + 1.5) continue;
-      const ux = q < lap ? TX[q] : link?.TX[q - lap] ?? 1, uy = q < lap ? TY[q] : link?.TY[q - lap] ?? 0, L2 = Math.hypot(ux, uy) || 1;
-      if (Math.abs((a.tx * ux + a.ty * uy) / (L1 * L2)) < 0.7) r.push(m);
-      // and one well inside another's way at a shallow angle (a wide start's funnel over the path back past it):
-      // never there, whichever is being run (a rope shared by legs side by side lies on their edges, not inside)
-      else if (d < hwL[q] - 1.5) { r.push(m); /** @type {any} */ (r).inside = true; }
-    }
-    C[key] = r;
-    return r;
-  }
-  /**
-   * Whether the rope or stake at race meter mm on one side is left out now: where it crosses the stretch the field
-   * near the camera is running (a gap for them to run through), and only then. The stretch being run keeps its rope
-   * across the crossing; the next time round, coming through the other way, the gap is in the other one.
-   * @param {number} mm @param {number} side
-   */
-  ropeCut(mm, side) {
-    const xs = this.ropeCrosses(mm, side);
-    if (!xs.length) return false;
-    if (/** @type {any} */ (xs).inside) return true;
-    const cs = this.cs ?? 0, lap = this.lap, off = this.sc.track.offset ?? 0, lo = cs - 25, hi = cs + ROPE_NEAR + 10;
-    for (const q of xs) {
-      // each time the race passes lap meter q
-      // (the field there before it reaches this rope: this is the later stretch, the one the field runs across)
-      for (let t = q - off + Math.ceil((lo - (q - off)) / lap) * lap; t <= hi; t += lap) if (t <= mm - 60) return true;
-    }
-    return false;
   }
   /**
    * Where on the stretch in view something d meters from the lens sorts: the course distance of

@@ -21,7 +21,8 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
       let last = 0;
       x.setNoDelay(true);
       x.on('data', (d) => { const now = Date.now(); last = Math.max(last, now + delay + Math.random() * jitter + (Math.random() < lose ? 200 + delay * 2 : 0)); setTimeout(() => { if (!y.destroyed) y.write(d); }, last - now); });
-      x.on('close', () => y.destroy()); x.on('error', () => y.destroy());
+      const end = () => { setTimeout(() => y.destroy(), Math.max(0, last - Date.now()) + 20); }; // (what is on its way still gets there)
+      x.on('close', end); x.on('error', end);
     }
   });
   srv.listen(0, '127.0.0.1', () => res(srv));
@@ -76,7 +77,7 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
   for (let i = 1; i < tabs; i++) await pages[i].click('#lb-ready');
   await pages[0].waitForSelector('#lb-start:not([disabled])', { timeout: 15000 }); await pages[0].click('#lb-start');
   await pages[0].click('.overlay [data-o=go]', { timeout: 60000 });
-  await pages[0].waitForFunction(() => globalThis.__T.race?.t > 20, null, { timeout: 90000 });
+  for (const p of pages) await p.waitForFunction(() => globalThis.__T.race?.t > 20, null, { timeout: 90000 });
   if (ask) {
     const sel = `#speed [data-sp="${ask}"]`;
     await pages[1].click(sel); await pages[0].waitForSelector('.mp-ask', { timeout: 5000 }); await shot('ask');
