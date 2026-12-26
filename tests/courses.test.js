@@ -1102,6 +1102,16 @@ test('Hippodrome de la Plage: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
 });
 
+test('Cerro de los Ángeles: distances, source and times', () => {
+  const c = courseById('getafe');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [9860, 9860, 5916, 5916, 4820]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN MDT05 lidar DTM 5 m (CC BY 4.0 scne.es)' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('getafe', 'proM', null, 78) / 1842 - 1) < 0.05, 'men 9.86 km (30:42 in 2025, a national field)');
+  assert.ok(Math.abs(champWinner('getafe', 'proW', null, 78) / 2170 - 1) < 0.085, 'women 9.86 km (36:10 in 2025, a national field)');
+  assert.ok(Math.abs(champWinner('getafe', 'colM', null, 60) / 1167 - 1) < 0.03, 'under-20 men 5.916 km (19:27 in 2025)');
+  assert.ok(Math.abs(champWinner('getafe', 'colW', null, 60) / 1363 - 1) < 0.03, 'under-20 women 5.916 km (22:43 in 2025)');
+});
+
 test('Kenyon College: distances, source and times', () => {
   const c = courseById('kenyon');
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5300]);

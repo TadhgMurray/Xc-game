@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 165 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 166 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and twenty-six more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and twenty-seven more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -387,6 +387,8 @@ Hippodrome Roberty at Le Pontet, beside Avignon, France (French championships of
 
 Hippodrome de la Plage at Hyères, France (European championships of 2015) is traced from the official course map, drawn over an aerial view. Its track and single trees were matched to the IGN photo: 3 m at the middle, 7 m at the 90th percentile, 12 m at worst. The race is the start loop, two short loops and four long ones, as the split points in the official results confirm. In the pinewood the line is moved to clear the trunks in the laser scan. As traced, the start is 994 m (1,095 on the map), the short loop 1,290 (1,310), the long loop 1,631 (1,550) and the finish 236 (202), and the whole is stretched 2.0% to the real 10,117 m. The hairpins are opened to a 7 m radius, and the mounds, the sand and the logs are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 260 m stretch joins the finish to the start and is run only in races longer than 10,117 m. The land and trees are from IGN's laser scan (LiDAR HD, September 2022) and the photo is IGN's BD ORTHO.
 
+Cerro de los Ángeles at Getafe, Spain (Spanish championships of 2025) is traced from the federation's course plan, a line drawn on an aerial photo. It was matched to the IGN photo to 2.6 m at the middle. The lap is 1,965 m as traced and 1,972 m in the official results, so the senior race of five laps is stretched 1.8%, mostly because the game's line cuts the corners the plan draws square. The under-20 race is three laps. The under-18 race is two laps of a shorter circuit that turns back through the pines, then one of the long one (`tools/routes/getafe.json`). The land is the IGN's 5 m model made from laser scans, so small bumps are not there, and the trees are placed from canopy heights read off satellite images: the woods are where they are, but not each trunk.
+
 Kenyon College at Gambier, Ohio (North Coast Athletic Conference meets of 2015 and 2025) is traced from the college's own maps, one for the men's 8 km and one for the women's 6 km, both drawn on an aerial photo. They were matched to the NAIP photo: 2.6 m at the middle, 3.7 m at the 90th percentile. Read straight off the map the men's race is 8,025 m and the women's 6,071 m. On the way to the river the line is moved up to 10 m, onto a track that shows in the laser scan's bare ground; elsewhere under the trees it is only as good as the map, about 10 m. The men run the middle of the fields on their first and last laps and the college woods on their second; the women run the woods both times (`tools/routes/kenyon.json`). As traced it is 7,939 m, stretched 0.8% to 8 km. Nineteen buildings that OpenStreetMap does not have were found as roofs in the laser scan and checked one by one on the photo. No high school race map was found; high school races there are 5.3 km, because a 5K would start on the riverbank with no room for a wide line.
 
 Highland Park in Attleboro, Massachusetts (2022 BIG EAST and NEWMAC Championships, USATF New England Championships, Highland Park Invitational) is the 5K of the Mark Coogan course from the park's own map, registered on the NAIP photo to 1.5 m. With its turns eased the line here is 4,987 m, stretched 0.3%, and the map's seven marks fall within about 30 m of where they should. Every division runs 5,000 m; the colleges' 8K and 6K there are more laps of it. A 319 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_2_2021 survey).
@@ -557,6 +559,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Hippodrome Joseph Desjoyaux, Saint-Galmier, 10.22 km / 8.42 km (2017 French championships) | 29:51 / 27:44 |
 | Hippodrome Roberty, Le Pontet, 11.9 km / 6.9 km (2014 French championships) | 35:50 / 23:20 |
 | Hippodrome de la Plage, Hyères, 10.117 km / 8.087 km (2015 European championships) | 28:53 / 26:03 |
+| Cerro de los Ángeles, Getafe, 9.86 km (2025 Spanish championships, a world-class field) | 29:38 / 33:32 |
 | Kenyon College, Gambier, 8 km / 6 km (2025 NCAC) | 25:31 / 21:44 |
 | Highland Park, 5 km (2021 Highland Park Invitational) | 15:54 / 17:54 |
 | Georgia College West Campus, 8 km and 5 km (2025 Peach Belt Championships) | 24:53 / 18:35 |

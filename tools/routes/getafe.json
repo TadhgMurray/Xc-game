@@ -1,0 +1,7 @@
+{"id":"getafe","lap":9910,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"The Cut Through":{"terrain":"grass","width":7,"from":738,"to":1410,"length":124,"map":[[68.79,49.88],[69.87,50.48],[70.4,50.89],[70.72,51.48],[70.79,52.26],[70.93,54.73],[71.14,57.2],[71.31,59.67],[71.35,60.79],[71.06,61.76],[70.75,62.35],[70.51,62.59]],"elev":[[0,618.4],[20,617.3],[40,615.5],[60,613.6],[80,612.3],[100,610.7],[120,609.4],[124,609.2]]}},
+"races":{
+"9860":{"who":"senior and under-23 men and women","official":9860.0,"run":[["lap",50,9910]],"length":9860,"source":"official results and course plan, 2025 Spanish championships (rfeacontent.es)","note":"five laps of circuit A"},
+"5916":{"who":"under-20 men and women","official":5916.0,"run":[["lap",50,3996],["lap",7888,9910]],"length":5970,"source":"official results and course plan, 2025 Spanish championships (rfeacontent.es)","note":"three laps of circuit A"},
+"4820":{"who":"under-18 boys and girls","official":4820.0,"run":[["lap",50,738],["The Cut Through"],["lap",1410,2683],["The Cut Through"],["lap",3355,3996],["lap",7888,9910]],"length":4873,"source":"official results and course plan, 2025 Spanish championships (rfeacontent.es)","note":"two laps of the shorter circuit B, then one of A"}}}
