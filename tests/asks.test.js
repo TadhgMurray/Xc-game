@@ -78,3 +78,14 @@ test('asks: a week with something still to come back is kept in the training rec
     K.nextWeek(c);
   }
 });
+
+test('how your legs are is only asked with a race still to come', () => {
+  const c = make(1), D = W.DECISIONS.heavy, wk = W.buildWeek({ focus: 'threshold', miles: 40 });
+  c.ath.fatigue = 1;
+  const last = c.sched.findLastIndex((e) => e.type === 'meet' && !e.meet.needs);
+  c.wi = last - 1; assert.equal(D.when(c, wk), true, 'the last race is next week');
+  c.wi = last + 1; assert.equal(D.when(c, wk), false, 'not qualified for the next one');
+  const next = c.sched.find((e, i) => i > last && e.type === 'meet');
+  c.qual[next.meet.needs] = true; assert.equal(D.when(c, wk), true, 'qualified');
+  c.wi = c.sched.length; assert.equal(D.when(c, wk), false);
+});

@@ -348,6 +348,9 @@ function qualDecided(c, e) {
 /** @param {WPlanner} c @param {MeetEntry} e */
 const reachable = (c, e) => !e.meet.needs || !!c.qual?.[e.meet.needs];
 
+/** a race still to run this season (one you'd have to qualify for counts once you have) @param {WPlanner} c */
+const raceLeft = (c) => c.sched.some((e, i) => i >= c.wi && e.type === 'meet' && reachable(c, e));
+
 /** @param {WPlanner} c @returns {MeetEntry | null} */
 export function targetMeet(c) {
   const list = champs(c), last = list.at(-1);
@@ -463,7 +466,7 @@ export const DECISIONS = {
     },
   },
   heavy: {
-    when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek,
+    when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek && raceLeft(c),
     p: 0.6,
     text: (_c, wk) => `Coach asks how your legs are. They're heavy, with ${aSess(wk.days[1].s)} on Tuesday and ${aSess(wk.days[3].s)} on Thursday.`,
     opts: { push: { label: 'Say they\'re fine', sub: 'You gain from both, and race on more tired legs' }, ease: { label: 'Tell the truth', sub: 'You lose Thursday\'s session' } },
