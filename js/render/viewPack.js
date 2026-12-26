@@ -3,6 +3,7 @@
 // and forth, so nothing is made for it.
 
 import { BANDS } from '../sim/mudLines.js';
+import { figuresOf } from '../sim/relay.js';
 import { Track } from '../sim/track.js';
 import { clamp } from '../util.js';
 
@@ -13,17 +14,21 @@ import { clamp } from '../util.js';
 /** how the page has the scene set, but for what goes with the places
  * @typedef {{ timeScale: number, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
  *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
+/** @typedef {import('../sim/relay.js').Figure} Figure */
+/** @typedef {{ ath: SceneRunner['ath'], ph: { cs: number }, phase?: number }} Leg */
 /** a race to draw, as it is sent @typedef {ReturnType<typeof pictureOf>} Picture */
 
 const KINDS = ['rain', 'snow', 'sleet'];
 /** the numbers before the runners', and each runner's */
 const HEAD = 32, EACH = 13;
+/** a relay's: whose leg it is with each team, then those standing in the zone and easing off, never more of them to a team than so many */
+const LEG = 1, FIG = 8, FIGS = 3;
 /** the ground sent with each picture, from behind the one followed to past the farthest drawn (chase.js reach), m */
 const BACK = 40, AHEAD = 800;
 
 /** What can be drawn there so far: a race on foot, over country or on a flat track, with nothing on the course that the race itself moves.
  * @param {SceneRace} race */
-export const drawable = (race) => !race.steeple && !race.cuts && !race.onCourse && !('figures' in race);
+export const drawable = (race) => !race.steeple && !race.cuts && !race.onCourse;
 
 /** The race as the drawing wants it, to be sent (postMessage copies it, and what two of its parts share they still share).
  * @param {SceneRace} race */
@@ -32,6 +37,8 @@ export function pictureOf(race) {
     t: race.t, D: race.D, seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
     player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
+    // (a relay: each team's runners, in the order they run, and its baton's color)
+    legs: 'figures' in race ? race.runners.map((r) => ({ baton: r.baton ?? r.relay?.fumble?.col, by: (r.relay?.legs ?? []).map((l) => ({ ath: l.ath, ph: { cs: l.ph.cs } })) })) : null,
   };
 }
 /** a runner's own part in it @param {SceneRunner} r */
@@ -52,11 +59,15 @@ export function raceFrom(q) {
     player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
     done: false, steeple: null, cuts: null, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };
+  if (q.legs) {
+    Object.assign(race, { figures: [], legs: q.legs });
+    runners.forEach((r, i) => { r.baton = q.legs?.[i].baton; });
+  }
   return /** @type {SceneRace} */ (/** @type {unknown} */ (race));
 }
 
 /** how many numbers a picture's places are @param {SceneRace} race */
-export const roomFor = (race) => HEAD + race.runners.length * EACH + (BACK + AHEAD) * (race.track.lines ? BANDS + 1 : 1);
+export const roomFor = (race) => HEAD + race.runners.length * (EACH + ('figures' in race ? LEG + FIG * FIGS : 0)) + (BACK + AHEAD) * (race.track.lines ? BANDS + 1 : 1);
 
 /** The places now, into A. @param {Float64Array} A @param {SceneRace} race @param {Sets} set @param {number} dt how long since the last picture (s)
  * @param {{ see: boolean, high: boolean }} look viewOpts.js @param {boolean} [side] the side view, not the one from behind */
@@ -79,11 +90,50 @@ export function pack(A, race, set, dt, look, side = false) {
     A[o + 9] = O[i].idx; A[o + 10] = r.vEq; A[o + 11] = r.lean ?? 0; A[o + 12] = r.time ?? -1;
     o += EACH;
   }
+  if ('figures' in race) o = packLegs(A, race, o);
   // the ground near enough to be seen, as the field has cut it up so far
   const m = tr.mudness, from = groundFrom(set.fixedS ?? (f ?? race.player ?? race.leader).s, m.length), to = Math.min(m.length, from + BACK + AHEAD), c = tr.lines?.c;
   A[23] = from; A[24] = set.fixedS ?? -1;
   for (let i = from; i < to; i++) A[o++] = m[i];
   if (c) for (let i = from; i < to; i++) { const k = tr.lapAt[i] * BANDS; for (let b = 0; b < BANDS; b++) A[o++] = c[k + b]; }
+}
+/** @param {Float64Array} A @param {SceneRace} race @param {number} o @returns {number} */
+function packLegs(A, race, o) {
+  const { runners: R } = race, all = figuresOf(race), n = Math.min(all.length, R.length * FIGS);
+  for (let i = 0; i < R.length; i++) A[o++] = (R[i].relay?.k ?? 0) * 2 + (R[i].baton ? 1 : 0);
+  A[25] = n;
+  for (let i = 0; i < n; i++, o += FIG) {
+    const f = all[i], spent = f.state === 'spent';
+    A[o] = f.idx; A[o + 1] = spent ? -1 : f.k; A[o + 2] = f.s; A[o + 3] = f.l; A[o + 4] = f.v; A[o + 5] = f.vEq; A[o + 6] = f.phase; A[o + 7] = f.done ? 1 : 0;
+  }
+  return o;
+}
+/** Who has the baton, and who stands in the zone or eases off. The one in the zone runs on with the stride they had there, and the one they
+ * took it from with theirs: strides are the drawing's own. @param {Float64Array} A @param {SceneRace} race @param {number} o @returns {number} */
+function unpackLegs(A, race, o) {
+  const { runners: R } = race, { legs, figures } = /** @type {{ legs: NonNullable<Picture['legs']>, figures: Figure[] }} */ (/** @type {unknown} */ (race));
+  /** @type {Map<number, Leg>} */ const off = new Map();
+  for (let i = 0; i < R.length; i++) {
+    const r = R[i], has = A[o++], { by, baton } = legs[i], on = by.at(has >> 1);
+    r.baton = has & 1 ? baton : null;
+    if (!on || on.ath === r.ath) continue;
+    off.set(i, { ath: r.ath, ph: r.ph, phase: r.phase });
+    r.phase = figures.find((f) => f.idx === i && f.ath === on.ath)?.phase ?? r.phase;
+    r.ath = on.ath; r.ph = /** @type {SceneRunner['ph']} */ (on.ph);
+  }
+  const was = figures.splice(0);
+  for (let i = 0; i < A[25]; i++, o += FIG) {
+    const idx = A[o], k = A[o + 1], r = R[idx], state = k < 0 ? 'spent' : 'wait', had = k < 0 ? off.get(idx) : legs[idx].by.at(k);
+    let f = k < 0 && had ? undefined : was.find((x) => x.idx === idx && (k < 0 ? x.state === 'spent' : x.ath === had?.ath && x.state !== 'spent'));
+    if (!f) {
+      const { ath, ph } = had ?? /** @type {Leg} */ (legs[idx].by.at((A[HEAD + R.length * EACH + idx] >> 1) - 1));
+      f = /** @type {Figure} */ (/** @type {unknown} */ ({ fig: true, state, ath, ph, team: r.team, teamId: r.teamId, idx, phase: k < 0 ? off.get(idx)?.phase ?? A[o + 6] : A[o + 6],
+        isPlayer: false, bonk: false }));
+    }
+    f.s = A[o + 2]; f.l = f.vl = A[o + 3]; f.v = A[o + 4]; f.vEq = A[o + 5]; f.done = A[o + 7] > 0;
+    figures.push(f);
+  }
+  return o;
 }
 /** @param {number} s @param {number} n the meters there are */
 const groundFrom = (s, n) => clamp(Math.floor(s) - BACK, 0, Math.max(0, n - BACK - AHEAD));
@@ -108,6 +158,7 @@ export function unpack(A, race, set, look) {
     O[i] = R[A[o + 9]]; r.vEq = A[o + 10]; r.lean = A[o + 11]; r.time = A[o + 12] < 0 ? null : A[o + 12];
     o += EACH;
   }
+  if ('figures' in race) o = unpackLegs(A, race, o);
   const m = tr.mudness, from = A[23], to = Math.min(m.length, from + BACK + AHEAD), c = tr.lines?.c;
   for (let i = from; i < to; i++) m[i] = A[o++];
   if (c) for (let i = from; i < to; i++) { const k = tr.lapAt[i] * BANDS; for (let b = 0; b < BANDS; b++) c[k + b] = A[o++]; }

@@ -3,11 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { COURSES, raceDistance } from '../js/data/courses.js';
+import { COURSES, TRACKS, raceDistance } from '../js/data/courses.js';
 import { makeField, scoringFor } from '../js/game/fields.js';
 import { facesIn } from '../js/render/standIn.js';
 import { drawable, pack, pictureOf, raceFrom, roomFor, unpack } from '../js/render/viewPack.js';
 import { Race } from '../js/sim/race.js';
+import { figuresOf, quickRelay } from '../js/sim/relay.js';
 import { viewHand } from '../js/ui/viewHand.js';
 import { RNG } from '../js/util.js';
 
@@ -46,6 +47,34 @@ test('the race to draw is where the race is, picture after picture', () => {
   }
 });
 
+test('a relay is as it is at every exchange: who has the baton, who waits and who eases off, each with the stride they had', () => {
+  const course = /** @type {any} */ (TRACKS).find((/** @type {any} */ c) => c.id === 'hayward');
+  for (const relay of ['4x400', 'dmr']) {
+    const race = /** @type {any} */ (quickRelay({ course, divKey: 'colM', relay, seed: 5 })), far = /** @type {any} */ (raceFrom(structuredClone(pictureOf(race)))), A = new Float64Array(roomFor(race)), a = sets();
+    const legs = far.legs.map((/** @type {any} */ t) => t.by.map((/** @type {any} */ l) => l.ath)); let spent = 0, passed = 0;
+    a.follow = race.runners[2]; far.runners[4].phase = 77; // (strides are the drawing's own)
+    while (!race.done) {
+      for (let i = 0; i < 6; i++) race.step(0.1);
+      const old = far.runners.map((/** @type {any} */ r) => ({ ath: r.ath, phase: r.phase })), was = [...far.figures];
+      pack(A, race, a, 0.1, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false });
+      const F = figuresOf(race), G = far.figures;
+      assert.equal(G.length, F.length);
+      for (const [i, f] of F.entries()) {
+        for (const k of ['idx', 's', 'l', 'v', 'vEq', 'done', 'teamId', 'isPlayer', 'bonk']) assert.equal(G[i][k], /** @type {any} */ (f)[k], `${k} of figure ${i} at ${race.t}`);
+        assert.equal(G[i].ath.id, f.ath.id); assert.ok(legs[f.idx].includes(G[i].ath)); assert.equal(G[i].team, far.runners[f.idx].team);
+        if (f.state === 'spent') { spent++; if (!was.includes(G[i])) assert.equal(G[i].phase, old[f.idx].phase); } else assert.ok(was.includes(G[i]) || !was.some((/** @type {any} */ x) => x.ath === G[i].ath));
+      }
+      for (const r of race.runners) {
+        const q = far.runners[r.idx];
+        assert.equal(q.ath.id, r.ath.id); assert.equal(q.ph.cs, r.ph.cs); assert.equal(q.baton ?? null, r.baton ?? null);
+        if (q.ath !== old[r.idx].ath) { passed++; assert.equal(q.phase, was.find((/** @type {any} */ x) => x.ath === q.ath)?.phase); }
+      }
+      for (const x of [...far.runners, ...G]) x.phase += 0.37;
+    }
+    assert.equal(passed, race.runners.length * 3, relay); assert.ok(spent > 0);
+  }
+});
+
 test('the day\'s forecast goes with it: the palette and the side view are made by it', () => {
   const race = raceAt('mtsac', { weather: true }), wx = race.weather;
   assert.ok(wx, 'a race with live weather');
@@ -62,7 +91,7 @@ test('one array serves every picture: nothing is made for it', () => {
 test('a race it has no way to draw stays the page\'s, and so does every race nobody asked it for', () => {
   const race = raceAt('shelby');
   assert.ok(drawable(race));
-  for (const k of ['steeple', 'cuts', 'onCourse', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  for (const k of ['steeple', 'cuts', 'onCourse']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
   assert.ok(drawable(Object.create(race, { course: { value: { ...race.course, track: true } } })), 'a flat race on a track');
   assert.ok(drawable(Object.create(race, { online: { value: true } })), 'online, it is as any other');
   assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);

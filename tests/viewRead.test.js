@@ -34,11 +34,11 @@ async function onPage(q, use) {
 /** (in the page) a race of a small field, and a canvas @param {any} o */
 async function setUp(o) {
   const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
-  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
-    '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
+  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }, { quickRelay }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
+    '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js', '/js/sim/relay.js'].map(get));
   const course = { ...[...COURSES, ...TRACKS].find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
   const humans = (o.online ? [5, 9, 14, 20, 26] : [5]).map((i) => f.entrants[i].ath.id);
-  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: humans, ...o.cfg });
+  const race = o.relay ? quickRelay({ course, divKey: div, relay: o.relay, me: f.entrants[5].ath, team: Object.values(f.teams)[0], seed: 5 }) : new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: humans, ...o.cfg });
   if (!race.player) throw new Error('nobody plays it');
   // (each player's own color, as online: ui/quickMulti.js)
   if (o.online) { race.online = true; race.humans.forEach((/** @type {any} */ r, /** @type {number} */ i) => { Object.assign(r, { pid: 'p' + i, pname: 'Player ' + i, tag: ['#e2231a', '#2a6fdb', '#f2c230', '#2e9e5b', '#8a4fd0'][i] }); }); }
@@ -80,7 +80,8 @@ async function reads(o) {
   };
   watch(far, () => race, 'race'); watch(far.track, () => race.track, 'race.track'); watch(far.cfg, () => race.cfg, 'race.cfg');
   far.runners.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
-    watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => race.runners[i].ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
+    const { ath } = race.runners[i]; // (a relay's first: who has the baton after, tests/viewPack.test.js)
+    watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
   });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
@@ -88,10 +89,10 @@ async function reads(o) {
   for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
   let frames = 0;
   const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null };
-  for (const at of [0, 20, 400, 900, Infinity]) {
+  for (const at of o.at ?? [0, 20, 400, 900, Infinity]) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
-    if (at === 400) page.follow = race.runners[20];
+    if (at === 400) page.follow = race.runners[20 % race.runners.length];
     // (online: one leaves and one is put back in it, where the host's race has them)
     if (at === 400 && o.online) { race.humans[1].ctrl.auto = true; race.t -= 2; for (const r of race.runners) if (!r.done) r.s = Math.max(0, r.s - 8); }
     for (let i = 0; i < 6; i++) {
@@ -108,6 +109,8 @@ async function reads(o) {
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
   ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
+  // (as the first three hand over)
+  ['a relay', { course: 'hayward', relay: '4x400', at: [0, 46, 48, 50, Infinity] }],
   ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
 ];
 
