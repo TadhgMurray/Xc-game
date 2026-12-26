@@ -127,3 +127,11 @@ test('grass beyond a pier is not drawn over it, and a wide start reaches to its 
   const start = { X: [0], Y: [0], TX: [1], TY: [0], hwL: [40], sc: { track: { offset: 0 } } };
   assert.deepEqual([[0, 35], [-8, 35], [-20, 0], [0, 45]].map(([x, y]) => alongside(start, 0, x, y, 0) > 0), [true, true, false, false]);
 });
+
+test('the Great Park balloon is one ball standing on its landing, not drawn flat behind the runner as well', async () => {
+  const { LANDMARKS } = await import('../js/render/landmarks.js'), course = OPEN.find((/** @type {any} */ c) => c.id === 'wood');
+  const v = await viewOf(course, { div: 'hsB' }), B = v.structs.filter((/** @type {any} */ s) => s.kind === 'balloon');
+  assert.equal(B.length, 1); assert.ok(LANDMARKS.greatballoon.solid);
+  const z = B[0].faces.flatMap((/** @type {any} */ f) => f.p.map((/** @type {number[]} */ p) => p[2])), f = B[0].foot[0], x = f.reduce((/** @type {number} */ a, /** @type {number[]} */ p) => a + p[0] / f.length, 0), y = f.reduce((/** @type {number} */ a, /** @type {number[]} */ p) => a + p[1] / f.length, 0);
+  assert.ok(Math.abs(Math.max(...z) - landOf(v)(x, y) - 35.8) < 1, 'its height (118 feet)');
+});

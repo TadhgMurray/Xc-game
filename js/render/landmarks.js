@@ -18,6 +18,7 @@ const TAU = Math.PI * 2;
  * @typedef {object} Landmark
  * @property {number} w  width in meters
  * @property {number} h  height in meters
+ * @property {boolean} [solid]  built for real in the view behind the runner (structures.js), so not drawn flat there
  * @property {(ctx: Ctx, x: number, y: number, k: number, C: (c: string) => string, o: Placed) => void} draw
  */
 /** @typedef {ReturnType<typeof pen>} Pen */
@@ -419,6 +420,19 @@ export const LANDMARKS = {
       2.4, C('#4f4236')); }
     for (let a = -13; a < 14; a += 4) for (const b of [2, 6.5, 10.5]) p.rect(a, b, 1.8, 2.4, C('#4f4236'));
     p.rect(-2.5, 0, 5, 4.6, C('#3e342b'));
+  } },
+  // the Great Park's tethered balloon in Irvine, 36 m tall, down on its landing: an orange ball with paler gores, its
+  // lines and the ring of the gondola (behind the runner: structures.js balloon)
+  greatballoon: { w: 24, h: 36, solid: true, draw(ctx, x, y, k, C) {
+    const p = pen(ctx, x, y, k), Y = y - 24.6 * k, R = 11.2 * k;
+    p.rect(-9, 0, 18, 1.4, C('#d6d3ca'));
+    for (const a of [-1, 0, 1]) p.poly([[a * 8.4 - 0.5, 17], [a * 8.4 + 0.5, 17], [a * 3 + 0.5, 3], [a * 3 - 0.5, 3]], C('#5f4a36'));
+    p.rect(-4, 1.4, 8, 2.6, C('#4a423a'));
+    ctx.fillStyle = C('#f0912a'); ctx.beginPath(); ctx.arc(x, Y, R, 0, TAU); ctx.fill();
+    ctx.fillStyle = C('#b9540f');
+    for (const [a, b] of [[1, 0.8], [0.52, 0.2]]) {
+      ctx.beginPath(); ctx.ellipse(x, Y, R * a, R, 0, 0, TAU); ctx.ellipse(x, Y, R * b, R, 0, 0, TAU); ctx.fill('evenodd');
+    }
   } },
 };
 
