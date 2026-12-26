@@ -309,3 +309,5 @@ await import('./autoPace.test.js');
 await import('./newHeight.test.js');
 // the grass near the lens, by the graphics card (tuftsGL.js)
 await import('./tuftsGL.test.js');
+// a horse racing track around a course (render/chaseRoads.js)
+await import('./racetrack.test.js');

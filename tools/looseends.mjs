@@ -63,8 +63,6 @@ export const TO_MEND = {
   devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
   casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
     [887, -724, 'the street beside the course'], [858, -737, 'the street by the lot'], [773, -693, 'the street by the lot']],
-  wood: [[882, -574, "the park's concrete path goes on"], [1102, -560, "the park's concrete path goes on"], [959, -516, "the park's concrete path goes on"],
-    [907, -699, 'the photo shows the paving 30 m to the east'], [697, -572, "the park's concrete path goes on"], [514, -694, "the amphitheater's paving"]],
   hershey: [[719, -240, 'the wide drive goes on'], [801, -129, 'the wide drive goes on'], [878, -11, 'a junction']],
   elgoibar: [[231, -19, 'the road goes on to the sports center']],
   ohiontr: [[394, -568, 'the drive goes on into the lots'], [377, -419, 'the drive goes on to a junction']],

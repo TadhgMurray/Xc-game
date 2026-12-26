@@ -22,6 +22,13 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // Great Park: the concrete promenade across the park, the round plaza on it, and the walks from there up past the stadium and south
+  wood: { ground: [
+    { surf: 'paved', way: [[-40, -561, 20], [340, -562, 20], [420, -564, 21], [500, -564, 24], [620, -564, 26], [690, -566, 22], [725, -568.5, 18], [800, -569.5, 18], [840, -570, 18], [900, -570.5, 14], [1020, -569.5, 13], [1100, -568, 9], [1250, -567.5, 8], [1268, -580, 8], [1279, -604, 8], [1284, -650, 8], [1284, -690, 8]] },
+    { surf: 'paved', way: [[902, -562, 14], [918, -553, 28], [936, -548, 34], [952, -546, 26], [962, -544, 10]] },
+    { surf: 'paved', way: [[944, -566, 14], [950, -538, 14], [958, -514, 12], [969, -487, 11], [980, -452, 11], [987, -424, 11], [986, -400, 11], [980, -372, 10], [972, -345, 10], [958, -318, 11], [940, -300, 12]] },
+    { surf: 'paved', way: [[939, -574, 21], [939, -640, 21], [940, -760, 20], [942, -910, 18]] },
+  ] },
   // the speedway: its banked track all the way around, the paving inside the back stretch and the two ends of the pits, the pit road
   mis: { ground: [
     { surf: 'paved', ring: true, way: [
