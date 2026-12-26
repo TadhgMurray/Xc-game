@@ -88,7 +88,7 @@ function fillSamples(tr, s, count) {
   const D1 = tr.D1, Lc = tr.lines?.c ?? null;
   const churnCap = tr.churnCap, mudBase = tr.mud0 ?? tr.mudness, mudness = tr.mudness;
   const soak = tr.soak, wet = tr.wet, curv = tr.curv, detour = tr.detour;
-  const lap = tr.lapI || Math.round(tr.lap), off = tr.offset;
+  const lap = tr.lapI || Math.round(tr.lap), off = tr.offset, lapAt = tr.course.route ? tr.lapAt : null;
   for (let t = 0, j = 0; t < count; t++, j += 4) {
     const sj = s + j, idx = sj <= 0 ? 0 : Math.min(D1, sj | 0);
     S_DET[t] = detour ? detour[idx] : 0;
@@ -99,7 +99,7 @@ function fillSamples(tr, s, count) {
       S_BASE[t] = mudBase[idx];
       S_SOAK[t] = soak[idx];
       let p = off + idx;
-      if (p >= lap) p %= lap;
+      if (lapAt) p = lapAt[idx]; else if (p >= lap) p %= lap;
       S_K[t] = p * BANDS;
     } else {
       let m = mudness[idx];

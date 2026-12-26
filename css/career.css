@@ -177,6 +177,29 @@ table.h2h td small { font-size: 13px; }
 .fold > summary::after { content: "▾"; }
 .fold[open] > summary::after { content: "▴"; }
 .fold > .log, .fold-in { margin-top: 14px; }
+.frows { display: grid; gap: 8px; }
+.frow > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) 14px; gap: 12px; align-items: baseline; margin: 0; min-height: 48px; padding: 9px 14px 8px; border: 3px solid var(--ink); background: var(--paper); box-shadow: 4px 4px 0 0 var(--ink); }
+.week-card .frow { margin-top: 10px; } .week-card .frow > summary { box-shadow: inset 0 -3px 0 0 rgba(0, 0, 0, .12); }
+.frow > summary:hover { background: #fff1bd; }
+.frow > summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.frow > summary b { font: 400 26px/1 var(--lcd); white-space: nowrap; }
+.frow > summary span { font-size: 15px; line-height: 1.3; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .frow > summary span.warn { color: var(--flag); }
+.frow > summary::after, .frow[open] > summary::after { content: ""; align-self: center; width: 14px; height: 14px; background: linear-gradient(var(--ink), var(--ink)) center / 14px 4px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 4px 14px no-repeat; }
+.frow[open] > summary { background: var(--sel); color: #fff; } .frow[open] > summary span { visibility: hidden; }
+.frow[open] > summary::after { background: linear-gradient(#fff, #fff) center / 14px 4px no-repeat; }
+.frow > .fold-in { margin: 12px 0 8px; display: grid; gap: 14px; }
+/* (one panel behind a row of the same name: not named twice) */
+.frow > .fold-in > .panel:only-child > h3:first-child, .frow > .fold-in > .panel:only-child > .fc-h > h3 { display: none; }
+.frow .decide.warm { border: 0; padding: 0; margin: 0; } .frow .decide.warm > .label { display: none; }
+.goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .goal-row h3, .goal-row p { margin: 0; } .goal-row p { flex: 1 1 12em; }
+.wk-where { margin: 4px 0 12px; line-height: 1.45; } .wk-where .mp-fc { display: inline; }
+.wk-fit .tut-link { float: none; margin: 0; padding: 4px 0; }
+.offs > :is(.frows, .btn-row, .goal-row) { content-visibility: visible; } /* (closed they cost nothing, and it cut their edges off) */
+#niggle .plan-grid, #rehab .plan-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+@media (max-width: 560px) { #niggle .plan-grid, #rehab .plan-grid { grid-template-columns: minmax(0, 1fr); } #niggle .plan, #rehab .plan { min-height: 0; } }
+ .wk-fit b.good { color: var(--good); } .wk-fit b.bad { color: var(--flag); }
+.frow:has(> .fold-in:empty), .frow:has(> .fold-in > #trk-late:only-child) { display: none; } /* (nothing in it yet) */
+.nb { white-space: nowrap; }
 .wk-plan { margin: 12px 0 8px; font-weight: 600; }
 .wk-plan .muted { font-weight: 400; }
 .wk-fit { margin: 10px 0 0; font-size: 16px; line-height: 1.4; }
@@ -187,7 +210,7 @@ table.h2h td small { font-size: 13px; }
 .foot-bar .btn.dark { background: var(--flag); }
 @media (max-width: 760px) {
   .phone { display: block; } .tag > .phone { display: inline; }
-  .mg-facts, .band-in:has(> .me-card) .facts-row, .band-in:has(> .me-card) canvas.sprite { display: none; }
+  .mg-facts, .band-in:has(> .me-card) canvas.sprite { display: none; }
   /* the week's buttons across the whole bar; over them, only what waits for you */
   .foot-in:has(.wk-note) { flex-direction: column; align-items: stretch; gap: 6px; }
   .foot-in:has(.wk-note) .foot-t b, .foot-t:has(.wk-note:not(.ask)) { display: none; }

@@ -1973,7 +1973,7 @@ export class GroundGL {
     // and dark, meter by meter, kept to its worn line: with a wide field's five colors ten meters apart, and each
     // stretch shaded for itself, the narrow one's sides were straight lines across the field.
     const over = yield* this.overlaps(s0, s1);
-    let rows = 0, n = 0, prev = 0;
+    let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
       const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 || bareAt(v, (i + tr.offset) % v.lap) ? 'grass' : tr.terr[i];
@@ -2015,12 +2015,13 @@ export class GroundGL {
         else w = [0, 0, 0, 1];
         vert(x, y, rgb(col), w);
       }
-      if (rows && !again) for (let k = 0; k + 1 < nn; k++) {
+      const twice = v.drawnBefore(s);
+      if (rows && !again && !(twice && was)) for (let k = 0; k + 1 < nn; k++) {
         const p = prev + k, q = start + k;
         if (oval && under[p] && under[p + 1] && under[q] && under[q + 1]) continue;
         I.push(p, p + 1, q, p + 1, q + 1, q);
       }
-      rows++; prev = start; n = nn;
+      rows++; prev = start; n = nn; was = twice;
       again = !again && nn !== half * 2 + 1;
       if (again) continue;
       if (s >= s1 - 1e-6) break;

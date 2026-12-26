@@ -280,7 +280,7 @@ function trophy(t) { let cls = t.place >= 3 ? 'b' : ''; if (t.place === 2) cls =
 /** @param {Ath} e */
 function recordsPanel(e) {
   const c = e.c, prs = /** @type {[string, { time: number }][]} */ (Object.entries(c.prs));
-  const xc = prs.map(([k, v]) => { const [cid, d] = k.split(':'); return { name: courseById(cid)?.name ?? cid, d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time).slice(0, 6);
+  const xc = prs.map(([k, v]) => { const [cid, d, way] = k.split(':'); return { name: `${courseById(cid)?.name ?? cid}${way ? ' (new route)' : ''}`, d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time).slice(0, 6);
   const trk = T.records(c).flatMap((r) => (r.pr ? [{ ev: r.ev, pr: r.pr }] : [])), races = e.races.slice(-6).reverse();
   if (!xc.length && !trk.length && !races.length) return '';
   return panel('Records', `${trk.length ? `<p style="margin:0 0 6px">${trk.map((r) => `${esc(eventName(r.ev))} <b class="num">${fmtTime(r.pr.time, 2)}</b>`).join(', ')}</p>` : ''}

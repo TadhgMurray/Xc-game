@@ -119,13 +119,13 @@ function nearHouse(p, x, y, m) {
 /**
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, TX: ArrayLike<number>, TY: ArrayLike<number>,
  *   hw: ArrayLike<number>, lap: number, finish: number, start: number, teams?: Thing['team'][], seed?: number,
- *   usa?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean,
+ *   usa?: boolean, ends?: boolean, terr?: ArrayLike<string>, clear?: (x: number, y: number, m: number) => boolean,
  *   taken?: (x: number, y: number) => boolean }} g taken: ground where nothing of the day's is put up
  * @returns {Thing[]}
  */
 export function raceDayLayout(g) {
   const { X, Y, TX, TY, hw, lap, terr } = g, R = new RNG(((g.seed ?? 0) | 0) + 91), teams = g.teams ?? [];
-  const clear = g.clear ?? courseClearGrid(X, Y, hw, lap, 3);
+  const clear = g.clear ?? courseClearGrid(X, Y, hw, lap, 3, g.ends);
   /** @type {Thing[]} */ const things = [];
   /** @param {number} p0 @param {number} p1 @param {Thing['kind']} kind @param {number} dist @param {number} gap */
   const row = (p0, p1, kind, dist, gap) => {
