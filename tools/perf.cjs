@@ -2,7 +2,7 @@
 //
 //   node tools/perf.cjs [--course vcp,mtsac,crystal] [--only bend84,fast200x32] [--frames 240] [--root .] [--seed 1]
 //                       [--runs 1] [--vs checkout] [--json out.json] [--worst 3] [--cpu 1] [--profile 12]
-//                       [--seeds 1] [--pace 33]
+//                       [--seeds 1] [--pace 33] [--step 50]
 //
 // --profile N --lines chaseGL.js,chase.js: and the N lines of those files that took most.
 // --worst N: the N longest frames of each, taken apart; --profile N: the N functions taking most of the slowest twentieth of
@@ -21,6 +21,11 @@
 // sprite workers less time for the same stretch of race, and more of its sprites come late: that looked like a fault in the quicker one
 // (split screen, 8x), and at one pace it was the better of the two. Each run says the pace, and how many frames weren't ready for it: many,
 // and it wants a longer one.
+//
+// --step MS: how much of its own time the race goes on a frame, at 1x: 16.7, but 50 at 8x and over with --cpu 4 or more, unless said. In
+// play a frame that took longer moves the race on by more, 50 at most (raceScreen.js paced), so that is what a slow computer shows: three
+// times as much moved between frames, and as many more new sprites. (It was 16.7 for all: most of what is slow at 32x never came up.
+// Times from before can't be set beside these: --step 16.7 for that.) Each run says which was used.
 //
 // --swap DIR [--places 6]: only js/render/chaseGL.js of the two compared, DIR's and this folder's, in one page: at some places along the
 // race the same still frame is drawn over and over, the two files' methods in turns. Nothing is stepped or baked, so it tells a
@@ -52,6 +57,8 @@ const opt = (k, d) => (k in A ? A[k] : d);
 const roots = [opt('vs', ''), opt('root', path.join(__dirname, '..'))].filter(Boolean).map((r) => path.resolve(r)), seed0 = +opt('seed', 1), seeds = +opt('seeds', 1), N = +opt('frames', 240), runs = +opt('runs', 1);
 const courses = opt('course', 'vcp,mtsac,crystal').split(','), only = opt('only', '').split(',').filter(Boolean), nWorst = +opt('worst', 0);
 /** ms from one frame to the next, at the least */ const PACE = +opt('pace', roots.length > 1 ? (+opt('cpu', 1) > 1 ? 67 : 33) : 0);
+/** ms of its own time the race goes on a frame, at that speed @param {number} speed */
+const stepOf = (speed) => +opt('step', +opt('cpu', 1) >= 4 && speed >= 8 && !('swap' in A) ? 50 : 1000 / 60);
 /** frames that weren't ready for the pace, and all, by checkout */ const behind = new Map();
 /** field: the quick race's division and field; at: 'start', 'bend' or race seconds; speed */
 const SCEN = [
@@ -167,7 +174,7 @@ function slowest(P, title, n) {
       for (const s of S) {
         const pc = +opt('profile', 0) ? await pg.context().newCDPSession(pg) : null;
         if (pc) { await pc.send('Profiler.enable'); await pc.send('Profiler.setSamplingInterval', { interval: 100 }); await pc.send('Profiler.start'); }
-        const fr = await pg.evaluate(async ({ at, speed, N, swap, places, pace }) => {
+        const fr = await pg.evaluate(async ({ at, speed, N, swap, places, pace, step }) => {
           const S = globalThis.__film.screen, K = globalThis.__K, sc = S.scene, race = S.race, tr = race.track; let last = 0, behind = 0;
           // (the next frame, or the first one the pace allows: half a screen's frame early is on time)
           const nap = async () => { let t; do t = await new Promise((r) => requestAnimationFrame(() => r(performance.now()))); while (t - last < pace - 8); if (pace && last && t - last > pace + 9) behind++; last = t; };
@@ -179,7 +186,7 @@ function slowest(P, title, n) {
             seek(() => f().s >= bs - 15); globalThis.__bend = [Math.round(bs), Math.round(best * 57.3)];
           } else if (at !== 'start') seek(() => race.t >= at);
           S.state.speed = speed; S.state.autoSlowed = true;
-          if (at !== 'start') for (let i = 0; i < 45; i++) { S.filmStep(1 / 60); await nap(); }
+          if (at !== 'start') for (let i = 0; i < 45; i++) { S.filmStep(step); await nap(); }
           if (swap) {
             const old = await import('/js/render/chaseGL.js?swap'), now = await import('/js/render/chaseGL.js'), C = ['RecCtx', 'GroundGL'], out = []; let corners = 0, differ = 0, unsteady = 0;
             const of = (M) => C.map((k) => Object.getOwnPropertyDescriptors(M[k].prototype)), D = [of(old), of(now)], put = (d) => { globalThis.__here = d === D[1]; C.forEach((k, i) => Object.defineProperties(now[k].prototype, d[i])); };
@@ -213,14 +220,14 @@ function slowest(P, title, n) {
             await nap();
             T.sim = T.draw = T.hud = 0; for (const k of ['draws', 'tris', 'tex', 'texB', 'lut', 'newTex', 'buf', 'blits']) K[k] = 0;
             const g = sc.chase?.glv, ay = g ? g.ay * 4096 + g.ax : 0, heap = performance.memory.usedJSHeapSize, t0 = performance.now();
-            S.filmStep(1 / 60);
+            S.filmStep(step);
             const ms = performance.now() - t0, made = performance.memory.usedJSHeapSize - heap;
             R.push({ pack: race.runners.reduce((t, r) => t + r.s, 0), ms, made, ...T, bakes: sc.pp.n, bt: sc.pp.bt, late: sc.pp.n - (sc.pp.hits - hits), draws: K.draws, tris: K.tris, tex: K.tex, texB: K.texB, lut: K.lut, newTex: K.newTex, buf: K.buf, blits: K.blits, reset: g && g.ay * 4096 + g.ax < ay ? 1 : 0, s: Math.round(f().s), t: +race.t.toFixed(1) });
             hits = sc.pp.hits;
           }
           for (const m of Object.keys(w)) S[m] = w[m];
           return { R, behind, bend: at === 'bend' ? globalThis.__bend : null };
-        }, { at: s.at, speed: s.speed, N, swap: 'swap' in A, places: +opt('places', 6), pace: 'swap' in A ? 0 : PACE });
+        }, { at: s.at, speed: s.speed, N, swap: 'swap' in A, places: +opt('places', 6), pace: 'swap' in A ? 0 : PACE, step: stepOf(s.speed) / 1000 });
         if (fr.swap) {
           const M = (v) => v.reduce((t, x) => t + x, 0) / v.length, d = fr.swap.flatMap(([a, b]) => a.map((x, i) => b[i] - x)), m = M(d), e = Math.sqrt(M(d.map((x) => (x - m) ** 2)) / (d.length - 1));
           console.log(`${course} ${s.k}, a still frame drawn, ms, ${fr.swap.length} places: ${fr.swap.map(([a, b]) => `${M(a).toFixed(2)} > ${M(b).toFixed(2)}`).join(', ')}\n  here less ${opt('swap', '')}: ${m >= 0 ? '+' : ''}${m.toFixed(3)} (error ${e.toFixed(3)}). ${fr.corners} corners sent, ${fr.differ ? `NOT THE SAME at ${fr.differ} places` : 'the same in both to the bit'}${fr.unsteady ? ` (${fr.unsteady} places not counted: the frame didn\'t repeat itself)` : ''}`);
@@ -271,6 +278,7 @@ function slowest(P, title, n) {
   }
   console.log(PACE ? `Pace: a frame every ${PACE} ms${roots.length > 1 ? ', both alike' : ''}; not ready for it: ${roots.map((x, i) => { const [n, of] = behind.get(x) ?? [0, 1]; return `${roots.length > 1 ? `${'AB'[i]} ` : ''}${(100 * n / of).toFixed(1)}%`; }).join(', ')} of frames`
     : `Pace: none, a frame each time the page is asked for one${roots.length > 1 ? ': the one with quicker frames gives its sprite workers less time, so don\'t compare late sprites' : ''}`);
+  console.log(`Step: a frame moves the race on by ${SCEN.map((s) => `${stepOf(s.speed).toFixed(1)} ms x ${s.speed} (${s.k})`).join(', ')}`);
   if (opt('json', '')) fs.writeFileSync(opt('json', ''), JSON.stringify(all));
   console.log(`\n${((Date.now() - T0) / 1000).toFixed(0)} s`);
   await b.close(); srv.close();
