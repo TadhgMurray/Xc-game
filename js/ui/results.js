@@ -69,14 +69,16 @@ function winHow(margin, hasSecond) {
   if (margin < 1) return 'in a sprint';
   return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
 }
+/** a stretch of the course after "on": the Bridge, the back straight @param {string} s */
+const onThe = (s) => s.replace(/^The /, 'the ').replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`);
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
   const how = winHow(second ? (second.time ?? 0) - (W.time ?? 0) : 0, !!second);
   const leads = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
-  const wn = shortName(W.ath), kp = W.kmPlace, lastKp = kp[kp.length - 1];
+  const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${lastLead.where.replace(/^The /, 'the ')}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${onThe(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -93,7 +95,7 @@ function yourLine(race, P) {
   }
   if (kp.length) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
-    s += `, from ${ordinal(kp[0])} at ${U.first}`;
+    s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
     if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
   }
@@ -159,7 +161,8 @@ function finishHow(r) { if (r.dive) return 'dived'; return r.dipAt != null ? 'di
 /** @param {Runner[]} g */
 function photoCaption([a, b]) {
   const d = (b.time ?? 0) - (a.time ?? 0), by = d < 0.005 ? 'by a thousandth' : `by ${d.toFixed(2)} s`;
-  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${shortName(a.ath)} ${finishHow(a)}; ${shortName(b.ath)} ${finishHow(b)}.`;
+  const how = finishHow(a) === finishHow(b) ? `Both ${finishHow(a)}` : `${shortName(a.ath)} ${finishHow(a)}, ${shortName(b.ath)} ${finishHow(b)}`;
+  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${how}.`;
 }
 
 /** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
@@ -183,7 +186,7 @@ function sheetOf(race, o) {
   if (!race.cuts) try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (/** @type {Runner} */ r) => rr?.by.get(r.ath.id) ?? null;
   const focus = P ?? (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) ?? W;
-  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again };
+  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again, late: /** @type {(() => string)[]} its full results' rows, put in after (lateRows) */ ([]) };
 }
 /** @typedef {ReturnType<typeof sheetOf>} Sheet */
 
@@ -200,14 +203,14 @@ function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
 /** out at a cut (a guillotine race) @param {Race} race @param {Runner} p @param {string} label @param {Again} [again] */
 function outTop(race, p, label, again) {
   const h = outHero(race, p);
-  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Run it again: same field, same weather.</p>` : ''), goHtml('res-go', label, again));
+  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Same field and weather if you run it again.</p>` : ''), goHtml('res-go', label, again));
 }
 /** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
 function againNote(res, p, again) {
   if (!again) return '';
   if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
   const a = res[p.place - 2]?.r, gap = a ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
-  return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
+  return `<p class="again-note">${gap}Same field and weather if you run it again${again.ghost ? ', with your last run alongside' : ''}.</p>`;
 }
 /**
  * Two or more of you in one race on one screen: each of you, best placed first (only the first
@@ -308,8 +311,22 @@ function fullTable(S) {
   const cols = ['Pl', 'Athlete', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r opt"'],
     ...(S.rr ? [/** @type {[string, string]} */ (['Rating', 'class="r" title="The time with course and weather taken out, in World Athletics points"'])] : []),
     [S.race.course.track ? 'Lap avg' : `Pace/${S.pu}`, 'class="r opt"']];
-  // (laid out once it's scrolled to: two hundred rows were most of the frame the results opened in)
-  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, S.res.map((x) => resultRow(S, rivals, x)).join(''), 'res'))}</div>`;
+  // (laid out once it's scrolled to, and its rows put in over the frames after: two hundred of them were most of the frame the results opened in)
+  S.late = S.res.map((x) => () => resultRow(S, rivals, x));
+  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, '', 'res'))}</div>`;
+}
+/** rows of the full results put in a frame */
+const ROWS_A_FRAME = 24;
+/** the full results' rows, some a frame, from the frame after the page is shown @param {Sheet} S @param {Element | null} box */
+export function lateRows({ late = [] }, box) {
+  if (!box) return;
+  let i = 0;
+  const more = () => {
+    if (!box.isConnected) return; // (another page by now)
+    box.insertAdjacentHTML('beforeend', late.slice(i, (i += ROWS_A_FRAME)).map((f) => f()).join(''));
+    if (i < late.length) requestAnimationFrame(more);
+  };
+  requestAnimationFrame(more);
 }
 
 /** @param {Sheet} S */
@@ -340,7 +357,7 @@ function whereHtml({ race, P, myTeam }) {
 export const raceTitle = (race) => race.meetName || race.course.name;
 
 /** @param {NonNullable<NextUp>} up @param {string} back */
-const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it, and you can go straight on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
+const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it to go on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
   `${up.ask ? '<button class="btn go" id="res-ask">Answer a question</button>' : ''}${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`).replace('>', () => `>${up.ask ? `<div class="foot-ask">${up.ask}</div>` : ''}`);
 /** The bar's buttons, and the question's: once it's answered, the way on. @param {NonNullable<NextUp>} up @param {ResultsOpts} o @param {string} back */
 function nextClicks(up, o, back) {
@@ -377,12 +394,43 @@ export function showResults(app, race, o = {}) {
     <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
   const up = o.next?.();
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
+  lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
+}
+
+/**
+ * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
+ * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ */
+export function rehearseResults(race, o) {
+  /** @type {HTMLElement | null} */ let box = null;
+  /** @type {(() => string)[]} */ let q = [];
+  const off = () => { q = []; box?.remove(); box = null; };
+  return (over = false) => {
+    if (over || race.relay) { off(); return; }
+    try {
+      if (!box) {
+        const S = sheetOf(race, { ...o, again: undefined });
+        const table = () => fullTable(S).replace('full-res', '').replace('</tbody>', `${S.late.slice(0, 12).map((f) => f()).join('')}</tbody>`);
+        q = [() => `<div class="band"><div class="band-in"><h2>${esc(raceTitle(race))}</h2>${factsRow([['Course', race.course.name], ['Weather', weatherText(race)]])}</div></div>`,
+          () => hero(S), () => whereHtml(S), () => secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((x) => `<p>${esc(x)}</p>`).join('')}</div>`),
+          () => podium(S), () => peopleTeams(S) + teamTable(S), table];
+        box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
+        box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
+        document.body.append(box); return;
+      }
+      const f = q.shift();
+      if (!f) { off(); return; }
+      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      void box.offsetWidth;
+    } catch (e) { off(); console.warn('results', e); }
+  };
 }
 
 /** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue @param {Again} [again] */

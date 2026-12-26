@@ -131,15 +131,6 @@ function markCell(h) {
 export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Event', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"']],
   rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
 
-/** @param {Career} c */
-function indoorLead(c) {
-  if (c.tier === 'hs') return `An opener, ${c.region === 'Northeast' ? 'Millrose' : 'an invitational'}, league, state, then New Balance Nationals in Boston.`;
-  return c.tier === 'college' ? `Tyson, Valentine, conference, then ${isD1(c) ? 'NCAA Indoors' : 'nationals'} at Fayetteville.` : 'Grand Prix, Millrose, Valentine, then US Indoors.';
-}
-/** @param {Career} c */
-const isD1 = (c) => divOf(K.program(c)) === 'D1';
-/** @type {Record<import('./screenTypes.js').Tier, string>} */
-const OUTDOOR = { hs: 'league, sectional, state and nationals at Hayward', college: 'conference, the First Round and NCAAs at Hayward', pro: 'Mt. SAC, Drake, Pre and US champs' };
 const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' }, outdoor: { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' } };
 
 /** @param {Career} c @param {ReturnType<typeof T.eventOutlook>} outlook @param {number[]} pick @param {boolean} indoor */
@@ -174,7 +165,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
   }
   const render = () => bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
-    title: indoor ? 'The indoor season' : 'The track season', head: `<p class="lead">${indoor ? indoorLead(c) : `Invitationals, relays, then ${c.tier === 'college' && !isD1(c) ? 'conference, the qualifier and nationals at Hayward' : OUTDOOR[c.tier]}.`}</p>`,
+    title: indoor ? 'The indoor season' : 'The track season',
     style: 'display:grid;gap:18px', screen: 'career-track',
     body: `${pickerBody(c, outlook, pick, indoor)}<div class="btn-row"><button class="btn go" data-ok="1" ${BIG}>Start</button></div>`,
   });
