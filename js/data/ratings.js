@@ -1,10 +1,9 @@
 // Made by scripts/ratings.mjs: a course and a distance, the course's own number, then seconds per 5K against a flat track (15:00
 // runner): all told, hills, mud, obstacles, bends, surface. Read by js/sim/courseRated.js.
 export const RATED = `
-vcp 4023 1pihd8p 40 18 15 0 -2 9
-vcp 6000 1pihd8p 33 10 15 0 1 7
-vcp 8000 1pihd8p 33 9 15 0 0 9
-vcp 10000 1pihd8p 38 15 15 0 1 8
+vcp 4023 4o3a1fzniock 37 19 15 0 -3 6
+vcp 6000 4o3a1fbj8hmi 10 4 12 0 -8 2
+vcp 8000 4o3a1f1b1rw32 15 7 13 0 -6 1
 mtsac 4828 oe2be0 23 32 0 0 -6 -2
 mtsac 6000 oe2be0 16 24 0 0 -6 -2
 mtsac 8000 oe2be0 21 30 0 0 -6 -3
@@ -545,4 +544,7 @@ hpa 5000 19fo8q 92 41 14 0 -4 41
 liu 5000 b2v12oemdrl 7 2 8 0 -4 0
 liu 6000 b2v121rdce2f 6 1 8 0 -4 1
 liu 8000 b2v121b47vuv 6 2 8 0 -4 0
+bucknell 5000 k1bufv7jqiwg 18 10 8 0 -6 5
+bucknell 6000 k1bufv1nlvlph 18 11 8 0 -5 5
+bucknell 8000 k1bufv1vzwwzl 19 11 8 0 -5 5
 `;

@@ -305,6 +305,8 @@ await import('./asks.test.js');
 await import('./questions.test.js');
 await import('./slowRunner.test.js');
 await import('./lifeWords.test.js');
+await import('./varsity.test.js');
+await import('./early.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');
@@ -314,6 +316,7 @@ await import('./stillToDo.test.js');
 await import('./yearWork.test.js');
 await import('./fieldWide.test.js');
 await import('./careerWords.test.js');
+await import('./kick.test.js');
 await import('./signing.test.js');
 await import('./retire.test.js');
 // the courses folded by region (ui/courseFold.js)
