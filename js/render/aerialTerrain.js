@@ -368,7 +368,7 @@ function cell(v, ctx, T, i, j, d, fog, k) {
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
       const u = (a + 0.5) / n, w = (b + 0.5) / n, m = [0, 1, 2].map((e) => (CR[c00 + e] * (1 - u) + CR[c10 + e] * u) * (1 - w)
           + (CR[c01 + e] * (1 - u) + CR[c11 + e] * u) * w);
-      const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([s, t]) => {
+      const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(/** @returns {[number, number, number]} */ ([s, t]) => {
         const x = xa + (s / n) * C, y = ya + (t / n) * C; return [x, y, terrainZ(T, x, y)];
       });
       // a piece the lens stands in: clipped at the lens it filled the view (the course is drawn over there)
@@ -383,7 +383,7 @@ function cell(v, ctx, T, i, j, d, fog, k) {
       for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) {
         const u = (a + 0.5) / 2, w = (b + 0.5) / 2, m = [0, 1, 2].map((e) => (c4[0][e] * (1 - u) + c4[1][e] * u) * (1 - w)
             + (c4[2][e] * (1 - u) + c4[3][e] * u) * w);
-        const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(([p, q]) => {
+        const pts = [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]].map(/** @returns {[number, number, number]} */ ([p, q]) => {
           const x = xa + (p / 2) * kC, y = ya + (q / 2) * kC; return [x, y, terrainZ(T, x, y)];
         });
         v.poly(ctx, pts, fog(rgbToHex(m[0], m[1], m[2]), d), true);

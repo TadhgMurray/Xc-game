@@ -11,6 +11,7 @@ import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
 import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
+import { drawable } from '../render/viewPack.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
 import { factsRow } from './facts.js';
@@ -377,8 +378,8 @@ function moreRows(S, first) {
 export function whereHtml({ race, P, myTeam }) {
   if (race.relay) return ''; // (one Runner runs every leg: its tally would mix four runners' races)
   if (P?.isPlayer && (race.humans.length === 1 || race.online)) {
-    const L = breakdown(race, P);
-    return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>` : '';
+    const L = breakdown(race, P), noKeys = globalThis.matchMedia?.('(pointer: coarse)').matches; // (a phone has a button for it)
+    return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(noKeys ? x.t.replace(' (F)', '') : x.t)}</p>`).join('')}</div>` : '';
   }
   const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
   const sh = race.onCourse?.teamId === myTeam ? shoutLines(race) : []; // on the course (sim/coachSpot.js)
@@ -485,7 +486,7 @@ export function continueButtons(app, race, onContinue, again) {
   const again2 = $opt('#res-go2');
   if (again2) again2.onclick = go;
   if (!again) return;
-  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 })); // (its course begun on for the next go)
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
