@@ -111,3 +111,13 @@ export const START_TIMES = [
   ], from: 'https://worldathletics.org/competitions/diamond-league/news/how-to-watch-athletics-2024-diamond-league-zurich',
     note: 'start of the main program; it lasts two hours' },
 ];
+// Where no real time was found: JUDGMENT, NOT SOURCED. The first and the last start of each kind of meet; a meet's own time lies
+// between them, picked by the meet and the seed, so it is always the same one.
+/** @type {Record<string, {days:string, from:string, to:string}>} */
+export const USUAL_TIMES = {
+  hsXc: { days: 'Saturday', from: '08:00', to: '09:00' },
+  collegeXc: { days: 'Friday or Saturday', from: '09:30', to: '11:00' },
+  champXc: { days: 'Saturday', from: '10:00', to: '12:00' },
+  smallTrack: { days: 'any', from: '16:00', to: '18:00' },
+  nightTrack: { days: 'Friday', from: '19:00', to: '21:30' }, // college twilight meets and Friday track meets
+};
