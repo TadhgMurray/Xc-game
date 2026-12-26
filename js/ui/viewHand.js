@@ -17,6 +17,8 @@ const ON = /[?&]viewworker=1\b/.test(Q) && typeof Worker !== 'undefined' && type
 const KEPT = ['harrier.gfx', 'harrier.front', 'harrier.camHeight'];
 /** the most a picture moves on by (s), however long the last one took */
 const MOST = 0.25;
+/** a trial, ?viewhold=1: the most of the race one picture may move on by (s of its own time), as on the page (raceScreen.js paced) */
+const HOLD = /[?&]viewhold=1\b/.test(Q) ? 0.05 : Infinity;
 
 /** @param {Scene} scene @param {boolean} alone one person's own race, on a screen of their own @returns {ViewHand | null} */
 export function viewHand(scene, alone) {
@@ -86,6 +88,8 @@ export class ViewHand {
     if (!this.busy) this.send();
     return true;
   }
+  /** how much further the race may go before the next picture is sent (s): one that takes long is followed by no greater step than the page's */
+  room() { return this.on && this.warm ? Math.max(0, HOLD - this.owed) : Infinity; }
   /** @param {boolean} on */
   show(on) { this.shown = on; this.cv.style.display = on ? '' : 'none'; }
   send() {

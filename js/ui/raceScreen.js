@@ -919,7 +919,7 @@ export class RaceView {
     try {
       this.logStart(now);
       if (mp?.advance) mp.advance(dt);
-      else if (!state.paused && !race.done && state.warm) this.advance((seen = paced(state, dt))); // (held at the gun until the view is ready)
+      else if (!state.paused && !race.done && state.warm) { seen = paced(state, dt, this.hand?.room()); if (seen > 0) this.advance(seen); } // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
       this.speedLog.mark(this.speedLog.sim);
@@ -1072,9 +1072,10 @@ const CATCH = 1.5;
  * cut's new sprites) moved the race on three seconds at once, a jump on screen and more new sprites again the next
  * frame; now it catches up over a few, no more than CATCH as fast as it runs (at three times as fast the field shot
  * forward for a moment after each long frame). @param {{ acc: number }} state @param {number} dt
+ * @param {number} [room] the most the picture being drawn elsewhere leaves it (viewHand.js)
  */
-export function paced(state, dt) {
-  const want = state.acc + dt, take = Math.min(want, SIM_FRAME, dt * CATCH);
+export function paced(state, dt, room = SIM_FRAME) {
+  const want = state.acc + dt, take = Math.min(want, SIM_FRAME, dt * CATCH, room);
   state.acc = Math.min(want - take, SIM_OWED);
   return take;
 }

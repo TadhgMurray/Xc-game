@@ -2,7 +2,7 @@
 // perf.cjs can't see. The gun at 1x, then the speed put up five seconds in, as people play it. No GPU here: its calls are not made once
 // the race is warm, so this is the processor's side only.
 //
-//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker] [--size 1366x768] [--json file]
+//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker,worker&viewhold=1] [--size 1366x768] [--json file]
 //
 // --cpu slows the page alone (Chrome slows no worker), so the worker's drawing is slowed here: its clock runs as many times faster while it
 // draws, so what is held to so many milliseconds a picture (sprites) stops when it would on such a machine, and it is then held as long.
@@ -28,7 +28,7 @@ function timed(t) {
     (globalThis.__log ??= []).push([performance.timeOrigin + now(), race.t]);
   }`);
 }
-/** @param {string} course @param {'page' | 'worker'} way @param {number} seed */
+/** @param {string} course @param {string} way page or worker, and what else is asked for in the address @param {number} seed */
 async function race(course, way, seed) {
   const S = await serve(root), b = await chromium.launch();
   try {
@@ -38,7 +38,7 @@ async function race(course, way, seed) {
     await p.route('**/viewWorker.js*', async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: timed(await x.text()) }); });
     await p.addInitScript(patch, 1);
     await p.addInitScript(([c, d]) => { localStorage.setItem('harrier.viewPick', '"chase"'); localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: d, field: 'champ' })); }, [course, div]);
-    await p.goto(`${S.url}?film&worker${way === 'worker' ? '&viewworker=1' : ''}`);
+    await p.goto(`${S.url}?film&worker${way.replace('page', '').replace('worker', '&viewworker=1')}`);
     await p.click('#menu [data-go=quick]'); await p.waitForSelector('#q-go');
     await p.evaluate((s) => { globalThis.__reseed(s); document.querySelector('#q-go').click(); }, seed);
     await p.waitForSelector('[data-o=go]', { timeout: 60000 }); await p.waitForTimeout(500); await p.click('[data-o=go]');
@@ -50,7 +50,7 @@ async function race(course, way, seed) {
       await s.hand?.settled();
     });
     const w = p.workers().find((x) => /viewWorker/.test(x.url()));
-    if ((way === 'worker') !== !!w) throw new Error(`the ${way} was to draw it, and doesn't`);
+    if (way.startsWith('worker') !== !!w) throw new Error(`the ${way} was to draw it, and doesn't`);
     if (w) await w.evaluate((k) => { globalThis.__K.stub = true; globalThis.__slow = k; globalThis.__log = []; }, SLOW);
     const runners = await p.evaluate((v) => {
       const s = globalThis.__film.screen, F = (globalThis.__frames = []), tick = s.tick;
@@ -71,7 +71,7 @@ const q = (/** @type {number[]} */ v, /** @type {number} */ f) => v[Math.min(v.l
 /** @param {Awaited<ReturnType<typeof race>>} r */
 function say({ course, way, seed, runners, L, F }) {
   const g = L.slice(1).map((x, i) => [x[0] - L[i][0], x[1]]).sort((a, b) => a[0] - b[0]), v = g.map((x) => x[0]), P = F.slice(1).map((x, i) => x[2] - F[i][2]).sort((a, b) => b - a);
-  console.log(`${course.padEnd(8)} ${way.padEnd(6)} seed ${seed}, ${runners} runners: ${L.length} pictures, apart p50 ${q(v, 0.5)} p95 ${q(v, 0.95)} p99 ${q(v, 0.99)}; over 50: ${v.filter((x) => x > 50).length}, over 100: ${
+  console.log(`${course.padEnd(8)} ${way.padEnd(17)} seed ${seed}, ${runners} runners: ${L.length} pictures, apart p50 ${q(v, 0.5)} p95 ${q(v, 0.95)} p99 ${q(v, 0.99)}; over 50: ${v.filter((x) => x > 50).length}, over 100: ${
     v.filter((x) => x > 100).length}; longest ${g.slice(-3).reverse().map((x) => `${x[0].toFixed(0)} at ${x[1].toFixed(0)} s`).join(', ')}; the page's frames ${P.slice(0, 2).map((x) => x.toFixed(0)).join(', ')}`);
 }
 (async () => {

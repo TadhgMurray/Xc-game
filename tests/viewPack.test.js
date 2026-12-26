@@ -78,3 +78,13 @@ test('the built game has it as a program of its own, found by the page\'s link',
   const at = (/** @type {string} */ f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
   assert.match(at('index.html'), /id="view-worker" href="js\/viewWorker\.js"/); assert.match(at('scripts/build.mjs'), /js\/viewWorker\.js/);
 });
+
+test('a picture drawn late elsewhere holds the race back as a late frame does, and what is owed is made up after', async () => {
+  const { paced } = await import('../js/ui/raceScreen.js'), s = { acc: 0 };
+  let got = 0;
+  for (let i = 0; i < 8; i++) got += paced(s, 1 / 60, Math.max(0, 0.05 - got)); // (a picture eight frames long)
+  assert.ok(Math.abs(got - 0.05) < 1e-9, `${got}`);
+  assert.equal(paced(s, 1 / 60, 0), 0); assert.ok(s.acc > 0.08 && s.acc <= 0.25);
+  let after = 0; for (let i = 0; i < 60; i++) after += paced(s, 1 / 60, Infinity);
+  assert.ok(after > 1.08 && s.acc < 1e-9, `${after}`);
+});
