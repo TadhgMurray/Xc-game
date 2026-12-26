@@ -154,6 +154,13 @@ void main() {
     zClip, c2);
   vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
+/** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
+ * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
+export function photoOwn(q, l) {
+  const step = (/** @type {number} */ u, /** @type {number} */ a, /** @type {number} */ b) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const g = Math.max(q[1], 0.01);
+  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97));
+}
 // Solid terrain/course/roads/buildings pass: NO discard, NO uLace branch, NO gl_FragDepth -> full Early-Z.
 const FS = `#version 300 es
 precision highp float;
@@ -1944,14 +1951,17 @@ export class GroundGL {
       return w;
     };
     const hex = (/** @type {number[]} */ c) => '#' + c.map((u) => Math.round(clamp(u, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
-    /** @param {number} x @param {number} y @param {number} e 0 in the middle, 1 at its edges @param {number} s */
-    const grassAt = (x, y, e, s) => {
+    /** @param {number} x @param {number} y @param {number} e 0 in the middle, 1 at its edges @param {number} s
+     * @param {boolean} bare drawn as the ground it lies on: where the ground's shader keeps to the field's own color (photoOwn: the
+     * photograph dark there, or blue-green), so does this. At Oatlands it was a green lane across a beige field */
+    const grassAt = (x, y, e, s, bare) => {
       const gnd = e ? hex(this.fieldColor(x, y, 0, woodsAt(s))) : lawn, ref = mix(lawn, gnd, e);
       const q = pix?.(x, y, 1.5), rL = lum(rgb(ref));
       if (!q) return ref;
       const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, rL * 0.86, rL * 1.18) / Math.max(l, 0.01);
       const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
-      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 0.15);
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1;
+      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
@@ -1974,7 +1984,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 || bareAt(v, (i + tr.offset) % v.lap) ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : tr.terr[i];
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
@@ -2001,7 +2011,7 @@ export class GroundGL {
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
           if (lawnHere) {
-            const g = grassAt(x, y, 1 - line * 0.5, s);
+            const g = grassAt(x, y, 1 - line * 0.5, s, bare);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
