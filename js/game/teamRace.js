@@ -219,7 +219,7 @@ export function teamSetup(def, inp) {
   const region = tier === 'hs' && !meet.big && meet.key !== 'nationals' ? def.region : null;
   const exclude = [...new Set([team.id, ...include.map((x) => x.team.id), ...(tier === 'pro' ? ['nUSA'] : [])])];
   const nTeams = Math.max(1, (meet.nTeams ?? 0) - nInc);
-  const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, exclude, ...opts });
+  const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, from: meet.from, exclude, ...opts });
   return { pos, meet, teamId: team.id, cfg: {
     course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
