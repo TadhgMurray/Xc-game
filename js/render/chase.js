@@ -30,6 +30,7 @@ import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacIte
 import { GROUND_COL } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
+import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
@@ -993,6 +994,8 @@ export class ChaseView {
     const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
     const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
     if (this.scn) yield* this.scn.tuftSteps();
+    signReady();
+    yield;
     this.span = [cs - 25, sMax];
     const S = this.samples(cs, sMax), { clip } = this.crests(S, H), { wxs, fogD, fog } = this.haze();
     this._S = S;
