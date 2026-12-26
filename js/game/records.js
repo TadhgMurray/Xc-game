@@ -327,6 +327,7 @@ const REAL_ROWS = [
   ['saxton', 'hsG', 4000, 860, "Zara Geddes (St Hilda's)", 'NZ Secondary Schools champion, 2022'],
   ['agrodome', 'hsB', 6000, 1162, 'Daniel Hoy (Westlake Boys)', 'NZ Secondary Schools champion, 2016'],
   ['agrodome', 'hsG', 4000, 883, 'Tessa Webb (Feilding)', 'NZ Secondary Schools champion, 2016'],
+  ['ascot', 'hsB', 6000, 1077, 'Caleb Wagener (Auckland Grammar)', 'NZ Secondary Schools champion, 2024'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
