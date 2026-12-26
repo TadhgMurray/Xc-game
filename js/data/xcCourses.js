@@ -835,7 +835,7 @@ export const XC_COURSES = [
       [680, 1015, 'The Hill Meadow', 'mud', 8], [1015, 1240, 'Up Through the Trees', 'mud', 7], [1240, 1640, 'The Tumulus Field', 'grass', 10],
       [1640, 1765, 'Under Kenwood', 'grass', 9], [1765, 1995, 'Kenwood Meadow', 'mud', 8], [1995, 2410, 'South Wood', 'woods', 6],
       [2410, 2605, 'The Wood\'s Edge', 'woods', 6], [2605, 2975, 'Along the Hedge', 'mud', 7], [2975, 3385, 'Back Across the Field', 'grass', 9],
-      [3385, 3805, 'Round the Tumulus', 'grass', 9], [3805, 4115, 'Down the Heath', 'mud', 7], [4115, 4330, 'Through the Gap', 'mud', 6],
+      [3385, 3805, 'Past the Tumulus', 'grass', 9], [3805, 4115, 'Down the Heath', 'mud', 7], [4115, 4330, 'Through the Gap', 'mud', 6],
       [4330, 4610, 'The Bottoms', 'mud', 7], [4610, 4785, 'Down to the Finish', 'grass', 12], [4785, 5000, 'The Finish Field', 'grass', 16]],
     features: [],
     landmarks: [{ kind: 'london', at: [420, 505], base: 20, zoom: 1.2 }],
