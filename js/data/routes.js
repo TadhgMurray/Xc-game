@@ -75,7 +75,7 @@ export const ROUTES = /** @type {any} */ ({
   bowdoin: { pieces: [],
     races: { 5000: {"run":[[438,5438]],"by":"official Dutchess County Parks course map (2014), traced on the NAIP photo"} } },
   bucknell: { pieces: [],
-    races: { 5000: {"run":[[3659,8261]],"by":"no map found: the last part of the course, from the open field"},
+    races: { 5000: {"run":[[2904,8261]],"by":"no map found: the last part of the course, from the open fairway"},
       6000: {"run":[[79,565],[2692,8261]],"by":"Bucknell University's own course map"},
       8000: {"run":[[69,8261]],"by":"Bucknell University's own course map"} } },
   cabell: { pieces: [],

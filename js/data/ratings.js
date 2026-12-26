@@ -544,7 +544,7 @@ hpa 5000 19fo8q 92 41 14 0 -4 41
 liu 5000 b2v12oemdrl 7 2 8 0 -4 0
 liu 6000 b2v121rdce2f 6 1 8 0 -4 1
 liu 8000 b2v121b47vuv 6 2 8 0 -4 0
-bucknell 5000 1j1dr6v1mwwveq 16 8 8 0 -5 5
+bucknell 5000 1j1dr6v7jqiwg 17 11 8 0 -6 5
 bucknell 6000 1j1dr6v1nlvlph 18 11 8 0 -5 5
 bucknell 8000 1j1dr6v1vzwwzl 19 11 8 0 -5 5
 `;
