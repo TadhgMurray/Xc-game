@@ -90,7 +90,7 @@ function winLine(race, W, second) {
 }
 
 /** @param {Race} race @param {Runner} P */
-function yourLine(race, P) {
+export function yourLine(race, P) {
   const U = unit(race), trk = race.course.track, kp = P.kmPlace;
   if (P.out) return outLine(race, P);
   let s = `You ran ${fmtTime(P.time)} for ${ordinal(P.place)}`;
@@ -102,7 +102,7 @@ function yourLine(race, P) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
     s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
-    if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
+    if (best < P.place - 3 && best < kp[0]) s += `, and were ${ordinal(best)} at one point`;
   }
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
@@ -113,6 +113,11 @@ function yourLine(race, P) {
   }
   return s + '.';
 }
+
+/** several people at one screen: none of them is "you" @param {Race} race */
+const shared = (race) => race.humans.length > 1 && !race.online;
+/** a line about you, by name when the screen is shared @param {Race} race @param {Runner} P @param {string} t */
+const named = (race, P, t) => (shared(race) ? t.replace(/^You\b/, shortName(P.ath)).replace(/([.] )You\b/g, '$1They').replace(/\byou\b/, shortName(P.ath)) : t);
 
 /** @param {Race} race @param {string | null} myTeam @returns {string[]} */
 function teamLines(race, myTeam) {
@@ -144,9 +149,9 @@ export function raceReport(race, myTeam = null) {
   if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast.`);
   const P = yours(race);
   if (P) {
-    out.push(yourLine(race, P));
+    out.push(named(race, P, yourLine(race, P)));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
-    if (race.steeple && P.jumps) out.push(`The jumps cost you ${P.jumps.lost.toFixed(1)} s${theirs}.`);
+    if (race.steeple && P.jumps) out.push(named(race, P, `The jumps cost you ${P.jumps.lost.toFixed(1)} s${theirs}.`));
     for (const h of race.humans) if (h !== P && (h.time != null || h.out)) out.push(h.out ? `${shortName(h.ath)} went out at the ${nth(h.out.cut.k)} cut, ${ordinal(h.place)}.` : `${shortName(h.ath)} ran ${fmtTime(h.time)} for ${ordinal(h.place)}.`);
   }
   return race.cuts ? [...out, ...cutReport(race)] : [...out, ...teamLines(race, myTeam)];
@@ -261,6 +266,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
   let recs = [];
   if (race.cuts) return keepCuts(race); // (its own list, and no other)
   try { recs = record(race, { mode, myTeam }).lines; } catch (e) { console.warn('records', e); }
+  if (P && shared(race)) recs = recs.map((x) => (/^(PR|Your|Best rating (yet|still)|Rating)\b/.test(x.t) ? { ...x, t: `${shortName(P.ath)}: ${x.t.replace(/^Your /, '').replace(/, your first\.$/, ', their first.')}` } : x));
   try { if (noteRace(race, { mode }).length) void import('./profile.js').then((m) => m.autoSync()); } catch (e) { console.warn('profiles', e); }
   if (myRt && P && !race.cfg.raceDay && P.isPlayer && P.ath.id === 'me') {
     const c = shownCareer(); // the career on screen: a shared or team career's, not the one-player save's
@@ -268,6 +274,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
       // the race is usually in the history already (recorded before the sheet shows): not a best to beat
       const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
       const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: b.t.replace(/^Season best (?=\d)/, 'Season best rating ') });
+      recs.unshift(...(self?.firsts?.split('\n') ?? []).map((t) => ({ k: 'good', t }))); // (you made the seven, a minute broken: game/varsity.js)
     }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }
@@ -360,7 +367,7 @@ export function lateRows({ late = [] }, box) {
 }
 
 /** @param {Sheet} S */
-const splitsHtml = ({ P, W, focus }) => `<p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
+const splitsHtml = ({ race, P, W, focus }) => `<p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer && !shared(race) ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
   <div class="splits-fig" id="splits"></div>`;
 /** What's behind a row each: the splits, the race told, and what the course did. @param {Sheet} S @param {string[]} first the course's records with nothing to beat */
 function moreRows(S, first) {

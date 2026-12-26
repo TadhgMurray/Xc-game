@@ -24,8 +24,6 @@
 .pf-list .r { text-align: right; flex: none; }
 .pf-small { font-size: 14px; margin: 10px 0 0; }
 .pf-sign { display: grid; gap: 8px; max-width: 340px; }
-#pf-google { margin-top: 12px; }
-#pf-google:empty { min-height: 44px; }
 .pf-pick { display: grid; gap: 6px; margin: 6px 0 14px; }
 .pf-row { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); padding: 10px 12px; font: inherit; cursor: pointer; min-height: 48px; }
 .pf-row.on { border: 2px solid var(--ink); background: var(--hi2); }
@@ -60,6 +58,7 @@
 /* ---------- leagues ---------- */
 .lg { display: grid; gap: 22px; }
 .lg .grid2 h3 { margin-bottom: 8px; }
+@media (max-width: 400px) { .lg table.res td { overflow-wrap: anywhere; } .lg table.res :is(th, td) { padding-inline: 5px; } .lg table.res td.pl { width: 30px; } } /* (Won and Lost stay in sight beside a long name) */
 .lg-code b { color: var(--ink); font-size: 44px; }
 .lg-code .label, .lg-code small { color: var(--mute); }
 .lg-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 2px solid var(--ink); background: var(--hi2); padding: 10px 12px; }

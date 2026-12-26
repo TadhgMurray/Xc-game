@@ -304,7 +304,7 @@ function letters(c, r, s, entry) {
   const rest = fresh.slice(3).map((p) => p.name);
   if (rest.length) {
     const more = rest.length === 1 ? 'one more program' : `${rest.length} more programs`;
-    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${rest.join(', ')}.` });
+    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${stop(rest.join(', '))}` });
     news.push(`${rest.length === 1 ? 'A letter' : 'Letters'} from ${more}.`);
   }
   return news;
@@ -344,10 +344,11 @@ export function earlyOffers(c) {
 
 /**
  * Signing day (end of senior year): late offers, and walk-on spots for everyone.
- * @param {Career} c
+ * @param {Career} c @param {boolean} [again] a pro who skipped college asks around: new offers (early.js)
  */
-export function signingDay(c) {
+export function signingDay(c, again = false) {
   const r = ensureRecruit(c);
+  if (again) Object.assign(r, { signingDone: false, committed: null, signed: null, offers: {} });
   if (r.signingDone) return [];
   r.signingDone = true;
   const s = recruitScore(c);
@@ -358,7 +359,7 @@ export function signingDay(c) {
   if (r.committed && q && !lookup(r.offers, r.committed)) {
     r.offers[r.committed] = { schol: scholFor(q, schol(s - wantScore(c, q))), s: c.season, year: c.year };
   }
-  rivalCommits(c);
+  if (!again) rivalCommits(c);
   return news;
 }
 

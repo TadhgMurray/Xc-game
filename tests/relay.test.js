@@ -89,3 +89,23 @@ test('relay: the player runs the chosen leg; the others are AI teammates', () =>
   r.simulateToEnd(0.15);
   assert.ok(P.time > 0 && r.legSplits(P)[2] > 0);
 });
+
+test('relay: a leg of 800 m or more is the runner\'s own open race and a second or two, at every level', async () => {
+  const { Race } = await import('../js/sim/race.js'), { RelayRace } = await import('../js/sim/relay.js');
+  const course = courseById('hayward'), copy = (x) => JSON.parse(JSON.stringify(x));
+  const teams = Object.fromEntries(['A', 'B'].map((id) => [id, { id, name: id, short: id, colors: ['#c22', '#fff'] }]));
+  for (const level of [35, 50, 65, 80]) for (const [rel, D] of [['4x800', 800], ['4x1600', 1600]]) {
+    const gain = [];
+    for (let n = 0; n < 3; n++) {
+      const aths = [...Array(8)].map((_, i) => Object.assign(makeAthlete(new RNG(i * 97 + n * 13 + level), { sex: 'M', level }), { id: `a${i}` }));
+      const o = { course, divKey: 'hsB', teams, playerIds: [], raceDay: true, seed: 5 };
+      const open = new Race({ ...o, distance: D, event: D, entrants: aths.map((ath, i) => ({ ath: copy(ath), teamId: i < 4 ? 'A' : 'B' })) });
+      const relay = new RelayRace({ ...o, relay: rel, distance: 4 * D, entrants: ['A', 'B'].map((teamId, k) => { const legs = copy(aths.slice(k * 4, k * 4 + 4)); return { teamId, ath: legs[0], legs }; }) });
+      open.simulateToEnd(0.15); relay.simulateToEnd(0.15);
+      const alone = Object.fromEntries(open.runners.map((r) => [r.ath.id, r.time]));
+      for (const r of relay.runners) relay.legSplits(r).forEach((t, i) => gain.push(alone[r.relay.legs[i].ath.id] - t));
+    }
+    const g = avg(gain);
+    assert.ok(g > 0 && g < 3.5, `level ${level}, ${D} m: a leg is ${g.toFixed(1)} s quicker than the open race`);
+  }
+});

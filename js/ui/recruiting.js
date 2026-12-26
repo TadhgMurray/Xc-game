@@ -101,8 +101,8 @@ export function schoolRow(c, o, open, card) {
     <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.visit ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
 }
 
-/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, open?: string }} [o] `open`: the school whose card is showing */
-export function recruitingBoard(app, c, { signing = false, back, onSign, open } = {}) {
+/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void, open?: string }} [o] `open`: the school whose card is showing. onPro: read the contract of a high schooler good enough for one */
+export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, open } = {}) {
   const r = R.ensureRecruit(c);
   /** @type {Option[]} */
   const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => +(b.pid === r.committed) - +(a.pid === r.committed) || prestigeOf(prog(b.pid), c.sex) - prestigeOf(prog(a.pid), c.sex));
@@ -126,14 +126,15 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, open } 
     crumbs: `${back ? '<button class="btn ghost small" data-x="back">← Back to training</button>' : ''}<span class="tag">${signing ? 'Signing day' : K.classLabel(c)}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: signing ? 'Signing day' : 'Recruiting', head: lead ? `<p class="lead">${esc(lead)}</p>` : '',
     pageCls: 'rgrid', screen: signing ? 'career-signing' : 'career-recruit',
-    body: `<div class="rcol"><section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
+    body: `<div class="rcol">${signing && onPro ? panel('Turn pro', `<p><b>${esc(K.proOffer(c).club.name)} wants you now, without college.</b></p><button class="btn dark" data-x="pro">See the contract</button>`) : ''}<section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
       ${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}</div>
       <div class="rcol">${profileHtml(c)}${panel('Inbox', inboxHtml(c))}</div>`,
   });
-  const again = (/** @type {string | undefined} */ pid = undefined) => recruitingBoard(app, c, { signing, back, onSign, open: pid });
+  const again = (/** @type {string | undefined} */ pid = undefined) => recruitingBoard(app, c, { signing, back, onSign, onPro, open: pid });
   const page = onPage({ click: (b) => {
     const d = b.dataset;
     if (d.x === 'back') return back?.();
+    if (d.x === 'pro') return onPro?.();
     if (d.visit) {
       const rep = R.takeVisit(c, d.visit); K.saveCareer(c);
       if (!rep) return again(d.visit);
@@ -175,7 +176,7 @@ export function offseasonScreen(app, c, { onDone }) {
     ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section><div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`
     : `<div class="choice2">
       <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
-      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= 5 ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
+      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= 5 || c.schol === 'need' || c.schol === 'none' ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
   bandPage(app, {
     crumbs: `<span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,

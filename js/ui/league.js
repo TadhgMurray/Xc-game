@@ -9,6 +9,7 @@ import { fullName } from '../sim/athlete.js';
 import { profilePage } from './profile.js';
 import { activeProfile, loadProfiles } from '../game/profiles.js';
 import { q, val, onPage, or, bandPage, tableHtml } from './pageKit.js';
+import { copyLine } from './copyLine.js';
 import { noTag } from './playerNo.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -16,6 +17,7 @@ import { noTag } from './playerNo.js';
 
 /** @type {Record<string, string>} */
 const LEVEL = { hs: 'High school', college: 'College', pro: 'Pro' };
+const START = '<div class="btn-row"><button class="btn go" data-o="career">Start a career</button></div>';
 let lastSync = 0, lastSig = '';
 /** @type {Promise<boolean> | null} */
 let syncing = null;
@@ -72,11 +74,11 @@ export async function leagueEntry(app, note = '') {
   const s = LG.loadLeagues(), c = loadCareer();
   page(app, 'Leagues', `
     ${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-    <p class="lg-me">${c ? `Your runner in leagues: <b>${esc(fullName(c.ath))}</b>, ${esc(c.team.name)} (your career).` : `Start a career and your runner joins your leagues.${s.list.length ? ' Until then you can still see the table.' : ''}`}</p>
+    <p class="lg-me">${c ? `Your runner in leagues: <b>${esc(fullName(c.ath))}</b>, ${esc(c.team.name)} (your career).` : `Start a career and your runner joins your leagues.${s.list.length ? ' Until then you can still see the table.' : ''}`}</p>${s.list.length && !c ? START : ''}
     ${s.list.length ? `<ul class="pf-list lg-list">${s.list.map((/** @type {League} */ L) => `<li><span><b>${esc(L.name)}</b><small>Code ${esc(L.code)}${L.cache ? `, ${L.cache.members.length} in it` : ''}</small></span><span class="r"><button class="btn small" data-open="${esc(L.code)}">Open</button></span></li>`).join('')}</ul>` : '<p class="muted">You aren\'t in a league yet.</p>'}
     <p class="muted pf-small">Everyone plays their own career, and your runners meet in races.</p>
     <div class="grid2">
-      <div><h3>New league</h3><div class="mp-join-row"><input type="text" id="lg-name" maxlength="40" placeholder="League name" autocomplete="off" aria-label="League name"><button class="btn go" data-o="new">Make it</button></div></div>
+      <div><h3>New league</h3><div class="mp-join-row"><input type="text" id="lg-name" maxlength="40" placeholder="League name" autocomplete="off" aria-label="League name"><button class="btn${s.list.length && !c ? '' : ' go'}" data-o="new">Make it</button></div></div>
       <div><h3>Join a league</h3><div class="mp-join-row"><input type="text" id="lg-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="League code"><button class="btn" data-o="join">Join</button></div></div>
     </div>`);
   syncLeagues().then((ok) => { if (ok && q('.lg-list')) leagueEntry(app, note); });
@@ -131,6 +133,8 @@ function page(app, title, body, back = null) {
 async function go(app, b, back) {
   const o = b.dataset.o, code = b.dataset.code ?? '';
   if (o === 'back') { if (back) return back(); const { multiEntry } = await import('./lobby.js'); return multiEntry(app); }
+  if (o === 'copy') return void copyLine(b, code, 'League code, to copy');
+  if (o === 'career') { await Promise.all([import('./look.js'), import('./leagueLive.js')]).catch(() => {}); return (await import('./career.js')).careerEntry(app); } // (with what the menu loads for it)
   if (o === 'profile') return profilePage(app, { back: () => leagueEntry(app) });
   if (b.dataset.open) return leaguePage(app, b.dataset.open);
   if (o === 'leave') { LG.dropLeague(code); return leagueEntry(app, 'Left the league on this device.'); }
@@ -158,8 +162,9 @@ export async function leaguePage(app, code) {
   /** @param {ReturnType<typeof LG.resultsOf>[number]} r */
   const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : r.by === L.uid ? '' : ', in their race'}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${gapS(r.d)}`}</small></span></li>`;
   page(app, L.name, `
-    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this.</small></div>
+    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><button class="btn small" data-o="copy" data-code="${esc(code)}">Copy</button><small>Friends join with this.</small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
+    ${loadCareer() || C.entries[L.uid] ? '' : `<p>Start a career and your runner joins this league.</p>${START}`}
     <p class="muted pf-small">A win is finishing ahead of a league friend at a meet. If you both run the same meet, each in your own career, the first result counts. A live race counts before both.</p>
     <div class="grid2">
       <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}${noTag(numberOf(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>

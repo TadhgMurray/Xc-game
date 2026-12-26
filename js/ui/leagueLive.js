@@ -8,7 +8,7 @@
 // Topics: the league room ('harrier-L<code>') only uses presence; the race room uses the race
 // topics (lobby, hello, input, snap, bye) and 'field', the field in pieces.
 
-import { esc, hashStr, RNG, clamp, ordinal } from '../util.js';
+import { esc, hashStr, RNG, clamp, ordinal, gapS } from '../util.js';
 import { Race } from '../sim/race.js';
 import { fullName } from '../sim/athlete.js';
 import { courseById, DIVISIONS } from '../data/courses.js';
@@ -122,7 +122,7 @@ setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
     // (told before the race, not after: it is in the table already)
     const meet = meetKey(c) ? K.meetOf(K.current(c)) : null, got = meet ? LG.alreadyIn(c, meet) : [];
     was.hidden = !got.length;
-    was.innerHTML = got.map(({ n, r }) => `League: already decided against <b>${esc(n)}</b>, you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${r.d.toFixed(1)} s`}.`).join('<br>');
+    was.innerHTML = got.map(({ n, r }) => `League: already decided against <b>${esc(n)}</b>, you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${gapS(r.d)}`}.`).join('<br>');
     const f = friendsHere().at(0);
     el.hidden = !f;
     if (f) el.innerHTML = `<span><b>${esc(f.n)}</b> from your league is at this meet right now.</span><button class="btn small go" \

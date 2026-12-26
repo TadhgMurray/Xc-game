@@ -40,7 +40,7 @@ function relayOf(race) {
 
 /** @param {Race} race @returns {string[]} */
 export function relayReport(race) {
-  const { res, R, legs, P, W, mine } = relayOf(race);
+  const { res, R, legs, W } = relayOf(race);
   if (!res.length) return [];
   const second = res[1]?.r;
   const margin = second ? (second.time ?? 0) - (W.time ?? 0) : 0;
@@ -56,15 +56,8 @@ export function relayReport(race) {
   });
   if (fl.length) out.push(`Fastest splits: ${fl.join('; ')}.`);
   const drops = race.runners.filter((r) => slotOf(r).drops);
+  // (your team's own place, time and leg are at the top of the page)
   if (drops.length) out.push(`${drops.map((r) => r.team?.name).join(' and ')} dropped the baton.`);
-  if (!P?.time) return out;
-  const sp = legs(P);
-  let s = `Your team finished ${ordinal(P.place)} of ${res.length} in ${fmtTime(P.time)}.`;
-  if (mine >= 0) {
-    const rank = res.map(({ r }) => legs(r)[mine]).filter((t) => t != null).sort((a, b) => a - b).indexOf(sp[mine] ?? NaN) + 1;
-    s += ` Your leg ${split(sp[mine])}, ${rank === 1 ? 'the' : ordinal(rank)} fastest on that leg.`;
-  }
-  out.push(s);
   return out;
 }
 

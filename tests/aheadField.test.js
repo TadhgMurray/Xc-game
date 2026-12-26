@@ -8,6 +8,7 @@ globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, s
 const { startOf } = await import('../js/sim/startWidth.js');
 const { Track } = await import('../js/sim/track.js');
 const { courseById, raceDistance } = await import('../js/data/courses.js');
+const { routed } = await import('../js/sim/route.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const { buildMpRace, fieldSize } = await import('../js/ui/quickMulti.js');
 const TC = await import('../js/game/teamCareer.js');
@@ -15,7 +16,7 @@ const S = await import('../js/game/mpCareer.js');
 const K = await import('../js/game/career.js');
 
 const same = (race, course, D, n, what) => {
-  assert.equal(race.course, course, `${what}: the course`);
+  assert.ok(race.course === course, `${what}: the course`); // (not equal(): what it says of two courses that differ takes all the memory there is)
   assert.equal(race.track.D, D, `${what}: the distance`);
   assert.deepEqual(new Track(course, D, { startWidth: startOf(n) }).width, race.track.width, `${what}: the start, for ${n} guessed and ${race.runners.length} there`);
 };
@@ -24,7 +25,7 @@ test('two or more on one screen, and an online lobby: the guess is the race', ()
   const who = [{ name: 'A', kit: 'red' }, { name: 'B', kit: 'blue' }, { name: 'C', kit: 'red' }].map((p, i) => ({ pid: 'p' + i, level: 'star', str: 'allround', ...p }));
   for (const [place, div, field] of [['vcp', 'hsB', 'inv'], ['mtsac', 'colW', 'small'], ['lavern', 'proM', 'inv'], ['vcp', 'hsG', 'people']]) {
     const s = { kind: 'xc', place, div, ev: 0, field, weather: 'live', seed: 9 };
-    for (const n of [1, 2, 3]) same(buildMpRace(s, who.slice(0, n)), courseById(place), raceDistance(courseById(place), div), fieldSize(s, who.slice(0, n)), `${place} ${div} ${field}, ${n}`);
+    for (const n of [1, 2, 3]) same(buildMpRace(s, who.slice(0, n)), routed(courseById(place), raceDistance(courseById(place), div)), raceDistance(courseById(place), div), fieldSize(s, who.slice(0, n)), `${place} ${div} ${field}, ${n}`);
   }
 });
 

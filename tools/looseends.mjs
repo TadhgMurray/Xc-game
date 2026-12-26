@@ -21,6 +21,8 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
+  yankton: [[519, -272, 'the edge of a parking lot'], [142, -411, 'the path ends at the west lot'], [121, -323, 'the path between two fields stops'], [478, -76, 'the path between two fields stops'],
+    [408, -111, 'the path between two fields stops']],
   hpa: [[341, -508, 'the edge of a parking lot'], [513, -394, 'the edge of the lot behind the arts center'], [361, -447, 'the yard ends beside the pool'], [601, -224, 'the drive ends at the Energy Lab'],
     [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed']],
   natchitoches: [[530, -434, 'the gravel drive ends behind the track'], [577, -208, 'the edge of a parking lot']],
@@ -30,11 +32,14 @@ export const KNOWN = {
   amend: [[416, -179, 'the edge of a parking lot'], [601, -179, 'the edge of a parking lot'], [210, -371, 'the edge of a parking lot'], [32, -531, 'the edge of a parking lot'],
     [181, -322, "the edge of the pavilion's plaza"], [245, -358, 'the walk meets the wall around the turf field']],
   spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],
-  vcp: [[1178, -1224, 'the parkway: what is missing lies on the course itself']],
+  vcp: [[960, -819, 'the parkway goes on under the footbridge the race runs over'], [946, -822, 'the parkway goes on under the footbridge the race runs over'],
+    [950, -835, 'the parkway goes on under the footbridge the race runs over'], [962, -832, 'the parkway goes on under the footbridge the race runs over']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
   grahamcreek: [[328, -335, 'the track fades into the mown field'], [39, -147, 'an apron onto the field'], [181, -154, 'an apron onto the field'], [377, -147, 'an apron onto the field'], [-8, -174, 'the walk ends at the park building']],
   osage: [[509, -420, 'the service yard ends in the grass']],
   bluesky: [[578, -677, 'the edge of the gravel lot'], [589, -737, 'the edge of the gravel lot'], [532, -791, 'the end of the small lot'], [1155, -1203, 'the drive ends at the pond']],
+  liu: [[70, -412, 'the lane fades into the mown strip behind the courts'], [237, -321, 'the lane fades into the mown strip behind the courts'], [232, -299, 'the lane fades into the mown strip behind the courts'],
+    [242, -291, 'the edge of the clubhouse lot'], [196, -19, 'the edge of the old court'], [223, -212, 'the race leaves the lane, which goes on beside it']],
   youthtowne: [[616, -685, 'the gravel drive ends in the grass'], [550, -560, 'the drive ends at the house'], [306, -260, 'the lane ends in the grass'], [613, -290, 'the gravel path fades into the grass']],
   flagstaff: [[555, -863, 'the walk ends at a hut']],
   osu: [[917, -464, 'a street end between houses, at the fence']],

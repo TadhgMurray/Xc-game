@@ -22,7 +22,7 @@ const run = (c) => { const o = TL.trialNow(c), r = TL.buildTrial(c, o); r.player
 
 test('only near the line, once a season, in the week before the conference meet', () => {
   for (const [spot, yes] of [[3, false], [5, false], [7, true], [8, true], [14, false]]) assert.equal(!!TL.trialNow(make(spot)), yes, `spot ${spot}`);
-  const strong = make(8); strong.ath.a.end += 15; strong.ath.a.hil -= 40;
+  const strong = make(8); strong.ath.a.end += 15; strong.ran = { s: strong.season, by: { [strong.ath.id]: [18, 18, 18] } };
   assert.ok(K.mySpot(strong) > 5 && TL.trialNow(strong) === null, 'no race for someone far better than the chart says');
   const c = make(8), at = (f) => { const x = structuredClone(c); f(x); return TL.trialNow(x); };
   assert.equal(at((x) => { x.wi -= 2; }), null);

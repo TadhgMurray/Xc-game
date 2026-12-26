@@ -51,6 +51,7 @@ export const PAVED = {
   italica: { more: () => import('./paved/italica.js') },
   houghton: { more: () => import('./paved/houghton.js') },
   hartranch: { more: () => import('./paved/hartranch.js') },
+  hyeres: { more: () => import('./paved/hyeres.js') },
   galmier: { more: () => import('./paved/galmier.js') },
   lemans: { more: () => import('./paved/lemans.js') },
   montauban: { more: () => import('./paved/montauban.js') },
@@ -109,10 +110,14 @@ export const PAVED = {
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
   youthtowne: { more: () => import('./paved/youthtowne.js') },
+  yankton: { more: () => import('./paved/yankton.js') },
   natchitoches: { more: () => import('./paved/natchitoches.js') },
   parkhurst: { more: () => import('./paved/parkhurst.js') },
   cabell: { more: () => import('./paved/cabell.js') },
   hpa: { more: () => import('./paved/hpa.js'), oval: { at: [126.6, -461.7], u: [0.5628, -0.8266], str: 101.2, r: 31, w: 10.2, lanes: 8 } },
+  vcp: { more: () => import('./paved/vcp.js') },
+  liu: { more: () => import('./paved/liu.js') },
+  bucknell: { more: () => import('./paved/bucknell.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

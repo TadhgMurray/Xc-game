@@ -54,7 +54,7 @@ export const SESSIONS = {
   fast: S(['3K-pace 400s', '10×400', 1.6, 1.3], '10 × 400 m at 3K pace.', 'speed:0.3 intervals:0.2', { ...KEY, sharp: 0.5 }),
   hills: S(['Hill repeats', 'Hills', 1.6, 1.3], '8 × 300 m uphill.', 'hills:0.5', { ...KEY, sharp: 0.15 }),
   fartlek: S(['Fartlek', 'Fartlek', 1.35, 1.3], '1 min on, 1 min steady, on grass.', 'threshold:0.2 intervals:0.15 terrain:0.1', { ...KEY, sharp: 0.15 }),
-  racepace: S(['Race-pace reps', 'Race pace', 1.6, 1.3], 'Reps at race pace.', 'track:0.5', { ...KEY, sharp: 0.6, track: true }),
+  racepace: S(['Race-pace reps', 'Race pace', 1.6, 1.3], '200 m to 2 km each, by event.', 'track:0.5', { ...KEY, sharp: 0.6, track: true }),
   race: S(['Race', 'Race', 1.8, 1.0], '', 'intervals:0.2 threshold:0.15', { sharp: 0.4 }),
 };
 /** @typedef {keyof typeof SESSIONS} SessionKey */
