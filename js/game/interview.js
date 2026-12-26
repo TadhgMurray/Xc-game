@@ -41,14 +41,14 @@ export const FIRST = {
     ['What goes through your head at a finish like that?', 'Home, and everyone up at this hour to watch.', "That I'd like to do it again.", 'Mostly where the water is.', 'Relief. I was scared of today for a month.'],
   ],
   nation: [
-    ['Best in the country. Did you think you could win it?', 'My coach did, and that was enough for me.', 'Yes. I came here to win.', 'I thought I could find the course. The rest was a bonus.', 'Some mornings. Not this one.'],
-    ['When did you know you had it?', 'Not until the line. This field is too good.', "When I looked back and they weren't there.", 'When someone handed me a banana.', "I didn't. I was hanging on."],
-    ['Has it sunk in yet?', "It's for everyone who ran those miles with me.", "It has. I'd like another one.", "No, but I've sunk. I may need a hand up.", 'Not really. I was so nervous I barely slept.'],
+    ['Best in the country. Did you think you could win it?', 'My coach did, and that was enough for me.', 'Yes. I came here to win.', 'I thought I could find the course. The rest was a bonus.', 'Some mornings I did, but not this one.'],
+    ['When did you know you had it?', 'Not until the line. This field is too good.', "When I looked back and they weren't there.", 'When someone handed me a banana.', "I never did. I was hanging on the whole way."],
+    ['Has it sunk in yet?', "It's for everyone who ran those miles with me.", "It has, and I'd like another one.", "No, but I've sunk. I may need a hand up.", 'Not really. I was so nervous I barely slept.'],
   ],
   state: [
-    ['State champion. How does that sound?', 'It sounds like my whole team.', "Like something I've been saying all year.", "Good. Say it again, slower. Someone's filming.", "Strange. I wasn't sure I'd ever hear it."],
+    ['How does it sound to be called state champion?', 'It sounds like my whole team.', "Like something I've been saying all year.", "Good. Say it again, slower. Someone's filming.", "Strange. I wasn't sure I'd ever hear it."],
     ['Who is this one for?', 'Everyone I run with every morning.', 'For me. I wanted it.', 'My alarm clock. It never missed a day.', 'My coach. I wanted to quit in the summer.'],
-    ['When did you know you had it?', 'When I heard my team yelling. They got me here.', 'At the start line.', 'About now. Is it official?', "I didn't. I thought they were right behind me."],
+    ['When did you know you had it?', 'When I heard my team yelling. They got me here.', 'At the start line.', "About now, if you tell me it's official.", "I didn't. I thought they were right behind me."],
   ],
   record: [
     ['That time is a record here. Did you know you were on it?', 'No. I was only racing the people next to me.', 'I knew at halfway.', "I can't do math when I run.", 'I heard someone yell it, and then it hurt more.'],
@@ -56,30 +56,30 @@ export const FIRST = {
   ],
   pro: [
     ['Your first race as a pro. What was different?', 'Not much. The same people taught me to do this.', "Nothing. I've belonged here for a while.", 'I read my contract twice. It still says I have to run.', 'I was nervous. Someone is paying for this now.'],
-    ['You have a contract now. Did you feel it today?', 'I felt lucky, mostly.', 'I felt fast.', 'Only in my shoes. They finally match.', 'Yes. I thought about it more than the race.'],
+    ['You have a contract now. Did you feel it today?', 'I felt lucky, mostly.', 'I felt fast.', 'Only in my shoes, because they finally match.', 'Yes. I thought about it more than the race.'],
   ],
   rival: [
     ['You had never beaten NAME before. What changed?', "Nothing. HE's still the one everyone looks for.", 'I got better.', 'HE finally had an off day. I sent flowers.', "I stopped running HIS race. It took me long enough."],
     ['NAME always had the better of you. Not today. How?', 'HE made me this good. I mean that.', "That's how it's going to be now.", "I've had so much practice finishing behind HIM.", "I don't know yet. I was sure HE'd come back at me."],
   ],
   lost: [
-    ['A lot of people picked you today. What happened?', 'The people in front of me ran a great race.', "A bad day. It won't be like this next time.", 'I was picked? Someone should have told my legs.', 'I had nothing. I knew it early.'],
-    ['You were the favorite, and you came in X. How do you feel?', 'Happy for them. They earned it.', "Angry. I'll be back.", 'Like the favorite at finding a chair.', 'Bad. I let the pressure get to me.'],
+    ['A lot of people picked you today. What happened?', 'The people in front of me ran a great race.', "A bad day. It won't be like this next time.", 'I was picked? Someone should have told my legs.', 'I had nothing today, and I knew it early.'],
+    ['You were the favorite, and you came in X. How do you feel?', 'Happy for the people who beat me. They earned it.', "Angry. I'll be back.", 'Like the favorite at finding a chair.', 'Bad. I let the pressure get to me.'],
   ],
 };
 /** What happened in the race. @type {Record<string, Lines[]>} */
 export const FACTS = {
   fell: [['You went down out there. What did you think?', 'That my team was counting on me to get up.', 'That I still had time.', 'That the grass here is very nice up close.', "That it was over. It took me a while to believe it wasn't."]],
   hillGood: [["You went hard up X and passed people. Was that the plan?", 'My coach said to be patient until there, so I was.', "Yes. Nobody climbs like I do.", 'I wanted it to be over sooner.', "Not really. I felt good and hoped it would last."]],
-  hillBad: [['X cost you places. Why?', 'Others ran it better. I can learn from that.', "It won't next time.", 'I took in the view.', 'I went into it too hard. That was my mistake.']],
+  hillBad: [['Why did X cost you places?', 'Others ran it better. I can learn from that.', "It won't next time.", 'I took in the view.', 'I went into it too hard. That was my mistake.']],
   went: [['When NAME made a move you went too. Were you sure?', 'HE pulled me along. I only had to hang on.', "Yes. I wasn't going to let HIM go.", "No, but my legs didn't ask me.", 'No. I thought it was too early for me.']],
-  letGo: [['NAME made a move and you let HIM go. Why?', 'HE was stronger there. Good for HIM.', 'I had my own plan, and I trust it.', 'I waved. HE was in a hurry.', "I couldn't go. I wish I had tried."]],
-  sent: [['You went with X to go. Was that the plan?', 'My team was right there yelling. I just listened.', 'I knew nobody could follow.', 'The plan was later. I counted wrong.', 'No. I was scared of a sprint.']],
-  close: [['X at the line. Did you know who had it?', 'No. It could have gone either way.', 'I knew.', 'I closed my eyes. Who won?', 'No, and I thought I had lost it.']],
+  letGo: [['NAME made a move and you let HIM go. Why?', 'HE was stronger there, and good for HIM.', 'I had my own plan, and I trust it.', 'I waved. HE was in a hurry.', "I couldn't go. I wish I had tried."]],
+  sent: [['You went with X to go. Was that the plan?', 'My team was right there yelling. I just listened.', 'I knew nobody could follow.', 'The plan was to go later, but I counted wrong.', 'No. I was scared of a sprint.']],
+  close: [['X at the line. Did you know who had it?', 'No. It could have gone either way.', 'I knew.', 'I closed my eyes, so you tell me.', 'No, and I thought I had lost it.']],
   closeLost: [['X short at the line. What does that feel like?', 'We pushed each other to that. It was a good race.', "It means I'm close.", 'I should have grown a longer nose.', 'It hurts. I started my kick too late.']],
   late: [['You passed X people in the last part of the race. How?', 'I kept thinking of my team.', 'I had more left than they did.', 'I heard there was food at the finish.', "I'd gone out slower than I wanted. It worked out."]],
-  faded: [['You lost X places late. What went wrong?', 'They finished well. I have to learn from them.', 'I went for it. I would again.', 'I was being polite.', 'I went out too fast. I knew better.']],
-  hot: [['It was X out there. How did you handle it?', "The same as everyone. We all had it.", 'I like it hot.', "I'm about half water now. It's all on my shirt.", 'Badly. I should have had more to drink.']],
+  faded: [['You lost X places late. What went wrong?', 'They finished well. I have to learn from them.', 'I went for it, and I would again.', 'I was being polite.', 'I went out too fast. I knew better.']],
+  hot: [['It was X out there. How did you handle it?', 'The same way everyone else did.', 'I like it hot.', "I'm about half water now. It's all on my shirt.", 'Badly. I should have had more to drink.']],
   cold: [['X at the start. How do you get ready for that?', 'My teammates and I stood very close together.', "I don't mind. It bothers the others more.", "I haven't felt my hands since breakfast.", 'I kept my gloves on, and I still went out stiff.']],
   rain: [['What was it like out there in the rain?', 'The same for all of us. We got through it.', 'My kind of day.', 'I have a lot of the course in my shoes.', 'Slippery. I was careful in every turn.']],
   windy: [['How much did the wind matter?', 'I got to hide behind some very good runners.', 'Not to me.', "I ran one mile and the wind ran the other.", 'A lot. I was alone in it for too long.']],
@@ -87,8 +87,8 @@ export const FACTS = {
 /** When there's little else to ask. @type {Lines[]} */
 export const NEXT = [
   ["What's next?", 'Back to work with my team on Monday.', 'More of this.', 'Pancakes.', "Rest. I've been more tired than I've said."],
-  ['What would you tell someone starting out?', 'Find good people to run with.', "Believe you'll win. Then work.", 'Double knot your shoes.', 'It gets hard. It still does for me.'],
-  ['What did your coach say before the start?', 'To look after each other out there.', 'Nothing. We both knew.', '"Go left at the big tree."', 'To calm down. I needed it.'],
+  ['What would you tell someone starting out?', 'Find good people to run with.', "Believe you'll win, and then do the work.", 'Double knot your shoes.', 'It gets hard. It still does for me.'],
+  ['What did your coach say before the start?', 'To look after each other out there.', 'Nothing, because we both knew.', '"Go left at the big tree."', 'To calm down, and I needed to hear it.'],
 ];
 /** the facts worth most first */
 const ORDER = ['fell', 'close', 'closeLost', 'sent', 'hillGood', 'went', 'faded', 'late', 'hillBad', 'letGo', 'rain', 'hot', 'cold', 'windy'];
