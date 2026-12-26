@@ -453,7 +453,7 @@ export function raceChecksum(race) {
   return (h ^ (h >>> 16)) & 0xffff;
 }
 
-const MAX_LOCK_CHANGES = 1024;
+export const MAX_LOCK_CHANGES = 1024;
 /** @param {{ rid: number, tick: number, cd?: number | null, sp?: number | null, ck?: number, changes?: LockChange[],
  *   from?: number | null, ask?: AskSnap | null }} o */
 export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, changes = [], from = null, ask = null }) {
@@ -536,12 +536,13 @@ export function decodeWireFrame(m, n) {
 }
 
 // --- controls & compact relay packets ---------------------------------------------------
-/** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean, ask?: number }} c ask: a speed asked for (packAsk) */
+/** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean, fill?: boolean, ask?: number }} c ask: a speed asked for (packAsk).
+ * resync: it can't run the race, and is to be told where everyone is. fill: it can, but missed what was done for a while */
 export function encodeInput(rid, c) {
   const b = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
   const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0),
     ...(c.steerAssist === false ? { sm: 1 } : {}), ...(c.ask ? { ak: c.ask } : {}) }; // sm: manual steering (absent, from an older client: the assist)
-  return c.resync ? { ...m, rs: 1 } : m;
+  return c.resync || c.fill ? { ...m, rs: c.resync ? 1 : 2 } : m;
 }
 /** @param {{ to: string, e?: number, ed?: number }} h */
 export function packHello({ to, e, ed }) {
@@ -565,7 +566,7 @@ export function unpackHello(u) {
 /** @param {ReturnType<typeof encodeInput>} m */
 export function packInput(m) {
   const W = new BinWriter(12);
-  W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? 32 : 0) | ('sm' in m && m.sm ? 64 : 0)); W.u8(m.st + 1);
+  W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? (m.rs === 2 ? 128 : 32) : 0) | ('sm' in m && m.sm ? 64 : 0)); W.u8(m.st + 1);
   if ('ak' in m && m.ak) W.u8(m.ak); // (an older host reads no further than the steering)
   return W.finish();
 }
@@ -574,7 +575,7 @@ export function unpackInput(u) {
   if (u.length < 5 || u[0] !== INPUT_MAGIC) return null;
   const R = new BinReader(u); R.u8();
   const rid = R.uv(), e = R.sv(), b = R.u8(), st = R.u8() - 1, ak = R.o < u.length ? R.u8() : 0;
-  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(ak ? { ak } : {}), ...(b & 32 ? { rs: 1 } : {}), ...(b & 64 ? { sm: 1 } : {}) };
+  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(ak ? { ak } : {}), ...(b & 160 ? { rs: b & 32 ? 1 : 2 } : {}), ...(b & 64 ? { sm: 1 } : {}) };
 }
 /** A speed asked for, in a byte: which, and a count of this player's asks, so that one sent twice counts once.
  * @param {number} v @param {number} nth */
@@ -588,7 +589,7 @@ export function decodeInput(m) {
   const b = int(m.b, 0, 31), effort = typeof m.e === 'number' && m.e >= 0 ? num(m.e, 700, 1400, 1000) / 1000 : null;
   return {
     rid: /** @type {number} */ (m.rid), effort, surge: !!(b & 1), follow: !!(b & 2), auto: !!(b & 4),
-    touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1,
+    touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1, fill: m.rs === 2,
     steerAssist: m.sm !== 1, ...(m.ak ? { ask: int(m.ak, 0, 255) } : {}),
   };
 }
