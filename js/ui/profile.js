@@ -128,17 +128,32 @@ export function profilePage(app, o = {}) {
       return onAccount(app, b, p);
     },
   });
-  accountBox(p);
+  void accountBox(app, p);
 }
 
 // --- the account box ------------------------------------------------------------------------------
 const outBtn = '<button class="btn small ghost" data-a="out">Sign out</button>';
-/** @param {Profile} p */
-async function accountBox(p) {
+/** @param {App} app @param {Profile} p */
+async function accountBox(app, p) {
   if (!q('#pf-acct')) return;
   const b = await backend(), me = await whoAmI();
   const box = q('#pf-acct'); if (!box) return;
   box.innerHTML = `<h3>Account</h3>${accountText(p, b.kind, me)}`;
+  if (b.kind !== 'relay' || !b.google) return;
+  box.insertAdjacentHTML('beforeend', '<div id="pf-google"></div>');
+  try { await (await import('./googleBox.js')).googleBox(forGoogle(app, p)); } catch (e) { console.warn('google', e); }
+}
+const pfErr = (/** @type {App} */ app) => (/** @type {string} */ t) => { const x = q('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
+/** @param {(t: string) => void} err @param {unknown} e */
+function failed(err, e) {
+  const x = /** @type {{ status?: number, message?: string }} */ (e);
+  err(x.status === 429 ? 'Too many tries. Wait a minute and try again.' : or(x.message, 'That didn\'t work.'));
+}
+/** @param {App} app @param {Profile} p @returns {import('./googleBox.js').Page} */
+function forGoogle(app, p) {
+  const err = pfErr(app);
+  return { err, fail: (e) => failed(err, e), again: (note = '') => profilePage(app, { note }),
+    signedIn: async () => { const r = await syncProfile(p.id); profilePage(app, { note: r.ok ? 'Signed in and synced.' : r.why }); } };
 }
 /**
  * @param {Profile} p @param {string | null} kind how this copy of the game signs in, if it can
@@ -157,10 +172,10 @@ const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" max
 /** @param {App} app @param {HTMLElement} b @param {Profile} p */
 async function onAccount(app, b, p) {
   const a = b.dataset.a; if (!a) return;
-  /** @param {string} t */
-  const err = (t) => { const x = q('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
+  const err = pfErr(app);
   const busy = (/** @type {boolean} */ on) => { /** @type {HTMLButtonElement} */ (b).disabled = on; };
   try {
+    if (a.startsWith('g-')) { busy(true); await (await import('./googleBox.js')).onGoogle(a, forGoogle(app, p)); return; }
     if (a === 'out') { await signOut(); return profilePage(app); }
     if (a === 'in' || a === 'up') {
       const user = val('#pf-user').trim(), pass = val('#pf-pass');
@@ -173,8 +188,7 @@ async function onAccount(app, b, p) {
     profilePage(app, { note: r.ok ? done : r.why });
   } catch (e) {
     busy(false);
-    const x = /** @type {{ status?: number, message?: string }} */ (e);
-    err(x.status === 429 ? 'Too many tries. Wait a minute and try again.' : or(x.message, 'That didn\'t work.'));
+    failed(err, e);
   }
 }
 
