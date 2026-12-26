@@ -237,6 +237,7 @@ await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./chute.test.js');
 await import('./careerRisk.test.js');
+await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
