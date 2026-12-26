@@ -23,3 +23,7 @@ test('with runners just ahead and no shelter taken, they do', () => {
   const q = r.runners.find((x) => x !== P); P.splits[0] = q.splits[0] + 1.5;
   assert.ok(breakdown(r, P).some((x) => /hardly drafted/.test(x.t)));
 });
+test('a PR by over a minute is said in minutes', async () => {
+  const { gapS } = await import('../js/util.js');
+  assert.equal(gapS(41.52), '41.5 s'); assert.equal(gapS(107.3), '1:47.3'); assert.equal(gapS(59.97), '1:00.0'); assert.equal(gapS(3.456, 2), '3.46 s'); assert.equal(gapS(74.2, 0), '1:14');
+});
