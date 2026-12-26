@@ -92,7 +92,7 @@ export function entriesPanel(d) {
   let rule = 'three a team in an event';
   if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'every qualifier' : `${n} a team in an event, the best suited first`; }
   const rows = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a));
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each (one where the meet allows no double), ${rule}. Tap an event to add or drop it.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
+  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each (one where the meet allows no double), ${rule}.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 export function onEntryClick(d, b) {
@@ -248,7 +248,7 @@ export function rivalsPanel(d) {
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
     return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(RIVAL_KIND[r.kind] ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
-  return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">Ahead or behind on team score in cross country and on distance points at track championships.</p>`);
+  return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
 /** @param {Dynasty} d */
 export function listPanel(d) {
@@ -303,7 +303,7 @@ export function prospectTable(d, list) {
   const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest', ''] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
   const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
-  return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}<p class="muted" style="font-size:14px;margin:0">MPW is miles a week so far. A runner on low miles has more room to improve than one already on big miles.</p>`;
+  return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}`;
 }
 /**
  * A click on the prospects' table. @param {App} app @param {Dynasty} d @param {HTMLElement} b
@@ -326,7 +326,7 @@ export function recruitTab(d) {
   const pros = d.prospects ?? [], live = pros.filter(D.live), com = pros.filter((p) => p.committed);
   const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
   return `<div style="display:grid;gap:14px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, 'point')}</span><span ${tag}>${plural(d.visits ?? 0, 'visit')} left</span><span ${tag}>${com.length} committed, ${plural(D.openNext(d), 'spot')} still open next year</span></div>
-    <p class="muted" style="margin:0;font-size:14px">5 points a week (12 at most). A call is 1 point, once a week; an official visit 3, five a year. Offer, and a keen prospect may commit. Good results lift everyone's interest. Others are recruiting them too: the best go first.</p>
+    <p class="muted" style="margin:0;font-size:14px">5 points a week, 12 at most. A call is 1, once a week. A visit is 3, five a year.</p>
     ${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}</div>`;
 }
 /**
@@ -341,8 +341,8 @@ export function schoolPanel(d, news = false) {
   /** @type {[string, string][]} */
   const rows = [
     ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
-    ['Prestige', `${s.prestige}: the recruits it draws and the respect it gets`],
-    ...(/** @type {[string, string][]} */ (s.acad ? [['Academics', `${gradeLabel(s.acad)} (${s.acad}): draws recruits who care about it`],
+    ['Prestige', `${s.prestige}`],
+    ...(/** @type {[string, string][]} */ (s.acad ? [['Academics', `${gradeLabel(s.acad)} (${s.acad})`],
       ['Campus life', `${gradeLabel(s.life)} (${s.life}): ${s.life >= 70 ? 'lifts' : 'weighs on'} morale`]] : [])),
     ['Facilities', `${facilitiesLabel(s.facilities)}${s.facilities >= 3 ? ' (fewer injuries)' : ''}${fund}`],
     ...(/** @type {[string, string][]} */ (s.climate ? [['Climate', s.climate]] : [])),

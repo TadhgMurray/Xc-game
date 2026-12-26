@@ -10,7 +10,6 @@ export function musicPage(app) {
     screen: 'music',
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>',
     title: 'Music',
-    head: '<p class="lead">Music for the menus and your races. The race sounds (feet, breathing, the crowd) have their own volume, in a race\'s settings.</p>',
     body: music.page(),
   });
   music.refresh();

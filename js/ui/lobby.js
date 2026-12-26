@@ -81,7 +81,6 @@ const deps = (app, me) => ({
 /** @param {Me} me */
 const onlineHtml = (me) => `<div id="lb-me">${meEditor(me)}</div>
   <div class="btn-row mp-ways"><button class="btn go" data-go="quick">Quick join</button><button class="btn" data-go="browse">Find a race</button><button class="btn" data-go="host">Host a race</button></div>
-  <p class="muted mp-small">Quick join puts you in the fullest open race, or starts one others can find.</p>
   <div class="mp-join"><label class="label" for="lb-code">Or join with a code</label><div class="mp-join-row"><input type="text" id="lb-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button class="btn" data-go="join">Join</button></div></div>`;
 
 /** @param {App} app @param {Me} me @param {HTMLElement} b */
@@ -114,16 +113,16 @@ export function multiEntry(app, note = '', opts = {}) {
   const me = myself();
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race friends',
-    head: '<p class="lead">On one screen, or online.</p>', pageCls: 'mp-entry', screen: 'mp-entry',
+    pageCls: 'mp-entry', screen: 'mp-entry',
     body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
       <div class="grid2">
         <div><h3>Online</h3><div id="lb-online"><p class="muted">Checking for a connection…</p></div></div>
-        <div><h3>One screen</h3><p>Two to four of you on one screen. Two can share a keyboard. Three or four need a controller each. On a phone or tablet, two can play with it held sideways, one at each side.</p><div class="btn-row"><button class="btn go" data-go="local">Set up a race</button></div></div>
+        <div><h3>One screen</h3><p>Two to four players. Players 3 and 4 need a controller. On a phone it's two, held sideways.</p><div class="btn-row"><button class="btn go" data-go="local">Set up a race</button></div></div>
       </div>
       <div class="grid2 mp-careers">
-        <div><h3>Shared career</h3><p>A runner each, on this device. You take turns each week and race the meets together.</p><div class="btn-row"><button class="btn go" data-go="shared">${hasShared() ? 'Continue' : 'Start one'}</button></div></div>
-        <div><h3>League</h3><p>Friends join with a code and each plays their own career. Your runners turn up in each other's races, and you can race a meet live when you're both on.</p><div class="btn-row"><button class="btn" data-go="league">Leagues</button></div></div>
-        <div><h3>Team career</h3><p>One team, a runner each, on your own phones. Each of you sets your own week, and the team races its meets together.</p><div class="btn-row"><button class="btn" data-go="team">Team careers</button></div></div>
+        <div><h3>Shared career</h3><p>A runner each, taking turns on this device.</p><div class="btn-row"><button class="btn go" data-go="shared">${hasShared() ? 'Continue' : 'Start one'}</button></div></div>
+        <div><h3>League</h3><p>Everyone has their own career, and your runners meet in races.</p><div class="btn-row"><button class="btn" data-go="league">Leagues</button></div></div>
+        <div><h3>Team career</h3><p>One team, a runner each, on your own phones.</p><div class="btn-row"><button class="btn" data-go="team">Team careers</button></div></div>
       </div>`,
   });
   const page = onPage({ click: (b) => onEntry(app, me, b), key: (e, t) => { if (e.key === 'Enter' && t.id === 'lb-code') q('[data-go=join]', page)?.click(); } });
@@ -417,11 +416,11 @@ function setupHtml(S) {
     <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="chips small" data-s="place" id="lb-found"></div>`}</div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
-    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '<p class="muted mp-small">No computer runners: just the people here.</p>' : ''}</div>
+    <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}${s.field === 'people' ? '' : ''}</div>
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : teamsBlock(s, tier)}
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('weather', [['live', 'Could change'], ['settled', 'Settled']], s.weather === 'settled' ? 'settled' : 'live')}</div>`}
-    <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}<p class="muted mp-small">${S.lobby.pub ? 'Your race is in the list of open races.' : 'Only people with the code or the link can join.'}</p></div>
+    <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}</div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>
   </div>`;
 }

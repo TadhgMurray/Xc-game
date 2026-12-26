@@ -96,7 +96,7 @@ export function profilePage(app, o = {}) {
           ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
           ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
             ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
-          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Race someone else, on one screen or online, and the record goes here.'))}
+          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Nobody yet.'))}
         </div>
         <div style="display:grid;gap:22px;align-content:start">
           ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
@@ -143,7 +143,7 @@ async function accountBox(p) {
  * @param {Awaited<ReturnType<typeof whoAmI>>} me
  */
 function accountText(p, kind, me) {
-  if (!kind) return '<p>Profiles are kept on this device. You can\'t sign in from this copy of the game, so they stay here.</p>';
+  if (!kind) return '<p>Kept on this device. You can\'t sign in from this copy of the game.</p>';
   if (p.account && me?.uid !== p.account.uid) return `<p>Linked to <b>${esc(or(p.account.user, 'another account'))}</b>. Sign in to sync.</p>${kind === 'relay' ? signForm() : ''}`;
   if (!me) return `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
   const out = me.kind === 'relay' ? outBtn : '';
