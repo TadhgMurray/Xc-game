@@ -61,9 +61,13 @@ export function trackPieces(v, o) {
   const F = FIELDS[v.sc.course.id] ?? {}, end = o.str / 2 + o.r, L = ovalAround(o);
   /** the field from a0 to a1 along, curb to curb (and a little under it) @param {number} a0 @param {number} a1 */
   const field = (a0, a1) => {
-    const n = Math.max(1, Math.ceil((a1 - a0) / 3));
+    // (a row every 3 m of the curb, not of the way along: around a bend's end those were 14 m of the curb apart, and between them,
+    // straight across, a strip up to a meter and a half wide of the ground under it all showed inside the curb)
+    const arc = (/** @type {number} */ a) => Math.sign(a) * (Math.min(Math.abs(a), o.str / 2) + o.r * Math.asin(Math.min(1, Math.max(0, Math.abs(a) - o.str / 2) / o.r)));
+    const back = (/** @type {number} */ q) => Math.sign(q) * (Math.min(Math.abs(q), o.str / 2) + o.r * Math.sin(Math.max(0, Math.abs(q) - o.str / 2) / o.r));
+    const q0 = arc(a0), q1 = arc(a1), n = Math.max(1, Math.ceil((q1 - q0) / 3));
     return Array.from({ length: n + 1 }, (_, i) => {
-      const a = a0 + ((a1 - a0) * i) / n, past = Math.max(0, Math.abs(a) - o.str / 2), h = Math.sqrt(Math.max(0, o.r ** 2 - past ** 2)) + 0.3;
+      const a = i === n ? a1 : back(q0 + ((q1 - q0) * i) / n), past = Math.max(0, Math.abs(a) - o.str / 2), h = Math.sqrt(Math.max(0, o.r ** 2 - past ** 2)) + 0.3;
       return row(from(o, a, -h), from(o, a, h), 18);
     });
   };
