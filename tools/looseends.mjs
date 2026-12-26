@@ -25,7 +25,7 @@ export const KNOWN = {
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
-  challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin'], [487, -507, 'the lane becomes a footpath under the trees']],
+  challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin']],
   obetz: [[659, -361, 'the drive ends at the field']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
   harkness: [[217, -200, 'the edge of a parking lot']],
@@ -61,6 +61,7 @@ export const KNOWN = {
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
+  lisbon: [[171, -368, 'the park lane goes on across the field, past the real start']],
   oakville: [[324, -787, 'a road end near the line'], [324, -810, 'a road end near the line'], [324, -828, 'a road end near the line'], [543, -91, 'a road end near the line']],
   stanfordgc: [[421, -495, 'not looked at yet'], [433, -432, 'not looked at yet']],
   devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
