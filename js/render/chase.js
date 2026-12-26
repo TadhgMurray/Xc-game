@@ -471,7 +471,8 @@ export class ChaseView {
     /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
-      const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
+      const t = all[i]; if (this.wetAt(t.x, t.y, 0) && !this.ashore(t)) continue;
+      const gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       // the nearest meter of it within four squares: the squares near a tree's own with any of the course in them are found
       // once for all the trees in it. First how near any of it is, squared; then only the meters about that near are
@@ -539,6 +540,16 @@ export class ChaseView {
       }
       this.scrub = { x0, y0, nx, ny, H };
     }
+  }
+  /** A tree measured over open water stands on the nearest bank, its crown out over it; none within 6 m, or a bush (a bridge or
+   * a pier the scan took for one), and it isn't there. @param {{ x: number, y: number, base: number }} t moved @returns {boolean} */
+  ashore(t) {
+    if (t.base === 0) return false;
+    for (let d = 1.5; d <= 6; d += 1.5) for (let k = 0; k < 8; k++) {
+      const x = t.x + d * Math.cos(k * Math.PI / 4), y = t.y + d * Math.sin(k * Math.PI / 4);
+      if (!this.wetAt(x, y, 0.4)) { t.x = x; t.y = y; return true; }
+    }
+    return false;
   }
   /** how tall the scrub is at a world point (m; 0 where there's none) @param {number} x @param {number} y */
   scrubAt(x, y) {

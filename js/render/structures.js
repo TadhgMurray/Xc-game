@@ -168,12 +168,14 @@ export function* clearRoads(v, roads, land) {
     if (!(r[2] & 2)) return r;
     if (r[0] === 'f' && runsOn(r)) return ['u', 8, 0, ...r.slice(3)]; // (not drawn, but no tuft or tree grows there)
     const room = r[0] === 'f' ? r[1] / 2 + 0.9 : 5, n = r.length, z0 = land(r[3], r[4]), z1 = land(r[n - 2], r[n - 1]);
+    /** how high a footbridge's planks are there: from one end to the other @param {number} x @param {number} y */
+    const deck = (x, y) => { const a = Math.hypot(x - r[3], y - r[4]), b = Math.hypot(x - r[n - 2], y - r[n - 1]); return z0 + ((z1 - z0) * a) / (a + b || 1); };
     for (let k = 3; k + 3 < n; k += 2) {
       const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 4) || 1;
       for (let i = 0; i <= m; i++) {
         const x = r[k] + ((r[k + 2] - r[k]) * i) / m, y = r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m;
         if (onLink(v, x, y, room)) return laid(r);
-        for (let p = 0; p < v.lap; p += 2) if ((x - v.X[p]) ** 2 + (y - v.Y[p]) ** 2 < F2 && alongside(v, p, x, y, room) > 0 && Math.max(z0, z1) - land(v.X[p], v.Y[p]) < 3) return laid(r);
+        for (let p = 0; p < v.lap; p += 2) if ((x - v.X[p]) ** 2 + (y - v.Y[p]) ** 2 < F2 && alongside(v, p, x, y, room) > 0 && (r[0] === 'f' ? deck(x, y) - land(x, y) : Math.max(z0, z1) - land(v.X[p], v.Y[p])) < 3) return laid(r);
       }
     }
     return r;
@@ -193,8 +195,30 @@ export function* clearRoads(v, roads, land) {
     end(r[2]);
     return L;
   };
-  for (const r of roads) { const path = r[0] === 't' || r[0] === 'b'; if (path) out.push(...cut(r)); else out.push(one(r)); if (r[2] & 2 || path) yield; }
+  for (const r of roads) {
+    const path = r[0] === 't' || r[0] === 'b';
+    if (path) out.push(...cut(r));
+    else { const q = one(r); if (r[0] === 'f' && q[0] === 't') out.push(...stopped(r, q, clear, cut)); else out.push(q); }
+    if (r[2] & 2 || path) yield;
+  }
   return out;
+}
+
+/** a footbridge that comes out onto the course stops at its edge, if most of it is clear; else it is a path on the ground
+ * @param {any[]} r as it is @param {any[]} g laid on the ground @param {(x: number, y: number, m: number) => boolean} clear
+ * @param {(r: any[]) => any[][]} cut @returns {any[][]} */
+function stopped(r, g, clear, cut) {
+  /** @type {number[]} */ const P = [];
+  for (let k = 3; k + 3 < r.length; k += 2) {
+    const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1])) || 1;
+    for (let i = 0; i < m + (k + 5 >= r.length ? 1 : 0); i++) P.push(r[k] + ((r[k + 2] - r[k]) * i) / m, r[k + 1] + ((r[k + 3] - r[k + 1]) * i) / m);
+  }
+  const n = P.length / 2;
+  let a = 0, b = 0;
+  for (let i = 0, from = 0; i <= n; i++) if (i === n || !clear(P[2 * i], P[2 * i + 1], r[1] / 2 + 0.5)) { if (i - from > b - a) { a = from; b = i; } from = i + 1; }
+  if (b - a < 6 || b - a < n * 0.6) return [g];
+  const rest = [P.slice(0, 2 * a + 2), P.slice(2 * b - 2)].filter((p) => p.length >= 4).flatMap((p) => cut([...g.slice(0, 3), ...p]));
+  return [[...r.slice(0, 3), ...P.slice(2 * a, 2 * b)], ...rest];
 }
 
 /** The houses around a course (OpenStreetMap) that stand clear of it: one mapped over it (a finish tent, a stand, a footprint
