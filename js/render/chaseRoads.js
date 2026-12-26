@@ -10,6 +10,8 @@ import { Solids, meshOf } from './solids.js';
 
 const S = 13;
 const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
+/** a horse racing track's dirt (kind d) */
+const DIRT = '#b59c7a';
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
@@ -109,12 +111,35 @@ export function roadGeom(osm, hz) {
       prev = b;
     }
   };
+  /** a horse racing track: too wide and too banked to be level across, so its dirt lies on the land in five strips, with a
+   * white rail either side @param {ReturnType<typeof sample>} q @param {number} hw @param {[number, number, number]} white */
+  const racetrack = (q, hw, white) => {
+    const dirt = rgb(DIRT), n = 5, m = q.x.length;
+    /** @param {number} o */ const at = (o) => q.x.map((x, k) => hz(x + q.nx[k] * o, q.y[k] + q.ny[k] * o));
+    let b = V.length / S;
+    for (let i = 0; i <= n; i++) {
+      const o = -hw + (2 * hw * i) / n, z = at(o);
+      for (let k = 0; k < m; k++, b++) {
+        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
+        if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
+      }
+    }
+    for (const o of [-hw - 0.4, hw + 0.4]) {
+      const z = at(o);
+      for (let k = 0; k < m; k++) {
+        const c = PV.length / S;
+        for (const h of [0.9, 1.15]) PV.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k] + h, white[0], white[1], white[2], 0, 0, 0, 0, 0, 0, 1);
+        if (k) PI.push(c - 2, c - 1, c, c - 1, c + 1, c);
+      }
+    }
+  };
   const B = new Solids(), ends = bridgeEnds([...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1) }))], hz);
   let way = 0;
   const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb(ROAD.shoulder);
   for (const r of osm.roads) {
     const [kind, w, flags] = r, xy = r.slice(3), e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, w / 2 + 1.1), q = thin(q0), hw = w / 2;
     if (e) bridge(B, q, hw + 1.1, e, hz);
+    if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
     strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);

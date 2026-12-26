@@ -5,12 +5,13 @@
 import { RNG, hashStr, ordinal, fmtTime } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { courseFor, raceDistance } from '../data/courses.js';
+import { courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
 import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
 import * as K from './career.js';
+import { keepRunner } from './pastRunners.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import * as CR from './careerRelay.js';
@@ -221,7 +222,7 @@ export function teamSetup(def, inp) {
   const nTeams = Math.max(1, (meet.nTeams ?? 0) - nInc);
   const field = makeField(rng, { divKey: div, nTeams, level, region, include, clubs: meet.clubs, from: meet.from, exclude, ...opts });
   return { pos, meet, teamId: team.id, cfg: {
-    course, divKey: div, distance: meet.champDist && sex === 'M' ? 10000 : raceDistance(course, div),
+    course, divKey: div, distance: meetDistance(meet, course, div, sex),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
       meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet)),
@@ -495,7 +496,7 @@ export function seasonBreak(c, def) {
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
   else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${def.name}.`); }
-  else if (st === 'retire') { c.over = true; lines.push('Time to retire.'); }
+  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);
     c.mates = teamMates(def, c.sex, c.season);

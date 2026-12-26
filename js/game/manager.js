@@ -6,7 +6,7 @@ import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
-import { courseById, courseFor, raceDistance } from '../data/courses.js';
+import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule, meetMonth } from './schedule.js';
@@ -35,7 +35,7 @@ import { slotsFor } from './slots.js';
  * @typedef {'hs'|'college'} DTier
  * @typedef {'xc'|'indoor'|'outdoor'} Part
  * @typedef {'easy'|'normal'|'push'} Load
- * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean,
+ * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean, dists?: Partial<Record<string, number>>,
  *   qualify?: { teams?: number } }} DMeet a meet on the program's calendar (cross country or track)
  * @typedef {{ week: number, type: 'train', summer?: boolean } | { week: number, type: 'meet', meet: DMeet }} Sched
  * @typedef {{ time: number, s: number, meet: string, venue?: string }} TrkPR
@@ -313,7 +313,7 @@ function collegeSchedOpts(d) {
   if (!prog) throw new Error(`no program ${d.team.id}`);
   const div = progDiv(prog), { prefer, near } = regionField(d, prog);
   return { teamMode: true, conf: conferenceOf(prog), confTeams: confMembers(prog, d.sex).length,
-    regionTeams: new Set([...prefer, ...near, d.team.id]).size, div, dreg: prog.dreg };
+    regionTeams: new Set([...prefer, ...near, d.team.id]).size, div, dreg: prog.dreg, own: prog.home };
 }
 /** The program's regional field: its NCAA region (Division II and III: the division's region), and the nearby ones.
  * @param {Dynasty} d @param {import('./programs.js').Program} prog */
@@ -679,7 +679,7 @@ export function buildMeet(d, meet) {
 export function meetSetup(d, meet) {
   const rng = new RNG(d.seed + d.season * 1013 + d.wi * 37 + 3);
   const divKey = divOf(d), course = courseFor(meet.course);
-  const dist = meet.champDist && d.sex === 'M' ? 10000 : raceDistance(course, divKey);
+  const dist = meetDistance(meet, course, divKey, d.sex);
   const solo = indivOf(d, meet), ids = solo.length ? solo : d.lineup;
   const seven = ids.map((id) => byId(d, id)).filter((a) => a !== undefined).filter((a) => !a.injury);
   /** @type {Record<string, { freshness: number, dayForm: number, packLeader?: string }>} */

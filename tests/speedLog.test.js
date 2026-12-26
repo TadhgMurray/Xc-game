@@ -116,3 +116,18 @@ test('speed report: a frame whose palette pass was in the 3D picture\'s context 
     assert.ok(log.gpuP[1] > 0);
   } finally { if (!was) delete (/** @type {any} */ (globalThis)).WebGL2RenderingContext; }
 });
+
+test('a freeze is told of however long ago in the race it was, with the picture that changed size in it', () => {
+  const L = new SpeedLog(), v = { pp: null, gq: null, chase: null, W: 1280, H: 720, insetBottom: 139 };
+  let now = 1000;
+  /** @param {number} ms @param {number} clock */
+  const frame = (ms, clock) => { L.start(now, [v]); L.mark(L.sim); L.mark(L.draw); L.note(clock, clock * 5, 32, [v]); L.mark(L.hud); now += ms; };
+  for (let i = 0; i < 5; i++) frame(16, i);
+  v.insetBottom = 190; frame(1163, 100);
+  for (let i = 0; i < LAST + 50; i++) frame(16, 101 + i);
+  frame(149, 900); frame(16, 901);
+  const s = reportText([], L), at = s.indexOf('Frames over 150 ms in the whole race: 1\n');
+  assert.ok(at > 0, s.slice(0, 900));
+  assert.match(s.slice(at).split('\n')[1], /^1163\.0 {2}at 1:40\.0, 500 m, 32x: .*picture 1280x581 became 1280x530/);
+  assert.equal(L.rows().some((k) => L.gap[k] > 1000), false); // (gone from the last ten seconds by now)
+});

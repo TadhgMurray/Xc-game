@@ -11,10 +11,16 @@ export const AWAY = 3000;
 /** a frame this long (ms) has the heap looked at after it; else every sixteenth does (the browser makes an object a look) */
 const LOOK = 24;
 const LONG = 64;
+/** a frame this long (ms) is a freeze: told of however long ago in the race it was, the first MOST of them */
+export const FREEZE = 150;
+const MOST = 40;
 
+/** a freeze, its parts in ms; size and was: the picture's in it and in the frame before (the panel below it can grow)
+ * @typedef {{ at: number, gap: number, sim: number, draw: number, hud: number, clock: number, dist: number, speed: number,
+ *   made: number, madeMs: number, gc: boolean, drop: number, size: string, was: string }} Freeze */
 /** What a frame's numbers are read from: a Scene, as much of it as is used. @typedef {{
  *   pp: { n: number, bt: number, shown: number } | null,
- *   gq: { gl: unknown, lost: boolean } | null, oneWay?: string,
+ *   gq: { gl: unknown, lost: boolean } | null, oneWay?: string, W?: number, H?: number, insetBottom?: number,
  *   chase: { glv?: { gl: WebGL2RenderingContext, copies: number, flushes: number, softGL: boolean, lost: boolean } | null } | null }} Seen */
 
 const f32 = () => new Float32Array(ROWS);
@@ -41,6 +47,9 @@ export class SpeedLog {
     this.loafN = 0; this.loafAt = new Float64Array(LONG); this.loafMs = new Float32Array(LONG);
     /** the ms of a long frame from its styles and layout on */ this.loafStyle = new Float32Array(LONG);
     /** @type {string[]} what ran longest in it */ this.loafWhat = Array(LONG).fill('');
+    /** @type {Freeze[]} the whole race's */ this.freezes = []; this.freezeN = 0;
+    /** @type {{ at: number, ms: number, what: string }[]} the browser's word on them */ this.freezeWhat = [];
+    /** the picture's size, a frame */ this.wide = f32(); this.tall = f32();
     /** @type {PerformanceObserver[]} */ this.obs = [];
     /** @type {{ usedJSHeapSize: number } | null} */
     const m = /** @type {any} */ (globalThis.performance)?.memory ?? null;
@@ -66,6 +75,7 @@ export class SpeedLog {
       this.loafAt[k] = e.startTime; this.loafMs[k] = e.duration;
       this.loafStyle[k] = e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : 0;
       this.loafWhat[k] = s ? `${s.invoker ?? s.invokerType} ${s.sourceFunctionName ?? ''}`.trim().slice(0, 60) + ` ${Math.round(s.duration)} ms` : '';
+      if (e.duration > FREEZE && this.freezeWhat.length < MOST) this.freezeWhat.push({ at: e.startTime, ms: e.duration, what: this.loafWhat[k] });
     });
     // a small thing let go of at once: the browser says when it has been collected, soon after, and then another one
     if (typeof FinalizationRegistry === 'function') {
@@ -93,6 +103,7 @@ export class SpeedLog {
           if (d !== 0) this.heapMoves++;
           this.drop[p] = d > 0 ? d / 1048576 : 0; this.heap = h;
         }
+        if (g > FREEZE) this.froze(p);
         this.n++;
       }
     }
@@ -100,6 +111,13 @@ export class SpeedLog {
     this.open = true; this.at[k] = now;
     this.gc[k] = 0; this.drop[k] = 0; this.gpu3[k] = NaN; this.gpuP[k] = NaN;
     this.t = performance.now();
+  }
+  /** row p was a freeze: kept @param {number} p */
+  froze(p) {
+    if (this.freezeN++ >= MOST) return;
+    const size = (/** @type {number} */ k) => `${this.wide[k]}x${this.tall[k]}`;
+    this.freezes.push({ at: this.at[p], gap: this.gap[p], sim: this.sim[p], draw: this.draw[p], hud: this.hud[p], clock: this.clock[p], dist: this.dist[p], speed: this.speed[p],
+      made: this.made[p], madeMs: this.madeMs[p], gc: !!this.gc[p] || this.drop[p] > 1, drop: this.drop[p], size: size(p), was: this.n ? size((p + ROWS - 1) % ROWS) : size(p) });
   }
   /** the copies and flushes made while no frame was kept (the view warming, a pause) are no frame's
    * @param {readonly Seen[]} scenes */
@@ -121,7 +139,8 @@ export class SpeedLog {
       if (g) { copies += g.copies; flushes += g.flushes; }
     }
     this.clock[k] = clock; this.dist[k] = dist; this.speed[k] = speed;
-    this.way[k] = scenes[0].oneWay ?? '';
+    const s0 = scenes[0]; this.wide[k] = s0.W ?? 0; this.tall[k] = (s0.H ?? 0) - (s0.insetBottom ?? 0);
+    this.way[k] = s0.oneWay ?? '';
     this.made[k] = made; this.madeMs[k] = ms; this.people[k] = people;
     // (counted from the view's making: a view made again starts over)
     this.copies[k] = Math.max(0, copies - this.copy0); this.flushes[k] = Math.max(0, flushes - this.flush0);
