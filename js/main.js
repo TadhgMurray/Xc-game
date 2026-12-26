@@ -219,6 +219,8 @@ window.addEventListener('popstate', () => {
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });
+// The menus by controller, from the first one seen
+window.addEventListener('gamepadconnected', () => { import('./ui/padMenu.js').then((m) => m.startPads()).catch(() => {}); }, { once: true });
 // Escape closes a dialog, as a click outside it does (a listener, not onkeydown: dialogs set their own)
 el('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('#modal').hidden && !el('#modal').dataset.lock) { e.stopPropagation(); app.closeModal(); } });
 el('#mus-fab').addEventListener('click', () => GO.music(app));

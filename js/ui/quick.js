@@ -15,6 +15,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
+import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
@@ -202,7 +203,7 @@ const routeLine = (c, D) => { const t = routeNote(c, D); return t && `<p class="
 /** the one picked, on top of the rest @param {QuickState} st */
 const pickedCard = (st) => {
   const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course);
-  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p>${trk ? '' : routeLine(c, raceDistance(c, st.div))}</div></div>` : '';
+  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p></div></div>` : '';
 };
 
 /** @type {Record<string, Strength>} */
@@ -357,6 +358,7 @@ export function quickRace(app, preset = {}) {
     if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
+  onPad('#q-go', () => { readNames(st, page); st.name = typed() || st.name; render(); });
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
   onPage({ click: (b) => {
     const { nav, course, track, v, fold } = b.dataset, grp = b.closest('[data-k]');
@@ -393,7 +395,7 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }));
+  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players < 2 && !cutsOn(st) }));
 }
 
 /**

@@ -71,7 +71,9 @@ test('a stake, its flag and a length of rope go in as drawing them does, to the 
     const v = Object.assign(Object.create(ChaseView.prototype), { cam: { x: s - r, y: Math.sin(n), z: 2.1 + (n % 5) * 0.4 }, cy_: Math.cos(turn), sy_: Math.sin(turn), cp_: Math.cos(0.12), sp_: Math.sin(0.12),
       F: 610.5, cx: 426.5, cyS: 190.25, gnd: {}, terrain: null, sc: { pp: {}, time: n * 0.13 }, hw: () => 3.2, z: (/** @type {number} */ q) => Math.sin(q / 9), xslope: () => 0.05,
       at: (/** @type {number} */ q) => ({ x: q, y: 0, tx: 1, ty: 0, k: 0 }) });
-    for (const it of [{ k: 'stake', s, side }, { k: 'rope', s, side }]) {
+    // (five points of a sagging rope, from a stake on)
+    const P = Array.from({ length: 5 }, (_, i) => [s + i * 0.5, side * 3.2, Math.sin(s / 9) + 0.86 - 0.05 * Math.sin((Math.PI * i) / 4)]).flat(), A = (/** @type {number} */ i) => ({ G: v.gnd, T: null, A: Float64Array.of(P[6], P[7], P[8] - 0.86, P[i], P[i + 1], P[i + 2] - 0.86, NaN) });
+    for (const it of [{ k: 'stake', s, side, pl: A(0) }, { k: 'rope', s, side, P, o: 0, st: 3, pl: A(0) }]) {
       const A = shapes(), B = shapes(), ctx = new RecCtx(A, /** @type {any} */ ({ canvas: A.cv, globalAlpha: 1 }));
       ctx.base = M; ctx.begin(r); (it.k === 'stake' ? stake : rope)(v, /** @type {any} */ (ctx), /** @type {any} */ (it), fog);
       assert.ok(edgeQuick(B, v, it, r, fog, M), 'it goes straight in');

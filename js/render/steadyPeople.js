@@ -71,13 +71,16 @@ export class SteadyPeople {
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
    * One small draw a rectangle, none over another: a clip to all of them cost a graphics card three whole screens more.
    * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
-   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
-  blit(out, img, { dx, dy, w, h, A, sub, css }) {
+   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o
+   * @param {(r: number[], X: number, Y: number) => HTMLCanvasElement | null} [how] to put a part on
+   * another way: art pixels r (x, y, w, h) at device pixel (X, Y); a picture back: from that, as usual (Scene.blit) */
+  blit(out, img, { dx, dy, w, h, A, sub, css }, how) {
     const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
     if (this.n && (px !== dx || py !== dy)) {
       const W = Math.round(w / A), n = this.cut(W, Math.round(h / A), { px, py, css, A }), R = this.rects, f = img.width / W; // (f: finer people, pixelFine.js)
       for (let i = 0; i < n; i += 4) {
         const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
+        if (how && !how([x, y, cw, ch], px + x * A, py + y * A)) continue;
         out.drawImage(img, x * f, y * f, cw * f, ch * f, px + x * A, py + y * A, cw * A, ch * A);
       }
     }

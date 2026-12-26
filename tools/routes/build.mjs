@@ -1,7 +1,7 @@
 // The real race routes (tools/routes/<course>.json) as the game reads them: js/data/routes.js.   node tools/routes/build.mjs
 //
 // A course's JSON: "pieces" { name: { terrain, width, from, to, map: [[x, y], ...] in the course's map units, elev: [[m along, m], ...] } },
-// ground the traced lap doesn't have; and "races" { meters: { run: [["lap", from, to], ["piece"], ["piece", "back"], ...], source, note } },
+// ground the traced lap doesn't have; and "races" { meters: { run: [["lap", from, to], ["piece"], ["piece", "back"], ...], source, note } } (the note is for whoever reads the file: the game doesn't take it),
 // the stretches a race of that length runs, in order: ["lap", from, to, "back"] is run backwards, and without "back" from more than to goes on past the lap's end.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +25,7 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
     });
     // on past the lap's end written as two: one stretch
     for (let i = run.length - 1; i > 0; i--) { const u = run[i - 1], v = run[i]; if (Array.isArray(u) && Array.isArray(v) && u[1] === c.lap && u[0] < c.lap && v[0] === 0 && v[1] > 0 && v[1] <= c.lap) run.splice(i - 1, 2, [u[0], c.lap + v[1]]); }
-    return `${D}: ${JSON.stringify({ run, by: r.source, ...(r.note ? { note: r.note } : {}) })}`;
+    return `${D}: ${JSON.stringify({ run, by: r.source })}`;
   });
   out.push(`  ${d.id}: { pieces: ${JSON.stringify(P)},\n    races: { ${R.join(',\n      ')} } },`);
 }
@@ -35,7 +35,7 @@ fs.writeFileSync(new URL('../../js/data/routes.js', import.meta.url), `// The gr
 // in the order they're run; by: the map it's from.
 
 /** @typedef {[string, import('../sim/types.js').Terrain, number, number[], [number, number][]]} Piece */
-/** @typedef {{ run: (number | [number, number])[], by: string, note?: string }} RealRace */
+/** @typedef {{ run: (number | [number, number])[], by: string }} RealRace */
 /** @type {Record<string, { pieces: Piece[], races: Record<number, RealRace> }>} */
 export const ROUTES = /** @type {any} */ ({
 ${out.join('\n')}
