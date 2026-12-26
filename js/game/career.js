@@ -3,7 +3,8 @@
 import { RNG, clamp, store } from '../util.js';
 import { makeAthlete, ovr, physiology, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
-import { HS_TEAMS, PRO_CLUBS } from '../data/names.js';
+import { HS_TEAMS } from '../data/names.js';
+import { clubFor, realClubs } from './clubs.js';
 import { BASE_LEVEL, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
 import {
@@ -396,6 +397,7 @@ export function migrateCareer(raw) {
   try {
     migrateFields(c, s);
     migrateBodies(c, s);
+    if (c.tier === 'pro') realClubs(c, c.pro?.lvl ?? proOffer(c).step); // saves from before the clubs were real ones
     R.ensureRecruit(c);
     if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
@@ -912,10 +914,10 @@ export function returnFromPortal(c) {
 /** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
 export function turnPro(c, { team } = {}) {
   const rng = new RNG(c.seed + 9001);
-  const sponsored = proOffer(c).sponsored;
+  const { sponsored, club: drawn } = proOffer(c);
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
-  const drawn = teamFromTuple(PRO_CLUBS[Math.floor(rng.next() * PRO_CLUBS.length)], 'p');
+  rng.next(); // (the club was drawn here once: the runners after it are as they were)
   c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
   c.plan.miles = MILES.pro.def;
@@ -926,7 +928,14 @@ export function turnPro(c, { team } = {}) {
   for (const t of rvNews) note(c, t);
 }
 
-/** @param {Career} c */
+/** Another club, and its runners. @param {Career} c @param {Team} team */
+export function joinClub(c, team) {
+  c.team = team;
+  c.mates = makeMates(new RNG(c.seed + 9001 + c.season * 31), c, 7);
+  note(c, `You joined ${team.name}.`, 'good');
+}
+
+/** What waits after college: a club, and its contract. @param {Career} c */
 export function proOffer(c) {
   const o = ovr(c.ath.a);
   /** @param {string} key the best college place at a national final */
@@ -936,5 +945,9 @@ export function proOffer(c) {
   };
   const best = bestAt('nationals'), trackBest = bestAt('tncaa');
   // an NCAA track final counts too: a top-eight finish is an All-American
-  return { sponsored: o >= 74 || best <= 15 || trackBest <= 8, best, trackBest, o };
+  const sponsored = o >= 74 || best <= 15 || trackBest <= 8;
+  // (the step of its contract: see CONTRACTS in proLife.js)
+  let step = 0;
+  if (sponsored) step = o >= 74 ? 2 : 1;
+  return { sponsored, best, trackBest, o, step, club: clubFor(c, step) };
 }
