@@ -193,7 +193,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, exclude };
+  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
