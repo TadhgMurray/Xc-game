@@ -29,6 +29,7 @@ export const KNOWN = {
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
   grahamcreek: [[328, -335, 'the track fades into the mown field'], [39, -147, 'an apron onto the field'], [181, -154, 'an apron onto the field'], [377, -147, 'an apron onto the field'], [-8, -174, 'the walk ends at the park building']],
   osage: [[509, -420, 'the service yard ends in the grass']],
+  bluesky: [[578, -677, 'the edge of the gravel lot'], [589, -737, 'the edge of the gravel lot'], [532, -791, 'the end of the small lot'], [1155, -1203, 'the drive ends at the pond']],
   flagstaff: [[555, -863, 'the walk ends at a hut']],
   osu: [[917, -464, 'a street end between houses, at the fence']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
