@@ -540,9 +540,11 @@ function meetResult(d, meet, tm, pts) {
   const best = [...raced].sort((x, y) => x.place - y.place).at(0);
   const who = best ? byId(d, best.id) : undefined;
   const top = best ? { name: fullName(who ?? { first: '', last: '' }), place: best.place, ev: best.ev } : null;
+  const relay = tm.races.flatMap((r) => { const place = r.relay != null ? tm.done[r.k]?.place : 0; return r.relay != null && place ? [{ key: r.relay, place }] : []; })
+    .sort((x, y) => x.place - y.place).at(0);
   const entry = { s: d.season, part: d.part, track: true, week: d.sched.at(d.wi)?.week ?? 0, meet: meet.name,
     key: meet.key, course: meet.course, teamPlace: pts?.place ?? null, of: pts?.of ?? 0, score: pts?.score ?? null, top,
-    n: raced.length, prs: raced.filter((x) => x.pr).length };
+    n: raced.length, prs: raced.filter((x) => x.pr).length, ...(relay ? { relay } : {}) };
   return { entry, n: raced.length };
 }
 /**

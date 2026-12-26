@@ -56,7 +56,7 @@ import { shape5k } from './workouts.js';
  * @typedef {{ time: number, name: string, s: number, meet: string }} Rec
  * @typedef {{ s: number, week: number, meet: string, key: string, course: string, teamPlace: number | null, of: number,
  *   score: number | null, top: { name: string, place: number, ev?: number } | null, part?: string, track?: boolean,
- *   n?: number, prs?: number }} Result
+ *   n?: number, prs?: number, relay?: { key: string, place: number } }} Result
  * @typedef {{ w: number, l: number, last?: { s: number, meet: string, won: boolean } }} H2H
  * @typedef {{ s: number, part: Part, id: string | null, name: string, label: string, kind: string,
  *   meet?: string | null, place?: number | null, ev?: number | null, pts?: number, tier?: string }} Honor
