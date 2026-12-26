@@ -793,7 +793,8 @@ export function schoolYear(c) {
     season: { team: nats?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best: mine,
       aa: mine && mine <= ALL_AMERICAN[div] ? 1 : 0, rank: pollRank(c) } });
   if (out.dp || out.df) c.team = { ...programTeam(/** @type {Program} */ (program(c)), c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
-  for (const t of out.lines) note(c, t, out.dp < 0 ? 'bad' : 'good');
+  // the off-season page tells all of it, with why: the diary keeps what changed, in a word (it had the same line over again)
+  for (const t of out.lines) if (!/prestige holds at|^Facilities fund/.test(t)) note(c, t.replace(/( from \d+ to \d+): .*/, '$1.'), out.dp < 0 ? 'bad' : 'good');
   return out.lines;
 }
 /** The division's championship, by name. @param {Career} c */

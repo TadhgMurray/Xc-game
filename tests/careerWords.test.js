@@ -51,3 +51,14 @@ test("making the US team isn't a title, and a finished career's lists speak of t
   c.trophies = [t('National champion'), t('US team, 10,000 m'), t('US team for the World Indoors, 1500 m'), t('Team title, National trials')];
   assert.equal(pastOf(c).titles, 2);
 });
+
+test("the diary keeps what changed at your school, and not the off-season page's lines over again", async () => {
+  const K = await import('../js/game/career.js');
+  const c = K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 4 });
+  K.goToCollege(c, { progId: PROGRAMS.find((p) => p.div === 'D1' && p.prestige > 60 && p.prestige < 80 && p.facilities < 4).id, schol: 'full' });
+  const year = (r) => { c.log = []; c.results[`${c.season}:nationals`] = r; const said = K.schoolYear(c); return [said.join(' '), c.log.map((x) => x.text).join(' ')]; };
+  let [page, diary] = year({ place: 60, teamPlace: 20 });
+  assert.match(page, /prestige holds at/); assert.match(page, /Facilities fund/); assert.doesNotMatch(diary, /holds at|Facilities fund/);
+  [page, diary] = year({ place: 1, teamPlace: 1 });
+  assert.match(page, /prestige rose from \d+ to \d+: the team title/); assert.match(diary, /prestige rose from \d+ to \d+\./); assert.doesNotMatch(diary, /the team title/);
+});
