@@ -149,7 +149,10 @@ export class Quantizer {
   /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
   constructor(pal, laid = []) {
     this.pal = pal;
-    this.laid = laid;
+    /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
+     * @type {RGB[][]} */ this.laid = [];
+    const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
+    for (const q of laid) for (let g = Math.max(0, q[1] - reach); g <= Math.min(255, q[1] + reach); g++) (this.laid[g] ??= []).push(q);
     const n = pal.length;
     this.palR = new Uint8Array(n);
     this.palG = new Uint8Array(n);
@@ -182,9 +185,10 @@ export class Quantizer {
   forget() { this.keepBits.fill(0); this.era = {}; }
   /** the roads' gray this is, or -1 @param {number} r @param {number} g @param {number} b */
   laidGray(r, g, b) {
-    if (Math.abs(r - g) > 24 || Math.abs(b - g) > 40) return -1;
+    const near = this.laid[g];
+    if (!near || Math.abs(r - g) > 24 || Math.abs(b - g) > 40) return -1;
     let best = -1, bd = LAID_NEAR;
-    for (const q of this.laid) {
+    for (const q of near) {
       const dr = r - q[0], dg = g - q[1], db = b - q[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
       if (d < bd) { bd = d; best = (q[0] << 16) | (q[1] << 8) | q[2]; }
     }
