@@ -391,11 +391,18 @@ function offset(p, d) {
 /**
  * The buildings: walls from the land's lowest corner up, a hipped roof with its eaves, a ridge along a long one (a flat roof
  * on a big block), each a closed solid. @param {number[][]} blds @param {(x: number, y: number) => number} hz
- * @param {number} [first] the first one's number (its colors go by it) @returns {import('./solids.js').Structure[]}
+ * @param {number} [first] the first one's number (its colors go by it)
+ * @param {ArrayLike<number> | null} [way] the course's points, x and y in turn (drape.js wayOf): only what is seen from it, so no
+ *   longer closed: no house past where they are drawn, no wall that faces away from all of it
+ * @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels): with way, what is under one from the nearest
+ *   of the course isn't made, its color in the wall's
+ * @returns {import('./solids.js').Structure[]}
  */
-export function bldSolids(blds, hz, first = 0) {
-  const S = new Solids();
+export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
+  const S = new Solids(), H = way && way.length > 5 ? hullOf(way) : null;
   blds.forEach((b, i) => {
+    const off = way && H ? wayOff(b, way) : 0;
+    if (off > BLD_NEAR + 10) return;
     const n = first + i, h = b[0], /** @type {number[][]} */ p = [];
     for (let k = 1; k + 1 < b.length; k += 2) { const q = p[p.length - 1]; if (!q || Math.hypot(b[k] - q[0], b[k + 1] - q[1]) > 0.05) p.push([b[k], b[k + 1]]); }
     if (p.length > 1 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 0.05) p.pop();
@@ -420,17 +427,35 @@ export function bldSolids(blds, hz, first = 0) {
     const wall = WALLS[Math.floor(H1(n, 71) * WALLS.length)], roof = ROOFS[Math.floor(H1(n, 72) * ROOFS.length)], wc = rgb(wall);
     const eave = flat ? null : offset(p, 0.4), at = (/** @type {number[][]} */ q, /** @type {number} */ z) => q.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, z]));
     const top = eave && hipped(p, eave);
-    S.prism(p, zb, zt, wall, tint(roof), top ? 2 : 1);
-    if (top) S.loft([at(eave, zt - 0.08), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof });
+    /** whether what is so high (m) is under a pixel from the course */ const tiny = (/** @type {number} */ v) => off > 0 && v * px < off;
+    const win = wc.map((v, j) => [0.16, 0.2, 0.26][j] + v * 0.12), fl = Math.max(1, Math.round(h / 2.9));
+    /** a wall's color with its windows' in it, by their share of it @param {number} k */
+    const glazed = (k) => {
+      const a = p[k], b = p[(k + 1) % m], d = Math.hypot(b[0] - a[0], b[1] - a[1]), zf = Math.max(zs[k], zs[(k + 1) % m]);
+      if (d < 2.4 || zt - zf <= 2.2) return wc;
+      const u = (Math.min(fl, Math.floor((zt - 0.3 - 2.2 - zf) / 2.9) + 1) * 1.2 * (d - 2 * Math.min(0.6, d * 0.14))) / (d * (zt - (zs[k] + zs[(k + 1) % m]) / 2));
+      return wc.map((v, j) => v + (win[j] - v) * clamp(u, 0, 1));
+    };
+    const see = p.map((q, k) => !H || faces(q, p[(k + 1) % m], H));
+    if (H) {
+      const [lo, hi] = [at(p, zb), at(p, zt)];
+      for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], tiny(1.2) ? glazed(k) : wall, false, false); }
+      if (!top) S.face(hi, tint(roof), false, false);
+    } else S.prism(p, zb, zt, wall, tint(roof), top ? 2 : 1);
+    // (the eaves' edge, 18 cm: left out where it is under a quarter of a pixel)
+    const edge = !tiny(4 * 0.18);
+    if (top) S.loft([...(edge ? [at(eave, zt - 0.08)] : []), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: edge ? 0 : 1 });
     for (let k = 0; k < m; k++) {
+      if (!see[k]) continue;
       const [ax, ay] = p[k], [bx, by] = p[(k + 1) % m], ex = bx - ax, ey = by - ay, d = Math.hypot(ex, ey), nx = ey / d, ny = -ex / d;
       // windows, a row a story, and a dark band at the foot: a house reads as one close up, not a slab
-      const tx = ex / d, ty = ey / d, q = 0.06, fl = Math.max(1, Math.round(h / 2.9)), zf = Math.max(zs[k], zs[(k + 1) % m]);
+      const tx = ex / d, ty = ey / d, q = 0.06, zf = Math.max(zs[k], zs[(k + 1) % m]);
       const quad = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {number[]} */ cc) =>
         S.face([[a0, z0], [a1, z0], [a1, z1], [a0, z1]].map(([a, z]) => /** @type {[number, number, number]} */ ([ax + tx * a + nx * q, ay + ty * a + ny * q, z])), cc);
-      quad(0, d, Math.min(zs[k], zs[(k + 1) % m]) - 0.1, zf + 0.35, wc.map((v) => v * 0.62));
-      if (d < 2.4 || zt - zf <= 2.2) continue;
-      const win = wc.map((v, j) => [0.16, 0.2, 0.26][j] + v * 0.12), pad = Math.min(0.6, d * 0.14);
+      const foot = Math.min(zs[k], zs[(k + 1) % m]) - 0.1;
+      if (!tiny(2 * (zf + 0.35 - foot))) quad(0, d, foot, zf + 0.35, wc.map((v) => v * 0.62));
+      if (d < 2.4 || zt - zf <= 2.2 || tiny(1.2)) continue;
+      const pad = Math.min(0.6, d * 0.14);
       for (let f = 0; f < fl; f++) {
         const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
         if (z1 > zt - 0.3) break;
@@ -439,6 +464,39 @@ export function bldSolids(blds, hz, first = 0) {
     }
   });
   return S.list;
+}
+/** how far from the camera houses are drawn, m (chaseGL.js) */
+export const BLD_NEAR = 550;
+/** how far a footprint is from the course, m, at the least (to its middle, less its size, and half the way between two of
+ * the points looked at) @param {number[]} b @param {ArrayLike<number>} way */
+function wayOff(b, way) {
+  let x = 0, y = 0, d = Infinity, r = 0;
+  const n = (b.length - 1) >> 1;
+  for (let k = 0; k < n; k++) { x += b[2 * k + 1] / n; y += b[2 * k + 2] / n; }
+  for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(b[2 * k + 1] - x, b[2 * k + 2] - y));
+  for (let i = 0; i + 1 < way.length; i += 8) { const u = way[i] - x, w = way[i + 1] - y, q = u * u + w * w; if (q < d) d = q; }
+  return Math.sqrt(d) - r - 16;
+}
+/** the course's outer corners, x and y in turn: what is in front of none of them is in front of no point of it
+ * @param {ArrayLike<number>} way */
+function hullOf(way) {
+  const P = Array.from({ length: way.length >> 1 }, (_, i) => [way[2 * i], way[2 * i + 1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (/** @type {number[][]} */ L) => {
+    /** @type {number[][]} */ const o = [];
+    for (const c of L) {
+      while (o.length > 1) { const a = o[o.length - 2], b = o[o.length - 1]; if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break; o.pop(); }
+      o.push(c);
+    }
+    return o.slice(0, -1);
+  };
+  return [...half(P), ...half(P.reverse())].flat();
+}
+/** whether a wall from a to b (its outside to the right) can be seen from the course: some of it, or of the 40 m around
+ * it that a camera may stand in, is in front @param {number[]} a @param {number[]} b @param {number[]} H hullOf */
+function faces(a, b, H) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], r = -40 * Math.hypot(dx, dy);
+  for (let i = 0; i < H.length; i += 2) if ((H[i] - a[0]) * dy - (H[i + 1] - a[1]) * dx > r) return true;
+  return false;
 }
 /** the highest land inside a footprint, looked at every 4 m (a hump in the middle of a big block came up through its roof)
  * @param {number[][]} p @param {(x: number, y: number) => number} hz */
@@ -470,9 +528,10 @@ function hipped(p, eave) {
   for (const d of [1.8, 1.1, 0.6]) { const q = offset(p, -d); if (q) return { q, k: d / 2.4 }; }
   return null;
 }
-/** the buildings as one mesh @param {{ blds: number[][] }} osm @param {(x: number, y: number) => number} hz
+/** the buildings as one mesh @param {{ blds: number[][] }} osm @param {(x: number, y: number) => number} hz 
+ * @param {ArrayLike<number> | null} [way] @param {number} [px] bldSolids'
  * @returns {{ V: Float32Array, I: Uint32Array }} */
-export const bldGeom = (osm, hz) => meshOf(bldSolids(osm.blds, hz), false);
+export const bldGeom = (osm, hz, way = null, px = Infinity) => meshOf(bldSolids(osm.blds, hz, 0, way, px), false);
 
 /**
  * A lane's line in stretches of equal length: a circle around each (x, y, z, r: four numbers of C), a car's place on it
