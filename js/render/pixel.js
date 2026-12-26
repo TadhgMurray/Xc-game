@@ -148,6 +148,8 @@ export class Quantizer {
     this.rowG = -1; this.rowB = -1; this.rowN = -1;
     this.rowR = new Int32Array(n); this.rowD = new Int32Array(n); this.rowHex = new Int32Array(n);
   }
+  /** whether a color is kept already @param {number} rgb 0xRRGGBB */
+  has(rgb) { return (this.keepBits[rgb >>> 3] & (1 << (rgb & 7))) !== 0; }
   /** @param {number} rgb 0xRRGGBB */
   keep(rgb) {
     const i = rgb >>> 3, bit = 1 << (rgb & 7);
