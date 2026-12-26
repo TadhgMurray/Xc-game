@@ -62,6 +62,8 @@ export function xcDist(D) {
 }
 /** @param {number|string} d */
 export const eventName = (d) => EVENTS[+d]?.name ?? RELAY_NAMES[d]?.[0] ?? `${d} m`;
+/** The same inside a sentence: the mile, the distance medley relay. @param {number|string} d */
+export const eventIn = (d) => eventName(d).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase());
 
 // The stadiums. stands: [p0, p1, depth, height, kind] in lap meters (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two

@@ -8,6 +8,7 @@ import { fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
 import { siteName } from '../game/training.js';
 import * as K from '../game/career.js';
+import { divOf, divName } from '../game/programs.js';
 import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
 import * as CA from '../game/carryOn.js';
@@ -82,7 +83,7 @@ function listRank(x) {
 /** @param {Career} c */
 export function eventsPanel(c) {
   const events = T.seasonEvents(c), ind = T.isIndoorSeason(c), st = T.listStatus(c);
-  const list = st.length ? `<span class="label" style="margin-top:10px">${ind ? 'NCAA Indoor list' : `NCAA First Round list (${esc(T.ncaaRegion(c.team.region))})`}</span><ul class="sched">${st.map((x) => `<li><span class="wk">${esc(eventName(x.ev).replace(' m', ''))}</span><span class="t">${x.sb ? `SB ${markT(x.sb)}` : 'No mark yet'}<small>Standard ${markT(x.std)}</small></span><span class="rs">${listRank(x)}</span></li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">${ind ? 'Top 16 go.' : 'Top 48 go.'}</p>` : '';
+  const list = st.length ? `<span class="label" style="margin-top:10px">${ind ? divName('NCAA Indoor list', divOf(K.program(c))) : `${divName('NCAA First Round', divOf(K.program(c)))} list (${esc(T.ncaaRegion(c.team.region))})`}</span><ul class="sched">${st.map((x) => `<li><span class="wk">${esc(eventName(x.ev).replace(' m', ''))}</span><span class="t">${x.sb ? `SB ${markT(x.sb)}` : 'No mark yet'}<small>Standard ${markT(x.std)}</small></span><span class="rs">${listRank(x)}</span></li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:6px 0 0">${ind ? 'Top 16 go.' : 'Top 48 go.'}</p>` : '';
   return panel('', `<div class="fc-h"><h3>Your events</h3><button class="btn small" data-act="t-events">Change</button></div><p style="margin:0">${events.map((ev, i) => `<b>${esc(eventName(ev))}</b>${i === 0 && events.length > 1 ? ' <span class="muted">(main event)</span>' : ''}`).join(' + ')}</p>${list}`);
 }
 
@@ -133,15 +134,17 @@ export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'E
 /** @param {Career} c */
 function indoorLead(c) {
   if (c.tier === 'hs') return `An opener, ${c.region === 'Northeast' ? 'Millrose' : 'an invitational'}, league, state, then New Balance Nationals in Boston.`;
-  return c.tier === 'college' ? 'Tyson, Valentine, conference, then NCAA Indoors at Fayetteville.' : 'Grand Prix, Millrose, Valentine, then US Indoors.';
+  return c.tier === 'college' ? `Tyson, Valentine, conference, then ${isD1(c) ? 'NCAA Indoors' : 'nationals'} at Fayetteville.` : 'Grand Prix, Millrose, Valentine, then US Indoors.';
 }
+/** @param {Career} c */
+const isD1 = (c) => divOf(K.program(c)) === 'D1';
 /** @type {Record<import('./screenTypes.js').Tier, string>} */
 const OUTDOOR = { hs: 'league, sectional, state and nationals at Hayward', college: 'conference, the First Round and NCAAs at Hayward', pro: 'Mt. SAC, Drake, Pre and US champs' };
 const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' }, outdoor: { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' } };
 
 /** @param {Career} c @param {ReturnType<typeof T.eventOutlook>} outlook @param {number[]} pick @param {boolean} indoor */
 function pickerBody(c, outlook, pick, indoor) {
-  const best = outlook[0].ev, stdName = STD[indoor ? 'indoor' : 'outdoor'][c.tier];
+  const best = outlook[0].ev, stdName = c.tier === 'college' ? divName(STD[indoor ? 'indoor' : 'outdoor'].college, divOf(K.program(c))) : STD[indoor ? 'indoor' : 'outdoor'][c.tier];
   const plans = outlook.map((o) => {
     const i = pick.indexOf(o.ev), note = T.eventNote(c, o.ev, indoor);
     let role = i === 1 ? ', double' : ''; if (i === 0) role = ', main';
@@ -171,7 +174,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
   }
   const render = () => bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
-    title: indoor ? 'The indoor season' : 'The track season', head: `<p class="lead">${indoor ? indoorLead(c) : `Invitationals, relays, then ${OUTDOOR[c.tier]}.`}</p>`,
+    title: indoor ? 'The indoor season' : 'The track season', head: `<p class="lead">${indoor ? indoorLead(c) : `Invitationals, relays, then ${c.tier === 'college' && !isD1(c) ? 'conference, the qualifier and nationals at Hayward' : OUTDOOR[c.tier]}.`}</p>`,
     style: 'display:grid;gap:18px', screen: 'career-track',
     body: `${pickerBody(c, outlook, pick, indoor)}<div class="btn-row"><button class="btn go" data-ok="1" ${BIG}>Start</button></div>`,
   });
@@ -180,7 +183,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
 }
 
 /** @param {string} t */
-function finishK(t) { if (/through to|national team|First Round standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
+function finishK(t) { if (/through to|national team|(First Round|Qualifier) standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 
