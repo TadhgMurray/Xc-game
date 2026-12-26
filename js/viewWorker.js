@@ -16,8 +16,8 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
 /** its last race's scene kept as it was (Scene.rest); not (left before it was all made): the next is made afresh */ let rested = false;
 /** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
-/** from behind, the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
-const inDepth = () => { if (scene.view !== 'chase') return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
+/** from behind, the ground in 3D (but a track's, drawn on the canvas everywhere), or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = () => { if (scene.view !== 'chase' || race.course.track) return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
