@@ -3,13 +3,13 @@
 //
 //   node tools/online.cjs [--speed 8] [--delay 100] [--jitter 40] [--lose 0.02] [--net relay|local] [--tabs 3] [--ev 0] [--place vcp] [--slow 0]
 //                         [--full 1] [--shots dir] [--w 1280 --h 720] [--ask 0]
-//                         [--then leave|hide|late|host|reload|hostreload]
+//                         [--then leave|hide|late|host|alone|hostalone|reload|hostreload]
 //
 // delay: ms one way. lose: over the relay (TCP) a lost piece comes late and holds up those after it; tab to tab it is gone.
 // ev: a track event in meters (with --place hayward). slow: the last tab's thread this many times slower. ask: an open race where the
 // second tab asks for this speed on the way, and the others agree. then, once it is on: the last tab is
 // closed, or put in the background for 6 s, or one more comes in late, or the host's tab is closed,
-// or the last tab's (or the host's) page is loaded again and has its runner back. No GPU here: what is drawn is counted, not made (tools/perf.cjs).
+// or every tab but the last (or but the host's) is closed, or the last tab's (or the host's) page is loaded again and has its runner back. No GPU here: what is drawn is counted, not made (tools/perf.cjs).
 const { chromium } = require('playwright');
 const net = require('net'), path = require('path');
 const { opt, serve, patch } = require('./pagekit.cjs');
@@ -108,6 +108,13 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     const id = (await me())?.pid;
     const host = pages[then === 'reload' ? 0 : 1]; // (the game that runs it now)
     console.log('and at the host their runner is', JSON.stringify(await host.evaluate((id) => { const r = globalThis.__T.race.humans.find((h) => h.pid === id); return r && { auto: r.ctrl.auto, dial: !!r.ctrl.dialSet, effort: +r.ctrl.effort.toFixed(3) }; }, id)));
+  }
+  if (then === 'alone' || then === 'hostalone') {
+    const keep = then === 'alone' ? last : pages[0];
+    for (const p of pages.filter((x) => x !== keep)) { await p.close({ runBeforeUnload: true }); await keep.waitForTimeout(700); }
+    pages.splice(0, tabs, keep); await keep.waitForTimeout(3000);
+    console.log('alone at', await keep.evaluate(() => Math.round(globalThis.__T.race.t)), 's:', JSON.stringify(await keep.evaluate(() => [document.querySelector('.toast')?.textContent, document.querySelector('.overlay')?.innerText, globalThis.__T.race.events.slice(-5).map((e) => e.text)])));
+    if (shots) await keep.screenshot({ path: path.join(shots, `${then}.png`) });
   }
   if (then === 'hide') { await last.evaluate(() => globalThis.__hide(true)); await pages[0].waitForTimeout(6000); await last.evaluate(() => globalThis.__hide(false)); console.log(`back at ${await at()} s`); }
   if (then === 'late') {
