@@ -13,6 +13,7 @@ import { programById, PHILOSOPHY, CULTURE, scholLabel, coachOf, DIVISIONS, prest
 import { UPGRADE } from '../game/schools.js';
 import { inboxHtml } from './recruiting.js';
 import * as TR from './training.js';
+import { fold } from './digest.js';
 import { courseOf, DIVS } from './screenTypes.js';
 import { stars, flashHtml, plural, panel } from './pageKit.js';
 
@@ -132,19 +133,43 @@ export function formChart(c) {
 
 // --- college -------------------------------------------------------------------------------
 /** @typedef {import('../game/careerMeet.js').Squad} Squad */
+/** @param {number[]} l */
+const placesText = (l) => { const p = l.map((x) => ordinal(x)); return p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p.join(''); };
+const WORD = ['', 'one', 'two', 'three'];
+/** What your races did to your place in the coach's order. @param {Career} c */
+function ranText(c) {
+  if (c.trial?.s === c.season && c.trial.seven && c.part !== 'track') return ' The time trial settled it.';
+  const chart = K.depthChart(c), i = chart.findIndex((x) => x.me), me = chart[i];
+  if (!me || me.ran.length < 2) return '';
+  const how = `Your last ${WORD[me.ran.length]} races`, on = `${placesText(me.ran)} on the team`;
+  if (i + 1 === me.rank) return ` ${how} kept you there: ${on}.`;
+  return ` ${how} moved you ${i + 1 < me.rank ? 'up' : 'down'} from #${me.rank}: ${on}.`;
+}
+/** The coach's order: the seven and those near it, their ratings and how they've raced. @param {Career} c */
+function pickTable(c) {
+  const chart = K.depthChart(c), mine = chart.findIndex((x) => x.me);
+  if (!chart.some((x) => x.ran.length > 1)) return '';
+  const show = chart.filter((_x, i) => i < 9 || i === mine);
+  return fold('pick', 'How the coach picks', `<p class="muted">Rating and form count for half, the last ${WORD[K.RACES]} races for half.</p><table class="picks"><thead><tr><th></th><th>Runner</th><th>Rating</th><th>On the team</th></tr></thead><tbody>${show.map((x) => {
+    const i = chart.indexOf(x);
+    return `<tr class="${x.me ? 'me' : ''}${i === 6 ? ' cut' : ''}"><td>${i + 1}</td><td>${esc(x.me ? 'You' : fullName(x.ath))}</td><td>${ovr(x.ath.a)}</td><td>${x.ran.length ? x.ran.map((p) => ordinal(p)).join(', ') : 'Not raced'}</td></tr>`;
+  }).join('')}</tbody></table>`);
+}
 /** @param {Career} c @param {Squad} sq @param {Meet} meet @param {number | null} spot */
 function squadText(c, sq, meet, spot) {
   if (sq.runs) {
     if (sq.unattached) return 'Racing unattached.';
     if (sq.indiv) return 'In as an individual.';
-    return meet.open && spot !== null && spot > 7 ? "It's an open meet, so everyone races." : `In the seven, #${spot}.`;
+    return meet.open && spot !== null && spot > 7 ? `It's an open meet, so everyone races. You're #${spot}.${ranText(c)}` : `You're in, #${spot} of 7.${ranText(c)}`;
   }
   if (sq.why === 'injured') return "You're injured, so you're watching this one.";
   if (sq.why === 'resting') return `You're resting your ${siteName(c.ath, c.ath.body.modeSite)}, so you're watching this one.`;
-  return sq.why === 'redshirt' ? 'Redshirting.' : `You weren't picked. You're #${spot} on the depth chart.`;
+  return sq.why === 'redshirt' ? 'Redshirting.' : `You're out: #${spot}, and seven run.${ranText(c)}`;
 }
 /** @param {Career} c @param {Squad} sq @param {Meet} meet */
-export const selectionLine = (c, sq, meet) => (c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>` : '');
+export const selectionLine = (c, sq, meet) => (c.tier === 'college' ? `<p class="selline ${sq.runs ? '' : 'out'}">${esc(squadText(c, sq, meet, K.mySpot(c)))}</p>${picked(c, sq) ? pickTable(c) : ''}` : '');
+/** Whether the coach's order is what decides it. @param {Career} c @param {Squad} sq */
+function picked(c, sq) { return !sq.indiv && !sq.unattached && (sq.runs || sq.why === 'not-selected') && !(c.trial?.s === c.season && c.trial.seven); }
 
 /** @param {Career} c */
 export function recruitPanel(c) {

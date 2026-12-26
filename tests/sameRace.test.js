@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
 
 // Taken from the engine as it was at 5a1af94. A change meant to alter races alters these: take them again with
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
+// (Those with a player on auto pace taken again when it began to keep a little back.)
 const WAS = {
-  shelby210: 4086300729, mtsac210: 1988907444, vcp154: 1319526265, crystal84: 1735852496, dual: 2796534546, pro: 2783402433,
-  watched: 3092983241, moments: 2940213767, cuts: 3325133816, cutsTrack: 219227609, t800: 2565051218, t1500: 4097602154,
-  mile: 2543327309, steeple: 3804750085, hsSteeple: 1162240806, oval: 2530237046, oval1000: 546677688, t10000: 2002290666,
-  r4x400: 581077562, r4x800: 2620846888, dmr: 2563827664, two: 813356705,
+  shelby210: 1322963887, mtsac210: 1230763020, vcp154: 2337009929, crystal84: 1152278566, dual: 734213800, pro: 67855234,
+  watched: 3092983241, moments: 2673031749, cuts: 3325133816, cutsTrack: 219227609, t800: 2565051218, t1500: 4097602154,
+  mile: 2543327309, steeple: 1690328741, hsSteeple: 1162240806, oval: 559262919, oval1000: 546677688, t10000: 3357775490,
+  r4x400: 581077562, r4x800: 2620846888, dmr: 2563827664, two: 3790234904,
 };
 
 test('every kind of race is the race it was, to the last bit', async () => {
