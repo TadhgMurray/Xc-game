@@ -35,3 +35,17 @@ test('a session\'s target starts with a capital', () => {
 test('nobody is warned about losing a scholarship they don\'t have', () => {
   assert.match(read('ui/recruiting.js'), /spot <= 5 \|\| c\.schol === 'need' \|\| c\.schol === 'none'/);
 });
+
+test('hurt, nobody runs a long run or goes to altitude', async () => {
+  const K = await import('../js/game/career.js'), { RNG } = await import('../js/util.js'), { HS_TEAMS } = await import('../js/data/names.js');
+  const ran = /session went really well|long run turned|training at altitude/, was = Math.random, r = new RNG(4); let hurt = 0, well = 0;
+  Math.random = () => r.next();
+  for (let s = 1; s <= 400; s++) {
+    const c = K.newCareer({ first: 'Ben', last: 'Ruiz', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[2], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: s });
+    if (s % 2) c.ath.injury = 4;
+    const said = K.advanceWeek(c).events.some((t) => ran.test(t));
+    if (said) { if (s % 2) hurt++; else well++; }
+  }
+  Math.random = was;
+  assert.equal(hurt, 0); assert.ok(well > 0, 'they still happen to a runner who is running');
+});
