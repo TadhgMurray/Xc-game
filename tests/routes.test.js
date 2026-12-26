@@ -78,10 +78,10 @@ test('a route has a version: its own per race, none for the end of the lap, the 
   assert.ok(v.every((x) => /^[0-9a-z]{4,8}$/.test(x)) || v[0] === '', String(v));
   assert.equal(new Set(v).size, 3);
   assert.equal(routeVersion(routed(z, 10000), 10000), v[2]);
-  assert.equal(routeVersion(courseById('vcp'), 6000), '');
+  assert.equal(routeVersion(courseById('holmdel'), 6000), '');
   assert.equal(routeVersion(courseById('griak'), 8000), '');
   // a lap traced again: its own version where the race has no route too, so old times there aren't today's
   const { wayKey } = await import('../js/sim/route.js'), { hasOld } = await import('../js/game/records.js');
   assert.equal(routeVersion(courseById('panorama'), 4000), 'lap2');
-  assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('vcp', 5000));
+  assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('holmdel', 5000));
 });
