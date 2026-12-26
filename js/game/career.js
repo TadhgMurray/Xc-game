@@ -120,6 +120,7 @@ export * from './careerMeet.js';
  * @property {Partial<Record<string, number>>} [dists] how far, by sex, where it isn't the course's own race
  * @property {boolean} [clubs]
  * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
+ * @property {number} [wide] how much further apart its runners are than usual (fields.js)
  * @property {boolean} [guest] a race you run as a guest, on no team
  * @property {boolean} [track]
  * @property {boolean} [indoor]

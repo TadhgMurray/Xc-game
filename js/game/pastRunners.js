@@ -93,7 +93,7 @@ export function pastOf(c, now = Date.now()) {
   return {
     v: 1, id: hashStr(`${c.seed}:${fullName(c.ath)}`).toString(36), at: now, first: c.ath.first, last: c.ath.last, sex: c.sex, team: c.team.name, color: c.team.colors[0],
     path: [...new Set([c.from?.name, c.prog ? programById(c.prog)?.name : null, c.tier === 'pro' || !c.from ? c.team.name : null].filter((x) => !!x).map(String))],
-    seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1).length, peak: Math.max(c.peak ?? 0, ovr(a)),
+    seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1 && !/^US team/.test(t.label)).length, peak: Math.max(c.peak ?? 0, ovr(a)),
     end: end ? moment(end, `${ordinal(Number(end.place))} of ${end.of}${end.time ? ` in ${fmtTime(end.time, end.track ? 2 : 1)}` : ''}.`) : null,
     said: isLast(c), came: isLast(c) ? whoCame(c) : '', moments: moments(c),
     trophies: c.trophies.map((t) => [t.label, t.place, t.s]), honors: careerHonors(c).map((x) => [honorText(x), x.s]),

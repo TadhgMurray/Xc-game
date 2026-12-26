@@ -279,9 +279,10 @@ const WEAK = -4;
 // Athletics tour) in odd seasons, Cinque Mulini and Edinburgh in even ones; the Europeans every third, at
 // Abbotstown and La Mandria in turn
 // The Europeans are for Europe's countries, so an American runs as a guest, on no team. The English National is for clubs:
-// yours, and England's. (`lvl`: it was countries before, Kenya and Ethiopia among them; it's set so a pro finishes about as high.)
-/** @type {Record<'euro' | 'parliament', Pick<Meet, 'nTeams' | 'lvl' | 'from' | 'clubs' | 'guest'>>} */
-const FROM = { euro: { nTeams: 10, lvl: 4, from: 'europe', guest: true }, parliament: { nTeams: 9, lvl: 2.5, from: 'england', clubs: true } };
+// yours, and England's. (`lvl`: it was countries before, Kenya and Ethiopia among them; it and `wide`, how far apart
+// the runners are, are set so a pro finishes about as high as then, strong or weak.)
+/** @type {Record<'euro' | 'parliament', Pick<Meet, 'nTeams' | 'lvl' | 'from' | 'clubs' | 'guest' | 'wide'>>} */
+const FROM = { euro: { nTeams: 10, lvl: 5.3, wide: 1.4, from: 'europe', guest: true }, parliament: { nTeams: 9, lvl: 3.2, wide: 1.8, from: 'england', clubs: true } };
 /** A season under way in a save from before that. @param {SchedEntry[]} sched */
 export function fixFields(sched) {
   for (const e of sched) if (e?.type === 'meet' && (e.meet?.key === 'euro' || e.meet?.key === 'parliament')) Object.assign(e.meet, FROM[e.meet.key]);

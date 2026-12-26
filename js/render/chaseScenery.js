@@ -12,7 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { onGround, trackAt } from './xcTracks.js';
+import { onGround, onRoad, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { THING } from './tuftsGL.js';
@@ -803,7 +803,7 @@ export class ChaseScenery {
     let pts = SHADE.get(t);
     if (!pts || pts.z !== z || pts.cv !== cv) {
       const az = th.sun[0] * TAU + Math.PI, r = clamp(t.h * 0.28, 1.2, 4.5);
-      const off = Math.min(4, t.h * (0.15 + (1 - th.sun[1]) * 0.25)), ra = r + off * 0.35;
+      const off = Math.min(1.5, t.h * (0.06 + (1 - th.sun[1]) * 0.09)), ra = r + off * 0.5; // (the trunk well inside its shade: thrown further, a shade looked off its tree)
       const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex, cx = t.x + ex * off, cy = t.y + ey * off;
       pts = Object.assign(/** @type {Vec3[]} */ ([]), { z, cv });
       for (let i = 0; i < 14; i++) {
@@ -1158,7 +1158,8 @@ export class ChaseScenery {
     // a bend (the course's sides squeezed on its inside), so tufts stood in the air or sank into the ground there
     this.groundTo(A, s, off);
     const x = SPOT[0], y = SPOT[1], z = SPOT[2];
-    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y)) { T.nb = b0; return; } // (nor on the rest of a running track)
+    // (nor on the rest of a running track, nor on a mapped road beside the course: over one it crosses, its own ground lies on top)
+    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y))) { T.nb = b0; return; }
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub && this.scrubNear(x, y) ? scrub : 0; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

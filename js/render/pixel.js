@@ -64,9 +64,10 @@ export function dist2(a, b) {
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
- * @param {{ surface?: string, indoor?: boolean }} [course]
+ * @param {{ surface?: string, indoor?: boolean, weather?: string }} [course]
+ * @param {boolean} [gray] whether the sky is gray at any time in the race
  */
-export function scenePalette(theme, course = {}) {
+export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear') {
   /** @type {RGB[]} */
   const P = [];
   /** @param {RGB} rgb @param {number} [near] how close to one already there is too close */
@@ -91,6 +92,19 @@ export function scenePalette(theme, course = {}) {
     const c = i <= 6 ? mix(top, mid, i / 6) : mix(mid, low, (i - 6) / 4);
     for (const [w, a] of [['#ffffff', 0], ['#fffae6', 0.2], ['#fffae6', 0.45], ['#ffffff', 0.3], ['#ffffff', 0.6], ['#c8ccd4', 0.4]])
       add(hexToRgb(mix(c, /** @type {string} */ (w), /** @type {number} */ (a))));
+  }
+  // a gray sky, as dark as it gets when it rains (chaseBaked.js sky(): each band darkened, then all of it), and its clouds
+  // over that: with only the shades above, one band in the middle of it went to a gray of its own, a slab across the sky
+  if (gray) {
+    for (let k = 0; k <= 9; k++) {
+      const dark = 0.15 + k * 0.05, a = mix(theme.sky[0], '#3c4a5c', 0.12 + dark * 0.4), b = mix(mid, '#9aa0a6', dark * 0.35);
+      const e = mix(low, '#c8ccd0', dark * 0.3), lit = mix(theme.sky[1], '#ffffff', 0.3), under = mix(theme.sky[0], '#4a5058', 0.5);
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18, c = t < 0.62 ? mix(a, b, t / 0.62) : mix(b, e, (t - 0.62) / 0.38);
+        add(hexToRgb(mix(c, '#4a525c', dark * 0.45)), 30);
+        for (const q of [mix(c, lit, 0.3), mix(c, lit, 0.6), mix(c, under, 0.3), mix(c, under, 0.6)]) add(hexToRgb(mix(q, '#4a525c', dark * 0.45)));
+      }
+    }
   }
   ramp(theme.sky[0], 5, 0.55, 0.5).forEach((c) => add(c));
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));

@@ -3,7 +3,7 @@
 
 import { esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
-import { courseById, eventName } from '../data/courses.js';
+import { courseById, eventIn, eventName } from '../data/courses.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestResult } from '../game/bests.js';
@@ -161,7 +161,7 @@ function offLead(c) {
   const p = myProg(c), portal = c.phase === 'portal' ? c.portal : null;
   if (portal) return `${portal.offers.length ? `${portal.offers.length} program${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'No calls yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}`;
   const left = 4 - (c.colSeasons ?? 0), best = bestResult(c.history.filter((h) => h.s === c.season - 1 && h.tier === 'college'));
-  return `${plural(left, 'year')} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventName(best.event)}` : ''} at the ${best.meet}.` : ''}`;
+  return `${plural(left, 'year')} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(best.event)}` : ''} at the ${best.meet}.` : ''}`;
 }
 /** @param {App} app @param {Career} c @param {{ onDone: (f: Flash) => void }} o */
 export function offseasonScreen(app, c, { onDone }) {
