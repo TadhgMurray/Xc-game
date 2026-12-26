@@ -32,13 +32,13 @@ function rivalRow(c, rv) {
   const h = c.h2h[rv.ath.id];
   const com = c.tier === 'hs' && rv.commit ? programById(rv.commit) : null;
   const prs = [...RV.prList(rv).map((x) => `${eventName(x.ev)} ${mark(x.ev, x.time)}`), ...(rv.best ? [`best rating ${rv.best.pts}`] : [])].join(', ');
-  const last = h?.last ? `Last: ${esc(RV.lastText(c, h))}${h.best ? `, best win ${esc(RV.bestText(h))}` : ''}` : 'You haven\'t raced yet.';
+  const last = h?.last ? `Last: ${esc(RV.lastText(c, h))}${h.best ? `, best win ${esc(RV.bestText(h))}` : ''}` : '';
   return `<div class="rv-row">
     <span class="swatch" style="background:${rv.team.colors?.[0] ?? '#888'}"></span>
     <div class="rv-main"><b>${esc(fullName(rv.ath))}</b> <span class="tag">${RV.rivalOvr(rv)} OVR</span>
       <small class="muted">${esc(rv.team.name)}${com ? `, committed to ${esc(com.name)}` : ''}, ${esc(RV.SCOPE_LABEL[RV.scopeOf(c, rv)])}</small>
       <small>${esc(RV.styleText(rv))}</small>
-      <small class="muted">${last}</small>
+      ${last ? `<small class="muted">${last}</small>` : ''}
       ${prs ? `<small class="muted">PRs: ${esc(prs)}</small>` : ''}
     </div>
     <span class="rv-rec num" title="Your wins and losses against ${RV.pronoun(c)}">${h ? wl(h) : '0–0'}</span>
