@@ -328,3 +328,30 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.ok(lost <= fans * 0.03, `${id}: ${lost} of ${fans} fans lost`);
   }
 });
+
+test('a point is on the other ground just when one of its pieces has it, all along a course', async () => {
+  // (as it was asked before, with .some(), and of every piece, not the square's alone)
+  const inside = (/** @type {number[][]} */ q, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ m) => {
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      const [px, py] = q[k], ux = q[(k + 1) % 4][0] - px, uy = q[(k + 1) % 4][1] - py;
+      s += ux * (y - py) - uy * (x - px) > 0 ? 1 : -1;
+      const t = Math.max(0, Math.min(1, ((x - px) * ux + (y - py) * uy) / (ux * ux + uy * uy || 1)));
+      if (m && Math.hypot(x - px - t * ux, y - py - t * uy) < m) return true;
+    }
+    return Math.abs(s) === 4;
+  };
+  for (const id of ['mtsac', 'pomona', 'oakville', 'elgoibar']) {
+    const v = await view(id), four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+    let on = 0, off = 0;
+    for (let s = 0; s < v.sc.track.D; s += 1.7) for (let o = -13; o <= 13; o += 2.3) {
+      const [x, y] = v.side(v.at(s), o);
+      for (const m of [0, 1]) {
+        const is = four.some((q) => inside(q, x, y, m));
+        assert.equal(onGround(v, x, y, m), is, `${id}: ${o} m across at ${s}`);
+        if (is) on++; else off++;
+      }
+    }
+    assert.ok(on > 20 && off > 20, `${id}: ${on} on it, ${off} not`);
+  }
+});
