@@ -55,7 +55,7 @@ const FAN_FRAMES = 300;
  * @typedef {{ key: string, k: number, box?: number[], spec?: Spec, o?: { ss: number, cover: number }, back?: { at: number, tn: number, specAt: (at: number, kk: number, tn: number) => Spec }, guess?: number, near?: boolean, held?: boolean, due?: number, from?: { code: number } }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full,
  * held: a runner's, with one as good to stand in if it's late (covered), back: a runner's from behind, its box, spec and o worked out only once there is room for it (whole), from: what was planned from, forgotten if there was no room to ask (so it is planned again)
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, cols?: number[] }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, cols?: Int32Array, prof?: Int16Array }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -295,11 +295,11 @@ export class PixelPeople {
     // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
     // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
     // megabytes waiting on a collection)
-    // (and one that comes with its canvas and its colors, the side view's from a worker, has its outline looked for only
-    // if it is ever asked for)
-    const seen = got?.canvas && got.cols;
+    // (and one from a worker comes with its colors and its outline: 20 and more a frame at a bend, and looking them through here
+    // was up to 0.5 ms of it)
+    const seen = got?.cols;
     /** @type {PixelImage | null} */ let im = null;
-    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut); im.solid = true; } return im; };
+    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut, got?.prof); im.solid = true; } return im; };
     if (seen) this.keep(seen); else this.keepPx(cvOf());
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;

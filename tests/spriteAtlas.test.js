@@ -118,3 +118,9 @@ test('a baked sprite\'s pixels are all there or not at all, so it may go to the 
     assert.ok(px.some((v) => v) && px.every((v) => v === 0 || v >>> 24 === 255), `${ss} subpixels a pixel`);
   }
 });
+
+test('a sprite from the worker, its outline already found, is the picture the page would have made of it', () => {
+  const w = 20, h = 16, cut = [3, 2, 12, 11], px = new Uint32Array(9 * 9).fill(0xff102030); px[0] = 0; px.fill(0, 72);
+  const a = new PixelImage(w, h, px, cut), b = new PixelImage(w, h, px, cut, new Int16Array(a.prof));
+  assert.deepEqual(b, a);
+});
