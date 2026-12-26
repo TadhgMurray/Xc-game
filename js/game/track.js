@@ -850,15 +850,14 @@ function throughLine(meet, q, how, head, next) {
 }
 /** The US championships, outdoors or for the World Indoors. @param {TCareer} c @param {TrackMeet} meet @param {number} ev */
 function nationalTeam(c, meet, ev) {
-  /** @type {Partial<Record<string, string[]>>} */
-  const TEAMS = { tusa: ['national team', 'US team', 'US team'], iusa: ['national team for World Indoors',
-    'US team for the World Indoors', 'US team for the World Indoors'] };
+  /** @type {Partial<Record<string, string>>} */
+  const TEAMS = { tusa: 'US team', iusa: 'US team for the World Indoors' };
   const what = TEAMS[meet.key];
   if (!what) return [];
   const e = eventIn(ev);
-  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what[1]}, ${e}` });
-  K.note(c, `You made the ${what[2]} in the ${e}.`, 'good');
-  return [`You made the ${what[0]} in the ${e}.`];
+  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what}, ${e}` });
+  K.note(c, `You made the ${what} in the ${e}.`, 'good');
+  return [`You made the ${what} in the ${e}.`];
 }
 
 /** Races (simulates) every event you have at this meet and closes it out. @param {TCareer} c @param {TrackMeet} meet */
