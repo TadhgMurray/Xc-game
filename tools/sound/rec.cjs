@@ -70,8 +70,8 @@ exports.record = async (opts) => {
   for (const k of ['track', 'seed', 'from', 'secs', 'lead', 'speed', 'vol', 'kick', 'togo']) if (o[k] != null) o[k] = +o[k];
   for (const k of ['solo', 'mute']) if (typeof o[k] === 'string') o[k] = o[k].split(',');
   const S = await serve(o.root ?? path.join(__dirname, '../..'));
-  br ??= await chromium.launch();
-  const pg = await br.newPage();
+  br ??= chromium.launch(); // (the promise: two recordings begun together share one)
+  const pg = await (await br).newPage();
   pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error('page:', m.text()); });
   await pg.route('**/rec.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>rec</title>' }));
   await pg.goto(`${S.url}rec.html`);
@@ -80,7 +80,7 @@ exports.record = async (opts) => {
   await pg.close(); S.close();
   return rest;
 };
-exports.close = async () => { await br?.close(); br = null; };
+exports.close = async () => { await (await br)?.close(); br = null; };
 
 if (require.main === module) (async () => {
   const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((s) => { const [k, ...v] = s.trim().split(/\s+/); return [k, v.join(' ')]; }));
