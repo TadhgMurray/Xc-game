@@ -47,7 +47,7 @@ function gate(v, ctx, c, fog) {
     const img = labelSprite(text, '#ffffff', px, px * 4);
     if (!img) return;
     const h = px * 1.15, w = (img.width / img.height) * h;
-    ctx.drawImage(/** @type {any} */ (img), x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = '#ffffff'; /** @type {any} */ (ctx).drawMask(img, x - w / 2, y - h / 2, w, h);
     return;
   }
   ctx.fillStyle = '#fff'; ctx.font = `800 ${px}px "Barlow Condensed", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
