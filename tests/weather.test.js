@@ -183,3 +183,10 @@ test('every venue has a believable year: its warmest and coldest months', () => 
     assert.ok(hot - n[1] > -1 && hot - n[1] < 8 && cold - n[0] > -1 && cold - n[0] < 8, `${id}: ${cold.toFixed(1)} to ${hot.toFixed(1)} against ${n}`);
   }
 });
+
+test('weather: below freezing has a real minus', () => {
+  const at = courseById('nuttycombe') ?? COURSES[0];
+  const fc = { ...meetForecast(at, 3, 'x', 11), temp: -4 };
+  assert.match(W.forecastShort(fc), /^−4°C/);
+  assert.match(W.forecastLines(fc)[0], /^−4°C/);
+});

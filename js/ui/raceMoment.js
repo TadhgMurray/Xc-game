@@ -38,7 +38,7 @@ function cardHtml(m, P, assist) {
   }
   if (m.k === 'hill' && m.hill) {
     const h = m.hill, e = m.est;
-    const cost = e && assist !== 'none' ? `<small>Attacking it: about ${Math.max(1, Math.round(e.saved))} s quicker up it, for ${Math.max(1, Math.round(e.cost * 100))}% of your reserve.</small>` : '';
+    const cost = e && assist !== 'none' ? `<small>Attacking it saves about ${Math.max(1, Math.round(e.saved))} s and takes ${Math.max(1, Math.round(e.cost * 100))}% of your reserve.</small>` : '';
     return `<p><b>${esc(h.name)}</b> ahead: ${Math.round(h.len / 10) * 10} m, up ${Math.round(h.rise)} m.${cost ? `<br>${cost}` : ''}</p>${btns('Attack it', 'Run it even')}<i class="mo-t"></i>`;
   }
   if (m.k === 'one' && o && m.one) return `<p>${oneText(m.one, o)}</p>${btns(`Go and get ${him(o.ath)}`, 'Own race')}<i class="mo-t"></i>`;

@@ -59,7 +59,7 @@ const lapOnce = (course) => new Track(course, Math.floor(course.lap), { startWid
 export function* routeSteps(course, D, startWidth) {
   const real = course.route ? undefined : realRace(course, D);
   if (real && !plainEnd(course, real.run, D) && !MADE.get(course.map)?.has(D)) yield* planSteps(course, lapOnce(course));
-  const c = routed(course, D);
+  const c = yield* routedSteps(course, D);
   yield;
   yield* planSteps(c, new Track(c, D, { startWidth }));
 }

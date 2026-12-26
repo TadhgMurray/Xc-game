@@ -9,7 +9,7 @@ const TM = await import('../js/game/managerTrack.js');
 const C = await import('../js/game/coach.js');
 const K = await import('../js/game/career.js');
 const T = await import('../js/game/track.js');
-const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
+const { HS_TEAMS, COLLEGES, SMALL_COLLEGES } = await import('../js/data/names.js');
 const { RNG } = await import('../js/util.js');
 
 // a program made from a fixed seed (newDynasty draws its seed from Math.random)
@@ -310,6 +310,7 @@ test('coach: job offers between seasons, moving up to college, staying, and the 
   assert.equal(M.stayPut(f), false, 'no staying after the sack');
   assert.ok(M.takeJob(f, 0));
   assert.equal(f.career[0].why, 'let go');
+  assert.equal(f.log.filter((n) => /let .* go|let go/.test(n.text)).length, 1, 'being let go is told once');
 });
 
 test('coach: saves from before job moves load with a reputation and a one-job career', () => {
@@ -386,4 +387,31 @@ test('manager: a college rival from the region is not called a state rival', () 
   assert.equal(TM.rivalKind({ tier: 'college' }, 'region'), 'Regional rival');
   assert.equal(TM.rivalKind({ tier: 'hs' }, 'region'), 'State rival');
   assert.equal(TM.rivalKind({ tier: 'hs' }, 'league'), 'League rival');
+});
+
+test('manager: a championship won is one line in the notebook, and race-pace reps say what they are', async () => {
+  const d = dyn({ tier: 'college', sex: 'F', team: SMALL_COLLEGES.find((x) => x[0] === 'Johns Hopkins'), build: 'power' });
+  const won = [];
+  let st = 'ok', g = 0;
+  while (st === 'ok' && g++ < 40) {
+    const e = M.current(d);
+    M.advanceWeek(d);
+    if (e.type === 'meet' && !M.meetSkipped(d, e)) {
+      const was = new Set(d.log), r = M.buildMeet(d, e.meet); r.simulateToEnd(0.6); M.recordMeet(d, r, e.meet);
+      const said = d.log.filter((n) => !was.has(n) && n.text.startsWith(`${e.meet.name}: `) && /team/.test(n.text)).map((n) => n.text);
+      assert.equal(said.length, 1, said.join(' | '));
+      if (e.meet.champ && d.history.at(-1).teamPlace === 1) { won.push(e.meet.name); assert.equal(said[0], `${e.meet.name}: team champions.`); }
+    }
+    st = M.nextWeek(d);
+  }
+  assert.ok(won.length, 'a strong team wins at least its conference');
+  const { sessionDetail } = await import('../js/game/workouts.js');
+  assert.doesNotMatch(sessionDetail('racepace'), /race pace/i);
+});
+
+test('manager: level on distance points with the winner says so', () => {
+  const d = { team: { id: 'me' }, season: 1, trophies: [], rivals: [] }, say = (pts) => { const l = []; TM.distancePoints(d, { name: 'State' }, { pts, names: { me: 'Us', a: 'Shenandoah' } }, l); return l.at(0).t; };
+  assert.equal(say({ a: 10, me: 10 }), 'Distance points: 2nd of 2 with 10. Shenandoah had 10 too, and won them.');
+  assert.equal(say({ a: 12, me: 10 }), 'Distance points: 2nd of 2 with 10. Shenandoah won them with 12.');
+  assert.equal(say({ a: 9, me: 10 }), 'Distance points: 1st of 2 with 10.');
 });
