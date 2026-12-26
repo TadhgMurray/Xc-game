@@ -33,7 +33,7 @@ test('after college: the club by name, its pay and what it wants, and your best 
   assert.deepEqual(P.bestCollege(c).map((h) => `${h.key}${h.s}:${h.place}`), ['nationals8:6', 'conf8:1', 'regional8:2']);
   const pg = proPage(c), o = K.proOffer(c);
   assert.equal(pg.title, o.club.name);
-  assert.match(pg.body, /\$35,000 a winter\.<\/b> \$12,000 goes on living, which leaves \$23,000/);
+  assert.match(pg.body, /\$35,000 a winter\.<\/b> \$12,000 goes on living\. That leaves \$23,000/);
   assert.match(pg.body, /make the US team at the trials/); assert.match(pg.body, /Why they want you/); assert.match(pg.body, /Sign and turn pro.*data-x="retire"/s);
   // with no offer: a place on a small club, and no invented pay
   for (const k of Object.keys(c.ath.a)) c.ath.a[k] = 50;
