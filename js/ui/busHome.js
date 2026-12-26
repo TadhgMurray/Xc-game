@@ -17,7 +17,7 @@ export function busCard(d) {
   if (!x) return then;
   const { ride: r, a } = x, pers = PERS[/** @type {keyof typeof PERS} */ (a.pers)]?.label.toLowerCase();
   let team = '';
-  if (r.team) team = ` ${ordinal(r.team)}${r.off != null ? `, ${r.off ? `${plural(r.off, 'point')} from` : 'level on points with'} ${ordinal(r.team - 1)}` : ''}.`;
+  if (r.team) team = ` ${ordinal(r.team)}${r.off != null ? `, ${r.off ? `${plural(r.off, 'point')} from` : 'tied with'} ${ordinal(r.team - 1)}` : ''}.`;
   const nth = NTH.at(r.nth - 1), who = [YEAR.at(a.yr - 1), pers, nth && `your ${nth} ${a.sex === 'F' ? 'woman' : 'man'}`].filter(Boolean).join(', ');
   const ran = `${ordinal(r.place)}${r.first != null && r.first !== r.place ? `, from ${ordinal(r.first)} at the first split` : ''}.`;
   const opts = answers(a, r).map((o) => `<button class="plan" data-bus="${o.k}"><b>"${esc(o.say)}"</b><span>${esc(o.sub)}</span></button>`).join('');

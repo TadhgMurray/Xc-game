@@ -13,7 +13,8 @@ const STYLE = 'display:grid;gap:24px';
 export function lastPanel(c) {
   if (!P.isLast(c) || c.phase) return '';
   const left = c.sched.slice(c.wi).filter((e) => e.type === 'meet').length;
-  return panel('Your last season', `<p>${left ? `${plural(left, c.part === 'track' ? 'track meet' : 'meet')} left on the calendar. ` : ''}${P.canUnsay(c) ? 'You said it out loud, and people know.' : 'You turn 36 after it, and that\'s the end.'} When it's over, your page stays under Past runners on the menu.</p>
+  const why = P.canUnsay(c) ? '' : 'You turn 36 after it and have to stop.';
+  return panel('Your last season', `${left || why ? `<p>${left ? `${plural(left, c.part === 'track' ? 'track meet' : 'meet')} left. ` : ''}${why}</p>` : ''}
     ${P.canUnsay(c) ? '<div class="btn-row"><button class="btn small" data-act="unsay">I\'ve changed my mind</button></div>' : ''}`);
 }
 
@@ -45,8 +46,8 @@ export function wirePast(p) {
 }
 /** The career's last page. @param {Past} p @param {boolean} kept */
 export const endPanels = (p, kept) => pastPanels(p) + panel(kept ? 'Kept' : 'Not kept', kept
-  ? '<p>This page stays under <b>Past runners</b> on the menu, with every result. The save\'s place is free again.</p>'
-  : '<p>This browser had no room left for this page, so this is the last time you see it. Delete a save you don\'t need to make room for the next one.</p>');
+  ? '<p>This page is under <b>Past runners</b> on the menu.</p>'
+  : '<p>This browser had no room left for this page, so you won\'t see it again. Delete a save to make room for the next one.</p>');
 
 /** @param {number} at */
 const day = (at) => { try { return new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch { return ''; } };
@@ -55,7 +56,7 @@ export function pastPage(app) {
   const l = P.pastRunners();
   if (!l.length) { app.home(); return; }
   bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Past runners', screen: 'past', head: `<p class="lead">${plural(l.length, 'career')} run to the end.</p>`,
+    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Past runners', screen: 'past',
     body: `<div class="slot-grid">${l.map((p) => `<article class="pcard slot-card"><span class="cl" style="background:${esc(p.color || 'var(--quiet)')}"></span><div class="slot-body"><div class="pc-h"><h4>${esc(`${p.first} ${p.last}`)}</h4></div>
       <p class="slot-line">${esc(p.path.join(', '))}</p><p class="slot-more">${esc(P.pastLine(p))}</p><p class="slot-when muted">Finished ${esc(day(p.at))}</p>
       <div class="btn-row slot-act"><button class="btn go" data-past="${esc(p.id)}">Open</button></div></div></article>`).join('')}</div>`,

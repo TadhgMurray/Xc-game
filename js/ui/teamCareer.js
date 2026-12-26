@@ -71,10 +71,9 @@ export async function teamEntry(app, note = '') {
   }
   const list = /** @type {Team[]} */ (TC.loadTeams().list.filter((/** @type {Team} */ T) => T.uid === me.uid));
   const pg = page(app, 'Team careers', `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
-    <p>One team, a runner each, on your own phones. Everyone sets their own week; the meets are raced together, live when you're on.</p>
     ${list.length ? `<ul class="pf-list lg-list">${list.map(teamLi).join('')}</ul>` : '<p class="muted">You aren\'t on a team yet.</p>'}
     <div class="grid2">
-      <div><h3>New team</h3><p class="muted mpc-small">You pick the school and when the week moves on.</p><div class="btn-row"><button class="btn go" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}>Make a team</button></div></div>
+      <div><h3>New team</h3><div class="btn-row"><button class="btn go" data-o="new" ${TC.loadTeams().list.length >= TC.MAX_TEAMS ? 'disabled' : ''}>Make a team</button></div></div>
       <div><h3>Join a team</h3><div class="mp-join-row"><input type="text" id="tc-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Team code"><button class="btn" data-o="join">Join</button></div></div>
     </div>`, { back });
   pg.onkeydown = (e) => { if (e.key === 'Enter' && /** @type {HTMLElement} */ (e.target).id === 'tc-code') $opt('[data-o=join]', pg)?.click(); };
@@ -140,12 +139,10 @@ const newTeamHtml = (st) => `<div class="mpc-new"><div class="mpc-opts">
     <div><label class="label" for="tc-school">School</label><select id="tc-school">${SCHOOLS[st.region].map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select></div>
     <div><span class="label">The week moves on</span><div class="seg" data-k="rule">${segButtons([['daily', 'At a set time'], ['manual', 'When I say go']], st.rule)}</div>
       ${st.rule === 'daily' ? `<label class="label" for="tc-hour" style="margin-top:8px">Each day at</label><select id="tc-hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === st.hour ? 'selected' : ''}>${esc(new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' }))}</option>`).join('')}</select>` : ''}
-      <p class="muted mpc-small">${st.rule === 'daily' ? "Or sooner, when everyone has set their week. Anyone who hasn't gets the coach's plan." : 'Or sooner, when everyone has set their week. You can move it on from the team page.'}</p></div>
-    <div><span class="label">Seasons</span><div class="seg" data-k="seasons">${segButtons([['track', 'Cross country and track'], ['xc', 'Cross country only']], st.seasons)}</div>
-      <p class="muted mpc-small">${st.seasons === 'track' ? 'Each season has cross country, then indoor track where your school has it, then outdoor track. Everyone picks their own events.' : 'Cross country seasons only. You can add track later, from the next season.'}</p></div>
+      <p class="muted mpc-small">${st.rule === 'daily' ? "Or sooner, when everyone has set their week. Anyone who hasn't gets the coach's plan." : 'Or sooner, when everyone has set their week.'}</p></div>
+    <div><span class="label">Seasons</span><div class="seg" data-k="seasons">${segButtons([['track', 'Cross country and track'], ['xc', 'Cross country only']], st.seasons)}</div></div>
   </div>
   <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(st.r)}</div>
-  <p class="muted mpc-small">High school first, then college and the pros together. Friends join with the team's code or a link.</p>
   <div class="q-go"><button class="btn go" id="tc-go">Make the team</button><span class="muted" id="tc-err"></span></div></div>`;
 
 /** @param {App} app */
@@ -285,11 +282,11 @@ function step(app, T, flash = null) {
 
 /** @param {App} app @param {Team} T @param {TeamState} st @returns {import('./career.js').Turn} */
 function hubExtras(app, T, st) {
-  const pos = posAt(T, st.clk.g), meet = TC.meetAt(st.def, st.clk.g, T.c.sex), n = st.clk.set.length + st.clk.waiting.length;
+  const pos = posAt(T, st.clk.g), n = st.clk.set.length + st.clk.waiting.length;
   return {
     allWeeks: true,
     head: `<div class="mpc-turn tc-strip"><b>${esc(st.def.name)}</b><span>Week ${pos.wi + 1}: ${st.clk.set.length} of ${n} have set their week. It moves on ${esc(dueText(st))}.</span><button class="btn small" data-act="tc-team">Team page</button></div>`,
-    together: `<button class="btn go" data-act="tc-set" ${BIG}>Set my week</button><span class="muted mpc-small">${meet ? 'Then the meet, once the week moves on: raced live by whoever is on, the rest run by the computer.' : 'The team moves on when everyone has set theirs.'}</span>`,
+    together: `<button class="btn go" data-act="tc-set" ${BIG}>Set my week</button>`,
     onAct(act) {
       if (act === 'tc-team') { step(app, T); return true; }
       if (act !== 'tc-set') return false;
@@ -333,7 +330,7 @@ const meetWhere = (m) => { const c = courseOf(m.course); return (m.venue ? [m.ve
 function setButton(needSet, mine, c) { if (needSet) return `<button class="btn go" data-o="set" ${BIG}>Set your week</button>`; return mine && !c.over ? '<span class="selline">Your week is set.</span>' : ''; }
 /** @param {TeamDef} def @param {Pos} pos @param {boolean} pick */
 function collegeHtml(def, pos, pick) {
-  if (pick) return panel('College', `<p class="muted mpc-small">The team goes to college together after senior year. Pick where, before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices().map((/** @type {{ id: string, name: string }} */ p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div>`);
+  if (pick) return panel('College', `<p class="muted mpc-small">Pick before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices().map((/** @type {{ id: string, name: string }} */ p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div>`);
   return pos.season === 4 ? `<p class="muted">After senior year the team goes to ${esc(TC.collegeProg(def).name)} together.</p>` : '';
 }
 
@@ -386,7 +383,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
     ${pos.tier === 'college' ? "<p class=\"muted mpc-small\">Transfers aren't open in a team career: the team stays at one college. To race for another college, leave the team and start a career of your own.</p>" : ''}
     ${collegeHtml(def, pos, isOwner && TC.canPickCollege(def, now) && pos.season >= 3)}
     ${panel('Meets this season', tableHtml(mCols, results.map((x) => (x.part !== 'xc' ? trackRow : xcRow)(T, x, divs, myDiv, now)).join(''), 'res tc-res'))}
-    ${panel('The team this season', `${tableHtml(sCols, table.map((x) => standingRows(T, x)).join(''), 'res tc-table')}<p class="muted pf-small">Tap a runner for their season. Teammates: how often they finished ahead of a teammate who plays, and behind.</p>`)}
+    ${panel('The team this season', `${tableHtml(sCols, table.map((x) => standingRows(T, x)).join(''), 'res tc-table')}<p class="muted pf-small">Teammates: times ahead of and behind a teammate who plays.</p>`)}
     ${panel('Invite friends', `<div class="mp-code lg-code"><span class="label">Team code</span><b class="lcd">${esc(T.code)}</b><small>Friends join from Race friends, Team career, or with the link.</small></div>${link ? `<div class="mp-join-row tc-link"><input type="text" readonly value="${esc(link)}" aria-label="Invite link" id="tc-link"><button class="btn" data-o="copy">Copy</button></div>` : ''}`)}
     <div class="btn-row"><button class="btn small" data-o="runner">Your runner</button><button class="btn small ghost" data-o="leave">Leave the team</button></div>`, { back: () => { leaveRoom(); void teamEntry(app); }, code: T.code });
   pg.onclick = (e) => { const b = hit(e); if (b) void teamClick(app, T, b, needSet && b.dataset.o === 'set'); };
@@ -448,5 +445,5 @@ function trackPanel(T, def, pos, old, isOwner) {
   const oldLine = old.length ? `<p class="muted mpc-small">${esc(who.join(', '))} ${old.length === 1 ? 'is' : 'are'} on an older version of the game. Ask them to reload it${on ? '' : ' before track can start'}.</p>` : '';
   if (on && from <= pos.season) return oldLine ? panel('Track', oldLine) : '';
   if (!isOwner) return on ? `<p class="muted mpc-small">Track seasons start in season ${from}.</p>${oldLine}` : oldLine;
-  return panel('Track', `<p class="muted mpc-small">${on ? `Track seasons start in season ${from}: indoor where there is one, then outdoor, after cross country.` : 'Cross country only. Add indoor and outdoor track seasons from next season.'}</p>${oldLine}<div class="btn-row">${on ? '<button class="btn small" data-o="track-off">Cross country only</button>' : `<button class="btn small" data-o="track-on" ${old.length ? 'disabled' : ''}>Add track seasons</button>`}</div>`);
+  return panel('Track', `<p class="muted mpc-small">${on ? `Track seasons start in season ${from}.` : 'Track would start next season.'}</p>${oldLine}<div class="btn-row">${on ? '<button class="btn small" data-o="track-off">Cross country only</button>' : `<button class="btn small" data-o="track-on" ${old.length ? 'disabled' : ''}>Add track seasons</button>`}</div>`);
 }
