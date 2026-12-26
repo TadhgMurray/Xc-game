@@ -21,6 +21,8 @@
 .pf-list .r { text-align: right; flex: none; }
 .pf-small { font-size: 14px; margin: 10px 0 0; }
 .pf-sign { display: grid; gap: 8px; max-width: 340px; }
+#pf-google { margin-top: 12px; }
+#pf-google:empty { min-height: 44px; }
 .pf-pick { display: grid; gap: 6px; margin: 6px 0 14px; }
 .pf-row { appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); padding: 10px 12px; font: inherit; cursor: pointer; min-height: 48px; }
 .pf-row.on { border: 2px solid var(--ink); background: var(--hi2); }
