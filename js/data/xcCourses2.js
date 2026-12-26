@@ -2077,8 +2077,8 @@ export const XC_COURSES_2 = [
     id: 'atapuerca', exact: true, name: 'Atapuerca', place: 'Atapuerca, Burgos', country: 'ESP', region: 'Europe',
     blurb: 'Open grassland beside the Sierra de Atapuerca, where Europe\'s oldest human remains were dug up: long diagonals in the wind, tight bends, and a loop through the archaeology park.',
     meets: 'Cross Internacional de Atapuerca (World Athletics Cross Country Tour Gold) · Spanish championships',
-    // Circuito B, 2034 m, from the official 2025 course map (1953 m traced, stretched 4.1%). On the real course the start and the finish have straights of their own beside
-    // the lap; here the finish line is on the lap, 100 m up the next straight. 6821 m is the distance of the 2025 Cross de Atapuerca; its own mix of laps isn't known
+    // Circuito B, 2034 m, from the official 2025 course map (1953 m traced, stretched 4.1%). The start and the finish have straights of their own beside
+    // the lap: tools/routes/atapuerca.json. 6821 m is the distance of the 2025 Cross de Atapuerca, which was planned as two short laps (Circuito C) and two of these, 7096 m
     lap: 2034, dist: { proM: 6821, proW: 6821, hs: 4068, colM: 8136, colW: 6102 }, rough: 1.085, mud: 0.35, temp: 9, weather: 'clear',
     elev: [[0, 943.0], [20, 943.0], [40, 943.0], [60, 943.0], [80, 943.0], [100, 943.2], [120, 943.6], [140, 943.4], [160, 943.0], [180, 943.0],
       [200, 943.0], [220, 943.0], [240, 943.0], [260, 943.0], [280, 943.0], [300, 943.0], [320, 943.0], [340, 943.0], [360, 943.0], [380, 943.0],

@@ -172,10 +172,10 @@ bowdoin 5000 1r3r2kv 32 19 17 0 -6 3
 bowdoin 6000 1r3r2kv 28 16 17 0 -7 3
 bowdoin 8000 1r3r2kv 16 3 17 0 -6 3
 bowdoin 10000 1r3r2kv 32 20 17 0 -7 3
-atapuerca 4068 x3blkj 83 1 16 0 -16 82
-atapuerca 6102 x3blkj 84 1 16 0 -16 82
-atapuerca 6821 x3blkj 85 2 16 0 -15 82
-atapuerca 8136 x3blkj 84 1 16 0 -16 82
+atapuerca 4068 x3blkj1soemyv 83 2 16 0 -16 82
+atapuerca 6102 x3blkj1rx8i2t 84 1 16 0 -16 82
+atapuerca 6821 x3blkj1c64br7 84 2 16 0 -16 82
+atapuerca 8136 x3blkjoi1uv1 84 1 16 0 -16 82
 wakemed 5000 3udvv7eoia2t 12 7 6 0 -6 5
 wakemed 6000 3udvv7m2orna 12 7 6 0 -6 5
 wakemed 8000 3udvv7190u2xg 12 7 6 0 -6 5
