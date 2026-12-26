@@ -230,7 +230,7 @@ export const PAVED = {
     { surf: 'road', over: true, way: [[421.3, -584.3, 7], [423.8, -594.4, 7], [426, -606.3, 7]] },
   ] },
   // Albany Drive, crossed there and back, and the farm lane off it
-  massey: { ground: [
+  massey: { bare: [[1167, 1315]], ground: [
     { surf: 'road', over: true, way: [[217, -233.9, 7], [220.9, -234.9, 7], [226.7, -236.4, 7], [231, -237.5, 7]] },
     { surf: 'road', over: true, way: [[222.6, -219.4, 6], [221.5, -221.5, 6], [220.6, -227, 6.5], [220.9, -234.9, 7]] },
   ] },
