@@ -232,3 +232,5 @@ table.h2h td small { font-size: 13px; }
 .goals .plan b { font-size: 21px; }
 .goals .plan span { font-size: 16px; }
 .bye { margin: 0; padding: 9px 0; border-top: 1px dashed var(--quiet); }
+.seven { list-style: none; margin: 0; padding: 0; } .seven li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr) auto auto; gap: 10px; align-items: center; min-height: 44px; border-bottom: 1px dashed #cbbf9e; cursor: pointer; } .seven li:last-child { border-bottom: 0; }
+.seven b.num { font: 400 24px/1 var(--lcd); } .frow .seven + .btn-row { margin-top: 10px; }

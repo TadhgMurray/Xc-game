@@ -27,7 +27,7 @@ import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
 import * as MT from './managerTrack.js';
 import * as HL from '../game/hsLeague.js';
-import { digestHtml, fold, foldRow, wireFolds, weekBar, offSight } from './digest.js';
+import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { active as tutOn } from '../game/tutorial.js';
 import { onPage, ask, q, val, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
@@ -521,7 +521,7 @@ function weekHead(d, e, raceWeek, skipped) {
   if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'The bought-in and gritty ones run most of what you give them, the others less.' : 'Past their peak mileage, add about 5% a week. Big jumps get runners hurt.'}</p>`;
   if (raceWeek && meet) {
     const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(fc, c)}`;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}. ${fcMore(fc, c)}</div>`;
   }
   if (skipped && meet) return `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team didn't qualify. A training week.</p>`;
   const nx = d.sched.slice(d.wi + 1).flatMap((x) => (x.type === 'meet' ? [x] : [])).find((x) => !x.meet.track && !D.meetSkipped(d, x));
@@ -542,25 +542,33 @@ function weekNote(d, meet) {
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury && a.load !== 'easy').length, ev = CE.eventOf(d);
   return `${rideOf(d) ? to('#bus', 'A word on the bus') : ''}${ev && CE.eventCard(d, ev) ? to('#ask', 'A question for you') : ''}${sore ? to('#sore', `${sore} sore`) : ''}${meet?.champ && !CO.talkFor(d) ? to('#talk', 'Team talk') : ''}`;
 }
-/** @param {Dynasty} d */
-function sevenPanel(d) {
-  const seven = sevenOf(d), avg = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
-  const row = (/** @type {Ath} */ a, /** @type {number} */ i) => `<div data-ath="${a.id}" style="display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><b class="num" style="font:800 18px var(--cond)">${i + 1}</b><span>${a.id === d.packLeader ? '★ ' : ''}<b>${esc(fullName(a))}</b> <span class="muted" style="font-size:13px">${esc(TM.yrText(d, a, D.yrLabel))}, ${TACT[a.tactic].label}, ${esc(PERS[a.pers]?.label ?? '')}</span> ${buyBar(a)}</span>${stateTag(a)}<span class="tag">${ovr(a.a)}</span></div>`;
-  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${(avg >= 0 ? '+' : '') + (avg * 100).toFixed(1)}%. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
+/** the seven's freshness, on average @param {Dynasty} d */
+const readyText = (d) => { const s = sevenOf(d), v = s.length ? s.reduce((n, a) => n + freshness(a), 0) / s.length : 0; return `Readiness ${(v >= 0 ? '+' : '') + (v * 100).toFixed(1)}%`; };
+/** Who races: open beside the week on a computer and in a race week, a row on a phone else. @param {Dynasty} d @param {boolean} raceWeek */
+function sevenPanel(d, raceWeek) {
+  if (TM.inTrack(d)) return '';
+  const seven = sevenOf(d), open = wide() || raceWeek, best = '<button class="btn small" data-act="auto">Best seven</button>';
+  const row = (/** @type {Ath} */ a, /** @type {number} */ i) => `<li data-ath="${a.id}"><b class="num">${i + 1}</b><span><button class="linkish" data-ath="${a.id}">${a.id === d.packLeader ? '★\u00a0' : ''}${esc(fullName(a))}</button> <small class="muted">${esc(TM.yrText(d, a, D.yrLabel))}</small></span>${stateTag(a)}<span class="tag">${ovr(a.a)}</span></li>`;
+  const list = `<ol class="seven">${seven.map(row).join('')}</ol>${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`;
+  if (!open) return foldRow('seven', 'Racing seven', readyText(d), panel('', `${list}<div class="btn-row">${best}</div>`));
+  return panel('', `<div class="fc-h"><h3>Racing seven</h3>${best}</div><p class="muted" style="margin:0 0 4px">${readyText(d)}. ★ pack leader.</p>${list}`);
 }
 /** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped */
 function weekTab(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e), g = UI.grp, v = g === 'v', plan = CO.planOf(d, g), rw = raceWeek && v;
-  const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8);
+  const wk = W.buildWeek(plan, { raceWeek: rw, through: plan.through }), notes = d.log.slice(0, 8), track = TM.inTrack(d), open = wide() || (raceWeek && !track);
   const grps = [['v', `Varsity, ${d.lineup.length}`], ['jv', `JV, ${d.roster.length - d.lineup.length}`]];
   const r = D.weekRisk(d);
-  return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
+  const risk = r >= 0.06 ? `<span class="warn">${riskLine(d)}</span> ` : '', seven = sevenPanel(d, raceWeek), list = track ? MT.listPanel(d) : '';
+  const rows = `<div class="frows">${open ? '' : seven}${teamWorkoutPanel(d)}${list ? foldRow('tlist', d.part === 'indoor' ? 'NCAA Indoor list' : 'First Round list', 'Who would go now', list) : ''}${notes.length ? foldRow('notes', 'Notebook', esc(notes[0].text), logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))) : ''}</div>`;
+  const right = `${track ? MT.entriesPanel(d) : ''}${open ? seven : ''}`;
+  return `<div class="hub"><div style="display:grid;gap:22px;align-content:start"><div class="week-card">${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
-    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}
-    ${fold('team', 'Change the week', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
-    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div>`, tutOn(d))}</div>
-    <div class="${offSight()}" style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
+    ${TR.weekGrid(wk)}<p class="wk-fit">${risk}${TUT.link('manager')}</p>
+    ${foldRow('team', 'Change the week', '', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
+    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div>`, { force: tutOn(d) })}</div>${wide() ? rows : ''}</div>
+    <div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${right}${wide() ? '' : rows}</div></div>`;
 }
 
 /** @param {Ath} a */
@@ -650,7 +658,7 @@ function teamWorkoutPanel(d) {
   const groups = Object.entries(tw.groups).flatMap(([g, G]) => (G ? [/** @type {const} */ ([g, G])] : []));
   if (!groups.length) return '';
   const grp = (/** @type {readonly [string, TwGroup]} */ [g, G]) => `<span class="label" style="margin-top:8px">${g === 'v' ? 'Varsity' : 'JV'}, ${esc(SESSIONS[G.key].label)}: ${esc(G.line)}</span>${tableHtml(['Runner', [['tempo', 'fartlek'].includes(G.key) ? 'Pace /mi' : 'Avg rep', 'class="r"'], ['vs target', 'class="r"'], 'Felt', ['5K shape', 'class="r"']], G.rows.map(twRow(d)).join(''), 'tw')}`;
-  return panel('', `<div class="fc-h"><h3>Team workouts</h3><span class="muted" style="font-size:14px">${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}</span></div>${groups.map(grp).join('')}`);
+  return foldRow('tw', 'Team workouts', `${tw.w < 1 ? 'Summer' : `Week ${tw.w}`}, how it went`, panel('', groups.map(grp).join('')));
 }
 
 /** what the coach has learned of how a runner responds @param {Ath} a */
