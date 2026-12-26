@@ -238,3 +238,20 @@ test('a sign lettered before its type has come is lettered again once it has', {
     assert.notEqual(before, after); assert.equal(after, own);
   });
 });
+
+test('a quick race to come, the side view picked, has its course begun on the view\'s worker while it is set up', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      localStorage.setItem('harrier.viewPick', '"side"');
+      localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: 'shelby', div: 'colM', field: 'champ' }));
+      const /** @type {any} */ g = globalThis, P = Worker.prototype.postMessage;
+      g.told = [];
+      Worker.prototype.postMessage = function (/** @type {any[]} */ ...a) { if (a[0]?.k) g.told.push(a[0].k); return P.apply(this, /** @type {any} */ (a)); };
+    });
+    await pg.goto(new URL('/index.html', pg.url()).href);
+    await pg.click('#menu [data-go=quick]');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('ahead'), null, { timeout: 20000 });
+    assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told)).includes('start'), 'no behind view of it is made');
+  });
+});

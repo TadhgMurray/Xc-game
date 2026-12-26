@@ -410,7 +410,11 @@ function ready(st) {
   withCode((m) => m.aheadLoad(course, !cutsOn(st)));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
-    withCode((m) => m.beginRace({ course, D: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }, () => soloSoon(st), () => onSetup() && st.course === id));
+    withCode((m) => {
+      const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
+      if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
+      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+    });
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;
   clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
