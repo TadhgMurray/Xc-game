@@ -5,4 +5,4 @@
 "races":{
 "8000":{"who":"college men","official":8000.0,"run":[["lap",153,8153]],"length":8000,"source":"2025 NCAA Division III regional manual course maps: the red loop, then the green"},
 "6000":{"who":"college women","official":6000.0,"run":[["lap",153,5225],["The Inside Line"],["lap",7815,8153]],"length":6006,"source":"2025 NCAA Division III regional manual course maps: the red loop, then the green"},
-"5000":{"who":"high school 5K","official":5000.0,"run":[["lap",153,1712],["Around the Mill Pond"],["lap",1990,4690],["lap",7764,8153]],"length":5071,"source":"Eye Opener 5K course map, Roger Milliken Center"}}}
+"5000":{"who":"high school 5K","official":5000.0,"run":[["lap",153,1712],["Around the Mill Pond"],["lap",1990,4690],["lap",7764,8153]],"length":5071,"source":"Eye Opener 5K course map, Roger Milliken Center","note":"The game's high school race here is 4,023 m today. On this route it is a true 5K, so its length should change to 5,000 m when the game runs this route (waits for the owner)"}}}
