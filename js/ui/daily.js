@@ -68,7 +68,7 @@ export function dailyPage(app) {
       </div>
       ${before.length ? `<div><h3 class="daily-h">Your last ${plural(before.length, 'race')}</h3><ul class="daily-log">${before.map((t) => { const x = dailyOn(t[0]); return `<li><span>${dayName(t[0], true)}</span><span>${esc(courseOf(x.course)?.name ?? '')} <small>${esc(DIVS[x.div].short)}</small></span><b>${tryText(t)}</b></li>`; }).join('')}</ul></div>` : ''}`,
   });
-  requestAnimationFrame(() => { const m = $canvas('#d-map'); if (m?.isConnected) drawMap(m, c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' }); });
+  requestAnimationFrame(() => { const m = $canvas('#d-map'); if (m?.isConnected) drawMap(m, race.course, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' }); });
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.o === 'share') void copyLine(b, share(d));
