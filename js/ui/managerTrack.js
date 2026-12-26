@@ -338,13 +338,13 @@ export function recruitTab(d) {
 }
 /**
  * The school as it stands under the coach: its division and conference, prestige, academics, campus life,
- * facilities (and the fund toward the next upgrade) and climate, with the last off-season's changes and why.
+ * facilities (and, in college, the fund toward the next upgrade) and climate, with the last off-season's changes and why.
  * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
  */
 export function schoolPanel(d, news = false) {
   const s = D.schoolNow(d), adj = d.school ?? {};
   const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
-  const fund = s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
+  const fund = d.tier === 'college' && s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
   /** @type {[string, string][]} */
   const rows = [
     ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
