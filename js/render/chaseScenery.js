@@ -793,7 +793,7 @@ export class ChaseScenery {
     let pts = SHADE.get(t);
     if (!pts || pts.z !== z || pts.cv !== cv) {
       const az = th.sun[0] * TAU + Math.PI, r = clamp(t.h * 0.28, 1.2, 4.5);
-      const off = Math.min(4, t.h * (0.15 + (1 - th.sun[1]) * 0.25)), ra = r + off * 0.35;
+      const off = Math.min(1.5, t.h * (0.06 + (1 - th.sun[1]) * 0.09)), ra = r + off * 0.5; // (the trunk well inside its shade: thrown further, a shade looked off its tree)
       const ex = Math.cos(az), ey = Math.sin(az), nx = -ey, ny = ex, cx = t.x + ex * off, cy = t.y + ey * off;
       pts = Object.assign(/** @type {Vec3[]} */ ([]), { z, cv });
       for (let i = 0; i < 14; i++) {
