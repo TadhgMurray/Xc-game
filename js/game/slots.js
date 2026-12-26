@@ -201,6 +201,8 @@ export class Slots {
     store.del(slotKey(key, id));
     return true;
   }
+  /** a slot's save as stored, to look at (null: gone, or it won't read) @param {string} id @returns {unknown} */
+  peek(id) { return store.get(this.index().active === id ? this.key : slotKey(this.key, id)); }
   /** delete one slot's save; the others stay @param {string | null | undefined} id */
   remove(id) {
     const ix = this.index();

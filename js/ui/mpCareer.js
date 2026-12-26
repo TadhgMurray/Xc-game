@@ -1,6 +1,7 @@
 // A shared career on one device (js/game/mpCareer.js): setting it up, handing the device over
 // between turns, and race day when two or more of you are in the same race.
 
+import { keepCareer } from '../game/pastRunners.js';
 import { aheadSoon, coming, leaveMeet } from './aheadMeet.js';
 import { once } from './settle.js';
 import { $$, esc, ordinal, store } from '../util.js';
@@ -154,7 +155,7 @@ export function handover(app, g, report = null) {
 }
 /** @param {App} app @param {string} yes the button @param {() => void} then */
 function askClear(app, yes, then) {
-  ask(app, '<h3>Delete the shared career?</h3><p>This deletes the save for good, with every runner in it. Profiles and their stats stay.</p>', [yes, 'Keep it'], () => { S.deleteShared(); then(); });
+  ask(app, '<h3>Delete the shared career?</h3><p>This deletes the save for good, with every runner in it. Their results stay under Past careers on the menu. Profiles and their stats stay.</p>', [yes, 'Keep it'], () => { const g = S.loadShared(); S.deleteShared(); g?.players.forEach((x) => keepCareer(x.c)); then(); });
 }
 /** @param {App} app @param {Shared} g */
 function finished(app, g) {
