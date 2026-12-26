@@ -276,6 +276,8 @@ export class HostSession extends Session {
     const had = this.players.get(p.pid), now = this.now(), racing = this.lobby.ph === 'race';
     if (had) this.measure(had, d, now);
     else if (this.players.size >= MAX_ONLINE || racing) { if (racing) this._needFull = true; return; }
+    // (one who knows no host yet had their page loaded again: they have nothing of the lobby)
+    if (had && racing && d.name != null && !d.to) this._needFull = true;
     if (had && racing) { had.seen = now; this.back(p.pid); this.hearSay(had, d.say, now); return; }
     // the player's own pick of team stands unless the host has moved them since (a higher tv)
     if (had && (had.tv ?? 0) > (p.tv ?? 0)) Object.assign(p, { tm: had.tm, tv: had.tv });
@@ -555,7 +557,8 @@ const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?
 
 export class GuestSession extends Session {
   /** handoff: the lobby goes on when its host leaves. takeover: so does a race (as it does with handoff)
-   * @param {Chan} chan @param {SessionOpts & { handoff?: boolean, takeover?: boolean, hostPid?: string }} opts */
+   * @param {Chan} chan @param {SessionOpts & { handoff?: boolean, takeover?: boolean, hostPid?: string, again?: boolean }} opts
+   * (again: the same player as before their page was loaded again) */
   constructor(chan, opts) {
     super(chan, opts);
     const now = this.now();
@@ -572,7 +575,8 @@ export class GuestSession extends Session {
     this.lobby = /** @type {Lobby | null} */ (null);
     this.lastT = /** @type {number | null} */ (null);
     this.offSince = /** @type {number | null} */ (null);
-    this.lastAt = 0; this.sayN = 0;
+    this.lastAt = 0;
+    this.sayN = opts.again ? Math.floor(Date.now() / 1000) : 0; // (above any the host has had from them)
     /** @type {{ i: number, t: string, k: number } | null} */
     this.pending = null;
     this.hear(T.lobby, (d) => this.onLobby(d));
