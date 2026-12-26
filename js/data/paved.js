@@ -218,4 +218,6 @@ export const PAVED = {
     { surf: 'road', over: true, way: [[217, -233.9, 7], [220.9, -234.9, 7], [226.7, -236.4, 7], [231, -237.5, 7]] },
     { surf: 'road', over: true, way: [[222.6, -219.4, 6], [221.5, -221.5, 6], [220.6, -227, 6.5], [220.9, -234.9, 7]] },
   ] },
+  deerfield: { ground: [{ surf: 'road', over: true, way: [[507, -257.5, 7], [507.2, -253.5, 7], [507.3, -249.4, 7]] }, { surf: 'road', over: true, way: [[551.9, -396.9, 7], [556.6, -400.6, 7], [560.9, -405, 7]] }, { surf: 'road', over: true, way: [[542.6, -448.8, 7], [531, -462, 7], [519, -477, 7], [506, -494, 7], [495.2, -511.3, 7]] }, { surf: 'road', over: true, way: [[463.8, -647.6, 7], [460, -668, 7], [456, -690, 7], [451, -713, 6]] }, { surf: 'dirt', way: [[453, -704, 6], [451, -713, 5.6], [437, -737, 4], [424, -757, 3], [410, -777, 2.4]] }] }, // (the street across the course, the drive under it, and on until it's a dirt path under the trees)
+  rvxc: { ground: [{ surf: 'road', over: true, way: [[521.8, -710.1, 7], [517.4, -731, 7], [513.2, -751.1, 7]] }, { surf: 'road', over: true, way: [[605.3, -334.3, 7], [592, -331, 7], [580.2, -329.4, 7]] }, { surf: 'road', over: true, way: [[835.7, -212.3, 7], [837, -204, 7], [837.8, -197.1, 7]] }] }, // (the entrance road across the course, the lane by the stadium to it and to the highway)
 };
