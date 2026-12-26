@@ -130,7 +130,7 @@ function turned(F, out) {
   for (const f of F) {
     if (!f.decal) continue;
     const [a, b, c] = [f.p[f.T[0]], f.p[f.T[1]], f.p[f.T[2]]], n = cross(sub(b, a), sub(c, a)), l = Math.hypot(...n), m = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
-    if (l < 1e-6) continue;
+    if (l < 1e-6 || Math.abs(n[2]) > 0.9 * l) continue; // (a floor lies under what stands on it)
     const u = n.map((v) => v / l), L = W.at(m).map((j) => W.F[j]).filter((w) => !apart(w.b, [...m, ...m], 0.25));
     const wall = (/** @type {number} */ way) => L.some((w) => { for (let k = 0; k < w.T.length; k += 3) {
       const [p, q, r] = [w.p[w.T[k]], w.p[w.T[k + 1]], w.p[w.T[k + 2]]], N = cross(sub(q, p), sub(r, p)), A = Math.hypot(...N);
