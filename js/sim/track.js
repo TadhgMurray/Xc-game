@@ -2,6 +2,7 @@
 // gradient, the width, the cost of a meter and the pacing integral. Narrow sections box
 // runners in; hills, mud, heat, wind and the bends change what a meter costs.
 
+import { OPEN_START } from '../data/openStart.js';
 import { TERRAIN } from '../data/courses.js';
 import { clamp, lerp, smooth } from '../util.js';
 import { ovalOf, turnCost } from '../data/oval.js';
@@ -119,7 +120,7 @@ export class Track {
     /** @type {Float32Array|null} */ this.passes = null;
     /** @type {import('./climbs.js').Climb[]|null} */ this._climbs = null;
 
-    const key = [this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1, course.funnel ?? 520,
+    const key = [globalThis.OPEN_TRIAL !== false ? 'open' : '', this.D, Math.round(startWidth * 100), course.lap, course.weather, course.mud, course.rough ?? 1, course.funnel ?? 520,
       course.oval ? JSON.stringify(course.oval) : ''].join(':');
     let byKey = TRACK_CACHE.get(course.s);
     if (!byKey) TRACK_CACHE.set(course.s, (byKey = new Map()));
@@ -229,7 +230,11 @@ export class Track {
   funnel(w, startWidth) {
     // (a course whose start runs straight into a trail says how soon: the funnel narrows to the trail by then)
     const N = w.length, sw = Math.max(startWidth, w[0]), FL = this.course.funnel ?? 520;
-    for (let i = 0; i < Math.min(N, FL); i++) w[i] = Math.max(w[i], lerp(sw, w[i], smooth(i / FL)));
+    const O = globalThis.OPEN_TRIAL !== false ? OPEN_START[this.course.id]?.[this.D] : undefined; // (how wide the ground is open, each 5 m of it: a trial, tools/openstart.mjs)
+    for (let i = 0; i < Math.min(N, FL); i++) {
+      const f = Math.max(w[i], lerp(sw, w[i], smooth(i / FL))), k = i / 5;
+      w[i] = O && k < O.length - 1 ? Math.max(w[i], Math.min(f, Math.max(12, lerp(O[Math.floor(k)], O[Math.floor(k) + 1], k % 1)))) : f;
+    }
     for (let i = Math.max(0, this.D - 200); i < N; i++) {
       w[i] = lerp(w[i], Math.min(w[i], this.chute), smooth(clamp((i - (this.D - 200)) / 170, 0, 1)));
     }
