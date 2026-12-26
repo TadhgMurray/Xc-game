@@ -77,20 +77,10 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   const rank = (r, k) => 1 + res.filter((x) => (legs(x.r)[k] ?? Infinity) < (legs(r)[k] ?? Infinity)).length;
   const by = P?.time ? fmtGap(P.time - (W?.time ?? 0)) : '', gap = P?.time && P.place > 1 ? `${by}${by.includes(':') ? '' : ' s'} behind ${winners}` : 'Winners';
   const hero = P?.time
-<<<<<<< HEAD
-    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<p class="res-own">${esc(P.team?.name ?? '')}. ${gap}.${mine >= 0 ? `<br>Your leg <b>${split(legs(P)[mine])}</b>, ${ordinal(rank(P, mine))} fastest.` : ''}</p>`, go)
+    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<p class="res-own">${esc(P.team?.name ?? '')}. ${gap}.${mine >= 0 ? `<br>Your leg <b>${split(legs(P)[mine])}</b>, ${rank(P, mine) === 1 ? 'the' : ordinal(rank(P, mine))} fastest.` : ''}</p>`, go)
     : heroHtml(1, 'st', W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2), `<p class="res-own">${winners}.</p>`, go);
   const own = at ? slotOf(at).legs.map((L, k) => `<tr class="${race.playerIds.has(L.ath.id) ? 'me' : ''}"><td>${R.legs[k]} m</td><td>${esc(shortName(L.ath))}</td><td class="r"><b class="num">${split(legs(at)[k])}</b></td><td class="r">${legs(at)[k] == null ? '' : ordinal(rank(at, k))}</td></tr>`).join('') : '';
   const cells = (/** @type {Runner} */ r) => {
-=======
-    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
-      P.place === 1 ? 'the winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, goHtml('res-go', continueLabel, again))
-    : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, goHtml('res-go', continueLabel, again));
-  /** @type {(string | readonly [string, string])[]} */
-  const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
-    ...R.legs.map((d, k) => /** @type {const} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))];
-  const rows = res.map(({ place, r }) => {
->>>>>>> df19fbb6a5c963aad4c6e271e4e5aa0c2381d358
     const sp = legs(r);
     return slotOf(r).legs.map((L, k) => {
       const me = race.playerIds.has(L.ath.id), fast = sp[k] != null && sp[k] === best[k];
