@@ -342,7 +342,7 @@ export function startTrack(c, events) {
   K.syncBody(c);
   if (a.body) K.calmBody(a, fromIndoor ? 0.8 : 0.4, 'track');
   c.sched = trackSchedule(c);
-  K.note(c, `Track season, the ${t.events.map(eventName).join(' and ')}.`, 'good');
+  K.note(c, `Track season, the ${t.events.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
 }

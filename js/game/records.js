@@ -3,7 +3,7 @@
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
 import { store, fmtTime, ordinal } from '../util.js';
-import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance,
+import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
@@ -588,7 +588,7 @@ function personalBest(x, P) {
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
   const pp = o.rows[pk];
-  const thing = trk ? `the ${eventName(D)}` : `${where} (${distText(D, trk)})`;
+  const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
     out.pb = true;
