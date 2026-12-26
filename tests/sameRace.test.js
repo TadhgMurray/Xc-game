@@ -13,14 +13,15 @@ import { hashStr } from '../js/util.js';
 // (dual, Griak's high school 5K, taken again when it got its real route: js/sim/route.js; it was 734213800 on the lap's end.)
 // (Those with a player on auto pace taken again when it began to keep a little back.)
 // (All taken again when the feed's words were left out of them, WORDS their own number: not a race changed.)
+// (All but the shortest legs taken again when every runner got a kick: engine 2.)
 const WAS = {
-  shelby210: 1052484511, mtsac210: 2320271540, vcp154: 4176884993, crystal84: 2214199366, dual: 1757026593, pro: 570698370,
-  watched: 2478472049, moments: 1313158861, cuts: 3082617776, cutsTrack: 4158039785, t800: 1069275170, t1500: 3616981458,
-  mile: 3728955741, steeple: 740395021, hsSteeple: 1053425910, oval: 80478407, oval1000: 2970581328, t10000: 3995177322,
-  r4x400: 2948287362, r4x800: 1336449952, dmr: 1321293472, two: 918890840,
+  shelby210: 365641339, mtsac210: 3200879200, vcp154: 2212997272, crystal84: 2051731957, dual: 1233141521, pro: 1828195065,
+  watched: 83893425, moments: 225116641, cuts: 4249173717, cutsTrack: 1935846716, t800: 241459986, t1500: 379706097,
+  mile: 3599514997, steeple: 485539278, hsSteeple: 3998530841, oval: 2843160651, oval1000: 3277709088, t10000: 1188026077,
+  r4x400: 2948287362, r4x800: 3092142748, dmr: 3442132232, two: 2133039965,
 };
 
-/** what the feed says in all of them */ const WORDS = 4001764733;
+/** what the feed says in all of them */ const WORDS = 1550810589;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
@@ -32,5 +33,5 @@ test('every kind of race is the race it was, to the last bit', async () => {
 // All players' records can only check a run on the engine it was run on: races changed on purpose are a new engine.
 test('races that changed are a new engine', () => {
   const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
-  assert.equal(now, '1: 3290723081', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
+  assert.equal(now, '2: 1132410281', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });

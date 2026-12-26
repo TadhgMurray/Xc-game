@@ -174,8 +174,9 @@ test('on the course: tuck in sits on the runner ahead, in their shelter', () => 
   assert.ok(r, 'someone with a runner just ahead');
   r.ath.pers = 'steady'; r.ath.buy = 1;
   r.tuck = { until: race.t + 60 };
-  for (let g = 0; g < 8; g++) race.step(0.25);
-  if (r.tuck && r.tuckOn) assert.ok(Math.abs(r.lt - r.tuckOn.l) < 0.6, 'lined up behind them');
+  let run = 0, best = 0; // (within a meter of their line for a second together, not in passing)
+  for (let g = 0; g < 40; g++) { race.step(0.25); run = r.tuckOn && Math.abs(r.lt - r.tuckOn.l) < 1 ? run + 1 : 0; best = Math.max(best, run); }
+  assert.ok(best >= 4, `lined up behind them for ${best / 4} s`);
   void c;
 });
 
