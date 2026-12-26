@@ -48,7 +48,7 @@ test('no race jumps from the end of a lap to the start of the next, and the last
 
 // water by the links that no map here has: Glendoveer's pond, McAlpine's lake (world meters, off the aerial photographs)
 const WATER = /** @type {Record<string, [number, number][]>} */ ({
-  glendoveer: [[475, -745], [500, -752], [530, -755], [532, -765], [505, -775], [480, -775], [472, -760]],
+  glendoveer: [[862, -486], [884, -488], [910, -486], [914, -495], [892, -508], [871, -512], [861, -500]],
   mcalpine: [[60, -975], [180, -862], [255, -910], [258, -930], [130, -1035], [70, -1020]],
 });
 // Mt. SAC's shed, the trailer south of it and the scoreboard, and its training track's light poles (world meters, off the photograph)
