@@ -18,8 +18,9 @@ const CELL = 4;
 export class SteadyPeople {
   constructor() {
     /** how far the one followed is past a whole art pixel, art pixels: everyone is drawn this much back... */ this.x = 0; this.y = 0;
-    /** ...and the picture around them put on screen this much on @type {number[]} left, top, right, bottom in fours, CSS pixels */
-    this.boxes = [];
+    /** ...and the picture around them put on screen this much on left, top, right, bottom in fours, CSS pixels: the first
+     * n numbers of a list kept from frame to frame (emptied and grown again each time, it was made afresh every frame) */
+    this.boxes = new Float64Array(1024); this.n = 0;
     /** those cut up (cut) @type {number[]} */ this.rects = []; this.cells = new Uint8Array(0);
     /** someone is held, and the art pixel they are on */ this.held = false; this.cx = 0; this.cy = 0;
     /** @type {WeakMap<object, { x: number, y: number, no: number }>} how many art pixels each was from the one held, and in which frame */ this.on = new WeakMap();
@@ -31,7 +32,7 @@ export class SteadyPeople {
    * @param {{ x: number, y: number } | null | undefined} p @param {number} a @param {{ roll: number, cx: number, cyS: number }} [v] */
   hold(p, a, v) {
     const roll = v?.roll ?? 0; this.c = Math.cos(roll); this.s = Math.sin(roll); this.tx = v?.cx ?? 0; this.ty = v?.cyS ?? 0;
-    this.boxes.length = 0; this.no++; this.a = a; this.held = !!p;
+    this.n = 0; this.no++; this.a = a; this.held = !!p;
     const X = p ? p.x * a : 0, Y = p ? p.y * a : 0;
     this.cx = Math.round(X); this.cy = Math.round(Y); this.x = X - this.cx; this.y = Y - this.cy;
   }
@@ -54,11 +55,17 @@ export class SteadyPeople {
     if (!this.x && !this.y) return;
     const w = 0.62 * k, { c, s } = this;
     const l = x - w + Math.min(0, tx), r = x + w + Math.max(0, tx), t = y - 2.15 * k + Math.min(0, ty), b = y + 0.25 * k + Math.max(0, ty);
-    if (!s) { this.boxes.push(l, t, r, b); return; }
+    if (!s) { this.box(l, t, r, b); return; }
     // (turned with the picture, and the box that holds it)
     const mx = (l + r) / 2 - this.tx, my = (t + b) / 2 - this.ty, hw = ((r - l) * c + (b - t) * Math.abs(s)) / 2, hh = ((b - t) * c + (r - l) * Math.abs(s)) / 2;
     const X = this.tx + mx * c - my * s, Y = this.ty + mx * s + my * c;
-    this.boxes.push(X - hw, Y - hh, X + hw, Y + hh);
+    this.box(X - hw, Y - hh, X + hw, Y + hh);
+  }
+  /** @param {number} l @param {number} t @param {number} r @param {number} b */
+  box(l, t, r, b) {
+    let B = this.boxes; const n = this.n;
+    if (n + 4 > B.length) { this.boxes = new Float64Array(B.length * 2); this.boxes.set(B); B = this.boxes; }
+    B[n] = l; B[n + 1] = t; B[n + 2] = r; B[n + 3] = b; this.n = n + 4;
   }
   /** The parts of the picture with people in, put on screen again where they belong: img at (dx, dy), w by h, is there
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
@@ -67,14 +74,14 @@ export class SteadyPeople {
    * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
   blit(out, img, { dx, dy, w, h, A, sub, css }) {
     const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
-    if (this.boxes.length && (px !== dx || py !== dy)) {
+    if (this.n && (px !== dx || py !== dy)) {
       const W = Math.round(w / A), n = this.cut(W, Math.round(h / A), { px, py, css, A }), R = this.rects, f = img.width / W; // (f: finer people, pixelFine.js)
       for (let i = 0; i < n; i += 4) {
         const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
         out.drawImage(img, x * f, y * f, cw * f, ch * f, px + x * A, py + y * A, cw * A, ch * A);
       }
     }
-    this.boxes.length = 0;
+    this.n = 0;
   }
   /** the boxes grown out to cells of CELL art pixels, and those cut into rectangles that don't overlap: runs along each row,
    * a run the same as one in the row above added to it. In this.rects, art pixels of the picture (W by H, its corner at
@@ -85,7 +92,7 @@ export class SteadyPeople {
     if (this.cells.length < cw * ch) this.cells = new Uint8Array(cw * ch); else this.cells.fill(0, 0, cw * ch);
     const M = this.cells;
     let top = ch, end = 0;
-    for (let i = 0; i < B.length; i += 4) {
+    for (let i = 0; i < this.n; i += 4) {
       const x0 = Math.max(0, Math.floor((B[i] * css - px) / C)), x1 = Math.min(cw, Math.ceil((B[i + 2] * css - px) / C));
       const y0 = Math.max(0, Math.floor((B[i + 1] * css - py) / C)), y1 = Math.min(ch, Math.ceil((B[i + 3] * css - py) / C));
       if (x1 <= x0 || y1 <= y0) continue;

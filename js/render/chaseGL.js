@@ -694,10 +694,12 @@ export class GroundGL {
   sendBox(im, x, y) {
     const gl = this.gl, p = im.px, w = im.bx1 - im.bx0, at = im.at(im.bx0, im.by0);
     if (w <= 0) return;
+    if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, im.stride);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x + im.bx0, y + im.by0, w, im.by1 - im.by0, gl.RGBA, gl.UNSIGNED_BYTE,
         new Uint8Array(p.buffer, p.byteOffset + at * 4, (p.length - at) * 4));
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   }
   /** a sprite's texture & atlas UV region, packed into the atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
   spriteEntry(c) {
@@ -2388,6 +2390,7 @@ export class RecCtx {
     this.globalCompositeOperation = 'source-over'; this.filter = 'none'; this.font = ''; this.textAlign = 'start';
     this.textBaseline = 'alphabetic';
     /** @type {number[][]} subpaths, canvas pixels */ this.P = [];
+    /** round()'s, by their sides and their place in the path @type {number[][][]} */ this.rounds = [];
     /** @type {(number[] | null)[]} each subpath's corners' own distances (null or NaN: the thing's) */ this.PD = [];
     /** the distance of the next corner given, if the drawing knows it (ChaseView.path) */ this.nextD = NaN;
     /** @type {any[]} */ this.mark = [0, 0, 0, 0, 0, [0, 0, 0, 0]];
@@ -2520,12 +2523,21 @@ export class RecCtx {
   }
   /** @param {number} x @param {number} y @param {number} w @param {number} h */
   rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
+  /** a list for a round shape of n sides, one of those kept from path to path (a runner's shadow is one, two hundred of
+   * them a frame): a path is read only until the next is begun @param {number} n @returns {number[]} */
+  round(n) {
+    const L = /** @type {number[][]} */ (this.rounds[n] ??= []), i = this.P.length, len = (n + 1) * 2;
+    let out = L[i];
+    if (!out) L[i] = out = new Array(len).fill(0.5);
+    if (out.length !== len) out.length = len; // (one a line was drawn on from)
+    return out;
+  }
   /** @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} rot @param {number} a0
    * @param {number} a1 */
   ellipse(x, y, rx, ry, rot, a0, a1) {
     const m = this.m, sc = Math.hypot(m[0], m[1]), pr = Math.max(Math.abs(rx), Math.abs(ry)) * sc;
     const n = pr < 4 ? 6 : pr < 12 ? 8 : pr < 24 ? 12 : pr < 50 ? 16 : 20;
-    const c = Math.cos(rot), s = Math.sin(rot), out = new Array((n + 1) * 2), step = (a1 - a0) / n;
+    const c = Math.cos(rot), s = Math.sin(rot), out = this.round(n), step = (a1 - a0) / n;
     for (let i = 0, j = 0; i <= n; i++, j += 2) {
       const a = a0 + step * i, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
       const px = x + ex * c - ey * s, py = y + ex * s + ey * c;

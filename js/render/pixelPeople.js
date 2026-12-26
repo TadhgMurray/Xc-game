@@ -84,6 +84,11 @@ const boxFor = (k, f, wide, tall) => {
 
 /** the names of a runner's last sprites (lasts), by view and frame of the stride: made once, not a runner a frame @type {Record<string, string[]>} */
 const SLOTS = { b: [], s: [] };
+/** a stand-in may be this many times the size wanted (shrunk it stays sharp; blown up more than 1.6 times it's a block of squares),
+ * and a teammate's is looked for at this size, then the next ones up, then the one down (teamBand's steps, 1.4 times each) */
+const SHRINK = 3, TEAM_BANDS = [0, 1, 2, 3, -1];
+/** readyOf's: the poses looked for, the nearest in the stride first, and the ways turned */
+const NEAR_POSES = [0, 1, -1, 2, -2, 3, -3, 4], TURNS = [0, 1, -1];
 for (const v of ['b', 's']) for (let i = 0; i < 8; i++) SLOTS[v].push(v + i);
 /** the names a team's last sprites go under (teamAt), by team, then by size, frame and view @type {Map<string, string[]>} */
 const teamNames = new Map();
@@ -295,7 +300,7 @@ export class PixelPeople {
     // if it is ever asked for)
     const seen = got?.canvas && got.cols;
     /** @type {PixelImage | null} */ let im = null;
-    const cvOf = () => (im ??= new PixelImage(wc, hc, pp, cut));
+    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut); im.solid = true; } return im; };
     if (seen) this.keep(seen); else this.keepPx(cvOf());
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
@@ -423,16 +428,16 @@ export class PixelPeople {
    * at the exact same frame of the stride stands in if it's close in size. Never substitutes a
    * different stride frame (which froze runners' arms and legs); visible mid/near runners with no
    * cached stand-in bake immediately (up to 6/frame) so they don't flash to unoutlined live drawing.
-   * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string, teamKey?: string, queue?: () => void }} at
+   * @param {DrawnRunner} r @param {{ view: string, fr: number, k: number, key: string, teamKey?: string, queue?: () => void, own?: () => Sprite | null }} at
    * @param {() => Sprite} make @returns {Sprite | null}
    */
-  held(r, { view, fr, k, key, teamKey, queue }, make) {
+  held(r, { view, fr, k, key, teamKey, queue, own }, make) {
     // (there already, as most are: nothing to stand in for it)
     if (this.cache.has(key)) return this.shows(r, view, fr, k, teamKey, /** @type {Sprite} */ (this.get(key, make, true)));
     const last = lasts.get(r) ?? {}, slot = SLOTS[view][fr];
     lasts.set(r, last);
     const f = this.f || 1;
-    const sizeOk = (/** @type {Sprite | null | undefined} */ o) => !!o && (o.k ?? 0) > 0 && k / (o.k ?? 1) <= 1.6 && (o.k ?? 1) / k <= 1.6;
+    const sizeOk = (/** @type {Sprite | null | undefined} */ o) => !!o && (o.k ?? 0) > 0 && k / (o.k ?? 1) <= 1.6 && (o.k ?? 1) / k <= SHRINK;
     const stand = () => {
       const o = last[slot];
       return o && Math.abs((o.k ?? 0) - k) < k * 0.12 ? o : null;
@@ -441,16 +446,21 @@ export class PixelPeople {
     const anyCached = sb ?? (sizeOk(last[view + '*']) ? last[view + '*'] : null) ?? null;
     const coarse = !!sb && Math.abs((sb.k ?? 0) / k - 1) > 0.12;
     const hero = r === this.sc.follow || !!r.isPlayer;
+    const mine = anyCached ? null : own?.() ?? null; // (none they've been drawn with: one of theirs made and not yet used)
     // Same-team outlined pixel stand-in keyed by size band (<=1.4x step) avoids BOTH the
     // 200-runner main-thread freeze, plain-cartoon flash, AND tiny far sprites blowing up 10-20x
     // into giant dark/black boxy silhouettes.
     const kb = this.teamBand(k);
-    const rawTeam = !anyCached && teamKey ? (this.teamAt.get(teamName(view, kb, teamKey, fr)) ?? this.teamAt.get(teamName(view, kb, teamKey, -1)) ?? null) : null;
-    const teamStand = sizeOk(rawTeam) ? rawTeam : null;
-    const hasStand = anyCached ?? teamStand;
+    let teamStand = null;
+    if (!anyCached && !mine && teamKey) for (const d of TEAM_BANDS) {
+      const o = this.teamAt.get(teamName(view, kb + d, teamKey, fr)) ?? this.teamAt.get(teamName(view, kb + d, teamKey, -1)) ?? null;
+      if (sizeOk(o)) { teamStand = o; break; }
+    }
+    const hasStand = anyCached ?? mine ?? teamStand;
     const near = k / f >= 18;
     const budget = hero ? Infinity : hasStand ? 4.0 : (near ? 12.0 : 8.0);
-    const wantBake = hero || (this.bt < budget && (!sb || coarse));
+    // (one made already by a worker is taken whatever this frame has spent)
+    const wantBake = hero || ((!sb || coarse) && (this.bt < budget || (!hasStand && this.ahead.has(key))));
     const s = this.get(key, make, wantBake);
     if (!s) {
       if (queue && !anyCached) queue();
@@ -845,13 +855,15 @@ export class PixelPeople {
     // (there already, as most are: nothing made to make it with)
     const spr = !odd && this.cache.has(key) ? this.shows(r, 'b', fr, k, w.teamKey, /** @type {Sprite} */ (this.get(key, NONE, true)))
       : this.backNew(r, w, [fr, k, turn], key, big);
-    if (!spr) return false;
-    this.put(ctx, spr, x, y, kTrue);
-    if (odd) return true;
+    if (spr) this.put(ctx, spr, x, y, kTrue);
+    if (odd) return !!spr;
     if (!big) {
       NOW[0] = k; NOW[1] = fr; NOW[2] = kTrue; NOW[3] = turn; NOW[4] = ang; NOW[5] = o.bonk ? 1 : 0;
+      // (one with no picture yet too: at speed this frame's pose is gone by when it comes back, and with no more than that
+      // asked for they were without one frame after frame)
       this.planNext(r, NOW, w.keyAt, w.specAt);
     }
+    if (!spr) return false;
     // before the gun (the start sheet up), the rest of the stride is made, so the start has
     // nothing new to make all at once
     if (this.sc.race?.t === 0 && this.bt < 4) this.backRest(w, [fr, k, turn]);
@@ -869,7 +881,22 @@ export class PixelPeople {
     }
     const box = () => boxFor(k, f, 0.95, 2.05);
     const queue = () => { if (!big) this.plan({ key, k, box: box(), spec: w.specAt(fr, k, turn), o: this.ss(k) }); };
-    return this.held(r, { view: 'b', fr, k, key, teamKey: w.teamKey, queue }, () => this.sprite(box(), drawOf(w.specAt(fr, k, turn)), this.ss(k), key));
+    return this.held(r, { view: 'b', fr, k, key, teamKey: w.teamKey, queue, own: () => this.readyOf(w, [fr, k, turn]) }, () => this.sprite(box(), drawOf(w.specAt(fr, k, turn)), this.ss(k), key));
+  }
+  /**
+   * A picture of this very runner already made, the likest there is to the one wanted: this pose, else the ones either side of it
+   * in the stride, turned this way or not, at this size or those next to it @param {Behind} w
+   * @param {number[]} at [fr, k, turn] @returns {Sprite | null}
+   */
+  readyOf(w, [fr, k, turn]) {
+    const kb = k / this.f, ks = [k, this.nextBand(kb, 1) * this.f, this.nextBand(kb, -1) * this.f];
+    for (const j of NEAR_POSES) for (const kk of ks) for (const tn of turn ? [turn, 0] : TURNS) {
+      const at = (fr + j) & 7, key = w.keyAt(at, kk, tn);
+      if (!this.cache.has(key) && !this.ahead.has(key)) continue;
+      const s = this.get(key, () => this.sprite(boxFor(kk, this.f, 0.95, 2.05), drawOf(w.specAt(at, kk, tn)), this.ss(kk), key), true);
+      if (s) { s.k ??= kk; return s; }
+    }
+    return null;
   }
   /** the next of a runner's stride not made yet, made @param {Behind} w @param {number[]} at [fr, k, turn] */
   backRest(w, [fr, k, turn]) {

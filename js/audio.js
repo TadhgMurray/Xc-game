@@ -307,7 +307,7 @@ function breath(inhale, dur, vol, dest) {
 /** how hard the runner is breathing, 0..1: how near their limit they're running and how empty the tank @param {Runner}
  * r */
 function puffOf(r) {
-  const cs = r.ph?.cs || 5, eff = (r.es ?? r.vEq ?? r.v) / cs, tank = r.ph?.dprime ? 1 - clamp(r.w / r.ph.dprime, 0, 1) : 0;
+  const cs = r.ph?.cs || 5, eff = (r.es >= 0 ? r.es : r.vEq ?? r.v) / cs, tank = r.ph?.dprime ? 1 - clamp(r.w / r.ph.dprime, 0, 1) : 0;
   return clamp((eff - 0.72) / 0.35, 0, 1) * 0.65 + tank * 0.35 + (r.ctrl?.surge || r.bonk ? 0.2 : 0);
 }
 /** @param {Session} S @param {Runner} focus @param {number} dt @param {number} vol @param {AudioNode} dest */

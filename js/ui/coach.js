@@ -356,7 +356,7 @@ function officeHandlers(app, g, e) {
       if (act === 'prospects') return prospects(app, g);
       if (act === 'week') { C.startWeek(g); save(g); return route(app, g); }
       if (act === 'year') { C.endYear(g); save(g); return CY.yearEnd(app, g, nav(app, g)); }
-      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3>' + '<p>This deletes the save.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); app.home(); });
+      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); app.home(); });
     },
   });
 }
