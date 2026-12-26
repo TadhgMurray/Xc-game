@@ -169,6 +169,9 @@ def draw():
     WIDE={'river':6,'canal':5,'stream':2.2,'ditch':1.4,'drain':1.4}
     trace=json.load(open(R+'tools/lidar/watertrace.json')) # (water as an aerial photograph has it, where the map's is wrong: add and dry, rings in the game's meters)
     mercs=json.load(open(S+'merc.json')); r1=lambda P:[round(float(c),1) for p in P for c in p]; tot=[0,0,0]; left={}; WF=R+'js/data/startWater.js'; starts=json.loads(open(WF).read().split('START_WATER = ')[1].rstrip().rstrip(';')) if only and os.path.exists(WF) else {}
+    # a bridge the map ends short of its banks (the land as measured goes up past its ends): so many meters longer at each end
+    # (Van Cortlandt's old railway bridge: over the parkway, and over the course beside it)
+    LONGER={'w105354674':(13,10)}
     for c,BB in real.items():
         if only and c not in only: continue
         p=f'{R}js/data/osm/{c}.js'; head,o=open(p).read().split('export const OSM = '); o=json.loads(o.rstrip().rstrip(';'))
@@ -176,6 +179,10 @@ def draw():
         f=json.load(open(f'{R}tools/lidar/fits/{c}.json')); w=proj(f,mercs[c]); have=[]; new=[]; ribs=[]
         course=ran(W0[c]); runs=[(q[0],q[1],(q+[0])[2]) for q in W0[c]['runs']]; own=set()
         asph=unary_union([LineString(list(zip(r[3::2],r[4::2]))).buffer(r[1]/2+1.3) for r in o['roads'] if len(r)>=7 and LineString(list(zip(r[3::2],r[4::2]))).distance(course)<700] or [Point(0,0).buffer(.01)])
+        for b in BB:
+            for i,m in enumerate(LONGER.get(b['id'],())):
+                P=b['pts'][::-1] if i else b['pts']; (ax,ay),(bx,by)=P[0],next(q for q in P if math.dist(q,P[0])>1); d=math.dist((ax,ay),(bx,by))
+                e=[ax+(ax-bx)*m/d,ay+(ay-by)*m/d]; b['pts']=b['pts']+[e] if i else [e]+b['pts']; q=LineString(b['app'][i]); s=q.project(Point(e)); b['app'][i]=[e]+[k for k in b['app'][i] if q.project(Point(k))>s+1]
         for b in BB:
             q=[]
             for a in b['pts']:

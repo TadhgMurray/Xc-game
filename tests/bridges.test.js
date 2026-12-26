@@ -56,3 +56,30 @@ test("bridges: no tuft on a bridge's planks, in the water or on its bank", async
   }
   assert.ok(n > 50, `${n}`);
 });
+
+test('bridges: one that comes out onto the course stands, and stops at its edge', async () => {
+  for (const [id, x, y] of /** @type {const} */ ([['oakville', 477, -442], ['ridges', 474, -679], ['mcalpine', 417, -51]])) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 }), clear = v.clearOf();
+    const f = v.roads.filter((/** @type {any[]} */ r) => r[0] === 'f' && r.some((q, k) => k > 2 && k % 2 && Math.hypot(q - x, r[k + 1] - y) < 3));
+    assert.equal(f.length, 1, `${id}: it stands`);
+    for (let k = 3; k < f[0].length; k += 2) assert.ok(clear(f[0][k], f[0][k + 1], f[0][1] / 2), `${id}: off the course at ${f[0][k]}, ${f[0][k + 1]}`);
+  }
+});
+
+test('water: no tree and no bush stands in it', async () => {
+  for (const id of ['oakville', 'killens', 'mcalpine']) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 });
+    let n = 0;
+    for (const c of v.aTrees.values()) for (const t of c) { n++; assert.ok(!v.wetAt(t.x, t.y, 0), `${id}: ${t.x}, ${t.y}`); }
+    assert.ok(n > 1000);
+  }
+});
+
+test("bridges: Van Cortlandt's old railway bridge goes over the course, well above the runners", async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'vcp')), { meters: 5000 });
+  const [f] = v.roads.filter((/** @type {any[]} */ r) => r[0] === 'f' && Math.hypot(r[3] - 992, r[4] + 1253) < 5), n = f.length;
+  let near = 1e9, p0 = 0;
+  for (let p = 0; p < v.lap; p++) { const d = Math.hypot(v.X[p] - 994, v.Y[p] + 1233); if (d < near) { near = d; p0 = p; } }
+  assert.ok(near < 5);
+  assert.ok(Math.min(v.landZ(f[3], f[4]), v.landZ(f[n - 2], f[n - 1])) - v.landZ(v.X[p0], v.Y[p0]) > 3.5);
+});

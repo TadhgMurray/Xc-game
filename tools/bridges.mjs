@@ -61,7 +61,11 @@ export function faultsOf(v) {
   const ways = [...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3), kind: String(r[0]), w: Number(r[1]) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1), kind: 'rail', w: 4 }))];
   const roads = v.roads ?? osm.roads, laid = new Set(); // (laid on the ground by clearRoads)
   /** @type {Set<string>} */ const had = new Set(roads.filter((/** @type {any[]} */ r) => (r[2] & 2) || r[0] === 'u').map((/** @type {any[]} */ r) => r.slice(3).join()));
-  osm.roads.forEach((r, i) => { if ((r[2] & 2) && !had.has(r.slice(3).join())) laid.add(i); });
+  osm.roads.forEach((r, i) => {
+    if (!(r[2] & 2) || had.has(r.slice(3).join())) return;
+    const L = every2(r.slice(3)); // (or it stops at the course's edge)
+    if (!roads.some((/** @type {any[]} */ q) => { if (q[0] !== 'f' || r[0] !== 'f') return false; const M = every2(q.slice(3)); return M.every(([x, y]) => away(L, x, y) < 1.2); })) laid.add(i);
+  });
   // (the footbridges: each as it is drawn, laid as a path, or the course's own planks, clearRoads)
   const E = bridgeEnds(ways, land), tips = new Map(), key = (/** @type {number} */ x, /** @type {number} */ y) => `${Math.round(x)}|${Math.round(y)}`;
   for (const w of ways) for (const k of [key(w.xy[0], w.xy[1]), key(w.xy[w.xy.length - 2], w.xy[w.xy.length - 1])]) tips.set(k, (tips.get(k) ?? 0) + 1);
