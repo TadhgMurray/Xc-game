@@ -15,6 +15,7 @@ import argparse, csv, io, json, math, os, re, subprocess, sys, time, urllib.requ
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.spatial import cKDTree
+from pull import pull
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, '..', '..')
 ap = argparse.ArgumentParser()
@@ -158,12 +159,12 @@ def tiles():
     def tile(u):
         f = os.path.join(o.work, os.path.basename(u) + '.npz')
         if not os.path.exists(f):
-            q = laspy.read(io.BytesIO(whole(u))); k = np.arange(len(q.x)) % 3 == 0; crs = q.header.parse_crs(); crs = crs.sub_crs_list[0] if crs.is_compound else crs
+            g = pull(u, o.work); q = laspy.read(g); os.remove(g); k = np.arange(len(q.x)) % 3 == 0; crs = q.header.parse_crs(); crs = crs.sub_crs_list[0] if crs.is_compound else crs
             lo, la = Transformer.from_crs(crs, 4326, always_xy=True).transform(np.asarray(q.x)[k], np.asarray(q.y)[k])
             m = (lo > bb[0]) & (lo < bb[2]) & (la > bb[1]) & (la < bb[3]); w = world(np.c_[lo[m], la[m]])
             np.savez(f, p=np.c_[w, np.asarray(q.z)[k][m]].astype(np.float32), c=np.c_[np.asarray(q.classification)[k][m], np.asarray(q.number_of_returns)[k][m]].astype(np.uint8))
         z = np.load(f); return z['p'], z['c']
-    with ThreadPoolExecutor(3) as ex: return list(ex.map(tile, U))
+    return [tile(u) for u in U]  # (one after the other: each comes in eight pieces at a time)
 
 
 if SEEN.get('tiles') and not os.path.exists(npz): Q = tiles(); np.savez(npz, p=np.concatenate([q[0] for q in Q]), c=np.concatenate([q[1] for q in Q]))
