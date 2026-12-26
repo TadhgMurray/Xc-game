@@ -61,6 +61,10 @@ export const KNOWN = {
   oakville: [[543, -91, 'the map has the road go on, but the photo shows only trees']],
   mis: [[724, -1266, 'the course leaves the lane, which goes on beside it']],
   polegreen: [[153, -450, 'the drive ends at the field']],
+  timpanogos: [[383, -441, 'the cart path ends at a green'], [470, -387, 'the cart path ends at a tee'], [487, -392, 'the cart path ends at a tee'], [233, -516, 'the cart path ends in the dirt'],
+    [306, -500, 'the cart path ends at a tee'], [125, -431, 'the cart path ends at a tee'], [326, -293, 'the cart path ends at a tee'], [547, -89, 'the cart path ends at a green'],
+    [558, -225, 'the cart path ends at a tee'], [391, -262, 'the cart path ends at a tee']],
+  cottonwood: [[754, -309, 'the edge of a parking lot']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
