@@ -299,3 +299,5 @@ await import('./courseFold.test.js');
 // the race's sound (audio.js)
 await import('./sound.test.js');
 await import('./autoPace.test.js');
+// a horse racing track around a course (render/chaseRoads.js)
+await import('./racetrack.test.js');
