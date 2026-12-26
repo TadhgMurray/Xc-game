@@ -2,6 +2,7 @@
 // race, the sound and the panels, and sends the race's places as soon as the worker has drawn the last. For what isn't drawn there
 // (the side view, several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
+import { letAheadGo } from '../render/ahead.js';
 import { pageFacts, shrunk } from '../render/standIn.js';
 import { VIEW } from '../render/viewOpts.js';
 import { drawable, pack, pictureOf, roomFor } from '../render/viewPack.js';
@@ -53,6 +54,7 @@ export class ViewHand {
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
     scene.cv.after(cv);
     scene.opts.noPrewarm = true; // (the page makes no behind view of its own)
+    letAheadGo();
   }
   /** the picture is its to draw */
   get on() { return !this.gone && this.scene.view === 'chase' && this.scene.fixedS === null; }
