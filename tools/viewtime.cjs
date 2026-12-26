@@ -1,0 +1,85 @@
+// A whole race from behind, timed by the pictures shown: drawn by the page as ever, and by a worker (?viewworker=1), whose own drawing
+// perf.cjs can't see. The gun at 1x, then the speed put up five seconds in, as people play it. No GPU here: its calls are not made once
+// the race is warm, so this is the processor's side only.
+//
+//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker] [--size 1366x768] [--json file]
+//
+// --cpu slows the page alone (Chrome slows no worker), so the worker's drawing is slowed here: its clock runs as many times faster while it
+// draws, so what is held to so many milliseconds a picture (sprites) stops when it would on such a machine, and it is then held as long.
+// Handing the picture over costs a worker about a millisecond at full speed, slowed as well. Each line: between one picture and the next (ms),
+// how many gaps were over 50 and 100, the longest and when they came, and the page's own longest frames.
+const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve, opt } = require('./pagekit.cjs');
+const src = fs.readFileSync(path.join(__dirname, 'perf.cjs'), 'utf8'), at = src.indexOf('function patch(seed)');
+const patch = eval('(' + src.slice(at, src.indexOf('\n}\n', at) + 2) + ')'); // (the GPU's calls, and the random numbers seeded)
+const root = path.resolve(opt('root', path.join(__dirname, '..'))), cpu = +opt('cpu', 4), speed = +opt('speed', 32), div = opt('div', 'colM'), [W, H] = opt('size', '1366x768').split('x').map(Number);
+/** how much slower than here a page slowed cpu times really runs (measured at 4: 4.24), and the handing over, ms */
+const SLOW = cpu > 1 ? cpu * 1.06 : 1, HAND = 1.1 * (SLOW - 1);
+const DRAW = 'inDepth(); scene.frame(A[1]);';
+
+/** the worker's program, its drawing slowed and noted @param {string} t */
+function timed(t) {
+  if (!t.includes(DRAW)) throw new Error('viewWorker.js draws another way now: tools/viewtime.cjs DRAW');
+  return t.replace(/standIn\(m\.page,.*\n/, (m) => `${m}(${patch})(1);\n`).replace(DRAW, `inDepth(); {
+    const now = Performance.prototype.now.bind(performance), t0 = now(), slow = globalThis.__slow ?? 1;
+    if (slow > 1) performance.now = () => t0 + (now() - t0) * slow;
+    try { scene.frame(A[1]); } finally { delete performance.now; }
+    const end = t0 + (now() - t0) * slow + (slow > 1 ? ${HAND} : 0);
+    while (now() < end);
+    (globalThis.__log ??= []).push([performance.timeOrigin + now(), race.t]);
+  }`);
+}
+/** @param {string} course @param {'page' | 'worker'} way @param {number} seed */
+async function race(course, way, seed) {
+  const S = await serve(root), b = await chromium.launch();
+  try {
+    const p = await b.newPage({ viewport: { width: W, height: H } });
+    p.on('pageerror', (e) => console.log('page error', e.message));
+    p.on('console', (m) => { if (/view worker/.test(m.text())) console.log(m.text().slice(0, 300)); });
+    await p.route('**/viewWorker.js*', async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: timed(await x.text()) }); });
+    await p.addInitScript(patch, 1);
+    await p.addInitScript(([c, d]) => { localStorage.setItem('harrier.viewPick', '"chase"'); localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: d, field: 'champ' })); }, [course, div]);
+    await p.goto(`${S.url}?film&worker${way === 'worker' ? '&viewworker=1' : ''}`);
+    await p.click('#menu [data-go=quick]'); await p.waitForSelector('#q-go');
+    await p.evaluate((s) => { globalThis.__reseed(s); document.querySelector('#q-go').click(); }, seed);
+    await p.waitForSelector('[data-o=go]', { timeout: 60000 }); await p.waitForTimeout(500); await p.click('[data-o=go]');
+    // made ready, all of it, before the gun, as it is in the seconds a race is waited for
+    await p.evaluate(async () => {
+      const s = globalThis.__film.screen, nap = () => new Promise((r) => { requestAnimationFrame(r); });
+      for (let i = 0; i < 4000 && !s.state.warm; i++) { s.draw(0); await nap(); }
+      for (let i = 0; i < 400 && (i < 60 || !s.scene.pwDone); i++) { s.hud(); s.draw(0); await nap(); }
+      await s.hand?.settled();
+    });
+    const w = p.workers().find((x) => /viewWorker/.test(x.url()));
+    if ((way === 'worker') !== !!w) throw new Error(`the ${way} was to draw it, and doesn't`);
+    if (w) await w.evaluate((k) => { globalThis.__K.stub = true; globalThis.__slow = k; globalThis.__log = []; }, SLOW);
+    const runners = await p.evaluate((v) => {
+      const s = globalThis.__film.screen, F = (globalThis.__frames = []), tick = s.tick;
+      globalThis.__K.stub = true; s.state.speed = 1; s.filmStep(1 / 60); s.state.autoSlowed = true;
+      setTimeout(() => { s.setSpeed(v, true); }, 5000);
+      s.tick = function (now) { tick.call(s, now); F.push([performance.timeOrigin + performance.now(), s.race.t, now]); };
+      globalThis.__film.hold = false;
+      return s.race.runners.length;
+    }, speed);
+    const c = await p.context().newCDPSession(p);
+    if (cpu > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: cpu });
+    await p.waitForFunction(() => { const r = globalThis.__film.screen.race; return r.player.done || r.done; }, null, { timeout: 280000, polling: 1000 });
+    const F = await p.evaluate(() => globalThis.__frames), L = w ? await w.evaluate(() => globalThis.__log) : F;
+    return { course, way, seed, runners, L, F };
+  } finally { await b.close(); S.close(); }
+}
+const q = (/** @type {number[]} */ v, /** @type {number} */ f) => v[Math.min(v.length - 1, Math.floor(v.length * f))].toFixed(1);
+/** @param {Awaited<ReturnType<typeof race>>} r */
+function say({ course, way, seed, runners, L, F }) {
+  const g = L.slice(1).map((x, i) => [x[0] - L[i][0], x[1]]).sort((a, b) => a[0] - b[0]), v = g.map((x) => x[0]), P = F.slice(1).map((x, i) => x[2] - F[i][2]).sort((a, b) => b - a);
+  console.log(`${course.padEnd(8)} ${way.padEnd(6)} seed ${seed}, ${runners} runners: ${L.length} pictures, apart p50 ${q(v, 0.5)} p95 ${q(v, 0.95)} p99 ${q(v, 0.99)}; over 50: ${v.filter((x) => x > 50).length}, over 100: ${
+    v.filter((x) => x > 100).length}; longest ${g.slice(-3).reverse().map((x) => `${x[0].toFixed(0)} at ${x[1].toFixed(0)} s`).join(', ')}; the page's frames ${P.slice(0, 2).map((x) => x.toFixed(0)).join(', ')}`);
+}
+(async () => {
+  const all = [], list = opt('course', 'lavern,mtsac').split(',').flatMap((c) => opt('ways', 'page,worker').split(',').map((w) => [c, w]));
+  for (const seed of opt('seeds', '1,2,3').split(',').map(Number)) {
+    for (const [c, w] of list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1])) { // (in no order, so a busy machine is held against neither)
+      const r = await race(c, w, seed); say(r); all.push(r);
+      if (opt('json', '')) fs.writeFileSync(opt('json', ''), JSON.stringify(all));
+    }
+  }
+})().catch((e) => { console.error(e); process.exit(1); });
