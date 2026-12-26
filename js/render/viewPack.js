@@ -21,9 +21,10 @@ const HEAD = 32, EACH = 13;
 /** the ground sent with each picture, from behind the one followed to past the farthest drawn (chase.js reach), m */
 const BACK = 40, AHEAD = 800;
 
-/** What can be drawn there so far: a race on foot, over country or on a flat track, with nothing on the course that the race itself moves.
+/** What can be drawn there so far: a race on foot, with nothing on the course that the race itself moves. Not on a track, whose
+ * ground is drawn on the canvas, cut off at lines inside an art pixel: a worker's canvas cuts those hard, and they'd show.
  * @param {SceneRace} race */
-export const drawable = (race) => !race.steeple && !race.cuts && !race.onCourse && !('figures' in race);
+export const drawable = (race) => !race.course.track && !race.steeple && !race.cuts && !race.onCourse && !race.online && !('figures' in race);
 
 /** The race as the drawing wants it, to be sent (postMessage copies it, and what two of its parts share they still share).
  * @param {SceneRace} race */
@@ -50,7 +51,7 @@ export function raceFrom(q) {
   /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
   const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
     player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
-    done: false, steeple: null, cuts: null, onCourse: null,
+    steeple: null, cuts: null, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };
   return /** @type {SceneRace} */ (/** @type {unknown} */ (race));
 }
@@ -63,7 +64,7 @@ export const roomFor = (race) => HEAD + race.runners.length * EACH + (BACK + AHE
 export function pack(A, race, set, dt, look, side = false) {
   const { runners: R, order: O, track: tr } = race, f = set.follow, g = set.ghost, w = race.weather;
   A[0] = race.t; A[1] = dt; A[2] = set.timeScale; A[3] = set.zoomTarget; A[4] = set.insetBottom; A[5] = set.hideBottom;
-  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0); A[8] = tr.wet;
+  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0); A[8] = tr.wet;
   if (g) { A[9] = g.s; A[10] = g.l; A[11] = g.v; A[12] = g.done ? 1 : 0; }
   if (w) {
     const st = w.state();
@@ -93,7 +94,7 @@ const groundFrom = (s, n) => clamp(Math.floor(s) - BACK, 0, Math.max(0, n - BACK
 export function unpack(A, race, set, look) {
   const { runners: R, order: O, track: tr } = race, g = set.ghost, w = race.sky;
   race.t = A[0]; set.timeScale = A[2]; set.zoomTarget = A[3]; set.insetBottom = A[4]; set.hideBottom = A[5];
-  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; race.done = (A[7] & 8) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
+  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
   if (g) { g.s = A[9]; g.l = g.vl = A[10]; g.v = A[11]; g.done = A[12] > 0; }
   if (w) {
     w.rain = A[13]; w.kind = KINDS[A[14]] ?? 'rain'; w.snowing = A[15] > 0; w.temp = A[16]; w.wind.speed = A[17]; w.wind.to = A[18];

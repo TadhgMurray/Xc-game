@@ -168,7 +168,7 @@ function cleanResult(x) {
   const me = Math.round(num(r.me, 1, 999, 0)), th = Math.round(num(r.th, 1, 999, 0));
   if (!me || !th || me === th) return null;
   return {
-    s: Math.round(num(r.s, 1, 99, 1)), w: Math.round(num(r.w, 0, 60, 0)), k: r.k.slice(0, 24), m: cleanText(r.m, '', 60),
+    s: Math.round(num(r.s, 1, 99, 1)), w: Math.round(num(r.w, 0, 60, 0)), k: r.k.slice(0, 24), m: cleanText(r.m, ''),
     vs: r.vs.slice(0, 80), me, th, d: +num(r.d, 0, 3600, 0).toFixed(2), live: !!r.live, at: num(r.at, 0, 1e14, 0),
   };
 }
@@ -274,62 +274,33 @@ K.hooks.recorded = (c, race, meet) => {
 
 // --- the table ---------------------------------------------------------------------------------------
 /** a meeting's name, the same from both sides @param {string} u whose result it is @param {{ vs: string, s: number, k: string }} r */
-const meetingKey = (u, r) => [[u, r.vs].sort().join('|'), r.s, r.k].join('|');
-// Each meeting between two members counts once. When both have it (one raced the other in their own career, the other did
-// the same), a live race stands, or else the one that was run first: what is in the table stays in it.
-/** @param {{ members: string[], results: Record<string, LeagueResult[]> }} L @returns {{ u: string, r: LeagueResult }[]} */
-function counted(L) {
-  /** @type {Map<string, { u: string, r: LeagueResult }>} */
-  const by = new Map();
-  for (const u of [...L.members].sort()) {
-    for (const r of L.results[u] ?? []) {
-      if (r.vs === u || !L.members.includes(r.vs)) continue;
-      const key = meetingKey(u, r), had = by.get(key)?.r;
-      if (!had || (r.live !== had.live ? r.live : r.at < had.at)) by.set(key, { u, r });
-    }
-  }
-  return [...by.values()];
-}
-/** what counts between `uid` and the others, from their side, oldest first; `by`: whose race it was
- * @param {League} L @param {string} uid @returns {(LeagueResult & { by: string })[]} */
-export function resultsOf(L, uid) {
-  return counted(L).flatMap(({ u, r }) => (u === uid ? [{ ...r, by: u }] : r.vs === uid ? [{ ...r, by: u, vs: u, me: r.th, th: r.me }] : [])).sort((a, b) => a.at - b.at);
-}
-/** the league as this device has it, with my own newest results @param {MyLeague} L @returns {League} */
-export function leagueNow(L) {
-  const C = L.cache ?? { code: L.code, name: L.name, members: [], entries: {}, results: {} };
-  return { ...C, results: { ...C.results, [L.uid]: L.results ?? [] } };
-}
-/** the friends against whom the result at this meet is in before a career gets to it (they have run it), one each
- * @param {Career} c @param {Meet} meet @returns {{ n: string, r: LeagueResult }[]} */
-export function alreadyIn(c, meet, s = loadLeagues()) {
-  if (c.coached || c.mp) return [];
-  /** @type {Map<string, { n: string, r: LeagueResult }>} */
-  const out = new Map();
-  for (const L of s.list) {
-    for (const r of resultsOf(leagueNow(L), L.uid)) {
-      const e = L.cache?.entries[r.vs];
-      if (r.s === c.season && r.k === meet.key && e && !out.has(r.vs)) out.set(r.vs, { n: `${e.first} ${e.last}`, r });
-    }
-  }
-  return [...out.values()];
-}
+export const meetingKey = (u, r) => [[u, r.vs].sort().join('|'), r.s, r.k].join('|');
+// Each meeting between two members counts once: when both have it (one raced the other in their
+// own career, the other did the same), the first one listed by account id stands. stands: who won each
+// one that did (its key from meetingKey), and whose race it was.
 /** @param {League} L */
 export function leagueTable(L) {
   const rows = new Map(L.members.map((u) => [u, { uid: u, w: 0, l: 0, races: 0, rank: 0 }]));
   /** @type {Record<string, Record<string, number>>} h2h[a][b]: wins of a over b */
   const h2h = {};
-  for (const { u, r } of counted(L)) {
-    const them = rows.get(r.vs), me = rows.get(u);
-    if (!them || !me) continue;
-    const [a, b] = r.me < r.th ? [me, them] : [them, me];
-    a.w++; b.l++; a.races++; b.races++;
-    const wins = (h2h[a.uid] ??= {});
-    wins[b.uid] = (wins[b.uid] ?? 0) + 1;
+  /** @type {Map<string, { by: string, won: string }>} */
+  const stands = new Map();
+  for (const u of [...L.members].sort()) {
+    for (const r of L.results[u] ?? []) {
+      const them = rows.get(r.vs), me = rows.get(u);
+      if (!them || !me || r.vs === u) continue;
+      const key = meetingKey(u, r);
+      if (stands.has(key)) continue;
+      const [a, b] = r.me < r.th ? [me, them] : [them, me];
+      stands.set(key, { by: u, won: a.uid });
+      a.w++; b.l++; a.races++; b.races++;
+      const wins = (h2h[a.uid] ??= {});
+      wins[b.uid] = (wins[b.uid] ?? 0) + 1;
+    }
   }
   /** @param {string} uid */
   const end = (uid) => at(L.entries, uid)?.a.end ?? 0;
   const list = [...rows.values()].sort((x, y) => y.w - x.w || x.l - y.l || end(y.uid) - end(x.uid));
   list.forEach((r, i) => (r.rank = i + 1));
-  return { rows: list, h2h };
+  return { rows: list, h2h, stands };
 }

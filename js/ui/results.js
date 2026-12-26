@@ -4,13 +4,14 @@ import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
-import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace, gapS } from '../util.js';
+import { eventName, xcDist, raceDiv } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
 import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
+import { drawable } from '../render/viewPack.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
 import { factsRow } from './facts.js';
@@ -71,7 +72,7 @@ const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:1
 function winHow(margin, hasSecond) {
   if (!hasSecond) return 'running alone';
   if (margin < 1) return 'in a sprint';
-  return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
+  return margin < 15 ? `by ${gapS(margin)}` : `by ${gapS(Math.round(margin), 0)}`;
 }
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
@@ -389,7 +390,7 @@ export function whereHtml({ race, P, myTeam }) {
 /** Where and what it was, over the results @param {Race} race @param {number} n how many finished */
 function bandText(race, n) {
   const { name, place = '' } = race.course, at = [name, place.startsWith(name) ? place.slice(name.length).replace(/^, /, '') : place].filter(Boolean).join(', ');
-  return `${esc(at)}.<br>${esc(`${race.div.short} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
+  return `${esc(at)}.<br>${esc(`${raceDiv(race.div)} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
 }
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
@@ -485,7 +486,7 @@ export function continueButtons(app, race, onContinue, again) {
   const again2 = $opt('#res-go2');
   if (again2) again2.onclick = go;
   if (!again) return;
-  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 })); // (its course begun on for the next go)
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };

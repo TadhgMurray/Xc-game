@@ -25,8 +25,8 @@ import { relayUrl, claudeUse, wait } from './config.js';
  * @property {(coll: string, field: string, v: string) => Promise<{ id: string, data: Doc }[]>} having
  *   documents in a collection whose array field holds a value
  */
-/** @typedef {{ kind: 'claude', user: ClaudeUser, db: Db, uid: string } | { kind: 'relay', base: string, google?: string }
- *   | { kind: null }} Backend google: its client id there, if you can sign in with Google */
+/** @typedef {{ kind: 'claude', user: ClaudeUser, db: Db, uid: string } | { kind: 'relay', base: string }
+ *   | { kind: null }} Backend */
 /** @typedef {{ kind: 'claude' | 'relay', uid: string, user: string, no?: number }} Me no: their number (server/numbers.mjs) */
 /** @typedef {{ code: string, name: string, members: string[], entries: Doc, results: Doc }} League */
 
@@ -58,8 +58,7 @@ export function backend() {
     const base = accountBase();
     try {
       const r = base ? await Promise.race([fetch(base + 'api/hello'), wait(6000, null)]) : null;
-      const j = r?.ok ? await r.json() : null;
-      if (j?.accounts) return { kind: 'relay', base, ...(typeof j.google === 'string' ? { google: j.google } : {}) };
+      if (r?.ok && (await r.json())?.accounts) return { kind: 'relay', base };
     } catch { /* no accounts there */ }
     return { kind: null };
   })();
@@ -153,26 +152,11 @@ export const signIn = (user, pass) => auth('signin', user, pass);
 async function auth(kind, user, pass, key) {
   const b = await backend();
   if (b.kind !== 'relay') throw noServer();
-  return signedIn(b.base, await api(b, 'POST', kind, { user, pass, ...(key ? { key } : {}) }));
-}
-/** A new account for someone new here who came with Google (js/ui/googleBox.js). @param {string} ticket @param {string} user @param {string} [key] */
-export async function googleSignUp(ticket, user, key) {
-  const b = await backend();
-  if (b.kind !== 'relay') throw noServer();
-  return signedIn(b.base, await api(b, 'POST', 'google/signup', { ticket, user, ...(key ? { key } : {}) }));
-}
-/** @param {string} base @param {Doc} j */
-function signedIn(base, j) {
-  const me = keepSignIn(base, j);
-  if (!me) throw new Error("Signing in didn't work. Try again in a minute.");
-  return me;
-}
-/** This device signed in, by what the server answered; null if that wasn't a sign-in. @param {string} base @param {Doc} j @returns {Me | null} */
-export function keepSignIn(base, j) {
-  if (typeof j.token !== 'string' || typeof j.uid !== 'string') return null;
-  const user = String(j.user ?? '').slice(0, 20);
-  store.set(KEY, { base, token: j.token, uid: j.uid, user });
-  return { kind: 'relay', uid: j.uid, user };
+  const j = await api(b, 'POST', kind, { user, pass, ...(key ? { key } : {}) });
+  if (typeof j.token !== 'string' || typeof j.uid !== 'string') throw new Error("Signing in didn't work. Try again in a minute.");
+  const name = typeof j.user === 'string' && j.user ? j.user : user;
+  store.set(KEY, { base: b.base, token: j.token, uid: j.uid, user: name.slice(0, 20) });
+  return { kind: 'relay', uid: j.uid, user: /** @type {string} */ (j.user) };
 }
 export async function signOut() {
   const b = await backend();

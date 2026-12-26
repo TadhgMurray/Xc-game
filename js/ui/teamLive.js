@@ -52,7 +52,7 @@ const forNeed = (need, p) => p.g === need.g && p.div === need.div && (p.ev ?? nu
 /** @param {Peer | undefined} host @param {Peer[]} here */
 function liveHint(host, here) {
   if (host) return 'Their game runs the race.';
-  return here.length ? 'Start the race and teammates who are on can join it.' : 'Nobody else is on right now. You can race it with the computer running your teammates.';
+  return here.length ? 'Start the race and teammates who are on can join it.' : 'Nobody else is on right now.';
 }
 /** @param {string} u @param {Team} T @param {Set<string>} on */
 function whoRuns(u, T, on) {
@@ -112,8 +112,8 @@ export function raceDay(app, T, need, panels) {
   render();
   if (need.ev == null) aheadSoon(() => {
     const i = tc.newInputs(st.def, st.rows, need.g, need.div, { sheets: st.sheets }), cfg = i && tc.teamSetup(st.def, i)?.cfg;
-    return cfg ? { ...coming(cfg), solo: true } : null;
-  }, () => isView('race', T));
+    return cfg ? coming(cfg) : null;
+  });
   // someone else may run it meanwhile: their sheet arrives with the next read
   stopPoll();
   net.poll = window.setInterval(async () => {

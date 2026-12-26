@@ -6,7 +6,7 @@
 
 import { ROUTES } from '../data/routes.js';
 import { clamp, hashStr, lerp, smooth } from '../util.js';
-import { buildPlan } from './plan.js';
+import { buildPlan, planSteps } from './plan.js';
 import { Track, elevAtLap } from './track.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -43,6 +43,18 @@ export function routed(course, D) {
   const out = r ? { ...course, ...r, link: undefined } : course;
   by.set(D, out);
   return out;
+}
+
+/** a course's lap run once: a route's line is taken from its plan @param {Course} course */
+const lapOnce = (course) => new Track(course, Math.floor(course.lap), { startWidth: 50 });
+/** Where a race of D meters goes, made a piece at a time and kept: the race that asks for it next (race.js) has its course and its
+ * plan at once. @param {Course} course @param {number} D @param {number} startWidth @returns {Generator<void, void>} */
+export function* routeSteps(course, D, startWidth) {
+  const real = course.route ? undefined : realRace(course, D);
+  if (real && !plainEnd(course, real.run, D) && !MADE.get(course.map)?.has(D)) yield* planSteps(course, lapOnce(course));
+  const c = routed(course, D);
+  yield;
+  yield* planSteps(c, new Track(c, D, { startWidth }));
 }
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
@@ -224,7 +236,7 @@ function repeats(of) {
 
 /** @param {Course} course @param {(number | [number, number])[]} run @param {number} D @returns {Partial<Course>} */
 function routeOf(course, run, D) {
-  const P = buildPlan(course, new Track(course, Math.floor(course.lap), { startWidth: 50 })), R = ROUTES[course.id];
+  const P = buildPlan(course, lapOnce(course)), R = ROUTES[course.id];
   /** @type {number[]} where each piece's meters are numbered from */ const from = [];
   let at = Math.ceil(course.lap) + 20;
   for (const p of R.pieces) { from.push(at); at += Math.ceil((p[4].at(-1)?.[0] ?? 0) * 1.1) + 20; }

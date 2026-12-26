@@ -71,18 +71,11 @@ test('league: entries are checked, a friend is in the field, results and the tab
   assert.equal(t.rows[0].uid, win);
   assert.deepEqual([t.rows[0].w, t.rows[0].l, t.rows[1].w, t.rows[1].l], [1, 0, 0, 1]);
   assert.equal(t.h2h[win][lose], 1);
-  // when the two results differ: the one run first, whoever's it is, and both see that one; a live race before either
-  const league = (me1, you2) => G.cleanLeague({ name: 'x', members: ['you2', 'me1'], entries: {}, results: { me1, you2 } }, 'ABC234');
-  const own = { ...r, me: 2, th: 5, at: 200 }, first = { ...r, me: 4, th: 9, vs: 'me1', at: 100 }, live = { ...r, me: 3, th: 1, live: true, at: 300 };
-  const two = league([own], [first]);
-  assert.equal(G.leagueTable(two).h2h.you2.me1, 1); assert.equal(G.leagueTable(two).h2h.me1, undefined);
-  assert.deepEqual(['me1', 'you2'].map((u) => G.resultsOf(two, u).map((x) => [x.vs, x.me, x.th, x.by])), [[['you2', 9, 4, 'you2']], [['me1', 4, 9, 'you2']]]);
-  assert.equal(G.leagueTable(league([{ ...own, at: 50 }], [first])).h2h.me1.you2, 1);
-  assert.deepEqual(G.resultsOf(league([own, live], [first]), 'you2').map((x) => [x.me, x.th, x.live]), [[1, 3, true]]);
-  // a friend who has run the meet already: said before my own race there
-  const at = { season: r.s }, was = { list: [{ code: 'ABC234', name: 'x', uid: 'me1', at: 0, results: [], cache: { ...league([], [first]), entries: { you2: clean } } }] };
-  assert.deepEqual(G.alreadyIn(at, { key: r.k }, was).map((x) => [x.n, x.r.me, x.r.th]), [['Fran Friend', 9, 4]]);
-  assert.equal(G.alreadyIn(at, { key: 'another' }, was).length, 0); assert.equal(G.alreadyIn({ season: r.s + 1 }, { key: r.k }, was).length, 0);
+  // when the two results differ, the page can say whose stands
+  const own = { ...r, me: 9, th: 4, vs: 'me1' }, mineWon = { ...r, me: 2, th: 5 };
+  const two = G.leagueTable(G.cleanLeague({ name: 'x', members: ['you2', 'me1'], entries: {}, results: { me1: [mineWon], you2: [{ ...own, me: 4, th: 9 }] } }, 'ABC234'));
+  assert.deepEqual(two.stands.get(G.meetingKey('you2', own)), { by: 'me1', won: 'me1' });
+  assert.equal(G.meetingKey('you2', own), G.meetingKey('me1', mineWon), 'one name from both sides');
   // results from the network are checked too
   assert.equal(G.cleanLeague({ members: ['me1', 'bad uid!'], results: { me1: [{ vs: 'x', k: 'y', me: 3, th: 3 }] } }, 'ABC234').results.me1.length, 0);
   assert.deepEqual(G.cleanLeague({ members: ['me1', 'bad uid!'] }, 'ABC234').members, ['me1']);

@@ -2,5 +2,6 @@
 
 export { runRace } from './raceScreen.js';
 export { localHooks } from './multi.js';
-export { aheadRace } from './aheadMeet.js';
+export { aheadLoad, aheadRace } from './aheadMeet.js';
+export { beginRace } from './aheadView.js';
 export { preloadChase } from '../render/scene.js';

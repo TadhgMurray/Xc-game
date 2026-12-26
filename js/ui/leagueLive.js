@@ -26,6 +26,7 @@ import { bindMeetSpeed, measureFor, meetSpeed, showMeetSpeed } from './netSpeed.
 import { CHECKS, sameCheck, sentCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
+import { aheadMeet } from './aheadMeet.js';
 import { runOut } from './runOut.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
@@ -113,15 +114,11 @@ const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e && 
 
 // the week card's line about friends at this meet
 setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
-  watchMeet(c); void autoSync().then(() => watch.onChange?.()); // (a friend may have run this meet since)
+  watchMeet(c); autoSync();
   if (!LG.loadLeagues().list.length) return null;
   const paint = () => {
-    const el = q('#lg-live'), was = q('#lg-in');
-    if (!el || !was) return;
-    // (told before the race, not after: it is in the table already)
-    const meet = meetKey(c) ? K.meetOf(K.current(c)) : null, got = meet ? LG.alreadyIn(c, meet) : [];
-    was.hidden = !got.length;
-    was.innerHTML = got.map(({ n, r }) => `<span>Your result against <b>${esc(n)}</b> at this meet is already in: you ${r.me < r.th ? 'won' : 'lost'}${r.d < 0.05 ? ' on the line' : ` by ${r.d.toFixed(1)} s`}. That one counts in your league, not this race.</span>`).join('');
+    const el = q('#lg-live');
+    if (!el) return;
     const f = friendsHere().at(0);
     el.hidden = !f;
     if (f) el.innerHTML = `<span><b>${esc(f.n)}</b> from your league is at this meet right now.</span><button class="btn small go" \
@@ -130,7 +127,7 @@ data-act="lg-live">${f.host ? 'Join their live race' : 'Race it live together'}<
   watch.onChange = paint;
   setTimeout(paint, 0);
   return {
-    head: '<div id="lg-in" class="lg-live" hidden></div><div id="lg-live" class="lg-live" hidden></div>',
+    head: '<div id="lg-live" class="lg-live" hidden></div>',
     /** @param {string | undefined} act */
     onAct(act) {
       if (act !== 'lg-live') return false;
@@ -311,6 +308,8 @@ function livePage(app, title, body, onLeave) {
   });
   onPage({ sel: '[data-o=leave]', click: onLeave });
 }
+/** the course begun on here while you wait: what the career's page began is on the view's worker, which draws no race run with others @param {Career} c */
+const liveAhead = (c) => { aheadMeet(c, (k) => K.meetSetup(k, meetNow(k))); };
 /** @param {string} html */
 const setBody = (html) => { const b = q('#lv-body'); if (b) b.innerHTML = html; };
 
@@ -362,7 +361,7 @@ async function hostLive(app, c, friend) {
       <p class="muted mpc-small">Your game runs the race. If they drop out, the computer runs for them.</p>`, leave);
     const b = q('#lv-go');
     if (b) b.onclick = start;
-    bindMeetSpeed(S);
+    bindMeetSpeed(S); liveAhead(c);
   };
   const pack = () => packField(/** @type {never} */ (race), { hostUid: me.uid, guestUid: friend.uid });
   S.on('players', () => { if (!started) show(); else maybeGo(); });
@@ -448,6 +447,7 @@ async function joinLive(app, c, friend, was = null) {
   /** @param {string} t */
   const off = (t) => { S.close(); backToHub(app, c, 'Live race', [{ t }]); };
   livePage(app, meet.name, `<p>Joining <b>${esc(friend.n)}</b>'s race…</p>`, () => { S.close(); hub(app, c); });
+  liveAhead(c);
   /** @type {Field | null} */
   let field = null;
   const hear = (/** @type {Field} */ f) => {

@@ -614,10 +614,10 @@ function raced(app, S) { const L = S.live(); if (L instanceof HostSession) L.reo
 function begin(S, s, pl) {
   const c = courseById(s.place);
   if (!c || s.kind === 'track') return;
-  const u = ui(S), n = fieldSize(s, pl), cuts = !!cutsIn(s), key = [s.place, s.div, n, cuts].join();
+  const u = ui(S), n = fieldSize(s, pl), key = [s.place, s.div, n].join();
   if (key === u.begun) return;
   u.begun = key;
-  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n, solo: !cuts }), () => u.begun === key && !!q('#lb-players')?.isConnected);
+  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n }), () => u.begun === key);
 }
 /** @param {Lobby} L @param {string} pid */
 const inRace = (L, pid) => L.pl.some((p) => p.pid === pid);

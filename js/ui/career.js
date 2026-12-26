@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
-import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
+import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
@@ -194,7 +194,7 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
-  const said = end ? `<p class="selline"><b>${end}.</b> ${esc(PR.whoCame(c))}</p>` : '';
+  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
@@ -351,7 +351,7 @@ export function hub(app, c, flash, mp = null) {
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); wireFolds($('#scr-page'));
   void lateRecords(c);
-  if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))), true);
+  if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
 
@@ -531,16 +531,16 @@ function raceMeet(app, c, meet, live) {
 function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
-  const n = a.injury, L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
+  const n = a.injury, out = weeksOut(a), L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
   // (tried on a copy: the week's own chance, on the plan as it stands)
   const t = /** @type {Career} */ (JSON.parse(JSON.stringify(c)));
   K.endInjury(t, { early: n });
   const p = K.weekRisk(t)?.p ?? 0;
   const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} ${/splints$/.test(I.label) ? "haven't healed yet" : "hasn't healed yet"}. ${p >= 0.85 ? "It's almost sure to go again" : `The chance it goes again in the first week is ${Math.round(p * 100)}%`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  ask(app, `<h3>Come back ${wks(out)} early?</h3><p>${esc(I.label)} ${has(inj.type)}n't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `The chance it goes again in the first week is ${Math.round(p * 100)}%`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
     ['Come back now', 'Keep rehabbing'],
-    () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
+    () => { K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(out)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
 }
 
