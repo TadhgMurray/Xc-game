@@ -1145,6 +1145,14 @@ test('Buffalo Park, Flagstaff: distances, source, thin air and times', () => {
   assert.ok(Math.abs(champWinner('flagstaff', 'colW', null, 76) / 935.1 - 1) < 0.03, 'women (15:35.1 in 2026)');
 });
 
+test('Graham Creek: distances, source and times', () => {
+  const c = courseById('grahamcreek');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('grahamcreek', 'colM', null, 68) / 1437.2 - 1) < 0.03, 'men 8K (23:57.2 in 2023)');
+  assert.ok(Math.abs(champWinner('grahamcreek', 'colW', null, 68) / 997.9 - 1) < 0.03, 'women 5K (16:37.9 in 2023)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);
