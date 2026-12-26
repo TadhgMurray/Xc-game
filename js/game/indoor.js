@@ -13,7 +13,7 @@
 
 import { clamp, hashStr } from '../util.js';
 import { INDOOR_EVENTS, MILE, TWO_MILE } from '../data/indoor.js';
-import { eventName } from '../data/courses.js';
+import { eventIn } from '../data/courses.js';
 import { teamPool } from './fields.js';
 import { PROGRAMS, conferenceOf, confMembers, divOf, divName } from './programs.js';
 import * as K from './career.js';
@@ -307,7 +307,7 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
     m.injury = Math.max(0, (m.injury || 0) - 2); m.fatigue = Math.min(or(m.fatigue, 0.2), 0.35);
   }
   c.sched = indoorSchedule(c);
-  K.note(c, `Indoor season, the ${t.ievents.map(eventName).join(' and ')}.`, 'good');
+  K.note(c, `Indoor season, the ${t.ievents.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
 }

@@ -112,7 +112,7 @@ function standing(c, g) {
     const h = c.h2h[g.id], w = (h?.w ?? 0) - g.w, l = (h?.l ?? 0) - g.l, want = `You wanted to beat ${g.nm}.`;
     if (w + l <= 0) return { met: null, t: `${want} You never met this season.`, sofar: 'not met yet' };
     if (w === l) return { met: false, t: `${want} It finished level, ${w} each.`, sofar: `${w} each so far` };
-    const one = w + l === 1 ? 'the one time you met' : `${Math.max(w, l)} of the ${w + l} times you met`;
+    const one = w + l === 1 ? 'the one time you met' : w && l ? `${Math.max(w, l)} of the ${w + l} times you met` : w + l === 2 ? 'both times you met' : `all ${w + l} times you met`;
     return { met: w > l, t: `${want} ${w > l ? 'You did' : 'You lost'}, ${one}.`, sofar: `${w}–${l} so far` };
   }
   const r = races.find((h) => h.key === g.key), at = shortMeet(g.meet), want = g.v === 1 ? `You wanted to win ${at}.` : `You wanted the top ${g.v} at ${at}.`;
