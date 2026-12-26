@@ -453,13 +453,13 @@ function fanStands(v, it) {
   if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
   return it.at3;
 }
-/** whether a fan at p in a picture W wide is drawn @param {{ x: number, d: number, k: number }} p @param {number} W */
-const fanShows = (p, W) => p.k >= 1.2 && p.d >= 2.5 && p.x >= -p.k * 1.5 && p.x <= W + p.k * 1.5;
+/** whether a fan at x, d off, k pixels a meter, in a picture W wide, is drawn @param {number} x @param {number} d @param {number} k @param {number} W */
+const fanShows = (x, d, k, W) => k >= 1.2 && d >= 2.5 && x >= -k * 1.5 && x <= W + k * 1.5;
 /** a fan as the lens will have them in a few frames: their picture asked for now if they'll be seen (PixelPeople.fanSoon)
  * @param {View} v the lens put where it will be @param {any} it a kept fan @param {number} due how many frames on @param {number} t the scene's time then */
 export function fanAhead(v, it, due, t) {
-  const a = fanStands(v, it), p = v.proj(a[0], a[1], a[2]);
-  if (p && fanShows(p, v.sc.W)) v.sc.pp?.fanSoon(it.who ?? v.sc.fan(it.m), p.k, t, due);
+  const a = fanStands(v, it);
+  if (v.projTo(a[0], a[1], a[2]) && fanShows(PROJ[0], PROJ[2], PROJ[3], v.sc.W)) v.sc.pp?.fanSoon(it.who ?? v.sc.fan(it.m), PROJ[3], t, due);
 }
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
@@ -471,7 +471,7 @@ export function fan(v, ctx, it) {
   if (it.kept) { const a = fanStands(v, it); p = v.proj(a[0], a[1], a[2]); } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
-  if (!p || !fanShows(p, sc.W)) return;
+  if (!p || !fanShows(p.x, p.d, p.k, sc.W)) return;
   // (no fading as they come up beside the lens: they stay solid till they leave the picture)
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
@@ -647,8 +647,8 @@ export function tentAhead(v, t, s, due, time) {
   const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k <= 6 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
   for (let i = 0; i < 2; i++) {
-    const a = tentAt(t, i + 1), b = tentAt(t, i + 3), q = v.proj(t.x + t.tx * a + t.ty * b, t.y + t.ty * a - t.tx * b, z);
-    if (q && fanShows(q, v.sc.W)) v.sc.pp?.fanSoon(tentFan(v, t, i), q.k, time, due);
+    const a = tentAt(t, i + 1), b = tentAt(t, i + 3), q = v.projTo(t.x + t.tx * a + t.ty * b, t.y + t.ty * a - t.tx * b, z);
+    if (q && fanShows(PROJ[0], PROJ[2], PROJ[3], v.sc.W)) v.sc.pp?.fanSoon(tentFan(v, t, i), PROJ[3], time, due);
   }
 }
 
