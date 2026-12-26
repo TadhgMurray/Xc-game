@@ -1,0 +1,45 @@
+// The rope along a cross country course (render/ropes.js): on both sides of the way, and never across it, whichever
+// stretch is being run. (Every course at every distance: node tools/ropecheck.mjs.)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.localStorage ??= { getItem: () => null, setItem() { /* */ }, removeItem() { /* */ } };
+const { OPEN, viewOf } = await import('../tools/structures.mjs');
+const { ropesOf } = await import('../tools/ropecheck.mjs');
+const { PTS } = await import('../js/render/ropes.js');
+
+// a road crossed twice a lap; a figure of eight; a start as wide as the first lap's turn; fences, a track and a wall; laps on the same ground
+for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wakemed', 'proM', 10000], ['elgoibar', 'proM', 9707], ['harlow', 'colM', 8000], ['mtsac', 'colM', 8000], ['rimrock', 'proM', 10000]])) {
+  test(`${id}: roped on both sides, both ways open where it crosses itself`, async () => {
+    const v = await viewOf(OPEN.find((c) => c.id === id), { div, meters }), r = ropesOf(v), R = v.ropes;
+    const say = (/** @type {any[]} */ L) => L.map((q) => `${q.what} at ${Math.round(q.from ?? q.s)}`).join(', ');
+    assert.equal(r.inWay.length, 0, say(r.inWay));
+    assert.ok(r.gaps.reduce((a, q) => a + q.n * 2, 0) <= 6, say(r.gaps));
+    assert.ok(r.loose.length <= 1, say(r.loose));
+    assert.equal(r.fans.length + r.fence.length + r.things.length, 0, say([...r.fans, ...r.fence, ...r.things]));
+    // each length ends where the next begins, on one stake; no stake is far from the next
+    for (let i = 0, Q = (PTS + 1) * 3; i < R.n; i++) {
+      const o = i * Q, e = o + PTS * 3, d = Math.hypot(R.P[e] - R.P[o], R.P[e + 1] - R.P[o + 1]);
+      assert.ok(d < 9.1, `${d.toFixed(1)} m between stakes at ${R.S[i * 2]}`);
+      if (!R.last[i]) assert.deepEqual([...R.P.subarray(e, e + 3)], [...R.P.subarray(o + Q, o + Q + 3)]);
+    }
+  });
+}
+
+test('the rope over the ground the field started on goes up once everyone is through, and unseen', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', meters: 4828 });
+  ropesOf(v);
+  const R = v.ropes, up = (/** @type {number} */ cs, /** @type {number[]} */ at, /** @type {boolean} */ seen) => {
+    Object.assign(v, { cs, glv: { out: () => !seen } }); v.sc.race = { runners: at.map((s) => ({ s, done: false })) };
+    return v.ropesUp(R);
+  };
+  v.cam = { x: 0, y: 0, z: 2 };
+  assert.ok(R.n > R.n0 && R.after > 100, 'some go up later');
+  // both sides of the Airstrip, run across the start's ground after the footbridge
+  for (const side of [-1, 1]) assert.ok([...Array(R.n).keys()].some((i) => i >= R.n0 && R.side[i] === side && R.S[i * 2] > 2590 && R.S[i * 2] < 2690), `side ${side}`);
+  assert.equal(up(0, [0, 0], false), false, 'at the gun');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after - 20], false), false, 'someone is still on it');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after + 20], true), false, 'in the picture');
+  assert.equal(up(R.after + 50, [R.after + 60, R.after + 20], false), true);
+  assert.equal(up(2600, [2600], true), true, 'and stays');
+});
