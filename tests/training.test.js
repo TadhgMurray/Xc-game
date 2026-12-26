@@ -15,6 +15,7 @@ const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
 
 const DT = 0.6;
 const make = (o = {}) => K.newCareer({ first: 'Test', last: 'Runner', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', ...o });
+const ensure = (c) => W.ensureWk(c);
 const copy = (x) => JSON.parse(JSON.stringify(x));
 // a new career draws its seed (and its races theirs) from Math.random: seed it, so a test runs the same every time
 const seeded = (seed, fn) => {
@@ -370,6 +371,24 @@ test('peaking: the best race of the season is never called a miss', () => {
   assert.equal(say(600, 650).k, 'good');
   assert.match(say(650, 600).t, /^That wasn't your peak/);
   assert.match(say(null, null).t, /^That wasn't your peak/, 'races with no rating (old saves) read as before');
+});
+
+test('shape: a workout that reads slow is only told as slower when you really are', () => {
+  let slow = 0, held = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const c = make({ seed });
+    for (let n = 0; n < 12; n++) {
+      K.autoPlan(c);
+      const prev = ensure(c).log.find((x) => x.shape), was = prev && c.wk.hist.find((h) => h.w === prev.w && h.s === prev.s)?.sh;
+      const main = K.advanceWeek(c).workouts?.find((x) => x.shape), now = c.wk.hist.at(-1).sh;
+      if (main && was) {
+        if (main.trend < 0) { slow++; assert.ok(now - was >= 2.4, `seed ${seed} week ${n + 1}: said ${main.trend}, was ${was}, now ${now}`); }
+        else if (main.shape > prev.shape) held++;
+      }
+      if (K.nextWeek(c) !== 'ok') break;
+    }
+  }
+  assert.ok(held > 10, `${held} slow readings left unsaid, ${slow} said`);
 });
 
 test('swapping a session: what it builds can be read on the chosen one too', async () => {
