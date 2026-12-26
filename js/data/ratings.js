@@ -31,10 +31,10 @@ zimmer 5000 4mqva0 16 5 7 0 -1 5
 zimmer 6000 4mqva0 16 5 7 0 -1 5
 zimmer 8000 4mqva0g5dxme 18 7 7 0 -1 5
 zimmer 10000 4mqva0h4pdna 17 6 7 0 -1 5
-parliament 5000 g67q92 108 5 98 0 0 6
-parliament 6000 g67q92 109 2 102 0 -1 6
-parliament 8000 g67q92 118 12 101 0 -1 5
-parliament 12000 g67q92 118 12 101 0 -1 5
+parliament 5000 10rhg04lap2 112 26 87 0 -6 5
+parliament 6000 10rhg04l5rc71 115 26 91 0 -6 4
+parliament 8000 10rhg041xbbhtj 109 21 89 0 -6 5
+parliament 12000 10rhg04vrm84b 110 21 89 0 -6 5
 holyrood 5000 19vitpk 24 3 26 0 -10 6
 holyrood 6000 19vitpk 25 4 26 0 -10 6
 holyrood 8000 19vitpk 24 3 26 0 -10 6
@@ -51,8 +51,8 @@ cinque 5000 1mmftow 42 2 16 0 -13 36
 cinque 6000 1mmftow 42 3 16 0 -13 36
 cinque 8000 1mmftow 42 2 16 0 -13 36
 cinque 10000 1mmftow 40 1 16 0 -13 35
-apalachee 5000 1vlmnzg5cbpew 13 0 5 0 -8 16
-apalachee 6000 1vlmnzg1mrq8j3 14 1 5 0 -7 16
+apalachee 5000 1vlmnzg5cbpew 12 0 5 0 -8 16
+apalachee 6000 1vlmnzg1mrq8j3 13 0 5 0 -7 16
 apalachee 8000 1vlmnzgv0kmkp 14 1 5 0 -8 16
 apalachee 10000 1vlmnzg1bjagyj 15 2 5 0 -8 16
 osu 5000 1t1sgom6l11ov 13 7 6 0 -5 5
