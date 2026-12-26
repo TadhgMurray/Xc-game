@@ -17,6 +17,10 @@ import { AskLine, limitSpeeds, speedRules } from './netSpeed.js';
 import { cutsOf, hear, nothingTold, putBack, takeCuts } from '../net/cutSync.js';
 import { skyOf, takeSky } from '../net/skySync.js';
 import { outHtml } from './cutHud.js';
+import { padHelp } from './raceSheet.js';
+import { hasJumps } from './raceJump.js';
+import { hasRolls } from './raceRoll.js';
+import { hasCalls } from '../sim/packCall.js';
 import { raceChat } from './raceChat.js';
 
 /**
@@ -107,7 +111,7 @@ const KEYS = [['↑ ↓', 'Push or ease your effort.'], ['Space', 'Hold to surge
 /** @param {object} raceIn @param {object} session @param {NetOpts} opts @returns {NetHooks} */
 export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLabel = 'Back to the menu' }) {
   const race = /** @type {NetRace} */ (raceIn), S = /** @type {Sess} */ (session);
-  const me = race.humans.find((r) => r.pid === S.pid) ?? null;
+  const me = race.humans.find((r) => r.pid === S.pid) ?? null, run = /** @type {import('../sim/race.js').Race} */ (/** @type {unknown} */ (race));
   /** @type {Net} */
   const N = {
     race, S, host, onLeave, onLobby, outLabel, me, rid: S.lobby.rid,
@@ -134,7 +138,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
       if (k) N.H.askSpeed?.(NET_SPEEDS[Number(k[1]) - 1]);
       return !!k;
     },
-    keysHtml: () => `<div class="keys">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`,
+    keysHtml: () => `${padHelp({ jumps: hasJumps(run), rolls: hasRolls(run) }, !!me && hasCalls(run, /** @type {any} */ (me)), false)}<div class="keys k">${KEYS.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`,
     /** @param {RaceEvent} ev */
     evText: (ev) => ((ev.type === 'player' && ev.who && ev.who !== race.localId) || (ev.net && (ev.type === 'weather' || ev.type === 'info')) ? null : ev.text),
     menu: () => menu(N),

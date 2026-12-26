@@ -14,7 +14,7 @@ import * as P from '../game/profiles.js';
 import { hub, careerScreen, setSharedRoute } from './career.js';
 import { runRace } from './raceScreen.js';
 import { localHooks } from './multi.js';
-import { gamepads } from './screenFit.js';
+import { gamepads, onPad } from './screenFit.js';
 import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
 import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, bandPage, tableHtml } from './pageKit.js';
@@ -226,6 +226,7 @@ function raceDay(app, g, grp) {
     if (v) { store.set('harrier.quick', { ...quickSaved(), screen: v }); for (const x of $$('[data-k="screen"] [data-v]')) x.classList.toggle('on', x === b); const n = q('#mpc-scr'); if (n) n.textContent = screenLine(v === 'split'); return; }
     if (b.dataset.o) go(app, g, { grp, meet, keys, live: b.dataset.o === 'race' });
   } });
+  if (!tch && run.length > keys) onPad('.mpc-keys', () => raceDay(app, g, grp));
   if (run.length) aheadSoon(() => coming(S.sharedSetup(grp, meet)));
 }
 /** @param {App} app @param {Shared} g @param {{ grp: Player[], meet: Meet, keys: number, live: boolean }} o */

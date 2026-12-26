@@ -2,7 +2,7 @@
 // its typed arrays, the browser's own objects) has grown to a limit it sets after the last, some 110 MB over what was left; there are
 // only 2 to 6 of them a race, so how many there were says little from one run: how fast each kind of memory grows says more.
 //
-//   node tools/heap.cjs [--root .] [--course mtsac] [--div colM] [--field champ] [--speed 32] [--seeds 1] [--cpu 1] [--view chase] [--who 30]
+//   node tools/heap.cjs [--root .] [--course mtsac] [--div colM] [--field champ] [--speed 32] [--seeds 1] [--seed 1] [--cpu 1] [--view chase] [--who 30]
 //
 // growth: MB a second, of the page's objects and of everything. moved: objects that outlived two small collections, MB a second (the
 // steadiest number here). --who n: instead, the n makers of what outlived a small collection (sampled), MB in the race.
@@ -32,11 +32,12 @@ async function race(seed) {
     quick: { kind: 'xc', course, div: opt('div', 'colM'), field: opt('field', 'champ') } });
   await pg.goto(sv.url); await pg.waitForSelector('[data-go=quick]');
   // (one frame in 30 is really drawn: never drawn from, what is sent up piles up in the browser)
-  await pg.evaluate(async () => { const { sound } = await import('/js/audio.js'); let k = 0; sound.update = (u) => { globalThis.__K.stub = k++ % 30 !== 0; globalThis.__at = [k, u.race.t, u.P?.done, u.race.runners.length]; }; });
+  await pg.evaluate(async () => { const { sound } = await import('/js/audio.js'); let k = 0, was = 0; const F = (globalThis.__F = []); sound.update = (u) => { const t = performance.now(); F.push(t - was); was = t; globalThis.__K.stub = k++ % 30 !== 0; globalThis.__at = [k, u.race.t, u.P?.done, u.race.runners.length]; }; });
   await pg.waitForTimeout(400); await pg.click('[data-go=quick]'); await find(pg, course); await pg.click(`[data-course=${course}]`); await pg.click('#q-go'); await pg.waitForSelector('[data-o=go]', { timeout: 60000 }); await pg.waitForTimeout(2000);
   await pg.click('[data-o=go]'); await pg.waitForSelector('.countdown', { timeout: 60000 }); await pg.waitForSelector('.countdown', { state: 'detached', timeout: 60000 });
   await pg.click(`[data-sp="${speed}"]`); await pg.waitForFunction(() => globalThis.__at[1] > 60, null, { timeout: 120000 });
   const c = await pg.context().newCDPSession(pg), n0 = collections().length, a0 = await pg.evaluate(() => globalThis.__at);
+  await pg.evaluate(() => { globalThis.__F.length = 0; });
   if (cpu > 1) await c.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   if (who) { await c.send('HeapProfiler.enable'); await c.send('HeapProfiler.startSampling', { samplingInterval: 8192, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: false }); }
   let up = [0, 0], last = null; const t0 = Date.now();
@@ -44,7 +45,7 @@ async function race(seed) {
     await pg.waitForTimeout(400); const u = await c.send('Runtime.getHeapUsage'), now = [u.backingStorageSize ?? 0, u.embedderHeapUsedSize ?? 0];
     if (last) up = up.map((x, i) => x + Math.max(0, now[i] - last[i]) / MB); last = now;
   }
-  const secs = (Date.now() - t0) / 1000, a1 = await pg.evaluate(() => globalThis.__at);
+  const secs = (Date.now() - t0) / 1000, a1 = await pg.evaluate(() => globalThis.__at), F = (await pg.evaluate(() => globalThis.__F)).slice(5).sort((x, y) => y - x);
   console.log(`${course} ${speed}x seed ${seed}, ${a1[3]} runners, race ${a0[1].toFixed(0)} to ${a1[1].toFixed(0)} s, ${a1[0] - a0[0]} frames in ${secs.toFixed(0)} s${cpu > 1 ? `, ${cpu} times slower` : ''}`);
   if (who) {
     const by = new Map(); let all = 0;
@@ -62,6 +63,7 @@ async function race(seed) {
     console.log(`  growth MB/s: objects ${rate(js / MB)}, everything ${rate(all / MB)} (buffers up ${rate(up[0])}, the browser's own up ${rate(up[1])}); moved ${rate(small.reduce((a, [, g]) => a + g.promoted, 0) / MB)}`);
     console.log(`  small ${small.length}, longest ${most(small)} ms; long ${long.length}, longest ${most(long)} ms: ${long.map(([, g]) => `${g.pause.toFixed(1)} ms (objects ${(g.start_old_gen_consumed_size / MB).toFixed(0)} of ${(g.old_gen_allocation_limit / MB).toFixed(0)} MB, everything ${(g.start_global_consumed_size / MB).toFixed(0)} of ${(g.global_allocation_limit / MB).toFixed(0)})`).join(', ')}`);
   }
+  console.log(`  frames, ms from one to the next: longest ${F.slice(0, 5).map((x) => x.toFixed(0)).join(' ')}; slowest hundredth ${(F.slice(0, Math.ceil(F.length / 100)).reduce((x, y) => x + y, 0) / Math.ceil(F.length / 100)).toFixed(1)}, all ${(F.reduce((x, y) => x + y, 0) / F.length).toFixed(1)}`);
   await b.close(); sv.close();
 }
-(async () => { for (let s = 1; s <= +opt('seeds', 1); s++) await race(s); fs.rmSync(dir, { recursive: true }); })().catch((e) => { console.error(e.message.slice(0, 600)); process.exit(1); });
+(async () => { const s0 = +opt('seed', 1); for (let s = s0; s < s0 + +opt('seeds', 1); s++) await race(s); fs.rmSync(dir, { recursive: true }); })().catch((e) => { console.error(e.message.slice(0, 600)); process.exit(1); });

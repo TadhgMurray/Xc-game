@@ -16639,8 +16639,8 @@ export const XC_COURSES_2 = [
     // color on an aerial photo. The map was matched to the NAIP photo at 263 places to 1.2 m. It is 6086 m as traced for the 6 km.
     // Beside John F. Kennedy Drive it is laid on the worn path the photo shows, up to 8 m from where the map draws it, and under
     // the trees it is good to about 5 m. Races longer than 6 km go around again, where the real 10 km skips the start and the
-    // first lap of the Polo Field
-    lap: 6944, dist: { hs: 5000, colM: 8000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.04, mud: 0.3, temp: 12, weather: 'overcast',
+    // first lap of the Polo Field. The high school race is the Lowell Invitational's varsity course, 2.93 miles, from its host's map
+    lap: 6944, dist: { hs: 4715, colM: 8000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.04, mud: 0.3, temp: 12, weather: 'overcast',
     elev: [[0, 43.9], [20, 43.8], [40, 43.8], [60, 43.3], [80, 41.6], [100, 41.1], [120, 41.1], [140, 41.2], [160, 41.2], [180, 41.2],
       [200, 41.2], [220, 41.2], [240, 41.2], [260, 41.3], [280, 41.4], [300, 41.4], [320, 41.4], [340, 41.4], [360, 41.4], [380, 41.5],
       [400, 41.6], [420, 41.6], [440, 41.6], [460, 41.6], [480, 41.8], [500, 43.7], [520, 45.3], [540, 44.7], [560, 44.7], [580, 44.5],
