@@ -659,10 +659,15 @@ export class RaceView {
     this.running = true;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;
-    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
+    // (then the move that decided it, and the page's parts, before the card goes: all in the frame the results opened in, they stopped it)
+    let told = false;
+    const ready = () => { if (told) return this.rehearse(); told = true; (this.sheet ??= resultsAhead(this.race, tape))(Infinity); return true; };
+    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }, ready).then(this.end); // (the tape run on too: replay.js)
   };
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
-  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; trials = 0; tried = false;
+  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
+  /** one more of them: false once they all are */
+  rehearse = () => (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))();
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
@@ -976,8 +981,7 @@ export class RaceView {
       state.doneAt ??= now;
       if (now - state.doneAt > 1800) { this.end(); return false; }
       if (!(this.sheet ??= resultsAhead(race, this.tape))(4)) return true;
-      this.trial ??= rehearseResults(race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id });
-      if (!this.tried) { this.tried = ++this.trials > 9; this.trial(this.tried); } // (its parts, one a frame, and put away)
+      if (!this.tried) this.tried = !this.rehearse(); // (its page's parts, one a frame)
     }
     return true;
   }
