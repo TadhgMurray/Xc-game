@@ -82,12 +82,17 @@ const DO = {
   },
   /** another race in its place, over the land the last was: the same to look at, or (again) the next after that one is over
    * @param {{ n: number, again: boolean, kept: Record<string, string | null>, q: Picture }} m */
-  race(m) {
+  async race(m) {
+    const [{ Scene }] = await code;
     settle(m.kept);
     race = P.raceFrom({ ...m.q, course: race.course, plan: race.plan });
     if (!m.again) scene.swapRace(race);
     else if (rested) scene.again(race);
-    else { scene.view = 'chase'; scene.quant = null; scene.setRace(race); }
+    else {
+      const { cv, insetBottom } = scene;
+      scene.dispose(); scene = new Scene(cv, { hardClip: true });
+      scene.view = 'chase'; scene.insetBottom = insetBottom; scene.setRace(race);
+    }
     return ready(m.n);
   },
   /** its race is on @param {{ n: number, W: number, H: number, dpr: number, view: Scene['view'], clouds: ImageData | null }} m */

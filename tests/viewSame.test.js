@@ -17,8 +17,8 @@ const MOST = 60, FAR = 40;
 /** (in the page) how the two differ at each place @param {any} o */
 async function compare(o) {
   const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
-  const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { RNG }, { Scene }, { Quantizer }, { viewHand }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js', '/js/sim/race.js',
-    '/js/util.js', '/js/render/scene.js', '/js/render/pixel.js', '/js/ui/viewHand.js'].map(get));
+  const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { RNG }, { Scene }, { Quantizer }, { viewHand, FarView }, { sameRace }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js', '/js/sim/race.js',
+    '/js/util.js', '/js/render/scene.js', '/js/render/pixel.js', '/js/ui/viewHand.js', '/js/game/ghost.js'].map(get));
   Quantizer.prototype.keep = () => {}; Math.random = () => 0.999; // (no mud, no leaves: each would have its own)
   const W = Worker, nap = () => new Promise((r) => { requestAnimationFrame(r); });
   globalThis.Worker = /** @type {any} */ (class extends W {
@@ -31,13 +31,24 @@ async function compare(o) {
     }
   });
   const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 8 });
-  f.entrants[5].isPlayer = true;
   const race = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9 });
   const [a, b] = [0, 1].map(() => {
     const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
     const s = new Scene(cv); s.view = 'side'; s.follow = race.runners[5]; s.insetBottom = 60; s.setRace(race); return s;
   });
-  const h = viewHand(b, true); if (!h) return { none: true };
+  /** @type {any} */ let far = null;
+  if (o.before) { // (another race over that land first, on the same worker, seen from the side: left at once, or once all of it is made)
+    const one = sameRace(race), all = o.before === 'made';
+    if (all) { far = new FarView(one, { W: 640, H: 400, bar: 60, early: true }); for (let i = 0; i < 9000 && !far.warm && !far.gone; i++) await nap(); }
+    const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
+    const s = new Scene(cv); s.view = 'side'; s.follow = one.runners[5]; s.insetBottom = 60; s.setRace(one);
+    const h = viewHand(s, true, far);
+    for (let i = 0; i < 9000 && !h.ready() && !h.gone; i++) await nap();
+    for (let i = 0; i < 5; i++) { h.draw(0.1); await h.settled(); }
+    far = h.leave(); if (!far) return { none: true };
+    cv.remove(); far.rest(); far.again(race);
+  }
+  const h = viewHand(b, true, far); if (!h) return { none: true };
   for (let i = 0; i < 9000 && !(a.warmUp() && h.ready()) && !h.gone; i++) await nap();
   const read = (/** @type {HTMLCanvasElement} */ c) => {
     const x = /** @type {any} */ (Object.assign(document.createElement('canvas'), { width: a.cv.width, height: a.cv.height }).getContext('2d')); x.drawImage(c, 0, 0);
@@ -68,7 +79,8 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
   const b = await chromium.launch();
   try {
     // (a clear sky, whose clouds are cut at their feet; hills, where the far side of the field slants)
-    for (const o of [{ course: 'shelby', day: { weather: 'clear' } }, { course: 'mtsac', day: { weather: 'overcast' } }]) {
+    for (const o of [{ course: 'shelby', day: { weather: 'clear' } }, { course: 'mtsac', day: { weather: 'overcast' } },
+      { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' }]) {
       const pg = await b.newPage({ viewport: { width: 640, height: 820 } });
       /** @type {string[]} */ const said = [];
       pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
@@ -78,9 +90,9 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
       assert.deepEqual(said, []); assert.ok(!r.none && !r.gone);
       for (const { at, bad, far, drawn } of r.out) {
         assert.ok(drawn > 40, `${o.course} at ${at} s: nothing drawn`);
-        assert.ok(bad <= MOST && far <= FAR, `${o.course} at ${at} s: ${bad} pixels differ, by as much as ${far}`);
+        assert.ok(bad <= MOST && far <= FAR, `${o.course}${o.before ? ` after a race (${o.before})` : ''} at ${at} s: ${bad} pixels differ, by as much as ${far}`);
       }
-      if (process.env.SAME) console.log(o.course, JSON.stringify(r.out));
+      if (process.env.SAME) console.log(o.course, o.before ?? '', JSON.stringify(r.out));
       await pg.close();
     }
   } finally { await b.close(); srv.close(); }
