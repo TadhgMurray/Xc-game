@@ -138,7 +138,7 @@ function stop() {
 export function restView(scene) {
   dropRested();
   if (!workerOn() || !scene.canRest()) return false;
-  scene.rest(small());
+  scene.rest();
   let gone = 0;
   /** @type {Element | null} */ let page = null;
   const look = () => {

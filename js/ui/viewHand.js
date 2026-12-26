@@ -123,8 +123,8 @@ export class FarView {
     this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr });
   }
   canRest() { return this.warm && !this.gone; }
-  /** the race is over: kept for the next (Scene.rest) @param {boolean} all */
-  rest(all) { this.hand = null; this.w.postMessage({ k: 'rest', all }); }
+  /** the race is over: kept for the next (Scene.rest) */
+  rest() { this.hand = null; this.w.postMessage({ k: 'rest' }); }
   /** @param {{ k: string, n?: number, A?: Float64Array<ArrayBuffer>, err?: string, url?: string, shape?: string | null }} m */
   hear(m) {
     if (this.gone) return;

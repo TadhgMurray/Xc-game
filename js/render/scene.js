@@ -295,9 +295,8 @@ export class Scene {
     const v = this.chase;
     return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && this.view === 'chase' && !this.sideShown && !this.opts.shared && !this.course.track;
   }
-  /** Its race over: what a race looked at again needs none of let go of; all: what is on the GPU too (a phone). @param {boolean} all */
-  rest(all) {
-    if (all) this.chase?.dropGL();
+  /** Its race over: what a race looked at again needs none of let go of */
+  rest() {
     this.follow = this.ghost = this.rival = null; this.highlightTeam = null;
     this.parts = []; this.rain = []; this.flakes = [];
     this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();

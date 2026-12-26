@@ -964,8 +964,6 @@ export class ChaseView {
   }
   /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
   forRunners() { this.rehearsed = false; this._rh = undefined; }
-  /** what is on the GPU let go of, the land it was made from kept */
-  dropGL() { this.glv?.dispose(); this.glv = undefined; this.glWarm = undefined; this.glPre = undefined; }
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
    * @param {boolean} teams its teams others @param {boolean} water more or less water lying on it, or none */
   again(teams, water) {

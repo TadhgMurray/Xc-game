@@ -93,10 +93,10 @@ const DO = {
     if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
     return ready(m.n);
   },
-  /** its race is over @param {{ all: boolean }} m */
-  rest({ all }) {
+  /** its race is over */
+  rest() {
     if (!scene.canRest()) throw new Error('nothing to keep');
-    pump?.off(); pump = null; scene.rest(all);
+    pump?.off(); pump = null; scene.rest();
   },
   /** let go of, another to be begun */
   async drop() {
