@@ -45,7 +45,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean }} SceneOpts
+ *   sideOnly?: boolean, hardClip?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's canvas)
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -583,7 +583,9 @@ export class Scene {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
     this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
     if (this.clipRow === Infinity) return false;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    // (to the last column's far side where a clip cuts hard: that column, partly on the page, was left as an old picture had it)
+    const w = this.opts.hardClip ? Math.ceil(this.W * this.dpr) / this.dpr : this.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     return true;
   }
 

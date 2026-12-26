@@ -1413,7 +1413,7 @@ export class GroundGL {
     const im = /** @type {HTMLImageElement | HTMLCanvasElement} */ (lidarOf(this.v.sc.course.id)?.photo);
     const c = document.createElement('canvas'); c.width = c.height = 24;
     const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
-    x.drawImage(im, 0, 0, 24, 24);
+    x.drawImage(/** @type {{ small?: ImageBitmap }} */ (im).small ?? im, 0, 0, 24, 24); // (small: made by the page for a worker, standIn.js)
     yield;
     if (this._tint) return this._tint;
     const d = x.getImageData(0, 0, 24, 24).data, m = [0, 0, 0];
