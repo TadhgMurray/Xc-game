@@ -2,6 +2,7 @@
 
 import { Track } from '../sim/track.js';
 import { buildPlan } from '../sim/plan.js';
+import { routed } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
 import { aerialWorld } from './aerialWorld.js';
 import { ChaseView } from './chase.js';
@@ -18,6 +19,7 @@ import { treeKindsOf } from './backdrop.js';
  * @returns {Generator<unknown, void>}
  */
 export function* aheadSteps(course, D, n) {
+  course = routed(course, D);
   const track = new Track(course, D, { startWidth: startOf(n) });
   yield;
   const plan = buildPlan(course, track);

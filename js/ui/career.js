@@ -288,7 +288,7 @@ function xcResult(c, x, e) {
 const xcSchedPanel = (c, e) => panel('Schedule', `<ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseName(x.meet.course))}${x.meet.needs ? ', qualifier needed' : ''}</small></span><span class="rs">${xcResult(c, x, e)}</span></li>`).join('')}</ul>`);
 /** @param {Career} c */
 function coursePrsPanel(c) {
-  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { name: courseName(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
+  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d, way] = k.split(':'); return { name: `${courseName(cid)}${way ? ' (new route)' : ''}`, d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
   return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.name)}</td><td class="r">${xcDist(p.d)}</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
 }
 /** @param {Career} c */
