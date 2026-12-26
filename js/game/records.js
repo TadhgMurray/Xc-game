@@ -286,6 +286,8 @@ const REAL_ROWS = [
   ['masterson', 'colW', 5000, 1002.1, 'Katy Kunc (Kentucky)', 'Bluegrass Invitational, 2017'],
   ['polegreen', 'colM', 8000, 1447.1, 'Kevin Sanchez (Notre Dame)', 'USATF under 20 champion, 2024'],
   ['polegreen', 'colW', 6000, 1231, 'Zariel Macchia (William Floyd)', 'USATF under 20 champion, 2024'],
+  ['highland', 'hsB', 5000, 957.1, 'Jack Casey (La Salle Academy)', 'Highland Park Invitational, 2021'],
+  ['highland', 'hsG', 5000, 1070.9, 'Reese Fahys (East Greenwich)', 'Highland Park Invitational, 2021'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

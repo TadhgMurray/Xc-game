@@ -131,6 +131,7 @@ export const CLIMATE = {
   goddard: { rain: 0.3, snow: 0 },
   masterson: { rain: 0.28, snow: 0 },
   polegreen: { rain: 0.3, snow: 0.01 },
+  highland: { rain: 0.32, snow: 0.01 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -242,6 +243,7 @@ export const SEASON = {
   goddard: [12.3, 9.7],
   masterson: [11.9, 9.3],
   polegreen: [11.6, 11],
+  highland: [12.4, 10],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
