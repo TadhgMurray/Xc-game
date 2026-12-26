@@ -170,8 +170,7 @@ const NOW = [0, 0, 0, 0, 0, 0];
  * those with another to stand in, and from behind the soonest wanted first (due, in frames; 10 on is as a near fan's). By size alone
  * the far half of a big pack never had a turn @param {Plan} p */
 const rank = (p) => {
-  // (a fan's as a runner's wanted as soon, and just after it)
-  if (p.due !== undefined) return (p.held ? 1.5 : 0) + Math.min(1.4, p.due * 0.1) + (p.spec?.kind === 'f' ? 0.05 : 0);
+  if (p.due !== undefined) return (p.held ? 1.5 : 0) + Math.min(1.4, p.due * 0.1);
   if (p.spec?.kind !== 'f') return p.guess ? 2 + (p.held ? 0.5 : 0) : Number(!!p.held) * 1.5;
   return p.near ? 1 : 3;
 };
@@ -264,7 +263,6 @@ export class PixelPeople {
     this.sends = [];
     this.sendQ = false; // (sent once it is drawn)
     /** each fan as last drawn @type {WeakMap<Fan, FanSeen>} */ this.fanQ = new WeakMap();
-    /** what each was last asked for ahead of time (fanSoon) @type {WeakMap<Fan, { code: number }>} */ this.fanS = new WeakMap();
     this.frameNo = 0;
   }
   // Called once a frame: sprites are baked within a budget of baking time, so a crowd of new
@@ -814,8 +812,9 @@ export class PixelPeople {
     // jumps as the camera comes up on them; never left to the plain drawing, which looks different
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
-    const big = this.tooBig(kArt), k = this.fanBand(kArt), cold = !!o.cold;
-    const fr = this.fanMoment(sp, t);
+    const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : pband(kArt)) * f, cold = !!o.cold;
+    // (the moment of their cheer: held at 8x and over)
+    const fr = this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6;
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     const at = fanMoves(sp, k) ? fr : 0;
@@ -833,32 +832,6 @@ export class PixelPeople {
     this.put(ctx, spr, x, y, kTrue);
     if (!sp.sign && !big) this.planFan(sp, q, sp.cheer > 0.4 ? fr : 0, kTrue);
     return true;
-  }
-  /** a fan's size to bake at, fine pixels a meter, seen kArt art pixels a meter @param {number} kArt */
-  fanBand(kArt) { return (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * this.f; }
-  /** the moment of a fan's cheer at t (held at 8x and over) @param {Fan} sp @param {number} t */
-  fanMoment(sp, t) { return this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6; }
-  /**
-   * A fan who will be seen due frames from now, s css pixels a meter, at t: the picture they'll have then asked of the worker, once
-   * (ChaseView.fansAhead), and the next size's too where they are within a few in a hundred of it. @param {Fan} sp @param {number} s @param {number} t @param {number} due
-   */
-  fanSoon(sp, s, t, due) {
-    const f = this.f, kArt = s * this.sc.dpr;
-    if (kArt * sp.h < 2 || sp.sign) return;
-    const k = this.fanBand(kArt), k2 = this.fanBand(kArt * 1.04), at = this.fanMoment(sp, t), cold = !!this.sc.cold, code = ((k * 8 + at) * 2 + Number(cold)) * 2 + Number(k2 !== k);
-    let from = this.fanS.get(sp);
-    if (!from) this.fanS.set(sp, (from = { code: -1 }));
-    if (from.code === code) return; // (asked for already)
-    from.code = code;
-    const near = kArt * sp.h >= 6;
-    for (let kk = k; ; kk = k2) {
-      const m = fanMoves(sp, kk) ? at : 0, key = fanKey(sp, kk, m, cold);
-      if (this.wanting(key)) {
-        if (!this.planning(near)) { from.code = -1; return; } // (no room: asked again next time)
-        this.plan({ key, k: kk, box: boxFor(kk, f, 1.5, sp.h + 0.6), spec: fanSpec(sp, kk, m, cold), o: this.ss(kk), near, due: kk === k ? due : due + 2, from });
-      }
-      if (kk === k2) break;
-    }
   }
   /** the picture a fan has now, the newest of those kept to stand in for one not made yet @param {Fan} sp @param {FanSeen} q @param {Sprite} spr */
   fanHas(sp, q, spr) {

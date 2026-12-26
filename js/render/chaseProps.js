@@ -448,19 +448,6 @@ function standing(v, s, off) {
   const x = SIDE[0], y = SIDE[1];
   return [x, y, v.z(s) + 0 + up];
 }
-/** where a kept fan stands, worked out once @param {View} v @param {any} it @returns {Vec3} */
-function fanStands(v, it) {
-  if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
-  return it.at3;
-}
-/** whether a fan at x, d off, k pixels a meter, in a picture W wide, is drawn @param {number} x @param {number} d @param {number} k @param {number} W */
-const fanShows = (x, d, k, W) => k >= 1.2 && d >= 2.5 && x >= -k * 1.5 && x <= W + k * 1.5;
-/** a fan as the lens will have them in a few frames: their picture asked for now if they'll be seen (PixelPeople.fanSoon)
- * @param {View} v the lens put where it will be @param {any} it a kept fan @param {number} due how many frames on @param {number} t the scene's time then */
-export function fanAhead(v, it, due, t) {
-  const a = fanStands(v, it);
-  if (v.projTo(a[0], a[1], a[2]) && fanShows(PROJ[0], PROJ[2], PROJ[3], v.sc.W)) v.sc.pp?.fanSoon(it.who ?? v.sc.fan(it.m), PROJ[3], t, due);
-}
 /**
  * A fan by the course (the nearest are skipped: beside the lens they'd fill half the screen).
  * @param {View} v @param {Ctx} ctx @param {{ s: number, m: number, side: number, off: number, who?: import('./sceneryShared.js').Fan, tag?: string, kept?: boolean, at3?: Vec3, atG?: any, atT?: any }} it
@@ -468,10 +455,14 @@ export function fanAhead(v, it, due, t) {
 export function fan(v, ctx, it) {
   const sc = v.sc;
   let p = null;
-  if (it.kept) { const a = fanStands(v, it); p = v.proj(a[0], a[1], a[2]); } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
+  if (it.kept) { // (the same one every frame: where they stand, worked out once)
+    if (!it.at3 || it.atG !== v.gnd || it.atT !== v.terrain) { it.at3 = standing(v, it.s, it.side * (v.hw(it.s) + it.off)); it.atG = v.gnd; it.atT = v.terrain; }
+    const a = it.at3;
+    p = v.proj(a[0], a[1], a[2]);
+  } else p = v.pt(spot(v, it.s), it.side * (v.hw(it.s) + it.off));
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
-  if (!p || !fanShows(p.x, p.d, p.k, sc.W)) return;
+  if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
   // (no fading as they come up beside the lens: they stay solid till they leave the picture)
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
@@ -634,21 +625,8 @@ export function underTent(v, ctx, t, s) {
   const C = (u, w, zz) => [t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + zz];
   v.poly(ctx, [C(-h, -h, 0.02), C(h, -h, 0.02), C(h, h, 0.02), C(-h, h, 0.02)], 'rgba(15,22,10,0.28)');
   if (p.k > 6) for (let i = 0; i < 2; i++) {
-    const q = v.proj(...C(tentAt(t, i + 1), tentAt(t, i + 3), 0));
-    if (q) spectator(v, ctx, q, tentFan(v, t, i));
-  }
-}
-/** where under a tent one of its two stands, along it or across @param {{ seed: number }} t @param {number} i */
-const tentAt = (t, i) => (H1(t.seed, i) - 0.5) * 2;
-/** @param {View} v @param {{ seed: number }} t @param {number} i */
-const tentFan = (v, t, i) => v.sc.fan((t.seed % 100000) + i);
-/** the two under a tent as the lens will have them in a few frames (fanAhead) @param {View} v @param {any} t @param {number} s @param {number} due @param {number} time */
-export function tentAhead(v, t, s, due, time) {
-  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
-  if (!p || p.d < 3 || p.k <= 6 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
-  for (let i = 0; i < 2; i++) {
-    const a = tentAt(t, i + 1), b = tentAt(t, i + 3), q = v.projTo(t.x + t.tx * a + t.ty * b, t.y + t.ty * a - t.tx * b, z);
-    if (q && fanShows(PROJ[0], PROJ[2], PROJ[3], v.sc.W)) v.sc.pp?.fanSoon(tentFan(v, t, i), PROJ[3], time, due);
+    const q = v.proj(...C((H1(t.seed, i + 1) - 0.5) * 2, (H1(t.seed, i + 3) - 0.5) * 2, 0));
+    if (q) spectator(v, ctx, q, v.sc.fan((t.seed % 100000) + i));
   }
 }
 
