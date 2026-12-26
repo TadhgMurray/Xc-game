@@ -167,7 +167,7 @@ test('on the course: the calls work through the race model', () => {
 });
 
 test('on the course: tuck in sits on the runner ahead, in their shelter', () => {
-  const { race, team } = teamRace('lavern', 7);
+  const { race, team } = teamRace('lavern', 4);
   const c = CS.setupCoach(race, team);
   for (let g = 0; g < 400; g++) race.step(0.25);
   const r = race.order.find((x) => x.teamId === team && !x.done && race.groupAhead(x, 15));

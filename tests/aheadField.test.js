@@ -7,6 +7,7 @@ globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, s
 
 const { startOf } = await import('../js/sim/startWidth.js');
 const { Track } = await import('../js/sim/track.js');
+const { routed } = await import('../js/sim/route.js');
 const { courseById, raceDistance } = await import('../js/data/courses.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const { buildMpRace, fieldSize } = await import('../js/ui/quickMulti.js');
@@ -15,9 +16,9 @@ const S = await import('../js/game/mpCareer.js');
 const K = await import('../js/game/career.js');
 
 const same = (race, course, D, n, what) => {
-  assert.equal(race.course, course, `${what}: the course`);
+  assert.ok(race.course === routed(course, D), `${what}: the course`); // (not equal(): it would print two whole courses)
   assert.equal(race.track.D, D, `${what}: the distance`);
-  assert.deepEqual(new Track(course, D, { startWidth: startOf(n) }).width, race.track.width, `${what}: the start, for ${n} guessed and ${race.runners.length} there`);
+  assert.deepEqual(new Track(race.course, D, { startWidth: startOf(n) }).width, race.track.width, `${what}: the start, for ${n} guessed and ${race.runners.length} there`);
 };
 
 test('two or more on one screen, and an online lobby: the guess is the race', () => {

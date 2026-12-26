@@ -37,11 +37,11 @@ function runWith(race, policy) {
 }
 
 test('moments: none unless the race offers them, and few enough not to nag', () => {
-  const off = playerRace(1, false);
+  const off = playerRace(2, false);
   runWith(off, () => true);
   assert.ok(off.player.tally, 'the player keeps a tally');
   assert.equal(off.player.tally.moves.length, 0);
-  const on = playerRace(1);
+  const on = playerRace(2);
   const seen = runWith(on, () => null);
   assert.ok(seen.move >= 1 && seen.move <= 8, `moves offered: ${seen.move}`);
   assert.equal(seen.kick, 1, 'one kick offer');
@@ -63,7 +63,7 @@ test('moments: kicking when offered beats not kicking, through the race model', 
 });
 
 test('moments: going with a move holds his pace, bringing a teammate makes you their pack leader', () => {
-  const race = playerRace(3), P = race.player;
+  const race = playerRace(2), P = race.player;
   let covered = false, packed = null, closing = 0;
   for (let g = 0; !race.done && g < 20000; g++) {
     const m = P.moment;
