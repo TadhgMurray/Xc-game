@@ -55,7 +55,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
 /** @typedef {'full' | 'hints' | 'none'} Assist */
 /**
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
- *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
+ *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, backTo: number, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
  *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
  *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
@@ -63,7 +63,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  *   closeOverlay: () => void, setSpeed: (s: number, user?: boolean) => void, end: () => void, finishNow: () => void,
  *   spectate: () => void, cleanup: () => void, opts: RaceOpts }} HookApi
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
- *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void,
+ *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void, askSpeed?: (v: number) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
  *   between?: () => void, drawn?: () => void, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
@@ -346,7 +346,7 @@ export class RaceView {
     const d = b.dataset;
     if (this.planner?.click(b, e)) return;
     if (this.desk?.click(b)) { if (d.spot != null && this.race.t === 0) store.set(`harrier.coachSpot.${this.race.course.id}`, Number(d.spot)); return; }
-    if (d.sp) this.setSpeed(Number(d.sp));
+    if (d.sp) { if (this.mp?.askSpeed) this.mp.askSpeed(Number(d.sp)); else this.setSpeed(Number(d.sp)); }
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
@@ -981,15 +981,20 @@ export class RaceView {
     }
     return true;
   }
+  /** of several of you on one screen, the one still running who is furthest on */
+  nearest() { return this.race.humans.reduce((/** @type {Runner | null} */ a, r) => (r.done || r.out || (a && a.s >= r.s) ? a : r), null); }
   /** @param {number} dt */
   advance(dt) {
     const { state, race } = this;
     if (this.desk?.held()) return; // stopped at a pass: the race waits for your call
     if (state.spectating && state.cam === 'dir') { state.pickT -= dt; if (state.pickT <= 0) { state.pickT = 0.5; this.directorTick(); } }
-    const focus = this.scene.follow ?? this.P;
+    const focus = this.mp && race.humans.length > 1 ? this.nearest() : this.scene.follow ?? this.P;
     const userSped = state.userSpeedAt > 0 && race.t - state.userSpeedAt < 20;
     if (focus && !state.spectating && !state.autoSlowed && !focus.done && race.D - focus.s < 320 && state.speed > 2 && !userSped) {
-      state.autoSlowed = true; this.setSpeed(2, false);
+      state.autoSlowed = true; state.backTo = state.speed; this.setSpeed(2, false);
+    } else if (state.backTo && focus && this.mp && !focus.done && race.D - focus.s >= 320) { // (one of you is in, the next a way off yet)
+      if (state.speed === 2) this.setSpeed(state.backTo, false);
+      state.autoSlowed = false; state.backTo = 0;
     }
     const simDt = dt * state.speed, n = Math.max(1, Math.ceil(simDt / 0.1));
     for (let i = 0; i < n && !race.done; i++) {
@@ -1072,7 +1077,7 @@ export function paced(state, dt) {
 }
 /** @param {Mode} mode @param {number} [speed] @returns {State} */
 const initState = (mode, speed) => ({ cam: mode === 'watch' ? 'dir' : null, camT: 0, pickT: 0, spectating: mode === 'watch',
-  speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false,
+  speed: speed ?? (mode === 'player' ? 2 : 4), paused: true, acc: 0, lastEv: 0, raf: 0, ended: false, autoSlowed: false, backTo: 0,
   boardT: 0, panel: 0, wordT: 0, pressed: -1, tab: 'ind', playerDoneShown: false, userSpeedAt: 0, countdown: 0, pendingCountdown: false, contact: 0 });
 /** @param {HTMLElement} b @param {PointerEvent} e */
 const capture = (b, e) => { if ('setPointerCapture' in b) b.setPointerCapture(e.pointerId); };

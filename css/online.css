@@ -53,6 +53,15 @@
 /* the race screen: a guest whose race has stopped arriving */
 .mp-lag { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); background: rgba(12, 13, 12, .92); color: #fff; border-left: 4px solid var(--gold); padding: 8px 10px; font: 600 15px/1.25 var(--text); }
 .mp-lag .cbtn { min-height: 34px; flex: none; }
+.speed .cbtn:disabled { opacity: .35; cursor: default; }
+.speed .cbtn.asked { border-color: var(--gold); color: var(--gold); }
+/* someone asks for another speed: the line is the button that agrees */
+.mp-ask { appearance: none; min-height: 34px; padding: 4px 10px; border: 2px solid var(--gold); background: var(--board2); color: #fff; font: 600 14px/1.2 var(--text); min-width: 0; cursor: pointer; }
+.mp-ask + #c-pace { display: none; }
+.mp-ask span { color: var(--gold); margin-left: 6px; }
+.mp-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.mp-speed .label, .mp-speed p { flex: 1 0 100%; margin: 0; }
+.seg button:disabled { opacity: .35; cursor: default; }
 .mp-wait .btn-row { margin-top: 10px; }
 
 /* teams the host makes (js/ui/lobbyTeams.js): a row per team, the ready-made ones to add, the

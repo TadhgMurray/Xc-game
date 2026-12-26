@@ -50,7 +50,7 @@ function rowHtml(x) {
   const state = x.ph === 'race' ? '. Racing now' : '. On the results';
   return `<li><button class="mp-row-btn" data-code="${esc(x.code)}"${open ? '' : ' disabled'}>
         <b>${esc(w.title)}</b><span class="mp-n">${x.n} of ${x.max}</span>
-        <small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}.</small>
+        <small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}. ${x.speed}×.</small>
         <small>Host: ${esc(w.host)}${open ? '' : state}</small></button></li>`;
 }
 

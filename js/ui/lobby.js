@@ -11,12 +11,14 @@ import { HostSession, GuestSession, QUIET_MS, noChat } from '../net/session.js';
 import { pickTransport, profileName, openRoom } from '../net/transport.js';
 import { DIR_CODE, Publisher } from '../net/directory.js';
 import { aheadSoon } from './aheadMeet.js';
-import { buildMpRace, raceCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
+import { buildMpRace, sameCheck, sentCheck, CHECKS, cutsIn, eventsFor, fieldSize, onlineFields } from './quickMulti.js';
 import { LEAST, RULES as CUT_RULES, roomFor, rulesText } from '../sim/guillotine.js';
 import { STRENGTHS, LEVELS, quickRace } from './quick.js';
 import { runRace } from './raceScreen.js';
 import { netHooks } from './multi.js';
 import { factsRow } from './facts.js';
+import { measureFor, pickSpeed, speedFact, speedRow } from './netSpeed.js';
+import { stepCost } from './paceTrial.js';
 import { sharedEntry } from './mpCareer.js';
 import { hasShared } from '../game/mpCareer.js';
 import { leagueEntry } from './league.js';
@@ -31,12 +33,12 @@ import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, tea
 /** @typedef {HostSession | GuestSession} Session */
 /** @typedef {NonNullable<HostSession['successor']>} AnySession */
 /** @typedef {import('../net/session.js').Events} Events */
-/** @typedef {{ name: string, kit: string, level: string, str: string, ready: boolean, prof?: string }} Me */
+/** @typedef {{ name: string, kit: string, level: string, str: string, ready: boolean, prof?: string, pc?: number }} Me */
 /** @typedef {import('./quickMulti.js').Setup} Setup */
-/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, host?: boolean, ready?: boolean, ping?: number | null, tm?: string }} Player */
+/** @typedef {{ pid: string, name: string, kit: string, level: string, str: string, host?: boolean, ready?: boolean, ping?: number | null, tm?: string, gv?: number, pc?: number }} Player */
 /** @typedef {import('../net/protocol.js').Team} Team */
 /** @typedef {{ i: number, p: string, nm: string, t: string }} Chat */
-/** @typedef {{ ph: string, rid: number, ck?: number, name: string, setup: Setup, pl: Player[], chat: Chat[], pub?: boolean }} Lobby */
+/** @typedef {{ ph: string, rid: number, ck?: number, name: string, setup: Setup, pl: Player[], chat: Chat[], pub?: boolean, gv?: number }} Lobby */
 /** @typedef {{ label: string, sub: string, track?: boolean }} Strength */
 
 const meOf = (/** @type {Session} */ S) => /** @type {Me} */ (S.me);
@@ -59,7 +61,7 @@ const mine = () => store.get(MY) ?? {};
 function myself() {
   const s = mine(), qk = store.get('harrier.quick') ?? {}, pf = activeProfile(loadProfiles());
   return { name: cleanName(or(s.name, or(pf.name, or(qk.name, 'Jordan Reyes')))), kit: KIT_KEYS.includes(String(s.kit)) ? String(s.kit) : pf.kit,
-    level: LVLS().some((l) => l.k === s.level) ? String(s.level) : 'star', str: s.str && STRS()[s.str] ? s.str : 'allround', ready: false, prof: publicId(pf) };
+    level: LVLS().some((l) => l.k === s.level) ? String(s.level) : 'star', str: s.str && STRS()[s.str] ? s.str : 'allround', ready: false, prof: publicId(pf), pc: stepCost() };
 }
 /** @param {Me} me */
 const saveMe = (me) => store.set(MY, { ...mine(), name: me.name, kit: me.kit, level: me.level, str: me.str });
@@ -190,6 +192,7 @@ function watchLeave(S) {
   const u = ui(S);
   if (u.watched) return;
   u.watched = true;
+  measureFor(S);
   const bye = () => closeSession(S);
   window.addEventListener('pagehide', bye);
   S.on('closed', () => window.removeEventListener('pagehide', bye));
@@ -314,7 +317,7 @@ function pingDot(ms) {
   return `<i class="ping ${k}" title="${t}" aria-label="${t}"></i>`;
 }
 /** @param {Player} p */
-function stateOf(p) { if (p.host) return ['host', 'Host']; return p.ready ? ['ready', 'Ready'] : ['', 'Not ready']; }
+function stateOf(p) { if (p.host) return ['host', 'Host']; if (!p.gv) return ['', 'Older version']; return p.ready ? ['ready', 'Ready'] : ['', 'Not ready']; }
 /**
  * @param {Player[]} list @param {string} myPid
  * @param {{ kick?: boolean, hostPing?: number | null, arm?: string | null, teams?: Team[], move?: boolean, alone?: boolean }} [o] alone: a guillotine race, with no teams
@@ -342,7 +345,7 @@ function setupFacts(s, pl) {
   const rule = cutsIn(s);
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])]),
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', s.weather === 'settled' ? 'Settled' : 'Could change'])]),
     rule ? ['Rules', `Guillotine, ${CUT_RULES[rule].label}`] : ['Teams', teamsFact(s)]]) + (rule ? `<p class="mp-rules">${cutsLine(s, pl)}</p>` : '');
 }
 /** @param {Session} S */
@@ -409,6 +412,8 @@ function foundCourses(find) {
     : some.map((c) => `<button class="chip" data-v="${c.id}">${esc(c.name)}</button>`).join('') + rest;
 }
 /** @param {HostSession} S */
+const speedOf = (S) => speedRow(setupOf(S.lobby), S.list(), fieldSize(setupOf(S.lobby), /** @type {Player[]} */ (S.list())));
+/** @param {HostSession} S */
 function setupHtml(S) {
   const s = setupOf(S.lobby), trk = s.kind === 'track', tier = DIVISIONS[s.div].tier, c = courseById(s.place);
   const seg = (/** @type {string} */ k, /** @type {ReadonlyArray<readonly [string | number, string]>} */ opts, /** @type {string | number} */ on) => `<div class="seg" data-s="${k}">${segButtons(opts, on)}</div>`;
@@ -421,6 +426,7 @@ function setupHtml(S) {
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : teamsBlock(s, tier)}
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('weather', [['live', 'Could change'], ['settled', 'Settled']], s.weather === 'settled' ? 'settled' : 'live')}</div>`}
+    <div id="lb-speed">${speedOf(S)}</div>
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}<p class="muted mp-small">${S.lobby.pub ? 'Your race is in the list of open races.' : 'Only people with the code or the link can join.'}</p></div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>
   </div>`;
@@ -497,7 +503,7 @@ function hostLobby(app, S, note = '') {
     const teams = teamsOf(S.lobby.setup), open = S.lobby.ph !== 'race';
     setHtml(q('#lb-players'), playersList(/** @type {Player[]} */ (S.list()), S.pid, { kick: open, arm, teams, move: open, alone: !!cutsIn(setupOf(S.lobby)) }));
     setHtml(q('#lb-cuts'), cutsLine(setupOf(S.lobby), /** @type {Player[]} */ (S.list())));
-    setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, false));
+    setHtml(q('#lb-myteam'), teamPicker(teams, S.me.tm, false)); setHtml(q('#lb-speed'), speedOf(S));
   };
   const waitLine = () => {
     const s = setupOf(S.lobby), short = !!cutsIn(s) && fieldSize(s, /** @type {Player[]} */ (S.list())) < LEAST;
@@ -524,7 +530,7 @@ function hostLobby(app, S, note = '') {
   const change = (/** @type {string} */ k, /** @type {string} */ v) => {
     if (k === 'pub') { S.setPublic(v === '1'); syncListing(S); return render(); }
     if (T.seg(k, v)) return;
-    S.setSetup(newSetup(setupOf(S.lobby), k, v));
+    S.setSetup(k === 'speed' || k === 'full' ? pickSpeed(setupOf(S.lobby), k, v) : newSetup(setupOf(S.lobby), k, v));
     store.set(MY, { ...mine(), setup: S.lobby.setup });
     render(); early();
   };
@@ -577,7 +583,7 @@ function startHost(app, S) {
   clearPage(S);
   const info = S.start((Math.random() * 2 ** 31) | 0, { later: true });
   const race = Object.assign(buildMpRace(setupOf(info), /** @type {Player[]} */ (info.players)), { online: true });
-  Object.assign(S.lobby, { ck: raceCheck(race) }); S.broadcast();
+  Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
   const leave = () => { closeSession(S); multiEntry(app); };
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
 }
@@ -674,14 +680,14 @@ function guestLobby(app, S, note = '') {
 function startGuest(app, S, L) {
   clearPage(S); ui(S).lastRid = L.rid; S.setMe({ ready: false });
   const race = Object.assign(buildMpRace(L.setup, L.pl), { online: true });
-  if (L.ck && raceCheck(race) !== L.ck) { closeSession(S); return multiEntry(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
+  if (!sameCheck(race, L)) { closeSession(S); return multiEntry(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
   const leave = () => { closeSession(S); multiEntry(app); };
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave, onLobby: () => goLobby(app, S) }), onDone: () => goLobby(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
 }
 /** @param {App} app @param {GuestSession} S @param {Lobby} L */
 function watchRace(app, S, L) {
   const race = buildMpRace(L.setup, L.pl);
-  if (L.ck && raceCheck(race) !== L.ck) { app.toast("That race came out differently here, so it can't be shown."); return; }
+  if (!sameCheck(race, L)) { app.toast("That race came out differently here, so it can't be shown."); return; }
   clearPage(S); Object.assign(race, { online: true });
   const back = () => goLobby(app, S);
   runRace(app, { race, mode: 'watch', multi: netHooks(race, S, { host: false, onLeave: back, onLobby: back }), onDone: back, continueLabel: 'Back to the lobby', onQuit: back });
