@@ -75,7 +75,7 @@ export class ViewHand {
     /** how long since the picture last sent, s */ this.owed = 0;
     /** something has moved since */ this.fresh = false;
     this.busy = false;
-    /** the race brought up to the moment, as a picture is about to be sent (raceScreen.js) @type {(() => void) | null} */ this.late = null;
+    /** the race brought up to the moment, as a picture is about to be sent, and what is to be done once it is (raceScreen.js) @type {(() => (() => void) | void) | null} */ this.late = null;
     /** its canvas is on the screen, over the page's own */ this.shown = false;
     /** @type {(() => void) | null} */ this.idle = null;
     const q = pictureOf(scene.race), room = roomFor(scene.race);
@@ -111,10 +111,10 @@ export class ViewHand {
     if (m.k === 'shrink') { small(this.w, m.url ?? ''); return; }
     this.A = m.A ?? null; this.busy = false; this.n++;
     if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
-    if (this.fresh && this.on) { this.late?.(); this.send(); } else this.idle?.();
+    if (this.fresh && this.on) { const after = this.late?.(); try { this.send(); } finally { after?.(); } } else this.idle?.();
   }
   /** @param {unknown} why */
-  fail(why) { console.warn('view worker let go', why); this.dispose(); }
+  fail(why) { console.warn('view worker let go', why); this.dispose(true); }
   /** the picture moved on by dt: drawn as soon as the one before is. False where the page is to draw it @param {number} dt */
   draw(dt) {
     if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
@@ -148,9 +148,10 @@ export class ViewHand {
   }
   /** (for the tests and tools) once all that was sent is drawn @returns {Promise<void>} */
   settled() { return this.busy ? new Promise((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
-  dispose() {
+  /** @param {boolean} [stay] its last picture stays up, till whoever has it (cv) takes it down */
+  dispose(stay = false) {
     if (this.gone) return;
-    this.gone = true; this.w.terminate(); this.cv.remove(); this.idle?.();
+    this.gone = true; this.w.terminate(); if (!stay) this.cv.remove(); this.idle?.();
     this.scene.opts.away = false;
   }
 }
