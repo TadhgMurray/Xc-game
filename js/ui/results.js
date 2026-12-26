@@ -186,7 +186,7 @@ function sheetOf(race, o) {
   if (!race.cuts) try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (/** @type {Runner} */ r) => rr?.by.get(r.ath.id) ?? null;
   const focus = P ?? (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) ?? W;
-  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again };
+  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again, late: /** @type {(() => string)[]} its full results' rows, put in after (lateRows) */ ([]) };
 }
 /** @typedef {ReturnType<typeof sheetOf>} Sheet */
 
@@ -311,8 +311,22 @@ function fullTable(S) {
   const cols = ['Pl', 'Athlete', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r opt"'],
     ...(S.rr ? [/** @type {[string, string]} */ (['Rating', 'class="r" title="The time with course and weather taken out, in World Athletics points"'])] : []),
     [S.race.course.track ? 'Lap avg' : `Pace/${S.pu}`, 'class="r opt"']];
-  // (laid out once it's scrolled to: two hundred rows were most of the frame the results opened in)
-  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, S.res.map((x) => resultRow(S, rivals, x)).join(''), 'res'))}</div>`;
+  // (laid out once it's scrolled to, and its rows put in over the frames after: two hundred of them were most of the frame the results opened in)
+  S.late = S.res.map((x) => () => resultRow(S, rivals, x));
+  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, '', 'res'))}</div>`;
+}
+/** rows of the full results put in a frame */
+const ROWS_A_FRAME = 24;
+/** the full results' rows, some a frame, from the frame after the page is shown @param {Sheet} S @param {Element | null} box */
+export function lateRows({ late = [] }, box) {
+  if (!box) return;
+  let i = 0;
+  const more = () => {
+    if (!box.isConnected) return; // (another page by now)
+    box.insertAdjacentHTML('beforeend', late.slice(i, (i += ROWS_A_FRAME)).map((f) => f()).join(''));
+    if (i < late.length) requestAnimationFrame(more);
+  };
+  requestAnimationFrame(more);
 }
 
 /** @param {Sheet} S */
@@ -380,12 +394,43 @@ export function showResults(app, race, o = {}) {
     <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
   const up = o.next?.();
   bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
+  lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race));
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
+}
+
+/**
+ * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
+ * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ */
+export function rehearseResults(race, o) {
+  /** @type {HTMLElement | null} */ let box = null;
+  /** @type {(() => string)[]} */ let q = [];
+  const off = () => { q = []; box?.remove(); box = null; };
+  return (over = false) => {
+    if (over || race.relay) { off(); return; }
+    try {
+      if (!box) {
+        const S = sheetOf(race, { ...o, again: undefined });
+        const table = () => fullTable(S).replace('full-res', '').replace('</tbody>', `${S.late.slice(0, 12).map((f) => f()).join('')}</tbody>`);
+        q = [() => `<div class="band"><div class="band-in"><h2>${esc(raceTitle(race))}</h2>${factsRow([['Course', race.course.name], ['Weather', weatherText(race)]])}</div></div>`,
+          () => hero(S), () => whereHtml(S), () => secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((x) => `<p>${esc(x)}</p>`).join('')}</div>`),
+          () => podium(S), () => peopleTeams(S) + teamTable(S), table];
+        box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
+        box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
+        document.body.append(box); return;
+      }
+      const f = q.shift();
+      if (!f) { off(); return; }
+      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      void box.offsetWidth;
+    } catch (e) { off(); console.warn('results', e); }
+  };
 }
 
 /** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue @param {Again} [again] */
