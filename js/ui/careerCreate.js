@@ -127,7 +127,7 @@ function createHtml(st, backLabel = 'Menu') {
               <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair color" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
               <div class="chips">${STYLES[st.sex].map((h) => `<button class="chip ${st.look.hairStyle === h ? 'on' : ''}" data-style="${h}">${STYLE_LABEL[h]}</button>`).join('')}</div>
             </div>
-            <div class="panel"><h3 style="font-size:20px">Starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>
+            <div class="panel"><h3 style="font-size:20px">Typical starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>
               <p class="muted" style="font-size:14px;margin:10px 0 0">Ceiling: ${T.pot[0]}–${T.pot[1]} endurance.</p></div>
             <button class="btn go" id="c-go" style="font-size:22px;min-height:54px">Start freshman year</button>
           </div>

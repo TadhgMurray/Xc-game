@@ -639,6 +639,9 @@ export class RaceView {
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
       if (!this.mp?.onGo?.()) this.countdown();
     };
+    // (Enter starts it; one still held from the page before doesn't)
+    intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
+    $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
   }
   countdown() {
     const { state, root } = this;
