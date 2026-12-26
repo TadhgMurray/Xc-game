@@ -243,6 +243,8 @@ const REAL_ROWS = [
   ['pocatello', 'hsG', 5000, 1115.5, 'Raelee Richardson (Twin Falls)', 'Winning time, 2026 state championships'],
   ['mciver', 'colM', 8000, 1441.1, 'Quinn White (Pomona-Pitzer)', 'Winning time, 2024 NCAA Division III West Regional'],
   ['mciver', 'colW', 6000, 1254.1, 'Riley Capuano (Claremont-Mudd-Scripps)', 'Winning time, 2024 NCAA Division III West Regional'],
+  ['eagle', 'hsB', 5000, 893.3, 'Tayvon Kitchen (Crater)', 'Winning time, 2024 Nike Cross Northwest'],
+  ['eagle', 'hsG', 5000, 1020, 'Chloe Huyler (Lakeridge)', 'Winning time, 2024 Nike Cross Northwest'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
