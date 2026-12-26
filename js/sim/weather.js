@@ -158,6 +158,10 @@ export const CLIMATE = {
   deerfield: { rain: 0.28, snow: 0 },
   silvercreek: { rain: 0.35, snow: 0.05 },
   rvxc: { rain: 0.28, snow: 0 },
+  halswell: { rain: 0.27 },
+  saxton: { rain: 0.27 },
+  agrodome: { rain: 0.37 },
+  ascot: { rain: 0.27 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -296,6 +300,10 @@ export const SEASON = {
   deerfield: [12.6, 9.1],
   silvercreek: [12.7, 11.5],
   rvxc: [12.45, 10.5],
+  halswell: [-5.5, 6.5],
+  saxton: [-5.3, 6.6],
+  agrodome: [-5.1, 6.6],
+  ascot: [-5.5, 6.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
