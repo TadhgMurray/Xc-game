@@ -110,3 +110,11 @@ test('a live league race is the same in the friend\'s game, step by step, so tha
     assert.deepEqual(there.runners.map((r) => r.time), race.runners.map((r) => r.time));
   }
 });
+
+test('two devices, or leaving a league and coming back: no result is lost, and none counts twice', () => {
+  const r = (k, at, me = 1) => ({ s: 1, w: 2, k, m: 'Meet', vs: 'you2', me, th: 5, d: 3, live: false, at });
+  const a = [r('1|2', 100), r('1|3', 300)], b = [r('1|2', 100), r('1|4', 200, 9)];
+  assert.deepEqual(G.mergeResults(a, b).map((x) => x.at), [100, 200, 300]);
+  assert.deepEqual(G.mergeResults([], b), [b[0], b[1]], 'a device that has none keeps what is there');
+  assert.equal(G.mergeResults(a, Array.from({ length: 130 }, (_, i) => r('2|' + i, 1000 + i))).length, 120);
+});

@@ -88,3 +88,15 @@ test('accounts: sign up, sign in, wrong password, tokens, rate limit, profiles a
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('accounts: a device signed in just before the server stops is still signed in after; one signed out is not', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-acc-')), on = () => startRelay({ port: 0, host: '127.0.0.1', data: dir });
+  const call = async (R, method, p, body, token) => { const r = await fetch(`http://127.0.0.1:${R.port}/api/${p}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, body: await r.json() }; };
+  let R = await on();
+  const a = (await call(R, 'POST', 'signup', { user: 'ana', pass: 'longenough' })).body.token, b = (await call(R, 'POST', 'signin', { user: 'ana', pass: 'longenough' })).body.token;
+  assert.equal((await call(R, 'POST', 'signout', {}, a)).status, 200);
+  const c = (await call(R, 'POST', 'signin', { user: 'ana', pass: 'longenough' })).body.token;
+  await R.close(); R = await on();
+  assert.deepEqual(await Promise.all([a, b, c].map(async (t) => (await call(R, 'GET', 'me', null, t)).status)), [401, 200, 200]);
+  await R.close(); fs.rmSync(dir, { recursive: true, force: true });
+});
