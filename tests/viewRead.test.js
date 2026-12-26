@@ -178,3 +178,16 @@ test('a race begun from the side tells the view worker how high the bar is, befo
     assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told.includes('draw'))));
   });
 });
+
+test('a sign lettered before its type has come is lettered again once it has', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    /** @type {() => void} */ let go = () => {}; const held = new Promise((r) => { go = () => r(null); });
+    await pg.route('**/barlow-condensed-800-latin.woff2', async (/** @type {any} */ r) => { await held; await r.continue(); });
+    const wide = () => pg.evaluate(async () => (await import(/** @type {any} */ ('/js/render/chaseProps.js'))).labelSprite('START', '#1a4b7a', 64, 1e4).width);
+    await pg.addStyleTag({ content: '@font-face{font-family:"Barlow Condensed";font-weight:800;src:url(/fonts/barlow-condensed-800-latin.woff2) format("woff2")}' });
+    const before = await wide(); go();
+    await pg.evaluate(() => document.fonts.load('800 64px "Barlow Condensed"', 'START')); await pg.waitForTimeout(50);
+    const after = await wide(), own = await pg.evaluate(() => { const c = /** @type {any} */ (document.createElement('canvas').getContext('2d')); c.font = '800 64px "Barlow Condensed"'; return Math.ceil(c.measureText('START').width) + 4; });
+    assert.notEqual(before, after); assert.equal(after, own);
+  });
+});
