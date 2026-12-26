@@ -481,7 +481,7 @@ function seasonGoal(d) {
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : DIVISIONS[divNow(d)].champ;
   const place = rk > 0 ? GOALS.find(([lim]) => rk <= lim)?.[1] : undefined;
-  const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
+  const text = place === 1 ? `Win the ${champ}.` : `Top ${place === 4 ? 'four' : 'ten'} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs') d.goal = hsGoal(d, rk);
