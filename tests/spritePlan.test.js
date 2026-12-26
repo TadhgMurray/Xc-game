@@ -60,6 +60,25 @@ test('the worker is asked first for those with nothing to stand in', async () =>
   assert.deepEqual(got.slice(n).map((m) => m.spec.id), [3, 4, 1, 2, 5]);
 });
 
+test('from behind the soonest wanted goes first, however small, then those with another to stand in', async () => {
+  const pp = people(), n = got.length;
+  pp.sends.push(.../** @type {any[]} */ ([{ key: 'a', k: 90, spec: { kind: 'b', id: 1 }, due: 5 }, { key: 'b', k: 20, spec: { kind: 'b', id: 2 }, due: 1 },
+    { key: 'c', k: 95, spec: { kind: 'b', id: 3 }, due: 1, held: true }, { key: 'd', k: 60, spec: { kind: 'f', id: 4 }, near: true }]));
+  pp.send(); await Promise.resolve();
+  assert.deepEqual(got.slice(n).map((m) => m.spec.id), [2, 1, 4, 3]);
+});
+
+test("a fan's next size is asked for the frame after they first are seen, not only once they have changed size", () => {
+  const pp = people(), sp = { seed: 5, h: 1.8, cheer: 0 }, q = { k: 20, at: 0, cold: false, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 };
+  const asked = (/** @type {number} */ t) => {
+    pp.tick(); pp.sends.length = 0; pp.planFan(/** @type {any} */ (sp), q, 0, t);
+    return pp.sends.map((/** @type {any} */ p) => p.k);
+  };
+  assert.deepEqual(asked(20), [], 'which way they go is not known yet');
+  const next = asked(20.2); assert.ok(next.length && next.every((k) => k > 20), 'nearer: bigger');
+  assert.deepEqual(asked(20.4), [], 'once');
+});
+
 test('a runner whose own sprite is late: one of theirs made already, theirs shrunk, or a teammate\'s, never blown up; and their next ones asked for', () => {
   const look = { height: 1.75, skin: '#855', hair: '#222', hairStyle: 'short', shoes: '#fff' }, team = { colors: ['#c00', '#fff'] };
   const who = (/** @type {string} */ id, t = team) => /** @type {any} */ ({ id, phase: 0, team: t, ath: { id, look }, isPlayer: false });

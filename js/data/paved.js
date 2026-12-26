@@ -22,6 +22,13 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // Great Park: the concrete promenade across the park, the round plaza on it, and the walks from there up past the stadium and south
+  wood: { ground: [
+    { surf: 'paved', way: [[-40, -561, 20], [340, -562, 20], [420, -564, 21], [500, -564, 24], [620, -564, 26], [690, -566, 22], [725, -568.5, 18], [800, -569.5, 18], [840, -570, 18], [900, -570.5, 14], [1020, -569.5, 13], [1100, -568, 9], [1250, -567.5, 8], [1268, -580, 8], [1279, -604, 8], [1284, -650, 8], [1284, -690, 8]] },
+    { surf: 'paved', way: [[902, -562, 14], [918, -553, 28], [936, -548, 34], [952, -546, 26], [962, -544, 10]] },
+    { surf: 'paved', way: [[944, -566, 14], [950, -538, 14], [958, -514, 12], [969, -487, 11], [980, -452, 11], [987, -424, 11], [986, -400, 11], [980, -372, 10], [972, -345, 10], [958, -318, 11], [940, -300, 12]] },
+    { surf: 'paved', way: [[939, -574, 21], [939, -640, 21], [940, -760, 20], [942, -910, 18]] },
+  ] },
   // the speedway: its banked track all the way around, the paving inside the back stretch and the two ends of the pits, the pit road
   mis: { ground: [
     { surf: 'paved', ring: true, way: [
@@ -116,6 +123,14 @@ export const PAVED = {
     { surf: 'dirt', way: [[703, -353, 5], [712, -340, 4], [718, -328, 4], [717, -314, 4], [708, -298, 4], [694, -279, 4], [676, -265.5, 3.4]] },
     { surf: 'dirt', over: true, way: [[212, -264.5, 0.6], [203, -267.4, 5], [192, -270.4, 9], [180, -272.6, 10], [170, -274, 10]] },
     { surf: 'dirt', way: [[100, -189, 5], [130, -198.5, 5], [160, -212, 5], [180, -222, 4.6], [197, -229.5, 2.4]] },
+  ] },
+  // Chemin des Courses, the gravel lane behind the stands, on to the west
+  lemans: { ground: [
+    { surf: 'gravel', way: [[367.7, -467.2, 5], [340, -474.8, 5], [294.9, -486.6, 5], [207.5, -512.7, 5], [153.8, -528.3, 5], [85.8, -549.3, 5], [-28.6, -581.2, 5], [-65.7, -591.8, 5]] },
+  ] },
+  // Chemin de l'Hippodrome, behind the back straight, on as it was in the race's year, before the boulevard cut it
+  montauban: { ground: [
+    { surf: 'road', over: true, way: [[330.6, -471.6, 7], [318.6, -493, 7], [309.5, -505.5, 7], [294.6, -526, 7], [281.5, -545, 7], [270.5, -557.8, 7], [250.8, -580.8, 7], [235, -599.6, 7]] },
   ] },
   // Ring Road, the campus's, along the start and beside the finish
   fredonia: { ground: [

@@ -137,7 +137,7 @@ export const COLLEGES = [
 // Real NCAA Division II and III and NAIA cross country programs, in the same style: names and school
 // colors only, invented coaches and athletes. A row adds the division and the division's own region
 // (NCAA Division II and III each have their own; the NAIA has none, so it is ''). The seventh field is
-// still the geographic NCAA region, which sets the home course, travel and runners' names.
+// still the geographic NCAA region, which sets travel and runners' names.
 // [name, short, color1, color2, men's prestige, women's prestige, NCAA region, conference, division, division region]
 // Prestige is on the same 1-100 scale as Division I: the best small programs sit around the
 // weaker Division I ones, most a good deal lower.

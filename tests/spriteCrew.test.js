@@ -81,3 +81,14 @@ test('one that never answers is let go after 8 seconds of frames; one that is on
   frames(400); answer(c.W[1]); frames(400);
   assert.equal(c.crewRoom(), 96, 'slow, but it answers');
 });
+
+test('room for two frames of what a worker makes: more on a slow page, never under 96 nor over 400', async () => {
+  const c = await crew(8), room = () => c.crewRoom();
+  assert.deepEqual([c.roomFor(17, 0.36), c.roomFor(50, 0.25), c.roomFor(200, 0.2), c.roomFor(17, 0)], [96, 400, 400, 400]);
+  c.crewOn(); assert.equal(room(), 96);
+  for (let i = 0; i < 60; i++) { now += 50; c.crewLook(); } // (20 frames a second)
+  const slow = room(); assert.ok(slow > 250 && slow < 300, `${slow}`);
+  now += 60000; c.crewLook(); assert.equal(room(), slow, 'away for a minute: not a slow frame');
+  for (let i = 0; i < 60; i++) c.W[0].onmessage({ data: [{ id: -1, took: 2 }, { id: -2 }] }); // (1 ms each)
+  assert.ok(room() < 110, 'a slow worker is given less');
+});
