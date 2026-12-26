@@ -427,7 +427,7 @@ function stadiumProp(v, ctx, it) {
   if (it.k === 'mast') {
       drawMast(ctx, p.x, p.y, Math.max(top + 14, 32) * p.k, mix('#6b737c', haze, fd),
       mix('#f6f3df', haze, fd * 0.5));
-      if (sc.light?.lamps) sc.shining.masts.push({ x: p.x, y: p.y - Math.max(top + 14, 32) * 1.05 * p.k, k: 7 * p.k });
+      if (sc.light?.lamps) sc.shining.masts.push({ x: p.x, y: p.y - Math.max(top + 14, 32) * 1.05 * p.k, k: 3.4 * p.k });
       return; }
   if (v.indoor) { // indoors the scoreboard hangs from the roof over the middle of the infield
     const q3 = v.pt(q, -(hw + (v.geom?.R ?? 0)), (v.hall?.h ?? 0) * 0.62);

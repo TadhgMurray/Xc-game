@@ -3,7 +3,7 @@
 // pixels to each of its own, in even steps like the rest, multiplied with what is there; the lamps' glow is added.
 // By day nothing is done.
 import { clamp, hexToRgb, lerp } from '../util.js';
-import { GAP, LAMP_H, lampsOf } from './light.js';
+import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
 import { sunIn } from './skyEase.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -195,32 +195,32 @@ function pools(sc, A, hz) {
   return P;
 }
 
-/** a glow, in rings @param {number[]} col @returns {HTMLCanvasElement} */
-function ring(col) {
-  const n = 32, cv = document.createElement('canvas');
+/** the glow around a lamp: strongest in its middle, nothing long before its edge @returns {HTMLCanvasElement} */
+function glowPic() {
+  const n = 48, cv = document.createElement('canvas'), [r, g, b] = GLOW.col;
   cv.width = cv.height = n;
   const c = /** @type {Ctx} */ (cv.getContext('2d')), im = c.createImageData(n, n), D = im.data;
   for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
-    const d = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
-    D[o] = col[0]; D[o + 1] = col[1]; D[o + 2] = col[2]; D[o + 3] = d >= 1 ? 0 : 255 * (d < KNEE ? 1 - (1 - AT_KNEE) * d / KNEE : AT_KNEE * (1 - d) / (1 - KNEE));
+    const d = Math.min(1, Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2));
+    D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = 255 * (1 - d) ** 2.4;
   }
-  steps(im); c.putImageData(im, 0, 0);
+  c.putImageData(im, 0, 0);
   return cv;
 }
-/** @type {{ lamp: HTMLCanvasElement, mast: HTMLCanvasElement } | null} */ let RINGS = null;
+/** @type {HTMLCanvasElement | null} */ let PIC = null;
 /** the lamps themselves, as bright as by day, and their glow @param {Scene} sc @param {Ctx} out @param {number} k its pixels to a css pixel */
 function glows(sc, out, k) {
-  const { heads, masts, board } = sc.shining, R = (RINGS ??= { lamp: ring([255, 240, 200]), mast: ring([235, 240, 255]) }), a = sc.artPx / sc.devDpr, side = sc.view !== 'chase';
-  if (!heads.length && !masts.length && !board) return;
+  const { heads, masts } = sc.shining, P = (PIC ??= glowPic()), a = sc.artPx / sc.devDpr;
+  if (!heads.length && !masts.length) return;
   const sn = (/** @type {number} */ x) => Math.round(x / a) * a;
   out.save(); out.setTransform(k, 0, 0, k, 0, 0); out.globalCompositeOperation = 'screen'; out.imageSmoothingEnabled = true; // (a row of them far off no white wall)
-  const at = (/** @type {HTMLCanvasElement} */ cv, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ by) => { out.globalAlpha = by; out.drawImage(cv, sn(x - r), sn(y - r), sn(2 * r), sn(2 * r)); };
+  const at = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ by) => { if (by > 0.02) { out.globalAlpha = by; out.drawImage(P, sn(x - r), sn(y - r), sn(2 * r), sn(2 * r)); } };
   for (const q of heads) {
-    const r = Math.min(sc.W, (side ? 2.6 : 5.5) * q.k + 3 * a * Q), bw = Math.max(2 * a, sn(q.k * 1.5)), bh = Math.max(a, sn(q.k * 0.55));
+    const bw = Math.max(2 * a, sn(q.k * 1.5)), bh = Math.max(a, sn(q.k * 0.55));
     out.globalAlpha = 1; out.fillStyle = '#ece6cf'; out.fillRect(sn(q.x - bw / 2), sn(q.y - bh), bw, bh);
-    at(R.lamp, q.x, q.y, r, side ? 0.45 : 0.5 * clamp(q.k / 24, 0.12, 1));
+    at(q.x, q.y - bh / 2, GLOW.reach * q.k + 2 * a, GLOW.by * GLOW.seen(q.k));
   }
-  for (const q of masts) at(R.mast, q.x, q.y, q.k, 0.75);
+  for (const q of masts) at(q.x, q.y, q.k, GLOW.by);
   out.restore();
 }
 

@@ -182,7 +182,7 @@ function stadium(sc, ctx) {
     if (x == null || pr.k !== 'mast') continue;
     const up = Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2));
     drawMast(ctx, x, base, up, mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
-    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.22 });
+    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.12 });
   }
   stands(sc, ctx, opp, (k) => kindH({ grand: sh, open: sh, none: tileH * 0.7 }, k));
   // the scoreboard stands on the infield, in front of the far side

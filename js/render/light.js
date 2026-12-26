@@ -87,3 +87,7 @@ export function lampsOf(tr) {
   LAMPS.set(tr, L);
   return L;
 }
+
+/** The glow around a lamp, the only one there is: its color, how strong in its middle, how far it reaches in meters, and how much
+ * of it is seen k pixels a meter away (one far off has next to none) */
+export const GLOW = { col: [255, 208, 138], by: 0.62, reach: 1.7, seen: (/** @type {number} */ k) => Math.min(1, Math.max(0, (k - 3) / 22)) };

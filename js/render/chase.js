@@ -1883,10 +1883,11 @@ export class ChaseView {
   strips(F) {
     const { ctx, W, H, S, clip } = F, trk = !!this.sc.course.track;
     this.scn?.beginLayer(W, F.Hv, this.sc.dpr || 1);
+    // (a track's grass goes down first: each piece's edge lay as a green streak across the apron behind it)
+    if (trk) for (let j = S.length - 2; j >= 0; j--) this.poly(ctx, this.band(S[j], S[j + 1], this.vergeW(S[j]), 0), F.fog(this.sc.theme.grass, depthOf(S[j], S[j + 1])), true);
     for (let j = S.length - 2; j >= 0; j--) {
       if (trk) {
-        const a = S[j], b = S[j + 1], d = depthOf(a, b), vw = this.vergeW(a);
-        this.poly(ctx, this.band(a, b, vw, 0), F.fog(this.sc.theme.grass, d), true);
+        const a = S[j], b = S[j + 1], d = depthOf(a, b);
         chaseTrackside(this, ctx, a, b, d, F.edge, F.fog); // the apron, the stands or a fence, the ad boards
       } else this.verge(F, S[j], S[j + 1]);
     }

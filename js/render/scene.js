@@ -1054,6 +1054,7 @@ export class Scene {
    * @param {Ctx} out @param {HTMLCanvasElement} img @param {number} w @param {number} h
    * @param {ImageData} [px] its pixels, if they are at hand */
   blit(out, img, w, h, px) {
+    this.steady.lines = !!this.course.track;
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
     const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
