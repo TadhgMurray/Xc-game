@@ -62,3 +62,8 @@ test("the diary keeps what changed at your school, and not the off-season page's
   [page, diary] = year({ place: 1, teamPlace: 1 });
   assert.match(page, /prestige rose from \d+ to \d+: the team title/); assert.match(diary, /prestige rose from \d+ to \d+\./); assert.doesNotMatch(diary, /the team title/);
 });
+
+test('on the bus home nobody is a guy: the lines are said by the men and the women', async () => {
+  const B = await import('../js/data/busWords.js');
+  assert.doesNotMatch(JSON.stringify(B), /\b(guys?|girls?|him|his|he|she|her|hers)\b/i);
+});

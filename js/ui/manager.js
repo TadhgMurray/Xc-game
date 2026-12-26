@@ -547,7 +547,7 @@ function weekNote(d, meet) {
 function sevenPanel(d) {
   const seven = sevenOf(d), avg = seven.length ? seven.reduce((s, a) => s + freshness(a), 0) / seven.length : 0;
   const row = (/** @type {Ath} */ a, /** @type {number} */ i) => `<div data-ath="${a.id}" style="display:grid;grid-template-columns:1.6em minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer"><b class="num" style="font:800 18px var(--cond)">${i + 1}</b><span>${a.id === d.packLeader ? '★ ' : ''}<b>${esc(fullName(a))}</b> <span class="muted" style="font-size:13px">${esc(TM.yrText(d, a, D.yrLabel))}, ${TACT[a.tactic].label}, ${esc(PERS[a.pers]?.label ?? '')}</span> ${buyBar(a)}</span>${stateTag(a)}<span class="tag">${ovr(a.a)}</span></div>`;
-  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${(avg >= 0 ? '+' : '') + (avg * 100).toFixed(1)}%. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
+  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3>Racing seven</h3><button class="btn small" data-act="auto">Best seven</button></div><p class="muted" style="font-size:14px;margin:0 0 8px">Readiness ${avg > -0.0005 ? '+' : '−'}${Math.abs(avg * 100).toFixed(1)}%. ★ pack leader.</p>${seven.map(row).join('')}${seven.length < 7 ? `<p class="muted">Only ${seven.length} in the lineup.</p>` : ''}`, TM.inTrack(d) ? ' hidden' : '');
 }
 /** @param {Dynasty} d @param {Wk} e @param {boolean} raceWeek @param {boolean} skipped */
 function weekTab(d, e, raceWeek, skipped) {
@@ -626,7 +626,7 @@ function guessSummers(d) {
 function soreCard(d) {
   const sore = d.roster.filter((/** @type {Ath} */ a) => a.sore && !a.injury), left = sore.filter((a) => a.load !== 'easy').length;
   if (!sore.length) return summerCard(d);
-  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off all ${left}` : 'All easing off ✓'}</button>`;
+  const all = `<button class="btn ${left ? 'go' : ''}" data-easeall="1" ${left ? '' : 'disabled'}>${left ? `Ease off ${left > 2 ? `all ${left}` : left > 1 ? 'both' : 'the last one'}` : 'All easing off ✓'}</button>`;
   return summerCard(d) + soreList(sore, sore.length > 1 ? all : '');
 }
 /** @param {Ath[]} sore @param {string} all the button for all of them */

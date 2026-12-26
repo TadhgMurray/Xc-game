@@ -12,7 +12,7 @@ import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule, meetMonth } from './schedule.js';
 import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId, divOf as progDiv, DIVISIONS, adjusted,
   climateOf } from './programs.js';
-import { schoolSeason, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
+import { schoolSeason, diaryLine, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
 import { hsRegion, migrateHsSchool } from './regions.js';
 import { ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk, isObj } from './training.js';
 import { divFor } from './career.js';
@@ -81,7 +81,7 @@ import { slotsFor } from './slots.js';
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
- *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
+ *   school?: SchoolAdj, schoolNews?: string[], schoolTold?: number }} Dynasty
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
  *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
@@ -903,7 +903,7 @@ export function beginOffseason(d) {
   const was = d.prestige;
   d.prestige = prestigeAfter(d, rev.met, rev.rank);
   d.schoolNews = schoolAfter(d, was, rev.met);
-  for (const t of d.schoolNews) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
+  for (const t of d.schoolNews.map(diaryLine).filter(Boolean)) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
   TM.closePart(d); // the honors of the part just finished
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
@@ -1273,7 +1273,7 @@ export function jobMarket(d, rev, rng) {
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
   if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${d.team.name}.`);
-  d.jobs = null; d.phase = 'recruit';
+  d.jobs = null; d.phase = 'recruit'; d.schoolTold = d.season; // (the offers had it above them)
   saveDynasty(d);
   return true;
 }
