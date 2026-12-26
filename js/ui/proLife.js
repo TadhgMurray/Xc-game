@@ -40,7 +40,6 @@ export function winterPages(app, c, onDone) {
   const names = weeks.map((k) => { const e = all[k][w.picks[k]]; return e.type === 'meet' ? e.meet.name : 'a week at home'; });
   bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Winter invitations', style: STYLE, screen: 'pro-races', keep: 'pro-races',
-    head: '<p class="lead">Two weekends, and one choice for each. The trials, the race before the World Championships and the World Championships stay as they are.</p>',
     body: weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {P.Pick[]} */ (['strong', 'weak', 'home']).map((p) => raceCard(c, p, all[k][p], Number(k), w.picks[k] === p)).join('')}</div>`)).join(''),
     foot: footBar('Winter invitations', esc(`${names[0]}, then ${names[1]}`), '<button class="btn go" id="pro-next">Accept both</button>'),
   });
@@ -69,7 +68,7 @@ function moneyPage(app, c, onDone) {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: pay ? 'Your contract' : 'No contract', style: STYLE, screen: 'pro-money', keep: 'pro-money',
     head: `<p class="lead">${pay ? `${esc(c.team.name)}, ${P.usd(pay)} this winter.` : `You run for ${esc(c.team.name)}, unpaid.`}</p>`,
     body: panel(pay ? 'What they want by spring' : 'How to earn one', deal(c))
-      + panel('Your money', `<p>${money} What you don't spend is saved for next winter.</p>${have < cheapest ? '<p class="muted">Not enough for a camp, therapy or early flights yet. Prize money can change that.</p>'
+      + panel('Your money', `<p>${money} What's left carries over.</p>${have < cheapest ? '<p class="muted">Not enough for a camp, therapy or early flights yet.</p>'
         : `<div class="goals">${buys.map((k) => card(`data-buy="${k}"`, w.buy.includes(k), `${P.BUYS[k].label}, ${P.usd(P.BUYS[k].cost)}`, P.BUYS[k].sub, !P.canBuy(c, k))).join('')}</div>`}`),
     foot: footBar(`${P.usd(rest)} left`, w.buy.length ? `Paid: ${w.buy.map((k) => P.BUYS[k].short).join(', ')}` : 'Nothing bought',
       '<button class="btn" id="pro-back">Races</button><button class="btn go" id="pro-start">Start the winter</button>'),

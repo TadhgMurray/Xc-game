@@ -2,7 +2,7 @@
 
 import { RNG, esc, store } from '../util.js';
 import { raceDistance, xcDist } from '../data/courses.js';
-import { forecastLines, forecastShort } from '../sim/weather.js';
+import { forecastShort } from '../sim/weather.js';
 import { drawMap } from '../render/overview.js';
 import { aheadRace } from './aheadMeet.js';
 import { countTry, dailyOn, dayName, dayOf, dayStart, shareText, streak, tries, tryOn, tryText } from '../game/daily.js';
@@ -61,7 +61,6 @@ export function dailyPage(app) {
         <div class="daily-map" style="background:${c.theme.grass}"><canvas id="d-map"></canvas></div>
         <div class="daily-race"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.place)}</div>
           ${factsRow([['Race', `${DIVS[d.div].label}, ${xcDist(race.D)}`], ['Starters', race.runners.length], ['Weather', fc ? forecastShort(fc) : null]])}
-          ${fc ? `<p class="muted daily-fc">${forecastLines(fc).slice(1).map(esc).join(' ')}</p>` : ''}
           ${mine ? `<p class="daily-mine"><span>Your counted try</span><b>${tryText(mine)}</b></p>` : `<p>Your first try counts.</p>`}
           <div class="btn-row">${mine ? '<button class="btn go" data-o="share">Copy result</button><button class="btn" data-o="race">Run it again</button>' : '<button class="btn go" data-o="race">To the start line</button>'}</div></div>
         ${run || best > 1 ? `<div class="daily-run"><b>${run}</b><span>${run === 1 ? 'day' : 'days'} in a row</span>${best > run ? `<small>Your best is ${best}</small>` : ''}</div>` : ''}
