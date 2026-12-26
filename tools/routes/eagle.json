@@ -1,0 +1,5 @@
+{"id":"eagle","lap":5111,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",111,5111]],"length":5000,"source":"Nike Cross Northwest course map, Eagle Island State Park","note":"The lap as traced."}}}

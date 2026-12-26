@@ -3,12 +3,12 @@
 // careerTrack.js.
 
 import { once } from './settle.js';
-import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
 import * as K from '../game/career.js';
+import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
 import { conferenceOf, PHILOSOPHY, scholLabel, coachOf } from '../game/programs.js';
@@ -31,7 +31,7 @@ import { todoPage, todoPanel } from './stillToDo.js';
 import { askNow } from '../game/stillToDo.js';
 import { workPage } from './yearWork.js';
 import { askWork } from '../game/yearWork.js';
-import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
+import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
 import * as TUT from './tutorial.js';
@@ -45,7 +45,7 @@ import { slotPicker } from './slots.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
-  niggleCard, rehabCard, bodyPanel, bodySeasonPanel, bodyHist,
+  niggleCard, rehabCard, bodyPanel, bodyPeek, recruitPeek, formLine, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
 import { fcText, fcMore, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
 import { runOut } from './runOut.js';
@@ -94,8 +94,6 @@ const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back)
 /** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
 export function careerEntry(app) {
   slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
-    lead: 'Carry on with one of your runners, or start someone new. Each career is saved on its own.',
-    newSub: 'A new runner, starting as a high school freshman.',
     open: () => openCareer(app), create: (back) => startCareer(app, back) });
 }
 /** Continue career on the menu: straight into the career played last. @param {App} app */
@@ -173,19 +171,25 @@ function weekOf(c) {
 }
 
 /** @param {Career} c @param {Week} W */
+function bandText(c, W) {
+  const div = WO.lc(DIVS[/** @type {DivKey} */ (K.divFor(c.tier, c.sex))].label), team = [c.team.name, div, W.prog && conferenceOf(W.prog).name].filter(Boolean).join(', ');
+  return `${esc(team)}. <span class="nb">Season ${c.season}${W.trk ? ', track' : ''}, week ${W.e.week} of ${c.sched[c.sched.length - 1].week}.</span><br>Age ${c.ath.age}, flat 5K about ${fmtTime(K.flat5k(c.ath), 0)}.`;
+}
+/** @param {Career} c @param {Week} W */
 function bandHtml(c, W) {
-  const a = c.ath, divKey = /** @type {DivKey} */ (K.divFor(c.tier, c.sex));
+  const a = c.ath;
   return `<div class="band"><div class="band-in" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end">
-    <div><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}<span class="phone">, week ${W.e.week} of ${c.sched[c.sched.length - 1].week}</span></span></div>
+    <div><div class="crumbs"><button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${esc(K.classLabel(c))}</span></div>
       <h2>${esc(fullName(a))}</h2>
-      <p class="lead phone">${esc(c.team.name)}</p>
-      ${factsRow([['Team', c.team.name], ['Division', DIVS[divKey].label], W.prog && ['Conference', conferenceOf(W.prog).name], ['Season', `${c.season}${W.trk ? ', track' : ''}`], ['Week', `${W.e.week} of ${c.sched[c.sched.length - 1].week}`], ['Age', a.age], ['Flat 5K', `about ${fmtTime(K.flat5k(a), 0)}`]])}
+      <p class="lead">${bandText(c, W)}</p>
     </div>
     <div class="me-card"><canvas class="sprite" data-sprite="career" aria-hidden="true"></canvas>
       <div class="ovr" style="background:#fff;color:var(--ink);width:88px;height:88px;font-size:58px">${ovr(roundA(a))}<small>OVR</small></div>
     </div></div></div>`;
 }
 
+/** Where a course is, without the town said twice (Elgoibar is in Elgoibar). @param {{ name: string, place?: string }} x */
+const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place.slice(name.length + 2) : place);
 /** @param {Career} c @param {Week} W */
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
@@ -194,7 +198,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(course.place)}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}. ${course ? fcMore(fc, course) : ''}</div>` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -216,7 +220,7 @@ function weekButtons(c, W, mp) {
     if (W.going && !W.tRuns) return `<button class="btn go" data-act="t-sim" ${BIG}>Finish the meet</button>`;
     if (!W.tRuns) return `<button class="btn dark" data-act="t-rest">${outLabel(a, W.outWhy, ['Rest up (injured)', `Rest up (resting your ${esc(siteName(a, a.body.modeSite))})`, 'Train through the meet'])}</button>`;
     const many = (W.going ? 1 : W.ten?.events.length ?? 0) > 1;
-    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventName(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
+    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventIn(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
   }
   if (W.raceWeek && W.sq?.runs) return `<button class="btn go" data-act="race" ${BIG}>Race it</button><button class="btn" data-act="sim">Simulate the race</button>`;
   if (W.raceWeek) return `<button class="btn dark" data-act="sim">${outLabel(a, W.outWhy, ['Watch from the side (injured)', 'Watch from the side (resting)', 'Watch the team race'])}</button>`;
@@ -243,31 +247,35 @@ function weekCard(c, W, flash, mp) {
   const a = c.ath, { meet, raceWeek, trk, sq, cp, prog, onPlan } = W, ready = freshness(a), hs = healthMeter(c);
   // (a cross country meet's own forecast: the time of year's temperature, not the course's usual)
   const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? null : K.meetForecastFor(c, meet)?.temp) ?? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
-  const collegeCoach = cp && prog ? { why: `Coach ${coachName(prog)}'s plan. ${PHIL[prog.phil].label}: ${PHIL[prog.phil].sub}` } : null;
+  const collegeCoach = cp && prog ? { why: '' } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
   const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, (ready >= 0 ? '+' : '') + (ready * 100).toFixed(1) + '%')}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
   const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
-      ${TUT.link('career')}${weekHead(c, W)}
-      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
-      ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
+      ${weekHead(c, W)}
+      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
+      ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
       ${TR.weekGrid(wk)}
-      <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}</p>
-      ${fold('plan', 'Change the week', `${facts}${raceWeek ? '' : form}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
-      <div class="muted" style="font-size:14px" id="risk">${riskLine(risk)}</div>`, tutOn(c))}
-    </div>
-    <div><h3 style="font-size:24px;margin-bottom:8px">Diary</h3><div class="log">${c.log.slice(0, 9).map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s}${l.w ? ` W${l.w}` : ''}</span></p>`).join('')}</div></div>`;
+      <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}${raceWeek ? ` <span id="form-line">${formLine(c, W.e)}</span>` : ''} ${TUT.link('career')}</p>
+      ${W.iRace && temp !== null ? foldRow('warm', 'Warm-up', TR.warmupPeek(c), TR.warmupCard(c, temp)) : ''}
+      ${foldRow('plan', 'Change the week', '', `${facts}${form}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
+      <div class="muted" style="font-size:14px" id="risk">${riskLine(risk)}</div>`, { force: tutOn(c) })}
+    </div>`;
 }
 
+/** @param {Career} c */
+function diaryRow(c) {
+  const L = c.log.slice(0, 9);
+  return L.length ? foldRow('diary', 'Diary', esc(L[0].text), `<div class="log">${L.map((l) => `<p class="${l.kind}">${esc(l.text)} <span class="muted" style="font-size:13px">S${l.s}${l.w ? ` W${l.w}` : ''}</span></p>`).join('')}</div>`) : '';
+}
 /** @param {Athlete} a */
 function ratingsPanel(a) {
   const r = (/** @type {keyof import('../sim/types.js').Ratings} */ k) => Math.round(a.a[k]);
-  return panel('', `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h3>Ratings</h3><span class="stars" title="Potential">${stars(potStars(a))}</span></div>
+  return panel('', `<div class="fc-h"><h3>Ratings</h3><span class="stars" title="Potential">${stars(potStars(a))}</span></div>
     <div class="ratings">${ATTRS.map((x) => `<div class="rating" title="${esc(x.tip)}"><span>${x.label}</span><span class="bar"><i style="width:${r(x.k)}%"></i></span><span class="v">${r(x.k)}</span></div>`).join('')}</div>
-    <p class="muted phone" style="font-size:14px;margin:10px 0 0">Age ${a.age}, a flat 5K in about ${fmtTime(K.flat5k(a), 0)}.</p>
     <p class="muted" style="font-size:14px;margin:10px 0 0">Racing style: ${TACTIC[a.tactic].label} <button class="btn small ghost" data-act="tactic" style="margin-left:6px">Change</button></p>`);
 }
 /** @param {Career} c @param {K.MeetEntry} x @param {SchedEntry} e */
@@ -280,7 +288,7 @@ function xcResult(c, x, e) {
 const xcSchedPanel = (c, e) => panel('Schedule', `<ul class="sched">${c.sched.filter((x) => x.type === 'meet').map((x) => `<li class="${weekCls(x.week, e.week)}"><span class="wk">W${x.week}</span><span class="t">${esc(x.meet.name)}<small>${esc(courseName(x.meet.course))}${x.meet.needs ? ', qualifier needed' : ''}</small></span><span class="rs">${xcResult(c, x, e)}</span></li>`).join('')}</ul>`);
 /** @param {Career} c */
 function coursePrsPanel(c) {
-  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d] = k.split(':'); return { name: courseName(cid), d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
+  const prs = Object.entries(c.prs).map(([k, v]) => { const [cid, d, way] = k.split(':'); return { name: `${courseName(cid)}${way ? ' (new route)' : ''}`, d: +d, ...v }; }).sort((x, y) => x.d - y.d || x.time - y.time);
   return prs.length ? panel('Course records', tableHtml(['Course', ['Dist', 'class="r"'], ['Best', 'class="r"']], prs.map((p) => `<tr><td>${esc(p.name)}</td><td class="r">${xcDist(p.d)}</td><td class="r"><b>${fmtTime(p.time)}</b></td></tr>`).join(''), 'res')) : '';
 }
 /** @param {Career} c */
@@ -302,12 +310,31 @@ async function lateRecords(c) {
   }
   if (el.isConnected) el.outerHTML = trackRecordsPanel(c);
 }
-/** @param {Career} c @param {Week} W */
-const sideHtml = (c, { prog, trk, e }) => `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
-  ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
-  ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}
-  ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
-  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}`;
+/** The next three meets, kept open beside the week where there's room @param {string} sched the whole schedule's panel */
+function nextMeets(sched) {
+  const li = (sched.match(/<li class="[^"]*">.*?<\/li>/gs) ?? []).filter((x) => !x.startsWith('<li class="done"')).slice(0, 3);
+  return li.length ? panel('Next meets', `<ul class="sched">${li.join('')}</ul>`) : '';
+}
+/** What follows the week: a column of its own on a phone; on a computer some of its rows go under the week, so neither column hangs. @param {Career} c @param {Week} W @returns {{ under: string, side: string }} */
+function sideHtml(c, { prog, trk, e }) {
+  const open = wide(), sched = trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e), sore = bodyPeek(c), ratings = ratingsPanel(c.ath);
+  const book = `${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}`;
+  const last = c.sched[c.sched.length - 1].week;
+  const body = foldRow('body', 'Body', sore.peek, bodyPanel(c), { warn: sore.warn }), diary = diaryRow(c);
+  const training = foldRow('training', 'Training', 'Workouts and what they did', `${TR.workoutPanel(c)}${formChart(c)}${TR.progressPanel(c)}`);
+  const schedule = foldRow('sched', 'Schedule', trk ? `Your events, all ${last} weeks` : `All ${last} weeks`, `${trk ? eventsPanel(c) : ''}${sched}`);
+  const under = open ? `<div class="frows">${training}${schedule}${diary}</div>` : '';
+  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
+    ${body}${open ? '' : training}
+    ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
+    ${prog ? foldRow('program', 'Program', `${ordinal(K.pollRank(c))} nationally`, `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
+    ${open ? '' : foldRow('ratings', 'Ratings', 'Speed, hills, kick', ratings)}
+    ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
+    ${open ? '' : schedule}
+    ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
+    ${open ? '' : diary}</div>
+  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}` };
+}
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
 export const hubParts = { weekOf, weekButtons, pendingOf, acts: () => [...ACTS.keys()] };
@@ -318,8 +345,8 @@ export function hub(app, c, flash, mp = null) {
   if (c.mp && !mp && route) { route(app, c, flash); return; }
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) ?? null;
   setCareerOwner(c.profile); setBookCareer(c); K.autoPlan(c);
-  const W = weekOf(c);
-  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${sideHtml(c, W)}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
+  const W = weekOf(c), { under, side } = sideHtml(c, W);
+  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); wireFolds($('#scr-page'));
@@ -339,6 +366,7 @@ function wireHub(app, c, W, mp) {
       $('#mi-v').textContent = c.plan.miles + ' mi';
       $('#risk').textContent = riskLine(K.weekRisk(c));
       $('#formbox').innerHTML = formGuide(c, W.e, W.raceWeek);
+      if (W.raceWeek) $('#form-line').innerHTML = formLine(c, W.e);
     },
     change: (t) => {
       picked();
@@ -550,10 +578,10 @@ function seasonEnd(app, c, flash) {
   const rows = [.../** @type {HistoryEntry[]} */ (K.seasonSummary(c)), ...missed.filter((m) => !c.history.some((h) => h.s === c.season && h.meet === m.meet))]
     .sort((x, y) => x.week - y.week);
   const toTrack = !!T.canStartTrack(c), toIndoor = !!T.canStartIndoor(c), indoor = !!T.isIndoorSeason(c);
-  const line = seasonLine(c);
   /** @type {'xc' | 'indoor' | 'outdoor'} */
   let part = trk ? 'outdoor' : 'xc';
   if (trk && indoor) part = 'indoor';
+  const line = seasonLine(c, part);
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
@@ -575,17 +603,18 @@ function nextSeason(app, c) {
   const before = roundA(c.ath), st = K.endSeason(c); K.saveCareer(c);
   if (PHASE_SCREEN[st]) { PHASE_SCREEN[st](app, c); return; }
   const after = roundA(c.ath), ch = ATTRS.map((x) => /** @type {[string, number]} */ ([x.label, after[x.k] - before[x.k]])).filter(([, d]) => d !== 0);
-  const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
+  const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
   // (a pro's winter has two pages of its own; the goal is a button on the hub)
   if (PL.newWinter(c)) { K.saveCareer(c); winter(app, c, () => hub(app, c, flash)); return; }
   goalPage(app, c, () => hub(app, c, flash));
 }
-/** @param {Career} c */
-function seasonLine(c) {
-  const t = c.trophies.filter((x) => x.s === c.season);
+/** What this part of the season won (the track pages had cross country's titles over again). @param {Career} c @param {'xc' | 'indoor' | 'outdoor'} part */
+function seasonLine(c, part) {
+  const meets = new Set(c.history.filter((h) => h.s === c.season && partOf(h) === part).map((h) => h.meet));
+  const t = c.trophies.filter((x) => x.s === c.season && meets.has(x.title));
   if (t.length) return `${t.map((x) => x.label).join('; ')}.`;
   const best = bestResult(K.seasonSummary(c));
-  return best ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventName(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
+  return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
 }
 
 /** @param {App} app @param {Career} c */

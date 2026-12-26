@@ -90,6 +90,8 @@ for (let i = 0; i < 2048; i++) EXP_300[i] = 1 - Math.exp(-i / 300);
  */
 const TRACK_CACHE = new WeakMap();
 
+/** cost()'s own costIn */ const COST = new Float64Array(3);
+
 export class Track {
   /** @param {Course} course @param {number} D race distance @param {{ startWidth?: number }} o */
   constructor(course, D, { startWidth = 40 } = {}) {
@@ -185,7 +187,8 @@ export class Track {
 
   /** @param {number} N */
   lapMeters(N) {
-    const lap = this.lapI || Math.round(this.lap), off = this.offset, a = Number.isInteger(off) ? new Int32Array(N) : new Float64Array(N);
+    const lap = this.lapI || Math.round(this.lap), off = this.offset, a = Number.isInteger(off) ? new Int32Array(N) : new Float64Array(N), same = this.course.route?.same;
+    if (same) { for (let i = 0; i < N; i++) a[i] = same[Math.min(i, this.D)]; return a; } // (a real route: where that ground was first run)
     for (let i = 0; i < N; i++) a[i] = (((off + i) % lap) + lap) % lap;
     return a;
   }
@@ -303,9 +306,14 @@ export class Track {
    * What a meter costs this runner, o meters right of the middle (the mud lines), against flat grass.
    * @param {number} s @param {Physiology} ph @param {number} [o]
    */
-  cost(s, ph, o) {
-    const i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
-    const mud = o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o);
+  cost(s, ph, o) { COST[0] = s; COST[1] = o ?? NaN; this.costIn(COST, ph); return COST[2]; }
+  /** cost() of A[0], ph, A[1] (NaN: no matter where across), put in A[2]: a runner's every step asks, and a number given or got back is
+   * an object made @param {Float64Array} A @param {Physiology} ph */
+  costIn(A, ph) {
+    const s = A[0], i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
+    let mud = this.mudness[i];
+    if (this.lines && A[1] === A[1] && this.churnCap[i]) mud = mudAtO(this, i, A[1]);
+    else if (this.wet) mud = this.mudAt(i);
     const g = this.grade[i];
     let gf;
     if (g >= 0) gf = 1 + g * ph.upK;
@@ -314,7 +322,7 @@ export class Track {
       gf = 1 + ge * ph.downK;
       if (gf < 0.84) gf = 0.84;
     }
-    return gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
+    A[2] = gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
   /** The pacing integral, after the weather changes the going. */
   refreshE() {
@@ -379,6 +387,8 @@ export class Track {
     const v = 1 + this.curv[i] * co * 0.6;
     return Math.min(1.12, Math.max(0.88, v));
   }
+  /** lineFactor() of A[0], A[1], put in A[2] (as costIn) @param {Float64Array} A */
+  lineFactorIn(A) { A[2] = this.lineFactor(A[0], A[1]); }
   /** @param {number} s */
   sectionAt(s) {
     const secs = this.sections;
@@ -394,6 +404,12 @@ export class Track {
   }
   /** @param {number} s */
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
+  /** The course's own meter under race meter s: the lap's, whatever order a real route (route.js) runs it in. @param {number} s */
+  ownPos(s) { const R = this.course.route; return R ? R.of[clamp(Math.round(s), 0, this.D)] : this.lapPos(s); }
+  /** What stands at race meter m is chosen by this number: the meter itself, or on a real route the one that ground was first run
+   * at, so it is the same things there every time past. (step: for what is set out every so many meters.)
+   * @param {number} m @param {number} [step] */
+  placeOf(m, step = 1) { const R = this.course.route; return R && m >= 0 && m <= this.D ? Math.round(R.same[m] / step) * step : m; }
   /**
    * Evolving mud: every runner who crosses a meter of soft ground cuts it up a little more,
    * and it saturates after a few hundred pairs of spikes. On a lapped course the same ground
@@ -409,12 +425,17 @@ export class Track {
     const rk = wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1;
     const cw = wet > 0 ? 1 + 0.8 * wet : 1;
     const dry = wet <= 0;
-    const churnCap = this.churnCap, mudness = this.mudness, lines = this.lines, lapAt = this.lapAt;
+    const churnCap = this.churnCap, mudness = this.mudness, lines = this.lines, lapAt = this.lapAt, again = this.course.route?.again;
     for (let m = m0; m <= e; m++) {
       if (!churnCap[m]) continue;
       // rain makes it go faster
       const p = lapAt[m], n = ++passes[p];
       const x = dry && n < 2048 ? EXP_300[n] : 1 - Math.exp((-n / 300) * rk);
+      if (again) {
+        for (let i = p; i >= 0; i = again[i]) { const v = mud0[i] + churnCap[i] * x * cw; mudness[i] = v < 1 ? v : 1; }
+        if (lines && o != null) churnStrip(this, lines, m, o);
+        continue;
+      }
       let i0 = m; // (the same place on the first lap)
       while (i0 >= lap) i0 -= lap;
       for (let i = i0; i < N; i += lap) {

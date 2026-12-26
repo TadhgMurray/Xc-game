@@ -5,6 +5,7 @@ import { RNG, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
+import { wayKey } from '../sim/route.js';
 import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
@@ -193,7 +194,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, exclude };
+  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
@@ -319,7 +320,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   }
   fallLines(c, P, out.lines);
   if (c.raceWhy === 'unattached') entry.unattached = true;
-  const prKey = `${meet.course}:${race.D}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
+  const prKey = `${meet.course}:${race.D}${wayKey(race.course, race.D).replace('|', ':')}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
   if (!prev || time < prev.time) {
     c.prs[prKey] = { time, s: c.season, meet: meet.name };
     if (prev) { out.lines.push(`Course PR at ${courseById(meet.course)?.name}, ${fmtTime(time)}.`); out.pr = true; }
@@ -364,7 +365,7 @@ function champLines(c, meet, place) {
     c.trophies.push({ s: c.season, tier: c.tier, title: meet.name, place, label: what });
   }
   const Name = meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1);
-  if (place === 1) note(c, `${Name}. You're the ${label.toLowerCase()}.`, 'good');
+  if (place === 1) note(c, `${Name}. You're the ${/^NCAA|^NAIA/.test(label) ? label : label.toLowerCase()}.`, 'good');
 }
 // Through to the next round: as a team, an at-large bid on the poll, or on your own (the top few
 // who are not on a qualifying team).

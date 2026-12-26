@@ -1,7 +1,7 @@
 // Training weeks built from real sessions, the workouts they produce, and the season plan.
 
 import { clamp, RNG, fmtTime, ordinal } from '../util.js';
-import { eventName } from '../data/courses.js';
+import { eventIn, eventName } from '../data/courses.js';
 import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
@@ -283,7 +283,7 @@ export function workoutLine(r) {
 /** @param {Workout | null | undefined} r @param {Ath} ath @param {number | null} [event] */
 export function shapeLine(r, ath, event) {
   if (!r?.shape) return '';
-  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for the ${eventName(event)}` : '';
+  const at = event && event !== 5000 ? `, ${fmtTime(equiv(ath, r.shape, event), event < 3000 ? 1 : 0)} for the ${eventIn(event)}` : '';
   return `${fmtTime(r.shape, 0)} 5K shape${at}.`;
 }
 
@@ -456,7 +456,7 @@ export const DECISIONS = {
     when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
     p: 0.14, who: (c) => leaderOf(c)?.id,
     text: (c, wk, who) => `${nameOf(c, who)} asks you along for Tuesday's ${sessName(wk.days[1].s)}. The top group runs it a bit quicker.`,
-    opts: { join: { label: 'Run with them', sub: 'You gain more by hanging on, and lose by being dropped' }, own: { label: 'Stick to your paces', sub: 'You know you can finish it' } },
+    opts: { join: { label: 'Run with them', sub: 'You gain more if you hang on, and lose if you get dropped' }, own: { label: 'Stick to your paces', sub: 'You know you can finish it' } },
     def: 'own',
     apply: (a, ch, say, out) => {
       const r = out.find((x) => x.group);
@@ -494,7 +494,7 @@ export const DECISIONS = {
   fresh: {
     when: (c) => c.tier !== 'pro', p: 0.035, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
-    opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It makes a runner, or it ends in an injury you saw coming' } },
+    opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It could make a runner, or it could end in an injury' } },
     def: 'leave',
     apply: (a, ch, say, _out, c, ev) => {
       A.remember(c, 'easy', ev.who, ch ?? 'leave');
@@ -504,7 +504,7 @@ export const DECISIONS = {
   rival: {
     when: (c, wk) => c.tier === 'hs' && c.part !== 'track' && wk.days[6].s === 'long', p: 0.04, who: A.nearRival,
     text: (c, _wk, who) => { const r = c.rivals?.find((x) => x.ath.id === who); return r ? `${fullName(r.ath)} of ${r.team.name} asks if you want to do Sunday's long run together.` : ''; },
-    opts: { go: { label: 'Run it together', sub: 'A hard one. It makes you both better' }, solo: { label: 'Run with your team', sub: 'Easier legs, and no help to a rival' } },
+    opts: { go: { label: 'Run it together', sub: 'A hard one, and you both get better' }, solo: { label: 'Run with your team', sub: 'Easier legs, and you don\'t help a rival' } },
     def: 'solo',
     apply: (a, ch, say, _out, c, ev) => {
       const r = c.rivals?.find((x) => x.ath.id === ev.who);
@@ -553,7 +553,7 @@ export const DECISIONS = {
     opts: { run: { label: 'Fit it all in', sub: 'You keep the session, and start next week tired' }, sleep: { label: 'Sleep instead', sub: 'Fresher legs. You lose Thursday\'s session' } },
     def: 'run',
     apply: (a, ch, say) => {
-      if (ch === 'run') { a.fatigue += 0.05; liftEnd(a, 0.1); say('You ran, studied and slept five hours a night. You could do with a quiet week.'); }
+      if (ch === 'run') { a.fatigue += 0.05; liftEnd(a, 0.1); say('You ran, studied and slept five hours a night. You could use a quiet week.'); }
       else { a.morale += 0.02; say('You slept through Thursday\'s session, and the exams went fine.', 'good'); }
     },
   },
@@ -570,7 +570,7 @@ export const DECISIONS = {
   kids: {
     when: (c, wk) => c.part !== 'track' && hard(wk.days[3].s) && !wk.raceWeek, p: 0.08,
     text: (c) => `${c.tier === 'pro' ? 'A local youth' : 'The middle school'} team wants a runner to help at practice on Thursday, when you'd be doing your own.`,
-    opts: { help: { label: 'Help out', sub: 'Good for your spirits and your racecraft. No session' }, own: { label: 'Do your session', sub: 'You\'re fitter for it' } },
+    opts: { help: { label: 'Help out', sub: 'Good for morale and racecraft. No session' }, own: { label: 'Do your session', sub: 'You\'re fitter for it' } },
     def: 'own',
     apply: (a, ch, say) => {
       if (ch !== 'help') { liftEnd(a, 0.1); return; }

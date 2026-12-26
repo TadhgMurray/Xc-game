@@ -14,7 +14,7 @@ import * as P from '../game/profiles.js';
 import { hub, careerScreen, setSharedRoute } from './career.js';
 import { runRace } from './raceScreen.js';
 import { localHooks } from './multi.js';
-import { gamepads } from './screenFit.js';
+import { gamepads, onPad } from './screenFit.js';
 import { splitOn } from './quickMulti.js';
 import { setBookCareer } from '../game/records.js';
 import { onPage, ask, q, kitDot, flashHtml, segButtons, or, BIG, bandPage, tableHtml } from './pageKit.js';
@@ -89,7 +89,7 @@ export function sharedNew(app) {
       ${st.mode === 'rivals' ? schoolSel(r.school, `data-f="school" data-i="${i}" aria-label="Player ${i + 1} school"`) : ''}</div>`;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-o="back">← Back</button>', title: 'Shared career',
-      head: '<p class="lead">Two to four of you on this device, a runner each. You take turns each week and race the meets together.</p>',
+      head: '<p class="lead">A runner each, taking turns on this device.</p>',
       pageCls: 'mpc-new', screen: 'mpc-new',
       body: `<div class="mpc-opts">
           <div><span class="label">Players</span><div class="seg" data-k="n">${segButtons([[2, '2'], [3, '3'], [4, '4']], st.n)}</div></div>
@@ -97,7 +97,7 @@ export function sharedNew(app) {
           <div><span class="label">Region</span><div class="seg" data-k="region">${segButtons(Object.keys(REGIONS).map((r) => [r, r]), st.region)}</div></div>
           ${st.mode === 'team' ? `<div><label class="label" for="mpc-school">School</label>${schoolSel(st.rows[0].school, 'id="mpc-school" data-f="school" data-i="0"')}</div>` : ''}</div>
         <div class="mpc-rows">${st.rows.slice(0, st.n).map(row).join('')}</div>
-        <p class="muted mpc-small">${st.mode === 'team' ? 'Same school, same team. Girls and boys race in their own races.' : 'A school each, all in one region, so you meet at most meets.'} College and the pros are each runner's own choice. Track meets are run one player at a time.</p>
+        <p class="muted mpc-small">${st.mode === 'team' ? 'Girls and boys race in their own races.' : 'A school each, all in one region.'} Track meets are run one player at a time.</p>
         <div class="q-go"><button class="btn go" id="mpc-go">Start freshman year</button><span class="muted" id="mpc-err"></span></div>`,
     });
   };
@@ -181,7 +181,7 @@ function route(app, c, flash) {
   const others = S.partners(g, x), next = others.find((y) => !S.isReady(g, y));
   hub(app, c, flash, {
     head: `<div class="mpc-turn">${kitDot(x.kit)}<b>${esc(whoName(x))}'s turn</b><span>${others.length ? `Racing with ${others.map((y) => esc(fullName(y.c.ath))).join(', ')} this week.` : 'Set up your week.'}</span></div>`,
-    together: others.length ? `<button class="btn go" data-act="mp-ready" ${BIG}>${next ? `Done. Pass to ${esc(whoName(next))}` : 'Done. On to the race'}</button><span class="muted mpc-small">${next ? 'The race is run once everyone in it has had their turn.' : 'Everyone in this race is ready.'}</span>` : null,
+    together: others.length ? `<button class="btn go" data-act="mp-ready" ${BIG}>${next ? `Done. Pass to ${esc(whoName(next))}` : 'Done. On to the race'}</button>` : null,
     onAct(act) {
       if (act !== 'mp-ready') return false;
       const grp = S.setReady(g, x);
@@ -226,6 +226,7 @@ function raceDay(app, g, grp) {
     if (v) { store.set('harrier.quick', { ...quickSaved(), screen: v }); for (const x of $$('[data-k="screen"] [data-v]')) x.classList.toggle('on', x === b); const n = q('#mpc-scr'); if (n) n.textContent = screenLine(v === 'split'); return; }
     if (b.dataset.o) go(app, g, { grp, meet, keys, live: b.dataset.o === 'race' });
   } });
+  if (!tch && run.length > keys) onPad('.mpc-keys', () => raceDay(app, g, grp));
   if (run.length) aheadSoon(() => coming(S.sharedSetup(grp, meet)));
 }
 /** @param {App} app @param {Shared} g @param {{ grp: Player[], meet: Meet, keys: number, live: boolean }} o */

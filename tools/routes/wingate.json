@@ -1,0 +1,7 @@
+{"id":"wingate","lap":10059,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Short of the Lake":{"terrain":"grass","width":8,"from":1112,"to":2380,"length":86,"map":[[67.89,44.46],[68.83,43.88],[69.52,43.23],[69.98,42.48],[70.33,41.43],[70.32,40.99],[70.16,40.58],[69.86,40.27],[69.14,39.9],[69.01,39.84]],"elev":[[0,170.7],[20,171.9],[40,172.1],[60,172.5],[80,172.0],[86,171.8]]},
+"Around the Corner Again":{"terrain":"grass","width":8,"from":9600,"to":6612,"length":166,"map":[[31.98,64.51],[33.59,64.47],[35.2,64.35],[36.81,64.22],[38.42,64.09],[40.02,63.96],[41.63,63.83],[43.24,63.71],[44.12,63.63]],"elev":[[0,170.2],[20,170.5],[40,170.8],[60,171.2],[80,171.6],[100,171.5],[120,170.7],[140,170.0],[160,169.5],[166,169.5]]}},
+"races":{
+"10000":{"who":"college men (3 laps around the lake)","official":10000.0,"run":[["lap",59,10059]],"length":10000,"source":"2025 NCAA Division II regional manual, 6K and 10K course maps"},
+"6000":{"who":"college women (lap 1 short of the lake, lap 2 around it)","official":6000.0,"run":[["lap",59,1112],["Short of the Lake"],["lap",2380,3330],["lap",9343,9600],["Around the Corner Again"],["lap",6612,10059]],"length":5959,"source":"2025 NCAA Division II regional manual, 6K and 10K course maps"}}}

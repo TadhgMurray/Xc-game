@@ -198,6 +198,41 @@ function squaresOf(v) {
 /** whether a point is on a venue's other ground, or within m of it (a meter at the most)
  * @param {View} v @param {number} x @param {number} y @param {number} [m] */
 export const onGround = (v, x, y, m = 0) => squaresOf(v).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some((q) => inFour(q, x, y, m)) ?? false;
+/** the pieces of the mapped roads (x0, y0, x1, y1, half as wide, its shoulders too) by the same squares @type {WeakMap<any[][], Map<number, number[][]>>} */
+const ROADS = new WeakMap();
+/** the squares a piece of road is on: a square's length of it at a time (a long one's box would be most of the map) @param {number[]} piece @returns {Set<number>} */
+function squaresAlong([x0, y0, x1, y1, h]) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / SQ) || 1, on = new Set();
+  const lo = (/** @type {number} */ a, /** @type {number} */ d) => Math.floor((a + Math.min(0, d) - h) / SQ), hi = (/** @type {number} */ a, /** @type {number} */ d) => Math.floor((a + Math.max(0, d) + h) / SQ);
+  const dx = (x1 - x0) / n, dy = (y1 - y0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x0 + dx * i, b = y0 + dy * i;
+    for (let x = lo(a, dx); x <= hi(a, dx); x++) for (let y = lo(b, dy); y <= hi(b, dy); y++) on.add(sq(x, y));
+  }
+  return on;
+}
+/** @param {any[][]} roads [kind, how wide, bits (2: a bridge), x, y, ...] */
+function roadSquares(roads) {
+  const got = ROADS.get(roads);
+  if (got) return got;
+  /** @type {Map<number, number[][]>} */ const M = new Map();
+  for (const r of roads) if (!(r[2] & 2)) for (let k = 3; k + 3 < r.length; k += 2) { // (the grass grows under a bridge)
+    const piece = [...r.slice(k, k + 4), r[1] / 2 + 0.8];
+    for (const q of squaresAlong(piece)) M.set(q, [...M.get(q) ?? [], piece]);
+  }
+  ROADS.set(roads, M);
+  return M;
+}
+/** whether a point is on one of the mapped roads around the course, as they are drawn @param {{ roads?: any[][] }} v @param {number} x @param {number} y */
+export function onRoad(v, x, y) {
+  const L = v.roads?.length ? roadSquares(v.roads).get(sq(Math.floor(x / SQ), Math.floor(y / SQ))) : undefined;
+  if (L) for (let i = 0; i < L.length; i++) { // (nothing made: rows are planted as the race goes)
+    const q = L[i], dx = q[2] - q[0], dy = q[3] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const a = q[0] + dx * t - x, b = q[1] + dy * t - y;
+    if (a * a + b * b < q[4] * q[4]) return true;
+  }
+  return false;
+}
 /** whether something r meters around standing at a point would be on a venue's other ground or its track (paved.js): a tent, a
  * bus, a fan @param {View} v @param {number} x @param {number} y @param {number} r */
 export function standsOn(v, x, y, r) {
@@ -224,5 +259,13 @@ function inFour(q, x, y, m) {
   }
   return Math.abs(s) === 4;
 }
-/** whether the course at its meter p (of the lap) is drawn as the ground it lies on (paved.js bare) @param {View} v @param {number} p */
-export const bareAt = (v, p) => PAVED[v.sc.course.id]?.bare?.some(([a, b]) => p >= a && p <= b) ?? false;
+/**
+ * Whether the course at its meter p is drawn as the ground it lies on. paved.js has its bare stretches in the traced lap's meters:
+ * a race on a real route is asked which of those it is on. @param {{ sc: { course: import('../sim/types.js').Course } }} v @param {number} p
+ */
+export function bareAt({ sc: { course } }, p) {
+  const bare = PAVED[course.id]?.bare, of = course.route?.of;
+  if (!bare) return false;
+  const q = of ? of[Math.min(Math.round(p), of.length - 1)] : p;
+  return bare.some(([a, b]) => q >= a && q <= b);
+}

@@ -28,7 +28,8 @@ test('forecasts are honest numbers, and say so in plain lines', () => {
     assert.ok(fc.kind0 == null || ['rain', 'sleet', 'snow'].includes(fc.kind0));
     if (fc.kind0 === 'snow' || fc.kind0 === 'sleet') assert.ok(W.CLIMATE[c.id].snow > 0 && fc.temp <= 5, `${c.id}: frozen only at cold venues`);
     const lines = W.forecastLines(fc, c);
-    assert.equal(lines.length, 4);
+    assert.ok(lines.length >= 1 && lines.length <= 4); // nothing is said of what is as usual
+    if (/chance of (light )?rain/.test(W.forecastShort(fc))) assert.ok(!lines.some((l) => /chance of (light )?rain/.test(l)), 'the chance of rain is said once');
     assert.ok(lines.every((l) => l.length > 10 && !/undefined|NaN/.test(l)), lines.join(' | '));
     assert.ok(!/undefined|NaN/.test(W.forecastShort(fc)));
   }
@@ -151,6 +152,10 @@ const NORMALS = {
   gcsu: [7.5, 27.7], // Milledgeville, GA (USC00095874)
   bourbon: [0, 24.4], // Cynthiana, KY (USC00151998)
   belfast: [-6.8, 19.3], // Belfast, ME (USC00170480)
+  ungxc: [5.8, 26], // Gainesville, GA (USW00053838)
+  deerfield: [-2.1, 23.1], // Woonsocket, RI (USC00379423)
+  rvxc: [-0.7, 24.2], // Mount Holly, NJ (USC00286964)
+  silvercreek: [-1.8, 23.6], // Akron, OH (USW00014813)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };

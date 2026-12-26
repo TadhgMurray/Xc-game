@@ -21,7 +21,7 @@ export async function offerOldSchool(app, c, box) {
       <h3><i class="swatch" style="background:${esc(o.team[2])}"></i>${name} needs a coach</h3><p>Their coach of ${o.years} years is stepping down, and they asked for you by name.</p>
       ${lines.length ? `<ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}
       <div class="btn-row"><button class="btn go" data-x="coach">Coach ${name}</button><button class="btn" data-x="nocoach">Not now</button></div></div>
-    ${panel('What you bring', `<p>They know your name: runners buy in a little sooner in your first season.</p><p>Your running career stays on file under History.</p>${saves ? `<p class="muted">${saves === 1 ? 'Your coaching save stays as it is. This is a new one beside it.' : `Your ${saves} coaching saves stay as they are. This is a new one beside them.`}</p>` : ''}`)}</div>`;
+    ${panel('What you bring', `<p>Runners buy in a little sooner in your first season.</p>${saves ? `<p class="muted">Your other coaching ${saves === 1 ? 'save stays' : 'saves stay'}.</p>` : ''}`)}</div>`;
   const take = async () => {
     const got = G.coachOldSchool(c, o);
     if (!got) { app.toast('Couldn\'t save the new team. If the game is open in another tab, close it and try again.', 6000); return; }

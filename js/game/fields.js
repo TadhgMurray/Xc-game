@@ -99,6 +99,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {string[]} [exclude]
  * @property {boolean} [clubs] senior clubs rather than nations
  * @property {'europe' | 'england'} [from] the teams of one place only
+ * @property {number} [wide] how much further apart its runners are than usual: a stronger front, and a weaker back
  * @property {Partial<Record<string, number>>|null} [strength] team strengths for the season
  * @property {boolean} [best] the strongest teams
  * @property {string[]|null} [only] these teams only (a conference meet)
@@ -151,7 +152,7 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
   /** @type {Athlete[]} */
   const out = [];
   for (let k = 0; k < perTeam; k++) {
-    const level = clamp(base + tStrength - k * T.depth + rng.normal(0, T.sd), 25, 97);
+    const level = clamp(base + (tStrength - k * T.depth + rng.normal(0, T.sd)) * (o.wide ?? 1), 25, 97);
     const nation = tier === 'pro' ? t.nation : null, age = rng.int(T.age[0], T.age[1]);
     const region = t.region ?? o.region;
     const ath = makeAthlete(rng, { sex: div.sex, level, spread: 6, nation, age, region, tier, book });

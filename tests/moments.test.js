@@ -10,6 +10,7 @@ const { makeField, scoringFor } = await import('../js/game/fields.js');
 const MO = await import('../js/sim/moments.js');
 const M = await import('../js/game/manager.js');
 const CE = await import('../js/game/coachEvents.js');
+const { shape5k } = await import('../js/game/workouts.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 
 /** a 5K at LaVern Gibson with the player one of the field, everyone fresh */
@@ -84,7 +85,7 @@ test('moments: going with a move holds his pace, bringing a teammate makes you t
   assert.ok(closing > 0, 'went after him');
   if (packed) assert.equal(packed.packLeader, P.ath.id);
   const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-  assert.match(lines, /Moves: you went with/);
+  assert.match(lines, /You went with \d+ moves? and let/);
 });
 
 test('moments: the dial takes back over from a covered move or the kick', async () => {
@@ -175,6 +176,30 @@ test('coach events: now and then, never two weeks running, and the answers count
   assert.ok(n >= 2, `events in a season: ${n}`);
 });
 
+test('coach: a workout only says slower when the runner really is', () => {
+  let read = 0, down = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const d = dyn(seed), was = new Map();
+    for (let w = 0; w < 30; w++) {
+      M.advanceWeek(d);
+      for (const g of Object.values(d.tw?.groups ?? {})) for (const r of g?.rows ?? []) {
+        const a = M.byId(d, r.id);
+        if (!a || !r.shape) continue;
+        const t = shape5k(a);
+        if (was.has(a.id)) { read++; if (r.trend < 0) { down++; assert.ok(t - was.get(a.id) > 2.3, `${r.trend} s, and really ${(was.get(a.id) - t).toFixed(1)}`); } }
+        was.set(a.id, t);
+      }
+      if (M.nextWeek(d) === 'season-end') break;
+    }
+  }
+  assert.ok(read > 100 && down < read * 0.1, `${down} of ${read}`);
+  // a save from before the runners' real shapes were kept
+  const d = dyn(3);
+  M.advanceWeek(d);
+  for (const a of d.roster) { delete a.est1; if (a.est0) delete a.est0.t; }
+  assert.doesNotThrow(() => { M.nextWeek(d); M.advanceWeek(d); });
+});
+
 test("coach: the week report gives the seven's 5K shape, and the race keeps each runner's tally", () => {
   const d = dyn(9);
   let line = null;
@@ -203,12 +228,12 @@ test('moments: "not yet" to an early kick is asked again in the last 200 m', () 
   assert.ok(again >= 1, 'an early kick was offered');
 });
 
-test('breakdown: a steady slide is not "held your place"', () => {
+test('breakdown: a steady slide is not "still in your place"', () => {
   const race = { course: { track: false }, D: 8000, splitAt: [1000, 2000, 3000, 4000, 5000, 6000, 7000], csNow: () => 5 };
   const r = { kmPlace: [10, 12, 14, 16, 18, 20, 22], place: 24, time: 1500, ph: { vmax: 7, kickEff: 1, dprime: 300 }, bonks: 0,
     tally: MO.newTally(), ath: { id: 'x' } };
   const L = MO.breakdown(race, r).map((x) => x.t).join(' ');
-  assert.ok(!/held your place/.test(L), L);
+  assert.ok(!/and still /.test(L), L);
   assert.ok(/slipped back/.test(L), L);
 });
 

@@ -50,7 +50,7 @@ function rowHtml(x) {
   const state = x.ph === 'race' ? '. Racing now' : '. On the results';
   return `<li><button class="mp-row-btn" data-code="${esc(x.code)}"${open ? '' : ' disabled'}>
         <b>${esc(w.title)}</b><span class="mp-n">${x.n} of ${x.max}</span>
-        <small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}.</small>
+        <small>${esc(w.where)}. ${esc(w.race)}. ${esc(w.field)}. ${x.speed}×.</small>
         <small>Host: ${esc(w.host)}${open ? '' : state}</small></button></li>`;
 }
 
@@ -64,7 +64,7 @@ export async function browseRaces(app, d) {
   bandPage(app, {
     screen: 'mp-browse', pageCls: 'mp-lobby',
     crumbs: '<button class="btn ghost small" data-o="back">← Back</button>',
-    title: 'Open races', head: '<p class="lead">Races anyone can join. Tap one to go in.</p>',
+    title: 'Open races',
     body: `<div class="mp-search"><label class="label" for="br-q">Search</label><input type="search" id="br-q" autocomplete="off" placeholder="Course, division, event or host"></div>
       <div id="br-list">${LOOKING}</div>
       <div class="btn-row"><button class="btn go" data-o="quick">Quick join</button><button class="btn" data-o="host">Host a race</button></div>`,
@@ -76,7 +76,7 @@ export async function browseRaces(app, d) {
     /** @type {Listing[]} */
     const all = B.list(), shown = all.filter((x) => matches(x, q));
     if (!all.length) {
-      el.innerHTML = first ? LOOKING : '<p>No open races right now. Host one, or quick join to start one others can find.</p>';
+      el.innerHTML = first ? LOOKING : '<p>No open races right now.</p>';
     } else el.innerHTML = shown.length ? `<ul class="mp-browse">${shown.map(rowHtml).join('')}</ul>` : `<p>No open race matches "${esc(q)}".</p>`;
   };
   page.onclick = (/** @type {MouseEvent} */ e) => {

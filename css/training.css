@@ -16,7 +16,6 @@
 .sp-w.done { opacity: .35; }
 .sp-w.now { outline: 2px solid var(--ink); outline-offset: 1px; opacity: 1; }
 .sp-w.ph-sharpen, .ph-key.ph-sharpen { color: var(--ink); }
-.splan-what { font-size: 14px; margin: 16px 0 0; line-height: 1.35; }
 
 /* ---------- the week ---------- */
 .tplan { margin-top: 4px; }

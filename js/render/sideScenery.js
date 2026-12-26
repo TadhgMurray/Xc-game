@@ -203,15 +203,15 @@ export function sideTreeList(sc, s0, s1) {
 }
 /** the trees of the three meters from m on @param {XcScene} sc @param {number} m @param {TreeItem[]} list */
 function treesAt(sc, m, list) {
-  const S = sc.side, tr = sc.track, D = tr.D, top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
-  const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(m / 41, 501) * 0.7 + vn(m / 13, 502) * 0.3;
-  if (hash(m, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') return; // (none on a track's infield)
-  const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(m, 12) * 4 : w + 3 + hash(m, 12) * 10;
+  const S = sc.side, tr = sc.track, D = tr.D, n = tr.placeOf(m, 3), top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
+  const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(n / 41, 501) * 0.7 + vn(n / 13, 502) * 0.3;
+  if (hash(n, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') return; // (none on a track's infield)
+  const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(n, 12) * 4 : w + 3 + hash(n, 12) * 10;
   if (sc.vd(sc0, depth) > top + 6) return;
-  const pool = S.alt && !woods && hash(m, 15) < S.altP ? S.alt : S.main;
-  const h = (woods ? 13 : 6.5 + clump * 6) + hash(m, 14) * 6.5, spr = pool[Math.floor(hash(m, 16) * pool.length)];
+  const pool = S.alt && !woods && hash(n, 15) < S.altP ? S.alt : S.main;
+  const h = (woods ? 13 : 6.5 + clump * 6) + hash(n, 14) * 6.5, spr = pool[Math.floor(hash(n, 16) * pool.length)];
   /** @type {TreeItem} */
-  const t = { type: 'tree', s: m + hash(m, 13) * 3, d: depth, h, spr, woods };
+  const t = { type: 'tree', s: m + hash(n, 13) * 3, d: depth, h, spr, woods };
   if (onGround(sc, t, w)) list.push(t);
   if (woods) woodsRows(sc, [m, sc0, w], list);
 }
@@ -268,7 +268,7 @@ function treeDensity(woods, bare, clump) {
 function woodsRows(sc, [m, sc0, w], list) {
   const main = sc.side.main;
   for (let row = 0; row < 2; row++) {
-    const n = m * 3 + row, d2 = w + 6 + row * 7 + hash(n, 18) * 6;
+    const n = sc.track.placeOf(m, 3) * 3 + row, d2 = w + 6 + row * 7 + hash(n, 18) * 6;
     if (hash(n, 17) >= 0.75 || sc.vd(sc0, d2) > sc.topDepth + 6) continue;
     const spr = main[Math.floor(hash(n, 21) * main.length)];
     /** @type {TreeItem} */
@@ -397,8 +397,8 @@ function fieldLeaves(sc, ctx, [s0, s1], litter) {
 }
 
 /**
- * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow just
- * toward the camera and joined to the trunk's, so every patch plainly belongs to the tree above it. (Thrown the
+ * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow round
+ * the trunk, a little toward the camera and away from the sun, so every patch plainly belongs to the tree above it. (Thrown the
  * full length of a low sun, they landed as soft blobs on the course meters from any tree.) Under the runners.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
@@ -416,7 +416,7 @@ export function sideShadows(sc, ctx, s0, s1) {
     if (t.woods) continue;
     const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), sA = t.s, dA = t.d, x0 = sc.sx(sA), y0 = sc.ly(sA, dA);
     if (x0 + (cw + L) * ppm < 0 || x0 - (cw + L) * ppm > sc.W) continue;
-    const sC = sA - lean * L * 0.6, dC = dA - L * 0.6, xc = sc.sx(sC), yc = sc.ly(sC, dC);
+    const sC = sA - lean * L * 0.25, dC = dA - L * 0.15, xc = sc.sx(sC), yc = sc.ly(sC, dC);
     const rx = cw * ppm, ry = Math.max(2, Math.abs(sc.ly(sC, dC - cw) - yc));
     ctx.moveTo(x0 - tw, y0); ctx.lineTo(x0 + tw, y0); ctx.lineTo(xc + tw, yc); ctx.lineTo(xc - tw, yc); ctx.closePath();
     ctx.moveTo(xc + rx, yc); ctx.ellipse(xc, yc, rx, ry, 0, 0, Math.PI * 2);

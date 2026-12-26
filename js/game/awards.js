@@ -73,8 +73,8 @@ export function partHonors(c, s, part) {
     const place = h.place ?? 0;
     for (const [tier, keys, from, to, label, kind] of RULES) {
       if (h.tier !== tier || !keys.includes(h.key) || place < from || place > to) continue;
-      const medal = h.key === 'worlds' ? ` (${MEDAL[place - 1]})` : '';
-      out.push({ s, part, tier, label: divLabel(label, h.meet) + medal, kind, meet: h.meet, place,
+      const medal = h.key === 'worlds' ? `${MEDAL[place - 1]} ` : '';
+      out.push({ s, part, tier, label: divLabel(label, h.meet).replace(/medal$/, `${medal}medal`), kind, meet: h.meet, place,
         ev: h.track ? h.event : null });
     }
   }

@@ -7,6 +7,8 @@ import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
 import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml, plural } from './pageKit.js';
+import { mine } from '../net/marks.js';
+import { noTag } from './playerNo.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof P.activeProfile>} Profile */
@@ -96,7 +98,7 @@ export function profilePage(app, o = {}) {
           ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
           ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
             ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
-          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Race someone else, on one screen or online, and the record goes here.'))}
+          ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Nobody yet.'))}
         </div>
         <div style="display:grid;gap:22px;align-content:start">
           ${panel('Saves', saves.length ? `<ul class="pf-list">${saves.map(saveRow).join('')}</ul>` : muted('No saves yet.'))}
@@ -143,12 +145,12 @@ async function accountBox(p) {
  * @param {Awaited<ReturnType<typeof whoAmI>>} me
  */
 function accountText(p, kind, me) {
-  if (!kind) return '<p>Profiles are kept on this device. You can\'t sign in from this copy of the game, so they stay here.</p>';
+  if (!kind) return '<p>Kept on this device. You can\'t sign in from this copy of the game.</p>';
   if (p.account && me?.uid !== p.account.uid) return `<p>Linked to <b>${esc(or(p.account.user, 'another account'))}</b>. Sign in to sync.</p>${kind === 'relay' ? signForm() : ''}`;
-  if (!me) return `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
+  if (!me) return `${mine().no ? `<p>Your number is ${noTag(mine().no)}.</p>` : ''}<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
   const out = me.kind === 'relay' ? outBtn : '';
-  if (p.account) return `<p>Linked to <b>${esc(or(me.user, 'your account'))}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${out}</div>`;
-  return `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${out}</div>`;
+  if (p.account) return `<p>Linked to <b>${esc(or(me.user, 'your account'))}</b>${noTag(me.no)}.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${out}</div>`;
+  return `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>${noTag(me.no)}`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${out}</div>`;
 }
 const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" maxlength="20" autocomplete="username" placeholder="Username" aria-label="Username"><input type="password" id="pf-pass" maxlength="200" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="btn-row"><button class="btn small go" data-a="in">Sign in</button><button class="btn small" data-a="up">New account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;
 
@@ -164,7 +166,7 @@ async function onAccount(app, b, p) {
       const user = val('#pf-user').trim(), pass = val('#pf-pass');
       if (!user || !pass) return err('Type a username and a password.');
       busy(true);
-      await (a === 'up' ? signUp(user, pass) : signIn(user, pass));
+      await (a === 'up' ? signUp(user, pass, mine().key) : signIn(user, pass));
     } else busy(true);
     const r = await syncProfile(p.id);
     const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';

@@ -3,11 +3,12 @@
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
 import { store, fmtTime, ordinal } from '../util.js';
-import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventName, raceDistance,
+import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
 import { rateRace, rate, usualDay } from '../sim/rating.js';
+import { wayKey } from '../sim/route.js';
 
 /** @typedef {import('./f2types.js').Race} Race */
 /** @typedef {import('./f2types.js').Runner} Runner */
@@ -314,6 +315,28 @@ const REAL_ROWS = [
   ['bourbon', 'hsG', 5000, 1027.6, 'Ciara O\'Shea (Madison Central)', 'Kentucky Class 3A champion, 2022'],
   ['belfast', 'hsB', 5000, 903.74, 'Colby Flynn (Bishop Hendricken)', 'New England champion, 2026'],
   ['belfast', 'hsG', 5000, 1002.1, 'Madeleine Lane (Hopkinton)', 'New England champion, 2026'],
+  ['barge', 'hsB', 6000, 1148, 'Caleb Wagener', 'NZ Secondary Schools champion, 2025'],
+  ['barge', 'hsG', 4000, 874, 'Siena Mackley', 'NZ Secondary Schools champion, 2025'],
+  ['hagley', 'proM', 10000, 1877, 'Connor Melton', 'NZ champion, 2025'],
+  ['hagley', 'proW', 10000, 2139, 'Hannah Gapes', 'NZ champion, 2025'],
+  ['spa', 'proM', 9000, 1694.2, 'Ronan Lee', 'North Island champion, 2026'],
+  ['massey', 'hsB', 6000, 1142, 'Daniel Prescott (St Thomas of Canterbury)', 'NZ Secondary Schools champion, 2023'],
+  ['massey', 'hsG', 4000, 851, "Catherine Lund (Otago Girls' High School)", 'NZ Secondary Schools champion, 2023'],
+  ['ungxc', 'colM', 8000, 1491.6, 'Avery Jaynes (Augusta)', 'Peach Belt champion, 2024'],
+  ['ungxc', 'colW', 5000, 1042.5, 'Taylor Stone (Flagler)', 'Peach Belt champion, 2024'],
+  ['deerfield', 'hsB', 5000, 960.21, 'Shepherd Butler (Bishop Hendricken)', 'RITCA Injury Fund Carnival, 2026'],
+  ['deerfield', 'hsG', 5000, 1126.12, 'Carly Gill (Barrington)', 'RITCA Injury Fund Carnival, 2026'],
+  ['rvxc', 'hsB', 5000, 985.99, 'Patrick Ditmars (Cherokee)', 'Burlington County Open, 2021'],
+  ['rvxc', 'hsG', 5000, 1117.07, 'Nicole Clifford (Cherokee)', 'Burlington County Open, 2021'],
+  ['silvercreek', 'colM', 10000, 1752.7, 'William Zegarski (Butler)', 'NCAA Great Lakes Regional champion, 2024'],
+  ['silvercreek', 'colW', 6000, 1169.7, 'Mercy Kinyanjui (Toledo)', 'NCAA Great Lakes Regional champion, 2024'],
+  ['halswell', 'hsB', 6000, 1089, 'Finn Wilson (Auckland Grammar)', 'NZ Secondary Schools champion, 2013'],
+  ['halswell', 'hsG', 4000, 786, "Rosa Flanagan (Rangi Ruru Girls')", 'NZ Secondary Schools champion, 2013'],
+  ['saxton', 'hsB', 6000, 1126, 'Christian De Vaal (Macleans)', 'NZ Secondary Schools champion, 2022'],
+  ['saxton', 'hsG', 4000, 860, "Zara Geddes (St Hilda's)", 'NZ Secondary Schools champion, 2022'],
+  ['agrodome', 'hsB', 6000, 1162, 'Daniel Hoy (Westlake Boys)', 'NZ Secondary Schools champion, 2016'],
+  ['agrodome', 'hsG', 4000, 883, 'Tessa Webb (Feilding)', 'NZ Secondary Schools champion, 2016'],
+  ['ascot', 'hsB', 6000, 1077, 'Caleb Wagener (Auckland Grammar)', 'NZ Secondary Schools champion, 2024'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
@@ -402,10 +425,10 @@ const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g
 export function venueOf(course) {
   return courseOf(course.id)?.name === course.name ? course.id : 'v:' + slug(course.name);
 }
-/** @param {string} venue @param {string} div @param {number} D */
-const markKey = (venue, div, D) => `${venue}|${div}|${Math.round(D)}`;
+/** (old: the times from before the race had its real route, sim/route.js) @param {string} venue @param {string} div @param {number} D */
+const markKey = (venue, div, D, old = false) => `${venue}|${div}|${Math.round(D)}${old ? '' : wayKey(courseOf(venue), D)}`;
 /** @param {string} venue @param {string} div @param {number} D @param {boolean} track */
-const pbKeyOf = (venue, div, D, track) => (track ? `trk|${div}|${Math.round(D)}` : markKey(venue, div, D));
+const pbKeyOf = (venue, div, D, track, old = false) => (track ? `trk|${div}|${Math.round(D)}` : markKey(venue, div, D, old));
 /** @param {number} t @param {boolean} [track] */
 export const fmtMark = (t, track) => fmtTime(t, track ? 2 : 1);
 /** @param {number} D @param {boolean} [track] */
@@ -529,7 +552,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   }
   if (W.time < prev.t - 0.005) {
     const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${prev.n}'s mark.` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
     out.record = true;
   }
   const P = race.player;
@@ -544,7 +567,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
  * The all-time list by rating, across courses and tracks.
  * @param {Rec} x
  */
-function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
+function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
   if (!rr) return;
   const before = book.rated[div]?.at(0);
   for (const y of res.slice(0, TOP_RATED)) {
@@ -555,19 +578,21 @@ function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, 
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${before.n}'s ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
   }
 }
 
+/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
+const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
-  const mk = `${race.meetName}|${venue}|${div}|${Math.round(D)}`;
+  const mk = `${race.meetName}|${venue}|${div}|${Math.round(D)}${wayKey(race.course, D)}`;
   const pm = book.meets[mk];
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${pm.n}'s ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm)} ${fm(pm.t)}.` });
   out.meetRecord = true;
 }
 
@@ -586,7 +611,7 @@ function personalBest(x, P) {
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
   const pp = o.rows[pk];
-  const thing = trk ? `the ${eventName(D)}` : `${where} (${distText(D, trk)})`;
+  const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
     out.pb = true;
@@ -614,6 +639,10 @@ function bestRating({ out, trk, D, venue, date, where, mt }, o, rt, P) {
 // --- reading the book for the records page ----------------------------------------------
 /** @param {string} venue @param {string} div @param {number} D @param {Book} [book] */
 export const topList = (venue, div, D, book = loadBook()) => book.marks[markKey(venue, div, D)] ?? [];
+/** whether times here from before the race had its real route are kept apart @param {string} venue @param {number} D */
+export const hasOld = (venue, D) => !!wayKey(courseOf(venue), D);
+/** and those times @param {string} venue @param {string} div @param {number} D @param {Book} [book] */
+export const oldList = (venue, div, D, book = loadBook()) => (hasOld(venue, D) ? book.marks[markKey(venue, div, D, true)] ?? [] : []);
 /** @param {string} div @param {Book} [book] */
 export const ratedList = (div, book = loadBook()) => book.rated[div] ?? [];
 
@@ -639,8 +668,9 @@ export function distancesFor(venue, div, book = loadBook()) {
 
 /** @param {string} venue @param {string} div @param {number} D @param {Book} [book] */
 export function meetRecords(venue, div, D, book = loadBook()) {
-  return Object.values(book.meets)
-    .flatMap((m) => (m?.venue === venue && m.div === div && m.D === Math.round(D) ? [m] : []))
+  const way = hasOld(venue, D);
+  return Object.entries(book.meets)
+    .flatMap(([k, m]) => (m?.venue === venue && m.div === div && m.D === Math.round(D) ? [way && !k.endsWith('|r') ? { ...m, old: true } : m] : []))
     .sort((a, b) => a.t - b.t);
 }
 
@@ -661,10 +691,10 @@ export function venueList(book = loadBook()) {
  * @param {string} venue
  * @param {string} div
  * @param {number} D
- * @param {{ track?: boolean, career?: Career | null, book?: Book }} [o]
+ * @param {{ track?: boolean, career?: Career | null, book?: Book, old?: boolean }} [o] old: those from before its real route
  */
-export function pbsFor(venue, div, D, { track = false, career = store.get('harrier.career'), book = loadBook() } = {}) {
-  const pk = pbKeyOf(venue, div, D, track);
+export function pbsFor(venue, div, D, { track = false, career = store.get('harrier.career'), book = loadBook(), old = false } = {}) {
+  const pk = pbKeyOf(venue, div, D, track, old);
   /**
    * @type {{
    *   owner: string, name: string, kind: string, t: number, mt: string, y: string, vn: string, d: string }[]}
@@ -673,7 +703,7 @@ export function pbsFor(venue, div, D, { track = false, career = store.get('harri
     const r = o?.rows[pk];
     return r ? [{ owner, name: o.name, kind: o.kind, ...r }] : [];
   });
-  const row = career ? careerPB(career, venue, div, D, track) : null;
+  const row = career ? careerPB(career, venue, div, D, track, old) : null;
   const have = row && rows.find((r) => r.owner === row.owner);
   if (row && !have) rows.push(row);
   else if (row && have && row.t < have.t - 0.005) Object.assign(have, row);
@@ -688,10 +718,10 @@ export function pbsFor(venue, div, D, { track = false, career = store.get('harri
  * @param {number} D
  * @param {boolean} track
  */
-function careerPB(career, venue, div, D, track) {
+function careerPB(career, venue, div, D, track, old = false) {
   const { sex, tier } = divOf(div);
   if (career.sex !== sex) return null;
-  const pr = savedPR(career, venue, D, track);
+  const pr = savedPR(career, venue, D, track, old);
   if (!pr?.time || (pr.tier && pr.tier !== tier)) return null;
   return { owner: `c:${career.seed}`, name: fullName(career.ath), kind: 'career', t: pr.time, d: '', mt: pr.meet ?? '',
     y: `Season ${pr.s ?? ''}`.trim(), vn: pr.venue ?? '' };
@@ -701,9 +731,9 @@ function careerPB(career, venue, div, D, track) {
  * @param {SavedCareer} career @param {string} venue @param {number} D @param {boolean} track
  * @returns {SavedPR | undefined}
  */
-function savedPR(career, venue, D, track) {
+function savedPR(career, venue, D, track, old = false) {
   if (track) return career.track?.prs?.[D];
-  const pr = career.prs?.[`${venue}:${Math.round(D)}`];
+  const pr = career.prs?.[`${venue}:${Math.round(D)}${!old && hasOld(venue, D) ? ':r' : ''}`];
   return pr && { time: pr.time, s: pr.s, meet: pr.meet };
 }
 

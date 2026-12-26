@@ -4,7 +4,7 @@ import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
-import { $, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
+import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { recordRace, shownCareer } from '../game/records.js';
@@ -19,6 +19,7 @@ import { watchLines } from '../game/rivals.js';
 import { courseLook } from './look.js';
 import { teamScores, $canvas, $opt } from './screenTypes.js';
 import { bandPage, tableHtml, footBar } from './pageKit.js';
+import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { copyLine } from './copyLine.js';
@@ -36,7 +37,7 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
  * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
  *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
  * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
+ *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
@@ -69,14 +70,16 @@ function winHow(margin, hasSecond) {
   if (margin < 1) return 'in a sprint';
   return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
 }
+/** a stretch of the course after "on": the Bridge, the back straight @param {string} s */
+const onThe = (s) => s.replace(/^The /, 'the ').replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`);
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
   const how = winHow(second ? (second.time ?? 0) - (W.time ?? 0) : 0, !!second);
   const leads = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'lead');
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
-  const wn = shortName(W.ath), kp = W.kmPlace, lastKp = kp[kp.length - 1];
+  const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${lastLead.where.replace(/^The /, 'the ')}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${onThe(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -93,7 +96,7 @@ function yourLine(race, P) {
   }
   if (kp.length) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
-    s += `, from ${ordinal(kp[0])} at ${U.first}`;
+    s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
     if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
   }
@@ -159,7 +162,8 @@ function finishHow(r) { if (r.dive) return 'dived'; return r.dipAt != null ? 'di
 /** @param {Runner[]} g */
 function photoCaption([a, b]) {
   const d = (b.time ?? 0) - (a.time ?? 0), by = d < 0.005 ? 'by a thousandth' : `by ${d.toFixed(2)} s`;
-  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${shortName(a.ath)} ${finishHow(a)}; ${shortName(b.ath)} ${finishHow(b)}.`;
+  const how = finishHow(a) === finishHow(b) ? `Both ${finishHow(a)}` : `${shortName(a.ath)} ${finishHow(a)}, ${shortName(b.ath)} ${finishHow(b)}`;
+  return `${shortName(a.ath)} takes ${ordinal(a.place)} ${by} from ${shortName(b.ath)}. ${how}.`;
 }
 
 /** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
@@ -183,7 +187,7 @@ function sheetOf(race, o) {
   if (!race.cuts) try { rr = (race._ratings ??= rateRace(race)); } catch (e) { console.warn('ratings', e); }
   const rtOf = (/** @type {Runner} */ r) => rr?.by.get(r.ath.id) ?? null;
   const focus = P ?? (myTeam ? res.find((x) => x.r.teamId === myTeam)?.r : null) ?? W;
-  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again };
+  return { race, res, W, P, myTeam, pu, paceOf: paceFn(race, pu), rr, rtOf, myRt: P ? rtOf(P) : null, focus, label: o.continueLabel ?? 'Continue', again: o.again, late: /** @type {(() => string)[]} its full results' rows, put in after (lateRows) */ ([]) };
 }
 /** @typedef {ReturnType<typeof sheetOf>} Sheet */
 
@@ -191,23 +195,23 @@ function sheetOf(race, o) {
 function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
   if (p.out) return outTop(race, p, label, again);
-  const ahead = res[1] ? `by ${closeGap((res[1].r.time ?? 0) - pt)}` : 'on your own';
-  const gap = p.place === 1 ? ahead : `+${closeGap(pt - (W.time ?? 0))} to ${shortName(W.ath)}`;
-  /** @type {import('./facts.js').Fact[]} */
-  const rt = myRt ? [['Rating', `${myRt.pts}, worth ${flatText(myRt)} on a flat track`]] : [];
-  return heroHtml(p.place, sup(p.place), fmtTime(p.time), factsRow([[p.place === 1 ? 'Winner' : 'Behind the winner', gap], ['Average', paceOf(pt)], ...rt]) + againNote(res, p, again), goHtml('res-go', label, again));
+  const by = (/** @type {number} */ d) => { const g = closeGap(d); return g.includes(':') ? g : `${g} s`; };
+  const ahead = res[1] ? `Won by ${by((res[1].r.time ?? 0) - pt)}` : 'On your own';
+  const gap = p.place === 1 ? ahead : `${by(pt - (W.time ?? 0))} behind ${shortName(W.ath)}`;
+  const rt = myRt ? `<br>Rating <b>${myRt.pts}</b>, worth ${esc(flatText(myRt))} on a flat track.` : '';
+  return heroHtml(p.place, sup(p.place), fmtTime(p.time), `<p class="res-own">${esc(gap)}, ${esc(paceOf(pt))} average.${rt}</p>` + againNote(res, p, again), goHtml('res-go', label, again));
 }
 /** out at a cut (a guillotine race) @param {Race} race @param {Runner} p @param {string} label @param {Again} [again] */
 function outTop(race, p, label, again) {
   const h = outHero(race, p);
-  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Run it again: same field, same weather.</p>` : ''), goHtml('res-go', label, again));
+  return heroHtml(p.place, sup(p.place), h.big, h.facts + (again ? `<p class="again-note">${h.note}Same field and weather if you run it again.</p>` : ''), goHtml('res-go', label, again));
 }
-/** Why you'd run it again: how close the next place was. @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
+/** Why you'd run it again: how close the next place was (the winner's gap is on the board already). @param {{ r: Runner }[]} res @param {Runner} p @param {Again} [again] */
 function againNote(res, p, again) {
   if (!again) return '';
   if (again.note) return `<p class="again-note">${esc(again.note())}</p>`;
-  const a = res[p.place - 2]?.r, gap = a ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
-  return `<p class="again-note">${gap}Run it again: same field, same weather${again.ghost ? ', your last run alongside' : ''}.</p>`;
+  const a = res[p.place - 2]?.r, gap = a && p.place > 2 ? `${closeGap((p.time ?? 0) - (a.time ?? 0))} s from ${ordinal(p.place - 1)}. ` : '';
+  return `<p class="again-note">${gap}Same field and weather if you run it again${again.ghost ? ', with your last run alongside' : ''}.</p>`;
 }
 /**
  * Two or more of you in one race on one screen: each of you, best placed first (only the first
@@ -255,22 +259,40 @@ function recLines({ race, myTeam, P, myRt }, mode) {
     if (c?.history && !(race.cseed != null && race.cseed !== c.seed)) {
       // the race is usually in the history already (recorded before the sheet shows): not a best to beat
       const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
-      const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: `Rating ${myRt.pts}. ${b.t}` });
+      const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: b.t.replace(/^Season best (?=\d)/, 'Season best rating ') });
     }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }
   return recs;
 }
 
+/** a list this long or shorter is shown whole */
+const WHOLE = 10;
+/**
+ * Which rows of a long list show until the rest is asked for: the first three and those around the ones that matter,
+ * as a class to add to each row (the first after a gap has a line over it). Null when the list is short.
+ * @param {number} n @param {(i: number) => boolean} mine @param {number} around @returns {((i: number) => string) | null}
+ */
+function keepRows(n, mine, around) {
+  if (n <= WHOLE) return null;
+  const K = new Set([0, 1, 2]);
+  for (let i = 0; i < n; i++) if (mine(i)) for (let j = Math.max(0, i - around); j <= Math.min(n - 1, i + around); j++) K.add(j);
+  const gap = [...K].sort((a, b) => a - b).find((i) => i && !K.has(i - 1));
+  return (i) => { if (!K.has(i)) return ' rest'; return i === gap ? ' gap' : ''; };
+}
+/** @param {unknown} keep @param {string} label */
+const allBtn = (keep, label) => (keep ? `<button class="btn small all-rows" aria-expanded="false">${label}</button>` : '');
+
 /** @param {Sheet} S */
 function teamTable({ race, myTeam, P }) {
   const teams = teamScores(race), mine = myTeam ?? P?.teamId, n = race.scoring.scorers;
   if (teams.length < 2 || race.course.track) return '';
-  const rows = teams.map((t) => {
+  const at = teams.findIndex((t) => t.teamId === mine), keep = keepRows(teams.length, (i) => i === at, 1);
+  const rows = teams.map((t, i) => {
     const T = race.teams[t.teamId];
-    return `<tr class="${t.teamId === mine ? 'me' : ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, n).map((/** @type {{ place: number }} */ x) => x.place).join(' ')}</td><td class="num muted opt">${t.runners.slice(n).map((/** @type {{ place: number }} */ x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`;
+    return `<tr class="${t.teamId === mine ? 'me' : ''}${keep?.(i) ?? ''}"><td class="pl">${t.place}</td><td><span class="swatch" style="background:${T.colors[0]}"></span>${esc(T.name)}</td><td class="r"><b>${t.score}</b></td><td class="num sc">${t.runners.slice(0, n).map((/** @type {{ place: number }} */ x) => x.place).join(' ')}</td><td class="num muted opt">${t.runners.slice(n).map((/** @type {{ place: number }} */ x) => `(${x.place})`).join(' ')}</td><td class="r opt">${t.spread != null ? fmtTime(t.spread, 0) : '—'}</td></tr>`;
   }).join('');
-  return secHead('Team scores', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'Scorers', ['Displacers', 'class="opt"'], [`1–${n} spread`, 'class="r opt"']], rows, 'res'));
+  return secHead('Team scores', tableHtml(['Pl', 'Team', ['Pts', 'class="r"'], 'Scorers', ['Displacers', 'class="opt"'], [`1–${n} spread`, 'class="r opt"']], rows, `res${keep ? ' short' : ''}`) + allBtn(keep, `All ${teams.length} teams`));
 }
 
 /**
@@ -293,13 +315,13 @@ function rowCls({ P, myTeam }, r) {
   if (r.isPlayer || r === P) return 'me';
   return myTeam && r.teamId === myTeam ? 'mine' : '';
 }
-/** @param {Sheet} S @param {Set<string>} rivals @param {{ place: number, r: Runner }} x */
-function resultRow(S, rivals, { place, r }) {
+/** @param {Sheet} S @param {Set<string>} rivals @param {{ place: number, r: Runner }} x @param {string} [more] a class for the row */
+function resultRow(S, rivals, { place, r }, more = '') {
   const rt = S.rtOf(r);
   const rating = S.rr ? `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>` : '';
   const gap = place === 1 || r.out ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
   const riv = rivals.has(r.ath.id) ? ' <span class="tag red">Rival</span>' : '';
-  return `<tr class="${rowCls(S, r)}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
+  return `<tr class="${rowCls(S, r)}${more}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
 }
 /** @param {Sheet} S */
 function fullTable(S) {
@@ -308,16 +330,37 @@ function fullTable(S) {
   const cols = ['Pl', 'Athlete', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r opt"'],
     ...(S.rr ? [/** @type {[string, string]} */ (['Rating', 'class="r" title="The time with course and weather taken out, in World Athletics points"'])] : []),
     [S.race.course.track ? 'Lap avg' : `Pace/${S.pu}`, 'class="r opt"']];
-  // (laid out once it's scrolled to: two hundred rows were most of the frame the results opened in)
-  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, S.res.map((x) => resultRow(S, rivals, x)).join(''), 'res'))}</div>`;
+  // (laid out once it's scrolled to, and its rows put in over the frames after: two hundred of them were most of the frame the results opened in)
+  // (a coach's own runners are all kept, a runner's only those near them)
+  const me = S.res.map(({ r }) => r.isPlayer || r === S.P || rivals.has(r.ath.id)), solo = me.some(Boolean);
+  const keep = keepRows(S.res.length, (i) => me[i] || (!solo && !!S.myTeam && S.res[i].r.teamId === S.myTeam), solo ? 2 : 0);
+  S.late = S.res.map((x, i) => () => resultRow(S, rivals, x, keep?.(i)));
+  return `<div class="full-res" style="--rows:${keep ? S.res.filter((_, i) => keep(i) !== ' rest').length + 1 : S.res.length}">${secHead('Results', tableHtml(cols, '', `res${keep ? ' short' : ''}`) + allBtn(keep, `All ${S.res.length} runners`))}</div>`;
+}
+/** rows of the full results put in a frame */
+const ROWS_A_FRAME = 24;
+/** the full results' rows, some a frame, from the frame after the page is shown @param {Sheet} S @param {Element | null} box */
+export function lateRows({ late = [] }, box) {
+  if (!box) return;
+  let i = 0;
+  const more = () => {
+    if (!box.isConnected) return; // (another page by now)
+    box.insertAdjacentHTML('beforeend', late.slice(i, (i += ROWS_A_FRAME)).map((f) => f()).join(''));
+    if (i < late.length) requestAnimationFrame(more);
+  };
+  requestAnimationFrame(more);
 }
 
 /** @param {Sheet} S */
-const podium = ({ race, res, P, W, focus }) => `<h3 style="font-size:26px;margin-bottom:10px">Podium</h3>
-  <div class="podium">${res.slice(0, 3).map((x) => `<div class="pd"><b>${esc(fullName(x.r.ath))}</b><span class="muted">${esc(x.r.team?.name ?? '')}</span><div class="num" style="font:700 22px var(--cond)">${x.r.out ? `Cut ${x.r.out.cut.k}` : fmtTime(x.r.time)}</div></div>`).join('')}</div>
-  <h3 style="font-size:26px;margin:22px 0 4px">${unit(race).title}</h3>
-  <p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
+const splitsHtml = ({ P, W, focus }) => `<p class="muted" style="margin:0 0 6px;font-size:14px"><span class="swatch" style="background:var(--flag)"></span>${esc(P?.isPlayer ? 'You' : shortName(focus.ath))} <span class="swatch" style="background:var(--ink);margin-left:10px"></span>${esc(shortName(W.ath))} (winner)</p>
   <div class="splits-fig" id="splits"></div>`;
+/** What's behind a row each: the splits, the race told, and what the course did. @param {Sheet} S @param {string[]} first the course's records with nothing to beat */
+function moreRows(S, first) {
+  const { race, rr } = S, U = unit(race), rep = raceReport(race, S.myTeam);
+  return `<div class="frows">${foldRow('res-splits', 'Splits', `${U.lap ? 'Laps' : 'Kilometers'}, against the winner`, splitsHtml(S))}
+    ${rep.length ? foldRow('res-report', 'Race report', 'Who won and how', `<div class="report">${rep.map((p) => `<p>${esc(p)}</p>`).join('')}</div>`) : ''}
+    ${rr ? foldRow('res-course', 'Course', esc(race.course.track ? weatherText(race) : `${courseLine(rr.course)} against a flat track`), `<div class="report"><p>${rateNote(race, rr)}</p>${first.map((t) => `<p>${esc(t)}</p>`).join('')}</div>`) : ''}</div>`;
+}
 
 /**
  * Where the race went: the player's breakdown (places, draft, boxes, the kick, the moves), or a
@@ -328,7 +371,7 @@ function whereHtml({ race, P, myTeam }) {
   if (race.relay) return ''; // (one Runner runs every leg: its tally would mix four runners' races)
   if (P?.isPlayer && race.humans.length === 1) {
     const L = breakdown(race, P);
-    return L.length ? secHead('Where your race went', `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '';
+    return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>` : '';
   }
   const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
   const sh = race.onCourse?.teamId === myTeam ? shoutLines(race) : []; // on the course (sim/coachSpot.js)
@@ -336,11 +379,16 @@ function whereHtml({ race, P, myTeam }) {
     + (sh.length ? secHead('On the course', `<div class="report where">${sh.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '');
 }
 
+/** Where and what it was, over the results @param {Race} race @param {number} n how many finished */
+function bandText(race, n) {
+  const { name, place = '' } = race.course, at = [name, place.startsWith(name) ? place.slice(name.length).replace(/^, /, '') : place].filter(Boolean).join(', ');
+  return `${esc(at)}.<br>${esc(`${race.div.short} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
+}
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
 
 /** @param {NonNullable<NextUp>} up @param {string} back */
-const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it, and you can go straight on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
+const nextBar = (up, back) => footBar(esc(up.title), `<span class="wk-note ask">${esc(up.ask ? 'Answer it to go on.' : up.line)}${up.more ? ` <i class="wide">${esc(up.more)}</i>` : ''}</span>`,
   `${up.ask ? '<button class="btn go" id="res-ask">Answer a question</button>' : ''}${up.label ? `<button class="btn go" id="res-next">${esc(up.label)}</button>` : ''}<button class="btn" id="res-go3">${back}</button>`).replace('>', () => `>${up.ask ? `<div class="foot-ask">${up.ask}</div>` : ''}`);
 /** The bar's buttons, and the question's: once it's answered, the way on. @param {NonNullable<NextUp>} up @param {ResultsOpts} o @param {string} back */
 function nextClicks(up, o, back) {
@@ -365,31 +413,69 @@ function nextClicks(up, o, back) {
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
   const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race), tape = o.tape, move = tape ? decidedOnce(tape) : null;
-  const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], [race.cuts ? 'Starters' : 'Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
-  const body = `${hero(S)}
+  const head = `<p class="lead">${bandText(race, S.res.length)}</p>`;
+  // (a record nobody held yet is the course's own story; a rating with nothing to say is on the board already)
+  const isFirst = (/** @type {Line} */ x) => x.k !== 'good' && /the first one in the book\.$/.test(x.t), told = recs.filter((x) => !isFirst(x) && !/^Rating \d+\.$/.test(x.t));
+  const up = o.next?.();
+  const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
     ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
-    ${recs.length ? `<div class="rec-lines">${recs.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
+    ${told.length ? `<div class="rec-lines">${told.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
+    ${o.ran ? '<div class="rec-lines" id="res-mark" hidden></div>' : ''}
     ${whereHtml(S)}
-    <div class="grid2">${secHead('Race report', `<div class="report">${raceReport(race, S.myTeam).map((p) => `<p>${esc(p)}</p>`).join('')}</div>`)}<div>${podium(S)}</div></div>
-    ${peopleTeams(S)}${teamTable(S)}${fullTable(S)}
-    <div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`;
-  const up = o.next?.();
-  bandPage(app, { title: esc(raceTitle(race)), head, body, style: 'display:grid;gap:34px', bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
+    ${moreRows(S, recs.filter(isFirst).map((x) => x.t))}`;
+  const body = `<div class="res-2${up ? ' barred' : ''}"><div>${left}</div><div>${peopleTeams(S)}${teamTable(S)}${fullTable(S)}${up ? '' : `<div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`}</div></div>`;
+  bandPage(app, { title: esc(raceTitle(race)), head, body, bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
+  lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
+  wireFolds($('#scr-page'));
+  for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
+  const { ran } = o;
+  if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
-  drawSplits($('#splits'), S.focus, S.W, unit(race));
+  drawSplits($('#splits'), S.focus, S.W, unit(race)); // (when its row is opened: it has no size before)
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
+}
+
+/**
+ * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
+ * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ */
+export function rehearseResults(race, o) {
+  /** @type {HTMLElement | null} */ let box = null;
+  /** @type {(() => string)[]} */ let q = [];
+  const off = () => { q = []; box?.remove(); box = null; };
+  return (over = false) => {
+    if (over || race.relay) { off(); return; }
+    try {
+      if (!box) {
+        const S = sheetOf(race, { ...o, again: undefined });
+        const table = () => fullTable(S).replace('full-res', '').replace('</tbody>', `${S.late.slice(0, 12).map((f) => f()).join('')}</tbody>`);
+        q = [() => `<div class="band"><div class="band-in"><h2>${esc(raceTitle(race))}</h2><p class="lead">${bandText(race, S.res.length)}</p></div></div>`,
+          () => hero(S), () => whereHtml(S), () => moreRows(S, []), () => peopleTeams(S) + teamTable(S), table];
+        box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
+        box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
+        document.body.append(box); return;
+      }
+      const f = q.shift();
+      if (!f) { off(); return; }
+      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      void box.offsetWidth;
+    } catch (e) { off(); console.warn('results', e); }
+  };
 }
 
 /** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue @param {Again} [again] */
 export function continueButtons(app, race, onContinue, again) {
   const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
   const go = () => (onContinue ? onContinue(race) : app.home());
-  $('#res-go').onclick = go; $('#res-go2').onclick = go;
+  $('#res-go').onclick = go;
+  const again2 = $opt('#res-go2');
+  if (again2) again2.onclick = go;
   if (!again) return;
   aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
@@ -403,6 +489,7 @@ function drawSplits(box, a, b, U) {
   const A = legs(a).slice(U.drop), B = legs(b).slice(U.drop);
   const draw = () => {
     const Wd = box.clientWidth, H = box.clientHeight;
+    if (!Wd) return; // (its row is shut)
     if (!A.length && !B.length) { box.innerHTML = `<p class="muted">${U.none}</p>`; return; }
     const all = [...A, ...B], g = U.lap ? 1 : 5;
     const lo = Math.floor(Math.min(...all) / g) * g - g, hi = Math.ceil(Math.max(...all) / g) * g + g;

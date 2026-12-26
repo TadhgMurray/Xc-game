@@ -13,7 +13,7 @@
 
 import { clamp, hashStr } from '../util.js';
 import { INDOOR_EVENTS, MILE, TWO_MILE } from '../data/indoor.js';
-import { eventName } from '../data/courses.js';
+import { eventIn } from '../data/courses.js';
 import { teamPool } from './fields.js';
 import { PROGRAMS, conferenceOf, confMembers, divOf, divName } from './programs.js';
 import * as K from './career.js';
@@ -47,7 +47,7 @@ export const indoorEvents = (c) => INDOOR_EVENTS[c.tier];
 // why there is no indoor season, in a line for the season-end page
 /** @param {CalOf} c */
 export function noIndoorWhy(c) {
-  if (c.tier === 'hs') return `No winter track in the ${c.region}.`;
+  if (c.tier === 'hs') return `No winter track in ${c.region === 'California' ? '' : 'the '}${c.region}.`;
   if (c.tier !== 'college') return '';
   return `${conferenceOf(K.program(c) ?? PROGRAMS[0]).short} has no indoor season.`;
 }
@@ -307,7 +307,7 @@ export function startIndoor(c, events, { ensureTrack, suggest }) {
     m.injury = Math.max(0, (m.injury || 0) - 2); m.fatigue = Math.min(or(m.fatigue, 0.2), 0.35);
   }
   c.sched = indoorSchedule(c);
-  K.note(c, `Indoor season, the ${t.ievents.map(eventName).join(' and ')}.`, 'good');
+  K.note(c, `Indoor season, the ${t.ievents.map(eventIn).join(' and ')}.`, 'good');
   K.saveCareer(c);
   return true;
 }

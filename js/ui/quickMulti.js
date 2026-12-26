@@ -3,6 +3,7 @@
 // names and the runners' ratings all come from the seed, so the host only has to send the
 // settings and the player list, not the field.
 
+import { routeVersion } from '../sim/route.js';
 import { esc, RNG, clamp, hashStr } from '../util.js';
 import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -163,9 +164,16 @@ function teamNote(teams, sc, base, trk) {
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], cuts?: { keep: number }[] | null }} race
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '')) % 1e9;
+export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
+/** Said a little differently since races have had speeds: a game from before them finds that the race isn't its own, and says so
+ * (reload the page), rather than running one it would lose its place in. @param {number} ck */
+const said = (ck) => (ck + 271828183) % 1e9 || 1;
+/** the check a host sends with a race @param {Parameters<typeof raceCheck>[0]} race */
+export const sentCheck = (race) => said(raceCheck(race));
+/** is a race here the host's? @param {Parameters<typeof raceCheck>[0]} race @param {{ ck?: number, gv?: number }} L the lobby, as the host sent it (gv: it knows speeds) */
+export const sameCheck = (race, L) => !L.ck || (L.gv ? sentCheck(race) : raceCheck(race)) === L.ck;
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];
@@ -196,13 +204,9 @@ const QS = (st) => /** @type {QuickState} */ (st);
 /** the line under the Players choice @param {number} n @param {number} max @param {boolean} split */
 function playersNote(n, max, split) {
   const touch = touchDevice();
-  if (n === 1) {
-    return max < 3 ? 'Two can share a keyboard. Three or four need a controller each: plug one in and press a button.'
-      : 'Two can share a keyboard; players 3 and 4 use controllers.';
-  }
-  if (split) return `A view each, following your own runner.${touch ? ' Hold the phone sideways, though the views are small on a phone.' : ''}`;
-  return touch ? 'One picture, following whoever of you is in front. Two on one screen works with the phone held sideways.'
-    : 'You share one picture, and the camera follows whoever of you is in front.';
+  if (n === 1) return max < 3 ? 'Players 3 and 4 need a controller. Press a button on it.' : '';
+  if (split) return touch ? 'Hold the phone sideways; the views are small.' : '';
+  return `The camera follows whoever is in front.${touch ? ' Hold the phone sideways.' : ''}`;
 }
 /** an extra player's row @param {QuickState} st @param {boolean} trk */
 const playerRow = (st, trk) => (/** @type {Local} */ p, /** @type {number} */ i) => {
@@ -232,7 +236,7 @@ class="${n === k ? 'on' : ''}" ${k > max ? 'disabled title="Plug in a controller
 ${segButtons([['shared', 'Shared view'], ['split', 'Split screen']], split ? 'split' : 'shared')}</div>` : ''}
     <div class="muted" style="font-size:14px;margin-top:6px">${playersNote(n, max, split)}</div></div>
     ${n > 1 ? `<div class="mp-rows">${st.mp.slice(0, n).map(playerRow(st, trk)).join('')}<div class="muted" style="font-size:14px">\
-Runners in the same uniform race as one team.</div></div>` : ''}`;
+Same uniform, same team.</div></div>` : ''}`;
 }
 /** read the typed names back before a re-render @param {object} st @param {ParentNode} root */
 export function readNames(st, root) {

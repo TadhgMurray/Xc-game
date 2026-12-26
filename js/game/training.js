@@ -342,11 +342,15 @@ export function siteName(a, site) {
   if (!isSite(site)) return 'leg';
   return `${a.body?.side?.[site] ?? 'left'} ${SITES[site].name}`;
 }
+/** Causes in a sentence, with 'in spikes' said once. @param {string[]} why their words */
+export const becauseOf = (why) => why.join(' and ').replace(/^(?:racing in spikes and track sessions|track sessions in spikes and racing) in spikes$/, 'racing and track sessions in spikes');
 /** The causes of most of a site's load, most first. @param {{ body?: Partial<Body> }} a @param {string} site */
 export function topCauses(a, site, n = 2) {
   const c = (isSite(site) ? a.body?.cause?.[site] : null) ?? {};
-  return Object.entries(c).filter(([, v]) => v >= 0.08).sort((x, y) => y[1] - x[1])
-    .slice(0, n).map(([k]) => k);
+  const all = Object.entries(c).filter(([, v]) => v >= 0.08).sort((x, y) => y[1] - x[1]).map(([k]) => k);
+  const why = all.slice(0, n);
+  // ('from racing and racing downhill' says it twice: the plain word goes, and the next reason comes in)
+  return why.length > 1 && why.includes('race') && why.some((k) => ['downhill', 'hard', 'spikes', 'b2b'].includes(k)) ? all.filter((k) => k !== 'race').slice(0, n) : why;
 }
 /** @param {{ body?: Body }} a */
 export function worstNiggle(a) {

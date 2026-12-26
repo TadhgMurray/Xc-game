@@ -77,6 +77,7 @@ export function resultsAhead(race, tape = null) {
   let over = false;
   return (ms) => {
     try { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) over = !!g.next().done; } catch (e) { over = true; console.warn('results', e); } // (as where they are shown: results.js)
+    return over;
   };
 }
 /** its field's ratings, a slice at a time (the bar is full: a moment more of it), as its results will have them (a cut

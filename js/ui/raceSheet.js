@@ -118,6 +118,8 @@ export function watchCtrls(race, mine) {
   </div>`;
 }
 
+/** a button's key, and its name on a controller while one is in use @param {string} k @param {string} p */
+const key = (k, p) => `<kbd><i class="k">${k}</i><i class="p">${p}</i></kbd>`;
 /** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) */
 export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
@@ -126,32 +128,40 @@ export function playerCtrls(jumps = false, team = false) {
     <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
-      <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
-      <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
-      <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
+      <button class="cbtn surge" data-act="surge">Surge${key('Space', 'A')}</button>
+      <button class="cbtn" data-act="follow">Follow${key('F', 'X')}</button>
+      <button class="cbtn" data-act="auto">Auto${key('A', 'Y')}</button>
       <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps || team ? `
-      <span class="calls">${jumps ? '<button class="cbtn off c-jump" data-act="jump">Jump<kbd>J</kbd></button>' : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up<kbd>T</kbd></button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go<kbd>G</kbd></button>` : ''}</span>` : ''}
+      <span class="calls">${jumps ? `<button class="cbtn off c-jump" data-act="jump">Jump${key('J', 'B')}</button>` : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up${key('T', 'LB')}</button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go${key('G', 'RB')}</button>` : ''}</span>` : ''}
     </div>
     <div class="status" id="c-status"></div>
   </div>`;
 }
 
+/** the same for a controller, shown while one is in use @param {{ jumps?: boolean, rolls?: boolean }} [ground] @param {boolean} [team] @param {boolean} [asks] the race has questions */
+export function padHelp({ jumps = false, rolls = false } = {}, team = false, asks = true) {
+  const rows = [['Stick', 'Push or ease off, and steer'], ['A', 'Surge'], ['X', 'Tuck in'], ['Y', 'Auto-pace'],
+    ...(jumps ? [['B', 'Time a jump, as you reach it (or leave it)']] : []), ...(rolls ? [['B', 'Hold on a downhill to let go. Faster, until you lose your balance']] : []),
+    ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Back', 'Camera'], ['Start', asks ? 'Pause' : 'Leave the race']];
+  return `<div class="keys p">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
+}
 /** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
 export function keysHelp({ jumps = false, rolls = false } = {}, team = false) {
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
-  if (touch) return `<div class="keys">
-    <kbd>+ Push / − Ease</kbd><span>Push or ease off</span>
+  const pad = padHelp({ jumps, rolls }, team);
+  if (touch) return `${pad}<div class="keys k">
+    <kbd>+ Push / − Ease</kbd><span>Run harder or easier</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>
-    <kbd>Auto</kbd><span>Auto-pace</span>
-    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster; let up before your balance goes</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
+    <kbd>Auto</kbd><span>Sets the pace for you</span>
+    <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster. Let up before you lose your balance</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
   </div>`;
-  return `<div class="keys">
+  return `${pad}<div class="keys k">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>
     <kbd>F</kbd><span>Tuck in</span>
     <kbd>A</kbd><span>Auto-pace</span>
-    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go: faster, until your balance goes</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
+    <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go. Faster, until you lose your balance</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
@@ -197,19 +207,12 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
-        ${factsRow([['Where', race.course.place], ['Race', `${race.div.label}, ${distLabel(race)}`], ['Starters', race.runners.length], ['Weather', race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`]])}</div>
+        <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`)}.</p></div>
       <div class="st-body">
-        <div>${race.cuts ? cutBrief(race) : ''}${brief}${race.forecast || note ? `<div class="st-sec"><h4>Course</h4>${race.forecast ? forecastBlock(race.forecast) : ''}${note}</div>` : ''}${plan}</div>
+        <div>${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
         <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
-}
-
-// The forecast before the gun: the ground, and the honest odds of a change
-/** @param {import('../sim/types.js').Forecast} fc */
-function forecastBlock(fc) {
-  const [, ...rest] = forecastLines(fc);
-  return `<div class="forecast">${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
 }
 
 /** @param {Record<string, number>} a */
@@ -219,40 +222,41 @@ const best = (a) => {
 };
 /** @type {Partial<Record<string, string>>} */
 const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', kick: 'sits in' };
-/** @param {Runner} r */
-const rivalRow = (r) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td>${best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}</td></tr>`;
-
-/** a career rival, with your record against them @param {Runner} r @param {NonNullable<Race['watch']>[number]} x */
-const watchRow = (r, x) => `<tr><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td><span class="tag red">${x.w + x.l ? `${x.w}–${x.l}` : 'Rival'}</span> ${esc(x.style)}${x.last ? `<small>${esc(x.last)}</small>` : ''}${x.said ? `<small class="said">${esc(x.said)}</small>` : ''}</td></tr>`;
-
-/** Your one rival for this race (js/game/raceRival.js) @param {Race} race @param {Runner} r */
-export function rivalBrief(race, r) {
-  const x = race.watch?.find((w) => w.id === r.ath.id);
-  return `<div class="st-sec brief"><h4>Your rival</h4><table class="startlist"><tbody>${x ? watchRow(r, x) : rivalRow(r)}</tbody></table></div>`;
+/** a runner to look for, always on one line; a rival in red, with your record against them if there is one @param {Race} race @param {Runner} r @param {boolean} [riv] your rival for this race */
+function lookRow(race, r, riv = false) {
+  const x = race.watch?.find((w) => w.id === r.ath.id), rec = x && x.w + x.l ? `<b>${x.w}–${x.l}</b> ` : '';
+  const what = `${x ? x.style.split(',')[0].toLowerCase() : best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}`;
+  return `<tr${riv || x ? ` class="riv" title="${esc(['Your rival', x?.last].filter(Boolean).join('. '))}"` : ''}><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td class="wh">${rec}${esc(what)}</td></tr>`;
 }
+/** Who to look for, your rivals first, and what one of them has said under it @param {Race} race @param {Runner[]} rivals @param {Runner[]} rest */
+function lookFor(race, rivals, rest) {
+  const said = rivals.flatMap((r) => { const x = race.watch?.find((w) => w.id === r.ath.id); return x?.said ? [`<p class="said"><b>${esc(shortName(r.ath))}</b> ${esc(x.said)}</p>`] : []; });
+  return rivals.length + rest.length ? `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map((r) => lookRow(race, r, true)).join('')}${rest.map((r) => lookRow(race, r)).join('')}</tbody></table>${said.join('')}</div>` : '';
+}
+
+/** Your one rival for this race (js/game/raceRival.js), where nobody else is listed @param {Race} race @param {Runner} r */
+export const rivalBrief = (race, r) => lookFor(race, [r], []);
 
 // Career race preview: your rivals in the field with your record against each (race.watch,
 // from js/game/rivals.js), then the strongest of the rest
-/** @param {Race} race @param {Runner} P the player @param {Runner | null} [rival] shown above already */
+/** @param {Race} race @param {Runner} P the player @param {Runner | null} [rival] first in the list */
 export function watchBrief(race, P, rival) {
   const ids = new Map((race.watch ?? []).map((x) => [x.id, x]));
   const riv = race.runners.filter((/** @type {Runner} */ r) => ids.has(r.ath.id) && r !== rival);
   const rest = race.runners.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId && r !== P && r !== rival && !ids.has(r.ath.id))
     .sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));
-  /** @param {Runner} r */
-  const row = (r) => { const x = ids.get(r.ath.id); return x ? watchRow(r, x) : ''; };
-  return `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${riv.map(row).join('')}${rest.map(rivalRow).join('')}</tbody></table></div>`;
+  return lookFor(race, [...(rival ? [rival] : []), ...riv], rest);
 }
 
 // Race-day briefing: the goal, the wind, and who to watch
-/** @param {Race} race @param {Runner | null} [rival] shown above already */
+/** @param {Race} race @param {Runner | null} [rival] first in the list */
 export function briefing(race, rival) {
   const P = race.player, tr = race.track;
   if (!P) throw new Error('raceSheet: a briefing with no player');
   // the strongest on other teams; in a small online race all in one uniform, the strongest others
   const others = race.runners.filter((/** @type {Runner} */ r) => r !== P && r !== rival), away = others.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId);
   const rivals = (away.length ? away : others).sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, 3);
-  if (race.course.indoor) return briefHtml(race, indoorNote(race.course), rivals);
+  if (race.course.indoor) return briefHtml(race, indoorNote(race.course), rivals, rival);
   // where the wind is in your face, by section
   const head = /** @type {Float32Array} */ (tr.head);
   const secs = tr.sections.map((/** @type {{ name: string, start: number, end: number }} */ x) => {
@@ -266,13 +270,13 @@ export function briefing(race, rival) {
   into.sort((a, b) => b.h - a.h);
   const w = race.wind.speed, names = into.slice(0, 2).map((x) => esc(x.name.replace(/^The /, 'the ')));
   const windTxt = w < 1.5 ? 'Hardly any.' : `${w.toFixed(0)} m/s${names.length ? `, into your face on ${names.join(' and ')}` : ''}.`;
-  return briefHtml(race, windTxt, rivals);
+  return briefHtml(race, windTxt, rivals, rival);
 }
-/** @param {Race} race @param {string} cond @param {Runner[]} rivals */
-function briefHtml(race, cond, rivals) {
+/** @param {Race} race @param {string} cond @param {Runner[]} rivals @param {Runner | null} [rival] */
+function briefHtml(race, cond, rivals, rival) {
   return `${race.goal ? `<div class="st-sec brief"><h4>Goal</h4><div class="goal"><b>${race.goal === 1 ? 'Win' : `Top ${race.goal}`}</b><span>of ${race.runners.length}</span></div></div>` : ''}
     <div class="st-sec brief"><h4>${race.course.indoor ? 'Track' : 'Wind'}</h4><div>${cond}</div></div>
-    ${rivals.length ? `<div class="st-sec brief"><h4>Watch for</h4><table class="startlist"><tbody>${rivals.map(rivalRow).join('')}</tbody></table></div>` : ''}`;
+    ${lookFor(race, rival ? [rival] : [], rivals)}`;
 }
 
 // The course rating and the day before the gun: what this course and these conditions do
@@ -283,7 +287,7 @@ function courseNote(race) {
   try {
     const cr = courseRating(race.course, race.D), parts = courseParts(cr);
     const day = dayParts(conditions(race.course, race.D, raceDay(race)), raceDay(race));
-    return `<p class="muted" style="margin:6px 0 10px;font-size:15px"><b style="color:var(--ink)">${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}</p>`;
+    return `<b>${secText(cr.sec5k)} per 5 km</b> slower than a track${parts.length ? `, ${esc(parts.join(', '))}` : ''}.${day.length ? ` Today ${esc(day.join(', '))}.` : ''}`;
   } catch (e) { console.warn('course rating', e); return ''; }
 }
 
