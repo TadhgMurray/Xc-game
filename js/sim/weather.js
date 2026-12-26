@@ -145,6 +145,7 @@ export const CLIMATE = {
   highland: { rain: 0.32, snow: 0.01 },
   ungxc: { rain: 0.27, snow: 0 },
   deerfield: { rain: 0.28, snow: 0 },
+  silvercreek: { rain: 0.35, snow: 0.05 },
   rvxc: { rain: 0.28, snow: 0 },
   trentham: { rain: 0.4 },
 };
@@ -271,6 +272,7 @@ export const SEASON = {
   highland: [12.4, 10],
   ungxc: [10.1, 10.8],
   deerfield: [12.6, 9.1],
+  silvercreek: [12.7, 11.5],
   rvxc: [12.45, 10.5],
   trentham: [-4.7, 6.7],
 };
