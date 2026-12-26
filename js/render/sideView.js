@@ -9,6 +9,7 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from
 import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
+import { misty, mistOn } from './mist.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, landEnd, sideTreeList, sideCrowd, sideFurniture,
@@ -57,6 +58,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (bits) yield;
   ground(sc, ctx, s0, s1);
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1, false);
+  if (misty(sc)) mistOn(sc, ctx, sc.horizonY + (sc.H - sc.insetBottom) * 0.06);
   if (bits) yield;
   backObjects(sc, ctx, s0, s1);
   if (bits) yield;

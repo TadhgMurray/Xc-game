@@ -859,6 +859,14 @@ export class GroundGL {
         col ? rgbOf(col) : WHITE, alpha, d, /** @type {any} */ (img));
   }
   /**
+   * Something see-through d from the lens, over what is behind it and never hiding what comes after (mist: a tent it
+   * lies halfway along was cut there). @param {() => void} put draws it, with quad
+   */
+  veil(put) {
+    const R = /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs), at = /** @type {WebGLTexture} */ (this.atlasTex), n = this.sn / (SPR * 4);
+    R.push([at, n, 0, true]); put(); R.push([at, this.sn / (SPR * 4), 0]);
+  }
+  /**
    * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
    * color. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), color @param {number} d
    * @param {number} alpha @param {number} dpr
@@ -1126,7 +1134,11 @@ export class GroundGL {
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc)), 0, this.sn);
     this.quadIndex(this.sn / (SPR * 4)); this.sendRows();
-    for (const [t, f, n] of /** @type {[WebGLTexture, number, number][]} */ (this.runs)) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
+    for (const [t, f, n, thin] of /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs)) {
+      if (thin) gl.depthMask(false);
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24);
+      if (thin) gl.depthMask(true);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)

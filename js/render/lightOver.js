@@ -1,7 +1,7 @@
 // A race's light (light.js) laid over its finished picture, before it goes on the page: morning's and evening's warm low sun,
-// the mist at daybreak, and at night the dark with the lamps' pools of light in it. A small picture of light, a few art
-// pixels to each of its own, in even steps like the rest, multiplied with what is there; the lamps' glow is added.
+// and at night the dark with the lamps' pools of light in it (the mist at daybreak: mist.js). A small picture of light, a few art
 // By day nothing is done.
+// pixels to each of its own, in even steps like the rest, multiplied with what is there; the lamps' glow is added.
 import { clamp, hexToRgb, lerp } from '../util.js';
 import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
 import { sunIn } from './skyEase.js';
@@ -20,7 +20,7 @@ const WARM = { morning: ['#fff2e2', '#ffe3bd', '#f4d9b8'].map(rgb), evening: ['#
 /** with the sun behind cloud */ const DULL = { morning: rgb('#eef0f4'), evening: rgb('#c9cbdc') };
 const DARK = { land: ['#1b2348', '#3a4472', '#5f6b98', '#7683b0'].map(rgb), track: ['#2a3154', '#5b6188', '#525e8c', '#6a77a6'].map(rgb) };
 /** lighter under trees, where the lamps' light is thrown back: the runners between two of them */ const WOODS = rgb('#97a1c8');
-const LAMP = [255, 238, 205], WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160], MIST = [255, 228, 196];
+const LAMP = [255, 238, 205], WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
 /** a pool's light from its middle out: this much at 0.45 of its reach, none at the end */ const KNEE = 0.45, AT_KNEE = 0.8;
 
 /** the small pictures, one of each for everything drawn here @type {Record<string, { cv: HTMLCanvasElement, c: Ctx, im: ImageData, key: string }>} */ const MAPS = {};
@@ -126,26 +126,14 @@ export function lightOver(sc, out, k, rows = Infinity) {
 /** @typedef {{ A: number, w: number, h: number, full: number, Hv: number, hz: number, px: number }} Size A: css pixels to one of the light's; w, h: how many of those,
  * full: down to the foot of the page; hz: the horizon; px: the picture's pixels to one */
 /** A low sun: gold where it reaches, cooler toward the feet; made again only as the horizon moves @param {Scene} sc @param {Ctx} out @param {Size} o */
-function low(sc, out, { A, w, h, full, Hv, hz, px }) {
-  const { hour, fog } = sc.light, k = /** @type {'morning' | 'evening'} */ (hour), ov = 0.7 * sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0);
+function low(sc, out, { A, w, h, full, hz, px }) {
+  const { hour } = sc.light, k = /** @type {'morning' | 'evening'} */ (hour), ov = 0.7 * sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0);
   const m = map('light', w, h), at = clamp(Math.round((hz / A) * 4) / 4 / full, 0.05, 0.95), key = `${k}|${at}|${Math.round(ov * 64)}`;
   if (m.key !== key) {
     const [a, b, c] = WARM[k].map((x) => mixed(x, DULL[k], ov));
     rows(h, full, [[0, a], [at, b], [1, c]], null); fill(m.im); steps(m.im); m.c.putImageData(m.im, 0, 0); m.key = key;
   }
   put(out, px, m.cv, 'multiply');
-  if (!(fog.low > 0.03)) return;
-  // the mist, at the foot of the far trees
-  const y0 = clamp(Math.floor((hz - Hv * 0.13) / A), 0, h - 1), y1 = clamp(Math.ceil((hz + Hv * 0.11) / A), y0 + 1, h), f = map('mist', w, h), D = f.im.data, was = `${y0}|${y1}|${hour}`;
-  if (f.key !== was) {
-    D.fill(0);
-    for (let y = y0; y < y1; y++) {
-      const t = (y + 0.5 - y0) / (y1 - y0), a = 127 * fog.low * (t < 0.55 ? t / 0.55 : (1 - t) / 0.45);
-      for (let x = 0, q = y * w * 4; x < w; x++, q += 4) { D[q] = MIST[0]; D[q + 1] = MIST[1]; D[q + 2] = MIST[2]; D[q + 3] = a; }
-    }
-    steps(f.im); f.c.putImageData(f.im, 0, 0); f.key = was;
-  }
-  put(out, px, f.cv, 'source-over', y0, y1 - y0);
 }
 
 /** how much of the way ahead is under trees @param {Scene} sc @param {number} s */
