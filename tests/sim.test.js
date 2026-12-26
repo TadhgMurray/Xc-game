@@ -264,6 +264,8 @@ await import('./paved.test.js');
 await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
+// and the rest of it made between the frames (ui/warmPump.js)
+await import('./warmPump.test.js');
 // a race run to its end in slices (ui/runOut.js)
 await import('./runOut.test.js');
 // and an online one, which the others hear of meanwhile (ui/multiNet.js)

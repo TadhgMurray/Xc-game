@@ -252,12 +252,14 @@ function makeMe(rng, st, L, tier) {
   return me;
 }
 
+/** a course picked before, or another if the game no longer has it (the page never opened) @param {string | undefined} id @param {string} or */
+const kept = (id, or) => (id && courseOf(id) ? id : or);
 /** @param {Partial<QuickState>} s @param {{ course?: string, track?: string }} preset @returns {QuickState} */
 export function quickState(s, preset) {
   let kind = preset.track ? 'track' : (s.kind ?? 'xc');
   if (preset.course) kind = 'xc';
   return {
-    kind, track: preset.track ?? s.track ?? 'hayward', ev: s.ev ?? {}, course: preset.course ?? s.course ?? 'vcp', div: s.div ?? 'hsB',
+    kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev ?? {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div ?? 'hsB',
     field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: s.level ?? 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
     name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
