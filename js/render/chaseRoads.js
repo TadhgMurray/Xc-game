@@ -604,7 +604,9 @@ export class Traffic {
     // out of the picture, and a car there needs no more than which stretch it is on (update)
     /** @type {{ n: number, C: Float64Array, B: Float64Array, far: number, at: number }[]} */ this.st = [];
     let ns = 0;
-    for (const ln of lanes) { const s = stretches(ln, this.cars.filter((c) => c.lane === ln)); this.st.push({ ...s, at: ns }); ns += s.n; }
+    /** @type {Map<Lane, typeof this.cars>} */ const on = new Map(lanes.map((ln) => [ln, []]));
+    for (const c of this.cars) on.get(c.lane)?.push(c);
+    for (const ln of lanes) { const s = stretches(ln, on.get(ln) ?? []); this.st.push({ ...s, at: ns }); ns += s.n; }
     /** whether the lens may see any of each stretch (all the lanes'): 2 once the ground in front is known not to hide it */ this.see = new Uint8Array(ns).fill(1);
     /** every stretch's box */ this.box = new Float64Array(ns * 6);
     for (const { B, at } of this.st) this.box.set(B, at * 6);

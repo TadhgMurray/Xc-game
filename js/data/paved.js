@@ -109,10 +109,12 @@ export const PAVED = {
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
   youthtowne: { more: () => import('./paved/youthtowne.js') },
+  yankton: { more: () => import('./paved/yankton.js') },
   natchitoches: { more: () => import('./paved/natchitoches.js') },
   parkhurst: { more: () => import('./paved/parkhurst.js') },
   cabell: { more: () => import('./paved/cabell.js') },
   hpa: { more: () => import('./paved/hpa.js'), oval: { at: [126.6, -461.7], u: [0.5628, -0.8266], str: 101.2, r: 31, w: 10.2, lanes: 8 } },
+  liu: { more: () => import('./paved/liu.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

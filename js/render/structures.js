@@ -58,7 +58,7 @@ export function* dayStructureSteps(v, land) {
 }
 
 /** what is open under its top: grass beyond it shows */
-const SEEN_THROUGH = new Set(['tent', 'light mast', 'tower', 'shade', 'scoreboard']);
+const SEEN_THROUGH = new Set(['barn floor', 'tent', 'light mast', 'tower', 'shade', 'scoreboard']);
 /** @typedef {{ p: [number, number][], x0: number, x1: number, y0: number, y1: number, top: number }} Tall the ground something solid covers, its bounds, and the height of its top */
 /** @param {[number, number][]} p @param {import('./solids.js').Structure} s @returns {Tall} */
 function tallOf(p, s) {
@@ -833,6 +833,14 @@ function courseBridge(S, v, f, land) {
 }
 
 const CARS = ['#c8ccd0', '#2b2f36', '#8a1c22', '#1f3f6e', '#e8e8e4', '#5a6068', '#2f5a3a'];
+/** the tents among a view's structures put up again in place of those there, their teams others (ChaseScenery.newTeams) @param {View} v @param {Land} land */
+export function newTents(v, land) {
+  const S = new Solids(), at = new Map((v.structs ?? []).map((s, i) => [s.name, i]));
+  for (const [i, t] of (v.scn?.dayThings() ?? []).entries()) if (t.kind === 'tent') dayThing(S, t, land, i);
+  const L = v.structs?.slice() ?? [];
+  for (const s of S.list) L[/** @type {number} */ (at.get(s.name))] = s;
+  v.structs = L;
+}
 /** a wheel: eight sides, its axle across @param {Solids} S @param {ReturnType<typeof placer>} P @param {number} u @param {number} w
  * @param {number} r @param {number} t */
 // eslint-disable-next-line max-params -- where it is

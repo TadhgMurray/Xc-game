@@ -123,6 +123,8 @@ const cellOf = (rgb) => {
   return ((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r;
 };
 
+/** the red of a cell far from every palette color, its green and blue 0: no color of a palette's (forget) */ const FAR_OFF = 1;
+
 export class GpuQuant {
   /** its context let go of now (a browser allows only so many) */
   dispose() { if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } }
@@ -215,7 +217,7 @@ export class GpuQuant {
     const q = this.q, L = this.lut, b0 = (this.bAt ??= 0);
     for (let b = b0; b < b0 + 2; b++) for (let g = 0; g < 64; g++) for (let r = 0; r < 64; r++) {
       const v = q.nearest(r * 4 + 2, g * 4 + 2, b * 4 + 2), i = (((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r) * 4;
-      if (v === -2) { L[i + 3] = 0; continue; }
+      if (v === -2) { L[i] = FAR_OFF; L[i + 3] = 0; continue; } // (marked, for forget: what the pass makes of it is its alpha's alone)
       L[i] = (v >>> 16) & 255; L[i + 1] = (v >>> 8) & 255; L[i + 2] = v & 255; L[i + 3] = 255;
     }
     this.bAt = b0 + 2;
@@ -228,6 +230,13 @@ export class GpuQuant {
     }
     this.built = true; this.dirty = true; this.lutUp = false; // (all of it goes up)
     return true;
+  }
+  /** the sprites' colors no longer kept (Quantizer.forget): the table as it was built */
+  forget() {
+    const L = this.lut;
+    if (!this.built) return;
+    for (let i = 0; i < L.length; i += 4) L[i + 3] = L[i] === FAR_OFF && !L[i + 1] && !L[i + 2] ? 0 : 255;
+    this.nCells = 0; this.dirty = true; this.lutUp = false; // (all of it goes up)
   }
   /** the table on the GPU as it is here: all of it once, then the cells changed. The art pass's program, buffer and
    * canvas are bound after it, as render has them. */
