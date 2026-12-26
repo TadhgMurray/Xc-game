@@ -291,7 +291,7 @@ test('coach: job offers between seasons, moving up to college, staying, and the 
   runPart(L);
   M.beginOffseason(L);
   if (L.phase === 'jobs' && !L.jobs.fired) {
-    assert.ok(M.stayPut(L));
+    assert.ok(M.stayPut(L)); assert.equal(L.schoolTold, L.season, 'told with the offers, so not again on the next page');
     assert.equal(L.team.id, 'cMICH');
   }
   assert.ok(L.phase === 'recruit' || L.jobs.fired);

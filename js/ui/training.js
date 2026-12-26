@@ -197,7 +197,7 @@ export function decisionCard(c, wk) {
   const ev = W.weekDecision(c, wk);
   if (!ev?.id) return '';
   const D = DECISIONS[ev.id], ch = W.decisionChoice(ev);
-  return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk, ev.who))}</p>
+  return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk.asked ?? wk, ev.who))}</p>
     <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
 /** The warm-up picked, for the row it's behind @param {Career} c */
@@ -334,8 +334,8 @@ export function reportLines(c, rep) {
   /** @type {Line[]} */
   const L = [];
   for (const r of rep.workouts ?? []) {
-    L.push({ t: `${r.day}, ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '', w: 0 });
-    if (r.shape) L.push({ t: W.shapeLine(r, c.ath, ev), k: (r.trend ?? 0) > 0 ? 'good' : '', w: 0 });
+    const up = r.shape && (r.trend ?? 0) > 0 ? 'good' : '';
+    L.push({ t: [`${r.day}, ${W.workoutLine(r)} ${r.feel}`, W.shapeLine(r, c.ath, ev)].filter(Boolean).join(' '), k: r.tone === 'bad' ? 'bad' : up, w: 0 });
   }
   if (rep.rival) L.push({ t: rep.rival, w: 0 });
   return L;

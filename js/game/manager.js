@@ -2,7 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
-import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop } from '../util.js';
+import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop, list } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -12,7 +12,7 @@ import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule, meetMonth } from './schedule.js';
 import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentId, divOf as progDiv, DIVISIONS, adjusted,
   climateOf } from './programs.js';
-import { schoolSeason, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
+import { schoolSeason, diaryLine, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
 import { hsRegion, migrateHsSchool } from './regions.js';
 import { ensureTrainingState, freshness, offseasonGrowth, MILES, isObj } from './training.js';
 import { divFor } from './career.js';
@@ -82,7 +82,7 @@ import { shape5k } from './workouts.js';
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
- *   school?: SchoolAdj, schoolNews?: string[] }} Dynasty
+ *   school?: SchoolAdj, schoolNews?: string[], schoolTold?: number }} Dynasty
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
  *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
@@ -893,7 +893,7 @@ function xcQualify(d, race, meet, teams, mine) {
   if (atLarge) return [{ t: `At-large bid for the ${nx.meet.name}.`, k: 'good' }];
   const who = solo.map((id) => byId(d, id)).filter((a) => !!a).map(fullName);
   const team = `The team didn't qualify for the ${nx.meet.name}`;
-  if (who.length) return [{ t: `${team}, but ${who.join(' and ')} ${who.length > 1 ? 'go' : 'goes'} as ${who.length > 1 ? 'individuals' : 'an individual'}.`, k: 'good' }];
+  if (who.length) return [{ t: `${team}, but ${list(who)} ${who.length > 1 ? 'go' : 'goes'} as ${who.length > 1 ? 'individuals' : 'an individual'}.`, k: 'good' }];
   return [{ t: `${team}. That's the end of the season.`, k: 'bad' }];
 }
 
@@ -915,7 +915,7 @@ export function beginOffseason(d) {
   const was = d.prestige;
   d.prestige = prestigeAfter(d, rev.met, rev.rank);
   d.schoolNews = schoolAfter(d, was, rev.met);
-  for (const t of d.schoolNews) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
+  for (const t of d.schoolNews.map(diaryLine).filter(Boolean)) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
   TM.closePart(d); // the honors of the part just finished
   const grads = d.roster.filter((a) => a.yr >= 4);
   d.roster = d.roster.filter((a) => a.yr < 4);
@@ -1284,8 +1284,8 @@ export function jobMarket(d, rev, rng) {
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
-  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${stop(d.team.name)}`);
-  d.jobs = null; d.phase = 'recruit';
+  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${list(d.jobs.offers.map((o) => o.name))} to stay at ${stop(d.team.name)}`);
+  d.jobs = null; d.phase = 'recruit'; d.schoolTold = d.season; // (the offers had it above them)
   saveDynasty(d);
   return true;
 }

@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, fmtTime, ordinal, gapS } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -255,6 +255,10 @@ const REAL_ROWS = [
   ['grahamcreek', 'colW', 5000, 997.9, 'Molly Jones (Coastal Carolina)', 'Winning time, 2023 Sun Belt Championships'],
   ['osage', 'colM', 8000, 1445.4, 'Alex Nolan (Southern Indiana)', 'Winning time, 2026 Ohio Valley Conference Championships'],
   ['osage', 'colW', 6000, 1236.8, 'Shelby Lamb', 'Winning time, 2026 Ohio Valley Conference Championships'],
+  ['bluesky', 'colM', 8000, 1495.3, 'Duncan Robinson (Iona)', 'Winning time, 2026 Metro Conference Championships'],
+  ['bluesky', 'colW', 6000, 1285.2, 'Hannah Snayd (Fairfield)', 'Winning time, 2026 Metro Conference Championships'],
+  ['youthtowne', 'colM', 8000, 1424.7, 'Izaiah Steury (IU Indy)', 'Winning time, 2026 Horizon League Championships'],
+  ['youthtowne', 'colW', 6000, 1219.98, 'Julia Dill (Robert Morris)', 'Winning time, 2026 Horizon League Championships'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
@@ -590,8 +594,8 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     return;
   }
   if (W.time < prev.t - 0.005) {
-    const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev, W)} mark.` });
+    const by = gapS(prev.t - W.time);
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
     out.record = true;
   }
   const P = yours(race);
@@ -638,7 +642,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
 /** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
 function lifeBest(o, pk) {
   const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
-  return Object.entries(o.rows).filter(([k]) => any(k) === any(pk)).map(([, r]) => /** @type {PB} */ (r)).sort((a, b) => a.t - b.t)[0];
+  return Object.entries(o.rows).reduce((/** @type {PBOwner['rows'][string]} */ best, [k, r]) => (r && any(k) === any(pk) && (!best || r.t < best.t) ? r : best), undefined);
 }
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
@@ -661,7 +665,7 @@ function personalBest(x, P) {
   }
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = best ? `by ${(best.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
   } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);

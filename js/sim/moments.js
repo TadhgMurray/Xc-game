@@ -436,7 +436,7 @@ function moveLines(race, r, T) {
   if (!T.moves.length) return [];
   const went = T.moves.filter((x) => x.went), let_ = T.moves.filter((x) => !x.went);
   /** @type {{ t: string, k: string }[]} */
-  const out = [{ t: `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.`, k: '' }];
+  const out = [{ t: went.length ? `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.` : `You let ${many(let_.length, 'move')} go.`, k: '' }];
   const rt = r.time ?? 0;
   const lost = let_.map((x) => ({ x, o: byId(race, x.id) })).find(({ o }) => o?.time != null && o.time < rt);
   if (lost?.o) out.push({ t: `You let ${shortName(lost.o.ath)} go at ${at(race, lost.x.s)} and finished ${gapText(rt - (lost.o.time ?? 0))} behind.`, k: 'bad' });
@@ -472,6 +472,9 @@ function hillLines(race, T) {
   });
 }
 
+/** Was anyone within 3 s ahead at a split? (Alone at the back or the front, there was nobody to tuck in behind.) @param {Race} race @param {Runner} r */
+const hadCompany = (race, r) => r.splits.some((t, i) => race.runners.some((q) => q !== r && t - q.splits[i] > 0 && t - q.splits[i] < 3));
+
 /**
  * Where the player's race was won and lost, for the results page: the places, the draft, the
  * boxes and falls, blowing up, the kick, the moves and the teammates brought along.
@@ -483,7 +486,7 @@ export function breakdown(race, r) {
   /** @type {({ t: string, k: string } | null)[]} */
   const out = [placesLine(race, r)];
   if (T.draft >= 1) out.push({ t: `Drafting saved you about ${Math.round(T.draft)} s.`, k: 'good' });
-  else if (!race.course.track && r.s > 3000) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '' });
+  else if (!race.course.track && r.s > 3000 && hadCompany(race, r)) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '' });
   if (T.box >= 1) out.push({ t: `You lost about ${Math.round(T.box)} s boxed in. Steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty. ${r.bonks > 1 ? 'Each time' : 'It'} cost you 2% for the rest of the race.`, k: 'bad' });

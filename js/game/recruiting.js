@@ -270,6 +270,7 @@ export function recruitWeek(c, entry = null) {
 function watchCall(c, r) {
   const e = c.sched.at(c.wi + 1);
   if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
+  if (e.meet.needs && !c.qual[e.meet.needs]) return []; // (they said they'd watch you at a Nationals you'd missed)
   const p = programsFor(c.sex, null).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
     .sort(byPrestige(c)).at(0);
   if (!p) return [];
@@ -402,7 +403,7 @@ export function takeVisit(c, pid) {
   c.ath.morale = clamp(c.ath.morale + 0.03, 0, 1);
   visitOffer(c, p, m, rng, rep);
   r.visits[pid] = rep;
-  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `A ${CULTURE[p.culture].label.toLowerCase()} team.`,
+  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `${/^[AEIOU]/.test(CULTURE[p.culture].label) ? 'An' : 'A'} ${CULTURE[p.culture].label.toLowerCase()} team.`,
     `You'd be #${rep.spot} of ${rep.of}.`];
   const now = scholLabel(lookup(r.offers, pid)?.schol).toLowerCase();
   if (rep.upgraded) lines.push(`They improved the offer to ${now}.`);

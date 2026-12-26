@@ -17,7 +17,7 @@ import {
   DIVISIONS,
 } from './programs.js';
 import { hsRegion } from './regions.js';
-import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK } from './schools.js';
+import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
@@ -28,6 +28,7 @@ import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
+import { squadFor } from './careerMeet.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 
@@ -80,7 +81,7 @@ export * from './careerMeet.js';
  * @property {{site:string, level:number, s:number, wi:number}|null} flare a site waiting on a decision
  * @property {BodyEvent[]} hist
  * @property {Injury|null} inj
- * @property {{site:string|null, type:string, early:number, s:number, part:Part, wi:number, at?:number}|null} [back] (at: the career's week it was)
+ * @property {{site:string|null, type:string, early:number, said?:number, s:number, part:Part, wi:number, at?:number}|null} [back] (at: the career's week it was)
  * @property {Part|null} [part]
  * @property {string} [ankleSide]
  * @property {number} [spent]
@@ -613,8 +614,13 @@ export function thisWeek(c, plan = c.plan) {
     raceWeek: !!meet && !meetSkipped(c, meet), through: !!plan.through && !meet?.meet.champ,
   });
   if (plan !== c.plan) return wk;
-  W.weekDecision(c, wk);
+  W.weekDecision(c, wk, () => racingNext(c));
   return W.decidedWeek(c, wk);
+}
+/** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
+function racingNext(c) {
+  const e = [c.sched[c.wi], c.sched[c.wi + 1]].find((x) => x?.type === 'meet' && !meetSkipped(c, x));
+  return e?.type === 'meet' ? squadFor(c, e.meet, { injured: false }).athletes.map((a) => a.id) : [];
 }
 // Follow the coach's plan this week, if you've chosen to (`plan.auto`).
 /** @param {Career} c */
@@ -793,7 +799,7 @@ export function schoolYear(c) {
     season: { team: nats?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best: mine,
       aa: mine && mine <= ALL_AMERICAN[div] ? 1 : 0, rank: pollRank(c) } });
   if (out.dp || out.df) c.team = { ...programTeam(/** @type {Program} */ (program(c)), c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
-  for (const t of out.lines) note(c, t, out.dp < 0 ? 'bad' : 'good');
+  for (const t of out.lines.map(diaryLine).filter(Boolean)) note(c, t, out.dp < 0 ? 'bad' : 'good');
   return out.lines;
 }
 /** The division's championship, by name. @param {Career} c */
