@@ -197,7 +197,12 @@ function squaresOf(v) {
 }
 /** whether a point is on a venue's other ground, or within m of it (a meter at the most)
  * @param {View} v @param {number} x @param {number} y @param {number} [m] */
-export const onGround = (v, x, y, m = 0) => squaresOf(v).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some((q) => inFour(q, x, y, m)) ?? false;
+export function onGround(v, x, y, m = 0) {
+  // (looked through with no function made for it: asked for each tuft that comes into view)
+  const L = squaresOf(v).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)));
+  if (L) for (let i = 0; i < L.length; i++) if (inFour(L[i], x, y, m)) return true;
+  return false;
+}
 /** the pieces of the mapped roads (x0, y0, x1, y1, half as wide, its shoulders too) by the same squares @type {WeakMap<any[][], Map<number, number[][]>>} */
 const ROADS = new WeakMap();
 /** the squares a piece of road is on: a square's length of it at a time (a long one's box would be most of the map) @param {number[]} piece @returns {Set<number>} */
