@@ -638,7 +638,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
 /** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
 function lifeBest(o, pk) {
   const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
-  return Object.entries(o.rows).filter(([k]) => any(k) === any(pk)).map(([, r]) => r).sort((a, b) => a.t - b.t)[0];
+  return Object.entries(o.rows).filter(([k]) => any(k) === any(pk)).map(([, r]) => /** @type {PB} */ (r)).sort((a, b) => a.t - b.t)[0];
 }
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
