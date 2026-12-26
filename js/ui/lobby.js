@@ -585,9 +585,12 @@ function startHost(app, S) {
   const race = Object.assign(buildMpRace(setupOf(info), /** @type {Player[]} */ (info.players)), { online: true });
   Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
   const leave = () => { closeSession(S); multiEntry(app); };
-  runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }, continueLabel: 'Back to the lobby', onQuit: leave });
+  pageOn(S, 'yield', () => { stopListing(S); });
+  runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
 }
 
+/** back to the lobby, open again if this is the host's game (by now) @param {App} app @param {Session} S */
+function raced(app, S) { const L = S.live(); if (L instanceof HostSession) L.reopen(); goLobby(app, S); }
 /** the lobby's race begun on while everyone gets ready, once and again where it's changed
  * @param {AnySession} S @param {Setup} s @param {Player[]} pl */
 function begin(S, s, pl) {
@@ -683,7 +686,8 @@ function startGuest(app, S, L) {
   const race = Object.assign(buildMpRace(L.setup, L.pl), { online: true });
   if (!sameCheck(race, L)) { closeSession(S); return multiEntry(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
   const leave = () => { closeSession(S); multiEntry(app); };
-  runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave, onLobby: () => goLobby(app, S) }), onDone: () => goLobby(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
+  pageOn(S, 'host', (H) => { void syncListing(H); });
+  runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave, onLobby: () => goLobby(app, S) }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
 }
 /** @param {App} app @param {GuestSession} S @param {Lobby} L */
 function watchRace(app, S, L) {
