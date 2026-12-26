@@ -572,7 +572,7 @@ function placeLines(race, P) {
   if (P?.time) lines.push(`${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`);
   for (const F of race.runners) {
     if (!F.ath.tm || F === P || !F.time || !P?.time) continue;
-    const gap = Math.abs(F.time - P.time).toFixed(1);
+    const gap = (Math.abs(Math.round(F.time * 10) - Math.round(P.time * 10)) / 10).toFixed(1); // (as the times beside it are written)
     const who = fullName(F.ath);
     lines.push(P.place < F.place ? `Ahead of ${who} by ${gap} s.` : `${who} was ${gap} s ahead.`);
   }
