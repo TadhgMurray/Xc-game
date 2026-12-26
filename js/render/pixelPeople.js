@@ -284,7 +284,7 @@ export class PixelPeople {
     // if it is ever asked for)
     const seen = got?.canvas && got.cols;
     /** @type {PixelImage | null} */ let im = null;
-    const cvOf = () => (im ??= new PixelImage(wc, hc, pp, cut));
+    const cvOf = () => { if (!im) { im = new PixelImage(wc, hc, pp, cut); im.solid = true; } return im; };
     if (seen) this.keep(seen); else this.keepPx(cvOf());
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
