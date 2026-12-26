@@ -20,8 +20,8 @@ const { opt, serve, patch, q, sums, find } = require('./pagekit.cjs');
     const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if ((m.type() === 'error' && !/ERR_|404/.test(m.text())) || /^build /.test(m.text())) errs.push(m.text()); });
     await pg.route(/googleapis|gstatic/, (x) => x.abort());
     await pg.addInitScript(patch, [1, true]);
-    await pg.addInitScript(([v, f]) => {
-      for (const [k, x] of Object.entries({ viewPick: v, view: v, quick: { kind: 'xc', course: 'none', ...f } })) localStorage.setItem(`harrier.${k}`, JSON.stringify(x));
+    await pg.addInitScript(([v, f, o]) => {
+      for (const [k, x] of Object.entries({ viewPick: v, view: v, quick: { kind: 'xc', course: o, ...f } })) localStorage.setItem(`harrier.${k}`, JSON.stringify(x));
       const L = (globalThis.__L = { task: [], fr: [], gun: 0 });
       new PerformanceObserver((l) => { for (const e of l.getEntries()) L.task.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
       const W = globalThis.Worker, J = (L.jobs = []);
@@ -32,7 +32,7 @@ const { opt, serve, patch, q, sums, find } = require('./pagekit.cjs');
       const raf = globalThis.requestAnimationFrame.bind(globalThis); let cd = false;
       globalThis.requestAnimationFrame = (f) => raf((t) => { const t0 = performance.now(); f(t); L.fr.push([t0, performance.now() - t0]); });
       const look = () => { const c = !!document.querySelector('.countdown'); if (cd && !c && !L.gun) L.gun = performance.now(); cd = c; raf(look); }; raf(look);
-    }, [view, +opt('field', 84) === 200 ? { div: 'colM', field: 'champ' } : { div: 'hsB', field: 'inv' }]);
+    }, [view, +opt('field', 84) === 200 ? { div: 'colM', field: 'champ' } : { div: 'hsB', field: 'inv' }, course === 'holmdel' ? 'vcp' : 'holmdel'] /* (another course picked last, so none of this one is there yet) */);
     S.log.length = 0;
     await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(1200);
     const n0 = S.log.length;
