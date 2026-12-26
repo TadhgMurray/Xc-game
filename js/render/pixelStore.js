@@ -19,7 +19,7 @@ const BLOCKS = new WeakMap();
 /** @param {ArrayBufferLike} buf @returns {Uint8Array | undefined} */
 export const bytesOf = (buf) => BLOCKS.get(buf)?.bytes;
 /** pixels nobody has any more, back to the store they are from (views at two fine grids have one each, and a runner may keep a sprite of
- * either): once each. False if they are in none @param {Uint32Array} a */
+ * either): once each. False if they are in none @param {Uint32Array | Int16Array} a */
 export function giveBack(a) {
   const b = BLOCKS.get(a.buffer);
   b?.of.give(a, b);
@@ -36,6 +36,7 @@ export class PixelStore {
     /** by size, the blocks with a place free @type {Block[][]} */ this.open = [];
     /** how many blocks have places in them */ this.blocks = 0;
     /** the empty ones, small and big @type {Uint32Array[][]} */ this.spare = [[], []];
+    /** the buffer of the block place() last found one in @type {ArrayBufferLike} */ this.buf = NO_PX.buffer;
     /** how many numbers all its blocks have, and how many are lent, for tools */ this.held = 0; this.lent = 0;
   }
   /** room for n pixels, whatever was there last still in it @param {number} n @returns {Uint32Array} */
@@ -43,10 +44,15 @@ export class PixelStore {
     if (!n) return NO_PX;
     const cls = classOf(n), size = sizeOf(cls);
     if (size > BIG / 2) return new Uint32Array(n);
+    const at = this.place(cls, size);
+    return new Uint32Array(this.buf, at * 4, n);
+  }
+  /** a free place of a size, in the block whose buffer is buf @param {number} cls @param {number} size @returns {number} where in it */
+  place(cls, size) {
     const L = (this.open[cls] ??= []), b = L.length ? L[L.length - 1] : this.more(cls, size), at = /** @type {number} */ (b.free.pop());
     if (!b.free.length) L.pop();
-    this.lent += size;
-    return new Uint32Array(b.all.buffer, at * 4, n);
+    this.lent += size; this.buf = b.all.buffer;
+    return at;
   }
   /** another block of places of a size @param {number} cls @param {number} size @returns {Block} */
   more(cls, size) {
@@ -60,7 +66,15 @@ export class PixelStore {
   }
   /** a's pixels, in a place here @param {Uint32Array} a @returns {Uint32Array} */
   copy(a) { const p = this.take(a.length); p.set(a); return p; }
-  /** a place in one of its blocks free again (giveBack) @param {Uint32Array} a @param {Block} b */
+  /** as many smaller numbers (a sprite's outline), in a place of the same kind @param {Int16Array} a @returns {Int16Array} */
+  copy16(a) {
+    const n = a.length, cls = classOf((n + 1) >> 1), size = sizeOf(cls);
+    if (!n || size > BIG / 2) return a.slice();
+    const at = this.place(cls, size), q = new Int16Array(this.buf, at * 4, n);
+    q.set(a);
+    return q;
+  }
+  /** a place in one of its blocks free again (giveBack) @param {Uint32Array | Int16Array} a @param {Block} b */
   give(a, b) {
     const L = this.open[b.cls];
     if (!b.free.length) L.push(b);
