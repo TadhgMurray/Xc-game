@@ -209,7 +209,7 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
 /** @param {import('../sim/types.js').Forecast} fc */
 function forecastBlock(fc) {
   const [, ...rest] = forecastLines(fc);
-  return `<div class="forecast">${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+  return rest.length ? `<div class="forecast">${rest.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : '';
 }
 
 /** @param {Record<string, number>} a */

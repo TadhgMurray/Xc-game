@@ -1938,7 +1938,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'bowdoin', exact: true, name: 'Bowdoin Park', place: 'Wappingers Falls, New York', country: 'USA', region: 'Northeast',
-    blurb: 'River meadows on the Hudson, a small hill by the playground, then the long rise and the big wooded climb, 200 feet above the start. What goes up comes back down to a finish on the bottom field.',
+    blurb: 'River meadows on the Hudson, a small hill by the playground, then the long rise and the big wooded climb, 200 feet above the start, and back down to a finish on the bottom field.',
     meets: 'Nike Cross Regionals Northeast · New York State Federation championships · Bowdoin Park Classic',
     // the 5K on Dutchess County's official course map (October 2014), an aerial photo with the route, every quarter mile and 5-foot contours, registered on the NAIP photo
     // (4966 m traced, stretched 0.7% to 5 km). The first 438 m join the finish back to the start and are run only in races longer than 5K
@@ -2843,7 +2843,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'cedarville', exact: true, name: 'Elvin R. King Course', place: 'Cedarville, Ohio', country: 'USA', region: 'Midwest',
-    blurb: 'A course built for nothing but cross country, on 150 acres of grass at the north end of Cedarville University. A start straight of six hundred meters, a long field side, a lap around the prairie and a zigzag across the middle to finish. Open, wide and nearly flat.',
+    blurb: 'Built for cross country, on 150 acres of grass at the north end of Cedarville University. A start straight of six hundred meters, a long field side, a lap around the prairie and a zigzag across the middle to finish. Open, wide and nearly flat.',
     meets: 'All-Ohio Intercollegiate Championships · Friendship Invitational',
     // the men's 8K from Cedarville University's own map of 2013 (the route on an aerial photo), registered on the NAIP photo to 1.4 m
     // and traced along the painted lines; where the map draws two passes side by side they run here on one line. It is 7999 m as traced,
@@ -3622,7 +3622,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'devens', exact: true, name: 'Fort Devens', place: 'Devens, Massachusetts', country: 'USA', region: 'Northeast',
-    blurb: 'Three loops of the wide open fields at the old army post, two of them almost flat. The last one swings out around the pine wood and over its steep little hill, and then there is only the grass in front of the crowd.',
+    blurb: 'Three loops of the wide open fields at the old army post, two of them almost flat. The last one swings out around the pine wood and over its steep little hill to the finish.',
     meets: 'Massachusetts state championships',
     // the 5K from the state association's meet program (the route on an aerial photo, a color for each loop), registered on the NAIP
     // photo to 1.7 m and traced along the painted lines; where the map draws the three loops side by side they run here on one line. It is
@@ -3888,7 +3888,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'bethpage', exact: true, name: 'Bethpage State Park', place: 'Farmingdale, New York', country: 'USA', region: 'Northeast',
-    blurb: 'Out across the polo field and up into the oak woods for three loops of sandy trail, always turning and always climbing or dropping. Then back down to the field, all the way around it, and in past the stands.',
+    blurb: 'Out across the polo field and up into the oak woods for three loops of sandy trail, with a lot of turns and hardly a flat stretch. Then back down to the field, all the way around it, and in past the stands.',
     meets: 'NCAA Northeast Regional, NCAA Division II East Regional',
     // the men's 10K from the map of the 2018 NCAA Division II championships' East Regional: arrows on Google's map, which lies on
     // OpenStreetMap's roads and trails to a few meters. The order and the turns are the map's, the line in the woods is the trail as mapped on
@@ -4191,7 +4191,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'ponaganset', exact: true, name: 'Ponaganset Covered Bridge Trail', place: 'Glocester, Rhode Island', country: 'USA', region: 'Northeast',
-    blurb: 'Twice through the covered bridge. Once around the school fields, then two miles of wide gravel trail in the hills behind, with a climb out of the low woods that never seems to finish and the line inside the track.',
+    blurb: 'Twice through the covered bridge. Once around the school fields, then two miles of wide gravel trail in the hills behind, with a long climb out of the low woods and the line inside the track.',
     meets: 'Rhode Island state championships, New England Championships',
     // the 5K from the school's own map of the course, drawn on a survey grid; it was measured at 5,000 m with a calibrated bicycle by a
     // USATF course measurer. The trail is as mapped on OpenStreetMap, which the map fits to 10 m on average; the three trips over the fields are
@@ -4315,7 +4315,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'oakville', exact: true, name: 'Oakville Indian Mounds', place: 'Danville, Alabama', country: 'USA', region: 'South',
-    blurb: 'Out along the grass and all the way around a long narrow lake, through a winding strip of woods on each bank. Flat, fast and noisy, with the whole state waiting along the last lane.',
+    blurb: 'Out along the grass and all the way around a long narrow lake, through a winding strip of woods on each bank. Flat and fast, with the crowd along the last lane.',
     meets: 'Alabama state championships, Jesse Owens Classic, Chickasaw Trails Invitational',
     // the 5K from the park's own map (the route on an aerial photo with its mile marks), registered on the NAIP photo to 1.8 m and traced
     // along the drawn line: 4,842 m (the map's own scale bar is out: it was printed at another size). With its turns eased it is 4738 m,
@@ -4761,7 +4761,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'masterson', exact: true, name: 'Masterson Station Park', place: 'Lexington, Kentucky', country: 'USA', region: 'South',
-    blurb: 'Open bluegrass, all of it. Four loops of the soccer fields at the bottom and two of the hill at the top, all through one crossing, so everyone sees everyone. The long climb comes twice.',
+    blurb: 'Open bluegrass. Four loops of the soccer fields at the bottom and two of the hill at the top, all through one crossing, so everyone sees everyone. The long climb comes twice.',
     meets: 'Bluegrass Invitational',
     // the men's 8K from the University of Kentucky's own map for the 2017 Bluegrass Invitational, which gives the loops, their order and every
     // kilometer mark; laid on the NAIP photo to 1.7 m and traced along the drawn line. With its turns eased it is 7872 m, stretched 1.6% to 8 km, and the
@@ -5404,7 +5404,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'bourbon', exact: true, name: 'Bourbon County Park', place: 'Paris, Kentucky', country: 'USA', region: 'South',
-    blurb: 'Rolling pasture between old fence rows, the home of the state meet for three years. It never quite straightens: down through the gaps in the hedges, all the way around each field, and a long bend home.',
+    blurb: 'Rolling pasture between old fence rows, the home of the state meet for three years. Down through the gaps in the hedges, all the way around each field, and a long bend home.',
     meets: 'Kentucky state championships (2020 to 2022), Colonel Charge',
     // the 2021 state meet's course: its order and shape are from the county's 2021 map, a photo of a drawing, and its place on the ground is the course as
     // OpenStreetMap has it wherever the two run together (within 10 m half the way, 44 m at most). The last field and the finish are the map's alone. With its
@@ -5945,7 +5945,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'rvxc', exact: true, name: 'Rancocas Valley Sports Complex', place: 'Eastampton, New Jersey', country: 'USA', region: 'Northeast',
-    blurb: 'Flat and fast around the edges of the playing fields, with more square corners than you can count. A lap of the east fields first, then twice around the ball diamonds, and a last hook to the line.',
+    blurb: 'Flat and fast around the edges of the playing fields, with a lot of square corners. A lap of the east fields first, then twice around the ball diamonds, and a last hook to the line.',
     meets: 'Ray Hoagland RVXC Invitational, Burlington County Open (2020, 2021)',
     // the 5K from the meet's own map, a measured line on the same air photo the USGS has, laid on it to 0.2 m. Its three mile markers fall 5, 7 and 9 m from
     // where they should with the loops in this order. As drawn it is 4,969 m; with its square corners eased it is 4757 m, stretched 5.1% to 5 km.
@@ -6055,7 +6055,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'silvercreek', exact: true, name: 'Silver Creek Metro Park', place: 'Norton, Ohio', country: 'USA', region: 'Midwest',
-    blurb: 'A course cut to order out of old farmland, wide and mown the whole way. A big lap one way, a twist through the middle, then you turn and run the big lap the other way, over and over, until the hook to the line.',
+    blurb: 'Cut out of old farmland, wide and mown the whole way. A big lap, a twist through the middle, then the big lap the other way, and so on until the hook to the line.',
     meets: 'NCAA Great Lakes Regional (2024), Akron Suburban League championships, Panther Invitational',
     // the men's 10K of the 2024 NCAA Great Lakes Regional from its course map, which gives the loops, their order and directions, laid on the NAIP photo to 1 m;
     // the line itself follows the mown course in the photo. With its turns eased it is 9801 m, stretched 2.0% to 10 km. The map's marks for 1K to 5K fall within
@@ -6592,7 +6592,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'oatlands', exact: true, name: 'Oatlands', place: 'Leesburg, Virginia', country: 'USA', region: 'Southeast',
-    blurb: 'Hay fields and woods around an old Virginia estate house. A long run down from the start, rolling grass in between, and two creek crossings in the trees. The hills keep coming to the last field.',
+    blurb: 'Hay fields and woods around an old Virginia estate house. A long run down from the start, rolling grass in between, and two creek crossings in the trees. Hills all the way to the last field.',
     meets: 'Oatlands Invitational',
     // the Oatlands Invitational 5K, from the course map (the route with its mile marks on an aerial photo), registered on the NAIP photo.
     // In the open the route follows the race track worn in the grass on that photo, up to about 15 m from the drawn line; in the
@@ -6778,7 +6778,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'laeken', exact: true, name: 'Laeken', place: 'Brussels, Belgium', country: 'BEL', region: 'Europe',
-    blurb: 'The park between the Atomium and the royal palace, home of the 2023 European championships. A short lap of tight turns on wet lawns, dropping to the meadow and climbing back to the trees, again and again.',
+    blurb: 'The park between the Atomium and the royal palace, home of the 2023 European championships. A short lap of tight turns on wet lawns, dropping to the meadow and climbing back to the trees.',
     meets: 'European Cross Country Championships 2023',
     // the 1500 m lap of the 2023 European championships. The official map is a stylized drawing, not to scale, so the route is traced on the
     // race lines worn in the grass on Belgium's national orthophoto, in the order the map gives them, good to about 10 m. The west turn is not
@@ -7081,7 +7081,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'yankton', exact: true, name: 'Yankton Trail Park', place: 'Sioux Falls, South Dakota', country: 'USA', region: 'Midwest',
-    blurb: 'Soccer fields on the bank of the Big Sioux River, joined into one fast two kilometer lap. Long straights, wide turns, a dip into the far corner and back. Flat, open to the wind, and no place to hide.',
+    blurb: 'Soccer fields on the bank of the Big Sioux River, joined into one fast two kilometer lap. Long straights, wide turns, a dip into the far corner and back. Flat and open to the wind.',
     meets: 'NCAA Division II Central Regional · Augustana Twilight',
     // the 10K of the 2026 NCAA Division II Central Regional, from the participant manual's course map (the route on an aerial photo),
     // registered on the NAIP photo of 2025 to 0.6 m and traced along the painted line (five laps, 9863 m traced, stretched 1.4% to
@@ -7257,7 +7257,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'forestakers', exact: true, name: 'Forest Akers East', place: 'East Lansing, Michigan', country: 'USA', region: 'Midwest',
-    blurb: 'Michigan State\'s home, on the east golf course. Down the long opening fairway, up and back along the far holes, around the swale and through the trees beside the creek. Gentle rolls and hardly a straight that lasts.',
+    blurb: 'Michigan State\'s home, on the east golf course. Down the long opening fairway, up and back along the far holes, around the swale and through the trees beside the creek. Gentle rolls and short straights.',
     meets: 'Big Ten Championships 2025 · Spartan Invitational · NCAA Division III Great Lakes Regional 2026',
     // the 8K of the 2026 NCAA Division III Great Lakes Regional, from the participant manual's course map (the route on an aerial photo),
     // registered on the NAIP photo to 0.7 m and traced along the painted line (7811 m traced, stretched 2.4% to 8 km). The map's eleven
@@ -7531,7 +7531,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'stlawrence', exact: true, name: 'St. Lawrence', place: 'Canton, New York', country: 'USA', region: 'Northeast',
-    blurb: 'St. Lawrence University\'s Hoffmann course in the North Country. Playing fields first, then down into the woods and a long flat trail beside the Grasse River, and a hard climb back up to the ballpark. Twice.',
+    blurb: 'St. Lawrence University\'s Hoffmann course in the North Country. Playing fields first, then down into the woods and a long flat trail beside the Grasse River, and a hard climb back up to the ballpark. Two laps.',
     meets: 'NCAA Division III Mideast Regional 2025',
     // the 8K of the 2025 NCAA Division III Mideast Regional, from the participant manual's course map (the route on an aerial photo),
     // registered on the NAIP photo to 1 m and traced along the painted line (7887 m traced, stretched 1.4% to 8 km). The map's four mile
@@ -7793,7 +7793,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'riverside', exact: true, name: 'Riverside City Course', place: 'Riverside, California', country: 'USA', region: 'West',
-    blurb: 'An old golf course gone to dry grass and dirt trails. Out along the levee, down the east side and back beside Columbia Avenue, then around the small loop and out again. Flat, dusty and quick, with no shade to speak of.',
+    blurb: 'An old golf course gone to dry grass and dirt trails. Out along the levee, down the east side and back beside Columbia Avenue, then around the small loop and out again. Flat, dusty and quick, with no shade.',
     meets: 'NCAA Division III West Regional 2023 · Riverside City College Invitational',
     // the 8K of the 2023 NCAA Division III West Regional, from the participant manual's course map (the route on an aerial photo),
     // registered on the NAIP photo to 0.8 m and traced along the painted lines (8000 m traced, no stretch). The map's four mile
@@ -8212,7 +8212,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'lubbock', exact: true, name: 'LCU Cross Country Course', place: 'Lubbock, Texas', country: 'USA', region: 'Southwest',
-    blurb: 'A closed golf course on the high plains, watered only where the runners go. A long green fairway to start, out to the finger, around the outside and back under the clubhouse, three times over. A thousand meters up, with nothing to stop the wind.',
+    blurb: 'A closed golf course on the high plains, watered only where the runners go. A long green fairway to start, out to the finger, around the outside and back under the clubhouse, three times over. A thousand meters up, and windy.',
     meets: 'NCAA Division II South Central Regional 2026',
     // the 10K of the 2026 NCAA Division II South Central Regional: the order of the route from the participant manual's course map
     // (a drawing), its line from the watered grass that shows on the NAIP photo (10181 m traced, 1.8% long, so shortened to 10 km).
@@ -8494,7 +8494,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'slcrac', exact: true, name: 'Regional Athletic Complex', place: 'Salt Lake City, Utah', country: 'USA', region: 'West',
-    blurb: 'Soccer fields beside the Jordan River, 1,285 meters up. Down the west side, along the path behind the houses, up the river fence, around the pond and home past the parking lot. Four laps, every one of them flat, and the air is thin.',
+    blurb: 'Soccer fields beside the Jordan River, 1,285 meters up. Down the west side, along the path behind the houses, up the river fence, around the pond and home past the parking lot. Four flat laps in thin air.',
     meets: 'NCAA Division I Mountain Regional 2025',
     // the 10K of the 2025 NCAA Division I Mountain Regional, from the participant manual's course map (the route on an aerial
     // photo), registered on the NAIP photo to 0.8 m and traced along the painted line: four laps with the pond, the men's way (9958
@@ -8669,7 +8669,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'rutledge', exact: true, name: 'Tom Rutledge Course', place: 'Joplin, Missouri', country: 'USA', region: 'Midwest',
-    blurb: 'Missouri Southern\'s own course, cut for running and nothing else. A long straight beside Newman Road, a tunnel between two rows of trees, the big east field, then the winding half: the diagonal, the thicket, Ballpark Hill and the woods. Twice around for ten kilometers.',
+    blurb: 'Missouri Southern\'s own course, cut for running. A long straight beside Newman Road, a tunnel between two rows of trees, the big east field, then the winding half: the diagonal, the thicket, Ballpark Hill and the woods. Twice around for ten kilometers.',
     meets: 'NCAA Division II Championships 2023 · Missouri Southern Stampede',
     // the 10K of the 2023 NCAA Division II Championships: the order of the route from the participant manual's course map (the route
     // on an aerial photo), its line from the worn trails, which show on the NAIP photo (9607 m traced, 3.9% short, so stretched to
@@ -8844,7 +8844,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'dreampark', exact: true, name: 'DREAM Park', place: 'Logan Township, New Jersey', country: 'USA', region: 'Northeast',
-    blurb: 'Flat meadows walled in by reeds, with Raccoon Creek on the far side. Out over the ditch, around the big meadow, through the gap to the west one and back, down to the south lot and all the way around again. Nothing to climb, and plenty of corners.',
+    blurb: 'Flat meadows walled in by reeds, with Raccoon Creek on the far side. Out over the ditch, around the big meadow, through the gap to the west one and back, down to the south lot and all the way around again. A lot of corners.',
     meets: 'NCAA Division III Metro Regional 2023',
     // the 8K of the 2023 NCAA Division III Metro Regional: the order of the route from the participant manual's course map (straight
     // lines drawn on an aerial photo), its line from the mown trails, which show on the NAIP photo. The south lot, bare sand on the
@@ -10287,7 +10287,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'walkingstick', exact: true, name: 'Walking Stick', place: 'Pueblo, Colorado', country: 'USA', region: 'West',
-    blurb: 'Watered fairways in the high desert, 1,480 meters up. Beside the pond, out to a far green and back, around the wide fairway and up along the cart path, five times over. Rolling, fast underfoot, and short of air.',
+    blurb: 'Watered fairways in the high desert, 1,480 meters up. Beside the pond, out to a far green and back, around the wide fairway and up along the cart path, five times over. Rolling and fast underfoot.',
     meets: 'NCAA Division II South Central Regional 2025',
     // the 10K of the 2025 NCAA Division II South Central Regional, five laps of the long loop, from the championship course map (the
     // route on an aerial photo), registered on the NAIP photo to 0.5 m and traced along the painted line. It is 9834 m as traced,
@@ -10469,7 +10469,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'shelby', exact: true, name: 'Shelby Farms Park', place: 'Memphis, Tennessee', country: 'USA', region: 'Southeast',
-    blurb: 'Mown trails through a big meadow in the middle of Memphis. A short lap to sort things out, then two long ones: down the long meadow, around the west end, through the winding trail, and back beside the railroad and the pines.',
+    blurb: 'Mown trails through a big meadow in the middle of Memphis. A short lap, then two long ones: down the long meadow, around the west end, through the winding trail, and back beside the railroad and the pines.',
     meets: 'Gulf South Conference Championships 2025 · TSSAA State Championships',
     // the 8K of the 2025 Gulf South Conference Championships: the order and line of the route from the host's course map (painted on
     // an aerial photo, registered on the NAIP photo to 0.7 m), moved up to 15 m onto the mown trails that show on the photo. It is
@@ -10769,7 +10769,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'arcade', exact: true, name: 'Arcade Creek', place: 'Sacramento, California', country: 'USA', region: 'West',
-    blurb: 'A golf course on the old Haggin ranch, wide fairways between rows of oaks. Up along the woods, over the top, down the long straight to a tight turn, then back through the trees. Three laps, firm and fast, with no big hill to break it up.',
+    blurb: 'A golf course on the old Haggin ranch, wide fairways between rows of oaks. Up along the woods, over the top, down the long straight to a tight turn, then back through the trees. Three laps, firm and fast, with no big hill.',
     meets: 'NCAA Division I West Regional 2025, 2026 · Capital Cross Challenge',
     // the 10K of the 2026 NCAA Division I West Regional, from the host's course map (the route on an aerial photo), registered on
     // the NAIP photo to 0.8 m and traced along the middle of the three painted laps. It is 9513 m as traced, stretched 5.1% to 10
@@ -11679,7 +11679,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'ames', exact: true, name: 'Iowa State', place: 'Ames, Iowa', country: 'USA', region: 'Midwest',
-    blurb: 'Built for running and nothing else. Long, wide straights over open grass, with the wind always from somewhere, then late in the race a dive into the woods and out to the top field. Very little shelter, and nowhere to hide.',
+    blurb: 'Built for running. Long, wide straights over open grass, then late in the race into the woods and out to the top field. Windy, with very little shelter.',
     meets: 'NCAA Division I Midwest Regional 2026 · Iowa State Classic',
     // the 10K of the 2026 NCAA Division I Midwest Regional: the order of the laps from the participant manual's course map (a drawn
     // aerial, registered on the NAIP photo to 0.8 m, but up to about 8 m off in places), its line from the mown lanes, which show on
@@ -11848,7 +11848,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'unm', exact: true, name: 'UNM North Golf Course', place: 'Albuquerque, New Mexico', country: 'USA', region: 'West',
-    blurb: 'Fairways and sandy tracks in the middle of the city, more than 1,500 meters up. Up the long west side, back and forth across the north end, down between the elms to the far green and around the pond. Three laps, firm, dry and short of air.',
+    blurb: 'Fairways and sandy tracks in the middle of the city, more than 1,500 meters up. Up the long west side, back and forth across the north end, down between the elms to the far green and around the pond. Three laps, firm and dry.',
     meets: 'NCAA Division I Mountain Regional 2026 · Lobo Invitational',
     // the 10K of the 2026 NCAA Division I Mountain Regional, three laps from the participant manual's course map (a runner's GPS
     // line on an aerial photo), registered on the NAIP photo to 0.8 m. The painted line is coarse and cuts through trees, so it is
@@ -12159,7 +12159,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'fredonia', exact: true, name: 'SUNY Fredonia', place: 'Fredonia, New York', country: 'USA', region: 'Northeast',
-    blurb: 'A loop around the edge of campus. Beside the ring road, behind the parking lot at the foot of the trees, around the big woodlot the college keeps wild, and out over the wide lower fields. Almost four laps, flat enough to race from the gun.',
+    blurb: 'A loop around the edge of campus. Beside the ring road, behind the parking lot at the foot of the trees, around the big woodlot the college keeps wild, and out over the wide lower fields. Almost four laps, all flat.',
     meets: 'NCAA Division III Niagara Regional 2026 · SUNYAC Championships',
     // the 8K of the 2026 NCAA Division III Niagara Regional, almost four laps from the participant manual's course map (the route on
     // an aerial photo), registered on the NAIP photo to 0.7 m and traced along the painted line, bent a few meters around trees
@@ -12703,7 +12703,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'ridges', exact: true, name: 'The Ridges', place: 'Wisconsin Rapids, Wisconsin', country: 'USA', region: 'Midwest',
-    blurb: 'The Wisconsin state meet, on a golf course cut through the pines. Flat and fast along the top, then off the ridge into the valley, back up, down again to the creek, and a long climb home. Everything is decided on the last hill.',
+    blurb: 'The Wisconsin state meet, on a golf course cut through the pines. Flat and fast along the top, then off the ridge into the valley, back up, down again to the creek, and a long climb home.',
     meets: 'Wisconsin State Championships',
     // the 5K of the Wisconsin state championships (WIAA), from the 2024 course map that Mid-State Technical College surveyed (the
     // route on an aerial photo), registered on the NAIP photo to 0.8 m and traced along the painted line, bent a few meters around
@@ -12799,7 +12799,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'oldsettlers', exact: true, name: 'Old Settlers Park', place: 'Round Rock, Texas', country: 'USA', region: 'South',
-    blurb: 'The Texas state meet, two days of races around the park lake. A straight run down the soccer fields, out and back beside the houses, along the foot of the dam, then a long wander through the oaks before the road takes you home. Nearly flat, quick and usually warm.',
+    blurb: 'The Texas state meet, two days of races around the park lake. A straight run down the soccer fields, out and back beside the houses, along the foot of the dam, then a long wander through the oaks and home on the road. Nearly flat, quick and usually warm.',
     meets: 'UIL Texas State Championships',
     // the 5K of the UIL state championships, from the league's course map for 2026 (the route on an aerial photo), registered on
     // the NAIP photo to 1.1 m and traced along the painted line, bent a few meters around trees that the laser scan shows. It is
@@ -12907,7 +12907,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'penrose', exact: true, name: 'Norris Penrose Event Center', place: 'Colorado Springs, Colorado', country: 'USA', region: 'West',
-    blurb: 'The Colorado state meet, 1,840 meters up at the foot of Pikes Peak. It starts beside the rodeo arena, crosses Bear Creek to the trails in the scrub oak, and comes back over the creek for Spike Hill and a finish inside the arena. Dusty, rolling, and short of air.',
+    blurb: 'The Colorado state meet, 1,840 meters up at the foot of Pikes Peak. It starts beside the rodeo arena, crosses Bear Creek to the trails in the scrub oak, and comes back over the creek for Spike Hill and a finish inside the arena. Dusty and rolling.',
     meets: 'CHSAA Colorado State Championships',
     // the 5K of the Colorado state championships (CHSAA), from the association's course map for 2026, a drawing on OpenStreetMap
     // with the mile marks and the name of each part. The route runs on dirt lots and trails that show on the NAIP photo, so it was
@@ -13019,7 +13019,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'sunwillows', exact: true, name: 'Sun Willows', place: 'Pasco, Washington', country: 'USA', region: 'Northwest',
-    blurb: 'The Washington state meet, on a golf course in the dry country by the Columbia. One big mile around the houses, then the same loop of the fairways twice, with the mile marks almost side by side. Low rolls, firm grass, and a finish in front of everyone.',
+    blurb: 'The Washington state meet, on a golf course in the dry country by the Columbia. One big mile around the houses, then the same loop of the fairways twice, with the mile marks almost side by side. Low rolls on firm grass.',
     meets: 'WIAA Washington State Championships',
     // the 5K of the Washington state championships (WIAA), from the association's course map for 2026 (the route on an aerial
     // photo), registered on the NAIP photo to 0.9 m and traced along the painted line, bent a few meters around trees that the
@@ -13368,7 +13368,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'albufeira', exact: true, name: 'Albufeira', place: 'Açoteias, Portugal', country: 'Portugal', region: 'Europe',
-    blurb: 'The Almond Blossom Cross Country, on a course by the sea that Portugal keeps for nothing else. Flat and fast past the stand, then around the stone theater and into the pines, where the lap climbs twice before it lets you back down.',
+    blurb: 'The Almond Blossom Cross Country, on a course by the sea kept for cross country. Flat and fast past the stand, then around the stone theater and into the pines, where the lap climbs twice.',
     meets: 'Cross das Amendoeiras, 2026 European Champion Clubs Cup',
     // the 1830 m lap of the 2026 European Champion Clubs Cup, held with the Almond Blossom Cross Country, from the plan in the
     // team manual: the line drawn on an aerial photo, registered on Portugal's own photo to 1.2 m. It is 1802 m as traced,
@@ -13426,7 +13426,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'cave', exact: true, name: 'Cave Creek Golf Course', place: 'Phoenix, Arizona', country: 'USA', region: 'Southwest',
-    blurb: 'The Arizona state meet, on a city golf course with a dry creek down the middle. Flat, hard and quick. It goes out along the back fences, over the creek bed and between the fairways, and by late morning the sun is the hardest part.',
+    blurb: 'The Arizona state meet, on a city golf course with a dry creek down the middle. Flat, hard and quick. It goes out along the back fences, over the creek bed and between the fairways, and it is hot by late morning.',
     meets: 'AIA Arizona State Championships',
     // the 5K of the Arizona state championships (AIA), from the association's course map, the route drawn on an aerial photo,
     // registered on the NAIP photo to 1.6 m. It is 4984 m as traced, stretched 0.3% to 5 km, and the map's seven kilometer and
@@ -13537,7 +13537,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'nrc', exact: true, name: 'North Rock Creek', place: 'Shawnee, Oklahoma', country: 'USA', region: 'South',
-    blurb: 'The 2025 Oklahoma state meet for the smaller schools, on lanes mown through a hay field behind the high school. Two laps that fold back and forth between the fences, wide enough to pass and open enough to see the leaders all day.',
+    blurb: 'The 2025 Oklahoma state meet for the smaller schools, on lanes mown through a hay field behind the high school. Two laps that fold back and forth between the fences, wide enough to pass, with the leaders in view.',
     meets: '2025 OSSAA Oklahoma State Championships (4A to A)',
     // the 5K of the 2025 Oklahoma state championships (OSSAA), two laps of the boys' loop with the short lane back after the
     // first, from the course map in the meet guide (the route on a drone photo), registered on the NAIP photo to a few meters. The
@@ -13646,7 +13646,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'hardwick', exact: true, name: 'Hardwick Park', place: 'Sedgefield, England', country: 'GBR', region: 'Europe',
-    blurb: 'The 2026 English National, on rough parkland below Hardwick Hall. A wide charge up from the gun, around the clumps of old trees, away along the road to the far field, and a long run home down the wood. Then all of it again, and again.',
+    blurb: 'The 2026 English National, on rough parkland below Hardwick Hall. A wide charge up from the gun, around the clumps of old trees, away along the road to the far field, and a long run home down the wood, every lap.',
     meets: 'English National Cross Country Championships',
     // the senior men's 12.4 km of the 2026 English National, three long laps, from the English Cross Country Association's course
     // map (the route on an aerial photo), registered on the Environment Agency's laser scan and OpenStreetMap's paths by nine
@@ -13840,7 +13840,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'stromlo', exact: true, name: 'Stromlo Forest Park', place: 'Canberra, Australia', country: 'AUS', region: 'Pacific',
-    blurb: 'Australia\'s own cross country track: a mown ribbon of couch grass named for Rob de Castella, winding through young eucalypts below Mount Stromlo. Over the hill loop, down around the creek loop, along the dam and back up the wide home straight. Smooth, fast and never straight for long.',
+    blurb: 'Australia\'s own cross country track: a mown ribbon of couch grass named for Rob de Castella, winding through young eucalypts below Mount Stromlo. Over the hill loop, down around the creek loop, along the dam and back up the wide home straight. Smooth and fast, with a lot of turns.',
     meets: 'Australian Championships, World Cross Country Trials',
     // the 2.5 km loop of the 2025 Australian trials for the World Cross Country Championships, from the course maps in Australian
     // Athletics' event guide, traced along the mown grass track itself on the ACT Government's aerial photo of December 2025 (7.5
@@ -14087,7 +14087,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'toro', exact: true, name: 'Toro Park', place: 'Salinas, California', country: 'USA', region: 'West',
-    blurb: 'A hard three miles in the Monterey County hills, up a narrow valley of oaks and back down the creek. Then the hill comes, two humps of bare dirt with the highway below, and you run the lawn a second time with your legs gone.',
+    blurb: 'A hard three miles in the Monterey County hills, up a narrow valley of oaks and back down the creek. Then the hill, two humps of bare dirt with the highway below, and the lawn a second time.',
     meets: 'CIF Central Coast Section Championships',
     // the 3 mile course of the Central Coast Section championships, from its Google Earth map: the route on a slanted view, with a
     // mark every quarter mile. The view was matched to the ground heights to find where each stretch lies, which put it within
@@ -14312,7 +14312,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'lisbon', exact: true, name: 'Bela Vista', place: 'Lisbon, Portugal', country: 'Portugal', region: 'Europe',
-    blurb: 'Where the 2019 European championships were run, on the open grass of a city park in Lisbon. It climbs from the bottom corner to the olive trees at the top, turns back on itself twice up there, and drops you to the start to do it again.',
+    blurb: 'Where the 2019 European championships were run, on the open grass of a city park in Lisbon. It climbs from the bottom corner to the olive trees at the top, turns back on itself twice up there, and drops back to the start.',
     meets: '2019 European Cross Country Championships',
     // the long lap of the 2019 European championships at Parque da Bela Vista, from the map in the championships\' manual, a line drawn on an
     // aerial photo, registered on Portugal's own photo to 0.9 m. The map's line comes to 1380 m, where the manual says 1500, and
@@ -14365,7 +14365,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'casper', exact: true, name: 'Paradise Valley', place: 'Casper, Wyoming', country: 'USA', region: 'Northwest',
-    blurb: 'A Wyoming state course on a golf course a mile up, by the North Platte. It is flat, but it never runs straight for long. You turn back on yourself nine times between the ponds and the back fences, and in late October the wind finds you on every one.',
+    blurb: 'A Wyoming state course on a golf course a mile up, by the North Platte. It is flat, but it never runs straight for long. You turn back on yourself nine times between the ponds and the back fences, and late October is windy.',
     meets: 'WHSAA 4A Wyoming State Championships (2020)',
     // the 5K of Wyoming's 2020 4A state championships, from the course map in the association's meet packet, a red line drawn on
     // an aerial photo, registered on the NAIP photo to 1.2 m. It is 4836 m as traced, stretched 3.4% to 5 km. The line stops at
@@ -14602,7 +14602,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'mciver', exact: true, name: 'Milo McIver', place: 'Estacada, Oregon', country: 'USA', region: 'Northwest',
-    blurb: 'A state park on a bend of the Clackamas River, and the home of small college racing in Oregon for years. You run the grass between the firs, out along the hill and back beside the river, and by November the ground is wet and the light is low.',
+    blurb: 'A state park on a bend of the Clackamas River, and the home of small college racing in Oregon for years. You run the grass between the firs, out along the hill and back beside the river, and by November it is wet.',
     meets: 'NCAA Division III West Regional (2024); Northwest Conference Championships',
     // the men's 8 km of the 2024 NCAA Division III West Regional, from the host's course map, drawn on an aerial photo and
     // registered on the NAIP photo to 1.1 m. It is 8011 m as traced, stretched 0.1%, and the map's 1, 2 and 5 km marks fall within
@@ -14759,7 +14759,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'eagle', exact: true, name: 'Eagle Island', place: 'Boise, Idaho', country: 'USA', region: 'Northwest',
-    blurb: 'Where the Northwest raced for its places at Nike Cross Nationals. You leave a hayfield and go twice around a lake shaped like an S, on dirt trails under the trees and then over the lawns by the beach. There is hardly a hill on it, so it is a race of turns.',
+    blurb: 'Where the Northwest raced for its places at Nike Cross Nationals. You leave a hayfield and go twice around a lake shaped like an S, on dirt trails under the trees and then over the lawns by the beach. Hardly a hill on it, but a lot of turns.',
     meets: 'Nike Cross Regionals Northwest; Bob Firman Invitational',
     // the 5K of the Nike Cross Northwest regional, from the event's course map, a red line drawn on an aerial photo. It is matched
     // to the NAIP photo by 20 features the two share, such as the paths, the water slide and the road, and a feature left out of
@@ -15068,7 +15068,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'challans', exact: true, name: 'Hippodrome de Challans', place: 'Challans, France', country: 'FRA', region: 'Europe',
-    blurb: 'A trotting track near the Atlantic coast of the Vendée. The course coils over the infield, crosses the red track, slips behind it under the trees and circles a pond, almost flat and never straight for long.',
+    blurb: 'A trotting track near the Atlantic coast of the Vendée. The course coils over the infield, crosses the red track, slips behind it under the trees and circles a pond. Almost flat, with a lot of turns.',
     meets: 'French Cross Country Championships 2025',
     // the 2025 French championships, from the official course map (the loops drawn on an aerial photo), registered on the IGN photo by
     // matching features (median 1.5 m). The loops in the order the men ran them: small, two middle, two large. As traced the race is 9561 m,
@@ -15867,7 +15867,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'oaklawn', exact: true, name: 'Oaklawn', place: 'Hot Springs, Arkansas', country: 'USA', region: 'South',
-    blurb: 'The infield of a horse racing track, where Arkansas runs its state meet every November before the horses come back. You go around inside the rail with the grandstand looking on, and the field that looks flat from the seats falls nine meters from its high end to its low one.',
+    blurb: 'The infield of a horse racing track, where Arkansas runs its state meet every November before the horses come back. You go around inside the rail, below the grandstand. It looks flat, but it falls nine meters from one end to the other.',
     meets: 'Arkansas state championships',
     // the high school 5K of the Arkansas state championships, from the meet's course map of 2023 and 2025, colored lines on an
     // aerial photo. The map is squeezed from side to side, so it was matched to the NAIP photo by 13 features the two share, 3 m
@@ -16103,7 +16103,7 @@ export const XC_COURSES_2 = [
   },
   {
     id: 'ashton', exact: true, name: 'Ashton Cross Country Course', place: 'Iowa City, Iowa', country: 'USA', region: 'Midwest',
-    blurb: 'The University of Iowa cut this course into a big rolling field for running and nothing else. You go around the edge twice under the woods, then turn and take half of it the other way, and people at the tents can see nearly every step.',
+    blurb: 'The University of Iowa cut this course into a big rolling field. You go around the edge twice under the woods, then turn and take half of it the other way, and people at the tents can see nearly every step.',
     meets: 'Hawkeye Invitational; Big Ten championships (2014)',
     // the men's 8 km, from the University of Iowa's own course map, lines and kilometer marks on a photo taken from a low plane.
     // The course is mown into the field and shows in the NAIP photo from end to end, so the line follows the mowing there and the
