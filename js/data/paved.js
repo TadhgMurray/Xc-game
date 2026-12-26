@@ -109,6 +109,7 @@ export const PAVED = {
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
   youthtowne: { more: () => import('./paved/youthtowne.js') },
+  vcp: { more: () => import('./paved/vcp.js') },
   liu: { more: () => import('./paved/liu.js') },
 };
 
