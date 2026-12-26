@@ -38,6 +38,7 @@ export const KNOWN = {
   wakemed: [[-29, -406, 'a dead end street'], [-10, -244, 'a dead end street'], [-17, -297, 'a dead end street'], [-5, -347, 'a dead end street'], [-16, -135, 'a dead end street']],
   wartburg: [[581, -178, 'a street end'], [379, -179, 'a street end'], [-12, -84, 'the drive ends at a garage']],
   saukie: [[381, 9, 'an alley end behind the houses'], [430, 4, 'an alley end behind the houses'], [530, 3, 'a driveway']],
+  trentham: [[252, -420, 'the lane ends at the clubhouse']],
   sunwillows: [[592, -337, 'a dead end between houses']],
   lubbock: [[534, -429, 'the track fades out']],
   bigspring: [[234, -388, 'a driveway']],
@@ -51,9 +52,6 @@ export const KNOWN = {
 
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
-  trentham: [[362, -531, "the bridge leads into the parking lot's lane"]],
-  detweiller: [[524, -549, 'the highway'], [519, -737, 'the highway'], [314, -14, 'the park road'], [288, -32, 'the park road']],
-  sunwillows: [[66, -475, 'the roundabout'], [62, -483, 'the roundabout'], [78, -478, 'the roundabout']],
   hershey: [[719, -240, 'the wide drive goes on'], [801, -129, 'the wide drive goes on'], [878, -11, 'a junction']],
   elgoibar: [[231, -19, 'the road goes on to the sports center']],
   ohiontr: [[394, -568, 'the drive goes on into the lots'], [377, -419, 'the drive goes on to a junction']],
