@@ -10,6 +10,6 @@ for(let m=1000;m<D;m+=1000)for(const s of[-1,1]){const [x,y]=cv.side(cv.at(m),s*
 for(const s of[-1,1]){const [x,y]=cv.side(cv.at(0),s*(cv.hw(-.5)+.7));if(inWater(W,x,y))arch++}
 const lm=placeLandmarks(c,cv).filter(l=>inWater(W,l.x,l.y)).map(l=>l.kind);
 const near=p=>{let b=1e9;for(let q=0;q<cv.lap;q+=5)b=Math.min(b,Math.hypot(cv.X[q]-p[1],cv.Y[q]-p[2]));return b};
-const bl=(OSM.blds??[]).map(b=>share(W,b.slice(1))).filter(s=>s[0]>.05).map(s=>`${(s[0]*100).toFixed(0)}% @${s[1].toFixed(0)},${s[2].toFixed(0)} ${s[3].toFixed(0)}x${s[4].toFixed(0)}m, ${near(s).toFixed(0)} m off`);
+const bl=(OSM.blds??[]).map(b=>share(W,b.slice(1,1+2*((b.length-1)>>1)))).filter(s=>s[0]>.05).map(s=>`${(s[0]*100).toFixed(0)}% @${s[1].toFixed(0)},${s[2].toFixed(0)} ${s[3].toFixed(0)}x${s[4].toFixed(0)}m, ${near(s).toFixed(0)} m off`);
 if(bar||km||arch||lm.length||bl.length)console.log(id,'barrier',bar,'km',km,'arch',arch,'landmarks',lm.join(),'| houses',bl.length,bl.slice(0,8).join(' ; '))}
 console.log(N,'courses with water checked');
