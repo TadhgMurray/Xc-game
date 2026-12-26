@@ -2,7 +2,7 @@
 // link, the team page, and setting your week. Race day is in teamLive.js; what the two share
 // (the backend, the team's room) in teamNet.js.
 
-import { esc, ordinal, fmtTime } from '../util.js';
+import { esc, ordinal, fmtTime, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
@@ -244,7 +244,7 @@ async function joinPage(app, code) {
         /** @type {Team} */
         const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true };
         TC.addTeam(T); await sync(T);
-        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${c.team.name}.`, k: 'good' }] }]);
+        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${stop(c.team.name)}`, k: 'good' }] }]);
       } catch (err) {
         if (joined && !TC.teamByCode(code)) TS.leaveTeam(code).catch(() => {}); // (no runner made: don't keep a place)
         /** @type {HTMLButtonElement} */ (b).disabled = false; $('#tc-err').textContent = errText(err);
@@ -415,7 +415,7 @@ async function teamClick(app, T, b, toSet) {
     const def = stateOf(T).def;
     ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
       try { await TS.putRow(T.code, TC.trimRow({ ...T.row, left: true })); if (T.uid !== T.owner) await TS.leaveTeam(T.code); } catch (err) { console.warn(err); }
-      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${def.name}.`);
+      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${stop(def.name)}`);
     });
   }
 }
