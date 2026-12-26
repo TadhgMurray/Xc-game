@@ -559,6 +559,17 @@ export function eventFit(ath, ev) {
   if (isSteeple(ev)) k += 0.25 * (hurdling(ath) - 50);
   return k;
 }
+/**
+ * The runners of a field best suited to an event, made specialists of it. Generated ones with no hurdling of their own yet get theirs
+ * here from their name: by their id, new at every making, a steeplechase had other runners on every machine, and nobody could join one online.
+ * @template {{ ath: Athlete }} E @param {E[]} entrants @param {number} ev @param {RNG} rng @param {number} need @param {string} tier @returns {E[]}
+ */
+export function pickSpecialists(entrants, ev, rng, need, tier) {
+  if (isSteeple(ev)) for (const { ath } of entrants) ath.hrd ??= hurdling({ a: ath.a, last: `${ath.first} ${ath.last}` });
+  const picked = entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
+  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  return picked;
+}
 /** @type {Record<string, number>} a steepler's hurdling, by level */
 const HRD = { hs: 48, college: 64, pro: 72 };
 /**
