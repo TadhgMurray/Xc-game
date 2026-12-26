@@ -181,6 +181,14 @@ export function dropRested(more) {
   resting = null;
   if (r) { clearInterval(r.timer); letGo(r.scene, more); }
 }
+/** the last race's, still here, if that is this one @param {Race} race */
+export const restedOf = (race) => (resting && resting.scene.race === race && !(resting.scene instanceof FarView && resting.scene.gone) ? resting.scene : null);
+/** the same, taken for its award ceremony and given back after it (restView) @param {Race} race */
+export function borrowRested(race) {
+  const s = restedOf(race);
+  if (s) { clearInterval(resting?.timer); resting = null; }
+  return s;
+}
 /** it, for a race over the same land; for another it is let go of @param {Race} race */
 function takeRested(race) {
   const r = resting;

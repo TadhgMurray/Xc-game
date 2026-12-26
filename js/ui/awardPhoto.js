@@ -6,7 +6,6 @@ import { esc } from '../util.js';
 /** @typedef {{ blob: Blob, line: string, t: number }} Photo line: what it says under it; t: when it was taken */
 const DB = 'harrier-awards', AT = 'photos';
 /** how many are kept, some 60 KB each: the oldest go */ const KEPT = 90;
-/** its widest, px */ const WIDE = 640;
 /** the parts of a season, as they come */ const PARTS = ['xc', 'indoor', 'outdoor'];
 
 /** @type {Promise<IDBDatabase | null> | null} */ let open = null;
@@ -26,12 +25,9 @@ export function photoKey(season, course) {
   return `${season}|${course.track ? track : 'xc'}`;
 }
 
-/** Keep part of a canvas. @param {string} key @param {HTMLCanvasElement} cv @param {[number, number]} y from and to, of its height @param {string} line */
-export async function keepPhoto(key, cv, [y0, y1], line) {
-  const k = Math.min(1, WIDE / cv.width), h = (y1 - y0) * cv.height, c = document.createElement('canvas');
-  c.width = Math.round(cv.width * k); c.height = Math.round(h * k);
-  c.getContext('2d')?.drawImage(cv, 0, y0 * cv.height, cv.width, h, 0, 0, c.width, c.height); // (now: the canvas is drawn over next)
-  const blob = await new Promise((/** @type {(b: Blob | null) => void} */ res) => { c.toBlob(res, 'image/webp', 0.9); }), d = await db();
+/** @param {string} key @param {Blob | null} blob @param {string} line */
+export async function keepPhoto(key, blob, line) {
+  const d = await db();
   if (!blob || !d) return;
   try {
     const s = d.transaction(AT, 'readwrite').objectStore(AT), n = s.count();

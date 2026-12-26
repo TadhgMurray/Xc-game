@@ -123,6 +123,14 @@ const WAITING = /** @type {Arms[]} */ (['clap', 'down', 'clap', 'back', 'clap'])
 /** on a team's picture: who stands where, from its left */
 const TEAM = [5, 3, 1, 0, 2, 4, 6];
 
+/** the widest a kept picture is, px */ const WIDE = 640;
+/** A ceremony as it is sent to the worker that has the race already: its runners by their numbers. @param {Ceremony} C */
+export const sent = (C) => { const L = (/** @type {Runner[]} */ R) => R.map((r) => [r.idx, bibOf(r)]); return { ...C, who: L(C.who), teams: C.teams.map((t) => ({ ...t, runners: L(t.runners) })) }; };
+/** and there @param {ReturnType<typeof sent>} C @param {any[]} R the race's runners @returns {Ceremony} */
+export const unsent = (C, R) => { const L = (/** @type {(number | null)[][]} */ I) => I.map(([i, bib]) => ({ ...R[i ?? 0], bib })); return { ...C, who: L(C.who), teams: C.teams.map((t) => ({ ...t, runners: L(t.runners) })) }; };
+/** a canvas as a file @param {HTMLCanvasElement | OffscreenCanvas} c @returns {Promise<Blob | null>} */
+export const blobOf = (c) => ('convertToBlob' in c ? c.convertToBlob({ type: 'image/webp', quality: 0.9 }) : new Promise((res) => { c.toBlob(res, 'image/webp', 0.9); }));
+
 export class Stage {
   /** @param {Scene} scene @param {Ceremony} C @param {string} name the banner's words @param {import('../game/ceremony.js').Yours} yours @param {string[] | null} [colors] the flags' colors */
   constructor(scene, C, name, yours, colors = null) {
@@ -352,6 +360,15 @@ export class Stage {
       if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, o)) drawSpectatorFront(ctx, p.x, p.y, p.k, who, sc.time, o);
     }
   }
+  /** The picture kept with the season, small: a call's, without what lies over it. The one on show is taken as it is. @param {number} i */
+  photo(i) {
+    const { sc, now, t } = this, { cv, H } = sc, { base, head } = this.room(this.C.calls[i].k === 'group');
+    if (i !== now) { while (!this.ahead(50, i)); this.show(i, true); sc.frame(0); this.now = now; this.t = t; this.from = null; }
+    const y0 = head / 2 / H, y1 = Math.min(1, base / H + 0.07), k = Math.min(1, WIDE / cv.width), h = (y1 - y0) * cv.height, c = document.createElement('canvas');
+    c.width = Math.round(cv.width * k); c.height = Math.round(h * k);
+    c.getContext('2d')?.drawImage(cv, 0, y0 * cv.height, cv.width, h, 0, 0, c.width, c.height); // (now: the canvas is drawn over next)
+    return c;
+  }
   /** Some of a call's figures, the next's unless told, made before it is shown. @param {number} ms no longer than this @param {number} [i] @returns {boolean} whether all of them are */
   ahead(ms, i = this.now + 1) {
     const { C } = this, ch = this.ch ?? this.sc.chase, t0 = performance.now(); if (!ch || !C.calls[i]) return true;
@@ -368,7 +385,7 @@ export class Stage {
   }
 }
 /** @param {Ceremony} C @param {import('../game/ceremony.js').Yours} y */
-function yourPlace(C, { me, team }) {
+export function yourPlace(C, { me, team }) {
   const i = C.who.findIndex((r) => r.ath.id === me);
   return (i < 0 && team ? C.who.findIndex((r) => r.teamId === team) : i) + 1;
 }

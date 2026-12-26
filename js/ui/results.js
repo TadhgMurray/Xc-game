@@ -457,12 +457,12 @@ export function showResults(app, race, o = {}) {
   if (o.chute) chuteClicks(o.chute);
   const { ran } = o;
   if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
-  if (tape && move) $('#res-replay').onclick = () => { void Promise.all([import('./replay.js'), awards && import('./ceremony.js')]).then(([m, c]) => { c?.dropCeremony(); $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };
+  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };
   if (awards) {
     const b = $('#res-awards'), pg = $('#scr-page'), warn = (/** @type {unknown} */ e) => console.warn('awards', e), here = () => b.isConnected && !$opt('.replay', pg);
     b.onclick = () => { void import('./ceremony.js').then((m) => { if (here()) { m.openCeremony(pg, race, awards, yoursIs); b.classList.remove('go'); } }).catch(warn); };
-    // (yours are called up: its view is made while the results are read, and the button lights up. Nobody of yours: when it's asked for)
-    if (isYours(awards, yoursIs)) setTimeout(() => { void import('./ceremony.js').then((m) => { if (here()) m.readyCeremony(pg, race, awards, yoursIs, () => { b.classList.add('go'); }); }).catch(warn); }, 500);
+    // (yours are called up: it is made ready by the worker that drew the race, if one did, and the button lights up. Else when it's asked for)
+    if (isYours(awards, yoursIs)) setTimeout(() => { void import('./ceremony.js').then((m) => { if (here()) m.readyCeremony(race, awards, yoursIs, () => { b.classList.add('go'); }); }).catch(warn); }, 500);
   }
   drawSplits($('#splits'), S.focus, S.W, unit(race)); // (when its row is opened: it has no size before)
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
