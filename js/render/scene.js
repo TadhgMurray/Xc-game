@@ -21,7 +21,7 @@ import { skyline } from './horizon.js';
 import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
-import { drawSide, H1, TAU } from './sideView.js';
+import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
 let ChaseViewCtor = null;
@@ -67,6 +67,10 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
 
 /** the behind view switched to in a race: at most so many frames of the side view first, and so many milliseconds of each making it ready */
 const TURN_FRAMES = 12, TURN_MS = 6;
+/** and first at most so many to make a view not yet made */
+const BUILD_FRAMES = 300;
+/** what drawing the side view changes of the scene */
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'liftE', 'dtLast', 'farTreeBase', 'topDepth'];
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -313,6 +317,8 @@ export class Scene {
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false; this._sq = undefined;
     /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
+    this.building = 0; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
+    /** @type {Ctx | undefined} */ this.unseenOn = undefined; /** @type {Generator<void, void> | undefined} */ this._su = undefined; /** @type {SteadyPeople | undefined} */ this.steadyOff = undefined;
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = treeKindsOf(theme);
@@ -652,23 +658,60 @@ export class Scene {
   }
 
   /**
-   * The other view asked for by a press: the behind view, with the race under way, is shown once its pictures are ready, a few
-   * frames on, the side view going on meanwhile. Anything else at once. @param {'side' | 'chase'} v
+   * The other view asked for by a press: shown once it is ready, a few frames on, the one on show going on meanwhile. (All its
+   * pictures in its first frame were a tenth of a second of a still page, and a behind view not yet made at all a third of one.)
+   * @param {'side' | 'chase'} v
    */
   turnTo(v) {
-    const wait = v === 'chase' && this.view === 'side' && (this.race?.t ?? 0) > 0 && !!this.chase?.ready && !this.opts.shared;
-    this.chase?.notComing?.();
-    this.turning = wait ? TURN_FRAMES : 0;
+    // (a side view shown before in this race has little new to make)
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
+    this.chase?.notComing?.(); this._su = undefined;
+    this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0;
     if (!wait) this.view = v;
   }
   /** the view on show, or on its way (turnTo) */
-  get viewNext() { return this.turning > 0 ? 'chase' : this.view; }
-  /** a frame nearer the behind view, if it is on its way */
+  get viewNext() { return (this.turning > 0) === (this.view === 'side') ? 'chase' : 'side'; }
+  /** a frame nearer the view that is on its way: made, if it isn't yet, then its pictures for where the race is now */
   turn() {
-    if (this.view === 'chase') { this.turning = 0; return; } // (set some other way)
-    const t0 = performance.now();
-    if (this.chase?.coming(t0, TURN_MS) || --this.turning <= 0) { this.turning = 0; this.view = 'chase'; this.chase?.notComing(); }
+    const v = this.viewNext, t0 = performance.now(), ch = this.chase;
+    if (--this.building > 0 && !(v === 'side' ? this.sideDone : ch?.glWarm)) {
+      if (v === 'side') this.sidePiece(); else this.ensureChase()?.warmUp();
+      return;
+    }
+    this.building = 0;
+    // (who stands on which art pixel, worked out apart: those on show stay where they are)
+    const st = this.steady; let ok = true;
+    this.steady = (this.steadyOff ??= new SteadyPeople());
+    try { ok = v === 'side' ? this.sideUnseen(t0, TURN_MS) : ch?.coming(t0, TURN_MS) ?? true; } finally { this.steady = st; }
+    if (ok || --this.turning <= 0) { this.turning = 0; this.view = v; ch?.notComing(); this._su = undefined; }
     this.pp?.fresher();
+  }
+  /** a piece more of the side view's layers, of those begun before if any were */
+  sidePiece() {
+    const q = this.pwQ?.length ? this.pwQ : (this._sq ??= this.sidePieces()), f = q[0];
+    if (!f) { this._sq = undefined; this.sideLayers(); } else if (f() !== false) q.shift();
+  }
+  /**
+   * The side view drawn on a canvas nobody sees, where the race is now, as much as fits a few milliseconds from t0: true once all of
+   * it is. What it changes of the scene is put back. @param {number} t0 @param {number} ms
+   */
+  sideUnseen(t0, ms) {
+    const o = /** @type {any} */ (this), was = SIDE_STATE.map((k) => o[k]);
+    let done;
+    this.unseen = true;
+    try {
+      const x = this.unseenOn ??= this.canvas(this.W, this.H)[1];
+      this.dtLast = 0;
+      const [s0, s1] = this.camera(1), Hv = this.H - this.insetBottom, f = this.follow ?? this.race.player ?? this.race.leader;
+      this.sub = [0, 0]; this.baseY = Hv * (this.course.track ? 0.9 : 0.84); this.horizonY = Hv * 0.37;
+      this.steady.hold(this.pixel ? { x: this.sx(f.s), y: this.ly(f.s, f.dep ?? 0) } : null, this.dpr);
+      if (this.pixel) x.imageSmoothingEnabled = false;
+      const g = (this._su ??= sideDrawn(this, x, s0, s1, 0, true));
+      do { this.pp?.fresher(); done = !!g.next().done; } while (!done && performance.now() - t0 < ms);
+    } catch (e) { console.warn(e); done = true; }
+    this.unseen = false;
+    SIDE_STATE.forEach((k, i) => { o[k] = was[i]; });
+    return done;
   }
 
   // ---------------------------------------------------------------- frame
@@ -704,6 +747,7 @@ export class Scene {
       return;
     }
     this.sideLayers();
+    this.sideShown = true; this.unseenOn = undefined;
     const [s0, s1] = this.camera(dt);
     this.steady.hold(null, 1);
     // the pixel style scrolls in whole art pixels, like a pixel-art game: the camera is drawn
