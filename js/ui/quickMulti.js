@@ -3,6 +3,7 @@
 // names and the runners' ratings all come from the seed, so the host only has to send the
 // settings and the player list, not the field.
 
+import { routeVersion } from '../sim/route.js';
 import { esc, RNG, clamp, hashStr } from '../util.js';
 import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -163,9 +164,9 @@ function teamNote(teams, sc, base, trk) {
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], cuts?: { keep: number }[] | null }} race
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '')) % 1e9;
+export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (race.course.route ? `|${routeVersion(race.course, race.D)}` : '')) % 1e9; // (a version without this course's real route runs another race)
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];

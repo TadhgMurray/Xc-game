@@ -48,3 +48,36 @@ test('a course in other weather runs the same route, and a race at another lengt
   assert.equal(routed(a, 8000), c);
   assert.equal(routed(a, 6000), routed(c, 6000));
 });
+
+test('a time from before a race had its real route is kept, and not set against those on it', async () => {
+  const mem = new Map();
+  globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, String(v)), removeItem: (k) => void mem.delete(k) };
+  const { recordRace, topList, oldList, hasOld, loadBook, meetRecords } = await import('../js/game/records.js');
+  const { Race } = await import('../js/sim/race.js'), { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG, store } = await import('../js/util.js');
+  const race = (id, D) => {
+    const f = makeField(new RNG(2), { divKey: 'hsB', nTeams: 2, level: 60 }), r = new Race({ course: courseById(id), divKey: 'hsB', distance: D, entrants: f.entrants, teams: f.teams, scoring: scoringFor('hs'), seed: 1, meetName: 'Test' });
+    while (!r.done) r.step(0.5);
+    return r;
+  };
+  const was = { t: 600, n: 'Old Hand', tm: '', d: '2026-01-01', m: 'quick', mt: 'Test', y: '', pl: 1, me: 1, r: 900 };
+  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'lehigh|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
+  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('lehigh', 5000));
+  const a = recordRace(race('griak', 5000), { mode: 'quick', career: null });
+  assert.ok(a.record && /first one in the book/.test(a.lines[0].t), a.lines[0].t);
+  assert.ok(topList('griak', 'hsB', 5000).every((e) => e.n !== was.n) && topList('griak', 'hsB', 5000).length);
+  assert.deepEqual(oldList('griak', 'hsB', 5000), [was]);
+  assert.deepEqual(meetRecords('griak', 'hsB', 5000).map((m) => !!m.old), [true, false]);
+  const b = recordRace(race('lehigh', 5000), { mode: 'quick', career: null });
+  assert.ok(!b.record && topList('lehigh', 'hsB', 5000)[0].n === was.n);
+  delete globalThis.localStorage;
+});
+
+test('a route has a version: its own per race, none for the end of the lap, the same asked of the race itself', async () => {
+  const { routeVersion, routed } = await import('../js/sim/route.js'), z = courseById('zimmer');
+  const v = [6000, 8000, 10000].map((D) => routeVersion(z, D));
+  assert.ok(v.every((x) => /^[0-9a-z]{4,8}$/.test(x)) || v[0] === '', String(v));
+  assert.equal(new Set(v).size, 3);
+  assert.equal(routeVersion(routed(z, 10000), 10000), v[2]);
+  assert.equal(routeVersion(courseById('vcp'), 6000), '');
+  assert.equal(routeVersion(courseById('griak'), 8000), '');
+});

@@ -319,7 +319,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   }
   fallLines(c, P, out.lines);
   if (c.raceWhy === 'unattached') entry.unattached = true;
-  const prKey = `${meet.course}:${race.D}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
+  const prKey = `${meet.course}:${race.D}${race.course.route ? ':r' : ''}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
   if (!prev || time < prev.time) {
     c.prs[prKey] = { time, s: c.season, meet: meet.name };
     if (prev) { out.lines.push(`Course PR at ${courseById(meet.course)?.name}, ${fmtTime(time)}.`); out.pr = true; }
