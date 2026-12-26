@@ -15,7 +15,7 @@ import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
-import { pickSpecialists } from '../sim/trackEvents.js';
+import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
 import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
@@ -534,6 +534,7 @@ export function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include ?? [];
   const f = fieldOf(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes), event: ev });
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
+  liftFront(picked, tier, (opts.level ?? BASE_LEVEL[tier]) - BASE_LEVEL[tier]);
   /** @type {Record<string, Team>} */
   const teams = {};
   const entrants = [];
