@@ -20,10 +20,10 @@ balboa 5000 6nxa3z 8 14 0 0 -10 3
 balboa 6000 6nxa3z 13 19 0 0 -10 3
 balboa 8000 6nxa3z 6 13 0 0 -10 3
 balboa 10000 6nxa3z 8 15 0 0 -10 3
-glendoveer 5000 1w1h3sa 31 9 24 1 -10 6
-glendoveer 6000 1w1h3sa 29 9 24 1 -11 6
-glendoveer 8000 1w1h3sa 33 13 24 1 -11 6
-glendoveer 10000 1w1h3sa 30 9 24 1 -10 6
+glendoveer 5000 14t1o9xlap2 28 7 24 1 -9 5
+glendoveer 6000 14t1o9xh9dfyr 30 9 24 1 -9 5
+glendoveer 8000 14t1o9xi1auci 29 7 24 1 -9 5
+glendoveer 10000 14t1o9x15oure6 33 12 24 0 -9 5
 lavern 5000 1vyqrep1a7wv5e 18 4 13 0 -5 5
 lavern 6000 1vyqrep7y70y3 17 4 13 0 -5 5
 lavern 10000 1vyqrep8e1huj 17 4 13 0 -6 5
@@ -206,8 +206,8 @@ pennstate 4023 1dmx85l 50 13 10 0 -5 32
 pennstate 6000 1dmx85l 47 10 10 0 -5 32
 pennstate 8369 1dmx85l 41 3 10 0 -5 32
 thetford 5020 18x83nn 84 24 21 0 -4 43
-principia 5000 1495qct 37 6 15 0 -8 24
-principia 6000 1495qct 38 8 15 0 -9 24
+principia 5000 1495qct17ojrvl 35 5 15 0 -9 24
+principia 6000 1495qct6bfzhl 36 5 15 0 -9 23
 principia 8000 1495qct 36 6 15 0 -9 24
 devens 5000 h5b9tz 40 6 15 0 -5 23
 stjames 4023 1mk70zh 54 6 18 0 -5 35
@@ -236,8 +236,8 @@ ungxc 5000 1wumpst 65 4 19 0 -3 45
 ungxc 8000 1wumpst 66 4 19 0 -3 45
 deerfield 5000 1hgqof 78 8 21 0 -6 54
 rvxc 5000 19wifer 42 2 15 0 -8 32
-silvercreek 5000 taqpx3 57 7 18 0 0 32
-silvercreek 6000 taqpx3 57 7 18 0 0 32
+silvercreek 5000 taqpx31e1sqxu 47 3 18 0 -6 33
+silvercreek 6000 taqpx31falbi4 50 2 18 0 -3 32
 silvercreek 10000 taqpx3 52 4 18 0 -2 32
 trentham 4000 hvyip1 80 1 27 1 -9 60
 trentham 6000 hvyip1 80 1 27 1 -9 60
