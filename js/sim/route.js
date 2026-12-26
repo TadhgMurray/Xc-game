@@ -55,7 +55,7 @@ export const isRouted = (course, D) => !realRace(course, D) || !!COPY.get(course
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
-const LAP_AGAIN = { panorama: 2, tomsawyer: 2, glendoveer: 2, parliament: 2, cedarville: 2 };
+const LAP_AGAIN = { panorama: 2, tomsawyer: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2 };
 
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
  * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */

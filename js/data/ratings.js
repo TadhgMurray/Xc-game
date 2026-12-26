@@ -13,10 +13,10 @@ franklin 5000 ihwot4 34 7 22 0 -3 8
 franklin 6000 ihwot4 31 6 21 0 -5 8
 franklin 8000 ihwot4 34 7 22 0 -5 10
 franklin 10000 ihwot4 33 7 22 0 -4 8
-holmdel 5000 1kkcxs4 39 17 16 0 -3 8
-holmdel 6000 1kkcxs4 51 29 17 0 -4 9
-holmdel 8000 1kkcxs4 40 17 17 0 -3 9
-holmdel 10000 1kkcxs4 38 17 16 0 -4 8
+holmdel 5000 184lnz11tt5nhy 35 15 15 0 -3 8
+holmdel 6000 184lnz11ekt7h8 34 16 15 0 -4 7
+holmdel 8000 184lnz11n7rk3b 32 14 15 0 -4 7
+holmdel 10000 184lnz1hxcnwy 34 15 15 0 -3 8
 balboa 5000 6nxa3z 8 14 0 0 -10 3
 balboa 6000 6nxa3z 13 19 0 0 -10 3
 balboa 8000 6nxa3z 6 13 0 0 -10 3
