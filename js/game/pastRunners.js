@@ -38,7 +38,7 @@ export function sayLast(c) { if (!canSay(c)) return false; c.last = c.season; re
 export function unsay(c) { if (!canUnsay(c)) return false; delete c.last; return true; }
 
 /** @param {string[]} l */
-const list = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+export const list = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 /** The old teammates who come to watch: the ones the save still knows. @param {Career} c */
 export function whoCame(c) {
   const hs = c.from?.mate ? [`${c.from.mate.first} ${c.from.mate.last}`] : [];
