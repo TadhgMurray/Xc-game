@@ -171,6 +171,7 @@ async function onAccount(app, b, p, back) {
     } else busy(true);
     const r = await syncProfile(p.id);
     const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';
+    if (!q('#pf-acct')) return app.toast(r.ok ? done : r.why); // (left before the answer came: stay where they are now)
     profilePage(app, { back, note: r.ok ? done : r.why });
   } catch (e) {
     busy(false);
