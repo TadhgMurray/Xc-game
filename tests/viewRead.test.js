@@ -154,6 +154,12 @@ test('a replay opened over the results lets the next race\'s worker go, and clos
     assert.equal(await till(0), 0); await pg.waitForTimeout(1500); assert.equal(up(), 0);
     await pg.evaluate(() => { /** @type {any} */ (globalThis).again(); });
     assert.equal(await till(1), 1);
+    // the same meet to be run with a friend after all: made on the page, which draws it, and by no worker of the view's
+    await pg.evaluate(async () => {
+      const { COURSES } = await import(/** @type {any} */ ('/js/data/courses.js'));
+      /** @type {any} */ (globalThis).A.aheadSoon(() => ({ course: COURSES.find((/** @type {any} */ c) => c.id === 'shelby'), distance: 5000, n: 84 }));
+    });
+    assert.equal(await till(0), 0); await pg.waitForTimeout(1500); assert.equal(up(), 0);
   });
 });
 
