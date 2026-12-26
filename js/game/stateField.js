@@ -50,12 +50,16 @@ function timeFor(div, ev, level) {
   return T[i] + ((level - AT[i]) / 8) * (T[i + 1] - T[i]);
 }
 
-/** A state's marks for an event: the class asked for, else the race all classes run together, else the largest class with it.
+/** A state's classes, the largest first. Virginia's and Missouri's are plain numbers, 6 and 5 the largest, and an object
+ * gives those smallest first. @param {Record<string, unknown>} S */
+const classesOf = (S) => Object.keys(S).filter((k) => k !== 'MOC').sort((a, b) => (Number(b) - Number(a)) || 0);
+/** A state's marks for an event: the class asked for, else the largest with it, else the race all classes run together
+ * (California's and New York's only one; elsewhere a meet of champions after State). A class that isn't in it: the same.
  * @template {keyof import('../data/stateMarks.js').Marks} E @param {string} state @param {Div} div @param {E} ev @param {string | null | undefined} cls */
 function marksOf(state, div, ev, cls) {
   const S = Object.hasOwn(STATE_MARKS, state) ? STATE_MARKS[state] : {};
   const has = (/** @type {string} */ k) => (Object.hasOwn(S, k) ? S[k][div]?.[ev] : null) ?? null;
-  return (cls == null ? null : has(cls)) ?? has('MOC') ?? Object.keys(S).map(has).find(Boolean) ?? null;
+  return (cls == null ? null : has(cls)) ?? classesOf(S).map(has).find(Boolean) ?? has('MOC');
 }
 /** The track event a state has results for that is nearest to one it may not have (the 5000, the steeple). @param {number} m meters */
 const near = (m) => {

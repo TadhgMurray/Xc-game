@@ -12,7 +12,8 @@ const { STATE_MEETS } = await import(at(3, 'stateMeets.js'));
 
 const mid = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y), n = s.length; return n ? Math.round((s[n >> 1] + s[(n - 1) >> 1]) * 5) / 10 : null; };
 const lines = Object.entries(STATE_RESULTS).map(([st, classes]) => {
-  const runs = STATE_MEETS[st]?.tf?.runs ?? {};
+  const metric = { 1600: 1500, 3200: 3000 };
+  const runs = STATE_MEETS[st]?.tf?.runs ?? (st === 'VT' ? { hsB: metric, hsG: metric } : {}); // (Vermont's track rules weren't found, its distances were)
   const by = Object.entries(classes).map(([cls, sexes]) => {
     const parts = Object.entries(sexes).map(([sex, evs]) => {
       const one = Object.entries(evs).filter(([, rows]) => rows.length).map(([ev, rows]) => {

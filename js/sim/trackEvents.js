@@ -532,8 +532,12 @@ export function pace800(race, r, _tgt) {
 const TANK = { 800: { base: 0.77, f: 1.09, vmax: 1.08 }, 1000: { base: 0.85, f: 1.09, vmax: 1.04 } };
 /** @param {Race} race @param {Physiology} ph @param {Athlete} ath */
 export function eventPhysiology(race, ph, ath) {
-  const E = race.ev === 800 || race.ev === 1000 ? TANK[race.ev] : null;
-  if (!E) return;
+  if (race.ev === 800 || race.ev === 1000) shortTank(ph, ath, TANK[race.ev]);
+}
+/** The 800's tank, for a relay's 800 m leg. @param {Physiology} ph @param {Athlete} ath */
+export const tank800 = (ph, ath) => shortTank(ph, ath, TANK[800]);
+/** @param {Physiology} ph @param {Athlete} ath @param {{ base: number, f: number, vmax: number }} E */
+function shortTank(ph, ath, E) {
   ph.dprime *= E.base * (ath.sex === 'F' ? E.f : 1);
   ph.vmax *= E.vmax; // the first 200 of an 800 is close to a sprint
 }

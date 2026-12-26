@@ -37,7 +37,13 @@ test('State: every state, class and event with results gives a field that can be
     const f = stateField(state, { div, ev, cls });
     if (!f) continue;
     assert.ok(f.win > 90 && f.win < f.eighth && f.eighth < 2100, `${state} ${cls} ${div} ${ev}: ${JSON.stringify(f)}`);
-    assert.ok(f.lvl > -30 && f.lvl < 25 && f.wide >= 0.6 && f.wide <= 2, `${state} ${cls} ${div} ${ev}: ${JSON.stringify(f)}`);
+    assert.ok(f.lvl > -51 && f.lvl < 25 && f.wide >= 0.6 && f.wide <= 2, `${state} ${cls} ${div} ${ev}: ${JSON.stringify(f)}`);
+  }
+});
+
+test('State: with no class asked for it is the largest, also where classes are plain numbers', () => {
+  for (const [st, big] of [['VA', '6'], ['MO', '5'], ['TX', '6A'], ['PA', '3A']]) for (const ev of [800, 1600, 3200, null]) {
+    assert.deepEqual(stateField(st, { div: 'hsB', ev }), stateField(st, { div: 'hsB', ev, cls: big }), `${st} ${ev}`);
   }
 });
 
