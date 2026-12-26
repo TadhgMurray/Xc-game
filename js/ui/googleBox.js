@@ -40,6 +40,7 @@ async function button(page, then) {
 
 const NEW = `<div class="pf-sign"><input type="text" id="pf-gname" maxlength="20" autocomplete="username" placeholder="Pick a username" aria-label="Username"><div class="btn-row"><button class="btn small go" data-a="g-new">New account</button><button class="btn small ghost" data-a="g-have">I have an account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;
 const PASS = `<div class="pf-sign"><input type="password" id="pf-newpass" maxlength="200" autocomplete="new-password" placeholder="New password" aria-label="New password"><div class="btn-row"><button class="btn small go" data-a="g-save">Save password</button></div></div>`;
+const OFF = `<div class="pf-sign"><input type="password" id="pf-offpass" maxlength="200" autocomplete="current-password" placeholder="Your password" aria-label="Your password"><div class="btn-row"><button class="btn small go" data-a="g-unlink">Unlink Google</button></div></div>`;
 let ticket = '';
 /** when Google last said it was them: the server lets a password be set for 15 minutes */
 let sure = 0;
@@ -49,8 +50,8 @@ export async function googleBox(page) {
   const b = await backend(), box = q('#pf-google');
   if (!box || b.kind !== 'relay' || !b.google) return;
   if (await whoAmI()) {
-    const linked = (await api(b, 'GET', 'google')).linked === true;
-    box.innerHTML = linked ? '<p>Google linked.</p><div class="btn-row"><button class="btn small" data-a="g-pass">New password</button></div>'
+    const { linked, pass } = await api(b, 'GET', 'google');
+    box.innerHTML = linked ? `<p>Google linked.</p><div class="btn-row"><button class="btn small" data-a="g-pass">New password</button>${pass ? '<button class="btn small ghost" data-a="g-off">Unlink</button>' : ''}</div>`
       : '<div class="btn-row"><button class="btn small" data-a="g-link">Link Google</button></div>';
     return;
   }
@@ -69,6 +70,8 @@ export async function onGoogle(a, page) {
     case 'g-have': return page.again('Sign in, then link Google.');
     case 'g-link': return button(page, () => { sure = Date.now(); page.again('Google linked.'); });
     case 'g-pass': return Date.now() - sure < 6e5 ? askPass() : button(page, () => { sure = Date.now(); askPass(); });
+    case 'g-off': box.innerHTML = OFF; q('#pf-offpass')?.focus(); return;
+    case 'g-unlink': await api(b, 'POST', 'google/unlink', { pass: val('#pf-offpass') }); sure = 0; return page.again('Google unlinked.');
     case 'g-new': await googleSignUp(ticket, val('#pf-gname').trim(), mine().key); sure = Date.now(); return page.signedIn();
     case 'g-save':
       try { await api(b, 'POST', 'password', { pass: val('#pf-newpass') }); } catch (e) {
