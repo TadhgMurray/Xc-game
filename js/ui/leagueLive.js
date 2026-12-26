@@ -20,8 +20,10 @@ import { activeProfile, loadProfiles, profileById, publicId } from '../game/prof
 import { pickTransport } from '../net/transport.js';
 import { HostSession, GuestSession } from '../net/session.js';
 import { makePid } from '../net/protocol.js';
+import { holdSeat } from '../net/seat.js';
 import { whoAmI } from '../net/account.js';
-import { CHECKS, raceCheck } from './quickMulti.js';
+import { bindMeetSpeed, measureFor, meetSpeed, showMeetSpeed } from './netSpeed.js';
+import { CHECKS, sameCheck, sentCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
 import { runOut } from './runOut.js';
@@ -56,9 +58,20 @@ const backToHub = (app, c, title, lines) => hub(app, c, { title, lines });
 // --- who else is at this meet: presence in each league's room -----------------------------------------
 /** @type {{ mk: string | null, chans: Chan[], peers: Map<string, Friend[]>, me: { pid: string, host: string | null } | null, onChange: (() => void) | null }} */
 const watch = { mk: null, chans: [], peers: new Map(), me: null, onChange: null };
-/** @param {Peer} p @param {string} uid @param {Pick<LG.MyLeague, 'code' | 'cache'>} L @param {string} mk */
-const isFriendHere = (p, uid, L, mk) => !!p && p.pid !== watch.me?.pid && p.mk === mk && typeof p.uid === 'string' && p.uid !== uid
-  && (!L.cache || L.cache.members.includes(p.uid));
+/** @param {Peer} p @param {string} uid @param {string} mk */
+const isHere = (p, uid, mk) => !!p && p.pid !== watch.me?.pid && p.mk === mk && typeof p.uid === 'string' && p.uid !== uid;
+/** in the league, as it was last read @param {{ uid: string, code: string }} f */
+const isMember = (f) => { const L = LG.loadLeagues().list.find((x) => x.code === f.code); return !!L && (!L.cache || L.cache.members.includes(f.uid)); };
+/** someone here isn't on the list: they may have joined since it was read. It is read again, once for each @param {Friend[]} here */
+async function readAgain(here) {
+  const strange = here.filter((f) => !isMember(f) && !asked.has(f.code + f.uid));
+  if (!strange.length) return;
+  for (const f of strange) asked.add(f.code + f.uid);
+  const { syncLeagues } = await import('./league.js');
+  await syncLeagues(); await syncLeagues({ force: true }); // (one that was on its way may have been too early)
+  watch.onChange?.();
+}
+const asked = /** @type {Set<string>} */ (new Set());
 /** @param {NonNullable<Peer>} p @param {string} code @returns {Friend} */
 const friendOf = (p, code) => ({ uid: String(p.uid), n: or(p.n, '').slice(0, 40), e: LG.cleanEntry(p.e),
   host: typeof p.host === 'string' && /^[A-Za-z0-9]{4,40}$/.test(p.host) ? p.host : null, code });
@@ -81,7 +94,8 @@ async function watchMeet(c) {
       const ch = await tr.open('L' + L.code);
       if (watch.mk !== mk) { ch.leave(); return; }
       ch.onPeers((list) => {
-        watch.peers.set(L.code, list.filter((p) => isFriendHere(p, me.uid, L, mk)).map((p) => friendOf(/** @type {NonNullable<Peer>} */ (p), L.code)));
+        const here = list.filter((p) => isHere(p, me.uid, mk)).map((p) => friendOf(/** @type {NonNullable<Peer>} */ (p), L.code));
+        watch.peers.set(L.code, here); void readAgain(here);
         watch.onChange?.();
       });
       ch.presence(mine);
@@ -95,7 +109,7 @@ const setHosting = (room) => {
   watch.me.host = room;
   for (const ch of watch.chans) try { ch.presence(watch.me); } catch { /* gone */ }
 };
-const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e);
+const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e && isMember(p));
 
 // the week card's line about friends at this meet
 setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
@@ -139,7 +153,7 @@ const meetNow = (c) => {
 /**
  * The race as the friend's game needs it. Runner order is the race's; the host's own runner goes
  * out under their league id.
- * @param {Pick<Race, 'teams' | 'runners' | 'course' | 'divKey' | 'D' | 'meetName' | 'scoring' | 'forecast'>} race
+ * @param {Pick<Race, 'teams' | 'runners' | 'course' | 'divKey' | 'D' | 'meetName' | 'scoring' | 'forecast' | 'seed' | 'cfg'>} race
  * @param {{ hostUid: string, guestUid: string }} who
  */
 export function packField(race, { hostUid, guestUid }) {
@@ -151,14 +165,18 @@ export function packField(race, { hostUid, guestUid }) {
     let league = {};
     if (a.league) league = { league: a.league };
     else if (me) league = { league: hostUid };
-    return { t: r.teamId, a: { id: me ? LG.leagueId(hostUid) : a.id, first: a.first, last: a.last, sex: a.sex, age: a.age, nation: a.nation ? String(a.nation) : null,
+    // (their day, where the career knows it: form, freshness, and a warm-up or a race run hurt)
+    const e = race.cfg.entrants[r.idx];
+    return { t: r.teamId, ...(e.dayForm == null ? {} : { df: e.dayForm }), ...(e.freshness == null ? {} : { fr: e.freshness }), ...(r.csPen ? { cp: r.csPen } : {}), a: { id: me ? LG.leagueId(hostUid) : a.id, first: a.first, last: a.last, sex: a.sex, age: a.age, nation: a.nation ? String(a.nation) : null,
       a: a.a, tactic: a.tactic, look: a.look, ...league } };
   });
   return { v: 1, course: race.course.id, div: race.divKey, D: race.D, meet: race.meetName, scoring: race.scoring, fc: race.forecast ?? null, teams, ents,
-    hu: hostUid, gu: guestUid };
+    hu: hostUid, gu: guestUid, seed: race.seed };
 }
 /** @typedef {ReturnType<typeof packField>} Field */
-/** @typedef {{ t: string, a: Ath }} Ent */
+/** @typedef {{ t: string, a: Ath, df?: number, fr?: number, cp?: number }} Ent */
+/** a part of their speed gained or lost to the day @param {unknown} v */
+const dayOf = (v) => (typeof v === 'number' && isFinite(v) ? clamp(v, -0.12, 0.12) : undefined);
 /** the teams, each checked; null if one is off @param {Record<string, Team> | undefined} raw */
 function cleanTeams(raw) {
   /** @type {Record<string, Team>} */
@@ -179,7 +197,8 @@ function cleanRunner(x, teams, sex) {
   const a = { id: x.a.id, first: e.first, last: e.last, sex, age: e.age, nation, a: { ...e.a }, pot: 60, tactic: e.tactic, look: e.look, fitness: 0.5, fatigue: 0.2, injury: 0 };
   for (const k of ATTR) a.a[k] = clamp(+x.a.a[k], 15, 99); // unrounded, as the host has them
   if (typeof x.a.league === 'string') a.league = x.a.league.slice(0, 80);
-  return { ath: a, teamId: x.t };
+  const df = dayOf(x.df), fr = dayOf(x.fr);
+  return { ath: a, teamId: x.t, ...(df == null ? {} : { dayForm: df }), ...(fr == null ? {} : { freshness: fr }) };
 }
 /** @param {unknown} x */
 const badEnt = (x) => {
@@ -210,21 +229,26 @@ const scoringOf = (x) => {
 };
 /**
  * The friend's copy of the race, from the field. Everything is checked; null if anything is off.
- * @param {Field | null} f @param {{ meUid: string, course: string, div: DivKey }} o
+ * @param {Field | null} f @param {{ meUid: string, course: string, div: DivKey, again?: boolean }} o
  */
-export function unpackField(f, { meUid, course, div }) {
+export function unpackField(f, { meUid, course, div, again = false }) {
   if (!f || badField(f, course, div)) return null;
   const C = courseById(course), D = DIVISIONS[div];
   if (!C || C.track) return null;
   const teams = cleanTeams(f.teams);
   const entrants = teams && cleanRunners(f.ents, teams, D.sex);
   if (!teams || !entrants) return null;
-  const host = entrants.find((x) => x.ath.id === LG.leagueId(f.hu)), mine = entrants.find((x) => x.ath.id === LG.leagueId(meUid));
-  if (!host || !mine || f.gu !== meUid) return null;
+  // (again: whoever was in it, the one who built it too, back from a page loaded again)
+  const mineToo = again && f.hu === meUid;
+  const host = entrants.find((x) => x.ath.id === LG.leagueId(mineToo ? f.gu : f.hu)), mine = entrants.find((x) => x.ath.id === LG.leagueId(meUid));
+  if (!host || !mine || (f.gu !== meUid && !mineToo)) return null;
   mine.ath.id = 'me'; delete mine.ath.league; // this game's own runner, as the career expects
   const scoring = scoringOf(f.scoring);
-  return new Race({ course: C, divKey: div, distance: clamp(+f.D || 5000, 1000, 16000), entrants, teams, playerIds: ['me', host.ath.id], scoring,
-    meetName: String(f.meet || '').replace(/[<>]/g, '').slice(0, 60), ...(validForecast(f.fc) ? { forecast: f.fc } : { weather: false }) });
+  // the luck of it too: both games then run the same race, and either can go on with it alone
+  const race = new Race({ course: C, divKey: div, distance: clamp(+f.D || 5000, 1000, 16000), entrants, teams, playerIds: ['me', host.ath.id], scoring,
+    meetName: String(f.meet || '').replace(/[<>]/g, '').slice(0, 60), ...(validForecast(f.fc) ? { forecast: f.fc } : { weather: false }), ...(isInt(f.seed) ? { seed: f.seed } : {}) });
+  race.runners.forEach((r, i) => { const p = dayOf(f.ents[i].cp); if (p) r.csPen = p; });
+  return race;
 }
 /** @param {unknown} x */
 const validForecast = (x) => {
@@ -268,11 +292,11 @@ const meProfile = () => { const p = activeProfile(loadProfiles()); return { kit:
 const profOf = (c) => publicId(profileById(c.profile) ?? activeProfile(loadProfiles()));
 /** and the friend's account @param {NonNullable<Me>} me @param {string} uid */
 const friendProf = (me, uid) => `${me.kind === 'claude' ? 'c' : 'a'}:${uid}`.slice(0, 64);
-/** @param {App} app @param {string} room */
-async function openRoom(app, room) {
+/** @param {App} app @param {string} room @param {string} [key] */
+async function openRoom(app, room, key) {
   const tr = await pickTransport();
   if (!tr) { app.toast('No connection here.'); return null; }
-  try { return await tr.open(room); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
+  try { return await tr.open(room, key); } catch { app.toast('Couldn\'t connect. Try again in a moment.'); return null; }
 }
 /** @param {App} app @param {string} title @param {string} body @param {() => void} onLeave */
 function livePage(app, title, body, onLeave) {
@@ -301,7 +325,7 @@ async function hostLive(app, c, friend) {
   const me = /** @type {NonNullable<Me>} */ (await whoAmI());
   const S = new HostSession(chan, { pid: makePid(), code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS,
     setup: { kind: 'xc', place: meet.course, div: K.divFor(c.tier, c.sex), ev: 0, field: 'inv', weather: 'live', seed: 1 } });
-  setHosting(room);
+  setHosting(room); measureFor(S);
   let started = false;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let waitT;
@@ -330,9 +354,11 @@ async function hostLive(app, c, friend) {
     const g = guest();
     livePage(app, meet.name, `<p>${g ? `<b>${esc(g.name)}</b> is here.` : `Waiting for <b>${esc(friend.n)}</b> to join.`}</p>
       <div class="btn-row"><button class="btn go" id="lv-go" ${g ? '' : 'disabled'} ${BIG}>Start the race</button></div>
+      ${meetSpeed(S)}
       <p class="muted mpc-small">Your game runs the race. If they drop out, the computer runs for them.</p>`, leave);
     const b = q('#lv-go');
     if (b) b.onclick = start;
+    bindMeetSpeed(S);
   };
   const pack = () => packField(/** @type {never} */ (race), { hostUid: me.uid, guestUid: friend.uid });
   S.on('players', () => { if (!started) show(); else maybeGo(); });
@@ -351,7 +377,7 @@ async function hostLive(app, c, friend) {
       app.toast('They can\'t be in this race.'); started = false; race = null; return leave();
     }
     sendField(S, pack());
-    Object.assign(S.lobby, { ck: raceCheck(race) }); S.broadcast();
+    Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
     setBody('<p>Sending them the race…</p>');
     waitT = setTimeout(go, 15000);
     resend = setInterval(() => { if (S.closed || S.lobby.ph !== 'lobby') { clearInterval(resend); return; } sendField(S, pack()); }, 3000);
@@ -371,10 +397,12 @@ async function hostLive(app, c, friend) {
     if (Q) Object.assign(Q, { pid: g?.pid ?? 'gone', pname: `${Q.ath.first} ${Q.ath.last}`, tag: tagColor(g?.kit ?? 'blue'), prof: friendProf(me, friend.uid) });
     if (Q?.ctrl && !g?.ready) Q.ctrl.auto = true; // their game never got the race: the computer runs for them
     R.live = true; R.league = true;
-    const after = () => { S.reopen(); quit(); finishLive(app, c, R, meet); };
-    const onLeave = () => { autoRest(R); void runOut(app, R).then(() => { quit(); finishLive(app, c, R, meet); }); };
+    const seat = keepSeat(c, R, S, pack());
+    const after = () => { seat.stop(); S.reopen(); quit(); finishLive(app, c, R, meet); };
+    // (their game goes on with the race if it can; this career has it as the computer runs it from here)
+    const onLeave = async () => { seat.stop(); autoRest(R); void S.passOn(); await runOut(app, R); quit(); finishLive(app, c, R, meet); };
     runRace(app, { race: R, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(R, S, { host: true, outLabel: 'Back to your career', onLeave }),
-      onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, R).then(after); } });
+      onDone: after, continueLabel: 'Back to the team', onQuit: onLeave });
   }
 }
 /** the live race is over: record it in the career, either side @param {App} app @param {Career} c @param {LiveRace} race @param {Meet} meet */
@@ -394,31 +422,47 @@ function finishLive(app, c, race, meet) {
 }
 
 // --- joining ------------------------------------------------------------------------------------------------
-/** @param {App} app @param {Career} c @param {Friend} friend */
-async function joinLive(app, c, friend) {
+/** a page that goes in the middle of the race comes back to it @param {Career} c @param {LiveRace} race @param {HostSession | GuestSession} S @param {Field | null} f */
+const keepSeat = (c, race, S, f) => { const mk = meetKey(c); return holdSeat(() => (race.done || !f ? null : { code: S.code, pid: S.pid, key: S.chan.key, kind: 'league', more: { mk, f } })); };
+/** (the career is as it was before the week: it is kept once the race is over) @param {App} app @param {import('../net/seat.js').Seat} s */
+export async function backToLeagueRace(app, { code, pid, key, more }) {
+  const c = /** @type {Career | null} */ (K.loadCareer()), me = await whoAmI(), f = /** @type {Field | undefined} */ (more?.f);
+  if (!c || !me || !f || !Array.isArray(f.ents) || meetKey(c) !== more?.mk || !K.meetOf(K.current(c))) return;
+  const uid = f.hu === me.uid ? f.gu : f.hu, a = f.ents.find((x) => x?.a?.id === LG.leagueId(uid))?.a;
+  if (a) await joinLive(app, c, { uid, n: `${a.first} ${a.last}`.slice(0, 40), e: null, host: code, code: '' }, { pid, key, f });
+}
+/** @param {App} app @param {Career} c @param {Friend} friend @param {{ pid: string, key?: string, f: Field } | null} [was] the seat they had, and the race */
+async function joinLive(app, c, friend, was = null) {
   const meet = meetNow(c), room = String(friend.host);
-  const chan = await openRoom(app, room);
+  const chan = await openRoom(app, room, was?.key);
   if (!chan) return;
   const me = /** @type {NonNullable<Me>} */ (await whoAmI());
-  const S = new GuestSession(chan, { pid: makePid(), code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS });
+  const S = new GuestSession(chan, { pid: was?.pid ?? makePid(), again: !!was, code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS, takeover: true });
   /** @type {LiveRace | null} */
   let race = null;
   let started = false;
   /** @param {string} t */
   const off = (t) => { S.close(); backToHub(app, c, 'Live race', [{ t }]); };
   livePage(app, meet.name, `<p>Joining <b>${esc(friend.n)}</b>'s race…</p>`, () => { S.close(); hub(app, c); });
-  hearField(S, (f) => {
+  /** @type {Field | null} */
+  let field = null;
+  const hear = (/** @type {Field} */ f) => {
     if (race || started) return;
-    race = unpackField(f, { meUid: me.uid, course: meet.course, div: K.divFor(c.tier, c.sex) });
+    field = f;
+    race = unpackField(f, { meUid: me.uid, course: meet.course, div: K.divFor(c.tier, c.sex), again: !!was });
     if (!race) return off('Their race didn\'t match yours, so it can\'t be raced live. Race it on your own.');
     S.setMe({ ready: true });
-    setBody('<p>Ready. Waiting for them to start.</p>');
-  });
-  S.on('lobby', (/** @type {{ ph: string, ck?: number, pl: LobbyPlayer[] }} */ L) => {
+    setBody('<p>Ready. Waiting for them to start.</p><div id="mt-speed"></div>'); showMeetSpeed(S);
+  };
+  if (was) hear(was.f); else hearField(S, hear);
+  if (S.closed) return;
+  measureFor(S);
+  S.on('lobby', (/** @type {{ ph: string, ck?: number, gv?: number, pl: LobbyPlayer[] }} */ L) => {
+    if (!started) showMeetSpeed(S);
     if (started || L.ph !== 'race' || !race) return;
-    if (L.ck && raceCheck(race) !== L.ck) return off('Their race came out differently here. You may be on different versions of the game.');
+    if (!sameCheck(race, L)) return off('Their race came out differently here. You may be on different versions of the game.');
     started = true;
-    goGuest(app, c, { S, race, L, friend, me, meet });
+    goGuest(app, c, { S, race, L, friend, me, meet, field });
   });
   S.on('hostGone', () => { if (!started) off(`${friend.n} left before the start.`); });
   S.on('noHost', () => { if (!started) off('Their race had gone.'); });
@@ -426,9 +470,10 @@ async function joinLive(app, c, friend) {
 /**
  * the guest's side of the race, once the host has started it
  * @param {App} app @param {Career} c
- * @param {{ S: GuestSession, race: LiveRace, L: { pl: LobbyPlayer[] }, friend: Friend, me: NonNullable<Me>, meet: Meet }} o
+ * @param {{ S: GuestSession, race: LiveRace, L: { pl: LobbyPlayer[] }, friend: Friend, me: NonNullable<Me>, meet: Meet, field: Field | null }} o
  */
-function goGuest(app, c, { S, race, L, friend, me, meet }) {
+function goGuest(app, c, { S, race, L, friend, me, meet, field }) {
+  const seat = keepSeat(c, race, S, field);
   K.advanceWeek(c);
   K.meetEntry(c, meet, new RNG(c.seed + c.season * 1009 + c.wi * 31 + 7)); // race-day form, for the diary
   const P = race.runners.find((x) => x.ath.id === 'me');
@@ -437,9 +482,9 @@ function goGuest(app, c, { S, race, L, friend, me, meet }) {
   const hp = L.pl.find((p) => p.host);
   if (H) Object.assign(H, { pid: hp?.pid ?? S.hostPid, pname: hp?.name ?? friend.n, tag: tagColor(hp?.kit ?? 'blue'), prof: friendProf(me, friend.uid) });
   race.live = true; race.league = true;
-  const solo = () => { S.close(); soloAfter(app, c, meet); };
+  const solo = () => { seat.stop(); S.close(); soloAfter(app, c, meet); };
   runRace(app, { race, mode: 'player', myTeam: K.myTeamForRace(c, meet).id, multi: netHooks(race, S, { host: false, outLabel: 'Back to your career', onLeave: solo }),
-    onDone: () => { S.close(); finishLive(app, c, race, meet); }, continueLabel: 'Back to the team', onQuit: solo });
+    onDone: () => { seat.stop(); S.close(); finishLive(app, c, race, meet); }, continueLabel: 'Back to the team', onQuit: solo });
 }
 /** the live race fell through after the week had started: the meet is raced by the computer @param {App} app @param {Career} c @param {Meet} meet */
 function soloAfter(app, c, meet) {

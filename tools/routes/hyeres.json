@@ -1,0 +1,8 @@
+{"id":"hyeres","lap":10377,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10117":{"who":"men","official":10117.0,"run":[["lap",260,1668],["lap",400,1668],["lap",400,1668],["lap",4204,5786],["lap",4204,5786],["lap",4204,5786],["lap",8950,10377]],"length":10118,"source":"2023 French championships, split points in the official results and course map","note":"S K K L L L F"},
+"8087":{"who":"women, U23 men","official":8087.0,"run":[["lap",260,1668],["lap",400,1668],["lap",400,1668],["lap",400,1668],["lap",400,1668],["lap",8950,10377]],"length":7907,"source":"2023 French championships, split points in the official results and course map","note":"S K K K K F"},
+"5947":{"who":"U23 women, U20 men","official":5947.0,"run":[["lap",260,1668],["lap",4204,5786],["lap",4204,5786],["lap",8950,10377]],"length":6000,"source":"2023 French championships, split points in the official results and course map","note":"S L L F"},
+"4157":{"who":"U20 women","official":4157.0,"run":[["lap",260,1668],["lap",400,1668],["lap",8950,10377]],"length":4103,"source":"2023 French championships, split points in the official results and course map","note":"S K F"}}}

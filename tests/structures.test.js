@@ -62,7 +62,8 @@ test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboar
  * wide start, and what is on the ground of either race's start (starts) makes way for it. @param {any[]} A @param {any[]} B @param {number[][]} la @param {number[][]} lb */
 function strayed(A, B, la, lb, starts = /** @type {number[][]} */ ([])) {
   const within = (/** @type {number[] | undefined} */ b, /** @type {number[]} */ p) => !!b && p[0] > b[0] - 3 && p[0] < b[2] + 3 && p[1] > b[1] - 3 && p[1] < b[3] + 3;
-  const moved = Math.max(...la.map(([x, y], i) => Math.hypot(lb[i][0] - x, lb[i][1] - y))) * 1.1 + 3;
+  // (two races on their own real routes, sim/route.js, run different ground, but it is the one place: nothing moves)
+  const moved = la.length === lb.length ? Math.max(...la.map(([x, y], i) => Math.hypot(lb[i][0] - x, lb[i][1] - y))) * 1.1 + 3 : 3;
   return B.filter((q) => q.mid && !starts.some(([x, y, w]) => Math.hypot(x - q.mid[0], y - q.mid[1]) < w + 7 + moved) && !/^(house|road bridge|building) /.test(q.name) && !A.some((a) => a.kind === q.kind && a.mid && (Math.hypot(a.mid[0] - q.mid[0], a.mid[1] - q.mid[1]) <= (q.kind === 'footbridge' ? Math.max(moved, 20) : moved) || within(a.box, q.mid) || within(q.box, a.mid)))).map((q) => q.name);
 }
 test('every structure stands in the same place whatever the distance raced', async () => {

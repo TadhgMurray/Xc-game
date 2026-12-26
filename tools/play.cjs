@@ -1,0 +1,20 @@
+// A race in real play: no ?film, the page's own loop, you running, 32x by its key. Its longest frames, where they came, and how many of the
+// runners drawn in each had no picture of their own yet, or none at all (drawn plain, stroke by stroke).
+//
+//   node tools/play.cjs [--root .] [--course shelby] [--seed 4] [--seeds 1] [--cpu 4] [--wait 110000: ms of it at most]
+//
+// The drawing on the card is left out from the gun on (no GPU here): the times are the page's own.
+const path = require('path');
+const { chromium } = require('playwright'), { opt, serve, patch, find } = require('./pagekit.cjs');
+(async () => { const S = await serve(path.resolve(opt('root', path.join(__dirname, '..')))), b = await chromium.launch(), course = opt('course', 'shelby'), cpu = +opt('cpu', 4); for (let seed = +opt('seed', 4), e = seed + +opt('seeds', 1); seed < e; seed++) { const pg = await b.newPage({ viewport: { width: 1280, height: 720 } }); pg.on('pageerror', (e) => console.log('ERR', e.message)); await pg.route(/googleapis|gstatic/, (x) => x.abort());
+  await pg.addInitScript(patch, [seed, false]); await pg.addInitScript(([c]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: { kind: 'xc', course: c, div: 'colM', field: 'champ' } })) localStorage.setItem('harrier.' + k, JSON.stringify(v)); }, [course]);
+  await pg.goto(S.url); await (await pg.waitForSelector('[data-go=quick]')).dispose(); await pg.waitForTimeout(500);
+  await pg.evaluate(async () => { const { PixelPeople: PP } = await import('/js/render/pixelPeople.js'), pr = PP.prototype, b0 = pr.back, n0 = pr.backNew, L = (globalThis.__L = { fr: [], c: null, s: 0, gun: 0 }), zero = () => ({ drawn: 0, neu: 0, plain: 0 }); L.c = zero();
+    pr.back = function (ctx, r) { const v = b0.apply(this, arguments); if (r.isPlayer) L.s = r.s; L.c.drawn++; if (!v) L.c.plain++; return v; }; pr.backNew = function () { L.c.neu++; return n0.apply(this, arguments); };
+    const raf = requestAnimationFrame.bind(globalThis); globalThis.requestAnimationFrame = (f) => raf((t) => { const t0 = performance.now(); L.c = zero(); f(t); L.fr.push([performance.now() - t0, L.s, L.c, t0]); }); let cd = false; const look = () => { const c = !!document.querySelector('.countdown'); if (cd && !c && !L.gun) L.gun = performance.now(); cd = c; raf(look); }; raf(look); });
+  await pg.click('[data-go=quick]'); await find(pg, course); await pg.click(`[data-course=${course}]`); await pg.waitForTimeout(400); await pg.evaluate((n) => { globalThis.__reseed(n); document.querySelector('#q-go').click(); }, seed); await (await pg.waitForSelector('#scr-race [data-o=go]')).dispose(); await pg.waitForTimeout(1500); await pg.click('[data-o=go]');
+  await (await pg.waitForFunction(() => __L.gun, null, { timeout: 60000 })).dispose(); if (cpu > 1) await (await pg.context().newCDPSession(pg)).send('Emulation.setCPUThrottlingRate', { rate: cpu }); await pg.evaluate(() => { globalThis.__K.stub = true; }); await pg.keyboard.press('Digit6');
+  await (await pg.waitForFunction(() => __L.s > 20000, null, { timeout: +opt('wait', 110000), polling: 500 }).catch(() => ({ dispose() {} }))).dispose();
+  const { fr, gun } = await pg.evaluate(() => ({ fr: __L.fr, gun: __L.gun })), F = fr.filter((f) => f[3] > gun + 1500 && f[2].drawn), t = F.map((f) => f[0]).sort((a, b) => a - b), top = [...F].sort((a, b) => b[0] - a[0]), at = (p) => t[Math.floor(t.length * p)].toFixed(0);
+  console.log(`${course} real play, cpu ${cpu}, race ${seed}: ${F.length} frames to ${Math.round(Math.max(...F.map((f) => f[1])))} m, middle ${at(0.5)} p99 ${at(0.99)}, over 50: ${F.filter((f) => f[0] > 50).length}, over 100: ${F.filter((f) => f[0] > 100).length}; usual frame no picture ${(F.reduce((a, f) => a + f[2].neu, 0) / F.length).toFixed(0)} of ${(F.reduce((a, f) => a + f[2].drawn, 0) / F.length).toFixed(0)}`);
+  console.log('   longest: ' + top.slice(0, 8).map((f) => `${f[0].toFixed(0)} ms at ${Math.round(f[1])} m (drawn ${f[2].drawn}, no picture ${f[2].neu}, plain ${f[2].plain})`).join('; ')); await pg.close(); } await b.close(); S.close(); })().catch((e) => { console.error(e); process.exit(1); });

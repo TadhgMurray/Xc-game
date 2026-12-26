@@ -18,7 +18,7 @@ function layoutFor(course) {
   const g = {
     X: p.X, Y: p.Y, TX: p.TX, TY: p.TY, hw: p.hwL, lap,
     finish: lapPos(tr.D), start: lapPos(0),
-    teams: Object.values(r.teams || {}), seed: hashStr(course.id), usa: course.country === 'USA',
+    teams: Object.values(r.teams || {}), seed: hashStr(course.id), usa: course.country === 'USA', ends: !!r.course.route,
   };
   return { g, things: raceDayLayout(g) };
 }

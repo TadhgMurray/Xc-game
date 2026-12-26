@@ -1,0 +1,6 @@
+{"id":"harkness","lap":8126,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Past the Mansion":{"terrain":"grass","width":8,"from":5822,"to":8003,"length":207,"map":[[50.02,27.94],[48.22,28.82],[46.8,29.42],[45.89,29.57],[45.03,29.9],[42.11,30.91],[40.68,31.8],[39.83,32.7],[39.37,33.83],[38.94,37.19],[39.16,40.57],[39.83,43.9],[40.74,47.17],[41.29,50.52],[41.58,52.82]],"elev":[[0,11.8],[20,11.5],[40,11.2],[60,10.5],[80,10.0],[100,9.7],[120,9.4],[140,9.1],[160,8.8],[180,8.5],[200,8.1],[207,8.0]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",126,8126]],"length":8000,"source":"Connecticut College, Harkness Memorial State Park course page: written turn by turn description, and map"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",126,5822],["Past the Mansion"],["lap",8003,8126]],"length":6026,"source":"Connecticut College, Harkness Memorial State Park course page: written turn by turn description, and map"}}}

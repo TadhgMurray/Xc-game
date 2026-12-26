@@ -1,0 +1,6 @@
+{"id":"stlawrence","lap":8056,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Around the Diamond":{"terrain":"grass","width":8,"from":6362,"to":7699,"length":271,"map":[[32.38,34.16],[31.85,35.35],[29.82,38.11],[28.37,39.16],[25.11,40.68],[21.71,41.87],[18.27,42.93],[16.72,43.44],[15.81,44.13],[15.46,45.02],[15.7,45.97],[16.77,48.17],[18.75,50.56],[21.41,52.99],[22.87,53.71],[25.09,54.25],[27.05,54.15],[29.15,53.83],[30.92,53.0],[33.64,51.49]],"elev":[[0,115.9],[20,114.9],[40,115.3],[60,115.5],[80,115.7],[100,115.6],[120,115.7],[140,114.7],[160,113.4],[180,112.3],[200,111.5],[220,111.0],[240,110.8],[260,110.7],[271,110.8]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",56,8056]],"length":8000,"source":"2025 NCAA Division III Mideast regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",56,3650],["lap",1430,1860],["lap",5033,6362],["Around the Diamond"],["lap",7699,8056]],"length":5981,"source":"2025 NCAA Division III Mideast regional manual course maps"}}}

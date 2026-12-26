@@ -1,0 +1,5 @@
+{"id":"lane","lap":5170,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",170,5170]],"length":5000,"source":"OSAA state championships course map of 2026, traced on the NAIP photo","note":"The lap as traced."}}}

@@ -22,6 +22,32 @@
   src: url(../fonts/archivo-latin-ext.woff2) format("woff2");
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
+/* Jersey 15 for headings and big numbers (nothing is drawn in its place while it's on its way), and Barlow for the
+   lettering drawn on the race's canvas: served with the game, cut to the characters it shows. The licenses are in fonts/. */
+@font-face { font-family: "Jersey 15"; font-style: normal; font-display: block; font-weight: 400; src: url(../fonts/jersey15-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Jersey 15"; font-style: normal; font-display: block; font-weight: 400; src: url(../fonts/jersey15-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
+@font-face { font-family: Barlow; font-style: normal; font-display: swap; font-weight: 600; src: url(../fonts/barlow-600-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Barlow; font-style: normal; font-display: swap; font-weight: 600; src: url(../fonts/barlow-600-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
+@font-face { font-family: Barlow; font-style: normal; font-display: swap; font-weight: 700; src: url(../fonts/barlow-700-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: Barlow; font-style: normal; font-display: swap; font-weight: 700; src: url(../fonts/barlow-700-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 600; src: url(../fonts/barlow-condensed-600-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 600; src: url(../fonts/barlow-condensed-600-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 700; src: url(../fonts/barlow-condensed-700-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 700; src: url(../fonts/barlow-condensed-700-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 800; src: url(../fonts/barlow-condensed-800-latin.woff2) format("woff2");
+  unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+20AC, U+2122, U+2212; }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-display: swap; font-weight: 800; src: url(../fonts/barlow-condensed-800-latin-ext.woff2) format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B; }
 
 :root {
   color-scheme: light;
@@ -69,6 +95,12 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .btn:hover { --face: #fff1bd; }
 .btn:active { transform: translateY(var(--dp)); --sh: inset 0 4px 0 0 var(--lip); }
 .btn:focus-visible, .bib:focus-visible, .chip:focus-visible, .seg button:focus-visible { outline: 3px solid var(--focus); outline-offset: 5px; }
+/* (a controller in use, seen from the couch: js/ui/padMenu.js) */
+.pad :focus { outline: 6px solid var(--focus) !important; outline-offset: 5px !important; }
+.pad #scr-title :focus, .pad .foot-bar :focus { outline-color: var(--hi) !important; }
+html:not(.pad) .p:is(i, .keys), .pad .k:is(i, .keys) { display: none; }
+kbd i { font-style: normal; }
+.pad .seg :focus { position: relative; z-index: 1; }
 .btn.go { --face: var(--flag); --lip: var(--flag2); color: #fff; }
 .btn.go:hover { --face: #d6432a; }
 .btn.dark { --face: var(--board); --lip: #000; color: #fff; }
@@ -245,6 +277,7 @@ table.res tr.me td { background: var(--hi); font-weight: 700; }
 table.res tr.mine td { background: var(--hi2); }
 table.res td.pl { font: 400 22px/1 var(--lcd); width: 44px; text-align: right; padding-right: 12px; }
 table.res small, table.res .tag { font-family: var(--text); }
+table.res .opt-in { display: none; } /* (a column a phone has no room for, under the one before it) */
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 0; vertical-align: -1px; margin-right: 7px; border: 2px solid var(--ink); }
 
 /* rating bars: lamp blocks, lit in turf green */
@@ -273,6 +306,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .race-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .race-load { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(21, 27, 46, .88); color: #fff; font: 700 15px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #070a14; box-shadow: 4px 4px 0 0 #070a14; pointer-events: none; z-index: 3; }
 .race-load[hidden] { display: none; }
+@media (orientation: portrait) { .race-load { top: 36%; white-space: nowrap; } } /* (over the picture, not the gauges) */
 .hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: var(--text); }
 .hud > * { pointer-events: auto; }
 .hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 0; padding: 10px 12px; pointer-events: none; user-select: none; -webkit-user-select: none; }
@@ -519,7 +553,9 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .chute p { margin: 6px 0 12px; }
 .chute p:last-child { margin-bottom: 0; }
 .chute .says { display: flex; flex-wrap: wrap; gap: 10px 12px; }
-.startlist .said { font-style: italic; }
+.brief .said { margin: 8px 0 0; font-size: 15px; font-style: italic; } .brief .said b { font-style: normal; }
+.st-line { margin: 8px 0 0; font-size: 16px; line-height: 1.4; color: #e4e7f1; }
+.st-note { margin: 0; font-size: 15px; line-height: 1.45; }
 .rp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .rp-offer p { margin: 0; flex: 0 1 auto; }
 .rp-offer b { display: block; font: 400 26px/1.1 var(--lcd); }
@@ -697,7 +733,16 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 table.roster th, table.roster td { padding-left: 4px; padding-right: 4px; }
 table.roster select { width: auto; font: 500 14px var(--text); padding: 4px 1px; min-height: 34px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); }
 table.roster input[type=checkbox], table.roster input[type=radio] { width: 20px; height: 20px; accent-color: var(--sel); }
-table.roster td.stars { font-size: 13px; }
+table.roster td.stars { font-size: 13px; } table.roster td:nth-child(10) .tag { white-space: nowrap; } table.roster td:nth-child(10) { min-width: 8.5em; }
+/* the roster's few columns: who runs, year, OVR, miles, 5K shape, status; with plans open, who's ticked and their plan too */
+table.few tr > * { display: none; } table.few tr > :is(:nth-child(2), :nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7), :nth-child(20), :nth-child(23)) { display: table-cell; }
+table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; } table.few td:nth-child(4) { width: 40%; } table.few tbody tr.mine + tr:not(.mine) td { border-top: 3px solid var(--ink); }
+#tab-body:has([data-fold=plans][open]) table.few tr > :is(:nth-child(1), :nth-child(10)) { display: table-cell; }
+@media (max-width: 560px) {
+  table.few th, table.few td { padding: 8px 4px; } table.few th { font-size: 11px; } table.few .tag { white-space: normal; }
+  table.few tr > :is(:nth-child(5), :nth-child(7)) { display: none !important; } #tab-body:has([data-fold=plans][open]) table.few tr > :is(:nth-child(6), :nth-child(20)) { display: none; }
+  #tabs:has([data-tab=roster]) button { padding-left: 8px; padding-right: 8px; font-size: 14px; }
+}
 .btn[disabled] { opacity: .45; cursor: default; }
 #modal .card { max-width: min(640px, 94vw); }
 .band .tag { color: var(--ink); background: var(--paper); border-color: var(--paper); }
@@ -710,6 +755,7 @@ table.roster td.stars { font-size: 13px; }
   .speed-rep .chip { grid-column: 1 / -1; }
   /* results tables: drop the secondary columns and keep scorer lists on one line */
   table.res .opt { display: none; }
+  table.res .opt-in { display: block; }
   table.res th, table.res td { padding-left: 5px; padding-right: 5px; }
   table.res td.sc { white-space: nowrap; font-size: 13px; }
   table.res td:has(> .swatch) { position: relative; padding-left: 22px; }
@@ -730,6 +776,9 @@ table.roster td.stars { font-size: 13px; }
 .startlist td:first-child { font-weight: 700; white-space: nowrap; }
 .startlist td.tm { color: var(--mute); white-space: nowrap; font-family: var(--mono); font-size: 14px; }
 .startlist small { display: block; color: var(--mute); font-size: 14px; }
+@media (max-width: 560px) { .startlist td { padding-right: 4px; } .startlist td.tm { font-size: 13px; } .startlist td.wh { font-size: 14px; } }
+.startlist td.wh { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0; }
+.startlist tr.riv td:first-child { color: var(--flag); } .startlist tr.riv td:first-child::before { content: ""; display: inline-block; width: 9px; height: 13px; margin: 0 7px 0 0; vertical-align: -1px; background: linear-gradient(var(--flag), var(--flag)) 2px 0 / 7px 7px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 13px no-repeat; }
 #c-status .riv.good { color: #7dffb0; }
 #c-status .riv.bad { color: #ff9e8a; }
 
@@ -747,6 +796,22 @@ table.roster td.stars { font-size: 13px; }
   .console .prof { height: 52px; }
   .cbtn { min-height: 44px; }
   .speed .cbtn { min-width: 42px; min-height: 42px; }
+  /* a slow pace or a long name takes two lines beside the speeds, not a row of its own that would push the console up */
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: nowrap; }
+  .prof-box .lbl > #c-pace { min-width: 0; margin-block: -2px; text-wrap: balance; overflow-wrap: anywhere; }
+  .prof-box .lbl > .speed { flex: none; }
+}
+/* phones a little narrower than most: a smaller clock, so Pause stays in the row with the other buttons */
+@media (min-width: 356px) and (max-width: 389px) and (min-height: 521px) {
+  .clock { font-size: 32px; padding: 9px 6px 5px; }
+  .dist { padding: 7px 5px 4px; }
+  .hud-top .iconbtn { padding: 0 4px; }
+  .dist b { font-size: 22px; line-height: 1.06; }
+}
+/* (where even a usual pace has no room beside them, it always has its own row) */
+@media (max-width: 356px) and (min-height: 521px) {
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: wrap; }
+  .prof-box .lbl > #c-pace { flex: 0 0 100%; margin-block: 0; min-height: 15px; }
 }
 /* Phones held sideways: no minimap; the status is one line. */
 @media (max-height: 520px) {
@@ -889,9 +954,6 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 .hud-where .wx.flash { animation: wxflash 2s ease-out; } /* a change of weather: the line brightens, then settles (no block of color) */
 @keyframes wxflash { 0%, 25% { color: #fff; } }
 .ticker div.ev-weather { border-left-color: #6fb2ff; }
-.forecast { margin: 0; padding: 0; font-size: 15px; line-height: 1.4; }
-.forecast .label { display: block; margin-bottom: 2px; }
-.forecast > div { padding: 3px 0; }
 .mp-fc { margin-top: 6px; font-size: 14px; line-height: 1.4; }
 @media (max-width: 760px) {
   .hud-where .wx { font-size: 13px; margin-top: 1px; }
@@ -927,6 +989,23 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 /* Touch screens have no keyboard: drop the key hints from the race buttons. */
 @media (hover: none) and (pointer: coarse) { .cbtn kbd, .keyhint { display: none; } }
 table.res td.nw { white-space: nowrap; }
+/* the results: your race on the left, the lists on the right */
+.res-2, .res-2 > div { display: grid; gap: 22px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.res-2 .res-hero { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.res-2 .res-hero .place { font-size: clamp(84px, 9vw, 132px); } .res-2 .res-hero .time { font-size: clamp(50px, 5vw, 66px); }
+.res-2 .res-hero > .btn-row { grid-column: 1 / -1; } .res-2.barred .res-hero > .btn-row { display: none; } /* (the same button is in the bar below) */
+.res-own { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: #e4e7f1; }
+.res-2 .report p { margin: 0 0 8px; } .res-2 .report.where p { margin: 0 0 6px; }
+.res-2 .frow .report, .res-2 .frow > .fold-in:has(.splits-fig) { padding: 0 4px; }
+table.short tr.rest { display: none; } table.short tr.gap td { border-top: 3px solid var(--ink); }
+.all-rows { margin: 12px 0 6px 4px; }
+.full-res tbody tr:nth-child(-n+3) td.pl { background-image: linear-gradient(var(--md), var(--md)); background-position: right 6px center; background-size: 26px 26px; background-repeat: no-repeat; padding-right: 15px; } .full-res tbody tr { --md: var(--gold); } .full-res tbody tr:nth-child(2) { --md: var(--silver); } .full-res tbody tr:nth-child(3) { --md: var(--bronze); }
+@media (min-width: 1001px) {
+  .res-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 34px; }
+  .res-2 table.res { font: 14px/1.35 var(--text); font-variant-numeric: tabular-nums; } .res-2 table.res td, .res-2 table.res th { padding-left: 6px; padding-right: 6px; } .res-2 table.res th { font-family: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; }
+  .res-2 .full-res td { white-space: nowrap; } .res-2 > div:last-child > .btn-row { display: none; } /* (the board's own buttons are in sight) */
+}
+@media (max-width: 760px) { .res-2 .full-res table.short :is(th, td):nth-child(3), .res-2 .full-res table.short :is(th, td):nth-child(6) { display: none; } .res-2 .res-hero { padding: 16px; } .res-own { grid-column: 1 / -1; } }
 @media (max-width: 560px) { table.res td .tag { padding: 2px 4px; font-size: 13px; } }
 /* Phones: results tables a size smaller, so a time with its PR tag fits beside the event and place. */
 @media (max-width: 560px) { table.res { font-size: 14px; } table.res td small { font-size: 13px; } }
@@ -1023,3 +1102,5 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 .meter .v.sm { font-size: 22px; line-height: 30px; }
 .h-fps { position: fixed; right: 10px; bottom: calc(var(--console-h, 110px) + 8px); z-index: 15; pointer-events: none; background: rgba(16, 22, 34, .82); color: #d7e3ff; border: 1px solid rgba(255, 255, 255, .18); padding: 4px 8px; font-size: 12px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .h-fps[hidden] { display: none; }
+/* the prospects' table on a phone: Visit and Offer (or Keep) under the name */
+.act-in { white-space: nowrap; margin-top: 6px; }

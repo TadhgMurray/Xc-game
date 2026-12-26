@@ -10,6 +10,7 @@
 
 import { clamp } from '../util.js';
 import { wayAt } from './plan.js';
+import { onStretch, saysWhere } from './commentary.js';
 
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Forecast} Forecast */
@@ -112,6 +113,12 @@ export const CLIMATE = {
   galmier: { rain: .27, snow: .05 },
   pontet: { rain: .2, snow: .01 },
   hyeres: { rain: .27, snow: 0 },
+  kenyon: { rain: .28, snow: .05 },
+  flagstaff: { rain: .12, snow: .04 },
+  grahamcreek: { rain: .2 },
+  getafe: { rain: .2, snow: .02 },
+  almodovar: { rain: .28 },
+  fanshawe: { rain: .3, snow: .12 },
   falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
   toro: { rain: 0.2 },
@@ -162,6 +169,13 @@ export const CLIMATE = {
   saxton: { rain: 0.27 },
   agrodome: { rain: 0.37 },
   ascot: { rain: 0.27 },
+  timpanogos: { rain: 0.22, snow: 0.05 },
+  cottonwood: { rain: 0.2 },
+  blueriver: { rain: 0.3 },
+  abbey: { rain: 0.18 },
+  choctaw: { rain: 0.18 },
+  spokane: { rain: 0.25, snow: 0.05 },
+  amend: { rain: 0.1, snow: 0.12 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -254,6 +268,12 @@ export const SEASON = {
   galmier: [8.9, 2.9],
   pontet: [9.5, 3.1],
   hyeres: [7.7, 12.4],
+  kenyon: [12.4, 11.1],
+  flagstaff: [10, 10.97],
+  grahamcreek: [6, 10.95],
+  getafe: [10, 1.8],
+  almodovar: [9.5, 1.8],
+  fanshawe: [13, 12],
   falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
   toro: [3.6, 11.5],
@@ -304,6 +324,13 @@ export const SEASON = {
   saxton: [-5.3, 6.6],
   agrodome: [-5.1, 6.6],
   ascot: [-5.5, 6.5],
+  timpanogos: [12.9, 11.4],
+  cottonwood: [10.6, 11.4],
+  blueriver: [12.8, 10.8],
+  abbey: [6, 11.65],
+  choctaw: [9.8, 11.2],
+  spokane: [11.6, 11.2],
+  amend: [12.9, 11.3],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
@@ -611,7 +638,7 @@ export class LiveWeather {
         const K = kindWord(e.kind ?? this.kind, e.rain), where = this.softSpot();
         if (K === 'snow') return 'The snow\'s heavier now and lying on the grass.';
         if (K === 'sleet') return 'The sleet\'s getting heavier.';
-        return `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ''}`;
+        return `The rain's getting heavier.${where ? ` ${where}` : ''}`;
       }
       case 'easing': return `The ${kindWord(this.kind, this.rain)} is easing off.`;
       case 'stops': return `The ${kindWord(this.kind, this.rain)} has stopped.`;
@@ -619,7 +646,7 @@ export class LiveWeather {
       case 'swing': return `The wind's swung around to the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
     }
   }
-  /** The soft stretch the field will feel the rain on: the most cut-up so far, else the lowest. */
+  /** What's said of the soft stretch the field will feel the rain on: the most cut-up so far, else the lowest. */
   softSpot() {
     const tr = this.race.track;
     /** @param {{ start: number, end: number }} x */
@@ -634,7 +661,8 @@ export class LiveWeather {
     }
     if (!spot) return null;
     const low = tr.elev[mid(spot)] < tr.minE + (tr.maxE - tr.minE) * 0.35 && tr.maxE - tr.minE > 8;
-    return low ? `the bottom of ${spot.name.replace(/^The /, 'the ')}` : spot.name;
+    if (saysWhere(spot.name)) return `It's churning up ${onStretch(spot.name)}.`;
+    return `${low ? `The bottom of ${spot.name.replace(/^The /, 'the ')}` : spot.name} is churning up.`;
   }
   /** The most exposed stretch running into a given wind. @param {Wind} w */
   exposed(w) {
@@ -652,7 +680,7 @@ export class LiveWeather {
       h /= Math.max(1, n);
       if (h > bh * 0.75 && (!best || h > bh)) { best = x; bh = h; }
     }
-    return best ? ` A headwind on ${best.name}.` : '';
+    return best ? ` A headwind ${onStretch(best.name)}.` : '';
   }
   /** What the renderers and the HUD need, now. */
   state() {

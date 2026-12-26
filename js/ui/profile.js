@@ -7,6 +7,8 @@ import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
 import { factsRow } from './facts.js';
 import { q, val, hit, onPage, ask, kitDot, kitButtons, or, bandPage, panel, tableHtml, plural } from './pageKit.js';
+import { mine } from '../net/marks.js';
+import { noTag } from './playerNo.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof P.activeProfile>} Profile */
@@ -123,7 +125,7 @@ export function profilePage(app, o = {}) {
       if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }
       if (b.dataset.o === 'switch') return switchModal(app, () => rer());
       if (b.dataset.o === 'del') return ask(app, `<h3>Remove ${esc(p.name)}?</h3><p>Their stats go. Their saves stay and move to the next player.</p>`, ['Remove', 'Keep'], () => { P.removeProfile(p.id); rer(); });
-      return onAccount(app, b, p);
+      return onAccount(app, b, p, back);
     },
   });
   accountBox(p);
@@ -145,30 +147,32 @@ async function accountBox(p) {
 function accountText(p, kind, me) {
   if (!kind) return '<p>Kept on this device. You can\'t sign in from this copy of the game.</p>';
   if (p.account && me?.uid !== p.account.uid) return `<p>Linked to <b>${esc(or(p.account.user, 'another account'))}</b>. Sign in to sync.</p>${kind === 'relay' ? signForm() : ''}`;
-  if (!me) return `<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
+  if (!me) return `${mine().no ? `<p>Your number is ${noTag(mine().no)}.</p>` : ''}<p>Sign in to keep this profile's stats on your other devices too.</p>${signForm()}`;
   const out = me.kind === 'relay' ? outBtn : '';
-  if (p.account) return `<p>Linked to <b>${esc(or(me.user, 'your account'))}</b>.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${out}</div>`;
-  return `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${out}</div>`;
+  if (p.account) return `<p>Linked to <b>${esc(or(me.user, 'your account'))}</b>${noTag(me.no)}.${p.syncedAt ? ` Last synced ${esc(dateText(p.syncedAt))}.` : ''}</p><div class="btn-row"><button class="btn small" data-a="sync">Sync now</button>${out}</div>`;
+  return `<p>${me.kind === 'claude' ? 'You\'re signed in' : `Signed in as <b>${esc(me.user)}</b>${noTag(me.no)}`}. Link this profile to keep its stats there too.</p><div class="btn-row"><button class="btn small go" data-a="link">Link and sync</button>${out}</div>`;
 }
 const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" maxlength="20" autocomplete="username" placeholder="Username" aria-label="Username"><input type="password" id="pf-pass" maxlength="200" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="btn-row"><button class="btn small go" data-a="in">Sign in</button><button class="btn small" data-a="up">New account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;
 
-/** @param {App} app @param {HTMLElement} b @param {Profile} p */
-async function onAccount(app, b, p) {
+/** @param {App} app @param {HTMLElement} b @param {Profile} p @param {() => void} back where the page was opened from */
+async function onAccount(app, b, p, back) {
   const a = b.dataset.a; if (!a) return;
   /** @param {string} t */
   const err = (t) => { const x = q('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
   const busy = (/** @type {boolean} */ on) => { /** @type {HTMLButtonElement} */ (b).disabled = on; };
   try {
-    if (a === 'out') { await signOut(); return profilePage(app); }
+    if (a === 'out') { await signOut(); return profilePage(app, { back }); }
     if (a === 'in' || a === 'up') {
       const user = val('#pf-user').trim(), pass = val('#pf-pass');
       if (!user || !pass) return err('Type a username and a password.');
       busy(true);
-      await (a === 'up' ? signUp(user, pass) : signIn(user, pass));
+      await (a === 'up' ? signUp(user, pass, mine().key) : signIn(user, pass));
+      if (a === 'up' && !p.account) P.nameFromAccount(p.id, user);
     } else busy(true);
     const r = await syncProfile(p.id);
     const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';
-    profilePage(app, { note: r.ok ? done : r.why });
+    if (!q('#pf-acct')) return app.toast(r.ok ? done : or(r.why, 'Not synced.')); // (left before the answer came: stay where they are now)
+    profilePage(app, { back, note: r.ok ? done : r.why });
   } catch (e) {
     busy(false);
     const x = /** @type {{ status?: number, message?: string }} */ (e);

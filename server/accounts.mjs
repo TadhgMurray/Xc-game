@@ -8,17 +8,21 @@
 //   profiles/<uid>.json   each person's profile and stats, as the game sends it
 //   leagues/<code>.json   a league: members, each member's athlete entry and results
 //   teams/<code>.json     a team career: owner, members and each member's row
+//   numbers.json          every player's own number (server/numbers.mjs)
+//   marks/                all players' records (server/marks.mjs, with its own calls: /api/marks)
 // Every write goes to a temporary file first and is then renamed over the old one.
 //
 // HTTP API (JSON in and out; send the token as "Authorization: Bearer <token>"):
 //   GET  /api/hello                        { accounts: true }
-//   POST /api/signup   { user, pass }      { token, uid, user }
-//   POST /api/signin   { user, pass }      { token, uid, user }
+//   POST /api/signup   { user, pass, key? } { token, uid, user, no }   (key: the one their records are under, whose number they keep)
+//   POST /api/signin   { user, pass }      { token, uid, user, no }
 //   POST /api/signout                      { ok }
-//   GET  /api/me                           { uid, user }
+//   GET  /api/me                           { uid, user, no }
 //   GET  /api/profile                      { profile }      (null before the first save)
 //   PUT  /api/profile  { profile }         { ok }
-//   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... } }
+//   GET  /api/names?ids=u1,u2              { names: { u1: 'user', ... }, nos: { u1: 1000, ... } }
+//   POST /api/here     { room, pid, key? } { no }           this player of this online room is me
+//   GET  /api/here?room=<room>&pids=p1,p2  { nos: { p1: 1000 } }   the numbers of those who have said so
 //   POST /api/leagues  { name }            { code }
 //   POST /api/leagues/<code>/join          { ok }
 //   GET  /api/leagues/<code>               { code, name, owner, members, entries, results }
@@ -33,6 +37,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { marksApi } from './marks.mjs';
+import { accountId, deviceId, playerNumbers, whosHere } from './numbers.mjs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -74,6 +80,9 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   };
   const users = read(file('users.json'), { byName: {}, users: {} });
   const tokens = read(file('tokens.json'), {});
+  const numbers = playerNumbers(dir, Object.entries(users.users).map(([uid, u]) => ({ uid, created: u.created ?? 0 })));
+  const here = whosHere(numbers, now);
+  const noOf = (uid) => numbers.of(accountId(uid));
   const saveUsers = () => write(file('users.json'), users);
   const saveTokens = () => write(file('tokens.json'), tokens);
   // forget tokens that have run out
@@ -81,11 +90,11 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
 
   // --- rate limits on signing up and in: per address and per username ------------------------
   const hits = new Map();
-  function limited(key, max) {
-    const t = now(), h = (hits.get(key) || []).filter((x) => t - x < 60000);
+  function limited(key, max, span = 60000) {
+    const t = now(), h = (hits.get(key) || []).filter((x) => t - x < span);
     if (h.length >= max) { hits.set(key, h); return true; }
     h.push(t); hits.set(key, h);
-    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 60000)) hits.delete(k);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((x) => t - x < 36e5)) hits.delete(k);
     return false;
   }
 
@@ -123,8 +132,10 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     users.users[uid] = { user, salt: salt.toString('hex'), hash: hash.toString('hex'), created: now() };
     users.byName[user] = uid;
     saveUsers();
+    numbers.move(deviceId(body.key), accountId(uid));
+    const no = numbers.give(accountId(uid));
     log('signup', user);
-    return [201, { token: newToken(uid), uid, user }];
+    return [201, { token: newToken(uid), uid, user, no }];
   }
   async function signin(body, ip) {
     const user = String(body.user || '').trim().toLowerCase(), pass = String(body.pass ?? '');
@@ -135,22 +146,30 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     const got = await scrypt(pass.slice(0, 200), salt);
     const want = u ? Buffer.from(u.hash, 'hex') : crypto.randomBytes(64);
     if (!u || !crypto.timingSafeEqual(got, want)) return [401, { error: 'Wrong username or password.' }];
-    return [200, { token: newToken(uid), uid, user: u.user }];
+    return [200, { token: newToken(uid), uid, user: u.user, no: noOf(uid) }];
   }
 
+  const marks = marksApi({ dir, numbers, now, limited, log, changed: () => respCache.clear() }); // all players' records
   async function route(req, url, body, ip) {
     const p = url.pathname.replace(/\/+$/, ''), M = req.method;
     if (p === '/api/hello' && M === 'GET') return [200, { accounts: true }];
     if (p === '/api/signup' && M === 'POST') return signup(body, ip);
     if (p === '/api/signin' && M === 'POST') return signin(body, ip);
     if (p === '/api/names' && M === 'GET') {
-      const ids = String(url.searchParams.get('ids') || '').split(',').filter(okUid).slice(0, 100);
-      return [200, { names: Object.fromEntries(ids.filter((id) => users.users[id]).map((id) => [id, users.users[id].user])) }];
+      const ids = String(url.searchParams.get('ids') || '').split(',').filter(okUid).slice(0, 100).filter((id) => users.users[id]);
+      return [200, { names: Object.fromEntries(ids.map((id) => [id, users.users[id].user])), nos: Object.fromEntries(ids.map((id) => [id, noOf(id)])) }];
     }
     const me = who(req);
+    if (p.startsWith('/api/marks')) return marks.route(p, M, url, body, ip, me?.uid ?? null) ?? [404, { error: 'Not found.' }];
+    if (p === '/api/here' && M === 'GET') return [200, { nos: here.who(String(url.searchParams.get('room')), String(url.searchParams.get('pids') || '').split(',').slice(0, 64)) }];
+    if (p === '/api/here' && M === 'POST') {
+      if (limited('he:' + ip, 60)) return [429, { error: 'Try again later.' }];
+      respCache.clear();
+      return [200, { no: here.sit(body.room, body.pid, me ? accountId(me.uid) : deviceId(body.key)) }];
+    }
     if (!me) return [401, { error: 'Sign in first.' }];
     if (p === '/api/signout' && M === 'POST') { delete tokens[me.key]; saveTokens(); return [200, { ok: true }]; }
-    if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user }];
+    if (p === '/api/me' && M === 'GET') return [200, { uid: me.uid, user: me.user, no: noOf(me.uid) }];
     if (p === '/api/profile' && M === 'GET') return [200, { profile: read(file('profiles', me.uid + '.json'), null) }];
     if (p === '/api/profile' && M === 'PUT') {
       const prof = body.profile;
@@ -163,7 +182,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       const mine = users.users[me.uid].leagues ||= [];
       if (mine.length >= MAX_LEAGUES_PER_USER) return [400, { error: 'That is enough leagues for one account.' }];
       let code; do { code = Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join(''); } while (fs.existsSync(leagueFile(code)));
-      const name = String(body.name || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 40) || 'League';
+      const name = String(body.name || '').replace(/'/g, '\u2019').replace(/[\u0000-\u001f<>&"`\\]/g, '').trim().slice(0, 40) || 'League';
       write(leagueFile(code), { code, name, owner: me.uid, created: now(), members: [me.uid], entries: {}, results: {} });
       mine.push(code); saveUsers();
       return [201, { code }];
@@ -316,5 +335,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  }, { counts });
+  }, { counts, close: marks.close });
 }

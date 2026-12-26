@@ -2,7 +2,7 @@
 // link, the team page, and setting your week. Race day is in teamLive.js; what the two share
 // (the backend, the team's room) in teamNet.js.
 
-import { esc, ordinal, fmtTime } from '../util.js';
+import { esc, ordinal, fmtTime, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
@@ -10,13 +10,14 @@ import * as K from '../game/career.js';
 import * as TC from '../game/teamCareer.js';
 import * as P from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
-import { backend, whoAmI } from '../net/account.js';
+import { backend, numberOf, whoAmI } from '../net/account.js';
 import * as TS from '../net/teamStore.js';
 import { hub, setTeamRoute } from './career.js';
 import * as TR from './training.js';
 import { profilePage } from './profile.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
 import { ask, panel, tableHtml, segButtons, plural, BIG } from './pageKit.js';
+import { noTag } from './playerNo.js';
 import {
   LEVEL, nameCache, net, setView, isView, stopPoll, screens, stateOf, evName, keepRace, cleanRows, sync, namesFor, sig,
   watchRoom, leaveRoom, online, page, panelsHtml, tc,
@@ -102,8 +103,7 @@ export async function teamInvite(app, raw) {
 const LOOKS = [{ skin: '#d19a6e', hair: '#2e211a' }, { skin: '#f1c9a5', hair: '#a06a3a' }, { skin: '#8d5a3b', hair: '#151515' }, { skin: '#e5b48f', hair: '#d4a55a' }];
 /** @returns {RunnerChoice} */
 function runnerState() {
-  const pf = P.activeProfile(P.loadProfiles()), [first, ...rest] = ((/** @type {string} */ (pf?.name ?? '')) || 'Jordan Reyes').split(' ');
-  return { first: first.slice(0, 16), last: (rest.join(' ') || 'Reyes').slice(0, 18), sex: 'F', talent: 'prospect', archetype: 'balanced' };
+  return { ...P.runnerName(), sex: 'F', talent: 'prospect', archetype: 'balanced' };
 }
 /** @param {RunnerChoice} r */
 const runnerForm = (r) => `<div class="mpc-name"><input type="text" data-f="first" value="${esc(r.first)}" maxlength="16" aria-label="Runner's first name"><input type="text" data-f="last" value="${esc(r.last)}" maxlength="18" aria-label="Runner's last name"></div>
@@ -220,7 +220,7 @@ async function joinPage(app, code) {
   const clk = tc.clock(def, rows, Date.now(), TC.allSheets(rows)), pos = tc.stepPos(def, clk.g), r = runnerState();
   const render = () => {
     const pg = page(app, def.name, `<div class="mpc-new">
-      <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}.` : ''}</p>
+      <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
       ${others.length ? `<ul class="pf-list">${others.map(([, x]) => `<li><span>${esc(x.ath?.first)} ${esc(x.ath?.last)}<small>${esc(x.ath?.cls ?? '')}</small></span><span class="r">${x.ath?.sex === 'F' ? 'Girls' : 'Boys'}</span></li>`).join('')}</ul>` : ''}
       <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}</p>
       <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(r)}</div>
@@ -243,7 +243,7 @@ async function joinPage(app, code) {
         /** @type {Team} */
         const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true };
         TC.addTeam(T); await sync(T);
-        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${c.team.name}.`, k: 'good' }] }]);
+        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${stop(c.team.name)}`, k: 'good' }] }]);
       } catch (err) {
         if (joined && !TC.teamByCode(code)) TS.leaveTeam(code).catch(() => {}); // (no runner made: don't keep a place)
         /** @type {HTMLButtonElement} */ (b).disabled = false; $('#tc-err').textContent = errText(err);
@@ -367,7 +367,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const table = /** @type {Standing[]} */ (TC.standings(def, st.sheets, st.rows, pos.season));
   const divs = [...new Set(members.map(([, r]) => /** @type {string} */ (TC.divOf(pos.tier, r.ath?.sex ?? 'M'))))].sort();
   const link = inviteLink(T), myDiv = /** @type {string} */ (TC.divOf(c.tier, c.sex)), on = new Set(online().map((p) => p.uid));
-  const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');
+  const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}${noTag(numberOf(u))}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');
   const s = tc.teamSchedule(def, pos.season, c.sex, pos.part), nx = s.slice(pos.wi + 1).find((e) => e.type === 'meet');
   const nextTxt = nx ? `Next: ${esc(nx.meet.name)}, week ${nx.week}.` : 'The last week of the season.';
   const wkCard = `<div class="week-card tc-week"><h3>${meet ? esc(meet.name) : 'Training week'}</h3>
@@ -390,7 +390,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   void watchRoom(T, { g: TC.careerStep(c), div: myDiv, host: null });
   if (net.room) net.room.onChange = () => { if (isView('team', T) && $opt(`#scr-page.on .tc[data-code="${T.code}"]`)) markOnline(); };
   keepFresh(app, T);
-  void namesFor(members.map(([u]) => u)).then(() => { for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tc [data-uname]'))) { const n = nameCache[el.dataset.uname ?? '']; if (n && !el.textContent) el.textContent = n; } });
+  void namesFor(members.map(([u]) => u)).then(() => { for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tc [data-uname]'))) { const n = nameCache[el.dataset.uname ?? '']; if (n && !el.textContent) el.innerHTML = esc(n) + noTag(numberOf(el.dataset.uname ?? '')); } });
 }
 
 /** @param {App} app @param {Team} T @param {boolean} toSet */
@@ -414,7 +414,7 @@ async function teamClick(app, T, b, toSet) {
     const def = stateOf(T).def;
     ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
       try { await TS.putRow(T.code, TC.trimRow({ ...T.row, left: true })); if (T.uid !== T.owner) await TS.leaveTeam(T.code); } catch (err) { console.warn(err); }
-      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${def.name}.`);
+      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${stop(def.name)}`);
     });
   }
 }

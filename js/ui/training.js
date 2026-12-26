@@ -200,6 +200,8 @@ export function decisionCard(c, wk) {
   return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk, ev.who))}</p>
     <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
+/** The warm-up picked, for the row it's behind @param {Career} c */
+export const warmupPeek = (c) => esc(WARM_BY_KEY[W.ensureWk(c).warm].label);
 /** @param {Career} c @param {number} temp */
 export function warmupCard(c, temp) {
   const w = W.ensureWk(c);
@@ -228,7 +230,10 @@ export function onClick(app, ctx, b, done, { save }) {
   const p = ctx.plan, d = b.dataset, fin = () => { save(); done(); };
   if (W.isSlot(d.trSlot)) { swapSheet(app, ctx, d.trSlot, fin); return true; }
   if (d.tr === 'target') { targetPicker(app, ctx.owner, () => { if (ctx.auto) ctx.setAuto(true); fin(); }); return true; }
-  if (d.trPreset) { p.focus = d.trPreset; p.swaps = {}; ctx.setAuto(false); } else if (d.trChoose) { if (ctx.career) W.choose(ctx.career, d.trChoose); }
+  if (d.trPreset) {
+    // (the one the coach picked: the plan stays the coach's)
+    if (!ctx.auto || p.focus !== d.trPreset) { p.focus = d.trPreset; p.swaps = {}; ctx.setAuto(false); }
+  } else if (d.trChoose) { if (ctx.career) W.choose(ctx.career, d.trChoose); }
   else if (d.trWarm) W.ensureWk(ctx.owner).warm = d.trWarm;
   else if (d.tr === 'auto') ctx.setAuto(!ctx.auto);
   else return false;

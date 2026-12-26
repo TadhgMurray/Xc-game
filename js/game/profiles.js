@@ -8,6 +8,7 @@
 import { store } from '../util.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { fullName } from '../sim/athlete.js';
+import { wayKey } from '../sim/route.js';
 import { KIT_KEYS } from './multi.js';
 import { lookup } from './f2types.js';
 
@@ -51,9 +52,9 @@ const plain = (ch) => {
   const c = ch.charCodeAt(0);
   return c > 31 && (c < 127 || c > 159) && !'<>&"\'`\\'.includes(ch);
 };
-/** A name with no control characters or markup. @param {unknown} s @param {string} [d] */
-const cleanName = (s, d = 'Runner') =>
-  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, 24) || d;
+/** A name with no control characters or markup. @param {unknown} s @param {string} [d] @param {number} [max] */
+const cleanName = (s, d = 'Runner', max = 24) =>
+  [...String(s ?? '').replace(/'/g, '\u2019')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, max) || d;
 /** @param {unknown} o @returns {o is Obj} */
 const isObj = (o) => !!o && typeof o === 'object';
 /** @param {unknown} s @returns {s is string} */
@@ -76,6 +77,21 @@ export const publicId = (p) =>
 /** @param {unknown} name @param {ProfileStore} [st] */
 export const profileByName = (name, st = loadProfiles()) =>
   st.list.find((p) => p.name.toLowerCase() === String(name ?? '').trim().toLowerCase()) ?? null;
+
+/** what a profile is called until someone names it */
+const FIRST_NAME = 'Player 1';
+/** A new account's username is the player's name too, when they never gave one. @param {string} id @param {string} user */
+export function nameFromAccount(id, user) {
+  const mp = store.get('harrier.mp');
+  if (isObj(mp) && mp.name === FIRST_NAME) { delete mp.name; store.set('harrier.mp', mp); } // (the lobby keeps the name it was used with)
+  return profileById(id)?.name === FIRST_NAME ? editProfile(id, { name: user }) : null;
+}
+/** The name a new runner is offered: the player's own, the last name when it's one word. @param {Profile | null} [p] @returns {{ first: string, last: string }} */
+export function runnerName(p = activeProfile()) {
+  const own = p?.name === FIRST_NAME ? p.account?.user ?? '' : p?.name ?? '', [first, ...rest] = own.split(' ').filter(Boolean);
+  if (!first) return { first: 'Jordan', last: 'Reyes' };
+  return rest.length ? { first: first.slice(0, 16), last: rest.join(' ').slice(0, 18) } : { first: 'Jordan', last: first.slice(0, 18) };
+}
 
 /** @returns {Stats} */
 const emptyStats = () => ({ c: {}, pb: {}, best: {}, h2h: {}, recent: [], seen: [], saves: {} });
@@ -106,7 +122,7 @@ function firstStore() {
   const q = store.get('harrier.quick');
   /** @type {{ name?: string } | null} */
   const mp = store.get('harrier.mp');
-  const p = newProfile(cleanName((mp?.name ?? '') || (q?.name ?? '') || 'Player 1'));
+  const p = newProfile(cleanName((mp?.name ?? '') || (q?.name ?? '') || FIRST_NAME));
   p.nameAt = p.kitAt = 0; // not chosen yet: an account's name and uniform win
   backfill(p, savesNow());
   return /** @type {ProfileStore} */ ({ v: 1, device: 'd' + rid36(), active: p.id, list: [p], fresh: true });
@@ -217,7 +233,7 @@ function cleanStats(s) {
   if (!isObj(s)) return emptyStats();
   return {
     c: cleanMap(s.c, okKey, COUNTS.clean),
-    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, ''),
+    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, '', 60),
       at: num(v.at) } : null)),
     best: /** @type {Record<string, number>} */ (Object.fromEntries(Object.entries(isObj(s.best) ? s.best : {})
       .filter(([k, v]) => okKey(k) && typeof v === 'number' && Number.isInteger(v) && v > 0))),
@@ -233,7 +249,7 @@ const oneOf = (x, ok, d) => /** @type {T} */ (ok.find((k) => k === x) ?? d);
 const MODES = /** @type {const} */ (['quick', 'career', 'online', 'league']);
 const KINDS = /** @type {const} */ (['career', 'coach', 'manager', 'shared']);
 /** @param {Obj} r @returns {Recent} */
-const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, ''), where: cleanName(r.where, ''),
+const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, '', 60), where: cleanName(r.where, '', 60),
   pl: cnt(r.pl), of: cnt(r.of), t: num(r.t), mode: oneOf(r.mode, MODES, 'quick'),
   ...(r.vs ? { vs: cleanName(r.vs, '') } : {}) });
 /** @param {Obj} v @returns {SaveSum} */
@@ -298,14 +314,15 @@ function meet(s, v, device) {
   if (v.won) x.w++; else x.l++;
 }
 
-/** @param {string | null} course @param {number} D @param {boolean} track */
-const pbKey = (course, D, track) => (track ? `t|${Math.round(D)}` : `x|${course}|${Math.round(D)}`);
+/** (way: '|r' for a race on its real route, sim/route.js: not set against times from before it had one)
+ * @param {string | null} course @param {number} D @param {boolean} track */
+const pbKey = (course, D, track, way = '') => (track ? `t|${Math.round(D)}` : `x|${course}|${Math.round(D)}${way}`);
 /** @param {string | undefined} id */
 const course = (id) => (id === undefined ? undefined : courseById(id));
 /** @param {string} key */
 export function pbLabel(key) {
-  const [k, a, b] = key.split('|');
-  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}`;
+  const [k, a, b, way] = key.split('|');
+  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}${way ? ' (new route)' : ''}`;
 }
 
 // The profile whose career is on screen (js/ui/career.js sets it): a shared career's runner belongs
@@ -328,7 +345,7 @@ export function noteRace(race, { mode = 'quick', device = null, at = now() } = {
   if (!humans.length) return [];
   const st = loadProfiles(), dev = (device ?? '') || st.device;
   const lone = humans.length === 1 && race.runners.filter((r) => r.isPlayer).length === 1;
-  const owner = lone ? careerProfile(race, st) : null;
+  const owner = lone && !(race.online && !race.localId) ? careerProfile(race, st) : null; // (one who only watched it online ran nothing)
   const base = { ...raceInfo(race), d: at, of: race.runners.length, mode: raceMode(race, mode) };
   const uid = (race._uid ??= rid36()); // one race, one count, however often its results are shown
   const done = humans.flatMap((r) => {
@@ -353,7 +370,7 @@ function careerProfile(race, st) {
 /** The PR key, place and name of a race. @param {import('./f2types.js').Race} race */
 function raceInfo(race) {
   const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D;
-  return { key: race.relay ? null : pbKey(race.course.id, D, trk), where: race.course.name,
+  return { key: race.relay ? null : pbKey(race.course.id, D, trk, wayKey(race.course, D)), where: race.course.name,
     what: race.meetName || `${race.div.short} ${trk ? eventName(D) : xcDist(D)}`.trim() };
 }
 /** @param {import('./f2types.js').Race} race @param {string} mode */
@@ -500,8 +517,8 @@ function backfillCareer(s, career) {
 /** @param {Stats} s @param {OldCareer} career */
 function careerPbs(s, career) {
   for (const [k, v] of Object.entries(career.prs ?? {})) {
-    const [cid, D] = k.split(':');
-    if (v && v.time > 0) setPb(s, pbKey(cid, +D, false), v.time, course(cid)?.name ?? '');
+    const [cid, D, way] = k.split(':');
+    if (v && v.time > 0) setPb(s, pbKey(cid, +D, false, way ? '|r' : ''), v.time, course(cid)?.name ?? '');
   }
   for (const [D, v] of Object.entries(career.track?.prs ?? {})) {
     if (v && v.time > 0) setPb(s, pbKey(null, +D, true), v.time, v.venue ?? '');

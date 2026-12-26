@@ -138,7 +138,9 @@ export function onLink(v, x, y, m) {
 export function groundOf(v) {
   const id = v.sc.course.id, got = LAID.get(id);
   if (got) return got;
-  const out = (PAVED[id]?.ground ?? []).map((g) => {
+  const at = PAVED[id];
+  if (at?.more && !at.ground) return []; // (still on its way)
+  const out = (at?.ground ?? []).map((g) => {
     /** @type {number[][][]} */ let rows;
     if (g.way) {
       const P = smooth(g.way, !!g.ring), N = P.length, wide = Math.max(...g.way.map((p) => p[2])), n = Math.max(2, Math.ceil(wide / 5));
@@ -192,7 +194,7 @@ function squaresOf(v) {
     const lo = (/** @type {number} */ k) => Math.floor((Math.min(...q.map((p) => p[k])) - 1) / SQ), hi = (/** @type {number} */ k) => Math.floor((Math.max(...q.map((p) => p[k])) + 1) / SQ);
     for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y); M.set(k, [...M.get(k) ?? [], q]); }
   }
-  SQUARES.set(id, M);
+  if (LAID.has(id)) SQUARES.set(id, M);
   return M;
 }
 /** whether a point is on a venue's other ground, or within m of it (a meter at the most)
@@ -259,5 +261,13 @@ function inFour(q, x, y, m) {
   }
   return Math.abs(s) === 4;
 }
-/** whether the course at its meter p (of the lap) is drawn as the ground it lies on (paved.js bare) @param {View} v @param {number} p */
-export const bareAt = (v, p) => PAVED[v.sc.course.id]?.bare?.some(([a, b]) => p >= a && p <= b) ?? false;
+/**
+ * Whether the course at its meter p is drawn as the ground it lies on. paved.js has its bare stretches in the traced lap's meters:
+ * a race on a real route is asked which of those it is on. @param {{ sc: { course: import('../sim/types.js').Course } }} v @param {number} p
+ */
+export function bareAt({ sc: { course } }, p) {
+  const bare = PAVED[course.id]?.bare, of = course.route?.of;
+  if (!bare) return false;
+  const q = of ? of[Math.min(Math.round(p), of.length - 1)] : p;
+  return bare.some(([a, b]) => q >= a && q <= b);
+}

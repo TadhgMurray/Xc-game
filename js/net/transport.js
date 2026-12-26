@@ -22,8 +22,9 @@ import { PROTO } from './protocol.js';
  * @property {(fn: (list: Msg[]) => void) => void} onPeers
  * @property {() => void} leave
  * @property {() => boolean} [up] false while the connection is down (the relay)
+ * @property {string} [key] what the relay knows this game by: with it another page can go on in its place (js/net/seat.js)
  */
-/** @typedef {{ kind: string, open(code: string): Promise<Chan> }} Transport */
+/** @typedef {{ kind: string, open(code: string, key?: string): Promise<Chan> }} Transport */
 
 /** @template T @param {() => T} fn @returns {T | undefined} */
 const safe = (fn) => { try { return fn(); } catch (e) { console.warn('net', e); return undefined; } };
@@ -195,12 +196,13 @@ function bindPeers(list, prevIdToPid) {
 export function wsTransport(url) {
   return {
     kind: 'ws',
-    open: (code) => new Promise((resolve, reject) => {
+    open: (code, key) => new Promise((resolve, reject) => {
       const L = listeners();
       let ws = /** @type {WebSocket | null} */ (null), mine = /** @type {unknown} */ (null);
       let closed = false, tries = 0, opened = false;
-      // this game's own random token, sent with each join: on a reconnect the relay drops the old connection from the room
-      const resume = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
+      // this game's own random token, sent with each join and told to nobody else: on a reconnect the relay drops the old
+      // connection from the room, and it keeps this player's id for whoever has the token (server/roomCore.mjs)
+      const resume = key ?? Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join('');
       // the relay's slot for each player in the room, both ways, plus conn id -> claimed pid
       let who = /** @type {Map<number, string>} */ (new Map()), slotOf = /** @type {Map<string, number>} */ (new Map()), idToPid = /** @type {Map<string, string>} */ (new Map());
       /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -216,7 +218,7 @@ export function wsTransport(url) {
       const connT = setTimeout(() => { if (!opened) { closed = true; safe(() => ws?.close()); reject(new Error('timeout')); } }, 8000);
       /** @type {Chan} */
       const chan = {
-        kind: 'ws',
+        kind: 'ws', key: resume,
         emit: (topic, data) => {
           if (ws?.readyState !== 1) return;
           if (isMsg(data) && data._bin instanceof Uint8Array) {
@@ -339,12 +341,12 @@ export function localTransport() {
 export const OPEN_MS = 10000;
 /** Open a room, but not for ever: a claude.ai room or a relay that never answers gives up after
  * `ms` (and a room that turns up later is left at once). Throws on failure or timeout.
- * @param {Transport} tr @param {string} code @returns {Promise<Chan>} */
-export function openRoom(tr, code, ms = OPEN_MS) {
+ * @param {Transport} tr @param {string} code @param {number} [ms] @param {string} [key] @returns {Promise<Chan>} */
+export function openRoom(tr, code, ms = OPEN_MS, key) {
   return new Promise((resolve, reject) => {
     let done = false;
     const t = setTimeout(() => { done = true; reject(new Error('timeout')); }, ms);
-    Promise.resolve().then(() => tr.open(code)).then((ch) => {
+    Promise.resolve().then(() => tr.open(code, key)).then((ch) => {
       if (done) { safe(() => ch.leave()); return; }
       done = true; clearTimeout(t);
       resolve(ch);

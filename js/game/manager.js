@@ -2,7 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
-import { RNG, clamp, store, fmtTime, ordinal } from '../util.js';
+import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -14,7 +14,7 @@ import { programById, conferenceOf, confMembers, regionPrefer, isLocal, currentI
   climateOf } from './programs.js';
 import { schoolSeason, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
 import { hsRegion, migrateHsSchool } from './regions.js';
-import { ensureTrainingState, freshness, offseasonGrowth, MILES, injuryRisk, isObj } from './training.js';
+import { ensureTrainingState, freshness, offseasonGrowth, MILES, isObj } from './training.js';
 import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import { rate, usualDay } from '../sim/rating.js';
@@ -26,6 +26,7 @@ import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts,
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
+import { shape5k } from './workouts.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -47,7 +48,7 @@ import { slotsFor } from './slots.js';
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
  *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
- *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number },
+ *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number, t?: number }, est1?: number,
  *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
@@ -448,7 +449,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
   ensureCareer(d);
   startSeason(d);
   for (const a of d.roster) CO.buildUp(d, a);
-  note(d, `${d.coach} takes over at ${t.name}. ${BUILDS[build].sub}.`, 'good');
+  note(d, `${d.coach} takes over at ${stop(t.name)} ${BUILDS[build].sub}.`, 'good');
   markTour(d); // a brand new program gets the training tour
   saveDynasty(d);
   return d;
@@ -547,13 +548,17 @@ const hsTeam = (h) => ({ id: h.id, name: h.name, short: h.short, colors: [...h.c
 
 /** @param {Dynasty} d */
 export function weekRisk(d) {
-  const risk = d.roster.map((a) => {
-    const p = CO.planFor(d, a);
-    const sore = a.sore && a.load !== 'easy' ? 2.5 : 1;
-    return injuryRisk(a, p.miles * LOADS[a.load ?? 'normal'].k, p.focus, d.tier) * sore;
-  });
-  return risk.reduce((s, x) => s + x, 0) / d.roster.length;
+  const e = current(d), raceWeek = e?.type === 'meet' && !meetSkipped(d, e), fac = FAC_RISK[schoolNow(d).facilities] ?? 1;
+  const well = d.roster.filter((a) => !(a.injury > 0));
+  let sum = 0;
+  for (let i = 0; i < RISK_RUNS; i++) {
+    const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:risk:${i}`));
+    for (const a of well) sum += CO.weekOnce(d, a, { rng, raceWeek, fac });
+  }
+  return well.length ? sum / (well.length * RISK_RUNS) : 0;
 }
+/** how many times over (in the summer they do more or less of the plan, as luck has it) */
+const RISK_RUNS = 4;
 
 // --- the week ----------------------------------------------------------------
 const SORE_SITES = ['calf', 'shin', 'Achilles', 'hamstring', 'foot', 'hip'];
@@ -609,36 +614,43 @@ export function advanceWeek(d) {
 }
 /**
  * The seven's 5K shapes (each runner's workout-read estimate) before the week, and where each
- * stood when the season began (kept on the runner the first week they're in the seven).
- * @param {Dynasty} d @returns {Map<Member, number>}
+ * stood when the season began (kept on the runner the first week they're in the seven), with what
+ * each really was in at the time (t).
+ * @param {Dynasty} d @returns {Map<Member, { v: number, t: number }>}
  */
 function shapeOf(d) {
-  /** @type {Map<Member, number>} */
+  /** @type {Map<Member, { v: number, t: number }>} */
   const m = new Map();
   for (const id of d.lineup) {
     const a = byId(d, id);
     if (!a) continue;
-    const v = CO.est5k(a);
-    if (a.est0?.s !== d.season) a.est0 = { s: d.season, v };
-    m.set(a, v);
+    const v = CO.est5k(a), t = a.est1 ?? shape5k(a);
+    if (a.est0?.s !== d.season) a.est0 = { s: d.season, v, t: +t.toFixed(1) };
+    m.set(a, { v, t });
   }
   return m;
 }
 /**
  * What the week's training did, in the number a coach watches: the seven's 5K shape, against last
  * week and the start of the season, runner by runner. Only after a week with a varsity workout
- * (the shape is read from workouts), in cross country season.
- * @param {Dynasty} d @param {Map<Member, number>} before @returns {Line | null}
+ * (the shape is read from workouts), in cross country season. The reading is off by several seconds
+ * either way: slower is only said when they really are.
+ * @param {Dynasty} d @param {Map<Member, { v: number, t: number }>} before @returns {Line | null}
  */
 function shapeLine(d, before) {
   if (before.size < 5 || TM.inTrack(d) || inSummer(d) || !d.tw?.groups.v) return null;
-  let now = 0, wk = 0, all = 0;
-  for (const [a, v] of before) { const e = CO.est5k(a); now += e; wk += v - e; all += (a.est0?.v ?? v) - e; }
-  const n = before.size, W = Math.round(wk / n), A = Math.round(all / n);
+  let now = 0, wk = 0, all = 0, wkT = 0, allT = 0;
+  for (const [a, { v, t }] of before) {
+    const e = CO.est5k(a), is = a.est1 ?? shape5k(a);
+    now += e; wk += v - e; all += (a.est0?.v ?? v) - e;
+    wkT += t - is; allT += (a.est0?.t ?? is) - is;
+  }
+  const n = before.size, real = (/** @type {number} */ x, /** @type {number} */ t) => Math.round(x < 0 && t / n > -0.5 ? 0 : x / n) || 0;
+  const W = real(wk, wkT), A = real(all, allT);
   const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
   let k = '';
   if (W !== 0) k = W > 0 ? 'good' : 'bad';
-  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${dir(W)} this week, ${dir(A)} since the season began.`, k };
+  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${W || A ? `${dir(W)} this week, ${dir(A)}` : 'no change this week or'} since the season began.`, k };
 }
 /** An injured runner falls out of the seven automatically. @param {Dynasty} d */
 function benchInjured(d) {
@@ -1083,7 +1095,7 @@ function recruitWeek(d, rng) {
     // a commit needs an offer, real interest, and a place still open next year
     if (p.offered && openNext(d) > 0 && (p.interest ?? 0) > 0.62 && rng.chance(((p.interest ?? 0) - 0.55) * 0.22)) {
       p.committed = true;
-      out.push({ t: `${fullName(p)} has committed to ${d.team.name}.`, k: 'good' });
+      out.push({ t: `${fullName(p)} has committed to ${stop(d.team.name)}`, k: 'good' });
       note(d, `${fullName(p)} committed.`, 'good');
       continue;
     }
@@ -1272,7 +1284,7 @@ export function jobMarket(d, rev, rng) {
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
-  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${d.team.name}.`);
+  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${stop(d.team.name)}`);
   d.jobs = null; d.phase = 'recruit';
   saveDynasty(d);
   return true;

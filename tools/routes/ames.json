@@ -1,0 +1,7 @@
+{"id":"ames","lap":10315,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Back Along the Lane":{"terrain":"grass","width":9,"from":6838,"to":1585,"length":53,"map":[[88.4,39.29],[88.67,41.9],[88.27,43.31],[87.71,44.11],[86.89,44.65],[84.81,45.64],[84.5,45.74]],"elev":[[0,297.9],[20,298.3],[40,298.7],[53,298.5]]},
+"Turn for Home":{"terrain":"grass","width":9,"from":985,"to":9970,"length":42,"map":[[4.6,66.6],[4.35,67.56],[4.51,68.53],[5.08,69.34],[6.09,69.9],[8.14,70.58],[8.78,70.75]],"elev":[[0,299.7],[20,299.5],[40,299.3],[42,299.3]]}},
+"races":{
+"10000":{"who":"college men","official":10000.0,"run":[["lap",315,10315]],"length":10000,"source":"2026 NCAA Division I Midwest regional manual, 6K and 10K course maps"},
+"6000":{"who":"college women (two loops and a finish loop)","official":6000.0,"run":[["lap",315,3300],["lap",4859,6838],["Back Along the Lane"],["lap",1585,985,"back"],["Turn for Home"],["lap",9970,10315]],"length":6004,"source":"2026 NCAA Division I Midwest regional manual, 6K and 10K course maps"}}}

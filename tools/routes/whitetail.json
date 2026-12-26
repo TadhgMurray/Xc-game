@@ -1,0 +1,7 @@
+{"id":"whitetail","lap":8168,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Start Straight":{"terrain":"grass","width":16,"to":5395,"length":307,"map":[[64.81,30.04],[65.31,32.64],[65.81,35.24],[66.34,37.84],[66.95,40.42],[67.56,42.99],[68.18,45.57],[68.81,48.15],[69.46,50.72],[70.11,53.28],[70.76,55.85],[71.32,58.44],[71.79,61.05],[72.26,63.66],[72.71,66.15]],"elev":[[0,297.7],[20,297.6],[40,297.8],[60,298.2],[80,298.9],[100,299.5],[120,300.0],[140,300.8],[160,301.9],[180,302.7],[200,303.3],[220,304.1],[240,305.7],[260,307.1],[280,307.6],[300,308.0],[307,308.1]]},
+"Behind the Pond":{"terrain":"grass","width":8,"from":5590,"to":2544,"length":51,"map":[[56.72,69.01],[55.82,69.35],[54.92,69.69],[54.22,69.58],[53.29,69.29],[52.33,69.29],[50.88,69.33],[50.76,69.32]],"elev":[[0,301.0],[20,301.0],[40,300.7],[51,300.8]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",168,8168]],"length":8000,"source":"2023 NCAA Division III regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["Start Straight"],["lap",5395,5590],["Behind the Pond"],["lap",2544,1815,"back"],["lap",3405,8168]],"length":6045,"source":"2023 NCAA Division III regional manual course maps"}}}

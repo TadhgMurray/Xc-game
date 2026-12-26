@@ -1,0 +1,7 @@
+{"id":"salem","lap":8076,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men (2K, 3K, 3K)","official":8000.0,"run":[["lap",76,8076]],"length":8000,"source":"2025 NCAA Division III regional manual course maps"},
+"6000":{"who":"college women (3K, 3K)","official":6000.0,"run":[["lap",76,460],["lap",2515,8076]],"length":5956,"source":"2025 NCAA Division III regional manual course maps"},
+"5000":{"who":"5K (2K, 3K)","official":5000.0,"run":[["lap",76,3000],["lap",5968,8076]],"length":5032,"source":"2025 NCAA Division III regional manual course maps"}}}
