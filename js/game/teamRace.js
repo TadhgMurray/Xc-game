@@ -411,10 +411,9 @@ function qualifyOutcome(race, meet, teamId, ents) {
   const teamQ = teamHow(mine?.place ?? Infinity, nT, q.atLarge ? atLarge : 0);
   const inTeams = new Set(teams.filter((t) => t.place <= atLarge).map((t) => t.teamId));
   const res = race.results();
-  // on their own: the runners ahead (at college, those not on a team that got through)
+  // on their own: the runners ahead who aren't on a team that got through
   /** @param {Runner} P */
-  const ahead = (P) => (q.atLarge
-    ? res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length : P.place - 1);
+  const ahead = (P) => res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length;
   for (const u of Object.keys(ents)) {
     if (teamQ && !ents[u].un) { out[u] = teamQ; continue; }
     const P = race.runners.find((r) => r.ath.id === memberId(u));
@@ -526,7 +525,7 @@ export function seasonBreak(c, def) {
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
   else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${stop(def.name)}`); }
-  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
+  else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past careers on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);
     c.mates = teamMates(def, c.sex, c.season);

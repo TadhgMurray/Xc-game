@@ -2,12 +2,14 @@
 // watch or simulate), the week's report, and the end of the year (signing day, contracts, new
 // runners who want you). The rules are in js/game/coach.js; each athlete is a career.
 
+import { keepPersonal } from '../game/pastCoach.js';
 import { esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { REGIONS } from '../game/schedule.js';
 import { REHAB, INJURIES, NIGGLE_WORD, siteName, niggleLevel, worstNiggle, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
+import { fieldLine } from '../game/hsFall.js';
 import * as T from '../game/track.js';
 import * as R from '../game/recruiting.js';
 import * as C from '../game/coach.js';
@@ -195,7 +197,7 @@ function meetLine(meet) {
     return `${esc(T.venueCourse(meet).name)}, ${kind}${meet.needs ? ', qualifiers only' : ''}`;
   }
   const cs = course(meet.course);
-  return `${esc(cs.name)}, ${esc(cs.place)}, ${meet.nTeams} teams${meet.champ ? ', <span class="tag red">Championship</span>' : ''}`;
+  return `${esc(cs.name)}, ${esc(cs.place)}, ${fieldLine(meet)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}`;
 }
 /** @param {Ath} e */
 function athHead(e) {
@@ -359,7 +361,7 @@ function officeHandlers(app, g, e) {
         return runSteps(app, 'Running the week', C.startWeekSteps(g), (at) => (at.i + runShare(at.race)) / at.n, () => { save(g); route(app, g); });
       }
       if (act === 'year') { C.endYear(g); save(g); return CY.yearEnd(app, g, nav(app, g)); }
-      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); app.home(); });
+      if (act === 'quit') ask(app, '<h3>Stop coaching?</h3><p>This deletes the save for good. Your runners and their results stay under Past careers on the menu.</p>', ['Delete', 'Keep coaching'], () => { C.deleteCoach(); keepPersonal(g); app.home(); });
     },
   });
 }

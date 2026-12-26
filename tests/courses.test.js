@@ -37,10 +37,10 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
     // no course is dead level: all at one height is a profile that was never filled in
     if (!c.track) assert.ok(new Set(c.elev.map((p) => p[1])).size > 3, `${c.id} heights filled in`);
     // a lap ends where it starts, unless the course finishes on a track away from its start (Mt. SAC)
-    // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs)
+    // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs; Parliament Hill's is 13 m up from it)
     const m0 = c.map[0], m1 = c.map[c.map.length - 1];
     const offStart = c.s[c.s.length - 1][3] === 'track' || Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) > 1.5;
-    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 8 : 1), `${c.id} closed lap`);
+    assert.ok(Math.abs(c.elev[0][1] - c.elev[c.elev.length - 1][1]) < (offStart ? 14 : 1), `${c.id} closed lap`);
     assert.ok(c.map.length >= 10 && c.map.every((p) => p.length === 2 && p.every(Number.isFinite)), `${c.id} map`);
     for (const f of c.features || []) assert.ok(f.at >= 0 && f.at <= c.lap && f.type, `${c.id} feature`);
     for (const lm of c.landmarks || []) assert.ok(LANDMARKS[lm.kind], `${c.id} landmark ${lm.kind} is drawn`);
@@ -170,7 +170,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
   for (const id of ['mcalpine', 'dannehl']) assert.ok(!courseById(id).source.approx, `${id} is traced from its course map`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
-  assert.equal(REGIONS.Heartland.regional, 'dannehl', 'the Heartland regional at Kenosha (Wisconsin is in the Heartland)');
+  assert.deepEqual(['Heartland', 'Northwest', 'Southwest', 'South', 'Southeast'].map((r) => REGIONS[r].regional), ['yankton', 'spokane', 'toka', 'watts', 'wakemed'], 'where Nike Cross holds them');
   assert.equal(REGIONS.Midwest.regional, 'lavern', 'the Midwest regional at LaVern Gibson, as Nike Cross Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
   assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');

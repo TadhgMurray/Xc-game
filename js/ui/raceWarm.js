@@ -6,7 +6,8 @@
 import { Race } from '../sim/race.js';
 
 /** how many run it, how many steps they run, and how long a step is (s) */
-const FIELD = 32, STEPS = 1500, DT = 0.18;
+export const FIELD = 32;
+const STEPS = 1500, DT = 0.18;
 /** and then the start once more, with everybody: rows behind the line and a crowd shoulder to shoulder, which a few runners never
  * show. Without it the code made fast was thrown away at the gun, and the first steps took twenty times what they take now */
 const START = 160, START_DT = 0.1;
