@@ -1136,6 +1136,15 @@ test('Kenyon College: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('kenyon', 'colW', null, 64) / 1330.9 - 1) < 0.03, 'women 6K (22:10.9 in 2025)');
 });
 
+test('Buffalo Park, Flagstaff: distances, source, thin air and times', () => {
+  const c = courseById('flagstaff');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 4735]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.alt, 2165);
+  assert.ok(Math.abs(champWinner('flagstaff', 'colM', null, 76) / 1430.9 - 1) < 0.03, 'men 8K (23:50.9 in 2026)');
+  assert.ok(Math.abs(champWinner('flagstaff', 'colW', null, 76) / 935.1 - 1) < 0.03, 'women (15:35.1 in 2026)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);
