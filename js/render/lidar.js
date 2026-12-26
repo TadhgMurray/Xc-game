@@ -385,6 +385,7 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   obetz: () => import('../data/built/obetz.js'),
   sandersferry: () => import('../data/built/sandersferry.js'),
   saukie: () => import('../data/built/saukie.js'),
+  sunwillows: () => import('../data/built/sunwillows.js'),
   wartburg: () => import('../data/built/wartburg.js'),
   woodward: () => import('../data/built/woodward.js'),
 });
