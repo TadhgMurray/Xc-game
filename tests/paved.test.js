@@ -120,7 +120,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((k) => PAVED[k].ground).sort(), 'every venue in paved.js with ground of its own is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
