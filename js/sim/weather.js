@@ -134,6 +134,7 @@ export const CLIMATE = {
   pierce: { rain: 0.1 },
   monu: { rain: 0.13, snow: 0.04 },
   ggp: { rain: 0.35 },
+  harlow: { rain: 0.2, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -248,6 +249,7 @@ export const SEASON = {
   pierce: [6.6, 11.7],
   monu: [11.3, 10.8],
   ggp: [2.1, 12.4],
+  harlow: [10.8, 11.1],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
