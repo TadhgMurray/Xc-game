@@ -143,6 +143,7 @@ const NORMALS = {
   ponaganset: [-3.0, 21.6], // North Foster, RI (USC00375270)
   oakville: [4.6, 25.8], // Moulton 2, AL (USC00015635)
   queensbury: [-7.4, 21.3], // Glens Falls Farm, NY (USC00303284)
+  gardner: [-5.5, 20.9], // Ashburnham, MA (USC00190190)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };
