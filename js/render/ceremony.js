@@ -40,13 +40,16 @@ const SLIDE = 0.8, WAIT = 0.9, ALONG = 4.2, FAR = 5;
 
 /**
  * Where each of the n honored stands, [right, toward you, up]. In the line: the second, the winner and the third,
- * then the rest in order. On steps: the first three on the podium, the others beside it.
+ * then the rest in order. On steps: the first three on the podium, the others beside it, as far out on both sides.
  * @param {number} n @param {boolean} [steps] @param {number} [held] how many hold a trophy @returns {[number, number, number][]}
  */
 export function stand(n, steps = false, held = 0) {
   const at = (/** @type {number} */ i) => Math.min(i, held) * HOLDING + Math.max(0, i - held) * GAP;
   if (!steps) return Array.from({ length: n }, (_, j) => [at(n > 1 ? [1, 0][j] ?? j : j) - at(n - 1) / 2, 0, 0]);
-  return Array.from({ length: n }, (_, j) => (j < 3 ? [PODIUM[j][0], 0.05, PODIUM[j][1] + 0.06] : [((j - 3) % 2 ? 1 : -1) * (1.72 + ((j - 3) >> 1) * BESIDE), -0.1, 0]));
+  const left = (n - 2) >> 1, right = Math.max(0, n - 3 - left), end = 1.72 + (left - 1) * BESIDE, step = PODIUM[2][0];
+  // (one fewer on the right: spaced out to the same end)
+  const out = (/** @type {number} */ i, /** @type {number} */ side) => (side < 0 || left === right ? side * (1.72 + i * BESIDE) : step + ((end - step) * (i + 1)) / right);
+  return Array.from({ length: n }, (_, j) => (j < 3 ? [PODIUM[j][0], 0.05, PODIUM[j][1] + 0.06] : [out((j - 3) >> 1, (j - 3) % 2 ? 1 : -1), -0.1, 0]));
 }
 
 /** @param {Runner} r @param {import('./frontRunner.js').FrontOpts} o @param {[number, number, number]} at @returns {Thing} */
@@ -182,7 +185,6 @@ export class Stage {
     if (this.track) {
       const I = infieldOf(ch);
       this.at = { ...onInfield(I, ch.indoor, this.hang().w / 2), cs: Math.max(0, D + 65 - ch.lap), down: 0 }; // (the lap that ends past the line, all of it, is drawn: the far straight and its stand too)
-      this.pit = ch.indoor ? 0 : Math.sign(I.ny * I.ux - I.nx * I.uy);
       return;
     }
     const z = (/** @type {number} */ X, /** @type {number} */ Y) => { const v = ch.landZ(X, Y); return Number.isFinite(v) ? v : ch.z(D); };
@@ -205,6 +207,14 @@ export class Stage {
   lineW() { return 2 * Math.max(...this.spots.map(([x]) => Math.abs(x))) + 0.7; }
   /** the banner: how high its foot, how far back and how wide */
   hang() { return { z: this.steps ? 3.05 : 2.35, y: this.track ? -0.6 : -1.9, w: this.steps ? Math.max(5.2, 2 * Math.max(...this.spots.map(([x]) => Math.abs(x))) + 1.5) : 6 }; } // (on a podium's, its poles clear of all of them: right behind them on a track, where the camera looks from one side at the end)
+  /** where they hang, side by side over a long line: one of them in the middle of the last picture @param {number} w the deck's width @returns {number[]} */
+  banners(w) {
+    if (this.steps) return [0];
+    const B = this.hang().w, c = this.shot(this.C.calls.length - 1).x, each = B + 0.35, most = Math.max(0, (w - B) / 2 + 0.8), L = [c];
+    for (let x = c - each; x >= -most; x -= each) L.push(x);
+    for (let x = c + each; x <= most; x += each) L.push(x);
+    return L;
+  }
   /** the ground under a spot right and toward you of the middle @param {number} X @param {number} Y @param {boolean} [own] */
   spot(X, Y, own) {
     const { x, y, z, yaw } = this.at, c = Math.cos(yaw), s = Math.sin(yaw), wx = x + s * X - c * Y, wy = y - c * X - s * Y;
@@ -222,14 +232,15 @@ export class Stage {
     }
     if (this.steps) {
       const all = { x: 0, low: 0, w: Math.max(this.deckW() - 1.4, B.w) + 0.5, top: B.z + 0.95 }, p = c.k === 'one' ? c.from : this.you;
-      if (c.k === 'all' && this.pit && !narrow) return { x: this.pit * (CLEAR + 3) / 2, low: 0, w: B.w + CLEAR + 4, top: all.top }; // (and the pit beside them)
       if (c.k === 'all' || (c.k === 'group' && (p < c.from || p > c.to))) return all;
       const [x] = this.spots[p - 1];
       return { x: x * (p > 3 ? 1 : 0.8), w: Math.min(all.w, narrow ? 3.2 : 4.6), low: 0, top: narrow ? 2.9 : this.track ? 3.6 : 3.1 };
     }
     const X = (/** @type {number} */ p) => this.spots[p - 1][0], one = { w: narrow ? 2.9 : 4.4, low: 0, top: narrow ? 2.5 : 2.75 };
-    if (c.k === 'all') { // (all of them where they fit, or else the first of them)
-      const long = this.lineW() + 1, w = narrow || long > 11 ? Math.min(long, narrow ? 3.7 : 6.6) : long; return { x: Math.min(0, X(C.n > 1 ? 2 : 1) - 0.6 + w / 2), w, low: 0, top: 2.75 };
+    if (c.k === 'all') { // (all of them where they fit, or else as many as do from the top of the line, in the middle of the picture)
+      const long = this.lineW() + 1, w = narrow || long > 11 ? Math.min(long, narrow ? 3.7 : 6.6) : long, { base, head } = this.room(false);
+      const wide = Math.max(w, (2.75 * this.sc.W) / (base - head)), S = this.spots.map(([x]) => x).sort((p, q) => p - q);
+      return { x: (S[0] + (S.findLast((x) => x - S[0] + 1.3 <= wide) ?? S[0])) / 2, w, low: 0, top: 2.75 };
     }
     // (close enough for a face and a medal. The next stands to the left of those up there already)
     if (c.k === 'one') return { x: X(c.from) + (c.from > 3 && c.from < C.n ? one.w * 0.16 : 0), ...one };
@@ -268,7 +279,6 @@ export class Stage {
     if (!L) { L = this.list(i, beat); L.sort((a, b) => (a.ord ?? a.y) - (b.ord ?? b.y)); this.lists.set(key, L); }
     return L;
   }
-  /** which side of them the long jump's pit is, 1: right */ pit = 0;
   /** seconds since the call */ t = 0;
   /** how far off the back of the stage is, m */ depth = 0;
   /** @param {number} i @param {number} beat */
@@ -277,7 +287,7 @@ export class Stage {
     /** @type {Thing[]} */ const L = [], w = this.deckW();
     const row = (/** @type {number} */ wide, /** @type {number} */ each) => { const n = Math.max(1, Math.round(wide / each)); return Array.from({ length: n }, (_, j) => (j - (n - 1) / 2) * each); };
     if (stage === 'nxn') for (const x of row(w + 8, 4.4)) L.push(tent(x, B.y - 5.4));
-    else for (const x of row(steps ? 1 : Math.max(1, w - 4), B.w + 0.35)) L.push(banner(name, [x, B.y, B.z], B.w, stage === 'ncaa'));
+    else for (const x of this.banners(w)) L.push(banner(name, [x, B.y, B.z], B.w, stage === 'ncaa'));
     if (!this.track) {
       L.push(deck(w, 2, this.at.down, stage === 'ncaa' || stage === 'nxn'), ...row(w + 9, ROPE).map((x) => rope(x, B.y - 0.35)));
       if (stage !== 'nxn') L.push(feather(-w / 2 - 0.35, -1.2, [kit[0], kit[1] ?? '#ffffff']), feather(w / 2 + 0.35, -1.2, stage === 'ncaa' ? ['#1f5fae', '#d9a63a'] : [BLUE, RED]));
