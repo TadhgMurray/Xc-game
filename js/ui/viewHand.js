@@ -1,11 +1,12 @@
-// The page's side of the behind view drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
+// The page's side of the race drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
 // race, the sound and the panels, and sends the race's places as soon as the worker has drawn the last. For what isn't drawn there
-// (the side view, several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
+// (several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
 import { letAheadGo } from '../render/ahead.js';
 import { keptNow, pageFacts, shrunk } from '../render/standIn.js';
 import { looksLike, madeFor, sameLand } from '../render/scene.js';
 import { VIEW } from '../render/viewOpts.js';
+import { pageClouds } from '../render/sideScenery.js';
 import { drawable, pack, pictureOf, roomFor } from '../render/viewPack.js';
 import { store } from '../util.js';
 
@@ -61,7 +62,7 @@ const small = (/** @type {Worker} */ w, /** @type {string} */ url) => { void shr
  * @param {() => boolean} still whether that page is still up @returns {boolean} false where the page draws, and is to begin on them itself
  */
 export function viewAhead(course, D, n, still) {
-  if (!ON || course.track || store.get('harrier.viewPick') === 'side') return false;
+  if (!ON || course.track) return false;
   try {
     const w = begun?.w ?? open();
     begin(w, still);
@@ -72,7 +73,7 @@ export function viewAhead(course, D, n, still) {
 /** What any race over a course needs, on its way there. @param {string} id the course's @param {() => boolean} still
  * @param {FarView | null} far a view there already: its worker is told @returns {boolean} false where the page draws */
 export function viewLoad(id, still, far) {
-  if (!ON || store.get('harrier.viewPick') === 'side') return false;
+  if (!ON) return false;
   try {
     const w = far?.w ?? begun?.w ?? open();
     if (!far) begin(w, still);
@@ -83,12 +84,13 @@ export function viewLoad(id, still, far) {
 function takeAhead() { const w = begun?.w; if (begun) clearInterval(begun.timer); begun = null; return w; }
 export function dropAhead() { takeAhead()?.terminate(); }
 
-/** A race's behind view on the worker: before the race (aheadView.js), in it (ViewHand), and after, for the next over that land. The scene is the
+/** A race's view on the worker: before the race (aheadView.js), in it (ViewHand), and after, for the next over that land. The scene is the
  * worker's own; here is what it was made for. What the page asks of a Scene it keeps, it asks of this */
 export class FarView {
-  /** @param {Scene['race']} race @param {{ W: number, H: number, bar?: number, early?: boolean, land?: boolean }} o the picture's size and the height of the
-   * bar below it; early: before its race (land: only the land and the sky as yet) */
-  constructor(race, { W, H, bar = -1, early = false, land = false }) {
+  /** @param {Scene['race']} race @param {{ W: number, H: number, bar?: number, early?: boolean, land?: boolean,
+   *   view?: Scene['view'], clouds?: ImageData | null }} o the picture's size and the height of the
+   * bar below it; early: before its race (land: only the land and the sky as yet); clouds: the side view's (pageClouds) */
+  constructor(race, { W, H, bar = -1, early = false, land = false, view = 'chase', clouds = null }) {
     /** @type {import('../render/scene.js').MadeFor} */ this.made = madeFor(race);
     /** it is ready to draw, as far as it was asked for */ this.warm = false;
     /** it failed, or was let go of */ this.gone = false;
@@ -101,7 +103,7 @@ export class FarView {
     this.w = takeAhead() ?? open();
     this.w.onmessage = (e) => { this.hear(e.data); };
     this.w.onerror = (e) => { this.fail(e.message); };
-    try { this.w.postMessage({ k: 'start', n: 1, kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: this.dpr, cv: off, W, H, bar: Math.max(0, bar), early, land, q: pictureOf(race) }, [off]); } catch (e) { this.w.terminate(); throw e; }
+    try { this.w.postMessage({ k: 'start', n: 1, kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: this.dpr, cv: off, W, H, bar: Math.max(0, bar), early, land, view, clouds, q: pictureOf(race) }, [off]); } catch (e) { this.w.terminate(); throw e; }
     letAheadGo();
   }
   get race() { return this.made.race; }
@@ -117,10 +119,11 @@ export class FarView {
     // (its course and way are there already, and what is kept by them)
     this.w.postMessage({ k: 'race', n: ++this.n, again, kept: keptNow(KEPT), q: { ...pictureOf(race), course: null, plan: null } });
   }
-  /** the race is on: all of it made, for a picture of this size @param {ViewHand} hand @param {number} W @param {number} H */
-  take(hand, W, H) {
+  /** the race is on: all of it made, for a picture of its size, seen as it is there @param {ViewHand} hand */
+  take(hand) {
+    const { scene } = hand, { W, H } = scene;
     this.hand = hand; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
-    this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr });
+    this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
   }
   canRest() { return this.warm && !this.gone; }
   /** the race is over: kept for the next (Scene.rest) */
@@ -161,16 +164,16 @@ export class ViewHand {
     /** @type {unknown[]} what it was last told */ this.told = [];
     /** @type {number[][] | null} */ this.covers = null;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
-    this.far = far ?? new FarView(scene.race, { W: scene.W, H: scene.H });
-    if (far) far.take(this, scene.W, scene.H); else this.far.hand = this;
+    this.far = far ?? new FarView(scene.race, { W: scene.W, H: scene.H, view: scene.view, clouds: pageClouds(scene) });
+    if (far) far.take(this); else this.far.hand = this;
     this.w = this.far.w; this.cv = this.far.cv;
     scene.cv.after(this.cv);
-    scene.opts.chaseAway = true; // (the page makes no behind view of its own)
+    scene.opts.away = true; // (the page makes no pictures of its own)
   }
   /** it is ready to draw */
   get warm() { return this.far.warm; }
   /** the picture is its to draw */
-  get on() { return !this.gone && this.scene.view === 'chase' && this.scene.fixedS === null; }
+  get on() { return !this.gone; }
   /** it is ready to draw; until then told of the bar below the picture, whose height its sky and tree lines are made for */
   ready() {
     const b = this.scene.insetBottom;
@@ -186,9 +189,6 @@ export class ViewHand {
   }
   /** the picture moved on by dt: drawn as soon as the one before is. False where the page is to draw it @param {number} dt */
   draw(dt) {
-    const s = this.scene;
-    // (the side view made here as ever, a piece a frame, and once asked for its pictures: the race is drawn there meanwhile)
-    if (this.on && this.warm) { s.dtLast = dt; s.frameNo++; s.pp?.tick(); if ((s.turning ?? 0) > 0) s.turn(); else s.prewarm(); }
     if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
     this.moved(dt);
     if (!this.busy) this.send();
@@ -204,14 +204,14 @@ export class ViewHand {
     const { scene, A } = this;
     if (!A) return;
     this.tell();
-    pack(A, scene.race, scene, this.owed, VIEW);
+    pack(A, scene.race, scene, this.owed, VIEW, scene.view === 'side');
     this.owed = 0; this.fresh = false; this.busy = true; this.A = null;
     this.w.postMessage({ k: 'draw', A }, [A.buffer]);
   }
   /** what has been changed since it was last told */
   tell() {
     const s = this.scene, t = this.told, dpr = window.devicePixelRatio;
-    if (s.W !== this.W || s.H !== this.H || dpr !== this.dpr) { this.W = s.W; this.H = s.H; this.dpr = dpr; this.w.postMessage({ k: 'size', W: s.W, H: s.H, dpr }); }
+    if (s.W !== this.W || s.H !== this.H || dpr !== this.dpr) { this.W = s.W; this.H = s.H; this.dpr = dpr; this.w.postMessage({ k: 'size', W: s.W, H: s.H, dpr, clouds: pageClouds(s) }); }
     if (s.covers !== this.covers) { this.covers = s.covers; this.w.postMessage({ k: 'over', covers: s.covers }); }
     if (t.length && t[0] === s.rival && t[1] === s.highlightTeam && t[2] === s.labels && t[3] === s.ghost) return;
     const first = !t.length;
@@ -224,7 +224,7 @@ export class ViewHand {
   leave() {
     if (this.gone) return null;
     this.gone = true; this.far.hand = null; this.cv.remove(); this.show(false); this.idle?.();
-    this.scene.opts.chaseAway = false;
+    this.scene.opts.away = false;
     if (this.far.canRest()) return this.far;
     this.far.dispose();
     return null;

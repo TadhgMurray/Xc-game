@@ -47,8 +47,9 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
- *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
+ *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, away?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); away: both views are drawn elsewhere (ui/viewHand.js), so there is
+ *   nothing to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -290,16 +291,16 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.chase?.forRunners();
   }
-  /** Whether what it is made of can do for another race, once this one is over: the behind view, and never the side view. */
+  /** Whether what it is made of can do for another race, once this one is over: the behind view, if it was all made (the side view's own is made again). */
   canRest() {
     const v = this.chase;
-    return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && this.view === 'chase' && !this.sideShown && !this.opts.shared && !this.course.track;
+    return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && !this.opts.shared && !this.course.track;
   }
   /** Its race over: what a race looked at again needs none of let go of */
   rest() {
     this.follow = this.ghost = this.rival = null; this.highlightTeam = null;
     this.parts = []; this.rain = []; this.flakes = [];
-    this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
+    this.view = 'chase'; this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
     this.out.clearRect(0, 0, this.cv.width, this.cv.height);
   }
   /** Another race on the same land (sameLand), after the one before it: all as it was before that, and what it has otherwise made again. @param {SceneRace} race */
@@ -558,7 +559,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -569,13 +570,7 @@ export class Scene {
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { // (the palette's table, where the behind view is drawn elsewhere: the page hasn't made it, and made it whole in the side view's first frame)
-      const g = this.gq;
-      if (!g || g.pre || !this.opts.chaseAway) return true;
-      if (!g.built) { g.buildStep(); return false; }
-      if (this.art && this.pp) g.warm(this.art);
-      return true;
-    }, () => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
@@ -807,7 +802,7 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && !this.opts.away && (v === 'chase' || !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
     this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;

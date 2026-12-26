@@ -1,4 +1,4 @@
-// The behind view drawn off the page's thread (?viewworker=0: on it, as where this can't run): by the same scene.js and chase.js as on the page, on
+// The race drawn off the page's thread, from behind or from the side (?viewworker=0: on it, as where this can't run): by the same scene.js as on the page, on
 // the page's own canvas handed over. The race stays on the page, which sends each picture's places (render/viewPack.js) and
 // gets the array back once it is drawn (ui/viewHand.js).
 
@@ -14,9 +14,10 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {Scene['race']} */ let race;
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
 /** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
+/** its last race's scene kept as it was (Scene.rest); not (left before it was all made): the next is made afresh */ let rested = false;
 /** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
-/** the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
-const inDepth = () => { const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
+/** from behind, the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = () => { if (scene.view !== 'chase') return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
@@ -61,7 +62,8 @@ const DO = {
     const [{ preloadChase }, , , , , { loadLidar }, , , { warmWorkers }] = await code;
     loadLidar(id); preloadChase(); warmWorkers();
   },
-  /** @param {{ n: number, bar: number, early: boolean, land: boolean, kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement, W: number, H: number, q: Picture }} m */
+  /** @param {{ n: number, bar: number, early: boolean, land: boolean, view: Scene['view'], clouds: ImageData | null, kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement,
+   *   W: number, H: number, q: Picture }} m */
   async start(m) {
     const [{ Scene }, pk, { VIEW }, , { stopAhead }, , , { dropBaked, lookedAt }] = await code;
     P = pk; look = VIEW;
@@ -71,8 +73,8 @@ const DO = {
     Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
     sized(m.cv, m.W, m.H);
     // (it makes the other view's pieces before the gun as the page would: their colors are kept from the palette, and the ground shows it)
-    scene = new Scene(m.cv, { hardClip: true });
-    scene.view = 'chase';
+    scene = new Scene(m.cv, { hardClip: true, clouds: m.clouds });
+    scene.view = m.view;
     scene.insetBottom = bar; scene.landOnly = m.land;
     race = P.raceFrom(m.q);
     if (early) lookedAt(race.course.id, () => scene.setRace(race)); else scene.setRace(race);
@@ -83,20 +85,24 @@ const DO = {
   race(m) {
     settle(m.kept);
     race = P.raceFrom({ ...m.q, course: race.course, plan: race.plan });
-    if (m.again) scene.again(race); else scene.swapRace(race);
+    if (!m.again) scene.swapRace(race);
+    else if (rested) scene.again(race);
+    else { scene.view = 'chase'; scene.quant = null; scene.setRace(race); }
     return ready(m.n);
   },
-  /** its race is on @param {{ n: number, W: number, H: number, dpr: number }} m */
+  /** its race is on @param {{ n: number, W: number, H: number, dpr: number, view: Scene['view'], clouds: ImageData | null }} m */
   async on(m) {
     const [, , , , { stopAhead }, , , { raced }] = await code;
     stopAhead(); early = false; scene.landOnly = false; raced(race.course.id);
+    scene.view = m.view; scene.opts.clouds = m.clouds;
     if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
     return ready(m.n);
   },
   /** its race is over */
   rest() {
-    if (!scene.canRest()) throw new Error('nothing to keep');
-    pump?.off(); pump = null; scene.rest();
+    pump?.off(); pump = null;
+    rested = scene.canRest();
+    if (rested) scene.rest();
   },
   /** let go of, another to be begun */
   async drop() {
@@ -116,11 +122,12 @@ const DO = {
   },
   /** what lies over the picture @param {{ covers: number[][] }} m */
   over(m) { scene.covers = m.covers; },
-  /** @param {{ W: number, H: number, dpr: number }} m */
-  size(m) { globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
+  /** @param {{ W: number, H: number, dpr: number, clouds: ImageData | null }} m */
+  size(m) { scene.opts.clouds = m.clouds; globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
   /** @param {{ A: Float64Array<ArrayBuffer> }} m */
   draw({ A }) {
-    P.unpack(A, race, scene, look);
+    const v = P.unpack(A, race, scene, look);
+    if (v !== scene.viewNext) scene.turnTo(v); // (the one on show goes on till the other is ready)
     try { inDepth(); scene.frame(A[1]); } finally { post({ k: 'drawn', A }, [A.buffer]); }
   },
 };
