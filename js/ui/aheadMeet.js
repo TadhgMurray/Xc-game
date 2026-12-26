@@ -2,7 +2,7 @@
 // race is set up on does. How wide the start is depends on how many run. A meet's field says it in a career: it is picked
 // on a copy of the career (1 to 2 ms), and thrown away once counted.
 
-import { beginRace } from './aheadView.js';
+import { beginRace, dropRested, farNow, restsOver } from './aheadView.js';
 import { aheadOf, stopAhead } from '../render/ahead.js';
 import { warmWorkers, workerOn } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
@@ -10,31 +10,43 @@ import { preloadChase } from '../render/scene.js';
 import { Race } from '../sim/race.js';
 import { courseRating } from '../sim/rating.js';
 import { store } from '../util.js';
+import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 
-/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, viewed?: boolean }} Coming the race to come, n running; viewed: its view is begun on already */
+/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean, viewed?: boolean }} Coming the race to come,
+ * n running; solo: you alone at the keys, on a screen of your own; viewed: its view is begun on already */
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
 /** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
+/** ms after a replay is closed, until the browser has its memory back */ const FREED = 8000;
 /** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
+/** the last asked for, asked for again @type {(() => void) | null} */ let asked = null;
 /** whether the page of now is still the one shown */
 const onPage = () => { const page = document.querySelector('.screen.on')?.firstElementChild; return () => !!page?.isConnected; };
 
 /** @param {{ course: Coming['course'], distance: number, entrants: unknown[] }} o a race all but built @returns {Coming} */
 export const coming = ({ course, distance, entrants }) => ({ course, distance, n: entrants.length });
-/** What any race over a course needs, on its way. @param {{ id: string }} course */
-export function aheadLoad(course) { loadLidar(course.id); preloadChase(); warmWorkers(); }
+/** What any race over a course needs, on its way. @param {{ id: string }} course @param {boolean} [solo] yours alone: fetched where it'll be drawn */
+export function aheadLoad(course, solo) {
+  if (solo && viewLoad(course.id, onPage(), farNow())) return;
+  loadLidar(course.id); preloadChase(); warmWorkers();
+}
 /** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o */
-export function aheadRace({ course, distance, n }) {
+export function aheadRace({ course, distance, n, solo }) {
   if (course.track) return;
-  aheadLoad(course);
+  if (restsOver(course, distance, n)) return; // (the last race's view, still here, is its)
+  dropRested(true);
+  if (solo && viewAhead(/** @type {any} */ (course), distance, n, onPage())) { stopAhead(); return; } // (made where it'll be drawn)
+  dropAhead(); aheadLoad(course);
   aheadOf(/** @type {any} */ (course), distance, n);
 }
 /**
  * Begin on it once the page has been stayed on. @param {() => Coming | null} ask asked then (null: none)
  * @param {() => boolean} [still] whether it is still to come (a page drawn again and again, as a lobby is, knows for itself)
+ * @param {number} [wait] ms
  */
-export function aheadSoon(ask, still = onPage()) {
+export function aheadSoon(ask, still = onPage(), wait = STAY) {
   clearTimeout(timer);
+  asked = () => { aheadSoon(ask, still, FREED); };
   timer = setTimeout(() => {
     if (!still()) return; // (gone on to another page)
     try {
@@ -43,7 +55,7 @@ export function aheadSoon(ask, still = onPage()) {
       if (!o.viewed) aheadRace(o);
       if (!o.course.track) timer = setTimeout(() => { if (still()) courseRating(/** @type {any} */ (o.course), o.distance); }, RATE);
     } catch (e) { console.warn('race not begun early', e); }
-  }, STAY);
+  }, wait);
 }
 /**
  * @template C @param {C} c the career, left as it is @param {(copy: C) => { course: { id: string }, distance: number,
@@ -55,10 +67,17 @@ export function aheadMeet(c, setup, mode = 'player') {
     const o = setup(structuredClone(c));
     if (/** @type {Coming['course']} */ (o.course).track || !workerOn() || store.get('harrier.viewPick') === 'side') return coming(o);
     // (its whole view, made for a race of the copy's: the real one looks the same, and takes it)
-    aheadLoad(o.course);
+    aheadLoad(o.course, mode === 'player');
     beginRace({ course: /** @type {any} */ (o.course), D: o.distance, n: o.entrants.length }, () => new Race(/** @type {any} */ (o)), still, mode);
     return { ...coming(o), viewed: true };
   });
 }
 /** the race is on: it makes the rest itself */
-export function leaveMeet() { clearTimeout(timer); stopAhead(); }
+export function leaveMeet() { clearTimeout(timer); asked = null; stopAhead(); }
+/** A replay is opened over the page: its view and the next race's, begun on a worker, held a good 100 MB between them. The worker is
+ * let go of. @returns {() => void} the replay closed again: the race begun on again, if it is still to come */
+export function holdAhead() {
+  const again = asked;
+  clearTimeout(timer); dropAhead();
+  return () => { if (again && again === asked) again(); };
+}

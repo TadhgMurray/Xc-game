@@ -3,7 +3,7 @@
 // to the workers, all in the page's spare time. The race's own view asks for the very same jobs (buildPool.js job: the
 // same arguments, number for number) and finds them done or under way; a guess that was wrong is asked for by nobody.
 
-import { WAIT, ahead, dropEarly, workerOn } from './buildPool.js';
+import { WAIT, ahead, dropEarly, restWorkers, workerOn } from './buildPool.js';
 import { dropPlanted } from './planted.js';
 import { dropBaked } from './bakeCache.js';
 import { startOf } from '../sim/startWidth.js';
@@ -14,7 +14,8 @@ let gen = 0, now = '';
 /** the page's spare time, or a moment of it where a browser won't say (Safari) @param {(ms: number) => void} f */
 const spare = (f) => {
   if (globalThis.requestIdleCallback) globalThis.requestIdleCallback((d) => f(Math.min(8, d.timeRemaining())));
-  else setTimeout(() => f(4), 40);
+  else if (typeof document !== 'undefined' && document.body) setTimeout(() => f(4), 40);
+  else setTimeout(() => f(12), 0); // (on the view's worker, with nothing to hold up: viewWorker.js)
 };
 
 /**
@@ -47,3 +48,5 @@ export function aheadOf(course, D, n) {
 }
 /** no more of it: a race is starting, or another course was picked (the jobs begun are kept for the race) */
 export function stopAhead() { gen++; now = ''; }
+/** nor any use for what was begun: the race is drawn elsewhere (ui/viewHand.js), and its workers held on to all they made it with */
+export function letAheadGo() { stopAhead(); dropEarly(); dropPlanted(); dropBaked(''); restWorkers(); }

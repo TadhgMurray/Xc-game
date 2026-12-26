@@ -13,6 +13,7 @@ import { routeSteps } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
 import { store } from '../util.js';
 import { barHeight } from './raceScreen.js';
+import { farAble, FarView } from './viewHand.js';
 
 /** @typedef {import('../sim/race.js').Race} Race */
 /** the longest piece of it at a time, ms (a piece can be longer) */ const PIECE = 6;
@@ -20,15 +21,16 @@ import { barHeight } from './raceScreen.js';
 /** how often it is looked at (ms): what waits on the GPU has no answer to wake it, and the page may have been left */ const LOOK = 40;
 /** and let go of once its page has been gone so long (ms): the race's own page takes it in the same press */ const GONE = 1500;
 
-/** @typedef {{ scene: Scene, pump: WarmPump, still: () => boolean, timer: ReturnType<typeof setInterval>, left: number }} Kept */
+/** @typedef {Scene | FarView} View a race's behind view, on the page or on the worker that draws it (viewHand.js)
+ * @typedef {{ scene: View, pump: WarmPump | null, still: () => boolean, timer: ReturnType<typeof setInterval>, left: number }} Kept */
 /** @type {Kept | null} */
 let kept = null;
-/** the last race's, over @type {{ scene: Scene, timer: ReturnType<typeof setInterval> } | null} */
+/** the last race's, over @type {{ scene: View, timer: ReturnType<typeof setInterval> } | null} */
 let resting = null;
 /** how long after that page is gone it is still kept (ms): the page a quick race is set up on begins on its race a second or so after it is opened */
 const REST = 4000;
 let touched = -Infinity;
-const touch = () => { touched = performance.now(); if (kept) kept.pump.off(); };
+const touch = () => { touched = performance.now(); kept?.pump?.off(); };
 /** the height of the bar below the race's picture, by the page's size and what the race is for: the sky is made for the height above it
  * @type {Map<string, number>} */
 const bars = new Map();
@@ -65,10 +67,10 @@ export const canBegin = (race) => workerOn() && typeof document !== 'undefined' 
  */
 export function beginView(race, still, mode = 'player') {
   if (kept?.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
-  dropView();
+  dropView(true);
   const was = canBegin(race) ? takeRested(race) : null;
   if (was) { keep(was, still); return; }
-  dropRested();
+  dropRested(true);
   if (!canBegin(race)) return;
   stopAhead(); dropEarly(); dropPlanted(); dropBaked(race.course.id); // (one course's pictures kept, not those of all looked at)
   const n = ++turn, bit = (/** @type {() => void} */ f) => setTimeout(() => { if (n === turn && !kept && still()) f(); }, 0);
@@ -94,6 +96,9 @@ export function beginRace({ course, D, n }, make, still, mode) {
 /** the last begun @type {number} */ let turn = 0;
 /** @param {Race} race @param {() => boolean} still @param {string} mode */
 function start(race, still, mode) {
+  if (mode === 'player' && farAble(race)) {
+    try { keep(new FarView(race, { W: window.innerWidth, H: window.innerHeight, bar: barFor(race, mode), early: true, land: small() }), still); return; } catch (e) { console.warn('view worker unavailable', e); }
+  }
   const cv = document.createElement('canvas'), W = window.innerWidth, H = window.innerHeight;
   cv.className = 'race-cv';
   sized(cv, W, H);
@@ -103,31 +108,32 @@ function start(race, still, mode) {
   lookedAt(race.course.id, () => { scene.setRace(/** @type {any} */ (race)); });
   keep(scene, still);
 }
-/** made ready between the frames, while its page is there @param {Scene} scene @param {() => boolean} still */
+/** made ready between the frames, while its page is there (on the worker by itself) @param {View} scene @param {() => boolean} still */
 function keep(scene, still) {
-  /** @type {Kept} */ const k = (kept = { scene, pump: new WarmPump(), still, left: 0, timer: setInterval(() => look(k), LOOK) });
+  /** @type {Kept} */ const k = (kept = { scene, pump: scene instanceof FarView ? null : new WarmPump(), still, left: 0, timer: setInterval(() => look(k), LOOK) });
   for (const e of ['scroll', 'wheel', 'pointerdown', 'touchmove']) document.addEventListener(e, touch, { passive: true, capture: true });
 }
 /** @param {Kept} k */
 function look(k) {
   if (kept !== k) return;
-  const t = performance.now();
-  if (!k.still()) { if (!k.left) { k.left = t; k.pump.off(); } if (t - k.left > GONE) { dropView(); dropBaked(''); } return; }
+  const t = performance.now(), { scene, pump } = k;
+  if (scene instanceof FarView && scene.gone) { stop(); return; }
+  if (!k.still()) { if (!k.left) { k.left = t; pump?.off(); } if (t - k.left > GONE) { dropView(); dropBaked(''); } return; }
   k.left = 0;
-  if (!k.pump.done && t - touched > HOLD) k.pump.on(() => lookedAt(k.scene.course.id, () => k.scene.warmUp(PIECE)));
+  if (pump && !(scene instanceof FarView) && !pump.done && t - touched > HOLD) pump.on(() => lookedAt(scene.course.id, () => scene.warmUp(PIECE)));
 }
 function stop() {
   const k = kept;
   kept = null; turn++;
   if (!k) return null;
-  k.pump.off(); clearInterval(k.timer);
+  k.pump?.off(); clearInterval(k.timer);
   for (const e of ['scroll', 'wheel', 'pointerdown', 'touchmove']) document.removeEventListener(e, touch, { capture: true });
   return k.scene;
 }
 /**
  * A race over: its scene kept for the next one over that land (its canvas with it), if it can be; false: the caller's to let go of.
  * Only as long as the page after it is up (its results, or the page the race was set up on; not the menu), or the race after is begun from
- * them. @param {Scene} scene
+ * them. @param {View} scene
  */
 export function restView(scene) {
   dropRested();
@@ -144,41 +150,57 @@ export function restView(scene) {
   resting = { scene, timer: setInterval(look, 250) };
   return true;
 }
-/** the last race's let go of (another scene is to be made: a replay, a race of several players) */
-export function dropRested() {
+/** (more: the worker it is on is left for another) @param {View} v @param {boolean} [more] */
+const letGo = (v, more) => { if (more && v instanceof FarView) v.giveBack(); else v.dispose(); };
+/** the last race's let go of (another scene is to be made: a replay, a race of several players) @param {boolean} [more] another view to come on its worker */
+export function dropRested(more) {
   const r = resting;
   resting = null;
-  if (r) { clearInterval(r.timer); r.scene.dispose(); }
+  if (r) { clearInterval(r.timer); letGo(r.scene, more); }
 }
 /** it, for a race over the same land; for another it is let go of @param {Race} race */
 function takeRested(race) {
   const r = resting;
   if (!r) return null;
-  if (!r.scene.sameLand(race)) { dropRested(); return null; }
+  if (!r.scene.sameLand(race)) { dropRested(true); return null; }
   resting = null; clearInterval(r.timer);
+  if (r.scene instanceof FarView) { r.scene.again(race); return r.scene; }
   const { cv } = r.scene;
   sized(cv, window.innerWidth, window.innerHeight);
   r.scene.again(/** @type {any} */ (race));
   return r.scene;
 }
-/** let go of: its jobs on the workers with it */
-export function dropView() {
+/** let go of: its jobs on the workers with it @param {boolean} [more] another to come on its worker */
+export function dropView(more) {
   const s = stop();
   if (!s) return;
-  s.dispose(); cutWork();
+  letGo(s, more); if (!(s instanceof FarView)) cutWork();
 }
-/** The view made for a race, as far as it has got, or one that looks the same; none: null. @param {Race} race @returns {Scene | null} */
-export function takeView(race) {
+/** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n */
+export function restsOver(course, D, n) {
+  const was = resting?.scene.race;
+  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n);
+}
+/** the view on the worker, made or kept, if there is one */
+export const farNow = () => { const v = kept?.scene ?? resting?.scene; return v instanceof FarView && !v.gone ? v : null; };
+/** The view made for a race, as far as it has got, or one that looks the same; none: null.
+ * @param {Race} race @param {boolean} alone whether the worker may draw it (viewHand.js) @returns {View | null} */
+export function takeView(race, alone) {
   let s = stop();
-  if (s && !s.looksLike(race)) { s.dispose(); cutWork(); s = null; }
-  if (s) dropRested(); else s = takeRested(race);
+  const had = s;
+  if (s && !s.looksLike(race)) { letGo(s, true); if (!(s instanceof FarView)) cutWork(); s = null; }
+  if (s) dropRested(); else if (!alone && resting?.scene instanceof FarView) dropRested(); else s = takeRested(race);
   if (!s) return null;
+  if (s instanceof FarView) {
+    if (alone) { if (s === had) s.swapRace(race); return s; }
+    s.dispose(); return null;
+  }
   if (s.race !== race) s.swapRace(race);
   s.landOnly = false; raced(race.course.id);
   delete /** @type {any} */ (s.cv).clientWidth; delete /** @type {any} */ (s.cv).clientHeight;
   return s;
 }
 /** (for the tests, and tools timing the way in) */
-export const viewKept = () => kept && { scene: kept.scene, done: kept.pump.done };
+export const viewKept = () => kept && { scene: kept.scene, done: kept.pump ? kept.pump.done : kept.scene instanceof FarView && kept.scene.warm };
 /** (the same) */
 export const viewResting = () => resting?.scene ?? null;

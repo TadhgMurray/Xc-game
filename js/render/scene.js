@@ -47,7 +47,8 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean }} SceneOpts
+ *   sideOnly?: boolean, hardClip?: boolean, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -87,6 +88,20 @@ function lyingOf(race) {
 const kitsOf = (race) => Object.values(race.teams).map(kitFor);
 /** a gray sky in it, or none said (quantizer) @param {SceneRace} race */
 function grayOf({ weather: wx }) { return wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
+/** What a behind view was made for: a scene says it of its own, and the page of one on a worker (ui/viewHand.js)
+ * @typedef {{ race: SceneRace, lying: number, wetAt0?: number, style: string }} MadeFor */
+/** @param {SceneRace} race @returns {MadeFor} */
+export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.track.wet, style: styleFrom(store.get('harrier.gfx')) });
+/** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
+export function sameLand({ race: was, style }, race) {
+  const T = was.track, t = race.track;
+  return race.course === was.course && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+    same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
+    !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
+}
+/** and those the same too @param {MadeFor} v @param {SceneRace} race */
+export const looksLike = (v, race) => sameLand(v, race) && lyingOf(race) === v.lying && race.track.wet === v.wetAt0 &&
+  grayOf(race) === grayOf(v.race) && same(kitsOf(v.race), kitsOf(race));
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -261,15 +276,11 @@ export class Scene {
   /** Whether a race looks as this one's does, all but its runners: the same course, distance, sky, water lying on it and
    * teams' tents, in the style drawn in now (a view made for one will do for the other: ui/aheadView.js). @param {SceneRace} race */
   looksLike(race) {
-    const was = this.race;
-    return this.sameLand(race) && lyingOf(race) === this.lying && race.track.wet === this.wetAt0 && grayOf(race) === grayOf(was) && same(kitsOf(was), kitsOf(race));
+    return looksLike(this, race);
   }
   /** whether it is run over the same land, all but its teams, its sky and the water lying there the same @param {SceneRace} race */
   sameLand(race) {
-    const was = this.race, T = was.track, t = race.track;
-    return race.course === was.course && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
-      same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
-      !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && this.style === styleFrom(store.get('harrier.gfx'));
+    return sameLand(this, race);
   }
   /** another race that looks the same (looksLike) in the place of this one @param {SceneRace} race */
   swapRace(race) {
@@ -548,7 +559,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -714,7 +725,9 @@ export class Scene {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
     this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
     if (this.clipRow === Infinity) return false;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    // (to the last column's far side where a clip cuts hard: that column, partly on the page, was left as an old picture had it)
+    const w = this.opts.hardClip ? Math.ceil(this.W * this.dpr) / this.dpr : this.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     return true;
   }
 
@@ -789,7 +802,7 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
     this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;

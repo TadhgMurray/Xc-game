@@ -407,7 +407,7 @@ function ready(st) {
   clearTimeout(soon);
   if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
   // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
-  withCode((m) => m.aheadLoad(course));
+  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
     withCode((m) => m.beginRace({ course, D: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }, () => soloSoon(st), () => onSetup() && st.course === id));
