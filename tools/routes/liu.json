@@ -1,7 +1,0 @@
-{"id":"liu","lap":8191,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
-"pieces":{
-},
-"races":{
-"8000":{"who":"men","official":8000.0,"run":[["lap",376,8190]],"length":7814,"source":"Long Island University's own course map","note":"three long loops, then two short"},
-"6000":{"who":"women","official":6000.0,"run":[["lap",391,704],["lap",5386,6761],["lap",5386,6761],["lap",5386,8190]],"length":5869,"source":"Long Island University's own course map","note":"four short loops"},
-"5000":{"who":"high school","official":5000.0,"run":[["lap",381,3826],["lap",6761,8190]],"length":4875,"source":"Long Island University's own course map","note":"two long loops, then the short one"}}}
