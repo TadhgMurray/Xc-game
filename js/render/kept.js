@@ -124,14 +124,18 @@ export function letGo(L, i, n) {
   for (let k = Math.max(0, i - n); k < i; k++) if (L[k]) L[k] = undefined;
 }
 
-/** where a still thing stands: on the course's middle at its meter, or (stakes) at its edge. ks, kG, kT: what that was worked
- * out for @typedef {{ s: number, side?: number, ks?: number, kG?: any, kT?: any, ax?: number, ay?: number, az?: number, ex?: number, ey?: number, ez?: number }} Placed */
-/** whether what was worked out for a thing still holds; if not, its place on the course's middle is worked out again
- * @param {View} v @param {Placed} it */
+/** where a still thing stands, for the ground and the land it was worked out on (G, T). A: x, y, z on the course's middle at its
+ * meter, then (stakes) x, y, z at its edge and its flag's color. (Numbers side by side: read off the things themselves, which are of a
+ * dozen shapes, each number was an object made, a few thousand of them a frame.)
+ * @typedef {{ G: any, T: any, A: Float64Array }} Place */
+/** a still thing: its meter, s, never changes @typedef {{ s: number, side?: number, pl?: Place }} Placed */
+/** where a still thing stands, worked out once @param {View} v @param {Placed} it @returns {Float64Array} */
 export function placed(v, it) {
-  if (it.ks === it.s && it.kG === v.gnd && it.kT === v.terrain) return;
-  const a = v.at(it.s);
-  it.ks = it.s; it.kG = v.gnd; it.kT = v.terrain; it.ax = a.x; it.ay = a.y; it.az = v.z(it.s); it.ex = NaN;
+  const p = it.pl;
+  if (p && p.G === v.gnd && p.T === v.terrain) return p.A;
+  const a = v.at(it.s), A = Float64Array.of(a.x, a.y, v.z(it.s), NaN, NaN, NaN, -1);
+  it.pl = { G: v.gnd, T: v.terrain, A };
+  return A;
 }
 
 /** a color d meters off, paled as fog() pales it, as the 3D picture packs it @param {number} c @param {number} d
@@ -153,17 +157,17 @@ const direct = (g, v, fog) => !!(g.kept && g.whiteEntry && g.atlasTex && g.sv &&
 const POLE = hexInt('#ece8de');
 /**
  * A stake of the rope's, and its flag, as chaseProps.js stake() draws them: false if it has to. dd: how far off it is sorted
- * @param {GroundGL} g @param {View} v @param {Placed & { side: number, flag?: number }} it @param {number} dd @param {{ D?: number, K?: number }} fog
+ * @param {GroundGL} g @param {View} v @param {Placed & { side: number }} it @param {number} dd @param {{ D?: number, K?: number }} fog
  * @param {ArrayLike<number>} M the canvas's matrix @param {(s: number) => number} flagOf a stake's flag's color (-1: it has none)
  */
 export function drawStake(g, v, it, dd, fog, M, flagOf) {
   if (!direct(g, v, fog)) return false;
-  placed(v, it);
-  if (Number.isNaN(it.ex)) {
+  const A = placed(v, it);
+  if (Number.isNaN(A[3])) {
     const q = { a: v.at(it.s), z: v.z(it.s), s: it.s }, [x, y, z] = v.edge(q, it.side * v.hw(it.s), 0);
-    it.ex = x; it.ey = y; it.ez = z; it.flag = flagOf(it.s);
+    A[3] = x; A[4] = y; A[5] = z; A[6] = flagOf(it.s);
   }
-  const X = /** @type {number} */ (it.ex), Y = /** @type {number} */ (it.ey), Z = /** @type {number} */ (it.ez);
+  const X = A[3], Y = A[4], Z = A[5];
   if (g.out(X, Y, Z, 2)) return true;
   const { cam, F } = v, dx = X - cam.x, dy = Y - cam.y, dz = Z - cam.z, fwd = dx * v.cy_ + dy * v.sy_, d = fwd * v.cp_ - dz * v.sp_;
   if (d < NEAR) return true;
@@ -174,12 +178,12 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
   corners(0, x, yt, x + n, yt, x + n, y1, x, y1);
   strip(g, 1, hazy(POLE, d, sky, fog), 1, dd);
-  if (/** @type {number} */ (it.flag) < 0) return true;
+  if (A[6] < 0) return true;
   const t = py - 0.95 * k, fw = 0.26 * k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * k;
   const ax = M[0] * px + M[2] * t + M[4], ay = M[1] * px + M[3] * t + M[5], bx = px + fw, by = t + 0.08 * k + wave, cy = t + 0.18 * k;
   const ex = M[0] * px + M[2] * cy + M[4], ey = M[1] * px + M[3] * cy + M[5];
   corners(0, ax, ay, M[0] * bx + M[2] * by + M[4], M[1] * bx + M[3] * by + M[5], ex, ey, ex, ey);
-  strip(g, 1, hazy(/** @type {number} */ (it.flag), d, sky, fog), 1, dd);
+  strip(g, 1, hazy(A[6], d, sky, fog), 1, dd);
   return true;
 }
 

@@ -69,9 +69,10 @@ const HAIR_ODDS = [[0.36, 'short'], [0.56, 'long'], [0.64, 'bald'], [0.8, 'cap']
  */
 // eslint-disable-next-line max-params -- the call shape chase.js and chaseScenery.js use
 export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
+  if (!sp.sign && sp.h * s < 10) { fanBlocks(ctx, sp, s, x, y); return; } // (only specks: at 18 px tall the blocks read as a gray box with a hand)
   const h = sp.h, seed = sp.seed, R = (/** @type {number} */ k) => hash(Math.round(seed * 97), k);
   const cold = !!o.cold || !!sp.hat;
-  const hair = FAN_HAIR[Math.floor(R(1) * FAN_HAIR.length)];
+  const hair = hairOf(sp);
   /** @type {FanMode} */
   let mode = 'idle';
   if (sp.umbrella) mode = 'brolly';
@@ -81,10 +82,9 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   /** @type {FanHair} */
   const style = sp.hat ? 'beanie' : HAIR_ODDS.find(([p]) => v < p)?.[1] ?? cold2;
   /** @type {FrontFan} */
-  const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: 0.092, ry: 0.112, sh: -h * 0.8, hip: -h * 0.47,
+  const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: HEAD_X, ry: HEAD_Y, sh: -h * 0.8, hip: -h * 0.47,
       ph: t * 7 + seed, s };
   if (sp.sign) { signGuy(F, x, y); return; }
-  if (h * s < 10) { fanBlocks(F, x, y); return; } // (only specks: at 18 px tall the blocks read as a gray box with a hand)
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // body type: the body is drawn wider or narrower, the head as it is
@@ -160,9 +160,12 @@ function signGuy(F, x, y) {
   ctx.restore();
 }
 
-/** far away: a few blocks @param {FrontFan} F @param {number} x @param {number} y */
-function fanBlocks({ ctx, sp, s, hc, rx, ry, hair }, x, y) {
-  const h = sp.h;
+/** half as wide as a head, and half as tall, m */ const HEAD_X = 0.092, HEAD_Y = 0.112;
+/** @param {Fan} sp */
+const hairOf = (sp) => FAN_HAIR[Math.floor(hash(Math.round(sp.seed * 97), 1) * FAN_HAIR.length)];
+/** far away: a few blocks @param {CanvasRenderingContext2D} ctx @param {Fan} sp @param {number} s @param {number} x @param {number} y */
+function fanBlocks(ctx, sp, s, x, y) {
+  const h = sp.h, hc = -h * 0.925, rx = HEAD_X, ry = HEAD_Y, hair = hairOf(sp);
   ctx.fillStyle = sp.pants; ctx.fillRect(x - 0.14 * s, y - h * 0.5 * s, 0.28 * s, h * 0.5 * s);
   ctx.fillStyle = sp.coat; ctx.fillRect(x - 0.2 * s, y - h * 0.82 * s, 0.4 * s, h * 0.38 * s);
   if (sp.cheer > 0.62) {

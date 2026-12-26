@@ -57,7 +57,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {(q: Spot, off: number, h?: number) => Vec3} Edge a world point `off` across from q, h above it */
 /**
  * @typedef {{ s: number, a: At, z: number, hw: number, terr: string, mud: number, rut: number, lo: number | null,
- *   ck: number, g: number, c: Proj | null }} Sample a sample along the course ahead
+ *   ck: number, g: number, c: Proj | null, at?: Proj }} Sample a sample along the course ahead
  */
 /** @typedef {import('../sim/types.js').Theme} Theme */
 /** @typedef {import('./sceneTypes.js').SceneFeature} Feature */
@@ -109,6 +109,7 @@ const F0 = new Float32Array(0);
 
 /** @param {Track} tr @param {string} type */
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
+/** the going at the sample being worked out (ChaseView.samples) */ const GO = { o: /** @type {number | null} */ (null), k: 0.5, rut: 0.5, firm: 0.5 };
 /** @param {Sample} a @param {Sample} b */
 const depthOf = (a, b) => (a.c ?? b.c)?.d ?? 1;
 
@@ -203,6 +204,7 @@ export class ChaseView {
   /** @type {ReturnType<ChaseView['makeBehind']> | undefined} */ _behind;
   /** @type {Float64Array[] | undefined} */ _strips; // each strip's corners on the map, and their bounds (reground)
   /** @type {Sample[] | undefined} */ _S;
+  /** samples()'s, kept @type {any[] | undefined} */ _samples;
   /** @type {HTMLCanvasElement | undefined} */ _ghost;
   /** @type {Generator<unknown, void> | undefined} */ _bs;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
@@ -223,7 +225,7 @@ export class ChaseView {
     /** @type {(Item | null | undefined)[]} */ this._stakeI = [];
     /** @type {(Item | null | undefined)[]} */ this._ropeI = [];
     /** @type {any} */ this._fanTh = null;
-    /** @type {{ gl: boolean, sig: number, L: any[] } | undefined} treeItems' list of trees */ this._flatT = undefined;
+    /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
@@ -1043,16 +1045,21 @@ export class ChaseView {
   }
   /**
    * Samples along the course from the camera (cs) to sMax: closer together near the camera. @param {number} cs @param
-   * {number} sMax
+   * {number} sMax @returns {Sample[]} the same ones every frame, written over: read before the next are asked for
    */
   samples(cs, sMax) {
-    const tr = this.sc.track, D = tr.D, g = this.geom, S = [];
+    /** @type {Sample[]} */ const S = [], pool = /** @type {any[]} */ (this._samples ??= []);
+    const tr = this.sc.track, D = tr.D, g = this.geom;
     for (let s = cs + 0.6; s <= sMax;) {
       const a = this.at(s), z = this.z(s), i = tr.idx(clamp(s, 0, D - 1));
-      const go = tr.goingAt(i), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
-      S.push({ s, a, z, hw: this.hw(s), terr: s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i], mud, rut: go ? go.rut : mud, lo: go?.o ??
-          null,
-        ck: go?.k ?? 0, g: tr.grade[i], c: this.proj(a.x, a.y, z) });
+      const go = tr.goingAt(i, GO), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
+      const q = (pool[S.length] ??= { s: 0.5, a, z: 0.5, hw: 0.5, terr: '', mud: 0.5, rut: 0.5, lo: null, ck: 0.5, g: 0.5, c: null, at: { x: 0.5, y: 0.5, d: 0.5, k: 0.5 } });
+      q.s = s; q.a = a; q.z = z; q.hw = this.hw(s);
+      q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i];
+      q.mud = mud; q.rut = go ? go.rut : mud; q.lo = go?.o ?? null; q.ck = go?.k ?? 0; q.g = tr.grade[i];
+      q.c = this.projTo(a.x, a.y, z) ? q.at : null;
+      q.at.x = PROJ[0]; q.at.y = PROJ[1]; q.at.d = PROJ[2]; q.at.k = PROJ[3];
+      S.push(q);
       const ds = s - cs, k = g?.bank && ds < 110 ? bankAmount(g, this.lapPos(s)) : 0;
       // where a bank rises or falls, closely enough that the surface curves smoothly
       s += Math.min(ds >= 340 ? 18 : ds >= 160 ? 10 : ds >= 60 ? 6 : ds >= 18 ? 3 : 1.5, k > 0 && k < 1 ?
@@ -1134,11 +1141,14 @@ export class ChaseView {
       if (!this._flatT || this._flatT.gl !== gl || this._flatT.sig !== sig) {
         /** @type {any[]} */ const L = [];
         for (const cell of this.aTrees.values()) for (const t of cell) if (t.h && !(t.L && gl)) L.push(t);
-        this._flatT = { gl, sig, L };
+        this._flatT = { gl, sig, L, I: [] };
       }
-      for (const t of this._flatT.L) {
-        const f = this.ahead(t.x, t.y, t.h);
-        if (f) items.push({ s: this.sAtDepth(S, f), d: f, land: true, t, k: 'tree', wx: t.x, wy: t.y });
+      const { L, I } = this._flatT;
+      for (let i = 0; i < L.length; i++) {
+        const t = L[i], f = this.ahead(t.x, t.y, t.h);
+        if (!f) continue;
+        const it = (I[i] ??= { s: 0.5, d: 0.5, land: true, t, k: 'tree', wx: t.x, wy: t.y }); // (one a tree, frame after frame)
+        it.s = this.sAtDepth(S, f); it.d = f; items.push(it);
       }
       return items;
     }
@@ -1319,6 +1329,14 @@ export class ChaseView {
     const x = SIDE[0], y = SIDE[1];
     return this.proj(x, y, q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off)));
   }
+  /** pt(), put in out instead of a new object (null where pt() is) @param {Spot} q @param {number} off @param {number} h @param {Proj} out */
+  ptTo(q, off, h, out) {
+    this.sideTo(q.a, off);
+    const x = SIDE[0], y = SIDE[1];
+    if (!this.projTo(x, y, q.z + h + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s ?? 0, off)))) return null;
+    out.x = PROJ[0]; out.y = PROJ[1]; out.d = PROJ[2]; out.k = PROJ[3];
+    return out;
+  }
   /**
    * Append a world polygon to the current path, clipped against the near plane; false if none of it shows.
    * @param {CanvasRenderingContext2D | Path2D} ctx @param {Vec3[]} pts
@@ -1497,6 +1515,25 @@ export class ChaseView {
     if (!lazy) this.glv?.finish();
     return this.glv;
   }
+  /** how far off each of them is, in a list kept from frame to frame. (On its own: within glItems, long as it is, the lens's sums were
+   * asked for as calls, and each number given to a call is an object.) @param {Item[]} items */
+  glPlace(items) {
+    // (how far off each is, side by side with the list: read off the items themselves, a dozen shapes of them, a number
+    // is an object made each time)
+    const n = items.length;
+    if (FAR_AT.length < n) FAR_AT = new Float64Array(n * 2);
+    const DD = FAR_AT;
+    for (let i = 0; i < n; i++) {
+      const it = items[i];
+      if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
+      if (it.kept) { const A = placed(this, it); DD[i] = this.csz(A[0], A[1], A[2]); continue; } // (it stands where it stood)
+      const r = it.k === 'runner' ? it.r : null, s = r ? r.s : it.s, a = this.at(s);
+      let x = a.x, y = a.y;
+      if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
+      DD[i] = this.csz(x, y, this.z(s));
+    }
+    return DD;
+  }
   /**
    * With the ground in 3D: everything that stands on it, far to near by its own distance from the lens, each hidden
    * where the ground in front of it rises over it. @param {Frame} F @param {Item[]} items @param {number} reach
@@ -1515,20 +1552,7 @@ export class ChaseView {
       }
       return occ0.clipFor(d);
     } };
-    // (how far off each is, side by side with the list: read off the items themselves, a dozen shapes of them, a number
-    // is an object made each time)
-    const n = items.length;
-    if (FAR_AT.length < n) FAR_AT = new Float64Array(n * 2);
-    const DD = FAR_AT;
-    for (let i = 0; i < n; i++) {
-      const it = items[i];
-      if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
-      if (it.kept) { placed(this, it); const w = /** @type {any} */ (it); DD[i] = it.d = this.csz(w.ax, w.ay, w.az); continue; } // (it stands where it stood)
-      const r = it.k === 'runner' ? it.r : null, a = this.at(it.s);
-      let x = a.x, y = a.y;
-      if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
-      DD[i] = it.d = this.csz(x, y, this.z(it.s));
-    }
+    const n = items.length, DD = this.glPlace(items);
     // runners side by side keep last frame's order until one is clearly the nearer: at all but the same depth they
     // swapped which was in front every few frames as they swayed across the course
     // (sorted as plain numbers of one shape, kept from frame to frame: the items are of a dozen shapes, and reading
@@ -2245,7 +2269,7 @@ export class ChaseView {
   item(it, F) {
     const ctx = F.ctx;
     if (it.k === 'tree') this.tree(ctx, it.t, it.z ?? it.t.z);
-    else if (it.k === 'runner') drawRunner(this, F, it.r, it.s);
+    else if (it.k === 'runner') drawRunner(this, F, it.r, it);
     else if (it.k === 'scn') it.draw(ctx, F.fog, it);
     else if (it.k !== 'finish') this.prop(it, F);
     else if (this.sc.course.track) trackFinish(this, ctx, it.s, F.fog);
