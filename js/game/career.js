@@ -635,12 +635,13 @@ export function formSeconds(f, dist, sex, tier) {
 }
 
 // --- college: the depth chart, redshirts, the coach's plan, the poll -----------------
-/** @param {Athlete} a */
-const selScore = (a) => ovr(a.a) + freshness(a) * 120;
+/** How fast they'd race today, not their overall rating: that counts a kick and tactics that move few places in a race, and put
+ * a runner well below where they finished. The faster, the higher. @param {Athlete} a */
+const selScore = (a) => -flat5k(a) * (1 - freshness(a));
 
 // Healthy runners in the order the coach would pick them. Includes you unless you're out.
-// Rating and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
-// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a better-rated one who's been 8th.
+// Speed and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
+// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a faster one on paper who's been 8th.
 /** @typedef {{ath:Athlete, me:boolean, sc:number, rank:number, ran:number[]}} Depth */
 export const RACES = 3;
 const RAN_COUNTS = 0.5;
