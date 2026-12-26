@@ -252,14 +252,14 @@ export class RaceView {
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
   setView(v, pick = false) {
-    this.scene.view = v;
+    if (pick && !FILM) this.scene.turnTo(v); else { this.scene.turning = 0; this.scene.view = v; }
     if (pick) store.set('harrier.viewPick', v);
     const b = $('#h-view', this.root);
     b.textContent = v === 'chase' ? 'Side view' : 'Behind';
     b.classList.toggle('on', v === 'chase');
     this.mp?.onView?.(v);
   }
-  flipView() { this.setView(this.scene.view === 'chase' ? 'side' : 'chase', true); }
+  flipView() { this.setView(this.scene.viewNext === 'chase' ? 'side' : 'chase', true); }
   /** @param {number} s @param {boolean} [user] */
   setSpeed = (s, user = true) => {
     this.state.speed = s;
@@ -664,6 +664,7 @@ export class RaceView {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
+    if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     opts.onEnd?.(race);
     showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };

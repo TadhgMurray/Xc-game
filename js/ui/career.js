@@ -27,6 +27,10 @@ import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
 import { endPanels, lastPanel, wirePast } from './pastRunners.js';
+import { todoPage, todoPanel } from './stillToDo.js';
+import { askNow } from '../game/stillToDo.js';
+import { workPage } from './yearWork.js';
+import { askWork } from '../game/yearWork.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
@@ -119,8 +123,13 @@ const PHASE_SCREEN = { recruit: signingDay, offseason, portal: offseason, 'pro-d
 export function careerScreen(app, c) {
   const fn = c.phase ? PHASE_SCREEN[c.phase] : undefined;
   if (fn) { fn(app, c); return; }
-  if (PL.pending(c)) { winterPages(app, c, () => hub(app, c)); return; }
+  if (PL.pending(c)) { winter(app, c, () => hub(app, c)); return; }
   (c.wi >= c.sched.length ? seasonEnd : hub)(app, c);
+}
+/** A pro's winter begins: what's still to do, when it's time to ask, what to work on from 26, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
+function winter(app, c, done) {
+  const races = () => winterPages(app, c, done), pages = () => { if (askWork(c)) workPage(app, c, races); else races(); };
+  if (askNow(c)) todoPage(app, c, pages); else pages();
 }
 /** @param {App} app @param {Career} c */
 const back = (app, c) => (/** @type {Flash} */ flash, /** @type {boolean} */ over) => (over ? seasonEnd : hub)(app, c, flash);
@@ -294,7 +303,7 @@ async function lateRecords(c) {
   if (el.isConnected) el.outerHTML = trackRecordsPanel(c);
 }
 /** @param {Career} c @param {Week} W */
-const sideHtml = (c, { prog, trk, e }) => `${lastPanel(c)}${proPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
+const sideHtml = (c, { prog, trk, e }) => `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${bodyPanel(c)}${formChart(c)}${TR.workoutPanel(c)}${TR.progressPanel(c)}
   ${trk ? eventsPanel(c) : ''}${c.tier === 'hs' ? recruitPanel(c) : ''}${prog ? programPanel(c, prog) : ''}${ratingsPanel(c.ath)}
   ${trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e)}${prog && !trk ? pollPanel(c) : ''}${rivalsPanel(c)}${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}
   ${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}
@@ -355,6 +364,7 @@ const ACTS = new Map(Object.entries({
   'trial-run': (app, c) => runTrial(app, c, true),
   'trial-sim': (app, c) => runTrial(app, c, false),
   'trial-coach': (app, c) => { TL.coachPicks(c); hub(app, c); },
+  todo: (app, c) => todoPage(app, c, () => hub(app, c), true),
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
@@ -567,7 +577,7 @@ function nextSeason(app, c) {
   const after = roundA(c.ath), ch = ATTRS.map((x) => /** @type {[string, number]} */ ([x.label, after[x.k] - before[x.k]])).filter(([, d]) => d !== 0);
   const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
   // (a pro's winter has two pages of its own; the goal is a button on the hub)
-  if (PL.newWinter(c)) { K.saveCareer(c); winterPages(app, c, () => hub(app, c, flash)); return; }
+  if (PL.newWinter(c)) { K.saveCareer(c); winter(app, c, () => hub(app, c, flash)); return; }
   goalPage(app, c, () => hub(app, c, flash));
 }
 /** @param {Career} c */

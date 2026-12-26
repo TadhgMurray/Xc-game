@@ -4,6 +4,7 @@ import { VIEW } from '../render/viewOpts.js';
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
 import { crewSize } from '../render/spriteCrew.js';
+import { FAR, FREEZE } from './speedLog.js';
 
 /** @typedef {import('./speedLog.js').SpeedLog} SpeedLog */
 /** what the report says before the frames @typedef {[string, string][]} Facts */
@@ -40,6 +41,15 @@ export function reportText(facts, L) {
   if (ways.size) {
     const one = ways.get('one') ?? 0, why = [...ways].filter(([w]) => w !== 'one').sort((a, b) => b[1] - a[1]).map(([w, n]) => `${w} ${n}`);
     out.push('', `In one WebGL context: ${one} of ${R.length} frames${why.length ? `. The usual way: ${why.join(', ')}` : ''}. (Its palette pass is in the 3D picture's GPU time.)`);
+  }
+  // --- the whole race's freezes, however long ago
+  out.push('', `Frames over ${FREEZE} ms, and ${FAR} times the usual one, in the whole race: ${L.freezeN}${L.freezeN > L.freezes.length ? ` (the first ${L.freezes.length} here)` : ''}`);
+  for (const z of L.freezes) {
+    const bits = [`usual ${f(z.usual)}`, `race ${f(z.sim)}`, `drawing ${f(z.draw)}`, `HUD ${f(z.hud)}`, `else ${f(Math.max(0, z.gap - z.sim - z.draw - z.hud))}`, `${z.made} sprites made (${f(z.madeMs)} ms)`];
+    bits.push(z.size === z.was ? `picture ${z.size}` : `picture ${z.was} became ${z.size}`);
+    if (z.gc) bits.push('garbage collection likely' + (z.drop > 1 ? ` (heap down ${f(z.drop)} MB)` : ''));
+    if (z.what) bits.push(`the browser: ${z.what}`);
+    out.push(`${f(z.gap)}  at ${clock(z.clock)}, ${Math.round(z.dist)} m, ${z.speed}x: ${bits.join(', ')}`);
   }
   // --- the slowest
   out.push('', 'The 10 slowest frames (ms):');
@@ -108,7 +118,7 @@ export function factsOf(v) {
 }
 
 /** the settings' line (the pause sheet) */
-export const speedPicker = () => '<div class="assist speed-rep"><span class="lbl">Speed report</span><button class="chip" data-speedrep="1" title="Copy the last 600 frames as text">Copy<small>Last 600 frames, as text. Not sent anywhere</small></button></div>';
+export const speedPicker = () => '<div class="assist speed-rep"><span class="lbl">Speed report</span><button class="chip" data-speedrep="1" title="Copy the last 600 frames, and every freeze of the race, as text">Copy<small>Last 600 frames and every freeze, as text. Not sent anywhere</small></button></div>';
 
 /** Copied, or else shown to be selected. @param {HTMLElement} b the button @param {string} text */
 export async function copyReport(b, text) {

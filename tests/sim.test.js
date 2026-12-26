@@ -298,6 +298,8 @@ await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
 await import('./pastRunners.test.js');
+await import('./stillToDo.test.js');
+await import('./yearWork.test.js');
 await import('./signing.test.js');
 await import('./retire.test.js');
 // the courses folded by region (ui/courseFold.js)
@@ -308,3 +310,5 @@ await import('./autoPace.test.js');
 await import('./newHeight.test.js');
 // the grass near the lens, by the graphics card (tuftsGL.js)
 await import('./tuftsGL.test.js');
+// a horse racing track around a course (render/chaseRoads.js)
+await import('./racetrack.test.js');
