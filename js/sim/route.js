@@ -45,17 +45,21 @@ export function routed(course, D) {
   return out;
 }
 
+/** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
+ * @type {Record<string, number>} */
+const LAP_AGAIN = { panorama: 2, tomsawyer: 2 };
+
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
- * with no route is. For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
+ * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
 export function routeVersion(course, D) {
   const d = Math.round(D), real = course && !course.track && realRace(course, d);
-  if (!real || plainEnd(course.route?.base ?? course, real.run, d)) return '';
+  if (!real || plainEnd(course.route?.base ?? course, real.run, d)) return course && LAP_AGAIN[course.id] ? `lap${LAP_AGAIN[course.id]}` : '';
   const own = ROUTES[course.id].pieces;
   return hashStr(JSON.stringify([d, real.run, real.run.flatMap((r) => (typeof r === 'number' ? [own[r < 0 ? -1 - r : r].slice(1)] : []))])).toString(36);
 }
 
 /** What is put on the end of the key a time over D meters here is kept under: a race with its own route is not the race over
- * the lap's end that was run here before it had one, and its times are not set against those. @param {Course | null | undefined} course @param {number} D */
+ * the lap's end that was run here before it had one (nor one over a lap traced again the one over the old), and its times are not set against those. @param {Course | null | undefined} course @param {number} D */
 export function wayKey(course, D) {
   return routeVersion(course, D) && '|r';
 }

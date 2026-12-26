@@ -5,6 +5,7 @@ import { RNG, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
+import { wayKey } from '../sim/route.js';
 import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
@@ -319,7 +320,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   }
   fallLines(c, P, out.lines);
   if (c.raceWhy === 'unattached') entry.unattached = true;
-  const prKey = `${meet.course}:${race.D}${race.course.route ? ':r' : ''}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
+  const prKey = `${meet.course}:${race.D}${wayKey(race.course, race.D).replace('|', ':')}`, prev = Object.hasOwn(c.prs, prKey) ? c.prs[prKey] : null;
   if (!prev || time < prev.time) {
     c.prs[prKey] = { time, s: c.season, meet: meet.name };
     if (prev) { out.lines.push(`Course PR at ${courseById(meet.course)?.name}, ${fmtTime(time)}.`); out.pr = true; }

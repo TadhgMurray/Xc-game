@@ -7,6 +7,7 @@
 
 import { store, clamp, fmtTime } from '../util.js';
 import { activeProfile } from './profiles.js';
+import { wayKey } from '../sim/route.js';
 
 /** @typedef {import('../sim/types.js').Race} Race */
 /** @typedef {import('../sim/types.js').Runner} Runner */
@@ -27,7 +28,7 @@ export const ghostOn = () => store.get('harrier.ghost') === 'on';
 export const setGhost = (on) => store.set('harrier.ghost', on ? 'on' : 'off');
 
 /** whose run, on which course, in which division and event @param {Race} race */
-const keyOf = (race) => [activeProfile().id, race.course.id, race.divKey, race.ev ?? Math.round(race.D)].join('|') + (race.course.route ? '|r' : ''); // (on a real route: not the old one's)
+const keyOf = (race) => [activeProfile().id, race.course.id, race.divKey, race.ev ?? Math.round(race.D)].join('|') + wayKey(race.course, race.D); // (on a real route: not the old one's)
 /** @param {unknown} a @returns {a is number[]} */
 const nums = (a) => Array.isArray(a) && a.length === N && a.every((x) => Number.isFinite(x));
 /** @param {any} g @returns {g is Run} */

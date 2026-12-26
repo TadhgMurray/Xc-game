@@ -8,6 +8,7 @@
 import { store } from '../util.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { fullName } from '../sim/athlete.js';
+import { wayKey } from '../sim/route.js';
 import { KIT_KEYS } from './multi.js';
 import { lookup } from './f2types.js';
 
@@ -306,7 +307,7 @@ const course = (id) => (id === undefined ? undefined : courseById(id));
 /** @param {string} key */
 export function pbLabel(key) {
   const [k, a, b, way] = key.split('|');
-  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}${way ? ' (real route)' : ''}`;
+  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}${way ? ' (new route)' : ''}`;
 }
 
 // The profile whose career is on screen (js/ui/career.js sets it): a shared career's runner belongs
@@ -354,7 +355,7 @@ function careerProfile(race, st) {
 /** The PR key, place and name of a race. @param {import('./f2types.js').Race} race */
 function raceInfo(race) {
   const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D;
-  return { key: race.relay ? null : pbKey(race.course.id, D, trk, race.course.route ? '|r' : ''), where: race.course.name,
+  return { key: race.relay ? null : pbKey(race.course.id, D, trk, wayKey(race.course, D)), where: race.course.name,
     what: race.meetName || `${race.div.short} ${trk ? eventName(D) : xcDist(D)}`.trim() };
 }
 /** @param {import('./f2types.js').Race} race @param {string} mode */

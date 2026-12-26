@@ -166,7 +166,7 @@ function teamNote(teams, sc, base, trk) {
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
  * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (race.course.route ? `|${routeVersion(race.course, race.D)}` : '')) % 1e9; // (a version without this course's real route runs another race)
+export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];
