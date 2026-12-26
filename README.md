@@ -155,7 +155,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 - **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
 - **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 184 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 185 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -179,7 +179,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and forty-one more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and thirty-seven more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -417,6 +417,8 @@ Blue Sky Sports Complex in Middletown, New York (Metro Conference Championships 
 
 Youthtowne in Clinton, Pennsylvania (Horizon League Championships of 2026) is traced from the meet's official maps, drawn on an aerial photo that was laid on the NAIP one (1.3 m off typically, nine tenths within 2.2). The maps draw the laps side by side; here they share one line, the middle of them or the open strip in the photo and the laser scan, such as the flat strip between the fence and the bank. As drawn, the men's 8K is only 7.4 km and the women's 6K 5.7, and the elevation profile printed with the map is as short, so no loop is missing. The land keeps its real size, the routes run as drawn, and the game counts them as 8 km and 6 km. The men run a long first loop past the pond and the north field, then two loops of the fields; the women go further out past the pond and run one loop of the fields. No official map of a 5K was found, so high school races run the last 5 km of the men's course. Ground and trees come from the 2019 USGS scan.
 
+LIU Post in Brookville, New York (NEC Championships of 2026, LIU Fall Festival) is traced from the university's own course map, drawn on an aerial photo that was laid on the NAIP one (0.8 m off typically, nine tenths within 1.7). The line is 1.6 m from the map's own typically, nine tenths within 4, leaving out the tenth that the map's labels hide; by the ballpark it keeps to the paved lane, and in the first part of the woods to the trail that shows in the laser scan's ground, up to 12 m and 10 m from the map's stroke. The map gives a 1,595 m loop with a 1,400 m shortcut, and as drawn they measure 1,594 and 1,413. The men's 8K is three long loops and two short, the women's 6K four short, the 5K two long and one short; with the corners rounded they come to 7,814, 5,869 and 4,875 m. The map doesn't give the order of the loops: the long ones first is a guess, and so is dirt underfoot in the woods, which the trees hide. Ground, trees and most roofs come from the 2014 USGS scan; the two stands of the stadium, the dugouts and a shed are outlined from the photo with guessed heights.
+
 Highland Park in Attleboro, Massachusetts (2022 BIG EAST and NEWMAC Championships, USATF New England Championships, Highland Park Invitational) is the 5K of the Mark Coogan course from the park's own map, registered on the NAIP photo to 1.5 m. With its turns eased the line here is 4,987 m, stretched 0.3%, and the map's seven marks fall within about 30 m of where they should. Every division runs 5,000 m; the colleges' 8K and 6K there are more laps of it. A 319 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_2_2021 survey).
 
 Georgia College's West Campus course in Milledgeville, Georgia (2025 Peach Belt Championships) is the 8K from the map its Geographic Research Commons made for the meet, registered on the NAIP photo to 0.2 m. The drawn line is 7,675 m; with its turns eased the line here is 7,403 m, stretched 8.1%. College and pro men run 8,000 m; high school, college women and pro women 5,000, the last 5 km of it. A 311 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the GA_Central_1_2018 survey). The west side has been logged since the scan was flown, so the trees there that the photo no longer shows are left out (tools/lidar/fell.py).
@@ -616,6 +618,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Osage Centre, Cape Girardeau, 8 km / 6 km (2026 OVC) | 24:11 / 20:25 |
 | Blue Sky, Middletown, 8 km / 6 km (2026 Metro Conference) | 25:07 / 21:13 |
 | Youthtowne, Clinton, 8 km / 6 km (2026 Horizon League) | 23:53 / 20:11 |
+| LIU Post, Brookville, 8 km / 6 km (2026 NEC) | 23:48 / 20:08 |
 | Highland Park, 5 km (2021 Highland Park Invitational) | 15:54 / 17:54 |
 | Georgia College West Campus, 8 km and 5 km (2025 Peach Belt Championships) | 24:53 / 18:35 |
 | Bourbon County Park, 5 km (2022 Kentucky state championships, Class 3A) | 15:24 / 17:04 |

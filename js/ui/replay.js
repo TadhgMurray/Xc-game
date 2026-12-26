@@ -3,6 +3,7 @@
 
 import { esc } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { dropRested } from './aheadView.js';
 import { Replay, decidedText } from '../game/replay.js';
 import { holdAhead } from './aheadMeet.js';
 import { Pacer } from './pacer.js';
@@ -33,6 +34,7 @@ class ReplayView {
     /** the next race, begun on, waits for this one @type {(() => void) | null} */ this.resume = holdAhead();
     // (couldn't be drawn: gone again, not left over the results)
     try {
+      dropRested(); // (two of them at once is more than a phone has room for)
       this.scene = new Scene($canvas('.race-cv', this.root), { noPrewarm: true });
       this.scene.setRace(this.rp.race);
     } catch (e) { this.root.remove(); this.resume(); throw e; }
