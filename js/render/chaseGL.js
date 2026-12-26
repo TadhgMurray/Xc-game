@@ -2044,11 +2044,12 @@ export class GroundGL {
       }
       I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
-    // The margin the course is drawn with over the ground (meters off its distance, a share and a constant). Its cross
-    // section has five points, and between them on a wide stretch (27 m each way at Van Cortlandt) it runs up to a few
-    // decimeters under a hump of the 4 m ground grid: with a margin of centimeters the grass showed through in flat
-    // green patches.
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+    // The margin the course is drawn with over the ground (meters off its distance, a share and a constant) hides some 10 cm
+    // of it. Its cross section has five points: between them on a wide stretch (80 m across at a big race's start) the
+    // ground came up through it by a meter and more, in patches of grass with hard straight edges, so it's split until it
+    // is within 5 cm of 3 over it (on a far crest, seen along the ground, the margin hides next to nothing).
+    const laid = yield* drapeSteps(V, I, G, () => 0.03, null, Infinity, 0.02);
+return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
   }
 
   /**
