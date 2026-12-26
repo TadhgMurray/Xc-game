@@ -150,6 +150,10 @@ export const CLIMATE = {
   belfast: { rain: 0.33, snow: 0.04 },
   gcsu: { rain: 0.25, snow: 0 },
   highland: { rain: 0.32, snow: 0.01 },
+  barge: { rain: 0.47 },
+  hagley: { rain: 0.24 },
+  spa: { rain: 0.36 },
+  massey: { rain: 0.34 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -280,6 +284,10 @@ export const SEASON = {
   belfast: [13.1, 10.9],
   gcsu: [10.1, 10.8],
   highland: [12.4, 10],
+  barge: [-4.4, 6.5],
+  hagley: [-5.5, 8.1],
+  spa: [-5.3, 7.1],
+  massey: [-4.8, 6.6],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
