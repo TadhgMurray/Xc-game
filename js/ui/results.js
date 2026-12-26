@@ -11,6 +11,7 @@ import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
 import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
+import { drawable } from '../render/viewPack.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
 import { showRelayResults } from './relayResults.js';
 import { factsRow } from './facts.js';
@@ -485,7 +486,7 @@ export function continueButtons(app, race, onContinue, again) {
   const again2 = $opt('#res-go2');
   if (again2) again2.onclick = go;
   if (!again) return;
-  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 })); // (its course begun on for the next go)
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
