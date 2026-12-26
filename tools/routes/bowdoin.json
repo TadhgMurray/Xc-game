@@ -1,0 +1,5 @@
+{"id":"bowdoin","lap":5438,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",438,5438]],"length":5000,"source":"official Dutchess County Parks course map (2014), traced on the NAIP photo","note":"The lap as traced."}}}

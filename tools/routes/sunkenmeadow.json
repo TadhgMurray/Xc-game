@@ -1,0 +1,5 @@
+{"id":"sunkenmeadow","lap":5496,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",496,5496]],"length":5000,"source":"Suffolk County official 5K course map, traced on OpenStreetMap trails and the NAIP photo","note":"The lap as traced."}}}
