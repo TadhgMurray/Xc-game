@@ -23,3 +23,7 @@ test('the race report says where you were once', async () => {
   assert.doesNotMatch(line([13, 18, 20], 21), /at one point/, 'the first split has said it');
   assert.match(line([13, 5, 20], 21), /from 13th at 1K.*were 5th at one point/);
 });
+
+test('a school that ends in a period ends the sentence', () => {
+  assert.match(read('game/recruiting.js'), /from \$\{stop\(rest\.join/);
+});
