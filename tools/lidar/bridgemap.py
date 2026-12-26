@@ -212,7 +212,8 @@ def draw():
         lakes+=[g.buffer(0) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' and g.distance(course)<700]; lake=unary_union(lakes) if lakes else None
         if near:
             for k,g in G:
-                if g.geom_type!='LineString' or k['class'] not in WIDE or k['id'] in dry.get(c,()): continue
+                if g.geom_type!='LineString' or k['class'] not in WIDE: continue
+                if k['id'] in dry.get(c,()) and not any(g.intersects(y) for y in have): continue # (one dry part of the year: only where a footbridge goes over it)
                 for y in near:
                     if not g.intersects(y): continue
                     t=g.project(g.intersection(y).representative_point()); q=substring(g,max(0,t-160),min(g.length,t+160)).simplify(.4); h=min(WIDE[k['class']],max(1,y.length*.55))/2
@@ -230,8 +231,17 @@ def draw():
                     u=unary_union([g.buffer(.6)]+[h.buffer(.6) for h in near2]).buffer(-.6).simplify(.2); u=max(getattr(u,'geoms',[u]),key=lambda h:h.area)
                     if not u.intersects(way.buffer(-1)) or g.intersects(way.buffer(-1)): k=[1+len(u.interiors)]+[v for r in [u.exterior,*u.interiors] for v in [len(r.coords)-1]+r1(list(r.coords)[:-1])]; tot[1]+=1
                 W2.append(k)
-            o['water']=W2 if W2 else o.get('water',[])
-            if not W2: del o['water']
+            if near2: left2=left2.difference(unary_union(near2).buffer(.1))
+            # and where none of it was drawn: 60 m of it each way
+            if not left2.is_empty and left2.area>8:
+                more=unary_union([g.intersection(y.buffer(60)) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' for y in have if g.intersects(y) and g.intersection(y.buffer(16)).intersects(left2)]).difference(way).difference(asph)
+                if W2: more=more.difference(unary_union([Polygon(list(zip(k[2:2+2*k[1]:2],k[3:3+2*k[1]:2]))).buffer(.3) for k in W2]))
+                more=more.buffer(-.4).buffer(.4,quad_segs=1).simplify(.3)
+                for g in getattr(more,'geoms',[more]):
+                    if g.geom_type!='Polygon' or g.area<8: continue
+                    rs=[g.exterior]+[r for r in g.interiors if Polygon(r).area>25]; W2.append([len(rs)]+[v for r in rs for v in [len(r.coords)-1]+r1(list(r.coords)[:-1])]); tot[1]+=1
+            if W2: o['water']=W2
+            else: o.pop('water',None)
             lakes=[Polygon(list(zip(k[2:2+2*k[1]:2],k[3:3+2*k[1]:2]))).buffer(0) for k in W2]+[g.buffer(0) for k,g in G if 'Polygon' in g.geom_type and k['class']!='swimming_pool' and g.distance(course)<700]; lake=unary_union(lakes) if lakes else None
         if ribs:
             u=unary_union(ribs).difference(way).difference(asph)
