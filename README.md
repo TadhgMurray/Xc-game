@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 109 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 113 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Seventy more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Seventy-four more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -309,6 +309,14 @@ Stromlo Forest Park in Canberra, Australia (Australian Championships of 2023, Wo
 
 Callendar Park in Falkirk, Scotland (Scottish National Cross Country Championships) is the 10 km of 2025 and 2026, three long laps, from Scottish Athletics' course map, the route on an aerial photo. The map was registered on the Scottish Government's laser scan by matching tree crowns in 143 patches: 1.5 m at the middle, 3.0 m at the 90th percentile. The line bends a few meters around trees that the scan shows, and the two hairpins are opened to a 7 m radius. The 10K is 10,077 m as traced, 0.8% over, and is run as one long route; the 6K and 5K are its last part and are not raced there. A 23 m stretch joins the finish to the start and is run only in races longer than 10,000 m. The land and trees are from the scan of 2017 to 2019 (phase 4). There is no aerial photo free to use, so the ground is drawn without one.
 
+Toro Park near Salinas, California (CIF Central Coast Section championships) is from the course's Google Earth map, a slanted view with the route on it and a mark every quarter mile. The view was matched to the ground heights to find where each stretch lies, within about 15 m. The line then follows OpenStreetMap's trails of the course, checked on the NAIP photo, and along the creek the trail that shows in the lidar's bare ground. The 3 miles are 4,763 m as traced, stretched 1.4%, and all eleven marks fall where they should to about 2%. A 176 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar flown in 2018.
+
+Great Park in Irvine, California (Woodbridge Cross Country Classic) is from the meet's 2026 course map, drawn over an open map of the park's numbered soccer fields, seven of which fit it to 0.2 m. The map draws the course in straight lines with cut corners: it is 4,583 m as traced, stretched 5.3% to 3 miles, so the real corners are a little wider. The 789 m along the promenade from the finish back to the start are run only in races longer than that. The land and trees are from USGS 3DEP lidar flown in 2023.
+
+Bela Vista (Parque da Bela Vista, Lisbon: 2019 European Cross Country Championships) is the long lap on the map in the championships' manual, a line drawn on an aerial photo, registered on Portugal's open photo of 2023 to 0.9 m. The line comes to 1,380 m where the manual says 1,500, and the short lap to 557 m for 500, so the lap is kept as drawn, on ground at its true size, and the races are the manual's own distances run on the long lap alone. The land is from Portugal's lidar terrain model (Direção-Geral do Território, CC BY 4.0, as Mapterhorn serves it), the trees from the Meta/WRI canopy map with none left standing on the lane, and the buildings from OpenStreetMap. The photo was taken in summer, so its dry grass is tinted green, as it is for the race in December.
+
+Paradise Valley in Casper (Wyoming 4A state championships, 2020) is from the course map in the state association's meet packet, a red line drawn on an aerial photo, registered on the NAIP photo to 1.2 m. It is 4,836 m as traced, stretched 3.4% to 5 km; the line stops at the map's Finish label, so some of the missing length is likely the end of the last fairway. The 588 m of street from the finish back to the start are run only in races longer than 5 km. The land and trees are from USGS 3DEP lidar flown in 2010.
+
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
@@ -406,6 +414,10 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Hardwick Park, 12.4 km (2026 English National) | 37:21 |
 | Stromlo Forest Park, Canberra, 10 km (2025 Australian World Cross trials) | 29:40 / 33:06 |
 | Callendar Park, 10 km (2026 Scottish National) | 30:08 / 34:06 |
+| Toro Park, 3 miles (2017 Central Coast Section championships) | 15:21 / 17:29 |
+| Great Park, 3 miles (2026 Woodbridge Classic sweepstakes) | 13:47 / 15:46 |
+| Bela Vista, 10.2 km and 8.2 km (2019 European championships) | 29:54 / 27:19 |
+| Paradise Valley, 5 km (2020 Wyoming 4A state championships) | 15:58 / 18:15 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |

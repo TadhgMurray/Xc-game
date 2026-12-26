@@ -33,6 +33,8 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
     // heights cover the lap in order, and a lap ends where it starts
     assert.equal(c.elev[0][0], 0); assert.equal(c.elev[c.elev.length - 1][0], c.lap, `${c.id} elev covers the lap`);
     for (let i = 1; i < c.elev.length; i++) assert.ok(c.elev[i][0] > c.elev[i - 1][0], `${c.id} elev in order`);
+    // no course is dead level: all at one height is a profile that was never filled in
+    if (!c.track) assert.ok(new Set(c.elev.map((p) => p[1])).size > 3, `${c.id} heights filled in`);
     // a lap ends where it starts, unless the course finishes on a track away from its start (Mt. SAC)
     // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs)
     const m0 = c.map[0], m1 = c.map[c.map.length - 1];
@@ -126,8 +128,8 @@ test('the newer courses are calibrated to real winning times', () => {
 // do: no bend so tight that the course's edges fold back on themselves or jump from one meter
 // to the next, which would make runners there skip across the screen.
 test('the re-traced courses have no folds or jumps in their plans', () => {
-  for (const id of ['lehigh', 'nrc', 'cave', 'albufeira', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon', 'sunkenmeadow', 'laeken', 'wollaton', 'yankton', 'forestakers', 'hopkinton', 'stlawrence', 'whitetail', 'riverside', 'pomona', 'wartburg', 'lubbock', 'houghton', 'slcrac', 'rutledge', 'dreampark', 'kearney', 'hartranch', 'ohiontr', 'colfax', 'salem', 'lockhaven', 'fortdodge', 'wingate', 'bostick', 'hereford', 'walkingstick', 'shelby', 'ashcreek', 'arcade', 'milliken', 'oahu', 'carleton', 'stolaf', 'saukie', 'bigspring', 'ames', 'unm', 'genesee', 'fredonia', 'fortvan', 'harkness', 'sandersferry', 'ridges', 'hardwick', 'stromlo', 'falkirk', 'atapuerca']) {
-    const course = courseById(id), div = ['lehigh', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek', 'stromlo', 'harkness', 'fortvan', 'fredonia', 'genesee', 'unm', 'ames', 'bigspring', 'saukie', 'stolaf', 'carleton', 'milliken', 'arcade', 'ashcreek', 'shelby', 'walkingstick', 'bostick', 'wingate', 'lockhaven', 'salem', 'colfax', 'dreampark', 'rutledge', 'slcrac', 'houghton', 'lubbock', 'wartburg', 'pomona', 'riverside', 'whitetail', 'stlawrence', 'hopkinton', 'forestakers', 'yankton', 'angelmounds', 'johnhunt'].includes(id) ? 'colM' : ['woodward', 'nrc', 'cave', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed', 'wickham', 'ridges', 'sandersferry', 'oahu', 'hereford', 'fortdodge', 'ohiontr', 'hartranch', 'kearney', 'sunkenmeadow', 'iveyredmon', 'oatlands'].includes(id) ? 'hsB' : 'proM';
+  for (const id of ['lehigh', 'casper', 'lisbon', 'wood', 'toro', 'nrc', 'cave', 'albufeira', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'italica', 'elgoibar', 'abbotstown', 'ganscreek', 'panorama', 'tomsawyer', 'woodward', 'detweiller', 'kololo', 'fukuoka', 'bydgoszcz', 'mandria', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'rimrock', 'westwindsor', 'watts', 'agripark', 'mis', 'griak', 'bowdoin', 'wakemed', 'chamberscreek', 'capdecouverte', 'wickham', 'plouay', 'trentham', 'johnhunt', 'angelmounds', 'oatlands', 'iveyredmon', 'sunkenmeadow', 'laeken', 'wollaton', 'yankton', 'forestakers', 'hopkinton', 'stlawrence', 'whitetail', 'riverside', 'pomona', 'wartburg', 'lubbock', 'houghton', 'slcrac', 'rutledge', 'dreampark', 'kearney', 'hartranch', 'ohiontr', 'colfax', 'salem', 'lockhaven', 'fortdodge', 'wingate', 'bostick', 'hereford', 'walkingstick', 'shelby', 'ashcreek', 'arcade', 'milliken', 'oahu', 'carleton', 'stolaf', 'saukie', 'bigspring', 'ames', 'unm', 'genesee', 'fredonia', 'fortvan', 'harkness', 'sandersferry', 'ridges', 'hardwick', 'stromlo', 'falkirk', 'atapuerca']) {
+    const course = courseById(id), div = ['lehigh', 'casper', 'wood', 'toro', 'panorama', 'tomsawyer', 'rimrock', 'westwindsor', 'watts', 'agripark', 'griak', 'chamberscreek', 'stromlo', 'harkness', 'fortvan', 'fredonia', 'genesee', 'unm', 'ames', 'bigspring', 'saukie', 'stolaf', 'carleton', 'milliken', 'arcade', 'ashcreek', 'shelby', 'walkingstick', 'bostick', 'wingate', 'lockhaven', 'salem', 'colfax', 'dreampark', 'rutledge', 'slcrac', 'houghton', 'lubbock', 'wartburg', 'pomona', 'riverside', 'whitetail', 'stlawrence', 'hopkinton', 'forestakers', 'yankton', 'angelmounds', 'johnhunt'].includes(id) ? 'colM' : ['woodward', 'nrc', 'cave', 'bartlett', 'lane', 'sunwillows', 'penrose', 'oldsettlers', 'detweiller', 'belmont', 'mcalpine', 'dannehl', 'hershey', 'obetz', 'mis', 'bowdoin', 'wakemed', 'wickham', 'ridges', 'sandersferry', 'oahu', 'hereford', 'fortdodge', 'ohiontr', 'hartranch', 'kearney', 'sunkenmeadow', 'iveyredmon', 'oatlands'].includes(id) ? 'hsB' : 'proM';
     const f = makeField(new RNG(3), { divKey: div, nTeams: 5, level: 60 });
     const P = new Race({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('pro'), seed: 1, weather: false }).plan;
     let kmax = 0;
@@ -785,4 +787,36 @@ test('Callendar Park: distances, source and times', () => {
   assert.equal(c.s.filter((q) => q[2].startsWith('The Wood Edge')).length, 3, 'three long laps');
   assert.ok(Math.abs(champWinner('falkirk', 'proM', null, 83) / 1841 - 1) < 0.03, 'senior men 10K (30:41 in 2026)');
   assert.ok(Math.abs(champWinner('falkirk', 'proW', null, 83) / 2100 - 1) < 0.03, 'senior women 10K (35:00 in 2026)');
+});
+
+test('Toro Park: distances, source and times', () => {
+  const c = courseById('toro');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('toro', 'hsB', null, 63) / 921 - 1) < 0.04, 'boys 4.828K (15:21.0 in 2017)');
+  assert.ok(Math.abs(champWinner('toro', 'hsG', null, 63) / 1067.3 - 1) < 0.04, 'girls 4.828K (17:47.3 in 2017)');
+});
+
+test('Great Park: distances, source and times', () => {
+  const c = courseById('wood');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('wood', 'hsB', null, 70) / 815.5 - 1) < 0.05, 'boys 4.828K (13:35.5 in 2026)');
+  assert.ok(Math.abs(champWinner('wood', 'hsG', null, 70) / 947.6 - 1) < 0.04, 'girls 4.828K (15:47.6 in 2026)');
+});
+
+test('Bela Vista: distances, source and times', () => {
+  const c = courseById('lisbon');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10225, 6225, 6225]);
+  assert.ok(!c.source.approx && c.source.elev === 'Direção-Geral do Território lidar DTM' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('lisbon', 'proM', null, 88) / 1810 - 1) < 0.04, 'men 10.225K (30:10.0 in 2019)');
+  assert.ok(Math.abs(champWinner('lisbon', 'proW', null, 88) / 1612 - 1) < 0.04, 'women 8.225K (26:52.0 in 2019)');
+});
+
+test('Paradise Valley: distances, source and times', () => {
+  const c = courseById('casper');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('casper', 'hsB', null, 63) / 955.2 - 1) < 0.05, 'boys 5K (15:55.2 in 2020)');
+  assert.ok(Math.abs(champWinner('casper', 'hsG', null, 63) / 1118.5 - 1) < 0.05, 'girls 5K (18:38.5 in 2020)');
 });

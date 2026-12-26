@@ -107,6 +107,10 @@ export const CLIMATE = {
   hardwick: { rain: 0.35, snow: 0.12 },
   falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
+  toro: { rain: 0.2 },
+  wood: { rain: 0.02 },
+  lisbon: { rain: 0.3 },
+  casper: { rain: 0.19, snow: 0.1 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -194,6 +198,10 @@ export const SEASON = {
   hardwick: [6, 2.7],
   falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
+  toro: [3.6, 11.5],
+  wood: [5.4, 9.6],
+  lisbon: [6.4, 12.3],
+  casper: [12.5, 10.8],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
