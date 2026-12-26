@@ -154,7 +154,14 @@ export function groundOf(v) {
     } else {
       const [A, B] = /** @type {[number[][], number[][]]} */ (g.band);
       rows = [];
-      for (let i = 0; i + 1 < A.length; i++) {
+      // (each side curved through its points, as many places down one as down the other)
+      if (g.curve) {
+        const w = Math.max(...A.map((p, k) => Math.hypot(p[0] - B[k][0], p[1] - B[k][1]))), m = Math.max(2, Math.ceil(w / 6));
+        for (let i = 0; i + 1 < A.length; i++) {
+          const n = Math.max(1, Math.ceil(Math.max(Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]), Math.hypot(B[i + 1][0] - B[i][0], B[i + 1][1] - B[i][1])) / 1.5));
+          for (let k = i ? 1 : 0; k <= n; k++) rows.push(row(curveAt(A, i, k / n), curveAt(B, i, k / n), m));
+        }
+      } else for (let i = 0; i + 1 < A.length; i++) {
         const n = Math.max(1, Math.ceil(Math.max(Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]), Math.hypot(B[i + 1][0] - B[i][0], B[i + 1][1] - B[i][1])) / 5));
         const m = Math.max(2, Math.ceil(Math.max(...A.map((p, k) => Math.hypot(p[0] - B[k][0], p[1] - B[k][1]))) / 6)), a = row(A[i], A[i + 1], n), b = row(B[i], B[i + 1], n);
         for (let k = i ? 1 : 0; k <= n; k++) rows.push(row(a[k], b[k], m));
@@ -164,6 +171,17 @@ export function groundOf(v) {
   });
   LAID.set(id, out);
   return out;
+}
+
+/** t of the way from point i of an open line to the next, on the curve through them all (by the root of how far apart they are:
+ * no loop nor overshoot where a short piece meets a long one) @param {number[][]} P @param {number} i @param {number} t */
+function curveAt(P, i, t) {
+  const b = P[i], c = P[i + 1], a = P[i - 1] ?? [2 * b[0] - c[0], 2 * b[1] - c[1]], d = P[i + 2] ?? [2 * c[0] - b[0], 2 * c[1] - b[1]];
+  const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.sqrt(Math.hypot(q[0] - p[0], q[1] - p[1])) || 1e-3;
+  const t1 = far(a, b), t2 = t1 + far(b, c), t3 = t2 + far(c, d), u = t1 + (t2 - t1) * t;
+  const on = (/** @type {number[]} */ p, /** @type {number[]} */ q, /** @type {number} */ u0, /** @type {number} */ u1) => [0, 1].map((k) => (p[k] * (u1 - u) + q[k] * (u - u0)) / (u1 - u0));
+  const ab = on(a, b, 0, t1), bc = on(b, c, t1, t2), cd = on(c, d, t2, t3);
+  return on(on(ab, bc, 0, t2), on(bc, cd, t1, t3), t1, t2);
 }
 
 /** a line of points [x, y, width] with a point every 4 m or so, curved through them @param {number[][]} P @param {boolean} ring */

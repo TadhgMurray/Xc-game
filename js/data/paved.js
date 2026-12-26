@@ -8,8 +8,9 @@
  * way: a strip down a line of points [x, y, how wide], smoothed; ring: the line closes on itself, and is the strip's left edge
  * band: the ground between two lines of points
  * surf: what it's made of ('road': the asphalt of the roads around, with its shoulders, chaseRoads.js); col: its color, if
- * not that surface's own. over: laid over the course, not under it
- * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'road', col?: string, over?: boolean }} Ground
+ * not that surface's own. over: laid over the course, not under it. curve: a band's two sides curved through their points; worn:
+ * no curb, its edges broken up into the ground beside
+ * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean }} Ground
  */
 /**
  * ground: what there is
@@ -78,10 +79,22 @@ export const PAVED = {
     { surf: 'paved', over: true, band: [
       [[104, 2], [122, -30], [142, -70], [158, -98], [174, -124], [187, -148], [205, -180], [226, -215], [247, -250], [265, -280], [282, -310], [300, -340], [319, -370], [334, -400], [344, -420], [357, -440], [368, -460], [371, -471], [364, -478]],
       [[89, -9], [105, -35], [125, -73], [142, -99], [159, -124], [171, -150], [188, -180], [209, -215], [230, -250], [247, -283], [264, -308], [281, -340], [299, -372], [313, -400], [323, -420], [334, -441], [346, -461], [352, -472], [357, -478]]] },
-    { surf: 'paved', over: true, band: [
-      [[340, -409], [353, -404], [358, -392], [356, -384], [372, -372], [393, -360]],
-      [[368, -464], [377, -457], [388, -441], [391, -425], [396, -408], [391, -388]]] },
-    { surf: 'paved', over: true, way: [[384, -369, 8], [400, -357, 8], [414, -347, 8], [430, -339, 8], [446, -331, 8], [459, -324, 8], [468, -315, 8], [472, -304, 8], [473, -280, 8], [474, -245, 8], [475, -209, 8]] },
+    // (the worn ground the race comes off the verge on, over the planting to the road)
+    { surf: 'dirt', over: true, worn: true, way: [[371, -369.4, 5], [364, -373.2, 5.4], [355, -378.2, 6], [346.4, -383.2, 6.6], [338.4, -388.4, 7], [332, -394, 7.4]] },
+    // (the lot: its north side, on under the footbridge and out onto the road between the two plantings; the rest of it; the road
+    // that comes in behind the trees, beside the verge the race is on)
+    { surf: 'paved', over: true, curve: true, worn: true, band: [
+      [[332.3, -395.4], [337, -392.6], [341, -390], [343.4, -387.8], [349, -386], [356, -382.6], [363, -378.2], [372, -373.3], [382, -368], [391, -363]],
+      [[338, -402.6], [342.5, -400.3], [346.6, -397.8], [349.6, -395], [351.2, -391.2], [354, -388.6], [358.5, -388], [372, -386], [391, -382], [394, -371]]] },
+    { surf: 'paved', over: true, curve: true, band: [
+      [[340.5, -411], [350, -407.5], [356, -404], [358.4, -397], [358.6, -390], [363, -386], [372, -382]],
+      [[368, -464], [377, -457], [388, -441], [391, -425], [395, -411], [394, -397], [391, -380]]] },
+    { surf: 'paved', over: true, curve: true, worn: true, band: [
+      [[471, -209], [470.5, -245], [469.5, -280], [469, -302], [467.5, -312], [463.5, -318], [457, -322.8], [450, -327.3], [443, -332], [434, -336.8], [425, -341.4], [415, -346.8], [405, -353], [396, -359.6], [390, -363.6]],
+      [[479, -209], [478.3, -245], [477.3, -280], [477, -302], [476.5, -316], [473.5, -325.5], [466, -330.5], [455, -333.6], [447, -338], [438, -343], [429, -348], [419, -353.6], [409.5, -360], [401, -366.6], [393, -372]]] },
+    // (the sidewalk along the road, down to the lot's way in and on past it)
+    { surf: 'paved', col: '#b3ada0', over: true, way: [[288, -317, 1.6], [300, -338.4, 1.6], [312, -359, 1.6], [322, -377.6, 1.6], [331.6, -394.6, 1.6]] },
+    { surf: 'paved', col: '#b3ada0', over: true, way: [[336.6, -403.4, 1.6], [343, -414.6, 1.4], [351, -428.6, 1]] },
     // (the lot across the lawn)
     { surf: 'paved', over: true, band: [
       [[251, -303], [259, -320], [269, -340], [280, -360], [290, -379], [297, -391]],

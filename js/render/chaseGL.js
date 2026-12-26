@@ -1820,14 +1820,14 @@ export class GroundGL {
     /** @type {number[]} */ const I = [];
     /** @type {number[]} */ const on = []; // (drapeSteps)
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
-    let up = 0;
+    let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c) => {
         const base = V.length / 13, N = R[0].length;
         R.forEach((row, j) => row.forEach(([x, y], i) => {
-          on.push(up * 0.004);
+          on.push(up * each);
           V.push(x, y, 0, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1);
           if (!i || !j) return;
           const p = base + j * N + i, q = p - N;
@@ -1840,6 +1840,12 @@ export class GroundGL {
       }), ROAD.shoulder);
       strip(rows, col);
       up++;
+      // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
+      if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l;
+        const q = [-0.05 - 0.2 * H1(Math.round(a[0]), Math.round(a[1])), 0.2 + 0.35 * H1(Math.round(a[1]), Math.round(a[0]))].map((o) => [a[0] + ux * o, a[1] + uy * o]);
+        return e ? q : q.reverse();
+      }), mix(col, v.sc.theme.dirt, 0.4));
     }
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {

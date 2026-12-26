@@ -48,7 +48,8 @@ const WOOD_L = /** @type {[number, number][]} */ ([[181, 331], [708, 894], [181 
 const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [728, 843], [181 + LOOP, 297 + LOOP],
   [728 + LOOP, 843 + LOOP], [2731, 2904], [2928, 2993], [3960, 4034]]);
 const CHAIN_L = /** @type {[number, number][]} */ ([[3031, 3171]]);
-const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2572]]);
+// (open where the race is on the road that comes in behind the trees)
+const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2440], [2476, 2572]]);
 const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]]);
 export const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
 // the black iron fence along the lawn's far side, between it and the parking lot (video 11:00)
@@ -686,22 +687,23 @@ export function worldFences(v) {
     if (free && prev) out.push([prev, p, z, 'rail']);
     prev = free ? p : null;
   }
-  // the training track: a fence around it and a light pole at each corner (corners from the aerial, in map meters)
+  // the training track: a fence around its walk, and its four light poles (from the aerial, in map meters)
   const pl = v.placed ?? { k: v.mk, ox: 0, oy: 0 };
-  const C = [[306, 294], [391, 249], [441, 344], [351, 379]].map(([mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy]);
+  const world = (/** @type {number[]} */ [mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy];
+  const C = [[290.3, 286.8], [296.4, 275.7], [366.0, 236.3], [390.2, 254.5], [441.7, 335.7], [361.0, 386.3], [350.9, 387.2], [342.8, 377.7]].map(world);
   const G = v.gnd, l = v.link;
   /** open where the way from one lap to the next goes in and out, its gates @param {number[]} p */
   const gate = (p) => !!l && onLink(v, p[0], p[1], 1);
-  for (let i = 0; i < 4; i++) {
-    const a = C[i], b = C[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
+  for (let i = 0; i < C.length; i++) {
+    const a = C[i], b = C[(i + 1) % C.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
     for (let k = 0; k < m; k++) {
       const p = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
       const q = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
       const zz = G ? v.landZ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
       if (![p, q].some((e) => open(e[0], e[1]) || gate(e))) out.push([p, q, zz, 'chain']);
     }
-    out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   }
+  for (const a of [[325.6, 361.5], [426.6, 310.0], [466.5, 332.5], [395.3, 247.4]].map(world)) out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   fenceCache.set(v, out);
   return out;
 }
