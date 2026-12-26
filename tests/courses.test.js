@@ -11,6 +11,7 @@ const { LANDMARKS } = await import('../js/render/landmarks.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { REAL_RECORDS } = await import('../js/game/records.js');
 const { seasonSchedule, collegeCareerSchedule, REGIONS, ncaaCourse } = await import('../js/game/schedule.js');
+const { routed } = await import('../js/sim/route.js');
 const { PROGRAMS } = await import('../js/game/programs.js');
 
 test('course data: sections, heights, map, landmarks, theme and source are complete', () => {
@@ -381,6 +382,12 @@ test('Yankton Trail Park: distances, source and times', () => {
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 6000, 5000]);
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('yankton', 'colM', null, 68) / 1806.8 - 1) < 0.03, 'men 10K (30:06.8 in 2026)');
+  // each race as its own official map has it: the 6K cuts the west loop short every lap, the 5K and the 8K go other ways
+  const names = (/** @type {number} */ D) => routed(c, D).s.map((q) => q[2]), count = (/** @type {number} */ D, /** @type {string} */ n) => names(D).filter((x, i, a) => x === n && a[i - 1] !== n).length;
+  assert.equal(routed(c, 10000), c, 'the 10K is the end of the lap');
+  assert.equal(count(6000, 'The Short Turn'), 3);
+  assert.ok(names(5000).every((n) => n.startsWith('The Twilight')));
+  assert.equal(count(8000, '8K East Loop'), 3); assert.equal(count(8000, '8K Big Loop'), 1);
 });
 
 test('Forest Akers East: distances, source and times', () => {
