@@ -1169,6 +1169,14 @@ test('Blue Sky: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('bluesky', 'colW', null, 65) / 1285.2 - 1) < 0.03, 'women 6K (21:25.2 in 2026)');
 });
 
+test('Youthtowne: distances, source and times', () => {
+  const c = courseById('youthtowne');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('youthtowne', 'colM', null, 70) / 1424.7 - 1) < 0.03, 'men 8K (23:44.7 in 2026)');
+  assert.ok(Math.abs(champWinner('youthtowne', 'colW', null, 70) / 1219.98 - 1) < 0.03, 'women 6K (20:19.98 in 2026)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);
