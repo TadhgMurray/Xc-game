@@ -146,6 +146,19 @@ const PLACES = [
   ['Blue Sky, The second side lot', 'bluesky', [[405.2, -874.7], [422.9, -865.1], [440.6, -849.9]]],
   ['Blue Sky, The drive to the pond', 'bluesky', [[1158.2, -1305.8], [1165.8, -1273.3], [1173.4, -1242.9], [1176.9, -1222.6], [1165.8, -1208.4], [1154.6, -1202.8]]],
   ['Blue Sky, The track to the barn', 'bluesky', [[1177.9, -1224.6], [1201.3, -1226.1], [1241.8, -1225.6], [1272.2, -1227.7], [1297.6, -1243.9], [1315.3, -1256.6]]],
+  ['Youthtowne, The road in', 'youthtowne', [[593.9, -133.4], [565.3, -177.1], [542.6, -207.2], [515, -247.4], [498.4, -277.6], [493.4, -298.7]]],
+  ['Youthtowne, The drive past the house', 'youthtowne', [[551.7, -514.7], [564.2, -522.2], [575.8, -543.9], [585.8, -569], [594.4, -596.6], [600.4, -624.2]]],
+  ['Youthtowne, The drive to the house', 'youthtowne', [[551.7, -514.7], [545.7, -527.8], [547.2, -543.9], [550.2, -559.9]]],
+  ['Youthtowne, The north lane', 'youthtowne', [[286.4, 162], [331.6, 134.4], [366.8, 104.2], [380.9, 74.1], [384.4, 33.9], [395.9, -21.4]]],
+  ['Youthtowne, The ballfield lane', 'youthtowne', [[490.4, -295.7], [437.1, -301.2], [386.9, -307.7], [341.7, -314.3], [319.1, -318.8], [310, -323.8]]],
+  ['Youthtowne, The west lane', 'youthtowne', [[305.5, -260], [306.5, -287.6], [310, -320.3], [314.6, -368], [322.6, -413.2], [331.6, -453.4]]],
+  ['Youthtowne, The lower gravel lot', 'youthtowne', [[317.6, -294.2], [361.8, -288.6], [412, -282.6], [454.7, -277.6], [475.3, -278.6]]],
+  ['Youthtowne, The upper gravel lot', 'youthtowne', [[319.6, -267.5], [361.8, -263.5], [412, -257.5], [449.7, -252.5], [470.8, -254]]],
+  ['Youthtowne, The south lot', 'youthtowne', [[364.3, -496.6], [396.9, -483.6], [442.2, -472.5], [492.4, -461], [522.5, -455.9], [538.6, -461]]],
+  ['Youthtowne, The second south lot', 'youthtowne', [[364.3, -497.6], [386.9, -517.7], [437.1, -508.7], [484.9, -499.6], [517.5, -490.6], [544.7, -488.6]]],
+  ['Youthtowne, The path by the fields', 'youthtowne', [[613, -290.1], [638.1, -300.2], [663.2, -307.7], [688.3, -327.8], [713.5, -345.4], [733.6, -370.5]]],
+  ['Youthtowne, The big infield', 'youthtowne', [[389.4, -446.4], [407, -446.4]]],
+  ['Youthtowne, The small infield', 'youthtowne', [[464.3, -343.9], [472.3, -343.9]]],
   ['Saint-Galmier, the lane by the far turn', 'galmier', [[473.7, -425.2], [496.9, -352.4], [513.8, -283], [533.9, -236]], [true, true]],
   ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
   ['Vittel, the gravel training track', 'vittel', [[387.2, -433.4], [615.0, -405.4], [751.7, -662.7], [636.0, -888.1], [421.8, -723.8]]],
@@ -155,7 +168,7 @@ const PLACES = [
   ['Ivey Redmon, Beeson Road', 'iveyredmon', [[714.4, -290.1], [708.1, -372.3], [701.6, -523.8]], [true, true]],
   ['Lehigh, Goodman Drive', 'lehigh', [[275.7, -647.1], [221.5, -653], [171.7, -662]], [true, true]],
   ['Lehigh, the road the course crosses', 'lehigh', [[1083.2, -581.9], [1093.3, -582.6]], [true, true]],
-  ['Agri Park, along the trees', 'agripark', [[340.5, -1220.2], [480, -1220], [663, -1219.4]], [true, true]],
+  ['Agri Park, along the trees', 'agripark', [[337, -1221.4], [497.3, -1226.6], [645.8, -1231.3]]],
   ['Agri Park, by the pond', 'agripark', [[618.3, -828.9], [613.9, -793.5]], [true, true]],
   ['Franklin Park, Sigourney Street', 'franklin', [[374.2, -470.8], [400.6, -455.9]], [true, true]],
   ['Franklin Park, Walnut Avenue', 'franklin', [[447.2, -374.2], [450.1, -335.7], [622.5, -40]], [false, true]],
@@ -326,5 +339,32 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.ok(fans > 500, `${id}: ${fans} places for fans`);
     assert.deepEqual([on, stakes], [0, 0], `${id}: fans on the track, stakes left out`);
     assert.ok(lost <= fans * 0.03, `${id}: ${lost} of ${fans} fans lost`);
+  }
+});
+
+test('a point is on the other ground just when one of its pieces has it, all along a course', async () => {
+  // (as it was asked before, with .some(), and of every piece, not the square's alone)
+  const inside = (/** @type {number[][]} */ q, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ m) => {
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      const [px, py] = q[k], ux = q[(k + 1) % 4][0] - px, uy = q[(k + 1) % 4][1] - py;
+      s += ux * (y - py) - uy * (x - px) > 0 ? 1 : -1;
+      const t = Math.max(0, Math.min(1, ((x - px) * ux + (y - py) * uy) / (ux * ux + uy * uy || 1)));
+      if (m && Math.hypot(x - px - t * ux, y - py - t * uy) < m) return true;
+    }
+    return Math.abs(s) === 4;
+  };
+  for (const id of ['mtsac', 'pomona', 'oakville', 'elgoibar']) {
+    const v = await view(id), four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+    let on = 0, off = 0;
+    for (let s = 0; s < v.sc.track.D; s += 1.7) for (let o = -13; o <= 13; o += 2.3) {
+      const [x, y] = v.side(v.at(s), o);
+      for (const m of [0, 1]) {
+        const is = four.some((q) => inside(q, x, y, m));
+        assert.equal(onGround(v, x, y, m), is, `${id}: ${o} m across at ${s}`);
+        if (is) on++; else off++;
+      }
+    }
+    assert.ok(on > 20 && off > 20, `${id}: ${on} on it, ${off} not`);
   }
 });

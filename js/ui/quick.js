@@ -175,7 +175,7 @@ const paintCourseThumbs = () => {
       for (const cv of cvs) {
         if (cv.dataset.painted || !cv.isConnected) continue;
         const r = cv.getBoundingClientRect();
-        if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
+        if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(/** @type {HTMLCanvasElement} */ (cv))) thumbObs?.unobserve(cv);
       }
     });
     // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They

@@ -36,6 +36,11 @@ const LABEL_IMGS = new Map();
 /** @type {HTMLCanvasElement | null} */
 let labelCv = null;
 /** @type {Map<string, number>} how wide a label is in a size of type, with all the room it wants */ const LABEL_W = new Map();
+/** The labels' type is here, or won't come: until then the browser puts another in its place, a third wider, and no label made in that is kept.
+ * Sent for as this file comes, not by the first label drawn. (A worker waits for its fonts before it draws: standIn.js.) */
+let typeIn = false;
+const sent = typeof document === 'undefined' ? null : document.fonts?.load?.(`800 16px ${FONT}`, 'START');
+if (sent) sent.catch(() => {}).then(() => { typeIn = true; }); else typeIn = true;
 /**
  * Render a text label once into a PixelImage so it can go through RecCtx into the 3D sprite batch
  * without triggering fillText / mid-frame WebGL flushes. Its shape alone, in white: RecCtx.drawMask gives it its color
@@ -49,7 +54,7 @@ export function labelSprite(text, col, px, maxW) {
   if (!cx) return null;
   const font = `800 ${fsz}px ${FONT}`, wk = `${text}|${fsz}`;
   let full = LABEL_W.get(wk);
-  if (full === undefined) { cx.font = font; full = cx.measureText(text).width; if (LABEL_W.size > 256) LABEL_W.clear(); LABEL_W.set(wk, full); }
+  if (full === undefined) { cx.font = font; full = cx.measureText(text).width; if (LABEL_W.size > 256) LABEL_W.clear(); if (typeIn) LABEL_W.set(wk, full); }
   // (kept by how wide it comes out, not by the room there was: that changes every frame, and mostly the label fits)
   const tw = Math.ceil(Math.min(maxW > 0 ? Math.max(fsz * 0.5, (maxW / px) * fsz) : 1e9, full));
   // (and by how light its color is, in 64 steps: the browser draws light type a hair bolder than dark)
@@ -66,7 +71,7 @@ export function labelSprite(text, col, px, maxW) {
   for (let i = 0; i < px32.length; i++) px32[i] |= 0xffffff; // (its bytes are r, g, b, a: all white, as solid as it was)
   img = new PixelImage(w, h, px32);
   if (LABEL_IMGS.size > 256) LABEL_IMGS.clear();
-  LABEL_IMGS.set(key, img);
+  if (typeIn) LABEL_IMGS.set(key, img);
   return img;
 }
 

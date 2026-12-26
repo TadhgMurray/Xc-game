@@ -234,6 +234,9 @@ export const DIVISIONS = {
     track: { cs: 1.052, dprime: 0.86, jump: 1 } },
 };
 
+/** A race's division, on its own page: "College Women", as an NAIA or junior college race isn't an NCAA one. @param {{ short: string }} div */
+export const raceDiv = (div) => div.short.replace('NCAA', 'College');
+
 /** @param {Course} course @param {DivKey} divKey @param {number|null} [override] */
 export function raceDistance(course, divKey, override) {
   if (override) return override;
@@ -263,7 +266,7 @@ export function courseStats(course) {
 // typical race-day wind at each venue, m/s
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
-  hyeres: 3.5, kenyon: 3.2, flagstaff: 3.2, grahamcreek: 3, osage: 3.2, bluesky: 3.2, getafe: 3, almodovar: 2.8, fanshawe: 4,
+  hyeres: 3.5, kenyon: 3.2, flagstaff: 3.2, grahamcreek: 3, osage: 3.2, bluesky: 3.2, youthtowne: 3.2, getafe: 3, almodovar: 2.8, fanshawe: 4,
   pontet: 4,
   galmier: 3,
   vittel: 3,

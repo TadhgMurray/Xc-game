@@ -52,7 +52,7 @@ const forNeed = (need, p) => p.g === need.g && p.div === need.div && (p.ev ?? nu
 /** @param {Peer | undefined} host @param {Peer[]} here */
 function liveHint(host, here) {
   if (host) return 'Their game runs the race.';
-  return here.length ? 'Start the race and teammates who are on can join it.' : 'Nobody else is on right now. You can race it with the computer running your teammates.';
+  return here.length ? 'Start the race and teammates who are on can join it.' : 'Nobody else is on right now.';
 }
 /** @param {string} u @param {Team} T @param {Set<string>} on */
 function whoRuns(u, T, on) {

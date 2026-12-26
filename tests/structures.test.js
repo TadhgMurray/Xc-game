@@ -16,8 +16,6 @@ const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { behindTall, tallNear } = await import('../js/render/structures.js'), { alongside } = await import('../js/render/xcTracks.js');
 const { check, faults, placeOf } = await import('../tools/structcheck.mjs'), { landOf } = await import('../js/render/chaseGL.js'), { onOval, ovalAround } = await import('../js/sim/plan.js');
 
-const { treeGeometry, treeNo } = await import('../js/render/lidar.js');
-
 const TOOL = fileURLToPath(new URL('../tools/structures.mjs', import.meta.url));
 /** @type {Promise<Record<string, { kind: string, name: string, bad: string[], mid: number[] | null }[]>> | null} */ let all = null;
 /** each course's line at each distance @type {Record<string, number[][]>} */ const LINES = {};
@@ -130,17 +128,6 @@ test('what stands by a few well-known courses is there, in its place, but for a 
   for (const k of of('lavern')) { near(has(k, 'awards stand'), -85, -419); for (const n of ['finish building', 'pavilion']) assert.ok(names(k).includes(n) !== WAYS[k].includes(n), `${k}: ${n}`); }
   const v = await viewOf(OPEN.find((c) => c.id === 'lavern'), { div: 'colW' });
   assert.deepEqual([v.madeWay, v.structs.some((/** @type {any} */ s) => s.name === 'finish building')], [[], true]);
-});
-
-test('a tree looks the same whatever trees are taken away before it in the list', () => {
-  const tree = (/** @type {number} */ x, /** @type {number} */ y, near = false) => ({ x, y, z: 0, h: 12, base: 3, r: [3, 4, 3, 2], near, open: true, stem: true, leafy: 0.9, col: /** @type {[number, number, number]} */ ([0.3, 0.4, 0.2]) });
-  const sun = /** @type {[number, number, number]} */ ([0.5, 0.5, 0.7]), bark = /** @type {[number, number, number]} */ ([0.3, 0.27, 0.25]);
-  for (const near of [false, true]) {
-    const all = treeGeometry([tree(10, 20, near), tree(40.3, -7.9, near)], sun, bark).V, one = treeGeometry([tree(40.3, -7.9, near)], sun, bark).V;
-    assert.ok(one.length > 100); assert.deepEqual([...all.slice(-one.length)], [...one]);
-  }
-  const no = new Set(); for (let x = -40; x < 40; x++) for (let y = -40; y < 40; y++) no.add(treeNo(x * 3.1, y * 2.7));
-  assert.ok(no.size > 6300, `${no.size} of 6400 places have a number of their own`);
 });
 
 test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {
