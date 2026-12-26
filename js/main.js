@@ -45,8 +45,7 @@ const app = {
       top = p.scrollTop;
     const fsel = same ? focusSelector(document.activeElement, p) : null;
     const kept = same && keep ? p.querySelector(keep) : null;
-    p.innerHTML = html;
-    if (kept) p.querySelector(keep)?.replaceWith(kept);
+    if (!kept || !pageAround(p, kept, html, keep)) p.innerHTML = html;
     this.pageKey = key;
     this.show('page');
     p.scrollTop = same ? top : 0;
@@ -75,6 +74,32 @@ const app = {
   },
 };
 /** @type {{ harrier?: typeof app }} */ (/** @type {unknown} */ (window)).harrier = app;
+
+/**
+ * The page made again around a part of it that stays where it is: taken out and put back, a list of courses had its every card styled
+ * and laid out again. @param {HTMLElement} p @param {Element} kept @param {string} html @param {string} keep its selector @returns {boolean} false: it has no place in the new page
+ */
+function pageAround(p, kept, html, keep) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  /** @type {[Element, Element][]} */ const up = []; // each of what it's in, and the new page's own
+  /** @type {Element | null} */ let a = kept, b = t.content.querySelector(keep);
+  for (; a && b && a.parentElement !== p; a = a.parentElement, b = b.parentElement) if (a.parentElement?.tagName !== b.parentElement?.tagName) return false; else if (a.parentElement && b.parentElement) up.push([a.parentElement, b.parentElement]);
+  if (!a || b?.parentNode !== t.content) return false;
+  let at = kept, was = /** @type {Element} */ (t.content.querySelector(keep));
+  const around = (/** @type {Element} */ into, /** @type {ParentNode} */ from) => {
+    for (const n of [...into.childNodes]) if (n !== at) n.remove();
+    let past = false;
+    for (const n of [...from.childNodes]) { if (n === was) past = true; else if (past) into.append(n); else at.before(n); }
+  };
+  for (const [now, next] of up) {
+    around(now, next);
+    for (const { name } of [...now.attributes]) if (!next.hasAttribute(name)) now.removeAttribute(name);
+    for (const { name, value } of next.attributes) if (now.getAttribute(name) !== value) now.setAttribute(name, value);
+    at = now; was = next;
+  }
+  around(p, t.content);
+  return true;
+}
 
 /** a selector for the focused element, to focus it again after a re-render @param {Element | null} el @param {Element}
  * root */
