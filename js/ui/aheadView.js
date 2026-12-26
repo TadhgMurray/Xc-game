@@ -60,8 +60,11 @@ export function small() {
   try { return Math.min(screen.width, screen.height) <= 500 && matchMedia('(pointer: coarse)').matches; } catch { return false; }
 }
 
-/** Whether a view can be made before its race. @param {Race} race */
-export const canBegin = (race) => workerOn() && typeof document !== 'undefined' && !race.course.track && !race.course.indoor && store.get('harrier.viewPick') !== 'side';
+/** Whether the view of a race over a course can be made before it: the behind view, and that picked. (If not, what it stands on can: aheadMeet.js aheadRace.)
+ * @param {{ id?: string, track?: unknown, indoor?: unknown }} course */
+export const viewEarly = (course) => workerOn() && typeof document !== 'undefined' && !course.track && !course.indoor && store.get('harrier.viewPick') !== 'side';
+/** @param {Race} race */
+const canBegin = (race) => viewEarly(race.course);
 
 /**
  * Begin on the view of a race. @param {Race} race it, or one that will look the same (Scene.looksLike)

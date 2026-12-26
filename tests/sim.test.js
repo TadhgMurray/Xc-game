@@ -327,5 +327,6 @@ await import('./tuftsGL.test.js');
 await import('./viewPack.test.js');
 await import('./viewRead.test.js');
 await import('./sheetSoon.test.js');
+await import('./viewSame.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');

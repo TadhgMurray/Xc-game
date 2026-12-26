@@ -47,8 +47,9 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
- *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
+ *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, away?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); away: both views are drawn elsewhere (ui/viewHand.js), so there is
+ *   nothing to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -134,10 +135,13 @@ const ctx2d = (c, o) => /** @type {Ctx} */ (c.getContext('2d', o));
 // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
 // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face); a
 // small view of a split screen is a little closer, so less to draw and bigger runners
-/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H */
-function basePpm(track, pixel, W, H) {
-  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi] = track ? [13, 12, 52] : [17, 10, 42];
-  return clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
+/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H @param {number} a CSS pixels an art pixel */
+export function basePpm(track, pixel, W, H, a) {
+  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi, n] = track ? [13, 12, 52, 16.4] : [17, 10, 42, 13.6];
+  const p = clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
+  // a runner is as many art pixels tall on every screen: on a big one, where the size stopped growing and the art's
+  // pixels didn't, somebody 23 of them tall on a laptop was 12 on a 2560 px screen and 8 on a 4K one
+  return pixel && W >= H ? Math.max(p, Math.min(n * a, H / (d * 0.88))) : p;
 }
 /** a tag's background and text: r.tag is each player's own color when several people race
  * (multiplayer) @param {SceneRunner} r @param {TagKind} kind */
@@ -291,16 +295,16 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.chase?.forRunners();
   }
-  /** Whether what it is made of can do for another race, once this one is over: the behind view, and never the side view. */
+  /** Whether what it is made of can do for another race, once this one is over: the behind view, if it was all made (the side view's own is made again). */
   canRest() {
     const v = this.chase;
-    return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && this.view === 'chase' && !this.sideShown && !this.opts.shared && !this.course.track;
+    return !!v?.ready && !!v.glWarm && !!v.glv && !v.glv.lost && !this.opts.shared && !this.course.track;
   }
   /** Its race over: what a race looked at again needs none of let go of */
   rest() {
     this.follow = this.ghost = this.rival = null; this.highlightTeam = null;
     this.parts = []; this.rain = []; this.flakes = [];
-    this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
+    this.view = 'chase'; this.sideAfresh(); this.sprites = {}; this.treeMaps = new Set();
     this.out.clearRect(0, 0, this.cv.width, this.cv.height);
   }
   /** Another race on the same land (sameLand), after the one before it: all as it was before that, and what it has otherwise made again. @param {SceneRace} race */
@@ -344,7 +348,7 @@ export class Scene {
     this.out = ctx2d(this.cv);
     if (this.pixel) this.artCanvas(dpr);
     else { this.ctx = this.out; this.art = null; this.pp = null; }
-    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H) * (this.opts.near ?? 1);
+    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H, this.artPx / dpr) * (this.opts.near ?? 1);
     if (this.hasRace) this.buildLayers();
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
@@ -559,7 +563,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -570,13 +574,7 @@ export class Scene {
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { // (the palette's table, where the behind view is drawn elsewhere: the page hasn't made it, and made it whole in the side view's first frame)
-      const g = this.gq;
-      if (!g || g.pre || !this.opts.chaseAway) return true;
-      if (!g.built) { g.buildStep(); return false; }
-      if (this.art && this.pp) g.warm(this.art);
-      return true;
-    }, () => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
@@ -808,7 +806,7 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && !this.opts.away && (v === 'chase' || !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
     this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;
@@ -1056,15 +1054,7 @@ export class Scene {
     if (R < img.height) over(out, img, [dx, dy], { r0: R, n: img.height - R, w, h });
     out.drawImage(back, 0, 0, w, R * A);
     over(out, front, [dx, dy], { r0: 0, n: R, w, h: R * A, whole: false });
-    // (someone up against the far country: it, where it is, and then them)
-    this.steady.blit(out, img, o, ([x, y, cw, ch], X, Y) => {
-      if (y >= R) return img;
-      const n = Math.min(ch, R - y);
-      if (n < ch) out.drawImage(img, x, R, cw, ch - n, X, Y + n * A, cw * A, (ch - n) * A);
-      out.drawImage(back, X / A, Y / A, cw, n, X, Y, cw * A, n * A);
-      out.drawImage(front, x, y, cw, n, X, Y, cw * A, n * A);
-      return null;
-    });
+    this.steady.blit(out, img, o);
   }
 
   // ---------------------------------------------------------------- projection
