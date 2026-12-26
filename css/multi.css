@@ -115,7 +115,7 @@ span.mp-name { font-weight: 700; }
 .mp-touch .timer .dist, .mp-touch #h-board, .mp-touch .hud-where .n, .mp-touch .hud-where .wx, .mp-touch .hud-where .c { display: none; }
 .mp-touch .hud-where { flex: 1 1 0; max-width: none; padding: 4px 8px; margin: 0; border-left: 1px solid var(--board3); order: 2; }
 .mp-touch .hud-where .s { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-touch .hud-top .iconbtn { height: 38px; min-width: 38px; padding: 0 8px; font-size: 13px; }
+.mp-touch .hud-top .iconbtn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 13px; }
 .mp-touch .speed .cbtn { min-height: 32px; min-width: 34px; padding-left: 4px; padding-right: 4px; }
 .mp-touch .prof-box .lbl { flex-wrap: nowrap; }
 .mp-touch .mp-btns { flex: 1; grid-auto-rows: minmax(44px, 1fr); }
