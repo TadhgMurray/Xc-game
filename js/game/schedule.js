@@ -2,6 +2,7 @@ import { courseById } from '../data/courses.js';
 import { CONFERENCES, programById, hasTeam, confMeetName, DIVISIONS } from './programs.js';
 import { CONF_SIZE, SECT_SIZE, ADVANCE, NATS_TEAMS, perState, stateAdvance, STATES } from './hsLeague.js';
 import { hsRegion } from './regions.js';
+import { homeCourses, xcPath } from './homeState.js';
 
 // Season calendars for each level. Meets reference real venues; meet names are generic.
 
@@ -93,7 +94,7 @@ const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgo
 
 /**
  * @typedef {{teamMode?:boolean, conf?:{short:string, meet?:string}|null, confTeams?:number,
- *   regionTeams?:number, div?:import('./programs.js').Div, dreg?:string, own?:string}} SchedOpts
+ *   regionTeams?:number, div?:import('./programs.js').Div, dreg?:string, own?:string, state?:string, school?:string}} SchedOpts
  */
 // Division II, Division III and the NAIA hold their own championships. In the game each moves
 // between three (the NAIA two) of the courses the game has, one a season.
@@ -108,7 +109,7 @@ export const divCourse = (div, season) => (div === 'D1' || !SMALL_SITES[div] ? n
  */
 export function seasonSchedule(tier, region, season = 1, o = {}) {
   switch (tier) {
-    case 'hs': return hsSchedule(region, o.teamMode ?? false);
+    case 'hs': return o.state ? hsStateSchedule(region, o.state, o.school ?? '') : hsSchedule(region, o.teamMode ?? false);
     case 'college': return collegeSchedule(region, season, o);
     case 'pro': return proSchedule(season);
   }
@@ -141,6 +142,34 @@ function hsSchedule(region, teamMode) {
       nTeams: teamMode ? 22 : 16, lvl: 15, champ: 'National', needs: 'regional',
     }),
   ];
+}
+
+/**
+ * A high school season in a real state: its own courses, and the rounds before its State meet as that state has them
+ * (homeState.js). A state with two rounds after the league meet drops the first invitational.
+ * @param {string} region @param {string} state @param {string} school the school's id @returns {SchedEntry[]}
+ */
+function hsStateSchedule(region, state, school) {
+  const R = regionOf(region), C = homeCourses(state, school, R), { rounds, league } = xcPath(state, school);
+  const first = league ? rounds[0] : null, rest = league ? rounds.slice(1) : rounds, n = rest.length;
+  const big = { key: 'big', name: BIG_NAME[R.big] ?? 'Invitational', course: R.big, nTeams: 22, lvl: 5, big: true };
+  const opener = { key: 'dual', name: 'Season opener', course: C.home, nTeams: 3, lvl: 0, st: state };
+  const invite = { key: 'invite', name: `${courseById(C.home)?.name} Invitational`, course: C.home, nTeams: 12, lvl: 1, st: state };
+  /** @type {SchedEntry[]} */
+  const out = [T(1), M(2, opener), T(3), ...(n > 1 ? [M(4, big), T(5)] : [M(4, invite), T(5), M(6, big)])];
+  if (!n) out.push(T(7));
+  out.push(M(out.length + 1, { key: 'conf', name: first?.name ?? 'Conference championship', course: C.conf, nTeams: 8, lvl: 0, st: state,
+    champ: first?.champ ?? 'Conference', ...(first ? { qualify: first.qualify } : {}) }));
+  let needs = first ? 'conf' : undefined;
+  rest.forEach((r, i) => {
+    const key = `xq${i + 1}`;
+    out.push(M(out.length + 1, { key, name: r.name, course: C.round, nTeams: Math.max(10, Math.min(16, Math.round((r.qualify.teams ?? 5) * 1.8))),
+      lvl: i === n - 1 ? 2 : 1, st: state, champ: r.champ, qualify: r.qualify, ...(needs ? { needs } : {}) }));
+    needs = key;
+  });
+  out.push(M(9, { key: 'state', name: 'State championship', course: C.state, nTeams: 22, lvl: 5, st: state, champ: 'State',
+    qualify: { indiv: 30, teams: 4 }, ...(needs ? { needs } : {}) }));
+  return [...out, ...hsSchedule(region, false).slice(9)];
 }
 
 /**

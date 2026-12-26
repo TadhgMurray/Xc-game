@@ -3,9 +3,8 @@
 
 import { esc, clamp } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
-import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
-import { statesLine } from '../game/regions.js';
+import { ALL_STATES, homeCourses, regionOfState, schoolsIn, wayTo } from '../game/homeState.js';
 import { hsSchool } from '../game/schools.js';
 import { facilitiesLabel } from '../game/programs.js';
 import * as K from '../game/career.js';
@@ -18,10 +17,9 @@ import { $, $opt, hit, courseOf } from './screenTypes.js';
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Look} Look */
 /** @typedef {import('./screenTypes.js').Team} Team */
-/** @typedef {keyof typeof REGIONS} Region */
 /**
  * The choices so far.
- * @typedef {{ first: string, last: string, sex: 'M' | 'F', region: Region, school: number, archetype: K.Archetype,
+ * @typedef {{ first: string, last: string, sex: 'M' | 'F', state: string, school: number, archetype: K.Archetype,
  *   talent: K.Talent, tactic: K.Tactic, look: Look & { shoe: string, sock: string, gait: number, arm: number } }} Choice
  */
 
@@ -32,7 +30,6 @@ const STYLES = { M: ['short', 'buzz', 'curly', 'cap', 'long'], F: ['pony', 'bun'
 const STYLE_LABEL = { short: 'Short', buzz: 'Buzz', curly: 'Curls', cap: 'Cap', long: 'Long', pony: 'Ponytail', bun: 'Bun', braid: 'Braid' };
 const TALENT = /** @type {Record<string, { label: string, sub: string, lvl: number, pot: number[] }>} */ (K.TALENT);
 const ARCHETYPES = /** @type {Record<string, { label: string, sub: string, mod: Record<string, number> }>} */ (K.ARCHETYPES);
-const SCHOOLS = /** @type {Record<Region, [string, string, string, string][]>} */ (/** @type {unknown} */ (HS_TEAMS));
 
 /**
  * An animated runner on a small canvas, in the race's pixel art: the picture is drawn at a low art
@@ -92,9 +89,20 @@ function hsLine(short) {
   return `${prog} (prestige ${h.prestige}). Facilities ${facilitiesLabel(h.facilities).toLowerCase()}${h.facilities >= 3 ? ' (fewer injuries)' : ''}.`;
 }
 
+/** How this state gets a runner to State, in a line or two. @param {string} state */
+function wayHtml(state) {
+  const w = wayTo(state), name = ALL_STATES.find(([k]) => k === state)?.[1] ?? '';
+  return `<b>The way to State.</b> Cross country: ${esc(w.xc)}. Track: ${esc(w.track)}.${w.plain ? ` ${esc(name)} doesn't give all its numbers, so some are ours.` : ''}`;
+}
+/** The courses you'd race at home, and State's. @param {string} state @param {string} school */
+function coursesLine(state, school) {
+  const C = homeCourses(state, school, REGIONS[regionOfState(state) ?? 'Northeast']), name = (/** @type {string} */ id) => courseOf(id)?.name;
+  return `Home courses: ${[...new Set([C.home, C.conf, C.round])].map(name).join(', ')}. State: ${name(C.state)}.`;
+}
+
 /** @param {Choice} st @param {string} [backLabel] where the back button goes */
 function createHtml(st, backLabel = 'Menu') {
-  const schools = SCHOOLS[st.region];
+  const schools = schoolsIn(st.state);
   const T = TALENT[st.talent], A = ARCHETYPES[st.archetype];
   /** @type {Record<string, number>} */
   const est = { end: T.lvl, spd: T.lvl - 4, hil: T.lvl - 3, mud: T.lvl - 6, kck: T.lvl - 5, iq: T.lvl - 8, con: T.lvl - 6 };
@@ -111,11 +119,11 @@ function createHtml(st, backLabel = 'Menu') {
               <div><label class="label" for="c-first">First name</label><input type="text" id="c-first" value="${esc(st.first)}" maxlength="16"></div>
               <div><label class="label" for="c-last">Last name</label><input type="text" id="c-last" value="${esc(st.last)}" maxlength="18"></div>
               <div><span class="label">Division</span><div class="seg" data-k="sex"><button data-v="M" class="${st.sex === 'M' ? 'on' : ''}">Boys</button><button data-v="F" class="${st.sex === 'F' ? 'on' : ''}">Girls</button></div></div>
-              <div><label class="label" for="c-region">Region</label><select id="c-region">${Object.keys(REGIONS).map((r) => `<option value="${r}" ${st.region === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
-              <div class="full muted" style="font-size:14px;margin-top:-6px">${esc(statesLine(st.region))}</div>
-              <div class="full"><label class="label" for="c-school">High school</label><select id="c-school">${schools.map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select>
-                <div class="muted" style="font-size:14px;margin-top:6px">${hsLine(schools[st.school][1])}</div>
-                <div class="muted" style="font-size:14px;margin-top:4px">Home courses: ${REGIONS[st.region].courses.map((id) => courseOf(id)?.name).join(', ')}</div></div>
+              <div><label class="label" for="c-state">State</label><select id="c-state">${ALL_STATES.map(([k, n]) => `<option value="${k}" ${st.state === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+              <div class="full muted" style="font-size:14px;margin-top:-6px">${wayHtml(st.state)}</div>
+              <div class="full"><label class="label" for="c-school">High school</label><select id="c-school">${schools.map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+                <div class="muted" style="font-size:14px;margin-top:6px">${hsLine(schools[st.school].short)}</div>
+                <div class="muted" style="font-size:14px;margin-top:4px">${esc(coursesLine(st.state, schools[st.school].id))}</div></div>
             </div>
             <div><span class="label">Talent</span><div class="plan-grid">${Object.entries(TALENT).map(([k, t]) => `<button class="plan ${st.talent === k ? 'on' : ''}" data-talent="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
             <div><span class="label">Type of runner</span><div class="plan-grid">${Object.entries(ARCHETYPES).map(([k, t]) => `<button class="plan ${st.archetype === k ? 'on' : ''}" data-arch="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
@@ -123,7 +131,7 @@ function createHtml(st, backLabel = 'Menu') {
           </div>
           <div style="display:grid;gap:16px;position:sticky;top:16px">
             <div style="overflow:hidden;height:300px;position:relative"><canvas id="c-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
-              <div style="position:absolute;left:16px;bottom:12px;color:#fff"><div style="font:800 30px/1 var(--cond)" id="c-pname">${esc(st.first)} ${esc(st.last)}</div><div style="opacity:.8">${esc(schools[st.school][0])}, Class of ${new Date().getFullYear() + 4}</div></div></div>
+              <div style="position:absolute;left:16px;bottom:12px;color:#fff"><div style="font:800 30px/1 var(--cond)" id="c-pname">${esc(st.first)} ${esc(st.last)}</div><div style="opacity:.8">${esc(schools[st.school].name)}, Class of ${new Date().getFullYear() + 4}</div></div></div>
             <div style="display:grid;gap:10px">
               <div><span class="label">Skin</span><div class="chips">${SKINS.map((c) => `<button class="chip ${st.look.skin === c ? 'on' : ''}" data-skin="${c}" aria-label="Skin tone" style="width:40px;padding:0;background:${c};border-color:${st.look.skin === c ? 'var(--ink)' : 'transparent'}"></button>`).join('')}</div></div>
               <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair color" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
@@ -143,8 +151,8 @@ function createHtml(st, backLabel = 'Menu') {
  */
 export function createCareer(app, start, back) {
   /** @type {Choice} */
-  const st = { ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
-  const teamOf = () => { const t = SCHOOLS[st.region][st.school]; return { id: 'preview' + t[1], name: t[0], short: t[1], colors: [t[2], t[3]], kitStyle: /** @type {const} */ ('sash') }; };
+  const st = { ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', state: 'PA', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
+  const teamOf = () => { const t = schoolsIn(st.state)[st.school]; return { id: 'preview' + t.short, name: t.name, short: t.short, colors: t.colors, kitStyle: /** @type {const} */ ('sash') }; };
   const render = () => {
     app.page(createHtml(st, back ? 'Saved careers' : 'Menu'), 'career-create');
     animateRunner(/** @type {HTMLCanvasElement} */ ($('#c-prev')), () => ({ look: st.look }), teamOf);
@@ -156,7 +164,7 @@ export function createCareer(app, start, back) {
   page.onchange = (e) => {
     const t = /** @type {HTMLSelectElement} */ (e.target);
     if (t.id === 'c-school') { sync(); st.school = Number(t.value); render(); }
-    if (t.id === 'c-region' && Object.hasOwn(REGIONS, t.value)) { sync(); st.region = /** @type {Region} */ (t.value); st.school = 0; render(); }
+    if (t.id === 'c-state' && regionOfState(t.value)) { sync(); st.state = t.value; st.school = 0; render(); }
   };
   page.oninput = (e) => {
     const id = /** @type {HTMLElement} */ (e.target).id;
@@ -166,7 +174,7 @@ export function createCareer(app, start, back) {
     const b = hit(e); if (!b) return;
     if (b.dataset.nav === 'home') { if (back) back(); else app.home(); return; }
     sync();
-    if (b.id === 'c-go') { start(K.newCareer({ ...st, school: SCHOOLS[st.region][st.school] })); return; }
+    if (b.id === 'c-go') { const s = schoolsIn(st.state)[st.school]; start(K.newCareer({ ...st, region: s.region, school: [s.name, s.short, ...s.colors], schoolId: s.id })); return; }
     if (choose(st, b)) render();
   };
 }
@@ -177,7 +185,6 @@ function choose(st, b) {
   if (grp && d.v) {
     const k = grp.dataset.k;
     Object.assign(st, { [String(k)]: d.v });
-    if (k === 'region') st.school = 0;
     if (k === 'sex') { st.look.hairStyle = STYLES[st.sex][0]; st.look.height = st.sex === 'F' ? 1.66 : 1.78; }
     return true;
   }
