@@ -38,13 +38,16 @@ const srv = http.createServer((q, s) => {
   // --detclock 1: the page's clock counts its own reads (a fiftieth of a microsecond each), not time: whatever is done
   // within a time budget (sprites baked a frame, the view made a few milliseconds at a time) is then the same every run,
   // so two films of the same seed can be compared pixel for pixel
+  // --worker 1: the sprites from their workers, as players have them, the answers let in all together after each frame filmed, so that each comes at
+  // the same step in every run; --lag n: n steps to each frame filmed, so they come up to n steps late. Two builds filmed so can be compared pixel by
+  // pixel (with --detclock 1 --noticker 1), a build being the same as itself
   // --noworker 1: everything worked out on the page, in its turn (a worker's answer comes a frame sooner or later from run to run)
   if (opt('noworker', '')) await pg.addInitScript(() => { delete (/** @type {any} */ (globalThis)).Worker; });
   if (opt('detclock', '')) await pg.addInitScript(() => { let c = 0; performance.now = () => (c += 0.02); });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(`http://127.0.0.1:${port}/?film`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
+  await pg.goto(`http://127.0.0.1:${port}/?film${opt('worker', '') ? '&worker' : ''}`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
   if (opt('field', '') === '200') await pg.evaluate((c) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: 'colM', field: 'champ' })), course);
   await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
@@ -58,17 +61,28 @@ const srv = http.createServer((q, s) => {
   await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
   // each step of the race from its own seed: what the page does between steps (the view made a piece at a time, as
   // much as fits a few milliseconds) takes varying numbers from Math.random, and the race after it differed run to run
-  await pg.evaluate((seed) => { const S = globalThis.__film.screen, f = S.filmStep.bind(S); let k = 0;
-    S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); }; }, +opt('seed', 1));
+  await pg.evaluate((seed) => { const S = globalThis.__film.screen, f = S.filmStep.bind(S); globalThis.__step = 0;
+    S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + globalThis.__step++) >>> 0); return f(dt, seek); }; }, +opt('seed', 1));
   // the race moves only when filmStep says (the page holds it from the start), so each run is the same
   await pg.evaluate((sp) => { const S = globalThis.__film.screen; S.state.speed = sp; for (let k = 0; k < 40; k++) S.filmStep(0); }, speed);
   // seek: the race run on at 0.1 s steps without drawing
   const seek = (t) => pg.evaluate((t) => { const S = globalThis.__film.screen, sp = S.state.speed; S.state.speed = 1;
     let n = 0; while (S.race.t < t && !S.race.done && n++ < 200000) S.filmStep(0.1, true); S.state.speed = sp; return S.race.t; }, t);
   // after a seek: drawn until everything the view needs is made, then two seconds for the camera to catch up
-  const settle = () => pg.evaluate(() => { const S = globalThis.__film.screen;
-    for (let k = 0; k < 600 && !S.state.warm; k++) S.filmStep(0);
-    for (let k = 0; k < 60; k++) S.filmStep(1 / 30); });
+  const worker = !!opt('worker', ''), lag = +opt('lag', 1);
+  await pg.evaluate(() => { const nap = (globalThis.__nap = (n) => new Promise((ok) => { setTimeout(ok, n); }));
+    globalThis.__calm = async () => { const pp = globalThis.__film.screen.scene.pp; await nap(0); for (let i = 0; i < 4000 && (pp?.going.size || pp?.sends.length); i++) await nap(1); await nap(0); }; });
+  // (with workers the page must be let go between steps, or no answer ever comes and all that is filmed is "Loading course": so it
+  // stops with an error where the race isn't showing. The race stands still meanwhile: a step of no time moves it on a little too)
+  const settle = () => pg.evaluate(async (worker) => { const S = globalThis.__film.screen;
+    if (worker) {
+      S.advance = () => {};
+      for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); await globalThis.__nap(4); }
+      await globalThis.__nap(600); await globalThis.__calm(); globalThis.__step = 1e6; delete S.advance;
+    } else for (let k = 0; k < 600 && !S.state.warm; k++) S.filmStep(0);
+    if (!S.state.warm) throw new Error('the race is not showing: the course was not loaded');
+    for (let k = 0; k < 60; k++) { S.filmStep(1 / 30); if (worker) await globalThis.__calm(); }
+    if (worker && S.scene.pp && !S.scene.pp.toWorker()) throw new Error('no sprite worker'); }, worker);
   const camOf = () => pg.evaluate(() => { const S = globalThis.__film.screen.scene, c = S.chase, f = S.follow ?? S.race.player;
     return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
   // --bare 1: the picture alone, no HUD over it (for the share card and the thumbnail)
@@ -179,7 +193,7 @@ const srv = http.createServer((q, s) => {
     const rt = opt('probe', '') ? at : await seek(at);
     if (!opt('probe', '')) await settle();
     for (let i = 0; i < frames; i++) {
-      await pg.evaluate((dt) => globalThis.__film.screen.filmStep(dt), 1 / fps);
+      await pg.evaluate(async ([dt, n, worker]) => { for (let k = 0; k < n; k++) globalThis.__film.screen.filmStep(dt); if (worker) await globalThis.__calm(); }, [1 / fps, lag, worker]);
       await shot(i); meta.push({ i, t: rt + (i + 1) / fps, cam: await camOf() });
     }
   }

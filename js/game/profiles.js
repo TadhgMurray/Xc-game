@@ -51,9 +51,9 @@ const plain = (ch) => {
   const c = ch.charCodeAt(0);
   return c > 31 && (c < 127 || c > 159) && !'<>&"\'`\\'.includes(ch);
 };
-/** A name with no control characters or markup. @param {unknown} s @param {string} [d] */
-const cleanName = (s, d = 'Runner') =>
-  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, 24) || d;
+/** A name with no control characters or markup. @param {unknown} s @param {string} [d] @param {number} [max] */
+const cleanName = (s, d = 'Runner', max = 24) =>
+  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, max) || d;
 /** @param {unknown} o @returns {o is Obj} */
 const isObj = (o) => !!o && typeof o === 'object';
 /** @param {unknown} s @returns {s is string} */
@@ -217,7 +217,7 @@ function cleanStats(s) {
   if (!isObj(s)) return emptyStats();
   return {
     c: cleanMap(s.c, okKey, COUNTS.clean),
-    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, ''),
+    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, '', 60),
       at: num(v.at) } : null)),
     best: /** @type {Record<string, number>} */ (Object.fromEntries(Object.entries(isObj(s.best) ? s.best : {})
       .filter(([k, v]) => okKey(k) && typeof v === 'number' && Number.isInteger(v) && v > 0))),
@@ -233,7 +233,7 @@ const oneOf = (x, ok, d) => /** @type {T} */ (ok.find((k) => k === x) ?? d);
 const MODES = /** @type {const} */ (['quick', 'career', 'online', 'league']);
 const KINDS = /** @type {const} */ (['career', 'coach', 'manager', 'shared']);
 /** @param {Obj} r @returns {Recent} */
-const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, ''), where: cleanName(r.where, ''),
+const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, '', 60), where: cleanName(r.where, '', 60),
   pl: cnt(r.pl), of: cnt(r.of), t: num(r.t), mode: oneOf(r.mode, MODES, 'quick'),
   ...(r.vs ? { vs: cleanName(r.vs, '') } : {}) });
 /** @param {Obj} v @returns {SaveSum} */
