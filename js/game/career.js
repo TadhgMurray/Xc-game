@@ -116,6 +116,7 @@ export * from './careerMeet.js';
  * @property {string} [region]
  * @property {string} [host]
  * @property {boolean} [champDist]
+ * @property {Partial<Record<string, number>>} [dists] how far, by sex, where it isn't the course's own race
  * @property {boolean} [clubs]
  * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
  * @property {boolean} [guest] a race you run as a guest, on no team
@@ -234,6 +235,8 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {import('./stillToDo.js').Chase} [chase] what a pro is chasing (stillToDo.js)
+ * @property {{t:string, s:number}[]} [chased] what they chased and did
  * @property {number} [last] the season you've said is your last (pastRunners.js)
  * @property {string|null} [profile]
  * @property {number} [joinedAt]

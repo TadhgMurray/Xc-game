@@ -7,6 +7,7 @@
 import { shade, mix } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { terrainZ } from './aerialTerrain.js';
+import { PROJ } from './sceneryShared.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
@@ -383,14 +384,22 @@ function wallPiece(v, ctx, f, q, panel, fog) {
 function fencePiece(v, ctx, f, a, b, fog) {
   const z0 = f.zTop, z1 = f.zTop + 2.2, d = Math.hypot(a[0] - v.cam.x, a[1] - v.cam.y), iron = fog('#26292c', d);
   ctx.strokeStyle = iron;
-  v.line(ctx, v.proj(a[0], a[1], z0), v.proj(a[0], a[1], z1 + 0.1), 0.08);
-  v.line(ctx, v.proj(a[0], a[1], z1), v.proj(b[0], b[1], z1), 0.05);
-  v.line(ctx, v.proj(a[0], a[1], z0 + 0.15), v.proj(b[0], b[1], z0 + 0.15), 0.05);
+  v.line(ctx, to(v, a[0], a[1], z0, E0), to(v, a[0], a[1], z1 + 0.1, E1), 0.08);
+  v.line(ctx, to(v, a[0], a[1], z1, E0), to(v, b[0], b[1], z1, E1), 0.05);
+  v.line(ctx, to(v, a[0], a[1], z0 + 0.15, E0), to(v, b[0], b[1], z0 + 0.15, E1), 0.05);
   // a picket every 16 cm, or fewer where they'd stand closer than a few pixels apart (far off they ran together, a black band)
-  const pa = v.proj(a[0], a[1], z0), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const pa = to(v, a[0], a[1], z0, E0), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = pa ? Math.min(Math.round(L / 0.16), Math.floor((L * pa.k) / 5)) : 0;
   for (let k = 1; k < n; k++) {
     const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
-    v.line(ctx, v.proj(x, y, z0), v.proj(x, y, z1), 0.025);
+    v.line(ctx, to(v, x, y, z0, E0), to(v, x, y, z1, E1), 0.025);
   }
+}
+/** a line's two ends on the picture, written over for each (a new pair for every picket was some 10 KB a frame) @type {import('./chase.js').Proj} */
+const E0 = { x: 0.5, y: 0.5, d: 0.5, k: 0.5 }, E1 = { x: 0.5, y: 0.5, d: 0.5, k: 0.5 };
+/** View.proj(), into o @param {View} v @param {number} x @param {number} y @param {number} z @param {import('./chase.js').Proj} o */
+function to(v, x, y, z, o) {
+  if (!v.projTo(x, y, z)) return null;
+  o.x = PROJ[0]; o.y = PROJ[1]; o.d = PROJ[2]; o.k = PROJ[3];
+  return o;
 }

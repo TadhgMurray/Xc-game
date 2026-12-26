@@ -122,6 +122,7 @@ const CPS = [], /** @type {number[]} */ CLIP = [];
 const ORDER = [];
 /** the same ones, in order @type {typeof ORDER} */ const SORTED = [];
 /** how far off each of glItems' items is */ let FAR_AT = new Float64Array(4096);
+/** atNow's answer @type {At} */ const AT_NOW = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 };
 /** where a tree's crown goes (glItems) */ const CROWN = [0.5, 0.5, 0.5, 0.5];
 
 /**
@@ -564,33 +565,40 @@ export class ChaseView {
   at(s) {
     let K = this._atK, V = this._atV;
     if (!K || !V) {
-      K = this._atK = new Float64Array(2048).fill(NaN);
-      V = this._atV = new Array(2048);
+      K = this._atK = new Float64Array(3072).fill(NaN);
+      V = this._atV = new Array(3072);
     }
-    // whole and half meters, asked for again frame after frame, have the first 1024 places; the rest (a runner's place,
+    // whole and half meters, asked for again frame after frame, have the first 2048 places (a kilometer: with half that, the far end of
+    // what's in view took the near end's, and both were worked out every frame); the rest (a runner's place,
     // the camera's: another every frame) the other 1024, each soon taken by the next. (With 8192 for all, thousands of
     // answers never asked for again were kept a few seconds each: long enough for the collector to move them in with
     // what stays, and clearing that out is its long pause.)
-    const s2 = s * 2, h = Number.isInteger(s2) ? s2 & 1023 : 1024 | ((s * 1024) & 1023);
+    const s2 = s * 2, h = Number.isInteger(s2) ? s2 & 2047 : 2048 | ((s * 1024) & 1023);
     let a = K[h] === s ? V[h] : null;
     if (!a) { a = this.atRaw(s); K[h] = s; V[h] = a; }
     return a;
   }
+  /** at(), for a place asked about once and done with (a runner's): the one object, written over by the next asked for here.
+   * (Made anew, they were the most garbage of anything in a frame.) @param {number} s @returns {At} */
+  atNow(s) { return Number.isInteger(s * 2) ? this.at(s) : this.atTo(s, AT_NOW); }
   /** at(), worked out @param {number} s @returns {At} */
-  atRaw(s) {
-    if (s < 0) return this.behind(s);
+  atRaw(s) { return this.atTo(s, { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 }); }
+  /** at(), worked out into o @param {number} s @param {At} o @returns {At} */
+  atTo(s, o) {
+    if (s < 0) { const b = this.behind(s); o.x = b.x; o.y = b.y; o.tx = b.tx; o.ty = b.ty; o.k = b.k; return o; }
     const D = this.sc.track.D;
     if (s > D - 1 && this.openEnd()) { // past the line of a course that doesn't come back to its start: straight on
       // (from a meter before it: the line itself is lap meter 0 again, the start)
       const a = this.at(D - 1), d = s - (D - 1);
-      return { x: a.x + a.tx * d, y: a.y + a.ty * d, tx: a.tx, ty: a.ty, k: 0 };
+      o.x = a.x + a.tx * d; o.y = a.y + a.ty * d; o.tx = a.tx; o.ty = a.ty; o.k = 0;
+      return o;
     }
     const l = this.link, q = l ? this.sc.track.linkAt(s) : -1, onLink = !!l && q >= 0;
     const p = onLink ? q : this.lapPos(s), i = Math.floor(p), j = onLink ? Math.min(i + 1, l.m - 1) : (i + 1) % this.lap, f = p - i;
     const { X, Y, TX, TY, K } = onLink ? l : this;
     const tx = TX[i] + (TX[j] - TX[i]) * f, ty = TY[i] + (TY[j] - TY[i]) * f, L = Math.hypot(tx, ty) || 1;
-    return { x: X[i] + (X[j] - X[i]) * f, y: Y[i] + (Y[j] - Y[i]) * f, tx: tx / L, ty: ty / L, k: K[i] +
-        (K[j] - K[i]) * f };
+    o.x = X[i] + (X[j] - X[i]) * f; o.y = Y[i] + (Y[j] - Y[i]) * f; o.tx = tx / L; o.ty = ty / L; o.k = K[i] + (K[j] - K[i]) * f;
+    return o;
   }
   /**
    * Whether the course ends somewhere other than where it starts (Mt. SAC: off the airstrip, home in the
@@ -1054,10 +1062,11 @@ export class ChaseView {
     /** @type {Sample[]} */ const S = [], pool = /** @type {any[]} */ (this._samples ??= []);
     const tr = this.sc.track, D = tr.D, g = this.geom;
     for (let s = cs + 0.6; s <= sMax;) {
-      const a = this.at(s), z = this.z(s), i = tr.idx(clamp(s, 0, D - 1));
+      const z = this.z(s), i = tr.idx(clamp(s, 0, D - 1));
       const go = tr.goingAt(i, GO), mud = go ? go.firm : tr.mudAt(i); // mud lines: firmer beside the churned line
-      const q = (pool[S.length] ??= { s: 0.5, a, z: 0.5, hw: 0.5, terr: '', mud: 0.5, rut: 0.5, lo: null, ck: 0.5, g: 0.5, c: null, at: { x: 0.5, y: 0.5, d: 0.5, k: 0.5 } });
-      q.s = s; q.a = a; q.z = z; q.hw = this.hw(s);
+      const q = (pool[S.length] ??= { s: 0.5, a: { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 }, z: 0.5, hw: 0.5, terr: '', mud: 0.5, rut: 0.5, lo: null, ck: 0.5, g: 0.5, c: null, at: { x: 0.5, y: 0.5, d: 0.5, k: 0.5 } });
+      const a = this.atTo(s, q.a);
+      q.s = s; q.z = z; q.hw = this.hw(s);
       q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i];
       q.mud = mud; q.rut = go ? go.rut : mud; q.lo = go?.o ?? null; q.ck = go?.k ?? 0; q.g = tr.grade[i];
       q.c = this.projTo(a.x, a.y, z) ? q.at : null;
@@ -1086,7 +1095,7 @@ export class ChaseView {
       if (q.c) {
         y = q.c.y;
         for (let e = -1; e <= 1; e += 2) {
-          const off = e * (q.hw + 2), z = q.z + this.bank(q.s, off);
+          const off = e * (q.hw + 2), z = q.z + (this.gnd ? this.xslope(q.a, off) : this.bank(q.s, off));
           this.sideTo(q.a, off);
           y = this.projTo(SIDE[0], SIDE[1], z) ? Math.max(y, PROJ[1]) : H;
         }
@@ -1519,6 +1528,7 @@ export class ChaseView {
       }
     }
     if (!lazy) this.glv?.finish();
+    if (this.glv?.lost) this.glv = null;
     return this.glv;
   }
   /** how far off each of them is, in a list kept from frame to frame. (On its own: within glItems, long as it is, the lens's sums were
@@ -1533,7 +1543,7 @@ export class ChaseView {
       const it = items[i];
       if (it.d != null && !it.kept && it.k !== 'runner') { DD[i] = it.d; continue; }
       if (it.kept) { const A = placed(this, it); DD[i] = this.csz(A[0], A[1], A[2]); continue; } // (it stands where it stood)
-      const r = it.k === 'runner' ? it.r : null, s = r ? r.s : it.s, a = this.at(s);
+      const r = it.k === 'runner' ? it.r : null, s = r ? r.s : it.s, a = this.atNow(s);
       let x = a.x, y = a.y;
       if (r) { this.sideTo(a, this.laneOf(r)); x = SIDE[0]; y = SIDE[1]; }
       DD[i] = this.csz(x, y, this.z(s));
@@ -1936,12 +1946,19 @@ export class ChaseView {
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) r._sx = null;
     if (sc.ghost) sc.ghost._sx = null;
-    for (const r of [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])]) { // (figures: relay runners in the exchange zone)
+    this.runnersFrom(items, race.runners, cs, sMax);
+    this.runnersFrom(items, figuresOf(race), cs, sMax); // (relay runners in the exchange zone)
+    if (sc.ghost && !sc.ghost.done) this.runnersFrom(items, [sc.ghost], cs, sMax);
+    return items;
+  }
+  /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
+  runnersFrom(items, R, cs, sMax) {
+    for (let i = 0; i < R.length; i++) {
+      const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
       if (!(r.s > cs - 3 && r.s < sMax)) continue;
       if (this.glv) this.runnerItem(items, r); else items.push({ s: r.s, k: 'runner', r });
     }
-    return items;
   }
   /** where the runner followed is on screen, for those who cover them @param {Drawn} f */
   focusOn(f) {
@@ -2234,7 +2251,7 @@ export class ChaseView {
     const R = Math.min(fogD, 520), cam = this.cam;
     for (const r of this.sc.race.runners) {
       if ((r.s > cs + 0.8 && r.s < sMax) || r.s < 0) continue;
-      const a = this.at(r.s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.hypot(dx, dy);
+      const a = this.atNow(r.s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.sqrt(dx * dx + dy * dy);
       if (dist > R || dx * this.cy_ + dy * this.sy_ < 4) continue;
       if (this.glv) { this.runnerItem(items, r); continue; }
       const at = this.sAtDepth(S, dist);

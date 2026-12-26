@@ -9,6 +9,7 @@ import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
 import * as RV from '../game/rivals.js';
 import { isLast } from '../game/pastRunners.js';
+import { chasing } from '../game/stillToDo.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
 const STYLE = 'display:grid;gap:22px;max-width:900px';
@@ -28,7 +29,8 @@ function raceCard(c, k, e, week = 0, on = false) {
   const m = e.meet, where = courseById(m.course)?.place ?? '';
   const say = { strong: 'A strong field, $5,000 to win, and the best preparation.', weak: 'A smaller field, and a race you could do well in. $2,000 to win.',
     home: 'A hard race for your club, $800 to win, and no flight. It doesn\'t count as a race abroad.' }[k];
-  return card(at, on, m.name, `${where}. ${say}${going(c, m)}`);
+  const g = chasing(c), mine = g?.k === 'win' && g.key === m.key ? ' It\'s the one you\'re chasing.' : '';
+  return card(at, on, m.name, `${where}. ${say}${mine}${going(c, m)}`);
 }
 
 /** The two pages, then the season. @param {App} app @param {Career} c @param {() => void} onDone */

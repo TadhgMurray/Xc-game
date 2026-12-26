@@ -31,5 +31,6 @@
 "chamberscreek": {"merc":1},
 "capdecouverte": {"merc":1,"not":[[503.2,41.2]]},
 "wickham": {"merc":1,"not":[[685.3,-438.2],[614.2,-1076.3],[505.1,-654.8],[-217.4,-381.2]]},
-"ponaganset": {"merc":1,"not":[[626,-103],[590,-95]]}
+"ponaganset": {"merc":1,"not":[[626,-103],[590,-95]]},
+"polegreen": {"merc":1,"noroad":[[154,-103]]}
 }
