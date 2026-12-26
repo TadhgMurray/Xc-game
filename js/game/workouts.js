@@ -689,7 +689,13 @@ const fix = (x, d) => (x ? +x.toFixed(d) : null);
 function logWorkouts(c, w, out, week) {
   const main = out.find((r) => r.shape && r.reps.length && !r.thr) ?? out.find((r) => r.shape);
   for (const r of out) if (r !== main) delete r.shape;
-  if (main?.shape) { w.est = main.shape; const prev = w.log.find((x) => x.shape)?.shape; main.trend = prev ? prev - main.shape : null; }
+  if (main?.shape) {
+    const prev = w.log.find((x) => x.shape);
+    w.est = main.shape; main.trend = prev?.shape ? prev.shape - main.shape : null;
+    // a workout reads your shape to within several seconds either way: slower is only said when you really are, by a step of 5 s
+    const was = prev && w.hist.find((h) => h.s === prev.s && h.part === prev.part && h.w === prev.w)?.sh;
+    if (was && main.trend && main.trend < 0 && shape5k(c.ath) - was < 2.5) main.trend = 0;
+  }
   const hillPrev = w.log.find((x) => x.key === 'hills')?.avg;
   for (const r of out) {
     if (r.key === 'hills' && hillPrev) r.trend = hillPrev - r.avg;
