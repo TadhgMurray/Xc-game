@@ -315,9 +315,9 @@ export const deleteCareer = (slot = careerSlots.activeId()) => careerSlots.remov
 export const ARCHETYPES = {
   balanced: { label: 'All-rounder', sub: 'No weak spot', mod: {} },
   grinder: { label: 'Grinder', sub: 'Pushes the pace', mod: { end: 4, con: 3, kck: -5, spd: -3 } },
-  climber: { label: 'Climber', sub: 'Loves hills', mod: { hil: 8, end: 1, kck: -4, spd: -2 } },
+  climber: { label: 'Climber', sub: 'Strong uphill', mod: { hil: 8, end: 1, kck: -4, spd: -2 } },
   kicker: { label: 'Kicker', sub: 'Fast finish', mod: { kck: 9, spd: 5, end: -3, con: -3 } },
-  mudder: { label: 'Mudder', sub: 'Loves mud', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
+  mudder: { label: 'Mudder', sub: 'Good in mud', mod: { mud: 10, hil: 3, spd: -4, kck: -3 } },
 };
 /** @type {Record<Talent, {label:string, sub:string, lvl:number, pot:[number, number]}>} */
 export const TALENT = {

@@ -303,7 +303,7 @@ export function prospectTable(d, list) {
   const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest', ''] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
   const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
-  return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}<p class="muted" style="font-size:14px;margin:0">MPW is the miles a week they've been running. A runner on low miles has room to grow as they build up; one already on big miles is closer to their best.</p>`;
+  return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}<p class="muted" style="font-size:14px;margin:0">MPW is miles a week so far. A runner on low miles has more room to improve than one already on big miles.</p>`;
 }
 /**
  * A click on the prospects' table. @param {App} app @param {Dynasty} d @param {HTMLElement} b
