@@ -57,6 +57,9 @@ const PLACES = [
   ['Great Park, the promenade', 'wood', [[100, -561], [500, -564], [800, -569.5], [1100, -568], [1284, -650]]],
   ['Great Park, the walk by the stadium', 'wood', [[944, -566], [969, -487], [958, -318]]],
   ['Great Park, the walk south', 'wood', [[939, -600], [942, -900]]],
+  ['Deerfield, the street', 'deerfield', [[507, -257.5], [507.3, -249.4]], [true, true]],
+  ['Deerfield, the park road', 'deerfield', [[551.9, -396.9], [560.9, -405]], [true, true]],
+  ['Deerfield, the drive', 'deerfield', [[542.6, -448.8], [519, -477], [495.2, -511.3]], [true, true]],
   ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
