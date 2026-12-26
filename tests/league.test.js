@@ -101,8 +101,20 @@ test('a live league race is the same in the friend\'s game, step by step, so tha
     const f = JSON.parse(JSON.stringify(packField(race, { hostUid: 'me1', guestUid: 'you2' })));
     const there = unpackField(f, { meUid: 'you2', course: ev.meet.course, div: race.divKey });
     assert.ok(there, 'it is taken');
-    for (const x of [race, there]) for (const r of x.humans ?? x.runners.filter((q) => q.isPlayer)) Object.assign(r.ctrl, { auto: true });
-    for (let i = 0; i < 20000 && !race.done; i++) { race.step(0.1); there.step(0.1); assert.equal(raceChecksum(there), raceChecksum(race), `seed ${seed}, at ${race.t}`); }
+    // the one who built it, back from a page loaded again, builds the same one from it; nobody else has it
+    const o = { course: ev.meet.course, div: race.divKey }, again = unpackField(JSON.parse(JSON.stringify(f)), { meUid: 'me1', again: true, ...o });
+    assert.deepEqual(again.humans.map((r) => r.ath.id).sort(), ['me', gid].sort()); assert.equal(again.runners.find((r) => r.ath.id === 'me').ath.last, race.runners.find((r) => r.ath.id === 'me').ath.last);
+    assert.equal(unpackField(f, { meUid: 'me1', ...o }), null); assert.equal(unpackField(f, { meUid: 'who3', again: true, ...o }), null);
+    for (const x of [race, there, again]) for (const r of x.humans ?? x.runners.filter((q) => q.isPlayer)) Object.assign(r.ctrl, { auto: true });
+    for (let i = 0; i < 20000 && !race.done; i++) { race.step(0.1); there.step(0.1); again.step(0.1); assert.equal(raceChecksum(again), raceChecksum(race)); assert.equal(raceChecksum(there), raceChecksum(race), `seed ${seed}, at ${race.t}`); }
     assert.deepEqual(there.runners.map((r) => r.time), race.runners.map((r) => r.time));
   }
+});
+
+test('two devices, or leaving a league and coming back: no result is lost, and none counts twice', () => {
+  const r = (k, at, me = 1) => ({ s: 1, w: 2, k, m: 'Meet', vs: 'you2', me, th: 5, d: 3, live: false, at });
+  const a = [r('1|2', 100), r('1|3', 300)], b = [r('1|2', 100), r('1|4', 200, 9)];
+  assert.deepEqual(G.mergeResults(a, b).map((x) => x.at), [100, 200, 300]);
+  assert.deepEqual(G.mergeResults([], b), [b[0], b[1]], 'a device that has none keeps what is there');
+  assert.equal(G.mergeResults(a, Array.from({ length: 130 }, (_, i) => r('2|' + i, 1000 + i))).length, 120);
 });

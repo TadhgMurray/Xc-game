@@ -455,7 +455,7 @@ export function recoverBody(a, amount, /** @type {Partial<Record<string, number>
       const v = (c[k] ?? 0) * (b.load[s] > 0 ? 0.75 : 0);
       if (v < 0.03) delete c[k]; else c[k] = v;
     }
-    if (b.load[s] < 0.5) delete b.side[s];
+    if (b.load[s] < 0.5 && b.inj?.site !== s) delete b.side[s]; // (healing, it's still that leg: a right shin came back a left one)
   }
 }
 
@@ -530,6 +530,16 @@ export function rehabWeek(a, { tier, miles }) {
   if (a.miHist.length > 8) a.miHist.shift();
   recoverBody(a, R.unload);
   return R.heal;
+}
+
+/** Shin splints have healed; the rest has. @param {string} type */
+export const has = (type) => (type === 'shin' ? 'have' : 'has');
+/** Weeks until you're back, at the pace of the rehab plan you picked (`plan`, to ask about another). @param {{ injury?: number, body?: Partial<Body> }} a @param {string} [plan] */
+export function weeksOut(a, plan) {
+  const inj = a.body?.inj;
+  if (!inj) return a.injury ?? 0;
+  const R = REHAB[plan ?? (inj.chosen ? inj.plan : 'rest')] ?? REHAB.rest;
+  return Math.max(1, Math.ceil(inj.left / R.heal - 1e-6));
 }
 
 /** Mid-sentence: "shin splints", but "Achilles tendinopathy" and "ITB syndrome". @param {string} type */

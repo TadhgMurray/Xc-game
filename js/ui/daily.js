@@ -17,7 +17,7 @@ import { copyLine } from './copyLine.js';
 import { board, mine as me } from '../net/marks.js';
 import { boardTable } from './allRecords.js';
 import { dayKey } from '../game/boards.js';
-import { bandPage, onPage, plural } from './pageKit.js';
+import { bandPage, onPage } from './pageKit.js';
 import { $canvas, courseOf, DIVS } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -59,7 +59,7 @@ export function dailyPage(app) {
   const today = dayOf(), d = dailyOn(today), c = courseOf(d.course);
   if (!c) { app.home(); return; }
   const race = dailyRace(d), mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
-  aheadRace({ course: c, distance: race.D, n: race.runners.length }); // (its ground begun while you read)
+  aheadRace({ course: c, distance: race.D, n: race.runners.length, solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),
@@ -73,7 +73,7 @@ export function dailyPage(app) {
         ${run || best > 1 ? `<div class="daily-run"><b>${run}</b><span>${run === 1 ? 'day' : 'days'} in a row</span>${best > run ? `<small>Your best is ${best}</small>` : ''}</div>` : ''}
       </div>
       ${mine ? '<div id="d-board" hidden></div>' : ''}
-      ${before.length ? `<div><h3 class="daily-h">Your last ${plural(before.length, 'race')}</h3><ul class="daily-log">${before.map((t) => { const x = dailyOn(t[0]); return `<li><span>${dayName(t[0], true)}</span><span>${esc(courseOf(x.course)?.name ?? '')} <small>${esc(DIVS[x.div].short)}</small></span><b>${tryText(t)}</b></li>`; }).join('')}</ul></div>` : ''}`,
+      ${before.length ? `<div><h3 class="daily-h">${before.length > 1 ? `Your last ${before.length} races` : 'Your last race'}</h3><ul class="daily-log">${before.map((t) => { const x = dailyOn(t[0]); return `<li><span>${dayName(t[0], true)}</span><span>${esc(courseOf(x.course)?.name ?? '')} <small>${esc(DIVS[x.div].short)}</small></span><b>${tryText(t)}</b></li>`; }).join('')}</ul></div>` : ''}`,
   });
   requestAnimationFrame(() => { const m = $canvas('#d-map'); if (m?.isConnected) drawMap(m, race.course, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' }); });
   if (mine) void allToday(today);

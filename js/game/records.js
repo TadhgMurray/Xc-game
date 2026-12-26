@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, fmtTime, ordinal, gapS } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -594,8 +594,8 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     return;
   }
   if (W.time < prev.t - 0.005) {
-    const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
+    const by = gapS(prev.t - W.time);
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
     out.record = true;
   }
   const P = yours(race);
@@ -621,12 +621,12 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before, W)} ${before.r}.` });
   }
 }
 
-/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
-const whose = (race, m) => { const P = yours(race); return m.me && P && m.n === fullName(P.ath) ? 'your' : `${m.n}'s`; };
+/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes); 'their own' when whoever beat it had set it. @param {Race} race @param {{ n: string, me?: 0 | 1 }} m @param {import('../sim/types.js').Runner} [by] */
+const whose = (race, m, by) => { const P = yours(race); if (m.me && P && m.n === fullName(P.ath)) return 'your'; return by && m.n === fullName(by.ath) ? 'their own' : `${m.n}'s`; };
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
@@ -635,10 +635,15 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm)} ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm, W)} ${fm(pm.t)}.` });
   out.meetRecord = true;
 }
 
+/** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
+function lifeBest(o, pk) {
+  const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
+  return Object.entries(o.rows).reduce((/** @type {PBOwner['rows'][string]} */ best, [k, r]) => (r && any(k) === any(pk) && (!best || r.t < best.t) ? r : best), undefined);
+}
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
  * career, the best rating (a career's season and career bests are in its save).
@@ -653,14 +658,16 @@ function personalBest(x, P) {
     sex, rows: {} }));
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
-  const pp = o.rows[pk];
+  const pp = o.rows[pk], best = ctx.m === 'career' ? lifeBest(o, pk) : pp;
   const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
+  }
+  if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = pp ? `by ${(pp.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
-  } else out.lines.push({ k: '', t: `PR still ${fm(pp.t)}.` });
+  } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);
 }

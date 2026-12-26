@@ -380,6 +380,8 @@ test('a seat is kept only while the page is away, once, and not for long', async
     h.put(); assert.equal(takeSeat(Date.now() + 3600000), null, 'an hour on it is another day');
     racing = false; h.put(); assert.equal(takeSeat(), null, 'the race is over');
     h.stop(); assert.ok(!on.visibilitychange);
+    holdSeat(() => ({ code: 'TRX', pid: 'pabc123', kind: 'team', more: { team: 'ABC', g: 3 } })).put();
+    assert.deepEqual(takeSeat(), { code: 'TRX', pid: 'pabc123', kind: 'team', more: { team: 'ABC', g: 3 } });
     mem.set('harrier.seat', '{"code":"ABCD","pid":"<b>","at":9e15}'); assert.equal(takeSeat(), null);
   } finally { put('sessionStorage', had[0]); put('document', had[1]); }
 });

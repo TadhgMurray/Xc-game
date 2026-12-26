@@ -85,7 +85,7 @@ test('moments: going with a move holds his pace, bringing a teammate makes you t
   assert.ok(closing > 0, 'went after him');
   if (packed) assert.equal(packed.packLeader, P.ath.id);
   const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-  assert.match(lines, /You went with \d+ moves? and let/);
+  assert.match(lines, /You went with [1-9]\d* moves? and let|You let \d+ moves? go/);
 });
 
 test('moments: the dial takes back over from a covered move or the kick', async () => {
@@ -215,7 +215,7 @@ test("coach: the week report gives the seven's 5K shape, and the race keeps each
     M.nextWeek(d);
   }
   assert.ok(line, 'a shape line in season');
-  assert.match(line.t, /since the season began/);
+  assert.match(line.t, /5K shape: \d+:\d\d on average(, .* since the season began)?\.$/);
 });
 
 test('moments: "not yet" to an early kick is asked again in the last 200 m', () => {

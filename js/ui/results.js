@@ -4,8 +4,8 @@ import { aheadSoon } from './aheadMeet.js';
 import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
-import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace, gapS } from '../util.js';
+import { eventName, xcDist, raceDiv } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
@@ -71,7 +71,7 @@ const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:1
 function winHow(margin, hasSecond) {
   if (!hasSecond) return 'running alone';
   if (margin < 1) return 'in a sprint';
-  return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
+  return margin < 15 ? `by ${gapS(margin)}` : `by ${gapS(Math.round(margin), 0)}`;
 }
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
@@ -80,7 +80,9 @@ function winLine(race, W, second) {
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` ${onStretch(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  // (a lap in, "at the start" is the place and not the gun: it read as "took the lead for good at the start at 1:21")
+  const on = lastLead?.where ? onStretch(lastLead.where) : '';
+  if (lastLead) s += ` ${wn} took the lead for good${on && !(on === 'at the start' && lastLead.t > 20) ? ` ${on}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -103,8 +105,10 @@ function yourLine(race, P) {
   }
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
-    const f = sp[0], l = sp[sp.length - 1];
-    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (l < f ? ', negative split' : '');
+    // (the quickest and the slowest: the first and the last hid slow laps between them. A negative split is a quicker half,
+    // not only a quicker last lap)
+    const f = Math.min(...sp), l = Math.max(...sp), h = sp.length >> 1, half = (/** @type {number[]} */ x) => x.reduce((a, b) => a + b, 0);
+    s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (half(sp.slice(-h)) < half(sp.slice(0, h)) ? ', negative split' : '');
   }
   return s + '.';
 }
@@ -233,6 +237,8 @@ function howIn(r) {
   if (r.out) return `${ordinal(r.place)}, out at cut ${r.out.cut.k}`;
   return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
+/** No score: too few started to be a team (individuals who got through), or too few finished. @param {Sheet} S */
+const noTeam = (S) => (S.race.runners.filter((r) => r.teamId === S.myTeam).length < S.race.scoring.scorers ? 'No full team here' : 'Incomplete team');
 /** @param {Sheet} S */
 export function hero(S) {
   const H = S.race.humans;
@@ -242,7 +248,7 @@ export function hero(S) {
   if (S.myTeam && teams.length) {
     const m = teams.find((x) => x.teamId === S.myTeam);
     const scorers = m ? m.runners.slice(0, S.race.scoring.scorers).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
-    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
+    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : noTeam(S), factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
   }
   return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), goHtml('res-go', S.label));
 }
@@ -383,7 +389,7 @@ export function whereHtml({ race, P, myTeam }) {
 /** Where and what it was, over the results @param {Race} race @param {number} n how many finished */
 function bandText(race, n) {
   const { name, place = '' } = race.course, at = [name, place.startsWith(name) ? place.slice(name.length).replace(/^, /, '') : place].filter(Boolean).join(', ');
-  return `${esc(at)}.<br>${esc(`${race.div.short} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
+  return `${esc(at)}.<br>${esc(`${raceDiv(race.div)} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
 }
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
@@ -479,7 +485,7 @@ export function continueButtons(app, race, onContinue, again) {
   const again2 = $opt('#res-go2');
   if (again2) again2.onclick = go;
   if (!again) return;
-  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length })); // (its course begun on for the next go)
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 })); // (its course begun on for the next go)
   const { same, fresh, share } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };

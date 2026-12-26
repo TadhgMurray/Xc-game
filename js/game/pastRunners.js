@@ -1,6 +1,6 @@
 // The end of a running career: a last season said out loud before it's run, and the page that stays when the save has
 // gone. A page is a few kilobytes (every result, the honors, the records), in a list of its own ('harrier.past').
-import { store, fmtTime, ordinal, hashStr } from '../util.js';
+import { store, fmtTime, ordinal, hashStr, list } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
 import { careerHonors, honorText } from './awards.js';
@@ -37,8 +37,6 @@ export function sayLast(c) { if (!canSay(c)) return false; c.last = c.season; re
 /** @param {Career} c */
 export function unsay(c) { if (!canUnsay(c)) return false; delete c.last; return true; }
 
-/** @param {string[]} l */
-export const list = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 /** The old teammates who come to watch: the ones the save still knows. @param {Career} c */
 export function whoCame(c) {
   const hs = c.from?.mate ? [`${c.from.mate.first} ${c.from.mate.last}`] : [];
@@ -50,7 +48,8 @@ export function whoCame(c) {
 /** Is this meet the last one there will be, and of what? '' when it isn't. @param {Career} c @param {{ key: string } | null | undefined} meet @param {boolean} more a later meet this part of the season */
 export function lastRace(c, meet, more) {
   if (!meet || more || !isLast(c)) return '';
-  return c.part === 'track' ? 'Your last track meet' : 'Your last cross country race';
+  if (c.part !== 'track') return 'Your last cross country race';
+  return c.track?.season === 'indoor' ? 'Your last indoor meet' : 'Your last track meet';
 }
 
 // --- the page that stays -----------------------------------------------------------
@@ -95,7 +94,7 @@ export function pastOf(c, now = Date.now()) {
     path: [...new Set([c.from?.name, c.prog ? programById(c.prog)?.name : null, c.tier === 'pro' || !c.from ? c.team.name : null].filter((x) => !!x).map(String))],
     seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1 && !/^US team/.test(t.label)).length, peak: Math.max(c.peak ?? 0, ovr(a)),
     end: end ? moment(end, `${ordinal(Number(end.place))} of ${end.of}${end.time ? ` in ${fmtTime(end.time, end.track ? 2 : 1)}` : ''}.`) : null,
-    said: isLast(c), came: isLast(c) ? whoCame(c) : '', moments: moments(c),
+    said: isLast(c), came: isLast(c) && c.history[c.history.length - 1]?.place ? whoCame(c) : '', moments: moments(c),
     trophies: c.trophies.map((t) => [t.label, t.place, t.s]), honors: careerHonors(c).map((x) => [honorText(x), x.s]),
     prs: Object.entries(c.track?.prs ?? {}).flatMap(([ev, p]) => (p ? [/** @type {[number, number, string, number]} */ ([Number(ev), Number(cut(p.time)), p.meet, p.s])] : [])),
     met: Object.values(c.h2h).flatMap((x) => (x?.nm && x.w + x.l > 2 ? [/** @type {[string, string, number, number]} */ ([x.nm, x.tm ?? '', x.w, x.l])] : [])).sort((x, y) => y[2] + y[3] - x[2] - x[3]).slice(0, 8),
