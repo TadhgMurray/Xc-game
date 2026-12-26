@@ -14,15 +14,17 @@ function picture([w, h], px, cut = [0, 0, w, h]) {
   return c.transferToImageBitmap();
 }
 
-/** its colors, 0xRRGGBB, each once: the very ones the page would find looking through it (pixelPeople.js keepPx)
- * @param {number[]} box @param {Uint32Array} px @param {number[]} [cut] @returns {number[]} */
-function colors([w, h], px, cut) {
-  const im = new PixelImage(w, h, px, cut), seen = new Set();
-  for (let y = im.by0; y < im.by1; y++) for (let x = im.bx0; x < im.bx1; x++) {
-    const v = px[im.at(x, y)];
-    if (v >>> 24) seen.add(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255));
+/** its colors, 0xRRGGBB, each once and first seen first: the very ones the page would find looking through it (pixelPeople.js
+ * keepPx) @param {PixelImage} im @returns {Int32Array} */
+function colors(im) {
+  const px = im.px, seen = new Set();
+  let last = 0;
+  for (let y = im.by0; y < im.by1; y++) for (let i = im.at(im.bx0, y), e = i + im.bx1 - im.bx0; i < e; i++) {
+    const v = px[i];
+    if (v === last || !(v >>> 24)) continue;
+    last = v; seen.add(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255));
   }
-  return [...seen];
+  return Int32Array.from(seen);
 }
 
 globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
@@ -30,8 +32,9 @@ globalThis.onmessage = (/** @type {MessageEvent} */ e) => {
   try {
     const { px, pp, cut } = spritePixels(box, f, drawOf(spec), o, sun);
     // (px is an array of its own, or the one the canvas was read into: never shared with the next bake; pp is px at f 1)
-    const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, cols = side ? colors(box, pp, cut) : null, T = pp === px ? [px.buffer] : [px.buffer, pp.buffer];
-    globalThis.postMessage({ id, px, pp: pp === px ? null : pp, cut, pic, cols }, { transfer: pic ? [...T, pic] : T });
+    const side = spec.kind === 's', pic = side ? picture(box, pp, cut) : null, im = new PixelImage(box[0], box[1], pp, cut), cols = colors(im), prof = im.prof;
+    const T = [px.buffer, cols.buffer, prof.buffer]; if (pp !== px) T.push(pp.buffer);
+    globalThis.postMessage({ id, px, pp: pp === px ? null : pp, cut, pic, cols, prof }, { transfer: pic ? [...T, pic] : T });
   } catch (err) {
     globalThis.postMessage({ id, err: String(/** @type {any} */ (err)?.stack ?? err) });
   }
