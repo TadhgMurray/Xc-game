@@ -27,3 +27,7 @@ test('the race report says where you were once', async () => {
 test('a school that ends in a period ends the sentence', () => {
   assert.match(read('game/recruiting.js'), /from \$\{stop\(rest\.join/);
 });
+
+test('a session\'s target starts with a capital', () => {
+  assert.match(read('ui/training.js'), /class="tgt">\$\{esc\(t\[0\]\.toUpperCase\(\)/);
+});
