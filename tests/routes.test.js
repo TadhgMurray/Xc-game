@@ -84,5 +84,6 @@ test('a route has a version: its own per race, none for the end of the lap, the 
   // a lap traced again: its own version where the race has no route too, so old times there aren't today's
   const { wayKey } = await import('../js/sim/route.js'), { hasOld } = await import('../js/game/records.js');
   assert.equal(routeVersion(courseById('panorama'), 4000), 'lap2');
+  assert.equal(routeVersion(courseById('mtsac'), 4828), 'lap2'); // (on the real road by Lot L since)
   assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('holmdel', 5000));
 });

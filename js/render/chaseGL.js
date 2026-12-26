@@ -55,7 +55,7 @@ const SOLID = 145;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
-const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]] };
+const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]], turf: [[0.25, 0, 0, 0], GROUND_COL.lawn ?? '#5d8a38'] };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
 const WHITE = [1, 1, 1];
@@ -1871,27 +1871,33 @@ export class GroundGL {
   }
 
   /**
-   * The paint on the course (mtsacProps.js coursePaint): a road's center lines, curbs and dashes, each a thin flat strip
-   * just over the course. @param {WebGLTexture[]} tex
+   * The paint on a road (mtsacProps.js coursePaint): its center lines, curb and dashes, each a thin flat strip, never under a pixel
+   * wide (the shader's uThin) and over the ground by as much as the road is: by less, it sank into the ground here and there and
+   * was a row of dots. @param {WebGLTexture[]} tex
    */
   *paintMesh(tex) {
-    const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
+    const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of coursePaint(v)) {
       const c = rgb(col);
-      let prev = -1;
-      for (let s = s0; s <= s1; s += 0.5) {
-        const on = !dash || (s - s0) % dash[1] < dash[0];
-        if (!on || s < 0 || s > D) { prev = -1; continue; }
-        const a = v.at(s), o = off(s), k = V.length / 13;
-        for (const [x, y] of [v.side(a, o - w / 2), v.side(a, o + w / 2)]) V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      let prev = -1, s = 0;
+      P.forEach(([x, y], i) => {
+        const [ax, ay] = P[Math.max(0, i - 1)], [bx, by] = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+        if (i) s += Math.hypot(x - ax, y - ay);
+        if (dash && s % dash[1] >= dash[0]) { prev = -1; return; }
+        const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        for (const e of [-1, 1]) {
+          const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
+        }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
-      }
+      });
     }
     if (!I.length) return null;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+    yield;
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
@@ -1903,14 +1909,14 @@ export class GroundGL {
     /** @type {number[]} */ const I = [];
     /** @type {number[]} */ const on = []; // (drapeSteps)
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
-    let up = 0;
+    let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
         const base = V.length / 13, N = R[0].length, hard = g.surf === 'paved' ? 2 : 1, out = EDGE / hard;
         R.forEach((row, j) => row.forEach(([x0, y0], i) => {
-          on.push(up * 0.004);
+          on.push(up * each);
           const a = Math.hypot(x0 - row[0][0], y0 - row[0][1]), b = Math.hypot(x0 - row[N - 1][0], y0 - row[N - 1][1]);
           let d = Math.min(e0 ? a + out : 99, e1 ? b + out : 99), x = x0, y = y0;
           /** whether more such ground lies on past here, away from q: no edge, but a seam @param {number[]} q */
@@ -1936,6 +1942,12 @@ export class GroundGL {
       }), ROAD.shoulder, !e, !!e);
       strip(rows, col, !road, !road);
       up++;
+      // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
+      if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l;
+        const q = [-0.05 - 0.2 * H1(Math.round(a[0]), Math.round(a[1])), 0.2 + 0.35 * H1(Math.round(a[1]), Math.round(a[0]))].map((o) => [a[0] + ux * o, a[1] + uy * o]);
+        return e ? q : q.reverse();
+      }), mix(col, v.sc.theme.dirt, 0.4), false, false);
     }
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
