@@ -90,6 +90,8 @@ for (let i = 0; i < 2048; i++) EXP_300[i] = 1 - Math.exp(-i / 300);
  */
 const TRACK_CACHE = new WeakMap();
 
+/** cost()'s own costIn */ const COST = new Float64Array(3);
+
 export class Track {
   /** @param {Course} course @param {number} D race distance @param {{ startWidth?: number }} o */
   constructor(course, D, { startWidth = 40 } = {}) {
@@ -303,9 +305,14 @@ export class Track {
    * What a meter costs this runner, o meters right of the middle (the mud lines), against flat grass.
    * @param {number} s @param {Physiology} ph @param {number} [o]
    */
-  cost(s, ph, o) {
-    const i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
-    const mud = o == null || !this.lines ? this.mudAt(i) : mudAtO(this, i, o);
+  cost(s, ph, o) { COST[0] = s; COST[1] = o ?? NaN; this.costIn(COST, ph); return COST[2]; }
+  /** cost() of A[0], ph, A[1] (NaN: no matter where across), put in A[2]: a runner's every step asks, and a number given or got back is
+   * an object made @param {Float64Array} A @param {Physiology} ph */
+  costIn(A, ph) {
+    const s = A[0], i = (s <= 0 ? 0 : Math.min(this.D1, s | 0));
+    let mud = this.mudness[i];
+    if (this.lines && A[1] === A[1] && this.churnCap[i]) mud = mudAtO(this, i, A[1]);
+    else if (this.wet) mud = this.mudAt(i);
     const g = this.grade[i];
     let gf;
     if (g >= 0) gf = 1 + g * ph.upK;
@@ -314,11 +321,8 @@ export class Track {
       gf = 1 + ge * ph.downK;
       if (gf < 0.84) gf = 0.84;
     }
-    return gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
+    A[2] = gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
-  /** cost() of A[0], ph, A[1], put in A[2]: a runner's every step asks, and a number given or got back is an object made
-   * @param {Float64Array} A @param {Physiology} ph */
-  costIn(A, ph) { A[2] = this.cost(A[0], ph, A[1]); }
   /** The pacing integral, after the weather changes the going. */
   refreshE() {
     const E = this.E, n = E.length, grade = this.grade, tcost = this.tcost, obst = this.obst;

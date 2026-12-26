@@ -203,7 +203,7 @@ export class Race {
     this._hi = 0;
     // (and what else a step's parts tell each other: a number given to one of them or got back was an object made, eleven of them for
     // each runner's step) how wide the course is there, critical speed, how far above it; track.js costIn's
-    this._w = 0; this._cs = 0; this._ex = 0; this._at = new Float64Array(3);
+    this._w = 0; this._wa = 0; this._cs = 0; this._ex = 0; this._at = new Float64Array(3);
     /** @type {Map<string, Runner>} */
     this._byId = new Map();
     this.runners = entrants.map((e, i) => this.makeRunner(e, i));
@@ -782,21 +782,21 @@ export class Race {
     const wa0 = this.track.aheadWidth(r.s);
     const wa = w < wa0 ? w : wa0;
     const lo = (w - wa) * 0.5 + 0.35, hi0 = (w + wa) * 0.5 - 0.35, hi = hi0 > lo ? hi0 : lo;
+    this._lo = lo; this._hi = hi; this._wa = wa;
     r.passT -= dt;
     const steer = r.ctrl?.steer;
     if (steering && steer) r.lt = r.l + steer * 1.4;
     // drift in to the curb (the assist; manual steering holds the line)
     else if (steering) { if (this.course.track && r.s > 60 && r.ctrl?.steerAssist !== false) r.lt = Math.max(lo + 0.4, r.lt - 0.35 * dt); }
-    else if (r.passT <= 0) this.aiLine(r, w, wa, lo, hi);
+    else if (r.passT <= 0) this.aiLine(r);
     r.lt = Math.min(hi, Math.max(lo, r.lt));
-    this._lo = lo;
-    this._hi = hi;
   }
   /**
    * An AI runner's line: a lane of their own in the field, the inside of a bend coming up.
-   * @param {Runner} r @param {number} w @param {number} wa @param {number} lo @param {number} hi
+   * (this._w and this._wa: the width there and the least of it just ahead.) @param {Runner} r
    */
-  aiLine(r, w, wa, lo, hi) {
+  aiLine(r) {
+    const w = this._w, wa = this._wa, lo = this._lo, hi = this._hi;
     r.laneBias = clamp(r.laneBias + this.rng.normal(0, 0.02), 0, 1);
     // on the track everyone cuts in to lane one after the break and stays within a lane
     // or so of the curb: running wide on the bends costs meters
