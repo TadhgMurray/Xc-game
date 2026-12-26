@@ -5,14 +5,17 @@
 // the stretches a race of that length runs, in order: ["lap", from, to, "back"] is run backwards, and without "back" from more than to goes on past the lap's end.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { courseById } from '../../js/data/courses.js';
+import { TERRAIN, courseById } from '../../js/data/courses.js';
 
+/** what a map calls ground the game knows by another name @type {Record<string, string>} */
+const GROUND = { trail: 'dirt', path: 'dirt', road: 'paved' };
 const dir = fileURLToPath(new URL('.', import.meta.url)), out = [], num = (/** @type {number} */ v, k = 100) => Math.round(v * k) / k;
 for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
   const d = JSON.parse(fs.readFileSync(dir + f, 'utf8')), c = courseById(d.id);
+  for (const p of Object.values(d.pieces)) if (!TERRAIN[GROUND[p.terrain] ?? p.terrain]) throw new Error(`${d.id}: ground "${p.terrain}"`);
   if (!c) { console.log(`${d.id}: no such course`); continue; }
   if (Math.round(c.lap) !== Math.round(d.lap)) throw new Error(`${d.id}: traced on a lap of ${d.lap} m, the course's is ${c.lap}`);
-  const names = Object.keys(d.pieces), P = names.map((n) => { const p = d.pieces[n]; return [n, p.terrain, p.width, p.map.flat().map((v) => num(v)), p.elev.map((e) => e.map((v) => num(v, 10)))]; });
+  const names = Object.keys(d.pieces), P = names.map((n) => { const p = d.pieces[n]; return [n, GROUND[p.terrain] ?? p.terrain, p.width, p.map.flat().map((v) => num(v)), p.elev.map((e) => e.map((v) => num(v, 10)))]; });
   const R = Object.entries(d.races).map(([D, r]) => {
     const run = r.run.map(([n, a, b, way]) => {
       if (n === 'lap') return way === 'back' || b > a ? [a, b] : [a, b + c.lap];
@@ -20,6 +23,8 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
       if (i < 0) throw new Error(`${d.id} ${D}: no piece "${n}"`);
       return a === 'back' ? -1 - i : i;
     });
+    // on past the lap's end written as two: one stretch
+    for (let i = run.length - 1; i > 0; i--) { const u = run[i - 1], v = run[i]; if (Array.isArray(u) && Array.isArray(v) && u[1] === c.lap && u[0] < c.lap && v[0] === 0 && v[1] > 0 && v[1] <= c.lap) run.splice(i - 1, 2, [u[0], c.lap + v[1]]); }
     return `${D}: ${JSON.stringify({ run, by: r.source, ...(r.note ? { note: r.note } : {}) })}`;
   });
   out.push(`  ${d.id}: { pieces: ${JSON.stringify(P)},\n    races: { ${R.join(',\n      ')} } },`);
