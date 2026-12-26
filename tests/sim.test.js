@@ -261,6 +261,8 @@ await import('./pacer.test.js');
 // what is built on the courses: closed on every side, on the ground, joined to what it leads to (tools/structures.mjs)
 await import('./structures.test.js');
 await import('./paved.test.js');
+// no road, bridge or paving by a course that ends in nothing
+await import('./looseends.test.js');
 await import('./treeFoot.test.js');
 // a course begun while its race is being set up (render/ahead.js)
 await import('./ahead.test.js');
