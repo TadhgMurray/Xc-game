@@ -237,6 +237,8 @@ const REAL_ROWS = [
   ['wood', 'hsG', 4828, 947.6, 'Madeleine Lane (Hopkinton)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['lisbon', 'proM', 10225, 1810, 'Aras Kaya (Turkey)', 'Winning time, 2019 European championships'],
   ['lisbon', 'proW', 8225, 1612, 'Yasemin Can (Turkey)', 'Winning time, 2019 European championships'],
+  ['casper', 'hsB', 5000, 955.2, 'Ben Williams (Jackson)', 'Winning time, 2020 4A state championships'],
+  ['casper', 'hsG', 5000, 1118.5, 'Delilah Baedke (Natrona County)', 'Winning time, 2020 4A state championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
