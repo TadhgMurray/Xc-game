@@ -2467,7 +2467,7 @@ return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
     gl.disable(gl.CULL_FACE);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
-      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr, this._pl);
+      const nb = tf.T.update(sc.race?.t ?? 0, cam, v.F * dpr, this._pl, this.hide);
       if (nb) {
         gl.useProgram(this.progC);
         setCommon(/** @type {Record<string, WebGLUniformLocation | null>} */ (this.uCar));
