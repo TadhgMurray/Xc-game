@@ -145,14 +145,14 @@ export function formChart(c) {
 /** @param {number[]} l */
 const placesText = (l) => { const p = l.map((x) => ordinal(x)); return p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p.join(''); };
 const WORD = ['', 'one', 'two', 'three'];
-/** What your races did to your place in the coach's order. @param {Career} c */
+/** What your races did to your place in the coach's order (`rank` is this week's on rating and form alone, not where you were before). @param {Career} c */
 function ranText(c) {
   if (c.trial?.s === c.season && c.trial.seven && c.part !== 'track') return ' The time trial settled it.';
   const chart = K.depthChart(c), i = chart.findIndex((x) => x.me), me = chart[i];
   if (!me || me.ran.length < 2) return '';
   const how = `Your last ${WORD[me.ran.length]} races`, on = `${placesText(me.ran)} on the team`;
   if (i + 1 === me.rank) return ` ${how} kept you there: ${on}.`;
-  return ` ${how} moved you ${i + 1 < me.rank ? 'up' : 'down'} from #${me.rank}: ${on}.`;
+  return ` Rating and form alone would have you #${me.rank}. ${how} moved you ${i + 1 < me.rank ? 'up' : 'down'}: ${on}.`;
 }
 /** The coach's order: the seven and those near it, their ratings and how they've raced. @param {Career} c */
 function pickTable(c) {
