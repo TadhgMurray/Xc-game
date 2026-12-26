@@ -9,7 +9,7 @@ const TM = await import('../js/game/managerTrack.js');
 const C = await import('../js/game/coach.js');
 const K = await import('../js/game/career.js');
 const T = await import('../js/game/track.js');
-const { HS_TEAMS, COLLEGES } = await import('../js/data/names.js');
+const { HS_TEAMS, COLLEGES, SMALL_COLLEGES } = await import('../js/data/names.js');
 const { RNG } = await import('../js/util.js');
 
 // a program made from a fixed seed (newDynasty draws its seed from Math.random)
@@ -386,4 +386,24 @@ test('manager: a college rival from the region is not called a state rival', () 
   assert.equal(TM.rivalKind({ tier: 'college' }, 'region'), 'Regional rival');
   assert.equal(TM.rivalKind({ tier: 'hs' }, 'region'), 'State rival');
   assert.equal(TM.rivalKind({ tier: 'hs' }, 'league'), 'League rival');
+});
+
+test('manager: a championship won is one line in the notebook, and race-pace reps say what they are', async () => {
+  const d = dyn({ tier: 'college', sex: 'F', team: SMALL_COLLEGES.find((x) => x[0] === 'Johns Hopkins'), build: 'power' });
+  const won = [];
+  let st = 'ok', g = 0;
+  while (st === 'ok' && g++ < 40) {
+    const e = M.current(d);
+    M.advanceWeek(d);
+    if (e.type === 'meet' && !M.meetSkipped(d, e)) {
+      const was = new Set(d.log), r = M.buildMeet(d, e.meet); r.simulateToEnd(0.6); M.recordMeet(d, r, e.meet);
+      const said = d.log.filter((n) => !was.has(n) && n.text.startsWith(`${e.meet.name}: `) && /team/.test(n.text)).map((n) => n.text);
+      assert.equal(said.length, 1, said.join(' | '));
+      if (e.meet.champ && d.history.at(-1).teamPlace === 1) { won.push(e.meet.name); assert.equal(said[0], `${e.meet.name}: team champions.`); }
+    }
+    st = M.nextWeek(d);
+  }
+  assert.ok(won.length, 'a strong team wins at least its conference');
+  const { sessionDetail } = await import('../js/game/workouts.js');
+  assert.doesNotMatch(sessionDetail('racepace'), /race pace/i);
 });
