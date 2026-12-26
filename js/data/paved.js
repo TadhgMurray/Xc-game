@@ -51,6 +51,7 @@ export const PAVED = {
   italica: { more: () => import('./paved/italica.js') },
   houghton: { more: () => import('./paved/houghton.js') },
   hartranch: { more: () => import('./paved/hartranch.js') },
+  hyeres: { more: () => import('./paved/hyeres.js') },
   galmier: { more: () => import('./paved/galmier.js') },
   lemans: { more: () => import('./paved/lemans.js') },
   montauban: { more: () => import('./paved/montauban.js') },

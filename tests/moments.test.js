@@ -50,42 +50,47 @@ test('moments: none unless the race offers them, and few enough not to nag', () 
 });
 
 test('moments: kicking when offered beats not kicking, through the race model', () => {
-  let better = 0;
-  for (const seed of [1, 2, 3]) {
+  let gain = 0, paid = 0;
+  for (let seed = 1; seed <= 20; seed++) {
     const a = playerRace(seed), b = playerRace(seed);
     runWith(a, (m) => (m.k === 'kick' ? true : null));
     runWith(b, (m) => (m.k === 'kick' ? false : null));
     assert.ok(a.player.tally.kickAt != null, 'the kick is tallied');
     assert.equal(b.player.tally.kickAt, null);
-    if (a.player.time < b.player.time) better++;
+    gain += (b.player.time - a.player.time) / 20; if (a.player.time < b.player.time) paid++;
   }
-  assert.ok(better >= 2, `the kick paid in ${better} of 3`);
+  assert.ok(gain > 15 && paid >= 18, `${gain.toFixed(1)} s on average, better in ${paid} of 20`);
 });
 
 test('moments: going with a move holds his pace, bringing a teammate makes you their pack leader', () => {
-  const race = playerRace(2), P = race.player;
-  let covered = false, packed = null, closing = 0;
-  for (let g = 0; !race.done && g < 20000; g++) {
-    const m = P.moment;
-    if (m?.k === 'move' && !covered) {
-      MO.answerMoment(race, P, true);
-      assert.ok(P.cover && P.cover.who === m.who, 'covering him');
-      covered = true;
-    } else if (m?.k === 'pack' && !packed) { packed = m.who; MO.answerMoment(race, P, true); }
-    else if (m) MO.answerMoment(race, P, false);
-    if (P.cover && !P.done && P.cover.who.s - P.s > 3 && !P.ctrl.surge) {
-      // closing on him: never slower than the dial asks, and quicker when he's getting away
-      const t = race.playerTarget(P), dial = race.effortRef(P) * P.ctrl.effort;
-      assert.ok(t >= dial - 1e-9, 'not slower than the dial');
-      if (t > dial + 1e-6) closing++;
+  let went = 0, closed = 0;
+  for (let seed = 1; seed <= 20; seed++) { // (one race in four or so has no move to go with, and a few you're on them already)
+    const race = playerRace(seed), P = race.player;
+    let covered = false, packed = null, closing = 0;
+    for (let g = 0; !race.done && g < 20000; g++) {
+      const m = P.moment;
+      if (m?.k === 'move' && !covered) {
+        MO.answerMoment(race, P, true);
+        assert.ok(P.cover && P.cover.who === m.who, 'covering him');
+        covered = true;
+      } else if (m?.k === 'pack' && !packed) { packed = m.who; MO.answerMoment(race, P, true); }
+      else if (m) MO.answerMoment(race, P, false);
+      if (P.cover && !P.done && P.cover.who.s - P.s > 3 && !P.ctrl.surge) {
+        // closing on him: never slower than the dial asks, and quicker when he's getting away
+        const t = race.playerTarget(P), dial = race.effortRef(P) * P.ctrl.effort;
+        assert.ok(t >= dial - 1e-9, 'not slower than the dial');
+        if (t > dial + 1e-6) closing++;
+      }
+      race.step(0.25);
     }
-    race.step(0.25);
+    if (covered) went++;
+    if (closing) closed++;
+    if (packed) assert.equal(packed.packLeader, P.ath.id);
+    const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
+    if (covered) assert.match(lines, /You went with [1-9]\d* moves? and let/);
   }
-  assert.ok(covered, 'a move came');
-  assert.ok(closing > 0, 'went after him');
-  if (packed) assert.equal(packed.packLeader, P.ath.id);
-  const lines = MO.breakdown(race, P).map((x) => x.t).join('\n');
-  assert.match(lines, /You went with [1-9]\d* moves? and let|You let \d+ moves? go/);
+  assert.ok(went >= 10, `a move came in ${went} of 20`);
+  assert.ok(closed >= went * 0.7, `went after them in ${closed} of ${went}`);
 });
 
 test('moments: the dial takes back over from a covered move or the kick', async () => {
@@ -122,6 +127,8 @@ test("a coach's Go: top speed from 1200 m out, and it costs a runner sent too so
   // sent at 3 km out it's a push, not the kick
   const b = playerRace(5, false), q = b.runners[20];
   while (b.legEnd(q) - q.s > 3000) b.step(0.25);
+  q.cover = null; q.coverSeen = null; // (going with somebody's move is theirs to do)
+  for (const r of b.runners) r.es = r.vEq;
   b.call(q, 'go');
   b.decide(q);
   assert.ok(q.target < q.ph.vmax * 0.95);
