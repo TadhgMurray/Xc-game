@@ -6,9 +6,9 @@ import { schoolById, stateName } from './hsLeague.js';
 import { honorsAt } from './awards.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
-/** What a meet gives, put on its race as it is made. school: whose state a high school meet is in. small: a big invitational, its first three only.
+/** What a meet gives, put on its race as it is made. school: whose state a high school meet is in, unless it is a real state's own (st). champ: what that state calls this round's winner. small: a big invitational, its first three only.
  * keep: the season its picture is kept with, as its row of the seasons page has it (ui/seasons.js); keeps: each player's own, by runner, in a race of several careers
- * @typedef {{ tier: Tier, key: string, school?: string, small?: true, keep?: string, keeps?: Record<string, string> }} Award */
+ * @typedef {{ tier: Tier, key: string, school?: string, st?: string, champ?: string, small?: true, keep?: string, keeps?: Record<string, string> }} Award */
 /** @typedef {import('../sim/types.js').Runner} Runner */
 /** @typedef {{ runners: Runner[], results(): { place: number, r: Runner }[], teamScores(live?: boolean): { teamId: string, score: number, runners: { place: number, r: Runner }[] }[],
  *   scoring: { scorers: number, max: number }, course: { track?: unknown, id?: string }, meetName: string, cfg: { award?: Award | null, relay?: string } }} HonoredRace */
@@ -30,22 +30,22 @@ const CHAMP = /** @type {Record<string, string>} */ ({ conf: 'Conference', state
   tnats: 'National', inbni: 'National', tncaa: 'National', incaa: 'National', tzurich: 'Diamond League', brooks: 'National' });
 
 /**
- * What a meet gives, for its race: nothing at most of them. @param {Tier} tier @param {{ key: string, big?: boolean, champ?: string | null }} meet
+ * What a meet gives, for its race: nothing at most of them. @param {Tier} tier @param {{ key: string, big?: boolean, champ?: string | null, st?: string }} meet
  * @param {string} [school] yours, at high school @returns {Award | null}
  */
 export function awardOf(tier, meet, school) {
-  const { key } = meet, of = tier === 'hs' && school ? { school } : {};
+  const { key, st, champ } = meet, of = tier === 'hs' ? { ...(school ? { school } : {}), ...(st ? { st, ...(champ ? { champ } : {}) } : {}) } : {};
   if (honorsAt(tier, key).length && !(tier === 'pro' && DL.includes(key))) return { tier, key, ...of };
   if (key === 'regional') return { tier, key, ...of };
   return meet.big || DL.includes(key) ? { tier, key, small: true } : null;
 }
-/** The same for a career's own meet. @param {'c' | 'd'} kind a runner's, a coach's @param {{ tier: Tier, team: { id: string }, seed: number, season: number }} c @param {{ key: string, big?: boolean, champ?: string | null }} meet */
+/** The same for a career's own meet. @param {'c' | 'd'} kind a runner's, a coach's @param {{ tier: Tier, team: { id: string }, seed: number, season: number }} c @param {{ key: string, big?: boolean, champ?: string | null, st?: string }} meet */
 export const awardFor = (kind, c, meet) => { const a = awardOf(c.tier, meet, c.team.id); return a && { ...a, keep: `${kind}${c.seed}:${c.season}` }; };
 /** The call its picture is of: a coach's team if it's called up, or your own moment. -1: none @param {Ceremony} c @param {Yours} y @param {boolean} coach */
 export const photoCall = (c, y, coach) => yourCall(c, coach && c.teams.some((t) => t.id === y.team) ? { team: y.team } : y);
 const AT_STATE = /^[ti]?state$/;
 /** the state whose championship it is @param {Award} a */
-const stateFor = (a) => (AT_STATE.test(a.key) && a.school ? schoolById(a.school)?.state : undefined);
+const stateFor = (a) => (AT_STATE.test(a.key) ? a.st ?? (a.school ? schoolById(a.school)?.state : undefined) : undefined);
 /** the places a state gives medals to, or the game's own number @param {string | undefined} st @param {boolean} track @param {number} usual */
 export const stateMedals = (st, track, usual) => STATE_MEDALS[st ?? '']?.[track ? 1 : 0] || usual;
 
@@ -113,7 +113,7 @@ export function ceremonyOf(race) {
     calls.push({ k: from === to ? 'one' : 'group', from, to, word: wordAt(from) });
     to = from - 1;
   }
-  const first = a.small ? 'Winner' : `${st ? stateName(st) + ' state' : CHAMP[a.key.replace(/^[ti](?=conf$)/, '')] ?? ''} champion`.trim();
+  const first = a.small ? 'Winner' : `${st ? stateName(st) + ' state' : a.champ ?? CHAMP[a.key.replace(/^[ti](?=conf$)/, '')] ?? ''} champion`.trim();
   for (let p = Math.min(n, alone); p > 0; p--) calls.push({ k: 'one', from: p, to: p, word: p === 1 ? first.replace(/^c/, 'C') : wordAt(p) });
   const teams = a.small ? [] : teamsOf(race, TEAMS[`${a.tier} ${a.key}`] ?? TEAMS[a.key] ?? 2);
   for (const t of [...teams].reverse()) calls.push({ k: 'team', place: t.place, word: t.place === 1 ? `${first}s`.replace(/^c/, 'C') : '' });

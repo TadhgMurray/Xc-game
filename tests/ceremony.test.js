@@ -54,6 +54,11 @@ test('ceremony: a state calls up as many as it gives medals to, and only the All
   assert.match(at('hs', 'state', 150, { school: tx }).calls.find((x) => x.from === 1).word, /^Texas state champion$/);
   for (const [st, v] of Object.entries(STATE_MEDALS)) assert.ok((st === 'NY' || Object.values(STATES).flat().some(([c2]) => c2 === st)) && v.length === 2 && v.every((n) => n >= 0 && n <= 40), st);
 });
+test('ceremony: a real state\'s own meets go by its name and its medals, and by what it calls the round', () => {
+  const run = (meet) => ceremonyOf(done(awardOf('hs', meet, 'none'), 150)), first = (c) => c.calls.find((x) => x.from === 1).word;
+  const s = run({ key: 'state', st: 'MO', champ: 'State' }), d = run({ key: 'conf', st: 'TX', champ: 'District' });
+  assert.equal(s.n, 30); assert.equal(first(s), 'Missouri state champion'); assert.equal(first(d), 'District champion');
+});
 test('ceremony: those called up are the ones the awards name, at every championship', () => {
   for (const [tier, key, track] of [['hs', 'nationals'], ['college', 'conf'], ['college', 'nationals'], ['hs', 'tconf', true], ['hs', 'tnats', true]]) {
     const c = at(tier, key, 120, { track: !!track }), most = Math.max(...honorsAt(tier, key).map((x) => x.to)), h = (place) => partHonors(/** @type {any} */ ({ history: [{ s: 1, tier, key, meet: 'A meet', place, track, part: 'outdoor', event: 1500 }] }), 1, track ? 'outdoor' : 'xc');
