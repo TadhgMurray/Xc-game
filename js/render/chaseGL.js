@@ -1630,7 +1630,7 @@ export class GroundGL {
       const oak = bare && H(i, 1) < 0.22;
       let col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
       const pc = !bare && ph ? ph(t.x, t.y, Math.max(1, t.L.r[1] * 0.35)) : null;
-      if (pc) {
+      if (pc && !(th.pines && !t.L.shrub)) { // (th.pines: all of its trees evergreen, their needles not the photograph's gray shade)
         // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more color
         const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], lift = clamp(0.28 / Math.max(0.05, lum), 0.9, 2);
         const own = /** @type {[number, number, number]} */ (pc.map((c) => clamp((lum + (c - lum) * 1.8) * lift, 0, 1)));

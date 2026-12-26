@@ -5,6 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
@@ -124,6 +125,8 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   pontet: () => import('../data/lidar/pontet.js'),
   hyeres: () => import('../data/lidar/hyeres.js'),
   kenyon: () => import('../data/lidar/kenyon.js'),
+  flagstaff: () => import('../data/lidar/flagstaff.js'),
+  grahamcreek: () => import('../data/lidar/grahamcreek.js'),
   getafe: () => import('../data/lidar/getafe.js'),
   almodovar: () => import('../data/lidar/almodovar.js'),
   fanshawe: () => import('../data/lidar/fanshawe.js'),
@@ -181,6 +184,9 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   timpanogos: () => import('../data/lidar/timpanogos.js'),
   cottonwood: () => import('../data/lidar/cottonwood.js'),
   abbey: () => import('../data/lidar/abbey.js'),
+  amend: () => import('../data/lidar/amend.js'),
+  choctaw: () => import('../data/lidar/choctaw.js'),
+  spokane: () => import('../data/lidar/spokane.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -298,6 +304,8 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   pontet: () => import('../data/osm/pontet.js'),
   hyeres: () => import('../data/osm/hyeres.js'),
   kenyon: () => import('../data/osm/kenyon.js'),
+  flagstaff: () => import('../data/osm/flagstaff.js'),
+  grahamcreek: () => import('../data/osm/grahamcreek.js'),
   getafe: () => import('../data/osm/getafe.js'),
   almodovar: () => import('../data/osm/almodovar.js'),
   fanshawe: () => import('../data/osm/fanshawe.js'),
@@ -355,6 +363,9 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   timpanogos: () => import('../data/osm/timpanogos.js'),
   cottonwood: () => import('../data/osm/cottonwood.js'),
   abbey: () => import('../data/osm/abbey.js'),
+  amend: () => import('../data/osm/amend.js'),
+  choctaw: () => import('../data/osm/choctaw.js'),
+  spokane: () => import('../data/osm/spokane.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -617,7 +628,8 @@ export function loadLidar(id) {
     RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
-  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
+  const ground = moreGround(id).catch(() => {}); // (without it the course is drawn all the same)
+  PEND.set(id, Promise.all([data, photo, ground]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
     .catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */
