@@ -568,7 +568,8 @@ export class ChaseView {
       K = this._atK = new Float64Array(3072).fill(NaN);
       V = this._atV = new Array(3072);
     }
-    // whole and half meters, asked for again frame after frame, have the first 1024 places; the rest (a runner's place,
+    // whole and half meters, asked for again frame after frame, have the first 2048 places (a kilometer: with half that, the far end of
+    // what's in view took the near end's, and both were worked out every frame); the rest (a runner's place,
     // the camera's: another every frame) the other 1024, each soon taken by the next. (With 8192 for all, thousands of
     // answers never asked for again were kept a few seconds each: long enough for the collector to move them in with
     // what stays, and clearing that out is its long pause.)
@@ -577,10 +578,10 @@ export class ChaseView {
     if (!a) { a = this.atRaw(s); K[h] = s; V[h] = a; }
     return a;
   }
-  /** at(), worked out @param {number} s @returns {At} */
   /** at(), for a place asked about once and done with (a runner's): the one object, written over by the next asked for here.
    * (Made anew, they were the most garbage of anything in a frame.) @param {number} s @returns {At} */
   atNow(s) { return Number.isInteger(s * 2) ? this.at(s) : this.atTo(s, AT_NOW); }
+  /** at(), worked out @param {number} s @returns {At} */
   atRaw(s) { return this.atTo(s, { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 }); }
   /** at(), worked out into o @param {number} s @param {At} o @returns {At} */
   atTo(s, o) {
@@ -1944,12 +1945,19 @@ export class ChaseView {
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
     for (const r of race.runners) r._sx = null;
     if (sc.ghost) sc.ghost._sx = null;
-    for (const r of [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])]) { // (figures: relay runners in the exchange zone)
+    this.runnersFrom(items, race.runners, cs, sMax);
+    this.runnersFrom(items, figuresOf(race), cs, sMax); // (relay runners in the exchange zone)
+    if (sc.ghost && !sc.ghost.done) this.runnersFrom(items, [sc.ghost], cs, sMax);
+    return items;
+  }
+  /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
+  runnersFrom(items, R, cs, sMax) {
+    for (let i = 0; i < R.length; i++) {
+      const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
       if (!(r.s > cs - 3 && r.s < sMax)) continue;
       if (this.glv) this.runnerItem(items, r); else items.push({ s: r.s, k: 'runner', r });
     }
-    return items;
   }
   /** where the runner followed is on screen, for those who cover them @param {Drawn} f */
   focusOn(f) {
