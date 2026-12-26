@@ -206,8 +206,8 @@ export const STRENGTHS = {
   allround: { label: 'All-rounder', sub: 'No weak spot', mod: {} },
   kicker: { label: 'Kicker', sub: 'Fast finish', mod: { kck: 12, spd: 6, end: -2, hil: -3 } },
   grinder: { label: 'Grinder', sub: 'Goes long', mod: { end: 3, con: 4, kck: -8, spd: -5 } },
-  climber: { label: 'Climber', sub: 'Loves hills', mod: { hil: 14, kck: -5, spd: -3 } },
-  mudder: { label: 'Mudder', sub: 'Loves mud', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
+  climber: { label: 'Climber', sub: 'Strong uphill', mod: { hil: 14, kck: -5, spd: -3 } },
+  mudder: { label: 'Mudder', sub: 'Good in mud', mod: { mud: 15, hil: 3, kck: -5, spd: -4 } },
   steepler: { label: 'Steepler', sub: 'Clean over barriers', mod: { kck: -3, spd: -2 }, hrd: 18, track: true },
 };
 /** @type {Record<Level, number>} */
@@ -317,7 +317,7 @@ export function quickRace(app, preset = {}) {
     const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : [])].join(', ');
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
-      head: '<p class="lead">A one-off race, with everyone starting fresh.</p>', pageCls: 'q-page', screen: 'quick',
+      pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), '<button class="btn go" id="q-go"><span class="wide">To the start line</span><span class="slim">Start line</span></button>'),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
       body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
@@ -329,7 +329,7 @@ export function quickRace(app, preset = {}) {
             ${rel ? seg('leg', 'Your leg', rel.legs.map((d, k) => [k, `Leg ${k + 1}, ${d} m`])) : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
             ${seg('level', 'Level', LEVELS.map((l) => [l.k, l.label]))}
-            <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div><div class="muted" style="font-size:14px;margin-top:6px">${esc(STRENGTHS[st.str].sub)}</div></div>
+            <div><span class="label">Your strength</span><div class="chips" data-k="str">${strs.map(([k, t]) => `<button class="chip ${st.str === k ? 'on' : ''}" data-v="${k}" title="${esc(t.sub)}">${t.label}</button>`).join('')}</div></div>
             ${rel ? '' : playersBlock(st, trk)}</div></div>`,
     });
     const picked = $('.q-picked'), sel = trk ? st.track : st.course;
@@ -510,7 +510,7 @@ export function atlas(app, sel = 'vcp') {
     const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas',
-      head: `<p class="lead">${COURSES.length} real courses, most traced from maps.</p>`, style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),
+      style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),
       body: `<div class="grid2" style="align-items:start">
         <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
         <div><h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3><div class="muted" style="font-size:18px">${esc(c.place)}, ${esc(c.region)}</div>

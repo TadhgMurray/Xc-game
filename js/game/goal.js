@@ -92,7 +92,7 @@ export function goalText(c, g) {
   if (g.k === 'rival') {
     const met = g.w + g.l;
     let rec = `You haven't raced ${c.sex === 'F' ? 'her' : 'him'} yet.`;
-    if (met) rec = g.w === g.l ? `You're level, ${g.w} each.` : `${g.w > g.l ? 'You lead' : `${he} leads you`} ${Math.max(g.w, g.l)} to ${Math.min(g.w, g.l)}.`;
+    if (met) rec = g.w === g.l ? `You're even, ${g.w} each.` : `${g.w > g.l ? 'You lead' : `${he} leads you`} ${Math.max(g.w, g.l)} to ${Math.min(g.w, g.l)}.`;
     return { t: `Beat ${g.nm}`, sub: `${rec} Win more than you lose this season.` };
   }
   const at = shortMeet(g.meet);
@@ -105,13 +105,13 @@ function standing(c, g) {
   if (g.k === 'time') {
     const b = races.filter((h) => h.dist === g.D).sort((x, y) => (x.time ?? 0) - (y.time ?? 0)).at(0), want = `You wanted ${clock(g.v)} for ${g.D / 1000}K.`;
     if (!b?.time) return { met: null, t: `${want} You never got to race one.`, sofar: '' };
-    const met = b.time < g.v, last = met && races.at(-1) === b ? ', in the last race you had' : '';
+    const met = b.time < g.v, last = met && races.at(-1) === b ? ', in your last race' : '';
     return { met, t: `${want} You ran ${fmtTime(b.time, 1)} at ${shortMeet(b.meet)}${last}.${met ? '' : ` ${Math.max(0.1, b.time - g.v).toFixed(1)} s short.`}`, sofar: `best so far ${fmtTime(b.time, 1)}` };
   }
   if (g.k === 'rival') {
     const h = c.h2h[g.id], w = (h?.w ?? 0) - g.w, l = (h?.l ?? 0) - g.l, want = `You wanted to beat ${g.nm}.`;
     if (w + l <= 0) return { met: null, t: `${want} You never met this season.`, sofar: 'not met yet' };
-    if (w === l) return { met: false, t: `${want} It finished level, ${w} each.`, sofar: `${w} each so far` };
+    if (w === l) return { met: false, t: `${want} You finished even, ${w} each.`, sofar: `${w} each so far` };
     const one = w + l === 1 ? 'the one time you met' : w && l ? `${Math.max(w, l)} of the ${w + l} times you met` : w + l === 2 ? 'both times you met' : `all ${w + l} times you met`;
     return { met: w > l, t: `${want} ${w > l ? 'You did' : 'You lost'}, ${one}.`, sofar: `${w}–${l} so far` };
   }
@@ -144,14 +144,14 @@ function bye(c, m, { best, passed }) {
   const nm = fullName(m), won = h?.last?.won;
   let t = '';
   if (n >= 3) {
-    if (!w) t = `You never beat ${him}, not in ${n} races. Somebody has to run up front now.`;
+    if (!w) t = `You never beat ${him} in ${n} races.`;
     else if (!l) t = `${n} races together, and you were ahead in every one.`;
     else if (l > w && won) t = `${he} beat you ${l} times in ${n}, but not the last time.`;
-    else if (l > w) t = `${he} beat you ${l} times in ${n}. You'll miss having ${him} to chase.`;
-    else if (w === l) t = `${n} races together, ${w} each. You'll never settle it now.`;
+    else if (l > w) t = `${he} beat you ${l} times in ${n}.`;
+    else if (w === l) t = `${n} races together, ${w} each.`;
     else t = `${n} races together, and ${he.toLowerCase()} was close behind in most of them.`;
   } else if (n) t = `${n === 1 ? 'One race' : `${n} races`} with you, and a lot of miles.`;
-  if (best) t = `${t} ${he} was the best on the team.${passed ? ' That\'s you now.' : ''}`.trim();
+  if (best) t = `${t} ${he} was the best on the team${passed ? ', and now that\'s you' : ''}.`.trim();
   else if (n >= 12) t = `${t} ${he} leaves you ${his} spot on the start line.`;
   return { nm, n, w, t };
 }

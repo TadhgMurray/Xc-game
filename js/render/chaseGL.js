@@ -25,6 +25,7 @@ import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPiece
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
+import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
 import { letGo } from './corners.js';
@@ -1429,7 +1430,14 @@ export class GroundGL {
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
       if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
-      if (R.lanes.length) { const clear = v.clearOf(); this.traffic = this.trafficMesh(new Traffic(R.lanes, (x, y) => !clear(x, y, 0.8))); }
+      if (R.lanes.length) {
+        yield;
+        const clear = v.clearOf(), T = new Traffic(R.lanes);
+        yield;
+        yield* T.underSteps(R.lanes, (x, y) => !clear(x, y, 0.8));
+        this.traffic = this.trafficMesh(T);
+        yield;
+      }
     }
     for (const m of treeMeshes) this.meshes.push(m);
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
@@ -1653,7 +1661,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1810,6 +1818,7 @@ export class GroundGL {
     if (!L.length) return null;
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
+    /** @type {number[]} */ const on = []; // (drapeSteps)
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
     let up = 0;
     for (const { rows, g } of L) {
@@ -1818,7 +1827,8 @@ export class GroundGL {
       const strip = (R, c) => {
         const base = V.length / 13, N = R[0].length;
         R.forEach((row, j) => row.forEach(([x, y], i) => {
-          V.push(x, y, meshZ(G, x, y) + up * 0.004, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1);
+          on.push(up * 0.004);
+          V.push(x, y, 0, ...(road ? rgb(c) : sh(x, y, c)), ...w, 0, 0, 1);
           if (!i || !j) return;
           const p = base + j * N + i, q = p - N;
           I.push(q - 1, q, p - 1, q, p, p - 1);
@@ -1835,11 +1845,12 @@ export class GroundGL {
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
       const a = v.at(sl), b = V.length / 13, hw = v.hw(Math.max(0, sl - 0.5));
       if (!onGround(v, a.x, a.y, 0.3)) continue;
-      for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); V.push(x, y, meshZ(G, x, y) + 0.03, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
+      for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); on.push(0.03); V.push(x, y, 0, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
       for (let k = 0; k < 6; k++) I.push(b + k, b + k + 1, b + k + 7, b + k + 1, b + k + 8, b + k + 7);
     }
     yield;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+    const laid = yield* drapeSteps(V, I, G, liftBy(wayOf(v), 0.04), on);
+    return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
   }
 
   /** A running track's surface all the way around, and the field inside it (xcTracks.js trackPieces), on the land as drawn
@@ -1848,18 +1859,21 @@ export class GroundGL {
     const v = this.v, G = /** @type {any} */ (v.gnd), turf = GROUND_COL.lawn ?? '#5d8a38';
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
+    /** @type {number[]} */ const on = []; // (drapeSteps)
     trackPieces(v, o).forEach(({ rows, col }, up) => { // (each a hair over the one before)
       const base = V.length / 13, N = rows[0].length, w = col ? [0.25, 0, 0, 0] : [0, 0, 0, 1];
       rows.forEach((row, j) => row.forEach(([x, y], i) => {
         const c = rgb(shade(col ? turf : trackColor(v) ?? SURF.track, col ? (H1(Math.round(x), Math.round(y)) - 0.5) * 0.05 : 0));
-        V.push(x, y, meshZ(G, x, y) + up * 0.005, ...c, ...w, 0, 0, 1);
+        on.push(up * 0.005);
+        V.push(x, y, 0, ...c, ...w, 0, 0, 1);
         if (!i || !j) return;
         const p = base + j * N + i, q = p - N;
         I.push(q - 1, q, p - 1, q, p, p - 1);
       }));
     });
     yield;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+    const laid = yield* drapeSteps(V, I, G, liftBy(wayOf(v), 0.04), on);
+    return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
   }
 
   /** A running track's lines (xcTracks.js trackMarks), over the course; each pales into the track far off (the shader's
@@ -2062,6 +2076,7 @@ export class GroundGL {
     for (const side of [-1, 1]) {
       let prev = -1;
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
+        if (s % 400 === 398) yield;
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
         if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side)) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
