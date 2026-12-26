@@ -13,6 +13,12 @@
 .fb-txt p:last-child { margin-bottom: 0; }
 .selline { margin: 10px 0 0; padding: 4px 0 4px 12px; border-left: 4px solid var(--good); font-size: 15px; }
 .selline.out { border-left-color: var(--flag); }
+.picks { width: 100%; max-width: 480px; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+.picks th { text-align: left; font-size: 14px; color: var(--mute); }
+.picks th, .picks td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); }
+.picks td:first-child { width: 2em; padding-left: 6px; color: var(--mute); }
+.picks .me td { background: var(--hi); font-weight: 600; }
+.picks .cut td { border-bottom: 2px solid var(--ink); }
 .coachplan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border: 1px dashed var(--turf); padding: 10px 12px; margin: 0 0 14px; }
 .coachplan.on { border-style: solid; background: var(--chalk); }
 .coachplan > span { display: grid; gap: 2px; font-size: 15px; }
@@ -71,6 +77,22 @@
 .facts dt { color: var(--mute); font-weight: 600; font-size: 14px; }
 .facts dd { margin: 0; }
 .pc-act { margin-top: 12px; }
+/* a school on signing day: a row, and its card under it when it's pressed */
+.srow { background: var(--paper); border-bottom: 1px dashed var(--quiet); }
+.srow > summary { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 14px; gap: 0 12px; align-items: center; min-height: 60px; padding: 8px 12px 8px 10px; list-style: none; cursor: pointer; }
+.srow > summary::-webkit-details-marker { display: none; }
+.srow > summary::after { content: "▾"; }
+.srow[open] > summary::after { content: "▴"; }
+.srow[open] > summary { background: var(--hi); }
+@media (hover: hover) { .srow > summary:hover { background: var(--hi); } }
+.srow .cl { align-self: stretch; }
+.sr-n b { display: block; font-size: 17px; line-height: 1.2; }
+.srow summary small { display: block; font-size: 14px; color: var(--mute); }
+.sr-o { text-align: right; }
+.sr-o b { font-size: 15px; }
+.srow .pcard > .cl, .srow .pc-h h4 { display: none; }
+.srow .pcard { grid-template-columns: minmax(0, 1fr); padding-left: 30px; }
+.pro-stop { align-items: center; margin-top: 10px; padding-top: 18px; border-top: 2px dashed var(--quiet); }
 .roster-peek { margin-top: 10px; font-size: 14px; }
 .roster-peek summary { cursor: pointer; font-weight: 600; }
 .roster-peek ol { margin: 6px 0 0; padding-left: 1.6em; columns: 2; column-gap: 24px; }

@@ -255,7 +255,17 @@ export const SCHOOL_TRAITS = {
   DOAN: [66, 60], CONC: [64, 58], LWC: [54, 54], UCUM: [54, 54], CVL: [54, 54],
 };
 
+// Real American clubs and training groups with men and women racing, each checked to be going in December 2026. Names and
+// about the colors they race in: what a club pays or asks in the game is the game's own.
+// [name, code, shirt, trim, size (3 the biggest contracts, 1 the smallest), where]
+/** @type {[string, string, string, string, number, string][]} */
 export const PRO_CLUBS = [
-  ['Stride Collective', 'STR', '#111111', '#e2231a'], ['Highline Track Club', 'HTC', '#1e3a8a', '#ffffff'], ['Ridgeback Racing', 'RBR', '#14532d', '#f5c400'], ['Northern Lights AC', 'NLA', '#0f766e', '#e0f2fe'],
-  ['Summit Distance Project', 'SDP', '#4c1d95', '#fde047'], ['Coastline Running Club', 'CRC', '#0369a1', '#ffffff'], ['Red Rock Harriers', 'RRH', '#9a3412', '#fef3c7'], ['Old Mill Milers', 'OMM', '#365314', '#f5f5f4'],
+  ['On Athletics Club', 'OAC', '#f4f4f2', '#111111', 3, 'Boulder, Colorado'], ['Swoosh TC', 'SWO', '#111111', '#f4f4f2', 3, 'Oregon, Arizona and Utah'],
+  ['HOKA NAZ Elite', 'NAZ', '#1aa3dc', '#111111', 3, 'Flagstaff, Arizona'], ['Brooks Beasts Track Club', 'BBT', '#12305c', '#2a9db0', 3, 'Seattle, Washington'],
+  ['Puma Elite Running', 'PEL', '#f5b81c', '#111111', 3, 'Chapel Hill, North Carolina'], ['Dark Sky Distance', 'DSD', '#f0743e', '#1a1a1a', 3, 'Flagstaff, Arizona'],
+  ['Hansons-Brooks Distance Project', 'HBD', '#d8232a', '#111111', 2, 'Rochester Hills, Michigan'], ['Boston Athletic Association', 'BAA', '#ffd200', '#111111', 2, 'Boston, Massachusetts'],
+  ['Atlanta Track Club', 'ATC', '#e0312f', '#ffffff', 2, 'Atlanta, Georgia'], ['Minnesota Distance Elite', 'MDE', '#14284b', '#76bc43', 2, 'Minneapolis, Minnesota'],
+  ['New York Athletic Club', 'NYAC', '#ffffff', '#c8102e', 2, 'New York City'], ['Peninsula Distance Club', 'PDC', '#4f9a47', '#ffffff', 1, 'Redwood City, California'],
+  ['GRC Tracksmith', 'GRC', '#0b4db3', '#ffffff', 1, 'Washington, D.C.'], ['Garden State Track Club', 'GSTC', '#1a1a1a', '#f2ea1c', 1, 'New Jersey'],
+  ['Driftless Distance Project', 'DDP', '#1a1a1a', '#e84fa8', 1, 'Southwest Wisconsin'], ['HOKA Aggies Running Club', 'ARC', '#22307a', '#ffffff', 1, 'Northern California'],
 ];

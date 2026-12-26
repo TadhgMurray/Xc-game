@@ -51,6 +51,9 @@ export function teamPool(tier, region, sex, div = 'D1') {
   }));
 }
 
+/** Runs alone: no team, no score. @type {Team} */
+export const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
+
 /** @type {Record<string, number>} */
 const NATION_STRENGTH = {
   KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: -2,
@@ -114,7 +117,11 @@ export function makeField(rng, o) {
   const book = new NameBook([...include.flatMap((inc) => inc.athletes ?? inc.legs ?? []), ...(o.avoid ?? [])]);
   for (const t of fieldPool(rng, o, div)) {
     teams[t.id] = t;
-    for (const ath of teamRunners(rng, t, { o, div, base, perTeam, book })) entrants.push({ ath, teamId: t.id });
+    for (const ath of teamRunners(rng, t, { o, div, base, perTeam, book })) {
+      const alone = o.clubs && ath.star; // (a real runner in a race for clubs: unattached)
+      if (alone) teams[UNATTACHED.id] = UNATTACHED;
+      entrants.push({ ath, teamId: alone ? UNATTACHED.id : t.id });
+    }
   }
   for (const inc of include) {
     teams[inc.team.id] = inc.team;
@@ -141,7 +148,7 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
     const ath = makeAthlete(rng, { sex: div.sex, level, spread: 6, nation, age, region, tier, book });
     out.push(ath);
   }
-  if (tier !== 'pro' || o.stars === false) return out;
+  if (tier !== 'pro' || o.stars === false || (o.clubs && o.only)) return out; // (`only`: a rival's own clubmates)
   // its own draw, from the team's names, so the rest of the field is as it was
   const seed = hashStr(`${t.id}|${o.event ?? 'xc'}|${out.map((a) => a.last).join(',')}`);
   for (const [k, star] of pickStars(t, div.sex, o.event ?? null, Math.min(2, perTeam), seed, book).entries()) {

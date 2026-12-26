@@ -88,42 +88,54 @@ function leadLine(c, signing, opts) {
   return c.year < 4 ? 'Coaches are watching.' : "It's senior year. Make your visits, then commit.";
 }
 
-/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void }} [o] */
-export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) {
+/** @type {Record<string, string>} */
+const PAYS = { full: 'Full ride', partial: 'Partial', need: 'Need-based', none: 'No money' };
+/** A school on signing day: a row that opens its full card (made only when it's opened). @param {Career} c @param {Option} o @param {boolean} open @param {string} card */
+export function schoolRow(c, o, open, card) {
+  const v = R.programCard(c, o.pid), p = v.p, mine = R.ensureRecruit(c).committed === o.pid;
+  return `<details class="srow" data-pid="${o.pid}" ${open ? 'open' : ''}><summary><span class="cl" style="background:${p.colors[0]}"></span>
+    <span class="sr-n"><b>${esc(p.name)}</b><small>${mine ? 'Committed, ' : ''}${esc(v.div.short)}, ${esc(v.phil.label.toLowerCase())}</small></span>
+    <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.visit ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
+}
+
+/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, open?: string }} [o] `open`: the school whose card is showing */
+export function recruitingBoard(app, c, { signing = false, back, onSign, open } = {}) {
   const r = R.ensureRecruit(c);
   /** @type {Option[]} */
   const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => +(b.pid === r.committed) - +(a.pid === r.committed) || prestigeOf(prog(b.pid), c.sex) - prestigeOf(prog(a.pid), c.sex));
   const watching = Object.entries(r.interest).filter(([pid, v]) => v >= 20 && !r.offers[pid] && programById(pid)).sort((a, b) => b[1] - a[1]);
   const actFor = (/** @type {Option} */ o) => [
-    signing ? `<button class="btn ${o.pid === r.committed || (!r.committed && o === opts[0]) ? 'go' : ''}" data-sign="${o.pid}">${o.walkOn ? 'Walk on here' : 'Sign'}</button>` : '',
+    signing ? `<button class="btn go" data-sign="${o.pid}">${o.walkOn ? 'Walk on here' : 'Sign'}</button>` : '',
     R.canVisit(c, o.pid) ? `<button class="btn dark" data-visit="${o.pid}">Official visit</button>` : '',
     !signing && !r.committed && r.offers[o.pid] ? `<button class="btn" data-commit="${o.pid}">Commit</button>` : '',
     !signing && r.committed === o.pid ? '<button class="btn small ghost" data-decommit="1">Decommit</button>' : '',
   ].join('');
+  const cardOf = (/** @type {Option} */ o) => pcard(c, o.pid, { schol: o.schol, walkOn: o.walkOn, actions: actFor(o) });
   const watchRow = (/** @type {[string, number]} */ [pid, v]) => {
     const p = prog(pid);
     let heat = 'Curious'; if (v >= 60) heat = 'Hot'; else if (v >= 40) heat = 'Warm';
     return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}, ${esc(PHIL[p.phil].label)}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
   };
+  const list = signing ? `<div>${opts.map((o) => schoolRow(c, o, o.pid === open, o.pid === open ? cardOf(o) : '')).join('')}</div>` : opts.map(cardOf).join('');
   R.markRead(c); K.saveCareer(c);
   bandPage(app, {
     crumbs: `${back ? '<button class="btn ghost small" data-x="back">← Back to training</button>' : ''}<span class="tag">${signing ? 'Signing day' : K.classLabel(c)}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: signing ? 'Signing day' : 'Recruiting', head: `<p class="lead">${esc(leadLine(c, signing, opts))}</p>`,
     pageCls: 'rgrid', screen: signing ? 'career-signing' : 'career-recruit',
-    body: `<div class="rcol"><section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? opts.map((o) => pcard(c, o.pid, { schol: o.schol, walkOn: o.walkOn, actions: actFor(o) })).join('') : '<p class="muted">No offers yet.</p>'}</section>
+    body: `<div class="rcol"><section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
       ${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}</div>
       <div class="rcol">${profileHtml(c)}${panel('Inbox', inboxHtml(c))}</div>`,
   });
-  const again = () => recruitingBoard(app, c, { signing, back, onSign });
-  onPage({ click: (b) => {
+  const again = (/** @type {string | undefined} */ pid = undefined) => recruitingBoard(app, c, { signing, back, onSign, open: pid });
+  const page = onPage({ click: (b) => {
     const d = b.dataset;
     if (d.x === 'back') return back?.();
     if (d.visit) {
       const rep = R.takeVisit(c, d.visit); K.saveCareer(c);
-      if (!rep) return again();
+      if (!rep) return again(d.visit);
       const lines = /** @type {{ lines?: string[] }} */ (rep).lines ?? [];
       const m = app.modal(`<h3>Visit: ${esc(prog(d.visit).name)}</h3>${logHtml(lines.map((/** @type {string} */ l) => ({ t: l, k: /improved|offered/.test(l) ? 'good' : '' })))}<div class="btn-row" style="margin-top:16px"><button class="btn go" data-ok="1">Back</button></div>`);
-      m.onclick = (e) => { if (e.target === m || /** @type {Element} */ (e.target).closest('[data-ok]')) { app.closeModal(); again(); } };
+      m.onclick = (e) => { if (e.target === m || /** @type {Element} */ (e.target).closest('[data-ok]')) { app.closeModal(); again(d.visit); } };
       return;
     }
     if (d.commit) { const p = prog(d.commit); return ask(app, `<h3>Commit to ${esc(p.name)}?</h3><p>Everyone else stops recruiting you.</p>`, ['Commit', 'Not yet'], () => { R.commit(c, p.id); K.note(c, `You committed to ${p.name}.`, 'good'); K.saveCareer(c); again(); }, again); }
@@ -131,6 +143,16 @@ export function recruitingBoard(app, c, { signing = false, back, onSign } = {}) 
     const o = opts.find((x) => x.pid === d.sign);
     if (o) { K.goToCollege(c, { progId: o.pid, schol: o.schol, walkOn: o.walkOn }); onSign?.(); }
   } });
+  // a press opens a school's card, and closes the one before
+  if (signing) for (const el of page.querySelectorAll('.srow')) {
+    el.addEventListener('toggle', () => {
+      const D = /** @type {HTMLDetailsElement} */ (el), o = opts.find((x) => x.pid === D.dataset.pid), box = D.querySelector('.sr-card');
+      if (!D.open || !o || !box) return;
+      if (!box.firstChild) box.innerHTML = cardOf(o);
+      for (const x of page.querySelectorAll('.srow[open]')) if (x !== D) /** @type {HTMLDetailsElement} */ (x).open = false;
+      D.scrollIntoView({ block: 'nearest' });
+    });
+  }
 }
 
 // ---------------------------------------------------------------- the college off-season
