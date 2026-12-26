@@ -494,6 +494,7 @@ export function stake(v, ctx, it, fog) {
     const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
+    v.sc.steady?.rect(X, Yt, n, Math.max(1, Yb - Yt)); // (still where it is with a runner close to it: steadyPeople.js)
   } else ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
   const flag = flagOf(it.s);
   if (!flag) return;
