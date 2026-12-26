@@ -109,6 +109,9 @@ export const CLIMATE = {
   lemans: { rain: 0.33, snow: 0.01 },
   montauban: { rain: 0.32 },
   vittel: { rain: 0.4, snow: 0.08 },
+  galmier: { rain: .27, snow: .05 },
+  pontet: { rain: .2, snow: .01 },
+  hyeres: { rain: .27, snow: 0 },
   falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
   toro: { rain: 0.2 },
@@ -139,6 +142,10 @@ export const CLIMATE = {
   goddard: { rain: 0.3, snow: 0 },
   masterson: { rain: 0.28, snow: 0 },
   polegreen: { rain: 0.3, snow: 0.01 },
+  pierce: { rain: 0.1 },
+  monu: { rain: 0.13, snow: 0.04 },
+  ggp: { rain: 0.35 },
+  harlow: { rain: 0.2, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -228,6 +235,9 @@ export const SEASON = {
   lemans: [7.7, 3.2],
   montauban: [8.4, 11.5],
   vittel: [8.8, 3.3],
+  galmier: [8.9, 2.9],
+  pontet: [9.5, 3.1],
+  hyeres: [7.7, 12.4],
   falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
   toro: [3.6, 11.5],
@@ -258,6 +268,10 @@ export const SEASON = {
   goddard: [12.3, 9.7],
   masterson: [11.9, 9.3],
   polegreen: [11.6, 11],
+  pierce: [6.6, 11.7],
+  monu: [11.3, 10.8],
+  ggp: [2.1, 12.4],
+  harlow: [10.8, 11.1],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
