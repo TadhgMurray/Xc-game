@@ -63,7 +63,7 @@ function play({ speed = 8, tabs = 4, delay = 60, jitter = 40, setup = SETUP, at 
     screen(host, { setup: info.setup, pl: info.players });
     step(1500);
     const API = { D, all, chans, step, clock: () => clock, late: () => { const g = new GuestSession(/** @type {any} */ (chan('p9')), { ...base, pid: 'p9', me: { name: 'Zoe', kit: 'gold' }, handoff: true }); all.push(g); g.on('lobby', (L) => { if (L.ph === 'race' && !D.some((x) => x.S === g)) screen(g, L, true); }); } };
-    const todo = Object.entries(at).map(([t, f]) => ({ t: Number(t), f }));
+    const todo = Object.entries(at).map(([t, f]) => ({ t: Number(t), f })).sort((a, b) => a.t - b.t);
     for (let n = 0; n < max * 50 && !D.every((x) => x.off || x.gone || x.state.ended); n++) {
       clock += 20; pump(); beat();
       for (const x of D) {
@@ -135,6 +135,24 @@ test('one who was cut off when the host left, and is back once the others are th
     h.advance = (dt) => { if (X.clock() > till && c.down) { c.ear = c.open = true; c.down = false; } f(dt); };
   }, 90: leave(0) } });
   same(D.slice(1), 'back late');
+});
+test('one who leaves while the race is being taken over: their runner is on auto-pace from the start of it', () => {
+  let seen = null;
+  play({ speed: 8, tabs: 4, at: { 50: ({ D, all, step }) => { leave(0)({ D, all }); step(300); leave(2)({ D, all }); }, 62: ({ D }) => {
+    seen = D.find((d) => d.pid === 'p1').race.humans.map((h) => [h.pid, !!h.ctrl.auto]);
+  } } });
+  assert.deepEqual(seen, [['p0', true], ['p1', false], ['p2', true], ['p3', false]]);
+});
+test('all but one leave, one after the other: the last one runs it to its end, and the others\' runners go on auto-pace', () => {
+  for (const gap of [0, 3, 6, 12, 40]) {
+    let seen = null;
+    const { D } = play({ speed: 8, tabs: 4, at: { 50: leave(0), [50.1 + gap]: leave(1), [50.2 + 2 * gap]: leave(2), 200: (X) => {
+      const r = X.D.find((d) => d.pid === 'p3').race; seen = r.humans.slice(0, 3).map((h) => [h.pid, !!h.ctrl.auto, !!h.ctrl.surge]);
+    } } });
+    const x = D.find((d) => d.pid === 'p3');
+    assert.ok(x.race.done && x.S.live().isHost, `${gap} s apart: run to the end`);
+    assert.deepEqual(seen, [['p0', true, false], ['p1', true, false], ['p2', true, false]], `${gap} s apart`);
+  }
 });
 test('nobody left who runs the race: it is over, and says so', () => {
   const { D } = play({ speed: 4, tabs: 1, at: { 20: (X) => X.late(), 60: leave(0) }, max: 60 }), z = D.find((x) => x.watch);

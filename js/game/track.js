@@ -687,16 +687,21 @@ function formLine(c, D, what, entry, o) {
     + `${sec >= 0 ? 'in your favor' : 'against you'}.`);
   c.lastRaceForm = { ...rf, s: c.season, w: K.current(c)?.week ?? 0, meet: what, t: 1 };
 }
+/** Whose champion you are: a Division III title is a Division III title. @param {TCareer} c @param {TrackMeet} meet */
+export function champOf(c, meet) {
+  const p = meet.champ === 'NCAA' ? K.program(c) : null;
+  return p ? divName('NCAA ', divOf(p)).trim() : meet.champ;
+}
 /** @param {TCareer} c @param {TrackMeet} meet @param {number} ev @param {number} place */
 function trackTrophy(c, meet, ev, place) {
   const base = { s: c.season, tier: c.tier, track: true, title: meet.name };
   if (meet.champ && place <= 3) {
-    c.trophies.push({ ...base, place, label: place === 1 ? `${meet.champ} champion, ${I.isIndoor(c) ? 'indoor ' : ''}${eventIn(ev)}`
+    c.trophies.push({ ...base, place, label: place === 1 ? `${champOf(c, meet)} champion, ${I.isIndoor(c) ? 'indoor ' : ''}${eventIn(ev)}`
       : `${ordinal(place)} in the ${eventIn(ev)}, ${meet.name}` });
   } else if ((meet.key === 'tncaa' || meet.key === 'incaa') && place <= 8) {
     c.trophies.push({ ...base, place: 4, label: `All-American, ${eventName(ev)}` });
   }
-  if (place === 1 && meet.champ) K.note(c, `${meet.champ} champion in the ${eventIn(ev)}.`, 'good');
+  if (place === 1 && meet.champ) K.note(c, `${champOf(c, meet)} champion in the ${eventIn(ev)}.`, 'good');
 }
 
 /**
@@ -717,7 +722,7 @@ function recordRelay(c, race, meet, cur) {
     c.ath.fatigue = clamp(c.ath.fatigue + 0.04, 0, 1.6);
     if (meet.champ && rr.place <= 3) {
       c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: rr.place,
-        label: rr.place === 1 ? `${meet.champ} champions, ${eventIn(key)}` : `${ordinal(rr.place)} in the ${eventIn(key)}, ${meet.name}` });
+        label: rr.place === 1 ? `${champOf(c, meet)} champions, ${eventIn(key)}` : `${ordinal(rr.place)} in the ${eventIn(key)}, ${meet.name}` });
     }
     K.note(c, `${meet.name}, ${CR.relayShort(key)}: ${c.team.name} ${ordinal(rr.place)} of ${rr.of} in ${fmtMark(rr.time)}. `
       + `Your leg: ${fmtMark(rr.split)}.`, rr.place <= 3 ? 'good' : '');

@@ -78,6 +78,21 @@ export const publicId = (p) =>
 export const profileByName = (name, st = loadProfiles()) =>
   st.list.find((p) => p.name.toLowerCase() === String(name ?? '').trim().toLowerCase()) ?? null;
 
+/** what a profile is called until someone names it */
+const FIRST_NAME = 'Player 1';
+/** A new account's username is the player's name too, when they never gave one. @param {string} id @param {string} user */
+export function nameFromAccount(id, user) {
+  const mp = store.get('harrier.mp');
+  if (isObj(mp) && mp.name === FIRST_NAME) { delete mp.name; store.set('harrier.mp', mp); } // (the lobby keeps the name it was used with)
+  return profileById(id)?.name === FIRST_NAME ? editProfile(id, { name: user }) : null;
+}
+/** The name a new runner is offered: the player's own, the last name when it's one word. @param {Profile | null} [p] @returns {{ first: string, last: string }} */
+export function runnerName(p = activeProfile()) {
+  const own = p?.name === FIRST_NAME ? p.account?.user ?? '' : p?.name ?? '', [first, ...rest] = own.split(' ').filter(Boolean);
+  if (!first) return { first: 'Jordan', last: 'Reyes' };
+  return rest.length ? { first: first.slice(0, 16), last: rest.join(' ').slice(0, 18) } : { first: 'Jordan', last: first.slice(0, 18) };
+}
+
 /** @returns {Stats} */
 const emptyStats = () => ({ c: {}, pb: {}, best: {}, h2h: {}, recent: [], seen: [], saves: {} });
 /** @param {unknown} name @param {string} [kit] @param {{ id?: string, at?: number }} [o] @returns {Profile} */
@@ -107,7 +122,7 @@ function firstStore() {
   const q = store.get('harrier.quick');
   /** @type {{ name?: string } | null} */
   const mp = store.get('harrier.mp');
-  const p = newProfile(cleanName((mp?.name ?? '') || (q?.name ?? '') || 'Player 1'));
+  const p = newProfile(cleanName((mp?.name ?? '') || (q?.name ?? '') || FIRST_NAME));
   p.nameAt = p.kitAt = 0; // not chosen yet: an account's name and uniform win
   backfill(p, savesNow());
   return /** @type {ProfileStore} */ ({ v: 1, device: 'd' + rid36(), active: p.id, list: [p], fresh: true });

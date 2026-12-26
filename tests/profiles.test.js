@@ -125,3 +125,23 @@ test('one who only watched an online race has run nothing: no PR and no race cou
   assert.ok(recordRace(mine, { mode: 'quick', career: null }).lines.some((l) => /^PR/.test(l.t)));
   assert.equal(P.noteRace(mine, { mode: 'quick' }).length, 1);
 });
+
+test('a new account names a player who never gave a name, and a new runner is offered it', () => {
+  stash();
+  try {
+    const p = P.activeProfile(P.loadProfiles());
+    assert.equal(p.name, 'Player 1');
+    assert.deepEqual(P.runnerName(p), { first: 'Jordan', last: 'Reyes' });
+    LS.setItem('harrier.mp', JSON.stringify({ name: 'Player 1', kit: 'blue' }));
+    P.nameFromAccount(p.id, 'ana_runs');
+    assert.equal(P.activeProfile().name, 'ana_runs');
+    assert.deepEqual(JSON.parse(LS.getItem('harrier.mp')), { kit: 'blue' }, 'the lobby takes the new name too');
+    assert.deepEqual(P.runnerName(), { first: 'Jordan', last: 'ana_runs' });
+    P.nameFromAccount(p.id, 'other');
+    assert.equal(P.activeProfile().name, 'ana_runs', 'a name once given stays');
+    P.editProfile(p.id, { name: 'Kim Van Dyke' });
+    assert.deepEqual(P.runnerName(), { first: 'Kim', last: 'Van Dyke' });
+    // an account from before this, still Player 1
+    assert.deepEqual(P.runnerName({ ...p, name: 'Player 1', account: { kind: 'relay', uid: 'u1', user: 'ben_runs' } }), { first: 'Jordan', last: 'ben_runs' });
+  } finally { unstash(); LS.removeItem('harrier.mp'); }
+});
