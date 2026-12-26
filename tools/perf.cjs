@@ -89,7 +89,7 @@ function patch(seed) {
   // (numbers sent up are really sent: copying them is the page's own time; a canvas sent up is the GPU's)
   const size = (x) => (x?.byteLength ?? (x?.width ? x.width * x.height * 4 : 0));
   const canvas = (x) => x instanceof HTMLCanvasElement;
-  for (const k of ['texImage2D', 'texSubImage2D']) G[k] = function (...v) { const x = v[v.length - 1]; if (k === 'texSubImage2D' && v[4] === 512 && v[2] === 0) K.lut += size(x); K.tex++; K.texB += canvas(x) ? 0 : v.length >= 9 && k === 'texSubImage2D' && v[6] === 6408 ? v[4] * v[5] * 4 : size(x); if (!(K.stub && canvas(x))) o[k].apply(this, v); };
+  for (const k of ['texImage2D', 'texSubImage2D']) G[k] = function (...v) { const x = v[v.length - 1]; if (k === 'texSubImage2D' && v[4] === 512 && v[2] === 0) K.lut += size(x); K.tex++; K.texB += canvas(x) ? 0 : v.length === 9 && k === 'texSubImage2D' && v[6] === 6408 ? v[4] * v[5] * 4 : size(x); if (!(K.stub && canvas(x))) o[k].apply(this, v); };
   for (const k of ['bufferData', 'bufferSubData']) G[k] = function (...v) { const x = v.find((y) => ArrayBuffer.isView(y)); if (x) K.buf += v[4] ? v[4] * x.BYTES_PER_ELEMENT : x.byteLength; o[k].apply(this, v); };
   const C = CanvasRenderingContext2D.prototype, di = C.drawImage, isGL = new WeakSet(), gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (t, ...r) { if (/webgl/.test(t)) isGL.add(this); return gc.call(this, t, ...r); };

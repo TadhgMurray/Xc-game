@@ -3,9 +3,9 @@
 //
 //   node tools/sound/rec.cjs --out x.wav [--course mtsac] [--div colM] [--field champ] [--track 1500] [--seed 3]
 //        [--from 60 | --togo 300] [--secs 20] [--lead 2] [--speed 1] [--view chase] [--who player|N] [--kick M]
-//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--wx rain] [--wind 7] [--vol 0.35] [--on start,pack]
+//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--vol 0.35]
 //
-// --on: sounds of js/raceSounds.js that are off in the game. --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
+// --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
 // M to go; --solo, --mute: groups of the mixer (LEVELS in js/audio.js); --lab name: an idea not in the game yet, from
 // tools/sound/labs.js. require() it for record(opts), many to a browser.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -13,7 +13,9 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 /** in the page: one recording, as 16-bit stereo in base64 */
 const inPage = async (o) => {
   let a = o.seed >>> 0;
+  const was = Math.random;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  void was;
   localStorage.setItem('harrier.sound', JSON.stringify({ on: true, vol: o.vol }));
   const SR = 48000, FR = SR / 60, secs = o.secs, off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
   globalThis.AudioContext = /** @type {any} */ (function () { return off; });
@@ -28,19 +30,16 @@ const inPage = async (o) => {
     race.step(dt);
     if (k) for (const r of race.runners) if (r.v > 0.05) r.phase += dt * (r.done && r.v < 2.6 ? 0.9 : 0.55 + r.v * 0.18) * TAU * Math.min(o.speed, 2.5) / o.speed;
   };
-  if (o.wx) { race.course = { ...race.course, weather: o.wx }; race.weather = null; } if (o.wind) race.wind = { ...race.wind, speed: +o.wind }; // (a day of our choosing: how it sounds, not a forecast)
   let lead = 0;
   if (o.togo != null) while (race.D - who().s > o.togo && race.t < 4000) step(0);
   else if (o.from > 0) while (race.t < o.from) step(0);
   else lead = o.lead;
-  const ideas = await import('/js/raceSounds.js').catch(() => null); for (const k of o.on ?? []) ideas.ON[k] = true;
   const lab = o.lab ? (await import('/tools/sound/labs.js')).labs[o.lab] : null;
   sound.begin(race); sound.unlock();
   const up = () => ({ race, focus: who(), P, speed: o.speed, paused: false, view: o.view, dt });
   if (race.t === 0) sound.update(up()); else { sound.update({ ...up(), dt: 0.0001 }); }
   const D = sound._debug(), B = D.sess.beds, groups = Object.keys(B.mix ?? {});
   for (let k = 0; k < 600 && B.srcs.length < 10; k++) await new Promise((r) => setTimeout(r, 50)); // (the crowd's voices)
-  if (o.on) for (let k = 0; k < 600 && (k < 2 || !ideas.settled()); k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); } // (and the samples)
   const L = lab ? await lab({ race, ac: off, sound, B, D, opts: o, P }) : null;
   const drop = (g) => { if (g === 'events') D.ev?.disconnect(); else B.mix[g]?.disconnect(); };
   if (o.solo) for (const g of [...groups, 'events']) if (!o.solo.includes(g)) drop(g);
@@ -48,12 +47,10 @@ const inPage = async (o) => {
   const log = [], n = Math.floor(secs * 60);
   let cost = 0, worst = 0;
   const go = (k) => {
-    if (o.on && lead && k === Math.max(1, Math.round((lead - 1.95) * 60))) document.body.insertAdjacentHTML('beforeend', '<div class="countdown">3</div>'); // (as the race screen counts)
-    if (k === Math.round(lead * 60)) document.querySelector('.countdown')?.remove();
     if (k / 60 >= lead) for (let j = 0; j < o.speed; j++) step(1);
     const t0 = performance.now(); sound.update(up()); L?.(up(), k / 60); const c = performance.now() - t0;
     cost += c; worst = Math.max(worst, c);
-    if (k % 60 === 0) { const f = who(); log.push({ t: +race.t.toFixed(1), s: Math.round(f.s), v: +f.v.toFixed(2), left: +(f.w / f.ph.dprime).toFixed(2), place: race.order.indexOf(f) + 1, near: race.runners.filter((r) => r !== f && !r.done && Math.abs(r.s - f.s) < 6).length, terr: race.track.terr[race.track.idx(Math.min(f.s, race.D))] }); }
+    if (k % 60 === 0) { const f = who(); log.push({ t: +race.t.toFixed(1), s: Math.round(f.s), v: +f.v.toFixed(2), place: race.order.indexOf(f) + 1, near: race.runners.filter((r) => r !== f && !r.done && Math.abs(r.s - f.s) < 6).length, terr: race.track.terr[race.track.idx(Math.min(f.s, race.D))] }); }
   };
   for (let k = 1; k < n; k++) off.suspend((k * FR) / SR).then(() => { try { go(k); } catch (e) { console.error(e); } off.resume(); });
   const out = await off.startRendering(), [l, r] = [out.getChannelData(0), out.getChannelData(1)], pcm = new Int16Array(l.length * 2);
@@ -71,18 +68,17 @@ let br = null;
 exports.record = async (opts) => {
   const o = { ...DEF, ...opts }, { serve } = require('../pagekit.cjs');
   for (const k of ['track', 'seed', 'from', 'secs', 'lead', 'speed', 'vol', 'kick', 'togo']) if (o[k] != null) o[k] = +o[k];
-  for (const k of ['solo', 'mute', 'on']) if (typeof o[k] === 'string') o[k] = o[k].split(',');
+  for (const k of ['solo', 'mute']) if (typeof o[k] === 'string') o[k] = o[k].split(',');
   const S = await serve(o.root ?? path.join(__dirname, '../..'));
   br ??= chromium.launch(); // (the promise: two recordings begun together share one)
   const pg = await (await br).newPage();
   pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error('page:', m.text()); });
   await pg.route('**/rec.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>rec</title>' }));
   await pg.goto(`${S.url}rec.html`);
-  try {
-    const { b64, sr, ...rest } = await pg.evaluate(inPage, o);
-    fs.writeFileSync(o.out, wav(Buffer.from(b64, 'base64'), sr));
-    return rest;
-  } finally { await pg.close(); S.close(); }
+  const { b64, sr, ...rest } = await pg.evaluate(inPage, o);
+  fs.writeFileSync(o.out, wav(Buffer.from(b64, 'base64'), sr));
+  await pg.close(); S.close();
+  return rest;
 };
 exports.close = async () => { await (await br)?.close(); br = null; };
 
