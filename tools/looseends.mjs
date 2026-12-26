@@ -24,6 +24,7 @@ export const KNOWN = {
   vcp: [[979, -1225, 'the parkway: what is missing lies on the course itself'], [1042, -1231, 'the parkway: what is missing lies on the course itself'],
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
+  hyeres: [[497, -335, "a street end at the track's fence"]],
   challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin'], [487, -507, 'the lane becomes a footpath under the trees']],
   obetz: [[659, -361, 'the drive ends at the field']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
@@ -51,8 +52,10 @@ export const KNOWN = {
   cedarville: [[609, -985, 'a drive ends at the field']],
   calvin: [[102, -757, 'a lane ends in the trees']],
   hardwick: [[808, -203, 'a street end between houses']],
+  harlow: [[183, -285, 'the edge of a parking lot'], [147, -330, 'the edge of a parking lot'], [101, -388, 'the edge of a parking lot'], [68, -432, 'the edge of a parking lot']],
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
+  polegreen: [[153, -450, 'the drive ends at the field']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 

@@ -147,19 +147,20 @@ const HS_NEAR = {
 export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
 
 // Home courses: the program's own course where the game has it (Wisconsin's Zimmer, Penn State's Blue & White, Oklahoma
-// State's, Calvin's), else the nearest the game has, of those a college race can be run on: 8K or 10K for men and 6K for women.
-// (A high school course with only a 5K isn't one, so Bartlett isn't Alaska Anchorage's.) A new course for a school goes here.
+// State's, Calvin's), else the nearest the game has, of those a college race can be run on: 8K or 10K for men and
+// 6K for women. (The opener there is 8K for men all the same: schedule.js. A high school course with only a 5K isn't one, so
+// Bartlett isn't Alaska Anchorage's.) A new course for a school goes here.
 const HOME = Object.fromEntries(Object.entries({
   chamberscreek: 'UW WWU SPU UAA', zimmer: 'WIS LORA UWO', mis: 'MICH HILL TIFF ALB HUNT', forestakers: 'MSU SVSU', lavern: 'IND BUT',
-  saukie: 'IOWA', griak: 'MINN', pennstate: 'PSU IUP', slcrac: 'BYU UTAH WEB USU', osu: 'OKST TLSA WICH', ames: 'ISU', panorama: 'WVU UVA',
+  ashton: 'IOWA', griak: 'MINN', pennstate: 'PSU IUP', slcrac: 'BYU UTAH WEB USU', osu: 'OKST TLSA WICH', ames: 'ISU', panorama: 'WVU UVA',
   lubbock: 'TTU', agripark: 'ARK', johnhunt: 'LEE EMRY ALA', shelby: 'MISS', watts: 'TAMU RICE TEX UTSA', bostick: 'FLA', milliken: 'TENN',
   calvin: 'ND GVSU FER CALV HOPE', genesee: 'SYR COR', stanfordgc: 'STAN', wakemed: 'NCST UNC DUKE', iveyredmon: 'WAKE',
   tomsawyer: 'LOU LWC CVL', apalachee: 'FSU TULN UWF VAL', oatlands: 'GTWN JHU', belmont: 'NOVA PENN HAV', franklin: 'HARV TUFT PROV',
   wickham: 'UCON YALE AMH WMS', westwindsor: 'PRIN', vcp: 'CLMB', colfax: 'MONT GONZ WAST MTST BOIS CIDA', ashcreek: 'ORST ORE SOU OIT',
-  unm: 'UNM UTEP NAU', arcade: 'UCD CHIC', walkingstick: 'ADST CSUP COLO UNCO CLST AFA CSM WCU WYO', cedarville: 'CEDV INWU TAYL',
-  yankton: 'AUGS DORD', stolaf: 'MNSU STO GUST', whitetail: 'UMD WINO UWEC MTU UWL', rutledge: 'MOSO PGST', ganscreek: 'UCM',
-  principia: 'WASH', mtsac: 'CPP OXY', woodward: 'CSUS', bigspring: 'SHIP DSON', fredonia: 'SRU', stjames: 'UCHI NCC WHTN',
-  carleton: 'CARL', pomona: 'PP CMS', detweiller: 'IWU', wartburg: 'WART LUTH', khp: 'UCUM', balboa: 'ASU', hopkinton: 'MIDD',
+  unm: 'UNM UTEP', toka: 'NAU ASU', arcade: 'UCD CHIC', walkingstick: 'ADST CSUP COLO UNCO CLST AFA CSM WCU WYO',
+  cedarville: 'CEDV INWU TAYL', yankton: 'AUGS DORD', stolaf: 'MNSU STO GUST', whitetail: 'UMD WINO UWEC MTU UWL', rutledge: 'MOSO PGST',
+  ganscreek: 'UCM', principia: 'WASH', mtsac: 'CPP OXY', woodward: 'CSUS', bigspring: 'SHIP DSON', fredonia: 'SRU',
+  stjames: 'UCHI NCC WHTN', carleton: 'CARL', pomona: 'PP CMS', detweiller: 'IWU', wartburg: 'WART LUTH', khp: 'UCUM', hopkinton: 'MIDD',
   obetz: 'CWRU', rimrock: 'DOAN CONC',
 }).flatMap(([course, shorts]) => shorts.split(' ').map((s) => [s, course])));
 // programs that live and train at altitude (roughly 4,300 ft and up)

@@ -447,6 +447,10 @@ export class GroundGL {
     const rend = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || '');
     this.softGL = /swiftshader|llvmpipe|software|softpipe|basic render/i.test(rend);
     /** @type {any} */ this.md = gl.getExtension('WEBGL_multi_draw');
+    // (a value flat over a triangle is its last corner's in GL, its first's in Metal and Direct3D: there the browser writes every list
+    // of indices over, or adds a shader, for it. Every corner of a sprite has the same, so either will do.)
+    /** @type {any} */ const pv = gl.getExtension('WEBGL_provoking_vertex');
+    pv?.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL);
     this._mdCnt = new Int32Array(256);
     this._mdOff = new Int32Array(256);
     this.noiseTex = this.makeNoiseTex();
@@ -480,14 +484,14 @@ export class GroundGL {
     if (!this.lost) { this.lost = true; this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
   }
   /** the rest of the meshes, at once */
-  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.sprites(); } }
+  finish() { if (this.pend) { drive(this.pend); this.pend = null; if (!this.lost) this.spritesOr(); } }
   /** a few milliseconds more of them: true once they're all made (none more this call once they wait on the worker)
    * @param {number} [ms] */
   more(ms = 8) {
     const t0 = performance.now();
     while (this.pend && performance.now() - t0 < ms) {
       const r = this.pend.next();
-      if (r.done) { this.pend = null; if (!this.lost) this.sprites(); } else if (r.value === WAIT) break;
+      if (r.done) { this.pend = null; if (!this.lost) this.spritesOr(); } else if (r.value === WAIT) break;
     }
     return !this.pend;
   }
@@ -501,6 +505,7 @@ export class GroundGL {
   preDraw(ctx, o) {
     if (this.lost || this.pend) return;
     this.draw(ctx, o, true);
+    this.everyWay();
     const { sprog, su, svao, white } = this;
     if (sprog && su && svao && white) { // (a square of the white picture, as flush draws: then cleared, as the first flush clears)
       const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 4);
@@ -526,6 +531,35 @@ export class GroundGL {
     }
     this.fence = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     this.gl.flush();
+  }
+  /**
+   * A triangle of every mesh drawn in each way the race may draw it, in one corner pixel of preDraw's picture. A driver may
+   * finish a shader, or take in a mesh, only when it is first drawn with, the page held up until it has; and one or two meshes a race aren't
+   * in the picture until some hundreds of meters, or some kilometers, on (tools/stalls.cjs).
+   */
+  everyWay() {
+    const gl = this.gl, tf = this.traffic;
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    for (const m of this.meshes) {
+      if (!(m.parts[1] >= 3)) continue;
+      const at = m.parts[0] * 4;
+      gl.depthMask(m.bias[0] <= 0 && !m.lines);
+      gl.bindVertexArray(m.vao);
+      gl.useProgram(m.lines || m.lace ? this.progL : this.prog);
+      if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
+      if (!m.lace || m.wire) continue;
+      gl.useProgram(this.progT); gl.enable(gl.CULL_FACE); // (the far ones)
+      gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, at);
+    }
+    gl.disable(gl.CULL_FACE);
+    if (tf) {
+      gl.useProgram(this.progC); gl.depthMask(true); gl.bindVertexArray(tf.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, 30, gl.UNSIGNED_BYTE, 0, 1);
+    }
+    gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
   }
   /** whether the GPU is done with preDraw's picture (never waited on) */
   preDone() {
@@ -645,6 +679,17 @@ export class GroundGL {
     /** @type {number} */ this.bn = 0;
     /** the most of boxes in use since the last batch (noBoxes) @type {number} */ this.bm = 0;
     /** @type {(Int16Array | null)[]} and the rows each column of it is drawn between (null: all of the box) */ this.profs = [];
+  }
+  /** sprites; where their program or a texture of theirs can't be made on this card, all of this let go of, and the view goes on
+   * without it as it does when a context is lost (an error left to fly here stopped the race from ever being ready) */
+  spritesOr() {
+    try {
+      const gl = this.gl;
+      for (let i = 0; i < 8 && gl.getError(); i++); // (any before are not theirs)
+      this.sprites(); this.sendRows();
+      const e = gl.getError();
+      if (e) throw new Error(`the sprites' textures: ${e}`);
+    } catch (e) { console.warn('3D ground unavailable', e); this.dispose(); }
   }
   /**
    * Room on the atlas for w by h pixels: this.ax, this.ay is where, on the newest shelf or a new one after it. The atlas

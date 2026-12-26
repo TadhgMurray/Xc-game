@@ -118,3 +118,16 @@ test('a baked sprite\'s pixels are all there or not at all, so it may go to the 
     assert.ok(px.some((v) => v) && px.every((v) => v === 0 || v >>> 24 === 255), `${ss} subpixels a pixel`);
   }
 });
+
+test('a card that can\'t make the sprites\' program or textures: the 3D picture is let go of, with no error thrown', () => {
+  const { warn } = console; console.warn = () => {};
+  try {
+    for (const [how, err, throws] of /** @type {[string, number, boolean][]} */ ([['program', 0, true], ['texture', 1281, false], ['neither', 0, false]])) {
+      let asked = 0, let_go = 0;
+      const g = Object.assign(Object.create(GroundGL.prototype), { lost: false, shelves: [], sprites() { if (throws) throw new Error('link'); }, sendRows() {},
+        gl: { getError: () => (asked++ ? err : 0), getExtension: () => ({ loseContext() { let_go++; } }) } });
+      g.spritesOr();
+      assert.equal(g.lost, how !== 'neither', how); assert.equal(let_go, how === 'neither' ? 0 : 1, how);
+    }
+  } finally { console.warn = warn; }
+});

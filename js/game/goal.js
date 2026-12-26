@@ -2,7 +2,7 @@
 // goodbye to the seniors you ran with. Words only: a goal changes nothing about how you train or race.
 import { fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
-import { courseById, raceDistance } from '../data/courses.js';
+import { courseById, meetDistance } from '../data/courses.js';
 import { divFor, flat5k } from './career.js';
 import { active, scopeOf } from './rivals.js';
 import { shortMeet } from './schedule.js';
@@ -34,7 +34,7 @@ const racesOf = (c, s) => /** @type {import('./career.js').XcResult[]} */ (c.his
 /** @param {Career} c @returns {TimeGoal | null} */
 function timeGoal(c) {
   const div = divFor(c.tier, c.sex), /** @type {Record<number, number>} */ n = {};
-  for (const m of openMeets(c)) { const k = courseById(m.course); if (k) { const D = raceDistance(k, div); n[D] = (n[D] ?? 0) + 1; } }
+  for (const m of openMeets(c)) { const k = courseById(m.course); if (k) { const D = meetDistance(m, k, div, c.sex); n[D] = (n[D] ?? 0) + 1; } }
   const D = Number(Object.keys(n).sort((a, b) => n[+b] - n[+a]).at(0) ?? 0);
   if (!D) return null;
   const last = racesOf(c, c.season - 1).filter((h) => h.dist === D).sort((a, b) => (a.time ?? 0) - (b.time ?? 0)).at(0), step = stepOf(D);
