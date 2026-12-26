@@ -13,6 +13,12 @@
 .fb-txt p:last-child { margin-bottom: 0; }
 .selline { margin: 10px 0 0; padding: 4px 0 4px 12px; border-left: 4px solid var(--good); font-size: 15px; }
 .selline.out { border-left-color: var(--flag); }
+.picks { width: 100%; max-width: 480px; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+.picks th { text-align: left; font-size: 14px; color: var(--mute); }
+.picks th, .picks td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); }
+.picks td:first-child { width: 2em; padding-left: 6px; color: var(--mute); }
+.picks .me td { background: var(--hi); font-weight: 600; }
+.picks .cut td { border-bottom: 2px solid var(--ink); }
 .coachplan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border: 1px dashed var(--turf); padding: 10px 12px; margin: 0 0 14px; }
 .coachplan.on { border-style: solid; background: var(--chalk); }
 .coachplan > span { display: grid; gap: 2px; font-size: 15px; }
