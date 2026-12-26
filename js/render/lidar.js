@@ -719,6 +719,13 @@ const ICO2 = (() => {
   for (const [a, b, c] of ICO_F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
   return { v, F };
 })();
+/** A tree's own number, by where it stands (to 10 cm): its shape and its shade hang on this, not on its place in a list, so a building that
+ * takes the trees off its ground leaves the others as they were. @param {number} x @param {number} y */
+export const treeNo = (x, y) => {
+  let h = Math.imul(Math.round(x * 10), 0x27d4eb2d); h = Math.imul(h ^ (h >>> 15), 0x165667b1) + Math.round(y * 10) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return (h ^ (h >>> 15)) >>> 12;
+};
 /**
  * The 3D trees. Near the course each is grown: a trunk, limbs and branches out to the crown's measured edge, twigs
  * at their tips (lines a pixel wide), and a faint haze of the twigs too fine to draw filling the crown; an oak still
@@ -768,9 +775,10 @@ export function treeGeometry(trees, sun, bark) {
   /** a twig, a pixel wide @param {number[]} a @param {number[]} b */
   const line = (a, b) => { L.two(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
 
-  trees.forEach((t, k) => {
-    if (!t.h) return; // (a pole the laser took for a tree: its row stays, so the others keep their places, and so their looks)
-    let ctr = 0; const R = () => hh(k * 7919 + ctr++, 4242);
+  trees.forEach((t) => {
+    if (!t.h) return; // (a pole the laser took for a tree)
+    const k = treeNo(t.x, t.y);
+    let ctr = 0; const R = () => hh(ctr++, k);
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
       // gorse, bramble, chaparral)
