@@ -39,6 +39,7 @@ import { note, program, meetSkipped } from './career.js';
  * @property {{ s: number, d: number }} signed what this school year's deals come to
  * @property {Partial<Record<Buy, string>>} buys what's paid for, and the part of the season it's for
  * @property {{ key: string, gap: number } | null} [close] a finish within a second, this week
+ * @property {Change[]} [talk] what you said in an interview, counted at the week's end
  * @property {string | null} [said] the meet you said you'd win, as `season:key`
  * @property {1} [moved] the savings have gone into a first pro winter
  * @property {1} [first] a first contract has been signed
@@ -150,6 +151,10 @@ function fromRaces(c, f) {
   f.close = null;
   return out;
 }
+/** what a line you said to a reporter brings, as a share of who follows you, by how you said it @type {Record<'humble' | 'confident' | 'funny' | 'honest', number>} */
+const TALK = { funny: 0.04, confident: 0.025, honest: 0.015, humble: 0.012 };
+/** People talk about what you said: counted with the week that follows. @param {Career} c @param {keyof typeof TALK} k @param {string} line */
+export function talked(c, k, line) { const f = fame(c); if (f) (f.talk ??= []).push({ t: `"${line}"`, d: Math.max(10, Math.round(f.n * TALK[k])) }); }
 /** Say you'll win a meet. @param {Career} c @param {string} key */
 export function sayWin(c, key) { const f = fame(c); if (f) f.said = `${c.season}:${key}`; }
 
@@ -336,7 +341,8 @@ export function followWeek(c) {
   if (!f) return [];
   turned(c, f);
   const part = partOf(c), e = c.sched[c.wi], raced = c.history.length > f.seen;
-  let list = [...fromRaces(c, f), ...posted(c, f), ...kept(c, f)];
+  let list = [...fromRaces(c, f), ...(f.talk ?? []), ...posted(c, f), ...kept(c, f)];
+  delete f.talk;
   if (!list.length && !raced && !(e?.type === 'meet' && !meetSkipped(c, e))) list = [{ t: 'A quiet week', d: -Math.round(f.n * TUNE.quiet) }];
   f.n = Math.max(0, f.n + list.reduce((s, x) => s + x.d, 0));
   f.last = list.filter((x) => x.d);
@@ -374,6 +380,7 @@ export function mendFame(c) {
   f.seen = Math.min(Number(f.seen), c.history.length);
   f.tier ??= c.tier; f.post = typeof f.post === 'string' ? f.post : 'none';
   if (!Array.isArray(f.last)) f.last = [];
+  if (!Array.isArray(f.talk)) delete f.talk;
   f.deals = (Array.isArray(f.deals) ? f.deals : []).filter((d) => d && Object.hasOwn(DEALS, d.id) && Array.isArray(d.asks));
   f.offers = (Array.isArray(f.offers) ? f.offers : []).filter((o) => o && Object.hasOwn(DEALS, o.id));
   for (const k of /** @type {const} */ (['asked', 'buys'])) if (!f[k] || typeof f[k] !== 'object') f[k] = {};

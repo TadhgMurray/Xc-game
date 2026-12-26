@@ -1,113 +1,193 @@
-// A short interview after a big result: a State, national or world title, a real record, or a first pro contract. One question
-// and what you say to it, which goes in the diary. It's only words: no race, rating or morale changes for it.
+// The interview at the finish after a race that mattered: a title, a real record, a rival beaten for the first time, a first
+// race with a pro contract, or a bad day as the favorite. Two or three questions about what happened in that race, and four
+// ways to answer. No page shows it yet. It's only words: what you say goes in the diary and, with followers, brings some of
+// them the week after (followers.js); no race, rating or morale changes for it.
 
-import { hashStr } from '../util.js';
+import { hashStr, fmtTime, ordinal } from '../util.js';
+import { ovr, shortName } from '../sim/athlete.js';
 import { note } from './career.js';
 import { tookRecord } from './records.js';
-import { isIndoor } from './indoor.js';
+import { active } from './rivals.js';
+import { talked } from './followers.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
+/** @typedef {import('./f2types.js').Race} Race */
+/** @typedef {import('./f2types.js').Meet} Meet */
+/** @typedef {import('./f2types.js').Runner} Runner */
 /** @typedef {import('./career.js').Result} Row */
-/** @typedef {'state' | 'nation' | 'world' | 'record' | 'pro'} Kind */
-/** @typedef {'team' | 'own' | 'none'} Reply */
-/** This season's interviews (`seen`: what each was about) and those already answered; `n`: how many ever.
- * @typedef {{ s: number, n: number, seen: string[], done: string[] }} Press */
-/** @typedef {{ id: string, kind: Kind, who: string, ask: string, say: { k: Reply, t: string }[] }} Interview */
+/** @typedef {'world' | 'nation' | 'state' | 'record' | 'pro' | 'rival' | 'lost'} Why */
+/** @typedef {'humble' | 'confident' | 'funny' | 'honest'} Tone */
+/** This season's interviews: what each was about, how many ever, and the race the last one was after.
+ * @typedef {{ s: number, n: number, seen: string[], done: string[], last?: string }} Press */
+/** @typedef {{ ask: string, say: { k: Tone, t: string }[] }} Question */
+/** @typedef {{ id: string, why: Why, from: string, qs: Question[] }} Interview */
+/** A question and its four answers, in the order of TONES. NAME, HE, HIS, HIM: the runner it's about; X: what is filled in. @typedef {[string, string, string, string, string]} Lines */
 
-/** how many this season there may have been before another: the biggest results are always asked about up to four @type {Record<Kind, number>} */
-const ROOM = { world: 4, nation: 4, pro: 4, state: 2, record: 1 };
-/** @type {Kind[]} the biggest first */
-const RANK = ['world', 'nation', 'pro', 'state', 'record'];
-/** @type {Record<string, Kind>} the meets whose winner is asked */
+export const TONES = /** @type {Tone[]} */ (['humble', 'confident', 'funny', 'honest']);
+/** at most this many a season, and this many of the smaller reasons */
+const MOST = 3, SMALL = 2;
+/** @type {Record<string, 'state' | 'nation' | 'world'>} the meets whose winner is asked */
 const TITLES = {
-  state: 'state', istate: 'state', tstate: 'state',
+  state: 'state', istate: 'state', tstate: 'state', worlds: 'world',
   nationals: 'nation', brooks: 'nation', tnats: 'nation', inbni: 'nation', tncaa: 'nation', incaa: 'nation', trials: 'nation', tusa: 'nation', iusa: 'nation',
-  worlds: 'world',
 };
-/** who asks @type {Record<Kind, string>} */
-const WHO = {
-  state: 'A reporter from the local paper finds you by the finish.', nation: 'A reporter stops you on the way to the tents.', world: 'There are cameras at the finish, and one question first.',
-  record: 'A reporter has seen the time.', pro: 'A running magazine calls about the contract.',
-};
-/** the question, then what you could say: about the others, or about yourself @type {Record<Kind, [ask: string, team: string, own: string][]>} */
-export const ASKED = {
-  state: [
-    ['When did you know you had it?', 'When I heard my team yelling. They got me here.', 'When nobody came with me.'],
-    ['How does it feel?', 'My coach called it on day one. I just ran.', "Like I've been waiting for it all year."],
-    ['Who is this one for?', 'Everyone I run with every morning.', "For me. I wanted it."],
-    ['What was the plan today?', 'Stay calm, and trust the training.', 'Win.'],
+/** @type {Record<Why, string>} who asks */
+const FROM = { world: 'The TV crew', nation: 'A running magazine', state: 'The local paper', record: 'A running magazine', pro: 'A running magazine', rival: 'The local paper', lost: 'The local paper' };
+
+/** The first question, by what it's about. @type {Record<Why, Lines[]>} */
+export const FIRST = {
+  world: [
+    ["You're the best in the world. Has it sunk in?", 'Not yet. I want to find everyone who got me here.', "It will. I've said it since I was a kid.", "Ask me when I can feel my legs.", "No. I keep waiting for someone to pass me."],
+    ['What goes through your head at a finish like that?', 'Home, and everyone up at this hour to watch.', "That I'd like to do it again.", 'Mostly where the water is.', 'Relief. I was scared of today for a month.'],
   ],
   nation: [
-    ["Has it sunk in that you're the best in the country?", 'Not yet. I want to find my team first.', 'It will. I came here to win.'],
-    ['What did you think about in the last minute?', 'All the people who got me here.', 'Only the line.'],
-    ["What's next?", 'A day off, and a long thank-you list.', 'Winning the next one too.'],
-    ['Did you think you could win it?', 'My coach did, and that was enough for me.', 'Yes. I said so all year.'],
+    ['Best in the country. Did you think you could win it?', 'My coach did, and that was enough for me.', 'Yes. I came here to win.', 'I thought I could find the course. The rest was a bonus.', 'Some mornings. Not this one.'],
+    ['When did you know you had it?', 'Not until the line. This field is too good.', "When I looked back and they weren't there.", 'When someone handed me a banana.', "I didn't. I was hanging on."],
+    ['Has it sunk in yet?', "It's for everyone who ran those miles with me.", "It has. I'd like another one.", "No, but I've sunk. I may need a hand up.", 'Not really. I was so nervous I barely slept.'],
   ],
-  world: [
-    ['What do you say to being the best in the world?', 'Thank you. A lot of people ran those miles with me.', "I've said it since I was a kid. Now it's true."],
-    ['What goes through your head?', 'Home, and everyone up at this hour to watch.', "That I'd like to do it again."],
+  state: [
+    ['State champion. How does that sound?', 'It sounds like my whole team.', "Like something I've been saying all year.", "Good. Say it again, slower. Someone's filming.", "Strange. I wasn't sure I'd ever hear it."],
+    ['Who is this one for?', 'Everyone I run with every morning.', 'For me. I wanted it.', 'My alarm clock. It never missed a day.', 'My coach. I wanted to quit in the summer.'],
+    ['When did you know you had it?', 'When I heard my team yelling. They got me here.', 'At the start line.', 'About now. Is it official?', "I didn't. I thought they were right behind me."],
   ],
   record: [
-    ['Did you know you were on record pace?', 'No. I was only racing the people next to me.', 'I knew at halfway.'],
-    ['Can you go faster?', 'On a day like this, with a field like that, maybe.', 'Yes.'],
-    ['That record had a big name on it.', "It still does, to me. I grew up on that name.", 'Now it has mine.'],
+    ['That time is a record here. Did you know you were on it?', 'No. I was only racing the people next to me.', 'I knew at halfway.', "I can't do math when I run.", 'I heard someone yell it, and then it hurt more.'],
+    ['Nobody has run that fast here. Can you go faster?', 'With a field like that on a day like this, maybe.', 'Yes.', 'Not today.', "I don't know. That was all I had."],
   ],
   pro: [
-    ['What changes with a pro contract?', 'Not much. Same shoes by the door, same alarm.', 'Everything. Now I find out how good I am.'],
-    ['Who did you call first?', 'My first coach, and we both went quiet.', "Nobody yet. I went for a run."],
+    ['Your first race as a pro. What was different?', 'Not much. The same people taught me to do this.', "Nothing. I've belonged here for a while.", 'I read my contract twice. It still says I have to run.', 'I was nervous. Someone is paying for this now.'],
+    ['You have a contract now. Did you feel it today?', 'I felt lucky, mostly.', 'I felt fast.', 'Only in my shoes. They finally match.', 'Yes. I thought about it more than the race.'],
+  ],
+  rival: [
+    ['You had never beaten NAME before. What changed?', "Nothing. HE's still the one everyone looks for.", 'I got better.', 'HE finally had an off day. I sent flowers.', "I stopped running HIS race. It took me long enough."],
+    ['NAME always had the better of you. Not today. How?', 'HE made me this good. I mean that.', "That's how it's going to be now.", "I've had so much practice finishing behind HIM.", "I don't know yet. I was sure HE'd come back at me."],
+  ],
+  lost: [
+    ['A lot of people picked you today. What happened?', 'The people in front of me ran a great race.', "A bad day. It won't be like this next time.", 'I was picked? Someone should have told my legs.', 'I had nothing. I knew it early.'],
+    ['You were the favorite, and you came in X. How do you feel?', 'Happy for them. They earned it.', "Angry. I'll be back.", 'Like the favorite at finding a chair.', 'Bad. I let the pressure get to me.'],
   ],
 };
-/** what comes of it @type {Record<Reply, string[]>} */
-const PRINTED = {
-  team: ['It runs with a picture of all of you.', 'Your coach pins it up on the wall.', 'Somebody at home cuts it out.'],
-  own: ['That line is the headline.', 'They print it just as you said it.', 'It gets read out at practice more than once.'],
-  none: ['You smile and walk on. They write about the race.'],
+/** What happened in the race. @type {Record<string, Lines[]>} */
+export const FACTS = {
+  fell: [['You went down out there. What did you think?', 'That my team was counting on me to get up.', 'That I still had time.', 'That the grass here is very nice up close.', "That it was over. It took me a while to believe it wasn't."]],
+  hillGood: [["You went hard up X and passed people. Was that the plan?", 'My coach said to be patient until there, so I was.', "Yes. Nobody climbs like I do.", 'I wanted it to be over sooner.', "Not really. I felt good and hoped it would last."]],
+  hillBad: [['X cost you places. Why?', 'Others ran it better. I can learn from that.', "It won't next time.", 'I took in the view.', 'I went into it too hard. That was my mistake.']],
+  went: [['When NAME made a move you went too. Were you sure?', 'HE pulled me along. I only had to hang on.', "Yes. I wasn't going to let HIM go.", "No, but my legs didn't ask me.", 'No. I thought it was too early for me.']],
+  letGo: [['NAME made a move and you let HIM go. Why?', 'HE was stronger there. Good for HIM.', 'I had my own plan, and I trust it.', 'I waved. HE was in a hurry.', "I couldn't go. I wish I had tried."]],
+  sent: [['You went with X to go. Was that the plan?', 'My team was right there yelling. I just listened.', 'I knew nobody could follow.', 'The plan was later. I counted wrong.', 'No. I was scared of a sprint.']],
+  close: [['X at the line. Did you know who had it?', 'No. It could have gone either way.', 'I knew.', 'I closed my eyes. Who won?', 'No, and I thought I had lost it.']],
+  closeLost: [['X short at the line. What does that feel like?', 'We pushed each other to that. It was a good race.', "It means I'm close.", 'I should have grown a longer nose.', 'It hurts. I started my kick too late.']],
+  late: [['You passed X people in the last part of the race. How?', 'I kept thinking of my team.', 'I had more left than they did.', 'I heard there was food at the finish.', "I'd gone out slower than I wanted. It worked out."]],
+  faded: [['You lost X places late. What went wrong?', 'They finished well. I have to learn from them.', 'I went for it. I would again.', 'I was being polite.', 'I went out too fast. I knew better.']],
+  hot: [['It was X out there. How did you handle it?', "The same as everyone. We all had it.", 'I like it hot.', "I'm about half water now. It's all on my shirt.", 'Badly. I should have had more to drink.']],
+  cold: [['X at the start. How do you get ready for that?', 'My teammates and I stood very close together.', "I don't mind. It bothers the others more.", "I haven't felt my hands since breakfast.", 'I kept my gloves on, and I still went out stiff.']],
+  rain: [['What was it like out there in the rain?', 'The same for all of us. We got through it.', 'My kind of day.', 'I have a lot of the course in my shoes.', 'Slippery. I was careful in every turn.']],
+  windy: [['How much did the wind matter?', 'I got to hide behind some very good runners.', 'Not to me.', "I ran one mile and the wind ran the other.", 'A lot. I was alone in it for too long.']],
 };
-/** what the diary says of a first contract, after college or straight from high school */
-const SIGNED = /^You (signed a professional contract|turned pro) /;
+/** When there's little else to ask. @type {Lines[]} */
+export const NEXT = [
+  ["What's next?", 'Back to work with my team on Monday.', 'More of this.', 'Pancakes.', "Rest. I've been more tired than I've said."],
+  ['What would you tell someone starting out?', 'Find good people to run with.', "Believe you'll win. Then work.", 'Double knot your shoes.', 'It gets hard. It still does for me.'],
+  ['What did your coach say before the start?', 'To look after each other out there.', 'Nothing. We both knew.', '"Go left at the big tree."', 'To calm down. I needed it.'],
+];
+/** the facts worth most first */
+const ORDER = ['fell', 'close', 'closeLost', 'sent', 'hillGood', 'went', 'faded', 'late', 'hillBad', 'letGo', 'rain', 'hot', 'cold', 'windy'];
 
 /** @param {Career} c @returns {Press} */
-const press = (c) => { const p = c.press; return p?.s === c.season && Array.isArray(p.seen) && Array.isArray(p.done) ? p : { s: c.season, n: p?.n ?? 0, seen: [], done: [] }; };
+const press = (c) => { const p = c.press; return p?.s === c.season && Array.isArray(p.seen) && Array.isArray(p.done) ? p : { s: c.season, n: p?.n ?? 0, seen: [], done: [], ...(p?.last ? { last: p.last } : {}) }; };
+/** @param {Row} h a race day */
+const dayOf = (h) => `${h.s}:${h.track ? (h.indoor ? 'i' : 't') : 'x'}:${h.week}`;
 
-/** @param {Career} c @param {Row} h @returns {Kind | null} */
-function kindOf(c, h) {
-  if (h.relay) return null;
-  if (h.place === 1 && Object.hasOwn(TITLES, h.key)) return TITLES[h.key];
-  return tookRecord(c, h) ? 'record' : null;
+/** What it's about, the biggest first, or null. @param {Career} c @param {Race} race @param {Row} h @param {Runner} P @returns {{ why: Why, who?: Runner } | null} */
+function reason(c, race, h, P) {
+  const title = h.place === 1 && !h.jv && Object.hasOwn(TITLES, h.key) ? TITLES[h.key] : null;
+  if (title) return { why: title };
+  if (tookRecord(c, h)) return { why: 'record' };
+  if (c.tier === 'pro' && !!c.pro?.lvl && c.history.filter((x) => x.tier === 'pro' && !!x.place).length === 1) return { why: 'pro' };
+  // (beaten at last: this was the first win in four meetings or more)
+  const ids = new Set(active(c).map((rv) => rv.ath.id)), who = race.runners.find((r) => { const o = c.h2h[r.ath.id]; return ids.has(r.ath.id) && r.place > P.place && o?.w === 1 && o.l >= 3; });
+  if (who) return { why: 'rival', who };
+  const mine = ovr(P.ath.a);
+  if (P.place > 5 && !h.jv && Object.hasOwn(TITLES, h.key) && !race.runners.some((r) => r !== P && ovr(r.ath.a) >= mine)) return { why: 'lost' };
+  return null;
 }
-/** What there is to ask about now, the biggest of it: from the week just run, or a contract just signed. @param {Career} c @returns {{ id: string, kind: Kind } | null} */
-function big(c) {
-  const track = c.part === 'track', indoor = track && isIndoor(c), wk = c.sched[c.wi - 1]?.week;
-  /** @type {{ id: string, kind: Kind }[]} */
-  const all = [];
-  if (c.tier === 'pro' && c.year === 1 && c.wi === 0 && !track && c.log.some((l) => l.s === c.season && SIGNED.test(l.text))) all.push({ id: 'pro', kind: 'pro' });
-  for (let i = c.history.length - 1; wk != null && i >= 0; i--) {
-    const h = c.history[i];
-    if (h.s !== c.season || !!h.track !== track || !!h.indoor !== indoor || h.week !== wk) break;
-    const kind = kindOf(c, h);
-    if (kind) all.push({ id: `${h.key}:${h.event ?? ''}`, kind });
+/** What happened, for the questions: the fact, whom it's about, and what is filled in. @param {Race} race @param {Runner} P @returns {{ k: string, who?: Runner, x?: string }[]} */
+function facts(race, P) {
+  /** @type {{ k: string, who?: Runner, x?: string }[]} */
+  const out = [];
+  const T = P.tally, time = Number(P.time), res = race.results().map((x) => x.r), i = res.indexOf(P);
+  if (P.falls) out.push({ k: 'fell' });
+  const gap = (/** @type {Runner | undefined} */ r) => (r?.time ? Math.abs(r.time - time) : Infinity);
+  const secs = (/** @type {number} */ d) => `${d < 0.05 ? 'Less than 0.1' : d.toFixed(1)} s`;
+  if (P.place === 1 && gap(res[1]) < 1) out.push({ k: 'close', x: secs(gap(res[1])) });
+  if (P.place === 2 && gap(res[0]) < 1) out.push({ k: 'closeLost', x: secs(gap(res[0])) });
+  if (T?.go != null && T.go >= 250 && P.place <= 3) out.push({ k: 'sent', x: `${Math.round(T.go / 50) * 50} m` });
+  const hill = T?.hills.filter((o) => o.p0 != null && o.p1 != null && o.name).map((o) => ({ name: o.name, att: o.att, d: Number(o.p0) - Number(o.p1) })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+  if (hill && hill.att && hill.d >= 3) out.push({ k: 'hillGood', x: hill.name });
+  if (hill && hill.d <= -4) out.push({ k: 'hillBad', x: hill.name });
+  for (const m of [...(T?.moves ?? [])].reverse()) {
+    const who = race.runners.find((r) => r.ath.id === m.id);
+    if (!who || Math.abs(who.place - P.place) > 8) continue;
+    if (m.went && who.place > P.place) { out.push({ k: 'went', who }); break; }
+    if (!m.went && who.place < P.place) { out.push({ k: 'letGo', who }); break; }
   }
-  return all.sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind)).at(0) ?? null;
+  const was = P.kmPlace.at(-1);
+  if (was && i >= 0 && was - P.place >= 5) out.push({ k: 'late', x: String(was - P.place) });
+  if (was && P.place - was >= 5) out.push({ k: 'faded', x: String(P.place - was) });
+  const temp = race.forecast?.temp;
+  if (race.forecast?.rain0) out.push({ k: 'rain' });
+  if (temp != null && temp >= 26) out.push({ k: 'hot', x: `${Math.round(temp * 1.8 + 32)}°F` });
+  if (temp != null && temp <= 1) out.push({ k: 'cold', x: `${Math.round(temp * 1.8 + 32)}°F` });
+  if (race.wind && race.wind.speed >= 6 && !race.course.track) out.push({ k: 'windy' });
+  return out.sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k));
+}
+/** @param {Career} c @param {Lines} L @param {Runner} [who] @param {string} [x] @returns {Question} */
+function fill(c, L, who, x = '') {
+  const f = c.sex === 'F', he = f ? 'she' : 'he', name = who ? shortName(who.ath) : '';
+  const put = (/** @type {string} */ s) => {
+    const t = s.replace(/\bNAME\b/g, name).replace(/\bHIS\b/g, f ? 'her' : 'his').replace(/\bHIM\b/g, f ? 'her' : 'him').replace(/\bHE\b/g, he).replace(/\bX\b/g, x);
+    return t.charAt(0).toUpperCase() + t.slice(1).replace(/([.?!] )([a-z])/g, (_m, a, b) => a + b.toUpperCase());
+  };
+  return { ask: put(L[0]), say: TONES.map((k, i) => ({ k, t: put(L[i + 1]) })) };
 }
 
-/** The interview waiting, or null. Shown, it counts for the year, answered or not. @param {Career} c @returns {Interview | null} */
-export function interviewOf(c) {
-  const x = big(c);
-  if (!x) return null;
-  const p = press(c), old = p.seen.includes(x.id);
-  if (p.done.includes(x.id) || (!old && p.seen.length >= ROOM[x.kind])) return null;
-  if (!old) { p.seen.push(x.id); p.n++; }
+/**
+ * The interview after this race, or null: two or three a season, never after two races in a row, and the smaller reasons leave
+ * room for the big ones. The race must be recorded. Asked again for the same race it is the same one.
+ * @param {Career} c @param {Race} race @param {Meet} meet @returns {Interview | null}
+ */
+export function interviewAfter(c, race, meet) {
+  const P = race.runners.find((r) => r.ath.id === 'me'), h = c.history.at(-1);
+  if (!P?.time || race.relay || c.mp || c.coached || !h || h.key.replace(/-jv$/, '') !== meet.key || h.place !== P.place) return null;
+  const p = press(c), id = `${dayOf(h)}:${h.key}:${h.event ?? ''}`, old = p.seen.includes(id), R = reason(c, race, h, P);
+  if (!R || p.done.includes(id)) return null;
+  if (!old) {
+    const day = dayOf(h), before = c.history.findLast((x) => !!x.place && dayOf(x) !== day);
+    if (p.last === day || (before && p.last === dayOf(before)) || p.seen.length >= (R.why === 'world' || R.why === 'nation' || R.why === 'state' ? MOST : SMALL)) return null;
+    p.seen.push(id); p.n++; p.last = day;
+  }
   c.press = p;
-  // (one after another through the list, so a second title gets another question)
-  const L = ASKED[x.kind], k = (hashStr(`${c.seed}|press`) >>> 0) + p.n - (p.seen.length - 1 - p.seen.indexOf(x.id)), [ask, team, own] = L[k % L.length];
-  return { ...x, who: WHO[x.kind], ask, say: [{ k: 'team', t: team }, { k: 'own', t: own }, { k: 'none', t: 'No comment' }] };
+  const k = (hashStr(`${c.seed}|press`) >>> 0) + p.n;
+  const pick = (/** @type {Lines[]} */ L) => L[k % L.length];
+  const qs = [fill(c, pick(FIRST[R.why]), R.who, ordinal(P.place)), ...facts(race, P).slice(0, 2).map((f) => fill(c, pick(FACTS[f.k]), f.who, f.x))];
+  if (qs.length < 3) qs.push(fill(c, pick(NEXT)));
+  return { id, why: R.why, from: FROM[R.why], qs };
 }
-/** Answer it. @param {Career} c @param {Interview} x @param {Reply} k @returns {string} what came of it */
-export function reply(c, x, k) {
-  const p = press(c), o = PRINTED[k];
-  if (!p.done.includes(x.id)) p.done.push(x.id);
-  c.press = p;
-  const said = x.say.find((s) => s.k === k);
-  if (k !== 'none' && said) note(c, `Asked "${x.ask}" you said: "${said.t}"`);
-  return o[(hashStr([c.seed, c.season, x.id, k].join('|')) >>> 0) % o.length];
+/**
+ * What you said, a tone for each question answered (fewer when you left): the last goes in the diary, and people talk about it.
+ * @param {Career} c @param {Interview} x @param {Tone[]} said
+ */
+export function answered(c, x, said) {
+  const p = press(c);
+  if (p.done.includes(x.id)) return;
+  p.done.push(x.id); c.press = p;
+  const lines = said.slice(0, x.qs.length).flatMap((k, i) => { const s = x.qs[i].say.find((o) => o.k === k); return s ? [{ ask: x.qs[i].ask, ...s }] : []; }), last = lines.at(-1);
+  if (!last) return;
+  note(c, `Asked "${last.ask}" you said: "${last.t}"`);
+  for (const l of lines) talked(c, l.k, l.t);
+}
+/** The race in a line, over the questions: 1st, 15:12.4, State championship. @param {Race} race @param {Meet} meet */
+export function headline(race, meet) {
+  const P = race.runners.find((r) => r.ath.id === 'me');
+  return P?.time ? { place: ordinal(P.place), line: `${fmtTime(P.time)}, ${meet.name}` } : null;
 }

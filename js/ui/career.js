@@ -37,7 +37,6 @@ import { workPage } from './yearWork.js';
 import { askWork } from '../game/yearWork.js';
 import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
-import { interviewHtml, interviewClicks } from './interview.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { active as tutOn } from '../game/tutorial.js';
@@ -259,7 +258,7 @@ function weekCard(c, W, flash, mp) {
   const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, sgn(ready))}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
   const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
-  return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}${interviewHtml(c)}
+  return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
       ${weekHead(c, W)}${mp?.atMeet ?? ''}
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
@@ -357,7 +356,7 @@ export function hub(app, c, flash, mp = null) {
   app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
-  wireHub(app, c, W, mp); interviewClicks(c); wireFolds($('#scr-page')); wireSeasons((s) => careerSeason(c, s));
+  wireHub(app, c, W, mp); wireFolds($('#scr-page')); wireSeasons((s) => careerSeason(c, s));
   void lateRecords(c);
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
@@ -588,9 +587,8 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${interviewHtml(c)}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
+    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
   });
-  interviewClicks(c);
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
   const goIndoor = once(() => eventPicker(app, c, { indoor: true, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The indoor season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')} on 200 m tracks.`, k: 'good' }, { t: 'The turns are tight, so most passing happens on the straights.' }] }) : careerScreen(app, c)) }));
