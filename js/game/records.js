@@ -513,7 +513,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
   }
   if (W.time < prev.t - 0.005) {
     const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${prev.n}'s mark.` });
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
     out.record = true;
   }
   const P = race.player;
@@ -528,7 +528,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
  * The all-time list by rating, across courses and tracks.
  * @param {Rec} x
  */
-function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
+function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, mt, W, rr, entry, who }) {
   if (!rr) return;
   const before = book.rated[div]?.at(0);
   for (const y of res.slice(0, TOP_RATED)) {
@@ -539,10 +539,12 @@ function ratedRecords({ book, out, res, trk, D, div, venue, date, where, mt, W, 
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${before.n}'s ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
   }
 }
 
+/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
+const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
@@ -551,7 +553,7 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${pm.n}'s ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm)} ${fm(pm.t)}.` });
   out.meetRecord = true;
 }
 

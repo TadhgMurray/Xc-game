@@ -29,8 +29,8 @@ export function bestsPanel(c, { all = false, season = false, part = /** @type {s
     ? c.history.filter((h) => h.s === c.season && h.place && h.rating && (!part || partOf(h) === part)).sort((x, y) => (y.rating?.pts ?? 0) - (x.rating?.pts ?? 0)).slice(0, 5)
     : b.top;
   return `<div class="panel bests"><h3>Best performances</h3>
-    <p class="muted" style="font-size:14px;margin:0 0 8px">${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>`
-    : 'No rated race this season yet'}, career best <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
+    <p class="muted" style="font-size:14px;margin:0 0 8px">${season || all ? 'Career best' // (the season's best race is in the panel above, and first in this list; a finished career has no season)
+    : `${b.season ? `Season best <b style="color:var(--ink)">${b.season.rating.pts}</b>` : 'No rated race this season yet'}, career best`} <b style="color:var(--ink)">${b.career.rating.pts}</b> (${esc(b.career.meet)}).</p>
     ${list.length ? `<ul class="sched">${list.map(row).join('')}</ul>` : ''}
   </div>`;
 }
