@@ -19197,6 +19197,6 @@ export const XC_COURSES_2 = [
       [64.15, 77.24], [62.94, 79.61], [62.31, 81.43]],
     source: { map: 'official Northern Arizona University course maps, traced on the NAIP photo', elev: 'USGS 3DEP LiDAR' },
     theme: { sky: ['#4f86c6', '#e6e2d6'], sun: [0.55, 0.3, '#f2ecdc'], backdrop: 'rolling', back: '#5f6b58',
-      trees: 'conifer', grass: '#a39a6c', rough: '#948a62', dirt: '#b8a279', crowd: 1.2, breath: true },
+      trees: 'conifer', pines: true, grass: '#a39a6c', rough: '#948a62', dirt: '#b8a279', crowd: 1.2, breath: true },
   },
 ];
