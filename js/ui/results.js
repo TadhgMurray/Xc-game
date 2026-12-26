@@ -62,7 +62,7 @@ const legs = (r) => r.splits.map((/** @type {number} */ t, /** @type {number} */
 /** @param {number} n */
 const sup = (n) => ordinal(n).replace(/\d+/, '');
 /** @param {string} title @param {string} body */
-const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:10px">${title}</h3>${body}</div>`;
+export const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:10px">${title}</h3>${body}</div>`;
 
 /** @param {number} margin @param {boolean} hasSecond */
 function winHow(margin, hasSecond) {
@@ -273,7 +273,7 @@ const WHOLE = 10;
  * as a class to add to each row (the first after a gap has a line over it). Null when the list is short.
  * @param {number} n @param {(i: number) => boolean} mine @param {number} around @returns {((i: number) => string) | null}
  */
-function keepRows(n, mine, around) {
+export function keepRows(n, mine, around) {
   if (n <= WHOLE) return null;
   const K = new Set([0, 1, 2]);
   for (let i = 0; i < n; i++) if (mine(i)) for (let j = Math.max(0, i - around); j <= Math.min(n - 1, i + around); j++) K.add(j);
@@ -281,7 +281,7 @@ function keepRows(n, mine, around) {
   return (i) => { if (!K.has(i)) return ' rest'; return i === gap ? ' gap' : ''; };
 }
 /** @param {unknown} keep @param {string} label */
-const allBtn = (keep, label) => (keep ? `<button class="btn small all-rows" aria-expanded="false">${label}</button>` : '');
+export const allBtn = (keep, label) => (keep ? `<button class="btn small all-rows" aria-expanded="false">${label}</button>` : '');
 
 /** @param {Sheet} S */
 function teamTable({ race, myTeam, P }) {
@@ -409,6 +409,10 @@ function nextClicks(up, o, back) {
     ($opt('#res-next') ?? $('#res-go3')).focus({ preventScroll: true });
   };
 }
+/** The buttons that open a short list to its full length. */
+export function wireAll() {
+  for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
+}
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
@@ -429,7 +433,7 @@ export function showResults(app, race, o = {}) {
   lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
   wireFolds($('#scr-page'));
-  for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
+  wireAll();
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };

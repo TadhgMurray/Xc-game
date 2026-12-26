@@ -1,9 +1,10 @@
 // Relay results: team times, each leg's runner and split, the fastest split on each leg.
 
-import { factsRow } from './facts.js';
+import { foldRow, wireFolds } from './digest.js';
+import { courseLook } from './look.js';
 import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
-import { heroHtml, goHtml, continueButtons, weatherText, raceTitle } from './results.js';
+import { heroHtml, goHtml, continueButtons, weatherText, raceTitle, secHead, keepRows, allBtn, wireAll } from './results.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -75,30 +76,38 @@ export function relayReport(race) {
 export function showRelayResults(app, race, { onContinue, continueLabel = 'Continue', again }) {
   const { res, R, legs, P, W, mine } = relayOf(race);
   const best = R.legs.map((_d, k) => Math.min(...res.map(({ r }) => legs(r)[k] ?? Infinity)));
-  const winners = esc(W?.team?.name ?? '');
+  const winners = esc(W?.team?.name ?? ''), go = goHtml('res-go', continueLabel, again), at = P?.time ? P : W;
+  /** how a split ranks on its leg @param {Runner} r @param {number} k */
+  const rank = (r, k) => 1 + res.filter((x) => (legs(x.r)[k] ?? Infinity) < (legs(r)[k] ?? Infinity)).length;
+  const by = P?.time ? fmtGap(P.time - (W?.time ?? 0)) : '', gap = P?.time && P.place > 1 ? `${by}${by.includes(':') ? '' : ' s'} behind ${winners}` : 'Winners';
   const hero = P?.time
-    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<div class="muted">${esc(P.team?.name ?? '')}, ${
-      P.place === 1 ? 'Winners' : `+${fmtGap(P.time - (W?.time ?? 0))} to ${winners}`}${mine >= 0 ? `, your leg ${split(legs(P)[mine])}` : ''}</div>`, goHtml('res-go', continueLabel, again))
-    : heroHtml(1, 'st', `${winners}, ${W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2)}`, `<div class="muted">${esc(R.name)}</div>`, goHtml('res-go', continueLabel, again));
-  /** @type {(string | readonly [string, string])[]} */
-  const cols = ['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"'],
-    ...R.legs.map((d, k) => /** @type {const} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))];
-  const rows = res.map(({ place, r }) => {
+    ? heroHtml(P.place, ordinal(P.place).replace(/\d+/, ''), fmtTime(P.time), `<p class="res-own">${esc(P.team?.name ?? '')}. ${gap}.${mine >= 0 ? `<br>Your leg <b>${split(legs(P)[mine])}</b>, ${ordinal(rank(P, mine))} fastest.` : ''}</p>`, go)
+    : heroHtml(1, 'st', W ? fmtTime(W.time ?? 0) : fmtRaw(undefined, 2), `<p class="res-own">${winners}.</p>`, go);
+  const own = at ? slotOf(at).legs.map((L, k) => `<tr class="${race.playerIds.has(L.ath.id) ? 'me' : ''}"><td>${R.legs[k]} m</td><td>${esc(shortName(L.ath))}</td><td class="r"><b class="num">${split(legs(at)[k])}</b></td><td class="r">${legs(at)[k] == null ? '' : ordinal(rank(at, k))}</td></tr>`).join('') : '';
+  const cells = (/** @type {Runner} */ r) => {
     const sp = legs(r);
-    const cells = slotOf(r).legs.map((L, k) => {
+    return slotOf(r).legs.map((L, k) => {
       const me = race.playerIds.has(L.ath.id), fast = sp[k] != null && sp[k] === best[k];
       return `<td class="r" style="white-space:nowrap${me ? ';color:var(--flag);font-weight:700' : ''}"><small>${esc(shortName(L.ath))}</small><br><b class="num">${split(sp[k])}</b>${fast ? ' <small title="Fastest split on this leg">★</small>' : ''}</td>`;
     }).join('');
-    return `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${place}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}${slotOf(r).drops ? ' <small class="muted">(dropped baton)</small>' : ''}</td><td class="r"><b>${fmtTime(r.time ?? 0)}</b></td><td class="r muted">${place === 1 ? '' : '+' + fmtGap((r.time ?? 0) - (W?.time ?? 0))}</td>${cells}</tr>`;
-  }).join('');
+  };
+  const team = (/** @type {Runner} */ r) => `<span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>`;
+  const all = res.map(({ place, r }) => `<tr class="${r.isPlayer ? 'me' : ''}"><td class="pl">${place}</td><td title="${esc(r.team?.name ?? '')}">${team(r)}${esc(r.team?.short ?? r.team?.name ?? '')}</td>${cells(r)}</tr>`).join('');
+  const keep = keepRows(res.length, (i) => res[i].r === P, 2);
+  const list = res.map(({ place, r }, i) => `<tr class="${r.isPlayer ? 'me' : ''}${keep?.(i) ?? ''}"><td class="pl">${place}</td><td>${team(r)}${esc(r.team?.name ?? '')}${slotOf(r).drops ? ' <small class="muted">(dropped baton)</small>' : ''}</td><td class="r"><b>${fmtTime(r.time ?? 0)}</b></td><td class="r muted">${place === 1 ? '' : `+${fmtGap((r.time ?? 0) - (W?.time ?? 0))}`}</td></tr>`).join('');
+  const { name, place: where = '' } = race.course;
+  const report = relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('');
   bandPage(app, {
-    style: 'display:grid;gap:34px',
     title: esc(raceTitle(race)),
-    head: factsRow([['Stadium', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${R.name}`], ['Teams', res.length], ['Legs', `${R.legs.join(', ')} m`], ['Weather', weatherText(race)]]),
-    body: `${hero}
-      <div><h3 style="font-size:26px;margin-bottom:10px">Race report</h3><div class="report">${relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('')}</div></div>
-      <div><h3 style="font-size:26px;margin-bottom:10px">Splits</h3><p class="muted" style="margin:0 0 8px;font-size:14px">★ fastest on the leg</p>${tableHtml(cols, rows, 'res')}</div>
-      <div class="btn-row">${goHtml('res-go2', continueLabel, again)}</div>`,
+    head: `<p class="lead">${esc([name, where].filter(Boolean).join(', '))}.<br>${esc(`${race.div.short} ${R.name}, ${res.length} teams. ${weatherText(race)}.`)}</p>`,
+    bandStyle: courseLook(race.course),
+    body: `<div class="res-2"><div>${hero}
+      ${secHead(P?.time ? 'Your team' : 'The winners', tableHtml(['Leg', 'Runner', ['Split', 'class="r"'], ['On the leg', 'class="r"']], own, 'res'))}
+      <div class="frows">${foldRow('rel-splits', 'Splits', 'Every leg of every team', `<p class="muted" style="margin:0;font-size:14px">★ fastest on the leg</p>${tableHtml(['Pl', 'Team', ...R.legs.map((d, k) => /** @type {[string, string]} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))], all, 'res')}`)}
+      ${report ? foldRow('res-report', 'Race report', 'Who won and how', `<div class="report">${report}</div>`) : ''}</div></div>
+      <div><div class="full-res" style="--rows:${res.length}">${secHead('Results', tableHtml(['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"']], list, `res${keep ? ' short' : ''}`) + allBtn(keep, `All ${res.length} teams`))}</div>
+      <div class="btn-row">${goHtml('res-go2', continueLabel, again)}</div></div></div>`,
   });
+  wireAll(); wireFolds(document);
   continueButtons(app, race, onContinue, again);
 }
