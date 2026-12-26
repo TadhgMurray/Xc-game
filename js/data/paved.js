@@ -22,6 +22,8 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // the grass past the fence
+  lane: { bare: [[1750, 1796], [3871, 3935]] },
   // the open grass at the back wall, by the creek and before the wash
   cave: { bare: [[656, 749], [1559, 1624], [2552, 2606]] },
   // the field out of the wood, and the one before the second creek
