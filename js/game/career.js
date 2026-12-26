@@ -17,7 +17,7 @@ import {
   DIVISIONS,
 } from './programs.js';
 import { hsRegion } from './regions.js';
-import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK } from './schools.js';
+import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
@@ -793,7 +793,7 @@ export function schoolYear(c) {
     season: { team: nats?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best: mine,
       aa: mine && mine <= ALL_AMERICAN[div] ? 1 : 0, rank: pollRank(c) } });
   if (out.dp || out.df) c.team = { ...programTeam(/** @type {Program} */ (program(c)), c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
-  for (const t of out.lines) note(c, t, out.dp < 0 ? 'bad' : 'good');
+  for (const t of out.lines.map(diaryLine).filter(Boolean)) note(c, t, out.dp < 0 ? 'bad' : 'good');
   return out.lines;
 }
 /** The division's championship, by name. @param {Career} c */
