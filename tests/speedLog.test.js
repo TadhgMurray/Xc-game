@@ -52,7 +52,7 @@ test('speed report: the text names the slowest frame, what was in it, and what w
   assert.match(s, /Last 99 frames/);
   assert.match(s, /over 50: 1, over 100: 0/);
   assert.match(s, /slowest frames \(ms\):\n90\.0 {2}at 1:00\.0, 300 m, 2x/);
-  assert.match(s.split('90.0  at')[1].split('\n')[1], /garbage collection likely/);
+  assert.match(s.split('slowest frames (ms):\n90.0  at')[1].split('\n')[1], /garbage collection likely/);
   assert.match(s, /GPU, 3D picture +not timed/);
   assert.ok(!/NaN|undefined/.test(s), s);
   L.dispose();
@@ -125,9 +125,13 @@ test('a freeze is told of however long ago in the race it was, with the picture 
   for (let i = 0; i < 5; i++) frame(16, i);
   v.insetBottom = 190; frame(1163, 100);
   for (let i = 0; i < LAST + 50; i++) frame(16, 101 + i);
-  frame(149, 900); frame(16, 901);
-  const s = reportText([], L), at = s.indexOf('Frames over 150 ms in the whole race: 1\n');
+  frame(47, 900); frame(16, 901);
+  const s = reportText([], L), at = s.indexOf('Frames over 60 ms, and 3 times the usual one, in the whole race: 1\n');
   assert.ok(at > 0, s.slice(0, 900));
   assert.match(s.slice(at).split('\n')[1], /^1163\.0 {2}at 1:40\.0, 500 m, 32x: .*picture 1280x581 became 1280x530/);
   assert.equal(L.rows().some((k) => L.gap[k] > 1000), false); // (gone from the last ten seconds by now)
+  // on a slow computer a frame of 65 ms is a usual one, and one of 300 isn't
+  const slow = new SpeedLog(), M = [65, 70, 60, 66, 300, 64, 65];
+  for (let i = 0, t = 1000; i < M.length; t += M[i++]) { slow.start(t, [v]); slow.note(i, i, 32, [v]); }
+  assert.deepEqual(slow.freezes.map((z) => z.gap), [300]);
 });

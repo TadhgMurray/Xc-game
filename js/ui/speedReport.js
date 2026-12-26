@@ -4,7 +4,7 @@ import { VIEW } from '../render/viewOpts.js';
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
 import { crewSize } from '../render/spriteCrew.js';
-import { FREEZE } from './speedLog.js';
+import { FAR, FREEZE } from './speedLog.js';
 
 /** @typedef {import('./speedLog.js').SpeedLog} SpeedLog */
 /** what the report says before the frames @typedef {[string, string][]} Facts */
@@ -43,12 +43,12 @@ export function reportText(facts, L) {
     out.push('', `In one WebGL context: ${one} of ${R.length} frames${why.length ? `. The usual way: ${why.join(', ')}` : ''}. (Its palette pass is in the 3D picture's GPU time.)`);
   }
   // --- the whole race's freezes, however long ago
-  out.push('', `Frames over ${FREEZE} ms in the whole race: ${L.freezeN}${L.freezeN > L.freezes.length ? ` (the first ${L.freezes.length} here)` : ''}`);
+  out.push('', `Frames over ${FREEZE} ms, and ${FAR} times the usual one, in the whole race: ${L.freezeN}${L.freezeN > L.freezes.length ? ` (the first ${L.freezes.length} here)` : ''}`);
   for (const z of L.freezes) {
-    const w = L.freezeWhat.find((q) => q.at < z.at + z.gap && q.at + q.ms > z.at), bits = [`race ${f(z.sim)}`, `drawing ${f(z.draw)}`, `HUD ${f(z.hud)}`, `else ${f(Math.max(0, z.gap - z.sim - z.draw - z.hud))}`, `${z.made} sprites made (${f(z.madeMs)} ms)`];
+    const bits = [`usual ${f(z.usual)}`, `race ${f(z.sim)}`, `drawing ${f(z.draw)}`, `HUD ${f(z.hud)}`, `else ${f(Math.max(0, z.gap - z.sim - z.draw - z.hud))}`, `${z.made} sprites made (${f(z.madeMs)} ms)`];
     bits.push(z.size === z.was ? `picture ${z.size}` : `picture ${z.was} became ${z.size}`);
     if (z.gc) bits.push('garbage collection likely' + (z.drop > 1 ? ` (heap down ${f(z.drop)} MB)` : ''));
-    if (w?.what) bits.push(`the browser: ${w.what}`);
+    if (z.what) bits.push(`the browser: ${z.what}`);
     out.push(`${f(z.gap)}  at ${clock(z.clock)}, ${Math.round(z.dist)} m, ${z.speed}x: ${bits.join(', ')}`);
   }
   // --- the slowest

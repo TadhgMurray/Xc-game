@@ -66,6 +66,25 @@ const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 159], [1299, 1760], 
 
 /** @type {WeakMap<object, Map<number, boolean>>} */
 const crossCache = new WeakMap();
+/** the course's even meters by the squares of land they could reach into, CELL m a side @type {WeakMap<object, { X: unknown, at: Map<number, number[]> }>} */
+const METERS = new WeakMap(), CELL = 32, NONE = /** @type {number[]} */ ([]);
+/** the even course meters that may be within their own half width and half a meter of (x, y). (All of them looked through for
+ * each new length of fence was some 2,000 distances, each an object: up to 66 KB a frame at speed.)
+ * @param {View} v @param {number} x @param {number} y */
+function nearMeters(v, x, y) {
+  let g = METERS.get(v);
+  if (!g || g.X !== v.X) {
+    METERS.set(v, (g = { X: v.X, at: new Map() }));
+    for (let p = 0; p < v.lap; p += 2) {
+      const r = v.hwL[p] + 1;
+      for (let a = Math.floor((v.X[p] - r) / CELL); a <= Math.floor((v.X[p] + r) / CELL); a++) for (let b = Math.floor((v.Y[p] - r) / CELL); b <= Math.floor((v.Y[p] + r) / CELL); b++) {
+        const k = a * 100003 + b, L = g.at.get(k);
+        if (L) L.push(p); else g.at.set(k, [p]);
+      }
+    }
+  }
+  return g.at.get(Math.floor(x / CELL) * 100003 + Math.floor(y / CELL)) ?? NONE;
+}
 /**
  * Whether the fence at race meter m on one side would stand on another stretch of the course (the Valley Loop's fence ran
  * straight across the start's wide straight, which the loop crosses). @param {View} v @param {number} m @param {number} side
@@ -76,9 +95,10 @@ function onOtherStretch(v, m, side) {
   const cm = mtsacMeter(v.sc.track, m), k = Math.round(cm / 2) * 2 + (side > 0 ? 0.5 : 0);
   let hit = c.get(k);
   if (hit === undefined) {
-    const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL, lap } = v;
+    const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL } = v, N = nearMeters(v, x, y);
     hit = false;
-    for (let p = 0; p < lap && !hit; p += 2) {
+    for (let i = 0; i < N.length && !hit; i++) {
+      const p = N[i];
       if (Math.abs(p - cm) < 40) continue;
       // (the Valley Loop's second time round is the same stretch as its first)
       if (Math.min(p, cm) >= LOOP_A - 20 && Math.max(p, cm) <= LOOP_A + 2 * LOOP + 20 && Math.abs(Math.abs(p - cm) - LOOP) < 40) continue;
@@ -439,20 +459,24 @@ function cellOf(r, i, j, rows, NC, sun) {
 /** a shrub's cells as rectangles (kept.js drawCells): its foot, then up each column those of one color as one
  * @param {Shrub} o @param {number} NC @param {number} NR @param {number} sun */
 function shrubCells(o, NC, NR, sun) {
-  const C = [4, Math.round(NC * 0.1), Math.round(NC * 0.9), 0, 1];
+  // (put together in one list kept for it, and copied out)
+  const C = CELLS;
+  let n = 5;
+  C[0] = 4; C[1] = Math.round(NC * 0.1); C[2] = Math.round(NC * 0.9); C[3] = 0; C[4] = 1;
   for (let i = 0; i < NC; i++) {
     const rows = rowsOf(o, i, NC, NR);
     let j0 = 0, c0 = -1;
     for (let j = 0; j < rows; j++) {
       const c = cellOf(o.r, i, j, rows, NC, sun);
       if (c === c0) continue;
-      if (c0 >= 0) C.push(c0, i, i + 1, j0, j);
+      if (c0 >= 0) { C[n] = c0; C[n + 1] = i; C[n + 2] = i + 1; C[n + 3] = j0; C[n + 4] = j; n += 5; }
       c0 = c; j0 = j;
     }
-    if (c0 >= 0) C.push(c0, i, i + 1, j0, rows);
+    if (c0 >= 0) { C[n] = c0; C[n + 1] = i; C[n + 2] = i + 1; C[n + 3] = j0; C[n + 4] = rows; n += 5; }
   }
-  return Uint8Array.from(C);
+  return C.slice(0, n);
 }
+/** shrubCells' list as it is made: a column's cells are at most as many as its rows, five numbers each */ const CELLS = new Uint8Array(5 + 40 * 256 * 5);
 /** a shrub's four colors in the haze */ const SHRUB_FOG = ['', '', '', ''];
 /** A chaparral shrub: a low ragged mound of gray-green, its own shadow at its foot.
  * @param {View} v @param {Ctx} ctx @param {Shrub} o @param {Fog} fog */
