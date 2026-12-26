@@ -2,7 +2,7 @@
 // seven, and the JV), the coach's plan, team workouts, personalities and buy-in, sore runners,
 // team talks and a development project. Bought-in runners get up to +15% from training.
 
-import { clamp, hashStr, fmtTime, RNG } from '../util.js';
+import { clamp, hashStr, fmtTime, RNG, list } from '../util.js';
 import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
@@ -567,7 +567,7 @@ export function workoutNotes(d, name) {
   const best = rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = rows.filter((r) => r.faded);
   /** @param {WorkoutRow[]} rs */
-  const names = (rs) => rs.slice(0, 3).map((r) => name(r.id)).join(', ');
+  const names = (rs) => list(rs.slice(0, 3).map((r) => name(r.id)));
   const what = W.lc(SESSIONS[v.key].label);
   const were = best.length > 1 ? 'were' : 'was';
   if (best.length) L.push({ t: `Tuesday's ${what}: ${names(best)} ${were} flying.`, k: 'good' });

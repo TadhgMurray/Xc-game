@@ -2,7 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
-import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop } from '../util.js';
+import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop, list } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -893,7 +893,7 @@ function xcQualify(d, race, meet, teams, mine) {
   if (atLarge) return [{ t: `At-large bid for the ${nx.meet.name}.`, k: 'good' }];
   const who = solo.map((id) => byId(d, id)).filter((a) => !!a).map(fullName);
   const team = `The team didn't qualify for the ${nx.meet.name}`;
-  if (who.length) return [{ t: `${team}, but ${who.join(' and ')} ${who.length > 1 ? 'go' : 'goes'} as ${who.length > 1 ? 'individuals' : 'an individual'}.`, k: 'good' }];
+  if (who.length) return [{ t: `${team}, but ${list(who)} ${who.length > 1 ? 'go' : 'goes'} as ${who.length > 1 ? 'individuals' : 'an individual'}.`, k: 'good' }];
   return [{ t: `${team}. That's the end of the season.`, k: 'bad' }];
 }
 
@@ -1284,7 +1284,7 @@ export function jobMarket(d, rev, rng) {
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
 export function stayPut(d) {
   if (d.phase !== 'jobs' || d.jobs?.fired) return false;
-  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${d.jobs.offers.map((o) => o.name).join(', ')} to stay at ${stop(d.team.name)}`);
+  if (d.jobs?.offers.length) note(d, `${d.coach} turned down ${list(d.jobs.offers.map((o) => o.name))} to stay at ${stop(d.team.name)}`);
   d.jobs = null; d.phase = 'recruit';
   saveDynasty(d);
   return true;

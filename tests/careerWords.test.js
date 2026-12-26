@@ -71,7 +71,7 @@ test('a question about the week keeps its words once it is answered, and "easy r
 
 test('form next to nothing has no minus', async () => {
   const { signedPct } = await import('../js/util.js');
-  assert.deepEqual([0.012, -0.0004, 0.0004, -0.008].map(signedPct), ['+1.2%', '±0.0%', '±0.0%', '-0.8%']);
+  assert.deepEqual([0.012, -0.0004, 0.0004, -0.008].map(signedPct), ['+1.2%', '±0.0%', '±0.0%', '−0.8%']);
 });
 
 test('the track summary leaves out cross country\'s titles from a meet of the same name', async () => {
@@ -91,4 +91,9 @@ test('the last indoor meet isn\'t the last track meet, and a meet named for its 
   const to = (/** @type {string} */ name, /** @type {string} */ course) => nextMeetLine(/** @type {any} */ ({ wi: 0, qual: {}, sched: [{ week: 1, type: 'train' }, { week: 2, type: 'meet', meet: { name, course } }] }));
   assert.equal(to('Cinque Mulini', 'cinque'), 'Next meet: Cinque Mulini, week 2.');
   assert.match(to('National trials', 'franklin'), /^Next meet: National trials at Franklin Park, week 2\.$/);
+});
+
+test('names in a sentence are a sentence', async () => {
+  const { list } = await import('../js/util.js');
+  assert.deepEqual([['A'], ['A', 'B'], ['A', 'B', 'C']].map(list), ['A', 'A and B', 'A, B and C']);
 });
