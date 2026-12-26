@@ -501,6 +501,7 @@ export class GroundGL {
   preDraw(ctx, o) {
     if (this.lost || this.pend) return;
     this.draw(ctx, o, true);
+    this.everyWay();
     const { sprog, su, svao, white } = this;
     if (sprog && su && svao && white) { // (a square of the white picture, as flush draws: then cleared, as the first flush clears)
       const gl = this.gl, W = this.cv.width, H = this.cv.height, V = new Float32Array(SPR * 4);
@@ -526,6 +527,35 @@ export class GroundGL {
     }
     this.fence = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     this.gl.flush();
+  }
+  /**
+   * A triangle of every mesh drawn in each way the race may draw it, in one corner pixel of preDraw's picture. A driver may
+   * finish a shader, or take in a mesh, only when it is first drawn with, the page held up until it has; and one or two meshes a race aren't
+   * in the picture until some hundreds of meters, or some kilometers, on (tools/stalls.cjs).
+   */
+  everyWay() {
+    const gl = this.gl, tf = this.traffic;
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    for (const m of this.meshes) {
+      if (!(m.parts[1] >= 3)) continue;
+      const at = m.parts[0] * 4;
+      gl.depthMask(m.bias[0] <= 0 && !m.lines);
+      gl.bindVertexArray(m.vao);
+      gl.useProgram(m.lines || m.lace ? this.progL : this.prog);
+      if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
+      if (!m.lace || m.wire) continue;
+      gl.useProgram(this.progT); gl.enable(gl.CULL_FACE); // (the far ones)
+      gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, at);
+    }
+    gl.disable(gl.CULL_FACE);
+    if (tf) {
+      gl.useProgram(this.progC); gl.depthMask(true); gl.bindVertexArray(tf.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, 30, gl.UNSIGNED_BYTE, 0, 1);
+    }
+    gl.bindVertexArray(null);
+    gl.disable(gl.SCISSOR_TEST);
   }
   /** whether the GPU is done with preDraw's picture (never waited on) */
   preDone() {
