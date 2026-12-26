@@ -310,6 +310,7 @@ test('coach: job offers between seasons, moving up to college, staying, and the 
   assert.equal(M.stayPut(f), false, 'no staying after the sack');
   assert.ok(M.takeJob(f, 0));
   assert.equal(f.career[0].why, 'let go');
+  assert.equal(f.log.filter((n) => /let .* go|let go/.test(n.text)).length, 1, 'being let go is told once');
 });
 
 test('coach: saves from before job moves load with a reputation and a one-job career', () => {
@@ -406,4 +407,11 @@ test('manager: a championship won is one line in the notebook, and race-pace rep
   assert.ok(won.length, 'a strong team wins at least its conference');
   const { sessionDetail } = await import('../js/game/workouts.js');
   assert.doesNotMatch(sessionDetail('racepace'), /race pace/i);
+});
+
+test('manager: level on distance points with the winner says so', () => {
+  const d = { team: { id: 'me' }, season: 1, trophies: [], rivals: [] }, say = (pts) => { const l = []; TM.distancePoints(d, { name: 'State' }, { pts, names: { me: 'Us', a: 'Shenandoah' } }, l); return l.at(0).t; };
+  assert.equal(say({ a: 10, me: 10 }), 'Distance points: 2nd of 2 with 10. Shenandoah had 10 too, and won them.');
+  assert.equal(say({ a: 12, me: 10 }), 'Distance points: 2nd of 2 with 10. Shenandoah won them with 12.');
+  assert.equal(say({ a: 9, me: 10 }), 'Distance points: 1st of 2 with 10.');
 });
