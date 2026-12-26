@@ -260,6 +260,8 @@ const REAL_ROWS = [
   ['stjames', 'colM', 8000, 1506, "David O'Gara (Washington, Mo.)", 'Winning time, 2017 Gil Dodds Invitational'],
   ['bethpage', 'colM', 10000, 1811, 'Fredrick Kipkosgei (Hofstra)', 'Winning time, 2026 NCAA Northeast Regional'],
   ['bethpage', 'colW', 6000, 1186.9, 'Keira Rogan (Syracuse)', 'Winning time, 2026 NCAA Northeast Regional'],
+  ['killens', 'hsB', 5000, 937.9, 'Dylan McCarthy (Tatnall)', 'Delaware Division II champion, 2025'],
+  ['killens', 'hsG', 5000, 1054.4, 'Anna Bockius (Padua Academy)', 'Delaware Division I champion, 2025'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
