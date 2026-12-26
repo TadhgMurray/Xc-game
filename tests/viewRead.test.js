@@ -83,6 +83,7 @@ async function reads(o) {
     const { ath } = race.runners[i]; // (a relay's first: who has the baton after, tests/viewPack.test.js)
     watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
   });
+  far.cuts?.forEach((/** @type {any} */ c, /** @type {number} */ i) => { watch(c, () => race.cuts[i], 'race.cuts'); });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
   s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
@@ -105,7 +106,7 @@ async function reads(o) {
   return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, track: !!race.course.track, t: race.t };
 }
 
-// (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
+// (the last is the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
   ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
@@ -247,5 +248,22 @@ test('a sign lettered before its type has come is lettered again once it has', {
     await pg.evaluate(() => document.fonts.load('800 64px "Barlow Condensed"', 'START')); await pg.waitForTimeout(50);
     const after = await wide(), own = await pg.evaluate(() => { const c = /** @type {any} */ (document.createElement('canvas').getContext('2d')); c.font = '800 64px "Barlow Condensed"'; return Math.ceil(c.measureText('START').width) + 4; });
     assert.notEqual(before, after); assert.equal(after, own);
+  });
+});
+
+test('a quick race to come, the side view picked, has its course begun on the view\'s worker while it is set up', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      localStorage.setItem('harrier.viewPick', '"side"');
+      localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: 'shelby', div: 'colM', field: 'champ' }));
+      const /** @type {any} */ g = globalThis, P = Worker.prototype.postMessage;
+      g.told = [];
+      Worker.prototype.postMessage = function (/** @type {any[]} */ ...a) { if (a[0]?.k) g.told.push(a[0].k); return P.apply(this, /** @type {any} */ (a)); };
+    });
+    await pg.goto(new URL('/index.html', pg.url()).href);
+    await pg.click('#menu [data-go=quick]');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('ahead'), null, { timeout: 20000 });
+    assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told)).includes('start'), 'no behind view of it is made');
   });
 });

@@ -2,14 +2,13 @@
 // race is set up on does. How wide the start is depends on how many run. A meet's field says it in a career: it is picked
 // on a copy of the career (1 to 2 ms), and thrown away once counted.
 
-import { beginRace, dropRested, farNow, restsOver } from './aheadView.js';
+import { beginRace, dropRested, farNow, restsOver, viewEarly } from './aheadView.js';
 import { aheadOf, stopAhead } from '../render/ahead.js';
-import { warmWorkers, workerOn } from '../render/buildPool.js';
+import { warmWorkers } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
 import { Race } from '../sim/race.js';
 import { courseRating } from '../sim/rating.js';
-import { store } from '../util.js';
 import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 
 /** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean, viewed?: boolean }} Coming the race to come,
@@ -65,7 +64,7 @@ export function aheadMeet(c, setup, mode = 'player') {
   const still = onPage();
   aheadSoon(() => {
     const o = setup(structuredClone(c));
-    if (/** @type {Coming['course']} */ (o.course).track || !workerOn() || store.get('harrier.viewPick') === 'side') return coming(o);
+    if (!viewEarly(o.course)) return { ...coming(o), solo: mode === 'player' };
     // (its whole view, made for a race of the copy's: the real one looks the same, and takes it)
     aheadLoad(o.course, mode === 'player');
     beginRace({ course: /** @type {any} */ (o.course), D: o.distance, n: o.entrants.length }, () => new Race(/** @type {any} */ (o)), still, mode);
