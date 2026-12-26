@@ -47,16 +47,26 @@ export const H1 = (i, salt) => {
 
 /** The side view's frame, from the sky down to the weather. @param {Scene} sc @param {Ctx} ctx
  * @param {number} s0 @param {number} s1 @param {number} dt */
-export function drawSide(sc, ctx, s0, s1, dt) {
+export function drawSide(sc, ctx, s0, s1, dt) { for (const g = sideDrawn(sc, ctx, s0, s1, dt, false); !g.next().done;); }
+/** the same a layer at a time, and in bits a runner at a time: drawn unseen before it is shown (Scene.sideUnseen)
+ * @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt @param {boolean} bits @returns {Generator<void, void>} */
+// eslint-disable-next-line max-params -- drawSide's own, and whether in bits
+export function* sideDrawn(sc, ctx, s0, s1, dt, bits) {
   sky(sc, ctx);
+  if (bits) yield;
   ground(sc, ctx, s0, s1);
+  if (bits) yield;
   backObjects(sc, ctx, s0, s1);
+  if (bits) yield;
   drawCourse(sc, ctx, s0, s1);
+  if (bits) yield;
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
   drawWet(sc, ctx, s0, s1);
+  if (bits) yield;
   drawFeatures(sc, ctx, s0, s1, 'back');
   sideGates(sc, ctx, s0, s1, 'back');
-  drawRunners(sc, ctx, s0, s1, dt);
+  if (bits) yield;
+  if (bits) { yield* runnersOn(sc, ctx, s0, s1, dt); yield; } else for (const g = runnersOn(sc, ctx, s0, s1, dt); !g.next().done;);
   // the front shoulder: a soft bank of grass below the course edge, and the near tape
   if (!sc.course.track) {
     ctx.fillStyle = rgba(shade(sc.theme.rough, -0.35), 0.35);
@@ -625,7 +635,7 @@ function lines(sc, ctx, s0, s1) {
 /** The runners, far to near, with hay bales, barriers and flags sorted in among them so whoever
   * is in front is in front. @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt
   * */
-function drawRunners(sc, ctx, s0, s1, dt) {
+function* runnersOn(sc, ctx, s0, s1, dt) {
   const race = sc.race, tr = sc.track;
   // relays: + runners waiting in the exchange zone
   const vis = [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])].filter((r) => r.s > s0 - 2 && r.s < s1 + 2);
@@ -639,6 +649,7 @@ function drawRunners(sc, ctx, s0, s1, dt) {
   for (const r of vis) {
     while (bi < bales.length && bales[bi].dep > (r.dep ?? 0)) bale(sc, ctx, bales[bi++]);
     runner(sc, ctx, r, dt);
+    yield;
   }
   while (bi < bales.length) bale(sc, ctx, bales[bi++]);
 }
@@ -722,7 +733,7 @@ function runner(sc, ctx, r, dt) {
   if (r === sc.ghost) ctx.globalAlpha = 1;
   st.add(dx, dy, kpx);
   r._sx = x0; r._sy = y0 - ((look.height + 0.25) * (1 - down * 0.75) + hop) * kpx;
-  if (!r.done && r !== sc.ghost && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
+  if (!sc.unseen && !r.done && r !== sc.ghost && Math.abs(x - sc.W / 2) < sc.W * 0.6) kick(sc, r, dt);
 }
 
 /** a runner's shadow, and a ring round you or your team @param {Scene} sc @param {Ctx} ctx @param {Drawn} r
