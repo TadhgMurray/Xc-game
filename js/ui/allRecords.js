@@ -5,7 +5,7 @@ import { ENGINE } from '../sim/engine.js';
 import { DIVISIONS } from '../data/courses.js';
 import * as R from '../game/records.js';
 import { boardKey, trackKey } from '../game/boards.js';
-import { board, clearMarks, keepMine, mine, renameMarks } from '../net/marks.js';
+import { board, clearMarks, hasBoards, keepMine, mine, renameMarks } from '../net/marks.js';
 import { nameIn } from './markOffer.js';
 import { tableHtml } from './pageKit.js';
 
@@ -16,7 +16,7 @@ const SHOW = 25;
 /** @param {string} d 2026-12-26 */
 const day = (d) => { const t = new Date(`${d}T00:00Z`); return Number.isNaN(+t) ? '' : t.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); };
 /** A row of the table. @param {Row} r @param {number} i its place @param {{ trk: boolean, daily?: boolean, me: string }} o */
-const line = (r, i, { trk, daily, me }) => `<tr class="${r.id === me ? 'me' : ''}"><td class="pl">${i}</td><td class="r"><b>${R.fmtMark(r.t, trk)}</b></td><td>${esc(r.n)}${r.id === me ? ' <span class="tag">You</span>' : ''}</td>${daily ? '' : `<td class="mk-run">${esc(r.rn)}</td><td class="r">${r.r ?? '—'}</td><td class="opt muted when">${day(r.d)}${r.e !== ENGINE ? ' <span class="tag">Older version</span>' : ''}</td>`}</tr>`;
+const line = (r, i, { trk, daily, me }) => `<tr class="${r.id === me ? 'me' : ''}"><td class="pl">${i}</td><td class="r"><b>${R.fmtMark(r.t, trk)}</b></td><td>${esc(r.n)}${r.id === me ? ' <span class="tag">You</span>' : ''}</td>${daily ? '' : `<td class="mk-run">${esc(r.rn)}${r.e !== ENGINE ? ' <span class="tag">Older version</span>' : ''}</td><td class="r">${r.r ?? '—'}</td><td class="opt muted when">${day(r.d)}</td>`}</tr>`;
 /** A board as a table, your own row under it when it's further down. @param {Row[]} rows @param {{ trk: boolean, daily?: boolean, me: string, at?: number | null, most?: number, from?: number }} o from: the first place in the table (the ones before it are shown already) */
 export function boardTable(rows, o) {
   const most = o.most ?? SHOW, from = o.from ?? 1, own = o.at && o.at > most ? rows.find((r) => r.id === o.me) : null;
@@ -28,7 +28,7 @@ export function boardTable(rows, o) {
 export const keyOf = (v) => (v.trk ? trackKey(v.indoor, v.div, v.D) : boardKey(v.venue.id, v.div, v.D));
 /** @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
 export function boardHtml(b, v) {
-  const o = { trk: v.trk, me: mine().id, at: b.me }, top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? oval : v.venue.name}, ${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk)}`;
+  const o = { trk: v.trk, me: mine().id, at: b.me }, top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? oval : v.venue.name}, ${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk).replace(/ /g, '\u00a0')}`;
   return `<div class="rec-card"><span class="label">${v.trk ? 'All-time best' : 'Course record'}, ${esc(what)}</span>${top
     ? `<div class="rec-time num">${R.fmtMark(top.t, v.trk)}</div><div><b>${esc(top.n)}</b>${top.id === o.me ? ' <span class="tag">You</span>' : ''} <span class="muted">${esc([top.rn, top.r ? `rating ${top.r}` : ''].filter(Boolean).join(', '))}</span></div><div class="muted" style="font-size:14px">${day(top.d)}${top.e !== ENGINE ? ', older version' : ''}</div>`
     : '<p class="muted" style="margin:6px 0 0">Nobody yet. The first one up holds the record.</p>'}</div>
@@ -56,4 +56,4 @@ export function choiceChange(t, again) {
   if (n) renameMarks(n).then(again, (e) => { t.setCustomValidity(e.message); t.reportValidity(); });
   return true;
 }
-export { board };
+export { board, hasBoards };

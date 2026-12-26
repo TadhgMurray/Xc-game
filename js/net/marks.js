@@ -3,7 +3,8 @@
 // name they chose, the race and what they did in it. The choice, the name and the key they're known by stay here.
 
 import { store } from '../util.js';
-import { api, backend } from './account.js';
+import { accountBase, api, backend, resetBackend } from './account.js';
+import { claudeUse } from './config.js';
 import { activeProfile } from '../game/profiles.js';
 import { keeps } from '../game/boards.js';
 
@@ -15,7 +16,7 @@ const KEY = 'harrier.marks';
 /** whoever is playing @returns {Mine} */
 export function mine() {
   const m = /** @type {any} */ (store.get(KEY))?.[activeProfile().id];
-  return { on: typeof m?.on === 'boolean' ? m.on : null, name: String(m?.name ?? activeProfile().name).slice(0, 24), key: String(m?.key ?? ''), id: String(m?.id ?? '') };
+  return { on: typeof m?.on === 'boolean' ? m.on : null, name: String(m?.name ?? activeProfile().name.replace(/^Player \d+$/, '')).slice(0, 24), key: String(m?.key ?? ''), id: String(m?.id ?? '') };
 }
 /** @param {Partial<Mine>} x */
 export function keepMine(x) {
@@ -24,8 +25,10 @@ export function keepMine(x) {
   store.set(KEY, { .../** @type {object | null} */ (store.get(KEY)), [activeProfile().id]: m });
   return m;
 }
+/** This copy of the game has a server that keeps them (the claude.ai page has none to check a run). */
+export const hasBoards = () => !claudeUse() && !!accountBase();
 /** the server, or null @returns {Promise<{ kind: 'relay', base: string } | null>} */
-const server = async () => { const b = await backend(); return b.kind === 'relay' ? b : null; };
+const server = async () => { const b = await backend(); if (b.kind === null) resetBackend(); return b.kind === 'relay' ? b : null; }; // (asked again the next time)
 
 /** @param {any} r @returns {import('../game/boards.js').Row | null} */
 const row = (r) => (typeof r?.t === 'number' && r.t > 0 ? { id: String(r.id ?? ''), n: String(r.n ?? '').slice(0, 24), rn: String(r.rn ?? '').slice(0, 24), r: Number.isFinite(r.r) ? r.r : null, t: r.t, d: String(r.d ?? '').slice(0, 10), e: Number(r.e) || 0 } : null);

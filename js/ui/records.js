@@ -7,7 +7,7 @@ import { DIVISIONS, courseById, eventName } from '../data/courses.js';
 import * as R from '../game/records.js';
 import { cutBook } from '../game/cutBook.js';
 import { RULES as CUT_RULES } from '../sim/guillotine.js';
-import { board, boardHtml, choiceChange, choiceClick, choiceHtml, keyOf } from './allRecords.js';
+import { board, boardHtml, choiceChange, choiceClick, choiceHtml, hasBoards, keyOf } from './allRecords.js';
 import { onPage, segButtons, bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -28,7 +28,7 @@ const me = (on) => `class="${on ? 'me' : ''}"`;
 /** @returns {View} */
 function savedView() {
   const s = store.get('harrier.recview') ?? {};
-  return { kind: s.kind === 'track' ? 'track' : 'xc', venue: s.venue ?? null, div: s.div in DIVISIONS ? s.div : 'hsB', D: s.D ?? null, all: s.all === true, indoor: s.indoor === true };
+  return { kind: s.kind === 'track' ? 'track' : 'xc', venue: s.venue ?? null, div: s.div in DIVISIONS ? s.div : 'hsB', D: s.D ?? null, all: s.all === true && hasBoards(), indoor: s.indoor === true };
 }
 
 /** The view as it can be shown (a venue and distance there are races for), kept for next time @param {View} st */
@@ -49,7 +49,7 @@ function pickHtml(st, { trk, list, venue, dists, D }) {
   const place = `<div><label class="label" for="r-venue">${trk ? 'Stadium' : 'Course'}</label><select id="r-venue">${list.map((v) => `<option value="${esc(v.id)}" ${v.id === venue.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>`;
   const oval = `<div><span class="label">Track</span><div class="seg" data-k="oval">${segButtons([['out', 'Outdoors'], ['in', 'Indoors']], st.indoor ? 'in' : 'out')}</div></div>`;
   return `<div class="rec-pick">
-      <div class="seg" data-k="who">${segButtons([['mine', 'Yours'], ['all', 'All players']], st.all ? 'all' : 'mine')}</div>
+      ${hasBoards() ? `<div class="seg" data-k="who">${segButtons([['mine', 'Yours'], ['all', 'All players']], st.all ? 'all' : 'mine')}</div>` : ''}
       <div class="seg" data-k="kind">${segButtons([['xc', 'Cross country'], ['track', 'Track']], st.kind)}</div>
       ${st.all && trk ? oval : place}
       <div><span class="label">Division</span><div class="seg" data-k="div">${segButtons(Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), st.div)}</div></div>

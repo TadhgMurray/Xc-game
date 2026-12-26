@@ -143,6 +143,14 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
+**All players' records.** The Records page has a second side, *All players*: a board per course, division and distance and per track event (outdoors and indoors apart), each player's best only, with the name they chose, their runner, its rating and the date. The race of the day has one too, shown after your try; everyone has the same runner there and the first try stands. Only races run alone by a person count, never a watched, simulated, relay, guillotine, league or online one. (`js/game/boards.js`, `js/net/marks.js`, `js/ui/allRecords.js`, `js/ui/markOffer.js`)
+
+- **Asked once.** Nothing is sent until you say yes on the results page, the first time a run would be listed. Then only a run that would be listed goes: your name on the boards, the race and what you did in it. The Records page turns it off, changes the name and takes all your marks down. Names go through a filter (`js/game/okName.js`).
+- **Checked.** What is sent is the race as it was set up, the length of every frame and every change of the controls, and the server runs it again (`js/game/runLog.js`, `js/game/markCheck.js`). The time has to come out the same. Ratings, wind and the like have to be ones the game can give. For that a frame's race time is a whole number of 1/2048 s, with what is over carried to the next frame.
+- **Versions.** Every mark keeps the number of the engine it was run on (`js/sim/engine.js`). The server takes only runs from its own. When races change, `tests/sameRace.test.js` says so and the number goes up by one: marks already up stay on the board and say *Older version*.
+- **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
+- **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
+
 **Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 164 courses, with each course's rating and where its time goes.
 
 ## Courses
