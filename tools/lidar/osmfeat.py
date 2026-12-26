@@ -68,9 +68,7 @@ def clear_runs(pts, gap):
     """the stretches of a line further than gap from the course: [[(x, y), ...], ...] (its own vertices, plus where
     it comes to and leaves the course's clearance, found every 2 m)"""
     d = dist(pts)
-    # one the photo shows isn't there is left out, by a point listed in water.json under 'noroad'
-    gone = lambda r: any(math.hypot(x - p[0], y - p[1]) < 5 for x, y in SEEN.get('noroad', []) for p in r)
-    if d.min() > gap + 2: return [] if gone(pts) else [pts]
+    if d.min() > gap + 2: return [pts]
     s, vert = [], []  # every 2 m, and whether a vertex of its own
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         n = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2))
@@ -92,6 +90,8 @@ def clear_runs(pts, gap):
         if not ok[k] and cur: runs.append(cur); cur = []
     if cur: runs.append(cur)
     # a stretch shorter than 6 m is a stub by the course: dropped
+    # (and one the photo shows isn't there, by a point listed in water.json under 'noroad')
+    gone = lambda r: any(math.hypot(x - p[0], y - p[1]) < 5 for x, y in SEEN.get('noroad', []) for p in r)
     return [r for r in runs if len(r) > 1 and not gone(r) and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) > 6]
 
 

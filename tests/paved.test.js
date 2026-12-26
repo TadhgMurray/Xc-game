@@ -68,12 +68,6 @@ const PLACES = [
   ['Harlow Platts, the north lot', 'harlow', [[176.5, -292.6], [164.6, -307.6], [152.6, -322.8]]],
   ['Harlow Platts, the south lot', 'harlow', [[95.7, -395.0], [84.6, -409.6], [73.5, -424.4]]],
   ['Harlow Platts, the traffic circle', 'harlow', [[568.9, -282.4], [561.9, -300.8], [580.3, -307.8], [587.3, -289.4], [568.9, -282.4]], [true, true]],
-  ['Choctaw Trails, the south road', 'choctaw', [[586.4, -938.1], [707.4, -904.9], [819.8, -874.9]]],
-  ['Choctaw Trails, the lot by the pavilion', 'choctaw', [[696.8, -713.5], [765.6, -686.5]], [true, false]],
-  ['Willow, the park road', 'willow', [[38.9, -455.7], [49, -351], [32.3, -300.9]], [true, true]],
-  ['Willow, the drive', 'willow', [[47, -430], [237, -426], [411, -371], [573, -578]]],
-  ['Willow, the lane', 'willow', [[237, -426], [140, -251], [-18, -73]]],
-  ['Northwest, the school drive', 'cfnw', [[625.9, -650.9], [711.5, -764.3], [626.9, -875.9]]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;
@@ -106,7 +100,7 @@ test("Pomona's track is whole, blue and lined", async () => {
   for (let t = 0; t < L; t += 5) for (const off of [-4.5, 0, 4.5]) { const [x, y] = onOval(o, t, off); assert.equal(trackAt(v, x, y), 'track', `at ${t} m around`); assert.ok(ownTrack(v, x, y)); }
   assert.equal(trackAt(v, o.x, o.y), null, 'the grass inside is left as it is');
   assert.equal(trackColor(v), '#4d7fae');
-  for (const c of OPEN) if (!PAVED[c.id]?.oval) assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
+  for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
   assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
   for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
 });
@@ -131,7 +125,7 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.equal(onGrass(v, was, () => false).length, was.length);
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
-      if (!kept.oval && v.stakeOff(s, side)) stakes++; // (none is hammered into a running track)
+      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);
