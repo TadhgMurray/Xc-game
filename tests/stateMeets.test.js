@@ -10,7 +10,7 @@ const count = (/** @type {any} */ v, /** @type {string} */ at) => assert.ok(v ==
 
 test('state meets: known states, their courses, and a source for each part', () => {
   for (const [st, s] of Object.entries(STATE_MEETS)) {
-    if (NAMES.has(st)) assert.equal(s.name, NAMES.get(st)); else assert.equal(st, 'DC');
+    if (NAMES.has(st)) assert.equal(s.name, NAMES.get(st)); else assert.equal(st, 'NY'); // (New York is left out of the game's regions)
     if (s.course) assert.ok(COURSES.some((c) => c.id === s.course), `${st}: no course ${s.course}`);
     for (const p of [s.xc, s.tf]) {
       if (!p) continue;
