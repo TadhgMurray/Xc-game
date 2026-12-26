@@ -1192,6 +1192,15 @@ test('LIU Post: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('liu', 'colW', null, 60) / 1277.8 - 1) < 0.03, 'women 6K (21:17.8 in 2026, a smaller field of leagues)');
 });
 
+test('Bucknell: distances, source, laps and times', () => {
+  const c = courseById('bucknell');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((s) => s[2].startsWith('Beside the Fairway')).length, 4, 'four laps');
+  assert.ok(Math.abs(champWinner('bucknell', 'colM', null, 70) / 1428.3 - 1) < 0.03, 'men 8K (23:48.3 in 2026)');
+  assert.ok(Math.abs(champWinner('bucknell', 'colW', null, 70) / 1181.6 - 1) < 0.05, 'women 6K (19:41.6 in 2026)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);

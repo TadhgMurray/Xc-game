@@ -42,14 +42,15 @@ const KITS = [['#13294b', '#f2a900'], ['#7a1f2b', '#f2f2f2'], ['#1d6b44', '#ffff
 
 /** @type {{ all: School[], byId: Map<string, School> } | null} */
 let LEAGUE = null;
-function build() {
+/** a state of it at a time @returns {Generator<void, { all: School[], byId: Map<string, School> }>} */
+function* buildSteps() {
   /** @type {School[]} */
   const all = [];
   const used = new Set(Object.values(HS_TEAMS).flat().map((t) => t[0]));
   const shorts = new Set(Object.values(HS_TEAMS).flat().map((t) => t[1]));
   for (const [region, states] of Object.entries(STATES)) {
     const named = /** @type {Record<string, string[][] | undefined>} */ (/** @type {unknown} */ (HS_TEAMS))[region] ?? [];
-    states.forEach(([code], si) => {
+    for (const [si, [code]] of states.entries()) {
       const rng = new RNG(hashStr(`hs-league:${code}`));
       /** @type {Omit<School, 'conf' | 'sect'>[]} */
       const list = named.filter((_, i) => i % states.length === si).map((t) => ({ id: `h${t[1]}`, name: t[0], short: t[1],
@@ -70,9 +71,16 @@ function build() {
       const conf = new Map(cOrd.map((i, k) => [i, Math.floor(k / CONF_SIZE)]));
       const sect = new Map(sOrd.map((i, k) => [i, Math.floor(k / SECT_SIZE)]));
       list.forEach((s, i) => all.push({ ...s, conf: conf.get(i) ?? 0, sect: sect.get(i) ?? 0 }));
-    });
+      yield;
+    }
   }
   return { all, byId: new Map(all.map((s) => [s.id, s])) };
+}
+function build() { const g = buildSteps(); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The league made before it's asked for, a state a call: call it till it says true. @returns {() => boolean} */
+export function leagueAhead() {
+  const g = buildSteps();
+  return () => { if (LEAGUE) return true; const r = g.next(); if (r.done) LEAGUE = r.value; return !!r.done; };
 }
 export const schools = () => (LEAGUE ??= build()).all;
 /** @param {string} id */

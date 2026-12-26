@@ -51,7 +51,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
  *   evText(ev: RaceEvent): string | null, menu(): void, cleanup(): void, frame?: (dt: number) => void,
  *   canFinish?: () => boolean, hold?: () => void, doneHtml?: () => string | null, ended?: () => void, onGo?: () => boolean,
- *   askSpeed?: (v: number) => void, advance?: (dt: number) => void, between?: () => void, drawn?: () => void, spectate?: () => void }} NetHooks
+ *   askSpeed?: (v: number) => void, advance?: (dt: number) => void, between?: () => void, drawn?: () => void, oneView?: boolean, spectate?: () => void }} NetHooks
  * @typedef {{ race: NetRace, S: Sess, host: boolean, onLeave?: () => void, onEnd?: () => void, onLobby: (() => void) | null,
  *   outLabel: string, me: Runner | null, rid: number, held: import('../net/lockstep.js').Held[], api: Api | null,
  *   offs: (() => void)[], timers: ReturnType<typeof setInterval>[], H: NetHooks, mid: Between,
@@ -129,6 +129,7 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
   const bye = () => { N.S.close(); };
   globalThis.addEventListener?.('pagehide', bye);
   N.offs.push(() => globalThis.removeEventListener?.('pagehide', bye));
+  N.H.oneView = true; // (one person's screen, whoever else is in it: a worker may draw it, viewHand.js)
   N.H.drawn = () => { N.mid.back(); };
   Object.assign(N.H, {
     /** @param {Api} a */
