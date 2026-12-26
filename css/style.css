@@ -766,6 +766,13 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .prof-box .lbl > #c-pace { min-width: 0; margin-block: -2px; text-wrap: balance; overflow-wrap: anywhere; }
   .prof-box .lbl > .speed { flex: none; }
 }
+/* phones a little narrower than most: a smaller clock, so Pause stays in the row with the other buttons */
+@media (min-width: 356px) and (max-width: 389px) and (min-height: 521px) {
+  .clock { font-size: 32px; padding: 9px 6px 5px; }
+  .dist { padding: 7px 5px 4px; }
+  .hud-top .iconbtn { padding: 0 4px; }
+  .dist b { font-size: 22px; line-height: 1.06; }
+}
 /* (where even a usual pace has no room beside them, it always has its own row) */
 @media (max-width: 356px) and (min-height: 521px) {
   .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: wrap; }
