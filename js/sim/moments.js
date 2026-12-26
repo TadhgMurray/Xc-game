@@ -472,6 +472,9 @@ function hillLines(race, T) {
   });
 }
 
+/** Was anyone within 3 s ahead at a split? (Alone at the back or the front, there was nobody to tuck in behind.) @param {Race} race @param {Runner} r */
+const hadCompany = (race, r) => r.splits.some((t, i) => race.runners.some((q) => q !== r && t - q.splits[i] > 0 && t - q.splits[i] < 3));
+
 /**
  * Where the player's race was won and lost, for the results page: the places, the draft, the
  * boxes and falls, blowing up, the kick, the moves and the teammates brought along.
@@ -483,7 +486,7 @@ export function breakdown(race, r) {
   /** @type {({ t: string, k: string } | null)[]} */
   const out = [placesLine(race, r)];
   if (T.draft >= 1) out.push({ t: `Drafting saved you about ${Math.round(T.draft)} s.`, k: 'good' });
-  else if (!race.course.track && r.s > 3000) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '' });
+  else if (!race.course.track && r.s > 3000 && hadCompany(race, r)) out.push({ t: 'You hardly drafted. Tucking in (F) saves time in a pack and into the wind.', k: '' });
   if (T.box >= 1) out.push({ t: `You lost about ${Math.round(T.box)} s boxed in. Steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty. ${r.bonks > 1 ? 'Each time' : 'It'} cost you 2% for the rest of the race.`, k: 'bad' });
