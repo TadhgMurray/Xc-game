@@ -4543,7 +4543,8 @@ export const XC_COURSES_2 = [
     blurb: 'Up and down the fairways above Crystal Lake. Four quick hairpins in the first mile, a long lane down the far side to the bottom of the course and back, then the shore and one last sweep home beside the start.',
     meets: 'Massachusetts state championships, Central Massachusetts Championships',
     // the 5K from the City of Gardner Engineering Department's map, its route taken as the exact line in the file and laid on the NAIP photo to 1.6 m:
-    // 5,206 m with the corners drawn sharp. With its turns eased it is 4963 m, stretched 0.7% to 5 km. Its finish is some 360 m from its start, so it isn't a loop, and no race here is longer
+    // 5,206 m with the corners drawn sharp. With its turns eased it is 4963 m, stretched 0.7% to 5 km. Its finish is some 360 m from its start, so it isn't a loop:
+    // a race longer than that turns back up the finish and down beside the start (link)
     lap: 5000, dist: { hs: 5000, colM: 5000, colW: 5000, proM: 5000, proW: 5000 }, rough: 1.03, mud: 0.35, temp: 6, weather: 'clear',
     elev: [[0, 347.9], [20, 348.3], [40, 348.8], [60, 349.3], [80, 349.9], [100, 350.6], [120, 351.2], [140, 351.8], [160, 352.4], [180, 352.8],
       [200, 353.2], [220, 353.7], [240, 354.1], [260, 354.2], [280, 354.5], [300, 354.7], [320, 354.9], [340, 355.2], [360, 355.0], [380, 353.9],

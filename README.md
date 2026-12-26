@@ -349,7 +349,7 @@ Oakville Indian Mounds in Danville, Alabama (Alabama state championships, Jesse 
 
 Queensbury, New York (New York state championships, Queensbury Invitational) is the 5K from the map in the 2023 USATF Region 1 meet's program, the route on an aerial photo, registered on the NAIP photo to 1.3 m. The painted line is 5,012 m; with its turns eased the line here is 4,957 m, stretched 0.9%. Both mile marks fall within 60 m of where they should. Every division runs 5,000 m. A 388 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the NY_Hudson_1_D22 survey).
 
-Gardner Municipal Golf Course in Gardner, Massachusetts (Massachusetts state championships, Central Massachusetts Championships) is the 5K from the City of Gardner Engineering Department's map of the course, its route taken as the exact line in the file and registered on the NAIP photo to 1.6 m. The drawn line, sharp corners and all, is 5,206 m; with its turns eased the line here is 4,963 m, stretched 0.7%. Every division runs 5,000 m. The finish is some 360 m from the start, so the course isn't a loop and no race runs farther. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_1_2021 survey).
+Gardner Municipal Golf Course in Gardner, Massachusetts (Massachusetts state championships, Central Massachusetts Championships) is the 5K from the City of Gardner Engineering Department's map of the course, its route taken as the exact line in the file and registered on the NAIP photo to 1.6 m. The drawn line, sharp corners and all, is 5,206 m; with its turns eased the line here is 4,963 m, stretched 0.7%. Every division runs 5,000 m. The finish is some 360 m from the start, so the course isn't a loop; a longer race turns back up the finish and down beside the start to begin the next lap. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_1_2021 survey).
 
 Goddard Memorial State Park in Warwick, Rhode Island (Ocean State Invitational) is the 5K from the invitational's own course map, a line drawing. The two miles of woods are the bridle trails it names, as mapped on OpenStreetMap; the lap of the field and the finish are from the drawing, set on the field's three corners, and are the least exact part, 20 to 30 m. With its turns eased the line here is 4,696 m, stretched 6.5%. The map's notes give 1,155 m to the woods, about 1,080 here, and 600 m of finish, about 560 here. Every division runs 5,000 m. A 210 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the RI_Statewide_1_D22 survey).
 
@@ -474,10 +474,10 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Ponaganset Covered Bridge Trail, 5 km (2016 and 2015 Rhode Island state championships) | 14:54 / 17:24 |
 | Oakville Indian Mounds, 5 km (2023 and 2014 Alabama state championships) | 14:50 / 17:19 |
 | Queensbury, 5 km (2026 and 2025 New York state championships, Class B) | 15:17 / 17:18 |
-| Gardner Municipal Golf Course, 5 km (2016 Massachusetts state championships) | 15:37 / 18:23 |
-| Goddard Memorial State Park, 5 km (Ocean State Invitational, 2022 and 2018) | 14:55 / 16:06 |
-| Masterson Station Park, 8 km and 5 km (2017 Bluegrass Invitational) | 23:47 / 16:39 |
-| Pole Green Park, 8 km and 6 km (2024 USATF championships, under 20) | 23:56 / 20:49 |
+| Gardner Municipal Golf Course, 5 km (2016 Massachusetts state championships) | 15:37 / 18:20 |
+| Goddard Memorial State Park, 5 km (Ocean State Invitational, 2022 and 2018) | 14:54 / 16:02 |
+| Masterson Station Park, 8 km and 5 km (2017 Bluegrass Invitational) | 23:46 / 16:38 |
+| Pole Green Park, 8 km and 6 km (2024 USATF championships, under 20) | 23:58 / 20:50 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
