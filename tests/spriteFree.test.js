@@ -25,3 +25,17 @@ test('one come back twice is let go of, the first kept; one taken keeps its pixe
   pp.frameNo += 1000; pp.got('c', made());
   assert.equal(s.px, a.px); assert.equal(s.px.length, 6); assert.equal(pp.aheadPx, 6);
 });
+
+test('one the store lets go keeps its pixels while anybody has it to stand in, and gives them back the frame after nobody does', () => {
+  const pp = people(), px = () => new Uint32Array(4).fill(1);
+  const make = (/** @type {number} */ size) => () => { const a = px(); return /** @type {any} */ ({ px: a, pp: a, size, on: 0, out: false }); };
+  const a = /** @type {any} */ (pp.get('a', make(1e6), true)), b = /** @type {any} */ (pp.get('b', make(1e6), true));
+  pp.fanFor(5, a); pp.fanFor(5, a); pp.fanFor(6, a); assert.equal(a.on, 2);
+  const c = /** @type {any} */ (pp.get('c', make(24e6), true)); // (no room for the others)
+  assert.ok(a.out && b.out && !c.out);
+  assert.equal(b.px.length, 4, 'not in the very frame'); pp.tick(); assert.equal(b.px.length, 0); assert.equal(a.px.length, 4);
+  pp.fanFor(5, c); pp.tick(); assert.equal(a.px.length, 4, 'one has it still');
+  pp.fanFor(6, c); pp.fanFor(7, a); pp.tick(); assert.equal(a.px.length, 4, 'wanted again the same frame');
+  pp.fanFor(7, c); pp.fanFor(8, a); pp.fanFor(8, c); pp.tick(); assert.equal(a.px.length, 0, 'and there twice: given back once');
+  assert.equal(c.px.length, 4);
+});
