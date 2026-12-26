@@ -22,7 +22,7 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
   hpa: [[341, -508, 'the edge of a parking lot'], [513, -394, 'the edge of the lot behind the arts center'], [361, -447, 'the yard ends beside the pool'], [601, -224, 'the drive ends at the Energy Lab'],
-    [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed'], [486, -468, 'the lane fades into the dirt below the arts center']],
+    [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed']],
   natchitoches: [[530, -434, 'the gravel drive ends behind the track'], [577, -208, 'the edge of a parking lot']],
   parkhurst: [[414, -691, 'a gravel spur to park a camper on'], [402, -717, 'a gravel spur to park a camper on'], [438, -748, 'a gravel spur to park a camper on']],
   cabell: [[223, -378, 'the gravel ends at the shed'], [11, -458, 'the gravel ends at a house'], [374, -489, "the path ends at the practice field's shed"], [720, -177, 'the walk ends at the dugout'],
