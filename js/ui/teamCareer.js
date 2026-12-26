@@ -347,7 +347,7 @@ function xcRow(T, x, divs, myDiv, now) {
 function trackRow(T, x, divs, myDiv, now) {
   const mine = (trackDiv(x.divs[myDiv])?.races ?? []).filter((q) => q.uid === T.uid);
   const raced = (/** @type {import('../game/teamRace.js').TrackDiv} */ r) => { const k = new Set(r.races.map((q) => q.uid)).size; return `${k} raced${r.races.length > k ? `<small class="muted tc-of">, ${plural(r.races.length, 'race')}</small>` : ''}`; };
-  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${/indoor/i.test(x.name) ? '' : `<small class="muted tc-of"> ${esc(PART_NAME[x.part].toLowerCase())}</small>`}</td>${divs.map((d) => `<td class="r">${divCell(trackDiv(x.divs[d]), x, now, raced, 'None')}</td>`).join('')}<td class="r">${mine.map((q) => `${ordinal(q.place)}<small class="muted"> ${esc(evName(q.ev))}</small>`).join('<br>')}</td></tr>`;
+  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${/indoor/i.test(x.name) ? '' : `<small class="muted tc-of"> ${esc(PART_NAME[x.part].toLowerCase())}</small>`}</td>${divs.map((d) => `<td class="r">${x.out.includes(d) ? '<span class="muted">DNQ</span>' : divCell(trackDiv(x.divs[d]), x, now, raced, 'None')}</td>`).join('')}<td class="r">${mine.map((q) => `${ordinal(q.place)}<small class="muted"> ${esc(evName(q.ev))}</small>`).join('<br>')}</td></tr>`;
 }
 /** @param {Team} T @param {Standing} x */
 function standingRows(T, x) {
@@ -362,10 +362,10 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const st = stateOf(T), def = st.def, now = st.clk.g, c = T.c, g = Math.min(now, TC.careerStep(c)), mine = TC.careerStep(c) === now;
   const pos = tc.stepPos(def, g), isOwner = T.uid === T.owner, needSet = mine && (TC.linkOf(c)?.set ?? 0) < now && !c.over;
   const members = Object.entries(st.rows).filter(([, r]) => !r.left && r.ath);
-  const results = /** @type {MeetRow[]} */ (TC.seasonResults(def, st.sheets, pos.season));
+  const results = /** @type {MeetRow[]} */ (TC.seasonResults(def, st.sheets, pos.season, st.rows));
   const table = /** @type {Standing[]} */ (TC.standings(def, st.sheets, st.rows, pos.season));
   const divs = [...new Set(members.map(([, r]) => /** @type {string} */ (TC.divOf(pos.tier, r.ath?.sex ?? 'M'))))].sort();
-  const none = (/** @type {number} */ k) => divs.length > 0 && divs.every((d) => TC.nobodyIn(def, st.sheets, k, /** @type {DivKey} */ (d))); // (a championship nobody here got to)
+  const none = (/** @type {number} */ k) => divs.length > 0 && divs.every((d) => TC.nobodyIn(def, st.sheets, k, /** @type {DivKey} */ (d), st.rows)); // (a championship nobody here got to)
   const meet = none(g) ? null : TC.meetAt(def, g, c.sex) ?? TC.meetAt(def, g, 'F') ?? TC.meetAt(def, g, 'M');
   const link = inviteLink(T), myDiv = /** @type {string} */ (TC.divOf(c.tier, c.sex)), on = new Set(online().map((p) => p.uid));
   const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}${noTag(numberOf(u))}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');

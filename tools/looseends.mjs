@@ -21,6 +21,12 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
+  hpa: [[341, -508, 'the edge of a parking lot'], [513, -394, 'the edge of the lot behind the arts center'], [361, -447, 'the yard ends beside the pool'], [601, -224, 'the drive ends at the Energy Lab'],
+    [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed']],
+  natchitoches: [[530, -434, 'the gravel drive ends behind the track'], [577, -208, 'the edge of a parking lot']],
+  parkhurst: [[414, -691, 'a gravel spur to park a camper on'], [402, -717, 'a gravel spur to park a camper on'], [438, -748, 'a gravel spur to park a camper on']],
+  cabell: [[223, -378, 'the gravel ends at the shed'], [11, -458, 'the gravel ends at a house'], [374, -489, "the path ends at the practice field's shed"], [720, -177, 'the walk ends at the dugout'],
+    [470, -194, 'the asphalt ends at the grass path around the ball field'], [443, -224, "the road meets the stadium's gate"]],
   amend: [[416, -179, 'the edge of a parking lot'], [601, -179, 'the edge of a parking lot'], [210, -371, 'the edge of a parking lot'], [32, -531, 'the edge of a parking lot'],
     [181, -322, "the edge of the pavilion's plaza"], [245, -358, 'the walk meets the wall around the turf field']],
   spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],

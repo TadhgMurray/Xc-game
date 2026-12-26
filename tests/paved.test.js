@@ -265,6 +265,14 @@ const PLACES = [
   ['Amend Park, the lot by the turf field', 'amend', [[210.4, -371.5], [210.4, -521.4]]],
   ['Choctaw Trails, the gravel drive', 'choctaw', [[555.7, -696.6], [585.8, -806.8], [640.4, -1000.3], [679.1, -1141.5], [690.8, -1228.8]]],
   ['Choctaw Trails, the field tracks', 'choctaw', [[584, -799], [703.2, -766.7], [807.6, -738.4], [798.9, -627.8], [759.1, -483.2]]],
+  ['Northwestern State, the gravel drive behind the track', 'natchitoches', [[620, -420.1], [570.4, -428.6], [535, -434.1]]],
+  ['Northwestern State, the parking lot', 'natchitoches', [[446, -89.6], [508, -83.3]]],
+  ['Parkhurst, the lane to the campground', 'parkhurst', [[212.3, -620.6], [288.1, -625.2], [373, -630.3]]],
+  ['Parkhurst, the campground road', 'parkhurst', [[527.3, -689.6], [531.2, -773], [533.2, -827.8]]],
+  ['Cabell Midland, the tennis courts', 'cabell', [[481, -396], [525, -410.4]]],
+  ['Cabell Midland, the gravel road past the barns', 'cabell', [[56.5, -448.6], [85.2, -431.1], [112.1, -426]]],
+  ['Hawaii Prep, the road in', 'hpa', [[14.2, -415.8], [6.4, -331.8], [16.6, -286.8]]],
+  ['Hawaii Prep, the parking lot by the ball field', 'hpa', [[341, -510], [341, -595]]],
   ['Spokane Valley, the path around the loop', 'spokane', [[383.2, -267.2], [279.8, -319.1], [188.1, -382.5], [79.1, -409.7], [39.2, -359.8], [30.1, -286]]],
   ['Spokane Valley, the gravel road by the railroad', 'spokane', [[-56.7, -300.9], [-52.9, -222.9], [139.2, -172.1], [391.8, -107.1]]],
   ['The Abbey, the parking lot', 'abbey', [[293, -376.3], [293, -422.9]]],
@@ -386,7 +394,7 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
       const [ex, ey] = v.side(v.at(s), side * v.hw(s));
-      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
+      if (!kept.oval && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);
