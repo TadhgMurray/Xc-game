@@ -232,6 +232,8 @@ const REAL_ROWS = [
   ['cave', 'hsG', 5000, 1085.8, 'Taylor Drewry (Basha)', 'Division I winning time, 2025 state championships'],
   ['nrc', 'hsB', 5000, 949.57, 'Ethan Jones (Cache)', '4A winning time, 2025 state championships'],
   ['hardwick', 'proM', 12400, 2227, 'Hugo Milner (Derby)', 'Winning time, 2026 English National'],
+  ['challans', 'proM', 9840, 1727, 'Félix Bour (France)', 'French champion, 2025'],
+  ['challans', 'proW', 8990, 1864, 'Léonie Périault (France)', 'French champion, 2025'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
