@@ -24,7 +24,7 @@ import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
-import { Traffic, BOX, ROAD } from './chaseRoads.js';
+import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -1477,7 +1477,7 @@ export class GroundGL {
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1711,7 +1711,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
