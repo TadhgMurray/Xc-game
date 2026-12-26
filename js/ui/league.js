@@ -1,7 +1,7 @@
 // Leagues on screen: make one, join one with a code, the table, and keeping your entry up to date.
 // The game side is js/game/league.js; the network is js/net/account.js.
 
-import { esc } from '../util.js';
+import { esc, fmtGap } from '../util.js';
 import * as LG from '../game/league.js';
 import { whoAmI, backend, createLeague, joinLeague, getLeague, putLeague, names, numberOf } from '../net/account.js';
 import { loadCareer } from '../game/career.js';
@@ -163,7 +163,7 @@ export async function leaguePage(app, code) {
     return S.by === L.uid ? '. Not counted: an earlier one here was' : '. Not counted: their own result was';
   };
   /** @param {League['results'][number]} r */
-  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : ''}${notCounted(r)}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
+  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : ''}${notCounted(r)}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${fmtGap(r.d)}${r.d < 59.95 ? ' s' : ''}`}</small></span></li>`;
   page(app, L.name, `
     <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this.</small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
