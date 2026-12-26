@@ -46,6 +46,13 @@ test('the race to draw is where the race is, picture after picture', () => {
   }
 });
 
+test('a race gone into in the middle: everyone is in their lane from the first picture, not on the way there from the start', () => {
+  const race = raceAt('shelby'), far = /** @type {any} */ (raceFrom(structuredClone(pictureOf(race))));
+  assert.ok(far.runners.every((/** @type {any} */ r) => r.vl === null)); // (scene.js easeLanes puts them where they are)
+  race.runners[0].vl = 2.5; // (one the page has drawn goes on from there)
+  assert.equal(/** @type {any} */ (raceFrom(structuredClone(pictureOf(race)))).runners[0].vl, 2.5);
+});
+
 test('the day\'s forecast goes with it: the palette and the side view are made by it', () => {
   const race = raceAt('mtsac', { weather: true }), wx = race.weather;
   assert.ok(wx, 'a race with live weather');

@@ -35,8 +35,9 @@ export function pictureOf(race) {
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
   };
 }
-/** a runner's own part in it @param {SceneRunner} r */
-const drawnOf = (r) => ({ idx: r.idx, teamId: r.teamId, s: r.s, l: r.l, v: r.v, vl: r.vl ?? r.l, phase: r.phase, curPlace: r.curPlace, place: r.place, ph: { cs: r.ph.cs } });
+/** a runner's own part in it (vl: not drawn yet, none, and the first picture puts them where they are: sent a race put on to the middle, they
+ * slid there from the start) @param {SceneRunner} r */
+const drawnOf = (r) => ({ idx: r.idx, teamId: r.teamId, s: r.s, l: r.l, v: r.v, vl: r.vl ?? null, phase: r.phase, curPlace: r.curPlace, place: r.place, ph: { cs: r.ph.cs } });
 
 /** The race to draw, from what was sent. @param {Picture} q @returns {SceneRace} */
 export function raceFrom(q) {
