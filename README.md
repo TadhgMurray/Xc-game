@@ -824,6 +824,14 @@ Online play needs a way to connect. On claude.ai the game uses the page's shared
 
 **On your own server.** On a fresh Ubuntu machine with the domain pointed at it, `curl -fsSL https://raw.githubusercontent.com/TadhgMurray/Xc-game/main/server/setup.sh -o setup.sh && sudo bash setup.sh` (set `DOMAIN` for another domain) installs Node and Caddy, builds the game, and runs everything below as services that start with the machine. Run it again to update.
 
+**Sign in with Google** (off until you do this once; it lets someone who forgot their password back in):
+
+1. In [Google's console](https://console.developers.google.com/auth/branding), make a project and fill in Branding: the game's name and your support email. For Audience pick External, then press Publish app.
+2. Open [Clients](https://console.developers.google.com/auth/clients), Create client, type Web application. Under Authorized JavaScript origins add `https://harrierxc.com` (your own domain, with no path). Leave the redirect addresses empty. Create, and copy the client ID.
+3. On the server: `sudo GOOGLE_CLIENT_ID=<the client ID> bash setup.sh`. It is kept from then on; `GOOGLE_CLIENT_ID=off` turns it off.
+
+The button is only on the profile page. The server checks Google's token itself (`server/google.mjs`) and keeps one thing, Google's id for the account: no email, name, picture or token. Someone with a username links Google from their profile; nothing is linked for them. After signing in with Google they can set a new password, and every other device is signed out.
+
 **A bigger server.** `server/relay.mjs` runs on one core, and holds about 15,000 people racing at once. For more, `server/fast.mjs` carries the races on uWebSockets.js (installed with `npm install`; it needs no build) in one process per core, and `server/relay.mjs` keeps the accounts:
 
 1. `DATA=/var/lib/harrier PORT=8787 node server/relay.mjs` for accounts and stats.
