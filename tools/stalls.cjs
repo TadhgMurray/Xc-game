@@ -2,9 +2,9 @@
 // compiled, linked or drawn with for the first time (or for the first time in a new way: many drivers finish a shader only when it is
 // drawn with, for the blending, target and corners it is drawn with), a big texture or buffer made or sent, mipmaps, anything read
 // back (readPixels, getImageData of the picture, a status asked for), a canvas's size changed. The drawing itself is left out (no GPU
-// here), so it says what is asked for and when, not how long a card takes over it. Nor are the frames' own times to be believed late
-// in a race: with nothing drawn, what is sent up isn't used, piles up in the browser and is dealt with in lumps of 100 to 300 ms that
-// a race really drawn hasn't got (perf.cjs, pairs.cjs and split.cjs leave them out too).
+// here), so it says what is asked for and when, not how long a card takes over it. The
+// drawing is really done until the race is warm: from a sprite sheet never once drawn with, what is sent up piles up in the browser,
+// and late in a race is dealt with in pauses of 60 to 300 ms no real race has (353 of them at mtsac; perf.cjs, which draws first too, none).
 //
 //   node tools/stalls.cjs [--root .] [--course shelby] [--div colM] [--field champ] [--speed 32] [--seed 1] [--size 1440x900] [--dpr 1] [--query '&x'] [--min 256]
 //
@@ -34,11 +34,9 @@ function note([min]) {
   for (const k of ['vertexAttribPointer', 'vertexAttribIPointer']) pre(G, k, function (v) { const s = st(this); let m = s.va.get(s.vao); if (!m) s.va.set(s.vao, m = {}); m[v[0]] = v.slice(1, 4).join(); });
   const drew = (g, how) => { const s = st(g), v = `corners' list ${id(s.vao)}`; if (!L.seen.has(v)) { L.seen.add(v); add(`FIRST DRAW of a mesh (${v})`); } const k = `program ${id(s.p)} ${how} to ${s.fb || 'canvas'} blend ${s.on.has(3042) ? s.bf || 'default' : 'off'} depth ${s.on.has(2929)}/${s.dm} colors ${s.cm} corners ${Object.entries(s.va.get(s.vao) ?? {}).map((e) => e.join(':')).join(' ')}`;
     if (!L.seen.has(k)) { L.seen.add(k); if (!L.on) L.before = [...(L.before ?? []), `${k} [${at()}]`]; add(`FIRST DRAW ${k}`); } };
-  for (const k of ['drawElements', 'drawElementsInstanced', 'drawArrays']) G[k] = function (m) { drew(this, `${/Inst/.test(k) ? 'instanced ' : ''}kind ${m}`); };
-  G.clear = function () {};
-  const ge = G.getExtension; G.getExtension = function (n) { const e = ge.call(this, n), g = this; if (n !== 'WEBGL_multi_draw' || !e) return e; return { multiDrawElementsWEBGL: (m) => drew(g, `kind ${m}`) }; };
+  for (const k of ['drawElements', 'drawElementsInstanced', 'drawArrays']) pre(G, k, function (v) { drew(this, `${/Inst/.test(k) ? 'instanced ' : ''}kind ${v[0]}`); });
+  const ge = G.getExtension; G.getExtension = function (n) { const e = ge.call(this, n), g = this; if (n !== 'WEBGL_multi_draw' || !e) return e; return { multiDrawElementsWEBGL: (...v) => { drew(g, `kind ${v[0]}`); e.multiDrawElementsWEBGL(...v); } }; };
   const gl = new WeakSet(), gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { if (/webgl/.test(t)) gl.add(this); const c = gc.call(this, t, ...r); if (!this.__got) { this.__got = 1; if (this.width * this.height > 65536 || /webgl/.test(t)) add(`new ${t} canvas ${this.width}x${this.height}`); } return c; };
-  const di = C.drawImage; C.drawImage = function (i, ...r) { if (gl.has(i)) return; di.call(this, i, ...r); };
   pre(C, 'getImageData', function (v) { if (this.canvas.width * this.canvas.height > 65536) add(`getImageData ${v[2]}x${v[3]} of ${this.canvas.width}x${this.canvas.height}${this.getContextAttributes?.().willReadFrequently ? '' : ' (on the GPU)'}`); });
   for (const k of ['width', 'height']) { const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k); Object.defineProperty(HTMLCanvasElement.prototype, k, { ...d, set(v) { if (this.__got && this.width * this.height > 65536) add(`a big canvas's ${k} changed`); d.set.call(this, v); } }); }
 }
@@ -51,7 +49,7 @@ function note([min]) {
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await click('[data-o=go]'); await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 60000 });
   const info = await pg.evaluate(async (speed) => {
     const S = globalThis.__film.screen; if (S.scene.view !== 'chase') throw new Error('not the behind view'); const L = globalThis.__L, nap = () => new Promise((r) => requestAnimationFrame(r)); for (let i = 0; i < 4000 && !S.state.warm; i++) { S.draw(0); await nap(); }
-    S.state.speed = speed; let fr = 0;
+    globalThis.__K.stub = true; S.state.speed = speed; let fr = 0;
     globalThis.__go = async (n) => { const out = []; for (let i = 0; i < n && !S.race.done; i++) { await nap(); L.on = true; L.now.clear(); const t0 = performance.now(); S.filmStep(1 / 60); const ms = performance.now() - t0; L.on = false; fr++; const r = S.scene.follow ?? S.race.player; if (L.now.size) out.push([S.race.t, r?.s ?? 0, fr, ms, [...L.now]]); else if (ms > 60) out.push([S.race.t, r?.s ?? 0, fr, ms, []]); } return [out, S.race.done, S.race.t, fr]; };
     globalThis.__sky = () => { const c = S.scene.chase; return `sky ${c?.scn?.skyKey}, view ${S.scene.W}x${S.scene.H} less ${S.scene.insetBottom} at the bottom`; };
     return `${S.race.runners.length} runners, ${S.race.D} m, view ${S.scene.view}, fine ${S.scene.pp?.f}, gq ${!!S.scene.gq}, art ${S.scene.art?.width}x${S.scene.art?.height}; before the gun ${globalThis.__sky()}`;
