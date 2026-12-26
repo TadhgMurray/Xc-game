@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 141 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 145 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and two more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and six more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -373,6 +373,14 @@ Masterson Station Park in Lexington, Kentucky (Bluegrass Invitational) is the me
 
 Pole Green Park in Mechanicsville, Virginia (2023 and 2024 USATF Cross Country Championships, Atlantic 10 Championships) is the championships' 2 km loop from the Collegiate Running Association and University of Richmond's map, which gives 4K, 6K and 8K as two, three and four laps and marks every kilometer, registered on the NAIP photo to 2 m. With its turns eased the 8K here is 7,831 m, stretched 2.2%, and every kilometer mark falls within 35 m of where it should. College and pro men run 8,000 m, women 6,000 and high school 4,000; the nationals' senior races are 10 km there, and here run the 8K and 6K. A 272 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the USGS_LPC_VA_Sandy_2014_LAS_2015 survey).
 
+Pierce College in Woodland Hills, California (Los Angeles City Section championships) is from the course map used for the 2023 finals, colored lines on an aerial photo with a mark every quarter mile. The map was matched to the NAIP photo, where every trail shows, and the line follows the trails themselves. It is 4,605 m as traced, stretched 4.8% to 3 miles, evenly from mark to mark. The land and trees are from USGS 3DEP lidar.
+
+Monument Valley Park in Colorado Springs (Colorado high school regionals, USATF Region 10 Junior Olympics) is from USATF Colorado's course map for the 2026 regional, each kilometer in its own color on an aerial photo. The map was matched to the NAIP photo at 512 places to 1.1 m. It is 4,960 m as traced, stretched 0.8% to 5 km, and the map's 2, 3 and 4 km marks fall within 50 m; its first kilometer comes out about 120 m long. The high school regionals join the same trails in a different order. The land and trees are from USGS 3DEP lidar flown in 2018.
+
+Golden Gate Park in San Francisco (USATF National Club Championships 2015 and 2022) is from USATF Pacific's map of the 2015 women's 6 km, each part in its own color on an aerial photo. The map was matched to the NAIP photo at 263 places to 1.2 m. It is 6,063 m as traced, 1.0% over 6 km. Longer races go around again, where the real 10 km skips the start and the first lap of the Polo Field. The land and trees are from USGS 3DEP lidar flown in 2010, its heights brought to sea level from the 2018 scan.
+
+Harlow Platts in Boulder (USATF Masters 5 km championships 2022 and 2024) is from the organizers' own course map, a tilted aerial view with an arrow every few meters. It was pinned to the NAIP photo at 36 landmarks, and leaving out any one of them moves the line there by 5 m on average and 12 m at most. It is 4,799 m as traced, stretched 4.2% to 5 km, and the 1, 2 and 3 mile marks all come out 3 to 4% early, so the stretch is even. The real winners were masters runners, so the game's side of the row below is a strong high school race. The land and trees are from USGS 3DEP lidar flown in 2020.
+
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
@@ -502,6 +510,10 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Goddard Memorial State Park, 5 km (Ocean State Invitational, 2022 and 2018) | 14:54 / 16:02 |
 | Masterson Station Park, 8 km and 5 km (2017 Bluegrass Invitational) | 23:46 / 16:38 |
 | Pole Green Park, 8 km and 6 km (2024 USATF championships, under 20) | 23:58 / 20:50 |
+| Pierce College, 3 miles (2019 Los Angeles City Section championships) | 15:29 / 17:44 |
+| Monument Valley Park, 5 km (2026 Colorado Class 4A regionals) | 14:59 / 17:05 |
+| Golden Gate Park, 10 km and 6 km (2015 USATF Club Championships) | 29:05 / 19:21 |
+| Harlow Platts, 5 km (2024 USATF Masters championships) | 15:31 / 17:45 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |

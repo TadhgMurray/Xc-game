@@ -51,6 +51,7 @@ export const KNOWN = {
   cedarville: [[609, -985, 'a drive ends at the field']],
   calvin: [[102, -757, 'a lane ends in the trees']],
   hardwick: [[808, -203, 'a street end between houses']],
+  harlow: [[183, -285, 'the edge of a parking lot'], [147, -330, 'the edge of a parking lot'], [101, -388, 'the edge of a parking lot'], [68, -432, 'the edge of a parking lot']],
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
   polegreen: [[153, -450, 'the drive ends at the field']],
