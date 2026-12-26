@@ -61,9 +61,8 @@ test('one array serves every picture: nothing is made for it', () => {
 test('a race it has no way to draw stays the page\'s, and so does every race nobody asked it for', () => {
   const race = raceAt('shelby');
   assert.ok(drawable(race));
-  for (const k of ['steeple', 'cuts', 'onCourse', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  for (const k of ['steeple', 'cuts', 'onCourse', 'online', 'figures']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
   assert.ok(!drawable(Object.create(race, { course: { value: { ...race.course, track: true } } })), 'a track');
-  assert.ok(drawable(Object.create(race, { online: { value: true } })), 'online, it is as any other');
   assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);
 });
 

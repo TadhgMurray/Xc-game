@@ -23,7 +23,7 @@ const BACK = 40, AHEAD = 800;
 /** What can be drawn there so far: a race on foot, with nothing on the course that the race itself moves. Not on a track, whose
  * ground is drawn on the canvas, cut off at lines inside an art pixel: a worker's canvas cuts those hard, and they'd show.
  * @param {SceneRace} race */
-export const drawable = (race) => !race.course.track && !race.steeple && !race.cuts && !race.onCourse && !('figures' in race);
+export const drawable = (race) => !race.course.track && !race.steeple && !race.cuts && !race.onCourse && !race.online && !('figures' in race);
 
 /** The race as the drawing wants it, to be sent (postMessage copies it, and what two of its parts share they still share).
  * @param {SceneRace} race */

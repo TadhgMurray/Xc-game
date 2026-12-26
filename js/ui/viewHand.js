@@ -74,7 +74,7 @@ export class ViewHand {
     /** how long since the picture last sent, s */ this.owed = 0;
     /** something has moved since */ this.fresh = false;
     this.busy = false;
-    /** the race brought up to the moment, as a picture is about to be sent, and what is to be done once it is (raceScreen.js) @type {(() => (() => void) | void) | null} */ this.late = null;
+    /** the race brought up to the moment, as a picture is about to be sent (raceScreen.js) @type {(() => void) | null} */ this.late = null;
     /** its canvas is on the screen, over the page's own */ this.shown = false;
     /** @type {(() => void) | null} */ this.idle = null;
     const q = pictureOf(scene.race), room = roomFor(scene.race);
@@ -110,7 +110,7 @@ export class ViewHand {
     if (m.k === 'shrink') { small(this.w, m.url ?? ''); return; }
     this.A = m.A ?? null; this.busy = false; this.n++;
     if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
-    if (this.fresh && this.on) { const after = this.late?.(); try { this.send(); } finally { after?.(); } } else this.idle?.();
+    if (this.fresh && this.on) { this.late?.(); this.send(); } else this.idle?.();
   }
   /** @param {unknown} why */
   fail(why) { console.warn('view worker let go', why); this.dispose(); }
