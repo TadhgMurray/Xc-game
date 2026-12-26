@@ -353,10 +353,10 @@ const attract = {
   tick(scene, dt) {
     const race = this.race;
     if (!race || !scene.hasRace) return;
-    // Before the first paint, warm multiple steps per frame (up to 24 ms) so the live scene appears quickly.
+    // Before the first paint, warm multiple steps per frame (a call or two) so the live scene appears quickly.
     if (!this.shown) {
       let ok = false;
-      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 24;);
+      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 12;); // (a call is up to 16 ms and more: with 24 here, two of them)
       if (!ok) return;
     } else if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
