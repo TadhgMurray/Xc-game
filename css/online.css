@@ -108,6 +108,6 @@
 table.marks tr.gap td { text-align: center; padding: 0; line-height: 1; }
 table.marks .mk-run { color: var(--mute); }
 @media (max-width: 560px) { table.marks .mk-run { font-size: 12px; } .mark-ask input { width: 100%; } }
-#d-board table.marks { width: auto; min-width: min(100%, 440px); }
+#d-board { max-width: 520px; }
 #d-board h3 { margin-bottom: 8px; }
 @media (max-width: 560px) { .rec-pick > .seg { width: auto; } }
