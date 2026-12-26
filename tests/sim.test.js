@@ -304,8 +304,6 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
 await import('./slowRunner.test.js');
-await import('./varsity.test.js');
-await import('./early.test.js');
 await import('./lifeWords.test.js');
 await import('./varsity.test.js');
 await import('./early.test.js');
