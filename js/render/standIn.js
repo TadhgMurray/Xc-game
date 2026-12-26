@@ -81,8 +81,10 @@ export async function loadFonts({ faces, sheets }) {
   await Promise.all([...faces, ...more.flat()].map(async ({ family, src, d }) => {
     const face = new FontFace(family, src, Object.fromEntries(Object.entries(d).filter((e) => e[1])));
     own.add(face);
-    if (!d.unicodeRange || /U\+0+-/i.test(d.unicodeRange)) await face.load().catch(() => {}); // (the browser's own instead, as on the page)
+    if (hasLetters(d.unicodeRange)) await face.load().catch(() => {}); // (the browser's own instead, as on the page)
   }));
 }
+/** whether a font has the plain letters, by the range it says: files start at U+0, U+20 or anywhere below A @param {string} [range] */
+export const hasLetters = (range) => !range || range.split(',').some((r) => { const m = /U\+([\da-f]+)(?:-([\da-f]+))?/i.exec(r), a = parseInt(m?.[1] ?? '', 16), b = parseInt(m?.[2] ?? m?.[1] ?? '', 16); return a <= 65 && b >= 65; });
 /** the fonts a stylesheet has @param {string} css @param {string} from its address @returns {Face[]} */
 export const facesIn = (css, from) => [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => faceOf((k) => new RegExp(`(?:^|[;\\s])${k}\\s*:\\s*([^;]+)`).exec(m[1])?.[1].trim(), from));

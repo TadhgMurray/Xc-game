@@ -88,3 +88,12 @@ test('a picture drawn late elsewhere holds the race back as a late frame does, a
   let after = 0; for (let i = 0; i < 60; i++) after += paced(s, 1 / 60, Infinity);
   assert.ok(after > 1.08 && s.acc < 1e-9, `${after}`);
 });
+
+test('the fonts of plain letters are waited for, wherever the range of one begins', async () => {
+  const { facesIn, hasLetters } = await import('../js/render/standIn.js'), { readFileSync } = await import('node:fs');
+  assert.ok(hasLetters() && hasLetters('U+0000-00FF, U+0131') && hasLetters('U+20-7E, U+A0-FF')); assert.ok(!hasLetters('U+100-2BA, U+2BD-2C5'));
+  // (each font of the game's own has a file with them: one not waited for left the names over the runners in another)
+  const all = facesIn(readFileSync(new URL('../css/style.css', import.meta.url), 'utf8'), 'http://x/css/style.css'), key = (/** @type {any} */ f) => `${f.family} ${f.d.weight}`;
+  assert.ok(all.length > 5);
+  for (const k of new Set(all.map(key))) assert.ok(all.some((f) => key(f) === k && hasLetters(f.d.unicodeRange)), k);
+});
