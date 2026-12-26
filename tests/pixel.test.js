@@ -8,7 +8,7 @@ const P = await import('../js/render/pixel.js');
 const { treePlan, treeBand, trunkRects } = await import('../js/render/pixelArt.js');
 const { computePose, shoulderOf } = await import('../js/render/runner.js');
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
-const { hexToRgb } = await import('../js/util.js');
+const { hexToRgb, mix } = await import('../js/util.js');
 
 const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 
@@ -64,8 +64,8 @@ test('pixel style: ramps darken toward blue and lighten toward warm', () => {
 
 test('pixel style: every course gets a limited natural palette that covers its own colors', () => {
   for (const c of [...COURSES, ...(TRACKS || [])]) {
-    const pal = P.scenePalette(c.theme, c);
-    assert.ok(pal.length >= 40 && pal.length <= 450, `${c.id}: ${pal.length} colors`);
+    const pal = P.scenePalette(c.theme, c), gray = !!c.weather && c.weather !== 'clear'; // (a gray sky's shades besides)
+    assert.ok(pal.length >= 40 && pal.length <= (gray ? 600 : 450), `${c.id}: ${pal.length} colors`);
     for (const k of ['grass', 'rough', 'dirt']) {
       const want = hexToRgb(c.theme[k]);
       const best = Math.min(...pal.map((q) => P.dist2(q, want)));
@@ -190,4 +190,20 @@ test('pixel style: a near trunk is drawn the same each time, inside its outline,
   const lumH = (h) => lum(hexToRgb(h));
   assert.ok(lumH(col(Math.round(200 + half * 0.85))) > lumH(col(Math.round(200 - half * 0.85))), 'brighter on the sun side');
   assert.deepEqual(trunkRects(treePlan('palm', 1, true), 200, 400, 360, 1), []);
+});
+
+test('pixel style: no band of a gray sky goes to a shade of its own', () => {
+  for (const c of COURSES) {
+    if (c.indoor || c.track) continue;
+    const Q = new P.Quantizer(P.scenePalette(c.theme, c, true)), [s0, s1] = c.theme.sky;
+    for (const dark of [0.15, 0.3, 0.45, 0.6]) {
+      const a = mix(s0, '#3c4a5c', 0.12 + dark * 0.4), b = mix(mix(mix(s0, '#ffffff', 0.4), s1, 0.3), '#9aa0a6', dark * 0.35); // (as chaseBaked.js sky() has them)
+      const e = mix(mix(mix(s1, s0, 0.18), '#ffffff', 0.08), '#c8ccd0', dark * 0.3);
+      for (let k = 0; k <= 18; k++) {
+        const t = k / 18, rgb = hexToRgb(mix(t < 0.62 ? mix(a, b, t / 0.62) : mix(b, e, (t - 0.62) / 0.38), '#4a525c', dark * 0.45));
+        const got = Q.nearest(...rgb), d = P.dist2(rgb, [got >> 16, (got >> 8) & 255, got & 255]);
+        assert.ok(got >= 0 && d < 40, `${c.id}: band ${k} at ${dark} is ${d} off`);
+      }
+    }
+  }
 });

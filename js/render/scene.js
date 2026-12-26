@@ -122,7 +122,7 @@ export class Scene {
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
-    /** @type {number | null} */ this.sunE = null; /** @type {number | undefined} */ this.liftE = undefined;
+    /** @type {number | null} */ this.sunE = null;
     /** @type {number | null} */ this.standH = null;
     /** @type {ReturnType<typeof import('./landmarks.js').placeLandmarks> | null} */ this.lms = null;
     /** @type {WeakMap<SceneRunner, { v: number, seen: number }>} */ this.tagLo = new WeakMap();
@@ -223,7 +223,7 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.dropChase();
-    this.sunE = null; this.liftE = undefined;
+    this.sunE = null;
     this.resize(true);
   }
 
@@ -361,7 +361,10 @@ export class Scene {
   // people baked in one view are kept in all of them, as they share those people: pixelPeople.js)
   quantizer() {
     if (!this.pixel) return null;
-    const sh = this.opts.shared, newQ = () => new Quantizer(scenePalette(this.theme, this.course));
+    const sh = this.opts.shared, wx = this.race.weather;
+    // (gray today, or once it rains: a course's usual sky can be clear)
+    const gray = wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined;
+    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray));
     if (!sh) return newQ();
     if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
     return sh.quant.q;
