@@ -500,7 +500,7 @@ function seasonGoal(d) {
  */
 function hsGoal(d, rk) {
   const sr = stateRank(d);
-  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at the National championship.' };
+  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at Nike Cross Nationals.' };
   if (sr <= 2) return { key: 'state', place: 1, text: 'Win the State championship.' };
   if (sr <= 6) return { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
   if (sr <= 16) return { key: 'state', place: 99, text: 'Qualify for the State championship as a team.' };

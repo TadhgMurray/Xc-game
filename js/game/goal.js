@@ -56,7 +56,7 @@ function rivalGoal(c) {
 /** @param {Career} c @returns {PlaceGoal | null} */
 function placeGoal(c) {
   const was = racesOf(c, c.season - 1), meets = c.sched.flatMap((e) => (e.type === 'meet' && !e.meet.track ? [e.meet] : []));
-  const big = [...meets].reverse().find((m) => ['nationals', 'state', 'trials'].includes(m.key) && was.some((h) => h.key === m.key && c.tier === h.tier));
+  const big = [...meets].reverse().find((m) => ['nationals', 'brooks', 'state', 'trials'].includes(m.key) && was.some((h) => h.key === m.key && c.tier === h.tier));
   const m = big ?? meets.find((x) => x.key === 'conf') ?? meets.find((x) => x.key === 'trials') ?? meets.at(-1);
   if (!m || (!big && inJv(c, m))) return null; // (a place in the JV race isn't one to want all season)
   const p = was.find((h) => h.key === m.key && h.tier === c.tier)?.place ?? null;
@@ -74,7 +74,7 @@ export function goalsOf(c) {
   return c.goal;
 }
 /** You can change your mind until the first championship. @param {Career} c */
-export const canPick = (c) => !!goalsOf(c) && !c.history.some((h) => h.s === c.season && !h.track && ['conf', 'state', 'regional', 'nationals', 'trials'].includes(meetKey(h)));
+export const canPick = (c) => !!goalsOf(c) && !c.history.some((h) => h.s === c.season && !h.track && ['conf', 'state', 'regional', 'nationals', 'breg', 'brooks', 'trials'].includes(meetKey(h)));
 /** @param {Career} c @param {string} k */
 export function pickGoal(c, k) {
   const G = goalsOf(c);
