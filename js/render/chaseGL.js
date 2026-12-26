@@ -32,6 +32,7 @@ import { GroundHide, sideOf } from './groundHide.js';
 import { letGo } from './corners.js';
 import { job, wait, WAIT } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
+import { bytesOf } from './pixelStore.js';
 export { PixelImage };
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -762,8 +763,10 @@ export class GroundGL {
     if (w <= 0) return;
     if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, im.stride);
+    // (from the store's block it is in, seen once for all in it: a view made a sprite was two objects each, the page's and the browser's)
+    const all = bytesOf(p.buffer), off = p.byteOffset + at * 4;
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x + im.bx0, y + im.by0, w, im.by1 - im.by0, gl.RGBA, gl.UNSIGNED_BYTE,
-        new Uint8Array(p.buffer, p.byteOffset + at * 4, (p.length - at) * 4));
+        all ?? new Uint8Array(p.buffer, off, (p.length - at) * 4), all ? off : 0);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   }
@@ -1568,7 +1571,7 @@ export class GroundGL {
     const im = /** @type {HTMLImageElement | HTMLCanvasElement} */ (lidarOf(this.v.sc.course.id)?.photo);
     const c = document.createElement('canvas'); c.width = c.height = 24;
     const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true }));
-    x.drawImage(im, 0, 0, 24, 24);
+    x.drawImage(/** @type {{ small?: ImageBitmap }} */ (im).small ?? im, 0, 0, 24, 24); // (small: made by the page for a worker, standIn.js)
     yield;
     if (this._tint) return this._tint;
     const d = x.getImageData(0, 0, 24, 24).data, m = [0, 0, 0];
@@ -1630,7 +1633,7 @@ export class GroundGL {
       const oak = bare && H(i, 1) < 0.22;
       let col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
       const pc = !bare && ph ? ph(t.x, t.y, Math.max(1, t.L.r[1] * 0.35)) : null;
-      if (pc) {
+      if (pc && !(th.pines && !t.L.shrub)) { // (th.pines: all of its trees evergreen, their needles not the photograph's gray shade)
         // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more color
         const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], lift = clamp(0.28 / Math.max(0.05, lum), 0.9, 2);
         const own = /** @type {[number, number, number]} */ (pc.map((c) => clamp((lum + (c - lum) * 1.8) * lift, 0, 1)));

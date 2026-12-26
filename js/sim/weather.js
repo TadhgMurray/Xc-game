@@ -114,6 +114,9 @@ export const CLIMATE = {
   pontet: { rain: .2, snow: .01 },
   hyeres: { rain: .27, snow: 0 },
   kenyon: { rain: .28, snow: .05 },
+  flagstaff: { rain: .12, snow: .04 },
+  grahamcreek: { rain: .2 },
+  osage: { rain: .22, snow: .03 },
   getafe: { rain: .2, snow: .02 },
   almodovar: { rain: .28 },
   fanshawe: { rain: .3, snow: .12 },
@@ -171,6 +174,9 @@ export const CLIMATE = {
   cottonwood: { rain: 0.2 },
   blueriver: { rain: 0.3 },
   abbey: { rain: 0.18 },
+  choctaw: { rain: 0.18 },
+  spokane: { rain: 0.25, snow: 0.05 },
+  amend: { rain: 0.1, snow: 0.12 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -264,6 +270,9 @@ export const SEASON = {
   pontet: [9.5, 3.1],
   hyeres: [7.7, 12.4],
   kenyon: [12.4, 11.1],
+  flagstaff: [10, 10.97],
+  grahamcreek: [6, 10.95],
+  osage: [11, 10.95],
   getafe: [10, 1.8],
   almodovar: [9.5, 1.8],
   fanshawe: [13, 12],
@@ -321,6 +330,9 @@ export const SEASON = {
   cottonwood: [10.6, 11.4],
   blueriver: [12.8, 10.8],
   abbey: [6, 11.65],
+  choctaw: [9.8, 11.2],
+  spokane: [11.6, 11.2],
+  amend: [12.9, 11.3],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

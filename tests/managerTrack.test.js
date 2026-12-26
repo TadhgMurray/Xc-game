@@ -348,3 +348,42 @@ test('manager: a track meet simulated from the week page, a slice at a time behi
     assert.equal(M.nextWeek(a), M.nextWeek(b)); assert.deepEqual(b, a);
   }
 });
+
+test('manager: a meet where only the relay ran has the relay as its best result', async () => {
+  const { bestResult } = await import('../js/ui/managerTrack.js');
+  assert.equal(bestResult({ top: null, relay: { key: '4x800', place: 1 } }), '4×800 (1st)');
+  assert.equal(bestResult({ top: { name: 'Ann Lee', place: 6, ev: 800 }, relay: { key: '4x800', place: 3 } }), '4×800 (3rd)');
+  assert.equal(bestResult({ top: { name: 'Ann Lee', place: 3, ev: 800 }, relay: { key: '4x800', place: 3 } }), 'Ann Lee, 800 m (3rd)');
+  assert.equal(bestResult({ top: null }), '—');
+  const d = dyn({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[1] }, 5);
+  runPart(d); TM.startPart(d, 'outdoor'); runPart(d);
+  const conf = d.history.find((h) => h.key === 'tconf');
+  assert.ok(conf.relay?.key === '4x800' && conf.relay.place >= 1, `the league meet's 4×800: ${JSON.stringify(conf.relay)}`);
+});
+
+test('manager: the season review says where the team came at the meet its goal was about', async () => {
+  const { goalPlace } = await import('../js/ui/managerTrack.js');
+  const goal = { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
+  assert.equal(goalPlace({ goal, rows: [{ key: 'conf', teamPlace: 1 }, { key: 'state', teamPlace: 5 }] }), 'The team came 5th.');
+  assert.equal(goalPlace({ goal, rows: [{ key: 'state', teamPlace: null }] }), "The team didn't get there.");
+  assert.equal(goalPlace({ goal: { ...goal, key: 'conf' }, rows: [] }), "The team didn't score there.");
+});
+
+test('manager: a recruit who committed in the season is on the team, not up for late signing as well', () => {
+  const d = dyn({ tier: 'college', sex: 'M', team: COLLEGES.find((x) => x[0] === 'Michigan') }, 4);
+  runPart(d);
+  d.roster.splice(0, 3); // room for them
+  const two = d.prospects.filter(M.live).slice(0, 2);
+  for (const p of two) p.committed = true;
+  M.beginOffseason(d);
+  for (const p of two) {
+    assert.ok(d.roster.some((a) => a.id === p.id), 'joined');
+    assert.ok(!d.prospects.some((x) => x.id === p.id), 'and off the list');
+  }
+});
+
+test('manager: a college rival from the region is not called a state rival', () => {
+  assert.equal(TM.rivalKind({ tier: 'college' }, 'region'), 'Regional rival');
+  assert.equal(TM.rivalKind({ tier: 'hs' }, 'region'), 'State rival');
+  assert.equal(TM.rivalKind({ tier: 'hs' }, 'league'), 'League rival');
+});
