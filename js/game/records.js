@@ -620,6 +620,11 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   out.meetRecord = true;
 }
 
+/** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
+function lifeBest(o, pk) {
+  const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
+  return Object.entries(o.rows).filter(([k]) => any(k) === any(pk)).map(([, r]) => r).sort((a, b) => a.t - b.t)[0];
+}
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
  * career, the best rating (a career's season and career bests are in its save).
@@ -634,14 +639,16 @@ function personalBest(x, P) {
     sex, rows: {} }));
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
-  const pp = o.rows[pk];
+  const pp = o.rows[pk], best = ctx.m === 'career' ? lifeBest(o, pk) : pp;
   const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
+  }
+  if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = pp ? `by ${(pp.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${(best.t - P.time).toFixed(1)} s` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
-  } else out.lines.push({ k: '', t: `PR still ${fm(pp.t)}.` });
+  } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);
 }
