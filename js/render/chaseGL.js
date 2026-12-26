@@ -953,6 +953,32 @@ export class GroundGL {
     this.laid(/** @type {WebGLTexture} */ (this.atlasTex), o);
     this.box(x0, y0, x1, y1, null); this.soil(x0, y0, x1, y1);
   }
+  /**
+   * A shape of one color, its corners in P (canvas pixels, x, y, n numbers of them), as push of its triangles: Q has them two at a time, each
+   * two's four corners by their place in P. @param {ArrayLike<number>} P @param {number} n @param {ArrayLike<number>} Q @param {string} css @param {number} alpha @param {number} d
+   */
+  // eslint-disable-next-line max-params -- called for each runner's shadow, every frame
+  shade(P, n, Q, css, alpha, d) {
+    const c = colorOf(css);
+    if (!c || !(alpha * c[3] > 0.003)) return;
+    let x0 = P[0], y0 = P[1], x1 = x0, y1 = y0;
+    for (let i = 2; i < n; i += 2) {
+      const x = P[i], y = P[i + 1];
+      if (x < x0) x0 = x; else if (x > x1) x1 = x;
+      if (y < y0) y0 = y; else if (y > y1) y1 = y;
+    }
+    if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height) return;
+    const z1 = 1 / Math.max(d, NEAR), col = pack(c), al = alpha * c[3], m = Q.length;
+    this.svRoom(m * SPR);
+    const V = this.sv, C = this.sc;
+    let o = this.sn;
+    for (let i = 0; i < m; i++) {
+      const e = Q[i] * 2;
+      V[o] = P[e]; V[o + 1] = P[e + 1]; V[o + 2] = z1; V[o + 3] = al; C[o + 4] = col; C[o + 5] = 0; o += SPR;
+    }
+    this.laid(/** @type {WebGLTexture} */ (this.atlasTex), o);
+    this.box(x0, y0, x1, y1, null); this.soil(x0, y0, x1, y1);
+  }
   /** corners written up to o, of a picture in tex: drawn with those before if they are in it too @param {WebGLTexture} tex @param {number} o */
   laid(tex, o) {
     const R = /** @type {any[]} */ (this.runs), first = this.sn / (SPR * 4), n = o / (SPR * 4) - first, last = R[R.length - 1];
