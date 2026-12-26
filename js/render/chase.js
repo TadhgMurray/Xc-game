@@ -268,7 +268,7 @@ export class ChaseView {
   }
 
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
-  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2); }
+  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2, !!this.sc.course.route); }
   /**
    * All the ground the race goes over: the lap, a point a meter, then the link from each lap to the next, if there is one.
    * of(i): point i's lap meter.
