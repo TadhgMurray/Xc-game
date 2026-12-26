@@ -9,6 +9,9 @@ import { onPage, ask, bandPage, or } from './pageKit.js';
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('../game/slots.js').Slot} Slot */
 
+/** said before a save with results is deleted */
+export const KEPT = 'Every result stays under Past careers on the menu.';
+
 /**
  * What a picker is for.
  * @typedef {object} PickerOpts
@@ -18,6 +21,7 @@ import { onPage, ask, bandPage, or } from './pageKit.js';
  * @property {string} newLabel the new-save button
  * @property {string} screen the page's key
  * @property {() => void} open play the save now in the mode's key
+ * @property {(save: any) => (() => unknown) | null} past what keeps a save's results once it's deleted (game/pastCareers.js), or null if it has none
  * @property {(back?: () => void) => void} create the new-save form, with a way back here (none: back to the menu)
  */
 
@@ -56,6 +60,10 @@ const card = (s, last, who) => {
     </div></article>`;
 };
 
+/** @param {PickerOpts} o @param {string} id */
+function resultsOf(o, id) {
+  try { const s = o.slots.peek(id); return s ? o.past(s) : null; } catch (e) { console.warn('results of a deleted save', e); return null; } // (a damaged one)
+}
 /**
  * The picker. With no saves there's nothing to pick: straight to the new-save form.
  * @param {App} app @param {PickerOpts} o
@@ -83,8 +91,9 @@ export function slotPicker(app, o) {
     if (d.del) {
       const s = list.find((x) => x.id === d.del);
       if (!s) return;
-      return ask(app, `<h3>Delete this ${esc(o.noun)}?</h3><p><b>${esc(s.name)}</b>${s.more ? `, ${esc(s.more)}` : ''}. This deletes the save for good. Your other saves stay as they are.</p>`,
-        ['Delete', 'Keep it'], () => { o.slots.remove(s.id); app.toast(`Deleted ${s.name}.`); gone(); });
+      const keep = resultsOf(o, s.id);
+      return ask(app, `<h3>Delete this ${esc(o.noun)}?</h3><p><b>${esc(s.name)}</b>${s.more ? `, ${esc(s.more)}` : ''}. This deletes the save for good.${keep ? ` ${KEPT}` : ''} Your other saves stay as they are.</p>`,
+        ['Delete', 'Keep it'], () => { o.slots.remove(s.id); keep?.(); app.toast(`Deleted ${s.name}.`); gone(); });
     }
     if (d.cont) {
       if (!o.slots.activate(d.cont)) { app.toast('Couldn\'t open that save. If the game is open in another tab, close it and try again.', 6000); return again(); }
@@ -92,7 +101,7 @@ export function slotPicker(app, o) {
         console.error(e);
         const id = d.cont;
         ask(app, `<h3>This ${esc(o.noun)} won't open</h3><p>Something in the save is damaged. Delete it, or leave it for now.</p>`,
-          ['Delete it', 'Not now'], () => { o.slots.remove(id); gone(); }, again);
+          ['Delete it', 'Not now'], () => { const keep = resultsOf(o, id); o.slots.remove(id); keep?.(); gone(); }, again);
       }
     }
   } });

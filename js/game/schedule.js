@@ -502,3 +502,6 @@ export function shortMeet(name, max = 99) {
   const by = SHORT.find(([re]) => re.test(name)), t = by ? by[1] || name.replace(by[0], '') : name;
   return t.length > max ? 'the next race' : t;
 }
+
+/** The meet a result is from: its JV race is that meet too (varsity.js). @param {{ key: string }} h */
+export const meetKey = (h) => h.key.replace(/-jv$/, '');

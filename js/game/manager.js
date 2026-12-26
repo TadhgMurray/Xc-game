@@ -350,7 +350,7 @@ export function bestRating(d, a) {
  * LEGACY_IDS), and the league is rebuilt around it. Never throws.
  * @param {unknown} raw @returns {Dynasty | null}
  */
-function migrateDynasty(raw) {
+export function migrateDynasty(raw) {
   if (!isObj(raw) || !raw.team || !Array.isArray(raw.roster)) return null;
   const d = /** @type {Dynasty} */ (raw);
   if (!Array.isArray(d.log)) d.log = []; // (lists a damaged save could lack, read on every page)
@@ -592,7 +592,7 @@ export function advanceWeek(d) {
     weeks[g] ??= wk;
     if (r.injured) {
       rep.injuries.push(a);
-      note(d, `${fullName(a)} is injured (${sore ?? rng.pick(SORE_SITES)}), out ${r.injured} wk.`, 'bad');
+      note(d, `${fullName(a)} is hurt (${sore ?? rng.pick(SORE_SITES)}), out ${r.injured} ${r.injured === 1 ? 'week' : 'weeks'}.`, 'bad');
     }
     if (was && !a.injury) rep.returns.push(a);
     if (ovr(a.a) > before) rep.risers.push(a);
