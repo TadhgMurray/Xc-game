@@ -275,7 +275,7 @@ export class Scene {
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
   artCanvas(dpr) {
-    const A = (this.artPx = artScale(this.opts.artW?.() ?? this.W, dpr)),
+    const A = (this.artPx = this.opts.artW ? artScale(this.opts.artW(), dpr) : artScale(this.W, dpr, this.H)),
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
