@@ -23,10 +23,16 @@ export function onGrass(v, things, built) {
     for (const a of [-8, 0, 8]) for (const b of [-8, 0, 8]) for (const t of v.aTrees?.get(v.aKey(x + a, y + b)) ?? []) if (Math.hypot(t.x - x, t.y - y) < 2.5) return true;
     return false;
   };
+  // (roughly level: a tent put at the foot of a bank was under the land)
+  const level = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w) => {
+    if (!v.gnd) return true;
+    const z = [0, -w, w].flatMap((a) => [0, -w, w].map((b) => v.landZ(x + a, y + b)));
+    return Math.max(...z) - Math.min(...z) < 1.5;
+  };
   const free = (/** @type {Thing} */ t, /** @type {number} */ x, /** @type {number} */ y) => {
     const w = wide(t);
     return clear(x, y, w + 1) && !standsOn(v, x, y, w) && !v.wetAt(x, y, w + 1) && !NOT.has(aerial?.kind(x, y) ?? 'dry') && !down.some((o) => Math.hypot(o.x - x, o.y - y) < (wide(o) + w) * 0.7)
-      && !tree(x, y) && !built(x, y, w) && !v.builtAt?.(x, y);
+      && !tree(x, y) && !built(x, y, w) && !v.builtAt?.(x, y) && level(x, y, w);
   };
   return things.map((t, i) => {
     if (!off[i]) return t;

@@ -15,6 +15,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
+import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
@@ -357,6 +358,7 @@ export function quickRace(app, preset = {}) {
     if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
+  onPad('#q-go', () => { readNames(st, page); st.name = typed() || st.name; render(); });
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
   onPage({ click: (b) => {
     const { nav, course, track, v, fold } = b.dataset, grp = b.closest('[data-k]');
