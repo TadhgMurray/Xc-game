@@ -346,6 +346,8 @@ const REAL_ROWS = [
   ['blueriver', 'hsG', 5000, 1035.1, 'Libby Dowty (Indian Creek)', 'Winning time, 2025 IHSAA Shelbyville Regional'],
   ['blueriver', 'colM', 8000, 1467.4, 'Alex Phillip (John Carroll)', 'Winning time, 2021 NCAA Division III Great Lakes Regional'],
   ['blueriver', 'colW', 6000, 1276.2, 'Evie Bultemeyer (Trine)', 'Winning time, 2021 NCAA Division III Great Lakes Regional'],
+  ['abbey', 'colM', 10000, 1798.3, 'Isaac Harding (Grand Valley State)', 'Winning time, 2021 NCAA Division II Championships'],
+  ['abbey', 'colW', 6000, 1222, 'Hannah Becker (Grand Valley State)', 'Winning time, 2021 NCAA Division II Championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

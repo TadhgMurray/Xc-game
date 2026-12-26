@@ -165,6 +165,7 @@ export const CLIMATE = {
   timpanogos: { rain: 0.22, snow: 0.05 },
   cottonwood: { rain: 0.2 },
   blueriver: { rain: 0.3 },
+  abbey: { rain: 0.18 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -310,6 +311,7 @@ export const SEASON = {
   timpanogos: [12.9, 11.4],
   cottonwood: [10.6, 11.4],
   blueriver: [12.8, 10.8],
+  abbey: [6, 11.65],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
