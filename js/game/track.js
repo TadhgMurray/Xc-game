@@ -778,7 +778,7 @@ export function finishTrackMeet(c, meet) {
   /** @type {{ lines: string[] }} */
   const out = { lines: [] };
   if (!cur.events.length) {
-    const ev0 = meet.offer ? I.offered(meet, seasonEvents(c, t)[0]) : seasonEvents(c, t)[0]; // as this meet holds it
+    const mine = seasonEvents(c, t), ev0 = runsAt(meet, mine, c.sex).run[0] ?? mine[0]; // as this meet holds it (Zurich has no 10,000)
     c.history.push({ ...rowBase(c, meet), dist: ev0, event: ev0, place: null, why: cur.why ?? 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why ?? 'injured'] ?? 'Injured.');
   }
