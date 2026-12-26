@@ -10,13 +10,14 @@ import * as K from '../game/career.js';
 import * as TC from '../game/teamCareer.js';
 import * as P from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
-import { backend, whoAmI } from '../net/account.js';
+import { backend, numberOf, whoAmI } from '../net/account.js';
 import * as TS from '../net/teamStore.js';
 import { hub, setTeamRoute } from './career.js';
 import * as TR from './training.js';
 import { profilePage } from './profile.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
 import { ask, panel, tableHtml, segButtons, plural, BIG } from './pageKit.js';
+import { noTag } from './playerNo.js';
 import {
   LEVEL, nameCache, net, setView, isView, stopPoll, screens, stateOf, evName, keepRace, cleanRows, sync, namesFor, sig,
   watchRoom, leaveRoom, online, page, panelsHtml, tc,
@@ -220,7 +221,7 @@ async function joinPage(app, code) {
   const clk = tc.clock(def, rows, Date.now(), TC.allSheets(rows)), pos = tc.stepPos(def, clk.g), r = runnerState();
   const render = () => {
     const pg = page(app, def.name, `<div class="mpc-new">
-      <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}.` : ''}</p>
+      <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
       ${others.length ? `<ul class="pf-list">${others.map(([, x]) => `<li><span>${esc(x.ath?.first)} ${esc(x.ath?.last)}<small>${esc(x.ath?.cls ?? '')}</small></span><span class="r">${x.ath?.sex === 'F' ? 'Girls' : 'Boys'}</span></li>`).join('')}</ul>` : ''}
       <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}</p>
       <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(r)}</div>
@@ -367,7 +368,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   const table = /** @type {Standing[]} */ (TC.standings(def, st.sheets, st.rows, pos.season));
   const divs = [...new Set(members.map(([, r]) => /** @type {string} */ (TC.divOf(pos.tier, r.ath?.sex ?? 'M'))))].sort();
   const link = inviteLink(T), myDiv = /** @type {string} */ (TC.divOf(c.tier, c.sex)), on = new Set(online().map((p) => p.uid));
-  const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');
+  const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}${noTag(numberOf(u))}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');
   const s = tc.teamSchedule(def, pos.season, c.sex, pos.part), nx = s.slice(pos.wi + 1).find((e) => e.type === 'meet');
   const nextTxt = nx ? `Next: ${esc(nx.meet.name)}, week ${nx.week}.` : 'The last week of the season.';
   const wkCard = `<div class="week-card tc-week"><h3>${meet ? esc(meet.name) : 'Training week'}</h3>
@@ -390,7 +391,7 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   void watchRoom(T, { g: TC.careerStep(c), div: myDiv, host: null });
   if (net.room) net.room.onChange = () => { if (isView('team', T) && $opt(`#scr-page.on .tc[data-code="${T.code}"]`)) markOnline(); };
   keepFresh(app, T);
-  void namesFor(members.map(([u]) => u)).then(() => { for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tc [data-uname]'))) { const n = nameCache[el.dataset.uname ?? '']; if (n && !el.textContent) el.textContent = n; } });
+  void namesFor(members.map(([u]) => u)).then(() => { for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tc [data-uname]'))) { const n = nameCache[el.dataset.uname ?? '']; if (n && !el.textContent) el.innerHTML = esc(n) + noTag(numberOf(el.dataset.uname ?? '')); } });
 }
 
 /** @param {App} app @param {Team} T @param {boolean} toSet */

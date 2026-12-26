@@ -129,6 +129,7 @@ await import('./indoorEvents.test.js');
 await import('./courses.test.js');
 await import('./laps.test.js');
 await import('./routes.test.js');
+await import('./stretch.test.js');
 await import('./routeFiles.test.js');
 await import('./weather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
@@ -147,6 +148,7 @@ await import('./calibration.test.js');
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
+await import('./farStill.test.js');
 await import('./mtsacMeter.test.js');
 await import('./laneTrack.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
@@ -284,6 +286,8 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// the injury risk on a coach's page, against how many are hurt
+await import('./coachRisk.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)

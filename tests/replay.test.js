@@ -76,3 +76,12 @@ test('replay: the last 200 m, unless clearly more was settled in another', () =>
   const none = /** @type {any} */ (tape([null, null, null, null, null, null]));
   assert.equal(decidedText(none, decided(none)), 'The last 200 m, to 1st.');
 });
+
+test('replay: the race it plays has the day\'s weather, for the sky to be painted from', () => {
+  const race = makeRace(3), T = new Tape(race, mine); race.weather ??= null;
+  while (!race.done) { race.step(0.1); T.note(); }
+  const W = decided(T), R = new Replay(T, W);
+  assert.ok(race.weather, 'a race day has weather');
+  assert.equal(R.race.weather.fc, race.weather.fc); assert.equal(R.race.weather.events, race.weather.events);
+  R.to(R.t0); assert.ok(R.race.weather.state().wind);
+});

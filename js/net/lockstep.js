@@ -64,18 +64,32 @@ export function lockStep(race, held, rid, chs) {
   }
 }
 
+/** @typedef {ReturnType<typeof packCtrl>} Packed */
+/** @typedef {{ idx: number, wait: number, now: Packed | null, last: string, due: { at: number, c: Packed }[] }} Own */
+/** @param {number} idx @returns {Own} */
+export const ownCtrls = (idx) => ({ idx, wait: 0, now: null, last: '', due: [] });
+/** The host's own controls, once they have waited (own.wait ticks) @param {Own} own @param {number} tick @param {Packed} cur */
+function inTurn(own, tick, cur) {
+  if (!own.now) { own.now = cur; own.last = cur.key; }
+  if (cur.key !== own.last) { own.last = cur.key; own.due.push({ at: tick + own.wait, c: cur }); }
+  // (a race slowed down meanwhile: they wait no longer than they would now)
+  while (own.due.length && (own.due[0].at <= tick || own.due[0].at > tick + own.wait)) own.now = /** @type {{ c: Packed }} */ (own.due.shift()).c;
+  return own.now;
+}
+
 /**
  * The host's tick (out.tick, already moved on): what each person has set since the last one,
  * as changes (into out.changes; out.lastCtrl keeps each runner's last), then the step.
  * @param {LockRace} race @param {Held[]} held @param {number} rid
- * @param {{ tick: number, lastCtrl: Map<number, string>, changes: LockChange[] }} out
+ * @param {{ tick: number, lastCtrl: Map<number, string>, changes: LockChange[], own?: Own | null }} out own: the host's own
+ *   runner, whose controls wait a few ticks as a guest's do
  */
 export function hostLockStep(race, held, rid, out) {
   const { tick, lastCtrl: last, changes } = out;
   /** @type {LockChange[]} */
   const now = [];
   for (const h of held) {
-    const cur = packCtrl(h.want);
+    const cur = out.own?.idx === h.r.idx ? inTurn(out.own, tick, packCtrl(h.want)) : packCtrl(h.want);
     if (last.get(h.r.idx) === cur.key) continue;
     last.set(h.r.idx, cur.key);
     now.push({ tick, idx: h.r.idx, effort: cur.effort, sw: cur.sw, steer: cur.steer });

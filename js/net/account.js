@@ -27,7 +27,7 @@ import { relayUrl, claudeUse, wait } from './config.js';
  */
 /** @typedef {{ kind: 'claude', user: ClaudeUser, db: Db, uid: string } | { kind: 'relay', base: string }
  *   | { kind: null }} Backend */
-/** @typedef {{ kind: 'claude' | 'relay', uid: string, user: string }} Me */
+/** @typedef {{ kind: 'claude' | 'relay', uid: string, user: string, no?: number }} Me no: their number (server/numbers.mjs) */
 /** @typedef {{ code: string, name: string, members: string[], entries: Doc, results: Doc }} League */
 
 const KEY = 'harrier.account';
@@ -134,19 +134,25 @@ export async function whoAmI() {
   const b = await backend();
   switch (b.kind) {
     case 'claude': return { kind: 'claude', uid: b.uid, user: (await names([b.uid], b))[b.uid] ?? '' };
-    case 'relay': { const a = saved(); return a?.base === b.base ? { kind: 'relay', uid: a.uid, user: a.user } : null; }
+    case 'relay': { const a = saved(); return a?.base === b.base ? { kind: 'relay', uid: a.uid, user: a.user, no: await ownNumber(b, a.uid) } : null; }
     case null: return null;
   }
 }
-/** @param {string} user @param {string} pass */
-export const signUp = (user, pass) => auth('signup', user, pass);
+/** account numbers seen so far @type {Map<string, number>} */
+const numbers = new Map();
+/** An account's number, once its name has been asked for; 0: none known. @param {string} uid */
+export const numberOf = (uid) => numbers.get(uid) ?? 0;
+/** @param {{ kind: 'relay', base: string }} b @param {string} uid */
+async function ownNumber(b, uid) { if (!numbers.has(uid)) await names([uid], b); return numberOf(uid); }
+/** @param {string} user @param {string} pass @param {string} [key] the one your records are under: their number stays yours */
+export const signUp = (user, pass, key) => auth('signup', user, pass, key);
 /** @param {string} user @param {string} pass */
 export const signIn = (user, pass) => auth('signin', user, pass);
-/** @param {string} kind @param {string} user @param {string} pass @returns {Promise<Me>} */
-async function auth(kind, user, pass) {
+/** @param {string} kind @param {string} user @param {string} pass @param {string} [key] @returns {Promise<Me>} */
+async function auth(kind, user, pass, key) {
   const b = await backend();
   if (b.kind !== 'relay') throw noServer();
-  const j = await api(b, 'POST', kind, { user, pass });
+  const j = await api(b, 'POST', kind, { user, pass, ...(key ? { key } : {}) });
   if (typeof j.token !== 'string' || typeof j.uid !== 'string') throw new Error("Signing in didn't work. Try again in a minute.");
   const name = typeof j.user === 'string' && j.user ? j.user : user;
   store.set(KEY, { base: b.base, token: j.token, uid: j.uid, user: name.slice(0, 20) });
@@ -191,7 +197,9 @@ export async function names(ids, b = null) {
         if (typeof id === 'string' && id) out[id] = String(n).slice(0, 40);
       });
     } else if (b.kind === 'relay') {
-      Object.assign(out, (await api(b, 'GET', 'names?ids=' + ids.map(encodeURIComponent).join(','))).names ?? {});
+      const r = await api(b, 'GET', 'names?ids=' + ids.map(encodeURIComponent).join(','));
+      Object.assign(out, r.names ?? {});
+      for (const [id, n] of Object.entries(r.nos ?? {})) if (Number(n) > 0) numbers.set(id, Number(n));
     }
   } catch { /* no names */ }
   return out;

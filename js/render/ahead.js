@@ -5,6 +5,7 @@
 
 import { WAIT, ahead, dropEarly, workerOn } from './buildPool.js';
 import { dropPlanted } from './planted.js';
+import { dropBaked } from './bakeCache.js';
 import { startOf } from '../sim/startWidth.js';
 
 /** @typedef {import('./chase.js').Course} Course */
@@ -23,17 +24,19 @@ const spare = (f) => {
 export function aheadOf(course, D, n) {
   const key = `${course.id}|${D}|${startOf(n)}`;
   if (key === now || !workerOn()) return;
-  stopAhead(); dropEarly(); dropPlanted();
+  stopAhead(); dropEarly(); dropPlanted(); dropBaked(course.id);
   now = key;
   const id = ++gen, live = () => gen === id;
-  Promise.all([import('./aheadSteps.js'), import('./lidar.js')]).then(([{ aheadSteps }, { lidarPending }]) => {
+  Promise.all([import('./aheadSteps.js'), import('./picturesAhead.js'), import('./lidar.js')]).then(([{ aheadSteps }, { picturesAhead }, { lidarPending }]) => {
+    // (its ground and all that stands on it, the longest to make, then its pictures)
+    const all = function* () { yield* aheadSteps(course, D, n); yield* picturesAhead(course); };
     /** @type {Generator<unknown, void> | null} */ let g = null;
     const next = (/** @type {number} */ ms) => {
       if (!live()) return;
       if (lidarPending(course.id)) { setTimeout(() => spare(next), 60); return; }
       const t0 = performance.now();
       while (performance.now() - t0 < ms) {
-        const r = ahead(() => (g ??= aheadSteps(course, D, n)).next());
+        const r = ahead(() => (g ??= all()).next());
         if (r.done) return;
         if (r.value === WAIT) { setTimeout(() => spare(next), 30); return; }
       }
