@@ -125,7 +125,8 @@ export class FarView {
     this.hand = hand; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
     this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
   }
-  canRest() { return this.warm && !this.gone; }
+  /** (not a track's: it is ready in no time, and is made afresh on the page too) */
+  canRest() { return this.warm && !this.gone && !this.race.course.track; }
   /** the race is over: kept for the next (Scene.rest) */
   rest() { this.hand = null; this.w.postMessage({ k: 'rest' }); }
   /** @param {{ k: string, n?: number, A?: Float64Array<ArrayBuffer>, err?: string, url?: string, shape?: string | null }} m */
