@@ -26,7 +26,8 @@ function fakeDb() {
 let uid = 'u_alice';
 const db = fakeDb();
 const user = { id: async () => uid, profiles: async (ids) => Object.fromEntries([].concat(ids).map((id) => [id, { id, name: id === 'u_alice' ? 'Alice' : '' }])) };
-globalThis.window = { claude: { use: async (n) => (n === 'db' ? db : n === 'user' ? user : null) } };
+// (it takes listeners as a real one does: files imported later in the full run add theirs, and an error there ended the run)
+globalThis.window = { addEventListener() {}, claude: { use: async (n) => (n === 'db' ? db : n === 'user' ? user : null) } };
 
 const A = await import('../js/net/account.js');
 
