@@ -1083,7 +1083,7 @@ export const XC_COURSES = [
     blurb: 'Prairie, then hairpins through the creek woods. It\'s a hard course.',
     meets: 'NCAA Division I championships 2020 (run in March 2021) and 2022 · Big 12 championships 2026 · NCAA Midwest regional · Cowboy Jamboree',
     // the men's 10K of the 2022 NCAA championships. Which path is run when, the start and the finish are from Oklahoma State's own
-    // course map; the line follows the mown running paths, which the 2025 NAIP photo shows all the way round, up to 2.5 m inside their
+    // course map; the line follows the mown running paths, which the 2025 NAIP photo shows all the way around, up to 2.5 m inside their
     // middle on the bends. As traced it is 10,197 m, shortened 1.9% to 10 km; kept to the shortest way inside the paths it is 10,087.
     // The map's own kilometer signs, 1K to 9K, stand within 44 m of the same distance along that line, 20 m on average. The first part
     // joins the finish back to the start and is only run in races longer than 10 km
