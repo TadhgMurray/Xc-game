@@ -32,9 +32,10 @@ async function server(dir) {
     return { status: r.status, body: await r.json() };
   };
   const board = async (b, me = '') => (await call('GET', `marks?b=${encodeURIComponent(b)}&me=${me}`)).body;
+  // (as long as the server gives a check, 90 s: the race of the day can take over 15 on a busy machine)
   const sent = async (b, x) => {
     const r = await call('POST', 'marks', { b, ...x });
-    for (let i = 0; r.body.s === 'wait' && i < 300; i++) { r.body.s = (await call('GET', `marks/run?me=${r.body.id}&b=${encodeURIComponent(b)}`)).body.s; await new Promise((f) => setTimeout(f, 50)); }
+    for (let i = 0; r.body.s === 'wait' && i < 1800; i++) { r.body.s = (await call('GET', `marks/run?me=${r.body.id}&b=${encodeURIComponent(b)}`)).body.s; await new Promise((f) => setTimeout(f, 50)); }
     return r;
   };
   return { R, call, board, sent };
