@@ -18,7 +18,8 @@ import * as A from './asks.js';
  *   what: string, sharp?: number, slot?: 'long', key?: boolean, track?: boolean }} SessionDef
  * @typedef {{ day: string, s: SessionKey, mi: number }} Day
  * @typedef {{ days: Day[], k: number, parts: import('./training.js').WeekPart[], sharp: number, vol: number,
- *   doubles: boolean, focus: string, miles: number, raceWeek: boolean, through: boolean, plan: Plan }} Week
+ *   doubles: boolean, focus: string, miles: number, raceWeek: boolean, through: boolean, plan: Plan, asked?: Week }} Week
+ * `asked`: the week as the coach asked about it, before your answer changed it
  * @typedef {{ n: number, d: number, rest: number, at?: number, thr?: boolean }} RepSpec
  * @typedef {{ key: string, label: string, reps: number[], tone: string, feel: string, avg: number,
  *   target?: number | null, d?: number, n?: number, rest?: number, at?: number, thr?: boolean, used?: number,
@@ -437,7 +438,7 @@ export const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1
 /** @param {SessionKey} s */
 const sessName = (s) => lc(SESSIONS[s].label);
 /** with its article, if it takes one: "a tempo run", "hill repeats" @param {SessionKey} s */
-const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : 'a '}${sessName(s)}`;
+const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : /^[aeiou]/i.test(SESSIONS[s].label) ? 'an ' : 'a '}${sessName(s)}`;
 /** @param {Ath} a */
 function heaviestSite(a) {
   /** @type {Partial<Record<string, number>>} */ const load = a.body?.load ?? {};
@@ -677,7 +678,7 @@ export function decidedWeek(c, wk) {
 /** @param {Week} wk @param {Slot} slot @param {SessionKey} s */
 function rebuild(wk, slot, s) {
   const plan = { ...wk.plan, swaps: { ...wk.plan.swaps, [slot]: s } };
-  return { ...buildWeek(plan, { raceWeek: wk.raceWeek, through: wk.through }), plan };
+  return { ...buildWeek(plan, { raceWeek: wk.raceWeek, through: wk.through }), plan, asked: wk };
 }
 
 // --- warm-up & career week --------------------------------------------------------------
