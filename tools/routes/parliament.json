@@ -3,7 +3,7 @@
  "lap": 5000,
  "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
  "pieces": {
-  "The Short Way Round": {
+  "The Short Way": {
    "terrain": "grass",
    "width": 9,
    "length": 131,
@@ -72,7 +72,7 @@
     [302, 79.3]
    ]
   },
-  "The Short Way Round 2": {
+  "The Short Way 2": {
    "terrain": "grass",
    "width": 9,
    "length": 80,
@@ -144,11 +144,11 @@
    "official": 6000.0,
    "run": [
     ["lap", 4, 1237],
-    ["The Short Way Round"],
+    ["The Short Way"],
     ["lap", 4101, 4615],
     ["To the Next Lap"],
     ["lap", 451, 3384],
-    ["The Short Way Round 2"],
+    ["The Short Way 2"],
     ["lap", 4102, 5000]
    ],
    "length": 6091,
