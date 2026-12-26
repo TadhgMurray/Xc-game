@@ -424,7 +424,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
   oahu: 'USGS 3DEP LiDAR and USGS aerial photo (The National Map)',
-  glendoveer: 'USGS 3DEP 1 m land and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
+  glendoveer: 'State of Oregon lidar (DOGAMI) land and tree heights, NAIP photo, OpenStreetMap buildings',
 });
 /** whether a venue has land and trees measured from the air @param {string} id */
 export const hasLidar = (id) => id in HAS;
