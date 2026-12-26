@@ -1,6 +1,6 @@
 # Harrier
 
-A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a program as its coach, or coach a few athletes of your own.
+A cross country running game in the browser: race real courses, take a runner from freshman year to the world championships, or coach a team.
 
 No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
