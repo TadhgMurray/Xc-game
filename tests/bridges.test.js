@@ -39,3 +39,20 @@ test('bridges: few real ones within 100 m of a course are missing, and none goes
   }
   assert.deepEqual([miss, ghost], [[], []]);
 });
+
+test("bridges: no tuft on a bridge's planks, in the water or on its bank", async () => {
+  let n = 0;
+  for (const id of ['hershey', 'killens', 'harlow']) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 }), tr = v.sc.track;
+    for (const { at, len } of v.decks) for (let m = Math.floor(at - len / 2) - 3; m < at + len / 2 + 3; m++) {
+      const T = v.scn.tuftRow(m, tr.terr[tr.idx(m)]);
+      for (let k = 0; k < T.n; k++) {
+        const o = k * 15, s = m + T.V[o + 9], on = Math.abs(T.V[o + 12]) < v.hw(s);
+        n++;
+        assert.ok(!v.wetAt(T.V[o + 2], T.V[o + 3], 0.7), `${id}: in the water at ${s.toFixed(1)}`);
+        assert.ok(!on || Math.abs(s - at) > len / 2, `${id}: on the planks at ${s.toFixed(1)}`);
+      }
+    }
+  }
+  assert.ok(n > 50, `${n}`);
+});

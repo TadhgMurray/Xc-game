@@ -7,6 +7,7 @@ import { waterGeom, inWater } from '../js/render/chaseRoads.js';
 import { PACK, UNPACK } from '../js/render/buildJobs.js';
 import { buildPlan } from '../js/sim/plan.js';
 import { Track } from '../js/sim/track.js';
+import { START_WATER } from '../js/data/startWater.js';
 import { routed } from '../js/sim/route.js';
 import { startOf } from '../js/sim/startWidth.js';
 import { courseById, raceDistance } from '../js/data/courses.js';
@@ -41,29 +42,54 @@ test('water: a lake whose bed the course beside it lifts is over it all the way 
   }
 });
 
-/** @type {{ id: string, W: number[][] }[]} */ const wet = [];
+/** @type {{ id: string, W: number[][], F: any[][] }[]} */ const wet = [];
 for (const f of readdirSync(new URL('../js/data/osm/', import.meta.url))) {
   const { OSM } = await import(`../js/data/osm/${f}`);
-  if (OSM.water) wet.push({ id: f.slice(0, -3), W: /** @type {number[][]} */ (OSM.water) });
+  if (OSM.water) wet.push({ id: f.slice(0, -3), W: /** @type {number[][]} */ (OSM.water), F: OSM.roads.filter((/** @type {any[]} */ r) => r[0] === 'f') });
 }
 test('water: some courses have it', () => assert.ok(wet.length >= 2));
-for (const { id, W } of wet) test(`water: ${id} runs clear of it, as wide as its biggest start`, () => {
+/** whether the course at (x, y), h to its edge, is on a footbridge: the water goes on under it (structures.js clearRoads) @param {any[][]} F @param {number} x @param {number} y @param {number} h
+ * @param {number} [past] or this far past its end */
+const onBridge = (F, x, y, h, past = 0) => F.some((r) => {
+  for (let k = 3; k + 3 < r.length; k += 2) {
+    const dx = r[k + 2] - r[k], dy = r[k + 3] - r[k + 1], l = Math.hypot(dx, dy), t = ((x - r[k]) * dx + (y - r[k + 1]) * dy) / l;
+    if (t > -past - 1 && t < l + past + 1 && Math.abs((x - r[k]) * dy - (y - r[k + 1]) * dx) / l < h + 5.5 + past / 2) return true;
+  }
+  return false;
+});
+for (const { id, W: W0, F } of wet) test(`water: ${id} runs clear of it, as wide as its biggest start`, () => {
   const lap = /** @type {any} */ (courseById(id));
   for (const D of new Set([lap.lap ?? 5000, ...['hsB', 'colM', 'colW'].map((d) => raceDistance(lap, /** @type {any} */ (d)))])) {
     const c = routed(lap, D), p = buildPlan(c, new Track(c, D, { startWidth: startOf(220) })); // (the way each race really goes)
+    const W = START_WATER[id]?.[Math.round(D)] ?? W0, over = Array.from(p.X, (x, j) => p.hwL[j] <= 5 && onBridge(F, x, p.Y[j], p.hwL[j]));
+    // (just off a bridge's end the water under it is near: only not on the way itself)
+    const by = Array.from(p.X, (x, j) => p.hwL[j] <= 5 && onBridge(F, x, p.Y[j], p.hwL[j], 8));
     for (const w of W) for (let r = 0, i = 1; r < w[0]; r++) {
       const n = w[i];
       for (let k = 0; k < n; k++) {
         const x = w[i + 1 + 2 * k], y = w[i + 2 + 2 * k];
         for (let j = 0; j < p.X.length; j++) {
+          if (by[j]) continue;
           const d = Math.hypot(p.X[j] - x, p.Y[j] - y), h = p.hwL[j];
           if (d < Math.max(4.5, h + 0.6)) assert.fail(`${D} m: the shore ${d.toFixed(1)} m from the course's middle at ${j}, ${h.toFixed(1)} m to its edge`);
         }
       }
       i += 1 + 2 * n;
     }
-    for (let j = 0; j < p.X.length; j += 5) assert.ok(!inWater(W, p.X[j], p.Y[j]), `the course is in the water at ${j}`);
+    for (let j = 1; j + 1 < p.X.length; j++) if (by[j] && !over[j]) {
+      const dx = p.X[j + 1] - p.X[j - 1], dy = p.Y[j + 1] - p.Y[j - 1], l = Math.hypot(dx, dy) || 1;
+      for (const o of [-p.hwL[j], 0, p.hwL[j]]) assert.ok(!inWater(W, p.X[j] - (dy / l) * o, p.Y[j] + (dx / l) * o), `${D} m: the course is in the water off a bridge's end at ${j}`);
+    }
+    for (let j = 0; j < p.X.length; j += 5) assert.ok(over[j] || !inWater(W, p.X[j], p.Y[j]), `the course is in the water at ${j}`);
   }
+});
+
+test('water: none on the planks of a bridge over it, all of it either side', () => {
+  const river = [1, 4, -40, -5, 40, -5, 40, 5, -40, 5], deck = [-2, -9, 2, -9, 2, 9, -2, 9];
+  const { water: { V, I } } = waterGeom([river], () => 0, [deck]);
+  const a = sheet({ V, I }), bank = 0.7 * (2 * 76 + 20);
+  assert.ok(Math.abs(a - bank - 760) < 15, `area ${a - bank}`);
+  for (let k = 0; k < I.length; k += 3) { const x = (V[13 * I[k]] + V[13 * I[k + 1]] + V[13 * I[k + 2]]) / 3; assert.ok(Math.abs(x) > 1.6, `over the planks at ${x}`); }
 });
 
 test('water: who may stand where', () => {

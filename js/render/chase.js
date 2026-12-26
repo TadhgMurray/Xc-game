@@ -33,6 +33,7 @@ import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
+import { START_WATER } from '../data/startWater.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
@@ -2154,8 +2155,18 @@ export class ChaseView {
     const side = (H1(g, 31) < 0.5 ? -1 : 1) * (turned ? -1 : 1), at = fanPlace(this, mm + H1(g, 23) * (turned ? -1 : 1), side, 1.1 + H1(g, 22) * 2.2); // (a little back from the rope, not on it)
     if (at) items.push({ s: at[0], k: 'fan', m: g, side, off: at[1] });
   }
+  /** the planks of the footbridges the course runs over, from above: x, y, ... around each @returns {number[][]} */
+  planks() {
+    return (this.decks ?? []).map(({ at, len }) => {
+      const n = Math.max(1, Math.ceil(len / 2)), a = [], b = [];
+      for (let i = 0; i <= n; i++) { const s = at - len / 2 + (len * i) / n, p = this.at(s), h = this.hw(s) + 0.1; a.push(...this.side(p, -h)); b.unshift(...this.side(p, h)); }
+      return [...a, ...b];
+    });
+  }
+  /** the open water around the course: this race's own where its wide start is by it @returns {number[][] | undefined} */
+  water() { const sc = this.sc; return START_WATER[sc.course.id]?.[Math.round(sc.track.D)] ?? lidarOf(sc.course.id)?.osm?.water; }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
-  wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }
+  wetAt(x, y, m) { const W = this.water(); return !!W && inWater(W, x, y, m); }
   /**
    * Whether a fan off to `side` of the course at s, `off` past its edge, stands clear of the course: where two
    * stretches run side by side, one beside the one stretch stood on the other.

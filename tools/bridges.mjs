@@ -102,19 +102,19 @@ async function ways(file) {
   /** @type {Record<string, any>} */ const o = {};
   for (const c of OPEN) {
     const v = await viewOf(c, { teams: 2 }), l = v.link;
-    /** @type {[number[][], number][]} */ const runs = [], /** @type {number[][]} */ P = [], /** @type {Map<string, number>} */ had = new Map();
+    /** @type {[number[][], number, number?][]} */ const runs = [], /** @type {number[][]} */ P = [], /** @type {Map<string, number>} */ had = new Map();
     for (let p = 0; p < v.lap; p += 4) P.push([v.X[p], v.Y[p]]);
-    /** @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hw: ArrayLike<number>, n: number }} w */
-    const add = ({ X, Y, hw, n }) => {
+    /** @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hw: ArrayLike<number>, n: number }} w @param {number} [D] */
+    const add = ({ X, Y, hw, n }, D) => {
       for (let p = 0; p + 4 < n; p += 4) {
         const q = [0, 1, 2, 3, 4].map((i) => [+X[p + i].toFixed(1), +Y[p + i].toFixed(1)]), h = Math.max(...[0, 1, 2, 3, 4].map((i) => hw[p + i]));
-        const wd = +Math.max(4.9, h + 1).toFixed(1), k = `${q[0].map(Math.round).join()},${q[4].map(Math.round).join()}`;
-        if (Math.hypot(q[0][0] - q[4][0], q[0][1] - q[4][1]) < 7 && !((had.get(k) ?? 0) >= wd)) { had.set(k, wd); runs.push([q, wd]); } // (once, where races share it)
+        const wd = +Math.max(4.9, h + 1).toFixed(1), k = `${q[0].map(Math.round).join()},${q[4].map(Math.round).join()}${wd > 6.1 ? `@${D}` : ''}`;
+        if (Math.hypot(q[0][0] - q[4][0], q[0][1] - q[4][1]) < 7 && !((had.get(k) ?? 0) >= wd)) { had.set(k, wd); runs.push(wd > 6.1 && D ? [q, wd, D] : [q, wd]); } // (once, where races share it; a wide start or finish: whose)
       }
     };
     for (const D of new Set([c.lap ?? 5000, ...DIVS.map((d) => raceDistance(c, d)), ...Object.keys(ROUTES[c.id]?.races ?? {}).map(Number)])) {
       const r = routed(c, D), p = buildPlan(r, new Track(r, D, { startWidth: startOf(220) }));
-      add({ X: p.X, Y: p.Y, hw: p.hwL, n: p.X.length });
+      add({ X: p.X, Y: p.Y, hw: p.hwL, n: p.X.length }, D);
     }
     add({ X: v.X, Y: v.Y, hw: v.hwL, n: v.lap });
     if (l) add({ X: l.X, Y: l.Y, hw: l.hw, n: l.m });

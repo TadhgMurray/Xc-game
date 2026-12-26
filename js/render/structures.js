@@ -156,7 +156,7 @@ export function* clearRoads(v, roads, land) {
       let hit = false;
       if ((c.x - mx) ** 2 + (c.y - my) ** 2 < reach) for (let k = 3; k + 3 < r.length && !hit; k += 2) {
         const ux = r[k + 2] - r[k], uy = r[k + 3] - r[k + 1], l = Math.hypot(ux, uy) || 1, t = ((c.x - r[k]) * ux + (c.y - r[k + 1]) * uy) / l;
-        hit = t > -1 && t < l + 1 && Math.abs((c.x - r[k]) * uy - (c.y - r[k + 1]) * ux) / l < v.hw(s) + 3 && Math.abs(ux * c.tx + uy * c.ty) / l > 0.75;
+        hit = t > -1 && t < l + 1 && Math.abs((c.x - r[k]) * uy - (c.y - r[k + 1]) * ux) / l < v.hw(s) + 5.5 && Math.abs(ux * c.tx + uy * c.ty) / l > 0.75;
       }
       if (hit) on.push(s); else if (on.length) done();
     }
@@ -182,7 +182,7 @@ export function* clearRoads(v, roads, land) {
   const cut = (r) => {
     /** @type {any[][]} */ const L = [];
     /** @type {number[]} */ let on = [];
-    const end = (/** @type {number} */ f) => { if (on.length >= 4) L.push(['t', r[1], f, ...on]); on = []; };
+    const end = (/** @type {number} */ f) => { if (on.length >= 4) L.push([r[0], r[1], f, ...on]); on = []; };
     for (let k = 3; k + 3 < r.length; k += 2) {
       const m = Math.ceil(Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]) / 2) || 1;
       for (let i = 0; i < m + (k + 5 >= r.length ? 1 : 0); i++) {
@@ -193,7 +193,7 @@ export function* clearRoads(v, roads, land) {
     end(r[2]);
     return L;
   };
-  for (const r of roads) { if (r[0] === 't') out.push(...cut(r)); else out.push(one(r)); if (r[2] & 2 || r[0] === 't') yield; }
+  for (const r of roads) { const path = r[0] === 't' || r[0] === 'b'; if (path) out.push(...cut(r)); else out.push(one(r)); if (r[2] & 2 || path) yield; }
   return out;
 }
 

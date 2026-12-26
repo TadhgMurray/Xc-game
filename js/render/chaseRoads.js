@@ -13,7 +13,7 @@ const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
 /** a horse racing track's dirt (kind d) */
 const DIRT = '#b59c7a';
 /** what a path to a footbridge is of (kind t) */
-const TRAIL = { dirt: '#a08a68', paved: '#8d8c87' };
+const TRAIL = { dirt: '#a08a68', paved: '#8d8c87', bed: '#7d6d54' };
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
@@ -174,6 +174,7 @@ export function roadGeom(osm, hz) {
     up = !!e;
     if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4) }, e, hz); continue; }
     if (kind === 't') { trail(q0, hw, rgb(flags & 8 ? TRAIL.paved : TRAIL.dirt), !!(flags & 4)); continue; }
+    if (kind === 'b') { trail(q0, hw, rgb(TRAIL.bed), false); continue; } // (a creek's bed, dry most of the year)
     if (kind === 'u') continue;
     if (e) bridge(B, q, hw + 1.1, e, hz);
     if (kind === 'd') { racetrack(q, hw, white); continue; }
@@ -365,14 +366,51 @@ export function inWater(waters, x, y, m = 0) {
   return false;
 }
 
+/** from x0 to x1, stopping at each even g meters between @param {number} x0 @param {number} x1 @param {number} g */
+function stops(x0, x1, g) {
+  const X = [x0];
+  for (let x = Math.floor(x0 / g + 1) * g; x < x1 - 0.01; x += g) if (x > x0 + 0.01) X.push(x);
+  if (x1 > x0) X.push(x1);
+  return X;
+}
+/** a ring's edges, each from its lower end up @param {number[]} q x, y, ... @returns {number[][]} */
+function edgesOf(q) {
+  const n = q.length;
+  /** @type {number[][]} */ const E = [];
+  for (let k = 0; k < n; k += 2) { const j = (k + 2) % n; if (q[k + 1] !== q[j + 1]) E.push(q[k + 1] < q[j + 1] ? [q[k], q[k + 1], q[j], q[j + 1]] : [q[j], q[j + 1], q[k], q[k + 1]]); }
+  return E;
+}
+/** whether a point is inside a ring @param {number[]} q x, y, ... @param {number} x @param {number} y */
+const within = (q, x, y) => edgesOf(q).filter((e) => e[1] <= y && e[3] > y && e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]) < x).length % 2 === 1;
+/** a shore with a corner wherever it goes in or out under a footbridge @param {number[]} q x, y, ... @param {number[][]} decks @returns {number[]} */
+function metBy(q, decks) {
+  if (!decks.length) return q;
+  const E = decks.flatMap(edgesOf), n = q.length;
+  /** @type {number[]} */ const out = [];
+  for (let k = 0; k < n; k += 2) {
+    const j = (k + 2) % n, x = q[k], y = q[k + 1], dx = q[j] - x, dy = q[j + 1] - y;
+    /** @type {number[]} */ const at = [];
+    for (const [a, b, c, d] of E) {
+      const den = dx * (d - b) - dy * (c - a);
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((a - x) * (d - b) - (b - y) * (c - a)) / den, u = ((a - x) * dy - (b - y) * dx) / den;
+      if (t > 1e-6 && t < 1 - 1e-6 && u >= 0 && u <= 1) at.push(t);
+    }
+    out.push(x, y);
+    for (const t of at.sort((p, r) => p - r)) out.push(x + dx * t, y + dy * t);
+  }
+  return out;
+}
+
 /**
  * Open water: a pond or a river as a flat sheet on the land as drawn, darker by its shore, with a wet bank around it and
  * short glints lying across it. (The photograph's dark water, brightened to the grass around it, read as low grass.)
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
  * @param {(x: number, y: number) => number} hz
+ * @param {number[][]} [decks] the planks of the footbridges the course runs over, x, y, ... around each: no water on top of them
  * @returns {{ water: { V: Float32Array, I: Uint32Array }, glint: { V: Float32Array, I: Uint32Array } }}
  */
-export function waterGeom(waters, hz) {
+export function waterGeom(waters, hz, decks = []) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const GV = [];
@@ -384,7 +422,7 @@ export function waterGeom(waters, hz) {
     /** @type {number[][]} */ const rings = [];
     let y0 = Infinity, y1 = -Infinity;
     for (let r = 0, i = 1; r < w[0]; r++) {
-      const n = w[i], q = w.slice(i + 1, i + 1 + 2 * n); i += 1 + 2 * n; rings.push(q);
+      const q = metBy(w.slice(i + 1, i + 1 + 2 * w[i]), decks), n = q.length / 2; i += 1 + 2 * w[i]; rings.push(q);
       for (let k = 0; k < n; k++) {
         const j = (k + 1) % n, a = [q[2 * k], q[2 * k + 1]], b = [q[2 * j], q[2 * j + 1]];
         zs.push(hz(a[0], a[1])); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]);
@@ -409,7 +447,8 @@ export function waterGeom(waters, hz) {
       V.push(x, y, level(x, y), ...deep.map((d, i) => d + (pale[i] - d) * t), 0, 0, 0, 0, 0, 0, 1);
       return V.length / S - 1;
     };
-    const ys = [...new Set(E.flatMap((e) => [e[1], e[3]]))];
+    const over = decks.map(edgesOf).filter((D) => D.some((e) => e[1] < y1 && e[3] > y0));
+    const ys = [...new Set([...E, ...over.flat()].flatMap((e) => [e[1], e[3]]))].filter((y) => y >= y0 && y <= y1);
     // (a wide river's pieces bigger, its glints fewer: the Ohio past Angel Mounds was 53,000 triangles)
     let area = 0;
     for (const q of rings) { const n = q.length / 2; let a = 0; for (let k = 0; k < n; k++) { const j = (k + 1) % n; a += q[2 * k] * q[2 * j + 1] - q[2 * j] * q[2 * k + 1]; } area += (Math.abs(a) / 2) * (q === rings[0] ? 1 : -1); }
@@ -419,17 +458,30 @@ export function waterGeom(waters, hz) {
     for (let k = 0; k + 1 < ys.length; k++) {
       const a = ys[k], b = ys[k + 1];
       if (b - a < 0.02) continue;
-      const m = (a + b) / 2, on = E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
+      const m = (a + b) / 2, meet = (/** @type {number[][]} */ E) => E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
         const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
         return [at(m), at(a), at(b)];
       }).sort((p, q) => p[0] - q[0]);
+      let on = meet(E);
+      for (const D of over) { // (what is left either side of the planks)
+        const d = meet(D);
+        for (let j = 0; j + 1 < d.length; j += 2) {
+          /** @type {number[][]} */ const left = [];
+          for (let k = 0; k + 1 < on.length; k += 2) {
+            const [L, R] = [on[k], on[k + 1]];
+            if (d[j][0] >= R[0] || d[j + 1][0] <= L[0]) { left.push(L, R); continue; }
+            if (d[j][0] > L[0]) left.push(L, d[j]);
+            if (d[j + 1][0] < R[0]) left.push(d[j + 1], R);
+          }
+          on = left;
+        }
+      }
       for (let j = 0; j + 1 < on.length; j += 2) {
-        const L = on[j], R = on[j + 1], n = still ? 1 + Math.floor((R[0] - L[0]) / 40) : 1 + Math.floor((R[0] - L[0]) / (step * 1.6));
-        let p0 = -1, p1 = -1;
-        for (let f = 0; f <= n; f++) {
-          const u = f / n, c0 = put(L[1] + (R[1] - L[1]) * u, a), c1 = put(L[2] + (R[2] - L[2]) * u, b);
-          if (f) I.push(p0, c0, c1, p0, c1, p1);
-          p0 = c0; p1 = c1;
+        const L = on[j], R = on[j + 1], gap = still ? 40 : step * 1.6, A = stops(L[1], R[1], gap), C = stops(L[2], R[2], gap);
+        // (corners at the same places along a line for the row below it and the row above: else the ground showed in thin lines between them)
+        let i0 = 0, i1 = 0, p0 = put(A[0], a), p1 = put(C[0], b);
+        while (i0 + 1 < A.length || i1 + 1 < C.length) {
+          if (i1 + 1 === C.length || (i0 + 1 < A.length && A[i0 + 1] <= C[i1 + 1])) { const c = put(A[++i0], a); I.push(p0, c, p1); p0 = c; } else { const c = put(C[++i1], b); I.push(p0, c, p1); p1 = c; }
         }
         // glints
         const g = Math.floor(((b - a) * (R[0] - L[0]) * sparse) / 30 + H1(k * 31 + j, id + 5));
@@ -444,13 +496,16 @@ export function waterGeom(waters, hz) {
       }
     }
     // the bank: a strip of wet earth along the shore, half of it under the water's edge
+    const bx = boxOf(w), others = waters.filter((v) => { const c = v === w ? null : wetBox.get(v) ?? boxOf(v); return c && c[0] < bx[1] && c[1] > bx[0] && c[2] < bx[3] && c[3] > bx[2]; });
     for (const q of rings) {
       const n = q.length / 2;
       let prev = -1;
       for (let k = 0; k <= n; k++) {
         const i = k % n, a = (i + n - 1) % n, b = (i + 1) % n, dx = q[2 * b] - q[2 * a], dy = q[2 * b + 1] - q[2 * a + 1], d = Math.hypot(dx, dy) || 1, o = V.length / S;
         for (const f of [-0.35, 0.35]) { const x = q[2 * i] - (dy / d) * f, y = q[2 * i + 1] + (dx / d) * f; V.push(x, y, Math.max(level(x, y), hz(x, y)) + 0.01, ...bank, 0, 0, 0, 0, 0, 0, 1); }
-        if (prev >= 0) I.push(prev, prev + 1, o, prev + 1, o + 1, o);
+        // (none where a creek runs into other water, or out of it, or under the planks)
+        const mx = (q[2 * a] + q[2 * i]) / 2, my = (q[2 * a + 1] + q[2 * i + 1]) / 2;
+        if (prev >= 0 && !(others.length && inWater(others, mx, my, 0.5)) && !decks.some((D) => within(D, mx, my))) I.push(prev, prev + 1, o, prev + 1, o + 1, o);
         prev = o;
       }
     }

@@ -187,7 +187,7 @@ export function* osmGeom(osm, G, way) {
   const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
   yield;
   const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
-  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz), W: osm.water?.length ? waterGeom(osm.water, hz, osm.decks) : null };
 }
 
 /**
@@ -270,11 +270,11 @@ export const PACK = {
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
-    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
   },
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
 export const UNPACK = {
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
-  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}) }, ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}) }, ...r],
 };
