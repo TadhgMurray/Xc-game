@@ -37,8 +37,8 @@ async function setUp(o) {
   const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
     '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
   const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
-  f.entrants[5].isPlayer = true;
-  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, ...o.cfg });
+  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: [(f.entrants[5].ath ?? f.entrants[5]).id], ...o.cfg });
+  if (!race.player) throw new Error('nobody plays it');
   if (o.coach) setupCoach(race, race.runners[5].teamId);
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
   return { race, pk, Scene, cv, nap: () => new Promise((r) => { setTimeout(r, 4); }) };
@@ -154,6 +154,12 @@ test('a replay opened over the results lets the next race\'s worker go, and clos
     assert.equal(await till(0), 0); await pg.waitForTimeout(1500); assert.equal(up(), 0);
     await pg.evaluate(() => { /** @type {any} */ (globalThis).again(); });
     assert.equal(await till(1), 1);
+    // the same meet to be run with a friend after all: made on the page, which draws it, and by no worker of the view's
+    await pg.evaluate(async () => {
+      const { COURSES } = await import(/** @type {any} */ ('/js/data/courses.js'));
+      /** @type {any} */ (globalThis).A.aheadSoon(() => ({ course: COURSES.find((/** @type {any} */ c) => c.id === 'shelby'), distance: 5000, n: 84 }));
+    });
+    assert.equal(await till(0), 0); await pg.waitForTimeout(1500); assert.equal(up(), 0);
   });
 });
 
@@ -170,5 +176,18 @@ test('a race begun from the side tells the view worker how high the bar is, befo
     await pg.click('#menu [data-go=quick]'); await pg.click('#q-go');
     await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.some((/** @type {any} */ b) => b > 0), null, { timeout: 60000 });
     assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told.includes('draw'))));
+  });
+});
+
+test('a sign lettered before its type has come is lettered again once it has', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    /** @type {() => void} */ let go = () => {}; const held = new Promise((r) => { go = () => r(null); });
+    await pg.route('**/barlow-condensed-800-latin.woff2', async (/** @type {any} */ r) => { await held; await r.continue(); });
+    const wide = () => pg.evaluate(async () => (await import(/** @type {any} */ ('/js/render/chaseProps.js'))).labelSprite('START', '#1a4b7a', 64, 1e4).width);
+    await pg.addStyleTag({ content: '@font-face{font-family:"Barlow Condensed";font-weight:800;src:url(/fonts/barlow-condensed-800-latin.woff2) format("woff2")}' });
+    const before = await wide(); go();
+    await pg.evaluate(() => document.fonts.load('800 64px "Barlow Condensed"', 'START')); await pg.waitForTimeout(50);
+    const after = await wide(), own = await pg.evaluate(() => { const c = /** @type {any} */ (document.createElement('canvas').getContext('2d')); c.font = '800 64px "Barlow Condensed"'; return Math.ceil(c.measureText('START').width) + 4; });
+    assert.notEqual(before, after); assert.equal(after, own);
   });
 });

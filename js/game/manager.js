@@ -408,7 +408,7 @@ function realCollege(d) {
   // the cross country calendar remade for the real program (a track part's calendar kept), the summer's weeks still first
   // so the week the save was on stays the same week
   if (Array.isArray(/** @type {unknown} */ (d.sched)) && (d.part ?? 'xc') === 'xc') {
-    const summer = d.sched.filter((e) => e?.summer);
+    const summer = d.sched.filter((e) => /** @type {{ summer?: boolean } | null} */ (e)?.summer);
     d.sched = [...summer, ...xcSchedule('college', d.region, d.season, collegeSchedOpts(d))];
     d.wi = Math.min(wi, d.sched.length);
   }

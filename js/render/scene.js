@@ -46,12 +46,13 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean, hardClip?: boolean, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
- *   canvas); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
+ *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
  */
+/** and the palette on the GPU, made by the first of the scenes sharing it @typedef {Shared & { gq?: { q: Quantizer, g: GpuQuant } | null }} SharedGq */
 /** @typedef {HTMLCanvasElement & { plan?: TreePlan, bands?: Map<number, HTMLCanvasElement> }} TreeSprite */
 /** @typedef {HTMLCanvasElement & { thin?: HTMLCanvasElement }} StandTile */
 /** the side view's own layers, built by sideScenery.js @typedef {{ clouds: HTMLCanvasElement, far: HTMLCanvasElement }}
@@ -341,7 +342,7 @@ export class Scene {
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
     if (!this.gq && this.quant && gpuQuantOk()) {
-      const sh = this.opts.shared, q = this.quant;
+      const sh = /** @type {SharedGq | undefined} */ (this.opts.shared), q = this.quant;
       try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
       catch { this.gq = null; }
     }
@@ -475,7 +476,7 @@ export class Scene {
   sidePieces() {
     if (this.sideDone) return [];
     const hPx = Math.round(this.basePpm * 13 * this.dpr);
-    /** @type {HTMLCanvasElement | null} */ let clouds = null, far = null;
+    /** @type {HTMLCanvasElement | null} */ let clouds = null, /** @type {HTMLCanvasElement | null} */ far = null;
     /** @type {Generator<void, HTMLCanvasElement> | null} */ let farG = null;
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
@@ -507,7 +508,7 @@ export class Scene {
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
     /** @type {(() => void | boolean)[] | null} */ let steps = null;
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
-    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(this); return step(); });
+    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     P.push(() => { // (a tile a piece)
       if (this.sideDone) return true;
@@ -723,11 +724,11 @@ export class Scene {
     if (!wait) this.view = v;
   }
   /** the view on show, or on its way (turnTo) */
-  get viewNext() { return (this.turning > 0) === (this.view === 'side') ? 'chase' : 'side'; }
+  get viewNext() { return ((/** @type {number} */ (this.turning)) > 0) === (this.view === 'side') ? 'chase' : 'side'; }
   /** a frame nearer the view that is on its way: made, if it isn't yet, then its pictures for where the race is now */
   turn() {
     const v = this.viewNext, t0 = performance.now(), ch = this.chase;
-    if (--this.building > 0 && !(v === 'side' ? this.sideDone : ch?.glWarm)) {
+    if (--(/** @type {number} */ (this.building)) > 0 && !(v === 'side' ? this.sideDone : ch?.glWarm)) {
       if (v === 'side') this.sidePiece(); else this.ensureChase()?.warmUp();
       return;
     }
@@ -738,7 +739,7 @@ export class Scene {
     this.steady = (this.steadyOff ??= new SteadyPeople());
     try { ok = v === 'side' ? this.sideUnseen(t0, TURN_MS) : ch?.coming(t0, TURN_MS) ?? true; } finally { this.steady = st; }
     // (shown the next frame: its first is the longest, with no more of this in it)
-    if (ok || --this.turning <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
+    if (ok || --(/** @type {number} */ (this.turning)) <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
     this.pp?.fresher();
   }
   /** a piece more of the side view's layers, of those begun before if any were */
@@ -783,7 +784,7 @@ export class Scene {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.pixel) ctx.imageSmoothingEnabled = false;
     this.pp?.tick();
-    if (this.turning > 0) this.turn(); else this.prewarm();
+    if ((/** @type {number} */ (this.turning)) > 0) this.turn(); else this.prewarm();
     this.easeLanes(dt);
     if (this.view === 'chase') {
       const ch = this.ensureChase();
@@ -893,7 +894,7 @@ export class Scene {
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
-    if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
+    if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
       const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
       if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)
