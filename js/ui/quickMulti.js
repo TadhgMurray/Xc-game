@@ -196,9 +196,7 @@ const QS = (st) => /** @type {QuickState} */ (st);
 /** the line under the Players choice @param {number} n @param {number} max @param {boolean} split */
 function playersNote(n, max, split) {
   const touch = touchDevice();
-  if (n === 1) {
-    return max < 3 ? 'Players 3 and 4 need a controller.' : '';
-  }
+  if (n === 1) return max < 3 ? 'Players 3 and 4 need a controller. Press a button on it.' : '';
   if (split) return touch ? 'Hold the phone sideways; the views are small.' : '';
   return `The camera follows whoever is in front.${touch ? ' Hold the phone sideways.' : ''}`;
 }

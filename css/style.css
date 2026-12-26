@@ -69,6 +69,10 @@ h2, h3, .px { font-family: var(--lcd); font-weight: 400; font-variation-settings
 .btn:hover { --face: #fff1bd; }
 .btn:active { transform: translateY(var(--dp)); --sh: inset 0 4px 0 0 var(--lip); }
 .btn:focus-visible, .bib:focus-visible, .chip:focus-visible, .seg button:focus-visible { outline: 3px solid var(--focus); outline-offset: 5px; }
+/* (a controller in use, seen from the couch: js/ui/padMenu.js) */
+.pad :focus { outline: 6px solid var(--focus) !important; outline-offset: 5px !important; }
+.pad #scr-title :focus, .pad .foot-bar :focus { outline-color: var(--hi) !important; }
+.pad .seg :focus { position: relative; z-index: 1; }
 .btn.go { --face: var(--flag); --lip: var(--flag2); color: #fff; }
 .btn.go:hover { --face: #d6432a; }
 .btn.dark { --face: var(--board); --lip: #000; color: #fff; }
