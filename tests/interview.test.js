@@ -58,6 +58,7 @@ test('interviews: a first pro contract, and not a club without one', () => {
     for (const k of /** @type {const} */ (['end', 'spd', 'hil', 'mud', 'kck', 'iq', 'con'])) c.ath.a[k] = good ? 90 : 40;
     K.turnPro(c);
     assert.equal(interviewOf(c)?.kind, good ? 'pro' : undefined);
+    if (!good) { K.note(c, 'You turned pro straight from high school, with Harrier Racing.', 'good'); assert.equal(interviewOf(c)?.kind, 'pro'); }
     c.wi = 1; assert.equal(interviewOf(c), null);
   }
 });

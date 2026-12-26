@@ -63,6 +63,8 @@ const PRINTED = {
   own: ['That line is the headline.', 'They print it just as you said it.', 'It gets read out at practice more than once.'],
   none: ['You smile and walk on. They write about the race.'],
 };
+/** what the diary says of a first contract, after college or straight from high school */
+const SIGNED = /^You (signed a professional contract|turned pro) /;
 const DIVS = /** @type {const} */ ({ hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] });
 
 /** @param {Career} c @returns {Press} */
@@ -85,7 +87,7 @@ function big(c) {
   const track = c.part === 'track', indoor = track && isIndoor(c), wk = c.sched[c.wi - 1]?.week;
   /** @type {{ id: string, kind: Kind }[]} */
   const all = [];
-  if (c.tier === 'pro' && c.year === 1 && c.wi === 0 && !track && c.log.some((l) => l.s === c.season && l.text.startsWith('You signed a professional contract'))) all.push({ id: 'pro', kind: 'pro' });
+  if (c.tier === 'pro' && c.year === 1 && c.wi === 0 && !track && c.log.some((l) => l.s === c.season && SIGNED.test(l.text))) all.push({ id: 'pro', kind: 'pro' });
   for (let i = c.history.length - 1; wk != null && i >= 0; i--) {
     const h = c.history[i];
     if (h.s !== c.season || !!h.track !== track || !!h.indoor !== indoor || h.week !== wk) break;
