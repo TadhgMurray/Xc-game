@@ -310,6 +310,8 @@ const REAL_ROWS = [
   ['ungxc', 'colW', 5000, 1042.5, 'Taylor Stone (Flagler)', 'Peach Belt champion, 2024'],
   ['deerfield', 'hsB', 5000, 960.21, 'Shepherd Butler (Bishop Hendricken)', 'RITCA Injury Fund Carnival, 2026'],
   ['deerfield', 'hsG', 5000, 1126.12, 'Carly Gill (Barrington)', 'RITCA Injury Fund Carnival, 2026'],
+  ['rvxc', 'hsB', 5000, 985.99, 'Patrick Ditmars (Cherokee)', 'Burlington County Open, 2021'],
+  ['rvxc', 'hsG', 5000, 1117.07, 'Nicole Clifford (Cherokee)', 'Burlington County Open, 2021'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

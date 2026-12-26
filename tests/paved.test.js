@@ -60,6 +60,9 @@ const PLACES = [
   ['Deerfield, the street', 'deerfield', [[507, -257.5], [507.3, -249.4]], [true, true]],
   ['Deerfield, the park road', 'deerfield', [[551.9, -396.9], [560.9, -405]], [true, true]],
   ['Deerfield, the drive', 'deerfield', [[542.6, -448.8], [519, -477], [495.2, -511.3]], [true, true]],
+  ['Rancocas Valley, the entrance road', 'rvxc', [[521.8, -710.1], [513.2, -751.1]], [true, true]],
+  ['Rancocas Valley, the lane by the stadium', 'rvxc', [[605.3, -334.3], [580.2, -329.4]], [true, true]],
+  ['Rancocas Valley, the lane to the highway', 'rvxc', [[835.7, -212.3], [837.8, -197.1]], [true, true]],
   ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
