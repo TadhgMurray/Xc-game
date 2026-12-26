@@ -138,12 +138,15 @@ for f in o.osm:
         hw, rw = t.get('highway'), t.get('railway')
         isb = 'building' in t and t.get('building') not in ('no', 'roof', 'construction', 'storage_tank') \
             and t.get('location') != 'underground' and t.get('man_made') != 'storage_tank'  # (tanks: the venue's landmarks)
-        if not (hw in KIND or rw in RAIL or isb): continue
+        horses = t.get('leisure') == 'track' and t.get('sport') == 'horse_racing' and t.get('width')  # its middle line, a way of our own
+        if not (hw in KIND or rw in RAIL or isb or horses): continue
         refs = [n.get('ref') for n in w.iter('nd')]
         if any(r not in nodes for r in refs) or len(refs) < 2: continue
         pts = [world(*nodes[r]) for r in refs]
         bridge = t.get('bridge') not in (None, 'no')
-        if hw in KIND and t.get('tunnel') not in ('yes', 'building_passage') and t.get('area') != 'yes':
+        if horses:
+            if dist(pts).min() <= o.reach: seen.add(wid); roads += [['d', float(t['width']), 0] + r1(run) for run in clear_runs(pts, float(t['width']) / 2 + o.rclear)]
+        elif hw in KIND and t.get('tunnel') not in ('yes', 'building_passage') and t.get('area') != 'yes':
             if dist(pts).min() > (sreach if KIND[hw] == 's' else o.reach): continue
             seen.add(wid)
             oneway = t.get('oneway') == 'yes' or hw in ('motorway', 'motorway_link')
@@ -259,7 +262,7 @@ with open(o.out, 'w') as f:
     else: f.write(f"// {o.id}: the roads and buildings round the course from OpenStreetMap (ODbL, (c) OpenStreetMap contributors),\n")
     if not head:
         f.write("// in the game's world metres (tools/lidar/osmfeat.py; do not edit). roads: [kind (m motorway, l slip road, p main road,\n")
-        f.write("// s street), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...]")
+        f.write("// s street, d a horse racing track's dirt), width (m), flags (1 one-way, 2 bridge), x0, y0, x1, y1, ...]; blds: [walls' height (m), x0, y0, ...]")
         f.write(";\n// rails: [flags (2 bridge), x0, y0, ...].\n" if rails else ".\n")
     if out.get('water'): f.write('// water: [rings, points of the shore, x0, y0, ..., points of an island, x0, y0, ...].\n')
     f.write("export const OSM = " + json.dumps(out, separators=(',', ':')) + ";\n")
