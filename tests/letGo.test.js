@@ -10,7 +10,7 @@ const G = /** @type {any} */ (globalThis);
 G.Worker = class { constructor() { this.got = []; this.off = false; W.push(this); } postMessage(/** @type {any} */ m) { this.got.push(m); } terminate() { this.off = true; } };
 G.location = { search: '', href: 'http://x/' };
 Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: 8 }, configurable: true });
-const { cutWork, job, restWorkers, wait, warmWorkers } = await import('../js/render/buildPool.js');
+const { job, restWorkers, wait, warmWorkers } = await import('../js/render/buildPool.js');
 const answer = (/** @type {any} */ w, /** @type {any} */ r) => w.onmessage({ data: { id: w.got.shift().id, r } });
 
 test('the workers are let go once the view is made, each only when it owes nothing, and started again when wanted', () => {
@@ -30,29 +30,6 @@ test('the workers are let go once the view is made, each only when it owes nothi
   assert.ok(!W[2].off, 'kept till the next view is made');
   warmWorkers(); assert.equal(W.length, 4);
   restWorkers(); assert.ok(W.every((w) => w.off));
-});
-
-test('a worker has one job at a time: of those held, what is waited on goes first, then as they came; cut off, they are made here', () => {
-  W.length = 0; warmWorkers();
-  const names = () => W.map((w) => w.got.map((/** @type {any} */ m) => m.args[0]).join());
-  const [, , c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((k) => job('parts', [k]));
-  assert.deepEqual(names(), ['a', 'b'], 'the rest held');
-  const g = wait(e); g.next(); // (waited on)
-  answer(W[1], 'B'); assert.deepEqual(names(), ['a', 'e']);
-  answer(W[1], 'E'); assert.deepEqual(names(), ['a', 'c']);
-  assert.equal(g.next().value, 'E');
-  restWorkers(); answer(W[0], 'A');
-  assert.deepEqual(names(), ['d', 'c'], 'let go only once nothing is held');
-  assert.ok(!W[0].off);
-  answer(W[0], 'D'); assert.ok(W[0].off);
-  answer(W[1], 'C'); assert.ok(W[1].off);
-  assert.ok(c.done && d.done);
-  // and what nobody wants any more isn't sent
-  W.length = 0; warmWorkers();
-  const L = [1, 2, 3].map((k) => job('photoBytes', [k]));
-  cutWork();
-  assert.ok(W.every((w) => w.off) && L.every((j) => !j.sent && !j.done));
-  assert.equal(wait(L[2]).next().value, null, 'made here');
 });
 
 test('corners and indices keep every number as they grow, and end in an array of just their size', () => {

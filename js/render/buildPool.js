@@ -10,7 +10,7 @@ import { driving } from './ground.js';
 /** yielded by a making that is waiting on the worker: nothing more to do this frame (GroundGL.more, ChaseView.warmUp) */
 export const WAIT = Symbol('wait');
 
-/** @typedef {{ name: string, args: any[], done: boolean, value?: any, sent: boolean, t0: number, want?: boolean }} Job want: waited on now */
+/** @typedef {{ name: string, args: any[], done: boolean, value?: any, sent: boolean, t0: number }} Job */
 
 const Q = typeof location !== 'undefined' ? location.search : '';
 // (a film: the page is driven a step at a time on its own clock and spins until each piece is made; ?worker films it
@@ -20,11 +20,8 @@ let off = typeof Worker === 'undefined' || /[?&]noworker\b/.test(Q) || (/[?&]fil
 const MAX = Math.max(1, Math.min(2, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 1));
 /** how long (ms) a job is waited for before it is made here after all (a worker that never answers) */
 const PATIENCE = 30000;
-/** @typedef {{ w: Worker, n: number }} Hand a worker, and how many jobs it has: one at a time, or none */
-/** @type {Hand[]} the workers */ const ws = [];
-/** the jobs neither has room for yet: the next goes to whichever is done first (sendNext). Sent as they came, a job of a tenth of a second that
- * all waited on stood behind the roads and houses, a second and a half of them, which nobody wanted yet @type {Job[]} */ const held = [];
-/** @type {Map<number, Job & { at: Hand }>} */ const pend = new Map();
+/** @type {{ w: Worker, n: number }[]} the workers, and how many jobs each has */ const ws = [];
+/** @type {Map<number, Job & { at: { n: number } }>} */ const pend = new Map();
 /** the view made: each worker let go once it has nothing on hand (restWorkers) */ let resting = false;
 let seq = 0;
 
@@ -38,38 +35,20 @@ function workerUrl() {
 function fail(/** @type {unknown} */ e) {
   if (!off) console.warn('build worker unavailable, building in the page', e);
   off = true;
-  for (const j of [...pend.values(), ...held.splice(0)]) j.sent = false;
+  for (const j of pend.values()) j.sent = false;
   pend.clear();
   for (const o of ws.splice(0)) o.w.terminate();
 }
 
-/** a worker for the next job: one with nothing to do, or a new one; null if they're all busy, or there can be none @returns {Hand | null} */
+/** a worker for the next job: the one with fewest on hand, or a new one if they're all busy @returns {{ w: Worker, n: number } | null} */
 function worker() {
   if (off) return null;
   resting = false;
-  return ws.find((o) => !o.n) ?? (ws.length < MAX ? spawn() : null);
+  const free = ws.reduce((a, o) => (!a || o.n < a.n ? o : a), /** @type {{ w: Worker, n: number } | null} */ (null));
+  if (free && (!free.n || ws.length >= MAX)) return free;
+  return spawn();
 }
-/** the held jobs sent, to each worker with nothing to do: what is waited on first, then as they came */
-function sendNext() {
-  while (held.length) {
-    const o = ws.find((q) => !q.n);
-    if (!o) return;
-    const k = held.findIndex((j) => j.want);
-    post(o, held.splice(Math.max(0, k), 1)[0]);
-  }
-}
-/** a job given to a worker @param {Hand} o @param {Job} j */
-function post(o, j) {
-  const { name, args } = j, id = ++seq;
-  try {
-    // (what is packed is made for the sending, and moved; the rest is the page's, and copied)
-    const p = PACK[name]?.(args);
-    if (p) o.w.postMessage({ id, name, args: p.args, packed: true }, { transfer: p.move });
-    else o.w.postMessage({ id, name, args });
-    j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o }));
-  } catch (e) { j.sent = false; console.warn('build job not sent', e); }
-}
-/** a new worker, or null if there can be none @returns {Hand | null} */
+/** a new worker, or null if there can be none @returns {{ w: Worker, n: number } | null} */
 function spawn() {
   try {
     const o = { w: new Worker(workerUrl(), { type: 'module' }), n: 0 };
@@ -77,7 +56,6 @@ function spawn() {
       const { id, r, err } = e.data, j = pend.get(id);
       if (!j) return;
       pend.delete(id); j.at.n--;
-      sendNext();
       if (resting) letIdleGo();
       if (err) { j.sent = false; console.warn('build job failed on the worker, made in the page', err); return; }
       j.value = r; j.done = true;
@@ -117,7 +95,6 @@ export function cutWork() {
     o.w.terminate();
     for (const [id, j] of pend) if (j.at === o) { j.sent = false; pend.delete(id); }
   }
-  for (const j of held.splice(0)) j.sent = false;
 }
 
 /**
@@ -130,8 +107,15 @@ export function job(name, args) {
   if (k >= 0) { const [j] = early.splice(k, 1); j.t0 = performance.now(); return j; }
   /** @type {Job} */ const j = { name, args, done: false, sent: false, t0: performance.now() };
   const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
-  if (o) post(o, j);
-  else if (!off && !driving()) { held.push(j); j.sent = true; } // (theirs, once one is done)
+  if (o) {
+    const id = ++seq;
+    try {
+      // (what is packed is made for the sending, and moved; the rest is the page's, and copied)
+      const p = PACK[name]?.(args);
+      if (p) o.w.postMessage({ id, name, args: p.args, packed: true }, { transfer: p.move });
+      else o.w.postMessage({ id, name, args });
+      j.sent = true; o.n++; pend.set(id, Object.assign(j, { at: o })); } catch (e) { console.warn('build job not sent', e); }
+  }
   if (EARLY) { early.push(j); if (early.length > 8) early.shift(); }
   return j;
 }
@@ -163,11 +147,9 @@ export function same(a, b) {
  * @param {Job} j @returns {Generator<unknown, any>}
  */
 export function* wait(j) {
-  j.want = true;
   while (!j.done && j.sent && !driving() && performance.now() - j.t0 < PATIENCE) { WAITED = performance.now(); yield WAIT; }
   if (j.done) return j.value;
   j.sent = false;
-  if (held.includes(j)) held.splice(held.indexOf(j), 1);
   return yield* JOBS[j.name](...j.args);
 }
 /** told of each answer (warmPump.js) @type {(() => void) | null} */ let heard = null;

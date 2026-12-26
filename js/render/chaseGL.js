@@ -86,13 +86,6 @@ function rgb(hex) {
 
 export { gridZ, meshZ }; // (ground.js: the worker making the roads (buildJobs.js) needs meshZ without the rest of this)
 
-/** @param {View} v @returns {import('./buildPool.js').Job} GroundGL.nearJob's */
-export function nearJob(v) {
-  const G = /** @type {Ground} */ (v.gnd), { X, Y, hwL, n } = v.ways(), wd = new Uint8Array(n);
-  // (by lap meters, as X and Y are: a race can start partway around the lap)
-  for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
-  return job('nearField', [{ X, Y, hwL, lap: n, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
-}
 /**
  * The height of the land as drawn at a world point: the one ground, and the venue's land past it.
  * @param {View} v @returns {(x: number, y: number) => number}
@@ -491,7 +484,7 @@ export class GroundGL {
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
     /** the ground's own textures (buildSteps) @type {Record<string, WebGLTexture>} */ this.tex = {};
-    this.land = /** @type {ReturnType<typeof landOf>} */ (/** @type {unknown} */ (null)); // (buildSteps: the ground may still be being solved)
+    this.land = landOf(v);
     /** @type {Generator<unknown, void> | null} the meshes still being made */
     this.pend = this.buildSteps();
     /** @type {WebGLSync | null} set when preDraw's picture is begun */ this.fence = null;
@@ -1443,11 +1436,9 @@ export class GroundGL {
     const v = this.v, sc = v.sc, th = sc.theme, G = /** @type {any} */ (v.gnd);
     // (the worker's jobs first (buildJobs.js), so it works on them while the page makes the rest: how near the ground's
     // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
-    this.land = landOf(v);
-    const nearJ = v.begun.near ?? this.nearJob(), osmJ = this.osmJob();
+    const nearJ = this.nearJob(), osmJ = this.osmJob();
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
-    const photoJ = !noPhoto && Lp?.bytes && workerOn() ? v.begun.photo ?? this.job('photoBytes', [Lp.bytes]) : null; // (its pixels: sent up whole from the picture, the page stood still for it)
-    v.begun = {};
+    const photoJ = !noPhoto && Lp?.bytes && workerOn() ? this.job('photoBytes', [Lp.bytes]) : null; // (its pixels: sent up whole from the picture, the page stood still for it)
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
@@ -1461,6 +1452,8 @@ export class GroundGL {
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
+    yield;
+    const treeMeshes = yield* this.treeMeshes(treeJ);
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
@@ -1500,9 +1493,7 @@ export class GroundGL {
         yield;
       }
     }
-    // (waited for only here: a second worker's work at Van Cortlandt, and nothing above needs them)
-    for (const m of yield* this.treeMeshes(treeJ)) this.meshes.push(m);
-    yield;
+    for (const m of treeMeshes) this.meshes.push(m);
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
     for (const late of [false, true]) {
       const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge], late);
@@ -1734,7 +1725,12 @@ export class GroundGL {
    * How near each of the ground's corners is to the course, and how much of that is woods: two grids the size of
    * the ground's corners, worked out by the worker (buildJobs.js nearField): the job.
    */
-  nearJob() { return nearJob(this.v); }
+  nearJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), { X, Y, hwL, n } = v.ways(), wd = new Uint8Array(n);
+    // (by lap meters, as X and Y are: a race can start partway around the lap)
+    for (let p = 0; p < v.lap; p++) wd[p] = v.terrL[p] === 'woods' ? 1 : 0;
+    return this.job('nearField', [{ X, Y, hwL, lap: n, wd }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny }]);
+  }
 
   /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */

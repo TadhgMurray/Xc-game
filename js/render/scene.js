@@ -753,7 +753,6 @@ export class Scene {
     // (the 3D view's course alongside the palette's table: its meshes are mostly made on a worker meanwhile)
     if (this.view === 'chase') {
       const ch = this.ensureChase();
-      if (ch && !ch.ready && !ch.agreeSoon()) return false; // (a worker's part of it first: it goes on while the rest is made)
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
       if (!ch || !ch.warmUp(cap) || !lut) return false;
