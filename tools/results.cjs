@@ -1,0 +1,85 @@
+// Every button of the results page, pressed: a race of each kind run to the end, then each row, the full tables, the replay
+// (both views, slow, again, and closed by its button and by Escape), putting the time up among all players' (over a relay
+// started here), copying the result, and each way on. A button it doesn't know is pressed too. It stops with an error if
+// the page threw, a replay stayed up, a button led nowhere, or no race had a replay.
+//
+//   node tools/results.cjs [--root .] [--w 1280 --h 800] [--only xc,track,cut,watch,daily] [--shots dir]
+const path = require('path'), fs = require('fs'), os = require('os');
+const { chromium } = require('playwright'), { opt, serve, patch } = require('./pagekit.cjs');
+
+/** the ways on, pressed last: each opens this */
+const AWAY = { '[data-again=same]': '#scr-race.on', '[data-again=fresh]': '#scr-race.on', '#res-go': '#scr-page.on, #scr-title.on', '#res-go2': '#scr-page.on, #scr-title.on' };
+const RACES = {
+  xc: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'race' } },
+  track: { quick: { kind: 'track', track: 'hayward', div: 'hsB', field: 'inv', role: 'race' } },
+  cut: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'race', rules: 'cuts' } },
+  watch: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'watch' } },
+  daily: { daily: true },
+};
+(async () => {
+  const S = await serve(path.resolve(opt('root', path.join(__dirname, '..')))), shots = opt('shots', ''), data = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-'));
+  const { startRelay } = await import(path.resolve(__dirname, '../server/relay.mjs')), relay = await startRelay({ port: 0, host: '127.0.0.1', data, origins: [S.url.replace(/\/$/, '')] });
+  const b = await chromium.launch();
+  let bad = 0, replays = 0; const pressed = new Set();
+  const fault = (/** @type {string} */ m) => { bad++; console.log(`  FAULT ${m}`); };
+  for (const kind of opt('only', Object.keys(RACES).join()).split(',')) {
+    const cx = await b.newContext({ viewport: { width: +opt('w', 1280), height: +opt('h', 800) }, permissions: ['clipboard-write'] }), pg = await cx.newPage(), R = RACES[kind];
+    pg.on('pageerror', (e) => fault(`${kind}: ${e.message}`)); pg.on('dialog', (d) => d.accept());
+    await pg.addInitScript(patch, [3, !shots]);
+    await pg.addInitScript(([url, q]) => { localStorage.setItem('harrier.relay', JSON.stringify(url)); if (q) localStorage.setItem('harrier.quick', JSON.stringify(q)); }, [`ws://127.0.0.1:${relay.port}/`, R.quick]);
+    /** a race to its results */
+    const race = async (/** @type {number} */ seed, run = false) => {
+      await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
+      if (R.daily) { await pg.click('[data-go=daily]'); await pg.click('[data-o=race]'); } else { await pg.click('[data-go=quick]'); await pg.waitForSelector('#q-go'); await pg.evaluate((n) => globalThis.__reseed(n), seed); await pg.click('#q-go'); }
+      await finish(true, run);
+    };
+    const finish = async (card = true, run = false) => { // run: every meter of it, as a time of your own is only offered then; (run again, it goes straight to the gun)
+      await pg.waitForSelector('#scr-race.on', { timeout: 60000 }); const go = pg.locator('#scr-race .overlay [data-o=go]');
+      if (card) { await go.waitFor({ timeout: 60000 }); await go.click(); }
+      await pg.waitForTimeout(5000); if (run) await pg.keyboard.press('Digit6'); else { await pg.click('#h-pause'); await pg.click('#scr-race .overlay [data-o=sim]'); }
+      await pg.waitForFunction(() => { /** @type {HTMLElement | null} */ (document.querySelector('#scr-race.on .overlay [data-o=res]'))?.click(); return document.querySelector('#scr-page.on #res-go'); }, null, { timeout: 240000, polling: 500 }); await pg.waitForTimeout(2500);
+    };
+    const replay = async () => {
+      const R = '.replay [data-rp=', up = () => pg.locator('.replay').count(), pic = (/** @type {string} */ k) => (shots ? pg.screenshot({ path: path.join(shots, `replay-${kind}-${k}.png`) }) : null);
+      await pg.click('#res-replay'); await pg.waitForSelector('.replay'); await pg.waitForTimeout(2500); await pic('behind');
+      for (const k of ['view', 'slow', 'again', 'view']) { await pg.click(`${R}${k}]`); pressed.add(`replay ${k}`); await pg.waitForTimeout(1500); if (k === 'slow') await pic('side'); }
+      await pg.click(`${R}close]`); await pg.waitForTimeout(400); if (await up()) fault(`${kind}: ← Results left the replay up`);
+      await pg.click('#res-replay'); await pg.waitForTimeout(1500); await pg.keyboard.press('Escape'); await pg.waitForTimeout(400); if (await up()) fault(`${kind}: Escape left the replay up`);
+      if (!await pg.locator('#scr-page.on #res-go').count()) fault(`${kind}: no results after the replay`);
+      replays++;
+    };
+    try {
+      await race(3, kind === 'xc'); let n = 0;
+      const nameOf = (/** @type {import('playwright').ElementHandle} */ l) => l.evaluate((e) => e.id || (e.dataset.again ? `again ${e.dataset.again}` : (e.querySelector('b') ?? e).textContent.replace(/\s+/g, ' ').trim().slice(0, 30)));
+      // everything that stays on the page: what's pressed is marked, as a table opened or an answer given takes its button away
+      for (; n < 60; n++) {
+        const l = await pg.locator(`#scr-page :is(button, summary):not([data-seen])${Object.keys(AWAY).map((s) => `:not(${s})`).join('')}:visible`).first().elementHandle({ timeout: 1000 }).catch(() => null);
+        if (!l) break;
+        const name = await nameOf(l); await l.evaluate((e) => { e.dataset.seen = '1'; });
+        if (await l.isDisabled()) continue;
+        if (name === 'Put it up') await pg.fill('#mk-name', 'Ana Ortiz');
+        if (name === 'res-replay') await replay(); else await l.click({ timeout: 5000 });
+        pressed.add(name); await pg.waitForTimeout(250);
+        // (the server runs the race again before it lists the time)
+        if (name === 'Put it up' && !await pg.waitForFunction(() => /of all players\.$/.test(document.querySelector('#res-mark')?.textContent ?? ''), null, { timeout: 90000 }).then(() => true, () => false)) fault(`${kind}: the time wasn't listed: ${await pg.textContent('#res-mark')}`);
+        if (!await pg.locator('#scr-page.on .res-hero').count()) { fault(`${kind}: "${name}" left the results`); await race(3); }
+      }
+      if (shots) await pg.screenshot({ path: path.join(shots, `results-${kind}.png`), fullPage: true });
+      // the ways on
+      const ways = []; for (const s of Object.keys(AWAY)) if (await pg.locator(`#scr-page ${s}`).first().isVisible()) ways.push(s); // (#res-go2: on a phone)
+      for (const s of ways) {
+        const l = await pg.waitForSelector(`#scr-page ${s}`), name = await nameOf(l); await l.click(); pressed.add(name);
+        const there = await pg.waitForFunction((to) => document.querySelector(to) && !document.querySelector('#scr-page.on .res-hero'), AWAY[s], { timeout: 60000 }).then(() => true, () => false);
+        if (!there) fault(`${kind}: "${name}" led nowhere`);
+        if (s === ways.at(-1)) break;
+        if (/^#res/.test(s)) await race(3); else await finish(!/same/.test(s));
+      }
+      console.log(`${kind}: ${n} on the page, ${ways.length} ways on`);
+    } catch (e) { fault(`${kind}: ${/** @type {Error} */ (e).message.split('\n').slice(0, 3).join(' ')}`); }
+    await cx.close();
+  }
+  if (!replays) fault('no race had a replay');
+  if (opt('only', 'xc').includes('xc') && !pressed.has('Put it up')) fault('no time was offered for the boards');
+  console.log(`pressed: ${[...pressed].join(', ')}`); console.log(bad ? `${bad} faults` : 'no faults');
+  await b.close(); S.close(); await relay.close(); fs.rmSync(data, { recursive: true, force: true }); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

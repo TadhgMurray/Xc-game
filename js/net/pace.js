@@ -8,7 +8,9 @@ export const LAST_M = 320, LAST_SPEED = 2;
 /** how long a speed asked for stands, ms */
 export const ASK_MS = 15000;
 /** what this game knows of online races, said with the lobby and each hello (absent: a game from before speeds) */
-export const NET_VER = 2;
+export const NET_VER = 3;
+/** from this on a game can go on with a race whose host has left */
+export const TAKE_VER = 3;
 
 /** @param {unknown} v @returns {number} one of NET_SPEEDS */
 export const cleanSpeed = (v) => (/** @type {readonly unknown[]} */ (NET_SPEEDS).includes(v) ? Number(v) : DEF_SPEED);
