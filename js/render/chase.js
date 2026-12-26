@@ -34,6 +34,7 @@ import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
+import { BUSH, PN, SAPLING, brushOf, plantUnder } from './undergrowth.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
@@ -169,6 +170,15 @@ function edgeOf({ X, Y, hwL }, t, near, edge, { widest, G }) {
   return edge;
 }
 
+/** a tree whose stem is on the course as drawn, stood beside it, on the side it is on @param {{ X: Arr, Y: Arr, hwL: Arr }} plan
+ * @param {import('./lidar.js').LTree} t @param {number} p the lap meter it is nearest @param {number} u 0 to 1: how far out */
+function besideOf({ X, Y, hwL }, t, p, u) {
+  const dx = t.x - X[p], dy = t.y - Y[p], d = Math.hypot(dx, dy);
+  if (d < 0.05) return null;
+  const k = (hwL[p] + 3.5 + u * 1.2) / d, more = Math.min(3, (k - 1) * d * 0.5); // (behind the fans; its crown still out over the path)
+  return { ...t, x: X[p] + dx * k, y: Y[p] + dy * k, r: /** @type {[number, number, number, number]} */ (t.r.map((v) => v + more)) };
+}
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -197,6 +207,7 @@ export class ChaseView {
   /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
   /** @type {import('./aerialTerrain.js').Terrain | null} */ terrain = null;
   /** @type {{ x0: number, y0: number, nx: number, ny: number, H: Uint8Array } | null} where the scrub stands (plantLidar) */ scrub = null;
+  /** @type {Float32Array | null} what grows under the trees (undergrowth.js plantUnder) */ under = null;
   /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
   /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
   /** @type {Uint8Array | null} each map cell's field kind (0 none; 99 a raised field's dirt track) */ fieldKind = null;
@@ -473,7 +484,8 @@ export class ChaseView {
     /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
-      const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
+      let t = all[i];
+      const gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       // the nearest meter of it within four squares: the squares near a tree's own with any of the course in them are found
       // once for all the trees in it. First how near any of it is, squared; then only the meters about that near are
@@ -502,7 +514,13 @@ export class ChaseView {
       }
       let edge = best < 0 ? 1e9 : bd - hwL[best];
       if (bd < widest + 12) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
-      if (edge < 1) continue; // its stem on the course
+      if (edge < 1) { // its stem on the course: beside it, if it is one of a wood's (left out, the woods had no roof over the path)
+        const by = t.h > 7 && edge > -7 && t.base !== 0 && open(t) < 3 ? besideOf({ X, Y, hwL }, t, best, H1(i, 913)) : null;
+        if (!by) continue;
+        edge = edgeOf({ X, Y, hwL }, by, near, 1e9, { widest, G });
+        if (edge < 1) continue;
+        t = by;
+      }
       if (trackAt(this, t.x, t.y, 1.5)) continue; // or on the running track it goes onto, or the field inside
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
@@ -524,6 +542,11 @@ export class ChaseView {
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
+    }
+    const B = /** @type {any} */ (globalThis).__BRUSH;
+    if (B) {
+      const P = this.under = yield* plantUnder(brushOf(B), this.ways(), this.aTrees.values(), bare);
+      for (let o = 0; o < P.length; o += PN) if (P[o + 5] === BUSH || P[o + 5] === SAPLING) scrub.push(P[o], P[o + 1], P[o + 4] * 0.85, P[o + 3]);
     }
     // where the scrub by the course stands, a meter at a time (its height, decimeters): no grass tuft is drawn in it or
     // behind it (the tufts are drawn over the 3D picture: one in a bush showed through it)

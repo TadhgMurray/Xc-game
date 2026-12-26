@@ -28,6 +28,7 @@ ap.add_argument('--wires', action='store_true', help='take out what is power lin
 ap.add_argument('--lines', action='store_true', help='with --wires: also the wires that pass for neighbors of each other (high, narrow, few real trees by them, or in a straight row), and pylons and lamp posts')
 ap.add_argument('--clear', type=lambda a: json.load(open(a[1:])) if a[:1] == '@' else json.loads(a), default=[], help='JSON [[[x, y], ...], ...], or @ and a file of it: places with no trees, where stands, fences or parked trucks were taken for them')
 ap.add_argument('--split', action='store_true', help='split crowns too wide for their height (smooth young woods)')
+ap.add_argument('--bare', action='store_true', help='a survey flown with the leaves off: the gaps between the branches that caught a pulse are crown too')
 o = ap.parse_args()
 
 d = np.load(o.npz)
@@ -35,6 +36,9 @@ x, y, z, c, rn, nr = (d[k] for k in ('x', 'y', 'z', 'c', 'rn', 'nr'))
 if o.box:
     k = (x >= o.box[0]) & (x < o.box[2]) & (y >= o.box[1]) & (y < o.box[3])
     x, y, z, c, rn, nr = x[k], y[k], z[k], c[k], rn[k], nr[k]
+# where strips of a flight overlap, older surveys have classes of their own for the second strip's points: 17 as 1, 18 as 2
+# (New York City's: half of all its points. A bridge's deck is 17 too, in newer ones, and high noise 18: never this many)
+if ((c == 17) | (c == 18)).mean() > 0.1: c = np.where(c == 17, 1, np.where(c == 18, 2, c))
 if o.box: x0, y0, x1, y1 = np.floor(o.box[0]), np.floor(o.box[1]), np.ceil(o.box[2]), np.ceil(o.box[3])
 else:
     x0, y0 = np.floor(x.min()), np.floor(y.min())
@@ -71,6 +75,7 @@ vx, vy, vh, vrn, vnr = vx[keep], vy[keep], vh[keep], vrn[keep], vnr[keep]
 mx, my = int(x1 - x0) + 1, int(y1 - y0) + 1
 ci = np.clip((vx - x0).astype(int), 0, mx - 1); cj = np.clip((vy - y0).astype(int), 0, my - 1)
 chm = np.zeros((my, mx)); np.maximum.at(chm, (cj, ci), vh)
+if o.bare: chm = ndi.grey_closing(chm, footprint=np.hypot(*np.mgrid[-1:2, -1:2]) < 1.5)
 many = np.zeros((my, mx)); tot = np.zeros((my, mx))
 np.add.at(tot, (cj, ci), 1); np.add.at(many, (cj, ci), (vnr > 1).astype(float))
 # a 3 m patch: leaves where a good share of pulses split, roof where they didn't

@@ -24,6 +24,8 @@ import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
+import { WOOD_NEAR, WoodHide } from './woodHide.js';
+import { POLE, PN, brushOf, shadeMap, underGeometry } from './undergrowth.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
@@ -52,6 +54,7 @@ const UPLOAD = 1 << 20;
 const PHOTO_UP = 4 << 20;
 /** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 145 m), so its far sides never show */
 const SOLID = 145;
+/** and the dark of the woods behind the brush (undergrowth.js) */ const FLAT = 36;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
@@ -159,6 +162,12 @@ void main() {
     zClip, c2);
   vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
+/** VS for the ground: with how deep in the woods' shade each corner is, from its map (undergrowth.js shadeMap; none: uSh.z 0) */
+const VS_S = VS.replace('void main() {', `uniform vec4 uSh; uniform highp sampler2D tSh; out float vS;
+void main() {
+  vS = 0.0;
+  float far = distance(aP.xy, uCam.xy); // (far off the brush and the trees stand before it)
+  if (uSh.z > 0.0 && far < 150.0) vS = textureLod(tSh, (aP.xy - uSh.xy) * uSh.zw, 0.0).r * smoothstep(150.0, 100.0, far);`);
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
  * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color
  * @param {number[]} [c] q in the day's light */
@@ -179,6 +188,7 @@ uniform vec4 uPh; uniform vec4 uPg;
 uniform vec4 uUse; // which of the four tiles the pieces drawn have any of anywhere (Mesh.use)
 // (the land drawn coarse far off: its color, tiles' weights and slope stored in RGBA8 gA/gB)
 uniform vec4 uGrid; uniform vec2 uGridSz; uniform sampler2D gA; uniform sampler2D gB;
+in float vS; // (the shade under the trees)
 uniform float uWorn; // (what lies on the ground with a worn edge: aN's length is how far in from it, and one: EDGE)
 out vec4 o;
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -224,6 +234,7 @@ void main() {
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
     }
   }
+  c *= vec3(1.0 - 0.46 * vS, 1.0 - 0.45 * vS, 1.0 - 0.44 * vS);
   vec3 n = normalize(gN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
@@ -251,6 +262,7 @@ out vec3 vCol;
 void main() {
   vec3 d = aP - uCam;
 ${TRUNK}
+  if (aW.w < -1.0) d.z -= 6.0 * smoothstep(-aW.w * 0.68, -aW.w, length(d.xy)); // (brush: up out of the ground as it comes near, not all at once)
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -359,9 +371,12 @@ void main() {
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
     if (far < 1.0) {
       if (1.0 + fillBonus < thr) discard;
+      if (vW.y > 1.5) lf = lf2 = lf3 = vnoise(vP * 2.9); // (brush: one look at the noise, it is small)
+      else {
       lf = vnoise(vP * 1.7);
       lf2 = vD < 85.0 ? vnoise(vP * 4.1 + 7.3) : lf;
       lf3 = near > 0.01 ? vnoise(vP * 9.3 + 2.1) : lf2;
+      }
       leaf = mix(mix(lf * 0.65 + lf2 * 0.35, lf * 0.45 + lf2 * 0.3 + lf3 * 0.25, near), 0.5, far);
     }
     if (leaf + fillBonus < thr) discard;
@@ -449,7 +464,7 @@ function keep(c, e) {
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
+ * photo?: boolean, lace?: boolean, flat?: boolean, behind?: boolean, woods?: Uint8Array, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -505,13 +520,16 @@ export class GroundGL {
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
     /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
-    this.prog = this.program(VS, FS, 'solid');
+    this.prog = this.program(VS_S, FS, 'solid');
     this.progL = this.program(VS.replace('vec3 d = P - uCam;', `vec3 d = P - uCam;\n${TRUNK}`), FS_LACE, 'lace');
     this.progT = this.program(VS_T, FS_T, 'tree');
     this.progC = this.program(VS_CAR, FS_CAR, 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
+    /** @type {import('./undergrowth.js').Brush | null} */ this.brush = null;
+    /** @type {WoodHide | null} */ this.woodHide = null;
+    /** @type {{ t: WebGLTexture, x0: number, y0: number, w: number, h: number } | null} the shade under the trees */ this.shadeT = null;
     /** @type {number[] | null} the fixed grid's corner the trees' squares are counted from (treeMesh) */ this.treeO = null;
     /** @type {{ T: Traffic, vao: WebGLVertexArrayObject, buf: WebGLBuffer | null } | null} the highways' cars */ this.traffic = null;
     /** the ground's own textures (buildSteps) @type {Record<string, WebGLTexture>} */ this.tex = {};
@@ -1271,7 +1289,7 @@ export class GroundGL {
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uWorn', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
+      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB', 'uSh', 'tSh']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
   }
@@ -1514,7 +1532,7 @@ export class GroundGL {
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550, behind: true });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1524,7 +1542,10 @@ export class GroundGL {
         yield;
       }
     }
+    const brush = yield* this.underMeshes();
+    for (const m of brush) this.meshes.push(m); // (first, solid as most of it is: what is behind it isn't worked out)
     for (const m of treeMeshes) this.meshes.push(m);
+    if (v.aTrees?.size) { const W = new WoodHide([...v.aTrees.values()], this.land, this.brush ?? null); yield* W.steps(); this.woodHide = W; }
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
     for (const late of [false, true]) {
       const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge], late);
@@ -1753,6 +1774,37 @@ export class GroundGL {
       out.push({ ...m, lace: true, ...(g.prim === 2 ? { wire: true } : {}), ...(g.lod ? { lod: g.lod } : {}) });
     }
     letGo(last);
+    return out;
+  }
+
+  /** what grows under the trees (undergrowth.js): what is by the course, near the lens; the dark behind it, farther @returns {Generator<unknown, Mesh[]>} */
+  *underMeshes() {
+    const v = this.v, th = v.sc.theme, B = /** @type {any} */ (globalThis).__BRUSH;
+    if (!B || !v.aTrees?.size) return [];
+    const bare = th.trees === 'bare', br = this.brush = brushOf(B), P = v.under ?? new Float32Array(0);
+    const M = shadeMap(br, v.aTrees.values(), th.sun[0] * Math.PI * 2, bare), gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, M.nx, M.ny, 0, gl.RED, gl.UNSIGNED_BYTE, M.a); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
+    this.shadeT = { t, x0: M.x0, y0: M.y0, w: M.nx * M.C, h: M.ny * M.C };
+    /** @type {number[]} */ const near = [], far = /** @type {number[]} */ ([]);
+    for (let o = 0; o < P.length; o += PN) {
+      const x = P[o], y = P[o + 1];
+      if (onGround(v, x, y, 0.8) || v.builtAt?.(x, y)) continue;
+      const to = P[o + 5] < POLE ? near : far;
+      to.push(x, y, this.land(x, y), P[o + 3], P[o + 4], P[o + 5], P[o + 6]);
+    }
+    yield;
+    const pal = (th.trees === 'conifer' ? ['#3c5a34', '#466438', '#34502e', '#546b3a'] : bare ? ['#6e5a44', '#7d6a4c', '#5d5540', '#49552f'] :
+      th.trees === 'autumn' || th.leaves ? ['#5f6e2e', '#6c7430', '#4d602b', '#80803a', '#a07a30', '#56682f', '#48592c', '#5a6b34'] : ['#4c6a2c', '#587433', '#3f5a28', '#637a38']).map(rgb);
+    /** @type {Mesh[]} */ const out = [];
+    for (const [p, d] of /** @type {[number[], number][]} */ ([[near, 80], [far, 190]])) {
+      if (!p.length) continue;
+      const g = underGeometry(Float32Array.from(p), pal, rgb('#4f463f'), bare ? 0.6 : 0.74, d);
+      yield;
+      out.push({ ...yield* this.meshSteps(g.V, g.I, [], [0, 0]), lace: true, near: d, flat: true });
+    }
+    /** @type {any} */ (globalThis).__under = [near.length / PN, far.length / PN, out.map((m) => m.parts.reduce((s, c, k) => s + (k % 8 === 1 ? c : 0), 0) / 3)];
     return out;
   }
 
@@ -2301,7 +2353,7 @@ export class GroundGL {
     // For trees (m.lace), sort visible pieces front-to-back so Early-Z rejects occluded woods behind nearer crowns
     if (m.lace) {
       if (this._sortBuf.length < P.length >> 2) this._sortBuf = new Float64Array(P.length >> 2);
-      const list = this._sortBuf; // (two numbers a piece: which, how near)
+      const WH = this.woodHide, list = this._sortBuf; // (two numbers a piece: which, how near)
       let ln = 0;
       for (let i = 0; i < P.length; i += 8) {
         if (lod && K && O) { // (its square's middle near the lens or not)
@@ -2310,9 +2362,10 @@ export class GroundGL {
         }
         const zMin = this.depth(P, i);
         if (maxD && zMin > maxD) continue;
-        if (only && (zMin >= SOLID) !== (only === 2)) continue;
+        if (only && (zMin >= (m.flat ? FLAT : SOLID)) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > near) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
+        if (zMin > WOOD_NEAR && WH?.ok && WH.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue;
         list[ln++] = i; list[ln++] = zMin;
       }
       if (!ln) return;
@@ -2368,6 +2421,7 @@ export class GroundGL {
         if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
+        if (m.behind && this.woodHide?.ok && this.depth(P, i) > WOOD_NEAR && this.woodHide.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue; // (as the trees about it are)
         const b = Us ? Us[i >> 3] : 15;
         if (ub >= 0 && b !== ub) flushMD();
         ub = b;
@@ -2479,7 +2533,11 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
+    const sh = this.shadeT;
+    gl.uniform1i(u.tSh, 7);
+    if (sh) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, sh.t); gl.uniform4f(u.uSh, sh.x0, sh.y0, 1 / sh.w, 1 / sh.h); } else gl.uniform4f(u.uSh, 0, 0, 0, 0);
     const maxTreeD = Math.max(720, fogD * 1.15);
+    if (this.woodHide) this.woodHide.n++;
     /** @param {Mesh} m */
     const mesh = (m) => {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
