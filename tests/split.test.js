@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { splitFits, splitGrid, viewTarget } = await import('../js/ui/splitScreen.js');
+const { splitGrid, viewTarget } = await import('../js/ui/splitScreen.js'), { splitFits } = await import('../js/ui/screenFit.js');
 const { buildMpRace, splitOn } = await import('../js/ui/quickMulti.js');
 const { localHooks } = await import('../js/ui/multi.js');
 const { Scene } = await import('../js/render/scene.js');

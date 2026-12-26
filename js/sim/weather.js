@@ -111,6 +111,14 @@ export const CLIMATE = {
   vittel: { rain: 0.4, snow: 0.08 },
   falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
+  toro: { rain: 0.2 },
+  wood: { rain: 0.02 },
+  lisbon: { rain: 0.3 },
+  casper: { rain: 0.19, snow: 0.1 },
+  cedarville: { rain: 0.27, snow: 0 },
+  calvin: { rain: 0.33, snow: 0 },
+  thetford: { rain: 0.36, snow: 0.03 },
+  pennstate: { rain: 0.33, snow: 0.01 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -202,6 +210,14 @@ export const SEASON = {
   vittel: [8.8, 3.3],
   falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
+  toro: [3.6, 11.5],
+  wood: [5.4, 9.6],
+  lisbon: [6.4, 12.3],
+  casper: [12.5, 10.8],
+  cedarville: [12.2, 10.1],
+  calvin: [13.2, 10.1],
+  thetford: [14.3, 10.8],
+  pennstate: [12.5, 10.5],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

@@ -253,13 +253,16 @@ export function courseStats(course) {
 // typical race-day wind at each venue, m/s
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
+  vittel: 3,
+  montauban: 3.5,
+  lemans: 3.5,
+  challans: 4.5,
   vcp: 3, mtsac: 2, franklin: 3, holmdel: 2, balboa: 3, glendoveer: 2, lavern: 5, zimmer: 4, parliament: 5, holyrood: 6,
   moesgaard: 5, bathurst: 3, cinque: 0.8, apalachee: 2.5, osu: 6, khp: 3.5, belgrade: 2.5, crystal: 3, lehigh: 3,
   ganscreek: 4,
   abbotstown: 5, italica: 2, elgoibar: 1.5, panorama: 3, tomsawyer: 3.5, woodward: 1.5, detweiller: 4.5, kololo: 2.5,
   fukuoka: 4, belmont: 3, mcalpine: 2, dannehl: 4.5,
-  challans: 4.5, lemans: 3.5, montauban: 3.5, vittel: 3,
-  hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, pomona: 1.5, wartburg: 4.5, lubbock: 6, houghton: 3, slcrac: 3.5, rutledge: 4.5, dreampark: 4, kearney: 5, hartranch: 4.5, ohiontr: 3.2, colfax: 2.8, salem: 2.2, lockhaven: 2.4, fortdodge: 5, wingate: 2.5, bostick: 2.5, hereford: 3, walkingstick: 4, shelby: 3.5, ashcreek: 3.5, arcade: 3, milliken: 3, nrc: 4.5, cave: 2.5, albufeira: 3.5, bartlett: 2.5, lane: 3, sunwillows: 3.5, oldsettlers: 3.5, penrose: 4, oahu: 4, carleton: 4, stolaf: 4, saukie: 3.5, bigspring: 3, ames: 5, unm: 4, genesee: 3.5, fredonia: 4, fortvan: 3, harkness: 5.5, sandersferry: 3, ridges: 3.5, hardwick: 5.5, falkirk: 5, stromlo: 3.5, trentham: 4,
+  cedarville: 4, calvin: 3, thetford: 2, pennstate: 3.5, casper: 5, lisbon: 3.5, wood: 2, toro: 2.5, hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, pomona: 1.5, wartburg: 4.5, lubbock: 6, houghton: 3, slcrac: 3.5, rutledge: 4.5, dreampark: 4, kearney: 5, hartranch: 4.5, ohiontr: 3.2, colfax: 2.8, salem: 2.2, lockhaven: 2.4, fortdodge: 5, wingate: 2.5, bostick: 2.5, hereford: 3, walkingstick: 4, shelby: 3.5, ashcreek: 3.5, arcade: 3, milliken: 3, nrc: 4.5, cave: 2.5, albufeira: 3.5, bartlett: 2.5, lane: 3, sunwillows: 3.5, oldsettlers: 3.5, penrose: 4, oahu: 4, carleton: 4, stolaf: 4, saukie: 3.5, bigspring: 3, ames: 5, unm: 4, genesee: 3.5, fredonia: 4, fortvan: 3, harkness: 5.5, sandersferry: 3, ridges: 3.5, hardwick: 5.5, falkirk: 5, stromlo: 3.5, trentham: 4,
   bydgoszcz: 4, mandria: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5,
   icahn: 4,
   bislett: 2, louis2: 1.5, letzigrund: 1.5,

@@ -6,18 +6,14 @@ import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
-import { runRace } from './raceScreen.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
 import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
-import { preloadChase } from '../render/scene.js';
-import { aheadRace } from './aheadMeet.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
-import { localHooks } from './multi.js';
 import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
 import { courseLook } from './look.js';
@@ -25,6 +21,14 @@ import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, footBar, onPage } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox, findCourses, foundLine } from './courseFind.js';
+
+/** @typedef {typeof import('./raceCode.js')} RaceCode */
+/** @type {RaceCode | null} the code only a race needs, once it is here */ let code = null;
+/** @type {Promise<RaceCode> | null} */ let codeP = null;
+/** It, asked for once and kept (and again, if it didn't come). */
+export const raceCode = () => (codeP ??= import('./raceCode.js').then((m) => (code = m), (e) => { codeP = null; throw e; }));
+/** Done with it: at once if it is here. If it won't come, a press on Race says so. @param {(m: RaceCode) => void} f */
+const withCode = (f) => { if (code) f(code); else raceCode().then(f, () => {}); };
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Tier} Tier */
@@ -342,7 +346,8 @@ export function quickRace(app, preset = {}) {
     // (a hand on the way to the start line: the course picked is fetched now, if it wasn't when it was picked)
     const go = $('#q-go'), ahead = () => { if (st.kind !== 'track') ready(st); };
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
-    if (st.kind !== 'track') preloadChase();
+    // (the race's code once the page has been drawn, and with it the behind view's)
+    requestAnimationFrame(() => setTimeout(() => withCode((m) => { if (st.kind !== 'track') m.preloadChase(); }), 0));
     // (and the course as it stands, the one last raced or just set up, begun once the page has been still a moment)
     clearTimeout(early);
     if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
@@ -359,7 +364,7 @@ export function quickRace(app, preset = {}) {
       keepPick(st);
     } else {
       readNames(st, page);
-      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return start(app, st); }
+      if (b.id === 'q-go') { st.name = typed().trim() || 'Jordan Reyes'; store.set('harrier.quick', st); clearTimeout(early); return toLine(app, st); }
       const players = onPlayersClick(st, b);
       if (!players && !(grp instanceof HTMLElement && v)) return;
       st.name = typed() || st.name;
@@ -384,8 +389,20 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) });
+  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }));
 }
+
+/**
+ * To the start line, as soon as the race's code is here: nearly always it is already.
+ * @param {App} app @param {QuickState} st
+ */
+function toLine(app, st) {
+  if (code) return start(app, st);
+  if (going) return;
+  going = true;
+  raceCode().then(() => { going = false; if ($opt('#q-go')?.offsetParent) start(app, st); }, (e) => { going = false; app.loadFailed(e); });
+}
+let going = false;
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
@@ -398,7 +415,7 @@ function start(app, st) {
   }
   if (st.role === 'race' && st.players > 1) {
     const { race, humans } = localRace(st), seed = race.cfg.seed;
-    run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => localHooks(r, humans, { split: splitOn(st) }) });
+    run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => /** @type {RaceCode} */ (code).localHooks(r, humans, { split: splitOn(st) }) });
     return;
   }
   run(app, st, soloRace(rng, st), { same: sameRace });
@@ -413,7 +430,7 @@ function run(app, st, race, how, rerun) {
   const back = () => quickRace(app, st.kind === 'track' ? { track: st.track } : { course: st.course }), mode = st.role === 'race' ? 'player' : 'watch';
   const again = mode === 'watch' ? undefined : { fresh: () => start(app, st),
     same: (/** @type {import('./raceScreen.js').LastRun | null} */ last) => run(app, st, how.same(race), how, { last }) };
-  runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
+  /** @type {RaceCode} */ (code).runRace(app, { race, mode, multi: how.hooks?.(race), onDone: back, continueLabel: 'Back to setup', onQuit: back, again, straight: !!rerun, last: rerun?.last });
 }
 
 /** how many cuts there's room for: none in a relay, a steeple or a short race on the track @param {QuickState} st */

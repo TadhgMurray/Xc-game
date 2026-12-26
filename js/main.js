@@ -26,6 +26,7 @@ let profP = null;
 const loadProfile = () => (profP ??= import('./ui/profile.js'));
 
 const app = {
+  loadFailed,
   /** @type {string | null} */ pageKey: null,
   /** @type {ReturnType<typeof setTimeout> | undefined} */ tt: undefined,
   /** @param {string} name */
@@ -241,7 +242,7 @@ function nextPage() {
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
     if (k === 'careerLast') CODE.career().catch(() => {});
     else if (k === 'managerLast') CODE.manager().catch(() => {});
-    else CODE.quick().catch(() => {});
+    else CODE.quick().then((m) => m.raceCode()).catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;
   if (typeof idle === 'function') idle(get, { timeout: 1000 }); else get();
