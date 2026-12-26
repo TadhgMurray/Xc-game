@@ -98,3 +98,21 @@ test('a shrub goes in as drawing it a cell at a time does, to the last bit', () 
     assert.deepEqual([B.runs, B.dirty], [A.runs, A.dirty], `shrub ${n}`);
   }
 });
+
+test('a round shape is the same whatever was drawn before it in the list it is given', () => {
+  /** @param {(c: any) => void} before */
+  const drawn = (before) => {
+    const g = shapes(), c = new RecCtx(g, /** @type {any} */ ({ canvas: g.cv, globalAlpha: 1 }));
+    c.base = [1, 0, 0, 1, 0, 0];
+    c.begin(20); c.fillStyle = '#336699'; before(c);
+    const from = g.sn;
+    for (const r of [2, 9, 30, 9]) { c.beginPath(); c.ellipse(300, 200, r, r / 3, 0.2, 0, Math.PI * 2); c.ellipse(320, 210, r, r, 0, 0, Math.PI); c.fill(); }
+    assert.ok(c.end());
+    return [...g.sv.subarray(from, g.sn)];
+  };
+  const fresh = drawn(() => {});
+  assert.ok(fresh.length > 100);
+  assert.deepEqual(drawn((c) => { // (each list used, one drawn on from, one closed)
+    for (const r of [2, 9, 30]) { c.beginPath(); c.ellipse(100, 90, r, r, 0, 0, 5); c.lineTo(9, 9); c.lineTo(50, 20); c.closePath(); c.ellipse(1, 2, r, r, 0, 0, 5); c.closePath(); c.fill(); }
+  }), fresh);
+});

@@ -160,7 +160,7 @@
  * @property {number} lv sideways speed
  * @property {number} v
  * @property {number} vEq effort, as a speed on flat ground
- * @property {number} [es] effort smoothed over a few seconds
+ * @property {number} es effort smoothed over a few seconds (NaN before the first step: a number from the start, or each new one is an object)
  * @property {number} w what's left in the tank
  * @property {number} target
  * @property {number} decideIn
@@ -199,7 +199,7 @@
  * @property {number} curPlace
  * @property {number} contact
  * @property {number} lean
- * @property {number|null} [wPrev]
+ * @property {number} wPrev how wide the course was a step ago (NaN before the first)
  * @property {{ who: Runner, until: number, from?: number }|null} [cover]
  * @property {string} [coverSeen]
  * @property {number} [coverT]
@@ -239,6 +239,7 @@
  * @property {number} [dep] drawing: depth from the near tape this frame
  * @property {number|null} [_sx] drawing: screen position of the head this frame
  * @property {number} [_sy]
+ * @property {number} [_ord] drawing: their place in the order things were drawn last frame
  * @property {number} [_stT] drawing: the shared tick the stride last moved on
  */
 

@@ -65,3 +65,27 @@ test('old saves: a question no longer asked, or nothing kept, is no trouble', ()
   x.wk = /** @type {any} */ (null);
   K.thisWeek(x); K.advanceWeek(x);
 });
+
+test('asks: a week with something still to come back is kept in the training record', () => {
+  const c = make(1), weeks = 6;
+  for (let i = 0; i < weeks; i++) {
+    A.remember(c, 'owed', c.mates[0].id, ''); // (always someone who owes you one)
+    K.advanceWeek(c);
+    const w = c.wk, shape = w.log.find((x) => x.shape && x.w === c.sched[c.wi].week)?.shape;
+    assert.equal(w.hist.at(-1).w, c.sched[c.wi].week, `week ${i + 1} is in the season's chart`);
+    assert.equal(w.last.w, c.sched[c.wi].week);
+    if (shape) assert.equal(w.est, shape, 'and the shape you train by is the one just shown');
+    K.nextWeek(c);
+  }
+});
+
+test('how your legs are is only asked with a race still to come', () => {
+  const c = make(1), D = W.DECISIONS.heavy, wk = W.buildWeek({ focus: 'threshold', miles: 40 });
+  c.ath.fatigue = 1;
+  const last = c.sched.findLastIndex((e) => e.type === 'meet' && !e.meet.needs);
+  c.wi = last - 1; assert.equal(D.when(c, wk), true, 'the last race is next week');
+  c.wi = last + 1; assert.equal(D.when(c, wk), false, 'not qualified for the next one');
+  const next = c.sched.find((e, i) => i > last && e.type === 'meet');
+  c.qual[next.meet.needs] = true; assert.equal(D.when(c, wk), true, 'qualified');
+  c.wi = c.sched.length; assert.equal(D.when(c, wk), false);
+});
