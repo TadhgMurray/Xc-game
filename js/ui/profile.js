@@ -167,6 +167,7 @@ async function onAccount(app, b, p, back) {
       if (!user || !pass) return err('Type a username and a password.');
       busy(true);
       await (a === 'up' ? signUp(user, pass, mine().key) : signIn(user, pass));
+      if (a === 'up' && !p.account) P.nameFromAccount(p.id, user);
     } else busy(true);
     const r = await syncProfile(p.id);
     const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';
