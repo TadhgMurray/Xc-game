@@ -4,6 +4,7 @@ import { Track } from '../sim/track.js';
 import { buildPlan } from '../sim/plan.js';
 import { routed } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
+import { fieldMapSteps } from './aerialFields.js';
 import { aerialWorld } from './aerialWorld.js';
 import { ChaseView } from './chase.js';
 import { GroundGL, landOf } from './chaseGL.js';
@@ -31,6 +32,8 @@ export function* aheadSteps(course, D, n, hour = 'day') {
   const theme = themeIn(course.theme, hour);
   v.sc = { course, track, race: { plan, track }, theme, treeKinds: treeKindsOf(theme) };
   v.scn = { aerial: aerialWorld(course, plan) };
+  // (first of all where its lawns are: the side view's first picture waits for that)
+  if (v.scn.aerial) yield* fieldMapSteps(Object.create(v), v.scn.aerial, course.id);
   let was = { ...v };
   const news = () => { const o = /** @type {Record<string, any>} */ ({}); for (const k in v) if (Object.hasOwn(v, k) && v[k] !== was[k]) o[k] = v[k]; was = { ...v }; return o; };
   const from = { plan, land: lidarOf(course.id), theme, kinds: v.sc.treeKinds, track }, run = v.plantSteps(), r = run.next();
