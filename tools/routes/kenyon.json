@@ -1,0 +1,6 @@
+{"id":"kenyon","lap":8067,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"men","official":8000.0,"run":[["lap",67,320],["lap",320,1617],["lap",1617,2089],["lap",2089,2702],["lap",320,1617],["lap",3999,4885],["lap",2089,2702],["lap",320,1617],["lap",1617,2089],["lap",7269,8067]],"length":8023,"source":"Kenyon College course maps, men 8000 m and women 6000 m","note":"middle, then the college woods, then the middle"},
+"6000":{"who":"women","official":6000.0,"run":[["lap",67,320],["lap",320,1617],["lap",3999,4885],["lap",2089,2702],["lap",320,1617],["lap",3999,4885],["lap",7269,8067]],"length":6065,"source":"Kenyon College course maps, men 8000 m and women 6000 m","note":"the college woods on both laps"}}}

@@ -1102,6 +1102,14 @@ test('Hippodrome de la Plage: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
 });
 
+test('Kenyon College: distances, source and times', () => {
+  const c = courseById('kenyon');
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('kenyon', 'colM', null, 64) / 1520.3 - 1) < 0.03, 'men 8K (25:20.3 in 2025)');
+  assert.ok(Math.abs(champWinner('kenyon', 'colW', null, 64) / 1330.9 - 1) < 0.03, 'women 6K (22:10.9 in 2025)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);

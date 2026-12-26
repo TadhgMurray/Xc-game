@@ -25,6 +25,7 @@ export const KNOWN = {
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
+  kenyon: [[571, -594, 'the gravel drive ends in a gravel lot'], [149, -498, 'the yard meets the lane']],
   challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin'], [487, -507, 'the lane becomes a footpath under the trees']],
   obetz: [[659, -361, 'the drive ends at the field']],
   saxton: [[422, -364, 'the edge of a parking lot, at the trees']],
