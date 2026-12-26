@@ -39,6 +39,7 @@ import { active as tutOn } from '../game/tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
+import { wayLine } from '../game/homeState.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
 import { slotPicker } from './slots.js';
@@ -47,7 +48,7 @@ import {
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
   niggleCard, rehabCard, bodyPanel, bodyPeek, recruitPeek, formLine, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
-import { fcText, fcMore, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
+import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
 import { runOut } from './runOut.js';
 
 export { animateRunner } from './careerCreate.js';
@@ -198,7 +199,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>${wayHtml(wayLine(meet))}` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }

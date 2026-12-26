@@ -4,6 +4,7 @@ import { HS_TEAMS } from '../data/names.js';
 import { RNG, clamp, hashStr } from '../util.js';
 import { fullName, shortName, ovr } from '../sim/athlete.js';
 import { hsRegion } from './regions.js';
+import { schools } from './hsLeague.js';
 import { newDynasty, saveDynasty, note } from './manager.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -25,6 +26,9 @@ export function oldSchool(c) {
     const team = /** @type {typeof near} */ (ts).find((t) => t[0] === from?.name || t[1] === from?.short);
     if (team) return { team, region: /** @type {string} */ (r), yours: true, mate: c.from?.mate ?? null, years };
   }
+  // (one of a state's other schools)
+  const own = from && schools().find((s) => s.name === from.name && s.short === from.short);
+  if (own) return { team: [own.name, own.short, own.colors[0], own.colors[1]], region: own.region, yours: true, mate: c.from?.mate ?? null, years };
   return near?.length ? { team: near[rng.int(0, near.length - 1)], region, yours: false, mate: null, years } : null;
 }
 

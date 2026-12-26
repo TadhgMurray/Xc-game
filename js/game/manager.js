@@ -415,6 +415,11 @@ function realCollege(d) {
   saveDynasty(d);
 }
 
+/** A high school from its row, by its own id in the league (a made-up school's isn't its short name). @param {(string | number)[]} t */
+function hsTeamOf(t) {
+  const team = teamFromTuple(t, 'h'), own = HL.schoolById(team.id) ?? HL.schools().find((s) => s.short === team.short && s.name === team.name);
+  return own ? { ...team, id: own.id } : team;
+}
 /**
  * @param {{ tier: DTier, sex: 'M'|'F', region: string, team: College | School, build: keyof typeof BUILDS,
  *   coach?: string }} o
@@ -422,7 +427,7 @@ function realCollege(d) {
 export function newDynasty({ tier, sex, region, team, build, coach }) {
   const seed = (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
-  const t = tier === 'hs' ? { ...teamFromTuple(row(team), 'h'), region, kitStyle: /** @type {const} */ ('sash') }
+  const t = tier === 'hs' ? { ...hsTeamOf(row(team)), region, kitStyle: /** @type {const} */ ('sash') }
     : collegeTeam(/** @type {College} */ (team), sex);
   const prestige = t.prestige ?? 0;
   const off = tier === 'hs' ? BUILDS[build].off : (prestige - 75) * 0.25 + BUILDS[build].off * 0.5;

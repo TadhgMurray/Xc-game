@@ -14,6 +14,7 @@ import { confMembers, regionPrefer, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
+import { meetTeams, wayLine } from './homeState.js';
 import {
   hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
@@ -187,7 +188,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
+  return { pool: meetTeams(meet, c.team.id), nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
@@ -222,7 +223,7 @@ export function noteQual(c, meet, how, lines) {
   c.qual[meet.key + 'How'] = how;
   const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
   if (nextM?.type !== 'meet') return;
-  lines.push(how ? QUAL_LINE[how](nextM.meet.name) : `Not enough to qualify for the ${nextM.meet.name}.`);
+  lines.push(how ? QUAL_LINE[how](nextM.meet.name) : `Not enough to qualify for the ${nextM.meet.name}.${meet.st ? ` ${wayLine(meet)}` : ''}`);
 }
 /** @typedef {{lines:string[], pr?:boolean, form?:{f:number, label:string, sec:number}}} MeetOutcome */
 /** @typedef {ReturnType<RaceLike['teamScores']>[number]} TeamScore */
@@ -372,6 +373,7 @@ function qualifyHow(c, q, { P, res, teams, tRes }) {
   if (tRes && tRes.place <= nTeams) return 'team';
   if (atLarge && tRes && pollRank(c) <= atLarge) return 'atlarge';
   if (!P) return null;
+  if (q.any && P.place <= indiv) return 'indiv'; // (the first runners in, whatever their team did)
   // the individual places go to the best runners not on a team that's through (as at every level)
   const poll = atLarge ? collegePoll(c) : [];
   const rank = (/** @type {string} */ id) => poll.find((r) => r.id === id)?.rank ?? 99;
