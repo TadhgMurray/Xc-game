@@ -462,12 +462,12 @@ export function drawShrub(v, ctx, o, fog) {
   if (!A0 || A0.G !== v.gnd || A0.T !== v.terrain) { const [x, y, z] = v.edge(v.spot(s), side * (v.hw(s) + off), 0); A0 = o.at = { G: v.gnd, T: v.terrain, x, y, z }; }
   if (/** @type {any} */ (ctx).isRec && v.glv?.kept && v.glv.out(A0.x, A0.y, A0.z, sz * 1.5 + 1)) return;
   if (!v.projTo(A0.x, A0.y, A0.z)) return;
-  const p = { x: PROJ[0], y: PROJ[1], d: PROJ[2], k: PROJ[3] };
-  if (p.d < 11) return; // never a wall of leaf blocks right at the lens
+  const px = PROJ[0], py = PROJ[1], pd = PROJ[2], pk = PROJ[3];
+  if (pd < 11) return; // never a wall of leaf blocks right at the lens
   // in whole device pixels, the transform taken off, so cells never blur or seam
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1;
-  const k = p.k * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
-  const x0 = Math.round(m.a * p.x + m.e - w / 2), y0 = Math.round(m.d * p.y + m.f);
+  const k = pk * A, w = Math.max(1, sz * 1.5 * k), h = Math.max(1, sz * 0.95 * k), pal = SHRUB[Math.floor(r * 3)];
+  const x0 = Math.round(m.a * px + m.e - w / 2), y0 = Math.round(m.d * py + m.f);
   if (x0 + w + 2 < 0 || x0 - 2 > ctx.canvas.width) return; // (off to the side)
   // a fixed grid of cells scaled to the shrub, so its pattern never reshuffles as it comes nearer;
   // up close the cells stay small rather than growing into blocks
@@ -476,13 +476,24 @@ export function drawShrub(v, ctx, o, fog) {
   // straight into the 3D picture, which cells it has worked out once while it has as many (kept.js)
   if (rec.isRec && v.glv?.kept) {
     if (o.cells?.nc !== NC || o.cells.nr !== NR || o.cells.sun !== sun) o.cells = { nc: NC, nr: NR, sun, C: shrubCells(o, NC, NR, sun) };
-    if (drawCells(rec.g, o.cells.C, SHRUB_INT[Math.floor(r * 3)], { x: x0, y: y0, cw, ch, d: p.d, dd: rec.d }, fog)) return;
+    const at = CELLS_AT;
+    at.x = x0; at.y = y0; at.cw = cw; at.ch = ch; at.d = pd; at.dd = rec.d;
+    if (drawCells(rec.g, o.cells.C, SHRUB_INT[Math.floor(r * 3)], at, fog)) return;
   }
+  shrubCanvas(ctx, o, { x0, y0, cw, ch, NC, NR, d: pd, sun, pal }, fog);
+}
+/** where a shrub's cells go (drawCells), written over for each */
+const CELLS_AT = { x: 0.5, y: 0.5, cw: 0.5, ch: 0.5, d: 0.5, dd: 0.5 };
+/** drawShrub on the canvas, a cell at a time: its corner, its cells' size and how many, how far off it is. (On its own: with functions made in
+ * it, it made something every time it was asked, drawn this way or not.) @param {Ctx} ctx @param {Shrub} o
+ * @param {{ x0: number, y0: number, cw: number, ch: number, NC: number, NR: number, d: number, sun: number, pal: string[] }} at @param {Fog} fog */
+function shrubCanvas(ctx, o, { x0, y0, cw, ch, NC, NR, d, sun, pal }, fog) {
+  const { r } = o;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   const X = (/** @type {number} */ i) => x0 + Math.round(i * cw), Y = (/** @type {number} */ j) => y0 - Math.round(j * ch);
   const fc = SHRUB_FOG;
-  for (let i = 0; i < 4; i++) fc[i] = fog(pal[i], p.d);
-  ctx.fillStyle = fog(shade(pal[0], -0.2), p.d);
+  for (let i = 0; i < 4; i++) fc[i] = fog(pal[i], d);
+  ctx.fillStyle = fog(shade(pal[0], -0.2), d);
   ctx.fillRect(X(Math.round(NC * 0.1)), Y(1), X(Math.round(NC * 0.9)) - X(Math.round(NC * 0.1)), Y(0) - Y(1));
   for (let i = 0; i < NC; i++) {
     const rows = rowsOf(o, i, NC, NR);
