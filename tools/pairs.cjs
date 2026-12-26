@@ -6,8 +6,8 @@
 //   node tools/pairs.cjs --vs checkout [--root .] [--course mtsac] [--at start84] [--seeds 8] [--seed 1] [--frames 240] [--cpu 1]
 //
 // --at: start84, bend84, fast84x16, start200, bend200, fast200x16. For each race the second (--root, B) less the first (--vs, A), ms: all
-// frames / the slowest twentieth / the middle one / the first hundred; then those averaged over the races, with the error. Run it
-// on two copies of one version first to see what chance alone gives: at --cpu 4 about half a millisecond over 8 races, at 1 about 0.05.
+// frames / the slowest twentieth / the middle one / the first hundred; then those averaged over the races (each run twice, --seeds 8 is
+// 16), with the error. Two copies of one version, at --cpu 1: all +0.05 (0.05) and +0.04 (0.05), slowest twentieth +0.03 (0.12) and +0.12 (0.22).
 // buf, tex: KB a frame sent to the GPU as numbers and as pictures' pixels.
 const { chromium } = require('playwright'), path = require('path'), { serve, patch, find, opt, q } = require('./pagekit.cjs');
 
@@ -26,9 +26,13 @@ function sent() {
   const sv = await Promise.all(roots.map((r) => serve(r)));
   const b = await chromium.launch({ args: ['--enable-precise-memory-info'] }), all = [];
   const st = (v) => { const m = v.reduce((t, x) => t + x, 0) / v.length; return [m, Math.sqrt(v.reduce((t, x) => t + (x - m) ** 2, 0) / Math.max(1, v.length - 1) / v.length)]; }, f2 = ([m, e]) => `${m >= 0 ? '+' : ''}${m.toFixed(2)} (${all.length > 1 ? e.toFixed(2) : '?'})`;
-  for (let seed = seed0; seed < seed0 + seeds; seed++) {
+  // (each race twice, the pages opened one way around and then the other; whose frame goes first shuffled, two and two: taken in turns of
+  // four, they kept step with the HUD, which writes a panel a frame of its four, so one version had the dearer frames second every time)
+  for (let run = 0; run < seeds * 2; run++) {
+    const seed = seed0 + (run >> 1);
+    let z = run * 7919 + 17, side = 0; const rnd = () => ((z = (Math.imul(z, 1103515245) + 12345) >>> 0) >>> 16) & 1;
     const P = [];
-    for (const k of seed % 2 ? [0, 1] : [1, 0]) {
+    for (const k of run % 2 ? [0, 1] : [1, 0]) {
       const pg = P[k] = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(); pg.on('pageerror', (e) => console.log('ERR', e.message));
       await pg.addInitScript(patch, [seed, false]); await pg.addInitScript(sent);
       await pg.addInitScript(([q]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: q })) localStorage.setItem(`harrier.${k}`, JSON.stringify(v)); }, [{ kind: 'xc', course, ...(s.n === 84 ? { div: 'hsB', field: 'inv' } : { div: 'colM', field: 'champ' }) }]);
@@ -53,10 +57,10 @@ function sent() {
       if (+opt('cpu', 1) > 1) await (await pg.context().newCDPSession(pg)).send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu', 1) });
     }
     const R = [[], []]; let off = 0;
-    for (let i = 0; i < N; i++) { const o = i & 1 ^ (i >> 1 & 1) ? [1, 0] : [0, 1], g = []; for (const k of o) R[k].push(g[k] = await P[k].evaluate(() => globalThis.__one())); if (g[0][1] !== g[1][1]) off++; }
+    for (let i = 0; i < N; i++) { side = i & 1 ? 1 - side : rnd(); const o = side ? [1, 0] : [0, 1], g = []; for (const k of o) R[k].push(g[k] = await P[k].evaluate(() => globalThis.__one())); if (g[0][1] !== g[1][1]) off++; }
     const ms = R.map((x) => x.map((y) => y[0])), av = (v) => v.reduce((t, x) => t + x, 0) / v.length, top = (v, p) => av([...v].sort((a, b) => b - a).slice(0, Math.ceil(v.length * p)));
     const row = [av(ms[1]) - av(ms[0]), top(ms[1], 0.05) - top(ms[0], 0.05), q(ms[1], 0.5) - q(ms[0], 0.5), av(ms[1].slice(0, 100)) - av(ms[0].slice(0, 100))]; all.push(row);
-    console.log(`${course} ${s.k} seed ${seed}: A ${av(ms[0]).toFixed(2)} B-A ${row.map((x) => x.toFixed(2)).join(' / ')}  buf KB ${R.map((x) => (av(x.map((y) => y[2])) / 1024).toFixed(0)).join(' > ')} tex KB ${R.map((x) => (av(x.map((y) => y[3])) / 1024).toFixed(0)).join(' > ')}${off ? ` NOT THE SAME RACE ${off}` : ''}`);
+    console.log(`${course} ${s.k} seed ${seed}${run & 1 ? 'b' : 'a'}: A ${av(ms[0]).toFixed(2)} B-A ${row.map((x) => x.toFixed(2)).join(' / ')}  buf KB ${R.map((x) => (av(x.map((y) => y[2])) / 1024).toFixed(0)).join(' > ')} tex KB ${R.map((x) => (av(x.map((y) => y[3])) / 1024).toFixed(0)).join(' > ')}${off ? ` NOT THE SAME RACE ${off}` : ''}`);
     for (const p of P) await p.context().close();
   }
   console.log(`= ${course} ${s.k} cpu ${opt('cpu', 1)}: all ${f2(st(all.map((r) => r[0])))}, slowest 5% ${f2(st(all.map((r) => r[1])))}, middle ${f2(st(all.map((r) => r[2])))}, first 100 ${f2(st(all.map((r) => r[3])))}`);

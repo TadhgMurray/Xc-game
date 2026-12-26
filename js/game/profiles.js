@@ -8,6 +8,7 @@
 import { store } from '../util.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { fullName } from '../sim/athlete.js';
+import { wayKey } from '../sim/route.js';
 import { KIT_KEYS } from './multi.js';
 import { lookup } from './f2types.js';
 
@@ -51,9 +52,9 @@ const plain = (ch) => {
   const c = ch.charCodeAt(0);
   return c > 31 && (c < 127 || c > 159) && !'<>&"\'`\\'.includes(ch);
 };
-/** A name with no control characters or markup. @param {unknown} s @param {string} [d] */
-const cleanName = (s, d = 'Runner') =>
-  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, 24) || d;
+/** A name with no control characters or markup. @param {unknown} s @param {string} [d] @param {number} [max] */
+const cleanName = (s, d = 'Runner', max = 24) =>
+  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, max) || d;
 /** @param {unknown} o @returns {o is Obj} */
 const isObj = (o) => !!o && typeof o === 'object';
 /** @param {unknown} s @returns {s is string} */
@@ -217,7 +218,7 @@ function cleanStats(s) {
   if (!isObj(s)) return emptyStats();
   return {
     c: cleanMap(s.c, okKey, COUNTS.clean),
-    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, ''),
+    pb: cleanMap(s.pb, okKey, (v) => (num(v.t) > 0 ? { t: +num(v.t).toFixed(3), where: cleanName(v.where, '', 60),
       at: num(v.at) } : null)),
     best: /** @type {Record<string, number>} */ (Object.fromEntries(Object.entries(isObj(s.best) ? s.best : {})
       .filter(([k, v]) => okKey(k) && typeof v === 'number' && Number.isInteger(v) && v > 0))),
@@ -233,7 +234,7 @@ const oneOf = (x, ok, d) => /** @type {T} */ (ok.find((k) => k === x) ?? d);
 const MODES = /** @type {const} */ (['quick', 'career', 'online', 'league']);
 const KINDS = /** @type {const} */ (['career', 'coach', 'manager', 'shared']);
 /** @param {Obj} r @returns {Recent} */
-const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, ''), where: cleanName(r.where, ''),
+const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, '', 60), where: cleanName(r.where, '', 60),
   pl: cnt(r.pl), of: cnt(r.of), t: num(r.t), mode: oneOf(r.mode, MODES, 'quick'),
   ...(r.vs ? { vs: cleanName(r.vs, '') } : {}) });
 /** @param {Obj} v @returns {SaveSum} */
@@ -298,14 +299,15 @@ function meet(s, v, device) {
   if (v.won) x.w++; else x.l++;
 }
 
-/** @param {string | null} course @param {number} D @param {boolean} track */
-const pbKey = (course, D, track) => (track ? `t|${Math.round(D)}` : `x|${course}|${Math.round(D)}`);
+/** (way: '|r' for a race on its real route, sim/route.js: not set against times from before it had one)
+ * @param {string | null} course @param {number} D @param {boolean} track */
+const pbKey = (course, D, track, way = '') => (track ? `t|${Math.round(D)}` : `x|${course}|${Math.round(D)}${way}`);
 /** @param {string | undefined} id */
 const course = (id) => (id === undefined ? undefined : courseById(id));
 /** @param {string} key */
 export function pbLabel(key) {
-  const [k, a, b] = key.split('|');
-  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}`;
+  const [k, a, b, way] = key.split('|');
+  return k === 't' ? eventName(+a) : `${course(a)?.name ?? a}, ${xcDist(+b)}${way ? ' (new route)' : ''}`;
 }
 
 // The profile whose career is on screen (js/ui/career.js sets it): a shared career's runner belongs
@@ -353,7 +355,7 @@ function careerProfile(race, st) {
 /** The PR key, place and name of a race. @param {import('./f2types.js').Race} race */
 function raceInfo(race) {
   const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D;
-  return { key: race.relay ? null : pbKey(race.course.id, D, trk), where: race.course.name,
+  return { key: race.relay ? null : pbKey(race.course.id, D, trk, wayKey(race.course, D)), where: race.course.name,
     what: race.meetName || `${race.div.short} ${trk ? eventName(D) : xcDist(D)}`.trim() };
 }
 /** @param {import('./f2types.js').Race} race @param {string} mode */
@@ -500,8 +502,8 @@ function backfillCareer(s, career) {
 /** @param {Stats} s @param {OldCareer} career */
 function careerPbs(s, career) {
   for (const [k, v] of Object.entries(career.prs ?? {})) {
-    const [cid, D] = k.split(':');
-    if (v && v.time > 0) setPb(s, pbKey(cid, +D, false), v.time, course(cid)?.name ?? '');
+    const [cid, D, way] = k.split(':');
+    if (v && v.time > 0) setPb(s, pbKey(cid, +D, false, way ? '|r' : ''), v.time, course(cid)?.name ?? '');
   }
   for (const [D, v] of Object.entries(career.track?.prs ?? {})) {
     if (v && v.time > 0) setPb(s, pbKey(null, +D, true), v.time, v.venue ?? '');
