@@ -22,8 +22,9 @@ test('pixel style: pixel is the sole graphics style', () => {
   assert.equal(P.nextStyle('pixel'), 'pixel');
 });
 
-test('pixel style: the scene always uses pixel art', async () => {
+test('pixel style: the scene always uses pixel art', async (t) => {
   const store = {};
+  const had = globalThis.localStorage; t.after(() => { globalThis.localStorage = had; }); // (the tests after it, run in one go, keep theirs)
   globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const { Scene } = await import('../js/render/scene.js');
   const cv = () => ({ style: {}, getContext: () => ({}) });

@@ -16,8 +16,8 @@
  * more: what there is, in a file of the venue's own (paved/<id>.js): a race needs only its own venue's
  * ground: that, once it has come (moreGround)
  * bare: the course's meters [from, to] drawn as the ground they lie on, where what's listed here is what's run on
- * oval: a 400 m track, as xcTracks.js draws them: its middle, the way its straights lie, its color and lanes
- * @typedef {{ more?: () => Promise<{ GROUND: Ground[] }>, ground?: Ground[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col: string } }} Venue
+ * oval: a 400 m track, as xcTracks.js draws them: its middle, the way its straights lie, its lanes, and its color if not the usual red
+ * @typedef {{ more?: () => Promise<{ GROUND: Ground[] }>, ground?: Ground[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col?: string } }} Venue
  */
 
 const BLUE = '#4d7fae';
@@ -43,7 +43,7 @@ export const PAVED = {
   wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], more: () => import('./paved/wakemed.js') },
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]], more: () => import('./paved/woodward.js') },
   holyrood: { more: () => import('./paved/holyrood.js') },
-  mtsac: { bare: [[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]], more: () => import('./paved/mtsac.js') },
+  mtsac: { bare: [[0, 159], [2452, 2689], [4038, 4160], [4245, 4262]], more: () => import('./paved/mtsac.js') },
   mcalpine: { bare: [[231, 256]], more: () => import('./paved/mcalpine.js') },
   balboa: { more: () => import('./paved/balboa.js') },
   cinque: { more: () => import('./paved/cinque.js') },
@@ -109,6 +109,12 @@ export const PAVED = {
   grahamcreek: { more: () => import('./paved/grahamcreek.js') },
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
+  youthtowne: { more: () => import('./paved/youthtowne.js') },
+  yankton: { more: () => import('./paved/yankton.js') },
+  natchitoches: { more: () => import('./paved/natchitoches.js') },
+  parkhurst: { more: () => import('./paved/parkhurst.js') },
+  cabell: { more: () => import('./paved/cabell.js') },
+  hpa: { more: () => import('./paved/hpa.js'), oval: { at: [126.6, -461.7], u: [0.5628, -0.8266], str: 101.2, r: 31, w: 10.2, lanes: 8 } },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

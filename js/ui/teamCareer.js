@@ -23,6 +23,7 @@ import {
   watchRoom, leaveRoom, online, page, panelsHtml, tc,
 } from './teamNet.js';
 import { raceDay } from './teamLive.js';
+import { runSteps } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -265,8 +266,18 @@ async function openTeam(app, T, flash = null) {
 const stepK = (/** @type {string} */ t) => (/^(1st|2nd|3rd) |qualified|PR|career-best/i.test(t) && !/^Not/.test(t) ? 'good' : '');
 /** @param {App} app @param {Team} T @param {Flash[] | null} [flash] */
 function step(app, T, flash = null) {
-  const st = stateOf(T); setBookCareer(T.c);
-  const out = /** @type {CatchUp} */ (tc.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
+  const st = stateOf(T), from = TC.careerStep(T.c), was = net.view, before = sig(T); setBookCareer(T.c);
+  const it = /** @type {Generator<unknown, CatchUp>} */ (tc.catchUpSteps(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
+  setView('live', T); // (nothing else changes the page behind the card, nor starts this again: as simulateNow, teamLive.js)
+  runSteps(app, 'Catching up with the team', it, () => (TC.careerStep(T.c) - from) / Math.max(1, st.clk.g - from), (out, waited) => {
+    net.view = was;
+    // (the team's news came in behind the card, and what asked for it was turned away)
+    if (waited && !out.need && sig(T) !== before) { caughtUp(app, T, out, flash, true); return; }
+    caughtUp(app, T, out, flash);
+  });
+}
+/** What the weeks caught up on say, and the page they lead to. @param {App} app @param {Team} T @param {CatchUp} out @param {Flash[] | null} flash @param {boolean} [more] the team has moved on meanwhile: on with it */
+function caughtUp(app, T, out, flash, more = false) {
   if (out.lines.length || out.auto.length) TC.refreshRow(T);
   const panels = [...(flash ?? [])];
   if (out.auto.length) panels.push({ title: 'While you were away', lines: [{ t: out.auto.length === 1 ? 'The computer set one week for you, on your plan.' : `The computer set ${out.auto.length} weeks for you, on your plan.` }] });
@@ -275,6 +286,7 @@ function step(app, T, flash = null) {
     else if (l.race) keepRace(T, TC.sheetKey(l.g, l.race.divKey), l.race);
     panels.push({ title: l.title, lines: l.lines.map((t) => ({ t, k: stepK(t) })) });
   }
+  if (more) { step(app, T, panels); return; }
   if (T.dirty) void sync(T);
   if (out.need) { raceDay(app, T, out.need, panels); return; }
   teamPage(app, T, panels);
@@ -341,13 +353,13 @@ function divCell(r, x, now, cell, none) { if (r) return cell(r); return x.g < no
 /** @param {Team} T @param {MeetRow} x @param {string[]} divs @param {string} myDiv @param {number} now */
 function xcRow(T, x, divs, myDiv, now) {
   const my = xcDiv(x.divs[myDiv])?.m[T.uid];
-  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${x.needs ? '<small class="muted tc-of"> qualifier needed</small>' : ''}</td>${divs.map((d) => `<td class="r">${divCell(xcDiv(x.divs[d]), x, now, (r) => `${ordinal(r.tp)}<small class="muted tc-of"> of ${r.nt}${r.live ? ', live' : ''}</small>`, 'Not yet')}</td>`).join('')}<td class="r">${my ? `${ordinal(my[0])}<small class="muted"> ${fmtTime(my[1] / 100)}</small>` : ''}</td></tr>`;
+  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${x.needs ? '<small class="muted tc-of"> qualifier needed</small>' : ''}</td>${divs.map((d) => `<td class="r">${x.out.includes(d) ? '<span class="muted">DNQ</span>' : divCell(xcDiv(x.divs[d]), x, now, (r) => `${ordinal(r.tp)}<small class="muted tc-of"> of ${r.nt}${r.live ? ', live' : ''}</small>`, 'Not yet')}</td>`).join('')}<td class="r">${my ? `${ordinal(my[0])}<small class="muted"> ${fmtTime(my[1] / 100)}</small>` : ''}</td></tr>`;
 }
 /** @param {Team} T @param {MeetRow} x @param {string[]} divs @param {string} myDiv @param {number} now */
 function trackRow(T, x, divs, myDiv, now) {
   const mine = (trackDiv(x.divs[myDiv])?.races ?? []).filter((q) => q.uid === T.uid);
-  const raced = (/** @type {import('../game/teamRace.js').TrackDiv} */ r) => `${new Set(r.races.map((q) => q.uid)).size} raced<small class="muted tc-of"> ${plural(r.races.length, 'race')}</small>`;
-  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}<small class="muted tc-of"> ${esc(PART_NAME[x.part].toLowerCase())}</small></td>${divs.map((d) => `<td class="r">${divCell(trackDiv(x.divs[d]), x, now, raced, 'None')}</td>`).join('')}<td class="r">${mine.map((q) => `${ordinal(q.place)}<small class="muted"> ${esc(evName(q.ev))}</small>`).join('<br>')}</td></tr>`;
+  const raced = (/** @type {import('../game/teamRace.js').TrackDiv} */ r) => { const k = new Set(r.races.map((q) => q.uid)).size; return `${k} raced${r.races.length > k ? `<small class="muted tc-of">, ${plural(r.races.length, 'race')}</small>` : ''}`; };
+  return `<tr class="${x.g === now ? 'me' : ''}"><td class="opt">${x.week}</td><td>${esc(x.name)}${/indoor/i.test(x.name) ? '' : `<small class="muted tc-of"> ${esc(PART_NAME[x.part].toLowerCase())}</small>`}</td>${divs.map((d) => `<td class="r">${x.out.includes(d) ? '<span class="muted">DNQ</span>' : divCell(trackDiv(x.divs[d]), x, now, raced, 'None')}</td>`).join('')}<td class="r">${mine.map((q) => `${ordinal(q.place)}<small class="muted"> ${esc(evName(q.ev))}</small>`).join('<br>')}</td></tr>`;
 }
 /** @param {Team} T @param {Standing} x */
 function standingRows(T, x) {
@@ -361,15 +373,16 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   if (net.view.kind !== 'live') setView('team', T);
   const st = stateOf(T), def = st.def, now = st.clk.g, c = T.c, g = Math.min(now, TC.careerStep(c)), mine = TC.careerStep(c) === now;
   const pos = tc.stepPos(def, g), isOwner = T.uid === T.owner, needSet = mine && (TC.linkOf(c)?.set ?? 0) < now && !c.over;
-  const meet = TC.meetAt(def, g, c.sex) ?? TC.meetAt(def, g, 'F') ?? TC.meetAt(def, g, 'M');
   const members = Object.entries(st.rows).filter(([, r]) => !r.left && r.ath);
-  const results = /** @type {MeetRow[]} */ (TC.seasonResults(def, st.sheets, pos.season));
+  const results = /** @type {MeetRow[]} */ (TC.seasonResults(def, st.sheets, pos.season, st.rows));
   const table = /** @type {Standing[]} */ (TC.standings(def, st.sheets, st.rows, pos.season));
   const divs = [...new Set(members.map(([, r]) => /** @type {string} */ (TC.divOf(pos.tier, r.ath?.sex ?? 'M'))))].sort();
+  const none = (/** @type {number} */ k) => divs.length > 0 && divs.every((d) => TC.nobodyIn(def, st.sheets, k, /** @type {DivKey} */ (d), st.rows)); // (a championship nobody here got to)
+  const meet = none(g) ? null : TC.meetAt(def, g, c.sex) ?? TC.meetAt(def, g, 'F') ?? TC.meetAt(def, g, 'M');
   const link = inviteLink(T), myDiv = /** @type {string} */ (TC.divOf(c.tier, c.sex)), on = new Set(online().map((p) => p.uid));
   const roster = members.map(([u, r]) => { const e = runnerOf(T, u); return `<li class="${u === T.uid ? 'me' : ''}"><span>${esc(e?.first)} ${esc(e?.last)}${on.has(u) ? ' <i class="tc-on" title="On now"></i>' : ''}<small><span data-uname="${esc(u)}">${esc(nameCache[u] || '')}${noTag(numberOf(u))}</span>${esc(r.ath?.cls ?? '')}${r.ath?.out ? ', out this week' : ''}</small></span><span class="r">${rosterTag(r, st.clk.set.includes(u), st.clk.waiting.includes(u))}</span></li>`; }).join('');
-  const s = tc.teamSchedule(def, pos.season, c.sex, pos.part), nx = s.slice(pos.wi + 1).find((e) => e.type === 'meet');
-  const nextTxt = nx ? `Next: ${esc(nx.meet.name)}, week ${nx.week}.` : 'The last week of the season.';
+  const s = tc.teamSchedule(def, pos.season, c.sex, pos.part), nx = s.find((e, i) => i > pos.wi && e.type === 'meet' && !none(g + i - pos.wi));
+  const last = pos.wi + 1 >= s.length ? 'The last week of the season.' : 'No more meets this season.', nextTxt = nx?.type === 'meet' ? `Next: ${esc(nx.meet.name)}, week ${nx.week}.` : last;
   const wkCard = `<div class="week-card tc-week"><h3>${meet ? esc(meet.name) : 'Training week'}</h3>
     <div class="when">Season ${pos.season}${pos.part !== 'xc' ? `, ${esc(PART_NAME[pos.part].toLowerCase())}` : ''}, week ${pos.wi + 1} of ${s.length}${meet ? ', race week' : ''}</div>
     <p class="muted" style="margin:4px 0 0">${meet ? `${esc(meetWhere(meet))}.` : nextTxt} ${esc(c.team.name)}, ${esc(LEVEL[pos.tier].toLowerCase())}.</p>

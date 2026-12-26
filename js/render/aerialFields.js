@@ -222,7 +222,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   // (each judged against the box as it was, or a road along one end creeps in along a side)
   const [A0, A1, B0, B1] = [a0, a1, b0, b1];
   for (let p = 0; p < lap; p += 2) {
-    const [pa, pb] = local(X[p], Y[p]), m = hwL[p] + 4;
+    const [pa, pb] = local(X[p], Y[p]), m = hwL[p] + (v.sc.course.id === 'mtsac' && p > 2440 && p < 2616 ? 6.4 : 4); // (the planted bed under its wall)
     if (pa < A0 - m || pa > A1 + m || pb < B0 - m || pb > B1 + m) continue;
     const cut = [pa + m - A0, A1 - (pa - m), pb + m - B0, B1 - (pb - m)], k = cut.indexOf(Math.min(...cut));
     if (k === 0) a0 = Math.max(a0, pa + m); else if (k === 1) a1 = Math.min(a1, pa - m);
@@ -239,7 +239,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   const ac = (a0 + a1) / 2, bc = (b0 + b1) / 2, A = (a1 - a0) / 2, B = (b1 - b0) / 2, TW = 6.5, E = 2;
   /** a stadium shape: half lengths along a and b, inside the top by e @param {number} e @returns {[number, number][]} */
   const stad = (e) => {
-    const hA = A - e, hB = B - e, R = Math.min(hA, hB), La = hA - R, Lb = hB - R, out = [];
+    const hA = A - e, hB = B - e, R = Math.min(hA, hB), La = hA - R, Lb = hB - R, /** @type {[number, number][]} */ out = [];
     for (let k = 0; k <= 48; k++) {
       const an = (k / 48) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an);
       out.push([ac + (ca >= 0 ? La : -La) + R * ca, bc + (sa >= 0 ? Lb : -Lb) + R * sa]);

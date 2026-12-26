@@ -6,6 +6,7 @@ import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 import * as A from './asks.js';
+import { weekTemp } from './weekWeather.js';
 
 /** @typedef {import('./training.js').Tier} Tier */
 /** @typedef {import('./training.js').Attr} Attr */
@@ -439,6 +440,10 @@ export const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1
 const sessName = (s) => lc(SESSIONS[s].label);
 /** with its article, if it takes one: "a tempo run", "hill repeats" @param {SessionKey} s */
 const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : /^[aeiou]/i.test(SESSIONS[s].label) ? 'an ' : 'a '}${sessName(s)}`;
+/** a week over this, °C, is a hot one: the race's own forecast, or at home */
+export const HOT = 24;
+/** the first weeks of cross country @param {WCareer} c */
+const early = (c) => c.part !== 'track' && (c.sched[c.wi]?.week ?? 9) <= 3;
 /** this week's race is a trip: not a home meet or a high school's own league @param {WCareer} c */
 const farAway = (c) => { const e = c.sched.at(c.wi); return e?.type === 'meet' && !e.meet.local && e.meet.key !== 'dual' && !(c.tier === 'hs' && e.meet.key === 'conf'); };
 /** @param {Ath} a */
@@ -450,13 +455,13 @@ function heaviestSite(a) {
 
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
- *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer) => string | undefined,
+ *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer, racing?: string[]) => string | undefined,
  *   apply: (a: Ath, ch: string | null, say: Say, out: Workout[], c: WCareer, ev: WeekEvent) => void }} Decision
- * `who`: the person it's about (no such person, no question) */
+ * `who`: the person it's about (no such person, no question); `racing`: your team in the next race */
 /** @satisfies {Record<string, Decision>} */
 export const DECISIONS = {
   group: {
-    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
+    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && inReach(c) && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
     p: 0.14, who: (c) => leaderOf(c)?.id,
     text: (c, wk, who) => `${nameOf(c, who)} asks you along for Tuesday's ${sessName(wk.days[1].s)}. The top group runs it a bit quicker.`,
     opts: { join: { label: 'Run with them', sub: 'You gain more if you hang on, and lose if you get dropped' }, own: { label: 'Stick to your paces', sub: 'You know you can finish it' } },
@@ -481,8 +486,8 @@ export const DECISIONS = {
   },
   mate: {
     when: (_c, wk) => hard(wk.days[3].s), p: 0.11, who: A.dropped,
-    text: (c, _wk, who) => {
-      const m = A.mateOf(c, who), W = A.words(c), next = c.sched[c.wi]?.type === 'meet' ? 'Saturday' : 'next Saturday';
+    text: (c, wk, who) => {
+      const m = A.mateOf(c, who), W = A.words(c), next = wk.raceWeek ? 'Saturday' : 'next Saturday';
       return m ? `${fullName(m)} got dropped last week and hasn't said much since. ${W.He}'s ${ordinal(A.spotOf(c, m))} on the team, and you race ${next}.` : '';
     },
     opts: { with: { label: 'Run Thursday together', sub: 'You lose your hard session. A better race for {him}' }, own: { label: 'Do your own session', sub: 'You\'re sharper. {He}\'s on {his} own' } },
@@ -495,7 +500,7 @@ export const DECISIONS = {
     },
   },
   fresh: {
-    when: (c) => c.tier !== 'pro', p: 0.035, who: A.freshman,
+    when: (c) => c.tier !== 'pro' && c.wi + 2 < c.sched.length, p: 0.035, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
     opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It could make a runner, or it could end in an injury' } },
     def: 'leave',
@@ -593,7 +598,7 @@ export const DECISIONS = {
     },
   },
   heat: {
-    when: (c) => c.part !== 'track' && (c.sched[c.wi]?.week ?? 9) <= 3, p: 0.11,
+    when: (c) => early(c) && (weekTemp(/** @type {import('./career.js').Career} */ (/** @type {unknown} */ (c))) ?? 0) > HOT, p: 0.11,
     text: () => 'It\'s going to be hot all week. You can run at 5:30 in the morning, or in the afternoon heat.',
     opts: { early: { label: 'Run at 5:30', sub: 'Cooler and easier, and early to bed' }, hot: { label: 'Run in the heat', sub: 'It builds endurance, and takes more out of you' } },
     def: 'early',
@@ -624,6 +629,8 @@ function leaderOf(c) {
   const me = shape5k(c.ath), best = [...(c.mates ?? [])].filter((m) => !(m.injury > 0)).sort((x, y) => shape5k(x) - shape5k(y))[0];
   return best && shape5k(best) < me ? best : undefined;
 }
+/** Could you run a session with them? (Not when you're over a minute behind the best of them for 5K.) @param {WCareer} c */
+function inReach(c) { const m = leaderOf(c); return !!m && shape5k(c.ath) / shape5k(m) < 1.07; }
 /** @param {WCareer} c */
 function partnerOf(c) {
   const me = shape5k(c.ath);
@@ -631,21 +638,42 @@ function partnerOf(c) {
 }
 /** (a save can hold a question the game no longer asks) @param {WeekEvent} ev */
 const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
-/** @param {WCareer} c @param {Week} wk */
-export function weekDecision(c, wk) {
+/** what's still asked in a week of cross-training: the rest are about running @type {string[]} */
+const OFF_FEET = ['fresh', 'dance'];
+/**
+ * In the heat's place, in a week that isn't hot: a question that comes in any season and fits the week, by how often each is asked.
+ * @param {WCareer} c @param {Week} wk @param {RNG} rng @param {(id: DecisionId) => boolean} had @param {() => string[]} [racing] @returns {{ id?: DecisionId, who?: string }}
+ */
+function instead(c, wk, rng, had, racing) {
+  const fits = /** @type {const} */ (['heavy', 'mate', 'late', 'kids', 'town']).flatMap((id) => {
+    /** @type {Decision} */ const D = DECISIONS[id];
+    if (had(id) || !D.when(c, wk)) return [];
+    const who = D.who?.(c, racing?.());
+    return D.who && !who ? [] : [{ id, who, p: D.p }];
+  });
+  let x = rng.next() * fits.reduce((t, f) => t + f.p, 0);
+  const got = fits.find((f) => (x -= f.p) <= 0);
+  return got ? { id: got.id, ...(got.who ? { who: got.who } : {}) } : {};
+}
+/** @param {WCareer} c @param {Week} wk @param {() => string[]} [racing] your team in the next race */
+export function weekDecision(c, wk, racing) {
   const w = ensureWk(c), key = `${keyOf(c)}:${c.wi}`;
   if (w.ev?.key === key && known(w.ev)) return w.ev.id ? w.ev : null;
   const rng = new RNG((c.seed || 1) + c.season * 389 + c.wi * 53 + (c.part === 'track' ? 7 : 0));
   const recent = Array.isArray(w.recent) ? w.recent : [];
   /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
+  const cross = c.ath.body?.mode === 'cross';
+  let cool = false; // the heat was drawn for a week that isn't hot
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
+      if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
-      if (ok && D.who && !(ev.who = D.who(c))) ok = false;
+      if (ok && D.who && !(ev.who = D.who(c, racing?.()))) ok = false;
       if (ok) { ev.id = id; break; }
+      if (id === 'heat' && early(c)) cool = true;
     }
+    if (cool && !ev.id) Object.assign(ev, instead(c, wk, rng, (id) => recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST, racing));
   }
   if (ev.id) asked.n[ev.id] = (asked.n[ev.id] ?? 0) + 1;
   w.asked = asked; w.ev = ev; w.recent = [...recent, ev.id].slice(-3);

@@ -40,6 +40,34 @@ export const mtsacMeter = (tr, s) => {
   return s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap;
 };
 
+/** the planted beds by the road behind the trees: its curb, and the fence behind the bed */
+const CURB = [[452, -325], [445, -329], [438, -332.7], [430, -337.5], [420, -343], [412, -347.3], [404, -352.5], [396, -357.6], [388, -362.8], [380, -367.8], [370, -374], [360, -379.6], [352, -384], [344, -388.6], [335, -393.8]];
+const BED_TREES = [[351, -379.6, 5, 2.5], [365.4, -371.6, 4.8, 2.4], [371.6, -366.8, 5.4, 2.6], [383, -359.6, 5.4, 2.8], [412.5, -342.6, 7.5, 3.4], [357, -394.6, 4.6, 2.2]];
+/** the trees as they stand, and the beds' own: those over the road stand at its edge, their crowns out over it
+ * @template {{ x: number, y: number, h: number, base: number, r: ArrayLike<number> }} T @param {T[]} T0 @param {ArrayLike<number>} X @param {ArrayLike<number>} Y @returns {T[]} */
+export function mtsacBed(T0, X, Y) {
+  const all = T0.map((t) => {
+    if (!(t.base > 0) || t.x < 330 || t.x > 470 || t.y > -315 || t.y < -412) return t;
+    let b = 0, d = 4.8;
+    for (let s = 2450; s < 2620; s++) { const q = Math.hypot(t.x - X[s], t.y - Y[s]); if (q < d) { d = q; b = s; } }
+    if (!b) return t;
+    const dx = X[b + 3] - X[b - 3], dy = Y[b + 3] - Y[b - 3], l = Math.hypot(dx, dy);
+    return { ...t, x: X[b] - (4.8 * dy) / l, y: Y[b] + (4.8 * dx) / l };
+  });
+  const add = (/** @type {any} */ t) => all.push(t);
+  for (const [x, y, h, r] of BED_TREES) add({ x, y, h, base: h * 0.3, r: [0.75, 1, 0.85, 0.45].map((k) => k * r) });
+  for (let i = 0; i + 1 < CURB.length; i++) {
+    const [a, b] = [CURB[i], CURB[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, sg = ny > 0 ? 1 : -1;
+    for (let u = 0.4; u < l; u += 1.25) for (let o = 1; o < 7; o += 1.2) {
+      const k = H1(Math.round((i * 40 + u) * 10), Math.round(o * 10)), x = a[0] + ((b[0] - a[0]) * u) / l + sg * nx * (o + 0.4 * k), y = a[1] + ((b[1] - a[1]) * u) / l + sg * ny * (o + 0.4 * k);
+      const back = x > 434 ? -326.6 + (x - 434) * 0.16 : x > 356 ? -374.6 + (x - 356) * 0.626 : x > 338 ? -384 + (x - 338) * 0.5 : -389;
+      if (k < 0.16 || y > back || (x > 341 && x < 347.4 && y > -388.4) || BED_TREES.some((t) => Math.hypot(t[0] - x, t[1] - y) < 0.8)) continue;
+      add({ x, y, h: 0.4 + 0.35 * k, base: 0, r: [0.38, 0.42, 0.36, 0.2] });
+    }
+  }
+  return all;
+}
+
 // Video-accurate Mt. SAC zones (meters along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
 // the Valley Loop is run twice on the one path (LOOP_A to LOOP_A + LOOP the first time), its fences the same both times
 const LOOP_A = 160, LOOP = 744;
@@ -49,7 +77,7 @@ const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [728,
   [728 + LOOP, 843 + LOOP], [2731, 2904], [2928, 2993], [3960, 4034]]);
 const CHAIN_L = /** @type {[number, number][]} */ ([[3031, 3171]]);
 // (open where the race is on the road that comes in behind the trees)
-const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2440], [2476, 2572]]);
+const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2440]]);
 const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]]);
 export const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
 // the black iron fence along the lawn's far side, between it and the parking lot (video 11:00)

@@ -2,7 +2,7 @@
 // inputs, the sheet it makes, a member's career recording its meets from the sheets, and the
 // team page.
 
-import { RNG, hashStr, ordinal, fmtTime, stop } from '../util.js';
+import { RNG, hashStr, ordinal, fmtTime, stop, allAtOnce } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { courseFor, meetDistance } from '../data/courses.js';
@@ -75,6 +75,30 @@ function qualified(def, sheets, uid, { season, key, div, sex }) {
   const wi = teamSchedule(def, season, sex).findIndex((e) => e.type === 'meet' && e.meet.key === key);
   if (wi < 0) return false;
   return !!at(sheets, sheetKey(stepOf(season, wi, 'xc', def), div))?.q[uid];
+}
+/**
+ * Known already that nobody on the team is in a division's championship at step g: the round before it was run and
+ * no one got through, or nobody was in that one either. On the track that takes the rows too: who was in what.
+ * @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @param {Rows} [rows] @returns {boolean}
+ */
+export function nobodyIn(def, sheets, g, div, rows) {
+  const dm = divMeet(def, g, div), key = dm?.meet.needs;
+  if (!dm || !key || (dm.meet.track && !rows)) return false;
+  const { season, part } = dm.pos, wi = teamSchedule(def, season, dm.sex, part).findIndex((e) => e.type === 'meet' && e.meet.key === key);
+  if (wi < 0) return false;
+  const before = stepOf(season, wi, part, def);
+  if (dm.meet.track) return nobodyIn(def, sheets, before, div, rows) || noneThrough(def, sheets, before, div, rows ?? {});
+  const sh = at(sheets, sheetKey(before, div));
+  return sh ? !Object.values(sh.q).some(Boolean) : nobodyIn(def, sheets, before, div);
+}
+/** A track meet everyone has set the week of and run, and no one got further. @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @param {Rows} rows */
+function noneThrough(def, sheets, g, div, rows) {
+  const meet = meetAt(def, g, DIVS[div].sex);
+  if (!meet?.track || Object.values(rows).some((r) => isIn(r, g) && r.ath?.sex === DIVS[div].sex && !r.ath.over && !Object.keys(r.set).some((k) => Number(k) >= g))) return false;
+  return trackRaces(def, rows, g, div).filter((ev) => !isRelay(ev)).every((ev) => {
+    const sh = at(sheets, sheetKey(g, div, ev));
+    return sh && !Object.values(sh.m).some(([place, cs]) => T.getsThrough(meet, div, Number(ev), { place, time: cs / 100 }));
+  });
 }
 // The members in a division's cross country race at step g, as entries. A member who hasn't set
 // the week races as they last were; an old injury counts down. A redshirt runs open meets only,
@@ -360,8 +384,12 @@ function relayRace(def, inp, { ev, legs, pos, meet, team, course }) {
 // the computer runs everyone
 /** @param {TeamDef} def @param {Inputs} inp */
 export function simulate(def, inp) {
+  return allAtOnce(simulateSteps(def, inp));
+}
+/** @param {TeamDef} def @param {Inputs} inp @returns {Generator<void, TeamRace | null>} */
+function* simulateSteps(def, inp) {
   const race = computerRace(def, inp);
-  race?.simulateToEnd(0.25);
+  if (race) yield* race.endSteps(0.25);
   return race;
 }
 /** the race with the computer running everyone, not yet run (run it 0.25 s a step, as simulate does)
@@ -422,8 +450,10 @@ export function sheetFrom(def, inp, race) {
 // A sheet back into a race with its results, for a career to record. Null if it doesn't fit.
 // (A relay is run again: every device runs it the same way.)
 /** @param {TeamDef} def @param {Sheet} sheet @returns {TeamRace|null} */
-export function raceFromSheet(def, sheet) {
-  if (isRelay(sheet.ev)) { const r = simulate(def, sheet); return r?.runners.length === sheet.t.length ? r : null; }
+export const raceFromSheet = (def, sheet) => allAtOnce(fromSheetSteps(def, sheet));
+/** @param {TeamDef} def @param {Sheet} sheet @returns {Generator<void, TeamRace | null>} */
+function* fromSheetSteps(def, sheet) {
+  if (isRelay(sheet.ev)) { const r = yield* simulateSteps(def, sheet); return r?.runners.length === sheet.t.length ? r : null; }
   const race = buildTeamRace(def, sheet);
   if (race?.runners.length !== sheet.t.length) return null;
   const v = view(race), fin = /** @type {Runner[]} */ ([]);
@@ -515,11 +545,11 @@ export function sheetFits(c, sheet, uid) {
 // A sheet's race; or, if it doesn't fit this member's runner, the race run again on this device
 // with the runner as they are (`mine`: their entry now).
 /** @param {TeamDef} def @param {Sheet} sheet @param {string} uid @param {boolean} fits @param {() => Entry} mine */
-function sheetRace(def, sheet, uid, fits, mine) {
-  const race = fits ? raceFromSheet(def, sheet) : null;
+function* sheetRace(def, sheet, uid, fits, mine) {
+  const race = fits ? yield* fromSheetSteps(def, sheet) : null;
   if (race) return { race, used: /** @type {Sheet|null} */ (sheet), local: false };
   const inp = { ...sheet, ents: { ...sheet.ents, [uid]: mine() }, live: false };
-  const again = simulate(def, inp);
+  const again = yield* simulateSteps(def, inp);
   return { race: again, used: again && sheetFrom(def, inp, again), local: true };
 }
 /** @param {RaceView} race @param {string} uid this member's runner is the player's */
@@ -542,10 +572,10 @@ function raceWhyOf(c, P, e) {
 // Record a meet from its sheet in this member's career. `local` when the sheet didn't fit and
 // the meet was run again on this device with this runner as they are.
 /** @param {Career} c @param {TeamDef} def @param {Sheet|null} sheet @param {string} uid */
-function recordSheet(c, def, sheet, uid) {
+function* recordSheet(c, def, sheet, uid) {
   const meet = currentMeet(c);
   const fits = !!sheet && (sheetFits(c, sheet, uid) || (!at(sheet.ents, uid) && !!c.weekOut));
-  const run = sheet ? sheetRace(def, sheet, uid, fits, () => entryOf(c, careerStep(c), { afterSet: true })) : null;
+  const run = sheet ? yield* sheetRace(def, sheet, uid, fits, () => entryOf(c, careerStep(c), { afterSet: true })) : null;
   const race = run?.race;
   if (!run || !race) return { lines: ['The meet could not be run.'], local: true, sheet: null };
   const used = run.used, v = view(race);
@@ -585,7 +615,7 @@ function placeLines(race, P) {
 // career: each event, the relay, then what the meet meant (rounds, the NCAA lists). A sheet that
 // doesn't fit is run again here, as for cross country.
 /** @param {Career} c @param {TeamDef} def @param {Sheet[]} sheets @param {string} uid @param {number} g */
-function recordTrackMeet(c, def, sheets, uid, g) {
+function* recordTrackMeet(c, def, sheets, uid, g) {
   const meet = currentMeet(c), cur = beginTrackMeet(c, meet, sheets, uid);
   /** @type {{ev?:EvKey, race:TeamRace, sheet:Sheet|null}[]} */
   const races = [];
@@ -593,7 +623,8 @@ function recordTrackMeet(c, def, sheets, uid, g) {
   const lines = [];
   let local = false;
   for (const sheet of sheets) {
-    const run = trackSheet(c, def, sheet, uid, g);
+    // (only before the first is recorded: recording saves, and a page closed halfway through a meet would record that one twice)
+    const it = trackSheet(c, def, sheet, uid, g), run = races.length ? allAtOnce(it) : yield* it;
     if (run.local) local = true;
     if (!run.race) continue;
     const v = view(run.race), e = run.used ? at(run.used.ents, uid) : undefined, relay = isRelay(sheet.ev);
@@ -653,7 +684,13 @@ function trackSheet(c, def, sheet, uid, g) {
  * @param {Career} c @param {TeamDef} def
  * @param {{g:number, sheets:Record<string, Sheet>, uid:string, rows?:Rows|null, now?:number}} o
  */
-export function catchUp(c, def, { g, sheets, uid, rows = null }) {
+export const catchUp = (c, def, o) => allAtOnce(catchUpSteps(c, def, o));
+/**
+ * The same a step at a time, for a page that has other things to do meanwhile (weeks away can hold races to be run again
+ * here: ui/runOut.js). Left off anywhere and begun again, it goes on from the last week recorded.
+ * @param {Career} c @param {TeamDef} def @param {Parameters<typeof catchUp>[2]} o
+ */
+export function* catchUpSteps(c, def, { g, sheets, uid, rows = null }) {
   const mp = mpOf(c);
   /** @type {Recorded[]} */
   const lines = [];
@@ -671,14 +708,15 @@ export function catchUp(c, def, { g, sheets, uid, rows = null }) {
       auto.push(k);
     }
     const e = K.current(c);
-    if (e?.type === 'meet') need = meetWeek(c, def, e, k, { sheets, uid, rows, lines });
+    if (e?.type === 'meet') need = yield* meetWeek(c, def, e, k, { sheets, uid, rows, lines });
     if (need) break;
     const st = K.nextWeek(c);
     mp.rec = k;
-    if (st !== 'season-end') continue;
+    if (st !== 'season-end') { yield; continue; }
     const nx = stepPos(def, k + 1), b = partBreak(c, def, k);
     const title = nx.season === c.season && nx.part !== 'xc' ? PART_NAME[nx.part] : 'The summer';
     if (b.length) lines.push({ g: k, title, lines: b });
+    yield; // (not before the next season is begun: a save made at a yield is gone on from)
   }
   K.saveCareer(c);
   return { lines, auto, need };
@@ -686,15 +724,15 @@ export function catchUp(c, def, { g, sheets, uid, rows = null }) {
 // A meet week: record it from its sheets, or say which race it needs.
 /**
  * @param {Career} c @param {TeamDef} def @param {Extract<SchedEntry, {type:'meet'}>} e @param {number} k
- * @param {{sheets:Record<string, Sheet>, uid:string, rows:Rows|null, lines:Recorded[]}} o @returns {Need|null}
+ * @param {{sheets:Record<string, Sheet>, uid:string, rows:Rows|null, lines:Recorded[]}} o @returns {Generator<void, Need|null>}
  */
-function meetWeek(c, def, e, k, { sheets, uid, rows, lines }) {
+function* meetWeek(c, def, e, k, { sheets, uid, rows, lines }) {
   const meet = e.meet, div = divOf(c.tier, c.sex), skipped = K.meetSkipped(c, e);
   if (!meet.track) {
     if (skipped) return null;
     const sheet = at(sheets, sheetKey(k, div));
     if (!sheet) return { g: k, div, meet };
-    const r = recordSheet(c, def, sheet, uid);
+    const r = yield* recordSheet(c, def, sheet, uid);
     lines.push({ g: k, title: meet.name, lines: r.lines, race: r.race, local: r.local, sheet: r.sheet });
     return null;
   }
@@ -704,7 +742,7 @@ function meetWeek(c, def, e, k, { sheets, uid, rows, lines }) {
   const miss = evs.find((ev) => !at(sheets, sheetKey(k, div, ev)));
   if (miss != null) return { g: k, div, ev: miss, meet };
   if (evs.length || !skipped) {
-    const r = recordTrackMeet(c, def, evs.map((ev) => sheets[sheetKey(k, div, ev)]), uid, k);
+    const r = yield* recordTrackMeet(c, def, evs.map((ev) => sheets[sheetKey(k, div, ev)]), uid, k);
     lines.push({
       g: k, title: meet.name, lines: r.lines, race: r.race, races: r.races, local: r.local, sheet: r.sheet,
     });
@@ -730,12 +768,12 @@ export function setWeek(c, g) {
  * @typedef {{races:RaceLine[], live:boolean}} TrackDiv
  * @typedef {XcDiv | TrackDiv} DivResult
  * @typedef {{g:number, part:TeamPart, week:number, name:string, course:string, champ:boolean, needs:string|null,
- *   divs:Partial<Record<string, DivResult>>}} MeetRow
+ *   divs:Partial<Record<string, DivResult>>, out:string[]}} MeetRow (out: the divisions nobody here got through to)
  */
 // The team's meets in a season, with each division's team result (cross country), or each
 // member's races (track: `races`, [{ uid, ev, place, time, of }]).
-/** @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} season */
-export function seasonResults(def, sheets, season) {
+/** @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} season @param {Rows} [rows] who was in what: without them, nothing is said of a track championship nobody got to */
+export function seasonResults(def, sheets, season, rows) {
   /** @type {MeetRow[]} */
   const out = [];
   /** @type {Record<string, Sheet[]>} */
@@ -751,13 +789,13 @@ export function seasonResults(def, sheets, season) {
         if (!row) {
           row = {
             g, part, week: e.week, name: e.meet.name, course: e.meet.course, champ: !!e.meet.champ,
-            needs: e.meet.needs ?? null, divs: {},
+            needs: e.meet.needs ?? null, divs: {}, out: [],
           };
           out.push(row);
         }
         const res = part === 'xc'
           ? xcResult(at(sheets, sheetKey(g, div))) : trackResult(at(byStep, `${g}|${div}`) ?? []);
-        if (res) row.divs[div] = res;
+        if (res) row.divs[div] = res; else if (nobodyIn(def, sheets, g, div, rows)) row.out.push(div);
       });
     }
   }

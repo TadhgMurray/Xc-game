@@ -49,8 +49,9 @@ test('a course in other weather runs the same route, and a race at another lengt
   assert.equal(routed(a, 6000), routed(c, 6000));
 });
 
-test('a time from before a race had its real route is kept, and not set against those on it', async () => {
+test('a time from before a race had its real route is kept, and not set against those on it', async (t) => {
   const mem = new Map();
+  const had = globalThis.localStorage; t.after(() => { globalThis.localStorage = had; }); // (the tests after it, run in one go, keep theirs)
   globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, String(v)), removeItem: (k) => void mem.delete(k) };
   const { recordRace, topList, oldList, hasOld, loadBook, meetRecords } = await import('../js/game/records.js');
   const { Race } = await import('../js/sim/race.js'), { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG, store } = await import('../js/util.js');
@@ -83,5 +84,6 @@ test('a route has a version: its own per race, none for the end of the lap, the 
   // a lap traced again: its own version where the race has no route too, so old times there aren't today's
   const { wayKey } = await import('../js/sim/route.js'), { hasOld } = await import('../js/game/records.js');
   assert.equal(routeVersion(courseById('panorama'), 4000), 'lap2');
+  assert.equal(routeVersion(courseById('mtsac'), 4828), 'lap2'); // (on the real road by Lot L since)
   assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('vcp', 5000));
 });

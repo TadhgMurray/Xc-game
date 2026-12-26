@@ -27,13 +27,13 @@ import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
-import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
+import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
-import { inWater } from './chaseRoads.js';
+import { wetNear } from './chaseRoads.js';
 import { START_WATER } from '../data/startWater.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
@@ -77,7 +77,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -181,7 +181,8 @@ export class ChaseView {
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
-  lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  lap = 1;
+  /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
@@ -460,7 +461,7 @@ export class ChaseView {
     let widest = 0;
     for (const w of hwL) widest = Math.max(widest, w);
     yield;
-    const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
+    const all = this.sc.course.id === 'mtsac' ? mtsacBed(lidarTrees(L), X, Y) : lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     // how many trees stand in each 12 m square: one in the open or at a wood's edge (a square beside it with none) is
     // seen whole, one inside a wood is a piece of its roof
@@ -1208,6 +1209,7 @@ export class ChaseView {
     const lat = Math.abs(dx * this.sy_ - dy * this.cy_);
     return lat > fwd * (this.sc.W / 2 / this.F) * 1.05 + m ? 0 : fwd;
   }
+  /** the trees by the course up to sMax, onto items @param {number} cs @param {number} sMax @param {Item[]} [items] */
   treeItems(cs, sMax, items = []) {
     if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
       const S = this._S ?? [];
@@ -1493,7 +1495,7 @@ export class ChaseView {
     const sc = this.sc, th = sc.theme, wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
-    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
+    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : (/** @type {Partial<Record<string, number>>} */ ({ fog: 1, rain: 0.6 }))[sc.course.weather] ?? 0;
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
@@ -1671,13 +1673,13 @@ export class ChaseView {
     // the trees go into the 3D picture, at their own distance, hidden pixel by pixel by any ground in front; the rest is
     // drawn on the canvas, between batches of trees, far to near
     const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
-    const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
+    /** @type {RecCtx} */ const rec = /** @type {any} */ (this)._rec?.g === gl ? /** @type {any} */ (this)._rec : (/** @type {any} */ (this)._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
     rec.real = ctx;
     { const t = ctx.getTransform(); rec.base = [t.a, t.b, t.c, t.d, t.e, t.f]; } // (the same for every item: read once)
     // the runner followed: a tree between the lens and them, in the middle of the picture, isn't drawn (it stood
     // in front of the camera for seconds at a time in the woods, the picture all trunk and leaves)
     const f = this.lastF, fp = f ? this.side(this.at(f.s), this.laneOf(f)) : null;
-    const dF = fp ? this.cs3(fp[0], fp[1], this.z(f.s))[2] : -1;
+    const dF = fp ? this.cs3(fp[0], fp[1], this.z(/** @type {Runner} */ (f).s))[2] : -1;
     // the tree being drawn: how far off, how much of it shows, and that for its size (null: not worked out yet)
     let d = 0, fade = 1, /** @type {number | null} */ big = null;
     /** @type {NonNullable<Scene['treeSink']>} */
@@ -2180,7 +2182,7 @@ export class ChaseView {
   /** the open water around the course: this race's own where its wide start is by it @returns {number[][] | undefined} */
   water() { const sc = this.sc; return START_WATER[sc.course.id]?.[Math.round(sc.track.D)] ?? lidarOf(sc.course.id)?.osm?.water; }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
-  wetAt(x, y, m) { const W = this.water(); return !!W && inWater(W, x, y, m); }
+  wetAt(x, y, m) { const W = this.water(); return !!W && wetNear(W, x, y, m); }
   /**
    * Whether a fan off to `side` of the course at s, `off` past its edge, stands clear of the course: where two
    * stretches run side by side, one beside the one stretch stood on the other.

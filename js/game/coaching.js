@@ -2,7 +2,7 @@
 // seven, and the JV), the coach's plan, team workouts, personalities and buy-in, sore runners,
 // team talks and a development project. Bought-in runners get up to +15% from training.
 
-import { clamp, hashStr, fmtTime, RNG } from '../util.js';
+import { clamp, hashStr, fmtTime, RNG, list } from '../util.js';
 import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
@@ -306,10 +306,18 @@ export function summerGuess(d, k, n = GUESSES) {
 export const GUESSES = 6;
 /** One of those times: how many sore or hurt at the end of it. @param {Team} d @param {SummerKey} k @param {number} i */
 export function summerOnce(d, k, i) {
+  const g = summerSteps(d, k, i);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** the same, a week of it at a time, for a page that is to stay live meanwhile @param {Team} d @param {SummerKey} k @param {number} i @returns {Generator<void, number>} */
+export function* summerSteps(d, k, i) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
   const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
     roster: d.roster.map(copyOf) });
-  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
+  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) {
+    for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
+    yield;
+  }
   return t.roster.filter((a) => a.sore || a.injury > 0).length;
 }
 
@@ -567,7 +575,7 @@ export function workoutNotes(d, name) {
   const best = rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = rows.filter((r) => r.faded);
   /** @param {WorkoutRow[]} rs */
-  const names = (rs) => rs.slice(0, 3).map((r) => name(r.id)).join(', ');
+  const names = (rs) => list(rs.slice(0, 3).map((r) => name(r.id)));
   const what = W.lc(SESSIONS[v.key].label);
   const were = best.length > 1 ? 'were' : 'was';
   if (best.length) L.push({ t: `Tuesday's ${what}: ${names(best)} ${were} flying.`, k: 'good' });

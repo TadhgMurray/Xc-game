@@ -172,6 +172,8 @@ def draw():
     # a bridge the map ends short of its banks (the land as measured goes up past its ends): so many meters longer at each end
     # (Van Cortlandt's old railway bridge: over the parkway, and over the course beside it)
     LONGER={'w105354674':(13,10)}
+    # only the course joins these to anything, and drawn they are nothing: planks in open grass with no creek to see (Detweiller), or not to be seen (Reno)
+    BARE={'w857426121','w857426122','w1104817040'}
     for c,BB in real.items():
         if only and c not in only: continue
         p=f'{R}js/data/osm/{c}.js'; head,o=open(p).read().split('export const OSM = '); o=json.loads(o.rstrip().rstrip(';'))
@@ -209,12 +211,14 @@ def draw():
             # (own: a race whose wide start is on the bridge: water of its own, clear of it)
         decks=[LineString(list(zip(r[3::2],r[4::2]))).buffer(r[1]/2+4.5,cap_style='flat') for r in o['roads'] if len(r)>=7 and r[2]&2]
         lines=[(None,LineString(list(zip(r[3::2],r[4::2])))) for r in o['roads'] if len(r)>=7]+[(b['id'],LineString(b['pts'])) for b in BB if b['over'] and b['d']<=350 and b['sub']=='road' and b['cls'] in FOOT and all(len(q)>1 for q in b['app'])]
+        byrun=lambda P: any(LineString(q).distance(Point(p))<h+2.5 for p in P for q,h,D in runs if not D)
         tied=lambda p,b: any(k!=b['id'] and l.distance(Point(p))<3 for k,l in lines)
         for b in BB:
             y=LineString(b['pts'])
             if b['sub']=='road' and b['cls'] in FOOT and b['d']<=350 and b['len']>=3:
                 why=None if b['over'] else 'nothing under it on the map'
-                if not why and not all(len(q)>1 and (LineString(q).length>5 or LineString(q).intersects(asph)) or tied(p,b) for q,p in zip(b['app'],(b['pts'][0],b['pts'][-1]))): why='it leads nowhere on the map'
+                # (a path on from each end, or the course, which is the way on where it comes to the bridge itself or to its short path's end)
+                if not why and not all(len(q)>1 and (LineString(q).length>5 or LineString(q).intersects(asph)) or tied(p,b) or b['id'] not in BARE and byrun([p]+q[-1:]) for q,p in zip(b['app'],(b['pts'][0],b['pts'][-1]))): why='it leads nowhere on the map'
                 if not why and any(k.intersection(y).length>.6*y.length for k in decks): why="a road bridge's own sidewalk"
                 if not why and any(y.interpolate(.5,normalized=True).distance(q)<2 for q in have): why='mapped twice'
                 if why: left.setdefault(why,[]).append((c,b['len'])); continue

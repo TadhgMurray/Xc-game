@@ -270,7 +270,8 @@ export function listPanel(d) {
   if (!rows.length) return '';
   const ind = d.part === 'indoor';
   const list = rows.slice(0, 10).map((r) => `<li><span class="wk">${r.on ? `~${r.rank}` : '—'}</span><span class="t">${esc(r.name)}<small>${esc(eventName(r.ev))}, standard ${fmtTime(r.std, 2)}</small></span><span class="rs num">${fmtTime(r.sb, 2)}</span></li>`).join('');
-  return panel(ind ? 'NCAA Indoor list' : 'First Round list', `<p class="muted" style="font-size:14px;margin:0 0 6px">Top ${ind ? 16 : 48} go${ind ? '' : `, ${T.ncaaRegion(d.team.region ?? d.region)} region`}.</p><ul class="sched">${list}</ul>`);
+  return panel(`${T.listName(TM.runnerView(d, d.roster[0]), ind)} list`, // (NAIA's is the Qualifier list)
+    `<p class="muted" style="font-size:14px;margin:0 0 6px">Top ${ind ? 16 : 48} go${ind ? '' : `, ${T.ncaaRegion(d.team.region ?? d.region)} region`}.</p><ul class="sched">${list}</ul>`);
 }
 /** @param {{ ev: number, time?: number, sb?: number | null }[]} ps @param {'time' | 'sb'} k */
 const marks = (ps, k) => ps.map((p) => `${esc(evShort(p.ev))} <span class="num">${fmtTime(p[k] ?? 0, 2)}</span>`).join(', ');

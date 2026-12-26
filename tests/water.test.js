@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { waterGeom, inWater } from '../js/render/chaseRoads.js';
+import { waterGeom, inWater, wetNear } from '../js/render/chaseRoads.js';
 import { PACK, UNPACK } from '../js/render/buildJobs.js';
 import { buildPlan } from '../js/sim/plan.js';
 import { Track } from '../js/sim/track.js';
@@ -44,7 +44,7 @@ test('water: a lake whose bed the course beside it lifts is over it all the way 
 
 /** @type {{ id: string, W: number[][], F: any[][] }[]} */ const wet = [];
 for (const f of readdirSync(new URL('../js/data/osm/', import.meta.url))) {
-  const { OSM } = await import(`../js/data/osm/${f}`);
+  const { OSM: OSM } = await import(`../js/data/osm/${f}`);
   if (OSM.water) wet.push({ id: f.slice(0, -3), W: /** @type {number[][]} */ (OSM.water), F: OSM.roads.filter((/** @type {any[]} */ r) => r[0] === 'f') });
 }
 test('water: some courses have it', () => assert.ok(wet.length >= 2));
@@ -117,4 +117,17 @@ test('water: what the build worker is sent keeps every part of a map: roads, bui
     const p = PACK.osmGeom([o, 7]), got = UNPACK.osmGeom(structuredClone(p.args, { transfer: p.move }));
     assert.deepEqual(got, [o, 7]);
   }
+});
+
+test('water: asked by its own square of the map (wetNear), a spot is as wet as asked of all of it', async () => {
+  let n = 0, wet = 0;
+  for (const id of ['hershey', 'sunkenmeadow', 'killens', 'mcalpine']) {
+    const { OSM: OSM } = await import(`../js/data/osm/${id}.js`), W = OSM.water;
+    let k = 1; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+    for (const w of W) for (let i = 2; i < 2 + 2 * w[1]; i += 2) for (let r = 0; r < 4; r++) {
+      const x = w[i] + (rnd() - 0.5) * 24, y = w[i + 1] + (rnd() - 0.5) * 24, m = [0, 0.4, 0.8, 1, 3][n++ % 5], a = inWater(W, x, y, m);
+      assert.equal(wetNear(W, x, y, m), a, `${id} (${x}, ${y}) within ${m}`); if (a) wet++;
+    }
+  }
+  assert.ok(wet > 1000 && n - wet > 1000, `${wet} of ${n}`);
 });
