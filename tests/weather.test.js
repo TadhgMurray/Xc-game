@@ -160,6 +160,7 @@ const NORMALS = {
   natchitoches: [9.7, 29.7], // Natchitoches, LA (USC00166582)
   parkhurst: [-12.2, 20.9], // Jamestown, ND (USW00014919)
   cabell: [1.9, 25.4], // Pea Ridge, WV (USC00466912)
+  hpa: [19.4, 23.1], // Puukohola Heiau, HI (USC00518422), 4.6 cooler for being 710 m higher
   spokane: [-1.6, 21.7], // Spokane, WA (USW00024157)
   abbey: [15.4, 27.4], // Saint Leo, FL (USC00087851)
   blueriver: [-2.2, 23.6], // Shelbyville, IN (USC00127999)

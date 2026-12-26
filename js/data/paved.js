@@ -15,8 +15,8 @@
  * more: what there is, in a file of the venue's own (paved/<id>.js): a race needs only its own venue's
  * ground: that, once it has come (moreGround)
  * bare: the course's meters [from, to] drawn as the ground they lie on, where what's listed here is what's run on
- * oval: a 400 m track, as xcTracks.js draws them: its middle, the way its straights lie, its color and lanes
- * @typedef {{ more?: () => Promise<{ GROUND: Ground[] }>, ground?: Ground[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col: string } }} Venue
+ * oval: a 400 m track, as xcTracks.js draws them: its middle, the way its straights lie, its lanes, and its color if not the usual red
+ * @typedef {{ more?: () => Promise<{ GROUND: Ground[] }>, ground?: Ground[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col?: string } }} Venue
  */
 
 const BLUE = '#4d7fae';
@@ -112,6 +112,7 @@ export const PAVED = {
   natchitoches: { more: () => import('./paved/natchitoches.js') },
   parkhurst: { more: () => import('./paved/parkhurst.js') },
   cabell: { more: () => import('./paved/cabell.js') },
+  hpa: { more: () => import('./paved/hpa.js'), oval: { at: [126.6, -461.7], u: [0.5628, -0.8266], str: 101.2, r: 31, w: 10.2, lanes: 8 } },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */
