@@ -24,6 +24,6 @@
 @media (max-width: 560px) {
   .mt-legs { grid-template-columns: minmax(0, 1fr); }
   .mt-races li { grid-template-columns: minmax(0, 1fr); }
-  .mt-races li .rs { text-align: left; white-space: normal; }
+  .mt-races li .rs { text-align: left; white-space: normal; max-width: none; }
 }
 @media (max-width: 480px) { .mt-card { grid-template-columns: minmax(0, 1fr) !important; } .mt-card > div:first-child { height: 150px !important; } }
