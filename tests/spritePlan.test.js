@@ -107,3 +107,39 @@ test('a runner whose own sprite is late: one of theirs made already, theirs shru
   spent();
   assert.equal(pp.back(ctx, who('d'), 0, 0, 300 / px, {}), false, 'but none blown up past 1.6 times');
 });
+
+test("a fan about to come into view: the very picture they'll be drawn with, asked for once, and again only if there was no room", () => {
+  const pp = /** @type {any} */ (people(32)), sp = /** @type {any} */ ({ seed: 9, h: 1.8, cheer: 0.9, coat: '#a00', hat: null, umbrella: null });
+  pp.tick(); pp.fanSoon(sp, 20.5, 3, 3);
+  const want = pp.sends.map((/** @type {any} */ p) => p.key), k = pp.sends[0].k;
+  pp.sends.length = 0; pp.fanSoon(sp, 20.5, 3, 3);
+  assert.deepEqual([want.length, pp.sends.length], [1, 0]);
+  // (then they are seen: that picture and no other is looked for)
+  /** @type {any[]} */ const drawn = [];
+  pp.cache.set(want[0], { k, size: 1 }); pp.put = (/** @type {any} */ _c, /** @type {any} */ s) => { drawn.push(s); };
+  pp.sprite = () => { throw new Error('made on the page'); };
+  assert.ok(pp.fan({}, 0, 0, 20.5, sp, 3, { cold: false }) && drawn[0] === pp.cache.get(want[0]));
+  // (just short of the next size: that one too, after the sure one)
+  let s = 20.5; while (pp.fanBand(s) === k) s *= 1.002;
+  pp.sends.length = 0; pp.cache.clear(); pp.fanSoon(sp, s / 1.01, 3, 3);
+  assert.deepEqual(pp.sends.map((/** @type {any} */ p) => [p.k > k, p.due]), [[false, 3], [true, 5]]);
+  // (no room: not taken as asked)
+  const full = /** @type {any} */ (people(32)); for (let i = 0; i < 500; i++) full.going.add(`x${i}`);
+  full.tick(); full.fanSoon(sp, 20.5, 3, 3); assert.equal(full.sends.length, 0);
+  full.going.clear(); full.fanSoon(sp, 20.5, 3, 3); assert.equal(full.sends.length, 1);
+  full.sends.length = 0; full.fanSoon({ ...sp, seed: 10, sign: true }, 20.5, 3, 3); assert.equal(full.sends.length, 0, "the man with the sign is the page's");
+});
+
+test('fans are looked for where the lens will be, and it and the runner it follows are put back', async () => {
+  const { ChaseView } = await import('../js/render/chase.js'), f = { s: 100 };
+  /** @type {any[]} */ const at = [];
+  const v = /** @type {any} */ ({ _fanS: null, cs: 92, cam: 'now', sc: { time: 0, timeScale: 32, opts: {}, W: 800, H: 600, insetBottom: 0, track: { D: 8000, features: [] }, course: {}, pp: { frameNo: 1, toWorker: () => true } },
+    setCamera(/** @type {number} */ dt) { at.push([f.s, dt]); this.cs = f.s - 8; this.cam = 'then'; }, lens() {}, fanOf: () => null,
+    scn: { fansAhead(/** @type {number} */ cs, /** @type {number} */ to, /** @type {number} */ due) { at.push([cs, to, due]); } } });
+  v.asIf = ChaseView.prototype.asIf;
+  const go = () => { at.length = 0; ChaseView.prototype.fansAhead.call(v, f, 0.02); return at.slice(); };
+  assert.deepEqual(go(), [], 'how fast it goes is not known yet');
+  f.s = 106; assert.deepEqual(go(), [[124, 0.06], [116, 766, 3]]);
+  assert.deepEqual([f.s, v.cs, v.cam], [106, 92, 'now']);
+  f.s = 106.4; assert.deepEqual(go(), [], 'slowly: not looked for');
+});

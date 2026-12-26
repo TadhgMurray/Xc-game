@@ -19,7 +19,7 @@ import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
-import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
+import { drawHall, hay, mill, trackFinish, prop, fan, fanAhead, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun } from './chaseRunner.js';
 import { VIEW } from './viewOpts.js';
@@ -99,6 +99,8 @@ const CLOSEST = 6.8, KNEE = 0.6;
 /** how far off the runner the camera stands, m, if the course has it `gap` m off @param {number} gap */
 const standOff = (gap) => (gap >= CLOSEST + KNEE ? gap : CLOSEST + Math.max(0, gap - CLOSEST + KNEE) ** 2 / (4 * KNEE));
 const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
+/** fans' pictures are asked for this many frames before they are wanted, once the lens goes this many meters a frame (fansAhead): slower,
+ * so few come into view a frame that looking for them cost as much as it saved */ const FANS_ON = 3, FANS_FAST = 0.5;
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
@@ -224,7 +226,7 @@ export class ChaseView {
     /** each meter's fan (null: none there), stakes and ropes; for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** @type {(Item | null | undefined)[]} */ this._stakeI = [];
     /** @type {(Item | null | undefined)[]} */ this._ropeI = [];
-    /** @type {any} */ this._fanTh = null;
+    /** @type {any} */ this._fanTh = null; /** who the lens followed last frame, and where they were @type {{ f: any, s: number } | null} */ this._fanS = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
@@ -927,12 +929,15 @@ export class ChaseView {
     this.asFirst(() => gl.preDraw(sc.ctx, { fogD: 1000, fogK: 0.3, snow: 0, ropeNear: ROPE_NEAR }));
   }
   /** f run with the camera where the first frame will have it, and the camera's state put back after @param {() => void} f */
-  asFirst(f) {
+  asFirst(f) { this.asIf(0, f); }
+  /** f run with the camera where it will be dt from now, by who it follows as they stand, and its state put back after
+   * @param {number} dt @param {() => void} f */
+  asIf(dt, f) {
     const sc = this.sc, keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_',
       'yawS', 'pitchS', 'snapped']);
     const o = /** @type {any} */ (this), was = keys.map((k) => o[k]);
     try {
-      this.setCamera(0);
+      this.setCamera(dt);
       this.lens(sc.W, sc.H - sc.insetBottom);
       if (this.cs != null) f();
     } catch (e) { console.warn(e); }
@@ -1486,6 +1491,7 @@ export class ChaseView {
       if (VIEW.see) this.focusOn(f);
       this.glItems(F, items, Math.min(sc.opts.reach ?? 1500, 3000));
       if (rolled) this.unroll(ctx);
+      this.fansAhead(f, dt);
       this.s0 = cs; this.s1 = sMax; return;
     }
     // far to near; things at the same place along the course (all the land past the far end of the stretch in view
@@ -1988,16 +1994,44 @@ export class ChaseView {
    */
   fanAt(items, mm, bridges) {
     if (this.glv) { // (the same fan at a meter every frame: worked out once)
-      if (this._fanTh !== this.sc.theme) { this._fanTh = this.sc.theme; this._fanI = []; }
-      let it = this._fanI[mm];
-      if (it === undefined) {
-        /** @type {Item[]} */ const one = [];
-        this.fanNew(one, mm, bridges);
-        it = this._fanI[mm] = one[0] ?? null;
-        if (it) it.kept = true;
-      }
+      const it = this.fanOf(mm, bridges);
       if (it) items.push(it);
     } else this.fanNew(items, mm, bridges);
+  }
+  /** the fan at a meter (null: none), the same one every frame @param {number} mm @param {any} bridges @returns {any} */
+  fanOf(mm, bridges) {
+    if (this._fanTh !== this.sc.theme) { this._fanTh = this.sc.theme; this._fanI = []; }
+    let it = this._fanI[mm];
+    if (it === undefined) {
+      /** @type {Item[]} */ const one = [];
+      this.fanNew(one, mm, bridges);
+      it = this._fanI[mm] = one[0] ?? null;
+      if (it) it.kept = true;
+    }
+    return it;
+  }
+  /**
+   * The fans' pictures asked of the worker for where the lens will be a few frames from now. They stand still and it goes along
+   * the course, so who will be in the picture then, how big, is known: those coming in at its side on a bend, or out of the distance,
+   * had none asked for until they were seen, and were made on the page, up to some sixty in a frame at 32x.
+   * @param {any} f who the lens follows @param {number} dt
+   */
+  fansAhead(f, dt) {
+    const sc = this.sc, was = this._fanS, step = was && was.f === f ? f.s - was.s : 0;
+    if (was) { was.f = f; was.s = f.s; } else this._fanS = { f, s: f.s };
+    if (!(step > FANS_FAST && step < 25) || !sc.pp?.toWorker() || sc.course.track) return;
+    const t = sc.time + FANS_ON * dt * (sc.timeScale || 1), s0 = f.s;
+    f.s = s0 + step * FANS_ON;
+    try {
+      this.asIf(dt * FANS_ON, () => {
+        const cs = /** @type {number} */ (this.cs), D = sc.track.D, to = Math.min(cs + (sc.opts.reach ?? 650), D + 41), bridges = featuresOf(sc.track, 'bridge');
+        for (let mm = Math.max(0, Math.ceil(cs - 3)); mm < to; mm++) {
+          const it = this.fanOf(mm, bridges);
+          if (it) fanAhead(this, it, FANS_ON, t);
+        }
+        this.scn?.fansAhead(cs, to, FANS_ON, t);
+      });
+    } finally { f.s = s0; }
   }
   /** fanAt, worked out @param {Item[]} items @param {number} mm @param {Feature[]} bridges */
   fanNew(items, mm, bridges) {

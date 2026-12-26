@@ -19,7 +19,7 @@ import { THING } from './tuftsGL.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
-import { underTent, barrier, startArch } from './chaseProps.js';
+import { underTent, fanAhead, tentAhead, barrier, startArch } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTall, tallNear } from './structures.js';
 import { PAVED } from '../data/paved.js';
@@ -160,6 +160,10 @@ export function* groundTiles(sc) {
     }
   });
 }
+
+/** how far on along the lap, or back if that is less @param {number} d @param {number} lap */
+const lapGap = (d, lap) => { const g = ((d % lap) + lap) % lap; return g > lap / 2 ? g - lap : g; };
+/** the crowds' fans a few frames on, on their way through (fansAhead) @type {Item[]} */ const CROWD_L = [];
 
 /** tufts()'s bases, kept from row to row @type {Basis} */ const MID = { x: 0.5, y: 0.5, ux: 0.5, uy: 0.5, vx: 0.5, vy: 0.5, d: 0.5, k: 0.5, s: 0.5, off: 0.5 };
 /** @type {Basis} */ const MID2 = { ...MID };
@@ -824,8 +828,7 @@ export class ChaseScenery {
     const cv = this.cv, D = this.sc.track.D, lap = cv.lap, pc = cv.lapPos(cs), sc = this.sc;
     for (const t of this.dayThings()) {
       if (t.kind !== 'tent') continue; // (a bus or a car is all in structures.js)
-      let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
-      const s = cs + ds;
+      const s = cs + lapGap(t.p - pc, lap);
       // wx, wy: where it stands, for chase.js to stand it on the nearest ground drawn there (reground)
       if (s > cs + 2 && s < sMax) list.push(
           { s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, _fog, it) => underTent(cv, ctx, t, it.s) });
@@ -838,6 +841,20 @@ export class ChaseScenery {
     }
     if (cs < 0 && sMax > 0) list.push(
         { s: 0, k: 'scn', draw: (ctx, fog) => startArch(cv, ctx, fog) });
+  }
+  /** the fans of the crowds and under the tents, as the lens will have them due frames from now: their pictures asked for (ChaseView.fansAhead)
+   * @param {number} cs @param {number} sMax @param {number} due @param {number} time */
+  fansAhead(cs, sMax, due, time) {
+    const cv = this.cv, pc = cv.lapPos(cs), L = CROWD_L;
+    for (const t of this.dayThings()) {
+      if (t.kind !== 'tent') continue;
+      const s = cs + lapGap(t.p - pc, cv.lap);
+      if (s > cs + 2 && s < sMax) tentAhead(cv, t, s, due, time);
+    }
+    L.length = 0;
+    this.crowds(L, cs, sMax);
+    for (const it of L) if (it.k === 'fan') fanAhead(cv, it, due, time);
+    L.length = 0;
   }
   /**
    * crowds several deep on the hills and in the last few hundred meters @param {Item[]} list @param {number} cs @param
