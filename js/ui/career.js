@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
-import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
+import { FOCUS, freshness, siteName, INJURIES, injuryName } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
@@ -531,11 +531,10 @@ function raceMeet(app, c, meet, live) {
 function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
-  const n = a.injury, L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
-  const p = Math.min(1, Math.max(0.08 + 0.12 * Math.max(0, L - 3), 0.06) * (1.3 + 0.8 * n));
-  const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
+  const n = a.injury, { p, pen, out } = K.backNow(c) ?? { p: 0, pen: 0, out: 0 }, slow = `your first races back will be ${(pen * 100).toFixed(1)}% slower.`;
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} ${/splints$/.test(I.label) ? "haven't healed yet" : "hasn't healed yet"}. ${p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance a week it goes again`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  const again = p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance it goes again this week`;
+  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} ${/splints$/.test(I.label) ? "haven't healed yet" : "hasn't healed yet"}. ${p > 0 ? `${again}, and ${slow} If it does, you'll be out for ${wks(out)} or more.` : `It won't go again, but ${slow}`}</p>`,
     ['Come back now', 'Keep rehabbing'],
     () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
