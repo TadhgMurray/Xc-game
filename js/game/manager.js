@@ -1344,7 +1344,7 @@ export function takeJob(d, i) {
   d.prospects = makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   const up = o.tier === 'college' && oldTier === 'hs' ? ', a step up to college' : '';
-  note(d, `${d.coach} ${fired ? 'was let go by' : 'left'} ${oldName} and takes over at ${t.name}${up}.`, 'good');
+  note(d, `${d.coach} ${fired ? '' : `left ${oldName} and `}takes over at ${t.name}${up}.`, 'good'); // (let go: the notebook has it already)
   saveDynasty(d);
   return true;
 }
