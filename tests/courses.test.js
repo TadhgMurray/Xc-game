@@ -387,7 +387,7 @@ test('Yankton Trail Park: distances, source and times', () => {
   assert.equal(routed(c, 10000), c, 'the 10K is the end of the lap');
   assert.equal(count(6000, 'The Short Turn'), 3);
   assert.ok(names(5000).every((n) => n.startsWith('The Twilight')));
-  assert.equal(count(8000, '8K East Loop'), 3); assert.equal(count(8000, '8K Big Loop'), 1);
+  assert.equal(count(8000, 'The East Loop'), 3); assert.equal(count(8000, 'The Big Loop'), 1);
 });
 
 test('Forest Akers East: distances, source and times', () => {
