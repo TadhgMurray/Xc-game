@@ -515,7 +515,7 @@ export function pace800(race, r, _tgt) {
   // the last 200-300 m: everything that's left. Nobody really speeds up at the end of an
   // 800; whoever slows down least wins it, unless they've saved enough for a true kick.
   if (dRem < P.kick[r.tactic]) return Math.min(ph.vmax, sus * 1.01,
-      race.effortRef(r) * (r.tactic === 'kick' ? 1.02 : 0.99));
+      race.effortRef(r) * ((r.tactic === 'kick' ? 1.02 : 0.99) + (r.kickOpen ? 0.015 : 0)));
   // out hard for position and the break, then the back straight, then the second lap
   if (r.s < 200) return Math.min(ph.vmax, sus * P.out[r.tactic]);
   const base = sus * (r.s < race.D / 2 ? 1 : 0.99) * MID[r.tactic];

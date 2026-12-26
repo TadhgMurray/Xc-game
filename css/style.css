@@ -443,7 +443,10 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .gauge .sus { position: absolute; top: -8px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-color: #7dffb0; border-bottom: 0; z-index: 2; }
 .tank { position: relative; height: 18px; border-radius: 0; background: var(--board2); overflow: hidden; }
 .tank i { position: absolute; inset: 0 auto 0 0; background: #fff; transition: background .3s; }
+.tank b { position: absolute; inset: 0 0 0 auto; border-left: 2px solid var(--board); background: linear-gradient(90deg, #58b36b 0 var(--has, 100%), transparent var(--has, 100%)); }
+.tank b[hidden] { display: none; }
 .tank.low i { background: var(--gold); }
+.tank.kick { box-shadow: 0 0 0 2px #7dffb0; } .tank.kick i { background: #7dffb0; }
 .tank.empty i { background: var(--flag); }
 .btns { display: flex; flex-wrap: wrap; gap: 5px; }
 /* race keys: small chunky keys with a lip; held or on, they light up */
@@ -784,6 +787,7 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
 .startlist td.wh { width: 100%; max-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 0; }
 .startlist tr.riv td:first-child { color: var(--flag); } .startlist tr.riv td:first-child::before { content: ""; display: inline-block; width: 9px; height: 13px; margin: 0 7px 0 0; vertical-align: -1px; background: linear-gradient(var(--flag), var(--flag)) 2px 0 / 7px 7px no-repeat, linear-gradient(var(--ink), var(--ink)) 0 0 / 2px 13px no-repeat; }
 #c-status .riv.good { color: #7dffb0; }
+#c-status .riv.kick { color: var(--gold); }
 #c-status .riv.bad { color: #ff9e8a; }
 
 /* The board button hides and shows the board at any size (it is hidden to start on phones). */
