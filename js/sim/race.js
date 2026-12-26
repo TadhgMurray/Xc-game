@@ -153,6 +153,7 @@ export class Race {
     const { divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
     this.goal = cfg.goal ?? null;
     this.cfg = cfg;
+    /** what its luck is drawn from (kept: a career's race is given none, and one drawn here) */ this.seed = seed;
     const course = this.course = routed(cfg.course, distance); // (the way this race really goes, where a map says)
     this.divKey = divKey;
     this.div = DIVISIONS[divKey];

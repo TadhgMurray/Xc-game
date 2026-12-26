@@ -73,8 +73,7 @@ span.mp-name { font-weight: 700; }
 .mp-fin .lcd { font-size: 30px; }
 .overlay .card.done h3 { flex-wrap: wrap; }
 .ticker div.ev-net { border-left-color: var(--gold); }
-/* online: one speed for everyone, and only the host ends the race */
-.mp-guest .speed { display: none; }
+/* online: only the host ends the race */
 .mp-guest [data-o2=res] { display: none; }
 
 @media (max-width: 1000px) {
@@ -116,8 +115,7 @@ span.mp-name { font-weight: 700; }
 .mp-touch .hud-where { flex: 1 1 0; max-width: none; padding: 4px 8px; margin: 0; border-left: 1px solid var(--board3); order: 2; }
 .mp-touch .hud-where .s { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp-touch .hud-top .iconbtn { height: 38px; min-width: 38px; padding: 0 8px; font-size: 13px; }
-.mp-touch .speed [data-sp="8"], .mp-touch .speed [data-sp="16"], .mp-touch .speed [data-sp="32"] { display: none; }
-.mp-touch .speed .cbtn { min-height: 32px; min-width: 36px; }
+.mp-touch .speed .cbtn { min-height: 32px; min-width: 34px; padding-left: 4px; padding-right: 4px; }
 .mp-touch .prof-box .lbl { flex-wrap: nowrap; }
 .mp-touch .mp-btns { flex: 1; grid-auto-rows: minmax(44px, 1fr); }
 .mp-turn { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(6, 7, 6, .92); color: #fff; padding: 24px; text-align: center; font-size: 20px; }

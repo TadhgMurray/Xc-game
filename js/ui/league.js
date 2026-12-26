@@ -3,12 +3,13 @@
 
 import { esc } from '../util.js';
 import * as LG from '../game/league.js';
-import { whoAmI, backend, createLeague, joinLeague, getLeague, putLeague, names } from '../net/account.js';
+import { whoAmI, backend, createLeague, joinLeague, getLeague, putLeague, names, numberOf } from '../net/account.js';
 import { loadCareer } from '../game/career.js';
 import { fullName } from '../sim/athlete.js';
 import { profilePage } from './profile.js';
 import { activeProfile, loadProfiles } from '../game/profiles.js';
 import { q, val, onPage, or, bandPage, tableHtml } from './pageKit.js';
+import { noTag } from './playerNo.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {ReturnType<typeof LG.loadLeagues>['list'][number]} League */
@@ -149,16 +150,16 @@ export async function leaguePage(app, code) {
   /** @param {{ uid: string, rank: number, w: number, l: number }} r */
   const row = (r) => {
     const e = C.entries[r.uid];
-    return `<tr class="${r.uid === L.uid ? 'me' : ''}"><td class="pl">${r.rank}</td><td>${esc(who(r.uid))}</td><td>${e ? `${esc(e.first)} ${esc(e.last)}<small class="muted"> ${esc(LEVEL[e.tier])}, season ${e.s}</small>` : '<span class="muted">No runner yet</span>'}</td><td class="opt">${e ? `<span class="swatch" style="background:${esc(e.team.colors[0])}"></span>${esc(e.team.name)}` : ''}</td><td class="r">${r.w}</td><td class="r">${r.l}</td></tr>`;
+    return `<tr class="${r.uid === L.uid ? 'me' : ''}"><td class="pl">${r.rank}</td><td>${esc(who(r.uid))}${noTag(numberOf(r.uid))}</td><td>${e ? `${esc(e.first)} ${esc(e.last)}<small class="muted"> ${esc(LEVEL[e.tier])}, season ${e.s}</small>` : '<span class="muted">No runner yet</span>'}</td><td class="opt">${e ? `<span class="swatch" style="background:${esc(e.team.colors[0])}"></span>${esc(e.team.name)}` : ''}</td><td class="r">${r.w}</td><td class="r">${r.l}</td></tr>`;
   };
   /** @param {{ m: string, vs: string, live?: boolean, me: number, th: number, d: number }} r */
-  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
+  const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${noTag(numberOf(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
   page(app, L.name, `
     <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this.</small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
     <p class="muted pf-small">A win is finishing ahead of a league friend at a meet.</p>
     <div class="grid2">
-      <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>
+      <div><h3>Head to head</h3>${others.length ? `<ul class="pf-list">${others.map((/** @type {string} */ u) => `<li><span>You v ${esc(who(u))}${noTag(numberOf(u))}</span><span class="r">${h2h[L.uid]?.[u] ?? 0}–${h2h[u]?.[L.uid] ?? 0}</span></li>`).join('')}</ul>` : '<p class="muted">Nobody else yet. Send them the code.</p>'}</div>
       <div><h3>Your recent meets</h3>${mine.length ? `<ul class="pf-list">${mine.map(meet).join('')}</ul>` : '<p class="muted">No meets against league friends yet.</p>'}</div>
     </div>
     <div class="btn-row"><button class="btn small" data-o="refresh" data-code="${esc(code)}">Refresh</button><button class="btn small ghost" data-o="leave" data-code="${esc(code)}">Leave on this device</button></div>`, () => leagueEntry(app));
