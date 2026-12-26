@@ -108,3 +108,36 @@ test('rows are made ready ahead of the lens, before the gun and as they go by, e
   assert.equal(new Set(made).size, made.length);
   s.cv.cs = 602; ready(600); s.cv.cs = 12; ready(10); // (the lens somewhere else)
 });
+
+test('rows to come go up a few a frame, so a late frame finds those it needs already there', () => {
+  const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype), R = new Array(256);
+  s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true }; s._rows = { on: [], R };
+  s.sc = { race: { t: 0 }, track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
+  s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (Math.abs(m - s.cv.cs) + 1), vy: 20 });
+  s.tuftRow = (/** @type {number} */ m) => (R[m & 255]?.m === m ? R[m & 255] : (R[m & 255] = { ...rowOf(20, m + 3), m, gen: m + 1 }));
+  for (let i = 0; i < 400; i++) s.tuftsTo(G, () => 400);
+  for (let m = 0; m < 128; m++) assert.ok(G.has(m, m + 1), `row ${m} there before the gun`);
+  s.cv.cs = 42; s.tuftsTo(G, () => 400); // (40 m on in one frame)
+  assert.ok(G.sent <= 6, `${G.sent} rows sent in it`);
+  for (let i = 0; i < 20; i++) { s.tuftsTo(G, () => 400); assert.ok(G.sent <= 6); }
+  for (let m = 40; m < 168; m++) assert.ok(G.has(m, m + 1), `row ${m} there`);
+  s.tuftsTo(G, () => 400); assert.equal(G.sent, 0, 'each once');
+});
+
+test('of the tufts hidden, the rows changed go up and no more than a few others, all of them right', () => {
+  const up = new Uint8Array(1024 * 128); let sent = 0;
+  const gl = new Proxy(card(), { get: (g, k) => (k === 'RED_INTEGER' ? 77 : k !== 'texSubImage2D' ? g[k] : (/** @type {any[]} */ ...a) => {
+    if (a[6] !== 77) return;
+    assert.ok(a[2] === 0 && a[4] === 1024); sent += a[5]; up.set(a[8].subarray(a[9], a[9] + 1024 * a[5]), a[3] * 1024);
+  }) });
+  const G = new TuftsGL(/** @type {any} */ (gl)), lens = { cx: 0, cyS: 0, F: 1, cy_: 1, sy_: 0, cp_: 1, sp_: 0 };
+  let r = 9; const rnd = () => (r = (r * 48271) % 2147483647) / 2147483647;
+  for (let f = 0; f < 300; f++) {
+    G.begin(); sent = 0; const on = new Set();
+    // (rows on both sides of the last one, as when those in view go around past it)
+    for (let i = 0; i < 6; i++) { const m = 120 + Math.floor(rnd() * 20); on.add(m & 127); G.hide(m, Math.floor(rnd() * 200), rnd() < 0.6); }
+    if (f % 9 === 0) { G.put(125, f, 0); on.add(125); }
+    G.row(120, 1, 0, 0, 0, 0, new Float64Array(3)); G.masks(lens, { w: 8, h: 8, dpr: 1, W: 8 });
+    assert.deepEqual(up, G.hid, `frame ${f}`); assert.ok(sent <= on.size * 4, `${sent} rows for ${on.size}`);
+  }
+});
