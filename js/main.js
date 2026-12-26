@@ -287,13 +287,14 @@ const DIV_KEYS = ['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG'];
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @type {Promise<{ Scene: typeof import('./render/scene.js').Scene, Race: typeof import('./sim/race.js').Race,
  *   makeField: typeof import('./game/fields.js').makeField, scoringFor: typeof import('./game/fields.js').scoringFor,
- *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance }> | null} */
+ *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance,
+ *   wayAhead: typeof import('./sim/raceSteps.js').wayAhead }> | null} */
 let attractModsP = null;
 const loadAttractMods = () => (attractModsP ??= Promise.all([
-  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'),
-]).then(([s, r, f, c]) => ({
+  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'), import('./sim/raceSteps.js'),
+]).then(([s, r, f, c, w]) => ({
   Scene: s.Scene, Race: r.Race, makeField: f.makeField, scoringFor: f.scoringFor,
-  COURSES: c.COURSES, raceDistance: c.raceDistance,
+  COURSES: c.COURSES, raceDistance: c.raceDistance, wayAhead: w.wayAhead,
 })));
 
 const attract = {
@@ -358,7 +359,7 @@ const attract = {
     // Before the first paint, warm multiple steps per frame (a call or two) so the live scene appears quickly.
     if (!this.shown) {
       let ok = false;
-      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 12;); // (a call is up to 16 ms and more: with 24 here, two of them)
+      for (const t0 = performance.now(); !(ok = scene.warmUp(8)) && performance.now() - t0 < 12;); // (short calls, as the last piece of one runs over)
       if (!ok) return;
     } else if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
@@ -400,7 +401,7 @@ const attract = {
    * @param {Scene} scene @returns {Generator<void, void>} */
   *nextSteps(scene) {
     if (!this.mods) return;
-    const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
+    const { Race, makeField, scoringFor, COURSES, raceDistance, wayAhead } = this.mods;
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
     const first = !this.race;
@@ -409,6 +410,7 @@ const attract = {
       nTeams: first ? 6 : (tier === 'pro' ? 10 : 12) })));
     const D = raceDistance(course, divKey);
     yield;
+    yield* wayAhead(course, D, field.entrants.length); // (made with the race, they were a tenth of a second of a slow phone's page)
     const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams,
       scoring: scoringFor(tier) });
     yield;
