@@ -69,7 +69,6 @@ export const KNOWN = {
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
-  cedarville: [[609, -985, 'a drive ends at the field']],
   calvin: [[102, -757, 'a lane ends in the trees']],
   hardwick: [[808, -203, 'a street end between houses']],
   harlow: [[183, -285, 'the edge of a parking lot'], [147, -330, 'the edge of a parking lot'], [101, -388, 'the edge of a parking lot'], [68, -432, 'the edge of a parking lot']],
