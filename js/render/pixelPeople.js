@@ -56,7 +56,7 @@ const FAN_FRAMES = 300;
  * @typedef {{ key: string, k: number, box?: number[], spec?: Spec, o?: { ss: number, cover: number }, back?: { at: number, tn: number, specAt: (at: number, kk: number, tn: number) => Spec }, guess?: number, near?: boolean, none?: boolean, held?: boolean, due?: number, from?: { code: number } }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full,
  * held: a runner's, with one as good to stand in if it's late (covered), back: a runner's from behind, its box, spec and o worked out only once there is room for it (whole), from: what was planned from, forgotten if there was no room to ask (so it is planned again)
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, cols?: number[] }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, prof?: Int16Array, cols?: Uint32Array }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -194,9 +194,10 @@ class Pic {
     /** how many keep it to stand in (instead), and whether the store has let it go */ this.on = 0; this.out = false;
   }
   get cv() {
-    if (!this.im) { this.im = new PixelImage(this.pw, this.ph, this.pp, this.cut); this.im.solid = true; }
-    return this.im;
+    if (!this.im) this.cv = new PixelImage(this.pw, this.ph, this.pp, this.cut);
+    return /** @type {PixelImage} */ (this.im);
   }
+  set cv(im) { this.im = im; im.solid = true; }
 }
 /** so many more of near fans than the workers' room (crewRoom): with them full of runners (at 32x it nearly always is) none were asked for */
 const NEAR_MORE = 24;
@@ -327,13 +328,12 @@ export class PixelPeople {
     // (no canvas until one is wanted (put): the 3D picture's texture goes up from the pixels, so in the chase view most
     // never are, and a canvas with a drawing context each, made and let go many a frame at high speed, was hundreds of
     // megabytes waiting on a collection)
-    // (and one that comes with its canvas and its colors, the side view's from a worker, has its outline looked for only
-    // if it is ever asked for)
-    const seen = got?.canvas && got.cols;
+    // (and one from a worker comes with its outline and its colors: looked for here, they were up to 1.7 ms of the slowest frames)
     const spr = new Pic(px, pp, [w, h, wc, hc], cut);
+    if (got?.prof) spr.cv = new PixelImage(wc, hc, pp, cut, got.prof);
     if (!got && key) this.noteFor(key);
     spr.canvas = got?.canvas; spr.ox = ox; spr.oy = oy;
-    if (seen) this.keep(seen); else this.keepPx(spr.cv);
+    if (got?.cols) this.keep(got.cols); else this.keepPx(spr.cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return spr;
@@ -411,7 +411,7 @@ export class PixelPeople {
     if (this.cache.has(key) || this.ahead.has(key)) { shut(a); return; }
     this.trimAhead();
     const S = this.mem.store, px = S.copy(a.px);
-    this.ahead.set(key, { px, pp: a.pp === a.px ? px : S.copy(a.pp), cut: a.cut, at: this.frameNo, canvas: a.canvas, cols: a.cols }); this.aheadPx += px.length;
+    this.ahead.set(key, { px, pp: a.pp === a.px ? px : S.copy(a.pp), cut: a.cut, at: this.frameNo, canvas: a.canvas, prof: a.prof?.slice(), cols: a.cols?.slice() }); this.aheadPx += px.length;
     this.noteFor(key);
   }
   /** those made ahead and not taken within a second or so let go, and never more than a few million pixels kept */
