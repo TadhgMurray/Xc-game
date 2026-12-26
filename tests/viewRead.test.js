@@ -19,7 +19,7 @@ async function onPage(q, use) {
     if (p === '/') { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><body></body>'); return; }
     try {
       const b = await readFile(new URL('.' + p, ROOT));
-      r.setHeader('content-type', p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'); r.end(b);
+      r.setHeader('content-type', { js: 'text/javascript', html: 'text/html', css: 'text/css' }[p.split('.').pop() ?? ''] ?? 'application/octet-stream'); r.end(b);
     } catch { r.statusCode = 404; r.end(); }
   });
   await new Promise((r) => { srv.listen(0, '127.0.0.1', () => r(null)); });
