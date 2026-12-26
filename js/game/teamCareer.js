@@ -54,7 +54,7 @@ import { NameBook } from '../sim/naming.js';
 import { DIVISIONS } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
 import { migrateHsSchool } from './regions.js';
-import { BASE_LEVEL, teamFromTuple } from './fields.js';
+import { BASE_LEVEL, UNATTACHED, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule } from './schedule.js';
 import { freshness, ensureTrainingState } from './training.js';
 import { PROGRAMS, programById, programTeam, programRoster, hasTeam } from './programs.js';
@@ -348,6 +348,7 @@ export function clubOf(def) {
 export function teamFor(def, tier, sex, meet = null) {
   if (tier === 'hs') return { ...teamFromTuple(schoolOf(def), 'h'), region: def.region, kitStyle: 'sash' };
   if (tier === 'college') return { ...programTeam(collegeProg(def), sex), kitStyle: 'stripe' };
+  if (meet?.guest) return { ...UNATTACHED };
   if (meet && !meet.clubs) return { ...K.USA_TEAM };
   return clubOf(def);
 }

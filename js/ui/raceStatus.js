@@ -87,6 +87,8 @@ export function playerHud(c, P, root, words = true) {
     b.classList.toggle('on', !!(k.surge || k.kick));
     if (b.dataset.dip === String(dipNow)) continue;
     b.dataset.dip = String(dipNow);
+    // (as wide as it was: the shorter word let the buttons back onto one row at the line, and the whole picture moved)
+    b.style.minWidth = dipNow ? `${b.getBoundingClientRect().width}px` : '';
     if (b.firstChild) b.firstChild.textContent = dipNow ? 'Dip' : 'Surge';
   }
 }

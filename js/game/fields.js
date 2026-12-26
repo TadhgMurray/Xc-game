@@ -4,7 +4,7 @@ import { clamp, hashStr } from '../util.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { pickStars } from '../sim/stars.js';
-import { HS_TEAMS, COLLEGES, SMALL_COLLEGES, NATIONS, PRO_CLUBS } from '../data/names.js';
+import { HS_TEAMS, COLLEGES, SMALL_COLLEGES, NATIONS, PRO_CLUBS, ENGLISH_CLUBS, EUROPE, EUROPE_ONLY } from '../data/names.js';
 import { DIVISIONS } from '../data/courses.js';
 
 /**
@@ -51,13 +51,21 @@ export function teamPool(tier, region, sex, div = 'D1') {
   }));
 }
 
+/** A race whose teams come from one place (`from` on the meet): Europe's countries, or England's clubs.
+ * @type {Record<'europe' | 'england', () => Team[]>} */
+const FROM = {
+  europe: () => EUROPE.map((k) => ({ k, n: /** @type {Record<string, {name:string, colors:string[]}>} */ ({ ...NATIONS, ...EUROPE_ONLY })[k] }))
+    .map(({ k, n }) => ({ id: 'n' + k, name: n.name, short: k, colors: n.colors.slice(0, 2), nation: k })),
+  england: () => ENGLISH_CLUBS.map((t) => ({ ...teamFromTuple(t, 'e'), nation: 'GBR', kitStyle: t[4] })),
+};
+
 /** Runs alone: no team, no score. @type {Team} */
 export const UNATTACHED = { id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band' };
 
 /** @type {Record<string, number>} */
 const NATION_STRENGTH = {
   KEN: 6, ETH: 6, UGA: 4, ERI: 2, USA: 0, GBR: -1, ESP: -2,
-  FRA: -2, AUS: -3, JPN: -2, CAN: -4, NOR: -3, BRN: -1, IRL: -4,
+  FRA: -2, AUS: -3, JPN: -2, CAN: -4, NOR: -3, BRN: -1, IRL: -4, BEL: -2, ITA: -3, POR: -3, SWE: -3, NED: -3,
 };
 // per tier: how fast a team's depth falls away, the spread of levels, and the ages
 const TIER = {
@@ -90,6 +98,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {Included[]} [include] teams that are in the field already (yours)
  * @property {string[]} [exclude]
  * @property {boolean} [clubs] senior clubs rather than nations
+ * @property {'europe' | 'england'} [from] the teams of one place only
  * @property {Partial<Record<string, number>>|null} [strength] team strengths for the season
  * @property {boolean} [best] the strongest teams
  * @property {string[]|null} [only] these teams only (a conference meet)
@@ -164,6 +173,7 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
 function fieldPool(rng, o, div) {
   const { nTeams = 12, exclude = [], clubs = false, strength = null, only } = o;
   if (o.teams) return o.teams.filter((t) => !exclude.includes(t.id)).slice(0, nTeams);
+  if (o.from) return rng.shuffle(FROM[o.from]().filter((t) => !exclude.includes(t.id))).slice(0, nTeams);
   /** @param {string|null|undefined} r */
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))
