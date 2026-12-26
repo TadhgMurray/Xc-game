@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import * as esbuild from 'esbuild';
+import { ratingsFile } from './ratings.mjs';
 
 const ROOT = process.cwd(), DIST = path.join(ROOT, 'dist');
 const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.xml', '.txt', '.svg']);
@@ -85,12 +86,14 @@ for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xm
 }
 for (const d of ['img', 'fonts', 'stats', 'data']) if (fs.existsSync(path.join(ROOT, d))) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
+// the courses' ratings, worked out afresh: the file in js/data may be behind a course changed since
+const ratings = { name: 'ratings', setup: (/** @type {esbuild.PluginBuild} */ b) => { b.onLoad({ filter: /js[\\/]data[\\/]ratings\.js$/ }, async () => ({ contents: await ratingsFile(), loader: 'js' })); } };
 // the game: js/main.js and everything it imports, with each mode's own code split off
 const { metafile } = await esbuild.build({
   // (and the workers the behind view is made on, its sprites made ahead on, the crowd's voices made on and, a trial, the view itself drawn on, each
   // its own entry: render/buildPool.js, render/spriteCrew.js, audio.js and ui/viewHand.js find them by the page's links to them)
   entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js'), path.join(ROOT, 'js/spriteWorker.js'), path.join(ROOT, 'js/voiceWorker.js'), path.join(ROOT, 'js/viewWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
-  format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
+  plugins: [ratings], format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
 });
 // the chunks main.js imports before it can run (not those it loads later, when a mode is opened): named in the page, so
 // the browser fetches them alongside main.js rather than only once it has main.js and has read what it imports
