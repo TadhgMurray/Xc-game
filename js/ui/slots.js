@@ -14,10 +14,8 @@ import { onPage, ask, bandPage, or } from './pageKit.js';
  * @typedef {object} PickerOpts
  * @property {import('../game/slots.js').Slots} slots
  * @property {string} title the page's heading
- * @property {string} lead the line under it
  * @property {string} noun what one save is ('career', 'program')
  * @property {string} newLabel the new-save button
- * @property {string} newSub what a new one starts as
  * @property {string} screen the page's key
  * @property {() => void} open play the save now in the mode's key
  * @property {(back?: () => void) => void} create the new-save form, with a way back here (none: back to the menu)
@@ -71,10 +69,10 @@ export function slotPicker(app, o) {
   const full = list.length >= MAX_SLOTS, who = owners();
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: esc(o.title),
-    head: `<p class="lead">${esc(o.lead)}</p>`, screen: o.screen,
+    screen: o.screen,
     body: `<div class="slot-new">
         <button class="btn dark" data-new ${full ? 'disabled' : ''}>+ ${esc(o.newLabel)}</button>
-        <p class="muted">${full ? `All ${MAX_SLOTS} save slots are in use. Delete one to start another.` : `${esc(o.newSub)} ${list.length} of ${MAX_SLOTS} save slots used.`}</p>
+        <p class="muted">${full ? `All ${MAX_SLOTS} save slots are in use. Delete one to start another.` : `${list.length} of ${MAX_SLOTS} save slots used.`}</p>
       </div>
       <div class="slot-grid">${list.map((s, i) => card(s, i === 0, who)).join('')}</div>`,
   });

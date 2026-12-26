@@ -360,7 +360,7 @@ export class ChaseView {
       yield* cleanVenueOfSteps(this);
     }
     const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
-    if (osm) { this.houses = clearHouses(this, osm.blds); this.roads = clearRoads(this, osm.roads, landOf(this)); }
+    if (osm) { this.houses = clearHouses(this, osm.blds); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
   }
   /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
   *builtSteps() {
@@ -915,6 +915,7 @@ export class ChaseView {
     }
     if (this.scn && !this.warmScn(performance.now(), 24)) return false;
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
+      if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
       this.glWarm = this.glOn(true)?.more(20) ?? true;
       if (this.glWarm) restWorkers();
       return false;
@@ -1005,6 +1006,11 @@ export class ChaseView {
     const F = { ctx: /** @type {any} */ (rec), W, H, Hv, horizon: this.cyS - this.F * Math.tan(this.pitch), fog, wxs, S, clip, cs, sMax,
       edge: (q, off, h = 0) => this.edge(q, off, h), dt: 0 };
     yield;
+    // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
+    if (!sc.course.track) {
+      const tr = sc.track, o = { bridges: featuresOf(tr, 'bridge'), ropeTo: this.scn?.barrierFrom() ?? tr.D, mtsac: sc.course.id === 'mtsac' };
+      for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, cs, o); if (!(n % 50)) yield; }
+    }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
@@ -2005,15 +2011,7 @@ export class ChaseView {
     const mtsac = this.sc.course.id === 'mtsac';
     // from just behind the lens: the rope's nearest length, a stake or a fan beside it, is still big at the picture's side
     { const q = Math.max(0, Math.ceil(cs - 3) - 10) * 2; letGo(this._stakeI, q, 48); letGo(this._ropeI, q, 48); }
-    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) {
-      if (mm < 0) continue;
-      this.fanAt(items, mm, bridges);
-      const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(tr, mm));
-      // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
-      const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
-          !inF(bridges, mm + 2, 1);
-      this.edgeItems(items, mm, !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope);
-    }
+    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, cs, { bridges, ropeTo, mtsac });
     this.featureItems(items, cs, sMax);
     const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
     if (coach && cc?.at != null) {
@@ -2023,6 +2021,17 @@ export class ChaseView {
     if (!this.glv) structItems(this, this.structs, items); // what is built there (in the 3D picture, meshes of its own: chaseGL.js structMesh)
     if (this.fields?.length) fieldItems(this, this.fields, items); // its lawns, tracks and sand
     if (this.terrain && !this.glv) terrainItems(this, this.terrain, items); // its hillsides, in front of what they hide
+  }
+  /** what stands along the course at meter mm: a fan, the rope, its stakes (each worked out once, then kept) @param {Item[]} items @param {number} mm
+   * @param {number} cs @param {{ bridges: Feature[], ropeTo: number, mtsac: boolean }} o */
+  alongAt(items, mm, cs, { bridges, ropeTo, mtsac }) {
+    const tr = this.sc.track, D = tr.D;
+    this.fanAt(items, mm, bridges);
+    const fenced = tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track' || (mtsac && mtsacFenced(tr, mm));
+    // the rope in 2 m lengths, sorted with the runners so it passes behind and in front of them properly
+    const rope = !fenced && mm % 2 === 0 && mm < Math.min(D, ropeTo) - 2 && mm < cs + ROPE_NEAR && !inF(bridges, mm, 1) &&
+        !inF(bridges, mm + 2, 1);
+    this.edgeItems(items, mm, !fenced && mm % 6 === 0 && mm < ropeTo && !inF(bridges, mm, 1), rope);
   }
   /**
    * A fan by the course at meter mm, more of them near the start and finish and on hills. @param {Item[]} items @param

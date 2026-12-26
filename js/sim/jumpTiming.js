@@ -71,7 +71,7 @@ function judge(race, r) {
 export function tapLine(r) {
   const T = r.taps;
   if (!T) return null;
-  const d = Math.abs(T.dt), was = d < 0.05 ? 'nothing in it either way' : `${d.toFixed(1)} s ${T.dt < 0 ? 'won' : 'lost'}`;
+  const d = Math.abs(T.dt), was = d < 0.05 ? 'no time won or lost' : `${d.toFixed(1)} s ${T.dt < 0 ? 'won' : 'lost'}`;
   const won = T.dt < 0 ? 'good' : 'bad';
   return { t: `You timed ${T.n} jump${T.n === 1 ? '' : 's'}, ${T.clean} clean: ${was}.`, k: d < 0.05 ? '' : won };
 }

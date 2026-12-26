@@ -467,7 +467,8 @@ function farBare({ x, w, h, R, col, yb, layer }, sp) {
 function* farCanopy({ x, w, h, R, col, yb, layer, fog, baseCol, haze, sc }, k) {
   x.fillStyle = col; x.fillRect(0, yb - h * 0.25, w, h * 0.25);
   for (let px = -20, n = 1; px < w + 20; px += R.range(6, 12), n++) {
-    if (!(n % 40)) yield;
+    // (and drawn as it goes: a canvas read back only at the end drew them all then)
+    if (!(n % 12)) { x.getImageData(0, 0, 1, 1); yield; }
     const r = R.range(0.16, 0.34) * h * (layer ? 0.9 : 1);
     const tc = k === 'autumn' ? mix(R.pick(AUTUMN), haze, fog) : mix(baseCol, haze, fog + R.range(-0.06, 0.06));
     const cy = yb - h * 0.25 - r * 0.2 + Math.sin(px / 90) * h * 0.08;

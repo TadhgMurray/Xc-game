@@ -82,7 +82,7 @@ function nextDist(c) {
 const TONE = { good: 'green', bad: 'red' };
 /** @param {{ fat: number, fit: number, f: number }} pf */
 function formTip(pf) {
-  if (pf.fat > 0.9) return '<p class="muted">Your legs are heavy. An easier week would help.</p>';
+  if (pf.fat > 0.9) return '<p class="muted">Your legs are heavy.</p>';
   // fresh only with the legs fresh too (it was said with fatigue at two thirds of the meter)
   return pf.fit >= 0.45 && pf.f >= 0.008 && pf.fat < 0.55 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
 }
@@ -100,10 +100,10 @@ export function formGuide(c, e, raceWeek) {
   let over = xcDist(meters);
   if (isRelayKey(d)) over = pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}`;
   else if (meet?.track) over = `the ${esc(eventIn(d))}`;
-  const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}. ` : '';
+  const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
-    <div class="fb-txt"><p>${raceBit}Fitness <b>${pct(pf.fit, 1.1)}</b>, fatigue <b>${pct(pf.fat, 1.4)}</b>.</p>
+    <div class="fb-txt">${raceBit ? `<p>${raceBit}</p>` : ''}
       ${c.lastRaceForm ? `<p class="muted">${sgn(c.lastRaceForm.f)} at the ${esc(c.lastRaceForm.meet)}.</p>` : ''}${formTip(pf)}
     </div></div>`;
 }
@@ -119,7 +119,6 @@ export function formChart(c) {
     const r = c.history.find((q) => q.s === p.s && q.week === p.w && !!q.track === !!p.t && !!q.indoor === !!p.i && q.place);
     return r?.place ? [{ i, r, place: r.place }] : [];
   });
-  const last = h[n - 1], first = h[0];
   /** @param {(typeof races)[number]} q @param {string} at */
   const formAt = (q, at) => (q.r.form != null ? `${at}${sgn(q.r.form)}` : '');
   return panel('', `<div class="fc-h"><h3>Form</h3><span class="legend"><i class="lf"></i>Fitness <i class="lg"></i>Fatigue <i class="lr"></i>Race</span></div>
@@ -128,7 +127,7 @@ export function formChart(c) {
       <path d="${line('fat', 1.4)}" class="fat"/><path d="${line('fit', 1.1)}" class="fit"/>
       ${races.map((q) => `<circle cx="${x(q.i)}" cy="${y(h[q.i].fit / 1.1)}" r="4" class="race"><title>${esc(q.r.meet)}: ${ordinal(q.place)}${formAt(q, ', form ')}</title></circle>`).join('')}
     </svg>
-    <p class="muted fc-note">Last ${n} weeks: fitness ${pct(first.fit, 1.1)} → <b>${pct(last.fit, 1.1)}</b>, fatigue ${pct(first.fat, 1.4)} → <b>${pct(last.fat, 1.4)}</b>.${races.length ? ` ${races.map((q) => `${esc(q.r.meet)} ${ordinal(q.place)}${formAt(q, ' at ')}`).slice(-2).join('; ')}.` : ''}</p>`);
+    <p class="muted fc-note">Last ${n} weeks</p>`);
 }
 
 // --- college -------------------------------------------------------------------------------
@@ -245,7 +244,7 @@ export function riskLine(wr) {
   const next = ahead >= 0.9 ? ' Keep this plan and an injury is likely within four weeks.'
     : ahead >= 0.005 ? ` Keep this plan and it's about ${(ahead * 100).toFixed(0)}% over the next four weeks.` : '';
   const most = wr.most && wr.most.load >= 1 && !up ? ` Most loaded: ${wr.most.name}, ${niggleLevel(wr.most.load)} of 5.` : '';
-  return `Injury risk this week: none (a niggle flares at 3 of 5 and warns you first).${up}${most}${next}`;
+  return `Injury risk this week: none.${up}${most}${next}`;
 }
 /** @param {Career} c */
 export function nextMeetLine(c) {

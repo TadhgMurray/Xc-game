@@ -72,8 +72,6 @@ export const hasDynasty = () => !!D.loadDynasty();
 /** Coach on the menu: the saved programs to pick from, or (with none) a new one. @param {App} app */
 export function managerEntry(app) {
   slotPicker(app, { slots: D.dynastySlots, title: 'Coach', noun: 'coaching save', newLabel: 'New program', screen: 'mgr-slots',
-    lead: 'Carry on with one of your programs, or take over a new one. Each is saved on its own.',
-    newSub: 'A high school or college team of your choosing.',
     open: () => openDynasty(app), create: (back) => setup(app, back) });
 }
 /** Continue coaching on the menu: straight into the program coached last. @param {App} app */
@@ -103,7 +101,7 @@ function partEnd(app, d, flash) {
 function startPart(app, d, part) {
   TM.startPart(d, part); D.saveDynasty(d); UI.tab = 'week';
   const n = d.sched.filter((/** @type {Wk} */ x) => x.type === 'meet').length;
-  hub(app, d, { title: part === 'indoor' ? 'The indoor season' : 'The outdoor season', lines: [{ t: `${n} meets. Each runner has an event or two picked for them; change them in Events and entries.`, k: 'good' }] });
+  hub(app, d, { title: part === 'indoor' ? 'The indoor season' : 'The outdoor season', lines: [{ t: `${n} meets. Change who runs what in Events and entries.`, k: 'good' }] });
 }
 /** @param {App} app @param {Dynasty} d @param {Ath[]} [grads] */
 const recruiting = (app, d, grads) => MT.recruiting(app, d, grads, (flash) => { UI.tab = 'week'; hub(app, d, flash); });
@@ -135,16 +133,15 @@ function jobs(app, d, grads) {
   const J = d.jobs;
   if (!J) return recruiting(app, d, grads);
   const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
-  const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} have let you go.</b> Pick your next job.</p>`
-    : `<p class="lead">Other programs have noticed. Take a job, or stay at ${esc(d.team.name)}.</p>`;
+  const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} let you go.</b> Pick your next job.</p>`
+    : '';
   const season = last ? `Season ${last.s}: ${last.rank ? `ranked ${ordinal(last.rank)}` : 'unranked'}, goal ${last.met ? 'met' : 'missed'}. ` : '';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: J.fired ? 'Let go' : 'Job offers', head: verdict, style: 'display:grid;gap:18px', screen: 'mgr-jobs',
-    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation ${d.rep} (${sign}${d.rep - J.was}). ${esc(d.team.name)}: prestige ${d.prestige}.</p>
+    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation ${d.rep} (${sign}${d.rep - J.was}).</p>
       <div class="plan-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${J.offers.map((o, i) => offerCard(d, o, i)).join('')}</div>
-      <div class="btn-row">${J.fired ? '' : `<button class="btn go" data-stay="1" ${BIG}>Stay at ${esc(d.team.name)}</button>`}</div>
-      <p class="muted" style="margin:0;font-size:14px">A new job comes with that program's runners, its league and its recruiting class. Your trophies, honors and records go with you.</p>`,
+      <div class="btn-row">${J.fired ? '' : `<button class="btn go" data-stay="1" ${BIG}>Stay at ${esc(d.team.name)}</button>`}</div>`,
   });
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') return app.home();
@@ -152,7 +149,7 @@ function jobs(app, d, grads) {
     const i = b.dataset.job;
     if (i === undefined) return;
     const o = J.offers[+i];
-    ask(app, `<h3>Take the job at ${esc(o.name)}?</h3><p>${esc(TIER_WORD[o.tier])}, prestige ${o.prestige}. You leave ${esc(d.team.name)} and its runners behind.</p>`, ['Take the job', 'Not yet'], () => {
+    ask(app, `<h3>Take the job at ${esc(o.name)}?</h3><p>${esc(TIER_WORD[o.tier])}, prestige ${o.prestige}. You leave ${esc(d.team.name)} and its runners behind. Your trophies and records go with you.</p>`, ['Take the job', 'Not yet'], () => {
       D.takeJob(d, +i);
       app.toast(`Welcome to ${d.team.name}.`);
       recruiting(app, d);
@@ -217,7 +214,7 @@ function setupPage(app, st, backLabel) {
   const builds = Object.entries(D.BUILDS).map(([k, b]) => `<button class="plan ${st.build === k ? 'on' : ''}" data-build="${k}"><b>${b.label}</b><span>${b.sub}</span></button>`).join('');
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← ${backLabel}</button>`, title: 'Take over a program',
-    head: '<p class="lead">You are the coach. Seven run at each meet and the first five score. Win, and bigger programs call between seasons.</p>', screen: 'mgr-setup',
+    screen: 'mgr-setup',
     body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:20px"><div class="form-grid">
       <div><span class="label">Level</span><div class="seg" data-k="tier">${segButtons([['hs', 'High school'], ['college', 'College']], st.tier)}</div></div>
       <div><span class="label">Team</span><div class="seg" data-k="sex">${segButtons([['M', isHS ? 'Boys' : 'Men'], ['F', isHS ? 'Girls' : 'Women']], st.sex)}</div></div>
@@ -275,7 +272,7 @@ function hub(app, d, flash) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
     head: `<p class="lead phone">${standing}. ${esc(track ? `${MT.partWord(d)} season.` : d.goal.text)}</p><div class="mg-facts">${factsRow(facts)}</div>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
-    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>${UI.tab === 'week' ? `<div class="phone">${panel('Program', factsRow(facts))}</div>` : ''}`,
+    body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>${UI.tab === 'week' ? `<div class="phone">${panel('Program', factsRow(facts.filter((f) => f[0] !== 'Goal' && f[0] !== (d.tier === 'hs' ? 'State rank' : 'National rank'))))}</div>` : ''}`,
     foot: weekBar(title, weekNote(d, meet), '', weekButtons(d, raceWeek)),
   });
   wireFolds(document);
@@ -519,7 +516,7 @@ function stateTag(a, fit) {
 function weekHead(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e);
   if (TM.inTrack(d)) return MT.trackWeekCard(d, meet, raceWeek, skipped);
-  if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'They run on their own over the summer: the bought-in and the gritty run most of what you give them, others less.' : 'Build the base now. Back up to mileage they have run before comes quickly; past their peak, add about 5% a week. Big jumps get runners hurt.'}</p>`;
+  if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'The bought-in and gritty ones run most of what you give them, the others less.' : 'Past their peak mileage, add about 5% a week. Big jumps get runners hurt.'}</p>`;
   if (raceWeek && meet) {
     const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet);
     return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(fc, c)}`;
@@ -604,7 +601,7 @@ function summerCard(d) {
     const k = /** @type {import('../game/coaching.js').SummerKey} */ (k0), [from, to] = CO.summerMiles(d, k);
     return `<button class="plan ${on === k ? 'on' : ''}" data-summer="${k}"><b>${esc(s.label)}</b><span>${esc(s.sub)}</span><span>${from} up to ${to} miles</span><span class="guess" data-guess="${k}">${guessText(d, GUESS.get(guessKey(d, k)))}</span></button>`;
   };
-  return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">You set the miles yourself just now. Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
+  return `<div class="decide"><span class="label">Pick a summer</span>${on ? '' : '<p class="muted">Picking one puts the coach\'s plan back on.</p>'}<div class="dopts three summers">${Object.entries(CO.SUMMERS).map(opt).join('')}</div></div>`;
 }
 /** The numbers on the summers, filled in once the page is up, a few milliseconds' work at a time. @param {Dynasty} d */
 function guessSummers(d) {
@@ -702,7 +699,7 @@ function rosterTab(d) {
   const rows = [...d.roster].sort((/** @type {Ath} */ a, /** @type {Ath} */ b) => (inL(b) - inL(a)) || ovr(b.a) - ovr(a.a));
   /** @type {(string | [string, string])[]} */
   const cols = ['Sel', 'Run', 'PL', 'Name', 'Yr', ['OVR', 'class="r"'], ['MPW', 'class="r" title="Miles a week, last eight weeks"'], ['Base', 'class="r" title="The miles a week they are built for"'], ['Peak', 'class="r" title="The most miles a week they have held for a month"'], 'Plan', ...ATTRS.map((x) => /** @type {[string, string]} */ ([x.short, `class="r" title="${esc(x.label)}"`])), 'Type', 'Buy-in', ['5K shape', 'class="r"'], 'Style', 'Load', 'Status'];
-  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 picked</span></div>${planBar(d)}${tableHtml(cols, rows.map((a) => rosterRow(d, a)).join(''), 'res roster')}<p class="muted" style="font-size:14px">MPW is the miles a week over the last eight weeks; Base is the miles they're built for, and it takes months to build. A bigger base raises their ceiling, and so do good workouts done fresh and mixed, each runner by their own measure: some thrive on miles, some on workouts, some barely respond. Peak is the most they've held for a month. Getting back up to it can be quick; past it, add about 5% a week. A big jump gets runners hurt, and pushed too hard some quit. You learn how each responds after six weeks (their card). PL is the pack leader.</p>`;
+  return `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-act="auto">Pick the best seven</button><span class="muted">${d.lineup.length}/7 picked</span></div>${planBar(d)}${tableHtml(cols, rows.map((a) => rosterRow(d, a)).join(''), 'res roster')}<details class="roster-peek"><summary>What the columns mean</summary><p class="muted" style="font-size:14px">PL: pack leader. MPW: miles a week, last eight weeks. Base: the miles they're built for. It takes months to build and raises their ceiling. Peak: the most they've held for a month. Past it, add about 5% a week. Big jumps get runners hurt, and some quit.</p></details>`;
 }
 
 /** @param {Dynasty} d @param {Ath} a */
@@ -783,7 +780,7 @@ function careerPanel(d) {
     return s.to === s.from ? `Season ${s.from}` : `Seasons ${s.from} to ${s.to}`;
   };
   const rows = d.career.map((s) => `<p style="margin:0 0 8px">${sw(s, 14)} <b>${esc(s.name)}</b>, ${esc(TIER_WORD[s.tier].toLowerCase())}<br><span class="muted" style="font-size:14px">${when(s)}, ${plural(n(s), 'season')}${s.why ? `, ${esc(s.why)}` : ''}</span></p>`).join('');
-  return panel(`Coaching career: ${esc(d.coach)}`, `${rows}<p class="muted" style="margin:0;font-size:14px">Reputation ${d.rep}. Good seasons bring job offers between seasons.</p>`);
+  return panel(`Coaching career: ${esc(d.coach)}`, `${rows}<p class="muted" style="margin:0;font-size:14px">Reputation ${d.rep}.</p>`);
 }
 /** the coach's own running, from the career they retired from (game/oldSchool.js) @param {Dynasty} d */
 function ranPanel(d) {

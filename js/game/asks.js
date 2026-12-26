@@ -60,8 +60,8 @@ export function askWeek(c, say) {
     if (x.k === 'fine') {
       if (n < 1) return true;
       if (c.ath.body?.flare || c.ath.injury > 0) say('Coach remembers you said your legs were fine.', 'bad');
-      else if (c.ath.fatigue > 0.8) say('Your legs are still heavy from last week. Coach has noticed.');
-      else { c.ath.morale += 0.01; say('Your legs got over last week\'s two sessions. Coach is pleased.', 'good'); }
+      else if (c.ath.fatigue > 0.8) say('Your legs are still heavy from last week, and Coach can tell.');
+      else { c.ath.morale += 0.01; say('Your legs got over last week\'s two sessions, and Coach is happy.', 'good'); }
       return false;
     }
     if (x.k === 'lift' || x.k === 'rival') return n < 4; // (for the race: see askRace)
@@ -81,7 +81,7 @@ export function askWeek(c, say) {
       } else say(`${fullName(m)} has settled down and is running well, but still isn't talking to you.`);
     } else if (rng.chance(0.55)) {
       m.injury = 3;
-      say(`${fullName(m)} is hurt, three weeks out. ${W.He} never did slow down on the easy days, and you knew.`, 'bad');
+      say(`${fullName(m)} is hurt, three weeks out. ${W.He} never slowed down on the easy days, and you never said anything.`, 'bad');
       c.ath.morale -= 0.05;
     } else {
       m.a.end = Math.min(99, m.a.end + 1.8);
