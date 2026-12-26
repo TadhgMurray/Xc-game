@@ -43,7 +43,7 @@ export function applyLockChanges(race, rid, chs) {
     applyInput(/** @type {any} */ (race), /** @type {any} */ (r), {
       rid, effort: ch.effort >= 0 ? ch.effort / 1000 : null,
       surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),
-      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false, fill: false, steerAssist: !(ch.sw & 32),
+      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false, steerAssist: !(ch.sw & 32),
     });
   }
 }
