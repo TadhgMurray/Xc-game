@@ -63,3 +63,18 @@ test('the results made ahead, a little a frame, are the ones they would have bee
   assert.ok(n > 5, `${n} frames`); for (let i = 0; i < 3; i++) go(1);
   assert.deepEqual(r._ratings, rateRace(r)); assert.ok(decided(T)); assert.deepEqual(decidedOnce(T), decided(T));
 });
+
+test('the full results\' rows go in some a frame, all of them in order, and none on a page left', async () => {
+  const { lateRows } = await import('../js/ui/results.js'), was = globalThis.requestAnimationFrame;
+  /** @type {(() => void)[]} */ const Q = []; globalThis.requestAnimationFrame = /** @type {any} */ ((f) => Q.push(f));
+  try {
+    const box = { isConnected: true, html: '', insertAdjacentHTML(_w, h) { this.html += h; } }, late = Array.from({ length: 210 }, (_, i) => () => `${i},`);
+    lateRows(/** @type {any} */ ({ late }), /** @type {any} */ (box));
+    assert.equal(box.html, '');
+    let n = 0; while (Q.length) { Q.shift()(); n++; }
+    assert.equal(box.html, late.map((f) => f()).join('')); assert.ok(n > 5 && n < 15, `${n} frames`);
+    box.html = ''; lateRows(/** @type {any} */ ({ late }), /** @type {any} */ (box)); Q.shift()(); box.isConnected = false; const had = box.html;
+    while (Q.length) Q.shift()();
+    assert.equal(box.html, had);
+  } finally { globalThis.requestAnimationFrame = was; }
+});
