@@ -21,9 +21,10 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
  * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
  * (art pixels) and the size it was baked for (k, fine pixels a meter).
  * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement | ImageBitmap, ox: number, oy: number,
- *   size: number, k?: number, seen?: number }} Sprite seen: the frame a fan's was last drawn
+ *   size: number, k?: number, seen?: number, fanMoved?: number, key?: string, prev?: Sprite | null, next?: Sprite | null }} Sprite seen: the frame a fan's was
+ *   last drawn, and fanMoved: last put at the end of the fans'; key: its name in the cache, prev, next: those used just before and after it (use)
  */
-/** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
+/** old, last: the sprite used longest ago, and last @typedef {{ cache: Map<string, Sprite>, old: Sprite | null, last: Sprite | null, px: number, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
  * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
@@ -113,6 +114,9 @@ function teamName(view, kb, teamKey, fr) {
 /** a team's last sprite of a size, in a box of its own (so it is written over without being looked up) @typedef {{ s: Sprite }} TeamAt */
 /** looked up again after this many frames all the same, so it stays among those used last (get) */
 const LOOK_AGAIN = 8;
+/** a fan's is put last of theirs only this many frames after it last was: at every use, each time a new place in the map, the map's whole
+ * table was made again every few frames, and what is kept a while and then dropped is what brings on the long collections (use) */
+const MOVE = 30;
 /** @type {WeakMap<DrawnRunner, Behind>} */
 const behinds = new WeakMap();
 /** @param {DrawnRunner} r @param {BackOpts} o @returns {Behind} */
@@ -202,7 +206,7 @@ export class PixelPeople {
     // the views of a split screen share what they bake: a runner at a size and a frame of the
     // stride is baked once for all of them (at the same fine grid)
     /** @type {Shared} */
-    const mem = { cache: new Map(), px: 0 }, sh = sc.opts?.shared;
+    const mem = { cache: new Map(), old: null, last: null, px: 0 }, sh = sc.opts?.shared;
     this.mem = sh ? ((sh.people ??= {})[this.f] ??= mem) : mem;
     this.cache = this.mem.cache;
     this.layer = this.f > 1 ? new FineLayer(this.art.width, this.art.height, this.f) : null;
@@ -415,12 +419,26 @@ export class PixelPeople {
    */
   get(key, make, must = false) {
     let s = this.cache.get(key);
-    if (s) { this.cache.delete(key); this.cache.set(key, s); return s; } // most recently used last
+    if (s) { this.use(s); return s; }
     if (!must && !this.room()) { this.wait++; return null; }
-    s = make(); this.cache.set(key, s); this.mem.px += s.size;
+    s = make(); s.key = key; this.cache.set(key, s); this.use(s); this.mem.px += s.size;
     // kept to about 24 million pixels: the least recently used go first
-    for (const [k, v] of this.cache) { if (this.mem.px <= 24e6) break; this.cache.delete(k); this.mem.px -= v.size; }
+    const M = this.mem;
+    for (let v = M.old; v && M.px > 24e6; v = M.old) {
+      M.old = v.next ?? null; if (M.old) M.old.prev = null; else M.last = null;
+      v.next = null; this.cache.delete(v.key ?? ''); M.px -= v.size;
+    }
     return s;
+  }
+  /** a sprite put last in the order they were used in: a list, each saying which is next. (The map's own order was used, each taken out and
+   * put in again: a new place in it every time, and its whole table made again every few frames) @param {Sprite} s */
+  use(s) {
+    const M = this.mem;
+    if (M.last === s) return;
+    if (s.next) { s.next.prev = s.prev ?? null; if (s.prev) s.prev.next = s.next; else M.old = s.next; }
+    s.prev = M.last; s.next = null;
+    if (M.last) M.last.next = s; else M.old = s;
+    M.last = s;
   }
   /**
    * get(), but while a runner's sprite at a new size waits its turn to be baked, the one they had
@@ -779,7 +797,8 @@ export class PixelPeople {
     if (spr) {
       spr.k = k; spr.seen = this.frameNo;
       if (!had) this.ff++;
-      this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); this.fanAt.set(k, spr);
+      if (this.fans.get(sp.seed) !== spr || Math.abs(this.frameNo - (spr.fanMoved ?? 0)) >= MOVE) { this.fans.delete(sp.seed); this.fans.set(sp.seed, spr); spr.fanMoved = this.frameNo; }
+      this.fanAt.set(k, spr);
       // the fans seen longest ago are let go (all at once, every fan was made again)
       if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
     } else spr = last ?? (nearFan ? null : this.fanAt.get(k)) ?? null;
