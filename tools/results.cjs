@@ -1,21 +1,26 @@
 // Every button of the results page, pressed: a race of each kind run to the end, then each row, the full tables, the replay
 // (both views, slow, again, and closed by its button and by Escape), putting the time up among all players' (over a relay
-// started here), copying the result, and each way on. A button it doesn't know is pressed too. It stops with an error if
+// started here), copying the result, and each way on. A button it doesn't know is pressed too. A career and a
+// program are started new and taken to a meet, and on until the bar under the results asks the week's question. It stops with an error if
 // the page threw, a replay stayed up, a button led nowhere, or no race had a replay.
 //
-//   node tools/results.cjs [--root .] [--w 1280 --h 800] [--only xc,track,cut,watch,daily] [--shots dir]
+//   node tools/results.cjs [--root .] [--w 1280 --h 800] [--only xc,track,cut,watch,daily,relay,career,coach] [--shots dir]
 const path = require('path'), fs = require('fs'), os = require('os');
 const { chromium } = require('playwright'), { opt, serve, patch } = require('./pagekit.cjs');
 
 /** the ways on, pressed last: each opens this */
-const AWAY = { '[data-again=same]': '#scr-race.on', '[data-again=fresh]': '#scr-race.on', '#res-go': '#scr-page.on, #scr-title.on', '#res-go2': '#scr-page.on, #scr-title.on' };
+const AWAY = { '[data-again=same]': '#scr-race.on', '[data-again=fresh]': '#scr-race.on', '#res-go': '#scr-page.on, #scr-title.on', '#res-go2': '#scr-page.on, #scr-title.on', '#res-next': '#scr-page.on', '#res-go3': '#scr-page.on' };
 const RACES = {
   xc: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'race' } },
   track: { quick: { kind: 'track', track: 'hayward', div: 'hsB', field: 'inv', role: 'race' } },
   cut: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'race', rules: 'cuts' } },
   watch: { quick: { kind: 'xc', course: 'vcp', div: 'hsB', field: 'inv', role: 'watch' } },
   daily: { daily: true },
+  relay: { quick: { kind: 'track', track: 'hayward', div: 'hsB', field: 'inv', role: 'race', ev: { hs: '4x400' } } },
+  career: { save: 'career' }, coach: { save: 'manager' },
 };
+/** what takes a career on to its next meet, most pressing first, and what starts that meet */
+const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [data-act=trial-coach]', '[data-act=train-to]', '[data-act=train]', '[data-act=summer]', '.decide button:not(.on)'], MEET = '[data-act=race], [data-act=watch]';
 (async () => {
   const S = await serve(path.resolve(opt('root', path.join(__dirname, '..')))), shots = opt('shots', ''), data = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-'));
   const { startRelay } = await import(path.resolve(__dirname, '../server/relay.mjs')), relay = await startRelay({ port: 0, host: '127.0.0.1', data, origins: [S.url.replace(/\/$/, '')] });
@@ -27,8 +32,30 @@ const RACES = {
     pg.on('pageerror', (e) => fault(`${kind}: ${e.message}`)); pg.on('dialog', (d) => d.accept());
     await pg.addInitScript(patch, [3, !shots]);
     await pg.addInitScript(([url, q]) => { localStorage.setItem('harrier.relay', JSON.stringify(url)); if (q) localStorage.setItem('harrier.quick', JSON.stringify(q)); }, [`ws://127.0.0.1:${relay.port}/`, R.quick]);
+    /** @type {Record<string, string> | null} */ let saved = null; // the career on the morning of its meet
+    /** a career to its next meet, from wherever it is */
+    const toMeet = async () => {
+      for (let i = 0; i < 80; i++) {
+        await pg.waitForTimeout(250);
+        const busy = await pg.locator('[data-tut-x=skip], #modal:not([hidden]) button').first().isVisible();
+        if (!busy && await pg.locator(MEET).first().isVisible()) return;
+        let done = false;
+        for (const s of ON) { const l = pg.locator(s).first(); if (await l.isVisible() && await l.isEnabled()) { await l.click(); done = true; break; } }
+        if (!done) throw new Error(`stuck on the way to a meet: ${(await pg.innerText('#scr-page')).slice(0, 80)}`);
+      }
+      throw new Error(`no meet in 80 presses: ${(await pg.innerText('#scr-page')).replace(/\s+/g, ' ').slice(0, 160)}`);
+    };
+    /** the career's meet, the same one each time; first from a new save */
+    const meet = async () => {
+      if (saved) await pg.evaluate((x) => { localStorage.clear(); for (const k in x) localStorage.setItem(k, x[k]); }, saved);
+      await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
+      await pg.click(`[data-go=${R.save}${saved ? 'Last' : ''}]`);
+      if (!saved) await pg.click(R.save === 'career' ? '#c-go' : '#m-go');
+      await toMeet(); saved ??= await pg.evaluate(() => ({ ...localStorage })); await pg.locator(MEET).first().click();
+    };
     /** a race to its results */
     const race = async (/** @type {number} */ seed, run = false) => {
+      if (R.save) { await meet(); await finish(); return; }
       await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
       if (R.daily) { await pg.click('[data-go=daily]'); await pg.click('[data-o=race]'); } else { await pg.click('[data-go=quick]'); await pg.waitForSelector('#q-go'); await pg.evaluate((n) => globalThis.__reseed(n), seed); await pg.click('#q-go'); }
       await finish(true, run);
@@ -74,8 +101,21 @@ const RACES = {
         if (s === ways.at(-1)) break;
         if (/^#res/.test(s)) await race(3); else await finish(!/same/.test(s));
       }
+      // a career's bar asks the week's question, some weeks: on from meet to meet until it has
+      for (let i = 0, asked = false; R.save && !asked; i++) {
+        if (i === 14) { fault(`${kind}: no question in the bar in ${i} meets`); break; }
+        await toMeet(); await pg.locator('[data-act=sim]').first().click(); await pg.waitForSelector('#scr-page.on .res-hero', { timeout: 120000 }); await pg.waitForTimeout(500);
+        const q = pg.locator('.foot-ask button').first(); asked = await q.count() > 0;
+        if (asked) {
+          const open = pg.locator('#res-ask'); if (await open.isVisible()) { await open.click(); pressed.add('res-ask'); }
+          if (shots) await pg.screenshot({ path: path.join(shots, `results-${kind}-question.png`) });
+          await q.click(); pressed.add('a question'); await pg.waitForTimeout(400);
+          if (!await pg.locator(':is(#res-next, #res-go3, #res-go):visible').count()) fault(`${kind}: no way on after the question`);
+        }
+        await pg.locator('#scr-page :is(#res-go3, #res-go):visible').first().click(); await pg.waitForTimeout(500);
+      }
       console.log(`${kind}: ${n} on the page, ${ways.length} ways on`);
-    } catch (e) { fault(`${kind}: ${/** @type {Error} */ (e).message.split('\n').slice(0, 3).join(' ')}`); }
+    } catch (e) { if (shots) await pg.screenshot({ path: path.join(shots, `fault-${kind}.png`) }); fault(`${kind}: ${/** @type {Error} */ (e).message.split('\n').slice(0, 3).join(' ')}`); }
     await cx.close();
   }
   if (!replays) fault('no race had a replay');
