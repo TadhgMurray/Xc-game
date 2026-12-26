@@ -480,7 +480,13 @@ export class Scene {
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { // (the palette's table, where the behind view is drawn elsewhere: the page hasn't made it, and made it whole in the side view's first frame)
+      const g = this.gq;
+      if (!g || g.pre || !this.opts.chaseAway) return true;
+      if (!g.built) { g.buildStep(); return false; }
+      if (this.art && this.pp) g.warm(this.art);
+      return true;
+    }, () => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
