@@ -9,6 +9,7 @@ import * as Body from './training.js';
 import * as W from './workouts.js';
 import * as R from './recruiting.js';
 import { isIndoor } from './indoor.js';
+import { meetKey } from './schedule.js';
 import { lifeWeek, therapyCost, pay } from './proLife.js';
 import { chaseWeek } from './stillToDo.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
@@ -456,7 +457,7 @@ function raceLoad(c, e) {
   // indoor and outdoor are both the track part, with their own week numbers: only this season's races count
   const indoor = trk && isIndoor(c);
   const mine = c.history.filter((h) => h.s === c.season && !!h.place && !!h.track === trk && (!trk || !!h.indoor === indoor));
-  const rows = mine.filter((h) => h.key === e.meet.key && h.week === e.week);
+  const rows = mine.filter((h) => meetKey(h) === e.meet.key && h.week === e.week);
   if (!rows.length) return;
   const prev = mine.some((h) => h.week === e.week - 1);
   const m = bodyMods(c);
