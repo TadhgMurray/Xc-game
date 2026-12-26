@@ -39,7 +39,6 @@ import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from '.
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { job, restWorkers, wait, WAIT, waitOff, workerOn } from './buildPool.js';
 import { takePlanted, takePlanting } from './planted.js';
-import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
@@ -998,7 +997,6 @@ export class ChaseView {
     if (this.warmed) return true;
     this.lens(sc.W, Hv);
     while (!(this.warmed = scn.warm(Hv)) && performance.now() - t0 < ms);
-    if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
@@ -1465,8 +1463,11 @@ export class ChaseView {
         dt };
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
-      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR });
-      if (this.scn && !COPY_TEST) this.scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
+      // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
+      const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
+      const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
+      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
+      if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back

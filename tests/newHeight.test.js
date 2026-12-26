@@ -1,10 +1,8 @@
 // The picture's height changes in a race (the bar below it grows by a row): the sky and the tree lines for the new height are made a few
-// steps a frame, with the old ones drawn until then, never all in one frame (js/render/chaseBaked.js). And the pictures made before a
-// race that never came are let go of (js/render/bakeCache.js).
+// steps a frame, with the old ones drawn until then, never all in one frame (js/render/chaseBaked.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { skyPano, lines } from '../js/render/chaseBaked.js';
-import { bakeAhead, cached, dropBaked } from '../js/render/bakeCache.js';
 
 /** a context that draws nothing @returns {any} */
 const ctx = () => new Proxy({}, { get: (o, k) => k in o ? /** @type {any} */ (o)[k] : k === 'getImageData' ? (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w,
@@ -36,12 +34,3 @@ test('a height that changes again on the way, and a very different one', () => p
   assert.equal(S.skyKey, '800:520');
   const was = S.pano; assert.notEqual(skyPano(S, 800, 1100), was, 'too far off to stand in: made at once');
 }));
-test('pictures made ahead go when another course is begun, but not those a race has used', () => {
-  const run = (/** @type {Generator<unknown, unknown>} */ g) => { while (!g.next().done); };
-  const make = (/** @type {string} */ k) => (function* () { yield; cached(k, () => k + '!'); })();
-  const has = (/** @type {string} */ k) => { let had = true; cached(k, () => { had = false; return ''; }); return had; };
-  for (const [k, id] of [['a1', 'A'], ['a2', 'A'], ['b1', 'B']]) run(bakeAhead(k, id, make(k)));
-  assert.ok(has('a1')); // (a race asked for it)
-  dropBaked('B');
-  assert.ok(has('a1')); assert.ok(has('b1')); assert.ok(!has('a2'));
-});
