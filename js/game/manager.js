@@ -74,7 +74,7 @@ import { shape5k } from './workouts.js';
  *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],
  *   preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
  *   left?: { name: string, ovr: number }[], prospects: Member[] | null, points: number,
- *   hist?: { s: number, rank: number, goal: string, met: boolean, team?: string,
+ *   hist?: { s: number, trk?: boolean, rank: number, goal: string, met: boolean, team?: string,
  *     rows: { meet: string, place: number | null, of: number }[] }[],
  *   rep: number, career: Stint[], jobs?: Jobs | null,
  *   project: string | null, auto: boolean, turnout?: keyof typeof TURNOUT, visits?: number, tut?: import('./tutorial.js').Tut | null, jv: import('./coaching.js').Plan,
@@ -941,7 +941,7 @@ export function beginOffseason(d) {
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
   d.hist ??= [];
-  d.hist.push({ s: d.season, rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
+  d.hist.push({ s: d.season, ...(TM.inTrack(d) ? { trk: true } : {}), rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
     rows: rev.rows.map((r) => ({ meet: r.meet, place: r.teamPlace, of: r.of })) });
   note(d, `${grads.length} senior${grads.length === 1 ? '' : 's'} graduate.`);
   if (left.length) note(d, `${left.map(fullName).join(' and ')} entered the transfer portal and left.`, 'bad');

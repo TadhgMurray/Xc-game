@@ -190,3 +190,9 @@ test("a record that beats the holder's own says so, and the season page and the 
   for (const f of ['ui/careerTrack.js', 'ui/coach.js']) assert.doesNotMatch(read(f), /replace\(' m', ''\)/); // ("2 mile" read as "2ile")
   assert.match(read('ui/recruiting.js'), /visitsLeft > 0\) return 'Make your visits/);
 });
+
+test('a ranking from after track says so, and one from an older save is as it was', async () => {
+  const { ranked } = await import('../js/ui/manager.js');
+  const h = { s: 2, rank: 10, goal: 'Top 10', met: true, rows: [] };
+  assert.deepEqual([{ ...h, trk: true }, h, { ...h, rank: 0, trk: true }].map(ranked), ['ranked 10th after track', 'ranked 10th', 'unranked after track']);
+});
