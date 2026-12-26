@@ -23,6 +23,8 @@ import * as WO from '../game/workouts.js';
 import * as CA from '../game/carryOn.js';
 import * as TL from '../game/trial.js';
 import { goalPage, goalPanel, goalEndHtml } from './goal.js';
+import { minutesPanel } from './minutes.js';
+import { inJv } from '../game/varsity.js';
 import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
@@ -198,7 +200,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -324,7 +326,7 @@ function sideHtml(c, { prog, trk, e }) {
   const training = foldRow('training', 'Training', 'Workouts and what they did', `${TR.workoutPanel(c)}${formChart(c)}${TR.progressPanel(c)}`);
   const schedule = foldRow('sched', 'Schedule', trk ? `Your events, all ${last} weeks` : `All ${last} weeks`, `${trk ? eventsPanel(c) : ''}${sched}`);
   const under = open ? `<div class="frows">${training}${schedule}${diary}</div>` : '';
-  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
+  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${minutesPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
     ${body}${open ? '' : training}
     ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
     ${prog ? foldRow('program', 'Program', `${ordinal(K.pollRank(c))} nationally`, `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
@@ -459,7 +461,7 @@ function trainWeeks(app, c, toMeet, race) {
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function xcK(t, out) {
   if (/^Race-day form/.test(t)) return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad';
-  return (/qualified|at-large/i.test(t) && !/^Not/.test(t)) || /^You beat/.test(t) ? 'good' : '';
+  return (/qualified|at-large/i.test(t) && !/^Not/.test(t)) || /^You (beat|made the seven)|^Under \d+:00 for 5K/.test(t) ? 'good' : '';
 }
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @param {Career} c @param {Race} race @returns {Line[]} */
