@@ -359,6 +359,19 @@ test('manager: walk-ons are keen, and some are late bloomers', () => {
   assert.ok(bloom > 2 && bloom < 25, `${bloom} of 40 late bloomers`);
 });
 
+test('peaking: the best race of the season is never called a miss', () => {
+  const c = make({ seed: 1 }), at = (key) => K.current({ ...c, wi: c.sched.findIndex((e) => e.meet?.key === key) }).meet;
+  const say = (conf, state) => {
+    c.history = [['conf', 0.012, conf], ['state', 0.004, state]].map(([key, form, pts]) => ({ s: c.season, key, form, meet: at(key).name, rating: pts ? { pts } : null }));
+    return W.peakLine(c, at('state'));
+  };
+  c.qual = { state: false };
+  assert.match(say(600, 650).t, /^Your best race of the season, .* sharper at /);
+  assert.equal(say(600, 650).k, 'good');
+  assert.match(say(650, 600).t, /^That wasn't your peak/);
+  assert.match(say(null, null).t, /^That wasn't your peak/, 'races with no rating (old saves) read as before');
+});
+
 test('swapping a session: what it builds can be read on the chosen one too', async () => {
   const css = (await import('node:fs')).readFileSync(new URL('../css/training.css', import.meta.url), 'utf8');
   assert.match(css, /\.plan\.on \.sw-meta \{ color: #fff; \}/);

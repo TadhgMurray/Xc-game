@@ -322,7 +322,7 @@ export const PHASES = {
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean, sex?: string, weeks?: number,
  *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
  *   history?: HistRow[], pro?: object, raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
- * @typedef {{ s: number, key: string, meet: string, form?: number | null }} HistRow
+ * @typedef {{ s: number, key: string, meet: string, form?: number | null, rating?: { pts: number } | null }} HistRow
  */
 
 /** @param {WPlanner} c */
@@ -755,6 +755,9 @@ export function peakLine(c, meet) {
   const others = me.filter((h) => h !== here), form = here.form ?? 0;
   const best = others.reduce((b, h) => ((h.form ?? 0) > (b.form ?? 0) ? h : b), others[0]);
   if (form >= (best.form ?? 0) - 0.001) return { t: `You peaked right, ${form >= 0 ? '+' : ''}${(form * 100).toFixed(1)}% on the day.`, k: 'good' };
+  // (your best race all season is no miss, whatever your legs were like)
+  const pts = here.rating?.pts ?? 0;
+  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at ${best.meet}.`, k: 'good' };
   const a = c.ath;
   let miss = (a.sharp ?? 0) < 0.3 ? 'You were fresh but not sharp.' : 'It just wasn\'t your day.';
   if ((c.raceForm?.fat ?? a.fatigue) > 0.75) miss = 'You came in tired.';
