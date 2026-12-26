@@ -21,6 +21,8 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
+  yankton: [[519, -272, 'the edge of a parking lot'], [142, -411, 'the path ends at the west lot'], [121, -323, 'the path between two fields stops'], [478, -76, 'the path between two fields stops'],
+    [408, -111, 'the path between two fields stops']],
   hpa: [[341, -508, 'the edge of a parking lot'], [513, -394, 'the edge of the lot behind the arts center'], [361, -447, 'the yard ends beside the pool'], [601, -224, 'the drive ends at the Energy Lab'],
     [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed']],
   natchitoches: [[530, -434, 'the gravel drive ends behind the track'], [577, -208, 'the edge of a parking lot']],
