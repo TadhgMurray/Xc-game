@@ -10,7 +10,7 @@
 // splits, the bell and both cameras work unchanged, and the times are for the real course.
 
 import { EVENTS, isSteeple, evMeters, barrierHeight } from '../data/events.js';
-import { clamp, smooth, hashStr } from '../util.js';
+import { clamp, smooth, hashStr, RNG } from '../util.js';
 import { shortName } from './athlete.js';
 import { ovalOf } from '../data/oval.js';
 
@@ -21,7 +21,6 @@ import { ovalOf } from '../data/oval.js';
 /** @typedef {import('./types.js').Physiology} Physiology */
 /** @typedef {import('./types.js').Jump} Jump */
 /** @typedef {import('./types.js').Tactic} Tactic */
-/** @typedef {import('../util.js').RNG} RNG */
 /**
  * Where a steeple leaves the oval for the water jump (a, b: lap positions), what the detour
  * adds per lap (delta), the real lap (L), the jumps, and the pit (pW).
@@ -554,6 +553,36 @@ export function eventFit(ath, ev) {
   else if (m >= 9000) k -= 0.2 * short;
   if (isSteeple(ev)) k += 0.25 * (hurdling(ath) - 50);
   return k;
+}
+// How far the front of a high school field is ahead of what its level draws, by the meet's level: a sectional, a State
+// or the big invitationals, the nationals. A league meet's is as it's drawn.
+const FRONT = /** @type {[number, number][]} */ ([[3, 0], [5, 5], [12, 9], [99, 7.5]]);
+/**
+ * High school's best are a long way ahead of the rest (a State's 1600 is won in 4:05 to 4:18, its middle runs 4:34):
+ * the front of a picked field, best first, is faster by an amount that fades to nothing at its middle. Some years
+ * have a better front than others. It draws nothing from the race's own luck.
+ * @param {import('./types.js').Entrant[]} picked @param {string} tier @param {number} lvl
+ */
+export function liftFront(picked, tier, lvl) {
+  const most = tier === 'hs' ? FRONT.find(([lim]) => lvl <= lim)?.[1] ?? 0 : 0, half = picked.length / 2;
+  if (!most) return;
+  const year = new RNG(hashStr(picked.map((e) => e.ath.last).join(','))).range(0.6, 1.3);
+  for (let i = 0; i < half; i++) {
+    const a = picked[i].ath.a, d = most * year * (1 - i / half);
+    for (const k of /** @type {const} */ (['end', 'spd', 'kck'])) a[k] = Math.max(a[k], Math.min(k === 'end' ? 89 : 93, Math.round(a[k] + d)));
+  }
+}
+/**
+ * A picked field, best first, made as fast as a real one: its first runner's fit for the event is about `win` and its
+ * eighth's about `eighth`, the rest on the same line, each a little off it, and the whole front better some years.
+ * @param {import('./types.js').Entrant[]} picked @param {number} ev @param {number} win @param {number} eighth @param {RNG} rng
+ */
+export function setFront(picked, ev, win, eighth, rng) {
+  const year = rng.normal(0, 0.8), step = (win - eighth) / 7;
+  for (const [i, { ath }] of picked.entries()) {
+    const d = win - step * i + year * Math.max(0, 1 - i / 7) + rng.normal(0, 1) - eventFit(ath, ev);
+    for (const k of /** @type {const} */ (['end', 'spd', 'kck'])) ath.a[k] = clamp(Math.round(ath.a[k] + d), 15, 95);
+  }
 }
 /** @type {Record<string, number>} a steepler's hurdling, by level */
 const HRD = { hs: 48, college: 64, pro: 72 };

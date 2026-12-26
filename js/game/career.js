@@ -102,6 +102,8 @@ export * from './careerMeet.js';
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
  * in indoor.js and track.js have `track`).
  * @typedef {object} Meet
+ * @property {string} [st] a State meet: whose (TX), so its field is as fast as that state's (stateField.js)
+ * @property {string | null} [cls] and the class, as in js/data/stateMarks.js (none: the largest)
  * @property {string} key
  * @property {string} name
  * @property {string} course

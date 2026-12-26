@@ -145,6 +145,7 @@ await import('./tutorial.test.js');
 await import('./coach.test.js');
 // the pro women's track calibration
 await import('./calibration.test.js');
+await import('./stateField.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
