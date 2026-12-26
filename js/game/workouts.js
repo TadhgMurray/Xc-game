@@ -656,6 +656,21 @@ function instead(c, wk, rng, had, racing) {
 }
 /** what's still asked in a week of cross-training: the rest are about running @type {string[]} */
 const OFF_FEET = ['fresh', 'dance'];
+/**
+ * In the heat's place, in a week that isn't hot: a question that comes in any season and fits the week, by how often each is asked.
+ * @param {WCareer} c @param {Week} wk @param {RNG} rng @param {(id: DecisionId) => boolean} had @param {() => string[]} [racing] @returns {{ id?: DecisionId, who?: string }}
+ */
+function instead(c, wk, rng, had, racing) {
+  const fits = /** @type {const} */ (['heavy', 'mate', 'late', 'kids', 'town']).flatMap((id) => {
+    /** @type {Decision} */ const D = DECISIONS[id];
+    if (had(id) || !D.when(c, wk)) return [];
+    const who = D.who?.(c, racing?.());
+    return D.who && !who ? [] : [{ id, who, p: D.p }];
+  });
+  let x = rng.next() * fits.reduce((t, f) => t + f.p, 0);
+  const got = fits.find((f) => (x -= f.p) <= 0);
+  return got ? { id: got.id, ...(got.who ? { who: got.who } : {}) } : {};
+}
 /** @param {WCareer} c @param {Week} wk @param {() => string[]} [racing] your team in the next race */
 export function weekDecision(c, wk, racing) {
   const w = ensureWk(c), key = `${keyOf(c)}:${c.wi}`;
@@ -666,6 +681,7 @@ export function weekDecision(c, wk, racing) {
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
   let cool = false; // the heat was drawn for a week that isn't hot
   const cross = c.ath.body?.mode === 'cross';
+  let cool = false; // the heat was drawn for a week that isn't hot
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
       if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;

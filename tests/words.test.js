@@ -174,3 +174,13 @@ test('words: heavy legs name the sessions with an article only where it takes on
   assert.equal(why(3), '3rd as a team at the NCAA Championships');
   assert.equal(why(20), 'a team place at the NCAA Championships');
 });
+
+test('two at one screen: the results name each, and call neither "you"', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../js/ui/results.js', import.meta.url), 'utf8');
+  const names = /const named = \(race, P, t\) => (.*);/.exec(src)?.[1] ?? '';
+  const f = new Function('shared', 'shortName', 'race', 'P', 't', `return ${names}`);
+  const say = (two, t) => f(() => two, () => 'J. Reyes', {}, { ath: {} }, t);
+  assert.equal(say(true, 'You fell at the start. You ran 13:31.0 for 2nd. You passed 2 late.'), 'J. Reyes fell at the start. They ran 13:31.0 for 2nd. They passed 2 late.');
+  assert.equal(say(true, 'The jumps cost you 4.0 s.'), 'The jumps cost J. Reyes 4.0 s.');
+  assert.equal(say(false, 'You ran 13:31.0 for 2nd.'), 'You ran 13:31.0 for 2nd.');
+});
