@@ -12108,7 +12108,7 @@ export const XC_COURSES_2 = [
     // the NAIP photo to 1.1 m. It is 8158 m as traced, shortened 1.9% to 8 km, as the map's dashes swing wider than a runner does.
     // One lap is 1,995 m on the map, which calls it 2 km, and the map's marks from 1 to 6 km fall within 50 m of where they
     // should. The 6 km and the 5 km are the last part of it. The high school 5 km cut its first lap short instead
-    lap: 8113, dist: { hs: 5000, colM: 8000, colW: 6000, proM: 8000, proW: 6000 }, rough: 1.0, mud: 0.1, temp: 18, weather: 'sun',
+    lap: 8113, dist: { hs: 5000, colM: 8000, colW: 6000, proM: 8000, proW: 6000 }, rough: 1.0, mud: 0.1, temp: 18, weather: 'clear',
     elev: [[0, 42.2], [20, 42.1], [40, 42.0], [60, 42.2], [80, 42.3], [100, 42.4], [120, 42.3], [140, 41.9], [160, 41.7], [180, 41.8],
       [200, 41.8], [220, 41.6], [240, 41.3], [260, 40.9], [280, 40.8], [300, 40.8], [320, 40.3], [340, 40.2], [360, 40.0], [380, 39.8],
       [400, 39.7], [420, 39.8], [440, 39.6], [460, 39.4], [480, 39.6], [500, 39.6], [520, 39.5], [540, 38.7], [560, 37.7], [580, 37.2],
@@ -12393,6 +12393,6 @@ export const XC_COURSES_2 = [
       [55.64, 39.94], [55.63, 45.18], [55.63, 50.57]],
     source: { map: 'Arkansas state championships course map (2025)', elev: 'USGS 3DEP LiDAR' },
     theme: { sky: ['#8fb2d0', '#e6e2d6'], sun: [0.55, 0.25, '#ffeed0'], backdrop: 'rolling', back: '#7a7f58',
-      trees: 'autumn', grass: '#7f9a4c', rough: '#93995a', dirt: '#b99f78', crowd: 1.4, leaves: false },
+      trees: 'autumn', grass: '#7f9a4c', rough: '#93995a', dirt: '#b99f78', crowd: 0.8, leaves: false },
   },
 ];
