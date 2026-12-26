@@ -61,6 +61,7 @@
 .mp-ask span { color: var(--gold); margin-left: 6px; }
 .mp-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .mp-speed .label, .mp-speed p { flex: 1 0 100%; margin: 0; }
+#mt-speed { margin: 20px 0 12px; }
 .seg button:disabled { opacity: .35; cursor: default; }
 .mp-wait .btn-row { margin-top: 10px; }
 
