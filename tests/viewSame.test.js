@@ -68,7 +68,7 @@ async function compare(o) {
   return { gone: h.gone, out };
 }
 
-test('the side view drawn on a worker is the page\'s own picture', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
+test('the side view drawn on a worker is the page\'s own picture', { skip: !chromium && 'no browser here', timeout: 400000 }, async () => {
   const srv = http.createServer(async (rq, r) => {
     const p = (rq.url ?? '/').split('?')[0];
     if (p === '/') { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><body></body>'); return; }
@@ -83,7 +83,9 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
     // (a clear sky, whose clouds are cut at their feet; hills, where the far side of the field slants)
     for (const o of process.env.CASES ? JSON.parse(process.env.CASES) : [{ course: 'shelby', day: { weather: 'clear' } }, { course: 'mtsac', day: { weather: 'overcast' } },
       { course: 'shelby', day: { weather: 'clear' }, before: 'made' }, { course: 'shelby', day: { weather: 'clear' }, before: 'begun' },
-      { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 440, 1200] }]) {
+      { course: 'shelby', day: { weather: 'clear' }, cuts: 'standard', at: [0, 440, 1200] },
+      // (a track from behind, its lines cut off where nearer ground hides them)
+      { course: 'hayward', dist: 5000, teams: 3, view: 'chase' }, { course: 'franklinfield', dist: 3001, teams: 3, view: 'chase', at: [0, 62, 105] }]) {
       const pg = await b.newPage({ viewport: { width: 640, height: 820 } });
       /** @type {string[]} */ const said = [];
       pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
