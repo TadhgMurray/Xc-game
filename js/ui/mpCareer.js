@@ -89,6 +89,7 @@ export function sharedNew(app) {
       ${st.mode === 'rivals' ? schoolSel(r.school, `data-f="school" data-i="${i}" aria-label="Player ${i + 1} school"`) : ''}</div>`;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-o="back">← Back</button>', title: 'Shared career',
+      head: '<p class="lead">A runner each, taking turns on this device.</p>',
       pageCls: 'mpc-new', screen: 'mpc-new',
       body: `<div class="mpc-opts">
           <div><span class="label">Players</span><div class="seg" data-k="n">${segButtons([[2, '2'], [3, '3'], [4, '4']], st.n)}</div></div>
