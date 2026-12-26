@@ -2,7 +2,7 @@
 // perf.cjs can't see. The gun at 1x, then the speed put up five seconds in, as people play it. No GPU here: its calls are not made once
 // the race is warm, so this is the processor's side only.
 //
-//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker,worker&viewhold=1] [--size 1366x768] [--json file]
+//   node tools/viewtime.cjs [--root .] [--course lavern,mtsac] [--div colM] [--speed 32] [--cpu 4] [--seeds 1,2,3] [--ways page,worker] [--size 1366x768] [--json file]
 //
 // --cpu slows the page alone (Chrome slows no worker), so the worker's drawing is slowed here: its clock runs as many times faster while it
 // draws, so what is held to so many milliseconds a picture (sprites) stops when it would on such a machine, and it is then held as long.

@@ -17,8 +17,9 @@ const ON = /[?&]viewworker=1\b/.test(Q) && typeof Worker !== 'undefined' && type
 const KEPT = ['harrier.gfx', 'harrier.front', 'harrier.camHeight'];
 /** the most a picture moves on by (s), however long the last one took */
 const MOST = 0.25;
-/** a trial, ?viewhold=1: the most of the race one picture may move on by (s of its own time), as on the page (raceScreen.js paced) */
-const HOLD = /[?&]viewhold=1\b/.test(Q) ? 0.05 : Infinity;
+/** the most of the race one picture may move on by (s of its own time), as on the page (raceScreen.js paced): without it one drawn late at
+ * 32x was followed by a jump of up to five seconds of race */
+const HOLD = 0.05;
 
 /** @param {Scene} scene @param {boolean} alone one person's own race, on a screen of their own @returns {ViewHand | null} */
 export function viewHand(scene, alone) {
@@ -36,6 +37,7 @@ export class ViewHand {
     /** how long since the picture last sent, s */ this.owed = 0;
     /** something has moved since */ this.fresh = false;
     this.busy = false;
+    /** the race brought up to the moment, as a picture is about to be sent (raceScreen.js) @type {(() => void) | null} */ this.late = null;
     /** its canvas is on the screen, over the page's own */ this.shown = false;
     /** @type {(() => void) | null} */ this.idle = null;
     const el = document.getElementById('view-worker'), url = new URL(el?.getAttribute('href') ?? 'js/viewWorker.js', document.baseURI);
@@ -74,7 +76,7 @@ export class ViewHand {
     if (m.k === 'shrink') { const { url = '' } = m; void shrunk(url).then((im) => { this.w.postMessage({ k: 'small', url, im }, im ? [im] : []); }); return; }
     this.A = m.A ?? null; this.busy = false; this.n++;
     if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
-    if (this.fresh && this.on) this.send(); else this.idle?.();
+    if (this.fresh && this.on) { this.late?.(); this.send(); } else this.idle?.();
   }
   /** @param {unknown} why */
   fail(why) { console.warn('view worker let go', why); this.dispose(); }
@@ -84,10 +86,12 @@ export class ViewHand {
     // (the side view made here as ever, a piece a frame, and once asked for its pictures: the race is drawn there meanwhile)
     if (this.on && this.warm) { s.dtLast = dt; s.frameNo++; s.pp?.tick(); if ((s.turning ?? 0) > 0) s.turn(); else s.prewarm(); }
     if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
-    this.owed = Math.min(MOST, this.owed + dt); this.fresh = true;
+    this.moved(dt);
     if (!this.busy) this.send();
     return true;
   }
+  /** the race has moved on by dt since @param {number} dt */
+  moved(dt) { this.owed = Math.min(MOST, this.owed + dt); this.fresh = true; }
   /** how much further the race may go before the next picture is sent (s): one that takes long is followed by no greater step than the page's */
   room() { return this.on && this.warm ? Math.max(0, HOLD - this.owed) : Infinity; }
   /** @param {boolean} on */

@@ -181,7 +181,8 @@ export class RaceView {
     this.applyFps();
     this.warmRace = raceWarmer(this.race); this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
-    /** the behind view drawn on a worker, a trial */ this.hand = viewHand(this.scene, mode === 'player' && !this.mp);
+    /** the behind view drawn on a worker */ this.hand = viewHand(this.scene, mode === 'player' && !this.mp);
+    if (this.hand) this.hand.late = () => { this.catchUp(); };
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
     /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
@@ -910,11 +911,11 @@ export class RaceView {
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
     // (on a screen faster than 100 a second, maybe only every second or third refresh: pacer.js)
     if (!this.pacer.due(now)) { state.raf = requestAnimationFrame(this.frame); return; }
-    const t0 = performance.now(), dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    const t0 = performance.now(), dt = Math.min(0.1, Math.max(0, now - this.lastFrame) / 1000); // (less than none: catchUp was later)
     // what the picture moves on by: as much as the race does, or its cameras ran ahead of it in a long frame and fell
     // behind in the ones that made it up
     let seen = dt;
-    this.lastFrame = now;
+    this.lastFrame = Math.max(now, this.lastFrame);
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
@@ -984,6 +985,16 @@ export class RaceView {
       if (!this.tried) { this.tried = ++this.trials > 9; this.trial(this.tried); } // (its parts, one a frame, and put away)
     }
     return true;
+  }
+  /** The race brought up to this moment, for the picture a worker draws next (viewHand.js): where one takes it longer than a refresh
+   * of the screen, the last frame's was up to a whole one old by then, and a press waited that much longer to be seen. Not at 8x and up: so much race takes
+   * many steps, which the worker would wait for */
+  catchUp() {
+    const { state, race, hand } = this, now = performance.now();
+    if (!hand || FILM?.hold || state.speed > 4 || state.paused || race.done || !state.warm || now <= this.lastFrame) return;
+    const seen = paced(state, Math.min(0.1, (now - this.lastFrame) / 1000), hand.room());
+    this.lastFrame = now;
+    if (seen > 0) { this.advance(seen); this.ghost?.to(race.t); hand.moved(seen); }
   }
   /** @param {number} dt */
   advance(dt) {
