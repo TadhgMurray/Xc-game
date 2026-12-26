@@ -180,3 +180,8 @@ test('the last indoor meet isn\'t the last track meet, and a meet named for its 
   assert.equal(to('Cinque Mulini', 'cinque'), 'Next meet: Cinque Mulini, week 2.');
   assert.match(to('National trials', 'franklin'), /^Next meet: National trials at Franklin Park, week 2\.$/);
 });
+
+test('names in a sentence are a sentence', async () => {
+  const { list } = await import('../js/util.js');
+  assert.deepEqual([['A'], ['A', 'B'], ['A', 'B', 'C']].map(list), ['A', 'A and B', 'A, B and C']);
+});

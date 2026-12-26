@@ -1,6 +1,6 @@
 // The end of a running career: a last season said out loud before it's run, and the page that stays when the save has
 // gone. A page is a few kilobytes (every result, the honors, the records), in a list of its own ('harrier.past').
-import { store, fmtTime, ordinal, hashStr } from '../util.js';
+import { store, fmtTime, ordinal, hashStr, list } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
 import { careerHonors, honorText } from './awards.js';
@@ -37,8 +37,6 @@ export function sayLast(c) { if (!canSay(c)) return false; c.last = c.season; re
 /** @param {Career} c */
 export function unsay(c) { if (!canUnsay(c)) return false; delete c.last; return true; }
 
-/** @param {string[]} l */
-export const list = (l) => (l.length < 3 ? l.join(' and ') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 /** The old teammates who come to watch: the ones the save still knows. @param {Career} c */
 export function whoCame(c) {
   const hs = c.from?.mate ? [`${c.from.mate.first} ${c.from.mate.last}`] : [];
