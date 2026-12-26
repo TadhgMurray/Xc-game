@@ -395,6 +395,12 @@ export class Track {
   }
   /** @param {number} s */
   lapPos(s) { return (this.offset + clamp(s, 0, this.D)) % this.lap; }
+  /** The course's own meter under race meter s: the lap's, whatever order a real route (route.js) runs it in. @param {number} s */
+  ownPos(s) { const R = this.course.route; return R ? R.of[clamp(Math.round(s), 0, this.D)] : this.lapPos(s); }
+  /** What stands at race meter m is chosen by this number: the meter itself, or on a real route the one that ground was first run
+   * at, so it is the same things there every time past. (step: for what is set out every so many meters.)
+   * @param {number} m @param {number} [step] */
+  placeOf(m, step = 1) { const R = this.course.route; return R && m >= 0 && m <= this.D ? Math.round(R.same[m] / step) * step : m; }
   /**
    * Evolving mud: every runner who crosses a meter of soft ground cuts it up a little more,
    * and it saturates after a few hundred pairs of spikes. On a lapped course the same ground
