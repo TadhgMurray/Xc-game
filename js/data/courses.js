@@ -238,6 +238,14 @@ export function raceDistance(course, divKey, override) {
   const d = DIVISIONS[divKey];
   return course.dist?.[divKey] ?? course.dist?.[/** @type {DivKey|'hs'} */ (d.key)] ?? d.dist;
 }
+/**
+ * How far a meet's race is: the course's own race, unless the meet is run over something else (the men's championship 10K, a
+ * college's season opener).
+ * @param {{ champDist?: boolean, dists?: Partial<Record<string, number>> }} meet @param {Course} course @param {DivKey} divKey @param {string} sex
+ */
+export function meetDistance(meet, course, divKey, sex) {
+  return meet.champDist && sex === 'M' ? 10000 : raceDistance(course, divKey, meet.dists?.[sex]);
+}
 
 /** @param {Course} course */
 export function courseStats(course) {
