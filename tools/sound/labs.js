@@ -2,17 +2,20 @@
 // the game has, so the two can be heard side by side. Nothing here is loaded by the game.
 import * as M from './make.js';
 import { Kit, Near } from './kit.js';
+import { bankOf, breaths as breathsOf, footfalls, herdOf, scale, SEED } from './bank.js';
 import { H1 } from '../../js/render/sideView.js';
 
 const clamp = (/** @type {number} */ x, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
 
-/** what every idea shares: the samples, as buffers, and channels that place a sound @param {any} u */
-function desk({ race, ac, B, D }) {
-  const rnd = M.rngOf(77), many = (/** @type {number} */ n, /** @type {() => Float32Array} */ f) => Array.from({ length: n }, () => buf([f()]));
+const kindsOf = (/** @type {any} */ race) => [...new Set(/** @type {string[]} */ ([...race.track.terr].map((t) => (t in KIND ? KIND[t] : t))))];
+/** what every idea shares: the samples, as buffers, and channels that place a sound @param {any} u @param {import('./bank.js').Bank} [bank] samples
+ * made already */
+function desk({ race, ac, B, D }, bank) {
+  const rnd = M.rngOf(bank ? bank.seed : SEED), many = (/** @type {number} */ n, /** @type {() => Float32Array} */ f) => Array.from({ length: n }, () => buf([f()]));
   const buf = (/** @type {Float32Array[]} */ xs) => { const b = ac.createBuffer(xs.length, xs[0].length, M.RATE); xs.forEach((x, i) => b.getChannelData(i).set(x)); return b; };
-  const kinds = [...new Set(/** @type {string[]} */ ([...race.track.terr].map((t) => (t in KIND ? KIND[t] : t))))];
-  const feet = Object.fromEntries(kinds.map((k) => [k, many(8, () => scale(M.footfall(k, rnd), 0.8 + rnd() * 0.4))]));
+  const kinds = kindsOf(race), bufs = (/** @type {Float32Array[]} */ xs) => xs.map((x) => buf([x]));
+  const feet = Object.fromEntries(kinds.map((k) => [k, bufs(bank ? bank.feet[k] : footfalls(k, rnd))]));
   const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; };
   const main = gain(1, B.amb), ev = gain(1, D.ev);
   /** a channel: how loud, how dull, how far left or right; made once, used again */
@@ -21,7 +24,7 @@ function desk({ race, ac, B, D }) {
   const loop = (b, to, off = 0) => { const s = ac.createBufferSource(); s.buffer = b; s.loop = true; s.connect(to); s.start(0, off); return s; };
   const to = (param, v, tc = 0.08) => param.setTargetAtTime(v, ac.currentTime, tc);
   const mute = (...gs) => { for (const g of gs) { if (g === 'events') { for (const x of D.evGame ?? []) x.disconnect(); } else B.mix[g].gain.value = 0; } };
-  return { kit: new Kit(ac), rnd, buf, many, feet, kinds, gain, main, ev, strip, play, loop, to, mute };
+  return { bank, kit: new Kit(ac), rnd, buf, bufs, many, feet, kinds, gain, main, ev, strip, play, loop, to, mute };
 }
 /** @type {Record<string, string>} */ const KIND = {};
 /** what's underfoot at s @param {any} race @param {number} s */
@@ -30,31 +33,23 @@ const under = (race, s) => { const tr = race.track, i = tr.idx(clamp(s, 0, race.
 /** the runners around you: the nearest eight each a channel of their own, stepping when their own feet land, from where they are.
  * One who comes up from behind has their breath heard too @param {any} u @param {any} K @param {{ vol?: number }} [o] */
 function pack({ race }, K, { vol = 1 } = {}) {
-  const near = new Near(K.kit, K.main, { vol: 0.5 * vol }), breaths = K.many(6, () => scale(breathOut(K.rnd), 0.55));
-  return (u) => near.frame(race, u.focus, u.dt, (r, s) => {
+  const near = new Near(K.kit, K.main, { vol: 0.5 * vol }), breaths = K.bufs(K.bank ? K.bank.breaths : breathsOf(K.rnd));
+  return (u) => near.frame(race, u.focus, u.dt, u.speed, (r, s) => {
     const bank = K.feet[under(race, r.s)] ?? Object.values(K.feet)[0];
     K.kit.play(bank[Math.floor(K.rnd() * bank.length)], s.g, 0.92 + ((r.idx * 37) % 17) / 100);
     if (s.near && s.back && s.n % 4 === 0) K.kit.play(breaths[r.idx % 6], s.g, 0.95 + ((r.idx * 13) % 11) / 100);
   });
 }
-const scale = (/** @type {Float32Array} */ x, /** @type {number} */ k) => { for (let i = 0; i < x.length; i++) x[i] *= k; return x; };
-/** a runner's breath out, heard from close by @param {M.Rnd} rnd */
-function breathOut(rnd) {
-  const n = Math.floor(M.RATE * 0.5), mk = (f, q, v) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / n; x[i] = (rnd() * 2 - 1) * v * Math.min(1, t / 0.12) * (1 - t) ** 1.8; } return M.filter(x, 'bp', f, q); };
-  const a = mk(720 + rnd() * 160, 2.2, 1.6), b = mk(1350, 3, 1.1), c = mk(2700, 2.4, 0.6), o = new Float32Array(n);
-  for (let i = 0; i < n; i++) o[i] = (a[i] + b[i] + c[i]) * 0.55;
-  return o;
-}
 /** all the feet you can't pick out: as many as are near, as fast as they're going @param {any} u @param {any} K @param {number} vol */
 function herds({ race }, K, vol) {
-  const H = {}; for (const k of K.kinds) { const g = K.gain(0, K.main); K.loop(K.buf(M.herd(k, K.rnd, { secs: 5, perSec: 420 })), g); H[k] = g; }
-  let t = 1; const by = new Float64Array(K.kinds.length);
+  const H = {}; for (const k of K.kinds) { const g = K.gain(0, K.main); K.loop(K.buf(K.bank ? K.bank.herd[k] : herdOf(k, K.rnd)), g); H[k] = g; }
+  let t = 1; const by = new Float64Array(K.kinds.length), was = new Float64Array(K.kinds.length);
   return (u) => {
-    if ((t += u.dt) < 0.2) return; t = 0; by.fill(0);
+    if ((t += u.dt) < (u.speed < 3 ? 0.2 : 0.5)) return; t = 0; by.fill(0);
     const f = u.focus;
     for (const r of race.runners) { if (r.v < 0.4 || r.done) continue; const ds = r.s - f.s; if (ds > 90 || ds < -60) continue; const q = ds / (ds > 0 ? 16 : 11), i = K.kinds.indexOf(under(race, r.s)); if (i >= 0) by[i] += Math.min(1.2, r.v / 5) / (1 + q * q); }
     // (as loud as the square root of how many: twice the feet is 3 dB)
-    K.kinds.forEach((k, i) => K.to(H[k].gain, vol * Math.sqrt(Math.max(0, by[i] - 5) / 140), 0.25));
+    K.kinds.forEach((k, i) => { const v = vol * Math.sqrt(Math.max(0, by[i] - 5) / 140); if (Math.abs(v - was[i]) > 0.03 * was[i]) K.to(H[k].gain, was[i] = v, 0.25); });
   };
 }
 
@@ -147,11 +142,10 @@ export const labs = {
     };
   },
   /** the start: a whistle, quiet, the gun and its echo, everyone's feet, the crowd letting go */
-  start(u) {
-    const K = desk(u), { ac, race, B } = u; K.mute('pack', 'bits'); u.D.ev.gain.value = 0; const out = K.gain(1, u.D.out);
-    const shot = K.buf(M.gunshot(K.rnd)), blast = K.buf([M.whistle(K.rnd)]), shouts = M.SHOUT_KINDS.flatMap((k) => [0, 1, 0, 1].map((h) => M.shout(k, K.rnd, !!h)));
-    const roar = K.gain(0, K.main), clap = K.gain(0, K.main); K.loop(K.buf(M.roar(K.rnd, shouts, { secs: 7, voices: 90 })), roar); K.loop(K.buf(M.applause(K.rnd, 60, 6)), clap);
-    const bells = K.many(4, () => M.cowbell(K.rnd)), side = [K.strip(), K.strip()];
+  async start(u) {
+    const S = await bankOf(kindsOf(u.race)), K = desk(u, S), { ac, race, B } = u; K.mute('pack', 'bits'); u.D.ev.gain.value = 0; const out = K.gain(1, u.D.out);
+    const shot = K.buf(S.shot), blast = K.buf([S.blast]), roar = K.gain(0, K.main), clap = K.gain(0, K.main); K.loop(K.buf(S.roar), roar); K.loop(K.buf(S.clap), clap);
+    const bells = K.bufs(S.bells), side = [K.strip(), K.strip()];
     const a = pack(u, K, { vol: 0.8 }), b = herds(u, K, 1.15), lead = u.opts.lead; let set = false, gone = false;
     K.play(blast, K.gain(0.35, K.main), { at: Math.max(0, lead - 3.2) });
     return (x, t) => {

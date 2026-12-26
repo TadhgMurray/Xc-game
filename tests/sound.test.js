@@ -7,7 +7,7 @@ import { crowdSamples } from '../js/voices.js';
 
 /** every sound started: when, and until when */ const played = /** @type {{ at: number, end: number }[]} */ ([]);
 let now = 0;
-const param = () => { const p = { value: 0, setValueAtTime: ok, setTargetAtTime: ok, exponentialRampToValueAtTime: ok, linearRampToValueAtTime: ok }; return p; };
+const param = () => { const p = { value: 0, cancelScheduledValues: ok, setValueAtTime: ok, setTargetAtTime: ok, exponentialRampToValueAtTime: ok, linearRampToValueAtTime: ok }; return p; };
 function ok(/** @type {number} */ v) { assert.ok(Number.isFinite(v), `a level or a pitch that isn't a number: ${v}`); }
 const node = (o = {}) => ({ connect() {}, disconnect() {}, gain: param(), frequency: param(), Q: param(), pan: param(), playbackRate: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), ...o });
 const source = () => { /** @type {any} */ const s = node({ start(at = now, _o = 0, d = Infinity) { s.p = { at, end: s.loop ? Infinity : at + d }; if (!s.loop) played.push(s.p); }, stop(at = now) { if (s.p) s.p.end = at; } }); return s; };
@@ -82,4 +82,20 @@ test('the loudest tops are rounded off, never cut flat, and all below them is le
   for (let x = -TOPS.from; x <= TOPS.from; x += 0.0137) assert.ok(Math.abs(at(x) - x) < 1e-6, `${x} became ${at(x)}`);
   for (let i = 1; i < c.length; i++) assert.ok(c[i] >= c[i - 1]);
   assert.ok(c[c.length - 1] < 1 && at(1.5) > 0.95);
+});
+test('the runners round you, for a sound that isn\'t in the game yet: eight at most, their own feet, and nobody once it\'s sped up', async () => {
+  const { Kit, Near } = await import('../tools/sound/kit.js'), race = (await kinds()).mtsac210(3), f = race.player, dt = 1 / 60, ac = new Ctx(), kit = new Kit(ac), near = new Near(kit, node());
+  now = 0; played.length = 0; for (let k = 0; k < 600; k++) race.step(dt);
+  const go = (/** @type {number} */ speed) => {
+    let steps = 0, most = 0; const buf = ac.createBuffer(1, 800, 8000), last = new Map();
+    for (let k = 0; k < 300; k++) {
+      race.step(dt); now += dt; for (const r of race.runners) r.phase += dt * (0.55 + r.v * 0.18) * Math.PI * 2;
+      near.frame(race, f, dt, speed, (r, s) => { steps++; assert.notEqual(r, f); if (last.has(r)) assert.ok(now - last.get(r) > 0.2, 'two steps at once'); last.set(r, now); kit.play(buf, s.g); });
+      const on = near.strips.filter((s) => s.who); most = Math.max(most, on.length); assert.equal(new Set(on.map((s) => s.who)).size, on.length, 'one runner on two channels');
+    }
+    return { steps, most };
+  };
+  const a = go(1), b = go(8);
+  assert.equal(a.most, 8); assert.ok(a.steps > 60 && a.steps < 150, `${a.steps} steps in 5 s`); assert.deepEqual(b, { steps: 0, most: 0 });
+  assert.ok(kit.live <= kit.max);
 });
