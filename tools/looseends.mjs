@@ -64,6 +64,7 @@ export const KNOWN = {
   timpanogos: [[383, -441, 'the cart path ends at a green'], [470, -387, 'the cart path ends at a tee'], [487, -392, 'the cart path ends at a tee'], [233, -516, 'the cart path ends in the dirt'],
     [306, -500, 'the cart path ends at a tee'], [125, -431, 'the cart path ends at a tee'], [326, -293, 'the cart path ends at a tee'], [547, -89, 'the cart path ends at a green'],
     [558, -225, 'the cart path ends at a tee'], [391, -262, 'the cart path ends at a tee']],
+  abbey: [[450, -364, 'the cart path ends in the grass'], [317, -473, 'the cart path ends in the grass'], [357, -500, 'the cart path ends in the grass'], [319, -505, 'the cart path ends in the grass'], [534, -470, 'the cart path ends in the grass'], [608, -459, 'the cart path ends in the grass'], [521, -480, 'the cart path ends in the grass'], [592, -527, 'the cart path ends in the grass'], [320, -650, 'the cart path ends in the grass'], [380, -659, 'the cart path ends in the grass']],
   cottonwood: [[754, -309, 'the edge of a parking lot']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };

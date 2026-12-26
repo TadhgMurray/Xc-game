@@ -155,6 +155,7 @@ const NORMALS = {
   ungxc: [5.8, 26], // Gainesville, GA (USW00053838)
   deerfield: [-2.1, 23.1], // Woonsocket, RI (USC00379423)
   rvxc: [-0.7, 24.2], // Mount Holly, NJ (USC00286964)
+  abbey: [15.4, 27.4], // Saint Leo, FL (USC00087851)
   blueriver: [-2.2, 23.6], // Shelbyville, IN (USC00127999)
   timpanogos: [0.3, 26], // Provo, UT (USC00427064)
   cottonwood: [8.4, 29.5], // Waco, TX (USC00419417)
