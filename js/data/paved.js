@@ -74,6 +74,8 @@ export const PAVED = {
       { surf: 'track', col: BLUE, way: [[338.8, -110, 3.4], [333.5, -143, 3.4]] },
       { surf: 'track', col: '#b98a72', way: [[344, -121, 1.5], [346.5, -139.5, 11]] },
     ] },
+  // the greenway where the race's three passes fan out onto the meadow: it bends off along the trees and ends there; they run on grass
+  wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], ground: [{ surf: 'gravel', way: [[718.4, -637.7, 3], [719.7, -646.3, 3.5], [720.2, -657.6, 3.5], [719.7, -668.9, 3.5], [719, -675.6, 3.5], [717.2, -685.8, 4], [715, -694.8, 5], [710.5, -704.5, 6.5], [704.1, -712.2, 8], [698.5, -718.5, 9]] }] },
   // the park's road: beside the lake, on from where the finish leaves it and
   // past the end of the Rock's downhill
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]],
