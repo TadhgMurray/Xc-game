@@ -22,7 +22,9 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
-import { drawRunner, dropSun } from './chaseRunner.js';
+import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
+import { underRoof, inBarn, sunInto } from './barn.js';
+import { drawPanes } from './panes.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -238,6 +240,7 @@ export class ChaseView {
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
     /** @type {Map<number, boolean> | undefined} fanOK()'s answers */ this._fanM = undefined;
+    /** its windows drawn as one piece each (panes.js), null for none, undefined before they are known @type {import('./panes.js').Panes[] | null | undefined} */ this.panes = undefined;
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
     /** and the roads (clearRoads) @type {any[][] | undefined} */ this.roads = undefined;
@@ -246,6 +249,7 @@ export class ChaseView {
     /** whether what is built there is made (builtSteps) */ this.stood = false;
     /** the meshes of what is built there, made before the race (aheadSteps.js), of the first so many of structs
      * @type {{ n: number, M: import('./solids.js').Mesh[] } | null} */ this.structM = null;
+    /** the sun that comes into the barn now (barn.js sunInto) @type {import('./solids.js').SunIn | null | undefined} */ this.sunIn = undefined;
   }
 
   // ---------------------------------------------------------------- geometry
@@ -386,7 +390,7 @@ export class ChaseView {
   /** more structures stood on the course: no tree, tuft or fan in them @param {import('./solids.js').Structure[]} list @returns {Generator<unknown, void>} */
   *standSteps(list) {
     const on = builtOn(list), was = this.builtAt;
-    this.structs = [...this.structs ?? [], ...list];
+    this.structs = [...this.structs ?? [], ...list]; this.panes = undefined;
     this.builtAt = (x, y) => on(x, y) || !!was?.(x, y);
     yield;
     buildsInScrub(this, list);
@@ -901,8 +905,10 @@ export class ChaseView {
     let [cx, cy] = this.side(this.at(cs), this.lat);
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
     if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
-    const hi = VIEW.high, up = hi ? HIGH : UP, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
-    const lzFlat = camZ - up + (hi ? 0.85 - HIGH_DIP : 0.85), lz = lzFlat + (this.z(f.s + 12) + 0.85 - (hi ? HIGH_DIP : 0) - lzFlat) * PITCH_FOLLOW;
+    // (set to high it comes down before a barn's door, and up again past the far one: over the lintel it was in the wall)
+    sunInto(this, sc.track.features, cs, () => sunClear(sc));
+    const hi = VIEW.high ? 1 - Math.min(1, 2 * underRoof(sc.track.features, cs, 9)) : 0, up = UP + (HIGH - UP) * hi, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
+    const lzFlat = camZ - up + 0.85 - HIGH_DIP * hi, lz = lzFlat + (this.z(f.s + 12) + 0.85 - HIGH_DIP * hi - lzFlat) * PITCH_FOLLOW;
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));
@@ -1750,6 +1756,8 @@ export class ChaseView {
       if (!path || it.noClip === true || this.lowest(it) < min) { this.item(it, F); continue; }
       ctx.save(); ctx.clip(path); this.item(it, F); ctx.restore();
     }
+    if (this.panes === undefined) { const L = this.structs.flatMap((s) => s.panes ?? []); this.panes = L.length ? L : null; }
+    if (this.panes) drawPanes(this, rec, this.panes, F.fog);
     gl.flush(ctx, true, sc.oneGo());
     ctx.globalAlpha = 1;
   }
@@ -2177,6 +2185,7 @@ export class ChaseView {
   fanNew(items, mm, bridges) {
     const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
+    if (inBarn(tr.features, mm)) return;
     // (ground a real route runs again has the same people at it, where they stood)
     const R = sc.course.route, g = tr.placeOf(mm), turned = R && R.back[mm] !== R.back[g];
     let busy = mm < 150 || D - mm < 350;

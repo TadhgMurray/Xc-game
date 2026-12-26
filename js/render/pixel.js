@@ -64,7 +64,7 @@ export function dist2(a, b) {
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
- * @param {{ surface?: string, indoor?: boolean, weather?: string }} [course]
+ * @param {{ surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[] }} [course]
  * @param {boolean} [gray] whether the sky is gray at any time in the race
  */
 export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear') {
@@ -110,12 +110,17 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));
   for (const [h, n] of NATURAL) ramp(h, n).forEach((c) => add(c));
   if (course.surface) ramp(course.surface, 7).forEach((c) => add(c));
+  // (a barn the race runs through: its boards and its hay, in shade too, which had only the ground's shades to go to: green)
+  if (course.features?.some((f) => f.type === 'barn')) for (const h of BARN) ramp(h, 11, 0.62, 0.3).forEach((c) => add(c, 24));
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
   }
   return P;
 }
+
+/** old boards, wet, dry and new, and hay (barn.js) */
+const BARN = ['#4b3828', '#8f714f', '#a87a49', '#7d6b5a', '#b0914e', '#705a41'];
 
 /** asphalt, its shoulders and paving, as chaseRoads.js and chaseGL.js color them */
 const LAID = ['#55585b', '#5c5f62', '#5f6164', '#696a6b', '#7a7a76', '#8e8e88'];
