@@ -1,0 +1,6 @@
+{"id":"osage","lap":8067,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Up the Edge of the Woods":{"terrain":"grass","width":7,"from":4404,"to":4660,"length":87,"map":[[65.15,73.11],[66.4,72.4],[66.95,71.74],[67.15,70.91],[67.12,69.03],[67.06,65.87],[67.42,63.6],[67.86,62.7],[68.66,62.09]],"elev":[[0,114.8],[20,115.0],[40,115.0],[60,115.1],[80,115.4],[87,115.2]]}},
+"races":{
+"8000":{"who":"men","official":8000.0,"run":[["lap",67,8067]],"length":8000,"source":"2026 Ohio Valley Conference Championships course maps","note":"a short first loop, then three full loops with the hairpin"},
+"6000":{"who":"women","official":6000.0,"run":[["lap",67,626],["Up the Edge of the Woods"],["lap",2352,4404],["Up the Edge of the Woods"],["lap",4660,6712],["Up the Edge of the Woods"],["lap",6968,8067]],"length":6024,"source":"2026 Ohio Valley Conference Championships course maps","note":"three loops without the hairpin"}}}
