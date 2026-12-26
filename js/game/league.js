@@ -267,22 +267,26 @@ K.hooks.recorded = (c, race, meet) => {
 };
 
 // --- the table ---------------------------------------------------------------------------------------
+/** a meeting's name, the same from both sides @param {string} u whose result it is @param {{ vs: string, s: number, k: string }} r */
+export const meetingKey = (u, r) => [[u, r.vs].sort().join('|'), r.s, r.k].join('|');
 // Each meeting between two members counts once: when both have it (one raced the other in their
-// own career, the other did the same), the first one listed by account id stands.
+// own career, the other did the same), the first one listed by account id stands. stands: who won each
+// one that did (its key from meetingKey), and whose race it was.
 /** @param {League} L */
 export function leagueTable(L) {
   const rows = new Map(L.members.map((u) => [u, { uid: u, w: 0, l: 0, races: 0, rank: 0 }]));
   /** @type {Record<string, Record<string, number>>} h2h[a][b]: wins of a over b */
   const h2h = {};
-  const seen = new Set();
+  /** @type {Map<string, { by: string, won: string }>} */
+  const stands = new Map();
   for (const u of [...L.members].sort()) {
     for (const r of L.results[u] ?? []) {
       const them = rows.get(r.vs), me = rows.get(u);
       if (!them || !me || r.vs === u) continue;
-      const key = [[u, r.vs].sort().join('|'), r.s, r.k].join('|');
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const key = meetingKey(u, r);
+      if (stands.has(key)) continue;
       const [a, b] = r.me < r.th ? [me, them] : [them, me];
+      stands.set(key, { by: u, won: a.uid });
       a.w++; b.l++; a.races++; b.races++;
       const wins = (h2h[a.uid] ??= {});
       wins[b.uid] = (wins[b.uid] ?? 0) + 1;
@@ -292,5 +296,5 @@ export function leagueTable(L) {
   const end = (uid) => at(L.entries, uid)?.a.end ?? 0;
   const list = [...rows.values()].sort((x, y) => y.w - x.w || x.l - y.l || end(y.uid) - end(x.uid));
   list.forEach((r, i) => (r.rank = i + 1));
-  return { rows: list, h2h };
+  return { rows: list, h2h, stands };
 }
