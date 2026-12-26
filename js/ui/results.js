@@ -5,7 +5,7 @@ import { outHero, outLine } from './cutHud.js';
 import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
 import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { eventName, xcDist, raceDiv } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
@@ -389,7 +389,7 @@ export function whereHtml({ race, P, myTeam }) {
 /** Where and what it was, over the results @param {Race} race @param {number} n how many finished */
 function bandText(race, n) {
   const { name, place = '' } = race.course, at = [name, place.startsWith(name) ? place.slice(name.length).replace(/^, /, '') : place].filter(Boolean).join(', ');
-  return `${esc(at)}.<br>${esc(`${race.div.short} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
+  return `${esc(at)}.<br>${esc(`${raceDiv(race.div)} ${distLabel(race)}, ${n} ${race.cuts ? 'starters' : 'finishers'}. ${weatherText(race)}.`)}`;
 }
 /** @param {Race} race */
 export const raceTitle = (race) => race.meetName || race.course.name;
