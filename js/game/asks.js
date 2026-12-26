@@ -38,10 +38,10 @@ export const mateOf = (c, id) => (c.mates ?? []).find((m) => m.id === id);
 /** Where a runner stands on the team, by rating. @param {WCareer} c @param {Ath} m */
 export const spotOf = (c, m) => 1 + [c.ath, ...(c.mates ?? [])].filter((x) => x !== m && !(x.injury > 0) && ovr(x.a) > ovr(m.a)).length;
 
-/** A teammate at the back of the scoring who races this week or next. @param {WCareer} c */
-export function dropped(c) {
+/** A teammate at the back of the scoring who races with you this week or next. @param {WCareer} c @param {string[]} [racing] who's in that race */
+export function dropped(c, racing) {
   if (c.part === 'track' || ![0, 1].some((i) => c.sched[c.wi + i]?.type === 'meet')) return undefined;
-  const list = (c.mates ?? []).filter((m) => { const s = spotOf(c, m); return !(m.injury > 0) && s >= 4 && s <= 7; });
+  const list = (c.mates ?? []).filter((m) => { const s = spotOf(c, m); return !(m.injury > 0) && s >= 4 && s <= 7 && (!racing || racing.includes(m.id)); });
   return list[(c.seed + c.season * 7 + c.wi) % (list.length || 1)]?.id;
 }
 /** A freshman who isn't you. @param {WCareer} c */

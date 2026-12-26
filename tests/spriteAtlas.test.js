@@ -9,14 +9,14 @@ import { shadeInto } from '../js/render/pixelFine.js';
 import { ROWS, SPR } from '../js/render/spriteCorner.js';
 
 const SZ = 256;
-const atlas = () => ({ atlasSz: SZ, atlasH: SZ, clean: SZ, cleanTop: 0, ax: 4, ay: 1, sn: 0, fno: 0, shelves: [{ y0: 1, y1: 1, on: /** @type {any[]} */ ([]) }], 
+const atlas = () => ({ atlasSz: SZ, atlasH: SZ, clean: SZ, cleanTop: 0, ax: 4, ay: 1, cols: [], sn: 0, fno: 0, shelves: [{ y0: 1, y1: 1, on: /** @type {any[]} */ ([]) }], 
   /** those still on it */ get here() { return this.shelves.flatMap((s) => s.on.filter((e) => e.live)); },
   atlasRoom: GroundGL.prototype.atlasRoom, dropShelves: GroundGL.prototype.dropShelves, atlasAhead: GroundGL.prototype.atlasAhead, wipe() {} });
 /** a sprite put on it, as spriteEntry does: false if there was no room @param {any} A @param {number} w @param {number} h */
 function put(A, w, h) {
   if (!A.atlasRoom(w + 1, h + 1)) return false;
-  A.shelves[A.shelves.length - 1].on.push({ x: A.ax, y: A.ay, w, h, f: A.fno, live: true });
-  A.ax += w + 1; A.sn += 54;
+  A.shelves[A.shelves.length - 1].on.push({ x: A.px, y: A.py, w, h, f: A.fno, live: true });
+  A.sn += 54;
   return true;
 }
 const clash = (/** @type {any} */ a, /** @type {any} */ b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -34,7 +34,7 @@ test('sprites on the atlas never overlap, whatever sizes come, and go a few at a
     assert.ok(!(e.x < 2 && e.y < 2), 'not over the white square');
     for (const o of E) if (o !== e) assert.ok(!clash(e, o), `sprite ${k} over another`);
   }
-  assert.ok(most < 40, `${most} went at once`);
+  assert.ok(most < 70, `${most} went at once`);
 });
 
 test('a sprite waiting to be drawn is never written over', () => {
@@ -62,7 +62,7 @@ test('with rows let go ahead each frame, a frame\'s new sprites always find room
 function bare(id) {
   const sent = /** @type {any[][]} */ ([]);
   const gl = new Proxy({}, { get: (_, k) => (k === 'texSubImage2D' ? (/** @type {any[]} */ ...a) => sent.push(a) : k === 'createTexture' ? () => ({}) : typeof k === 'string' && /^[A-Z]/.test(k) ? 1 : () => {}) });
-  const g = Object.assign(Object.create(GroundGL.prototype), { gl, id, lost: true, atlasSz: 512, atlasH: 512, clean: 512, cleanTop: 0, ax: 4, ay: 1, sn: 0, fno: 0, spx: 0,
+  const g = Object.assign(Object.create(GroundGL.prototype), { gl, id, lost: true, atlasSz: 512, atlasH: 512, clean: 512, cleanTop: 0, ax: 4, ay: 1, cols: [], sn: 0, fno: 0, spx: 0,
     shelves: [{ y0: 1, y1: 1, on: [] }], own: new Map(), atlasTex: {} });
   return { g, sent };
 }

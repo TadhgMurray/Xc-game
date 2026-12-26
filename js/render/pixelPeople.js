@@ -71,7 +71,7 @@ const FAST = Math.PI / 8, AHEAD_BY = 4;
  * @param {number} k
  */
 const pband = (k) => (k < 12 ? Math.max(1, Math.round(k)) : Math.round(12 * 1.12 ** Math.round(Math.log(k / 12) / Math.log(1.12))));
-const headband = (r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
+const headband = (/** @type {DrawnRunner} */ r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
 /** @param {string} s */
 function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 /**
@@ -1116,7 +1116,7 @@ export class PixelPeople {
     for (let j = 1; j < 8; j++) {
       const at = (fr + j) % 8, kk = w.keyAt(at, k, turn);
       if (this.cache.has(kk)) continue;
-      const sp = this.get(kk, () => this.sprite(boxFor(k, this.f, 0.95, 2.05), drawOf(w.specAt(at, k, turn)), this.ss(k), kk), true); sp.k = k;
+      const sp = this.get(kk, () => this.sprite(boxFor(k, this.f, 0.95, 2.05), drawOf(w.specAt(at, k, turn)), this.ss(k), kk), true); /** @type {Sprite} */ (sp).k = k;
       break;
     }
   }

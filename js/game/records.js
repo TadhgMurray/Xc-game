@@ -256,6 +256,8 @@ const REAL_ROWS = [
   ['osage', 'colW', 6000, 1236.8, 'Shelby Lamb', 'Winning time, 2026 Ohio Valley Conference Championships'],
   ['bluesky', 'colM', 8000, 1495.3, 'Duncan Robinson (Iona)', 'Winning time, 2026 Metro Conference Championships'],
   ['bluesky', 'colW', 6000, 1285.2, 'Hannah Snayd (Fairfield)', 'Winning time, 2026 Metro Conference Championships'],
+  ['youthtowne', 'colM', 8000, 1424.7, 'Izaiah Steury (IU Indy)', 'Winning time, 2026 Horizon League Championships'],
+  ['youthtowne', 'colW', 6000, 1219.98, 'Julia Dill (Robert Morris)', 'Winning time, 2026 Horizon League Championships'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
