@@ -217,6 +217,8 @@ const REAL_ROWS = [
   ['ridges', 'hsB', 5000, 903.2, 'Grady Lenn (De Pere)', 'Winning time, 2025 state championships'],
   ['ridges', 'hsG', 5000, 1021.6, 'Aliya Hartman (Bloomer)', 'Division 1 state meet record, 2026'],
   ['hardwick', 'proM', 12400, 2227, 'Hugo Milner (Derby)', 'Winning time, 2026 English National'],
+  ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
+  ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
   ['stromlo', 'proW', 10000, 2016, 'Leanne Pompeani (Australia)', 'Winning time, 2025 World Cross Country trials'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],

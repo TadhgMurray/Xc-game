@@ -97,6 +97,7 @@ export const CLIMATE = {
   sandersferry: { rain: 0.25 },
   ridges: { rain: 0.28, snow: 0.08 },
   hardwick: { rain: 0.35, snow: 0.12 },
+  falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
   trentham: { rain: 0.4 },
 };
@@ -175,6 +176,7 @@ export const SEASON = {
   sandersferry: [11.5, 11.2],
   ridges: [14.5, 11],
   hardwick: [6, 2.7],
+  falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
   trentham: [-4.7, 6.7],
 };

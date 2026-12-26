@@ -108,6 +108,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   sandersferry: () => import('../data/lidar/sandersferry.js'),
   ridges: () => import('../data/lidar/ridges.js'),
   hardwick: () => import('../data/lidar/hardwick.js'),
+  falkirk: () => import('../data/lidar/falkirk.js'),
   stromlo: () => import('../data/lidar/stromlo.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
@@ -210,6 +211,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   sandersferry: () => import('../data/osm/sandersferry.js'),
   ridges: () => import('../data/osm/ridges.js'),
   hardwick: () => import('../data/osm/hardwick.js'),
+  falkirk: () => import('../data/osm/falkirk.js'),
   stromlo: () => import('../data/osm/stromlo.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
@@ -237,6 +239,7 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   laeken: 'Digitaal Hoogtemodel Vlaanderen II land (via Mapterhorn) and NGI/IGN Belgium orthophoto (open license), Meta/WRI canopy heights, OpenStreetMap buildings',
   wollaton: 'Environment Agency lidar land (OGL, via Mapterhorn), Meta/WRI canopy heights, OpenStreetMap buildings',
   hardwick: 'Environment Agency National LIDAR Programme 2021 (OGL v3), OpenStreetMap buildings',
+  falkirk: 'Scottish Government and Fugro LiDAR phase 4, Crown copyright 2020 (OGL v3), OpenStreetMap buildings',
   stromlo: 'Geoscience Australia 5 m lidar land (via Mapterhorn) and ACT Government aerial photo (CC BY 4.0), Meta/WRI canopy heights, OpenStreetMap buildings',
   trentham: 'LINZ lidar and aerial photos, Upper Hutt City Council 2021 (CC BY 4.0)',
   wakemed: 'NC OneMap DEM03 lidar land (NC CGIA, www.nconemap.gov) and NAIP photo, Meta/WRI canopy heights, OpenStreetMap buildings',
@@ -249,7 +252,7 @@ export const hasLidar = (id) => id in HAS;
 const OLDBOX = /** @type {Record<string, [number, number, number, number]>} */ ({ lavern: [-900, -1190, 370, 470] });
 
 /** venues with land and trees but no aerial photo (none free to use): not asked for, so there's no failed request */
-const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament', 'wollaton', 'hardwick']);
+const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesgaard', 'parliament', 'wollaton', 'hardwick', 'falkirk']);
 
 /** @type {Map<string, Lidar | null>} */ const DONE = new Map();
 /** @type {Map<string, Promise<void>>} */ const PEND = new Map();
