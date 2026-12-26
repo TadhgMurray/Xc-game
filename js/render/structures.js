@@ -10,7 +10,7 @@ import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
-import { alongside, onLink, trackAt } from './xcTracks.js';
+import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -910,16 +910,7 @@ function pathDeck(S, v, d, land) {
   S.begin('path deck', `deck@${Math.round(d.at)}`);
   for (const sd of [-1, 1]) {
     // (how far out the rail runs at each post: clear of the way's edge as it bends there)
-    const out = Array.from({ length: n + 3 }, (_, i) => {
-      const s = Math.max(0, Math.min(D, d.at - d.len / 2 + (d.len * (i - 1)) / n)), q = v.at(s), p = Math.round(v.lapPos(s));
-      let o = v.hw(s);
-      for (let k = 0; k < 12; k++) {
-        const [x, y] = v.side(q, sd * (o + 0.12));
-        if ([-4, -3, -2, -1, 0, 1, 2, 3, 4].every((e) => alongside(v, (p + e + v.lap) % v.lap, x, y, 0.2) <= 0)) break;
-        o += 0.15;
-      }
-      return o;
-    });
+    const out = Array.from({ length: n + 3 }, (_, i) => railOut(v, Math.max(0, Math.min(D, d.at - d.len / 2 + (d.len * (i - 1)) / n)), sd));
     const at = (/** @type {number} */ i, /** @type {number} */ o, /** @type {number} */ h) => {
       const s = Math.max(0, Math.min(D, d.at - d.len / 2 + (d.len * i) / n)), k = Math.floor(i) + 1, w = out[k] + (out[Math.min(n + 2, k + 1)] - out[k]) * (i - Math.floor(i));
       const [x, y] = v.side(v.at(s), sd * (w + o));

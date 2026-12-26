@@ -127,6 +127,18 @@ export function alongside(v, p, x, y, m) {
   const dx = x - v.X[p], dy = y - v.Y[p], tx = v.TX[p], ty = v.TY[p], l = dx * tx + dy * ty;
   return l > 2.5 + m || l < -(p - v.sc.track.offset >= 0 && p - v.sc.track.offset < 2 ? 10 : 2.5 + m) ? -1 : v.hwL[p] + m - Math.abs(dx * ty - dy * tx);
 }
+/** How far out the rail of a footbridge the course runs over stands: at its edge, or past it where the way bends, clear of
+ * the runners (structures.js pathDeck; its planks go on to it, chaseGL.js courseMesh). @param {import('./chase.js').ChaseView} v
+ * @param {number} s @param {number} sd -1 the left, 1 the right */
+export function railOut(v, s, sd) {
+  const q = v.at(s), p = Math.round(v.lapPos(s));
+  let o = v.hw(s);
+  for (let k = 0; k < 12; k++, o += 0.15) {
+    const [x, y] = v.side(q, sd * (o + 0.12));
+    if ([-4, -3, -2, -1, 0, 1, 2, 3, 4].every((e) => alongside(v, (p + e + v.lap) % v.lap, x, y, 0.2) <= 0)) break;
+  }
+  return o;
+}
 
 /** whether a point is on the way from one lap to the next, or within m of it @param {View} v @param {number} x @param {number} y @param {number} m */
 export function onLink(v, x, y, m) {

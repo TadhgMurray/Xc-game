@@ -8,7 +8,7 @@
 import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -127,6 +127,7 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   kenyon: () => import('../data/lidar/kenyon.js'),
   flagstaff: () => import('../data/lidar/flagstaff.js'),
   grahamcreek: () => import('../data/lidar/grahamcreek.js'),
+  osage: () => import('../data/lidar/osage.js'),
   getafe: () => import('../data/lidar/getafe.js'),
   almodovar: () => import('../data/lidar/almodovar.js'),
   fanshawe: () => import('../data/lidar/fanshawe.js'),
@@ -306,6 +307,7 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   kenyon: () => import('../data/osm/kenyon.js'),
   flagstaff: () => import('../data/osm/flagstaff.js'),
   grahamcreek: () => import('../data/osm/grahamcreek.js'),
+  osage: () => import('../data/osm/osage.js'),
   getafe: () => import('../data/osm/getafe.js'),
   almodovar: () => import('../data/osm/almodovar.js'),
   fanshawe: () => import('../data/osm/fanshawe.js'),

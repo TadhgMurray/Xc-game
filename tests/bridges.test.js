@@ -2,7 +2,8 @@
 // the ground at its ends; and where the course itself runs over a footbridge, it has its planks and rails.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roadGeom } from '../js/render/chaseRoads.js';
+import { inWater, roadGeom } from '../js/render/chaseRoads.js';
+import { railOut } from '../js/render/xcTracks.js';
 import { OPEN, viewOf } from '../tools/structures.mjs';
 import { faultsOf } from '../tools/bridges.mjs';
 
@@ -29,6 +30,21 @@ test('bridges: a course run over a footbridge has its rails there, clear of the 
   assert.ok(v.decks.length >= 4);
   assert.equal(v.structs.filter((/** @type {any} */ s) => s.kind === 'path deck').length, v.decks.length);
   assert.equal(v.bridgesOf().length, v.decks.length);
+});
+
+test('bridges: where the course runs over one, the planks go on under both rails', async () => {
+  let n = 0;
+  for (const id of ['hershey', 'killens', 'harlow', 'sunkenmeadow']) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 }), P = v.planks();
+    v.decks.forEach((/** @type {{ at: number, len: number }} */ { at, len }, /** @type {number} */ i) => {
+      for (let s = at - len / 2 + 1; s < at + len / 2 - 1; s += 0.7) for (const sd of [-1, 1]) {
+        const o = railOut(v, s, sd) + 0.12, [x, y] = v.side(v.at(s), sd * o);
+        n++;
+        assert.ok(o > v.hw(s) && inWater([[1, P[i].length / 2, ...P[i]]], x, y), `${id}: bare ground by the rail at ${s.toFixed(1)}`);
+      }
+    });
+  }
+  assert.ok(n > 100, `${n}`);
 });
 
 test('bridges: few real ones within 100 m of a course are missing, and none goes nowhere', async () => {
