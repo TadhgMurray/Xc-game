@@ -1,0 +1,10 @@
+{"id":"iveyredmon","lap":5095,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Over to the South Loop":{"terrain":"grass","width":8,"from":1425,"to":3906,"length":60,"map":[[34.2,51.23],[34.98,51.33],[36.34,51.3],[37.71,51.22],[39.07,51.18],[39.95,51.2]],"elev":[[0,284.1],[20,284.7],[40,285.7],[60,286.8]]},
+"Back to the North Field":{"terrain":"grass","width":8,"from":2560,"to":275,"length":61,"map":[[67.92,38.16],[67.86,37.0],[67.62,35.66],[67.42,34.31],[67.41,33.15],[67.48,32.38]],"elev":[[0,290.8],[20,291.0],[40,291.3],[61,291.6]]},
+"The Short North Loop":{"terrain":"grass","width":7,"from":390,"to":4690,"length":80,"map":[[67.48,21.35],[67.22,20.22],[66.74,18.94],[66.18,17.7],[65.61,16.47],[65.03,15.24],[64.51,14.31]],"elev":[[0,293.1],[20,293.3],[40,293.3],[60,292.9],[80,292.1]]},
+"Across to the Finish":{"terrain":"grass","width":8,"from":2540,"to":4915,"length":92,"map":[[67.98,36.24],[67.94,34.66],[67.81,33.41],[67.69,32.96],[67.4,32.61],[66.95,32.35],[66.48,32.27],[65.32,32.4],[64.41,32.66],[63.44,33.13],[62.68,33.63]],"elev":[[0,291.0],[20,291.3],[40,291.5],[60,291.3],[80,291.4],[92,291.5]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",100,1425],["Over to the South Loop"],["lap",3906,2560,"back"],["Back to the North Field"],["lap",275,1425],["Over to the South Loop"],["lap",3906,2560,"back"],["Back to the North Field"],["lap",275,390],["The Short North Loop"],["lap",4690,2540,"back"],["Across to the Finish"],["lap",4915,5095]],"length":8026,"source":"2023 Southern Conference Championships men's 8K course map (UNC Greensboro)","note":"Three loops, the third by the short north loop. The start is on the grass where the lap passes 100 m."},
+"5000":{"who":"high school","official":5000.0,"run":[["lap",0,5095]],"length":5095,"source":"Kernersville course map of the 5K","note":"The lap as traced."}},
+"noMap":{"6000":"No official map of a race of this distance here was found.","10000":"No official map of a race of this distance here was found."}}
