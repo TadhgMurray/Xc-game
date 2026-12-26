@@ -15,6 +15,7 @@ const DIRT = '#b59c7a';
 /** a street's asphalt and its shoulders, for the roads of paved.js */
 export const ROAD = { asphalt: ASPHALT.s, shoulder: '#7a7a76' };
 const WALLS = ['#cbbd9f', '#b59c7a', '#d9cdb5', '#a7967c', '#c4ab84', '#9a958a', '#bfae94', '#c9c2b2', '#8f9a92'];
+const DOORS = ['#6b2f2a', '#2f3b4c', '#e4ddcc', '#4a3527', '#3b4a3c'];
 const ROOFS = ['#6f5446', '#5b5c60', '#7d6352', '#4b4e54', '#8a6b55', '#67625c'];
 const CARS = ['#e9e9e6', '#1d1f22', '#8e9296', '#b8bcbf', '#7d1d1d', '#24365a', '#e3e0d6', '#3b3f44', '#5d6f7d', '#a33a2a'];
 
@@ -440,9 +441,19 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], tiny(1.2) ? glazed(k) : wall, false, false); }
       if (!top) S.face(hi, tint(roof), false, false);
     } else S.prism(p, zb, zt, wall, tint(roof), top ? 2 : 1);
-    // (the eaves' edge, 18 cm: left out where it is under a quarter of a pixel)
-    const edge = !tiny(4 * 0.18);
-    if (top) S.loft([...(edge ? [at(eave, zt - 0.08)] : []), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: edge ? 0 : 1 });
+    if (top && !H) S.loft([at(eave, zt - 0.08), at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof });
+    else if (top) {
+      S.loft([at(eave, zt + 0.1), at(top.q, zt + rise * top.k)], roof, { cap: roof, bare: 1 });
+      // (the eaves' edge, 18 cm: where it is seen from the course and over a quarter of a pixel; their underside, only from near by)
+      const [lo, hi] = [at(eave, zt - 0.08), at(eave, zt + 0.1)];
+      if (!tiny(4 * 0.18)) for (let k = 0; k < m; k++) if (see[k]) { const j = (k + 1) % m; S.face([lo[k], lo[j], hi[j], hi[k]], roof, false, false); }
+      if (off < 60) S.face(lo.reverse(), roof, false, false);
+    }
+    // near enough to tell them apart (a third of a meter over a pixel: about 90 m off on a phone or a laptop): windows one by one, and a door on
+    // the longest wall seen from the course; farther off a story's windows are one band
+    const near = !tiny(0.33), hall = area >= 400 || h > 9;
+    let front = -1, fd = 3;
+    if (near) for (let k = 0; k < m; k++) { const q = p[(k + 1) % m], d = Math.hypot(q[0] - p[k][0], q[1] - p[k][1]); if (see[k] && d > fd) { fd = d; front = k; } }
     for (let k = 0; k < m; k++) {
       if (!see[k]) continue;
       const [ax, ay] = p[k], [bx, by] = p[(k + 1) % m], ex = bx - ax, ey = by - ay, d = Math.hypot(ex, ey), nx = ey / d, ny = -ex / d;
@@ -457,11 +468,23 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       for (let f = 0; f < fl; f++) {
         const z0 = zf + 1 + f * 2.9, z1 = z0 + 1.2;
         if (z1 > zt - 0.3) break;
-        quad(pad, d - pad, z0, z1, win);
+        if (!near) { quad(pad, d - pad, z0, z1, win); continue; }
+        const { c, w, n: nw } = panes(d, hall), door = k === front && !f ? Math.floor(nw * (0.3 + 0.5 * H1(n, 73))) : -1;
+        for (let j = 0; j < nw; j++) {
+          const a = (d - nw * c) / 2 + (j + 0.5) * c;
+          if (j !== door) quad(a - w / 2, a + w / 2, z0, z1, win);
+          else quad(a - (hall ? 1 : 0.5), a + (hall ? 1 : 0.5), zf, zf + 2.1, hall ? win : rgb(DOORS[Math.floor(H1(n, 74) * DOORS.length)]));
+        }
       }
     }
   });
   return S.list;
+}
+/** A story's windows along a wall d long: how many, how far apart from middle to middle and how wide, m. A house's about 1.1 m
+ * wide; a school's or a hall's wider and closer. @param {number} d @param {boolean} hall */
+function panes(d, hall) {
+  const n = clamp(hall ? Math.floor((d - 0.6) / 3.2) : Math.round((d - 0.6) / 2.7), 1, 16), c = (d - 0.6) / n;
+  return { n, c, w: hall ? c * 0.62 : Math.min(1.15, c * 0.5) };
 }
 /** how far from the camera houses are drawn, m (chaseGL.js) */
 export const BLD_NEAR = 550;
