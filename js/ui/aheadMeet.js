@@ -10,7 +10,7 @@ import { courseRating } from '../sim/rating.js';
 import { dropAhead, viewAhead } from './viewHand.js';
 
 /** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, solo?: boolean }} Coming the race to come,
- * n running; solo: you alone at the keys, on a screen of your own */
+ * n running; solo: you alone at the keys, on a screen of your own (whoever else is in it) */
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
 /** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
@@ -22,11 +22,11 @@ const onPage = () => { const page = document.querySelector('.screen.on')?.firstE
 
 /** @param {{ course: Coming['course'], distance: number, entrants: unknown[] }} o a race all but built @returns {Coming} */
 export const coming = ({ course, distance, entrants }) => ({ course, distance, n: entrants.length });
-/** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o */
-export function aheadRace({ course, distance, n, solo }) {
+/** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o @param {() => boolean} [still] whether it is still to come */
+export function aheadRace({ course, distance, n, solo }, still = onPage()) {
   if (course.track) return;
   loadLidar(course.id); preloadChase();
-  if (solo && viewAhead(/** @type {any} */ (course), distance, n, onPage())) { stopAhead(); return; } // (made where it'll be drawn)
+  if (solo && viewAhead(/** @type {any} */ (course), distance, n, still)) { stopAhead(); return; } // (made where it'll be drawn)
   dropAhead(); warmWorkers();
   aheadOf(/** @type {any} */ (course), distance, n);
 }
@@ -43,7 +43,7 @@ export function aheadSoon(ask, still = onPage(), wait = STAY) {
     try {
       const o = ask();
       if (!o) return;
-      aheadRace(o);
+      aheadRace(o, still);
       if (!o.course.track) timer = setTimeout(() => { if (still()) courseRating(/** @type {any} */ (o.course), o.distance); }, RATE);
     } catch (e) { console.warn('race not begun early', e); }
   }, wait);
