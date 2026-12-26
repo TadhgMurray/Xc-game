@@ -159,8 +159,8 @@ const HOME = Object.fromEntries(Object.entries({
   wickham: 'UCON YALE WMS AMH', westwindsor: 'PRIN', vcp: 'CLMB', casper: 'MTST WYO', colfax: 'MONT GONZ WAST',
   sunwillows: 'BOIS CIDA', ashcreek: 'ORST', unm: 'UNM UTEP', arcade: 'UCD CHIC', walkingstick: 'ADST CSUP',
   ridges: 'MTU UWL UWO', cedarville: 'CEDV INWU TAYL', yankton: 'AUGS DORD', stolaf: 'MNSU STO GUST',
-  whitetail: 'UMD WINO UWEC', rutledge: 'MOSO PGST', ganscreek: 'UCM WASH', mtsac: 'CPP OXY', woodward: 'CSUS',
-  bartlett: 'UAA', bigspring: 'SHIP DSON', fredonia: 'SRU', thetford: 'MIDD', dannehl: 'UCHI NCC WHTN',
+  whitetail: 'UMD WINO UWEC', rutledge: 'MOSO PGST', ganscreek: 'UCM', principia: 'WASH', mtsac: 'CPP OXY', woodward: 'CSUS',
+  bartlett: 'UAA', bigspring: 'SHIP DSON', fredonia: 'SRU', thetford: 'MIDD', stjames: 'UCHI NCC WHTN',
   ohiontr: 'CWRU', hereford: 'JHU', carleton: 'CARL', pomona: 'PP CMS', detweiller: 'IWU', wartburg: 'WART LUTH',
   kearney: 'DOAN CONC', khp: 'UCUM',
 }).flatMap(([course, shorts]) => shorts.split(' ').map((s) => [s, course])));
