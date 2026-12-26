@@ -92,6 +92,17 @@ test('linking: by the signed-in player only, one Google account to one player', 
     assert.equal((await S.google('222', A)).status, 409, 'a second one to her');
     assert.equal((await S.google('111')).body.uid, a.body.uid);
     assert.ok((await S.google('222')).body.ticket, 'the refused one is still nobody\'s');
+    // unlinked by the password only; then another can be linked, and the first is nobody's
+    const off = async (pass, t = A) => (await S.call('POST', 'google/unlink', { pass }, t)).status;
+    assert.equal(await off('wrong one'), 403); assert.equal(await off(undefined), 403); assert.equal(await linked(A), true);
+    assert.equal(await off('longenough'), 200); assert.equal(await linked(A), false);
+    assert.equal((await S.call('POST', 'password', { pass: 'a new password' }, A)).status, 403);
+    assert.equal((await S.google('222', A)).status, 200); await S.again();
+    const { ticket } = (await S.google('111')).body; assert.ok(ticket);
+    // made with Google, no password: nothing to unlink with
+    const c = (await S.call('POST', 'google/signup', { ticket, user: 'cleo' })).body.token;
+    assert.deepEqual((await S.call('GET', 'google', null, c)).body, { linked: true, pass: false });
+    assert.equal(await off('', c), 403); assert.equal(await off('undefined', c), 403);
   } finally { await S.end(); }
 });
 

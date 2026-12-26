@@ -21,7 +21,8 @@
 //   POST /api/google/nonce                 { nonce }        for Google's button
 //   POST /api/google   { credential }      signed in: links it, { linked }; else { token, uid, user, no }, or { ticket } if it is new here
 //   POST /api/google/signup { ticket, user, key? }          a new account with it
-//   GET  /api/google                       { linked }
+//   POST /api/google/unlink { pass }       { ok }           only by their password: nobody is locked out, or moved to another's Google
+//   GET  /api/google                       { linked, pass } (pass: they have a password)
 //   POST /api/password { pass }            { ok }           a new password, just after signing in with Google or linking it
 //   GET  /api/me                           { uid, user, no }
 //   GET  /api/profile                      { profile }      (null before the first save)
@@ -157,15 +158,17 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
     log('signup', user);
     return [201, { token: newToken(uid, 'google' in by), uid, user, no }];
   }
+  /** is this their password (the same work whether or not there is anyone) @param {{ salt: string, hash: string } | null} u @param {string} pass */
+  async function opens(u, pass) {
+    const want = u ? Buffer.from(u.hash, 'hex') : crypto.randomBytes(64);
+    const got = await scrypt(pass.slice(0, 200), u ? Buffer.from(u.salt, 'hex') : crypto.randomBytes(16));
+    return !!u && crypto.timingSafeEqual(got, want);
+  }
   async function signin(body, ip) {
     const user = String(body.user || '').trim().toLowerCase(), pass = String(body.pass ?? '');
     if (limited('in:' + ip, authPerMin) || limited('iu:' + user, authPerMin)) return [429, { error: 'Too many tries. Wait a minute.' }];
     const uid = users.byName[user], x = uid && users.users[uid], u = x?.hash ? x : null; // (one made with Google may have no password)
-    // the same work whether or not the user exists
-    const salt = u ? Buffer.from(u.salt, 'hex') : crypto.randomBytes(16);
-    const got = await scrypt(pass.slice(0, 200), salt);
-    const want = u ? Buffer.from(u.hash, 'hex') : crypto.randomBytes(64);
-    if (!u || !crypto.timingSafeEqual(got, want)) return [401, { error: 'Wrong username or password.' }];
+    if (!await opens(u, pass)) return [401, { error: 'Wrong username or password.' }];
     return [200, { token: newToken(uid), uid, user: u.user, no: noOf(uid) }];
   }
 
@@ -173,7 +176,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   const FRESH_MS = 9e5; // how long after signing in with Google a new password may be set
   async function googleRoute(p, M, body, ip, me) {
     if (p === '/api/google/nonce' && M === 'POST') return limited('gn:' + ip, 30) ? [429, { error: 'Too many tries. Wait a minute.' }] : [200, { nonce: G.nonce() }];
-    if (p === '/api/google' && M === 'GET') return me ? [200, { linked: !!users.users[me.uid].google }] : [401, { error: 'Sign in first.' }];
+    if (p === '/api/google' && M === 'GET') return me ? [200, { linked: !!users.users[me.uid].google, pass: !!users.users[me.uid].hash }] : [401, { error: 'Sign in first.' }];
     if (M !== 'POST') return null;
     if (limited('gg:' + ip, authPerMin)) return [429, { error: 'Too many tries. Wait a minute.' }];
     if (p === '/api/google/signup') {
@@ -183,6 +186,16 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       if (users.byName[user]) return [409, { error: 'That username is taken.' }];
       G.dropTicket(body.ticket);
       return newAccount(user, { google: sub }, body.key);
+    }
+    if (p === '/api/google/unlink') {
+      if (!me) return [401, { error: 'Sign in first.' }];
+      const u = users.users[me.uid];
+      if (limited('iu:' + u.user, authPerMin)) return [429, { error: 'Too many tries. Wait a minute.' }];
+      if (!u.hash || !await opens(u, String(body.pass ?? ''))) return [403, { error: 'Wrong password.' }];
+      byGoogle.delete(u.google); delete u.google; saveUsers();
+      for (const t of Object.values(tokens)) if (t.uid === me.uid) delete t.g;
+      saveTokens();
+      return [200, { ok: true }];
     }
     if (p !== '/api/google') return null;
     let sub;
