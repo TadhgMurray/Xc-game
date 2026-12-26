@@ -139,7 +139,7 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
 });
 
 test('names, codes and settings from other players are cleaned', () => {
-  assert.equal(P.cleanName('<b>Sam</b> "O\'Neil"'), 'bSam/b ONeil');
+  assert.equal(P.cleanName('<b>Sam</b> "O\'Neil"'), 'bSam/b O\u2019Neil');
   assert.equal(P.cleanName('   '), 'Runner');
   assert.ok(P.cleanName('x'.repeat(100)).length <= 24);
   assert.equal(P.cleanCode(' ab-c d '), 'ABCD');
@@ -265,6 +265,8 @@ for (const [kind, start] of RELAYS) test(`${kind}: the relay passes messages bet
     await until(() => frames.length && inputs.length);
     assert.deepEqual(frames[0], { rid: lobby.rid, tick: 42, cd: 0, sp: 2, ck: 0xbeef, changes: [{ tick: 41, idx: 3, effort: 1025, sw: 9, steer: -1 }] });
     assert.deepEqual(inputs[0], { rid: lobby.rid, effort: 1.02, surge: true, follow: false, auto: false, touched: false, dip: false, steer: 1, resync: true, steerAssist: true });
+    G.sendInput(P.encodeInput(lobby.rid, { fill: true })); await until(() => inputs.length > 1);
+    assert.ok(inputs[1].fill && !inputs[1].resync, 'what it missed asked for, not where everyone is');
     for (let i = 0; i < 4; i++) G.hello();
     await until(() => spyBin.some((u) => u[0] === 0x80));
     await new Promise((r) => setTimeout(r, 100));

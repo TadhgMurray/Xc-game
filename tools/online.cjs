@@ -58,7 +58,7 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     p.on('pageerror', (e) => console.log(`tab ${i}:`, e.message));
     await p.goto(S.url + (local ? '?net=local' : ''));
     await p.evaluate(async () => {
-      const { Race } = await import('/js/sim/race.js'), st = Race.prototype.step, T = (globalThis.__T = { race: null, steps: 0, t: [], sp: [] });
+      import('/js/ui/multiNet.js').then((m) => { globalThis.__fell = m.fell; }); const { Race } = await import('/js/sim/race.js'), st = Race.prototype.step, T = (globalThis.__T = { race: null, steps: 0, t: [], sp: [] });
       Race.prototype.step = function (dt) { if (this.online) { T.race = this; T.steps++; } return st.call(this, dt); };
       let last = 0; const see = (now) => { if (T.race && !T.race.done) { T.t.push([now, T.race.t]); } last = now; requestAnimationFrame(see); }; requestAnimationFrame(see); void last;
     });
@@ -106,9 +106,9 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     for (let i = 30; i + 1 < t.length; i++) { let j = i; while (j > 0 && t[i][0] - t[j][0] < 400) j--; d.push((t[i][1] - t[j][1]) / ((t[i][0] - t[j][0]) / 1000)); }
     let still = 0; for (let i = 1, k = 0; i < t.length; i++) { still = Math.max(still, t[i][0] - t[k][0]); if (t[i][1] > t[k][1]) k = i; }
     d.sort((a, b) => a - b); const at = (q) => +(d[Math.floor((d.length - 1) * q)] ?? 0).toFixed(1);
-    return { still: Math.round(still), table: race.runners.map((r) => [r.time == null ? null : Math.round(r.time * 1000), r.place]).join(' '), steps, ticks: Math.round(race.t * 10), fps: Math.round(t.length / ((t[t.length - 1][0] - t[0][0]) / 1000)), pace: [0.01, 0.1, 0.5, 0.9, 0.99].map(at), pc: localStorage.getItem('harrier.pace') };
+    return { still: Math.round(still), table: race.runners.map((r) => [r.time == null ? null : Math.round(r.time * 1000), r.place]).join(' '), steps, ticks: Math.round(race.t * 10), fps: Math.round(t.length / ((t[t.length - 1][0] - t[0][0]) / 1000)), pace: [0.01, 0.1, 0.5, 0.9, 0.99].map(at), fell: globalThis.__fell?.why, pc: localStorage.getItem('harrier.pace') };
   })));
   console.log(`${speed}x, ${local ? 'tab to tab' : 'relay'}, ${delay} ms + ${jitter}, ${lose * 100}% ${local ? 'lost' : 'held up'}${N('slow', 0) > 1 ? `, the last tab ${N('slow', 0)} times slower` : ''}: ${out.every((o) => o.table === out[0].table) ? 'the same results in every tab' : 'RESULTS DIFFER'} (${Math.round((Date.now() - t0) / 1000)} s)`);
-  out.forEach((o, i) => console.log(`  tab ${i}: ran ${o.steps} of ${o.ticks} steps itself, ${o.fps} frames a second; race seconds a second, 1/10/50/90/99%: ${o.pace.join(' ')}; stood still ${o.still} ms at most; step ${o.pc} us`));
+  out.forEach((o, i) => console.log(`  tab ${i}: ran ${o.steps} of ${o.ticks} steps itself, ${o.fps} frames a second; race seconds a second, 1/10/50/90/99%: ${o.pace.join(' ')}; stood still ${o.still} ms at most; step ${o.pc} us${o.fell ? `; TOLD WHERE EVERYONE IS, not running it: ${o.fell}` : ''}`));
   await b.close(); S.close(); pipe.close(); await relay.close(); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
