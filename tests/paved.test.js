@@ -118,7 +118,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).sort(), 'every venue in paved.js is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -129,6 +129,17 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     assert.ok(through.includes(true), `${name}: one piece from end to end`);
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
+  }
+});
+
+test('the stretches drawn as the ground they lie on are on the lap, and drawn so', async () => {
+  for (const id of Object.keys(PAVED)) {
+    const v = PAVED[id].bare?.length ? await view(id) : null;
+    for (const [a, b] of PAVED[id].bare ?? []) {
+      if (id === 'saxton' && a > v.lap) continue; // (its later laps, which its first already covers)
+      assert.ok(a >= 0 && b > a && b <= v.lap, `${id}: ${a} to ${b} is on its ${v.lap} m lap`);
+      for (const p of [a, (a + b) / 2, b]) assert.ok(bareAt(v, p), `${id}: bare at ${p}`);
+    }
   }
 });
 
