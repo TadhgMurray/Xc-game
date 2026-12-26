@@ -97,15 +97,13 @@ const CONTINUE = [
 // 'manager' is the coach mode (a high school or college team; saved as harrier.dynasty). The
 // older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
-  ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'Coach a high school or college team'],
-  ['quick', 'Quick race', 'Any course, any field'],
-  ['multi', 'Race friends', 'One screen or online'], ['atlas', 'Course atlas', 'Real XC & track courses, mapped'],
-  ['records', 'Records', 'Top 10s and PRs'],
+  ['career', 'Career'], ['manager', 'Coach'], ['quick', 'Quick race'],
+  ['multi', 'Race friends'], ['atlas', 'Course atlas'], ['records', 'Records'],
 ];
-const OLD_COACH = ['coach', 'Continue (old coach save)', 'Your own runners, from before'];
-/** a menu button @param {string} k @param {string} t @param {string} sub @param {string} [cls] */
-const bib = (k, t, sub, cls = 'bib') =>
-  `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span><span class="sub">${sub}</span></button>`;
+const OLD_COACH = ['coach', 'Continue (old coach save)'];
+/** a menu button @param {string} k @param {string} t @param {string} [sub] @param {string} [cls] */
+const bib = (k, t, sub = '', cls = 'bib') =>
+  `<button class="${cls}" data-go="${k}"><span class="lbl">${t}</span>${sub ? `<span class="sub">${sub}</span>` : ''}</button>`;
 function renderMenu() {
   const cont = CONTINUE.find((c) => c.has());
   loadProfile().then((m) => { try { el('#who').innerHTML = m.whoStrip(); } catch (e) { console.warn('profiles', e); } }).catch(() => {});
@@ -113,9 +111,9 @@ function renderMenu() {
   const menu = store.get('harrier.coach') && cont?.k !== 'coach' ? [...MENU.slice(0, 2), OLD_COACH, ...MENU.slice(2)] : MENU;
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
-    ${bib('daily', 'Race of the day', 'One race, the same for everyone', 'bib day')}
-    ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', 'Careers run to the end', 'bib wide') : ''}
+    ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
+    ${menu.map(([k, t]) => bib(k, t)).join('\n    ')}
+    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
 }
@@ -123,7 +121,7 @@ function renderMenu() {
 function dailySub() {
   Promise.all([import('./game/daily.js'), import('./data/courses.js')]).then(([D, C]) => {
     const today = D.dayOf(), t = D.tryOn(today), run = D.streak(today), sub = $('#menu [data-go=daily] .sub');
-    if (sub) sub.textContent = `${C.courseById(D.courseOn(today))?.name ?? ''}${t ? `: ${D.tryText(t)}` : ', the same for everyone'}${run > 1 ? `. ${run} days in a row` : ''}`;
+    if (sub) sub.textContent = `${C.courseById(D.courseOn(today))?.name ?? ''}${t ? `: ${D.tryText(t)}` : ''}${run > 1 ? `. ${run} days in a row` : ''}`;
   }).catch((e) => console.warn('race of the day', e));
 }
 /** Lazy-load side-effect UI modules once needed (pixel portraits and live league races). */
