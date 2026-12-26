@@ -69,7 +69,7 @@ test('rivals: they persist across seasons, age, stay near your level, and move o
 });
 
 test('rivals: they race where they really would, and fields keep their size', () => {
-  const c = make();
+  const c = make(); c.ath.a.end = 85; // (varsity, not the JV race)
   const meet = (key) => c.sched.find((e) => e.type === 'meet' && e.meet.key === key).meet;
   const league = c.rivals.find((rv) => rv.league), away = c.rivals.filter((rv) => RV.scopeOf(c, rv) === 'national');
   assert.deepEqual(ids(RV.attending(c, meet('conf'))), [league.ath.id], 'only the league rival at the league meet');

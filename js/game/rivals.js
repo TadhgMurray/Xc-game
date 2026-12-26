@@ -17,6 +17,7 @@ import { ensureTrainingState } from './training.js';
 import { ratingOf } from './bests.js';
 import { eventName } from '../data/courses.js';
 import { saidText } from './chute.js';
+import { inJv } from './varsity.js';
 import * as K from './career.js';
 import * as T from './track.js';
 
@@ -423,7 +424,7 @@ function teamIn(c, rv, meet) {
  */
 export function attending(c, meet) {
   const rule = RULES[c.tier][meet.key];
-  if (!rule) return [];
+  if (!rule || inJv(c, meet)) return []; // (they're in the varsity race)
   // a college rival in another division meets you only at open meets, never at a championship
   const mine = c.tier === 'college' ? divOf(programById(c.prog) ?? programById(c.team.id)) : null;
   const closed = !!meet.champ || !!rule.need || !!rule.same || ['conf', 'tconf', 'iconf', 'regional', 'nationals', 'prenats'].includes(meet.key);

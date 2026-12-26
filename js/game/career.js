@@ -149,8 +149,8 @@ export * from './careerMeet.js';
  *   est: rated on the course's usual day; a manager's runners keep only pts, flat and ev
  * @typedef {{s:number, tier:Tier, year:number, week:number, meet:string, key:string, course:string, dist:number,
  *   of:number, place?:number|null, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
- *   form?:number, open?:boolean, jv?:boolean, firsts?:string[]}} ResultBase
- *   jv: run in the JV race; firsts: what it was the first of, said on the results (varsity.js)
+ *   form?:number, open?:boolean, jv?:boolean, firsts?:string}} ResultBase
+ *   jv: run in the JV race; firsts: what it was the first of, a line each, said on the results (varsity.js)
  * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'} TrackWhy why you didn't race a track meet
  * @typedef {ResultBase & {time?:number, teamPlace?:number|null, teamScore?:number|null, teams?:number,
  *   win?:number|null, why?:RaceWhy, track?:undefined, indoor?:undefined,
