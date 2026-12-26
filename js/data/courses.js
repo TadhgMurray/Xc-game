@@ -254,7 +254,7 @@ export function courseStats(course) {
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
  
- 
+  pontet: 4,
   galmier: 3,
   vittel: 3,
   montauban: 3.5,

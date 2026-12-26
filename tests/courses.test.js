@@ -989,3 +989,10 @@ test('Hippodrome Joseph Desjoyaux: distances, source and times', () => {
   assert.equal(c.s.filter((q) => q[2].startsWith('The Pond Bends')).length, 2, 'two large loops');
   assert.equal(c.s.filter((q) => q[2].startsWith('Round the Circle')).length, 2, 'two middle loops');
 });
+
+test('Hippodrome Roberty: distances, source and times', () => {
+  const c = courseById('pontet');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [11900, 6900, 6900, 5500, 5800]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN LiDAR HD' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((q) => q[2].startsWith('The East Side')).length, 4, 'the middle loop and three large ones');
+});
