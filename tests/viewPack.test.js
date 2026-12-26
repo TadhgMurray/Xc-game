@@ -9,6 +9,7 @@ import { facesIn } from '../js/render/standIn.js';
 import { drawable, pack, pictureOf, raceFrom, roomFor, unpack } from '../js/render/viewPack.js';
 import { Race } from '../js/sim/race.js';
 import { figuresOf, quickRelay } from '../js/sim/relay.js';
+import { jumpPose } from '../js/sim/trackEvents.js';
 import { viewHand } from '../js/ui/viewHand.js';
 import { RNG } from '../js/util.js';
 
@@ -75,6 +76,18 @@ test('a relay is as it is at every exchange: who has the baton, who waits and wh
   }
 });
 
+test('a steeplechase: where the barriers are, and the next one for each runner, by which they are seen to jump', () => {
+  const course = /** @type {any} */ (TRACKS).find((/** @type {any} */ c) => c.id === 'hayward'), f = makeField(new RNG(3), { divKey: 'colM', nTeams: 4 });
+  const race = /** @type {any} */ (new Race(/** @type {any} */ ({ course, divKey: 'colM', distance: 3001, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9 })));
+  const far = /** @type {any} */ (raceFrom(structuredClone(pictureOf(race)))), A = new Float64Array(roomFor(race)); let up = 0, wet = 0;
+  while (!race.done) {
+    for (let i = 0; i < 3; i++) race.step(0.1);
+    pack(A, race, sets(), 0.1, { see: false, high: false }); unpack(A, far, sets(), { see: false, high: false });
+    for (const r of race.runners) { const p = jumpPose(race, r); assert.deepEqual(jumpPose(far, far.runners[r.idx]), p); if (p) up++; if (p?.water) wet++; }
+  }
+  assert.ok(up > 1000 && wet > 100, `${up} ${wet}`); assert.deepEqual(far.steeple, race.steeple);
+});
+
 test('the day\'s forecast goes with it: the palette and the side view are made by it', () => {
   const race = raceAt('mtsac', { weather: true }), wx = race.weather;
   assert.ok(wx, 'a race with live weather');
@@ -91,7 +104,7 @@ test('one array serves every picture: nothing is made for it', () => {
 test('a race it has no way to draw stays the page\'s, and so does every race nobody asked it for', () => {
   const race = raceAt('shelby');
   assert.ok(drawable(race));
-  for (const k of ['steeple', 'cuts', 'onCourse']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
+  for (const k of ['cuts', 'onCourse']) assert.ok(!drawable(Object.create(race, { [k]: { value: {} } })), k);
   assert.ok(drawable(Object.create(race, { course: { value: { ...race.course, track: true } } })), 'a flat race on a track');
   assert.ok(drawable(Object.create(race, { online: { value: true } })), 'online, it is as any other');
   assert.equal(viewHand(/** @type {any} */ ({ race }), true), null);

@@ -109,12 +109,14 @@ async function reads(o) {
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
   ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
+  // (at the water jump and after it)
+  ['a steeplechase', { course: 'hayward', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }], ['one with the water outside the bend', { course: 'franklinfield', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }],
   // (as the first three hand over)
   ['a relay', { course: 'hayward', relay: '4x400', at: [0, 46, 48, 50, Infinity] }],
   ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
 ];
 
-test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
+test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 400000 }, async () => {
   for (const view of ['chase', 'side']) for (const [day, o] of DAYS) {
     const name = `${day}, ${view}`;
     await onPage('', async (pg) => {
