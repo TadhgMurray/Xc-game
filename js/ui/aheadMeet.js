@@ -14,7 +14,9 @@ import { dropAhead, viewAhead } from './viewHand.js';
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
 /** and before the course is rated for the start sheet (kept: rating.js), once the rest has been seen to */ const RATE = 2500;
+/** ms after a replay is closed, until the browser has its memory back */ const FREED = 8000;
 /** @type {ReturnType<typeof setTimeout> | undefined} */ let timer;
+/** the last asked for, asked for again @type {(() => void) | null} */ let asked = null;
 /** whether the page of now is still the one shown */
 const onPage = () => { const page = document.querySelector('.screen.on')?.firstElementChild; return () => !!page?.isConnected; };
 
@@ -31,9 +33,11 @@ export function aheadRace({ course, distance, n, solo }) {
 /**
  * Begin on it once the page has been stayed on. @param {() => Coming | null} ask asked then (null: none)
  * @param {() => boolean} [still] whether it is still to come (a page drawn again and again, as a lobby is, knows for itself)
+ * @param {number} [wait] ms
  */
-export function aheadSoon(ask, still = onPage()) {
+export function aheadSoon(ask, still = onPage(), wait = STAY) {
   clearTimeout(timer);
+  asked = () => { aheadSoon(ask, still, FREED); };
   timer = setTimeout(() => {
     if (!still()) return; // (gone on to another page)
     try {
@@ -42,7 +46,7 @@ export function aheadSoon(ask, still = onPage()) {
       aheadRace(o);
       if (!o.course.track) timer = setTimeout(() => { if (still()) courseRating(/** @type {any} */ (o.course), o.distance); }, RATE);
     } catch (e) { console.warn('race not begun early', e); }
-  }, STAY);
+  }, wait);
 }
 /**
  * @template C @param {C} c the career, left as it is @param {(copy: C) => { course: { id: string }, distance: number,
@@ -52,4 +56,11 @@ export function aheadMeet(c, setup, solo) {
   aheadSoon(() => ({ ...coming(setup(structuredClone(c))), solo }));
 }
 /** the race is on: it makes the rest itself */
-export function leaveMeet() { clearTimeout(timer); stopAhead(); }
+export function leaveMeet() { clearTimeout(timer); asked = null; stopAhead(); }
+/** A replay is opened over the page: its view and the next race's, begun on a worker, held a good 100 MB between them. The worker is
+ * let go of. @returns {() => void} the replay closed again: the race begun on again, if it is still to come */
+export function holdAhead() {
+  const again = asked;
+  clearTimeout(timer); dropAhead();
+  return () => { if (again && again === asked) again(); };
+}

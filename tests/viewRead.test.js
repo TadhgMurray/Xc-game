@@ -137,3 +137,22 @@ test('the worker draws a race without being asked to, and has nothing to say aga
     assert.deepEqual(said, []); assert.ok(r.early); assert.equal(r.workers, 1); assert.ok(r.made && !r.gone && r.shown && r.n >= 12, JSON.stringify(r));
   });
 });
+
+test('a replay opened over the results lets the next race\'s worker go, and closed, has it begun again', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
+    await pg.reload();
+    const up = () => pg.workers().filter((/** @type {any} */ w) => /viewWorker/.test(w.url())).length, till = async (/** @type {number} */ n) => { for (let i = 0; i < 200 && up() !== n; i++) await pg.waitForTimeout(100); return up(); };
+    await pg.evaluate(async () => {
+      document.body.innerHTML = '<div class="screen on"><div>Results</div></div>';
+      const [A, { COURSES }] = await Promise.all(['/js/ui/aheadMeet.js', '/js/data/courses.js'].map((p) => import(/** @type {any} */ (p))));
+      /** @type {any} */ (globalThis).A = A;
+      A.aheadSoon(() => ({ course: COURSES.find((/** @type {any} */ c) => c.id === 'shelby'), distance: 5000, n: 84, solo: true }));
+    });
+    assert.equal(await till(1), 1);
+    await pg.evaluate(() => { const g = /** @type {any} */ (globalThis); g.again = g.A.holdAhead(); });
+    assert.equal(await till(0), 0); await pg.waitForTimeout(1500); assert.equal(up(), 0);
+    await pg.evaluate(() => { /** @type {any} */ (globalThis).again(); });
+    assert.equal(await till(1), 1);
+  });
+});
