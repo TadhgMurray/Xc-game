@@ -1,0 +1,5 @@
+{
+ "sunwillows": {"tiles": true},
+ "hartranch": {"tiles": true},
+ "saukie": {"not": [[96.7, 39.1]], "why": "a water tower on legs, 52 m high"}
+}
