@@ -97,8 +97,9 @@ const CONTINUE = [
 // 'manager' is the coach mode (a high school or college team; saved as harrier.dynasty). The
 // older coach-your-own-runners mode ('coach', harrier.coach) is only there to finish a save.
 const MENU = [
-  ['career', 'Career'], ['manager', 'Coach'], ['quick', 'Quick race'],
-  ['multi', 'Race friends'], ['atlas', 'Course atlas'], ['records', 'Records'],
+  ['career', 'Career', 'High school to the pros'], ['manager', 'Coach', 'High school or college'],
+  ['quick', 'Quick race', 'Pick a course and go'], ['multi', 'Race friends', 'One screen or online'],
+  ['atlas', 'Course atlas', 'Maps of every course'], ['records', 'Records', 'Your PRs and top 10s'],
 ];
 const OLD_COACH = ['coach', 'Continue (old coach save)'];
 /** a menu button @param {string} k @param {string} t @param {string} [sub] @param {string} [cls] */
@@ -112,7 +113,7 @@ function renderMenu() {
   el('#menu').innerHTML = `
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
-    ${menu.map(([k, t]) => bib(k, t)).join('\n    ')}
+    ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
