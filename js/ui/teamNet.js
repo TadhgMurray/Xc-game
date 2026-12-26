@@ -46,7 +46,7 @@ import { flashHtml } from './pageKit.js';
 /** @typedef {import('../game/teamCareer.js').StepPos} Pos */
 /** @typedef {import('../game/teamCareer.js').Entry} InputEntry a runner's entry in a race's inputs */
 /** @typedef {import('../game/teamCareer.js').Inputs} Inputs a team race's inputs */
-/** @typedef {import('../game/teamRace.js').TeamRace & { _tcDone?: boolean }} TeamRace */
+/** @typedef {import('../game/teamRace.js').TeamRace & { _tcDone?: boolean, _tcSheet?: import('../game/teamCareer.js').Sheet | null }} TeamRace */
 export const tc = TC;
 /** @type {(race: Race, o: { mode: string, myTeam?: string, career: Career }) => void} */
 const keepRecord = /** @type {never} */ (recordRace);

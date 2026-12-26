@@ -158,7 +158,9 @@ export function joinFromLink(app) {
 /** a page loaded again in the middle of an online race goes back to it @param {App} app */
 export function backToRace(app) {
   const s = takeSeat();
-  if (s) multiEntry(app, '', { join: s.code, pid: s.pid });
+  if (s?.kind === 'team') void import('./teamLive.js').then((m) => m.backToTeamRace(app, s));
+  else if (s?.kind === 'league') void import('./leagueLive.js').then((m) => m.backToLeagueRace(app, s));
+  else if (s) multiEntry(app, '', { join: s.code, pid: s.pid });
 }
 /** @param {string} code */
 export function inviteLink(code) {

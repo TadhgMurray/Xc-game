@@ -10,6 +10,8 @@ import { backend } from '../net/account.js';
 import { pickTransport } from '../net/transport.js';
 import { HostSession, GuestSession } from '../net/session.js';
 import { makePid } from '../net/protocol.js';
+import { whoAmI } from '../net/account.js';
+import { holdSeat } from '../net/seat.js';
 import { bindMeetSpeed, measureFor, meetSpeed, showMeetSpeed } from './netSpeed.js';
 import { sameCheck, sentCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
@@ -164,11 +166,21 @@ function livePage(app, title, body, onLeave) {
 }
 // after a live race: the host's sheet goes in the host's row, and the team goes by it. A guest
 // waits a little for it; if it never comes, the guest's own copy of the race stands in.
+/** @param {Team} T @param {Inputs} inp @param {TeamRace} race */
+const sheetOf = (T, inp, race) => (race._tcSheet ??= TC.sheetFrom(stateOf(T).def, { ...inp, live: true, at: Date.now() }, race));
+/** The race is over in the game that ran it: the team has it at once, not once its player is done with the results. (Not if
+ * nobody else was heard at the end: another's game may have it) @param {Team} T @param {Inputs} inp @param {TeamRace} race @param {HostSession | GuestSession} S */
+function tellTeam(T, inp, race, S) {
+  const L = S.live();
+  if (!(L instanceof HostSession) || race._tcDone || cutOff(L)) return;
+  TC.addSheet(T, sheetOf(T, inp, race)); void sync(T);
+}
+/** nobody else heard by the end, of those who didn't say goodbye: it may be this game that was cut off, and another's that has the team's result @param {HostSession} S */
+const cutOff = (S) => S.list().filter((p) => !S.byes.has(p.pid)).length > 1 && S.liveCount() < 2;
 /** @param {App} app @param {Team} T @param {Inputs} inp @param {TeamRace} race @param {boolean} [guest] */
 function finishLive(app, T, inp, race, guest = false) {
   if (race._tcDone) return; race._tcDone = true;
-  const st = stateOf(T);
-  const sheet = TC.sheetFrom(st.def, { ...inp, live: true, at: Date.now() }, race);
+  const sheet = sheetOf(T, inp, race);
   shown.add(TC.sheetKey(inp.g, inp.div, inp.ev));
   if (!guest) { setView('team', T); TC.addSheet(T, sheet); void sync(T); screens.step(app, T); return; }
   void hostResult(app, T, inp, () => { TC.addSheet(T, sheet); void sync(T); screens.step(app, T); });
@@ -228,7 +240,7 @@ const speedOf = (S) => Number(/** @type {{ speed?: number } | undefined} */ (S.l
 /** the race's human runners, given to the players who are in the room @param {Team} T @param {TeamRace} race @param {Player[]} players @param {{ by: string, kind: string | null, host: boolean }} o */
 function seatPlayers(T, race, players, { by, kind, host }) {
   for (const p of players) {
-    const u = p.host ? by : uidByMember(T, p.prof ?? '');
+    const u = uidByMember(T, p.prof ?? '') ?? (p.host ? by : null); // (the host may be another by now than the one who built it)
     const R = u ? race.runners.find((/** @type {Runner} */ r) => r.ath.id === TC.memberId(u) && r.isPlayer) : undefined;
     if (!u || !R) continue;
     Object.assign(R, { pid: p.pid, pname: p.name, tag: tagColor(p.kit), prof: u === T.uid ? profOf(T.c) : friendProf(kind, u) });
@@ -300,23 +312,35 @@ async function hostLive(app, T, need) {
     const info = S.start((Math.random() * 2 ** 31) | 0);
     seatPlayers(T, r, /** @type {Player[]} */ (info.players), { by: T.uid, kind, host: true });
     const after = () => {
-      // (nobody else heard by the end: it may be this game that was cut off, and another's that has the team's result)
-      const alone = S.list().length > 1 && S.liveCount() < 2;
-      S.reopen(); S.close(); setPresence({ host: null });
+      const alone = !r._tcSheet && cutOff(S);
+      seat.stop(); S.reopen(); S.close(); setPresence({ host: null });
       finishLive(app, T, i, r, alone || !(S.live() instanceof HostSession));
     };
-    const onLeave = () => { void passOn(app, { T, need, inp: i, race: r, S }, S); };
-    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave }), onDone: after, continueLabel: 'Back to the team', onQuit: onLeave });
+    const seat = keepSeat(T, need, i, r, S);
+    const onLeave = () => { seat.stop(); void passOn(app, { T, need, inp: i, race: r, S }, S); };
+    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: true, outLabel: 'Back to the team', onLeave, onEnd: () => { tellTeam(T, i, r, S); } }), onDone: after, continueLabel: 'Back to the team', onQuit: onLeave });
   }
 }
 
 /** @typedef {{ T: Team, need: Need, inp: Inputs, race: TeamRace, S: HostSession | GuestSession }} OnNow a race that's on, to be left */
-/** @param {App} app @param {Team} T @param {Need} need @param {HostPeer} host */
-async function joinLive(app, T, need, host) {
+/** a page that goes in the middle of the race comes back to it @param {Team} T @param {Need} need @param {Inputs} inp @param {TeamRace} race @param {HostSession | GuestSession} S */
+const keepSeat = (T, need, inp, race, S) => holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid, kind: 'team', more: { team: T.code, g: need.g, div: need.div, ev: need.ev ?? null, inp } }));
+/** @param {App} app @param {import('../net/seat.js').Seat} s */
+export async function backToTeamRace(app, { code, pid, more }) {
+  await import('./teamCareer.js'); // (its pages)
+  const T = /** @type {Team | null} */ (TC.teamByCode(String(more?.team)));
+  if (!T || (await whoAmI())?.uid !== T.uid) return;
+  const st = stateOf(T), { need } = /** @type {{ need: Need | null }} */ (tc.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
+  if (need?.g !== more?.g || need?.div !== more?.div || (need?.ev ?? null) !== more?.ev || !need) { screens.step(app, T); return; }
+  void watchRoom(T, { g: need.g, div: need.div, ev: need.ev ?? null, host: null });
+  await joinLive(app, T, need, { host: code, n: 'your team' }, { pid, inp: more?.inp });
+}
+/** @param {App} app @param {Team} T @param {Need} need @param {HostPeer} host @param {{ pid: string, inp: unknown } | null} [was] the seat they had, and the race */
+async function joinLive(app, T, need, host, was = null) {
   setView('live', T);
   const chan = await openRoom(app, host.host); if (!chan) { screens.step(app, T); return; }
   const kind = (await backend()).kind;
-  const S = new GuestSession(chan, { pid: makePid(), code: host.host, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: OK, takeover: true });
+  const S = new GuestSession(chan, { pid: was?.pid ?? makePid(), again: !!was, code: host.host, me: { name: fullName(T.c.ath), kit: myKit(), prof: TC.memberId(T.uid) }, kits: KIT_KEYS, ok: OK, takeover: true });
   /** @type {TeamRace | null} */
   let race = null;
   /** @type {Inputs | null} */
@@ -325,7 +349,7 @@ async function joinLive(app, T, need, host) {
   /** @param {string} [t] */
   const back = (t) => { S.close(); setView('team', T); screens.step(app, T, t ? [{ title: 'Race day', lines: [{ t }] }] : null); };
   livePage(app, needTitle(need), `<p>Joining <b>${esc(host.n)}</b>'s race…</p>`, () => back());
-  TC.hearChunks(S, 'field', (m) => {
+  const hear = (/** @type {unknown} */ m) => {
     if (race || started) return;
     const x = tc.cleanInputs(m && typeof m === 'object' && 'inp' in m ? m.inp : undefined);
     const st = stateOf(T);
@@ -336,7 +360,9 @@ async function joinLive(app, T, need, host) {
     S.setMe({ ready: true });
     const el = $opt('#tc-live'); if (el) el.innerHTML = `<p>Ready. Waiting for <b>${esc(host.n)}</b> to start.</p><div id="mt-speed"></div>${x.players.includes(T.uid) ? '' : '<p class="muted">You joined after they started, so the computer runs your runner. You can watch.</p>'}`;
     showMeetSpeed(S);
-  });
+  };
+  if (was) hear({ inp: was.inp }); else TC.hearChunks(S, 'field', hear);
+  if (S.closed) return;
   measureFor(S);
   S.on('lobby', (L) => {
     if (!started) showMeetSpeed(S);
@@ -347,14 +373,16 @@ async function joinLive(app, T, need, host) {
     seatPlayers(T, r, L.pl, { by: i.by, kind, host: false });
     // (the host went and this game ran the race from there: its result is the team's)
     S.on('host', () => { setPresence({ g: need.g, div: need.div, ev: need.ev ?? null, host: host.host }); });
-    const mine = () => S.live() instanceof HostSession;
+    const mine = () => S.live() instanceof HostSession, seat = keepSeat(T, need, i, r, S);
     const done = () => {
+      seat.stop();
       const L = S.live(), ran = mine();
       if (L instanceof HostSession) { L.reopen(); setPresence({ host: null }); }
       S.close(); finishLive(app, T, i, r, !ran);
     };
     // the host left and nobody here could go on, or this guest left: whoever runs the race finishes it if they can
     const cut = () => {
+      seat.stop();
       const L = S.live();
       if (L instanceof HostSession) { void passOn(app, { T, need, inp: i, race: r, S }, L); return; }
       const on = S.state.kind === 'joined' && !r.done;
@@ -362,7 +390,7 @@ async function joinLive(app, T, need, host) {
       const sim = () => void simulateNow(app, T, need, { show: false, panels: [{ title: need.meet.name, lines: [{ t: 'The live race was cut short, so the computer ran it.' }] }] });
       if (on) void lateResult(app, { T, need, inp: i, race: r, S }, sim); else void hostResult(app, T, i, sim);
     };
-    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: false, outLabel: 'Back to the team', onLeave: cut }), onDone: done, continueLabel: 'Back to the team', onQuit: cut });
+    runRace(app, { race: r, mode: 'player', myTeam: r.teamMeet.teamId, multi: netHooks(r, S, { host: false, outLabel: 'Back to the team', onLeave: cut, onEnd: () => { tellTeam(T, i, r, S); } }), onDone: done, continueLabel: 'Back to the team', onQuit: cut });
   });
   S.on('hostGone', () => { if (!started) back(`${host.n} left before the start.`); });
   S.on('noHost', () => { if (!started) back('Their race had gone.'); });
