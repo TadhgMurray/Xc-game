@@ -10,6 +10,7 @@ import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
+import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
@@ -657,6 +658,7 @@ export class RaceView {
     void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
   };
   /** the race is being run to its end (finishNow) */ running = false;
+  /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
     if (this.state.ended) return;
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
@@ -673,6 +675,7 @@ export class RaceView {
   }
   cleanup = () => {
     const { root } = this;
+    this.pump.off();
     clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.pendingCountdown = false; this.state.countdown = 0;
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
@@ -987,7 +990,8 @@ export class RaceView {
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)
       const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
-      while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
+      if (!FILM && this.pump.on(warmUp)) state.warm = this.pump.done; // (made between the frames: warmPump.js)
+      else while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }
     const ld = $opt('#race-load', this.root);
     if (!state.warm) {
