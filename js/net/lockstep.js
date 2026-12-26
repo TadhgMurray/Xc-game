@@ -7,10 +7,11 @@ import { applyInput, LOCKSTEP_DT } from './protocol.js';
 /**
  * @typedef {import('./protocol.js').Ctrl} Ctrl
  * @typedef {import('./protocol.js').LockChange} LockChange
- * @typedef {{ idx: number, l: number, lt?: number, done: boolean, ctrl: Ctrl | null, dipAt?: number | null }} LockRunner
+ * @typedef {{ idx: number, l: number, lt?: number, done: boolean, ctrl: Ctrl | null, dipAt?: number | null, cover?: unknown, hillAtk?: unknown }} LockRunner
  * @typedef {{ humans: LockRunner[], runners: LockRunner[], D: number, step(dt: number): void,
  *   inStartSprint?: (r: LockRunner) => boolean, defaultEffort(r: LockRunner): number }} LockRace
- * @typedef {{ r: LockRunner, want: Ctrl, ctrl: Ctrl, lt: number | undefined }} Held
+ * @typedef {{ r: LockRunner, want: Ctrl, ctrl: Ctrl, lt: number | undefined, cover: unknown, hill: unknown }} Held cover, hill: a move gone with, a climb attacked (the
+ *   screen drops them on the spot when the pace is taken over; the race does at the tick that is told)
  */
 
 /**
@@ -19,7 +20,7 @@ import { applyInput, LOCKSTEP_DT } from './protocol.js';
  * @param {LockRace} race @returns {Held[]}
  */
 export function holdCtrls(race) {
-  return race.humans.flatMap((r) => (r.ctrl ? [{ r, want: r.ctrl, ctrl: { ...r.ctrl }, lt: r.lt }] : []));
+  return race.humans.flatMap((r) => (r.ctrl ? [{ r, want: r.ctrl, ctrl: { ...r.ctrl }, lt: r.lt, cover: r.cover, hill: r.hillAtk }] : []));
 }
 
 /** what the host sends for a runner's controls @param {Ctrl} c */
@@ -38,10 +39,11 @@ export function applyLockChanges(race, rid, chs) {
   for (const ch of chs) {
     const r = race.runners[ch.idx];
     if (!r.ctrl) continue;
+    if (ch.effort >= 0 && !(ch.sw & 6)) { r.cover = null; r.hillAtk = null; } // (the pace is theirs: race.js takeDial)
     applyInput(/** @type {any} */ (race), /** @type {any} */ (r), {
       rid, effort: ch.effort >= 0 ? ch.effort / 1000 : null,
       surge: !!(ch.sw & 1), follow: !!(ch.sw & 2), auto: !!(ch.sw & 4),
-      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false, steerAssist: !(ch.sw & 32),
+      touched: !!(ch.sw & 8), dip: !!(ch.sw & 16), steer: ch.steer, resync: false, fill: false, steerAssist: !(ch.sw & 32),
     });
   }
 }
@@ -52,13 +54,13 @@ export function applyLockChanges(race, rid, chs) {
  * @param {LockRace} race @param {Held[]} held @param {number} rid @param {LockChange[] | null | undefined} chs
  */
 export function lockStep(race, held, rid, chs) {
-  for (const h of held) { h.r.ctrl = h.ctrl; h.r.lt = h.lt; }
+  for (const h of held) { h.r.ctrl = h.ctrl; h.r.lt = h.lt; h.r.cover = h.cover; h.r.hillAtk = h.hill; }
   try {
     if (chs?.length) applyLockChanges(race, rid, chs);
     race.step(LOCKSTEP_DT);
   } finally {
     for (const h of held) {
-      h.lt = h.r.lt; h.r.ctrl = h.want;
+      h.lt = h.r.lt; h.cover = h.r.cover; h.hill = h.r.hillAtk; h.r.ctrl = h.want;
       if (h.want.dip && !h.ctrl.dip && h.r.dipAt != null) h.want.dip = false; // the dip is done
     }
   }

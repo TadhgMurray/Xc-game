@@ -221,7 +221,7 @@ export class HostSession extends Session {
       if (inp?.rid !== this.lobby.rid || this.lobby.ph !== 'race' || this.out.has(d.from)) return;
       // (someone who came to watch once it was on has no runner to steer: only that they need the race sent is passed on.
       // Without it they waited for a start that had been)
-      if (!p) { if (inp.resync) this.emit('input', d.from, inp); return; }
+      if (!p) { if (inp.resync || inp.fill) this.emit('input', d.from, inp); return; }
       p.seen = this.now(); this.back(d.from);
       this.emit('input', d.from, inp);
     });
@@ -635,7 +635,9 @@ export class GuestSession extends Session {
     if (st.kind === 'gone' || (st.kind === 'handoff' && d.from === st.from)) return;
     if (st.kind === 'taking') {
       if (d.from === st.from) { this.heardAgain(st); return; }
-      if (d.ph !== 'race' || d.rid !== this.lobby?.rid) return;
+      // (or it has been run to its end meanwhile: then its results)
+      const rid = this.lobby?.rid, res = /** @type {{ rid?: unknown } | null | undefined} */ (d.res);
+      if (d.ph === 'race' ? d.rid !== rid : res?.rid !== rid) return;
     }
     // (someone has gone on with the race, and this game hadn't yet noticed that its host is gone)
     if (st.kind === 'joined' && d.from !== st.hostPid && !(d.prev === st.hostPid && this.hostFaint(st))) return;
