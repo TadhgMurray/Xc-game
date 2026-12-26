@@ -15,7 +15,7 @@
 //   guest: 'lobby' (lobby), 'snap' (snapshot message), 'hostGone' (why: 'left', 'quiet', or
 //          'offline' when its own connection never came back), 'noHost', 'full',
 //          'kicked', and with { handoff: true }: 'handoff' ({ why, name, ph }) when the host
-//          goes, then 'newHost' (pid) when another player has taken the lobby over, or
+//          goes, then 'newHost' (pid, the last one's) when another player has taken the lobby over, or
 //          'host' (the HostSession this game is now) when it is this one's turn
 //   both:  'peers' (presence list)
 
@@ -52,7 +52,7 @@ import { NET_VER, TAKE_VER } from './pace.js';
  * @property {[]} kicked
  * @property {[]} closed
  * @property {[Handoff]} handoff
- * @property {[string]} newHost
+ * @property {[string, string]} newHost and the one before
  * @property {[HostSession]} host
  * @property {[]} taking
  * @property {[Msg[]]} peers
@@ -83,7 +83,7 @@ export const NO_HOST_MS = 9000, QUIET_MS = 2500, HANDOFF_STEP_MS = 2500, HANDOFF
 // this quiet in a race has gone. GATHER_MS: how long those running the race tell each other what they last heard;
 // UNHEARD_MS: while someone earlier in the list hasn't yet.
 // TAKE_STEP_MS: the next in line, if the first hasn't taken it by then. TAKE_NONE_MS: nobody here runs the race.
-export const RACE_GONE_MS = 3500, GATHER_MS = 400, UNHEARD_MS = 1200, TAKE_STEP_MS = 900, TAKE_NONE_MS = 2500;
+export const RACE_GONE_MS = 3500, GATHER_MS = 400, UNHEARD_MS = 1200, TAKE_STEP_MS = 900, TAKE_NONE_MS = 2500, PASS_ON_MS = 5000;
 export const SLEPT_MS = 3500, OFFLINE_MS = 30000;
 
 class Session {
@@ -464,6 +464,21 @@ export class HostSession extends Session {
   finish(fin, cut, sky) {
     this.lobby.ph = 'done'; this.lobby.res = { rid: this.lobby.rid, fin, ...(cut?.length ? { cut } : {}), ...(sky ? { sky } : {}) }; this.doneAt = this.now(); this.broadcast();
   }
+  /** The host leaves a race that is on: true once another's game has gone on with it, and this one is closed. False if
+   * nobody's does, and then it is for the caller to end the race and close. @returns {Promise<boolean>} */
+  passOn() {
+    if (this.successor || this.closed || this.lobby.ph !== 'race' || this.liveCount(RACE_GONE_MS) < 2
+      || !this.list().every((p) => (p.gv ?? 0) >= TAKE_VER)) return Promise.resolve(false);
+    const { chan, pid, lobby: { rid } } = this;
+    this.send(T.bye, {}); this.send(T.bye, {});
+    this.retire();
+    return new Promise((done) => {
+      let over = false;
+      const end = (/** @type {boolean} */ took) => { if (over) return; over = true; clearTimeout(t); try { chan.leave(); } catch { /* gone already */ } done(took); };
+      const t = setTimeout(end, PASS_ON_MS, false);
+      chan.on(T.lobby, (x) => { const d = /** @type {Msg} */ (x); if (d.prev === pid && d.rid === rid && d.ph !== 'lobby') end(true); });
+    });
+  }
   // back to the lobby for another race: everyone readies up again. The last results stay in
   // the lobby, for a guest who missed them.
   reopen() {
@@ -642,7 +657,7 @@ export class GuestSession extends Session {
     });
     this.state = next;
     if (typeof d.t === 'number' && isFinite(d.t)) { this.lastT = d.t; this.lastAt = now; }
-    if (prev.kind === 'handoff' || prev.kind === 'taking' || (prev.kind === 'joined' && fresh)) this.emit('newHost', d.from);
+    if (prev.kind === 'handoff' || prev.kind === 'taking' || (prev.kind === 'joined' && fresh)) this.emit('newHost', d.from, prev.kind === 'joined' ? prev.hostPid : prev.from);
     if (L.out.includes(this.pid)) { if (!next.saidKicked) { next.saidKicked = true; this.emit('kicked'); } return; }
     this.takeTeam(L);
     if (this.pending && L.chat.some((c) => c.p === this.pid && c.si === this.pending?.i)) this.pending = null;
@@ -736,7 +751,7 @@ export class GuestSession extends Session {
   }
   // --- a race whose host has gone ---------------------------------------------------------------
   /** everyone's game knows how */
-  allTake() { return !!this.lobby?.pl.every((p) => (p.gv ?? 0) >= TAKE_VER); }
+  allTake() { return !!this.lobby?.pl.every((/** @type {Player} */ p) => (p.gv ?? 0) >= TAKE_VER); }
   canTake() { return this.takeOn && this.lobby?.ph === 'race' && !!this.run?.on() && this.allTake(); }
   /** not heard for longer than a race is ever quiet @param {Extract<GuestState, { kind: 'joined' }>} st */
   hostFaint(st) { return this.lobby?.ph === 'race' && this.now() - st.hostSeen > 1500; }
@@ -773,9 +788,9 @@ export class GuestSession extends Session {
   takeTick() {
     const st = this.state;
     if (st.kind !== 'taking' || this.closed) return;
-    const gone = this.now() - st.at, line = st.order.filter((p) => st.able.has(p)), k = line.indexOf(this.pid);
+    const gone = this.now() - st.at, line = st.order.filter((/** @type {string} */ p) => st.able.has(p)), k = line.indexOf(this.pid);
     if (gone < GATHER_MS) return;
-    const first = st.order.slice(0, st.order.indexOf(this.pid)).every((p) => st.able.has(p)) ? GATHER_MS : UNHEARD_MS;
+    const first = st.order.slice(0, st.order.indexOf(this.pid)).every((/** @type {string} */ p) => st.able.has(p)) ? GATHER_MS : UNHEARD_MS;
     if (k >= 0 && gone >= first + k * TAKE_STEP_MS) {
       if (this.run?.ready()) this.promoteRace(st.from); else st.able.delete(this.pid);
       return;
@@ -792,7 +807,7 @@ export class GuestSession extends Session {
     this.state = { kind: 'gone', why: 'promoted' };
     this.retire();
     const H = new HostSession(this.chan, {
-      ...this.opts(), setup: L.setup, prev: from, players: L.pl.map((p) => ({ ...p, ping: undefined })), racing: { ck: L.ck ?? 0 },
+      ...this.opts(), setup: L.setup, prev: from, players: L.pl.map((/** @type {Player} */ p) => ({ ...p, ping: undefined })), racing: { ck: L.ck ?? 0 },
       lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, out: L.out },
     });
     this.successor = H;

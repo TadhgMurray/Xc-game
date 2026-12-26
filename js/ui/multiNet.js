@@ -41,7 +41,7 @@ import { raceChat } from './raceChat.js';
  * @typedef {{ root: Root, state: RaceState, app: { toast(s: string): void }, setSpeed(v: number, b: boolean): void,
  *   overlay(html: string): HTMLElement, closeOverlay(): void, end(): void, cleanup(): void }} Api
  * @typedef {{ pid: string, lobby: import('./netSpeed.js').RaceLobby & { rid: number, chat?: Line[] }, chat?: Line[], list?: () => import('../net/protocol.js').Player[], say(t: string): boolean, on(ev: string, f: (...a: never[]) => void): () => void,
- *   run?: { on(): boolean, able(): boolean, ready(): boolean } | null, gone?: Iterable<string>, sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[], sky?: import('../net/skySync.js').Sky): void }} Sess
+ *   run?: { on(): boolean, able(): boolean, ready(): boolean } | null, gone?: Iterable<string>, prev?: string | null, close(): void, sendSnap(m: unknown): void, sendInput(m: unknown): void, finish(f: unknown, cut?: number[], sky?: import('../net/skySync.js').Sky): void }} Sess
  * @typedef {{ p: string, nm: string, t: string }} Line
  * @typedef {{ host: boolean, onLeave?: () => void, onLobby?: (() => void) | null, outLabel?: string }} NetOpts
  * @typedef {{ attach(a: Api): void, onKey(e: KeyboardEvent): boolean, keysHtml(): string,
@@ -119,6 +119,10 @@ export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLa
   };
   if (me) race.localId = me.ath.id;
   race.online = true;
+  // (a tab closed says goodbye, so that the race isn't held up for the others)
+  const bye = () => { N.S.close(); };
+  globalThis.addEventListener?.('pagehide', bye);
+  N.offs.push(() => globalThis.removeEventListener?.('pagehide', bye));
   N.H.drawn = () => { N.mid.back(); };
   Object.assign(N.H, {
     /** @param {Api} a */
@@ -430,7 +434,7 @@ function attachGuest(N, back = false) {
   };
   N.side.offs.push(() => { S.run = null; });
   N.side.offs.push(S.on('taking', () => { if (S.run?.able() && G.best) S.sendSnap(encodeLockstepFrame({ rid, ...G.best, cd: 0 })); }));
-  N.side.offs.push(S.on('newHost', () => { newHost(N, G); }));
+  N.side.offs.push(S.on('newHost', /** @param {string} _pid @param {string} was */ (_pid, was) => { newHost(N, G, was); }));
   N.side.offs.push(S.on('host', /** @param {object} H2 */ (H2) => { takeOver(N, G, /** @type {Sess} */ (H2)); }));
   N.side.timers.push(every(() => { guestWait(N, G); }, 1000));
   const onVis = () => {
@@ -454,7 +458,7 @@ function attachGuest(N, back = false) {
 function takeOver(N, G, S) {
   const m = G.mode, best = G.best, api = A(N);
   if (m.kind !== 'lockstep' || !best) return;
-  sideOff(N); N.S = S; N.host = true;
+  sideOff(N); N.S = S; N.host = true; goesOn(N, S.prev);
   api.root.classList.remove('mp-guest'); api.root.classList.add('mp-host');
   find(api, '.mp-lag')?.remove();
   delete N.H.onGo;
@@ -462,11 +466,16 @@ function takeOver(N, G, S) {
   N.H.frame?.(0);
   if (over(N.race)) N.H.ended?.();
 }
-/** Another player's game goes on with it: it is told of this one's controls afresh. @param {Net} N @param {Guest} G */
-function newHost(N, G) {
+/** Another player's game goes on with it: it is told of this one's controls afresh. @param {Net} N @param {Guest} G @param {string} [was] the last host */
+function newHost(N, G, was) {
   G.lastInput = ''; G.inAcc = G.inQuiet = 1e9; G.ask = 0; G.snapAt = performance.now();
   if (G.mode.kind === 'snap') Object.assign(G.mode, { lastQ: -1, lastSeq: 0, buf: [] });
-  N.line?.show(null);
+  N.line?.show(null); goesOn(N, was);
+}
+/** @param {Net} N @param {string | null} [pid] the host who has gone */
+function goesOn(N, pid) {
+  const r = N.race.humans.find((h) => h.pid === pid);
+  A(N).app.toast(`${r ? nameOf(r) : 'The host'} has left. The race goes on.`);
 }
 
 /** @param {Guest} G @param {number[]} f */
