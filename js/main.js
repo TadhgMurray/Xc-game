@@ -44,6 +44,7 @@ const app = {
     const p = el('#scr-page'), same = key != null && key === this.pageKey && p.classList.contains('on'),
       top = p.scrollTop;
     const fsel = same ? focusSelector(document.activeElement, p) : null;
+    const foot = !!document.activeElement?.closest('#scr-page .foot-bar'); // (pressed there: the next page's own button is ready for the next press)
     const kept = same && keep ? p.querySelector(keep) : null;
     p.innerHTML = html;
     if (kept) p.querySelector(keep)?.replaceWith(kept);
@@ -52,6 +53,7 @@ const app = {
     p.scrollTop = same ? top : 0;
     if (fsel) { try { /** @type {HTMLElement | null} */ (p.querySelector(fsel))?.focus({ preventScroll: true });
       } catch { /* selector from odd ids */ } }
+    if (foot && !p.contains(document.activeElement)) /** @type {HTMLElement | null} */ (p.querySelector('.foot-bar .btn.go:not(:disabled)'))?.focus({ preventScroll: true });
   },
   home() {
     this.show('title'); renderMenu(); attract.start();
