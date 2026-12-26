@@ -705,10 +705,12 @@ export class GroundGL {
   sendBox(im, x, y) {
     const gl = this.gl, p = im.px, w = im.bx1 - im.bx0, at = im.at(im.bx0, im.by0);
     if (w <= 0) return;
+    if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, im.stride);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x + im.bx0, y + im.by0, w, im.by1 - im.by0, gl.RGBA, gl.UNSIGNED_BYTE,
         new Uint8Array(p.buffer, p.byteOffset + at * 4, (p.length - at) * 4));
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    if (im.solid) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   }
   /** a sprite's texture & atlas UV region, packed into the atlas when it fits @param {HTMLCanvasElement | PixelImage} c */
   spriteEntry(c) {
