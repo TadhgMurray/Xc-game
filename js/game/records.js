@@ -292,6 +292,8 @@ const REAL_ROWS = [
   ['gcsu', 'colW', 5000, 1122.9, 'Chloe Smith (Flagler)', 'Peach Belt champion, 2025'],
   ['bourbon', 'hsB', 5000, 928.2, 'Will Sheets (Covington Catholic)', 'Kentucky Class 3A champion, 2022'],
   ['bourbon', 'hsG', 5000, 1027.6, 'Ciara O\'Shea (Madison Central)', 'Kentucky Class 3A champion, 2022'],
+  ['belfast', 'hsB', 5000, 903.74, 'Colby Flynn (Bishop Hendricken)', 'New England champion, 2026'],
+  ['belfast', 'hsG', 5000, 1002.1, 'Madeleine Lane (Hopkinton)', 'New England champion, 2026'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
