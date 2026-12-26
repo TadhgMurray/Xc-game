@@ -1,0 +1,5 @@
+{"id":"oaklawn","lap":5206,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",206,5206]],"length":5000,"source":"Arkansas state championships course map (2025)","note":"The lap as traced."}}}

@@ -10,6 +10,7 @@
 
 import { clamp } from '../util.js';
 import { wayAt } from './plan.js';
+import { onStretch, saysWhere } from './commentary.js';
 
 /** @typedef {import('./types.js').Course} Course */
 /** @typedef {import('./types.js').Forecast} Forecast */
@@ -427,8 +428,14 @@ export function makeForecast(course, rng, { wind = null, typicalWind = 2, month 
 /** @param {Forecast} fc */
 const skyWords = (fc) => (fc.rain0 > 0 ? `${intensityWord(fc.rain0)} ${kindWord(fc.kind0, fc.rain0)}` : fc.sky);
 
+/** the chance of rain is on the short line (forecastShort) @param {Forecast} fc */
+const rainOnShort = (fc) => fc.rain0 <= 0 && (fc.pRain ?? 0) >= 0.25;
+/** @param {Forecast} fc */
+const rainWhen = (fc) => `${fc.peak > 0.3 ? '' : 'light '}rain ${fc.window[0] < 0.3 ? 'early' : 'late'}`;
+
 /**
- * What the forecast says, in a few plain lines. The course is not needed (callers still pass it).
+ * What the forecast says beyond its short line (forecastShort), a few plain lines: nothing for what is as usual or
+ * already said there. The first line is the day in full. The course is not needed (callers still pass it).
  * @param {Forecast} fc @param {unknown} [_course]
  */
 export function forecastLines(fc, _course) {
@@ -436,30 +443,28 @@ export function forecastLines(fc, _course) {
       'barely any wind' : `wind ${Math.round(fc.wind.speed)} m/s from the ${windFrom(fc.wind.to)}`;
   const fz = fc.pFrozen >= 0.3 ? ' It could fall as snow.' : '';
   const pRain = fc.pRain ?? 0;
-  let rain = 'No rain in the forecast.';
+  let rain = '';
   if (fc.rain0 > 0) rain = `${pct(fc.pHeavier ?? 0)} chance it gets heavier, ${pct(fc.pEase ?? 0)} it clears.${fz}`;
-  else if (pRain >= 0.05) {
-    const when = fc.window[0] < 0.3 ? 'early' : 'late', how = fc.peak > 0.55 ? ', maybe heavy' : '';
-    rain = `${pct(pRain)} chance of ${fc.peak > 0.3 ? '' : 'light '}rain ${when}${how}.${fz}`;
-  }
+  else if (rainOnShort(fc)) rain = `${fc.peak > 0.55 ? 'The rain could be heavy.' : ''}${fz}`.trim();
+  else if (pRain >= 0.05) rain = `${pct(pRain)} chance of ${rainWhen(fc)}${fc.peak > 0.55 ? ', maybe heavy' : ''}.${fz}`;
   return [
     `${fc.temp}°C, ${skyWords(fc)}, ${w}.`,
     groundLine(fc.ground),
     rain,
     fc.pWind >= 0.2
       ? `${pct(fc.pWind)} chance the wind ${fc.windKind === 'up' ? 'picks up' : 'swings around'}.`
-      : 'The wind should stay steady.',
-  ];
+      : '',
+  ].filter(Boolean);
 }
 /** @param {number} g */
 function groundLine(g) {
   if (g > 0.18) return 'The footing is soft and heavy.';
   if (g > 0.06) return 'The footing is a little soft.';
-  return g < -0.12 ? 'The footing is firm and fast.' : 'The footing is about normal.';
+  return g < -0.12 ? 'The footing is firm and fast.' : '';
 }
 /** @param {Forecast} fc */
 export function forecastShort(fc) {
-  const rain = fc.rain0 <= 0 && (fc.pRain ?? 0) >= 0.25 ? `, ${pct(fc.pRain ?? 0)} chance of rain` : '';
+  const rain = rainOnShort(fc) ? `, ${pct(fc.pRain ?? 0)} chance of ${rainWhen(fc)}` : '';
   return `${fc.temp}°C, ${skyWords(fc)}${rain}`;
 }
 
@@ -607,7 +612,7 @@ export class LiveWeather {
         const K = kindWord(e.kind ?? this.kind, e.rain), where = this.softSpot();
         if (K === 'snow') return 'The snow\'s heavier now and lying on the grass.';
         if (K === 'sleet') return 'The sleet\'s getting heavier.';
-        return `The rain's getting heavier.${where ? ` ${cap(where)} is churning up.` : ''}`;
+        return `The rain's getting heavier.${where ? ` ${where}` : ''}`;
       }
       case 'easing': return `The ${kindWord(this.kind, this.rain)} is easing off.`;
       case 'stops': return `The ${kindWord(this.kind, this.rain)} has stopped.`;
@@ -615,7 +620,7 @@ export class LiveWeather {
       case 'swing': return `The wind's swung around to the ${windFrom(e.wind.to)}.${this.exposed(e.wind)}`;
     }
   }
-  /** The soft stretch the field will feel the rain on: the most cut-up so far, else the lowest. */
+  /** What's said of the soft stretch the field will feel the rain on: the most cut-up so far, else the lowest. */
   softSpot() {
     const tr = this.race.track;
     /** @param {{ start: number, end: number }} x */
@@ -630,7 +635,8 @@ export class LiveWeather {
     }
     if (!spot) return null;
     const low = tr.elev[mid(spot)] < tr.minE + (tr.maxE - tr.minE) * 0.35 && tr.maxE - tr.minE > 8;
-    return low ? `the bottom of ${spot.name.replace(/^The /, 'the ')}` : spot.name;
+    if (saysWhere(spot.name)) return `It's churning up ${onStretch(spot.name)}.`;
+    return `${low ? `The bottom of ${spot.name.replace(/^The /, 'the ')}` : spot.name} is churning up.`;
   }
   /** The most exposed stretch running into a given wind. @param {Wind} w */
   exposed(w) {
@@ -648,7 +654,7 @@ export class LiveWeather {
       h /= Math.max(1, n);
       if (h > bh * 0.75 && (!best || h > bh)) { best = x; bh = h; }
     }
-    return best ? ` A headwind on ${best.name}.` : '';
+    return best ? ` A headwind ${onStretch(best.name)}.` : '';
   }
   /** What the renderers and the HUD need, now. */
   state() {

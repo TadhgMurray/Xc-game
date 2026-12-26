@@ -43,7 +43,7 @@ const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {{ temp: number, weather: string }} course */
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {unknown} course */
-export const fcMore = (fc, course) => (fc ? `<div class="mp-fc muted">${forecastLines(fc, course).slice(1).map(esc).join(' ')}</div>` : '');
+export const fcMore = (fc, course) => { const more = fc ? forecastLines(fc, course).slice(1) : []; return more.length ? `<div class="mp-fc muted">${more.map(esc).join(' ')}</div>` : ''; };
 
 /** @param {Career} c @param {string | undefined} why */
 function outLine(c, why) {
@@ -57,15 +57,15 @@ export function trackMeetHead(c, meet, en, going) {
   if (!cur) throw new Error('no entry for this meet');
   const done = going ? going.events.filter((ev) => going.done[ev]) : [], evs = cur.events.filter((ev) => !isRelayKey(ev));
   const relay = 'relay' in cur ? cur.relay : null, rel = relay && !going?.done[relay.key] ? ` Then ${relayLine(relay)}.` : '';
-  let line;
+  let line = '', set = '';
   if (!evs.length) line = outLine(c, en?.why);
   else if (going && done.length) {
     const next = T.nextEvent(c, meet);
     line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. ${nextLine(next, going)}`;
-  } else line = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
+  } else set = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
-  if (meet.champ) tag = ', <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ', <span class="tag">Qualifiers only</span>' : ''}</p><p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>`;
+  if (meet.champ) tag = ' <span class="tag red">Championship</span>';
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
 /** @param {Ev | null | undefined} next @param {Going} going */

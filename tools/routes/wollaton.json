@@ -1,0 +1,8 @@
+{"id":"wollaton","lap":10108,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10000":{"who":"senior men (2K, 2K, 3K, 3K)","official":10000.0,"run":[["lap",108,2300],["lap",2300,4208],["lap",4208,6942],["lap",4208,6942],["lap",9676,10108]],"length":10000,"source":"2025 English National course map (English Cross Country Association), Wollaton Park"},
+"8000":{"who":"senior women, U20 men (2K, 3K, 3K)","official":8000.0,"run":[["lap",108,2300],["lap",4208,6942],["lap",4208,6942],["lap",9676,10108]],"length":8092,"source":"2025 English National course map (English Cross Country Association), Wollaton Park"},
+"6000":{"who":"U20 women, U17 boys (3K, 3K)","official":6000.0,"run":[["lap",108,540],["lap",4355,6942],["lap",4208,6942],["lap",9676,10108]],"length":6186,"source":"2025 English National course map (English Cross Country Association), Wollaton Park"},
+"5000":{"who":"U17 girls (2K, 3K)","official":5000.0,"run":[["lap",108,2300],["lap",4208,6942],["lap",9676,10108]],"length":5358,"source":"2025 English National course map (English Cross Country Association), Wollaton Park"}}}

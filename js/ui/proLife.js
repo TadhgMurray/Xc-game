@@ -40,6 +40,7 @@ export function winterPages(app, c, onDone) {
   const names = weeks.map((k) => { const e = all[k][w.picks[k]]; return e.type === 'meet' ? e.meet.name : 'a week at home'; });
   bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: 'Winter invitations', style: STYLE, screen: 'pro-races', keep: 'pro-races',
+    head: '<p class="lead">Two weekends, one choice for each.</p>',
     body: weeks.map((k) => panel(`Week ${k}`, `<div class="goals">${/** @type {P.Pick[]} */ (['strong', 'weak', 'home']).map((p) => raceCard(c, p, all[k][p], Number(k), w.picks[k] === p)).join('')}</div>`)).join(''),
     foot: footBar('Winter invitations', esc(`${names[0]}, then ${names[1]}`), '<button class="btn go" id="pro-next">Accept both</button>'),
   });

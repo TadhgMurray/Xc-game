@@ -1,0 +1,5 @@
+{"id":"penrose","lap":5287,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",287,5287]],"length":5000,"source":"CHSAA state championships course maps of 2026 and 2015, traced on the NAIP photo","note":"The lap as traced."}}}

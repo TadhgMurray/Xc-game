@@ -229,7 +229,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
 /** @param {Dynasty} d */
 export function honorsPanel(d) {
   const list = [...d.honours].reverse().slice(0, 24);
-  return list.length ? panel('Honors', `<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(PART_NAME[h.part] ?? '')}:</span> ${esc(TM.honorText(h))}</li>`).join('')}</ul>`) : '';
+  return list.length ? panel('Honors', `<ul class="mt-hon">${list.map((h) => `<li><span class="muted">S${h.s}, ${esc(PART_NAME[h.part] ?? '')}.</span> ${esc(TM.honorText(h))}</li>`).join('')}</ul>`) : '';
 }
 /** @param {Dynasty} d */
 export function recordsPanel(d) {

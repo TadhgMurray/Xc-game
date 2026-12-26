@@ -536,7 +536,12 @@ function workoutRow(a, key, rng, miles) {
   const r = /** @type {WorkoutResult | null} */ (/** @type {unknown} */ (
     W.runWorkout(a, key, { est: a.est, f: freshness(a) + rng.normal(0, 0.006), rng, miles })));
   if (!r) return [];
-  if (r.shape) { r.trend = a.est - r.shape; a.est = r.shape; }
+  if (r.shape) {
+    // a workout reads a runner's shape to within several seconds either way: slower is only said when they really are, by a step of 5 s
+    const t = +W.shape5k(a).toFixed(1), slow = t - (a.est1 ?? t) >= 2.5;
+    r.trend = a.est - r.shape; a.est = r.shape; a.est1 = t;
+    if (r.trend < 0 && !slow) r.trend = 0;
+  }
   return [{ id: a.id, avg: +r.avg.toFixed(2), target: r.target ? +r.target.toFixed(2) : null, feel: r.feel,
     fs: feelWord(r),
     tone: r.tone, faded: r.faded ?? 0, shape: r.shape ?? null, trend: r.trend ?? null }];

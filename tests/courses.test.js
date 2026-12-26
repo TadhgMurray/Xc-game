@@ -1064,7 +1064,7 @@ test('Monument Valley Park: distances, source and times', () => {
 
 test('Golden Gate Park: distances, source and times', () => {
   const c = courseById('ggp');
-  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 5000]);
+  assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8000, 6000, 4715]);
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('ggp', 'proM', null, 76) / 1746 - 1) < 0.05, 'men 10K (29:06.0 in 2015)');
   assert.ok(Math.abs(champWinner('ggp', 'proW', null, 76) / 1191 - 1) < 0.05, 'women 6K (19:51.0 in 2015)');

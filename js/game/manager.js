@@ -26,6 +26,7 @@ import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts,
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
+import { shape5k } from './workouts.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -47,7 +48,7 @@ import { slotsFor } from './slots.js';
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
  *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
- *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number },
+ *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number, t?: number }, est1?: number,
  *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
@@ -609,32 +610,39 @@ export function advanceWeek(d) {
 }
 /**
  * The seven's 5K shapes (each runner's workout-read estimate) before the week, and where each
- * stood when the season began (kept on the runner the first week they're in the seven).
- * @param {Dynasty} d @returns {Map<Member, number>}
+ * stood when the season began (kept on the runner the first week they're in the seven), with what
+ * each really was in at the time (t).
+ * @param {Dynasty} d @returns {Map<Member, { v: number, t: number }>}
  */
 function shapeOf(d) {
-  /** @type {Map<Member, number>} */
+  /** @type {Map<Member, { v: number, t: number }>} */
   const m = new Map();
   for (const id of d.lineup) {
     const a = byId(d, id);
     if (!a) continue;
-    const v = CO.est5k(a);
-    if (a.est0?.s !== d.season) a.est0 = { s: d.season, v };
-    m.set(a, v);
+    const v = CO.est5k(a), t = a.est1 ?? shape5k(a);
+    if (a.est0?.s !== d.season) a.est0 = { s: d.season, v, t: +t.toFixed(1) };
+    m.set(a, { v, t });
   }
   return m;
 }
 /**
  * What the week's training did, in the number a coach watches: the seven's 5K shape, against last
  * week and the start of the season, runner by runner. Only after a week with a varsity workout
- * (the shape is read from workouts), in cross country season.
- * @param {Dynasty} d @param {Map<Member, number>} before @returns {Line | null}
+ * (the shape is read from workouts), in cross country season. The reading is off by several seconds
+ * either way: slower is only said when they really are.
+ * @param {Dynasty} d @param {Map<Member, { v: number, t: number }>} before @returns {Line | null}
  */
 function shapeLine(d, before) {
   if (before.size < 5 || TM.inTrack(d) || inSummer(d) || !d.tw?.groups.v) return null;
-  let now = 0, wk = 0, all = 0;
-  for (const [a, v] of before) { const e = CO.est5k(a); now += e; wk += v - e; all += (a.est0?.v ?? v) - e; }
-  const n = before.size, W = Math.round(wk / n), A = Math.round(all / n);
+  let now = 0, wk = 0, all = 0, wkT = 0, allT = 0;
+  for (const [a, { v, t }] of before) {
+    const e = CO.est5k(a), is = a.est1 ?? shape5k(a);
+    now += e; wk += v - e; all += (a.est0?.v ?? v) - e;
+    wkT += t - is; allT += (a.est0?.t ?? is) - is;
+  }
+  const n = before.size, real = (/** @type {number} */ x, /** @type {number} */ t) => Math.round(x < 0 && t / n > -0.5 ? 0 : x / n) || 0;
+  const W = real(wk, wkT), A = real(all, allT);
   const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
   let k = '';
   if (W !== 0) k = W > 0 ? 'good' : 'bad';

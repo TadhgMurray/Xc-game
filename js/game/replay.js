@@ -140,7 +140,7 @@ export class Replay {
     this.t0 = when(W.from - LEAD); this.t1 = Math.min(end, W.last ? (F?.time ?? 0) + AFTER : when(W.to));
     /** the race with its own clock, order, runners and weather over it; the rest is the race's */
     const own = { t: this.t0, runners: race.runners.map((r) => this.standIn(r)), order: /** @type {any[]} */ ([]), done: false,
-      weather: race.weather ? { state: () => this.sky } : race.weather };
+      weather: race.weather ? { fc: race.weather.fc, events: race.weather.events, state: () => this.sky } : race.weather }; // (the day's sky is painted from the first two)
     own.order = [...own.runners];
     /** @type {Race} */ this.race = Object.create(race, Object.getOwnPropertyDescriptors(own));
     /** @type {Runner} */ this.F = this.race.runners[f];

@@ -28,7 +28,8 @@ test('forecasts are honest numbers, and say so in plain lines', () => {
     assert.ok(fc.kind0 == null || ['rain', 'sleet', 'snow'].includes(fc.kind0));
     if (fc.kind0 === 'snow' || fc.kind0 === 'sleet') assert.ok(W.CLIMATE[c.id].snow > 0 && fc.temp <= 5, `${c.id}: frozen only at cold venues`);
     const lines = W.forecastLines(fc, c);
-    assert.equal(lines.length, 4);
+    assert.ok(lines.length >= 1 && lines.length <= 4); // nothing is said of what is as usual
+    if (/chance of (light )?rain/.test(W.forecastShort(fc))) assert.ok(!lines.some((l) => /chance of (light )?rain/.test(l)), 'the chance of rain is said once');
     assert.ok(lines.every((l) => l.length > 10 && !/undefined|NaN/.test(l)), lines.join(' | '));
     assert.ok(!/undefined|NaN/.test(W.forecastShort(fc)));
   }

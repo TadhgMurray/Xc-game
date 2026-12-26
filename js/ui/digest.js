@@ -59,6 +59,7 @@ export function digest(lines) {
 
 /** The flash panel of a week's page. @param {{ title: string, lines: Line[] }} f */
 export function digestHtml(f) {
+  if (!f.lines.length) return '';
   const { top, rest } = digest(f.lines);
   return `<div class="panel wk-rep" id="flash"><h3>${esc(f.title)}</h3>${top.length ? `<div class="log">${top.map(lineHtml).join('')}</div>` : ''}
     ${rest.length ? `<details class="fold"><summary class="btn small">Everything from last week</summary>${logHtml(rest)}</details>` : ''}</div>`;
@@ -68,6 +69,13 @@ export function digestHtml(f) {
 const open = new Map();
 /** @param {string} key @param {string} label @param {string} body @param {boolean} [force] open whatever it was */
 export const fold = (key, label, body, force = false) => `<details class="fold" data-fold="${key}"${force || open.get(key) ? ' open' : ''}><summary class="btn small">${label}</summary><div class="fold-in">${body}</div></details>`;
+/**
+ * A panel put away behind a row with its name and a line of what's in it. It stays as you left it while you play.
+ * @param {string} key @param {string} label @param {string} peek @param {string} body @param {{ force?: boolean, warn?: boolean }} [o]
+ */
+export const foldRow = (key, label, peek, body, { force = false, warn = false } = {}) => `<details class="fold frow" data-fold="${key}"${force || open.get(key) ? ' open' : ''}><summary><b>${label}</b><span${warn ? ' class="warn"' : ''}>${peek}</span></summary><div class="fold-in">${body}</div></details>`;
+/** Room for two columns, where a page keeps a few of its panels open. */
+export const wide = () => window.innerWidth > 900;
 /** After a page with folds is drawn. @param {ParentNode} root */
 export function wireFolds(root) {
   for (const d of /** @type {NodeListOf<HTMLDetailsElement>} */ (root.querySelectorAll('details[data-fold]'))) {

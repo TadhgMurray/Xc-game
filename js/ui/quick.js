@@ -8,11 +8,14 @@ import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
+import { routed, realRace } from '../sim/route.js';
+import { routeNote, untraced, hasRoutes } from './routeNote.js';
 import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { eventFit, specialize } from '../sim/trackEvents.js';
+import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
@@ -72,7 +75,7 @@ const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track,
 const courseInside = (c, divKey) => {
   const st = courseStats(c), k = `${c.id}|${raceDistance(c, divKey)}`;
   // a rating not yet worked out is filled in after the page is up (all of them at once held the page up a second)
-  return `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div>`;
+  return `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}" data-d="${raceDistance(c, divKey)}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Climb</dt><dd>${st.perKm} m/km</dd></div><div><dt>Mud</dt><dd>${Math.round(c.mud * 10)}/10</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl><div class="stats one" data-crate="${c.id}" data-div="${divKey}">${rated.has(k) ? crateHtml(rated.get(k) ?? null) : ''}</div>`;
 };
 /** @param {Course} c @param {string} sel @param {DivKey} divKey */
 const courseCard = (c, sel, divKey) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}">${courseInside(c, divKey)}</div></button>`;
@@ -143,7 +146,7 @@ const paintCourseThumbs = () => {
     if (cv.dataset.painted) return true;
     if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
     cv.dataset.painted = '1';
-    const course = courseOf(String(cv.dataset.map)), opts = { casing: 'rgba(255,255,255,0.55)' };
+    const base = courseOf(String(cv.dataset.map)), course = base && cv.dataset.d ? routed(base, Number(cv.dataset.d)) : base, opts = { casing: 'rgba(255,255,255,0.55)' };
     let begun = false;
     const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
     const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
@@ -195,10 +198,12 @@ const paintCourseThumbs = () => {
 const trackInside = (c) => `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>`;
 /** @param {Course} c @param {string} sel */
 const trackCard = (c, sel) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}">${trackInside(c)}</div></button>`;
+/** @param {Course} c @param {number} D */
+const routeLine = (c, D) => { const t = routeNote(c, D); return t && `<p class="about muted">${esc(t)}</p>`; };
 /** the one picked, on top of the rest @param {QuickState} st */
 const pickedCard = (st) => {
   const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course);
-  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p></div></div>` : '';
+  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p>${trk ? '' : routeLine(c, raceDistance(c, st.div))}</div></div>` : '';
 };
 
 /** @type {Record<string, Strength>} */
@@ -353,6 +358,7 @@ export function quickRace(app, preset = {}) {
     if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
   };
   render();
+  onPad('#q-go', () => { readNames(st, page); st.name = typed() || st.name; render(); });
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
   onPage({ click: (b) => {
     const { nav, course, track, v, fold } = b.dataset, grp = b.closest('[data-k]');
@@ -496,13 +502,16 @@ export function trackField(rng, ev, tier, opts) {
 const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** @param {App} app @param {string} [sel] */
 export function atlas(app, sel = 'vcp') {
-  let find = '';
+  let find = '', /** the race shown, in meters (0: the longest with a real route) */ dist = 0;
   const render = () => {
-    const c = courseOf(sel);
-    if (!c) return;
-    const st = courseStats(c);
-    const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...courseRating(c, raceDistance(c, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
-    const cr = rates[0], parts = courseParts(cr);
+    const lap = courseOf(sel);
+    if (!lap) return;
+    const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...courseRating(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
+    // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
+    const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
+    const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
+    const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
+    const parts = courseParts(cr);
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
@@ -515,13 +524,14 @@ export function atlas(app, sel = 'vcp') {
         <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
         <div><h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3><div class="muted" style="font-size:18px">${esc(c.place)}, ${esc(c.region)}</div>
           <p style="font-size:17px">${esc(c.blurb)}</p><p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p><p class="muted" style="font-size:13px">${src}</p>
-          <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="meter"><span class="label">Lap</span><div class="v">${(c.lap / 1000).toFixed(2)} km</div></div><div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div><div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div><div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div></div>
+          ${real ? `<span class="label">Race</span><div class="seg" data-k="dist" style="margin-bottom:8px">${rates.map((x) => `<button data-dist="${x.D}" class="${x === cr ? 'on' : ''}">${esc(xcDist(x.D))}</button>`).join('')}</div>` : ''}${real ? routeLine(lap, cr.D) : noMap && `<p class="about muted">${esc(noMap)}</p>`}
+          <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="meter"><span class="label">Lap</span><div class="v">${(lap.lap / 1000).toFixed(2)} km</div></div><div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div><div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div><div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div></div>
           <p class="rate-parts">A ${fmtTime(REF5K, 0)} track runner runs <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> here. ${parts.length ? `${esc(parts.join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''}</p>
           <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
           <span class="label">Surface</span><div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${SURFACE[k]}"></i>`).join('')}</div>
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
-        <div><span class="label">Elevation, one lap</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
+        <div><span class="label">Elevation, ${race ? `the ${esc(xcDist(cr.D))}` : 'one lap'}</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
         <div><span class="label">All courses</span>${finder(find)}${courseCards(sel)}</div>`,
     });
     requestAnimationFrame(() => {
@@ -537,6 +547,7 @@ export function atlas(app, sel = 'vcp') {
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.race) quickRace(app, { course: b.dataset.race });
-    else if (b.dataset.course) { sel = b.dataset.course; render(); window.scrollTo(0, 0); $('#scr-page').scrollTop = 0; }
+    else if (b.dataset.dist) { dist = Number(b.dataset.dist); render(); }
+    else if (b.dataset.course) { sel = b.dataset.course; dist = 0; render(); window.scrollTo(0, 0); $('#scr-page').scrollTop = 0; }
   }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });
 }

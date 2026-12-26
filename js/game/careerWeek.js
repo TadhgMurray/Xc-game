@@ -433,7 +433,7 @@ function checkFlare(c, report) {
   logBody(b, {
     kind: 'niggle', s: c.season, part: c.part, tier: c.tier, w, site: worst, side, level: L, why, choice: null,
   });
-  const from = why.length ? `, from ${why.join(' and ')}` : '';
+  const from = why.length ? `, from ${Body.becauseOf(why)}` : '';
   tell(c, report, `Your ${nm} is ${B.NIGGLE_WORD[L]}, ${L} of 5${from}.`, 'bad');
 }
 

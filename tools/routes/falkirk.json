@@ -1,0 +1,8 @@
+{"id":"falkirk","lap":10023,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Up the Hill Again":{"terrain":"grass","width":10,"from":892,"to":125,"length":129,"map":[[80.37,49.59],[79.41,49.43],[78.58,48.9],[77.27,47.29],[76.08,44.87],[75.31,42.28],[75.18,41.19],[75.41,40.11],[76.15,37.51],[76.56,36.09]],"elev":[[0,33.6],[20,33.5],[40,33.5],[60,33.7],[80,33.8],[100,35.3],[120,37.8],[129,38.4]]},
+"Straight Across":{"terrain":"grass","width":9,"from":1262,"to":2130,"length":126,"map":[[40.17,58.74],[37.71,59.87],[36.16,60.24],[33.46,60.29],[30.75,60.25],[28.04,60.21],[25.34,60.17],[24.97,60.16]],"elev":[[0,32.6],[20,32.8],[40,32.7],[60,33.0],[80,32.9],[100,32.8],[120,32.3],[126,32.1]]}},
+"races":{
+"10000":{"who":"senior men and women (3 long)","official":10000.0,"run":[["lap",23,10023]],"length":9999,"source":"2026 Scottish National course map (Scottish Athletics), Callendar Park; same loops in 2025"},
+"7600":{"who":"U20 men and women (1 small, 2 long)","official":7600.0,"run":[["lap",23,892],["Up the Hill Again"],["lap",125,3506],["lap",6813,10023]],"length":7589,"source":"2026 Scottish National course map (Scottish Athletics), Callendar Park; same loops in 2025"},
+"5900":{"who":"U17 boys and girls (1 medium, 1 long)","official":5900.0,"run":[["lap",23,1262],["Straight Across"],["lap",2130,3506],["lap",6813,10023]],"length":5951,"source":"2026 Scottish National course map (Scottish Athletics), Callendar Park; same loops in 2025"}}}

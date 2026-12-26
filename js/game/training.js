@@ -342,6 +342,8 @@ export function siteName(a, site) {
   if (!isSite(site)) return 'leg';
   return `${a.body?.side?.[site] ?? 'left'} ${SITES[site].name}`;
 }
+/** Causes in a sentence, with 'in spikes' said once. @param {string[]} why their words */
+export const becauseOf = (why) => why.join(' and ').replace(/^(?:racing in spikes and track sessions|track sessions in spikes and racing) in spikes$/, 'racing and track sessions in spikes');
 /** The causes of most of a site's load, most first. @param {{ body?: Partial<Body> }} a @param {string} site */
 export function topCauses(a, site, n = 2) {
   const c = (isSite(site) ? a.body?.cause?.[site] : null) ?? {};

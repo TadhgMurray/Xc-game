@@ -83,9 +83,9 @@ function profileHtml(c) {
 function leadLine(c, signing, opts) {
   const r = R.ensureRecruit(c), committed = r.committed ? prog(r.committed) : null;
   if (committed && (signing || c.year >= 4)) return `Committed to ${committed.name}.`;
-  if (signing) return opts.some((o) => !o.walkOn) ? '' : 'Nobody offered a scholarship, but you can walk on.';
+  if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
-  return '';
+  return c.year < 4 ? 'Coaches are watching.' : 'Make your visits, then commit.';
 }
 
 /** @type {Record<string, string>} */
@@ -172,7 +172,7 @@ export function offseasonScreen(app, c, { onDone }) {
     ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section><div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`
     : `<div class="choice2">
       <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
-      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><p class="muted">${esc(spot <= 5 ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
+      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= 5 ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
   bandPage(app, {
     crumbs: `<span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,

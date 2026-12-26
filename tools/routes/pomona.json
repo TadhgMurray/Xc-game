@@ -1,0 +1,6 @@
+{"id":"pomona","lap":8164,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"The Right Fork":{"terrain":"dirt","width":6,"from":2033,"to":2154,"length":208,"map":[[37.08,83.66],[37.87,82.8],[39.44,82.05],[43.54,80.83],[47.62,79.53],[49.49,78.98],[50.93,78.0],[51.89,76.79],[52.23,75.68],[52.1,74.52],[50.92,71.44],[48.54,68.12],[45.78,64.85],[44.3,63.3],[42.94,62.58],[41.58,62.5],[37.31,62.8],[36.92,62.83]],"elev":[[0,359.8],[20,359.8],[40,360.0],[60,360.2],[80,360.6],[100,361.9],[120,362.2],[140,362.1],[160,362.4],[180,362.7],[200,363.1],[208,363.2]]}},
+"races":{
+"8000":{"who":"college men (3 loops)","official":8000.0,"run":[["lap",164,8164]],"length":8000,"source":"2025 NCAA Division III West regional manual course map: men go left and women right at the fork on each loop"},
+"6000":{"who":"college women (2 loops, right at the fork)","official":6000.0,"run":[["lap",164,2033],["The Right Fork"],["lap",2154,4244],["The Right Fork"],["lap",6575,8164]],"length":5964,"source":"2025 NCAA Division III West regional manual course map: men go left and women right at the fork on each loop"}}}

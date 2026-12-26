@@ -259,5 +259,13 @@ function inFour(q, x, y, m) {
   }
   return Math.abs(s) === 4;
 }
-/** whether the course at its meter p (of the lap) is drawn as the ground it lies on (paved.js bare) @param {View} v @param {number} p */
-export const bareAt = (v, p) => PAVED[v.sc.course.id]?.bare?.some(([a, b]) => p >= a && p <= b) ?? false;
+/**
+ * Whether the course at its meter p is drawn as the ground it lies on. paved.js has its bare stretches in the traced lap's meters:
+ * a race on a real route is asked which of those it is on. @param {{ sc: { course: import('../sim/types.js').Course } }} v @param {number} p
+ */
+export function bareAt({ sc: { course } }, p) {
+  const bare = PAVED[course.id]?.bare, of = course.route?.of;
+  if (!bare) return false;
+  const q = of ? of[Math.min(Math.round(p), of.length - 1)] : p;
+  return bare.some(([a, b]) => q >= a && q <= b);
+}

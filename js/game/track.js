@@ -696,7 +696,7 @@ function trackTrophy(c, meet, ev, place) {
   } else if ((meet.key === 'tncaa' || meet.key === 'incaa') && place <= 8) {
     c.trophies.push({ ...base, place: 4, label: `All-American, ${eventName(ev)}` });
   }
-  if (place === 1 && meet.champ) K.note(c, `${meet.name}: ${/^NCAA|^Diamond/.test(meet.champ) ? meet.champ : meet.champ.toLowerCase()} champion in the ${eventIn(ev)}.`, 'good');
+  if (place === 1 && meet.champ) K.note(c, `${meet.champ} champion in the ${eventIn(ev)}.`, 'good');
 }
 
 /**
