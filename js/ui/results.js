@@ -460,7 +460,7 @@ export function rehearseResults(race, o) {
       }
       const f = q.shift();
       if (!f) { off(); return false; }
-      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      box.innerHTML = `<div class="page"><div class="page-in"><div class="res-2"><div>${f().replace(/ id="[^"]*"/g, '')}</div></div></div></div>`;
       void box.offsetWidth;
       return true;
     } catch (e) { off(); console.warn('results', e); return false; }
