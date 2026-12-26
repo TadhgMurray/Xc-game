@@ -366,12 +366,13 @@ export function inWater(waters, x, y, m = 0) {
   return false;
 }
 
-/** from x0 to x1, stopping at each even g meters between @param {number} x0 @param {number} x1 @param {number} g */
-function stops(x0, x1, g) {
-  const X = [x0];
+/** from x0 to x1, stopping at each even g meters between, and at those of these that are @param {number} x0 @param {number} x1 @param {number} g
+ * @param {number[]} at @returns {number[]} */
+function stops(x0, x1, g, at) {
+  const X = at.filter((x) => x > x0 + 0.01 && x < x1 - 0.01);
   for (let x = Math.floor(x0 / g + 1) * g; x < x1 - 0.01; x += g) if (x > x0 + 0.01) X.push(x);
-  if (x1 > x0) X.push(x1);
-  return X;
+  X.sort((a, b) => a - b);
+  return x1 > x0 ? [x0, ...X, x1] : [x0];
 }
 /** a ring's edges, each from its lower end up @param {number[]} q x, y, ... @returns {number[][]} */
 function edgesOf(q) {
@@ -455,9 +456,12 @@ export function waterGeom(waters, hz, decks = []) {
     const step = clamp(Math.sqrt(area) / 25, 6, 30), sparse = Math.min(1, 60000 / Math.max(1, area));
     for (let y = Math.ceil(y0 / step) * step; y < y1; y += step) ys.push(y);
     ys.sort((a, b) => a - b);
+    let nr = 0; for (const y of ys) if (!nr || y - ys[nr - 1] >= 0.02) ys[nr++] = y;
+    ys.length = nr;
+    /** the water across each row @type {number[][][]} */ const rows = [];
+    /** and where along each line between rows one of them has a corner @type {number[][]} */ const ends = ys.map(() => []);
     for (let k = 0; k + 1 < ys.length; k++) {
       const a = ys[k], b = ys[k + 1];
-      if (b - a < 0.02) continue;
       const m = (a + b) / 2, meet = (/** @type {number[][]} */ E) => E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
         const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
         return [at(m), at(a), at(b)];
@@ -476,8 +480,14 @@ export function waterGeom(waters, hz, decks = []) {
           on = left;
         }
       }
+      if (on.length % 2) on.pop();
+      rows.push(on);
+      for (const e of on) { ends[k].push(e[1]); ends[k + 1].push(e[2]); }
+    }
+    for (let k = 0; k < rows.length; k++) {
+      const a = ys[k], b = ys[k + 1], on = rows[k];
       for (let j = 0; j + 1 < on.length; j += 2) {
-        const L = on[j], R = on[j + 1], gap = still ? 40 : step * 1.6, A = stops(L[1], R[1], gap), C = stops(L[2], R[2], gap);
+        const L = on[j], R = on[j + 1], gap = still ? 40 : step * 1.6, A = stops(L[1], R[1], gap, ends[k]), C = stops(L[2], R[2], gap, ends[k + 1]);
         // (corners at the same places along a line for the row below it and the row above: else the ground showed in thin lines between them)
         let i0 = 0, i1 = 0, p0 = put(A[0], a), p1 = put(C[0], b);
         while (i0 + 1 < A.length || i1 + 1 < C.length) {
