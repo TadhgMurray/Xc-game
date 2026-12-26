@@ -98,3 +98,23 @@ test('lockstep: a press on the screen waits for the tick, and the dip clears whe
   assert.equal(A.ctrl, held[0].want, 'the screen keeps its own controls');
   assert.deepEqual(out.changes.at(-1), { tick: 2, idx: A.idx, effort: -1, sw: 1, steer: 0 });
 });
+
+test('lockstep: a player who takes the pace while their runner is with someone\'s move drops it at the same tick in every race', () => {
+  let dropped = 0;
+  for (let seed = 1; seed < 40 && dropped < 3; seed++) {
+    const a = buildMpRace({ ...SETUP, seed }, HUM), b = buildMpRace({ ...SETUP, seed }, HUM), ah = holdCtrls(a), bh = holdCtrls(b);
+    for (const r of [a.humans[1], b.humans[1]]) Object.assign(r.ctrl, { auto: true, touched: true });
+    const out = { tick: 0, lastCtrl: new Map(), changes: [] }, B = b.humans[1], A = a.humans[1];
+    let at = 0;
+    while (out.tick < 4000 && (!at || out.tick < at + 600)) {
+      if (!at && B.cover) { at = out.tick; takeDial(b, B); assert.equal(B.cover, null, 'the screen drops it on the spot'); }
+      if (at && out.tick === at + LAG) P.applyInput(a, A, P.decodeInput(P.encodeInput(1, { ...B.ctrl, effortSet: true })));
+      out.tick++; out.changes = [];
+      hostLockStep(a, ah, 1, out);
+      lockStep(b, bh, 1, out.changes);
+      assert.equal(P.raceChecksum(b), P.raceChecksum(a), `seed ${seed}, tick ${out.tick}`);
+    }
+    if (at) dropped++;
+  }
+  assert.ok(dropped, 'it came up');
+});

@@ -54,6 +54,8 @@ export function fmtTime(sec, dec = 1) {
 /** @param {number} mps @param {'mi'|'km'} unit */
 export const fmtPace = (mps, unit = 'mi') => (!(mps >= 0.5) ?
     '—' : `${fmtTime((unit === 'mi' ? 1609.344 : 1000) / mps, 0)}/${unit}`);
+/** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
+export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
 /** @param {number} n */
 export const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'],
     v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };

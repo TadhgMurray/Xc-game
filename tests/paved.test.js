@@ -186,6 +186,12 @@ const PLACES = [
   ['Saxton Field, the parking lot', 'saxton', [[441.1, -333.7], [453.6, -324.3], [469.3, -308.6], [478.7, -299.2]]],
   ['Saxton Field, its way out', 'saxton', [[482.5, -315.5], [492.5, -323.0], [498.8, -330.5], [502.5, -337.4], [505.0, -343.1]], [false, true]],
   ['the Agrodome, the farm track', 'agrodome', [[151.3, -41.8], [148.9, -58.0], [146.6, -72.7], [139.5, -93.3], [127.8, -113.9], [113.0, -129.8], [98.3, -141.6], [89.5, -158.1], [85.4, -172.8], [81.3, -187.5], [78.3, -200.4], [83.0, -206.3], [95.4, -212.2], [110.1, -214.6], [121.9, -220.4], [126.6, -228.7], [125.4, -243.4], [120.7, -261.0], [116.0, -278.7], [110.7, -299.3], [110.1, -311.1], [116.0, -321.7], [127.8, -329.3], [145.4, -334.0], [168.9, -334.6], [186.6, -335.2], [204.3, -339.9], [221.9, -345.8], [245.5, -346.4], [263.1, -344.6], [280.8, -349.3], [295.5, -362.3], [310.2, -375.8], [324.9, -385.2], [339.6, -397.0], [357.3, -407.6], [377.9, -414.6], [398.5, -418.2], [422.0, -415.8], [439.7, -412.3], [460.3, -415.2], [477.9, -425.2], [492.6, -438.8], [504.4, -451.1], [519.1, -462.9], [539.7, -475.3], [563.2, -488.8], [592.7, -499.4], [622.1, -509.4], [651.5, -514.1], [680.9, -515.3], [710.4, -519.4], [733.9, -525.3], [757.4, -527.0], [769.2, -530.0], [782.2, -535.9], [788.0, -537.0], [795.0, -539.0]], [true, true]],
+  ['Amend Park, the parking lots', 'amend', [[416.2, -179.5], [601.3, -179.5]]],
+  ['Amend Park, the lot by the turf field', 'amend', [[210.4, -371.5], [210.4, -521.4]]],
+  ['Choctaw Trails, the gravel drive', 'choctaw', [[555.7, -696.6], [585.8, -806.8], [640.4, -1000.3], [679.1, -1141.5], [690.8, -1228.8]]],
+  ['Choctaw Trails, the field tracks', 'choctaw', [[584, -799], [703.2, -766.7], [807.6, -738.4], [798.9, -627.8], [759.1, -483.2]]],
+  ['Spokane Valley, the path around the loop', 'spokane', [[383.2, -267.2], [279.8, -319.1], [188.1, -382.5], [79.1, -409.7], [39.2, -359.8], [30.1, -286]]],
+  ['Spokane Valley, the gravel road by the railroad', 'spokane', [[-56.7, -300.9], [-52.9, -222.9], [139.2, -172.1], [391.8, -107.1]]],
   ['The Abbey, the parking lot', 'abbey', [[293, -376.3], [293, -422.9]]],
   ['The Abbey, the cart path', 'abbey', [[308.8, -373.2], [359.7, -333.9], [410.6, -315.1]]],
   ['Timpanogos, the cart path by the canal', 'timpanogos', [[885.1, -789.6], [818.9, -551.7], [598.4, -492.3], [740.9, -633]]],
@@ -206,7 +212,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].more || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -218,6 +224,29 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
   }
+});
+
+test("a venue's other ground comes with its land: a file each, none of it for the other venues' races", async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), at = new URL('../js/data/', import.meta.url), { hasLidar } = await import('../js/render/lidar.js');
+  const more = Object.keys(PAVED).filter((id) => PAVED[id].more);
+  assert.deepEqual(readdirSync(new URL('paved/', at)).sort(), more.map((id) => `${id}.js`).sort());
+  for (const id of more) {
+    assert.ok(hasLidar(id), `${id} has land to come with`);
+    assert.ok((await /** @type {any} */ (PAVED[id]).more()).GROUND.length, id);
+    assert.ok(readFileSync(new URL('paved.js', at), 'utf8').includes(`${id}.js`), id);
+  }
+  // a page of its own, where nothing has come yet: no ground, and not kept as none
+  const fresh = await import(/** @type {any} */ ('../js/data/paved.js?fresh'));
+  assert.ok(Object.values(fresh.PAVED).every((v) => !v.ground), 'nothing comes before it is asked for');
+  await fresh.moreGround('mis'); await fresh.moreGround('lane'); await fresh.moreGround('nowhere');
+  assert.deepEqual(fresh.PAVED.mis.ground, PAVED.mis.ground);
+  assert.deepEqual(Object.keys(fresh.PAVED).filter((id) => fresh.PAVED[id].ground), ['mis']);
+  const v = /** @type {any} */ ({ sc: { course: { id: 'soon' } } }), g = PAVED.mis.ground;
+  PAVED.soon = { more: async () => ({ GROUND: g ?? [] }) };
+  assert.equal(groundOf(v).length, 0); assert.equal(onGround(v, 314, -299), false);
+  PAVED.soon.ground = g;
+  assert.ok(groundOf(v).length && onGround(v, 314, -299), 'laid once it has come');
+  delete PAVED.soon;
 });
 
 test("ground drawn bare takes the photograph's color where the ground around it does", () => {

@@ -8,7 +8,7 @@ import { shortName } from '../sim/athlete.js';
 import { or } from './pageKit.js';
 import {
   decodeWireFrame, encodeSnapBin, encodeInput, applyInput, readFlags, finOf, PER,
-  LOCKSTEP_DT, raceChecksum, encodeLockstepFrame, packAsk, askOf,
+  LOCKSTEP_DT, raceChecksum, encodeLockstepFrame, packAsk, askOf, MAX_LOCK_CHANGES,
 } from '../net/protocol.js';
 import { holdCtrls, hostLockStep, lockStep, ownCtrls, packCtrl } from '../net/lockstep.js';
 import { Follow, NET_SPEEDS, SpeedPick, frameMs, ownWait } from '../net/pace.js';
@@ -61,24 +61,26 @@ import { raceChat } from './raceChat.js';
  * @typedef {import('../net/protocol.js').SnapData & { at: number }} Snap
  * @typedef {{ time: number, place: number }} Fin
  * @typedef {{ kind: 'lockstep', tick: number, known: number, cd: number, sp: number, at: Follow, begun: boolean, slow: number, was: number,
- *   changes: Map<number, LockChange[]>, ck: Map<number, number> }} LockMode known: how far everything the players did has been heard.
+ *   changes: Map<number, LockChange[]>, ck: Map<number, number>, gap: number }} LockMode gap: since when it lacks some of what was done and has asked for it (0: it doesn't). known: how far everything the players did has been heard.
  *   slow: how long this device has been behind for want of time to run it, s, and how far behind it was (was)
  * @typedef {{ kind: 'snap', buf: Snap[], lastQ: number, playT: number | null, lastSeq: number, applied: number | null }} SnapMode
  * @typedef {LockMode | SnapMode} SyncMode
- * @typedef {{ mode: SyncMode, fin: Map<number, Fin>, started: boolean,
+ * @typedef {{ mode: SyncMode, log: LockChange[], fin: Map<number, Fin>, started: boolean,
  *   inAcc: number, inQuiet: number, inRepeat: number, lastInput: string, effortSet: boolean,
  *   best: Best | null, back: boolean, dipSends: number, passK: Int32Array, told: import('../net/cutSync.js').Told, gone: boolean, t0: number, snapAt: number, ask: number, asks: number }} Guest
  * @typedef {{ tick: number, from: number, sp: number, ck: number, changes: LockChange[] }} Best the newest heard of the host's race
- * @typedef {{ tick: number, best: Best, away: Iterable<string> }} Taken a race gone on with: from which tick, and who isn't here
+ * @typedef {{ tick: number, best: Best, log: LockChange[], away: Iterable<string> }} Taken a race gone on with: from which tick, and who isn't here
  * @typedef {{ acc: number, simAcc: number, tick: number, q: number, fast: boolean, lastCtrl: Map<number, string>,
  *   changes: LockChange[], own: import('../net/lockstep.js').Own | null, pick: SpeedPick, eff: number, away: Set<string>, heard: Map<string, number>,
- *   sent: number[], base: number, owed: { lost: number, want: number }, snapUntil: number, seq: WeakMap<object, number>, nextSeq: number,
- *   still?: number }} Out base: from where on the changes are kept, until enough has been sent
+ *   log: LockChange[], logTo: number, tell: boolean, sent: number[], base: number, owed: { lost: number, want: number }, snapUntil: number, seq: WeakMap<object, number>, nextSeq: number,
+ *   still?: number }} Out base: from where on the changes are kept, until enough has been sent. log: all that was done in
+ *   the race, up to tick logTo; tell: someone who missed a part of it has asked for it
  */
 
 /** @param {{ pname?: string, ath: { first: string, last: string, mono?: boolean } }} r */
 export const nameOf = (r) => or(r.pname, shortName(r.ath));
 
+/** how long a guest waits for what it missed */ const FILL_MS = 4000;
 const INPUT_MS = 100, DELAY = 0.25;
 /** how many of its last messages the host says the changes of again: a guest that lost some still has them all */
 const AGAIN = 20;
@@ -261,7 +263,7 @@ function attachHost(N, took = null) {
   /** @type {Out} */
   const out = {
     own: me ? ownCtrls(me.idx) : null, pick: new SpeedPick(R), eff: 2, away: new Set(), heard: new Map(), sent: [], owed: { lost: 0, want: 0 },
-    acc: 0, simAcc: 0, tick: 0, q: 0, fast: false, lastCtrl: new Map(), changes: [], snapUntil: 0,
+    acc: 0, simAcc: 0, tick: 0, q: 0, fast: false, lastCtrl: new Map(), changes: [], log: [], logTo: 0, tell: false, snapUntil: 0,
     seq: new WeakMap(), nextSeq: 1, base: 0,
   };
   if (took) goOn(N, out, took);
@@ -270,6 +272,7 @@ function attachHost(N, took = null) {
   H.askSpeed = (v) => { if (me || !out.pick.open) out.pick.want(S.pid, v, { host: true, running: running(N, out), now: now() }); paceNow(N, out); };
   N.side.offs.push(S.on('input', /** @param {string} pid @param {import('../net/protocol.js').Input} inp */ (pid, inp) => {
     if (inp.rid !== rid || out.still != null) return;
+    if (inp.fill) out.tell = true;
     if (inp.resync) out.snapUntil = performance.now() + 2000;
     const r = byPid.get(pid); if (!r || r === me) return;
     applyInput(race, r, inp);
@@ -324,8 +327,8 @@ function attachHost(N, took = null) {
 
 /** The host has gone and the race goes on from here: the clock, the speed and everyone's controls as they were.
  * @param {Net} N @param {Out} out @param {Taken} took */
-function goOn(N, out, { tick, best }) {
-  out.tick = tick; out.base = best.from; out.changes = [...best.changes]; out.acc = 1e9;
+function goOn(N, out, { tick, best, log }) {
+  out.tick = out.logTo = tick; out.log = log.filter((c) => c.tick <= tick).sort((a, b) => a.tick - b.tick); out.base = best.from; out.changes = [...best.changes]; out.acc = 1e9;
   if (best.sp) { out.pick.speed = Math.min(best.sp, out.pick.top); out.eff = best.sp; }
   for (const h of N.held) {
     // (the others' controls were only ever run here, not set: they go on as they are until each is heard)
@@ -384,22 +387,33 @@ function askNow(N, out) {
   return a && run && r ? { v: a.v, idx: r.idx, yes: run.filter((p) => a.yes.has(p)).length, need: run.length } : null;
 }
 
+/** everything done in the race, or as much of it as goes in a message: for one who missed a part @param {Out} out */
+function allOf(out) {
+  const cut = out.log.length - MAX_LOCK_CHANGES;
+  out.tell = false;
+  return cut > 0 ? { changes: out.log.slice(cut), from: out.log[cut].tick } : { changes: out.log, from: 0 };
+}
+
 /** @param {Net} N @param {Out} out @param {number} cd @param {number} sp */
 function emitHostFrame(N, out, cd, sp) {
   const { race, S, rid } = N, ask = askNow(N, out);
   out.sent.push(out.tick); if (out.sent.length > AGAIN + 1) out.sent.shift();
   const from = out.sent.length > AGAIN ? out.sent[0] : out.base;
+  for (const c of out.changes) if (c.tick > out.logTo) out.log.push(c);
+  out.logTo = out.tick;
   if (out.changes.length && out.changes[0].tick <= from) out.changes = out.changes.filter((c) => c.tick > from);
-  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd, sp, ck: out.still ?? raceChecksum(race), changes: out.changes, from, ask }));
+  S.sendSnap(encodeLockstepFrame({ rid, tick: out.tick, cd, sp, ck: out.still ?? raceChecksum(race), ...(out.tell && out.q % 5 === 0 ? allOf(out) : { changes: out.changes, from }), ask }));
   N.line?.show(ask);
   if (out.still == null && performance.now() < out.snapUntil && (sp <= 2 || out.q % 2)) sendSnapshot(N, out, cd, sp);
   if (out.q % 10 === 0) { holdOwn(N, out); const pb = find(A(N), '#h-pause'); if (pb && pb.textContent !== 'Leave') pb.textContent = 'Leave'; }
 }
 
 // -- guest -------------------------------------------------------------------------------
-/** @param {Guest} G @returns {SnapMode} */
-function toSnapMode(G) {
+/** why this game last stopped running a race itself: for tools/online.cjs */ export const fell = { why: '' };
+/** @param {Guest} G @param {string} why @returns {SnapMode} */
+function toSnapMode(G, why) {
   if (G.mode.kind === 'snap') return G.mode;
+  fell.why = `${why}, at ${G.mode.tick / 10} s of ${G.mode.known / 10}`;
   const mode = /** @type {SnapMode} */ ({ kind: 'snap', buf: [], lastQ: -1, playT: null, lastSeq: 0, applied: null });
   G.mode = mode;
   return mode;
@@ -410,11 +424,12 @@ function attachGuest(N, back = false) {
   const { race, S, me, rid, H } = N, api = A(N);
   /** @type {Guest} */
   const G = {
-    mode: { kind: 'lockstep', tick: 0, known: -1, cd: 0, sp: 0, at: new Follow(), begun: false, slow: 0, was: 0, changes: new Map(), ck: new Map() },
+    mode: { kind: 'lockstep', tick: 0, known: -1, cd: 0, sp: 0, at: new Follow(), begun: false, slow: 0, was: 0, changes: new Map(), ck: new Map(), gap: 0 },
+    log: [],
     fin: new Map(), started: false, inAcc: 0, inQuiet: 0, inRepeat: 0, lastInput: '', effortSet: false, dipSends: 0,
     passK: new Int32Array(race.runners.length).fill(-1), told: nothingTold(), gone: false, t0: performance.now(), snapAt: 0, ask: 0, asks: 0, best: null, back,
   };
-  if (back) { toSnapMode(G); G.started = true; }
+  if (back) { toSnapMode(G, 'it was the host'); G.started = true; }
   limitSpeeds(api.root, speedRules(S, race.runners.length).top);
   if (me) H.askSpeed = (v) => { if (S.lobby.gv && !me.done && !me.out) { G.ask = packAsk(v, ++G.asks); G.inAcc = 1e9; } };
   if (!back) api.state.paused = true;
@@ -466,7 +481,7 @@ function takeOver(N, G, S) {
   api.root.classList.remove('mp-guest'); api.root.classList.add('mp-host');
   find(api, '.mp-lag')?.remove();
   delete N.H.onGo;
-  attachHost(N, { tick: m.tick, best, away: S.gone ?? [] });
+  attachHost(N, { tick: m.tick, best, log: G.log, away: S.gone ?? [] });
   N.H.frame?.(0);
   if (over(N.race)) N.H.ended?.();
 }
@@ -491,7 +506,13 @@ function setFin(G, f) {
 function onLockFrame(G, mode, lf) {
   G.snapAt = performance.now();
   // what was done between what's known and this can't be told: come late, or too many messages lost
-  if (lf.from == null ? !mode.begun && lf.tick > 30 : lf.from > Math.max(0, mode.known)) { toSnapMode(G); return; }
+  if (lf.from == null ? !mode.begun && lf.tick > 30 : lf.from > Math.max(0, mode.known)) {
+    // (one in the race has it told again, and goes on from where it was)
+    if (!mode.begun) toSnapMode(G, 'come late');
+    else if (!mode.gap) { mode.gap = G.snapAt; G.inAcc = 1e9; } else if (G.snapAt - mode.gap > FILL_MS) toSnapMode(G, 'messages lost');
+    return;
+  }
+  mode.gap = 0;
   if (!G.best || lf.tick >= G.best.tick) G.best = { tick: lf.tick, from: lf.from ?? 0, sp: lf.sp ?? mode.sp, ck: lf.ck, changes: lf.changes };
   if (lf.cd != null) mode.cd = lf.cd;
   if (lf.sp != null) mode.sp = lf.sp;
@@ -504,7 +525,7 @@ function onLockFrame(G, mode, lf) {
     if (ch.tick <= mode.tick) continue;
     let list = mode.changes.get(ch.tick);
     if (!list) mode.changes.set(ch.tick, (list = []));
-    if (!list.some((x) => x.idx === ch.idx)) list.push(ch);
+    if (!list.some((x) => x.idx === ch.idx)) { list.push(ch); G.log.push(ch); }
   }
 }
 
@@ -544,7 +565,7 @@ function onWire(N, G, m) {
     case 'snap':
       if (G.mode.kind === 'lockstep') {
         if (G.mode.begun) return;
-        onSnapFrame(N, G, toSnapMode(G), frame);
+        onSnapFrame(N, G, toSnapMode(G, 'told where everyone is before the start'), frame);
       } else {
         onSnapFrame(N, G, G.mode, frame);
       }
@@ -584,7 +605,7 @@ function stepLockTick(N, G, mode) {
   if (chs) mode.changes.delete(mode.tick);
   lockStep(/** @type {import('../net/lockstep.js').LockRace} */ (/** @type {unknown} */ (race)), N.held, N.rid, chs);
   const ck = mode.ck.get(mode.tick);
-  if (ck != null) { mode.ck.delete(mode.tick); if (ck !== raceChecksum(race)) { toSnapMode(G); return false; } }
+  if (ck != null) { mode.ck.delete(mode.tick); if (ck !== raceChecksum(race)) { toSnapMode(G, 'the race came out differently'); return false; } }
   return true;
 }
 
@@ -613,7 +634,7 @@ function behind(G, mode, dt) {
   if (!mode.slow) mode.was = late;
   mode.slow += dt;
   if (mode.slow < 3) return;
-  if (late > mode.was - 1) toSnapMode(G); else mode.slow = 0;
+  if (late > mode.was - 1) toSnapMode(G, `too slow, ${late.toFixed(1)} s behind`); else mode.slow = 0;
 }
 
 /** @param {Net} N @param {Guest} G @param {SnapMode} mode @param {number} dt */
@@ -735,10 +756,10 @@ function finishAll(race, G) {
 const inputMs = (sp) => (sp > 2 ? INPUT_MS / 2 : INPUT_MS);
 /** @param {Net} N @param {Guest} G @param {number} dt */
 function sendInput(N, G, dt) {
-  const { me } = N, resync = G.mode.kind === 'snap';
+  const { me } = N, resync = G.mode.kind === 'snap', fill = G.mode.kind === 'lockstep' && G.mode.gap > 0;
   G.inAcc += dt * 1000; G.inQuiet += dt * 1000;
   if (!me) {
-    if (resync && G.inQuiet >= 500) { G.inQuiet = 0; N.S.sendInput(encodeInput(N.rid, { resync: true })); }
+    if ((resync || fill) && G.inQuiet >= 500) { G.inQuiet = 0; N.S.sendInput(encodeInput(N.rid, { resync, fill })); }
     return;
   }
   if (G.inAcc < inputMs(A(N).state.speed)) return;
@@ -746,10 +767,10 @@ function sendInput(N, G, dt) {
   const c = me.ctrl, applied = G.mode.kind === 'snap' ? G.mode.applied : null;
   if (c.dialSet || (applied != null && c.effort !== applied)) G.effortSet = true;
   if (c.dip && ++G.dipSends > 5) { c.dip = false; G.dipSends = 0; }
-  const m = encodeInput(N.rid, { ...c, effortSet: G.effortSet, resync, ask: G.ask }), key = JSON.stringify(m);
+  const m = encodeInput(N.rid, { ...c, effortSet: G.effortSet, resync, fill, ask: G.ask }), key = JSON.stringify(m);
   if (key !== G.lastInput) { G.lastInput = key; G.inRepeat = 1; }
   else if (G.inRepeat > 0) G.inRepeat--;
-  else if (G.inQuiet < (resync ? 1000 : 5000)) return; // (the host sends where everyone is for two seconds after each)
+  else if (G.inQuiet < (resync || fill ? 1000 : 5000)) return; // (the host sends where everyone is for two seconds after each)
   G.inQuiet = 0;
   N.S.sendInput(m);
 }

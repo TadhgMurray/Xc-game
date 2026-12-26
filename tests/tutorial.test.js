@@ -60,3 +60,15 @@ test('training tour: new programs get it, old ones do not; the manager tour is s
   assert.ok(STEP_COUNT.career >= 5 && STEP_COUNT.career <= 8, `career tour: ${STEP_COUNT.career} steps`);
   assert.ok(STEP_COUNT.manager < STEP_COUNT.career, `manager tour: ${STEP_COUNT.manager} steps`);
 });
+
+test('training tour: the focus the coach picked, pressed, leaves the plan the coach\'s; another makes it yours', async () => {
+  const { onClick } = await import('../js/ui/training.js');
+  const c = newCareer(), mine = c.plan.focus, before = JSON.stringify(c.plan);
+  const ctx = { owner: c, career: c, plan: c.plan, get auto() { return !!c.plan.auto; }, setAuto: (v) => { c.plan.auto = v; } };
+  let saved = 0;
+  const press = (k) => onClick(/** @type {any} */ ({}), /** @type {any} */ (ctx), /** @type {any} */ ({ dataset: { trPreset: k } }), () => {}, { save: () => { saved++; } });
+  assert.ok(ctx.auto, 'a new career is on the coach\'s plan');
+  assert.ok(press(mine)); assert.equal(JSON.stringify(c.plan), before); assert.ok(ctx.auto);
+  assert.ok(press(mine === 'hills' ? 'speed' : 'hills')); assert.ok(!ctx.auto);
+  assert.ok(press(mine)); assert.ok(!ctx.auto, 'and yours it stays'); assert.equal(saved, 3);
+});

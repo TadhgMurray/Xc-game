@@ -5,7 +5,7 @@
 // out once or twice. They have minds of their own: trust in you, how well they stick to a
 // plan, how easily they get hurt, how ambitious they are.
 
-import { RNG, clamp, store, ordinal, fmtTime } from '../util.js';
+import { RNG, clamp, store, ordinal, fmtTime, stop } from '../util.js';
 import { ovr, fullName, shortName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { hsRegion } from './regions.js';
@@ -726,8 +726,8 @@ export function decidePro(g, id, advice = 'pro') {
         return [{ t: `${nm} hangs up the spikes after college.` }];
       }
       K.turnPro(e.c); e.c.fragile = e.fragile;
-      const t = pro.fixed ? `${nm} signs a professional contract with ${e.c.team.name}.`
-        : `${nm} keeps running, unsponsored, for ${e.c.team.name}.`;
+      const t = pro.fixed ? `${nm} signs a professional contract with ${stop(e.c.team.name)}`
+        : `${nm} keeps running, unsponsored, for ${stop(e.c.team.name)}`;
       return [{ t, k: 'good' }, { t: `Reputation +${repBy(g, pro.fixed ? 6 : 1.5).toFixed(1)}.`, k: 'good' }];
     },
   });

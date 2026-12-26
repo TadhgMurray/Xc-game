@@ -174,6 +174,9 @@ export const CLIMATE = {
   cottonwood: { rain: 0.2 },
   blueriver: { rain: 0.3 },
   abbey: { rain: 0.18 },
+  choctaw: { rain: 0.18 },
+  spokane: { rain: 0.25, snow: 0.05 },
+  amend: { rain: 0.1, snow: 0.12 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -327,6 +330,9 @@ export const SEASON = {
   cottonwood: [10.6, 11.4],
   blueriver: [12.8, 10.8],
   abbey: [6, 11.65],
+  choctaw: [9.8, 11.2],
+  spokane: [11.6, 11.2],
+  amend: [12.9, 11.3],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
