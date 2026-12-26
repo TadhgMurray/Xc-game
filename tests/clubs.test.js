@@ -86,3 +86,26 @@ test('real runners race the clubs unattached: they place, and no club scores the
   }
   assert.ok(n > 5, `${n}`);
 });
+
+test('the Europeans are for Europe, with you a guest; the English National is for England\'s clubs and yours', async () => {
+  const { seasonSchedule } = await import('../js/game/schedule.js'), { EUROPE, ENGLISH_CLUBS, PRO_CLUBS: US, NATIONS, COLLEGES, SMALL_COLLEGES } = await import('../js/data/names.js');
+  const { STARS } = await import('../js/data/stars.js');
+  const codes = [...ENGLISH_CLUBS, ...US, ...COLLEGES, ...SMALL_COLLEGES].map((t) => t[1]).filter((k, i, l) => ENGLISH_CLUBS.some((t) => t[1] === k) && l.indexOf(k) !== i);
+  assert.deepEqual(codes, []); assert.ok(ENGLISH_CLUBS.every((t) => !NATIONS[t[1]]));
+  for (const [season, key] of [[8, 'euro'], [9, 'parliament']]) {
+    for (const old of [false, true]) {
+      const c = pro(3); c.season = season; c.part = 'xc'; c.sched = seasonSchedule('pro', c.region, season); c.wi = c.sched.findIndex((e) => e.meet?.key === key);
+      if (old) { const m = c.sched[c.wi].meet; delete m.from; delete m.guest; delete m.clubs; m.lvl = -1; } // (a season under way from before)
+      const x = old ? K.migrateCareer(JSON.parse(JSON.stringify(c))) : c, meet = x.sched[x.wi].meet, race = K.buildMeet(x, meet), ids = Object.keys(race.teams);
+      const me = race.runners.find((r) => r.ath.id === 'me');
+      if (key === 'euro') {
+        assert.deepEqual(ids.filter((t) => t !== 'open').sort(), EUROPE.map((k) => 'n' + k).sort()); assert.equal(me.teamId, 'open');
+      } else {
+        assert.equal(ids.filter((t) => t[0] === 'n').length, 0); assert.ok(ids.filter((t) => t[0] === 'e').length >= 8); assert.equal(me.teamId, x.team.id);
+        for (const r of race.runners.filter((q) => q.teamId[0] === 'e')) assert.ok(!STARS.some((s) => s[0] === r.ath.first && s[1] === r.ath.last), 'no real runner on a club');
+      }
+      race.simulateToEnd(0.6); assert.doesNotThrow(() => K.recordMeet(x, race, meet)); assert.ok(x.history.at(-1).place > 0);
+      if (key === 'euro') assert.equal(x.history.at(-1).teamPlace, null);
+    }
+  }
+});

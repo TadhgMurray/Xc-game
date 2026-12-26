@@ -119,6 +119,10 @@ export const CLIMATE = {
   devens: { rain: 0.32, snow: 0.02 },
   stjames: { rain: 0.32, snow: 0 },
   bethpage: { rain: 0.33, snow: 0 },
+  pocatello: { rain: 0.24, snow: 0.05 },
+  mciver: { rain: 0.66 },
+  eagle: { rain: 0.33, snow: 0.05 },
+  stanfordgc: { rain: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -218,6 +222,10 @@ export const SEASON = {
   devens: [13.2, 11.5],
   stjames: [13.9, 10.9],
   bethpage: [12.1, 11.4],
+  pocatello: [12.7, 10.9],
+  mciver: [7.4, 11.5],
+  eagle: [12.2, 11.5],
+  stanfordgc: [5.4, 10.0],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)

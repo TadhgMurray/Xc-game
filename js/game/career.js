@@ -6,7 +6,7 @@ import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS } from '../data/names.js';
 import { clubFor, realClubs } from './clubs.js';
 import { BASE_LEVEL, teamFromTuple } from './fields.js';
-import { seasonSchedule, collegeCareerSchedule, DRIFT } from './schedule.js';
+import { seasonSchedule, collegeCareerSchedule, fixFields, DRIFT } from './schedule.js';
 import {
   trainWeek, freshness, offseasonGrowth, MILES, ensureTrainingState, FOCUS, formLabel, ensureBody,
 } from './training.js';
@@ -117,6 +117,8 @@ export * from './careerMeet.js';
  * @property {string} [host]
  * @property {boolean} [champDist]
  * @property {boolean} [clubs]
+ * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
+ * @property {boolean} [guest] a race you run as a guest, on no team
  * @property {boolean} [track]
  * @property {boolean} [indoor]
  * @property {boolean} [double]
@@ -400,7 +402,7 @@ export function migrateCareer(raw) {
     migrateBodies(c, s);
     if (c.tier === 'pro') realClubs(c, c.pro?.lvl ?? proOffer(c).step); // saves from before the clubs were real ones
     R.ensureRecruit(c);
-    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } // (before the track's state, which reads it)
+    if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } else if (c.tier === 'pro') fixFields(c.sched); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
     // ids of the fictional schools of earlier versions become real programs
