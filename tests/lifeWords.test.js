@@ -12,3 +12,7 @@ test('a meet\'s short name is the right meet, and reads in a sentence', async ()
     'American Outdoor Championships': 'the conference', 'State championship': 'State', 'Tyson Invitational': 'Tyson' };
   for (const [name, short] of Object.entries(is)) assert.equal(shortMeet(name), short, name);
 });
+
+test('the week after a race doesn\'t say Training twice', () => {
+  assert.match(read('ui/career.js'), /if \(!\/\^Training\/\.test\(l\.t\)\) l\.t = `Training: /);
+});
