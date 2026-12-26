@@ -17,6 +17,7 @@ const { onOval, ovalAround } = await import('../js/sim/plan.js');
 const PLACES = [
   ['Oakville, the road and the lot', 'oakville', [[323.4, -830], [323.9, -809], [324.4, -787], [326, -752], [327.5, -737], [332, -729], [341, -726], [353, -725]]],
   ['Oakville, the road and the lot', 'oakville', [[355, -715], [380, -715]]],
+  ['Cedarville, the parking lot', 'cedarville', [[338, -778], [350, -780], [380, -785], [440, -772], [480, -762]]],
   ['Casper, the streets', 'casper', [[934.2, -536], [924.5, -555.6], [915.3, -602], [903.4, -654.6], [889.7, -711.4], [886.2, -726]]],
   ['Casper, the streets', 'casper', [[859.5, -737.3], [783.5, -699], [771.3, -692.6]]],
   ['Fort Devens, Grant Road', 'devens', [[21, -455], [16.8, -465], [12.8, -478], [10.4, -490], [9.3, -503]]],

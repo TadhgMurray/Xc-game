@@ -61,6 +61,13 @@ def glo30():
             except Exception as e: continue
             acc = np.where(np.isnan(acc), z, acc)
     return acc
+def dogami(service, cx, cy, res, out):
+    """a piece of the State of Oregon's lidar mosaics, written to a file"""
+    import urllib.request
+    w, h = int((cx[1] - cx[0]) / k / res), int((cy[1] - cy[0]) / k / res)
+    url = (f'https://gis.dogami.oregon.gov/arcgis/rest/services/lidar/{service}/ImageServer/exportImage?'
+           f'bbox={cx[0]},{cy[0]},{cx[1]},{cy[1]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
+    open(out, 'wb').write(urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'harrier-course-tool/1.0'}), timeout=300).read())
 def national(kind):
     """a national ground model's piece over the box, fetched to a file (WCS), then warped like any other"""
     import urllib.request, tempfile
@@ -83,6 +90,10 @@ def national(kind):
         b = (cx[0], cy[0], cx[1], cy[1]); w, h = int((E1 - E0 + 120) / GS), int((N1 - N0 + 120) / GS)
         url = ('https://services.nconemap.gov/secure/rest/services/Elevation/DEM03/ImageServer/exportImage?'
                f'bbox={b[0]},{b[1]},{b[2]},{b[3]}&bboxSR=3857&imageSR=3857&size={w},{h}&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image')
+    elif kind == 'us-or':  # Oregon: the state's lidar ground model (DOGAMI, 3 ft cells, in international feet), where 3DEP's clouds have holes (Portland)
+        dogami('DIGITAL_TERRAIN_MODEL_MOSAIC', cx, cy, GS, f := tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name)
+        z = warp(f, GS); z[(z < -300) | (z > 40000)] = np.nan
+        return z * 0.3048
     elif kind == 'it-pie':  # Piedmont: RIPRESA AEREA ICE 2009-2011 DTM 5 m from airborne lidar (CC BY 4.0, geoportale.piemonte.it)
         x, y = transform('EPSG:3857', 'EPSG:32632', [cx[0], cx[1], cx[1], cx[0]], [cy[0], cy[0], cy[1], cy[1]])
         b = (int(min(x)) // 5 * 5, int(min(y)) // 5 * 5, int(max(x)) // 5 * 5 + 5, int(max(y)) // 5 * 5 + 5)
@@ -208,6 +219,10 @@ for q in keys:
                  rs=Resampling.nearest, nodata=255)
         CHM = np.where(np.isnan(c), CHM, np.maximum(CHM, np.nan_to_num(c)))
     except Exception as e: print('canopy', q, e)
+if o.dtm == 'us-or':  # Oregon's own canopy heights, from the same lidar: each crown as it was measured
+    import tempfile
+    dogami('CANOPY_HEIGHT_MODEL_MOSAIC', [mx0 + E0 * k - 60, mx0 + E1 * k + 60], [my0 + N0 * k - 60, my0 + N1 * k + 60], 1.0, f := tempfile.NamedTemporaryFile(suffix='.tif', delete=False).name)
+    CHM = np.nan_to_num(warp(f, CS)).astype(np.float32) * 0.3048; CHM[(CHM < 0) | (CHM > 90)] = 0
 print('canopy', cw, ch_, 'cells over 3 m: %.1f%%' % (100 * (CHM > 3).mean()), flush=True)
 
 # ---------------------------------------------------------------- the buildings (OSM), 1 m
