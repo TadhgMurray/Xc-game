@@ -40,9 +40,12 @@ export function fingerprint(race, dt) {
   const { track } = race;
   for (const a of [track.mudness, track.E, race.passT, track.lines?.c ?? []]) for (const x of a) h = mix(h, x);
   for (const r of race.runners) for (const x of [...r.splits, ...r.kmPlace, r.place, r.falls]) h = mix(h, x);
-  for (const e of race.events) { h = mix(h, e.t); for (const ch of e.text) h = mix(h, ch.charCodeAt(0)); }
+  for (const e of race.events) h = mix(h, e.t); // (when something was said, not its words: wordsOf)
   return h >>> 0;
 }
+
+/** a number for the words of a race run, on from h @param {any} race @param {number} h */
+export const wordsOf = (race, h) => { for (const e of race.events) for (const ch of e.text) h = mix(h, ch.charCodeAt(0)); return h >>> 0; };
 
 /** the kinds of race, by name: each made afresh from a seed @param {string} [root] another copy of the game */
 export async function kinds(root) {
@@ -72,9 +75,11 @@ export async function kinds(root) {
   return all;
 }
 
-// node tests/raceKinds.mjs [seed] [dt] [root]: every kind's number, as JSON
+// node tests/raceKinds.mjs [seed] [dt] [root]: every kind's number, and one for all their words, as JSON
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , seed = '3', dt = '0.1', root = ''] = process.argv, all = await kinds(root), out = /** @type {Record<string, number>} */ ({});
-  for (const [k, mk] of Object.entries(all)) out[k] = fingerprint(mk(+seed), +dt);
+  let words = 2166136261;
+  for (const [k, mk] of Object.entries(all)) { const race = mk(+seed); out[k] = fingerprint(race, +dt); words = wordsOf(race, words); }
+  out.words = words;
   console.log(JSON.stringify(out));
 }

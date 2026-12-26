@@ -7,6 +7,8 @@ import { cutReport, keepCuts, yours } from '../game/cutBook.js';
 import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
+import { numberIn } from '../net/here.js';
+import { noTag } from './playerNo.js';
 import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
@@ -22,6 +24,7 @@ import { bandPage, tableHtml, footBar } from './pageKit.js';
 import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { onStretch } from '../sim/commentary.js';
 import { copyLine } from './copyLine.js';
 import { chuteHtml, chuteClicks } from './chute.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
@@ -70,8 +73,6 @@ function winHow(margin, hasSecond) {
   if (margin < 1) return 'in a sprint';
   return margin < 15 ? `by ${margin.toFixed(1)} s` : `by ${Math.round(margin)} s`;
 }
-/** a stretch of the course after "on": the Bridge, the back straight @param {string} s */
-const onThe = (s) => s.replace(/^The /, 'the ').replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`);
 /** @param {Race} race @param {Runner} W @param {Runner | undefined} second */
 function winLine(race, W, second) {
   const how = winHow(second ? (second.time ?? 0) - (W.time ?? 0) : 0, !!second);
@@ -79,7 +80,7 @@ function winLine(race, W, second) {
   const lastLead = [...leads].reverse().find((e) => e.who === W.ath.id);
   const wn = W.ath.sex === 'F' ? 'She' : 'He', kp = W.kmPlace, lastKp = kp[kp.length - 1];
   let s = `${fullName(W.ath)}${W.team ? ` (${W.team.name})` : ''} won in ${fmtTime(W.time)} ${how}.`;
-  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` on ${onThe(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
+  if (lastLead) s += ` ${wn} took the lead for good${lastLead.where ? ` ${onStretch(lastLead.where)}` : ''} at ${fmtTime(lastLead.t, 0)}.`;
   else if (!leads.some((e) => e.who !== W.ath.id) && kp.every((/** @type {number} */ p) => p === 1)) s += ` ${wn} led all the way.`;
   else if (kp.length && lastKp > 1) s += ` ${wn} was ${ordinal(lastKp)} at the ${race.course.track ? 'last lap' : 'last marker'}.`;
   return s;
@@ -179,7 +180,7 @@ function paceFn(race, pu) {
   return (/** @type {number} */ t) => (race.course.track ? `${((lap * t) / D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
 }
 /** @param {Race} race @param {ResultsOpts} o */
-function sheetOf(race, o) {
+export function sheetOf(race, o) {
   const res = race.results(), W = res[0].r, myTeam = o.myTeam ?? null;
   const P = yours(race) ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
@@ -214,12 +215,12 @@ function againNote(res, p, again) {
   return `<p class="again-note">${gap}Same field and weather if you run it again${again.ghost ? ', with your last run alongside' : ''}.</p>`;
 }
 /**
- * Two or more of you in one race on one screen: each of you, best placed first (only the first
- * player's place and time were shown).
+ * Two or more people in one race: each of them, best placed first. The place and time over them are the best one's on a shared
+ * screen, and online your own.
  * @param {Sheet} S @param {Runner[]} H
  */
-function playersHero({ paceOf, label, again }, H) {
-  const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
+function playersHero({ race, P, paceOf, label, again }, H) {
+  const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = race.online && P ? P : by[0];
   /** @type {import('./facts.js').Fact[]} */
   const facts = by.map((r) => [shortName(r.ath), howIn(r)]);
   if (b.time != null) facts.push(['Average', paceOf(b.time)]);
@@ -233,7 +234,7 @@ function howIn(r) {
   return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
 /** @param {Sheet} S */
-function hero(S) {
+export function hero(S) {
   const H = S.race.humans;
   if (S.P && H.length > 1) return playersHero(S, H);
   if (S.P) return playerHero(S);
@@ -321,7 +322,7 @@ function resultRow(S, rivals, { place, r }, more = '') {
   const rating = S.rr ? `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>` : '';
   const gap = place === 1 || r.out ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
   const riv = rivals.has(r.ath.id) ? ' <span class="tag red">Rival</span>' : '';
-  return `<tr class="${rowCls(S, r)}${more}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
+  return `<tr class="${rowCls(S, r)}${more}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${noTag(numberIn(r.pid))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
 }
 /** @param {Sheet} S */
 function fullTable(S) {
@@ -367,9 +368,9 @@ function moreRows(S, first) {
  * line for each of a coach's runners. Empty when the race kept no tally.
  * @param {Sheet} S
  */
-function whereHtml({ race, P, myTeam }) {
+export function whereHtml({ race, P, myTeam }) {
   if (race.relay) return ''; // (one Runner runs every leg: its tally would mix four runners' races)
-  if (P?.isPlayer && race.humans.length === 1) {
+  if (P?.isPlayer && (race.humans.length === 1 || race.online)) {
     const L = breakdown(race, P);
     return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>` : '';
   }
@@ -443,14 +444,14 @@ export function showResults(app, race, o = {}) {
 /**
  * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
  * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
- * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => boolean} whether there is more to lay out
  */
 export function rehearseResults(race, o) {
   /** @type {HTMLElement | null} */ let box = null;
   /** @type {(() => string)[]} */ let q = [];
   const off = () => { q = []; box?.remove(); box = null; };
   return (over = false) => {
-    if (over || race.relay) { off(); return; }
+    if (over || race.relay) { off(); return false; }
     try {
       if (!box) {
         const S = sheetOf(race, { ...o, again: undefined });
@@ -459,13 +460,14 @@ export function rehearseResults(race, o) {
           () => hero(S), () => whereHtml(S), () => moreRows(S, []), () => peopleTeams(S) + teamTable(S), table];
         box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
         box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
-        document.body.append(box); return;
+        document.body.append(box); return true;
       }
       const f = q.shift();
-      if (!f) { off(); return; }
-      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      if (!f) { off(); return false; }
+      box.innerHTML = `<div class="page"><div class="page-in"><div class="res-2"><div>${f().replace(/ id="[^"]*"/g, '')}</div></div></div></div>`;
       void box.offsetWidth;
-    } catch (e) { off(); console.warn('results', e); }
+      return true;
+    } catch (e) { off(); console.warn('results', e); return false; }
   };
 }
 

@@ -129,6 +129,7 @@ await import('./indoorEvents.test.js');
 await import('./courses.test.js');
 await import('./laps.test.js');
 await import('./routes.test.js');
+await import('./stretch.test.js');
 await import('./routeFiles.test.js');
 await import('./weather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
@@ -235,6 +236,8 @@ await import('./again.test.js');
 await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./chute.test.js');
+await import('./careerRisk.test.js');
+await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
@@ -285,6 +288,8 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// the injury risk on a coach's page, against how many are hurt
+await import('./coachRisk.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)

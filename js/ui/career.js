@@ -3,7 +3,7 @@
 // careerTrack.js.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
@@ -410,7 +410,7 @@ const ACTS = new Map(Object.entries({
   tactic: tacticModal,
   'say-last': (app, c) => ask(app, '<h3>Make this your last season?</h3><p>You race it to the end, and then your career is over. You can change your mind until then.</p>', ['My last season', 'Not yet'], () => {
     if (PR.sayLast(c)) K.note(c, 'You said this season would be your last.', '');
-    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${c.team.name}.` }] });
+    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${stop(c.team.name)}` }] });
   }),
   unsay: (app, c) => { if (PR.unsay(c)) K.note(c, 'You changed your mind, and you keep running.', 'good'); K.saveCareer(c); hub(app, c); },
   retire: (app, c) => (c.tier === 'pro' ? askRetire(app, c, () => summary(app, c)) : askAbandon(app, c)),
@@ -532,10 +532,13 @@ function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
   const n = a.injury, L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
-  const p = Math.min(1, Math.max(0.08 + 0.12 * Math.max(0, L - 3), 0.06) * (1.3 + 0.8 * n));
+  // (tried on a copy: the week's own chance, on the plan as it stands)
+  const t = /** @type {Career} */ (JSON.parse(JSON.stringify(c)));
+  K.endInjury(t, { early: n });
+  const p = K.weekRisk(t)?.p ?? 0;
   const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} hasn't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance a week it goes again`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} hasn't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `The chance it goes again in the first week is ${Math.round(p * 100)}%`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
     ['Come back now', 'Keep rehabbing'],
     () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before ${injuryName(inj.type)} has healed.`, k: 'bad' }] }); },
     () => hub(app, c));
@@ -543,8 +546,8 @@ function backEarly(app, c) {
 
 // ---------------------------------------------------------------- season transitions
 /** @param {HistoryEntry[]} rows */
-const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Course', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
+const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Course', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
+  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<small class="muted opt-in">${esc(courseName(h.course))}</small></td><td class="opt">${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
 
 /** @param {Career} c @param {{ trk: boolean, toTrack: boolean, indoor: boolean }} o */
 function seasonTitle(c, { trk, toTrack, indoor }) {

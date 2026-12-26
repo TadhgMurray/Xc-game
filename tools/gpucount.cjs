@@ -242,7 +242,7 @@ function patch(seed) {
     await pg.evaluate(async (seed) => {
       const S = globalThis.__film.screen, f = S.filmStep.bind(S), nap = () => new Promise((r) => setTimeout(r, 0));
       let k = 0; S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
-      S.hud(0); for (let i = 0; i < 6000 && !S.state.warm; i++) { S.draw(0); await nap(); }
+      S.hud(0); for (let i = 0; i < 6000 && !S.state.warm; i++) { S.draw(0); S.hud(1 / 60); await nap(); }
       if (!S.state.warm) throw new Error('never warm');
       k = 0; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
     }, seed);

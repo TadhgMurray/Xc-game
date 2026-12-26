@@ -19,6 +19,22 @@ export function setHtml(e, html) {
   tpl.innerHTML = '';
 }
 
+/** where one row of a board ends and the next begins */
+const ROW = /(?=<div class="brow)/;
+/** setHtml for a board whose rows were `was`: only those that say something else are read and gone through
+ * @param {Element} e @param {string} html @param {string} [was] */
+export function setRows(e, html, was) {
+  const A = html.split(ROW), B = was ? was.split(ROW) : [], C = e.children;
+  if (A.length !== B.length || C.length !== A.length) { setHtml(e, html); return; }
+  const at = []; let some = '';
+  for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) { at.push(i); some += A[i]; }
+  tpl ??= document.createElement('template');
+  tpl.innerHTML = some;
+  const T = tpl.content.children;
+  for (let j = 0; j < at.length; j++) { attrs(C[at[j]], T[j]); same(C[at[j]], T[j]); }
+  tpl.innerHTML = '';
+}
+
 /** e's children made as those of `to` @param {Element} e @param {ParentNode} to */
 function same(e, to) {
   let a = e.firstChild, b = to.firstChild;

@@ -88,11 +88,12 @@ test('guillotine online: a guest, one who was away and came back, and one who ca
     assert.deepEqual(g.race.cuts.map((c) => [c.last?.idx, c.over]), host.race.cuts.map((c) => [c.last?.idx, c.over]), `${g.pid}: the last to go on at each`);
     assert.ok(g.race.outs.every((r) => r.done && r.time === null) && g.race.finishers.every((r) => !r.out));
   }
-  // (it had worked every one of them out for itself, to the last bit)
+  // (the one there throughout, and the one away for a while, had worked every one of them out for itself, to the last bit)
   const exact = new Map(host.race.outs.map((r) => [r.idx, r.out.t]));
   assert.equal(before[0].outs.length, 79);
   for (const [idx, , at] of before[0].outs) assert.equal(at, exact.get(idx), 'the one there throughout ran the same race');
-  assert.ok(before[1].outs.some(([idx, , at]) => at !== exact.get(idx)) && before[2].outs.some(([idx, , at]) => at !== exact.get(idx)), 'and the other two were told');
+  for (const [idx, , at] of before[1].outs) assert.equal(at, exact.get(idx), 'and the one who came back');
+  assert.ok(before[2].outs.some(([idx, , at]) => at !== exact.get(idx)), 'the late one was told');
 });
 
 test('guillotine online: watching one adds nothing to your list; running one does', (t) => {

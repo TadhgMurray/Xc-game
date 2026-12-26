@@ -1,0 +1,9 @@
+{"id":"almodovar","lap":8834,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"The Short Cut":{"terrain":"grass","width":7,"from":927,"to":1591,"length":76,"map":[[18.29,72.39],[16.86,75.19],[16.06,78.45],[16.36,80.89],[17.05,82.03],[18.33,82.93],[20.28,83.44],[23.42,83.58]],"elev":[[0,178.0],[20,178.0],[40,178.4],[60,179.4],[76,179.8]]}},
+"races":{
+"8739":{"who":"senior men and women","official":8739.0,"run":[["lap",95,8834]],"length":8739,"source":"course plans and timetable, 2026 Spanish championships (rfea.es)","note":"five laps of circuit B; the plan says 9 km, its laps at their measured length add up to 8,739 m"},
+"6979":{"who":"under-23 men and women","official":6979.0,"run":[["lap",95,5328],["lap",7092,8834]],"length":6975,"source":"course plans and timetable, 2026 Spanish championships (rfea.es)","note":"four laps of circuit B, planned as 7.2 km"},
+"5219":{"who":"under-20 men and women","official":5219.0,"run":[["lap",95,3563],["lap",7092,8834]],"length":5211,"source":"course plans and timetable, 2026 Spanish championships (rfea.es)","note":"three laps of circuit B, planned as 5.4 km"},
+"4628":{"who":"under-18 boys and girls","official":4628.0,"run":[["lap",95,927],["The Short Cut"],["lap",1591,3563],["lap",7092,8834]],"length":4623,"source":"official results, 2026 Spanish championships (rfea.es)","note":"one lap of the shorter circuit A, then two of B"},
+"3459":{"who":"under-16 boys and girls","official":3459.0,"run":[["lap",95,1800],["lap",7092,8834]],"length":3447,"source":"official results, 2026 Spanish championships (rfea.es)","note":"two laps of circuit B"}}}

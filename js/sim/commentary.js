@@ -14,6 +14,25 @@ import { introLine, steepleCommentary, realAt } from './trackEvents.js';
 const midName = (n) => n.replace(/^The /, 'the ');
 // names that read after "leads them": "Down the Heath"
 const VERB_NAME = /^(into|down|up|across|over|through|along|around|onto|under|off|past|round) /i;
+// names that say where they are, or which way they go: "Behind the Houses", "Back to the Start"
+const PLACE = /^(along|around|past|across|behind|over|under|below|through|beside|above|between|inside the|outside the|by|round|on) /i;
+const WAY = /^(back (to|down|up|across|into|through|along|around|over|past|beside|by|under|behind|toward|from)|over to|up|down|out|to|into|onto|off|from|toward|in and|straight (off|up|to|down))\b/i;
+const END = /^(?:the )?(start|gun|finish)(?: (?:in|on) .+)?$/i;
+const SMALL = /\b(Up|Down|Along|Across|Through|Around|Over|Past|Beside|By|Under|Behind|To|From|Into|Off|Out|Of|On|In|Toward|And|The)\b/g;
+/** whether a stretch's name already says where @param {string} n */
+export const saysWhere = (n) => END.test(n) || WAY.test(n) || PLACE.test(n);
+/**
+ * Where a stretch is, in a sentence: "on the West Loop", "at the start", "along the Trees", "on the way back to the Start".
+ * @param {string} name
+ */
+export function onStretch(name) {
+  const n = name.replace(/, (start|(last|second) (lap|time)|lap \d+)$| \(.+\)$/i, '');
+  const end = END.exec(n)?.[1].toLowerCase();
+  if (end) return `at the ${end === 'finish' ? end : 'start'}`;
+  if (WAY.test(n)) return `on the way ${lower1(n).replace(SMALL, (x) => x.toLowerCase())}`;
+  if (PLACE.test(n)) return lower1(n).replace(SMALL, (x) => x.toLowerCase());
+  return `on ${midName(n).replace(/^(Back|Home) straight$/, (x) => `the ${x.toLowerCase()}`)}`;
+}
 /** @param {string} s */
 const lower1 = (s) => s[0].toLowerCase() + s.slice(1);
 
@@ -93,7 +112,7 @@ function sectionLine(race, sec, L) {
       `${who} takes them ${lower1(name)}. ${said[0].toUpperCase() + said.slice(1)}.`][v];
   }
   // names that already say where
-  if (/^(into|down|up|across|over|through|along|around|to|onto|back|under|off|past|round)\b/i.test(name)) {
+  if (/^back\b/i.test(name) || saysWhere(name)) {
     return [`${name}, ${said}. ${who} in front.`, `${name} now, ${said}.`, `${name}, ${said}, and ${who} leads.`,
       `${name} next, ${said}, with ${who} in front.`][v];
   }
@@ -121,13 +140,13 @@ function leadCall(race, L) {
   }
   const margin = race.order[1] ? (L.s - race.order[1].s) / Math.max(1, L.v) : 9;
   if (id === T.saidLead || race.t - T.leadT <= 8 || margin <= 1 || race.t - T.saidT <= 30) return;
-  const where = race.track.sectionAt(L.s).name, on = midName(where), who = shortName(L.ath);
+  const where = race.track.sectionAt(L.s).name, on = onStretch(where), who = shortName(L.ath);
   const odd = ++T.leadN % 2 === 1;
   let text;
   const s = Math.round(margin);
-  if (margin >= 2 && odd) text = `${who} takes the lead on ${on}. ${s} s up.`;
-  else if (margin >= 2) text = `${who} goes to the front on ${on} and opens ${s} s.`;
-  else text = odd ? `${who} takes it up on ${on}.` : `A change at the front on ${on}: ${who} leads.`;
+  if (margin >= 2 && odd) text = `${who} takes the lead ${on}. ${s} s up.`;
+  else if (margin >= 2) text = `${who} goes to the front ${on} and opens ${s} s.`;
+  else text = odd ? `${who} takes it up ${on}.` : `A change at the front ${on}: ${who} leads.`;
   race.log(text, 'lead', L);
   race.events[race.events.length - 1].where = where; // for the race report
   T.saidLead = id; T.saidT = race.t;
@@ -148,8 +167,9 @@ function sectionCall(race, L) {
   T.cutUp.add(sec.name);
   const deep = tr.mudness[i0] > 0.5;
   let text;
-  if (T.cutUp.size === 1) text = `${sec.name} is churned up now${deep ? ', ankle-deep' : ''}.`;
-  else if (VERB_NAME.test(sec.name)) text = `${sec.name} is cutting up badly${deep ? ', ankle-deep in places' : ''}.`;
+  const on = onStretch(sec.name);
+  if (saysWhere(sec.name)) text = `It's cutting up ${on}${deep ? ', ankle-deep in places' : ''}.`;
+  else if (T.cutUp.size === 1) text = `${sec.name} is churned up now${deep ? ', ankle-deep' : ''}.`;
   else text = `The field has cut up ${midName(sec.name)}${deep ? ' and it\'s ankle-deep in places' : ''}.`;
   race.log(text, 'section');
 }
