@@ -23,6 +23,7 @@ import {
   watchRoom, leaveRoom, online, page, panelsHtml, tc,
 } from './teamNet.js';
 import { raceDay } from './teamLive.js';
+import { runSteps } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -265,8 +266,18 @@ async function openTeam(app, T, flash = null) {
 const stepK = (/** @type {string} */ t) => (/^(1st|2nd|3rd) |qualified|PR|career-best/i.test(t) && !/^Not/.test(t) ? 'good' : '');
 /** @param {App} app @param {Team} T @param {Flash[] | null} [flash] */
 function step(app, T, flash = null) {
-  const st = stateOf(T); setBookCareer(T.c);
-  const out = /** @type {CatchUp} */ (tc.catchUp(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
+  const st = stateOf(T), from = TC.careerStep(T.c), was = net.view, before = sig(T); setBookCareer(T.c);
+  const it = /** @type {Generator<unknown, CatchUp>} */ (tc.catchUpSteps(T.c, st.def, { g: st.clk.g, sheets: st.sheets, rows: st.rows, uid: T.uid }));
+  setView('live', T); // (nothing else changes the page behind the card, nor starts this again: as simulateNow, teamLive.js)
+  runSteps(app, 'Catching up with the team', it, () => (TC.careerStep(T.c) - from) / Math.max(1, st.clk.g - from), (out, waited) => {
+    net.view = was;
+    // (the team's news came in behind the card, and what asked for it was turned away)
+    if (waited && !out.need && sig(T) !== before) { caughtUp(app, T, out, flash, true); return; }
+    caughtUp(app, T, out, flash);
+  });
+}
+/** What the weeks caught up on say, and the page they lead to. @param {App} app @param {Team} T @param {CatchUp} out @param {Flash[] | null} flash @param {boolean} [more] the team has moved on meanwhile: on with it */
+function caughtUp(app, T, out, flash, more = false) {
   if (out.lines.length || out.auto.length) TC.refreshRow(T);
   const panels = [...(flash ?? [])];
   if (out.auto.length) panels.push({ title: 'While you were away', lines: [{ t: out.auto.length === 1 ? 'The computer set one week for you, on your plan.' : `The computer set ${out.auto.length} weeks for you, on your plan.` }] });
@@ -275,6 +286,7 @@ function step(app, T, flash = null) {
     else if (l.race) keepRace(T, TC.sheetKey(l.g, l.race.divKey), l.race);
     panels.push({ title: l.title, lines: l.lines.map((t) => ({ t, k: stepK(t) })) });
   }
+  if (more) { step(app, T, panels); return; }
   if (T.dirty) void sync(T);
   if (out.need) { raceDay(app, T, out.need, panels); return; }
   teamPage(app, T, panels);

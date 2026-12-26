@@ -60,13 +60,13 @@ const bodyOf = (a) => B.ensureBody(a);
  * @typedef {{gains:Record<string, number>, injured:number, events:string[], body:import('./career.js').Line[],
  *   src?:import('./training.js').WeekResult['src'], injury?:Injury, healed?:boolean, coach?:boolean, fit?:number[], fat?:number[],
  *   workouts?:import('./workouts.js').Workout[], rival?:string}} WeekReport
- * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], camp?:boolean, need?:(a:Athlete) => boolean}} WeekEvent
+ * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], camp?:boolean, run?:boolean, need?:(a:Athlete) => boolean}} WeekEvent
  */
 /** @param {number} d @returns {(a:Athlete) => void} */
 const cheer = (d) => (a) => { a.morale = clamp(a.morale + d, 0, 1); };
 /** @type {WeekEvent[]} */
 const EVENTS = [
-  { p: 0.05, t: 'Tuesday\'s session went really well.', f: cheer(0.1), k: 'good' },
+  { p: 0.05, t: 'Tuesday\'s session went really well.', f: cheer(0.1), k: 'good', run: true },
   {
     p: 0.04, t: 'You had a cold and felt flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad',
   },
@@ -78,11 +78,11 @@ const EVENTS = [
   { p: 0.03, t: 'Your new spikes came.', f: cheer(0.05), k: 'good' },
   {
     p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { Body.liftEnd(a, 0.3); a.fatigue += 0.08; },
-    k: 'good',
+    k: 'good', run: true,
   },
   {
     p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { Body.liftEnd(a, 0.5); a.fatigue += 0.1; }, k: 'good',
-    tiers: ['pro'], camp: true,
+    tiers: ['pro'], camp: true, run: true,
   },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: cheer(0.06), k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
@@ -99,7 +99,7 @@ export function advanceWeek(c) {
   c.weekOut = outThisWeek(c);
   c.weekInjured = !!c.weekOut;
   c.peak = Math.max(c.peak ?? 0, Math.round(ovr(a.a)));
-  const before = { fit: a.fitness, fat: a.fatigue };
+  const before = { fit: a.fitness, fat: a.fatigue }, ran = !c.weekOut && trainMode(c) === 'run';
   const cp = coachPlanFor(c);
   /** @type {WeekReport} */
   const report = { gains: {}, injured: 0, events: [], body: [] };
@@ -109,7 +109,7 @@ export function advanceWeek(c) {
   report.fit = [before.fit, a.fitness]; report.fat = [before.fat, a.fatigue];
   // (a pro who runs their own winter pays for a camp instead of being sent to one)
   const own = !!c.pro && c.part !== 'track';
-  const ev = EVENTS.find((x) => !(own && x.camp) && (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
+  const ev = EVENTS.find((x) => !(own && x.camp) && (ran || !x.run) && (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
   if (ev) { ev.f(a); note(c, ev.t, ev.k); report.events.push(ev.t); }
   collegeLife(c, cp, report);
   const e = current(c);

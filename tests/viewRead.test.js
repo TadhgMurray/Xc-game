@@ -1,4 +1,4 @@
-// What the behind view's drawing reads off a race is sent to the worker that draws it (viewPack.js), whatever is added to either: here
+// What the drawing, from behind and from the side, reads off a race is sent to the worker that draws it (viewPack.js), whatever is added to either: here
 // the race as the worker has it is drawn in a browser, with a trap on each thing the page's own race has. Read what wasn't sent, or what
 // was sent once and has changed since, and this fails, saying what: it goes in viewPack.js, pictureOf and raceFrom if it stays the same all
 // race, pack and unpack if it doesn't. (Without it the worker stopped, and the page drew the race as if nobody had asked for one.)
@@ -81,10 +81,10 @@ async function reads(o) {
   });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
-  s.view = 'chase'; s.follow = race.runners[5]; on = true; s.setRace(far);
+  s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
   for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
   let frames = 0;
-  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null };
+  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null };
   for (const at of [0, 20, 400, 900, Infinity]) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
@@ -106,12 +106,13 @@ const DAYS = [
 ];
 
 test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
-  for (const [name, o] of DAYS) {
+  for (const view of ['chase', 'side']) for (const [day, o] of DAYS) {
+    const name = `${day}, ${view}`;
     await onPage('', async (pg) => {
       await pg.evaluate(`globalThis.setUp = ${setUp}`);
-      const r = await pg.evaluate(reads, o);
+      const r = await pg.evaluate(reads, { ...o, view });
       assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
-      if (r.drawable) { assert.equal(r.frames, 30); assert.ok(r.ground, `${name}: drawn on the 3D ground`); }
+      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase', `${name}: from behind, drawn on the 3D ground`); }
     });
   }
 });
@@ -135,6 +136,83 @@ test('the worker draws a race without being asked to, and has nothing to say aga
       return { early, workers: made, made: !!h, gone: h?.gone, n: h?.n, shown: h?.shown };
     });
     assert.deepEqual(said, []); assert.ok(r.early); assert.equal(r.workers, 1); assert.ok(r.made && !r.gone && r.shown && r.n >= 12, JSON.stringify(r));
+  });
+});
+
+test('one worker has the view before its race, in it, and for the next over that land; another course\'s is begun on it too', { skip: !chromium && 'no browser here', timeout: 200000 }, async () => {
+  await onPage('', async (pg) => {
+    /** @type {string[]} */ const said = [];
+    pg.on('console', (/** @type {any} */ m) => { if (/view worker|view not begun/.test(m.text())) said.push(m.text()); });
+    await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
+    await pg.reload();
+    await pg.evaluate(`globalThis.setUp = ${setUp}`);
+    const up = () => pg.workers().filter((/** @type {any} */ w) => /viewWorker/.test(w.url())).length;
+    const r = await pg.evaluate(async () => {
+      const { race, Scene, cv, nap } = await /** @type {any} */ (globalThis).setUp({ course: 'shelby' });
+      const [{ viewHand, FarView }, { sameRace }, { Race }] = await Promise.all(['/js/ui/viewHand.js', '/js/game/ghost.js', '/js/sim/race.js'].map((p) => import(/** @type {any} */ (p))));
+      const /** @type {any} */ out = {}, till = async (/** @type {() => boolean} */ f) => { for (let i = 0; i < 9000 && !f(); i++) await nap(); return f(); };
+      const drawn = async (/** @type {any} */ of, /** @type {any} */ far) => {
+        const s = new Scene(cv); s.view = 'chase'; s.setRace(of);
+        const h = viewHand(s, true, far);
+        await till(() => h.gone || h.ready());
+        h.draw(1 / 60); await h.settled();
+        return h;
+      };
+      const far = new FarView(sameRace(race), { W: 800, H: 450, bar: 40, early: true });
+      out.early = await till(() => far.warm || far.gone); out.like = far.looksLike(race);
+      far.swapRace(race);
+      let h = await drawn(race, far);
+      out.first = h.n > 0 && h.shown && h.w === far.w;
+      const kept = h.leave(); out.kept = kept === far && !far.cv.isConnected;
+      far.rest();
+      // (another field: the same land, though it looks otherwise)
+      const c = race.cfg, ids = Object.keys(c.teams).slice(0, 5), next = new Race({ ...c, seed: 77, teams: Object.fromEntries(ids.map((k) => [k, c.teams[k]])), entrants: c.entrants.filter((/** @type {any} */ e) => ids.includes(e.teamId)), playerIds: [] });
+      out.land = far.sameLand(next) && !far.looksLike(next);
+      far.again(next); h = await drawn(next, far);
+      out.again = h.n > 0 && !h.gone;
+      const w = far.w; h.leave()?.giveBack();
+      const other = new FarView(sameRace(race), { W: 800, H: 450 });
+      out.same = other.w === w && far.gone; out.other = await till(() => other.warm || other.gone) && !other.gone;
+      other.giveBack();
+      return out;
+    });
+    assert.deepEqual(said, []);
+    for (const k of ['early', 'like', 'first', 'kept', 'land', 'again', 'same', 'other']) assert.ok(r[k], `${k}: ${JSON.stringify(r)}`);
+    // (given back with nothing to come: it goes)
+    assert.equal(up(), 1);
+    for (let i = 0; i < 90 && up(); i++) await pg.waitForTimeout(100);
+    assert.equal(up(), 0);
+  });
+});
+
+test('a career\'s race: its whole view is begun on the worker while the week is read, and the race takes that one', { skip: !chromium && 'no browser here', timeout: 200000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      const told = /** @type {any} */ (globalThis).told = /** @type {any[]} */ ([]), post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (/** @type {any} */ m, /** @type {any} */ ...a) { if (['open', 'start', 'race', 'on', 'draw'].includes(m?.k) && told.length < 40) told.push(m.k + (m.early ? ' early' : '')); return post.call(this, m, ...a); };
+    });
+    await pg.reload();
+    await pg.evaluate(async () => {
+      const [K, { HS_TEAMS }] = await Promise.all(['/js/game/career.js', '/js/data/names.js'].map((p) => import(/** @type {any} */ (p))));
+      K.saveCareer(K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 4 }));
+    });
+    await pg.goto(new URL('index.html', pg.url()).href);
+    await pg.click('#menu [data-go=career]');
+    // (weeks gone by till there is a race)
+    await pg.waitForFunction(() => {
+      const on = (/** @type {any} */ e) => e?.offsetParent && !e.disabled;
+      if (on(document.querySelector('[data-act=race]'))) return true;
+      const B = [...document.querySelectorAll('button')].filter(on), b = B.find((x) => /^(continue|next week|no thanks|close|ok)/i.test(x.innerText.trim())) ?? B.find((x) => x.dataset.act === 'train');
+      b?.click();
+      return false;
+    }, null, { polling: 80, timeout: 60000 });
+    const told = () => pg.evaluate(() => /** @type {any} */ (globalThis).told);
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('start early'), null, { timeout: 30000 });
+    await pg.click('[data-act=race]'); await pg.click('#scr-race [data-o=go]');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('draw'), null, { timeout: 90000 });
+    const T = (await told()).filter((/** @type {string} */ k) => k !== 'draw');
+    assert.deepEqual(T, ['open', 'start early', 'race', 'on'], 'one view, taken by its race');
   });
 });
 
@@ -189,5 +267,22 @@ test('a sign lettered before its type has come is lettered again once it has', {
     await pg.evaluate(() => document.fonts.load('800 64px "Barlow Condensed"', 'START')); await pg.waitForTimeout(50);
     const after = await wide(), own = await pg.evaluate(() => { const c = /** @type {any} */ (document.createElement('canvas').getContext('2d')); c.font = '800 64px "Barlow Condensed"'; return Math.ceil(c.measureText('START').width) + 4; });
     assert.notEqual(before, after); assert.equal(after, own);
+  });
+});
+
+test('a quick race to come, the side view picked, has its course begun on the view\'s worker while it is set up', { skip: !chromium && 'no browser here', timeout: 120000 }, async () => {
+  await onPage('', async (pg) => {
+    await pg.addInitScript(() => {
+      Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 });
+      localStorage.setItem('harrier.viewPick', '"side"');
+      localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: 'shelby', div: 'colM', field: 'champ' }));
+      const /** @type {any} */ g = globalThis, P = Worker.prototype.postMessage;
+      g.told = [];
+      Worker.prototype.postMessage = function (/** @type {any[]} */ ...a) { if (a[0]?.k) g.told.push(a[0].k); return P.apply(this, /** @type {any} */ (a)); };
+    });
+    await pg.goto(new URL('/index.html', pg.url()).href);
+    await pg.click('#menu [data-go=quick]');
+    await pg.waitForFunction(() => /** @type {any} */ (globalThis).told.includes('ahead'), null, { timeout: 20000 });
+    assert.ok(!(await pg.evaluate(() => /** @type {any} */ (globalThis).told)).includes('start'), 'no behind view of it is made');
   });
 });

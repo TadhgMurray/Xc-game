@@ -90,7 +90,7 @@ function winLine(race, W, second) {
 }
 
 /** @param {Race} race @param {Runner} P */
-function yourLine(race, P) {
+export function yourLine(race, P) {
   const U = unit(race), trk = race.course.track, kp = P.kmPlace;
   if (P.out) return outLine(race, P);
   let s = `You ran ${fmtTime(P.time)} for ${ordinal(P.place)}`;
@@ -102,7 +102,7 @@ function yourLine(race, P) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
     s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
-    if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
+    if (best < P.place - 3 && best < kp[0]) s += `, and were ${ordinal(best)} at one point`;
   }
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {

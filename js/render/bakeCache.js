@@ -3,9 +3,11 @@
 /** @type {Map<string, unknown>} */
 const keep = new Map();
 const MAX = 24;
-/** those made before their race (picturesAhead.js) that none has asked for yet, and the course each is of
+/** those made before their race (picturesAhead.js, ui/aheadView.js) that none has asked for yet, and the course each is of
  * @type {Map<string, string>} */
 const early = new Map();
+/** the course whose view is being made with no race asking for it yet, while it is @type {string | null} */
+let looking = null;
 
 /**
  * The value kept under `key`, or make() it and keep it.
@@ -16,9 +18,9 @@ const early = new Map();
  */
 export function cached(key, make) {
   const had = keep.has(key), v = had ? /** @type {T} */ (keep.get(key)) : make();
-  early.delete(key);
+  if (!looking) early.delete(key); else if (!had) early.set(key, looking);
   keep.delete(key); keep.set(key, v); // now the most recent
-  if (!had) for (const k of keep.keys()) { if (keep.size <= MAX) break; keep.delete(k); }
+  if (!had) for (const k of keep.keys()) { if (keep.size <= MAX) break; keep.delete(k); early.delete(k); }
   return v;
 }
 
@@ -45,6 +47,17 @@ export function* bakeAhead(key, id, g) {
 export function dropBaked(id) {
   for (const [k, of] of early) if (of !== id) { early.delete(k); keep.delete(k); }
 }
+
+/** A piece of a course's view made with no race asking for it yet: what is baked for it counts as made early, and
+ * stays so. @template T @param {string} id the course's @param {() => T} f @returns {T} */
+export function lookedAt(id, f) {
+  looking = id;
+  try { return f(); } finally { looking = null; }
+}
+/** the race has taken that view: its pictures are the race's now @param {string} id */
+export function raced(id) { for (const [k, of] of early) if (of === id) early.delete(k); }
+/** (for the tests) */
+export const bakedNow = () => ({ all: [...keep.keys()], early: [...early.keys()] });
 
 /** A key for what a course's look depends on: its id, theme and weather.
  * @param {{ id?: string, name?: string, weather: string, theme: object }} course */
