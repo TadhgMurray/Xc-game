@@ -21,7 +21,8 @@ import { pickTransport } from '../net/transport.js';
 import { HostSession, GuestSession } from '../net/session.js';
 import { makePid } from '../net/protocol.js';
 import { whoAmI } from '../net/account.js';
-import { CHECKS, raceCheck } from './quickMulti.js';
+import { bindMeetSpeed, measureFor, meetSpeed, showMeetSpeed } from './netSpeed.js';
+import { CHECKS, sameCheck, sentCheck } from './quickMulti.js';
 import { netHooks } from './multi.js';
 import { runRace, autoRest } from './raceScreen.js';
 import { runOut } from './runOut.js';
@@ -301,7 +302,7 @@ async function hostLive(app, c, friend) {
   const me = /** @type {NonNullable<Me>} */ (await whoAmI());
   const S = new HostSession(chan, { pid: makePid(), code: room, me: { name: fullName(c.ath), ...meProfile() }, kits: KIT_KEYS, ok: CHECKS,
     setup: { kind: 'xc', place: meet.course, div: K.divFor(c.tier, c.sex), ev: 0, field: 'inv', weather: 'live', seed: 1 } });
-  setHosting(room);
+  setHosting(room); measureFor(S);
   let started = false;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let waitT;
@@ -330,9 +331,11 @@ async function hostLive(app, c, friend) {
     const g = guest();
     livePage(app, meet.name, `<p>${g ? `<b>${esc(g.name)}</b> is here.` : `Waiting for <b>${esc(friend.n)}</b> to join.`}</p>
       <div class="btn-row"><button class="btn go" id="lv-go" ${g ? '' : 'disabled'} ${BIG}>Start the race</button></div>
+      ${meetSpeed(S)}
       <p class="muted mpc-small">Your game runs the race. If they drop out, the computer runs for them.</p>`, leave);
     const b = q('#lv-go');
     if (b) b.onclick = start;
+    bindMeetSpeed(S);
   };
   const pack = () => packField(/** @type {never} */ (race), { hostUid: me.uid, guestUid: friend.uid });
   S.on('players', () => { if (!started) show(); else maybeGo(); });
@@ -351,7 +354,7 @@ async function hostLive(app, c, friend) {
       app.toast('They can\'t be in this race.'); started = false; race = null; return leave();
     }
     sendField(S, pack());
-    Object.assign(S.lobby, { ck: raceCheck(race) }); S.broadcast();
+    Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
     setBody('<p>Sending them the race…</p>');
     waitT = setTimeout(go, 15000);
     resend = setInterval(() => { if (S.closed || S.lobby.ph !== 'lobby') { clearInterval(resend); return; } sendField(S, pack()); }, 3000);
@@ -412,11 +415,13 @@ async function joinLive(app, c, friend) {
     race = unpackField(f, { meUid: me.uid, course: meet.course, div: K.divFor(c.tier, c.sex) });
     if (!race) return off('Their race didn\'t match yours, so it can\'t be raced live. Race it on your own.');
     S.setMe({ ready: true });
-    setBody('<p>Ready. Waiting for them to start.</p>');
+    setBody('<p>Ready. Waiting for them to start.</p><div id="mt-speed"></div>'); showMeetSpeed(S);
   });
-  S.on('lobby', (/** @type {{ ph: string, ck?: number, pl: LobbyPlayer[] }} */ L) => {
+  measureFor(S);
+  S.on('lobby', (/** @type {{ ph: string, ck?: number, gv?: number, pl: LobbyPlayer[] }} */ L) => {
+    if (!started) showMeetSpeed(S);
     if (started || L.ph !== 'race' || !race) return;
-    if (L.ck && raceCheck(race) !== L.ck) return off('Their race came out differently here. You may be on different versions of the game.');
+    if (!sameCheck(race, L)) return off('Their race came out differently here. You may be on different versions of the game.');
     started = true;
     goGuest(app, c, { S, race, L, friend, me, meet });
   });
