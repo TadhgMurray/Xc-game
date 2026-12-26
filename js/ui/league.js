@@ -70,6 +70,7 @@ export async function leagueEntry(app, note = '') {
     ${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
     <p class="lg-me">${c ? `Your runner in leagues: <b>${esc(fullName(c.ath))}</b>, ${esc(c.team.name)} (your career).` : 'Start a career and your runner joins your leagues. Until then you can still see the table.'}</p>
     ${s.list.length ? `<ul class="pf-list lg-list">${s.list.map((/** @type {League} */ L) => `<li><span><b>${esc(L.name)}</b><small>Code ${esc(L.code)}${L.cache ? `, ${L.cache.members.length} in it` : ''}</small></span><span class="r"><button class="btn small" data-open="${esc(L.code)}">Open</button></span></li>`).join('')}</ul>` : '<p class="muted">You aren\'t in a league yet.</p>'}
+    <p class="muted pf-small">Everyone plays their own career, and your runners meet in races.</p>
     <div class="grid2">
       <div><h3>New league</h3><div class="mp-join-row"><input type="text" id="lg-name" maxlength="40" placeholder="League name" autocomplete="off" aria-label="League name"><button class="btn go" data-o="new">Make it</button></div></div>
       <div><h3>Join a league</h3><div class="mp-join-row"><input type="text" id="lg-code" maxlength="8" placeholder="Code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="League code"><button class="btn" data-o="join">Join</button></div></div>
@@ -153,7 +154,7 @@ export async function leaguePage(app, code) {
   /** @param {{ m: string, vs: string, live?: boolean, me: number, th: number, d: number }} r */
   const meet = (r) => `<li><span>${esc(r.m)}<small>v ${esc(who(r.vs))}${r.live ? ', live' : ''}</small></span><span class="r">${r.me < r.th ? 'Won' : 'Lost'}<small>${r.d < 0.05 ? 'on the line' : `by ${r.d.toFixed(1)} s`}</small></span></li>`;
   page(app, L.name, `
-    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small></small></div>
+    <div class="mp-code lg-code"><span class="label">League code</span><b class="lcd">${esc(code)}</b><small>Friends join with this.</small></div>
     ${tableHtml(['Pl', 'Player', 'Runner', ['Team', 'class="opt"'], ['Won', 'class="r"'], ['Lost', 'class="r"']], T.rows.map(row).join(''), 'res')}
     <p class="muted pf-small">A win is finishing ahead of a league friend at a meet.</p>
     <div class="grid2">
