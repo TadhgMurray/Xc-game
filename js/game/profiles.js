@@ -54,7 +54,7 @@ const plain = (ch) => {
 };
 /** A name with no control characters or markup. @param {unknown} s @param {string} [d] @param {number} [max] */
 const cleanName = (s, d = 'Runner', max = 24) =>
-  [...String(s ?? '')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, max) || d;
+  [...String(s ?? '').replace(/'/g, '\u2019')].filter(plain).join('').replace(/\s+/g, ' ').trim().slice(0, max) || d;
 /** @param {unknown} o @returns {o is Obj} */
 const isObj = (o) => !!o && typeof o === 'object';
 /** @param {unknown} s @returns {s is string} */
@@ -330,7 +330,7 @@ export function noteRace(race, { mode = 'quick', device = null, at = now() } = {
   if (!humans.length) return [];
   const st = loadProfiles(), dev = (device ?? '') || st.device;
   const lone = humans.length === 1 && race.runners.filter((r) => r.isPlayer).length === 1;
-  const owner = lone ? careerProfile(race, st) : null;
+  const owner = lone && !(race.online && !race.localId) ? careerProfile(race, st) : null; // (one who only watched it online ran nothing)
   const base = { ...raceInfo(race), d: at, of: race.runners.length, mode: raceMode(race, mode) };
   const uid = (race._uid ??= rid36()); // one race, one count, however often its results are shown
   const done = humans.flatMap((r) => {

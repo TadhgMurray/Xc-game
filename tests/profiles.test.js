@@ -104,3 +104,24 @@ test('profiles from the network are checked', () => {
   assert.deepEqual(p.stats.h2h, {});
   assert.equal(p.stats.recent.length, 1);
 });
+
+test('one who only watched an online race has run nothing: no PR and no race counted', async () => {
+  const { recordRace, loadBook } = await import('../js/game/records.js'), { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js');
+  const { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG } = await import('../js/util.js');
+  const run = () => {
+    const f = makeField(new RNG(2), { divKey: 'hsB', nTeams: 2, level: 60 });
+    const r = new Race({ course: courseById('vcp'), divKey: 'hsB', distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: [f.entrants[0].ath.id], seed: 5, meetName: 'Test' });
+    for (const x of r.humans) x.ctrl.auto = true;
+    while (!r.done) r.step(0.5);
+    r.online = true;
+    return r;
+  };
+  const pbs = () => Object.keys(loadBook().pbs).length, had = pbs(), watched = run();
+  assert.equal(watched.humans.length, 1);
+  assert.ok(!recordRace(watched, { mode: 'quick', career: null }).lines.some((l) => /PR|Your/.test(l.t)));
+  assert.deepEqual(P.noteRace(watched, { mode: 'quick' }), []);
+  assert.equal(pbs(), had);
+  const mine = run(); mine.localId = mine.humans[0].ath.id;
+  assert.ok(recordRace(mine, { mode: 'quick', career: null }).lines.some((l) => /^PR/.test(l.t)));
+  assert.equal(P.noteRace(mine, { mode: 'quick' }).length, 1);
+});
