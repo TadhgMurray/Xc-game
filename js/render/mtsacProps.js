@@ -66,6 +66,25 @@ const TREE_GROVES = /** @type {[number, number][]} */ ([[0, 159], [1299, 1760], 
 
 /** @type {WeakMap<object, Map<number, boolean>>} */
 const crossCache = new WeakMap();
+/** the course's even meters by the squares of land they could reach into, CELL m a side @type {WeakMap<object, { X: unknown, at: Map<number, number[]> }>} */
+const METERS = new WeakMap(), CELL = 32, NONE = /** @type {number[]} */ ([]);
+/** the even course meters that may be within their own half width and half a meter of (x, y). (All of them looked through for
+ * each new length of fence was some 2,000 distances, each an object: up to 66 KB a frame at speed.)
+ * @param {View} v @param {number} x @param {number} y */
+function nearMeters(v, x, y) {
+  let g = METERS.get(v);
+  if (!g || g.X !== v.X) {
+    METERS.set(v, (g = { X: v.X, at: new Map() }));
+    for (let p = 0; p < v.lap; p += 2) {
+      const r = v.hwL[p] + 1;
+      for (let a = Math.floor((v.X[p] - r) / CELL); a <= Math.floor((v.X[p] + r) / CELL); a++) for (let b = Math.floor((v.Y[p] - r) / CELL); b <= Math.floor((v.Y[p] + r) / CELL); b++) {
+        const k = a * 100003 + b, L = g.at.get(k);
+        if (L) L.push(p); else g.at.set(k, [p]);
+      }
+    }
+  }
+  return g.at.get(Math.floor(x / CELL) * 100003 + Math.floor(y / CELL)) ?? NONE;
+}
 /**
  * Whether the fence at race meter m on one side would stand on another stretch of the course (the Valley Loop's fence ran
  * straight across the start's wide straight, which the loop crosses). @param {View} v @param {number} m @param {number} side
@@ -76,9 +95,10 @@ function onOtherStretch(v, m, side) {
   const cm = mtsacMeter(v.sc.track, m), k = Math.round(cm / 2) * 2 + (side > 0 ? 0.5 : 0);
   let hit = c.get(k);
   if (hit === undefined) {
-    const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL, lap } = v;
+    const [x, y] = v.side(v.at(m), side * (v.hw(m) + 0.5)), { X, Y, hwL } = v, N = nearMeters(v, x, y);
     hit = false;
-    for (let p = 0; p < lap && !hit; p += 2) {
+    for (let i = 0; i < N.length && !hit; i++) {
+      const p = N[i];
       if (Math.abs(p - cm) < 40) continue;
       // (the Valley Loop's second time round is the same stretch as its first)
       if (Math.min(p, cm) >= LOOP_A - 20 && Math.max(p, cm) <= LOOP_A + 2 * LOOP + 20 && Math.abs(Math.abs(p - cm) - LOOP) < 40) continue;
