@@ -49,7 +49,7 @@ import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
 import { cutsOf, sinkRoads } from './roadCuts.js';
-import { RAISED, raiseTrack } from './mtsacField.js';
+import { RAISED, levelCampus, raiseTrack } from './mtsacField.js';
 
 // the shoulder in bands out from the course edge (m), each colored as the venue's map has it
 const A_CELL = 40; // meters: the cells the map's trees are kept in
@@ -367,7 +367,7 @@ export class ChaseView {
       this.terrain = yield* buildTerrainSteps(this, this.scn.aerial, (p) => elevLap(p) * EX, sc.theme.rough, this.gnd);
       yield* this.plantAerial(clear, elevLap);
       this.blocks = yield* placeBlockSteps(this, this.placed ?? { k: this.mk, ox: 0, oy: 0 }, AERIALS[course.id]?.buildings ?? [],
-          (p) => elevLap(p) * EX);
+          (p) => elevLap(p) * EX, AERIALS[course.id]?.own);
       const T = this.terrain;
       const land = landOf(this); // (the ground as drawn: the one ground, the venue's land past it)
       for (const b of this.blocks) b.z = Math.min(...b.pts.map(([x, y]) => land(x, y))); // on the land, its low corner
@@ -871,11 +871,11 @@ export class ChaseView {
     yield;
     // (solved once: kept in the browser for the next race over it)
     const { id } = this.sc.course, roads = lidarOf(id)?.osm?.roads;
-    const G = yield* keptGround(groundKey(id, this.placed, open, [P, hwL, X, Y, cutsOf(id, roads), RAISED], [this.buildGroundSteps, this.sharedGround, sinkRoads, raiseTrack]), (function* (/** @type {ChaseView} */ v) {
+    const G = yield* keptGround(groundKey(id, this.placed, open, [P, hwL, X, Y, cutsOf(id, roads), RAISED], [this.buildGroundSteps, this.sharedGround, sinkRoads, raiseTrack, levelCampus]), (function* (/** @type {ChaseView} */ v) {
       // (dug and raised for what stands on it, once: kept so, and on a ground of its own, as the solved one is kept too)
       const g = yield* solve(v), G = { ...g, Z: g.Z.slice() };
       sinkRoads(v, G, roads);
-      if (id === 'mtsac') raiseTrack(v, G);
+      if (id === 'mtsac') { raiseTrack(v, G); if (base) levelCampus(v, G, base); }
       return G;
     }).bind(null, this));
     this.gnd = G;
