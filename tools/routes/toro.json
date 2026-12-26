@@ -1,0 +1,5 @@
+{"id":"toro","lap":5004,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"4828":{"who":"high school","official":4828.0,"run":[["lap",176,5004]],"length":4828,"source":"Central Coast Section course map on Google Earth","note":"The lap as traced."}}}

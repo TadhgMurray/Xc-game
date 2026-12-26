@@ -1,0 +1,5 @@
+{"id":"casper","lap":5588,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",588,5588]],"length":5000,"source":"Wyoming High School Activities Association 2020 4A state meet packet","note":"The lap as traced."}}}

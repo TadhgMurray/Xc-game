@@ -1,0 +1,9 @@
+{"id":"plouay","lap":10492,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10010":{"who":"men","official":10010.0,"run":[["lap",482,750],["lap",750,1792],["lap",1792,3540],["lap",3540,5840],["lap",3540,5840],["lap",3540,5672],["lap",10272,10492]],"length":10010,"source":"2018 French championships, athle.fr schedule and course map","note":"S P M G G GF"},
+"9010":{"who":"women","official":9010.0,"run":[["lap",482,750],["lap",1792,3540],["lap",3540,5840],["lap",3540,5840],["lap",3540,5672],["lap",10272,10492]],"length":8968,"source":"2018 French championships, athle.fr schedule and course map","note":"S M G G GF"},
+"7680":{"who":"U20 men","official":7680.0,"run":[["lap",482,750],["lap",750,1792],["lap",1792,3540],["lap",3540,5840],["lap",3540,5672],["lap",10272,10492]],"length":7710,"source":"2018 French championships, athle.fr schedule and course map","note":"S P M G GF"},
+"5970":{"who":"U20 women, U18 boys","official":5970.0,"run":[["lap",482,750],["lap",750,1792],["lap",3540,5840],["lap",3540,5672],["lap",10272,10492]],"length":5963,"source":"2018 French championships, athle.fr schedule and course map","note":"S P G GF"},
+"4730":{"who":"U18 girls","official":4730.0,"run":[["lap",482,750],["lap",750,1792],["lap",1792,3540],["lap",1792,3372],["lap",10272,10492]],"length":4859,"source":"2018 French championships, athle.fr schedule and course map","note":"S P M MF"}}}

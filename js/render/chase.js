@@ -269,7 +269,7 @@ export class ChaseView {
   }
 
   /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
-  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2); }
+  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2, !!this.sc.course.route); }
   /**
    * All the ground the race goes over: the lap, a point a meter, then the link from each lap to the next, if there is one.
    * of(i): point i's lap meter.
@@ -559,6 +559,26 @@ export class ChaseView {
         [p, p + lap, p - lap].some((q) => q >= p0 - 30 && q < p1 + 30));
   }
 
+  /**
+   * Whether race meter s is ground a real route (sim/route.js) already ran, lying just as it did then: its surface and its
+   * ropes are drawn once. (By a join, where the line eases across from one stretch to the next, it isn't: both are.)
+   * @param {number} s
+   */
+  drawnBefore(s) {
+    const R = this.sc.course.route, D = this.sc.track.D;
+    if (!R || s < 0 || s > D) return false;
+    const i = Math.round(s), g = R.same[i];
+    if (g === i) return false;
+    const { X, Y, TX, TY, hwL, terrL } = this;
+    return Math.abs((X[i] - X[g]) * TY[g] - (Y[i] - Y[g]) * TX[g]) < 0.15 && Math.abs(hwL[i] - hwL[g]) < 0.1 && terrL[i] === terrL[g];
+  }
+  /** the ground meter the ropes drawn with the runners begin at, `near` m of them (the far ones are left out there) @param {number} near */
+  ropeFrom(near) {
+    const R = this.sc.course.route, a = (this.cs ?? 0) + 2, tr = this.sc.track;
+    if (!R) return this.lapPos(a);
+    const i = clamp(Math.round(a), 0, tr.D), g = tr.placeOf(i);
+    return R.back[i] === R.back[g] ? g : tr.placeOf(clamp(Math.round(a + near), 0, tr.D));
+  }
   /** @param {number} s */
   lapPos(s) { return (((this.sc.track.offset + s) % this.lap) + this.lap) % this.lap; }
   /**
@@ -611,7 +631,7 @@ export class ChaseView {
   openEnd() {
     if (this.open == null) {
       const tr = this.sc.track, p = this.lapPos(tr.D - 1), q = this.lapPos(0), i = Math.floor(p), j = Math.floor(q);
-      this.open = !this.geom && Math.hypot(this.X[i] - this.X[j], this.Y[i] - this.Y[j]) > 25;
+      this.open = !!this.sc.course.route || (!this.geom && Math.hypot(this.X[i] - this.X[j], this.Y[i] - this.Y[j]) > 25);
     }
     return this.open;
   }
@@ -2056,11 +2076,15 @@ export class ChaseView {
   fanNew(items, mm, bridges) {
     const sc = this.sc, tr = sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1));
     if (tr.terr[i] === 'track') return;
-    const dens = sc.theme.crowd * 0.24 * (mm < 150 || D - mm < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) *
-        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.lapPos(mm));
-    if (H1(mm, 21) >= dens || inF(bridges, mm, 4)) return;
-    const side = H1(mm, 31) < 0.5 ? -1 : 1, at = fanPlace(this, mm + H1(mm, 23), side, 1.1 + H1(mm, 22) * 2.2); // (a little back from the rope, not on it)
-    if (at) items.push({ s: at[0], k: 'fan', m: mm, side, off: at[1] });
+    // (ground a real route runs again has the same people at it, where they stood)
+    const R = sc.course.route, g = tr.placeOf(mm), turned = R && R.back[mm] !== R.back[g];
+    let busy = mm < 150 || D - mm < 350;
+    if (R) for (let q = g; q >= 0 && !busy; q = R.again[q]) busy = q < 150 || D - q < 350;
+    const dens = sc.theme.crowd * 0.24 * (busy ? 3 : 1) * ((turned ? -tr.grade[i] : tr.grade[i]) > 0.04 ? 2.2 : 1) *
+        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.ownPos(mm));
+    if (H1(g, 21) >= dens || inF(bridges, mm, 4)) return;
+    const side = (H1(g, 31) < 0.5 ? -1 : 1) * (turned ? -1 : 1), at = fanPlace(this, mm + H1(g, 23) * (turned ? -1 : 1), side, 1.1 + H1(g, 22) * 2.2); // (a little back from the rope, not on it)
+    if (at) items.push({ s: at[0], k: 'fan', m: g, side, off: at[1] });
   }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
   wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }

@@ -143,7 +143,11 @@ function stand(race, p) {
 }
 /** The race meters where the field passes lap meter p. @param {Race} race @param {number} p */
 function passesAt(race, p) {
-  const tr = race.track, lap = tr.lap, out = [];
+  const tr = race.track, lap = tr.lap, R = race.course.route, /** @type {number[]} */ out = [];
+  if (R) { // (each time a real route comes by there)
+    for (let s = R.same[clamp(p, 0, tr.D)]; s >= 0; s = R.again[s]) if (s >= 60 && s <= race.D - 30) out.push(s);
+    return out;
+  }
   for (let s = p - tr.offset; s <= race.D - 30; s += lap) if (s >= 60 && tr.linkAt(s) < 0) out.push(s);
   return out;
 }
