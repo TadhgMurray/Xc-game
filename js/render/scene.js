@@ -71,7 +71,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'liftE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -328,7 +328,7 @@ export class Scene {
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false; this._sq = undefined;
     /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
-    this.building = 0; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
+    this.building = 0; /** the view on its way is ready: shown next frame */ this.turned = false; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
     /** @type {Ctx | undefined} */ this.unseenOn = undefined;
     /** @type {Generator<void, void> | undefined} */
     this._su = undefined;
@@ -710,7 +710,7 @@ export class Scene {
     // (a side view shown before in this race has little new to make)
     const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
-    this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0;
+    this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;
   }
   /** the view on show, or on its way (turnTo) */
@@ -723,11 +723,13 @@ export class Scene {
       return;
     }
     this.building = 0;
+    if (this.turned) { this.turned = false; this.turning = 0; this.view = v; return; }
     // (who stands on which art pixel, worked out apart: those on show stay where they are)
     const st = this.steady; let ok = true;
     this.steady = (this.steadyOff ??= new SteadyPeople());
     try { ok = v === 'side' ? this.sideUnseen(t0, TURN_MS) : ch?.coming(t0, TURN_MS) ?? true; } finally { this.steady = st; }
-    if (ok || --this.turning <= 0) { this.turning = 0; this.view = v; ch?.notComing(); this._su = undefined; }
+    // (shown the next frame: its first is the longest, with no more of this in it)
+    if (ok || --this.turning <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
     this.pp?.fresher();
   }
   /** a piece more of the side view's layers, of those begun before if any were */

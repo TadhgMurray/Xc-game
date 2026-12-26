@@ -443,14 +443,14 @@ export function showResults(app, race, o = {}) {
 /**
  * The page's parts laid out where nobody sees them, one each time this is called, while the race waits to end: the
  * first time a browser lays them out (their letters, their styles) took 15 ms of the frame the page opens in, the next 4.
- * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => void}
+ * Called with true, it is put away. @param {Race} race @param {ResultsOpts} o @returns {(off?: boolean) => boolean} whether there is more to lay out
  */
 export function rehearseResults(race, o) {
   /** @type {HTMLElement | null} */ let box = null;
   /** @type {(() => string)[]} */ let q = [];
   const off = () => { q = []; box?.remove(); box = null; };
   return (over = false) => {
-    if (over || race.relay) { off(); return; }
+    if (over || race.relay) { off(); return false; }
     try {
       if (!box) {
         const S = sheetOf(race, { ...o, again: undefined });
@@ -459,13 +459,14 @@ export function rehearseResults(race, o) {
           () => hero(S), () => whereHtml(S), () => moreRows(S, []), () => peopleTeams(S) + teamTable(S), table];
         box = document.createElement('div'); box.className = 'sheet'; box.inert = true;
         box.style.cssText = 'position:absolute;inset:0;visibility:hidden;contain:strict;z-index:-1';
-        document.body.append(box); return;
+        document.body.append(box); return true;
       }
       const f = q.shift();
-      if (!f) { off(); return; }
-      box.innerHTML = `<div class="page"><div class="page-in">${f().replace(/ id="[^"]*"/g, '')}</div></div>`;
+      if (!f) { off(); return false; }
+      box.innerHTML = `<div class="page"><div class="page-in"><div class="res-2"><div>${f().replace(/ id="[^"]*"/g, '')}</div></div></div></div>`;
       void box.offsetWidth;
-    } catch (e) { off(); console.warn('results', e); }
+      return true;
+    } catch (e) { off(); console.warn('results', e); return false; }
   };
 }
 

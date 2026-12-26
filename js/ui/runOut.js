@@ -67,7 +67,7 @@ export async function runOutAll(app, races, dt, each, note) {
 }
 /** What a race's results ask of it, made while its end is still on the screen, a few milliseconds a frame: its ratings, and the move
  * that decided it (with the page itself, one frame of a tenth of a second, over half of one on a slow computer).
- * @param {Race} race @param {import('../game/replay.js').Tape | null} [tape] @returns {(ms: number) => void} */
+ * @param {Race} race @param {import('../game/replay.js').Tape | null} [tape] @returns {(ms: number) => boolean} whether it is all made */
 export function resultsAhead(race, tape = null) {
   const g = (function* () {
     if (!race._ratings && !race.cuts) { const rr = yield* rateRaceSteps(race); race._ratings ??= rr; }
@@ -96,5 +96,10 @@ async function rateIn(race) {
   } catch (e) { console.warn('ratings', e); } // (as where they are shown: results.js)
 }
 /** one race run to its end, and rated @param {Modals} app
- * @param {Race | (() => Race)} race or what makes it, once the card is up @param {number} [dt] @param {() => void} [note] after every step */
-export const runOut = (app, race, dt = 0.25, note = undefined) => runOutAll(app, [typeof race === 'function' ? race : () => race], dt, rateIn, note);
+ * @param {Race | (() => Race)} race or what makes it, once the card is up @param {number} [dt] @param {() => void} [note] after every step
+ * @param {() => boolean} [ready] more of what its results need made, a piece a call, the card still up: false once it all is */
+// eslint-disable-next-line max-params -- the last two are for a race on the screen
+export const runOut = (app, race, dt = 0.25, note = undefined, ready = undefined) => runOutAll(app, [typeof race === 'function' ? race : () => race], dt, async (r) => {
+  await rateIn(r);
+  while (ready?.()) await breathe();
+}, note);
