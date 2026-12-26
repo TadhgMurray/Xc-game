@@ -1834,7 +1834,7 @@ export class GroundGL {
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
       const a = v.at(sl), b = V.length / 13, hw = v.hw(Math.max(0, sl - 0.5));
-      if (!onGround(v, a.x, a.y, 1)) continue;
+      if (!onGround(v, a.x, a.y, 0.3)) continue;
       for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); V.push(x, y, meshZ(G, x, y) + 0.03, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
       for (let k = 0; k < 6; k++) I.push(b + k, b + k + 1, b + k + 7, b + k + 1, b + k + 8, b + k + 7);
     }

@@ -397,8 +397,8 @@ function fieldLeaves(sc, ctx, [s0, s1], litter) {
 }
 
 /**
- * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow just
- * toward the camera and joined to the trunk's, so every patch plainly belongs to the tree above it. (Thrown the
+ * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow round
+ * the trunk, a little toward the camera and away from the sun, so every patch plainly belongs to the tree above it. (Thrown the
  * full length of a low sun, they landed as soft blobs on the course meters from any tree.) Under the runners.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
  */
@@ -416,7 +416,7 @@ export function sideShadows(sc, ctx, s0, s1) {
     if (t.woods) continue;
     const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), sA = t.s, dA = t.d, x0 = sc.sx(sA), y0 = sc.ly(sA, dA);
     if (x0 + (cw + L) * ppm < 0 || x0 - (cw + L) * ppm > sc.W) continue;
-    const sC = sA - lean * L * 0.6, dC = dA - L * 0.6, xc = sc.sx(sC), yc = sc.ly(sC, dC);
+    const sC = sA - lean * L * 0.25, dC = dA - L * 0.15, xc = sc.sx(sC), yc = sc.ly(sC, dC);
     const rx = cw * ppm, ry = Math.max(2, Math.abs(sc.ly(sC, dC - cw) - yc));
     ctx.moveTo(x0 - tw, y0); ctx.lineTo(x0 + tw, y0); ctx.lineTo(xc + tw, yc); ctx.lineTo(xc - tw, yc); ctx.closePath();
     ctx.moveTo(xc + rx, yc); ctx.ellipse(xc, yc, rx, ry, 0, 0, Math.PI * 2);

@@ -33,7 +33,7 @@ export function startWork(c, k) {
   // (near the top there's less to gain, so there's less to give up)
   const f = Math.min(1, ...ks.filter((x) => Number(d[x]) > 0).map((x) => clamp((99 - a[x]) / Number(d[x]), 0, 1)));
   for (const x of ks) a[x] = clamp(a[x] + Number(d[x]) * f, 1, 99);
-  if (w !== 'none') note(c, `This year you work on ${label[0].toLowerCase() + label.slice(1)}. ${sub}.`, 'good');
+  if (w !== 'none') note(c, w === 'hold' ? `This year you hold what you have. ${sub}.` : `This year you work on ${label[0].toLowerCase() + label.slice(1)}. ${sub}.`, 'good');
   return true;
 }
 /**
