@@ -308,8 +308,8 @@ function livePage(app, title, body, onLeave) {
   });
   onPage({ sel: '[data-o=leave]', click: onLeave });
 }
-/** the course begun on here while you wait: what the career's page began is on the view's worker, which draws no race run with others @param {Career} c */
-const liveAhead = (c) => { aheadMeet(c, (k) => K.meetSetup(k, meetNow(k)), 'live'); };
+/** the race's view made on while you wait: the career's page began it, and lets go of it once left @param {Career} c */
+const liveAhead = (c) => { aheadMeet(c, (k) => K.meetSetup(k, meetNow(k))); };
 /** @param {string} html */
 const setBody = (html) => { const b = q('#lv-body'); if (b) b.innerHTML = html; };
 

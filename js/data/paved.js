@@ -115,7 +115,9 @@ export const PAVED = {
   parkhurst: { more: () => import('./paved/parkhurst.js') },
   cabell: { more: () => import('./paved/cabell.js') },
   hpa: { more: () => import('./paved/hpa.js'), oval: { at: [126.6, -461.7], u: [0.5628, -0.8266], str: 101.2, r: 31, w: 10.2, lanes: 8 } },
+  vcp: { more: () => import('./paved/vcp.js') },
   liu: { more: () => import('./paved/liu.js') },
+  bucknell: { more: () => import('./paved/bucknell.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

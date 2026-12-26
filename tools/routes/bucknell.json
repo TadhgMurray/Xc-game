@@ -1,0 +1,7 @@
+{"id":"bucknell","lap":8262,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"men","official":8000.0,"run":[["lap",69,8261]],"length":8192,"source":"Bucknell University's own course map","note":"four laps"},
+"6000":{"who":"women","official":6000.0,"run":[["lap",79,565],["lap",2692,8261]],"length":6055,"source":"Bucknell University's own course map","note":"three laps"},
+"5000":{"who":"high school","official":5000.0,"run":[["lap",2904,8261]],"length":5357,"source":"no map found: the last part of the course, from the open fairway","note":"two laps and a half"}}}

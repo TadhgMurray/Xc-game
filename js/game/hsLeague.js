@@ -47,14 +47,15 @@ const LATE_TEAMS = /** @type {Record<string, [string, string, string, string][]>
 
 /** @type {{ all: School[], late: School[], byId: Map<string, School> } | null} */
 let LEAGUE = null;
-function build() {
+/** a state of it at a time @returns {Generator<void, { all: School[], late: School[], byId: Map<string, School> }>} */
+function* buildSteps() {
   const all = /** @type {School[]} */ ([]), late = /** @type {School[]} */ ([]);
   const used = new Set(Object.values(HS_TEAMS).flat().map((t) => t[0]));
   const shorts = new Set(Object.values(HS_TEAMS).flat().map((t) => t[1]));
   // (the late states last, so that no other school's name changes)
   for (const [region, states, to] of /** @type {[string, [string, string][], School[]][]} */ ([...Object.entries(STATES).map(([r, s]) => [r, s, all]), ...Object.entries(LATE_STATES).map(([r, s]) => [r, s, late])])) {
     const named = to === late ? states.flatMap(([k]) => LATE_TEAMS[k] ?? []) : /** @type {Record<string, string[][] | undefined>} */ (/** @type {unknown} */ (HS_TEAMS))[region] ?? [];
-    states.forEach(([code], si) => {
+    for (const [si, [code]] of states.entries()) {
       const rng = new RNG(hashStr(`hs-league:${code}`));
       /** @type {Omit<School, 'conf' | 'sect'>[]} */
       const list = named.filter((_, i) => i % states.length === si).map((t) => ({ id: `h${t[1]}`, name: t[0], short: t[1],
@@ -75,9 +76,16 @@ function build() {
       const conf = new Map(cOrd.map((i, k) => [i, Math.floor(k / CONF_SIZE)]));
       const sect = new Map(sOrd.map((i, k) => [i, Math.floor(k / SECT_SIZE)]));
       list.forEach((s, i) => to.push({ ...s, conf: conf.get(i) ?? 0, sect: sect.get(i) ?? 0 }));
-    });
+      yield;
+    }
   }
   return { all, late, byId: new Map([...all, ...late].map((s) => [s.id, s])) };
+}
+function build() { const g = buildSteps(); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** The league made before it's asked for, a state a call: call it till it says true. @returns {() => boolean} */
+export function leagueAhead() {
+  const g = buildSteps();
+  return () => { if (LEAGUE) return true; const r = g.next(); if (r.done) LEAGUE = r.value; return !!r.done; };
 }
 /** Every school there is: in a league with this team in it, New York's too only when it's one of them. @param {string} [team] its id */
 export const schools = (team = '') => { const L = (LEAGUE ??= build()), s = L.byId.get(team); return s && L.late.includes(s) ? everySchool() : L.all; };
