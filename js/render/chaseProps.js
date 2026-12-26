@@ -648,6 +648,37 @@ export function startArch(v, ctx, fog) {
 }
 const ARCH_NEAR = 5.5, ARCH_FAR = 9;
 
+/** the letters of a banner's word, five picture's pixels high: each a stroke's x, y, width and height @type {Record<string, [number, number[][]]>} */
+const LETTERS = {
+  A: [4, [[0, 1, 1, 4], [3, 1, 1, 4], [1, 0, 2, 1], [1, 3, 2, 1]]],
+  F: [4, [[0, 0, 1, 5], [1, 0, 3, 1], [1, 2, 2, 1]]],
+  H: [4, [[0, 0, 1, 5], [3, 0, 1, 5], [1, 2, 2, 1]]],
+  I: [1, [[0, 0, 1, 5]]],
+  N: [5, [[0, 0, 1, 5], [4, 0, 1, 5], [1, 1, 1, 1], [2, 2, 1, 1], [3, 3, 1, 1]]],
+  R: [4, [[0, 0, 1, 5], [1, 0, 2, 1], [3, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 2]]],
+  S: [4, [[1, 0, 3, 1], [0, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 1], [0, 4, 3, 1]]],
+  T: [5, [[0, 0, 5, 1], [2, 1, 1, 4]]],
+};
+/**
+ * The word on an arch's banner, in whole pixels of the picture and on its slope, letter by letter: type that small came out
+ * as specks that changed with every step, and level type ran off a banner seen at a slant. Where five pixels don't
+ * fit, none: a plain band. @param {any} ctx @param {string} text @param {{ x: number, y: number }} A its left end
+ * @param {{ x: number, y: number }} B @param {number} bh how high it is @param {string} col
+ */
+function bannerWord(ctx, text, A, B, bh, col) { // eslint-disable-line max-params -- one banner's word
+  const m = ctx.getTransform(), a = m.a || 1, L = [...text].map((c) => LETTERS[c]), wide = L.reduce((w, l) => w + l[0] + 1, -1);
+  const n = Math.floor(Math.min((bh * a) / 5.8, (Math.abs(B.x - A.x) * a * 0.8) / wide));
+  if (n < 1) return;
+  const X0 = Math.round((((A.x + B.x) / 2) * a + m.e) - (wide * n) / 2), at = (/** @type {number} */ X) => ((A.y + ((B.y - A.y) * ((X - m.e) / a - A.x)) / (B.x - A.x || 1)) * a) + m.f;
+  ctx.fillStyle = col;
+  let X = X0;
+  for (const [w, strokes] of L) {
+    const Y = Math.round(at(X + (w * n) / 2) - 2.5 * n);
+    for (const [x, y, u, h] of strokes) ctx.fillRect((X + x * n - m.e) / a, (Y + y * n - m.f) / a, (u * n) / a, (h * n) / a);
+    X += (w + 1) * n;
+  }
+}
+
 /**
  * An inflatable arch over the course, a banner across the top.
  * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, color] @param {Fog} fog
@@ -675,20 +706,6 @@ export function arch(v, ctx, s, [text, col], fog) {
     ctx.lineTo(P0.x + sx * tube * 0.5, P0.y + (sy * bh) / 2);
   }
   ctx.fill();
-  const tcol = fog(shade(col, -0.2), d), fpx = Math.max(7, bh * 0.82), maxW = Math.abs(R1.x - L1.x) * 0.8;
-  const cx = (L1.x + R1.x) / 2, cy = (L1.y + R1.y) / 2 + bh * 0.04;
-  if (/** @type {any} */ (ctx).isRec) {
-    const img = labelSprite(text, tcol, fpx, maxW);
-    if (img) {
-      const dh = fpx * 1.15, dw = Math.min(maxW, (img.width / img.height) * dh);
-      ctx.fillStyle = tcol;
-      /** @type {any} */ (ctx).drawMask(img, cx - dw / 2, cy - dh / 2, dw, dh);
-      ctx.lineCap = 'butt';
-      return;
-    }
-  }
-  ctx.fillStyle = tcol; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${fpx}px ${FONT}`;
-  ctx.fillText(text, cx, cy, maxW);
+  bannerWord(ctx, text, L1, R1, bh, fog(shade(col, -0.2), d));
   ctx.lineCap = 'butt';
 }
