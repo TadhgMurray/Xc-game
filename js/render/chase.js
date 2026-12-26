@@ -40,11 +40,11 @@ import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, cl
 import { buildFieldSteps, fieldItems } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
+import { drive, driving, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { takePlanted, takePlanting } from './planted.js';
 import { noteShape } from './picturesAhead.js';
-import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
+import { GroundGL, RecCtx, glWanted, landHi, landOf, nearJob, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
 
@@ -214,6 +214,7 @@ export class ChaseView {
   /** samples()'s, kept @type {any[] | undefined} */ _samples;
   /** @type {HTMLCanvasElement | undefined} */ _ghost;
   /** @type {Generator<unknown, void> | undefined} */ _bs;
+  /** @type {Generator<unknown, void> | undefined} agreeSoon's */ _as;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
@@ -246,6 +247,9 @@ export class ChaseView {
     /** whether what is built there is made (builtSteps) */ this.stood = false;
     /** the meshes of what is built there, made before the race (aheadSteps.js), of the first so many of structs
      * @type {{ n: number, M: import('./solids.js').Mesh[] } | null} */ this.structM = null;
+    /** begun before the 3D ground asks for them, while the ground itself is worked out (soon): its heights made to agree (agreeSteps), the photograph's pixels, how near its
+     * corners are to the course (GroundGL.buildSteps), and its context with its shaders compiling (glOn) @type {{ agree?: import('./buildPool.js').Job | null, photo?: import('./buildPool.js').Job, near?: import('./buildPool.js').Job, gl?: GroundGL }} */
+    this.begun = {};
   }
 
   // ---------------------------------------------------------------- geometry
@@ -320,7 +324,10 @@ export class ChaseView {
     }
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevRaw = (/** @type {number} */ p) => this.elevRaw(p);
-    if (!course.track) yield* this.buildGroundSteps(elevRaw);
+    if (!course.track) {
+      yield* this.buildGroundSteps(elevRaw);
+      if (this.begun && this.soon()) this.begun.near = nearJob(this); // (not in aheadSteps.js, which asks for it itself)
+    }
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
@@ -722,6 +729,31 @@ export class ChaseView {
     return this.landZ(SIDE[0], SIDE[1]) - groundZ(G, a.x, a.y);
   }
   /**
+   * The course's heights where it meets itself made to agree (ground.js agree): the job, or null where it never does. Asked for while the
+   * land's files still load, as it needs none of them, and kept for buildGroundSteps. @returns {Generator<unknown, import('./buildPool.js').Job | null>}
+   */
+  *agreeSteps() {
+    const had = this.begun?.agree;
+    if (had !== undefined) return had;
+    const { lap } = this, open = this.openEnd(), T = new Float64Array(lap), pairs = yield* this.sharedGround();
+    for (let p = 0; p < lap; p++) T[p] = this.elevRaw(p) * EX;
+    // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
+    let most = 0;
+    for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
+    const j = pairs.length ? job('agree', [T, pairs, open, clamp(20 + most * 8, 40, 160)]) : null;
+    if (this.begun) this.begun.agree = j;
+    return j;
+  }
+  /** that begun, its files still loading: true once there is no more of it to do here */
+  agreeSoon() {
+    const c = this.sc.course;
+    if (c.track || !workerOn() || driving() || this.begun.agree !== undefined) return true;
+    const all = /** @this {ChaseView} */ function* () { Object.assign(this, yield* chasePlanSteps(this.sc.race.plan, !!c.exact)); yield* this.agreeSteps(); };
+    const g = (this._as ??= all.call(this)), t0 = performance.now();
+    while (performance.now() - t0 < 12) if (g.next().done) { this._as = undefined; return true; }
+    return false;
+  }
+  /**
    * The pairs of lap meters on different stretches that run over each other (a crossing, a start on the finish
    * straight), with how much (1 at the same spot): p, q, weight in threes; some hundred meters at a time.
    * @returns {Generator<void, number[]>}
@@ -813,13 +845,10 @@ export class ChaseView {
       // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
       // the rest of the course keeps its own heights.
       yield;
-      const pairs = yield* v.sharedGround();
+      const j = yield* v.agreeSteps();
       yield;
-      if (pairs.length) {
-        // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
-        let most = 0;
-        for (let k = 0; k < pairs.length; k += 3) most = Math.max(most, Math.abs(T[pairs[k]] - T[pairs[k + 1]]) * pairs[k + 2]);
-        const c = /** @type {Float64Array} */ (yield* wait(job('agree', [T, pairs, open, clamp(20 + most * 8, 40, 160)]))); // (on the worker)
+      if (j) {
+        const c = /** @type {Float64Array} */ (yield* wait(j)); // (on the worker)
         for (let k = 0; k < of.length; k++) if (of[k] >= 0) P[4 * k + 2] += c[of[k]];
       }
       yield;
@@ -841,7 +870,7 @@ export class ChaseView {
     };
     yield;
     // (solved once: kept in the browser for the next race over it)
-    const G = yield* keptGround(groundKey(this.sc.course.id, this.placed, open, [P, hwL, X, Y], [this.buildGroundSteps, this.sharedGround]), () => solve(this));
+    const G = yield* keptGround(groundKey(this.sc.course.id, this.placed, open, [P, hwL, X, Y], [this.buildGroundSteps, this.sharedGround, this.agreeSteps]), () => solve(this));
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
@@ -926,21 +955,22 @@ export class ChaseView {
     return f;
   }
   /** done with: its WebGL context let go of, and what outside it still held it */
-  dispose() { this.glv?.dispose(); dropSun(); }
+  dispose() { this.glv?.dispose(); this.begun.gl?.dispose(); this.begun = {}; dropSun(); }
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
   warmUp(cap = 24) {
     const sc = this.sc;
-    if (!this.ready && lidarPending(sc.course.id)) { waitOff(); return false; } // (its land and trees still loading)
+    if (!this.ready && lidarPending(sc.course.id)) { if (this.agreeSoon()) waitOff(); return false; } // (its land and trees still loading)
     if (!this.ready) { // build in slices so warm-up completes fast without starving input or rendering
       // (none more this call once it waits on the worker: buildPool.js)
+      if (!this._bs) this.photoSoon();
       const g = (this._bs ??= this.buildSteps()), t0 = performance.now();
       while (performance.now() - t0 < Math.min(cap, 16)) {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
-        if (r.value === WAIT) { if (this.scn && !this.warmScn(t0, Math.min(cap, 16))) goOn(); break; } // (and on with them till they are made)
+        if (r.value === WAIT) { if (this.glSoon()) break; if (this.scn && !this.warmScn(t0, Math.min(cap, 16))) goOn(); break; } // (and on with them till they are made)
       }
       return false;
     }
@@ -1604,11 +1634,24 @@ export class ChaseView {
   }
   /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had); lazy: its meshes are made
    * later, a piece at a time (warmUp), else any still to make are made now @param {boolean} [lazy] */
+  /** whether the 3D ground is to be made, on workers, as soon as this is (not where only the land is wanted yet) */
+  soon() { return workerOn() && !driving() && !this.sc.landOnly && !this.sc.course.track && !this.indoor && typeof document !== 'undefined' && glWanted(); }
+  /** the photograph's pixels asked for: the second worker had nothing to do while the first solved the ground, and then all waited on them */
+  photoSoon() {
+    const L = lidarOf(this.sc.course.id);
+    if (L?.photo && L.bytes && this.soon() && !(/** @type {any} */ (globalThis)).__noPhoto) this.begun.photo = job('photoBytes', [L.bytes]);
+  }
+  /** the 3D ground's context made and its shaders begun, while the ground is waited for (true: this call did) */
+  glSoon() {
+    if (this.begun.gl || this.glv !== undefined || !this.soon()) return false;
+    try { this.begun.gl = new GroundGL(this, true); } catch { return false; } // (glOn says so)
+    return true;
+  }
   glOn(lazy = false) {
     if (this.glv === undefined) {
       this.glv = null;
       if (this.gnd && !this.sc.course.track && !this.indoor && typeof document !== 'undefined' && glWanted()) {
-        try { this.glv = new GroundGL(this, lazy); } catch (e) { console.warn('3D ground unavailable', e); }
+        try { this.glv = this.begun.gl ?? new GroundGL(this, lazy); this.begun.gl = undefined; } catch (e) { console.warn('3D ground unavailable', e); }
       }
     }
     if (!lazy) this.glv?.finish();
