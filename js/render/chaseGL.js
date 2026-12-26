@@ -483,7 +483,7 @@ export class GroundGL {
   constructor(v, lazy = false) {
     this.v = v;
     this.cv = document.createElement('canvas');
-    const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, stencil: true, preserveDrawingBuffer: false,
+    const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false,
       powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
@@ -2430,7 +2430,7 @@ export class GroundGL {
     if (this.own && !this.sn) this.atlasAhead(); // (first: it draws to the atlas, and a picture begun would have to be set aside)
     gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
     gl.depthMask(true); // (clear only clears what may be written)
-    gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const dpr = ctx.getTransform().a || 1;
     const depth = () => { if ((/** @type {any} */ (globalThis)).__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } };
     depth();
@@ -2450,7 +2450,7 @@ export class GroundGL {
       gl.uniform3f(U.uSnowC, 0.93, 0.945, 0.965);
     };
     const u = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.u), uL = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uL), uT = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uT);
-    let curP = this.prog;
+    let curP = /** @type {WebGLProgram | null} */ (this.prog);
     gl.useProgram(curP);
     setCommon(u);
     let laceInit = false, treeInit = false;
@@ -2480,22 +2480,19 @@ export class GroundGL {
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
     const maxTreeD = Math.max(720, fogD * 1.15);
-    // (what is a tree in the picture is marked, so the tufts, whose colors know no depth, aren't laid over its trunk)
-    const marks = TG && !pre ? v.scn : null;
-    if (marks) { gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
-    for (const m of this.meshes) {
-      if (marks) gl.stencilFunc(gl.ALWAYS, m.lace ? 1 : 0, 1);
+    /** @param {Mesh} m */
+    const mesh = (m) => {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
       if (m.lines) {
-        if (m.late && !this.v._laid) continue;
+        if (m.late && !this.v._laid) return;
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
         gl.uniform3f(uL.uRope, 0, 0, ropeNear);
         this.drawParts(m, 0, true);
-        continue;
+        return;
       }
       if (m.lace) {
         // Near/mid trees (< SOLID) use alpha-tested FS_LACE; far trees (>= SOLID) use zero-sampler per-vertex progT.
@@ -2510,7 +2507,7 @@ export class GroundGL {
           gl.enable(gl.CULL_FACE);
           this.drawParts(m, 2, true, maxTreeD);
         }
-        continue;
+        return;
       }
       useSolid();
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
@@ -2523,11 +2520,17 @@ export class GroundGL {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);
         gl.disable(gl.BLEND);
-        continue;
+        return;
       }
-      if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
+      if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); return; }
       this.drawParts(m, 0);
-    }
+    };
+    for (const m of this.meshes) if (!m.lace && !m.lines) mesh(m);
+    // (the tufts' colors know no depth: over the ground, and the trees over them, or they'd lie over a trunk. Nor are the trees
+    // marked for them, by a stencil: a shader that throws pixels away then works out every hidden leaf, half as long again a frame in a wood)
+    if (TG && !pre && v.scn) TG.paint(v.scn.tuftColors());
+    curP = null;
+    for (const m of this.meshes) if (m.lace || m.lines) mesh(m);
     gl.disable(gl.CULL_FACE);
     const tf = this.traffic;
     if (tf) { // the cars where they are now (the race's clock)
@@ -2544,7 +2547,6 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) { TG?.warm(this.cv.width, this.cv.height); return; }
-    if (TG && marks) { gl.stencilFunc(gl.EQUAL, 0, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); TG.paint(marks.tuftColors()); gl.disable(gl.STENCIL_TEST); }
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
