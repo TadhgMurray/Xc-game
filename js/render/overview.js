@@ -9,6 +9,7 @@ const AERIAL_IDS = new Set(['mtsac', 'lavern']);
 let aerialMod = null;
 /** @type {Promise<void> | null} */
 let aerialModP = null;
+/** the photographs fetched, again run once they are here @param {() => void} [again] */
 function loadAerials(again) {
   if (aerialMod) return aerialMod;
   if (!aerialModP) aerialModP = import('../data/aerials.js').then((m) => { aerialMod = m; }).catch(() => {});

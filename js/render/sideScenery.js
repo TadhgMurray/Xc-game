@@ -57,7 +57,7 @@ export function skyKind(sc) {
 
 // ------------------------------------------------------------------ build (once per layout)
 /** @param {import('./scene.js').Scene} sc */
-export function buildSide(sc) { for (const step of sideSteps(sc)) while (step() === false); }
+export function buildSide(sc) { for (const step of sideSteps(/** @type {XcScene} */ (sc))) while (step() === false); }
 /**
  * buildSide a piece at a time (Scene.prewarm makes the side view in the background, a piece a
  * frame, while the behind view is on show); one that returns false has more to do: called again.
