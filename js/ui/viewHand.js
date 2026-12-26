@@ -1,10 +1,11 @@
-// The page's side of the behind view drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
+// The page's side of the race drawn on a worker (viewWorker.js; ?viewworker=0 in the address: not). The page keeps the
 // race, the sound and the panels, and sends the race's places as soon as the worker has drawn the last. For what isn't drawn there
-// (the side view, several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
+// (several people on one screen, a race it can't draw: viewPack.js drawable), or if it fails, the page draws as ever.
 
 import { letAheadGo } from '../render/ahead.js';
 import { keptNow, pageFacts, shrunk } from '../render/standIn.js';
 import { VIEW } from '../render/viewOpts.js';
+import { pageClouds } from '../render/sideScenery.js';
 import { drawable, pack, pictureOf, roomFor } from '../render/viewPack.js';
 import { store } from '../util.js';
 
@@ -49,7 +50,7 @@ const small = (/** @type {Worker} */ w, /** @type {string} */ url) => { void shr
  * @param {() => boolean} still whether that page is still up @returns {boolean} false where the page draws, and is to begin on them itself
  */
 export function viewAhead(course, D, n, still) {
-  if (!ON || course.track || store.get('harrier.viewPick') === 'side') return false;
+  if (!ON || course.track) return false;
   try {
     const w = begun?.w ?? open();
     if (begun) clearInterval(begun.timer);
@@ -87,15 +88,15 @@ export class ViewHand {
     const off = cv.transferControlToOffscreen();
     /** @type {unknown[]} what it was last told */ this.told = [];
     /** @type {number[][] | null} */ this.covers = null;
-    try { this.w.postMessage({ k: 'start', kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: window.devicePixelRatio || 1, cv: off, W: scene.W, H: scene.H, q }, [off]); } catch (e) { this.w.terminate(); throw e; }
+    try { this.w.postMessage({ k: 'start', kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: window.devicePixelRatio || 1, cv: off, W: scene.W, H: scene.H, q, view: scene.view, clouds: pageClouds(scene) }, [off]); } catch (e) { this.w.terminate(); throw e; }
     /** the height of the bar below the picture, as last told while it got ready */ this.bar = -1;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
     scene.cv.after(cv);
-    scene.opts.chaseAway = true; // (the page makes no behind view of its own)
+    scene.opts.away = true; // (the page makes no pictures of its own)
     letAheadGo();
   }
   /** the picture is its to draw */
-  get on() { return !this.gone && this.scene.view === 'chase' && this.scene.fixedS === null; }
+  get on() { return !this.gone; }
   /** it is ready to draw; until then told of the bar below the picture, whose height its sky and tree lines are made for */
   ready() {
     const b = this.scene.insetBottom;
@@ -116,9 +117,6 @@ export class ViewHand {
   fail(why) { console.warn('view worker let go', why); this.dispose(); }
   /** the picture moved on by dt: drawn as soon as the one before is. False where the page is to draw it @param {number} dt */
   draw(dt) {
-    const s = this.scene;
-    // (the side view made here as ever, a piece a frame, and once asked for its pictures: the race is drawn there meanwhile)
-    if (this.on && this.warm) { s.dtLast = dt; s.frameNo++; s.pp?.tick(); if ((s.turning ?? 0) > 0) s.turn(); else s.prewarm(); }
     if (!this.on || !this.warm) { if (this.shown) this.show(false); return false; }
     this.moved(dt);
     if (!this.busy) this.send();
@@ -134,14 +132,14 @@ export class ViewHand {
     const { scene, A } = this;
     if (!A) return;
     this.tell();
-    pack(A, scene.race, scene, this.owed, VIEW);
+    pack(A, scene.race, scene, this.owed, VIEW, scene.view === 'side');
     this.owed = 0; this.fresh = false; this.busy = true; this.A = null;
     this.w.postMessage({ k: 'draw', A }, [A.buffer]);
   }
   /** what has been changed since it was last told */
   tell() {
     const s = this.scene, t = this.told, dpr = window.devicePixelRatio;
-    if (s.W !== this.W || s.H !== this.H || dpr !== this.dpr) { this.W = s.W; this.H = s.H; this.dpr = dpr; this.w.postMessage({ k: 'size', W: s.W, H: s.H, dpr }); }
+    if (s.W !== this.W || s.H !== this.H || dpr !== this.dpr) { this.W = s.W; this.H = s.H; this.dpr = dpr; this.w.postMessage({ k: 'size', W: s.W, H: s.H, dpr, clouds: pageClouds(s) }); }
     if (s.covers !== this.covers) { this.covers = s.covers; this.w.postMessage({ k: 'over', covers: s.covers }); }
     if (t.length && t[0] === s.rival && t[1] === s.highlightTeam && t[2] === s.labels && t[3] === s.ghost) return;
     const first = !t.length;
@@ -153,6 +151,6 @@ export class ViewHand {
   dispose() {
     if (this.gone) return;
     this.gone = true; this.w.terminate(); this.cv.remove(); this.idle?.();
-    this.scene.opts.chaseAway = false;
+    this.scene.opts.away = false;
   }
 }

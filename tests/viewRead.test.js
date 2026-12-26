@@ -1,4 +1,4 @@
-// What the behind view's drawing reads off a race is sent to the worker that draws it (viewPack.js), whatever is added to either: here
+// What the drawing, from behind and from the side, reads off a race is sent to the worker that draws it (viewPack.js), whatever is added to either: here
 // the race as the worker has it is drawn in a browser, with a trap on each thing the page's own race has. Read what wasn't sent, or what
 // was sent once and has changed since, and this fails, saying what: it goes in viewPack.js, pictureOf and raceFrom if it stays the same all
 // race, pack and unpack if it doesn't. (Without it the worker stopped, and the page drew the race as if nobody had asked for one.)
@@ -81,10 +81,10 @@ async function reads(o) {
   });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
-  s.view = 'chase'; s.follow = race.runners[5]; on = true; s.setRace(far);
+  s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
   for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
   let frames = 0;
-  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null };
+  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null };
   for (const at of [0, 20, 400, 900, Infinity]) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
@@ -106,12 +106,13 @@ const DAYS = [
 ];
 
 test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
-  for (const [name, o] of DAYS) {
+  for (const view of ['chase', 'side']) for (const [day, o] of DAYS) {
+    const name = `${day}, ${view}`;
     await onPage('', async (pg) => {
       await pg.evaluate(`globalThis.setUp = ${setUp}`);
-      const r = await pg.evaluate(reads, o);
+      const r = await pg.evaluate(reads, { ...o, view });
       assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
-      if (r.drawable) { assert.equal(r.frames, 30); assert.ok(r.ground, `${name}: drawn on the 3D ground`); }
+      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase', `${name}: from behind, drawn on the 3D ground`); }
     });
   }
 });
