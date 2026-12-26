@@ -263,6 +263,8 @@ const REAL_ROWS = [
   ['stanfordgc', 'colW', 6000, 1232.5, 'Elise Cranny (Stanford)', 'Winning time, 2018 Stanford Invitational'],
   ['stanfordgc', 'hsB', 5000, 910.9, 'Jacob Stanford (La Costa Canyon)', 'Seeded race winning time, 2018 Stanford Invitational'],
   ['stanfordgc', 'hsG', 5000, 1028.5, 'Kristin Fahy (La Costa Canyon)', 'Seeded race winning time, 2018 Stanford Invitational'],
+  ['oaklawn', 'hsB', 5000, 931.5, 'Brian Burns (Bentonville)', '6A winning time, 2025 state championships'],
+  ['oaklawn', 'hsG', 5000, 1049.5, 'Lilly Beshears (Har-Ber)', '6A winning time, 2025 state championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
