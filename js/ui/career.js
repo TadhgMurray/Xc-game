@@ -353,7 +353,7 @@ export function hub(app, c, flash, mp = null) {
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); interviewClicks(c); wireFolds($('#scr-page'));
   void lateRecords(c);
-  if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))), true);
+  if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
 }
 
@@ -450,7 +450,7 @@ function trainWeeks(app, c, toMeet, race) {
   K.saveCareer(c);
   const last = reps[reps.length - 1], n = reps.length, early = CA.stoppedLine(why);
   const got = gainLines({ gains, injured: 0, events: [], workouts: last.workouts, src: n === 1 ? last.src : undefined });
-  if (race) for (const l of got) { l.t = `Training: ${l.t}`; if (l.brief) l.brief = `Training: ${l.brief}`; } // (the race's own are above)
+  if (race) for (const l of got) { if (!/^Training/.test(l.t)) l.t = `Training: ${l.t}`; if (l.brief) l.brief = `Training: ${l.brief}`; } // (the race's own are above)
   const out = [...(race?.lines ?? []), ...(early ? [{ t: early, w: 3 }] : []), ...TR.reportLines(c, last), ...got,
     { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...lines, ...newsLines(news)];
   if (st === 'season-end') { seasonEnd(app, c, { title: 'Season over', lines: out }); return; }
