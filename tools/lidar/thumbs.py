@@ -9,7 +9,7 @@ Writes img/thumb/<id>.jpg (USGS NAIP, turned into the world by the course's fit 
 for each id, T = [a, 0, 0, d, e, f], the photo's unit square (u east, v south from its north-west corner) -> map units:
 mx = a*u + e, my = d*v + f.
 """
-import argparse, io, json, math, os, time, urllib.request
+import sys, argparse, io, json, math, os, time, urllib.request
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from frame import merc as inmerc
 from PIL import Image
