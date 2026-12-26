@@ -2,6 +2,7 @@
 // link, the team page, and setting your week. Race day is in teamLive.js; what the two share
 // (the backend, the team's room) in teamNet.js.
 
+import { keepTeam } from '../game/pastCareers.js';
 import { esc, ordinal, fmtTime, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
@@ -24,6 +25,8 @@ import {
 } from './teamNet.js';
 import { raceDay } from './teamLive.js';
 import { runSteps } from './runOut.js';
+import { lastSeasonPanel, pastSeasons, teamSeason } from './teamSeasons.js';
+import { wireSeasons } from './seasons.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
@@ -242,7 +245,7 @@ async function joinPage(app, code) {
         await TS.joinTeam(code); joined = true;
         const c = tc.startCareer(def, runnerOpts(r, others.length + 1), { uid: me.uid, g: clk.g }), who = { uid: me.uid, owner, def, c };
         /** @type {Team} */
-        const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true };
+        const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true, seen: pos.season - 1 };
         TC.addTeam(T); await sync(T);
         await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${stop(c.team.name)}`, k: 'good' }] }]);
       } catch (err) {
@@ -371,7 +374,8 @@ const inviteLink = (/** @type {Team} */ T) => { try { const u = new URL(location
 /** @param {App} app @param {Team} T @param {Flash[] | null} [flash] @param {{ syncing?: boolean }} [o] */
 function teamPage(app, T, flash = null, { syncing = false } = {}) {
   if (net.view.kind !== 'live') setView('team', T);
-  const st = stateOf(T), def = st.def, now = st.clk.g, c = T.c, g = Math.min(now, TC.careerStep(c)), mine = TC.careerStep(c) === now;
+  const st = stateOf(T); TC.keepSeasons(T, st);
+  const def = st.def, now = st.clk.g, c = T.c, g = Math.min(now, TC.careerStep(c)), mine = TC.careerStep(c) === now;
   const pos = tc.stepPos(def, g), isOwner = T.uid === T.owner, needSet = mine && (TC.linkOf(c)?.set ?? 0) < now && !c.over;
   const members = Object.entries(st.rows).filter(([, r]) => !r.left && r.ath);
   const results = /** @type {MeetRow[]} */ (TC.seasonResults(def, st.sheets, pos.season, st.rows));
@@ -392,14 +396,16 @@ function teamPage(app, T, flash = null, { syncing = false } = {}) {
   /** @type {(string | [string, string])[]} */
   const mCols = [['Wk', 'class="opt"'], 'Meet', ...divs.map((d) => /** @type {[string, string]} */ ([divShort(d), 'class="r"'])), ['You', 'class="r"']];
   const sCols = /** @type {(string | [string, string])[]} */ (['Runner', ['OVR', 'class="r opt"'], ['Races', 'class="r"'], ['Best', 'class="r"'], ['Teammates', 'class="r" title="Times ahead of a teammate on the team, and behind"']]);
-  const pg = page(app, def.name, `${panelsHtml(flash)}${wkCard}${trackPanel(T, def, pos, TC.oldMembers(st.rows), isOwner)}
+  const pg = page(app, def.name, `${panelsHtml(flash)}${lastSeasonPanel(T, pos.season)}${wkCard}${trackPanel(T, def, pos, TC.oldMembers(st.rows), isOwner)}
     ${pos.tier === 'college' ? "<p class=\"muted mpc-small\">Transfers aren't open in a team career: the team stays at one college. To race for another college, leave the team and start a career of your own.</p>" : ''}
     ${collegeHtml(def, pos, isOwner && TC.canPickCollege(def, now) && pos.season >= 3)}
     ${panel('Meets this season', tableHtml(mCols, results.map((x) => (x.part !== 'xc' ? trackRow : xcRow)(T, x, divs, myDiv, now)).join(''), 'res tc-res'))}
     ${panel('The team this season', `${tableHtml(sCols, table.map((x) => standingRows(T, x)).join(''), 'res tc-table')}<p class="muted pf-small">Teammates: times ahead of and behind a teammate who plays.</p>`)}
+    ${pastSeasons(T, pos.season)}
     ${panel('Invite friends', `<div class="mp-code lg-code"><span class="label">Team code</span><b class="lcd">${esc(T.code)}</b><small>Friends join from Race friends, Team career, or with the link.</small></div>${link ? `<div class="mp-join-row tc-link"><input type="text" readonly value="${esc(link)}" aria-label="Invite link" id="tc-link"><button class="btn" data-o="copy">Copy</button></div>` : ''}`)}
     <div class="btn-row"><button class="btn small" data-o="runner">Your runner</button><button class="btn small ghost" data-o="leave">Leave the team</button></div>`, { back: () => { leaveRoom(); void teamEntry(app); }, code: T.code });
   pg.onclick = (e) => { const b = hit(e); if (b) void teamClick(app, T, b, needSet && b.dataset.o === 'set'); };
+  wireSeasons((n) => teamSeason(T, n));
   void watchRoom(T, { g: TC.careerStep(c), div: myDiv, host: null });
   if (net.room) net.room.onChange = () => { if (isView('team', T) && $opt(`#scr-page.on .tc[data-code="${T.code}"]`)) markOnline(); };
   keepFresh(app, T);
@@ -418,6 +424,7 @@ async function teamClick(app, T, b, toSet) {
   if (o === 'back') { leaveRoom(); return teamEntry(app); }
   if (b.dataset.who) { const d = $opt(`.tc-detail[data-for="${CSS.escape(b.dataset.who)}"]`, $('#scr-page')); if (d) d.hidden = !d.hidden; return; }
   if (o === 'set' || o === 'runner') return openHub(app, T, toSet);
+  if (o === 'seen') { TC.sawSeason(T, tc.stepPos(stateOf(T).def, Math.min(g, TC.careerStep(T.c))).season - 1); return step(app, T); }
   if (o === 'refresh') { /** @type {HTMLButtonElement} */ (b).disabled = true; await sync(T); return step(app, T); }
   if (o === 'go') { TC.goNow(T, g); await sync(T); return step(app, T, [{ title: 'Moved on', lines: [{ t: "The week moved on. Anyone who hadn't set theirs gets their plan." }] }]); }
   if (o === 'track-on' || o === 'track-off') { const on = o === 'track-on'; if (TC.setTrack(T, on, g)) { await sync(T); app.toast(on ? 'Track seasons from next season.' : 'Cross country only.'); } else app.toast("That can't change now."); return step(app, T); }
@@ -425,9 +432,9 @@ async function teamClick(app, T, b, toSet) {
   if (o === 'copy') { const i = /** @type {HTMLInputElement} */ ($('#tc-link')); try { await navigator.clipboard.writeText(i.value); app.toast('Link copied.'); } catch { i.select(); app.toast('Copy the link from the box.'); } return; }
   if (o === 'leave') {
     const def = stateOf(T).def;
-    ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
+    ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. Your results stay under Past careers on the menu. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
       try { await TS.putRow(T.code, TC.trimRow({ ...T.row, left: true })); if (T.uid !== T.owner) await TS.leaveTeam(T.code); } catch (err) { console.warn(err); }
-      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${stop(def.name)}`);
+      leaveRoom(); TC.dropTeam(T.code); keepTeam(T); await teamEntry(app, `You left ${stop(def.name)}`);
     });
   }
 }

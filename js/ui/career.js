@@ -26,6 +26,7 @@ import { goalPage, goalPanel, goalEndHtml } from './goal.js';
 import { minutesPanel } from './minutes.js';
 import { inJv } from '../game/varsity.js';
 import { canSkip, canStudy } from '../game/early.js';
+import { careerSeason, careerSeasons, wireSeasons, xcTable } from './seasons.js';
 import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
@@ -42,15 +43,16 @@ import { active as tutOn } from '../game/tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
 import { setBookCareer } from '../game/records.js';
 import { $, $$, $opt, hit, courseOf, DIVS, teamScores } from './screenTypes.js';
+import { wayLine, whyNotState } from '../game/homeState.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
-import { slotPicker } from './slots.js';
+import { slotPicker, KEPT } from './slots.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
   niggleCard, rehabCard, bodyPanel, bodyPeek, recruitPeek, formLine, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
-import { fcText, fcMore, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
+import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
 import { runOut } from './runOut.js';
 
 export { animateRunner } from './careerCreate.js';
@@ -68,7 +70,7 @@ export { fcText, fcMore } from './careerTrack.js';
 /** @typedef {import('./screenTypes.js').Flash} Flash */
 /** @typedef {import('./careerTrack.js').Entry} Entry */
 /** @typedef {import('./careerTrack.js').Going} Going */
-/** @typedef {{ head?: string, together?: string | null, allWeeks?: boolean, onAct?: (act: string | undefined) => boolean }} Turn */
+/** @typedef {{ head?: string, atMeet?: string, together?: string | null, allWeeks?: boolean, onAct?: (act: string | undefined) => boolean }} Turn */
 /** @typedef {(app: App, c: Career, flash?: Flash | null) => void} Route */
 /** @typedef {import('../game/programs.js').Program} Program */
 /** @typedef {import('../game/careerMeet.js').Squad} Squad */
@@ -96,7 +98,7 @@ function openCareer(app) {
 const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back);
 /** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
 export function careerEntry(app) {
-  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
+  slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', past: (raw) => { const c = K.migrateCareer(raw); return c && PR.hasRaced(c) ? () => PR.keepCareer(c) : null; }, newLabel: 'New career', screen: 'career-slots',
     open: () => openCareer(app), create: (back) => startCareer(app, back) });
 }
 /** Continue career on the menu: straight into the career played last. @param {App} app */
@@ -201,9 +203,10 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>${inJv(c, meet) ? '' : wayHtml(wayLine(meet))}` + said;
   }
-  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
+  const why = whyNotState(c, meet);
+  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${why ? `${esc(why)} This is a training week.` : 'Not qualified. Training week.'}</p>`;
 }
 
 /** @param {Program} prog */
@@ -257,7 +260,7 @@ function weekCard(c, W, flash, mp) {
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
-      ${weekHead(c, W)}
+      ${weekHead(c, W)}${mp?.atMeet ?? ''}
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
       ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
@@ -335,6 +338,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
     ${open ? '' : schedule}
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
+    ${careerSeasons(c, foldRow)}
     ${open ? '' : diary}</div>
   ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}` };
 }
@@ -352,7 +356,7 @@ export function hub(app, c, flash, mp = null) {
   app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
-  wireHub(app, c, W, mp); wireFolds($('#scr-page'));
+  wireHub(app, c, W, mp); wireFolds($('#scr-page')); wireSeasons((s) => careerSeason(c, s));
   void lateRecords(c);
   if (W.iRace && !W.trk && !c.mp && !mp?.allWeeks) aheadMeet(c, (k) => K.meetSetup(k, meetOf(weekOf(k))));
   TUT.onHub(app, c, 'career', () => K.saveCareer(c));
@@ -544,10 +548,6 @@ function backEarly(app, c) {
 }
 
 // ---------------------------------------------------------------- season transitions
-/** @param {HistoryEntry[]} rows */
-const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Course', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<small class="muted opt-in">${esc(courseName(h.course))}</small></td><td class="opt">${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
-
 /** @param {Career} c @param {{ trk: boolean, toTrack: boolean, indoor: boolean }} o */
 function seasonTitle(c, { trk, toTrack, indoor }) {
   if (indoor) return 'Indoor season over';
@@ -583,11 +583,11 @@ function seasonEnd(app, c, flash) {
   /** @type {'xc' | 'indoor' | 'outdoor'} */
   let part = trk ? 'outdoor' : 'xc';
   if (trk && indoor) part = 'indoor';
-  const line = seasonLine(c, part);
+  const line = seasonLine(c, part), st = c.sched.map((e) => K.meetOf(e)).find((m) => m?.key === (trk ? 'tstate' : 'state')), why = st ? whyNotState(c, st) : '';
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
+    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
@@ -635,12 +635,12 @@ function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash
 const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
 /** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
 export function askRetire(app, c, yes) {
-  const gone = c.mp ? 'Your career ends here. Your page is kept under Past runners on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past runners on the menu, with every result.${others()}`;
+  const gone = c.mp ? 'Your career ends here. Your page is kept under Past careers on the menu.' : `Your career ends here, and this deletes the save for good. Your page stays under Past careers on the menu, with every result.${others()}`;
   ask(app, `<h3>Hang up the spikes?</h3><p>${gone}</p>`, ['Retire', 'Keep going'], yes);
 }
 /** @param {App} app @param {Career} c */
 function askAbandon(app, c) {
-  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); app.home(); });
+  ask(app, `<h3>Abandon this career?</h3><p>This deletes the save for good.${PR.hasRaced(c) ? ` ${KEPT}` : ''}${others()}</p>`, ['Delete career', 'Keep going'], () => { K.deleteCareer(c.slot); PR.keepCareer(c); app.home(); });
 }
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {

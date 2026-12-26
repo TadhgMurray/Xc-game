@@ -409,7 +409,7 @@ test('body: niggles build up from mileage jumps and intensity, and warn before t
   assert.ok(b.hist.some((h) => h.kind === 'niggle' && h.choice === 'train') && b.hist.some((h) => h.kind === 'injury'), 'history keeps the flare, the choice and the injury');
 }));
 
-test('body: racing loads it too: downhills, hard ground, spikes and back-to-back weeks', () => {
+test('body: racing loads it too: downhills, hard ground, spikes and back-to-back weeks', () => seeded(1, () => {
   const g = (id) => K.courseGround(courseById(id));
   assert.ok(g('mtsac').hard > g('glendoveer').hard + 0.4, 'dry Mt. SAC is harder ground than muddy Glendoveer');
   assert.ok(g('moesgaard').downhill > g('lavern').downhill, 'Moesgaard has more downhill than LaVern Gibson');
@@ -429,7 +429,7 @@ test('body: racing loads it too: downhills, hard ground, spikes and back-to-back
   const r = K.buildMeet(c, e.meet); r.simulateToEnd(DT); K.recordMeet(c, r, e.meet);
   K.nextWeek(c);
   assert.ok(Object.values(loads(c)).reduce((s, v) => s + v, 0) > before + 0.5, 'the race added load');
-});
+}));
 
 test('body: the coach\'s philosophy changes how fast niggles build', () => {
   const at = (phil) => {

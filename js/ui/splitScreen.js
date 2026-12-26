@@ -16,6 +16,7 @@ import { $, $opt, $canvas } from './screenTypes.js';
 import { Scene } from '../render/scene.js';
 import { drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
+import { splitHand } from './viewHand.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Runner} Runner */
@@ -158,6 +159,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
     return { P, cell, foot: $('.sv-foot', cell), btn: $('.sv-view', cell), sc };
   });
   const infoCell = $opt('.sv-info', box);
+  /** all of them drawn by one worker, where there can be one */ const hand = splitHand(views.map((v) => v.sc), artW);
   let t = 0;
   /** @type {typeof views[number] | null} the one with the whole screen */ let solo = null;
   // the grid again, then each view's size and what its panel covers
@@ -181,7 +183,8 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   return {
     /** each player's view */ get scenes() { return solo ? [main] : views.map((v) => v.sc); },
     // the views' WebGL contexts let go of with the race (the palette pass they share among them too)
-    cleanup() { for (const v of views) v.sc.dispose(); /** @type {{ gq?: { g?: { dispose(): void } } }} */ (shared).gq?.g?.dispose(); },
+    hand,
+    cleanup() { hand?.leave(); for (const v of views) v.sc.dispose(); /** @type {{ gq?: { g?: { dispose(): void } } }} */ (shared).gq?.g?.dispose(); },
     // the race, a view at a time
     /** @param {number} dt */
     draw(dt) {
@@ -192,12 +195,13 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
         if (sc.style !== main.style) { sc.useStyle(main.style); sc.resize(true); sc.dropChase(); }
         sc.zoomTarget = main.zoomTarget; sc.timeScale = main.timeScale;
         sc.follow = viewTarget(race, locals, v.P);
-        sc.frame(dt);
+        if (!hand?.on) sc.frame(dt);
       }
-      if (race.cuts && (solo = readySolo({ race, locals, views, main, box, root }, shared.tick))) layout();
+      if (hand?.on) hand.draw(dt); else hand?.clear();
+      if (race.cuts && (solo = readySolo({ race, locals, views, main, box, root }, shared.tick))) { layout(); main.frame(0); if (hand) { hand.made = true; hand.leave(); } } // (the whole screen is the page's to draw)
     },
     // the first frame's pictures, a piece a call, view by view
-    warmUp: () => views.every((v) => v.sc.warmUp()),
+    warmUp: () => (solo ? main.warmUp() : views.every((v) => v.sc.warmUp())),
     /** @param {number} dt */
     hud(dt) {
       t -= dt;
@@ -219,6 +223,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
     setAll(view) { for (const v of views) v.sc.view = view; remember(); },
     resize: layout,
     remove() {
+      hand?.leave();
       box.remove();
       if (speed && speedHome && speed.parentElement !== speedHome) speedHome.appendChild(speed);
       root.classList.remove('mp-split', 'mp-solo');

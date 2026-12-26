@@ -16,6 +16,7 @@ import {
   programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, adjusted, divOf,
   DIVISIONS,
 } from './programs.js';
+import { regionOfState } from './homeState.js';
 import { hsRegion } from './regions.js';
 import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
@@ -95,13 +96,17 @@ export * from './careerMeet.js';
  */
 /**
  * How a meet qualifies runners for the next: top places (per event, on the track), teams, at-large bids, a standard.
+ * In a real state's rounds (homeState.js) also: any (the individual places count on a qualifying team or not), times that get
+ * you in whatever the place, min (a place counts only with it), best (the season's best time counts), next (a time
+ * lets in only this many more, the next to finish).
  * @typedef {{indiv?:number, teams?:number, atLarge?:number, top?:number|Partial<Record<number, number>>,
- *   std?:string}} Qualify
+ *   std?:string, any?:number, times?:Partial<Record<number, number>>, min?:Partial<Record<number, number>>, best?:number, next?:number}} Qualify
  */
 /**
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
  * in indoor.js and track.js have `track`).
  * @typedef {object} Meet
+ * @property {string | null} [cls] and the class, as in js/data/stateMarks.js (none: the largest)
  * @property {string} key
  * @property {string} name
  * @property {string} course
@@ -111,6 +116,7 @@ export * from './careerMeet.js';
  * @property {string} [champ]
  * @property {string} [needs] the meet whose qualifying this one needs
  * @property {Qualify} [qualify]
+ * @property {string} [st] a real state's own meet: its postal code (homeState.js)
  * @property {boolean} [open]
  * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
  * @property {string} [rather] the bigger meet the same weekend
@@ -184,6 +190,7 @@ export * from './careerMeet.js';
  * @property {Me} ath
  * @property {Sex} sex
  * @property {string} region the high school region
+ * @property {string} [state] the state you go to high school in, by postal code (none: a career from before states)
  * @property {Archetype} archetype
  * @property {Talent} talent
  * @property {Tier} tier
@@ -202,7 +209,7 @@ export * from './careerMeet.js';
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
  * @property {Partial<Record<string, MeetResult>>} results by `season:meet key`
- * @property {Record<string, boolean|QualHow|null>} qual meet key: qualified; meet key + 'How': how
+ * @property {Record<string, boolean|string|null>} qual meet key: qualified; meet key + 'How': how (a QualHow); + 'Miss': why not, for a real state's round
  * @property {Record<string, {time:number, s:number, meet:string}>} prs course PRs, by `course:distance`
  * @property {Result[]} history
  * @property {Trophy[]} trophies
@@ -353,7 +360,7 @@ export function classLabel(c) {
 
 /**
  * @param {{sex:Sex, talent:Talent, archetype:Archetype, tactic?:Tactic, first?:string, last?:string, region:string,
- *   look?:object, school:(string|number)[], seed?:number, coached?:boolean, mp?:SharedLink|TeamLink}} o
+ *   state?:string, look?:object, school:(string|number)[], schoolId?:string, seed?:number, coached?:boolean, mp?:SharedLink|TeamLink}} o
  * @returns {Career}
  */
 export function newCareer(o) {
@@ -361,7 +368,7 @@ export function newCareer(o) {
   const rng = new RNG(seed);
   const tal = TALENT[o.talent];
   // (an old 'West' is California or the Southwest, by the school)
-  const region = hsRegion(o.region, String(o.school[0])) ?? 'Northeast';
+  const region = regionOfState(o.state) ?? hsRegion(o.region, String(o.school[0])) ?? 'Northeast';
   const ath = newAthlete(rng, {
     sex: o.sex, level: tal.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14, region,
   }, 'hs');
@@ -376,14 +383,15 @@ export function newCareer(o) {
   Object.assign(ath.look, o.look ?? {});
   const me = Object.assign(ath, { body: ensureBody(ath) });
   me.body.part = 'xc';
-  const school = { ...teamFromTuple(o.school, 'h'), region, kitStyle: /** @type {KitStyle} */ ('sash') };
+  const school = { ...teamFromTuple(o.school, 'h'), ...(o.state && o.schoolId ? { id: o.schoolId } : {}), region, kitStyle: /** @type {KitStyle} */ ('sash') };
   /** @type {Career} */
   const c = {
     v: 2, seed, ath: me, sex: o.sex, region, archetype: o.archetype, talent: o.talent,
     tier: 'hs', year: 1, season: 1, wi: 0, part: 'xc',
     team: school, mates: [], coaches: coachNames(),
     plan: { focus: 'base', miles: MILES.hs.def },
-    sched: seasonSchedule('hs', region, 1),
+    ...(o.state ? { state: o.state } : {}),
+    sched: seasonSchedule('hs', region, 1, { state: o.state, school: school.id }),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
@@ -504,7 +512,7 @@ const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed,
 function freshSchedule(c) {
   const p = program(c);
   if (p) return collegeCareerSchedule(p, c.season, c.sex);
-  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season);
+  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season, { state: c.state, school: c.team.id });
 }
 
 // A new runner, with the training state every athlete in a career has (yr: their school year).

@@ -23,6 +23,7 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 export const KNOWN = {
   yankton: [[519, -272, 'the edge of a parking lot'], [142, -411, 'the path ends at the west lot'], [121, -323, 'the path between two fields stops'], [478, -76, 'the path between two fields stops'],
     [408, -111, 'the path between two fields stops']],
+  parliament: [[511, -947, "the street ends at the Heath's gate"]],
   hpa: [[341, -508, 'the edge of a parking lot'], [513, -394, 'the edge of the lot behind the arts center'], [361, -447, 'the yard ends beside the pool'], [601, -224, 'the drive ends at the Energy Lab'],
     [571, -252, 'the drive ends in front of the Energy Lab'], [348, -387, 'the path ends at the student union'], [370, -432, 'the lane ends at a shed']],
   natchitoches: [[530, -434, 'the gravel drive ends behind the track'], [577, -208, 'the edge of a parking lot']],
@@ -73,7 +74,6 @@ export const KNOWN = {
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
-  cedarville: [[609, -985, 'a drive ends at the field']],
   calvin: [[102, -757, 'a lane ends in the trees']],
   hardwick: [[808, -203, 'a street end between houses']],
   harlow: [[183, -285, 'the edge of a parking lot'], [147, -330, 'the edge of a parking lot'], [101, -388, 'the edge of a parking lot'], [68, -432, 'the edge of a parking lot']],

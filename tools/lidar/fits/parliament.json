@@ -1,1 +1,1 @@
-{"id": "parliament", "lat": 51.5605, "lon": -0.158, "A": [[0.9, 0.0, -696.2718929700852], [0.0, 0.9, 893.71988780756]], "mean": 0, "src": "official course map, fitted by eye on aerial photos"}
+{"id": "parliament", "lat": 51.5605, "lon": -0.158, "A": [[0.9965306868469709, 0, -754.1609069014612], [0, 0.9965306868469709, 760.3631497270941]], "mean": 6, "scale": 0.9965306868469709, "src": "English National course maps, fitted to OpenStreetMap's paths and ponds"}
