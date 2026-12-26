@@ -1,5 +1,6 @@
 // What stands at a course already, for outlines.py: node tools/lidar/near.mjs <id> -> {X, Y (the line, every meter, world metres),
 // feet: the ground its own structures and map's blocks cover, box: the photo's ground}
+import process from 'node:process';
 import { OPEN, viewOf } from '../structures.mjs';
 import { lidarOf } from '../../js/render/lidar.js';
 

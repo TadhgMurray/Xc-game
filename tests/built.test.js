@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { decodeOsmBin } from '../js/render/lidar.js';
+import { bldSolids, BLD_NEAR } from '../js/render/chaseRoads.js';
 import { OPEN, viewOf } from '../tools/structures.mjs';
 
 const at = (/** @type {number[]} */ b) => Array.from({ length: (b.length - 1) / 2 }, (_, k) => [b[1 + 2 * k], b[2 + 2 * k]]);
@@ -28,3 +29,19 @@ for (const f of readdirSync(new URL('../js/data/built/', import.meta.url))) {
     assert.deepEqual(decodeOsmBin(u).blds.map((q) => q.map((x) => +x.toFixed(1) + 0)), BUILT.map((/** @type {number[]} */ q) => q.map((x) => x + 0)));
   });
 }
+
+test('houses as the race draws them: all a runner can see, and nothing else', () => {
+  // a course round a square of 200 m, one house inside it, one beside it, one at the drawing distance's far side
+  const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
+  const box = (x, y) => [6, x, y, x + 12, y, x + 12, y + 9, x, y + 9], blds = [box(90, 90), box(290, 90), box(200 + BLD_NEAR + 60, 90)], flat = () => 0;
+  const all = bldSolids(blds, flat), seen = bldSolids(blds, flat, 0, way), walls = (s) => s.faces.filter((f) => Math.abs(f.n[2]) < 0.1 && !f.decal && f.p.some((q) => q[2] < 0));
+  assert.equal(all.length, 3);
+  assert.equal(seen.length, 2, 'one past where houses are drawn is not made');
+  assert.equal(walls(seen[0]).length, 4, 'inside the course: every wall is seen from somewhere');
+  assert.deepEqual(walls(seen[1]).map((f) => f.n.map((v) => Math.round(v))).filter((n) => n[0] === 1), [], 'beside it: not its far wall');
+  assert.equal(walls(seen[1]).length, 3);
+  // what is left is as it was: each face one of the whole house's, its corners and color the same (its eaves' underside aside)
+  const key = (f) => JSON.stringify([f.p, f.c].map((L) => L.flat().map((v) => Math.round(v * 1000) / 1000)).map((L, i) => (i ? L : L.slice().sort((a, b) => a - b))));
+  const had = new Set(all.flatMap((s) => s.faces.map(key)));
+  assert.deepEqual(seen[0].faces.filter((f) => !had.has(key(f))), []);
+});
