@@ -4,7 +4,7 @@
 import { esc, clamp, ordinal, signPct } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { meetDistance, eventIn, xcDist, courseFor } from '../data/courses.js';
-import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName } from '../game/training.js';
+import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
@@ -329,12 +329,11 @@ export function rehabCard(c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj || !(a.injury > 0)) return '';
   const I = /** @type {InjuryDef} */ (INJ[inj.type] ?? INJ.knock);
-  const back = (/** @type {keyof typeof REH} */ p) => Math.max(1, Math.ceil(inj.left / REH[p].heal - 1e-6));
   const cost = /** @type {{ text: string }} */ (K.physioCost(c));
   const where = inj.site ? siteName(a, inj.site) : '';
-  const opt = (/** @type {keyof typeof REH} */ p, /** @type {string} */ extra = '') => `<button class="plan ${inj.chosen && inj.plan === p ? 'on' : ''}" data-rehab="${p}"><b>${esc(REH[p].label)}</b><span>Back in ${wks(back(p))}. −${fitPct(REH[p].fit)}% fitness a week.${extra}</span></button>`;
-  return `<div class="formbox bad" id="rehab"><div class="fb-num"><span class="label">Injured</span><b class="num">${a.injury} wk</b><span class="tag red">${esc(I.label)}</span></div><div class="fb-txt">
-    <p><b>${esc(I.label)}${where ? ` (${esc(where)})` : ''}${inj.re ? ', again' : ''}.</b> ${inj.cause ? `From ${esc(CAUSE[inj.cause] || inj.cause)}. ` : ''}${wks(a.injury)} to go.${inj.chosen ? '' : ' <b>Pick a rehab plan.</b>'}</p>
+  const opt = (/** @type {keyof typeof REH} */ p, /** @type {string} */ extra = '') => `<button class="plan ${inj.chosen && inj.plan === p ? 'on' : ''}" data-rehab="${p}"><b>${esc(REH[p].label)}</b><span>Back in ${wks(weeksOut(a, p))}. −${fitPct(REH[p].fit)}% fitness a week.${extra}</span></button>`;
+  return `<div class="formbox bad" id="rehab"><div class="fb-num"><span class="label">Injured</span><b class="num">${weeksOut(a)} wk</b><span class="tag red">${esc(I.label)}</span></div><div class="fb-txt">
+    <p><b>${esc(I.label)}${where ? ` (${esc(where)})` : ''}${inj.re ? ', again' : ''}.</b> ${inj.cause ? `From ${esc(CAUSE[inj.cause] || inj.cause)}. ` : ''}${wks(weeksOut(a))} to go.${inj.chosen ? '' : ' <b>Pick a rehab plan.</b>'}</p>
     <div class="plan-grid">${opt('rest')}${opt('cross')}${opt('physio', ` ${esc(cap(cost.text))}.`)}</div>
     <p class="muted" style="font-size:14px;margin:10px 0 0"><button class="btn small ghost" data-act="back-early" style="min-height:30px;padding:2px 10px">Come back now</button></p>
   </div></div>`;
@@ -353,7 +352,7 @@ function siteMode(b, s) {
   return `, ${b.mode === 'rest' ? 'resting it' : 'cross-training'}`;
 }
 /** @param {Career['ath']} a @param {{ type: string, site?: string | null } | null | undefined} inj */
-const injLine = (a, inj) => (inj ? `<p class="selline out" style="margin:0 0 8px"><b>${esc(INJ[inj.type]?.label ?? '')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}, ${wks(a.injury)} to go.</p>` : '');
+const injLine = (a, inj) => (inj ? `<p class="selline out" style="margin:0 0 8px"><b>${esc(INJ[inj.type]?.label ?? '')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}, ${wks(weeksOut(a))} to go.</p>` : '');
 /** @param {Career['ath']} a @param {import('./screenTypes.js').Body} b @param {boolean} hasInj */
 function modeLine(a, b, hasInj) {
   if (hasInj || b.mode === 'train' || !b.modeSite) return '';
@@ -364,7 +363,7 @@ function modeLine(a, b, hasInj) {
 export function bodyPeek(c) {
   const a = c.ath, b = a.body, inj = a.injury > 0 ? b.inj : null;
   const sites = Object.keys(SITES).filter((s) => b.load[s] >= 1).sort((x, y) => b.load[y] - b.load[x]);
-  if (inj) return { peek: `${esc(INJ[inj.type]?.label ?? 'Injured')}, ${wks(a.injury)} to go`, warn: true };
+  if (inj) return { peek: `${esc(INJ[inj.type]?.label ?? 'Injured')}, ${wks(weeksOut(a))} to go`, warn: true };
   return { peek: sites.map((s) => `${esc(cap(siteName(a, s)))} ${niggleLevel(b.load[s])} of 5`).join(', ') || 'Nothing sore', warn: sites.some((s) => niggleLevel(b.load[s]) >= 3) };
 }
 /** @param {Career} c */
