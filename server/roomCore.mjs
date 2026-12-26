@@ -24,6 +24,9 @@ export const ROOM_RE = /^[A-Za-z0-9_-]{1,40}$/;
  *   log?: (...a: unknown[]) => void }} RoomOpts
  */
 
+/** how long a player's id is kept for them once they are gone, and how many a room keeps */
+const KEPT_MS = 10 * 60000, KEPT_MAX = 1000;
+
 /** @param {string} room */
 const isDir = (room) => room.endsWith('-open');
 /** @param {string} room @param {Set<Peer>} set */
@@ -42,7 +45,7 @@ function parseClientMsg(text) {
   if (m.data !== undefined) { try { JSON.stringify(m.data); } catch { return null; } }
   switch (m.t) {
     case 'join': return { t: 'join', room: typeof m.room === 'string' ? m.room : '',
-      resume: typeof m.resume === 'string' && /^[a-z0-9]{16,40}$/.test(m.resume) ? m.resume : null };
+      resume: typeof m.resume === 'string' && /^[a-z0-9]{12,40}$/.test(m.resume) ? m.resume : null };
     case 'msg': return typeof m.topic === 'string' && m.topic.length <= 40
       ? { t: 'msg', topic: m.topic, data: m.data ?? null } : null;
     case 'presence': return { t: 'presence', data: m.data ?? null };
@@ -58,6 +61,9 @@ class RoomCore {
     this.tx = tx; this.maxRoom = maxRoom; this.maxDir = maxDir; this.dirEveryMs = dirEveryMs; this.log = log;
     /** @type {Map<string, Set<Peer>>} */ this.rooms = new Map();
     /** @type {Map<string, (Peer | null)[]>} */ this.roomSlots = new Map();
+    /** whose each player's id is, by room: the token of the game that first said it (none: an older game's, which isn't kept)
+     * @type {Map<string, Map<string, { resume: string, by: Peer }>>} */
+    this.seats = new Map();
     /** @type {Map<string, ReturnType<typeof setTimeout>>} */ this.dirDue = new Map();
     this.binScratch = new Uint8Array(256);
     this.conns = 0; // open sockets, counted by the transport (connected())
@@ -87,6 +93,18 @@ class RoomCore {
     if (!isDir(room) && !change) { this.peersNow(room); return; }
     if (this.dirDue.has(room)) return;
     this.dirDue.set(room, setTimeout(() => { this.dirDue.delete(room); this.peersNow(room); }, isDir(room) ? this.dirEveryMs : 250));
+  }
+  /** May this socket be the player it says it is? Not one whom another game here is, or was a few minutes ago: they may be
+   * on their way back (a page loaded again has its token still). @param {Peer} p @param {string} room @param {unknown} data */
+  seated(p, room, data) {
+    const pid = data && typeof data === 'object' && 'pid' in data ? data.pid : null;
+    if (typeof pid !== 'string' || isDir(room)) return true;
+    let seats = this.seats.get(room);
+    if (!seats) this.seats.set(room, (seats = new Map()));
+    const had = seats.get(pid);
+    if (had && had.resume !== p.resume && (had.by.room === room || Date.now() - had.by.last < KEPT_MS)) return false;
+    if (p.resume && pid.length <= 64 && (had || seats.size < KEPT_MAX)) seats.set(pid, { resume: p.resume, by: p });
+    return true;
   }
   /** Fair share per socket: 60 msgs/sec, burst 200. @param {Peer} p */
   spend(p) {
@@ -132,7 +150,7 @@ class RoomCore {
     if (!set) return;
     set.delete(p);
     if (set.size) this.peers(room);
-    else { this.rooms.delete(room); this.roomSlots.delete(room); }
+    else { this.rooms.delete(room); this.roomSlots.delete(room); this.seats.delete(room); }
   }
   /** @param {Peer} p @param {string} text */
   onText(p, text) {
@@ -146,7 +164,7 @@ class RoomCore {
         break;
       case 'presence':
         if (p.room) {
-          const text = JSON.stringify(m.data ?? null), data = text.length <= 2048 ? m.data : null;
+          const text = JSON.stringify(m.data ?? null), data = text.length <= 2048 && this.seated(p, p.room, m.data) ? m.data : null;
           if (text === p.presenceText && data != null) break; // (the same again: nothing to tell anyone)
           // (a socket's first presence goes around at once: it's who the socket says it is, needed before its first messages)
           const first = p.presenceText === undefined;

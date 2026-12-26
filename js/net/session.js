@@ -201,6 +201,8 @@ export class HostSession extends Session {
     };
     this.prev = okPid(opts.prev) ? opts.prev : null;
     this.gone = /** @type {Set<string>} */ (new Set());
+    /** those of them who said goodbye, not only fell silent */
+    this.byes = /** @type {Set<string>} */ (new Set());
     this.out = new Set(Array.isArray(L.out) ? L.out.filter(okPid) : []);
     this.outProf = /** @type {Set<string>} */ (new Set());
     this.n = 0;
@@ -225,7 +227,7 @@ export class HostSession extends Session {
       p.seen = this.now(); this.back(d.from);
       this.emit('input', d.from, inp);
     });
-    this.hear(T.bye, (d) => { if (this.players.has(d.from)) this.drop(d.from); });
+    this.hear(T.bye, (d) => { if (this.players.has(d.from)) { this.byes.add(d.from); this.drop(d.from); } });
     this.hear(T.lobby, (d) => this.onRivalLobby(d));
     this.every(HELLO_MS, () => {
       const now = this.now();
@@ -427,7 +429,7 @@ export class HostSession extends Session {
     if (!this.gone.has(pid)) { this.gone.add(pid); this.emit('gone', pid); }
   }
   /** @param {string} pid */
-  back(pid) { if (this.gone.delete(pid)) this.emit('back', pid); }
+  back(pid) { this.byes.delete(pid); if (this.gone.delete(pid)) this.emit('back', pid); }
   /** take a player out of the lobby: they are told, and can't come back into this one @param {string} pid */
   kick(pid) {
     const p = this.players.get(pid);
@@ -464,7 +466,7 @@ export class HostSession extends Session {
   start(seed, { later = false } = {}) {
     this.lobby.setup = { ...this.lobby.setup, seed };
     for (const p of [...this.players.values()]) if (!p.gv) this.players.delete(p.pid);
-    this.lobby.ph = 'race'; this.lobby.rid++; this.lobby.res = null; this.lobby.ck = 0; this.gone.clear();
+    this.lobby.ph = 'race'; this.lobby.rid++; this.lobby.res = null; this.lobby.ck = 0; this.gone.clear(); this.byes.clear();
     if (!later) this.broadcast();
     return { rid: this.lobby.rid, setup: this.lobby.setup, players: this.list().map(({ ping: _p, ...p }) => p) };
   }
@@ -809,7 +811,7 @@ export class GuestSession extends Session {
     if (gone < GATHER_MS) return;
     const first = st.order.slice(0, st.order.indexOf(this.pid)).every((/** @type {string} */ p) => st.able.has(p)) ? GATHER_MS : UNHEARD_MS;
     if (k >= 0 && gone >= first + k * TAKE_STEP_MS) {
-      if (this.run?.ready()) this.promoteRace(st.from); else st.able.delete(this.pid);
+      if (this.run?.ready()) this.promoteRace(st.from, st.why); else st.able.delete(this.pid);
       return;
     }
     if (gone < (line.length ? UNHEARD_MS + line.length * TAKE_STEP_MS : 0) + TAKE_NONE_MS) return;
@@ -818,8 +820,8 @@ export class GuestSession extends Session {
     this.state = { kind: 'handoff', from: st.from, why: st.why, at: st.at, ph: 'race', order: st.order };
     this.emit('handoff', { why: st.why, name, ph: 'race' });
   }
-  /** @param {string} from */
-  promoteRace(from) {
+  /** @param {string} from @param {string} why */
+  promoteRace(from, why) {
     const L = /** @type {Lobby} */ (this.lobby);
     this.state = { kind: 'gone', why: 'promoted' };
     this.retire();
@@ -827,7 +829,8 @@ export class GuestSession extends Session {
       ...this.opts(), setup: L.setup, prev: from, players: L.pl.map((/** @type {Player} */ p) => ({ ...p, ping: undefined })), racing: { ck: L.ck ?? 0 },
       lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, out: L.out },
     });
-    for (const pid of this.left) if (H.players.has(pid)) H.gone.add(pid);
+    for (const pid of this.left) if (H.players.has(pid)) { H.gone.add(pid); H.byes.add(pid); }
+    if (why === 'left') H.byes.add(from);
     this.successor = H;
     H.broadcast();
     this.emit('host', H);
