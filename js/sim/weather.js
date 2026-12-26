@@ -156,6 +156,7 @@ export const CLIMATE = {
   massey: { rain: 0.34 },
   halswell: { rain: 0.27 },
   saxton: { rain: 0.27 },
+  agrodome: { rain: 0.37 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -292,6 +293,7 @@ export const SEASON = {
   massey: [-4.8, 6.6],
   halswell: [-5.5, 6.5],
   saxton: [-5.3, 6.6],
+  agrodome: [-5.1, 6.6],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
