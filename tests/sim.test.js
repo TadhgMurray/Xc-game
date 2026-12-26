@@ -236,11 +236,14 @@ await import('./again.test.js');
 await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./chute.test.js');
+await import('./careerRisk.test.js');
+await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
 await import('./sameRace.test.js');
 await import('./raceWarm.test.js');
+await import('./decider.test.js');
 await import('./hudTurn.test.js');
 await import('./between.test.js');
 await import('./guillotineNet.test.js');
@@ -318,5 +321,8 @@ await import('./autoPace.test.js');
 await import('./newHeight.test.js');
 // the grass near the lens, by the graphics card (tuftsGL.js)
 await import('./tuftsGL.test.js');
+// the behind view drawn on a worker, a trial (viewWorker.js)
+await import('./viewPack.test.js');
+await import('./viewRead.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');

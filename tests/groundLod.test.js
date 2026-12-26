@@ -3,7 +3,7 @@
 // land has no cracks (every side of every triangle is met by another, but around the grid's own edge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gridLodSteps, GridIndex, LV } from '../js/render/groundLod.js';
+import { gridLodSteps, packLod, GridIndex, LV } from '../js/render/groundLod.js';
 import { drive } from '../js/render/ground.js';
 
 /** a grid of corners, nx by ny, 13 numbers each, rolling with bumps @param {number} nx @param {number} ny @param {number} seed */
@@ -113,4 +113,21 @@ test('no cracks, whatever level each block is drawn at', () => {
       }
     }
   }
+});
+
+test("kept in 16 bits, every block's levels give the same triangles", () => {
+  const nx = 150, ny = 131, V = grid(nx, ny, 5), even = [3, 2, nx - 4, ny - 3], o = { nx, ny, even, draw: (/** @type {number} */ a, /** @type {number} */ b) => (a * 7 + b) % 31 !== 0, mark: null, B: 16 };
+  const L = drive(gridLodSteps(V, o)), M = { ...L }, NB = L.kind.length, use = new Uint8Array(NB); packLod(M);
+  assert.ok(L.I instanceof Uint32Array && M.I instanceof Uint16Array); assert.equal(M.I.byteLength * 2, L.I.byteLength);
+  const a = new GridIndex(L, use, 16), b = new GridIndex(M, use, 16), lev = new Int8Array(NB), x = new Uint32Array(a.tmp.length), y = new Uint32Array(b.tmp.length); let n = 0;
+  for (let k = 0; k < LV; k++) {
+    for (let i = 0; i < NB; i++) lev[i] = Math.max(0, Math.min(k, L.nv[i] - 1));
+    for (let i = 0; i < NB; i++) { if (L.kind[i] < 0) continue; const e = a.write(lev, i, x, 0); assert.equal(b.write(lev, i, y, 0), e); assert.deepEqual(y.subarray(0, e), x.subarray(0, e)); n += e; }
+  }
+  assert.ok(n > 1e5);
+});
+
+test('a grid with a block too large for that is left as it was', () => {
+  const nx = 320, ny = 240, V = grid(nx, ny, 5), L = drive(gridLodSteps(V, { nx, ny, even: [0, 220, nx - 1, ny - 1], draw: () => true, mark: null, B: 16 })), I = L.I;
+  packLod(L); assert.equal(L.I, I);
 });

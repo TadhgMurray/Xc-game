@@ -2,7 +2,7 @@
 // link, the team page, and setting your week. Race day is in teamLive.js; what the two share
 // (the backend, the team's room) in teamNet.js.
 
-import { esc, ordinal, fmtTime } from '../util.js';
+import { esc, ordinal, fmtTime, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { REGIONS } from '../game/schedule.js';
@@ -103,8 +103,7 @@ export async function teamInvite(app, raw) {
 const LOOKS = [{ skin: '#d19a6e', hair: '#2e211a' }, { skin: '#f1c9a5', hair: '#a06a3a' }, { skin: '#8d5a3b', hair: '#151515' }, { skin: '#e5b48f', hair: '#d4a55a' }];
 /** @returns {RunnerChoice} */
 function runnerState() {
-  const pf = P.activeProfile(P.loadProfiles()), [first, ...rest] = ((/** @type {string} */ (pf?.name ?? '')) || 'Jordan Reyes').split(' ');
-  return { first: first.slice(0, 16), last: (rest.join(' ') || 'Reyes').slice(0, 18), sex: 'F', talent: 'prospect', archetype: 'balanced' };
+  return { ...P.runnerName(), sex: 'F', talent: 'prospect', archetype: 'balanced' };
 }
 /** @param {RunnerChoice} r */
 const runnerForm = (r) => `<div class="mpc-name"><input type="text" data-f="first" value="${esc(r.first)}" maxlength="16" aria-label="Runner's first name"><input type="text" data-f="last" value="${esc(r.last)}" maxlength="18" aria-label="Runner's last name"></div>
@@ -217,13 +216,13 @@ async function joinPage(app, code) {
   if (!me) return teamEntry(app, 'Sign in first, from your profile.');
   const found = await findTeam(code, me.uid);
   if (typeof found === 'string') return teamEntry(app, found);
-  const { rows, owner, def, others } = found, nm = await namesFor([owner]), made = nm[owner];
+  const { rows, owner, def, others } = found, had = rows[me.uid]?.ath && !rows[me.uid].left ? rows[me.uid].ath : null, nm = await namesFor([owner]), made = nm[owner];
   const clk = tc.clock(def, rows, Date.now(), TC.allSheets(rows)), pos = tc.stepPos(def, clk.g), r = runnerState();
   const render = () => {
     const pg = page(app, def.name, `<div class="mpc-new">
       <p>${esc(TC.teamFor(def, pos.tier, 'F').name)}, ${esc(def.region)}. Season ${pos.season} (${esc(LEVEL[pos.tier].toLowerCase())}), week ${pos.wi + 1}.${made ? ` Made by ${esc(made)}${noTag(numberOf(owner))}.` : ''}</p>
       ${others.length ? `<ul class="pf-list">${others.map(([, x]) => `<li><span>${esc(x.ath?.first)} ${esc(x.ath?.last)}<small>${esc(x.ath?.cls ?? '')}</small></span><span class="r">${x.ath?.sex === 'F' ? 'Girls' : 'Boys'}</span></li>`).join('')}</ul>` : ''}
-      <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}</p>
+      <p class="muted mpc-small">The week moves on ${esc(ruleText(def, made || 'the creator'))}.${clk.g > 0 ? ' Your runner joins the team where it is now, having trained the weeks before.' : ''}${had ? ` <b>Your runner here is ${esc(had.first)} ${esc(had.last)}, on another device. Joining here starts a new one in their place.</b>` : ''}</p>
       <div class="mpc-row"><div class="mpc-who"><b>You</b><span>Your runner</span></div>${runnerForm(r)}</div>
       <div class="q-go"><button class="btn go" id="tc-go">Join the team</button><span class="muted" id="tc-err"></span></div></div>`, { back: () => teamEntry(app), tag: 'Join a team', code: '' });
     pg.onchange = () => readRunner(r);
@@ -244,7 +243,7 @@ async function joinPage(app, code) {
         /** @type {Team} */
         const T = { code, ...who, row: tc.newRow(who, { from: clk.g }), rows, at: Date.now(), dirty: true };
         TC.addTeam(T); await sync(T);
-        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${c.team.name}.`, k: 'good' }] }]);
+        await openTeam(app, T, [{ title: `Welcome to ${def.name}`, lines: [{ t: `${fullName(c.ath)}, ${K.classLabel(c).toLowerCase()} at ${stop(c.team.name)}`, k: 'good' }] }]);
       } catch (err) {
         if (joined && !TC.teamByCode(code)) TS.leaveTeam(code).catch(() => {}); // (no runner made: don't keep a place)
         /** @type {HTMLButtonElement} */ (b).disabled = false; $('#tc-err').textContent = errText(err);
@@ -415,7 +414,7 @@ async function teamClick(app, T, b, toSet) {
     const def = stateOf(T).def;
     ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
       try { await TS.putRow(T.code, TC.trimRow({ ...T.row, left: true })); if (T.uid !== T.owner) await TS.leaveTeam(T.code); } catch (err) { console.warn(err); }
-      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${def.name}.`);
+      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${stop(def.name)}`);
     });
   }
 }
