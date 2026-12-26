@@ -201,6 +201,8 @@ export class ChaseScenery {
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
   /** @type {string | null} */ tlKey = null;
   /** @type {(HTMLCanvasElement & { q: number })[] | null} */ tl = null;
+  /** the sky and tree lines of a new height, under way (chaseBaked.js)
+   * @type {{ [k in 'sky' | 'lines']?: { key: string, g: Generator<unknown, unknown> } }} */ later = {};
   /** @type {Record<string, TreeSprite[]>} */ spr = {};
 
   /** @param {View} cv */
