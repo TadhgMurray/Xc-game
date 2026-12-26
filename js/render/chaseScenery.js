@@ -189,16 +189,26 @@ export function tuftsSeen(T, k, keep) {
   return L;
 }
 /** each row of tufts made, a number of its own */ let GEN = 0;
+/** tuftOrder's, kept */ let KEYS = new Float64Array(512), SEEN = new Uint16Array(512);
 /** a row's tufts for the graphics card: order: where each starts in V, those drawn from furthest off first; K: how big the row is seen
  * when each is first drawn; N: things (blades) up to and with it; n: all of them; flat: the sides with leaves or stones; scrub: a bush might hide some; x, y, z: a
  * place in its midst @typedef {{ gen: number, K: number[], N: number[], order: number[], n: number, flat: number, scrub: boolean, x: number, y: number, z: number }} TuftSort */
 /** @param {TuftRow} T @param {TuftSort} S @param {number} Q how fast they thicken as the row nears (tuftsTo's keep) */
 export function tuftOrder(T, S, Q) {
-  const { V } = T, at = (/** @type {number} */ o) => (V[o] < 0 ? V[o + 1] : Math.max(V[o + 1], 4 + Q * V[o])), O = S.order;
-  O.length = T.n; for (let i = 0; i < T.n; i++) O[i] = i * TUFT;
-  O.sort((a, b) => at(a) - at(b));
-  S.gen = T.gen; S.K.length = T.n; S.N.length = T.n; S.n = 0; S.flat = 0; S.scrub = false;
-  for (let i = 0; i < T.n; i++) { const o = O[i]; S.K[i] = at(o); S.n += V[o + 5] < 4 ? V[o + 14] : 1; S.N[i] = S.n; if (V[o + 5] >= 4) S.flat |= 1 << V[o + 10]; if (V[o + 8] > 0) S.scrub = true; }
+  const { V, n } = T, O = S.order, K = S.K;
+  if (KEYS.length < n) { KEYS = new Float64Array(n * 2); SEEN = new Uint16Array(n * 2); }
+  O.length = K.length = S.N.length = n;
+  for (let i = 0, o = 0; i < n; i++, o += TUFT) { const a = V[o + 1]; KEYS[i] = K[i] = V[o] < 0 ? a : Math.max(a, 4 + Q * V[o]); }
+  // (the numbers alone put in order, then each tuft to its number's place, the first of equals first: a sort that asks of two at a
+  // time was a fifth of the grass's work)
+  const U = KEYS.subarray(0, n).sort(); SEEN.fill(0, 0, n);
+  for (let i = 0; i < n; i++) {
+    const k = K[i]; let lo = 0, hi = n;
+    while (lo < hi) { const h = (lo + hi) >> 1; if (U[h] < k) lo = h + 1; else hi = h; }
+    O[lo + SEEN[lo]++] = i * TUFT;
+  }
+  S.gen = T.gen; S.n = 0; S.flat = 0; S.scrub = false;
+  for (let i = 0; i < T.n; i++) { const o = O[i]; K[i] = U[i]; S.n += V[o + 5] < 4 ? V[o + 14] : 1; S.N[i] = S.n; if (V[o + 5] >= 4) S.flat |= 1 << V[o + 10]; if (V[o + 8] > 0) S.scrub = true; }
   if (T.n) { S.x = V[2]; S.y = V[3]; S.z = V[4]; }
 }
 /** the row's things in that order into A, THING numbers each: how many @param {TuftRow} T @param {TuftSort} S @param {Float32Array} A */
