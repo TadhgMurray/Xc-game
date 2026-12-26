@@ -103,8 +103,7 @@ export async function teamInvite(app, raw) {
 const LOOKS = [{ skin: '#d19a6e', hair: '#2e211a' }, { skin: '#f1c9a5', hair: '#a06a3a' }, { skin: '#8d5a3b', hair: '#151515' }, { skin: '#e5b48f', hair: '#d4a55a' }];
 /** @returns {RunnerChoice} */
 function runnerState() {
-  const pf = P.activeProfile(P.loadProfiles()), [first, ...rest] = ((/** @type {string} */ (pf?.name ?? '')) || 'Jordan Reyes').split(' ');
-  return { first: first.slice(0, 16), last: (rest.join(' ') || 'Reyes').slice(0, 18), sex: 'F', talent: 'prospect', archetype: 'balanced' };
+  return { ...P.runnerName(), sex: 'F', talent: 'prospect', archetype: 'balanced' };
 }
 /** @param {RunnerChoice} r */
 const runnerForm = (r) => `<div class="mpc-name"><input type="text" data-f="first" value="${esc(r.first)}" maxlength="16" aria-label="Runner's first name"><input type="text" data-f="last" value="${esc(r.last)}" maxlength="18" aria-label="Runner's last name"></div>
