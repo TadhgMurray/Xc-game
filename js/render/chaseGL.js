@@ -26,6 +26,7 @@ import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, t
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
+import { Mirror, SHINE, sunOf } from './mirror.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -40,6 +41,8 @@ export { PixelImage };
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
 const TREE_NEAR = 100;
+/** how wet the ground is to look at, 0 to 1 @param {{ wet: number, rain: number, snow: number } | undefined} w @param {string} still the course's usual weather */
+const wetOf = (w, still) => (w ? clamp(Math.max(w.wet * 1.4, w.rain * 1.6), 0, 1) * (1 - clamp(w.snow * 3, 0, 1)) : still === 'rain' ? 0.8 : still === 'drizzle' ? 0.5 : 0);
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
 const LOD_TOL = 2.4;
@@ -189,6 +192,7 @@ float vn(vec2 p) { // (steady: by the place on the ground)
   vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y);
 }
+${SHINE}
 void main() {
   float al = 1.0, ed = vN.z - 1.0;
   if (uWorn > 0.0 && ed < ${(2 * EDGE).toFixed(2)}) {
@@ -228,6 +232,7 @@ void main() {
   vec3 n = normalize(gN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
+  if (uMat.w > 0.0) c = shine(c, gW, gN);
   c = mix(c, uSnowC, uFog.z);
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
   o = vec4(c, al);
@@ -466,6 +471,7 @@ export class GroundGL {
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
   /** where the next on the newest shelf goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
   /** the place atlasRoom found */ px = 0; py = 0;
+  /** @type {Mirror | undefined} */ mirror = undefined; /** a tree's square is drawn in full nearer than this */ nearTrees = TREE_NEAR;
   /** the newest shelf's places: from x, so wide, empty from y down @type {{ x: number, w: number, y: number }[]} */ cols = [];
   /** @type {{ y0: number, y1: number, on: Entry[] }[]} */ shelves = [];
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
@@ -1133,6 +1139,7 @@ export class GroundGL {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc)), 0, this.sn);
     this.quadIndex(this.sn / (SPR * 4)); this.sendRows();
     for (const [t, f, n] of /** @type {[WebGLTexture, number, number][]} */ (this.runs)) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
+    this.mirror?.sprites(W, H, /** @type {any} */ (this.runs), { uB: 255, uAtlas: [this.atlasSz, this.atlasH, this.atlasSz, this.atlasH], tS: 9 });
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)
@@ -1260,7 +1267,7 @@ export class GroundGL {
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uWorn', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
+      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB', 'uMir', 'uMat', 'uSkyT', 'uRot2', 'tM', 'tR']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
   }
@@ -1494,16 +1501,16 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900 });
+      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900, mat: 1, V: W.water.V });
       if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true, mat: 2 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
-      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR });
+      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650, mat: 3 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR, mat: 3 });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -2185,7 +2192,7 @@ export class GroundGL {
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, mat: 3, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
   }
@@ -2481,6 +2488,23 @@ export class GroundGL {
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
     const maxTreeD = Math.max(720, fogD * 1.15);
+    // (what surfaces do with the light: mirror.js)
+    const off = !!(/** @type {any} */ (globalThis)).__noShine, wxs = sc.race?.weather?.state(), wetK = off ? 0 : wetOf(wxs, sc.course.weather), MR = off || !this.sprog ? null : (this.mirror ??= new Mirror(this, Z_A, Z_B, SVS, SFS));
+    if (MR) { MR.size(cvs.width, cvs.height); MR.look(wetK, (x, y) => meshZ(/** @type {Ground} */ (v.gnd), x, y)); if (!MR.on) MR.wipe(); }
+    let mirrored = false;
+    const top = rgb(mix(th.sky[0], th.sky[1], clamp((wxs?.dark ?? (wetK ? 0.35 : 0)) * 2.2, 0, 0.92))), sunK = sunOf(wxs, sc.course.weather);
+    gl.uniform3f(u.uSkyT, top[0], top[1], top[2]); gl.uniform2f(u.uRot2, v.cy_, v.sy_);
+    /** the mirror's picture, once the land's list of this frame is made and before anything that looks in it */
+    const mirrorNow = () => {
+      mirrored = true;
+      if (MR?.on) {
+        MR.draw(setCommon); gl.useProgram(this.prog); curP = this.prog;
+        gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, MR.F[0].t); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, MR.F[1].t);
+      }
+      gl.uniform1i(u.tM, 10); gl.uniform1i(u.tR, 11);
+      gl.uniform4f(u.uMir, MR?.on ? 1 : 0, MR?.z ?? 0, v.F * dpr, wetK);
+    };
+    gl.uniform1i(u.tM, 10); gl.uniform1i(u.tR, 11); gl.uniform4f(u.uMir, 0, 0, v.F * dpr, wetK);
     for (const m of this.meshes) {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
@@ -2509,7 +2533,9 @@ export class GroundGL {
         }
         continue;
       }
+      if (!mirrored && !m.grid) { mirrorNow(); depth(); gl.depthMask(m.bias[0] <= 0); gl.bindVertexArray(m.vao); }
       useSolid();
+      gl.uniform4f(u.uMat, m.mat ?? 0, sunK, (sc.race?.t ?? 0) % 1000, off ? 0 : 1);
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
       gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.beams ? 2 : m.thin ? 1 : 0);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
