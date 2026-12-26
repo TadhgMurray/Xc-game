@@ -149,6 +149,7 @@ const NORMALS = {
   polegreen: [2.6, 25.8], // Sandston, VA (USC00447541)
   highland: [-2.6, 22.3], // Norton, MA (USC00195984)
   gcsu: [7.5, 27.7], // Milledgeville, GA (USC00095874)
+  bourbon: [0, 24.4], // Cynthiana, KY (USC00151998)
 };
 test('every venue has a believable year: its warmest and coldest months', () => {
   const odd = { belgrade: 'its race day was a 24 °C one in March' };
