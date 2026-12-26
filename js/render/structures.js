@@ -69,7 +69,12 @@ export const tallNear = (T, c, reach) => (T ?? []).filter((t) => t.x0 < c.x + re
  * Whether one of them stands between the lens c and a spot on the ground (the grass is drawn over the 3D picture: all
  * that lay beyond a pier showed through it). @param {Tall[]} T @param {{ x: number, y: number, z: number }} c @param {number} x @param {number} y @param {number} z
  */
-export function behindTall(T, c, x, y, z) {
+export function behindTall(T, c, x, y, z) { AT3[2] = x; AT3[3] = y; AT3[4] = z; return behindTallAt(T, c, AT3, 0); }
+/** a spot's numbers, for behindTall */ const AT3 = [0.5, 0.5, 0.5, 0.5, 0.5];
+/** behindTall() of the spot at V[o + 2], V[o + 3], V[o + 4], a tuft's in its row (chaseScenery.js). (Given one by one they were an
+ * object each, for every tuft there is, every frame.) @param {Tall[]} T @param {{ x: number, y: number, z: number }} c @param {number[]} V @param {number} o */
+export function behindTallAt(T, c, V, o) {
+  const x = V[o + 2], y = V[o + 3], z = V[o + 4];
   const dx = x - c.x, dy = y - c.y;
   for (const { p, x0, x1, y0, y1, top } of T) {
     if ((x < x0 && c.x < x0) || (x > x1 && c.x > x1) || (y < y0 && c.y < y0) || (y > y1 && c.y > y1)) continue;
