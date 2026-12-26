@@ -22,6 +22,8 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // the field out of the wood, and the one before the second creek
+  oatlands: { bare: [[3274, 3302], [3902, 3962]] },
   // the corners of the two fields the trail comes out on
   ggp: { bare: [[1201, 1247], [3992, 4069]] },
   // the grass along the wood, up to where the trail goes in
