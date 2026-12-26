@@ -936,7 +936,7 @@ export function beginOffseason(d) {
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   const joined = d.tier === 'college' ? joinCommits(d) : [];
-  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed);
+  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed && !joined.includes(p));
   d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
