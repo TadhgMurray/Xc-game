@@ -16,7 +16,7 @@ const { PROGRAMS, programRoster, programById, coachOf } = await import('../js/ga
 const { STARS, STAR_KINDS } = await import('../js/data/stars.js');
 const ST = await import('../js/sim/stars.js');
 const K = await import('../js/game/career.js');
-const { HS_TEAMS, PRO_CLUBS, NATIONS } = await import('../js/data/names.js');
+const { HS_TEAMS, COLLEGES, SMALL_COLLEGES, PRO_CLUBS, NATIONS } = await import('../js/data/names.js');
 
 const full = (a) => `${a.first} ${a.last}`;
 const dupes = (list) => list.length - new Set(list).size;
@@ -123,7 +123,12 @@ test('names: more schools and clubs, each with its own code', () => {
   assert.equal(dupes(shorts), 0);
   assert.equal(dupes(Object.values(HS_TEAMS).flat().map((t) => t[0])), 0);
   assert.ok(PRO_CLUBS.length >= 8);
-  assert.equal(dupes(PRO_CLUBS.map((t) => t[1])), 0);
+  const codes = PRO_CLUBS.map((t) => t[1]), colleges = [...COLLEGES, ...SMALL_COLLEGES].map((t) => t[1]);
+  assert.equal(dupes([...codes, ...Object.keys(NATIONS), 'UNA']), 0);
+  assert.deepEqual(codes.filter((k) => colleges.includes(k)), [], 'nor a college with a club\'s code');
+  assert.equal(dupes(PRO_CLUBS.map((t) => t[0])), 0);
+  assert.equal(dupes(PRO_CLUBS.map((t) => t[2] + t[3])), 0, 'no two in the same kit');
+  for (const n of [1, 2, 3]) assert.ok(PRO_CLUBS.filter((t) => t[4] === n).length >= 5, `clubs of size ${n}`);
 });
 
 test('names: old saves keep their names', () => {
@@ -171,11 +176,11 @@ test('names: real runners race in senior fields, for their own team, in their ow
       for (const e of f.entrants.filter((x) => x.ath.star)) {
         seen++; kinds.add(e.ath.star);
         byTeam[e.teamId] = (byTeam[e.teamId] || 0) + 1;
-        assert.ok(e.teamId === 'n' + e.ath.nation || e.teamId === ST.starClub(e.ath.first, e.ath.last), `${full(e.ath)} for ${e.teamId}`);
+        assert.equal(e.teamId, clubs ? 'open' : 'n' + e.ath.nation, `${full(e.ath)}: a real runner is never put on a club's team`);
         assert.ok(ST.starFits(e.ath.star, event), `${full(e.ath)} (${e.ath.star}) in ${event ?? 'xc'}`);
         assert.equal(e.ath.sex, divKey === 'proW' ? 'F' : 'M');
       }
-      for (const n of Object.values(byTeam)) assert.ok(n <= 2, 'two at most from a team');
+      if (!clubs) for (const n of Object.values(byTeam)) assert.ok(n <= 2, 'two at most from a team');
     }
   }
   assert.ok(seen >= 150, `${seen} stars seen`);
