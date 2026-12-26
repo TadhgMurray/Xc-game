@@ -307,6 +307,13 @@ export class HostSession extends Session {
    * more are with has it; as many, the one that went on with it.
    * @param {Msg & { from: string }} d */
   onRivalRace(d) {
+    // (it has run it to its end: those are the results)
+    const res = /** @type {{ rid?: unknown } | null | undefined} */ (d.res);
+    if (d.ph !== 'race' && res?.rid === this.lobby.rid && this.players.has(d.from)) {
+      const L = cleanLobby(d, this.kits, this.ok);
+      if (L) this.yieldTo(d.from, L);
+      return;
+    }
     if (d.ph !== 'race' || d.rid !== this.lobby.rid) return;
     const theyFollowMe = d.prev === this.pid, iFollowThem = this.prev === d.from, twins = !!this.prev && d.prev === this.prev;
     if (!theyFollowMe && !iFollowThem && !twins) return;
@@ -581,7 +588,11 @@ export class GuestSession extends Session {
     this.pending = null;
     this.hear(T.lobby, (d) => this.onLobby(d));
     this.hear(T.snap, (d) => this.onSnap(d));
-    this.hear(T.bye, (d) => { if (this.state.kind === 'joined' && d.from === this.state.hostPid) this.hostLost('left'); });
+    /** who said goodbye while there was no host to hear it */
+    this.left = /** @type {Set<string>} */ (new Set());
+    this.hear(T.bye, (d) => {
+      if (this.state.kind === 'joined') { this.left.clear(); if (d.from === this.state.hostPid) this.hostLost('left'); } else this.left.add(d.from);
+    });
     this.every(HELLO_MS, () => this.beat());
     this.presence();
     this.hello();
@@ -816,6 +827,7 @@ export class GuestSession extends Session {
       ...this.opts(), setup: L.setup, prev: from, players: L.pl.map((/** @type {Player} */ p) => ({ ...p, ping: undefined })), racing: { ck: L.ck ?? 0 },
       lobby: { rid: L.rid, name: L.name, pub: L.pub, chat: L.chat, out: L.out },
     });
+    for (const pid of this.left) if (H.players.has(pid)) H.gone.add(pid);
     this.successor = H;
     H.broadcast();
     this.emit('host', H);
