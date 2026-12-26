@@ -87,12 +87,12 @@ export function proPanel(c) {
 
 /** @param {Career} c @param {P.Winter} w @param {P.WinterEnd} e */
 function offerHtml(c, w, e) {
-  const club = esc(c.team.name), D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
-  if (!w.lvl) return how + (e.lvl ? `<p><b>${club} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
+  const club = esc(c.team.name), to = P.nextClub(c), next = esc(to.name), moves = to.id !== c.team.id, D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
+  if (!w.lvl) return how + (e.lvl ? `<p><b>${next} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
   if (!e.lvl) return `${how}<p><b>${club} won't renew your contract.</b> You can still run for them, with a job to pay for it.</p>`;
-  if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for. <b>${club} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;
+  if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for${moves ? `, and ${club} won't renew` : ''}. <b>${next} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;
   if (e.lvl === w.lvl) return `${how}<p><b>${club} signs you again for ${P.usd(D.pay)}.</b></p>`;
-  return `${how}<p>That's what they asked for, and they offer more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
+  return `${how}<p>That's what they asked for, and ${moves ? `<b>${next}</b> offers` : 'they offer'} more.</p><div class="goals">${card('data-offer="go"', e.pick === 'go', `Sign for ${P.usd(D.pay)}`, D.wants)}${card('data-offer="stay"', e.pick === 'stay', `Stay${moves ? ` with ${club}` : ''} on ${P.usd(P.CONTRACTS[w.lvl].pay)}`, `The same as this winter. ${P.CONTRACTS[w.lvl].wants}`)}</div>`;
 }
 /** How the winter went, first on the season's last page. @param {Career} c */
 export function proEndHtml(c) {

@@ -5,7 +5,7 @@ import { RNG, clamp, fmtTime, ordinal } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, raceDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
-import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
+import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
 import { askLift, askRace } from './asks.js';
@@ -51,10 +51,7 @@ import { raced } from './proLife.js';
 export const USA_TEAM = {
   id: 'tME', name: 'United States', short: 'USA', colors: ['#0a3161', '#ffffff'], kitStyle: 'band',
 };
-/** @type {Team} */
-export const UNATTACHED = {
-  id: 'open', name: 'Unattached', short: 'UNA', colors: ['#6b7280', '#e5e7eb'], kitStyle: 'band',
-};
+export { UNATTACHED };
 /** @param {Career} c @param {Meet|null} [meet] */
 export const myTeamForRace = (c, meet) => (c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team);
 
