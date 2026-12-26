@@ -46,7 +46,8 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean }} SceneOpts
+ *   sideOnly?: boolean, hardClip?: boolean, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -468,7 +469,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -634,7 +635,9 @@ export class Scene {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
     this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
     if (this.clipRow === Infinity) return false;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    // (to the last column's far side where a clip cuts hard: that column, partly on the page, was left as an old picture had it)
+    const w = this.opts.hardClip ? Math.ceil(this.W * this.dpr) / this.dpr : this.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     return true;
   }
 
@@ -708,7 +711,7 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
     this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;
