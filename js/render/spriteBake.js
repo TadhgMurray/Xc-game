@@ -58,9 +58,11 @@ let SHADED = new Uint32Array(4096);
  * @param {number[]} box @param {number} f @param {DrawFine} draw @param {{ ss: number, cover: number }} o
  * At f 1 the two are one array, of only the box cut [x0, y0, x1, y1) of the picture, the rest being empty: over half of a
  * runner's or a fan's is, and thousands are kept.
- * @param {number} sunDir @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
+ * @param {number} sunDir @param {import('./pixelStore.js').PixelStore} [store] where that array is had from (f 1), else a new one
+ * @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
  */
-export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir) {
+// eslint-disable-next-line max-params -- the page's own, and where to put it
+export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir, store) {
   const w = wc * f, h = hc * f;
   const { px: raw, own } = bakeTemp(w, h, (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), o);
   if (SHADED.length < w * h) SHADED = new Uint32Array(Math.max(w * h, SHADED.length * 2));
@@ -69,7 +71,7 @@ export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir) {
   if (f === 1) {
     if (any) shadeInto(raw, w, h, sunDir, SHADED, BOX2);
     if (own) letGo(raw); // (left to a collection, the canvas's pixels read each bake piled up until a long one came)
-    const px = new Uint32Array((BOX[2] - BOX[0]) * (BOX[3] - BOX[1]));
+    const n = (BOX[2] - BOX[0]) * (BOX[3] - BOX[1]), px = store ? store.take(n).fill(0) : new Uint32Array(n);
     if (any) outlineInto(SHADED, w, h, px, undefined, BOX);
     return { px, pp: px, cut: BOX.slice() };
   }

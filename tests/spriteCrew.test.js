@@ -2,13 +2,14 @@
 // order, and what happens when one fails or never answers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+const { lotSize, packLot } = await import('../js/render/spriteLot.js');
 
 let n = 0, now = 1000;
 /** a crew of its own on a machine of so many cores @param {number | undefined} cores @param {string} [search] */
 async function crew(cores, search = '') {
   /** @type {any[]} */ const W = [];
   const G = /** @type {any} */ (globalThis);
-  G.Worker = class { constructor() { this.got = []; this.off = false; W.push(this); } postMessage(/** @type {any[]} */ Q) { if (Q.some((m) => m.bad)) throw new Error('not cloneable'); this.sent = (this.sent ?? 0) + 1; this.got.push(...Q); } terminate() { this.off = true; } };
+  G.Worker = class { constructor() { this.got = []; this.off = false; W.push(this); } postMessage(/** @type {any[]} */ Q) { if (Q.some((m) => m.bad)) throw new Error('not cloneable'); this.sent = (this.sent ?? 0) + 1; this.got.push(...Q.filter((m) => !m.back)); } terminate() { this.off = true; } };
   G.OffscreenCanvas = class {};
   G.location = { search, href: 'http://x/' };
   Object.defineProperty(globalThis, 'navigator', { value: { hardwareConcurrency: cores }, configurable: true });
@@ -16,7 +17,9 @@ async function crew(cores, search = '') {
   console.warn = () => {};
   return { W, ...await import(`../js/render/spriteCrew.js?${++n}`) };
 }
-const answer = (/** @type {any} */ w, k = 1) => w.onmessage({ data: w.got.splice(0, k).map((/** @type {any} */ m) => ({ id: m.id, px: [m.v], pp: null, cut: null })) });
+/** @param {any[]} L @param {number} [took] */
+const lot = (L, took) => { const buf = new ArrayBuffer(lotSize(L) * 4); packLot(L, buf); return { data: { buf, took, pics: null, cols: null } }; };
+const answer = (/** @type {any} */ w, k = 1) => w.onmessage(lot(w.got.splice(0, k).map((/** @type {any} */ m) => ({ id: m.id, px: Uint32Array.of(m.v) }))));
 /** what was asked for is sent once whoever asked is done */
 const sent = () => Promise.resolve();
 
@@ -89,6 +92,6 @@ test('room for two frames of what a worker makes: more on a slow page, never und
   for (let i = 0; i < 60; i++) { now += 50; c.crewLook(); } // (20 frames a second)
   const slow = room(); assert.ok(slow > 250 && slow < 300, `${slow}`);
   now += 60000; c.crewLook(); assert.equal(room(), slow, 'away for a minute: not a slow frame');
-  for (let i = 0; i < 60; i++) c.W[0].onmessage({ data: [{ id: -1, took: 2 }, { id: -2 }] }); // (1 ms each)
+  for (let i = 0; i < 60; i++) c.W[0].onmessage(lot([{ id: 1e9 }, { id: 1e9 + 1 }], 2)); // (1 ms each)
   assert.ok(room() < 110, 'a slow worker is given less');
 });
