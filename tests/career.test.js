@@ -541,6 +541,31 @@ test('body: coming back too early re-injures, and the first races back are slowe
   assert.ok(h && /just back from hamstring strain/.test(h.why.join(' ')), 'the first races back carry a small penalty');
 });
 
+test('body: a race run on an injury is slower, even when the week before it puts you out again', () => {
+  const slow = (n) => {
+    const c = make(); while (!K.meetOf(K.weekNow(c))) { trainOnly(c); }
+    if (n) { K.injure(c, 'achilles', new RNG(1), { site: 'achilles', sev: 0.6 }); c.ath.injury = n; assert.equal(K.returnEarly(c), n); }
+    const meet = K.meetOf(K.weekNow(c)); K.advanceWeek(c);
+    return { pen: K.buildMeet(c, meet).player.csPen ?? 0, again: c.ath.injury };
+  };
+  const six = slow(6), one = slow(1);
+  assert.ok(six.again >= 6, `it goes again, for all the weeks skipped and more: ${six.again}`);
+  assert.ok(six.pen >= 0.04 && six.pen <= 0.051, `${six.pen}`); assert.ok(one.pen >= 0.018 && one.pen < six.pen, `${one.pen}`);
+});
+
+test('body: what coming back early is said to mean is what happens', () => {
+  for (const [type, n] of [['shin', 2], ['achilles', 3], ['achilles', 6], ['ankle', 3]]) {
+    let said = 0, was = 0;
+    for (let s = 1; s <= 60; s++) {
+      const c = make(); c.seed = s * 7919; K.injure(c, type, new RNG(s), { sev: 0.5 }); c.ath.injury = c.ath.body.inj.left = n;
+      const then = JSON.stringify(c), q = K.backNow(c); assert.equal(JSON.stringify(c), then, 'asking changes nothing');
+      K.returnEarly(c); K.autoPlan(c); assert.equal(K.hurtPenalty(c).pen, q.pen); said += q.p;
+      K.advanceWeek(c); if (c.ath.injury > 0) { was++; assert.ok(c.ath.injury >= q.out, `${type} ${n}: out ${c.ath.injury}, said ${q.out}`); }
+    }
+    assert.ok(Math.abs(said - was) / 60 < 0.15, `${type} ${n}: said ${said / 60}, was ${was / 60}`);
+  }
+});
+
 test('body: old saves with injury as a number of weeks migrate', () => {
   const c = make();
   const old = JSON.parse(JSON.stringify(c));
