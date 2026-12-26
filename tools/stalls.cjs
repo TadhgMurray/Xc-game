@@ -46,7 +46,7 @@ function note([min]) {
   const sv = await serve(root), b = await chromium.launch(), pg = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: +opt('dpr', 1) })).newPage(); pg.on('pageerror', (e) => console.log('ERR', e.message)); pg.on('console', (m) => /warn|error/.test(m.type()) && console.log('CONSOLE', m.text().slice(0, 200)));
   await pg.addInitScript(patch, [seed, false]); await pg.addInitScript(note, [+opt('min', 256)]);
   await pg.addInitScript(([q]) => { for (const [k, v] of Object.entries({ viewPick: 'chase', view: 'chase', quick: q })) localStorage.setItem(`harrier.${k}`, JSON.stringify(v)); }, [{ kind: 'xc', course, div: opt('div', 'colM'), field: opt('field', 'champ') }]);
-  await pg.goto(`${sv.url}?film&worker${opt('query', '')}`); await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`); await pg.click(`[data-course=${course}]`);
+  await pg.goto(`${sv.url}?film&worker${opt('query', '')}`); await pg.click('[data-go=quick]'); await find(pg, course, { code: false }); await pg.waitForSelector(`[data-course=${course}]`); await pg.click(`[data-course=${course}]`);
   const click = (sel) => pg.evaluate(([sel, n]) => { globalThis.__reseed(n); document.querySelector(sel).click(); }, [sel, seed]);
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await click('[data-o=go]'); await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 60000 });
   const info = await pg.evaluate(async (speed) => {
