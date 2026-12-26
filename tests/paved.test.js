@@ -168,7 +168,7 @@ const PLACES = [
   ['Ivey Redmon, Beeson Road', 'iveyredmon', [[714.4, -290.1], [708.1, -372.3], [701.6, -523.8]], [true, true]],
   ['Lehigh, Goodman Drive', 'lehigh', [[275.7, -647.1], [221.5, -653], [171.7, -662]], [true, true]],
   ['Lehigh, the road the course crosses', 'lehigh', [[1083.2, -581.9], [1093.3, -582.6]], [true, true]],
-  ['Agri Park, along the trees', 'agripark', [[340.5, -1220.2], [480, -1220], [663, -1219.4]], [true, true]],
+  ['Agri Park, along the trees', 'agripark', [[337, -1221.4], [497.3, -1226.6], [645.8, -1231.3]]],
   ['Agri Park, by the pond', 'agripark', [[618.3, -828.9], [613.9, -793.5]], [true, true]],
   ['Franklin Park, Sigourney Street', 'franklin', [[374.2, -470.8], [400.6, -455.9]], [true, true]],
   ['Franklin Park, Walnut Avenue', 'franklin', [[447.2, -374.2], [450.1, -335.7], [622.5, -40]], [false, true]],
