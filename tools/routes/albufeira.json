@@ -1,0 +1,6 @@
+{"id":"albufeira","lap":1830,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"9280":{"who":"senior men and women","official":9280.0,"run":[["lap",1700,1830],["lap",0,1830],["lap",0,1830],["lap",0,1830],["lap",0,1830],["lap",0,1830]],"length":9280,"source":"2026 European Champion Clubs Cup team manual","note":"130 m and five laps."},
+"5620":{"who":"under-20 men and women","official":5620.0,"run":[["lap",1700,1830],["lap",0,1830],["lap",0,1830],["lap",0,1830]],"length":5620,"source":"2026 European Champion Clubs Cup team manual","note":"130 m and three laps."}}}

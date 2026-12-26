@@ -15,7 +15,7 @@ test('the behind view waits for its pictures, and no longer than it may', () => 
   const { s } = scene({}, 3);
   s.turnTo('chase');
   assert.equal(s.view, 'side'); assert.equal(s.viewNext, 'chase');
-  s.turn(); s.turn(); assert.equal(s.view, 'side');
+  s.turn(); s.turn(); s.turn(); assert.equal(s.view, 'side'); // (all ready: shown the next frame, with nothing more made in it)
   s.turn(); assert.equal(s.view, 'chase'); assert.equal(s.turning, 0);
   const b = scene({}, Infinity).s; let n = 0;
   b.turnTo('chase');
@@ -36,7 +36,7 @@ test('a behind view not made yet is made in pieces first, before the gun or afte
     s.chase.glWarm = false; s.chase.warmUp = () => { if (++made === 20) s.chase.glWarm = true; };
     s.turnTo('chase');
     for (let i = 0; i < 20; i++) { s.turn(); assert.equal(s.view, 'side'); }
-    s.turn(); assert.equal(s.view, 'chase');
+    s.turn(); s.turn(); assert.equal(s.view, 'chase');
   }
 });
 
@@ -44,7 +44,8 @@ test('the side view is drawn unseen the first time only', () => {
   const { s } = scene({ view: 'chase' }, 1); let n = 0;
   s.sideUnseen = () => ++n >= 4;
   s.turnTo('side'); assert.equal(s.viewNext, 'side');
-  s.turn(); s.turn(); s.turn(); assert.equal(s.view, 'chase'); s.turn(); assert.equal(s.view, 'side');
+  for (let i = 0; i < 4; i++) { s.turn(); assert.equal(s.view, 'chase'); }
+  s.turn(); assert.equal(s.view, 'side');
   s.view = 'chase'; s.sideShown = true; s.turnTo('side'); assert.equal(s.view, 'side');
 });
 

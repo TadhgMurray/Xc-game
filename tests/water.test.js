@@ -7,6 +7,7 @@ import { waterGeom, inWater } from '../js/render/chaseRoads.js';
 import { PACK, UNPACK } from '../js/render/buildJobs.js';
 import { buildPlan } from '../js/sim/plan.js';
 import { Track } from '../js/sim/track.js';
+import { routed } from '../js/sim/route.js';
 import { startOf } from '../js/sim/startWidth.js';
 import { courseById, raceDistance } from '../js/data/courses.js';
 
@@ -47,9 +48,9 @@ for (const f of readdirSync(new URL('../js/data/osm/', import.meta.url))) {
 }
 test('water: some courses have it', () => assert.ok(wet.length >= 2));
 for (const { id, W } of wet) test(`water: ${id} runs clear of it, as wide as its biggest start`, () => {
-  const c = /** @type {any} */ (courseById(id));
-  for (const D of new Set([c.lap ?? 5000, raceDistance(c, 'hsB'), raceDistance(c, 'colM')])) {
-    const p = buildPlan(c, new Track(c, D, { startWidth: startOf(220) }));
+  const lap = /** @type {any} */ (courseById(id));
+  for (const D of new Set([lap.lap ?? 5000, ...['hsB', 'colM', 'colW'].map((d) => raceDistance(lap, /** @type {any} */ (d)))])) {
+    const c = routed(lap, D), p = buildPlan(c, new Track(c, D, { startWidth: startOf(220) })); // (the way each race really goes)
     for (const w of W) for (let r = 0, i = 1; r < w[0]; r++) {
       const n = w[i];
       for (let k = 0; k < n; k++) {

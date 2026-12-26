@@ -1,0 +1,6 @@
+{"id":"fortvan","lap":8088,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"college men (4 loops)","official":8000.0,"run":[["lap",88,8088]],"length":8000,"source":"NAIA national championships course map, Fort Vancouver (3 loops 6k women, 4 loops 8k men)"},
+"6000":{"who":"college women (3 loops)","official":6000.0,"run":[["lap",88,1000],["lap",2991,8088]],"length":6009,"source":"NAIA national championships course map, Fort Vancouver (3 loops 6k women, 4 loops 8k men)"}}}

@@ -132,6 +132,7 @@ export function buildPlan(course, tr) {
   if (!byKey) PLAN_CACHE.set(course.map, (byKey = new Map()));
   const hit = byKey.get(key);
   if (hit?.src === course.s) return hit;
+  if (course.route) return routePlan(course, course.route, tr, byKey, key);
   const lap = tr.lap, n = Math.ceil(lap) + 1;
   const path = coursePath(course);
   const mk = lap / path.len;
@@ -142,7 +143,6 @@ export function buildPlan(course, tr) {
   // (Mt. SAC's college 8K, Glendoveer's 10K) it's run as a loop instead, the finish joined back to the start: an open
   // line run around again would put the whole field from the finish back at the start in one stride
   const open = !course.track && !course.oval && Math.hypot(bx[lap - 1] - bx[0], by[lap - 1] - by[0]) > 15 && tr.D <= lap;
-  const wrap = wrapper(lap, open);
   // a course traced point for point off a detailed map (course.exact) keeps its bends: only the
   // jitter of the trace is smoothed out, and its trails don't wiggle
   const exact = !!course.exact, placed = { k: mk, ox: 0, oy: 0 };
@@ -152,6 +152,19 @@ export function buildPlan(course, tr) {
   let amp = new Float32Array(n);
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
+  const { TX, TY, K } = bends(X, Y, lap, n, open);
+  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
+  if (byKey.size > 32) byKey.clear();
+  byKey.set(key, plan);
+  return plan;
+}
+
+/**
+ * Which way a line heads at each of its points, and how it bends there.
+ * @param {Float32Array} X @param {Float32Array} Y @param {number} lap @param {number} n @param {boolean} open
+ */
+function bends(X, Y, lap, n, open) {
+  const wrap = wrapper(lap, open);
   // direction along the course, over a long enough span that the tapes 25 m out from the
   // center run smooth rather than zigzagging
   const tx0 = new Float32Array(n), ty0 = new Float32Array(n);
@@ -169,7 +182,14 @@ export function buildPlan(course, tr) {
     Kr[p] = angDiff(Math.atan2(TY[b], TX[b]), Math.atan2(TY[a], TX[a])) / 10;
   }
   const K = open ? openBlur(Kr, n, () => 8, false) : loopBlur(Kr, n, lap, () => 8);
-  const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
+  return { TX, TY, K };
+}
+
+/** The plan of a race on its real route (route.js): its line as it is, from its start to its finish. @param {Course} course @param {import('./route.js').Route} R
+ * @param {Parameters<typeof buildPlan>[1]} tr @param {Map<string, Plan & { src: object }>} byKey @param {string} key @returns {Plan} */
+function routePlan(course, R, tr, byKey, key) {
+  const lap = tr.lap, n = lap + 1, { hwL, terrL } = widths(course, tr, n);
+  const plan = { lap, n, open: true, X: R.X, Y: R.Y, ...bends(R.X, R.Y, n, n, true), hwL, terrL, mk: R.placed.k, placed: R.placed, ovals: [], src: course.s };
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;

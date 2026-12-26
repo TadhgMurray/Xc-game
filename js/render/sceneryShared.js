@@ -65,9 +65,9 @@ export function vn(t, salt) {
  * Coarse 25 m spatial hash of the course loop: returns a test of whether (x, y) is clear of the
  * course by `margin` meters.
  * @param {ArrayLike<number>} X @param {ArrayLike<number>} Y @param {ArrayLike<number>} hw
- * @param {number} lap @param {number} [radius]
+ * @param {number} lap @param {number} [radius] @param {boolean} [end] whether it ends there (a real route), so its last meter counts too
  */
-export function courseClearGrid(X, Y, hw, lap, radius = 2) {
+export function courseClearGrid(X, Y, hw, lap, radius = 2, end = false) {
   const cell = 25;
   /** @type {Map<number, number[]>} */ const grid = new Map();
   /** @param {number} a @param {number} b */
@@ -80,6 +80,7 @@ export function courseClearGrid(X, Y, hw, lap, radius = 2) {
     let bucket = grid.get(k);
     if (!bucket) { bucket = []; grid.set(k, bucket); }
     bucket.push(p);
+    if (end && p + 4 >= lap && p < lap - 1) p = lap - 5; // (and the last)
   }
   /** for each square asked about, the course's points in it and those around it: most have none
    * @type {Map<number, number[]>} */ const about = new Map();

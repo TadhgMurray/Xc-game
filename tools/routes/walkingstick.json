@@ -1,0 +1,6 @@
+{"id":"walkingstick","lap":10103,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10000":{"who":"college men (5 laps of 2K)","official":10000.0,"run":[["lap",103,10103]],"length":10000,"source":"2025 NCAA Division II South Central regional course map: 2k loop, women 3 laps, men 5"},
+"6000":{"who":"college women (3 laps of 2K)","official":6000.0,"run":[["lap",103,1300],["lap",5333,10103]],"length":5967,"source":"2025 NCAA Division II South Central regional course map: 2k loop, women 3 laps, men 5"}}}

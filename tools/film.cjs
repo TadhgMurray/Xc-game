@@ -1,7 +1,7 @@
 // Film the race a frame at a time, so a look at it is the same every run and shows what moves.
 //
 //   node tools/film.cjs [--course mtsac] [--view chase|side] [--at 170] [--frames 24] [--fps 30]
-//                       [--every 0] [--speed 1] [--out film] [--root .] [--seed 1] [--field 200]
+//                       [--every 0] [--speed 1] [--out film] [--root .] [--seed 1] [--field 200] [--div colM]
 //
 // --at: race seconds to seek to; --frames at --fps from there (consecutive frames: flicker, popping,
 // stepping); --every N: instead one still every N race seconds to the finish (a whole-race sweep).
@@ -49,7 +49,7 @@ const srv = http.createServer((q, s) => {
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.goto(`http://127.0.0.1:${port}/?film${opt('worker', '') ? '&worker' : ''}`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
-  if (opt('field', '') === '200') await pg.evaluate((c) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div: 'colM', field: 'champ' })), course);
+  if (opt('field', '') === '200' || opt('div', '')) await pg.evaluate(([c, div]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div, field: 'champ' })), [course, opt('div', 'colM')]);
   await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)
   if (await pg.locator(`[data-course=${course}]`).count()) await pg.click(`[data-course=${course}]`);

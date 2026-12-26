@@ -1,0 +1,5 @@
+{"id":"bartlett","lap":5080,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"5000":{"who":"high school","official":5000.0,"run":[["lap",80,5080]],"length":5000,"source":"ASAA state championships course map, traced on OpenStreetMap's ski trails","note":"The lap as traced."}}}

@@ -78,3 +78,10 @@ test('the full results\' rows go in some a frame, all of them in order, and none
     assert.equal(box.html, had);
   } finally { globalThis.requestAnimationFrame = was; }
 });
+
+test('what the results need is made after the race is run and rated, a piece a turn, before the card goes', async () => {
+  const r = race('mtsac', 'hsB', 12, 6), app = page(), close = app.closeModal, did = []; let n = 0;
+  app.closeModal = () => { did.push('closed'); close?.call(app); };
+  await runOut(app, r, 0.25, undefined, () => { did.push(r.done && r._ratings ? 'piece' : 'too soon'); return ++n < 4; });
+  assert.deepEqual(did, ['piece', 'piece', 'piece', 'piece', 'closed']);
+});

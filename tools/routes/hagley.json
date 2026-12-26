@@ -1,0 +1,8 @@
+{"id":"hagley","lap":2000,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10000":{"who":"senior men and women","official":10000.0,"run":[["lap",0,2000],["lap",0,2000],["lap",0,2000],["lap",0,2000],["lap",0,2000]],"length":10000,"source":"New Zealand Cross Country Championships 2026 course map","note":"5 whole laps of 2 km."},
+"8000":{"who":"under-20 men","official":8000.0,"run":[["lap",0,2000],["lap",0,2000],["lap",0,2000],["lap",0,2000]],"length":8000,"source":"New Zealand Cross Country Championships 2026 course map","note":"4 whole laps of 2 km."},
+"6000":{"who":"under-20 women, under-18 men","official":6000.0,"run":[["lap",0,2000],["lap",0,2000],["lap",0,2000]],"length":6000,"source":"New Zealand Cross Country Championships 2026 course map","note":"3 whole laps of 2 km."},
+"4000":{"who":"under-16 girls","official":4000.0,"run":[["lap",0,2000],["lap",0,2000]],"length":4000,"source":"New Zealand Cross Country Championships 2026 course map","note":"2 whole laps of 2 km."}}}

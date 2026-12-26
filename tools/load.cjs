@@ -36,7 +36,7 @@ const { opt, serve, patch, q, sums, find } = require('./pagekit.cjs');
     S.log.length = 0;
     await pg.goto(S.url); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(1200);
     const n0 = S.log.length;
-    await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForSelector(`[data-course=${course}]`); await pg.waitForTimeout(1500);
+    await pg.click('[data-go=quick]'); await find(pg, course, { code: false }); await pg.waitForSelector(`[data-course=${course}]`); await pg.waitForTimeout(1500);
     const n1 = S.log.length;
     const cdp = await pg.context().newCDPSession(pg);
     if (top) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); }

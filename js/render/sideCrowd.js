@@ -49,7 +49,7 @@ export function sideCrowd(sc, s0, s1, items) {
     const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
     const hot = (m < 150 || D - m < 350 ? 1 : 0) + (tr.grade[tr.idx(s0m)] > 0.04 ? 0.8 : 0);
     for (let r = 0; r < 3; r++) {
-      const p = rowDensity(sc.theme.crowd * crowdBy(sc.theme, tr.lapPos(s0m)), r, hot, woods);
+      const p = rowDensity(sc.theme.crowd * crowdBy(sc.theme, tr.ownPos(s0m)), r, hot, woods);
       if (p <= 0) break;
       for (let j = 0; j < 2; j++) {
         const fan = fanAt(sc, { m, r, j, p, hot, w: tr.widthAt(s0m), s0m, raining }, nearest);
@@ -90,7 +90,7 @@ function rowDensity(crowd, r, hot, woods) {
  * @param {(s: number) => number} nearest @returns {FanItem | null}
  */
 function fanAt(sc, { m, r, j, p, hot, w, s0m, raining }, nearest) {
-  const key = m * 8 + r * 2 + j, teams = sc.side.teams;
+  const key = sc.track.placeOf(m) * 8 + r * 2 + j, teams = sc.side.teams;
   if (hash(key, 601) > p) return null;
   const s = m + j * 0.5 + hash(key, 602) * 0.45, d = w + 0.8 + r * 0.62 + hash(key, 603) * 0.3;
   if (sc.vd(s0m, d) > sc.topDepth) return null;

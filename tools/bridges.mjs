@@ -17,6 +17,8 @@ import { buildPlan } from '../js/sim/plan.js';
 import { Track } from '../js/sim/track.js';
 import { startOf } from '../js/sim/startWidth.js';
 import { raceDistance } from '../js/data/courses.js';
+import { ROUTES } from '../js/data/routes.js';
+import { routed } from '../js/sim/route.js';
 import { lidarOf } from '../js/render/lidar.js';
 import { landOf } from '../js/render/chaseGL.js';
 import { bridgeEnds, inWater } from '../js/render/chaseRoads.js';
@@ -26,6 +28,7 @@ import { bridgeEnds, inWater } from '../js/render/chaseRoads.js';
 export const REAL = /** @type {Record<string, Real[]>} */ (JSON.parse(readFileSync(new URL('./lidar/bridges.json', import.meta.url), 'utf8')));
 const HOW = /** @type {Record<string, number>} */ ({ missing: 1, unclear: 0.2, ghost: 1, flat: 1.4, grounded: 0.8, low: 0.9, end: 1.2, width: 0.4 });
 
+const DIVS = /** @type {const} */ (['hsB', 'colM', 'colW']);
 /** points every 2 m along [x, y, x, y, ...] @param {number[]} xy */
 function every2(xy) {
   /** @type {number[][]} */ const o = [];
@@ -99,17 +102,18 @@ async function ways(file) {
   /** @type {Record<string, any>} */ const o = {};
   for (const c of OPEN) {
     const v = await viewOf(c, { teams: 2 }), l = v.link;
-    /** @type {[number[][], number][]} */ const runs = [], /** @type {number[][]} */ P = [];
+    /** @type {[number[][], number][]} */ const runs = [], /** @type {number[][]} */ P = [], /** @type {Map<string, number>} */ had = new Map();
     for (let p = 0; p < v.lap; p += 4) P.push([v.X[p], v.Y[p]]);
     /** @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hw: ArrayLike<number>, n: number }} w */
     const add = ({ X, Y, hw, n }) => {
       for (let p = 0; p + 4 < n; p += 4) {
         const q = [0, 1, 2, 3, 4].map((i) => [+X[p + i].toFixed(1), +Y[p + i].toFixed(1)]), h = Math.max(...[0, 1, 2, 3, 4].map((i) => hw[p + i]));
-        if (Math.hypot(q[0][0] - q[4][0], q[0][1] - q[4][1]) < 7) runs.push([q, +Math.max(4.9, h + 1).toFixed(1)]);
+        const wd = +Math.max(4.9, h + 1).toFixed(1), k = `${q[0].map(Math.round).join()},${q[4].map(Math.round).join()}`;
+        if (Math.hypot(q[0][0] - q[4][0], q[0][1] - q[4][1]) < 7 && !((had.get(k) ?? 0) >= wd)) { had.set(k, wd); runs.push([q, wd]); } // (once, where races share it)
       }
     };
-    for (const D of new Set([c.lap ?? 5000, raceDistance(c, 'hsB'), raceDistance(c, 'colM')])) {
-      const p = buildPlan(c, new Track(c, D, { startWidth: startOf(220) }));
+    for (const D of new Set([c.lap ?? 5000, ...DIVS.map((d) => raceDistance(c, d)), ...Object.keys(ROUTES[c.id]?.races ?? {}).map(Number)])) {
+      const r = routed(c, D), p = buildPlan(r, new Track(r, D, { startWidth: startOf(220) }));
       add({ X: p.X, Y: p.Y, hw: p.hwL, n: p.X.length });
     }
     add({ X: v.X, Y: v.Y, hw: v.hwL, n: v.lap });

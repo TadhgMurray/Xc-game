@@ -19,6 +19,7 @@ def proj(f,merc):
         n=(np.log(np.tan(np.pi/4+np.radians(a[:,1])/2))-m0)*6378137*math.cos(math.radians(lat0)) if merc else (a[:,1]-lat0)*110540
         return np.c_[M[0,0]*e+M[0,1]*n+M[0,2],M[1,0]*e+M[1,1]*n+M[1,2]]
     return w
+ran=lambda e: shapely.union_all([LineString(q) for q,_ in e['runs']]) # (all the ways its races go)
 def fetch():
     import concurrent.futures as cf, pyarrow.fs as pf, pyarrow.parquet as pq, pyarrow.compute as pc
     fs=pf.S3FileSystem(anonymous=True,region='us-west-2',proxy_options=os.environ.get('HTTPS_PROXY') or None)
@@ -90,7 +91,7 @@ def listed():
             q=float(np.median(d)) if len(d) else 9
             if best is None or q<best[0]-.05: best=(q,merc,g)
         q,merc,g=best; stat.append((round(q,2),c,merc)); w=proj(f,merc)
-        line=STRtree([LineString(E[c]['P'])]); course=LineString(E[c]['P'])
+        line=STRtree([ran(E[c])]); course=ran(E[c])
         ends=collections.defaultdict(list)
         for i,x in enumerate(g):
             if x.geom_type!='LineString': continue
@@ -172,7 +173,7 @@ def draw():
         p=f'{R}js/data/osm/{c}.js'; head,o=open(p).read().split('export const OSM = '); o=json.loads(o.rstrip().rstrip(';'))
         if any(r[0]=='f' for r in o['roads']): sys.exit(f'{c}: has them already: start from the file without them')
         f=json.load(open(f'{R}tools/lidar/fits/{c}.json')); w=proj(f,mercs[c]); have=[]; new=[]; ribs=[]
-        course=LineString(W0[c]['P']); way=unary_union([LineString(q).buffer(h) for q,h in W0[c]['runs']])
+        course=ran(W0[c]); way=unary_union([LineString(q).buffer(h) for q,h in W0[c]['runs']])
         asph=unary_union([LineString(list(zip(r[3::2],r[4::2]))).buffer(r[1]/2+1.3) for r in o['roads'] if len(r)>=7 and LineString(list(zip(r[3::2],r[4::2]))).distance(course)<700] or [Point(0,0).buffer(.01)])
         for b in BB:
             q=[]
