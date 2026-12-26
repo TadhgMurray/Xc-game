@@ -58,9 +58,20 @@ const backToHub = (app, c, title, lines) => hub(app, c, { title, lines });
 // --- who else is at this meet: presence in each league's room -----------------------------------------
 /** @type {{ mk: string | null, chans: Chan[], peers: Map<string, Friend[]>, me: { pid: string, host: string | null } | null, onChange: (() => void) | null }} */
 const watch = { mk: null, chans: [], peers: new Map(), me: null, onChange: null };
-/** @param {Peer} p @param {string} uid @param {Pick<LG.MyLeague, 'code' | 'cache'>} L @param {string} mk */
-const isFriendHere = (p, uid, L, mk) => !!p && p.pid !== watch.me?.pid && p.mk === mk && typeof p.uid === 'string' && p.uid !== uid
-  && (!L.cache || L.cache.members.includes(p.uid));
+/** @param {Peer} p @param {string} uid @param {string} mk */
+const isHere = (p, uid, mk) => !!p && p.pid !== watch.me?.pid && p.mk === mk && typeof p.uid === 'string' && p.uid !== uid;
+/** in the league, as it was last read @param {{ uid: string, code: string }} f */
+const isMember = (f) => { const L = LG.loadLeagues().list.find((x) => x.code === f.code); return !!L && (!L.cache || L.cache.members.includes(f.uid)); };
+/** someone here isn't on the list: they may have joined since it was read. It is read again, once for each @param {Friend[]} here */
+async function readAgain(here) {
+  const strange = here.filter((f) => !isMember(f) && !asked.has(f.code + f.uid));
+  if (!strange.length) return;
+  for (const f of strange) asked.add(f.code + f.uid);
+  const { syncLeagues } = await import('./league.js');
+  await syncLeagues(); await syncLeagues({ force: true }); // (one that was on its way may have been too early)
+  watch.onChange?.();
+}
+const asked = /** @type {Set<string>} */ (new Set());
 /** @param {NonNullable<Peer>} p @param {string} code @returns {Friend} */
 const friendOf = (p, code) => ({ uid: String(p.uid), n: or(p.n, '').slice(0, 40), e: LG.cleanEntry(p.e),
   host: typeof p.host === 'string' && /^[A-Za-z0-9]{4,40}$/.test(p.host) ? p.host : null, code });
@@ -83,7 +94,8 @@ async function watchMeet(c) {
       const ch = await tr.open('L' + L.code);
       if (watch.mk !== mk) { ch.leave(); return; }
       ch.onPeers((list) => {
-        watch.peers.set(L.code, list.filter((p) => isFriendHere(p, me.uid, L, mk)).map((p) => friendOf(/** @type {NonNullable<Peer>} */ (p), L.code)));
+        const here = list.filter((p) => isHere(p, me.uid, mk)).map((p) => friendOf(/** @type {NonNullable<Peer>} */ (p), L.code));
+        watch.peers.set(L.code, here); void readAgain(here);
         watch.onChange?.();
       });
       ch.presence(mine);
@@ -97,7 +109,7 @@ const setHosting = (room) => {
   watch.me.host = room;
   for (const ch of watch.chans) try { ch.presence(watch.me); } catch { /* gone */ }
 };
-const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e);
+const friendsHere = () => [...watch.peers.values()].flat().filter((p) => p.e && isMember(p));
 
 // the week card's line about friends at this meet
 setHubExtra((/** @type {App} */ app, /** @type {Career} */ c) => {
