@@ -2,7 +2,7 @@
 // inputs, the sheet it makes, a member's career recording its meets from the sheets, and the
 // team page.
 
-import { RNG, hashStr, ordinal, fmtTime } from '../util.js';
+import { RNG, hashStr, ordinal, fmtTime, stop } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { courseFor, meetDistance } from '../data/courses.js';
@@ -75,6 +75,19 @@ function qualified(def, sheets, uid, { season, key, div, sex }) {
   const wi = teamSchedule(def, season, sex).findIndex((e) => e.type === 'meet' && e.meet.key === key);
   if (wi < 0) return false;
   return !!at(sheets, sheetKey(stepOf(season, wi, 'xc', def), div))?.q[uid];
+}
+/**
+ * Known already that nobody on the team is in a division's championship at step g: the round before it was run and
+ * no one got through, or nobody was in that one either.
+ * @param {TeamDef} def @param {Record<string, Sheet>} sheets @param {number} g @param {DivKey} div @returns {boolean}
+ */
+export function nobodyIn(def, sheets, g, div) {
+  const dm = divMeet(def, g, div), key = dm && !dm.meet.track ? dm.meet.needs : null;
+  if (!dm || !key) return false;
+  const wi = teamSchedule(def, dm.pos.season, dm.sex).findIndex((e) => e.type === 'meet' && e.meet.key === key);
+  if (wi < 0) return false;
+  const before = stepOf(dm.pos.season, wi, 'xc', def), sh = at(sheets, sheetKey(before, div));
+  return sh ? !Object.values(sh.q).some(Boolean) : nobodyIn(def, sheets, before, div);
 }
 // The members in a division's cross country race at step g, as entries. A member who hasn't set
 // the week races as they last were; an old injury counts down. A redshirt runs open meets only,
@@ -458,7 +471,7 @@ export function startCareer(def, o, { uid, g = 0, now = Date.now() }) {
     mp.rec = mp.set = k;
   }
   c.log = c.log.filter((l) => l.s === c.season).slice(0, 8);
-  if (g > 0) K.note(c, `Joined ${def.name} at ${c.team.name}.`, 'good');
+  if (g > 0) K.note(c, `Joined ${def.name} at ${stop(c.team.name)}`, 'good');
   c.joinedAt = now;
   return c;
 }
@@ -495,7 +508,7 @@ export function seasonBreak(c, def) {
     K.goToCollege(c, { progId: pid, schol: offer?.schol ?? 'none', walkOn: !offer });
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
-  else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${def.name}.`); }
+  else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${stop(def.name)}`); }
   else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);
@@ -572,7 +585,7 @@ function placeLines(race, P) {
   if (P?.time) lines.push(`${ordinal(P.place)} of ${race.runners.length} in ${fmtTime(P.time)}.`);
   for (const F of race.runners) {
     if (!F.ath.tm || F === P || !F.time || !P?.time) continue;
-    const gap = Math.abs(F.time - P.time).toFixed(1);
+    const gap = (Math.abs(Math.round(F.time * 10) - Math.round(P.time * 10)) / 10).toFixed(1); // (as the times beside it are written)
     const who = fullName(F.ath);
     lines.push(P.place < F.place ? `Ahead of ${who} by ${gap} s.` : `${who} was ${gap} s ahead.`);
   }
@@ -730,7 +743,7 @@ export function setWeek(c, g) {
  * @typedef {{races:RaceLine[], live:boolean}} TrackDiv
  * @typedef {XcDiv | TrackDiv} DivResult
  * @typedef {{g:number, part:TeamPart, week:number, name:string, course:string, champ:boolean, needs:string|null,
- *   divs:Partial<Record<string, DivResult>>}} MeetRow
+ *   divs:Partial<Record<string, DivResult>>, out:string[]}} MeetRow (out: the divisions nobody here got through to)
  */
 // The team's meets in a season, with each division's team result (cross country), or each
 // member's races (track: `races`, [{ uid, ev, place, time, of }]).
@@ -751,13 +764,13 @@ export function seasonResults(def, sheets, season) {
         if (!row) {
           row = {
             g, part, week: e.week, name: e.meet.name, course: e.meet.course, champ: !!e.meet.champ,
-            needs: e.meet.needs ?? null, divs: {},
+            needs: e.meet.needs ?? null, divs: {}, out: [],
           };
           out.push(row);
         }
         const res = part === 'xc'
           ? xcResult(at(sheets, sheetKey(g, div))) : trackResult(at(byStep, `${g}|${div}`) ?? []);
-        if (res) row.divs[div] = res;
+        if (res) row.divs[div] = res; else if (nobodyIn(def, sheets, g, div)) row.out.push(div);
       });
     }
   }

@@ -34,7 +34,7 @@ test('the new ones: one answer gains more, the other is fresher for it', () => {
     let gain = 0, form = 0, n = 0;
     for (let s = 1; s <= 10; s++) {
       const c = make(s); c.ath.injury = 0; c.plan.focus = id === 'rain' ? 'hills' : 'threshold';
-      c.wi = c.sched.findIndex((e, i) => (e.type === 'meet') === (id === 'late') && i > 0);
+      c.wi = c.sched.findIndex((e, i) => (e.type === 'meet') === (id === 'late') && i > 0 && (id !== 'late' || !/^(dual|conf)$/.test(e.meet.key))); // (the late bus is from a trip)
       K.thisWeek(c); c.wk.ev = { key: c.wk.ev.key, id: null, choice: null };
       const wk = K.thisWeek(c), D = W.DECISIONS[id]; assert.ok(D.when(c, wk), id);
       const [a, b] = [work, rest].map((opt) => {
@@ -50,4 +50,38 @@ test('the new ones: one answer gains more, the other is fresher for it', () => {
 });
 test('a save from before the count, or an odd one, is asked as before', () => {
   for (const odd of [undefined, null, 3, { s: 1 }, { s: 1, n: 'x' }]) { const c = make(3); K.thisWeek(c); c.wk.asked = odd; c.wk.ev = undefined; K.thisWeek(c); assert.equal(typeof c.wk.asked.n, 'object'); }
+});
+test('a teammate who needs company on Thursday is in the next race', () => {
+  let n = 0;
+  for (let s = 1; s <= 25; s++) {
+    const c = make(s);
+    while (c.wi < c.sched.length) {
+      K.thisWeek(c); const ev = c.wk.ev;
+      if (ev?.id === 'mate') {
+        const e = [c.sched[c.wi], c.sched[c.wi + 1]].find((x) => x?.type === 'meet' && !K.meetSkipped(c, x)); n++;
+        assert.ok(e, `asked in week ${c.wi} with no race to come`);
+        assert.ok(K.squadFor(c, e.meet, { injured: false }).athletes.some((a) => a.id === ev.who), 'they race it');
+      }
+      K.advanceWeek(c); if (K.nextWeek(c) === 'season-end') break;
+    }
+  }
+  assert.ok(n > 3, `asked ${n} times`);
+});
+test('nothing about running while you cross-train, or that you\'d never hear the end of', () => {
+  const seen = new Set();
+  for (let s = 1; s <= 40; s++) {
+    const c = make(s); let last = '';
+    while (c.wi < c.sched.length) {
+      c.ath.body.mode = 'cross'; K.thisWeek(c);
+      if (c.wk.ev?.id) { seen.add(c.wk.ev.id); last = `${c.wk.ev.id} ${c.wi}`; if (c.wk.ev.id === 'fresh') assert.ok(c.wi + 2 < c.sched.length, last); }
+      c.wi++;
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['dance', 'fresh']);
+});
+test('the top group asks a runner who could stay with it', () => {
+  const c = make(4), wk = { ...K.thisWeek(c) }, day = { ...wk.days[1], s: 'vo2' }, w = { ...wk, days: wk.days.map((d, i) => (i === 1 ? day : d)) };
+  c.mates.forEach((m) => { m.a = { ...c.ath.a }; }); c.mates[0].a.end += 5;
+  assert.ok(W.DECISIONS.group.when(c, w));
+  c.ath.a.end = 9; assert.ok(!W.DECISIONS.group.when(c, w));
 });

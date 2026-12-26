@@ -1,6 +1,6 @@
 // Career mode: one athlete from freshman year through college to the senior ranks.
 
-import { RNG, clamp, store } from '../util.js';
+import { RNG, clamp, store, stop } from '../util.js';
 import { makeAthlete, ovr, physiology, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS } from '../data/names.js';
@@ -17,7 +17,7 @@ import {
   DIVISIONS,
 } from './programs.js';
 import { hsRegion } from './regions.js';
-import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK } from './schools.js';
+import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
 import { rateHistory } from './bests.js';
@@ -28,6 +28,7 @@ import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
+import { squadFor } from './careerMeet.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 
@@ -80,7 +81,7 @@ export * from './careerMeet.js';
  * @property {{site:string, level:number, s:number, wi:number}|null} flare a site waiting on a decision
  * @property {BodyEvent[]} hist
  * @property {Injury|null} inj
- * @property {{site:string|null, type:string, early:number, s:number, part:Part, wi:number}|null} [back]
+ * @property {{site:string|null, type:string, early:number, said?:number, s:number, part:Part, wi:number, at?:number}|null} [back] (at: the career's week it was)
  * @property {Part|null} [part]
  * @property {string} [ankleSide]
  * @property {number} [spent]
@@ -613,8 +614,13 @@ export function thisWeek(c, plan = c.plan) {
     raceWeek: !!meet && !meetSkipped(c, meet), through: !!plan.through && !meet?.meet.champ,
   });
   if (plan !== c.plan) return wk;
-  W.weekDecision(c, wk);
+  W.weekDecision(c, wk, () => racingNext(c));
   return W.decidedWeek(c, wk);
+}
+/** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
+function racingNext(c) {
+  const e = [c.sched[c.wi], c.sched[c.wi + 1]].find((x) => x?.type === 'meet' && !meetSkipped(c, x));
+  return e?.type === 'meet' ? squadFor(c, e.meet, { injured: false }).athletes.map((a) => a.id) : [];
 }
 // Follow the coach's plan this week, if you've chosen to (`plan.auto`).
 /** @param {Career} c */
@@ -793,7 +799,7 @@ export function schoolYear(c) {
     season: { team: nats?.teamPlace ?? null, conf: conf?.teamPlace ?? null, best: mine,
       aa: mine && mine <= ALL_AMERICAN[div] ? 1 : 0, rank: pollRank(c) } });
   if (out.dp || out.df) c.team = { ...programTeam(/** @type {Program} */ (program(c)), c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
-  for (const t of out.lines) note(c, t, out.dp < 0 ? 'bad' : 'good');
+  for (const t of out.lines.map(diaryLine).filter(Boolean)) note(c, t, out.dp < 0 ? 'bad' : 'good');
   return out.lines;
 }
 /** The division's championship, by name. @param {Career} c */
@@ -834,7 +840,7 @@ function startSeason(c) {
   // the summer builds you up to the season's starting mileage (so it doesn't count as a jump)
   c.ath.miHist = [c.plan.miles, c.plan.miles, c.plan.miles];
   c.weekOut = null;
-  note(c, `Season ${c.season} begins. ${classLabel(c)} at ${c.team.name}.`, 'good');
+  note(c, `Season ${c.season} begins. ${classLabel(c)} at ${stop(c.team.name)}`, 'good');
   saveCareer(c);
 }
 
@@ -887,7 +893,7 @@ export function goToCollege(c, offer) {
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
   const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
-  note(c, `You signed with ${p.name}. ${offer?.walkOn ? 'Walk-on.' : scholLabel(sch) + '.'}`, 'good');
+  note(c, `You signed with ${stop(p.name)} ${offer?.walkOn ? 'Walk-on.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -927,7 +933,7 @@ export function transferTo(c, pid) {
     const alt = others.find((x) => x.region === rv.team.region) ?? others[0];
     rv.team = programTeam(alt, c.sex); rv.commit = alt.id;
   }
-  note(c, `Transferred from ${from} to ${p.name}. ${scholLabel(o.schol)}.`, 'good');
+  note(c, `Transferred from ${from} to ${stop(p.name)} ${scholLabel(o.schol)}.`, 'good');
   startSeason(c);
   return true;
 }
@@ -957,7 +963,7 @@ export function turnPro(c, { team } = {}) {
   c.plan.miles = MILES.pro.def;
   const rvNews = RV.toPro(c); // some college rivals stop; runners from abroad join the cast
   // without an offer you still race, for a club, but nobody is paying you to
-  note(c, sponsored ? `You signed a professional contract with ${c.team.name}.` : `You keep running after college, unsponsored, with ${c.team.name}.`, 'good');
+  note(c, sponsored ? `You signed a professional contract with ${stop(c.team.name)}` : `You keep running after college, unsponsored, with ${stop(c.team.name)}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -966,7 +972,7 @@ export function turnPro(c, { team } = {}) {
 export function joinClub(c, team) {
   c.team = team;
   c.mates = makeMates(new RNG(c.seed + 9001 + c.season * 31), c, 7);
-  note(c, `You joined ${team.name}.`, 'good');
+  note(c, `You joined ${stop(team.name)}`, 'good');
 }
 
 /** What waits after college: a club, and its contract. @param {Career} c */

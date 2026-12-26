@@ -46,11 +46,13 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean }} SceneOpts
+ *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
  */
+/** and the palette on the GPU, made by the first of the scenes sharing it @typedef {Shared & { gq?: { q: Quantizer, g: GpuQuant } | null }} SharedGq */
 /** @typedef {HTMLCanvasElement & { plan?: TreePlan, bands?: Map<number, HTMLCanvasElement> }} TreeSprite */
 /** @typedef {HTMLCanvasElement & { thin?: HTMLCanvasElement }} StandTile */
 /** the side view's own layers, built by sideScenery.js @typedef {{ clouds: HTMLCanvasElement, far: HTMLCanvasElement }}
@@ -123,7 +125,7 @@ export class Scene {
     this.out = this.ctx;
     this.opts = opts;
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
-    this.time = 0; this.dtLast = 0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
+    this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
@@ -340,7 +342,7 @@ export class Scene {
     const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
     if (!sameQ) { this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = course; }
     if (!this.gq && this.quant && gpuQuantOk()) {
-      const sh = this.opts.shared, q = this.quant;
+      const sh = /** @type {SharedGq | undefined} */ (this.opts.shared), q = this.quant;
       try { this.gq = sh ? (sh.gq?.q === q ? sh.gq.g : (sh.gq = { q, g: new GpuQuant(q) }).g) : new GpuQuant(q); }
       catch { this.gq = null; }
     }
@@ -468,18 +470,24 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
     if (this.sideDone) return [];
     const hPx = Math.round(this.basePpm * 13 * this.dpr);
-    /** @type {HTMLCanvasElement | null} */ let clouds = null, far = null;
+    /** @type {HTMLCanvasElement | null} */ let clouds = null, /** @type {HTMLCanvasElement | null} */ far = null;
     /** @type {Generator<void, HTMLCanvasElement> | null} */ let farG = null;
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { // (the palette's table, where the behind view is drawn elsewhere: the page hasn't made it, and made it whole in the side view's first frame)
+      const g = this.gq;
+      if (!g || g.pre || !this.opts.chaseAway) return true;
+      if (!g.built) { g.buildStep(); return false; }
+      if (this.art && this.pp) g.warm(this.art);
+      return true;
+    }, () => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
@@ -500,7 +508,7 @@ export class Scene {
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
     /** @type {(() => void | boolean)[] | null} */ let steps = null;
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
-    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(this); return step(); });
+    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     P.push(() => { // (a tile a piece)
       if (this.sideDone) return true;
@@ -634,7 +642,9 @@ export class Scene {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
     this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
     if (this.clipRow === Infinity) return false;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    // (to the last column's far side where a clip cuts hard: that column, partly on the page, was left as an old picture had it)
+    const w = this.opts.hardClip ? Math.ceil(this.W * this.dpr) / this.dpr : this.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     return true;
   }
 
@@ -708,17 +718,17 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
     this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;
   }
   /** the view on show, or on its way (turnTo) */
-  get viewNext() { return (this.turning > 0) === (this.view === 'side') ? 'chase' : 'side'; }
+  get viewNext() { return ((/** @type {number} */ (this.turning)) > 0) === (this.view === 'side') ? 'chase' : 'side'; }
   /** a frame nearer the view that is on its way: made, if it isn't yet, then its pictures for where the race is now */
   turn() {
     const v = this.viewNext, t0 = performance.now(), ch = this.chase;
-    if (--this.building > 0 && !(v === 'side' ? this.sideDone : ch?.glWarm)) {
+    if (--(/** @type {number} */ (this.building)) > 0 && !(v === 'side' ? this.sideDone : ch?.glWarm)) {
       if (v === 'side') this.sidePiece(); else this.ensureChase()?.warmUp();
       return;
     }
@@ -729,7 +739,7 @@ export class Scene {
     this.steady = (this.steadyOff ??= new SteadyPeople());
     try { ok = v === 'side' ? this.sideUnseen(t0, TURN_MS) : ch?.coming(t0, TURN_MS) ?? true; } finally { this.steady = st; }
     // (shown the next frame: its first is the longest, with no more of this in it)
-    if (ok || --this.turning <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
+    if (ok || --(/** @type {number} */ (this.turning)) <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
     this.pp?.fresher();
   }
   /** a piece more of the side view's layers, of those begun before if any were */
@@ -774,7 +784,7 @@ export class Scene {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.pixel) ctx.imageSmoothingEnabled = false;
     this.pp?.tick();
-    if (this.turning > 0) this.turn(); else this.prewarm();
+    if ((/** @type {number} */ (this.turning)) > 0) this.turn(); else this.prewarm();
     this.easeLanes(dt);
     if (this.view === 'chase') {
       const ch = this.ensureChase();
@@ -884,7 +894,7 @@ export class Scene {
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
-    if (this.gq?.lost) { this.gq = null; if (this.opts.shared?.gq) this.opts.shared.gq = null; } // (its context lost: done below instead)
+    if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
       const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
       if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)

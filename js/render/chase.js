@@ -76,7 +76,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
- * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
+ * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
  */
 /**
  * Something drawn among the runners, far to near.
@@ -180,7 +180,8 @@ export class ChaseView {
   yawS = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
-  lap = 1; /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  lap = 1;
+  /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
@@ -221,7 +222,7 @@ export class ChaseView {
 
   /** @param {Scene} scene */
   constructor(scene) {
-    /** @type {LookAhead | undefined} */ this.lookOn = undefined;
+    /** (made with the view: made at the gun, the browser threw the drawing's fast code away) */ this.lookOn = new LookAhead();
     this.sc = scene; this.ready = false;
     /** @type {Float64Array | undefined} at()'s table: the meters asked */ this._atK = undefined;
     /** @type {At[] | undefined} and its answers */ this._atV = undefined;
@@ -231,6 +232,7 @@ export class ChaseView {
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
+    /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
     /** the ground they were set on @type {unknown} */ this._ropeG = undefined; /** @type {unknown} */ this._ropeT = undefined;
     /** @type {any} */ this._fanTh = null;
     /** @type {{ gl: boolean, sig: number, L: any[], I: any[] } | undefined} treeItems' list of trees, and each one's item */ this._flatT = undefined;
@@ -909,7 +911,7 @@ export class ChaseView {
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);
     const rollT = g?.bank ?
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
-    if (jump || isNaN(this.roll)) this.roll = rollT; else this.roll += (rollT - this.roll) * ease(2.2);
+    if (jump || isNaN(this.roll)) this.roll = rollT || -0; /* (as dt in frame's F) */ else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ };
     return f;
   }
@@ -1194,6 +1196,7 @@ export class ChaseView {
     const lat = Math.abs(dx * this.sy_ - dy * this.cy_);
     return lat > fwd * (this.sc.W / 2 / this.F) * 1.05 + m ? 0 : fwd;
   }
+  /** the trees by the course up to sMax, onto items @param {number} cs @param {number} sMax @param {Item[]} [items] */
   treeItems(cs, sMax, items = []) {
     if (this.aTrees?.size) { // a venue with a map: its trees by where the camera looks
       const S = this._S ?? [];
@@ -1479,7 +1482,7 @@ export class ChaseView {
     const sc = this.sc, th = sc.theme, wxs = sc.race.weather?.state(), fogD = fogDistance(wxs, sc.course.weather);
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
-    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : ({ fog: 1, rain: 0.6 })[sc.course.weather] ?? 0;
+    const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : (/** @type {Partial<Record<string, number>>} */ ({ fog: 1, rain: 0.6 }))[sc.course.weather] ?? 0;
     const fogK = 0.26 + 0.56 * thick;
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
@@ -1502,7 +1505,7 @@ export class ChaseView {
     const { W, H, track: tr } = sc, Hv = H - sc.insetBottom, f = this.setCamera(dt), cs = this.cs;
     if (cs == null) return;
     this.lens(W, Hv);
-    if (dt > 0) (this.lookOn ??= new LookAhead()).look(this); // (who comes into view soon: their pictures asked for)
+    if (dt > 0) this.lookOn.look(this); // (who comes into view soon: their pictures asked for)
     if (sc.pixel) this.snap(Hv);
     const horizon = this.cyS - this.F * Math.tan(this.pitch), rolled = Math.abs(this.roll) > 1e-4;
     const at = this.spot(f.s); at.s = f.s; // (s: up on a bank, as they are drawn)
@@ -1521,7 +1524,7 @@ export class ChaseView {
     this._S = S; // for sAtDepth, as things are listed
     /** @type {Frame} */
     const F = { ctx, W, H, Hv, horizon, fog, wxs, S, clip, cs, sMax, edge: (q, off, h = 0) => this.edge(q, off, h),
-        dt };
+        dt: dt || -0 }; // (never a whole number: from 0 before the gun to a fraction after it, all that reads F lost its fast code)
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
@@ -1657,13 +1660,13 @@ export class ChaseView {
     // the trees go into the 3D picture, at their own distance, hidden pixel by pixel by any ground in front; the rest is
     // drawn on the canvas, between batches of trees, far to near
     const gl = /** @type {GroundGL} */ (this.glv), sc = this.sc, dpr = ctx.getTransform().a || 1;
-    const rec = this._rec?.g === gl ? this._rec : (this._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
+    /** @type {RecCtx} */ const rec = /** @type {any} */ (this)._rec?.g === gl ? /** @type {any} */ (this)._rec : (/** @type {any} */ (this)._rec = new RecCtx(gl, ctx)), F3 = { ...F, ctx: /** @type {any} */ (rec) };
     rec.real = ctx;
     { const t = ctx.getTransform(); rec.base = [t.a, t.b, t.c, t.d, t.e, t.f]; } // (the same for every item: read once)
     // the runner followed: a tree between the lens and them, in the middle of the picture, isn't drawn (it stood
     // in front of the camera for seconds at a time in the woods, the picture all trunk and leaves)
     const f = this.lastF, fp = f ? this.side(this.at(f.s), this.laneOf(f)) : null;
-    const dF = fp ? this.cs3(fp[0], fp[1], this.z(f.s))[2] : -1;
+    const dF = fp ? this.cs3(fp[0], fp[1], this.z(/** @type {Runner} */ (f).s))[2] : -1;
     // the tree being drawn: how far off, how much of it shows, and that for its size (null: not worked out yet)
     let d = 0, fade = 1, /** @type {number | null} */ big = null;
     /** @type {NonNullable<Scene['treeSink']>} */
@@ -2074,13 +2077,13 @@ export class ChaseView {
    * (or, always in it, before the race is back there) @param {import('./ropes.js').Ropes} R */
   ropesUp(R) {
     const cs = this.cs ?? 0, first = this._laid === undefined;
-    if (R.n === R.n0) return true;
     if (this._laid && cs > R.after) return true;
     this._laid = false;
     if (cs <= R.after || this.sc.race.runners.some((r) => !r.done && !r.out && r.s < R.after + 3)) return false;
     if (!first) {
       const { M, S, n0, n } = R, gl = this.glv;
-      let next = Infinity, seen = false;
+      const km = (this._kmLate ??= Array.from({ length: Math.floor(this.sc.track.D / 1000) }, (_, k) => (k + 1) * 1000).filter((k) => this.kmPlace(k)[2])); // (the distance boards on that ground too)
+      let next = km.find((k) => k > cs) ?? Infinity, seen = false;
       for (let i = n0; i < n; i++) {
         const o = i * 3, dx = M[o] - this.cam.x, dy = M[o + 1] - this.cam.y;
         if (S[i * 2] > cs && S[i * 2] < next) next = S[i * 2];
@@ -2104,15 +2107,20 @@ export class ChaseView {
     const it = { s: Math.round(S[i * 2 + (q === 5 ? 1 : 0)]), d: 0.5, kept: true, side: side[i], pl };
     return q > 3 ? { ...it, k: 'stake' } : { ...it, k: 'rope', P, o: a, st };
   }
-  /** where the distance board at race meter s stands: by the way, on its left if there's room, clear of every stretch
-   * @param {number} s @returns {[number, number]} its side and how far past the edge */
+  /** where the distance board at race meter s stands: by the way, on its left if there's room, clear of every stretch: failing that
+   * put up once the field has gone from the start's ground, or right by the edge, where nobody runs
+   * @param {number} s @returns {[number, number, boolean?]} its side, how far past the edge, whether it's put up later (ropesUp) */
   kmPlace(s) {
     const C = (this._kmX ??= new Map()), had = C.get(s), R = this.ropes, a = this.at(s), hw = this.hw(s);
     if (had || !R) return had ?? [-1, 0.6];
-    /** @type {[number, number]} */ let to = [-1, 0.6];
-    find: for (let o = 0.6; o < 12; o += 0.5) for (const sd of [-1, 1]) {
+    /** @type {[number, number, boolean?]} */ let to = [-1, 0.6];
+    let most = -Infinity;
+    find: for (const late of [false, true]) for (let o = late ? 0.1 : 0.6; o < 12; o += 0.5) for (const sd of [-1, 1]) {
       const [x, y] = this.side(a, sd * (hw + o));
-      if (R.clear(x, y) && !this.builtAt(x, y) && !this.wetAt(x, y, 0.5)) { to = [sd, o]; break find; }
+      if (this.builtAt(x, y) || this.wetAt(x, y, 0.5)) continue;
+      const room = R.clear(x, y, late);
+      if (room > 0.5) { to = [sd, o, late]; break find; }
+      if (late && room > most) { most = room; to = [sd, o, late]; }
     }
     C.set(s, to);
     return to;

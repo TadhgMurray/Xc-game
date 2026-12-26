@@ -2,7 +2,7 @@
 // seven, and the JV), the coach's plan, team workouts, personalities and buy-in, sore runners,
 // team talks and a development project. Bought-in runners get up to +15% from training.
 
-import { clamp, hashStr, fmtTime, RNG } from '../util.js';
+import { clamp, hashStr, fmtTime, RNG, list } from '../util.js';
 import { FOCUS, MILES, freshness, trainWeek } from './training.js';
 import * as W from './workouts.js';
 
@@ -308,10 +308,16 @@ export const GUESSES = 6;
 export function summerOnce(d, k, i) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
   const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
-    roster: d.roster.map((a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) })) });
-  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: { settled: [], freelance: [], sore: [], fedUp: [], quit: [] } });
+    roster: d.roster.map(copyOf) });
+  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
   return t.roster.filter((a) => a.sore || a.injury > 0).length;
 }
+
+/** The runner's copy, to try a week or a summer on. @param {TeamRunner} a @returns {TeamRunner} */
+const copyOf = (a) => ({ ...a, a: { ...a.a }, miHist: [...(a.miHist ?? [])], ...(a.plan ? { plan: { ...a.plan } } : {}) });
+const noReport = () => ({ settled: [], freelance: [], sore: [], fedUp: [], quit: [] });
+/** This week run by a copy of a runner: the chance of an injury in it. @param {Team} d @param {TeamRunner} a @param {{ rng: RNG, raceWeek: boolean, fac: number }} o */
+export const weekOnce = (d, a, o) => runnerWeek(d, copyOf(a), { ...o, rep: noReport() }).r.risk ?? 0;
 
 /** @param {Team} d @returns {Phase} */
 export function teamPhase(d) { const e = d.sched.at(d.wi); return e ? W.phaseAt(d, e.week) : 'base'; }
@@ -561,7 +567,7 @@ export function workoutNotes(d, name) {
   const best = rows.filter((r) => r.tone === 'good' || (r.trend ?? 0) >= 10);
   const bad = rows.filter((r) => r.faded);
   /** @param {WorkoutRow[]} rs */
-  const names = (rs) => rs.slice(0, 3).map((r) => name(r.id)).join(', ');
+  const names = (rs) => list(rs.slice(0, 3).map((r) => name(r.id)));
   const what = W.lc(SESSIONS[v.key].label);
   const were = best.length > 1 ? 'were' : 'was';
   if (best.length) L.push({ t: `Tuesday's ${what}: ${names(best)} ${were} flying.`, k: 'good' });

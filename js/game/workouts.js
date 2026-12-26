@@ -1,6 +1,6 @@
 // Training weeks built from real sessions, the workouts they produce, and the season plan.
 
-import { clamp, RNG, fmtTime, ordinal } from '../util.js';
+import { clamp, RNG, fmtTime, ordinal, signPct } from '../util.js';
 import { eventIn, eventName } from '../data/courses.js';
 import { shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
@@ -18,7 +18,8 @@ import * as A from './asks.js';
  *   what: string, sharp?: number, slot?: 'long', key?: boolean, track?: boolean }} SessionDef
  * @typedef {{ day: string, s: SessionKey, mi: number }} Day
  * @typedef {{ days: Day[], k: number, parts: import('./training.js').WeekPart[], sharp: number, vol: number,
- *   doubles: boolean, focus: string, miles: number, raceWeek: boolean, through: boolean, plan: Plan }} Week
+ *   doubles: boolean, focus: string, miles: number, raceWeek: boolean, through: boolean, plan: Plan, asked?: Week }} Week
+ * `asked`: the week as the coach asked about it, before your answer changed it
  * @typedef {{ n: number, d: number, rest: number, at?: number, thr?: boolean }} RepSpec
  * @typedef {{ key: string, label: string, reps: number[], tone: string, feel: string, avg: number,
  *   target?: number | null, d?: number, n?: number, rest?: number, at?: number, thr?: boolean, used?: number,
@@ -307,7 +308,7 @@ export const PHASES = {
 };
 /** @typedef {keyof typeof PHASES} Phase */
 /**
- * @typedef {{ key: string, name: string, champ?: string | boolean, needs?: string }} WMeet
+ * @typedef {{ key: string, name: string, champ?: string | boolean, needs?: string, local?: boolean }} WMeet
  * @typedef {{ week: number, type: 'train' } | { week: number, type: 'meet', meet: WMeet }} SchedEntry
  * @typedef {Extract<SchedEntry, { type: 'meet' }>} MeetEntry
  * @typedef {{ key: string, id: DecisionId | null, choice: string | null, who?: string }} WeekEvent
@@ -437,7 +438,9 @@ export const lc = (s) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1
 /** @param {SessionKey} s */
 const sessName = (s) => lc(SESSIONS[s].label);
 /** with its article, if it takes one: "a tempo run", "hill repeats" @param {SessionKey} s */
-const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : 'a '}${sessName(s)}`;
+const aSess = (s) => `${/s$/.test(SESSIONS[s].label) ? '' : /^[aeiou]/i.test(SESSIONS[s].label) ? 'an ' : 'a '}${sessName(s)}`;
+/** this week's race is a trip: not a home meet or a high school's own league @param {WCareer} c */
+const farAway = (c) => { const e = c.sched.at(c.wi); return e?.type === 'meet' && !e.meet.local && e.meet.key !== 'dual' && !(c.tier === 'hs' && e.meet.key === 'conf'); };
 /** @param {Ath} a */
 function heaviestSite(a) {
   /** @type {Partial<Record<string, number>>} */ const load = a.body?.load ?? {};
@@ -447,13 +450,13 @@ function heaviestSite(a) {
 
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
- *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer) => string | undefined,
+ *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer, racing?: string[]) => string | undefined,
  *   apply: (a: Ath, ch: string | null, say: Say, out: Workout[], c: WCareer, ev: WeekEvent) => void }} Decision
- * `who`: the person it's about (no such person, no question) */
+ * `who`: the person it's about (no such person, no question); `racing`: your team in the next race */
 /** @satisfies {Record<string, Decision>} */
 export const DECISIONS = {
   group: {
-    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
+    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && inReach(c) && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
     p: 0.14, who: (c) => leaderOf(c)?.id,
     text: (c, wk, who) => `${nameOf(c, who)} asks you along for Tuesday's ${sessName(wk.days[1].s)}. The top group runs it a bit quicker.`,
     opts: { join: { label: 'Run with them', sub: 'You gain more if you hang on, and lose if you get dropped' }, own: { label: 'Stick to your paces', sub: 'You know you can finish it' } },
@@ -478,8 +481,8 @@ export const DECISIONS = {
   },
   mate: {
     when: (_c, wk) => hard(wk.days[3].s), p: 0.11, who: A.dropped,
-    text: (c, _wk, who) => {
-      const m = A.mateOf(c, who), W = A.words(c), next = c.sched[c.wi]?.type === 'meet' ? 'Saturday' : 'next Saturday';
+    text: (c, wk, who) => {
+      const m = A.mateOf(c, who), W = A.words(c), next = wk.raceWeek ? 'Saturday' : 'next Saturday';
       return m ? `${fullName(m)} got dropped last week and hasn't said much since. ${W.He}'s ${ordinal(A.spotOf(c, m))} on the team, and you race ${next}.` : '';
     },
     opts: { with: { label: 'Run Thursday together', sub: 'You lose your hard session. A better race for {him}' }, own: { label: 'Do your own session', sub: 'You\'re sharper. {He}\'s on {his} own' } },
@@ -492,7 +495,7 @@ export const DECISIONS = {
     },
   },
   fresh: {
-    when: (c) => c.tier !== 'pro', p: 0.035, who: A.freshman,
+    when: (c) => c.tier !== 'pro' && c.wi + 2 < c.sched.length, p: 0.035, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
     opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It could make a runner, or it could end in an injury' } },
     def: 'leave',
@@ -515,7 +518,7 @@ export const DECISIONS = {
     },
   },
   dance: {
-    when: (c) => c.tier === 'hs' && c.part !== 'track' && (c.sched[c.wi]?.week ?? 0) >= 3,
+    when: (c) => c.tier === 'hs' && c.part !== 'track' && (c.sched[c.wi]?.week ?? 0) >= 3 && (c.sched[c.wi]?.week ?? 0) <= 8, // (in the fall, not the week of Nationals)
     p: 0.04,
     who: (c) => partnerOf(c)?.id,
     text: (c, _wk, who) => `Homecoming is Saturday night, and ${nameOf(c, who)} wants you there.`,
@@ -529,7 +532,7 @@ export const DECISIONS = {
   coach: {
     when: (c) => { const cw = c.tier === 'hs' && !c.coached && !c.plan.auto ? coachWeek(c) : null; return !!cw && cw.focus !== c.plan.focus; },
     p: 0.25,
-    text: (c) => `Coach wants ${lc(FOCUS[/** @type {keyof FOCUS} */ (coachWeek(c)?.focus ?? 'base')].label)} this week.`,
+    text: (c) => { const f = coachWeek(c)?.focus ?? 'base'; return f === 'recovery' ? 'Coach wants a recovery week.' : `Coach wants ${lc(FOCUS[/** @type {keyof FOCUS} */ (f)].label)} this week.`; },
     opts: { follow: { label: 'Do the coach\'s week', sub: 'Coach is pleased' }, own: { label: 'Stick to your plan', sub: 'Coach is less pleased' } },
     def: 'own',
     apply: (a, ch, say) => { if (ch === 'follow') a.morale += 0.03; else { a.morale -= 0.02; say('Coach let it go, but noticed.'); } },
@@ -558,7 +561,7 @@ export const DECISIONS = {
     },
   },
   late: {
-    when: (_c, wk) => wk.raceWeek && wk.days[6].s === 'long', p: 0.05,
+    when: (c, wk) => wk.raceWeek && wk.days[6].s === 'long' && farAway(c), p: 0.05,
     text: (c) => `You won't be home from Saturday's race until 2 in the morning. ${c.tier === 'pro' ? 'Your group runs' : 'The team runs'} long at 8.`,
     opts: { run: { label: 'Get up and run', sub: 'You keep your long run, on no sleep' }, sleep: { label: 'Sleep in', sub: 'A short easy run later. Fresher next week' } },
     def: 'run',
@@ -621,6 +624,8 @@ function leaderOf(c) {
   const me = shape5k(c.ath), best = [...(c.mates ?? [])].filter((m) => !(m.injury > 0)).sort((x, y) => shape5k(x) - shape5k(y))[0];
   return best && shape5k(best) < me ? best : undefined;
 }
+/** Could you run a session with them? (Not when you're over a minute behind the best of them for 5K.) @param {WCareer} c */
+function inReach(c) { const m = leaderOf(c); return !!m && shape5k(c.ath) / shape5k(m) < 1.07; }
 /** @param {WCareer} c */
 function partnerOf(c) {
   const me = shape5k(c.ath);
@@ -628,19 +633,22 @@ function partnerOf(c) {
 }
 /** (a save can hold a question the game no longer asks) @param {WeekEvent} ev */
 const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
-/** @param {WCareer} c @param {Week} wk */
-export function weekDecision(c, wk) {
+/** what's still asked in a week of cross-training: the rest are about running @type {string[]} */
+const OFF_FEET = ['fresh', 'dance'];
+/** @param {WCareer} c @param {Week} wk @param {() => string[]} [racing] your team in the next race */
+export function weekDecision(c, wk, racing) {
   const w = ensureWk(c), key = `${keyOf(c)}:${c.wi}`;
   if (w.ev?.key === key && known(w.ev)) return w.ev.id ? w.ev : null;
   const rng = new RNG((c.seed || 1) + c.season * 389 + c.wi * 53 + (c.part === 'track' ? 7 : 0));
   const recent = Array.isArray(w.recent) ? w.recent : [];
   /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
+  const cross = c.ath.body?.mode === 'cross';
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
+      if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
-      if (ok && D.who && !(ev.who = D.who(c))) ok = false;
+      if (ok && D.who && !(ev.who = D.who(c, racing?.()))) ok = false;
       if (ok) { ev.id = id; break; }
     }
   }
@@ -677,7 +685,7 @@ export function decidedWeek(c, wk) {
 /** @param {Week} wk @param {Slot} slot @param {SessionKey} s */
 function rebuild(wk, slot, s) {
   const plan = { ...wk.plan, swaps: { ...wk.plan.swaps, [slot]: s } };
-  return { ...buildWeek(plan, { raceWeek: wk.raceWeek, through: wk.through }), plan };
+  return { ...buildWeek(plan, { raceWeek: wk.raceWeek, through: wk.through }), plan, asked: wk };
 }
 
 // --- warm-up & career week --------------------------------------------------------------
@@ -815,8 +823,8 @@ function mateLine(c, r, rng, event) {
 
 /** @type {Record<string, string>} */
 export const SRC_LABEL = { miles: 'mileage', race: 'races', base: 'aerobic base',
-  ...Object.fromEntries(Object.entries(SESSIONS).map(([k, s]) => [k, s.label.toLowerCase()])) };
-for (const [k, f] of Object.entries(FOCUS)) SRC_LABEL[k] ??= f.label.toLowerCase();
+  ...Object.fromEntries(Object.entries(SESSIONS).map(([k, s]) => [k, lc(s.label)])) };
+for (const [k, f] of Object.entries(FOCUS)) SRC_LABEL[k] ??= lc(f.label);
 /** @param {WPlanner} c */
 export function seasonGains(c, s = c.season, part = c.part ?? 'xc') {
   const w = ensureWk(c), G = w.gains[`${s}:${part}`] ?? {}, C = w.count[`${s}:${part}`] ?? {};
@@ -838,15 +846,15 @@ export function peakLine(c, meet) {
   if (T?.meet.key !== meet.key || !here || me.length < 2) return null;
   const others = me.filter((h) => h !== here), form = here.form ?? 0;
   const best = others.reduce((b, h) => ((h.form ?? 0) > (b.form ?? 0) ? h : b), others[0]);
-  if (form >= (best.form ?? 0) - 0.001) return { t: `You peaked right, ${form >= 0 ? '+' : ''}${(form * 100).toFixed(1)}% on the day.`, k: 'good' };
+  if (form >= (best.form ?? 0) - 0.001) return { t: `You peaked right, ${signPct(form)} on the day.`, k: 'good' };
   // (your best race all season is no miss, whatever your legs were like)
   const pts = here.rating?.pts ?? 0;
-  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at ${best.meet}.`, k: 'good' };
+  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at the ${best.meet}.`, k: 'good' };
   const a = c.ath;
   let miss = (a.sharp ?? 0) < 0.3 ? 'You were fresh but not sharp.' : 'It just wasn\'t your day.';
   if ((c.raceForm?.fat ?? a.fatigue) > 0.75) miss = 'You came in tired.';
   if ((a.stale ?? 0) >= 0.25) miss = 'Too much race pace left you flat.';
-  return { t: `That wasn't your peak. You were sharper at ${best.meet}. ${miss}`, k: 'bad' };
+  return { t: `That wasn't your peak. You were sharper at the ${best.meet}. ${miss}`, k: 'bad' };
 }
 /** the key of the race you're peaking for (ask before the race is recorded: qualifying moves it on) @param {WCareer} c */
 export const aimOf = (c) => targetMeet(c)?.meet.key ?? null;
@@ -860,6 +868,6 @@ export function throughLine(c, meet, aim) {
   if (aim !== meet.key || !T || T.meet.key === aim || !here || me.length < 2) return null;
   const form = here.form ?? 0, at = shortMeet(meet.name), on = shortMeet(T.meet.name);
   const best = Math.max(...me.filter((h) => h !== here).map((h) => h.form ?? 0));
-  if (form >= best - 0.001) return { t: `You were ready for ${at}, ${form >= 0 ? '+' : ''}${(form * 100).toFixed(1)}% on the day, and you're through. Now hold it for ${on}.`, k: 'good' };
+  if (form >= best - 0.001) return { t: `You were ready for ${at}, ${signPct(form)} on the day, and you're through. Now hold it for ${on}.`, k: 'good' };
   return { t: `You weren't at your sharpest for ${at}, but you're through. There's time to be ready for ${on}.` };
 }

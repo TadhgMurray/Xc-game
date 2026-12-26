@@ -6,7 +6,7 @@ import { esc, clamp, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
 import { REGIONS } from '../game/schedule.js';
-import { REHAB, INJURIES, NIGGLE_WORD, siteName, niggleLevel, worstNiggle } from '../game/training.js';
+import { REHAB, INJURIES, NIGGLE_WORD, siteName, niggleLevel, worstNiggle, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as T from '../game/track.js';
 import * as R from '../game/recruiting.js';
@@ -152,7 +152,7 @@ function bodyCard(e) {
   const c = e.c, a = c.ath, b = a.body, nm = shortName(a);
   if (a.injury > 0 && b.inj) {
     const inj = b.inj;
-    return `<div class="decide"><span class="label">Injured, ${plural(a.injury, 'week')} to go</span><p><b>${esc(INJ[inj.type]?.label ?? 'Injury')}</b>${inj.site ? `, ${esc(siteName(a, inj.site))}` : ''}</p><div class="dopts three">${Object.entries(REHAB).map(([k, r]) => `<button class="plan ${inj.chosen && inj.plan === k ? 'on' : ''}" data-rehab="${k}"><b>${esc(r.label)}</b><span>${REHAB_NOTE[k] ?? `Fastest, ${esc(K.physioCost(c).text)}`}</span></button>`).join('')}</div></div>`;
+    return `<div class="decide"><span class="label">Injured, ${plural(weeksOut(a), 'week')} to go</span><p><b>${esc(INJ[inj.type]?.label ?? 'Injury')}</b>${inj.site ? `, ${esc(siteName(a, inj.site))}` : ''}</p><div class="dopts three">${Object.entries(REHAB).map(([k, r]) => `<button class="plan ${inj.chosen && inj.plan === k ? 'on' : ''}" data-rehab="${k}"><b>${esc(r.label)}</b><span>${REHAB_NOTE[k] ?? `Fastest, ${esc(K.physioCost(c).text)}`}</span></button>`).join('')}</div></div>`;
   }
   if (b.flare) {
     const s = b.flare.site, L = niggleLevel(b.load[s]), w = NIGGLE[L];
@@ -252,7 +252,7 @@ function groupPanel(g) {
 /** @param {import('../game/career.js').MeetResult | undefined} res @param {boolean} sk @param {boolean} dnq */
 function resultText(res, sk, dnq) {
   const events = res && 'events' in res ? res.events : [];
-  if (events.length) return events.filter((r) => r.place).map((r) => `${ordinal(r.place ?? 0)} ${esc(eventName(r.ev).replace(' m', ''))}`).join('<br>') || 'DNS';
+  if (events.length) return events.filter((r) => r.place).map((r) => `${ordinal(r.place ?? 0)} ${esc(eventName(r.ev).replace(/ m$/, ''))}`).join('<br>') || 'DNS';
   if (res) return res.place ? `${ordinal(res.place)}, ${fmtTime('time' in res ? res.time : null, 0)}` : 'DNS';
   if (sk) return 'Skipped';
   return dnq ? 'DNQ' : '';
