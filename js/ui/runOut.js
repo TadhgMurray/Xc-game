@@ -40,26 +40,51 @@ export function runShare(race) {
  * @param {() => void} [note] after every step
  */
 export async function runOutAll(app, races, dt, each, note) {
-  const m = app.modal('<h3>Running the race</h3><div class="meter"><div class="bar"><i></i></div></div>');
+  await behind(app, 'Running the race', async (bar) => {
+    for (let i = 0; i < races.length; i++) {
+      const race = races[i]();
+      if (!race) continue;
+      await inSlices(race.endSteps(dt), () => { bar((i + runShare(race)) / races.length); }, note);
+      await each?.(race, i);
+    }
+  });
+}
+/** A step at a time to its end, the page given its turns. @template T @param {Generator<unknown, T>} g
+ * @param {(at: any, end: boolean) => void} moved the bar put right, every so often (told what the last step gave) and at the end @param {() => void} [note] after every step @returns {Promise<T>} */
+async function inSlices(g, moved, note) {
+  for (let at = -Infinity; ;) {
+    const t0 = performance.now();
+    /** @type {IteratorResult<unknown, T>} */ let r;
+    while (!(r = g.next()).done) { note?.(); if (performance.now() - t0 >= SLICE) break; }
+    if (r.done || t0 - at > MOVE) { at = t0; moved(r.value, !!r.done); }
+    if (r.done) return r.value;
+    await breathe();
+  }
+}
+/**
+ * Work of the game's own that is mostly nothing and now and then races to be run: at once if it's short, else behind the
+ * card, the page given its turns. Then `then`, at once too if it was. @template T, A @param {Modals} app @param {string} title
+ * @param {Generator<A, T>} g @param {(at: A) => number} share how much of it is done, 0 to 1, by what the last step gave @param {(v: T, waited: boolean) => void} then
+ */
+export function runSteps(app, title, g, share, then) {
+  const t0 = performance.now();
+  let r = g.next();
+  while (!r.done && performance.now() - t0 < SLICE) r = g.next();
+  if (r.done) { then(r.value, false); return; }
+  void behind(app, title, (bar) => inSlices(g, (at, end) => { bar(end ? 1 : share(at)); })).then((v) => { then(v, true); });
+}
+/** The card up while `work` is done, locked. @template T @param {Modals} app @param {string} title
+ * @param {(bar: (share: number) => void) => Promise<T>} work @returns {Promise<T>} */
+async function behind(app, title, work) {
+  const m = app.modal(`<h3>${title}</h3><div class="meter"><div class="bar"><i></i></div></div>`);
   const bar = /** @type {HTMLElement} */ (m.querySelector('i')), card = /** @type {HTMLElement} */ (m.firstElementChild);
   const keys = (/** @type {Event} */ e) => { e.preventDefault(); e.stopImmediatePropagation(); };
   m.dataset.lock = '1'; m.onclick = null; m.classList.add('running');
   card.tabIndex = -1; card.focus({ preventScroll: true });
   for (const k of ['keydown', 'keyup']) window.addEventListener(k, keys, true);
-  let moved = -Infinity;
   try {
     await shown();
-    for (let i = 0; i < races.length; i++) {
-      const race = races[i]();
-      if (!race) continue;
-      for (let g = race.endSteps(dt), end = false; !end;) {
-        const t0 = performance.now();
-        while (!(end = !!g.next().done)) { note?.(); if (performance.now() - t0 >= SLICE) break; }
-        if (end || t0 - moved > MOVE) { moved = t0; bar.style.width = `${(((i + runShare(race)) / races.length) * 100).toFixed(1)}%`; }
-        if (!end) await breathe();
-      }
-      await each?.(race, i);
-    }
+    return await work((share) => { bar.style.width = `${(share * 100).toFixed(1)}%`; });
   } finally {
     for (const k of ['keydown', 'keyup']) window.removeEventListener(k, keys, true);
     m.classList.remove('running'); delete m.dataset.lock; app.closeModal();
