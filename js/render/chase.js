@@ -609,7 +609,7 @@ export class ChaseView {
   openEnd() {
     if (this.open == null) {
       const tr = this.sc.track, p = this.lapPos(tr.D - 1), q = this.lapPos(0), i = Math.floor(p), j = Math.floor(q);
-      this.open = !this.geom && Math.hypot(this.X[i] - this.X[j], this.Y[i] - this.Y[j]) > 25;
+      this.open = !!this.sc.course.route || (!this.geom && Math.hypot(this.X[i] - this.X[j], this.Y[i] - this.Y[j]) > 25);
     }
     return this.open;
   }

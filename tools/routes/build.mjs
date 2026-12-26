@@ -1,0 +1,39 @@
+// The real race routes (tools/routes/<course>.json) as the game reads them: js/data/routes.js.   node tools/routes/build.mjs
+//
+// A course's JSON: "pieces" { name: { terrain, width, from, to, map: [[x, y], ...] in the course's map units, elev: [[m along, m], ...] } },
+// ground the traced lap doesn't have; and "races" { meters: { run: [["lap", from, to], ["piece"], ["piece", "back"], ...], source, note } },
+// the stretches a race of that length runs, in order: ["lap", from, to, "back"] is run backwards, and without "back" from more than to goes on past the lap's end.
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { courseById } from '../../js/data/courses.js';
+
+const dir = fileURLToPath(new URL('.', import.meta.url)), out = [], num = (/** @type {number} */ v, k = 100) => Math.round(v * k) / k;
+for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
+  const d = JSON.parse(fs.readFileSync(dir + f, 'utf8')), c = courseById(d.id);
+  if (!c) { console.log(`${d.id}: no such course`); continue; }
+  if (Math.round(c.lap) !== Math.round(d.lap)) throw new Error(`${d.id}: traced on a lap of ${d.lap} m, the course's is ${c.lap}`);
+  const names = Object.keys(d.pieces), P = names.map((n) => { const p = d.pieces[n]; return [n, p.terrain, p.width, p.map.flat().map((v) => num(v)), p.elev.map((e) => e.map((v) => num(v, 10)))]; });
+  const R = Object.entries(d.races).map(([D, r]) => {
+    const run = r.run.map(([n, a, b, way]) => {
+      if (n === 'lap') return way === 'back' || b > a ? [a, b] : [a, b + c.lap];
+      const i = names.indexOf(n);
+      if (i < 0) throw new Error(`${d.id} ${D}: no piece "${n}"`);
+      return a === 'back' ? -1 - i : i;
+    });
+    return `${D}: ${JSON.stringify({ run, by: r.source, ...(r.note ? { note: r.note } : {}) })}`;
+  });
+  out.push(`  ${d.id}: { pieces: ${JSON.stringify(P)},\n    races: { ${R.join(',\n      ')} } },`);
+}
+fs.writeFileSync(new URL('../../js/data/routes.js', import.meta.url), `// The ground each race really covers, by its length (made by tools/routes/build.mjs from tools/routes/*.json: change those).
+// pieces: ground the traced lap doesn't have: name, terrain, width, its line (map units: x, y, x, y ...), heights ([m along, m]).
+// races: run: stretches of the lap [from, to] (from more than to: backwards; to past the lap's end: on from its start) and pieces by number (-1 - number: backwards),
+// in the order they're run; by: the map it's from.
+
+/** @typedef {[string, import('../sim/types.js').Terrain, number, number[], [number, number][]]} Piece */
+/** @typedef {{ run: (number | [number, number])[], by: string, note?: string }} RealRace */
+/** @type {Record<string, { pieces: Piece[], races: Record<number, RealRace> }>} */
+export const ROUTES = /** @type {any} */ ({
+${out.join('\n')}
+});
+`);
+console.log(out.length, 'courses');

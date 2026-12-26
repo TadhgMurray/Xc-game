@@ -185,7 +185,8 @@ export class Track {
 
   /** @param {number} N */
   lapMeters(N) {
-    const lap = this.lapI || Math.round(this.lap), off = this.offset, a = Number.isInteger(off) ? new Int32Array(N) : new Float64Array(N);
+    const lap = this.lapI || Math.round(this.lap), off = this.offset, a = Number.isInteger(off) ? new Int32Array(N) : new Float64Array(N), same = this.course.route?.same;
+    if (same) { for (let i = 0; i < N; i++) a[i] = same[Math.min(i, this.D)]; return a; } // (a real route: where that ground was first run)
     for (let i = 0; i < N; i++) a[i] = (((off + i) % lap) + lap) % lap;
     return a;
   }
@@ -409,12 +410,17 @@ export class Track {
     const rk = wet > 0 ? 1 + 1.5 * Math.min(1, wet) : 1;
     const cw = wet > 0 ? 1 + 0.8 * wet : 1;
     const dry = wet <= 0;
-    const churnCap = this.churnCap, mudness = this.mudness, lines = this.lines, lapAt = this.lapAt;
+    const churnCap = this.churnCap, mudness = this.mudness, lines = this.lines, lapAt = this.lapAt, again = this.course.route?.again;
     for (let m = m0; m <= e; m++) {
       if (!churnCap[m]) continue;
       // rain makes it go faster
       const p = lapAt[m], n = ++passes[p];
       const x = dry && n < 2048 ? EXP_300[n] : 1 - Math.exp((-n / 300) * rk);
+      if (again) {
+        for (let i = p; i >= 0; i = again[i]) { const v = mud0[i] + churnCap[i] * x * cw; mudness[i] = v < 1 ? v : 1; }
+        if (lines && o != null) churnStrip(this, lines, m, o);
+        continue;
+      }
       let i0 = m; // (the same place on the first lap)
       while (i0 >= lap) i0 -= lap;
       for (let i = i0; i < N; i += lap) {

@@ -7,6 +7,7 @@ import { startOf } from './startWidth.js';
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
 import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
+import { routed } from './route.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
@@ -149,10 +150,10 @@ const FAR = 1e9;
 export class Race {
   /** @param {RaceConfig} cfg */
   constructor(cfg) {
-    const { course, divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
+    const { divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
     this.goal = cfg.goal ?? null;
     this.cfg = cfg;
-    this.course = course;
+    const course = this.course = routed(cfg.course, distance); // (the way this race really goes, where a map says)
     this.divKey = divKey;
     this.div = DIVISIONS[divKey];
     this.meetName = cfg.meetName ?? '';
