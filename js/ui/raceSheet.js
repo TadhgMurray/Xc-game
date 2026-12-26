@@ -125,7 +125,7 @@ const key = (k, p) => `<kbd><i class="k">${k}</i><i class="p">${p}</i></kbd>`;
 export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
-    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
+    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve, with your kick on the end"><i></i><b hidden></b></div><span class="v" id="c-gas">100%</span></div>
     <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
@@ -212,11 +212,18 @@ export function startHtml(race, { brief, how, assist, steer = null, showFps = fa
         <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(race.forecast ? forecastShort(race.forecast) : `${race.course.temp}°C, ${race.course.weather}`)}.</p></div>
       <div class="st-body">
         <div>${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
-        <div>${coach}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
+        <div>${coach}${yourKick(race)}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
       <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
 
+/** @type {Record<import('../sim/athlete.js').KickKind, string>} */
+const KICK_SAID = { fast: 'Short and very fast', usual: 'Long and steady', small: 'Small, so go early' };
+/** the kick you'll have, and where @param {Race} race */
+function yourKick(race) {
+  const P = race.playerIds.size === 1 && !race.relay ? race.player : null, k = P?.ph.kickKind;
+  return P && k ? `<div class="st-sec"><h4>Your kick</h4><p class="st-note">${KICK_SAID[k]}. Last ${P.ph.kickM} m, the green on your reserve.</p></div>` : '';
+}
 /** @param {Record<string, number>} a */
 const best = (a) => {
   const x = [['hil', 'climber'], ['mud', 'mudder'], ['kck', 'kicker'], ['spd', 'surger']].sort((p, q) => a[q[0]] - a[p[0]])[0];

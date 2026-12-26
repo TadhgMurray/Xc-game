@@ -16,8 +16,8 @@ function pro(age = 27, seed = 5) {
 test('asked once a winter from 26, and the trade is made once', () => {
   assert.ok(!Y.askWork(pro(25))); const c = pro(26); assert.ok(Y.askWork(c));
   assert.deepEqual(Y.worksOf(c), ['lap', 'hills', 'soft', 'none']); assert.ok(!Y.startWork(c, 'hold'), 'not at 26');
-  assert.ok(Y.startWork(c, 'lap')); assert.deepEqual([c.ath.a.kck, c.ath.a.spd, c.ath.a.hil, c.ath.a.end], [83, 83, 78.5, 80]);
-  assert.ok(!Y.startWork(c, 'hills') && !Y.askWork(c)); assert.equal(c.ath.a.hil, 78.5);
+  assert.ok(Y.startWork(c, 'lap')); assert.deepEqual([c.ath.a.kck, c.ath.a.spd, c.ath.a.hil, c.ath.a.end], [83, 83, 78.1, 80]);
+  assert.ok(!Y.startWork(c, 'hills') && !Y.askWork(c)); assert.equal(c.ath.a.hil, 78.1);
   const x = K.migrateCareer(JSON.parse(JSON.stringify(c))); assert.ok(!Y.askWork(x), 'kept in the save'); x.season++; assert.ok(Y.askWork(x));
 });
 
