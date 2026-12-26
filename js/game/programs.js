@@ -146,30 +146,24 @@ const HS_NEAR = {
 /** @param {string} hsRegion @param {string} region */
 export const isLocal = (hsRegion, region) => (HS_NEAR[hsRegion]?.close ?? [hsRegion]).includes(region);
 
-// Home courses: the program's own course where the game has it (Wisconsin's Zimmer, Oklahoma
-// State's Greenwood, Virginia's Panorama Farms, Louisville's Tom Sawyer Park, Florida State's
-// Apalachee, Lehigh's for Penn State, Belmont Plateau for Philadelphia), else the nearest the game
-// has. A program not listed takes its region's, in turn.
-/** @type {Partial<Record<string, string>>} */
-const HOME = {
-  ORE: 'glendoveer', UW: 'glendoveer', WIS: 'zimmer', MICH: 'lavern', MSU: 'lavern', IND: 'lavern', IOWA: 'detweiller',
-  MINN: 'zimmer', PSU: 'lehigh', BYU: 'mtsac', OKST: 'osu', ISU: 'detweiller', COLO: 'osu', UTAH: 'mtsac',
-  WVU: 'panorama', TTU: 'osu', ASU: 'mtsac', ARK: 'osu', ALA: 'apalachee', MISS: 'apalachee', TEX: 'osu',
-  TAMU: 'osu', FLA: 'apalachee', TENN: 'khp', ND: 'lavern', SYR: 'vcp', STAN: 'crystal', NCST: 'mcalpine',
-  WAKE: 'mcalpine', UVA: 'panorama', LOU: 'tomsawyer', UNC: 'mcalpine', DUKE: 'mcalpine', FSU: 'apalachee',
-  GTWN: 'panorama', NOVA: 'belmont', PROV: 'franklin', BUT: 'lavern', UCON: 'franklin', HARV: 'franklin',
-  PRIN: 'holmdel', COR: 'vcp', YALE: 'vcp', CLMB: 'vcp', PENN: 'belmont', NAU: 'mtsac', MTST: 'glendoveer',
-  WEB: 'mtsac', UNCO: 'osu', MONT: 'glendoveer', CLST: 'osu', GONZ: 'glendoveer', USU: 'mtsac', BOIS: 'glendoveer',
-  WAST: 'glendoveer', ORST: 'glendoveer', UNM: 'mtsac', AFA: 'osu', WYO: 'osu', UTEP: 'mtsac', UCD: 'crystal',
-  TLSA: 'osu', TULN: 'osu', RICE: 'osu', WICH: 'osu', UTSA: 'osu',
-};
-/** @type {Record<string, string[] | undefined>} */
-const HOME_COURSES = {
-  Northeast: ['vcp', 'franklin'], 'Mid-Atlantic': ['holmdel', 'belmont'], Southeast: ['panorama', 'mcalpine'],
-    South: ['apalachee'],
-  'Great Lakes': ['lavern', 'zimmer'], Midwest: ['zimmer', 'lavern'], 'South Central': ['osu'],
-    Mountain: ['mtsac', 'balboa'], West: ['glendoveer', 'balboa', 'mtsac'],
-};
+// Home courses: the program's own course where the game has it (Wisconsin's Zimmer, Penn State's Blue & White, Oklahoma
+// State's, Calvin's, Bartlett for Alaska Anchorage), else the nearest the game has. A new course for a school goes here.
+const HOME = Object.fromEntries(Object.entries({
+  lane: 'ORE SOU OIT', chamberscreek: 'UW WWU SPU', zimmer: 'WIS LORA', mis: 'MICH HILL TIFF ALB HUNT',
+  forestakers: 'MSU SVSU', lavern: 'IND BUT', saukie: 'IOWA', griak: 'MINN', pennstate: 'PSU IUP',
+  slcrac: 'BYU UTAH WEB USU', osu: 'OKST TLSA WICH', ames: 'ISU', penrose: 'COLO UNCO CLST AFA CSM WCU',
+  panorama: 'WVU UVA', lubbock: 'TTU', cave: 'ASU NAU', agripark: 'ARK', johnhunt: 'ALA LEE EMRY', shelby: 'MISS',
+  oldsettlers: 'TEX UTSA', watts: 'TAMU RICE', bostick: 'FLA', milliken: 'TENN', calvin: 'ND GVSU FER CALV HOPE',
+  genesee: 'SYR COR', crystal: 'STAN', wakemed: 'NCST UNC DUKE', iveyredmon: 'WAKE', tomsawyer: 'LOU LWC CVL',
+  apalachee: 'FSU TULN UWF VAL', oatlands: 'GTWN', belmont: 'NOVA PENN HAV', franklin: 'PROV HARV TUFT',
+  wickham: 'UCON YALE WMS AMH', westwindsor: 'PRIN', vcp: 'CLMB', casper: 'MTST WYO', colfax: 'MONT GONZ WAST',
+  sunwillows: 'BOIS CIDA', ashcreek: 'ORST', unm: 'UNM UTEP', arcade: 'UCD CHIC', walkingstick: 'ADST CSUP',
+  ridges: 'MTU UWL UWO', cedarville: 'CEDV INWU TAYL', yankton: 'AUGS DORD', stolaf: 'MNSU STO GUST',
+  whitetail: 'UMD WINO UWEC', rutledge: 'MOSO PGST', ganscreek: 'UCM', principia: 'WASH', mtsac: 'CPP OXY', woodward: 'CSUS',
+  bartlett: 'UAA', bigspring: 'SHIP DSON', fredonia: 'SRU', thetford: 'MIDD', stjames: 'UCHI NCC WHTN',
+  ohiontr: 'CWRU', hereford: 'JHU', carleton: 'CARL', pomona: 'PP CMS', detweiller: 'IWU', wartburg: 'WART LUTH',
+  kearney: 'DOAN CONC', khp: 'UCUM',
+}).flatMap(([course, shorts]) => shorts.split(' ').map((s) => [s, course])));
 // programs that live and train at altitude (roughly 4,300 ft and up)
 const ALTITUDE = ['NAU', 'AFA', 'WYO', 'COLO', 'UNM', 'CLST', 'BYU', 'UTAH', 'MTST', 'UNCO', 'USU', 'WEB', 'ADST', 'CSM',
   'WCU', 'CSUP'];
@@ -184,10 +178,9 @@ export const climateOf = (p) => (p.altitude ? 'High altitude, cold winters' : CL
 const COACHES = new NameBook(); // no two programs share a coach's name or surname
 /**
  * @param {CollegeRow} t
- * @param {number} i
  * @returns {Program}
  */
-function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = region], i) {
+function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = region]) {
   const prestige = Math.max(prM, prF);
   const rng = new RNG(hashStr('programme:' + short)); // (the old spelling kept: it seeds the rosters old saves have seen)
   // the very best programs lean to volume or balance; small ones are more varied
@@ -196,17 +189,16 @@ function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = 
     : ['mileage', 'speed', 'strength', 'balanced', 'development'];
   const phil = rng.pick(phils);
   const coach = coachName(rng, rng.chance(0.35) ? 'F' : 'M', { region, book: COACHES });
-  const homes = HOME_COURSES[region] ?? ['franklin'];
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
   /** @type {CultureKey} */
   const culture = rng.pick(['tight', 'competitive', 'relaxed', 'driven']);
   const [acad, life] = SCHOOL_TRAITS[short] ?? [60, 60];
   return { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
-    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? homes[i % homes.length], div, dreg,
+    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? 'franklin', div, dreg,
     acad, life };
 }
 
-export const PROGRAMS = ROWS.map(build);
+export const PROGRAMS = ROWS.map((t) => build(t));
 /** @type {Record<string, Program | undefined>} */
 const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
 

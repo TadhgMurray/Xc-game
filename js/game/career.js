@@ -234,6 +234,7 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {number} [last] the season you've said is your last (pastRunners.js)
  * @property {string|null} [profile]
  * @property {number} [joinedAt]
  * @property {string} [slot] the save slot it lives in (slots.js)
@@ -796,7 +797,7 @@ function decision(c) {
   if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return 'recruit'; }
   if (c.tier === 'college' && !c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
   if (c.tier === 'college' && (c.colSeasons ?? 0) >= 4) return 'pro-decision';
-  return c.tier === 'pro' && c.ath.age >= 36 ? 'retire' : null;
+  return c.tier === 'pro' && (c.ath.age >= 36 || c.last === c.season) ? 'retire' : null; // (or you said it was your last: pastRunners.js)
 }
 // teammates grow a year; seniors graduate and freshmen arrive
 /** @param {Career} c @param {RNG} rng */

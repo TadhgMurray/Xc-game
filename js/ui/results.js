@@ -23,7 +23,7 @@ import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { copyLine } from './copyLine.js';
 import { chuteHtml, chuteClicks } from './chute.js';
-import { decided, decidedText } from '../game/replay.js';
+import { decidedOnce, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -308,7 +308,8 @@ function fullTable(S) {
   const cols = ['Pl', 'Athlete', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r opt"'],
     ...(S.rr ? [/** @type {[string, string]} */ (['Rating', 'class="r" title="The time with course and weather taken out, in World Athletics points"'])] : []),
     [S.race.course.track ? 'Lap avg' : `Pace/${S.pu}`, 'class="r opt"']];
-  return secHead('Full results', tableHtml(cols, S.res.map((x) => resultRow(S, rivals, x)).join(''), 'res'));
+  // (laid out once it's scrolled to: two hundred rows were most of the frame the results opened in)
+  return `<div class="full-res" style="--rows:${S.res.length}">${secHead('Full results', tableHtml(cols, S.res.map((x) => resultRow(S, rivals, x)).join(''), 'res'))}</div>`;
 }
 
 /** @param {Sheet} S */
@@ -363,7 +364,7 @@ function nextClicks(up, o, back) {
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
   if (race.relay) { showRelayResults(app, race, o); return; }
-  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race), tape = o.tape, move = tape ? decided(tape) : null;
+  const S = sheetOf(race, o), recs = [...recLines(S, o.mode), ...(o.notes ?? [])], photo = photoGroup(race), tape = o.tape, move = tape ? decidedOnce(tape) : null;
   const head = `${factsRow([['Course', race.course.name], ['Where', race.course.place], ['Race', `${race.div.short} ${distLabel(race)}`], [race.cuts ? 'Starters' : 'Finishers', S.res.length], ['Weather', weatherText(race)]])}${S.rr ? `<p class="rate-note">${rateNote(race, S.rr)}</p>` : ''}`;
   const body = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
