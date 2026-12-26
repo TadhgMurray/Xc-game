@@ -7,6 +7,8 @@ import { stopAhead } from '../render/ahead.js';
 import { cutWork, dropEarly, workerOn } from '../render/buildPool.js';
 import { dropPlanted } from '../render/planted.js';
 import { Scene } from '../render/scene.js';
+import { routeSteps } from '../sim/route.js';
+import { startOf } from '../sim/startWidth.js';
 import { store } from '../util.js';
 import { barHeight } from './raceScreen.js';
 
@@ -14,7 +16,7 @@ import { barHeight } from './raceScreen.js';
 /** the longest piece of it at a time, ms (a piece can be longer) */ const PIECE = 6;
 /** nothing of it is made for so long after a finger or the wheel moved the page (ms): scrolling stays smooth */ const HOLD = 180;
 /** how often it is looked at (ms): what waits on the GPU has no answer to wake it, and the page may have been left */ const LOOK = 40;
-/** and let go of once its page has been gone so long (ms): the race's own page takes it in the same press */ const GONE = 4000;
+/** and let go of once its page has been gone so long (ms): the race's own page takes it in the same press */ const GONE = 1500;
 
 /** @typedef {{ scene: Scene, pump: WarmPump, still: () => boolean, timer: ReturnType<typeof setInterval>, left: number }} Kept */
 /** @type {Kept | null} */
@@ -40,6 +42,14 @@ function sized(cv, W, H) {
   Object.defineProperty(cv, 'clientHeight', { configurable: true, value: H });
 }
 
+/** A phone, or little memory: the view is made only as far as the land and the sky, the meshes and textures (150 MB) left for
+ * the race itself. (Few browsers tell the memory: then by the screen.) */
+export function small() {
+  const m = /** @type {{ deviceMemory?: number }} */ (navigator).deviceMemory;
+  if (m) return m <= 4;
+  try { return Math.min(screen.width, screen.height) <= 500 && matchMedia('(pointer: coarse)').matches; } catch { return false; }
+}
+
 /** Whether a view can be made before its race. @param {Race} race */
 export const canBegin = (race) => workerOn() && typeof document !== 'undefined' && !race.course.track && !race.course.indoor && store.get('harrier.viewPick') !== 'side';
 
@@ -48,13 +58,29 @@ export const canBegin = (race) => workerOn() && typeof document !== 'undefined' 
  * @param {() => boolean} still whether the page it is set up on is still there @param {string} [mode] what you do in it (raceScreen.js)
  */
 export function beginView(race, still, mode = 'player') {
-  if (kept && kept.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
+  if (kept?.scene.looksLike(race)) { kept.still = still; if (race !== kept.scene.race) kept.scene.swapRace(race); return; }
   dropView();
   if (!canBegin(race)) return;
   stopAhead(); dropEarly(); dropPlanted();
   const n = ++turn, bit = (/** @type {() => void} */ f) => setTimeout(() => { if (n === turn && !kept && still()) f(); }, 0);
   // (a piece at a time: all at once it held the page up for a tenth of a second on a phone)
   bit(() => { barFor(race, mode); bit(() => start(race, still, mode)); });
+}
+/**
+ * The same for a race still to be made: where it goes first, a piece at a time (kept: most of what making it takes).
+ * @param {{ course: import('../sim/types.js').Course, D: number, n: number }} o its course, meters and runners
+ * @param {() => Race} make @param {() => boolean} still @param {string} [mode]
+ */
+export function beginRace({ course, D, n }, make, still, mode) {
+  const g = routeSteps(course, D, startOf(n)), t = ++turn;
+  const on = () => {
+    if (t !== turn || !still()) return;
+    try { if (!g.next().done) setTimeout(on, 0); else {
+      const race = make();
+      setTimeout(() => { if (t === turn && still()) beginView(race, still, mode); }, 0);
+    } } catch (e) { console.warn('race not begun early', e); }
+  };
+  setTimeout(on, 0);
 }
 /** the last begun @type {number} */ let turn = 0;
 /** @param {Race} race @param {() => boolean} still @param {string} mode */
@@ -63,7 +89,7 @@ function start(race, still, mode) {
   cv.className = 'race-cv';
   sized(cv, W, H);
   const scene = new Scene(cv);
-  scene.view = 'chase';
+  scene.view = 'chase'; scene.landOnly = small();
   scene.insetBottom = barFor(race, mode);
   scene.setRace(/** @type {any} */ (race));
   /** @type {Kept} */ const k = (kept = { scene, pump: new WarmPump(), still, left: 0, timer: setInterval(() => look(k), LOOK) });
@@ -97,6 +123,7 @@ export function takeView(race) {
   if (!s) return null;
   if (!s.looksLike(race)) { s.dispose(); cutWork(); return null; }
   if (s.race !== race) s.swapRace(race);
+  s.landOnly = false;
   delete /** @type {any} */ (s.cv).clientWidth; delete /** @type {any} */ (s.cv).clientHeight;
   return s;
 }

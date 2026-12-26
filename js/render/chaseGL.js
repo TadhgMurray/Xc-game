@@ -29,7 +29,7 @@ import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
 import { letGo } from './corners.js';
-import { job, wait, WAIT } from './buildPool.js';
+import { job, wait, WAIT, workerOn } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 export { PixelImage };
 
@@ -1376,13 +1376,14 @@ export class GroundGL {
     // corners are to the course, the roads and buildings around it (OpenStreetMap), the trees)
     const nearJ = this.nearJob(), osmJ = this.osmJob();
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
+    const photoJ = !noPhoto && Lp?.bytes && workerOn() ? this.job('photoBytes', [Lp.bytes]) : null; // (its pixels: sent up whole from the picture, the page stood still for it)
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
     const treeJ = yield* this.treeJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
     /** @type {Record<string, WebGLTexture>} */ const tex = {};
     for (const [k, c] of Object.entries(T)) { tex[k] = this.texture(c); yield; }
-    this.photo = yield* this.photoOf(null);
+    this.photo = yield* this.photoOf(photoJ);
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     const near = yield* this.wait(nearJ);

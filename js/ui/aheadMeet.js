@@ -2,7 +2,7 @@
 // race is set up on does. How wide the start is depends on how many run. A meet's field says it in a career: it is picked
 // on a copy of the career (1 to 2 ms), and thrown away once counted.
 
-import { beginView } from './aheadView.js';
+import { beginRace } from './aheadView.js';
 import { aheadOf, stopAhead } from '../render/ahead.js';
 import { warmWorkers, workerOn } from '../render/buildPool.js';
 import { loadLidar } from '../render/lidar.js';
@@ -56,7 +56,7 @@ export function aheadMeet(c, setup, mode = 'player') {
     if (/** @type {Coming['course']} */ (o.course).track || !workerOn() || store.get('harrier.viewPick') === 'side') return coming(o);
     // (its whole view, made for a race of the copy's: the real one looks the same, and takes it)
     aheadLoad(o.course);
-    beginView(new Race(/** @type {any} */ (o)), still, mode);
+    beginRace({ course: /** @type {any} */ (o.course), D: o.distance, n: o.entrants.length }, () => new Race(/** @type {any} */ (o)), still, mode);
     return { ...coming(o), viewed: true };
   });
 }

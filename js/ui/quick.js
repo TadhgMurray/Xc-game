@@ -4,9 +4,6 @@ import { esc, RNG, store, clamp, fmtTime } from '../util.js';
 import { COURSES, TRACK_EVENTS, eventName, xcDist, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
-import { Track } from '../sim/track.js';
-import { planSteps } from '../sim/plan.js';
-import { startOf } from '../sim/startWidth.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
@@ -402,14 +399,7 @@ function ready(st) {
   withCode((m) => m.aheadLoad(course));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
-    // (where the course goes, a piece at a time: kept, and most of what making the race takes)
-    const g = planSteps(course, new Track(course, raceDistance(course, st.div), { startWidth: startOf(f.n * (tier === 'pro' ? 6 : 7)) }));
-    const on = () => {
-      if (!onSetup() || st.course !== id) return;
-      if (!g.next().done) { soon = setTimeout(on, 0); return; }
-      withCode((m) => { try { m.beginView(soloSoon(st), onSetup); } catch (e) { console.warn('race not begun early', e); } });
-    };
-    soon = setTimeout(on, 0);
+    withCode((m) => m.beginRace({ course, D: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) }, () => soloSoon(st), () => onSetup() && st.course === id));
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;
   clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);

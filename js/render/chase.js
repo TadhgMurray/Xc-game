@@ -26,7 +26,7 @@ import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
-import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems } from './mtsacProps.js';
+import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
 import { GROUND_COL } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
@@ -721,9 +721,10 @@ export class ChaseView {
   }
   /**
    * The pairs of lap meters on different stretches that run over each other (a crossing, a start on the finish
-   * straight), with how much (1 at the same spot): p, q, weight in threes. @returns {number[]}
+   * straight), with how much (1 at the same spot): p, q, weight in threes; some hundred meters at a time.
+   * @returns {Generator<void, number[]>}
    */
-  sharedGround() {
+  *sharedGround() {
     const { X, Y, hwL, lap } = this, open = !!this.openEnd(), CELL = 12, grid = new Map(), out = [];
     const key = (/** @type {number} */ a, /** @type {number} */ b) => a * 100003 + b;
     for (let p = 0; p < lap; p++) {
@@ -733,6 +734,7 @@ export class ChaseView {
     /** the cells around the last meter's, those with any of the course in them (a dozen meters in a row share them) @type {number[][]} */
     let near = [], was = NaN;
     for (let p = 0; p < lap; p++) {
+      if (p && !(p % 256)) yield;
       const cx = Math.floor(X[p] / CELL), cy = Math.floor(Y[p] / CELL), cand = [], at = key(cx, cy);
       if (at !== was) {
         was = at; near = [];
@@ -787,6 +789,7 @@ export class ChaseView {
     };
     const T = new Float64Array(lap);
     for (let p = 0; p < lap; p++) {
+      if (p && !(p % 512)) yield;
       const L = Math.hypot(TX[p], TY[p]) || 1;
       T[p] = elevRaw(p) * EX;
       across({ x: X[p], y: Y[p], tx: TX[p] / L, ty: TY[p] / L, k: K[p] }, T[p], hwL[p], 1, p);
@@ -806,7 +809,7 @@ export class ChaseView {
     // course). So first their heights are made to agree, by the least smooth change along each (ground.js agree):
     // the rest of the course keeps its own heights.
     yield;
-    const pairs = this.sharedGround();
+    const pairs = yield* this.sharedGround();
     yield;
     if (pairs.length) {
       // the more they disagree, the longer the change is spread: a 15 m step eased in over 40 m was a crease
@@ -934,6 +937,7 @@ export class ChaseView {
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
+    if (sc.landOnly) return true; // (no more than this yet: nothing on the GPU: aheadView.js)
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
@@ -1033,6 +1037,7 @@ export class ChaseView {
       const tr = sc.track, o = { bridges: featuresOf(tr, 'bridge'), ropeTo: this.scn?.barrierFrom() ?? tr.D, mtsac: sc.course.id === 'mtsac' };
       for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, cs, o); if (!(n % 50)) yield; }
     }
+    if (sc.course.id === 'mtsac') { worldFences(this); yield; }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);

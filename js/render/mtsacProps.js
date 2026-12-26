@@ -673,12 +673,14 @@ export function worldFences(v) {
   out = [];
   const D = v.sc.track.D, t0 = D - v.sc.track.lap + TRACK0, Q = [], z = v.z(D); // (t0: onto the track, race meters)
   for (let s = t0 + 2; s <= D; s += 2) Q.push(v.side(v.at(s), v.hw(s) + RAIL));
+  /** the course there, a point a meter: x, y, how near is on it (worked out once, not for each length of fence) @type {number[]} */ const R = [];
+  for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: onStretch)
+    const a = v.at(s);
+    R.push(a.x, a.y, v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3));
+  }
   /** where the course runs (the Gauntlet into the stadium, and around the track): the rail stops short of it */
   const open = (/** @type {number} */ x, /** @type {number} */ y) => {
-    for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: onStretch)
-      const a = v.at(s);
-      if (Math.hypot(a.x - x, a.y - y) < v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3)) return true;
-    }
+    for (let i = 0; i < R.length; i += 3) if (Math.hypot(R[i] - x, R[i + 1] - y) < R[i + 2]) return true;
     return false;
   };
   const o = v.sc.race.plan?.ovals?.[0], around = o ? ovalAround(o) : 0, n = Math.round(around / 2);

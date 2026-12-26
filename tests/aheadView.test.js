@@ -6,6 +6,8 @@ const { Scene } = await import('../js/render/scene.js');
 const { Race } = await import('../js/sim/race.js');
 const { Track } = await import('../js/sim/track.js');
 const { buildPlan, planSteps } = await import('../js/sim/plan.js');
+const { routeSteps, routed } = await import('../js/sim/route.js');
+const { ROUTES } = await import('../js/data/routes.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { makeField } = await import('../js/game/fields.js');
 const { RNG } = await import('../js/util.js');
@@ -50,4 +52,19 @@ for (const [id, D] of /** @type {[string, number][]} */ ([['holmdel', 5000], ['m
   ok(k > 3, `${id}: in pieces`);
   ok(buildPlan(c, tr) === r.value, `${id}: kept for the race`);
 }
+// and with a real route of its own (js/sim/route.js), that route's: the race made after has the very same
+let own = 0;
+for (const [id, r] of Object.entries(ROUTES)) for (const D of Object.keys(r.races).map(Number)) {
+  const c = courseFor(id);
+  if (own >= 3) break;
+  let k = 0;
+  for (const _ of routeSteps(c, D, 40)) k++;
+  const way = routed(c, D);
+  if (!way.route) continue;
+  own++;
+  ok(k > (own === 1 ? 5 : 0), `${id} ${D}: its own way, in pieces`);
+  const g = planSteps(way, new Track(way, D, { startWidth: 40 }));
+  ok(g.next().done, `${id} ${D}: its plan kept for the race`);
+}
+ok(own === 3, 'some courses have their own ways');
 console.log(`aheadView: ${n} checks passed`);

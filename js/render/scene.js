@@ -215,6 +215,7 @@ export class Scene {
     this.pp = null; this.side = null; this.art = null; this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
   }
 
+  /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
     this.race = race; this.track = race.track; this.course = race.course; this.theme = race.course.theme;
@@ -666,6 +667,7 @@ export class Scene {
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
       if (!ch || !ch.warmUp(cap) || !lut) return false;
+      if (this.landOnly) return true;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;
     }
