@@ -28,6 +28,8 @@ export class PixelImage {
   constructor(w, h, px, cut = [0, 0, w, h]) {
     this.width = w; this.height = h; this.px = px;
     /** where it is on the GPU (chaseGL.js Entry) @type {any} */ this._gpu = null;
+    /** whether each pixel is known to be all there or not at all (a baked sprite's: pixel.js modeDown), so there is nothing to multiply
+     * by its alpha on the way to the GPU: the browser does that pixel by pixel, more than half of what sending one took */ this.solid = false;
     // (px's rows are this long, its first pixel at cx, cy)
     this.stride = cut[2] - cut[0]; this.cx = cut[0]; this.cy = cut[1];
     const P = /** @type {Int16Array & { h?: number }} */ (new Int16Array(2 * w).fill(-1));

@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GroundGL } from '../js/render/chaseGL.js';
 import { PixelImage } from '../js/render/pixelImage.js';
+import { modeDown, outline } from '../js/render/pixel.js';
+import { shadeInto } from '../js/render/pixelFine.js';
 import { ROWS, SPR } from '../js/render/spriteCorner.js';
 
 const SZ = 256;
@@ -106,4 +108,13 @@ test('each corner sent says which row of the list its sprite has, and a flat sha
   assert.deepEqual([...g.rows.slice(12, 16)], [4, 1, 14, 21], 'its box');
   for (let k = 0; k < ROWS; k++) g.row(g.spriteEntry(c), 0, 0, 1, 1); // (more than there is room for: made longer, what is there kept)
   assert.deepEqual([...g.rows.slice(12, 16)], [4, 1, 14, 21]); assert.equal(g.rows.length, ROWS * 16);
+});
+
+test('a baked sprite\'s pixels are all there or not at all, so it may go to the GPU as it is (PixelImage.solid)', () => {
+  let r = 9; const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (const [ss, cover] of [[1, 1], [2, 2], [3, 3]]) {
+    const w = 24, h = 30, src = Uint32Array.from({ length: w * h * ss * ss }, () => (rnd() < 0.4 ? 0 : Math.floor(rnd() * 2 ** 32)));
+    const px = outline(shadeInto(modeDown(src, w, h, ss, cover), w, h, 1, new Uint32Array(w * h)), w, h);
+    assert.ok(px.some((v) => v) && px.every((v) => v === 0 || v >>> 24 === 255), `${ss} subpixels a pixel`);
+  }
 });
