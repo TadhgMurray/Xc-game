@@ -31,6 +31,7 @@ ap.add_argument('--reach', type=float, default=2500); ap.add_argument('--out', r
 ap.add_argument('--breach', type=float, default=None, help='buildings only within this of the course (default --reach)')
 ap.add_argument('--sreach', type=float, default=None, help='streets (kind s) only within this of the course (default --reach)')
 ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
+ap.add_argument('--apt', type=float, default=10, help='an apartment house without a height on the map is this high (m; 8 or less: a town house, with its own pitched roof)')
 ap.add_argument('--clear', type=float, default=8, help='buildings: keep this clear of the course line (m)')
 ap.add_argument('--rclear', type=float, default=3, help='roads, railways: keep their edge this clear of the course line (m)')
 ap.add_argument('--water', type=float, default=0, help='ponds, lakes and rivers within this of the course too (m; 0: none, as the courses before Plouay)')
@@ -121,7 +122,7 @@ def building(wid, t, pts):
         try: h = 3.0 * float(t['building:levels']) + 1.0
         except ValueError: pass
     # a house's walls (its roof is drawn on top); bigger blocks taller
-    if not h: h = {'garage': 3, 'shed': 2.5, 'garages': 3, 'apartments': 10, 'school': 7, 'commercial': 8}.get(t['building'], 5.5 if area < 400 else 8)
+    if not h: h = {'garage': 3, 'shed': 2.5, 'garages': 3, 'apartments': o.apt, 'school': 7, 'commercial': 8}.get(t['building'], 5.5 if area < 400 else 8)
     blds.append([round(h, 1)] + r1(pts[:-1]))
     return True
 
