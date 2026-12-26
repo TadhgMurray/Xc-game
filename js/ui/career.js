@@ -70,7 +70,7 @@ export { fcText, fcMore } from './careerTrack.js';
 /** @typedef {import('./screenTypes.js').Flash} Flash */
 /** @typedef {import('./careerTrack.js').Entry} Entry */
 /** @typedef {import('./careerTrack.js').Going} Going */
-/** @typedef {{ head?: string, together?: string | null, allWeeks?: boolean, onAct?: (act: string | undefined) => boolean }} Turn */
+/** @typedef {{ head?: string, atMeet?: string, together?: string | null, allWeeks?: boolean, onAct?: (act: string | undefined) => boolean }} Turn */
 /** @typedef {(app: App, c: Career, flash?: Flash | null) => void} Route */
 /** @typedef {import('../game/programs.js').Program} Program */
 /** @typedef {import('../game/careerMeet.js').Squad} Squad */
@@ -260,7 +260,7 @@ function weekCard(c, W, flash, mp) {
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
-      ${weekHead(c, W)}
+      ${weekHead(c, W)}${mp?.atMeet ?? ''}
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
       ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
