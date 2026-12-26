@@ -12,10 +12,10 @@ import { shortMeet } from './schedule.js';
 /** @typedef {NonNullable<ReturnType<typeof D.loadDynasty>>} Dynasty */
 /** @typedef {ReturnType<typeof K.advanceWeek>} Report */
 /** Why it stopped: the race is here, the season is over, or something needs you.
- * @typedef {'race' | 'over' | 'injury' | 'sore' | 'healed' | 'letter' | 'question' | 'team' | 'bus'} Why */
+ * @typedef {'race' | 'over' | 'injury' | 'sore' | 'worn' | 'healed' | 'letter' | 'question' | 'team' | 'bus'} Why */
 
 /** What needs you, in words. @type {Partial<Record<Why, string>>} */
-const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home' };
+const NEEDS = { injury: 'you\'re hurt', sore: 'something is sore', worn: 'training is wearing you down', healed: 'you\'re healthy again', letter: 'there\'s news from a coach', question: 'there\'s a question for you', team: 'one of your runners needs you', bus: 'a runner wants a word on the bus home' };
 /** What the week's report says when it stopped before the race ('' when it didn't). @param {Why} why */
 export const stoppedLine = (why) => (NEEDS[why] ? `Stopped early: ${NEEDS[why]}.` : '');
 
@@ -23,7 +23,10 @@ export const stoppedLine = (why) => (NEEDS[why] ? `Stopped early: ${NEEDS[why]}.
 export function stopAt(c, rep, st) {
   if (st === 'season-end') return 'over';
   if (rep.injured || (c.ath.injury > 0 && c.ath.body.inj && !c.ath.body.inj.chosen)) return 'injury';
-  if (c.ath.body.flare || rep.body.some((l) => l.k === 'bad')) return 'sore';
+  // (a sore spot's line gives its level; the other bad news of a week is flat legs, or the top group dropping you)
+  const bad = rep.body.filter((l) => l.k === 'bad');
+  if (c.ath.body.flare || bad.some((l) => / of 5\b/.test(l.t))) return 'sore';
+  if (bad.length) return 'worn';
   if (rep.healed) return 'healed';
   if (bigNews(c)) return 'letter';
   if (raceNow(c)) return 'race';
