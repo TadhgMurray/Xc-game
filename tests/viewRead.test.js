@@ -37,8 +37,11 @@ async function setUp(o) {
   const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
     '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
   const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
-  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: [(f.entrants[5].ath ?? f.entrants[5]).id], ...o.cfg });
+  const humans = (o.online ? [5, 9, 14, 20, 26] : [5]).map((i) => f.entrants[i].ath.id);
+  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: humans, ...o.cfg });
   if (!race.player) throw new Error('nobody plays it');
+  // (each player's own color, as online: ui/quickMulti.js)
+  if (o.online) { race.online = true; race.humans.forEach((/** @type {any} */ r, /** @type {number} */ i) => { Object.assign(r, { pid: 'p' + i, pname: 'Player ' + i, tag: ['#e2231a', '#2a6fdb', '#f2c230', '#2e9e5b', '#8a4fd0'][i] }); }); }
   if (o.coach) setupCoach(race, race.runners[5].teamId);
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
   return { race, pk, Scene, cv, nap: () => new Promise((r) => { setTimeout(r, 4); }) };
@@ -79,6 +82,7 @@ async function reads(o) {
   far.runners.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
     watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => race.runners[i].ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
   });
+  far.cuts?.forEach((/** @type {any} */ c, /** @type {number} */ i) => { watch(c, () => race.cuts[i], 'race.cuts'); });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
   s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
@@ -89,6 +93,8 @@ async function reads(o) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
     if (at === 400) page.follow = race.runners[20];
+    // (online: one leaves and one is put back in it, where the host's race has them)
+    if (at === 400 && o.online) { race.humans[1].ctrl.auto = true; race.t -= 2; for (const r of race.runners) if (!r.done) r.s = Math.max(0, r.s - 8); }
     for (let i = 0; i < 6; i++) {
       on = false; for (let j = 0; j < 3 && at; j++) race.step(1 / 60);
       pk.pack(A, race, page, 1 / 20, { see: at === 400, high: at === 900 });
@@ -99,10 +105,10 @@ async function reads(o) {
   return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, t: race.t };
 }
 
-// (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
+// (the last is the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
-  ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
+  ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
 ];
 
 test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
