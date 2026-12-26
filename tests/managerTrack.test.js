@@ -348,3 +348,15 @@ test('manager: a track meet simulated from the week page, a slice at a time behi
     assert.equal(M.nextWeek(a), M.nextWeek(b)); assert.deepEqual(b, a);
   }
 });
+
+test('manager: a meet where only the relay ran has the relay as its best result', async () => {
+  const { bestResult } = await import('../js/ui/managerTrack.js');
+  assert.equal(bestResult({ top: null, relay: { key: '4x800', place: 1 } }), '4×800 (1st)');
+  assert.equal(bestResult({ top: { name: 'Ann Lee', place: 6, ev: 800 }, relay: { key: '4x800', place: 3 } }), '4×800 (3rd)');
+  assert.equal(bestResult({ top: { name: 'Ann Lee', place: 3, ev: 800 }, relay: { key: '4x800', place: 3 } }), 'Ann Lee, 800 m (3rd)');
+  assert.equal(bestResult({ top: null }), '—');
+  const d = dyn({ tier: 'hs', sex: 'M', region: 'Northeast', team: HS_TEAMS.Northeast[1] }, 5);
+  runPart(d); TM.startPart(d, 'outdoor'); runPart(d);
+  const conf = d.history.find((h) => h.key === 'tconf');
+  assert.ok(conf.relay?.key === '4x800' && conf.relay.place >= 1, `the league meet's 4×800: ${JSON.stringify(conf.relay)}`);
+});

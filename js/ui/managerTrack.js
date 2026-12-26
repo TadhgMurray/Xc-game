@@ -187,13 +187,18 @@ const honorsHtml = (hon) => (hon.length ? panel('Honors', `<ul class="mt-hon">${
 /** @typedef {ReturnType<typeof TM.recordList>[number]} Rec */
 /** @param {Rec[]} recs */
 const recsHtml = (recs) => (recs.length ? `<ul class="mt-hon">${recs.map((r) => `<li>${esc(r.label)}: <b class="num">${fmtTime(r.time, 2)}</b>, ${esc(r.name)}</li>`).join('')}</ul>` : '<p class="muted">None broken.</p>');
+/** A track meet's best result: the best placed runner, or a relay that placed higher. @param {Hist} h */
+export function bestResult({ top, relay }) {
+  if (relay && (!top || relay.place < top.place)) return `${esc(CR.relayShort(relay.key))} (${ordinal(relay.place)})`;
+  return top ? `${esc(top.name)}, ${esc(evShort(top.ev))} (${ordinal(top.place)})` : '—';
+}
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function partEnd(app, d, flash, { offseason, start }) {
   const part = TM.partOf(d); TM.closePart(d); D.saveDynasty(d);
   const rows = d.history.filter((h) => h.s === d.season && h.track && h.part === part);
   const hon = TM.honorsFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
   const prs = rows.reduce((s, h) => s + (h.prs ?? 0), 0), canOut = part === 'indoor';
-  const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${h.top ? `${esc(h.top.name)}, ${esc(evShort(h.top.ev))} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+  const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season}</span>`,
     title: canOut ? 'Indoor season over' : 'Track season over',
