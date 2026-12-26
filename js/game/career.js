@@ -236,6 +236,8 @@ export * from './careerMeet.js';
  * @property {Form & {s:number, w:number, meet:string, t?:1}} [lastRaceForm] t: on the track
  * @property {RaceWhy|null} [raceWhy]
  * @property {boolean} [raceJv] the race just made is the meet's JV race (varsity.js)
+ * @property {import('./early.js').Early|null} [early] turned pro straight from high school
+ * @property {number} [study] go to college when this season ends (a pro who skipped it)
  * @property {number} [seven] the season you made the seven, having raced JV
  * @property {{pen:number, why:string[], s:number, wi:number}|null} [raceHurt]
  * @property {Record<string, boolean>} [skip] meets a coach skips
@@ -435,14 +437,14 @@ export function migrateCareer(raw) {
 /** @param {unknown} x @param {number} d */
 const numOr = (x, d) => Number(x) || d;
 /** Phases valid for each tier; any other truthy c.phase would trap endSeason() from advancing. */
-const TIER_PHASES = { hs: ['recruit'], college: ['offseason', 'portal', 'pro-decision'], pro: ['retire'] };
+const TIER_PHASES = { hs: ['recruit'], college: ['offseason', 'portal', 'pro-decision'], pro: ['retire', 'recruit'] };
 /** @param {Career} c @param {Saved<Career>} s the same save, as read */
 function migrateFields(c, s) {
   if (!['hs', 'college', 'pro'].includes(c.tier)) c.tier = 'hs';
   c.year = numOr(s.year, 1); c.season = numOr(s.season, 1); c.wi = Math.max(0, Math.floor(numOr(s.wi, 0)));
   if (c.part !== 'xc' && c.part !== 'track') c.part = 'xc';
   if (c.phase != null && !TIER_PHASES[c.tier].includes(c.phase)) c.phase = null;
-  if (c.phase === 'recruit' && c.year < 4) c.phase = null;
+  if (c.phase === 'recruit' && c.tier === 'hs' && c.year < 4) c.phase = null;
   c.seed = s.seed ?? 12345;
   // college coaches' names: a save from before they were saved gets the names it showed then
   if (!isObj(s.coaches)) c.coaches = legacyCoachNames();
@@ -764,7 +766,7 @@ export function seasonSummary(c) {
 /** @param {Career} c @returns {Phase|'next'} */
 export function endSeason(c) {
   // a decision still pending from an earlier call (e.g. after a reload): don't grow everyone a second time
-  if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.year >= 4)) return c.phase;
+  if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.tier === 'pro' || c.year >= 4)) return c.phase;
   c.phase = null;
   const rng = new RNG(c.seed + c.season * 7919);
   const end = c.ath.a.end;
@@ -818,6 +820,7 @@ function decision(c) {
   if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return 'recruit'; }
   if (c.tier === 'college' && !c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
   if (c.tier === 'college' && (c.colSeasons ?? 0) >= 4) return 'pro-decision';
+  if (c.tier === 'pro' && c.study === c.season) { c.news.push(...R.signingDay(c, true)); return 'recruit'; }
   return c.tier === 'pro' && (c.ath.age >= 36 || c.last === c.season) ? 'retire' : null; // (or you said it was your last: pastRunners.js)
 }
 // teammates grow a year; seniors graduate and freshmen arrive
@@ -886,20 +889,26 @@ function joinProgram(c, p0, schol) {
   newCol(c);
 }
 
+/** the high school, kept: it asks for you when you stop running (oldSchool.js) @param {Career} c */
+function keepSchool(c) {
+  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
+  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
+}
+
 /** @param {Career} c @param {Offer|null} [offer] */
 export function goToCollege(c, offer) {
   const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? PROGRAMS[PROGRAMS.length - 1];
   const sch = offer?.schol ?? scholOf(offer?.scholarship ?? '');
-  // the high school, kept: it asks for you when you stop running (oldSchool.js)
-  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
-  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
+  const pro = c.tier === 'pro'; // (one who turned pro from high school: early.js)
+  if (!pro) keepSchool(c);
+  else { c.early = { s: c.early?.s ?? c.season, back: c.season }; delete c.pro; delete c.study; delete c.last; }
   c.tier = 'college'; c.year = 1; c.season++;
   c.colSeasons = 0; c.redshirt = false; c.rsUsed = false; c.transfers = 0;
   joinProgram(c, p, sch);
   c.plan.miles = rampTo(c.ath, MILES.college.def, MILES.college);
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
-  const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
+  const rvNews = RV.toCollege(c, p, pro); // where your high school rivals went, and new ones
   note(c, `You signed with ${stop(p.name)} ${offer?.walkOn ? 'Walk-on.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
@@ -961,16 +970,18 @@ export function returnFromPortal(c) {
 /** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
 export function turnPro(c, { team } = {}) {
   const rng = new RNG(c.seed + 9001);
-  const { sponsored, club: drawn } = proOffer(c);
+  const { sponsored, club: drawn } = proOffer(c), hs = c.tier === 'hs';
+  if (hs) { keepSchool(c); c.early = { s: c.season }; }
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
   rng.next(); // (the club was drawn here once: the runners after it are as they were)
   c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
-  c.plan.miles = MILES.pro.def;
-  const rvNews = RV.toPro(c); // some college rivals stop; runners from abroad join the cast
+  c.plan.miles = hs ? rampTo(c.ath, MILES.pro.def, MILES.pro) : MILES.pro.def;
+  const rvNews = RV.toPro(c, hs); // some college rivals stop; runners from abroad join the cast
   // without an offer you still race, for a club, but nobody is paying you to
-  note(c, sponsored ? `You signed a professional contract with ${stop(c.team.name)}` : `You keep running after college, unsponsored, with ${stop(c.team.name)}`, 'good');
+  if (hs) note(c, `You turned pro straight from high school, with ${stop(c.team.name)}`, 'good');
+  else note(c, sponsored ? `You signed a professional contract with ${stop(c.team.name)}` : `You keep running after college, unsponsored, with ${stop(c.team.name)}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -992,9 +1003,10 @@ export function proOffer(c) {
   };
   const best = bestAt('nationals'), trackBest = bestAt('tncaa');
   // an NCAA track final counts too: a top-eight finish is an All-American
-  const sponsored = o >= 74 || best <= 15 || trackBest <= 8;
+  const early = c.tier === 'hs' || (!!c.early && !c.early.back); // (nobody asks a high schooler who isn't good enough)
+  const sponsored = early || o >= 74 || best <= 15 || trackBest <= 8;
   // (the step of its contract: see CONTRACTS in proLife.js)
   let step = 0;
-  if (sponsored) step = o >= 74 ? 2 : 1;
+  if (sponsored) step = early || o >= 74 ? 2 : 1;
   return { sponsored, best, trackBest, o, step, club: clubFor(c, step) };
 }

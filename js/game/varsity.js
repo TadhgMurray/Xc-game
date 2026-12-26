@@ -10,6 +10,9 @@ export const SEVEN = 7;
 /** how much slower a JV field is than varsity's (points of a team's level), how much further apart, and how slow its slowest can be */
 export const JV_FIELD = { M: { level: -20, wide: 1.7, floor: 3 }, F: { level: -27, wide: 1.9, floor: 1 } };
 
+/** the meets with a JV race: the ones that lead nowhere (a round of State doesn't have one) */
+const JV_MEETS = ['dual', 'invite', 'big', 'conf'];
+
 /** where you'd be on your own team, on speed @param {Career} c */
 export function teamSpot(c) {
   const me = K.flat5k(c.ath);
@@ -17,7 +20,7 @@ export function teamSpot(c) {
 }
 /** Is this meet's JV race yours? In high school, outside the seven, at a meet that leads nowhere: State is run with varsity.
  * @param {Career} c @param {Meet} meet */
-export const inJv = (c, meet) => c.tier === 'hs' && !c.mp && !meet.track && !meet.guest && !meet.needs && !meet.qualify && teamSpot(c) > SEVEN;
+export const inJv = (c, meet) => c.tier === 'hs' && !c.mp && !meet.track && !meet.guest && JV_MEETS.includes(meet.key) && teamSpot(c) > SEVEN;
 /** @param {Meet} meet @param {boolean} [jv] */
 export const raceName = (meet, jv) => (jv ? `${meet.name}, JV race` : meet.name);
 /** who runs it for you: those outside the seven @param {Career} c */
