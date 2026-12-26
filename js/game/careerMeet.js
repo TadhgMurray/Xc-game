@@ -53,7 +53,10 @@ export const USA_TEAM = {
 };
 export { UNATTACHED };
 /** @param {Career} c @param {Meet|null} [meet] */
-export const myTeamForRace = (c, meet) => (c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team);
+export const myTeamForRace = (c, meet) => {
+  if (meet?.guest) return UNATTACHED;
+  return c.tier === 'pro' && !meet?.clubs ? USA_TEAM : c.team;
+};
 
 /** @typedef {{runs:boolean, athletes:Athlete[], why?:RaceWhy, indiv?:boolean, unattached?:boolean}} Squad */
 // Who runs for you at this meet, and whether you do.
@@ -62,6 +65,7 @@ export const myTeamForRace = (c, meet) => (c.tier === 'pro' && !meet?.clubs ? US
 export function squadFor(c, meet, { injured = c.weekInjured ?? c.ath.injury > 0, why = c.weekOut ?? 'injured' } = {}) {
   /** @param {Athlete[]} athletes @returns {Squad} */
   const out = (athletes) => ({ runs: false, why, athletes });
+  if (meet.guest) return injured ? out([]) : { runs: true, athletes: [c.ath] };
   if (c.tier !== 'college') {
     const mates = c.mates.filter((m) => !m.injury).sort((x, y) => ovr(y.a) - ovr(x.a))
       .slice(0, c.tier === 'pro' ? 5 : 6);
@@ -189,7 +193,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, exclude };
+  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared

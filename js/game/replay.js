@@ -114,6 +114,13 @@ export function decided(T) {
   const got = inIt(from), won = got.filter((p) => p.up).length;
   return { from, to: from + LEN, won, lost: got.length - won, last: from === end };
 }
+/** @type {WeakMap<Tape, ReturnType<typeof decided>>} */
+const found = new WeakMap();
+/** decided, looked for once: of a race that's over @param {Tape} T */
+export function decidedOnce(T) {
+  if (!found.has(T)) found.set(T, decided(T));
+  return found.get(T) ?? null;
+}
 /** What happened there, in a line. @param {Tape} T @param {NonNullable<ReturnType<typeof decided>>} W */
 export function decidedText(T, W) {
   const F = /** @type {Runner} */ (T.F), n = (/** @type {number} */ k) => `${k} place${k === 1 ? '' : 's'}`;
