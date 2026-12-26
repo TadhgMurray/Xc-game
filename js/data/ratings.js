@@ -48,10 +48,10 @@ bathurst 5000 2jna7a 30 10 16 4 -6 5
 bathurst 6000 2jna7a 29 10 16 4 -6 6
 bathurst 8000 2jna7a 29 10 16 4 -6 6
 bathurst 10000 2jna7a 29 10 16 4 -6 6
-cinque 5000 1mmftow 42 2 16 0 -13 36
-cinque 6000 1mmftow 42 3 16 0 -13 36
-cinque 8000 1mmftow 42 2 16 0 -13 36
-cinque 10000 1mmftow 40 1 16 0 -13 35
+cinque 5000 1u088ee1oa25ve 50 2 19 0 -9 39
+cinque 6000 1u088eenbef08 51 2 19 0 -9 39
+cinque 8000 1u088ee1jfkzwf 51 2 19 0 -9 39
+cinque 10000 1u088ee8p1ct7 51 2 19 0 -9 39
 apalachee 5000 1vlmnzg5cbpew 12 0 5 0 -8 16
 apalachee 6000 1vlmnzg1mrq8j3 13 0 5 0 -7 16
 apalachee 8000 1vlmnzgv0kmkp 14 1 5 0 -8 16
