@@ -6,7 +6,7 @@
 
 import { ROUTES } from '../data/routes.js';
 import { clamp, hashStr, lerp, smooth } from '../util.js';
-import { buildPlan } from './plan.js';
+import { buildPlan, planSteps } from './plan.js';
 import { Track, elevAtLap } from './track.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -52,6 +52,17 @@ export function* routedSteps(course, D) {
 
 /** whether routed() has it already: it's a moment's work the first time @param {Course} course @param {number} D */
 export const isRouted = (course, D) => !realRace(course, D) || !!COPY.get(course)?.has(D);
+/** a course's lap run once: a route's line is taken from its plan @param {Course} course */
+const lapOnce = (course) => new Track(course, Math.floor(course.lap), { startWidth: 50 });
+/** Where a race of D meters goes, made a piece at a time and kept: the race that asks for it next (race.js) has its course and its
+ * plan at once. @param {Course} course @param {number} D @param {number} startWidth @returns {Generator<void, void>} */
+export function* routeSteps(course, D, startWidth) {
+  const real = course.route ? undefined : realRace(course, D);
+  if (real && !plainEnd(course, real.run, D) && !MADE.get(course.map)?.has(D)) yield* planSteps(course, lapOnce(course));
+  const c = routed(course, D);
+  yield;
+  yield* planSteps(c, new Track(c, D, { startWidth }));
+}
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
@@ -252,7 +263,7 @@ function featuresOn(c, of) {
 
 /** @param {Course} course @param {(number | [number, number])[]} run @param {number} D @returns {Generator<void, Partial<Course>>} */
 function* routeOf(course, run, D) {
-  const tr = new Track(course, Math.floor(course.lap), { startWidth: 50 });
+  const tr = lapOnce(course);
   yield;
   const P = buildPlan(course, tr), R = ROUTES[course.id];
   yield;

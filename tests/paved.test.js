@@ -265,6 +265,8 @@ const PLACES = [
   ['Amend Park, the lot by the turf field', 'amend', [[210.4, -371.5], [210.4, -521.4]]],
   ['Choctaw Trails, the gravel drive', 'choctaw', [[555.7, -696.6], [585.8, -806.8], [640.4, -1000.3], [679.1, -1141.5], [690.8, -1228.8]]],
   ['Choctaw Trails, the field tracks', 'choctaw', [[584, -799], [703.2, -766.7], [807.6, -738.4], [798.9, -627.8], [759.1, -483.2]]],
+  ['Yankton Trail Park, the lot the lap goes around', 'yankton', [[252, -149.5], [298.5, -230]]],
+  ['Yankton Trail Park, the east lot', 'yankton', [[602.3, -146], [602.3, -268]]],
   ['Northwestern State, the gravel drive behind the track', 'natchitoches', [[620, -420.1], [570.4, -428.6], [535, -434.1]]],
   ['Northwestern State, the parking lot', 'natchitoches', [[446, -89.6], [508, -83.3]]],
   ['Parkhurst, the lane to the campground', 'parkhurst', [[212.3, -620.6], [288.1, -625.2], [373, -630.3]]],

@@ -109,6 +109,7 @@ export const PAVED = {
   osage: { more: () => import('./paved/osage.js') },
   bluesky: { more: () => import('./paved/bluesky.js') },
   youthtowne: { more: () => import('./paved/youthtowne.js') },
+  yankton: { more: () => import('./paved/yankton.js') },
   natchitoches: { more: () => import('./paved/natchitoches.js') },
   parkhurst: { more: () => import('./paved/parkhurst.js') },
   cabell: { more: () => import('./paved/cabell.js') },

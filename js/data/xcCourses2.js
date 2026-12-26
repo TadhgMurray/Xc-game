@@ -7123,8 +7123,8 @@ export const XC_COURSES_2 = [
     meets: 'NCAA Division II Central Regional · Augustana Twilight',
     // the 10K of the 2026 NCAA Division II Central Regional, from the participant manual's course map (the route on an aerial photo),
     // registered on the NAIP photo of 2025 to 0.6 m and traced along the painted line (five laps, 9863 m traced, stretched 1.4% to
-    // 10 km). The map does not say how many laps each race runs: five for 10 km and three for 6 km are what fit its length. The first
-    // part joins the finish back to the start and is run only in races longer than 10 km
+    // 10 km). The first part joins the finish back to the start and is run only in races longer than 10 km. The 6K, 5K and 8K have maps
+    // of their own (tools/routes/yankton.json)
     lap: 10160, dist: { hs: 5000, colM: 10000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.3, temp: 5, weather: 'clear',
     elev: [[0, 428.6], [20, 428.4], [40, 428.3], [60, 428.6], [80, 428.7], [100, 428.5], [120, 428.4], [140, 428.3], [160, 428.5], [180, 428.5],
       [200, 428.3], [220, 428.0], [240, 428.3], [260, 428.4], [280, 428.1], [300, 428.0], [320, 428.2], [340, 428.3], [360, 428.1], [380, 427.9],
