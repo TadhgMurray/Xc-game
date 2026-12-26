@@ -194,7 +194,7 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
-  const said = end ? `<p class="selline"><b>${end}.</b> ${esc(PR.whoCame(c))}</p>` : '';
+  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
