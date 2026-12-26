@@ -3,7 +3,6 @@
 
 import { rate, rateRace, usualDay, flatText } from '../sim/rating.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
-import { fmtTime } from '../util.js';
 
 /** @typedef {import('./f2types.js').Rating} Rating */
 /** @typedef {import('./f2types.js').HistoryEntry} HistoryEntry */
@@ -123,7 +122,7 @@ export function bestNote(c, pts, season = c.season, self = null) {
 }
 
 /** @param {Rating | null | undefined} rt */
-export const fmtFlat = (rt) => (rt ? `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev)}` : '');
+export const fmtFlat = (rt) => (rt ? flatText(rt) : '');
 
 /**
  * A season's best result: by rating (which weighs the level of the meet), then by place against
