@@ -8,9 +8,9 @@ const K = await import('../js/game/career.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const { buildMpRace } = await import('../js/ui/quickMulti.js');
 
-const LS = globalThis.localStorage;
+let LS = globalThis.localStorage; // (looked up again by each test: in the whole suite another file may have put its own up since this one loaded)
 const keep = {};
-const stash = () => { for (const k of ['harrier.profiles', 'harrier.career', 'harrier.records', 'harrier.coach', 'harrier.dynasty']) { keep[k] = LS.getItem(k); LS.removeItem(k); } };
+const stash = () => { LS = globalThis.localStorage; for (const k of ['harrier.profiles', 'harrier.career', 'harrier.records', 'harrier.coach', 'harrier.dynasty']) { keep[k] = LS.getItem(k); LS.removeItem(k); } };
 const unstash = () => { for (const [k, v] of Object.entries(keep)) v == null ? LS.removeItem(k) : LS.setItem(k, v); };
 
 test('the first profile is made from what is on the device, and old saves are backfilled once', () => {
