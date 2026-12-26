@@ -203,7 +203,7 @@ const routeLine = (c, D) => { const t = routeNote(c, D); return t && `<p class="
 /** the one picked, on top of the rest @param {QuickState} st */
 const pickedCard = (st) => {
   const trk = st.kind === 'track', c = courseOf(trk ? st.track : st.course);
-  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p>${trk ? '' : routeLine(c, raceDistance(c, st.div))}</div></div>` : '';
+  return c ? `<div class="ccard on">${trk ? trackInside(c) : courseInside(c, st.div)}<p class="about">${esc(c.blurb)}</p></div></div>` : '';
 };
 
 /** @type {Record<string, Strength>} */

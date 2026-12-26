@@ -573,7 +573,7 @@ export function kmPost(v, ctx, s, n) {
 }
 
 /** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
-const kmAt = (v, s) => { const [sd, off] = v.kmPlace(s), p = v.pt(spot(v, s), sd * (v.hw(s) + off)); return !p || p.k < 2 || p.d < 3 ? null : p; };
+const kmAt = (v, s) => { const [sd, off, late] = v.kmPlace(s), p = late && !v._laid ? null : v.pt(spot(v, s), sd * (v.hw(s) + off)); return !p || p.k < 2 || p.d < 3 ? null : p; };
 /**
  * All a distance board at s draws on the picture is in this box (css pixels, with room to spare: its legs, board,
  * edge and number, whose type may stand out past a small board), or an empty one off the picture if it draws nothing.
