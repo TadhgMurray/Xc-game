@@ -12,23 +12,25 @@ import { hashStr } from '../js/util.js';
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
 // (dual, Griak's high school 5K, taken again when it got its real route: js/sim/route.js; it was 734213800 on the lap's end.)
 // (Those with a player on auto pace taken again when it began to keep a little back.)
-// (The relays taken again when their exchange lines changed words: "leads", "drops".)
-// (6 taken again when a stretch's name got its own words in the feed, "at the start": the same with the words left out.)
+// (All taken again when the feed's words were left out of them, WORDS their own number: not a race changed.)
 const WAS = {
-  shelby210: 1980945327, mtsac210: 2264121580, vcp154: 2337009929, crystal84: 2165727270, dual: 2218731441, pro: 67855234,
-  watched: 3092983241, moments: 2673031749, cuts: 3325133816, cutsTrack: 219227609, t800: 2565051218, t1500: 4097602154,
-  mile: 2543327309, steeple: 1690328741, hsSteeple: 1162240806, oval: 3832129031, oval1000: 546677688, t10000: 3357775490,
-  r4x400: 649005242, r4x800: 2529049880, dmr: 2170248440, two: 3790234904,
+  shelby210: 1052484511, mtsac210: 2320271540, vcp154: 4176884993, crystal84: 2214199366, dual: 1757026593, pro: 570698370,
+  watched: 2478472049, moments: 1313158861, cuts: 3082617776, cutsTrack: 4158039785, t800: 1069275170, t1500: 3616981458,
+  mile: 3728955741, steeple: 740395021, hsSteeple: 1053425910, oval: 80478407, oval1000: 2970581328, t10000: 3995177322,
+  r4x400: 2948287362, r4x800: 1336449952, dmr: 1321293472, two: 918890840,
 };
+
+/** what the feed says in all of them */ const WORDS = 4001764733;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
-  assert.deepEqual(JSON.parse(stdout), WAS);
+  const { words, ...now } = JSON.parse(stdout);
+  assert.deepEqual(now, WAS);
+  assert.equal(words, WORDS, `The same races, told in other words. If you meant that, put WORDS right (${words}); ENGINE stays.`);
 });
 
 // All players' records can only check a run on the engine it was run on: races changed on purpose are a new engine.
-// (Only its words changed, proven by the numbers with the events' text left out: the same engine, this line alone put right.)
 test('races that changed are a new engine', () => {
   const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
-  assert.equal(now, '1: 1597196409', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
+  assert.equal(now, '1: 3290723081', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });
