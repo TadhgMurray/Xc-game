@@ -529,3 +529,20 @@ for (const [kind, start] of RELAYS) test(`${kind}: the relay: a directory room t
     await relay.close();
   }
 });
+
+test('the results of an online race lead with your own place, not the best of everyone\'s', async () => {
+  const { sheetOf, hero, whereHtml } = await import('../js/ui/results.js'), { makeField, scoringFor } = await import('../js/game/fields.js');
+  const { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js'), { RNG } = await import('../js/util.js');
+  const f = makeField(new RNG(4), { divKey: 'hsB', nTeams: 2, level: 60 }), ids = [f.entrants[0], f.entrants[3]].map((e) => e.ath.id);
+  const race = new Race({ course: courseById('vcp'), divKey: 'hsB', distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: ids, seed: 5 });
+  for (const r of race.humans) r.ctrl.auto = true;
+  while (!race.done) race.step(0.5);
+  const [a, b] = [...race.humans].sort((x, y) => x.place - y.place), top = () => Number(/class="place">(\d+)/.exec(hero(sheetOf(race, {})))?.[1]);
+  assert.equal(top(), a.place, 'on one screen, the best of you');
+  race.online = true;
+  for (const me of [a, b]) {
+    race.localId = me.ath.id;
+    assert.equal(top(), me.place);
+    assert.ok(!/Your runners/.test(whereHtml(sheetOf(race, { myTeam: me.teamId }))));
+  }
+});

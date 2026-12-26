@@ -2,7 +2,7 @@
 // the week's report, and the end of the year (signing day, the transfer portal, contracts).
 
 import { factsRow } from './facts.js';
-import { esc, ordinal } from '../util.js';
+import { esc, ordinal, stop } from '../util.js';
 import { TACTICS, ovr, fullName, shortName } from '../sim/athlete.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { freshness, formLabel } from '../game/training.js';
@@ -102,7 +102,7 @@ function relayDay(app, g, { job, race }, nav) {
     crumbs: '<span class="tag">Race day</span>', title: esc(meet.name),
     head: factsRow([['Runner', `${fullName(c.ath)}, ${c.team.name}`], ['Race', CR.relayName(String(job.ev))], ['Teams', race.runners.length]]),
     style: 'display:grid;gap:20px;max-width:900px', screen: 'coach-raceday',
-    body: `${panel('The relay', `<p style="margin:0">${esc(shortName(c.ath))} runs ${esc(or(C.themify(c, CR.relayLine(pick)), 'a leg'))} for ${esc(c.team.name)}. The school's coach picked the four and the order, so there is no race plan to give.</p>`)}
+    body: `${panel('The relay', `<p style="margin:0">${esc(shortName(c.ath))} runs ${esc(or(C.themify(c, CR.relayLine(pick)), 'a leg'))} for ${esc(stop(c.team.name))} The school's coach picked the four and the order, so there is no race plan to give.</p>`)}
       <div class="btn-row"><button class="btn go" data-go="watch" ${BIG}>Watch the relay</button><button class="btn" data-go="sim">Simulate it</button></div>`,
   });
   onPage({ sel: '[data-go]', click: (b) => {

@@ -8,7 +8,7 @@ import { COURSES } from '../data/courses.js';
 /** what a course's country is also typed as @type {Record<string, string>} */
 const COUNTRY = {
   USA: 'America', GBR: 'UK United Kingdom Great Britain', IRL: 'Ireland', ESP: 'Spain', ITA: 'Italy', FRA: 'France',
-  BEL: 'Belgium', DEN: 'Denmark', SRB: 'Serbia', POL: 'Poland', AUS: 'Australia', NZL: 'New Zealand', JPN: 'Japan', UGA: 'Uganda',
+  BEL: 'Belgium', DEN: 'Denmark', SRB: 'Serbia', POL: 'Poland', AUS: 'Australia', NZL: 'New Zealand', JPN: 'Japan', UGA: 'Uganda', CAN: 'Canada',
 };
 /** the American states' two letters @type {Record<string, string>} */
 const STATE = Object.fromEntries(('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,FL Florida,GA Georgia,'

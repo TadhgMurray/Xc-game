@@ -261,7 +261,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       const mine = users.users[me.uid].leagues ||= [];
       if (mine.length >= MAX_LEAGUES_PER_USER) return [400, { error: 'That is enough leagues for one account.' }];
       let code; do { code = Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join(''); } while (fs.existsSync(leagueFile(code)));
-      const name = String(body.name || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 40) || 'League';
+      const name = String(body.name || '').replace(/'/g, '\u2019').replace(/[\u0000-\u001f<>&"`\\]/g, '').trim().slice(0, 40) || 'League';
       write(leagueFile(code), { code, name, owner: me.uid, created: now(), members: [me.uid], entries: {}, results: {} });
       mine.push(code); saveUsers();
       return [201, { code }];

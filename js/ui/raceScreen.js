@@ -21,7 +21,7 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
-import { setHtml, setText } from './patch.js';
+import { setRows, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { padsFor } from './padMenu.js';
 import { onePad } from './padRace.js';
@@ -639,6 +639,9 @@ export class RaceView {
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
       if (!this.mp?.onGo?.()) this.countdown();
     };
+    // (Enter starts it; one still held from the page before doesn't)
+    intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
+    $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
   }
   countdown() {
     const { state, root } = this;
@@ -872,7 +875,7 @@ export class RaceView {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
-    if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
+    if (this._hud.board !== html) { setRows(this.el.rows, html, this._hud.board); this._hud.board = html; this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {

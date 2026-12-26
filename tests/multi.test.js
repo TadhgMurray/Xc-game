@@ -139,7 +139,7 @@ test('snapshots and controls survive the trip and are checked on arrival', () =>
 });
 
 test('names, codes and settings from other players are cleaned', () => {
-  assert.equal(P.cleanName('<b>Sam</b> "O\'Neil"'), 'bSam/b ONeil');
+  assert.equal(P.cleanName('<b>Sam</b> "O\'Neil"'), 'bSam/b O\u2019Neil');
   assert.equal(P.cleanName('   '), 'Runner');
   assert.ok(P.cleanName('x'.repeat(100)).length <= 24);
   assert.equal(P.cleanCode(' ab-c d '), 'ABCD');

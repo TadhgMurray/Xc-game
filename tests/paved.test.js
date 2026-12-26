@@ -66,8 +66,65 @@ const PLACES = [
   ['Hart Ranch, the campground', 'hartranch', [[620.5, -355], [638, -302.6], [685, -331], [707, -365]]],
   ['Hart Ranch, the finish', 'hartranch', [[203, -267.4], [170, -274]]],
   ['Itálica, the avenue', 'italica', [[681.7, -218.9], [680.4, -136.3], [681.2, -64], [682.4, 16.1]], [true, true]],
+  ['Kenyon, the gravel lot', 'kenyon', [[596.8, -497.9], [593.8, -521.8], [585.5, -544.7]]],
+  ['Kenyon, the gravel drive', 'kenyon', [[561.5, -585.5], [562, -503.8], [565, -407.9], [569, -317.9], [571.7, -198], [575.3, -102]]],
+  ['Kenyon, Meadow Lane', 'kenyon', [[150, -223.2], [151.7, -156], [171, -107.9], [228, -69], [300, -31.2], [371.9, 12]]],
+  ['Kenyon, the lane to the ballpark', 'kenyon', [[148.2, -220.7], [145.8, -275.9], [143.4, -325.2]]],
+  ['Kenyon, the yard', 'kenyon', [[145.8, -331.1], [162, -341.9], [172.2, -362.9], [174.6, -407.9], [174, -461.9], [166.7, -484.7]]],
+  ['Getafe, the white track', 'getafe', [[643.8, -460.3], [695.1, -463.9], [723.3, -461.3], [751.5, -455.2], [802.8, -452.1], [843.8, -448]]],
+  ['Getafe, the path up the clearing', 'getafe', [[850, -338.2], [843.8, -353.6], [836.1, -379.2], [828.4, -404.9], [817.2, -421.3], [797.7, -439.8]]],
+  ['Getafe, the path across it', 'getafe', [[754.1, -386.9], [762.8, -395.6], [802.8, -425.4], [812, -435.7], [818.2, -450]]],
+  ['Getafe, the path under the trees', 'getafe', [[659.1, -433.1], [687.4, -432.6], [710.5, -429.5], [731, -419.2], [746.4, -400.8]]],
+  ['Getafe, the cut across the clearing', 'getafe', [[846.9, -339.2], [818.2, -358.7], [782.3, -379.2]]],
+  ['Getafe, the lane by the field', 'getafe', [[14.8, -287.9], [12.7, -322.8], [14.3, -358.7], [16.9, -376.7]]],
+  ['Getafe, the lane south of it', 'getafe', [[128.2, -371.5], [129.2, -404.9], [129.7, -435.7]]],
+  ['Almodóvar, the circuit', 'almodovar', [[354.8, -367.3], [366.1, -339.1], [377.3, -310.9], [366.1, -302.5], [352, -310.9], [335.1, -330.7]]],
+  ['Almodóvar, the yard', 'almodovar', [[383, -327.8], [375.9, -356], [367.5, -381.4], [360.4, -392.6]]],
+  ['Almodóvar, the field track', 'almodovar', [[23.9, -164.5], [25.3, -113.8], [42.2, -91.3], [66.1, -80], [88.7, -85.6], [94.3, -99.7]]],
+  ['Almodóvar, the long track', 'almodovar', [[205.5, -46.7], [168.9, -50.4], [154.9, -65.9], [143.6, -96.9], [129.5, -127.9], [126.6, -158.9]]],
+  ['Almodóvar, the west track', 'almodovar', [[23.9, -164.5], [19.6, -198.3], [11.2, -220.8], [14, -240.5], [26.7, -263], [21.1, -285.6]]],
+  ['Almodóvar, the lane around the circuit', 'almodovar', [[402.7, -423.6], [414, -378.5], [425.2, -325], [436.5, -226.4], [436.5, -198.3], [419.6, -164.5]]],
+  ['Almodóvar, the drive', 'almodovar', [[140.7, -403.9], [157.6, -402.5], [202.7, -401.1], [242.1, -413.7], [278.7, -423.6], [354.8, -434.9]]],
+  ['Almodóvar, the lane by the olives', 'almodovar', [[263.3, -92.7], [298.5, -95.5], [335.1, -98.3], [360.4, -116.6], [399.9, -120.9], [450.6, -122.2]]],
+  ['Almodóvar, the lane along the bank', 'almodovar', [[157.6, -402.5], [177.4, -434.9], [185.8, -457.4], [208.4, -477.1], [242.1, -477.1], [292.9, -467.2]]],
+  ['Almodóvar, the way to the road', 'almodovar', [[-14.1, -353.2], [-4.3, -350.4], [18.2, -398.3]]],
+  ['Fanshawe, the cart path to the start', 'fanshawe', [[344, 205.3], [333.9, 188.6], [339.3, 135.3], [338.6, 58.6], [327.3, 28.5], [329.3, -12.8]]],
+  ['Fanshawe, the path past the woods', 'fanshawe', [[352, -397], [394, -375], [434, -356.3], [480.7, -363], [492, -376.4]]],
+  ['Fanshawe, its branch', 'fanshawe', [[387.3, -308.3], [410.7, -331.7], [434, -356.3]]],
+  ['Fanshawe, the other branch', 'fanshawe', [[432, -303.7], [450.7, -337], [434, -356.3]]],
+  ['Fanshawe, the path by the lake', 'fanshawe', [[602.8, -273.6], [622.8, -278.3], [644.1, -305], [658.8, -339.7]]],
+  ['Fanshawe, the path to the garden', 'fanshawe', [[634.1, -418.4], [634.1, -451.7], [637.5, -490.4], [647.5, -508.4], [655.5, -538.4]]],
+  ['Fanshawe, its branch west', 'fanshawe', [[602.8, -483.8], [620.8, -488.4], [637.5, -490.4]]],
+  ['Fanshawe, the lane by the garden', 'fanshawe', [[744.2, -579.8], [718.8, -583.8], [714.8, -589.8], [724.8, -625.2], [742.2, -665.2], [757.5, -705.9]]],
+  ['Fanshawe, the lane through the park', 'fanshawe', [[697.5, -558.5], [718.8, -583.8], [744.2, -579.8], [837.6, -566.5], [848.9, -599.8], [861.6, -635.2]]],
+  ['Fanshawe, the dirt lane to the lake', 'fanshawe', [[752.2, -386.4], [787.5, -393], [824.2, -418.4], [845.6, -458.4], [854.2, -501.8], [837.6, -566.5]]],
+  ['Fanshawe, the lane to the quarry', 'fanshawe', [[33.8, -551.8], [70.5, -611.8], [97.2, -678.5], [130.5, -785.3], [163.9, -885.3], [197.2, -992]]],
+  ['Fanshawe, the path by the south green', 'fanshawe', [[514, -655.2], [516.1, -698.5], [534.1, -735.2], [567.4, -753.2]]],
+  ['Fanshawe, the clubhouse lane', 'fanshawe', [[183.9, 235.3], [203.9, 185.3], [228.6, 135.3], [253.9, 131.9], [270.6, 155.3]]],
+  ['Fanshawe, the path under the clubhouse', 'fanshawe', [[87.1, -78.2], [103.8, -54.8], [133.8, -46.2], [170.5, -36.8], [207.2, -30.2], [217.2, 1.9]]],
+  ['Flagstaff, the road north', 'flagstaff', [[676.8, -310.8], [683.8, -246.5], [690.9, -191.7], [698.7, -136.8], [707.3, -89.8], [712.8, -71]]],
+  ['Flagstaff, the short cut to the straight', 'flagstaff', [[399.3, -548.2], [438.5, -553.7], [493.4, -561.6], [540.4, -567.8], [567.8, -574.9], [595.3, -592.9]]],
+  ['Flagstaff, the old track across the mesa', 'flagstaff', [[389.9, -379.7], [422.8, -407.2], [454.2, -442.4], [477.7, -485.5], [509.1, -524.7], [540.4, -556.1]]],
+  ['Flagstaff, the wide road', 'flagstaff', [[611, -741.8], [605.9, -762.3], [600.7, -785.5], [595.6, -811.2], [590.4, -829.7], [585.9, -841]]],
+  ['Flagstaff, the walk through the gate', 'flagstaff', [[584.7, -858.5], [584.7, -865.7], [590, -869.1], [590, -883.1], [590.4, -893.8]]],
+  ['Flagstaff, the walk to the hut', 'flagstaff', [[579.1, -858.5], [576, -853.3], [569.9, -852.3], [563.7, -856.8], [554.7, -863.4]]],
+  ['Flagstaff, the parking lot', 'flagstaff', [[563.7, -900.6], [562.7, -920.1], [564.7, -938.7], [571.9, -948.9]]],
+  ['Flagstaff, the entrance road', 'flagstaff', [[594.6, -893.8], [595.6, -916], [595.6, -936.6], [595.6, -953.1], [595.6, -969.5]]],
+  ['Flagstaff, the trail past the tank', 'flagstaff', [[612.6, -776.7], [635.7, -807], [649.1, -814.2], [659.3, -825.6], [666.5, -833.8], [677.8, -846.1]]],
+  ['Flagstaff, the trail south', 'flagstaff', [[606.9, -970.5], [625.4, -972.6], [638.8, -975.7], [644.3, -983.9], [647, -1002.4], [650.5, -1018.9]]],
+  ['Flagstaff, the track to the lot', 'flagstaff', [[514.4, -838.9], [522.6, -848.2], [529.8, -860.5], [535.9, -874.9], [540.1, -889.3], [544.2, -898.6]]],
+  ['Graham Creek, the track along the woods', 'grahamcreek', [[-16.8, -280.2], [-0.7, -280.7], [24.6, -285.8], [52.3, -291.9], [85.1, -294.4], [115.4, -299.9]]],
+  ['Graham Creek, the first apron', 'grahamcreek', [[38.7, -133.3], [38.7, -147.5]]],
+  ['Graham Creek, the second apron', 'grahamcreek', [[179.6, -133.3], [180.1, -147.5], [181.1, -154.5]]],
+  ['Graham Creek, the drive into the woods', 'grahamcreek', [[311.3, -133.3], [311.3, -152.5], [311.3, -187.9], [313.3, -218.1], [311.3, -232.3], [288.1, -234.3]]],
+  ['Graham Creek, the third apron', 'grahamcreek', [[375.4, -133.3], [377, -147.5]]],
+  ['Graham Creek, the way in to the lot', 'grahamcreek', [[-7.7, -173.7], [-46.1, -173.2], [-101.7, -173.2], [-109.7, -167.7], [-110.2, -151.5]]],
+  ['Graham Creek, the lot', 'grahamcreek', [[-23.4, -175.2], [-24.4, -208], [-31, -238.3], [-38, -257.5]]],
+  ['Graham Creek, the upper lot', 'grahamcreek', [[-40.1, -153.5], [-27.9, -165.6], [-25.9, -172.7]]],
+  ['Graham Creek, the walk to the building', 'grahamcreek', [[-25.9, -200], [-66.3, -200]]],
   ['Saint-Galmier, the lane by the far turn', 'galmier', [[473.7, -425.2], [496.9, -352.4], [513.8, -283], [533.9, -236]], [true, true]],
   ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
+  ['Vittel, the gravel training track', 'vittel', [[387.2, -433.4], [615.0, -405.4], [751.7, -662.7], [636.0, -888.1], [421.8, -723.8]]],
   ['Montauban, the lane behind the track', 'montauban', [[330.6, -471.6], [318.6, -493], [281.5, -545], [250.8, -580.8], [235, -599.6]], [true, true]],
   ['Fredonia, Ring Road at the start', 'fredonia', [[14.3, -157.4], [66.6, -132], [86.8, -122.1]], [true, true]],
   ['Fredonia, Ring Road by the woods', 'fredonia', [[308, -122.1], [346.6, -141.3], [389.6, -162.8]], [true, true]],
@@ -109,6 +166,20 @@ const PLACES = [
   ['Saxton Field, the parking lot', 'saxton', [[441.1, -333.7], [453.6, -324.3], [469.3, -308.6], [478.7, -299.2]]],
   ['Saxton Field, its way out', 'saxton', [[482.5, -315.5], [492.5, -323.0], [498.8, -330.5], [502.5, -337.4], [505.0, -343.1]], [false, true]],
   ['the Agrodome, the farm track', 'agrodome', [[151.3, -41.8], [148.9, -58.0], [146.6, -72.7], [139.5, -93.3], [127.8, -113.9], [113.0, -129.8], [98.3, -141.6], [89.5, -158.1], [85.4, -172.8], [81.3, -187.5], [78.3, -200.4], [83.0, -206.3], [95.4, -212.2], [110.1, -214.6], [121.9, -220.4], [126.6, -228.7], [125.4, -243.4], [120.7, -261.0], [116.0, -278.7], [110.7, -299.3], [110.1, -311.1], [116.0, -321.7], [127.8, -329.3], [145.4, -334.0], [168.9, -334.6], [186.6, -335.2], [204.3, -339.9], [221.9, -345.8], [245.5, -346.4], [263.1, -344.6], [280.8, -349.3], [295.5, -362.3], [310.2, -375.8], [324.9, -385.2], [339.6, -397.0], [357.3, -407.6], [377.9, -414.6], [398.5, -418.2], [422.0, -415.8], [439.7, -412.3], [460.3, -415.2], [477.9, -425.2], [492.6, -438.8], [504.4, -451.1], [519.1, -462.9], [539.7, -475.3], [563.2, -488.8], [592.7, -499.4], [622.1, -509.4], [651.5, -514.1], [680.9, -515.3], [710.4, -519.4], [733.9, -525.3], [757.4, -527.0], [769.2, -530.0], [782.2, -535.9], [788.0, -537.0], [795.0, -539.0]], [true, true]],
+  ['Amend Park, the parking lots', 'amend', [[416.2, -179.5], [601.3, -179.5]]],
+  ['Amend Park, the lot by the turf field', 'amend', [[210.4, -371.5], [210.4, -521.4]]],
+  ['Choctaw Trails, the gravel drive', 'choctaw', [[555.7, -696.6], [585.8, -806.8], [640.4, -1000.3], [679.1, -1141.5], [690.8, -1228.8]]],
+  ['Choctaw Trails, the field tracks', 'choctaw', [[584, -799], [703.2, -766.7], [807.6, -738.4], [798.9, -627.8], [759.1, -483.2]]],
+  ['Spokane Valley, the path around the loop', 'spokane', [[383.2, -267.2], [279.8, -319.1], [188.1, -382.5], [79.1, -409.7], [39.2, -359.8], [30.1, -286]]],
+  ['Spokane Valley, the gravel road by the railroad', 'spokane', [[-56.7, -300.9], [-52.9, -222.9], [139.2, -172.1], [391.8, -107.1]]],
+  ['The Abbey, the parking lot', 'abbey', [[293, -376.3], [293, -422.9]]],
+  ['The Abbey, the cart path', 'abbey', [[308.8, -373.2], [359.7, -333.9], [410.6, -315.1]]],
+  ['Timpanogos, the cart path by the canal', 'timpanogos', [[885.1, -789.6], [818.9, -551.7], [598.4, -492.3], [740.9, -633]]],
+  ["Timpanogos, the range's drive", 'timpanogos', [[133.5, 35.5], [187.2, -61.7], [230, -149.1], [290.6, -310.3]]],
+  ['Blue River, the path by the river', 'blueriver', [[70, -458.9], [465.8, -469], [648.2, -222.7], [615, 132.9]]],
+  ['Blue River, the parking lot', 'blueriver', [[276.1, 102.1], [276.1, -124.4]]],
+  ['Cottonwood Creek, the path by the pond', 'cottonwood', [[604, -533.5], [581, -600.2], [363.4, -226.3], [311, -451.3]]],
+  ['Cottonwood Creek, the far path', 'cottonwood', [[409.9, -683.4], [825.2, -878.1], [1023.7, -746.9], [1037.4, -402]]],
   ['the Agrodome, the yard loop', 'agrodome', [[-85.3, -430.5], [-66.4, -435.2], [-42.9, -441.1], [-19.4, -445.2], [-4.7, -438.8], [7.1, -424.6], [12.4, -408.2], [14.2, -392.3], [23.0, -385.8], [33.6, -375.8], [38.9, -364.0], [39.5, -349.3], [33.6, -331.7], [23.0, -315.2], [10.1, -300.5], [-1.7, -289.3], [-10.5, -285.8], [-22.3, -291.1], [-32.3, -298.1], [-40.0, -308.1], [-44.1, -319.9], [-50.0, -324.6]]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
@@ -121,7 +192,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].more || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -133,6 +204,29 @@ test('a road, a path or a lot past the course goes on to where it really goes, a
     const roads = v.roads ?? lidarOf(id)?.osm?.roads ?? [];
     joins.forEach((j, k) => { if (j) assert.ok(toRoad(roads, pts[k ? pts.length - 1 : 0]) < 1.5, `${name}: it meets the map's road`); });
   }
+});
+
+test("a venue's other ground comes with its land: a file each, none of it for the other venues' races", async () => {
+  const { readdirSync, readFileSync } = await import('node:fs'), at = new URL('../js/data/', import.meta.url), { hasLidar } = await import('../js/render/lidar.js');
+  const more = Object.keys(PAVED).filter((id) => PAVED[id].more);
+  assert.deepEqual(readdirSync(new URL('paved/', at)).sort(), more.map((id) => `${id}.js`).sort());
+  for (const id of more) {
+    assert.ok(hasLidar(id), `${id} has land to come with`);
+    assert.ok((await /** @type {any} */ (PAVED[id]).more()).GROUND.length, id);
+    assert.ok(readFileSync(new URL('paved.js', at), 'utf8').includes(`${id}.js`), id);
+  }
+  // a page of its own, where nothing has come yet: no ground, and not kept as none
+  const fresh = await import(/** @type {any} */ ('../js/data/paved.js?fresh'));
+  assert.ok(Object.values(fresh.PAVED).every((v) => !v.ground), 'nothing comes before it is asked for');
+  await fresh.moreGround('mis'); await fresh.moreGround('lane'); await fresh.moreGround('nowhere');
+  assert.deepEqual(fresh.PAVED.mis.ground, PAVED.mis.ground);
+  assert.deepEqual(Object.keys(fresh.PAVED).filter((id) => fresh.PAVED[id].ground), ['mis']);
+  const v = /** @type {any} */ ({ sc: { course: { id: 'soon' } } }), g = PAVED.mis.ground;
+  PAVED.soon = { more: async () => ({ GROUND: g ?? [] }) };
+  assert.equal(groundOf(v).length, 0); assert.equal(onGround(v, 314, -299), false);
+  PAVED.soon.ground = g;
+  assert.ok(groundOf(v).length && onGround(v, 314, -299), 'laid once it has come');
+  delete PAVED.soon;
 });
 
 test("ground drawn bare takes the photograph's color where the ground around it does", () => {

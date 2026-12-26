@@ -180,7 +180,7 @@ function paceFn(race, pu) {
   return (/** @type {number} */ t) => (race.course.track ? `${((lap * t) / D).toFixed(1)}/lap` : fmtPace(race.D / t, pu));
 }
 /** @param {Race} race @param {ResultsOpts} o */
-function sheetOf(race, o) {
+export function sheetOf(race, o) {
   const res = race.results(), W = res[0].r, myTeam = o.myTeam ?? null;
   const P = yours(race) ?? (o.focusId ? race.runners.find((r) => r.ath.id === o.focusId && r.time != null) ?? null : null);
   const pu = race.course.country === 'USA' ? 'mi' : 'km';
@@ -215,12 +215,12 @@ function againNote(res, p, again) {
   return `<p class="again-note">${gap}Same field and weather if you run it again${again.ghost ? ', with your last run alongside' : ''}.</p>`;
 }
 /**
- * Two or more of you in one race on one screen: each of you, best placed first (only the first
- * player's place and time were shown).
+ * Two or more people in one race: each of them, best placed first. The place and time over them are the best one's on a shared
+ * screen, and online your own.
  * @param {Sheet} S @param {Runner[]} H
  */
-function playersHero({ paceOf, label, again }, H) {
-  const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = by[0];
+function playersHero({ race, P, paceOf, label, again }, H) {
+  const by = [...H].sort((a, b) => (a.place || 1e9) - (b.place || 1e9)), b = race.online && P ? P : by[0];
   /** @type {import('./facts.js').Fact[]} */
   const facts = by.map((r) => [shortName(r.ath), howIn(r)]);
   if (b.time != null) facts.push(['Average', paceOf(b.time)]);
@@ -233,8 +233,10 @@ function howIn(r) {
   if (r.out) return `${ordinal(r.place)}, out at cut ${r.out.cut.k}`;
   return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
+/** No score: too few started to be a team (individuals who got through), or too few finished. @param {Sheet} S */
+const noTeam = (S) => (S.race.runners.filter((r) => r.teamId === S.myTeam).length < S.race.scoring.scorers ? 'No full team here' : 'Incomplete team');
 /** @param {Sheet} S */
-function hero(S) {
+export function hero(S) {
   const H = S.race.humans;
   if (S.P && H.length > 1) return playersHero(S, H);
   if (S.P) return playerHero(S);
@@ -242,7 +244,7 @@ function hero(S) {
   if (S.myTeam && teams.length) {
     const m = teams.find((x) => x.teamId === S.myTeam);
     const scorers = m ? m.runners.slice(0, S.race.scoring.scorers).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
-    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
+    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : noTeam(S), factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
   }
   return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), goHtml('res-go', S.label));
 }
@@ -368,9 +370,9 @@ function moreRows(S, first) {
  * line for each of a coach's runners. Empty when the race kept no tally.
  * @param {Sheet} S
  */
-function whereHtml({ race, P, myTeam }) {
+export function whereHtml({ race, P, myTeam }) {
   if (race.relay) return ''; // (one Runner runs every leg: its tally would mix four runners' races)
-  if (P?.isPlayer && race.humans.length === 1) {
+  if (P?.isPlayer && (race.humans.length === 1 || race.online)) {
     const L = breakdown(race, P);
     return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>` : '';
   }

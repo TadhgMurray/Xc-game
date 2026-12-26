@@ -141,14 +141,18 @@ const TRUNK = [[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.85, -0.08], [0.88, -
  * @type {{ of: Frame | null, k: number, col: string, ex: number, ey: number, A: Vec3, B: Vec3, Z: Vec3 }}
  */
 const SUN = { of: null, k: 0, col: '', ex: 0, ey: 0, A: [0, 0, 0], B: [0, 0, 0], Z: [0, 0, 0] };
-/** the trunk's triangles, along and across in pairs, @param {number[][]} P a shape its first corner sees all of */
-const fan = (P) => new Float64Array(P.slice(1, -1).flatMap((p, i) => [...P[0], ...p, ...P[i + 2]]));
+/** the trunk's corners, along and across in pairs, after the legs' eight, and its triangles two at a time: a corner all of them have and three
+ * next to each other (the last of them again where there's one left over) @param {number[][][]} parts shapes whose first corner sees all of each */
+const shape = (...parts) => {
+  const Q = [0, 1, 2, 3, 4, 5, 6, 7]; let at = 8;
+  for (const P of parts) { for (let i = 1; i + 1 < P.length; i += 2) Q.push(at, at + i, at + i + 1, at + Math.min(i + 2, P.length - 1)); at += P.length; }
+  return { P: new Float64Array(parts.flat(2)), Q: new Uint8Array(Q) };
+};
 /** whole, and with fewer corners for one too small for the rest to show (FINE_K pixels to the meter) */
-const FULL = fan(TRUNK), FEW = new Float64Array([...fan([[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]]),
-  ...fan([[0.8, -0.1], [0.97, -0.09], [0.97, 0.09], [0.8, 0.1]])]), FINE_K = 45;
-/** a shadow's corners on the screen, x, y, 0, 0 in fours, three a triangle: the two legs' and the trunk's; and the legs'
- * along and across, in pairs */
-const ST = new Float64Array(24 * 2 + FULL.length * 2), LEGS = new Float64Array(24);
+const FULL = shape(TRUNK), FEW = shape([[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]],
+  [[0.8, -0.1], [0.97, -0.09], [0.97, 0.09], [0.8, 0.1]]), FINE_K = 45;
+/** a shadow's corners on the screen, x, y: the two legs' and the trunk's; and the legs' along and across, in pairs */
+const ST = new Float64Array(16 + FULL.P.length), LEGS = new Float64Array(16);
 /** how far the shadow just thrown goes across the screen, CSS pixels */ const SHADE = [0, 0];
 /** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
 export function sunClear(sc) {
@@ -192,20 +196,18 @@ function sunShadow(v, F, r, q, foot) {
     const aX = M[0] * ax + M[2] * ay, aY = M[1] * ax + M[3] * ay, bX = M[0] * bx + M[2] * by, bY = M[1] * bx + M[3] * by;
     for (let leg = 0, n = 0; leg < 2; leg++) { // a leg each side of the hip, the feet a stride apart
       const f = leg ? -sw : sw, w = leg ? 0 : -0.14, G = LEGS;
-      G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w; G[n++] = 0.5; G[n++] = w + 0.14;
-      G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w + 0.14; G[n++] = 0.02; G[n++] = f + 0.06;
+      G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w; G[n++] = 0.5; G[n++] = w + 0.14; G[n++] = 0.02; G[n++] = f + 0.06;
     }
     const body = foot.k < FINE_K ? FEW : FULL;
     let n = 0;
     for (let part = 0; part < 2; part++) {
-      const P = part ? body : LEGS;
+      const P = part ? body.P : LEGS;
       for (let i = 0; i < P.length; i += 2) {
         const t = P[i], u = P[i + 1] * (1 + g * t);
-        ST[n] = X + aX * t + bX * u; ST[n + 1] = Y + aY * t + bY * u; n += 4;
+        ST[n++] = X + aX * t + bX * u; ST[n++] = Y + aY * t + bY * u;
       }
     }
-    ctx.fillStyle = SUN.col;
-    /** @type {any} */ (ctx).fillTris(ST, n);
+    /** @type {any} */ (ctx).g.shade(ST, n, body.Q, SUN.col, ctx.globalAlpha, /** @type {any} */ (ctx).d);
     return k;
   }
   sunCanvas(ctx, foot, { ax, ay, bx, by, g, sw });
