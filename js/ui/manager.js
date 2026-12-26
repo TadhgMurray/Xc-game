@@ -26,6 +26,7 @@ import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
 import * as MT from './managerTrack.js';
+import { wireSeasons } from './seasons.js';
 import * as HL from '../game/hsLeague.js';
 import { digestHtml, fold, foldRow, wireFolds, weekBar, offSight } from './digest.js';
 import { active as tutOn } from '../game/tutorial.js';
@@ -310,6 +311,7 @@ function hub(app, d, flash) {
       if (b.dataset.act) onAct(app, d, b.dataset.act, D.meetOf(e));
     },
   });
+  if (UI.tab === 'history') wireSeasons((s) => MT.seasonHtml(d, s));
   guessSummers(d);
   TUT.onHub(app, d, 'manager', save);
 }
@@ -809,9 +811,8 @@ function ranPanel(d) {
  */
 export const ranked = (h) => `${h.rank ? `ranked ${ordinal(h.rank)}` : 'unranked'}${h.trk ? ' after track' : ''}`;
 /** @param {NonNullable<Dynasty['hist']>[number]} h */
-const seasonLine = (h) => `<p style="margin:0 0 8px"><b>Season ${h.s}</b>${h.team ? `, ${esc(h.team)}` : ''}, ${ranked(h)}, ${h.met ? '<span class="tag green">Goal met</span>' : '<span class="tag">Goal missed</span>'}<br><span class="muted" style="font-size:14px">${h.rows.map((r) => `${esc(r.meet)} ${r.place ? ordinal(r.place) : '—'}`).join(', ')}</span></p>`;
+const seasonLine = (h) => `${h.team ? `${esc(h.team)}, ` : ''}${ranked(h)}`;
 /** @param {Dynasty} d */
 function historyTab(d) {
-  const hist = d.hist ?? [];
-  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${panel('Seasons', hist.length ? hist.map(seasonLine).join('') : '<p class="muted">First season.</p>')}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${MT.seasonsPanel(d, seasonLine)}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
 }
