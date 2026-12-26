@@ -513,14 +513,14 @@ export class ChaseView {
       let r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r, base = t.base;
       // a crown out over the course: the runners go under it, so it starts above their heads (low, the lens was in
       // it and the runners behind it); a bush stops at the course's edge
-      const room = edge - 0.3;
+      const room = edge - 0.3, over = !shrub && room < Math.max(...r);
       if (room < Math.max(...r)) {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
       } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
       const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub } }; // (stem: with woods on three sides, its crown is the wood's edge)
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);

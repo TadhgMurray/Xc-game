@@ -691,7 +691,7 @@ export function lidarTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, leafy: number,
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, over?: boolean, leafy: number,
  *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
  *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
  */
@@ -721,6 +721,13 @@ const ICO2 = (() => {
   for (const [a, b, c] of ICO_F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
   return { v, F };
 })();
+/** A tree's own number, by where it stands (to 10 cm): its shape and its shade hang on this, not on its place in a list, so a building that
+ * takes the trees off its ground leaves the others as they were. @param {number} x @param {number} y */
+export const treeNo = (x, y) => {
+  let h = Math.imul(Math.round(x * 10), 0x27d4eb2d); h = Math.imul(h ^ (h >>> 15), 0x165667b1) + Math.round(y * 10) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return (h ^ (h >>> 15)) >>> 12;
+};
 /**
  * The 3D trees. Near the course each is grown: a trunk, limbs and branches out to the crown's measured edge, twigs
  * at their tips (lines a pixel wide), and a faint haze of the twigs too fine to draw filling the crown; an oak still
@@ -735,13 +742,14 @@ export function treeGeometry(trees, sun, bark) {
   const V = new Corners(Math.max(256, trees.length * 12));
   const I = new Indices(Math.max(256, trees.length * 24)), L = new Indices(256);
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
-    leaf = 0, f = 0, n = UP) => {
-    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, 0, n[0], n[1], n[2]);
+    leaf = 0, f = 0, n = UP, seam = 0) => {
+    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, seam, n[0], n[1], n[2]);
     return V.length / 13 - 1;
   };
   const twig = [bark[0] * 1.25, bark[1] * 1.22, bark[2] * 1.2];
-  /** a length of wood from a to b, ra to rb thick: three sides @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb */
-  const wood = (a, b, ra, rb) => {
+  /** a length of wood from a to b, ra to rb thick: three sides @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb
+   * @param {boolean} [foot] a trunk: its corners' normals are from its middle (chaseGL.js VS_T) */
+  const wood = (a, b, ra, rb, foot = false) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
     // two directions square to it
     let px = -dy, py = dx, pz = 0; const pl = Math.hypot(px, py) || 1; if (pl < 1e-3) { px = 1; py = 0; } else { px /= pl; py /= pl; }
@@ -752,17 +760,17 @@ export function treeGeometry(trees, sun, bark) {
       const nx = px * ca + qx * sa, ny = py * ca + qy * sa, nz = qz * sa;
       const lit = 0.7 + 0.45 * Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
       const c = [bark[0] * lit, bark[1] * lit, bark[2] * lit];
-      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, c, 1);
-      vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1);
+      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, c, 1, 0, 0, foot ? [nx * ra, ny * ra, 0] : UP);
+      vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1, 0, 0, foot ? [nx * rb, ny * rb, 0] : UP);
     }
     for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.three(p, q, p + 1); I.three(q, q + 1, p + 1); }
   };
   /** a far tree's trunk: three sides to a point up in its crown (a crown on nothing hung in the sky over a hilltop) @param {number[]} a @param {number[]} b @param {number} r */
-  const spike = (a, b, r) => {
+  const spike = (a, b, r, up = 1) => { // (up: how many times as wide it is at its foot as where the crown starts)
     const o = V.length / 13;
     for (let s = 0; s < 3; s++) {
       const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), lit = 0.7 + 0.45 * Math.max(0, ca * sun[0] + sa * sun[1]);
-      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1);
+      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1, 0, 0, [ca * r, sa * r, 0.1 * up]); // (its normal: from its middle, for VS_T)
     }
     const top = vtx(b[0], b[1], b[2], bark, 1);
     for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), top); // (wound outward: far off, backs are passed over)
@@ -770,9 +778,10 @@ export function treeGeometry(trees, sun, bark) {
   /** a twig, a pixel wide @param {number[]} a @param {number[]} b */
   const line = (a, b) => { L.two(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
 
-  trees.forEach((t, k) => {
-    if (!t.h) return; // (a pole the laser took for a tree: its row stays, so the others keep their places, and so their looks)
-    let ctr = 0; const R = () => hh(k * 7919 + ctr++, 4242);
+  trees.forEach((t) => {
+    if (!t.h) return; // (a pole the laser took for a tree)
+    const k = treeNo(t.x, t.y);
+    let ctr = 0; const R = () => hh(ctr++, k);
     if (t.shrub) {
       // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
       // gorse, bramble, chaparral)
@@ -814,7 +823,7 @@ export function treeGeometry(trees, sun, bark) {
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
     const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
-    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
+    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8, true);
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
@@ -878,22 +887,27 @@ export function treeGeometry(trees, sun, bark) {
       const sqs = cl.map(() => 0), starts = /** @type {number[]} */ ([]);
       for (const [q0, [x, y, z, rc]] of cl.entries()) {
         const o = V.length / 13, sq = sqs[q0] = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
+        // (out over the course: none of it lower than the crown is, or the lens went through its leaves. Drawn up, not cut off there: a flat
+        // underside was a dead straight line across the picture)
+        const shut = t.over ? Math.min(1, Math.max(0.15, (z - base) / (rc * sq))) : 1;
         for (const [ux, uy, uz] of ICO) {
-          const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
+          const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j;
+          const flat = uz < 0 ? shut : 1, pz = uz * rc * j * sq * flat;
           // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
-          let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
+          let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz / flat + ((z + pz - mz) / CH) * 1.2; // (facing down as it does, for its edge to be ruffled)
           const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
           const f = clampN((z + pz - base) / CH, 0, 1);
-          vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
+          vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz], shut < 1 ? Math.max(0, 1 - 1.2 * Math.abs(uz)) + (shut < 0.35 ? 2 : 0) : 0); // (its seam: a rim, for the leaves to break up; 2 more on one drawn all but flat)
         }
         starts.push(o);
       }
-      if (!t.near && t.stem) {
-        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
+      if (!t.near && (t.stem || t.open)) {
+        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves.
+        // At a wood's edge, or in a row two deep, only one whose leaves start high up: it hung in the air)
         let [k, lo] = [0, Infinity];
         cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
-        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
-        else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
+        if (t.stem && lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
+        else if (t.stem || lo > H * 0.3) spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
       }
       // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
       // (nor, inside a wood, a crown's underside, over the ones below it)
