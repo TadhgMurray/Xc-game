@@ -811,7 +811,8 @@ function xcEntry(d, meet, of, mine, lead) {
     teamPlace: mine?.place ?? null, of, score: mine?.score ?? null, top };
   d.history.push(entry);
   d.results[`${d.season}:${meet.key}`] = entry;
-  const as = mine ? `${ordinal(mine.place)} as a team` : 'no team score';
+  let as = mine ? `${ordinal(mine.place)} as a team` : 'no team score';
+  if (mine?.place === 1 && meet.champ) as = 'team champions';
   note(d, `${meet.name}: ${as}.`, mine && mine.place <= 3 ? 'good' : '');
 }
 /**
@@ -855,7 +856,6 @@ function xcRunner(d, race, meet, a, x) {
 function xcTitles(d, meet, mine, ours) {
   if (mine?.place === 1) {
     d.trophies.push({ s: d.season, label: `${meet.name}`, place: 1 });
-    note(d, `${meet.name}: team champions.`, 'good');
   } else if (mine && mine.place <= 3) d.trophies.push({ s: d.season, label: `${meet.name}`, place: mine.place });
   const w = ours.find((x) => x.place === 1);
   if (!w) return [];
@@ -1104,7 +1104,7 @@ function recruitWeek(d, rng) {
     if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1))) {
       const t = rng.pick(others);
       p.gone = t ? t[0] : 'another program';
-      if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${p.gone}.`, k: 'bad' });
+      if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${stop(p.gone)}`, k: 'bad' });
     }
   }
   return out;
@@ -1344,7 +1344,7 @@ export function takeJob(d, i) {
   d.prospects = makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   const up = o.tier === 'college' && oldTier === 'hs' ? ', a step up to college' : '';
-  note(d, `${d.coach} ${fired ? 'was let go by' : 'left'} ${oldName} and takes over at ${t.name}${up}.`, 'good');
+  note(d, `${d.coach} ${fired ? '' : `left ${oldName} and `}takes over at ${t.name}${up}.`, 'good'); // (let go: the notebook has it already)
   saveDynasty(d);
   return true;
 }

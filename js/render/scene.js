@@ -13,7 +13,7 @@ import { ONE_GL, OneGL } from './oneGL.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
@@ -135,13 +135,10 @@ const ctx2d = (c, o) => /** @type {Ctx} */ (c.getContext('2d', o));
 // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
 // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face); a
 // small view of a split screen is a little closer, so less to draw and bigger runners
-/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H @param {number} a CSS pixels an art pixel */
-export function basePpm(track, pixel, W, H, a) {
-  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi, n] = track ? [13, 12, 52, 16.4] : [17, 10, 42, 13.6];
-  const p = clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
-  // a runner is as many art pixels tall on every screen: on a big one, where the size stopped growing and the art's
-  // pixels didn't, somebody 23 of them tall on a laptop was 12 on a 2560 px screen and 8 on a 4K one
-  return pixel && W >= H ? Math.max(p, Math.min(n * a, H / (d * 0.88))) : p;
+/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H */
+function basePpm(track, pixel, W, H) {
+  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi] = track ? [13, 12, 52] : [17, 10, 42];
+  return clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
 }
 /** a tag's background and text: r.tag is each player's own color when several people race
  * (multiplayer) @param {SceneRunner} r @param {TagKind} kind */
@@ -348,7 +345,7 @@ export class Scene {
     this.out = ctx2d(this.cv);
     if (this.pixel) this.artCanvas(dpr);
     else { this.ctx = this.out; this.art = null; this.pp = null; }
-    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H, this.artPx / dpr) * (this.opts.near ?? 1);
+    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H) * (this.opts.near ?? 1);
     if (this.hasRace) this.buildLayers();
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
@@ -503,7 +500,7 @@ export class Scene {
     const sh = this.opts.shared;
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
-    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray));
+    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
     if (!sh) return newQ();
     if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
     return sh.quant.q;

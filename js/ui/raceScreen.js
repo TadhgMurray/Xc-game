@@ -70,7 +70,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ attach?: (api: HookApi) => void, consoleHtml?: () => string, keysHtml?: () => string,
  *   onKey?: (e: KeyboardEvent) => boolean, pointer?: (e: PointerEvent) => boolean, onView?: (v: ViewKind) => void, askSpeed?: (v: number) => void,
  *   setGfx?: () => void, hud?: (dt: number, words: boolean) => void, frame?: (dt: number) => void, advance?: (dt: number) => void,
- *   between?: () => void, drawn?: () => void, oneView?: boolean, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
+ *   between?: () => void, drawn?: () => void, warmUp?: () => boolean, draw?: (dt: number) => void, scenes?: () => Scene[] | undefined, localDone?: () => boolean, doneHtml?: () => string | null,
  *   evText?: (ev: import('../sim/types.js').LogEvent) => string | null | undefined, menu?: () => void, onGo?: () => boolean,
  *   canFinish?: () => boolean, hold?: () => void, ended?: () => void, spectate?: () => void, cleanup?: () => void, resize?: () => void }} Hooks
  * @typedef {{ race: Race, mode?: Mode, myTeam?: string | null, multi?: Hooks | null, speed?: number,
@@ -179,9 +179,8 @@ export class RaceView {
     this.root.classList.remove('drawn');
     app.show('race');
     // (the view made while the page before was up, if it is this race's: aheadView.js)
-    const alone = mode === 'player' && (!this.mp || !!this.mp.oneView);
-    if (!alone && this.mp) dropRested();
-    const made = !alone && this.mp ? null : takeView(race, alone), cv = $canvas('.race-cv', this.root);
+    if (this.mp) dropRested();
+    const alone = mode === 'player' && !this.mp, made = this.mp ? null : takeView(race, alone), cv = $canvas('.race-cv', this.root);
     const far = made instanceof FarView ? made : null, ahead = made instanceof FarView ? null : made; // (on the worker that draws it, or here)
     if (ahead) cv.replaceWith(ahead.cv);
     this.scene = /** @type {RaceScene} */ (ahead ?? new Scene(cv));
@@ -207,12 +206,7 @@ export class RaceView {
     this.oneScene = [this.scene];
     /** the behind view drawn on a worker */ this.hand = ahead ? null : viewHand(this.scene, alone, far);
     if (ahead) dropAhead();
-    /** the picture of one that failed @type {HTMLCanvasElement | null} */ this.stood = null;
-    if (this.hand) this.hand.late = () => {
-      const { mp } = this;
-      if (!mp) { this.catchUp(); return; }
-      mp.between?.(); return () => { mp.drawn?.(); }; // (online: where they are between two ticks, for the picture only)
-    };
+    if (this.hand) this.hand.late = () => { this.catchUp(); };
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
     /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
@@ -1113,12 +1107,11 @@ export class RaceView {
     const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
     if (timed) this.speedLog.timer.begin(scene);
     try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else if (!this.hand?.draw(state.paused ? 0 : dt)) scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
-    if (this.stood) { this.stood.remove(); this.stood = null; }
     if (!state.drawn) { state.drawn = true; this.root.classList.add('drawn'); } // (the loading colors under it, put away)
     if (state.pendingCountdown) this.countdown();
   }
-  /** the worker let go of mid-race: the page's own view made, the last picture left standing meanwhile (and the race, but for one online) */
-  dropHand() { this.stood = this.hand?.cv ?? null; this.hand = null; this.state.warm = false; this.pump.done = false; }
+  /** the worker let go of mid-race: the page's own behind view made, the race held meanwhile */
+  dropHand() { this.hand?.dispose(); this.hand = null; this.state.warm = false; this.pump.done = false; }
   playerDone() {
     const { state, race, P, mp } = this;
     state.playerDoneShown = true;

@@ -112,8 +112,8 @@ export function raceDay(app, T, need, panels) {
   render();
   if (need.ev == null) aheadSoon(() => {
     const i = tc.newInputs(st.def, st.rows, need.g, need.div, { sheets: st.sheets }), cfg = i && tc.teamSetup(st.def, i)?.cfg;
-    return cfg ? { ...coming(cfg), solo: true } : null;
-  }, () => isView('race', T));
+    return cfg ? coming(cfg) : null;
+  });
   // someone else may run it meanwhile: their sheet arrives with the next read
   stopPoll();
   net.poll = window.setInterval(async () => {

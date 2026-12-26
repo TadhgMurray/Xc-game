@@ -137,9 +137,8 @@ export class FarView {
     else this.hand?.hear(m);
   }
   /** @param {unknown} why */
-  fail(why) { console.warn('view worker let go', why); const h = this.hand; this.dispose(!!h); h?.leave(true); }
-  /** @param {boolean} [stay] its last picture stays up, till whoever has it (cv) takes it down */
-  dispose(stay = false) { if (this.gone) return; this.gone = true; this.w.terminate(); if (!stay) this.cv.remove(); }
+  fail(why) { console.warn('view worker let go', why); const h = this.hand; this.dispose(); h?.dispose(); }
+  dispose() { if (this.gone) return; this.gone = true; this.w.terminate(); this.cv.remove(); }
   /** let go of, its worker left for the next to be begun there, if that comes soon */
   giveBack() {
     if (this.gone || begun) { this.dispose(); return; }
@@ -158,7 +157,7 @@ export class ViewHand {
     /** how long since the picture last sent, s */ this.owed = 0;
     /** something has moved since */ this.fresh = false;
     this.busy = false;
-    /** the race brought up to the moment, as a picture is about to be sent, and what is to be done once it is (raceScreen.js) @type {(() => (() => void) | void) | null} */ this.late = null;
+    /** the race brought up to the moment, as a picture is about to be sent (raceScreen.js) @type {(() => void) | null} */ this.late = null;
     /** its canvas is on the screen, over the page's own */ this.shown = false;
     /** @type {(() => void) | null} */ this.idle = null;
     /** @type {Float64Array<ArrayBuffer> | null} */ this.A = new Float64Array(roomFor(scene.race));
@@ -186,7 +185,7 @@ export class ViewHand {
     if (this.gone) return;
     this.A = m.A ?? null; this.busy = false; this.n++;
     if (this.on && !this.shown) this.show(true); // (not before: it'd be where the race was when last seen from behind)
-    if (this.fresh && this.on) { const after = this.late?.(); try { this.send(); } finally { after?.(); } } else this.idle?.();
+    if (this.fresh && this.on) { this.late?.(); this.send(); } else this.idle?.();
   }
   /** the picture moved on by dt: drawn as soon as the one before is. False where the page is to draw it @param {number} dt */
   draw(dt) {
@@ -221,12 +220,10 @@ export class ViewHand {
   }
   /** (for the tests and tools) once all that was sent is drawn @returns {Promise<void>} */
   settled() { return this.busy ? new Promise((r) => { this.idle = () => { this.idle = null; r(); }; }) : Promise.resolve(); }
-  /** the race is over: its view, if it is one to keep @param {boolean} [stay] it failed: its last picture stays up
-   * @returns {FarView | null} */
-  leave(stay = false) {
+  /** the race is over: its view, if it is one to keep @returns {FarView | null} */
+  leave() {
     if (this.gone) return null;
-    this.gone = true; this.far.hand = null; this.idle?.();
-    if (!stay) { this.cv.remove(); this.show(false); }
+    this.gone = true; this.far.hand = null; this.cv.remove(); this.show(false); this.idle?.();
     this.scene.opts.away = false;
     if (this.far.canRest()) return this.far;
     this.far.dispose();

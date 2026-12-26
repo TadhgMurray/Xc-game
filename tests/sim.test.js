@@ -304,6 +304,7 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
 await import('./slowRunner.test.js');
+await import('./lifeWords.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');
@@ -327,7 +328,7 @@ await import('./tuftsGL.test.js');
 // the behind view drawn on a worker, a trial (viewWorker.js)
 await import('./viewPack.test.js');
 await import('./viewRead.test.js');
-await import('./sheetSoon.test.js');
 await import('./viewSame.test.js');
+await import('./sheetSoon.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');
