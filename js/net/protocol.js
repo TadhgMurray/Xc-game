@@ -87,9 +87,9 @@ export function cleanCode(s) {
 const rnd36 = (rand) => Math.floor(rand() * 2 ** 31).toString(36);
 export const makePid = (rand = Math.random) => 'p' + rnd36(rand) + rnd36(rand);
 /** @param {unknown} s */
-export function cleanName(s, fallback = 'Runner') {
+export function cleanName(s, fallback = 'Runner') { // (O'Brien keeps an apostrophe, as one that older versions let through and no markup reads)
   // eslint-disable-next-line no-control-regex -- strips control chars
-  return String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || fallback;
+  return String(s ?? '').replace(/'/g, '\u2019').replace(/[\u0000-\u001f\u007f-\u009f<>&"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24) || fallback;
 }
 /** @param {unknown} s */
 export function cleanChat(s) {

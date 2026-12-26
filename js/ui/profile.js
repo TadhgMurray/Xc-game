@@ -125,7 +125,7 @@ export function profilePage(app, o = {}) {
       if (b.dataset.use) { P.setActive(b.dataset.use); return rer(); }
       if (b.dataset.o === 'switch') return switchModal(app, () => rer());
       if (b.dataset.o === 'del') return ask(app, `<h3>Remove ${esc(p.name)}?</h3><p>Their stats go. Their saves stay and move to the next player.</p>`, ['Remove', 'Keep'], () => { P.removeProfile(p.id); rer(); });
-      return onAccount(app, b, p);
+      return onAccount(app, b, p, back);
     },
   });
   accountBox(p);
@@ -154,14 +154,14 @@ function accountText(p, kind, me) {
 }
 const signForm = () => `<div class="pf-sign"><input type="text" id="pf-user" maxlength="20" autocomplete="username" placeholder="Username" aria-label="Username"><input type="password" id="pf-pass" maxlength="200" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="btn-row"><button class="btn small go" data-a="in">Sign in</button><button class="btn small" data-a="up">New account</button></div><p class="muted pf-small" id="pf-err"></p></div>`;
 
-/** @param {App} app @param {HTMLElement} b @param {Profile} p */
-async function onAccount(app, b, p) {
+/** @param {App} app @param {HTMLElement} b @param {Profile} p @param {() => void} back where the page was opened from */
+async function onAccount(app, b, p, back) {
   const a = b.dataset.a; if (!a) return;
   /** @param {string} t */
   const err = (t) => { const x = q('#pf-err'); if (x) x.textContent = t; else app.toast(t); };
   const busy = (/** @type {boolean} */ on) => { /** @type {HTMLButtonElement} */ (b).disabled = on; };
   try {
-    if (a === 'out') { await signOut(); return profilePage(app); }
+    if (a === 'out') { await signOut(); return profilePage(app, { back }); }
     if (a === 'in' || a === 'up') {
       const user = val('#pf-user').trim(), pass = val('#pf-pass');
       if (!user || !pass) return err('Type a username and a password.');
@@ -170,7 +170,7 @@ async function onAccount(app, b, p) {
     } else busy(true);
     const r = await syncProfile(p.id);
     const done = a === 'in' || a === 'up' ? 'Signed in and synced.' : 'Synced.';
-    profilePage(app, { note: r.ok ? done : r.why });
+    profilePage(app, { back, note: r.ok ? done : r.why });
   } catch (e) {
     busy(false);
     const x = /** @type {{ status?: number, message?: string }} */ (e);
