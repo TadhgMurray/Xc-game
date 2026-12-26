@@ -22,6 +22,8 @@ const BLUE = '#4d7fae', YELLOW = '#d9b23a';
 
 /** @type {Record<string, Venue>} */
 export const PAVED = {
+  // the corners of the two fields the trail comes out on
+  ggp: { bare: [[1201, 1247], [3992, 4069]] },
   // the grass along the wood, up to where the trail goes in
   tomsawyer: { bare: [[857, 1084]] },
   // Great Park: the concrete promenade across the park, the round plaza on it, and the walks from there up past the stadium and south
