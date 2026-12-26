@@ -86,21 +86,31 @@ function formTip(pf) {
   // fresh only with the legs fresh too (it was said with fatigue at two thirds of the meter)
   return pf.fit >= 0.45 && pf.f >= 0.008 && pf.fat < 0.55 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
 }
+/** What the race is over, for the form's seconds @param {Career} c @param {import('../game/career.js').Meet} meet @returns {{ over: string, meters: number }} */
+function raceOver(c, meet) {
+  const d = meetDist(c, meet);
+  // a relay: over your leg of it (a relay's name as a distance was NaN)
+  const pick = isRelayKey(d) ? T.meetInProgress(c, meet)?.relay ?? null : null;
+  const meters = isRelayKey(d) ? relayLegMeters(d, pick) : Number(d);
+  if (isRelayKey(d)) return { meters, over: pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}` };
+  return { meters, over: meet.track ? `the ${esc(eventIn(d))}` : xcDist(meters) };
+}
+/** The race-day form in a line, under the week @param {Career} c @param {SchedEntry} e */
+export function formLine(c, e) {
+  const meet = K.meetOf(e), pf = meet ? K.projectForm(c) : null;
+  if (!pf || !meet) return '';
+  const { over, meters } = raceOver(c, meet), sec = K.formSeconds(pf.f, meters, c.sex, c.tier);
+  return `Race-day form <b class="${pf.tone}">${sgn(pf.f)}</b>, ${pf.label.toLowerCase()}, <b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.`;
+}
 /** @param {Career} c @param {SchedEntry} e @param {boolean} raceWeek */
 export function formGuide(c, e, raceWeek) {
   const meet = K.meetOf(e);
   /** @type {{ f: number, fit: number, fat: number, tone: string, label: string } | null} */
   const pf = K.projectForm(c);
   if (!pf) return `<div class="formbox bad"><div class="fb-num"><span class="label">Race-day form</span><b>—</b><span class="tag red">Injured</span></div><div class="fb-txt"><p>Losing ${fitPct(REH.rest.fit)}% fitness a week resting, ${fitPct(REH.cross.fit)}% cross-training.</p></div></div>`;
-  const d = raceWeek && meet ? meetDist(c, meet) : 0;
-  // a relay: over your leg of it (a relay's name as a distance was NaN)
-  const pick = isRelayKey(d) && meet ? T.meetInProgress(c, meet)?.relay ?? null : null;
-  const meters = isRelayKey(d) ? relayLegMeters(d, pick) : Number(d);
-  const sec = raceWeek ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
-  let over = xcDist(meters);
-  if (isRelayKey(d)) over = pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}`;
-  else if (meet?.track) over = `the ${esc(eventIn(d))}`;
-  const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
+  const { over, meters } = raceWeek && meet ? raceOver(c, meet) : { over: '', meters: 0 };
+  const sec = over ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
+  const raceBit = over ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
     <div class="fb-txt">${raceBit ? `<p>${raceBit}</p>` : ''}
@@ -170,6 +180,14 @@ export const selectionLine = (c, sq, meet) => (meet.guest && sq.runs ? '<p class
 /** Whether the coach's order is what decides it. @param {Career} c @param {Squad} sq */
 function picked(c, sq) { return !sq.indiv && !sq.unattached && (sq.runs || sq.why === 'not-selected') && !(c.trial?.s === c.season && c.trial.seven); }
 
+/** Where recruiting stands, for the row it's behind @param {Career} c */
+export function recruitPeek(c) {
+  const r = R.ensureRecruit(c), com = r.committed ? programById(r.committed) : null, un = R.unread(c), offers = Object.keys(r.offers).length;
+  if (com) return `Committed to ${esc(com.name)}`;
+  if (c.year < 2 && !r.inbox.length) return 'Starts sophomore year';
+  const watching = Object.values(r.interest).filter((v) => Number(v) >= 20).length;
+  return [un ? `${un} new letter${un === 1 ? '' : 's'}` : '', offers ? `${offers} offer${offers === 1 ? '' : 's'}` : '', `${watching} watching`].filter(Boolean).join(', ');
+}
 /** @param {Career} c */
 export function recruitPanel(c) {
   const r = R.ensureRecruit(c);
@@ -341,6 +359,13 @@ function modeLine(a, b, hasInj) {
   if (hasInj || b.mode === 'train' || !b.modeSite) return '';
   const alt = b.mode === 'rest' ? ['cross', 'Cross-train instead'] : ['rest', 'Rest instead'];
   return `<p class="selline" style="margin:10px 0 0">${b.mode === 'rest' ? 'Resting' : 'Cross-training'} until your ${esc(siteName(a, b.modeSite))} settles. <button class="btn small ghost" data-niggle="train" style="min-height:30px;padding:2px 10px">Back to full training</button> <button class="btn small ghost" data-niggle="${alt[0]}" style="min-height:30px;padding:2px 10px">${alt[1]}</button></p>`;
+}
+/** What's sore, for the row the body is behind @param {Career} c @returns {{ peek: string, warn: boolean }} */
+export function bodyPeek(c) {
+  const a = c.ath, b = a.body, inj = a.injury > 0 ? b.inj : null;
+  const sites = Object.keys(SITES).filter((s) => b.load[s] >= 1).sort((x, y) => b.load[y] - b.load[x]);
+  if (inj) return { peek: `${esc(INJ[inj.type]?.label ?? 'Injured')}, ${wks(a.injury)} to go`, warn: true };
+  return { peek: sites.map((s) => `${esc(cap(siteName(a, s)))} ${niggleLevel(b.load[s])} of 5`).join(', ') || 'Nothing sore', warn: sites.some((s) => niggleLevel(b.load[s]) >= 3) };
 }
 /** @param {Career} c */
 export function bodyPanel(c) {
