@@ -4,6 +4,10 @@ import * as M from './make.js';
 import { Kit, Near } from '../../js/soundKit.js';
 import { bankOf, breaths as breathsOf, footfalls, herdOf, scale, SEED } from './bank.js';
 import { H1 } from '../../js/render/sideView.js';
+import { lidarOf, lidarPending, lidarTrees, loadLidar } from '../../js/render/lidar.js';
+import { callPack } from '../../js/sim/packCall.js';
+import { courseSpots } from '../../js/sim/coachSpot.js';
+import { CourseCoach } from '../../js/game/myCoach.js';
 
 const clamp = (/** @type {number} */ x, /** @type {number} */ a, /** @type {number} */ b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
@@ -102,8 +106,61 @@ function fans({ race, ac, B }, K, { close = 0 } = {}) {
   };
 }
 
+/** the trees and the running water by the course, left and right of it every 5 m, as loud as they'd be there: every tree where it was
+ * measured, water only where it's long and narrow (a pond makes no sound), and where the course goes through some @param {any} race */
+async function besideOf(race) {
+  const id = race.course.id, { X, Y, TX, TY } = race.plan, tr = race.track, N = Math.ceil(race.D / 5) + 1, trees = new Float32Array(N * 2), water = new Float32Array(N * 2);
+  loadLidar(id); for (let k = 0; k < 400 && !lidarOf(id) && lidarPending(id); k++) await new Promise((r) => setTimeout(r, 50));
+  const L = lidarOf(id), G = new Map(), cell = (x, y) => Math.floor(x / 20) * 100003 + Math.floor(y / 20), put = (x, y, v, w) => { const k = cell(x, y), l = G.get(k); if (l) l.push([x, y, v, w]); else G.set(k, [[x, y, v, w]]); };
+  if (L) for (const t of lidarTrees(L)) if (t.h > 3) put(t.x, t.y, t.h / 12, 0);
+  for (const w of L?.osm?.water ?? []) {
+    const n = w[1]; let a = 0, p = 0; const at = (i) => [w[2 + 2 * (i % n)], w[3 + 2 * (i % n)]];
+    for (let i = 0; i < n; i++) { const [x, y] = at(i), [x2, y2] = at(i + 1); a += x * y2 - x2 * y; p += Math.hypot(x2 - x, y2 - y); } if (Math.abs(a) / p > 10 || p / 2 < 60) continue;
+    for (let i = 0; i < n; i++) { const [x, y] = at(i), [x2, y2] = at(i + 1), d = Math.hypot(x2 - x, y2 - y); for (let q = 0; q < d; q += 4) put(x + (x2 - x) * q / d, y + (y2 - y) * q / d, 0, 1); }
+  }
+  for (let k = 0; k < N; k++) {
+    const p = Math.min(X.length - 1, Math.round(tr.lapPos(Math.min(race.D, k * 5)))), x = X[p], y = Y[p];
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [tx, ty, v, w] of G.get(cell(x + i * 20, y + j * 20)) ?? []) { const dx = tx - x, dy = ty - y, right = dx * TY[p] - dy * TX[p] > 0 ? 1 : 0, d2 = dx * dx + dy * dy; trees[k * 2 + right] += v / (1 + d2 / 80); water[k * 2 + right] += w / (1 + d2 / 60); }
+  }
+  for (const f of race.course.features ?? []) if (f.type === 'water') for (let k = 0; k < N; k++) { const d = Math.abs(tr.lapPos(k * 5) - f.at - f.len / 2); for (const s of [0, 1]) water[k * 2 + s] += 6 / (1 + (d / 7) ** 2); }
+  return { trees, water, any: !!L };
+}
+
 /** @type {Record<string, (u: any) => any>} */
 export const labs = {
+  /** the weather and the ground by the course: rain on your jacket, on the grass and off the trees, wind in the trees that are there, a stream */
+  async nature(u) {
+    const K = desk(u), { race, ac } = u, by = await besideOf(race), bare = race.course.theme.trees === 'bare'; K.mute('rain', 'wind');
+    const lp = (b, to, off) => { const g = K.gain(0, to); K.loop(K.buf(b), g, off); return g.gain; }, sides = [0, 1].map((k) => { const p = ac.createStereoPanner(); p.pan.value = k ? 0.75 : -0.75; p.connect(K.main); return p; });
+    const jacket = lp(M.rainOn(K.rnd, 'jacket', 5), K.main), grass = lp(M.rainOn(K.rnd, 'grass', 5), K.main), drips = lp(M.rainOn(K.rnd, 'trees', 5), K.main), leaf = M.leaves(K.rnd, 9, bare), brook = M.stream(K.rnd, 6);
+    const L = sides.map((s, k) => lp([leaf[k]], s, k * 3)), S = sides.map((s, k) => lp([brook[k]], s, k * 2)), ear = lp(M.air(K.rnd, 7), K.main); let t = 1, gust = 0.6, to = 0.6, hold = 0;
+    return (x) => {
+      if ((t += x.dt) < 0.1) return; const dt = Math.min(t, 0.2); t = 0; const f = x.focus, k = Math.round(clamp(f.s, 0, race.D) / 5), wx = race.weather?.state(), rain = wx ? (wx.snowing && wx.kind === 'snow' ? 0 : wx.rain) : { rain: 0.55, drizzle: 0.3 }[race.course.weather] ?? 0;
+      const wood = clamp((by.trees[k * 2] + by.trees[k * 2 + 1]) / 14, 0, 1), W = clamp((race.wind.speed - 1) / 7, 0, 1);
+      if ((hold -= dt) < 0) { hold = 1.2 + K.rnd() * 3; to = 0.35 + K.rnd() * 0.75; } gust += (to - gust) * dt / 0.9;
+      K.to(jacket, 1.3 * Math.min(1, rain * 1.5) * (1 - 0.6 * wood), 0.4); K.to(grass, 1.0 * rain * (1 - 0.55 * wood), 0.4); K.to(drips, 1.6 * Math.min(1, rain * 1.6) * wood, 0.6);
+      for (const s of [0, 1]) { K.to(L[s], 3.6 * W ** 0.8 * gust ** 1.4 * clamp(by.trees[k * 2 + s] / 7, 0, 1.2) ** 0.7 * (bare ? 0.6 : 1), 0.5); K.to(S[s], 1.5 * clamp(by.water[k * 2 + s] / 6, 0, 1) ** 0.8, 0.5); }
+      K.to(ear, 1.5 * W * gust ** 1.5 * (1 - 0.55 * wood), 0.4);
+    };
+  },
+  /** the coach by the tape and your team answering, when it's on the screen that they have */
+  shouts(u) {
+    const K = desk(u), { race } = u, say = u.opts.lab === 'shouts', S = Array.from({ length: 6 }, () => ({ q: K.kit.strip(K.main), until: 0 })), P = race.player;
+    const coach = [['hey', 'yeh', 'aah'], ['yeh', 'yeh', 'aah'], ['hey', 'aah'], ['yeh', 'hey', 'yeh', 'aah']].map((k) => K.buf([M.call(K.rnd, k, false, 0.27)])), mates = Array.from({ length: 8 }, (_, i) => K.buf([M.call(K.rnd, i % 2 ? ['yeh'] : ['hey', 'yeh'], i % 4 > 1, 0.22)])), you = [K.buf([M.call(K.rnd, ['hey', 'aah'], false, 0.24)])];
+    const cc = new CourseCoach(race, courseSpots(race)[Math.min(+(u.opts.spot ?? 0), courseSpots(race).length - 1)].label); let calls = 0, said = null; const wait = [];
+    const place = (s, l, vol, now, x, q) => { const f = x.focus, ds = s - f.s, dl = l - f.l, d = Math.hypot(ds, dl); K.kit.place(q, vol / (1 + (d / 9) ** 1.4), clamp(dl / Math.hypot(dl, ds * 0.7, 1), -1, 1) * 0.92, ds < -1 ? 5200 / (1 - ds / 25) : 13000 / (1 + d / 35), now); };
+    return (x, t) => {
+      cc.note(x.speed); if (u.opts.call && t >= +u.opts.call && !calls) { const { auto } = P.ctrl; P.ctrl.auto = false; callPack(race, P, 'up'); P.ctrl.auto = auto; } // (the recorder's runner runs itself: a call is a player's)
+      const now = u.ac.currentTime; if (!say) return;
+      const go = (b, at, vol) => { const c = S.find((s) => s.until < now); if (!c) return; c.until = now + b.duration; c.at = at; c.vol = vol; const [s, l] = at(); place(s, l, vol, true, x, c.q); K.kit.play(b, c.q.g, 0.96 + K.rnd() * 0.08); };
+      const C = race.onCourse; if (C?.said && C.said !== said && race.t - C.said.t < 1) { const sp = C.spots[C.at ?? 0], near = sp.passes.reduce((a, b) => (Math.abs(b - x.focus.s) < Math.abs(a - x.focus.s) ? b : a)), i = Math.min(race.plan.X.length - 1, Math.round(sp.p)), right = (sp.x - race.plan.X[i]) * race.plan.TY[i] - (sp.y - race.plan.Y[i]) * race.plan.TX[i] > 0 ? 1 : -1; const at = () => [near, right * (race.track.widthAt(near) / 2 + 2.5)]; go(coach[Math.floor(K.rnd() * 4)], at, 1.7); wait.push({ t: t + 2.1, f: () => go(coach[Math.floor(K.rnd() * 4)], at, 1.5) }); } said = C?.said ?? said;
+      if ((P.calls?.length ?? 0) > calls) { calls = P.calls.length; go(you[0], () => [P.s, P.l], 0.9); race.runners.filter((r) => r.teamId === P.teamId && r !== P && r.lift && r.lift.until > race.t + 60 && Math.abs(r.s - P.s) < 120).sort((a, b) => Math.abs(a.s - P.s) - Math.abs(b.s - P.s)).slice(0, 4).forEach((r, i) => wait.push({ t: t + 0.7 + i * 0.28 + K.rnd() * 0.15, f: () => go(mates[(r.idx + i) % 8], () => [r.s, r.l], 1.5) })); }
+      for (let i = wait.length; i--;) if (t >= wait[i].t) wait.splice(i, 1)[0].f();
+      for (const c of S) if (c.until > now) { const [s, l] = c.at(); place(s, l, c.vol, false, x, c.q); }
+    };
+  },
+  /** (the same race with the same calls and no voices: to hear shouts against) */
+  shoutless(u) { return labs.shouts(u); },
   /** the runners around you, each from where they are */
   pack(u) { const K = desk(u); K.mute('pack'); const a = pack(u, K, {}), b = herds(u, K, 0.4); return (x) => { a(x); b(x); }; },
   /** the people by the course, from where they stand */

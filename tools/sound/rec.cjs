@@ -3,7 +3,7 @@
 //
 //   node tools/sound/rec.cjs --out x.wav [--course mtsac] [--div colM] [--field champ] [--track 1500] [--seed 3]
 //        [--from 60 | --togo 300] [--secs 20] [--lead 2] [--speed 1] [--view chase] [--who player|N] [--kick M]
-//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--vol 0.35] [--on start,pack]
+//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--wx rain] [--wind 7] [--vol 0.35] [--on start,pack]
 //
 // --on: sounds of js/raceSounds.js that are off in the game. --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
 // M to go; --solo, --mute: groups of the mixer (LEVELS in js/audio.js); --lab name: an idea not in the game yet, from
@@ -28,6 +28,7 @@ const inPage = async (o) => {
     race.step(dt);
     if (k) for (const r of race.runners) if (r.v > 0.05) r.phase += dt * (r.done && r.v < 2.6 ? 0.9 : 0.55 + r.v * 0.18) * TAU * Math.min(o.speed, 2.5) / o.speed;
   };
+  if (o.wx) { race.course = { ...race.course, weather: o.wx }; race.weather = null; } if (o.wind) race.wind = { ...race.wind, speed: +o.wind }; // (a day of our choosing: how it sounds, not a forecast)
   let lead = 0;
   if (o.togo != null) while (race.D - who().s > o.togo && race.t < 4000) step(0);
   else if (o.from > 0) while (race.t < o.from) step(0);
