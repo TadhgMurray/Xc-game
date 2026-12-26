@@ -33,5 +33,11 @@ assert.equal(store.get('harrier.quick').name, undefined, 'a name nobody typed is
 store.set('harrier.quick', { ...opens(), name: 'Ana Ruiz', field: 'champ' });
 keepPick({ ...opens(), kind: 'track', track: 'armory' });
 assert.deepEqual([opens().kind, opens().track, opens().course, opens().name, opens().field], ['track', 'armory', 'mtsac', 'Ana Ruiz', 'champ']);
+
+// a course picked before that the game no longer has: the page opens on another
+assert.equal(quickState({ kind: 'xc', course: 'gone', track: 'gone too' }, {}).course, 'vcp');
+assert.equal(quickState({ kind: 'track', course: 'gone', track: 'gone too' }, {}).track, 'hayward');
+assert.equal(quickState({ kind: 'xc', course: 'mtsac' }, {}).course, 'mtsac');
+assert.equal(quickState({}, { course: 'shelby' }).course, 'shelby');
 globalThis.localStorage = had;
 console.log('courseFold: ok');
