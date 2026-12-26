@@ -271,7 +271,7 @@ function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
     if (k === 'careerLast') CODE.career().catch(() => {});
-    else if (k === 'managerLast') CODE.manager().catch(() => {});
+    else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); }).catch(() => {});
     else CODE.quick().then((m) => m.raceCode()).catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;
