@@ -2,17 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STATE_MEETS } from '../js/data/stateMeets.js';
-import { REGION_STATES } from '../js/game/regions.js';
+import { LATE_STATES, REGION_STATES } from '../js/game/regions.js';
 import { COURSES } from '../js/data/courses.js';
 
-const NAMES = new Map(Object.values(REGION_STATES).flat().map((/** @type {any} */ s) => [s[0], s[1]]));
+const NAMES = new Map([...Object.values(REGION_STATES), ...Object.values(LATE_STATES)].flat().map((/** @type {any} */ s) => [s[0], s[1]]));
 const count = (/** @type {any} */ v, /** @type {string} */ at) => assert.ok(v == null || (Number.isInteger(v) && v > 0 && v <= 40), `${at}: ${v}`);
 
 test('state meets: known states, their courses, and a source for each part', () => {
   assert.deepEqual([...NAMES.keys()].filter((st) => !STATE_MEETS[st]), []);
   assert.equal(Object.keys(STATE_MEETS).length, 51);
   for (const [st, s] of Object.entries(STATE_MEETS)) {
-    if (NAMES.has(st)) assert.equal(s.name, NAMES.get(st)); else assert.equal(st, 'NY'); // (New York is left out of the game's regions)
+    assert.equal(s.name, NAMES.get(st));
     if (s.course) assert.ok(COURSES.some((c) => c.id === s.course), `${st}: no course ${s.course}`);
     for (const p of [s.xc, s.tf]) {
       if (!p) continue;

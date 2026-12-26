@@ -14,6 +14,7 @@ import { confMembers, regionPrefer, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
+import { meetTeams, missedState } from './homeState.js';
 import {
   hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
 } from './career.js';
@@ -190,7 +191,7 @@ function fieldShape(c, meet, include) {
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  return { nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
+  return { pool: meetTeams(meet, c.team.id), nTeams: Math.max(1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
 // Rivals turn up where they would really race, with their teams (see rivals.js); in a shared
@@ -219,12 +220,13 @@ const QUAL_LINE = {
   indiv: (m) => `You qualified for the ${m} on your own.`,
 };
 // How a qualifying meet went (`how`, null: not through): in the save, and a line about the next round.
-/** @param {Career} c @param {Meet} meet @param {QualHow|null} how @param {string[]} lines */
-export function noteQual(c, meet, how, lines) {
+/** @param {Career} c @param {Meet} meet @param {QualHow|null} how @param {string[]} lines @param {string} [miss] why it wasn't enough, in a real state */
+export function noteQual(c, meet, how, lines, miss = '') {
   c.qual[meet.key] = !!how;
   c.qual[meet.key + 'How'] = how;
   const nextM = c.sched.find((x) => x.type === 'meet' && x.meet.needs === meet.key);
   if (nextM?.type !== 'meet') return;
+  if (!how && miss) { c.qual[`${meet.key}Miss`] = miss; lines.push(miss); return; }
   lines.push(how ? QUAL_LINE[how](nextM.meet.name) : `Not enough to qualify for the ${nextM.meet.name}.`);
 }
 /** @typedef {{lines:string[], pr?:boolean, form?:{f:number, label:string, sec:number}}} MeetOutcome */
@@ -263,7 +265,7 @@ export function recordMeet(c, race, meet) {
     updatePoll(c, teams);
     noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
   }
-  if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines);
+  if (meet.qualify) noteQual(c, meet, qualifyHow(c, meet.qualify, { P, res, teams, tRes }), out.lines, meet.st && meet.key !== 'state' ? missLine(meet, meet.qualify, { P, res, teams, tRes }) : '');
   c.history.push(entry);
   if (P) firsts(c, entry, tRes, out.lines);
   hooks.recorded?.(c, race, meet, entry);
@@ -382,11 +384,20 @@ function qualifyHow(c, q, { P, res, teams, tRes }) {
   if (tRes && tRes.place <= nTeams) return 'team';
   if (atLarge && tRes && pollRank(c) <= atLarge) return 'atlarge';
   if (!P) return null;
+  if (q.any && P.place <= indiv) return 'indiv'; // (the first runners in, whatever their team did)
   // the individual places go to the best runners not on a team that's through (as at every level)
   const poll = atLarge ? collegePoll(c) : [];
   const rank = (/** @type {string} */ id) => poll.find((r) => r.id === id)?.rank ?? 99;
   const inTeams = new Set(teams.filter((t) => t.place <= nTeams || (atLarge && rank(t.teamId) <= atLarge)).map((t) => t.teamId));
   return res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length < indiv ? 'indiv' : null;
+}
+
+/** State missed at a real state's round, in words. @param {Meet} meet @param {NonNullable<Meet['qualify']>} q
+ * @param {{P:RaceRunner|undefined, res:{place:number, r:RaceRunner}[], teams:TeamScore[], tRes:TeamScore|undefined}} r */
+function missLine(meet, q, { P, res, teams, tRes }) {
+  const inTeams = new Set(teams.filter((t) => t.place <= (q.teams ?? 0)).map((t) => t.teamId)), n = q.indiv ?? 0;
+  const last = n ? res.filter((x) => q.any || !inTeams.has(x.r.teamId)).slice(0, n).at(-1) : null;
+  return missedState(meet.name, q, { me: P ? { place: P.place, time: Number(P.time) } : null, team: tRes?.place ?? null, last: last ? { place: last.place, time: Number(last.r.time) } : null });
 }
 
 // teams that beat the teams ranked above them climb the poll

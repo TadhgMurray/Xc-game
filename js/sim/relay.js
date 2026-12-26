@@ -301,8 +301,9 @@ const st = (r) => /** @type {RelayState} */ (r.relay);
 export { st as relaySlot };
 
 // ---------------------------------------------------------------------------------------
-/** relays: the runners waiting in the exchange zone @param {Race} race */
-export const figuresOf = (race) => (race instanceof RelayRace ? race.figures : []);
+/** @type {Figure[]} */ const NOBODY = [];
+/** relays: the runners waiting in the exchange zone (a race as a worker has it, to draw, too: render/viewPack.js) @param {Race} race */
+export const figuresOf = (race) => /** @type {{ figures?: Figure[] }} */ (race).figures ?? NOBODY;
 export class RelayRace extends Race {
   /** @param {import('./race.js').RaceConfig} cfg */
   constructor(cfg) {
