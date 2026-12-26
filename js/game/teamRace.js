@@ -2,7 +2,7 @@
 // inputs, the sheet it makes, a member's career recording its meets from the sheets, and the
 // team page.
 
-import { RNG, hashStr, ordinal, fmtTime } from '../util.js';
+import { RNG, hashStr, ordinal, fmtTime, stop } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { courseFor, meetDistance } from '../data/courses.js';
@@ -458,7 +458,7 @@ export function startCareer(def, o, { uid, g = 0, now = Date.now() }) {
     mp.rec = mp.set = k;
   }
   c.log = c.log.filter((l) => l.s === c.season).slice(0, 8);
-  if (g > 0) K.note(c, `Joined ${def.name} at ${c.team.name}.`, 'good');
+  if (g > 0) K.note(c, `Joined ${def.name} at ${stop(c.team.name)}`, 'good');
   c.joinedAt = now;
   return c;
 }
@@ -495,7 +495,7 @@ export function seasonBreak(c, def) {
     K.goToCollege(c, { progId: pid, schol: offer?.schol ?? 'none', walkOn: !offer });
     lines.push(`The team goes to ${collegeProg(def).name} together.`);
   } else if (st === 'offseason' || st === 'portal') K.stayInSchool(c);
-  else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${def.name}.`); }
+  else if (st === 'pro-decision') { K.turnPro(c, { team: clubOf(def) }); lines.push(`The team turns pro together, as ${stop(def.name)}`); }
   else if (st === 'retire') { keepRunner(c); c.over = true; lines.push('Time to retire. Your page is under Past runners on the menu.'); }
   if (!c.over) {
     if (c.tier === 'pro') c.team = clubOf(def);

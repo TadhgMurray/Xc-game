@@ -431,6 +431,8 @@ try {
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
+    let seat = false; try { seat = !!sessionStorage.getItem('harrier.seat'); } catch { /* no storage */ }
+    if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

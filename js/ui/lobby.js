@@ -28,6 +28,7 @@ import { publicId } from './profile.js';
 import { browseRaces, quickJoin } from './browse.js';
 import { findBox, findCourses, foundLine } from './courseFind.js';
 import { askHere, numberIn, sayHere } from '../net/here.js';
+import { holdSeat, takeSeat } from '../net/seat.js';
 import { noTag } from './playerNo.js';
 import { onPage, q, val, kitDot, kitButtons, segButtons, or, bandPage } from './pageKit.js';
 import { teamsBlock, editTeams, teamPicker, teamsFact, groupByTeam, moveBox, teamDot, teamsOf } from './lobbyTeams.js';
@@ -51,7 +52,7 @@ const LVLS = () => /** @type {{ k: string, label: string }[]} */ (LEVELS);
 const course = (/** @type {string} */ id) => /** @type {NonNullable<ReturnType<typeof courseById>>} */ (courseById(id));
 const OFFLINE = "Online races aren't set up on this copy of the game.", NO_CONNECT = "Couldn't connect. Try again in a moment.";
 
-/** @typedef {{ offs: (() => void)[], begun?: string, watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number }} SessUI */
+/** @typedef {{ offs: (() => void)[], begun?: string, watched?: boolean, pubr?: Publisher | null, opening?: boolean, told?: boolean, nameT?: ReturnType<typeof setTimeout>, lnameT?: ReturnType<typeof setTimeout>, armT?: ReturnType<typeof setTimeout>, quick?: string[] | null, lastRid?: number, seat?: () => void }} SessUI */
 /** @type {WeakMap<AnySession, SessUI>} */
 const UI = new WeakMap();
 /** @param {AnySession} S @returns {SessUI} */
@@ -112,7 +113,7 @@ function onEntry(app, me, b) {
   }
 }
 
-/** @param {App} app @param {string} [note] @param {{ join?: string }} [opts] */
+/** @param {App} app @param {string} [note] @param {{ join?: string, pid?: string, key?: string }} [opts] pid, key: who they were in it */
 export function multiEntry(app, note = '', opts = {}) {
   newFlow();
   const me = myself();
@@ -139,7 +140,7 @@ export function multiEntry(app, note = '', opts = {}) {
     if (!mine().name) { const n = await profileName(); if (n) me.name = cleanName(n); }
     if (stale(f) || !q('#lb-online')) return;
     box.innerHTML = onlineHtml(me);
-    if (opts.join) joinRace(app, me, opts.join);
+    if (opts.join) joinRace(app, me, opts.join, { pid: opts.pid, key: opts.key });
   });
 }
 /** @param {App} app */
@@ -153,6 +154,13 @@ export function joinFromLink(app) {
   if (!code) return false;
   multiEntry(app, '', { join: code });
   return true;
+}
+/** a page loaded again in the middle of an online race goes back to it @param {App} app */
+export function backToRace(app) {
+  const s = takeSeat();
+  if (s?.kind === 'team') void import('./teamLive.js').then((m) => m.backToTeamRace(app, s));
+  else if (s?.kind === 'league') void import('./leagueLive.js').then((m) => m.backToLeagueRace(app, s));
+  else if (s) multiEntry(app, '', { join: s.code, pid: s.pid, key: s.key });
 }
 /** @param {string} code */
 export function inviteLink(code) {
@@ -195,7 +203,7 @@ function watchLeave(S) {
   if (u.watched) return;
   u.watched = true;
   measureFor(S);
-  const bye = () => closeSession(S);
+  const bye = () => { u.seat?.(); closeSession(S); };
   window.addEventListener('pagehide', bye);
   S.on('closed', () => window.removeEventListener('pagehide', bye));
 }
@@ -290,8 +298,8 @@ async function hostRace(app, me, { pub = false } = {}) {
   if (!S.lobby.setup) S.setSetup(defaultSetup());
   goLobby(app, S);
 }
-/** @param {App} app @param {Me} me @param {string} code @param {{ quick?: string[] | null }} [o] */
-async function joinRace(app, me, code, { quick = null } = {}) {
+/** @param {App} app @param {Me} me @param {string} code @param {{ quick?: string[] | null, pid?: string, key?: string }} [o] */
+async function joinRace(app, me, code, { quick = null, pid, key } = {}) {
   saveMe(me);
   const f = newFlow();
   connecting(app, `Joining race ${code}…`, () => multiEntry(app));
@@ -299,10 +307,10 @@ async function joinRace(app, me, code, { quick = null } = {}) {
   if (stale(f)) return;
   if (!tr) return multiEntry(app, OFFLINE);
   let chan;
-  try { chan = await openRoom(tr, code); } catch (e) { console.warn(e); }
+  try { chan = await openRoom(tr, code, undefined, key); } catch (e) { console.warn(e); }
   if (stale(f)) { chan?.leave(); return; }
   if (!chan) return quick ? quickJoin(app, deps(app, me), quick) : multiEntry(app, NO_CONNECT);
-  const S = new GuestSession(chan, { pid: makePid(), code, me, kits: KIT_KEYS, ok: CHECKS, handoff: true });
+  const S = new GuestSession(chan, { pid: pid ?? makePid(), again: !!pid, code, me, kits: KIT_KEYS, ok: CHECKS, handoff: true });
   void sayHere(code, S.pid);
   ui(S).quick = quick;
   goLobby(app, S);
@@ -582,6 +590,11 @@ function hostLobby(app, S, note = '') {
     }, 400);
   };
 }
+/** a page that goes in the middle of the race comes back to it @param {Session} S @param {{ done: boolean }} race */
+const keepSeat = (S, race) => {
+  const u = ui(S), h = holdSeat(() => (race.done ? null : { code: S.code, pid: S.pid, key: S.chan.key }));
+  u.seat = h.put; u.offs.push(() => { u.seat = undefined; h.stop(); });
+};
 /** @param {App} app @param {HostSession} S */
 function startHost(app, S) {
   clearPage(S);
@@ -590,6 +603,7 @@ function startHost(app, S) {
   Object.assign(S.lobby, { ck: sentCheck(race) }); S.broadcast();
   const leave = () => { closeSession(S); multiEntry(app); };
   pageOn(S, 'yield', () => { stopListing(S); });
+  keepSeat(S, race);
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: true, onLeave: leave }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
 }
 
@@ -691,6 +705,7 @@ function startGuest(app, S, L) {
   if (!sameCheck(race, L)) { closeSession(S); return multiEntry(app, "That race came out differently here than on the host's screen. You may be on different versions of the game: reload the page and try again."); }
   const leave = () => { closeSession(S); multiEntry(app); };
   pageOn(S, 'host', (H) => { void syncListing(H); });
+  keepSeat(S, race);
   runRace(app, { race, mode: 'player', multi: netHooks(race, S, { host: false, onLeave: leave, onLobby: () => goLobby(app, S) }), onDone: () => raced(app, S), continueLabel: 'Back to the lobby', onQuit: leave });
 }
 /** @param {App} app @param {GuestSession} S @param {Lobby} L */

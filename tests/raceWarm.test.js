@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { kinds, fingerprint } from './raceKinds.mjs';
-import { raceWarmer, likeRace } from '../js/ui/raceWarm.js';
+import { raceWarmer, likeRace, warmAgain } from '../js/ui/raceWarm.js';
+import { Race } from '../js/sim/race.js';
 
 const all = await kinds('');
 
@@ -23,6 +24,20 @@ test('it is run in short pieces, once for the course and once for the track', ()
   const w = likeRace(race);
   assert.ok(w.runners.length <= 32);
   assert.notEqual(w.runners[0], race.runners[0]);
+});
+
+test('the end of a race is run before the gun too: falls, leans and the line', () => {
+  const race = all.shelby210(5), seen = { fall: 0, lean: 0, in: 0 }, step = Race.prototype.step;
+  Race.prototype.step = function (dt) {
+    step.call(this, dt);
+    for (const r of this.runners) { if (r.fall) seen.fall++; if (r.lean) seen.lean++; if (r.done) seen.in++; }
+  };
+  try {
+    warmAgain();
+    const warm = raceWarmer(race);
+    for (let n = 0; !warm(8); n++) assert.ok(n < 5000, 'it never ends');
+  } finally { Race.prototype.step = step; }
+  assert.ok(seen.fall && seen.lean && seen.in, JSON.stringify(seen));
 });
 
 /** the names of what is kept on each part of a race @param {any} race */
