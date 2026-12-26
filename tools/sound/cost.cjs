@@ -1,12 +1,12 @@
 // What the race's sound costs the page's own thread, in the real race screen with its audio running: two versions, a frame of one
 // and then the same frame of the other (as tools/pairs.cjs, which has no sound: its pages are never tapped).
 //
-//   node tools/sound/cost.cjs [--vs checkout] [--root .] [--lab start] [--course mtsac] [--n 84,210] [--speed 1,8] [--at 0] [--frames 300]
+//   node tools/sound/cost.cjs [--vs checkout] [--root .] [--lab start] [--course mtsac] [--n 84,210] [--speed 1,8] [--at 0] [--frames 300] [--skip 0]
 //
 // A is --vs (or this checkout), B is --root, with an idea of labs.js in it if --lab names one. sound: ms a frame in sound.update, and the
-// mean of its slowest hundredth; frame: the whole frame's page time, the sound's in it. No GPU time.
+// mean of its slowest hundredth; first: its first frame, where a draft at the gun does what it does once (--skip leaves the first frames out of the rest); frame: the whole frame's page time, the sound's in it. No GPU time.
 const { chromium } = require('playwright'), path = require('path'), { serve, patch, find, opt } = require('../pagekit.cjs');
-const here = path.join(__dirname, '../..'), roots = [opt('vs', here), opt('root', here)].map((r) => path.resolve(r)), N = +opt('frames', 300), course = opt('course', 'mtsac'), at = +opt('at', 0);
+const here = path.join(__dirname, '../..'), roots = [opt('vs', here), opt('root', here)].map((r) => path.resolve(r)), N = +opt('frames', 300), course = opt('course', 'mtsac'), at = +opt('at', 0), skip = +opt('skip', 0);
 
 (async () => {
   const sv = await Promise.all(roots.map((r) => serve(r))), b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -37,8 +37,8 @@ const here = path.join(__dirname, '../..'), roots = [opt('vs', here), opt('root'
     }));
     const R = [[], []]; let off = 0;
     for (let i = 0; i < N; i++) { const g = []; for (const k of i & 1 ? [1, 0] : [0, 1]) R[k].push(g[k] = await P[k].evaluate(() => globalThis.__one())); if (g[0][2] !== g[1][2]) off++; }
-    const f = (k, j) => { const v = R[k].map((x) => x[j]); return `${av(v).toFixed(3)} (slowest 1% ${top(v).toFixed(2)})`; };
-    console.log(`${R[0][0][4]} runners ${speed}x, audio ${R[0][N - 1][3]}/${R[1][N - 1][3]}${off ? `, NOT THE SAME RACE in ${off}` : ''}\n   sound: A ${f(0, 0)}  B ${f(1, 0)}\n   frame: A ${f(0, 1)}  B ${f(1, 1)}`);
+    const f = (k, j) => { const v = R[k].slice(skip).map((x) => x[j]); return `${av(v).toFixed(3)} (slowest 1% ${top(v).toFixed(2)})`; };
+    console.log(`${R[0][0][4]} runners ${speed}x, audio ${R[0][N - 1][3]}/${R[1][N - 1][3]}${off ? `, NOT THE SAME RACE in ${off}` : ''}\n   sound: A ${f(0, 0)}  B ${f(1, 0)}  first frame A ${R[0][0][0].toFixed(2)}  B ${R[1][0][0].toFixed(2)}\n   frame: A ${f(0, 1)}  B ${f(1, 1)}`);
     for (const p of P) await p.context().close();
   }
   await b.close(); sv.forEach((v) => v.close());
