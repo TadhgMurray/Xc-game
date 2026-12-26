@@ -23,6 +23,8 @@ import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
 import { setHtml, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
+import { padsFor } from './padMenu.js';
+import { onePad } from './padRace.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
@@ -246,6 +248,7 @@ export class RaceView {
   }
   listen() {
     const { root } = this;
+    padsFor(() => !this.state.ended && (this.mp?.localDone ? !this.mp.localDone() : !!this.ctrl && !!this.P && !this.P.done && !this.P.out));
     window.addEventListener('keydown', this.onKey);
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('keyup', this.onKey);
@@ -314,6 +317,13 @@ export class RaceView {
     const P = this.race.player;
     if (this.ctrl && P && !P.done && this.race.D - P.s < DIP_M && P.dipAt == null) this.ctrl.dip = true;
   }
+  /** a controller, for one player (players 3 and 4 on one screen: multi.js) */
+  pad = onePad({
+    effort: (d) => { this.effortBy(d); }, steer: (dir) => { this.steer(dir); }, follow: () => { this.toggle('follow'); }, auto: () => { this.toggle('auto'); },
+    surge: (on) => { if (!this.ctrl) return; if (on) this.touch(); this.ctrl.surge = on; if (on) this.tryDip(); },
+    jump: (down) => { this.jump(down); }, call: (kind) => { this.callTeam(kind); }, view: () => { this.flipView(); },
+    answer: (yes) => { if (!this.card.settled) return false; this.answer(yes); return true; },
+  });
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
     // a focused slider, box or menu keeps its own keys
@@ -927,6 +937,7 @@ export class RaceView {
       else if (!state.paused && !race.done && state.warm) this.advance((seen = paced(state, dt))); // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
+      if (!mp?.localDone) this.pad(dt);
       this.speedLog.mark(this.speedLog.sim);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;

@@ -28,3 +28,24 @@ test('pad: straight below beats nearer but well to the side', () => {
   const from = box(0, 0), all = [box(400, 60), box(0, 110)];
   assert.equal(nearest(from, all, 'down'), 1);
 });
+
+const { Seat, padState } = await import('../js/ui/padRace.js');
+const pad = (/** @type {number[]} */ down, x = 0) => padState([/** @type {any} */ ({ buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i) })), axes: [x, 0] })]);
+
+test('pad: in the race a button is one press, and one held as a card goes away is none', () => {
+  /** @type {string[]} */ const did = [];
+  const say = (/** @type {string} */ k) => (/** @type {any} */ v) => { did.push(v === undefined ? k : `${k} ${v}`); };
+  const c = { effort: say('effort'), steer: say('steer'), surge: say('surge'), follow: say('follow'), auto: say('auto'), jump: say('jump'), call: say('call') };
+  globalThis.document ??= /** @type {any} */ ({ documentElement: { classList: { add() {} } } });
+  const s = new Seat(), go = (/** @type {number[]} */ down, on = true, x = 0) => { did.length = 0; s.step(c, pad(down, x), 0.02, on); return did.join(', '); };
+  assert.equal(go([0], false), '');
+  assert.equal(go([0]), '');
+  assert.equal(go([]), 'surge false');
+  assert.equal(go([0]), 'surge true');
+  assert.equal(go([0, 2]), 'follow');
+  assert.equal(go([2]), 'surge false');
+  assert.equal(go([], true, 1), 'steer 1');
+  assert.equal(go([], true, 1), '');
+  assert.equal(go([], false, 1), 'steer 0');
+  assert.equal(go([]), '');
+});

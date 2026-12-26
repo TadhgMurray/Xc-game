@@ -52,11 +52,13 @@ export class MomentCard {
   constructor(root) {
     this.root = root;
     /** @type {HTMLElement | null} */ this.el = null;
-    /** @type {Moment | null} */ this.of = null;
+    /** @type {Moment | null} */ this.of = null; this.at = 0;
     /** where the card's inside begins, how wide it is, and the pixels its time bar ends on */ this.x0 = 0; this.wide = 0; this.a = -1; this.b = -1;
     const known = (/** @type {ResizeObserverEntry[]} */ [{ target: e }]) => { this.x0 = e.getBoundingClientRect().left + e.clientLeft; this.wide = e.clientWidth; this.a = -1; };
     this.ro = typeof ResizeObserver === 'function' ? new ResizeObserver(known) : null;
   }
+  /** it has been up long enough to have been seen: on a pad Y and X answer it, and are auto and follow until then */
+  get settled() { return !!this.el && performance.now() - this.at > 600; }
   clear() { if (this.el) this.ro?.disconnect(); this.el?.remove(); this.el = null; this.of = null; }
   /**
    * Show the player's moment, if any. With no assists the kick isn't offered from as far out as
@@ -72,7 +74,7 @@ export class MomentCard {
       el.className = `moment mo-${m.k}`;
       el.innerHTML = cardHtml(m, P, assist);
       $('.hud', this.root).appendChild(el);
-      this.el = el; this.of = m; this.wide = 0;
+      this.el = el; this.of = m; this.wide = 0; this.at = performance.now();
       this.ro?.disconnect(); this.ro?.observe(el);
     }
     const bar = $opt('.mo-t', this.el), d = $opt('.mo-d', this.el), m10 = String(Math.round(toGo / 10) * 10);
