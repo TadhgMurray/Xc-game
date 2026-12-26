@@ -74,7 +74,7 @@ test('small faults from two careers read through: the laps, the visits, whose ma
   assert.equal(U.signPct(-0.012), '−1.2%'); assert.equal(U.signPct(0.013), '+1.3%'); assert.equal(U.signPct(-0.0002), '±0.0%');
   const { secBit } = await import('../js/ui/careerPanels.js');
   assert.deepEqual([4, 0, -2].map(secBit), ['−4 s', 'under 1 s', '+2 s']);
-  // laps: the quickest and the slowest, and a negative split is a quicker half and not only a kick
+  // laps: the quickest and the slowest, and a negative split is a quicker half and not only a quick last lap
   const { buildMpRace } = await import('../js/ui/quickMulti.js');
   const race = buildMpRace({ kind: 'track', place: 'hayward', div: 'hsG', ev: 3200, field: 'inv', weather: 'live', seed: 7 }, [{ name: 'Jo Reyes', sex: 'F' }]);
   race.simulateToEnd(0.6);

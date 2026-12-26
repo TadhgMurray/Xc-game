@@ -106,7 +106,7 @@ function yourLine(race, P) {
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
     // (the quickest and the slowest: the first and the last hid slow laps between them. A negative split is a quicker half,
-    // not a quicker last lap: nearly everyone has a kick)
+    // not only a quicker last lap)
     const f = Math.min(...sp), l = Math.max(...sp), h = sp.length >> 1, half = (/** @type {number[]} */ x) => x.reduce((a, b) => a + b, 0);
     s += (trk ? `. Laps ${f.toFixed(1)} to ${l.toFixed(1)}` : `. Kilometers ${fmtTime(f, 0)} to ${fmtTime(l, 0)}`) + (half(sp.slice(-h)) < half(sp.slice(0, h)) ? ', negative split' : '');
   }
