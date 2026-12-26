@@ -193,7 +193,7 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
-  daily: (a) => { import('./ui/daily.js').then((m) => m.dailyPage(a)).catch(loadFailed); },
+  daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
