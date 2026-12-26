@@ -317,6 +317,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .dist { text-align: left; font: 600 13px/1.15 var(--text); color: var(--dim); padding: 9px 14px 6px 12px; border-left: 2px solid var(--board3); }
 .dist b { font: 400 30px/.9 var(--lcd); color: #fff; display: block; }
 .hud-where { order: 2; flex: 0 1 auto; max-width: 430px; background: rgba(21, 27, 46, .88); border-left: 2px solid var(--board3); padding: 7px 14px 8px; margin-right: auto; }
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 521px) { .hud-top > .timer, .hud-top > .iconbtn { flex: none; } .hud-where { max-width: calc(100vw - 500px); } } /* (a tablet held upright: clear of the board under the buttons) */
 .hud-where .c { font: 600 13px/1.2 var(--text); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hud-where .c b { color: #fff; font-weight: 600; }
 .hud-where .s { font: 800 24px/1.05 var(--text); font-variation-settings: "wdth" 80; margin-top: 2px; }

@@ -734,9 +734,9 @@ export class RelayRace extends Race {
     /** @param {number} x */
     const clk = (x) => { x = Math.floor(x * 10) / 10; return x < 60 ? x.toFixed(1) : fmtTime(x, 1); };
     const prev = this.legSplits(f).slice(0, R.k).filter((x) => x != null).map(clk).join(' + ');
-    const team = `team ${fmtTime(Math.floor(this.t * 10) / 10, 1)} · leg ${clk(this.legClock(f))}`;
+    const leg = `leg ${clk(this.legClock(f))}`; // (the team's time is the race clock, beside it)
     const splits = prev ? ` · splits ${prev}` : '';
-    return { sec, next: `${shortName(f.ath)} (${f.team?.short ?? ''}) has the baton · ${team}${splits}` };
+    return { sec, next: `${shortName(f.ath)} (${f.team?.short ?? ''}) has the baton · ${leg}${splits}` };
   }
   /** The player's console line. @param {Runner|null|undefined} P */
   relayStatus(P) {
