@@ -33,6 +33,8 @@ test('course data: sections, heights, map, landmarks, theme and source are compl
     // heights cover the lap in order, and a lap ends where it starts
     assert.equal(c.elev[0][0], 0); assert.equal(c.elev[c.elev.length - 1][0], c.lap, `${c.id} elev covers the lap`);
     for (let i = 1; i < c.elev.length; i++) assert.ok(c.elev[i][0] > c.elev[i - 1][0], `${c.id} elev in order`);
+    // no course is dead level: all at one height is a profile that was never filled in
+    if (!c.track) assert.ok(new Set(c.elev.map((p) => p[1])).size > 3, `${c.id} heights filled in`);
     // a lap ends where it starts, unless the course finishes on a track away from its start (Mt. SAC)
     // (or on a course whose finish is away from its start: its map's ends apart, Crystal Springs)
     const m0 = c.map[0], m1 = c.map[c.map.length - 1];
