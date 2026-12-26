@@ -566,6 +566,14 @@ test('body: what coming back early is said to mean is what happens', () => {
   }
 });
 
+test('coach: the order goes by how fast they race, not the overall rating', () => {
+  const c = make(), a = c.mates[0], b = c.mates[1], even = Object.fromEntries(Object.keys(a.a).map((k) => [k, 50]));
+  c.ran = undefined; for (const m of [a, b]) { m.fitness = 0.8; m.fatigue = 0.2; m.injury = 0; }
+  a.a = { ...even, end: 56, kck: 35, iq: 35, con: 35 }; b.a = { ...even, end: 50, kck: 75, iq: 75, con: 75 };
+  const at = (m) => K.depthChart(c).findIndex((x) => x.ath.id === m.id);
+  assert.ok(at(a) < at(b), 'more endurance is ahead of the better rated');
+});
+
 test('body: old saves with injury as a number of weeks migrate', () => {
   const c = make();
   const old = JSON.parse(JSON.stringify(c));
