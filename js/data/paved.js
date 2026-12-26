@@ -101,6 +101,9 @@ export const PAVED = {
   getafe: { more: () => import('./paved/getafe.js') },
   almodovar: { more: () => import('./paved/almodovar.js') },
   fanshawe: { more: () => import('./paved/fanshawe.js') },
+  amend: { more: () => import('./paved/amend.js') },
+  choctaw: { more: () => import('./paved/choctaw.js') },
+  spokane: { more: () => import('./paved/spokane.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

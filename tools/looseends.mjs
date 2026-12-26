@@ -21,6 +21,9 @@ const HARD = new Set(['paved', 'gravel', 'track']);
 
 /** the ends left as they are: so in the real place, as its aerial photo shows, or as good as can be @type {Record<string, [number, number, string][]>} */
 export const KNOWN = {
+  amend: [[416, -179, 'the edge of a parking lot'], [601, -179, 'the edge of a parking lot'], [210, -371, 'the edge of a parking lot'], [32, -531, 'the edge of a parking lot'],
+    [181, -322, "the edge of the pavilion's plaza"], [245, -358, 'the walk meets the wall around the turf field']],
+  spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],
   vcp: [[979, -1225, 'the parkway: what is missing lies on the course itself'], [1042, -1231, 'the parkway: what is missing lies on the course itself'],
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
