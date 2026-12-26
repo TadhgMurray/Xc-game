@@ -527,7 +527,7 @@ export function atlas(app, sel = 'vcp') {
     const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all');
     const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
-    const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
+    const real = hasRoutes(lap), traced = rates.filter((x) => { const r = realRace(lap, x.D); return r && !r.ours; });
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
     const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
     const parts = courseParts(cr);
