@@ -6,9 +6,9 @@ const { RNG } = await import('../js/util.js');
 const { COURSES, TRACKS } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
-const { physiology, kickPhysiology, usableKick, kickOf, kickIn } = await import('../js/sim/athlete.js');
+const { physiology, kickPhysiology, usableKick, kickOf, kickIn, wholeReserve } = await import('../js/sim/athlete.js');
 const MO = await import('../js/sim/moments.js');
-const { showKick } = await import('../js/ui/raceStatus.js');
+const { showKick, kickMark } = await import('../js/ui/raceStatus.js');
 
 function field(seed, { id = 'belmont', me = false, D = 5000, relay } = {}) {
   const course = [...COURSES, ...TRACKS].find((c) => c.id === id), f = makeField(new RNG(seed), { divKey: 'hsB', nTeams: 10 });
@@ -70,4 +70,14 @@ test('kick: the reserve bar shows what is left of it, and nothing once it is in'
   const b = { hidden: true, style: { set: {}, setProperty(k, v) { this.set[k] = v; } } }, tank = { dataset: {}, querySelector: () => b };
   showKick(tank, '6 12'); assert.equal(b.hidden, false); assert.equal(b.style.width, '12%'); assert.equal(b.style.set['--has'], '50%');
   showKick(tank, ''); assert.equal(b.hidden, true);
+});
+
+test('kick: as it comes in, the bar gains just what the green showed', () => {
+  const race = field(4, { me: true }), P = race.player;
+  Object.assign(P.ctrl, { touched: true, dialSet: true, effort: 1.0 });
+  while (race.D - P.s > P.ph.kickM + 2) race.step(0.05);
+  let was = 0, green = 0;
+  while (!P.kickOpen) { was = P.w / wholeReserve(P); green = Number(kickMark(P).split(' ')[0]) / 100; race.step(0.02); }
+  assert.ok(green > 0.05); assert.ok(Math.abs(P.w / wholeReserve(P) - was - green) < 0.015, `${was} and ${green} made ${P.w / wholeReserve(P)}`);
+  assert.equal(kickMark(P), '');
 });

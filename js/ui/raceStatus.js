@@ -79,12 +79,14 @@ export function playerHud(c, P, root, words = true) {
   // console laid out again, sixty times a second, for the same words)
   const st = $('#c-status', root), m = memo.get(st) ?? /** @type {Record<string, string>} */ (memo.set(st, {}).get(st)), put = (/** @type {string} */ k, /** @type {string} */ v, /** @type {(v: string) => void} */ f) => {
     if (m[k] !== v) { m[k] = v; f(v); } };
-  const all = wholeReserve(P), g = P.w / (P.kickOpen ? all : P.ph.dprime), bars = barsOf(st.parentElement ?? root), { tank } = bars;
+  // (the number is the white of the bar: as the kick comes in both gain just what the green was)
+  const all = wholeReserve(P), g = P.w / all, bars = barsOf(st.parentElement ?? root), { tank } = bars;
   bars.set(pos(eff), pos(sus), clamp(P.w / all, 0, 1));
-  put('kick', kickMark(P), (v) => { showKick(tank, v); });
+  const mark = kickMark(P), joined = !!m.kick && !mark; // (the number in the same frame as the bar)
+  put('kick', mark, (v) => { showKick(tank, v); });
   c.state.contact = c.state.contact * 0.85 + (P.contact ?? 0) * 0.15;
   const cue = jumpCue(race, P, c.state.speed);
-  if (!words && !cue && !m.cue) return;
+  if (!words && !cue && !m.cue && !joined) return;
   m.cue = cue ? '1' : ''; // (and once more when it has gone)
   put('eff', effPct(eff), (v) => { setText($('#c-eff', root), v); });
   tank.classList.toggle('low', g < 0.35); tank.classList.toggle('empty', g < 0.08);
