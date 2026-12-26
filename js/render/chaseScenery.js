@@ -1033,7 +1033,7 @@ export class ChaseScenery {
       if (!mid || mid.k < 1.2 || (!th.dry && mid.k <= 4)) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (mid.k <= 4 && (onT === 'track' || onT === 'paved')) continue;
-      this.tuftRow(m, onT);
+      this.tuftSort(this.tuftRow(m, onT)); // (as tuftsTo will want it)
       yield;
     }
   }
