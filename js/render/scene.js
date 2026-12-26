@@ -318,7 +318,11 @@ export class Scene {
     this.farDone = this.sideDone = false; this._sq = undefined;
     /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
     this.building = 0; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
-    /** @type {Ctx | undefined} */ this.unseenOn = undefined; /** @type {Generator<void, void> | undefined} */ this._su = undefined; /** @type {SteadyPeople | undefined} */ this.steadyOff = undefined;
+    /** @type {Ctx | undefined} */ this.unseenOn = undefined;
+    /** @type {Generator<void, void> | undefined} */
+    this._su = undefined;
+    /** @type {SteadyPeople | undefined} */
+    this.steadyOff = undefined;
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = treeKindsOf(theme);

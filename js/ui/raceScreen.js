@@ -14,7 +14,7 @@ import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
-import { showResults } from './results.js';
+import { rehearseResults, showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
 import { sound } from '../audio.js';
 import { music } from '../music/index.js';
@@ -77,8 +77,13 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ run: import('../game/ghost.js').Run, on: boolean }} LastRun your last run of this very race, and whether its ghost is shown
  */
 
+/** the last race's scene, still to be let go of: in the frame its results open in, that was ten milliseconds more of it
+ * @type {{ dispose?: () => void } | null} */
+let going = null;
+const dropLast = () => { const s = going; going = null; s?.dispose?.(); };
 /** @param {App} app @param {RaceOpts} opts */
 export function runRace(app, opts) {
+  dropLast();
   leaveMeet();
   const v = new RaceView(app, opts);
   return { scene: v.scene, cleanup: v.cleanup };
@@ -658,6 +663,7 @@ export class RaceView {
     void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
   };
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
+  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; trials = 0; tried = false;
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
@@ -677,7 +683,7 @@ export class RaceView {
   }
   cleanup = () => {
     const { root } = this;
-    this.pump.off();
+    this.pump.off(); this.trial?.(true);
     clearInterval(this._cdTimer); this._cdTimer = undefined; this.state.pendingCountdown = false; this.state.countdown = 0;
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
@@ -687,7 +693,9 @@ export class RaceView {
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
-    this.scene.dispose?.(); // (its WebGL contexts let go of now: a browser allows only so many)
+    dropLast(); // (one before it, if it is still to go)
+    going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
+    setTimeout(dropLast, 80);
     // the pause sheet's handler held this view, and through it the scene, in the hidden page until the next race
     for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;
   };
@@ -964,7 +972,9 @@ export class RaceView {
     if (race.done && !state.ended) {
       state.doneAt ??= now;
       if (now - state.doneAt > 1800) { this.end(); return false; }
-      (this.sheet ??= resultsAhead(race, this.tape))(4);
+      if (!(this.sheet ??= resultsAhead(race, this.tape))(4)) return true;
+      this.trial ??= rehearseResults(race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id });
+      if (!this.tried) { this.tried = ++this.trials > 9; this.trial(this.tried); } // (its parts, one a frame, and put away)
     }
     return true;
   }
