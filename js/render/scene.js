@@ -65,6 +65,8 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
 /** @typedef {{ x: number, y: number, r: number, v: number, p: number }} Flake */
 /** @typedef {'player' | 'team' | 'lead' | 'ghost' | 'rival'} TagKind */
 
+/** the behind view switched to in a race: at most so many frames of the side view first, and so many milliseconds of each making it ready */
+const TURN_FRAMES = 12, TURN_MS = 6;
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -310,6 +312,7 @@ export class Scene {
     // the clouds, far tree line, tree sprites and the side view's layers are made when first
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false; this._sq = undefined;
+    /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
     this.pwQ = null; this.pwDone = false; // the other view, made in the background (prewarm)
     this.side = null;
     this.treeKinds = treeKindsOf(theme);
@@ -648,6 +651,26 @@ export class Scene {
     return false;
   }
 
+  /**
+   * The other view asked for by a press: the behind view, with the race under way, is shown once its pictures are ready, a few
+   * frames on, the side view going on meanwhile. Anything else at once. @param {'side' | 'chase'} v
+   */
+  turnTo(v) {
+    const wait = v === 'chase' && this.view === 'side' && (this.race?.t ?? 0) > 0 && !!this.chase?.ready && !this.opts.shared;
+    this.chase?.notComing?.();
+    this.turning = wait ? TURN_FRAMES : 0;
+    if (!wait) this.view = v;
+  }
+  /** the view on show, or on its way (turnTo) */
+  get viewNext() { return this.turning > 0 ? 'chase' : this.view; }
+  /** a frame nearer the behind view, if it is on its way */
+  turn() {
+    if (this.view === 'chase') { this.turning = 0; return; } // (set some other way)
+    const t0 = performance.now();
+    if (this.chase?.coming(t0, TURN_MS) || --this.turning <= 0) { this.turning = 0; this.view = 'chase'; this.chase?.notComing(); }
+    this.pp?.fresher();
+  }
+
   // ---------------------------------------------------------------- frame
   /** @param {number} dt */
   frame(dt) {
@@ -661,7 +684,7 @@ export class Scene {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.pixel) ctx.imageSmoothingEnabled = false;
     this.pp?.tick();
-    this.prewarm();
+    if (this.turning > 0) this.turn(); else this.prewarm();
     this.easeLanes(dt);
     if (this.view === 'chase') {
       const ch = this.ensureChase();
