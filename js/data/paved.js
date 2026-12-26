@@ -194,6 +194,8 @@ export const PAVED = {
   bathurst: { ground: [
     { surf: 'road', over: true, way: [[1522, -950.5, 7], [1545, -902.2, 7]] },
   ] },
+  // the mown lane between the woods, and the lawns past the houses
+  bigspring: { bare: [[3898, 3977], [4043, 4252], [4638, 4992]] },
   // Hockersville Road, across the start
   hershey: { ground: [
     // (the park entrance's booths, in and out)
