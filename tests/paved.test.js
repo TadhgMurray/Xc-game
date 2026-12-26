@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { courseById } = await import('../js/data/courses.js');
-const { PAVED } = await import('../js/data/paved.js');
+const { PAVED } = await import('../js/data/paved.js'), { ROUTES } = await import('../js/data/routes.js'), { routed } = await import('../js/sim/route.js');
 const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
 const { photoOwn } = await import('../js/render/chaseGL.js');
@@ -47,6 +47,7 @@ const PLACES = [
   ['Albufeira, the worn track past the start', 'albufeira', [[258.9, -224.2], [258.4, -221], [257.2, -215], [255.4, -208], [252.5, -202.5]]],
   ['the speedway, all the way around', 'mis', [[314, -299], [215, -586], [188, -910], [250, -1198], [510, -1308], [757, -1010], [893, -452], [918, -247], [797, -50], [599, -17], [406, -170], [314, -299]]],
   ['Pomona, its high jump apron', 'pomona', [[316, -131], [328, -131]]],
+  ['WakeMed, the greenway where it bends off along the trees', 'wakemed', [[718.4, -637.7], [720.2, -657.6], [719, -675.6], [715, -694.8], [704.1, -712.2]]],
   ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
   ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
   ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
@@ -128,7 +129,7 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
 })));
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
-  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((k) => PAVED[k].ground).sort(), 'every venue in paved.js with ground of its own is held to it');
+  assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].ground || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
   for (const [name, id, pts, joins = [false, false]] of PLACES) {
     const v = await view(id), four = groundOf(v);
     // each of its points is on one piece of ground, and that piece has no row more than 12 m from the one before
@@ -156,6 +157,21 @@ test('what is drawn bare starts on the lap, in order', () => {
   }
 });
 
+test('a race on a real route is drawn bare on the same ground as the lap is', () => {
+  let n = 0;
+  for (const [id, { bare }] of Object.entries(PAVED)) if (bare) {
+    const base = courseById(id);
+    for (const [a, b] of bare) for (const p of [a, (a + b) / 2, b]) assert.ok(bareAt({ sc: { course: base } }, p), `${id}: bare at ${p}`);
+    for (const D of Object.keys(ROUTES[id]?.races ?? {}).map(Number)) {
+      const course = routed(base, D), of = course.route?.of;
+      if (!of) continue;
+      n++;
+      for (let i = 0; i < D; i++) assert.equal(bareAt({ sc: { course } }, i), bare.some(([a, b]) => of[i] >= a && of[i] <= b), `${id} ${D}: at ${i}, the lap's ${of[i]}`);
+    }
+  }
+  assert.ok(n > 10, `${n} races`);
+});
+
 test("Pomona's track is whole, blue and lined", async () => {
   const v = await view('pomona'), o = tracksOf(v)[0], L = ovalAround(o), one = 2 * (o.str + Math.PI * (o.r + 0.3)), G = PAVED.pomona;
   assert.equal(tracksOf(v).length, 1);
@@ -165,7 +181,7 @@ test("Pomona's track is whole, blue and lined", async () => {
   assert.equal(trackColor(v), '#4d7fae');
   for (const c of OPEN) if (c.id !== 'pomona') assert.equal(trackColor({ sc: { course: c } }), c.oval400?.col ?? null, `${c.id} keeps its own color`);
   assert.ok(trackMarks(v, o).length >= 9, 'its lanes are painted');
-  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt(v, p));
+  for (const [a, b] of G.bare ?? []) for (const p of [a, b]) assert.ok(bareAt({ sc: { course: courseById('pomona') } }, p));
 });
 
 test('nothing by the course is lost to that ground: tents, buses, fans and stakes', async () => {
@@ -188,7 +204,8 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     assert.equal(onGrass(v, was, () => false).length, was.length);
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
-      if (id !== 'pomona' && v.stakeOff(s, side)) stakes++;
+      const [ex, ey] = v.side(v.at(s), side * v.hw(s));
+      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);

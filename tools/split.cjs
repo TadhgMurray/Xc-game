@@ -25,7 +25,7 @@ const s = { start84: { n: 84, at: 'start', speed: 1 }, bend84: { n: 84, at: 'ben
     if (+opt('cpu', 1) > 1) await (await pg.context().newCDPSession(pg)).send('Emulation.setCPUThrottlingRate', { rate: +opt('cpu', 1) });
     all.push(await pg.evaluate(async ({ at, speed, N }) => {
       const S = globalThis.__film.screen, nap = () => new Promise((r) => requestAnimationFrame(r));
-      for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
+      S.hud(0); for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
       if (!S.state.warm) throw new Error('never warm');
       globalThis.__K.stub = true; for (let i = 0; i < 40; i++) { S.filmStep(0); await nap(); }
       const race = S.race, tr = race.track, sc = S.scene, fo = () => sc.follow ?? race.player, seek = (ok) => { S.state.speed = 1; let n = 0; while (!ok() && !race.done && n++ < 40000) S.filmStep(0.1, true); };

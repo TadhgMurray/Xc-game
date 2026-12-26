@@ -147,7 +147,7 @@ function slowest(P, title, n) {
         let k = 0; S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
         // (drawn only, the race not stepped: a step of no time still takes from the race's own random numbers, and warming takes
         // a varying number of them, so every run was another race: a bend with the pack bunched or strung out)
-        for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
+        S.hud(0); for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
         if (!S.state.warm) throw new Error('never warm');
         globalThis.__K.stub = true;
         k = 0;
