@@ -57,7 +57,7 @@ export const divName = (name, div) => (div === 'D1' ? name
  *   risk: number, detail: string }>}
  */
 export const PHILOSOPHY = {
-  mileage: { label: 'High mileage', sub: 'Big miles', miles: 12, focus: 'base',
+  mileage: { label: 'High mileage', sub: 'Endurance first', miles: 12, focus: 'base',
     bias: { end: 1.22, con: 1.15, spd: 0.85, kck: 0.85 }, risk: 1.12,
     detail: 'Endurance comes fast and speed slowly, and there are a few more injuries.' },
   speed: { label: 'Speed first', sub: 'Less volume, more kick', miles: -10, focus: 'intervals',
@@ -69,15 +69,15 @@ export const PHILOSOPHY = {
   balanced: { label: 'Balanced', sub: 'A bit of everything', miles: 0, focus: 'threshold',
     bias: { end: 1.06, spd: 1.06, hil: 1.06, kck: 1.06, iq: 1.1, mud: 1.06, con: 1.06 }, risk: 0.96,
     detail: 'Steady gains in everything.' },
-  development: { label: 'Patient developer', sub: 'Slow and safe', miles: -4, focus: 'threshold',
+  development: { label: 'Patient developer', sub: 'Nobody gets rushed', miles: -4, focus: 'threshold',
     bias: { end: 1.08, con: 1.1, iq: 1.08 }, risk: 0.8,
     detail: 'Fewer injuries than anywhere else.' },
 };
 
 /** @type {Record<CultureKey, { label: string, sub: string, morale: number, dev: number }>} */
 export const CULTURE = {
-  tight: { label: 'Tight-knit', sub: 'Close team', morale: 0.012, dev: 1 },
-  competitive: { label: 'Cutthroat', sub: 'Every spot is a fight', morale: -0.006, dev: 1.06 },
+  tight: { label: 'Tight-knit', sub: 'They do everything together', morale: 0.012, dev: 1 },
+  competitive: { label: 'Cutthroat', sub: 'You fight for your spot', morale: -0.006, dev: 1.06 },
   relaxed: { label: 'Easygoing', sub: 'Low pressure', morale: 0.008, dev: 0.97 },
   driven: { label: 'Driven', sub: 'Nationals or bust', morale: 0.004, dev: 1.03 },
 };

@@ -95,8 +95,6 @@ const startCareer = (app, back) => createCareer(app, (nc) => hub(app, nc), back)
 /** Career on the menu: the saved careers to pick from, or (with none) a new one. @param {App} app */
 export function careerEntry(app) {
   slotPicker(app, { slots: K.careerSlots, title: 'Career', noun: 'career', newLabel: 'New career', screen: 'career-slots',
-    lead: 'Carry on with one of your runners, or start someone new. Each career is saved on its own.',
-    newSub: 'A new runner, starting as a high school freshman.',
     open: () => openCareer(app), create: (back) => startCareer(app, back) });
 }
 /** Continue career on the menu: straight into the career played last. @param {App} app */
@@ -246,7 +244,7 @@ function weekCard(c, W, flash, mp) {
   const a = c.ath, { meet, raceWeek, trk, sq, cp, prog, onPlan } = W, ready = freshness(a), hs = healthMeter(c);
   // (a cross country meet's own forecast: the time of year's temperature, not the course's usual)
   const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? null : K.meetForecastFor(c, meet)?.temp) ?? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
-  const collegeCoach = cp && prog ? { why: `Coach ${coachName(prog)}'s plan. ${PHIL[prog.phil].label}: ${PHIL[prog.phil].sub}` } : null;
+  const collegeCoach = cp && prog ? { why: '' } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
   const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, (ready >= 0 ? '+' : '') + (ready * 100).toFixed(1) + '%')}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
   const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
@@ -254,7 +252,7 @@ function weekCard(c, W, flash, mp) {
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
       ${TUT.link('career')}${weekHead(c, W)}
-      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
+      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
       ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}${raceWeek ? form : ''}${W.iRace && temp !== null ? TR.warmupCard(c, temp) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
       ${TR.weekGrid(wk)}

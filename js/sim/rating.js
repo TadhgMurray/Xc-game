@@ -574,4 +574,4 @@ export function dayParts(cond, day) {
   return bits;
 }
 /** "14:52 for 5000 m" @param {{ flat: number, ev: number }} rt */
-export const flatText = (rt) => `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev)}`;
+export const flatText = (rt) => `${fmtTime(rt.flat, rt.ev < 3000 ? 1 : 0)} for ${eventName(rt.ev).replace(/^(2 )?mile$/i, (m) => `the ${m.toLowerCase()}`)}`;

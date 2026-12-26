@@ -1429,7 +1429,14 @@ export class GroundGL {
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
       if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
-      if (R.lanes.length) { const clear = v.clearOf(); this.traffic = this.trafficMesh(new Traffic(R.lanes, (x, y) => !clear(x, y, 0.8))); }
+      if (R.lanes.length) {
+        yield;
+        const clear = v.clearOf(), T = new Traffic(R.lanes);
+        yield;
+        yield* T.underSteps(R.lanes, (x, y) => !clear(x, y, 0.8));
+        this.traffic = this.trafficMesh(T);
+        yield;
+      }
     }
     for (const m of treeMeshes) this.meshes.push(m);
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
@@ -1828,7 +1835,7 @@ export class GroundGL {
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
       const a = v.at(sl), b = V.length / 13, hw = v.hw(Math.max(0, sl - 0.5));
-      if (!onGround(v, a.x, a.y, 1)) continue;
+      if (!onGround(v, a.x, a.y, 0.3)) continue;
       for (const ds of [0, 0.25]) for (let k = 0; k <= 6; k++) { const [x, y] = v.side(v.at(sl + ds), (k / 3 - 1) * hw); V.push(x, y, meshZ(G, x, y) + 0.03, ...rgb('#f4f1e8'), 0, 0, 0, 0, 0, 0, 1); }
       for (let k = 0; k < 6; k++) I.push(b + k, b + k + 1, b + k + 7, b + k + 1, b + k + 8, b + k + 7);
     }
@@ -2056,6 +2063,7 @@ export class GroundGL {
     for (const side of [-1, 1]) {
       let prev = -1;
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
+        if (s % 400 === 398) yield;
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
         if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side)) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
