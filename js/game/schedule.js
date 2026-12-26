@@ -404,10 +404,15 @@ const XC_DAYS = { hs: [240, 340], college: [240, 326], pro: [-11, 81] };
  * @param {{ key: string } | null | undefined} meet
  */
 export function meetMonth(tier, sched, meet) {
-  const days = XC_DAYS[tier], e = meet ? sched.find((x) => x.meet === meet) ?? sched.find((x) => x.meet?.key === meet.key) : null;
-  if (!days || !e) return null;
+  const e = meet ? sched.find((x) => x.meet === meet) ?? sched.find((x) => x.meet?.key === meet.key) : null;
+  return e ? weekMonth(tier, sched, e.week) : null;
+}
+/** The month a week of the season falls in, the same way. @param {string} tier @param {{ week: number, type: string }[]} sched @param {number} week */
+export function weekMonth(tier, sched, week) {
+  const days = XC_DAYS[tier];
+  if (!days) return null;
   const last = Math.max(...sched.flatMap((x) => (x.type === 'meet' && x.week > 0 ? [x.week] : [])), 2);
-  const doy = days[0] + ((days[1] - days[0]) * (Math.max(1, e.week) - 1)) / (last - 1);
+  const doy = days[0] + ((days[1] - days[0]) * (Math.max(1, week) - 1)) / (last - 1);
   return 1 + ((((doy % 365) + 365) % 365) / 30.44);
 }
 
