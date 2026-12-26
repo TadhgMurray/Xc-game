@@ -52,7 +52,7 @@ function holds(d, meet) {
 /** @param {Meet} meet */
 function meetTags(meet) {
   let kind = '';
-  if (meet.champ) kind = ' <span class="tag red">Championship</span>'; else if (meet.big) kind = ' <span class="tag">Invitational</span>';
+  if (meet.champ) kind = ' <span class="tag red">Championship</span>'; else if (meet.big && !meet.invite) kind = ' <span class="tag">Invitational</span>';
   return `${kind}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}${meet.invite ? ' <span class="tag">Invitation only</span>' : ''}`;
 }
 /** @param {Dynasty} d @param {Meet | null} meet @param {boolean} _raceWeek @param {boolean} skipped */
@@ -89,9 +89,9 @@ const runnerRow = (d, meet, en) => (/** @type {Ath} */ a) => {
 export function entriesPanel(d) {
   const meet = entryMeet(d), en = /** @type {Entries} */ (meet ? TM.meetEntries(d, meet) : { races: [], why: {} });
   let rule = 'three a team in an event';
-  if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'every qualifier' : `${n} a team in an event, the best suited first`; }
+  if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'everyone who qualified can run' : `${n} a team in an event, best suited first`; }
   const rows = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a));
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each (one where the meet allows no double), ${rule}.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
+  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each, or one if the meet allows no double. ${rule.replace(/^./, (x) => x.toUpperCase())}.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 export function onEntryClick(d, b) {
@@ -226,7 +226,7 @@ const rankLine = ({ rank, srank }, tier) => {
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function xcEnd(app, d, flash, { offseason, start }) {
   const rev = D.seasonReview(d); TM.closePart(d); D.saveDynasty(d);
-  const tbl = tableHtml(['Wk', 'Meet', 'Course', ['Team', 'class="r"'], ['Score', 'class="r"'], 'First runner'], rev.rows.map((/** @type {Hist} */ h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td class="r">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+  const tbl = tableHtml(['Wk', 'Meet', ['Course', 'class="opt"'], ['Team', 'class="r"'], ['Score', 'class="r"'], 'First runner'], rev.rows.map((/** @type {Hist} */ h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="opt">${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td class="r">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
@@ -314,7 +314,7 @@ function prospectStatus(d, p) {
 export function prospectTable(d, list) {
   const isC = d.tier === 'college', pick = d.turnout === 'pick' || !d.turnout;
   // (what can be done about them is the last column, or under the name on a phone, where that column would be off the edge)
-  const under = !!globalThis.matchMedia?.('(max-width: 760px)').matches;
+  const under = !!globalThis.matchMedia?.('(max-width: 900px)').matches;
   /** @param {Ath} p */
   const act = (p) => {
     if (isC) return prospectStatus(d, p);
@@ -399,6 +399,6 @@ export function recruiting(app, d, grads, signed) {
     const r = /** @type {{ signed: Ath[], lost: Ath[], walk: Ath[] }} */ (D.signingDay(d));
     const cut = r.lost.length ? [{ t: `${fresh(r.lost.length)} didn't make the team.` }] : [];
     const lost = isC ? r.lost.map((p) => ({ t: `${fullName(p)} chose another program.`, k: 'bad' })) : cut;
-    signed({ title: isC ? 'Signing day' : 'Roster set', lines: [...r.signed.map((p) => ({ t: `${fullName(p)} ${isC ? 'signed' : 'made the team'}. 5K ${CO.shapeText(p)}, ${CO.mpw(p)} miles a week.`, k: 'good' })), ...lost, ...(r.walk.length ? [{ t: `${plural(r.walk.length, 'walk-on')} joined.` }] : []), { t: `Season ${d.season}: ${d.goal.text}` }] });
+    signed({ title: isC ? 'Signing day' : 'Roster set', lines: [...r.signed.map((p) => ({ t: `${fullName(p)} ${isC ? 'signed' : 'made the team'}. 5K ${CO.shapeText(p)}, ${plural(CO.mpw(p), 'mile')} a week.`, k: 'good' })), ...lost, ...(r.walk.length ? [{ t: `${plural(r.walk.length, 'walk-on')} joined.` }] : []), { t: `Season ${d.season}: ${d.goal.text}` }] });
   } });
 }
