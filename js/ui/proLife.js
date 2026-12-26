@@ -8,6 +8,7 @@ import { clubPlace } from '../game/clubs.js';
 import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
 import * as RV from '../game/rivals.js';
+import { isLast } from '../game/pastRunners.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
 const STYLE = 'display:grid;gap:22px;max-width:900px';
@@ -53,7 +54,7 @@ const deal = (c) => {
   let next = 'Do it and they offer more next winter. Miss it and the next one is smaller.';
   if (w.lvl === 1) next = 'Do it and they offer more next winter. Miss it and the contract ends.';
   if (w.lvl === P.CONTRACTS.length - 1) next = 'Do it and they sign you again. Miss it and the next one is smaller.';
-  return `<p>${esc(D.wants)}</p><p class="muted">${next}</p>`;
+  return `<p>${esc(D.wants)}</p><p class="muted">${isLast(c) ? 'It\'s your last winter, so there\'s no next contract to race for.' : next}</p>`;
 };
 /** @param {App} app @param {Career} c @param {() => void} onDone */
 function moneyPage(app, c, onDone) {
@@ -106,6 +107,7 @@ export function proPanel(c) {
 /** @param {Career} c @param {P.Winter} w @param {P.WinterEnd} e */
 function offerHtml(c, w, e) {
   const club = esc(c.team.name), to = P.nextClub(c), next = esc(to.name), moves = to.id !== c.team.id, D = P.CONTRACTS[e.lvl], how = `<p>${esc(e.how || 'You didn\'t get to race for it.')}</p>`;
+  if (isLast(c)) return `${how}<p>That was your last winter as a pro, so there's nothing left to sign.</p>`;
   if (!w.lvl) return how + (e.lvl ? `<p><b>${next} offers you ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>` : '<p>No offer this time. You keep the job, and can try again next winter.</p>');
   if (!e.lvl) return `${how}<p><b>${club} won't renew your contract.</b> You can still run for them, with a job to pay for it.</p>`;
   if (e.lvl < w.lvl) return `${how}<p>That isn't what they asked for${moves ? `, and ${club} won't renew` : ''}. <b>${next} offers ${P.usd(D.pay)} for next winter.</b> ${esc(D.wants)}</p>`;

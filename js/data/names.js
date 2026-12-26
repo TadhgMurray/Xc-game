@@ -19,6 +19,17 @@ export const NATIONS = {
   IRL: { name: 'Ireland', colors: ['#169b62', '#ffffff', '#ff883e'] },
 };
 
+// The countries at the Europeans: the ten with the best senior teams there in December 2026, men and women (those above, and
+// these, who race only there).
+export const EUROPE_ONLY = {
+  BEL: { name: 'Belgium', colors: ['#fdda24', '#ef3340', '#111111'] },
+  ITA: { name: 'Italy', colors: ['#0066b3', '#ffffff', '#009246'] },
+  POR: { name: 'Portugal', colors: ['#da291c', '#046a38', '#ffe900'] },
+  SWE: { name: 'Sweden', colors: ['#fecc02', '#006aa7', '#fecc02'] },
+  NED: { name: 'Netherlands', colors: ['#f36c21', '#ffffff', '#21468b'] },
+};
+export const EUROPE = ['GBR', 'ESP', 'FRA', 'NOR', 'IRL', ...Object.keys(EUROPE_ONLY)];
+
 // Fictional high schools by region. [name, short, primary, secondary]
 export const HS_TEAMS = {
   Northeast: [['North Ridge', 'NRDG', '#13294b', '#f2a900'], ['St. Brendan\'s', 'STBR', '#7a1f2b', '#f2f2f2'], ['Hudson Valley', 'HUDV', '#1d6b44', '#ffffff'], ['Fox Chapel Hollow', 'FOXH', '#c4512d', '#1d1d1b'], ['Bayside Prep', 'BAYP', '#1f5fa8', '#ffffff'], ['Lakeland Regional', 'LAKE', '#3b2a6b', '#d9b54a'], ['Mill Creek', 'MILL', '#0f5257', '#f4d35e'], ['Briar Hill', 'BRIA', '#6b2737', '#e7c8a0'], ['Kingsbridge', 'KING', '#2c2c2c', '#e3412b'], ['Harbor Point', 'HARB', '#0c4a6e', '#e2e8f0'], ['Ridgefield West', 'RIDW', '#7c2d12', '#fde68a'], ['Pine Grove', 'PINE', '#14532d', '#d1fae5'],
@@ -126,7 +137,7 @@ export const COLLEGES = [
 // Real NCAA Division II and III and NAIA cross country programs, in the same style: names and school
 // colors only, invented coaches and athletes. A row adds the division and the division's own region
 // (NCAA Division II and III each have their own; the NAIA has none, so it is ''). The seventh field is
-// still the geographic NCAA region, which sets the home course, travel and runners' names.
+// still the geographic NCAA region, which sets travel and runners' names.
 // [name, short, color1, color2, men's prestige, women's prestige, NCAA region, conference, division, division region]
 // Prestige is on the same 1-100 scale as Division I: the best small programs sit around the
 // weaker Division I ones, most a good deal lower.
@@ -268,4 +279,15 @@ export const PRO_CLUBS = [
   ['New York Athletic Club', 'NYAC', '#ffffff', '#c8102e', 2, 'New York City'], ['Peninsula Distance Club', 'PDC', '#4f9a47', '#ffffff', 1, 'Redwood City, California'],
   ['GRC Tracksmith', 'GRC', '#0b4db3', '#ffffff', 1, 'Washington, D.C.'], ['Garden State Track Club', 'GSTC', '#1a1a1a', '#f2ea1c', 1, 'New Jersey'],
   ['Driftless Distance Project', 'DDP', '#1a1a1a', '#e84fa8', 1, 'Southwest Wisconsin'], ['HOKA Aggies Running Club', 'ARC', '#22307a', '#ffffff', 1, 'Northern California'],
+];
+
+// English clubs that race the National at Parliament Hill: each had a full senior team, men and women, at the 2026 one. Names,
+// and about the colors listed in its program. [name, code, shirt, trim, pattern]
+/** @type {[string, string, string, string, import('../sim/types.js').KitStyle][]} */
+export const ENGLISH_CLUBS = [
+  ['Tonbridge AC', 'TON', '#f4f4f2', '#1f4fa3', 'stripe'], ['Leeds City AC', 'LDS', '#1f4fa3', '#f2b01e', 'sash'],
+  ['Salford Harriers', 'SFD', '#c8102e', '#ffffff', 'sash'], ['Herne Hill Harriers', 'HHH', '#c8102e', '#111111', 'stripe'],
+  ['Aldershot, Farnham & District AC', 'AFD', '#ffffff', '#14723c', 'band'], ['Gateshead Harriers', 'GAT', '#ffffff', '#c8102e', 'band'],
+  ['Morpeth Harriers', 'MPH', '#1d4fc4', '#ffffff', 'band'], ['Thames Hare & Hounds', 'THH', '#ffffff', '#111111', 'sash'],
+  ['Sale Harriers Manchester', 'SHM', '#14723c', '#ffffff', 'band'], ['Thames Valley Harriers', 'TVH', '#7fb8e6', '#111111', 'plain'],
 ];
