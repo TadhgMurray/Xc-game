@@ -66,7 +66,7 @@ import { ovalOf, altitudeCS, altitudeReserve } from '../data/oval.js';
  *   laneC: (j: number) => number }} Geo
  */
 
-// finish times to the hundredth, rounded as the results and records round them
+// finish times to the hundredth, as the results and the records give them
 /** @param {number} t */
 const fmtFin = (t) => fmtTime(t, 2);
 
