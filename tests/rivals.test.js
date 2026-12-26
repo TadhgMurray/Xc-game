@@ -161,7 +161,7 @@ test('honors: the rules for each level', () => {
   c.history = [H('college', 'nationals', 41), H('college', 'tncaa', 17, { track: true, event: 5000 })];
   assert.equal(AW.careerHonors(c).length, 0, '41st and 17th miss out');
   c.history = [H('pro', 'trials', 6), H('pro', 'worlds', 2), H('pro', 'tpre', 1, { track: true, event: 5000 }), H('pro', 'tbislett', 8, { track: true, event: 5000 }), H('pro', 'tzurich', 1, { track: true, event: 5000 }), H('pro', 'tusa', 4, { track: true, event: 5000 })];
-  assert.deepEqual(labels(1, 'xc'), ['US team for the World Cross Country Championships', 'World Cross Country medal (silver)']);
+  assert.deepEqual(labels(1, 'xc'), ['US team for the World Cross Country Championships', 'World Cross Country silver medal']);
   assert.deepEqual(labels(1, 'outdoor'), ['Diamond League podium', 'Diamond League podium', 'Diamond League champion', 'Diamond League points: 9 from 2 meetings']);
   // the performance of the season is the best-rated race
   c.history = [H('hs', 'state', 3, { rating: { pts: 700 } }), H('hs', 'conf', 1, { rating: { pts: 640 } })];
