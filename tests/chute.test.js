@@ -29,7 +29,7 @@ test('chute: only beside a rival, and then only now and then', () => {
 
 test('chute: nothing said twice in a season, and never two weeks running', () => {
   const c = make(), said = [];
-  for (let k = 0; k < 40 && said.length < 9; k++) {
+  for (let k = 0; k < 200 && said.length < 9; k++) {
     const x = C.chuteOf(c, race(c, 1), meet(k), k);
     if (!x) continue;
     assert.ok(C.speak(c, x, said.length % 2 ? 'bold' : 'kind')); said.push(c.h2h[x.id].said.t);

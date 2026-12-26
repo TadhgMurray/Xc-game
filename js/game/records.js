@@ -239,6 +239,16 @@ const REAL_ROWS = [
   ['lemans', 'proW', 7385, 1645, 'Clémence Calvin (France)', 'French champion, 2016'],
   ['hyeres', 'proM', 10117, 1760, 'Ali Kaya (Turkey)', 'European champion, 2015'],
   ['hyeres', 'proW', 8087, 1547, 'Sifan Hassan (Netherlands)', 'European champion, 2015'],
+  ['fanshawe', 'proM', 10000, 1771, 'Moh Ahmed (Canada)', 'Winning time, 2025 Canadian championships'],
+  ['fanshawe', 'proW', 10000, 1978, 'Ceili McCabe (Canada)', 'Winning time, 2025 Canadian championships'],
+  ['almodovar', 'hsB', 4628, 931, 'Guillem Cuartero (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
+  ['almodovar', 'hsG', 4628, 1121, 'Paula Fernández (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
+  ['getafe', 'proM', 9860, 1842, 'Rodrigue Kwizera (Burundi)', 'Winning time, 2025 Spanish championships'],
+  ['getafe', 'proW', 9860, 2170, 'Carolina Robles (Spain)', 'Spanish champion, 2025'],
+  ['getafe', 'colM', 5916, 1167, 'Oscar Gaitán (Spain)', 'Under-20 winning time, 2025 Spanish championships'],
+  ['getafe', 'colW', 5916, 1363, 'Nadia Soto (Spain)', 'Under-20 winning time, 2025 Spanish championships'],
+  ['kenyon', 'colM', 8000, 1520.3, 'Nate Julien (John Carroll)', 'Winning time, 2025 North Coast Athletic Conference'],
+  ['kenyon', 'colW', 6000, 1330.9, 'Zoe Ward (Ohio Wesleyan)', 'Winning time, 2025 North Coast Athletic Conference'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
@@ -495,6 +505,8 @@ function contextOf(race, o) {
  *   entry: (r: Runner, place: number) => Mark, fm: (t: number) => string, who: (r: Runner) => string }} Rec
  */
 
+/** The runner this screen's person ran; nobody, for one who only watched an online race (its first player isn't them). @param {Race} race */
+const yours = (race) => (race.online && !race.localId ? null : race.player);
 /**
  * Record a finished race. Returns lines for the results screen. Safe to call more than once.
  * @param {Race} race
@@ -539,7 +551,8 @@ export function recordRace(race, opts = {}) {
   courseRecords(x);
   ratedRecords(x);
   meetRecord(x);
-  if (race.player?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (race.player));
+  const P = yours(race);
+  if (P?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (P));
   saveBook(book);
   return out;
 }
@@ -566,7 +579,7 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
     out.record = true;
   }
-  const P = race.player;
+  const P = yours(race);
   if (P?.time == null) return;
   // ranked among the player's own times in the book (the fastest is the personal best's line)
   const mine = merged.filter((e) => e.me);
@@ -594,7 +607,7 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
 }
 
 /** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
-const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
+const whose = (race, m) => { const P = yours(race); return m.me && P && m.n === fullName(P.ath) ? 'your' : `${m.n}'s`; };
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;

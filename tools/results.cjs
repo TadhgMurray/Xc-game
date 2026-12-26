@@ -19,8 +19,8 @@ const RACES = {
   relay: { quick: { kind: 'track', track: 'hayward', div: 'hsB', field: 'inv', role: 'race', ev: { hs: '4x400' } } },
   career: { save: 'career' }, coach: { save: 'manager' },
 };
-/** what takes a career on to its next meet, most pressing first, and what starts that meet */
-const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [data-act=trial-coach]', '[data-act=train-to]', '[data-act=train]', '[data-act=summer]', '.decide button:not(.on)'], MEET = '[data-act=race], [data-act=watch]';
+/** what takes a career on to its next meet, over the end of a season too, most pressing first, and what starts that meet */
+const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [data-act=trial-coach]', '[data-act=train-to]', '[data-act=train]', '[data-act=summer]', '[data-act=simmeet]', '.decide button:not(.on)', '#s-next', '[data-goal]', '#scr-page .btn.go', '#scr-page [data-stay]'], MEET = '[data-act=race], [data-act=watch]';
 (async () => {
   const S = await serve(path.resolve(opt('root', path.join(__dirname, '..')))), shots = opt('shots', ''), data = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-'));
   const { startRelay } = await import(path.resolve(__dirname, '../server/relay.mjs')), relay = await startRelay({ port: 0, host: '127.0.0.1', data, origins: [S.url.replace(/\/$/, '')] });
