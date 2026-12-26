@@ -7,6 +7,8 @@ import { cutReport, keepCuts, yours } from '../game/cutBook.js';
 import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace } from '../util.js';
 import { eventName, xcDist } from '../data/courses.js';
 import { fullName, shortName } from '../sim/athlete.js';
+import { numberIn } from '../net/here.js';
+import { noTag } from './playerNo.js';
 import { recordRace, shownCareer } from '../game/records.js';
 import { noteRace } from '../game/profiles.js';
 import { photoGroup, drawPhotoFinish } from '../render/photofinish.js';
@@ -320,7 +322,7 @@ function resultRow(S, rivals, { place, r }, more = '') {
   const rating = S.rr ? `<td class="r" title="${rt ? esc(`Worth ${flatText(rt)} on a flat track`) : ''}">${rt ? rt.pts : '—'}</td>` : '';
   const gap = place === 1 || r.out ? '' : '+' + fmtGap((r.time ?? 0) - (S.W.time ?? 0));
   const riv = rivals.has(r.ath.id) ? ' <span class="tag red">Rival</span>' : '';
-  return `<tr class="${rowCls(S, r)}${more}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
+  return `<tr class="${rowCls(S, r)}${more}"><td class="pl">${place}</td><td>${esc(fullName(r.ath))}${noTag(numberIn(r.pid))}${riv}</td><td><span class="swatch" style="background:${r.team?.colors[0] ?? '#888'}"></span>${esc(r.team?.name ?? '')}</td><td class="r">${r.out ? `Cut ${r.out.cut.k}` : fmtTime(r.time)}</td><td class="r muted opt">${gap}</td>${rating}<td class="r muted opt">${r.out ? '' : S.paceOf(r.time ?? 0).split('/')[0]}</td></tr>`;
 }
 /** @param {Sheet} S */
 function fullTable(S) {
