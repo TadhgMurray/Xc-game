@@ -761,6 +761,15 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .console .prof { height: 52px; }
   .cbtn { min-height: 44px; }
   .speed .cbtn { min-width: 42px; min-height: 42px; }
+  /* a slow pace or a long name takes two lines beside the speeds, not a row of its own that would push the console up */
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: nowrap; }
+  .prof-box .lbl > #c-pace { min-width: 0; margin-block: -2px; text-wrap: balance; overflow-wrap: anywhere; }
+  .prof-box .lbl > .speed { flex: none; }
+}
+/* (where even a usual pace has no room beside them, it always has its own row) */
+@media (max-width: 356px) and (min-height: 521px) {
+  .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: wrap; }
+  .prof-box .lbl > #c-pace { flex: 0 0 100%; margin-block: 0; min-height: 15px; }
 }
 /* Phones held sideways: no minimap; the status is one line. */
 @media (max-height: 520px) {
