@@ -64,8 +64,8 @@ export function trackMeetHead(c, meet, en, going) {
     line = `${done.map((ev) => { const d = /** @type {Done} */ (going.done[ev]); return `${evShort(ev)} done: ${d.place ? `${ordinal(d.place)} in ${markT(d.time)}` : 'DNS'}`; }).join('; ')}. ${nextLine(next, going)}`;
   } else set = (evs.length > 1 ? `${evs.map(eventName).join(', then ')}.` : `${eventName(evs[0])}.`) + rel;
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
-  if (meet.champ) tag = ', <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ', <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
+  if (meet.champ) tag = ' <span class="tag red">Championship</span>';
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
 /** @param {Ev | null | undefined} next @param {Going} going */
