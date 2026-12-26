@@ -238,6 +238,8 @@ const REAL_ROWS = [
   ['lemans', 'proW', 7385, 1645, 'Clémence Calvin (France)', 'French champion, 2016'],
   ['hyeres', 'proM', 10117, 1760, 'Ali Kaya (Turkey)', 'European champion, 2015'],
   ['hyeres', 'proW', 8087, 1547, 'Sifan Hassan (Netherlands)', 'European champion, 2015'],
+  ['almodovar', 'hsB', 4628, 931, 'Guillem Cuartero (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
+  ['almodovar', 'hsG', 4628, 1121, 'Paula Fernández (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
   ['getafe', 'proM', 9860, 1842, 'Rodrigue Kwizera (Burundi)', 'Winning time, 2025 Spanish championships'],
   ['getafe', 'proW', 9860, 2170, 'Carolina Robles (Spain)', 'Spanish champion, 2025'],
   ['getafe', 'colM', 5916, 1167, 'Oscar Gaitán (Spain)', 'Under-20 winning time, 2025 Spanish championships'],

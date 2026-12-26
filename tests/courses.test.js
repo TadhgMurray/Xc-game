@@ -1102,6 +1102,14 @@ test('Hippodrome de la Plage: distances, source and times', () => {
   assert.ok(Math.abs(champWinner('hyeres', 'proW', null, 88) / 1547 - 1) < 0.03, 'women 8.087 km (25:47 in 2015)');
 });
 
+test('Circuito El Pinillo: distances, source and times', () => {
+  const c = courseById('almodovar');
+  assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [8739, 8739, 5219, 5219, 4628]);
+  assert.ok(!c.source.approx && c.source.elev === 'IGN MDT05 lidar DTM 5 m (CC BY 4.0 scne.es)' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('almodovar', 'hsB', null, 53) / 931 - 1) < 0.03, 'under-18 boys 4.628 km (15:31 in 2026)');
+  assert.ok(Math.abs(champWinner('almodovar', 'hsG', null, 44) / 1121 - 1) < 0.03, 'under-18 girls 4.628 km (18:41 in 2026)');
+});
+
 test('Cerro de los Ángeles: distances, source and times', () => {
   const c = courseById('getafe');
   assert.deepEqual(['proM', 'proW', 'colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [9860, 9860, 5916, 5916, 4820]);
