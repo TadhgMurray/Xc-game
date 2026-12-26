@@ -4,8 +4,8 @@
 
 import { STATE_WAYS } from '../data/stateWays.js';
 import { COURSES } from '../data/courses.js';
-import { clamp, fmtTime, hashStr } from '../util.js';
-import { REGION_STATES } from './regions.js';
+import { clamp, fmtTime, hashStr, ordinal } from '../util.js';
+import { LATE_STATES, REGION_STATES } from './regions.js';
 import * as HL from './hsLeague.js';
 
 /** @typedef {import('./career.js').Team} Team */
@@ -15,20 +15,20 @@ import * as HL from './hsLeague.js';
 /** A round on the way to State, or State itself's way in. @typedef {{ name: string, champ: string, qualify: Qualify }} Round */
 
 /** Every state, by name: [postal code, name, region]. @type {[string, string, string][]} */
-export const ALL_STATES = Object.entries(REGION_STATES).flatMap(([r, list]) => list.map(([k, n]) => /** @type {[string, string, string]} */ ([k, n, r])))
+export const ALL_STATES = [...Object.entries(REGION_STATES), ...Object.entries(LATE_STATES)].flatMap(([r, list]) => list.map(([k, n]) => /** @type {[string, string, string]} */ ([k, n, r])))
   .sort((a, b) => a[1].localeCompare(b[1]));
 /** @param {string | null | undefined} code */
 export const regionOfState = (code) => ALL_STATES.find(([k]) => k === code)?.[2] ?? null;
 
 // --- its schools ---------------------------------------------------------------------
 /** A state's schools to pick from, by name (not a made-up one that says a word twice: Woodwood). @param {string} code */
-export const schoolsIn = (code) => HL.schools().filter((s) => s.state === code && !/^(\w+)\1\b/i.test(s.name)).sort((a, b) => a.name.localeCompare(b.name));
+export const schoolsIn = (code) => HL.everySchool().filter((s) => s.state === code && !/^(\w+)\1\b/i.test(s.name)).sort((a, b) => a.name.localeCompare(b.name));
 /** @param {HL.School} s @returns {Team} */
 const teamOf = (s) => ({ id: s.id, name: s.name, short: s.short, colors: s.colors, region: s.region });
 /** The teams a state's meet draws on: the school's own conference, or the whole state. @param {string} code @param {string} [school] @returns {Team[]} */
 export function stateTeams(code, school) {
   const conf = school ? HL.schoolById(school)?.conf : null;
-  return HL.schools().filter((s) => s.state === code && (conf == null || s.conf === conf)).map(teamOf);
+  return HL.everySchool().filter((s) => s.state === code && (conf == null || s.conf === conf)).map(teamOf);
 }
 /** The teams for a meet of a state's (none: not one, or an older save's). @param {{ st?: string, key: string }} meet @param {string} school */
 export const meetTeams = (meet, school) => (meet.st ? stateTeams(meet.st, ['conf', 'tconf', 'iconf'].includes(meet.key) ? school : undefined) : null);
@@ -130,7 +130,7 @@ function timesIn(p, sex, base) {
   }
   // a round whose places nobody gives keeps the times every state had before, too
   if (!Object.keys(times).length && p.rounds.at(-1)?.top === null) Object.assign(times, base);
-  return { times, ...(Object.keys(min).length ? { min } : {}), ...(p.list || !p.rounds.length ? { best: 1 } : {}) };
+  return { times, ...(Object.keys(min).length ? { min } : {}), ...(p.list || !p.rounds.length ? { best: 1 } : {}), ...(p.std?.max ? { next: p.std.max } : {}) };
 }
 
 // --- in words ------------------------------------------------------------------------
@@ -152,6 +152,7 @@ function trackWay({ qualify: q }, ev) {
   const time = t ? `${mark(t)}${q.best ? ' this season' : ''}` : '';
   if (!top) return time ? `${time.replace(' this', ' any time this')} gets you to State.` : '';
   const place = `${top === 1 ? 'The winner goes' : `The top ${top} go`} on${min ? ` with ${mark(min)} or faster` : ''}`;
+  if (time && q.next) return `${place}. So does ${ordinal(top + 1)} place with ${time} or faster.`;
   return time ? `${place}. So does anyone who runs ${time}.` : `${place}.`;
 }
 /**
@@ -162,6 +163,29 @@ export function wayLine(meet, ev = null) {
   if (!meet.st || !meet.qualify || meet.qualify.std) return '';
   if (!meet.track) return xcWay(meet);
   return ev ? trackWay(meet, ev) : '';
+}
+/**
+ * State missed in cross country, and what it would have taken: the last place and time that got through on their own, the last team.
+ * @param {string} meet @param {Qualify} q @param {{ me: { place: number, time: number } | null, team: number | null, last: { place: number, time: number } | null }} r
+ */
+export function missedState(meet, q, { me, team, last }) {
+  const you = me ? `you were ${ordinal(me.place)} in ${fmtTime(me.time)}` : "you didn't run", were = team ? ` and the team was ${ordinal(team)}` : '';
+  let top = q.teams ? `a top ${q.teams} team` : '';
+  if (q.teams === 1) top = 'a team win';
+  const need = [last ? `${ordinal(last.place)} place in ${fmtTime(last.time)}` : '', top].filter(Boolean).join(', or ');
+  return `You didn't make State. At the ${meet} ${you}${were}.${need ? ` It took ${need}.` : ''}`;
+}
+/** Why this week's meet isn't yours, when it's State or a round before it ('': no real state's, or another reason).
+ * @param {{ qual: Record<string, unknown>, sched: import('./career.js').SchedEntry[] }} c @param {import('./career.js').Meet} meet */
+export function whyNotState(c, meet) {
+  if (!meet.st) return '';
+  for (let need = meet.needs, k = 0; need && k < 6; k++) {
+    const miss = c.qual[`${need}Miss`];
+    if (miss) return String(miss);
+    const e = c.sched.find((x) => x.type === 'meet' && x.meet.key === need);
+    need = e?.type === 'meet' ? e.meet.needs : undefined;
+  }
+  return '';
 }
 /** The class a career races in, by its state's own name for it: the largest, whose rules these are. @param {string} code @param {boolean} track */
 export const stateClass = (code, track) => STATE_WAYS[code]?.[track ? 'tf' : 'xc']?.cls ?? null;

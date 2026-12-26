@@ -20,7 +20,7 @@ export function teamSpot(c) {
 }
 /** Is this meet's JV race yours? In high school, outside the seven, at a meet that leads nowhere: State is run with varsity.
  * @param {Career} c @param {Meet} meet */
-export const inJv = (c, meet) => c.tier === 'hs' && !c.mp && !meet.track && !meet.guest && JV_MEETS.includes(meet.key) && teamSpot(c) > SEVEN;
+export const inJv = (c, meet) => c.tier === 'hs' && !c.mp && !meet.track && !meet.guest && !meet.qualify && JV_MEETS.includes(meet.key) && teamSpot(c) > SEVEN;
 /** @param {Meet} meet @param {boolean} [jv] */
 export const raceName = (meet, jv) => (jv ? `${meet.name}, JV race` : meet.name);
 /** who runs it for you: those outside the seven @param {Career} c */

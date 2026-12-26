@@ -1,12 +1,12 @@
 // How a runner gets to State in each state, for a career: only the numbers. Made by tools/stateways.mjs from js/data/stateMeets.js,
 // which has the sources and says what each number means. Don't edit it here.
 // top, teams, indiv: how many go on from one meet of a round ([least, most] where it goes by section; null: not known). any: the
-// first runners go on whether or not their team does.
+// first runners go on whether or not their team does. max: the time lets in this many more, the next to finish.
 
 /** @typedef {number | number[] | null} Many */
 /** @typedef {{ name: string, teams: Many, indiv: Many, any?: number }} XcRound */
 /** @typedef {{ name: string, top: Many | Record<string, number> }} TrackRound */
-/** @typedef {{ use: string, hsB?: Record<string, number>, hsG?: Record<string, number> }} Std */
+/** @typedef {{ use: string, max?: number, hsB?: Record<string, number>, hsG?: Record<string, number> }} Std */
 /** @typedef {{ course: string | null, xc: { cls: string | null, rounds: XcRound[] } | null,
  *   tf: { cls: string | null, rounds: TrackRound[], std?: Std, wild?: number, list?: number } | null }} StateWay */
 
@@ -43,7 +43,7 @@ export const STATE_WAYS = /** @type {Record<string, StateWay>} */ ({
   NH: {course:'hopkinton',xc:{cls:'Division I',rounds:[{name:'Division Championship',teams:4,indiv:25,any:1}]},tf:{cls:'Division I',rounds:[{name:'Division Championship',top:1}]}},
   NJ: {course:'holmdel',xc:{cls:'Group 4',rounds:[{name:'State Sectional',teams:5,indiv:15,any:1},{name:'State Group Championships',teams:1,indiv:10,any:1}]},tf:{cls:'Group 4',rounds:[{name:'State Sectional',top:6},{name:'State Group Championships',top:2}],wild:18}},
   NM: {course:null,xc:{cls:'5A',rounds:[{name:'District',teams:3,indiv:3}]},tf:{cls:'5A',rounds:[{name:'District',top:2}],std:{use:'also',hsB:{800:118.5,1600:266,3200:586},hsG:{800:143,1600:325,3200:716}}}},
-  NY: {course:'queensbury',xc:{cls:'Class A',rounds:[{name:'Section championship',teams:1,indiv:5}]},tf:{cls:'Class A',rounds:[{name:'Section qualifier',top:1}],std:{use:'also',hsB:{800:114.73,1600:255.87,3200:549.15},hsG:{800:130.75,1600:294.63,3200:635.69}}}},
+  NY: {course:'queensbury',xc:{cls:'Class A',rounds:[{name:'Section championship',teams:1,indiv:5}]},tf:{cls:'Class A',rounds:[{name:'Section qualifier',top:1}],std:{use:'also',max:1,hsB:{800:114.73,1600:255.87,3200:549.15},hsG:{800:130.75,1600:294.63,3200:635.69}}}},
   NC: {course:'iveyredmon',xc:{cls:'8A',rounds:[{name:'Regional',teams:6,indiv:7}]},tf:{cls:'8A',rounds:[{name:'Regional',top:6}],wild:4}},
   ND: {course:'parkhurst',xc:{cls:'A',rounds:[]},tf:{cls:'A',rounds:[{name:'Region',top:6}],std:{use:'also',hsB:{800:121,1600:275,3200:605},hsG:{800:145,1600:330,3200:725}}}},
   OH: {course:'obetz',xc:{cls:'Division I',rounds:[{name:'Regional',teams:[5,9],indiv:[10,18]}]},tf:{cls:'Division I',rounds:[{name:'District',top:4},{name:'Regional',top:5}],wild:3}},

@@ -26,7 +26,7 @@ function part(p, track) {
   const rounds = p.rounds.filter((r) => !r.season).map((r) => (track
     ? { name: clean(r.name), top: r.places ?? r.range?.places ?? null }
     : { name: clean(r.name), teams: r.teams ?? r.range?.teams ?? null, indiv: r.indiv ?? r.range?.indiv ?? null, ...(r.kind === 'top' ? { any: 1 } : {}) }));
-  const std = p.std && { use: p.std.use, hsB: times(p, 'hsB'), hsG: times(p, 'hsG') };
+  const std = p.std && { use: p.std.use, ...(p.std.max ? { max: p.std.max } : {}), hsB: times(p, 'hsB'), hsG: times(p, 'hsG') };
   return { cls: p.cls, rounds, ...(std ? { std } : {}), ...(p.wild ? { wild: p.wild } : {}), ...(p.list ? { list: p.list } : {}) };
 }
 /** The file's text. */
@@ -36,12 +36,12 @@ export function waysText() {
   return `// How a runner gets to State in each state, for a career: only the numbers. Made by tools/stateways.mjs from js/data/stateMeets.js,
 // which has the sources and says what each number means. Don't edit it here.
 // top, teams, indiv: how many go on from one meet of a round ([least, most] where it goes by section; null: not known). any: the
-// first runners go on whether or not their team does.
+// first runners go on whether or not their team does. max: the time lets in this many more, the next to finish.
 
 /** @typedef {number | number[] | null} Many */
 /** @typedef {{ name: string, teams: Many, indiv: Many, any?: number }} XcRound */
 /** @typedef {{ name: string, top: Many | Record<string, number> }} TrackRound */
-/** @typedef {{ use: string, hsB?: Record<string, number>, hsG?: Record<string, number> }} Std */
+/** @typedef {{ use: string, max?: number, hsB?: Record<string, number>, hsG?: Record<string, number> }} Std */
 /** @typedef {{ course: string | null, xc: { cls: string | null, rounds: XcRound[] } | null,
  *   tf: { cls: string | null, rounds: TrackRound[], std?: Std, wild?: number, list?: number } | null }} StateWay */
 

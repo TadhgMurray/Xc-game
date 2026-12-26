@@ -8,7 +8,7 @@
 
 import { RNG, hashStr } from '../util.js';
 import { HS_TEAMS } from '../data/names.js';
-import { REGION_STATES } from './regions.js';
+import { LATE_STATES, REGION_STATES } from './regions.js';
 
 /** @typedef {{ id: string, name: string, short: string, colors: string[], region: string, state: string,
  *   conf: number, sect: number, named: boolean }} School */
@@ -40,21 +40,26 @@ const KITS = [['#13294b', '#f2a900'], ['#7a1f2b', '#f2f2f2'], ['#1d6b44', '#ffff
   ['#14532d', '#facc15'], ['#374151', '#f97316'], ['#9f1239', '#ffffff'], ['#4d7c0f', '#f7fee7'], ['#0c4a6e', '#bae6fd'],
   ['#27272a', '#ef4444'], ['#6d28d9', '#ffffff'], ['#a16207', '#1c1917'], ['#b91c1c', '#e5e7eb']];
 
-/** @type {{ all: School[], byId: Map<string, School> } | null} */
+/** New York's schools by name, invented like the rest */
+const LATE_TEAMS = /** @type {Record<string, [string, string, string, string][]>} */ ({ NY: [['Finger Lakes', 'FNGR', '#1e3a8a', '#fbbf24'], ['Mohawk Valley', 'MOHK', '#7f1d1d', '#fde68a'],
+  ['Adirondack Central', 'ADKC', '#14532d', '#ffffff'], ['Catskill Ridge', 'CTSK', '#4c1d95', '#fde68a'], ['Seaway', 'SEWY', '#0c4a6e', '#ffffff'],
+  ['Genesee River', 'GENR', '#166534', '#fef08a'], ['Great South Bay', 'GSBY', '#0369a1', '#ffffff'], ['Harlem Heights', 'HRLM', '#111827', '#f97316']] });
+
+/** @type {{ all: School[], late: School[], byId: Map<string, School> } | null} */
 let LEAGUE = null;
 function build() {
-  /** @type {School[]} */
-  const all = [];
+  const all = /** @type {School[]} */ ([]), late = /** @type {School[]} */ ([]);
   const used = new Set(Object.values(HS_TEAMS).flat().map((t) => t[0]));
   const shorts = new Set(Object.values(HS_TEAMS).flat().map((t) => t[1]));
-  for (const [region, states] of Object.entries(STATES)) {
-    const named = /** @type {Record<string, string[][] | undefined>} */ (/** @type {unknown} */ (HS_TEAMS))[region] ?? [];
+  // (the late states last, so that no other school's name changes)
+  for (const [region, states, to] of /** @type {[string, [string, string][], School[]][]} */ ([...Object.entries(STATES).map(([r, s]) => [r, s, all]), ...Object.entries(LATE_STATES).map(([r, s]) => [r, s, late])])) {
+    const named = to === late ? states.flatMap(([k]) => LATE_TEAMS[k] ?? []) : /** @type {Record<string, string[][] | undefined>} */ (/** @type {unknown} */ (HS_TEAMS))[region] ?? [];
     states.forEach(([code], si) => {
       const rng = new RNG(hashStr(`hs-league:${code}`));
       /** @type {Omit<School, 'conf' | 'sect'>[]} */
       const list = named.filter((_, i) => i % states.length === si).map((t) => ({ id: `h${t[1]}`, name: t[0], short: t[1],
         colors: [t[2], t[3]], region, state: code, named: true }));
-      for (let n = 0; list.length < perState(region); n++) {
+      for (let n = 0; list.length < (to === late ? PER_STATE : perState(region)); n++) {
         let name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
         while (used.has(name)) name = rng.pick(PRE) + rng.pick(SUF) + rng.pick(TAIL);
         used.add(name);
@@ -69,16 +74,19 @@ function build() {
       const cOrd = rng.shuffle([...list.keys()]), sOrd = rng.shuffle([...list.keys()]);
       const conf = new Map(cOrd.map((i, k) => [i, Math.floor(k / CONF_SIZE)]));
       const sect = new Map(sOrd.map((i, k) => [i, Math.floor(k / SECT_SIZE)]));
-      list.forEach((s, i) => all.push({ ...s, conf: conf.get(i) ?? 0, sect: sect.get(i) ?? 0 }));
+      list.forEach((s, i) => to.push({ ...s, conf: conf.get(i) ?? 0, sect: sect.get(i) ?? 0 }));
     });
   }
-  return { all, byId: new Map(all.map((s) => [s.id, s])) };
+  return { all, late, byId: new Map([...all, ...late].map((s) => [s.id, s])) };
 }
-export const schools = () => (LEAGUE ??= build()).all;
+/** Every school there is: in a league with this team in it, New York's too only when it's one of them. @param {string} [team] its id */
+export const schools = (team = '') => { const L = (LEAGUE ??= build()), s = L.byId.get(team); return s && L.late.includes(s) ? everySchool() : L.all; };
+/** New York's as well. */
+export const everySchool = () => { const L = (LEAGUE ??= build()); return [...L.all, ...L.late]; };
 /** @param {string} id */
 export const schoolById = (id) => (LEAGUE ??= build()).byId.get(id);
 /** @param {string} code */
-export const stateName = (code) => Object.values(STATES).flat().find(([c]) => c === code)?.[1] ?? code;
+export const stateName = (code) => [...Object.values(STATES), ...Object.values(LATE_STATES)].flat().find(([c]) => c === code)?.[1] ?? code;
 /** The state a school is in (its region's first, if unknown). @param {string} id @param {string} region */
 export const stateOf = (id, region) => schoolById(id)?.state ?? (STATES[region] ?? STATES.Northeast)[0][0];
 /** @param {string} id @param {string} region */
@@ -86,16 +94,16 @@ export function groupOf(id, region) {
   const s = schoolById(id);
   return s ?? { id, state: stateOf(id, region), conf: 0, sect: 0, region };
 }
-/** @param {(s: School) => boolean} f */
-export const ids = (f) => schools().filter(f).map((s) => s.id);
+/** @param {(s: School) => boolean} f @param {string} [team] whose league */
+export const ids = (f, team = '') => schools(team).filter(f).map((s) => s.id);
 /** The meets' rivals: the conference, the sectional, the state, the region. @param {string} id @param {string} region */
 export function circles(id, region) {
   const me = groupOf(id, region);
   return {
-    conf: ids((s) => s.state === me.state && s.conf === me.conf && s.id !== id),
-    sect: ids((s) => s.state === me.state && s.sect === me.sect && s.id !== id),
-    state: ids((s) => s.state === me.state && s.id !== id),
-    region: ids((s) => s.region === me.region && s.id !== id),
+    conf: ids((s) => s.state === me.state && s.conf === me.conf && s.id !== id, id),
+    sect: ids((s) => s.state === me.state && s.sect === me.sect && s.id !== id, id),
+    state: ids((s) => s.state === me.state && s.id !== id, id),
+    region: ids((s) => s.region === me.region && s.id !== id, id),
     me,
   };
 }

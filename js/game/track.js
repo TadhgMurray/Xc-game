@@ -868,6 +868,7 @@ function qualify(c, meet, q, cur) {
     else if (how) lines.push(...nationalTeam(c, meet, ev));
   }
   c.qual[meet.key] = any;
+  if (meet.st && !any && !q.std && meet.key !== 'tstate') c.qual[`${meet.key}Miss`] = `You didn't make State. ${lines.length ? `At the ${meet.name}: ${lines.join(' ')}` : `You didn't run the ${meet.name}.`}`;
   return lines;
 }
 /** Does a place and time at a meet get anyone to the next one? @param {TrackMeet} meet @param {import('../sim/types.js').DivKey} div @param {number} ev @param {{ place: number, time: number }} d */
@@ -881,6 +882,7 @@ export function qualifiedBy(d, q, ev, std) {
   const top = (typeof q.top === 'object' ? q.top[ev] : q.top) ?? 3;
   const t = q.times ? q.times[ev] : std, min = q.min?.[ev];
   if (d?.place && d.place <= top && (!min || (d.time && d.time <= min))) return 'place';
+  if (q.next && (d?.place ?? 99) > top + q.next) return null; // (the time lets in only the next to finish)
   return d?.time && t && d.time <= t ? 'time' : null;
 }
 /** How a real state's round went for you: through, on time, or not and what it took. @param {TrackMeet} meet @param {'place'|'time'|null} how @param {string} head @param {string} next @param {number} ev */

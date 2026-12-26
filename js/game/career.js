@@ -97,9 +97,10 @@ export * from './careerMeet.js';
 /**
  * How a meet qualifies runners for the next: top places (per event, on the track), teams, at-large bids, a standard.
  * In a real state's rounds (homeState.js) also: any (the individual places count on a qualifying team or not), times that get
- * you in whatever the place, min (a place counts only with it), best (the season's best time counts).
+ * you in whatever the place, min (a place counts only with it), best (the season's best time counts), next (a time
+ * lets in only this many more, the next to finish).
  * @typedef {{indiv?:number, teams?:number, atLarge?:number, top?:number|Partial<Record<number, number>>,
- *   std?:string, any?:number, times?:Partial<Record<number, number>>, min?:Partial<Record<number, number>>, best?:number}} Qualify
+ *   std?:string, any?:number, times?:Partial<Record<number, number>>, min?:Partial<Record<number, number>>, best?:number, next?:number}} Qualify
  */
 /**
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
@@ -207,7 +208,7 @@ export * from './careerMeet.js';
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
  * @property {Partial<Record<string, MeetResult>>} results by `season:meet key`
- * @property {Record<string, boolean|QualHow|null>} qual meet key: qualified; meet key + 'How': how
+ * @property {Record<string, boolean|string|null>} qual meet key: qualified; meet key + 'How': how (a QualHow); + 'Miss': why not, for a real state's round
  * @property {Record<string, {time:number, s:number, meet:string}>} prs course PRs, by `course:distance`
  * @property {Result[]} history
  * @property {Trophy[]} trophies
