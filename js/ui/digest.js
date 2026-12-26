@@ -18,6 +18,7 @@ const ABOUT = [
   [/^Race-day form|warm-up|^Training gains|^Fitness \d|^No offers yet/, 0],
   [/^Your rival .* (stopped|retired|signed)|won't run in college|has retired/, 1],
   [/\bsore\b|niggle|injur|sprain|\bhurt\b|healed|to go\.$|has settled|got worse|, \d of 5|fine again|\bis back\b/i, MUST],
+  [/^You did it/, MUST],
   [/letter|offer|committed|\bsigned\b|will watch you|will be watching/i, MUST],
   [/qualif|advance|through to|at-large|national team|standard|season is over/i, MUST],
   [/fed up|quit the team|asked|promise/i, MUST],

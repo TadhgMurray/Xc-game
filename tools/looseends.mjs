@@ -24,6 +24,7 @@ export const KNOWN = {
   vcp: [[979, -1225, 'the parkway: what is missing lies on the course itself'], [1042, -1231, 'the parkway: what is missing lies on the course itself'],
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
+  challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin'], [487, -507, 'the lane becomes a footpath under the trees']],
   obetz: [[659, -361, 'the drive ends at the field']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
   harkness: [[217, -200, 'the edge of a parking lot']],
@@ -52,6 +53,7 @@ export const KNOWN = {
   hardwick: [[808, -203, 'a street end between houses']],
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
+  polegreen: [[153, -450, 'the drive ends at the field']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
@@ -62,8 +64,6 @@ export const TO_MEND = {
   devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
   casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
     [887, -724, 'the street beside the course'], [858, -737, 'the street by the lot'], [773, -693, 'the street by the lot']],
-  wood: [[882, -574, "the park's concrete path goes on"], [1102, -560, "the park's concrete path goes on"], [959, -516, "the park's concrete path goes on"],
-    [907, -699, 'the photo shows the paving 30 m to the east'], [697, -572, "the park's concrete path goes on"], [514, -694, "the amphitheater's paving"]],
   hershey: [[719, -240, 'the wide drive goes on'], [801, -129, 'the wide drive goes on'], [878, -11, 'a junction']],
   elgoibar: [[231, -19, 'the road goes on to the sports center']],
   ohiontr: [[394, -568, 'the drive goes on into the lots'], [377, -419, 'the drive goes on to a junction']],

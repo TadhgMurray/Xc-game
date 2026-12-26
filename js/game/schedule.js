@@ -180,13 +180,15 @@ function hsTeamSchedule(R, region) {
   ];
 }
 
+/** a college's season opens at 8K for men and 6K for women, whatever its home course's own race is (a longer one's last part) */
+const OPENER = { M: 8000, F: 6000 };
 /** @param {string} region @param {number} season @param {SchedOpts} o @returns {SchedEntry[]} */
 function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false, div = 'D1', dreg, own }) {
   const home = COLLEGE_HOME[region] ?? 'franklin';
   if (div !== 'D1') return smallTeamSchedule(region, season, { conf, confTeams, regionTeams, div, dreg, own });
   return [
     T(1),
-    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, nTeams: 4, lvl: 0 }),
+    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, dists: OPENER, nTeams: 4, lvl: 0 }),
     T(3),
     M(4, { key: 'invite', name: 'Zimmer Invitational', course: 'zimmer', nTeams: 22, lvl: 4, big: true }),
     T(5),
@@ -223,7 +225,7 @@ function smallTeamSchedule(region, season, { conf = null, confTeams = 10, region
   const early = Object.hasOwn(EARLY, region) ? EARLY[region] : EARLY.Northeast;
   return [
     T(1),
-    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, nTeams: 4, lvl: -2 }),
+    M(2, { key: 'dual', name: 'Season opener', course: own ?? home, dists: OPENER, nTeams: 4, lvl: -2 }),
     T(3),
     M(4, { key: 'invite', name: early.name, course: early.course, nTeams: 16, lvl: -1 }),
     T(5),
@@ -354,7 +356,7 @@ export function collegeCareerSchedule(prog, season, sex = null) {
   return [
     T(1),
     M(2, {
-      key: 'opener', name: `${prog.name} Opener`, course: prog.home, nTeams: 5, lvl: L(2, -1), open: true,
+      key: 'opener', name: `${prog.name} Opener`, course: prog.home, dists: OPENER, nTeams: 5, lvl: L(2, -1), open: true,
       pool: 'region', region,
     }),
     T(3),
@@ -426,7 +428,7 @@ function smallCareerSchedule(prog, season, sex = null) {
   const L = (week, x) => +(x + (week - 1) * DRIFT).toFixed(2);
   return [
     T(1),
-    M(2, { key: 'opener', name: `${prog.name} Opener`, course: prog.home, nTeams: 5, lvl: L(2, -1), open: true,
+    M(2, { key: 'opener', name: `${prog.name} Opener`, course: prog.home, dists: OPENER, nTeams: 5, lvl: L(2, -1), open: true,
       pool: 'region', region }),
     T(3),
     M(4, { key: 'early', name: early.name, course: early.course, nTeams: 14, lvl: L(4, 0), open: true, pool: 'region',

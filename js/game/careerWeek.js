@@ -10,6 +10,7 @@ import * as W from './workouts.js';
 import * as R from './recruiting.js';
 import { isIndoor } from './indoor.js';
 import { lifeWeek, therapyCost, pay } from './proLife.js';
+import { chaseWeek } from './stillToDo.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
   note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart, meetSkipped,
@@ -162,6 +163,8 @@ export function nextWeek(c) {
   const e = current(c);
   const meet = e?.type === 'meet' ? e : null;
   c.news = c.tier === 'hs' ? R.recruitWeek(c, meet ? c.results[c.season + ':' + meet.meet.key] : null) : [];
+  const done = meet ? chaseWeek(c) : '';
+  if (done) { c.news.push(done); note(c, done, 'good'); }
   if (meet) raceLoad(c, meet);
   c.wi++;
   c.weeks = (c.weeks ?? 0) + 1; // weeks played, all told (a shared career uses it to tell when a turn is over)

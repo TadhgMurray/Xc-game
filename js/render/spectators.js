@@ -104,7 +104,9 @@ let board = null;
 function signBoard() {
   if (board || typeof document === 'undefined') return board;
   const c = document.createElement('canvas'); c.width = 200; c.height = 260;
-  const x = c.getContext('2d');
+  // (in plain memory, as the canvas the sprites are baked on: on the graphics card, each copy of it into one made the page wait for
+  // all the card had to do first, a few times a race)
+  const x = c.getContext('2d', { willReadFrequently: true });
   if (!x) return null;
   x.fillStyle = '#c9a46a'; x.fillRect(0, 0, 200, 260); // cardboard
   x.fillStyle = 'rgba(90,60,25,0.25)'; for (let i = 0; i < 9; i++) x.fillRect(0, 14 + i * 29, 200, 3); // its flutes
