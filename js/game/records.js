@@ -249,6 +249,8 @@ const REAL_ROWS = [
   ['getafe', 'colW', 5916, 1363, 'Nadia Soto (Spain)', 'Under-20 winning time, 2025 Spanish championships'],
   ['kenyon', 'colM', 8000, 1520.3, 'Nate Julien (John Carroll)', 'Winning time, 2025 North Coast Athletic Conference'],
   ['kenyon', 'colW', 6000, 1330.9, 'Zoe Ward (Ohio Wesleyan)', 'Winning time, 2025 North Coast Athletic Conference'],
+  ['flagstaff', 'colM', 8000, 1430.9, 'Erik Le Roux (Northern Arizona)', 'Winning time, 2026 Big Sky Championships'],
+  ['flagstaff', 'colW', 4735, 935.1, 'Ava Mitchell (Northern Arizona)', 'Winning time, 2026 Big Sky Championships (called a 5K, 4.7 km by its map)'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],

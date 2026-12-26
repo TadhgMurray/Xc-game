@@ -24,6 +24,7 @@ export const KNOWN = {
   vcp: [[979, -1225, 'the parkway: what is missing lies on the course itself'], [1042, -1231, 'the parkway: what is missing lies on the course itself'],
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
+  flagstaff: [[555, -863, 'the walk ends at a hut']],
   osu: [[917, -464, 'a street end between houses, at the fence']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
   fanshawe: [[329, -13, 'the cart path ends at a tee'], [603, -274, 'the cart path ends on the fairway'], [659, -340, 'the cart path ends in the trees'], [634, -418, 'the cart path ends on the fairway'],

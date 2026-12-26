@@ -1,0 +1,6 @@
+{"id":"flagstaff","lap":8126,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"8000":{"who":"men","official":8000.0,"run":[["lap",126,8126]],"length":8000,"source":"2026 Big Sky Championships course maps, Northern Arizona University","note":"two loops, then the last loop up the middle and back down the east side"},
+"4735":{"who":"women, the 5K","official":4735.0,"run":[["lap",126,3320],["lap",6587,8126]],"length":4735,"source":"2026 Big Sky Championships course maps, Northern Arizona University","note":"one loop, then the last loop; it is called a 5K and comes to 4.7 km by the map"}}}
