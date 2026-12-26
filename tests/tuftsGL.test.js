@@ -56,7 +56,7 @@ const card = () => new Proxy({}, { get: (_, k) => (k === 'getExtension' ? () => 
 
 test('a row with more than there is room for: the list made longer, and every row of the frame sent again', () => {
   const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype);
-  const rows = Array.from({ length: 90 }, (_, m) => Object.assign(rowOf(m === 40 ? 700 : 60, m + 3), { m, gen: m + 1 }));
+  const rows = Array.from({ length: 256 }, (_, m) => Object.assign(rowOf(m === 40 ? 700 : 60, m + 3), { m, gen: m + 1 }));
   s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true };
   s.sc = { track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
   s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (m + 1), vy: 20 });
@@ -79,4 +79,21 @@ test('a tuft hidden stays so until it is shown again, and not in the row that co
   G.hide(5, 1, true); G.put(5 + 128, 2, 3);
   assert.equal(G.hides(5 + 128), false); assert.equal(G.hid.reduce((a, b) => a + b, 0), 0);
   G.hide(5, 5000, true); assert.equal(G.hides(5), false);
+});
+
+test('rows are made ready ahead of the lens, before the gun and as they go by, each once and none in the place of one in view', () => {
+  const G = new TuftsGL(/** @type {any} */ (card())), /** @type {any} */ s = Object.create(ChaseScenery.prototype), R = new Array(256), /** @type {number[]} */ made = [];
+  s.cv = { cs: 2, cam: { x: 5000, y: 3000, z: 42 }, tall: [], hw: () => 3 }; s.th = { dry: true }; s._rows = { on: [], R };
+  s.sc = { race: { t: 0 }, track: { D: 1000, idx: (/** @type {number} */ m) => m, terr: new Array(1001).fill('grass') } };
+  s.rowBasis = (/** @type {number} */ m) => ({ k: 300 / (Math.abs(m - s.cv.cs) + 1), vy: 20 });
+  s.tuftRow = (/** @type {number} */ m) => {
+    if (R[m & 255]?.m === m) return R[m & 255];
+    made.push(m); return (R[m & 255] = { ...rowOf(20, m + 3), m, gen: made.length });
+  };
+  const ready = (/** @type {number} */ m0) => { for (let i = 0; i < 400; i++) s.tuftsTo(G, () => 400); for (let m = m0; m < m0 + 250; m++) assert.equal(R[m & 255].m, m); };
+  ready(0);
+  s.sc.race.t = 1;
+  for (const m of [30, 60, 160]) { s.cv.cs = m + 2; const n = made.length; s.tuftsTo(G, () => 400); assert.ok(made.slice(n).every((x) => x >= m + 82), 'those in view were ready'); ready(m); }
+  assert.equal(new Set(made).size, made.length);
+  s.cv.cs = 602; ready(600); s.cv.cs = 12; ready(10); // (the lens somewhere else)
 });

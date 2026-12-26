@@ -225,10 +225,13 @@ function roadSquares(roads) {
 }
 /** whether a point is on one of the mapped roads around the course, as they are drawn @param {{ roads?: any[][] }} v @param {number} x @param {number} y */
 export function onRoad(v, x, y) {
-  return !!v.roads?.length && !!roadSquares(v.roads).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some(([x0, y0, x1, y1, h]) => {
-    const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x0 + dx * t - x, y0 + dy * t - y) < h;
-  });
+  const L = v.roads?.length ? roadSquares(v.roads).get(sq(Math.floor(x / SQ), Math.floor(y / SQ))) : undefined;
+  if (L) for (let i = 0; i < L.length; i++) { // (nothing made: rows are planted as the race goes)
+    const q = L[i], dx = q[2] - q[0], dy = q[3] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const a = q[0] + dx * t - x, b = q[1] + dy * t - y;
+    if (a * a + b * b < q[4] * q[4]) return true;
+  }
+  return false;
 }
 /** whether something r meters around standing at a point would be on a venue's other ground or its track (paved.js): a tent, a
  * bus, a fan @param {View} v @param {number} x @param {number} y @param {number} r */

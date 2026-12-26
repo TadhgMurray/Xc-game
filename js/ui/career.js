@@ -29,6 +29,8 @@ import * as PR from '../game/pastRunners.js';
 import { endPanels, lastPanel, wirePast } from './pastRunners.js';
 import { todoPage, todoPanel } from './stillToDo.js';
 import { askNow } from '../game/stillToDo.js';
+import { workPage } from './yearWork.js';
+import { askWork } from '../game/yearWork.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
@@ -124,9 +126,9 @@ export function careerScreen(app, c) {
   if (PL.pending(c)) { winter(app, c, () => hub(app, c)); return; }
   (c.wi >= c.sched.length ? seasonEnd : hub)(app, c);
 }
-/** A pro's winter begins: what's still to do, when it's time to ask, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
+/** A pro's winter begins: what's still to do, when it's time to ask, what to work on from 26, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
 function winter(app, c, done) {
-  const pages = () => winterPages(app, c, done);
+  const races = () => winterPages(app, c, done), pages = () => { if (askWork(c)) workPage(app, c, races); else races(); };
   if (askNow(c)) todoPage(app, c, pages); else pages();
 }
 /** @param {App} app @param {Career} c */
