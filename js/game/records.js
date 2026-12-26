@@ -288,6 +288,8 @@ const REAL_ROWS = [
   ['toka', 'hsG', 5000, 950, 'Jane Hedengren (Timpview)', 'Winning time, 2024 Nike Cross Regionals Southwest'],
   ['pierce', 'hsB', 4828, 936.5, 'Max Arroyo (San Pedro)', 'Division I winning time, 2019 City Section championships'],
   ['pierce', 'hsG', 4828, 1083.5, 'Sofia Abrego (Granada Hills)', 'Division I winning time, 2019 City Section championships'],
+  ['monu', 'hsB', 5000, 896.7, 'Oliver Horton (Coronado)', 'Class 4A Region 5 winning time, 2026'],
+  ['monu', 'hsG', 5000, 1067.1, 'Vivian Jack (The Classical Academy)', 'Class 4A Region 5 winning time, 2026'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
