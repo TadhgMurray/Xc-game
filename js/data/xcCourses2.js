@@ -20679,7 +20679,7 @@ export const XC_COURSES_2 = [
     // keeps to the grass where an arrow clips the road or a tree. Measured on the arrows the race is 8,228 m; as run here 8193 m, and the land
     // keeps its real size. The map says laps 1 to 4 by the color of its marks; the first goes straight across the fields.
     // The first part turns the finish back to the start and no mapped race uses it
-    lap: 8262, dist: { proM: 8000, proW: 6000, colM: 8000, colW: 6000, hs: 5000 }, rough: 1.0, mud: 0.18, temp: 10, weather: 'clear',
+    lap: 8262, dist: { proM: 8000, proW: 6000, colM: 8000, colW: 6000, hs: 5000 }, rough: 1.0, funnel: 230, mud: 0.18, temp: 10, weather: 'clear',
     elev: [[0, 149.5], [20, 149.6], [40, 149.8], [60, 149.9], [80, 150.0], [100, 150.2], [120, 150.1], [140, 150.1], [160, 150.2], [180, 150.3],
       [200, 150.1], [220, 150.1], [240, 150.0], [260, 150.0], [280, 150.0], [300, 149.8], [320, 148.9], [340, 148.7], [360, 148.7], [380, 148.8],
       [400, 148.9], [420, 149.3], [440, 149.9], [460, 150.4], [480, 151.0], [500, 151.4], [520, 151.6], [540, 151.7], [560, 151.6], [580, 151.6],
