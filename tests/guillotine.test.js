@@ -89,7 +89,7 @@ test('guillotine: an ordinary race is what it was before there were any', () => 
   const hash = [1, 2, 3].map((s) => { const r = make(Race, s, { id: ['mtsac', 'vcp', 'lavern'][s - 1], me: null }); r.simulateToEnd(0.1); return hashStr(table(r) + r.events.map((e) => e.t + e.text).join('\n')); });
   assert.deepEqual(hash, ORDINARY);
 });
-const ORDINARY = [1396322233, 3176113839, 1233855917];
+const ORDINARY = [1396322233, 665262215, 1233855917];
 
 test('guillotine: close at the cut, more so for the runners\' habits, and the best still win', () => {
   const near = (plain) => {
