@@ -5,7 +5,7 @@
 // their crowns starting low.
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
-import { posterize } from './pixel.js';
+import { posterizeSteps } from './pixel.js';
 import { bandFill, rnd as H1 } from './pixelGround.js';
 import { cachedSteps } from './bakeCache.js';
 import { drive } from './ground.js';
@@ -274,8 +274,8 @@ export function sky(scn, ctx, W, Hv, horizon) {
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
   // (and the clouds' own colors: snapped to the palette, white clouds came out as dull blue-gray bars)
   const qk = /** @type {any} */ (sc).quant;
-  if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk) {
-    /** @type {any} */ (P).kept = qk;
+  if (sc.pixel && qk && /** @type {any} */ (P).kept !== qk.era) {
+    /** @type {any} */ (P).kept = qk.era;
     const d = /** @type {CanvasRenderingContext2D} */ (P.c.getContext('2d', { willReadFrequently: true })).getImageData(0, 0, P.c.width, P.c.height).data;
     const seen = new Set();
     for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 8) seen.add((d[k] << 16) | (d[k + 1] << 8) | d[k + 2]);
@@ -331,7 +331,7 @@ export function* skyPanoSteps(scn, F, Hv) {
     x.drawImage(S.c, 0, 0, c.width, c.height);
     x.getImageData(0, 0, 1, 1);
     yield;
-    if (scn.sc.pixel) posterize(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
+    if (scn.sc.pixel) yield* posterizeSteps(c, 5, { alpha: [0, 0.3, 0.6, 1] }); // flat clouds with stepped edges
     yield;
     veil(scn, x, c.width, c.height);
     return { c, q: r };
@@ -477,7 +477,7 @@ function* bothLines(scn, Hv) { return [yield* lineSteps(scn, Hv, 0), yield* line
 export function* lineSteps(scn, Hv, i) {
   return yield* cachedSteps(`tl${i}|${scn.bk}|${Math.round(Hv)}`, function* () {
     const c = yield* i ? makeTreeLine(scn, Hv * 0.075, 0.42, 67) : makeTreeLine(scn, Hv * 0.05, 0.66, 61);
-    if (scn.sc.pixel) { yield; posterize(c, i ? 3 : 2); }
+    if (scn.sc.pixel) { yield; yield* posterizeSteps(c, i ? 3 : 2); }
     return c;
   });
 }

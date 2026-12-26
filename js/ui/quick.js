@@ -80,8 +80,6 @@ const courseInside = (c, divKey) => {
 };
 /** @param {Course} c @param {string} sel @param {DivKey} divKey */
 const courseCard = (c, sel, divKey) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}">${courseInside(c, divKey)}</div></button>`;
-/** @param {string} sel @param {DivKey} [divKey] */
-const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map((c) => courseCard(c, sel, divKey)).join('')}</div>`;
 /** the search over the cards @param {string} find what's typed */
 const finder = (find) => `<div class="cfind">${findBox('c-find', esc(find))}<span class="muted" id="c-found" role="status"></span></div>`;
 /** only the cards that fit what's typed @param {string} find */
@@ -412,7 +410,34 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players < 2 && !cutsOn(st) }));
+  clearTimeout(soon);
+  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
+  // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
+  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  soon = setTimeout(() => {
+    if (!onSetup() || st.course !== id) return;
+    withCode((m) => {
+      const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
+      if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
+      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+    });
+  }, 250 * 2 ** Math.min(3, flicked));
+  flicked = id === last ? flicked : flicked + 1; last = id;
+  clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
+}
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let soon;
+/** courses picked one after another (none for 4 s: begun again): each waits twice as long before anything is made for it, as the last was made for nothing */
+let flicked = 0, last = '';
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let calm;
+const onSetup = () => !!$opt('#q-go')?.offsetParent;
+/** the race to come, made while it is set up: for which settings, and from which seed
+ * @type {{ key: string, seed: number, race: ReturnType<typeof soloRace> } | null} */
+let coming = null;
+/** it; made again from the same seed where the settings are others (the same teams, where they can be) @param {QuickState} st */
+function soloSoon(st) {
+  const key = JSON.stringify(st);
+  if (coming?.key !== key) { const seed = coming?.seed ?? (Math.random() * 1e9) | 0; coming = { key, seed, race: soloRace(new RNG(seed), st) }; }
+  return coming.race;
 }
 
 /**
@@ -429,6 +454,7 @@ let going = false;
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
@@ -441,7 +467,9 @@ function start(app, st) {
     run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => /** @type {RaceCode} */ (code).localHooks(r, humans, { split: splitOn(st) }) });
     return;
   }
-  run(app, st, soloRace(rng, st), { same: sameRace });
+  const race = trk || st.role !== 'race' ? soloRace(rng, st) : soloSoon(st);
+  coming = null;
+  run(app, st, race, { same: sameRace });
 }
 /**
  * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
@@ -524,7 +552,7 @@ export function atlas(app, sel = 'vcp') {
     const lap = courseOf(sel);
     if (!lap) return;
     // (another course picked: the same cards, their maps drawn already)
-    const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all');
+    const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all .ccard');
     const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
     const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
@@ -551,7 +579,7 @@ export function atlas(app, sel = 'vcp') {
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
         <div><span class="label">Elevation, ${race ? `the ${esc(xcDist(cr.D))}` : 'one lap'}</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
-        <div class="a-all">${same ? '' : `<span class="label">All courses</span>${finder(find)}${courseCards(sel)}`}</div>`,
+        <div class="a-all">${same ? '' : `<span class="label">All courses</span>${finder(find)}<div class="courses"></div>`}</div>`,
     });
     requestAnimationFrame(() => {
       const map = /** @type {HTMLCanvasElement | null} */ ($opt('#a-map'));
@@ -560,8 +588,15 @@ export function atlas(app, sel = 'vcp') {
       if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     if (same) { for (const b of $$('.a-all .ccard')) b.classList.toggle('on', b.dataset.course === sel); return; }
-    paintCourseThumbs();
-    sift(find);
+    const el = $('.a-all .courses');
+    const cards = (/** @type {number} */ n) => {
+      if (!el.isConnected) return;
+      const at = el.childElementCount;
+      el.insertAdjacentHTML('beforeend', COURSES.slice(at, at + n).map((c) => courseCard(c, sel, 'hsB')).join(''));
+      if (at + n < COURSES.length) setTimeout(cards, 0, n); else { paintCourseThumbs(); sift(find); }
+    };
+    // (178 cards, further down than the page shows: once its first picture is up, a few rows at a time, as they were a third of the wait for it)
+    if ($('.a-all').getBoundingClientRect().top < window.innerHeight) cards(COURSES.length); else requestAnimationFrame(() => { setTimeout(cards, 0, 30); });
   };
   render();
   onPage({ click: (b) => {

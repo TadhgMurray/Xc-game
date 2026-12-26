@@ -829,6 +829,14 @@ function courseBridge(S, v, f, land) {
 }
 
 const CARS = ['#c8ccd0', '#2b2f36', '#8a1c22', '#1f3f6e', '#e8e8e4', '#5a6068', '#2f5a3a'];
+/** the tents among a view's structures put up again in place of those there, their teams others (ChaseScenery.newTeams) @param {View} v @param {Land} land */
+export function newTents(v, land) {
+  const S = new Solids(), at = new Map((v.structs ?? []).map((s, i) => [s.name, i]));
+  for (const [i, t] of (v.scn?.dayThings() ?? []).entries()) if (t.kind === 'tent') dayThing(S, t, land, i);
+  const L = v.structs?.slice() ?? [];
+  for (const s of S.list) L[/** @type {number} */ (at.get(s.name))] = s;
+  v.structs = L;
+}
 /** a wheel: eight sides, its axle across @param {Solids} S @param {ReturnType<typeof placer>} P @param {number} u @param {number} w
  * @param {number} r @param {number} t */
 // eslint-disable-next-line max-params -- where it is

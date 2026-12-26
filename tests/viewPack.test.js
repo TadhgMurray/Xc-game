@@ -17,7 +17,7 @@ function raceAt(id, more = {}) {
   const f = makeField(new RNG(3), { divKey: div, nTeams: 6 });
   return new Race(/** @type {any} */ ({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 9, ...more }));
 }
-const sets = () => /** @type {any} */ ({ timeScale: 1, zoomTarget: 1.2, insetBottom: 170, hideBottom: 160, follow: null, ghost: null });
+const sets = () => /** @type {any} */ ({ timeScale: 1, zoomTarget: 1.2, insetBottom: 170, hideBottom: 160, follow: null, ghost: null, fixedS: null });
 
 test('the race to draw is where the race is, picture after picture', () => {
   const race = raceAt('mtsac'), far = raceFrom(structuredClone(pictureOf(race))), A = new Float64Array(roomFor(race)), a = sets(), b = sets();
@@ -26,16 +26,17 @@ test('the race to draw is where the race is, picture after picture', () => {
     for (let i = 0; i < 500; i++) race.step(0.1);
     if (k === 2) race.runners[3].fall = { t0: race.t, dur: 2.5, side: -1 };
     if (k === 4) race.runners[3].fall = null;
-    pack(A, race, a, 0.016, { see: k % 2 > 0, high: k > 2 });
+    a.fixedS = k > 3 ? 1200 : null;
+    pack(A, race, a, 0.016, { see: k % 2 > 0, high: k > 2 }, k % 2 > 0);
     const look = { see: false, high: false };
-    unpack(A, far, b, look);
+    assert.equal(unpack(A, far, b, look), k % 2 ? 'side' : 'chase'); assert.equal(b.fixedS, a.fixedS);
     assert.equal(far.t, race.t); assert.deepEqual(look, { see: k % 2 > 0, high: k > 2 });
     assert.deepEqual([b.timeScale, b.zoomTarget, b.insetBottom, b.hideBottom, b.follow?.idx], [1, 1.2, 170, 160, 7]);
     assert.deepEqual(far.order.map((r) => r.idx), race.order.map((/** @type {any} */ r) => r.idx));
     assert.equal(far.leader.idx, race.leader.idx);
     for (const r of race.runners) {
       const q = /** @type {any} */ (far.runners[r.idx]);
-      for (const f of ['s', 'l', 'v', 'curPlace', 'place', 'done', 'bonk', 'teamId', 'isPlayer']) assert.equal(q[f], r[f], `${f} of ${r.idx}`);
+      for (const f of ['s', 'l', 'v', 'curPlace', 'place', 'done', 'bonk', 'teamId', 'isPlayer', 'vEq']) assert.equal(q[f], r[f], `${f} of ${r.idx}`);
       assert.deepEqual(q.fall && { t0: q.fall.t0, dur: q.fall.dur, side: q.fall.side }, r.fall && { t0: r.fall.t0, dur: r.fall.dur, side: r.fall.side });
       assert.equal(q.ath.id, r.ath.id);
     }

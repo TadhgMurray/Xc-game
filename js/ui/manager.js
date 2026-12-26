@@ -277,7 +277,7 @@ function hub(app, d, flash) {
   });
   wireFolds(document);
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
-  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
+  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet), 'manager');
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
   onPage({
     sel: 'button, [data-ath]',

@@ -542,4 +542,7 @@ natchitoches 4828 scn29i 13 2 14 0 -10 7
 parkhurst 5000 60evky 31 4 10 0 -7 25
 cabell 5000 12vc7bs 56 13 10 0 -11 43
 hpa 5000 19fo8q 92 41 14 0 -4 41
+liu 5000 b2v12oemdrl 7 2 8 0 -4 0
+liu 6000 b2v121rdce2f 6 1 8 0 -4 1
+liu 8000 b2v121b47vuv 6 2 8 0 -4 0
 `;
