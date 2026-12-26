@@ -44,6 +44,16 @@ async function compare(o) {
     for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) { bad++; for (const k of [0, 8, 16]) far = Math.max(far, Math.abs(((p[i] >> k) & 255) - ((q[i] >> k) & 255))); }
     return { at, bad, far, drawn: new Set(q).size };
   };
+  /** both drawn till the camera has come to rest, and on till both have all there is to draw: the side view has the lawns and buildings of the
+   * course's map once the view from behind is made, between its frames, and on a busy machine one of the two was a while later with that
+   * @param {any} h @param {(dt: number) => void} page @param {() => ReturnType<typeof apart>[]} look */
+  const still = async (h, page, look) => {
+    for (let k = 0; ; k++) {
+      for (let i = k ? 40 : 0; i < 70 && !h.gone; i++) { const dt = i < 40 ? 0.1 : 0; page(dt); h.draw(dt); await h.settled(); await nap(); }
+      const got = look();
+      if (k > 30 || h.gone || got.every((x) => x.bad <= o.most)) return got;
+    }
+  };
   if (o.split) { // (a split screen's views, each as given, of two runners a way apart: splitScreen.js)
     const set = (/** @type {any} */ opts) => o.split.map((/** @type {string} */ view, /** @type {number} */ i) => {
       const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:480px;height:300px'; document.body.append(cv);
@@ -56,8 +66,7 @@ async function compare(o) {
     for (const at of o.at ?? [0, 25, 300]) {
       if (at === o.turn) for (const s of [...own, ...given]) s.view = s.view === 'side' ? 'chase' : 'side';
       while (race.t < at) race.step(0.1);
-      for (let i = 0; i < 70 && !h.gone; i++) { const dt = i < 40 ? 0.1 : 0; shared.tick++; for (const s of own) s.frame(dt); h.draw(dt); await h.settled(); await nap(); }
-      own.forEach((/** @type {any} */ s, /** @type {number} */ i) => { out.push(apart(at, read(s.cv), read(h.cvs[i]))); });
+      out.push(...await still(h, (dt) => { shared.tick++; for (const s of own) s.frame(dt); }, () => own.map((/** @type {any} */ s, /** @type {number} */ i) => apart(at, read(s.cv), read(h.cvs[i])))));
     }
     return { gone: h.gone, out };
   }
@@ -82,9 +91,7 @@ async function compare(o) {
   const out = [];
   for (const at of o.at ?? [0, 25, 300]) {
     while (race.t < at) race.step(0.1);
-    // (till the camera has come to rest and both have every picture)
-    for (let i = 0; i < 70 && !h.gone; i++) { const dt = i < 40 ? 0.1 : 0; a.frame(dt); h.draw(dt); await h.settled(); await nap(); }
-    out.push(apart(at, read(a.cv), read(h.cv)));
+    out.push(...await still(h, (dt) => { a.frame(dt); }, () => [apart(at, read(a.cv), read(h.cv))]));
   }
   return { gone: h.gone, out };
 }
@@ -114,7 +121,7 @@ test('the side view drawn on a worker is the page\'s own picture', { skip: !chro
       pg.on('console', (/** @type {any} */ m) => { if (/view worker/.test(m.text())) said.push(m.text()); });
       await pg.addInitScript(() => { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 }); });
       await pg.goto(`http://127.0.0.1:${/** @type {any} */ (srv.address()).port}/`);
-      const r = await pg.evaluate(compare, o);
+      const r = await pg.evaluate(compare, { ...o, most: MOST });
       assert.deepEqual(said, []); assert.ok(!r.none && !r.gone);
       for (const { at, bad, far, drawn } of r.out) {
         if (process.env.CASES) continue;
