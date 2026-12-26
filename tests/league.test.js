@@ -71,6 +71,11 @@ test('league: entries are checked, a friend is in the field, results and the tab
   assert.equal(t.rows[0].uid, win);
   assert.deepEqual([t.rows[0].w, t.rows[0].l, t.rows[1].w, t.rows[1].l], [1, 0, 0, 1]);
   assert.equal(t.h2h[win][lose], 1);
+  // when the two results differ, the page can say whose stands
+  const own = { ...r, me: 9, th: 4, vs: 'me1' }, mineWon = { ...r, me: 2, th: 5 };
+  const two = G.leagueTable(G.cleanLeague({ name: 'x', members: ['you2', 'me1'], entries: {}, results: { me1: [mineWon], you2: [{ ...own, me: 4, th: 9 }] } }, 'ABC234'));
+  assert.deepEqual(two.stands.get(G.meetingKey('you2', own)), { by: 'me1', won: 'me1' });
+  assert.equal(G.meetingKey('you2', own), G.meetingKey('me1', mineWon), 'one name from both sides');
   // results from the network are checked too
   assert.equal(G.cleanLeague({ members: ['me1', 'bad uid!'], results: { me1: [{ vs: 'x', k: 'y', me: 3, th: 3 }] } }, 'ABC234').results.me1.length, 0);
   assert.deepEqual(G.cleanLeague({ members: ['me1', 'bad uid!'] }, 'ABC234').members, ['me1']);

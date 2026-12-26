@@ -411,7 +411,7 @@ function injuryLi(h, career) {
 const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
 /** @param {Career} c @param {BodyEvent[]} list @param {string} title @param {{ career?: boolean }} [o] */
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
-  if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">Healthy all season.</p>');
+  if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">No injuries, and nothing worse than a sore spot.</p>');
   const out = list.filter((h) => h.kind === 'injury').reduce((s, h) => s + (h.out ?? h.weeks ?? 0), 0);
   return panel('', `<div class="fc-h"><h3>${esc(title)}</h3>${out ? `<span class="tag red">${wks(out)} out</span>` : ''}</div><ul class="sched">${list.map((h) => (h.kind === 'injury' ? injuryLi(h, career) : niggleLi(h))).join('')}</ul>${career && c.ath.body.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physical therapy bills: $${c.ath.body.spent.toLocaleString('en-US')}.</p>` : ''}`);
 }

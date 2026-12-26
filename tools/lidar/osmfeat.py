@@ -43,6 +43,9 @@ o = ap.parse_args()
 # dry basin); 'add', shores drawn from the photograph in place of those; 'merc', the fit is one of fetch.py's metres
 SEEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'water.json'))).get(o.id, {})
 if o.wonly and SEEN.get('merc'): o.merc = True
+# buildings the map has not got, seen as roofs in the laser scan and on the photograph (buildings.json): [height of the walls, x0, y0, ...]
+MORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'buildings.json')
+MORE = json.load(open(MORE)).get(o.id, []) if os.path.exists(MORE) else []
 breach = o.breach or o.reach; sreach = o.sreach or o.reach
 
 F = json.load(open(o.fit)); lat0, lon0 = F['lat'], F['lon']
@@ -177,6 +180,11 @@ for f in o.osm:
             if not refs or refs[0] != refs[-1] or len(refs) < 4 or any(r not in nodes for r in refs): continue
             done |= building('r' + rel.get('id'), t, [world(*nodes[r]) for r in refs]) is not None
         if done: seen.add('r' + rel.get('id'))
+
+for b in MORE:
+    p = list(zip(b[1::2], b[2::2]))
+    if dist(p + [(sum(b[1::2]) / len(p), sum(b[2::2]) / len(p))]).min() >= o.clear / 2: blds.append([b[0]] + r1(p))
+
 
 def water():
     """the open water within --water of the course: [[rings, n0, x0, y0, ... (its shore), n1, ... (an island)], ...]"""

@@ -13,9 +13,9 @@ import { mtsacRoped } from './mtsacProps.js';
  * The rope between two stakes, about 6 m of it: x0, y0, z0 .. of 13 points along it (P, 39 numbers a span), the ground under its middle
  * (M, x, y, z), the course's meter at each end (S) and which side of the way it is on.
  * @typedef {{ n: number, n0: number, after: number, P: Float32Array, M: Float32Array, S: Float32Array, side: Int8Array, last: Uint8Array,
- *   inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number) => boolean }} Ropes
+ *   inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
  * n0: how many of them stand from the start (first in the lists); the rest are put up once everyone is past race meter `after`.
- * inWay: whether something at (x, y), by the way at race meter s, stands in another stretch's; clear: whether it is outside them all
+ * inWay: whether something at (x, y), by the way at race meter s, stands in another stretch's; clear: how far outside them all it is (negative: inside), late: once the field has gone from the start
  */
 
 /** how far inside its edge every runner keeps (m): a rope no further in than this is in nobody's way */ const LANE = 0.45;
@@ -49,9 +49,9 @@ function* wayOf(v) {
       if (!wider) continue;
     }
     const lap = f !== i, add = (/** @type {number} */ k) => { const c = at.get(k); if (!c) at.set(k, [f]); else if (c[c.length - 1] !== f && (!lap || !c.includes(f))) c.push(f); };
-    // (where it starts, ends or widens all at once, the squares just before and after it too: no other meter's strip has those)
+    // (the squares half a meter before and after it: a point just over a square's edge is on it too; further where it starts, ends or widens all at once: no other meter's strip has those)
     const lone = i === 0 || i === n - 1 || Math.abs(h - v.hw(s - 1)) > 0.3 || Math.abs(h - v.hw(s + 1)) > 0.3, w = h + off + 1;
-    for (const b of lone ? [-0.8, 0.8] : [0]) for (let u = -w, cx = NaN, cy = NaN; ; u = Math.min(w, u + 2)) {
+    for (const b of lone ? [-0.8, 0.8] : [-0.5, 0.5]) for (let u = -w, cx = NaN, cy = NaN; ; u = Math.min(w, u + 2)) {
       const x = Math.floor((a.x + a.ty * u + a.tx * b) / CELL), y = Math.floor((a.y - a.tx * u + a.ty * b) / CELL);
       if (x !== cx || y !== cy) {
         add(cell(x, y));
@@ -275,7 +275,7 @@ function* spansOf(v, W, runs) {
   const counts = runs.map(({ L }) => Math.max(1, Math.round(long(L) / STAKES))), n = counts.reduce((a, b) => a + b, 0), Q = (PTS + 1) * 3;
   /** @type {Ropes} */
   const R = { n, n0: counts.reduce((a, b, r) => a + (runs[r].late ? 0 : b), 0), after: W.wide - BEHIND, P: new Float32Array(n * Q), M: new Float32Array(n * 3), S: new Float32Array(n * 2), side: new Int8Array(n), last: new Uint8Array(n),
-    inWay: (x, y, s) => deep(W, x, y, W.first[Math.max(0, Math.min(W.n - 1, Math.round(s) + BEHIND))] - BEHIND) > LANE, clear: (x, y) => deep(W, x, y, NaN) < -0.5 };
+    inWay: (x, y, s) => deep(W, x, y, W.first[Math.max(0, Math.min(W.n - 1, Math.round(s) + BEHIND))] - BEHIND) > LANE, clear: (x, y, late) => -deep(W, x, y, NaN, 0, late) };
   let i = 0;
   for (let r = 0; r < runs.length; r++) {
     const { L, side } = runs[r], m = counts[r] * PTS, step = long(L) / m;

@@ -25,6 +25,10 @@ export const KNOWN = {
     [1178, -1224, 'the parkway: what is missing lies on the course itself']],
   khp: [[958, -665, 'a lane on the map that the photo does not show']],
   hyeres: [[497, -335, "a street end at the track's fence"]],
+  fanshawe: [[329, -13, 'the cart path ends at a tee'], [603, -274, 'the cart path ends on the fairway'], [659, -340, 'the cart path ends in the trees'], [634, -418, 'the cart path ends on the fairway'],
+    [656, -538, 'the cart path ends on the fairway'], [603, -484, 'the cart path ends on the fairway'],
+    [387, -308, 'the cart path ends at a tee'], [432, -304, 'the cart path ends at a tee']],
+  kenyon: [[562, -585, 'the gravel drive ends in a gravel lot'], [597, -498, 'the edge of the gravel lot'], [142, -491, 'the yard meets the lane']],
   challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin']],
   obetz: [[659, -361, 'the drive ends at the field']],
   saxton: [[422, -364, 'the edge of a parking lot, at the trees']],
@@ -62,6 +66,11 @@ export const KNOWN = {
   oakville: [[543, -91, 'the map has the road go on, but the photo shows only trees']],
   mis: [[724, -1266, 'the course leaves the lane, which goes on beside it']],
   polegreen: [[153, -450, 'the drive ends at the field']],
+  timpanogos: [[383, -441, 'the cart path ends at a green'], [470, -387, 'the cart path ends at a tee'], [487, -392, 'the cart path ends at a tee'], [233, -516, 'the cart path ends in the dirt'],
+    [306, -500, 'the cart path ends at a tee'], [125, -431, 'the cart path ends at a tee'], [326, -293, 'the cart path ends at a tee'], [547, -89, 'the cart path ends at a green'],
+    [558, -225, 'the cart path ends at a tee'], [391, -262, 'the cart path ends at a tee']],
+  abbey: [[450, -364, 'the cart path ends in the grass'], [317, -473, 'the cart path ends in the grass'], [357, -500, 'the cart path ends in the grass'], [319, -505, 'the cart path ends in the grass'], [534, -470, 'the cart path ends in the grass'], [608, -459, 'the cart path ends in the grass'], [521, -480, 'the cart path ends in the grass'], [592, -527, 'the cart path ends in the grass'], [320, -650, 'the cart path ends in the grass'], [380, -659, 'the cart path ends in the grass']],
+  cottonwood: [[754, -309, 'the edge of a parking lot']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
 
