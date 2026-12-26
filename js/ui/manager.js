@@ -610,10 +610,16 @@ function guessSummers(d) {
   const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
   if (!el) return;
   const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), key = guessKey(d, k);
-  let sum = 0, i = 0;
+  let sum = 0, i = 0, /** @type {ReturnType<typeof CO.summerSteps> | null} */ once = null;
   const step = () => {
     if (!el.isConnected || guessKey(d, k) !== key) return;
-    sum += CO.summerOnce(d, k, i++);
+    // (a week of it at a time: a whole summer held the page up)
+    once ??= CO.summerSteps(d, k, i);
+    for (const t0 = performance.now(); ;) {
+      const r = once.next();
+      if (r.done) { sum += r.value; i++; once = null; break; }
+      if (performance.now() - t0 > 4) { setTimeout(step, 0); return; }
+    }
     if (i < CO.GUESSES) { setTimeout(step, 20); return; }
     const n = Math.round(sum / CO.GUESSES);
     GUESS.set(key, n); el.textContent = guessText(d, n);

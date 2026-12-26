@@ -306,10 +306,18 @@ export function summerGuess(d, k, n = GUESSES) {
 export const GUESSES = 6;
 /** One of those times: how many sore or hurt at the end of it. @param {Team} d @param {SummerKey} k @param {number} i */
 export function summerOnce(d, k, i) {
+  const g = summerSteps(d, k, i);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** the same, a week of it at a time, for a page that is to stay live meanwhile @param {Team} d @param {SummerKey} k @param {number} i @returns {Generator<void, number>} */
+export function* summerSteps(d, k, i) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${d.wi}:summer:${i}`));
   const t = /** @type {Team} */ ({ ...d, auto: true, summer: { s: d.season, k }, plan: newPlan('base', 0), jv: newPlan('base', 0),
     roster: d.roster.map(copyOf) });
-  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
+  for (applyTeamAuto(t); inSummer(t); t.wi++, applyTeamAuto(t)) {
+    for (const a of t.roster) runnerWeek(t, a, { rng, raceWeek: false, rep: noReport() });
+    yield;
+  }
   return t.roster.filter((a) => a.sore || a.injury > 0).length;
 }
 
