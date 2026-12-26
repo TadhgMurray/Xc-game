@@ -3,6 +3,7 @@
 // place, outline and heights are measured in the course's laser scan (USGS 3DEP: Boston 2021, Terre Haute 2017, Fresno 2021) and
 // looked at on the aerial photo. Meters of the course's own world, heights over the ground there.
 
+/* eslint max-params: off -- faces and beams by their corners, sizes and colors */
 import { shade } from '../util.js';
 
 /** @typedef {[number, number]} P2 */
@@ -10,8 +11,10 @@ import { shade } from '../util.js';
 /** @typedef {import('./solids.js').Solids} Solids */
 /** @typedef {(x: number, y: number) => number} Land */
 
-const CONC = '#dcd9d0', CONC_LT = '#eae8e1', CONC_DK = '#c3bfb4', JOINT = '#b9b5aa', GLASS = '#3d4b59', WHITE = '#e9e8e4';
-const STONE = '#8f887b', STONE_LT = '#a69e8f', STONES = ['#7f786c', '#9c9486', '#877c6d', '#a29b8d'];
+const CONC = '#dcd9d0', CONC_LT = '#eae8e1', CONC_DK = '#c3bfb4', GLASS = '#3d4b59', WHITE = '#e9e8e4';
+const PAINT = '#efece2', EDGE = '#8d8a80', LINE = '#aaa79b', DIRT = '#b5af9f', STAIN = '#cdc7b6', STAIN2 = '#d9d3c4', PATCH = '#f6f4ed', PANE = '#4a4f50', DOOR = '#a5282a', BENCH = '#4d5a4a';
+const MORTAR = '#5d5347', TILE = '#7d5a48', TILES = ['#6e4d3d', '#8a6551', '#75543f'], BLOCKS = ['#8d7656', '#7b6549', '#9c8662', '#85817a', '#716656', '#a38a5f', '#8f8a82', '#6b5945'], PALE = ['#b9bcb6', '#adb1ac', '#c4c5be'];
+const RUST = '#74392a', RUST_DK = '#55302a', ROOF = '#a4503a', IVY = ['#3f5a2b', '#4c6a33', '#35502a', '#5b7538'], STONE_LT = '#a69e8f';
 const METAL = '#cfd6d4', GREEN = '#7f9890', WOOD = '#8b6f58', BROWN = '#7d6a5f';
 
 /** the lowest ground along an outline, and the highest @param {Land} land @param {number[][]} p @returns {[number, number]} */
@@ -30,7 +33,6 @@ function frame(a, b, sg = 1) {
 }
 /** a face on a solid's side, whichever way its corners were given: turned to look along (nx, ny) @param {Solids} S @param {P3[]} q @param {string} c
  * @param {number} nx @param {number} ny @param {boolean} [fine] */
-// eslint-disable-next-line max-params -- a face and which way it looks
 function on(S, q, c, nx, ny, fine = false) {
   const [a, b, d] = q, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
   S.face((uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny < 0 ? q.slice().reverse() : q, c, fine);
@@ -49,14 +51,13 @@ const seat = (/** @type {number} */ w) => 3.5 + (w - 9.4) * 0.372;
  * the races on this course were run past it.) @param {Solids} S @param {Land} land @param {P2} a @param {P2} b its foot by the track @param {number} sg
  * @param {string} name @param {boolean} box with the press box on top
  */
-// eslint-disable-next-line max-params -- a stand's place
 function stand(S, land, a, b, sg, name, box) {
   const F = frame(a, b, sg), track = F.at(F.l / 2, -6, 0), z = land(track[0], track[1]), P = (/** @type {number} */ u, /** @type {number} */ w, /** @type {number} */ h) => F.at(u, w, z + h);
   const foot = [...BOW.map(([u, w]) => P(u, w, 0)), P(116.6, 0, 0), P(0, 0, 0)].map((q) => [q[0], q[1]]), lo = Math.min(-0.6, under(land, foot)[0] - z - 0.6);
   S.begin('stand', name).foot.push(/** @type {P2[]} */ (foot));
   const prof = (/** @type {number} */ w) => [[0, lo], [0, 1.35], [6.4, 2.55], [9.4, 2.7], [9.4, 3.5], [w - 0.4, seat(w - 0.4)], [w - 0.4, seat(w) + 0.35], [w, seat(w) + 0.35], [w, lo]];
-  S.loft(BOW.map(([u, w]) => prof(w).map(([q, h]) => P(u, q, h))), (k) => [CONC, CONC_DK, CONC_LT, CONC, CONC_DK, CONC, CONC_LT, CONC_LT, CONC][k], { cap: CONC_LT });
-  // its rows: the shade under each bench
+  S.loft(BOW.map(([u, w]) => prof(w).map(([q, h]) => P(u, q, h))), (k) => [CONC, CONC_DK, CONC_LT, CONC, CONC_DK, PAINT, EDGE, PAINT, CONC][k], { cap: PAINT });
+  // its rows of benches, dark green slats: steps from the side
   const reach = (/** @type {number} */ w) => { // from where to where the stand is that deep
     /** @type {[number, number]} */ const r = [0, 116.6];
     if (w > 20) for (let i = 0; i + 1 < BOW.length; i++) {
@@ -67,49 +68,97 @@ function stand(S, land, a, b, sg, name, box) {
     return r;
   };
   for (let i = 1; i < 32; i++) {
-    const w = i < 6 ? i * 1.03 : 9.4 + (i - 5.4) * 1.03, h = (/** @type {number} */ q) => (i < 6 ? 1.35 + q * 0.1875 : seat(q)) + 0.03, [u0, u1] = reach(w + 1);
-    if (u1 - u0 < 4) continue;
-    const q = [P(u0 + 0.4, w, h(w)), P(u1 - 0.4, w, h(w)), P(u1 - 0.4, w + 0.34, h(w + 0.34)), P(u0 + 0.4, w + 0.34, h(w + 0.34))];
-    S.face(sg > 0 ? q.reverse() : q, JOINT, true);
+    const w = i < 6 ? i * 1.03 : 9.4 + (i - 5.4) * 1.03, h = (i < 6 ? 1.35 + w * 0.1875 : seat(w)) + 0.16, [u0, u1] = reach(w + 1);
+    if (u1 - u0 > 4) S.beam(P(u0 + 0.25, w, h), P(u1 - 0.25, w, h), 0.62, 0.4, BENCH);
   }
-  // the back wall: a darker foot, and the lines between its castings
-  for (let i = 0; i + 1 < BOW.length; i++) {
-    const [u0, w0] = BOW[i], [u1, w1] = BOW[i + 1], A = P(u0, w0, 0), B = P(u1, w1, 0), l = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = ((B[1] - A[1]) / l) * sg, ny = (-(B[0] - A[0]) / l) * sg;
-    const at = (/** @type {number} */ t, /** @type {number} */ h) => /** @type {P3} */ ([A[0] + (B[0] - A[0]) * t + nx * 0.03, A[1] + (B[1] - A[1]) * t + ny * 0.03, z + h]);
-    const n = Math.max(1, Math.round(l / 2.7)), top = (/** @type {number} */ t) => seat(w0 + (w1 - w0) * t);
-    on(S, [at(0, lo), at(1, lo), at(1, 0.9), at(0, 0.9)], CONC_DK, nx, ny);
-    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, e = 0.05 / l; on(S, [at(t - e, 0.9), at(t + e, 0.9), at(t + e, top(t) - 0.2), at(t - e, top(t) - 0.2)], JOINT, nx, ny, true); }
-    for (let h = 3.4; h < 13; h += 2.5) if (h < Math.min(top(0), top(1)) - 0.4) on(S, [at(0, h), at(1, h), at(1, h + 0.09), at(0, h + 0.09)], JOINT, nx, ny, true);
-  }
-  // and on both ends, up to the seats
+  backWall(S, land, P, sg, lo, box);
+  // both ends: the same lines carried round, small windows under the upper seats
   for (const [u, e] of [[0, -1], [116.6, 1]]) {
-    const p = P(u + e, 0, 0), q = P(u, 0, 0), nx = p[0] - q[0], ny = p[1] - q[1], line = (/** @type {number} */ w) => (w < 9.4 ? 1.35 + w * 0.15 : seat(w)) - 0.12;
-    for (let w = 2.5; w < 19.5; w += 2.5) on(S, [P(u + e * 0.03, w - 0.05, lo), P(u + e * 0.03, w + 0.05, lo), P(u + e * 0.03, w + 0.05, line(w)), P(u + e * 0.03, w - 0.05, line(w))], JOINT, nx, ny, true);
-    on(S, [P(u + e * 0.03, 9.5, seat(9.5) - 0.45), P(u + e * 0.03, 19.9, seat(19.9) - 0.45), P(u + e * 0.03, 19.9, seat(19.9)), P(u + e * 0.03, 9.5, seat(9.5))], CONC_LT, nx, ny);
-    on(S, [P(u + e * 0.02, 0, lo), P(u + e * 0.02, 20, lo), P(u + e * 0.02, 20, 0.9), P(u + e * 0.02, 0, 0.9)], CONC_DK, nx, ny);
+    const o = P(u + e, 0, 0), q = P(u, 0, 0), nx = o[0] - q[0], ny = o[1] - q[1], base = land(...xy(P(u + e, 10, 0))) - z, top = (/** @type {number} */ w) => (w < 9.4 ? 1.35 + w * 0.17 : seat(w));
+    const put = (/** @type {number} */ w0, /** @type {number} */ w1, /** @type {number} */ h0, /** @type {number} */ h1, /** @type {string} */ c, d = 0.03, fine = false) =>
+      on(S, [P(u + e * d, w0, base + h0), P(u + e * d, w1, base + h0), P(u + e * d, w1, base + h1), P(u + e * d, w0, base + h1)], c, nx, ny, fine);
+    on(S, [P(u + e * 0.02, 0, lo), P(u + e * 0.02, 20, lo), P(u + e * 0.02, 20, base + 0.45), P(u + e * 0.02, 0, base + 0.45)], DIRT, nx, ny);
+    for (const h of LINES) { let w = 0.2; while (w < 19 && top(w) - 0.5 < base + h) w += 0.4; if (w < 19) put(w, 19.9, h, h + 0.1, LINE, 0.03, true); }
+    for (let w = 11.6; w < 19; w += 2.4) if (top(w) - 0.6 > base + 3.5) put(w, w + 1.1, 2.3, 3.45, PANE, 0.05);
+    on(S, [P(u + e * 0.03, 9.5, seat(9.5) - 0.3), P(u + e * 0.03, 19.9, seat(19.9) - 0.3), P(u + e * 0.03, 19.9, seat(19.9)), P(u + e * 0.03, 9.5, seat(9.5))], EDGE, nx, ny);
+    for (let i = 0; i < 7; i++) { const w = 10 + rnd(i + u) * 9.4; put(w, w + 0.12 + rnd(i + 31) * 0.2, top(w) - base - 0.35 - 0.6 - rnd(i + 9) * 1.6, top(w) - base - 0.3, STAIN, 0.025, true); }
   }
   if (!box) return;
-  const [u0, u1, w0, w1, h0, h1] = [48, 74, 31.2, 34, seat(31.2) - 0.5, 15.7], c = [P(u0, w0, 0), P(u1, w0, 0), P(u1, w1, 0), P(u0, w1, 0)];
-  S.prism(c, z + h0, z + h1, WHITE, CONC_LT, 0);
+  // the raised middle, its back one with the wall's: the press box
+  const [u0, u1, w0, h1] = [48, 74, 31.2, 15.7], /** @type {[number, number][]} */ back = [[74, 34.1], [70, 35], [65, 35.9], [60, 36.4], [55, 36.4], [50, 35.9], [48, 35.6]];
+  S.prism([[u0, w0], [u1, w0], ...back].map(([u, w]) => P(u, w - (w > w0 ? 0.06 : 0), 0)), z + seat(w0) - 0.5, z + h1, PAINT, EDGE, 0);
   const f = P(0, -1, 0), g = P(0, 0, 0);
   on(S, [P(u0 + 0.6, w0 - 0.05, h1 - 2.3), P(u1 - 0.6, w0 - 0.05, h1 - 2.3), P(u1 - 0.6, w0 - 0.05, h1 - 0.9), P(u0 + 0.6, w0 - 0.05, h1 - 0.9)], GLASS, f[0] - g[0], f[1] - g[1]);
 }
+/** @param {P3} p @returns {P2} */
+const xy = (p) => [p[0], p[1]];
+/** the lines run round it, in meters over the ground: above, between and below its two bands of windows */
+const LINES = [1.65, 2.05, 2.8, 3.55, 4.6, 5.45, 5.85, 6.35];
+/** where its windows are, out from the middle to each side: one, then in twos and threes */
+const PANES = [6.2, 11.6, 13.6, 19, 21, 26.4, 28.2, 30, 35, 36.8, 41.6, 43.4, 48, 52];
+/**
+ * The back of a stand: smooth white concrete, with lines run around it between two bands of windows, a dark edge on top and what the rain
+ * has left under that. The west one has its red door in the middle, under a ledge between two round piers, the figures over it and seven
+ * small windows one above the other. (By the photographs of it, Boston Preservation Alliance and The Arts Fuse, 2024. The name cut in it is left out.)
+ * @param {Solids} S @param {Land} land @param {(u: number, w: number, h: number) => P3} P @param {number} sg @param {number} lo @param {boolean} door
+ */
+function backWall(S, land, P, sg, lo, door) {
+  const z = P(0, 0, 0)[2], deep = (/** @type {number} */ u) => { for (let i = 0; i + 1 < BOW.length; i++) if (u <= BOW[i + 1][0]) return BOW[i][1] + ((BOW[i + 1][1] - BOW[i][1]) * (u - BOW[i][0])) / (BOW[i + 1][0] - BOW[i][0]); return 20; };
+  const top = (/** @type {number} */ u) => (door && u > 48 && u < 74 ? 15.7 : seat(deep(u)) + 0.35), foot = (/** @type {number} */ u) => land(...xy(P(u, deep(u) + 0.6, 0))) - z, M = 60.8, G = foot(M);
+  /** on the wall from u0 to u1, heights over the track, d out from it: bent where the wall is */
+  const put = (/** @type {number} */ u0, /** @type {number} */ u1, /** @type {(u: number) => number} */ a, /** @type {(u: number) => number} */ b, /** @type {string} */ c, d = 0.03, fine = false) => {
+    const U = [u0, ...BOW.map((q) => q[0]).filter((u) => u > u0 + 1e-6 && u < u1 - 1e-6), u1];
+    for (let i = 0; i + 1 < U.length; i++) {
+      const [p, q] = [U[i], U[i + 1]], A = P(p, deep(p), 0), B = P(q, deep(q), 0), l = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = ((B[1] - A[1]) / l) * sg, ny = (-(B[0] - A[0]) / l) * sg;
+      const at = (/** @type {P3} */ o, /** @type {number} */ h) => /** @type {P3} */ ([o[0] + nx * d, o[1] + ny * d, z + h]);
+      on(S, [at(A, a(p)), at(B, a(q)), at(B, b(q)), at(A, b(p))], c, nx, ny, fine);
+    }
+  };
+  const flat = (/** @type {number} */ h) => () => G + h, box = (/** @type {number} */ u, /** @type {number} */ w, /** @type {number} */ h0, /** @type {number} */ h1, /** @type {string} */ c, d = 0.05, fine = false) => put(u - w / 2, u + w / 2, flat(h0), flat(h1), c, d, fine);
+  put(0, 116.6, () => lo, (u) => foot(u) + 0.45, DIRT, 0.02);
+  put(0, 48, (u) => top(u) - 0.35, top, EDGE); put(74, 116.6, (u) => top(u) - 0.35, top, EDGE); if (door) put(48.1, 73.9, () => 15.35, () => 15.7, EDGE); else put(48, 74, (u) => top(u) - 0.35, top, EDGE);
+  for (const h of LINES) if (door) { put(0.2, M - 3.4, flat(h), flat(h + 0.1), LINE); put(M + 3.4, 116.4, flat(h), flat(h + 0.1), LINE); } else put(0.2, 116.4, (u) => foot(u) + h, (u) => foot(u) + h + 0.1, LINE);
+  for (const o of PANES) for (const e of [-1, 1]) for (const [h0, h1] of [[2.3, 3.45], [5.1, 6.2]]) {
+    const u = M + o * e, g = door ? G : foot(u);
+    if (g + h1 > top(u) - 0.6) continue;
+    put(u - 0.72, u + 0.72, () => g + h0 - 0.1, () => g + h1 + 0.1, LINE, 0.04, true); put(u - 0.6, u + 0.6, () => g + h0, () => g + h1, PANE, 0.055);
+  }
+  // what the rain left: streaks down from the edge, longer and shorter, and a paler patch here and there where it was painted over
+  for (let i = 0; i < 90; i++) { const u = 1 + rnd(i * 3 + 400) * 114, w = 0.12 + rnd(i * 3 + 401) * 0.3, l = 0.5 + rnd(i * 3 + 402) ** 2 * 5; if (u < 47.5 || u > 74.5 || (u > 49 && u < 73)) put(u, u + w, (q) => Math.max(foot(q) + 6.8, top(q) - 0.35 - l), (q) => top(q) - 0.33, i % 3 ? STAIN : STAIN2, 0.024, true); }
+  for (let i = 0; i < 26; i++) { const u = 3 + rnd(i * 5 + 800) * 104, w = 1.2 + rnd(i * 5 + 801) * 2.4, h = 6.8 + rnd(i * 5 + 802) * 6, k = 0.6 + rnd(i * 5 + 803) * 1.6; if (foot(u) + h + k < Math.min(top(u), top(u + w)) - 0.6) put(u, u + w, (q) => foot(q) + h, (q) => foot(q) + h + k, PATCH, 0.022); }
+  if (!door) return;
+  for (let i = 0; i < 7; i++) { box(M, 1.05, 7.35 + i * 1.2 - 0.1, 8.05 + i * 1.2 + 0.1, LINE, 0.04, true); box(M, 0.85, 7.35 + i * 1.2, 8.05 + i * 1.2, PANE); }
+  for (const o of [1.2, 1.8, 2.4]) for (const e of [-1, 1]) box(M + o * e, 0.1, 4.6, 15.2, LINE, 0.035, true);
+  // the door, its piers and its ledge
+  const slab = (/** @type {number} */ u0, /** @type {number} */ u1, /** @type {number} */ out, /** @type {number} */ h0, /** @type {number} */ h1, /** @type {string} */ c) => {
+    const n = 4, q = Array.from({ length: n + 1 }, (_, i) => { const u = u0 + ((u1 - u0) * i) / n, t = Math.min(i, n - i) / (n / 2); return P(u, deep(u) + out * (0.55 + 0.45 * Math.min(1, t * 1.6)), 0); });
+    S.prism([P(u0, deep(u0) - 0.3, 0), ...q, P(u1, deep(u1) - 0.3, 0)], z + G + h0, z + G + h1, c, EDGE, 0);
+  };
+  box(M, 3.4, 0, 3.15, DOOR, 0.05); box(M, 0.08, 0, 3.15, '#6e1c1a', 0.06, true); box(M, 4.2, -0.4, 0.12, CONC_DK, 0.055);
+  slab(M - 3.2, M - 1.75, 0.8, -0.7, 3.7, PAINT); slab(M + 1.75, M + 3.2, 0.8, -0.7, 3.7, PAINT); slab(M - 3.9, M + 3.9, 1.25, 3.6, 4.1, PAINT);
+  // the figures over it, in relief: lit and in shade
+  for (const [u, h, w, k, c] of /** @type {[number, number, number, number, string][]} */ ([[-0.9, 5.2, 0.5, 1.5, PATCH], [-0.45, 5.6, 0.45, 1.3, STAIN], [0, 4.9, 0.6, 1.7, PATCH], [0.5, 5.5, 0.4, 1.4, STAIN2], [0.95, 5.3, 0.5, 1.4, PATCH],
+    [-0.9, 6.3, 0.35, 0.36, WHITE], [0.05, 6.55, 0.35, 0.36, WHITE], [0.95, 6.35, 0.35, 0.36, WHITE], [-0.3, 4.6, 1.5, 0.35, STAIN], [0.7, 4.55, 0.8, 0.5, PATCH]])) box(M + u, w, h, h + k, c, 0.05 + 0.004 * h, true);
+}
 
 // ---------------------------------------------------------------- the bear dens
-/** the walls of their three yards: how thick, how high, and their middle line @type {[number, number, P2[]][]} */
+/** the stone walls of their three yards: how high, and their middle line, with how much higher the wall curves up there @type {[number, [number, number, number?][]][]} */
 const DENS = [
-  [2.2, 3.5, [[774.3, -165.6], [785, -179.6], [796.3, -194.6]]], // (the front one, by the path)
-  [1.5, 3.6, [[796.3, -194.2], [802, -190], [808.4, -185.6]]],
-  [0.9, 3.1, [[773.7, -165], [778.8, -162.9], [782, -166.2], [787, -167.7], [794.6, -166.5]]],
-  [1.4, 3.5, [[799.7, -173], [808.6, -185.6], [814, -192]]],
-  [0.9, 3.5, [[814, -191.9], [820, -189], [827, -187]]],
-  [1.1, 3.3, [[826.8, -187.2], [825, -175], [823.4, -162.8]]],
-  [0.9, 3.1, [[823.8, -162.9], [819, -163.5], [814.3, -165.2]]],
-  [1, 3, [[847.4, -164], [853, -166], [859.4, -168.9]]],
-  [1, 3.1, [[847.7, -164.2], [843.2, -176], [840.8, -187.6]]],
-  [0.8, 3.6, [[840.8, -187.5], [847, -190.6], [853, -195.2], [858, -202], [860.4, -210], [861, -218], [860, -225.2]]],
-  [1, 3.3, [[859.8, -225.1], [871, -229.2], [882.3, -233.4]]],
-  [1, 3.4, [[882.2, -233.5], [884.4, -224], [885, -213], [884, -203], [880.4, -191], [875, -182], [867, -175]]],
+  [3.1, [[773.7, -165], [778.8, -162.9, 0.4], [782, -166.2, 0.6], [784.4, -166.9, 1.1], [787, -167.7, 1.6], [789.5, -167.3, 1.9], [794.6, -166.5, 1.9]]],
+  [3.5, [[799.7, -173], [808.6, -185.6], [814, -192]]],
+  [3.1, [[823.8, -162.9], [819, -163.5, 0.2], [814.3, -165.2, 0.7]]],
+  [3, [[847.4, -164], [853, -166], [859.4, -168.9]]],
+  [3.3, [[859.8, -225.1], [866.8, -227.7, 0.2], [869.2, -228.5, 0.7], [871, -229.2, 1.1], [873.3, -230.1, 1.4], [882.3, -233.4, 1.4]]],
+  [3.4, [[882.2, -233.5], [884.4, -224], [885, -213], [884, -203], [880.4, -191], [875, -182], [867, -175]]],
+];
+/** and the iron bars on their open sides, level on top whatever the ground does: how high, how wide the metal roof over them (0: none), the line @type {[number, number, P2[]][]} */
+const BARS = [
+  [3.9, 2.8, [[774.3, -165.6], [785, -179.6], [796.3, -194.6]]], // (the front, by the path)
+  [3.8, 2.4, [[796.3, -194.2], [802, -190], [808.4, -185.6]]],
+  [3.5, 0, [[814, -191.9], [820, -189], [827, -187]]],
+  [3.3, 0, [[826.8, -187.2], [825, -175], [823.4, -162.8]]],
+  [3.1, 0, [[847.7, -164.2], [843.2, -176], [840.8, -187.6]]],
+  [3.6, 0, [[840.8, -187.5], [847, -190.6], [853, -195.2], [858, -202], [860.4, -210], [861, -218], [860, -225.2]]],
 ];
 /** the three small houses in them: how high, their corners @type {[number, P2[]][]} */
 const HOUSES = [
@@ -117,54 +166,105 @@ const HOUSES = [
   [3.7, [[859, -169.4], [866.4, -175.2], [871.6, -168], [864, -162.4]]],
   [4.2, [[884.4, -205.4], [884.8, -214], [894.2, -214], [893, -204.4]]],
 ];
-/** They are roofless yards of stone walls and iron, left as they were when the bears went. @param {Solids} S @param {Land} land */
+/** which way is square to a line at each of its corners, as long as keeps what follows it as wide @param {(readonly [number, number, number?])[]} L @returns {P2[]} */
+const square = (L) => L.map((b, i) => {
+  const a = L[Math.max(0, i - 1)], c = L[Math.min(L.length - 1, i + 1)], u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - b[0], c[1] - b[1]];
+  const p = Math.hypot(u[0], u[1]), q = Math.hypot(w[0], w[1]), x = (p ? u[0] / p : 0) + (q ? w[0] / q : 0), y = (p ? u[1] / p : 0) + (q ? w[1] / q : 0), l = Math.hypot(x, y), k = i && i < L.length - 1 ? 2 / l : 1;
+  return [(y / l) * k, (-x / l) * k];
+});
+/** the outline of a strip along a line, e to each side @param {(readonly [number, number, number?])[]} L @param {P2[]} N @param {number} e @returns {P2[]} */
+const strip = (L, N, e) => [...L.map((q, i) => /** @type {P2} */ ([q[0] + N[i][0] * e, q[1] + N[i][1] * e])), ...L.map((q, i) => /** @type {P2} */ ([q[0] - N[i][0] * e, q[1] - N[i][1] * e])).reverse()];
+/**
+ * Roofless yards left as they were when the bears went: walls of big coursed blocks with a tiled edge, some of them painted over pale, ivy down
+ * them, and rusty bars on the open sides, at the front under a metal roof. (As the Historic American Buildings Survey of 2005 describes
+ * them and photographs of 2018 and 2019 show them; which sides are bars, by the scan: tops dead level over falling ground.) @param {Solids} S @param {Land} land
+ */
 function bearDens(S, land) {
-  DENS.forEach(([t, h, L], n) => {
-    const s = S.begin('den', `bear dens, wall ${n}`), m = L.length;
-    /** @type {P2[]} */ const N = L.map((_, i) => { // square to it at each corner, as long as keeps it as thick
-      const [a, b, c] = [L[Math.max(0, i - 1)], L[i], L[Math.min(m - 1, i + 1)]], u = [b[0] - a[0], b[1] - a[1]], w = [c[0] - b[0], c[1] - b[1]];
-      const p = Math.hypot(u[0], u[1]), q = Math.hypot(w[0], w[1]), x = (p ? u[0] / p : 0) + (q ? w[0] / q : 0), y = (p ? u[1] / p : 0) + (q ? w[1] / q : 0), l = Math.hypot(x, y), k = i && i < m - 1 ? 2 / l : 1;
-      return [(y / l) * k, (-x / l) * k];
-    });
-    const ring = (/** @type {number} */ i, /** @type {number} */ e, /** @type {number} */ z0, /** @type {number} */ z1) => {
-      const [x, y] = L[i], [nx, ny] = N[i], g = land(x, y);
-      return [[-1, z0], [1, z0], [1, z1], [-1, z1]].map(([k, z]) => /** @type {P3} */ ([x + nx * k * e, y + ny * k * e, g + z]));
+  const T = 0.47;
+  DENS.forEach(([h, L], n) => {
+    const s = S.begin('den', `bear dens, wall ${n}`), N = square(L), top = L.map(([x, y, k = 0]) => land(x, y) + h + k);
+    const ring = (/** @type {number} */ i, /** @type {number} */ t, /** @type {number} */ e, /** @type {number | null} */ d0, /** @type {number} */ d1) => { // between the i-th corner and the next, t of the way
+      const j = Math.min(L.length - 1, i + 1), m = (/** @type {number} */ a, /** @type {number} */ b) => a + (b - a) * t, x = m(L[i][0], L[j][0]), y = m(L[i][1], L[j][1]), nx = m(N[i][0], N[j][0]), ny = m(N[i][1], N[j][1]), z = m(top[i], top[j]);
+      const z0 = d0 === null ? land(x, y) - 1.2 : z + d0;
+      return [[-1, z0], [1, z0], [1, z + d1], [-1, z + d1]].map(([k, q]) => /** @type {P3} */ ([x + nx * k * e, y + ny * k * e, q]));
     };
-    S.loft(L.map((_, i) => ring(i, t / 2, -1.2, h - 0.2)), STONE); S.loft(L.map((_, i) => ring(i, t / 2 + 0.09, h - 0.24, h)), STONE_LT);
-    s.foot.push([...L.map((q, i) => /** @type {P2} */ ([q[0] + N[i][0] * t / 2, q[1] + N[i][1] * t / 2])), ...L.map((q, i) => /** @type {P2} */ ([q[0] - N[i][0] * t / 2, q[1] - N[i][1] * t / 2])).reverse()]);
-    // its stones, on both sides
-    for (let i = 0; i + 1 < m; i++) for (const sg of [-1, 1]) {
-      const A = [L[i][0] + N[i][0] * sg * t / 2, L[i][1] + N[i][1] * sg * t / 2], B = [L[i + 1][0] + N[i + 1][0] * sg * t / 2, L[i + 1][1] + N[i + 1][1] * sg * t / 2];
-      stones(S, land, A, B, h - 0.3, n * 97 + i * 31 + sg);
+    S.loft(L.map((_, i) => ring(i, 0, T, null, -0.22)), MORTAR); s.foot.push(strip(L, N, T));
+    for (let i = 0; i + 1 < L.length; i++) {
+      // its edge: tiled lengths, not all quite level any more, one gone here and there
+      const l = Math.hypot(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1]), m = Math.max(1, Math.round(l / 1.3));
+      for (let k = 0; k < m; k++) { const q = n * 57 + i * 19 + k, a = rnd(q) * 0.1; if (rnd(q + 0.5) > 0.1) S.loft([k / m, (k + 1) / m].map((t) => ring(i, t, T + 0.13, -0.26, a - 0.04)), TILES[q % 3], { cap: TILE }); }
+      for (const sg of [-1, 1]) {
+        const A = [0, 1].map((t) => ring(i, t, T, null, -0.22)[sg > 0 ? 1 : 0]);
+        blocks(S, land, A[0], A[1], [top[i] - 0.22, top[i + 1] - 0.22], N[i][0] * sg, N[i][1] * sg, n * 97 + i * 31 + sg);
+      }
     }
+    for (const [i, j] of [[0, 1], [L.length - 1, L.length - 2]]) { const q = ring(i, 0, T, null, -0.22); blocks(S, land, q[0], q[1], [top[i] - 0.22, top[i] - 0.22], L[i][0] - L[j][0], L[i][1] - L[j][1], n * 97 + 900 + i); }
+  });
+  BARS.forEach(([h, roof, L], n) => {
+    const s = S.begin('shade', `bear dens, bars ${n}`), N = square(L), len = L.slice(1).map((q, i) => Math.hypot(q[0] - L[i][0], q[1] - L[i][1]));
+    let mean = 0; L.forEach(([x, y]) => { mean += land(x, y) / L.length; });
+    const z = mean + h, eave = z - (roof ? 0.62 : 0.1), at = (/** @type {number} */ i, /** @type {number} */ t, /** @type {number} */ o = 0) => /** @type {P2} */ ([L[i][0] + (L[i + 1][0] - L[i][0]) * t + N[i][0] * o, L[i][1] + (L[i + 1][1] - L[i][1]) * t + N[i][1] * o]);
+    s.foot.push(strip(L, N, roof ? roof / 2 : 0.2));
+    len.forEach((l, i) => {
+      const post = Math.max(1, Math.round(l / 4.4)), bars = Math.round(l / 0.38), up = (/** @type {P2} */ p, /** @type {number} */ z0, /** @type {number} */ z1, /** @type {number} */ w, /** @type {string} */ c, fine = false) => S.beam([p[0], p[1], z0], [p[0], p[1], z1], w, w, c, fine);
+      for (let k = i ? 1 : 0; k <= post; k++) { const p = at(i, k / post); up(p, land(p[0], p[1]) - 0.6, eave + 0.05, 0.2, RUST); }
+      for (let k = 1; k < bars; k++) { // (one out of eleven gone, one leaning)
+        const q = n * 211 + i * 71 + k, p = at(i, k / bars), g = land(p[0], p[1]);
+        if (rnd(q) > 0.09) S.beam([p[0], p[1], g - 0.2], [...(rnd(q) > 0.95 ? at(i, (k + 0.8) / bars) : p), roof ? eave : z + 0.25], 0.085, 0.085, q % 4 ? RUST_DK : RUST);
+      }
+      for (const d of [0.35, 0.5]) { const a = at(i, 0), b = at(i, 1), f = (/** @type {P2} */ p) => land(p[0], p[1]) + (eave - land(p[0], p[1])) * (d === 0.5 ? 0.6 : 0.12); S.beam([a[0], a[1], f(a)], [b[0], b[1], f(b)], 0.09, 0.09, RUST); }
+      const a = at(i, 0), b = at(i, 1); S.beam([a[0], a[1], eave], [b[0], b[1], eave], 0.16, 0.2, RUST);
+    });
+    if (!roof) return;
+    const e = roof / 2;
+    S.loft(L.map(([x, y], i) => [[-e, -0.62], [-e, -0.7], [0, -0.12], [e, -0.7], [e, -0.62], [0, 0]].map(([o, d]) => /** @type {P3} */ ([x + N[i][0] * o, y + N[i][1] * o, z + d]))), (k) => [RUST_DK, RUST_DK, RUST_DK, RUST_DK, ROOF, ROOF][k], { cap: RUST });
+    len.forEach((l, i) => { // the seams of its sheets, and where it has rusted through its paint
+      for (let k = 1; k < l / 1.1; k++) for (const o of [-1, 1]) {
+        const q = (/** @type {number} */ d, /** @type {number} */ w) => { const p = at(i, (k * 1.1 + d) / l, w * o); return /** @type {P3} */ ([p[0], p[1], z - (0.62 * w) / e + 0.02]); }, w = rnd(k * 7 + i * 3 + o) > 0.7 ? 0.8 : 0.07;
+        if (k * 1.1 + w > l) continue;
+        const c = [q(0, 0.03), q(w, 0.03), q(w, e - 0.03), q(0, e - 0.03)], up = (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]) > 0;
+        S.face(up ? c : c.reverse(), w > 0.1 ? '#8a4231' : '#8f4634', true);
+      }
+    });
   });
   HOUSES.forEach(([h, p], n) => {
     S.begin('den', `bear dens, house ${n}`).foot.push(p);
-    const [lo, hi] = under(land, p), top = (lo + hi) / 2 + h;
-    S.prism(p, lo - 0.6, top - 0.25, STONE, STONE_LT); S.prism(grown(p, 0.12), top - 0.3, top, STONE_LT, STONE_LT, 0);
-    p.forEach((q, i) => stones(S, land, q, p[(i + 1) % p.length], h - 0.5, 700 + n * 41 + i));
+    const [lo, hi] = under(land, p), top = (lo + hi) / 2 + h, cx = p.reduce((a, q) => a + q[0], 0) / p.length, cy = p.reduce((a, q) => a + q[1], 0) / p.length;
+    S.prism(p, lo - 0.6, top - 0.25, MORTAR, STONE_LT); S.prism(grown(p, 0.12), top - 0.3, top, TILE, STONE_LT, 0);
+    p.forEach((q, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - q[0], b[1] - q[1]), nx = (b[1] - q[1]) / l, ny = -(b[0] - q[0]) / l, o = Math.sign(((q[0] + b[0]) / 2 - cx) * nx + ((q[1] + b[1]) / 2 - cy) * ny); blocks(S, land, q, b, [top - 0.3, top - 0.3], nx * o, ny * o, 700 + n * 41 + i); });
   });
+}
+/** A wall's face from a to b, laid in courses: each block its own brown or gray, those painted over pale lie together, low on the wall; ivy hangs over it
+ * here and there. @param {Solids} S @param {Land} land @param {number[]} a @param {number[]} b @param {[number, number]} top at a and at b
+ * @param {number} nx @param {number} ny the way it looks @param {number} salt */
+function blocks(S, land, a, b, top, nx, ny, salt) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = Math.hypot(nx, ny), C = 0.46;
+  const P = (/** @type {number} */ u, /** @type {number} */ z, d = 0.02) => /** @type {P3} */ ([a[0] + ((b[0] - a[0]) * u) / l + (nx / f) * d, a[1] + ((b[1] - a[1]) * u) / l + (ny / f) * d, z]), tz = (/** @type {number} */ u) => top[0] + ((top[1] - top[0]) * u) / l;
+  const z0 = Math.floor((Math.min(land(a[0], a[1]), land(b[0], b[1])) - 0.4) / C) * C, zt = Math.max(...top);
+  for (let r = 0; z0 + r * C < zt; r++) for (let u = 0, k = 0; u < l - 0.05; k++) {
+    const q = salt * 13 + r * 101 + k * 7, w = Math.min(l - u, 0.55 + rnd(q) * 0.95), v = Math.min(l, u + w), z = z0 + r * C, t0 = Math.min(z + C - 0.05, tz(u)), t1 = Math.min(z + C - 0.05, tz(v)), mid = u + w / 2;
+    if (Math.min(t0, t1) > z + 0.08 && v - u > 0.12) {
+      const worn = Math.sin(mid * 0.55 + salt) + Math.sin(mid * 0.21 + salt * 2.3) + 0.6 - (z - land(a[0] + ((b[0] - a[0]) * mid) / l, a[1] + ((b[1] - a[1]) * mid) / l)) * 0.75;
+      on(S, [P(u + 0.03, z), P(v - 0.03, z), P(v - 0.03, t1), P(u + 0.03, t0)], worn > 0.45 + rnd(q + 1) * 0.5 ? PALE[Math.floor(rnd(q + 2) * 3)] : BLOCKS[Math.floor(rnd(q + 3) * BLOCKS.length)], nx, ny, true);
+    }
+    u = v;
+  }
+  for (let i = 0; i < l / 6; i++) { // ivy: thick at the edge, thinner down the wall
+    if (rnd(salt * 3 + i * 11) < 0.35) continue;
+    const m = rnd(salt * 3 + i * 11 + 1) * l, w = 0.9 + rnd(salt * 3 + i * 11 + 2) * 1.6, long = 0.9 + rnd(salt * 3 + i * 11 + 3) * 2;
+    for (let k = 0; k < 34; k++) {
+      const q = salt * 5 + i * 77 + k * 3, down = rnd(q) ** 1.6 * long, u = m + (rnd(q + 1) - 0.5) * 2 * w * (1 - (0.6 * down) / long), e = 0.17 + rnd(q + 2) * 0.16;
+      if (u < e || u > l - e) continue;
+      const z = tz(u) + 0.1 - down;
+      on(S, [P(u - e, z - e * 0.6, 0.2), P(u + e * 0.4, z - e, 0.2), P(u + e, z + e * 0.5, 0.2), P(u - e * 0.3, z + e, 0.2)], IVY[k % 4], nx, ny);
+    }
+  }
 }
 /** an outline a little wider, about its middle @param {P2[]} p @param {number} d @returns {P2[]} */
 function grown(p, d) {
   const x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length;
   return p.map((q) => { const l = Math.hypot(q[0] - x, q[1] - y); return [q[0] + ((q[0] - x) / l) * d, q[1] + ((q[1] - y) / l) * d]; });
 }
-/** single stones, darker and lighter, on a wall from a to b that faces to the right of a to b or the left of it: on the side away from its own middle
- * @param {Solids} S @param {Land} land @param {number[]} a @param {number[]} b @param {number} h @param {number} salt */
-// eslint-disable-next-line max-params -- a wall's place
-function stones(S, land, a, b, h, salt) {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, ty = (b[1] - a[1]) / l, n = Math.round(l * 1.3), za = land(a[0], a[1]), zb = land(b[0], b[1]);
-  for (let i = 0; i < n; i++) {
-    const s = salt * 13 + i * 5, w = 0.35 + rnd(s) * 0.5, u = rnd(s + 1) * (l - w), z = Math.floor(rnd(s + 2) * (h / 0.38)) * 0.38 + 0.04 + za + ((zb - za) * u) / l, c = STONES[Math.floor(rnd(s + 3) * STONES.length)];
-    if (z - land(a[0] + tx * u, a[1] + ty * u) > h - 0.34) continue;
-    for (const sg of [-1, 1]) { // (the one inside the wall is never seen)
-      const q = [[u, 0], [u + w, 0], [u + w, 0.32], [u, 0.32]].map(([d, k]) => /** @type {P3} */ ([a[0] + tx * d + ty * sg * 0.02, a[1] + ty * d - tx * sg * 0.02, z + k]));
-      on(S, q, c, ty * sg, -tx * sg, true);
-    }
-  }
-}
-
 // ---------------------------------------------------------------- roofs with walls or posts under them
 /** A long roof with a ridge over walls: from a to b along one eave, deep to its right. @param {Solids} S @param {Land} land
  * @param {{ a: P2, b: P2, deep: number, eave: number, ridge: number, wall: string, roof: string, glass?: number, gap?: number }} o glass: which side has windows (1 the far one, -1 the near one) */
