@@ -1,0 +1,7 @@
+{"id":"halswell","lap":2000,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"6000":{"who":"high school boys","official":6000.0,"run":[["lap",0,2000],["lap",0,2000],["lap",0,2000]],"length":6000,"source":"New Zealand Secondary Schools Championships 2013 course map","note":"3 whole laps of 2 km."},
+"4000":{"who":"high school girls","official":4000.0,"run":[["lap",0,2000],["lap",0,2000]],"length":4000,"source":"New Zealand Secondary Schools Championships 2013 course map","note":"2 whole laps of 2 km."}},
+"noMap":{"8000":"The championships on this course had no race of this distance.","10000":"The championships on this course had no race of this distance."}}

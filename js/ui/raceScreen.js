@@ -627,9 +627,10 @@ export class RaceView {
   brief() {
     const { race } = this;
     if (this.mode !== 'player') return '';
-    const rv = this.rival?.r ?? null, top = rv ? rivalBrief(race, rv) : '';
-    if (race.cfg.raceDay) return top + briefing(race, rv);
-    return top + (race.watch && race.player ? watchBrief(race, race.player, rv) : '');
+    const rv = this.rival?.r ?? null;
+    if (race.cfg.raceDay) return briefing(race, rv);
+    if (race.watch && race.player) return watchBrief(race, race.player, rv);
+    return rv ? rivalBrief(race, rv) : '';
   }
   startSequence() {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)

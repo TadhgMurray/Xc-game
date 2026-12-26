@@ -1962,7 +1962,7 @@ export class GroundGL {
     // and dark, meter by meter, kept to its worn line: with a wide field's five colors ten meters apart, and each
     // stretch shaded for itself, the narrow one's sides were straight lines across the field.
     const over = yield* this.overlaps(s0, s1);
-    let rows = 0, n = 0, prev = 0;
+    let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
       const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 || bareAt(v, (i + tr.offset) % v.lap) ? 'grass' : tr.terr[i];
@@ -2004,12 +2004,13 @@ export class GroundGL {
         else w = [0, 0, 0, 1];
         vert(x, y, rgb(col), w);
       }
-      if (rows && !again) for (let k = 0; k + 1 < nn; k++) {
+      const twice = v.drawnBefore(s);
+      if (rows && !again && !(twice && was)) for (let k = 0; k + 1 < nn; k++) {
         const p = prev + k, q = start + k;
         if (oval && under[p] && under[p + 1] && under[q] && under[q + 1]) continue;
         I.push(p, p + 1, q, p + 1, q + 1, q);
       }
-      rows++; prev = start; n = nn;
+      rows++; prev = start; n = nn; was = twice;
       again = !again && nn !== half * 2 + 1;
       if (again) continue;
       if (s >= s1 - 1e-6) break;
@@ -2063,9 +2064,9 @@ export class GroundGL {
       for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
         if (s % 400 === 398) yield;
         const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side)) { prev = -1; continue; }
+        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side) || v.drawnBefore(s)) { prev = -1; continue; }
         const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
-        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.lapPos(s), 0, 0, 0, 0, 0, 1);
+        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.sc.course.route ? s : v.lapPos(s), 0, 0, 0, 0, 0, 1);
         if (prev >= 0) I.push(prev, k);
         prev = k;
       }
@@ -2348,7 +2349,7 @@ export class GroundGL {
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
-        gl.uniform3f(uL.uRope, v.lapPos((v.cs ?? 0) + 2), ropeNear - 2, v.lap);
+        gl.uniform3f(uL.uRope, v.ropeFrom(ropeNear - 2), ropeNear - 2, v.lap);
         this.drawParts(m, 0, true);
         continue;
       }
