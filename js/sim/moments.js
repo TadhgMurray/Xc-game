@@ -392,7 +392,7 @@ function moveLines(race, r, T) {
   if (!T.moves.length) return [];
   const went = T.moves.filter((x) => x.went), let_ = T.moves.filter((x) => !x.went);
   /** @type {{ t: string, k: string }[]} */
-  const out = [{ t: `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.`, k: '' }];
+  const out = [{ t: went.length ? `You went with ${many(went.length, 'move')} and let ${let_.length || 'none'} go.` : `You let ${many(let_.length, 'move')} go.`, k: '' }];
   const rt = r.time ?? 0;
   const lost = let_.map((x) => ({ x, o: byId(race, x.id) })).find(({ o }) => o?.time != null && o.time < rt);
   if (lost?.o) out.push({ t: `You let ${shortName(lost.o.ath)} go at ${at(race, lost.x.s)} and finished ${gapText(rt - (lost.o.time ?? 0))} behind.`, k: 'bad' });
