@@ -160,11 +160,14 @@ void main() {
   vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
- * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
-export function photoOwn(q, l) {
+ * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color
+ * @param {number[]} [c] q in the day's light */
+export function photoOwn(q, l, c = q) {
   const step = (/** @type {number} */ u, /** @type {number} */ a, /** @type {number} */ b) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const g = Math.max(q[1], 0.01);
-  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97));
+  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97)) *
+    (1 - (1 - step(c[0] / Math.max(c[1], 0.01), 0.88, 0.98)) * step(c[2] / Math.max(c[1], 0.01), 0.66, 0.8)) *
+    (1 - (1 - step(l, 0.75, 1)) * step(c[2] / Math.max(c[1], 0.01), 0.72, 0.84));
 }
 // Solid terrain/course/roads/buildings pass: NO discard, NO uLace branch, NO gl_FragDepth -> full Early-Z.
 const FS = `#version 300 es
@@ -214,6 +217,8 @@ void main() {
       float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(gC, vec3(0.3, 0.59, 0.11));
       float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
       float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
+      own *= 1.0 - (1.0 - smoothstep(0.88, 0.98, ph.r / max(ph.g, 0.01))) * smoothstep(0.66, 0.8, ph.b / max(ph.g, 0.01)); // (teal once in the day's light)
+      own *= 1.0 - (1.0 - smoothstep(bl * 0.75, bl, pl)) * smoothstep(0.72, 0.84, ph.b / max(ph.g, 0.01)); // (gray and dark: a pine's shade, lifted to pale blue-gray rims)
       ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
       float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(bl, 0.03);
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
@@ -229,6 +234,11 @@ void main() {
 
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
 // replaces 16 varyings + 7 texture samplers + per-fragment normalize/branch with 3 varyings and 1 line in FS.
+/** a tree's corner d from the lens, in VS_T and the lace's VS */
+const TRUNK = `  // (a trunk standing in the open never under a pixel or so wide: its crown hung in the air on nothing. Its corners at
+  // the foot have which way they are from its middle, and how far,
+  // and how much thinner it gets by its crown: it ran out in the air under a high one)
+  if (aW.y < 0.5 && aN.z < 0.5) d.xy += normalize(aN.xy) * clamp(max(1.6, 7.0 * aN.z) * length(d.xy) / (uLens.z * uLens.w) - length(aN.xy), 0.0, 1.2);`;
 const VS_T = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aP;
@@ -240,6 +250,7 @@ uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC;
 out vec3 vCol;
 void main() {
   vec3 d = aP - uCam;
+${TRUNK}
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -334,10 +345,15 @@ void main() {
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
     float far = smoothstep(50.0, 145.0, vD);
-    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
-    if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
+    // (thinned out close to the lens, and its far side seen from inside, a leaf at a time: by blocks half a meter wide
+    // it broke into shards as the lens went through it)
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 6.0) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
+    if (vD < 7.0 && hash3(floor(vP * 14.0)) > smoothstep(2.0, 7.0, vD)) discard;
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
+    // (vW.w: the seam around a crown drawn up from the course, and how its faces really lie there: seen edge on, leaves on one were
+    // a thin straight line. Farther off only those, but for a crown all but flat (2 more): broken up all around, the sky was seen through it in a slit)
+    if (vW.w > 0.0) { float lie = abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), e)); rim = max(rim, max(vW.w > 1.5 ? vW.w - 2.0 : vW.w * (1.0 - smoothstep(0.2, 0.5, lie) * smoothstep(12.0, 26.0, vD)), 1.0 - 2.5 * lie)); }
     float thr = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
     float fillBonus = (1.0 - vW.x) * 0.9;
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
@@ -360,7 +376,8 @@ void main() {
   // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
   vec3 q = floor(vP * 2.2);
   float h = hash3(q);
-  if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
+  if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
+  if (vD < 4.0 && hash3(floor(vP * 14.0) + 3.1) > smoothstep(1.5, 4.0, vD)) discard;
   vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
   o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
 }`;
@@ -466,7 +483,7 @@ export class GroundGL {
   constructor(v, lazy = false) {
     this.v = v;
     this.cv = document.createElement('canvas');
-    const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, preserveDrawingBuffer: false,
+    const gl = this.cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, depth: true, stencil: true, preserveDrawingBuffer: false,
       powerPreference: 'high-performance' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
@@ -489,7 +506,7 @@ export class GroundGL {
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
     /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
     this.prog = this.program(VS, FS, 'solid');
-    this.progL = this.program(VS, FS_LACE, 'lace');
+    this.progL = this.program(VS.replace('vec3 d = P - uCam;', `vec3 d = P - uCam;\n${TRUNK}`), FS_LACE, 'lace');
     this.progT = this.program(VS_T, FS_T, 'tree');
     this.progC = this.program(VS_CAR, FS_CAR, 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
@@ -1692,13 +1709,17 @@ export class GroundGL {
         if (fall && broad && H(i, 4) < 0.85) {
           const a = rgb(AUTUMN[Math.floor(H(i, 5) * AUTUMN.length)]);
           col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
-        } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
+        } else {
+          // (no crown is blue, or violet: that is the photograph's shade, not its leaves)
+          own[2] = Math.min(own[2], 0.82 * own[1]);
+          col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
+        }
       }
       if (!bare && !t.L.shrub) { // each its own shade: a wood of one green had no trees in it
         const k = 0.86 + 0.42 * H(i, 7), warm = 0.94 + 0.16 * H(i, 8);
         col = [Math.min(1, col[0] * k * warm), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
       }
-      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub,
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub, over: !!t.L.over,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
@@ -2060,7 +2081,7 @@ export class GroundGL {
       // dry and brown, it stays)
       const r = rgb(ref), over = (/** @type {number} */ k, /** @type {number} */ least, /** @type {number} */ w) =>
         clamp((c[2] / Math.max(c[k], 0.01) - Math.max(r[2] / Math.max(r[k], 0.01), least)) / w, 0, 1);
-      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01), c) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
       return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
@@ -2409,7 +2430,7 @@ export class GroundGL {
     if (this.own && !this.sn) this.atlasAhead(); // (first: it draws to the atlas, and a picture begun would have to be set aside)
     gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
     gl.depthMask(true); // (clear only clears what may be written)
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     const dpr = ctx.getTransform().a || 1;
     const depth = () => { if ((/** @type {any} */ (globalThis)).__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } };
     depth();
@@ -2459,7 +2480,11 @@ export class GroundGL {
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
     const maxTreeD = Math.max(720, fogD * 1.15);
+    // (what is a tree in the picture is marked, so the tufts, whose colors know no depth, aren't laid over its trunk)
+    const marks = TG && !pre ? v.scn : null;
+    if (marks) { gl.enable(gl.STENCIL_TEST); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE); }
     for (const m of this.meshes) {
+      if (marks) gl.stencilFunc(gl.ALWAYS, m.lace ? 1 : 0, 1);
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
@@ -2519,7 +2544,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) { TG?.warm(this.cv.width, this.cv.height); return; }
-    if (TG && v.scn) TG.paint(v.scn.tuftColors());
+    if (TG && marks) { gl.stencilFunc(gl.EQUAL, 0, 1); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); TG.paint(marks.tuftColors()); gl.disable(gl.STENCIL_TEST); }
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)
