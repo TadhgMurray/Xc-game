@@ -13,15 +13,16 @@ test('every college is listed once, with an American course, and its own where t
   assert.deepEqual([...listed].sort(), PROGRAMS.map((p) => p.short).sort());
   for (const p of PROGRAMS) assert.equal(COURSES.find((c) => c.id === p.home)?.country, 'USA', p.name);
   const own = { PSU: 'pennstate', CEDV: 'cedarville', CALV: 'calvin', WIS: 'zimmer', MSU: 'forestakers', ISU: 'ames', OKST: 'osu',
-    UNM: 'unm', TAMU: 'watts', ARK: 'agripark', FLA: 'bostick', FSU: 'apalachee', UVA: 'panorama', CARL: 'carleton', STO: 'stolaf', WART: 'wartburg',
+    UNM: 'unm', IOWA: 'ashton', TAMU: 'watts', ARK: 'agripark', FLA: 'bostick', FSU: 'apalachee', UVA: 'panorama', CARL: 'carleton', STO: 'stolaf', WART: 'wartburg',
     CSUP: 'walkingstick', PP: 'pomona', CPP: 'mtsac', MINN: 'griak', MOSO: 'rutledge' };
   for (const [s, id] of Object.entries(own)) assert.equal(home(s), id, s);
 });
 
+const TEN = 'ARK CSUP FLA ISU TAMU UNM WAST AUGS BUT CONC DORD IND MOSO'.split(' '); // men over 10K: on their own course, or as they always did
 test('no college opens at less than a college distance: 8K or more for men, 6K for women', () => {
   for (const p of PROGRAMS) {
     const at = (sex) => raceDistance(courseById(collegeCareerSchedule(p, 5, sex).find((e) => e.meet?.key === 'opener').meet.course), K.divFor('college', sex));
-    assert.ok(at('M') >= 8000, `${p.name}, men: ${at('M')}`); assert.equal(at('F'), 6000, `${p.name}, women`);
+    assert.equal(at('M') > 9000, TEN.includes(p.short), `${p.name}, men: 10K`); assert.ok(at('M') >= 8000, `${p.name}, men: ${at('M')}`); assert.equal(at('F'), 6000, `${p.name}, women`);
   }
 });
 
