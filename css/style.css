@@ -653,6 +653,8 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
 .trophy i { width: 22px; height: 22px; border-radius: 0; background: var(--gold); display: inline-block; box-shadow: inset -3px -3px 0 0 rgba(0, 0, 0, .2); }
 .trophy.s i { background: var(--silver); } .trophy.b i { background: var(--bronze); }
 
+/* (a tablet: no room for the name beside the buttons) */
+@media (max-width: 1080px) and (min-height: 521px) { .title-wrap { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1000px) {
   .console { grid-template-columns: auto minmax(0, 1fr) 130px; }
   .console .prof-box { grid-column: 1 / -1; order: 5; }
@@ -813,6 +815,12 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
 @media (max-width: 356px) and (min-height: 521px) {
   .prof-box .lbl:not(:has(.mp-ask)) { flex-wrap: wrap; }
   .prof-box .lbl > #c-pace { flex: 0 0 100%; margin-block: 0; min-height: 15px; }
+  /* Pause beside the other two, and the race buttons three to a row: the picture is short enough as it is */
+  .clock { font-size: 28px; padding: 11px 4px 6px; }
+  .dist { padding: 7px 4px 4px; } .dist b { font-size: 20px; line-height: 1.15; }
+  .hud-top .iconbtn { padding: 0 3px; font-size: 13px; min-width: 40px; }
+  .btns { gap: 4px; }
+  .btns .cbtn, .btns.team .cbtn { padding-left: 5px; padding-right: 5px; font-size: 14px; font-variation-settings: "wdth" 76; }
 }
 /* Phones held sideways: no minimap; the status is one line. */
 @media (max-height: 520px) {
@@ -989,6 +997,18 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
 }
 /* Touch screens have no keyboard: drop the key hints from the race buttons. */
 @media (hover: none) and (pointer: coarse) { .cbtn kbd, .keyhint { display: none; } }
+/* (a smaller phone on its side: the words on the race buttons stay inside them, with the calls' places kept) */
+@media (max-height: 520px) and (min-width: 561px) and (max-width: 800px) {
+  .ctrls .btns .cbtn { padding-left: 1px; padding-right: 1px; font-size: 13px; font-variation-settings: "wdth" 66; }
+  .btns { gap: 4px; }
+  .prof-box .lbl > #c-pace { font-variation-settings: "wdth" 80; }
+}
+/* A finger needs 40 px, on a tablet as on a phone. (#t raises these above each page's own rule for a mouse) */
+@media (pointer: coarse) {
+  :is(#t, .btn.small, .btn.ghost, .chip, .seg button, .report-link, .who button, .board .tabs button, .speed .cbtn, .mt-rest, .mt-races .btn, .splan-h .btn, .kc-skip, .mp-kick, .mp-move, .mp-ask, .mp-lag .cbtn, .trow .ob button, .moment .cs-on, .sv-view, select, input[type=range]) { min-height: 40px; }
+  :is(#t, .kit) { width: 40px; height: 40px; }
+  :is(#t, .speed .cbtn, .mp-kick) { min-width: 40px; }
+}
 table.res td.nw { white-space: nowrap; }
 /* the results: your race on the left, the lists on the right */
 .res-2, .res-2 > div { display: grid; gap: 22px; align-content: start; grid-template-columns: minmax(0, 1fr); }
