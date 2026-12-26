@@ -30,7 +30,7 @@ export function speedRow(s, pl, n) {
   const { top, by } = topSpeed(pl, n), v = Math.min(s.speed ?? DEF_SPEED, top);
   const seg = segButtons(NET_SPEEDS.map((k) => [k, x(k)]), v).replace(/data-v="(\d+)"/g, (m, k) => (Number(k) > top ? `${m} disabled` : m));
   const end = v > DEF_SPEED ? `<div class="seg" data-s="full">${segButtons([['0', 'Finish at 2×'], ['1', `Finish at ${x(v)}`]], s.full ? '1' : '0')}</div>` : '';
-  return `<div class="mp-speed"><span class="label">Speed</span><div class="seg" data-s="speed">${seg}</div>${end}${by ? `<p class="muted mp-small">${esc(by.name)}'s device holds ${x(top)}.</p>` : ''}</div>`;
+  return `<div class="mp-speed"><span class="label">Speed</span><div class="seg" data-s="speed">${seg}</div>${end}${by ? `<p class="muted mp-small">${esc(by.name)}'s device can't go past ${x(top)}.</p>` : ''}</div>`;
 }
 /** and as the others read it @param {{ speed?: number, full?: true }} s @param {Player[]} pl @param {number} n */
 export function speedFact(s, pl, n) {
