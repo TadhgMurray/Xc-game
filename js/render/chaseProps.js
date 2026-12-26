@@ -88,8 +88,14 @@ const spanOf = (x) =>
  * whether s is on one of the features (pad meters either side) @param {Feature[]} list @param {number} s @param
  * {number} [pad]
  */
-export const inF = (list, s, pad = 0) =>
-    list.some((x) => { const [a, b] = spanOf(x); return s >= a - pad && s <= b + pad; });
+export function inF(list, s, pad = 0) {
+  // (asked several times a meter of all that's in view: a function and a pair each made every time were 15 KB a frame)
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i], len = x.len ?? (x.type === 'bridge' ? 20 : 15), a = x.type === 'bridge' ? x.at - len / 2 : x.at, b = x.type === 'bridge' ? x.at + len / 2 : x.at + len;
+    if (s >= a - pad && s <= b + pad) return true;
+  }
+  return false;
+}
 /**
  * under a bridge the ground falls away to the road it crosses: how far below the deck @param {Feature[]} bridges
  * @param {number} s
