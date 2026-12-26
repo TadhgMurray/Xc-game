@@ -290,6 +290,7 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./proLife.test.js');
 await import('./clubs.test.js');
+await import('./signing.test.js');
 await import('./retire.test.js');
 // the courses folded by region (ui/courseFold.js)
 await import('./courseFold.test.js');
