@@ -17774,7 +17774,7 @@ export const XC_COURSES_2 = [
       [49.61, 18.06], [49.86, 14.14], [50.21, 11.48]],
     source: { map: 'official 2015 European Cross Country Championships course map, traced on the IGN photo', elev: 'IGN LiDAR HD' },
     theme: { sky: ['#5f97c8', '#e9e6da'], sun: [0.55, 0.3, '#f2ecdc'], backdrop: 'rolling', back: '#5d7048',
-      trees: 'eucalyptus', grass: '#7b8f4a', rough: '#998f5c', dirt: '#96747a', crowd: 1.2, breath: true },
+      trees: 'eucalyptus', grass: '#7b8f4a', rough: '#998f5c', dirt: '#957e74', crowd: 1.2, breath: true },
   },
   {
     id: 'halswell', exact: true, name: 'Halswell Quarry', place: 'Christchurch, New Zealand', country: 'NZL', region: 'Pacific',
