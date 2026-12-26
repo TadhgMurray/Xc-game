@@ -51,3 +51,34 @@ test("making the US team isn't a title, and a finished career's lists speak of t
   c.trophies = [t('National champion'), t('US team, 10,000 m'), t('US team for the World Indoors, 1500 m'), t('Team title, National trials')];
   assert.equal(pastOf(c).titles, 2);
 });
+
+test('a question about the week keeps its words once it is answered, and "easy run" takes "an"', async () => {
+  const W = await import('../js/game/workouts.js'), K = await import('../js/game/career.js'), { HS_TEAMS } = await import('../js/data/names.js'), { decisionCard } = await import('../js/ui/training.js');
+  const c = /** @type {any} */ (K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Northeast', school: HS_TEAMS.Northeast[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 5 }));
+  Object.assign(c.plan, { auto: false, focus: 'threshold' });
+  K.thisWeek(c);
+  const w = W.ensureWk(c);
+  w.ev = /** @type {any} */ ({ ...w.ev, id: 'heavy', choice: null });
+  const asked = (/** @type {any} */ wk) => /<p>(.*?)<\/p>/.exec(decisionCard(c, wk))?.[1];
+  const before = asked(K.thisWeek(c));
+  assert.match(before ?? '', /cruise intervals on Thursday/);
+  assert.ok(W.choose(c, 'ease'));
+  const wk = K.thisWeek(c);
+  assert.equal(wk.days[3].s, 'easy', 'the week itself changes');
+  assert.equal(asked(wk), before);
+  assert.match(asked({ ...wk, asked: undefined }) ?? '', /an easy run on Thursday/);
+});
+
+test('form next to nothing has no minus', async () => {
+  const { signedPct } = await import('../js/util.js');
+  assert.deepEqual([0.012, -0.0004, 0.0004, -0.008].map(signedPct), ['+1.2%', '±0.0%', '±0.0%', '-0.8%']);
+});
+
+test('the track summary leaves out cross country\'s titles from a meet of the same name', async () => {
+  const { seasonLine } = await import('../js/ui/career.js');
+  const c = /** @type {any} */ ({ season: 3, part: 'track', track: { season: 'outdoor' },
+    history: [{ s: 3, meet: 'State championship', key: 'state', place: 1 }, { s: 3, meet: 'State championship', key: 'tstate', track: true, place: 1 }],
+    trophies: [{ s: 3, title: 'State championship', place: 1, label: 'State champion' }, { s: 3, title: 'State championship', track: true, place: 1, label: 'State champion, 3200 m' }] });
+  assert.equal(seasonLine(c, 'outdoor'), 'State champion, 3200 m.');
+  assert.equal(seasonLine(c, 'xc'), 'State champion.');
+});
