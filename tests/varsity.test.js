@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { RNG } = await import('../js/util.js');
 const K = await import('../js/game/career.js'), V = await import('../js/game/varsity.js'), G = await import('../js/game/goal.js');
+const { attending } = await import('../js/game/rivals.js');
 const { minutesPanel } = await import('../js/ui/minutes.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const make = (slow = 0, seed = 5, sex = 'M') => {
@@ -24,6 +25,7 @@ test('jv: outside the seven you race it, with those outside the seven, but State
   const r = K.buildMeet(c, meet(c, 'big')), mine = r.runners.filter((x) => x.teamId === c.team.id).map((x) => x.ath);
   assert.match(r.meetName, /, JV race$/);
   assert.ok(mine.every((a) => a.id === 'me' || c.mates.filter((m) => K.flat5k(m) < K.flat5k(a)).length >= 7));
+  const RV = c.rivals.map((x) => x.ath.id); assert.equal(attending(c, meet(c, 'conf')).length, 0, 'your rivals race varsity'); assert.ok(!r.runners.some((x) => RV.includes(x.ath.id)));
   const fast = make(-20); assert.ok(!V.inJv(fast, meet(fast, 'big'))); assert.doesNotMatch(K.buildMeet(fast, meet(fast, 'big')).meetName, /JV/);
   const col = make(23); col.tier = 'college'; assert.ok(!V.inJv(col, col.sched[col.wi].meet));
 });
