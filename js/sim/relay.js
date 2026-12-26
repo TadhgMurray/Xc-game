@@ -14,7 +14,7 @@
 // first lap and the first bend of the second lap in lanes, then the break), and the 4×800
 // and the DMR start on a waterfall line. The lane widths are the track's own.
 
-import { Race } from './race.js';
+import { Race, newCtrl } from './race.js';
 import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
 import { NameBook } from './naming.js';
 import { clamp, fmtTime, goalText, ordinal, RNG } from '../util.js';
@@ -381,7 +381,7 @@ export class RelayRace extends Race {
       }),
     };
     r.isPlayer = legs.some((a) => this.playerIds.has(a.id));
-    r.ctrl = r.isPlayer ? { auto: false, effort: 1.0, surge: false, follow: false } : null;
+    r.ctrl = r.isPlayer ? newCtrl() : null;
     r.baton = BATON[(lane ?? i) % BATON.length];
     this.takeLeg(r, 0);
     return r;
