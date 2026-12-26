@@ -152,11 +152,35 @@ export function buildPlan(course, tr) {
   let amp = new Float32Array(n);
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
+  if (course.id === 'mtsac') onRoad(X, Y);
   const { TX, TY, K } = bends(X, Y, lap, n, open);
   const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
   if (byKey.size > 32) byKey.clear();
   byKey.set(key, plan);
   return plan;
+}
+
+/** Mt. SAC's road behind the trees, down its middle: from where it comes in past the training track's fence, under the footbridge
+ * and out onto the Airstrip (the 2026 aerial, and the college's race map: mile 2) */
+const MTSAC_ROAD = [[460, -326.6], [453, -330], [446.7, -333], [439.7, -336.4], [431.8, -341], [421.7, -346.5], [413.7, -350.9], [405.8, -355.9], [397.8, -361], [389.8, -366.2], [381.8, -371.1], [371.9, -377], [361.8, -382.7], [353.8, -387.2], [345.8, -391.8], [338.5, -396], [333, -400.6], [330.6, -407], [332.2, -414]];
+/**
+ * The race on that road, meters 2,448 to 2,650 of the lap: the traced line ran 4 to 5 m beside it, over a planted bed. The road
+ * is 192 m there and the lap still counts 202, so nothing after it moves. @param {Float32Array} X @param {Float32Array} Y
+ */
+function onRoad(X, Y) {
+  const A = 2448, B = 2650, P = (/** @type {number} */ s) => [X[s], Y[s]], Q = [P(A - 14), P(A), ...MTSAC_ROAD, P(B), P(B + 14)], F = [], L = [0];
+  for (let i = 1; i < Q.length - 2; i++) for (let k = 0; k < 20; k++) {
+    const t = k / 20, [a, b, c, d] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]];
+    F.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
+  }
+  F.push(P(B));
+  for (let i = 1; i < F.length; i++) L.push(L[i - 1] + Math.hypot(F[i][0] - F[i - 1][0], F[i][1] - F[i - 1][1]));
+  for (let s = A, i = 0; s <= B; s++) {
+    const l = (L[L.length - 1] * (s - A)) / (B - A);
+    while (i < F.length - 2 && L[i + 1] < l) i++;
+    const t = (l - L[i]) / (L[i + 1] - L[i]);
+    X[s] = F[i][0] + t * (F[i + 1][0] - F[i][0]); Y[s] = F[i][1] + t * (F[i + 1][1] - F[i][1]);
+  }
 }
 
 /**

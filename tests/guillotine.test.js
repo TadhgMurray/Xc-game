@@ -84,12 +84,12 @@ test('guillotine: the same race again is the same to the last bit', () => {
 });
 
 test('guillotine: an ordinary race is what it was before there were any', () => {
-  // (taken from the game as it stood without this mode, commit f01692f; Mt. SAC again once its track was moved onto the real one, LaVern Gibson on its real route;
+  // (taken from the game as it stood without this mode, commit f01692f; Mt. SAC again once its track was moved onto the real one and its line onto the road by Lot L, LaVern Gibson on its real route;
   // nobody's on auto pace, which has changed since: the same before that change and after)
   const hash = [1, 2, 3].map((s) => { const r = make(Race, s, { id: ['mtsac', 'vcp', 'lavern'][s - 1], me: null }); r.simulateToEnd(0.1); return hashStr(table(r) + r.events.map((e) => e.t + e.text).join('\n')); });
   assert.deepEqual(hash, ORDINARY);
 });
-const ORDINARY = [1396322233, 3810259900, 3161958298];
+const ORDINARY = [1018905950, 3810259900, 3161958298];
 
 test('guillotine: close at the cut, more so for the runners\' habits, and the best still win', () => {
   const near = (plain) => {

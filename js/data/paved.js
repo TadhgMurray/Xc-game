@@ -8,8 +8,9 @@
  * way: a strip down a line of points [x, y, how wide], smoothed; ring: the line closes on itself, and is the strip's left edge
  * band: the ground between two lines of points
  * surf: what it's made of ('road': the asphalt of the roads around, with its shoulders, chaseRoads.js); col: its color, if
- * not that surface's own. over: laid over the course, not under it
- * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'road', col?: string, over?: boolean }} Ground
+ * not that surface's own. over: laid over the course, not under it. curve: a band's two sides curved through their points; worn:
+ * no curb, its edges broken up into the ground beside. litter: only what lies on the ground, so trees and grass grow up through it
+ * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'turf' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean, litter?: boolean }} Ground
  */
 /**
  * more: what there is, in a file of the venue's own (paved/<id>.js): a race needs only its own venue's
@@ -42,7 +43,7 @@ export const PAVED = {
   wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], more: () => import('./paved/wakemed.js') },
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]], more: () => import('./paved/woodward.js') },
   holyrood: { more: () => import('./paved/holyrood.js') },
-  mtsac: { more: () => import('./paved/mtsac.js') },
+  mtsac: { bare: [[0, 159], [2452, 2689], [4038, 4160], [4245, 4262]], more: () => import('./paved/mtsac.js') },
   mcalpine: { bare: [[231, 256]], more: () => import('./paved/mcalpine.js') },
   balboa: { more: () => import('./paved/balboa.js') },
   cinque: { more: () => import('./paved/cinque.js') },

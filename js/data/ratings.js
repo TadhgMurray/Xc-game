@@ -5,10 +5,10 @@ vcp 4023 1pihd8p 40 18 15 0 -2 9
 vcp 6000 1pihd8p 33 10 15 0 1 7
 vcp 8000 1pihd8p 33 9 15 0 0 9
 vcp 10000 1pihd8p 38 15 15 0 1 8
-mtsac 4828 oe2be0 23 32 0 0 -6 -2
-mtsac 6000 oe2be0 16 24 0 0 -6 -2
-mtsac 8000 oe2be0 21 30 0 0 -6 -3
-mtsac 10000 oe2be0 21 29 0 0 -6 -2
+mtsac 4828 k0hpfklap2 23 32 0 0 -6 -3
+mtsac 6000 k0hpfklap2 16 24 0 0 -6 -2
+mtsac 8000 k0hpfklap2 21 30 0 0 -6 -3
+mtsac 10000 k0hpfklap2 20 29 0 0 -6 -3
 franklin 5000 ihwot4 34 7 22 0 -3 8
 franklin 6000 ihwot4 31 6 21 0 -5 8
 franklin 8000 ihwot4 34 7 22 0 -5 10

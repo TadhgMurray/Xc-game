@@ -8,7 +8,7 @@ import { hexInt, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
-import { onGround, onLink, trackAt } from './xcTracks.js';
+import { groundOf, onGround, onLink, trackAt } from './xcTracks.js';
 import { VEIL, darker, drawCells, letGo, veil } from './kept.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -39,12 +39,33 @@ export const mtsacMeter = (tr, s) => {
   if ((tr.linkAt?.(s) ?? -1) >= 0) return -1;
   return s >= tr.D ? tr.lap + s - tr.D : (((s - tr.D) % tr.lap) + tr.lap) % tr.lap;
 };
-/** the race meters course meter p comes at, each time around, of those from s0 to s1
- * @param {{ lap: number, D: number, linkAt?: (s: number) => number }} tr @param {number} p @param {number} s0 @param {number} s1 @returns {number[]} */
-function timesAt(tr, p, s0, s1) {
-  const out = [];
-  for (let s = tr.D - tr.lap + p; s >= s0; s -= tr.lap) if (s <= s1) out.unshift(s);
-  return out;
+
+/** the planted beds by the road behind the trees: its curb, and the fence behind the bed */
+const CURB = [[452, -325], [445, -329], [438, -332.7], [430, -337.5], [420, -343], [412, -347.3], [404, -352.5], [396, -357.6], [388, -362.8], [380, -367.8], [370, -374], [360, -379.6], [352, -384], [344, -388.6], [335, -393.8]];
+const BED_TREES = [[351, -379.6, 5, 2.5], [365.4, -371.6, 4.8, 2.4], [371.6, -366.8, 5.4, 2.6], [383, -359.6, 5.4, 2.8], [412.5, -342.6, 7.5, 3.4], [357, -394.6, 4.6, 2.2]];
+/** the trees as they stand, and the beds' own: those over the road stand at its edge, their crowns out over it
+ * @template {{ x: number, y: number, h: number, base: number, r: ArrayLike<number> }} T @param {T[]} T0 @param {ArrayLike<number>} X @param {ArrayLike<number>} Y @returns {T[]} */
+export function mtsacBed(T0, X, Y) {
+  const all = T0.map((t) => {
+    if (!(t.base > 0) || t.x < 330 || t.x > 470 || t.y > -315 || t.y < -412) return t;
+    let b = 0, d = 4.8;
+    for (let s = 2450; s < 2620; s++) { const q = Math.hypot(t.x - X[s], t.y - Y[s]); if (q < d) { d = q; b = s; } }
+    if (!b) return t;
+    const dx = X[b + 3] - X[b - 3], dy = Y[b + 3] - Y[b - 3], l = Math.hypot(dx, dy);
+    return { ...t, x: X[b] - (4.8 * dy) / l, y: Y[b] + (4.8 * dx) / l };
+  });
+  const add = (/** @type {any} */ t) => all.push(t);
+  for (const [x, y, h, r] of BED_TREES) add({ x, y, h, base: h * 0.3, r: [0.75, 1, 0.85, 0.45].map((k) => k * r) });
+  for (let i = 0; i + 1 < CURB.length; i++) {
+    const [a, b] = [CURB[i], CURB[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, sg = ny > 0 ? 1 : -1;
+    for (let u = 0.4; u < l; u += 1.25) for (let o = 1; o < 7; o += 1.2) {
+      const k = H1(Math.round((i * 40 + u) * 10), Math.round(o * 10)), x = a[0] + ((b[0] - a[0]) * u) / l + sg * nx * (o + 0.4 * k), y = a[1] + ((b[1] - a[1]) * u) / l + sg * ny * (o + 0.4 * k);
+      const back = x > 434 ? -326.6 + (x - 434) * 0.16 : x > 356 ? -374.6 + (x - 356) * 0.626 : x > 338 ? -384 + (x - 338) * 0.5 : -389;
+      if (k < 0.16 || y > back || (x > 341 && x < 347.4 && y > -388.4) || BED_TREES.some((t) => Math.hypot(t[0] - x, t[1] - y) < 0.8)) continue;
+      add({ x, y, h: 0.4 + 0.35 * k, base: 0, r: [0.38, 0.42, 0.36, 0.2] });
+    }
+  }
+  return all;
 }
 
 // Video-accurate Mt. SAC zones (meters along the 4,828 m 3-mile layout, traced from the HS map of 10/08/24)
@@ -55,7 +76,8 @@ const WOOD_L = /** @type {[number, number][]} */ ([[181, 331], [708, 894], [181 
 const WOOD_R = /** @type {[number, number][]} */ ([[159, 181], [181, 297], [728, 843], [181 + LOOP, 297 + LOOP],
   [728 + LOOP, 843 + LOOP], [2731, 2904], [2928, 2993], [3960, 4034]]);
 const CHAIN_L = /** @type {[number, number][]} */ ([[3031, 3171]]);
-const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2572]]);
+// (open where the race is on the road that comes in behind the trees)
+const CHAIN_R = /** @type {[number, number][]} */ ([[2280, 2440]]);
 const ROAD_LINES = /** @type {[number, number][]} */ ([[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]]);
 export const GAUNTLET_WALL = /** @type {[number, number][]} */ ([[4276, 4456]]);
 // the black iron fence along the lawn's far side, between it and the parking lot (video 11:00)
@@ -205,30 +227,47 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
 }
 
 /**
- * The paint on the course as lines along it, for the 3D ground (chaseGL.js; a running track's: xcTracks.js): the
- * roads' center lines and curb, and the dashed lane line beside the way back up the Airstrip (video 10:50). Each is
- * [from, to (race meters), offset across (m, + right) at s, width (m), color, dash: [on, every] meters or null].
- * @param {View} v @returns {[number, number, (s: number) => number, number, string, [number, number] | null][]}
+ * The paint on the Airstrip, for the 3D ground (chaseGL.js; a running track's: xcTracks.js): the double yellow line down its
+ * middle, the dashed lane line in its west half (video 10:50), and its curbs; and the training track's football field. Painted along
+ * the road itself (paved.js), once, however often and at whatever slant the course goes over it: along the course, they were a set
+ * for each time it does, crossing each other and ending wherever it left the road.
+ * Each is [points every meter or so, width (m), color, dash: [on, every] meters or null].
+ * @param {View} v @returns {[number[][], number, string, [number, number] | null][]}
  */
 export function coursePaint(v) {
-  const tr = v.sc.track, D = tr.D, out = /** @type {[number, number, (s: number) => number, number, string, [number, number] | null][]} */ ([]);
-  if (v.sc.course.id !== 'mtsac') return out;
-  // (each time around; a race that starts partway along a stretch of road has its lines from the start)
-  const roads = ROAD_LINES.flatMap(([p, q]) => timesAt(tr, p, p - q, D).map((s) => {
-    let a = Math.max(0, s), b = Math.min(D, s + q - p);
-    while (a < b && tr.linkAt?.(a) >= 0) a++; // (only as far as it is run on: a link from one lap to the next goes in place of some)
-    while (b > a && tr.linkAt?.(b - 1) >= 0) b--;
-    return [a, b, p];
-  }).filter(([a, b]) => b > a));
-  for (const [a, b, p] of roads) {
-    if (p === 4038) { // the lane back up the Airstrip's west side: the road's lane line dashed on its right
-      out.push([a, b, (q) => v.hw(q) + 0.15, 0.12, '#ecebe4', [3, 12]]);
-      continue;
+  if (v.sc.course.id !== 'mtsac') return [];
+  const R = groundOf(v)[0]?.rows;
+  if (!R) return []; // (its paving didn't load: none to paint)
+  /** a line along the road: how far across it, 0 to 1 from the first side given, and meters past that; from the first row to
+   * where it gets to y @param {number} f @param {number} o @param {number} y */
+  const along = (f, o, y) => {
+    const P = R.map((r) => {
+      const a = r[0], b = r[r.length - 1], w = Math.hypot(b[0] - a[0], b[1] - a[1]), t = f + o / w;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    });
+    /** @type {number[][]} */ const out = [];
+    for (let i = 0; i + 1 < P.length; i++) {
+      const [p, q] = [P[i], P[i + 1]], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])));
+      for (let k = 0; k < n; k++) { const z = p[1] + ((q[1] - p[1]) * k) / n; if (z >= y) out.push([p[0] + ((q[0] - p[0]) * k) / n, z]); }
     }
-    for (const o of [-0.14, 0.14]) out.push([a, b, () => o, 0.1, '#e2b430', null]);
-    out.push([a, b, (q) => v.hw(q) - 0.1, 0.14, '#b83a32', null]);
-  }
-  return out;
+    return out;
+  };
+  return [[along(0.5, -0.14, -452), 0.1, '#e2b430', null], [along(0.5, 0.14, -452), 0.1, '#e2b430', null],
+    [along(0.76, 0, -446), 0.12, '#ecebe4', [3, 12]], // (its concrete curbs: where the grass or the sidewalk begins, the edge of a road and not of a picture)
+    [along(0, 0, -436), 0.4, '#cfcabc', null], [along(1, 0, -440), 0.4, '#bdb7a8', null], ...yards()];
+}
+
+/** the training track's football field: its sides and ends, and a line every five yards between the goal lines (traced: paved.js)
+ * @returns {[number[][], number, string, null][]} */
+function yards() {
+  const [ox, oy] = [340.6, -244], ux = 0.8479, uy = 0.5302; // (its far corner by the track; across it, and along it square to that)
+  /** @param {number} a0 @param {number} b0 @param {number} a1 @param {number} b1 @returns {[number[][], number, string, null]} */
+  const line = (a0, b0, a1, b1) => {
+    const n = Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 2);
+    return [Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n, b = b0 + ((b1 - b0) * i) / n; return [ox + a * uy + b * ux, oy - a * ux + b * uy]; }), 0.12, '#e9ebe4', null];
+  };
+  const A = 1.4, Z = 111.1, L = -49.3, R = -0.5;
+  return [line(A, L, Z, L), line(A, R, Z, R), line(A, L, A, R), line(Z, L, Z, R), ...Array.from({ length: 21 }, (_, i) => line(A + 9.14 + i * 4.572, L, A + 9.14 + i * 4.572, R))];
 }
 
 /** Course-surface overlays: 8-lane track markings & inner curb on track-finish sections, plus Mt. SAC roads & fences.
@@ -251,8 +290,6 @@ export function xcSpecialSurface(v, F, a, b, d) {
   if (inSpans(mtsacMeter(v.sc.track, a.s), ROAD_LINES)) {
     ctx.strokeStyle = F.fog('#e5b832', d);
     for (const o of [-0.14, 0.14]) v.line(ctx, v.pt(a, o, 0.03), v.pt(b, o, 0.03), 0.1);
-    ctx.strokeStyle = F.fog('#b83a32', d);
-    v.line(ctx, v.pt(a, a.hw - 0.1, 0.04), v.pt(b, b.hw - 0.1, 0.04), 0.14);
   }
 }
 
@@ -692,22 +729,23 @@ export function worldFences(v) {
     if (free && prev) out.push([prev, p, z, 'rail']);
     prev = free ? p : null;
   }
-  // the training track: a fence around it and a light pole at each corner (corners from the aerial, in map meters)
+  // the training track: a fence around its walk, and its four light poles (from the aerial, in map meters)
   const pl = v.placed ?? { k: v.mk, ox: 0, oy: 0 };
-  const C = [[306, 294], [391, 249], [441, 344], [351, 379]].map(([mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy]);
+  const world = (/** @type {number[]} */ [mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy];
+  const C = [[290.3, 286.8], [296.4, 275.7], [366.0, 236.3], [390.2, 254.5], [441.7, 335.7], [361.0, 386.3], [350.9, 387.2], [342.8, 377.7]].map(world);
   const G = v.gnd, l = v.link;
   /** open where the way from one lap to the next goes in and out, its gates @param {number[]} p */
   const gate = (p) => !!l && onLink(v, p[0], p[1], 1);
-  for (let i = 0; i < 4; i++) {
-    const a = C[i], b = C[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
+  for (let i = 0; i < C.length; i++) {
+    const a = C[i], b = C[(i + 1) % C.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
     for (let k = 0; k < m; k++) {
       const p = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
       const q = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
       const zz = G ? v.landZ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) : z;
       if (![p, q].some((e) => open(e[0], e[1]) || gate(e))) out.push([p, q, zz, 'chain']);
     }
-    out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   }
+  for (const a of [[325.6, 361.5], [426.6, 310.0], [466.5, 332.5], [395.3, 247.4]].map(world)) out.push([a, a, G ? v.landZ(a[0], a[1]) : z, 'pole']);
   fenceCache.set(v, out);
   return out;
 }

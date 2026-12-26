@@ -708,28 +708,36 @@ function* gauntletWall(S, v, land) {
 
 /**
  * The blue steel footbridge over the Lot L road (OpenStreetMap way 1228383237, 17.6 m, square across the road; video 5:40):
- * trusses on two concrete piers, a landing at each end with a stair down beside the road, and beyond it the bank the footpath
- * comes down, to the ground. @param {Solids} S @param {View} v @param {Land} land
+ * trusses on two concrete piers, a landing at each end with a stair down beside the road, to the ground. (The ramp up to it from the
+ * Airstrip's sidewalk is left out: the high school race's start is on that ground, whatever its size.) @param {Solids} S @param {View} v @param {Land} land
  */
 function footbridge(S, v, land) {
-  const at = v.sc.track.D - v.sc.track.lap + 2596, half = 1.4, top = 5.35;
-  // (raced further than a lap, the course is joined into a loop and other stretches of it come close by: the bridge then
-  // stands at the nearest place with room for its stairs; a bank to its path on each side with room for one)
-  const place = (/** @type {number} */ s) => { const a = v.at(s); return { x: a.x, y: a.y, tx: a.tx, ty: a.ty, z: v.z(s) }; };
-  const room = (/** @type {number} */ q, /** @type {number} */ sd, /** @type {[number, number]} */ u, /** @type {number} */ w0, /** @type {number} */ w1) => {
-    const L = Math.max(9.4, v.hw(q) + 3);
-    return !!clearRun(v, placer(place(q)), { u, w: sd < 0 ? [-L - w1, -L - w0] : [L + w0, L + w1] }, u[1] - u[0] - 0.1);
+  const half = 1.4, top = 5.35;
+  // where it is on the map and in the aerial photographs, from the training track's plaza to the bed by the lot. A big race's start
+  // is so wide it is on that plaza, and a longer race's way from one lap to the next goes by its corner: then at the nearest place
+  // with room for its landings and a stair at each, on along the road (e) or across it (c)
+  const [ax, ay, bx, by] = [343.3, -384.6, 352.7, -400.4], l = Math.hypot(bx - ax, by - ay), L = l / 2, tx = (by - ay) / l, ty = -(bx - ax) / l, clear = v.clearOf();
+  const at = (/** @type {number} */ e, /** @type {number} */ c) => { const x = (ax + bx) / 2 - tx * e - ty * c, y = (ay + by) / 2 - ty * e + tx * c; return { x, y, tx, ty, z: land(x, y) }; };
+  /** @param {ReturnType<typeof at>} f @param {number} sd @param {number} u0 @param {number} u1 @param {number} w0 @param {number} w1 */
+  const free = (f, sd, u0, u1, w0, w1) => {
+    const Q = placer(f);
+    for (let u = u0; u <= u1 + 0.01; u += (u1 - u0) / 12) for (let w = w0; w <= w1 + 0.01; w += (w1 - w0) / 4) { const [x, y] = Q(u, sd * w, 0); if (!clear(x, y, 0.3)) return false; }
+    return true;
   };
-  // which way a side's stair goes down: back the way the runners come, or on, or (2) straight out from the road, where a
-  // big race's start is on that ground
-  const way = (/** @type {number} */ q, /** @type {number} */ sd) => (room(q, sd, [-15, 2], 0.5, 3.1) ? -1 : room(q, sd, [-2, 15], 0.5, 3.1) ? 1 : room(q, sd, [-1.5, 1.5], 0.5, 14) ? 2 : 0);
-  let s = -1;
-  for (let d = 0; d <= 80 && s < 0; d += 4) for (const q of [at + d, at - d]) if (s < 0 && way(q, -1) && way(q, 1)) s = q;
-  if (s < 0) return;
-  const F = place(s), z = F.z, P = placer(F), L = Math.max(9.4, v.hw(s) + 3);
+  /** which way a side's stair goes: on toward the Airstrip (1) or back (-1), first the way that is mostly clear on that side; 0: no room @param {ReturnType<typeof at>} f @param {number} sd */
+  const way = (f, sd) => (free(f, sd, -1.8, 1.8, L - 1, L + 3.1) && [-sd, sd].find((g) => free(f, sd, g > 0 ? 1.8 : -14, g > 0 ? 14 : -1.8, L + 0.4, L + 2.9))) || 0;
+  let F = at(0, 0);
+  if (!way(F, -1) || !way(F, 1)) {
+    const near = [];
+    for (let e = 0; e <= 24; e += 2) for (let c = 0; c <= 5; c += 1) near.push([e, c]);
+    const q = near.sort((p, r) => p[0] + p[1] - r[0] - r[1]).map(([e, c]) => at(e, c)).find((g) => way(g, -1) && way(g, 1));
+    if (!q) return;
+    F = q;
+  }
+  const z = F.z, P = placer(F);
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
   S.begin('footbridge', 'footbridge over Lot L');
-  const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd', grass = shade(v.sc.theme.rough, -0.04);
+  const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd';
   const cover = (/** @type {number[][]} */ q) => S.cur.foot.push(/** @type {any} */ (q.map(([u, w]) => P(u, w, 0).slice(0, 2))));
   box(S, P, [-half, half, -L - 0.2, L + 0.2, top - 0.35, top], '#8b949a', { top: path });
   for (const e of [-half, half]) {
@@ -752,23 +760,15 @@ function footbridge(S, v, land) {
     box(S, P, [-1.8, 1.8, Math.min(sd * (L + 0.2), sd * (L + 3.1)), Math.max(sd * (L + 0.2), sd * (L + 3.1)), top - 0.4, top], CONC_LT, { top: path });
     cover([[-1.8, sd * (L - 1)], [1.8, sd * (L - 1)], [1.8, sd * (L + 3.1)], [-1.8, sd * (L + 3.1)]]);
     // the stair, beside the road
-    const to = way(s, sd), go = to === 2 ? 0 : to, w = sd * (L + 1.65), f = stair(S, P, go ? { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g } : { u: 0, w: sd * (L + 3.1), du: 0, dw: sd, top, wide: 2, base: g }, ground);
-    S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1] + (go ? 0 : 0.2 * sd), f[2]), to: 'ground' });
-    cover(go ? [[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]] : [[-1.4, w], [1.4, w], [1.4, f[1] + sd], [-1.4, f[1] + sd]]);
-    const banks = !!go && room(s, sd, [-5, 5], 0, 27);
-    if (!go) for (const e of [-1.7, 1.7]) railing(S, [P(e, sd * (L + 0.3), top), P(e, sd * (L + 3), top)], STEEL);
-    else railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), ...(banks ? [] : [P(1.7 * go, sd * (L + 3), top)])], STEEL);
-    if (!banks) continue;
-    // the bank the path comes down on, one in four, its sides grassed, to where it meets the ground
-    /** @type {number[][]} */ const T = [];
-    for (let t = 0; t < 60; t += 1.5) { const wt = sd * (L + 3 + t), h = top - t / 4, gr = Math.max(ground(0, wt), ground(-1.3, wt), ground(1.3, wt)); T.push([wt, Math.max(h, gr + 0.06)]); if (h <= gr + 0.06 && t > 3) { const we = sd * (L + 4.5 + t); T.push([we, ground(0, we) + 0.05]); break; } }
-    const G = (/** @type {number} */ u, /** @type {number} */ wt) => ground(u, wt) - 0.1;
-    S.loft(T.map(([wt, h]) => { const k = Math.max(0.3, h - ground(0, wt)) * 1.4, o = 1.3 + k; return [[-o, G(-o, wt)], [-1.35, h - 0.05], [-1.2, h], [1.2, h], [1.35, h - 0.05], [o, G(o, wt)], [o, G(o, wt) - 0.8], [-o, G(-o, wt) - 0.8]].map(([u, q]) => P(u, wt, q)); }),
-        (k) => (k > 0 && k < 4 ? path : grass), { cap: grass });
-    const end = T[T.length - 1], wide = (/** @type {number} */ h) => 1.3 + h * 1.4;
-    S.cur.ends.push({ p: P(0, end[0], end[1]), to: 'ground' });
-    cover([[-wide(top), T[0][0]], [wide(top), T[0][0]], [1.6, end[0]], [-1.6, end[0]]]);
-    for (const e of [-1.15, 1.15]) railing(S, T.filter((q) => q[1] - ground(0, q[0]) > 0.7).map(([wt, h]) => P(e, wt, h)), STEEL, { gap: 3 });
+    const go = way(F, sd), w = sd * (L + 1.65), f = stair(S, P, { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g }, ground);
+    S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1], f[2]), to: 'ground' });
+    cover([[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]]);
+    railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), P(1.7 * go, sd * (L + 3), top)], STEEL);
+  }
+  // the low steel rail along the lot's edge, beside the road, and along the bed the bridge comes down in
+  for (const L of [[[400, -365], [391, -370.6], [383, -375.6], [375, -381.4], [370, -387.6], [367.2, -395]], [[360.4, -388.4], [355.4, -391.6], [351.4, -394]], [[345.6, -397.2], [340.4, -400.2]]]) {
+    S.begin('rail', 'rail by the lot');
+    railing(S, L.map(([x, y]) => /** @type {P3} */ ([x, y, land(x, y)])), '#3b3431', { h: 0.8, gap: 2.5, bars: [1, 0.5], t: 0.09 });
   }
 }
 
