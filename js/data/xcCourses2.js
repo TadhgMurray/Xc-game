@@ -20002,6 +20002,8 @@ export const XC_COURSES_2 = [
     source: { map: 'official 2026 Horizon League championship course maps, fitted to the NAIP photo', elev: 'USGS 3DEP LiDAR' },
     theme: { sky: ['#6a9bd0', '#ece6d4'], sun: [0.55, 0.3, '#f2ecdc'], backdrop: 'rolling', back: '#5a6848',
       trees: 'autumn', grass: '#85955a', rough: '#78884e', dirt: '#a09070', crowd: 1.2, breath: true },
+  },
+  {
     id: 'natchitoches', exact: true, name: 'Northwestern State', place: 'Natchitoches, Louisiana', country: 'USA', region: 'South',
     blurb: 'Louisiana\'s state meet, three miles instead of five kilometers, on the flat ground behind Northwestern State\'s stadium. The path crosses the ditch into the north meadow, comes back past the soccer field and along the canal, then does the meadow again on the way to a finish on the track.',
     meets: 'LHSAA state championships; Northwestern State home meets',
