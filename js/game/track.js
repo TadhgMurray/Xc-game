@@ -6,7 +6,7 @@
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
-import { RNG, clamp, fmtTime, ordinal, hashStr, signPct } from '../util.js';
+import { RNG, clamp, gapS, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
@@ -666,7 +666,7 @@ function prOrSb(c, { ev, time, meet, entry, prev, out: o }) {
   if (!prev || time < prev.time) {
     ensureTrack(c).prs[ev] = { time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
     entry.pr = o.pr = true;
-    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${(prev.time - time).toFixed(2)} s.`
+    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${gapS(prev.time - time, 2)}.`
       : `PR in the ${eventIn(ev)}, ${fmtMark(time)}, your first.`);
     return;
   }
@@ -829,6 +829,12 @@ function qualify(c, meet, q, cur) {
   }
   c.qual[meet.key] = any;
   return lines;
+}
+/** Does a place and time at a meet get anyone to the next one? @param {TrackMeet} meet @param {import('../sim/types.js').DivKey} div @param {number} ev @param {{ place: number, time: number }} d */
+export function getsThrough(meet, div, ev, d) {
+  /** @type {Partial<Record<string, Partial<Record<string, Partial<Record<number, number>>>>>>} */
+  const all = meet.indoor ? I.INDOOR_STANDARDS : STANDARDS, q = meet.qualify;
+  return !!q && !!qualifiedBy(d, q, ev, all[q.std ?? '']?.[div]?.[ev]);
 }
 /** @param {{ place?: number | null, time?: number | null } | undefined} d @param {Qualify} q @param {number} ev @param {number | undefined} std @returns {'place' | 'time' | null} */
 export function qualifiedBy(d, q, ev, std) {

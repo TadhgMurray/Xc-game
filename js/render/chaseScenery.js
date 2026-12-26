@@ -12,7 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
-import { onGround, onRoad, trackAt } from './xcTracks.js';
+import { FIELDS, onGround, onRoad, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { THING } from './tuftsGL.js';
@@ -827,7 +827,7 @@ export class ChaseScenery {
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
-      taken: (x, y) => (!PAVED[sc.course.id]?.oval && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track: onGrass)
+      taken: (x, y) => ((!PAVED[sc.course.id]?.oval || !!FIELDS[sc.course.id]) && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track with no field of its own: onGrass)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3)));
     return (this.things = onGrass(cv, day, (x, y, m) => built.some((p) => nearHouse(p, x, y, m))));
   }
@@ -995,7 +995,20 @@ export class ChaseScenery {
       for (let g = 0; g < 3; g += 2) vy[g] = S.flat & (1 << g) ? (this.rowBasis(m, g, (g - 1) * (cv.hw(m) + 3), MID2) ?? mid).vy : 0;
       G.row(m, S.N[lo - 1], S.x - cam.x, S.y - cam.y, S.z - cam.z, cy, vy);
     }
+    this.tuftsSoon(G, Math.ceil(cs - 2), Math.ceil(cs + 80));
     if (G.L !== lines) this.tuftsTo(G, clipY); // (a row with more than there was room for: the list made anew, and all of them sent again)
+  }
+  /** in a frame with few new rows, some of those to come (made already: tuftsAhead) sent up too, m0 being the first in view and m1 the first past it.
+   * (Sent as they came into view, a late frame at 32 times the speed had up to 29 of them at once, 700 KB.)
+   * @param {import('./tuftsGL.js').TuftsGL} G @param {number} m0 @param {number} m1 */
+  tuftsSoon(G, m0, m1) {
+    const K = this._rows, end = Math.min(m0 + G.rows, K?.ahead ?? 0);
+    for (let m = m1; K && m < end && G.sent < SOON; m++) {
+      const T = K.R[m & 255];
+      if (!T || T.m !== m || G.has(m, T.gen)) continue;
+      const S = this.tuftSort(T);
+      G.put(m, T.gen, tuftList(T, S, G.room(S.n)));
+    }
   }
   /** a row's tufts in the order they come into view, worked out once @param {TuftRow} T @returns {TuftSort} */
   tuftSort(T) {
@@ -1180,6 +1193,7 @@ export class ChaseScenery {
  *   nextK: number, nextKeep: number, gen: number, S?: TuftSort }} TuftRow (L to nextKeep: tuftsSeen's)
  */
 /** rows kept ready from the lens on (fewer than are kept, 256, so none takes the place of one in view) */ const AHEAD = 250;
+/** rows of tufts sent up in a frame before any that aren't in view yet wait for the next */ const SOON = 6;
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
  * @param {string | null} g @param {number} edge */

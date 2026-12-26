@@ -185,7 +185,8 @@ export class GpuQuant {
     this.pxLoc = gl.getUniformLocation(pr, this.gl2 ? 'sz' : 'px');
     gl.uniform1i(gl.getUniformLocation(pr, 'art'), 0); gl.uniform1i(gl.getUniformLocation(pr, 'lut'), 1);
     /** @type {Uint8Array<ArrayBuffer>} */ this.lut = on ? on.from.lut : new Uint8Array(512 * 512 * 4);
-    this.built = !!on; this.dirty = !!on; /** @type {number | undefined} */ this.bAt = undefined;
+    this.built = !!on; this.dirty = !!on;
+    /** @type {number | undefined} */ this.bAt = undefined;
     this.lutUp = false;
     /** the table's cells new sprite colors changed since they last went up (x, y each): set to "leave it" on the GPU by a
      * point each (syncLut). Sent as rows of the table, they were up to 400 KB a frame while new sprites were being made */

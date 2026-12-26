@@ -102,11 +102,11 @@ export class TuftsGL {
       gl.linkProgram(p); return p;
     };
     /** (asked about once they are first wanted, by when they're done) @type {WebGLProgram} */ this.pm = link(VS, FS); /** @type {WebGLProgram} */ this.pp = link(PVS, PFS);
-    this.ok = true; this.asked = false;
+    this.ok = true; this.asked = false; /** rows sent this frame */ this.sent = 0;
     /** lines of the list for each row */ this.L = 2;
     /** what each row of the list holds: its row of tufts, as it was made */ this.of = new Float64Array(ROWS).fill(NaN);
     /** each row's place this frame, and what of it is hidden */ this.R = new Float32Array(ROWS * 8); this.hid = new Uint8Array(WIDE * ROWS); this.some = new Int16Array(ROWS);
-    this.first = new Int32Array(ROWS); this.count = new Int32Array(ROWS); this.n = 0; /** the rows whose hidden ones have changed since last sent */ this.v0 = ROWS; this.v1 = 0;
+    this.first = new Int32Array(ROWS); this.count = new Int32Array(ROWS); this.n = 0; /** 1: a row whose hidden ones have changed since last sent */ this.new = new Uint8Array(ROWS);
     const M = gl.getExtension('WEBGL_multi_draw'); this.multi = M && 'multiDrawArraysWEBGL' in M ? M : null;
     this.vao = gl.createVertexArray(); this.w = 0; this.h = 0;
     this.tB = this.tex(); this.tR = this.tex(); this.tV = this.tex(); this.m = [this.tex(), this.tex(), this.tex()];
@@ -128,8 +128,9 @@ export class TuftsGL {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LINE * 3, ROWS * this.L, 0, gl.RGBA, gl.FLOAT, null);
     this.of.fill(NaN); this.buf = new Float32Array(LINE * this.L * THING);
   }
-  /** a frame begun: none of its rows yet */
-  begin() { this.n = 0; }
+  /** a frame begun: none of its rows yet, nor any sent */
+  begin() { this.n = 0; this.sent = 0; }
+  /** how many rows' lists are kept, the one after another */ get rows() { return ROWS; }
   /** whether row m's things, as made at gen, are up @param {number} m @param {number} gen */
   has(m, gen) { return this.of[m & (ROWS - 1)] === gen; }
   /** room for n things in a row: its list to fill @param {number} n @returns {Float32Array} */
@@ -140,16 +141,14 @@ export class TuftsGL {
   /** row m's list (room()'s, n things) up @param {number} m @param {number} gen @param {number} n */
   put(m, gen, n) {
     const gl = this.gl, r = m & (ROWS - 1), h = Math.ceil(n / LINE);
-    this.of[r] = gen;
-    if (this.some[r]) { this.hid.fill(0, r * WIDE, (r + 1) * WIDE); this.some[r] = 0; this.changed(r); }
+    this.of[r] = gen; this.sent++;
+    if (this.some[r]) { this.hid.fill(0, r * WIDE, (r + 1) * WIDE); this.some[r] = 0; this.new[r] = 1; }
     if (!h) return;
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.tB);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, r * this.L, LINE * 3, h, gl.RGBA, gl.FLOAT, /** @type {Float32Array} */ (this.buf));
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
   }
-  /** @param {number} r */
-  changed(r) { if (r < this.v0) this.v0 = r; if (r >= this.v1) this.v1 = r + 1; }
   /** whether any of row m's are hidden, as it was last left @param {number} m */
   hides(m) { return this.some[m & (ROWS - 1)] > 0; }
   /** tuft i of row m hidden this frame, or not @param {number} m @param {number} i @param {boolean} on */
@@ -157,7 +156,7 @@ export class TuftsGL {
     const r = m & (ROWS - 1), o = r * WIDE + i, v = on ? 1 : 0;
     if (i >= WIDE) return; // (no row has so many: never another row's)
     if (this.hid[o] === v) return;
-    this.hid[o] = v; this.some[r] += on ? 1 : -1; this.changed(r);
+    this.hid[o] = v; this.some[r] += on ? 1 : -1; this.new[r] = 1;
   }
   /** the first n things of row m drawn: its middle from the lens, the line it is cut at, and its slopes, left, middle, right
    * @param {number} m @param {number} n @param {number} x @param {number} y @param {number} z @param {number} cy @param {Float64Array} vy */
@@ -203,9 +202,14 @@ export class TuftsGL {
     this.size(w, h);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, this.tV);
-    const { v0, v1 } = this;
-    if (v1 > v0) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, v0, WIDE, v1 - v0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.hid, v0 * WIDE);
-    this.v0 = ROWS; this.v1 = 0;
+    // (only the rows changed, and any few between them: once the rows in view went around past the last, all 128 KB went up each frame)
+    for (let a = 0, N = this.new; a < ROWS; a++) {
+      if (!N[a]) continue;
+      let b = a + 1;
+      for (let q = b; q < ROWS && q < b + 4; q++) if (N[q]) b = q + 1;
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, WIDE, b - a, gl.RED_INTEGER, gl.UNSIGNED_BYTE, this.hid, a * WIDE);
+      N.fill(0, a, b); a = b;
+    }
     gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.tR);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2, ROWS, gl.RGBA, gl.FLOAT, this.R);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);

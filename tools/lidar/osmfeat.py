@@ -172,14 +172,14 @@ for f in o.osm:
     for rel in root.iter('relation'):
         t = {x.get('k'): x.get('v') for x in rel.iter('tag')}
         if t.get('type') != 'multipolygon' or 'building' not in t or t.get('building') in ('no', 'roof', 'construction') \
-                or t.get('location') == 'underground' or 'r' + rel.get('id') in seen: continue
+                or t.get('location') == 'underground': continue
         if ways is None: ways = {w.get('id'): [n.get('ref') for n in w.iter('nd')] for w in root.iter('way')}
-        done = False
         for m in rel.iter('member'):
+            key = 'r' + rel.get('id') + '/' + m.get('ref')  # (each block by itself: a tile may have only some of them)
+            if key in seen: continue
             refs = ways.get(m.get('ref')) if m.get('type') == 'way' and m.get('role') == 'outer' else None
             if not refs or refs[0] != refs[-1] or len(refs) < 4 or any(r not in nodes for r in refs): continue
-            done |= building('r' + rel.get('id'), t, [world(*nodes[r]) for r in refs]) is not None
-        if done: seen.add('r' + rel.get('id'))
+            if building('r' + rel.get('id'), t, [world(*nodes[r]) for r in refs]) is not None: seen.add(key)
 
 for b in MORE:
     p = list(zip(b[1::2], b[2::2]))
