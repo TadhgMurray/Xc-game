@@ -24,7 +24,8 @@ import { cutShort, cutPress } from './cutHud.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
 import { gamepads } from './screenFit.js';
-import { racing } from './padMenu.js';
+import { padsLive, racing } from './padMenu.js';
+import { RATE, Seat, padState } from './padRace.js';
 
 export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP_MS, BG_MS } from './multiNet.js';
 
@@ -34,13 +35,11 @@ export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP
  * @typedef {import('../sim/race.js').Race} Race
  * @typedef {import('./raceScreen.js').HookApi} Api
  * @typedef {ReturnType<typeof splitScreen>} Split
- * @typedef {{ effort(d: number): void, steer(dir: number): void, surge(on: boolean): void, follow(): void,
- *   auto(): void, jump(down?: boolean): void, call(kind: 'up' | 'go'): void }} Controls
+ * @typedef {import('./padRace.js').Controls} Controls
  * @typedef {{ i: number, act: string, b: Element, t?: number }} Ptr
- * @typedef {Record<string, boolean>} Pad
  * @typedef {{ race: Race, locals: Runner[], n: number, touchMode: boolean, split: boolean, api: Api | null,
  *   cam: 'lead' | number, turnNote: boolean, sv: Split | null, msgs: ({ text: string, until: number } | undefined)[],
- *   held: Map<string, number>, ctl: Controls[], pads: Pad[], padsOn?: boolean, ptrs: Map<number, Ptr> }} Local
+ *   held: Map<string, number>, ctl: Controls[], seats: Seat[], padsOn?: boolean, ptrs: Map<number, Ptr> }} Local
  */
 
 const touchDevice = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
@@ -99,7 +98,6 @@ const KEYHELP = [
   [['W S', 'effort'], ['A D', 'steer'], ['L Shift', 'surge, dip'], ['Q', 'follow'], ['E', 'auto']],
   [['Stick', 'effort, steer'], ['A', 'surge, dip'], ['X', 'follow'], ['Y', 'auto']],
 ];
-const RATE = 0.09; // effort per second while a key is held
 /** @type {Record<string, number>} which way an effort or steering control moves */
 const DIR = { up: 1, down: -1, left: -1, right: 1 };
 /** @param {string} a */
@@ -184,8 +182,8 @@ export function localHooks(raceIn, _humans, { split = false } = {}) {
   const n = locals.length;
   /** @type {Local} */
   const L = { race, locals, n, touchMode: touchDevice() && n === 2, split, api: null, cam: 'lead', turnNote: false,
-    sv: null, msgs: [], held: new Map(), ctl: [], pads: [], ptrs: new Map() };
-  L.ctl = locals.map((P) => controls(race, P, () => assistOf(L)));
+    sv: null, msgs: [], held: new Map(), ctl: [], seats: [], ptrs: new Map() };
+  L.ctl = locals.map((P, i) => ({ ...controls(race, P, () => assistOf(L)), view: () => { L.sv?.toggle(i); } })); // (view: a pad's Back, this player's own)
   race.localId = locals[0].ath.id; // before runRace reads race.player
   const H = {
     locals,
@@ -406,47 +404,12 @@ function follow(L) {
   api.scene.follow = (run.length ? run : locals).reduce((a, b) => (b.s > a.s ? b : a));
 }
 // controllers: player 3 on the first, player 4 on the second
-/** @param {Gamepad} gp @returns {Pad} */
-function padState(gp) {
-  /** @param {number} k */
-  const btn = (k) => !!gp.buttons.at(k)?.pressed;
-  /** @param {number} k */
-  const ax = (k) => gp.axes.at(k) ?? 0;
-  return { up: btn(12) || ax(1) < -0.5, down: btn(13) || ax(1) > 0.5, left: btn(14) || ax(0) < -0.5,
-    right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3), jump: btn(1), callup: btn(4), callgo: btn(5), view: btn(8) };
-}
-/** let go of what was held when a card came up @param {Controls} c @param {Runner} P @param {Pad} now @param {Pad} prev */
-function rest(c, P, now, prev) {
-  if (ctrlOf(P).steer) c.steer(0);
-  if (prev.surge && !now.surge) c.surge(false);
-  if (prev.jump && !now.jump) c.jump(false);
-}
 /** @param {Local} L @param {number} dt */
 function readPads(L, dt) {
-  const list = gamepads(), race = list.length > 0 && racing(), on = race && L.padsOn;
+  if (!padsLive()) return;
+  const list = gamepads(), race = racing(), on = race && L.padsOn;
   L.padsOn = race; // (from the second frame with no card up: the press that sent it away is still down in the first)
-  for (let j = 0; j < list.length && 2 + j < L.n; j++) {
-    const c = L.ctl[2 + j], prev = L.pads.at(j) ?? {}, now = padState(/** @type {Gamepad} */ (list[j]));
-    // (a card is up: its buttons are what the pad is on, and one still held as it goes away isn't a move)
-    if (!on) { rest(c, L.locals[2 + j], now, prev); L.pads[j] = now; continue; }
-    padMove(c, L.locals[2 + j], now, prev, dt);
-    if (now.surge !== !!prev.surge) c.surge(now.surge);
-    if (now.follow && !prev.follow) c.follow();
-    if (now.auto && !prev.auto) c.auto();
-    if (now.jump !== !!prev.jump) c.jump(now.jump);
-    if (now.callup && !prev.callup) c.call('up');
-    if (now.callgo && !prev.callgo) c.call('go');
-    if (now.view && !prev.view) L.sv?.toggle(2 + j); // Back (Select): this player's own view
-    L.pads[j] = now;
-  }
-}
-/** @param {Controls} c @param {Runner} P @param {Pad} now @param {Pad} prev @param {number} dt */
-function padMove(c, P, now, prev, dt) {
-  if (now.up) c.effort(prev.up ? RATE * dt : 0.005);
-  if (now.down) c.effort(-(prev.down ? RATE * dt : 0.005));
-  let st = 0;
-  if (now.left) st = -1; else if (now.right) st = 1;
-  if (st !== (ctrlOf(P).steer ?? 0)) c.steer(st);
+  for (let j = 0; j < list.length && 2 + j < L.n; j++) (L.seats[j] ??= new Seat()).step(L.ctl[2 + j], padState([/** @type {Gamepad} */ (list[j])]), dt, !!on);
 }
 // two people on one phone need it sideways: say so, and hold the race until it is
 /** @param {Local} L */

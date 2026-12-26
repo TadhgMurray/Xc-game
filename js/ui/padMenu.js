@@ -10,6 +10,7 @@ import { gamepads } from './screenFit.js';
 const WAIT = 400, EVERY = 120; // (held: how long until it repeats, and how often)
 const GRACE = 500; // after a race's own controls give way to a card: a press meant for the race isn't one on the card
 const PRESSABLE = 'button, a[href], summary, select, textarea, input:not([type=hidden]), [tabindex="0"]';
+const ON = '[data-o=resume], .overlay [data-o=back]'; // on with the race
 const FAR = 1e5; // (after everything else)
 
 /** The nearest box that way, or -1. Left and right keep to the row while there's more of it. @param {Box} from @param {Box[]} boxes @param {Dir} dir */
@@ -39,8 +40,16 @@ function card() {
   if (m?.hidden === false) return m;
   return [...document.querySelectorAll('.overlay')].reverse().find((o) => shown(o) && o.querySelector('button')) ?? null;
 }
-/** The pads belong to the players: a race is on, and no card is over it. */
-export const racing = () => !!$('#scr-race.on') && !card();
+let mine = () => false, live = false;
+/** Whether somebody here is still running, told by the race on screen (raceScreen.js). @param {() => boolean} running */
+export const padsFor = (running) => { mine = running; };
+/** a pad is plugged in */
+export const padsLive = () => live;
+/** the pad is what's being used, not the keys: the outline and the buttons' names go by it */
+export const padUsed = () => { document.documentElement.classList.add('pad'); };
+const inRace = () => !!$('#scr-race.on') && !card();
+/** The pads belong to the players: a race is on with one of them still running, and no card is over it. */
+export const racing = () => inRace() && mine();
 /** @returns {HTMLElement[]} */
 function targets() {
   const root = card() ?? document.body;
@@ -48,16 +57,32 @@ function targets() {
     .filter((el) => !(/** @type {HTMLButtonElement} */ (el)).disabled && !el.closest('[inert]') && el.tabIndex >= 0 && shown(el) && el.getClientRects().length);
 }
 
-/** where the focus last was, for a page made again without it @type {{ box: Box, page: string } | null} */
-let last = null;
-const pageName = () => `${$('.screen.on')?.id} ${!!card()} ${$('.screen.on h2')?.textContent ?? ''}`;
+/** where the focus last was, for a page made again without it, and for the page under a card once that's closed @type {{ box: Box, page: string }[]} */
+let spots = [];
+const pageName = () => `${$('.screen.on')?.id} ${(card() ?? $('.screen.on'))?.querySelector('h1, h2, h3')?.textContent ?? ''}`;
 /** @param {HTMLElement} el */
-function focusOn(el) {
-  document.documentElement.classList.add('pad');
+function keepSpot(el) {
+  const page = pageName();
+  spots = [{ box: el.getBoundingClientRect(), page }, ...spots.filter((s) => s.page !== page)].slice(0, 2);
+}
+/** (a whole one, or enough of a tall one) @param {HTMLElement} el */
+function inSight(el) { const r = el.getBoundingClientRect(); return r.bottom > 20 && r.top < innerHeight - 20; }
+/** What isn't a button is to be read too: on by most of a screen, if there's more that way. @param {HTMLElement} at @param {Dir} dir */
+function scrolled(at, dir) {
+  const by = dir === 'down' ? 1 : -1;
+  for (let el = at.parentElement; el; el = el.parentElement) {
+    const room = by > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop : el.scrollTop;
+    if (room > 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) { el.scrollBy(0, by * Math.min(room, el.clientHeight * 0.6)); return true; }
+  }
+  return false;
+}
+/** @param {HTMLElement} el @param {boolean} [stay] leave the page where it is */
+function focusOn(el, stay = false) {
+  padUsed();
   el.focus({ preventScroll: true });
   const r = el.getBoundingClientRect();
-  if (!el.closest('.foot-bar') && (r.top < 80 || r.bottom > innerHeight - 130)) el.scrollIntoView({ block: 'center' });
-  last = { box: el.getBoundingClientRect(), page: pageName() };
+  if (!stay && !inRace() && !el.closest('.foot-bar') && (r.top < 80 || r.bottom > innerHeight - 130)) el.scrollIntoView({ block: 'center' });
+  keepSpot(el);
 }
 /** what has the focus, if it can be pressed */
 function current() {
@@ -70,12 +95,15 @@ function current() {
 function settle() {
   const list = targets();
   if (!list.length) return;
-  if (last?.page === pageName()) {
-    const { box } = last, far = (/** @type {HTMLElement} */ el) => { const r = el.getBoundingClientRect(); return Math.hypot(r.left - box.left, r.top - box.top); };
+  const page = pageName(), was = spots.find((s) => s.page === page);
+  if (was) {
+    const { box } = was, far = (/** @type {HTMLElement} */ el) => { const r = el.getBoundingClientRect(); return Math.hypot(r.left - box.left, r.top - box.top); };
     focusOn(list.reduce((a, b) => (far(b) < far(a) ? b : a)));
     return;
   }
-  focusOn(list.find((el) => el.matches('.btn.go, .bib')) ?? list.find((el) => !/^\s*←/.test(el.textContent ?? '')) ?? list[0]);
+  // (a page or a card just come up is read from its top: something in sight, if the main button isn't)
+  const main = list.find((el) => el.matches('.btn.go, .bib')), on = list.filter((el) => !/^\s*←/.test(el.textContent ?? ''));
+  focusOn((main && inSight(main) ? main : on.find(inSight)) ?? main ?? on[0] ?? list[0], true);
 }
 /** a choice or a number, one on or one back @param {HTMLElement} el @param {number} by */
 function change(el, by) {
@@ -101,24 +129,34 @@ function move(dir) {
   });
   const i = nearest(at.getBoundingClientRect(), boxes, dir), foot = dir === 'up' && !low ? list.find((el) => el.closest('.foot-bar')) : undefined;
   const to = list[i] ?? foot;
+  if ((dir === 'up' || dir === 'down') && !low && !inRace()) {
+    const r = to?.getBoundingClientRect(), far = !r || to === foot || !!to.closest('.foot-bar') || r.top > innerHeight * 1.2 || r.bottom < innerHeight * -0.2;
+    if (far && scrolled(at, dir)) return;
+  }
   if (to) focusOn(to);
 }
 function press() {
   const at = current();
-  if (!at) settle();
-  else if (at instanceof HTMLSelectElement) change(at, at.selectedIndex + 1 < at.options.length ? 1 : -at.selectedIndex);
+  if (!at) { settle(); return; }
+  if (!inSight(at)) { focusOn(at); return; } // (scrolled away from: shown first)
+  keepSpot(at);
+  if (at instanceof HTMLSelectElement) change(at, at.selectedIndex + 1 < at.options.length ? 1 : -at.selectedIndex);
   else if (!at.matches('textarea, input[type=text], input[type=number], input[type=range]')) at.click();
 }
 /** As the phone's Back button (popstate, js/main.js); a card is closed, and the title stays put. */
 function back() {
   const m = $('#modal'), over = card();
   if (m?.hidden === false) { m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
-  if (over) { /** @type {HTMLElement | null} */ (over.querySelector('[data-o=resume]'))?.click(); return; }
+  if (over) {
+    const on = /** @type {HTMLElement | null} */ (over.querySelector(ON));
+    if (on) on.click(); else over.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); // (the report's card)
+    return;
+  }
   if (!$('#scr-title.on')) history.back();
 }
 /** Start: pause the race, or on with it. */
 function start() {
-  const go = /** @type {HTMLElement | null} */ (card()?.querySelector('[data-o=resume]') ?? (racing() ? $('#h-pause') : null));
+  const go = /** @type {HTMLElement | null} */ (card()?.querySelector(ON) ?? (inRace() ? $('#h-pause') : null));
   go?.click();
 }
 
@@ -137,6 +175,7 @@ let raf = 0, held = /** @type {Dir | null} */ (null), next = 0, quiet = 0, looke
 function tick(t) {
   const pads = gamepads();
   raf = pads.length ? requestAnimationFrame(tick) : 0;
+  live = !!raf;
   if (!raf) { was.clear(); document.documentElement.classList.remove('pad'); return; }
   const on = racing();
   if (on) quiet = t + GRACE;
