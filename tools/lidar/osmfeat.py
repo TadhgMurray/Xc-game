@@ -42,6 +42,7 @@ o = ap.parse_args()
 # what was seen on the aerial photographs (water.json): 'not', a point in each water mapped where the photograph has none (woods, a
 # dry basin); 'add', shores drawn from the photograph in place of those; 'merc', the fit is one of fetch.py's metres
 SEEN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'water.json'))).get(o.id, {})
+o.rclear = SEEN.get('rclear', o.rclear)  # (where the course is a path right beside a road; 'shoulder': how wide a highway's are, both, by the photo)
 if o.wonly and SEEN.get('merc'): o.merc = True
 # buildings the map has not got, seen as roofs in the laser scan and on the photograph (buildings.json): [height of the walls, x0, y0, ...]
 MORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'buildings.json')
@@ -109,6 +110,38 @@ KIND = {'motorway': 'm', 'trunk': 'm', 'motorway_link': 'l', 'trunk_link': 'l', 
         'unclassified': 's', 'living_street': 's'}
 RAIL = ('rail', 'light_rail', 'narrow_gauge')
 
+# where the race runs over a road on its own bridge (decks.json, made ground by decks.py), the road stops at the deck's sides, as
+# if it went on under it, rather than climb over it
+DECKS = [(np.array(k['at']) - A[:, 2]) @ np.linalg.inv(A[:, :2]).T
+         for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'decks.json'))).get(o.id, [])]
+
+
+def by_deck(run, half):
+    """a road's stretches outside the decks, its points no more than 1 m apart near one"""
+    if not DECKS: return [run]
+    out, cur = [], []
+    for (x0, y0), (x1, y1) in zip(run, run[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0)))
+        near = min(math.hypot(*(q.mean(0) - [(x0 + x1) / 2, (y0 + y1) / 2])) for q in DECKS) < n + 40
+        for i in range(n if near else 1):
+            p = (x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)
+            if any(gap(p, q) < half for q in DECKS):
+                if len(cur) > 1: out.append(cur)
+                cur = []
+            elif i == 0 or not cur or near: cur.append(p)
+    if cur: out.append(cur + [run[-1]])
+    return out
+
+
+def gap(p, q):
+    """how far a point is from an outline (0 inside)"""
+    ins, best = False, 1e9
+    for a, b in zip(q, np.roll(q, -1, 0)):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]: ins = not ins
+        e = b - a; t = min(1, max(0, float(np.dot(np.subtract(p, a), e) / np.dot(e, e)))); best = min(best, math.hypot(*(np.subtract(p, a) - t * e)))
+    return 0 if ins else best
+
+
 r1 = lambda pts: [round(c, 1) for p in pts for c in p]
 roads, blds, rails, seen = [], [], [], set()
 
@@ -120,6 +153,7 @@ def building(wid, t, pts):
     if d.min() < o.clear: return False  # on the course (or a building it runs through)
     area = 0.5 * abs(sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)))
     if area < o.minarea: return False
+    if any(min(x for x, _ in pts) < x0 < max(x for x, _ in pts) and min(y for _, y in pts) < y0 < max(y for _, y in pts) for x0, y0 in SEEN.get('nobld', [])): return False  # (gone by the photo)
     h = None
     try: h = float(t.get('height', '').replace('m', '').strip())
     except ValueError: pass
@@ -155,9 +189,9 @@ for f in o.osm:
             oneway = t.get('oneway') == 'yes' or hw in ('motorway', 'motorway_link')
             try: lanes = int(t.get('lanes', '').split(';')[0])
             except ValueError: lanes = LANES.get(hw, 1) // (2 if oneway and hw != 'motorway' else 1) or 1
-            width = lanes * WIDTH[hw] + (3.5 if hw in ('motorway', 'trunk') else 1.0)
+            width = lanes * WIDTH[hw] + (SEEN.get('shoulder', 3.5) if hw in ('motorway', 'trunk') else 1.0)
             flags = (1 if oneway else 0) | (2 if bridge else 0)
-            for run in ([pts] if bridge else clear_runs(pts, width / 2 + o.rclear)):
+            for run in ([pts] if bridge else [q for r in clear_runs(pts, width / 2 + o.rclear) for q in by_deck(r, 1.5)]):
                 roads.append([KIND[hw], round(width, 1), flags] + r1(run))
         elif rw in RAIL and t.get('tunnel') in (None, 'no') and t.get('service') not in ('yard', 'siding', 'crossover'):
             if dist(pts).min() > o.reach: continue

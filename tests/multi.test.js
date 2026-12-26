@@ -44,7 +44,7 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // (and when auto pace, which the player goes on at 500 s, began to keep a little back)
   // (muddy courses: as raced once the ground churned across its width as well as along it)
   // (high school fields re-recorded when the schools became the eight Nike regions' 160: a field draws on all of them)
-  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 60911.432, pt: 941.995, pp: 67 });
+  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 60881.852, pt: 938.015, pp: 66 });
   // (LaVern Gibson as re-laid on its mapped course path, with its real heights; the 6K on its real route)
   assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90917.728, pt: 1317.508, pp: 53 });
   // dry courses (Mt. SAC as re-laid with its start and finish apart, Balboa as two laps of the Foot Locker nationals loop, Mt. SAC's stadium a true oval,
