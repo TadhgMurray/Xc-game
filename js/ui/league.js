@@ -8,7 +8,7 @@ import { loadCareer } from '../game/career.js';
 import { fullName } from '../sim/athlete.js';
 import { profilePage } from './profile.js';
 import { activeProfile, loadProfiles } from '../game/profiles.js';
-import { q, val, onPage, or, bandPage, tableHtml } from './pageKit.js';
+import { ask, q, val, onPage, or, bandPage, tableHtml } from './pageKit.js';
 import { copyLine } from './copyLine.js';
 import { noTag } from './playerNo.js';
 
@@ -137,7 +137,12 @@ async function go(app, b, back) {
   if (o === 'career') { await Promise.all([import('./look.js'), import('./leagueLive.js')]).catch(() => {}); return (await import('./career.js')).careerEntry(app); } // (with what the menu loads for it)
   if (o === 'profile') return profilePage(app, { back: () => leagueEntry(app) });
   if (b.dataset.open) return leaguePage(app, b.dataset.open);
-  if (o === 'leave') { const { keepLeague } = await import('../game/pastCareers.js'), L = LG.loadLeagues().list.find((x) => x.code === code); LG.dropLeague(code); return leagueEntry(app, `Left the league on this device.${L && keepLeague(L) ? ' Your results are under Past careers on the menu.' : ''}`); }
+  if (o === 'leave') {
+    const { keepLeague } = await import('../game/pastCareers.js'), L = LG.loadLeagues().list.find((x) => x.code === code);
+    ask(app, `<h3>Leave ${esc(L?.name ?? 'this league')}?</h3><p>This device forgets the league. You can join again with the code.${L?.results.length ? ' Your results stay under Past careers on the menu.' : ''}</p>`, ['Leave', 'Stay'],
+      () => { LG.dropLeague(code); if (L) keepLeague(L); leagueEntry(app, 'Left the league on this device.'); });
+    return;
+  }
   if (o === 'refresh') { /** @type {HTMLButtonElement} */ (b).disabled = true; await syncLeagues({ force: true }); return leaguePage(app, code); }
 }
 
