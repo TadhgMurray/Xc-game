@@ -450,13 +450,13 @@ function heaviestSite(a) {
 
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
- *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer) => string | undefined,
+ *   opts: Record<string, { label: string, sub: string }>, def: string, who?: (c: WCareer, racing?: string[]) => string | undefined,
  *   apply: (a: Ath, ch: string | null, say: Say, out: Workout[], c: WCareer, ev: WeekEvent) => void }} Decision
- * `who`: the person it's about (no such person, no question) */
+ * `who`: the person it's about (no such person, no question); `racing`: your team in the next race */
 /** @satisfies {Record<string, Decision>} */
 export const DECISIONS = {
   group: {
-    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
+    when: (c, wk) => c.tier !== 'pro' && (c.mates ?? []).length >= 3 && inReach(c) && ['vo2', 'fast', 'cruise', 'tempo'].includes(wk.days[1].s),
     p: 0.14, who: (c) => leaderOf(c)?.id,
     text: (c, wk, who) => `${nameOf(c, who)} asks you along for Tuesday's ${sessName(wk.days[1].s)}. The top group runs it a bit quicker.`,
     opts: { join: { label: 'Run with them', sub: 'You gain more if you hang on, and lose if you get dropped' }, own: { label: 'Stick to your paces', sub: 'You know you can finish it' } },
@@ -481,8 +481,8 @@ export const DECISIONS = {
   },
   mate: {
     when: (_c, wk) => hard(wk.days[3].s), p: 0.11, who: A.dropped,
-    text: (c, _wk, who) => {
-      const m = A.mateOf(c, who), W = A.words(c), next = c.sched[c.wi]?.type === 'meet' ? 'Saturday' : 'next Saturday';
+    text: (c, wk, who) => {
+      const m = A.mateOf(c, who), W = A.words(c), next = wk.raceWeek ? 'Saturday' : 'next Saturday';
       return m ? `${fullName(m)} got dropped last week and hasn't said much since. ${W.He}'s ${ordinal(A.spotOf(c, m))} on the team, and you race ${next}.` : '';
     },
     opts: { with: { label: 'Run Thursday together', sub: 'You lose your hard session. A better race for {him}' }, own: { label: 'Do your own session', sub: 'You\'re sharper. {He}\'s on {his} own' } },
@@ -495,7 +495,7 @@ export const DECISIONS = {
     },
   },
   fresh: {
-    when: (c) => c.tier !== 'pro', p: 0.035, who: A.freshman,
+    when: (c) => c.tier !== 'pro' && c.wi + 2 < c.sched.length, p: 0.035, who: A.freshman,
     text: (c, _wk, who) => `${nameOf(c, who)}, a freshman, races everyone on the easy days. Coach hasn't seen it.`,
     opts: { tell: { label: 'Tell the coach', sub: 'Safer for {him}. {He} won\'t like it, at first anyway' }, leave: { label: 'Say nothing', sub: 'It could make a runner, or it could end in an injury' } },
     def: 'leave',
@@ -624,6 +624,8 @@ function leaderOf(c) {
   const me = shape5k(c.ath), best = [...(c.mates ?? [])].filter((m) => !(m.injury > 0)).sort((x, y) => shape5k(x) - shape5k(y))[0];
   return best && shape5k(best) < me ? best : undefined;
 }
+/** Could you run a session with them? (Not when you're over a minute behind the best of them for 5K.) @param {WCareer} c */
+function inReach(c) { const m = leaderOf(c); return !!m && shape5k(c.ath) / shape5k(m) < 1.07; }
 /** @param {WCareer} c */
 function partnerOf(c) {
   const me = shape5k(c.ath);
@@ -631,19 +633,22 @@ function partnerOf(c) {
 }
 /** (a save can hold a question the game no longer asks) @param {WeekEvent} ev */
 const known = (ev) => !ev.id || Object.hasOwn(DECISIONS, ev.id);
-/** @param {WCareer} c @param {Week} wk */
-export function weekDecision(c, wk) {
+/** what's still asked in a week of cross-training: the rest are about running @type {string[]} */
+const OFF_FEET = ['fresh', 'dance'];
+/** @param {WCareer} c @param {Week} wk @param {() => string[]} [racing] your team in the next race */
+export function weekDecision(c, wk, racing) {
   const w = ensureWk(c), key = `${keyOf(c)}:${c.wi}`;
   if (w.ev?.key === key && known(w.ev)) return w.ev.id ? w.ev : null;
   const rng = new RNG((c.seed || 1) + c.season * 389 + c.wi * 53 + (c.part === 'track' ? 7 : 0));
   const recent = Array.isArray(w.recent) ? w.recent : [];
   /** @type {{ s: number, n: Record<string, number> }} */ const asked = w.asked?.s === c.season && isObj(w.asked.n) ? w.asked : { s: c.season, n: {} };
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
+  const cross = c.ath.body?.mode === 'cross';
   if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
+      if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
-      if (ok && D.who && !(ev.who = D.who(c))) ok = false;
+      if (ok && D.who && !(ev.who = D.who(c, racing?.()))) ok = false;
       if (ok) { ev.id = id; break; }
     }
   }
