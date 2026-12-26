@@ -26,7 +26,7 @@ ap.add_argument('--box', type=float, nargs=4, help='x0 y0 x1 y1 to keep (default
 ap.add_argument('--source', default='USGS 3DEP airborne LiDAR')
 ap.add_argument('--wires', action='store_true', help='take out what is power lines rather than trees (tall, narrow, nothing in the lower half, few trees by it)')
 ap.add_argument('--lines', action='store_true', help='with --wires: also the wires that pass for neighbors of each other (high, narrow, few real trees by them, or in a straight row), and pylons and lamp posts')
-ap.add_argument('--clear', type=json.loads, default=[], help='JSON [[[x, y], ...], ...]: places with no trees, where stands, fences or parked trucks were taken for them')
+ap.add_argument('--clear', type=lambda a: json.load(open(a[1:])) if a[:1] == '@' else json.loads(a), default=[], help='JSON [[[x, y], ...], ...], or @ and a file of it: places with no trees, where stands, fences or parked trucks were taken for them')
 ap.add_argument('--split', action='store_true', help='split crowns too wide for their height (smooth young woods)')
 o = ap.parse_args()
 

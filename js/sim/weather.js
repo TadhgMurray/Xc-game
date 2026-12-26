@@ -105,6 +105,10 @@ export const CLIMATE = {
   cave: { rain: 0.09 },
   nrc: { rain: 0.22 },
   hardwick: { rain: 0.35, snow: 0.12 },
+  challans: { rain: 0.35 },
+  lemans: { rain: 0.33, snow: 0.01 },
+  montauban: { rain: 0.32 },
+  vittel: { rain: 0.4, snow: 0.08 },
   falkirk: { rain: 0.4, snow: 0.15 },
   stromlo: { rain: 0.22 },
   toro: { rain: 0.2 },
@@ -127,6 +131,10 @@ export const CLIMATE = {
   ponaganset: { rain: 0.33, snow: 0.01 },
   oakville: { rain: 0.33, snow: 0 },
   queensbury: { rain: 0.3, snow: 0.05 },
+  oaklawn: { rain: 0.3 },
+  reno: { rain: 0.16, snow: 0.05 },
+  ashton: { rain: 0.27 },
+  toka: { rain: 0.07 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -212,6 +220,10 @@ export const SEASON = {
   cave: [10.9, 11.5],
   nrc: [11.9, 10.8],
   hardwick: [6, 2.7],
+  challans: [7, 3.05],
+  lemans: [7.7, 3.2],
+  montauban: [8.4, 11.5],
+  vittel: [8.8, 3.3],
   falkirk: [6, 2.7],
   stromlo: [-7.5, 8.9],
   toro: [3.6, 11.5],
@@ -234,6 +246,10 @@ export const SEASON = {
   ponaganset: [12.3, 11.1],
   oakville: [10.6, 11.4],
   queensbury: [14.3, 11.5],
+  oaklawn: [11.3, 11.25],
+  reno: [11.4, 11.4],
+  ashton: [14.7, 11.1],
+  toka: [11.0, 11.7],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
