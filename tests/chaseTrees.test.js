@@ -102,3 +102,15 @@ test('behind view: a tree by a nearer stretch of course stands on that ground', 
   assert.equal(cv.cutY({ S, clip, low, by }, 765, 50), 300);
   assert.equal(cv.cutY({ S, clip, low, by }, 765, 130), 100);
 });
+
+test('behind view: the samples along the course and the trees are written over from frame to frame, and are what new ones would be', () => {
+  for (const id of ['shelby', 'mtsac']) {
+    const course = COURSES.find((c) => c.id === id), { cv, r } = viewFor(course), other = viewFor(course);
+    look(cv, r, 1500, 844, 260);
+    const was = cv.samples(cv.cs, cv.cs + 340)[5];
+    look(cv, r, 700, 844, 260); look(other.cv, other.r, 700, 844, 260);
+    const S = cv.samples(cv.cs, cv.cs + 340);
+    assert.equal(S[5], was);
+    assert.deepEqual(S, other.cv.samples(other.cv.cs, other.cv.cs + 340));
+  }
+});

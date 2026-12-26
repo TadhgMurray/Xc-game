@@ -322,7 +322,7 @@ export const PHASES = {
  * @typedef {WPlanner & { ath: Ath, tier: Tier, year: number, plan: Plan, mates?: Ath[], coached?: boolean, sex?: string, weeks?: number,
  *   seed: number, track?: { events?: number[], ievents?: number[], season?: string }, rivals?: { ath: Ath, team: { name: string } }[],
  *   history?: HistRow[], pro?: object, raceForm?: { fat: number } | null, raceWarm?: { k: string, eff: number, temp: number } | null }} WCareer
- * @typedef {{ s: number, key: string, meet: string, form?: number | null }} HistRow
+ * @typedef {{ s: number, key: string, meet: string, form?: number | null, rating?: { pts: number } | null }} HistRow
  */
 
 /** @param {WPlanner} c */
@@ -347,6 +347,9 @@ function qualDecided(c, e) {
 }
 /** @param {WPlanner} c @param {MeetEntry} e */
 const reachable = (c, e) => !e.meet.needs || !!c.qual?.[e.meet.needs];
+
+/** a race still to run this season (one you'd have to qualify for counts once you have) @param {WPlanner} c */
+const raceLeft = (c) => c.sched.some((e, i) => i >= c.wi && e.type === 'meet' && reachable(c, e));
 
 /** @param {WPlanner} c @returns {MeetEntry | null} */
 export function targetMeet(c) {
@@ -463,7 +466,7 @@ export const DECISIONS = {
     },
   },
   heavy: {
-    when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek,
+    when: (c, wk) => c.ath.fatigue > 0.8 && hard(wk.days[3].s) && !wk.raceWeek && raceLeft(c),
     p: 0.6,
     text: (_c, wk) => `Coach asks how your legs are. They're heavy, with ${aSess(wk.days[1].s)} on Tuesday and ${aSess(wk.days[3].s)} on Thursday.`,
     opts: { push: { label: 'Say they\'re fine', sub: 'You gain from both, and race on more tired legs' }, ease: { label: 'Tell the truth', sub: 'You lose Thursday\'s session' } },
@@ -689,7 +692,13 @@ const fix = (x, d) => (x ? +x.toFixed(d) : null);
 function logWorkouts(c, w, out, week) {
   const main = out.find((r) => r.shape && r.reps.length && !r.thr) ?? out.find((r) => r.shape);
   for (const r of out) if (r !== main) delete r.shape;
-  if (main?.shape) { w.est = main.shape; const prev = w.log.find((x) => x.shape)?.shape; main.trend = prev ? prev - main.shape : null; }
+  if (main?.shape) {
+    const prev = w.log.find((x) => x.shape);
+    w.est = main.shape; main.trend = prev?.shape ? prev.shape - main.shape : null;
+    // a workout reads your shape to within several seconds either way: slower is only said when you really are, by a step of 5 s
+    const was = prev && w.hist.find((h) => h.s === prev.s && h.part === prev.part && h.w === prev.w)?.sh;
+    if (was && main.trend && main.trend < 0 && shape5k(c.ath) - was < 2.5) main.trend = 0;
+  }
   const hillPrev = w.log.find((x) => x.key === 'hills')?.avg;
   for (const r of out) {
     if (r.key === 'hills' && hillPrev) r.trend = hillPrev - r.avg;
@@ -755,6 +764,9 @@ export function peakLine(c, meet) {
   const others = me.filter((h) => h !== here), form = here.form ?? 0;
   const best = others.reduce((b, h) => ((h.form ?? 0) > (b.form ?? 0) ? h : b), others[0]);
   if (form >= (best.form ?? 0) - 0.001) return { t: `You peaked right, ${form >= 0 ? '+' : ''}${(form * 100).toFixed(1)}% on the day.`, k: 'good' };
+  // (your best race all season is no miss, whatever your legs were like)
+  const pts = here.rating?.pts ?? 0;
+  if (pts > 0 && others.every((h) => (h.rating?.pts ?? 0) < pts)) return { t: `Your best race of the season, even though you were sharper at ${best.meet}.`, k: 'good' };
   const a = c.ath;
   let miss = (a.sharp ?? 0) < 0.3 ? 'You were fresh but not sharp.' : 'It just wasn\'t your day.';
   if ((c.raceForm?.fat ?? a.fatigue) > 0.75) miss = 'You came in tired.';
