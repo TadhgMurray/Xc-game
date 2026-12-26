@@ -21,6 +21,19 @@ Run them from that folder. `example.py` (a trace) and `example_meta.py` (the nam
 8. `bash bin/fin.sh id div "6 distances"` and `six.py id` for stills, `filmm.cjs --field 200` for films, `net.cjs` for what
    is loaded and when, `win.mjs id,div,level` for the winning time.
 
+Buildings the public map lacks (needs `reg/<id>.png`, the photo, and `pre/<id>.npz`, the scan; a course already in the game is fine):
+
+    python3 bin/roofs.py <id> [meters from the course, 350]   # writes t/roofs_<id>.jpg (each find on the photo, numbered) and .json
+    python3 bin/addb.py <id> 26,53,54c                        # the real ones, picked by eye, into tools/lidar/buildings.json (c: the found outline, not a box)
+    # then run osmfeat.py again, which reads buildings.json; python3 bin/bld.py <id> draws what the game has on the photo
+
+Most finds are dense treetops, spoil heaps or parked trucks: only take what is a roof on the photo.
+
+Paths: `pw.py` turns photo pixels into the game's meters and `pave.py` writes them to paved.js. `cross.mjs <id>` lists where one of them
+crosses the course: where the photo shows it going on across grass, give it `over: true`, or it stops at the ropes.
+`drift.py <photo id> <map tag> <trace json> <keys>` measures how far the fitted map lies off the photo along the whole line: do it
+for each course, since a good fit at the points used says nothing of the ground between them.
+
 What went wrong before:
 
 - Meters: `frame.py` is the one conversion. A second one puts the land up to 14 m off the course.

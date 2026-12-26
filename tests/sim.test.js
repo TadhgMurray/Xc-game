@@ -148,6 +148,7 @@ await import('./calibration.test.js');
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
+await import('./farStill.test.js');
 await import('./mtsacMeter.test.js');
 await import('./laneTrack.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time
@@ -235,6 +236,8 @@ await import('./again.test.js');
 await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./chute.test.js');
+await import('./careerRisk.test.js');
+await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
@@ -286,6 +289,8 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// the injury risk on a coach's page, against how many are hurt
+await import('./coachRisk.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)
@@ -316,5 +321,8 @@ await import('./autoPace.test.js');
 await import('./newHeight.test.js');
 // the grass near the lens, by the graphics card (tuftsGL.js)
 await import('./tuftsGL.test.js');
+// the behind view drawn on a worker, a trial (viewWorker.js)
+await import('./viewPack.test.js');
+await import('./viewRead.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');

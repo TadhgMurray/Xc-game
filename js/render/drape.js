@@ -17,7 +17,7 @@ export const ROADS = 720, LINES = 320;
 /** a piece this small (m) is left as it is */
 const LEAST = 0.2;
 /** and one thinner than this, seen from above (a rail upright, corners in a line): there is nothing of it to lie anywhere */
-const THIN = 0.01;
+const THIN = 0.001;
 
 /** a polygon's corners, x and y, being cut: no more than a triangle's three and one for each of the five lines */
 const A = new Float64Array(24), B = new Float64Array(24), R = new Float64Array(24), Q = new Float64Array(24);
@@ -108,15 +108,17 @@ export function liftBy(way, least = LIFT) {
  * @param {import('./ground.js').Ground} G @param {(x: number, y: number) => number} lift how far over it (liftBy)
  * @param {ArrayLike<number> | null} [on] each corner's height over that (its paint, a rail's top); NaN: not on the land (a
  * bridge), left where it is @param {number} [far] m from the course: only what is nearer is split
+ * @param {number} [slack] how much further off that (m) a piece may be than its lift
  * @returns {Generator<void, { V: Float32Array, I: Uint32Array }>}
  */
 // eslint-disable-next-line max-params, max-lines-per-function -- its splitting is one loop over arrays they all share
-export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
+export function* drapeSteps(V, I, G, lift, on = null, far = Infinity, slack = -0.002) {
   const most = far * PIXEL, n = V.length / S, P = new Corners(n + 64);
   /** each corner's lift, and its height over that @type {number[]} */ const up = [], /** @type {number[]} */ over = [];
   /** @param {number} x @param {number} y @param {number} e */
   const high = (x, y, e) => { const l = lift(x, y); up.push(l); over.push(e); return meshZ(G, x, y) + l + e; };
   for (let i = 0; i < n; i++) {
+    if (i % 4000 === 3999) yield;
     const o = i * S, e = on ? on[i] : 0, z = high(V[o], V[o + 1], e);
     P.push(V[o], V[o + 1], Number.isNaN(e) ? V[o + 2] : z, V[o + 3], V[o + 4], V[o + 5], V[o + 6], V[o + 7], V[o + 8], V[o + 9], V[o + 10], V[o + 11], V[o + 12]);
   }
@@ -126,6 +128,7 @@ export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
   /** where a corner is, as a number: the same for all the corners there @type {number[]} */ const spot = [];
   /** @type {Map<number, number>} */ const spots = new Map();
   for (let i = 0; i < n; i++) {
+    if (i % 4000 === 3999) yield;
     const k = (Math.round(V[i * S] * 256) + 0x400000) * 0x800000 + Math.round(V[i * S + 1] * 256) + 0x400000;
     let s = spots.get(k);
     if (s === undefined) { s = spots.size; spots.set(k, s); }
@@ -135,6 +138,20 @@ export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
   /** a side split: where halfway is @type {Map<number, number>} */ const split = new Map();
   /** and the corner there, of the two it is between @type {Map<number, number>} */ const mid = new Map();
   const side = (/** @type {number} */ a, /** @type {number} */ b) => (a < b ? a * 0x4000000 + b : b * 0x4000000 + a);
+  /** the pieces to look at, and those that lie as they should (five numbers each, below; the last -1: taken up again)
+   * @type {number[]} */ const todo = [], /** @type {number[]} */ done = [];
+  /** the last piece of done that has a side, and for each of its up to five sides the one before that had it, or -1
+   * @type {Map<number, number>} */ const last = new Map();
+  /** @type {number[]} */ const before = [];
+  /** a piece's side, noted @param {number} a @param {number} b */
+  const note = (a, b) => { const g = side(spot[a], spot[b]), i = before.length, h = last.get(g) ?? -1; before.push(h); last.set(g, i); };
+  /** a piece done with @param {number} a @param {number} b @param {number} c @param {number} d @param {number} t */
+  const lay = (a, b, c, d, t) => {
+    done.push(a, b, c, d, t);
+    if (left(a, b, c) && (d < 0 || left(b, d, c))) { before.push(-1, -1, -1, -1, -1); return; }
+    note(a, b); note(b, c); note(c, a);
+    if (d >= 0) { note(b, d); note(d, c); } else before.push(-1, -1);
+  };
   /** whether the side between two spots is split (a corner twice over is no side) @param {number} s @param {number} t */
   const isSplit = (s, t) => s !== t && split.has(side(s, t));
   /** @param {number} a @param {number} b */
@@ -143,7 +160,16 @@ export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
     if (had !== undefined) return had;
     const q = P.length / S, W = P.a, o = a * S, p = b * S, h = (/** @type {number} */ i) => (W[o + i] + W[p + i]) / 2, x = h(0), y = h(1), g = side(spot[a], spot[b]);
     let s = split.get(g);
-    if (s === undefined) { s = ns++; split.set(g, s); }
+    if (s === undefined) {
+      s = ns++; split.set(g, s);
+      // (those done that have it: to be split there too)
+      for (let i = last.get(g) ?? -1; i >= 0; i = before[i]) {
+        const k = i - (i % 5);
+        if (done[k + 4] < 0) continue;
+        for (let j = 0; j < 5; j++) todo.push(done[k + j]);
+        done[k + 4] = -1;
+      }
+    }
     spot.push(s);
     P.push(x, y, high(x, y, (over[a] + over[b]) / 2), h(3), h(4), h(5), h(6), h(7), h(8), h(9), h(10), h(11), h(12));
     mid.set(k, q);
@@ -162,7 +188,7 @@ export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
     const W = P.a;
     for (let i = 0; i < 3; i++) { p[i] = W[a * S + i]; p[3 + i] = W[b * S + i]; p[6 + i] = W[c * S + i]; }
     p[2] -= up[a] + over[a]; p[5] -= up[b] + over[b]; p[8] -= up[c] + over[c];
-    const m = Math.min(up[a], up[b], up[c]) - 0.002;
+    const m = Math.min(up[a], up[b], up[c]) + slack;
     return strays(G, p, m) > m;
   };
   const long = (/** @type {number} */ a, /** @type {number} */ b) => Math.hypot(P.a[a * S] - P.a[b * S], P.a[a * S + 1] - P.a[b * S + 1]);
@@ -170,50 +196,38 @@ export function* drapeSteps(V, I, G, lift, on = null, far = Infinity) {
   // Two triangles with a side between them (a road's strip is made of such) are split as one, straight across, for as long
   // as it is long for its width: by itself each only came out as thin as it was long, and thinner.
   // (five numbers each: its corners a, b, c, and d where it is two, a b c and b d c, or -1; which of the mesh's own it is of)
-  /** @type {number[]} */ const todo = [];
-  /** @type {number[]} */ let done = [];
   for (let k = I.length - 3; k >= 0; k -= 3) {
     const two = k >= 3 && I[k] === I[k - 2] && I[k + 2] === I[k - 1];
     if (two) { todo.push(I[k - 3], I[k - 2], I[k - 1], I[k + 1], k / 3 - 1); k -= 3; } else todo.push(I[k], I[k + 1], I[k + 2], -1, k / 3);
   }
-  for (let round = 0, more = true; more; round++) {
-    for (let w = 1; todo.length; w++) {
-      if (!(w % 3000)) yield;
-      const o = todo.length - 5, a = todo[o], b = todo[o + 1], c = todo[o + 2], d = todo[o + 3], t = todo[o + 4];
-      todo.length = o;
-      if (d >= 0) {
-        const ab = Math.max(long(a, b), long(c, d)), ac = Math.max(long(a, c), long(b, d)), meets = round > 0 && !(left(a, b, c) && left(b, d, c)) && (met(a, b) || met(b, d) || met(d, c) || met(c, a) || met(b, c));
-        if (!meets && !off(a, b, c) && !off(b, d, c)) done.push(a, b, c, d, t);
-        else if (ac > ab * 1.5 && !met(a, b) && !met(c, d)) { const m = half(a, c), n = half(b, d); todo.push(a, b, m, n, t, m, n, c, d, t); }
-        else if (ab > ac * 1.5 && !met(a, c) && !met(b, d)) { const m = half(a, b), n = half(c, d); todo.push(a, m, c, n, t, m, b, n, d, t); }
-        else todo.push(a, b, c, -1, t, b, d, c, -1, t);
-        continue;
-      }
-      const ab = long(a, b), bc = long(b, c), ca = long(c, a), most3 = Math.max(ab, bc, ca);
-      if (left(a, b, c) || !((round > 0 && (met(a, b) || met(b, c) || met(c, a))) || (most3 >= LEAST && off(a, b, c)))) done.push(a, b, c, -1, t);
-      else if (ab === most3) { const m = half(a, b); todo.push(a, m, c, -1, t, m, b, c, -1, t); }
-      else if (bc === most3) { const m = half(b, c); todo.push(a, b, m, -1, t, a, m, c, -1, t); }
-      else { const m = half(c, a); todo.push(a, b, m, -1, t, m, b, c, -1, t); }
+  for (let w = 1; todo.length; w++) {
+    if (!(w % 1500)) yield;
+    const o = todo.length - 5, a = todo[o], b = todo[o + 1], c = todo[o + 2], d = todo[o + 3], t = todo[o + 4];
+    todo.length = o;
+    if (d >= 0) {
+      const meets = !(left(a, b, c) && left(b, d, c)) && (met(a, b) || met(b, d) || met(d, c) || met(c, a) || met(b, c));
+      if (!meets && !off(a, b, c) && !off(b, d, c)) { lay(a, b, c, d, t); continue; }
+      const ab = Math.max(long(a, b), long(c, d)), ac = Math.max(long(a, c), long(b, d));
+      if (ac > ab * 1.5 && !met(a, b) && !met(c, d)) { const m = half(a, c), n = half(b, d); todo.push(a, b, m, n, t, m, n, c, d, t); }
+      else if (ab > ac * 1.5 && !met(a, c) && !met(b, d)) { const m = half(a, b), n = half(c, d); todo.push(a, m, c, n, t, m, b, n, d, t); }
+      else todo.push(a, b, c, -1, t, b, d, c, -1, t);
+      continue;
     }
-    // (again, those with a side split since)
-    /** @type {number[]} */ const keep = [];
-    more = false;
-    for (let i = 0; i < done.length; i += 5) {
-      const a = done[i], b = done[i + 1], c = done[i + 2], d = done[i + 3];
-      const again = d < 0 ? (met(a, b) || met(b, c) || met(c, a)) && !left(a, b, c) : (met(a, b) || met(b, d) || met(d, c) || met(c, a) || met(b, c)) && !(left(a, b, c) && left(b, d, c));
-      if (again) more = true;
-      (again ? todo : keep).push(a, b, c, d, done[i + 4]);
-    }
-    done = keep;
-    yield;
+    const ab = long(a, b), bc = long(b, c), ca = long(c, a), most3 = Math.max(ab, bc, ca);
+    if (left(a, b, c) || !(met(a, b) || met(b, c) || met(c, a) || (most3 >= LEAST && off(a, b, c)))) lay(a, b, c, -1, t);
+    else if (ab === most3) { const m = half(a, b); todo.push(a, m, c, -1, t, m, b, c, -1, t); }
+    else if (bc === most3) { const m = half(b, c); todo.push(a, b, m, -1, t, a, m, c, -1, t); }
+    else { const m = half(c, a); todo.push(a, b, m, -1, t, m, b, c, -1, t); }
   }
   // (in the order the mesh had them: what comes later lies over what came before)
   const m = I.length / 3, at = new Uint32Array(m + 1);
-  for (let i = 0; i < done.length; i += 5) at[done[i + 4] + 1] += done[i + 3] < 0 ? 1 : 2;
+  for (let i = 0; i < done.length; i += 5) if (done[i + 4] >= 0) at[done[i + 4] + 1] += done[i + 3] < 0 ? 1 : 2;
   for (let i = 0; i < m; i++) at[i + 1] += at[i];
+  yield;
   const T = new Uint32Array(at[m] * 3);
   for (let i = 0; i < done.length; i += 5) {
     const b = done[i + 1], c = done[i + 2], d = done[i + 3], t = done[i + 4];
+    if (t < 0) continue;
     let o = 3 * at[t];
     at[t] += d < 0 ? 1 : 2;
     T[o++] = done[i]; T[o++] = b; T[o++] = c;

@@ -219,6 +219,8 @@ window.addEventListener('popstate', () => {
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });
+// The menus by controller, from the first one seen
+window.addEventListener('gamepadconnected', () => { import('./ui/padMenu.js').then((m) => m.startPads()).catch(() => {}); }, { once: true });
 // Escape closes a dialog, as a click outside it does (a listener, not onkeydown: dialogs set their own)
 el('#modal').addEventListener('keydown', (e) => { if (e.key === 'Escape' && !el('#modal').hidden && !el('#modal').dataset.lock) { e.stopPropagation(); app.closeModal(); } });
 el('#mus-fab').addEventListener('click', () => GO.music(app));
@@ -429,6 +431,8 @@ try {
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
+    let seat = false; try { seat = !!sessionStorage.getItem('harrier.seat'); } catch { /* no storage */ }
+    if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

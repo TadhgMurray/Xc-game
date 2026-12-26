@@ -18,7 +18,7 @@ export function routeNote(c, D) {
   const real = c.track ? undefined : realRace(c, D);
   if (!real) return untraced(c, [D]);
   const far = R1((routed(c, D).route?.m ?? D) / D - 1);
-  return `The ${xcDist(D)} runs its real route. From: ${real.by}.${far ? ` On the map it measures ${Math.abs(far)}% ${far < 0 ? 'shorter' : 'longer'}.` : ''}`;
+  return `The real ${xcDist(D)} route${far ? `, ${Math.abs(far)}% ${far < 0 ? 'short' : 'long'} on the map` : ''}. Source: ${real.by}.`;
 }
 /** percent, where it is more than 2 @param {number} x */
 const R1 = (x) => (Math.abs(x) > 0.02 ? Math.round(x * 100) : 0);
@@ -29,5 +29,5 @@ export function untraced(c, Ds) {
   if (!L.length) return '';
   const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0], past = L.some((D) => D > c.lap), short = L.some((D) => D <= c.lap);
   const way = past && short ? 'laps, or the end of one, up to the finish' : past ? 'laps up to the finish' : 'the end of the lap';
-  return `No map of the ${all} here is traced: ${L.length > 1 ? 'they run' : 'it runs'} ${way}.`;
+  return `No traced map of the ${all}, so ${L.length > 1 ? 'they run' : 'it runs'} ${way}.`;
 }

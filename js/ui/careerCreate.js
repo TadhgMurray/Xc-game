@@ -9,6 +9,8 @@ import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
 import { facilitiesLabel } from '../game/programs.js';
 import * as K from '../game/career.js';
+import { loadLeagues } from '../game/league.js';
+import { runnerName } from '../game/profiles.js';
 import { frameOf } from '../render/pixel.js';
 import { runnerFrames } from './look.js';
 import { $, $opt, hit, courseOf } from './screenTypes.js';
@@ -127,7 +129,7 @@ function createHtml(st, backLabel = 'Menu') {
               <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair color" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
               <div class="chips">${STYLES[st.sex].map((h) => `<button class="chip ${st.look.hairStyle === h ? 'on' : ''}" data-style="${h}">${STYLE_LABEL[h]}</button>`).join('')}</div>
             </div>
-            <div class="panel"><h3 style="font-size:20px">Starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>
+            <div class="panel"><h3 style="font-size:20px">Typical starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>
               <p class="muted" style="font-size:14px;margin:10px 0 0">Ceiling: ${T.pot[0]}–${T.pot[1]} endurance.</p></div>
             <button class="btn go" id="c-go" style="font-size:22px;min-height:54px">Start freshman year</button>
           </div>
@@ -141,7 +143,7 @@ function createHtml(st, backLabel = 'Menu') {
  */
 export function createCareer(app, start, back) {
   /** @type {Choice} */
-  const st = { first: 'Jordan', last: 'Reyes', sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
+  const st = { ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', region: 'Northeast', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
   const teamOf = () => { const t = SCHOOLS[st.region][st.school]; return { id: 'preview' + t[1], name: t[0], short: t[1], colors: [t[2], t[3]], kitStyle: /** @type {const} */ ('sash') }; };
   const render = () => {
     app.page(createHtml(st, back ? 'Saved careers' : 'Menu'), 'career-create');

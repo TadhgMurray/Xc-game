@@ -4,6 +4,7 @@
 import { esc } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { Replay, decidedText } from '../game/replay.js';
+import { holdAhead } from './aheadMeet.js';
 import { Pacer } from './pacer.js';
 import { $, $canvas } from './screenTypes.js';
 
@@ -28,10 +29,14 @@ class ReplayView {
       <div class="race-load">Loading course…</div>
       <div class="rp-bar"><button class="btn" data-rp="close">← Results</button><button class="btn" data-rp="slow" aria-pressed="false">Slow</button><button class="btn" data-rp="view">Side view</button><button class="btn" data-rp="again">Again</button></div>`;
     /** the results under it: out of reach till it's closed */ this.under = /** @type {HTMLElement[]} */ ([...page.children]);
-    for (const x of this.under) x.inert = true;
     page.prepend(this.root); // (first on the page: the phone's Back button looks for its ←)
-    this.scene = new Scene($canvas('.race-cv', this.root), { noPrewarm: true });
-    this.scene.setRace(this.rp.race);
+    /** the next race, begun on, waits for this one @type {(() => void) | null} */ this.resume = holdAhead();
+    // (couldn't be drawn: gone again, not left over the results)
+    try {
+      this.scene = new Scene($canvas('.race-cv', this.root), { noPrewarm: true });
+      this.scene.setRace(this.rp.race);
+    } catch (e) { this.root.remove(); this.resume(); throw e; }
+    for (const x of this.under) x.inert = true;
     this.scene.view = 'chase'; this.scene.follow = this.rp.F; this.scene.highlightTeam = team;
     this.scene.insetBottom = $('.rp-bar', this.root).offsetHeight;
     this.root.onclick = (e) => this.press(/** @type {HTMLElement} */ (e.target).closest('[data-rp]')?.getAttribute('data-rp'));
@@ -92,6 +97,7 @@ class ReplayView {
     for (const x of this.under) x.inert = false;
     if (FILM) FILM.replay = null;
     this.back?.focus?.({ preventScroll: true });
+    this.resume?.(); this.resume = null;
   }
 }
 

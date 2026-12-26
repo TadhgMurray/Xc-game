@@ -9,6 +9,7 @@ import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { viewHand } from './viewHand.js';
 import { waitedSince } from '../render/buildPool.js';
 import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
@@ -21,8 +22,10 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
-import { setHtml, setText } from './patch.js';
+import { setRows, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
+import { padsFor } from './padMenu.js';
+import { onePad } from './padRace.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
 import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
@@ -58,7 +61,7 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
  *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, backTo: number, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
  *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
- *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
+ *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, drawn?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
  *   closeOverlay: () => void, setSpeed: (s: number, user?: boolean) => void, end: () => void, finishNow: () => void,
@@ -181,6 +184,8 @@ export class RaceView {
     this.applyFps();
     this.warmRace = raceWarmer(this.race); this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
+    /** the behind view drawn on a worker */ this.hand = viewHand(this.scene, mode === 'player' && !this.mp);
+    if (this.hand) this.hand.late = () => { this.catchUp(); };
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
     /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
@@ -246,6 +251,7 @@ export class RaceView {
   }
   listen() {
     const { root } = this;
+    padsFor(() => !this.state.ended && (this.mp?.localDone ? !this.mp.localDone() : !!this.ctrl && !!this.P && !this.P.done && !this.P.out));
     window.addEventListener('keydown', this.onKey);
     document.addEventListener('visibilitychange', this.onHide);
     window.addEventListener('keyup', this.onKey);
@@ -314,6 +320,13 @@ export class RaceView {
     const P = this.race.player;
     if (this.ctrl && P && !P.done && this.race.D - P.s < DIP_M && P.dipAt == null) this.ctrl.dip = true;
   }
+  /** a controller, for one player (players 3 and 4 on one screen: multi.js) */
+  pad = onePad({
+    effort: (d) => { this.effortBy(d); }, steer: (dir) => { this.steer(dir); }, follow: () => { this.toggle('follow'); }, auto: () => { this.toggle('auto'); },
+    surge: (on) => { if (!this.ctrl) return; if (on) this.touch(); this.ctrl.surge = on; if (on) this.tryDip(); },
+    jump: (down) => { this.jump(down); }, call: (kind) => { this.callTeam(kind); }, view: () => { this.flipView(); },
+    answer: (yes) => { if (!this.card.settled) return false; this.answer(yes); return true; },
+  });
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
     // a focused slider, box or menu keeps its own keys
@@ -629,6 +642,9 @@ export class RaceView {
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
       if (!this.mp?.onGo?.()) this.countdown();
     };
+    // (Enter starts it; one still held from the page before doesn't)
+    intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
+    $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
   }
   countdown() {
     const { state, root } = this;
@@ -665,10 +681,15 @@ export class RaceView {
     this.running = true;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;
-    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }).then(this.end); // (the tape run on too: replay.js)
+    // (then the move that decided it, and the page's parts, before the card goes: all in the frame the results opened in, they stopped it)
+    let told = false;
+    const ready = () => { if (told) return this.rehearse(); told = true; (this.sheet ??= resultsAhead(this.race, tape))(Infinity); return true; };
+    void runOut(this.app, this.race, 0.25, () => { if (tape && !tape.over) tape.note(); }, ready).then(this.end); // (the tape run on too: replay.js)
   };
   /** its results made ahead (runOut.js) @type {ReturnType<typeof resultsAhead> | undefined} */ sheet;
-  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; trials = 0; tried = false;
+  /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
+  /** one more of them: false once they all are */
+  rehearse() { return (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))(); }
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
@@ -702,6 +723,7 @@ export class RaceView {
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
+    this.hand?.dispose();
     // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
     for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
     dropLast(); // (one before it, if it is still to go)
@@ -857,7 +879,7 @@ export class RaceView {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
-    if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
+    if (this._hud.board !== html) { setRows(this.el.rows, html, this._hud.board); this._hud.board = html; this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {
@@ -914,19 +936,22 @@ export class RaceView {
     if (FILM) { FILM.screen = this; if (FILM.hold) { this.lastFrame = now; state.raf = requestAnimationFrame(this.frame); return; } }
     // (on a screen faster than 100 a second, maybe only every second or third refresh: pacer.js)
     if (!this.pacer.due(now)) { state.raf = requestAnimationFrame(this.frame); return; }
-    const t0 = performance.now(), dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    const t0 = performance.now(), dt = Math.min(0.1, Math.max(0, now - this.lastFrame) / 1000); // (less than none: catchUp was later)
     // what the picture moves on by: as much as the race does, or its cameras ran ahead of it in a long frame and fell
     // behind in the ones that made it up
     let seen = dt;
-    this.lastFrame = now;
+    this.lastFrame = Math.max(now, this.lastFrame);
+    // (time for its results: with no more of the race drawn first, never to be seen, in the frame they open in)
+    if (!mp && this.timeUp(now)) { this.end(); return; }
     // one bad frame (a view squeezed to nothing mid-rotation, a HUD line that threw) mustn't end the loop: with it went the
     // race's end, and with that the way on to the results (a race left frozen, with no button to go on)
     try {
       this.logStart(now);
       if (mp?.advance) mp.advance(dt);
-      else if (!state.paused && !race.done && state.warm) this.advance((seen = paced(state, dt))); // (held at the gun until the view is ready)
+      else if (!state.paused && !race.done && state.warm) { seen = paced(state, dt, this.hand?.room()); if (seen > 0) this.advance(seen); } // (held at the gun until the view is ready)
       else state.acc = 0;
       mp?.frame?.(dt);
+      if (!mp?.localDone) this.pad(dt);
       this.speedLog.mark(this.speedLog.sim);
     } catch (e) { console.error(e); }
     scene.timeScale = state.paused ? 0 : state.speed;
@@ -976,18 +1001,29 @@ export class RaceView {
     const L = this.speedLog, r = this.scene.follow ?? this.P;
     L.mark(L.draw); L.note(this.race.t, r?.s ?? 0, this.state.speed, this.scenes());
   }
+  /** the race has been over long enough for its results @param {number} now */
+  timeUp(now) { const { doneAt, ended } = this.state; return doneAt != null && !ended && now - doneAt > 1800; }
   /** @param {number} now */
   afterFrame(now) {
     const { state, race, mp, P } = this;
     if ((mp?.localDone ? mp.localDone() : P?.done) && !state.playerDoneShown) this.playerDone();
     if (race.done && !state.ended) {
       state.doneAt ??= now;
-      if (now - state.doneAt > 1800) { this.end(); return false; }
+      if (this.timeUp(now)) { this.end(); return false; }
       if (!(this.sheet ??= resultsAhead(race, this.tape))(4)) return true;
-      this.trial ??= rehearseResults(race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id });
-      if (!this.tried) { this.tried = ++this.trials > 9; this.trial(this.tried); } // (its parts, one a frame, and put away)
+      if (!this.tried) this.tried = !this.rehearse(); // (its page's parts, one a frame)
     }
     return true;
+  }
+  /** The race brought up to this moment, for the picture a worker draws next (viewHand.js): where one takes it longer than a refresh
+   * of the screen, the last frame's was up to a whole one old by then, and a press waited that much longer to be seen. Not at 8x and up: so much race takes
+   * many steps, which the worker would wait for */
+  catchUp() {
+    const { state, race, hand } = this, now = performance.now();
+    if (!hand || FILM?.hold || state.speed > 4 || state.paused || race.done || !state.warm || now <= this.lastFrame) return;
+    const seen = paced(state, Math.min(0.1, (now - this.lastFrame) / 1000), hand.room());
+    this.lastFrame = now;
+    if (seen > 0) { this.advance(seen); this.ghost?.to(race.t); hand.moved(seen); }
   }
   /** of several of you on one screen, the one still running who is furthest on */
   nearest() { return this.race.humans.reduce((/** @type {Runner | null} */ a, r) => (r.done || r.out || (a && a.s >= r.s) ? a : r), null); }
@@ -1022,10 +1058,13 @@ export class RaceView {
     // Warm aggressively while the start sheet is up (24 ms/frame) so the course is usually ready
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
+    const hand = this.hand?.on ? this.hand : null, ready = this.hand?.ready() ?? false; // (asked in the side view too: it is how the worker hears of the bar)
+    if (hand) state.warm = ready;
+    else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)
       const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
-      if (!FILM && this.pump.on(warmUp)) state.warm = this.pump.done; // (made between the frames: warmPump.js)
+      if (hand) { /* (it makes it ready itself) */ } else if (!FILM && this.pump.on(warmUp)) state.warm = this.pump.done; // (made between the frames: warmPump.js)
       else while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }
     const ld = $opt('#race-load', this.root);
@@ -1042,10 +1081,12 @@ export class RaceView {
     this.ghost?.to(this.race.t);
     const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
     if (timed) this.speedLog.timer.begin(scene);
-    try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
+    try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else if (!this.hand?.draw(state.paused ? 0 : dt)) scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
     if (!state.drawn) { state.drawn = true; this.root.classList.add('drawn'); } // (the loading colors under it, put away)
     if (state.pendingCountdown) this.countdown();
   }
+  /** the worker let go of mid-race: the page's own behind view made, the race held meanwhile */
+  dropHand() { this.hand?.dispose(); this.hand = null; this.state.warm = false; this.pump.done = false; }
   playerDone() {
     const { state, race, P, mp } = this;
     state.playerDoneShown = true;
@@ -1080,9 +1121,10 @@ const CATCH = 1.5;
  * cut's new sprites) moved the race on three seconds at once, a jump on screen and more new sprites again the next
  * frame; now it catches up over a few, no more than CATCH as fast as it runs (at three times as fast the field shot
  * forward for a moment after each long frame). @param {{ acc: number }} state @param {number} dt
+ * @param {number} [room] the most the picture being drawn elsewhere leaves it (viewHand.js)
  */
-export function paced(state, dt) {
-  const want = state.acc + dt, take = Math.min(want, SIM_FRAME, dt * CATCH);
+export function paced(state, dt, room = SIM_FRAME) {
+  const want = state.acc + dt, take = Math.min(want, SIM_FRAME, dt * CATCH, room);
   state.acc = Math.min(want - take, SIM_OWED);
   return take;
 }

@@ -13,6 +13,7 @@ import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel.js';
+import { FarStill } from './farStill.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
@@ -45,7 +46,8 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
  * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
- *   sideOnly?: boolean }} SceneOpts
+ *   sideOnly?: boolean, hardClip?: boolean, chaseAway?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
+ *   canvas); chaseAway: the behind view is drawn elsewhere (ui/viewHand.js), so there is none to make here
  * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
@@ -70,7 +72,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'liftE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 const BANK_SIDE = 0.7; // how much of a bank's true height the side view draws (see bankY)
 const COATS = ['#1f3a5f', '#8b1e2d', '#2f5d3a', '#d4a017', '#3a3a3a', '#6b4c9a', '#c4512d', '#e8e4da', '#1b6b73',
   '#a33b5c',
@@ -85,6 +87,17 @@ const HEAT = 'rgba(255,200,120,0.06)';
 const gloom = (dark) => `rgba(36,44,54,${(dark * 0.42).toFixed(3)})`;
 const RAIN_SHARE = /** @type {Table} */ ({ snow: 0, sleet: 0.5 }); // of the rain falling as rain
 
+/** rows r0 to r0 + n of a picture on screen, w by h device pixels the whole canvas of those rows, (dx, dy) over, their edges
+ * stretched over the sliver that uncovers @param {Ctx} out @param {HTMLCanvasElement} img @param {number[]} by [dx, dy]
+ * @param {{ r0: number, n: number, w: number, h: number, whole?: boolean }} o whole: its foot is the picture's */
+function over(out, img, [dx, dy], { r0, n, w, h, whole = true }) {
+  const iw = img.width, k = h / img.height, y = r0 * k, hn = n * k, last = whole && r0 + n === img.height;
+  if (dx > 0) out.drawImage(img, 0, r0, 1, n, 0, y + dy, dx, hn);
+  if (dx < 0) out.drawImage(img, iw - 1, r0, 1, n, w + dx, y + dy, -dx, hn);
+  if (dy > 0 && !r0) out.drawImage(img, 0, 0, iw, 1, dx, 0, w, dy);
+  if (dy < 0 && last) out.drawImage(img, 0, img.height - 1, iw, 1, dx, h + dy, w, -dy);
+  out.drawImage(img, 0, r0, iw, n, dx, y + dy, w, hn);
+}
 /** @param {HTMLCanvasElement} c @param {CanvasRenderingContext2DSettings} [o] */
 const ctx2d = (c, o) => /** @type {Ctx} */ (c.getContext('2d', o));
 
@@ -111,7 +124,7 @@ export class Scene {
     this.out = this.ctx;
     this.opts = opts;
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
-    this.time = 0; this.dtLast = 0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
+    this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
@@ -141,6 +154,7 @@ export class Scene {
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
     this.sub = [0, 0];
+    /** the side view's far country held still behind the course */ this.far = new FarStill();
     /** the runners held still on the screen */ this.steady = new SteadyPeople();
     this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; this.fine = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
@@ -199,7 +213,7 @@ export class Scene {
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
     // and its pictures: something on the page can still hold the scene until the next race (tens of MB of canvases)
-    this.pp = null; this.side = null; this.art = null; this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
+    this.pp = null; this.side = null; this.art = null; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
   }
 
   /** @param {SceneRace} race */
@@ -264,25 +278,30 @@ export class Scene {
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
+    this.ctx = this.artCtx(art);
+    // people are drawn on the same art grid as the world: true pixel art in both views, and a
+    // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
+    this.fine = 1;
+    this.pp = new PixelPeople(this);
+  }
+  /** a canvas of art pixels' context @param {HTMLCanvasElement} c */
+  artCtx(c) {
     // with the palette pass on the GPU nothing reads the frame back, so the art canvas stays on the GPU
-    this.ctx = ctx2d(art, { willReadFrequently: !gpuQuantOk() });
-    this.ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
+    const ctx = ctx2d(c, { willReadFrequently: !gpuQuantOk() });
+    ctx.imageSmoothingEnabled = false; // every sprite and tile is put down pixel for pixel
     // no line thinner than an art pixel: a hairline was blended away to dashes by the palette pass,
     // and the dashes crawled as the view moved (tapes, lane lines, outlines)
     const lw = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'lineWidth');
     if (lw?.get && lw.set) {
       const { get, set } = lw;
-      Object.defineProperty(this.ctx, 'lineWidth', {
+      Object.defineProperty(ctx, 'lineWidth', {
         configurable: true,
         get() { return get.call(this); },
         // (a line 2 px or more wide is never under an art pixel at the scales drawn: no matrix made for it)
         set(v) { set.call(this, v >= 2 ? v : Math.max(v, 1 / (Math.abs(this.getTransform().a) || 1))); },
       });
     }
-    // people are drawn on the same art grid as the world: true pixel art in both views, and a
-    // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
-    this.fine = 1;
-    this.pp = new PixelPeople(this);
+    return ctx;
   }
 
   // ---------------------------------------------------------------- layers
@@ -310,7 +329,7 @@ export class Scene {
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.farDone = this.sideDone = false; this._sq = undefined;
     /** frames left to make the behind view ready in, before it is shown all the same (turnTo) */ this.turning = 0;
-    this.building = 0; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
+    this.building = 0; /** the view on its way is ready: shown next frame */ this.turned = false; /** the side view has been on show in this race */ this.sideShown = false; /** drawing it unseen now */ this.unseen = false;
     /** @type {Ctx | undefined} */ this.unseenOn = undefined;
     /** @type {Generator<void, void> | undefined} */
     this._su = undefined;
@@ -450,7 +469,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (!this.opts.chaseAway && this.ensureChase()?.warmUp()) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -461,7 +480,13 @@ export class Scene {
     /** @type {Generator<void, void> | null} */ let flatG = null;
     const needCloud = !!(this.course.track || this.course.indoor);
     // farLayers in three pieces: the clouds (only track/indoor; XC side view uses S.clouds), the far tree line, then their finish
-    const P = [() => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
+    const P = [() => { // (the palette's table, where the behind view is drawn elsewhere: the page hasn't made it, and made it whole in the side view's first frame)
+      const g = this.gq;
+      if (!g || g.pre || !this.opts.chaseAway) return true;
+      if (!g.built) { g.buildStep(); return false; }
+      if (this.art && this.pp) g.warm(this.art);
+      return true;
+    }, () => { void this.backTile; }, () => { if (!this.farDone && needCloud) clouds = makeClouds(this, TILE_W, Math.round(this.H * 0.4)); },
       () => { // (a few dozen of its crowns a piece)
         if (this.farDone) return true;
         const r = (farG ??= farTreeSteps(this, TILE_W, Math.round(this.H * 0.12))).next();
@@ -616,7 +641,9 @@ export class Scene {
     const y = Math.ceil((this.H - this.hideBottom) * this.dpr + 1) / this.dpr;
     this.clipRow = this.hideBottom <= 0 || y >= this.H ? Infinity : Math.round(y * this.dpr);
     if (this.clipRow === Infinity) return false;
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, this.W, y); ctx.clip();
+    // (to the last column's far side where a clip cuts hard: that column, partly on the page, was left as an old picture had it)
+    const w = this.opts.hardClip ? Math.ceil(this.W * this.dpr) / this.dpr : this.W;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, y); ctx.clip();
     return true;
   }
 
@@ -690,9 +717,9 @@ export class Scene {
    */
   turnTo(v) {
     // (a side view shown before in this race has little new to make)
-    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' || !this.sideShown);
+    const wait = v !== this.view && this.hasRace && !this.opts.shared && !this.opts.sideOnly && (v === 'chase' ? !this.opts.chaseAway : !this.sideShown);
     this.chase?.notComing?.(); this._su = undefined;
-    this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0;
+    this.turning = wait ? TURN_FRAMES : 0; this.building = wait ? BUILD_FRAMES : 0; this.turned = false;
     if (!wait) this.view = v;
   }
   /** the view on show, or on its way (turnTo) */
@@ -705,11 +732,13 @@ export class Scene {
       return;
     }
     this.building = 0;
+    if (this.turned) { this.turned = false; this.turning = 0; this.view = v; return; }
     // (who stands on which art pixel, worked out apart: those on show stay where they are)
     const st = this.steady; let ok = true;
     this.steady = (this.steadyOff ??= new SteadyPeople());
     try { ok = v === 'side' ? this.sideUnseen(t0, TURN_MS) : ch?.coming(t0, TURN_MS) ?? true; } finally { this.steady = st; }
-    if (ok || --this.turning <= 0) { this.turning = 0; this.view = v; ch?.notComing(); this._su = undefined; }
+    // (shown the next frame: its first is the longest, with no more of this in it)
+    if (ok || --this.turning <= 1) { this.turned = true; ch?.notComing(); this._su = undefined; }
     this.pp?.fresher();
   }
   /** a piece more of the side view's layers, of those begun before if any were */
@@ -732,7 +761,7 @@ export class Scene {
       this.sub = [0, 0]; this.baseY = Hv * (this.course.track ? 0.9 : 0.84); this.horizonY = Hv * 0.37;
       this.steady.hold(this.pixel ? { x: this.sx(f.s), y: this.ly(f.s, f.dep ?? 0) } : null, this.dpr);
       if (this.pixel) x.imageSmoothingEnabled = false;
-      const g = (this._su ??= sideDrawn(this, x, s0, s1, 0, true));
+      const g = (this._su ??= sideDrawn(this, [x, x], s0, s1, 0, true));
       do { this.pp?.fresher(); done = !!g.next().done; } while (!done && performance.now() - t0 < ms);
     } catch (e) { console.warn(e); done = true; }
     this.unseen = false;
@@ -745,6 +774,7 @@ export class Scene {
   frame(dt) {
     dt = Math.max(0, dt); // never a step back in time
     this.dtLast = dt;
+    this.far.rows = 0;
     if (!this.hasRace) return;
     if (ONE_GL) this.oneWay = this.view === 'chase' ? 'no 3D picture' : 'side view';
     this.time += dt;
@@ -800,9 +830,17 @@ export class Scene {
       const f = this.follow ?? this.race.player ?? this.race.leader;
       this.steady.hold({ x: this.sx(f.s), y: this.ly(f.s, f.dep ?? 0) }, dpr);
     }
+    const F = this.pixel && this.art && (this.sub[0] || this.sub[1] || this.steady.x || this.steady.y) ? this.far : null;
+    const near = F && this.art ? F.begin(this.art, (c) => this.artCtx(c), dpr) : ctx;
     const hid = this.hideClip(ctx);
-    drawSide(this, ctx, s0, s1, dt);
-    this.updateParticles(ctx, dt);
+    if (F) this.hideClip(near);
+    drawSide(this, [ctx, near], s0, s1, dt);
+    this.updateParticles(near, dt);
+    if (F) { // (put on whole: clipped as it was drawn already, and a column the clip cuts would be cut twice)
+      if (hid) { near.restore(); ctx.restore(); }
+      F.end(ctx, (this.farTreeBase + 4) * dpr + 1);
+      if (hid) this.hideClip(ctx);
+    }
     this.drawWeather(ctx, dt);
     if (hid) ctx.restore();
     this.camS = camRaw; this.camElev = elevRaw;
@@ -885,7 +923,9 @@ export class Scene {
       }
     }
     if (art && pp && quant) {
-      const img = ctx.getImageData(0, 0, art.width, art.height);
+      // (the rows the page covers left as they are: a quarter of the picture under a laptop's console. Two more than show, for the
+      // edges to be found in the last of those as they were; people on a finer grid want them all)
+      const img = ctx.getImageData(0, 0, art.width, pp.layer ? art.height : Math.min(art.height, this.clipRow + 2));
       // the dither pattern moves with the ground in the side view, so it doesn't crawl
       const ox = this.view === 'chase' ? 0 : Math.round(this.camS * this.ppm * this.dpr);
       pp.look(img); // where people still show, before the palette pass
@@ -894,7 +934,7 @@ export class Scene {
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-      this.blit(out, art, art.width * A, art.height * A);
+      this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
@@ -908,18 +948,32 @@ export class Scene {
 
   /**
    * The art canvas on screen, moved by the camera's fraction of an art pixel (this.sub, whole device
-   * pixels), with its edge rows stretched over the sliver that uncovers.
-   * @param {Ctx} out @param {CanvasImageSource} img @param {number} w @param {number} h
-   */
-  blit(out, img, w, h) {
-    const dx = Math.round(this.sub?.[0] ?? 0), dy = Math.round(this.sub?.[1] ?? 0);
-    const iw = /** @type {HTMLCanvasElement} */ (img).width, ih = /** @type {HTMLCanvasElement} */ (img).height;
-    if (dx > 0) out.drawImage(img, 0, 0, 1, ih, 0, dy, dx, h);
-    if (dx < 0) out.drawImage(img, iw - 1, 0, 1, ih, w + dx, dy, -dx, h);
-    if (dy > 0) out.drawImage(img, 0, 0, iw, 1, dx, 0, w, dy);
-    if (dy < 0) out.drawImage(img, 0, ih - 1, iw, 1, dx, h + dy, w, -dy);
-    out.drawImage(img, dx, dy, w, h);
-    if (out === this.out) this.steady.blit(out, img, { dx, dy, w, h, A: this.artPx, sub: this.sub, css: this.devDpr });
+   * pixels), with its edge rows stretched over the sliver that uncovers. The far country isn't moved (farStill.js): what shows
+   * of it goes on where it is, and what is in front of it over that.
+   * @param {Ctx} out @param {HTMLCanvasElement} img @param {number} w @param {number} h
+   * @param {ImageData} [px] its pixels, if they are at hand */
+  blit(out, img, w, h, px) {
+    const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
+    if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
+      over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
+      if (out === this.out) this.steady.blit(out, img, o);
+      return;
+    }
+    F.cut(img, px);
+    const front = /** @type {HTMLCanvasElement} */ (F.front), back = /** @type {HTMLCanvasElement} */ (F.back);
+    if (R < img.height) over(out, img, [dx, dy], { r0: R, n: img.height - R, w, h });
+    out.drawImage(back, 0, 0, w, R * A);
+    over(out, front, [dx, dy], { r0: 0, n: R, w, h: R * A, whole: false });
+    // (someone up against the far country: it, where it is, and then them)
+    this.steady.blit(out, img, o, ([x, y, cw, ch], X, Y) => {
+      if (y >= R) return img;
+      const n = Math.min(ch, R - y);
+      if (n < ch) out.drawImage(img, x, R, cw, ch - n, X, Y + n * A, cw * A, (ch - n) * A);
+      out.drawImage(back, X / A, Y / A, cw, n, X, Y, cw * A, n * A);
+      out.drawImage(front, x, y, cw, n, X, Y, cw * A, n * A);
+      return null;
+    });
   }
 
   // ---------------------------------------------------------------- projection
