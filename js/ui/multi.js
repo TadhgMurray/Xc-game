@@ -24,6 +24,7 @@ import { cutShort, cutPress } from './cutHud.js';
 import { nameOf } from './multiNet.js';
 import { ctrlOf } from './screenTypes.js';
 import { gamepads } from './screenFit.js';
+import { racing } from './padMenu.js';
 
 export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP_MS, BG_MS } from './multiNet.js';
 
@@ -39,7 +40,7 @@ export { netHooks, AUTO_GO_S, START_SLOW_MS, START_GIVEUP_MS, LAG_MS, LAG_GIVEUP
  * @typedef {Record<string, boolean>} Pad
  * @typedef {{ race: Race, locals: Runner[], n: number, touchMode: boolean, split: boolean, api: Api | null,
  *   cam: 'lead' | number, turnNote: boolean, sv: Split | null, msgs: ({ text: string, until: number } | undefined)[],
- *   held: Map<string, number>, ctl: Controls[], pads: Pad[], ptrs: Map<number, Ptr> }} Local
+ *   held: Map<string, number>, ctl: Controls[], pads: Pad[], padsOn?: boolean, ptrs: Map<number, Ptr> }} Local
  */
 
 const touchDevice = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
@@ -355,7 +356,7 @@ function keysHtml(L) {
         + '/ for auto-pace.'],
       ['P2', 'W S effort, A D steer, left Shift to surge (and dip), Q to follow, E for auto-pace.']];
   const jumps = hasJumps(L.race);
-  const pads = `Controllers: stick or d-pad for effort and steering, A to surge, X to follow, Y for auto-pace${jumps ? ', B to time a jump' : ''}.`;
+  const pads = `Controllers: stick or d-pad for effort and steering, A to surge, X to follow, Y for auto-pace${jumps ? ', B to time a jump' : ''}, Start to pause.`;
   if (jumps) rows.push(['Jumps', L.touchMode ? 'Tap Jump as you reach one to time it, or leave it.' : 'P1 . and P2 R as you reach one to time it, or leave it.']);
   if (hasRolls(L.race)) rows.push(['Downhill', `${L.touchMode ? 'Hold Let go' : 'Hold P1 . or P2 R (B on a controller)'} to roll down a hill faster, and let up before your balance goes.`]);
   if (L.locals.some((P) => hasCalls(L.race, P))) rows.push(['Team', L.touchMode ? 'Team up and Team go call your teammates, twice a race.' : 'Call your teammates, twice a race: P1 , up to you and L go now; P2 T and G; controllers LB and RB.']);
@@ -414,11 +415,20 @@ function padState(gp) {
   return { up: btn(12) || ax(1) < -0.5, down: btn(13) || ax(1) > 0.5, left: btn(14) || ax(0) < -0.5,
     right: btn(15) || ax(0) > 0.5, surge: btn(0) || btn(7), follow: btn(2), auto: btn(3), jump: btn(1), callup: btn(4), callgo: btn(5), view: btn(8) };
 }
+/** let go of what was held when a card came up @param {Controls} c @param {Runner} P @param {Pad} now @param {Pad} prev */
+function rest(c, P, now, prev) {
+  if (ctrlOf(P).steer) c.steer(0);
+  if (prev.surge && !now.surge) c.surge(false);
+  if (prev.jump && !now.jump) c.jump(false);
+}
 /** @param {Local} L @param {number} dt */
 function readPads(L, dt) {
-  const list = gamepads();
+  const list = gamepads(), race = list.length > 0 && racing(), on = race && L.padsOn;
+  L.padsOn = race; // (from the second frame with no card up: the press that sent it away is still down in the first)
   for (let j = 0; j < list.length && 2 + j < L.n; j++) {
     const c = L.ctl[2 + j], prev = L.pads.at(j) ?? {}, now = padState(/** @type {Gamepad} */ (list[j]));
+    // (a card is up: its buttons are what the pad is on, and one still held as it goes away isn't a move)
+    if (!on) { rest(c, L.locals[2 + j], now, prev); L.pads[j] = now; continue; }
     padMove(c, L.locals[2 + j], now, prev, dt);
     if (now.surge !== !!prev.surge) c.surge(now.surge);
     if (now.follow && !prev.follow) c.follow();
