@@ -108,6 +108,7 @@ export const CLIMATE = {
   wood: { rain: 0.02 },
   lisbon: { rain: 0.3 },
   casper: { rain: 0.19, snow: 0.1 },
+  pocatello: { rain: 0.24, snow: 0.05 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -196,6 +197,7 @@ export const SEASON = {
   wood: [5.4, 9.6],
   lisbon: [6.4, 12.3],
   casper: [12.5, 10.8],
+  pocatello: [12.7, 10.9],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
