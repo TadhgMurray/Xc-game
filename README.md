@@ -830,7 +830,7 @@ Online play needs a way to connect. On claude.ai the game uses the page's shared
 2. Open [Clients](https://console.developers.google.com/auth/clients), Create client, type Web application. Under Authorized JavaScript origins add `https://harrierxc.com` (your own domain, with no path). Leave the redirect addresses empty. Create, and copy the client ID.
 3. On the server: `sudo GOOGLE_CLIENT_ID=<the client ID> bash setup.sh`. It is kept from then on; `GOOGLE_CLIENT_ID=off` turns it off.
 
-The button is only on the profile page. The server checks Google's token itself (`server/google.mjs`) and keeps one thing, Google's id for the account: no email, name, picture or token. Someone with a username links Google from their profile; nothing is linked for them. After signing in with Google they can set a new password, and every other device is signed out.
+The button is only on the profile page. The server checks Google's token itself (`server/google.mjs`) and keeps one thing, Google's id for the account: no email, name, picture or token. Someone with a username links Google from their profile; nothing is linked for them. They unlink it with their password. After signing in with Google they can set a new password, and every other device is signed out.
 
 **A bigger server.** `server/relay.mjs` runs on one core, and holds about 15,000 people racing at once. For more, `server/fast.mjs` carries the races on uWebSockets.js (installed with `npm install`; it needs no build) in one process per core, and `server/relay.mjs` keeps the accounts:
 
