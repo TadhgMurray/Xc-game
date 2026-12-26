@@ -156,10 +156,12 @@ test('the host leaving mid-race ends the race for the guests, and the lobby carr
   const H = host(net), g1 = guest(net, 'g1'), g2 = guest(net, 'g2');
   g1.setMe({ ready: true }); g2.setMe({ ready: true });
   tickAll(H, g1, g2);
-  H.start(11);
+  H.start(11); g1.setMe({ ready: false }); g2.setMe({ ready: false }); // (as the race screen does)
   const got = events(g2, ['handoff']);
   H.close();
   assert.equal(got[0][1].ph, 'race', 'the race screen is told, and shows the standings');
+  assert.ok(!g1.live().isHost, 'a race would be gone on with first, if anyone here ran it (takeover.test.js)');
+  pass(S.TAKE_NONE_MS + 1500, g1);
   const H2 = g1.live();
   assert.equal(H2.lobby.ph, 'lobby'); assert.equal(H2.lobby.rid, 1);
   assert.ok(H2.list().filter((p) => !p.host).every((p) => !p.ready), 'everyone readies up again');
