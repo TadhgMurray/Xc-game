@@ -614,7 +614,7 @@ function collegeList(d) {
     a.tq[key] = any;
   }
   d.qual[key] = d.roster.some((a) => a.tq[key]) || !!d.tq['relay:dmr'];
-  return on.length ? [good(`On the ${indoor ? 'NCAA Indoor' : 'First Round'} list now: ${on.join(', ')}.`)] : [];
+  return on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : [];
 }
 /**
  * Distance points at a championship, and the rival programs head to head.

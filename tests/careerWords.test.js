@@ -97,3 +97,8 @@ test('names in a sentence are a sentence', async () => {
   const { list } = await import('../js/util.js');
   assert.deepEqual([['A'], ['A', 'B'], ['A', 'B', 'C']].map(list), ['A', 'A and B', 'A, B and C']);
 });
+
+test('a college race is "College Women" on its own page: NAIA and junior college races aren\'t NCAA ones', async () => {
+  const { DIVISIONS, raceDiv } = await import('../js/data/courses.js');
+  assert.deepEqual(['colW', 'colM', 'hsG', 'proM'].map((k) => raceDiv(DIVISIONS[k])), ['College Women', 'College Men', 'HS Girls', 'Senior Men']);
+});
