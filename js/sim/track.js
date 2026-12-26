@@ -316,6 +316,9 @@ export class Track {
     }
     return gf * this.tcost[i] * (1 + mud * ph.mudK) * this.heat * this.obst[i] * this.wxK;
   }
+  /** cost() of A[0], ph, A[1], put in A[2]: a runner's every step asks, and a number given or got back is an object made
+   * @param {Float64Array} A @param {Physiology} ph */
+  costIn(A, ph) { A[2] = this.cost(A[0], ph, A[1]); }
   /** The pacing integral, after the weather changes the going. */
   refreshE() {
     const E = this.E, n = E.length, grade = this.grade, tcost = this.tcost, obst = this.obst;
@@ -379,6 +382,8 @@ export class Track {
     const v = 1 + this.curv[i] * co * 0.6;
     return Math.min(1.12, Math.max(0.88, v));
   }
+  /** lineFactor() of A[0], A[1], put in A[2] (as costIn) @param {Float64Array} A */
+  lineFactorIn(A) { A[2] = this.lineFactor(A[0], A[1]); }
   /** @param {number} s */
   sectionAt(s) {
     const secs = this.sections;
