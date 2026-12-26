@@ -5,21 +5,33 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { ENGINE } from '../js/sim/engine.js';
+import { hashStr } from '../js/util.js';
 
 // Taken from the engine as it was at 5a1af94. A change meant to alter races alters these: take them again with
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
 // (dual, Griak's high school 5K, taken again when it got its real route: js/sim/route.js; it was 734213800 on the lap's end.)
 // (Those with a player on auto pace taken again when it began to keep a little back.)
-// (The relays taken again when their exchange lines changed words: "leads", "drops".)
-// (All but the shortest legs taken again when every runner got a kick.)
+// (All taken again when the feed's words were left out of them, WORDS their own number: not a race changed.)
+// (All but the shortest legs taken again when every runner got a kick: engine 2.)
 const WAS = {
-  shelby210: 2945423195, mtsac210: 1010475600, vcp154: 981677264, crystal84: 4153905773, dual: 2694213537, pro: 247379457,
-  watched: 1297853145, moments: 2513846689, cuts: 129142789, cutsTrack: 2703022708, t800: 578449930, t1500: 1434050073,
-  mile: 3951227645, steeple: 2406004302, hsSteeple: 2588717041, oval: 2626228803, oval1000: 3708849880, t10000: 3710573885,
-  r4x400: 649005242, r4x800: 1981095308, dmr: 1092586656, two: 304184533,
+  shelby210: 365641339, mtsac210: 3200879200, vcp154: 2212997272, crystal84: 2051731957, dual: 1233141521, pro: 1828195065,
+  watched: 83893425, moments: 225116641, cuts: 4249173717, cutsTrack: 1935846716, t800: 241459986, t1500: 379706097,
+  mile: 3599514997, steeple: 485539278, hsSteeple: 3998530841, oval: 2843160651, oval1000: 3277709088, t10000: 1188026077,
+  r4x400: 2948287362, r4x800: 3092142748, dmr: 3442132232, two: 2133039965,
 };
+
+/** what the feed says in all of them */ const WORDS = 826277341;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
-  assert.deepEqual(JSON.parse(stdout), WAS);
+  const { words, ...now } = JSON.parse(stdout);
+  assert.deepEqual(now, WAS);
+  assert.equal(words, WORDS, `The same races, told in other words. If you meant that, put WORDS right (${words}); ENGINE stays.`);
+});
+
+// All players' records can only check a run on the engine it was run on: races changed on purpose are a new engine.
+test('races that changed are a new engine', () => {
+  const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
+  assert.equal(now, '2: 1132410281', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });

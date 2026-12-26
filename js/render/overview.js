@@ -904,7 +904,7 @@ export function drawProfile(el, opts) {
     profileFill(x, { D, elev, terr, X, Y, base, strip, ml, W, bg, ink, surface: !!opts.surface });
     x.fillStyle = mute;
     kmTicks(x, X, [D, W, H, bottom], !!opts.axis);
-    if (opts.labels) profileLabels(x, secs, [X, top, base], [opts.labelInk, ink]);
+    if (opts.labels) profileLabels(x, secs, [X, top, base, W], [opts.labelInk, ink]);
     pb = { key, c, ml, base, top, lo, span };
     profBases.set(cv, pb);
   }
@@ -1013,15 +1013,16 @@ function kmTicks(ctx, X, [D, W, H, bottom], axis) {
 }
 
 /** section starts and names along the top
- *  @param {Ctx} ctx @param {Span[]} secs @param {[(s: number) => number, number, number]} frame
+ *  @param {Ctx} ctx @param {Span[]} secs @param {[(s: number) => number, number, number, number]} frame
  *  @param {[string | undefined, string]} inks */
-function profileLabels(ctx, secs, [X, top, base], [labelInk, ink]) {
+function profileLabels(ctx, secs, [X, top, base, W], [labelInk, ink]) {
   ctx.font = '600 12px Barlow, sans-serif'; ctx.textAlign = 'left';
   let lastX = -999;
   for (const s of secs) {
     const x = X(s.start), tw = ctx.measureText(s.name).width;
     ctx.fillStyle = 'rgba(255,255,255,0.25)'; if (!labelInk) ctx.fillRect(x, top - 4, 1, base - top + 4);
-    if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60)) { ctx.fillStyle = labelInk ?? ink; ctx.fillText(s.name,
+    if (x - lastX > 8 && X(s.end) - x > Math.min(tw, 60) && x + 3 + tw <= W) { // (one the picture's edge would cut: left out)
+      ctx.fillStyle = labelInk ?? ink; ctx.fillText(s.name,
       x + 3, 14); lastX = x + tw + 6; }
   }
 }

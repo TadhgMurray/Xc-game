@@ -118,6 +118,8 @@ export function watchCtrls(race, mine) {
   </div>`;
 }
 
+/** a button's key, and its name on a controller while one is in use @param {string} k @param {string} p */
+const key = (k, p) => `<kbd><i class="k">${k}</i><i class="p">${p}</i></kbd>`;
 /** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) */
 export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
@@ -126,27 +128,35 @@ export function playerCtrls(jumps = false, team = false) {
     <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
-      <button class="cbtn surge" data-act="surge">Surge<kbd>Space</kbd></button>
-      <button class="cbtn" data-act="follow">Follow<kbd>F</kbd></button>
-      <button class="cbtn" data-act="auto">Auto<kbd>A</kbd></button>
+      <button class="cbtn surge" data-act="surge">Surge${key('Space', 'A')}</button>
+      <button class="cbtn" data-act="follow">Follow${key('F', 'X')}</button>
+      <button class="cbtn" data-act="auto">Auto${key('A', 'Y')}</button>
       <button class="cbtn" data-act="left" aria-label="Move out">◀</button><button class="cbtn" data-act="right" aria-label="Move in">▶</button>${jumps || team ? `
-      <span class="calls">${jumps ? '<button class="cbtn off c-jump" data-act="jump">Jump<kbd>J</kbd></button>' : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up<kbd>T</kbd></button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go<kbd>G</kbd></button>` : ''}</span>` : ''}
+      <span class="calls">${jumps ? `<button class="cbtn off c-jump" data-act="jump">Jump${key('J', 'B')}</button>` : ''}${team ? `<button class="cbtn off c-up" data-act="callup" aria-label="Call your team up to you">Team up${key('T', 'LB')}</button><button class="cbtn off c-go" data-act="callgo" aria-label="Tell your team to go now">Team go${key('G', 'RB')}</button>` : ''}</span>` : ''}
     </div>
     <div class="status" id="c-status"></div>
   </div>`;
 }
 
+/** the same for a controller, shown while one is in use @param {{ jumps?: boolean, rolls?: boolean }} [ground] @param {boolean} [team] @param {boolean} [asks] the race has questions */
+export function padHelp({ jumps = false, rolls = false } = {}, team = false, asks = true) {
+  const rows = [['Stick', 'Push or ease off, and steer'], ['A', 'Surge'], ['X', 'Tuck in'], ['Y', 'Auto-pace'],
+    ...(jumps ? [['B', 'Time a jump, as you reach it (or leave it)']] : []), ...(rolls ? [['B', 'Hold on a downhill to let go. Faster, until you lose your balance']] : []),
+    ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Back', 'Camera'], ['Start', asks ? 'Pause' : 'Leave the race']];
+  return `<div class="keys p">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
+}
 /** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
 export function keysHelp({ jumps = false, rolls = false } = {}, team = false) {
   let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
-  if (touch) return `<div class="keys">
+  const pad = padHelp({ jumps, rolls }, team);
+  if (touch) return `${pad}<div class="keys k">
     <kbd>+ Push / − Ease</kbd><span>Run harder or easier</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>
     <kbd>Auto</kbd><span>Sets the pace for you</span>
     <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster. Let up before you lose your balance</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
   </div>`;
-  return `<div class="keys">
+  return `${pad}<div class="keys k">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
     <kbd>Space</kbd><span>Surge</span>
     <kbd>F</kbd><span>Tuck in</span>

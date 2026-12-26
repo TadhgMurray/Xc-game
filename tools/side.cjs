@@ -30,7 +30,7 @@ const roots = [opt('vs', ''), opt('root', '.')].filter(Boolean), only = opt('onl
       const field = await pg.evaluate(async (seed) => {
         const S = globalThis.__film.screen, f = S.filmStep.bind(S), nap = () => new Promise((r) => requestAnimationFrame(r)); let k = 0;
         S.filmStep = (dt, seek) => { globalThis.__reseed((Math.imul(seed, 1000003) + k++) >>> 0); return f(dt, seek); };
-        for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
+        S.hud(0); for (let i = 0; i < 3000 && !S.state.warm; i++) { S.draw(0); await nap(); }
         globalThis.__K.stub = true; // (and the other view, made in the background, done with first)
         for (let i = 0; i < 600 && (i < 20 || !S.scenes().every((s) => s.pwDone || s.opts.noPrewarm)); i++) { S.draw(0); await nap(); }
         k = 0; return S.race.runners.length;

@@ -15,7 +15,7 @@ import { mudAtO, chooseMudLine } from './mudLines.js';
 import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, alleyStep, pace800, isShortEv,
     eventPhysiology, realAt } from './trackEvents.js';
 import { Track, gradeFactor } from './track.js';
-import { talkState, commentary, introText } from './commentary.js';
+import { talkState, commentary, introText, onStretch } from './commentary.js';
 import { scoreTeams } from './scoring.js';
 import { tapStep } from './jumpTiming.js';
 import { letGoStep } from './downhill.js';
@@ -164,6 +164,7 @@ export class Race {
     const { divKey, distance, entrants, seed = (Math.random() * 1e9) | 0, playerIds = [] } = cfg;
     this.goal = cfg.goal ?? null;
     this.cfg = cfg;
+    /** what its luck is drawn from (kept: a career's race is given none, and one drawn here) */ this.seed = seed;
     const course = this.course = routed(cfg.course, distance); // (the way this race really goes, where a map says)
     this.divKey = divKey;
     this.div = DIVISIONS[divKey];
@@ -1043,15 +1044,15 @@ export class Race {
   }
   /** @param {Runner} r @param {'water'|'barrier'|null} why */
   fallLog(r, why) {
-    const where = this.track.sectionAt(Math.max(0, r.s)).name, P = this.player, name = shortName(r.ath);
+    const where = onStretch(this.track.sectionAt(Math.max(0, r.s)).name), P = this.player, name = shortName(r.ath);
     if (r.isPlayer) {
       if (why) this.log(why === 'water' ? `You're down in the water.` : `You clip a barrier and go down.`, 'player', r);
-      else this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` on ${where}`}.`, 'player', r);
+      else this.log(`You're down${r.s < 300 ? ' in the start scrum' : ` ${where}`}.`, 'player', r);
       return;
     }
     if (r.curPlace > 12 && !(P && !P.done && Math.abs(r.s - P.s) < 30)) return;
     if (why) this.log(why === 'water' ? `${name} down in the water.` : `${name} clips a barrier, down.`, 'move', r);
-    else this.log(r.s % 2 < 1 ? `${name} goes down on ${where}.` : `${name} is down.`, 'move', r);
+    else this.log(r.s % 2 < 1 ? `${name} goes down ${where}.` : `${name} is down.`, 'move', r);
   }
 
   /** Past the line: slow down and drift aside. @param {Runner} r @param {number} dt */

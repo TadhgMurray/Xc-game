@@ -167,6 +167,13 @@ function teamNote(teams, sc, base, trk) {
  * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string, ph?: { kick: number } }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
  */
 export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}${r.ph?.kick ? `k${r.ph.kick.toFixed(1)}` : ''}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
+/** Said a little differently since races have had speeds: a game from before them finds that the race isn't its own, and says so
+ * (reload the page), rather than running one it would lose its place in. @param {number} ck */
+const said = (ck) => (ck + 271828183) % 1e9 || 1;
+/** the check a host sends with a race @param {Parameters<typeof raceCheck>[0]} race */
+export const sentCheck = (race) => said(raceCheck(race));
+/** is a race here the host's? @param {Parameters<typeof raceCheck>[0]} race @param {{ ck?: number, gv?: number }} L the lobby, as the host sent it (gv: it knows speeds) */
+export const sameCheck = (race, L) => !L.ck || (L.gv ? sentCheck(race) : raceCheck(race)) === L.ck;
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];
@@ -197,9 +204,7 @@ const QS = (st) => /** @type {QuickState} */ (st);
 /** the line under the Players choice @param {number} n @param {number} max @param {boolean} split */
 function playersNote(n, max, split) {
   const touch = touchDevice();
-  if (n === 1) {
-    return max < 3 ? 'Players 3 and 4 need a controller.' : '';
-  }
+  if (n === 1) return max < 3 ? 'Players 3 and 4 need a controller. Press a button on it.' : '';
   if (split) return touch ? 'Hold the phone sideways; the views are small.' : '';
   return `The camera follows whoever is in front.${touch ? ' Hold the phone sideways.' : ''}`;
 }

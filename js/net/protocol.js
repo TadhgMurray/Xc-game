@@ -6,6 +6,7 @@ import { clamp } from '../util.js';
 import { wholeReserve } from '../sim/athlete.js';
 import { cleanCuts } from './cutSync.js';
 import { cleanSky } from './skySync.js';
+import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 
 /** @typedef {Record<string, unknown>} Msg */
 /** @typedef {import('../sim/types.js').DivKey} DivKey */
@@ -17,15 +18,17 @@ import { cleanSky } from './skySync.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule }} Setup cuts: a guillotine race */
+ *   weather: 'settled' | 'live', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
+ *   speed?: number, full?: true }} Setup cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
  * @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
- *   prof?: string, ping?: number, tm?: string, tv?: number }} Player */
+ *   prof?: string, ping?: number, tm?: string, tv?: number, gv?: number, pc?: number }} Player gv: what their game knows of
+ * online races (pace.js NET_VER). pc: what a step of the race costs their device, microseconds */
 /** @typedef {{ i: number, p: string, nm: string, t: string, si: number }} ChatLine */
 /** @typedef {'lobby' | 'race' | 'done'} Phase */
 /** @typedef {{ ph: Phase, pl: Player[], setup: Setup, rid: number, res: { rid: number, fin: number[], cut?: number[], sky?: import('./skySync.js').Sky } | null, ck: number,
- *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
+ *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string, gv: number }} Lobby */
 /** @typedef {{ auto?: boolean, follow?: boolean, surge?: boolean, touched?: boolean, effort?: number, steer?: number,
  *   base?: number, dialSet?: boolean, dip?: boolean, steerAssist?: boolean }} Ctrl */
 /** @typedef {{ idx: number, s: number, l: number, lt?: number, v: number, w: number, ph: { dprime: number, kick?: number }, done: boolean,
@@ -38,7 +41,9 @@ import { cleanSky } from './skySync.js';
  *   h: HumanSnap[], f: number[] | null, ev: EventSnap[], c: number[] }} SnapData c: a guillotine race's cuts (cutSync.js) */
 /** @typedef {{ tick: number, idx: number, effort: number, sw: number, steer: number }} LockChange */
 /** @typedef {{ rid: number, tick: number, cd: number | null, sp: number | null, ck: number,
- *   changes: LockChange[] }} LockFrame */
+ *   changes: LockChange[], from?: number, ask?: AskSnap }} LockFrame from: the changes are all there were since this
+ * tick (absent: an older host, which doesn't say) */
+/** a speed asked for: by whom (their runner's idx), and how many have agreed of how many @typedef {{ v: number, idx: number, yes: number, need: number }} AskSnap */
 /** @typedef {({ kind: 'lockstep' } & LockFrame) | ({ kind: 'snap' } & SnapData)} WireFrame */
 
 export const PROTO = 2;
@@ -108,6 +113,7 @@ export function cleanPlayer(p, kits) {
     str: oneOf(p.str, STRENGTH_KEYS, 'allround'), ready: !!p.ready, host: !!p.host,
     ...(okProf(p.prof) ? { prof: p.prof } : {}),
     ...(typeof p.ping === 'number' && isFinite(p.ping) ? { ping: int(p.ping, -1, 9999) } : {}),
+    ...(typeof p.gv === 'number' ? { gv: int(p.gv, 0, 1e4) } : {}), ...(typeof p.pc === 'number' ? { pc: int(p.pc, 1, 1e6, 1) } : {}),
     ...(okTeamId(p.tm) ? { tm: p.tm } : {}), ...(Number.isInteger(p.tv) ? { tv: int(p.tv, 0, 1e6) } : {}),
   };
 }
@@ -154,6 +160,8 @@ function cleanChatLog(a) {
   return out;
 }
 
+/** how fast it goes, where that isn't the usual @param {Msg} s @returns {{ speed?: number, full?: true }} */
+const cleanPace = (s) => { const speed = cleanSpeed(s.speed); return { ...(speed !== DEF_SPEED ? { speed } : {}), ...(s.full === true ? { full: true } : {}) }; };
 /** @param {unknown} s @param {Checks} ok @returns {Setup | null} */
 export function cleanSetup(s, ok) {
   if (!isMsg(s)) return null;
@@ -166,6 +174,7 @@ export function cleanSetup(s, ok) {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
     ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
+    ...cleanPace(s),
   };
 }
 
@@ -203,7 +212,7 @@ export function cleanLobby(m, kits, ok) {
   return {
     ph, pl, setup, rid, res: cleanRes(m.res, rid), ck: int(m.ck, 0, 1e9),
     code: typeof m.code === 'string' ? m.code.slice(0, 8) : '', name: cleanName(m.name, ''),
-    pub: m.pub === true, out, chat: cleanChatLog(m.chat), ...(okPid(m.prev) ? { prev: m.prev } : {}),
+    pub: m.pub === true, gv: int(m.gv, 0, 1e4), out, chat: cleanChatLog(m.chat), ...(okPid(m.prev) ? { prev: m.prev } : {}),
   };
 }
 
@@ -446,12 +455,13 @@ export function raceChecksum(race) {
 }
 
 const MAX_LOCK_CHANGES = 1024;
-/** @param {{ rid: number, tick: number, cd?: number | null, sp?: number | null, ck?: number, changes?: LockChange[] }} o */
-export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, changes = [] }) {
+/** @param {{ rid: number, tick: number, cd?: number | null, sp?: number | null, ck?: number, changes?: LockChange[],
+ *   from?: number | null, ask?: AskSnap | null }} o */
+export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, changes = [], from = null, ask = null }) {
   const list = changes.length > MAX_LOCK_CHANGES ? changes.slice(-MAX_LOCK_CHANGES) : changes;
   const W = new BinWriter(16 + list.length * 6);
   W.u8(LOCKSTEP_MAGIC);
-  W.u8((cd != null ? 1 : 0) | (sp != null ? 2 : 0) | (list.length ? 4 : 0));
+  W.u8((cd != null ? 1 : 0) | (sp != null ? 2 : 0) | (list.length ? 4 : 0) | (from != null ? 8 : 0) | (ask ? 16 : 0));
   W.uv(rid); W.uv(tick); W.u8((ck >> 8) & 0xff); W.u8(ck & 0xff);
   if (cd != null) W.u8(cd & 0xff);
   if (sp != null) W.uv(Math.round(sp * 100));
@@ -463,9 +473,25 @@ export function encodeLockstepFrame({ rid, tick, cd = null, sp = null, ck = 0, c
       W.u8((ch.sw & 0x1f) | (((Math.sign(ch.steer) + 1) & 3) << 5) | (ch.sw & 32 ? 128 : 0));
     }
   }
+  writeTail(W, tick, from, ask);
   return W.finish();
 }
+/** @param {BinWriter} W @param {number} tick @param {number | null} from @param {AskSnap | null} ask */
+function writeTail(W, tick, from, ask) {
+  if (from != null) W.uv(Math.max(0, tick - from));
+  if (ask) { W.u8(NET_SPEEDS.findIndex((s) => s === ask.v)); W.uv(ask.idx); W.uv(ask.yes); W.uv(ask.need); }
+}
 
+/** @param {BinReader} R @param {number} fl @param {number} tick @param {number} n @returns {{ from?: number, ask?: AskSnap }} */
+function readTail(R, fl, tick, n) {
+  const from = fl & 8 ? { from: Math.max(0, tick - R.uv()) } : {}, ask = fl & 16 ? readAsk(R, n) : null;
+  return ask ? { ...from, ask } : from;
+}
+/** @param {BinReader} R @param {number} n @returns {AskSnap | null} */
+function readAsk(R, n) {
+  const v = /** @type {number | undefined} */ (NET_SPEEDS[R.u8()]), idx = R.uv(), yes = R.uv(), need = R.uv();
+  return v && idx < n ? { v, idx, yes, need } : null;
+}
 /** a change's switches from its wire byte (bit 7: manual steering, sw 32) @param {number} b */
 const swOf = (b) => (b & 0x1f) | (b & 128 ? 32 : 0);
 /** @param {Uint8Array} bytes @param {number} n @returns {LockFrame | null} */
@@ -487,7 +513,8 @@ function decodeLockBytes(bytes, n) {
       changes.push({ tick: tick - back, idx, effort: eff >= 0 ? int(eff, 700, 1400, 1000) : -1, sw: swOf(b), steer: st === 1 || st === -1 ? st : 0 });
     }
   }
-  return { rid, tick, cd, sp, ck, changes };
+  const tail = readTail(R, fl, tick, n);
+  return R.isBad() ? null : { rid, tick, cd, sp, ck, changes, ...tail };
 }
 
 /** @param {unknown} m @param {number} n @returns {LockFrame | null} */
@@ -510,11 +537,11 @@ export function decodeWireFrame(m, n) {
 }
 
 // --- controls & compact relay packets ---------------------------------------------------
-/** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean }} c */
+/** @param {number} rid @param {Partial<Ctrl> & { effortSet?: boolean, resync?: boolean, ask?: number }} c ask: a speed asked for (packAsk) */
 export function encodeInput(rid, c) {
   const b = (c.surge ? 1 : 0) | (c.follow ? 2 : 0) | (c.auto ? 4 : 0) | (c.touched ? 8 : 0) | (c.dip ? 16 : 0);
   const m = { v: PROTO, rid, e: c.effortSet ? Math.round((c.effort ?? 1) * 1000) : -1, b, st: Math.sign(c.steer ?? 0),
-    ...(c.steerAssist === false ? { sm: 1 } : {}) }; // sm: manual steering (absent, from an older client: the assist)
+    ...(c.steerAssist === false ? { sm: 1 } : {}), ...(c.ask ? { ak: c.ask } : {}) }; // sm: manual steering (absent, from an older client: the assist)
   return c.resync ? { ...m, rs: 1 } : m;
 }
 /** @param {{ to: string, e?: number, ed?: number }} h */
@@ -540,15 +567,21 @@ export function unpackHello(u) {
 export function packInput(m) {
   const W = new BinWriter(12);
   W.u8(INPUT_MAGIC); W.uv(m.rid); W.sv(m.e); W.u8((m.b & 31) | ('rs' in m && m.rs ? 32 : 0) | ('sm' in m && m.sm ? 64 : 0)); W.u8(m.st + 1);
+  if ('ak' in m && m.ak) W.u8(m.ak); // (an older host reads no further than the steering)
   return W.finish();
 }
 /** @param {Uint8Array} u */
 export function unpackInput(u) {
   if (u.length < 5 || u[0] !== INPUT_MAGIC) return null;
   const R = new BinReader(u); R.u8();
-  const rid = R.uv(), e = R.sv(), b = R.u8(), st = R.u8() - 1;
-  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(b & 32 ? { rs: 1 } : {}), ...(b & 64 ? { sm: 1 } : {}) };
+  const rid = R.uv(), e = R.sv(), b = R.u8(), st = R.u8() - 1, ak = R.o < u.length ? R.u8() : 0;
+  return R.isBad() ? null : { v: PROTO, rid, e, b: b & 31, st, ...(ak ? { ak } : {}), ...(b & 32 ? { rs: 1 } : {}), ...(b & 64 ? { sm: 1 } : {}) };
 }
+/** A speed asked for, in a byte: which, and a count of this player's asks, so that one sent twice counts once.
+ * @param {number} v @param {number} nth */
+export const packAsk = (v, nth) => (NET_SPEEDS.findIndex((s) => s === v) + 1) | ((nth & 31) << 3);
+/** @param {number} b @returns {number | null} */
+export const askOf = (b) => NET_SPEEDS[(b & 7) - 1] ?? null;
 /** @typedef {NonNullable<ReturnType<typeof decodeInput>>} Input */
 /** @param {unknown} m */
 export function decodeInput(m) {
@@ -557,7 +590,7 @@ export function decodeInput(m) {
   return {
     rid: /** @type {number} */ (m.rid), effort, surge: !!(b & 1), follow: !!(b & 2), auto: !!(b & 4),
     touched: !!(b & 8), dip: !!(b & 16), steer: m.st === 1 || m.st === -1 ? m.st : 0, resync: m.rs === 1,
-    steerAssist: m.sm !== 1,
+    steerAssist: m.sm !== 1, ...(m.ak ? { ask: int(m.ak, 0, 255) } : {}),
   };
 }
 /** @param {Parameters<typeof applyInput>[0]} race @param {NetRunner} r @param {Ctrl} c @param {number} e */

@@ -20,7 +20,8 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
-import { mtsacFenced, mtsacTrails, coursePaint } from './mtsacProps.js';
+import { mtsacTrails, coursePaint } from './mtsacProps.js';
+import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
@@ -154,6 +155,13 @@ void main() {
     zClip, c2);
   vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
+/** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
+ * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
+export function photoOwn(q, l) {
+  const step = (/** @type {number} */ u, /** @type {number} */ a, /** @type {number} */ b) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const g = Math.max(q[1], 0.01);
+  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97));
+}
 // Solid terrain/course/roads/buildings pass: NO discard, NO uLace branch, NO gl_FragDepth -> full Early-Z.
 const FS = `#version 300 es
 precision highp float;
@@ -302,9 +310,8 @@ float vnoise(vec3 p) { // value noise: soft blobs a unit across (1-fetch 3D look
   return mix(rg.x, rg.y, f.z);
 }
 void main() {
-  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope: from, to lap meter, lap)
-    float p = mod(vW.x - uRope.x, uRope.z);
-    if (p < uRope.y) discard;
+  if (uRope.z > 0.0) { // a rope line: not where the rope is drawn with the runners (uRope.z: how near that is; vW.x, z: its middle)
+    if (distance(vW.xz, uCam.xy) <= uRope.z) discard;
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
@@ -408,7 +415,7 @@ function keep(c, e) {
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean,
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[],
  * parts: Float32Array, grid?: Grid, solid?: boolean }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
@@ -1441,8 +1448,10 @@ export class GroundGL {
     }
     for (const m of treeMeshes) this.meshes.push(m);
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
-    const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge]);
-    if (rope) this.meshes.push(rope);
+    for (const late of [false, true]) {
+      const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge], late);
+      if (rope) this.meshes.push(rope);
+    }
     yield;
     yield* this.gridLevels();
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
@@ -1944,14 +1953,17 @@ export class GroundGL {
       return w;
     };
     const hex = (/** @type {number[]} */ c) => '#' + c.map((u) => Math.round(clamp(u, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
-    /** @param {number} x @param {number} y @param {number} e 0 in the middle, 1 at its edges @param {number} s */
-    const grassAt = (x, y, e, s) => {
+    /** @param {number} x @param {number} y @param {number} e 0 in the middle, 1 at its edges @param {number} s
+     * @param {boolean} bare drawn as the ground it lies on: where the ground's shader keeps to the field's own color (photoOwn: the
+     * photograph dark there, or blue-green), so does this. At Oatlands it was a green lane across a beige field */
+    const grassAt = (x, y, e, s, bare) => {
       const gnd = e ? hex(this.fieldColor(x, y, 0, woodsAt(s))) : lawn, ref = mix(lawn, gnd, e);
       const q = pix?.(x, y, 1.5), rL = lum(rgb(ref));
       if (!q) return ref;
       const c = q.map((u, k) => u * pg[k]), l = lum(c), m = clamp(l, rL * 0.86, rL * 1.18) / Math.max(l, 0.01);
       const h = (/** @type {number} */ u) => Math.round(clamp(u * m, 0, 1) * 255).toString(16).padStart(2, '0');
-      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 0.15);
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1;
+      return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
@@ -1974,7 +1986,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), terr = s > D - 1 || bareAt(v, (i + tr.offset) % v.lap) ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : tr.terr[i];
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
@@ -2001,7 +2013,7 @@ export class GroundGL {
         /** @type {number[]} */ let w;
         if (terr === 'grass') {
           if (lawnHere) {
-            const g = grassAt(x, y, 1 - line * 0.5, s);
+            const g = grassAt(x, y, 1 - line * 0.5, s, bare);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
@@ -2034,11 +2046,12 @@ export class GroundGL {
       }
       I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
-    // The margin the course is drawn with over the ground (meters off its distance, a share and a constant). Its cross
-    // section has five points, and between them on a wide stretch (27 m each way at Van Cortlandt) it runs up to a few
-    // decimeters under a hump of the 4 m ground grid: with a margin of centimeters the grass showed through in flat
-    // green patches.
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]);
+    // The margin the course is drawn with over the ground (meters off its distance, a share and a constant) hides some 10 cm
+    // of it. Its cross section has five points: between them on a wide stretch (80 m across at a big race's start) the
+    // ground came up through it by a meter and more, in patches of grass with hard straight edges, so it's split until it
+    // is within 5 cm of 3 over it (on a far crest, seen along the ground, the margin hides next to nothing).
+    const laid = yield* drapeSteps(V, I, G, () => 0.03, null, Infinity, 0.02);
+return yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]);
   }
 
   /**
@@ -2060,28 +2073,26 @@ export class GroundGL {
   /**
    * The rope along both edges, far off (near the camera it is drawn with the runners, chase.js): a line a pixel wide
    * at the rope's height, hidden by the ground in front of it. @param {WebGLTexture[]} tex
+   * @param {boolean} late those put up once the field has gone from the start (ropes.js)
    */
-  *ropeMesh(tex) {
-    const v = this.v, tr = v.sc.track, D = tr.D, G = /** @type {Ground} */ (v.gnd), ropeTo = v.scn?.barrierFrom() ?? D;
+  *ropeMesh(tex, late) {
+    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), Q = (PTS + 1) * 3;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
-    const bridges = tr.features.filter((f) => f.type === 'bridge'), mtsac = v.sc.course.id === 'mtsac', c = rgb(mix(ROPE, v.sc.theme.rough, 0.62));
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const side of [-1, 1]) {
-      let prev = -1;
-      for (let s = 0; s < Math.min(D, ropeTo) - 2; s += 2) {
-        if (s % 400 === 398) yield;
-        const terr = tr.terr[tr.idx(clamp(s, 0, D - 1))];
-        if (terr === 'track' || (mtsac && mtsacFenced(tr, s)) || inF(bridges, s, 1) || v.ropeCrosses(s, side).length || v.ropeOff(s, side) || v.drawnBefore(s)) { prev = -1; continue; }
-        const [x, y] = v.side(v.at(s), side * v.hw(s)), k = V.length / 13;
-        V.push(x, y, groundZ(G, x, y) + 0.8, c[0], c[1], c[2], v.sc.course.route ? s : v.lapPos(s), 0, 0, 0, 0, 0, 1);
-        if (prev >= 0) I.push(prev, k);
-        prev = k;
+    for (let i = late ? R?.n0 ?? 0 : 0; i < ((late ? R?.n : R?.n0) ?? 0); i++) {
+      if (i % 200 === 199) yield;
+      // (from stake to stake, by the third; each span's own middle with every corner, so all of it goes at once where it is drawn near)
+      const { P, M } = /** @type {import('./ropes.js').Ropes} */ (R);
+      for (let q = 0; q <= PTS; q += 4) {
+        const o = i * Q + q * 3, k = V.length / 13;
+        V.push(P[o], P[o + 1], P[o + 2] - 0.05, c[0], c[1], c[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
+        if (q) I.push(k - 1, k);
       }
     }
     if (!I.length) return null;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true, late };
   }
 
   /**
@@ -2355,10 +2366,11 @@ export class GroundGL {
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
       if (m.lines) {
+        if (m.late && !this.v._laid) continue;
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
-        gl.uniform3f(uL.uRope, v.ropeFrom(ropeNear - 2), ropeNear - 2, v.lap);
+        gl.uniform3f(uL.uRope, 0, 0, ropeNear);
         this.drawParts(m, 0, true);
         continue;
       }
