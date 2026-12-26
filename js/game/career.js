@@ -80,7 +80,7 @@ export * from './careerMeet.js';
  * @property {{site:string, level:number, s:number, wi:number}|null} flare a site waiting on a decision
  * @property {BodyEvent[]} hist
  * @property {Injury|null} inj
- * @property {{site:string|null, type:string, early:number, s:number, part:Part, wi:number}|null} [back]
+ * @property {{site:string|null, type:string, early:number, said?:number, s:number, part:Part, wi:number}|null} [back]
  * @property {Part|null} [part]
  * @property {string} [ankleSide]
  * @property {number} [spent]

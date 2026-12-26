@@ -4,6 +4,7 @@ import { foldRow, wireFolds } from './digest.js';
 import { courseLook } from './look.js';
 import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
+import { raceDiv } from '../data/courses.js';
 import { heroHtml, goHtml, continueButtons, weatherText, raceTitle, secHead, keepRows, allBtn, wireAll } from './results.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
@@ -95,7 +96,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
   const report = relayReport(race).map((p) => `<p>${esc(p)}</p>`).join('');
   bandPage(app, {
     title: esc(raceTitle(race)),
-    head: `<p class="lead">${esc([name, where].filter(Boolean).join(', '))}.<br>${esc(`${race.div.short} ${R.name}, ${res.length} teams. ${weatherText(race)}.`)}</p>`,
+    head: `<p class="lead">${esc([name, where].filter(Boolean).join(', '))}.<br>${esc(`${raceDiv(race.div)} ${R.name}, ${res.length} teams. ${weatherText(race)}.`)}</p>`,
     bandStyle: courseLook(race.course),
     body: `<div class="res-2"><div>${hero}
       ${secHead(P?.time ? 'Your team' : 'The winners', tableHtml(['Leg', 'Runner', ['Split', 'class="r"'], ['On the leg', 'class="r"']], own, 'res'))}

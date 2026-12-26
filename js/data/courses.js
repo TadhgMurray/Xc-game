@@ -234,6 +234,9 @@ export const DIVISIONS = {
     track: { cs: 1.052, dprime: 0.86, jump: 1 } },
 };
 
+/** A race's division, on its own page: "College Women", as an NAIA or junior college race isn't an NCAA one. @param {{ short: string }} div */
+export const raceDiv = (div) => div.short.replace('NCAA', 'College');
+
 /** @param {Course} course @param {DivKey} divKey @param {number|null} [override] */
 export function raceDistance(course, divKey, override) {
   if (override) return override;

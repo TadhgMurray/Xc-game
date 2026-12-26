@@ -2,7 +2,7 @@
 // history and coaching career), meet days, season review, job offers and recruiting.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal, stop } from '../util.js';
+import { esc, fmtTime, ordinal, stop, list, signPct } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, courseFor, DIVISIONS, xcDist, eventName } from '../data/courses.js';
 import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
@@ -458,7 +458,7 @@ function talkLine(d, race) {
   const ours = race.runners.filter((r) => r.teamId === d.team.id).map((r) => D.rosterAth(d, r.ath.id));
   const who = (/** @type {(fx: number) => boolean} */ f) => ours.filter((a) => f(TALKS[k].fx(a))).map(shortName);
   const up = who((fx) => fx > 0.003), dn = who((fx) => fx < 0);
-  return [{ t: `${up.length ? `${up.join(', ')} ran lifted by the talk` : 'The talk did little'}${dn.length ? `. ${dn.join(', ')} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
+  return [{ t: `${up.length ? `${list(up)} ran lifted by the talk` : 'The talk did little'}${dn.length ? `. ${list(dn)} tightened up` : ''}.`, k: dn.length > up.length ? 'bad' : 'good' }];
 }
 /** @typedef {Record<'sore' | 'settled' | 'freelance' | 'risers' | 'injuries' | 'returns' | 'fedUp' | 'quit', Ath[] | undefined>} Rep */
 /** (the last: how much it matters, ui/digest.js) @type {[keyof Rep, (a: Ath) => string, string, number][]} */

@@ -1,9 +1,8 @@
 // Still to do: the page that asks which near miss you'll chase, and its panel on the hub. The rules are in game/stillToDo.js.
-import { esc } from '../util.js';
+import { esc, list } from '../util.js';
 import { bandPage, onPage, panel } from './pageKit.js';
 import * as K from '../game/career.js';
 import * as S from '../game/stillToDo.js';
-import { list } from '../game/pastRunners.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
 const NUM = ['', 'One thing', 'Two things', 'Three things'];

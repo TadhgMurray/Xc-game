@@ -299,7 +299,7 @@ function rehab(c, report) {
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
   if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `Your ${B.injuryName(inj.type)} healed.`, k: 'good' }); }
-  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
+  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(B.weeksOut(a))} to go.` });
 }
 
 /** @param {string} nm */
@@ -358,17 +358,18 @@ export function injure(c, type, rng, o = {}) {
 export function endInjury(c, { quiet = false, early = 0 } = {}) {
   const a = c.ath, b = a.body, inj = b.inj;
   if (!inj) return;
+  const said = early && B.weeksOut(a); // (the weeks your rehab plan still had: `early` is them at full rest)
   const h = b.hist.find((x) => x.kind === 'injury' && x.id === inj.id);
-  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = early; }
+  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = said; }
   b.inj = null; a.injury = 0;
   if (quiet) return;
-  b.back = { site: inj.site, type: inj.type, early, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
+  b.back = { site: inj.site, type: inj.type, early, said, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
   // the rehab included a return to running: the comeback isn't judged as a jump from zero
   const floor = Math.round(c.plan.miles * 0.75);
   a.miHist = a.miHist.map((x) => Math.max(x, floor));
   if (isSite(inj.site)) { b.side[inj.site] = inj.side ?? b.side[inj.site] ?? 'left'; comeback(b, inj.site, early); }
   const label = B.injuryName(inj.type);
-  if (early) note(c, `Back ${wks(early)} early from ${label}.`, 'bad');
+  if (early) note(c, `Back ${wks(said)} early from ${label}.`, 'bad');
   else note(c, `Back running after ${label}.`, 'good');
 }
 // the site you were hurt at, as you come back: a little load, and more if you came back early
@@ -551,7 +552,7 @@ export function hurtPenalty(c) {
   if (bk && sinceBack(c, bk) <= 2) {
     pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
     const L = B.injuryName(bk.type);
-    why.push(bk.early ? `the ${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
+    why.push(bk.early ? `the ${L} you came back from ${wks(bk.said ?? bk.early)} early` : `legs just back from ${L}`);
   }
   pen = Math.min(0.015, pen);
   return pen > 0 ? { pen: +pen.toFixed(4), why } : null;
