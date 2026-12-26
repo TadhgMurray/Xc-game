@@ -141,7 +141,7 @@ function renderMenu() {
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
+    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
 }
@@ -197,7 +197,7 @@ const GO = {
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
-  past: (a) => { import('./ui/pastRunners.js').then((m) => m.pastPage(a)).catch(loadFailed); },
+  past: (a) => { import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed); },
   careerLast: (a) => { CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
   manager: (a) => { CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   managerLast: (a) => { CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },

@@ -195,9 +195,9 @@ export function bestResult({ top, relay }) {
   return top ? `${esc(top.name)}, ${esc(evShort(top.ev))} (${ordinal(top.place)})` : '—';
 }
 /** @param {Hist[]} rows */
-const trackMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
+export const trackMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
 /** @param {Hist[]} rows */
-const xcMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Course', 'class="opt"'], ['Team', 'class="r"'], ['Score', 'class="r nar"'], 'First runner'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="opt">${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}${h.score == null ? '' : `<small class="muted nar-in">${h.score} points</small>`}</td><td class="r nar">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+export const xcMeets = (rows) => tableHtml([['Wk', 'class="nar"'], 'Meet', ['Course', 'class="opt"'], ['Team', 'class="r"'], ['Score', 'class="r nar"'], 'First runner'], rows.map((h) => `<tr><td class="nar">${h.week}</td><td>${esc(h.meet)}</td><td class="opt">${esc(courseById(h.course)?.name)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}${h.score == null ? '' : `<small class="muted nar-in">${h.score} points</small>`}</td><td class="r nar">${h.score ?? '—'}</td><td>${h.top ? `${esc(h.top.name)} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
 /** The parts of a season that are over (this season's: the ones before the one being run). @param {Dynasty} d @param {number} s */
 function doneIn(d, s) {
   const over = d.hist?.some((h) => h.s === s), now = PARTS.indexOf(TM.partOf(d));

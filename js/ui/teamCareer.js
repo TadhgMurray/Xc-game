@@ -2,6 +2,7 @@
 // link, the team page, and setting your week. Race day is in teamLive.js; what the two share
 // (the backend, the team's room) in teamNet.js.
 
+import { keepTeam } from '../game/pastCareers.js';
 import { esc, ordinal, fmtTime, stop } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
@@ -431,9 +432,9 @@ async function teamClick(app, T, b, toSet) {
   if (o === 'copy') { const i = /** @type {HTMLInputElement} */ ($('#tc-link')); try { await navigator.clipboard.writeText(i.value); app.toast('Link copied.'); } catch { i.select(); app.toast('Copy the link from the box.'); } return; }
   if (o === 'leave') {
     const def = stateOf(T).def;
-    ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
+    ask(app, `<h3>Leave ${esc(def.name)}?</h3><p>Your runner leaves the team and this device forgets the team career. Your results stay under Past careers on the menu. The others carry on.${T.uid === T.owner ? ' The team stays where it is, so they can still invite friends.' : ''}</p>`, ['Leave', 'Stay'], async () => {
       try { await TS.putRow(T.code, TC.trimRow({ ...T.row, left: true })); if (T.uid !== T.owner) await TS.leaveTeam(T.code); } catch (err) { console.warn(err); }
-      leaveRoom(); TC.dropTeam(T.code); await teamEntry(app, `You left ${stop(def.name)}`);
+      leaveRoom(); TC.dropTeam(T.code); keepTeam(T); await teamEntry(app, `You left ${stop(def.name)}`);
     });
   }
 }

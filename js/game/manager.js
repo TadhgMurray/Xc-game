@@ -350,7 +350,7 @@ export function bestRating(d, a) {
  * LEGACY_IDS), and the league is rebuilt around it. Never throws.
  * @param {unknown} raw @returns {Dynasty | null}
  */
-function migrateDynasty(raw) {
+export function migrateDynasty(raw) {
   if (!isObj(raw) || !raw.team || !Array.isArray(raw.roster)) return null;
   const d = /** @type {Dynasty} */ (raw);
   if (!Array.isArray(d.log)) d.log = []; // (lists a damaged save could lack, read on every page)
