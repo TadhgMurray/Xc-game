@@ -50,16 +50,42 @@ export function drawRunner(v, F, r, s) {
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
   if (!focus && p.d < 1.8) return;
+  // (where their head is, all the same, for their name)
+  if (!focus && r !== sc.ghost && unseen(v, F, r, p)) { r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * p.k; return; }
   let fade = focus ? 1 : fadeFor(v.focusP, p);
   if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
     const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
     if (base && base !== p) { base.x -= hx; base.y -= hy; }
-    if (base) shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade, sun: r.fall ? 0 : sunShadow(v, F, r, q, base) });
+    if (base) {
+      const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall ? 0 : sunShadow(v, F, r, q, base);
+      // (the plain one, as nearly all are, straight into the 3D picture's list)
+      if (m && !m[1] && !m[2] && !r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) {
+        if (sun < 1) g.g.oval(m, base.x, base.y, 0.32 * p.k, 0.07 * p.k, ovalCol(sun), fade, g.d);
+      } else shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade, sun });
+    }
   }
   figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
+}
+/** a runner's box, corner to corner, for unseen */ const BOX = [0, 0, 0, 0, 0, 0];
+/**
+ * Whether the ground hides all of a runner past a rise (groundHide.js: never said of one any of whom could show). Nothing
+ * is looked up, made or sent for them then: some eight of ninety in a big pack at Mt. SAC. Told a meter or more
+ * early, so a picture of them is being made again by the time they show. (Nearer ones, with a shadow thrown by the sun or
+ * held still on the screen, are drawn as ever: those reach past the box.)
+ * @param {View} v @param {Frame} F @param {Runner} r @param {Proj} p
+ */
+function unseen(v, F, r, p) {
+  const hide = v.glv?.hide, sc = v.sc;
+  if (p.k >= SUN_K || !hide || !sc.pp || r.fall || VIEW.see || !(/** @type {any} */ (F.ctx).isRec)) return false;
+  // (where their feet are, from where the lens has them: ChaseView.proj undone)
+  const R = (p.x - v.cx) / p.k, U = (v.cyS - p.y) / p.k, fwd = p.d * v.cp_ + U * v.sp_;
+  const x = v.cam.x + fwd * v.cy_ + R * v.sy_, y = v.cam.y + fwd * v.sy_ - R * v.cy_, z = v.cam.z + U * v.cp_ - p.d * v.sp_;
+  BOX[0] = x - 0.8; BOX[1] = y - 0.8; BOX[2] = z - 1; BOX[3] = x + 0.8; BOX[4] = y + 0.8;
+  BOX[5] = z + 3.6 + 0.12 * sc.timeScale;
+  return hide.hidden(BOX, 0, 0, 0.8);
 }
 /** smaller than this on screen (pixels to the meter), a runner's shadow is the plain oval */
 const SUN_K = 16;

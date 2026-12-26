@@ -377,6 +377,17 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 /** a color as four bytes (every one is of 0 to 255 to begin with: rgbOf, colorOf) @param {ArrayLike<number>} c */
 const pack = (c) => (byte(c[0]) | (byte(c[1]) << 8) | (byte(c[2]) << 16) | 0xff000000) >>> 0;
 const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
+const PACKED_WHITE = 0xffffffff;
+/** how many sides an oval so many pixels from its middle to its edge is drawn with @param {number} r */
+function sidesOf(r) {
+  if (r < 12) return r < 4 ? 6 : 8;
+  if (r < 24) return 12;
+  return r < 50 ? 16 : 20;
+}
+/** an oval's corners being written (GroundGL.oval) */ const OV = new Float64Array(42);
+/** a circle of so many corners, across and down @type {Record<number, Float64Array>} */ const CIRCLES = {};
+/** @param {number} n */
+const circleOf = (n) => { const U = new Float64Array(2 * n + 2), step = (Math.PI * 2) / n; for (let i = 0; i <= n; i++) { U[2 * i] = Math.cos(step * i); U[2 * i + 1] = Math.sin(step * i); } return U; };
 /** where a sprite is on the GPU: its texture (null: the atlas), its corner and size there (of 1), the frame it was last drawn,
  * its texture's pixels if it is its own, the box of the texture it has anything in (corner), whether it is still there, which
  * GroundGL's it is, and its place in another's (two views of one race). Kept on the sprite itself (_gpu): a Map of them
@@ -836,6 +847,62 @@ export class GroundGL {
     else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ROWS * 2, Math.ceil(this.rn / ROWS), gl.RGBA, gl.FLOAT, this.rows);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
     gl.activeTexture(gl.TEXTURE0);
+  }
+  /**
+   * A runner's picture, upright, from (x0, y0) to (x1, y1) (canvas pixels), alpha solid and d off: the corners push has of
+   * the two triangles RecCtx.drawImage makes of it, written straight in (a pack's worth a frame).
+   * @param {PixelImage} img @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} alpha @param {number} d
+   */
+  // eslint-disable-next-line max-params -- called for each runner, every frame
+  figure(img, x0, y0, x1, y1, alpha, d) {
+    if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height || !(alpha > 0.003)) return;
+    const ent = this.spriteEntry(img), at = this.row(ent, 0, 0, 1, 1), z1 = 1 / Math.max(d, NEAR);
+    this.svRoom(SPR * 4);
+    const V = this.sv, C = this.sc;
+    let o = this.sn;
+    for (let q = 0; q < 4; q++) {
+      V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q > 1 ? y1 : y0; V[o + 2] = z1; V[o + 3] = alpha;
+      C[o + 4] = PACKED_WHITE; C[o + 5] = at + q; o += SPR;
+    }
+    this.laid(/** @type {WebGLTexture} */ (ent.t ?? this.atlasTex), o);
+    this.box(x0, y0, x1, y1, /** @type {any} */ (img)); this.soil(x0, y0, x1, y1);
+  }
+  /**
+   * A runner's plain shadow, an oval about (x, y), rx by ry, put on the canvas by m (upright): as RecCtx's ellipse and fill, no path made.
+   * @param {number[]} m @param {number} x @param {number} y @param {number} rx @param {number} ry @param {string} css @param {number} alpha @param {number} d
+   */
+  // eslint-disable-next-line max-params -- called for each runner, every frame
+  oval(m, x, y, rx, ry, css, alpha, d) {
+    const pr = rx * m[0], n = sidesOf(pr), U = CIRCLES[n] ??= circleOf(n), c = colorOf(css);
+    if (!c || !(alpha * c[3] > 0.003)) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i <= n; i++) {
+      const X = OV[2 * i] = m[0] * (x + U[2 * i] * rx) + m[4], Y = OV[2 * i + 1] = m[3] * (y + U[2 * i + 1] * ry) + m[5];
+      if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+    }
+    if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height) return;
+    const z1 = 1 / Math.max(d, NEAR), col = pack(c), al = alpha * c[3];
+    this.svRoom((n >> 1) * SPR * 4);
+    const V = this.sv, C = this.sc;
+    let o = this.sn;
+    for (let i = 1; i < n; i += 2) for (let q = 0; q < 4; q++) {
+      const e = q ? Math.min(n, i + q - 1) * 2 : 0;
+      V[o] = OV[e]; V[o + 1] = OV[e + 1]; V[o + 2] = z1; V[o + 3] = al;
+      C[o + 4] = col; C[o + 5] = 0; o += SPR;
+    }
+    this.laid(/** @type {WebGLTexture} */ (this.atlasTex), o);
+    this.box(x0, y0, x1, y1, null); this.soil(x0, y0, x1, y1);
+  }
+  /** corners written up to o, of a picture in tex: drawn with those before if they are in it too @param {WebGLTexture} tex @param {number} o */
+  laid(tex, o) {
+    const R = /** @type {any[]} */ (this.runs), first = this.sn / (SPR * 4), n = o / (SPR * 4) - first, last = R[R.length - 1];
+    this.sn = o;
+    if (last?.[0] === tex && last[1] + last[2] === first) last[2] += n; else R.push([tex, first, n]);
+  }
+  /** drawn on from (x0, y0) to (x1, y1) @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
+  soil(x0, y0, x1, y1) {
+    const D = /** @type {number[]} */ (this.dirty);
+    if (x0 < D[0]) D[0] = x0; if (y0 < D[1]) D[1] = y0; if (x1 > D[2]) D[2] = x1; if (y1 > D[3]) D[3] = y1;
   }
   /** room for n more numbers of vertices @param {number} n */
   svRoom(n) {
@@ -2495,7 +2562,7 @@ export class RecCtx {
    * @param {number} a1 */
   ellipse(x, y, rx, ry, rot, a0, a1) {
     const m = this.m, sc = Math.hypot(m[0], m[1]), pr = Math.max(Math.abs(rx), Math.abs(ry)) * sc;
-    const n = pr < 4 ? 6 : pr < 12 ? 8 : pr < 24 ? 12 : pr < 50 ? 16 : 20;
+    const n = sidesOf(pr);
     const c = Math.cos(rot), s = Math.sin(rot), out = new Array((n + 1) * 2), step = (a1 - a0) / n;
     for (let i = 0, j = 0; i <= n; i++, j += 2) {
       const a = a0 + step * i, ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
