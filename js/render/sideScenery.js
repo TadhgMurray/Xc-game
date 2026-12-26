@@ -7,7 +7,8 @@
 // sideCourse.js and the crowd and furniture are in sideCrowd.js.
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
-import { TAU, hash, vn } from './sceneryShared.js';
+import { cut } from './softClip.js';
+import { TAU, canvas, hash, vn } from './sceneryShared.js';
 import { treeBand } from './pixelArt.js';
 import { hazeCopy, makeClouds, midTreeSteps, makeCanopy, makeBlobs, makeShadow, makeLitter,
     softBlob } from './sideSky.js';
@@ -56,6 +57,25 @@ export function skyKind(sc) {
 }
 
 // ------------------------------------------------------------------ build (once per layout)
+/** the clouds' tile @param {number} H */
+const cloudSize = (H) => /** @type {[number, number]} */ ([2200, Math.round(H * 0.42)]);
+/** A clear sky's clouds as they are drawn on a page, for a worker to use: their flat bases are cut with a clip, soft there and hard on a worker,
+ * and flattened into a few tones (flattenSide), one shade's difference made another cloud. Null for a sky with nothing cut.
+ * @param {import('./scene.js').Scene} scene @returns {ImageData | null} */
+export function pageClouds(scene) {
+  const sc = /** @type {XcScene} */ (/** @type {unknown} */ (scene));
+  if (sc.course.track || sc.course.indoor || skyKind(sc) !== 'clear') return null;
+  const S = /** @type {SideState} */ ({ real: sc.gfx === 'real', pixel: !!sc.pixel, sky: 'clear' }), c = makeClouds(sc, S, ...cloudSize(sc.H));
+  return c.getContext('2d')?.getImageData(0, 0, c.width, c.height) ?? null;
+}
+/** those, on a canvas @param {XcScene} sc @returns {HTMLCanvasElement | null} */
+function givenClouds(sc) {
+  const im = sc.opts?.clouds;
+  if (!im) return null;
+  const [c, x] = canvas(im.width, im.height);
+  x.putImageData(im, 0, 0);
+  return c;
+}
 /** @param {import('./scene.js').Scene} sc */
 export function buildSide(sc) { for (const step of sideSteps(sc)) while (step() === false); }
 /**
@@ -79,7 +99,7 @@ export function sideSteps(sc) {
   /** @type {Generator<void, HTMLCanvasElement> | null} */ let mid = null;
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
   return [
-    () => { S.clouds = makeClouds(xc, S, 2200, Math.round(H * 0.42)); },
+    () => { S.clouds = givenClouds(xc) ?? makeClouds(xc, S, ...cloudSize(H)); },
     () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
     () => { // (a few of its trees a piece)
       const r = (mid ??= midTreeSteps(xc, S, 2200, Math.round(H * 0.17))).next();
@@ -314,11 +334,27 @@ export function onGround(sc, t, w) {
  */
 export function sideField(sc, ctx, s0, s1) {
   const S = sc.side, top = sc.topDepth, step = 6;
+  const far = (/** @type {number} */ s) => Math.min(sc.gy(s) - top * sc.dpm, sc.farTreeBase + 2);
+  const edge = (/** @type {CanvasRenderingContext2D} */ x) => {
+    x.beginPath(); x.moveTo(0, sc.H);
+    for (let s = s0; s <= s1 + step; s += step) x.lineTo(sc.sx(s), far(s));
+    x.lineTo(sc.W, sc.H); x.closePath();
+  };
+  const at = (/** @type {number} */ x) => sc.camS + (x - sc.W / 2) / sc.ppm; // (sx, the other way)
+  /** a picture put down on it. Where a clip is hard (softClip.js), only one that crosses the far edge is cut there
+   * @type {Lay} */
+  const lay = (im, x, y, w, h) => {
+    if (sc.opts?.hardClip) {
+      let lo = Infinity, hi = -Infinity;
+      const a = Math.max(0, Math.floor((at(x) - s0) / step)), b = Math.min(Math.ceil((s1 + step - s0) / step), Math.ceil((at(x + w) - s0) / step));
+      for (let i = a; i <= b; i++) { const f = far(s0 + i * step); lo = Math.min(lo, f); hi = Math.max(hi, f); }
+      if (y + h < lo - 2) return;
+      if (y < hi + 2) { cut(ctx, edge, (c) => c.drawImage(im, x, y, w, h)); return; }
+    }
+    ctx.drawImage(im, x, y, w, h);
+  };
   ctx.save();
-  ctx.beginPath(); ctx.moveTo(0, sc.H);
-  for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s),
-      Math.min(sc.gy(s) - top * sc.dpm, sc.farTreeBase + 2));
-  ctx.lineTo(sc.W, sc.H); ctx.closePath(); ctx.clip();
+  if (!sc.opts?.hardClip) { edge(ctx); ctx.clip(); }
   // mown stripes: broad diagonal bands, lighter where the grass leans toward the light
   const B = 4.5, T = 0.85, L0 = -9, L1 = top + 4, Ls = [L0, -4, 0, 3, 6, 9, 12, L1];
   ctx.fillStyle = rgba(mix(sc.theme.rough, '#eef3b8', 0.45), S.real ? 0.075 : 0.1);
@@ -337,15 +373,16 @@ export function sideField(sc, ctx, s0, s1) {
     ctx.closePath();
   }
   ctx.fill();
-  fieldPatches(sc, ctx, s0, s1);
-  if (S.litter) fieldLeaves(sc, ctx, [s0, s1], S.litter);
+  fieldPatches(sc, lay, s0, s1);
+  if (S.litter) fieldLeaves(sc, lay, [s0, s1], S.litter);
   ctx.restore();
 }
+/** a picture put down on the field @typedef {(im: HTMLCanvasElement, x: number, y: number, w: number, h: number) => void} Lay */
 /**
  * Patches across the field: drier and greener grass, clover, thin bare spots, damp hollows.
- * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
+ * @param {XcScene} sc @param {Lay} lay @param {number} s0 @param {number} s1
  */
-function fieldPatches(sc, ctx, s0, s1) {
+function fieldPatches(sc, lay, s0, s1) {
   const tr = sc.track, D = tr.D, CS = 5, CL = 2.4, top = sc.topDepth;
   for (let cs = Math.floor((s0 - 8) / CS); cs * CS < s1 + 8; cs++) {
     for (let cl = -4; cl * CL < top + 3; cl++) {
@@ -356,7 +393,7 @@ function fieldPatches(sc, ctx, s0, s1) {
       const kind = patchKind(hash(key, 304), sc.inWoods(clamp(s, 0, D)), sc.cold, !!sc.theme.dry);
       const spr = sc.side.blobs[kind][hash(key, 305) < 0.5 ? 0 : 1];
       const sw = (3 + hash(key, 306) * 6) * sc.ppm, sh = (1.1 + hash(key, 307) * 1.8) * sc.dpm;
-      ctx.drawImage(spr, sc.sx(s) - sw / 2, sc.ly(s, l) - sh / 2, sw, sh);
+      lay(spr, sc.sx(s) - sw / 2, sc.ly(s, l) - sh / 2, sw, sh);
     }
   }
 }
@@ -374,15 +411,15 @@ function patchKind(u, woods, cold, dry = false) {
 }
 /**
  * Fallen leaves under fall trees, and blown along the edges of the course.
- * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} span
+ * @param {XcScene} sc @param {Lay} lay @param {[number, number]} span
  * @param {HTMLCanvasElement[]} litter
  */
-function fieldLeaves(sc, ctx, [s0, s1], litter) {
+function fieldLeaves(sc, lay, [s0, s1], litter) {
   const tr = sc.track, lw = 3 * sc.ppm, lh = 1.2 * sc.dpm;
   /** @param {number} s @param {number} l @param {number} v */
   const stamp = (s, l, v) => {
     const k = 0.6 + hash(v, 317) * 0.6;
-    ctx.drawImage(litter[((v % 3) + 3) % 3], sc.sx(s) - (lw * k) / 2, sc.ly(s, l) - (lh * k) / 2, lw * k, lh * k);
+    lay(litter[((v % 3) + 3) % 3], sc.sx(s) - (lw * k) / 2, sc.ly(s, l) - (lh * k) / 2, lw * k, lh * k);
   };
   for (const t of sideTreeList(sc, s0, s1)) {
     const n = Math.round(t.s * 10);
