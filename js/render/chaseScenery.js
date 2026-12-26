@@ -217,7 +217,7 @@ export class ChaseScenery {
   /** @type {Weather | undefined} */ wxs = undefined;
   /** @type {((s: number, off: number, x: number, y: number, k: number) => void) | undefined} each grass tuft's spot and
    * where on the picture it stands, as it is drawn (tools/groundcheck.mjs) */ probe = undefined;
-  /** @type {{ on: unknown[], R: (TuftRow | undefined)[] } | undefined} tufts' rows kept from frame to frame */ _rows;
+  /** @type {{ on: unknown[], R: (TuftRow | undefined)[], ahead?: number } | undefined} tufts' rows kept from frame to frame */ _rows;
   /** @type {HTMLCanvasElement | null} */ layer = null;
   /** @type {Ctx | null} */ lctx = null;
   /** @type {Ctx | null} */ lx = null;
@@ -948,7 +948,8 @@ export class ChaseScenery {
    * same places: what hides one is asked here still, of those that anything might. @param {import('./tuftsGL.js').TuftsGL} G @param {(s: number) => number} clipY
    */
   tuftsTo(G, clipY) {
-    const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track, cam = cv.cam, Q = this.real ? 30 : 45;
+    const cv = this.cv, th = this.th, cs = cv.cs ?? 0, D = this.sc.track.D, tr = this.sc.track, cam = cv.cam, Q = this.real ? 30 : 45; // (as tuftSort's)
+    if (this.sc.race?.t === 0) this.tuftsAhead(G);
     const tall = tallNear(cv.tall, cam, 80), vy = VY, lines = G.L;
     G.begin();
     for (let m = Math.ceil(cs - 2); m < cs + 80; m++) {
@@ -958,8 +959,7 @@ export class ChaseScenery {
       if (keep <= 0 && !th.dry) continue;
       const i = tr.idx(clamp(m, 0, D - 1)), onT = m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i];
       if (keep <= 0 && (onT === 'track' || onT === 'paved')) continue;
-      const cy = clipY(m), T = this.tuftRow(m, onT), S = (T.S ??= { gen: 0, K: [], N: [], order: [], n: 0, flat: 0, scrub: false, x: 0, y: 0, z: 0 });
-      if (S.gen !== T.gen) tuftOrder(T, S, Q);
+      const cy = clipY(m), T = this.tuftRow(m, onT), S = this.tuftSort(T);
       if (!G.has(m, T.gen)) G.put(m, T.gen, tuftList(T, S, G.room(S.n)));
       // (sorted by how big a row has to be seen for each to be drawn: so many of the first)
       let lo = 0, hi = S.K.length;
@@ -975,6 +975,30 @@ export class ChaseScenery {
       G.row(m, S.N[lo - 1], S.x - cam.x, S.y - cam.y, S.z - cam.z, cy, vy);
     }
     if (G.L !== lines) this.tuftsTo(G, clipY); // (a row with more than there was room for: the list made anew, and all of them sent again)
+  }
+  /** a row's tufts in the order they come into view, worked out once @param {TuftRow} T @returns {TuftSort} */
+  tuftSort(T) {
+    const S = (T.S ??= { gen: 0, K: [], N: [], order: [], n: 0, flat: 0, scrub: false, x: 0, y: 0, z: 0 });
+    if (S.gen !== T.gen) tuftOrder(T, S, this.real ? 30 : 45);
+    return S;
+  }
+  /**
+   * The rows past those in view, made before the gun, a few milliseconds a frame while the picture stands still: as many as are kept
+   * (AHEAD). (At 32 times the speed the first seconds want ten new ones a frame, each four times as slow as later, by code that has
+   * hardly run yet.) Then those out of view once more, into the lists they are in, as every later row is made in an old one's: the
+   * browser makes its code for that anew, and did so in the race, where these ran out. @param {import('./tuftsGL.js').TuftsGL} G
+   */
+  tuftsAhead(G) {
+    const tr = this.sc.track, D = tr.D, m0 = Math.ceil((this.cv.cs ?? 0) - 2), end = Math.min(m0 + AHEAD, Math.ceil(D + 70)), t0 = performance.now();
+    const near = m0 + 84, twice = Math.max(0, end - near);
+    for (let q = this._rows?.ahead ?? 0; q < end - m0 + twice; q++) {
+      const again = q >= end - m0, m = again ? near + q - (end - m0) : m0 + q, was = again ? this._rows?.R[m & 255] : undefined;
+      if (was) was.m = NaN;
+      const i = tr.idx(clamp(m, 0, D - 1)), T = this.tuftRow(m, m > D - 1 && tr.terr[i] !== 'track' ? 'grass' : tr.terr[i]), S = this.tuftSort(T);
+      G.room(S.n);
+      if (this._rows) this._rows.ahead = q + 1;
+      if (performance.now() - t0 > 3) return;
+    }
   }
   /** each kind's color, as tufts() has them: r, g, b, how solid @returns {Float32Array} */
   tuftColors() {
@@ -1003,9 +1027,9 @@ export class ChaseScenery {
    * stand on is another. @param {number} m @param {string} onT @returns {TuftRow}
    */
   tuftRow(m, onT) {
-    const cv = this.cv, th = this.th, K = (this._rows ??= { on: [], R: new Array(256) });
+    const cv = this.cv, th = this.th, K = (this._rows ??= { on: [], R: new Array(256), ahead: undefined });
     const on = [cv.gnd, cv.terrain, cv.scrub, this.aerial];
-    if (on.some((x, i) => x !== K.on[i])) { K.on = on; K.R.fill(undefined); }
+    if (on.some((x, i) => x !== K.on[i])) { K.on = on; K.R.fill(undefined); K.ahead = undefined; }
     const had = K.R[m & 255];
     if (had && had.m === m) return had;
     const hw = cv.hw(m), aw = this.aerial, at = aw ? cv.at(m) : null;
@@ -1125,6 +1149,7 @@ export class ChaseScenery {
  * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number, L: number[], at: number, keep: number,
  *   nextK: number, nextKeep: number, gen: number, S?: TuftSort }} TuftRow (L to nextKeep: tuftsSeen's)
  */
+/** rows made before the gun (fewer than are kept, 256, so none takes the place of one in view) */ const AHEAD = 250;
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
  * @param {string | null} g @param {number} edge */
