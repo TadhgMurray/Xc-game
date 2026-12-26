@@ -284,9 +284,9 @@ export class Track {
   /**
    * For drawing: { o, rut, firm }, where the churned line runs and the going on it and beside
    * it, or null where the ground has no strips (then mudAt is the going everywhere).
-   * @param {number} i
+   * @param {number} i @param {{ o: number | null, k: number, rut: number, firm: number }} [out] written over with it, if given
    */
-  goingAt(i) { return going(this, i); }
+  goingAt(i, out) { return going(this, i, out); }
   /** @param {number} i */
   costRef(i) {
     const g = this.grade[i];
