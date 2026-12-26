@@ -235,7 +235,7 @@ function goLobby(app, S, note = '') {
   if (L !== S) {
     clearPage(L);
     for (let s = /** @type {AnySession | null} */ (S); s && s !== L; s = s.successor) stopListing(s);
-    if (!note && !ui(L).told) note = L.isHost ? "The host left. You're the host now: the race is yours to start." : "Another player has this lobby now, so you're in it as a guest.";
+    if (!note && !ui(L).told) note = L.isHost ? "The host left. You're the host now, so you start the race." : "Another player has this lobby now, so you're in it as a guest.";
     ui(L).told = true;
   }
   watchLeave(L);
@@ -656,7 +656,7 @@ function guestLobby(app, S, note = '') {
   });
   pageOn(S, 'handoff', (/** @type {{ name: string }} */ { name }) => setNote(`${name} has left. The next player is taking the race over.`));
   pageOn(S, 'newHost', (/** @type {string} */ pid) => setNote(`${S.lobby?.pl.find((/** @type {Player} */ p) => p.pid === pid)?.name ?? 'Someone else'} is the host now.`));
-  pageOn(S, 'host', () => goLobby(app, S, "The host left. You're the host now: the race is yours to start."));
+  pageOn(S, 'host', () => goLobby(app, S, "The host left. You're the host now, so you start the race."));
   pageOn(S, 'hostGone', (/** @type {string} */ why) => out(goneLine(why)));
   pageOn(S, 'noHost', () => out(`Nobody is hosting a race with the code ${S.code}.`, true));
   pageOn(S, 'full', () => out('That race is full.', true));

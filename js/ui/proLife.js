@@ -67,7 +67,7 @@ function moneyPage(app, c, onDone) {
     : `A part-time job pays for your living, and leaves you a little more tired every week. You have <b>${P.usd(have)}</b> saved.`;
   bandPage(app, {
     crumbs: `<span class="tag">${esc(K.classLabel(c))}, season ${c.season}</span>`, title: pay ? 'Your contract' : 'No contract', style: STYLE, screen: 'pro-money', keep: 'pro-money',
-    head: `<p class="lead">${pay ? `${esc(c.team.name)}, ${P.usd(pay)} this winter.` : `You run for ${esc(c.team.name)}, and nobody pays you to.`}</p>`,
+    head: `<p class="lead">${pay ? `${esc(c.team.name)}, ${P.usd(pay)} this winter.` : `You run for ${esc(c.team.name)}, unpaid.`}</p>`,
     body: panel(pay ? 'What they want by spring' : 'How to earn one', deal(c))
       + panel('Your money', `<p>${money} What you don't spend is saved for next winter.</p>${have < cheapest ? '<p class="muted">Not enough for a camp, therapy or early flights yet. Prize money can change that.</p>'
         : `<div class="goals">${buys.map((k) => card(`data-buy="${k}"`, w.buy.includes(k), `${P.BUYS[k].label}, ${P.usd(P.BUYS[k].cost)}`, P.BUYS[k].sub, !P.canBuy(c, k))).join('')}</div>`}`),

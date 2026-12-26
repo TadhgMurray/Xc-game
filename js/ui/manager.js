@@ -136,7 +136,7 @@ function jobs(app, d, grads) {
   if (!J) return recruiting(app, d, grads);
   const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
   const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} let you go.</b> Pick your next job.</p>`
-    : `<p class="lead">Other programs have noticed. Take a job, or stay at ${esc(d.team.name)}.</p>`;
+    : `<p class="lead">Other programs want you. Take a job or stay at ${esc(d.team.name)}.</p>`;
   const season = last ? `Season ${last.s}: ${last.rank ? `ranked ${ordinal(last.rank)}` : 'unranked'}, goal ${last.met ? 'met' : 'missed'}. ` : '';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
@@ -519,7 +519,7 @@ function stateTag(a, fit) {
 function weekHead(d, e, raceWeek, skipped) {
   const meet = D.meetOf(e);
   if (TM.inTrack(d)) return MT.trackWeekCard(d, meet, raceWeek, skipped);
-  if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'They run on their own over the summer: the bought-in and the gritty run most of what you give them, others less.' : 'Build the base now. Back up to mileage they have run before comes quickly; past their peak, add about 5% a week. Big jumps get runners hurt.'}</p>`;
+  if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'They train on their own over the summer. The bought-in and gritty ones run most of what you give them, the others less.' : 'Build the base now. Back up to mileage they have run before comes quickly; past their peak, add about 5% a week. Big jumps get runners hurt.'}</p>`;
   if (raceWeek && meet) {
     const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet);
     return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(fc, c)}`;

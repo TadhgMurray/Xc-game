@@ -13,7 +13,7 @@ const STYLE = 'display:grid;gap:24px';
 export function lastPanel(c) {
   if (!P.isLast(c) || c.phase) return '';
   const left = c.sched.slice(c.wi).filter((e) => e.type === 'meet').length;
-  return panel('Your last season', `<p>${left ? `${plural(left, c.part === 'track' ? 'track meet' : 'meet')} left on the calendar. ` : ''}${P.canUnsay(c) ? 'You said it out loud, and people know.' : 'You turn 36 after it, and that\'s the end.'} When it's over, your page stays under Past runners on the menu.</p>
+  return panel('Your last season', `<p>${left ? `${plural(left, c.part === 'track' ? 'track meet' : 'meet')} left on the calendar. ` : ''}${P.canUnsay(c) ? 'You\'ve told people.' : 'You turn 36 after it and have to stop.'} When it's over, your page stays under Past runners on the menu.</p>
     ${P.canUnsay(c) ? '<div class="btn-row"><button class="btn small" data-act="unsay">I\'ve changed my mind</button></div>' : ''}`);
 }
 
