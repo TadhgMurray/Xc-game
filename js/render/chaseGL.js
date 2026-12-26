@@ -442,7 +442,9 @@ export class GroundGL {
   /** the palette pass done here too, a trial (oneGL.js) @type {import('./oneGL.js').OneGL | null} */ one = null;
   /** its number (Entry of) */ id = ++made;
   atlasSz = 2048; atlasH = 2048; fno = 0; spx = 0; sn = 0;
-  /** where the next goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
+  /** where the next on the newest shelf goes @type {number} */ ax = 4; /** @type {number} */ ay = 0;
+  /** the place atlasRoom found */ px = 0; py = 0;
+  /** the newest shelf's places: from x, so wide, empty from y down @type {{ x: number, w: number, y: number }[]} */ cols = [];
   /** @type {{ y0: number, y1: number, on: Entry[] }[]} */ shelves = [];
   /** @param {View} v @param {boolean} [lazy] its meshes made later, a piece at a time (more) */
   constructor(v, lazy = false) {
@@ -703,7 +705,7 @@ export class GroundGL {
     } catch (e) { console.warn('3D ground unavailable', e); this.dispose(); }
   }
   /**
-   * Room on the atlas for w by h pixels: this.ax, this.ay is where, on the newest shelf or a new one after it. The atlas
+   * Room on the atlas for w by h pixels: this.px, this.py is where, on the newest shelf or a new one after it. The atlas
    * goes around: a shelf's rows are taken from the oldest shelves there, a few sprites at a time, and those still seen
    * go up again as they're next drawn. (Emptied all at once when full, every sprite in view went up again in one frame,
    * and until then each new one had a texture of its own, a draw call or two each.) False if a sprite waiting to be
@@ -712,6 +714,11 @@ export class GroundGL {
   atlasRoom(w, h) {
     const Q = this.shelves, W = this.atlasSz, H = this.atlasH;
     let y = this.ay, x = this.ax, sh = Q[Q.length - 1];
+    // (under a shorter one on the shelf, in the narrowest place it fits: with one to each place, half of a shelf with a near runner on it was
+    // empty, and in a big pack a third of what went up had been let go a second or two before)
+    /** @type {{ x: number, w: number, y: number } | null} */ let col = null;
+    for (const c of this.cols) if (c.w >= w && c.y + h <= sh.y1 && (!col || c.w < col.w)) col = c;
+    if (col) { this.px = col.x; this.py = col.y; col.y += h; return true; }
     const fresh = x + w > W;
     if (fresh) { x = 1; y = sh.y1; }
     const wrap = y + h > H;
@@ -724,10 +731,11 @@ export class GroundGL {
       if (this.sn && o.on.some((e) => e.f === this.fno)) return false;
     }
     this.dropShelves(n);
-    if (fresh || wrap) Q.push(sh = { y0: y, y1: y, on: [] });
+    if (fresh || wrap) { Q.push(sh = { y0: y, y1: y, on: [] }); this.cols.length = 0; }
     if (wrap) { this.clean = this.cleanTop; this.cleanTop = 0; }
-    if (y + h > (/** @type {number} */ (this.clean))) { this.wipe(/** @type {number} */ (this.clean), y + h); this.clean = y + h; }
-    this.ax = x; this.ay = y; sh.y1 = Math.max(sh.y1, y + h);
+    if (y + h > (/** @type {number} */ (this.clean))) { this.wipe((/** @type {number} */ (this.clean)), y + h); this.clean = y + h; }
+    this.px = x; this.py = y; this.ax = x + w; this.ay = y; sh.y1 = Math.max(sh.y1, y + h);
+    this.cols.push({ x, w, y: y + h });
     return true;
   }
   /** the n oldest shelves taken off the atlas @param {number} n */
@@ -748,15 +756,17 @@ export class GroundGL {
    * (once a frame): a frame's new sprites then have room without one of its own sprites in the way */
   atlasAhead() {
     const Q = this.shelves, sh = Q[Q.length - 1], y0 = sh.y1, y1 = y0 + ATLAS_AHEAD, SZ = this.atlasH;
+    // (near the end all of them again at the top: a tall one that doesn't fit in what is left goes there. With only the rest of them there,
+    // it met one of the picture's own, and had a texture made for it in the race)
+    const down = Math.min(y1, SZ), top = y1 > SZ ? ATLAS_AHEAD : 0;
     let n = 0;
     for (; n < Q.length - 1; n++) {
       const o = Q[n];
-      if (!(o.y0 >= sh.y0 && o.y0 < y1) && !(y1 > SZ && o.y0 < sh.y0 && o.y0 < y1 - SZ)) break;
+      if (!(o.y0 >= sh.y0 && o.y0 < y1) && !(o.y0 < sh.y0 && o.y0 < top)) break;
     }
     this.dropShelves(n);
-    const down = Math.min(y1, SZ), top = y1 - SZ;
-    if (down > (/** @type {number} */ (this.clean))) { this.wipe(/** @type {number} */ (this.clean), down); this.clean = down; }
-    if (top > (/** @type {number} */ (this.cleanTop))) { this.wipe(/** @type {number} */ (this.cleanTop), top); this.cleanTop = top; }
+    if (down > (/** @type {number} */ (this.clean))) { this.wipe((/** @type {number} */ (this.clean)), down); this.clean = down; }
+    if (top > (/** @type {number} */ (this.cleanTop))) { this.wipe((/** @type {number} */ (this.cleanTop)), top); this.cleanTop = top; }
   }
   /** the box of a sprite with anything drawn in it, onto the texture bound, the whole sprite's corner at x, y (the box's
    * place there is empty) @param {PixelImage} im @param {number} x @param {number} y */
@@ -784,8 +794,7 @@ export class GroundGL {
     const bx = im ? Math.min(im.bx0, w - 1) : 0, by = im ? Math.min(im.by0, h - 1) : 0;
     const bw = im ? Math.max(1, im.bx1 - bx) : w, bh = im ? Math.max(1, im.by1 - by) : h;
     if (w > 0 && h > 0 && bw <= 512 && bh <= 512 && this.atlasRoom(bw + 1, bh + 1)) {
-      const x = this.ax, y = this.ay;
-      this.ax += bw + 1;
+      const x = this.px, y = this.py;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, /** @type {WebGLTexture} */ (this.atlasTex));
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
