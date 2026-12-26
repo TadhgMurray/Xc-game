@@ -413,13 +413,13 @@ function ready(st) {
   clearTimeout(soon);
   if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
   // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
-  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  withCode((m) => m.aheadLoad(course, true));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
     withCode((m) => {
       const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
       if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
-      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+      else m.aheadRace({ course, distance: D, n, solo: true }); // (seen from the side: what it stands on all the same)
     });
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;

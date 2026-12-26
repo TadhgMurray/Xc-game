@@ -79,6 +79,12 @@ export function continueDynasty(app) {
   if (!s || !D.dynastySlots.activate(s.id)) { managerEntry(app); return; }
   openDynasty(app);
 }
+/** The menu's Continue is a high school's: the league, most of the wait for it, made while the menu is up, a state at a time. */
+export function readyAhead() {
+  if (!D.dynastySlots.latest()?.line?.startsWith('High school')) return;
+  const more = HL.leagueAhead(), step = () => { if (!more()) setTimeout(step, 30); };
+  step();
+}
 /** a team just taken over by a runner who has retired (oldSchool.js) @param {App} app @param {Dynasty} d @param {Flash} flash */
 export function tookOver(app, d, flash) { UI.tab = 'week'; hub(app, d, flash); }
 /** the program being coached, or an error for the menu to report (main.js) @param {App} app */
@@ -447,8 +453,8 @@ function runMeet(app, d, act, meet) {
 }
 
 const RISK = /** @type {const} */ ([[0.02, 'low'], [0.06, 'moderate'], [0.12, 'high'], [Infinity, 'very high']]);
-/** @param {Dynasty} d */
-function riskLine(d) { const r = D.weekRisk(d); return `Injury risk ${RISK.find(([lim]) => r < lim)?.[1] ?? 'very high'}, ${(r * 100).toFixed(1)}% a runner.`; }
+/** @param {Dynasty} d @param {number} [r] the week's risk, if it's been worked out */
+function riskLine(d, r = D.weekRisk(d)) { return `Injury risk ${RISK.find(([lim]) => r < lim)?.[1] ?? 'very high'}, ${(r * 100).toFixed(1)}% a runner.`; }
 /** @param {Dynasty} d @param {import('../game/coaching.js').Group} g @returns {import('./training.js').PlanCtx} */
 const mgCtx = (d, g) => ({ owner: d, career: null, plan: CO.planOf(d, g), tier: d.tier, part: TM.inTrack(d) ? 'track' : 'xc', ath: null, est: null, event: null, get auto() { return !!d.auto; }, setAuto: (v) => { d.auto = v; if (v) CO.applyTeamAuto(d); }, why: PHASES[CO.teamPhase(d)].what });
 /** @param {Dynasty} d @param {import('../sim/race.js').Race} race @returns {Line[]} */
@@ -557,9 +563,9 @@ function weekTab(d, e, raceWeek, skipped) {
   return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
-    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d)}</p>` : ''}
+    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d, r)}</p>` : ''}
     ${fold('team', 'Change the week', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
-    <div class="muted" style="font-size:14px" id="risk">${riskLine(d)}</div>`, tutOn(d))}</div>
+    <div class="muted" style="font-size:14px" id="risk">${riskLine(d, r)}</div>`, tutOn(d))}</div>
     <div class="${offSight()}" style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;
 }
 
