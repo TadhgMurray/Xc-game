@@ -13,6 +13,7 @@
 
 import { store, clamp } from './util.js';
 import { music } from './music/index.js';
+import { crowdSamples, VOICE_RATE } from './voices.js';
 
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @typedef {Race['runners'][number]} Runner */
@@ -63,11 +64,19 @@ const outLevel = () => { const p = prefsNow(); return p.on ? p.vol * p.vol * 1.6
 let ac = null;
 /** @type {GainNode | null} */
 let out = null;
+// The mixer: how loud each group of the race's sounds is, all of a kind through one gain (1: as it's made)
+/** @typedef {'feet' | 'breath' | 'pack' | 'crowd' | 'bits' | 'rain' | 'wind' | 'events'} Group */
+/** @type {Record<Group, number>} */
+export const LEVELS = { feet: 0.8, breath: 0.9, pack: 0.9, crowd: 1, bits: 0.9, rain: 1, wind: 1, events: 1 };
+/** the gun, the bell and the beeps: heard over music too, so they're not a race's beds' @type {GainNode | null} */
+let evOut = null;
 let broken = false, listening = false;
 /** @type {{ white: AudioBuffer, brown: AudioBuffer, crackle: AudioBuffer } | null} */
 let bufs = null;
 /** @type {{ murmur: AudioBuffer, cheer: AudioBuffer } | null} */
 let voices = null, voicing = false;
+/** who is waiting for them: the last race to ask @type {(() => void) | null} */
+let voiced = null;
 /** @type {Session | null} */
 let sess = null;
 // a race's sound (the crowd, the wind) stops while the tab is put away: the race it went with isn't drawn then
@@ -83,6 +92,15 @@ const AC = () => {
   return g.AudioContext ?? g.webkitAudioContext;
 };
 
+/** what goes out: as it is up to `from`, and above that rounded off below 1. A curve's input ends at 1, so it's read at a
+ * fraction of the level, 1 / over */
+export const TOPS = { from: 0.8, over: 4, n: 8001 };
+/** the curve, its points falling on 0 and on `from` so that all below is left exactly alone */
+export function topsCurve() {
+  const { from, over, n } = TOPS, c = new Float32Array(n), room = 0.99 - from;
+  for (let i = 0; i < n; i++) { const x = ((i / (n - 1)) * 2 - 1) * over, v = Math.abs(x); c[i] = v <= from + 1e-9 ? x : Math.sign(x) * (from + room * Math.tanh((v - from) / room)); }
+  return c;
+}
 function ctx() {
   if (ac || broken) return ac;
   try {
@@ -92,7 +110,10 @@ function ctx() {
     comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 4; comp.attack.value = 0.004;
       comp.release.value = 0.2;
     out = a.createGain(); out.gain.value = outLevel();
-    out.connect(comp); comp.connect(a.destination);
+    // (last, the tops rounded off: at full volume the gun went past what can be played, and was cut flat)
+    const fit = a.createGain(), round = a.createWaveShaper(); fit.gain.value = 1 / TOPS.over; round.curve = topsCurve();
+    out.connect(comp); comp.connect(fit); fit.connect(round); round.connect(a.destination);
+    evOut = a.createGain(); evOut.gain.value = LEVELS.events; evOut.connect(out);
     bufs = makeBuffers(a);
     ac = a;
   } catch { broken = true; ac = null; }
@@ -118,78 +139,36 @@ function makeBuffers(a) {
   return { white, brown, crackle };
 }
 
-// --- the crowd's voices -----------------------------------------------------------------------------
-// White noise through a few band-pass filters was meant for a crowd and sounded like static. These are voices, made
-// once: each a buzz at a speaking pitch through the mouth's two lowest resonances, moving from vowel to vowel a
-// syllable at a time, so many of them together are the murmur of people talking (or, louder, higher and held, people
-// cheering). Every syllable wraps around the buffer's end, so it loops without a seam.
-const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700], [440, 1020]];
-/** made a couple of milliseconds at a time (a generator: the caller lets the page breathe between) @param {AudioContext} a
- * @param {{ n: number, f0: number[], syl: number[], gap: number[], vol: number, rise: number, held: number, seed: number
- * }} o @returns {Generator<void, AudioBuffer>} */
-function* voiceBuffer(a, o) {
-  const sr = 22050, len = Math.floor(sr * 4), buf = a.createBuffer(1, len, sr), out = buf.getChannelData(0);
-  let seed = o.seed, t0 = performance.now();
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const between = (/** @type {number[]} */ [lo, hi]) => lo + rnd() * (hi - lo);
-  for (let v = 0; v < o.n; v++) {
-    const base = between(o.f0), amp = 0.25 + rnd() * 0.75, bright = 0.6 + rnd() * 0.4;
-    let t = Math.floor(rnd() * len), ph = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, c1 = 0, c2 = 0;
-    const r1 = 0.965, r2 = 0.95;
-    let [F1, F2] = VOWELS[Math.floor(rnd() * VOWELS.length)];
-    while (t < len * 2) { // around the buffer and on a little, so its start is as busy as the rest
-      if (t >= len && rnd() < 0.5) break;
-      const held = rnd() < o.held, dur = Math.floor(sr * (held ? between([0.45, 1.3]) : between(o.syl)));
-      const [G1, G2] = VOWELS[Math.floor(rnd() * VOWELS.length)], f0 = base * (0.9 + rnd() * 0.2);
-      for (let k = 0; k < dur; k++) {
-        const u = k / dur, i = (t + k) % len;
-        if (!(k & 31)) { // the mouth moving to the next vowel, the resonances following
-          F1 += (G1 - F1) * 0.12; F2 += (G2 - F2) * 0.12;
-          c1 = 2 * r1 * Math.cos((2 * Math.PI * F1) / sr); c2 = 2 * r2 * Math.cos((2 * Math.PI * F2) / sr);
-        }
-        const f = f0 * (1 + o.rise * (held ? u : Math.sin(Math.PI * u) * 0.3)) * (1 + 0.01 * Math.sin(k * 0.0031 * (v + 3)));
-        ph += f / sr; if (ph >= 1) ph -= 1;
-        const x = (1 - 2 * ph) * bright + (rnd() - 0.5) * 0.25; // the buzz, a breath of air in it
-        // the two resonances (two-pole, a fixed bandwidth each)
-        const yA = x * (1 - r1) + c1 * y1 - r1 * r1 * y2; y2 = y1; y1 = yA;
-        const yB = x * (1 - r2) + c2 * z1 - r2 * r2 * z2; z2 = z1; z1 = yB;
-        const env = Math.sin(Math.PI * Math.min(1, u * (held ? 6 : 2.5), (1 - u) * (held ? 3 : 2.5)) / 2);
-        out[i] += (yA + yB * 0.6) * env * amp;
-      }
-      t += dur + Math.floor(sr * between(o.gap) * (rnd() < 0.2 ? 4 : 1)); // a pause, now and then a longer one
-      // a couple of milliseconds at a time (a whole voice was a dropped frame or two, mid-race)
-      if (performance.now() - t0 > 2) { yield; t0 = performance.now(); }
-    }
-  }
-  yield;
-  // the crowd's a little way off: its top end softened, then brought to a set level
-  let lp = 0, peak = 0;
-  for (let i = 0; i < len * 2; i++) { const j = i % len; lp += (out[j] - lp) * 0.45; if (i >= len) { out[j] = lp; peak = Math.max(peak, Math.abs(lp)); } }
-  for (let i = 0; i < len; i++) out[i] *= o.vol / (peak || 1);
-  return buf;
-}
-/** the crowd's voices: made the first time a race needs them, a voice at a time between frames (all at once they held
- * up the race's first moments), then handed to `done` @param {AudioContext} a @param {() => void} done */
+/** the crowd's voices (voices.js): made the first time a race needs them, on a worker of their own that ends with them (on the
+ * page they were over a second of a slow laptop's time in a race's first minutes, up to 50 ms of it at once), then
+ * handed to `done`. With no worker, on the page a little at a time between frames @param {AudioContext} a @param {() => void} done */
 function crowdVoices(a, done) {
   if (voices) { done(); return; }
+  voiced = done; // (a race opened while they're still being made for the one before: they're this one's now)
   if (voicing) return;
   voicing = true;
-  const m = voiceBuffer(a, { n: 16, f0: [95, 240], syl: [0.08, 0.22], gap: [0.03, 0.18], vol: 0.8, rise: 0.15, held: 0.03, seed: 9173 });
-  const c = voiceBuffer(a, { n: 26, f0: [170, 420], syl: [0.12, 0.3], gap: [0.05, 0.4], vol: 0.9, rise: 0.35, held: 0.5, seed: 4421 });
-  /** @type {AudioBuffer | null} */ let murmur = null;
-  const step = () => {
-    try {
-      if (!murmur) { const r = m.next(); if (r.done) murmur = r.value; }
-      else { const r = c.next(); if (r.done) { voices = { murmur, cheer: r.value }; voicing = false; done(); return; } }
-    } catch { voicing = false; return; }
+  const buf = (/** @type {Float32Array} */ s) => { const b = a.createBuffer(1, s.length, VOICE_RATE); b.getChannelData(0).set(s); return b; };
+  const made = (/** @type {Float32Array[]} */ [m, c]) => { if (!voicing) return; voicing = false; voices = { murmur: buf(m), cheer: buf(c) }; const f = voiced; voiced = null; f?.(); };
+  const here = () => {
+    const V = crowdSamples(), step = () => {
+      try { const r = V.next(); if (r.done) { made(r.value); return; } } catch { voicing = false; return; }
+      setTimeout(step, 0);
+    };
     setTimeout(step, 0);
   };
-  setTimeout(step, 0);
+  try {
+    const w = new Worker(voiceUrl(), { type: 'module' });
+    w.onmessage = (e) => { w.terminate(); made(e.data); };
+    w.onerror = () => { w.terminate(); here(); };
+  } catch { here(); }
 }
+/** the worker's script: as the page names it (the build gives it a version: scripts/build.mjs), else beside main.js */
+const voiceUrl = () => new URL(document.getElementById('voice-worker')?.getAttribute('href') ?? 'js/voiceWorker.js', document.baseURI);
 
 // --- small builders: these run only once ctx() has made the context ------------------------
 const A = () => /** @type {AudioContext} */ (ac);
 const OUT = () => /** @type {GainNode} */ (out);
+const EV = () => /** @type {GainNode} */ (evOut);
 const BUF = () => /** @type {NonNullable<typeof bufs>} */ (bufs);
 /** @param {BiquadFilterType} type @param {number} f @param {number} [q] */
 const filt = (type, f, q = 0.7) => { const x = A().createBiquadFilter(); x.type = type; x.frequency.value = f;
@@ -234,7 +213,7 @@ function envelope(at, vol, [attack, decay]) {
 /** a one-shot noise burst through a filter, with a fast attack and an exponential tail @param {Burst} b */
 function burst({ buf = BUF().white, type = 'bandpass', f = 1000, q = 0.8, at, attack = 0.003, decay = 0.08, vol = 1,
   sweep, rate = 1,
-  dest = OUT() }) {
+  dest = EV() }) {
   const s = A().createBufferSource(), fl = filt(type, f, q), g = envelope(at, Math.max(0.0002, vol), [attack, decay]);
   s.buffer = buf; s.playbackRate.value = rate;
   if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, at + decay);
@@ -245,7 +224,7 @@ function burst({ buf = BUF().white, type = 'bandpass', f = 1000, q = 0.8, at, at
 /** @typedef {{ type?: OscillatorType, f: number, at: number, attack?: number, decay?: number, vol?: number,
  *   to?: number, dest?: AudioNode }} Tone */
 /** an oscillator note, optionally gliding to `to` @param {Tone} t */
-function tone({ type = 'sine', f, at, attack = 0.002, decay = 0.2, vol = 0.3, to, dest = OUT() }) {
+function tone({ type = 'sine', f, at, attack = 0.002, decay = 0.2, vol = 0.3, to, dest = EV() }) {
   const o = A().createOscillator(), g = envelope(at, vol, [attack, decay]);
   o.type = type; o.frequency.setValueAtTime(f, at);
   if (to) o.frequency.exponentialRampToValueAtTime(to, at + decay);
@@ -273,7 +252,7 @@ function bell() {
 /** two beeps and a horn for the player, one beep for anyone else @param {boolean} big */
 function finishBeep(big) {
   const t = A().currentTime + 0.01, lp = filt('lowpass', 3200, 0.7);
-  lp.connect(OUT());
+  lp.connect(EV());
   for (let k = 0; k < (big ? 2 : 1); k++) tone({ type: 'square', f: 1046, at: t + k * 0.2, attack: 0.004, decay: 0.14,
     vol: big ? 0.16 : 0.08, dest: lp });
   if (big) tone({ type: 'sawtooth', f: 233, at: t + 0.42, attack: 0.03, decay: 0.7, vol: 0.1, dest: lp });
@@ -415,12 +394,15 @@ function packSteps(S, focus, dt, vol, dest) {
 function buildBeds() {
   const { white, brown } = BUF(), bus = gainNode(0), amb = gainNode(1), crowd = gainNode(0);
   amb.connect(OUT()); bus.connect(amb);
+  /** a group of the mixer, into the race's bus (the feet past it: the bus dips at speed) @param {Group} k */
+  const group = (k, to = bus) => { const g = gainNode(LEVELS[k]); g.connect(to); return g; };
+  const mix = { feet: group('feet', amb), breath: group('breath'), pack: group('pack'), crowd: group('crowd'), bits: group('bits'), rain: group('rain'), wind: group('wind') };
   // the crowd: people talking, and people cheering over them; each twice, left and right, from different places in it
-  const cl = filt('lowpass', 2600, 0.5); cl.connect(crowd); crowd.connect(bus);
+  const cl = filt('lowpass', 2600, 0.5); cl.connect(crowd); crowd.connect(mix.crowd);
   const murG = gainNode(0), cheerG = gainNode(0); murG.connect(cl); cheerG.connect(cl);
   /** @type {AudioBufferSourceNode[]} */
   const srcs = [];
-  const B = { bus, amb, crowd, murG, cheerG, rainG: gainNode(0), windG: gainNode(0), wl: filt('bandpass', 420, 1.6), steps: gainNode(0.8), near: gainNode(0.9), srcs, gone: false };
+  const B = { bus, amb, crowd, murG, cheerG, rainG: gainNode(0), windG: gainNode(0), wl: filt('bandpass', 420, 1.6), mix, srcs, gone: false };
   crowdVoices(A(), () => {
     if (B.gone || !voices) return;
     const V = voices;
@@ -429,17 +411,15 @@ function buildBeds() {
   });
   // the rain: drops pattering on the grass and on jackets close by (the grit's clicks, two layers at different speeds),
   // over a faint wash of the rest of it far off; a plain hiss of noise was static
-  const { rainG, windG, wl, steps, near } = B, { crackle } = BUF();
+  const { rainG, windG, wl } = B, { crackle } = BUF();
   const drops = filt('bandpass', 3200, 0.6), wash = gainNode(0.18), hp = filt('highpass', 4200, 0.5), lp = filt('lowpass', 8000, 0.5);
-  rainG.connect(bus); drops.connect(rainG); wash.connect(rainG); hp.connect(lp); lp.connect(wash);
+  rainG.connect(mix.rain); drops.connect(rainG); wash.connect(rainG); hp.connect(lp); lp.connect(wash);
   srcs.push(loop(white, hp, 0.73));
   for (const [rate, off] of [[1, 0.1], [1.37, 0.55], [0.81, 0.3]]) { const d = loop(crackle, drops, off); d.playbackRate.value = rate; srcs.push(d); }
   // the wind: a low rush that swells and falls with the gusts, a band of it moving up as they blow harder
   const wlow = filt('lowpass', 180, 0.7);
-  windG.connect(bus); wl.connect(windG); wlow.connect(windG);
+  windG.connect(mix.wind); wl.connect(windG); wlow.connect(windG);
   srcs.push(loop(brown, wl, 0.31), loop(brown, wlow, 1.27));
-  steps.connect(amb);
-  near.connect(bus); // the crowd's claps and bells, the pack's feet, breathing
   return B;
 }
 /** @param {AudioParam} param @param {number} v @param {number} [tc] */
@@ -527,19 +507,19 @@ function frame(S, focus, P, [speed, view, dt]) {
   if (step && speed < 8 && race.t > 0 && focus.v > 0.5 && now - S.lastStep > 0.07) {
     S.lastStep = now;
     footstep(surfaceAt(race, clamp(focus.s, 0, race.D)),
-      (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1), B.steps);
+      (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1), B.mix.feet);
   }
   // at race speed: breathing, the pack's feet, the crowd's claps and bells (sped up they'd be a clatter)
   const near = view === 'chase' ? 1 : 0.6, sdt = Math.min(dt * speed, 0.08);
   // a stride's half (a footfall) by their speed: about three a second, quicker as they go faster
   if (focus.v > 0.5) S.stepDt = 1 / (2.55 + 0.13 * focus.v);
   if (speed < 3 && race.t > 0) {
-    breathe(S, focus, sdt, near, B.near);
-    packSteps(S, focus, sdt, near, B.near);
+    breathe(S, focus, sdt, near, B.mix.breath);
+    packSteps(S, focus, sdt, near, B.mix.pack);
   }
   if (speed < 4) {
     const s = clamp(focus.s, 0, race.D), dens = density(race, s, race.course.theme.crowd);
-    crowdBits(S, [dens, roarOf(S, focus, P, s)], sdt, 0.8, B.near);
+    crowdBits(S, [dens, roarOf(S, focus, P, s)], sdt, 0.8, B.mix.bits);
   }
   // the beds move ten times a second
   S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
@@ -595,7 +575,7 @@ export const sound = {
       if (+r.value !== Math.round(vol * 100)) r.value = String(Math.round(vol * 100));
     }
   },
-  preview() { if (ac?.state === 'running' && sess?.beds) footstep('grass', 1, sess.beds.steps); },
+  preview() { if (ac?.state === 'running' && sess?.beds) footstep('grass', 1, sess.beds.mix.feet); },
   // the race screen's speaker button and volume row
   button() {
     const on = prefsNow().on;
@@ -644,7 +624,7 @@ export const sound = {
     sess = null;
     if (!B || !a) return;
     B.gone = true; // (the crowd's voices, if they're still being made, aren't started for it)
-    const drop = () => { try { B.amb.disconnect(); B.bus.disconnect(); B.steps.disconnect(); B.near.disconnect(); } catch { /* ignore */ } };
+    const drop = () => { try { B.amb.disconnect(); B.bus.disconnect(); for (const g of Object.values(B.mix)) g.disconnect(); } catch { /* ignore */ } };
     try {
       if (a.state === 'suspended' || now) { for (const x of B.srcs) x.stop(); drop(); return; }
       glide(B.bus.gain, 0, 0.25);
@@ -653,5 +633,5 @@ export const sound = {
     } catch { /* ignore */ }
   },
   // for checks in the browser: the context, the output node and what's playing
-  _debug() { return { ac, out, sess }; },
+  _debug() { return { ac, out, sess, ev: evOut }; },
 };

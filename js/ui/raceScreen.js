@@ -152,6 +152,7 @@ export class RaceView {
     const th = race.course.theme;
     this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a');
     this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
+    this.root.classList.remove('drawn');
     app.show('race');
     this.scene = /** @type {RaceScene} */ (new Scene($canvas('.race-cv', this.root)));
     this.scene.setRace(race);
@@ -1007,6 +1008,7 @@ export class RaceView {
     const timed = this.showFps && this.speedLog.open && this.scenes() === this.oneScene;
     if (timed) this.speedLog.timer.begin(scene);
     try { if (mp?.draw) mp.draw(state.paused ? 0 : dt); else scene.frame(state.paused ? 0 : dt); } finally { if (timed) this.speedLog.timer.end(); }
+    if (!state.drawn) { state.drawn = true; this.root.classList.add('drawn'); } // (the loading colors under it, put away)
     if (state.pendingCountdown) this.countdown();
   }
   playerDone() {
