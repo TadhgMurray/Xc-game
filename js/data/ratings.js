@@ -269,8 +269,8 @@ sunkenmeadow 5000 zpveoy 63 15 18 0 -2 33
 sunkenmeadow 6000 zpveoy 59 12 17 0 -3 33
 sunkenmeadow 8000 zpveoy 61 12 18 0 -3 34
 sunkenmeadow 10000 zpveoy 62 15 18 0 -3 33
-yankton 5000 15keil1 9 1 13 0 -10 5
-yankton 6000 15keil1 9 1 13 0 -11 5
+yankton 5000 15keil12w5o7t 1 1 13 0 -19 5
+yankton 6000 15keil165nz4i 9 1 13 0 -10 5
 yankton 10000 15keil1 10 1 13 0 -10 5
 forestakers 5000 1p1ckpi 25 3 15 0 -7 14
 forestakers 6000 1p1ckpi18pv6yg 26 3 15 0 -7 14
