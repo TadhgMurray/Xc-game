@@ -176,6 +176,8 @@ const PLACES = [
   ['Parkhurst, the campground road', 'parkhurst', [[527.3, -689.6], [531.2, -773], [533.2, -827.8]]],
   ['Cabell Midland, the tennis courts', 'cabell', [[481, -396], [525, -410.4]]],
   ['Cabell Midland, the gravel road past the barns', 'cabell', [[56.5, -448.6], [85.2, -431.1], [112.1, -426]]],
+  ['Hawaii Prep, the road in', 'hpa', [[14.2, -415.8], [6.4, -331.8], [16.6, -286.8]]],
+  ['Hawaii Prep, the parking lot by the ball field', 'hpa', [[341, -510], [341, -595]]],
   ['Spokane Valley, the path around the loop', 'spokane', [[383.2, -267.2], [279.8, -319.1], [188.1, -382.5], [79.1, -409.7], [39.2, -359.8], [30.1, -286]]],
   ['Spokane Valley, the gravel road by the railroad', 'spokane', [[-56.7, -300.9], [-52.9, -222.9], [139.2, -172.1], [391.8, -107.1]]],
   ['The Abbey, the parking lot', 'abbey', [[293, -376.3], [293, -422.9]]],
@@ -297,7 +299,7 @@ test('nothing by the course is lost to that ground: tents, buses, fans and stake
     let fans = 0, lost = 0, on = 0, stakes = 0;
     for (let s = 1; s < v.sc.track.D - 1; s += 3) for (const side of [-1, 1]) {
       const [ex, ey] = v.side(v.at(s), side * v.hw(s));
-      if (id !== 'pomona' && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
+      if (!kept.oval && ownTrack(v, ex, ey)) stakes++; // (no rope goes where the edge is on the track)
       if (!v.fanOK(s, side, 1.6)) continue;
       fans++;
       const at = fanPlace(v, s, side, 1.6);

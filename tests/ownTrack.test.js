@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 const { courseById } = await import('../js/data/courses.js');
 const { buildPlan } = await import('../js/sim/plan.js');
 const { Track } = await import('../js/sim/track.js');
+const { PAVED } = await import('../js/data/paved.js');
 const { trackAt } = await import('../js/render/xcTracks.js');
 
 for (const [id, D, last, ends] of /** @type {[string, number, number, [number, string][]][]} */ ([
@@ -34,3 +35,11 @@ for (const [id, D, last, ends] of /** @type {[string, number, number, [number, s
     for (const [a, what] of ends) assert.equal(trackAt(v, o.x + a * o.ux, o.y + a * o.uy), what, `${a} m along`);
   });
 }
+
+test('Hawaii Prep: the race cuts across the track, whose ends inside are red and whose field is grass', () => {
+  const course = /** @type {any} */ (courseById('hpa')), o = PAVED.hpa.oval, v = /** @type {any} */ ({ sc: { course, race: { plan: null } } });
+  if (!o) throw new Error('no track');
+  const at = (/** @type {number} */ a, /** @type {number} */ b) => trackAt(v, o.at[0] + a * o.u[0] - b * o.u[1], o.at[1] + a * o.u[1] + b * o.u[0]);
+  assert.equal(at(0, 0), 'turf'); assert.equal(at(-68, 0), 'track'); assert.equal(at(70, 0), 'track');
+  assert.equal(at(0, o.r + 5), 'track'); assert.equal(at(0, o.r + 13), null);
+});

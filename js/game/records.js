@@ -377,6 +377,8 @@ const REAL_ROWS = [
   ['natchitoches', 'hsG', 4828, 1072.2, "Hannah Schneider (St. Joseph's Academy)", 'Division I winning time, 2026 LHSAA state championships'],
   ['cabell', 'hsB', 5000, 939.7, 'Micah Gainer (University)', 'AAAA winning time, 2026 WVSSAC state championships'],
   ['cabell', 'hsG', 5000, 1074, 'Sadie Yates (Musselman)', 'AAAA winning time, 2026 WVSSAC state championships'],
+  ['hpa', 'hsB', 5000, 1043.1, 'Stephen Kozuma (Radford)', 'Division I winning time, 2026 HHSAA state championships'],
+  ['hpa', 'hsG', 5000, 1188.9, 'Kaitlyn Bitterman (Mililani)', 'Division I winning time, 2026 HHSAA state championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],

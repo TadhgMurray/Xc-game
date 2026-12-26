@@ -179,6 +179,7 @@ export const CLIMATE = {
   parkhurst: { rain: 0.12, snow: 0.08 },
   natchitoches: { rain: 0.19 },
   cabell: { rain: 0.21, snow: 0.02 },
+  hpa: { rain: 0.22 },
   trentham: { rain: 0.4 },
 };
 // The year at each venue: [swing, month]. A course's `temp` is its race-day temperature in `month`
@@ -337,6 +338,7 @@ export const SEASON = {
   parkhurst: [16.6, 10.8],
   natchitoches: [10, 11.5],
   cabell: [11.8, 11],
+  hpa: [1.9, 10.9],
   trentham: [-4.7, 6.7],
 };
 const WARMEST = 7.65; // late July, in months: where the year's swing peaks (north of the equator)
