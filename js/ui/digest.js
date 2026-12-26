@@ -73,13 +73,16 @@ export const fold = (key, label, body, force = false) => `<details class="fold" 
  * A panel put away behind a row with its name and a line of what's in it. It stays as you left it while you play.
  * @param {string} key @param {string} label @param {string} peek @param {string} body @param {{ force?: boolean, warn?: boolean }} [o]
  */
-export const foldRow = (key, label, peek, body, { force = false, warn = false } = {}) => `<details class="fold frow" data-fold="${key}"${force || open.get(key) ? ' open' : ''}><summary><b>${label}</b><span${warn ? ' class="warn"' : ''}>${peek}</span></summary><div class="fold-in">${body}</div></details>`;
+export const foldRow = (key, label, peek, body, { force = false, warn = false } = {}) => `<details class="fold frow" data-fold="${key}"${force || open.get(key) ? ' open' : ''}${force && !open.get(key) ? ' data-held' : ''}><summary><b>${label}</b><span${warn ? ' class="warn"' : ''}>${peek}</span></summary><div class="fold-in">${body}</div></details>`;
 /** Room for two columns, where a page keeps a few of its panels open. */
 export const wide = () => window.innerWidth > 900;
 /** After a page with folds is drawn. @param {ParentNode} root */
 export function wireFolds(root) {
   for (const d of /** @type {NodeListOf<HTMLDetailsElement>} */ (root.querySelectorAll('details[data-fold]'))) {
-    d.addEventListener('toggle', () => { open.set(d.dataset.fold ?? '', d.open); });
+    d.addEventListener('toggle', () => {
+      if (d.open && 'held' in d.dataset) return; // held open for the tour, not opened by you: closed again after it
+      open.set(d.dataset.fold ?? '', d.open);
+    });
   }
 }
 /**

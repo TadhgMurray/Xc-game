@@ -237,6 +237,8 @@ function howIn(r) {
   if (r.out) return `${ordinal(r.place)}, out at cut ${r.out.cut.k}`;
   return r.time != null ? `${ordinal(r.place)}, ${fmtTime(r.time)}` : 'Did not finish';
 }
+/** No score: too few started to be a team (individuals who got through), or too few finished. @param {Sheet} S */
+const noTeam = (S) => (S.race.runners.filter((r) => r.teamId === S.myTeam).length < S.race.scoring.scorers ? 'No full team here' : 'Incomplete team');
 /** @param {Sheet} S */
 export function hero(S) {
   const H = S.race.humans;
@@ -246,7 +248,7 @@ export function hero(S) {
   if (S.myTeam && teams.length) {
     const m = teams.find((x) => x.teamId === S.myTeam);
     const scorers = m ? m.runners.slice(0, S.race.scoring.scorers).map((/** @type {{ place: number }} */ x) => x.place).join(' ') : '';
-    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : 'Incomplete team', factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
+    return heroHtml(m ? m.place : '—', m ? sup(m.place) : '', m ? m.score + ' points' : noTeam(S), factsRow([['Team', S.race.teams[S.myTeam].name], ['Scorers', scorers]]), goHtml('res-go', S.label));
   }
   return heroHtml(1, 'st', fmtTime(S.W.time), factsRow([['Winner', fullName(S.W.ath)], ['Team', S.W.team?.name ?? '']]), goHtml('res-go', S.label));
 }

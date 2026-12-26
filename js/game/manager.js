@@ -56,7 +56,7 @@ import { shape5k } from './workouts.js';
  * @typedef {{ time: number, name: string, s: number, meet: string }} Rec
  * @typedef {{ s: number, week: number, meet: string, key: string, course: string, teamPlace: number | null, of: number,
  *   score: number | null, top: { name: string, place: number, ev?: number } | null, part?: string, track?: boolean,
- *   n?: number, prs?: number }} Result
+ *   n?: number, prs?: number, relay?: { key: string, place: number } }} Result
  * @typedef {{ w: number, l: number, last?: { s: number, meet: string, won: boolean } }} H2H
  * @typedef {{ s: number, part: Part, id: string | null, name: string, label: string, kind: string,
  *   meet?: string | null, place?: number | null, ev?: number | null, pts?: number, tier?: string }} Honor
@@ -481,7 +481,7 @@ function seasonGoal(d) {
   d.preRank = rk;
   const champ = d.tier === 'hs' ? 'State championship' : DIVISIONS[divNow(d)].champ;
   const place = rk > 0 ? GOALS.find(([lim]) => rk <= lim)?.[1] : undefined;
-  const text = place === 1 ? `Win the ${champ}.` : `Top ${place} at the ${champ}.`;
+  const text = place === 1 ? `Win the ${champ}.` : `Top ${place === 4 ? 'four' : 'ten'} at the ${champ}.`;
   d.goal = place ? { key: d.tier === 'hs' ? 'state' : 'nationals', place, text }
     : { key: 'conf', place: 3, text: 'Finish top three at the conference championship.' };
   if (d.tier === 'hs') d.goal = hsGoal(d, rk);
@@ -650,7 +650,7 @@ function shapeLine(d, before) {
   const dir = (/** @type {number} */ x) => (x === 0 ? 'no change' : `${Math.abs(x)} s ${x > 0 ? 'quicker' : 'slower'}`);
   let k = '';
   if (W !== 0) k = W > 0 ? 'good' : 'bad';
-  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average, ${W || A ? `${dir(W)} this week, ${dir(A)}` : 'no change this week or'} since the season began.`, k };
+  return { t: `The seven's 5K shape: ${fmtTime(now / n, 0)} on average${W || A ? `, ${dir(W)} this week, ${dir(A)} since the season began` : ''}.`, k };
 }
 /** An injured runner falls out of the seven automatically. @param {Dynasty} d */
 function benchInjured(d) {
@@ -936,7 +936,7 @@ export function beginOffseason(d) {
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   const joined = d.tier === 'college' ? joinCommits(d) : [];
-  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed);
+  const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed && !joined.includes(p));
   d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : makeProspects(d, rng);
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');

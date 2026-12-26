@@ -222,7 +222,7 @@ test("coach: the week report gives the seven's 5K shape, and the race keeps each
     M.nextWeek(d);
   }
   assert.ok(line, 'a shape line in season');
-  assert.match(line.t, /since the season began/);
+  assert.match(line.t, /5K shape: \d+:\d\d on average(, .* since the season began)?\.$/);
 });
 
 test('moments: "not yet" to an early kick is asked again in the last 200 m', () => {
