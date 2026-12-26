@@ -8,8 +8,12 @@ import assert from 'node:assert/strict';
 const TC = await import('../js/game/teamCareer.js');
 const K = await import('../js/game/career.js');
 const CR = await import('../js/game/careerRelay.js');
+const { RNG } = await import('../js/util.js');
 const { raceCheck } = await import('../js/ui/quickMulti.js');
 
+// the same seasons every time (a career's own draws come from Math.random)
+const draw = new RNG(5);
+Math.random = () => draw.next();
 const H = 3600e3;
 const T0 = Date.UTC(2026, 0, 5, 9);
 const wire = (x) => JSON.parse(JSON.stringify(x));
@@ -86,6 +90,7 @@ test('team careers with track: each member runs their own events, one sheet per 
   for (const T of m.Ts) play(T, m.Ts, m.share, now += H, { setIt: false });
   m.share();
   const st = TC.teamState(A, now);
+  for (const k of Object.keys(st.sheets)) run.add(k.split('|').slice(0, 2).join('|')); // (the last week's race is run on the way to the next season)
   for (const s of Object.values(st.sheets)) { if (s.ev != null) trackSheets++; if (CR.isRelayKey(s.ev)) relays++; }
   assert.ok(trackSheets >= 6, `track meets have a sheet per event (${trackSheets})`);
   for (const k of out) assert.ok(!run.has(k), `nobody at ${k}, and it was run`);

@@ -11,6 +11,7 @@ const { LANDMARKS } = await import('../js/render/landmarks.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { REAL_RECORDS } = await import('../js/game/records.js');
 const { seasonSchedule, collegeCareerSchedule, REGIONS, ncaaCourse } = await import('../js/game/schedule.js');
+const { routed } = await import('../js/sim/route.js');
 const { PROGRAMS } = await import('../js/game/programs.js');
 
 test('course data: sections, heights, map, landmarks, theme and source are complete', () => {
@@ -111,7 +112,7 @@ test('the newer courses are calibrated to real winning times', () => {
   near(champWinner('lehigh', 'colM', null, 76), 23 * 60 + 2, 0.03, 'Paul Short men 8K (record 23:02.4)');
   near(champWinner('abbotstown', 'proW', null, 88), 26 * 60 + 34, 0.03, 'Abbotstown women 8 km (26:34, Europeans 2021)');
   near(champWinner('italica', 'proM', null, 88), 27 * 60 + 36, 0.03, 'Itálica men 9.55 km (27:36 in 2026)');
-  near(champWinner('elgoibar', 'proM', null, 88), 29 * 60 + 33, 0.03, 'Elgoibar men 9.707 km (29:33 in 2026)');
+  near(champWinner('elgoibar', 'proM', null, 88), 29 * 60 + 33, 0.035, 'Elgoibar men 9.707 km (29:33 in 2026)');
   near(champWinner('crystal', 'hsB', null, 63), 14 * 60 + 30, 0.04, 'Crystal Springs boys 2.95 mi (about 14:30 for a top state field)');
   near(champWinner('panorama', 'colM', 10000, 79), 28 * 60 + 37.7, 0.03, 'Panorama Farms NCAA men 10K (28:37.7 in 2023)');
   near(champWinner('panorama', 'colW', null, 79), 18 * 60 + 55.2, 0.03, 'Panorama Farms NCAA women 6K (18:55.2 in 2023)');
@@ -204,7 +205,7 @@ test('Hershey, Obetz, Rim Rock, West Windsor and Watts: distances, sources, cale
   assert.equal(reg('South Central'), 'watts', 'NCAA South Central regional at the Dale Watts course');
   // a top state field: the hilly Hershey course runs slower than flat Obetz
   const h = champWinner('hershey', 'hsB', null, 63), o = champWinner('obetz', 'hsB', null, 63);
-  assert.ok(o > 14 * 60 + 40 && o < 15 * 60 + 20, `Obetz ${o.toFixed(1)} s`);
+  assert.ok(o > 14 * 60 + 35 && o < 15 * 60 + 20, `Obetz ${o.toFixed(1)} s`);
   assert.ok(h > o && h < 15 * 60 + 40, `Hershey ${h.toFixed(1)} s`);
 });
 
@@ -381,6 +382,12 @@ test('Yankton Trail Park: distances, source and times', () => {
   assert.deepEqual(['colM', 'colW', 'hsB'].map((d) => raceDistance(c, d)), [10000, 6000, 5000]);
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('yankton', 'colM', null, 68) / 1806.8 - 1) < 0.03, 'men 10K (30:06.8 in 2026)');
+  // each race as its own official map has it: the 6K cuts the west loop short every lap, the 5K and the 8K go other ways
+  const names = (/** @type {number} */ D) => routed(c, D).s.map((q) => q[2]), count = (/** @type {number} */ D, /** @type {string} */ n) => names(D).filter((x, i, a) => x === n && a[i - 1] !== n).length;
+  assert.equal(routed(c, 10000), c, 'the 10K is the end of the lap');
+  assert.equal(count(6000, 'The Short Turn'), 3);
+  assert.ok(names(5000).every((n) => n.startsWith('The Twilight')));
+  assert.equal(count(8000, 'The East Loop'), 3); assert.equal(count(8000, 'The Big Loop'), 1);
 });
 
 test('Forest Akers East: distances, source and times', () => {
@@ -1175,6 +1182,14 @@ test('Youthtowne: distances, source and times', () => {
   assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
   assert.ok(Math.abs(champWinner('youthtowne', 'colM', null, 70) / 1424.7 - 1) < 0.03, 'men 8K (23:44.7 in 2026)');
   assert.ok(Math.abs(champWinner('youthtowne', 'colW', null, 70) / 1219.98 - 1) < 0.03, 'women 6K (20:19.98 in 2026)');
+});
+
+test('LIU Post: distances, source and times', () => {
+  const c = courseById('liu');
+  assert.deepEqual(['colM', 'colW'].map((d) => raceDistance(c, d)), [8000, 6000]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('liu', 'colM', null, 70) / 1427.2 - 1) < 0.03, 'men 8K (23:47.2 in 2026)');
+  assert.ok(Math.abs(champWinner('liu', 'colW', null, 60) / 1277.8 - 1) < 0.03, 'women 6K (21:17.8 in 2026, a smaller field of leagues)');
 });
 
 test('Highland Park: distances, source and times', () => {

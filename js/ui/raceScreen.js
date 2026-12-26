@@ -9,11 +9,12 @@ import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
-import { viewHand } from './viewHand.js';
+import { noteBar, takeView, dropView, dropRested, restView } from './aheadView.js';
+import { dropAhead, FarView, viewHand } from './viewHand.js';
 import { waitedSince } from '../render/buildPool.js';
 import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
-import { shortName } from '../sim/athlete.js';
+import { shortName, wholeReserve } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
 import { rehearseResults, showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
@@ -90,7 +91,21 @@ export function runRace(app, opts) {
   dropLast();
   leaveMeet();
   const v = new RaceView(app, opts);
+  dropView(); // (one made for another race)
   return { scene: v.scene, cleanup: v.cleanup };
+}
+
+/** How tall the bar below the picture will be in a race you run: laid out once, unseen (aheadView.js). @param {Race} race */
+export function barHeight(race) {
+  const root = $('#scr-race');
+  if (root.classList.contains('on')) return 0;
+  root.dataset.assist = store.get('harrier.assist') ?? 'full';
+  root.style.visibility = 'hidden';
+  root.innerHTML = raceHtml(race, race.course.country === 'USA' ? 'mi' : 'km', MODE_CTRLS.player(/** @type {any} */ ({ race })));
+  root.classList.add('on');
+  const h = $('#console', root).offsetHeight;
+  root.classList.remove('on'); root.innerHTML = ''; root.style.visibility = '';
+  return h;
 }
 
 /** @type {Partial<Record<string, (v: RaceView, down: boolean) => boolean | void>>} */
@@ -163,8 +178,13 @@ export class RaceView {
     this.root.style.setProperty('--load-grass', th?.grass ?? '#3b5330');
     this.root.classList.remove('drawn');
     app.show('race');
-    this.scene = /** @type {RaceScene} */ (new Scene($canvas('.race-cv', this.root)));
-    this.scene.setRace(race);
+    // (the view made while the page before was up, if it is this race's: aheadView.js)
+    if (this.mp) dropRested();
+    const alone = mode === 'player' && !this.mp, made = this.mp ? null : takeView(race, alone), cv = $canvas('.race-cv', this.root);
+    const far = made instanceof FarView ? made : null, ahead = made instanceof FarView ? null : made; // (on the worker that draws it, or here)
+    if (ahead) cv.replaceWith(ahead.cv);
+    this.scene = /** @type {RaceScene} */ (ahead ?? new Scene(cv));
+    if (ahead) ahead.resize(); else this.scene.setRace(race);
     sound.begin(race);
     this.setView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase');
     this.coachR = this.followMine();
@@ -184,7 +204,8 @@ export class RaceView {
     this.applyFps();
     this.warmRace = raceWarmer(this.race); this.speedLog = new SpeedLog(); this.pacer = new Pacer(); this.speedLog.listen(); // (the speed report's frames)
     this.oneScene = [this.scene];
-    /** the behind view drawn on a worker */ this.hand = viewHand(this.scene, mode === 'player' && !this.mp);
+    /** the behind view drawn on a worker */ this.hand = ahead ? null : viewHand(this.scene, alone, far);
+    if (ahead) dropAhead();
     if (this.hand) this.hand.late = () => { this.catchUp(); };
     this.setupGhost();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
@@ -723,11 +744,14 @@ export class RaceView {
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
     this.release(); this.mp?.cleanup?.();
-    this.hand?.dispose();
+    const far = this.hand?.leave() ?? null, view = far ?? this.scene;
     // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
     for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
     dropLast(); // (one before it, if it is still to go)
-    going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
+    // (kept for the next race over that land, if there is one: aheadView.js)
+    const rests = !this.mp && restView(view);
+    if (!rests) far?.dispose();
+    if (far || !rests) going = this.scene; // (its WebGL contexts let go of a moment on, and before another race is made: a browser allows only so many)
     setTimeout(dropLast, 80);
     // the pause sheet's handler held this view, and through it the scene, in the hidden page until the next race
     for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;
@@ -833,6 +857,7 @@ export class RaceView {
     const { el, state, scene } = this, ch = el.console.offsetHeight;
     if (ch !== state.ch) { state.ch = ch; document.documentElement.style.setProperty('--console-h', ch + 'px'); }
     scene.insetBottom = ch;
+    if (!this.mp) noteBar(this.mode, ch);
     scene.hideBottom = el.console.offsetWidth >= this.root.clientWidth - 1 ? ch : 0;
   }
   /** what lies over the picture, for the name tags to keep clear of (scene.js clearOf) */
@@ -914,15 +939,15 @@ export class RaceView {
     const o = this.orderOf(r);
     row.classList.toggle('on', this.scene.follow === r);
     $('.p', row).textContent = String(r.done ? r.place : this.race.order.indexOf(r) + 1);
-    $('.tk i', row).style.width = `${(r.w / r.ph.dprime) * 100}%`;
+    $('.tk i', row).style.width = `${(r.w / wholeReserve(r)) * 100}%`;
     for (const bt of /** @type {HTMLButtonElement[]} */ ($$('[data-order]', row))) { bt.classList.toggle('on', o === bt.dataset.order); bt.disabled = !left; }
   }
   /** @param {Runner} r @param {number} left */
   teamRow(r, left) {
     const i = this.race.order.indexOf(r), o = this.orderOf(r), dis = left ? '' : ' disabled';
     const go = this.goNow(r), push = go ? ['go', 'Go'] : ['push', 'Push'];
-    if (this.race.onCourse) return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span><span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : ''}</span></div>`;
-    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
+    if (this.race.onCourse) return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / wholeReserve(r)) * 100}%"></i></span><span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : ''}</span></div>`;
+    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / wholeReserve(r)) * 100}%"></i></span>
         <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="${push[0]}" data-rid="${r.ath.id}" class="${o === push[0] ? 'on' : ''}${go ? ' go' : ''}"${dis} title="${go ? 'Kick for the line from here' : 'Push for 75 s'}">${push[1]}</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
   }
 

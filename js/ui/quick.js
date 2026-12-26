@@ -7,8 +7,9 @@ import { Race } from '../sim/race.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
-import { courseRating, courseRatingSteps, courseParts, secText, REF5K } from '../sim/rating.js';
-import { routed, realRace } from '../sim/route.js';
+import { courseParts, secText, REF5K } from '../sim/rating.js';
+import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
+import { routed, routedSteps, isRouted, realRace } from '../sim/route.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
 import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -55,21 +56,21 @@ const fieldOf = /** @type {(rng: RNG, o: FieldOpts) => { entrants: { ath: NewAth
 const relayRace = /** @type {(o: { course: Course, divKey: DivKey, relay: string, field: FieldKey, me: NewAthlete | null, team: Team, leg: number, goalBy: Level, meetName: string }) => ReturnType<typeof quickRelay>} */ (/** @type {unknown} */ (quickRelay));
 const teamCount = /** @type {(k: string, field: FieldKey, c: Course) => number} */ (/** @type {unknown} */ (relayTeamCount));
 
-/** each course's rating at a distance, worked out once a session @type {Map<string, ReturnType<typeof courseRating> | null>} */
+/** each course's rating at a distance, worked out once a session @type {Map<string, ReturnType<typeof ratingShown> | null>} */
 const rated = new Map();
 /** @param {Course} c @param {DivKey} divKey */
 const cardRating = (c, divKey) => {
   const D = raceDistance(c, divKey), k = `${c.id}|${D}`;
-  if (!rated.has(k)) { try { rated.set(k, courseRating(c, D)); } catch (e) { console.warn('course rating', e); rated.set(k, null); } }
+  if (!rated.has(k)) { try { rated.set(k, ratingShown(c, D)); } catch (e) { console.warn('course rating', e); rated.set(k, null); } }
   return rated.get(k) ?? null;
 };
 /** the same, a piece at a time @param {Course} c @param {DivKey} divKey */
 function* cardRatingSteps(c, divKey) {
   const D = raceDistance(c, divKey);
-  if (!rated.has(`${c.id}|${D}`)) { try { yield* courseRatingSteps(c, D); } catch { /* cardRating says */ } }
+  if (!rated.has(`${c.id}|${D}`)) { try { yield* ratingShownSteps(c, D); } catch { /* cardRating says */ } }
   return cardRating(c, divKey);
 }
-/** @param {ReturnType<typeof courseRating> | null} cr */
+/** @param {ReturnType<typeof ratingShown> | null} cr */
 const crateHtml = (cr) => (cr ? `<span class="crate" title="Slower than a track, for a 15:00 5K runner"><b>${secText(cr.sec5k)}</b> per 5K</span>` : '');
 /** a course's map and figures @param {Course} c @param {DivKey} divKey */
 const courseInside = (c, divKey) => {
@@ -79,8 +80,6 @@ const courseInside = (c, divKey) => {
 };
 /** @param {Course} c @param {string} sel @param {DivKey} divKey */
 const courseCard = (c, sel, divKey) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-course="${c.id}">${courseInside(c, divKey)}</div></button>`;
-/** @param {string} sel @param {DivKey} [divKey] */
-const courseCards = (sel, divKey = 'hsB') => `<div class="courses">${COURSES.map((c) => courseCard(c, sel, divKey)).join('')}</div>`;
 /** the search over the cards @param {string} find what's typed */
 const finder = (find) => `<div class="cfind">${findBox('c-find', esc(find))}<span class="muted" id="c-found" role="status"></span></div>`;
 /** only the cards that fit what's typed @param {string} find */
@@ -146,19 +145,26 @@ const paintCourseThumbs = () => {
     if (cv.dataset.painted) return true;
     if (!cv.isConnected || !cv.clientWidth || !cv.offsetParent) return false;
     cv.dataset.painted = '1';
-    const base = courseOf(String(cv.dataset.map)), course = base && cv.dataset.d ? routed(base, Number(cv.dataset.d)) : base, opts = { casing: 'rgba(255,255,255,0.55)' };
-    let begun = false;
-    const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
-    const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
-    // (painted before: at once, so a page made again is never seen without them. A photograph on the way is given a moment:
-    // the map drawn in its place was thrown away as it came, and nine of them held the page up over half a second)
-    if (near === 2) draw(); else if (near) mapLater(draw); else setTimeout(() => { if (!begun) mapLater(draw); }, 250);
+    const base = courseOf(String(cv.dataset.map)), D = Number(cv.dataset.d || 0);
+    // (a course's own route is a moment's work the first time: each in its turn, as a row of cards at once held up the scrolling)
+    /** @type {Generator<void, Course> | undefined} */ let way;
+    if (base && D && !isRouted(base, D)) mapLater(function piece() { const r = (way ??= routedSteps(base, D)).next(); if (!r.done) { mapQueue.unshift(piece); return; } const c = r.value; if (cv.offsetParent) paintMap(cv, c); else if (cv.isConnected) { delete cv.dataset.painted; thumbObs?.observe(cv); } else delete cv.dataset.painted; }); // (put away meanwhile: when it's next in sight)
+    else paintMap(cv, base && D ? routed(base, D) : base);
     const card = cv.closest('.ccard'), el = card?.querySelector('[data-crate]');
     if (el instanceof HTMLElement && !el.innerHTML) {
       rateQueue.push(el);
       if (!rateTimer) rateTimer = window.setTimeout(pumpRates, 0);
     }
     return true;
+  };
+  const paintMap = (/** @type {HTMLCanvasElement} */ cv, /** @type {Course | undefined} */ course) => {
+    const opts = { casing: 'rgba(255,255,255,0.55)' };
+    let begun = false;
+    const draw = () => { if (!begun && cv.isConnected) { begun = true; drawMap(cv, course, opts); } };
+    const near = mapNear(cv, course, opts, () => { if (!begun) mapLater(draw); });
+    // (painted before: at once, so a page made again is never seen without them. A photograph on the way is given a moment:
+    // the map drawn in its place was thrown away as it came, and nine of them held the page up over half a second)
+    if (near === 2) draw(); else if (near) mapLater(draw); else setTimeout(() => { if (!begun) mapLater(draw); }, 250);
   };
   if (typeof IntersectionObserver === 'function') {
     thumbObs = new IntersectionObserver((entries, obs) => {
@@ -404,7 +410,34 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
-  withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players < 2 && !cutsOn(st) }));
+  clearTimeout(soon);
+  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
+  // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
+  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  soon = setTimeout(() => {
+    if (!onSetup() || st.course !== id) return;
+    withCode((m) => {
+      const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
+      if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
+      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+    });
+  }, 250 * 2 ** Math.min(3, flicked));
+  flicked = id === last ? flicked : flicked + 1; last = id;
+  clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
+}
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let soon;
+/** courses picked one after another (none for 4 s: begun again): each waits twice as long before anything is made for it, as the last was made for nothing */
+let flicked = 0, last = '';
+/** @type {ReturnType<typeof setTimeout> | undefined} */ let calm;
+const onSetup = () => !!$opt('#q-go')?.offsetParent;
+/** the race to come, made while it is set up: for which settings, and from which seed
+ * @type {{ key: string, seed: number, race: ReturnType<typeof soloRace> } | null} */
+let coming = null;
+/** it; made again from the same seed where the settings are others (the same teams, where they can be) @param {QuickState} st */
+function soloSoon(st) {
+  const key = JSON.stringify(st);
+  if (coming?.key !== key) { const seed = coming?.seed ?? (Math.random() * 1e9) | 0; coming = { key, seed, race: soloRace(new RNG(seed), st) }; }
+  return coming.race;
 }
 
 /**
@@ -421,6 +454,7 @@ let going = false;
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {
+  clearTimeout(soon);
   const rng = new RNG(), div = DIVS[st.div], tier = div.tier, trk = st.kind === 'track', ev = st.ev[tier];
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
@@ -433,7 +467,9 @@ function start(app, st) {
     run(app, st, race, { same: () => localRace(st, seed).race, hooks: (r) => /** @type {RaceCode} */ (code).localHooks(r, humans, { split: splitOn(st) }) });
     return;
   }
-  run(app, st, soloRace(rng, st), { same: sameRace });
+  const race = trk || st.role !== 'race' ? soloRace(rng, st) : soloSoon(st);
+  coming = null;
+  run(app, st, race, { same: sameRace });
 }
 /**
  * The race on, and from its results the same one again (made by `same`: the same runners, weather and luck), a new field, or the setup page.
@@ -515,7 +551,9 @@ export function atlas(app, sel = 'vcp') {
   const render = () => {
     const lap = courseOf(sel);
     if (!lap) return;
-    const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...courseRating(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
+    // (another course picked: the same cards, their maps drawn already)
+    const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all .ccard');
+    const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
     const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
@@ -527,7 +565,7 @@ export function atlas(app, sel = 'vcp') {
     const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.` : '';
     const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
     bandPage(app, {
-      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas',
+      crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas', keep: same ? '.a-all' : '',
       style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),
       body: `<div class="grid2" style="align-items:start">
         <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
@@ -541,7 +579,7 @@ export function atlas(app, sel = 'vcp') {
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
         <div><span class="label">Elevation, ${race ? `the ${esc(xcDist(cr.D))}` : 'one lap'}</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
-        <div><span class="label">All courses</span>${finder(find)}${courseCards(sel)}</div>`,
+        <div class="a-all">${same ? '' : `<span class="label">All courses</span>${finder(find)}<div class="courses"></div>`}</div>`,
     });
     requestAnimationFrame(() => {
       const map = /** @type {HTMLCanvasElement | null} */ ($opt('#a-map'));
@@ -549,8 +587,16 @@ export function atlas(app, sel = 'vcp') {
       if (map) drawMap(map, c, { thick: true, labels: true, casing: 'rgba(255,255,255,0.6)', labelHalo: 'rgba(255,255,255,0.9)' });
       if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
-    paintCourseThumbs();
-    sift(find);
+    if (same) { for (const b of $$('.a-all .ccard')) b.classList.toggle('on', b.dataset.course === sel); return; }
+    const el = $('.a-all .courses');
+    const cards = (/** @type {number} */ n) => {
+      if (!el.isConnected) return;
+      const at = el.childElementCount;
+      el.insertAdjacentHTML('beforeend', COURSES.slice(at, at + n).map((c) => courseCard(c, sel, 'hsB')).join(''));
+      if (at + n < COURSES.length) setTimeout(cards, 0, n); else { paintCourseThumbs(); sift(find); }
+    };
+    // (178 cards, further down than the page shows: once its first picture is up, a few rows at a time, as they were a third of the wait for it)
+    if ($('.a-all').getBoundingClientRect().top < window.innerHeight) cards(COURSES.length); else requestAnimationFrame(() => { setTimeout(cards, 0, 30); });
   };
   render();
   onPage({ click: (b) => {

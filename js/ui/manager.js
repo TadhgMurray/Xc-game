@@ -131,14 +131,14 @@ function offerCard(d, o, i) {
 function jobs(app, d, grads) {
   const J = d.jobs;
   if (!J) return recruiting(app, d, grads);
-  const last = d.hist?.at(-1), sign = J.delta > 0 ? '+' : '';
+  const last = d.hist?.at(-1), by = d.rep - J.was, moved = by ? ` (${by > 0 ? '+' : '−'}${Math.abs(by)})` : '';
   const verdict = J.fired ? `<p class="lead"><b>${esc(d.team.name)} let you go.</b> Pick your next job.</p>`
     : '';
   const season = last ? `Season ${last.s}: ${ranked(last)}, goal ${last.met ? 'met' : 'missed'}. ` : '';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: J.fired ? 'Let go' : 'Job offers', head: verdict, style: 'display:grid;gap:18px', screen: 'mgr-jobs',
-    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation ${d.rep} (${sign}${d.rep - J.was}).</p>
+    body: `${MT.schoolPanel(d, true)}<p style="margin:0">${esc(season)}Your reputation ${d.rep}${moved}.</p>
       <div class="plan-grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${J.offers.map((o, i) => offerCard(d, o, i)).join('')}</div>
       <div class="btn-row">${J.fired ? '' : `<button class="btn go" data-stay="1" ${BIG}>Stay at ${esc(d.team.name)}</button>`}</div>`,
   });
@@ -274,7 +274,7 @@ function hub(app, d, flash) {
   });
   wireFolds(document);
   if (flash) q('#flash')?.scrollIntoView({ block: 'nearest' });
-  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet));
+  if (raceWeek && !track) aheadMeet(d, (k) => D.meetSetup(k, /** @type {any} */ (D.current(k)).meet), 'manager');
   const save = () => D.saveDynasty(d), ctx = mgCtx(d, UI.grp), again = () => hub(app, d);
   onPage({
     sel: 'button, [data-ath]',
@@ -521,7 +521,7 @@ function weekHead(d, e, raceWeek, skipped) {
   if (D.inSummer(d)) return `<h3>Summer training</h3><p class="muted" style="margin:4px 0 0">${plural(-e.week, 'week')} until the season. ${d.tier === 'hs' ? 'The bought-in and gritty ones run most of what you give them, the others less.' : 'Past their peak mileage, add about 5% a week. Big jumps get runners hurt.'}</p>`;
   if (raceWeek && meet) {
     const c = courseFor(meet.course), fc = D.meetForecastFor(d, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, top ${meet.qualify.teams} teams advance` : ''}</p>${fcMore(fc, c)}`;
+    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(c.name)}, ${esc(c.place)}, ${meet.nTeams} teams, ${fcText(fc, c)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${meet.qualify ? `, ${meet.qualify.teams === 1 ? 'the winning team advances' : `top ${meet.qualify.teams} teams advance`}` : ''}</p>${fcMore(fc, c)}`;
   }
   if (skipped && meet) return `<h3>${esc(meet.name)}</h3><p class="muted" style="margin:4px 0 0">The team didn't qualify. A training week.</p>`;
   const nx = d.sched.slice(d.wi + 1).flatMap((x) => (x.type === 'meet' ? [x] : [])).find((x) => !x.meet.track && !D.meetSkipped(d, x));
@@ -610,10 +610,16 @@ function guessSummers(d) {
   const el = /** @type {HTMLElement | undefined} */ ([...document.querySelectorAll('[data-guess]')].find((x) => !x.textContent));
   if (!el) return;
   const k = /** @type {import('../game/coaching.js').SummerKey} */ (el.dataset.guess), key = guessKey(d, k);
-  let sum = 0, i = 0;
+  let sum = 0, i = 0, /** @type {ReturnType<typeof CO.summerSteps> | null} */ once = null;
   const step = () => {
     if (!el.isConnected || guessKey(d, k) !== key) return;
-    sum += CO.summerOnce(d, k, i++);
+    // (a week of it at a time: a whole summer held the page up)
+    once ??= CO.summerSteps(d, k, i);
+    for (const t0 = performance.now(); ;) {
+      const r = once.next();
+      if (r.done) { sum += r.value; i++; once = null; break; }
+      if (performance.now() - t0 > 4) { setTimeout(step, 0); return; }
+    }
     if (i < CO.GUESSES) { setTimeout(step, 20); return; }
     const n = Math.round(sum / CO.GUESSES);
     GUESS.set(key, n); el.textContent = guessText(d, n);

@@ -254,7 +254,7 @@ function riskLevel(r) {
 export function riskLine(wr) {
   if (!wr) return 'Injured.';
   const up = wr.up && wr.up.to >= 1.5 ? ` ${cap(wr.up.name)} goes to ${niggleLevel(wr.up.to)} of 5.` : '';
-  if (wr.p > 0) return `Injury risk this week: ${riskLevel(wr.p)} (${(wr.p * 100).toFixed(1)}%).${up}`;
+  if (wr.p > 0) return `Injury risk this week: ${riskLevel(wr.p)} (${wr.p > 0.99 ? 'over 99' : (wr.p * 100).toFixed(1)}%).${up}`;
   // nothing can give way this week: an injury always comes after a niggle flares (3 of 5)
   const ahead = wr.ahead ?? 0;
   const next = ahead >= 0.9 ? ' Keep this plan and an injury is likely within four weeks.'
@@ -291,7 +291,7 @@ export function gainLines(rep) {
 /** @param {Career} c */
 export function healthMeter(c) {
   const a = c.ath;
-  if (a.injury > 0) return { v: 0.12, warn: true, txt: `Out, ${a.injury} wk` };
+  if (a.injury > 0) return { v: 0.12, warn: true, txt: `Out, ${weeksOut(a)} wk` };
   /** @type {{ level: number, load: number } | null} */
   const w = worstNiggle(a);
   if (w && w.level >= 2) return { v: clamp(1 - w.load / 6, 0.15, 1), warn: w.level >= 3, txt: `Sore, ${w.level}/5` };
@@ -408,7 +408,7 @@ function injuryLi(h, career) {
   return `<li><span class="wk">${career ? `S${h.s}` : `W${h.w}`}</span><span class="t"><b>${esc(INJ[h.type]?.label ?? 'Injury')}</b>${h.site ? ` (${esc(where(h))})` : ''}${h.re ? ', again' : ''}<small>${cause}${out}${ctx}</small></span><span class="rs"><span class="tag red">${h.out ?? h.weeks} wk</span></span></li>`;
 }
 /** @param {BodyEvent} h */
-const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
+const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'You changed nothing.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
 /** @param {Career} c @param {BodyEvent[]} list @param {string} title @param {{ career?: boolean }} [o] */
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
   if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">No injuries, and nothing worse than a sore spot.</p>');

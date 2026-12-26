@@ -60,6 +60,8 @@ export function signPct(f) {
   if (Math.abs(f) < 0.0005) s = '±';
   return `${s}${Math.abs(f * 100).toFixed(1)}%`;
 }
+/** a number with a real minus: −2 @param {number} n */
+export const minus = (n) => String(n).replace('-', '−');
 /** A name that ends a sentence: "Washington U." brings its own period. @param {string} name */
 export const stop = (name) => (name.endsWith('.') ? name : `${name}.`);
 /** Names in a sentence: "A", "A and B", "A, B and C". @param {string[]} l */
@@ -90,6 +92,9 @@ export const $$ = (sel, root = document) => /** @type {HTMLElement[]} */ ([...ro
 const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** @param {unknown} s */
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ENT[c]);
+
+/** work that can be done a step at a time, all in one go @template T @param {Generator<unknown, T>} it @returns {T} */
+export function allAtOnce(it) { let r = it.next(); while (!r.done) r = it.next(); return r.value; }
 
 // --- storage (may be unavailable inside sandboxed frames) ------------------
 export const store = {

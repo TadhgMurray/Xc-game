@@ -5,7 +5,7 @@
 // out once or twice. They have minds of their own: trust in you, how well they stick to a
 // plan, how easily they get hurt, how ambitious they are.
 
-import { RNG, clamp, store, ordinal, fmtTime, stop } from '../util.js';
+import { RNG, clamp, store, ordinal, fmtTime, stop, allAtOnce } from '../util.js';
 import { ovr, fullName, shortName } from '../sim/athlete.js';
 import { HS_TEAMS } from '../data/names.js';
 import { hsRegion } from './regions.js';
@@ -316,15 +316,24 @@ export function raceRep(c, meet, place, of, exp) {
  * and the race jobs, which the UI watches or simulates one by one (finishJob), then endWeek.
  * @param {Coach} g
  */
-export function startWeek(g) {
+export const startWeek = (g) => allAtOnce(startWeekSteps(g));
+/** The same a step at a time (a team racing without its athlete is run here: ui/runOut.js), telling whose of the n
+ * it is at and the race. @param {Coach} g @returns {Generator<{ i: number, n: number, race: import('./f2types.js').Race }, NonNullable<Coach['pending']>>} */
+export function* startWeekSteps(g) {
   if (g.pending) return g.pending;
   /** @type {Record<string, Report>} */
   const reports = {};
   /** @type {Job[]} */
   const jobs = [];
-  for (const e of active(g)) {
+  const all = active(g);
+  for (const e of all) {
     const c = e.c, ev = K.weekNow(c), r = (reports[e.id] = trainWeek(e));
-    if (ev.type === 'meet' && !K.meetSkipped(c, ev)) meetWeek(e, ev.meet, r.lines, jobs);
+    if (ev.type === 'meet' && !K.meetSkipped(c, ev)) {
+      const race = meetWeek(e, ev.meet, r.lines, jobs);
+      if (!race) continue;
+      for (const s = race.endSteps(0.6), at = { i: all.indexOf(e), n: all.length, race }; !s.next().done;) yield at;
+      r.lines.push(...K.recordMeet(c, race, ev.meet).lines.map((t) => ({ t: themify(c, t) })));
+    }
   }
   g.pending = { reports, jobs };
   return g.pending;
@@ -347,7 +356,7 @@ function trainWeek(e) {
     workouts: wo.map((w) => ({ day: w.day, line: W.workoutLine(w), feel: w.feel, tone: w.tone })) };
 }
 /** Line up the races at this week's meet. @param {Member} e @param {Meet} meet @param {Line[]} lines
- * @param {Job[]} jobs */
+ * @param {Job[]} jobs the race to be run for them here, if there is one */
 function meetWeek(e, meet, lines, jobs) {
   const c = e.c;
   /** @param {{ lines: string[] }} out */
@@ -358,10 +367,9 @@ function meetWeek(e, meet, lines, jobs) {
     if (!evs.length) tell(T.finishTrackMeet(c, meet));
   } else if (K.squadFor(c, meet).runs) jobs.push({ id: e.id, key: meet.key, wi: c.wi, ev: null, done: false });
   else { // not racing: the team races without them
-    const race = K.buildMeet(c, meet);
-    race.simulateToEnd(0.6);
-    tell(K.recordMeet(c, race, meet));
+    return K.buildMeet(c, meet);
   }
+  return null;
 }
 /** @type {[RegExp, string][]} */
 const THEM = [[/\bYou(?:'re| are)\b/g, '$N is'], [/\byou(?:'re| are)\b/g, 'they are'], [/\bYou were\b/g, '$N was'],

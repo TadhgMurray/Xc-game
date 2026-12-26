@@ -17,8 +17,8 @@ import * as K from './career.js';
 export const SAFE = 5, PLACES = 2;
 /** how many race for them, and what it takes out of the legs of everyone who does */
 const FIELD = 9, TIRED = 0.15;
-/** how close to the last place you must be on paper, either way (the depth chart goes by the overall rating, which can leave a
- * runner 8th who'd be 2nd home: that's no race) */
+/** how close to the last place you must be on paper, either way (half of the depth chart is the last few races, so a runner
+ * 8th on it may be one who'd be 2nd home: that's no race) */
 const CLOSE = 0.0175;
 /** what a runner is good for today, over a flat 5K @param {Athlete} a */
 const paper = (a) => K.flat5k(a) * (1 - freshness(a));
