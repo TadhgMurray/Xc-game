@@ -40,6 +40,9 @@ test('at 35 it is the last season whether you say so or not; before you are a pr
 test('who comes to watch is who the save knows, and nobody is made up', () => {
   const c = pro(); c.from = { name: 'North Ridge', short: 'NR', mate: { first: 'Kay', last: 'Lund' } };
   assert.equal(P.whoCame(c), 'Kay Lund from North Ridge, and Ana Cruz and Bea Holt from Alaska Anchorage came to watch.');
+  P.sayLast(c); assert.match(P.pastOf(c).came, /came to watch/);
+  c.history.push(/** @type {any} */ ({ s: c.season, tier: 'pro', meet: 'Weltklasse Zürich', track: true, place: null, why: 'injured' }));
+  assert.equal(P.pastOf(c).came, '', 'you missed the last race hurt, so nobody watched it'); c.history.pop();
   delete c.from; delete c.byes; assert.equal(P.whoCame(c), '');
 });
 

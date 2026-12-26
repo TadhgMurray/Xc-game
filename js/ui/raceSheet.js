@@ -6,6 +6,7 @@ import { speedPicker } from './speedReport.js';
 import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
+import { raceDiv } from '../data/courses.js';
 import { distLabel } from './results.js';
 import { factsRow } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
@@ -29,7 +30,7 @@ export function raceHtml(race, unit, ctrls) {
     <div class="hud">
       <div class="hud-top">
         <div class="hud-where">
-          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(race.div.short)} ${distLabel(race)}</div>
+          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(raceDiv(race.div))} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
           ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}
@@ -145,11 +146,12 @@ export function padHelp({ jumps = false, rolls = false } = {}, team = false, ask
     ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Back', 'Camera'], ['Start', asks ? 'Pause' : 'Leave the race']];
   return `<div class="keys p">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
 }
-/** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) */
-export function keysHelp({ jumps = false, rolls = false } = {}, team = false) {
-  let touch = false; try { touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { /* no window */ }
-  const pad = padHelp({ jumps, rolls }, team);
-  if (touch) return `${pad}<div class="keys k">
+/** a phone or tablet: buttons on the screen, no keys */
+export const onTouch = () => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } };
+/** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) @param {boolean} [asks] the race has questions, and can be paused */
+export function keysHelp({ jumps = false, rolls = false } = {}, team = false, asks = true) {
+  const pad = padHelp({ jumps, rolls }, team, asks);
+  if (onTouch()) return `${pad}<div class="keys k">
     <kbd>+ Push / − Ease</kbd><span>Run harder or easier</span>
     <kbd>Surge</kbd><span>A short burst</span>
     <kbd>Follow</kbd><span>Tuck in behind</span>

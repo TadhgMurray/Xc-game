@@ -1,0 +1,6 @@
+{"id":"bluesky","lap":8353,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Home Along the Woods":{"terrain":"grass","width":7,"from":4570,"to":6864,"length":411,"map":[[64.43,79.38],[64.8,79.19],[65.9,78.43],[67.02,77.69],[67.58,77.06],[68.19,75.87],[68.43,74.63],[68.15,73.45],[67.43,72.33],[66.49,71.39],[65.45,70.55],[64.4,69.72],[63.37,68.87],[62.33,68.03],[61.28,67.2],[60.3,66.3],[59.34,65.37],[58.48,64.35],[57.89,63.16],[57.59,62.24],[57.12,61.46],[56.81,60.93]],"elev":[[0,112.0],[20,112.1],[40,112.2],[60,112.1],[80,112.0],[100,111.9],[120,111.9],[140,111.9],[160,111.9],[180,112.0],[200,112.1],[220,112.1],[240,112.2],[260,112.3],[280,112.4],[300,112.3],[320,112.3],[340,112.2],[360,111.9],[380,111.5],[400,111.5],[411,111.6]]}},
+"races":{
+"8000":{"who":"men","official":8000.0,"run":[["lap",353,8353]],"length":8000,"source":"2026 Metro Conference Championships course maps","note":"the hidden field, the west field, then the far field and home"},
+"6000":{"who":"women","official":6000.0,"run":[["lap",353,4570],["Home Along the Woods"],["lap",6864,8353]],"length":6117,"source":"2026 Metro Conference Championships course maps","note":"the same race without the far field"}}}

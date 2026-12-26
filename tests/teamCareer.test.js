@@ -129,6 +129,18 @@ test('team careers: a meet run on one device is recorded the same by every membe
   assert.equal(a.w + b.w, 1, 'one of them finished ahead of the other');
 });
 
+test('team careers: a championship nobody got through to is known as soon as the round before is run', () => {
+  const { Ts, share } = makeTeam(); set(Ts[0], T0 + H); share();
+  const st = TC.teamState(Ts[0], T0 + 2 * H), rows = TC.seasonResults(st.def, {}, 1), need = rows.filter((x) => x.needs);
+  assert.ok(need.length >= 2 && rows.every((x) => !x.out.length), 'not known before');
+  const wk = (key) => rows.find((x) => TC.meetAt(st.def, x.g, 'F')?.key === key).g, first = wk(need[0].needs);
+  const with_ = (q) => ({ [TC.sheetKey(first, 'hsG')]: { m: {}, q } });
+  assert.ok(need.every((x) => TC.nobodyIn(st.def, with_({}), x.g, 'hsG')), 'nor the one after it');
+  assert.ok(need.every((x) => !TC.nobodyIn(st.def, with_({}), x.g, 'hsB')), "the boys' isn't run yet");
+  assert.ok(need.every((x) => !TC.nobodyIn(st.def, with_({ ua: 'team' }), x.g, 'hsG')));
+  assert.equal(TC.nobodyIn(st.def, with_({}), first, 'hsG'), false);
+});
+
 test('team careers: data from other members is cleaned, and a result that does not fit is run again here', () => {
   assert.equal(TC.cleanRow(null, 'ABC234'), null);
   assert.equal(TC.cleanRow('x', 'ABC234'), null);
