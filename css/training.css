@@ -52,7 +52,8 @@ button.wd:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
 .tog small { font-weight: 400; font-size: 13px; flex-basis: 100%; padding-left: 26px; margin-top: -2px; }
 .swap-list { display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
 .swap-list .plan { min-height: 0; }
-.sw-meta { font-size: 13px !important; color: var(--good) !important; }
+.swap-list .sw-meta { font-size: 13px; color: var(--good); }
+.swap-list .plan.on .sw-meta { color: #fff; }
 
 /* ---------- decisions ---------- */
 .decide { border: 0; border-top: 3px solid var(--ink); padding: 10px 12px; margin: 0 0 14px; background: var(--hi2); }

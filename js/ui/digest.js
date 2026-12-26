@@ -24,7 +24,7 @@ const ABOUT = [
   [/\d(st|nd|rd|th) of \d+ (in|with|teams)|^Team: |placed \d/, 2.6],
   [/ on the team, (up|down|about)|after that Sunday run/, 2.4],
   [RIVAL, 2.5],
-  [/\bPR\b|record|season best|\btitle\b|champion|led the team|^You peaked right|^That wasn't your peak|^You w(ere|eren't) (ready|at your sharpest) for/i, 2],
+  [/\bPR\b|record|season best|\btitle\b|champion|led the team|^You peaked right|^Your best race of the season|^That wasn't your peak|^You w(ere|eren't) (ready|at your sharpest) for/i, 2],
 ];
 /** @param {Line} l */
 export function weight(l) {

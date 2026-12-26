@@ -1,5 +1,5 @@
 // The ground at a venue past its course (js/data/paved.js): a running track is there all the way around, and a road, a path
-// or a lot the course runs along or over goes on to where it really goes. Fifteen places, each held to it. And nothing by
+// or a lot the course runs along or over goes on to where it really goes. Every place of it, each held to it. And nothing by
 // the course is lost to it: as many tents, buses, cars, fans and stakes as without it. Imported by sim.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,6 +32,23 @@ const PLACES = [
   ['Houghton, the gravel path', 'houghton', [[272, -678], [340, -715], [400, -741], [446, -756.4]]],
   ['Hart Ranch, the campground', 'hartranch', [[620.5, -355], [638, -302.6], [685, -331], [707, -365]]],
   ['Hart Ranch, the finish', 'hartranch', [[203, -267.4], [170, -274]]],
+  ['Itálica, the avenue', 'italica', [[681.7, -218.9], [680.4, -136.3], [681.2, -64], [682.4, 16.1]], [true, true]],
+  ['Fredonia, Ring Road at the start', 'fredonia', [[14.3, -157.4], [66.6, -132], [86.8, -122.1]], [true, true]],
+  ['Fredonia, Ring Road by the woods', 'fredonia', [[308, -122.1], [346.6, -141.3], [389.6, -162.8]], [true, true]],
+  ['Ivey Redmon, Beeson Road', 'iveyredmon', [[714.4, -290.1], [708.1, -372.3], [701.6, -523.8]], [true, true]],
+  ['Lehigh, Goodman Drive', 'lehigh', [[275.7, -647.1], [221.5, -653], [171.7, -662]], [true, true]],
+  ['Lehigh, the road the course crosses', 'lehigh', [[1083.2, -581.9], [1093.3, -582.6]], [true, true]],
+  ['Agri Park, along the trees', 'agripark', [[340.5, -1220.2], [480, -1220], [663, -1219.4]], [true, true]],
+  ['Agri Park, by the pond', 'agripark', [[618.3, -828.9], [613.9, -793.5]], [true, true]],
+  ['Franklin Park, Sigourney Street', 'franklin', [[374.2, -470.8], [400.6, -455.9]], [true, true]],
+  ['Franklin Park, Walnut Avenue', 'franklin', [[447.2, -374.2], [450.1, -335.7], [622.5, -40]], [false, true]],
+  ['Bathurst, The Chase', 'bathurst', [[1522, -950.5], [1545, -902.2]], [true, true]],
+  ['Hershey, Hockersville Road', 'hershey', [[580.4, -304.2], [566.2, -276]], [true, true]],
+  ['Sanders Ferry, where the course turns', 'sandersferry', [[90.5, -334.4], [124.1, -325.4]], [true, true]],
+  ['Sanders Ferry, near the start', 'sandersferry', [[399, -63.7], [401.3, -98.5]], [true, true]],
+  ['Fort Vancouver, the park road', 'fortvan', [[118, -514], [140.8, -442.7], [192.6, -355.6], [354.1, -385]]],
+  ['Harkness, the drive', 'harkness', [[148.3, 291.8], [336.8, -186.4]]],
+  ['Harkness, the farm track', 'harkness', [[588.1, -133.9], [471.6, -170.9]]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them
  * @type {{ id: string, v: Promise<any> } | null} */ let last = null;

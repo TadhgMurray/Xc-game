@@ -6,6 +6,7 @@ import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
+import { SIDE } from './sceneryShared.js';
 import { VIEW } from './viewOpts.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -27,17 +28,21 @@ export const GHOST_A = 0.6;
 
 /** where the runner being drawn is: written over for each, never kept @type {any} */
 const SPOT = { a: null, z: 0, s: 0 };
+/** and on the screen: their feet, and the ground under them @type {Proj} */
+const FOOT = { x: 0.5, y: 0.5, d: 0.5, k: 0.5 }, /** @type {Proj} */ BASE = { x: 0.5, y: 0.5, d: 0.5, k: 0.5 };
+/** figure()'s and shadow()'s, the same @type {any} */
+const FIG = { s: 0.5, q: SPOT, off: 0.5, hop: 0.5, p: null, fade: 0.5, hurdle: 0.5 }, SHADOW = { x: 0.5, y: 0.5, k: 0.5, fade: 0.5, sun: 0.5 };
 /** the plain shadow's shade, made again only when the sun's share of it changes */
 const OVAL = { sun: -1, col: '' };
 /**
- * A runner from behind at s.
- * @param {View} v @param {Frame} F @param {Runner} r @param {number} s
+ * A runner from behind, at s.
+ * @param {View} v @param {Frame} F @param {Runner} r @param {{ s: number }} at
  */
-export function drawRunner(v, F, r, s) {
+export function drawRunner(v, F, r, { s }) {
   const sc = v.sc, q = SPOT, off = v.laneOf(r);
   q.a = v.at(s); q.z = v.zOn(s); q.s = s;
   const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
-  const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.pt(q, off, hop);
+  const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.ptTo(q, off, hop, FOOT);
   // a barrier, or the water jump
   if (!p) return;
   // (put down where the one followed lands on a whole art pixel: steadyPeople.js)
@@ -56,17 +61,22 @@ export function drawRunner(v, F, r, s) {
   if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
-    const base = onHay || hop !== 0 ? v.pt(q, off, onHay ? 0.5 : 0) : p;
+    const base = onHay || hop !== 0 ? v.ptTo(q, off, onHay ? 0.5 : 0, BASE) : p;
     if (base && base !== p) { base.x -= hx; base.y -= hy; }
     if (base) {
       const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall ? 0 : sunShadow(v, F, r, q, base);
       // (the plain one, as nearly all are, straight into the 3D picture's list)
       if (m && !m[1] && !m[2] && !r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) {
         if (sun < 1) g.g.oval(m, base.x, base.y, 0.32 * p.k, 0.07 * p.k, ovalCol(sun), fade, g.d);
-      } else shadow(sc, F.ctx, r, { x: base.x, y: base.y, k: p.k, fade, sun });
+      } else {
+        const o = SHADOW;
+        o.sun = sun; o.x = base.x; o.y = base.y; o.k = p.k; o.fade = fade;
+        shadow(sc, F.ctx, r, o);
+      }
     }
   }
-  figure(v, F.ctx, r, { s, q, off, hop, p, fade, hurdle: hurdleAmount(jp) });
+  FIG.s = s; FIG.off = off; FIG.hop = hop; FIG.p = p; FIG.fade = fade; FIG.hurdle = hurdleAmount(jp);
+  figure(v, F.ctx, r, FIG);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
 }
 /** a runner's box, corner to corner, for unseen */ const BOX = [0, 0, 0, 0, 0, 0];
@@ -165,6 +175,12 @@ function sunShadow(v, F, r, q, foot) {
     /** @type {any} */ (ctx).fillTris(ST, n);
     return k;
   }
+  sunCanvas(ctx, foot, { ax, ay, bx, by, g, sw });
+  return k;
+}
+/** sunShadow's shape on the canvas itself @param {Ctx} ctx @param {Proj} foot
+ * @param {{ ax: number, ay: number, bx: number, by: number, g: number, sw: number }} o its head's end and a meter to the side of the feet, how it narrows, the stride */
+function sunCanvas(ctx, foot, { ax, ay, bx, by, g, sw }) {
   /** @param {number} t @param {number} w @param {boolean} [first] */
   const to = (t, w, first) => {
     const u = w * (1 + g * t), x = foot.x + ax * t + bx * u, y = foot.y + ay * t + by * u;
@@ -175,7 +191,6 @@ function sunShadow(v, F, r, q, foot) {
     ctx.beginPath(); to(0.02, f - 0.06, true); to(0.5, w0); to(0.5, w0 + 0.14); to(0.02, f + 0.06); ctx.closePath(); ctx.fill();
   }
   ctx.beginPath(); TRUNK.forEach(([t, w], i) => to(t, w, !i)); ctx.closePath(); ctx.fill();
-  return k;
 }
 /** @type {WeakMap<Runner, { s: number, to: number, dz: number }>} */
 const SLOPES = new WeakMap();
@@ -223,8 +238,8 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
     if (a0 !== 1) ctx.globalAlpha = 1;
     if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else if (VIEW.see && covers) ctx.globalAlpha = fade; // (asked for: the race's settings)
-    const [wx, wy] = v.side(q.a, off);
-    const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(wy - v.cam.y, wx - v.cam.x));
+    v.sideTo(q.a, off);
+    const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(SIDE[1] - v.cam.y, SIDE[0] - v.cam.x));
     opts.turn = turnOf(ang, p.k);
     if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
         kitFor(r.team), { ...opts, turn: 0 }); // (this one never was turned)
