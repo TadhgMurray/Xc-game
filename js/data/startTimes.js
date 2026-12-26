@@ -18,6 +18,11 @@ export const START_TIMES = [
     { dist: 0, sex: '', date: '2025-09-20', t: '20:00', sun: -15 },
   ], from: 'https://cityofirvine.gov/node/9596',
     note: 'Friday 17:00 to 23:00 and Saturday 15:00 to 23:00, the fast races late; 20:00 is chosen from within that' },
+  { name: 'Cool Breeze Invitational', course: 'brookside', races: [
+    { dist: 0, sex: 'W', date: '2018-09-07', t: '21:14', sun: -25 },
+    { dist: 0, sex: 'M', date: '2018-09-07', t: '21:34', sun: -29 },
+  ], from: 'https://ca.milesplit.com/articles/246921/national-power-claremont-tops-field-opening-at-cool-breeze',
+    note: 'the seeded races, under portable floodlights; the first varsity races are earlier, about 20:34' },
   { name: 'Augustana Twilight', course: 'yankton', races: [
     { dist: 0, sex: 'M', date: '2026-09-04', t: '21:15', sun: -14 },
     { dist: 0, sex: 'W', date: '2026-09-04', t: '21:45', sun: -19 },

@@ -13,7 +13,7 @@ export const HOURS = { morning: 'Early morning', day: 'Day', evening: 'Evening',
 export const cleanHour = (h) => (typeof h === 'string' && Object.hasOwn(HOURS, h) ? /** @type {Hour} */ (h) : null);
 
 /** courses lit all along the way for their own meets */
-const LIT = new Set(['toka', 'wood', 'yankton']);
+const LIT = new Set(['toka', 'wood', 'yankton', 'brookside']);
 /** the lights of a course out of town: is it run at night there @param {{ id?: string }} c */
 export const litCourse = (c) => LIT.has(c.id ?? '');
 
@@ -38,7 +38,7 @@ function real(name, D, sex) {
   return { t: r.t, hour: lightOfSun(r.sun, mins(r.t)) };
 }
 /** what a meet at a course or a track goes by @type {Record<string, string>} */
-const AT = { toka: 'Desert Twilight', wood: 'Woodbridge Cross Country Classic', yankton: 'Augustana Twilight', stanford: 'Payton Jordan Invitational',
+const AT = { toka: 'Desert Twilight', wood: 'Woodbridge Cross Country Classic', yankton: 'Augustana Twilight', brookside: 'Cool Breeze Invitational', stanford: 'Payton Jordan Invitational',
   arcadia: 'Arcadia Invitational', franklinfield: 'Penn Relays', myers: 'Texas Relays', hilmer: 'Mt. SAC Relays', bislett: 'Bislett Games', louis2: 'Herculis' };
 
 /** @param {string} name @param {boolean} own a meet with the place's own name @param {any} course @param {number} D @param {string} sex @returns {Start} */
