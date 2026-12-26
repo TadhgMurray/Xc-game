@@ -107,13 +107,9 @@ function sky(sc, ctx) {
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
-  // the far country rises a little on high ground: eased over seconds and kept small, so it never
-  // slides up and down behind a pack running over rolling ground
-  const liftT = clamp((sc.camElev - sc.track.minE) * sc.ppm * sc.ex * 0.025, 0, Hv * 0.02);
-  const lift = Math.round((sc.liftE = (sc.liftE ?? liftT) + (liftT - (sc.liftE ?? liftT)) * Math.min(1,
-      (sc.dtLast || 0.016) * 0.35)));
-  const back = sc.backTile, foot = sc.horizonY + Hv * 0.06 + lift * 1.3;
-  tiles(sc, ctx, back, sc.camS * sc.ppm * 0.05, [sc.horizonY - back.height / sc.dpr + Hv * 0.06 + lift]);
+  // (the far country stands still: it rose a little on high ground, and it was seen to go up and down)
+  const back = sc.backTile, foot = sc.horizonY + Hv * 0.06;
+  tiles(sc, ctx, back, sc.camS * sc.ppm * 0.05, [sc.horizonY - back.height / sc.dpr + Hv * 0.06]);
   landmarks(sc, ctx, foot - (sc.farTreeTile.height / sc.dpr) * 0.45, false);
   sc.farTreeBase = foot;
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
@@ -329,7 +325,7 @@ function backObjects(sc, ctx, s0, s1) {
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
-    ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.1, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
+    ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.02, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
     ctx.fill();
     if (sc.pixel) sc.drawPxTree(ctx, spr, x, y, hpx);
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);

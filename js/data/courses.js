@@ -62,6 +62,8 @@ export function xcDist(D) {
 }
 /** @param {number|string} d */
 export const eventName = (d) => EVENTS[+d]?.name ?? RELAY_NAMES[d]?.[0] ?? `${d} m`;
+/** The same inside a sentence: the mile, the distance medley relay. @param {number|string} d */
+export const eventIn = (d) => eventName(d).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase());
 
 // The stadiums. stands: [p0, p1, depth, height, kind] in lap meters (0 is the finish, at the
 // end of the home straight, 315.6–400; turn one 0–115.6, back straight 115.6–200, turn two
@@ -261,6 +263,9 @@ export function courseStats(course) {
 // typical race-day wind at each venue, m/s
 /** @type {Record<string, number>} */
 export const VENUE_WIND = {
+  hyeres: 3.5,
+  pontet: 4,
+  galmier: 3,
   vittel: 3,
   montauban: 3.5,
   lemans: 3.5,
@@ -270,7 +275,7 @@ export const VENUE_WIND = {
   ganscreek: 4,
   abbotstown: 5, italica: 2, elgoibar: 1.5, panorama: 3, tomsawyer: 3.5, woodward: 1.5, detweiller: 4.5, kololo: 2.5,
   fukuoka: 4, belmont: 3, mcalpine: 2, dannehl: 4.5,
-  gardner: 3.5, goddard: 3, masterson: 3.5, polegreen: 3.5, toka: 2.5, ashton: 4.5, reno: 4, oaklawn: 3, killens: 3.5, ponaganset: 3, oakville: 3, queensbury: 3, stanfordgc: 2.5, eagle: 3, mciver: 2.5, pocatello: 4.5, cedarville: 4, calvin: 3, thetford: 2, pennstate: 3.5, casper: 5, lisbon: 3.5, wood: 2, toro: 2.5, hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, pomona: 1.5, wartburg: 4.5, lubbock: 6, houghton: 3, slcrac: 3.5, rutledge: 4.5, dreampark: 4, kearney: 5, hartranch: 4.5, ohiontr: 3.2, colfax: 2.8, salem: 2.2, lockhaven: 2.4, fortdodge: 5, wingate: 2.5, bostick: 2.5, hereford: 3, walkingstick: 4, shelby: 3.5, ashcreek: 3.5, arcade: 3, milliken: 3, nrc: 4.5, cave: 2.5, albufeira: 3.5, bartlett: 2.5, lane: 3, sunwillows: 3.5, oldsettlers: 3.5, penrose: 4, oahu: 4, carleton: 4, stolaf: 4, saukie: 3.5, bigspring: 3, ames: 5, unm: 4, genesee: 3.5, fredonia: 4, fortvan: 3, harkness: 5.5, sandersferry: 3, ridges: 3.5, hardwick: 5.5, falkirk: 5, stromlo: 3.5, principia: 4, devens: 3, stjames: 4, bethpage: 3, trentham: 4,
+  ascot: 4, agrodome: 3, saxton: 3, halswell: 3.5, ungxc: 2.5, deerfield: 2.5, rvxc: 3, silvercreek: 3.5, massey: 4.5, spa: 2.5, hagley: 3.5, barge: 3, highland: 3.5, gcsu: 2.5, bourbon: 3.5, belfast: 3.5, harlow: 3.5, ggp: 4, monu: 3.5, pierce: 2.5, gardner: 3.5, goddard: 3, masterson: 3.5, polegreen: 3.5, toka: 2.5, ashton: 4.5, reno: 4, oaklawn: 3, killens: 3.5, ponaganset: 3, oakville: 3, queensbury: 3, stanfordgc: 2.5, eagle: 3, mciver: 2.5, pocatello: 4.5, cedarville: 4, calvin: 3, thetford: 2, pennstate: 3.5, casper: 5, lisbon: 3.5, wood: 2, toro: 2.5, hershey: 3, obetz: 4.5, rimrock: 5, westwindsor: 4, watts: 4.5, agripark: 3.5, mis: 4.5, griak: 3.5, bowdoin: 3, atapuerca: 4.5, wakemed: 2.5, wickham: 3, sunkenmeadow: 3.5, chamberscreek: 4, johnhunt: 3, angelmounds: 3.5, oatlands: 3, iveyredmon: 3, capdecouverte: 3.5, plouay: 4, laeken: 4, wollaton: 4, yankton: 5, forestakers: 3.5, hopkinton: 3, stlawrence: 3.5, whitetail: 3.5, riverside: 3, pomona: 1.5, wartburg: 4.5, lubbock: 6, houghton: 3, slcrac: 3.5, rutledge: 4.5, dreampark: 4, kearney: 5, hartranch: 4.5, ohiontr: 3.2, colfax: 2.8, salem: 2.2, lockhaven: 2.4, fortdodge: 5, wingate: 2.5, bostick: 2.5, hereford: 3, walkingstick: 4, shelby: 3.5, ashcreek: 3.5, arcade: 3, milliken: 3, nrc: 4.5, cave: 2.5, albufeira: 3.5, bartlett: 2.5, lane: 3, sunwillows: 3.5, oldsettlers: 3.5, penrose: 4, oahu: 4, carleton: 4, stolaf: 4, saukie: 3.5, bigspring: 3, ames: 5, unm: 4, genesee: 3.5, fredonia: 4, fortvan: 3, harkness: 5.5, sandersferry: 3, ridges: 3.5, hardwick: 5.5, falkirk: 5, stromlo: 3.5, principia: 4, devens: 3, stjames: 4, bethpage: 3, trentham: 4,
   bydgoszcz: 4, mandria: 1.5, hayward: 2, drake: 5, hilmer: 2, franklinfield: 3, myers: 3.5, stanford: 2, arcadia: 1.5,
   icahn: 4,
   bislett: 2, louis2: 1.5, letzigrund: 1.5,

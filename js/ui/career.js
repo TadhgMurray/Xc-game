@@ -6,9 +6,10 @@ import { once } from './settle.js';
 import { factsRow } from './facts.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
-import { eventName, xcDist } from '../data/courses.js';
+import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
 import * as K from '../game/career.js';
+import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
 import { conferenceOf, PHILOSOPHY, scholLabel, coachOf } from '../game/programs.js';
@@ -29,6 +30,8 @@ import * as PR from '../game/pastRunners.js';
 import { endPanels, lastPanel, wirePast } from './pastRunners.js';
 import { todoPage, todoPanel } from './stillToDo.js';
 import { askNow } from '../game/stillToDo.js';
+import { workPage } from './yearWork.js';
+import { askWork } from '../game/yearWork.js';
 import { digestHtml, fold, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
 import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
@@ -124,9 +127,9 @@ export function careerScreen(app, c) {
   if (PL.pending(c)) { winter(app, c, () => hub(app, c)); return; }
   (c.wi >= c.sched.length ? seasonEnd : hub)(app, c);
 }
-/** A pro's winter begins: what's still to do, when it's time to ask, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
+/** A pro's winter begins: what's still to do, when it's time to ask, what to work on from 26, then the races and the money. @param {App} app @param {Career} c @param {() => void} done */
 function winter(app, c, done) {
-  const pages = () => winterPages(app, c, done);
+  const races = () => winterPages(app, c, done), pages = () => { if (askWork(c)) workPage(app, c, races); else races(); };
   if (askNow(c)) todoPage(app, c, pages); else pages();
 }
 /** @param {App} app @param {Career} c */
@@ -184,6 +187,8 @@ function bandHtml(c, W) {
     </div></div></div>`;
 }
 
+/** Where a course is, without the town said twice (Elgoibar is in Elgoibar). @param {{ name: string, place?: string }} x */
+const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place.slice(name.length + 2) : place);
 /** @param {Career} c @param {Week} W */
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
@@ -192,7 +197,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(course.place)}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}` + said;
+    return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? `, <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}</p>${course ? fcMore(fc, course) : ''}` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -214,7 +219,7 @@ function weekButtons(c, W, mp) {
     if (W.going && !W.tRuns) return `<button class="btn go" data-act="t-sim" ${BIG}>Finish the meet</button>`;
     if (!W.tRuns) return `<button class="btn dark" data-act="t-rest">${outLabel(a, W.outWhy, ['Rest up (injured)', `Rest up (resting your ${esc(siteName(a, a.body.modeSite))})`, 'Train through the meet'])}</button>`;
     const many = (W.going ? 1 : W.ten?.events.length ?? 0) > 1;
-    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventName(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
+    return `<button class="btn go" data-act="t-race" ${BIG}>${W.going && W.meet ? `Race the ${esc(eventIn(String(T.nextEvent(c, W.meet))))}` : 'Race it'}</button><button class="btn" data-act="t-sim">${many ? 'Simulate both races' : 'Simulate the race'}</button>`;
   }
   if (W.raceWeek && W.sq?.runs) return `<button class="btn go" data-act="race" ${BIG}>Race it</button><button class="btn" data-act="sim">Simulate the race</button>`;
   if (W.raceWeek) return `<button class="btn dark" data-act="sim">${outLabel(a, W.outWhy, ['Watch from the side (injured)', 'Watch from the side (resting)', 'Watch the team race'])}</button>`;
@@ -548,10 +553,10 @@ function seasonEnd(app, c, flash) {
   const rows = [.../** @type {HistoryEntry[]} */ (K.seasonSummary(c)), ...missed.filter((m) => !c.history.some((h) => h.s === c.season && h.meet === m.meet))]
     .sort((x, y) => x.week - y.week);
   const toTrack = !!T.canStartTrack(c), toIndoor = !!T.canStartIndoor(c), indoor = !!T.isIndoorSeason(c);
-  const line = seasonLine(c);
   /** @type {'xc' | 'indoor' | 'outdoor'} */
   let part = trk ? 'outdoor' : 'xc';
   if (trk && indoor) part = 'indoor';
+  const line = seasonLine(c, part);
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
@@ -573,17 +578,18 @@ function nextSeason(app, c) {
   const before = roundA(c.ath), st = K.endSeason(c); K.saveCareer(c);
   if (PHASE_SCREEN[st]) { PHASE_SCREEN[st](app, c); return; }
   const after = roundA(c.ath), ch = ATTRS.map((x) => /** @type {[string, number]} */ ([x.label, after[x.k] - before[x.k]])).filter(([, d]) => d !== 0);
-  const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : ''}${d}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
+  const flash = { title: 'Off-season', lines: [{ t: ch.length ? `Over the winter: ${ch.map(([l, d]) => `${l} ${d > 0 ? '+' : '−'}${Math.abs(d)}`).join(', ')}.` : 'No change over the winter.', k: 'good' }, ...newsLines(c.news.filter((t) => !/^\d+ teammates? graduated/.test(t)))] }; // (they get their goodbye on the next page)
   // (a pro's winter has two pages of its own; the goal is a button on the hub)
   if (PL.newWinter(c)) { K.saveCareer(c); winter(app, c, () => hub(app, c, flash)); return; }
   goalPage(app, c, () => hub(app, c, flash));
 }
-/** @param {Career} c */
-function seasonLine(c) {
-  const t = c.trophies.filter((x) => x.s === c.season);
+/** What this part of the season won (the track pages had cross country's titles over again). @param {Career} c @param {'xc' | 'indoor' | 'outdoor'} part */
+function seasonLine(c, part) {
+  const meets = new Set(c.history.filter((h) => h.s === c.season && partOf(h) === part).map((h) => h.meet));
+  const t = c.trophies.filter((x) => x.s === c.season && meets.has(x.title));
   if (t.length) return `${t.map((x) => x.label).join('; ')}.`;
   const best = bestResult(K.seasonSummary(c));
-  return best ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventName(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
+  return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
 }
 
 /** @param {App} app @param {Career} c */

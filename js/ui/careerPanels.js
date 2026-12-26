@@ -3,7 +3,7 @@
 
 import { esc, clamp, ordinal } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
-import { meetDistance, eventName, xcDist, courseFor } from '../data/courses.js';
+import { meetDistance, eventIn, xcDist, courseFor } from '../data/courses.js';
 import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, worstNiggle, injuryFor, injuryName, injuryChances } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
@@ -99,7 +99,7 @@ export function formGuide(c, e, raceWeek) {
   const sec = raceWeek ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
   let over = xcDist(meters);
   if (isRelayKey(d)) over = pick ? esc(relayLine(pick)) : `your leg of the ${esc(relayShort(d))}`;
-  else if (meet?.track) over = `the ${esc(eventName(d))}`;
+  else if (meet?.track) over = `the ${esc(eventIn(d))}`;
   const raceBit = raceWeek ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}. ` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>

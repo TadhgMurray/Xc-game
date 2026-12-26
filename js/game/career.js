@@ -23,6 +23,7 @@ import * as T from './track.js';
 import { rateHistory } from './bests.js';
 import * as RV from './rivals.js';
 import { goodbyes } from './goal.js';
+import { workEnd } from './yearWork.js';
 import { settle } from './proLife.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
@@ -119,6 +120,7 @@ export * from './careerMeet.js';
  * @property {Partial<Record<string, number>>} [dists] how far, by sex, where it isn't the course's own race
  * @property {boolean} [clubs]
  * @property {'europe' | 'england'} [from] whose teams race it, when it's one place's (fields.js)
+ * @property {number} [wide] how much further apart its runners are than usual (fields.js)
  * @property {boolean} [guest] a race you run as a guest, on no team
  * @property {boolean} [track]
  * @property {boolean} [indoor]
@@ -235,6 +237,7 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {{ s: number, k: import('./yearWork.js').Work }} [work] what a pro works on this year (yearWork.js)
  * @property {import('./stillToDo.js').Chase} [chase] what a pro is chasing (stillToDo.js)
  * @property {{t:string, s:number}[]} [chased] what they chased and did
  * @property {number} [last] the season you've said is your last (pastRunners.js)
@@ -751,7 +754,9 @@ export function endSeason(c) {
   if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.year >= 4)) return c.phase;
   c.phase = null;
   const rng = new RNG(c.seed + c.season * 7919);
+  const end = c.ath.a.end;
   offseasonGrowth(c.ath, rng, true); // (a lifetime ceiling, reached by age)
+  workEnd(c, end);
   c.ath.injury = 0; // the summer heals (nearly) everything
   ensureBody(c.ath);
   endInjury(c, { quiet: true });
