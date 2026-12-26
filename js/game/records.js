@@ -269,6 +269,8 @@ const REAL_ROWS = [
   ['reno', 'hsG', 5000, 1074, 'Gioia Coudriet (Galena)', '5A winning time, 2025 state championships'],
   ['ashton', 'colM', 8000, 1415, 'Malachy Schrobilgen (Wisconsin)', 'Winning time, 2014 Big Ten championships'],
   ['ashton', 'colW', 6000, 1166.3, "Leah O'Connor (Michigan State)", 'Winning time, 2014 Big Ten championships'],
+  ['toka', 'hsB', 5000, 864.4, 'Kaden Evans (American Fork)', 'Winning time, 2024 Nike Cross Regionals Southwest'],
+  ['toka', 'hsG', 5000, 950, 'Jane Hedengren (Timpview)', 'Winning time, 2024 Nike Cross Regionals Southwest'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
