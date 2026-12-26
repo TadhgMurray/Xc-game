@@ -315,22 +315,25 @@ function nextMeets(sched) {
   const li = (sched.match(/<li class="[^"]*">.*?<\/li>/gs) ?? []).filter((x) => !x.startsWith('<li class="done"')).slice(0, 3);
   return li.length ? panel('Next meets', `<ul class="sched">${li.join('')}</ul>`) : '';
 }
-/** @param {Career} c @param {Week} W */
+/** What follows the week: a column of its own on a phone; on a computer some of its rows go under the week, so neither column hangs. @param {Career} c @param {Week} W @returns {{ under: string, side: string }} */
 function sideHtml(c, { prog, trk, e }) {
   const open = wide(), sched = trk ? trackSchedPanel(c, e) : xcSchedPanel(c, e), sore = bodyPeek(c), ratings = ratingsPanel(c.ath);
   const book = `${bestsPanel(c)}${recordsLate(c) ? '<div id="trk-late"></div>' : trackRecordsPanel(c)}${coursePrsPanel(c)}${c.trophies.length ? panel('Trophy case', `<div class="chips">${trophyChips(c)}</div>`) : ''}${honorsPanel(c)}`;
   const last = c.sched[c.sched.length - 1].week;
-  return `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
-    ${foldRow('body', 'Body', sore.peek, bodyPanel(c), { warn: sore.warn })}
-    ${foldRow('training', 'Training', 'Workouts and what they did', `${TR.workoutPanel(c)}${formChart(c)}${TR.progressPanel(c)}`)}
+  const body = foldRow('body', 'Body', sore.peek, bodyPanel(c), { warn: sore.warn }), diary = diaryRow(c);
+  const training = foldRow('training', 'Training', 'Workouts and what they did', `${TR.workoutPanel(c)}${formChart(c)}${TR.progressPanel(c)}`);
+  const schedule = foldRow('sched', 'Schedule', trk ? `Your events, all ${last} weeks` : `All ${last} weeks`, `${trk ? eventsPanel(c) : ''}${sched}`);
+  const under = open ? `<div class="frows">${training}${schedule}${diary}</div>` : '';
+  return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
+    ${body}${open ? '' : training}
     ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
     ${prog ? foldRow('program', 'Program', `${ordinal(K.pollRank(c))} nationally`, `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
     ${open ? '' : foldRow('ratings', 'Ratings', 'Speed, hills, kick', ratings)}
     ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
-    ${foldRow('sched', 'Schedule', trk ? `Your events, all ${last} weeks` : `All ${last} weeks`, `${trk ? eventsPanel(c) : ''}${sched}`)}
+    ${open ? '' : schedule}
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
-    ${diaryRow(c)}</div>
-  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}`;
+    ${open ? '' : diary}</div>
+  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}` };
 }
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
@@ -342,8 +345,8 @@ export function hub(app, c, flash, mp = null) {
   if (c.mp && !mp && route) { route(app, c, flash); return; }
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) ?? null;
   setCareerOwner(c.profile); setBookCareer(c); K.autoPlan(c);
-  const W = weekOf(c);
-  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${sideHtml(c, W)}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
+  const W = weekOf(c), { under, side } = sideHtml(c, W);
+  app.page(`${bandHtml(c, W)}<div class="page"><div class="page-in hub"><div style="display:grid;gap:22px;align-content:start">${weekCard(c, W, flash, mp)}${under}</div><div class="${offSight()}" style="display:grid;gap:22px;align-content:start">${side}</div></div></div>${weekBar(W.raceWeek && W.meet ? W.meet.name : 'Training week', weekNote(c, W), W.raceWeek ? '' : nextMeetLine(c), weekButtons(c, W, mp))}`, 'career-hub');
   if (flash) $opt('#flash')?.scrollIntoView({ block: 'nearest' });
   if (W.pending) $$('.foot-b button[data-act]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; b.title = 'Decide about the injury or niggle first'; });
   wireHub(app, c, W, mp); wireFolds($('#scr-page'));
