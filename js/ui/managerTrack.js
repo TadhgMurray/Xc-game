@@ -34,7 +34,6 @@ const { ovr, fullName, shortName } = D;
 const EV = /** @type {Record<string, { short: string } | undefined>} */ (EVENTS);
 const WHY = /** @type {Record<string, string | undefined>} */ (TM.WHY);
 const PART_NAME = /** @type {Record<string, string | undefined>} */ (TM.PART_NAME);
-const RIVAL_KIND = /** @type {Record<string, string | undefined>} */ (TM.RIVAL_KIND);
 const evShort = (/** @type {number | string | undefined} */ ev) => EV[String(ev)]?.short ?? eventName(String(ev));
 const raceLabel = (/** @type {Race} */ r) => (r.relay !== undefined ? CR.relayName(r.relay) : eventName(r.ev));
 const who = (/** @type {Dynasty} */ d, /** @type {string} */ id) => D.byId(d, id) ?? { first: '?', last: '' };
@@ -187,13 +186,18 @@ const honorsHtml = (hon) => (hon.length ? panel('Honors', `<ul class="mt-hon">${
 /** @typedef {ReturnType<typeof TM.recordList>[number]} Rec */
 /** @param {Rec[]} recs */
 const recsHtml = (recs) => (recs.length ? `<ul class="mt-hon">${recs.map((r) => `<li>${esc(r.label)}: <b class="num">${fmtTime(r.time, 2)}</b>, ${esc(r.name)}</li>`).join('')}</ul>` : '<p class="muted">None broken.</p>');
+/** A track meet's best result: the best placed runner, or a relay that placed higher. @param {Hist} h */
+export function bestResult({ top, relay }) {
+  if (relay && (!top || relay.place < top.place)) return `${esc(CR.relayShort(relay.key))} (${ordinal(relay.place)})`;
+  return top ? `${esc(top.name)}, ${esc(evShort(top.ev))} (${ordinal(top.place)})` : '—';
+}
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function partEnd(app, d, flash, { offseason, start }) {
   const part = TM.partOf(d); TM.closePart(d); D.saveDynasty(d);
   const rows = d.history.filter((h) => h.s === d.season && h.track && h.part === part);
   const hon = TM.honorsFor(d, d.season, part), recs = TM.recordList(d).filter((r) => r.s === d.season && r.part === part);
   const prs = rows.reduce((s, h) => s + (h.prs ?? 0), 0), canOut = part === 'indoor';
-  const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${h.top ? `${esc(h.top.name)}, ${esc(evShort(h.top.ev))} (${ordinal(h.top.place)})` : '—'}</td></tr>`).join(''), 'res');
+  const tbl = tableHtml(['Wk', 'Meet', ['Points', 'class="r"'], 'Best result'], rows.map((h) => `<tr><td>${h.week}</td><td>${esc(h.meet)}</td><td class="r">${h.teamPlace ? `${ordinal(h.teamPlace)} / ${h.of}` : '—'}</td><td>${bestResult(h)}</td></tr>`).join(''), 'res');
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season}</span>`,
     title: canOut ? 'Indoor season over' : 'Track season over',
@@ -209,6 +213,16 @@ export function xcEndButtons(d) {
   const ind = TM.canStart(d, 'indoor');
   return `${ind ? `<button class="btn go" data-x="indoor" ${BIG}>Indoor season</button>` : ''}<button class="btn ${ind ? '' : 'go'}" data-x="outdoor" ${ind ? '' : BIG}>${ind ? 'Skip indoors' : 'Outdoor track season'}</button><button class="btn ghost" id="m-off">Skip track: graduation and recruiting</button><p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:14px">${ind ? 'Indoors first, then outdoors.' : esc(or(TM.noIndoorWhy(d), ''))} Seniors graduate after the track season.</p>`;
 }
+/** Where the team came at the meet the season's goal was about. @param {ReturnType<typeof D.seasonReview>} rev */
+export function goalPlace({ goal, rows }) {
+  const place = rows.find((h) => h.key === goal.key)?.teamPlace;
+  return place ? `The team came ${ordinal(place)}.` : `The team didn't ${goal.key === 'conf' ? 'score there' : 'get there'}.`;
+}
+/** The final ranking, as the hub has it. @param {ReturnType<typeof D.seasonReview>} rev @param {string} tier */
+const rankLine = ({ rank, srank }, tier) => {
+  const nat = rank ? `${ordinal(rank)} nationally` : 'unranked nationally';
+  return `Final ranking: ${tier === 'hs' ? `${ordinal(srank)} in the state, ` : ''}${nat}.`;
+};
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
 export function xcEnd(app, d, flash, { offseason, start }) {
   const rev = D.seasonReview(d); TM.closePart(d); D.saveDynasty(d);
@@ -216,7 +230,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
-    head: `<p class="lead">${esc(d.team.name)} finished the year ranked ${rev.rank ? ordinal(rev.rank) : 'outside the top 25'}. Goal: ${esc(rev.goal.text)}</p>`,
+    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier)}</p>`,
     style: 'display:grid;gap:22px',
     body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
@@ -246,7 +260,7 @@ export function rivalsPanel(d) {
   const row = (/** @type {{ id: string, kind: string }} */ r) => {
     const h = h2h[r.id] ?? { w: 0, l: 0 }, t = /** @type {{ colors?: string[] }} */ (D.teamName(d, r.id));
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
-    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(RIVAL_KIND[r.kind] ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
+    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
   return panel('Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
@@ -323,7 +337,7 @@ export function onProspectClick(app, d, b) {
   if (visit) return D.visit(d, visit) || true;
   if (offer) {
     const r = D.offer(d, offer);
-    if (r === 'full') app.toast(d.tier === 'college' ? 'No more offers: three more than the spots open.' : 'No roster spots left.');
+    if (r === 'full') app.toast(d.tier === 'college' ? 'You can have three more offers out than spots open. Take one back first.' : 'No roster spots left.');
     return true;
   }
   return false;
@@ -338,13 +352,13 @@ export function recruitTab(d) {
 }
 /**
  * The school as it stands under the coach: its division and conference, prestige, academics, campus life,
- * facilities (and the fund toward the next upgrade) and climate, with the last off-season's changes and why.
+ * facilities (and, in college, the fund toward the next upgrade) and climate, with the last off-season's changes and why.
  * @param {Dynasty} d @param {boolean} [news] show the off-season's changes
  */
 export function schoolPanel(d, news = false) {
   const s = D.schoolNow(d), adj = d.school ?? {};
   const conf = d.team.conf ? /** @type {Record<string, { short: string } | undefined>} */ (CONFERENCES)[d.team.conf]?.short : '';
-  const fund = s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
+  const fund = d.tier === 'college' && s.facilities < 4 ? `, ${Math.min(99, Math.round(((adj.bank ?? 0) / UPGRADE) * 100))}% of the way to an upgrade` : '';
   /** @type {[string, string][]} */
   const rows = [
     ...(/** @type {[string, string][]} */ (s.div ? [['Division', `${SCHOOL_DIVS[s.div].label}${conf ? `, ${conf}` : ''}`]] : [])),
