@@ -350,6 +350,9 @@ export class PixelPeople {
   room() { return this.n < 1 || (this.bt < this.most && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
   tooBig(kArt) { return kArt > this.art.height * 0.8; }
+  /** the size a runner from behind is baked at: your own (or whoever is followed) at the very size they are, where the race goes slowly enough for
+   * it to be another only now and then, so none of their pixels is drawn double; the rest in steps @param {DrawnRunner} r @param {number} kArt */
+  sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt) : pband(kArt); }
   /** supersampling for a bake: 1x for mid/large sprites (which have pixels to spare) so more fit the frame budget @param {number} k */
   ss(k) {
     const ss = k > 24 ? 1 : 2;
@@ -860,7 +863,7 @@ export class PixelPeople {
     if (was.w > FAST) { this.planFast(r, was, k, keyAt, specAt); return; }
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
-    const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
+    const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : this.sizeFor(r, soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
     // (planned already from this frame of the stride at these sizes: five names made and looked up a runner, every
     // frame, were most of a millisecond in a slow one)
     const code = (((k * 8192 + k2) * 16 + fr + (by - 1) * 8) * 9 + (turn + 1) * 3 + t2 + 1) * 2 + bonk;
@@ -1083,7 +1086,7 @@ export class PixelPeople {
   back(ctx, r, x, y, s, o, ang = 0) {
     const f = this.f, w = behindOf(r, o), kTrue = s * this.sc.dpr * f, big = this.tooBig(kTrue / f);
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
-    const k = pband(big ? this.art.height * 0.78 : kTrue / f) * f;
+    const k = (big ? pband(this.art.height * 0.78) : this.sizeFor(r, kTrue / f)) * f;
     const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, turn = o.turn ?? 0;
     if (odd) this.forget(w.now);
     w.seen = this.frameNo;
