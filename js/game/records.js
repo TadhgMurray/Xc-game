@@ -274,6 +274,8 @@ const REAL_ROWS = [
   ['haywardhs', 'hsG', 4828, 1038.8, 'Ella Mogannam (Lick-Wilmerding)', 'Fastest winning time, 2025 North Coast Section championships'],
   ['newhall', 'hsB', 4828, 895.7, 'Elias Thronson (Davis)', 'Winning time, 2026 De La Salle Invitational'],
   ['newhall', 'hsG', 4828, 1033.7, 'Autumn Tanner (San Rafael)', 'Winning time, 2026 De La Salle Invitational'],
+  ['galway', 'hsB', 4828, 861.5, 'Elijah Medina (Redlands East Valley)', 'Sundown Showdown winning time, 2026 Cool Breeze Invitational'],
+  ['galway', 'hsG', 4828, 1026.6, 'Aislin McMahon (Somerset Academy)', 'Sundown Showdown winning time, 2026 Cool Breeze Invitational'],
   ['wood', 'hsB', 4828, 815.5, 'Abdinasir Hassan (Northfield, Denver)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['wood', 'hsG', 4828, 947.6, 'Madeleine Lane (Hopkinton)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['lisbon', 'proM', 10225, 1810, 'Aras Kaya (Turkey)', 'Winning time, 2019 European championships'],

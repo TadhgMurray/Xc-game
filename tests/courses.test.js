@@ -1229,6 +1229,14 @@ test('Newhall Park: distances, source, both real routes and times', () => {
   assert.ok(Math.abs(champWinner('newhall', 'hsG', null, 62) / 1033.7 - 1) < 0.03, 'girls (17:13.7 in 2026)');
 });
 
+test('Galway Downs: distances, source and times', () => {
+  const c = courseById('galway');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('galway', 'hsB', null, 64) / 861.5 - 1) < 0.03, 'boys (14:21.5 in 2026)');
+  assert.ok(Math.abs(champWinner('galway', 'hsG', null, 64) / 1026.6 - 1) < 0.03, 'girls (17:06.6 in 2026)');
+});
+
 test('Highland Park: distances, source and times', () => {
   const c = courseById('highland');
   assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [5000, 5000, 5000]);
