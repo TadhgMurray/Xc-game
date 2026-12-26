@@ -958,7 +958,7 @@ table.short tr.rest { display: none; } table.short tr.gap td { border-top: 3px s
   .res-2 table.res { font: 14px/1.35 var(--text); font-variant-numeric: tabular-nums; } .res-2 table.res td, .res-2 table.res th { padding-left: 6px; padding-right: 6px; } .res-2 table.res th { font-family: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; }
   .res-2 .full-res td { white-space: nowrap; } .res-2 > div:last-child > .btn-row { display: none; } /* (the board's own buttons are in sight) */
 }
-@media (max-width: 760px) { .res-2 .full-res table.short :is(th, td):nth-child(3), .res-2 .full-res table.short :is(th, td):nth-child(6) { display: none; } .res-2 .res-hero { padding: 16px; } .res-own { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .res-2 .full-res table.short:not(.rel) :is(th, td):nth-child(3), .res-2 .full-res table.short:not(.rel) :is(th, td):nth-child(6) { display: none; } .res-2 .res-hero { padding: 16px; } .res-own { grid-column: 1 / -1; } }
 @media (max-width: 560px) { table.res td .tag { padding: 2px 4px; font-size: 13px; } }
 /* Phones: results tables a size smaller, so a time with its PR tag fits beside the event and place. */
 @media (max-width: 560px) { table.res { font-size: 14px; } table.res td small { font-size: 13px; } }

@@ -105,7 +105,7 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
       ${secHead(P?.time ? 'Your team' : 'The winners', tableHtml(['Leg', 'Runner', ['Split', 'class="r"'], ['On the leg', 'class="r"']], own, 'res'))}
       <div class="frows">${foldRow('rel-splits', 'Splits', 'Every leg of every team', `<p class="muted" style="margin:0;font-size:14px">★ fastest on the leg</p>${tableHtml(['Pl', 'Team', ...R.legs.map((d, k) => /** @type {[string, string]} */ ([`Leg ${k + 1}<br><small class="muted">${d} m</small>`, 'class="r"']))], all, 'res')}`)}
       ${report ? foldRow('res-report', 'Race report', 'Who won and how', `<div class="report">${report}</div>`) : ''}</div></div>
-      <div><div class="full-res" style="--rows:${res.length}">${secHead('Results', tableHtml(['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"']], list, `res${keep ? ' short' : ''}`) + allBtn(keep, `All ${res.length} teams`))}</div>
+      <div><div class="full-res" style="--rows:${res.length}">${secHead('Results', tableHtml(['Pl', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r"']], list, `res rel${keep ? ' short' : ''}`) + allBtn(keep, `All ${res.length} teams`))}</div>
       <div class="btn-row">${goHtml('res-go2', continueLabel, again)}</div></div></div>`,
   });
   wireAll(); wireFolds(document);
