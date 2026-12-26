@@ -612,9 +612,9 @@ function nextSeason(app, c) {
   goalPage(app, c, () => hub(app, c, flash));
 }
 /** What this part of the season won (the track pages had cross country's titles over again). @param {Career} c @param {'xc' | 'indoor' | 'outdoor'} part */
-function seasonLine(c, part) {
+export function seasonLine(c, part) {
   const meets = new Set(c.history.filter((h) => h.s === c.season && partOf(h) === part).map((h) => h.meet));
-  const t = c.trophies.filter((x) => x.s === c.season && meets.has(x.title));
+  const t = c.trophies.filter((x) => x.s === c.season && !!x.track === (part !== 'xc') && meets.has(x.title)); // (high school has a State championship in both)
   if (t.length) return `${t.map((x) => x.label).join('; ')}.`;
   const best = bestResult(K.seasonSummary(c));
   return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';
