@@ -21,7 +21,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
  * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
  * (art pixels) and the size it was baked for (k, fine pixels a meter).
  * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement | ImageBitmap, ox: number, oy: number,
- *   size: number, k?: number, seen?: number }} Sprite seen: the frame a fan's was last drawn
+ *   size: number, on: number, out: boolean, k?: number, seen?: number }} Sprite seen: the frame a fan's was last drawn
  */
 /** @typedef {{ cache: Map<string, Sprite>, px: number, bt?: number, btTick?: number }} Shared */
 /**
@@ -195,6 +195,7 @@ class Pic {
     /** @type {number | undefined} */ this.k = undefined;
     /** @type {number | undefined} */ this.seen = undefined;
     /** @type {PixelImage | null} */ this.im = null;
+    /** how many keep it to stand in (instead), and whether the store has let it go */ this.on = 0; this.out = false;
   }
   get cv() {
     if (!this.im) { this.im = new PixelImage(this.pw, this.ph, this.pp, this.cut); this.im.solid = true; }
@@ -238,6 +239,8 @@ export class PixelPeople {
     this.layer = this.f > 1 ? new FineLayer(this.art.width, this.art.height, this.f) : null;
     /** @type {Map<number, Sprite>} the last sprite of each fan */
     this.fans = new Map();
+    /** @type {Sprite[]} let go by the store and by all who had them to stand in: their pixels are given back in tick() */
+    this.done = [];
     /** @type {Map<number, Sprite>} the side view's crowd's, the same */ this.crowds = new Map();
     /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
      * fans are made */
@@ -270,10 +273,14 @@ export class PixelPeople {
   // between them, and each still gets one).
   tick() {
     this.frameNo++;
+    // (not in the frame they were let go in: it may have drawn them, and the fine pixels go down at its end;
+    // and by their length, as one can be here twice)
+    for (const o of this.done) if (!o.on && o.px.length) { letGo(o.px); if (o.pp !== o.px) letGo(o.pp); }
+    this.done.length = 0;
     crewLook();
     // (the fans gone by, the longest ago first: kept for the whole race, their pictures came to 9 to 21 MB by its end. One
     // come upon again is far off, where a picture of them near by is no stand-in)
-    for (const [s, spr] of this.fans) { if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(s); }
+    for (const [s, spr] of this.fans) { if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(s); this.less(spr); }
     if (!this.idle) this.plans.length = 0; // (kept while the spare time asked for hasn't come)
     this.n = 0; this.shown = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.most = 1.2; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
@@ -437,6 +444,12 @@ export class PixelPeople {
     this.bt += performance.now() - t0;
     return c;
   }
+  /** s kept to stand in where o was: whatever keeps a sprite past the frame it is drawn in must say so here, for one that the store has let go
+   * has its pixels given back as soon as none does (left to a collection they were some 150 MB a race at 32x, and brought the long ones on)
+   * @param {Sprite | null | undefined} o @param {Sprite} s @returns {Sprite} */
+  instead(o, s) { if (o !== s) { s.on++; if (o) this.less(o); } return s; }
+  /** one fewer keeps it @param {Sprite} o */
+  less(o) { if (--o.on === 0 && o.out) this.done.push(o); }
   /**
    * The sprite under key, made if there is room this frame (or it must be).
    * @param {string} key @param {() => Sprite} make @param {boolean} [must] @returns {Sprite | null}
@@ -447,7 +460,7 @@ export class PixelPeople {
     if (!must && !this.room()) { this.wait++; return null; }
     s = make(); this.cache.set(key, s); this.mem.px += s.size;
     // kept to about 24 million pixels: the least recently used go first
-    for (const [k, v] of this.cache) { if (this.mem.px <= 24e6) break; this.cache.delete(k); this.mem.px -= v.size; }
+    for (const [k, v] of this.cache) { if (this.mem.px <= 24e6) break; this.cache.delete(k); this.mem.px -= v.size; v.out = true; if (!v.on) this.done.push(v); }
     return s;
   }
   /**
@@ -504,7 +517,8 @@ export class PixelPeople {
     let last = lasts.get(r);
     if (!last) lasts.set(r, (last = {}));
     if (s.k == null) s.k = k;
-    last[SLOTS[view][fr]] = s; last[view === 's' ? 's*' : 'b*'] = s;
+    const slot = SLOTS[view][fr], any = view === 's' ? 's*' : 'b*';
+    last[slot] = this.instead(last[slot], s); last[any] = this.instead(last[any], s);
     if (teamKey) {
       const kb = this.teamBand(k);
       if (this.teamAt.size > 512) { this.teamAt.clear(); this.teamGen++; }
@@ -515,7 +529,7 @@ export class PixelPeople {
   /** a team's last sprite under a name, now s @param {string} name @param {Sprite} s @returns {TeamAt} */
   teamIs(name, s) {
     let t = this.teamAt.get(name);
-    if (t) t.s = s; else this.teamAt.set(name, (t = { s }));
+    if (t) t.s = this.instead(t.s, s); else this.teamAt.set(name, (t = { s: this.instead(null, s) }));
     return t;
   }
   /** a runner's sprite from behind if it is there already, not looked up where it is the one of the frame before; else null
@@ -525,13 +539,13 @@ export class PixelPeople {
   same(r, w, fr, k, turn) {
     const N = w.now;
     if (N.spr && N.fr === fr && N.k === k && N.turn === turn && N.pp === this && this.frameNo - N.no < LOOK_AGAIN && N.gen === this.teamGen && this.teamAt.size <= 512) {
-      if (N.a && N.b) { N.a.s = N.spr; N.b.s = N.spr; } // (their team's last, as if looked up)
+      if (N.a && N.b) { N.a.s = this.instead(N.a.s, N.spr); N.b.s = this.instead(N.b.s, N.spr); } // (their team's last, as if looked up)
       return N.spr;
     }
     const key = w.keyAt(fr, k, turn);
-    if (!this.cache.has(key)) return (N.spr = null);
+    if (!this.cache.has(key)) { if (N.spr) this.less(N.spr); return (N.spr = null); }
     const s = this.shows(r, 'b', fr, k, w.teamKey, /** @type {Sprite} */ (this.get(key, NONE, true)));
-    N.spr = s; N.pp = this; N.k = k; N.fr = fr; N.turn = turn; N.no = this.frameNo; N.a = this.teamA; N.b = this.teamB; N.gen = this.teamGen;
+    N.spr = this.instead(N.spr, s); N.pp = this; N.k = k; N.fr = fr; N.turn = turn; N.no = this.frameNo; N.a = this.teamA; N.b = this.teamB; N.gen = this.teamGen;
     return s;
   }
   /**
@@ -823,7 +837,7 @@ export class PixelPeople {
     if (spr) {
       // (most frames: the picture they had last frame, only marked as used)
       this.cache.delete(q.key); this.cache.set(q.key, spr);
-      spr.k = k; spr.seen = this.frameNo; this.fanAt.set(k, spr);
+      spr.k = k; spr.seen = this.frameNo; this.fanFor(k, spr);
       if (q.touched < 0 || this.frameNo - q.touched >= 32) this.fanHas(sp, q, spr);
     } else {
       spr = this.fanMade(sp, q, kArt, fr) ?? undefined;
@@ -836,10 +850,12 @@ export class PixelPeople {
   /** the picture a fan has now, the newest of those kept to stand in for one not made yet @param {Fan} sp @param {FanSeen} q @param {Sprite} spr */
   fanHas(sp, q, spr) {
     q.touched = this.frameNo;
-    this.fans.delete(sp.seed); this.fans.set(sp.seed, spr);
+    this.instead(this.fans.get(sp.seed), spr); this.fans.delete(sp.seed); this.fans.set(sp.seed, spr);
     // the fans seen longest ago are let go (all at once, every fan was made again)
-    if (this.fans.size > 3000) for (const s of this.fans.keys()) { this.fans.delete(s); if (this.fans.size <= 2400) break; }
+    if (this.fans.size > 3000) for (const [s, o] of this.fans) { this.fans.delete(s); this.less(o); if (this.fans.size <= 2400) break; }
   }
+  /** the last fan of a size, now this one @param {number} k @param {Sprite} spr */
+  fanFor(k, spr) { const o = this.fanAt.get(k); if (o !== spr) this.fanAt.set(k, this.instead(o, spr)); }
   /** a fan's picture where it isn't there yet: made, or another to stand in (null: neither) @param {Fan} sp @param {FanSeen} q
    * @param {number} kArt how big they are, in art pixels a meter @param {number} fr the moment they are in @returns {Sprite | null} */
   fanMade(sp, q, kArt, fr) {
@@ -857,7 +873,7 @@ export class PixelPeople {
     // the canvas once more, up to three times a frame where a pack was bunched)
     if ((nearFan && !last) || this.bt < 2.5) {
       const spr = this.get(q.key, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.6), drawOf(fanSpec(sp, k, fr, q.cold)), this.ss(k), q.key), true);
-      if (spr) { spr.k = k; spr.seen = this.frameNo; this.ff++; this.fanAt.set(k, spr); this.fanHas(sp, q, spr); }
+      if (spr) { spr.k = k; spr.seen = this.frameNo; this.ff++; this.fanFor(k, spr); this.fanHas(sp, q, spr); }
       return spr;
     }
     const spr = last ?? (nearFan ? null : this.fanAt.get(k)) ?? null;
@@ -924,7 +940,7 @@ export class PixelPeople {
       if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold });
       else drawSpectator(x, X, Y, k, sp, t);
     }, this.ss(k)), canBake) : null;
-    if (spr) { spr.k = k; this.crowds.set(key, spr); this.fanAt.set(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;
+    if (spr) { spr.k = k; this.crowds.set(key, this.instead(this.crowds.get(key), spr)); this.fanFor(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;
     if (!spr) return false;
     this.put(ctx, spr, x, y, kTrue);
     return true;
@@ -941,7 +957,7 @@ export class PixelPeople {
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = pband(big ? this.art.height * 0.78 : kTrue / f) * f;
     const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, turn = o.turn ?? 0;
-    if (odd) w.now.spr = null;
+    if (odd && w.now.spr) { this.less(w.now.spr); w.now.spr = null; }
     // (there already, as most are: nothing made to make it with)
     const spr = (odd ? null : this.same(r, w, fr, k, turn)) ?? this.backNew(r, w, [fr, k, turn], odd ? '' : w.keyAt(fr, k, turn), big);
     if (spr) this.put(ctx, spr, x, y, kTrue);
