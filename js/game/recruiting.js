@@ -1,13 +1,14 @@
 // Recruiting for career mode: college coaches watch your high school results, write, offer and host
 // official visits, and you commit and sign. Later, the transfer portal between college seasons.
 
-import { RNG, clamp, hashStr, fmtTime, ordinal } from '../util.js';
+import { RNG, clamp, hashStr, fmtTime, ordinal, stop } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
   scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf, DIVISIONS, divOf, climateOf,
   facilitiesLabel, gradeLabel, adjusted } from './programs.js';
+import { isIndoor } from './indoor.js';
 import { lookup } from './f2types.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
@@ -16,7 +17,7 @@ import { lookup } from './f2types.js';
 /** @typedef {'letter' | 'call' | 'offer' | 'visit' | 'commit' | 'news'} MsgKind */
 /**
  * @typedef {{ id: number, s: number, w: number, read: boolean, kind: MsgKind, pid: string | null, title: string,
- *   text: string }} Msg
+ *   text: string, in?: 'indoor' | 'track' }} Msg   `in`: whose weeks `w` counts, if not cross country's (0: after the season)
  * @typedef {{ schol: import('./career.js').Schol, s: number, year: number, late?: boolean }} Offer
  * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[] }} Visit
  * @typedef {{ interest: Record<string, number>, offers: Record<string, Offer>, visits: Record<string, Visit>,
@@ -74,8 +75,9 @@ export function packRecruit(r) {
 /** @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
 function msg(c, m) {
   const r = ensureRecruit(c);
-  r.inbox.unshift({ id: ++r.seq, s: c.season, w: c.sched.at(c.wi)?.week ?? 0, read: false, kind: 'letter',
-    pid: null, ...m });
+  const w = c.sched.at(c.wi)?.week ?? 0;
+  r.inbox.unshift({ id: ++r.seq, s: c.season, w, ...(w && c.part === 'track' ? { in: isIndoor(c) ? 'indoor' : 'track' } : {}), read: false,
+    kind: 'letter', pid: null, ...m });
   r.inbox = r.inbox.slice(0, 80);
 }
 /** @param {Career} c */
@@ -268,6 +270,7 @@ export function recruitWeek(c, entry = null) {
 function watchCall(c, r) {
   const e = c.sched.at(c.wi + 1);
   if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
+  if (e.meet.needs && !c.qual[e.meet.needs]) return []; // (they said they'd watch you at a Nationals you'd missed)
   const p = programsFor(c.sex, null).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
     .sort(byPrestige(c)).at(0);
   if (!p) return [];
@@ -371,8 +374,8 @@ function rivalCommits(c) {
     const p = pool.length ? rng.pick(pool) : all[rng.int(0, all.length - 1)];
     rv.commit = p.id;
     msg(c, { kind: 'news', pid: p.id, title: 'Rival commits',
-      text: `Your rival ${fullName(rv.ath)} has committed to ${p.name}.` });
-    return `Your rival ${fullName(rv.ath)} committed to ${p.name}.`;
+      text: `Your rival ${fullName(rv.ath)} has committed to ${stop(p.name)}` });
+    return `Your rival ${fullName(rv.ath)} committed to ${stop(p.name)}`;
   });
 }
 
@@ -400,7 +403,7 @@ export function takeVisit(c, pid) {
   c.ath.morale = clamp(c.ath.morale + 0.03, 0, 1);
   visitOffer(c, p, m, rng, rep);
   r.visits[pid] = rep;
-  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `A ${CULTURE[p.culture].label.toLowerCase()} team.`,
+  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `${/^[AEIOU]/.test(CULTURE[p.culture].label) ? 'An' : 'A'} ${CULTURE[p.culture].label.toLowerCase()} team.`,
     `You'd be #${rep.spot} of ${rep.of}.`];
   const now = scholLabel(lookup(r.offers, pid)?.schol).toLowerCase();
   if (rep.upgraded) lines.push(`They improved the offer to ${now}.`);
@@ -484,8 +487,8 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
   const v = visited ?? lookup(r.visits, pid) ?? null;
   const roster = programRoster(c.seed, p, c.sex, season);
   const spot = projectedSpot(c.ath, roster);
-  // ranked within its own division
-  const str = seasonStrengths(c.seed, c.season, c.sex);
+  // ranked within its own division, in the season you'd run there
+  const str = seasonStrengths(c.seed, season, c.sex, c.schools);
   const same = Object.fromEntries(Object.entries(str).filter(([id]) => divOf(programById(id)) === divOf(p)));
   return {
     p, team: programTeam(p, c.sex), prestige: prestigeOf(p, c.sex), conf: conferenceOf(p),

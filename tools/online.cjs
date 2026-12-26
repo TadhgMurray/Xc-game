@@ -2,13 +2,14 @@
 // the same results in every tab, and how evenly each is shown it.
 //
 //   node tools/online.cjs [--speed 8] [--delay 100] [--jitter 40] [--lose 0.02] [--net relay|local] [--tabs 3] [--ev 0] [--place vcp] [--slow 0]
-//                         [--full 1] [--shots dir] [--w 1280 --h 720] [--ask 0]
-//                         [--then leave|hide|late|host]
+//                         [--full 1] [--cuts standard] [--shots dir] [--w 1280 --h 720] [--ask 0]
+//                         [--then leave|hide|late|host|alone|hostalone|reload|hostreload]
 //
 // delay: ms one way. lose: over the relay (TCP) a lost piece comes late and holds up those after it; tab to tab it is gone.
 // ev: a track event in meters (with --place hayward). slow: the last tab's thread this many times slower. ask: an open race where the
 // second tab asks for this speed on the way, and the others agree. then, once it is on: the last tab is
-// closed, or put in the background for 6 s, or one more comes in late, or the host's tab is closed. No GPU here: what is drawn is counted, not made (tools/perf.cjs).
+// closed, or put in the background for 6 s, or one more comes in late, or the host's tab is closed,
+// or every tab but the last (or but the host's) is closed, or the last tab's (or the host's) page is loaded again and has its runner back. No GPU here: what is drawn is counted, not made (tools/perf.cjs).
 const { chromium } = require('playwright');
 const net = require('net'), path = require('path');
 const { opt, serve, patch } = require('./pagekit.cjs');
@@ -33,7 +34,7 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
   const relay = await startRelay({ port: 0, host: '127.0.0.1' }), pipe = await slowPipe(relay.port, delay, jitter, lose), S = await serve(opt('root', '.'));
   const b = await chromium.launch(), cx = await b.newContext({ viewport: { width: N('w', 1280), height: N('h', 720) } });
   await cx.route(/googleapis|gstatic/, (x) => x.abort());
-  const ev = N('ev', 0), setup = { kind: ev ? 'track' : 'xc', place: opt('place', ev ? 'hayward' : 'vcp'), div: 'hsB', ev, field: opt('field', 'inv'), weather: 'live', seed: 1, speed, ...(N('full', 1) ? { full: true } : {}) };
+  const ev = N('ev', 0), setup = { kind: ev ? 'track' : 'xc', place: opt('place', ev ? 'hayward' : 'vcp'), div: 'hsB', ev, field: opt('field', 'inv'), weather: 'live', seed: 1, speed, ...(opt('cuts', '') ? { cuts: opt('cuts', '') } : {}), ...(N('full', 1) ? { full: true } : {}) };
   await cx.addInitScript(patch, [1, !shots]);
   // (a tab put away gets no frames, and its timers once a second)
   await cx.addInitScript(() => {
@@ -53,15 +54,19 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     if (!localStorage.getItem('harrier.mp')) localStorage.setItem('harrier.mp', JSON.stringify({ setup, name: 'Tab' }));
   }, { url: `ws://127.0.0.1:${/** @type {any} */ (pipe.address()).port}/`, setup, local, delay, jitter, lose });
   const pages = [];
+  const watchSteps = async (p) => {
+    await p.evaluate(async () => {
+      import('/js/ui/multiNet.js').then((m) => { globalThis.__fell = m.fell; }); const { Race } = await import('/js/sim/race.js'), st = Race.prototype.step, T = (globalThis.__T = { race: null, steps: 0, t: [], sp: [] });
+      Race.prototype.step = function (dt) { if (this.online) { T.race = this; T.steps++; } return st.call(this, dt); };
+for (const K of [Race, (await import('/js/sim/guillotine.js')).CutRace]) { const od = K.prototype.standings; K.prototype.standings = function (...a) { if (this.online) T.race = this; return od.apply(this, a); }; } // (one only shown is not stepped)
+      let last = 0; const see = (now) => { if (T.race && T.race.t > 0 && !T.race.done) { T.t.push([now, T.race.t]); } last = now; requestAnimationFrame(see); }; requestAnimationFrame(see); void last;
+    });
+  };
   const tab = async (i) => {
     const p = await cx.newPage(); pages.push(p);
     p.on('pageerror', (e) => console.log(`tab ${i}:`, e.message));
     await p.goto(S.url + (local ? '?net=local' : ''));
-    await p.evaluate(async () => {
-      const { Race } = await import('/js/sim/race.js'), st = Race.prototype.step, T = (globalThis.__T = { race: null, steps: 0, t: [], sp: [] });
-      Race.prototype.step = function (dt) { if (this.online) { T.race = this; T.steps++; } return st.call(this, dt); };
-      let last = 0; const see = (now) => { if (T.race && !T.race.done) { T.t.push([now, T.race.t]); } last = now; requestAnimationFrame(see); }; requestAnimationFrame(see); void last;
-    });
+    await watchSteps(p);
     return p;
   };
   for (let i = 0; i < tabs; i++) await tab(i);
@@ -92,6 +97,25 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     await pages[0].close({ runBeforeUnload: true }); pages.shift(); // (as a person closes it: the page is told)
     await last.waitForFunction(() => /has left/.test(document.querySelector('.toast')?.textContent ?? ''), null, { timeout: 9000 }).then(async () => { console.log('told:', await last.textContent('.toast')); }, () => { console.log('nothing told'); });
   }
+  if (then === 'reload' || then === 'hostreload') {
+    const p = then === 'reload' ? last : pages[0], who = then === 'reload' ? ['Ben', 'Cleo', 'Dee'][tabs - 2] : 'Ana', t = Date.now();
+    await p.reload(); await watchSteps(p);
+    await p.waitForFunction(() => globalThis.__T.race?.player && globalThis.__T.race.t > 1, null, { timeout: 20000 });
+    const me = () => p.evaluate(() => { const r = globalThis.__T.race?.player; return r && { name: r.ath.last ?? r.ath.name, pid: r.pid, auto: r.ctrl.auto, s: Math.round(r.s) }; });
+    console.log(`${who} is back after ${Date.now() - t} ms, at ${await at()} s:`, JSON.stringify(await me())); await shot('back');
+    await p.keyboard.down('KeyW'); await p.waitForTimeout(700); await p.keyboard.up('KeyW');
+    await p.waitForTimeout(1500 + delay * 2);
+    const id = (await me())?.pid;
+    const host = pages[then === 'reload' ? 0 : 1]; // (the game that runs it now)
+    console.log('and at the host their runner is', JSON.stringify(await host.evaluate((id) => { const r = globalThis.__T.race.humans.find((h) => h.pid === id); return r && { auto: r.ctrl.auto, dial: !!r.ctrl.dialSet, effort: +r.ctrl.effort.toFixed(3) }; }, id)));
+  }
+  if (then === 'alone' || then === 'hostalone') {
+    const keep = then === 'alone' ? last : pages[0];
+    for (const p of pages.filter((x) => x !== keep)) { await p.close({ runBeforeUnload: true }); await keep.waitForTimeout(700); }
+    pages.splice(0, tabs, keep); await keep.waitForTimeout(3000);
+    console.log('alone at', await keep.evaluate(() => Math.round(globalThis.__T.race.t)), 's:', JSON.stringify(await keep.evaluate(() => [document.querySelector('.toast')?.textContent, document.querySelector('.overlay')?.innerText, globalThis.__T.race.events.slice(-5).map((e) => e.text)])));
+    if (shots) await keep.screenshot({ path: path.join(shots, `${then}.png`) });
+  }
   if (then === 'hide') { await last.evaluate(() => globalThis.__hide(true)); await pages[0].waitForTimeout(6000); await last.evaluate(() => globalThis.__hide(false)); console.log(`back at ${await at()} s`); }
   if (then === 'late') {
     const p = await tab(tabs), t = Date.now(); await name(p, 'Late'); await p.fill('#lb-code', code); await p.click('[data-go=join]');
@@ -106,9 +130,9 @@ const slowPipe = (to, delay, jitter, lose) => new Promise((res) => {
     for (let i = 30; i + 1 < t.length; i++) { let j = i; while (j > 0 && t[i][0] - t[j][0] < 400) j--; d.push((t[i][1] - t[j][1]) / ((t[i][0] - t[j][0]) / 1000)); }
     let still = 0; for (let i = 1, k = 0; i < t.length; i++) { still = Math.max(still, t[i][0] - t[k][0]); if (t[i][1] > t[k][1]) k = i; }
     d.sort((a, b) => a - b); const at = (q) => +(d[Math.floor((d.length - 1) * q)] ?? 0).toFixed(1);
-    return { still: Math.round(still), table: race.runners.map((r) => [r.time == null ? null : Math.round(r.time * 1000), r.place]).join(' '), steps, ticks: Math.round(race.t * 10), fps: Math.round(t.length / ((t[t.length - 1][0] - t[0][0]) / 1000)), pace: [0.01, 0.1, 0.5, 0.9, 0.99].map(at), pc: localStorage.getItem('harrier.pace') };
+    return { still: Math.round(still), table: race.runners.map((r) => [r.time == null ? null : Math.round(r.time * 1000), r.place]).join(' '), steps, ticks: Math.round(race.t * 10), fps: Math.round(t.length / ((t[t.length - 1][0] - t[0][0]) / 1000)), pace: [0.01, 0.1, 0.5, 0.9, 0.99].map(at), fell: globalThis.__fell?.why, pc: localStorage.getItem('harrier.pace') };
   })));
   console.log(`${speed}x, ${local ? 'tab to tab' : 'relay'}, ${delay} ms + ${jitter}, ${lose * 100}% ${local ? 'lost' : 'held up'}${N('slow', 0) > 1 ? `, the last tab ${N('slow', 0)} times slower` : ''}: ${out.every((o) => o.table === out[0].table) ? 'the same results in every tab' : 'RESULTS DIFFER'} (${Math.round((Date.now() - t0) / 1000)} s)`);
-  out.forEach((o, i) => console.log(`  tab ${i}: ran ${o.steps} of ${o.ticks} steps itself, ${o.fps} frames a second; race seconds a second, 1/10/50/90/99%: ${o.pace.join(' ')}; stood still ${o.still} ms at most; step ${o.pc} us`));
+  out.forEach((o, i) => console.log(`  tab ${i}: ran ${o.steps} of ${o.ticks} steps itself, ${o.fps} frames a second; race seconds a second, 1/10/50/90/99%: ${o.pace.join(' ')}; stood still ${o.still} ms at most; step ${o.pc} us${o.fell ? `; TOLD WHERE EVERYONE IS, not running it: ${o.fell}` : ''}`));
   await b.close(); S.close(); pipe.close(); await relay.close(); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -5,6 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
@@ -123,6 +124,15 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   galmier: () => import('../data/lidar/galmier.js'),
   pontet: () => import('../data/lidar/pontet.js'),
   hyeres: () => import('../data/lidar/hyeres.js'),
+  kenyon: () => import('../data/lidar/kenyon.js'),
+  flagstaff: () => import('../data/lidar/flagstaff.js'),
+  grahamcreek: () => import('../data/lidar/grahamcreek.js'),
+  osage: () => import('../data/lidar/osage.js'),
+  bluesky: () => import('../data/lidar/bluesky.js'),
+  youthtowne: () => import('../data/lidar/youthtowne.js'),
+  getafe: () => import('../data/lidar/getafe.js'),
+  almodovar: () => import('../data/lidar/almodovar.js'),
+  fanshawe: () => import('../data/lidar/fanshawe.js'),
   falkirk: () => import('../data/lidar/falkirk.js'),
   stromlo: () => import('../data/lidar/stromlo.js'),
   toro: () => import('../data/lidar/toro.js'),
@@ -177,6 +187,9 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   timpanogos: () => import('../data/lidar/timpanogos.js'),
   cottonwood: () => import('../data/lidar/cottonwood.js'),
   abbey: () => import('../data/lidar/abbey.js'),
+  amend: () => import('../data/lidar/amend.js'),
+  choctaw: () => import('../data/lidar/choctaw.js'),
+  spokane: () => import('../data/lidar/spokane.js'),
   trentham: () => import('../data/lidar/trentham.js'),
   wakemed: () => import('../data/lidar/wakemed.js'),
   wickham: () => import('../data/lidar/wickham.js'),
@@ -293,6 +306,15 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   galmier: () => import('../data/osm/galmier.js'),
   pontet: () => import('../data/osm/pontet.js'),
   hyeres: () => import('../data/osm/hyeres.js'),
+  kenyon: () => import('../data/osm/kenyon.js'),
+  flagstaff: () => import('../data/osm/flagstaff.js'),
+  grahamcreek: () => import('../data/osm/grahamcreek.js'),
+  osage: () => import('../data/osm/osage.js'),
+  bluesky: () => import('../data/osm/bluesky.js'),
+  youthtowne: () => import('../data/osm/youthtowne.js'),
+  getafe: () => import('../data/osm/getafe.js'),
+  almodovar: () => import('../data/osm/almodovar.js'),
+  fanshawe: () => import('../data/osm/fanshawe.js'),
   falkirk: () => import('../data/osm/falkirk.js'),
   stromlo: () => import('../data/osm/stromlo.js'),
   toro: () => import('../data/osm/toro.js'),
@@ -347,6 +369,9 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   timpanogos: () => import('../data/osm/timpanogos.js'),
   cottonwood: () => import('../data/osm/cottonwood.js'),
   abbey: () => import('../data/osm/abbey.js'),
+  amend: () => import('../data/osm/amend.js'),
+  choctaw: () => import('../data/osm/choctaw.js'),
+  spokane: () => import('../data/osm/spokane.js'),
   trentham: () => import('../data/osm/trentham.js'),
   wakemed: () => import('../data/osm/wakemed.js'),
   wickham: () => import('../data/osm/wickham.js'),
@@ -371,6 +396,8 @@ export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
   elgoibar: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   bydgoszcz: 'GUGiK NMT land and orthophoto (geoportal.gov.pl), Meta/WRI canopy heights, OpenStreetMap buildings',
   atapuerca: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
+  almodovar: 'IGN MDT05 land and PNOA orthophoto, trees read off the orthophoto (CC BY 4.0 scne.es), OpenStreetMap roads',
+  getafe: 'IGN MDT05 land and PNOA orthophoto (CC BY 4.0 scne.es), Meta/WRI canopy heights, OpenStreetMap buildings',
   capdecouverte: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
   plouay: 'IGN LiDAR HD and BD ORTHO (Etalab 2.0 open license, geoservices.ign.fr)',
   laeken: 'Digitaal Hoogtemodel Vlaanderen II land (via Mapterhorn) and NGI/IGN Belgium orthophoto (open license), Meta/WRI canopy heights, OpenStreetMap buildings',
@@ -607,7 +634,8 @@ export function loadLidar(id) {
     RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
-  PEND.set(id, Promise.all([data, photo]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
+  const ground = moreGround(id).catch(() => {}); // (without it the course is drawn all the same)
+  PEND.set(id, Promise.all([data, photo, ground]).then(([, ph]) => unpack(id, ph?.[0] ?? null, ph?.[1] ?? null))
     .catch((e) => { console.warn('LiDAR unavailable', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
 }
 /** whether a venue's LiDAR is still on its way @param {string} id */
@@ -888,8 +916,8 @@ export function treeGeometry(trees, sun, bark) {
 }
 /** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
 const DEEP = 0.68;
-/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V */
-// eslint-disable-next-line max-params -- a corner and a ball
-function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; }
+/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V @param {number} o
+ * @param {number} x @param {number} y @param {number} z @param {number} r @param {number} sq */
+function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; } // eslint-disable-line max-params -- a corner and a ball
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

@@ -84,9 +84,14 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
   const here = whosHere(numbers, now);
   const noOf = (uid) => numbers.of(accountId(uid));
   const saveUsers = () => write(file('users.json'), users);
-  const saveTokens = () => write(file('tokens.json'), tokens);
-  // forget tokens that have run out
-  for (const [k, t] of Object.entries(tokens)) if (!(t.exp > now())) delete tokens[k];
+  let soon = null;
+  const saveTokens = () => { clearTimeout(soon); soon = null; write(file('tokens.json'), tokens); };
+  // Many signing in at once: one write for them all, not the whole file for each. (The server gone in between: they sign in
+  // again. Signing out, and a new password, are written at once: saveTokens.)
+  const saveTokensSoon = () => { soon ??= setTimeout(() => { forget(); saveTokens(); }, 250); };
+  /** tokens that have run out */
+  function forget() { for (const [k, t] of Object.entries(tokens)) if (!(t.exp > now())) delete tokens[k]; }
+  forget();
 
   // --- rate limits on signing up and in: per address and per username ------------------------
   const hits = new Map();
@@ -100,10 +105,9 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
 
   function newToken(uid) {
     const t = now();
-    for (const [k, v] of Object.entries(tokens)) if (!(v.exp > t)) delete tokens[k];
     const token = crypto.randomBytes(32).toString('base64url');
     tokens[sha(token)] = { uid, exp: t + TOKEN_DAYS * 864e5 };
-    saveTokens();
+    saveTokensSoon();
     return token;
   }
   function who(req) {
@@ -182,7 +186,7 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       const mine = users.users[me.uid].leagues ||= [];
       if (mine.length >= MAX_LEAGUES_PER_USER) return [400, { error: 'That is enough leagues for one account.' }];
       let code; do { code = Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join(''); } while (fs.existsSync(leagueFile(code)));
-      const name = String(body.name || '').replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 40) || 'League';
+      const name = String(body.name || '').replace(/'/g, '\u2019').replace(/[\u0000-\u001f<>&"`\\]/g, '').trim().slice(0, 40) || 'League';
       write(leagueFile(code), { code, name, owner: me.uid, created: now(), members: [me.uid], entries: {}, results: {} });
       mine.push(code); saveUsers();
       return [201, { code }];
@@ -335,5 +339,5 @@ export function accountApi({ dir, origins = null, now = () => Date.now(), authPe
       res.end(payload);
     });
     return true;
-  }, { counts, close: marks.close });
+  }, { counts, close: () => { if (soon) saveTokens(); marks.close(); } });
 }

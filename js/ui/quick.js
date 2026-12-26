@@ -175,7 +175,7 @@ const paintCourseThumbs = () => {
       for (const cv of cvs) {
         if (cv.dataset.painted || !cv.isConnected) continue;
         const r = cv.getBoundingClientRect();
-        if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(cv)) thumbObs?.unobserve(cv);
+        if (r.width > 0 && r.bottom >= -600 && r.top <= vh + 600 && paintOne(/** @type {HTMLCanvasElement} */ (cv))) thumbObs?.unobserve(cv);
       }
     });
     // The rest of the photographs once the page is scrolled, those from here on first, or after a while on it. (They
@@ -303,6 +303,15 @@ const besideCourses = typeof ResizeObserver === 'function' ? new ResizeObserver(
   const el = /** @type {HTMLElement} */ (e.target);
   el.style.setProperty('--stick', `${Math.min(24, Math.round(window.innerHeight - 100 - e.contentRect.height))}px`);
 }) : { observe() {}, disconnect() {} };
+// Enter with nothing picked out goes to the start line, as the button at the foot does (it's a long way there by Tab). One
+// still held from the menu doesn't.
+if (typeof document !== 'undefined') document.addEventListener?.('keydown', (e) => {
+  if (e.key !== 'Enter' || e.repeat || e.defaultPrevented || e.target !== document.body) return;
+  const go = $opt('#scr-page.on #q-go');
+  if (!go?.offsetParent || $opt('#modal:not([hidden])')) return;
+  e.preventDefault(); // (or the same press goes on to the start sheet's button)
+  go.click();
+});
 /** @param {App} app @param {{ course?: string, track?: string }} [preset] */
 export function quickRace(app, preset = {}) {
   const st = quickState(store.get('harrier.quick') ?? {}, preset);
@@ -319,7 +328,7 @@ export function quickRace(app, preset = {}) {
     if (cards.slice(0, 2) !== cardsOf.slice(0, 2)) { open.clear(); find = ''; }
     cardsOf = cards;
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
-    const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : [])].join(', ');
+    const [[, place], ...facts] = summary(st, s), line = [...facts.map((x) => x[1]), ...(cutsOn(st) ? ['Guillotine'] : []), ...(!rel && st.role === 'race' && st.players > 1 ? [`${st.players}\u00a0players`] : [])].join(', ');
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
       pageCls: 'q-page', screen: 'quick',

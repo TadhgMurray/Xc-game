@@ -107,7 +107,7 @@ export function sideBuildings(sc, s0, s1) {
     }
     if (!ok || sB < s0 - 5 || sA > s1 + 5 || near > top) continue;
     const h = b.h, col = shade('#bfb4a2', ((Math.round(b.cx * 7.31 + b.cy * 3.17) % 5) - 2) * 0.05);
-    out.push({ s: (sA + sB) / 2, d: near, draw: (S, ctx) => {
+    out.push({ s: (sA + sB) / 2, d: near, draw: (/** @type {Scene} */ S, /** @type {Ctx} */ ctx) => {
       const x0 = S.sx(sA), x1 = S.sx(sB), y0 = S.ly(sA, near), y1 = S.ly(sB, near), k = S.depthScale(S.vd(sA, near));
       const hp = h * S.ppm * k * 0.8;
       ctx.fillStyle = col;

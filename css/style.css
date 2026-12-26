@@ -277,6 +277,8 @@ table.res tr.me td { background: var(--hi); font-weight: 700; }
 table.res tr.mine td { background: var(--hi2); }
 table.res td.pl { font: 400 22px/1 var(--lcd); width: 44px; text-align: right; padding-right: 12px; }
 table.res small, table.res .tag { font-family: var(--text); }
+table.res .opt-in { display: none; } /* (a column a phone has no room for, under the one before it) */
+table.res th.r.wr { white-space: normal; }
 .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 0; vertical-align: -1px; margin-right: 7px; border: 2px solid var(--ink); }
 
 /* rating bars: lamp blocks, lit in turf green */
@@ -754,6 +756,7 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
   .speed-rep .chip { grid-column: 1 / -1; }
   /* results tables: drop the secondary columns and keep scorer lists on one line */
   table.res .opt { display: none; }
+  table.res .opt-in { display: block; }
   table.res th, table.res td { padding-left: 5px; padding-right: 5px; }
   table.res td.sc { white-space: nowrap; font-size: 13px; }
   table.res td:has(> .swatch) { position: relative; padding-left: 22px; }

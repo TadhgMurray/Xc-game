@@ -8,9 +8,9 @@ const K = await import('../js/game/career.js');
 const { HS_TEAMS } = await import('../js/data/names.js');
 const { buildMpRace } = await import('../js/ui/quickMulti.js');
 
-const LS = globalThis.localStorage;
+let LS = globalThis.localStorage; // (looked up again by each test: in the whole suite another file may have put its own up since this one loaded)
 const keep = {};
-const stash = () => { for (const k of ['harrier.profiles', 'harrier.career', 'harrier.records', 'harrier.coach', 'harrier.dynasty']) { keep[k] = LS.getItem(k); LS.removeItem(k); } };
+const stash = () => { LS = globalThis.localStorage; for (const k of ['harrier.profiles', 'harrier.career', 'harrier.records', 'harrier.coach', 'harrier.dynasty']) { keep[k] = LS.getItem(k); LS.removeItem(k); } };
 const unstash = () => { for (const [k, v] of Object.entries(keep)) v == null ? LS.removeItem(k) : LS.setItem(k, v); };
 
 test('the first profile is made from what is on the device, and old saves are backfilled once', () => {
@@ -103,4 +103,63 @@ test('profiles from the network are checked', () => {
   assert.deepEqual(p.stats.pb, {});
   assert.deepEqual(p.stats.h2h, {});
   assert.equal(p.stats.recent.length, 1);
+});
+
+test('one who only watched an online race has run nothing: no PR and no race counted', async () => {
+  const { recordRace, loadBook } = await import('../js/game/records.js'), { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js');
+  const { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG } = await import('../js/util.js');
+  const run = () => {
+    const f = makeField(new RNG(2), { divKey: 'hsB', nTeams: 2, level: 60 });
+    const r = new Race({ course: courseById('vcp'), divKey: 'hsB', distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: [f.entrants[0].ath.id], seed: 5, meetName: 'Test' });
+    for (const x of r.humans) x.ctrl.auto = true;
+    while (!r.done) r.step(0.5);
+    r.online = true;
+    return r;
+  };
+  const pbs = () => Object.keys(loadBook().pbs).length, had = pbs(), watched = run();
+  assert.equal(watched.humans.length, 1);
+  assert.ok(!recordRace(watched, { mode: 'quick', career: null }).lines.some((l) => /PR|Your/.test(l.t)));
+  assert.deepEqual(P.noteRace(watched, { mode: 'quick' }), []);
+  assert.equal(pbs(), had);
+  const mine = run(); mine.localId = mine.humans[0].ath.id;
+  assert.ok(recordRace(mine, { mode: 'quick', career: null }).lines.some((l) => /^PR/.test(l.t)));
+  assert.equal(P.noteRace(mine, { mode: 'quick' }).length, 1);
+});
+
+test('a new account names a player who never gave a name, and a new runner is offered it', () => {
+  stash();
+  try {
+    const p = P.activeProfile(P.loadProfiles());
+    assert.equal(p.name, 'Player 1');
+    assert.deepEqual(P.runnerName(p), { first: 'Jordan', last: 'Reyes' });
+    LS.setItem('harrier.mp', JSON.stringify({ name: 'Player 1', kit: 'blue' }));
+    P.nameFromAccount(p.id, 'ana_runs');
+    assert.equal(P.activeProfile().name, 'ana_runs');
+    assert.deepEqual(JSON.parse(LS.getItem('harrier.mp')), { kit: 'blue' }, 'the lobby takes the new name too');
+    assert.deepEqual(P.runnerName(), { first: 'Jordan', last: 'ana_runs' });
+    P.nameFromAccount(p.id, 'other');
+    assert.equal(P.activeProfile().name, 'ana_runs', 'a name once given stays');
+    P.editProfile(p.id, { name: 'Kim Van Dyke' });
+    assert.deepEqual(P.runnerName(), { first: 'Kim', last: 'Van Dyke' });
+    // an account from before this, still Player 1
+    assert.deepEqual(P.runnerName({ ...p, name: 'Player 1', account: { kind: 'relay', uid: 'u1', user: 'ben_runs' } }), { first: 'Jordan', last: 'ben_runs' });
+  } finally { unstash(); LS.removeItem('harrier.mp'); }
+});
+
+test('a career PR is the best at any level: a pro\'s first 10,000 m isn\'t "your first" when they ran it in college', async () => {
+  const { recordRace, loadBook } = await import('../js/game/records.js'), { Race } = await import('../js/sim/race.js'), { courseById } = await import('../js/data/courses.js');
+  const { makeField, scoringFor } = await import('../js/game/fields.js'), { RNG } = await import('../js/util.js');
+  const run = (/** @type {string} */ divKey) => {
+    const f = makeField(new RNG(2), { divKey, nTeams: 2, level: 60 });
+    const r = new Race({ course: courseById('vcp'), divKey, distance: 4000, entrants: f.entrants, teams: f.teams, scoring: scoringFor(2), playerIds: [f.entrants[0].ath.id], seed: 5, meetName: 'Test' });
+    for (const x of r.humans) x.ctrl.auto = true;
+    while (!r.done) r.step(0.5);
+    return r;
+  };
+  const career = /** @type {any} */ ({ seed: 77, season: 1, tier: 'college', year: 4 });
+  const pr = (/** @type {any} */ race) => recordRace(race, { mode: 'career', career }).lines.map((l) => l.t).find((t) => /^PR/.test(t)) ?? '';
+  assert.match(pr(run('colM')), /your first\.$/);
+  const mine = Object.values(loadBook().pbs['c:77'].rows)[0].t, next = run('proM'), t = /** @type {number} */ (next.humans[0].time);
+  assert.match(pr(next), t < mine - 0.005 ? /, by ([\d.]+ s|\d+:[\d.]+)\.$/ : /^PR still /);
+  assert.equal(Object.keys(loadBook().pbs['c:77'].rows).length, 2, 'the book still keeps each level apart');
 });

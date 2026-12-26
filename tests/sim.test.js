@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage = { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
+await import('./types.test.js');
 await import('../js/ui/raceCode.js'); // (before a test puts up a window of its own: ui/report.js listens on the one it finds as it loads)
 const { RNG } = await import('../js/util.js');
 const { COURSES, raceDistance } = await import('../js/data/courses.js');
@@ -236,11 +237,14 @@ await import('./again.test.js');
 await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./chute.test.js');
+await import('./careerRisk.test.js');
+await import('./signing.test.js');
 await import('./myCoach.test.js');
 await import('./racePlan.test.js');
 await import('./guillotine.test.js');
 await import('./sameRace.test.js');
 await import('./raceWarm.test.js');
+await import('./decider.test.js');
 await import('./hudTurn.test.js');
 await import('./between.test.js');
 await import('./guillotineNet.test.js');
@@ -286,6 +290,8 @@ await import('./courseFold.test.js');
 await import('./oldSchool.test.js');
 // a coaching summer: three to pick from, and everyone who is sore eased off at once (game/coaching.js)
 await import('./summer.test.js');
+// the injury risk on a coach's page, against how many are hurt
+await import('./coachRisk.test.js');
 // who decides a close team race (sim/moments.js)
 await import('./oneToBeat.test.js');
 // the bus home: a runner has a word after a race that hurt (game/busHome.js)
@@ -297,6 +303,7 @@ await import('./goal.test.js');
 await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
+await import('./slowRunner.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');

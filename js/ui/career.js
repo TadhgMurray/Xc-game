@@ -3,10 +3,10 @@
 // careerTrack.js.
 
 import { once } from './settle.js';
-import { esc, fmtTime, ordinal } from '../util.js';
+import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
-import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName } from '../game/training.js';
+import { FOCUS, freshness, siteName, INJURIES, niggleLevel, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
@@ -194,11 +194,11 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
-  const said = end ? `<p class="selline"><b>${end}.</b> ${esc(PR.whoCame(c))}</p>` : '';
+  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''}. ${course ? fcMore(fc, course) : ''}</div>` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>` + said;
   }
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">Not qualified. Training week.</p>`;
 }
@@ -249,7 +249,7 @@ function weekCard(c, W, flash, mp) {
   const wk = K.thisWeek(c), temp = raceWeek && meet ? (trk ? null : K.meetForecastFor(c, meet)?.temp) ?? (trk ? T.venueCourse(meet) : courseOf(meet.course))?.temp ?? 12 : null;
   const collegeCoach = cp && prog ? { why: '' } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
-  const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, (ready >= 0 ? '+' : '') + (ready * 100).toFixed(1) + '%')}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
+  const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, sgn(ready))}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
   const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
@@ -410,7 +410,7 @@ const ACTS = new Map(Object.entries({
   tactic: tacticModal,
   'say-last': (app, c) => ask(app, '<h3>Make this your last season?</h3><p>You race it to the end, and then your career is over. You can change your mind until then.</p>', ['My last season', 'Not yet'], () => {
     if (PR.sayLast(c)) K.note(c, 'You said this season would be your last.', '');
-    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${c.team.name}.` }] });
+    K.saveCareer(c); hub(app, c, { title: 'Your last season', lines: [{ t: `The word is out at ${stop(c.team.name)}` }] });
   }),
   unsay: (app, c) => { if (PR.unsay(c)) K.note(c, 'You changed your mind, and you keep running.', 'good'); K.saveCareer(c); hub(app, c); },
   retire: (app, c) => (c.tier === 'pro' ? askRetire(app, c, () => summary(app, c)) : askAbandon(app, c)),
@@ -531,20 +531,23 @@ function raceMeet(app, c, meet, live) {
 function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
-  const n = a.injury, L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
-  const p = Math.min(1, Math.max(0.08 + 0.12 * Math.max(0, L - 3), 0.06) * (1.3 + 0.8 * n));
+  const n = a.injury, out = weeksOut(a), L = niggleLevel(Math.min(4.5, 2.5 + 0.6 * n));
+  // (tried on a copy: the week's own chance, on the plan as it stands)
+  const t = /** @type {Career} */ (JSON.parse(JSON.stringify(c)));
+  K.endInjury(t, { early: n });
+  const p = K.weekRisk(t)?.p ?? 0;
   const pen = Math.min(0.015, 0.004 + 0.003 * Math.min(3, n) + 0.003 * Math.max(0, L - 1));
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} hasn't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance a week it goes again`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
+  ask(app, `<h3>Come back ${wks(out)} early?</h3><p>${esc(I.label)} ${has(inj.type)}n't healed yet. ${p >= 0.85 ? "It's almost sure to go again" : `The chance it goes again in the first week is ${Math.round(p * 100)}%`}, and your first races back will be ${(pen * 100).toFixed(1)}% slower.</p>`,
     ['Come back now', 'Keep rehabbing'],
-    () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before ${injuryName(inj.type)} has healed.`, k: 'bad' }] }); },
+    () => { K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(out)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
 }
 
 // ---------------------------------------------------------------- season transitions
 /** @param {HistoryEntry[]} rows */
-const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', 'Course', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}</td><td>${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
+const xcTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Course', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"'], ['Team', 'class="r"']],
+  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<small class="muted opt-in">${esc(courseName(h.course))}</small></td><td class="opt">${esc(courseName(h.course))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : (h.why ? WHY_SHORT[h.why] : undefined) ?? 'DNS'}</td><td class="r">${h.time ? fmtTime(h.time) : '—'}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}${h.hurt ? ' <small class="muted" title="Raced hurt">hurt</small>' : ''}</td><td class="r">${h.teamPlace ? ordinal(h.teamPlace) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No races this season.</td></tr>', 'res');
 
 /** @param {Career} c @param {{ trk: boolean, toTrack: boolean, indoor: boolean }} o */
 function seasonTitle(c, { trk, toTrack, indoor }) {
@@ -609,9 +612,9 @@ function nextSeason(app, c) {
   goalPage(app, c, () => hub(app, c, flash));
 }
 /** What this part of the season won (the track pages had cross country's titles over again). @param {Career} c @param {'xc' | 'indoor' | 'outdoor'} part */
-function seasonLine(c, part) {
+export function seasonLine(c, part) {
   const meets = new Set(c.history.filter((h) => h.s === c.season && partOf(h) === part).map((h) => h.meet));
-  const t = c.trophies.filter((x) => x.s === c.season && meets.has(x.title));
+  const t = c.trophies.filter((x) => x.s === c.season && !!x.track === (part !== 'xc') && meets.has(x.title)); // (high school has a State championship in both)
   if (t.length) return `${t.map((x) => x.label).join('; ')}.`;
   const best = bestResult(K.seasonSummary(c));
   return best && (best.track ? !!best.indoor === (part === 'indoor') && part !== 'xc' : part === 'xc') ? `Your best result was ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(String(best.event))}` : ''} at the ${best.meet}${best.rating ? `, rated ${best.rating.pts}` : ''}.` : '';

@@ -1,7 +1,7 @@
 // Career mode: meets. Who runs, the field, the race, and recording the result. career.js
 // re-exports all of it.
 
-import { RNG, clamp, fmtTime, ordinal } from '../util.js';
+import { RNG, clamp, fmtTime, ordinal, signPct, stop } from '../util.js';
 import { ovr, dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
@@ -331,7 +331,7 @@ function ranRace(c, race, meet, P, { entry, out }) {
   const f = c.raceForm.f, L = formLabel(f), sec = formSeconds(f, race.D, c.sex, c.tier);
   entry.form = +f.toFixed(4);
   out.form = { f, label: L.label, sec };
-  out.lines.push(`Race-day form ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}%, ${L.label.toLowerCase()}.`);
+  out.lines.push(`Race-day form ${signPct(f)}, ${L.label.toLowerCase()}.`);
   c.lastRaceForm = { ...c.raceForm, s: c.season, w: entry.week, meet: meet.name };
 }
 // a fall: a sprained ankle, or only grazes
@@ -349,7 +349,7 @@ function fallLines(c, P, lines) {
  */
 function afterRace(c, race, P, tRes, out) {
   const k = c.tier === 'college' && tRes ? tRes.runners.findIndex((x) => x.r.ath.id === 'me') : -1;
-  if (k >= 0) out.lines.push(`${ordinal(k + 1)} for ${c.team.name}.`);
+  if (k >= 0) out.lines.push(`${ordinal(k + 1)} for ${stop(c.team.name)}`);
   const a = c.ath, mine = ovr(a.a);
   const exp = 1 + race.runners.filter((r) => r.ath.id !== 'me' && ovr(r.ath.a) > mine).length;
   const delta = clamp((exp - P.place) / Math.max(4, exp), -0.6, 0.6);

@@ -275,7 +275,7 @@ function bodyWeek(c, inputs, rng, report) {
   if (site == null) { settle(c, report); checkFlare(c, report); return; }
   const re = fragile?.site === site;
   const sev = clamp((b.load[site] - 3) / 2.5, 0, 1) + (re ? 0.2 : 0);
-  const type = B.injuryType(a, site, rng), cause = re ? 'early' : B.topCauses(a, site, 1)[0] ?? null;
+  const type = B.injuryType(a, site, rng), cause = re && fragile?.early ? 'early' : B.topCauses(a, site, 1)[0] ?? null;
   const inj = injure(c, type, rng, { site, sev, cause, re });
   report.injured = inj.total; report.injury = inj;
   report.body.push({
@@ -298,8 +298,8 @@ function rehab(c, report) {
   inj.plans = { ...inj.plans, [plan]: (inj.plans?.[plan] ?? 0) + 1 };
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
-  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `${label} has healed.`, k: 'good' }); }
-  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
+  if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `Your ${B.injuryName(inj.type)} healed.`, k: 'good' }); }
+  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(B.weeksOut(a))} to go.` });
 }
 
 /** @param {string} nm */
@@ -358,17 +358,18 @@ export function injure(c, type, rng, o = {}) {
 export function endInjury(c, { quiet = false, early = 0 } = {}) {
   const a = c.ath, b = a.body, inj = b.inj;
   if (!inj) return;
+  const said = early && B.weeksOut(a); // (the weeks your rehab plan still had: `early` is them at full rest)
   const h = b.hist.find((x) => x.kind === 'injury' && x.id === inj.id);
-  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = early; }
+  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = said; }
   b.inj = null; a.injury = 0;
   if (quiet) return;
-  b.back = { site: inj.site, type: inj.type, early, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
+  b.back = { site: inj.site, type: inj.type, early, said, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
   // the rehab included a return to running: the comeback isn't judged as a jump from zero
   const floor = Math.round(c.plan.miles * 0.75);
   a.miHist = a.miHist.map((x) => Math.max(x, floor));
-  if (isSite(inj.site)) comeback(b, inj.site, early);
+  if (isSite(inj.site)) { b.side[inj.site] = inj.side ?? b.side[inj.site] ?? 'left'; comeback(b, inj.site, early); }
   const label = B.injuryName(inj.type);
-  if (early) note(c, `Back ${wks(early)} early from ${label}.`, 'bad');
+  if (early) note(c, `Back ${wks(said)} early from ${label}.`, 'bad');
   else note(c, `Back running after ${label}.`, 'good');
 }
 // the site you were hurt at, as you come back: a little load, and more if you came back early
@@ -551,7 +552,7 @@ export function hurtPenalty(c) {
   if (bk && sinceBack(c, bk) <= 2) {
     pen += 0.004 + 0.003 * Math.min(3, bk.early || 0);
     const L = B.injuryName(bk.type);
-    why.push(bk.early ? `${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
+    why.push(bk.early ? `the ${L} you came back from ${wks(bk.said ?? bk.early)} early` : `legs just back from ${L}`);
   }
   pen = Math.min(0.015, pen);
   return pen > 0 ? { pen: +pen.toFixed(4), why } : null;
@@ -581,6 +582,15 @@ function mostRisen(b, start) {
   }
   return up;
 }
+/** The race `w` weeks on, if you're to run one: its load on `a`, a copy. @param {Career} c @param {Athlete} a @param {number} w */
+function raceToCome(c, a, w) {
+  const raced = (/** @type {number} */ i) => { const e = c.sched[i]; return e?.type === 'meet' && !meetSkipped(c, e) && (i > c.wi || !outThisWeek(c)) ? e : null; };
+  const e = raced(c.wi + w);
+  if (!e) return;
+  const trk = c.part === 'track', m = bodyMods(c), before = c.sched[c.wi + w - 1];
+  const b2b = before?.week === e.week - 1 && (w > 0 ? !!raced(c.wi + w - 1) : c.history.some((h) => h.s === c.season && !!h.track === trk && !!h.place && h.week === before.week));
+  B.applyLoad(a, B.raceInputs({ track: trk, event: (isIndoor(c) ? c.track?.ievents : c.track?.events)?.[0], ...(trk ? {} : courseGround(courseById(e.meet.course))), b2b }), { mul: m.mul, siteMul: m.siteMul });
+}
 // This week's chance of an injury on the current plan, and the site to watch. `mode` tries a
 // niggle choice ('train', 'cross', 'rest') for the flaring site without making it.
 /** @param {Career} c @param {Plan} [plan] @param {{mode?:NiggleMode|null}} [o] */
@@ -594,12 +604,12 @@ export function weekRisk(c, plan = c.plan, { mode = null } = {}) {
   const up = mostRisen(b, start), p = B.totalChance(ch);
   const site = Object.keys(ch).sort((x, y) => ch[y] - ch[x])[0] ?? null;
   // the most loaded spot after this week, and the chance of an injury over the next four weeks if
-  // you keep this plan and train through any flare (an injury only ever comes after a flare, so the
+  // you keep this plan, run your races and train through any flare (an injury only ever comes after a flare, so the
   // week's own chance is 0 until something is that sore)
   const top = B.worstNiggle(a);
   const most = top ? { site: top.site, load: top.load, name: B.siteName(a, top.site) } : null;
   let q = 1 - p;
-  for (let w = 1; w < 4; w++) { b.mode = 'train'; q *= 1 - B.totalChance(weekLoad({ ...c, plan }, a, inputs, null).ch); }
+  for (let w = 1; w < 4; w++) { raceToCome(c, a, w - 1); b.mode = 'train'; q *= 1 - B.totalChance(weekLoad({ ...c, plan }, a, inputs, null).ch); }
   const ahead = 1 - q;
   if (!up) return { p, site, up: null, most, ahead };
   const why = B.topCauses(a, up.site, 1).map(cause)[0] ?? null;

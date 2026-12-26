@@ -1,12 +1,13 @@
 // Career mode: the recruiting board (inbox, offers, official visits, commitment),
 // signing day, and the college off-season with the transfer portal.
 
-import { esc, clamp, fmtTime, ordinal } from '../util.js';
+import { esc, clamp, fmtTime, ordinal, stop } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
+import { fmtFlat } from '../game/bests.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
-import { bestResult } from '../game/bests.js';
+import { bestOfSeason } from '../game/proLife.js';
 import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS } from '../game/programs.js';
 import { onPage, ask, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
 
@@ -33,7 +34,7 @@ export function inboxHtml(c, n = 40) {
   if (!box.length) return '<p class="muted">Nothing yet.</p>';
   return `<ul class="inbox">${box.map((m) => {
     const p = m.pid ? programById(m.pid) : null;
-    return `<li class="msg ${m.read ? '' : 'new'} k-${m.kind}"><span class="cl" style="background:${p ? p.colors[0] : 'var(--line)'}"></span><div><div class="msg-h"><b>${esc(m.title)}</b><span class="tag">${KIND[m.kind] ?? 'Note'}</span></div><p>${esc(m.text)}</p><span class="muted when">Season ${m.s}, week ${m.w}</span></div></li>`;
+    return `<li class="msg ${m.read ? '' : 'new'} k-${m.kind}"><span class="cl" style="background:${p ? p.colors[0] : 'var(--line)'}"></span><div><div class="msg-h"><b>${esc(m.title)}</b><span class="tag">${KIND[m.kind] ?? 'Note'}</span></div><p>${esc(m.text)}</p><span class="muted when">${m.w ? `Season ${m.s}, ${m.in ? `${m.in} ` : ''}week ${m.w}` : `End of season ${m.s}`}</span></div></li>`;
   }).join('')}</ul>`;
 }
 
@@ -51,7 +52,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
     ['Program', `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
     ['School', `Academics ${esc(a.academics)}, campus life ${esc(a.life)}, facilities ${esc(a.facilities)}<br><span class="muted">${esc(a.climate)}. ${esc(a.aid)}.</span>`],
     ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
-    ['Where', `${esc(p.region)} region, ${esc(v.dist.label)}, home course ${esc(v.home?.name)}`],
+    ['Where', `${esc(p.region)} region, ${esc(v.dist.label.toLowerCase())}, home course ${esc(v.home?.name)}`],
     ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
     ...(visited ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
   ];
@@ -74,7 +75,7 @@ function profileHtml(c) {
   const s = R.recruitScore(c), b = R.best5k(c), hist = c.history.filter(placed).filter((h) => h.tier === 'hs');
   const br = hist.filter(rated).sort((x, y) => y.rating.pts - x.rating.pts)[0];
   const hs = hist.filter(bigMeet).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
-  const brTitle = br ? esc(`${br.meet}: worth ${fmtTime(br.rating.flat, br.rating.ev < 3000 ? 1 : 0)} for ${eventName(br.rating.ev)} on a flat track`) : '';
+  const brTitle = br ? esc(`${br.meet}: worth ${fmtFlat(br.rating)} on a flat track`) : '';
   return panel('What coaches see', `<div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div><div><span class="label">Score</span><b class="num">${s}</b></div><div><span class="label">Best 5K (course-adjusted)</span><b class="num">${b ? fmtTime(b.time, 0) : '—'}</b></div><div title="${brTitle}"><span class="label">Best rating</span><b class="num">${br ? br.rating.pts : '—'}</b></div><div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div>${R.trackPRs(c).map((p) => `<div><span class="label">${eventName(p.ev)} PR (track)</span><b class="num">${fmtTime(p.time, 2)}</b></div>`).join('')}</div>
     ${hs.length ? `<ul class="sched">${hs.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${h.track ? `${esc(eventName(h.event))}, ${esc(or(h.venue, courseName(h.course)))}` : esc(courseName(h.course))}</small></span><span class="rs">${ordinal(h.place)}, ${fmtTime(h.time, h.track ? 2 : 0)}</span></li>`).join('')}</ul>` : '<p class="muted" style="margin:10px 0 0">No big-meet results yet.</p>'}`);
 }
@@ -82,10 +83,12 @@ function profileHtml(c) {
 /** @param {Career} c @param {boolean} signing @param {Option[]} opts */
 function leadLine(c, signing, opts) {
   const r = R.ensureRecruit(c), committed = r.committed ? prog(r.committed) : null;
-  if (committed && (signing || c.year >= 4)) return `Committed to ${committed.name}.`;
+  if (committed && (signing || c.year >= 4)) return `Committed to ${stop(committed.name)}`;
   if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
-  return c.year < 4 ? 'Coaches are watching.' : 'Make your visits, then commit.';
+  if (c.year < 4) return Object.values(r.interest).some((v) => Number(v) >= 20) ? 'Coaches are watching.' : 'No coaches are watching yet.';
+  if (r.visitsLeft > 0) return 'Make your visits, then commit.';
+  return Object.keys(r.offers).length ? 'Your visits are done, so commit when you\'re ready.' : 'Your visits are done, but offers can still come if you race well.';
 }
 
 /** @type {Record<string, string>} */
@@ -139,7 +142,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, open } 
       m.onclick = (e) => { if (e.target === m || /** @type {Element} */ (e.target).closest('[data-ok]')) { app.closeModal(); again(d.visit); } };
       return;
     }
-    if (d.commit) { const p = prog(d.commit); return ask(app, `<h3>Commit to ${esc(p.name)}?</h3><p>Everyone else stops recruiting you.</p>`, ['Commit', 'Not yet'], () => { R.commit(c, p.id); K.note(c, `You committed to ${p.name}.`, 'good'); K.saveCareer(c); again(); }, again); }
+    if (d.commit) { const p = prog(d.commit); return ask(app, `<h3>Commit to ${esc(p.name)}?</h3><p>Everyone else stops recruiting you.</p>`, ['Commit', 'Not yet'], () => { R.commit(c, p.id); K.note(c, `You committed to ${stop(p.name)}`, 'good'); K.saveCareer(c); again(); }, again); }
     if (d.decommit) { R.decommit(c); K.note(c, 'You decommitted.', 'bad'); K.saveCareer(c); return again(); }
     const o = opts.find((x) => x.pid === d.sign);
     if (o) { K.goToCollege(c, { progId: o.pid, schol: o.schol, walkOn: o.walkOn }); onSign?.(); }
@@ -161,7 +164,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, open } 
 function offLead(c) {
   const p = myProg(c), portal = c.phase === 'portal' ? c.portal : null;
   if (portal) return `${portal.offers.length ? `${portal.offers.length} program${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'No calls yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}`;
-  const left = 4 - (c.colSeasons ?? 0), best = bestResult(c.history.filter((h) => h.s === c.season - 1 && h.tier === 'college'));
+  const left = 4 - (c.colSeasons ?? 0), best = bestOfSeason(c, c.season - 1);
   return `${plural(left, 'year')} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(best.event)}` : ''} at the ${best.meet}.` : ''}`;
 }
 /** @param {App} app @param {Career} c @param {{ onDone: (f: Flash) => void }} o */
@@ -181,7 +184,7 @@ export function offseasonScreen(app, c, { onDone }) {
   });
   onPage({ click: (b) => {
     const x = b.dataset.x;
-    if (x === 'stay') { K.stayInSchool(c); return onDone({ title: `Back at ${c.team.name}`, lines: [{ t: `A new season with ${c.team.name}.`, k: 'good' }] }); }
+    if (x === 'stay') { K.stayInSchool(c); return onDone({ title: `Back at ${c.team.name}`, lines: [{ t: `A new season with ${stop(c.team.name)}`, k: 'good' }] }); }
     if (x === 'portal') { K.enterPortal(c); return offseasonScreen(app, c, { onDone }); }
     if (x === 'return') { const was = c.schol; K.returnFromPortal(c); const same = c.schol === was; return onDone({ title: 'Back', lines: [{ t: same ? `${c.team.name} welcomed you back.` : `${c.team.name} took you back, minus the scholarship.`, k: same ? 'good' : 'bad' }] }); }
     if (!b.dataset.to) return;

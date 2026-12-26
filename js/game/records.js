@@ -2,7 +2,7 @@
 // distance, the all-time list by rating, meet records and personal bests, from every race finished
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
-import { store, fmtTime, ordinal } from '../util.js';
+import { store, fmtTime, ordinal, gapS } from '../util.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -239,6 +239,26 @@ const REAL_ROWS = [
   ['lemans', 'proW', 7385, 1645, 'Clémence Calvin (France)', 'French champion, 2016'],
   ['hyeres', 'proM', 10117, 1760, 'Ali Kaya (Turkey)', 'European champion, 2015'],
   ['hyeres', 'proW', 8087, 1547, 'Sifan Hassan (Netherlands)', 'European champion, 2015'],
+  ['fanshawe', 'proM', 10000, 1771, 'Moh Ahmed (Canada)', 'Winning time, 2025 Canadian championships'],
+  ['fanshawe', 'proW', 10000, 1978, 'Ceili McCabe (Canada)', 'Winning time, 2025 Canadian championships'],
+  ['almodovar', 'hsB', 4628, 931, 'Guillem Cuartero (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
+  ['almodovar', 'hsG', 4628, 1121, 'Paula Fernández (Spain)', 'Under-18 winning time, 2026 Spanish championships'],
+  ['getafe', 'proM', 9860, 1842, 'Rodrigue Kwizera (Burundi)', 'Winning time, 2025 Spanish championships'],
+  ['getafe', 'proW', 9860, 2170, 'Carolina Robles (Spain)', 'Spanish champion, 2025'],
+  ['getafe', 'colM', 5916, 1167, 'Oscar Gaitán (Spain)', 'Under-20 winning time, 2025 Spanish championships'],
+  ['getafe', 'colW', 5916, 1363, 'Nadia Soto (Spain)', 'Under-20 winning time, 2025 Spanish championships'],
+  ['kenyon', 'colM', 8000, 1520.3, 'Nate Julien (John Carroll)', 'Winning time, 2025 North Coast Athletic Conference'],
+  ['kenyon', 'colW', 6000, 1330.9, 'Zoe Ward (Ohio Wesleyan)', 'Winning time, 2025 North Coast Athletic Conference'],
+  ['flagstaff', 'colM', 8000, 1430.9, 'Erik Le Roux (Northern Arizona)', 'Winning time, 2026 Big Sky Championships'],
+  ['flagstaff', 'colW', 4735, 935.1, 'Ava Mitchell (Northern Arizona)', 'Winning time, 2026 Big Sky Championships (called a 5K, 4.7 km by its map)'],
+  ['grahamcreek', 'colM', 8000, 1437.2, 'Teagan Flanagan (South Alabama)', 'Winning time, 2023 Sun Belt Championships'],
+  ['grahamcreek', 'colW', 5000, 997.9, 'Molly Jones (Coastal Carolina)', 'Winning time, 2023 Sun Belt Championships'],
+  ['osage', 'colM', 8000, 1445.4, 'Alex Nolan (Southern Indiana)', 'Winning time, 2026 Ohio Valley Conference Championships'],
+  ['osage', 'colW', 6000, 1236.8, 'Shelby Lamb', 'Winning time, 2026 Ohio Valley Conference Championships'],
+  ['bluesky', 'colM', 8000, 1495.3, 'Duncan Robinson (Iona)', 'Winning time, 2026 Metro Conference Championships'],
+  ['bluesky', 'colW', 6000, 1285.2, 'Hannah Snayd (Fairfield)', 'Winning time, 2026 Metro Conference Championships'],
+  ['youthtowne', 'colM', 8000, 1424.7, 'Izaiah Steury (IU Indy)', 'Winning time, 2026 Horizon League Championships'],
+  ['youthtowne', 'colW', 6000, 1219.98, 'Julia Dill (Robert Morris)', 'Winning time, 2026 Horizon League Championships'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
@@ -348,6 +368,15 @@ const REAL_ROWS = [
   ['blueriver', 'colW', 6000, 1276.2, 'Evie Bultemeyer (Trine)', 'Winning time, 2021 NCAA Division III Great Lakes Regional'],
   ['abbey', 'colM', 10000, 1798.3, 'Isaac Harding (Grand Valley State)', 'Winning time, 2021 NCAA Division II Championships'],
   ['abbey', 'colW', 6000, 1222, 'Hannah Becker (Grand Valley State)', 'Winning time, 2021 NCAA Division II Championships'],
+  ['choctaw', 'colM', 8000, 1469.6, 'Chasen Hunt (Lynchburg)', 'Winning time, 2024 NCAA Division III South Regional'],
+  ['choctaw', 'colW', 6000, 1294.7, 'Olivia Warr (Washington and Lee)', 'Winning time, 2024 NCAA Division III South Regional'],
+  ['choctaw', 'hsB', 5000, 920.2, 'Andrew Brown (Tupelo)', '7A winning time, 2026 MHSAA state championships'],
+  ['choctaw', 'hsG', 5000, 1133.1, 'Grace Hoeniges (Northwest Rankin)', '7A winning time, 2026 MHSAA state championships'],
+  ['spokane', 'colM', 8000, 1352.6, 'Solomon Kipchoge (Washington State)', 'Winning time, 2025 West Coast Conference Championships'],
+  ['spokane', 'colW', 6000, 1175, 'Rosemary Longisa (Washington State)', 'Winning time, 2025 West Coast Conference Championships'],
+  ['spokane', 'hsB', 5000, 862.7, 'Garrett Faught (Oregon Distance Project)', 'Winning time, 2026 NXR Northwest'],
+  ['amend', 'colM', 10000, 1825.5, 'Mario Giannini (Chico State)', 'Winning time, 2024 NCAA Division II West Regional'],
+  ['amend', 'colW', 6000, 1192.7, 'Rosie Fordham (Alaska Fairbanks)', 'Winning time, 2024 NCAA Division II West Regional'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
@@ -495,6 +524,8 @@ function contextOf(race, o) {
  *   entry: (r: Runner, place: number) => Mark, fm: (t: number) => string, who: (r: Runner) => string }} Rec
  */
 
+/** The runner this screen's person ran; nobody, for one who only watched an online race (its first player isn't them). @param {Race} race */
+const yours = (race) => (race.online && !race.localId ? null : race.player);
 /**
  * Record a finished race. Returns lines for the results screen. Safe to call more than once.
  * @param {Race} race
@@ -539,7 +570,8 @@ export function recordRace(race, opts = {}) {
   courseRecords(x);
   ratedRecords(x);
   meetRecord(x);
-  if (race.player?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (race.player));
+  const P = yours(race);
+  if (P?.time != null) personalBest(x, /** @type {Runner & { time: number }} */ (P));
   saveBook(book);
   return out;
 }
@@ -562,11 +594,11 @@ function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, 
     return;
   }
   if (W.time < prev.t - 0.005) {
-    const by = (prev.t - W.time).toFixed(1);
-    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} s under ${whose(race, prev)} mark.` });
+    const by = gapS(prev.t - W.time);
+    out.lines.push({ k: 'good', t: `${label}. ${who(W)}, ${fm(W.time)}, ${by} under ${whose(race, prev, W)} mark.` });
     out.record = true;
   }
-  const P = race.player;
+  const P = yours(race);
   if (P?.time == null) return;
   // ranked among the player's own times in the book (the fastest is the personal best's line)
   const mine = merged.filter((e) => e.me);
@@ -589,12 +621,12 @@ function ratedRecords({ race, book, out, res, trk, D, div, venue, date, where, m
   const top = book.rated[div]?.at(0);
   if (before && top && (top.r ?? 0) > (before.r ?? 0) && top.d === date && top.mt === mt && top.t === t2(W.time)) {
     out.lines.push({ k: 'good',
-      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before)} ${before.r}.` });
+      t: `Best rating in the book. ${who(W)}, ${top.r}, beating ${whose(race, before, W)} ${before.r}.` });
   }
 }
 
-/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes). @param {Race} race @param {{ n: string, me?: 0 | 1 }} m */
-const whose = (race, m) => (m.me && race.player && m.n === fullName(race.player.ath) ? 'your' : `${m.n}'s`);
+/** Whose mark was beaten: yours, by name, when you're in this race (it said 'under Jordan Reyes's mark' to Jordan Reyes); 'their own' when whoever beat it had set it. @param {Race} race @param {{ n: string, me?: 0 | 1 }} m @param {import('../sim/types.js').Runner} [by] */
+const whose = (race, m, by) => { const P = yours(race); if (m.me && P && m.n === fullName(P.ath)) return 'your'; return by && m.n === fullName(by.ath) ? 'their own' : `${m.n}'s`; };
 /** @param {Rec} x */
 function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (!race.meetName) return;
@@ -603,10 +635,15 @@ function meetRecord({ race, book, out, D, div, venue, W, entry, fm, who }) {
   if (pm && W.time >= pm.t - 0.005) return;
   book.meets[mk] = { ...entry(W, 1), venue, div, D: Math.round(D), meet: race.meetName };
   if (!pm) return;
-  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm)} ${fm(pm.t)}.` });
+  out.lines.push({ k: 'good', t: `Meet record. ${who(W)}, ${fm(W.time)}, beating ${whose(race, pm, W)} ${fm(pm.t)}.` });
   out.meetRecord = true;
 }
 
+/** A career's best here at any level: the book keeps each level apart, and a pro's mile was called their first. @param {PBOwner} o @param {string} pk */
+function lifeBest(o, pk) {
+  const any = (/** @type {string} */ k) => k.replace(/\|[^|]*/, '');
+  return Object.entries(o.rows).reduce((/** @type {PBOwner['rows'][string]} */ best, [k, r]) => (r && any(k) === any(pk) && (!best || r.t < best.t) ? r : best), undefined);
+}
 /**
  * Personal bests: the quick-race runner by name, each career athlete by save; and outside a
  * career, the best rating (a career's season and career bests are in its save).
@@ -621,14 +658,16 @@ function personalBest(x, P) {
     sex, rows: {} }));
   o.name = name;
   const pk = pbKeyOf(venue, div, D, trk);
-  const pp = o.rows[pk];
+  const pp = o.rows[pk], best = ctx.m === 'career' ? lifeBest(o, pk) : pp;
   const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
   if (!pp || P.time < pp.t - 0.005) {
     o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
+  }
+  if (!best || P.time < best.t - 0.005) {
     out.pb = true;
-    const by = pp ? `by ${(pp.t - P.time).toFixed(1)} s` : 'your first';
+    const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
-  } else out.lines.push({ k: '', t: `PR still ${fm(pp.t)}.` });
+  } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);
 }

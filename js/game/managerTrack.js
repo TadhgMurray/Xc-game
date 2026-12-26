@@ -13,7 +13,7 @@
 // three a team in an event (four at a college invitational), the best suited first. Championship
 // meets score the distance events 10-8-6-5-4-3-2-1 for the top eight (relays too).
 
-import { RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
+import { gapS, RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
@@ -460,7 +460,7 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   rows.push({ id: a.id, place, time, pr: !!h.pr });
   if (meet.champ && place === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
   let mark = h.sb ? 'season best' : '';
-  if (h.pr) mark = prev ? `PR by ${(prev.time - time).toFixed(2)} s` : 'first PR';
+  if (h.pr) mark = prev ? `PR by ${gapS(prev.time - time, 2)}` : 'first PR';
   const bits = [mark, broke ? 'program record' : ''].filter(Boolean).map((b) => `, ${b}`).join('');
   const t = `${eventName(ev)}: ${nm} ${ordinal(place)} of ${of} in ${fmtTime(time, 2)}${bits}.`;
   return { t, k: place <= 3 || broke ? 'good' : '' };
@@ -540,9 +540,11 @@ function meetResult(d, meet, tm, pts) {
   const best = [...raced].sort((x, y) => x.place - y.place).at(0);
   const who = best ? byId(d, best.id) : undefined;
   const top = best ? { name: fullName(who ?? { first: '', last: '' }), place: best.place, ev: best.ev } : null;
+  const relay = tm.races.flatMap((r) => { const place = r.relay != null ? tm.done[r.k]?.place : 0; return r.relay != null && place ? [{ key: r.relay, place }] : []; })
+    .sort((x, y) => x.place - y.place).at(0);
   const entry = { s: d.season, part: d.part, track: true, week: d.sched.at(d.wi)?.week ?? 0, meet: meet.name,
     key: meet.key, course: meet.course, teamPlace: pts?.place ?? null, of: pts?.of ?? 0, score: pts?.score ?? null, top,
-    n: raced.length, prs: raced.filter((x) => x.pr).length };
+    n: raced.length, prs: raced.filter((x) => x.pr).length, ...(relay ? { relay } : {}) };
   return { entry, n: raced.length };
 }
 /**
@@ -612,7 +614,7 @@ function collegeList(d) {
     a.tq[key] = any;
   }
   d.qual[key] = d.roster.some((a) => a.tq[key]) || !!d.tq['relay:dmr'];
-  return on.length ? [good(`On the ${indoor ? 'NCAA Indoor' : 'First Round'} list now: ${on.join(', ')}.`)] : [];
+  return on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : [];
 }
 /**
  * Distance points at a championship, and the rival programs head to head.
@@ -705,15 +707,16 @@ function pickRivals(d, mine) {
   take([...all].sort((a, b) => b.s - a.s).slice(0, 15), 'national');
   return out;
 }
-export const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival',
-  national: 'National rival' };
+const RIVAL_KIND = { conf: 'Conference rival', league: 'League rival', region: 'State rival', national: 'National rival' };
+/** What a rival is: a college's second is from its region, not its state. @param {Dynasty} d @param {string} [k] @returns {string | undefined} */
+export const rivalKind = (d, k = '') => (k === 'region' && d.tier === 'college' ? 'Regional rival' : /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[k]);
 /** @param {Dynasty} d @param {string} id @param {boolean} won @param {string} meet @param {Line[]} lines */
 function h2hAdd(d, id, won, meet, lines) {
   const h = (d.h2h[id] ??= { w: 0, l: 0 });
   if (won) h.w++; else h.l++;
   h.last = { s: d.season, meet, won };
   const rv = d.rivals.find((x) => x.id === id);
-  const kind = /** @type {Partial<Record<string, string>>} */ (RIVAL_KIND)[rv?.kind ?? ''];
+  const kind = rivalKind(d, rv?.kind);
   if (!kind) return;
   const vs = `${rivalName(d, id)} (${kind.toLowerCase()})`;
   lines.push({ t: `${won ? 'Ahead of' : 'Behind'} ${vs}. ${h.w}–${h.l} against them now.`, k: won ? 'good' : '' });

@@ -1,10 +1,10 @@
 // The career hub's panels (career.js): form, the body (niggles, injuries, rehab), the
 // college program and the poll, recruiting, and the small helpers they share.
 
-import { esc, clamp, ordinal } from '../util.js';
+import { esc, clamp, ordinal, signPct } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { meetDistance, eventIn, xcDist, courseFor } from '../data/courses.js';
-import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName, injuryChances } from '../game/training.js';
+import { freshness, formLabel, SITES, INJURIES, REHAB, CAUSES, NIGGLE_WORD, niggleLevel, siteName, topCauses, becauseOf, worstNiggle, injuryFor, injuryName, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
@@ -37,11 +37,9 @@ export const potStars = (a) => clamp(Math.round((a.pot - 70) / 6), 1, 5);
 /** @param {number} v @param {number} max */
 export const pct = (v, max) => Math.round(clamp(v / max, 0, 1) * 100) + '%'; // (a meter is full at max: 114% fatigue read as a bug)
 /** a form change, signed @param {number} f */
-export function sgn(f) {
-  let s = f > 0 ? '+' : '−';
-  if (Math.abs(f) < 0.0005) s = '±';
-  return s + Math.abs(f * 100).toFixed(1) + '%';
-}
+export const sgn = signPct;
+/** what form is worth in seconds: less time is a minus @param {number} sec */
+export const secBit = (sec) => (sec ? `${sec > 0 ? '−' : '+'}${Math.abs(sec)} s` : 'under 1 s');
 /** @param {string} t */
 export const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '');
 /** @param {number} f */
@@ -81,10 +79,10 @@ function nextDist(c) {
 /** @type {Partial<Record<string, string>>} */
 const TONE = { good: 'green', bad: 'red' };
 /** @param {{ fat: number, fit: number, f: number }} pf */
-function formTip(pf) {
+function formTip(pf, stale = 0) {
   if (pf.fat > 0.9) return '<p class="muted">Your legs are heavy.</p>';
   // fresh only with the legs fresh too (it was said with fatigue at two thirds of the meter)
-  return pf.fit >= 0.45 && pf.f >= 0.008 && pf.fat < 0.55 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
+  return pf.fit >= 0.45 && pf.f >= 0.008 && pf.fat < 0.55 && stale < 0.25 ? "<p class=\"muted\">You're fit and fresh.</p>" : '';
 }
 /** What the race is over, for the form's seconds @param {Career} c @param {import('../game/career.js').Meet} meet @returns {{ over: string, meters: number }} */
 function raceOver(c, meet) {
@@ -100,7 +98,7 @@ export function formLine(c, e) {
   const meet = K.meetOf(e), pf = meet ? K.projectForm(c) : null;
   if (!pf || !meet) return '';
   const { over, meters } = raceOver(c, meet), sec = K.formSeconds(pf.f, meters, c.sex, c.tier);
-  return `Race-day form <b class="${pf.tone}">${sgn(pf.f)}</b>, ${pf.label.toLowerCase()}, <b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.`;
+  return `Race-day form <b class="${pf.tone}">${sgn(pf.f)}</b>, ${pf.label.toLowerCase()}, <b>${secBit(sec)}</b> over ${over}.`;
 }
 /** @param {Career} c @param {SchedEntry} e @param {boolean} raceWeek */
 export function formGuide(c, e, raceWeek) {
@@ -110,11 +108,11 @@ export function formGuide(c, e, raceWeek) {
   if (!pf) return `<div class="formbox bad"><div class="fb-num"><span class="label">Race-day form</span><b>—</b><span class="tag red">Injured</span></div><div class="fb-txt"><p>Losing ${fitPct(REH.rest.fit)}% fitness a week resting, ${fitPct(REH.cross.fit)}% cross-training.</p></div></div>`;
   const { over, meters } = raceWeek && meet ? raceOver(c, meet) : { over: '', meters: 0 };
   const sec = over ? K.formSeconds(pf.f, meters, c.sex, c.tier) : 0;
-  const raceBit = over ? `<b>${sec >= 0 ? '−' : '+'}${Math.abs(sec)} s</b> over ${over}.` : '';
+  const raceBit = over ? `<b>${secBit(sec)}</b> over ${over}.` : '';
   return `<div class="formbox ${pf.tone}">
     <div class="fb-num"><span class="label">${raceWeek ? 'Race-day form' : 'Form'}</span><b class="num">${sgn(pf.f)}</b><span class="tag ${TONE[pf.tone] ?? ''}">${pf.label}</span></div>
     <div class="fb-txt">${raceBit ? `<p>${raceBit}</p>` : ''}
-      ${c.lastRaceForm ? `<p class="muted">It was ${sgn(c.lastRaceForm.f)} at the ${esc(c.lastRaceForm.meet)}.</p>` : ''}${formTip(pf)}
+      ${c.lastRaceForm ? `<p class="muted">It was ${sgn(c.lastRaceForm.f)} at the ${esc(c.lastRaceForm.meet)}.</p>` : ''}${formTip(pf, c.ath.stale)}
     </div></div>`;
 }
 
@@ -145,14 +143,14 @@ export function formChart(c) {
 /** @param {number[]} l */
 const placesText = (l) => { const p = l.map((x) => ordinal(x)); return p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p.join(''); };
 const WORD = ['', 'one', 'two', 'three'];
-/** What your races did to your place in the coach's order. @param {Career} c */
+/** What your races did to your place in the coach's order (`rank` is this week's on rating and form alone, not where you were before). @param {Career} c */
 function ranText(c) {
   if (c.trial?.s === c.season && c.trial.seven && c.part !== 'track') return ' The time trial settled it.';
   const chart = K.depthChart(c), i = chart.findIndex((x) => x.me), me = chart[i];
   if (!me || me.ran.length < 2) return '';
   const how = `Your last ${WORD[me.ran.length]} races`, on = `${placesText(me.ran)} on the team`;
   if (i + 1 === me.rank) return ` ${how} kept you there: ${on}.`;
-  return ` ${how} moved you ${i + 1 < me.rank ? 'up' : 'down'} from #${me.rank}: ${on}.`;
+  return ` Rating and form alone would have you #${me.rank}. ${how} moved you ${i + 1 < me.rank ? 'up' : 'down'}: ${on}.`;
 }
 /** The coach's order: the seven and those near it, their ratings and how they've raced. @param {Career} c */
 function pickTable(c) {
@@ -248,9 +246,9 @@ export function pollPanel(c) {
 // --- the week ------------------------------------------------------------------------------
 /** @param {number} r */
 function riskLevel(r) {
-  if (r < 0.02) return 'Low';
-  if (r < 0.06) return 'Moderate';
-  return r < 0.12 ? 'High' : 'Very high';
+  if (r < 0.02) return 'low';
+  if (r < 0.06) return 'moderate';
+  return r < 0.12 ? 'high' : 'very high';
 }
 /** @param {{ p: number, up?: { to: number, name: string } | null, most?: { load: number, name: string } | null, ahead?: number } | null} wr */
 export function riskLine(wr) {
@@ -267,7 +265,9 @@ export function riskLine(wr) {
 /** @param {Career} c */
 export function nextMeetLine(c) {
   const nx = c.sched.slice(c.wi + 1).find((x) => x.type === 'meet' && !K.meetSkipped(c, x)), m = K.meetOf(nx);
-  return nx && m ? `Next meet: ${m.name} at ${m.track ? T.venueName(m) : courseOf(m.course)?.name}, week ${nx.week}.` : 'No more meets.';
+  if (!nx || !m) return 'No more meets.';
+  const at = (m.track ? T.venueName(m) : courseOf(m.course)?.name) ?? '';
+  return `Next meet: ${m.name}${m.name.includes(at) ? '' : ` at ${at}`}, week ${nx.week}.`; // (not "Cinque Mulini at Cinque Mulini")
 }
 /**
  * What a week (or weeks) did: a week's report, or the sum of several.
@@ -313,14 +313,14 @@ export function niggleCard(c) {
   const s = b.flare.site, L = niggleLevel(b.load[s]), nm = siteName(a, s);
   const why = topCauses(a, s, 2).map((k) => CAUSE[k]);
   const I = /** @type {InjuryDef} */ (INJ[injuryFor(s) ?? '']);
-  const ch = /** @type {Partial<Record<string, number>>} */ (injuryChances(a, { start: b.load, mode: 'train' }))[s] ?? 0;
+  const ch = Math.round((K.weekRisk(c, c.plan, { mode: 'train' })?.p ?? 0) * 100);
   const raceSec = K.formSeconds(0.003 * Math.max(1, L - 1), Number(nextDist(c)), c.sex, c.tier);
   return `<div class="formbox bad" id="niggle"><div class="fb-num"><span class="label">Niggle</span><b class="num">${L}/5</b><span class="tag red">${esc(cap(NIGGLE_WORD[L]))}</span></div><div class="fb-txt">
     <p><b>${esc(cap(nm))} is ${esc(NIGGLE_WORD[L])}, ${L} of 5.</b> ${why.length ? `From ${esc(becauseOf(why))}. ` : ''}It could turn into ${esc(injuryName(injuryFor(s) ?? ''))} and put you out for ${I.min}–${I.max} weeks.</p>
     <div class="plan-grid">
       <button class="plan" data-niggle="rest"><b>Rest it</b><span>About ${wks(K.settleWeeks(c, 'rest', s))} with no racing. The quickest fix.</span></button>
       <button class="plan" data-niggle="cross"><b>Cross-train</b><span>About ${wks(K.settleWeeks(c, 'cross', s))}, and you can race.</span></button>
-      <button class="plan" data-niggle="train"><b>Train through it</b><span>A ${Math.round(ch * 100)}% chance a week it gets worse, and it costs about ${raceSec} s a race.</span></button>
+      <button class="plan" data-niggle="train"><b>Train through it</b><span>${ch ? `${ch}% chance` : 'Little chance'} of an injury this week, and it costs about ${raceSec} s a race.</span></button>
     </div></div></div>`;
 }
 
@@ -329,12 +329,11 @@ export function rehabCard(c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj || !(a.injury > 0)) return '';
   const I = /** @type {InjuryDef} */ (INJ[inj.type] ?? INJ.knock);
-  const back = (/** @type {keyof typeof REH} */ p) => Math.max(1, Math.ceil(inj.left / REH[p].heal - 1e-6));
   const cost = /** @type {{ text: string }} */ (K.physioCost(c));
   const where = inj.site ? siteName(a, inj.site) : '';
-  const opt = (/** @type {keyof typeof REH} */ p, /** @type {string} */ extra = '') => `<button class="plan ${inj.chosen && inj.plan === p ? 'on' : ''}" data-rehab="${p}"><b>${esc(REH[p].label)}</b><span>Back in ${wks(back(p))}. −${fitPct(REH[p].fit)}% fitness a week.${extra}</span></button>`;
-  return `<div class="formbox bad" id="rehab"><div class="fb-num"><span class="label">Injured</span><b class="num">${a.injury} wk</b><span class="tag red">${esc(I.label)}</span></div><div class="fb-txt">
-    <p><b>${esc(I.label)}${where ? ` (${esc(where)})` : ''}${inj.re ? ', again' : ''}.</b> ${inj.cause ? `From ${esc(CAUSE[inj.cause] || inj.cause)}. ` : ''}${wks(a.injury)} to go.${inj.chosen ? '' : ' <b>Pick a rehab plan.</b>'}</p>
+  const opt = (/** @type {keyof typeof REH} */ p, /** @type {string} */ extra = '') => `<button class="plan ${inj.chosen && inj.plan === p ? 'on' : ''}" data-rehab="${p}"><b>${esc(REH[p].label)}</b><span>Back in ${wks(weeksOut(a, p))}. −${fitPct(REH[p].fit)}% fitness a week.${extra}</span></button>`;
+  return `<div class="formbox bad" id="rehab"><div class="fb-num"><span class="label">Injured</span><b class="num">${weeksOut(a)} wk</b><span class="tag red">${esc(I.label)}</span></div><div class="fb-txt">
+    <p><b>${esc(I.label)}${where ? ` (${esc(where)})` : ''}${inj.re ? ', again' : ''}.</b> ${inj.cause ? `From ${esc(CAUSE[inj.cause] || inj.cause)}. ` : ''}${wks(weeksOut(a))} to go.${inj.chosen ? '' : ' <b>Pick a rehab plan.</b>'}</p>
     <div class="plan-grid">${opt('rest')}${opt('cross')}${opt('physio', ` ${esc(cap(cost.text))}.`)}</div>
     <p class="muted" style="font-size:14px;margin:10px 0 0"><button class="btn small ghost" data-act="back-early" style="min-height:30px;padding:2px 10px">Come back now</button></p>
   </div></div>`;
@@ -353,7 +352,7 @@ function siteMode(b, s) {
   return `, ${b.mode === 'rest' ? 'resting it' : 'cross-training'}`;
 }
 /** @param {Career['ath']} a @param {{ type: string, site?: string | null } | null | undefined} inj */
-const injLine = (a, inj) => (inj ? `<p class="selline out" style="margin:0 0 8px"><b>${esc(INJ[inj.type]?.label ?? '')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}, ${wks(a.injury)} to go.</p>` : '');
+const injLine = (a, inj) => (inj ? `<p class="selline out" style="margin:0 0 8px"><b>${esc(INJ[inj.type]?.label ?? '')}</b>${inj.site ? ` (${esc(siteName(a, inj.site))})` : ''}, ${wks(weeksOut(a))} to go.</p>` : '');
 /** @param {Career['ath']} a @param {import('./screenTypes.js').Body} b @param {boolean} hasInj */
 function modeLine(a, b, hasInj) {
   if (hasInj || b.mode === 'train' || !b.modeSite) return '';
@@ -364,7 +363,7 @@ function modeLine(a, b, hasInj) {
 export function bodyPeek(c) {
   const a = c.ath, b = a.body, inj = a.injury > 0 ? b.inj : null;
   const sites = Object.keys(SITES).filter((s) => b.load[s] >= 1).sort((x, y) => b.load[y] - b.load[x]);
-  if (inj) return { peek: `${esc(INJ[inj.type]?.label ?? 'Injured')}, ${wks(a.injury)} to go`, warn: true };
+  if (inj) return { peek: `${esc(INJ[inj.type]?.label ?? 'Injured')}, ${wks(weeksOut(a))} to go`, warn: true };
   return { peek: sites.map((s) => `${esc(cap(siteName(a, s)))} ${niggleLevel(b.load[s])} of 5`).join(', ') || 'Nothing sore', warn: sites.some((s) => niggleLevel(b.load[s]) >= 3) };
 }
 /** @param {Career} c */
@@ -402,7 +401,8 @@ const plans = (p) => (p ? Object.entries(p).map(([k, n]) => `${DOING[k]?.doing ?
 const where = (h) => `${h.side ?? 'left'} ${(h.site ? SITE[h.site]?.name : undefined) ?? h.site}`;
 /** @param {BodyEvent} h @param {boolean} career */
 function injuryLi(h, career) {
-  const out = h.out != null ? `Out ${wks(h.out)}${h.early ? `, back ${wks(h.early)} early` : ''}${h.plans ? ` (${esc(plans(h.plans))})` : ''}.` : `Out about ${wks(h.weeks ?? 0)}.`;
+  const outFor = h.out != null ? `Out ${wks(h.out)}${h.early ? `, back ${wks(h.early)} early` : ''}${h.plans ? ` (${esc(plans(h.plans))})` : ''}.` : `Out about ${wks(h.weeks ?? 0)}.`;
+  const out = h.out === 0 && h.early ? `Back at once, ${wks(h.early)} early.` : outFor;
   const cause = h.cause ? `From ${esc(CAUSE[h.cause] ?? h.cause)}. ` : '';
   const ctx = career ? ` ${LVL[h.tier] ?? ''}${h.part === 'track' ? ' track' : ''}, week ${h.w}.` : '';
   return `<li><span class="wk">${career ? `S${h.s}` : `W${h.w}`}</span><span class="t"><b>${esc(INJ[h.type]?.label ?? 'Injury')}</b>${h.site ? ` (${esc(where(h))})` : ''}${h.re ? ', again' : ''}<small>${cause}${out}${ctx}</small></span><span class="rs"><span class="tag red">${h.out ?? h.weeks} wk</span></span></li>`;
@@ -411,7 +411,7 @@ function injuryLi(h, career) {
 const niggleLi = (h) => `<li><span class="wk">W${h.w}</span><span class="t">${esc(cap(where(h)))} ${esc(NIGGLE_WORD[h.level] || 'sore')} (${h.level} of 5)<small>${h.why?.length ? `From ${esc(becauseOf(h.why))}. ` : ''}${h.choice ? `You ${CHOICE[h.choice]}.` : 'No decision recorded.'}</small></span><span class="rs"><span class="tag">Niggle</span></span></li>`;
 /** @param {Career} c @param {BodyEvent[]} list @param {string} title @param {{ career?: boolean }} [o] */
 export function bodySeasonPanel(c, list, title, { career = false } = {}) {
-  if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">Healthy all season.</p>');
+  if (!list.length) return career ? '' : panel(esc(title), '<p class="muted" style="margin:0">No injuries, and nothing worse than a sore spot.</p>');
   const out = list.filter((h) => h.kind === 'injury').reduce((s, h) => s + (h.out ?? h.weeks ?? 0), 0);
   return panel('', `<div class="fc-h"><h3>${esc(title)}</h3>${out ? `<span class="tag red">${wks(out)} out</span>` : ''}</div><ul class="sched">${list.map((h) => (h.kind === 'injury' ? injuryLi(h, career) : niggleLi(h))).join('')}</ul>${career && c.ath.body.spent ? `<p class="muted" style="font-size:13px;margin:6px 0 0">Physical therapy bills: $${c.ath.body.spent.toLocaleString('en-US')}.</p>` : ''}`);
 }

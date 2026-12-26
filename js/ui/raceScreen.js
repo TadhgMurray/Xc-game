@@ -22,7 +22,7 @@ import { music } from '../music/index.js';
 import { openReport } from './report.js';
 import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
-import { setHtml, setText } from './patch.js';
+import { setRows, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
 import { padsFor } from './padMenu.js';
 import { onePad } from './padRace.js';
@@ -879,7 +879,7 @@ export class RaceView {
     const html = this.cutHud ? cutBoard(this.race, this.state.spectating || !this.P || this.cutHud.many ? this.scene.follow : this.P) : boardHtml(this.race, this.state.tab === 'team', this.myTeam ?? this.P?.teamId, this.myTeam, this.rival?.r);
     // (your row put in sight at the start of the next frame, before anything is written: read now, just after the rows
     // were, the page was laid out again there and then, a millisecond or two every quarter second)
-    if (this._hud.board !== html) { this._hud.board = html; setHtml(this.el.rows, html); this.showMe = true; }
+    if (this._hud.board !== html) { setRows(this.el.rows, html, this._hud.board); this._hud.board = html; this.showMe = true; }
   }
   /** On a phone the board scrolls: keep your own row in sight (those rows are there to show where you are). */
   boardShowMe() {
@@ -1058,8 +1058,8 @@ export class RaceView {
     // Warm aggressively while the start sheet is up (24 ms/frame) so the course is usually ready
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
     const sheet = !!$opt('.sheetc', this.root);
-    const hand = this.hand?.on ? this.hand : null;
-    if (hand) state.warm = hand.ready();
+    const hand = this.hand?.on ? this.hand : null, ready = this.hand?.ready() ?? false; // (asked in the side view too: it is how the worker hears of the bar)
+    if (hand) state.warm = ready;
     else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)

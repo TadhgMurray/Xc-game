@@ -6,7 +6,7 @@
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
-import { RNG, clamp, fmtTime, ordinal, hashStr } from '../util.js';
+import { RNG, clamp, gapS, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
@@ -666,7 +666,7 @@ function prOrSb(c, { ev, time, meet, entry, prev, out: o }) {
   if (!prev || time < prev.time) {
     ensureTrack(c).prs[ev] = { time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
     entry.pr = o.pr = true;
-    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${(prev.time - time).toFixed(2)} s.`
+    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${gapS(prev.time - time, 2)}.`
       : `PR in the ${eventIn(ev)}, ${fmtMark(time)}, your first.`);
     return;
   }
@@ -683,20 +683,24 @@ function formLine(c, D, what, entry, o) {
   const f = rf.f, L = formLabel(f), sec = K.formSeconds(f, D, c.sex, c.tier);
   entry.form = +f.toFixed(4);
   o.form = { f, label: L.label, sec };
-  o.lines.push(`Race-day form: ${f >= 0 ? '+' : ''}${(f * 100).toFixed(1)}% (${L.label}), worth about ${Math.abs(sec)} s `
-    + `${sec >= 0 ? 'in your favor' : 'against you'}.`);
+  o.lines.push(`Race-day form: ${signPct(f)} (${L.label}), worth ${sec ? `about ${Math.abs(sec)} s ${sec > 0 ? 'in your favor' : 'against you'}` : 'less than a second'}.`);
   c.lastRaceForm = { ...rf, s: c.season, w: K.current(c)?.week ?? 0, meet: what, t: 1 };
+}
+/** Whose champion you are: a Division III title is a Division III title. @param {TCareer} c @param {TrackMeet} meet */
+export function champOf(c, meet) {
+  const p = meet.champ === 'NCAA' ? K.program(c) : null;
+  return p ? divName('NCAA ', divOf(p)).trim() : meet.champ;
 }
 /** @param {TCareer} c @param {TrackMeet} meet @param {number} ev @param {number} place */
 function trackTrophy(c, meet, ev, place) {
   const base = { s: c.season, tier: c.tier, track: true, title: meet.name };
   if (meet.champ && place <= 3) {
-    c.trophies.push({ ...base, place, label: place === 1 ? `${meet.champ} champion, ${I.isIndoor(c) ? 'indoor ' : ''}${eventIn(ev)}`
+    c.trophies.push({ ...base, place, label: place === 1 ? `${champOf(c, meet)} champion, ${I.isIndoor(c) ? 'indoor ' : ''}${eventIn(ev)}`
       : `${ordinal(place)} in the ${eventIn(ev)}, ${meet.name}` });
   } else if ((meet.key === 'tncaa' || meet.key === 'incaa') && place <= 8) {
     c.trophies.push({ ...base, place: 4, label: `All-American, ${eventName(ev)}` });
   }
-  if (place === 1 && meet.champ) K.note(c, `${meet.champ} champion in the ${eventIn(ev)}.`, 'good');
+  if (place === 1 && meet.champ) K.note(c, `${champOf(c, meet)} champion in the ${eventIn(ev)}.`, 'good');
 }
 
 /**
@@ -717,7 +721,7 @@ function recordRelay(c, race, meet, cur) {
     c.ath.fatigue = clamp(c.ath.fatigue + 0.04, 0, 1.6);
     if (meet.champ && rr.place <= 3) {
       c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: rr.place,
-        label: rr.place === 1 ? `${meet.champ} champions, ${eventIn(key)}` : `${ordinal(rr.place)} in the ${eventIn(key)}, ${meet.name}` });
+        label: rr.place === 1 ? `${champOf(c, meet)} champions, ${eventIn(key)}` : `${ordinal(rr.place)} in the ${eventIn(key)}, ${meet.name}` });
     }
     K.note(c, `${meet.name}, ${CR.relayShort(key)}: ${c.team.name} ${ordinal(rr.place)} of ${rr.of} in ${fmtMark(rr.time)}. `
       + `Your leg: ${fmtMark(rr.split)}.`, rr.place <= 3 ? 'good' : '');
@@ -774,7 +778,7 @@ export function finishTrackMeet(c, meet) {
   /** @type {{ lines: string[] }} */
   const out = { lines: [] };
   if (!cur.events.length) {
-    const ev0 = meet.offer ? I.offered(meet, seasonEvents(c, t)[0]) : seasonEvents(c, t)[0]; // as this meet holds it
+    const mine = seasonEvents(c, t), ev0 = runsAt(meet, mine, c.sex).run[0] ?? mine[0]; // as this meet holds it (Zurich has no 10,000)
     c.history.push({ ...rowBase(c, meet), dist: ev0, event: ev0, place: null, why: cur.why ?? 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why ?? 'injured'] ?? 'Injured.');
   }
@@ -846,15 +850,14 @@ function throughLine(meet, q, how, head, next) {
 }
 /** The US championships, outdoors or for the World Indoors. @param {TCareer} c @param {TrackMeet} meet @param {number} ev */
 function nationalTeam(c, meet, ev) {
-  /** @type {Partial<Record<string, string[]>>} */
-  const TEAMS = { tusa: ['national team', 'US team', 'US team'], iusa: ['national team for World Indoors',
-    'US team for the World Indoors', 'US team for the World Indoors'] };
+  /** @type {Partial<Record<string, string>>} */
+  const TEAMS = { tusa: 'US team', iusa: 'US team for the World Indoors' };
   const what = TEAMS[meet.key];
   if (!what) return [];
   const e = eventIn(ev);
-  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what[1]}, ${e}` });
-  K.note(c, `You made the ${what[2]} in the ${e}.`, 'good');
-  return [`You made the ${what[0]} in the ${e}.`];
+  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what}, ${e}` });
+  K.note(c, `You made the ${what} in the ${e}.`, 'good');
+  return [`You made the ${what} in the ${e}.`];
 }
 
 /** Races (simulates) every event you have at this meet and closes it out. @param {TCareer} c @param {TrackMeet} meet */
