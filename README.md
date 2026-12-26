@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 112 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 113 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Seventy-three more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+Seventy-four more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -315,6 +315,8 @@ Hunaudières at Le Mans, France (French championships of 2016), the racecourse b
 
 Hippodrome des Allègres at Montauban, France (French championships of 2021) is traced from the official course map, the loops drawn on an aerial photo, registered on the IGN photo by matching features: 1.7 m at the middle, 2.7 m at the 90th percentile. The map draws shared stretches side by side; here they are one line down their middle, moved up to 8 m where it touched the lane behind the track. As traced, the start is 1,110 m (1,050 on the map), the middle loop 1,763 (1,748), the large loop 2,338 (2,250) and the finish 297 (275), and the whole is shortened 3.5% to the real 9,823 m. The hairpins are opened to a 7 m radius. The shorter races are its last part, where the real ones all left from the start field. A 227 m stretch joins the finish to the start and is run only in races longer than 9,823 m. The land and trees are from IGN's laser scan (LiDAR HD, June 2022) and the photo is IGN's BD ORTHO. No winning time was found to check it against. A boulevard finished since the race crosses the lane at the south end.
 
+Hippodrome de Vittel in eastern France (French championships of 2019) is traced from the official course map, the loops drawn on an aerial photo, registered on the IGN photo by matching features: 1.8 m at the middle, 2.8 m at the 90th percentile. Loops drawn side by side are one line down their middle. As traced, the start is 762 m (800 on the map), the middle loop 1,859 (1,800), the large loop 2,184 (2,100) and the finish 300 (300), and the whole is shortened 2.8% to the real 10,200 m. The hairpins are opened to a 7 m radius, and the low jumps built for the race are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 517 m stretch joins the finish to the start and is run only in races longer than 10,200 m. The land and trees are from IGN's laser scan (LiDAR HD, January 2025) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
+
 The distances are the real ones. High school races are 5K, except at Van Cortlandt Park, where they're 2.5 miles (4.02 km), and Mt. SAC, where the course is 2.93 miles. College men run 8K and college women 6K, NCAA nationals are 10K and 6K, and the pros run 10K, except at Parliament Hill, where the English National is 12K for men and 8K for women. Moesgaard and Bathurst use their championship distances: 10.24 km for Aarhus 2019 and 10 km for Bathurst 2023. Belgrade is 10 km on the 2 km lap of the 2024 world championships, and the NCAA courses at Apalachee and Stillwater are 10K and 6K at nationals, like Terre Haute. Crystal Springs is 2.95 miles for high schools; Gans Creek is 10K and 6K at nationals (8K and 6K otherwise); the Paul Short Run at Lehigh is 8K and 6K; Abbotstown uses the 2021 European distances (10 km and 8 km); Itálica is 9.55 km for both races and Elgoibar 9.707 km and 7.62 km, as in 2026. Detweiller Park is 3 miles for high schools and Woodward Park, Belmont Plateau, McAlpine, Dannehl, Hershey and Obetz 5K. Rim Rock and Watts are 10K and 6K for college runners, and West Windsor 8K and 6K (on all three the 6K runs the last 6 km of the longer route). Agri Park is 10K and 6K for college runners. Michigan International Speedway is 5K. Les Bolstad is 8K and 6K. Bowdoin Park is 5K. Atapuerca is 6.821 km for both races. Panorama Farms and Tom Sawyer Park are 10K and 6K at nationals. Kololo uses the 2017 world championship distance, 9.858 km for both races; Fukuoka the 2006 distances, 12 km and 8 km; Bydgoszcz the 2013 laps as re-measured after the race, 11.148 km and 7.488 km; and La Mandria the 2022 European distances as listed in the results, 9.672 km and 7.662 km.
 
 Winning times are calibrated against real races. An average-strength field at a championship should land close to real results:
@@ -415,6 +417,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Hippodrome de Challans, 9.84 km / 8.99 km (2025 French championships) | 28:57 / 29:59 |
 | Hunaudières, Le Mans, 11.645 km / 7.385 km (2016 French championships) | 36:40 / 26:04 |
 | Hippodrome des Allègres, Montauban, 9.823 km / 8.623 km (2021 French championships) | 28:39 / 28:33 |
+| Hippodrome de Vittel, 10.2 km / 9.1 km (2019 French championships) | 29:54 / 30:18 |
 | Kampala 2017, 9.858 km | 27:52 / 31:52 |
 | Fukuoka 2006, 12 km / 8 km | 34:39 / 25:49 |
 | Bydgoszcz 2013, 11.148 km / 7.488 km | 32:11 / 24:14 |
