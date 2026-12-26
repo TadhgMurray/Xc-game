@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 const own = new Map();
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => own.get(k) ?? null, setItem: (k, v) => own.set(k, String(v)), removeItem: (k) => own.delete(k) });
-const { awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
+const { TRACK, awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
@@ -14,6 +14,7 @@ const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 
+TRACK.on = true; // (as it will be)
 /** a finished race of n: a0 first, seven to a team */
 const done = (award, n, { track = false, meet = 'A meet' } = {}) => {
   const res = Array.from({ length: n }, (_, i) => ({ place: i + 1, r: { time: 900 + i, teamId: `t${i % 9}`, team: { name: `T${i % 9}` }, ath: { id: `a${i}` } } }));
