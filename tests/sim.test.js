@@ -300,3 +300,4 @@ await import('./courseFold.test.js');
 // the race's sound (audio.js)
 await import('./sound.test.js');
 await import('./autoPace.test.js');
+await import('./newHeight.test.js');
