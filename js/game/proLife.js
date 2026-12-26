@@ -79,6 +79,16 @@ export function newWinter(c) {
   return pending(c);
 }
 
+/** How much a college result says to a club: how big the meet was, less for every place down. @type {Record<string, number>} */
+const WEIGHS = { nationals: 100, tncaa: 100, incaa: 100, regional: 70, tregional: 70, conf: 60, tconf: 60, iconf: 55 };
+/** The three college results a club would look at first, one a meet a season. @param {Career} c */
+export function bestCollege(c) {
+  const v = (/** @type {{ key: string, place?: number | null }} */ h) => (WEIGHS[h.key] ?? 40) - 12 * Math.log2(Number(h.place));
+  const seen = new Set();
+  return c.history.filter((h) => h.tier === 'college' && Number(h.place) > 0).sort((a, b) => v(b) - v(a) || b.s - a.s)
+    .filter((h) => { const k = `${h.key}:${h.s}`; return seen.has(k) ? false : seen.add(k); }).slice(0, 3);
+}
+
 // --- the money ------------------------------------------------------------------
 /** @param {Career} c what there is to spend: savings, and the contract less a winter's living (a job pays for that without one) */
 export function toSpend(c) {
