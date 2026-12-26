@@ -6,6 +6,7 @@ import { courseById, meetDistance } from '../data/courses.js';
 import { divFor, flat5k } from './career.js';
 import { active, scopeOf } from './rivals.js';
 import { shortMeet } from './schedule.js';
+import { inJv } from './varsity.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {import('./career.js').Line} Line */
@@ -57,7 +58,7 @@ function placeGoal(c) {
   const was = racesOf(c, c.season - 1), meets = c.sched.flatMap((e) => (e.type === 'meet' && !e.meet.track ? [e.meet] : []));
   const big = [...meets].reverse().find((m) => ['nationals', 'state', 'trials'].includes(m.key) && was.some((h) => h.key === m.key && c.tier === h.tier));
   const m = big ?? meets.find((x) => x.key === 'conf') ?? meets.find((x) => x.key === 'trials') ?? meets.at(-1);
-  if (!m) return null;
+  if (!m || (!big && inJv(c, m))) return null; // (a place in the JV race isn't one to want all season)
   const p = was.find((h) => h.key === m.key && h.tier === c.tier)?.place ?? null;
   // (halfway up the field you beat last year; from near the front there's only the front)
   const v = p ? PLACES.findLast((x) => x <= Math.max(1, Math.round(p * 0.5))) ?? 1 : 10;

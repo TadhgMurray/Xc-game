@@ -76,7 +76,7 @@ export function randomLook(rng, sex, nation, origin = null) {
 /**
  * @typedef {{ sex?: 'M'|'F', level?: number, spread?: number, nation?: string|null, age?: number,
  *   first?: string|null, last?: string|null, tactic?: Tactic, region?: string|null, tier?: string|null,
- *   book?: import('./naming.js').NameBook|null }} AthleteOpts
+ *   book?: import('./naming.js').NameBook|null, min?: number }} AthleteOpts
  */
 
 /**
@@ -87,10 +87,10 @@ export function randomLook(rng, sex, nation, origin = null) {
  */
 export function makeAthlete(rng, {
   sex = 'M', level = 55, spread = 9, nation = null, age = 16, first, last, tactic, region = null, tier = null,
-  book = null,
+  book = null, min = 20,
 } = {}) {
-  const end = clamp(Math.round(rng.normal(level, spread * 0.55)), 20, 99);
-  const near = (bias = 0, sd = 9) => clamp(Math.round(rng.normal(end + bias, sd)), 15, 99);
+  const end = clamp(Math.round(rng.normal(level, spread * 0.55)), min, 99);
+  const near = (bias = 0, sd = 9) => clamp(Math.round(rng.normal(end + bias, sd)), Math.min(15, min), 99);
   const a = { end, spd: near(-4, 11), hil: near(-3, 10), mud: near(-6, 12), kck: near(-5, 12), iq: near(-8, 12),
       con: near(-6, 11) };
   const t = tactic ?? naturalTactic(rng, a);

@@ -304,6 +304,7 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
 await import('./slowRunner.test.js');
+await import('./varsity.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');

@@ -149,7 +149,8 @@ export * from './careerMeet.js';
  *   est: rated on the course's usual day; a manager's runners keep only pts, flat and ev
  * @typedef {{s:number, tier:Tier, year:number, week:number, meet:string, key:string, course:string, dist:number,
  *   of:number, place?:number|null, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
- *   form?:number, open?:boolean}} ResultBase
+ *   form?:number, open?:boolean, jv?:boolean, firsts?:string[]}} ResultBase
+ *   jv: run in the JV race; firsts: what it was the first of, said on the results (varsity.js)
  * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'} TrackWhy why you didn't race a track meet
  * @typedef {ResultBase & {time?:number, teamPlace?:number|null, teamScore?:number|null, teams?:number,
  *   win?:number|null, why?:RaceWhy, track?:undefined, indoor?:undefined,
@@ -234,6 +235,8 @@ export * from './careerMeet.js';
  * @property {Form|null} [raceForm]
  * @property {Form & {s:number, w:number, meet:string, t?:1}} [lastRaceForm] t: on the track
  * @property {RaceWhy|null} [raceWhy]
+ * @property {boolean} [raceJv] the race just made is the meet's JV race (varsity.js)
+ * @property {number} [seven] the season you made the seven, having raced JV
  * @property {{pen:number, why:string[], s:number, wi:number}|null} [raceHurt]
  * @property {Record<string, boolean>} [skip] meets a coach skips
  * @property {number} [fragile]
@@ -331,6 +334,8 @@ export const TALENT = {
 // js/data/stars.js sit at about 94 to 97, and a 96 at their best runs close to the records)
 
 const CLASS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
+/** @param {number} year */
+export const classOf = (year) => CLASS[Math.min(4, Math.max(1, year)) - 1];
 /** @type {Record<Tier, [DivKey, DivKey]>} */
 const DIV = { hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] };
 /** @param {Tier} tier @param {Sex} sex @returns {DivKey} */
