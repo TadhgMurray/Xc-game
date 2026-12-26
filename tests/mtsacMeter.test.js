@@ -40,7 +40,7 @@ test('the fences, the wall and the track\'s edge stand at the same place on the 
 });
 
 test('the road\'s lines are painted along the road itself, once, and never off it', () => {
-  const v = /** @type {any} */ ({ sc: { course } }), lines = coursePaint(v), two = lines.filter((q) => q[2] === '#e2b430');
+  const v = /** @type {any} */ ({ sc: { course } }), all = coursePaint(v), lines = all.filter((q) => q[2] !== '#e9ebe4'), two = lines.filter((q) => q[2] === '#e2b430');
   assert.equal(two.length, 2, 'one double line, however many times the course is on the road');
   assert.equal(new Set(lines.map(([P]) => P[0].join())).size, lines.length, 'no line twice');
   for (const [P, w, col] of lines) {
@@ -50,6 +50,10 @@ test('the road\'s lines are painted along the road itself, once, and never off i
     });
     assert.ok(P.length > 300 && w < 0.5);
   }
+  // the training track's field: its two sides, two ends and 21 lines across it, all on its turf
+  const field = all.filter((q) => q[2] === '#e9ebe4');
+  assert.equal(field.length, 25);
+  for (const [P] of field) for (const [x, y] of P) assert.ok(onGround(v, x, y, 0.5), `the field's lines on the field at ${x}, ${y}`);
   two[0][0].forEach(([x, y], i) => { const [p, q] = two[1][0][i]; assert.ok(Math.abs(Math.hypot(x - p, y - q) - 0.28) < 0.05, `side by side at ${x}, ${y}`); });
   assert.deepEqual(coursePaint(/** @type {any} */ ({ sc: { course: { id: 'vcp' } } })), []);
 });

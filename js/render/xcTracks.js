@@ -209,7 +209,7 @@ function squaresOf(v) {
   const id = v.sc.course.id, got = SQUARES.get(id);
   if (got) return got;
   /** @type {Map<number, number[][][]>} */ const M = new Map();
-  const four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+  const four = groundOf(v).filter(({ g }) => !g.litter).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
   for (const q of four) {
     const lo = (/** @type {number} */ k) => Math.floor((Math.min(...q.map((p) => p[k])) - 1) / SQ), hi = (/** @type {number} */ k) => Math.floor((Math.max(...q.map((p) => p[k])) + 1) / SQ);
     for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y); M.set(k, [...M.get(k) ?? [], q]); }

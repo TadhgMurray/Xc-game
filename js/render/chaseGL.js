@@ -52,7 +52,7 @@ const SOLID = 145;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
-const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]] };
+const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]], turf: [[0.25, 0, 0, 0], GROUND_COL.lawn ?? '#5d8a38'] };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
 const WHITE = [1, 1, 1], ALL = [1, 1, 1, 1];

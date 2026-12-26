@@ -9,8 +9,8 @@
  * band: the ground between two lines of points
  * surf: what it's made of ('road': the asphalt of the roads around, with its shoulders, chaseRoads.js); col: its color, if
  * not that surface's own. over: laid over the course, not under it. curve: a band's two sides curved through their points; worn:
- * no curb, its edges broken up into the ground beside
- * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean }} Ground
+ * no curb, its edges broken up into the ground beside. litter: only what lies on the ground, so trees and grass grow up through it
+ * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'turf' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean, litter?: boolean }} Ground
  */
 /**
  * ground: what there is
@@ -77,24 +77,37 @@ export const PAVED = {
   // the road, and is over all of these and the grass between them: what's run on is what is there
   mtsac: { bare: [[0, 159], [2572, 2689], [4038, 4160], [4245, 4262]], ground: [
     { surf: 'paved', over: true, band: [
-      [[104, 2], [122, -30], [142, -70], [158, -98], [174, -124], [187, -148], [205, -180], [226, -215], [247, -250], [265, -280], [282, -310], [300, -340], [319, -370], [334, -400], [344, -420], [357, -440], [368, -460], [371, -471], [364, -478]],
+      [[104, 2], [122, -30], [142, -70], [158, -98], [174, -124], [187, -148], [205, -180], [226, -215], [247, -250], [265, -280], [282, -310], [300, -340], [316.8, -370], [332.9, -400], [343.3, -420], [357, -440], [368, -460], [371, -471], [364, -478]],
       [[89, -9], [105, -35], [125, -73], [142, -99], [159, -124], [171, -150], [188, -180], [209, -215], [230, -250], [247, -283], [264, -308], [281, -340], [299, -372], [313, -400], [323, -420], [334, -441], [346, -461], [352, -472], [357, -478]]] },
-    // (the worn ground the race comes off the verge on, over the planting to the road)
+    // (the training track beside the road to the stadium: its walk; the red band around the field and the wide apron down its far
+    // side, with the notch the throwing circle is in; the turf. Paving in a track's color: the start line and the 8 km's way over
+    // lie on it, and their ropes' stakes are left out of a running track)
+    { surf: 'paved', col: '#b3ada0', band: [[[289.9, -268.6], [284.6, -274.3], [282.9, -281.8], [285.2, -289.3], [300.3, -313.5], [320.1, -345.2], [335.3, -369.4], [341.0, -374.7], [348.5, -376.4], [355.9, -374.2]], [[337.4, -238.9], [338.5, -240.6], [341.4, -245.3], [345.4, -251.6], [360.5, -275.9], [380.3, -307.5], [395.5, -331.8], [399.4, -338.1], [402.4, -342.8], [403.4, -344.5]]] },
+    { surf: 'paved', col: '#b3ada0', band: [[[336.6, -239.4], [402.6, -345.0]], [[367.9, -219.8], [433.9, -325.4]]] },
+    { surf: 'paved', col: '#b5523b', band: [[[296.2, -265.5], [290.2, -271.9], [288.3, -280.5], [290.8, -288.9], [304.4, -310.7], [323.8, -341.7], [337.4, -363.4], [343.9, -369.4], [352.5, -371.4], [360.9, -368.8]], [[337.8, -239.5], [339.0, -241.4], [342.3, -246.7], [346.8, -253.9], [360.4, -275.7], [379.8, -306.7], [393.4, -328.5], [397.9, -335.7], [401.2, -340.9], [402.4, -342.9]]] },
+    { surf: 'paved', col: '#b5523b', band: [[[336.9, -240.0], [353.3, -266.2]], [[356.4, -227.8], [372.8, -254.0]]] },
+    { surf: 'paved', col: '#b5523b', band: [[[353.3, -266.2], [401.6, -343.4]], [[383.4, -247.3], [431.7, -324.6]]] },
+    { surf: 'turf', band: [[[300.3, -269.2], [295.7, -274.1], [294.2, -280.7], [296.2, -287.1], [310.2, -309.5], [328.1, -338.1], [342.1, -360.4], [347.0, -365.0], [353.5, -366.5], [360.0, -364.6]], [[340.6, -244.0], [341.5, -245.5], [344.0, -249.5], [347.5, -255.0], [361.5, -277.4], [379.4, -306.0], [393.4, -328.4], [396.8, -333.9], [399.3, -337.9], [400.2, -339.4]]] },
+    // (the worn ground the race comes off the grass on, over the planting to the road)
     { surf: 'dirt', over: true, worn: true, way: [[371, -369.4, 5], [364, -373.2, 5.4], [355, -378.2, 6], [346.4, -383.2, 6.6], [338.4, -388.4, 7], [332, -394, 7.4]] },
     // (the lot: its north side, on under the footbridge and out onto the road between the two plantings; the rest of it; the road
-    // that comes in behind the trees, beside the verge the race is on)
+    // that comes in behind the trees, beside the strip the race is on)
     { surf: 'paved', over: true, curve: true, worn: true, band: [
-      [[332.3, -395.4], [337, -392.6], [341, -390], [343.4, -387.8], [349, -386], [356, -382.6], [363, -378.2], [372, -373.3], [382, -368], [391, -363]],
-      [[338, -402.6], [342.5, -400.3], [346.6, -397.8], [349.6, -395], [351.2, -391.2], [354, -388.6], [358.5, -388], [372, -386], [391, -382], [394, -371]]] },
+      [[330.6, -396.4], [337, -392.6], [341, -390], [343.4, -387.8], [349, -386], [356, -382.6], [363, -378.2], [372, -373.3], [382, -368], [391, -363]],
+      [[334.6, -404.4], [342.5, -400.3], [346.6, -397.8], [349.6, -395], [351.2, -391.2], [354, -388.6], [358.5, -388], [372, -386], [391, -382], [394, -371]]] },
     { surf: 'paved', over: true, curve: true, band: [
       [[340.5, -411], [350, -407.5], [356, -404], [358.4, -397], [358.6, -390], [363, -386], [372, -382]],
       [[368, -464], [377, -457], [388, -441], [391, -425], [395, -411], [394, -397], [391, -380]]] },
+    // (from 2,475 m to 2,540 m the crowns of the trees along it hang over all but its near edge, in the photographs of 2022, 2025
+    // and 2026: that edge, and the leaf litter under them)
+    { surf: 'dirt', col: '#7b6648', over: true, curve: true, worn: true, litter: true, band: [
+      [[452, -334], [446, -335.5], [439, -337.5], [430, -341], [420, -345.8], [410.5, -351.2], [402.5, -356.8], [400.5, -361]],
+      [[454, -339.5], [450, -342], [443, -345.4], [434, -349.4], [424, -354.4], [415, -360], [407.5, -364.6], [402.5, -366.4]]] },
     { surf: 'paved', over: true, curve: true, worn: true, band: [
       [[471, -209], [470.5, -245], [469.5, -280], [469, -302], [467.5, -312], [463.5, -318], [457, -322.8], [450, -327.3], [443, -332], [434, -336.8], [425, -341.4], [415, -346.8], [405, -353], [396, -359.6], [390, -363.6]],
-      [[479, -209], [478.3, -245], [477.3, -280], [477, -302], [476.5, -316], [473.5, -325.5], [466, -330.5], [455, -333.6], [447, -338], [438, -343], [429, -348], [419, -353.6], [409.5, -360], [401, -366.6], [393, -372]]] },
-    // (the sidewalk along the road, down to the lot's way in and on past it)
-    { surf: 'paved', col: '#b3ada0', over: true, way: [[288, -317, 1.6], [300, -338.4, 1.6], [312, -359, 1.6], [322, -377.6, 1.6], [331.6, -394.6, 1.6]] },
-    { surf: 'paved', col: '#b3ada0', over: true, way: [[336.6, -403.4, 1.6], [343, -414.6, 1.4], [351, -428.6, 1]] },
+      [[479, -209], [478.3, -245], [477.3, -280], [477, -302], [476.5, -316], [473.5, -325.5], [466, -330.5], [455, -333.6], [446.9, -335.2], [439.3, -337.2], [430.4, -340.6], [420.6, -346], [411.4, -352], [403.4, -357.6], [400, -363], [394, -370.5]]] },
+    // (the sidewalk along the road, right behind its curb, on over the lot's way out)
+    { surf: 'paved', col: '#b3ada0', over: true, way: [[256.4, -262, 1.8], [267.2, -281, 1.8], [278, -300, 1.8], [289.6, -320, 1.8], [301.3, -340, 1.8], [312, -359, 1.8], [317.6, -369.8, 1.8], [323, -380, 1.8], [328.4, -390, 1.8], [333.8, -400, 1.8], [339, -410, 1.8], [344.2, -420, 1.6], [350.4, -430, 1.2]] },
     // (the lot across the lawn)
     { surf: 'paved', over: true, band: [
       [[251, -303], [259, -320], [269, -340], [280, -360], [290, -379], [297, -391]],

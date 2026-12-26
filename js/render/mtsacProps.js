@@ -197,7 +197,7 @@ export function xcSpecialVerge(v, F, a, b, { d, vw }) {
 
 /**
  * The paint on the Airstrip, for the 3D ground (chaseGL.js; a running track's: xcTracks.js): the double yellow line down its
- * middle, the dashed lane line in its west half (video 10:50), the red curb down its east side as far as the lot, and the gutters. Painted along
+ * middle, the dashed lane line in its west half (video 10:50), and its curbs; and the training track's football field. Painted along
  * the road itself (paved.js), once, however often and at whatever slant the course goes over it: along the course, they were a set
  * for each time it does, crossing each other and ending wherever it left the road.
  * Each is [points every meter or so, width (m), color, dash: [on, every] meters or null].
@@ -221,9 +221,21 @@ export function coursePaint(v) {
     return out;
   };
   return [[along(0.5, -0.14, -452), 0.1, '#e2b430', null], [along(0.5, 0.14, -452), 0.1, '#e2b430', null],
-    [along(0.76, 0, -446), 0.12, '#ecebe4', [3, 12]], [along(0, 0.1, -404), 0.14, '#b83a32', null],
-    // (its concrete gutters: where the grass begins, the edge of a road and not of a picture)
-    [along(0, -0.2, -404), 0.4, '#bdb7a8', null], [along(1, 0, -440), 0.4, '#bdb7a8', null]];
+    [along(0.76, 0, -446), 0.12, '#ecebe4', [3, 12]], // (its concrete curbs: where the grass or the sidewalk begins, the edge of a road and not of a picture)
+    [along(0, 0, -436), 0.4, '#cfcabc', null], [along(1, 0, -440), 0.4, '#bdb7a8', null], ...yards()];
+}
+
+/** the training track's football field: its sides and ends, and a line every five yards between the goal lines (traced: paved.js)
+ * @returns {[number[][], number, string, null][]} */
+function yards() {
+  const [ox, oy] = [340.6, -244], ux = 0.8479, uy = 0.5302; // (its far corner by the track; across it, and along it square to that)
+  /** @param {number} a0 @param {number} b0 @param {number} a1 @param {number} b1 @returns {[number[][], number, string, null]} */
+  const line = (a0, b0, a1, b1) => {
+    const n = Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 2);
+    return [Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n, b = b0 + ((b1 - b0) * i) / n; return [ox + a * uy + b * ux, oy - a * ux + b * uy]; }), 0.12, '#e9ebe4', null];
+  };
+  const A = 1.4, Z = 111.1, L = -49.3, R = -0.5;
+  return [line(A, L, Z, L), line(A, R, Z, R), line(A, L, A, R), line(Z, L, Z, R), ...Array.from({ length: 21 }, (_, i) => line(A + 9.14 + i * 4.572, L, A + 9.14 + i * 4.572, R))];
 }
 
 /** Course-surface overlays: 8-lane track markings & inner curb on track-finish sections, plus Mt. SAC roads & fences.
@@ -246,8 +258,6 @@ export function xcSpecialSurface(v, F, a, b, d) {
   if (inSpans(mtsacMeter(v.sc.track, a.s), ROAD_LINES)) {
     ctx.strokeStyle = F.fog('#e5b832', d);
     for (const o of [-0.14, 0.14]) v.line(ctx, v.pt(a, o, 0.03), v.pt(b, o, 0.03), 0.1);
-    ctx.strokeStyle = F.fog('#b83a32', d);
-    v.line(ctx, v.pt(a, a.hw - 0.1, 0.04), v.pt(b, b.hw - 0.1, 0.04), 0.14);
   }
 }
 
