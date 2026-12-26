@@ -231,6 +231,8 @@ const REAL_ROWS = [
   ['cave', 'hsB', 5000, 896.2, 'Yohanes van Meerten (Flagstaff)', 'Course record, 2025 state championships'],
   ['cave', 'hsG', 5000, 1085.8, 'Taylor Drewry (Basha)', 'Division I winning time, 2025 state championships'],
   ['nrc', 'hsB', 5000, 949.57, 'Ethan Jones (Cache)', '4A winning time, 2025 state championships'],
+  ['toro', 'hsB', 4828, 921, 'Jorge Estrella (Andrew Hill)', 'Division II winning time, 2017 section championships'],
+  ['toro', 'hsG', 4828, 1067.3, 'Mari Friedman (Santa Cruz)', 'Division IV winning time, 2017 section championships'],
   ['trentham', 'hsB', 6000, 1187, 'Corban Holmes (Bethlehem College)', 'NZ Secondary Schools champion, 2026'],
   ['trentham', 'hsG', 4000, 898, 'Denika Clooney (Otamatea High School)', 'NZ Secondary Schools champion, 2026'],
   ['plouay', 'proM', 10010, 2018, 'Morhad Amdouni (France)', 'French champion, 2018'],
