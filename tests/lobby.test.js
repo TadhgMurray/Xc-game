@@ -91,7 +91,7 @@ test('the host leaving the lobby hands it to the next player, with the settings,
   assert.equal(H2.chat.at(-1).t, 'see you at the line');
   // the others hear the new host and follow it
   assert.equal(e2[0][0], 'handoff'); assert.equal(e2[0][1].name, 'Hana host1');
-  assert.deepEqual(e2.at(-1), ['newHost', 'g1']);
+  assert.deepEqual(e2.at(-1), ['newHost', 'g1', 'host1']);
   assert.equal(g2.hostPid, 'g1'); assert.equal(g3.hostPid, 'g1');
   assert.ok(!e2.some((e) => e[0] === 'hostGone'));
   // and the new lobby works: start a race, a guest's controls reach the new host
@@ -156,10 +156,12 @@ test('the host leaving mid-race ends the race for the guests, and the lobby carr
   const H = host(net), g1 = guest(net, 'g1'), g2 = guest(net, 'g2');
   g1.setMe({ ready: true }); g2.setMe({ ready: true });
   tickAll(H, g1, g2);
-  H.start(11);
+  H.start(11); g1.setMe({ ready: false }); g2.setMe({ ready: false }); // (as the race screen does)
   const got = events(g2, ['handoff']);
   H.close();
   assert.equal(got[0][1].ph, 'race', 'the race screen is told, and shows the standings');
+  assert.ok(!g1.live().isHost, 'a race would be gone on with first, if anyone here ran it (takeover.test.js)');
+  pass(S.TAKE_NONE_MS + 1500, g1);
   const H2 = g1.live();
   assert.equal(H2.lobby.ph, 'lobby'); assert.equal(H2.lobby.rid, 1);
   assert.ok(H2.list().filter((p) => !p.host).every((p) => !p.ready), 'everyone readies up again');

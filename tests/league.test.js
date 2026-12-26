@@ -81,3 +81,23 @@ test('league: entries are checked, a friend is in the field, results and the tab
   delete mine.mp;
   globalThis.localStorage.removeItem('harrier.leagues');
 });
+
+test('a live league race is the same in the friend\'s game, step by step, so that it can go on there', async () => {
+  const { packField, unpackField } = await import('../js/ui/leagueLive.js');
+  const { raceChecksum } = await import('../js/net/protocol.js');
+  for (const seed of [3, 11, 28]) {
+    const c = make({ seed }), theirs = make({ first: 'Fran', last: 'Friend', school: HS_TEAMS.Southwest[1], seed: seed + 40 }), ev = toFirstMeet(c);
+    K.advanceWeek(c);
+    const gid = G.leagueId('you2');
+    G.setLive('you2', G.entryFromCareer(theirs));
+    let race; try { race = K.buildMeet(c, ev.meet, { players: [gid] }); } finally { G.setLive(null); }
+    assert.ok(race.runners.some((r) => r.ath.id === gid));
+    race.runners.find((r) => r.ath.id === 'me').csPen = 0.0123;
+    const f = JSON.parse(JSON.stringify(packField(race, { hostUid: 'me1', guestUid: 'you2' })));
+    const there = unpackField(f, { meUid: 'you2', course: ev.meet.course, div: race.divKey });
+    assert.ok(there, 'it is taken');
+    for (const x of [race, there]) for (const r of x.humans ?? x.runners.filter((q) => q.isPlayer)) Object.assign(r.ctrl, { auto: true });
+    for (let i = 0; i < 20000 && !race.done; i++) { race.step(0.1); there.step(0.1); assert.equal(raceChecksum(there), raceChecksum(race), `seed ${seed}, at ${race.t}`); }
+    assert.deepEqual(there.runners.map((r) => r.time), race.runners.map((r) => r.time));
+  }
+});
