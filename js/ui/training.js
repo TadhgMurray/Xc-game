@@ -106,7 +106,7 @@ export function weekGrid(wk) {
 function weekKeys(wk, { ath, est, event }) {
   const keys = wk.days.filter((d) => isKey(d.s)).map((d) => {
     const t = ath && est ? W.targetText(ath, est, d.s, event) : '';
-    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t)}</span>` : ''}</li>`;
+    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : ''}</li>`;
   }).join('');
   return keys ? `<ul class="wkeys">${keys}</ul>` : '';
 }
