@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const { PixelPeople } = await import('../js/render/pixelPeople.js');
 
 const people = () => new PixelPeople(/** @type {any} */ ({ timeScale: 1, dpr: 1, fine: 1, art: { width: 800, height: 600 } }));
-const made = () => { const px = new Uint32Array(6).fill(0xff102030); return { px, pp: px, cut: [0, 0, 2, 3], at: 0 }; };
+const made = () => { const px = new Uint32Array(6).fill(0xff102030); return { px, pp: px, cut: [0, 0, 2, 3], at: 0, prof: Int16Array.of(0, 2, 0, 2), cols: Uint32Array.of(0x302010) }; };
 
 test('one made ahead and never taken is let go of, with the count of what is kept; one just made stays', () => {
   const pp = people(), b = made();

@@ -43,7 +43,7 @@ async function compare() {
   // (two of them, as with ?twocrew=1: each makes every one)
   const hands = [1, 2].map(() => new Worker('/js/spriteWorker.js', { type: 'module' }));
   const ask = (/** @type {Worker} */ w, /** @type {any} */ m) => new Promise((r, x) => {
-    w.onmessage = ({ data: { buf, pics, cols } }) => openLot(buf, (/** @type {number} */ i, /** @type {number} */ _id, /** @type {any} */ a) => (a ? r({ ...a, pic: pics?.[i], cols: cols?.[i] }) : x(new Error('not made')))); w.onerror = (e) => x(new Error(e.message)); w.postMessage([m]);
+    w.onmessage = ({ data: { buf, pics } }) => openLot(buf, (/** @type {number} */ i, /** @type {number} */ _id, /** @type {any} */ a) => (a ? r({ ...a, pic: pics?.[i] }) : x(new Error('not made')))); w.onerror = (e) => x(new Error(e.message)); w.postMessage([m]);
   });
   const canvas = (/** @type {number} */ w, /** @type {number} */ h) => /** @type {CanvasRenderingContext2D} */ (Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true }));
   const pictureOf = (/** @type {any} */ a, /** @type {number} */ W, /** @type {number} */ H) => {
@@ -81,10 +81,11 @@ async function compare() {
             out.pics++;
             const mine = drawn(pictureOf(a, W, H), W, H);
             if (B.some((b) => !same(drawn(b.pic, W, H), mine))) out.differ.push(`picture ${style} ${k} f${f}`);
-            // (and their colors: the ones the page would find in it, in the box of what is drawn)
-            const im = new PixelImage(W, H, a.pp, a.cut), cols = new Set();
+            // (and their colors: the ones the page would find in it, in the box of what is drawn, first seen first; and the outline)
+            const im = new PixelImage(W, H, a.pp, a.cut), /** @type {Set<number>} */ cols = new Set();
             for (let y = im.by0; y < im.by1; y++) for (let x = im.bx0; x < im.bx1; x++) { const v = a.pp[im.at(x, y)]; if (v >>> 24) cols.add(((v & 255) << 16) | (v & 0xff00) | ((v >> 16) & 255)); }
-            if (B.some((b) => b.cols.length !== cols.size || b.cols.some((/** @type {number} */ c) => !cols.has(c)))) out.differ.push(`colors ${style} ${k} f${f}`);
+            if (B.some((b) => String([...b.cols]) !== String([...cols]))) out.differ.push(`colors ${style} ${k} f${f}`);
+            if (B.some((b) => String([...b.prof]) !== String([...im.prof]))) out.differ.push(`outline ${style} ${k} f${f}`);
           }
         }
       }

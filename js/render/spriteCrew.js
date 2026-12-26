@@ -11,9 +11,9 @@
 
 import { openLot } from './spriteLot.js';
 
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, cols?: number[] }} Made px, pp: only lent, in a buffer that goes
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], canvas?: ImageBitmap, prof: Int16Array, cols: Uint32Array }} Made all of it but canvas only lent, in a buffer that goes
  * back to the worker once Done has had them (spriteLot.js); canvas: a side view's
- * runner, ready to be drawn, and cols: its colors, 0xRRGGBB */
+ * runner, ready to be drawn, prof: its outline (PixelImage), and cols: its colors, 0xRRGGBB */
 /** @typedef {(a: Made | null) => void} Done called once for each order: its pixels, or null if it couldn't be made there */
 /** a worker, the orders not sent to it yet, those it has yet to send back, and since when (ms) and for how many frames it has had some and said nothing
  * back: buffers to go back to it with the next orders
@@ -62,12 +62,12 @@ function hire() {
   const h = { w: new Worker(scriptUrl(), { type: 'module' }), back: [], out: [], jobs: new Map(), since: 0, looks: 0 };
   h.w.onmessage = (e) => {
     h.since = Date.now(); h.looks = 0;
-    const { buf, took: ms, pics, cols } = e.data;
+    const { buf, took: ms, pics } = e.data;
     let n = 0;
     openLot(buf, (i, id, a) => {
       const done = h.jobs.get(id);
       n++; h.jobs.delete(id);
-      if (a && pics) { /** @type {Made} */ (a).canvas = pics[i] ?? undefined; /** @type {Made} */ (a).cols = cols[i] ?? undefined; }
+      if (a && pics) /** @type {Made} */ (a).canvas = pics[i] ?? undefined;
       done?.(a);
     });
     if (ms >= 0 && n) took += (ms / n - took) * 0.1;

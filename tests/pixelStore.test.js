@@ -39,8 +39,9 @@ test('a place is seen by the GPU through one view of its block, at its own offse
 
 test('a lot of sprites comes out as it went in, over whatever the buffer had in it', () => {
   const px = Uint32Array.of(5, 6, 7), pp = Uint32Array.of(8);
-  const L = [{ id: 3, px, pp: px, cut: [1, 2, 4, 3] }, { id: 4, err: 'no' }, { id: 2 ** 31 + 5, px: pp, pp: px }, { id: 6, px: new Uint32Array(0), cut: [0, 0, 0, 0] }];
+  const L = [{ id: 3, px, pp: px, cut: [1, 2, 4, 3], prof: Int16Array.of(-1, -1, 2, 7), cols: [0xffeedd, 1, 2] }, { id: 4, err: 'no' }, { id: 2 ** 31 + 5, px: pp, pp: px }, { id: 6, px: new Uint32Array(0), cut: [0, 0, 0, 0] }];
   const buf = new Uint32Array(lotSize(L) + 9).fill(0xffffffff).buffer, out = /** @type {any[]} */ ([]);
-  packLot(L, buf); openLot(buf, (i, id, a) => out.push([i, id, a && [...a.px], a && a.pp !== a.px && [...a.pp], a?.cut]));
-  assert.deepEqual(out, [[0, 3, [5, 6, 7], false, [1, 2, 4, 3]], [1, 4, null, null, undefined], [2, 2 ** 31 + 5, [8], [5, 6, 7], undefined], [3, 6, [], false, [0, 0, 0, 0]]]);
+  packLot(L, buf); openLot(buf, (i, id, a) => out.push([i, id, a && [...a.px], a && a.pp !== a.px && [...a.pp], a?.cut, a && [[...a.prof], [...a.cols]]]));
+  assert.deepEqual(out, [[0, 3, [5, 6, 7], false, [1, 2, 4, 3], [[-1, -1, 2, 7], [0xffeedd, 1, 2]]], [1, 4, null, null, undefined, null],
+    [2, 2 ** 31 + 5, [8], [5, 6, 7], undefined, [[], []]], [3, 6, [], false, [0, 0, 0, 0], [[], []]]]);
 });
