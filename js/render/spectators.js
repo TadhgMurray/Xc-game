@@ -118,6 +118,11 @@ function signBoard() {
   x.strokeStyle = '#141414'; x.lineWidth = 5; x.beginPath(); x.moveTo(40, 248); x.lineTo(160, 244); x.stroke(); // underlined
   return (board = c);
 }
+/** the board made before the race, not in it (its lettering is a long piece of a frame), if its letters have come: else it is made
+ * when he is first seen up close, as it was */
+export function signReady() {
+  try { if (typeof document !== 'undefined' && document.fonts?.check('900 50px Archivo')) signBoard(); } catch { /* made later */ }
+}
 
 /**
  * The man in nothing but a sign: bare legs and shoulders, a cardboard board held up from his chest to his knees,

@@ -27,6 +27,7 @@ export const KNOWN = {
   hyeres: [[497, -335, "a street end at the track's fence"]],
   challans: [[406, -217, "the drive ends at the track's gate"], [93, -250, 'a street end, where driveways begin']],
   obetz: [[659, -361, 'the drive ends at the field']],
+  saxton: [[422, -364, 'the edge of a parking lot, at the trees']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
   harkness: [[217, -200, 'the edge of a parking lot']],
   cinque: [[52, -223, 'the mill yard'], [44, -153, 'the farm yard'], [339, -208, 'the course turns off the road into a field'],
@@ -55,6 +56,10 @@ export const KNOWN = {
   harlow: [[183, -285, 'the edge of a parking lot'], [147, -330, 'the edge of a parking lot'], [101, -388, 'the edge of a parking lot'], [68, -432, 'the edge of a parking lot']],
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
+  hershey: [[828, -76, 'the paving between the two roadways narrows to nothing']],
+  ohiontr: [[668, -438, "the parking lot's corner"]],
+  oakville: [[543, -91, 'the map has the road go on, but the photo shows only trees']],
+  mis: [[724, -1266, 'the course leaves the lane, which goes on beside it']],
   polegreen: [[153, -450, 'the drive ends at the field']],
   oldsettlers: [[804, -771, 'a cul-de-sac'], [802, -597, 'a cul-de-sac']],
 };
@@ -62,18 +67,6 @@ export const KNOWN = {
 /** the ends that are wrong and wait to be mended: take each off as it is @type {Record<string, [number, number, string][]>} */
 export const TO_MEND = {
   lisbon: [[171, -368, 'the park lane goes on across the field, past the real start']],
-  oakville: [[324, -787, 'a road end near the line'], [324, -810, 'a road end near the line'], [324, -828, 'a road end near the line'], [543, -91, 'a road end near the line']],
-  stanfordgc: [[421, -495, 'not looked at yet'], [433, -432, 'not looked at yet']],
-  devens: [[9, -502, 'the road beside the course'], [20, -457, 'the road beside the course']],
-  casper: [[929, -546, 'the street beside the course'], [925, -555, 'the street beside the course'], [914, -605, 'the street beside the course'], [913, -614, 'the street beside the course'],
-    [887, -724, 'the street beside the course'], [858, -737, 'the street by the lot'], [773, -693, 'the street by the lot']],
-  hershey: [[719, -240, 'the wide drive goes on'], [801, -129, 'the wide drive goes on'], [878, -11, 'a junction']],
-  elgoibar: [[231, -19, 'the road goes on to the sports center']],
-  ohiontr: [[394, -568, 'the drive goes on into the lots'], [377, -419, 'the drive goes on to a junction']],
-  agripark: [[848, -451, 'the drive goes on as a path'], [364, -478, 'the crossing lanes are not drawn']],
-  sunkenmeadow: [[88, -306, 'the road turns into the parking lot']],
-  bowdoin: [[450, -711, 'the road goes on past the ball field']],
-  mis: [[724, -1266, 'the lane goes on around the bend']],
 };
 
 /** how far from (x, y) to a line of points from index s on @param {ArrayLike<number>} q

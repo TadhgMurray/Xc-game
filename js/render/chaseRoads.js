@@ -54,7 +54,7 @@ function sample(xy, bridge, hz, ends = null, half = 0) {
       z.push(top + Math.max(0, side - top) * in8);
     }
   } else {
-    // across its width the land is leveled to its middle (a road is cut and filled flat across)
+    // (its middle: across its width it lies on the land, strip())
     for (let k = 0; k < m; k++) z.push(hz(x[k], y[k]));
   }
   return { x, y, z, nx, ny, L };
@@ -63,10 +63,11 @@ function sample(xy, bridge, hz, ends = null, half = 0) {
 /**
  * The sampled line with only the points it needs: where it is straight and even, a point every 2 m drew the same strip
  * as one every 40 (a long way of road was most of the 3D picture's triangles). A point is kept where the line through
- * it bends, or the land under it does, by more than a few centimeters. @param {ReturnType<typeof sample>} q
+ * it bends, or (high: what isn't laid on the land after, drape.js) its height does, by more than a few centimeters.
+ * @param {ReturnType<typeof sample>} q @param {boolean} high
  * @returns {ReturnType<typeof sample>}
  */
-function thin(q) {
+function thin(q, high) {
   const m = q.x.length, keep = [0];
   let i = 0;
   while (i < m - 1) {
@@ -76,7 +77,7 @@ function thin(q) {
       let ok = true;
       for (let k = i + 1; k < t && ok; k++) {
         const f = (q.L[k] - q.L[i]) / ((q.L[t] - q.L[i]) || 1);
-        if (Math.abs(((q.x[k] - q.x[i]) * dy - (q.y[k] - q.y[i]) * dx) / d) > 0.08 || Math.abs(q.z[k] - (q.z[i] + dz * f)) > 0.06) ok = false;
+        if (Math.abs(((q.x[k] - q.x[i]) * dy - (q.y[k] - q.y[i]) * dx) / d) > 0.08 || high && Math.abs(q.z[k] - (q.z[i] + dz * f)) > 0.06) ok = false;
       }
       if (!ok) break;
       j = t;
@@ -89,24 +90,31 @@ function thin(q) {
 
 /**
  * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][] }} osm @param {(x: number, y: number) => number} hz
- * @returns {{ road: { V: Float32Array, I: Uint32Array }, paint: { V: Float32Array, I: Uint32Array }, lanes: Lane[], bridges: import('./solids.js').Structure[] }}
- *   bridges: what holds up those on one, and their walls
+ * @returns {{ road: { V: Float32Array, I: Uint32Array, on: Float32Array }, paint: { V: Float32Array, I: Uint32Array, on: Float32Array }, lanes: Lane[], bridges: import('./solids.js').Structure[] }}
+ *   bridges: what holds up those on one, and their walls; on: per corner of road and paint, how far over the land it is,
+ *   NaN on a bridge (drape.js, which lays the rest on the land all over: here only the corners are)
  */
 export function roadGeom(osm, hz) {
   const V = new Corners();
   /** @type {number[]} */ const I = [];
   const PV = new Corners();
   /** @type {number[]} */ const PI = [];
+  /** @type {number[]} */ const on = [], /** @type {number[]} */ pon = [];
   /** @type {Lane[]} */ const lanes = [];
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
+    const O = VV === V ? on : pon;
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
-      for (const o of [o0, o1]) VV.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, q.z[k] + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      for (const o of [o0, o1]) {
+        const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
+        O.push(up ? NaN : lift);
+        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      }
       if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
       prev = b;
     }
@@ -120,6 +128,7 @@ export function roadGeom(osm, hz) {
     for (let i = 0; i <= n; i++) {
       const o = -hw + (2 * hw * i) / n, z = at(o);
       for (let k = 0; k < m; k++, b++) {
+        on.push(0);
         V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
         if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
       }
@@ -128,16 +137,19 @@ export function roadGeom(osm, hz) {
       const z = at(o);
       for (let k = 0; k < m; k++) {
         const c = PV.length / S;
-        for (const h of [0.9, 1.15]) PV.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k] + h, white[0], white[1], white[2], 0, 0, 0, 0, 0, 0, 1);
+        for (const h of [0.9, 1.15]) pon.push(h), PV.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k] + h, white[0], white[1], white[2], 0, 0, 0, 0, 0, 0, 1);
         if (k) PI.push(c - 2, c - 1, c, c - 1, c + 1, c);
       }
     }
   };
   const B = new Solids(), ends = bridgeEnds([...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1) }))], hz);
-  let way = 0;
+  let way = 0, /** whether the way being made is a bridge */ up = false;
+  /** a lane's line: at the land's own height there, not the road's middle's @param {ReturnType<typeof sample>} q @param {number} o */
+  const along = (q, o) => (up || !o ? q : { ...q, z: q.x.map((x, k) => hz(x + q.nx[k] * o, q.y[k] + q.ny[k] * o)) });
   const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb(ROAD.shoulder);
   for (const r of osm.roads) {
-    const [kind, w, flags] = r, xy = r.slice(3), e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, w / 2 + 1.1), q = thin(q0), hw = w / 2;
+    const [kind, w, flags] = r, xy = r.slice(3), e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, w / 2 + 1.1), q = thin(q0, !!e || kind === 'd'), hw = w / 2;
+    up = !!e;
     if (e) bridge(B, q, hw + 1.1, e, hz);
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
@@ -151,7 +163,7 @@ export function roadGeom(osm, hz) {
       strip(q, hw - sh - 0.08, hw - sh + 0.08, white, 0, PV, PI);
       strip(q, -hw + sh - 0.08, -hw + sh + 0.08, yellow, 0, PV, PI);
       for (let i = 1; i < n; i++) { const o = -hw + sh + i * lw; strip(q0, o - 0.07, o + 0.07, white, 0, PV, PI, [3, 12]); }
-      if (kind === 'm') for (let i = 0; i < n; i++) lanes.push({ q: q0, off: hw - sh - (i + 0.5) * lw, fast: i === n - 1, i });
+      if (kind === 'm') for (let i = 0, o = hw - sh - lw / 2; i < n; i++, o -= lw) lanes.push({ q: along(q0, o), off: o, fast: i === n - 1, i });
     } else if (kind === 'p') {
       strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
     }
@@ -159,7 +171,8 @@ export function roadGeom(osm, hz) {
   // the railroads: a bed of ballast, the sleepers' dark band and two steel rails on it
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
-    const e = ends[way++], q0 = sample(r.slice(1), !!(r[0] & 2), hz, e, 2.4), q = thin(q0);
+    const e = ends[way++], q0 = sample(r.slice(1), !!(r[0] & 2), hz, e, 2.4), q = thin(q0, !!e);
+    up = !!e;
     if (e) bridge(B, q, 2.4, e, hz);
     strip(q, -1.9, 1.9, ballast, 0, V, I);
     strip(q, -1.25, 1.25, sleepers, 0.03, V, I); // (with the asphalt: wide enough to see from afar, where the paint is left out)
@@ -167,7 +180,7 @@ export function roadGeom(osm, hz) {
     // a train now and then on a long enough line
     if (q.L[q.L.length - 1] > 600) lanes.push({ q: q0, off: 0, fast: false, i: lanes.length, train: true });
   }
-  return { road: { V: V.done(), I: new Uint32Array(I) }, paint: { V: PV.done(), I: new Uint32Array(PI) }, lanes, bridges: B.list };
+  return { road: { V: V.done(), I: new Uint32Array(I), on: new Float32Array(on) }, paint: { V: PV.done(), I: new Uint32Array(PI), on: new Float32Array(pon) }, lanes, bridges: B.list };
 }
 
 /** @typedef {{ z: [number, number], land: [boolean, boolean] }} Ends a bridge's height at each end, and whether it comes down to the land there */
@@ -502,9 +515,8 @@ export const BOX = 15;
  * @param {Lane[]} lanes
  */
 export class Traffic {
-  /** @param {Lane[]} lanes @param {(x: number, y: number) => boolean} [covered] whether the course is over a point: what
-   * goes there is under its bridge, not driven through the runners */
-  constructor(lanes, covered) {
+  /** @param {Lane[]} lanes */
+  constructor(lanes) {
     /** @type {{ lane: Lane, at: number, v: number, len: number, wid: number, hgt: number, c: [number, number, number], lorry: boolean, back?: number, gap?: number }[]} */
     this.cars = [];
     lanes.forEach((ln, li) => {
@@ -527,15 +539,6 @@ export class Traffic {
      * way it faces, its color. Most cars are two boxes */
     this.V = new Float32Array(this.cars.length * 2 * BOX);
     /** for each lane, where along it the course goes over it: from, to, ... @type {Map<Lane, number[]>} */ this.under = new Map();
-    if (covered) for (const ln of lanes) {
-      const { x, y, nx, ny, L } = ln.q, U = /** @type {number[]} */ ([]);
-      for (let k = 0; k + 1 < L.length; k++) for (let a = L[k]; a < L[k + 1]; a++) {
-        const f = (a - L[k]) / (L[k + 1] - L[k]);
-        if (!covered(x[k] + (x[k + 1] - x[k]) * f + nx[k] * ln.off, y[k] + (y[k + 1] - y[k]) * f + ny[k] * ln.off)) continue;
-        if (U.length && a - U[U.length - 1] < 3) U[U.length - 1] = a; else U.push(a, a);
-      }
-      if (U.length) this.under.set(ln, U);
-    }
     // each lane's line in stretches of about 60 m, each with a circle around it and its longest car: most of a highway is
     // out of the picture, and a car there needs no more than which stretch it is on (update)
     /** @type {{ n: number, C: Float64Array, far: number, at: number }[]} */ this.st = [];
@@ -552,6 +555,23 @@ export class Traffic {
       const s = of.get(c.lane), T = c.lane.q.L[c.lane.q.L.length - 1];
       if (s) this.where.set([c.at / T, c.v / T, c.gap ? 0 : s.n, s.at], i * 4);
     });
+  }
+  /**
+   * Where the course goes over each lane, some of it a step: what drives there is under its bridge, not driven through the runners.
+   * @param {Lane[]} lanes @param {(x: number, y: number) => boolean} covered whether the course is over a point @returns {Generator<void, void>}
+   */
+  *underSteps(lanes, covered) {
+    let n = 0;
+    for (const ln of lanes) {
+      const { x, y, nx, ny, L } = ln.q, U = /** @type {number[]} */ ([]);
+      for (let k = 0; k + 1 < L.length; k++) for (let a = L[k]; a < L[k + 1]; a++) {
+        if (!(++n % 2000)) yield;
+        const f = (a - L[k]) / (L[k + 1] - L[k]);
+        if (!covered(x[k] + (x[k + 1] - x[k]) * f + nx[k] * ln.off, y[k] + (y[k + 1] - y[k]) * f + ny[k] * ln.off)) continue;
+        if (U.length && a - U[U.length - 1] < 3) U[U.length - 1] = a; else U.push(a, a);
+      }
+      if (U.length) this.under.set(ln, U);
+    }
   }
   /**
    * every car's boxes at race time t, into V (how many); a car too far off to cover a pixel (cam: the lens, px: its size in

@@ -22,11 +22,11 @@ const ODDS = 0.5, REST = 2;
 export const LINES = {
   won: {
     kind: ['Good race.', 'You made me work for that.', "I couldn't have run that alone.", 'I thought you had me.', 'You pulled me along out there.', 'That was all I had.', 'That was a great run.', "Let's cool down together.", 'You were tough today.', "I hope we get to do that again."],
-    bold: ['See you next time.', "I had one more gear.", 'I heard you coming.', "Don't let me get that close again.", 'I was waiting for you to go.', 'That one was mine from the last turn.', "I'll be ready for you next time too.", 'You went too early.', 'Try me again.', 'I never doubted it.'],
+    bold: ['See you next time.', "I had one more gear.", 'I heard you coming.', "Don't let me get that close again.", 'I was waiting for you to go.', 'I knew I had you at the last turn.', "I'll be ready for you next time too.", 'You went too early.', 'Try me again.', "Wasn't that close."],
   },
   lost: {
-    kind: ['Good race.', 'You earned that.', 'Too strong at the end.', 'I had nothing left for you.', 'You pulled me to that time.', 'That was fun, right up to the end.', 'Great finish.', "Let's cool down together.", 'You were the better one today.', 'Thanks for the tow.'],
-    bold: ["I'll get you next time.", 'Ten more meters.', "I'm closer than I was.", 'Enjoy it while it lasts.', 'I know where to go now.', "Next time I go first.", "That's the last one you get.", 'I let you go too soon.', 'You felt me there.', "I'm not done with you."],
+    kind: ['Good race.', 'You earned that.', 'You were too strong at the end.', 'I had nothing left for you.', 'You pulled me to that time.', 'That was fun, right up to the end.', 'Great finish.', "Let's cool down together.", 'You were better today.', 'Thanks for the tow.'],
+    bold: ["I'll get you next time.", 'Ten more meters.', "I'm closer than I was.", "Don't get used to it.", 'I know where to go now.', "Next time I go first.", "That's the last one you get.", 'I let you go too soon.', 'I almost had you.', "I'm not done with you."],
   },
 };
 /** where you'd both be racing again, for a rival from your own part of the country @type {Partial<Record<string, string>>} */
@@ -68,13 +68,13 @@ export function speak(c, x, k) {
 /** @type {Record<Tone, string[]>} */
 const TOOK = {
   kind: ['NAME nods and holds out a hand.', 'NAME smiles, still out of breath.', '"You too," says NAME.'],
-  bold: ['NAME looks at you for a second and walks on.', '"We\'ll see," says NAME.', 'NAME laughs, but HE will remember that.'],
+  bold: ['NAME looks at you for a second and walks on.', '"We\'ll see," says NAME.', 'NAME laughs and walks off.'],
   none: ['You both stand there with your hands on your knees.', 'NAME looks over. You look at the grass.', 'You go one way and NAME goes the other.'],
 };
 /** @type {Record<Tone, string[]>} */
 const BACK = {
   kind: ['HE comes over to wish you luck.', 'HE nods to you at the line.', 'HE jogs a stride with you before the gun.'],
-  bold: ['HE has not forgotten.', 'HE looks across at you on the line.', '"Go on, then," HE says today.'],
+  bold: ['HE brings it up at the start line.', 'HE looks across at you on the line.', '"Go on, then," HE says today.'],
   none: ['Today HE looks straight ahead.', 'HE says nothing today, either.'],
 };
 /** What you said last time, for the start sheet; '' if nothing. @param {{ sex: string }} c @param {string} id @param {Said | undefined} x */

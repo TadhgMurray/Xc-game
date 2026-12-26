@@ -83,9 +83,9 @@ function lists(dv, { top, old, meets, rated, cname, fm }) {
   return `<div>${h3('All-time top 10', table(['#', ['Time', 'class="r"'], ['Rating', 'class="r" title="Performance rating"'], 'Athlete', ['Team', 'class="opt"'], 'Meet', ['When', 'class="opt"'], ['Mode', 'class="opt"']],
       top.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td class="r muted">${e.r ?? '—'}</td><td>${esc(e.n)}${e.pl ? ` <small class="muted">${ordinal(e.pl)}</small>` : ''}</td><td class="opt">${esc(e.tm)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td><td class="opt muted">${esc(R.modeLabel(e.m))}</td></tr>`),
       muted('Empty so far.')))}</div>
-    ${old.length ? `<div>${h3('Before the real route', `<p class="muted" style="font-size:14px;margin:0 0 8px">Run here over the end of the lap, before this distance had its real route. Kept, but not set against today's times.</p>${table(['#', ['Time', 'class="r"'], 'Athlete', 'Meet', ['When', 'class="opt"']],
+    ${old.length ? `<div>${h3('Before the real route', `<p class="muted" style="font-size:14px;margin:0 0 8px">Run over the end of the lap. Kept, but not compared.</p>${table(['#', ['Time', 'class="r"'], 'Athlete', 'Meet', ['When', 'class="opt"']],
       old.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td></tr>`), '')}`)}</div>` : ''}
-    <div>${h3(`Best performances by rating: ${esc(dv)}`, '<p class="muted" style="font-size:14px;margin:0 0 8px">Every course and track together. A rating takes the course and the day out of a time: it is World Athletics points for the flat-track 5000 m the run was worth, so a hilly 5K in the mud and a fast 1600 on the track sit on one list.</p>')}
+    <div>${h3(`Best performances by rating: ${esc(dv)}`, '<p class="muted" style="font-size:14px;margin:0 0 8px">In World Athletics points, for what the run was worth on a flat track.</p>')}
       ${table(['#', ['Rating', 'class="r"'], 'Athlete', ['Time', 'class="r"'], 'Where', ['Worth on a track', 'class="r opt"'], ['When', 'class="opt"']],
         rated.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r"><b>${e.r}</b></td><td>${esc(e.n)}${e.tm ? ` <small class="muted">${esc(e.tm)}</small>` : ''}</td><td class="r">${R.fmtMark(e.t, e.trk)}</td><td>${esc(e.vn)} <small class="muted">${esc(R.distText(e.D, e.trk))}${e.mt ? `, ${esc(e.mt)}` : ''}</small></td><td class="r opt muted">${e.f ? `${fmtTime(e.f, e.ev < 3000 ? 1 : 0)} <small>${esc(eventName(e.ev))}</small>` : '—'}</td><td class="opt muted when">${esc(when(e) || '—')}</td></tr>`),
         muted(`No ${esc(dv)} races in your book yet.`))}</div>
@@ -110,7 +110,6 @@ export function recordsPage(app) {
     screen: 'records', style: 'display:grid;gap:28px',
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>',
     title: 'Records',
-    head: '<p class="lead">From every race you finish, in any mode. Every finisher counts, not just you. Real-world marks are shown where we have them.</p>',
     body: body(st),
   });
   render();
