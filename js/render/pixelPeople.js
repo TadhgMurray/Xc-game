@@ -7,7 +7,6 @@
 
 import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor, turnOf } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
-import { angDiff } from '../sim/plan.js';
 import { FineLayer } from './pixelFine.js';
 import { PixelImage } from './pixelImage.js';
 import { letGo } from './corners.js';
@@ -42,6 +41,9 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
+/** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number, p: number, w: number, a: number, da: number }>} the size each runner was last drawn at from behind,
+ * how much 1 / size grows a frame (even, as someone comes nearer at an even pace), the sizes, stride frame and turn last planned from, its stride then and how far that goes a frame, and the same of the angle it faces */
+const sizes = new WeakMap();
 /** @type {WeakMap<DrawnRunner, { key: string, a: number, b: number, c: number }>} the side view's sprite, and the leans to come, each
  * runner's next ones were last planned from */
 const sides = new WeakMap();
@@ -262,11 +264,6 @@ export class PixelPeople {
     this.sendQ = false; // (sent once it is drawn)
     /** each fan as last drawn @type {WeakMap<Fan, FanSeen>} */ this.fanQ = new WeakMap();
     this.frameNo = 0;
-    /** the frame the camera last cut in: seen from elsewhere, or by another lens (chase.js) */ this.cutAt = 0;
-    /** @type {WeakMap<DrawnRunner, { t: number, v: number, code: number, p: number, w: number, a: number, da: number, no: number }>} the size each runner was last drawn at from behind,
-     * how much 1 / size grows a frame (even, as someone comes nearer at an even pace), the sizes, stride frame and turn last planned from, its stride then and how far that goes a frame, the same of
-     * the angle it faces, and which frame that was. (This view's own: on a split screen each sees them at another size) */
-    this.sizes = new WeakMap();
     /** each runner's pictures made (noteFor), by their number @type {Map<number, { key: string, k: number, at: number, tn: number }[]>} */ this.theirs = new Map();
   }
   // Called once a frame: sprites are baked within a budget of baking time, so a crowd of new
@@ -774,17 +771,11 @@ export class PixelPeople {
    */
   planNext(r, [k, fr, kTrue, turn, ang, bonk], keyAt, specAt) {
     const f = this.f;
-    let was = this.sizes.get(r);
-    if (!was) this.sizes.set(r, (was = { t: kTrue, v: 0, code: -1, p: r.phase, w: 0, a: ang, da: 0, no: this.frameNo }));
-    // (how much 1 / size grows a frame, and how much they turn, smoothed. After a cut of the camera, or when they come back into view,
-    // begun again. Known by a jump of a tenth before: at 32x a tenth to a quarter a frame is how they really grow, and no size was right)
-    const n = this.frameNo - was.no;
-    if (n > SOON || was.no < this.cutAt) { was.v = 0; was.da = 0; }
-    else if (n > 0) {
-      const e = was.w > FAST ? 0.6 : 0.3;
-      was.v += ((1 / kTrue - 1 / was.t) / n - was.v) * e; was.da += (angDiff(ang, was.a) / n - was.da) * e;
-    }
-    was.t = kTrue; was.a = ang; was.no = this.frameNo;
+    let was = sizes.get(r);
+    // (how much 1 / size grows a frame, smoothed; a jump is a cut of the camera, not growth)
+    if (was) { const d = 1 / kTrue - 1 / was.t; was.v = was.v * 0.7 + (Math.abs(kTrue - was.t) < was.t * 0.1 ? d : 0) * 0.3; was.t = kTrue; }
+    else sizes.set(r, (was = { t: kTrue, v: 0, code: -1, p: r.phase, w: 0, a: ang, da: 0 }));
+    { const d = ang - was.a; was.a = ang; was.da = was.da * 0.7 + (Math.abs(d) < 0.2 ? d : 0) * 0.3; }
     // (how far on the stride goes a frame, smoothed; less than nothing or most of a stride is a jump)
     { const d = r.phase - was.p; was.p = r.phase; if (d > 0 && d < 5) was.w = was.w ? was.w * 0.7 + d * 0.3 : d; }
     if (!this.planning()) return;

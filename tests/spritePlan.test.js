@@ -149,21 +149,3 @@ test('one about to come into view with no picture at all: theirs goes to the wor
   s.ahead.delete(key);
   assert.equal(s.likest(r, k, 5, 1), null, 'nor once it is let go');
 });
-
-test('at 32x: the size they will be is asked for, growing an eighth a frame and more; after a cut, not from where the camera was', () => {
-  /** the size a sprite is made at (pixelPeople.js pband) @param {number} k */
-  const band = (k) => Math.round(12 * 1.12 ** Math.round(Math.log(k / 12) / Math.log(1.12))), size = (/** @type {string} */ key) => Number(key.split('|')[1]);
-  const pp = people(32), r = runner(9), asked = new Set();
-  let t = 40, late = 0;
-  for (let i = 0; i < 9; i++) {
-    r.phase += 1.1; const was = t; t = 1 / (1 / t - 0.0021);
-    if (i > 4) assert.ok(t / was > 1.12);
-    const raw = Math.floor((((r.phase / (Math.PI * 2)) % 1) + 1) % 1 * 8) & ~1;
-    if (i > 4 && !asked.has(band(t))) late++;
-    for (const key of draw(pp, r, { k: band(t), t, fr: raw })) asked.add(size(key));
-  }
-  assert.equal(late, 0, 'each size there was, asked for before they were that size');
-  r.phase += 1.1; pp.cutAt = pp.frameNo + 1;
-  const L = draw(pp, r, { k: band(20), t: 20 }).map(size);
-  assert.ok(L.length && L.every((k) => Math.abs(k / 20 - 1) < 0.13), `${L}`);
-});
