@@ -3,9 +3,9 @@
 //
 //   node tools/sound/rec.cjs --out x.wav [--course mtsac] [--div colM] [--field champ] [--track 1500] [--seed 3]
 //        [--from 60 | --togo 300] [--secs 20] [--lead 2] [--speed 1] [--view chase] [--who player|N] [--kick M]
-//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--vol 0.35]
+//        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--vol 0.35] [--on start,pack]
 //
-// --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
+// --on: sounds of js/raceSounds.js that are off in the game. --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
 // M to go; --solo, --mute: groups of the mixer (LEVELS in js/audio.js); --lab name: an idea not in the game yet, from
 // tools/sound/labs.js. require() it for record(opts), many to a browser.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -32,12 +32,14 @@ const inPage = async (o) => {
   if (o.togo != null) while (race.D - who().s > o.togo && race.t < 4000) step(0);
   else if (o.from > 0) while (race.t < o.from) step(0);
   else lead = o.lead;
+  const ideas = await import('/js/raceSounds.js').catch(() => null); for (const k of o.on ?? []) ideas.ON[k] = true;
   const lab = o.lab ? (await import('/tools/sound/labs.js')).labs[o.lab] : null;
   sound.begin(race); sound.unlock();
   const up = () => ({ race, focus: who(), P, speed: o.speed, paused: false, view: o.view, dt });
   if (race.t === 0) sound.update(up()); else { sound.update({ ...up(), dt: 0.0001 }); }
   const D = sound._debug(), B = D.sess.beds, groups = Object.keys(B.mix ?? {});
   for (let k = 0; k < 600 && B.srcs.length < 10; k++) await new Promise((r) => setTimeout(r, 50)); // (the crowd's voices)
+  if (o.on) for (let k = 0; k < 600 && (k < 2 || !ideas.settled()); k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); } // (and the samples)
   const L = lab ? await lab({ race, ac: off, sound, B, D, opts: o, P }) : null;
   const drop = (g) => { if (g === 'events') D.ev?.disconnect(); else B.mix[g]?.disconnect(); };
   if (o.solo) for (const g of [...groups, 'events']) if (!o.solo.includes(g)) drop(g);
@@ -45,6 +47,8 @@ const inPage = async (o) => {
   const log = [], n = Math.floor(secs * 60);
   let cost = 0, worst = 0;
   const go = (k) => {
+    if (o.on && lead && k === Math.max(1, Math.round((lead - 1.95) * 60))) document.body.insertAdjacentHTML('beforeend', '<div class="countdown">3</div>'); // (as the race screen counts)
+    if (k === Math.round(lead * 60)) document.querySelector('.countdown')?.remove();
     if (k / 60 >= lead) for (let j = 0; j < o.speed; j++) step(1);
     const t0 = performance.now(); sound.update(up()); L?.(up(), k / 60); const c = performance.now() - t0;
     cost += c; worst = Math.max(worst, c);
@@ -66,7 +70,7 @@ let br = null;
 exports.record = async (opts) => {
   const o = { ...DEF, ...opts }, { serve } = require('../pagekit.cjs');
   for (const k of ['track', 'seed', 'from', 'secs', 'lead', 'speed', 'vol', 'kick', 'togo']) if (o[k] != null) o[k] = +o[k];
-  for (const k of ['solo', 'mute']) if (typeof o[k] === 'string') o[k] = o[k].split(',');
+  for (const k of ['solo', 'mute', 'on']) if (typeof o[k] === 'string') o[k] = o[k].split(',');
   const S = await serve(o.root ?? path.join(__dirname, '../..'));
   br ??= chromium.launch(); // (the promise: two recordings begun together share one)
   const pg = await (await br).newPage();

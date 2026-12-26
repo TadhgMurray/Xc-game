@@ -6,14 +6,7 @@ export const SEED = 77, STEP = 0x6d2b79f5; // (rngOf's: how far its state moves 
 export const scale = (/** @type {Float32Array} */ x, /** @type {number} */ k) => { for (let i = 0; i < x.length; i++) x[i] *= k; return x; };
 /** eight footfalls on a surface, some heavier @param {string} k @param {M.Rnd} rnd */
 export const footfalls = (k, rnd) => Array.from({ length: 8 }, () => scale(M.footfall(k, rnd), 0.8 + rnd() * 0.4));
-/** a runner's breath out, heard from close by @param {M.Rnd} rnd */
-export function breathOut(rnd) {
-  const n = Math.floor(M.RATE * 0.5), mk = (f, q, v) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / n; x[i] = (rnd() * 2 - 1) * v * Math.min(1, t / 0.12) * (1 - t) ** 1.8; } return M.filter(x, 'bp', f, q); };
-  const a = mk(720 + rnd() * 160, 2.2, 1.6), b = mk(1350, 3, 1.1), c = mk(2700, 2.4, 0.6), o = new Float32Array(n);
-  for (let i = 0; i < n; i++) o[i] = (a[i] + b[i] + c[i]) * 0.55;
-  return o;
-}
-export const breaths = (/** @type {M.Rnd} */ rnd) => Array.from({ length: 6 }, () => scale(breathOut(rnd), 0.55));
+export const breaths = (/** @type {M.Rnd} */ rnd) => Array.from({ length: 6 }, () => scale(M.breathOut(rnd), 0.55));
 export const herdOf = (/** @type {string} */ k, /** @type {M.Rnd} */ rnd) => M.herd(k, rnd, { secs: 5, perSec: 420 });
 
 /** @typedef {{ feet: Record<string, Float32Array[]>, herd: Record<string, Float32Array>, shot: any, blast: Float32Array, roar: any, clap: any, bells: Float32Array[], breaths: Float32Array[], seed: number }} Bank */

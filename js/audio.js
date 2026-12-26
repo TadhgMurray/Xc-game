@@ -10,10 +10,12 @@
 // - The field: the feet of the runners around the one we follow, the more of them the closer the pack.
 // - The crowd's own sounds over the bed: claps, cowbells along a cross country course, a whistle at the finish.
 // - Events: the starting gun, the bell for the last lap, the finish beep.
+// Some of these can be played from samples instead (raceSounds.js), each switched on by itself there.
 
 import { store, clamp } from './util.js';
 import { music } from './music/index.js';
 import { crowdSamples, VOICE_RATE } from './voices.js';
+import { RaceSounds } from './raceSounds.js';
 
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @typedef {Race['runners'][number]} Runner */
@@ -24,6 +26,8 @@ import { crowdSamples, VOICE_RATE } from './voices.js';
  * @typedef {object} Session
  * @property {Race} race
  * @property {Beds | null} beds
+ * @property {RaceSounds | null} more  the sounds played from samples, in place of some of these (raceSounds.js)
+ * @property {number} shown  frames drawn before there was a context
  * @property {boolean} gun  fired (or too late to)
  * @property {boolean} bell
  * @property {boolean} pDone  the player's finish beeped
@@ -428,7 +432,7 @@ const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().curre
 /** the gun, the bell and the finish beeps, at any speed @param {Session} S @param {Race} race @param {Runner | null |
  * undefined} P @param {number} dt */
 function events(S, race, P, dt) {
-  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { gun(); music.duck(1); } }
+  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { if (!S.more?.gun()) gun(); music.duck(1); } }
   if (race.course.track && !S.bell && race.bellRung) { S.bell = true; bell(); music.duck(2); }
   if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(!P.out); if (!P.out) S.cheer = 1; music.duck(1.5); } // (out at a cut: no cheer)
   if (!S.wDone && race.finishers.length) {
@@ -484,7 +488,7 @@ function moveBeds(S, B, focus, P, speed) {
   const dens = density(race, s, crowd), roar = roarOf(S, focus, P, s) * clamp(crowd, 0.5, 1);
   glide(B.bus.gain, [1, 0.7, 0.25][Number(speed >= 4) + Number(speed >= 8)], 0.4);
   // nobody near, nobody heard: the crowd's voices only where there are people
-  glide(B.crowd.gain, 1, 0.5);
+  glide(B.crowd.gain, S.more ? S.more.crowd * S.more.hush : 1, 0.5);
   glide(B.murG.gain, dens < 0.06 ? 0 : 0.15 + 0.55 * dens, 0.8);
   glide(B.cheerG.gain, 0.9 * roar * (0.5 + 0.5 * dens), roar > 0.3 ? 0.25 : 0.8);
   // music in its place (the listener's choice): the race's own sound goes quiet, the gun and the bells still heard
@@ -500,24 +504,28 @@ function moveBeds(S, B, focus, P, speed) {
  * string, number]} how speed, view, dt */
 function frame(S, focus, P, [speed, view, dt]) {
   const race = S.race;
-  if (!S.beds) { S.beds = buildBeds(); glide(S.beds.bus.gain, 1, 0.8); }
-  const B = S.beds;
+  if (!S.beds) {
+    const { bus, amb, srcs } = S.beds = buildBeds(); glide(bus.gain, 1, 0.8);
+    S.more = RaceSounds.for(A(), race, { bus, amb, srcs, ev: EV(), murmur: () => voices?.murmur ?? null, quiet: () => !outLevel(), url: voiceUrl });
+  }
+  const B = S.beds, more = S.more;
   events(S, race, P, dt);
   const step = stepped(S, focus, dt, speed), now = A().currentTime;
   if (step && speed < 8 && race.t > 0 && focus.v > 0.5 && now - S.lastStep > 0.07) {
     S.lastStep = now;
-    footstep(surfaceAt(race, clamp(focus.s, 0, race.D)),
-      (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1), B.mix.feet);
+    const v = (view === 'chase' ? 1 : 0.6) * (speed >= 4 ? 0.5 : 1) * (focus.done ? 0.5 : 1);
+    if (!more?.step(v, focus)) footstep(surfaceAt(race, clamp(focus.s, 0, race.D)), v, B.mix.feet);
   }
+  more?.frame({ race, focus, P, speed, dt, side: view !== 'chase', far: view === 'chase' ? 1 : 0.6 });
   // at race speed: breathing, the pack's feet, the crowd's claps and bells (sped up they'd be a clatter)
   const near = view === 'chase' ? 1 : 0.6, sdt = Math.min(dt * speed, 0.08);
   // a stride's half (a footfall) by their speed: about three a second, quicker as they go faster
   if (focus.v > 0.5) S.stepDt = 1 / (2.55 + 0.13 * focus.v);
   if (speed < 3 && race.t > 0) {
     breathe(S, focus, sdt, near, B.mix.breath);
-    packSteps(S, focus, sdt, near, B.mix.pack);
+    if (!more?.pack) packSteps(S, focus, sdt, near, B.mix.pack);
   }
-  if (speed < 4) {
+  if (speed < 4 && (more?.crowd ?? 1) > 0 && (more?.hush ?? 1) === 1) {
     const s = clamp(focus.s, 0, race.D), dens = density(race, s, race.course.theme.crowd);
     crowdBits(S, [dens, roarOf(S, focus, P, s)], sdt, 0.8, B.mix.bits);
   }
@@ -597,7 +605,7 @@ export const sound = {
     this.end(true);
     music.raceBegin(race);
     this.listen();
-    sess = { race, beds: null, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
+    sess = { race, beds: null, more: null, shown: 0, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
       wDone: race.finishers.length > 0, paused: false,
       focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, lastPack: 0, tick: 1, cheer: 0, gust: 1,
       stepDt: 0.33, breathT: 0.5, inhale: true, puff: 0.3, doneT: 0, crowdT: 1.5 };
@@ -609,7 +617,8 @@ export const sound = {
   update({ race, focus, P, speed = 1, paused = false, view = 'side', dt = 0.016 }) {
     const S = sess;
     if (focus && S?.race === race) music.raceTick({ race, focus, P, paused });
-    if (S?.race !== race || !ac || !focus) return;
+    if (S?.race !== race || !focus) return;
+    if (!ac) { if (++S.shown === 30 && outLevel()) RaceSounds.prepare(race, voiceUrl); return; } // (not tapped yet: once it's drawing, what it'll play is made)
     if (paused !== S.paused) {
       S.paused = paused;
       try { (paused ? ac.suspend() : ac.resume()).catch(() => {}); } catch { /* ignore */ }
