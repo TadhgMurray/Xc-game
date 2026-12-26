@@ -106,7 +106,7 @@ export function weekGrid(wk) {
 function weekKeys(wk, { ath, est, event }) {
   const keys = wk.days.filter((d) => isKey(d.s)).map((d) => {
     const t = ath && est ? W.targetText(ath, est, d.s, event) : '';
-    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t)}</span>` : ''}</li>`;
+    return `<li><b>${d.day}</b> ${esc(SESSIONS[d.s].label)}: ${esc(W.sessionDetail(d.s, event))}${t ? ` <span class="tgt">${esc(t[0].toUpperCase() + t.slice(1))}</span>` : ''}</li>`;
   }).join('');
   return keys ? `<ul class="wkeys">${keys}</ul>` : '';
 }
@@ -334,8 +334,8 @@ export function reportLines(c, rep) {
   /** @type {Line[]} */
   const L = [];
   for (const r of rep.workouts ?? []) {
-    L.push({ t: `${r.day}, ${W.workoutLine(r)} ${r.feel}`, k: r.tone === 'bad' ? 'bad' : '', w: 0 });
-    if (r.shape) L.push({ t: W.shapeLine(r, c.ath, ev), k: (r.trend ?? 0) > 0 ? 'good' : '', w: 0 });
+    const up = r.shape && (r.trend ?? 0) > 0 ? 'good' : '';
+    L.push({ t: [`${r.day}, ${W.workoutLine(r)} ${r.feel}`, W.shapeLine(r, c.ath, ev)].filter(Boolean).join(' '), k: r.tone === 'bad' ? 'bad' : up, w: 0 });
   }
   if (rep.rival) L.push({ t: rep.rival, w: 0 });
   return L;

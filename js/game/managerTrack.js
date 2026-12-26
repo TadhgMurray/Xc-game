@@ -13,7 +13,7 @@
 // three a team in an event (four at a college invitational), the best suited first. Championship
 // meets score the distance events 10-8-6-5-4-3-2-1 for the top eight (relays too).
 
-import { byGap, RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
+import { gapS, RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
 import { dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
@@ -460,7 +460,7 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   rows.push({ id: a.id, place, time, pr: !!h.pr });
   if (meet.champ && place === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
   let mark = h.sb ? 'season best' : '';
-  if (h.pr) mark = prev ? `PR by ${byGap(prev.time - time, 2)}` : 'first PR';
+  if (h.pr) mark = prev ? `PR by ${gapS(prev.time - time, 2)}` : 'first PR';
   const bits = [mark, broke ? 'program record' : ''].filter(Boolean).map((b) => `, ${b}`).join('');
   const t = `${eventName(ev)}: ${nm} ${ordinal(place)} of ${of} in ${fmtTime(time, 2)}${bits}.`;
   return { t, k: place <= 3 || broke ? 'good' : '' };
@@ -614,7 +614,7 @@ function collegeList(d) {
     a.tq[key] = any;
   }
   d.qual[key] = d.roster.some((a) => a.tq[key]) || !!d.tq['relay:dmr'];
-  return on.length ? [good(`On the ${indoor ? 'NCAA Indoor' : 'First Round'} list now: ${on.join(', ')}.`)] : [];
+  return on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : [];
 }
 /**
  * Distance points at a championship, and the rival programs head to head.

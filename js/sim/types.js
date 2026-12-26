@@ -24,7 +24,7 @@
  *   name?: string, zoom?: number, wall?: string, roof?: string, open?: boolean }} Landmark
  */
 
-/** @typedef {'autumn' | 'eucalyptus' | 'conifer' | 'palm' | 'poplar' | 'bare' | 'oak'} TreeKind */
+/** @typedef {'autumn' | 'summer' | 'eucalyptus' | 'conifer' | 'palm' | 'poplar' | 'bare' | 'oak'} TreeKind */
 /**
  * How a venue looks.
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,

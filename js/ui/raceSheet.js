@@ -6,6 +6,7 @@ import { speedPicker } from './speedReport.js';
 import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
+import { raceDiv } from '../data/courses.js';
 import { distLabel } from './results.js';
 import { factsRow } from './facts.js';
 import { courseRating, courseParts, conditions, raceDay, dayParts, secText } from '../sim/rating.js';
@@ -29,7 +30,7 @@ export function raceHtml(race, unit, ctrls) {
     <div class="hud">
       <div class="hud-top">
         <div class="hud-where">
-          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(race.div.short)} ${distLabel(race)}</div>
+          <div class="c"><b>${esc(meet || race.course.name)}</b>&ensp;${esc(raceDiv(race.div))} ${distLabel(race)}</div>
           <div class="s" id="h-sec"></div>
           <div class="n" id="h-next"></div>
           ${race.weather ? '<div class="wx" id="h-wx"></div>' : ''}

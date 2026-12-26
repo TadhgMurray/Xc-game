@@ -6,7 +6,7 @@
 // kept per event. Each meet holds the events it really holds; where yours isn't on the program
 // you run the nearest one (a 1600 runner runs the mile).
 
-import { RNG, clamp, byGap, fmtTime, ordinal, hashStr, signPct } from '../util.js';
+import { RNG, clamp, gapS, fmtTime, ordinal, hashStr, signPct } from '../util.js';
 import { dayFormRoll } from '../sim/athlete.js';
 import { courseById, courseFor, eventName, eventIn } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
@@ -666,7 +666,7 @@ function prOrSb(c, { ev, time, meet, entry, prev, out: o }) {
   if (!prev || time < prev.time) {
     ensureTrack(c).prs[ev] = { time, s: c.season, tier: c.tier, year: c.year, meet: meet.name, venue: venueName(meet) };
     entry.pr = o.pr = true;
-    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${byGap(prev.time - time, 2)}.`
+    o.lines.push(prev ? `PR in the ${eventIn(ev)}, ${fmtMark(time)}, by ${gapS(prev.time - time, 2)}.`
       : `PR in the ${eventIn(ev)}, ${fmtMark(time)}, your first.`);
     return;
   }
@@ -778,7 +778,7 @@ export function finishTrackMeet(c, meet) {
   /** @type {{ lines: string[] }} */
   const out = { lines: [] };
   if (!cur.events.length) {
-    const ev0 = meet.offer ? I.offered(meet, seasonEvents(c, t)[0]) : seasonEvents(c, t)[0]; // as this meet holds it
+    const mine = seasonEvents(c, t), ev0 = runsAt(meet, mine, c.sex).run[0] ?? mine[0]; // as this meet holds it (Zurich has no 10,000)
     c.history.push({ ...rowBase(c, meet), dist: ev0, event: ev0, place: null, why: cur.why ?? 'injured', of: 0 });
     out.lines.push(WHY_LINE[cur.why ?? 'injured'] ?? 'Injured.');
   }
@@ -850,15 +850,14 @@ function throughLine(meet, q, how, head, next) {
 }
 /** The US championships, outdoors or for the World Indoors. @param {TCareer} c @param {TrackMeet} meet @param {number} ev */
 function nationalTeam(c, meet, ev) {
-  /** @type {Partial<Record<string, string[]>>} */
-  const TEAMS = { tusa: ['national team', 'US team', 'US team'], iusa: ['national team for World Indoors',
-    'US team for the World Indoors', 'US team for the World Indoors'] };
+  /** @type {Partial<Record<string, string>>} */
+  const TEAMS = { tusa: 'US team', iusa: 'US team for the World Indoors' };
   const what = TEAMS[meet.key];
   if (!what) return [];
   const e = eventIn(ev);
-  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what[1]}, ${e}` });
-  K.note(c, `You made the ${what[2]} in the ${e}.`, 'good');
-  return [`You made the ${what[0]} in the ${e}.`];
+  c.trophies.push({ s: c.season, tier: c.tier, track: true, title: meet.name, place: 1, label: `${what}, ${e}` });
+  K.note(c, `You made the ${what} in the ${e}.`, 'good');
+  return [`You made the ${what} in the ${e}.`];
 }
 
 /** Races (simulates) every event you have at this meet and closes it out. @param {TCareer} c @param {TrackMeet} meet */

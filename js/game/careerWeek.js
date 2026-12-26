@@ -60,13 +60,13 @@ const bodyOf = (a) => B.ensureBody(a);
  * @typedef {{gains:Record<string, number>, injured:number, events:string[], body:import('./career.js').Line[],
  *   src?:import('./training.js').WeekResult['src'], injury?:Injury, healed?:boolean, coach?:boolean, fit?:number[], fat?:number[],
  *   workouts?:import('./workouts.js').Workout[], rival?:string}} WeekReport
- * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], camp?:boolean, need?:(a:Athlete) => boolean}} WeekEvent
+ * @typedef {{p:number, t:string, f:(a:Athlete) => void, k:Mood, tiers?:Tier[], camp?:boolean, run?:boolean, need?:(a:Athlete) => boolean}} WeekEvent
  */
 /** @param {number} d @returns {(a:Athlete) => void} */
 const cheer = (d) => (a) => { a.morale = clamp(a.morale + d, 0, 1); };
 /** @type {WeekEvent[]} */
 const EVENTS = [
-  { p: 0.05, t: 'Tuesday\'s session went really well.', f: cheer(0.1), k: 'good' },
+  { p: 0.05, t: 'Tuesday\'s session went really well.', f: cheer(0.1), k: 'good', run: true },
   {
     p: 0.04, t: 'You had a cold and felt flat all week.', f: (a) => { a.fatigue += 0.25; a.fitness -= 0.03; }, k: 'bad',
   },
@@ -78,11 +78,11 @@ const EVENTS = [
   { p: 0.03, t: 'Your new spikes came.', f: cheer(0.05), k: 'good' },
   {
     p: 0.03, t: 'The long run turned into a race. You hung on.', f: (a) => { Body.liftEnd(a, 0.3); a.fatigue += 0.08; },
-    k: 'good',
+    k: 'good', run: true,
   },
   {
     p: 0.025, t: 'You spent the week training at altitude.', f: (a) => { Body.liftEnd(a, 0.5); a.fatigue += 0.1; }, k: 'good',
-    tiers: ['pro'], camp: true,
+    tiers: ['pro'], camp: true, run: true,
   },
   { p: 0.03, t: 'The local paper ran a profile on you.', f: cheer(0.06), k: 'good', need: (a) => ovr(a.a) > 66 },
 ];
@@ -100,7 +100,7 @@ export function advanceWeek(c) {
   c.weekInjured = !!c.weekOut;
   c.weekHurt = c.weekOut ? null : hurtPenalty(c); // (and what you'd race it on: the week's training may be what puts you out again)
   c.peak = Math.max(c.peak ?? 0, Math.round(ovr(a.a)));
-  const before = { fit: a.fitness, fat: a.fatigue };
+  const before = { fit: a.fitness, fat: a.fatigue }, ran = !c.weekOut && trainMode(c) === 'run';
   const cp = coachPlanFor(c);
   /** @type {WeekReport} */
   const report = { gains: {}, injured: 0, events: [], body: [] };
@@ -110,7 +110,7 @@ export function advanceWeek(c) {
   report.fit = [before.fit, a.fitness]; report.fat = [before.fat, a.fatigue];
   // (a pro who runs their own winter pays for a camp instead of being sent to one)
   const own = !!c.pro && c.part !== 'track';
-  const ev = EVENTS.find((x) => !(own && x.camp) && (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
+  const ev = EVENTS.find((x) => !(own && x.camp) && (ran || !x.run) && (!x.tiers || x.tiers.includes(c.tier)) && (!x.need || x.need(a)) && rng.chance(x.p));
   if (ev) { ev.f(a); note(c, ev.t, ev.k); report.events.push(ev.t); }
   collegeLife(c, cp, report);
   const e = current(c);
@@ -300,7 +300,7 @@ function rehab(c, report) {
   B.rehabWeek(a, { tier: c.tier, miles: c.plan.miles });
   const label = (B.INJURIES[inj.type] ?? B.INJURIES.knock).label;
   if (a.injury <= 0) { endInjury(c); report.healed = true; report.body.push({ t: `Your ${B.injuryName(inj.type)} healed.`, k: 'good' }); }
-  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(a.injury)} to go.` });
+  else report.body.push({ t: `${label}: a week of ${B.REHAB[plan].doing}. About ${wks(B.weeksOut(a))} to go.` });
 }
 
 /** @param {string} nm */
@@ -360,17 +360,18 @@ export function injure(c, type, rng, o = {}) {
 export function endInjury(c, { quiet = false, early = 0 } = {}) {
   const a = c.ath, b = a.body, inj = b.inj;
   if (!inj) return;
+  const said = early && B.weeksOut(a); // (the weeks your rehab plan still had: `early` is them at full rest)
   const h = b.hist.find((x) => x.kind === 'injury' && x.id === inj.id);
-  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = early; }
+  if (h?.kind === 'injury') { h.out = inj.done || 0; h.plans = inj.plans ?? null; h.early = said; }
   b.inj = null; a.injury = 0;
   if (quiet) return;
-  b.back = { site: inj.site, type: inj.type, early, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
+  b.back = { site: inj.site, type: inj.type, early, said, s: c.season, part: c.part, wi: c.wi, at: c.weeks ?? 0 };
   // the rehab included a return to running: the comeback isn't judged as a jump from zero
   const floor = Math.round(c.plan.miles * 0.75);
   a.miHist = a.miHist.map((x) => Math.max(x, floor));
   if (isSite(inj.site)) { b.side[inj.site] = inj.side ?? b.side[inj.site] ?? 'left'; comeback(b, inj.site, early); }
   const label = B.injuryName(inj.type);
-  if (early) note(c, `Back ${wks(early)} early from ${label}.`, 'bad');
+  if (early) note(c, `Back ${wks(said)} early from ${label}.`, 'bad');
   else note(c, `Back running after ${label}.`, 'good');
 }
 // the site you were hurt at, as you come back: a little load, and more if you came back early
@@ -570,7 +571,7 @@ export function hurtPenalty(c) {
   if (bk && sinceBack(c, bk) <= slowFor(bk.early || 0)) {
     pen += bk.early ? earlyPen(bk.early) : 0.004;
     const L = B.injuryName(bk.type);
-    why.push(bk.early ? `the ${L} you came back from ${wks(bk.early)} early` : `legs just back from ${L}`);
+    why.push(bk.early ? `the ${L} you came back from ${wks(bk.said ?? bk.early)} early` : `legs just back from ${L}`);
   }
   pen = Math.min(bk?.early ? 0.05 : 0.015, pen);
   return pen > 0 ? { pen: +pen.toFixed(4), why } : null;

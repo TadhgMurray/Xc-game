@@ -19,7 +19,7 @@ import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
 import { $, hit } from './screenTypes.js';
 import { sgn, gainLines, newsLines } from './careerPanels.js';
-import { bandPage, panel, tableHtml, logHtml, onPage, BIG, plural } from './pageKit.js';
+import { bandPage, panel, tableHtml, logHtml, onPage, BIG } from './pageKit.js';
 import { runOut } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -174,7 +174,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
 }
 
 /** @param {string} t */
-function finishK(t) { if (/through to|national team|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
+function finishK(t) { if (/through to|made the US team|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 
@@ -199,7 +199,7 @@ export function trackMeet(app, c, meet, live, { after, on }) {
     const up = () => {
       const nx = T.nextEvent(c, meet) == null && !meet.qualify && on && week ? CA.nextRace(c, c.wi + 1) : null;
       const o = nx?.gap ? CA.offer(nx, null, '') : null;
-      return o && { ...o, line: `${plural(nx?.gap ?? 1, 'training week')} first.`, go: () => { carry = true; finish(); } };
+      return o && { ...o, line: `${(nx?.gap ?? 1) === 1 ? 'One training week' : `${nx?.gap} training weeks`} first.`, go: () => { carry = true; finish(); } };
     };
     raceEvent(app, c, meet, { ev, live: go, lines, up, next: () => (T.nextEvent(c, meet) != null ? between(app, meet, c, lines, run) : finish()) });
   };

@@ -10,7 +10,7 @@
 //
 // No DOM here, so the tests can import it.
 
-import { RNG, store, ordinal, fmtTime } from '../util.js';
+import { RNG, store, ordinal, fmtTime, gapS } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { hsRegion } from './regions.js';
 import * as K from './career.js';
@@ -218,7 +218,7 @@ export function buildShared(grp, meet) {
 /** @param {Player} y @param {number} gap @param {boolean} won @returns {string} you against another player */
 function vsLine(y, gap, won) {
   if (gap < 0.05) return won ? `Beat ${nameOf(y)} on the line.` : `${nameOf(y)} got you on the line.`;
-  return won ? `Beat ${nameOf(y)} by ${gap.toFixed(1)} s.` : `${nameOf(y)} was ${gap.toFixed(1)} s ahead.`;
+  return won ? `Beat ${nameOf(y)} by ${gapS(gap)}.` : `${nameOf(y)} was ${gapS(gap)} ahead.`;
 }
 // Record the race in each player's career and move each of them on a week. Returns each
 // player's lines and whether their season is over.

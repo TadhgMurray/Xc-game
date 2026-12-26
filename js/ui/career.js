@@ -6,7 +6,7 @@ import { once } from './settle.js';
 import { esc, fmtTime, ordinal, stop } from '../util.js';
 import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
-import { FOCUS, freshness, siteName, INJURIES, injuryName } from '../game/training.js';
+import { FOCUS, freshness, siteName, INJURIES, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
@@ -194,7 +194,7 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
   if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
-  const said = end ? `<p class="selline"><b>${end}.</b> ${esc(PR.whoCame(c))}</p>` : '';
+  const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
@@ -448,7 +448,7 @@ function trainWeeks(app, c, toMeet, race) {
   K.saveCareer(c);
   const last = reps[reps.length - 1], n = reps.length, early = CA.stoppedLine(why);
   const got = gainLines({ gains, injured: 0, events: [], workouts: last.workouts, src: n === 1 ? last.src : undefined });
-  if (race) for (const l of got) { l.t = `Training: ${l.t}`; if (l.brief) l.brief = `Training: ${l.brief}`; } // (the race's own are above)
+  if (race) for (const l of got) { if (!/^Training/.test(l.t)) l.t = `Training: ${l.t}`; if (l.brief) l.brief = `Training: ${l.brief}`; } // (the race's own are above)
   const out = [...(race?.lines ?? []), ...(early ? [{ t: early, w: 3 }] : []), ...TR.reportLines(c, last), ...got,
     { t: `Fitness ${pct(f0.fit, 1.1)} → ${pct(a.fitness, 1.1)}, fatigue ${pct(f0.fat, 1.4)} → ${pct(a.fatigue, 1.4)}.`, k: a.fitness >= f0.fit ? 'good' : '' }, ...lines, ...newsLines(news)];
   if (st === 'season-end') { seasonEnd(app, c, { title: 'Season over', lines: out }); return; }
@@ -531,12 +531,12 @@ function raceMeet(app, c, meet, live) {
 function backEarly(app, c) {
   const a = c.ath, inj = a.body.inj;
   if (!inj) { hub(app, c); return; }
-  const n = a.injury, { p, pen, out } = K.backNow(c) ?? { p: 0, pen: 0, out: 0 }, slow = `your first races back will be ${(pen * 100).toFixed(1)}% slower.`;
+  const early = weeksOut(a), { p, pen, out } = K.backNow(c) ?? { p: 0, pen: 0, out: 0 }, slow = `your first races back will be ${(pen * 100).toFixed(1)}% slower.`;
   const I = INJ[inj.type] ?? /** @type {{ label: string }} */ (INJ.knock);
   const again = p >= 0.85 ? "It's almost sure to go again" : `There's a ${Math.round(p * 100)}% chance it goes again this week`;
-  ask(app, `<h3>Come back ${wks(n)} early?</h3><p>${esc(I.label)} ${/splints$/.test(I.label) ? "haven't healed yet" : "hasn't healed yet"}. ${p > 0 ? `${again}, and ${slow} If it does, you'll be out for ${wks(out)} or more.` : `It won't go again, but ${slow}`}</p>`,
+  ask(app, `<h3>Come back ${wks(early)} early?</h3><p>${esc(I.label)} ${has(inj.type)}n't healed yet. ${p > 0 ? `${again}, and ${slow} If it does, you'll be out for ${wks(out)} or more.` : `It won't go again, but ${slow}`}</p>`,
     ['Come back now', 'Keep rehabbing'],
-    () => { const w = K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(w)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
+    () => { K.returnEarly(c); hub(app, c, { title: 'Back early', lines: [{ t: `You're back running ${wks(early)} before your ${injuryName(inj.type)} healed.`, k: 'bad' }] }); },
     () => hub(app, c));
 }
 
