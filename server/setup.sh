@@ -24,6 +24,13 @@ DATA=/var/lib/harrier
 NODE_MAJOR=22
 
 [ "$(id -u)" = 0 ] || { echo "Run it with sudo."; exit 1; }
+case "${GOOGLE_CLIENT_ID:-off}" in
+  off) ;;
+  *[!A-Za-z0-9._-]*) BAD=1 ;;
+  *.apps.googleusercontent.com) ;;
+  *) BAD=1 ;;
+esac
+[ -z "${BAD:-}" ] || { echo "GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 say() { printf '\n== %s\n' "$*"; }
 
@@ -144,9 +151,7 @@ chmod 600 /etc/harrier/stats.env
 case "${GOOGLE_CLIENT_ID:-}" in
   '') ;;
   off) rm -f /etc/harrier/google.env ;;
-  *[!A-Za-z0-9._-]*) echo "GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com"; exit 1 ;;
-  *.apps.googleusercontent.com) printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID" > /etc/harrier/google.env ;;
-  *) echo "GOOGLE_CLIENT_ID looks like 1234-abc.apps.googleusercontent.com"; exit 1 ;;
+  *) printf 'GOOGLE_CLIENT_ID=%s\n' "$GOOGLE_CLIENT_ID" > /etc/harrier/google.env ;;
 esac
 
 UPSTREAMS=""
