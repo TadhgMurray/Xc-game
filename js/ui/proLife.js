@@ -9,6 +9,7 @@ import * as K from '../game/career.js';
 import * as P from '../game/proLife.js';
 import * as RV from '../game/rivals.js';
 import { isLast } from '../game/pastRunners.js';
+import { reasons } from '../game/early.js';
 import { chasing } from '../game/stillToDo.js';
 
 /** @typedef {import('./screenTypes.js').App} App @typedef {import('./screenTypes.js').Career} Career */
@@ -81,10 +82,24 @@ function moneyPage(app, c, onDone) {
   } });
 }
 
+/** @param {typeof P.CONTRACTS[number]} D */
+const payHtml = (D) => `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living. That leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
+/** A contract straight from high school (game/early.js). @param {Career} c */
+function earlyPage(c) {
+  const o = K.proOffer(c), D = P.CONTRACTS[o.step];
+  const why = reasons(c).map((r) => `<li><span class="wk">S${r.s}</span><span class="t">${esc(r.meet)}<small>${esc(r.ev ? eventName(r.ev) : 'Cross country')}</small></span><span class="rs">${r.time ? fmtTime(r.time, 2) : '1st'}</span></li>`).join('');
+  return {
+    crumbs: '<span class="tag">Signing day</span>', title: esc(o.club.name), style: STYLE, screen: 'pro-offer',
+    head: `<p class="lead">${esc(clubPlace(o.club.id))}. They want you to turn pro now.</p>`,
+    body: panel('The offer', `${payHtml(D)}<p><b>No college team.</b> You race grown professionals every time. You can still go to college after any of your first three seasons.</p>`)
+      + panel('Why they want you', `<ul class="sched">${why}</ul>`)
+      + `<div class="btn-row"><button class="btn go" data-x="pro" ${BIG}>Sign and turn pro</button><button class="btn" data-x="college">Back to the colleges</button></div>`,
+  };
+}
 /** After college: the club, what it pays and wants, and why it wants you. @param {Career} c */
 export function proPage(c) {
-  const o = K.proOffer(c), D = P.CONTRACTS[o.step], club = esc(o.club.name), rows = P.bestCollege(c), alone = !c.mp; // (a shared career has no money)
-  const pay = `<p><b>${P.usd(D.pay)} a winter.</b> ${P.usd(P.LIVING)} goes on living. That leaves ${P.usd(D.pay - P.LIVING)} for camps, therapy and flights.</p><p><b>By spring:</b> ${esc(D.wants[0].toLowerCase() + D.wants.slice(1))}</p>`;
+  if (c.tier === 'hs') return earlyPage(c);
+  const o = K.proOffer(c), D = P.CONTRACTS[o.step], club = esc(o.club.name), pay = payHtml(D), rows = P.bestCollege(c), alone = !c.mp; // (a shared career has no money)
   const none = `<p>They have a place for you, but no contract.${alone ? ' A part-time job pays for your living.' : ''}</p>${alone ? `<p>${esc(D.wants)}</p>` : ''}`;
   let offer = none;
   if (o.sponsored) offer = alone ? pay : '<p>A professional contract.</p>';

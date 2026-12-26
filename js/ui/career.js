@@ -25,6 +25,7 @@ import * as TL from '../game/trial.js';
 import { goalPage, goalPanel, goalEndHtml } from './goal.js';
 import { minutesPanel } from './minutes.js';
 import { inJv } from '../game/varsity.js';
+import { canSkip, canStudy } from '../game/early.js';
 import { winterPages, proPanel, proEndHtml, proPage } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
@@ -82,7 +83,7 @@ const PHIL = /** @type {Record<string, { label: string, sub: string, detail: str
 const TACTIC = /** @type {Record<string, { label: string, tip: string }>} */ (TACTICS);
 const planCard = /** @type {(c: Career, wk: unknown, o: { raceWeek: boolean, champ: boolean, injured: boolean, collegeCoach: { why: string } | null }) => string} */ (/** @type {unknown} */ (TR.planCard));
 const careerCtx = /** @type {(c: Career, o: { autoFn: () => void }) => ReturnType<typeof TR.careerCtx>} */ (/** @type {unknown} */ (TR.careerCtx));
-const board = /** @type {(app: App, c: Career, o: { signing?: boolean, back?: () => void, onSign?: () => void }) => void} */ (/** @type {unknown} */ (recruitingBoard));
+const board = /** @type {(app: App, c: Career, o: { signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void }) => void} */ (/** @type {unknown} */ (recruitingBoard));
 
 export const hasCareer = () => !!K.loadCareer();
 /** the career being played, or an error for the menu to report (main.js) @param {App} app */
@@ -586,7 +587,7 @@ function seasonEnd(app, c, flash) {
   bandPage(app, {
     crumbs: `${c.mp ? '' : '<button class="btn ghost small" id="s-menu">← Menu</button>'}<span class="tag">${esc(K.classLabel(c))}</span>`,
     title: seasonTitle(c, { trk, toTrack, indoor }), head: `<p class="lead">${esc(c.team.name)}, ${esc(fullName(c.ath))}</p>`, style: 'display:grid;gap:24px',
-    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}</div>`,
+    body: `${trk ? '' : proEndHtml(c) + goalEndHtml(c)}${flash ? digestHtml(flash) : ''}${trk ? trackTable(rows) : xcTable(rows)}${line ? `<p>${line}</p>` : ''}${partHonorsPanel(c, c.season, part)}${bestsPanel(c, { season: true, part })}${bodySeasonPanel(c, bodyHist(c, { s: c.season, part: c.part }), 'Injuries and niggles')}${trk ? trackRecordsPanel(c) : ''}<div class="btn-row">${seasonButtons(toIndoor, toTrack, indoor, nextLabelOf(c))}${canStudy(c) ? '<button class="btn" id="s-college">Go to college</button>' : ''}</div>`,
   });
   const goNext = once(() => nextSeason(app, c));
   const goTrack = once(() => eventPicker(app, c, { indoor: false, onDone: () => (c.wi < c.sched.length ? hub(app, c, { title: 'The track season', lines: [{ t: `${T.seasonEvents(c).map(eventName).join(' and ')}.`, k: 'good' }] }) : careerScreen(app, c)) }));
@@ -596,6 +597,7 @@ function seasonEnd(app, c, flash) {
     if (b.id === 's-track' && toTrack) return goTrack();
     if (b.id === 's-indoor' && toIndoor) return goIndoor();
     if (b.id === 's-next') return goNext();
+    if (b.id === 's-college') return ask(app, `<h3>Go to college?</h3><p>${c.pro?.lvl ? 'Your contract ends, and what' : 'What'} you've saved goes on it. You run four seasons for a college, and can turn pro again after them.</p>`, ['Go to college', 'Stay pro'], () => { c.study = c.season; goNext(); });
     if (b.dataset.offer && PL.answerOffer(c, b.dataset.offer)) { K.saveCareer(c); seasonEnd(app, c, flash); }
   } });
 }
@@ -621,7 +623,7 @@ export function seasonLine(c, part) {
 /** @param {App} app @param {Career} c */
 function signingDay(app, c) {
   R.signingDay(c); K.saveCareer(c);
-  board(app, c, { signing: true, onSign: () => {
+  board(app, c, { signing: true, onPro: canSkip(c) ? () => proDecision(app, c) : undefined, onSign: () => {
     const p = K.program(c);
     if (!p) throw new Error('signed, but with no college');
     hub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `You join ${c.team.name} (${scholLabel(c.schol).toLowerCase()}).`, k: 'good' }, { t: `Coach ${coachOf(c, p)}: ${PHIL[p.phil].label.toLowerCase()}. ${PHIL[p.phil].detail}` }, { t: `You start at #${K.mySpot(c) ?? '—'} on their depth chart.` }] });
@@ -643,7 +645,7 @@ function askAbandon(app, c) {
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {
   bandPage(app, proPage(c));
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else askRetire(app, c, () => summary(app, c)); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else if (b.dataset.x === 'college') signingDay(app, c); else askRetire(app, c, () => summary(app, c)); } });
 }
 
 /** The end: the save goes, and the career's page stays (game/pastRunners.js). @param {App} app @param {Career} c */
