@@ -3,7 +3,7 @@ globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem()
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const K = await import('../js/game/career.js'), { PROGRAMS, programById } = await import('../js/game/programs.js');
-const { COURSES } = await import('../js/data/courses.js'), { collegeCareerSchedule, seasonSchedule } = await import('../js/game/schedule.js');
+const { COURSES, courseById, raceDistance } = await import('../js/data/courses.js'), { collegeCareerSchedule, seasonSchedule } = await import('../js/game/schedule.js');
 const { HS_TEAMS } = await import('../js/data/names.js'), { readFileSync } = await import('node:fs');
 const home = (s) => programById('c' + s).home;
 
@@ -12,17 +12,24 @@ test('every college is listed once, with an American course, and its own where t
   const listed = [...src.matchAll(/\w+: '([A-Z ]+)'/g)].flatMap((m) => m[1].split(' '));
   assert.deepEqual([...listed].sort(), PROGRAMS.map((p) => p.short).sort());
   for (const p of PROGRAMS) assert.equal(COURSES.find((c) => c.id === p.home)?.country, 'USA', p.name);
-  const own = { UAA: 'bartlett', PSU: 'pennstate', CEDV: 'cedarville', CALV: 'calvin', WIS: 'zimmer', MSU: 'forestakers', ISU: 'ames', OKST: 'osu',
+  const own = { PSU: 'pennstate', CEDV: 'cedarville', CALV: 'calvin', WIS: 'zimmer', MSU: 'forestakers', ISU: 'ames', OKST: 'osu',
     UNM: 'unm', TAMU: 'watts', ARK: 'agripark', FLA: 'bostick', FSU: 'apalachee', UVA: 'panorama', CARL: 'carleton', STO: 'stolaf', WART: 'wartburg',
     CSUP: 'walkingstick', PP: 'pomona', CPP: 'mtsac', MINN: 'griak', MOSO: 'rutledge' };
   for (const [s, id] of Object.entries(own)) assert.equal(home(s), id, s);
 });
 
+test('no college opens at less than a college distance: 8K or more for men, 6K for women', () => {
+  for (const p of PROGRAMS) {
+    const at = (sex) => raceDistance(courseById(collegeCareerSchedule(p, 5, sex).find((e) => e.meet?.key === 'opener').meet.course), K.divFor('college', sex));
+    assert.ok(at('M') >= 8000, `${p.name}, men: ${at('M')}`); assert.equal(at('F'), 6000, `${p.name}, women`);
+  }
+});
+
 test('the opener is at home, in a runner\'s career and in coach mode', () => {
-  const p = programById('cUAA');
-  assert.equal(collegeCareerSchedule(p, 5, 'F').find((e) => e.meet?.key === 'opener').meet.course, 'bartlett');
+  const p = programById('cPSU');
+  assert.equal(collegeCareerSchedule(p, 5, 'F').find((e) => e.meet?.key === 'opener').meet.course, 'pennstate');
   const s = seasonSchedule('college', p.region, 5, { teamMode: true, div: p.div, dreg: p.dreg, own: p.home });
-  assert.equal(s.find((e) => e.meet?.key === 'dual').meet.course, 'bartlett');
+  assert.equal(s.find((e) => e.meet?.key === 'dual').meet.course, 'pennstate');
 });
 
 test('a save from before keeps this season\'s courses and its results, and is at the new home next season', () => {
@@ -34,5 +41,5 @@ test('a save from before keeps this season\'s courses and its results, and is at
   assert.equal(at(x).course, 'balboa'); assert.equal(x.history.at(-1).course, 'balboa'); assert.equal(x.history.at(-1).time, 1300);
   K.endSeason(x); if (x.phase === 'offseason') K.stayInSchool(x);
   if (x.part === 'track') K.endSeason(x);
-  assert.equal(x.part, 'xc'); assert.equal(at(x).course, 'bartlett');
+  assert.equal(x.part, 'xc'); assert.equal(at(x).course, 'chamberscreek');
 });

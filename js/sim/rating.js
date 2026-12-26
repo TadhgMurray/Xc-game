@@ -287,8 +287,17 @@ export function raceDay(race) {
  */
 export const usualDay = (course) => ({ temp: course.temp, mud: null, wind: null });
 
+/** the keys of days asked for before: a day is never changed once made, and its mud, summed for each runner rated, was most of rating a field
+ * @type {WeakMap<Day, string>} */
+const dayKeys = new WeakMap();
 /** A day's key in a course's tables. @param {Day} day */
 function dayKey(day) {
+  let k = dayKeys.get(day);
+  if (k === undefined) dayKeys.set(day, k = keyOf(day));
+  return k;
+}
+/** @param {Day} day */
+function keyOf(day) {
   const winds = day.winds ? day.winds.map((w) => `${w.f.toFixed(2)}:${w.speed},${w.to}`).join(';') : '';
   const wind = day.wind ? day.wind.speed.toFixed(2) + ',' + day.wind.to.toFixed(3) : '-';
   const mud = day.mud ? 'm' + day.mud.reduce((s, v) => s + v, 0).toFixed(2) : '-';

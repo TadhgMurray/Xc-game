@@ -98,8 +98,10 @@ en = np.stack([d['x'] - t[0], d['y'] - t[1]], 1) @ Minv.T
 d['x'], d['y'] = en[:, 0].astype(np.float32), en[:, 1].astype(np.float32)
 wnpz = os.path.join(o.work, f'{o.id}_world.npz')
 np.savez(wnpz, **d)
+cfile = os.path.join(o.work, f'{o.id}_clear.json')  # by file: one argument can't be over 128 KB
+if CLEAR: json.dump(CLEAR, open(cfile, 'w'))
 out = os.path.join(o.repo, 'js', 'data', 'lidar', f'{o.id}.js')
-subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W), *(['--wires'] if o.wires else []), *(['--split'] if o.split else []), *(['--lines'] if o.lines else []), *(['--clear', json.dumps(CLEAR)] if CLEAR else []),
+subprocess.run([sys.executable, os.path.join(HERE, 'build.py'), wnpz, '--out', out, '--id', o.id, '--box', *map(str, W), *(['--wires'] if o.wires else []), *(['--split'] if o.split else []), *(['--lines'] if o.lines else []), *(['--clear', '@' + cfile] if CLEAR else []),
                 '--source', o.credit or (f'{name} (USGS 3DEP), placed from the {F["src"]}' if F.get('src') else f'{name} (USGS 3DEP), placed by tools/lidar/geofit.py: mean {F["mean"]:.1f} m off the OSM paths')], check=True)
 try: os.replace(out + '.png', os.path.join(o.work, f'{o.id}.png'))
 except OSError: pass

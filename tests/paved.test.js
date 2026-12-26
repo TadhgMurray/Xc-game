@@ -55,6 +55,9 @@ const PLACES = [
   ["Trentham, the bridge into the parking lot's lane", 'trentham', [[361.9, -531], [314.3, -485.4], [255, -424.5]], [true, false]],
   ['Detweiller, the highway', 'detweiller', [[524.3, -549.2], [524.9, -640], [519.8, -736.6]], [true, true]],
   ['Detweiller, the park road', 'detweiller', [[314, -13.9], [300.5, -22.6], [287.7, -32.4]], [true, true]],
+  ['Great Park, the promenade', 'wood', [[100, -561], [500, -564], [800, -569.5], [1100, -568], [1284, -650]]],
+  ['Great Park, the walk by the stadium', 'wood', [[944, -566], [969, -487], [958, -318]]],
+  ['Great Park, the walk south', 'wood', [[939, -600], [942, -900]]],
   ['Sun Willows, the roundabout', 'sunwillows', [[62, -482.9], [69.2, -474.1], [78.3, -478.2]], [true, true]],
 ];
 /** a venue's view; only the last one kept, as the game keeps the maps of only the last few (lidar.js), its lakes with them

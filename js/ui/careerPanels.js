@@ -49,7 +49,7 @@ const fitPct = (f) => Math.round((Math.abs(f) / 1.1) * 100);
 /** @param {number} n */
 export const wks = (n) => plural(n, 'week');
 /** @param {string[] | null | undefined} news @returns {Line[]} */
-export const newsLines = (news) => (news ?? []).map((t) => ({ t, k: /offered|committed|qualif/i.test(t) ? 'good' : '' }));
+export const newsLines = (news) => (news ?? []).map((t) => ({ t, k: /offered|committed|qualif|^You did it/i.test(t) ? 'good' : '' }));
 /** ratings, rounded @param {Athlete} ath */
 export const roundA = (ath) => {
   const r = { ...ath.a };

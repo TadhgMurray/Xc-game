@@ -234,6 +234,8 @@ export * from './careerMeet.js';
  * @property {number} [fragile]
  * @property {TrackState} [track]
  * @property {boolean} [over]
+ * @property {import('./stillToDo.js').Chase} [chase] what a pro is chasing (stillToDo.js)
+ * @property {{t:string, s:number}[]} [chased] what they chased and did
  * @property {number} [last] the season you've said is your last (pastRunners.js)
  * @property {string|null} [profile]
  * @property {number} [joinedAt]

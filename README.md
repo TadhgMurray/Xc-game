@@ -143,7 +143,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 
 **Records book.** Every race you finish in any mode goes in: course records and an all-time top 10 per course or stadium, division and distance, meet records, your personal bests, the real-world mark where it's known (Beatrice Chepkoech's 8:44.32 steeplechase world record at Monaco in 2018, for one) and your career's championship history. The results page says when you've set one. There is also an all-time list by performance rating for each division, across every course and track (see *Course and performance ratings* below).
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 136 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 140 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -167,7 +167,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-Ninety-seven more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+One hundred one more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -357,6 +357,14 @@ Hippodrome des Allègres at Montauban, France (French championships of 2021) is 
 
 Hippodrome de Vittel in eastern France (French championships of 2019) is traced from the official course map, the loops drawn on an aerial photo, registered on the IGN photo by matching features: 1.8 m at the middle, 2.8 m at the 90th percentile. Loops drawn side by side are one line down their middle. As traced, the start is 762 m (800 on the map), the middle loop 1,859 (1,800), the large loop 2,184 (2,100) and the finish 300 (300), and the whole is shortened 2.8% to the real 10,200 m. The hairpins are opened to a 7 m radius, and the low jumps built for the race are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 517 m stretch joins the finish to the start and is run only in races longer than 10,200 m. The land and trees are from IGN's laser scan (LiDAR HD, January 2025) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
 
+Oaklawn in Hot Springs, Arkansas (Arkansas state championships) is the infield of the horse racing track, from the meet's course map of 2023 and 2025, colored lines on an aerial photo. The map is squeezed from side to side, so it was matched to the NAIP photo by 13 features the two share, 3 m off on average, and the turn by the north pond goes around the real pond. It is 4,889 m as traced, stretched 2.3% to 5 km. The land and trees are from USGS 3DEP lidar flown in 2016.
+
+Rancho San Rafael in Reno (Nevada state championships) is from the state association's course map, dashed white lines on an aerial photo with every kilometer and mile marked. The map was matched to the NAIP photo to 1.2 m, and where the course is on dirt the line follows the dirt road in the photo. It is 4,828 m as traced, stretched 3.6% to 5 km. The land and trees are from USGS 3DEP lidar flown in 2017.
+
+Ashton in Iowa City, Iowa (Big Ten championships, 2014) is from the University of Iowa's own course map, drawn on a photo taken from a low plane. The course is mown into the field and shows in the NAIP photo from end to end, so the line follows the mowing there and the map gives the order, the start and the finish. It is 8,055 m as traced, shortened 0.7% to 8 km, and the map's kilometer marks fall within 130 m of where they should. The 6 km and 5 km are the last part of it; the women's 6 km there is two laps and straight to the finish instead. The land and trees are from USGS 3DEP lidar flown in 2019.
+
+Toka Sticks Golf Club in Mesa, Arizona (Desert Twilight and Nike Cross Regionals Southwest) is from Desert Twilight's own 2024 course map. The map is drawn over real roads, and it was matched to the NAIP photo on six road corners to about 4 m. The organizers' line measures 4,986 m on the ground. It is 4,921 m here with its corners rounded and the line kept to the bank of the pond, stretched 1.6% to 5 km. The land and trees are from USGS 3DEP lidar flown in 2020.
+
 Hippodrome Joseph Desjoyaux at Saint-Galmier, France (French championships of 2017) is traced from the official course plan, a drawing over a base map. The plan's trotting track, stretched sideways, was fitted to the one on the IGN photo: 3 m at the middle, 8 m at the 90th percentile, 14 m at worst. As traced, the start is 805 m (830 on the plan), the small loop 1,376 (1,350), the middle loop 1,916 (1,800) and the large loop 2,407 (2,220): the plan draws its bends a little wide. The whole is shortened 2.8% to the real 10,220 m, the hairpins are opened to a 7 m radius, and the logs laid for the race are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 275 m stretch joins the finish to the start and is run only in races longer than 10,220 m. The land and trees are from IGN's laser scan (LiDAR HD, July 2022) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
 
 Hippodrome Roberty at Le Pontet, beside Avignon, France (French championships of 2014) is traced from the official course plan, drawn over an aerial view and fitted to the IGN photo on the turf track, the roads and two roundabouts: 3 m at the middle, 5 m at the 90th percentile, 9 m at worst. In the wood and along the tree rows the line is moved to clear the trunks in the laser scan. The men ran a small loop, a middle loop and three large ones. The loops as drawn are longer than the lengths written on the plan (the large one 2,814 m, 2,500 written), and the whole is shortened 5.2% to the real 11,900 m. The hairpins are opened to a 7 m radius, and the mounds and logs are not drawn. The shorter races are its last part, where the real ones all left from the start field. A 123 m stretch joins the finish to the start and is run only in races longer than 11,900 m. The land and trees are from IGN's laser scan (LiDAR HD, October 2021) and the photo is IGN's BD ORTHO. No winning time was found to check it against.
@@ -484,6 +492,10 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Hunaudières, Le Mans, 11.645 km / 7.385 km (2016 French championships) | 36:40 / 26:04 |
 | Hippodrome des Allègres, Montauban, 9.823 km / 8.623 km (2021 French championships) | 28:39 / 28:33 |
 | Hippodrome de Vittel, 10.2 km / 9.1 km (2019 French championships) | 29:54 / 30:18 |
+| Oaklawn, 5 km (2025 Arkansas state championships) | 15:21 / 17:29 |
+| Rancho San Rafael, 5 km (2025 Nevada 5A state championships) | 15:36 / 17:48 |
+| Ashton, 8 km and 6 km (2014 Big Ten championships) | 23:38 / 20:11 |
+| Toka Sticks, 5 km (2024 Nike Cross Regionals Southwest) | 14:26 / 16:29 |
 | Hippodrome Joseph Desjoyaux, Saint-Galmier, 10.22 km / 8.42 km (2017 French championships) | 29:51 / 27:44 |
 | Hippodrome Roberty, Le Pontet, 11.9 km / 6.9 km (2014 French championships) | 35:50 / 23:20 |
 | Hippodrome de la Plage, Hyères, 10.117 km / 8.087 km (2015 European championships) | 28:53 / 26:03 |
