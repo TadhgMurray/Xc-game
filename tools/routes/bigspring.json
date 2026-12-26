@@ -1,0 +1,6 @@
+{"id":"bigspring","lap":8148,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+"Down the Wood Edge":{"terrain":"grass","width":8,"from":5385,"to":7600,"length":86,"map":[[52.6,53.7],[52.12,53.95],[51.87,54.27],[51.84,54.67],[52.0,55.26],[52.34,55.78],[53.26,56.78],[54.4,57.76],[54.68,58.06]],"elev":[[0,176.4],[20,175.4],[40,174.0],[60,173.2],[80,172.6],[86,172.4]]}},
+"races":{
+"8000":{"who":"college men","official":8000.0,"run":[["lap",148,8148]],"length":8000,"source":"2025 NCAA Division III Mid-Atlantic regional manual course maps"},
+"6000":{"who":"college women","official":6000.0,"run":[["lap",148,5385],["Down the Wood Edge"],["lap",7600,8148]],"length":5871,"source":"2025 NCAA Division III Mid-Atlantic regional manual course maps"}}}

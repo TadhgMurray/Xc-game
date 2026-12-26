@@ -120,7 +120,8 @@ test('who is who in an online lobby: only you can sit in your seat, with your ow
 test('boards and names', () => {
   const k = boardKey('vcp', 'hsB', 5000);
   assert.ok(okKey(k)); assert.ok(okKey('t|i|colW|1609')); assert.ok(okKey('d|20813'));
-  assert.equal(anyRoute(k), 'x|vcp|hsB|5000'); assert.notEqual(routeOf('vcp'), routeOf('mtsac'));
+  assert.equal(anyRoute(k), 'x|vcp|hsB|5000'); assert.notEqual(routeOf('vcp', 5000), routeOf('mtsac', 5000));
+  assert.notEqual(routeOf('spa', 5000), routeOf('spa', 9999), 'a distance with its own way over the ground has its own board');
   for (const bad of ['', 'x', 'd|1', 'x|nowhere|a|hsB|5000', 'x|vcp|../|hsB|5000', 't|q|hsB|800', '__proto__', 5]) assert.ok(!okKey(bad), String(bad));
   for (const n of ['Jordan Reyes', 'Dick Van Dyke', 'Nazir', 'Pornchai', 'Harshit', 'Nigeria', 'Cassandra', 'Therapist', 'Kikelomo', 'Dickinson', 'José', '李雷', 'Hancock', 'A J']) assert.ok(okName(n), n);
   for (const n of ['fuckyou', 'F.U.C.K', 'n1gger', 'niggggger', 'xXfaggotXx', 'a nazi', 'b1tch', 'c u n t']) assert.ok(!okName(n), n);

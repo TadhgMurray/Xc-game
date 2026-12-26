@@ -128,6 +128,8 @@ await import('./indoorEvents.test.js');
 // course data and calibration of the newer courses; race-day weather
 await import('./courses.test.js');
 await import('./laps.test.js');
+await import('./routes.test.js');
+await import('./routeFiles.test.js');
 await import('./weather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
@@ -145,6 +147,7 @@ await import('./calibration.test.js');
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
 await import('./sideScenery.test.js');
+await import('./farStill.test.js');
 await import('./mtsacMeter.test.js');
 await import('./laneTrack.test.js');
 // the behind view's race-day scenery: tents and vehicles clear of the course, the same every time

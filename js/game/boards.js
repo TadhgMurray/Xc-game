@@ -8,6 +8,7 @@
 
 import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
+import { routeVersion } from '../sim/route.js';
 import { hashStr } from '../util.js';
 
 /** A row: who, and by which of their runners, how good a run it was, the time and the day; e: the engine it
@@ -20,20 +21,22 @@ export const KEEP = 100, KEEP_DAY = 2000;
 /** what of a course isn't its route: a word changed doesn't start a new board */
 const WORDS = new Set(['name', 'place', 'country', 'region', 'blurb', 'meets', 'stands', 'theme', 'temp', 'weather', 'landmarks', 'features', 'source', 'dists']);
 /** @type {Map<string, string>} */ const routes = new Map();
-/** A course's route, as a short word: another one as soon as it is measured or drawn again. @param {string} id */
-export function routeOf(id) {
-  let r = routes.get(id);
+/** A race's route, as a short word: another one as soon as it is measured or drawn again, or goes its own way at that distance. @param {string} id @param {number} D */
+export function routeOf(id, D) {
+  const at = `${id}|${Math.round(D)}`;
+  let r = routes.get(at);
   if (!r) {
-    const c = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (courseById(id))) ?? {};
-    r = hashStr(JSON.stringify(Object.keys(c).filter((k) => !WORDS.has(k)).sort().map((k) => [k, c[k]]))).toString(36);
-    routes.set(id, r);
+    const course = courseById(id), way = course ? routeVersion(course, D) : '';
+    const c = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (course)) ?? {};
+    r = hashStr(JSON.stringify(Object.keys(c).filter((k) => !WORDS.has(k)).sort().map((k) => [k, c[k]])) + way).toString(36);
+    routes.set(at, r);
   }
   return r;
 }
 /** @param {string} id the course or stadium @param {string} div @param {number} D the distance, or the track event @returns {string} */
 export function boardKey(id, div, D) {
   const c = courseById(id);
-  return c?.track ? trackKey(!!c.indoor, div, D) : `x|${id}|${routeOf(id)}|${div}|${Math.round(D)}`;
+  return c?.track ? trackKey(!!c.indoor, div, D) : `x|${id}|${routeOf(id, D)}|${div}|${Math.round(D)}`;
 }
 /** @param {boolean} indoor @param {string} div @param {number} ev */
 export const trackKey = (indoor, div, ev) => `t|${indoor ? 'i' : 'o'}|${div}|${Math.round(ev)}`;
@@ -44,7 +47,7 @@ export function okSame(key) {
   if (key[0] !== 's' || !okKey(key)) return false;
   const p = key.split('|'), div = /** @type {keyof typeof DIVISIONS} */ (p[p.length - 2]), D = Number(p[p.length - 1]), c = courseById(p[2]);
   if (p[1] === 't') return (p[2] === 'i' ? INDOOR_QUICK : TRACK_EVENTS)[DIVISIONS[div].tier].includes(D);
-  return !!c && p[3] === routeOf(p[2]) && Math.round(raceDistance(c, div)) === D;
+  return !!c && p[3] === routeOf(p[2], D) && Math.round(raceDistance(c, div)) === D;
 }
 /** @param {number} day */
 export const dayKey = (day) => `d|${day}`;
