@@ -21,6 +21,7 @@
 
 import { PROTO, TOPICS, cleanPlayer, cleanLobby, cleanSetup, cleanName, cleanChat, decodeInput, packInput, unpackInput, packHello, unpackHello, okPid, MAX_ONLINE, CHAT_KEEP, bytesToB64, teamFor }
   from './protocol.js';
+import { NET_VER } from './pace.js';
 
 /** @typedef {import('./protocol.js').Msg} Msg */
 /** @typedef {import('./protocol.js').Player} Player */
@@ -86,7 +87,7 @@ class Session {
     this.chan = chan; this.pid = pid; this.code = code; this.kits = kits; this.ok = ok; this.now = now;
     /** beats while racing (see broadcast and hello) */ this.raceBeat = 0;
     /** when this game last sent a race frame */ this.snapAt = -1e12;
-    this.me = /** @type {Player} */ (cleanPlayer({ ...me, pid }, kits));
+    this.me = /** @type {Player} */ (cleanPlayer({ ...me, pid, gv: NET_VER }, kits));
     this.fns = /** @type {Partial<Record<keyof Events, Listener[]>>} */ ({});
     this.timers = /** @type {ReturnType<typeof setInterval>[]} */ ([]);
     this.ticks = /** @type {(() => void)[]} */ ([]);
@@ -252,6 +253,7 @@ export class HostSession extends Session {
     this.players.set(p.pid, entry);
     this.hearSay(entry, d.say, now);
     if (!had || this.lastSaid.get(p.pid) !== key(p)) this.changed();
+    if (!had && !p.gv) this.addChat(this.pid, 'Harrier', `${entry.name}, your game is an older version. Reload the page to race here.`);
   }
   /** who a hello is from, unless the host has taken them out @param {Msg & { from: string }} d */
   helloFrom(d) {
@@ -355,7 +357,7 @@ export class HostSession extends Session {
     const L = this.lobby;
     this._needFull = false;
     this.send(T.lobby, {
-      code: this.code, n: ++this.n, t: this.now(), ph: L.ph, setup: L.setup, rid: L.rid, ck: L.ck ?? 0, pl: this.list(),
+      code: this.code, n: ++this.n, t: this.now(), ph: L.ph, setup: L.setup, rid: L.rid, ck: L.ck ?? 0, gv: NET_VER, pl: this.list(),
       live: this.liveCount(), ...(L.res ? { res: L.res } : {}), ...(L.name ? { name: L.name } : {}),
       ...(L.pub ? { pub: true } : {}), ...(this.chat.length ? { chat: this.chat } : {}),
       ...(this.out.size ? { out: [...this.out].slice(-32) } : {}),
@@ -396,13 +398,15 @@ export class HostSession extends Session {
   setName(name) { this.lobby.name = cleanName(name, ''); this.broadcast(); }
   /** @param {unknown} on */
   setPublic(on) { this.lobby.pub = !!on; this.broadcast(); }
-  allReady() { return this.list().every((p) => p.ready); }
+  /** (someone on a game from before speeds is told to reload, and isn't waited for) */
+  allReady() { return this.list().every((p) => p.ready || !p.gv); }
   /** the race starts: settings and players are fixed until it is over. With { later: true }
    * nobody is told yet: the host builds the race first (it can take a while on a slow phone),
    * sets lobby.ck from it and then calls broadcast(), so guests can check theirs at once.
    * @param {number} seed */
   start(seed, { later = false } = {}) {
     this.lobby.setup = { ...this.lobby.setup, seed };
+    for (const p of [...this.players.values()]) if (!p.gv) this.players.delete(p.pid);
     this.lobby.ph = 'race'; this.lobby.rid++; this.lobby.res = null; this.lobby.ck = 0; this.gone.clear();
     if (!later) this.broadcast();
     return { rid: this.lobby.rid, setup: this.lobby.setup, players: this.list().map(({ ping: _p, ...p }) => p) };
@@ -437,6 +441,7 @@ export class HostSession extends Session {
     return {
       pid: this.pid, v: PROTO, code: this.code, nm: this.lobby.name, host: this.me.name, kind: s.kind, place: s.place,
       div: s.div, ev: s.ev, field: s.field, n: this.players.size, max: MAX_ONLINE, ph: this.lobby.ph,
+      ...(s.speed ? { sp: s.speed } : {}),
     };
   }
   /** give the lobby to the other host: tell our guests where it went, then carry on as a guest
@@ -481,7 +486,7 @@ function named(all) {
   });
 }
 /** @param {Player} p */
-const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?? ''}|${p.tm ?? ''}|${p.tv ?? 0}`;
+const key = (p) => `${p.name}|${p.kit}|${p.level}|${p.str}|${p.ready}|${p.prof ?? ''}|${p.tm ?? ''}|${p.tv ?? 0}|${p.pc ?? ''}`;
 
 /**
  * @typedef {
@@ -635,7 +640,7 @@ export class GuestSession extends Session {
     }
     const me = this.me;
     this.send(T.hello, {
-      name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready,
+      name: me.name, kit: me.kit, level: me.level, str: me.str, ready: me.ready, gv: NET_VER, ...(me.pc ? { pc: me.pc } : {}),
       ...(me.prof ? { prof: me.prof } : {}), ...teamOf(me), ...(to ? { to } : {}), ...echo, ...(say ? { say } : {}),
     });
   }

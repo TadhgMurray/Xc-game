@@ -1,0 +1,6 @@
+{"id":"bostick","lap":10422,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"10000":{"who":"college men (5 laps, the east bulge on three of them)","official":10000.0,"run":[["lap",422,10422]],"length":10000,"source":"2023 NCAA Division I South regional manual, 6K and 10K course maps"},
+"6000":{"who":"college women (3 laps, the bulge on lap 1 only)","official":6000.0,"run":[["lap",422,5950],["lap",10161,10422]],"length":5789,"source":"2023 NCAA Division I South regional manual, 6K and 10K course maps"}}}

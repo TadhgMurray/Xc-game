@@ -186,7 +186,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
       sendRaw(c, 9, Buffer.alloc(0));
     }
   }, 30000);
-  const stopAll = () => { clearInterval(ping); stats.stop(); core.close(); };
+  const stopAll = () => { clearInterval(ping); stats.stop(); core.close(); api?.close(); };
   server.on('close', stopAll);
 
   return new Promise((resolve) => server.listen(port, host, () => resolve({

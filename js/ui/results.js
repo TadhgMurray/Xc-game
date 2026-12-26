@@ -37,7 +37,7 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
  * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
  *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
  * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
+ *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
  */
@@ -426,6 +426,7 @@ export function showResults(app, race, o = {}) {
     ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${told.length ? `<div class="rec-lines">${told.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
+    ${o.ran ? '<div class="rec-lines" id="res-mark" hidden></div>' : ''}
     ${whereHtml(S)}
     ${moreRows(S, recs.filter(isFirst).map((x) => x.t))}`;
   const body = `<div class="res-2${up ? ' barred' : ''}"><div>${left}</div><div>${peopleTeams(S)}${teamTable(S)}${fullTable(S)}${up ? '' : `<div class="btn-row">${goHtml('res-go2', S.label, o.again)}</div>`}</div></div>`;
@@ -436,6 +437,8 @@ export function showResults(app, race, o = {}) {
   wireAll();
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
+  const { ran } = o;
+  if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
   drawSplits($('#splits'), S.focus, S.W, unit(race)); // (when its row is opened: it has no size before)
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
