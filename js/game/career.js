@@ -228,6 +228,7 @@ export * from './careerMeet.js';
  * @property {{offers:{pid:string, schol:Schol}[], back:Schol|undefined, spot:number}|null} [portal]
  * @property {Out|null} [weekOut]
  * @property {boolean|null} [weekInjured]
+ * @property {{ pen: number, why: string[] } | null} [weekHurt] what this week's race is run on (a sore site, an injury come back from early)
  * @property {number} [peak]
  * @property {number} [weeks] weeks played, all told
  * @property {Form|null} [raceForm]
