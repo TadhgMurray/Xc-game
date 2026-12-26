@@ -2,7 +2,7 @@
 // sky, how long the shadows are, and at night the lamps. Worked out once for a race and the same all through it; kept as
 // scene.light, read by whatever draws. By day everything here leaves the picture as it was.
 import { litCourse } from '../data/hours.js';
-import { clamp, mix } from '../util.js';
+import { clamp, hashStr, mix } from '../util.js';
 
 /** @typedef {import('../data/hours.js').Hour} Hour */
 /** @typedef {[number, number, number]} Three */
@@ -59,15 +59,22 @@ export function lightOf(course, weather, hour) {
     exposure: k.exposure, glow: k.glow, shafts: 0, grade: null, long: k.long, lamps: hour === 'night' && !course.indoor, park: litCourse(course) ? 0.75 : 0,
   };
 }
-/** Mist lying at daybreak, now and then and for a reason: fog is forecast, or the ground is damper than usual there and the morning is clear, cool and still.
- * None in rain, on a track or in a dry country. @param {any} course @param {any} weather */
+/** where the ground seldom mists over at night: high, dry or windy land, a few by name among wetter neighbors */
+const SELDOM = new Set(['osu', 'nrc', 'watts', 'oldsettlers', 'cottonwood', 'colfax', 'sunwillows', 'pocatello', 'eagle', 'amend', 'spokane']);
+/** the West's courses near its cold sea, where it often does */ const BY_THE_SEA = new Set(['balboa', 'crystal', 'toro', 'stanfordgc', 'ggp', 'ashcreek', 'fortvan']);
+/** of the cool, still, clear mornings there, how many have mist @param {any} c */
+const mistsUp = (c) => (SELDOM.has(c.id) || (/^(West|Southwest)$/.test(c.region) && !BY_THE_SEA.has(c.id)) ? 0.2 : 0.85);
+/** Mist lying at daybreak: fog is forecast, or the night was still and clear and the dew hangs over the grass, or under cloud where the ground is wet. That
+ * is likelier in some places than others, and settled by the race's own forecast, so the same race always has it or not. None in rain, on a track
+ * or in a dry country. @param {any} course @param {any} weather */
 function mist(course, weather) {
   const fc = weather?.fc;
   if (course.track || course.theme.dry || fc?.rain0 > 0) return 0;
   if ((fc?.sky ?? course.weather) === 'fog') return 1;
-  if (!fc || fc.sky !== 'clear' || fc.ground <= 0 || fc.temp >= 16 || fc.wind.speed >= 2.5) return 0;
-  return clamp(0.5 + (16 - fc.temp) / 12, 0.5, 1);
+  if (!fc || (fc.sky !== 'clear' && fc.ground <= 0) || fc.temp >= COOL || fc.wind.speed >= STILL) return 0;
+  return (hashStr(`mist ${course.id} ${fc.wind.to} ${fc.ground} ${fc.temp}`) % 1000) / 1000 < mistsUp(course) ? clamp(0.5 + (COOL - fc.temp) / 20, 0.5, 1) : 0;
 }
+/** for a race at this many degrees C the night was cool enough (some eight cooler), and the m/s under which it is still */ const COOL = 21, STILL = 4;
 
 /** a lamp every so many meters, on one side and then the other */ export const GAP = 24;
 /** how high they hang, m */ export const LAMP_H = 7.5;

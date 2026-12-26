@@ -73,12 +73,16 @@ test('lamps stand all along the way, at the same places each time around', () =>
   const spots = new Set(L.filter((x) => x.s < race.D).map((x) => Math.floor(lap[x.s] / 24)));
   assert.ok(spots.size <= Math.ceil(Math.max(...lap) / 24) + 1);
 });
-test('mist lies only on a morning with a reason for it', () => {
+test('mist lies only on a morning with a reason for it, on some and not all, always the same ones', () => {
   const vcp = courseById('vcp'), fc = { sky: 'clear', rain0: 0, ground: 0.1, temp: 8, wind: { speed: 1, to: 0 } };
   const low = (/** @type {object} */ o, hour = /** @type {any} */ ('morning'), c = vcp) => lightOf(c, { fc: { ...fc, ...o } }, hour).fog.low;
-  assert.ok(low({}) > 0.5);
-  assert.equal(low({ sky: 'fog', ground: -0.1, temp: 20 }), 1);
-  for (const o of [{ temp: 18 }, { ground: -0.1 }, { wind: { speed: 3, to: 0 } }, { sky: 'overcast' }, { rain0: 0.3 }, { sky: 'fog', rain0: 0.3 }]) assert.equal(low(o), 0, JSON.stringify(o));
+  /** @param {object} o @param {any} [c] of 200 races, how many */
+  const many = (o, c) => Array.from({ length: 200 }, (_, i) => low({ wind: { speed: 1, to: i / 40 }, ...o }, 'morning', c)).filter((v) => v > 0).length;
+  assert.ok(many({}) > 140 && many({}) < 195 && many({}, courseById('penrose')) < 80);
+  assert.equal(low({}), low({}));
+  assert.equal(low({ sky: 'fog', ground: -0.1, temp: 25 }), 1);
+  for (const o of [{ temp: 23 }, { sky: 'overcast', ground: -0.1 }, { rain0: 0.3 }, { sky: 'fog', rain0: 0.3 }]) assert.equal(many(o), 0, JSON.stringify(o));
+  assert.equal(low({ wind: { speed: 5, to: 0 } }), 0);
   for (const h of ['day', 'evening', 'night']) assert.equal(low({ sky: 'fog' }, h), 0, h);
-  assert.equal(low({ sky: 'fog' }, 'morning', courseById('hayward')), 0);
+  for (const id of ['hayward', 'mtsac']) assert.equal(many({}, courseById(id)), 0, id);
 });

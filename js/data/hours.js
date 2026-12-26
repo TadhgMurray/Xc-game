@@ -20,9 +20,9 @@ export const litCourse = (c) => LIT.has(c.id ?? '');
 const mins = (/** @type {string} */ t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const clock = (/** @type {number} */ m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 /** the light at a time with no place or date to go by @param {number} m */
-const lightAt = (m) => (m < 555 ? 'morning' : m < 1050 ? 'day' : m < 1200 ? 'evening' : 'night');
+const lightAt = (m) => (m <= 570 ? 'morning' : m < 1050 ? 'day' : m < 1200 ? 'evening' : 'night');
 /** and with the sun's height known there @param {number} sun degrees @param {number} m */
-const lightOfSun = (sun, m) => (sun < 0 ? 'night' : m < 720 ? (sun < 14 ? 'morning' : 'day') : sun < 22 ? 'evening' : 'day');
+const lightOfSun = (sun, m) => (sun < 0 ? 'night' : m < 720 ? (sun < 18 ? 'morning' : 'day') : sun < 22 && m >= 960 ? 'evening' : 'day');
 /** a time between two, by ten minutes, the same one for the same name @param {{ from: string, to: string }} u @param {string} name @returns {Start} */
 const between = ({ from, to }, name) => {
   const a = mins(from), n = Math.floor((mins(to) - a) / 10) + 1, m = a + (hashStr(name) % n) * 10;
@@ -56,9 +56,12 @@ function trackStart(name, own, course, D, sex) {
 function xcStart(name, own, course, D, { sex, tier }) {
   const u = USUAL_TIMES, by = `${name}|${course.id}`;
   if (own && litCourse(course)) return /** @type {Start} */ (real(AT[course.id], D, sex));
-  if (tier === 'hs' && name === 'National championship') return /** @type {Start} */ (real('Nike Cross Nationals', D, sex));
+  if (tier === 'hs' && name === 'National championship') return /** @type {Start} */ (real(course.id === 'balboa' ? 'Foot Locker Nationals' : 'Nike Cross Nationals', D, sex));
   if (name === 'NCAA Championships') return /** @type {Start} */ (real('NCAA Division I Cross Country Championships', D, sex));
   if (course.id === 'bathurst' && /world/i.test(name)) return /** @type {Start} */ (real('World Cross Country Championships 2023', D, sex));
+  if (tier === 'pro') return between(u.champXc, by); // (the ones known are at midday or after)
+  if (tier === 'hs' && /^(State|Conference|League|Section)/.test(name)) return between(u.hsChamp, by);
+  if (tier === 'college' && /Regional$/.test(name)) return between(u.regionalXc, by);
   if (/champ|national|regional$|sectional|trials/i.test(name)) return between(u.champXc, by);
   return between(tier === 'hs' ? u.hsXc : u.collegeXc, by);
 }
