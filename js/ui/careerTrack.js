@@ -43,7 +43,7 @@ const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {{ temp: number, weather: string }} course */
 export const fcText = (fc, course) => (fc ? esc(forecastShort(fc)) : `${course.temp}°C, ${esc(course.weather)}`);
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {unknown} course */
-export const fcMore = (fc, course) => (fc ? `<div class="mp-fc muted">${forecastLines(fc, course).slice(1).map(esc).join(' ')}</div>` : '');
+export const fcMore = (fc, course) => { const more = fc ? forecastLines(fc, course).slice(1) : []; return more.length ? `<div class="mp-fc muted">${more.map(esc).join(' ')}</div>` : ''; };
 
 /** @param {Career} c @param {string | undefined} why */
 function outLine(c, why) {
