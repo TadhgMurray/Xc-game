@@ -45,10 +45,10 @@ export const H1 = (i, salt) => {
   return (x >>> 0) / 4294967296;
 };
 
-/** The side view's frame, from the sky down to the weather. @param {Scene} sc @param {Ctx} ctx
- * @param {number} s0 @param {number} s1 @param {number} dt */
-export function drawSide(sc, ctx, s0, s1, dt) {
-  sky(sc, ctx);
+/** The side view's frame, from the sky down to the weather. @param {Scene} sc @param {Ctx[]} on where the far country
+ * goes, and where all in front of it does (farStill.js) @param {number} s0 @param {number} s1 @param {number} dt */
+export function drawSide(sc, [far, ctx], s0, s1, dt) {
+  sky(sc, far);
   ground(sc, ctx, s0, s1);
   backObjects(sc, ctx, s0, s1);
   drawCourse(sc, ctx, s0, s1);
