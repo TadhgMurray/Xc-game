@@ -24,7 +24,8 @@ function timed(t) {
     if (slow > 1) performance.now = () => t0 + (now() - t0) * slow;
     try { scene.frame(A[1]); } finally { delete performance.now; }
     const end = t0 + (now() - t0) * slow + (slow > 1 ? ${HAND} : 0);
-    while (now() < end);
+    // (asleep, not busy: the memory's collections that fell in a busy wait cost nothing here, and it made garbage of its own)
+    if (end > now()) Atomics.wait((globalThis.__nap ??= new Int32Array(new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true }).buffer)), 0, 0, end - now());
     (globalThis.__log ??= []).push([performance.timeOrigin + now(), race.t]);
   }`);
 }
@@ -56,7 +57,7 @@ async function race(course, way, seed) {
       const s = globalThis.__film.screen, F = (globalThis.__frames = []), tick = s.tick;
       globalThis.__K.stub = true; s.state.speed = 1; s.filmStep(1 / 60); s.state.autoSlowed = true;
       setTimeout(() => { s.setSpeed(v, true); }, 5000);
-      s.tick = function (now) { tick.call(s, now); F.push([performance.timeOrigin + performance.now(), s.race.t, now]); };
+      s.tick = function (now) { tick.call(s, now); F.push([performance.timeOrigin + performance.now(), s.race.t, now, s.race.D - s.race.player.s]); };
       globalThis.__film.hold = false;
       return s.race.runners.length;
     }, speed);
@@ -70,9 +71,11 @@ async function race(course, way, seed) {
 const q = (/** @type {number[]} */ v, /** @type {number} */ f) => v[Math.min(v.length - 1, Math.floor(v.length * f))].toFixed(1);
 /** @param {Awaited<ReturnType<typeof race>>} r */
 function say({ course, way, seed, runners, L, F }) {
-  const g = L.slice(1).map((x, i) => [x[0] - L[i][0], x[1]]).sort((a, b) => a[0] - b[0]), v = g.map((x) => x[0]), P = F.slice(1).map((x, i) => x[2] - F[i][2]).sort((a, b) => b - a);
+  // (your own finish apart: the page has its card to put up there, and little is drawn)
+  const line = F.find((x) => x[3] < 25)?.[1] ?? Infinity, all = L.slice(1).map((x, i) => [x[0] - L[i][0], x[1]]), home = Math.max(0, ...all.filter((x) => x[1] >= line).map((x) => x[0]));
+  const g = all.filter((x) => x[1] < line).sort((a, b) => a[0] - b[0]), v = g.map((x) => x[0]), P = F.slice(1).map((x, i) => x[2] - F[i][2]).sort((a, b) => b - a);
   console.log(`${course.padEnd(8)} ${way.padEnd(17)} seed ${seed}, ${runners} runners: ${L.length} pictures, apart p50 ${q(v, 0.5)} p95 ${q(v, 0.95)} p99 ${q(v, 0.99)}; over 50: ${v.filter((x) => x > 50).length}, over 100: ${
-    v.filter((x) => x > 100).length}; longest ${g.slice(-3).reverse().map((x) => `${x[0].toFixed(0)} at ${x[1].toFixed(0)} s`).join(', ')}; the page's frames ${P.slice(0, 2).map((x) => x.toFixed(0)).join(', ')}`);
+    v.filter((x) => x > 100).length}; longest ${g.slice(-3).reverse().map((x) => `${x[0].toFixed(0)} at ${x[1].toFixed(0)} s`).join(', ')}; at the line ${home.toFixed(0)}; the page's frames ${P.slice(0, 2).map((x) => x.toFixed(0)).join(', ')}`);
 }
 (async () => {
   const all = [], list = opt('course', 'lavern,mtsac').split(',').flatMap((c) => opt('ways', 'page,worker').split(',').map((w) => [c, w]));
