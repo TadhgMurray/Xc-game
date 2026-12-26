@@ -39,7 +39,7 @@ function rivalRow(c, rv) {
       <small class="muted">${esc(rv.team.name)}${com ? `, committed to ${esc(com.name)}` : ''}, ${esc(RV.SCOPE_LABEL[RV.scopeOf(c, rv)])}</small>
       <small>${esc(RV.styleText(rv))}</small>
       ${last ? `<small class="muted">${last}</small>` : ''}
-      ${prs ? `<small class="muted">PRs: ${esc(prs)}</small>` : ''}
+      ${prs ? `<small class="muted">${prs.startsWith('best') ? `Best${esc(prs.slice(4))}` : `PRs: ${esc(prs)}`}</small>` : ''}
     </div>
     <span class="rv-rec num" title="Your wins and losses against ${RV.pronoun(c)}">${h ? wl(h) : '0–0'}</span>
   </div>`;

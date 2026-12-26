@@ -66,17 +66,21 @@ test("what can't be kept as faces isn't", () => {
 
 test('a stake, its flag and a length of rope go in as drawing them does, to the last bit', () => {
   let drawn = 0, flags = 0;
+  /** what each way tells the runners' stillness it drew (steadyPeople.js) @type {number[][]} */
+  const held = [];
   for (let n = 0; n < 1200; n++) {
     const s = (n % 40) * 2, side = n % 2 ? 1 : -1, r = 0.2 + (n % 50) * 2.3, dpr = [1, 1.5, 2][n % 3], M = [dpr, 0, 0, dpr, 0, 0], turn = 0.02 * (n % 23) - 0.2;
     const v = Object.assign(Object.create(ChaseView.prototype), { cam: { x: s - r, y: Math.sin(n), z: 2.1 + (n % 5) * 0.4 }, cy_: Math.cos(turn), sy_: Math.sin(turn), cp_: Math.cos(0.12), sp_: Math.sin(0.12),
-      F: 610.5, cx: 426.5, cyS: 190.25, gnd: {}, terrain: null, sc: { pp: {}, time: n * 0.13 }, hw: () => 3.2, z: (/** @type {number} */ q) => Math.sin(q / 9), xslope: () => 0.05,
+      F: 610.5, cx: 426.5, cyS: 190.25, gnd: {}, terrain: null, sc: { pp: {}, time: n * 0.13, steady: { rect: (/** @type {number[]} */ ...q) => { held.push(q); }, line: (/** @type {number[]} */ ...q) => { held.push(q); } } }, hw: () => 3.2, z: (/** @type {number} */ q) => Math.sin(q / 9), xslope: () => 0.05,
       at: (/** @type {number} */ q) => ({ x: q, y: 0, tx: 1, ty: 0, k: 0 }) });
     // (five points of a sagging rope, from a stake on)
     const P = Array.from({ length: 5 }, (_, i) => [s + i * 0.5, side * 3.2, Math.sin(s / 9) + 0.86 - 0.05 * Math.sin((Math.PI * i) / 4)]).flat(), A = (/** @type {number} */ i) => ({ G: v.gnd, T: null, A: Float64Array.of(P[6], P[7], P[8] - 0.86, P[i], P[i + 1], P[i + 2] - 0.86, NaN) });
     for (const it of [{ k: 'stake', s, side, pl: A(0) }, { k: 'rope', s, side, P, o: 0, st: 3, pl: A(0) }]) {
       const A = shapes(), B = shapes(), ctx = new RecCtx(A, /** @type {any} */ ({ canvas: A.cv, globalAlpha: 1 }));
       ctx.base = M; ctx.begin(r); (it.k === 'stake' ? stake : rope)(v, /** @type {any} */ (ctx), /** @type {any} */ (it), fog);
+      const told = held.splice(0);
       assert.ok(edgeQuick(B, v, it, r, fog, M), 'it goes straight in');
+      assert.deepEqual(held.splice(0), told, `${it.k} ${n}: told alike`);
       assert.deepEqual([...B.sc.subarray(0, B.sn)], [...A.sc.subarray(0, A.sn)], `${it.k} ${n}`);
       assert.deepEqual([B.runs, B.dirty], [A.runs, A.dirty], `${it.k} ${n}`);
       if (B.sn) drawn++;
