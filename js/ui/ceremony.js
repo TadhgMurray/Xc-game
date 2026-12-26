@@ -1,17 +1,18 @@
 // The award ceremony, over the results: the places honored called up from the last to the winner, then the teams, then everyone
 // together. The race is saved and its results are on the page under it before it opens, so nothing waits for it, and it can be
-// left at any moment. It has a scene of its own, as the replay has (replay.js), whichever view the race was run in.
+// left at any moment. It is drawn in the scene its race was run in, kept since (aheadView.js), or in one of its own where there's none.
 
 import { esc, fmtTime, ordinal } from '../util.js';
 import { Scene } from '../render/scene.js';
-import { Stage } from '../render/ceremony.js';
+import { blobOf, sent, Stage, yourPlace } from '../render/ceremony.js';
 import { photoCall, yourCall } from '../game/ceremony.js';
 import { fullName, shortName } from '../sim/athlete.js';
-import { dropRested } from './aheadView.js';
+import { borrowRested, dropRested, restedOf, restView } from './aheadView.js';
 import { holdAhead } from './aheadMeet.js';
 import { keepPhoto, photoKey } from './awardPhoto.js';
 import { Pacer } from './pacer.js';
-import { $, $canvas } from './screenTypes.js';
+import { $ } from './screenTypes.js';
+import { FarView } from './viewHand.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('../game/ceremony.js').Ceremony} Ceremony */
@@ -19,7 +20,7 @@ import { $, $canvas } from './screenTypes.js';
 
 /** how long each call stays up by itself, s (the last picture stays) */
 const STAY = { one: 3.4, group: 6, team: 4.6, all: 0 };
-/** the longest piece of it made at a time while the results are read, ms; and nothing for so long after the page was moved */ const PIECE = 6, HOLD = 180;
+/** how long its call is up before the season's picture is taken, s */ const POSE = 1.2;
 const METALS = ['var(--gold)', 'var(--silver)', 'var(--bronze)'];
 /** the film tools' page (?film): driven a frame at a time by its step, never by the clock */
 const FILM = /** @type {any} */ (globalThis).__film;
@@ -47,70 +48,133 @@ export function cardOf(C, i, y) {
   return { n: `1–${C.n}`, name: esc(C.head), sub: esc(`Won by ${line(fullName(W.ath), W.team?.name ?? '')}`), end: '', metal: metal(1) };
 }
 
+/** Its pictures drawn on the page: in the scene its race was run in, or, where that is gone, one of its own. */
+class NearPic {
+  /** @param {Race} race @param {Ceremony} C @param {Yours} y @param {Scene | null} was the race's own */
+  constructor(race, C, y, was) {
+    this.was = was; this.gone = false; this.ready = false;
+    this.cv = was?.cv ?? document.createElement('canvas'); this.cv.className = 'race-cv';
+    this.scene = was ?? new Scene(this.cv, { noPrewarm: true });
+    this.scene.view = 'chase'; this.scene.insetBottom = 0;
+    if (!was) this.scene.setRace(race);
+    this.stage = this.scene.staged = new Stage(this.scene, C, race.meetName, y, race.teams[y.team ?? '']?.colors ?? null);
+  }
+  /** some more of it made */
+  more() {
+    const t0 = performance.now();
+    do {
+      if (this.scene.warmUp(20) && this.stage.ahead(20, 0)) { this.ready = true; return; }
+    } while (performance.now() - t0 < 20);
+  }
+  /** @param {number} dt @param {number} i the call on show */
+  frame(dt, i) {
+    if (i !== this.stage.now) this.stage.show(i);
+    this.scene.frame(dt); this.stage.ahead(4); // (the next call's, while this one is up)
+  }
+  resize() { this.scene.resize(); }
+  /** @param {number} i @returns {Promise<Blob | null>} */
+  photo(i) { return blobOf(this.stage.photo(i)); }
+  /** its place for the next race over that land, or let go of */
+  close() {
+    const { scene } = this;
+    scene.staged = null;
+    if (!this.was || !restView(scene)) scene.dispose();
+  }
+}
+/** The same on the worker its race was drawn on (viewWorker.js), which has the course still: the page only says which call it is at. */
+class FarPic {
+  /** @param {FarView} far @param {Race} race @param {Ceremony} C @param {Yours} y */
+  constructor(far, race, C, y) {
+    this.far = far; this.cv = far.cv; this.ready = false; this.busy = false; this.owed = 0; this.closed = false;
+    /** told once it is ready @type {(() => void) | null} */ this.told = null;
+    /** @type {((b: Blob | null) => void) | null} */ this.taken = null;
+    far.awards = this;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.post({ k: 'stage', C: sent(C), name: race.meetName, yours: { me: y.me, team: y.team }, colors: race.teams[y.team ?? '']?.colors ?? null, still, ...this.size() });
+  }
+  size() { return { W: window.innerWidth, H: window.innerHeight, dpr: window.devicePixelRatio || 1, clouds: null }; }
+  /** the worker failed, or went on to another race */
+  get gone() { return this.far.gone || this.far.awards !== this; }
+  /** @param {Record<string, unknown>} m */
+  post(m) { if (!this.gone) this.far.w.postMessage(m); }
+  /** @param {{ k: string, blob?: Blob | null }} m */
+  hear(m) {
+    if (m.k === 'staged') { this.ready = true; this.told?.(); } else if (m.k === 'awarded') this.busy = false; else if (m.k === 'photo') { this.taken?.(m.blob ?? null); this.taken = null; if (this.closed) this.far.awards = null; }
+  }
+  more() { /* (the worker is at it) */ }
+  /** @param {number} dt @param {number} i */
+  frame(dt, i) {
+    this.owed = Math.min(0.1, this.owed + dt);
+    if (this.busy) return;
+    this.busy = true; this.post({ k: 'award', i, dt: this.owed }); this.owed = 0;
+  }
+  resize() { this.post({ k: 'size', ...this.size() }); }
+  /** @param {number} i @returns {Promise<Blob | null>} */
+  photo(i) { return new Promise((r) => { this.taken = r; this.post({ k: 'photo', i }); }); }
+  close() {
+    const { far } = this;
+    this.cv.remove(); this.cv.style.display = 'none';
+    if (this.gone) return;
+    this.closed = true; this.post({ k: 'unstage' }); if (!this.taken) far.awards = null; // (or once its last picture has come)
+    if (!restView(far)) far.dispose();
+  }
+}
+/** The picture kept with the season (awardPhoto.js), if this ceremony has one. @param {NearPic | FarPic} pic @param {Race} race @param {Ceremony} C @param {Yours} y @param {number} i its call */
+function takePhoto(pic, race, C, y, i) {
+  const { award } = race.cfg, key = award?.keeps?.[y.me ?? ''] ?? award?.keep, c = C.calls[i], T = c?.k === 'team' ? C.teams.find((t) => t.place === c.place) : null;
+  if (!key || !c) return;
+  void pic.photo(i).then((b) => keepPhoto(photoKey(key, race.course), b, line(race.meetName, T ? `${ordinal(T.place)}, ${T.name}` : ordinal(yourPlace(C, y))))).catch((e) => { console.warn('award picture', e); });
+}
+
 class CeremonyView {
-  /** its view begun on, unseen. @param {Race} race @param {Ceremony} C @param {Yours} y */
+  /** @param {Race} race @param {Ceremony} C @param {Yours} y */
   constructor(race, C, y) {
-    this.race = race; this.C = C; this.y = y; this.i = 0; this.t = 0; this.warm = false; this.mine = yourCall(C, y);
+    this.race = race; this.C = C; this.y = y; this.i = 0; this.t = 0; this.warm = false; this.mine = yourCall(C, y); this.snap = photoCall(C, y, !!y.coach);
     /** @type {HTMLElement[]} */ this.under = []; /** @type {HTMLElement | null} */ this.back = null; this.raf = 0;
     this.root = document.createElement('div');
     this.root.className = 'replay awards'; this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', 'Awards');
-    this.root.innerHTML = `<canvas class="race-cv"></canvas><p class="ca-top"><span>${esc(race.meetName)}</span><b>${esc(C.title)}</b></p>
+    this.root.innerHTML = `<p class="ca-top"><span>${esc(race.meetName)}</span><b>${esc(C.title)}</b></p>
       <div class="race-load">Loading course…</div><div class="ca-card" aria-live="polite" hidden></div>
       <div class="ca-bar"><button class="btn go" data-ca="next">Next<kbd>Space</kbd></button>${this.mine >= 0 ? '<button class="btn" data-ca="you">You<kbd>Y</kbd></button>' : ''}<button class="btn" data-ca="skip">Skip<kbd>Esc</kbd></button></div>`;
-    // (on no page yet, its canvas has no size of its own: the size it will have)
-    this.cv = $canvas('.race-cv', this.root);
-    Object.defineProperty(this.cv, 'clientWidth', { configurable: true, value: window.innerWidth });
-    Object.defineProperty(this.cv, 'clientHeight', { configurable: true, value: window.innerHeight });
     /** the next race, begun on, waits for this one @type {(() => void) | null} */ this.resume = holdAhead();
-    try {
-      dropRested(); // (two of them at once is more than a phone has room for)
-      this.scene = new Scene(this.cv, { noPrewarm: true });
-      this.scene.view = 'chase';
-      this.scene.setRace(race);
-      this.stage = this.scene.staged = new Stage(this.scene, C, race.meetName, y, race.teams[y.team ?? '']?.colors ?? null);
-    } catch (e) { this.resume(); throw e; }
   }
-  /** some more of its view made. @param {number} ms @returns {boolean} whether it is all there, the first picture too */
-  make(ms) {
-    if (this.warm) return true;
-    if (!this.scene.warmUp(ms)) return false;
-    if (!this.seen && !this.stage.ahead(ms, 0)) return false; // (its figures first, or its first frame makes them all)
-    if (!this.seen) { this.seen = true; this.scene.frame(0); return false; }
-    if (!this.kept && !(this.kept = this.photo(ms))) return false;
-    return (this.warm = this.stage.ahead(ms, 0));
-  }
-  /** The picture kept with the season, taken once (awardPhoto.js). @param {number} ms @returns {boolean} whether it is, or there's none to take */
-  photo(ms) {
-    const { award } = this.race.cfg, key = award?.keeps?.[this.y.me ?? ''] ?? award?.keep, i = photoCall(this.C, this.y, !!this.y.coach), { stage, scene } = this;
-    if (!key || i < 0) return true;
-    if (!stage.ahead(ms, i)) return false;
-    const c = this.C.calls[i], { base, head } = stage.room(c.k === 'group'), T = c.k === 'team' ? this.C.teams.find((t) => t.place === c.place) : null;
-    stage.show(i, true); scene.frame(0);
-    void keepPhoto(photoKey(key, this.race.course), this.cv, [head / 2 / scene.H, Math.min(1, base / scene.H + 0.07)], line(this.race.meetName, T ? `${ordinal(T.place)}, ${T.name}` : ordinal(stage.you)));
-    stage.show(this.i, true);
-    return true;
+  /** Its pictures begun on, by whoever has the course already. @param {boolean} [own] from nothing: the worker let it go */
+  draw(own = false) {
+    const was = own ? null : borrowRested(this.race);
+    if (was instanceof FarView) {
+      /** @type {NearPic | FarPic} */ this.pic = was.awards instanceof FarPic && !was.awards.closed ? was.awards : new FarPic(was, this.race, this.C, this.y);
+      if (this.pic.told) this.kept = true; // (taken as it was made ready: readyCeremony)
+    } else {
+      if (!was) dropRested(); // (two of them at once is more than a phone has room for)
+      this.pic = new NearPic(this.race, this.C, this.y, was);
+    }
+    this.warm = false; this.pic.cv.style.display = '';
+    this.root.prepend(this.pic.cv); this.pic.resize();
   }
   /** its picture is taken */ kept = false;
-  /** its first frame drawn, the longest there is */ seen = false;
   /** over the results @param {HTMLElement} page */
   open(page) {
     this.back = /** @type {HTMLElement | null} */ (document.activeElement);
     /** the results under it: out of reach till it's closed */ this.under = /** @type {HTMLElement[]} */ ([...page.children]);
     page.prepend(this.root);
-    for (const k of ['clientWidth', 'clientHeight']) Reflect.deleteProperty(this.cv, k);
-    this.scene.resize();
+    try { this.draw(); } catch (e) { this.root.remove(); this.resume?.(); throw e; }
     for (const x of this.under) x.inert = true;
     this.root.onclick = (e) => this.press(/** @type {HTMLElement} */ (e.target).closest('[data-ca]')?.getAttribute('data-ca'));
     document.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize);
     $('[data-ca=next]', this.root).focus({ preventScroll: true });
     this.last = performance.now();
     if (FILM) FILM.ceremony = this;
-    if (this.warm) this.shown();
+    this.begin();
     this.raf = requestAnimationFrame(this.tick);
   }
   last = 0;
   pacer = new Pacer();
-  shown() { $('.race-load', this.root).hidden = true; this.card(); }
+  /** the course is there, or its loading is shown */
+  begin() {
+    this.warm = !!this.pic?.ready;
+    $('.race-load', this.root).hidden = this.warm;
+    if (this.warm) this.card();
+  }
   /** @param {string | null | undefined} k */
   press(k) {
     if (k === 'skip' || (k === 'next' && this.i === this.C.calls.length - 1)) this.close();
@@ -120,7 +184,7 @@ class CeremonyView {
   /** on to a call @param {number} i */
   to(i) {
     const end = i === this.C.calls.length - 1;
-    this.i = i; this.t = 0; this.stage.show(i);
+    this.i = i; this.t = 0;
     if (this.warm) this.card();
     $('[data-ca=next]', this.root).innerHTML = end ? 'Done<kbd>Space</kbd>' : 'Next<kbd>Space</kbd>';
     $('[data-ca=skip]', this.root).hidden = end;
@@ -132,7 +196,7 @@ class CeremonyView {
     el.hidden = false;
     $('.ca-top b', this.root).textContent = this.C.calls[this.i].k === 'team' ? 'Team awards' : this.C.title;
   }
-  onResize = () => { this.scene.resize(); };
+  onResize = () => { this.pic?.resize(); };
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -154,22 +218,25 @@ class CeremonyView {
   };
   /** @param {number} dt */
   step(dt) {
-    const { scene, stage } = this;
+    if (this.pic?.gone) this.draw(true);
+    const pic = /** @type {NearPic | FarPic} */ (this.pic);
     if (!this.warm) {
-      const t0 = performance.now();
-      while (!this.make(20) && performance.now() - t0 < 20);
-      if (!this.warm) return;
-      this.shown();
+      pic.more();
+      if (!pic.ready) { $('.race-load', this.root).hidden = false; return; }
+      this.begin();
     }
-    scene.frame(dt);
-    stage.ahead(4); // (the next call's, while this one is up)
+    pic.frame(dt, this.i);
+    if (!this.kept && this.i === this.snap && this.t > POSE) this.take();
     this.t += dt;
     if (this.i < this.C.calls.length - 1 && this.t >= STAY[this.C.calls[this.i].k]) this.to(this.i + 1);
   }
+  /** the picture kept with the season */
+  take() { if (!this.kept && this.pic) { this.kept = true; takePhoto(this.pic, this.race, this.C, this.y, this.snap); } }
   close() {
     cancelAnimationFrame(this.raf); this.root.onclick = null;
     document.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize);
-    this.scene.dispose(); this.root.remove(); if (kept === this) kept = null;
+    if (this.warm && !this.pic?.gone) this.take(); // (skipped before it came to it)
+    this.root.remove(); this.pic?.close();
     for (const x of this.under) x.inert = false;
     if (FILM) FILM.ceremony = null;
     this.back?.focus?.({ preventScroll: true });
@@ -177,36 +244,19 @@ class CeremonyView {
   }
 }
 
-/** the one made ready, on the results it is for @type {CeremonyView | null} */
-let kept = null;
-/** let go of, where another view is to be made (a replay) or its page is gone */
-export function dropCeremony() { kept?.close(); kept = null; }
 /**
- * Make a race's ceremony ready while its results are read, a little at a time and none of it while the page is scrolled.
- * @param {HTMLElement} page the results @param {Race} race @param {Ceremony} C @param {Yours} y @param {() => void} ready told once it is
+ * Make a race's ceremony ready while its results are read, where that costs the page nothing: on the worker the race was drawn on, which has
+ * its course. Anywhere else nothing is made until it is asked for. @param {Race} race @param {Ceremony} C @param {Yours} y @param {() => void} ready told once it is
  */
-export function readyCeremony(page, race, C, y, ready) {
-  dropCeremony();
-  const at = page.firstElementChild, v = (kept = new CeremonyView(race, C, y));
-  let touched = -Infinity, told = false;
-  const touch = () => { touched = performance.now(); }, on = ['scroll', 'wheel', 'pointerdown', 'touchmove'];
-  for (const e of on) document.addEventListener(e, touch, { passive: true, capture: true });
-  const look = () => {
-    const here = at?.isConnected && page.classList.contains('on');
-    if (kept === v && !here) dropCeremony();
-    if (kept !== v || (told && v.root.isConnected)) { for (const e of on) document.removeEventListener(e, touch, { capture: true }); return; }
-    if (told) { setTimeout(look, 250); return; }
-    try {
-      if (!v.root.isConnected && !document.hidden && performance.now() - touched > HOLD) v.make(PIECE);
-    } catch (e) { console.warn('awards', e); dropCeremony(); return; }
-    if (v.warm) { told = true; ready(); }
-    setTimeout(look, told ? 250 : 4);
-  };
-  look();
+export function readyCeremony(race, C, y, ready) {
+  const far = restedOf(race);
+  if (!(far instanceof FarView) || far.awards) return;
+  const p = new FarPic(far, race, C, y);
+  p.told = () => { takePhoto(p, race, C, y, photoCall(C, y, !!y.coach)); ready(); };
 }
 /** @param {HTMLElement} page the results @param {Race} race @param {Ceremony} C @param {Yours} y */
 export function openCeremony(page, race, C, y) {
-  const v = (kept ??= new CeremonyView(race, C, y));
+  const v = new CeremonyView(race, C, y);
   v.open(page);
   return v;
 }

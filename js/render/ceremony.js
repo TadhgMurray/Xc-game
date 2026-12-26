@@ -66,13 +66,14 @@ function box(g, k, [x, y, h], n) {
   const u = Math.max(1, Math.round(fs * 0.17)), l = Math.round(x - 1.5 * u), up = Math.round(my - 2.5 * u); // (small, the bibs' digits: a 3 in type read as a 9)
   DIGITS[n].forEach((row, j) => { for (let b = 0; b < 3; b++) if (row & (4 >> b)) g.fillRect(l + b * u, up + j * u, u, u); });
 }
+/** from the banner to the long jump's pit, m */ const CLEAR = 3.4;
 /**
  * Where the podium stands inside a track: on the grass past the long jump's pit, facing the home straight (indoors
  * between the two runways on that side), and which way the camera looks at it, straight across.
- * @param {import('./trackChase.js').Infield} I @param {boolean} indoor
+ * @param {import('./trackChase.js').Infield} I @param {boolean} indoor @param {number} half half the banner's width, m
  */
-export function onInfield(I, indoor) {
-  const [x, y] = indoor ? W2(I, 0, -(I.Rk + 3.8) / 2) : W2(I, -JUMP.end - 6, JUMP.in - I.Rk);
+export function onInfield(I, indoor, half) {
+  const [x, y] = indoor ? W2(I, 0, -(I.Rk + 3.8) / 2) : W2(I, -JUMP.end - CLEAR - half, JUMP.in - I.Rk);
   return { x, y, z: I.z, yaw: Math.atan2(I.ny, I.nx) };
 }
 /** @returns {Thing} */
@@ -136,6 +137,14 @@ const WAITING = /** @type {Arms[]} */ (['clap', 'down', 'clap', 'back', 'clap'])
 /** on a team's picture: who stands where, from its left */
 const TEAM = [5, 3, 1, 0, 2, 4, 6];
 
+/** the widest a kept picture is, px */ const WIDE = 640;
+/** A ceremony as it is sent to the worker that has the race already: its runners by their numbers. @param {Ceremony} C */
+export const sent = (C) => { const L = (/** @type {Runner[]} */ R) => R.map((r) => [r.idx, bibOf(r)]); return { ...C, who: L(C.who), teams: C.teams.map((t) => ({ ...t, runners: L(t.runners) })) }; };
+/** and there @param {ReturnType<typeof sent>} C @param {any[]} R the race's runners @returns {Ceremony} */
+export const unsent = (C, R) => { const L = (/** @type {(number | null)[][]} */ I) => I.map(([i, bib]) => ({ ...R[i ?? 0], bib })); return { ...C, who: L(C.who), teams: C.teams.map((t) => ({ ...t, runners: L(t.runners) })) }; };
+/** a canvas as a file @param {HTMLCanvasElement | OffscreenCanvas} c @returns {Promise<Blob | null>} */
+export const blobOf = (c) => ('convertToBlob' in c ? c.convertToBlob({ type: 'image/webp', quality: 0.9 }) : new Promise((res) => { c.toBlob(res, 'image/webp', 0.9); }));
+
 export class Stage {
   /** @param {Scene} scene @param {Ceremony} C @param {string} name the banner's words @param {import('../game/ceremony.js').Yours} yours @param {string[] | null} [colors] the flags' colors */
   constructor(scene, C, name, yours, colors = null) {
@@ -172,7 +181,7 @@ export class Stage {
     const D = this.sc.track.D;
     if (this.track) {
       const I = infieldOf(ch);
-      this.at = { ...onInfield(I, ch.indoor), cs: Math.max(0, D + 65 - ch.lap), down: 0 }; // (the lap that ends past the line, all of it, is drawn: the far straight and its stand too)
+      this.at = { ...onInfield(I, ch.indoor, this.hang().w / 2), cs: Math.max(0, D + 65 - ch.lap), down: 0 }; // (the lap that ends past the line, all of it, is drawn: the far straight and its stand too)
       this.pit = ch.indoor ? 0 : Math.sign(I.ny * I.ux - I.nx * I.uy);
       return;
     }
@@ -195,7 +204,7 @@ export class Stage {
   /** how wide the line is */
   lineW() { return 2 * Math.max(...this.spots.map(([x]) => Math.abs(x))) + 0.7; }
   /** the banner: how high its foot, how far back and how wide */
-  hang() { return { z: this.steps ? 3.05 : 2.35, y: -1.9, w: this.steps ? 5.2 : 6 }; }
+  hang() { return { z: this.steps ? 3.05 : 2.35, y: this.track ? -0.6 : -1.9, w: this.steps ? Math.max(5.2, 2 * Math.max(...this.spots.map(([x]) => Math.abs(x))) + 1.5) : 6 }; } // (on a podium's, its poles clear of all of them: right behind them on a track, where the camera looks from one side at the end)
   /** the ground under a spot right and toward you of the middle @param {number} X @param {number} Y @param {boolean} [own] */
   spot(X, Y, own) {
     const { x, y, z, yaw } = this.at, c = Math.cos(yaw), s = Math.sin(yaw), wx = x + s * X - c * Y, wy = y - c * X - s * Y;
@@ -213,10 +222,10 @@ export class Stage {
     }
     if (this.steps) {
       const all = { x: 0, low: 0, w: Math.max(this.deckW() - 1.4, B.w) + 0.5, top: B.z + 0.95 }, p = c.k === 'one' ? c.from : this.you;
-      if (c.k === 'all' && this.pit && !narrow) return { x: this.pit * 2.6, low: 0, w: 13.4, top: all.top }; // (and the pit beside them)
+      if (c.k === 'all' && this.pit && !narrow) return { x: this.pit * (CLEAR + 3) / 2, low: 0, w: B.w + CLEAR + 4, top: all.top }; // (and the pit beside them)
       if (c.k === 'all' || (c.k === 'group' && (p < c.from || p > c.to))) return all;
       const [x] = this.spots[p - 1];
-      return { x: x * (p > 3 ? 1 : 0.8), w: Math.min(all.w, narrow ? 3.2 : 4.6), low: 0, top: narrow ? 2.9 : 3.1 };
+      return { x: x * (p > 3 ? 1 : 0.8), w: Math.min(all.w, narrow ? 3.2 : 4.6), low: 0, top: narrow ? 2.9 : this.track ? 3.6 : 3.1 };
     }
     const X = (/** @type {number} */ p) => this.spots[p - 1][0], one = { w: narrow ? 2.9 : 4.4, low: 0, top: narrow ? 2.5 : 2.75 };
     if (c.k === 'all') { // (all of them where they fit, or else the first of them)
@@ -368,6 +377,15 @@ export class Stage {
       if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, o)) drawSpectatorFront(ctx, p.x, p.y, p.k, who, sc.time, o);
     }
   }
+  /** The picture kept with the season, small: a call's, without what lies over it. The one on show is taken as it is. @param {number} i */
+  photo(i) {
+    const { sc, now, t } = this, { cv, H } = sc, { base, head } = this.room(this.C.calls[i].k === 'group');
+    if (i !== now) { while (!this.ahead(50, i)); this.show(i, true); sc.frame(0); this.now = now; this.t = t; this.from = null; }
+    const y0 = head / 2 / H, y1 = Math.min(1, base / H + 0.07), k = Math.min(1, WIDE / cv.width), h = (y1 - y0) * cv.height, c = document.createElement('canvas');
+    c.width = Math.round(cv.width * k); c.height = Math.round(h * k);
+    c.getContext('2d')?.drawImage(cv, 0, y0 * cv.height, cv.width, h, 0, 0, c.width, c.height); // (now: the canvas is drawn over next)
+    return c;
+  }
   /** Some of a call's figures, the next's unless told, made before it is shown. @param {number} ms no longer than this @param {number} [i] @returns {boolean} whether all of them are */
   ahead(ms, i = this.now + 1) {
     const { C } = this, ch = this.ch ?? this.sc.chase, t0 = performance.now(); if (!ch || !C.calls[i]) return true;
@@ -384,7 +402,7 @@ export class Stage {
   }
 }
 /** @param {Ceremony} C @param {import('../game/ceremony.js').Yours} y */
-function yourPlace(C, { me, team }) {
+export function yourPlace(C, { me, team }) {
   const i = C.who.findIndex((r) => r.ath.id === me);
   return (i < 0 && team ? C.who.findIndex((r) => r.teamId === team) : i) + 1;
 }

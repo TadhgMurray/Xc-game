@@ -8,7 +8,7 @@ const { awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await im
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
-const { onInfield, stand } = await import('../js/render/ceremony.js');
+const { onInfield, sent, stand, unsent } = await import('../js/render/ceremony.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
@@ -113,8 +113,17 @@ test('ceremony: a real race with an award runs as it does without one', () => {
   assert.equal(c.n, 40); assert.equal(c.teams.length, 4); assert.ok(c.teams.every((x) => x.runners.length === 7 && x.name && x.places.length === 5));
 });
 test('ceremony: on a track the podium and its banner stand on the grass clear of the long jump, seen straight across from the home straight', () => {
-  const I = /** @type {any} */ ({ cx: 100, cy: 50, ux: 1, uy: 0, nx: 0, ny: 1, Rk: 36, sh: 42, z: 0 }), p = onInfield(I, false);
-  assert.ok(100 - p.x - 2.6 - 21 >= 3, 'the banner is a few meters past the pit'); assert.ok(p.y - (50 - 36) > 2, 'on the grass, inside the curb');
+  const I = /** @type {any} */ ({ cx: 100, cy: 50, ux: 1, uy: 0, nx: 0, ny: 1, Rk: 36, sh: 42, z: 0 }), p = onInfield(I, false, 4);
+  assert.ok(100 - p.x - 4 - 21 >= 3, 'the banner is a few meters past the pit'); assert.ok(p.y - (50 - 36) > 2, 'on the grass, inside the curb');
   assert.ok(Math.abs(p.yaw - Math.PI / 2) < 1e-9, 'square across the infield');
-  const q = onInfield({ ...I, Rk: 18 }, true); assert.ok(50 - q.y - 8 > 2 && q.y - (50 - 18 + 4.2) > 2, 'indoors between the two runways');
+  const q = onInfield({ ...I, Rk: 18 }, true, 4); assert.ok(50 - q.y - 8 > 2 && q.y - (50 - 18 + 4.2) > 2, 'indoors between the two runways');
+});
+
+test('ceremony: sent to the worker that has the race as numbers, and put together there again', () => {
+  const race = done(awardOf('college', { key: 'nationals' }), 60), C = ceremonyOf(/** @type {any} */ (race)), R = race.results().map((x, i) => Object.assign(x.r, { idx: i, bib: 100 + i }));
+  const m = sent(/** @type {any} */ (C)), D = unsent(structuredClone(m), R);
+  assert.deepEqual(m.who.slice(0, 2), [[0, 100], [1, 101]]);
+  assert.deepEqual(D.who.map((r) => r.ath.id), C?.who.map((r) => r.ath.id));
+  assert.deepEqual(D.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)), C?.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)));
+  assert.deepEqual(D.calls, C?.calls);
 });
