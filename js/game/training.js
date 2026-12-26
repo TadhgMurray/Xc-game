@@ -455,7 +455,7 @@ export function recoverBody(a, amount, /** @type {Partial<Record<string, number>
       const v = (c[k] ?? 0) * (b.load[s] > 0 ? 0.75 : 0);
       if (v < 0.03) delete c[k]; else c[k] = v;
     }
-    if (b.load[s] < 0.5) delete b.side[s];
+    if (b.load[s] < 0.5 && b.inj?.site !== s) delete b.side[s]; // (healing, it's still that leg: a right shin came back a left one)
   }
 }
 
