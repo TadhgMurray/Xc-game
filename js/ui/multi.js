@@ -235,6 +235,7 @@ export function localHooks(raceIn, _humans, { split = false } = {}) {
     /** @param {import('./raceScreen.js').ViewKind} v */
     onView: (v) => L.sv?.setAll(v),
     scenes: () => L.sv?.scenes,
+    hand: () => L.sv?.hand ?? null,
     resize: () => L.sv?.resize(),
   });
 }
