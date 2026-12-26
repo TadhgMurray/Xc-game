@@ -379,18 +379,28 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
 });
 /** the venues with buildings OpenStreetMap hasn't got (tools/lidar/outlines.py), each its data module: they go with OSM_HAS's */
 const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>>} */ ({
+  amend: () => import('../data/built/amend.js'),
   bigspring: () => import('../data/built/bigspring.js'),
+  blueriver: () => import('../data/built/blueriver.js'),
+  choctaw: () => import('../data/built/choctaw.js'),
+  cottonwood: () => import('../data/built/cottonwood.js'),
   deerfield: () => import('../data/built/deerfield.js'),
+  flagstaff: () => import('../data/built/flagstaff.js'),
+  grahamcreek: () => import('../data/built/grahamcreek.js'),
   hartranch: () => import('../data/built/hartranch.js'),
   holmdel: () => import('../data/built/holmdel.js'),
   kearney: () => import('../data/built/kearney.js'),
   oaklawn: () => import('../data/built/oaklawn.js'),
   obetz: () => import('../data/built/obetz.js'),
   ohiontr: () => import('../data/built/ohiontr.js'),
+  osage: () => import('../data/built/osage.js'),
   rutledge: () => import('../data/built/rutledge.js'),
   sandersferry: () => import('../data/built/sandersferry.js'),
   saukie: () => import('../data/built/saukie.js'),
+  spokane: () => import('../data/built/spokane.js'),
   sunwillows: () => import('../data/built/sunwillows.js'),
+  timpanogos: () => import('../data/built/timpanogos.js'),
+  tomsawyer: () => import('../data/built/tomsawyer.js'),
   wartburg: () => import('../data/built/wartburg.js'),
   woodward: () => import('../data/built/woodward.js'),
 });

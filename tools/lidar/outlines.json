@@ -10,5 +10,10 @@
  "obetz": {"keep": [[606.0, 166.4]], "why": "kept: built since the scan, seen on the photograph"},
  "oaklawn": {"keep": [[730.6, 140.2]], "why": "kept: built since the scan, seen on the photograph"},
  "sandersferry": {"keep": [[-293.7, 189.8]], "why": "kept: built since the scan, seen on the photograph"},
- "woodward": {"keep": [[-244.2, -1401.5]], "why": "kept: built since the scan, seen on the photograph"}
+ "woodward": {"keep": [[-244.2, -1401.5]], "why": "kept: built since the scan, seen on the photograph"},
+ "flagstaff": {"keep": [[147.4, -31.6]], "why": "kept: built since the scan, seen on the photograph"},
+ "spokane": {"keep": [[-36.7, -800.1], [836.8, -336.6]], "why": "kept: built since the scan, seen on the photograph"},
+ "cottonwood": {"keep": [[1336.8, -893.2], [1208.0, -1224.7], [1259.4, -987.2], [1279.7, -1077.1], [1264.2, -852.3], [1241.2, -1050.5], [1215.7, -848.6], [1297.9, -988.4], [1194.6, -1284.2], [1156.9, -1265.2], [263.4, -1178.8], [694.2, -1102.3], [540.2, 1.8]], "why": "kept: built since the scan, seen on the photograph"},
+ "tomsawyer": {"keep": [[199.7, -235.4], [125.4, -467.7], [65.9, -233.8], [62.4, -320.4], [102.2, -385.7], [184.9, -541.4], [140.3, -325.7], [208.9, -167.9], [112.6, -423.7], [261.3, -505.9], [145.0, -513.8], [200.4, -364.9], [220.2, -425.0], [220.0, -472.7], [189.4, -434.4], [167.7, -368.4], [201.4, -303.2], [291.5, -442.5], [151.1, -182.5], [263.4, -391.4], [243.1, -329.9], [145.2, -246.4], [252.6, -283.7], [1599.1, -857.0]], "why": "kept: built since the scan, seen on the photograph"},
+ "abbey": {"tiles": true, "scan": "FL_2018PascoCounty_1_C22"}
 }
