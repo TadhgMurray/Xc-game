@@ -4,17 +4,16 @@ import assert from 'node:assert/strict';
 
 const own = new Map();
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => own.get(k) ?? null, setItem: (k, v) => own.set(k, String(v)), removeItem: (k) => own.delete(k) });
-const { TRACK, awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
+const { awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
-const { stand } = await import('../js/render/ceremony.js');
+const { onInfield, stand } = await import('../js/render/ceremony.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 
-TRACK.on = true; // (as it will be)
 /** a finished race of n: a0 first, seven to a team */
 const done = (award, n, { track = false, meet = 'A meet' } = {}) => {
   const res = Array.from({ length: n }, (_, i) => ({ place: i + 1, r: { time: 900 + i, teamId: `t${i % 9}`, team: { name: `T${i % 9}` }, ath: { id: `a${i}` } } }));
@@ -112,4 +111,10 @@ test('ceremony: a real race with an award runs as it does without one', () => {
   assert.equal(t(a), t(b)); assert.equal(ceremonyOf(a), null);
   const c = ceremonyOf(b);
   assert.equal(c.n, 40); assert.equal(c.teams.length, 4); assert.ok(c.teams.every((x) => x.runners.length === 7 && x.name && x.places.length === 5));
+});
+test('ceremony: on a track the podium and its banner stand on the grass clear of the long jump, seen straight across from the home straight', () => {
+  const I = /** @type {any} */ ({ cx: 100, cy: 50, ux: 1, uy: 0, nx: 0, ny: 1, Rk: 36, sh: 42, z: 0 }), p = onInfield(I, false);
+  assert.ok(100 - p.x - 2.6 - 21 >= 3, 'the banner is a few meters past the pit'); assert.ok(p.y - (50 - 36) > 2, 'on the grass, inside the curb');
+  assert.ok(Math.abs(p.yaw - Math.PI / 2) < 1e-9, 'square across the infield');
+  const q = onInfield({ ...I, Rk: 18 }, true); assert.ok(50 - q.y - 8 > 2 && q.y - (50 - 18 + 4.2) > 2, 'indoors between the two runways');
 });

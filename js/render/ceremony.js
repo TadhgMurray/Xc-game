@@ -7,10 +7,11 @@
 import { shortName } from '../sim/athlete.js';
 import { hashStr, shade } from '../util.js';
 import { bake } from './pixel.js';
-import { drawPrize, drawRunnerFront, drawTrophy, METAL } from './frontRunner.js';
+import { DIGITS, drawPrize, drawRunnerFront, drawTrophy, METAL } from './frontRunner.js';
 import { kitFor } from './runner.js';
 import { fillPath, strokePath } from './sceneryShared.js';
 import { drawSpectatorFront } from './spectators.js';
+import { JUMP, W2, infieldOf } from './trackChase.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {import('./chase.js').ChaseView} ChaseView */
@@ -59,8 +60,20 @@ function box(g, k, [x, y, h], n) {
   g.fillStyle = col; g.fillRect(x0, t + 0.03 * k, w, (h - 0.03) * k);
   g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x0, t + 0.03 * k, 0.04 * k, (h - 0.03) * k);
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 + w - 0.04 * k, t + 0.03 * k, 0.04 * k, (h - 0.03) * k); g.fillRect(x0, y - 0.04 * k, w, 0.04 * k);
-  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${Math.round(Math.min(h * 0.78, 0.4) * k)}px Archivo, Arial, sans-serif`;
-  g.fillText(String(n), x, y - (h - 0.06) * 0.5 * k);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fs = Math.round(Math.min(h * 0.78, 0.4) * k), my = y - (h - 0.06) * 0.5 * k;
+  if (fs > 26) { g.font = `900 ${fs}px Archivo, Arial, sans-serif`; g.fillText(String(n), x, my); return; }
+  const u = Math.max(1, Math.round(fs * 0.17)), l = Math.round(x - 1.5 * u), up = Math.round(my - 2.5 * u); // (small, the bibs' digits: a 3 in type read as a 9)
+  DIGITS[n].forEach((row, j) => { for (let b = 0; b < 3; b++) if (row & (4 >> b)) g.fillRect(l + b * u, up + j * u, u, u); });
+}
+/**
+ * Where the podium stands inside a track: on the grass past the long jump's pit, facing the home straight (indoors
+ * between the two runways on that side), and which way the camera looks at it, straight across.
+ * @param {import('./trackChase.js').Infield} I @param {boolean} indoor
+ */
+export function onInfield(I, indoor) {
+  const [x, y] = indoor ? W2(I, 0, -(I.Rk + 3.8) / 2) : W2(I, -JUMP.end - 6, JUMP.in - I.Rk);
+  return { x, y, z: I.z, yaw: Math.atan2(I.ny, I.nx) };
 }
 /** @returns {Thing} */
 const podium = () => ({ key: 'podium', x: 0, y: 0, w: 3, h: 1.2, foot: 0.1, sh: 1.38,
@@ -153,13 +166,14 @@ export class Stage {
   }
 
   // ---------------------------------------------------------------- where
-  /** The spot: on a track the infield before the finish, over the country the flattest near the line. @param {ChaseView} ch */
+  /** The spot: on a track the grass inside the home straight, past the long jump's pit and facing the stand there (indoors between the two runways), over the country the flattest near the line. @param {ChaseView} ch */
   seat(ch) {
     this.ch = ch;
     const D = this.sc.track.D;
     if (this.track) {
-      const a = ch.at(D - 26), [x, y] = ch.side(a, -11);
-      this.at = { x, y, z: ch.z(D - 26), yaw: Math.atan2(a.ty, a.tx) - 0.6, cs: D - 48, down: 0 };
+      const I = infieldOf(ch);
+      this.at = { ...onInfield(I, ch.indoor), cs: Math.max(0, D + 65 - ch.lap), down: 0 }; // (the lap that ends past the line, all of it, is drawn: the far straight and its stand too)
+      this.pit = ch.indoor ? 0 : Math.sign(I.ny * I.ux - I.nx * I.uy);
       return;
     }
     const z = (/** @type {number} */ X, /** @type {number} */ Y) => { const v = ch.landZ(X, Y); return Number.isFinite(v) ? v : ch.z(D); };
@@ -199,6 +213,7 @@ export class Stage {
     }
     if (this.steps) {
       const all = { x: 0, low: 0, w: Math.max(this.deckW() - 1.4, B.w) + 0.5, top: B.z + 0.95 }, p = c.k === 'one' ? c.from : this.you;
+      if (c.k === 'all' && this.pit && !narrow) return { x: this.pit * 2.6, low: 0, w: 13.4, top: all.top }; // (and the pit beside them)
       if (c.k === 'all' || (c.k === 'group' && (p < c.from || p > c.to))) return all;
       const [x] = this.spots[p - 1];
       return { x: x * (p > 3 ? 1 : 0.8), w: Math.min(all.w, narrow ? 3.2 : 4.6), low: 0, top: narrow ? 2.9 : 3.1 };
@@ -226,7 +241,7 @@ export class Stage {
     if (this.ch !== ch) this.seat(ch);
     const { W, H } = this.sc, { w, low: foot, top } = this.shot(i), F = Math.max(W * 0.62, H * 0.95);
     const { base, head } = this.room(this.C.calls[i].k === 'group');
-    const d = Math.max((w * F) / W, ((top - foot) * F) / (base - head), 3.2), up = 1.5 + Math.max(0, d - 6) * 0.06;
+    const d = Math.max((w * F) / W, ((top - foot) * F) / (base - head), 3.2), up = (this.sc.course.track ? 2.3 : 1.5) + Math.max(0, d - 6) * 0.06; // (over a track a little higher, to see the far straight)
     const { yaw, cs } = this.at, p = this.spot(x, d); this.depth = d + 3;
     ch.cam = { x: p.x, y: p.y, z: this.at.z + foot + up }; ch.yaw = yaw; ch.roll = 0; ch.lat = 0; ch.cs = cs;
     ch.pitch = Math.atan(up / d) - Math.atan((base - H * 0.44) / F); // (their feet at `base`)
@@ -244,6 +259,7 @@ export class Stage {
     if (!L) { L = this.list(i, beat); L.sort((a, b) => (a.ord ?? a.y) - (b.ord ?? b.y)); this.lists.set(key, L); }
     return L;
   }
+  /** which side of them the long jump's pit is, 1: right */ pit = 0;
   /** seconds since the call */ t = 0;
   /** how far off the back of the stage is, m */ depth = 0;
   /** @param {number} i @param {number} beat */
