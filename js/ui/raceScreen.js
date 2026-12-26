@@ -12,7 +12,7 @@ import { Scene } from '../render/scene.js';
 import { waitedSince } from '../render/buildPool.js';
 import { WarmPump } from './warmPump.js';
 import { drawProfile, drawMap } from '../render/overview.js';
-import { shortName } from '../sim/athlete.js';
+import { shortName, wholeReserve } from '../sim/athlete.js';
 import { takeDial, DIP_M, GO_M } from '../sim/race.js';
 import { showResults } from './results.js';
 import { realAt } from '../sim/trackEvents.js';
@@ -873,15 +873,15 @@ export class RaceView {
     const o = this.orderOf(r);
     row.classList.toggle('on', this.scene.follow === r);
     $('.p', row).textContent = String(r.done ? r.place : this.race.order.indexOf(r) + 1);
-    $('.tk i', row).style.width = `${(r.w / r.ph.dprime) * 100}%`;
+    $('.tk i', row).style.width = `${(r.w / (r.kickOpen ? wholeReserve(r) : r.ph.dprime)) * 100}%`;
     for (const bt of /** @type {HTMLButtonElement[]} */ ($$('[data-order]', row))) { bt.classList.toggle('on', o === bt.dataset.order); bt.disabled = !left; }
   }
   /** @param {Runner} r @param {number} left */
   teamRow(r, left) {
     const i = this.race.order.indexOf(r), o = this.orderOf(r), dis = left ? '' : ' disabled';
     const go = this.goNow(r), push = go ? ['go', 'Go'] : ['push', 'Push'];
-    if (this.race.onCourse) return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span><span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : ''}</span></div>`;
-    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / r.ph.dprime) * 100}%"></i></span>
+    if (this.race.onCourse) return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / (r.kickOpen ? wholeReserve(r) : r.ph.dprime)) * 100}%"></i></span><span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : ''}</span></div>`;
+    return `<div class="trow ${this.scene.follow === r ? 'on' : ''}" data-rid="${r.ath.id}" data-go="${go}"><span class="p">${r.done ? r.place : i + 1}</span><span class="nm">${esc(shortName(r.ath))}</span><span class="tk"><i style="width:${(r.w / (r.kickOpen ? wholeReserve(r) : r.ph.dprime)) * 100}%"></i></span>
         <span class="ob">${r.done ? `<small>${fmtTime(r.time)}</small>` : `<button data-order="${push[0]}" data-rid="${r.ath.id}" class="${o === push[0] ? 'on' : ''}${go ? ' go' : ''}"${dis} title="${go ? 'Kick for the line from here' : 'Push for 75 s'}">${push[1]}</button><button data-order="settle" data-rid="${r.ath.id}" class="${o === 'settle' ? 'on' : ''}"${dis}>Settle</button>`}</span></div>`;
   }
 

@@ -9,14 +9,14 @@ import { proChoices } from './schedule.js';
 /** @typedef {'lap' | 'hills' | 'soft' | 'hold' | 'none'} Work */
 /** @typedef {{ label: string, d: Partial<Attrs>, sub: string }} WorkDef */
 export const FROM_AGE = 26, HOLD_AGE = 30;
-/** how much of a year's lost endurance holding on saves, of about 1.1: set so 200 careers that always chose it came out level */
-export const HOLD = 0.32;
+/** how much of a year's lost endurance holding on saves, of about 1.1: set so 200 careers that always chose it came out level, and again when Kick came to count for more */
+export const HOLD = 0.36;
 /** @type {Record<Work, WorkDef>} */
 export const WORK = {
-  lap: { label: 'The last lap', d: { kck: 3, spd: 3, hil: -1.5 }, sub: 'Kick +3, Speed +3, Hills −1.5' },
+  lap: { label: 'The last lap', d: { kck: 3, spd: 3, hil: -1.9 }, sub: 'Kick +3, Speed +3, Hills −1.9' },
   hills: { label: 'Hills', d: { hil: 3, mud: -3 }, sub: 'Hills +3, Terrain −3' },
-  soft: { label: 'Soft ground', d: { mud: 3, hil: -3 }, sub: 'Terrain +3, Hills −3' },
-  hold: { label: 'Hold what you have', d: { spd: -3, kck: -3, mud: -1 }, sub: 'You lose about 0.3 less Endurance this year. Speed −3, Kick −3, Terrain −1' },
+  soft: { label: 'Soft ground', d: { mud: 3, hil: -2.8 }, sub: 'Terrain +3, Hills −2.8' },
+  hold: { label: 'Hold what you have', d: { spd: -2, kck: -2, mud: -1 }, sub: 'Endurance drops about 0.4 less this year. Speed −2, Kick −2, Terrain −1' },
   none: { label: 'A bit of everything', d: {}, sub: 'No change' },
 };
 /** What there is to choose from. @param {Career} c @returns {Work[]} */

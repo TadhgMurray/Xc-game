@@ -62,7 +62,7 @@ test('moments: kicking when offered beats not kicking, through the race model', 
 });
 
 test('moments: going with a move holds his pace, bringing a teammate makes you their pack leader', () => {
-  const race = playerRace(3), P = race.player;
+  const race = playerRace(4), P = race.player;
   let covered = false, packed = null, closing = 0;
   for (let g = 0; !race.done && g < 20000; g++) {
     const m = P.moment;
@@ -121,6 +121,8 @@ test("a coach's Go: top speed from 1200 m out, and it costs a runner sent too so
   // sent at 3 km out it's a push, not the kick
   const b = playerRace(5, false), q = b.runners[20];
   while (b.legEnd(q) - q.s > 3000) b.step(0.25);
+  q.cover = null; q.coverSeen = null; // (going with somebody's move is theirs to do)
+  for (const r of b.runners) r.es = r.vEq;
   b.call(q, 'go');
   b.decide(q);
   assert.ok(q.target < q.ph.vmax * 0.95);

@@ -122,7 +122,7 @@ export function watchCtrls(race, mine) {
 export function playerCtrls(jumps = false, team = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
-    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve"><i></i></div><span class="v" id="c-gas">100%</span></div>
+    <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve, with your kick on the end"><i></i><b hidden></b></div><span class="v" id="c-gas">100%</span></div>
     <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
       <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>

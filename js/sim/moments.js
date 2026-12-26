@@ -29,7 +29,7 @@ import { scoreTeams } from './scoring.js';
  * @typedef {{ name: string, s: number, crest: number, att: boolean, p0: number | null, p1: number | null, w0: number | null,
  *   w1: number | null, t0: number | null, t1: number | null }} HillRun a climb you were asked about: attacked or run even, the
  *   place, reserve and clock at its foot and over the top
- * @typedef {{ draft: number, box: number, fall: number, bonkT: number, kickAt: number | null, dry: number | null, off: number,
+ * @typedef {{ draft: number, box: number, fall: number, bonkT: number, kickAte: 'blew' | 'hard' | 'bare' | null, kickAt: number | null, dry: number | null, off: number,
  *   wEnd: number | null, moves: { id: string, went: boolean, s: number }[], pack: { id: string, s: number, place: number }[],
  *   go: number | null, asked: string[], mt: number, hills: HillRun[], ht: number,
  *   one?: { id: string, went: boolean, s: number, over: string } }} Tally (one: the one to beat, if you were asked; mt: when the last move was offered;
@@ -58,7 +58,7 @@ export const HILL_K = 1.06, HILL_OVER = 40;
 export const HILL_BURN = 1.12;
 
 /** @returns {Tally} */
-export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAt: null, dry: null, off: 0, wEnd: null,
+export const newTally = () => ({ draft: 0, box: 0, fall: 0, bonkT: 0, kickAte: null, kickAt: null, dry: null, off: 0, wEnd: null,
   moves: [], pack: [], go: null, asked: [], mt: -1e9, hills: [], ht: -1e9 });
 
 /**
@@ -321,12 +321,14 @@ export function tallyStep(race, r, dt, { draft, v0, v }) {
   if (r.bonk) T.bonkT += dt;
   const h = T.hills.at(-1);
   if (h && h.p1 == null) {
-    if (h.p0 == null && r.s >= h.s) { h.p0 = r.curPlace; h.w0 = r.w / r.ph.dprime; h.t0 = race.t; }
-    if (h.p0 != null && r.s >= h.crest + HILL_OVER) { h.p1 = r.curPlace; h.w1 = r.w / r.ph.dprime; h.t1 = race.t; }
+    if (h.p0 == null && r.s >= h.s) { h.p0 = r.curPlace; h.w0 = tankOnly(r); h.t0 = race.t; }
+    if (h.p0 != null && r.s >= h.crest + HILL_OVER) { h.p1 = r.curPlace; h.w1 = tankOnly(r); h.t1 = race.t; }
   }
   // the kick: the last all-out push for the line, from where it started (a surge that stops isn't one)
   tallyKick(r, T, dt, dRem, c && !c.auto ? c.surge || !!c.kick : r.target >= r.ph.vmax * 0.97);
 }
+/** the tank without the kick that has come into it (else a climb near the end gave reserve back) @param {Runner} r */
+const tankOnly = (r) => (r.w - (r.kickOpen ? r.kickLeft : 0)) / r.ph.dprime;
 /** @param {Runner} r @param {Tally} T @param {number} dt @param {number} dRem @param {boolean} hard */
 function tallyKick(r, T, dt, dRem, hard) {
   if (dRem < 1500 && hard) { T.kickAt ??= dRem; T.off = 0; }
@@ -380,6 +382,19 @@ function kickLine(race, r, T) {
   if (T.dry != null && T.dry > 25) return { t: `You kicked from ${from} m and ran dry ${Math.round(T.dry)} m out: a little later would have lasted.`, k: 'bad' };
   if (left > 0.15) return { t: `You kicked from ${from} m with ${pct}% of your reserve left: you could have gone from about ${from + more} m.`, k: '' };
   return { t: `Good kick: from ${from} m, with nothing left at the line.`, k: 'good' };
+}
+
+/**
+ * How much of their kick a runner had for the last of it, and what ate the rest: said of anything but all of it, and of
+ * all of it when they used it. @param {Runner} r @param {Tally} T
+ */
+function kickHad(r, T) {
+  if (!r.ph.kick || !r.kickOpen) return null;
+  const k = r.kickLeft / r.ph.kick;
+  if (k > 0.9) return T.kickAt != null || !T.wEnd || T.wEnd < 0.15 ? { t: `You had all of your kick for the last ${r.ph.kickM} m.`, k: 'good' } : null;
+  const none = k < 0.1, took = `took ${none ? 'it' : 'the rest'}.`;
+  const why = T.kickAte === 'bare' ? 'You got there low on reserve.' : T.kickAte === 'blew' ? `Blowing up ${took}` : `Running hard before that ${took}`;
+  return { t: `You had ${none ? 'no kick' : `${Math.round(k * 10) * 10}% of your kick`} for the last ${r.ph.kickM} m. ${why}`, k: 'bad' };
 }
 
 /** @param {number} g seconds */
@@ -443,7 +458,7 @@ export function breakdown(race, r) {
   if (T.box >= 1) out.push({ t: `Boxed in, you lost about ${Math.round(T.box)} s: steer out (◀ ▶) to find room.`, k: 'bad' });
   if (T.fall >= 1) out.push({ t: `${(r.falls ?? 0) > 1 ? 'Your falls' : 'Your fall'} cost about ${Math.round(T.fall)} s.`, k: 'bad' });
   if (r.bonks) out.push({ t: `You blew up${r.bonks > 1 ? ` ${r.bonks} times` : ''} and ran ${Math.round(T.bonkT)} s on empty, and each time cost you 2% for the rest of the race.`, k: 'bad' });
-  out.push(callLine(r), tapLine(r), rollLine(r), kickLine(race, r, T), oneLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
+  out.push(callLine(r), tapLine(r), rollLine(r), kickHad(r, T), kickLine(race, r, T), oneLine(race, r, T), ...moveLines(race, r, T), ...hillLines(race, T));
   for (const p of T.pack) {
     const q = byId(race, p.id);
     if (q?.time != null) out.push({ t: `${shortName(q.ath)} came with you at ${at(race, p.s)} in ${ordinal(p.place)} and finished ${ordinal(q.place)}.`, k: q.place < p.place ? 'good' : '' });

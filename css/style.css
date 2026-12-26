@@ -407,6 +407,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .gauge .sus { position: absolute; top: -8px; width: 0; height: 0; margin-left: -6px; border: 6px solid transparent; border-top-color: #7dffb0; border-bottom: 0; z-index: 2; }
 .tank { position: relative; height: 18px; border-radius: 0; background: var(--board2); overflow: hidden; }
 .tank i { position: absolute; inset: 0 auto 0 0; background: #fff; transition: background .3s; }
+.tank b { position: absolute; inset: 0 0 0 auto; border-left: 2px solid var(--board); background: linear-gradient(90deg, #58b36b 0 var(--has, 100%), transparent var(--has, 100%)); }
+.tank b[hidden] { display: none; }
 .tank.low i { background: var(--gold); }
 .tank.empty i { background: var(--flag); }
 .btns { display: flex; flex-wrap: wrap; gap: 5px; }

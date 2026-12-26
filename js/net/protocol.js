@@ -3,6 +3,7 @@
 // stateless compact binary snapshots (self-contained, zero state, ~6x smaller than JSON).
 
 import { clamp } from '../util.js';
+import { wholeReserve } from '../sim/athlete.js';
 import { cleanCuts } from './cutSync.js';
 import { cleanSky } from './skySync.js';
 
@@ -27,7 +28,7 @@ import { cleanSky } from './skySync.js';
  *   code: string, name: string, pub: boolean, out: string[], chat: ChatLine[], prev?: string }} Lobby */
 /** @typedef {{ auto?: boolean, follow?: boolean, surge?: boolean, touched?: boolean, effort?: number, steer?: number,
  *   base?: number, dialSet?: boolean, dip?: boolean, steerAssist?: boolean }} Ctrl */
-/** @typedef {{ idx: number, s: number, l: number, lt?: number, v: number, w: number, ph: { dprime: number }, done: boolean,
+/** @typedef {{ idx: number, s: number, l: number, lt?: number, v: number, w: number, ph: { dprime: number, kick?: number }, done: boolean,
  *   bonk: boolean, fall?: { side: number } | null, blocked: boolean, draft: boolean, lean?: number, ctrl: Ctrl | null,
  *   target?: number, contact?: number, bonks?: number, dipAt?: number | null }} NetRunner */
 /** @typedef {{ idx: number, effort: number, target: number, auto: boolean, follow: boolean, surge: boolean,
@@ -350,7 +351,7 @@ export function encodeSnapBin(race, o) {
   for (const x of race.runners) {
     const cs = Math.round(x.s * 100), cl = Math.round(x.l * 100), cv = Math.round((x.v || 0) * 100);
     W.sv(cs - ps); W.sv(cl - pl); W.sv(cv - pv);
-    W.u8(Math.round(clamp(x.w / x.ph.dprime, 0, 1) * 255));
+    W.u8(Math.round(clamp(x.w / wholeReserve(x), 0, 1) * 255));
     W.uv(x.ctrl ? runnerFlags(x) : (runnerFlags(x) & F_VIS));
     ps = cs; pl = cl; pv = cv;
   }

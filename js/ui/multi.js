@@ -16,6 +16,8 @@ import { hasJumps, jumpCue, tapSaid } from './raceJump.js';
 import { groundButton, hasRolls, letGo, rollSaid } from './raceRoll.js';
 import { statusHtml } from './facts.js';
 import { barsOf } from './bars.js';
+import { wholeReserve } from '../sim/athlete.js';
+import { kickMark, showKick } from './raceStatus.js';
 import { pressed } from './raceStatus.js';
 import { setHtml, setText } from './patch.js';
 import { reserveLasts, steady } from './steady.js';
@@ -53,7 +55,7 @@ function gaugeOf(race, P) {
   let eff = ref * c.effort;
   if (c.surge) eff = P.ph.vmax;
   else if (c.auto || c.follow || (!c.touched && P.s < 150)) eff = P.target;
-  return { eff: eff / ref, sus, gas: P.w / P.ph.dprime };
+  return { eff: eff / ref, sus, gas: P.w / wholeReserve(P) };
 }
 // the one thing worth saying to this player right now, shortest first
 /** @param {Race} race @param {Runner} P @param {string} assist */
@@ -151,7 +153,7 @@ function panel(L, P, i) {
 <span class="mp-place num">—</span></div>
       <div class="mp-g"><div class="gauge"><div class="sus"></div><div class="mk"></div></div>\
 <span class="v num mp-eff">100%</span></div>
-      <div class="mp-g"><div class="tank"><i></i></div><span class="v num mp-gas">100%</span></div>
+      <div class="mp-g"><div class="tank"><i></i><b hidden></b></div><span class="v num mp-gas">100%</span></div>
       <div class="mp-st"></div>
       ${L.touchMode ? touchBtns(i, hasJumps(L.race) || hasRolls(L.race), hasCalls(L.race, P)) : `<div class="mp-keys">${keys}</div>`}
     </div>`;
@@ -326,7 +328,7 @@ function hudOne(L, i, assist, words) {
   /** (written only when it differs) @param {string} sel @param {string} v */
   const put = (sel, v) => { const e = at(sel); if (e.textContent !== v) setText(e, v); };
   const bars = barsOf(/** @type {HTMLElement} */ (el)), { tank } = bars;
-  bars.set(pos(g.eff), pos(g.sus), clamp(g.gas, 0, 1));
+  bars.set(pos(g.eff), pos(g.sus), clamp(g.gas, 0, 1)); showKick(tank, kickMark(P));
   tank.classList.toggle('low', g.gas < 0.35); tank.classList.toggle('empty', g.gas < 0.08);
   const cue = jumpCue(race, P), was = `${pressed(P)}${cue ? ' jump' : ''}`;
   if (!words && !cue && el.dataset.was === was) return; // (the words ten times a second, or at a press: raceScreen.js hudTurn)

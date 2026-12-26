@@ -129,7 +129,7 @@
  * Ratings turned into the race model: critical speed and its drift, the W' tank, top speed,
  * and how hills, mud and the kick treat them. Speeds m/s, W' meters.
  * @typedef {{ cs: number, dprime: number, vmax: number, drift: number, upK: number, downK: number,
- *   mudK: number, kickEff: number, noise: number, startBoost: number, hill: number }} Physiology
+ *   mudK: number, kickEff: number, noise: number, startBoost: number, hill: number, kick: number, kickM: number, kicker?: number }} Physiology
  */
 
 /**
@@ -193,6 +193,9 @@
  * @property {import('./jumpTiming.js').Tap | null} [tap] the last jump they timed (jumpTiming.js)
  * @property {import('./jumpTiming.js').TapTally} [taps] and all of them
  * @property {import('./packCall.js').PackCall[]} [calls] the calls they made to their team (packCall.js)
+ * @property {number} kickLeft the kick they still have, meters of the reserve (athlete.js kickPhysiology)
+ * @property {number} judge how far they misjudge it, of the tank: under 0, they go out too hard (race.js saving)
+ * @property {boolean} kickOpen in the last ph.kickM: it's in the tank with the rest
  * @property {number} [kickNo] meters to go when the player said not yet to the kick
  * @property {import('./moments.js').Tally} [tally] what the race kept for the breakdown (moments.js)
  * @property {string|null} packLeader

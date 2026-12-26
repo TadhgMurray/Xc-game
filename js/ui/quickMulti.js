@@ -163,9 +163,9 @@ function teamNote(teams, sc, base, trk) {
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], cuts?: { keep: number }[] | null }} race
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string, ph?: { kick: number } }[], cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '')) % 1e9;
+export const raceCheck = (race) => hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}${r.ph?.kick ? `k${r.ph.kick.toFixed(1)}` : ''}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '')) % 1e9;
 
 // --- the quick race screen: more than one player on this screen ----------------------------
 export const DEFAULT_NAMES = ['Jordan Reyes', 'Casey Morgan', 'Riley Shaw', 'Jamie Park'];

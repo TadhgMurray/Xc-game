@@ -27,17 +27,19 @@ function field(id, divKey, assist, distance = 0) {
  * with a slow runner put right in front of them: how far it wandered, and how long they were held up (on Manual
  * only shoulders and heels move them, and the line they drift back to stays put). @param {boolean | undefined} assist
  */
-function stretch(assist, { id = 'vcp', div = 'hsB', t0 = 150, secs = 60 } = {}) {
+function stretch(assist, { id = 'vcp', div = 'hsB', t0 = 155, secs = 60 } = {}) {
   const { race, Pl } = field(id, div, assist);
   while (race.t < t0) race.step(0.1);
   // a slower runner right on the player's line, a stride ahead
   const slow = race.runners.find((r) => r !== Pl && !r.isPlayer && r.s < Pl.s - 20) ?? race.runners.find((r) => r !== Pl);
   slow.ph = { ...slow.ph, vmax: Pl.v * 0.8 };
   slow.s = Pl.s + 0.9; slow.l = slow.lt = Pl.l; slow.lv = 0;
+  slow.v = slow.vEq = Pl.v * 0.8; const line = slow.l;
   let bends = 0, wander = 0, blocked = 0;
   const mid = (/** @type {number} */ l) => l - race.track.widthAt(Pl.s) * 0.5;
   const lt0 = mid(Pl.lt);
   for (let k = 0; k < secs * 10; k++) {
+    if (k < 30 && slow.s > Pl.s) { slow.l = slow.lt = line; slow.lv = 0; } // (they don't step aside)
     race.step(0.1);
     if (Math.abs(race.track.bendAhead[race.track.idx(Pl.s)]) > 0.003) bends++;
     wander = Math.max(wander, Math.abs(mid(Pl.lt) - lt0));

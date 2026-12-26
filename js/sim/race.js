@@ -6,7 +6,7 @@
 import { startOf } from './startWidth.js';
 import { DIVISIONS, VENUE_WIND } from '../data/courses.js';
 import { clamp, lerp, RNG, smooth, ordinal, fmtTime, goalText, hashStr } from '../util.js';
-import { physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
+import { kickIn, kickOf, kickPhysiology, kickWord, usableKick, wholeReserve, physiology, trackPhysiology, dayFormRoll, shortName } from './athlete.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
 import { LiveWeather, makeForecast } from './weather.js';
@@ -71,6 +71,17 @@ export function meetForecast(course, seed, key = '', month = null) {
 const FALL_RATE = 0.0004, PILE_RATE = 0.9; // per second of full contact; per second right behind a runner who is down
 /** @type {Record<import('./types.js').Tactic, number>} how hard each style goes out */
 const START_PUSH = { front: 1.05, kick: 0.97, pack: 1, even: 1 };
+/** @type {Record<import('./types.js').Tactic, number>} the part of the tank each style has left for the kick */
+const KEEP = { front: 0.09, even: 0.12, pack: 0.15, kick: 0.22 };
+/** @type {Record<import('./types.js').Tactic, number>} and the drive for home, of what would last: the less, the later the sprint */
+const LIFT = { front: 1, even: 0.985, pack: 0.975, kick: 0.95 };
+/** @param {Race} race */
+function toughness(race) {
+  const g = race.track.grade, T = race.forecast?.temp ?? race.course.temp ?? 12;
+  let up = 0;
+  for (let s = 0; s < race.D; s += 5) up += Math.max(0, g[race.track.idx(s)]) * 5;
+  return 1 + 0.04 * clamp(up * 1000 / race.D - 10, 0, 15) + 0.06 * clamp(T - 16, 0, 14);
+}
 /** @type {Record<'push'|'settle'|'go', number>} a coach's call (go: a push until it's time to kick, then the kick) */
 const ORDER_K = { push: 1.04, settle: 0.965, go: 1.04 };
 /** a coach's "go" sends a runner for the line from this far out */
@@ -203,6 +214,9 @@ export class Race {
     this._hi = 0;
     /** @type {Map<string, Runner>} */
     this._byId = new Map();
+    /** the kick everyone has for the end (a relay's legs have their own) */ this.kickK = cfg.relay ? null : kickOf(this.D, !!course.track);
+    /** how easy it is to go out too hard: a hot day, or hills, and more of them do */ this.tough = this.kickK ? toughness(this) : 1;
+    /** who misjudges it, from its own stream so the rest of the race's randomness is unchanged */ this.judges = new RNG((seed ^ 0x2f6e2b1) >>> 0);
     this.runners = entrants.map((e, i) => this.makeRunner(e, i));
     for (let i = 0; i < this.runners.length; i++) this._byId.set(this.runners[i].ath.id, this.runners[i]);
     this.order = [...this.runners];
@@ -260,12 +274,15 @@ export class Race {
     // thin air: less aerobic power at altitude
     if (alt) { ph.cs *= altitudeCS(alt); ph.dprime *= altitudeReserve(alt); }
     if (this.evt) eventPhysiology(this, ph, ath);
+    const K = this.kickK;
+    if (K) kickPhysiology(ph, ath, K);
     const isPlayer = this.playerIds.has(ath.id);
+    const J = this.judges, judge = K && K.keep && J.chance((0.05 + 0.0006 * (100 - (ath.a.iq || 50))) * this.tough * (this.course.track ? 0.4 : 1)) ? J.range(-0.75, -0.3) : 0;
     return {
       ath, teamId: e.teamId, team: this.teams[e.teamId], ph, idx: i,
       bib: e.bib ?? 100 + i, isPlayer,
       tactic: e.tactic ?? ath.tactic,
-      s: 0, l: 1, lt: 1, lv: 0, v: 0, vEq: 0, w: ph.dprime,
+      s: 0, l: 1, lt: 1, lv: 0, v: 0, vEq: 0, w: ph.dprime, kickLeft: ph.kick, kickOpen: false, judge,
       target: ph.cs, decideIn: (i % 5) * 0.08,
       noise: 0, laneBias: this.rng.next(), passT: 0,
       blocked: false, draft: false, bonk: false, bonkLogged: false,
@@ -373,13 +390,16 @@ export class Race {
     const E = this.track.E;
     return Math.max(1, E[this.track.idx(this.legEnd(r))] - E[this.track.idx(Math.max(0, r.s))]);
   }
-  /** The even pace that empties the tank at the end. @param {Runner} r */
+  /** The even pace that empties the tank at the end, or until the kick is on, that has some of it left. @param {Runner} r */
   sustainable(r) {
-    const f = 1 - r.w / this.remE(r);
+    const f = 1 - (r.w - this.saving(r)) / this.remE(r);
     return f <= 0.02 ? r.ph.vmax : Math.min(r.ph.vmax, this.csNow(r) / f);
   }
+  /** What's kept of the tank for the last ph.kickM, meters: more by a kicker. @param {Runner} r */
+  saving(r) { return r.kickOpen || !r.ph.kick ? 0 : r.ph.dprime * (KEEP[r.isPlayer && !r.ctrl?.auto ? 'pack' : r.tactic] * (this.kickK?.keep ?? 0) + (r.isPlayer ? 0 : r.judge)); }
   /** @param {Runner} r */
   kickFeasible(r) {
+    if (r.ph.kick && !r.kickOpen) return false;
     const cs = this.csNow(r);
     return (r.ph.vmax - cs) * this.remE(r) / r.ph.vmax * r.ph.kickEff <= r.w;
   }
@@ -400,10 +420,12 @@ export class Race {
   /** The pace between the start and the kick, by style. @param {Runner} r @param {number} dRem */
   cruise(r, dRem) {
     const ph = r.ph, sus = this.sustainable(r);
+    if (r.kickOpen) return sus * LIFT[r.tactic]; // the long drive for home, and a sprint from where it lasts
     let tgt = sus;
     switch (r.tactic) {
-      case 'front': tgt = sus * (this.legFrac(r) < 0.6 ? 1.012 : 1.0); break;
-      case 'kick': tgt = sus * 0.975; break;
+      // (over the country they feel the tank going and stop pressing: half of them used to run it dry by halfway)
+      case 'front': if (this.legFrac(r) < 0.6) tgt = sus * (1 + 0.012 * (ph.kick ? clamp((r.w / ph.dprime - 0.07) / 0.2, 0, 1) : 1)); break;
+      case 'kick': if (!ph.kick) tgt = sus * 0.975; break; // (over the country it's in what they keep)
       case 'even': break;
       case 'pack': {
         const ahead = this.groupAhead(r, 9);
@@ -514,7 +536,7 @@ export class Race {
   effortRef(r) {
     if (!isShortEv(this.ev)) return this.csNow(r);
     return (r.ref800 ??= Math.min(r.ph.vmax, r.ph.cs / Math.max(0.02,
-        1 - r.ph.dprime / Math.max(1, this.track.E[this.track.idx(this.D)]))));
+        1 - wholeReserve(r) / Math.max(1, this.track.E[this.track.idx(this.D)]))));
   }
   /** @param {Runner} r */
   playerTarget(r) {
@@ -546,7 +568,8 @@ export class Race {
   withinMeans(r, tgt) {
     const ph = r.ph, dRem = this.legEnd(r) - r.s;
     if (isShortEv(this.ev) || r.s - this.legStart(r) < 180 + ph.startBoost * 40 || (dRem < 900 && this.kickFeasible(r))) return tgt;
-    const f = 1 - (r.w - ph.dprime * AUTO_KEEP) / this.remE(r), safe = f <= 0.02 ? ph.vmax : this.csNow(r) / f;
+    if (r.kickOpen) return tgt;
+    const f = 1 - (r.w - Math.max(ph.dprime * AUTO_KEEP, this.saving(r))) / this.remE(r), safe = f <= 0.02 ? ph.vmax : this.csNow(r) / f;
     return Math.min(tgt, safe * (1 + r.noise + 0.04 * clamp((r.w / ph.dprime - 0.3) / 0.5, 0, 1)));
   }
   /** @param {Runner} r */
@@ -745,17 +768,42 @@ export class Race {
    * @param {Runner} r @param {number} ex above critical speed @param {number} dt
    */
   spend(r, ex, dt) {
+    if (r.ph.kick && !r.kickOpen) this.keepKick(r, ex, dt);
     if (ex > 0) r.w -= ex * dt * (this.legEnd(r) - r.s < 650 ? r.ph.kickEff : 1) * (r.hillAtk ? HILL_BURN : 1);
-    else { const nw = r.w - ex * 0.55 * dt; r.w = nw < r.ph.dprime ? nw : r.ph.dprime; }
+    else { const nw = r.w - ex * 0.55 * dt, cap = r.ph.dprime + (r.kickOpen ? r.kickLeft : 0); r.w = nw < cap ? nw : cap; }
     if (r.w > 0) {
       if (r.bonk && r.w > r.ph.dprime * 0.35) r.bonk = false;
       return;
     }
     r.w = 0;
     if (r.bonk || this.legEnd(r) - r.s <= 150) return;
+    if (r.ph.kick && !r.kickOpen) r.kickLeft *= 0.5;
     r.bonk = true; r.csPen = Math.min(0.1, (r.csPen ?? 0) + 0.02); r.bonks = (r.bonks ?? 0) + 1;
     if (r.isPlayer) this.log(r.bonks > 1 ?
         `You've blown up again.` : `You've blown up and need to ease off.`, 'player', r);
+  }
+
+  /**
+   * The kick until it's time for it: what eats it, and into the tank once there's ph.kickM to go. Blowing up takes half and the rest
+   * if it lasts; so, slowly, do running on empty and hard running. @param {Runner} r @param {number} ex @param {number} dt
+   */
+  keepKick(r, ex, dt) {
+    const k = r.ph.kick;
+    if (this.legEnd(r) - r.s <= r.ph.kickM) {
+      const can = usableKick(r.kickLeft, r.w, this.kickK?.base ?? k);
+      if (r.tally && can < r.kickLeft - 0.1 * k) r.tally.kickAte = 'bare';
+      kickIn(r.ph, r.w);
+      r.kickOpen = true; r.kickLeft = can; r.w += can;
+      if (r.isPlayer) this.log(`${r.ph.kickM} m to go. ${kickWord(can / k)}.`, 'player', r);
+      return;
+    }
+    let gone = 0;
+    if (r.bonk) gone = 1 / 90;
+    else if (r.w < r.ph.dprime * 0.02 && r.ph.kickM > 200) gone = 1 / 240;
+    else if (r.ph.kickM === 600 && r.s > 400 && ex > r.ph.cs * 0.1) gone = 1 / 300;
+    if (!gone) return;
+    r.kickLeft = Math.max(0, r.kickLeft - k * gone * dt);
+    if (r.tally && r.tally.kickAte !== 'blew') r.tally.kickAte = r.bonk ? 'blew' : 'hard';
   }
 
   /**

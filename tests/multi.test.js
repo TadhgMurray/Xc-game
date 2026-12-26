@@ -44,15 +44,15 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // (and when auto pace, which the player goes on at 500 s, began to keep a little back)
   // (muddy courses: as raced once the ground churned across its width as well as along it)
   // (high school fields re-recorded when the schools became the eight Nike regions' 160: a field draws on all of them)
-  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 60978.01, pt: 942.637, pp: 67 });
+  assert.deepEqual(scripted('vcp', 'hsB', 11), { sum: 60951.445, pt: 942.015, pp: 67 });
   // (LaVern Gibson as re-laid on its mapped course path, with its real heights)
-  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90873.326, pt: 1321.615, pp: 51 });
+  assert.deepEqual(scripted('lavern', 'colW', 12), { sum: 90754.908, pt: 1325.823, pp: 57 });
   // dry courses (Mt. SAC as re-laid with its start and finish apart, Balboa as two laps of the Foot Locker nationals loop, Mt. SAC's stadium a true oval,
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo, the stadium flat,
   // the Valley Loop run twice on the one path and the way back up the Airstrip a narrow lane down its side, the start
   // funnelled to the Valley Loop's width by the Airstrip's end, its stadium's track moved 16 m north to where it is)
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87522.711, pt: 1269.8, pp: 48 });
-  assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 109143.61, pt: 1563.186, pp: 37 });
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87657.139, pt: 1268.481, pp: 43 });
+  assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 109115.669, pt: 1560.051, pp: 35 });
 });
 
 const SETUP = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 4242 };
