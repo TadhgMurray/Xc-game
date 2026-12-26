@@ -31,3 +31,7 @@ test('a school that ends in a period ends the sentence', () => {
 test('a session\'s target starts with a capital', () => {
   assert.match(read('ui/training.js'), /class="tgt">\$\{esc\(t\[0\]\.toUpperCase\(\)/);
 });
+
+test('nobody is warned about losing a scholarship they don\'t have', () => {
+  assert.match(read('ui/recruiting.js'), /spot <= 5 \|\| c\.schol === 'need' \|\| c\.schol === 'none'/);
+});
