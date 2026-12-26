@@ -156,6 +156,8 @@ export const PAVED = {
   montauban: { ground: [
     { surf: 'road', over: true, way: [[330.6, -471.6, 7], [318.6, -493, 7], [309.5, -505.5, 7], [294.6, -526, 7], [281.5, -545, 7], [270.5, -557.8, 7], [250.8, -580.8, 7], [235, -599.6, 7]] },
   ] },
+  // the turf track and the field that the course crosses on its way into the wood and out of it
+  pontet: { bare: [[2623, 2717], [3153, 3221], [4406, 4494], [4931, 5003], [6979, 7067], [7503, 7576], [9556, 9643], [10079, 10154]] },
   // Ring Road, the campus's, along the start and beside the finish
   fredonia: { ground: [
     { surf: 'road', over: true, way: [[14.3, -157.4, 7], [40.4, -145, 7], [66.6, -132, 7], [72.2, -130.1, 7], [86.8, -122.1, 7]] },
