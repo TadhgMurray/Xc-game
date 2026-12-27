@@ -548,4 +548,7 @@ bucknell 5000 k1bufv7jqiwg 18 10 8 0 -6 5
 bucknell 6000 k1bufv1nlvlph 18 11 8 0 -5 5
 bucknell 8000 k1bufv1vzwwzl 19 11 8 0 -5 5
 brookside 4828 ikamd210ww7wp 7 4 2 0 -4 5
+haywardhs 4828 1fy8hdd9k6mgx 53 9 19 0 -4 29
+newhall 4828 15mpjc416htnj4 37 10 2 0 -4 29
+galway 4828 11zhrqpl2d8cl 3 4 3 0 -5 1
 `;
