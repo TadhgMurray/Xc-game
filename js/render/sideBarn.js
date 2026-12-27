@@ -238,6 +238,9 @@ export function barnBack(sc, ctx, a, b) {
   put(ctx, PAINTED.back, x, y, A);
   hideSun(sc, x / A, (x + /** @type {HTMLCanvasElement} */ (PAINTED.back).width) / A, y / A);
   if (sun > 0) { const al = ctx.globalAlpha; ctx.globalAlpha = al * sun; put(ctx, PAINTED.sun, x, y, A); ctx.globalAlpha = al; }
+  // (nothing falls under its roof, from the ridge down to the near side's foot)
+  const x0 = (x - PAINTED.edge) / A, x1 = x0 + (/** @type {HTMLCanvasElement} */ (PAINTED.front).width) / A, y0 = y / A, y1 = y0 + /** @type {HTMLCanvasElement} */ (PAINTED.back).height / A;
+  sc.dry = (u, v) => u > x0 && u < x1 && v > y0 && v < y1;
   ctx.imageSmoothingEnabled = smooth;
 }
 /** and in front of them @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
