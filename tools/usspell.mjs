@@ -119,7 +119,7 @@ const ALLOW = [
   /National Aquatic Centre/, /Osage Centre/, /Kerb(s)?\b(?= Tracker)/, /Parliament Hill/, /Holyrood/, /English National/, /World Athletics/,
   /European Athletics/, /Athletics (Ireland|Kenya|Australia|Canada|Weekly|Federation of India)/, /UK Athletics/, /Scottish Athletics/,
   /Irish Athletics/, /Northern Ireland Athletics/, /Welsh Athletics/, /Royal Spanish Athletics Federation/, /Athletics Association/,
-  /Athletics Club/, /Athletics Championships/, /Commonwealth Games/, /\bFirst Round\b/, /national_lidar_programme/, /LIDAR Programme/i, /Autumn(?=, )/, /Favour(?=, )/,
+  /Athletics Club/, /Athletics Championships/, /Commonwealth Games/, /\bFirst Round\b/, /national_lidar_programme/, /LIDAR Programme/i, /Autumn(?=, )/, /Autumn Tanner/, /Favour(?=, )/,
   /Rock Centre/, /Equestrian Centre/, /Sports Centre/, /Leisure Centre/, /Visitor Centre/, /Centre(?= (Court|Parcs))/, /Grey(?= (Abbey|Street|College|Cup))/,
   /Earl Grey/, /McIntyre/, /Tyrell/, /Tyrese/, /\bLady Grey\b/, /Theatre(?= Royal)/, /Bridleway/, /\bTram(way)?\b/,
 ];
