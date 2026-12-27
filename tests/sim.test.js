@@ -260,7 +260,7 @@ await import('./jumpTiming.test.js');
 await import('./downhill.test.js');
 // calling your team (sim/packCall.js)
 await import('./packCall.test.js');
-// American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
+// American spelling and usage everywhere the player reads, in the comments, the README and docs/ (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves
 await import('./schools.test.js');
@@ -339,3 +339,5 @@ await import('./viewSame.test.js');
 await import('./sheetSoon.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');
+// what search engines and link previews are told, and the course pages (scripts/site.mjs)
+await import('./site.test.js');

@@ -1,6 +1,7 @@
 // A runner in the behind view (chase.js): seen from behind with their shadow and ring, faded where
 // they hide the one we follow, leaning in on a banked bend.
 
+import { underRoof, barnLight } from './barn.js';
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
@@ -58,6 +59,7 @@ export function drawRunner(v, F, r, { s }) {
   // (where their head is, all the same, for their name)
   if (!focus && r !== sc.ghost && unseen(v, F, r, p)) { r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * p.k; return; }
   let fade = focus ? 1 : fadeFor(v.focusP, p);
+  const roof = underRoof(sc.track.features, r.s);
   if (VIEW.see && !focus) fade = seeFade(v, r, p, F.dt);
   if (p.k > 4.5 && r !== sc.ghost) {
     const onHay = sc.hays.length > 0 && sc.hays.some((hb) => Math.abs(r.s - hb.at) < 0.3);
@@ -65,7 +67,7 @@ export function drawRunner(v, F, r, { s }) {
     if (base && base !== p) { base.x -= hx; base.y -= hy; }
     if (base) {
       if (st) st.shade(base.x, base.y, 0.46 * p.k, 0.12 * p.k); // (with the ring some have)
-      const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall ? 0 : sunShadow(v, F, r, q, base);
+      const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall || roof > 0.5 ? 0 : sunShadow(v, F, r, q, base);
       // (the plain one, as nearly all are, straight into the 3D picture's list)
       if (m && !m[1] && !m[2] && !r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) {
         if (sun < 1) g.g.oval(m, base.x, base.y, 0.32 * p.k, 0.07 * p.k, ovalCol(sun), fade, g.d);
@@ -77,7 +79,10 @@ export function drawRunner(v, F, r, { s }) {
     }
   }
   FIG.s = s; FIG.off = off; FIG.hop = hop; FIG.p = p; FIG.fade = fade; FIG.hurdle = hurdleAmount(jp);
+  const gl = roof && /** @type {any} */ (F.ctx).isRec ? /** @type {any} */ (F.ctx).g : null;
+  if (gl) gl.light(barnLight(sc.track.features, r.s, off, roof, v.sunIn));
   figure(v, F.ctx, r, FIG);
+  if (gl) gl.light(1);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
 }
 /** a runner nearer the lens than this isn't drawn, and one out of the picture farther off than NEAR_BY isn't looked out for (m); those
