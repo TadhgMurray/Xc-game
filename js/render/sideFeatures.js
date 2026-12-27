@@ -8,6 +8,7 @@ import { poly, polyline, disc } from './backdrop.js';
 import { H1, TAU, drawRailing } from './sideView.js';
 import { barnBack, barnFront } from './sideBarn.js';
 import { hallBack } from './sideHall.js';
+import { TALL, across, lettersOf } from './pixelLetters.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -196,14 +197,27 @@ function gantry(sc, ctx) {
   ctx.fillStyle = '#fff'; ctx.fillRect(xf - bw / 2, top, bw, 0.12 * ppm);
   ctx.fillRect(xf - bw / 2, yN - hgt + 0.08 * ppm, bw, 0.12 * ppm);
   if (yN - yBack > 2.2 * ppm) {
-    ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.round(0.62 * ppm)}px "Barlow Condensed", sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.save(); ctx.translate(xf, (yBack + yN) / 2 - hgt); ctx.rotate(-Math.PI / 2); ctx.fillText('FINISH', 0, 0);
-    ctx.restore();
+    finishWord(sc, ctx, { x: xf, y: (yBack + yN) / 2 - hgt, wide: bw * 0.75, long: bot - top - 0.5 * ppm });
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = Math.max(1, ppm * 0.04);
   for (const l of [w * 0.35, w * 0.7]) polyline(ctx, sc.sx(D + 1), sc.ly(D, l) - 0.8 * ppm, sc.sx(D + 30), sc.ly(D,
     l) - 0.8 * ppm);
+}
+
+/** FINISH up the gantry's banner, read from its foot, about its middle: in the pixel style on whole art pixels, as big as fits
+ * @param {Scene} sc @param {Ctx} ctx @param {{ x: number, y: number, wide: number, long: number }} o */
+function finishWord(sc, ctx, { x, y, wide, long }) {
+  const text = 'FINISH', a = sc.dpr, k = Math.floor(Math.min((wide * a) / TALL, (long * a) / across(text)));
+  ctx.fillStyle = '#fff';
+  if (sc.pixel && k > 0) {
+    const X = Math.round(x * a - (TALL * k) / 2), Y = Math.round(y * a + (across(text) * k) / 2);
+    for (const { x: from, ink } of lettersOf(text)) for (const [i, j] of ink) ctx.fillRect((X + j * k) / a, (Y - (from + i + 1) * k) / a, k / a, k / a);
+    return;
+  }
+  ctx.font = `800 ${Math.round(0.62 * sc.ppm)}px "Barlow Condensed", sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0);
+  ctx.restore();
 }
 
 /** the gantry's near leg (cross country), and the race clock on its stand just past the line
