@@ -3,6 +3,7 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
+import { blocksTo } from './farFans.js';
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
 import { drawRope, drawStake, placed } from './kept.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
@@ -605,11 +606,17 @@ export function underTent(v, ctx, t, s) {
   /** @param {number} u @param {number} w @param {number} zz @returns {Vec3} */
   const C = (u, w, zz) => [t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + zz];
   v.poly(ctx, [C(-h, -h, 0.02), C(h, -h, 0.02), C(h, h, 0.02), C(-h, h, 0.02)], 'rgba(15,22,10,0.28)');
-  if (p.k > (v.glv ? 1.2 : 6)) for (let i = 0; i < 2; i++) {
-    const q = v.proj(...C((H1(t.seed, i + 1) - 0.5) * 2, (H1(t.seed, i + 3) - 0.5) * 2, 0));
-    if (q) spectator(v, ctx, q, v.sc.fan((t.seed % 100000) + i));
+  const cards = v.glv && v.glv.fans.ok && v.sc.pixel, art = v.artUnit() / 3;
+  if (p.k > (cards ? 1.2 : 6)) for (const w of tentPeople(v, t, z)) {
+    const q = v.proj(w.x, w.y, w.z);
+    if (q && !(cards && q.k * art < blocksTo(w.who) - 0.01)) spectator(v, ctx, q, w.who); // (farther off, with the ground: standers.js)
   }
 }
+/** the two people under a team's tent @param {View} v @param {Thing} t @param {number} [z] */
+export const tentPeople = (v, t, z = v.gnd ? v.landZ(t.x, t.y) : 0) => [0, 1].map((i) => {
+  const u = (H1(t.seed, i + 1) - 0.5) * 2, w = (H1(t.seed, i + 3) - 0.5) * 2;
+  return { x: t.x + t.tx * u + t.ty * w, y: t.y + t.ty * u - t.tx * w, z, who: v.sc.fan((t.seed % 100000) + i) };
+});
 
 /**
  * Metal crowd barriers along the run-in, a banner on each panel. @param {View} v @param {Ctx} ctx @param {number} s

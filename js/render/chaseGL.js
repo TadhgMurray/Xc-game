@@ -10,6 +10,7 @@
 // carried on out to the haze.
 
 import { GrassGL } from './grassGL.js';
+import { FarFansGL } from './farFans.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
@@ -484,6 +485,7 @@ export class GroundGL {
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
     /** the grass on the land */ this.grass = new GrassGL(gl);
+    /** the fans far off */ this.fans = new FarFansGL(gl);
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
@@ -1527,6 +1529,13 @@ export class GroundGL {
     yield;
     this.grassMask();
   }
+  /** the fans far off, over the ground drawn, and their colors left as they are (standers.js) @param {number} dpr @param {boolean} on */
+  drawFans(dpr, on) {
+    const v = this.v, K = v.stand?.far, q = v.sc.quant;
+    if (!on || !K || v.sc.course.track || !v.sc.pixel) return;
+    if (q && K.cols.length && !q.has(K.cols[0])) for (const c of K.cols) q.keep(c);
+    this.fans.draw(K, v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, cs: v.cs ?? 0 });
+  }
   /** where the grass may stand: not on what lies on the ground */
   grassMask() {
     const on = this.meshes.filter((m) => m.how !== undefined).map((m) => ({ vao: m.vao, eb: m.eb, n: m.n, how: /** @type {number} */ (m.how) }));
@@ -2537,6 +2546,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (tufts || pre) this.drawGrass(dpr, fogD, fogK, sn, sky);
+    this.drawFans(dpr, tufts || pre);
     if (pre) return;
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few

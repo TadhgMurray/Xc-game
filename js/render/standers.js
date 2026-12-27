@@ -5,12 +5,14 @@
 // A lap run again has other people at the same place: there is whoever the lens passes next, so nobody changes but behind it.
 
 import { clamp } from '../util.js';
-import { barrier, standing } from './chaseProps.js';
+import { barrier, standing, tentPeople } from './chaseProps.js';
+import { bakeSteps, blocksTo } from './farFans.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
-/** L: them; X: where each stands and how far around it reaches (x, y, z, r); A: from which meter of the lens's to which each is there
- * @typedef {{ th: unknown, G: unknown, T: unknown, L: Item[], X: Float64Array, A: Float64Array }} Standers */
+/** L: them; X: where each stands and how far around it reaches (x, y, z, r); A: from which meter of the lens's to which each is there; B: how big (of the
+ * picture's pixels a meter) a fan is one of far's up to (farFans.js: those are drawn with the ground); of: what they were worked out for
+ * @typedef {{ of: unknown[], L: Item[], X: Float64Array, A: Float64Array, B: Float64Array, far: import('./farFans.js').Baked }} Standers */
 
 /** @param {import('../sim/track.js').Track} tr @param {string} type */
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
@@ -30,12 +32,15 @@ function turns(v, m) {
   return [was >= 0 ? was + BY : -Infinity, next >= 0 ? m + BY : Infinity];
 }
 
+/** what they go by: another, and they are worked out again @param {View} v */
+const asked = (v) => [v.sc.theme, v.gnd, v.terrain, v.sc.race, v.sc.cold, v.sc.wet, v.sc.sunDir];
+
 /** worked out some meters at a time @param {View} v @returns {Generator<void, Standers>} */
 export function* standSteps(v) {
   const tr = v.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), scn = v.scn;
-  const o = { th: v.sc.theme, G: v.gnd, T: v.terrain }, L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
+  const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
-  const put = (it, at, r, when) => { L.push(it); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
+  const put = (it, at, r, when) => { L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
   for (let m = 0; m <= D + 40; m++) {
     if (m % 200 === 199) yield;
     const one = /** @type {any[]} */ ([]);
@@ -44,7 +49,12 @@ export function* standSteps(v) {
     if (!one.length) continue;
     const when = turns(v, m);
     for (const it of one) {
-      if (it.k === 'fan') { put(it, standing(v, it.s, it.side * (v.hw(it.s) + it.off)), 1.6, when); it.kept = true; continue; }
+      if (it.k === 'fan') {
+        const at = standing(v, it.s, it.side * (v.hw(it.s) + it.off)), who = v.sc.fan(it.m);
+        put(it, at, 1.6, when); it.kept = true; S[S.length - 1] = blocksTo(who);
+        F.push({ x: at[0], y: at[1], z: at[2], from: when[0], to: when[1], who });
+        continue;
+      }
       const [sd, off] = v.kmPlace(it.s);
       put(it, standing(v, it.s, sd * (v.hw(it.s) + off)), 2.5, when);
     }
@@ -62,23 +72,26 @@ export function* standSteps(v) {
       put({ s: m, k: 'scn', draw: (/** @type {any} */ ctx, /** @type {any} */ fog) => barrier(v, ctx, m, side, fog) }, at, 2.5, [v.ropes?.inWay(at[0], at[1], m) ? m - 650 : -Infinity, Infinity]);
     }
   }
-  return { ...o, L, X: Float64Array.from(X), A: Float64Array.from(A) };
+  if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
+  const far = yield* bakeSteps(F, v.sc.sunDir ?? 1);
+  return { of, far, B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
 }
 
 /** those of them the lens can see, onto items @param {View} v @param {Item[]} items @param {number} cs */
 export function standItems(v, items, cs) {
   let W = v.stand;
-  if (!W || W.th !== v.sc.theme || W.G !== v.gnd || W.T !== v.terrain) {
+  if (!W || asked(v).some((q, i) => q !== W?.of[i])) {
     const g = standSteps(v);
     let r = g.next();
     while (!r.done) r = g.next();
     W = v.stand = r.value;
   }
-  const { L, X, A } = W, cx = v.cam.x, cy = v.cam.y;
-  const far = farthest(v, v.artUnit()), R2 = far * far;
+  const { L, X, A, B: small } = W, cx = v.cam.x, cy = v.cam.y;
+  const far = farthest(v, v.artUnit()), R2 = far * far, art = (v.F * v.artUnit()) / 3, cards = v.glv?.fans.ok !== false && v.sc.pixel;
   for (let i = 0, a = 0, o = 0; i < L.length; i++, a += 2, o += 4) {
     if (cs <= A[a] || cs > A[a + 1]) continue;
     const dx = X[o] - cx, dy = X[o + 1] - cy;
+    if (small[i] && cards && art / Math.max(0.1, v.csz(X[o], X[o + 1], X[o + 2])) < small[i] - 0.01) continue; // (with the ground)
     if (dx * dx + dy * dy > R2 || !inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) continue;
     const it = L[i];
     if (it.k === 'mill') { if (it.f.at + 14 > cs + 1) it.s = Math.max(cs + 1, it.f.at + 9.5); } // (sorted by its far end while the lens passes it)
