@@ -226,3 +226,13 @@ test('a light pole or a pylon in the laser scan is no tree (Stanford: a pale tow
   assert.deepEqual([at(lidarTrees(L)), at(standingTrees(L))], [1, 0]);
   assert.ok(lidarTrees(L).length - standingTrees(L).length < 10, 'and only those few');
 });
+
+// In a race of more than a lap the first lap leaves the course before its finish straight (Course.link). That straight was drawn at the link's
+// heights: at Mt. SAC the track sank 5 m along the last lap and rose in a hill past the line, at Crystal Springs the same.
+test('the last lap is drawn at its own height, over a link from lap to lap or not', async () => {
+  for (const [id, div] of [['mtsac', 'colM'], ['mtsac', 'proM'], ['crystal', 'colW'], ['crystal', 'colM'], ['hershey', 'colM']]) {
+    const c = /** @type {any} */ (OPEN.find((q) => q.id === id)), v = await viewOf(c, { div, meters: raceDistance(c, /** @type {any} */ (div)), teams: 12 }), tr = v.sc.track;
+    assert.ok(v.link, `${id} ${div} has a link`);
+    for (let s = tr.D - 400; s < tr.D; s += 5) { const e = v.zc[Math.floor(v.lapPos(s))] / 1.8 - tr.elevAt(s); assert.ok(Math.abs(e) < 1, `${id} ${div}, ${Math.round(tr.D - s)} m to go: ${e.toFixed(1)} m off`); }
+  }
+});
