@@ -115,7 +115,10 @@ function teamName(view, kb, teamKey, fr) {
 /** @type {WeakMap<DrawnRunner, Beside>} */
 const besides = new WeakMap();
 /** how hard they are seen to run @param {number} i */
-const sprintOf = (i) => (i > 1.3 ? 1.45 : i > 1.08 ? 1.22 : 1);
+function sprintOf(i) {
+  if (i < 1) return 0.75; // (a jog: sideView.js motion)
+  return i > 1.3 ? 1.45 : i > 1.08 ? 1.22 : 1;
+}
 /** a lean, as sprites have them: in steps @param {number} l */
 const leanStep = (l) => Math.round(l / 0.07) * 0.07;
 /** how big heads are at a size: a little bigger far off @param {number} k */
