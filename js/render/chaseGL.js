@@ -1878,11 +1878,11 @@ export class GroundGL {
   underJob() {
     const v = this.v, th = v.sc.theme, L = lidarOf(v.sc.course.id), bare = th.trees === 'bare';
     if (!v.aTrees?.size) return null;
-    const leaves = (th.trees === 'conifer' ? ['#4c6e40', '#567a46', '#44643e', '#647e46'] : bare ? ['#7e6a50', '#8a7656', '#6c6248', '#5a6638'] :
+    const leaves = (th.trees === 'conifer' ? ['#4c6e40', '#567a46', '#44643e', '#647e46'] : bare ? ['#5c4e3e', '#685a44', '#544e3c', '#4a5632'] :
       th.trees === 'autumn' || th.leaves ? ['#5f7a38', '#6c8038', '#4f7034', '#7c8840', '#587836', '#4c6c36', '#66803a', '#a8883c'] : ['#54782f', '#608236', '#4a6c30', '#6c8840']).map(rgb);
     const { X, Y, hwL, n } = v.ways();
     return this.job('under', [L?.brush ?? null, { X, Y, hwL, n }, treesFlat(v.aTrees.values()),
-      { az: th.sun[0] * Math.PI * 2, bare, leaves, water: L?.osm?.water ?? [] }]);
+      { az: th.sun[0] * Math.PI * 2, bare, leafy: !bare && th.trees !== 'conifer', leaves, water: L?.osm?.water ?? [] }]);
   }
   /** its mesh, the shade it is all in and the woods that hide what is behind them, from that @param {any} r @returns {Generator<unknown, Mesh[]>} */
   *underMeshes({ hide, g, shade: M, art }) {

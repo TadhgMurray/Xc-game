@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { OPEN, viewOf } from '../tools/structures.mjs';
 import { brushOf, lidarOf } from '../js/render/lidar.js';
 import { raceDistance } from '../js/data/courses.js';
-import { PN, plantUnder, treesFlat } from '../js/render/undergrowth.js';
+import { PN, guessBrush, plantUnder, treesFlat } from '../js/render/undergrowth.js';
 
 /** how far a point is past the course's edge (m; 99: far off) @param {any} w */
 function edgeTo(w) {
@@ -42,8 +42,8 @@ test('no trunk, bush or brush stands on a measured course, whichever of its rout
         else if (d < r - 0.9) assert.ok(t.L.base >= Math.min(5, t.h * 0.6) - 0.01, `${what}: leaves ${t.L.base.toFixed(1)} m up over it`);
       }
       const f = new URL(`../js/data/brush/${c.id}.js`, import.meta.url);
-      if (!existsSync(f)) continue;
-      const P = run(plantUnder(brushOf((await import(f.href)).BRUSH), w, treesFlat(v.aTrees.values()), false));
+      const T = treesFlat(v.aTrees.values()), B = existsSync(f) ? brushOf((await import(f.href)).BRUSH) : run(guessBrush(w, T, true));
+      const P = run(plantUnder(B, w, T, false));
       for (let i = 0; i < P.length; i += PN) {
         plants++;
         const d = edge(P[i], P[i + 1]);

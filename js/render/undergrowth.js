@@ -20,6 +20,41 @@ export const [BUSH, SAPLING, POLE, DARK, FERN] = [0, 1, 2, 3, 4];
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
+ * Where no laser's points are kept (most courses abroad): a guess, light brush wherever the measured crowns close over 8 m of ground and
+ * nearly all of the 24 m about it, so none under a park's trees. That is what most of the measured woods have, of every kind; there a little
+ * more under leaves than under needles or bare branches.
+ * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, n: number }} way @param {Float32Array} T its trees (treesFlat)
+ * @param {boolean} leafy @returns {Generator<void, Brush>}
+ */
+export function* guessBrush({ X, Y, n }, T, leafy) {
+  const C = 8, OUT = 48;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let p = 0; p < n; p++) { x0 = Math.min(x0, X[p]); x1 = Math.max(x1, X[p]); y0 = Math.min(y0, Y[p]); y1 = Math.max(y1, Y[p]); }
+  x0 = Math.floor((x0 - OUT) / C) * C; y0 = Math.floor((y0 - OUT) / C) * C;
+  const nx = Math.ceil((x1 + OUT - x0) / C), ny = Math.ceil((y1 + OUT - y0) / C), mx = nx * 4, on = new Uint8Array(mx * ny * 4), q = new Uint8Array(nx * ny);
+  for (let o = 0; o < T.length; o += 4) {
+    if (!(o % 6000)) yield;
+    const x = (T[o] - x0) / 2, y = (T[o + 1] - y0) / 2, r = T[o + 3] / 2;
+    if (T[o + 2] < 5) continue;
+    for (let j = Math.max(0, Math.floor(y - r)); j < Math.min(ny * 4, y + r); j++) {
+      for (let i = Math.max(0, Math.floor(x - r)); i < Math.min(mx, x + r); i++) if ((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 < r * r) on[j * mx + i] = 1;
+    }
+  }
+  yield;
+  // (how much of each 8 m is under them, of 16)
+  const s = new Uint8Array(nx * ny);
+  for (let j = 0; j < ny * 4; j++) for (let i = 0; i < mx; i++) s[(j >> 2) * nx + (i >> 2)] += on[j * mx + i];
+  for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const k = j * nx + i;
+    if (s[k] < 9) continue;
+    let a = 0;
+    for (let v = -nx; v <= nx; v += nx) a += s[k + v - 1] + s[k + v] + s[k + v + 1];
+    if (a > 9 * 16 * 0.6) q[k] = leafy && hh(i >> 1, j >> 1) < 0.5 ? 2 : 1;
+  }
+  return { x0, y0, nx, ny, q };
+}
+
+/**
  * Where it all stands. @param {Brush} B @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hwL: ArrayLike<number>, n: number }} way
  * @param {Float32Array} T its trees (treesFlat)
  * @param {boolean} bare no leaves on them
@@ -218,14 +253,14 @@ export function* setDown({ V, P }, land, no) {
  * All of it that is numbers alone, for a worker (buildJobs.js): the plants' mesh, their pictures at each size, the shade under the
  * trees, and what of the woods hides what is behind them.
  * @param {Brush | null} B @param {{ X: Float32Array, Y: Float32Array, hwL: Float32Array, n: number }} way @param {Float32Array} T treesFlat
- * @param {{ az: number, bare: boolean, leaves: number[][], water: number[][] }} o az: where the sun is
+ * @param {{ az: number, bare: boolean, leafy: boolean, leaves: number[][], water: number[][] }} o az: where the sun is
  */
 export function* underJob(B, way, T, o) {
+  B ??= yield* guessBrush(way, T, o.leafy);
   const hide = yield* woodCells(T, B);
   /** (the trees' leaves are in it too) */ const art = [brushArt()];
   for (let k = 0, w = AW, h = AH; k < 4; k++, w >>= 1, h >>= 1) art.push(halfArt(art[k], w, h, k));
   yield;
-  if (!B) return { hide, g: null, shade: null, art };
   const all = yield* plantUnder(B, way, T, o.bare, o.water);
   let n = 0;
   for (let k = 0; k < all.length; k += PN) { // (none in a creek, and it is seen from the path)
