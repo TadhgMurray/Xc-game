@@ -9,6 +9,8 @@ const day = (o) => { const w = { rain: 0, snow: 0, snowing: false, wet: 0, ...o 
 test('wet ground: none on a dry day, however soft the grass is, and it stays when the rain stops', () => {
   assert.equal(wetness(day({ wet: 0.45 }), 'clear'), 0);
   assert.equal(wetness(day({ rain: 0.5, snowing: true }), 'clear'), 0);
+  const light = wetness(day({ rain: 0.15 }), 'clear');
+  assert.ok(light > 0.35 && light < 0.6, String(light)); // (a drizzle's road is plainly wet)
   const d = day({ rain: 0.5 }), k = wetness(d, 'clear');
   assert.ok(k > 0.6 && k <= 1, String(k));
   d.w.rain = 0;

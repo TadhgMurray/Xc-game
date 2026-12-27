@@ -1000,7 +1000,7 @@ export class GroundGL {
     this.svRoom(SPR * 8);
     const V = (/** @type {Float32Array<ArrayBuffer>} */ (this.sv)), C = (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc));
     let o = this.sn;
-    if (low.k > 0) {
+    if (low?.k > 0) {
       // (in the wet ground they run on: the same picture turned over about where they touch it, fading away from their feet, at the distance of the
       // ground there: 1 over that goes evenly down the screen, from none at the level row)
       const Y = 2 * low.y, g = (/** @type {number} */ y) => 1 / Math.max(NEAR, (low.d * (low.y - low.level)) / Math.max(y - low.level, 1) - 0.5);

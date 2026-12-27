@@ -17,7 +17,7 @@ export function wetness(weather, still) {
   if (!weather) return still === 'rain' ? 0.8 : still === 'drizzle' ? 0.5 : 0;
   const w = weather.state(), rain = w.snowing ? 0 : w.rain, peak = Math.max(rain, PEAK.get(weather) ?? 0);
   if (peak > 0) PEAK.set(weather, peak);
-  return clamp((Math.max(rain, peak * 0.75) * 1.6 - 0.12) * 1.14, 0, 1) * (1 - clamp(w.snow * 3, 0, 1));
+  return (1 - Math.exp(-4.2 * Math.max(rain, peak * 0.75))) * (1 - clamp(w.snow * 3, 0, 1));
 }
 /** the ground runners are seen in */ const HARD = new Set(['paved', 'track']);
 /** how clearly a runner is seen in the ground they run on, 0 to 1 @param {number} wet @param {string} terr @param {number} d how far off (m) */
