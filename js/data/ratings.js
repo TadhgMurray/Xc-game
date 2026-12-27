@@ -244,7 +244,7 @@ trentham 6000 hvyip1 80 1 27 1 -9 60
 trentham 8000 hvyip1 80 1 27 1 -9 60
 trentham 10000 hvyip1 80 1 27 1 -9 60
 johnhunt 5000 1xk63b1v5rlha 17 2 13 0 -4 5
-johnhunt 6000 1xk63b11kg17ne 17 2 13 0 -3 5
+johnhunt 6000 1xk63b11qx3f11 17 2 13 0 -3 5
 johnhunt 10000 1xk63b1 17 2 13 0 -4 5
 angelmounds 5000 z8pvge 15 2 15 0 -8 5
 angelmounds 6000 z8pvgeu86pfw 13 1 15 0 -8 5
