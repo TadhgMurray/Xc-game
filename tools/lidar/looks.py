@@ -8,7 +8,8 @@ js/data/built (a row with one has an even length: height, x, y, ..., look; lookO
   look % 32         its roof's color, 1 + its place in ROOFS (0: not known): the middle color of its roof on the course's own aerial photo
                     (img/<id>-aerial.jpg), the photo's cast and light evened out by its streets' asphalt. Under trees, or past the photo: 0
   look // 32 % 8    its walls, 1 + their place in WALLS (0: not known): OpenStreetMap's building:material or building:colour
-  look // 256       1: a barn, a shed or a garage (OpenStreetMap's building=...): no rows of windows, a wide door
+  look // 256 % 16  what it is, by OpenStreetMap's building=... (USE; 0: not known, or a house): never guessed from its size
+  look // 4096 % 32 its stories, by building:levels; look // 131072: its roof, by roof:shape: 1 flat, 2 gabled, 3 hipped (0: not known)
 The tags are asked of Overpass once, a file for each few courses in --work. Needs: pip install numpy pillow
 """
 import argparse, colorsys, json, os, re, sys, time, urllib.parse, urllib.request
@@ -22,7 +23,13 @@ PAL = np.array([[int(h[k:k + 2], 16) for k in (1, 3, 5)] for h in ROOFS], float)
 WALLS = ['brick', 'white', 'gray', 'stone', 'wood', 'red', 'metal']
 MATERIAL = {'brick': 1, 'bricks': 1, 'concrete': 3, 'cement_block': 3, 'plaster': 2, 'stucco': 2, 'stone': 4, 'limestone': 4, 'sandstone': 4, 'wood': 5, 'timber_framing': 2, 'metal': 7, 'metal_plates': 7, 'steel': 7, 'glass': 7, 'vinyl': 2, 'vinyl_siding': 2}
 NAMED = {'white': 'ffffff', 'grey': '808080', 'gray': '808080', 'red': 'aa2222', 'brown': '7a5230', 'beige': 'e0d5b5', 'tan': 'd2b48c', 'black': '202020', 'yellow': 'e8d070', 'blue': '4060a0', 'green': '507050', 'maroon': '701818', 'silver': 'c0c0c0', 'orange': 'c87830', 'cream': 'f5eed5'}
-BLANK = {'barn', 'farm_auxiliary', 'shed', 'garage', 'garages', 'stable', 'hut', 'hangar'}
+BLANK = {'barn', 'farm_auxiliary', 'shed', 'garage', 'garages', 'stable', 'hut', 'outbuilding'}
+USE = {**{k: 1 for k in BLANK}, **{k: n for n, s in {2: 'apartments dormitory residential_block hall_of_residence', 3: 'school university college kindergarten civic public government library',
+    4: 'church chapel cathedral', 5: 'retail kiosk supermarket restaurant shop', 6: 'office commercial hotel hospital bank', 7: 'industrial warehouse hangar service_station', 8: 'roof carport gazebo', 9: 'greenhouse'}.items() for k in s.split()}}
+ROOF = {'flat': 1, 'gabled': 2, 'gambrel': 2, 'saltbox': 2, 'hipped': 3, 'half-hipped': 3, 'side_hipped': 3, 'mansard': 3, 'pyramidal': 3}
+def made(t):
+    n = t.get('building:levels', ''); n = int(float(n)) if re.fullmatch(r'\d+(\.\d+)?', n) else 0
+    return 32 * wall(t) + 256 * USE.get(t.get('building'), 0) + 4096 * (n if n < 32 else 0) + 131072 * ROOF.get(t.get('roof:shape'), 0)
 
 
 def wall(t):
@@ -84,7 +91,7 @@ def tags(ids, work):
     K = list(B); E = []; HOSTS = ['overpass.kumi.systems', 'overpass-api.de']
     for g in range(0, len(K), 6):
         f = os.path.join(work, f'looks.{K[g]}.json')
-        q = '[out:json][timeout:170];(' + ''.join('way[building](%.4f,%.4f,%.4f,%.4f);' % B[i] for i in K[g:g + 6]) + ')->.a;(way.a[~"^building:(material|colour)$"~"."];way.a[building~"^(' + '|'.join(sorted(BLANK)) + ')$"];);out tags center;'
+        q = '[out:json][timeout:170];(' + ''.join('way[building](%.4f,%.4f,%.4f,%.4f);' % B[i] for i in K[g:g + 6]) + ')->.a;(way.a[~"^building:(material|colour)$"~"."];way.a[building~"^(' + '|'.join(sorted(USE)) + ')$"];way.a["building:levels"];way.a["roof:shape"];);out tags center;'
         for k in range(10):
             if os.path.exists(f): break
             try:
@@ -110,11 +117,11 @@ if __name__ == '__main__':
         for x, y, t in T:  # (the middle Overpass gives is its box's)
             if not len(N): break
             d = np.hypot((N[:, 0] + N[:, 2]) / 2 - x, (N[:, 1] + N[:, 3]) / 2 - y); k = int(np.argmin(d))
-            if d[k] < 2: X[k] = 32 * wall(t) + 256 * (t.get('building') in BLANK)
+            if d[k] < 2: X[k] = made(t)
         for b, c, x in zip(A, C, X):
             v = int(c + x)
             if len(b) % 2 == 0: b.pop()
             if v: b.append(v)
-        n += [len(A), sum(c > 0 for c in C), int((X // 32 % 8 > 0).sum()), int((X > 255).sum())]
+        n += [len(A), sum(c > 0 for c in C), int((X // 32 % 8 > 0).sum()), int((X // 256 % 16 > 0).sum())]
         for p, q in [(f, h + json.dumps(O, separators=(',', ':')) + ';\n')] + ([(g, hb + json.dumps(bl, separators=(',', ':')) + ';\n')] if bl else []): open(p, 'w').write(q)
-    print('buildings %d, a roof\'s color %d, walls %d, barns, sheds and garages %d' % tuple(n))
+    print('buildings %d, a roof\'s color %d, walls %d, what it is %d' % tuple(n))

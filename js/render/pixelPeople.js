@@ -51,6 +51,9 @@ const sizes = new WeakMap();
 const sides = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
+/** a canvas's transform as the 3D picture's list has it @type {number[]} */ const T6 = [1, 0, 0, 1, 0, 0];
+/** @param {DOMMatrix} m */
+const turnOf6 = (m) => { T6[0] = m.a; T6[1] = m.b; T6[2] = m.c; T6[3] = m.d; T6[4] = m.e; T6[5] = m.f; return T6; };
 /** an outline given back */ const NO_PROF = new Int16Array(0);
 /** a fan's last sprite is let go once it hasn't been drawn for this many frames */
 const FAN_FRAMES = 300;
@@ -694,8 +697,11 @@ export class PixelPeople {
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     // (onto a canvas: its pixels needed on one now)
     const img = /** @type {CanvasImageSource} */ (/** @type {any} */ (ctx).isRec ? spr.cv : canvasOf(spr));
-    const G = /** @type {any} */ (ctx), T = G.isRec ? G.m : null;
-    this.sc.steady?.figure(spr.cv, X + (T ? T[4] : 0), Y + (T ? T[5] : 0), sc);
+    const st = this.sc.steady;
+    if (st && (st.x || st.y)) {
+      const G = /** @type {any} */ (ctx), T = G.isRec ? G.m : turnOf6(ctx.getTransform());
+      if (T[1] || T[2] || Math.abs(T[0] - a) > 1e-6 || Math.abs(T[3] - a) > 1e-6) st.figure(spr.cv, X, Y, sc, T); else st.figure(spr.cv, X + T[4], Y + T[5], sc);
+    }
     const L = this.layer, w = (spr.pw * sc) / a, h = (spr.ph * sc) / a;
     if (!L) {
       // (upright, as all but a runner falling or on a bank are: straight into the 3D picture's list)

@@ -8,6 +8,7 @@ import { clamp } from '../util.js';
 import { barrier, standing, tentPeople } from './chaseProps.js';
 import { job, wait } from './buildPool.js';
 import { blocksTo } from './farFans.js';
+import { lampsOf } from './light.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
@@ -89,6 +90,10 @@ export function* standSteps(v) {
   for (const k of /** @type {const} */ (['mill', 'hay'])) for (const f of featuresOf(tr, k)) {
     const s = k === 'mill' ? f.at + 9.5 : f.at + 0.3;
     put(/** @type {Item} */ ({ s, clipS: s, k, f }), standing(v, clamp(f.at, 0, D), 0), k === 'mill' ? 16 : v.hw(f.at) + 1, turns(same, clamp(Math.round(f.at), 0, D)));
+  }
+  if (v.sc.light?.lamps) for (const { s, side } of lampsOf(tr)) { // (a lamp finds its own room beside the way, up to 50 m off it)
+    const [from, to] = turns(same, clamp(Math.round(s), 0, D + 40));
+    put(/** @type {Item} */ ({ s, k: 'lamp', side }), standing(v, s, 0), 20, [from, Math.min(to, s - 1)]);
   }
   if (scn) for (let m = Math.ceil((D - 150) / 2.5) * 2.5; m < D + 25; m += 2.5) {
     if (tr.terr[tr.idx(clamp(m, 0, D - 1))] === 'track') continue;
