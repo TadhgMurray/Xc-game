@@ -6,7 +6,7 @@
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
-import { same } from './buildPool.js';
+import { same, waitOff } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
@@ -17,6 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
+import { dayCourse } from './dayLook.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
@@ -30,6 +31,8 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
+import { dryBehind, inBarn } from './barn.js';
+import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
 let ChaseViewCtor = null;
@@ -84,7 +87,7 @@ const BUILD_FRAMES = 300;
 const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
-  const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
+  const c = dayCourse(race.course, race.weather?.fc.type), wet = c.weather === 'rain' || c.weather === 'drizzle';
   if (c.track) return 0;
   const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? hashStr(c.id)) >>> 0;
   const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
@@ -94,8 +97,8 @@ function lyingOf(race) {
 }
 /** what each team wears @param {SceneRace} race */
 const kitsOf = (race) => Object.values(race.teams).map(kitFor);
-/** a gray sky in it, or none said (quantizer) @param {SceneRace} race */
-function grayOf({ weather: wx }) { return wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
+/** a gray sky in it, or fog, or none said (quantizer) @param {SceneRace} race @returns {boolean | 'fog' | undefined} */
+function grayOf({ weather: wx }) { return wx ? (wx.fc.sky === 'fog' && 'fog') || wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
 /** What a behind view was made for: a scene says it of its own, and the page of one on a worker (ui/viewHand.js)
  * @typedef {{ race: SceneRace, lying: number, wetAt0?: number, style: string }} MadeFor */
 /** @param {SceneRace} race @returns {MadeFor} */
@@ -103,7 +106,7 @@ export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.tra
 /** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
 export function sameLand({ race: was, style }, race) {
   const T = was.track, t = race.track;
-  return race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+  return dayCourse(race.course, race.weather?.fc.type) === dayCourse(was.course, was.weather?.fc.type) && race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
     same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
     !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
 }
@@ -194,6 +197,7 @@ export class Scene {
     /** @type {SceneRace['course']['theme']} */ this.theme;
     /** by the time of day it is run at (light.js) @type {import('./light.js').Light} */ this.light;
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
+    /** what a roof keeps off this frame, if there is one near (barn.js) @type {import('./barn.js').Dry | null} */ this.dry = null;
     this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
@@ -265,10 +269,10 @@ export class Scene {
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
-    this.race = race; this.track = race.track; this.course = race.course;
+    this.race = race; this.track = race.track; this.course = dayCourse(race.course, race.weather?.fc.type);
     const hour = hourOf(race);
-    this.light = lightOf(race.course, race.weather, hour);
-    this.theme = themeIn(race.course.theme, hour);
+    this.light = lightOf(this.course, race.weather, hour);
+    this.theme = themeIn(this.course.theme, hour);
     this.hasRace = true;
     if (!this.opts.sideOnly) {
       import('./lidar.js').then((m) => m.loadLidar(race.course.id)).catch(() => {});
@@ -521,7 +525,7 @@ export class Scene {
     const gray = grayOf(this.race);
     const newQ = () => {
       const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
-      if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
+      if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };
     if (!sh) return newQ();
@@ -585,7 +589,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -633,6 +637,7 @@ export class Scene {
       this.sideDone = true;
       return true;
     });
+    P.push(() => this.pwOn !== true || this.view !== 'chase' || buildingsReady(this)); // (what stands behind the course, once the behind view has it)
     return P;
   }
 
@@ -783,7 +788,9 @@ export class Scene {
       const ch = this.ensureChase();
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
-      if (!ch || !ch.warmUp(cap) || !lut) return false;
+      // (its code still on its way: it comes once the page is let go, so no spinning on it. A film spun for 20 s and 4 GB, and Chrome stopped it)
+      if (!ch) { if (lut) waitOff(); return false; }
+      if (!ch.warmUp(cap) || !lut) return false;
       if (this.landOnly) return true;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;
@@ -1251,10 +1258,20 @@ export class Scene {
     const { W, H } = this, { st, dark, fog, rain, n } = this.sky();
     if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
     this.fog(ctx, fog);
+    if (this.view === 'chase' && (n > 0 || st?.snowing)) this.dry = this.dryChase();
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
     if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
     if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
+    this.dry = null;
+  }
+  /** what the barn keeps off, from behind */
+  dryChase() {
+    const v = this.chase, list = this.track.features, s = v?.cs ?? 0, f = list.find((q) => q.type === 'barn' && s > q.at - 40 && s < q.at + (q.len ?? 0) + 1);
+    if (!v?.cam || !f) return null;
+    /** @type {import('./barn.js').Stood[]} */ const on = [];
+    for (const r of this.race.runners) if (r._sx != null && r._sy != null && inBarn(list, r.s)) on.push({ x: r._sx, y: r._sy, k: v.F / Math.max(1, r.s - s) });
+    return dryBehind(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
   }
   /** the weather over the picture now */
   sky() {
@@ -1295,13 +1312,15 @@ export class Scene {
     ctx.strokeStyle = `rgba(210,220,230,${(0.2 + clamp(rain, 0, 1) * 0.3).toFixed(3)})`;
     ctx.lineWidth = rain > 0.55 ? 1.4 : 1;
     ctx.beginPath();
+    let i = 0;
     for (const d of this.rain.slice(0, n)) {
       d.y += d.v * dt; d.x -= d.v * slant * dt;
       if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
       if (d.x < -20) d.x = W + 10;
+      if (this.dry?.(d.x, d.y, i++)) continue;
       if (!pixel) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * slant, d.y - d.l); continue; }
       const X = Math.round(d.x * a), Y = Math.round(d.y * a), L = 2 + Math.round(d.l * a * 0.35);
-      for (let i = 0; i < L; i++) B.px(X + Math.round(i * slant), Y - i, i ? tail : head);
+      for (let j = 0; j < L; j++) B.px(X + Math.round(j * slant), Y - j, j ? tail : head);
     }
     if (pixel) B.draw(ctx, a); else ctx.stroke();
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
@@ -1313,10 +1332,12 @@ export class Scene {
     const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
+    let i = 0;
     for (const f of this.flakes.slice(0, nf)) {
       f.y += f.v * dt; f.x += (Math.sin(this.time * 1.3 + f.p) * 14 - st.wind.speed * 7) * dt;
       if (f.y > H) { f.y = -6; f.x = Math.random() * W; }
       if (f.x < -6) f.x = W + 4; else if (f.x > W + 6) f.x = -4;
+      if (this.dry?.(f.x, f.y, i++)) continue;
       if (!pixel) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); continue; }
       const X = Math.round(f.x * a), Y = Math.round(f.y * a);
       B.px(X, Y, '#fafcff');

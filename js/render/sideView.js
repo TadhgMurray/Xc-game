@@ -24,9 +24,11 @@ import { sideLamps } from './lightOver.js';
 import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
+import { inBarn } from './barn.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
-import { sideMapGround, sideBuildings } from './sideAerial.js';
+import { sideMapGround } from './sideAerial.js';
+import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -127,8 +129,10 @@ function sky(sc, ctx) {
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
   const farT = sc.side?.far ?? sc.farTreeTile;
   tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.22, [foot - farT.height / sc.dpr]);
+  const real = farBuildings(sc, ctx, foot, false, () => landmarks(sc, ctx, foot, true)); // (the drawn ones behind what really stands there)
   if (isXc(sc)) drawSideMid(sc, ctx); // a nearer tree line, then tents and buses at the field's edge
-  landmarks(sc, ctx, foot, true);
+  if (!real) landmarks(sc, ctx, foot, true);
+  farBuildings(sc, ctx, foot, true);
 }
 
 /** a tile scrolled by `scroll` pixels, repeated across the view @param {Scene} sc @param {Ctx} ctx
@@ -238,6 +242,7 @@ function landmarks(sc, ctx, baseY, near) {
     fog = sc.course.weather === 'fog';
   for (const lm of [...sc.lms].sort((a, b) => b.dist - a.dist)) {
     if (near !== (lm.dist < 400 || !!lm.open)) continue;
+    if (lm.kind === 'greatballoon' && inPlace(sc, 'great park balloon')) continue; // (it stands where it really is, and nowhere else)
     // this landmark's nearest race position, on the lap the camera is on
     let s = lm.p - tr.offset; s += Math.round((sc.camS - s) / tr.lap) * tr.lap;
     // low buildings get a minimum height so they show over the tree line
@@ -370,9 +375,11 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
+    items); items.push(...fieldBuildings(sc)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
+  const hung = sc.pixel ? items.filter((it) => 'type' in it && it.type === 'banner') : []; // (in front of the tape they hang from: it ran across their letters)
   for (const it of items) {
+    if (hung.includes(it)) continue;
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
@@ -385,6 +392,7 @@ function backObjects(sc, ctx, s0, s1) {
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
+  for (const it of hung) if ('draw' in it) it.draw(sc, ctx, 0, 0, 1, it);
   for (const f of tr.features) {
     const len = f.len ?? 0;
     if (f.type === 'bridge' && f.at + len / 2 > s0 && f.at - len / 2 < s1) {
@@ -432,12 +440,15 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
   // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
   // broke it into dashes that crawled as the view scrolled
-  const runs = /** @type {number[][]} */ ([[]]);
+  const runs = /** @type {number[][]} */ ([[]]), /** where it stops, on a post of its own @type {number[]} */ ends = [];
+  let was = NaN, off = false; // (the last place it was at; and whether it has stopped since)
   for (let s = first; s <= s1 + post; s += post / 4) {
     const d = depthFn(s);
-    if (d == null) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+    if (d == null) { if (runs[runs.length - 1].length) { runs.push([]); ends.push(was); } off = true; continue; }
+    if (off) ends.push(s);
+    was = s; off = false;
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
-      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
+      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(sc.vd(s, d)); // (as wide a start is squeezed: at its own depth the tape hung low, across its banners)
     runs[runs.length - 1].push(sc.sx(s), y);
   }
   for (const r of runs) {
@@ -447,14 +458,16 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
     ctx.stroke();
   }
-  for (let s = first; s <= s1 + post; s += post) {
+  const posts = ends.filter((s) => s % post);
+  for (let s = first; s <= s1 + post; s += post) posts.push(s);
+  for (const s of posts) {
     const d = depthFn(s);
     if (d == null) continue;
-    const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
+    const k = sc.depthScale(sc.vd(s, d)) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
     if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
-    if (H1(fi, back ? 51 : 52) >= 0.45) continue;
+    if (s % post || H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
     poly(ctx, H1(fi, 53) < 0.5 ? '#e2231a' : '#f5c400', x, y - 0.95 * k, x + 0.32 * k, y - 0.86 * k + wave, x,
       y - 0.74 * k);
@@ -545,16 +558,18 @@ function surfaceColor(sc, i, graded = true) {
 /** the course's surface, a slice a meter, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
+  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank, barns = tr.features.filter((f) => f.type === 'barn');
+  // (by a barn's doors the grass beyond: the ground worn there is the barn's own, sideBarn.js)
+  const at = (/** @type {number} */ s) => { const f = barns.find((q) => s > q.at - 9 && s < q.at + (q.len ?? 0) + 9), n = (f?.len ?? 0) / 2, m = f ? f.at + n + (s < f.at + n ? -n - 9 : n + 9) : s; return tr.idx(clamp(m, 0, D)); };
   for (let s = a; s < b; s++) {
-    const i = tr.idx(clamp(s, 0, D)), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
+    const i = at(s), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
     // (in the pixel style no five-meter mowing bands and no shading by grade: each meter's slightly
     // different color was snapped to the palette as a hard-edged block on the course)
     let c = surfaceColor(sc, i, !sc.pixel);
     if (!sc.pixel && tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
     // feather a change of surface over a few meters rather than a ruled edge
     for (let k = 1; k <= 3; k++) {
-      const j = [tr.idx(clamp(s - k, 0, D)), tr.idx(clamp(s + k, 0, D))].find((q) => tr.terr[q] !== tr.terr[i]);
+      const j = [at(s - k), at(s + k)].find((q) => tr.terr[q] !== tr.terr[i]);
       if (j !== undefined) { c = mix(c, surfaceColor(sc, j, !sc.pixel), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
     }
     const x0 = sc.sx(s) - 0.5, x1 = sc.sx(s + 1) + 0.5;
@@ -909,7 +924,7 @@ function drawWet(sc, ctx, s0, s1) {
   if (pool > 0.06) {
     for (let m = Math.floor(s0 / 3) * 3; m < s1; m += 3) {
       const soak = tr.soak[tr.idx(clamp(m, 0, D))];
-      if (soak < 0.3 || H1(m, 201) > pool * soak * 0.45) continue;
+      if (soak < 0.3 || H1(m, 201) > pool * soak * 0.45 || inBarn(tr.features, m + 1)) continue;
       const l = (0.1 + H1(m, 203) * 0.8) * tr.widthAt(clamp(m, 0, D));
       const rx = (0.7 + H1(m, 205) * 1.5) * sc.ppm, ry = Math.max(1, (0.3 + H1(m, 207) * 0.5) * sc.dpm);
       drawPuddle(sc, ctx, sc.sx(m + H1(m, 209) * 2), sc.ly(m, l), rx * 0.85, ry, m, st.rain ?? 0);

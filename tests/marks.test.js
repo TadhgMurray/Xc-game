@@ -6,9 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { kinds } from './raceKinds.mjs';
 import { RunRecorder, whole, stepsIn, TICK } from '../js/game/runLog.js';
-import { boardKey, dayKey, keyOfRace, okKey, okSame, anyRoute, routeOf, sameKey, trackKey } from '../js/game/boards.js';
+import { boardKey, dayKey, keyOfRace, okKey, okSame, anyRoute, routeOf, sameKey, trackKey, wxKey } from '../js/game/boards.js';
 import { okName, shownName } from '../js/game/okName.js';
 import { accountId, deviceId, playerNumbers } from '../server/numbers.mjs';
+import { RNG } from '../js/util.js';
+import { wxOf } from '../js/sim/forecast.js';
 import { dailyRace } from '../js/ui/daily.js';
 import { sameRunnerRace } from '../js/ui/sameRunner.js';
 import { dailyOn, dayOf, dayStart } from '../js/game/daily.js';
@@ -94,6 +96,28 @@ test('the race of the day: the day makes the race, and the first try stands', as
     assert.equal((await S.sent(dayKey(day - 3), { key: KEYS[2], name: 'Cy', day: day - 3, l: z })).status, 400);
   } finally { Date.now = real; await S.R.close(); fs.rmSync(dir, { recursive: true }); }
 });
+test('a run stands on its course\'s board and on the one of its weather at the gun, if it was that weather', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-wx-')), S = await server(dir);
+  try {
+    const { soloRace, quickState } = await import('../js/ui/quick.js');
+    /** @param {string} wx @param {number} push */
+    const at = (wx, push) => { const race = soloRace(new RNG(31), { ...quickState({ kind: 'xc', course: 'glendoveer', div: 'hsB', field: 'dual' }, {}), wx }); return { race, x: run(race, push) }; };
+    const dry = at('clear', 1), rain = at('rain', 0.9), b = keyOfRace(rain.race), A = { key: KEYS[0], name: 'Ana' };
+    assert.equal(wxOf(dry.race), 'clear'); assert.equal(wxOf(rain.race), 'rain'); assert.equal(keyOfRace(dry.race), b); assert.ok(dry.x.l.t < rain.x.l.t);
+    const id = (await S.sent(b, { ...A, ...dry.x })).body.id;
+    // slower than your best there, and still your best in the rain: checked and listed there, the main board as it was
+    assert.equal((await S.sent(b, { ...A, ...rain.x })).body.s, 'ok');
+    const [all_, wet, sun, fog] = await Promise.all([b, wxKey(b, 'rain'), wxKey(b, 'clear'), wxKey(b, 'fog')].map((k) => S.board(k, id)));
+    assert.deepEqual([all_.rows.map((r) => r.w), wet.rows.map((r) => r.w), sun.of, fog.of, wet.me], [['clear'], ['rain'], 1, 0, 1]);
+    assert.equal((await S.sent(b, { ...A, ...rain.x })).body.s, 'own');
+    // rain that says it's fog: another race, or no kind at all; and a board of a weather is never asked for by a run
+    const lie = structuredClone(rain.x); lie.o.fc.type = 'fog';
+    assert.equal((await S.sent(b, { key: KEYS[1], name: 'Ben', ...lie })).body.s, 'ok');
+    assert.equal((await S.board(wxKey(b, 'fog'))).of, 0); assert.equal((await S.board(b)).rows.find((r) => r.n === 'Ben').w, undefined);
+    assert.equal((await S.sent(wxKey(b, 'rain'), { key: KEYS[1], name: 'Ben', ...rain.x })).status, 400);
+    await S.call('POST', 'marks/clear', { key: KEYS[0] }); assert.equal((await S.board(wxKey(b, 'rain'))).of, 0);
+  } finally { await S.R.close(); fs.rmSync(dir, { recursive: true }); }
+});
 test('Same runner: the board makes the race, whoever runs it', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'harrier-same-')), S = await server(dir);
   try {
@@ -139,7 +163,8 @@ test('boards and names', () => {
   assert.ok(okKey(k)); assert.ok(okKey('t|i|colW|1609')); assert.ok(okKey('d|20813'));
   assert.equal(anyRoute(k), 'x|vcp|hsB|5000'); assert.notEqual(routeOf('vcp', 5000), routeOf('mtsac', 5000));
   assert.notEqual(routeOf('spa', 5000), routeOf('spa', 9999), 'a distance with its own way over the ground has its own board');
-  for (const bad of ['', 'x', 'd|1', 'x|nowhere|a|hsB|5000', 'x|vcp|../|hsB|5000', 't|q|hsB|800', '__proto__', 5]) assert.ok(!okKey(bad), String(bad));
+  assert.ok(okKey(wxKey(k, 'rain'))); assert.equal(anyRoute(wxKey(k, 'rain')), 'w|rain|x|vcp|hsB|5000');
+  for (const bad of [wxKey(k, 'hail'), wxKey('t|o|hsB|800', 'rain'), wxKey(wxKey(k, 'rain'), 'rain'), wxKey('d|20813', 'rain'), '', 'x', 'd|1', 'x|nowhere|a|hsB|5000', 'x|vcp|../|hsB|5000', 't|q|hsB|800', '__proto__', 5]) assert.ok(!okKey(bad), String(bad));
   for (const n of ['Jordan Reyes', 'Dick Van Dyke', 'Nazir', 'Pornchai', 'Harshit', 'Nigeria', 'Cassandra', 'Therapist', 'Kikelomo', 'Dickinson', 'José', '李雷', 'Hancock', 'A J']) assert.ok(okName(n), n);
   for (const n of ['fuckyou', 'F.U.C.K', 'n1gger', 'niggggger', 'xXfaggotXx', 'a nazi', 'b1tch', 'c u n t']) assert.ok(!okName(n), n);
   assert.equal(shownName(' <i>Ana</i>\u202e  "x" '), 'iAnai x');
