@@ -467,6 +467,7 @@ export function fan(v, ctx, it) {
   // drawn until they leave the picture (dropped at 5.5 m, or once half the view tall, they went in plain sight at its
   // side); only one right at the lens is left out
   if (!p || p.k < 1.2 || p.d < 2.5 || p.x < -p.k * 1.5 || p.x > sc.W + p.k * 1.5) return;
+  if (sc.staged && p.d < sc.staged.depth) return; // (at an award ceremony, in front of its stage: only their legs would show under it)
   // (no fading as they come up beside the lens: they stay solid till they leave the picture)
   spectator(v, ctx, p, it.who ?? sc.fan(it.m));
   if (it.tag) coachMark(ctx, p.x, p.y, p.k, it.tag); // the coach: you
@@ -494,6 +495,7 @@ export function stake(v, ctx, it, fog) {
     const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
+    v.sc.steady?.rect(X, Yt, n, Math.max(1, Yb - Yt)); // (still where it is with a runner close to it: steadyPeople.js)
   } else ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
   const flag = flagOf(it.s);
   if (!flag) return;
@@ -536,7 +538,7 @@ export function rope(v, ctx, it, fog) {
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
   if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1));
-  if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0);
+  if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0, v.sc.steady);
   else {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
@@ -653,6 +655,37 @@ export function startArch(v, ctx, fog) {
 }
 const ARCH_NEAR = 5.5, ARCH_FAR = 9;
 
+/** the letters of a banner's word, five picture's pixels high: each a stroke's x, y, width and height @type {Record<string, [number, number[][]]>} */
+const LETTERS = {
+  A: [4, [[0, 1, 1, 4], [3, 1, 1, 4], [1, 0, 2, 1], [1, 3, 2, 1]]],
+  F: [4, [[0, 0, 1, 5], [1, 0, 3, 1], [1, 2, 2, 1]]],
+  H: [4, [[0, 0, 1, 5], [3, 0, 1, 5], [1, 2, 2, 1]]],
+  I: [1, [[0, 0, 1, 5]]],
+  N: [5, [[0, 0, 1, 5], [4, 0, 1, 5], [1, 1, 1, 1], [2, 2, 1, 1], [3, 3, 1, 1]]],
+  R: [4, [[0, 0, 1, 5], [1, 0, 2, 1], [3, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 2]]],
+  S: [4, [[1, 0, 3, 1], [0, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 1], [0, 4, 3, 1]]],
+  T: [5, [[0, 0, 5, 1], [2, 1, 1, 4]]],
+};
+/**
+ * The word on an arch's banner, in whole pixels of the picture and on its slope, letter by letter: type that small came out
+ * as specks that changed with every step, and level type ran off a banner seen at a slant. Where five pixels don't
+ * fit, none: a plain band. @param {any} ctx @param {string} text @param {{ x: number, y: number }} A its left end
+ * @param {{ x: number, y: number }} B @param {number} bh how high it is @param {string} col
+ */
+function bannerWord(ctx, text, A, B, bh, col) { // eslint-disable-line max-params -- one banner's word
+  const m = ctx.getTransform(), a = m.a || 1, L = [...text].map((c) => LETTERS[c]), wide = L.reduce((w, l) => w + l[0] + 1, -1);
+  const n = Math.floor(Math.min((bh * a) / 5.8, (Math.abs(B.x - A.x) * a * 0.8) / wide));
+  if (n < 1) return;
+  const X0 = Math.round((((A.x + B.x) / 2) * a + m.e) - (wide * n) / 2), at = (/** @type {number} */ X) => ((A.y + ((B.y - A.y) * ((X - m.e) / a - A.x)) / (B.x - A.x || 1)) * a) + m.f;
+  ctx.fillStyle = col;
+  let X = X0;
+  for (const [w, strokes] of L) {
+    const Y = Math.round(at(X + (w * n) / 2) - 2.5 * n);
+    for (const [x, y, u, h] of strokes) ctx.fillRect((X + x * n - m.e) / a, (Y + y * n - m.f) / a, (u * n) / a, (h * n) / a);
+    X += (w + 1) * n;
+  }
+}
+
 /**
  * An inflatable arch over the course, a banner across the top.
  * @param {View} v @param {Ctx} ctx @param {number} s @param {[string, string]} sign [text, color] @param {Fog} fog
@@ -663,37 +696,27 @@ export function arch(v, ctx, s, [text, col], fog) {
   const P = (off, h) => v.pt(q, off, h);
   const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 4.6), R1 = P(hw, 4.6);
   if (!L0 || !R0 || !L1 || !R1) return;
-  const k = (L0.k + R0.k) / 2, d = L0.d, tube = 1.0 * k, bh = 0.75 * k;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const [c, w] of /** @type {[string, number][]} */ (
-      [[fog(shade(col, -0.35), d), tube], [fog(col, d), tube * 0.78]])) {
-    ctx.strokeStyle = c; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(L0.x, L0.y); ctx.lineTo(L1.x, L1.y); ctx.lineTo(R1.x, R1.y); ctx.lineTo(R0.x, R0.y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = rgba('#ffffff', 0.25); ctx.lineWidth = tube * 0.2;
-  ctx.beginPath(); ctx.moveTo(L0.x - tube * 0.2, L0.y); ctx.lineTo(L1.x - tube * 0.2, L1.y - tube * 0.2);
-  ctx.lineTo(R1.x, R1.y - tube * 0.2); ctx.stroke();
-  ctx.fillStyle = fog('#f6f4ee', d); ctx.beginPath();
-  for (const [P0, sx, sy] of /** @type {[import('./chase.js').Proj, number, number][]} */ (
-      [[L1, 1, -1], [R1, -1, -1], [R1, -1, 1], [L1, 1, 1]])) {
-    ctx.lineTo(P0.x + sx * tube * 0.5, P0.y + (sy * bh) / 2);
-  }
-  ctx.fill();
-  const tcol = fog(shade(col, -0.2), d), fpx = Math.max(7, bh * 0.82), maxW = Math.abs(R1.x - L1.x) * 0.8;
-  const cx = (L1.x + R1.x) / 2, cy = (L1.y + R1.y) / 2 + bh * 0.04;
-  if (/** @type {any} */ (ctx).isRec) {
-    const img = labelSprite(text, tcol, fpx, maxW);
-    if (img) {
-      const dh = fpx * 1.15, dw = Math.min(maxW, (img.width / img.height) * dh);
-      ctx.fillStyle = tcol;
-      /** @type {any} */ (ctx).drawMask(img, cx - dw / 2, cy - dh / 2, dw, dh);
-      ctx.lineCap = 'butt';
-      return;
+  // (each leg as thick as it is near, and the corners square: as one thick rounded line the top corners looked cut off)
+  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 0.75 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
+  /** the frame, f of its full thickness about its middle @param {number} f @param {string} c */
+  const frame = (f, c) => {
+    const l = hl * f, r = hr * f, tl = Math.abs(l), tr = Math.abs(r), foot = (1 - f) * 0.1; // (its outline shows under the feet too)
+    ctx.fillStyle = c; // (in three pieces that meet and don't lap: the 3D picture fills only shapes with no hollow in them, and faded, a lap showed)
+    for (const Q of [[L0.x - l, L0.y - tl * foot, L1.x - l, L1.y + tl, L1.x + l, L1.y + tl, L0.x + l, L0.y - tl * foot],
+      [R0.x - r, R0.y - tr * foot, R1.x - r, R1.y + tr, R1.x + r, R1.y + tr, R0.x + r, R0.y - tr * foot],
+      [L1.x - l, L1.y - tl, R1.x + r, R1.y - tr, R1.x + r, R1.y + tr, L1.x - l, L1.y + tl]]) {
+      ctx.beginPath(); ctx.moveTo(Q[0], Q[1]); ctx.lineTo(Q[2], Q[3]); ctx.lineTo(Q[4], Q[5]); ctx.lineTo(Q[6], Q[7]); ctx.closePath(); ctx.fill();
     }
+  };
+  frame(1, fog(shade(col, -0.35), d)); frame(0.78, fog(col, d));
+  ctx.fillStyle = rgba('#ffffff', 0.25); // the light down each leg and along the top
+  for (const [A, B, h] of /** @type {[import('./chase.js').Proj, import('./chase.js').Proj, number][]} */ ([[L0, L1, hl], [R0, R1, hr]])) {
+    const w = Math.abs(h);
+    ctx.beginPath(); ctx.moveTo(A.x - w * 0.6, A.y - w * 0.1); ctx.lineTo(B.x - w * 0.6, B.y - w * 0.6); ctx.lineTo(B.x - w * 0.2, B.y - w * 0.6); ctx.lineTo(A.x - w * 0.2, A.y - w * 0.1); ctx.fill();
   }
-  ctx.fillStyle = tcol; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `800 ${fpx}px ${FONT}`;
-  ctx.fillText(text, cx, cy, maxW);
-  ctx.lineCap = 'butt';
+  ctx.fillStyle = fog('#f6f4ee', d); ctx.beginPath();
+  for (const [P0, h, sx, sy] of /** @type {[import('./chase.js').Proj, number, number, number][]} */ (
+      [[L1, hl, 1, -1], [R1, hr, -1, -1], [R1, hr, -1, 1], [L1, hl, 1, 1]])) ctx.lineTo(P0.x + sx * h, P0.y + sy * Math.abs(h) * 0.75);
+  ctx.fill();
+  bannerWord(ctx, text, L1, R1, bh, fog(shade(col, -0.2), d));
 }

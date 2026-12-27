@@ -11,13 +11,15 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** @type {typeof import('./render/viewPack.js')} */ let P;
 /** @type {typeof import('./render/viewOpts.js').VIEW} */ let look;
 /** @type {Scene} */ let scene;
+/** a split screen's, one a player: what is told is for one of them (i) @type {Scene[] | null} */ let views = null;
+/** what they share (scene.js opts) */ const shared = { tick: 0 };
 /** @type {Scene['race']} */ let race;
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
 /** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
 /** its last race's scene kept as it was (Scene.rest); not (left before it was all made): the next is made afresh */ let rested = false;
 /** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
-/** from behind, the ground in 3D, or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
-const inDepth = () => { if (scene.view !== 'chase') return; const g = scene.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
+/** from behind, the ground in 3D (but a track's, drawn on the canvas everywhere), or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
+const inDepth = (s = scene) => { if (s.view !== 'chase' || race.course.track) return; const g = s.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
 const post = (/** @type {object} */ m, /** @type {Transferable[]} */ transfer = []) => globalThis.postMessage(m, { transfer });
 /** @param {HTMLCanvasElement} cv @param {number} W @param {number} H a canvas on no page has no size on one */
 const sized = (cv, W, H) => {
@@ -30,12 +32,12 @@ const sized = (cv, W, H) => {
 async function ready(n) {
   const [, , , { WarmPump }, , , , { lookedAt }] = await code;
   pump?.off();
-  const p = (pump = new WarmPump()), step = () => (early ? lookedAt(scene.course.id, () => scene.warmUp()) : scene.warmUp());
+  const p = (pump = new WarmPump()), step = () => (early ? lookedAt(scene.course.id, () => scene.warmUp()) : (views ?? [scene]).every((s) => s.warmUp()));
   // (looked at now and then as well: what waits on the GPU has no answer to wake it)
   const go = () => {
     if (p !== pump) return;
     if (!p.on(step) || !p.done) { setTimeout(go, 16); return; }
-    if (!scene.landOnly) inDepth();
+    if (!scene.landOnly) for (const s of views ?? [scene]) inDepth(s);
     post({ k: 'warm', n, shape: localStorage.getItem('harrier.shape') });
   };
   go();
@@ -80,11 +82,39 @@ const DO = {
     if (early) lookedAt(race.course.id, () => scene.setRace(race)); else scene.setRace(race);
     await ready(m.n);
   },
+  /** a split screen's race @param {{ kept: Record<string, string | null>, win: number[], dpr: number, q: Picture,
+   *   views: { cv: HTMLCanvasElement, W: number, H: number, bar: number, view: Scene['view'], art: number, clouds: ImageData | null, res?: number, reach?: number, near?: number }[] }} m */
+  async split(m) {
+    const [{ Scene }, pk, { VIEW }] = await code;
+    P = pk; look = VIEW; settle(m.kept);
+    Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
+    race = P.raceFrom(m.q);
+    views = m.views.map(({ cv, W, H, bar: b, view, art, clouds, ...o }) => {
+      sized(cv, W, H);
+      const s = /** @type {Scene} */ (new Scene(cv, { ...o, hardClip: true, clouds, shared, artW: () => art }));
+      s.view = view; s.insetBottom = b; s.setRace(race);
+      return s;
+    });
+    scene = views[0];
+    await ready(1);
+  },
+  /** a picture of each @param {{ A: Float64Array<ArrayBuffer>[] }} m */
+  draws({ A }) {
+    shared.tick++;
+    try {
+      views?.forEach((s, i) => {
+        const v = P.unpack(A[i], race, s, look);
+        if (v !== s.viewNext) s.turnTo(v);
+        s.frame(A[i][1]); inDepth(s); // (turned to the one from behind, its ground is made as it is drawn)
+      });
+    } finally { post({ k: 'drawn', A }, A.map((a) => a.buffer)); }
+  },
   /** another race in its place, over the land the last was: the same to look at, or (again) the next after that one is over
    * @param {{ n: number, again: boolean, kept: Record<string, string | null>, q: Picture }} m */
   async race(m) {
     const [{ Scene }] = await code;
     settle(m.kept);
+    scene.staged = null;
     race = P.raceFrom({ ...m.q, course: race.course, plan: race.plan });
     if (!m.again) scene.swapRace(race);
     else if (rested) scene.again(race);
@@ -109,6 +139,38 @@ const DO = {
     rested = scene.canRest();
     if (rested) scene.rest();
   },
+  /** its race over, the award ceremony put in its scene and made ready: the course is there already (ui/ceremony.js)
+   * @param {{ C: any, name: string, yours: import('./game/ceremony.js').Yours, colors: string[] | null, still: boolean, W: number, H: number, dpr: number }} m */
+  async stage(m) {
+    const { Stage, unsent } = await import('./render/ceremony.js');
+    if (!rested) throw new Error('no scene to stage it in');
+    const st = (scene.staged = new Stage(scene, unsent(m.C, race.runners), m.name, m.yours, m.colors)); st.still = m.still;
+    scene.insetBottom = 0;
+    if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
+    const go = () => {
+      if (scene?.staged !== st) return;
+      try {
+        if (!scene.warmUp() || !st.ahead(12, 0)) { setTimeout(go, 0); return; }
+        inDepth(); scene.frame(0); post({ k: 'staged' });
+      } catch (err) { post({ k: 'err', in: 'stage', err: String(err) }); }
+    };
+    go();
+  },
+  /** a picture of it, at a call @param {{ i: number, dt: number }} m */
+  award({ i, dt }) {
+    const st = scene.staged; if (!st) return;
+    if (i !== st.now) st.show(i);
+    try { scene.frame(dt); st.ahead(4); } finally { post({ k: 'awarded' }); }
+  },
+  /** the one kept with the season @param {{ i: number }} m */
+  async photo({ i }) {
+    const st = scene.staged; if (!st) return;
+    const { blobOf } = await import('./render/ceremony.js'), c = st.photo(i);
+    scene.frame(0);
+    post({ k: 'photo', blob: await blobOf(c) });
+  },
+  /** it is over: the scene as its race left it */
+  unstage() { scene.staged = null; scene.insetBottom = bar; scene.rest(); },
   /** let go of, another to be begun */
   async drop() {
     const [, , , , { stopAhead }, , , { dropBaked }, { cutWork, dropEarly }, { dropPlanted }] = await code;
@@ -127,8 +189,8 @@ const DO = {
   },
   /** what lies over the picture @param {{ covers: number[][] }} m */
   over(m) { scene.covers = m.covers; },
-  /** @param {{ W: number, H: number, dpr: number, clouds: ImageData | null }} m */
-  size(m) { scene.opts.clouds = m.clouds; globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
+  /** @param {{ W: number, H: number, dpr: number, clouds: ImageData | null, art?: number }} m */
+  size(m) { scene.opts.clouds = m.clouds; if (m.art) { const { art } = m; scene.opts.artW = () => art; } globalThis.devicePixelRatio = m.dpr; sized(scene.cv, m.W, m.H); scene.resize(); },
   /** @param {{ A: Float64Array<ArrayBuffer> }} m */
   draw({ A }) {
     const v = P.unpack(A, race, scene, look);
@@ -138,6 +200,7 @@ const DO = {
 };
 /** @type {Promise<unknown>} */ let last = Promise.resolve();
 const act = async (/** @type {any} */ m) => {
+  if (views && m.i !== undefined) scene = views[m.i];
   try { await DO[m.k](m); } catch (err) { post({ k: 'err', in: m.k, err: String(/** @type {any} */ (err)?.stack ?? err) }); }
 };
 globalThis.onmessage = (/** @type {MessageEvent} */ { data: m }) => {

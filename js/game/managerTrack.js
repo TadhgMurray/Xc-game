@@ -30,6 +30,7 @@ import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
+import { awardFor } from './ceremony.js';
 import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
 import * as CO from './coaching.js';
@@ -331,7 +332,7 @@ export function buildRace(d, meet, k) {
     .filter((x) => x.athletes.length);
   const { entrants, teams } = T.trackField(teamView(d), meet, ev, include, rng);
   const race = new Race({ course: T.venueCourse(meet), divKey: divOf(d), distance: ev, entrants, teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name });
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet) });
   return Object.assign(race, { mgrKey: k });
 }
 /**
@@ -620,7 +621,7 @@ function collegeList(d) {
  * Distance points at a championship, and the rival programs head to head.
  * @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @param {Line[]} lines
  */
-function distancePoints(d, meet, tm, lines) {
+export function distancePoints(d, meet, tm, lines) {
   /** @type {[string, number][]} */
   const table = Object.entries(tm.pts).map(([id, p]) => [id, p ?? 0]);
   table.sort((x, y) => y[1] - x[1]);
@@ -628,7 +629,9 @@ function distancePoints(d, meet, tm, lines) {
   const [winId, winPts] = table[0];
   const pts = { place: i >= 0 ? i + 1 : null, of: table.length, score: i >= 0 ? table[i][1] : 0,
     top: table.slice(0, 3).map(([id, p]) => ({ name: tm.names[id] ?? id, p })) };
-  const won = winId === d.team.id ? '' : `${tm.names[winId]} ${winPts === table.at(i)?.[1] ? `had ${winPts} too, and won them` : `won them with ${winPts}`}.`;
+  const tied = i > 0 && table[i][1] === winPts;
+  let won = tied ? `${tm.names[winId]} had ${winPts} too, and won them.` : `${tm.names[winId]} won them with ${winPts}.`;
+  if (winId === d.team.id) won = '';
   const t = `Distance points: ${ordinal(i + 1)} of ${table.length} with ${table.at(i)?.[1]}. ${won}`.trim();
   lines.unshift({ t: i >= 0 ? t : 'No distance points.', k: i === 0 ? 'good' : '' });
   if (i === 0) d.trophies.push({ s: d.season, label: `${meet.name}, distance points`, place: 1 });

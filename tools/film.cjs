@@ -5,6 +5,7 @@
 //
 // --at: race seconds to seek to; --frames at --fps from there (consecutive frames: flicker, popping,
 // stepping); --every N: instead one still every N race seconds to the finish (a whole-race sweep).
+// --dpr 2: twice the pixels, as a phone has.
 // --field 200: a championship field of 210 (the quick race's own else).
 // Writes out/f-000.png..., then runs tools/filmcheck.py over them (contact sheet, flicker map, crops).
 const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
@@ -29,7 +30,7 @@ const srv = http.createServer((q, s) => {
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
   const port = srv.address().port, b = await chromium.launch();
-  const pg = await (await b.newContext({ viewport: { width: W, height: H } })).newPage();
+  const pg = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +opt('dpr', 1) })).newPage();
   // the same race every run: Math.random seeded (--seed), so two films can be compared
   await pg.addInitScript((seed) => { let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +opt('seed', 1));
@@ -59,6 +60,9 @@ const srv = http.createServer((q, s) => {
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(400);
   await click('[data-o=go]');
   await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
+  // (--bare: the game doesn't draw what its bar covers, and with only the bar hidden an old frame showed there: people see-through and cut off
+  // at the head, in the side view)
+  if (opt('bare', '')) await pg.evaluate(() => { Object.defineProperty(globalThis.__film.screen.scene, 'hideBottom', { get: () => 0, set() {} }); });
   // each step of the race from its own seed: what the page does between steps (the view made a piece at a time, as
   // much as fits a few milliseconds) takes varying numbers from Math.random, and the race after it differed run to run
   await pg.evaluate((seed) => { const S = globalThis.__film.screen, f = S.filmStep.bind(S); globalThis.__step = 0;

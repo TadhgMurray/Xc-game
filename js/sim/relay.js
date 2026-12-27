@@ -15,7 +15,7 @@
 // and the DMR start on a waterfall line. The lane widths are the track's own.
 
 import { Race, newCtrl } from './race.js';
-import { physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
+import { kickOf, kickPhysiology, physiology, trackPhysiology, dayFormRoll, makeAthlete, shortName } from './athlete.js';
 import { tank800 } from './trackEvents.js';
 import { NameBook } from './naming.js';
 import { clamp, fmtTime, goalText, ordinal, RNG } from '../util.js';
@@ -301,8 +301,9 @@ const st = (r) => /** @type {RelayState} */ (r.relay);
 export { st as relaySlot };
 
 // ---------------------------------------------------------------------------------------
-/** relays: the runners waiting in the exchange zone @param {Race} race */
-export const figuresOf = (race) => (race instanceof RelayRace ? race.figures : []);
+/** @type {Figure[]} */ const NOBODY = [];
+/** relays: the runners waiting in the exchange zone (a race as a worker has it, to draw, too: render/viewPack.js) @param {Race} race */
+export const figuresOf = (race) => /** @type {{ figures?: Figure[] }} */ (race).figures ?? NOBODY;
 export class RelayRace extends Race {
   /** @param {import('./race.js').RaceConfig} cfg */
   constructor(cfg) {
@@ -377,6 +378,8 @@ export class RelayRace extends Race {
             freshness: e.freshness ?? 0 };
         const ph = legPhysiology(ath, dist, form, this.div);
         if (this.course.alt) { ph.cs *= altitudeCS(this.course.alt); ph.dprime *= altitudeReserve(this.course.alt); }
+        const K = kickOf(dist, true);
+        if (K) kickPhysiology(ph, ath, K);
         const L = { ath, dist, start, end, ph };
         start = end;
         return L;
@@ -396,6 +399,7 @@ export class RelayRace extends Race {
     const R = st(r), L = R.legs[k], E = this.track.E;
     R.k = k;
     r.ath = L.ath; r.ph = L.ph; r.w = L.ph.dprime;
+    r.kickLeft = L.ph.kick; r.kickOpen = false; r.went = false;
     r.tactic = L.ath.tactic;
     r.bonk = false; r.bonkLogged = false; r.csPen = 0; r.bonks = 0; r.cover = null; r.coverSeen =
         undefined; r.order = null;
@@ -407,7 +411,7 @@ export class RelayRace extends Race {
     r.accK = R.accK0 = accK;
     // the even pace for the leg from a full tank: 100% on the effort dial for a 400 or 800 leg
     const re = Math.max(1, E[this.track.idx(L.end)] - E[this.track.idx(Math.max(0, L.start))]);
-    R.ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - L.ph.dprime / re));
+    R.ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - (L.ph.dprime + L.ph.kick) / re));
   }
   gridStart() {
     const G = this.geo();
@@ -523,7 +527,7 @@ export class RelayRace extends Race {
     const L = st(F.slot).legs[F.k];
     if (L.dist <= 400) return L.ph.vmax / TRACK_COST;
     const E = this.track.E, re = Math.max(1, E[this.track.idx(L.end)] - E[this.track.idx(Math.max(0, L.start))]);
-    const ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - L.ph.dprime / re));
+    const ref = Math.min(L.ph.vmax, L.ph.cs / Math.max(0.02, 1 - (L.ph.dprime + L.ph.kick) / re));
     return ref / TRACK_COST;
   }
   /** @param {Outgoing} F */

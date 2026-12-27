@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import * as esbuild from 'esbuild';
 import { ratingsFile } from './ratings.mjs';
+import { KEPT, pages } from './site.mjs';
 
 const ROOT = process.cwd(), DIST = path.join(ROOT, 'dist');
 const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.xml', '.txt', '.svg']);
@@ -81,9 +82,10 @@ if (fs.existsSync(CHUNKS)) for (const f of fs.readdirSync(CHUNKS)) {
 }
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
-for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
-  if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
-}
+for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt']) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
+// the head and the manifest as today's courses have them, the course pages and the sitemap (scripts/site.mjs)
+for (const [f, make] of KEPT) { const p = path.join(DIST, f); if (fs.existsSync(p)) fs.writeFileSync(p, make(fs.readFileSync(p, 'utf8'))); }
+for (const [f, s] of pages()) { fs.mkdirSync(path.dirname(path.join(DIST, f)), { recursive: true }); fs.writeFileSync(path.join(DIST, f), s); }
 for (const d of ['img', 'fonts', 'stats', 'data']) if (fs.existsSync(path.join(ROOT, d))) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
 // the courses' ratings, worked out afresh: the file in js/data may be behind a course changed since

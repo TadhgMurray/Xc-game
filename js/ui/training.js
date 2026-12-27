@@ -3,7 +3,7 @@
 // week's workouts and what the training did.
 
 import { words } from '../game/asks.js';
-import { esc, clamp, fmtTime } from '../util.js';
+import { esc, clamp, fmtTime, minus } from '../util.js';
 import { ATTRS } from '../sim/athlete.js';
 import { FOCUS, MILES } from '../game/training.js';
 import * as W from '../game/workouts.js';
@@ -75,7 +75,7 @@ export function seasonStrip(c) {
   if (wo > 0) toGo = `${wo} week${wo > 1 ? 's' : ''} to the ${nm}`; else if (wo === 0) toGo = `${nm} this week`;
   return `<div class="splan">
     <div class="splan-h"><span><span class="label">Season plan</span><b title="${esc(PHASES[ph].what)}">${PHASES[ph].label}</b>, ${toGo}</span><button class="btn small ghost" data-tr="target">Peak for…</button></div>
-    <div class="splan-row${sp.weeks.length > 14 ? ' dense' : ''}" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === week ? 'now' : ''} ${x.week < week ? 'done' : ''}" title="Week ${x.week}: ${PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : ''}${!x.target && x.meet ? '●' : ''}<i>${x.week}</i></span>`).join('')}</div>
+    <div class="splan-row${sp.weeks.length > 14 ? ' dense' : ''}" role="img" aria-label="Season plan by week">${sp.weeks.map((x) => `<span class="sp-w ph-${x.phase} ${x.week === week ? 'now' : ''} ${x.week < week ? 'done' : ''}" title="Week ${minus(x.week)}: ${PHASES[x.phase].label}${x.meet ? `, ${esc(x.meet.name)}` : ''}">${x.target ? '★' : ''}${!x.target && x.meet ? '●' : ''}<i>${minus(x.week)}</i></span>`).join('')}</div>
   </div>`;
 }
 /** @param {App} app @param {WPlanner} c @param {() => void} done */
@@ -198,7 +198,7 @@ export function decisionCard(c, wk) {
   if (!ev?.id) return '';
   const D = DECISIONS[ev.id], ch = W.decisionChoice(ev);
   return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk.asked ?? wk, ev.who))}</p>
-    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
+    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === ch ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
 /** The warm-up picked, for the row it's behind @param {Career} c */
 export const warmupPeek = (c) => esc(WARM_BY_KEY[W.ensureWk(c).warm].label);

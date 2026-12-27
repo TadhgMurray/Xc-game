@@ -27,7 +27,8 @@ import {
 /** @typedef {import('./stadium.js').StandKind} StandKind */
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
- * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean },
+ * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
+ *   staged?: unknown },
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -325,11 +326,13 @@ function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
 }
 
 // ------------------------------------------------------------------ the infield
+/** the long jump by each straight: how far inside the curb, and where its pit ends from the middle of the straight, m */
+export const JUMP = { in: 4.4, end: 21 };
 /**
  * The infield's frame, in world space, made once per camera.
  * @param {ChaseCam} view @returns {Infield}
  */
-function infieldOf(view) {
+export function infieldOf(view) {
   const C = cacheOf(view);
   if (C.inf) return C.inf;
   const g = ovalOfView(view), lap = view.lap, off = view.sc.track.offset;
@@ -383,7 +386,7 @@ function stripesOf(I, Lmax) {
  * A point of the infield frame, `al` along and `ac` across. @param {Infield} I @param {number} al @param {number} ac
  * @returns {[number, number]}
  */
-const W2 = (I, al, ac) => [I.cx + I.ux * al + I.nx * ac, I.cy + I.uy * al + I.ny * ac];
+export const W2 = (I, al, ac) => [I.cx + I.ux * al + I.nx * ac, I.cy + I.uy * al + I.ny * ac];
 /**
  * A point of the infield frame at height z above the ground. @param {Infield} I @param {number} al @param {number} ac
  * @param {number} z @returns {P3}
@@ -439,7 +442,7 @@ function lineW(view, ctx, pts, col, wid) {
  */
 /**
  * The infield, in world space: the curb's oval filled with mown stripes (indoors, the arena floor)
- * and the field-event areas, clipped to the curb.
+ * and the field-event areas. (Not clipped to the curb: what goes past it goes under the track, drawn next.)
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
@@ -448,9 +451,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   /** @type {P3[]} */
   const curb = I.curb.map(([x, y]) => [x, y, z]);
   if (!view.poly(ctx, curb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
-  ctx.save();
-  ctx.beginPath();
-  if (view.path?.(ctx, curb)) ctx.clip();
   /** @type {Ground} */
   const G = {
     view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
@@ -466,7 +466,6 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   // the steeplechase water jump inside the second bend, when this race doesn't use it
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
-  ctx.restore();
 }
 /**
  * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the
@@ -478,7 +477,7 @@ function fieldOutdoors(G, Lmax) {
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
   for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the curb
-    const c = dir * (Rk - 4.4), a0 = -dir * 34, a1 = dir * 12, ap = dir * 21;
+    const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end;
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
     line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
     line([a0, c + 0.61, a1, c + 0.61], fog('#ffffff', 60), 0.05);
@@ -618,7 +617,9 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     if (!p1 || !p2) continue;
     ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); kk = Math.max(kk, p1.k);
   }
-  if (kk) { ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke(); }
+  if (kk && !(sc.staged && kk < 25)) { // (straight across the infield they'd be all there was to see of the far one)
+    ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke();
+  }
   const off = -a.hw, offB = -b.hw;
   view.poly(ctx, [edge(a, off - 0.16, 0.02), edge(b, offB - 0.16, 0.02), edge(b, offB - 0.02, 0.02),
     edge(a, off - 0.02, 0.02)], fog('#3d4a3a', d));

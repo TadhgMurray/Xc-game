@@ -109,6 +109,7 @@ const ALL = Infinity;
 /** @type {Record<string, Scale>} */
 const MEET_PTS = {
   nationals: steps([[3, 8], [10, 5], [25, 3], [ALL, 1.5]]), regional: steps([[3, 5], [10, 3], [25, 1.5]]),
+  brooks: steps([[3, 8], [10, 5], [25, 3], [ALL, 1.5]]), breg: steps([[3, 5], [10, 3], [25, 1.5]]),
   state: steps([[3, 4], [10, 2], [25, 1]]), big: steps([[5, 3], [15, 1.5], [30, 0.5]]), conf: steps([[1, 1]]),
   invite: steps([[1, 0.75]]),
 };
@@ -218,7 +219,7 @@ const schol = (m, full = 9, partial = 4) => {
 
 // the results that get a coach on the phone: the best place that still counts at each meet
 /** @type {Record<string, number>} */
-const NOTABLE_XC = { nationals: ALL, regional: 15, state: 10, big: 10 };
+const NOTABLE_XC = { nationals: ALL, regional: 15, brooks: ALL, breg: 15, state: 10, big: 10 };
 /** @type {Record<string, number>} */
 const NOTABLE_TRACK = { tnats: ALL, inbni: ALL, tstate: 6, istate: 6, trelays: 5, tarcadia: 5, imillrose: 5 };
 /** @typedef {import('./career.js').MeetResult} MeetResult */
@@ -344,10 +345,11 @@ export function earlyOffers(c) {
 
 /**
  * Signing day (end of senior year): late offers, and walk-on spots for everyone.
- * @param {Career} c
+ * @param {Career} c @param {boolean} [again] a pro who skipped college asks around: new offers (early.js)
  */
-export function signingDay(c) {
+export function signingDay(c, again = false) {
   const r = ensureRecruit(c);
+  if (again) Object.assign(r, { signingDone: false, committed: null, signed: null, offers: {} });
   if (r.signingDone) return [];
   r.signingDone = true;
   const s = recruitScore(c);
@@ -358,7 +360,7 @@ export function signingDay(c) {
   if (r.committed && q && !lookup(r.offers, r.committed)) {
     r.offers[r.committed] = { schol: scholFor(q, schol(s - wantScore(c, q))), s: c.season, year: c.year };
   }
-  rivalCommits(c);
+  if (!again) rivalCommits(c);
   return news;
 }
 

@@ -42,7 +42,7 @@ const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Coach', co
 export const modeLabel = (m) => MODE_LABEL[m] ?? '';
 /** @type {Record<Tier, string>} */
 const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
-const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'trials', 'worlds', 'tconf', 'tsect', 'tstate',
+const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'breg', 'brooks', 'trials', 'worlds', 'tconf', 'tsect', 'tstate',
   'tnats', 'tregional', 'tncaa', 'tusa', 'tzurich']);
 
 const DIVS = /** @type {Dict<{ sex: 'M' | 'F', tier: Tier }>} */ (DIVISIONS);
@@ -260,12 +260,16 @@ const REAL_ROWS = [
   ['youthtowne', 'colW', 6000, 1219.98, 'Julia Dill (Robert Morris)', 'Winning time, 2026 Horizon League Championships'],
   ['liu', 'colM', 8000, 1427.2, 'Aidan Budge (Central Connecticut)', 'Course record, 2026 NEC Championships'],
   ['liu', 'colW', 6000, 1277.8, 'Mya Morabito (Central Connecticut)', 'Winning time, 2026 NEC Championships'],
+  ['bucknell', 'colM', 8000, 1428.3, 'Dane Eike (Navy)', 'Winning time, 2026 Patriot League Championships'],
+  ['bucknell', 'colW', 6000, 1181.6, 'Adrienne Buettner-Cable (Boston University)', 'Winning time, 2026 Patriot League Championships'],
   ['falkirk', 'proM', 10000, 1841, 'Jamie Crowe (Central AC)', 'Winning time, 2026 Scottish National'],
   ['falkirk', 'proW', 10000, 2100, 'Laura Muir (Dundee Hawkhill Harriers)', 'Winning time, 2026 Scottish National'],
   ['stromlo', 'proM', 10000, 1766, 'Jack Rayner (Australia)', 'Course best, 2023'],
   ['stromlo', 'proW', 10000, 2016, 'Leanne Pompeani (Australia)', 'Winning time, 2025 World Cross Country trials'],
   ['toro', 'hsB', 4828, 921, 'Jorge Estrella (Andrew Hill)', 'Division II winning time, 2017 section championships'],
   ['toro', 'hsG', 4828, 1067.3, 'Mari Friedman (Santa Cruz)', 'Division IV winning time, 2017 section championships'],
+  ['brookside', 'hsB', 4828, 866.7, 'Dylan Wilbur (Crescenta Valley)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
+  ['brookside', 'hsG', 4828, 992.2, 'Sarah Shulze (Oak Park)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
   ['wood', 'hsB', 4828, 815.5, 'Abdinasir Hassan (Northfield, Denver)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['wood', 'hsG', 4828, 947.6, 'Madeleine Lane (Hopkinton)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['lisbon', 'proM', 10225, 1810, 'Aras Kaya (Turkey)', 'Winning time, 2019 European championships'],

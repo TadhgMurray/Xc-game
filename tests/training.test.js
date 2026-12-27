@@ -151,7 +151,7 @@ test("coach's plan: follows the phase, backs off when tired, and is kept up week
 });
 
 test('decisions: at most one a week, the same one each time, and it changes the week', () => {
-  const c = make();
+  const c = seeded(7, make);
   let found = 0;
   for (let i = 0; i < 40 && found < 3; i++) {
     c.wi = i % c.sched.length; c.season = 1 + Math.floor(i / c.sched.length);
@@ -243,12 +243,12 @@ test('peaking: the race you peaked for gets a verdict', () => seeded(1, () => {
 test('peaking: qualify, and the plan and its one verdict move on to the next race', () => {
   const c = make({ seed: 1 });
   const at = (key) => K.current({ ...c, wi: c.sched.findIndex((e) => e.meet?.key === key) }).meet;
-  c.history = [['conf', 0.004], ['state', 0.009], ['regional', 0.012]].map(([key, form]) => ({ s: c.season, key, form, meet: at(key).name }));
-  const got = () => ['conf', 'state', 'regional'].filter((k) => W.peakLine(c, at(k)));
+  c.history = [['conf', 0.004], ['state', 0.009], ['regional', 0.012], ['breg', 0.01]].map(([key, form]) => ({ s: c.season, key, form, meet: at(key).name }));
+  const got = () => ['conf', 'state', 'regional', 'breg'].filter((k) => W.peakLine(c, at(k)));
   c.qual = { state: false };
   assert.deepEqual(got(), ['state'], 'out at State: State was the one');
   c.qual = { state: true };
-  assert.deepEqual(got(), ['regional'], 'through to the regional: that is the race now');
+  assert.deepEqual(got(), ['breg'], 'through to the regionals: the last of them is the race now');
   W.setTarget(c, 'state');
   assert.deepEqual(got(), ['state'], 'your own pick stays');
 });

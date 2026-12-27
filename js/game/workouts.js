@@ -2,10 +2,11 @@
 
 import { clamp, RNG, fmtTime, ordinal, signPct } from '../util.js';
 import { eventIn, eventName } from '../data/courses.js';
-import { shortMeet } from './schedule.js';
+import { meetKey, shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 import * as A from './asks.js';
+import * as F from './hsFall.js';
 import { weekTemp } from './weekWeather.js';
 
 /** @typedef {import('./training.js').Tier} Tier */
@@ -54,7 +55,7 @@ export const SESSIONS = {
   fast: S(['3K-pace 400s', '10×400', 1.6, 1.3], '10 × 400 m at 3K pace.', 'speed:0.3 intervals:0.2', { ...KEY, sharp: 0.5 }),
   hills: S(['Hill repeats', 'Hills', 1.6, 1.3], '8 × 300 m uphill.', 'hills:0.5', { ...KEY, sharp: 0.15 }),
   fartlek: S(['Fartlek', 'Fartlek', 1.35, 1.3], '1 min on, 1 min steady, on grass.', 'threshold:0.2 intervals:0.15 terrain:0.1', { ...KEY, sharp: 0.15 }),
-  racepace: S(['Race-pace reps', 'Race pace', 1.6, 1.3], 'Reps at race pace.', 'track:0.5', { ...KEY, sharp: 0.6, track: true }),
+  racepace: S(['Race-pace reps', 'Race pace', 1.6, 1.3], '200 m to 2 km each, by event.', 'track:0.5', { ...KEY, sharp: 0.6, track: true }),
   race: S(['Race', 'Race', 1.8, 1.0], '', 'intervals:0.2 threshold:0.15', { sharp: 0.4 }),
 };
 /** @typedef {keyof typeof SESSIONS} SessionKey */
@@ -312,7 +313,7 @@ export const PHASES = {
  * @typedef {{ key: string, name: string, champ?: string | boolean, needs?: string, local?: boolean }} WMeet
  * @typedef {{ week: number, type: 'train' } | { week: number, type: 'meet', meet: WMeet }} SchedEntry
  * @typedef {Extract<SchedEntry, { type: 'meet' }>} MeetEntry
- * @typedef {{ key: string, id: DecisionId | null, choice: string | null, who?: string }} WeekEvent
+ * @typedef {{ key: string, id: DecisionId | null, choice: string | null, pre?: string, who?: string }} WeekEvent
  * @typedef {{ s: number, part: string, w: number, day?: string, key: string, avg: number, target: number | null,
  *   reps: number[], feel: string, tone: string, shape: number | null, dist: number | null, mate: string | null }} LogRow
  * @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: Phase, k: number, f: string, sh: number, i?: number }} HistWeek
@@ -452,6 +453,9 @@ function heaviestSite(a) {
   const s = Object.keys(load).sort((x, y) => (load[y] ?? 0) - (load[x] ?? 0))[0];
   if (s) load[s] = (load[s] ?? 0) + 0.3;
 }
+
+/** @param {WCareer} c */
+const asCareer = (c) => /** @type {import('./career.js').Career} */ (/** @type {unknown} */ (c));
 
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
@@ -607,6 +611,18 @@ export const DECISIONS = {
       else { a.fatigue = Math.max(0, a.fatigue - 0.03); a.morale -= 0.01; say('You ran at 5:30 all week, and were asleep by 9.'); }
     },
   },
+  // (asked once, the week after State, whatever the dice say: hsFall.js)
+  enter: {
+    when: () => false, p: 0, text: (c) => F.enterText(asCareer(c)),
+    opts: { both: { label: 'Both', sub: 'Two chances, and more racing in your legs' }, nike: { label: 'Nike only', sub: 'The top two teams go on, and five more runners' },
+      brooks: { label: 'Brooks only', sub: 'Runners only, no teams. The first ten go on' }, none: { label: 'Neither', sub: 'Your fall ends here' } },
+    def: 'both', apply: () => {},
+  },
+  enterWest: {
+    when: () => false, p: 0, text: (c) => F.enterText(asCareer(c)),
+    opts: { both: { label: 'Enter it', sub: 'Two more weeks of training, then one more race' }, none: { label: 'Leave it', sub: 'Your fall ends here' } },
+    def: 'both', apply: () => {},
+  },
   altitude: {
     when: (c) => c.tier === 'pro' && c.part !== 'track' && !c.pro, // (a pro who runs their own winter pays for a camp)
     p: 0.07,
@@ -665,9 +681,11 @@ export function weekDecision(c, wk, racing) {
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
   const cross = c.ath.body?.mode === 'cross';
   let cool = false; // the heat was drawn for a week that isn't hot
-  if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
+  const fall = F.askEnter(asCareer(c));
+  if (fall && !(c.ath.injury > 0)) Object.assign(ev, { id: fall, pre: asCareer(c).enter });
+  else if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
+      if (!D.p || !rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
       if (ok && D.who && !(ev.who = D.who(c, racing?.()))) ok = false;
       if (ok) { ev.id = id; break; }
@@ -680,12 +698,13 @@ export function weekDecision(c, wk, racing) {
   return ev.id ? ev : null;
 }
 /** @param {WeekEvent | null} ev */
-export const decisionChoice = (ev) => (ev?.id ? ev.choice ?? DECISIONS[ev.id].def : null);
+export const decisionChoice = (ev) => (ev?.id ? ev.choice ?? ev.pre ?? DECISIONS[ev.id].def : null);
 /** @param {WCareer} c @param {string} opt */
 export function choose(c, opt) {
   const ev = ensureWk(c).ev;
   if (!ev?.id || !(opt in DECISIONS[ev.id].opts)) return false;
   ev.choice = opt;
+  if (ev.id === 'enter' || ev.id === 'enterWest') F.setEnter(asCareer(c), opt);
   if (ev.id === 'coach' && opt === 'follow') { c.plan.auto = true; applyAuto(c); }
   return true;
 }
@@ -865,7 +884,7 @@ export function seasonGains(c, s = c.season, part = c.part ?? 'xc') {
 /** @param {WCareer} c @param {{ key: string }} meet @returns {Line | null} */
 export function peakLine(c, meet) {
   const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null);
-  const here = me.find((h) => h.key === meet.key);
+  const here = me.find((h) => meetKey(h) === meet.key);
   if (T?.meet.key !== meet.key || !here || me.length < 2) return null;
   const others = me.filter((h) => h !== here), form = here.form ?? 0;
   const best = others.reduce((b, h) => ((h.form ?? 0) > (b.form ?? 0) ? h : b), others[0]);
@@ -887,7 +906,7 @@ export const aimOf = (c) => targetMeet(c)?.meet.key ?? null;
  * @param {WCareer} c @param {{ key: string, name: string }} meet @param {string | null} aim aimOf, before the race @returns {Line | null}
  */
 export function throughLine(c, meet, aim) {
-  const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null), here = me.find((h) => h.key === meet.key);
+  const T = targetMeet(c), me = (c.history ?? []).filter((h) => h.s === c.season && h.form != null), here = me.find((h) => meetKey(h) === meet.key);
   if (aim !== meet.key || !T || T.meet.key === aim || !here || me.length < 2) return null;
   const form = here.form ?? 0, at = shortMeet(meet.name), on = shortMeet(T.meet.name);
   const best = Math.max(...me.filter((h) => h !== here).map((h) => h.form ?? 0));

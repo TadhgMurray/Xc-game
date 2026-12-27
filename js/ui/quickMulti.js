@@ -164,9 +164,9 @@ function teamNote(teams, sc, base, trk) {
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string, ph?: { kick: number } }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
  */
-export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
+export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}${r.ph?.kick ? `k${r.ph.kick.toFixed(1)}` : ''}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
 /** Said a little differently since races have had speeds: a game from before them finds that the race isn't its own, and says so
  * (reload the page), rather than running one it would lose its place in. @param {number} ck */
 const said = (ck) => (ck + 271828183) % 1e9 || 1;

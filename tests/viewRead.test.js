@@ -34,11 +34,14 @@ async function onPage(q, use) {
 /** (in the page) a race of a small field, and a canvas @param {any} o */
 async function setUp(o) {
   const get = (/** @type {string} */ p) => import(/** @type {any} */ (p));
-  const [{ COURSES, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
-    '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js'].map(get));
-  const course = { ...COURSES.find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
-  const race = new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: [(f.entrants[5].ath ?? f.entrants[5]).id], ...o.cfg });
+  const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { CutRace }, { setupCoach }, { RNG }, pk, { Scene }, { quickRelay }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js',
+    '/js/sim/race.js', '/js/sim/guillotine.js', '/js/sim/coachSpot.js', '/js/util.js', '/js/render/viewPack.js', '/js/render/scene.js', '/js/sim/relay.js'].map(get));
+  const course = { ...[...COURSES, ...TRACKS].find((/** @type {any} */ c) => c.id === o.course), ...o.day }, div = 'colM', f = makeField(new RNG(3), { divKey: div, nTeams: 4 });
+  const humans = (o.online ? [5, 9, 14, 20, 26] : [5]).map((i) => f.entrants[i].ath.id);
+  const race = o.relay ? quickRelay({ course, divKey: div, relay: o.relay, me: f.entrants[5].ath, team: Object.values(f.teams)[0], seed: 5 }) : new (o.cfg?.cuts ? CutRace : Race)({ course, divKey: div, distance: raceDistance(course, div), entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: o.seed ?? 9, playerIds: humans, ...o.cfg });
   if (!race.player) throw new Error('nobody plays it');
+  // (each player's own color, as online: ui/quickMulti.js)
+  if (o.online) { race.online = true; race.humans.forEach((/** @type {any} */ r, /** @type {number} */ i) => { Object.assign(r, { pid: 'p' + i, pname: 'Player ' + i, tag: ['#e2231a', '#2a6fdb', '#f2c230', '#2e9e5b', '#8a4fd0'][i] }); }); }
   if (o.coach) setupCoach(race, race.runners[5].teamId);
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:640px;height:400px'; document.body.append(cv);
   return { race, pk, Scene, cv, nap: () => new Promise((r) => { setTimeout(r, 4); }) };
@@ -77,18 +80,22 @@ async function reads(o) {
   };
   watch(far, () => race, 'race'); watch(far.track, () => race.track, 'race.track'); watch(far.cfg, () => race.cfg, 'race.cfg');
   far.runners.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
-    watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => race.runners[i].ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
+    const { ath } = race.runners[i]; // (a relay's first: who has the baton after, tests/viewPack.test.js)
+    watch(r, () => race.runners[i], 'runner'); watch(r.ath, () => ath, 'runner.ath'); if (r.team) watch(r.team, () => race.runners[i].team, 'runner.team');
   });
+  far.cuts?.forEach((/** @type {any} */ c, /** @type {number} */ i) => { watch(c, () => race.cuts[i], 'race.cuts'); });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
   s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
   for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
   let frames = 0;
   const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null };
-  for (const at of [0, 20, 400, 900, Infinity]) {
+  for (const at of o.at ?? [0, 20, 400, 900, Infinity]) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
-    if (at === 400) page.follow = race.runners[20];
+    if (at === 400) page.follow = race.runners[20 % race.runners.length];
+    // (online: one leaves and one is put back in it, where the host's race has them)
+    if (at === 400 && o.online) { race.humans[1].ctrl.auto = true; race.t -= 2; for (const r of race.runners) if (!r.done) r.s = Math.max(0, r.s - 8); }
     for (let i = 0; i < 6; i++) {
       on = false; for (let j = 0; j < 3 && at; j++) race.step(1 / 60);
       pk.pack(A, race, page, 1 / 20, { see: at === 400, high: at === 900 });
@@ -96,23 +103,28 @@ async function reads(o) {
       on = true; s.frame(1 / 20); frames++; await nap();
     }
   }
-  return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, t: race.t };
+  return { drawable: true, bad: [...bad], frames, ground: !!s.chase?.glv, track: !!race.course.track, t: race.t };
 }
 
-// (the last two are the page's to draw as yet: looked at once viewPack.js drawable lets them through)
+// (the last is the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
-  ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
+  ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
+  // (at the water jump and after it)
+  ['a steeplechase', { course: 'hayward', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }], ['one with the water outside the bend', { course: 'franklinfield', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }],
+  // (as the first three hand over)
+  ['a relay', { course: 'hayward', relay: '4x400', at: [0, 46, 48, 50, Infinity] }],
+  ['an online race', { course: 'shelby', online: true, seed: 6 }], ['a hot day', { course: 'crystal', day: { weather: 'clear', temp: 34 } }], ['weather that stays', { course: 'shelby', cfg: { weather: false } }], ['a guillotine race', { course: 'shelby', cfg: { cuts: 'standard' } }], ['a coach on the course', { course: 'shelby', coach: true }],
 ];
 
-test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 280000 }, async () => {
+test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 400000 }, async () => {
   for (const view of ['chase', 'side']) for (const [day, o] of DAYS) {
     const name = `${day}, ${view}`;
     await onPage('', async (pg) => {
       await pg.evaluate(`globalThis.setUp = ${setUp}`);
       const r = await pg.evaluate(reads, { ...o, view });
       assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
-      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase', `${name}: from behind, drawn on the 3D ground`); }
+      if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase' && !r.track, `${name}: from behind, drawn on the 3D ground`); }
     });
   }
 });

@@ -48,7 +48,7 @@ test('no race jumps from the end of a lap to the start of the next, and the last
 
 // water by the links that no map here has: Glendoveer's pond, McAlpine's lake (world meters, off the aerial photographs)
 const WATER = /** @type {Record<string, [number, number][]>} */ ({
-  glendoveer: [[475, -745], [500, -752], [530, -755], [532, -765], [505, -775], [480, -775], [472, -760]],
+  glendoveer: [[862, -486], [884, -488], [910, -486], [914, -495], [892, -508], [871, -512], [861, -500]],
   mcalpine: [[60, -975], [180, -862], [255, -910], [258, -930], [130, -1035], [70, -1020]],
 });
 // Mt. SAC's shed, the trailer south of it and the scoreboard, and its training track's light poles (world meters, off the photograph)
@@ -67,7 +67,7 @@ test('the way from one lap to the next is over open ground: no wood, building or
     const T = new Int16Array(new Uint8Array(Buffer.from(L.trees, 'base64')).buffer);
     const wet = [...(O.water ?? []).map((/** @type {number[]} */ q) => q.slice(2, 2 + 2 * q[1])), ...(WATER[c.id] ? [WATER[c.id].flat()] : [])];
     const pairs = (/** @type {number[]} */ q) => Array.from({ length: q.length >> 1 }, (_, i) => [q[2 * i], q[2 * i + 1]]);
-    const solid = [...O.blds.map((/** @type {number[]} */ q) => pairs(q.slice(1))), ...wet.map(pairs)];
+    const solid = [...O.blds.map((/** @type {number[]} */ q) => pairs(q.slice(1, 1 + 2 * ((q.length - 1) >> 1)))), ...wet.map(pairs)];
     if (c.id === 'mtsac') for (const [a, b, e, f] of BUILT) for (let i = 0; i < l.m; i++) {
       assert.ok(Math.hypot(Math.max(a - l.X[i], 0, l.X[i] - e), Math.max(b - l.Y[i], 0, l.Y[i] - f)) > l.of.w / 2, `${c.id}: into the structure at ${a}, ${b}, ${i} m on`);
     }

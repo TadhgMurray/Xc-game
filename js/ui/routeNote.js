@@ -1,5 +1,5 @@
-// What a course page says of a race's way about the course: whose map it follows, or that no map of that distance was
-// traced (sim/route.js has the routes).
+// What a course page says of a race's way about the course: whose map it follows, that it is the game's own, or that no map of
+// that distance was traced (sim/route.js has the routes).
 
 import { xcDist } from '../data/courses.js';
 import { ROUTES } from '../data/routes.js';
@@ -11,14 +11,16 @@ import { realRace, routed } from '../sim/route.js';
 export const hasRoutes = (c) => !!ROUTES[c.id];
 
 /** whether the lap as traced is itself the race of D meters @param {Course} c @param {number} D */
-const isLap = (c, D) => !!c.source && !hasRoutes(c) && Math.abs(D / c.lap - 1) < 0.015;
+export const isLap = (c, D) => !!c.source && !hasRoutes(c) && Math.abs(D / c.lap - 1) < 0.015;
 
 /** One line on the way a race of D meters goes; none where the lap as traced is that race. @param {Course} c @param {number} D */
 export function routeNote(c, D) {
   const real = c.track ? undefined : realRace(c, D);
   if (!real) return untraced(c, [D]);
   const far = R1((routed(c, D).route?.m ?? D) / D - 1);
-  return `The real ${xcDist(D)} route${far ? `, ${Math.abs(far)}% ${far < 0 ? 'short' : 'long'} on the map` : ''}. Source: ${real.by}.`;
+  const len = far ? `, ${Math.abs(far)}% ${far < 0 ? 'short' : 'long'} on the map` : '';
+  if (real.ours) return `We know of no ${xcDist(D)} race here, so this route is our own${len}: ${real.by}.`;
+  return `The real ${xcDist(D)} route${len}. Source: ${real.by}.`;
 }
 /** percent, where it is more than 2 @param {number} x */
 const R1 = (x) => (Math.abs(x) > 0.02 ? Math.round(x * 100) : 0);

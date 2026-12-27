@@ -11,11 +11,11 @@ import { courseParts, secText, REF5K } from '../sim/rating.js';
 import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
 import { routed, routedSteps, isRouted, realRace } from '../sim/route.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
-import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
+import { hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
-import { eventFit, specialize } from '../sim/trackEvents.js';
+import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
 import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
@@ -413,13 +413,13 @@ function ready(st) {
   clearTimeout(soon);
   if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
   // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
-  withCode((m) => m.aheadLoad(course, !cutsOn(st)));
+  withCode((m) => m.aheadLoad(course, true));
   soon = setTimeout(() => {
     if (!onSetup() || st.course !== id) return;
     withCode((m) => {
       const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
       if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
-      else m.aheadRace({ course, distance: D, n, solo: !cutsOn(st) }); // (seen from the side: what it stands on all the same)
+      else m.aheadRace({ course, distance: D, n, solo: true }); // (seen from the side: what it stands on all the same)
     });
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;
@@ -533,8 +533,8 @@ export function soloRace(rng, st) {
 export function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include ?? [];
   const f = fieldOf(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes), event: ev });
-  const picked = f.entrants.map((e) => ({ e, k: eventFit(e.ath, ev) + rng.normal(0, 1.5) })).sort((a, b) => b.k - a.k).slice(0, need).map((x) => x.e);
-  for (const e of picked) specialize(e.ath, ev, rng, tier);
+  const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
+  liftFront(picked, tier, (opts.level ?? BASE_LEVEL[tier]) - BASE_LEVEL[tier]);
   /** @type {Record<string, Team>} */
   const teams = {};
   const entrants = [];
@@ -555,14 +555,14 @@ export function atlas(app, sel = 'vcp') {
     const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all .ccard');
     const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
-    const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
+    const real = hasRoutes(lap), traced = rates.filter((x) => { const r = realRace(lap, x.D); return r && !r.ours; });
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
     const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
     const parts = courseParts(cr);
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
-    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.` : '';
+    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.${hasBuilt(c.id) ? ' Buildings: © OpenStreetMap contributors and Microsoft building footprints (ODbL).' : ''}` : '';
     const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas', keep: same ? '.a-all' : '',

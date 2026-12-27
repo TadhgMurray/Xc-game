@@ -11,9 +11,10 @@ import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
+import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
@@ -75,7 +76,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
   const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
@@ -135,10 +136,13 @@ const ctx2d = (c, o) => /** @type {Ctx} */ (c.getContext('2d', o));
 // a phone held upright shows less of the course, closer: 42 m across was ants on a 390 px screen
 // (and closer still in the pixel style, where a runner needs some 40 pixels to have a face); a
 // small view of a split screen is a little closer, so less to draw and bigger runners
-/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H */
-function basePpm(track, pixel, W, H) {
-  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi] = track ? [13, 12, 52] : [17, 10, 42];
-  return clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
+/** pixels a meter @param {boolean} track @param {boolean} pixel @param {number} W @param {number} H @param {number} a CSS pixels an art pixel */
+export function basePpm(track, pixel, W, H, a) {
+  const across = track ? [26, 15] : [33, pixel ? 16 : 19], [d, lo, hi, n] = track ? [13, 12, 52, 16.4] : [17, 10, 42, 13.6];
+  const p = clamp(Math.min(W / across[Number(W < H)], H / d), lo, hi);
+  // a runner is as many art pixels tall on every screen: on a big one, where the size stopped growing and the art's
+  // pixels didn't, somebody 23 of them tall on a laptop was 12 on a 2560 px screen and 8 on a 4K one
+  return pixel && W >= H ? Math.max(p, Math.min(n * a, H / (d * 0.88))) : p;
 }
 /** a tag's background and text: r.tag is each player's own color when several people race
  * (multiplayer) @param {SceneRunner} r @param {TagKind} kind */
@@ -154,6 +158,8 @@ export class Scene {
     this.ctx = ctx2d(canvas);
     this.out = this.ctx;
     this.opts = opts;
+    this.landY = 0; this.landWas = 0;
+    /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
@@ -168,6 +174,7 @@ export class Scene {
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
+    /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -309,7 +316,7 @@ export class Scene {
     const was = this.race, teams = !same(kitsOf(was), kitsOf(race)), lying = lyingOf(race), water = lying !== this.lying || race.track.wet !== this.wetAt0;
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
-    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0;
+    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
     this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -345,12 +352,12 @@ export class Scene {
     this.out = ctx2d(this.cv);
     if (this.pixel) this.artCanvas(dpr);
     else { this.ctx = this.out; this.art = null; this.pp = null; }
-    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H) * (this.opts.near ?? 1);
+    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H, this.artPx / dpr) * (this.opts.near ?? 1);
     if (this.hasRace) this.buildLayers();
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
   artCanvas(dpr) {
-    const A = (this.artPx = artScale(this.opts.artW?.() ?? this.W, dpr)),
+    const A = (this.artPx = this.opts.artW ? artScale(this.opts.artW(), dpr) : artScale(this.W, dpr, this.H)),
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
@@ -446,6 +453,7 @@ export class Scene {
     this._su = undefined;
     /** @type {SteadyPeople | undefined} */
     this.steadyOff = undefined;
+    /** the side view's pieces made with nothing waited for (sideLayers) */ this.atOnce = false;
     this.pwQ = null; this.pwDone = this.pwOn = false; // the other view, made in the background (prewarm)
     this.side = null;
   }
@@ -500,7 +508,7 @@ export class Scene {
     const sh = this.opts.shared;
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
-    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray));
+    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
     if (!sh) return newQ();
     if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
     return sh.quant.q;
@@ -520,10 +528,12 @@ export class Scene {
   sideLayers() {
     if (this.sideDone) return;
     if (this.pwQ?.length) {
+      this.atOnce = true;
       while (this.pwQ.length && !this.sideDone) {
         const f = this.pwQ[0];
         if (f() !== false) this.pwQ.shift();
       }
+      this.atOnce = false;
       if (this.sideDone) return;
     }
     this.farLayers();
@@ -594,6 +604,14 @@ export class Scene {
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
     for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
+    // where the venue's map has lawns: in the first picture, not seconds into the race (sideAerial.js)
+    /** @type {Generator<void, void> | null | undefined} */ let lawn; const t0 = performance.now();
+    P.push(() => {
+      if (this.sideDone || this.opts.sideOnly || this.opts.noPrewarm || !AERIALS[this.course.id]) return true;
+      const cv = this.ensureChase();
+      if (!cv) return this.atOnce || performance.now() - t0 > 3000; // (its program still on its way: not waited for longer than that)
+      return (lawn ??= cv.lawnSteps()).next().done;
+    });
     P.push(() => { // (a tile a piece)
       if (this.sideDone) return true;
       if (this.pixel && !(flatG ??= flattenSideSteps(this.side)).next().done) return false;
@@ -759,7 +777,7 @@ export class Scene {
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
     const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
-    while (performance.now() - t0 < 16) {
+    while (performance.now() - t0 < Math.min(cap, 16)) {
       const f = q[0];
       if (!f) { this._sq = undefined; this.sideLayers(); return true; }
       if (f() !== false) q.shift();
@@ -883,6 +901,7 @@ export class Scene {
       this.sub = [0, 0];
       ch.frame(ctx, dt);
       if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
+      this.staged?.draw(ctx, dt);
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -899,6 +918,8 @@ export class Scene {
     if (this.pixel) {
       const q = this.ppm * dpr, qe = this.ppm * this.ex * dpr;
       this.camS = Math.round(camRaw * q) / q; this.camElev = Math.round(elevRaw * qe) / qe;
+      // (how far the land has gone down the picture, in whole art pixels: what is dotted on it goes with it)
+      this.landY += Math.round((this.camElev - this.landWas) * qe); this.landWas = this.camElev;
       // ...and the finished picture is put on screen that fraction of an art pixel over, so the
       // whole scene glides at screen pixels instead of ticking along in steps of three
       this.sub = [(this.camS - camRaw) * this.ppm * this.devDpr, (elevRaw - this.camElev) * this.ppm * this.ex * this.devDpr];
@@ -1051,15 +1072,7 @@ export class Scene {
     if (R < img.height) over(out, img, [dx, dy], { r0: R, n: img.height - R, w, h });
     out.drawImage(back, 0, 0, w, R * A);
     over(out, front, [dx, dy], { r0: 0, n: R, w, h: R * A, whole: false });
-    // (someone up against the far country: it, where it is, and then them)
-    this.steady.blit(out, img, o, ([x, y, cw, ch], X, Y) => {
-      if (y >= R) return img;
-      const n = Math.min(ch, R - y);
-      if (n < ch) out.drawImage(img, x, R, cw, ch - n, X, Y + n * A, cw * A, (ch - n) * A);
-      out.drawImage(back, X / A, Y / A, cw, n, X, Y, cw * A, n * A);
-      out.drawImage(front, x, y, cw, n, X, Y, cw * A, n * A);
-      return null;
-    });
+    this.steady.blit(out, img, o);
   }
 
   // ---------------------------------------------------------------- projection
@@ -1345,8 +1358,16 @@ export class Scene {
     return v;
   }
 
+  /** one name tag: its middle, its size and where it points @param {Ctx} ctx @param {string} name @param {number[]} at @param {string[]} colors */
+  tagAt(ctx, name, [bx, y, tw, th, px], [bg, fg]) {
+    ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
+    ctx.fill();
+    ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+  }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -1382,11 +1403,7 @@ export class Scene {
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
-      const [bg, fg] = tagColors(r, kind);
-      ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
-      ctx.fill();
-      ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+      this.tagAt(ctx, name, [bx, y, tw, th, px], tagColors(r, kind));
     }
   }
 }

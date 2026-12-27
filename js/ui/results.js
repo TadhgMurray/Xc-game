@@ -28,6 +28,7 @@ import { shoutLines } from '../sim/coachSpot.js';
 import { onStretch } from '../sim/commentary.js';
 import { copyLine } from './copyLine.js';
 import { chuteHtml, chuteClicks } from './chute.js';
+import { ceremonyOf, isYours } from '../game/ceremony.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
 
@@ -66,7 +67,7 @@ const legs = (r) => r.splits.map((/** @type {number} */ t, /** @type {number} */
 /** @param {number} n */
 const sup = (n) => ordinal(n).replace(/\d+/, '');
 /** @param {string} title @param {string} body */
-export const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:10px">${title}</h3>${body}</div>`;
+const secHead = (title, body) => `<div><h3 style="font-size:26px;margin-bottom:10px">${title}</h3>${body}</div>`;
 
 /** @param {number} margin @param {boolean} hasSecond */
 function winHow(margin, hasSecond) {
@@ -274,6 +275,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
       // the race is usually in the history already (recorded before the sheet shows): not a best to beat
       const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
       const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: b.t.replace(/^Season best (?=\d)/, 'Season best rating ') });
+      recs.unshift(...(self?.firsts?.split('\n') ?? []).map((t) => ({ k: 'good', t }))); // (you made the seven, a minute broken: game/varsity.js)
     }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }
@@ -287,7 +289,7 @@ const WHOLE = 10;
  * as a class to add to each row (the first after a gap has a line over it). Null when the list is short.
  * @param {number} n @param {(i: number) => boolean} mine @param {number} around @returns {((i: number) => string) | null}
  */
-export function keepRows(n, mine, around) {
+function keepRows(n, mine, around) {
   if (n <= WHOLE) return null;
   const K = new Set([0, 1, 2]);
   for (let i = 0; i < n; i++) if (mine(i)) for (let j = Math.max(0, i - around); j <= Math.min(n - 1, i + around); j++) K.add(j);
@@ -295,7 +297,7 @@ export function keepRows(n, mine, around) {
   return (i) => { if (!K.has(i)) return ' rest'; return i === gap ? ' gap' : ''; };
 }
 /** @param {unknown} keep @param {string} label */
-export const allBtn = (keep, label) => (keep ? `<button class="btn small all-rows" aria-expanded="false">${label}</button>` : '');
+const allBtn = (keep, label) => (keep ? `<button class="btn small all-rows" aria-expanded="false">${label}</button>` : '');
 
 /** @param {Sheet} S */
 function teamTable({ race, myTeam, P }) {
@@ -423,9 +425,10 @@ function nextClicks(up, o, back) {
     ($opt('#res-next') ?? $('#res-go3')).focus({ preventScroll: true });
   };
 }
-/** The buttons that open a short list to its full length. */
-export function wireAll() {
-  for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
+/** who is called up, in a few words @param {import('../game/ceremony.js').Ceremony} C */
+function awardsLine(C) {
+  const n = C.teams.length, teams = n > 1 ? `the first ${n} teams` : 'the winning team';
+  return `The first ${C.n}${n ? ` and ${teams}` : ''} are called up.`;
 }
 /** @param {App} app @param {Race} race @param {ResultsOpts} [o] */
 export function showResults(app, race, o = {}) {
@@ -434,9 +437,10 @@ export function showResults(app, race, o = {}) {
   const head = `<p class="lead">${bandText(race, S.res.length)}</p>`;
   // (a record nobody held yet is the course's own story; a rating with nothing to say is on the board already)
   const isFirst = (/** @type {Line} */ x) => x.k !== 'good' && /the first one in the book\.$/.test(x.t), told = recs.filter((x) => !isFirst(x) && !/^Rating \d+\.$/.test(x.t));
-  const up = o.next?.();
+  const up = o.next?.(), awards = ceremonyOf(/** @type {any} */ (race)), yoursIs = { me: S.P?.ath.id ?? null, team: S.myTeam, coach: o.mode === 'coach' };
   const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
+    ${awards ? `<div class="rp-offer"><p><b>Awards</b> ${esc(awardsLine(awards))}</p><button class="btn" id="res-awards">Watch them</button></div>` : ''}
     ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${told.length ? `<div class="rec-lines">${told.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
@@ -448,12 +452,18 @@ export function showResults(app, race, o = {}) {
   lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
   wireFolds($('#scr-page'));
-  wireAll();
+  for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
   const { ran } = o;
   if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
-  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => m.openReplay($('#scr-page'), tape, move, S.myTeam)); };
+  if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };
+  if (awards) {
+    const b = $('#res-awards'), pg = $('#scr-page'), warn = (/** @type {unknown} */ e) => console.warn('awards', e), here = () => b.isConnected && !$opt('.replay', pg);
+    b.onclick = () => { void import('./ceremony.js').then((m) => { if (here()) { m.openCeremony(pg, race, awards, yoursIs); b.classList.remove('go'); } }).catch(warn); };
+    // (yours are called up: it is made ready by the worker that drew the race, if one did, and the button lights up. Else when it's asked for)
+    if (isYours(awards, yoursIs)) setTimeout(() => { void import('./ceremony.js').then((m) => { if (here()) m.readyCeremony(race, awards, yoursIs, () => { b.classList.add('go'); }); }).catch(warn); }, 500);
+  }
   drawSplits($('#splits'), S.focus, S.W, unit(race)); // (when its row is opened: it has no size before)
   if (photo) drawPhotoFinish($canvas('#photo'), race, photo);
 }

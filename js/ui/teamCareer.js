@@ -24,9 +24,9 @@ import {
   watchRoom, leaveRoom, online, page, panelsHtml, tc,
 } from './teamNet.js';
 import { raceDay } from './teamLive.js';
+import { runSteps } from './runOut.js';
 import { lastSeasonPanel, pastSeasons, teamSeason } from './teamSeasons.js';
 import { wireSeasons } from './seasons.js';
-import { runSteps } from './runOut.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Career} Career */
