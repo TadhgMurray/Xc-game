@@ -2,6 +2,20 @@
 
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a program as its coach, or coach a few athletes of your own.
 
+<!-- features: made by scripts/site.mjs -->
+- 180+ real cross country courses, from Mt. SAC, Van Cortlandt Park, Holmdel Park and LaVern Gibson to Parliament Hill in London
+- The real 5K, 6K, 8K and 10K routes, where a map of them exists (120+ courses)
+- Quick race: pick a course and go
+- Career: a runner from freshman year to the pros, with the real State meets, nationals and pro clubs
+- Coaching: run a high school or college team
+- Race friends on one screen or online
+- Guillotine races: the last runners are cut at each checkpoint
+- Track, indoors and out, on 16 real tracks, with relays and the steeplechase
+- A race of the day, the same for everyone
+<!-- /features -->
+
+Play it at https://harrierxc.com.
+
 No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
 ```bash

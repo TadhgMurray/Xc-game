@@ -338,3 +338,5 @@ await import('./viewSame.test.js');
 await import('./sheetSoon.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');
+// what search engines and link previews are told, and the course pages (scripts/site.mjs)
+await import('./site.test.js');
