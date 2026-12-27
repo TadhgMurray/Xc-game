@@ -20,11 +20,11 @@ test('codes: each a number an old save, a board and an online room can hold, and
 
 test('feet and inches: every quarter of an inch comes back itself, and its meters are the rule books\'', () => {
   for (let q = 1; q < 12000; q++) { const mm = M.mmOf(0, q / 4); assert.equal(Math.floor(mm / 6.35 + 1e-9), q); }
-  assert.equal(M.feetText(M.mmOf(6, 2)), '6\' 2"');
-  assert.equal(M.feetText(M.mmOf(48, 7.25)), '48\' 7¼"');
+  assert.equal(M.feetText(M.mmOf(6, 2)), '6-2');
+  assert.equal(M.feetText(M.mmOf(48, 7.25)), '48-7.25');
   assert.equal(M.meterText(M.mmOf(6, 2)), '1.88 m');
   assert.equal(M.meterText(M.mmOf(50, 0)), '15.24 m');
-  assert.equal(M.feetText(1870), '6\' 1½"');
+  assert.equal(M.feetText(1870), '6-1.5');
   assert.equal(M.meterText(8950), '8.95 m');
 });
 
@@ -44,8 +44,8 @@ test('a jump is never read as a time, nor a time as a jump', () => {
 
 test('as written', () => {
   assert.equal(M.markText(E.LJ, 7100, { tier: 'pro', wind: 1.3 }), '7.10 m (+1.3)');
-  assert.equal(M.markText(E.HJ, M.mmOf(6, 2), { tier: 'hs', both: true }), '6\' 2" (1.88 m)');
-  assert.equal(M.markText(E.SP, 18000, { tier: 'college', both: true }), '18.00 m (59\' 0½")');
+  assert.equal(M.markText(E.HJ, M.mmOf(6, 2), { tier: 'hs', both: true }), '6-2 (1.88 m)');
+  assert.equal(M.markText(E.SP, 18000, { tier: 'college', both: true }), '18.00 m (59-0.5)');
   assert.equal(M.markText(E.DEC, 8123), '8,123');
   assert.equal(M.markText(100, 10.05, { wind: -0.4 }), '10.05 (−0.4)');
   assert.ok(M.isWindy(2.1) && !M.isWindy(2) && !M.isWindy(null));

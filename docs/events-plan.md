@@ -34,7 +34,7 @@ Use these, never a comparison such as `ev < 800`:
 - A jump's or a throw's is `mark`, in **whole millimeters**. A multi's is `mark` too, its points.
 - A row has `time` or `mark`, never both. Code that only knows times then finds none, and can't show a 7.10 m jump as 7.10 s.
 
-Millimeters because high schools measure to a quarter of an inch. In centimeters 6' 2" would come back as 6' 1½".
+Millimeters because high schools measure to a quarter of an inch. In centimeters 6-2 would come back as 6-1.5.
 
 `js/data/marks.js` does all of it:
 
