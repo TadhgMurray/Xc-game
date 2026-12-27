@@ -151,7 +151,7 @@ rimrock 5000 1a6gsyn1pwyq2p 45 12 15 0 -5 22
 rimrock 6000 1a6gsyn1l138el 43 11 15 0 -6 22
 rimrock 10000 1a6gsyn 39 8 14 0 -7 24
 westwindsor 5000 1dijnl4 11 3 15 0 -3 -4
-westwindsor 6000 1dijnl4 11 5 15 0 -5 -4
+westwindsor 6000 1dijnl417cat8i 9 2 15 0 -5 -4
 westwindsor 8000 1dijnl4 9 2 15 0 -4 -4
 westwindsor 10000 1dijnl4 11 4 15 0 -4 -4
 watts 5000 jxoo9y 3 5 7 0 -7 -2
