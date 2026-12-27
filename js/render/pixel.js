@@ -80,9 +80,9 @@ export function dist2(a, b) {
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
  * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[] }} [course]
- * @param {boolean} [gray] whether the sky is gray at any time in the race
+ * @param {boolean | 'fog'} [gray] whether the sky is gray at any time in the race, or it is run in fog
  */
-export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear', more = /** @type {string[]} */ ([])) {
+export function scenePalette(theme, course = {}, gray = course.weather === 'fog' ? 'fog' : !!course.weather && course.weather !== 'clear', more = /** @type {string[]} */ ([])) {
   /** @type {RGB[]} */
   const P = [];
   /** @param {RGB} rgb @param {number} [near] how close to one already there is too close */
@@ -97,6 +97,18 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
     mix(theme.rough, theme.dirt, 0.5)];
   if (course.surface) ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
   for (const h of ground) ramp(h, 33).forEach((c) => add(c, 14));
+  // (and its grass paler and grayer, as the aerial photograph has it beside a road or in a dry field: with only the full greens
+  // there, such grass went to a stone gray in patches)
+  for (const h of [theme.grass, theme.rough]) for (const c of ramp(h, 17, 0.6, 0.4)) for (const k of [0.2, 0.4, 0.6]) {
+    const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+    add(/** @type {RGB} */ (c.map((v) => Math.round(v + (l - v) * k))), 40);
+  }
+  // (and with fog over it, more the farther off: with the clear day's shades only, a path went from tan to gray, and grass from
+  // green to blue-green, all along one line across it)
+  if (gray === 'fog') {
+    const air = hexToRgb(theme.sky[1]);
+    for (let k = 1; k <= 9; k++) for (const h of ground) for (const c of ramp(h, 17, 0.5, 0.3)) add(/** @type {RGB} */ (c.map((v, i) => Math.round(v + ((air[i] - v) * k) / 11))), 40);
+  }
   for (let i = 0; i <= 6; i++) add(hexToRgb(mix(theme.sky[0], theme.sky[1], i / 6)));
   // the sky as it is drawn (chaseBaked.js sky(): from a darker top through the middle to a paler foot), and that with
   // the sun's glow and the clouds' white over it: snapped to the nearest of the few sky colors above, the glow and the

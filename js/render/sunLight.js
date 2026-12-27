@@ -71,6 +71,12 @@ const at = (/** @type {number[][]} */ C, /** @type {number} */ p) => {
 /** its disc's color; then how big (art pixels), how strong the ring around it, how strong its gold, and how far that reaches (in parts of the picture's height) */
 const DISC = [[255, 222, 160], [255, 240, 196], [255, 250, 226]], KIND = [[3.4, 0.28, 0.42, 1], [3.4, 0.4, 0.62, 1.05], [7.5, 0.5, 1, 2.1]];
 
+/** What is built hides it, from x0 to x1 across the picture and down from its top: so its light isn't laid over the walls in front of it. It goes and
+ * comes as they pass @param {import('./scene.js').Scene} sc @param {number} x0 @param {number} x1 @param {number} top */
+export function hideSun(sc, x0, x1, top) {
+  const S = sc.sun, rim = 0.04 * sc.W;
+  if (S?.clear > 0) S.hid = Math.max(S.hid, clamp(Math.min(S.x - x0, x1 - S.x) / rim + 0.5, 0, 1) * clamp((S.y - top) / rim + 0.5, 0, 1));
+}
 /**
  * The sun's disc in the sky, and where it is kept for the frame's light. @param {Scene} sc @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, hz: number, f: number, ahead: boolean, clear: number }} o x: across the picture; hz: the horizon; f: the lens's
@@ -81,7 +87,7 @@ export function drawSun(sc, ctx, { x, hz, f, ahead, clear }) {
   S.long = clamp(S.long + (ahead ? sc.dtLast / TIRES : -sc.dtLast / (2 * TIRES)), 0, 1);
   const p = most > SUN.clear ? most + (SUN.clear - most) * S.long * S.long * (3 - 2 * S.long) : most, [r, ring] = at(KIND, p), a = 1 / sc.dpr;
   if (!most) clear = 0;
-  S.p = p; S.x = x; S.y = hz - UP[/** @type {'morning' | 'evening'} */ (sc.light.hour)] * f; S.clear = clear;
+  S.p = p; S.x = x; S.y = hz - UP[/** @type {'morning' | 'evening'} */ (sc.light.hour)] * f; S.clear = clear; S.hid = 0;
   if (clear < 0.02 || x < -40 * a || x > sc.W + 40 * a) return;
   const cx = (Math.round(x / a) + 0.5) * a, cy = (Math.round(S.y / a) + 0.5) * a, col = at(DISC, p).map(Math.round).join();
   for (const [by, al] of [[1.9, ring], [1, 0.96]]) {

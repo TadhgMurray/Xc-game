@@ -33,6 +33,7 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
+import { dryBehind, inBarn } from './barn.js';
 import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
@@ -98,8 +99,8 @@ function lyingOf(race) {
 }
 /** what each team wears @param {SceneRace} race */
 const kitsOf = (race) => Object.values(race.teams).map(kitFor);
-/** a gray sky in it, or none said (quantizer) @param {SceneRace} race */
-function grayOf({ weather: wx }) { return wx ? wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
+/** a gray sky in it, or fog, or none said (quantizer) @param {SceneRace} race @returns {boolean | 'fog' | undefined} */
+function grayOf({ weather: wx }) { return wx ? (wx.fc.sky === 'fog' && 'fog') || wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
 /** What a behind view was made for: a scene says it of its own, and the page of one on a worker (ui/viewHand.js)
  * @typedef {{ race: SceneRace, lying: number, wetAt0?: number, style: string }} MadeFor */
 /** @param {SceneRace} race @returns {MadeFor} */
@@ -198,6 +199,7 @@ export class Scene {
     /** @type {SceneRace['course']['theme']} */ this.theme;
     /** by the time of day it is run at (light.js) @type {import('./light.js').Light} */ this.light;
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
+    /** what a roof keeps off this frame, if there is one near (barn.js) @type {import('./barn.js').Dry | null} */ this.dry = null;
     this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
@@ -525,7 +527,7 @@ export class Scene {
     const gray = grayOf(this.race);
     const newQ = () => {
       const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme));
-      if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
+      if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };
     if (!sh) return newQ();
@@ -1260,10 +1262,20 @@ export class Scene {
     const out = this.view === 'chase' && (all || st?.snowing) ? 1 - underRoof(this.track.features, (this.follow?.s ?? this.camS) - 5) : 1, n = Math.round(all * out);
     if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
     this.fog(ctx, fog);
+    if (this.view === 'chase' && (n > 0 || st?.snowing)) this.dry = this.dryChase();
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
     if (st?.snowing && this.flakes.length && out > 0) this.snowfall(ctx, dt, st, out);
     if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
+    this.dry = null;
+  }
+  /** what the barn keeps off, from behind */
+  dryChase() {
+    const v = this.chase, list = this.track.features, s = v?.cs ?? 0, f = list.find((q) => q.type === 'barn' && s > q.at - 40 && s < q.at + (q.len ?? 0) + 1);
+    if (!v?.cam || !f) return null;
+    /** @type {import('./barn.js').Stood[]} */ const on = [];
+    for (const r of this.race.runners) if (r._sx != null && r._sy != null && inBarn(list, r.s)) on.push({ x: r._sx, y: r._sy, k: v.F / Math.max(1, r.s - s) });
+    return dryBehind(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
   }
   /** the weather over the picture now */
   sky() {
@@ -1304,13 +1316,15 @@ export class Scene {
     ctx.strokeStyle = `rgba(210,220,230,${(0.2 + clamp(rain, 0, 1) * 0.3).toFixed(3)})`;
     ctx.lineWidth = rain > 0.55 ? 1.4 : 1;
     ctx.beginPath();
+    let i = 0;
     for (const d of this.rain.slice(0, n)) {
       d.y += d.v * dt; d.x -= d.v * slant * dt;
       if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
       if (d.x < -20) d.x = W + 10;
+      if (this.dry?.(d.x, d.y, i++)) continue;
       if (!pixel) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * slant, d.y - d.l); continue; }
       const X = Math.round(d.x * a), Y = Math.round(d.y * a), L = 2 + Math.round(d.l * a * 0.35);
-      for (let i = 0; i < L; i++) B.px(X + Math.round(i * slant), Y - i, i ? tail : head);
+      for (let j = 0; j < L; j++) B.px(X + Math.round(j * slant), Y - j, j ? tail : head);
     }
     if (pixel) B.draw(ctx, a); else ctx.stroke();
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
@@ -1322,10 +1336,12 @@ export class Scene {
     const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160) * out));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
+    let i = 0;
     for (const f of this.flakes.slice(0, nf)) {
       f.y += f.v * dt; f.x += (Math.sin(this.time * 1.3 + f.p) * 14 - st.wind.speed * 7) * dt;
       if (f.y > H) { f.y = -6; f.x = Math.random() * W; }
       if (f.x < -6) f.x = W + 4; else if (f.x > W + 6) f.x = -4;
+      if (this.dry?.(f.x, f.y, i++)) continue;
       if (!pixel) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); continue; }
       const X = Math.round(f.x * a), Y = Math.round(f.y * a);
       B.px(X, Y, '#fafcff');

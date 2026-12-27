@@ -140,10 +140,12 @@ void main() {
     // a line a few centimeters wide (aN: which way its edge is, and half its width) is under a pixel from a couple of
     // dozen meters off, and was drawn as dots, wherever a pixel's middle happened to fall on it: so it's never drawn
     // under a pixel wide, and is as much paler as it is drawn wider, until it's the track's own color
+    // (aW: the ground's rise a meter along x and y: on a road falling away from the camera a line looks thinner than on the level)
     vec3 e = aP - uCam;
-    float z = max(e.x * uRot.x + e.y * uRot.y, 0.5), f = uLens.z * uLens.w / z, g = f * max(-e.z, 0.3) / z;
+    float z = max(e.x * uRot.x + e.y * uRot.y, 0.5), f = uLens.z * uLens.w / z;
     float nr = aN.x * uRot.y - aN.y * uRot.x, nf = aN.x * uRot.x + aN.y * uRot.y;
-    float r = e.x * uRot.y - e.y * uRot.x, w = aN.z * 2.0, px = 1.1 * length(vec2(f * (nf + nr * r / z), g * nr)) / (f * g); // (a pixel's width across the line, in meters)
+    float r = e.x * uRot.y - e.y * uRot.x, w = aN.z * 2.0, ur = aW.x * uRot.y - aW.y * uRot.x, uf = max(-e.z, 0.3) / z + aW.x * uRot.x + aW.y * uRot.y;
+    float px = 1.1 * length(vec2(nf + nr * r / z, nr * uf - nf * ur)) / (f * max(abs(uf + ur * r / z), 0.3 / z)); // (a pixel's width across the line, in meters)
     float s = min(w / px, 1.0);
     P.xy += aN.xy * (clamp(px, w, 1.0) - w) * 0.5;
     C = mix(uThin.rgb, aC, s * smoothstep(0.12, 0.35, s));
@@ -164,7 +166,7 @@ void main() {
   }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     zClip, c2);
-  vC = C; vW = uThin.w > 1.5 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
+  vC = C; vW = uThin.w > 0.0 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
  * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
@@ -1968,9 +1970,10 @@ export class GroundGL {
         if (i) s += Math.hypot(x - ax, y - ay);
         if (dash && s % dash[1] >= dash[0]) { prev = -1; return; }
         const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        const ux = (meshZ(G, x + 1, y) - meshZ(G, x - 1, y)) / 2, uy = (meshZ(G, x, y + 1) - meshZ(G, x, y - 1)) / 2;
         for (const e of [-1, 1]) {
           const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
-          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], ux, uy, 0, 0, nx * e, ny * e, w / 2);
         }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
