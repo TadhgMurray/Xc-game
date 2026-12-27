@@ -97,6 +97,12 @@ export function scenePalette(theme, course = {}, gray = course.weather === 'fog'
     mix(theme.rough, theme.dirt, 0.5)];
   if (course.surface) ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
   for (const h of ground) ramp(h, 33).forEach((c) => add(c, 14));
+  // (and its grass paler and grayer, as the aerial photograph has it beside a road or in a dry field: with only the full greens
+  // there, such grass went to a stone gray in patches)
+  for (const h of [theme.grass, theme.rough]) for (const c of ramp(h, 17, 0.6, 0.4)) for (const k of [0.2, 0.4, 0.6]) {
+    const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+    add(/** @type {RGB} */ (c.map((v) => Math.round(v + (l - v) * k))), 40);
+  }
   // (and with fog over it, more the farther off: with the clear day's shades only, a path went from tan to gray, and grass from
   // green to blue-green, all along one line across it)
   if (gray === 'fog') {
