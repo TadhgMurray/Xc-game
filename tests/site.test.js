@@ -38,6 +38,21 @@ test('every link and picture on them is there', () => {
   }
 });
 
+test('no sentence is on page after page', () => {
+  /** @type {Map<string, number>} */
+  const n = new Map(), small = /^(Elevation, start to finish|Harrier is a game|It has no tie)/;
+  for (const c of COURSES) for (const d of new Set((/name="description" content="(.*?)"/.exec(pages.get(`courses/${c.id}/index.html`) ?? '')?.[1] ?? '').split(/(?<=[.!]) /))) if (d && !small.test(d)) n.set(d, (n.get(d) ?? 0) + 1);
+  const often = [...n].filter(([d, k]) => k > 12 && d.length > 30);
+  assert.deepEqual(often, []);
+});
+
+test('the sitemap is the front page, the list and every course, once each, and robots.txt points to it', () => {
+  const at = [...(pages.get('sitemap.xml') ?? '').matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(at, [S.HOME, `${S.HOME}courses/`, ...COURSES.map(S.urlOf)]); assert.equal(new Set(at).size, at.length);
+  for (const u of at.slice(1)) assert.ok(pages.has(`${u.slice(S.HOME.length)}index.html`), u);
+  assert.match(read('robots.txt'), /^Sitemap: https:\/\/harrierxc\.com\/sitemap\.xml$/m); assert.doesNotMatch(read('robots.txt'), /^Disallow: *\/(courses|$)/m);
+});
+
 test("the race of the day's course is given away nowhere", () => {
   assert.ok(POOL.length);
   for (const [f, h] of pages) assert.doesNotMatch(h, /of the day|today|daily/i, f);

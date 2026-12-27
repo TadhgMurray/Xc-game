@@ -5,15 +5,16 @@
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a program as its coach, or coach a few athletes of your own.
 
 <!-- features: made by scripts/site.mjs -->
-- 190+ real cross country courses, from Mt. SAC, Van Cortlandt Park, Holmdel Park and LaVern Gibson to Parliament Hill in London
-- The real 5K, 6K, 8K and 10K routes, where a map of them exists (130+ courses)
-- Quick race: pick a course and go
-- Career: a runner from freshman year to the pros, with the real State meets, nationals and pro clubs
-- Coaching: run a high school or college team
-- Race friends on one screen or online
-- Guillotine races: the last runners are cut at each checkpoint
-- Track, indoors and out, on 16 real tracks, with relays and the steeplechase
-- A race of the day, the same for everyone
+- 190+ real cross country courses. Mt. SAC is in, and Van Cortlandt, and Parliament Hill in London
+- The real race route on 130+ of them, traced from a map
+- Quick race on any course
+- A career that starts freshman year of high school, with the real State meets
+- College after that, and a pro club if you get good enough
+- Coaching a high school or college team
+- Racing friends on one screen or online
+- Guillotine races, where the last runners are cut at each checkpoint
+- 16 real tracks, 5 of them indoors
+- One race a day that is the same for everyone
 <!-- /features -->
 
 No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
