@@ -60,13 +60,14 @@ export const DIP_M = 8;
 
 /**
  * A meet's forecast before the race exists (the career and team-manager previews): seeded by
- * the save and the meet, so the preview and the race agree. Cross country only. `month`: the
+ * the save and the meet, so the preview and the race agree. None indoors. `month`: the
  * meet's (schedule.js meetMonth), for the time of year's temperature.
  * @param {Course|null|undefined} course @param {number} seed @param {number|null} [month]
  * @param {boolean} [was] by the rule of before the climate table, for what began under it
  */
 export function meetForecast(course, seed, key = '', month = null, was = false) {
-  if (!course || course.track) return null;
+  if (!course) return null;
+  if (course.track) return course.indoor || was ? null : rollForecast(course, new RNG((seed + hashStr(String(key))) >>> 0));
   const at = (seed + hashStr(String(key))) >>> 0;
   return (was ? null : rollForecast(course, new RNG(at), { month })) ?? makeForecast(course, new RNG(at),
       { typicalWind: VENUE_WIND[course.id] ?? 2, month });
@@ -200,7 +201,8 @@ export class Race {
     if (evPlan) setupEvent(this, evPlan);
     /** @type {Forecast|null} */ this.forecast = null;
     /** @type {LiveWeather|null} */ this.weather = null;
-    if (!course.track && cfg.weather !== false) this.setWeather(seed);
+    // (an outdoor track only when it comes with its forecast: one from before has the still weather it had)
+    if ((!course.track || (cfg.forecast && !course.indoor)) && cfg.weather !== false) this.setWeather(seed);
     this.t = 0;
     this.done = false;
     /** @type {import('./types.js').LogEvent[]} */ this.events = [];
