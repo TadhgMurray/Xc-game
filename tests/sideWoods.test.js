@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OPEN, viewOf } from '../tools/structures.mjs';
+import { roofSolid } from '../js/render/sideScenery.js';
 import { sideWoods } from '../js/render/sideWoods.js';
 import { treePlan } from '../js/render/pixelArt.js';
 
@@ -35,4 +36,16 @@ test('side view: a clump of brush is the same each time, its plants all inside i
       assert.ok(q.x - half > -1e-9 && q.x + half < 1 + 1e-9 && q.y + q.h <= 1.001, `${kind}: ${JSON.stringify(q)}`);
     }
   }
+});
+test('side view: a tree\'s top is left out behind a roof of leaves, never behind bare limbs', () => {
+  const sc = (/** @type {string} */ trees, runs = [[0, 500]]) => /** @type {any} */ ({ pixel: true, theme: { trees }, side: { canopy: { height: 200 }, stand: { runs } }, H: 700, W: 1200, insetBottom: 0,
+    insetTop: 0, ppm: 20, basePpm: 20, dpr: 1, dpm: 10, track: { D: 5000, widthAt: () => 5 }, ly: () => 500, vd: () => 5, depthScale: () => 1, sx: (/** @type {number} */ s) => s * 20 });
+  for (const kind of ['autumn', 'summer', 'conifer', 'oak']) { const r = roofSolid(sc(kind), 100, 160); assert.ok(r && r.y > 0, kind); }
+  for (const kind of ['bare', 'poplar']) assert.equal(roofSolid(sc(kind), 100, 160), null, kind);
+  assert.equal(roofSolid(sc('autumn', [[900, 1200]]), 100, 160), null, 'nor out in the open');
+});
+test('side view: the brush in a winter wood is brown, as it is from behind', () => {
+  const cols = (/** @type {boolean} */ winter) => new Set(/** @type {any} */ (treePlan('brush', 77, false, winter)).parts.map((/** @type {any} */ q) => q.col));
+  const summer = cols(false), winter = cols(true);
+  for (const c of winter) assert.ok(!summer.has(c), c);
 });

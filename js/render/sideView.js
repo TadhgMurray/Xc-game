@@ -842,15 +842,16 @@ function foreground(sc, ctx, s0, s1) {
     }
   }
   ctx.stroke();
+  /** @type {number[]} */ const up = [];
   for (const it of nearItems(sc, s0, s1)) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), k = sc.depthScale(it.d) * ppm;
-    if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k); continue; }
+    if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k); up.push(x); continue; }
     ctx.save();
     drawSpectator(ctx, x, y, k, { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin,
       -0.3) }, sc.time);
     ctx.restore();
   }
-  if (isXc(sc)) sideCanopy(sc, ctx, s0, s1); // leaves (or bare branches) overhead in the woods
+  if (isXc(sc)) sideCanopy(sc, ctx, s0, s1, up); // leaves (or bare branches) overhead in the woods
 }
 
 /** trunks in the woods and the odd fan where the racing is, in front of the action, far to near

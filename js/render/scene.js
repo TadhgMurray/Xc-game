@@ -649,7 +649,7 @@ export class Scene {
   /** @param {TreeKind} kind @param {RNG} R @param {number} hPx @returns {TreeSprite} */
   makeTree(kind, R, hPx) {
     if (this.pixel) {
-      const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves);
+      const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves, this.theme.trees === 'bare' || this.theme.trees === 'poplar');
       return Object.assign(pixelTree(P, Math.min(hPx, 160), this.sunDir),
         { plan: P });
     }

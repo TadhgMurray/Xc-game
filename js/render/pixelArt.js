@@ -28,6 +28,7 @@ import { TAU, hash } from './sceneryShared.js';
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c', '#9a7a2a'];
 /** the brush, where it has turned */ const TURNED = ['#c8932c', '#b5782a', '#a9a03a'];
 const SUMMER = ['#5d7f3a', '#6b8a3e', '#4f7436', '#7c8f3e'];
+/** the brush in a winter wood, as it is from behind (chaseGL.js underJob) */ const WINTER = ['#5c4e3e', '#685a44', '#544e3c', '#4a5632'];
 // 2x2 ordered dither, centered on zero
 const B2 = [-0.375, 0.125, 0.375, -0.125];
 const b2 = (/** @type {number} */ x, /** @type {number} */ y) => B2[((y & 1) << 1) | (x & 1)];
@@ -114,13 +115,13 @@ class Pix {
 /**
  * The tree's shape, worked out once from its seed in units of its height, so it can be drawn
  * at any size and stay the same tree.
- * @param {string} kind @param {number} seed @param {boolean} autumn @returns {TreePlan}
+ * @param {string} kind @param {number} seed @param {boolean} autumn @param {boolean} [winter] the leaves are down (for brush) @returns {TreePlan}
  */
-export function treePlan(kind, seed, autumn) {
+export function treePlan(kind, seed, autumn, winter = false) {
   const R = new RNG(seed);
   const wk = WIDTH[kind] ?? 0.95;
   const cx = 0.5 + R.range(-0.03, 0.03);
-  if (kind === 'bush' || kind === 'fern' || kind === 'brush' || kind === 'wall') return plantPlan(R, kind, seed, autumn);
+  if (kind === 'bush' || kind === 'fern' || kind === 'brush' || kind === 'wall') return plantPlan(R, kind, seed, autumn ? TURNED : null, winter ? WINTER : SUMMER);
   if (kind === 'conifer') {
     return { form: 'conifer', kind, seed, wk, cx, tiers: R.int(6, 9), lean: R.range(-0.02, 0.02),
         bot: R.range(0.6, 0.84), col: R.pick(['#2c4632', '#2f4a36', '#34503a', '#2a4030']) };
@@ -215,7 +216,7 @@ export function pixelTree(P, h, sunDir = 1) {
   switch (P.form) {
     case 'conifer': conifer(px, P, sunDir, barkAt, bark); break;
     case 'palm': palm(px, P, sunDir, [bark[0], barkAt]); break;
-    case 'bare': limbsOf(px, P, barkAt, bark[0]); break;
+    case 'bare': limbsOf(px, P, barkAt, bark[1]); break;
     case 'plant': plant(px, P, sunDir); break;
     case 'crown': { // (its limbs show through the gaps, its trunk stands before the leaves behind it)
       const wood = new Pix(px.w, px.h);
@@ -379,14 +380,14 @@ function plant(px, P, sunDir) {
   }
 }
 /** a plant by itself, or several in one picture, far quicker to draw: a clump of brush, a stretch of thicket with young trees in it
- * @param {RNG} R @param {string} kind @param {number} seed @param {boolean} autumn @returns {PlantPlan} */
-function plantPlan(R, kind, seed, autumn) {
+ * @param {RNG} R @param {string} kind @param {number} seed @param {string[] | null} turned @param {string[]} green @returns {PlantPlan} */
+function plantPlan(R, kind, seed, turned, green) {
   const wk = WIDTH[kind] ?? 1;
   /** @type {PlantPart[]} */ const parts = [];
   /** @param {PlantPart['of']} of @param {number} x @param {number} y @param {number} h @param {number} lit */
   const put = (of, x, y, h, lit) => {
     const pw = WIDTH[of] ?? 1, half = Math.min(0.5, (h * pw) / wk / 2);
-    parts.push({ of, k: R.int(0, 7), x: clamp(x, half, 1 - half), y, h, wk: pw, lit, flip: R.chance(0.5), col: autumn && of !== 'fern' && of !== 'thicket' && R.chance(0.24) ? R.pick(TURNED) : R.pick(SUMMER) });
+    parts.push({ of, k: R.int(0, 7), x: clamp(x, half, 1 - half), y, h, wk: pw, lit, flip: R.chance(0.5), col: turned && of !== 'fern' && of !== 'thicket' && R.chance(0.24) ? R.pick(turned) : R.pick(green) });
   };
   if (kind === 'brush') {
     for (let i = 0; i < 2; i++) put(R.chance(0.3) ? 'fern' : 'bush', R.next(), 0, R.range(0.32, 0.5), 0);

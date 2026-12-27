@@ -166,8 +166,9 @@ export function drawSideMid(sc, ctx) {
  * One fill under the full canopy; at each edge of the woods, 2 m strips that slide up out of the
  * frame.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
+ * @param {number[]} [up] where trunks by the lens go up into it, across the frame: it hangs lower there, over their tops
  */
-export function sideCanopy(sc, ctx, s0, s1) {
+export function sideCanopy(sc, ctx, s0, s1, up = []) {
   const S = sc.side;
   if (!S.canopy) return;
   const pat = (S.canopyPat ??= ctx.createPattern(S.canopy, 'repeat-x'));
@@ -199,8 +200,21 @@ export function sideCanopy(sc, ctx, s0, s1) {
       }
     }
   }
+  // (the same leaves twice more, from farther along so they don't repeat what is over them)
+  if (leafy(sc)) for (const x of up) for (const low of [0.4, 0.8]) {
+    const r = hh * 1.5, n = 24, w = (2 * r) / n;
+    for (let i = 0; i < n; i++) {
+      const u = Math.abs((i + 0.5) / n * 2 - 1), y = hh * (low * Math.sqrt(1 - u * u) - 0.1), xa = Math.round(x - r + i * w), xb = Math.round(x - r + (i + 1) * w);
+      if (xb < 0 || xa > sc.W || y < 0) continue;
+      pat.setTransform(new DOMMatrix([k0, 0, 0, k0 * ky, x0 + hh * low * 3, y]));
+      ctx.fillRect(xa, y, xb - xa, hh);
+    }
+  }
   ctx.globalAlpha = ga;
 }
+
+/** whether the roof is leaves, not bare limbs (makeCanopy) @param {XcScene} sc */
+const leafy = (sc) => sc.pixel && sc.theme.trees !== 'bare' && sc.theme.trees !== 'poplar';
 
 /**
  * How far down the frame the leaves overhead leave nothing to see behind them (CSS pixels), over all of the woods that begin and end at
@@ -208,7 +222,7 @@ export function sideCanopy(sc, ctx, s0, s1) {
  */
 export function roofSolid(sc, s0, s1) {
   const runs = sc.side.stand?.runs;
-  if (!sc.pixel || !sc.side.canopy || !runs?.some(([a, b]) => b > s0 && a < s1)) return null;
+  if (!leafy(sc) || !sc.side.canopy || !runs?.some(([a, b]) => b > s0 && a < s1)) return null;
   const hh = canopyDepth(sc, s0, s1);
   return hh > (sc.H - sc.insetBottom) * 0.07 ? { y: Math.floor(hh * ROOF_SOLID) - 1, runs } : null;
 }
