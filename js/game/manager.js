@@ -1019,7 +1019,7 @@ function makeProspects(d, rng, portalToo = true, portalOnly = false) {
   const out = [];
   const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5;
   const off = () => base + rng.normal(0, 3);
-  const portal = portalToo ? TM.portalIn(d, rng, (yr) => freshAthlete(rng, d, yr, off() - 1, out)) : [];
+  const portal = portalToo ? TM.portalIn(d, rng, (yr, r = rng) => freshAthlete(r, d, yr, base + r.normal(0, 3) - 1, out)) : [];
   for (let i = 0; i < n + portal.length; i++) {
     const p = i < n ? freshAthlete(rng, d, 1, off(), out) : portal[i - n];
     // a few real gems in every class
