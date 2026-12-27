@@ -1,6 +1,7 @@
-// The light of a race run at night (light.js) laid over its finished picture, before it goes on the page: the dark, with the
-// lamps' pools of light in it. A small picture of light, a few art pixels to each of its own, in even steps like the rest,
-// multiplied with what is there; the lamps' glow is added. (Morning's and evening's low sun: sunLight.js. Mist: mist.js.)
+// The light of a race run at night (light.js) on its finished picture: the dark, with the lamps' pools of light in it, and the
+// lamps' glow. The dark is a small picture of light, Q art pixels to each of its own, in even steps like the rest, which the
+// palette pass multiplies what it makes by (gpuQuant.js; darken here where that is done in JavaScript). The lamps and their glow
+// go on the page after it. (Morning's and evening's low sun: sunLight.js. Mist: mist.js.)
 import { clamp, hexToRgb, lerp } from '../util.js';
 import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
 
@@ -10,7 +11,7 @@ import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
 /** what shines in this frame: put in as it is drawn, so none that isn't @typedef {{ heads: Head[], masts: Head[], board: number[] | null }} Shining */
 /** colors down the picture: how far down (0 to 1) and which @typedef {[number, number[]][]} Stops */
 
-/** art pixels to one of the light's */ const Q = 3;
+/** art pixels to one of the light's */ export const Q = 3;
 /** in how many steps */ const STEP = 255 / 28;
 const LUT = [0, 0.5, 0.75, 0.25].map((b) => Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, Math.floor(v / STEP + b) * STEP)));
 const rgb = (/** @type {string} */ h) => hexToRgb(h);
@@ -19,18 +20,7 @@ const DARK = { land: ['#1b2348', '#3a4472', '#5f6b98', '#7683b0'].map(rgb), trac
 const LAMP = [255, 238, 205], WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
 /** a pool's light from its middle out: this much at 0.45 of its reach, none at the end */ const KNEE = 0.45, AT_KNEE = 0.8;
 
-/** the small pictures, one of each for everything drawn here @type {Record<string, { cv: HTMLCanvasElement, c: Ctx, im: ImageData, key: string }>} */ const MAPS = {};
-/** @param {string} name @param {number} w @param {number} h */
-function map(name, w, h) {
-  let m = MAPS[name];
-  if (!m || m.im.width !== w || m.im.height !== h) {
-    const cv = m?.cv ?? document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    const c = /** @type {Ctx} */ (cv.getContext('2d', { willReadFrequently: true }));
-    m = MAPS[name] = { cv, c, im: c.createImageData(w, h), key: '' };
-  }
-  return m;
-}
+/** the picture of light, one for everything drawn here @type {ImageData | null} */ let MAP = null;
 /** the color so far down @param {Stops} stops @param {number} t @param {number[]} out */
 function down(stops, t, out) {
   let i = 0;
@@ -85,62 +75,56 @@ function steps({ width: w, height: h, data: D }) {
     for (let x = 0; x < w; x++, o += 4) { const T = x & 1 ? B : A; D[o] = T[D[o]]; D[o + 1] = T[D[o + 1]]; D[o + 2] = T[D[o + 2]]; D[o + 3] = T[D[o + 3]]; }
   }
 }
-/** laid over the picture @param {Ctx} out @param {number} A its pixels to one of the light's @param {HTMLCanvasElement} cv @param {GlobalCompositeOperation} how
- * @param {number} [y0] only these rows of it @param {number} [n] */
-function put(out, A, cv, how, y0 = 0, n = cv.height) {
-  out.save(); out.setTransform(1, 0, 0, 1, 0, 0);
-  out.imageSmoothingEnabled = true; out.imageSmoothingQuality = 'low'; out.globalCompositeOperation = how;
-  out.drawImage(cv, 0, y0, cv.width, n, 0, y0 * A, cv.width * A, n * A); out.restore();
-}
-
 /**
- * The finished picture in its light, in art pixels still (a quarter of the work it is on the page): what goes on the page instead of it.
- * @param {Scene} sc @param {HTMLCanvasElement} img @param {number} k its pixels to an art pixel @returns {HTMLCanvasElement}
+ * A night's light on this frame, for its palette pass: Q art pixels to each of its own (null: no lamps are lit).
+ * @param {Scene} sc @param {number} hz the horizon, down the page @returns {ImageData | null}
  */
-export function lit(sc, img, k) {
-  const { width: w, height: h } = img, n = Math.min(h, Math.ceil((sc.clipRow + 2) * k)); // (none of what the page covers)
-  const cv = (sc.litCv ??= document.createElement('canvas'));
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const c = /** @type {Ctx} */ (cv.getContext('2d', { alpha: false }));
-  c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = false; c.globalAlpha = 1; c.globalCompositeOperation = 'copy';
-  c.drawImage(img, 0, 0, w, n, 0, 0, w, n); c.globalCompositeOperation = 'source-over';
-  lightOver(sc, c, k, n / k);
-  return cv;
+export function darkOf(sc, hz) {
+  if (!sc.light.lamps) return null;
+  const { W, H, artPx, devDpr } = sc, A = (artPx * Q) / devDpr, full = H / A;
+  return night(sc, { A, w: Math.ceil(W / A), h: Math.ceil(Math.min(full, (sc.clipRow + 2) / Q)), full, Hv: H - sc.insetBottom, hz }); // (none of what the page covers)
 }
-
-/** @param {Scene} sc @param {Ctx} out the picture @param {number} k its pixels to an art pixel @param {number} [rows] how many rows of art pixels of it show */
-export function lightOver(sc, out, k, rows = Infinity) {
-  const L = sc.light, on = sc.shining;
-  if (L.lamps) {
-    const { W, H, artPx, devDpr } = sc, A = (artPx * Q) / devDpr, full = H / A, Hv = H - sc.insetBottom, v = sc.view === 'chase' ? sc.chase : null;
-    const hz = v ? v.cyS - v.F * Math.tan(v.pitch) : sc.horizonY + Hv * 0.06; // the horizon, down the picture
-    const o = { A, w: Math.ceil(W / A), h: Math.ceil(Math.min(full, rows / Q)), full, Hv, hz, px: Q * k };
-    night(sc, out, o);
+/** two of its rows, blended @type {Int32Array} */ let ROW = new Int32Array(0);
+/** color v with this much of its red, green and blue, 65536 for all @param {number} v @param {number} r @param {number} g @param {number} b */
+const part = (v, r, g, b) => ((v & 255) * r + 32768) >>> 16 | (((v >> 8) & 255) * g + 32768) >>> 16 << 8 | (((v >> 16) & 255) * b + 32768) >>> 16 << 16 | 0xff000000;
+/** The picture's pixels in that light, in place, as the shader has them: each its own blend of the four nearest. @param {ImageData} img @param {ImageData} M */
+export function darken(img, M) {
+  const w = img.width, h = Math.min(img.height, M.height * Q), P = new Int32Array(img.data.buffer, img.data.byteOffset, w * h), D = M.data, n = M.width;
+  if (ROW.length < (n + 2) * 3) ROW = new Int32Array((n + 2) * 3);
+  const R = ROW, last = (n + 1) * 3;
+  for (let y = 0, i = 0; y < h; y++) {
+    const m = (y / Q) | 0, a = m * n * 4, b = clamp(m + y - m * Q - 1, 0, M.height - 1) * n * 4, end = i + w;
+    // (thirds, down and then across: two of the nearest and one of the next, or all of the nearest in its middle. 7311 / 256: 65536 / (9 * 255))
+    for (let o = 3, q = 0; o < last; o += 3, q += 4) for (let k = 0; k < 3; k++) R[o + k] = ((2 * D[a + q + k] + D[b + q + k]) * 7311) >> 8;
+    for (let k = 0; k < 3; k++) { R[k] = R[k + 3]; R[last + k] = R[last - 3 + k]; }
+    for (let c = 3; i < end; c += 3) {
+      const r = R[c], g = R[c + 1], l = R[c + 2];
+      P[i] = part(P[i], 2 * r + R[c - 3], 2 * g + R[c - 2], 2 * l + R[c - 1]); i++;
+      if (i < end) { P[i] = part(P[i], 3 * r, 3 * g, 3 * l); i++; }
+      if (i < end) { P[i] = part(P[i], 2 * r + R[c + 3], 2 * g + R[c + 4], 2 * l + R[c + 5]); i++; }
+    }
   }
-  on.heads.length = on.masts.length = 0; on.board = null;
 }
-/** @typedef {{ A: number, w: number, h: number, full: number, Hv: number, hz: number, px: number }} Size A: css pixels to one of the light's; w, h: how many of those,
- * full: down to the foot of the page; hz: the horizon; px: the picture's pixels to one */
+/** @typedef {{ A: number, w: number, h: number, full: number, Hv: number, hz: number }} Size A: css pixels to one of the light's; w, h: how many of those,
+ * full: down to the foot of the page; hz: the horizon */
 /** how much of the way ahead is under trees @param {Scene} sc @param {number} s */
 function woodsBy(sc, s) {
   let n = 0;
   for (let i = 0; i < 16; i++) if (sc.inWoods(clamp(s + i * 4, 0, sc.track.D - 1))) n++;
   return n / 16;
 }
-/** The dark, but for where a lamp shines: what none reaches keeps enough light to run by. @param {Scene} sc @param {Ctx} out @param {Size} o */
-function night(sc, out, { A, w, h, full, Hv, hz, px }) {
-  const tr = !!sc.course.track, on = sc.shining, m = map('light', w, h), at = clamp(hz / sc.H, 0.05, 0.95), [a, b, c, d] = tr ? DARK.track : DARK.land;
+/** The dark, but for where a lamp shines: what none reaches keeps enough light to run by. @param {Scene} sc @param {Size} o */
+function night(sc, { A, w, h, full, Hv, hz }) {
+  const tr = !!sc.course.track, on = sc.shining, m = MAP?.width === w && MAP.height === h ? MAP : (MAP = new ImageData(w, h)), at = clamp(hz / sc.H, 0.05, 0.95), [a, b, c, d] = tr ? DARK.track : DARK.land;
   const wood = tr ? 0 : Math.max(sc.light.park, woodsBy(sc, sc.view === 'chase' ? sc.chase?.cs ?? 0 : sc.camS));
   // (a stadium is lit from its masts: even over the track, fading into the stands)
   const y0 = (hz - Hv * 0.2) / sc.H, y1 = (hz + Hv * 0.12) / sc.H;
-  m.key = '';
   rows(h, full, [[0, a], [at * 0.85, b], [at, mixed(c, WOODS, wood * 0.6)], [1, mixed(d, WOODS, wood)]], tr ? (t) => clamp((t - y0) / (y1 - y0), 0, 1) : null);
-  fill(m.im);
-  if (!tr) for (const p of pools(sc, A, hz)) pool(m.im, p, hz / A, (Hv * 0.22) / A);
-  if (on.board) screen(m.im, on.board.map((v) => v / A));
-  steps(m.im); m.c.putImageData(m.im, 0, 0);
-  put(out, px, m.cv, 'multiply');
-  glows(sc, out, px / A);
+  fill(m);
+  if (!tr) for (const p of pools(sc, A, hz)) pool(m, p, hz / A, (Hv * 0.22) / A);
+  if (on.board) screen(m, on.board.map((v) => v / A));
+  steps(m);
+  return m;
 }
 /** the scoreboard's own light @param {ImageData} im @param {number[]} b */
 function screen({ width: w, height: h, data: D }, [x0, y0, x1, y1]) {
@@ -181,20 +165,37 @@ function glowPic() {
   return cv;
 }
 /** @type {HTMLCanvasElement | null} */ let PIC = null;
-/** the lamps themselves, as bright as by day, and their glow @param {Scene} sc @param {Ctx} out @param {number} k its pixels to a css pixel */
-function glows(sc, out, k) {
-  const { heads, masts } = sc.shining, P = (PIC ??= glowPic()), a = sc.artPx / sc.devDpr;
-  if (!heads.length && !masts.length) return;
-  const sn = (/** @type {number} */ x) => Math.round(x / a) * a;
-  out.save(); out.setTransform(k, 0, 0, k, 0, 0); out.globalCompositeOperation = 'screen'; out.imageSmoothingEnabled = true; // (a row of them far off no white wall)
-  const at = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ by) => { if (by > 0.02) { out.globalAlpha = by; out.drawImage(P, sn(x - r), sn(y - r), sn(2 * r), sn(2 * r)); } };
-  for (const q of heads) {
-    const bw = Math.max(2 * a, sn(q.k * 1.5)), bh = Math.max(a, sn(q.k * 0.55));
-    out.globalAlpha = 1; out.fillStyle = '#ece6cf'; out.fillRect(sn(q.x - bw / 2), sn(q.y - bh), bw, bh);
-    at(q.x, q.y - bh / 2, GLOW.reach * q.k + 2 * a, GLOW.by * GLOW.seen(q.k));
+/** that glow, so many art pixels across, by how many @type {Map<number, HTMLCanvasElement>} */ const GLOWS = new Map();
+/** @param {number} n */
+function glowOf(n) {
+  let cv = GLOWS.get(n);
+  if (!cv) {
+    if (GLOWS.size > 60) GLOWS.clear();
+    cv = document.createElement('canvas'); cv.width = cv.height = n;
+    /** @type {Ctx} */ (cv.getContext('2d')).drawImage((PIC ??= glowPic()), 0, 0, n, n);
+    GLOWS.set(n, cv);
   }
-  for (const q of masts) at(q.x, q.y, q.k, GLOW.by);
-  out.restore();
+  return cv;
+}
+/** The lamps themselves, as bright as by day, and their glow, on the page once the picture is: in its art pixels still. What shone in this frame is
+ * done with. @param {Scene} sc @param {Ctx} out */
+export function glows(sc, out) {
+  const on = sc.shining, { heads, masts } = on, A = sc.artPx, k = sc.devDpr / A, dx = Math.round(sc.sub[0]), dy = Math.round(sc.sub[1]);
+  if (sc.light.lamps && (heads.length || masts.length)) {
+    out.save(); out.setTransform(A, 0, 0, A, dx, dy); out.globalCompositeOperation = 'screen'; out.imageSmoothingEnabled = false; // (a row of them far off no white wall)
+    const at = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r, /** @type {number} */ by) => {
+      const n = Math.round(2 * r * k), l = Math.round((x - r) * k), t = Math.round((y - r) * k);
+      if (by > 0.02 && n > 0 && l < sc.W * k && t < sc.H * k && l + n > 0 && t + n > 0) { out.globalAlpha = by; out.drawImage(glowOf(n), l, t); }
+    };
+    for (const q of heads) {
+      const bw = Math.max(2, Math.round(q.k * 1.5 * k)), bh = Math.max(1, Math.round(q.k * 0.55 * k));
+      out.globalAlpha = 1; out.fillStyle = '#ece6cf'; out.fillRect(Math.round(q.x * k - bw / 2), Math.round(q.y * k - bh), bw, bh);
+      at(q.x, q.y - bh / k / 2, GLOW.reach * q.k + 2 / k, GLOW.by * GLOW.seen(q.k));
+    }
+    for (const q of masts) at(q.x, q.y, q.k, GLOW.by);
+    out.restore();
+  }
+  heads.length = masts.length = 0; on.board = null;
 }
 
 /** A lamp on its post, as it stands in the picture. @param {Ctx} ctx @param {Head} p its foot @param {Shining} on @param {number} a an art pixel */

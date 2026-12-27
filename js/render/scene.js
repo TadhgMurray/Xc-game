@@ -17,7 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
-import { lightOver, lit } from './lightOver.js';
+import { glows } from './lightOver.js';
 import { lookOf, lookOver } from './sunLight.js';
 import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
@@ -216,7 +216,6 @@ export class Scene {
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
     /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
-    /** the picture in its light (lightOver.js lit) @type {HTMLCanvasElement | undefined} */ this.litCv = undefined;
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
@@ -257,7 +256,7 @@ export class Scene {
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
     // and its pictures: something on the page can still hold the scene until the next race (tens of MB of canvases)
-    this.pp = null; this.side = null; this.art = null; this.litCv = undefined; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
+    this.pp = null; this.side = null; this.art = null; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
   }
 
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
@@ -1002,13 +1001,11 @@ export class Scene {
     return [s0, s1];
   }
 
-  /** a low sun's light over this frame, done with its palette pass (none: null) */
+  /** a low sun's or a night's light over this frame, done with its palette pass (none: null) */
   look() {
     const v = this.view === 'chase' ? this.chase : null;
     return lookOf(this, v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06);
   }
-  /** the finished picture under the lamps of a night race: itself, by day @param {HTMLCanvasElement} img */
-  inLight(img) { return !this.light.lamps ? img : lit(this, img, img.width / /** @type {HTMLCanvasElement} */ (this.art).width); }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
@@ -1022,7 +1019,8 @@ export class Scene {
         const out = this.out, A = this.artPx;
         one.gq.look = this.gq.look; one.show(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(one.g.cv), art.width * A, art.height * A);
+        this.blit(out, one.g.cv, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1030,7 +1028,8 @@ export class Scene {
       if (!hasFine) {
         const out = this.out, A = this.artPx, g = this.gq.render(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1038,7 +1037,8 @@ export class Scene {
       if (this.gq.gl2 && L.recs.every((r) => r.alpha >= 1)) {
         const out = this.out, A = this.artPx, g = this.gq.renderWithFine(art, L);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1060,7 +1060,7 @@ export class Scene {
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
-      if (this.light.lamps) lightOver(this, out, A);
+      glows(this, out);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
