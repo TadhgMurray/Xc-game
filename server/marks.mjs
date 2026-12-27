@@ -16,13 +16,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { anyRoute, boardKey, dayKey, faster, keeps, okKey } from '../js/game/boards.js';
+import { anyRoute, boardKey, dayKey, faster, keeps, okKey, plainKey, wxKey } from '../js/game/boards.js';
 import { ENGINE } from '../js/sim/engine.js';
 import { okSent } from '../js/game/markCheck.js';
+import { wxAt } from '../js/sim/forecast.js';
 import { accountId, deviceId } from './numbers.mjs';
 import { okName, shownName } from '../js/game/okName.js';
 
-const QUEUE = 300, EACH = 3, BOARDS = 6000, SHOWN = 100;
+const QUEUE = 300, EACH = 3, BOARDS = 20000, SHOWN = 100;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const isId = (s) => typeof s === 'string' && /^[ad][0-9a-f]{16}$/.test(s);
 const today = (t) => Math.floor(t / 864e5);
@@ -74,7 +75,9 @@ export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3
   }
   function settle(x, c) {
     if (!x || !c || c.key !== x.key || x.s.l.e !== ENGINE) { if (x) say(x.id, x.key, 'no'); return; }
-    place(x.key, { id: x.id, n: x.name, rn: okName(c.rn) ? shownName(c.rn) : '', r: c.r, t: c.t, d: x.d, e: x.s.l.e });
+    const row = { id: x.id, n: x.name, rn: okName(c.rn) ? shownName(c.rn) : '', r: c.r, t: c.t, d: x.d, e: x.s.l.e, ...(c.wx ? { w: c.wx } : {}) };
+    place(x.key, row);
+    if (c.wx) place(wxKey(x.key, c.wx), row); // (and on the board of its weather)
     say(x.id, x.key, 'ok');
   }
   /** would this time be listed? '' or why not */
@@ -110,7 +113,7 @@ export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3
     const B = boards.get(key), rows = B?.rows ?? [], i = rows.findIndex((r) => r.id === me), mine = kin.get(anyRoute(key)) ?? [];
     const shown = rows.slice(0, SHOWN);
     if (i >= SHOWN) shown.push(rows[i]);
-    const stem = key[0] === 'x' ? key.split('|') : null;
+    const stem = plainKey(key)[0] === 'x' ? plainKey(key).split('|') : null;
     const Ds = stem ? [...new Set([...boards.values()].flatMap((b) => { const p = b.key.split('|'); return b.rows.length && p[0] === 'x' && p[1] === stem[1] && p[3] === stem[3] ? [+p[4]] : []; }))] : [];
     const told = (l) => l.map((r) => ({ ...r, no: numbers.of(r.id) }));
     return { rows: told(shown), of: rows.length, me: i < 0 ? null : i + 1, old: mine.filter((k) => k !== key).map((k) => told(boards.get(k).rows.slice(0, 10))).filter((r) => r.length), Ds };
@@ -125,7 +128,8 @@ export function marksApi({ dir, numbers, now, limited, log, changed, slow = 90e3
     const key = s.same ?? (s.day != null ? dayKey(s.day) : boardKey(s.o.c, s.o.div, s.o.D));
     if (key !== b.b || !okKey(key)) return [400, { error: "That run isn't for that board." }];
     if (s.day != null && s.day !== today(now()) && s.day !== today(now() - 36e5)) return [400, { error: 'That day is over.' }];
-    const why = no(key, id, s.l.t);
+    // (one that isn't your best there may still be your best in its weather; whether it was that weather is seen when it's run again)
+    const wx = s.o && key[0] === 'x' ? wxAt({ id: s.o.c }, s.o.fc?.type) : null, all = no(key, id, s.l.t), why = all && wx ? no(wxKey(key, wx), id, s.l.t) : all;
     if (why) return [200, { id, s: why }];
     if (waits.length >= QUEUE) return [503, { error: 'Too many runs are waiting. Try again later.' }];
     if (waits.filter((q) => q.id === id).length >= EACH || limited('mk:' + id, perHour, 36e5) || limited('mi:' + ip, perHour * 4, 36e5)) return [429, { error: 'Too many runs at once. Try again later.' }];

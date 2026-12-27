@@ -13,6 +13,9 @@ import { SEASON, TYPICAL, seasonTemp } from './weather.js';
 /** the kinds of weather there are to pick, in this order, and what they're called @type {Record<WxKind, string>} */
 export const WEATHERS = { clear: 'Clear', partly: 'Partly cloudy', overcast: 'Overcast', mist: 'Mist', fog: 'Fog', drizzle: 'Drizzle', rain: 'Rain', heavy: 'Heavy rain',
   wind: 'Windy', heat: 'Hot', sleet: 'Sleet', snow: 'Snow' };
+/** and as a run is said to have been in it @type {Record<WxKind, string>} */
+export const IN_WX = { clear: 'in clear weather', partly: 'in partly cloudy weather', overcast: 'under overcast skies', mist: 'in mist', fog: 'in fog', drizzle: 'in drizzle', rain: 'in rain',
+  heavy: 'in heavy rain', wind: 'in wind', heat: 'in heat', sleet: 'in sleet', snow: 'in snow' };
 /** a kind picked, or null: random @param {unknown} x @returns {WxKind | null} */
 export const cleanWx = (x) => (typeof x === 'string' && Object.hasOwn(WEATHERS, x) ? /** @type {WxKind} */ (x) : null);
 
@@ -89,6 +92,16 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
     pWind: pick ? 0 : round(clamp(0.06 + wm * 0.02, 0.05, 0.25)), windKind: rng.chance(0.55) ? 'up' : 'swing',
   };
 }
+/** Is a forecast the kind it says? (It comes with a run sent from elsewhere.) @param {Forecast} fc */
+function fits(fc) {
+  const k = cleanWx(fc.type), wet = k && WET[k], windy = fc.wind?.speed >= WINDY;
+  if (!k || !(fc.wind?.speed >= 0)) return false;
+  if (wet) return fc.rain0 >= wet[2] && fc.rain0 <= wet[3] && fc.kind0 === (k === 'snow' || k === 'sleet' ? k : 'rain');
+  return fc.rain0 === 0 && !fc.kind0 && (fc.sky === 'fog') === (k === 'fog') && (k === 'heat' ? fc.temp >= HOT : k === 'wind' ? windy : !windy);
+}
+/** The weather a race is run in, for its records: the kind at the gun, whatever comes after. Null where there is none, or a forecast of before the kinds.
+ * @param {{ course: { id: string }, weather?: unknown, forecast?: Forecast | null }} race @returns {WxKind | null} */
+export const wxOf = (race) => (race.weather && race.forecast && fits(race.forecast) ? wxAt(race.course, race.forecast.type) : null);
 /** The day for a race about to be made: from its seed, in a stream of its own, so that nothing else of the race changes. @param {Course} course @param {number} seed
  * @param {unknown} [pick] @param {import('../data/hours.js').Hour} [hour] when it is run @returns {{ forecast?: Forecast }} */
 export function dayFor(course, seed, pick, hour) {
