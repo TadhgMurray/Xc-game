@@ -68,8 +68,8 @@ export function drawRunner(v, F, r, { s }) {
     const base = onHay || hop !== 0 ? v.ptTo(q, off, onHay ? 0.5 : 0, BASE) : p;
     if (base && base !== p) { base.x -= hx; base.y -= hy; }
     if (base) {
-      if (st) st.shade(base.x, base.y, 0.46 * p.k, 0.12 * p.k); // (with the ring some have)
-      const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall || roof > 0.5 ? 0 : sunShadow(v, F, r, q, base);
+      const g = /** @type {any} */ (F.ctx), m = g.isRec ? g.m : null, sun = r.fall || roof > 0.5 ? 0 : sunShadow(v, F, r, q, base, st);
+      if (st && sun < 1) st.shade(base.x, base.y, 0.32 * p.k, 0.07 * p.k);
       // (the plain one, as nearly all are, straight into the 3D picture's list)
       if (m && !m[1] && !m[2] && !r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) {
         if (sun < 1) g.g.oval(m, base.x, base.y, 0.32 * p.k, 0.07 * p.k, ovalCol(sun), fade, g.d);
@@ -172,14 +172,14 @@ const shape = (...parts) => {
   return { P: new Float64Array(parts.flat(2)), Q: new Uint8Array(Q) };
 };
 /** whole, and with fewer corners for one too small for the rest to show (FINE_K pixels to the meter) */
-const FULL = shape(TRUNK), FEW = shape([[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]],
+const FULL = shape([...TRUNK.slice(0, 4), ...TRUNK.slice(9)], TRUNK.slice(3, 10)), FEW = shape([[0.5, -0.15], [0.6, -0.25], [0.8, -0.22], [0.8, 0.22], [0.6, 0.25], [0.5, 0.15]],
   [[0.8, -0.1], [0.97, -0.09], [0.97, 0.09], [0.8, 0.1]]), FINE_K = 45;
 /** a shadow's corners on the screen, x, y: the two legs' and the trunk's; and the legs' along and across, in pairs */
-const ST = new Float64Array(16 + FULL.P.length), LEGS = new Float64Array(16);
+const ST = new Float64Array(16 + FULL.P.length), /** how much nearer than their feet each is, m (toward the lens, the ground there hid all but the legs) */ SD = new Float64Array(8 + FULL.P.length / 2), LEGS = new Float64Array(16);
 /** how far the shadow just thrown goes across the screen, CSS pixels */ const SHADE = [0, 0];
 /** how clear the sun is: 1 in a clear sky, 0 under cloud, in rain or fog, or indoors @param {Scene} sc */
 export function sunClear(sc) {
-  if (sc.course.indoor) return 0;
+  if (sc.course.indoor || sc.light?.lamps) return 0;
   const st = sc.race.weather?.state();
   if (!st) return sc.course.weather === 'clear' ? 1 : 0;
   return clamp(1 - st.dark / 0.15, 0, 1) * clamp(1 - st.fog * 2, 0, 1);
@@ -199,13 +199,14 @@ function sunNow(v, F) {
  * On a clear day, the shadow a runner throws away from the sun, legs and all, moving with their stride: one shape,
  * its corners worked out from where they stand (a field of 200 has a hundred in the picture).
  * @param {View} v @param {Frame} F @param {Runner} r @param {Spot} q @param {Proj} foot where they stand, on the screen
- * @returns {number} how much of their shadow it was (the oval is the rest)
+ * @param {import('./steadyPeople.js').SteadyPeople | null} st who holds them still, told of it @returns {number} how much of their shadow it was (the oval is the rest)
  */
-function sunShadow(v, F, r, q, foot) {
+// eslint-disable-next-line max-params -- called for each runner, every frame
+function sunShadow(v, F, r, q, foot, st) {
   if (SUN.of !== F) sunNow(v, F);
   const { k, A, B, Z } = SUN;
   if (k < 0.05 || foot.k < SUN_K) return 0;
-  const L = r.ath.look.height * 0.95, dz = v.gnd ? slopeOut(v, r, q, L, foot.k > 60 ? 1 : 3) : 0;
+  const L = r.ath.look.height * 0.95 * (v.sc.light?.long ?? 1), dz = v.gnd ? slopeOut(v, r, q, L, foot.k > 60 ? 1 : 3) : 0;
   // the head's end and a meter to the side, as the lens has them, from the feet's
   const cx = (foot.x - v.cx) / foot.k, cy = (v.cyS - foot.y) / foot.k, td = foot.d + A[2] * L + Z[2] * dz, sd = foot.d + B[2];
   if (td < NEAR || sd < NEAR) return 0;
@@ -222,15 +223,18 @@ function sunShadow(v, F, r, q, foot) {
       G[n++] = 0.02; G[n++] = f - 0.06; G[n++] = 0.5; G[n++] = w; G[n++] = 0.5; G[n++] = w + 0.14; G[n++] = 0.02; G[n++] = f + 0.06;
     }
     const body = foot.k < FINE_K ? FEW : FULL;
+    const near = foot.d - td, out = foot.d - sd;
     let n = 0;
     for (let part = 0; part < 2; part++) {
       const P = part ? body.P : LEGS;
       for (let i = 0; i < P.length; i += 2) {
         const t = P[i], u = P[i + 1] * (1 + g * t);
+        SD[n / 2] = Math.max(0, near * t + out * P[i + 1]);
         ST[n++] = X + aX * t + bX * u; ST[n++] = Y + aY * t + bY * u;
       }
     }
-    /** @type {any} */ (ctx).g.shade(ST, n, body.Q, SUN.col, ctx.globalAlpha, /** @type {any} */ (ctx).d);
+    /** @type {any} */ (ctx).g.shade(ST, n, body.Q, SUN.col, ctx.globalAlpha, /** @type {any} */ (ctx).d, SD);
+    st?.thrown(ST, body.Q);
     return k;
   }
   sunCanvas(ctx, foot, { ax, ay, bx, by, g, sw });
@@ -306,7 +310,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
     ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
     drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
   }
-  if (xform) { ctx.restore(); sc.steady.pic = null; } // (turned: no picture of them as they are)
+  if (xform) ctx.restore();
   if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
   r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * (1 - down * 0.7) * p.k;
 }
@@ -356,6 +360,7 @@ function shadow(sc, ctx, r, { x, y, k, fade, sun }) {
     ctx.strokeStyle = r.isPlayer ? (r.tag ?? '#e2231a') : 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1.5, 0.05 * k);
     ctx.beginPath(); ctx.ellipse(x, y, 0.42 * k, 0.1 * k, 0, 0, TAU); ctx.stroke();
+    if (k >= STEADY_K) sc.steady.shade(x, y, 0.42 * k, 0.1 * k, ctx.lineWidth);
   }
   if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
 }

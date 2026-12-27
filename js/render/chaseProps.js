@@ -14,7 +14,9 @@ import { drawInfieldItem, hallBanners, lampGlow } from './trackScenery.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
 import { PROJ, SIDE } from './sceneryShared.js';
-import { millFrame } from './structures.js';
+import { lampPost } from './lightOver.js';
+import { LAMP_H, tallOf } from './light.js';
+import { behindTall, millFrame, tallNear } from './structures.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Fog} Fog */
@@ -426,7 +428,9 @@ function stadiumProp(v, ctx, it) {
   const haze = sc.theme.sky[1], fd = clamp(p.d / 500, 0, 0.55);
   if (it.k === 'mast') {
       drawMast(ctx, p.x, p.y, Math.max(top + 14, 32) * p.k, mix('#6b737c', haze, fd),
-      mix('#f6f3df', haze, fd * 0.5)); return; }
+      mix('#f6f3df', haze, fd * 0.5));
+      if (sc.light?.lamps) sc.shining.masts.push({ x: p.x, y: p.y - Math.max(top + 14, 32) * 1.05 * p.k, k: 3.4 * p.k });
+      return; }
   if (v.indoor) { // indoors the scoreboard hangs from the roof over the middle of the infield
     const q3 = v.pt(q, -(hw + (v.geom?.R ?? 0)), (v.hall?.h ?? 0) * 0.62);
     if (!q3) return;
@@ -443,6 +447,7 @@ function stadiumProp(v, ctx, it) {
   if (!q2) return;
   const w = 11 * q2.k, h = 4.6 * q2.k, y1 = q2.y - 3.2 * q2.k;
   drawBoard(ctx, q2.x - w / 2, y1 - h, q2.x + w / 2, y1, q2.y, boardInfo(sc.race), { frame: mix('#3a4048', haze, fd) });
+  sc.shining.board = [q2.x - w / 2, y1 - h, q2.x + w / 2, y1];
 }
 
 /** where what stands off meters across from the middle at s has its feet: pt()'s point @param {View} v @param {number} s
@@ -580,6 +585,18 @@ export function kmPost(v, ctx, s, n) {
   ctx.fillText(text, p.x, top + h * 0.62, w * 0.9);
 }
 
+/** whether a building stands between the lens and a lamp's head: its light goes on over the picture, and shone through the walls @param {View} v @param {number} s @param {[number, number]} at */
+function hidLamp(v, s, at) {
+  const T = v.tall;
+  if (!T?.length) return false;
+  const [x, y] = v.side(v.at(s), at[0] * (v.hw(s) + at[1]));
+  return behindTall(tallNear(T, v.cam, 280), v.cam, x, y, v.landZ(x, y) + LAMP_H * tallOf(at[1]));
+}
+/** a lamp by the course, at night @param {View} v @param {Ctx} ctx @param {number} s @param {number} side */
+export function lamp(v, ctx, s, side) {
+  const at = v.lampPlace(s, side), p = at && v.pt(spot(v, s), at[0] * (v.hw(s) + at[1]));
+  if (p && p.k > 0.3 && p.x > -4 * p.k && p.x < v.sc.W + 4 * p.k) lampPost(ctx, p, hidLamp(v, s, at) ? null : v.sc.shining, v.sc.artPx / v.sc.devDpr, tallOf(at[1]));
+}
 /** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
 const kmAt = (v, s) => { const [sd, off, late] = v.kmPlace(s), p = late && !v._laid ? null : v.pt(spot(v, s), sd * (v.hw(s) + off)); return !p || p.k < 2 || p.d < 3 ? null : p; };
 /**

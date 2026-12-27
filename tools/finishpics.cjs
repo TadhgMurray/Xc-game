@@ -2,8 +2,10 @@
 // the server draws (server/sharePic.mjs), and a browser that couldn't draw it. A small PNG a course, at the size of the game's own pixels, and
 // where its arch stands (arch.json). Nobody's race: a made-up runner, dry, no names.
 //   node tools/finishpics.cjs            the ones there are none of        node tools/finishpics.cjs vcp,holmdel    these, again
+//   node tools/finishpics.cjs all        every one, again (about 20 minutes; each old one stays till its new one is drawn)
+// Add --to <folder> to draw into another folder. It ends by saying which could not be drawn, if any, and then not with 0.
 const { chromium } = require('playwright'), { serve } = require('./pagekit.cjs'), path = require('path'), fs = require('fs'), zlib = require('zlib');
-const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'img/finish'), ART = 3, W = 1200, H = 630;
+const ROOT = path.resolve(__dirname, '..'), TO = process.argv.indexOf('--to'), OUT = TO > 0 ? path.resolve(process.argv[TO + 1]) : path.join(ROOT, 'img/finish'), ART = 3, W = 1200, H = 630;
 /** the course whose finish stands for any: a race of the day not over, and a course with no picture yet */ const ANY = 'griak';
 
 /** the colors of a picture, 256 at most, and which each pixel is: the box with the most in it is cut in two till there are enough */
@@ -27,7 +29,8 @@ function palette(px) {
 (async () => {
   const { chunk } = await import('../server/sharePic.mjs'), { COURSES, TRACKS } = await import('../js/data/courses.js'), arches = fs.existsSync(`${OUT}/arch.json`) ? JSON.parse(fs.readFileSync(`${OUT}/arch.json`, 'utf8')) : {};
   fs.mkdirSync(OUT, { recursive: true });
-  const ids = process.argv[2]?.split(',') ?? [...COURSES, ...TRACKS].map((c) => c.id).filter((id) => !fs.existsSync(`${OUT}/${id}.png`));
+  const every = [...COURSES, ...TRACKS].map((c) => c.id), asked = TO === 2 ? undefined : process.argv[2];
+  const ids = asked === 'all' ? every : asked?.split(',') ?? every.filter((id) => !fs.existsSync(`${OUT}/${id}.png`)), none = /** @type {string[]} */ ([]);
   const S = await serve(ROOT);
   let b = /** @type {any} */ (null), pg = /** @type {any} */ (null);
   for (const [i, id] of ids.entries()) {
@@ -53,7 +56,7 @@ function palette(px) {
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = ((j * ART + 1) * W + i * ART + at) * 4; out.push(d[o], d[o + 1], d[o + 2]); }
       return { px: out, arch: p.arch };
     }, [id, W, H, ART]).catch((e) => { console.log(id, e.message); return null; });
-    if (!r) { console.log(id, 'none'); continue; }
+    if (!r) { console.log(id, 'none'); none.push(id); continue; }
     const w = W / ART, h = H / ART, { pal, at } = palette(r.px), raw = Buffer.alloc((w + 1) * h), head = Buffer.alloc(13);
     for (let y = 0; y < h; y++) at.copy(raw, y * (w + 1) + 1, y * w, (y + 1) * w);
     head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 3;
@@ -62,5 +65,6 @@ function palette(px) {
     fs.writeFileSync(`${OUT}/arch.json`, `{\n${Object.keys(arches).sort().map((k) => `  "${k}": ${JSON.stringify(arches[k])}`).join(',\n')}\n}\n`);
     console.log(id, png.length, JSON.stringify(r.arch));
   }
-  await b.close(); S.close();
+  await b?.close(); S.close();
+  console.log(none.length ? `not drawn: ${none.join(',')}` : `all ${ids.length} drawn`); process.exit(none.length ? 1 : 0);
 })().catch((e) => { console.log('FAIL', e.message); process.exit(1); });

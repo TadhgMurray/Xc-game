@@ -60,5 +60,5 @@ export function raced(id) { for (const [k, of] of early) if (of === id) early.de
 export const bakedNow = () => ({ all: [...keep.keys()], early: [...early.keys()] });
 
 /** A key for what a course's look depends on: its id, theme and weather.
- * @param {{ id?: string, name?: string, weather: string, theme: object }} course */
-export const lookKey = (course) => `${course.id ?? course.name}|${course.weather}|${JSON.stringify(course.theme)}`;
+ * @param {{ id?: string, name?: string, weather: string, theme: object }} course @param {object} [theme] in the light it is seen in (light.js) */
+export const lookKey = (course, theme = course.theme) => `${course.id ?? course.name}|${course.weather}|${JSON.stringify(theme)}`;
