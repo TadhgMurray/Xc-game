@@ -25,6 +25,7 @@ import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
+import { WATER_STEPS, waterOf } from './skyFill.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -227,6 +228,37 @@ void main() {
   o = vec4(c, al);
 }`;
 
+// Open water (skyFill.js waterOf): the sky in it, more the flatter it is looked over, and a low sun's light in a path. A shader of
+// its own: a branch in the ground's was a millisecond a frame with a software GPU, on courses with no water too.
+const FS_W = `#version 300 es
+precision highp float;
+in vec3 vC; in float vD; in vec3 vP;
+uniform vec3 uCam; uniform vec4 uFog; uniform vec3 uSky; uniform vec3 uSnowC;
+uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath; uniform vec3 uBank; uniform vec4 uLens;
+out vec4 o;
+float rnd(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float swell(vec2 p) {
+  vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
+  return mix(mix(rnd(i), rnd(i + vec2(1.0, 0.0)), f.x), mix(rnd(i + vec2(0.0, 1.0)), rnd(i + 1.0), f.x), f.y);
+}
+void main() {
+  float haze = clamp(vD / uFog.x, 0.0, 1.0) * uFog.y;
+  if (vC.b < vC.r) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, haze), 1.0); return; } // (its bank)
+  vec3 d = vP - uCam;
+  float h = max(-d.z, 0.3), D = length(d.xy), g = 1.0 - h / length(d);
+  // (ripples as big as show there: a pixel is meters deep far out over it, and finer ones only flickered)
+  float c = log2(max(0.45, 1.5 * D * D / (h * uLens.z * uLens.w))), a = exp2(floor(c));
+  float n = mix(swell(vP.xy / a), swell(vP.xy / (a * 2.0) + 7.0), fract(c)) - 0.5;
+  // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
+  float t = 0.34 + 0.6 * g * g * g * g;
+  t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + n * 0.35)));
+  t = mix(t + n * 0.34, 1.0, haze);
+  vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
+  float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
+  t += on * (0.2 + 0.7 * smoothstep(0.78 - on * 0.4, 0.95 - on * 0.4, swell(vec2(aside * 60.0, log(D) * 9.0)) + n * 0.4));
+  t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + 0.5) / ${WATER_STEPS.toFixed(1)}; // (not dithered: the dots stood still on the picture as the water went by under them)
+  o = vec4(t < 0.375 ? mix(uBank, uDeep, t / 0.375) : t < 1.0 ? mix(uDeep, uLow, (t - 0.375) / 0.625) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
+}`;
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
 // replaces 16 varyings + 7 texture samplers + per-fragment normalize/branch with 3 varyings and 1 line in FS.
 const VS_T = `#version 300 es
@@ -432,7 +464,7 @@ function keep(c, e) {
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean, water?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -492,6 +524,7 @@ export class GroundGL {
     this.progL = this.program(VS, FS_LACE, 'lace');
     this.progT = this.program(VS_T, FS_T, 'tree');
     this.progC = this.program(VS_CAR, FS_CAR, 'car');
+    /** @type {WebGLProgram | null} open water's, where there is any */ this.progW = lidarOf(v.sc.course.id)?.osm?.water?.length ? this.program(VS, FS_W, 'water') : null;
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
@@ -574,7 +607,7 @@ export class GroundGL {
       const at = m.parts[0] * 4;
       gl.depthMask(m.bias[0] <= 0 && !m.lines);
       gl.bindVertexArray(m.vao);
-      gl.useProgram(m.lines || m.lace ? this.progL : this.prog);
+      gl.useProgram(m.lines || m.lace ? this.progL : (m.water && this.progW) || this.prog);
       if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
       if (!m.lace || m.wire) continue;
@@ -1240,13 +1273,13 @@ export class GroundGL {
   }
   /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
   done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
-  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
+  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car' | 'water'} [kind] */
   program(vs, fs, kind = 'solid') {
     const p = this.link(vs, fs);
     if (!this.par) this.uniforms(this.linked(p), kind); // (else once it's done: linkSteps)
     return p;
   }
-  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car' | 'water'} [kind] */
   uniforms(p, kind = 'solid') {
     const gl = this.gl;
     if (kind === 'lace') {
@@ -1254,6 +1287,11 @@ export class GroundGL {
       for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
         this.uL[k] = gl.getUniformLocation(p, k);
       }
+      return;
+    }
+    if (kind === 'water') {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ this.uW = {};
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath', 'uBank']) this.uW[k] = gl.getUniformLocation(p, k);
       return;
     }
     if (kind === 'tree' || kind === 'car') {
@@ -1301,12 +1339,13 @@ export class GroundGL {
    */
   *linkSteps() {
     if (!this.par) return true;
-    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC)) yield WAIT;
+    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC) || (this.progW && !this.done(this.progW))) yield WAIT;
     try {
       this.uniforms(this.linked(this.prog), 'solid');
       this.uniforms(this.linked(this.progL), 'lace');
       this.uniforms(this.linked(this.progT), 'tree');
       this.uniforms(this.linked(this.progC), 'car');
+      if (this.progW) this.uniforms(this.linked(this.progW), 'water');
     } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
     return true;
   }
@@ -1500,8 +1539,7 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900 });
-      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
+      if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), near: 900, water: true });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
@@ -1762,7 +1800,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2446,6 +2484,13 @@ export class GroundGL {
     setCommon(u);
     let laceInit = false, treeInit = false;
     const useSolid = () => { if (curP !== this.prog) { curP = this.prog; gl.useProgram(curP); } };
+    /** @param {Record<string, WebGLUniformLocation | null>} W */
+    const useWater = (W) => { // (what the ground's shader is told besides and this one has not, passes it by)
+      const w = waterOf(sc);
+      curP = /** @type {WebGLProgram} */ (this.progW); gl.useProgram(curP); setCommon(W);
+      gl.uniform3f(W.uPath, Math.cos(az), Math.sin(az), w.path);
+      for (const [at, c] of /** @type {const} */ ([[W.uLow, w.sky], [W.uDeep, w.deep], [W.uGold, w.gold], [W.uBank, w.bank]])) gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
+    };
     const useLace = () => {
       if (curP !== this.progL) {
         curP = this.progL; gl.useProgram(curP);
@@ -2499,13 +2544,14 @@ export class GroundGL {
         }
         continue;
       }
-      useSolid();
-      gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
-      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
-      gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
-      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
+      const W = m.water && this.progW ? this.uW : null, q = W ?? u;
+      if (W) useWater(W); else useSolid();
+      gl.uniform2f(q.uBias, m.bias[0], m.bias[1]);
+      gl.uniform4f(q.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
+      gl.uniform4f(q.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
+      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(q[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
-      gl.uniform1f(/** @type {NonNullable<typeof u>} */ (u).uWorn, m.worn ? 1 : 0);
+      gl.uniform1f(q.uWorn, m.worn ? 1 : 0);
       if (m.worn) {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);
@@ -2513,7 +2559,7 @@ export class GroundGL {
         continue;
       }
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
-      this.drawParts(m, 0);
+      this.drawParts(m, 0, !!W);
     }
     gl.disable(gl.CULL_FACE);
     const tf = this.traffic;

@@ -114,3 +114,38 @@ export function skyCells(th, foggy) {
   }
   return M;
 }
+
+/** the water's shades from the dark of its banks' trees in it to the sky's color */ export const WATER_STEPS = 16;
+/** of those, how many to its own */ const OWN = 6;
+/** @typedef {{ key: string, era: object | null, bank: number[], deep: number[], sky: number[], gold: number[], path: number }} Water */
+/** @type {WeakMap<object, Water>} */ const WATER = new WeakMap();
+/**
+ * Open water's colors now: the trees across it, dark; its own, blue-gray with a little of the sky overhead in it; and the sky's low down, a fifth
+ * darker than that is; as gray as the sky. And how much of a low sun lies on it. Each shade kept by the palette pass, with the weather's tint
+ * over it: snapped to the palette it lay in slabs. @param {Scene} sc @returns {Water}
+ */
+export function waterOf(sc) {
+  const st = sc.race.weather?.state(), dark = st?.dark ?? 0, low = sc.light.hour === 'morning' || sc.light.hour === 'evening';
+  const tint = /** @type {number[][]} */ ([]); // (as Scene.drawWeather lays them on: rgb, and how thick)
+  if (dark > 0.02) tint.push([36, 44, 54, dark * 0.42]);
+  if (sc.theme.heat && (!st || st.rain < 0.1)) tint.push([255, 200, 120, 0.06]);
+  // (at night less of it: the lamps' light doesn't lie on it as on grass, and it shone, paler than the sky over it)
+  const S = skyStops(sc.theme, { dark, fog: st?.fog ?? 0, cloud: cloudedOver(sc) }), by = (/** @type {string} */ c, /** @type {number} */ k) => hexToRgb(c).map((v) => v * k * (sc.light.lamps ? 0.7 : 1));
+  const deep = by(mix('#4a6472', S[0][1], 0.22), 0.94), sky = by(mix(S[1][1], S[2][1], 0.35), 0.8), bank = by(mix('#37493f', S[0][1], 0.1), 0.95);
+  const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${bank}|${deep}|${sky}|${tint.join()}`, era = sc.quant?.era ?? null;
+  let w = WATER.get(sc);
+  if (!w) WATER.set(sc, (w = { key: '', era: null, bank, deep, sky, gold: hexToRgb('#ffd98c'), path }));
+  w.path = path;
+  if (w.key === key && w.era === era) return w;
+  Object.assign(w, { key, era, bank, deep, sky });
+  const at = [bank, deep, sky, w.gold], ends = [0, OWN, WATER_STEPS, WATER_STEPS * 1.5];
+  for (let i = 0; sc.quant && i <= ends[3]; i++) {
+    const k = i < OWN ? 0 : i < WATER_STEPS ? 1 : 2, f = (i - ends[k]) / (ends[k + 1] - ends[k]);
+    const c = at[k].map((v, j) => tint.reduce((u, q) => u + (q[j] - u) * q[3], v + (at[k + 1][j] - v) * f));
+    for (let m = 0; m < 27; m++) {
+      const [r, g, u] = [m % 3, Math.floor(m / 3) % 3, Math.floor(m / 9)].map((d, j) => clamp(Math.round(c[j]) + d - 1, 0, 255));
+      sc.quant.keep((r << 16) | (g << 8) | u);
+    }
+  }
+  return w;
+}
