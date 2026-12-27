@@ -285,6 +285,7 @@
  * @property {number} temp
  * @property {'clear'|'overcast'|'fog'} sky
  * @property {import('../data/climate.js').WxKind} [type] the kind of day it is (forecast.js); one of before says none
+ * @property {'bright'|'clear'|'hazy'|'misty'|'none'} [sun] how it shines; bright: a rare day of very clear air
  * @property {number} rain0 rain at the start, 0..1
  * @property {Precip|null} kind0
  * @property {number} ground how soft the ground is against an ordinary day

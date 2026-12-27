@@ -63,10 +63,18 @@ test('early in the morning there is more mist, and nothing else changes', () => 
   for (let s = 0; s < 3000; s++) {
     const a = roll('vcp', s), b = roll('vcp', s, { early: true });
     if (a.type !== b.type) { more++; assert.ok(['mist', 'fog'].includes(b.type)); }
-    assert.deepEqual({ ...b, type: a.type, sky: a.sky }, a);
+    assert.deepEqual({ ...b, type: a.type, sun: a.sun, sky: a.sky }, a);
   }
   const at = CLIMATE_AT.vcp, had = at[0].reduce((x, r) => x + (['mist', 'fog'].includes(KINDS[r[0]]) ? r[1] : 0), 0);
   assert.ok(Math.abs(more / 3000 - (at[3][0] + at[3][1] - had) / 1e4) < 0.03, `${more / 3000}`);
+});
+test('the sun is as the day is', () => {
+  const n = /** @type {Record<string, number>} */ ({});
+  for (let s = 0; s < 3000; s++) {
+    const { type, sun } = roll('balboa', s); n[sun] = (n[sun] ?? 0) + 1;
+    assert.ok({ mist: 'misty', fog: 'misty', clear: 'bright clear hazy', partly: 'clear hazy', wind: 'clear hazy', heat: 'clear hazy' }[type]?.includes(sun) ?? sun === 'none', `${type} ${sun}`);
+  }
+  assert.ok(n.bright > 30 && n.bright < 240, JSON.stringify(n));
 });
 test('a meet at another time of year: no snow in September, none of the summer in November', () => {
   for (let s = 0; s < 800; s++) {

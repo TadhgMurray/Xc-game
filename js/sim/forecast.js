@@ -76,8 +76,12 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
   const dry = type === 'clear' || type === 'partly' || type === 'overcast', u = rng.next() * rows.reduce((a, r) => a + (KINDS[r[0]] === 'clear' || KINDS[r[0]] === 'partly' || KINDS[r[0]] === 'overcast' ? r[1] : 0), 0);
   const more = (/** @type {WxKind} */ k, /** @type {number} */ n) => Math.max(0, n - (rows.find((r) => KINDS[r[0]] === k)?.[1] ?? 0));
   if (dawn && dry && !pick) { const m = more('mist', low[0]); if (u < m) type = 'mist'; else if (u < m + more('fog', low[1])) type = 'fog'; }
+  // how the sun shines: soft through haze as often as the air there is hazy, more so in heat; now and then on a clear day the air is clearer than ever
+  const hazy = low[2] / 1e4, air = rng.next(), fair = type === 'clear' || type === 'partly' || type === 'heat' || type === 'wind';
+  /** @type {Forecast['sun']} */
+  const sun = type === 'mist' || type === 'fog' ? 'misty' : !fair ? 'none' : air < (type === 'heat' ? 0.5 + hazy / 2 : hazy) ? 'hazy' : type === 'clear' && air > 0.88 ? 'bright' : 'clear';
   return {
-    v: 1, course: course.id, type, temp, sky: type === 'fog' ? 'fog' : wet || type === 'overcast' ? 'overcast' : 'clear', rain0,
+    v: 1, course: course.id, type, sun, temp, sky: type === 'fog' ? 'fog' : wet || type === 'overcast' ? 'overcast' : 'clear', rain0,
     kind0: wet ? (type === 'snow' || type === 'sleet' ? type : 'rain') : null, ground, pFrozen: round(type === 'snow' || type === 'sleet' ? 1 : icy), base,
     ...(pick ? {} : wet ? { pHeavier: type === 'heavy' ? 0.05 : 0.12, pEase: round(turns[2] / 2) } : { pRain: round(turns[gray ? 1 : 0] / 2) }),
     window: early ? [0.1, 0.55] : [0.35, 0.9], peak, tempDrop, wind: { speed: round(speed), to: round(to, 3) },
