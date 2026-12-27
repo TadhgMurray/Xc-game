@@ -715,25 +715,40 @@ export function arch(v, ctx, s, [text, col], fog) {
   if (!L0 || !R0 || !L1 || !R1) return;
   // (each leg as thick as it is near, and the corners square: as one thick rounded line the top corners looked cut off)
   const k = (L0.k + R0.k) / 2, d = L0.d, bh = 0.75 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
-  /** the frame, f of its full thickness about its middle @param {number} f @param {string} c */
-  const frame = (f, c) => {
+  // the band across, in whole pixels of the picture: its edges step together where it slopes, and it is level where it all but is. Drawn as shapes
+  // laid on each other, what showed of the red between edge and banner was less than a pixel, and came and went along it
+  const m = ctx.getTransform(), g = m.a || 1, [A, B, wa, wb] = side < 0 ? [R1, L1, -hr, -hl] : [L1, R1, hl, hr], px = (/** @type {number} */ x) => Math.round(x * g + m.e);
+  const even = (/** @type {number} */ p, /** @type {number} */ q) => (Math.abs(p - q) < 1.6 ? [(p + q) / 2, (p + q) / 2] : [p, q]);
+  const [ca, cb] = even(A.y * g + m.f, B.y * g + m.f), [ha, hb] = Math.abs(wa - wb) * g < 1.6 ? [(wa + wb) / 2 * g, (wa + wb) / 2 * g] : [wa * g, wb * g], ta = ca - ha, tb = cb - hb, ba = ca + ha, bb = cb + hb;
+  const xa = px(A.x - wa), xb = px(B.x + wb), at = (/** @type {number} */ p, /** @type {number} */ q, /** @type {number} */ X) => Math.round(p + ((q - p) * (X + 0.5 - xa)) / Math.max(1, xb - xa));
+  const under = (/** @type {import('./chase.js').Proj} */ P) => ((P === A ? ba : bb) - m.f) / g;
+  /** a leg, f of its full thickness about its middle @param {number} f @param {string} c */
+  const legs = (f, c) => {
     const l = hl * f, r = hr * f, tl = Math.abs(l), tr = Math.abs(r), foot = (1 - f) * 0.1; // (its outline shows under the feet too)
-    ctx.fillStyle = c; // (in three pieces that meet and don't lap: the 3D picture fills only shapes with no hollow in them, and faded, a lap showed)
-    for (const Q of [[L0.x - l, L0.y - tl * foot, L1.x - l, L1.y + tl, L1.x + l, L1.y + tl, L0.x + l, L0.y - tl * foot],
-      [R0.x - r, R0.y - tr * foot, R1.x - r, R1.y + tr, R1.x + r, R1.y + tr, R0.x + r, R0.y - tr * foot],
-      [L1.x - l, L1.y - tl, R1.x + r, R1.y - tr, R1.x + r, R1.y + tr, L1.x - l, L1.y + tl]]) {
+    ctx.fillStyle = c; // (up to the band and no farther: the 3D picture fills only shapes with no hollow in them, and faded, a lap showed)
+    for (const Q of [[L0.x - l, L0.y - tl * foot, L1.x - l, under(L1), L1.x + l, under(L1), L0.x + l, L0.y - tl * foot],
+      [R0.x - r, R0.y - tr * foot, R1.x - r, under(R1), R1.x + r, under(R1), R0.x + r, R0.y - tr * foot]]) {
       ctx.beginPath(); ctx.moveTo(Q[0], Q[1]); ctx.lineTo(Q[2], Q[3]); ctx.lineTo(Q[4], Q[5]); ctx.lineTo(Q[6], Q[7]); ctx.closePath(); ctx.fill();
     }
   };
-  frame(1, fog(shade(col, -0.35), d)); frame(0.78, fog(col, d));
+  const dark = fog(shade(col, -0.35), d), red = fog(col, d), rim = Math.max(1, Math.round(0.11 * (wa + wb) * g));
+  legs(1, dark); legs(0.78, red);
+  /** columns of the band from x to y, its middle in one color @param {number} x @param {number} y @param {string} c @param {boolean} [foot] an edge along the bottom too */
+  const band = (x, y, c, foot = false) => {
+    for (let X = x, E; X < y; X = E) {
+      const t = at(ta, tb, X), u = at(ba, bb, X);
+      for (E = X + 1; E < y && at(ta, tb, E) === t && at(ba, bb, E) === u;) E++;
+      const box = (/** @type {number} */ Y, /** @type {number} */ Z, /** @type {string} */ k) => { if (Z > Y) { ctx.fillStyle = k; ctx.fillRect((X - m.e) / g, (Y - m.f) / g, (E - X) / g, (Z - Y) / g); } };
+      box(t, t + rim, dark); box(t + rim, foot ? u - rim : u, c); if (foot) box(Math.max(t + rim, u - rim), u, dark);
+    }
+  };
+  const ia = px(A.x + wa), ib = px(B.x - wb);
+  band(xa, xa + rim, dark); band(xa + rim, ia, red); band(ia, ib, fog('#f6f4ee', d), true); band(ib, xb - rim, red); band(xb - rim, xb, dark);
   ctx.fillStyle = rgba('#ffffff', 0.25); // the light down each leg and along the top
   for (const [A, B, h] of /** @type {[import('./chase.js').Proj, import('./chase.js').Proj, number][]} */ ([[L0, L1, hl], [R0, R1, hr]])) {
     const w = Math.abs(h);
     ctx.beginPath(); ctx.moveTo(A.x - w * 0.6, A.y - w * 0.1); ctx.lineTo(B.x - w * 0.6, B.y - w * 0.6); ctx.lineTo(B.x - w * 0.2, B.y - w * 0.6); ctx.lineTo(A.x - w * 0.2, A.y - w * 0.1); ctx.fill();
   }
-  ctx.fillStyle = fog('#f6f4ee', d); ctx.beginPath();
-  for (const [P0, h, sx, sy] of /** @type {[import('./chase.js').Proj, number, number, number][]} */ (
-      [[L1, hl, 1, -1], [R1, hr, -1, -1], [R1, hr, -1, 1], [L1, hl, 1, 1]])) ctx.lineTo(P0.x + sx * h, P0.y + sy * Math.abs(h) * 0.75);
-  ctx.fill();
-  bannerWord(ctx, text, L1, R1, bh, fog(shade(col, -0.2), d));
+  const mid = (/** @type {import('./chase.js').Proj} */ P) => ({ x: P.x, y: ((P === A ? ta + ba : tb + bb) / 2 - m.f) / g });
+  bannerWord(ctx, text, mid(L1), mid(R1), bh, fog(shade(col, -0.2), d));
 }
