@@ -80,9 +80,9 @@ ganscreek 6000 prhpt1w6dhuh -2 5 13 0 -16 -4
 ganscreek 8000 prhpt1m34rri -2 5 13 0 -16 -4
 ganscreek 10000 prhpt1cdzgn8 -2 5 13 0 -15 -4
 abbotstown 5000 1ttcy76 65 6 27 0 -9 41
-abbotstown 6000 1ttcy76 65 5 27 0 -8 41
-abbotstown 8000 1ttcy76 65 5 27 0 -9 41
-abbotstown 10000 1ttcy76 67 7 27 0 -8 41
+abbotstown 6000 1ttcy7617imvsq 66 6 27 0 -8 41
+abbotstown 8000 1ttcy763o778x 64 5 27 0 -9 41
+abbotstown 10000 1ttcy762c4353 64 5 27 0 -9 41
 italica 5000 19mpbp 76 11 7 0 -8 66
 italica 6000 19mpbp 83 19 7 0 -9 66
 italica 8000 19mpbp 83 18 7 0 -8 66
