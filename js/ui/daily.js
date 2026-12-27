@@ -11,6 +11,7 @@ import { sameRace } from '../game/ghost.js';
 import { activeProfile } from '../game/profiles.js';
 import { runRace } from './raceScreen.js';
 import { soloRace } from './quick.js';
+import { FROM_DAY } from '../sim/forecast.js';
 import { localPlayers } from './quickMulti.js';
 import { factsRow } from './facts.js';
 import { courseLook } from './look.js';
@@ -35,7 +36,7 @@ export const yourName = () => String(/** @type {{ name?: string } | null} */ (st
  */
 export function dailyRace(d, name = yourName()) {
   const race = /** @type {Race} */ (soloRace(new RNG(d.seed), { kind: 'xc', course: d.course, track: '', ev: {}, div: d.div, field: d.field, role: 'race',
-    level: 'star', str: 'allround', name: 'Race Day', players: 1, mp: localPlayers(undefined) }));
+    level: 'star', str: 'allround', name: 'Race Day', players: 1, mp: localPlayers(undefined), ...(d.day >= FROM_DAY ? { wx: /** @type {const} */ ('random') } : {}) }));
   return dayRunner(race, name);
 }
 /** Your name on the runner everyone has. @param {Race} race @param {string} name */
@@ -62,7 +63,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   const c = courseOf(d.course);
   if (!c || !race) { app.home(); return; }
   const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
-  aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), solo: true }); // (its ground begun while you read)
+  aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), wx: race.forecast?.type, solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),

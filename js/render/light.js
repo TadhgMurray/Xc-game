@@ -50,13 +50,13 @@ export function themeIn(th, hour) {
   return (of[hour] ??= { ...th, ...(sky ? { sky: sky(th.sky[0], th.sky[1]) } : {}), sun: SUN[hour](th.sun), ...(hour === 'night' ? { lights: true } : {}) });
 }
 const three = (/** @type {string} */ h) => /** @type {Three} */ ([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
-/** How a race is lit. @param {any} course @param {{ fc?: { sky?: string } } | null | undefined} weather the day's (none: the course's usual) @param {Hour} hour @returns {Light} */
+/** How a race is lit. @param {any} course @param {{ fc?: { sky?: string, type?: string } } | null | undefined} weather the day's (none: the course's usual) @param {Hour} hour @returns {Light} */
 export function lightOf(course, weather, hour) {
   const k = KINDS[hour], th = themeIn(course.theme, hour), az = th.sun[0] * Math.PI * 2, up = (k.up * Math.PI) / 180, foggy = (weather?.fc?.sky ?? course.weather) === 'fog';
   return {
     hour, sun: { dir: [Math.cos(az) * Math.cos(up), Math.sin(az) * Math.cos(up), Math.sin(up)], up: k.up, col: three(th.sun[2]) },
     sky: { top: th.sky[0], low: th.sky[1], ambient: k.ambient },
-    fog: { col: th.sky[1], dist: foggy ? 260 : 1500, low: hour === 'morning' ? mist(course, weather) : 0 },
+    fog: { col: th.sky[1], dist: foggy ? 260 : 1500, low: hour === 'morning' || weather?.fc?.type === 'mist' ? mist(course, weather) : 0 },
     exposure: k.exposure, glow: k.glow, shafts: 0, grade: null, long: k.long, lamps: hour === 'night' && !course.indoor, park: litCourse(course) ? 0.75 : 0,
   };
 }
@@ -69,6 +69,8 @@ const mistsUp = (c) => (SELDOM.has(c.id) || (/^(West|Southwest)$/.test(c.region)
  * is likelier in some places than others, and settled by the race's own forecast, so the same race always has it or not. None in rain, on a track
  * or in a dry country. @param {any} course @param {any} weather */
 function mist(course, weather) {
+  const type = weather?.fc?.type;
+  if (type) return type === 'fog' ? 1 : type === 'mist' ? clamp(0.5 + (COOL - weather.fc.temp) / 20, 0.5, 1) : 0; // (how often it comes there is known: data/climate.js)
   const fc = weather?.fc;
   if (course.track || course.theme.dry || fc?.rain0 > 0) return 0;
   if ((fc?.sky ?? course.weather) === 'fog') return 1;
