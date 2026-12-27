@@ -3,6 +3,7 @@
 // JavaScript): shadows a little cooler, bright things a little warmer, and gold on what stands around the sun, less and
 // less with distance from it, dithered, so it has no edge anywhere. By day nothing here is used.
 import { clamp, hashStr, hexToRgb } from '../util.js';
+import { darken, darkOf, Q } from './lightOver.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 
@@ -57,9 +58,10 @@ export function sunPower(sc) {
 /**
  * The light over one frame. s, h: GRADE's; x, y: the sun; r: how far its gold reaches; hz, end: the horizon's row, and over
  * how many under it the gold ends (art pixels all); k: how strong each of its colors is
- * @typedef {{ s: number[], h: number[], x: number, y: number, r: number, hz: number, end: number, k: number[] }} Look
+ * @typedef {{ s: number[], h: number[], x: number, y: number, r: number, hz: number, end: number, k: number[], dark?: ImageData | null }} Look dark: at night, in place of all that, what to multiply by (lightOver.js)
  */
 /** the one there is @type {Look} */ const LOOK = { s: [1, 1, 1], h: [1, 1, 1], x: 0, y: 0, r: 1, hz: 0, end: 1, k: [0, 0, 0] };
+/** and a night's @type {Look} */ const NIGHT = { ...LOOK, dark: null };
 
 /** the strengths DISC and KIND are given for */ const FOR = [0.65, 1, 2];
 const at = (/** @type {number[][]} */ C, /** @type {number} */ p) => {
@@ -87,9 +89,11 @@ export function drawSun(sc, ctx, { x, hz, f, ahead, clear }) {
     ctx.beginPath(); ctx.arc(cx, cy, r * by * a, 0, 7); ctx.fill();
   }
 }
-/** This frame's light (null: none, by day, at night or indoors). @param {Scene} sc @param {number} hz the horizon, down the page @returns {Look | null} */
+/** This frame's light (null: none, by day or indoors). @param {Scene} sc @param {number} hz the horizon, down the page @returns {Look | null} */
 export function lookOf(sc, hz) {
   const hour = sc.light.hour, S = sc.sun;
+  const dark = darkOf(sc, hz);
+  if (dark) { NIGHT.dark = dark; return NIGHT; }
   if (sc.course.indoor || (hour !== 'morning' && hour !== 'evening')) return null;
   const { s, h } = GRADE[hour], D = DULL[hour], L = LOOK, d = sc.dpr, H = (sc.H - sc.insetBottom) * d, [, , k, reach] = at(KIND, S.p), ov = 1 - S.clear;
   for (let i = 0; i < 3; i++) { L.s[i] = s[i] + (D[i] - s[i]) * ov; L.h[i] = h[i] + (D[i] - h[i]) * ov; L.k[i] = (GOLD[hour][i] / 255) * k * S.clear; }
@@ -100,10 +104,16 @@ export function lookOf(sc, hz) {
 /** in how many steps the gold ends */ const STEPS = 24;
 /** the same as in the shader, 0 to under 1 */ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16);
 /** that light in WebGL (either kind): o the color, q its art pixel, from the top left */
-export const LOOK_GLSL = `uniform vec4 gs;uniform vec4 gh;uniform vec4 sun;uniform vec3 gold;
+export const LOOK_GLSL = `uniform vec4 gs;uniform vec4 gh;uniform vec4 sun;uniform vec3 gold;uniform sampler2D dark;
+#if __VERSION__ >= 300
+#define DARK texture
+#else
+#define DARK texture2D
+#endif
 float b2(vec2 a){return fract(a.x*0.5+a.y*0.75);}
 vec3 low(vec3 o,vec2 q){
   if(gs.w<0.5)return o;
+  if(gs.w>1.5)return o*DARK(dark,(q+0.5)*gs.xy).rgb;
   o=min(o*(gs.rgb+gh.rgb*o),1.0);
   float k=max(0.0,1.0-length((q-sun.xy)*sun.z));
   k*=k*clamp((sun.w-q.y)*gh.w+1.0,0.0,1.0);
@@ -113,6 +123,7 @@ vec3 low(vec3 o,vec2 q){
 }`;
 /** its numbers to a program in use @param {WebGLRenderingContext} gl @param {(name: string) => WebGLUniformLocation | null} u @param {Look | null} L */
 export function sendLook(gl, u, L) {
+  if (L?.dark) { gl.uniform4f(u('gs'), 1 / (L.dark.width * Q), 1 / (L.dark.height * Q), 0, 2); return; }
   gl.uniform4f(u('gs'), L ? L.s[0] : 1, L ? L.s[1] : 1, L ? L.s[2] : 1, L ? 1 : 0);
   if (!L) return;
   gl.uniform4f(u('gh'), L.h[0] - L.s[0], L.h[1] - L.s[1], L.h[2] - L.s[2], 1 / L.end);
@@ -133,6 +144,7 @@ function tables(L) {
 }
 /** The light over a picture's pixels, in place. @param {ImageData} img @param {Look} L */
 export function lookOver(img, L) {
+  if (L.dark) { darken(img, L.dark); return; }
   const w = img.width, h = img.height, P = new Int32Array(img.data.buffer, img.data.byteOffset, w * h), z = 1024 / (L.r * L.r);
   tables(L);
   for (let y = 0, i = 0; y < h; y++) {

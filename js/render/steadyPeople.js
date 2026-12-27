@@ -151,11 +151,12 @@ export class SteadyPeople {
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
    * One small draw a rectangle, none over another: a clip to all of them cost a graphics card three whole screens more.
    * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
-   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
-  blit(out, img, { dx, dy, w, h, A, sub, css }) {
+   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number, end?: number }} o end: the
+   * first art row the page covers (nothing is drawn from there on, and the people's mask would be left black) */
+  blit(out, img, { dx, dy, w, h, A, sub, css, end = Infinity }) {
     const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
     if (this.n && (px !== dx || py !== dy)) {
-      const o = { px, py, css, A }, W = Math.round(w / A), H = Math.round(h / A), n = this.cut(W, H, o), R = this.rects, P = this.part;
+      const o = { px, py, css, A }, W = Math.round(w / A), H = Math.min(Math.round(h / A), end), n = this.cut(W, H, o), R = this.rects, P = this.part;
       const them = P[2] ? this.people(img, W, H, o) : img;
       for (let i = 0; i < n; i += 4) {
         const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;

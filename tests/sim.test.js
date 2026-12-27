@@ -145,6 +145,7 @@ await import('./tutorial.test.js');
 await import('./coach.test.js');
 // the pro women's track calibration
 await import('./calibration.test.js');
+await import('./stateField.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
@@ -236,6 +237,7 @@ await import('./again.test.js');
 // the race of the day (game/daily.js)
 await import('./daily.test.js');
 await import('./replay.test.js');
+await import('./ceremony.test.js');
 await import('./chute.test.js');
 await import('./careerRisk.test.js');
 await import('./signing.test.js');
@@ -307,12 +309,15 @@ await import('./slowRunner.test.js');
 await import('./lifeWords.test.js');
 await import('./varsity.test.js');
 await import('./early.test.js');
+await import('./hsFall.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
 await import('./startTimes.test.js');
 await import('./hours.test.js');
+await import('./sunLight.test.js');
+await import('./lightOver.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');

@@ -151,6 +151,7 @@ export class GpuQuant {
     /** @type {boolean} */ this.lost = false;
     /** @type {boolean} run once unseen, before the first frame (Scene.warmUp) */ this.pre = false;
     /** the low sun's light on the next picture (sunLight.js; null: none) @type {import('./sunLight.js').Look | null} */ this.look = null;
+    /** a night's light, a picture of its own (lightOver.js): in slot 7, which nothing else in either context has @type {WebGLTexture | null} */ this.darkTex = null; this.darkW = 0; this.darkH = 0;
     /** where each program has its numbers @type {WeakMap<WebGLProgram, (name: string) => WebGLUniformLocation | null>} */ this.lookAt = new WeakMap();
     /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
     if (!on) c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
@@ -218,10 +219,28 @@ export class GpuQuant {
     if (!u) {
       /** @type {Record<string, WebGLUniformLocation | null>} */ const at = {};
       for (const k of ['gs', 'gh', 'sun', 'gold', 'skyTo']) at[k] = this.gl.getUniformLocation(pr, k);
-      this.lookAt.set(pr, (u = (k) => at[k]));
+      this.lookAt.set(pr, (u = (k) => at[k])); this.gl.uniform1i(this.gl.getUniformLocation(pr, 'dark'), 7);
     }
+    this.sendDark(L?.dark);
     sendLook(this.gl, u, L);
     this.gl.uniform1f(u('skyTo'), this.q.skyTo ?? 0);
+  }
+  /** its picture sent up, where there is one, and at hand @param {ImageData | null} [M] */
+  sendDark(M) {
+    const gl = this.gl, T = gl.TEXTURE_2D;
+    if (this.darkTex && !M) return;
+    gl.activeTexture(gl.TEXTURE7);
+    if (!this.darkTex) {
+      gl.bindTexture(T, (this.darkTex = gl.createTexture()));
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(T, p, gl.LINEAR);
+      for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(T, p, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(T, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); this.darkW = this.darkH = 1; // (a shader's every picture has to be there)
+    }
+    if (!M) return;
+    gl.bindTexture(T, this.darkTex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    const D = new Uint8Array(M.data.buffer);
+    if (this.darkW !== M.width || this.darkH !== M.height) { this.darkW = M.width; this.darkH = M.height; gl.texImage2D(T, 0, gl.RGBA, M.width, M.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, D); }
+    else gl.texSubImage2D(T, 0, 0, 0, M.width, M.height, gl.RGBA, gl.UNSIGNED_BYTE, D);
   }
   /** a cell of the table changed, to go up @param {number} i where it is in it */
   changed(i) {
@@ -256,8 +275,9 @@ export class GpuQuant {
     const L = this.lut;
     if (!this.built) return;
     for (let i = 0; i < L.length; i += 4) {
+      if (L[i] === FAR_OFF && !L[i + 1] && !L[i + 2]) { L[i + 3] = 0; continue; }
       const k = i >> 2, r = k & 63, g = (k >> 9) & 63, b = ((k >> 15) << 3) | ((k >> 6) & 7);
-      L[i + 3] = L[i] === FAR_OFF && !L[i + 1] && !L[i + 2] ? 0 : this.q.sky?.[(r << 12) | (g << 6) | b] ? OF_SKY : 255;
+      L[i + 3] = this.q.sky?.[(r << 12) | (g << 6) | b] ? OF_SKY : 255;
     }
     this.nCells = 0; this.dirty = true; this.lutUp = false; // (all of it goes up)
   }

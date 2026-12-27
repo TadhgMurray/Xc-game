@@ -30,6 +30,7 @@ import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
+import { awardFor } from './ceremony.js';
 import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
 import * as CO from './coaching.js';
@@ -331,7 +332,7 @@ export function buildRace(d, meet, k) {
     .filter((x) => x.athletes.length);
   const { entrants, teams } = T.trackField(teamView(d), meet, ev, include, rng);
   const race = new Race({ course: T.venueCourse(meet), divKey: divOf(d), distance: ev, entrants, teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name });
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet) });
   return Object.assign(race, { mgrKey: k });
 }
 /**

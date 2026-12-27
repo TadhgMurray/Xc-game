@@ -17,7 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
-import { lightOver, lit } from './lightOver.js';
+import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
 import { hourOf } from '../data/hours.js';
@@ -177,6 +177,7 @@ export class Scene {
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
+    /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -216,7 +217,6 @@ export class Scene {
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
     /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
-    /** the picture in its light (lightOver.js lit) @type {HTMLCanvasElement | undefined} */ this.litCv = undefined;
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
@@ -257,7 +257,7 @@ export class Scene {
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
     // and its pictures: something on the page can still hold the scene until the next race (tens of MB of canvases)
-    this.pp = null; this.side = null; this.art = null; this.litCv = undefined; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
+    this.pp = null; this.side = null; this.art = null; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
   }
 
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
@@ -914,6 +914,7 @@ export class Scene {
       this.sub = [0, 0];
       ch.frame(ctx, dt);
       if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
+      this.staged?.draw(ctx, dt);
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -1005,7 +1006,7 @@ export class Scene {
     return [s0, s1];
   }
 
-  /** a low sun's light over this frame, done with its palette pass (none: null) */
+  /** a low sun's or a night's light over this frame, done with its palette pass (none: null) */
   look() {
     return lookOf(this, this.skyLine());
   }
@@ -1014,8 +1015,6 @@ export class Scene {
     const v = this.view === 'chase' ? this.chase : null;
     return v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06;
   }
-  /** the finished picture under the lamps of a night race: itself, by day @param {HTMLCanvasElement} img */
-  inLight(img) { return !this.light.lamps ? img : lit(this, img, img.width / /** @type {HTMLCanvasElement} */ (this.art).width); }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
@@ -1030,7 +1029,8 @@ export class Scene {
         const out = this.out, A = this.artPx;
         one.gq.look = this.gq.look; one.show(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(one.g.cv), art.width * A, art.height * A);
+        this.blit(out, one.g.cv, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1038,7 +1038,8 @@ export class Scene {
       if (!hasFine) {
         const out = this.out, A = this.artPx, g = this.gq.render(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1046,7 +1047,8 @@ export class Scene {
       if (this.gq.gl2 && L.recs.every((r) => r.alpha >= 1)) {
         const out = this.out, A = this.artPx, g = this.gq.renderWithFine(art, L);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1068,7 +1070,7 @@ export class Scene {
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
-      if (this.light.lamps) lightOver(this, out, A);
+      glows(this, out);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -1088,7 +1090,7 @@ export class Scene {
   blit(out, img, w, h, px) {
     this.steady.lines = !!this.course.track;
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
-    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);
@@ -1385,8 +1387,16 @@ export class Scene {
     return v;
   }
 
+  /** one name tag: its middle, its size and where it points @param {Ctx} ctx @param {string} name @param {number[]} at @param {string[]} colors */
+  tagAt(ctx, name, [bx, y, tw, th, px], [bg, fg]) {
+    ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
+    ctx.fill();
+    ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+  }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -1422,11 +1432,7 @@ export class Scene {
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
-      const [bg, fg] = tagColors(r, kind);
-      ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
-      ctx.fill();
-      ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+      this.tagAt(ctx, name, [bx, y, tw, th, px], tagColors(r, kind));
     }
   }
 }

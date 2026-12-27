@@ -13,7 +13,7 @@ import { misty, mistOn } from './mist.js';
 import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
-  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture,
+  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, landEnd, sideTreeList, sideCrowd, sideFurniture,
   sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
@@ -59,13 +59,14 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   sky(sc, far);
   if (bits) yield;
   ground(sc, ctx, s0, s1);
+  if (isXc(sc)) sideShadows(sc, ctx, s0, s1, false);
   if (misty(sc)) mistOn(sc, ctx, sc.horizonY + (sc.H - sc.insetBottom) * 0.06);
   if (bits) yield;
   backObjects(sc, ctx, s0, s1);
   if (bits) yield;
   drawCourse(sc, ctx, s0, s1);
   if (bits) yield;
-  if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
+  if (isXc(sc)) sideShadows(sc, ctx, s0, s1, true);
   drawWet(sc, ctx, s0, s1);
   if (bits) yield;
   if (sc.light?.lamps && isXc(sc)) sideLamps(sc, ctx, s0, s1);
@@ -338,7 +339,8 @@ function backObjects(sc, ctx, s0, s1) {
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
-    ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.02, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
+    ctx.beginPath();
+    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, landEnd(sc, it.s)]);
     ctx.fill();
     if (sc.pixel) sc.drawPxTree(ctx, spr, x, y, hpx);
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);

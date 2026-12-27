@@ -170,7 +170,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
   for (const id of ['mcalpine', 'dannehl']) assert.ok(!courseById(id).source.approx, `${id} is traced from its course map`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
-  assert.equal(REGIONS.Heartland.regional, 'dannehl', 'the Heartland regional at Kenosha (Wisconsin is in the Heartland)');
+  assert.deepEqual(['Heartland', 'Northwest', 'Southwest', 'South', 'Southeast'].map((r) => REGIONS[r].regional), ['yankton', 'spokane', 'toka', 'watts', 'wakemed'], 'where Nike Cross holds them');
   assert.equal(REGIONS.Midwest.regional, 'lavern', 'the Midwest regional at LaVern Gibson, as Nike Cross Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
   assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');

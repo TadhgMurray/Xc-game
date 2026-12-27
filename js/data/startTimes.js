@@ -69,10 +69,14 @@ export const START_TIMES = [
     { dist: 0, sex: 'W', date: '2024-10-05', t: '21:30', sun: -25 },
   ], from: 'https://in.milesplit.com/meets/709341-nike-xc-town-twilight-invitational-2025/info',
     note: 'the Nike XC Town Twilight, under lights' },
-  { name: 'Foot Locker Nationals', course: 'balboa', races: [
-    { dist: 0, sex: 'M', date: '2023-12-09', t: '10:00', sun: 29 },
-    { dist: 0, sex: 'W', date: '2023-12-09', t: '09:15', sun: 24 },
-  ], from: 'https://world-track.org/2023/12/how-to-watch-the-2023-foot-locker-cross-country-championships/' },
+  { name: 'Brooks XC Championships', course: 'balboa', races: [
+    { dist: 0, sex: 'M', date: '2025-12-13', t: '10:05', sun: 29 },
+    { dist: 0, sex: 'W', date: '2025-12-13', t: '09:15', sun: 24 },
+  ], from: 'https://flotrack.org/events/14624321-2025-brooks-xc-championships-presented-by-fleet-feet/schedule', note: 'as the Foot Locker Nationals two years before: 10:00 and 9:15' },
+  { name: 'Nike Cross Midwest Regional', course: 'lavern', races: [
+    { dist: 0, sex: 'M', date: '2019-11-17', t: '15:00', sun: 22 },
+    { dist: 0, sex: 'W', date: '2019-11-17', t: '15:40', sun: 17 },
+  ], from: 'https://oh.milesplit.com/articles/271146-nike-cross-regional-midwest-meet-information', note: 'the championship races; open ones from 12:20' },
   { name: 'Cinque Mulini', course: 'cinque', races: [
     { dist: 0, sex: 'M', date: '2025-11-23', t: '12:30', sun: 24 },
     { dist: 0, sex: 'W', date: '2025-11-23', t: '11:50', sun: 24 },

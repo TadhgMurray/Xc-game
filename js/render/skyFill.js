@@ -129,6 +129,7 @@ export function waterOf(sc) {
   if (dark > 0.02) tint.push([36, 44, 54, dark * 0.42]);
   if (sc.theme.heat && (!st || st.rain < 0.1)) tint.push([255, 200, 120, 0.06]);
   const S = skyStops(sc.theme, { dark, fog: st?.fog ?? 0, cloud: cloudedOver(sc) }), deep = hexToRgb(mix('#47616f', S[0][1], 0.3)), sky = hexToRgb(mix(S[1][1], S[2][1], 0.5));
+  if (sc.light.lamps) for (let k = 0; k < 3; k++) { deep[k] *= 0.6; sky[k] *= 0.62; } // (the lamps' light doesn't lie on it as on grass: a lake shone, paler than the sky over it)
   const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${deep}|${sky}|${tint.join()}`, era = sc.quant?.era ?? null;
   let w = WATER.get(sc);
   if (!w) WATER.set(sc, (w = { key: '', era: null, deep, sky, gold: hexToRgb('#ffe2a0'), path }));
