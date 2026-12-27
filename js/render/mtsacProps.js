@@ -349,7 +349,7 @@ export function mtsacItems(v, items, cs, sMax) {
  * loop are drawn too, or they weren't there until the way to them was under 650 m. @param {View} v @returns {Generator<void, Far>}
  */
 export function* beyondSteps(v) {
-  const tr = v.sc.track, { was } = sameGround(v);
+  const tr = v.sc.track, { was } = yield* sameGround(v);
   /** @type {Item[]} */ const L = [];
   /** @type {number[]} */ const X = [];
   /** @param {Item[]} l @param {number} at @param {number} r */
@@ -358,7 +358,7 @@ export function* beyondSteps(v) {
   for (let m = 0; m < tr.D; m += 8) {
     put(stay(farFences(v, m, tr.D)), m + 4, 12);
     for (let q = m; q < Math.min(tr.D, m + 8); q += 2) put(stay(walls(v, q, q)), q + 1, 12);
-    if (m % 80 === 72) yield;
+    if (m % 40 === 32) yield;
   }
   for (let base = tr.D - tr.lap; base > -tr.lap; base -= tr.lap) for (let p = base ? Math.max(0, Math.ceil(-base / 5) * 5) : 5; p < TRACK0; p += 5) {
     put(shrubs(v, p, base), base + p + 2.5, 24);

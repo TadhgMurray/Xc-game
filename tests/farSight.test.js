@@ -19,7 +19,7 @@ test('everybody by the course stands somewhere, one on a lap run again giving wa
     /** @type {any[]} */ const want = [];
     for (let m = 0; m <= v.sc.track.D + 40; m++) v.alongAt(want, m, v.sc.track.features.filter((/** @type {any} */ f) => f.type === 'bridge'));
     assert.ok(fans.length > 200 && fans.length >= want.filter((i) => i.k === 'fan').length, `${id}: ${fans.length}`);
-    assert.ok(W.X.every(Number.isFinite)); assert.ok(all(/** @type {Generator<unknown, any>} */ (farSteps(W))).n >= fans.length);
+    assert.ok(W.X.every(Number.isFinite)); all(farSteps(W)); assert.ok((W.far?.n ?? 0) >= fans.length);
     for (let i = 0; i < W.L.length; i++) assert.ok(W.A[i * 2] < W.A[i * 2 + 1], `${id}: ${W.L[i].k} at ${W.L[i].s} is there at some time`);
     // (where each stands is one person's at a time, whatever lap it is)
     const at = new Map();
@@ -49,7 +49,7 @@ test('more colors than there is room for: the nearest there is', () => {
 
 test('a lap run three times has one lap\'s people by it, not all three\'s at once', async () => {
   const { OPEN, viewOf } = await import('../tools/structures.mjs'), { sameGround } = await import('../js/render/standers.js');
-  const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((q) => q.id === 'wingate')), { teams: 8 })), { was, next } = sameGround(v);
+  const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((q) => q.id === 'wingate')), { teams: 8 })), { was, next } = all(sameGround(v));
   assert.ok(Math.abs(next[500] - 3507) < 12 && Math.abs(was[3507] - 500) < 12 && Math.abs(next[3507] - 6514) < 24 && was[500] === -1, `${next[500]} ${was[3507]} ${next[3507]}`);
   v.sc.fan ??= (/** @type {number} */ m) => ({ h: 1.7, coat: '#c03030', pants: '#223', skin: '#8d5a3b', hat: null, umbrella: null, seed: m, cheer: 0 });
   const W = all(standSteps(v)), p = v.at(1030);

@@ -30,14 +30,18 @@ const farthest = (v, unit) => v.sc.opts.reach ?? Math.max(650, (v.F * unit) / 1.
 /** the course goes over the same ground again where it comes this near itself (m, between middles) */ const SAME = 7;
 /**
  * For each meter of the race, the last one before it that was on the same ground and the next one that will be (-1: none), by where
- * the course goes: a course of three laps is laid as one long way at some places. @param {View} v @returns {{ was: Int32Array, next: Int32Array }}
+ * the course goes: a course of three laps is laid as one long way at some places. @param {View} v @returns {Generator<void, { was: Int32Array, next: Int32Array }>}
  */
-export function sameGround(v) {
+export function* sameGround(v) {
+  const had = SAMES.get(v);
+  if (had?.X === v.X && had.D === v.sc.track.D) return had.r;
   const n = v.sc.track.D + 41, was = new Int32Array(n).fill(-1), next = new Int32Array(n).fill(-1), P = new Float64Array(n * 2);
   /** @type {Map<number, number[]>} */ const G = new Map();
   const cell = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / SAME) * 100003 + Math.floor(y / SAME);
   for (let m = 0; m < n; m++) { const p = v.at(m); P[m * 2] = p.x; P[m * 2 + 1] = p.y; }
+  yield;
   for (let m = 0; m < n; m++) {
+    if (m % 500 === 499) yield;
     const x = P[m * 2], y = P[m * 2 + 1];
     let b = -1; // (of those before it, the last visit's nearest)
     for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of G.get(cell(x + i * SAME, y + j * SAME)) ?? []) {
@@ -52,8 +56,10 @@ export function sameGround(v) {
   }
   // (the nearest to each going one way isn't always each other's: a meter between two that are passed again is passed again)
   for (let m = 1; m < n - 1; m++) if (next[m] < 0) for (let d = 1; d < 5 && next[m] < 0; d++) { const q = next[m - d] ?? -1; if (q >= 0 && (next[m + 1] >= 0 || next[m + 2] >= 0 || next[m + 3] >= 0)) next[m] = q; }
+  SAMES.set(v, { X: v.X, D: v.sc.track.D, r: { was, next } });
   return { was, next };
 }
+/** the last found for a view, and the course it was for @type {WeakMap<View, { X: unknown, D: number, r: { was: Int32Array, next: Int32Array } }>} */ const SAMES = new WeakMap();
 
 /** the lens's meters between which who stands at race meter m is there @param {{ was: Int32Array, next: Int32Array }} W @param {number} m @returns {[number, number]} */
 const turns = ({ was, next }, m) => [was[m] >= 0 ? was[m] + BY : -Infinity, next[m] >= 0 ? m + BY : Infinity];
@@ -67,10 +73,10 @@ export function* standSteps(v) {
   const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
   const put = (it, at, r, when) => { L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
-  const same = sameGround(v);
+  const same = yield* sameGround(v);
   yield;
   for (let m = 0; m <= D + 40; m++) {
-    if (m % 200 === 199) yield;
+    if (m % 50 === 49) yield; // (a couple of milliseconds: what the workers send back meanwhile waits on it)
     const one = /** @type {any[]} */ ([]);
     v.alongAt(one, m, bridges);
     if (scn && m >= 1 && m < D + 30) one.push(...scn.crowdAt(m));

@@ -1016,7 +1016,7 @@ export class ChaseView {
       if (this.glWarm) { if (this.stand && !this.stand.far) bakeFar(this.stand); restWorkers(); }
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
       // (and then who stands along the way)
-      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || !this.standSoon(t0, Math.min(cap, 16)))) goOn();
+      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || !this.standSoon(performance.now(), Math.min(cap, 3)))) goOn();
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
@@ -1133,7 +1133,7 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      while (!this.standSoon(0, 0)) yield;
+      while (!this.standSoon(performance.now(), 2)) yield;
     }
     if (sc.course.id === 'mtsac') { worldFences(this); yield; yield* readyBeyond(this); }
     const items = [...this.itemsFrom(cs, sMax)];
