@@ -97,6 +97,7 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {string|null} [region]
  * @property {Included[]} [include] teams that are in the field already (yours)
  * @property {string[]} [exclude]
+ * @property {{n:number, up:number, sd:number, areas?:string[]}} [solo] runners who come alone (career.js Meet)
  * @property {boolean} [clubs] senior clubs rather than nations
  * @property {'europe' | 'england'} [from] the teams of one place only
  * @property {number} [wide] how much further apart its runners are than usual: a stronger front, and a weaker back
@@ -135,6 +136,7 @@ export function makeField(rng, o) {
       entrants.push({ ath, teamId: alone ? UNATTACHED.id : t.id });
     }
   }
+  for (const e of soloRunners(rng, { o, div, base, perTeam, book }, teams)) entrants.push(e);
   for (const inc of include) {
     teams[inc.team.id] = inc.team;
     for (const ath of inc.athletes ?? []) entrants.push({ ath, teamId: inc.team.id, ...inc.extra?.[ath.id] });
@@ -168,6 +170,20 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
     out[k] = star;
   }
   return out;
+}
+
+// Runners who come alone, from schools that have no team there. Where there are more of them than schools, some share one.
+/** @param {RNG} rng @param {Gen} g @param {Record<string, Team>} teams added to @returns {Entrant[]} */
+function soloRunners(rng, { o, div, base, book }, teams) {
+  const S = o.solo;
+  if (!S || S.n <= 0) return [];
+  const own = new Set([...Object.keys(teams), ...(o.exclude ?? [])]), from = (S.areas ?? [null]).flatMap((r) => teamPool(div.tier, r, div.sex, 'D1'));
+  const pool = rng.shuffle(from.filter((t) => !own.has(t.id))), T = TIER[div.tier];
+  return Array.from({ length: pool.length ? S.n : 0 }, (_, i) => {
+    const t = pool[i % pool.length];
+    teams[t.id] = t;
+    return { teamId: t.id, ath: makeAthlete(rng, { sex: div.sex, level: clamp(base + rng.normal(S.up, S.sd), 25, 97), spread: 6, nation: null, age: rng.int(T.age[0], T.age[1]), region: t.region, tier: div.tier, book }) };
+  });
 }
 
 // The teams in a field, in order: from the region (or everyone, if that's too few), the

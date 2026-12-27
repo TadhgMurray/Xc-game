@@ -414,10 +414,9 @@ function qualifyOutcome(race, meet, teamId, ents) {
   const teamQ = teamHow(mine?.place ?? Infinity, nT, q.atLarge ? atLarge : 0);
   const inTeams = new Set(teams.filter((t) => t.place <= atLarge).map((t) => t.teamId));
   const res = race.results();
-  // on their own: the runners ahead (at college, those not on a team that got through)
+  // on their own: the runners ahead who aren't on a team that got through
   /** @param {Runner} P */
-  const ahead = (P) => (q.atLarge
-    ? res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length : P.place - 1);
+  const ahead = (P) => res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length;
   for (const u of Object.keys(ents)) {
     if (teamQ && !ents[u].un) { out[u] = teamQ; continue; }
     const P = race.runners.find((r) => r.ath.id === memberId(u));
