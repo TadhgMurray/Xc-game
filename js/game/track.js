@@ -22,6 +22,7 @@ import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
+import { trackForecastFor } from './weekWeather.js';
 import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
@@ -528,7 +529,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet) }));
+    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)) }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {
@@ -615,7 +616,7 @@ function buildRelay(c, meet, cur, relay) {
   c.raceForm = { f, fit: c.ath.fitness, fat: c.ath.fatigue };
   c.raceHurt = h ? { pen: h.pen, why: h.why, s: c.season, wi: c.wi } : null;
   c.raceWhy = null;
-  return CR.buildCareerRelay(c, meet, relay, { course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex),
+  return CR.buildCareerRelay(c, meet, relay, { course: venueCourse(meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), divKey: K.divFor(c.tier, c.sex),
     pool: c.tier === 'college' ? relayPool(meet, c.sex, K.program(c)) : null,
     seed: c.seed + c.season * 1019 + c.wi * 29 + 13, form: f + cur.dayForm - (h?.pen ?? 0) });
 }
