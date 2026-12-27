@@ -1959,6 +1959,8 @@ export class GroundGL {
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
    * the course or what lies over it, on the land as drawn @param {boolean} over @param {WebGLTexture[]} tex */
   *layMesh(over, tex) {
+    // (what only lies on the ground: bare earth with a trace of grass, too little to see, by which the grass knows to grow up through it: grassGL.js)
+    const LITTER = [1 / 255, 254 / 255, 0, 0];
     const v = this.v, G = /** @type {any} */ (v.gnd), L = groundOf(v).filter(({ g }) => !!g.over === over);
     if (!L.length) return null;
     /** @type {number[]} */ const V = [];
@@ -1967,7 +1969,7 @@ export class GroundGL {
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
     let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
-      const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
+      const road = g.surf === 'road', [w0, own] = LAID[g.surf] ?? LAID.paved, w = g.litter ? LITTER : w0, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
         const base = V.length / 13, N = R[0].length, hard = g.surf === 'paved' ? 2 : 1, out = EDGE / hard;

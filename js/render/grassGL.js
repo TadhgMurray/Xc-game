@@ -161,6 +161,7 @@ void main(){
   }
   float all=vW.x+vW.y+vW.z+vW.w,g=vW.x/max(all,0.001),soft=(vW.x+vW.y+vW.z)/max(all,0.001);
   if(uHow==0||all<0.001)fc=vec4(0.0,0.0,0.0,1.0);
+  else if(uHow==1&&vW.x>0.002&&vW.x<0.006)discard; // (litter: chaseGL.js layMesh)
   else if(uHow==1)fc=vec4(vW.w>0.5||vW.y>0.5?0.0:1.0,0.5,0.0,1.0);
   else fc=vec4(soft<0.5?0.0:g>0.5?1.0:0.2,1.0,0.0,1.0);
 }`;
