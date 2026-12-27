@@ -15,6 +15,7 @@ import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
 import { pickSpecialists, liftFront, setFront, hurdling } from '../sim/trackEvents.js';
 import { realFront } from './stateField.js';
+import { meetFront, setMeet } from './meetFront.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, divOf, divName, drawOn, confIn, confAt, isJuco, seasonHas } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
@@ -573,7 +574,9 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
   // the event's specialists: speed for an 800, hurdling for a steeple
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   const real = tier === 'hs' ? realFront(meet, sex === 'F' ? 'hsG' : 'hsB', evMeters(ev)) : null;
+  const front = tier === 'pro' && meet.big ? meetFront(meet.course, K.divFor(tier, sex), ev) : null; // (the summer's meets abroad and New York's)
   if (real) setFront(picked, ev, real.win, real.eighth, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
+  else if (front != null) setMeet(picked, ev, front, tier, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
   else liftFront(picked, tier, meet.lvl);
   /** @type {import('../sim/types.js').Entrant[]} */
   const entrants = [];

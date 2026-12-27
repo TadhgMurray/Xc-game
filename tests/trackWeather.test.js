@@ -10,6 +10,7 @@ const { TRACKS, courseById } = await import('../js/data/courses.js');
 const { heatShare, heatCost, heatTime, zeroOf } = await import('../js/sim/trackDay.js');
 const { Race, meetForecast } = await import('../js/sim/race.js');
 const { dayFor } = await import('../js/sim/forecast.js');
+const { meetFront } = await import('../js/game/meetFront.js');
 const { rateRace, raceDay, dayParts, conditions } = await import('../js/sim/rating.js');
 const { trackWet, wetColor, wetShades } = await import('../js/render/wetTrack.js');
 const { buildMpRace, raceCheck } = await import('../js/ui/quickMulti.js');
@@ -85,6 +86,22 @@ test('a hot day\'s 800 is rated as one that had help, and its page says so', () 
   const day = raceDay(race), c = conditions(HAYWARD, 800, day);
   assert.ok(Math.abs(day.temp - 31) < 3, `${day.temp}`); assert.ok(c.parts.heat < 0); assert.ok(Math.abs(c.parts.rain) < 1e-3, `${c.parts.rain}`);
   assert.match(dayParts(c, day).join(), /°C/); assert.ok(rateRace(race));
+});
+
+test('the summer meets are as strong as the real ones, and no other place is touched', () => {
+  const at = (/** @type {string} */ id, ev = 1500) => Number(meetFront(id, 'proM', ev));
+  assert.ok(at('louis2') > at('bislett') && at('bislett') > at('icahn')); assert.ok(at('louis2', 3000) > at('louis2') && at('louis2', 3000) < at('louis2', 5000));
+  assert.equal(meetFront('louis2', 'proM', 3001), null, 'a steeplechase'); assert.equal(meetFront('louis2', 'colM', 1500), null);
+  for (const c of TRACKS) if (!['louis2', 'bislett', 'letzigrund', 'icahn', 'myers'].includes(c.id)) for (const d of /** @type {const} */ (['proM', 'proW', 'colM', 'hsB'])) assert.equal(meetFront(c.id, d, 1500, 'champ'), null, c.id);
+  assert.equal(meetFront('myers', 'colM', 800, 'inv'), null); assert.ok(meetFront('myers', 'colM', 800, 'champ')); assert.equal(meetFront('myers', 'hsB', 1609, 'champ'), meetFront('myers', 'hsB', 1600, 'champ'));
+  // Monaco's 1500 in Monaco's times (3:26.7 and 3:28.3), New York's 800 in New York's (1:44.6 to 1:45.1)
+  const mean = (/** @type {string} */ track, /** @type {number} */ ev) => {
+    let sum = 0;
+    for (let s = 1; s <= 8; s++) { const st = quickState({ kind: 'track', track, div: 'proM' }, {}); st.ev.pro = ev; st.role = 'watch'; const { cfg } = soloRace(new RNG(s), st); sum += won(cfg, dayFor(/** @type {any} */ (courseById(track)), cfg.seed, null).forecast) / 8; }
+    return sum;
+  };
+  const mc = mean('louis2', 1500), ny = mean('icahn', 800);
+  assert.ok(mc > 204 && mc < 211, `Monaco ${mc}`); assert.ok(ny > 103 && ny < 107, `New York ${ny}`);
 });
 
 test('the track is wet with the rain of the race, a while after it too, and never indoors', () => {

@@ -13,6 +13,7 @@ import { dayFor } from '../sim/forecast.js';
 import { hourOfSetup } from '../data/hours.js';
 import { CutRace, LEAST, roomFor } from '../sim/guillotine.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
+import { meetFront } from '../game/meetFront.js';
 import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
 import { gameChecks } from '../net/checks.js';
 import { STRENGTHS, LEVELS, NATIONS, cutsOn, fieldsFor, trackN, trackField } from './quick.js';
@@ -134,7 +135,7 @@ export function buildMpRace(setup, humans) {
   const scoring = trk || fill ? scoringFor(tier) : shortScoring(teams.map((t) => t.people), scoringFor(tier));
   const field = trk
     ? trackField(rng, D, tier, { divKey: setup.div, nTeams: people ? 0 : Math.max(0, trackN(f, D, course) - humans.length),
-      perTeam: 1, level: lvl, include })
+      perTeam: 1, level: lvl, include, front: meetFront(course.id, setup.div, D, f.k) })
     : makeField(rng, { divKey: setup.div, nTeams: people ? 0 : Math.max(1, f.n - teams.length),
       level: lvl, include });
   field.entrants.forEach((e, i) => { if (!/^h\d+$/.test(e.ath.id)) e.ath.id = 'n' + i; });

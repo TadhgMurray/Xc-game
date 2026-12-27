@@ -37,6 +37,7 @@ js/sim/rating.js           course ratings, the day's conditions and performance 
 js/sim/weather.js          race-day weather: the forecast, changes during the race, wet ground and snow
 js/sim/forecast.js         what the weather is: how often each kind comes at each course (js/data/climate.js)
 js/sim/trackDay.js         what the weather does on an outdoor track: the average day as the zero, heat by distance (heatTime)
+js/game/meetFront.js       how strong the fields of the summer's track meets are, set to their real winning times
 js/sim/mudLines.js         mud lines: the going across the course, churned where the field runs
 js/sim/trackEvents.js      track event rules: the 800's lanes and pacing, the steeplechase (barriers,
                            water jump, the detour off the oval, hurdling), event specialists

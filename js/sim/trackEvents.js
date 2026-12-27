@@ -591,12 +591,14 @@ export function liftFront(picked, tier, lvl) {
  * A picked field, best first, made as fast as a real one: its first runner's fit for the event is about `win` and its
  * eighth's about `eighth`, the rest on the same line, each a little off it, and the whole front better some years.
  * @param {import('./types.js').Entrant[]} picked @param {number} ev @param {number} win @param {number} eighth @param {RNG} rng
+ * @param {number} [top] no rating over this
  */
-export function setFront(picked, ev, win, eighth, rng) {
+// eslint-disable-next-line max-params -- the race, its two marks and its luck
+export function setFront(picked, ev, win, eighth, rng, top = 95) {
   const year = rng.normal(0, 0.8), step = (win - eighth) / 7;
   for (const [i, { ath }] of picked.entries()) {
     const d = win - step * i + year * Math.max(0, 1 - i / 7) + rng.normal(0, 1) - eventFit(ath, ev);
-    for (const k of /** @type {const} */ (['end', 'spd', 'kck'])) ath.a[k] = clamp(Math.round(ath.a[k] + d), 15, 95);
+    for (const k of /** @type {const} */ (['end', 'spd', 'kck'])) ath.a[k] = clamp(Math.round(ath.a[k] + d), 15, top);
   }
 }
 /** @type {Record<string, number>} a steepler's hurdling, by level */
