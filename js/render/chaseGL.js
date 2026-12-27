@@ -317,10 +317,10 @@ void main() {
   // and their light, on a grid that lies still in the picture)
   vec2 at = vT, px = fwidth(vT) * vec2(1024.0, 512.0); float own = 0.0, m = min(px.x, px.y);
   if (m < 0.6) { // (each way by itself: a low wide crown is drawn out sideways)
-    vec2 k = exp2(clamp(floor(-log2(px)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 5.0 : m < 0.3 ? 3.2 : 2.2;
-    at += (vec2(h, hash2(g + 57.0)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * (m < 0.15 ? 2.0 : m < 0.3 ? 1.5 : 1.0);
+    vec2 k = exp2(clamp(floor(-log2(px * 1.7)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
+    at += (vec2(h, hash2(g + 57.0)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * 0.7;
   }
-  vec4 a = textureGrad(tB, at, dFdx(vT), dFdy(vT));
+  vec4 a = textureGrad(tB, at, dFdx(vT) * 1.6, dFdy(vT) * 1.6);
   if (a.a < 0.5) discard;
   if (vK.x < 1.0 && fract(sin(dot(floor(vT * vec2(1024.0, 512.0)), vec2(12.9898, 78.233))) * 43758.5) > vK.x) discard; // (coming in, or going, a leaf at a time)
   if (vK.y > 0.5 ? own + 0.5 > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
