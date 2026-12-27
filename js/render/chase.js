@@ -49,7 +49,7 @@ import { takePlanted, takePlanting } from './planted.js';
 import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
-import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
+import { lidarOf, lidarPending, standingTrees } from './lidar.js';
 import { cutsOf, sinkRoads } from './roadCuts.js';
 import { RAISED, levelCampus, raiseTrack } from './mtsacField.js';
 
@@ -496,7 +496,7 @@ export class ChaseView {
     let widest = 0;
     for (const w of hwL) widest = Math.max(widest, w);
     yield;
-    const all = this.sc.course.id === 'mtsac' ? mtsacBed(lidarTrees(L), X, Y) : lidarTrees(L), bare = this.sc.theme.trees === 'bare';
+    const all = this.sc.course.id === 'mtsac' ? mtsacBed(standingTrees(L), X, Y) : standingTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     // how many trees stand in each 12 m square: one in the open or at a wood's edge (a square beside it with none) is
     // seen whole, one inside a wood is a piece of its roof
