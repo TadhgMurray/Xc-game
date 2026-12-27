@@ -8,7 +8,7 @@ const { TRACK, awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = a
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
-const { stand } = await import('../js/render/ceremony.js');
+const { sent, stand, unsent } = await import('../js/render/ceremony.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
@@ -112,4 +112,13 @@ test('ceremony: a real race with an award runs as it does without one', () => {
   assert.equal(t(a), t(b)); assert.equal(ceremonyOf(a), null);
   const c = ceremonyOf(b);
   assert.equal(c.n, 40); assert.equal(c.teams.length, 4); assert.ok(c.teams.every((x) => x.runners.length === 7 && x.name && x.places.length === 5));
+});
+
+test('ceremony: sent to the worker that has the race as numbers, and put together there again', () => {
+  const race = done(awardOf('college', { key: 'nationals' }), 60), C = ceremonyOf(/** @type {any} */ (race)), R = race.results().map((x, i) => Object.assign(x.r, { idx: i, bib: 100 + i }));
+  const m = sent(/** @type {any} */ (C)), D = unsent(structuredClone(m), R);
+  assert.deepEqual(m.who.slice(0, 2), [[0, 100], [1, 101]]);
+  assert.deepEqual(D.who.map((r) => r.ath.id), C?.who.map((r) => r.ath.id));
+  assert.deepEqual(D.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)), C?.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)));
+  assert.deepEqual(D.calls, C?.calls);
 });
