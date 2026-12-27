@@ -82,11 +82,18 @@ function mist(course, weather) {
 /** How many times as high one has to be, and as far as it lights, that can only stand so far off (m past the way's edge: a wide start's field is no place for a post) @param {number} o */
 export const tallOf = (o) => 1 + Math.max(0, o - 9) / 18;
 /** @type {WeakMap<object, Lamp[]>} */ const LAMPS = new WeakMap();
+/** the middle of each stretch of lights strung up in a barn, by race meter @type {WeakMap<object, number[]>} */ const HUNG = new WeakMap();
+/** @param {any} tr a race's track @returns {number[]} */
+export function hungOf(tr) {
+  let L = HUNG.get(tr);
+  if (!L) HUNG.set(tr, (L = tr.features.filter((/** @type {any} */ f) => f.type === 'barn').flatMap((/** @type {any} */ f) => Array.from({ length: 5 }, (_, i) => f.at + (f.len * (i + 0.5)) / 5))));
+  return /** @type {number[]} */ (L);
+}
 /** The lamps along a race's course: at the same places of the way each time around, none on a bridge or under a roof. @param {any} tr its track @returns {Lamp[]} */
 export function lampsOf(tr) {
   const had = LAMPS.get(tr);
   if (had) return had;
-  /** @type {Lamp[]} */ const L = [], over = tr.features.filter((/** @type {any} */ f) => f.type === 'bridge' || f.type === 'roof');
+  /** @type {Lamp[]} */ const L = [], over = tr.features.filter((/** @type {any} */ f) => f.type === 'bridge' || f.type === 'roof' || f.type === 'barn');
   const put = (/** @type {number} */ s, /** @type {number} */ n) => {
     if (!over.some((/** @type {any} */ f) => s > f.at - 2 && s < f.at + (f.len ?? 0) + 2)) L.push({ s, side: n % 2 ? 1 : -1 });
   };

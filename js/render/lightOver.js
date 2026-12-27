@@ -3,7 +3,7 @@
 // palette pass multiplies what it makes by (gpuQuant.js; darken here where that is done in JavaScript). The lamps and their glow
 // go on the page after it. (Morning's and evening's low sun: sunLight.js. Mist: mist.js.)
 import { clamp, hexToRgb, lerp } from '../util.js';
-import { GAP, GLOW, LAMP_H, lampsOf, tallOf } from './light.js';
+import { GAP, GLOW, LAMP_H, hungOf, lampsOf, tallOf } from './light.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -25,6 +25,7 @@ const WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
 const FALL = Float32Array.from({ length: 1025 }, (_, i) => { const q = i / 1024; return 1.7 * (1 + q * 16) ** -1.5 * (1 - q) ** 2; });
 /** how bright it is with that much light from all the lamps together, in 64ths: never more than one is right under it */
 const SUM = Float32Array.from({ length: 257 }, (_, i) => 1 - Math.exp((-i / 64) * 1.5));
+/** a barn's strings of lights: how far each stretch reaches, to a lamp's, and how high up the walls and into the loft they shine, m */ const HUNG = 0.32, LOFT = 9;
 /** how much of it what stands up in it catches, and up to how high (m) */ const STANDS = 0.55, TALL = 5.5;
 
 /** the picture of light, one for everything drawn here @type {ImageData | null} */ let MAP = null;
@@ -70,8 +71,8 @@ function shine(o, w, x0, m, off, by) {
   const half = Math.sqrt(left) / m, a = Math.max(0, Math.ceil(x0 - half)), b = Math.min(w - 1, Math.floor(x0 + half)), n = 1024 / (FAR * FAR);
   for (let x = a; x <= b; x++) { const u = (x - x0) * m; LIT[o + x] += by * FALL[((u * u + f) * n) | 0]; }
 }
-/** what stands in a lamp's light, so high over its foot @param {number} up m */
-const stands = (up) => (up > 0 && up < TALL ? STANDS * Math.min(1, up) * (1 - up / TALL) : 0);
+/** what stands in a lamp's light, so high over its foot @param {number} up m @param {number} [by] @param {number} [tall] up to how high */
+const stands = (up, by = STANDS, tall = TALL) => (up > 0 && up < tall ? by * Math.min(1, up) * (1 - up / tall) : 0);
 /** in even steps, the ones between dithered @param {ImageData} im */
 function steps({ width: w, height: h, data: D }) {
   for (let y = 0, o = 0; y < h; y++) {
@@ -147,23 +148,34 @@ function lampsBeside(sc, A, w, h) {
       shine(o, w, x, A / k, 0, stands(up / (k * 0.8)));
     }
   }
+  for (const s of hungOf(tr)) {
+    if (Math.abs(s - sc.camS) > far) continue;
+    const x = sc.sx(s) / A, foot = sc.gy(s), m = A / k / HUNG;
+    for (let y = 0, o = 0; y < h; y++, o += w) { const up = (foot - (y + 0.5) * A) / k; shine(o, w, x, m, 0, up > -1 && up < LOFT ? 1.2 * Math.sqrt(1 - Math.max(0, up) / LOFT) : 0); }
+  }
 }
 /** The same from behind: where each row of the picture meets the ground a lamp stands on, as it slopes there, so its light lies on the ground around the
  * post. (A lamp just behind the camera still lights what is before it.) @param {import('./chase.js').ChaseView} v @param {number} A @param {number} w @param {number} h */
 function lampsAhead(v, A, w, h) {
-  const cs = v.cs ?? 0, { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F } = v;
+  const cs = v.cs ?? 0, by = (/** @type {number} */ s) => clamp((cs + 260 - s) / 80, 0, 1);
   for (const { s, side } of lampsOf(v.sc.track)) {
     const at = s > cs - 2 * FAR && s < cs + 260 ? v.lampPlace(s, side) : null;
-    if (!at) continue;
-    const n = tallOf(at[1]), far = FAR * n, [X, Y] = v.side(v.at(s), at[0] * (v.hw(s) + at[1])), dx = X - cam.x, dy = Y - cam.y, f0 = dx * cy + dy * sy, r0 = dx * sy - dy * cy;
-    if (f0 < -far || Math.abs(r0) - far > (Math.max(f0, 0) + far) * 1.1) continue;
-    const z = v.landZ(X, Y), slope = (v.landZ(X + cy * 6, Y + sy * 6) - v.landZ(X - cy * 6, Y - sy * 6)) / 12, high = cam.z - z + slope * f0, by = clamp((cs + 260 - s) / 80, 0, 1);
-    const d0 = f0 * cp - (z - cam.z) * sp, foot = v.cyS - ((f0 * sp + (z - cam.z) * cp) * F) / d0;
-    for (let y = 0, o = 0; y < h; y++, o += w) {
-      const Y0 = (y + 0.5) * A, t = (v.cyS - Y0) / F, d = high / (slope * (cp + t * sp) - t * cp + sp);
-      if (d > 0.3 && d < 400) shine(o, w, (v.cx + (r0 * F) / d) / A, (A * d) / F / n, (d * (cp + t * sp) - f0) / n, by);
-      if (d0 > 2) shine(o, w, (v.cx + (r0 * F) / d0) / A, (A * d0) / F / n, 0, by * stands(((foot - Y0) * d0) / F));
-    }
+    if (at) ahead(v, v.side(v.at(s), at[0] * (v.hw(s) + at[1])), { n: tallOf(at[1]), by: by(s), up: STANDS, tall: TALL }, { A, w, h });
+  }
+  for (const s of hungOf(v.sc.track)) if (s > cs - FAR && s < cs + 260) ahead(v, v.side(v.at(s), 0), { n: HUNG, by: by(s), up: 0.8, tall: LOFT }, { A, w, h });
+}
+/** one of them @param {import('./chase.js').ChaseView} v @param {number[]} at its place on the map @param {{ n: number, by: number, up: number, tall: number }} o n: how far
+ * it reaches, to a lamp's; by: how bright; up, tall: how much of it what stands up catches, and how high @param {{ A: number, w: number, h: number }} size */
+function ahead(v, [X, Y], { n, by, up, tall }, { A, w, h }) {
+  const { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F } = v, far = FAR * n, dx = X - cam.x, dy = Y - cam.y, f0 = dx * cy + dy * sy, r0 = dx * sy - dy * cy;
+  if (f0 < -far || Math.abs(r0) - far > (Math.max(f0, 0) + far) * 1.1) return;
+  const z = v.landZ(X, Y), slope = (v.landZ(X + cy * 6, Y + sy * 6) - v.landZ(X - cy * 6, Y - sy * 6)) / 12, high = cam.z - z + slope * f0;
+  const d0 = f0 * cp - (z - cam.z) * sp, near = n < 1 ? clamp((d0 - 4) / 6, 0, 1) : 1, foot = v.cyS - ((f0 * sp + (z - cam.z) * cp) * F) / d0;
+  // (near: a barn's lights right before the lens light its floor, not all the picture past its door)
+  for (let y = 0, o = 0; y < h; y++, o += w) {
+    const Y0 = (y + 0.5) * A, t = (v.cyS - Y0) / F, d = high / (slope * (cp + t * sp) - t * cp + sp);
+    if (d > 0.3 && d < 400) shine(o, w, (v.cx + (r0 * F) / d) / A, (A * d) / F / n, (d * (cp + t * sp) - f0) / n, by);
+    if (d0 > 2) shine(o, w, (v.cx + (r0 * F) / d0) / A, (A * d0) / F / n, 0, by * near * stands(((foot - Y0) * d0) / F, up, tall));
   }
 }
 
@@ -213,12 +225,12 @@ export function glows(sc, out) {
   heads.length = masts.length = 0; on.board = null;
 }
 
-/** A lamp on its post, as it stands in the picture. @param {Ctx} ctx @param {Head} p its foot @param {Shining} on @param {number} a an art pixel @param {number} [tall] (light.js tallOf) */
+/** A lamp on its post, as it stands in the picture. @param {Ctx} ctx @param {Head} p its foot @param {Shining | null} on (null: its head is hidden) @param {number} a an art pixel @param {number} [tall] (light.js tallOf) */
 export function lampPost(ctx, p, on, a, tall = 1) {
   const { k } = p, y = p.y - LAMP_H * tall * k, w = Math.max(a, k * 0.16), bw = Math.max(2 * a, k * 1.5), bh = Math.max(a, k * 0.55);
   ctx.fillStyle = '#4a5064'; ctx.fillRect(p.x - w / 2, y, w, LAMP_H * tall * k);
   ctx.fillStyle = '#fffbe8'; ctx.fillRect(p.x - bw / 2, y - bh, bw, bh);
-  on.heads.push({ x: p.x, y, k });
+  on?.heads.push({ x: p.x, y, k });
 }
 /** the lamps, seen from the side: all of them across the way, so one is in the picture @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
 export function sideLamps(sc, ctx, s0, s1) {
