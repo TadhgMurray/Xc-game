@@ -93,7 +93,8 @@ export function farBuildings(sc, ctx, foot, near, behind) {
     if (t.l <= B.top) break; // (the farthest come first)
     const p = farScale(t.l), k = p * sc.ppm, x = sc.W / 2 + (t.s - sc.camS) * k;
     if (t.before !== near || !t.cv) continue;
-    if (x + t.b * k < 0 || x + t.a * k > sc.W) { t.wait = false; continue; }
+    // (by its picture: trees and ground reach past its ends)
+    const z = k / t.k; if (x + (t.cv.width - t.ox) * z < 0 || x - t.ox * z > sc.W) { t.wait = false; continue; }
     if (!t.wait) place(sc, ctx, t, p, x, foot + 2);
   }
   if (near) sunBehind(sc, B, foot);

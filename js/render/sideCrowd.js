@@ -2,8 +2,8 @@
 // tape, distance boards, banners on the tapes near the start and finish, the starter's stand and
 // the team flags behind the start boxes. All are items the scene sorts with the runners.
 
-import { clamp } from '../util.js';
-import { TALL, drawLetters, fitting } from './pixelLetters.js';
+import { clamp, mix } from '../util.js';
+import { TALL, across, drawLetters, fitting, wordsOf } from './pixelLetters.js';
 import { drawSpectator, drawSpectatorFront } from './spectators.js';
 import { TAU, hash, roundRect, boxes, fillPath, strokePath, crowdBy } from './sceneryShared.js';
 
@@ -274,6 +274,7 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
   const lo = 0.12, hi = 0.88, dark = hash(it.k, 623) < 0.5;
   // (along the ground as the tape goes, or that ran across the letters where the ground dips)
   const G = [0, 1, 2, 3, 4].map((i) => { const s = sA + (i * 6.3) / 4, w = tr.widthAt(clamp(s, 0, D)) + 0.04; return [sc.sx(s), sc.ly(s, w), sc.ppm * sc.depthScale(sc.vd(s, w))]; });
+  if (sc.pixel) { pxBanner(sc, ctx, G, dark, it.text); return; }
   /**
    * the band of the banner from height a to b (meters, in its own scale) @param {string} col @param {number} a
    * @param {number} b
@@ -281,13 +282,6 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
   const strip = (col, a, b) => fillPath(ctx, col, [...G.flatMap(([x, y, k]) => [x, y - a * k]), ...[...G].reverse().flatMap(([x, y, k]) => [x, y - b * k])]);
   strip(dark ? '#16305a' : '#f3f1ea', lo, hi);
   strip(dark ? '#c8102e' : '#16305a', lo, lo + 0.1);
-  if (sc.pixel) {
-    const a = sc.dpr, high = 0.56 * Math.min(kA, kB) * a, k = Math.floor(high / TALL), text = k && (fitting(it.text, ((xB - xA) * a * 0.94) / k) || fitting('CROSS COUNTRY', ((xB - xA) * a * 0.94) / k));
-    const mid = 0.46; // (under the tape it hangs from, which dips across its top)
-    if (text) drawLetters(ctx, text, { x: (xA + xB) / 2, y: (x) => { const f = clamp(((x - xA) / (xB - xA)) * 4, 0, 3.999), [, y0, k0] = G[f | 0], [, y1, k1] = G[(f | 0) + 1]; return y0 + (y1 - y0) * (f % 1) - mid * (k0 + (k1 - k0) * (f % 1)); }, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
-    strip('rgba(0,0,0,0.12)', hi, hi - 0.06);
-    return;
-  }
   let size = Math.round(0.46 * Math.min(kA, kB));
   ctx.font = `800 ${size}px "Barlow Condensed", sans-serif`;
   const tw = ctx.measureText(it.text).width, room = (xB - xA) * 0.9;
@@ -306,6 +300,31 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
     ctx.restore();
   }
   strip('rgba(0,0,0,0.12)', hi, hi - 0.06);
+}
+
+/**
+ * A banner in the pixel style, on whole art pixels: it goes up and down with the ground, but is level under each word, so a word is never bent
+ * and none of a letter is lost at the cloth's edge. @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number[][]} G its foot from end to
+ * end: x, y and how many css pixels a meter is there @param {boolean} dark @param {string} says
+ */
+// eslint-disable-next-line max-params -- a banner, where it hangs and what is on it
+function pxBanner(sc, ctx, G, dark, says) {
+  const a = sc.dpr, n = G.length - 1, X0 = Math.round(G[0][0] * a), X1 = Math.round(G[n][0] * a), kk = Math.min(G[0][2], G[n][2]) * a;
+  const lo = Math.round(0.12 * kk), hi = Math.round(0.88 * kk), band = Math.max(1, Math.round(0.1 * kk)), room = hi - lo - band, k = Math.floor((room - 1) / TALL);
+  const wide = (X1 - X0) * 0.94, text = k > 0 ? fitting(says, wide / k) || fitting('CROSS COUNTRY', wide / k) : '';
+  const foot = (/** @type {number} */ X) => { const f = clamp(((X - X0) / (X1 - X0)) * n, 0, n - 0.001), [, y0] = G[f | 0], [, y1] = G[(f | 0) + 1]; return Math.round((y0 + (y1 - y0) * (f % 1)) * a); };
+  const x = Math.round((X0 + X1 - across(text) * k) / 2), W = text ? wordsOf(text).map((q) => ({ a: x + (q.x - 1) * k, b: x + (q.x + q.w + 1) * k, y: foot(x + (q.x + q.w / 2) * k) })) : [];
+  const cloth = dark ? '#16305a' : '#f3f1ea', edge = dark ? '#c8102e' : '#16305a', hem = Math.max(1, Math.round(0.06 * kk));
+  for (let X = X0; X < X1;) {
+    const w = W.find((q) => X >= q.a && X < q.b), y = w ? w.y : foot(X);
+    let e = w ? Math.min(X1, w.b) : X + 1;
+    while (!w && e < X1 && foot(e) === y && !W.some((q) => e >= q.a && e < q.b)) e++;
+    boxes(ctx, cloth, [X / a, (y - hi) / a, (e - X) / a, room / a]);
+    boxes(ctx, mix(cloth, '#000000', 0.12), [X / a, (y - hi) / a, (e - X) / a, hem / a]);
+    boxes(ctx, edge, [X / a, (y - lo - band) / a, (e - X) / a, band / a]);
+    X = e;
+  }
+  if (text) drawLetters(ctx, text, { x, top: (i) => W[i].y - lo - band - ((room - TALL * k) >> 1) - TALL * k, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
 }
 
 /**

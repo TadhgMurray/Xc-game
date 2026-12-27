@@ -38,25 +38,29 @@ export function lettersOf(text) {
     const L = { x, w, ink }; x += w + 1; return L;
   });
 }
-/** @type {Map<string, { cv: HTMLCanvasElement, L: ReturnType<typeof lettersOf> }>} */ const SIGNS = new Map();
+/** its words: where each begins and how wide it is @param {string} text of plain's @returns {{ x: number, w: number }[]} */
+export function wordsOf(text) {
+  let x = 0;
+  return text.split(' ').map((q) => { const w = across(q), W = { x, w }; x += w + 1 + wide(' ') + 1; return W; });
+}
+/** @type {Map<string, HTMLCanvasElement>} */ const SIGNS = new Map();
 /**
- * A text on whole art pixels, its middle at x, y (a sloping sign's at each letter). @param {CanvasRenderingContext2D} ctx in CSS pixels
- * @param {string} text of plain's @param {{ x: number, y: (x: number) => number, col: string, dpr: number, k: number }} o dpr: art pixels to
- * a CSS one; k: art pixels to one of a letter's
+ * A text on whole art pixels, from x on, a word at a time (on a slope a letter lower than the next looked broken). @param {CanvasRenderingContext2D} ctx in CSS pixels
+ * @param {string} text of plain's @param {{ x: number, top: (word: number) => number, col: string, dpr: number, k: number }} o x: its first art pixel;
+ * top: the art pixel a word's top is at; dpr: art pixels to a CSS one; k: art pixels to one of a letter's
  */
-export function drawLetters(ctx, text, { x, y, col, dpr, k }) {
-  const key = `${text}|${col}|${k}`, w = across(text);
-  let S = SIGNS.get(key);
-  if (!S) {
-    const cv = document.createElement('canvas'), L = lettersOf(text); cv.width = Math.max(1, w * k); cv.height = TALL * k;
+export function drawLetters(ctx, text, { x, top, col, dpr, k }) {
+  const key = `${text}|${col}|${k}`, h = TALL * k;
+  let cv = SIGNS.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = Math.max(1, across(text) * k); cv.height = h;
     const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true })); g.fillStyle = col;
-    for (const q of L) for (const [i, j] of q.ink) g.fillRect((q.x + i) * k, j * k, k, k);
+    for (const q of lettersOf(text)) for (const [i, j] of q.ink) g.fillRect((q.x + i) * k, j * k, k, k);
     if (SIGNS.size > 40) SIGNS.clear();
-    SIGNS.set(key, (S = { cv, L }));
+    SIGNS.set(key, cv);
   }
-  const x0 = Math.round(x * dpr - (w * k) / 2), top = (/** @type {number} */ at) => Math.round(y(at / dpr) * dpr - (TALL * k) / 2), sm = ctx.imageSmoothingEnabled;
+  const sm = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  if (top(x0) === top(x0 + w * k)) ctx.drawImage(S.cv, x0 / dpr, top(x0) / dpr, (w * k) / dpr, (TALL * k) / dpr);
-  else for (const q of S.L) if (q.ink.length) ctx.drawImage(S.cv, q.x * k, 0, q.w * k, TALL * k, (x0 + q.x * k) / dpr, top(x0 + (q.x + q.w / 2) * k) / dpr, (q.w * k) / dpr, (TALL * k) / dpr);
+  for (const [i, q] of wordsOf(text).entries()) ctx.drawImage(cv, q.x * k, 0, q.w * k, h, (x + q.x * k) / dpr, top(i) / dpr, (q.w * k) / dpr, h / dpr);
   ctx.imageSmoothingEnabled = sm;
 }

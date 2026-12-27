@@ -7,6 +7,7 @@ import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
 import { modeDown } from './pixel.js';
 import { pixelTree } from './pixelArt.js';
+import { pxBank } from './pixelGround.js';
 import { farScale, sizeOf } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -19,6 +20,7 @@ import { farScale, sizeOf } from './sideBuilt.js';
 /** no house is drawn from farther than this (m), no landmark than that; but one so tall it stands high in the picture (TALL css px) is, to the last */ const HOUSE = 200, MARK = 320, TALL = 90, LAST = 700;
 /** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed, and is no real one: what is built is in front of it
  * until well past where it would be, with the trees that really stand before it (treesBefore). Where none are known, a street's houses are behind it from nearer */ const STREET = 0.42, SHOWN = 0.25;
+/** what stands for ground in a picture, until it is painted (pxBank), and how far past a building's ends its own goes on (m) */ const GROUND = 0xff030201, PAST = 9;
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
 const OWN = new Set(['course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
 
@@ -47,7 +49,7 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze }) {
     for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
     y1 = Math.max(y1, up);
     const c = [0, 1, 2].map((i) => Math.min(255, Math.round(f.c[i] * 255 * light + air[i] * haze))), I = triangles(f.p);
-    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push((0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); }
+    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(/** @type {any} */ (f).ground ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); }
   }
   if (!T.length) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);
@@ -162,10 +164,11 @@ function* stand(sc, B) {
   B.list = list;
 }
 /**
- * The land along a building's front, as faces from it down to the lowest of it: on a slope its wall comes down to the ground, not into it or short of it.
- * Sets how high its foot is (z). deep: how far under that it goes on (0: no land made). @param {Stood} t @param {(x: number, y: number) => number} land @param {number[]} col @param {number} deep @param {number} [tilt] @returns {Face[]}
+ * The land along a building's front, as faces from it down to the lowest of it: on a slope its wall comes down to the ground, not into it or short of it. It goes on
+ * a little past both ends, lower and lower: cut off with the wall it was a step, and what is between two buildings stood in a slot.
+ * Sets how high its foot is (z). deep: how far under that it goes on (0: no land made). @param {Stood} t @param {(x: number, y: number) => number} land @param {number} deep @param {number} [tilt] @returns {Face[]}
  */
-export function bank(t, land, col, deep, tilt = 0) {
+export function bank(t, land, deep, tilt = 0) {
   const { F } = t, n = Math.max(2, Math.ceil((t.b - t.a) / 0.8)), P = t.foot.map((q) => q.map(([x, y]) => [(x - F.x) * F.tx + (y - F.y) * F.ty, (x - F.x) * F.ty - (y - F.y) * F.tx]));
   const at = (/** @type {number} */ u, /** @type {number} */ o) => [F.x + u * F.tx + o * F.ty, F.y + u * F.ty - o * F.tx], /** @type {number[][]} */ G = [];
   for (let i = 0; i <= n; i++) {
@@ -175,14 +178,22 @@ export function bank(t, land, col, deep, tilt = 0) {
     if (o === Infinity) continue;
     const [x, y] = at(u, o); G.push([u, o, land(x, y)]);
   }
+  // (a rise too narrow to be land, where a wall steps back and comes forward again, is left out: it stood up before the wall as a spike)
+  const reach = Math.round(5 / ((t.b - t.a) / n)), seen = G.map(([, o, z]) => z + o * tilt), low = new Map();
+  for (let j = -reach; j < G.length + reach; j++) low.set(j, Math.min(...seen.slice(Math.max(0, j - reach), Math.max(0, j + reach + 1))));
+  for (const [i, g] of G.entries()) { let up = -Infinity; for (let j = i - reach; j <= i + reach; j++) up = Math.max(up, low.get(j)); g[2] = up - g[1] * tilt; }
   const Z = G.length ? G.map((g) => g[2]) : t.foot.flat().map(([x, y]) => land(x, y));
   // (on the field beside the course the land is there already, as the course rises and falls: it stands halfway up that)
   if (!deep) { t.z = Z.reduce((a, z) => a + z, 0) / Z.length; return []; }
   t.z = Math.min(...Z);
-  const /** @type {Face[]} */ out = [], p3 = (/** @type {number} */ u, /** @type {number} */ o, /** @type {number} */ z) => /** @type {[number, number, number]} */ ([...at(u, o), z]);
+  if (G.length) for (const [e, way] of /** @type {[number[], number][]} */ ([[G[0], -1], [G[G.length - 1], 1]])) for (let d = 0.8; d <= PAST; d += 0.8) {
+    const u = e[0] + way * d, [x, y] = at(u, e[1]), g = [u, e[1], t.z - deep + Math.max(0, land(x, y) - t.z + deep) * (1 - (d / PAST) ** 2)];
+    if (way > 0) G.push(g); else G.unshift(g);
+  }
+  const /** @type {(Face & { ground: true })[]} */ out = [], p3 = (/** @type {number} */ u, /** @type {number} */ o, /** @type {number} */ z) => /** @type {[number, number, number]} */ ([...at(u, o), z]);
   for (let i = 1; i < G.length; i++) {
     const [a, b] = [G[i - 1], G[i]], o = Math.min(a[1], b[1]) - 0.4, z = t.z - deep - Math.max(0, o + F.edge - t.l) * tilt;
-    out.push({ p: [p3(a[0], o, z), p3(b[0], o, z), p3(b[0], o, b[2]), p3(a[0], o, a[2])], c: col, fine: false, n: [-F.ty, F.tx, 0], decal: true });
+    out.push({ p: [p3(a[0], o, z), p3(b[0], o, z), p3(b[0], o, b[2]), p3(a[0], o, a[2])], c: [0, 0, 0], fine: false, n: [-F.ty, F.tx, 0], decal: true, ground: true });
   }
   return out;
 }
@@ -194,7 +205,7 @@ export function clearOf(faces, own, t, tilt) {
   if (!own.length) return faces;
   const { F } = t, step = 0.5, H = new Float32Array(Math.ceil((t.b - t.a) / step) + 2).fill(-Infinity);
   const uv = (/** @type {number[]} */ [x, y, z]) => { const o = (x - F.x) * F.ty - (y - F.y) * F.tx; return [((x - F.x) * F.tx + (y - F.y) * F.ty - t.a) / step, z + o * tilt]; };
-  for (const { p } of own) for (const q of [p[2], p[3]]) { const [i, y] = uv(q), a = Math.max(0, Math.floor(i)); for (let j = Math.max(0, a - 1); j <= a + 1 && j < H.length; j++) H[j] = Math.max(H[j], y); }
+  for (const { p } of own) for (const q of [p[2], p[3]]) { const [i, y] = uv(q), a = Math.floor(i); if (a < -1) continue; for (let j = Math.max(0, a - 1); j <= a + 1 && j < H.length; j++) H[j] = Math.max(H[j], y); }
   return faces.filter(({ p, n, decal }) => {
     if (!decal || p.length !== 4 || Math.abs(n[2]) > 0.1) return true;
     let z0 = Infinity, z1 = -Infinity, u0 = Infinity, u1 = -Infinity, y0 = Infinity;
@@ -206,26 +217,30 @@ export function clearOf(faces, own, t, tilt) {
   });
 }
 /** The scanned trees that stand between the course and a building, far to near: how far along from it and how high in its own picture's pixels
- * @param {any[]} trees @param {Stood} t @param {number} from past this (m from the course) @returns {{ t: any, x: number, h: number, o: number }[]} */
-export function treesBefore(trees, t, from) {
-  const { F } = t, out = [], p = farScale(t.l);
+ * @param {any[]} trees @param {Stood} t @param {number} from past this (m from the course) @param {Stood[]} [nearer] buildings before it: a tree that is before one of
+ * them too is in that one's picture (in both, the nearer wall cut it down the middle) @returns {{ t: any, x: number, h: number, o: number }[]} */
+export function treesBefore(trees, t, from, nearer = []) {
+  const out = [];
   for (const q of trees) {
-    if (q.L?.shrub || q.h < 3) continue;
-    const u = (q.x - F.x) * F.tx + (q.y - F.y) * F.ty, o = (q.x - F.x) * F.ty - (q.y - F.y) * F.tx + F.edge;
-    if (o < Math.max(from, t.l * 0.35) || o > t.l + 1) continue;
-    const r = farScale(o) / p; // (nearer, so bigger, and farther to the side)
-    if (u * r < t.a - 2 || u * r > t.b + 2) continue;
+    const c = q.L?.shrub || q.h < 3 ? null : before(q, t, from);
+    if (!c || nearer.some((o) => before(q, o, from))) continue;
     // (a landmark's front is left clear, with trees by its sides: some stand in the way of all of it)
-    if (t.mark && u * r > t.a + 0.12 * (t.b - t.a) && u * r < t.b - 0.12 * (t.b - t.a)) continue;
-    out.push({ t: q, x: u * r * t.k, h: q.h * r * t.k, o });
+    if (t.mark && c.u > t.a + 0.12 * (t.b - t.a) && c.u < t.b - 0.12 * (t.b - t.a)) continue;
+    out.push({ t: q, x: c.u * t.k, h: c.h * t.k, o: c.o });
   }
   return out.sort((a, b) => b.o - a.o).slice(-60);
 }
-
+/** where a tree is before a building, any of it: how far along (m there), how high, and how far from the course @param {any} q @param {Stood} t @param {number} from */
+function before(q, t, from) {
+  const { F } = t, u = (q.x - F.x) * F.tx + (q.y - F.y) * F.ty, o = (q.x - F.x) * F.ty - (q.y - F.y) * F.tx + F.edge;
+  if (o < Math.max(from, t.l * 0.35) || o > t.l + 1) return null;
+  const r = farScale(o) / farScale(t.l), h = q.h * r; // (nearer, so bigger, and farther to the side)
+  return u * r < t.a - 0.4 * h || u * r > t.b + 0.4 * h ? null : { u: u * r, h, o };
+}
 /** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
-  const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), rough = hexToRgb(sc.theme.rough), fog = sc.course.weather === 'fog', trees = [...(v.aTrees?.values() ?? [])].flat();
+  const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog', trees = [...(v.aTrees?.values() ?? [])].flat();
   /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
@@ -237,13 +252,14 @@ export function* work(sc, B) {
     had.set(t.name, [...seen, t]);
     const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
     const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
-    // (the land in front of it the color the field has at its far edge: sideView.js ground)
-    const c = rough.map((q, i) => (far ? q * 0.75 + air[i] * 0.25 : q)).map((q, i) => clamp((q - air[i] * haze) / (1 - haze) / 255 / lit([-t.F.ty, t.F.tx, 0]), 0, 1));
-    const tilt = tiltOf(t, far), own = bank(t, land, c, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
+    const tilt = tiltOf(t, far), own = bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
     t.cv = null;
     if (p) {
       yield;
-      const G = far ? treesBefore(trees, t, B.top) : [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
+      if (own.length) pxBank(p.px, p.w, GROUND, { theme: sc.theme, air: sc.theme.sky[1], foot: p.oy, k, s: t.s - p.ox / k, l: t.l, haze });
+      // (those drawn over it when it goes by)
+      const nearer = far ? B.list.filter((o) => o.l < t.l && o.l > B.top && Math.abs(o.s - t.s) < 60) : [];
+      const G = far ? treesBefore(trees, t, B.top, nearer) : [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
       const right = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 + g.x + p.ox - p.w))), cv = document.createElement('canvas'); cv.width = p.w + left + right; cv.height = p.h + up;
       const x = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true }));
       x.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), left, up);

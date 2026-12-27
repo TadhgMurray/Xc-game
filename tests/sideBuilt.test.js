@@ -5,7 +5,8 @@ import { Solids } from '../js/render/solids.js';
 import { bldSolids } from '../js/render/chaseRoads.js';
 import { acrossFrom, alike, bank, clearOf, paintSide, shows, tiltOf, treesBefore } from '../js/render/sidePaint.js';
 import { builtOf, farBuildings, farScale, fieldBuildings, inPlace } from '../js/render/sideBuilt.js';
-import { TALL, across, drawLetters, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
+import { pxBank } from '../js/render/pixelGround.js';
+import { TALL, across, drawLetters, fitting, lettersOf, plain, wordsOf } from '../js/render/pixelLetters.js';
 
 /** a course along x, so its far side is toward y below 0 */ const F = { x: 0, y: 0, tx: 1, ty: 0, edge: 2 };
 /** @param {import('../js/render/solids.js').Face[]} faces @param {object} [o] */
@@ -98,16 +99,18 @@ test('one ready with the race on comes in once it is out of the picture', () => 
 const stood = (o) => ({ name: '', s: 0, l: 30, a: 0, b: 20, tall: 6, up: 6, F, foot: [[[0, -28], [20, -28], [20, -40], [0, -40]]], before: true, mark: false, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: false, ...o });
 
 test('on a slope a building stands on its ground, and the bank cuts no window in two', () => {
-  const t = stood(), land = (/** @type {number} */ x) => x * 0.2, own = bank(t, land, [0, 1, 0], 0.3);
+  const t = stood(), land = (/** @type {number} */ x) => x * 0.2, own = bank(t, land, 0.3);
   assert.ok(Math.abs(t.z) < 0.05, 'its foot at the lowest of its front');
-  for (const f of own) for (const q of [f.p[2], f.p[3]]) assert.ok(Math.abs(q[2] - land(q[0])) < 0.01, 'and the land up to its wall all along');
+  for (const f of own) for (const q of [f.p[2], f.p[3]]) assert.ok(q[0] < 0 || q[0] > 20 ? q[2] < Math.max(0, land(q[0])) + 0.01 : Math.abs(q[2] - land(q[0])) < 0.01, 'and the land up to its wall all along');
+  const ends = own.flatMap((f) => f.p.map((q) => q[0])); assert.ok(Math.min(...ends) < -8 && Math.max(...ends) > 28, 'and on past both its ends, lower and lower'); assert.ok(own[0].p[3][2] < 0.01 && own[own.length - 1].p[2][2] < 0.8);
+  assert.ok(bank(t, (x) => (x > 9 && x < 12 ? 5 : 1), 0.3).every((f) => f.p[2][2] < 1.01), 'but no spike of it');
   const S = new Solids(); S.begin('house', 'one'); S.prism([[0, -40], [20, -40], [20, -28], [0, -28]], -0.5, 6, '#c02020');
   const window = (/** @type {number} */ x, /** @type {number} */ z) => S.face([[x, -27.95, z], [x, -27.95, z + 1.2], [x + 2, -27.95, z + 1.2], [x + 2, -27.95, z]].map((p) => /** @type {any} */ (p)), '#2020c0');
   window(1, 1); window(9, 1.5); window(9, 4.4); window(16, 4.4);
   const all = S.list[0].faces, left = clearOf(all, own, t, 0);
   assert.deepEqual(left.filter((f) => f.decal).map((f) => [Math.min(...f.p.map((q) => q[0])), f.p[0][2]]), [[1, 1], [9, 4.4], [16, 4.4]]);
   assert.equal(left.length, all.length - 1, 'and its walls are left');
-  assert.deepEqual(bank(t, land, [0, 1, 0], 0), []); assert.ok(Math.abs(t.z - 2) < 0.05, 'on the field beside the course: halfway up');
+  assert.deepEqual(bank(t, land, 0), []); assert.ok(Math.abs(t.z - 2) < 0.05, 'on the field beside the course: halfway up');
 });
 
 test('the scanned trees between the course and a building stand before it, the far ones first', () => {
@@ -117,6 +120,9 @@ test('the scanned trees between the course and a building stand before it, the f
   const [far, near] = treesBefore(trees, stood(), 17);
   assert.ok(near.h > far.h && far.h > 80, 'the nearer the bigger');
   assert.equal(treesBefore(trees, stood({ mark: true }), 17).length, 0, 'a landmark has its front clear');
+  assert.equal(treesBefore([tree(-3, -20, {})], stood(), 17).length, 1, 'one past its end whose leaves reach it');
+  const back = stood({ l: 62, foot: [[[0, -60], [20, -60], [20, -70], [0, -70]]] });
+  assert.equal(treesBefore([trees[0], trees[2]], back, 17).length, 2); assert.deepEqual(treesBefore([trees[0], trees[2]], back, 17, [stood()]).map((g) => g.t), [trees[2]], 'and each before the nearest it stands before alone');
 });
 
 test('a low sun behind a building does not shine on its wall', () => {
@@ -141,13 +147,22 @@ test('a sign has its letters on whole pixels, and as many of its words as fit', 
   assert.equal(fitting('Hopkinton', 10), '');
 });
 
-test('and each letter of a sloping sign lands on whole pixels, once', () => {
+test('and each word of a sloping sign lands on whole pixels, level and once', () => {
   const g = globalThis, had = /** @type {any} */ (g).document, /** @type {number[][]} */ put = [];
   /** @type {any} */ (g).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {} }) }) };
   try {
-    const ctx = /** @type {any} */ ({ imageSmoothingEnabled: true, drawImage: (/** @type {any[]} */ ...a) => put.push(a.slice(-4)) });
-    drawLetters(ctx, 'MT. SAC', { x: 40.3, y: (x) => 20.7 - x * 0.1, col: '#ffffff', dpr: 1.5, k: 2 });
-    assert.equal(put.length, 6); assert.ok(put.flat().every((v) => Math.abs(v * 1.5 - Math.round(v * 1.5)) < 1e-9));
-    assert.ok(put[0][1] > put[5][1] && put.every((q, i) => !i || q[0] >= put[i - 1][0] + put[i - 1][2])); assert.equal(ctx.imageSmoothingEnabled, true);
+    const ctx = /** @type {any} */ ({ imageSmoothingEnabled: true, drawImage: (/** @type {any[]} */ ...a) => put.push(a.slice(-4)) }), W = wordsOf('MT. SAC');
+    assert.deepEqual(W, [{ x: 0, w: across('MT.') }, { x: across('MT. S') - across('S'), w: across('SAC') }]);
+    drawLetters(ctx, 'MT. SAC', { x: 40, top: (i) => 20 - i, col: '#ffffff', dpr: 1.5, k: 2 });
+    assert.equal(put.length, 2); assert.ok(put.flat().every((v) => Math.abs(v * 1.5 - Math.round(v * 1.5)) < 1e-9));
+    assert.ok(put[0][1] > put[1][1] && put[1][0] >= put[0][0] + put[0][2]); assert.equal(ctx.imageSmoothingEnabled, true);
   } finally { /** @type {any} */ (g).document = had; }
+});
+
+test('the ground before a far building has the tones and tufts of the field, and nothing else is touched', () => {
+  const w = 80, h = 40, px = new Uint32Array(w * h).fill(0xff00ff00), theme = /** @type {any} */ ({ rough: '#6f8a48', grass: '#5c8a3a', dirt: '#8a6a44', sky: ['#88aadd', '#b8c8d8'] });
+  for (let i = 10 * w; i < px.length; i++) px[i] = 0xff030201;
+  pxBank(px, w, 0xff030201, { theme, air: '#b8c8d8', foot: 39, k: 8, s: 100, l: 40, haze: 0.1 });
+  assert.ok(!px.includes(0xff030201)); assert.ok(new Set(px.subarray(10 * w)).size > 8); assert.ok(px.subarray(0, 9 * w).every((c) => c === 0xff00ff00));
+  const edge = px.subarray(9 * w, 10 * w).filter((c) => c !== 0xff00ff00).length; assert.ok(edge > w * 0.2 && edge < w * 0.8, 'its upper edge in blades');
 });
