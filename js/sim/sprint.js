@@ -319,7 +319,7 @@ export function rival(S, gauss, { off, react, plan = 1, nerve = 0.07 }) {
     else if (S.hurdles && !S.long) down = !R.air && R.t > R.landed + 0.04 + off * 0.6;
     else {
       let top = R.line - nerve - (S.hurdles ? 0.2 : 0); // (room for the hold before each hurdle)
-      if (S.long) { const slow = 0.6 + plan * 0.06; top = Math.min(top, R.m < 60 ? 0.85 : (R.m > S.D * 0.82 ? 1 : slow)); }
+      if (S.long) { let most = 0.6 + plan * 0.06; if (R.m < 60) most = 0.85; else if (R.m > S.D * 0.82) most = 1; top = Math.min(top, most); }
       down = R.ten < top - (down ? 0 : 0.05);
     }
     // (a let-go is wanted soon: held till then)

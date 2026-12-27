@@ -33,7 +33,7 @@ const straightOn = (ev, indoor) => ev <= 110 && !(indoor && ev > 60);
  * made longer for it, and what stands about them goes with it.) @param {Course} base @param {SprintEvent} ev @returns {Course}
  */
 export function sprintTrack(base, ev) {
-  const D = ev === '4x100' ? 400 : Number(ev) - (Number(ev) % 5 === 1 ? 1 : 0), straight = ev !== '4x100' && straightOn(D, !!base.indoor), key = `${base.id}|${straight ? D > 60 ? 's' : 's60' : ev}`, had = tracks.get(key);
+  const D = ev === '4x100' ? 400 : Number(ev) - (Number(ev) % 5 === 1 ? 1 : 0), straight = ev !== '4x100' && straightOn(D, !!base.indoor), run = D > 60 ? 's' : 's60', key = `${base.id}|${straight ? run : ev}`, had = tracks.get(key);
   if (had) return had;
   const g = ovalOf(base), c = /** @type {Course} */ ({ ...base });
   if (straight) {
@@ -60,12 +60,13 @@ function bendsOf(g, D) {
   return L.reverse();
 }
 
-/** @typedef {{ course: Course, ev: SprintEvent, divKey: DivKey, way: Way, entrants: SprintEntrant[], teams: Record<string, import('./types.js').Team>, playerIds?: string[],
- *   seed: number, hour?: string, meetName?: string, round?: string, wind?: number }} SprintConfig */
+/** T: about what the field runs, s (none: what a good one of the level does)
+ * @typedef {{ course: Course, ev: SprintEvent, divKey: DivKey, way: Way, entrants: SprintEntrant[], teams: Record<string, import('./types.js').Team>, playerIds?: string[],
+ *   seed: number, hour?: string, meetName?: string, round?: string, wind?: number, T?: number }} SprintConfig */
 export class SprintRace extends Race {
   /** @param {SprintConfig} o */
   constructor(o) {
-    const spec = specOf(o.ev, o.divKey, !!o.course.indoor), course = sprintTrack(o.course, o.ev);
+    const spec = specOf(o.ev, o.divKey, !!o.course.indoor, o.T), course = sprintTrack(o.course, o.ev);
     super({ course, divKey: o.divKey, distance: spec.D, entrants: o.entrants.map(({ ath, teamId }) => ({ ath, teamId })), teams: o.teams, playerIds: o.playerIds ?? [], seed: o.seed, meetName: o.meetName ?? '',
       hour: /** @type {any} */ (o.hour ?? 'day'), weather: false, relay: undefined });
     /** @type {any} (what the pictures ask for) */ this.sprint = this;
@@ -98,6 +99,7 @@ export class SprintRace extends Race {
       const brave = luck.next() < 0.45, nerve = 0.03 + luck.next() * 0.09; // (drawn for you too: your rivals are the same whoever you are)
       return first ? null : rival(this.S, gauss, { react: this.S.react ?? 0.165, off: this.S.off ?? 0.04, plan: !this.S.long && !hurdles && brave ? 2 : 1, nerve });
     });
+    /** who each is, to the meet it is part of (game/sprintMeet.js) @type {number[]} */ this.ids = this.runners.map((_, i) => i);
     this.meIdx = this.runners.findIndex((r) => r.isPlayer);
     /** what you press: down or not, at which race time @type {{ down: boolean, at: number }[]} */ this.presses = [];
     this.btn = false; this.push = 1; this.left = 0;
@@ -178,6 +180,11 @@ export class SprintRace extends Race {
       ...rest.map((x) => ({ i: x.i, place: null, time: null, lane: x.lane, react: x.react, out: x.q.out ?? 'dnf' }))];
   }
 
+  /** gone before the gun: out, and the others run without you */
+  outAtGun() { const { me } = this; if (me) { me.falseStart = true; me.out = 'fs'; } }
+  /** the rest of your race run as a rival would */
+  auto() { if (this.meIdx >= 0) this.minds[this.meIdx] = rival(this.S, () => 0.3, { react: this.S.react ?? 0.165, off: this.S.off ?? 0.04 }); }
+
   // --- a relay's others ---------------------------------------------------------------------
   /** the next leg's, at the back of the zone @param {Runner} r @param {number} k */
   waiting(r, k) {
@@ -219,7 +226,7 @@ export class SprintRace extends Race {
       if (this.cutAt < Infinity) this.across(r, q, dt);
       if (q.phase === 'set') { r.tp = { k: 'marks', up: this.up }; continue; }
       const at = m - see.from, tied = q.phase === 'done' ? 0 : tiedUp(S, q);
-      let low = 0;
+      let low;
       if (H && !S.long) low = clamp(1 - m / 8.5, 0, 1);
       else if (q.phase === 'drive') low = 1 - 0.55 * clamp(m / S.rise, 0, 1);
       else { if (see.rose < 0) see.rose = q.t; low = 0.5 * (1 - clamp((q.t - see.rose) / 0.75, 0, 1)); }

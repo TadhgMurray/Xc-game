@@ -133,8 +133,11 @@ export function drawBack(ctx, x, y, s, tp, ph, look, kit, o) {
   const seg = (/** @type {P3} */ A, /** @type {P3} */ B, /** @type {[number, number]} */ wd, /** @type {string} */ col, /** @type {number | undefined} */ z = undefined) => { const p = at(...A), q = at(...B); part(z ?? (A[2] + B[2]) / 2, () => limb(ctx, [...p, ...q], wd, col)); };
   P.legs.forEach((g, i) => {
     // (the trail leg goes over flat: the knee up and out to the side, the foot tucked in behind it)
-    const sd = i ? -1 : 1, out = i && P.out ? P.out : 0; /** @type {P3} */ const H = [sd * hipA, P.hipY - 0.03, 0], /** @type {P3} */ K = [sd * (0.09 * k + 0.33 * out), P.hipY + g.ky * (1 - 0.82 * out), g.kx * (1 - 0.6 * out)];
-    /** @type {P3} */ const A = [sd * (0.075 * k + 0.24 * out), mix(P.hipY + g.ay, K[1] - 0.1, out), g.ax], /** @type {P3} */ F = [sd * (0.08 * k + 0.42 * out), mix(P.hipY + g.fy, K[1] - 0.15, out), g.fx];
+    const sd = i ? -1 : 1, out = i && P.out ? P.out : 0;
+    /** @type {P3} */ const H = [sd * hipA, P.hipY - 0.03, 0];
+    /** @type {P3} */ const K = [sd * (0.09 * k + 0.33 * out), P.hipY + g.ky * (1 - 0.82 * out), g.kx * (1 - 0.6 * out)];
+    /** @type {P3} */ const A = [sd * (0.075 * k + 0.24 * out), mix(P.hipY + g.ay, K[1] - 0.1, out), g.ax];
+    /** @type {P3} */ const F = [sd * (0.08 * k + 0.42 * out), mix(P.hipY + g.fy, K[1] - 0.15, out), g.fx];
     seg(H, K, [w(0.155), w(0.105)], look.skin, Math.min(K[2] / 2, 0.1)); seg(K, A, [w(0.105), w(0.062)], look.skin, Math.min(K[2], A[2]));
     const a = at(...A), f = at(...F);
     part(Math.min(A[2], F[2]) - 0.02, () => {
@@ -147,7 +150,10 @@ export function drawBack(ctx, x, y, s, tp, ph, look, kit, o) {
   });
   const S = { u: P.hipY + P.sy, f: P.sx }, c = Math.sign(Math.cos(P.lean)) || 1;
   P.arms.forEach((A, i) => {
-    const sd = i ? 1 : -1; /** @type {P3} */ const sh = [sd * shA, S.u - 0.05 * c, S.f], /** @type {P3} */ E = [sd * (shA + 0.055), sh[1] + A.ey, S.f + A.ex], /** @type {P3} */ H = [sd * (tp.k === 'marks' ? shA + 0.07 : shA - 0.03), sh[1] + A.hy, S.f + A.hx];
+    const sd = i ? 1 : -1;
+    /** @type {P3} */ const sh = [sd * shA, S.u - 0.05 * c, S.f];
+    /** @type {P3} */ const E = [sd * (shA + 0.055), sh[1] + A.ey, S.f + A.ex];
+    /** @type {P3} */ const H = [sd * (tp.k === 'marks' ? shA + 0.07 : shA - 0.03), sh[1] + A.hy, S.f + A.hx];
     seg(sh, E, [w(0.1), w(0.072)], look.skin, Math.min(S.f, E[2]) + (E[2] < 0.05 && P.lean < 0.5 ? -0.3 : 0.05)); seg(E, H, [w(0.072), w(0.056)], dark, Math.min(E[2], H[2]) + (H[2] > S.f ? 0.15 : 0));
     const h = at(...H); part(H[2] + (H[2] > S.f ? 0.15 : -0.02), () => { disc(ctx, dark, h[0], h[1], w(0.045)); if (i && o.baton) strokePath(ctx, o.baton, 0.05, [h[0] - 0.01, h[1] - 0.08, h[0] + 0.025, h[1] + 0.1]); });
   });
@@ -174,7 +180,8 @@ export function drawBack(ctx, x, y, s, tp, ph, look, kit, o) {
     fillPath(ctx, 'rgba(0,0,0,0.2)', [p[0] - 0.008, p[1] - 0.02, p[0] + 0.008, p[1] - 0.02, p[0] + 0.008, p[1] + 0.13 * k, p[0] - 0.008, p[1] + 0.13 * k]);
   });
   const hl = P.lean + P.headTilt, hu = S.u + Math.cos(hl) * 0.2 * k, hf = S.f + Math.sin(hl) * 0.2 * k, hd = at(0, hu, hf);
-  part(P.lean > 1.3 ? hf + 0.3 : P.lean > 0.45 ? hf : -0.1, () => {
+  let hz = -0.1; if (P.lean > 1.3) hz = hf + 0.3; else if (P.lean > 0.45) hz = hf;
+  part(hz, () => {
     const n = at(0, S.u, S.f); limb(ctx, [n[0], n[1], hd[0], hd[1]], [w(0.12), w(0.105)], dark);
     ellipses(ctx, look.hair, [[hd[0], hd[1], 0.112 * k, 0.128 * k]]);
     if (look.hairStyle === 'bun') disc(ctx, look.hair, hd[0], hd[1] - 0.1 * k, 0.055 * k);

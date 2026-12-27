@@ -579,6 +579,13 @@ export const sound = {
   },
   preview() { if (ac?.state === 'running' && sess?.beds) footstep('grass', 1, sess.beds.mix.feet); },
   // the race screen's speaker button and volume row
+  /** the starter's gun by itself: a race called back */
+  shot() { if (ac && prefsNow().on) gun(); },
+  /** how a press in a sprint was: 2 spot on, 1 good, 0 or less off @param {number} g */
+  tick(g) {
+    if (!ac || !prefsNow().on) return;
+    tone(g > 0 ? { type: 'square', f: g === 2 ? 880 : 660, at: ac.currentTime, attack: 0.002, decay: 0.08, vol: 0.05 } : { type: 'square', f: 150, at: ac.currentTime, attack: 0.002, decay: 0.12, vol: 0.06 });
+  },
   button() {
     const on = prefsNow().on;
     return `<button class="iconbtn snd ${on ? '' : 'muted'}" id="h-snd" data-snd-toggle aria-label="Sound"`
