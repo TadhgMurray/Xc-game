@@ -315,16 +315,15 @@ float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973))
 void main() {
   // (close by, where one of the picture's pixels is many of the screen's: each broken up into leaves of its own, their edges
   // and their light, on a grid that lies still in the picture)
-  vec2 at = vT; float own = 0.0, px = max(length(dFdx(vT)), length(dFdy(vT))) * 1024.0;
-  if (px < 0.6) {
-    float k = px < 0.075 ? 16.0 : px < 0.15 ? 8.0 : px < 0.3 ? 4.0 : 2.0;
-    vec2 g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g);
-    at += (vec2(h, hash2(g + 57.0)) - 0.5) * 2.2 * vec2(1.0 / 1024.0, 1.0 / 512.0); own = h - 0.5;
+  vec2 at = vT, px = fwidth(vT) * vec2(1024.0, 512.0); float own = 0.0, m = min(px.x, px.y);
+  if (m < 0.6) { // (each way by itself: a low wide crown is drawn out sideways)
+    vec2 k = exp2(clamp(floor(-log2(px)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 5.0 : m < 0.3 ? 3.2 : 2.2;
+    at += (vec2(h, hash2(g + 57.0)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * (m < 0.15 ? 2.0 : m < 0.3 ? 1.5 : 1.0);
   }
   vec4 a = textureGrad(tB, at, dFdx(vT), dFdy(vT));
   if (a.a < 0.5) discard;
   if (vK.x < 1.0 && fract(sin(dot(floor(vT * vec2(1024.0, 512.0)), vec2(12.9898, 78.233))) * 43758.5) > vK.x) discard; // (coming in, or going, a leaf at a time)
-  if (vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
+  if (vK.y > 0.5 ? own + 0.5 > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
   float t = a.r * 4.25 + vL.x * 0.9 + own * 1.5; // 0 deep in it, 4 in the light
   vec3 c = a.g > 0.5 ? (vK.z > 0.5 ? vC * 0.8 : vec3(0.31, 0.25, 0.20)) * (0.7 + t * 0.14) : a.g > 2.0 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
     t > 3.2 ? vC * min(1.34, 0.94 / max(vC.r, vC.g)) + vec3(0.04, 0.05, 0.02) : t > 2.3 ? vC * 1.06 : t > 1.3 ? vC * vec3(0.82, 0.85, 0.74) : t > 0.5 ? vC * (vC.r > vC.g ? vec3(0.68, 0.6, 0.62) : vec3(0.6, 0.68, 0.56)) : vC * (vC.r > vC.g ? vec3(0.54, 0.44, 0.5) : vec3(0.42, 0.54, 0.46));

@@ -42,7 +42,7 @@ export function boughs(t, k) {
  */
 export function crownCards(trees, sun, no) {
   const SQ = 48;
-  /** each picture: x, y, z of its foot, half its width (less than 0: the other way round), its foot and top over that, its cell, r, g, b, what it is @type {Map<number, number[]>} */ const sq = new Map();
+  /** each picture: x, y, z of its foot, half its width (less than 0: mirrored), its foot and top over that, its cell, r, g, b, what it is @type {Map<number, number[]>} */ const sq = new Map();
   let n = 0;
   /** @param {import('./lidar.js').TreeIn} t @param {number} kind @param {number} N */
   const put = (t, kind, N, x = 0, y = 0, z = 0, w = 1, z0 = 0, z1 = 1, cell = 0, k = 1) => {
