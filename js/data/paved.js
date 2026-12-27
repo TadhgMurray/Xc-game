@@ -67,7 +67,6 @@ export const PAVED = {
   agripark: { more: () => import('./paved/agripark.js') },
   // the open grass down to the dam
   wingate: { bare: [[1123, 1185], [4130, 4192], [7136, 7198]] },
-  franklin: { more: () => import('./paved/franklin.js') },
   bathurst: { more: () => import('./paved/bathurst.js') },
   // the mown lane between the woods, and the lawns past the houses
   bigspring: { bare: [[3898, 3977], [4043, 4252], [4638, 4992]] },

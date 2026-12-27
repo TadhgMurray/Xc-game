@@ -8,10 +8,10 @@ mtsac 4828 k0hpfklap2 23 32 0 0 -6 -3
 mtsac 6000 k0hpfklap2 16 24 0 0 -6 -2
 mtsac 8000 k0hpfklap2 21 30 0 0 -6 -3
 mtsac 10000 k0hpfklap2 20 29 0 0 -6 -3
-franklin 5000 ihwot4 34 7 22 0 -3 8
-franklin 6000 ihwot4 31 6 21 0 -5 8
-franklin 8000 ihwot4 34 7 22 0 -5 10
-franklin 10000 ihwot4 33 7 22 0 -4 8
+franklin 5000 rfxxzm1l7b207 25 6 19 0 -4 4
+franklin 6000 rfxxzmsk0lx2 25 7 19 0 -4 3
+franklin 8000 rfxxzmqmgfyj 25 6 19 0 -4 4
+franklin 10000 rfxxzm1eorc74 26 5 20 0 -5 5
 holmdel 5000 184lnz11tt5nhy 35 15 15 0 -3 8
 holmdel 6000 184lnz11ekt7h8 34 16 15 0 -4 7
 holmdel 8000 184lnz11n7rk3b 32 14 15 0 -4 7
