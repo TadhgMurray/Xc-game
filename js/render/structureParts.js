@@ -23,10 +23,10 @@ export function railing(S, pts, col, { h = 1.05, gap = 2.4, bars = [1, 0.55], t 
   const up = (/** @type {P3} */ p, /** @type {number} */ d) => /** @type {P3} */ ([p[0], p[1], p[2] + d]);
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / gap));
-    for (const k of bars) S.beam(up(a, h * k), up(b, h * k), t, t, col, true);
+    for (const k of bars) S.beam(up(a, h * k), up(b, h * k), t, t, col, true, k === bars[0] ? 0 : h * (bars[0] - bars[1]));
     for (let k = i ? 1 : 0; k <= n; k++) {
       const p = /** @type {P3} */ ([0, 1, 2].map((q) => a[q] + ((b[q] - a[q]) * k) / n));
-      S.beam(up(p, -0.1), up(p, h), t, t, col, true);
+      S.beam(up(p, -0.1), up(p, h), t, t, col, true, l / n);
     }
   }
 }

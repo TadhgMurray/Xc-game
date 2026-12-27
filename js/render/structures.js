@@ -658,11 +658,11 @@ function* gauntletWall(S, v, land) {
     const m = O + 0.17;
     for (let k = 0; k + 1 < R.length; k++) {
       if (k % 12 === 11) yield;
-      for (const h of [1.42, 2.55]) S.beam(at(R[k], m, h), at(R[k + 1], m, h), 0.06, 0.06, iron, true);
-      S.beam(at(R[k], m, 1.15), at(R[k], m, 2.7), 0.09, 0.09, iron, true);
-      for (let j = 1; j < 8; j++) { const s = R[k] + ((R[k + 1] - R[k]) * j) / 8; S.beam(at(s, m, 1.4), at(s, m, 2.6), 0.035, 0.035, iron, true); }
+      for (const h of [1.42, 2.55]) S.beam(at(R[k], m, h), at(R[k + 1], m, h), 0.06, 0.06, iron, true, h < 2 ? 1.1 : 0);
+      S.beam(at(R[k], m, 1.15), at(R[k], m, 2.7), 0.09, 0.09, iron, true, 2);
+      for (let j = 1; j < 8; j++) { const s = R[k] + ((R[k + 1] - R[k]) * j) / 8; S.beam(at(s, m, 1.4), at(s, m, 2.6), 0.035, 0.035, iron, true, 0.25); }
     }
-    S.beam(at(R[R.length - 1], m, 1.15), at(R[R.length - 1], m, 2.7), 0.09, 0.09, iron, true);
+    S.beam(at(R[R.length - 1], m, 1.15), at(R[R.length - 1], m, 2.7), 0.09, 0.09, iron, true, 2);
   }
 }
 

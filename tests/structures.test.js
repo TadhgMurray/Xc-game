@@ -178,3 +178,19 @@ test("structures: what Mt. SAC's big buildings are is from what they are, not ho
   const street = top - Math.min(...foot.map((/** @type {[number, number]} */ q) => v.landZ(...q)));
   assert.ok(street > 2.5 && street < 10, `${street}`);
 });
+
+test('a thin rail or bar knows how far it reaches from its middle, and how far apart those like it stand, so far off it is never drawn in odd pieces', async () => {
+  const { meshOfSteps } = await import('../js/render/solids.js'), S = new Solids();
+  S.begin('stand', 'a fence', [0, 0]);
+  S.beam([0, 0, 1], [2, 0, 1], 0.04, 0.06, '#222222', true, 0.25);
+  const it = meshOfSteps(S.list, true); let r = it.next();
+  while (!r.done) r = it.next();
+  const { V } = r.value;
+  assert.ok(V.length > 0);
+  for (let o = 0; o < V.length; o += 13) {
+    // (each corner, less what it says of itself, is on the line down the beam's middle)
+    assert.ok(Math.abs(V[o + 1] - V[o + 7]) < 1e-6 && Math.abs(V[o + 2] - V[o + 8] - 1) < 1e-6, `corner ${o / 13} is off the middle`);
+    assert.ok(Math.abs(Math.hypot(V[o + 6], V[o + 7], V[o + 8]) - Math.hypot(0.02, 0.03)) < 1e-6);
+    assert.equal(V[o + 9], 0.25);
+  }
+});
