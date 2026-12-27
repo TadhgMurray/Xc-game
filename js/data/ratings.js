@@ -228,8 +228,8 @@ polegreen 4000 cvr0483w2725 36 3 15 0 -5 23
 polegreen 6000 cvr048kpk0bl 36 3 15 0 -6 23
 polegreen 8000 cvr048rbb7a2 36 3 15 0 -6 23
 highland 5000 1nkps7o 47 5 16 0 -6 33
-gcsu 5000 1d5kiqya2jt2q 59 18 17 0 -9 32
-gcsu 8000 1d5kiqy 61 14 19 0 -7 35
+gcsu 5000 1d5kiqy1fgdys6 57 18 17 0 -10 32
+gcsu 8000 1d5kiqy8k1xae 60 14 19 0 -8 35
 bourbon 5000 1derul9 56 5 18 0 -8 41
 belfast 5000 1hym85z 61 5 21 0 -8 44
 ungxc 5000 1wumpst9j18kj 65 4 19 0 -3 45
