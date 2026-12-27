@@ -27,7 +27,7 @@ import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
-import { joined, meshOf, meshOfSteps } from './solids.js';
+import { joined, meshOf, meshOfSteps, triangles } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -488,6 +488,8 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * the cells something lies on; none if it is to be drawn only in full), each block's level this frame and whether it is seen, the indices
  * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
+
+/** what has a floor no grass grows on: a tent, a bank or a bridge has none */ const FLOORED = new Set(['building', 'barn floor', 'house', 'stand']);
 
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
@@ -1618,6 +1620,7 @@ export class GroundGL {
     const B = bldJ && (yield* this.wait(bldJ)), vg = this.tex.verge;
     if (B?.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, [vg, vg, vg, vg], [0, 0]), solid: true, how: 0 });
     yield;
+    yield* this.feetSteps();
     // the grass on all of it (grassGL.js)
     for (const j of grassJ) { this.grass.land(yield* this.wait(j)); yield; }
   }
@@ -1635,9 +1638,23 @@ export class GroundGL {
     if (q && K.cols.length && !q.has(K.cols[0])) for (const c of K.cols) q.keep(c);
     this.fans.draw(K, v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, cs: v.cs ?? 0 });
   }
+  /** the floors of what is built there, for the grass to keep off @returns {Generator<unknown, void>} */
+  *feetSteps() {
+    /** @type {number[]} */ const V = [], /** @type {number[]} */ I = [];
+    for (const s of this.v.structs ?? []) if (FLOORED.has(s.kind)) for (const f of s.foot) {
+      const b = V.length / 13;
+      for (const [x, y] of f) V.push(x, y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+      for (const t of triangles(f.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, 0])))) I.push(b + t);
+    }
+    if (!I.length) return;
+    const { vao, eb } = yield* this.vaoOf(Float32Array.from(V), Uint32Array.from(I));
+    this.feet = { vao, eb, n: I.length, how: 0 };
+  }
+  /** @type {{ vao: WebGLVertexArrayObject, eb: WebGLBuffer | null, n: number, how: number } | undefined} */ feet;
   /** where the grass may stand: not on what lies on the ground */
   grassMask() {
     const on = this.meshes.filter((m) => m.how !== undefined).map((m) => ({ vao: m.vao, eb: m.eb, n: m.n, how: /** @type {number} */ (m.how) }));
+    if (this.feet) on.push(this.feet);
     this.grass?.mask(on, this.v.scn?.aerial);
   }
 
