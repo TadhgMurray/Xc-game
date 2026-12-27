@@ -42,7 +42,10 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
         const busy = await pg.locator('[data-tut-x=skip], #modal:not([hidden]) button').first().isVisible();
         if (!busy && await pg.locator(MEET).first().isVisible()) return;
         let done = false;
-        for (const s of ON) { const l = pg.locator(s).first(); if (await l.isVisible() && await l.isEnabled()) { await l.click(); done = true; break; } }
+        // (the page can come up between the two looks: what starts the meet is never pressed here)
+        for (const s of ON) { const l = pg.locator(s).first(); if (await l.isVisible() && await l.isEnabled() && !await l.evaluate((e, m) => e.matches(m), MEET)) { await l.click(); done = true; break; } }
+        // (a busy computer takes longer than that to open a career: only a page that stays without a way on is stuck)
+        if (!done && await pg.waitForFunction((all) => all.some((s) => [...document.querySelectorAll(s)].some((e) => e.checkVisibility() && !/** @type {HTMLButtonElement} */ (e).disabled)), [...ON, ...MEET.split(', ')], { timeout: 15000 }).then(() => true, () => false)) continue;
         if (!done) throw new Error(`stuck on the way to a meet: ${(await pg.innerText('#scr-page')).slice(0, 80)}`);
       }
       throw new Error(`no meet in 80 presses: ${(await pg.innerText('#scr-page')).replace(/\s+/g, ' ').slice(0, 160)}`);
