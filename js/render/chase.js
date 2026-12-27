@@ -113,6 +113,7 @@ const CLOSEST = 6.8, KNEE = 0.6;
 /** how far off the runner the camera stands, m, if the course has it `gap` m off @param {number} gap */
 const standOff = (gap) => (gap >= CLOSEST + KNEE ? gap : CLOSEST + Math.max(0, gap - CLOSEST + KNEE) ** 2 / (4 * KNEE));
 const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
+const LOW = 0.65; // the least height of the lens: this much under its usual, over the land by it and over the runner's own
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
@@ -188,7 +189,7 @@ export class ChaseView {
   /** where each lamp stands, by its race meter (lampPlace) @type {Map<number, [number, number] | null> | undefined} */ _lampX;
   /** where each distance board stands: side, meters past the edge @type {Map<number, [number, number]> | undefined} */ _kmX;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
-  yawS = 0; pitchS = 0; snapped = false;
+  yawS = 0; lift = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
@@ -967,7 +968,8 @@ export class ChaseView {
     const lzFlat = camZ - up + 0.85 - HIGH_DIP * hi, lz = lzFlat + (this.z(f.s + 12) + 0.85 - HIGH_DIP * hi - lzFlat) * PITCH_FOLLOW;
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
-    const pitchT = Math.atan2(camZ - lz, Math.hypot(lx - cx, ly - cy));
+    this.lift = this.gnd && !sc.course.track ? this.liftOf(f, cx, cy, toF, camZ, up - LOW, jump ? 1 : ease(4)) : 0; // (no measured land: as it was)
+    const pitchT = Math.atan2(camZ + this.lift - lz, Math.hypot(lx - cx, ly - cy));
     if (jump || isNaN(this.yaw)) { this.yaw = yawT; this.pitch = pitchT; } else {
       // eased, and no faster than TURN a second: around a hairpin the course behind the runner swings half about in a
       // second or two, and the land whipping past at that rate reads as the background glitching
@@ -984,8 +986,20 @@ export class ChaseView {
     const rollT = g?.bank ?
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
     if (jump || isNaN(this.roll)) this.roll = rollT || -0; /* (as dt in frame's F) */ else this.roll += (rollT - this.roll) * ease(2.2);
-    this.cam = { x: cx, y: cy, z: camZ };
+    this.cam = { x: cx, y: cy, z: camZ + this.lift };
     return f;
+  }
+  /**
+   * How far the lens is raised: its height is over the middle of the course, and out at the end of a start line across a
+   * slope the land there stood higher (the lens a hand over the grass, the runner far above it). None where it is high enough.
+   * @param {Drawn} f @param {number} x @param {number} y the lens @param {number} a the way to the runner @param {number} z
+   * its height @param {number} least @param {number} k eased by @returns {number}
+   */
+  liftOf(f, x, y, a, z, least, k) { // eslint-disable-line max-params -- the camera's numbers
+    const L = this.landFn(), c = Math.cos(a) * 3, s = Math.sin(a) * 3, [rx, ry] = this.side(this.at(f.s), this.laneOf(f));
+    const g = Math.max(L(x, y), L(x + c, y + s), L(x + c - s / 2, y + s + c / 2), L(x + c + s / 2, y + s - c / 2), L(rx, ry));
+    const to = Math.max(0, g + least - z), l = this.lift + (to - this.lift) * k;
+    return to || l > 0.002 ? l : 0;
   }
   /** done with: its WebGL context let go of, and what outside it still held it */
   dispose() { this.glv?.dispose(); dropSun(); }
@@ -1032,7 +1046,7 @@ export class ChaseView {
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
    * @param {boolean} teams its teams others @param {boolean} water more or less water lying on it, or none */
   again(teams, water) {
-    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.snapped = false;
+    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
     this._laid = undefined; this._kmLate = undefined;
@@ -1051,7 +1065,7 @@ export class ChaseView {
   /** f run with the camera where the first frame will have it, and the camera's state put back after @param {() => void} f */
   asFirst(f) {
     const sc = this.sc, keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_',
-      'yawS', 'pitchS', 'snapped']);
+      'yawS', 'pitchS', 'snapped', 'lift']);
     const o = /** @type {any} */ (this), was = keys.map((k) => o[k]);
     try {
       this.setCamera(0);

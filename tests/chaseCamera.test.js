@@ -225,3 +225,13 @@ test('behind view: the camera is never nearer the runner than 6.8 m around a ben
     }
   }
 });
+
+test("behind view: at the end of a start line across a slope the camera is raised to clear the bank, smoothly, and comes back down", () => {
+  const v = Object.assign(Object.create(ChaseView.prototype), { gnd: {}, lift: 0, landFn: () => bank, at: () => 0, side: () => [7.5, 5], laneOf: () => 5 });
+  const bank = (x, y) => (y > 3 ? 4 : 0), run = () => { v.lift = v.liftOf({ s: 0 }, 0, 5, 0, 2.35, 1.7, 1 - Math.exp(-4 / 60)); };
+  for (let i = 0; i < 300; i++) { const was = v.lift; run(); assert.ok(v.lift >= was && v.lift - was < 0.25); }
+  assert.ok(Math.abs(v.lift - 3.35) < 1e-3, `1.7 m over the bank: ${v.lift}`);
+  v.landFn = () => () => 0;
+  for (let i = 0; i < 300; i++) { const was = v.lift; run(); assert.ok(v.lift <= was && was - v.lift < 0.25); }
+  assert.equal(v.lift, 0);
+});
