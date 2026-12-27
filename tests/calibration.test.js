@@ -68,3 +68,46 @@ test('calibration: a pro woman rates as a man of the same ability, on the track 
   const r = RT.rate(870, { course: 'hayward', D: 5000, sex: 'F', div: 'proW' });
   assert.ok(r.pts > 1100 && r.pts < 1400, `${r.pts}`);
 });
+
+test('calibration: the front of a high school field is lifted, its middle and back and every other level are not', async () => {
+  const pick = (seed) => Array.from({ length: 14 }, (_, i) => ({ ath: { ...makeAthlete(new RNG(seed * 100 + i), { sex: 'M', level: 72 - i }), last: `R${seed}x${i}` }, teamId: 'x' }));
+  const ends = (f) => f.map((e) => ({ ...e.ath.a }));
+  for (const [tier, lvl, up] of [['hs', 9, true], ['hs', 16, true], ['hs', 1, false], ['hs', -2, false], ['college', 9, false], ['pro', 2, false]]) {
+    const f = pick(3), was = ends(f);
+    E.liftFront(f, tier, lvl);
+    const now = ends(f);
+    assert.equal(now[0].end > was[0].end, up, `${tier} ${lvl}: the first`);
+    assert.deepEqual(now.slice(7), was.slice(7), `${tier} ${lvl}: from the middle back`);
+    assert.ok(now.every((a, i) => a.end >= was[i].end && a.end <= 99 && a.hil === was[i].hil), `${tier} ${lvl}`);
+  }
+});
+
+test('calibration: a State 1600 is won in real times, boys and girls', async () => {
+  const T = await import('../js/game/track.js');
+  const meet = { n: 14, teams: 11, lvl: 9, depth: 3 }, home = { id: 'zz', name: 'zz', short: 'zz', colors: ['#000', '#fff'] };
+  const won = (sex, seed) => {
+    const f = T.trackEntrants(new RNG(seed), { tier: 'hs', sex, meet, ev: 1600, include: [], myTeam: home, region: 'Midwest' });
+    const r = new Race({ course: courseById('drake'), divKey: sex === 'M' ? 'hsB' : 'hsG', distance: 1600, entrants: f.entrants, teams: f.teams, scoring: scoringFor('hs'), seed, raceDay: true, weather: false });
+    r.simulateToEnd(0.2);
+    return r.results()[0].r.time;
+  };
+  for (const [sex, lo, hi] of [['M', 243, 257], ['F', 281, 297]]) {
+    const t = median([1, 2, 3, 4, 5, 6, 7].map((s) => won(sex, s)));
+    assert.ok(t > lo && t < hi, `${sex}: ${fmt(t)} not in ${fmt(lo)}-${fmt(hi)}`);
+  }
+});
+
+test('calibration: a phenom\'s ceiling is neared sooner in high school, and nobody else\'s, nor after it', async () => {
+  const Tr = await import('../js/game/training.js');
+  const after = (pot, age, life = true) => {
+    const a = { a: { end: 60, spd: 60, hil: 60, mud: 60, kck: 60, iq: 60, con: 60 }, pot, age, fitness: 0.6, fatigue: 0.2, injury: 0, miHist: [35, 35, 35], morale: 0.6 };
+    for (let i = 0; i < 20; i++) Tr.trainWeek(a, { focus: 'threshold', miles: 40, tier: 'hs', rng: new RNG(i), life });
+    return a.a.end - 60;
+  };
+  // the same room to the ceiling: 4 points of ceiling apart make a small difference, a phenom's more
+  const step = after(88, 16) - after(84, 16), top = after(92, 16) - after(88, 16);
+  assert.ok(top > step * 2.5, `${step} ${top}`);
+  assert.ok(after(92, 20) - after(88, 20) < step * 1.5, 'in college as everyone');
+  assert.ok(after(92, 16, false) < after(92, 16) * 1.05 + 2, 'a coach\'s runner by their own rule');
+  assert.equal(Tr.reachAt(96, 17), 89);
+});

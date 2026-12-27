@@ -5,7 +5,7 @@
 import { PROJ } from './sceneryShared.js';
 
 /** @typedef {{ p: import('./solids.js').P3[], n: [number, number], frame: string, glass: string[] }} Panes p: its corners as one looks at it, from the
- *   lower left round to the right; n: how many panes across and up; frame: its frame's and bars' color; glass: its panes', most of them the first */
+ *   lower left around to the right; n: how many panes across and up; frame: its frame's and bars' color; glass: its panes', most of them the first */
 
 /** where each corner is, x and y in the picture's pixels and how far off, and how big a meter is there @type {number[][]} */
 const AT = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];

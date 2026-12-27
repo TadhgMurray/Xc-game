@@ -198,7 +198,7 @@ export function decisionCard(c, wk) {
   if (!ev?.id) return '';
   const D = DECISIONS[ev.id], ch = W.decisionChoice(ev);
   return `<div class="decide" id="ask"><span class="label">This week</span><p>${esc(D.text(c, wk.asked ?? wk, ev.who))}</p>
-    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === D.def ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
+    <div class="dopts">${Object.entries(D.opts).map(([k, o]) => `<button class="plan ${ch === k ? 'on' : ''}" data-tr-choose="${k}"><b>${esc(o.label)}${!ev.choice && k === ch ? ' <small class="muted">(default)</small>' : ''}</b><span>${esc(fill(c, o.sub))}</span></button>`).join('')}</div></div>`;
 }
 /** The warm-up picked, for the row it's behind @param {Career} c */
 export const warmupPeek = (c) => esc(WARM_BY_KEY[W.ensureWk(c).warm].label);

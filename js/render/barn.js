@@ -375,11 +375,12 @@ function barnSun(IN, az) {
  *   vx: number, vy: number, boxes: { q: number[], c: RGB | null }[], holes: { k: number, u0: number, u1: number, z0: number, z1: number, k0: number }[], floor: (a: number, b: number) => RGB }} In */
 
 /** What sun comes into the course's barn now, if any: as the sky was when the camera (at race meter s) was last far from it, so it never comes or goes
- * before one's eyes. @param {{ structs: import('./solids.js').Structure[], sunIn?: import('./solids.js').SunIn | null }} v @param {import('../sim/types.js').Feature[]} list @param {number} s
+ * before one's eyes. @param {{ structs?: import('./solids.js').Structure[], sunIn?: import('./solids.js').SunIn | null }} v @param {import('../sim/types.js').Feature[]} list @param {number} s
  * @param {() => number} clear how clear the sky is, 0 to 1 */
 export function sunInto(v, list, s, clear) {
-  if (v.sunIn !== undefined && (v.sunIn === null && !list.some((f) => f.type === 'barn') || underRoof(list, s, 60) > 0)) return;
-  v.sunIn = (clear() >= 0.5 && v.structs.find((q) => q.sun)?.sun) || null;
+  if (!list.some((f) => f.type === 'barn')) { v.sunIn = null; return; }
+  if (v.sunIn !== undefined && underRoof(list, s, 60) > 0) return;
+  v.sunIn = (clear() >= 0.5 && v.structs?.find((q) => q.sun)?.sun) || null;
 }
 
 /** whether race meter s is in a barn: nobody stands there to watch @param {import('../sim/types.js').Feature[]} list @param {number} s */
