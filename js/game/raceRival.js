@@ -4,6 +4,7 @@
 
 import { fmtGap, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
+import { isTempo } from '../sim/easyRace.js';
 
 /** @typedef {import('../sim/types.js').Race} Race */
 /** @typedef {import('../sim/types.js').Runner} Runner */
@@ -18,7 +19,7 @@ export const offersRival = (race) => !race.cuts && !!race.player && race.humans.
 export function pickRival(race) {
   const P = race.player;
   if (!P) return null;
-  const all = race.runners.filter((r) => r !== P), away = all.filter((r) => r.teamId !== P.teamId);
+  const all = race.runners.filter((r) => r !== P && !isTempo(race, r)), away = all.filter((r) => r.teamId !== P.teamId);
   const ids = new Set((race.watch ?? []).map((x) => x.id));
   const known = all.filter((r) => ids.has(r.ath.id)), from = [known, away, all].find((x) => x.length) ?? [];
   // (a touch better than you: someone to reach for, not to look back at)
@@ -53,6 +54,7 @@ export class Rival {
   lines() {
     const { race, r } = this, P = race.player;
     if (P?.time == null || r.time == null) return [];
+    if (isTempo(race, r)) return race.watch?.some((x) => x.id === r.ath.id) ? [] : [{ k: '', t: `Your rival, ${shortName(r.ath)}, only ran it as a tempo.` }];
     const won = P.time < r.time, nm = shortName(r.ath), d = Math.abs(P.time - r.time), k = won ? 'good' : '';
     const from = this.from(won), who = won ? 'You' : nm;
     // (a career rival's line, with your record, is there already: only where it turned is new)

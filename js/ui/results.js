@@ -32,6 +32,7 @@ import { chuteHtml, chuteClicks } from './chute.js';
 import { ceremonyOf, isYours } from '../game/ceremony.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
+import { easyLine } from '../sim/easyRace.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Line} Line */
@@ -150,7 +151,8 @@ export function raceReport(race, myTeam = null) {
   const faders = race.events.filter((/** @type {{ type: string }} */ e) => e.type === 'bonk').slice(0, 2)
     .flatMap((e) => race.runners.find((r) => r.ath.id === e.who) ?? []);
   if (faders.length) out.push(`${faders.map((r) => `${shortName(r.ath)} (${ordinal(r.place)})`).join(' and ')} went out too fast.`);
-  const P = yours(race);
+  const slow = easyLine(race), P = yours(race);
+  if (slow) out.push(slow);
   if (P) {
     out.push(named(race, P, yourLine(race, P)));
     const theirs = P !== W && W.jumps ? `, ${shortName(W.ath)} ${W.jumps.lost.toFixed(1)}` : '';
@@ -208,11 +210,12 @@ export function sheetOf(race, o) {
 function playerHero({ race, res, P, W, paceOf, label, myRt, again }) {
   const p = /** @type {Runner} */ (P), pt = p.time ?? 0;
   if (p.out) return outTop(race, p, label, again);
+  const slow = race.easy?.told ? easyLine(race) : null; // (the race report is behind a row)
   const by = (/** @type {number} */ d) => { const g = closeGap(d); return g.includes(':') ? g : `${g} s`; };
   const ahead = res[1] ? `Won by ${by((res[1].r.time ?? 0) - pt)}` : 'On your own';
   const gap = p.place === 1 ? ahead : `${by(pt - (W.time ?? 0))} behind ${shortName(W.ath)}`;
   const rt = myRt ? `<br>Rating <b>${myRt.pts}</b>, worth ${esc(flatText(myRt))} on a flat track.` : '';
-  return heroHtml(p.place, sup(p.place), fmtTime(p.time), `<p class="res-own">${esc(gap)}, ${esc(paceOf(pt))} average.${rt}</p>` + againNote(res, p, again), goHtml('res-go', label, again));
+  return heroHtml(p.place, sup(p.place), fmtTime(p.time), `<p class="res-own">${esc(gap)}, ${esc(paceOf(pt))} average.${rt}${slow ? `<br>${esc(slow)}` : ''}</p>` + againNote(res, p, again), goHtml('res-go', label, again));
 }
 /** out at a cut (a guillotine race) @param {Race} race @param {Runner} p @param {string} label @param {Again} [again] */
 function outTop(race, p, label, again) {

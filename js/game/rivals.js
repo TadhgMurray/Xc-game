@@ -21,6 +21,7 @@ import { saidText } from './chute.js';
 import { inJv } from './varsity.js';
 import * as K from './career.js';
 import * as T from './track.js';
+import { isTempo } from '../sim/easyRace.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
 /** @typedef {import('./f2types.js').Athlete} Athlete */
@@ -546,6 +547,8 @@ function h2hLine({ nm, sex, won, d, place, w, l, track }) {
   if (won) return `You beat your rival ${nm} (${ordinal(place)}) by ${by}. ${rec}`;
   return `${nm} beat you by ${by}, finishing ${ordinal(place)}. ${rec}`;
 }
+/** A rival who only ran it as a tempo: nobody has beaten anybody. @param {string} nm */
+const tempoLine = (nm) => `Your rival ${nm} ran it as a tempo, so it doesn't count between you.`;
 /**
  * The same lines for a race just run, before it's recorded (the results screen).
  * @param {Race & { watch?: Watch[] }} race
@@ -557,6 +560,7 @@ export function watchLines(race) {
   return race.watch.flatMap((x) => {
     const R = race.runners.find((r) => r.ath.id === x.id);
     if (!R?.time) return [];
+    if (isTempo(race, R)) return [{ won: false, t: tempoLine(x.nm) }];
     const won = P.place < R.place;
     return [{ won, t: h2hLine({ nm: x.nm, sex: x.sex, won, d: Math.abs(R.time - me), place: R.place, w: x.w + +won,
       l: x.l + +!won, track }) }];
@@ -618,6 +622,7 @@ function h2hAfter(c, race, meet, ev, { P, time, byId }) {
   for (const R of race.runners) {
     const rv = byId.get(R.ath.id);
     if (R === P || !R.time || (!rv && !mates.has(R.ath.id))) continue;
+    if (isTempo(race, R)) { if (rv) lines.push(tempoLine(fullName(R.ath))); continue; }
     const won = P.place < R.place, d = Math.abs(R.time - time);
     const h = countMeeting(c, R.ath, rv, { won, d, me: P.place, th: R.place, ev, m: meet.name });
     if (rv) lines.push(h2hLine({ nm: fullName(R.ath), sex: c.sex, won, d, place: R.place, w: h.w, l: h.l, track }));

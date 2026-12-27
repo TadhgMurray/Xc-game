@@ -9,6 +9,7 @@ import { Race, newCtrl } from '../sim/race.js';
 import { answerMoment } from '../sim/moments.js';
 import { callPack } from '../sim/packCall.js';
 import { ENGINE } from '../sim/engine.js';
+import { okEasy } from '../sim/easyRace.js';
 import { DIVISIONS, courseById } from '../data/courses.js';
 
 /** @typedef {import('../sim/types.js').Runner} Runner */
@@ -18,7 +19,7 @@ import { DIVISIONS, courseById } from '../data/courses.js';
  * 'c' and 'h' a move or a climb given up, or an Act. @typedef {[number, number | string, (number | boolean | null)?]} Did */
 /** @typedef {{ v: 1, e: number, q: 0 | 1, steps: string, did: Did[], t: number }} RunLog e: the engine (sim/engine.js); q: the race asks questions; t: the time */
 /** A field, small enough to send: who is in it is an array of ENT's fields then ATH's, and `a` in RATE's order.
- * @typedef {{ c: string, temp: number, div: string, D: number, seed: number, rd: 0 | 1, sc: any, mn: string, fc?: any, wd?: any, me: number, tm: string[], tn: string[], R: any[][] }} RaceNote */
+ * @typedef {{ c: string, temp: number, div: string, D: number, seed: number, rd: 0 | 1, sc: any, mn: string, fc?: any, wd?: any, ez?: any, me: number, tm: string[], tn: string[], R: any[][] }} RaceNote */
 
 /** a frame of the race is a whole number of these to the second */
 export const TICK = 2048;
@@ -123,7 +124,7 @@ export function noteRace(race) {
   });
   if (R.some((r) => r[0] < 0)) return null;
   return { c: C.id, temp: C.temp, div: cfg.divKey, D: cfg.distance, seed: race.seed, rd: cfg.raceDay ? 1 : 0, sc: cfg.scoring ?? null, mn: cfg.meetName ?? '',
-    ...(cfg.forecast ? { fc: cfg.forecast } : {}), ...(cfg.wind ? { wd: cfg.wind } : {}), me: P.idx, tm, tn: tm.map((k) => String(teams[k]?.name ?? '')), R };
+    ...(cfg.forecast ? { fc: cfg.forecast } : {}), ...(cfg.wind ? { wd: cfg.wind } : {}), ...(cfg.easy ? { ez: cfg.easy } : {}), me: P.idx, tm, tn: tm.map((k) => String(teams[k]?.name ?? '')), R };
 }
 /** The race made again. @param {RaceNote} o @param {boolean} [asks] @returns {Race} */
 export function raceFrom(o, asks = false) {
@@ -137,7 +138,7 @@ export function raceFrom(o, asks = false) {
   });
   const race = new Race(/** @type {any} */ ({ course: base.temp === o.temp ? base : { ...base, temp: o.temp }, divKey: o.div, distance: o.D, entrants, teams,
     playerIds: [entrants[o.me].ath.id], meetName: o.mn, seed: o.seed, ...(o.sc ? { scoring: o.sc } : {}), ...(o.rd ? { raceDay: true } : {}),
-    ...(o.fc ? { forecast: o.fc } : {}), ...(o.wd ? { wind: o.wd } : {}) }));
+    ...(o.fc ? { forecast: o.fc } : {}), ...(o.wd ? { wind: o.wd } : {}), ...(o.ez ? { easy: o.ez } : {}) }));
   o.R.forEach((r, i) => { if (r[1]) race.runners[i].csPen = r[1]; });
   race.moments = asks;
   return race;
@@ -205,7 +206,7 @@ export function okRace(o) {
   if (!Array.isArray(o.tm) || !Array.isArray(o.tn) || o.tm.length !== o.tn.length || o.tm.length > 120 || ![...o.tm, ...o.tn].every((x) => str(x, 60) && x !== '__proto__')) return false;
   if (!Array.isArray(o.R) || o.R.length < 2 || o.R.length > 300 || !o.R.every((/** @type {any} */ r) => okRunner(r, o.tm.length, div.sex))) return false;
   if (new Set(o.R.map((/** @type {any[]} */ r) => r[3 + ENT.length])).size !== o.R.length) return false;
-  return Number.isInteger(o.me) && num(o.me, 0, o.R.length - 1) && tame(o.fc) && okWind(o.fc?.wind) && okWind(o.wd);
+  return Number.isInteger(o.me) && num(o.me, 0, o.R.length - 1) && tame(o.fc) && okWind(o.fc?.wind) && okWind(o.wd) && okEasy(o.ez);
 }
 /** steps a run may take: a long race at 1× on a fast screen */
 const MOST = 250e3;
