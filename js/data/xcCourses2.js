@@ -4733,8 +4733,8 @@ export const XC_COURSES_2 = [
     meets: 'Bluegrass Invitational',
     // the men's 8K from the University of Kentucky's own map for the 2017 Bluegrass Invitational, which gives the loops, their order and every
     // kilometer mark; laid on the NAIP photo to 1.7 m and traced along the drawn line. With its turns eased it is 7872 m, stretched 1.6% to 8 km, and the
-    // marks fall within 60 m of where they should but for the fifth, 144 m out. The women's 5K is the last 5 km of it here; theirs is made of
-    // the same loops in another order. The first 409 m join the finish back to the start; no race here is longer than 8 km, so none runs them
+    // marks fall within 60 m of where they should but for the fifth, 144 m out. The 5K is made of the same
+    // loops in its own order (tools/routes/masterson.json). The first 409 m join the finish back to the start; no race here is longer than 8 km, so none runs them
     lap: 8409, dist: { hs: 5000, colM: 8000, colW: 5000, proM: 8000, proW: 5000 }, rough: 1.03, mud: 0.35, temp: 21, weather: 'clear',
     elev: [[0, 265.4], [20, 265.2], [40, 265.1], [60, 265.1], [80, 265.2], [100, 265.3], [120, 265.4], [140, 265.8], [160, 266.7], [180, 267.8],
       [200, 269.1], [220, 270.7], [240, 272.1], [260, 273.3], [280, 274.4], [300, 275.2], [320, 275.8], [340, 276.4], [360, 276.8], [380, 276.7],
