@@ -800,7 +800,7 @@ function ring(sc, ctx, r, [x, y], kpx) {
   ctx.strokeStyle = r.isPlayer ? r.tag ?? '#e2231a' : 'rgba(255,255,255,0.85)';
   ctx.lineWidth = Math.max(1.5, kpx * 0.05);
   ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
-  sc.steady.shade(x, y, 0.53 * kpx, 0.16 * kpx);
+  sc.steady.shade(x, y, 0.5 * kpx, 0.13 * kpx, ctx.lineWidth);
 }
 
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */

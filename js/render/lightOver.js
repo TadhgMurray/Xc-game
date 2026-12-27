@@ -125,7 +125,7 @@ function night(sc, { A, w, h, full, Hv, hz }) {
   const y0 = (hz - Hv * 0.2) / sc.H, y1 = (hz + Hv * 0.12) / sc.H;
   rows(h, full, [[0, a], [at * 0.85, b], [at, mixed(c, WOODS, wood * 0.6)], [1, mixed(d, WOODS, wood)]], tr ? (t) => clamp((t - y0) / (y1 - y0), 0, 1) : null);
   if (LIT.length < w * h) LIT = new Float32Array(w * h); else LIT.fill(0);
-  if (!tr && sc.view === 'chase') lampsAhead(sc.chase, A, w, h); else if (!tr) lampsBeside(sc, A, w, h);
+  if (!tr && sc.view === 'chase' && sc.chase) lampsAhead(sc.chase, A, w, h); else if (!tr) lampsBeside(sc, A, w, h);
   fill(m);
   if (on.board) screen(m, on.board.map((v) => v / A));
   steps(m);
@@ -149,7 +149,7 @@ function lampsBeside(sc, A, w, h) {
   }
 }
 /** The same from behind: where each row of the picture meets the ground a lamp stands on, as it slopes there, so its light lies on the ground around the
- * post. (A lamp just behind the camera still lights what is before it.) @param {import('./chase.js').ChaseCam} v @param {number} A @param {number} w @param {number} h */
+ * post. (A lamp just behind the camera still lights what is before it.) @param {import('./chase.js').ChaseView} v @param {number} A @param {number} w @param {number} h */
 function lampsAhead(v, A, w, h) {
   const cs = v.cs ?? 0, { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F } = v;
   for (const { s, side } of lampsOf(v.sc.track)) {

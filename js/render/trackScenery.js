@@ -178,19 +178,13 @@ export function sideTrack(sc, ctx, a, b, s0, s1) {
     ctx.imageSmoothingEnabled = false; band(0, w, C.grain); ctx.imageSmoothingEnabled = prevSmooth;
   }
   if (g.bank) sideBankShade(sc, ctx, a, b, w);
-  // (they stay where they are beside a runner held still on the screen, as a rope does; a banked bend's aren't level)
-  const st = g.bank ? null : /** @type {{ steady?: import('./steadyPeople.js').SteadyPeople }} */ (sc).steady, art = sc.dpr;
-  /** @param {number} y0 @param {number} y1 */
-  const level = (y0, y1) => { const t = Math.floor(y0 * art), x0 = Math.floor(sc.sx(a) * art); st?.rect(x0, t, Math.ceil(sc.sx(b) * art) - x0, Math.ceil(y1 * art) - t); };
   for (let k = 0; k < nl; k++) { // lane lines, crisp
-    const y = sc.ly(a, k * lw), h = Math.max(1, ppm * 0.035) / 2;
-    level(y - h, y + h);
     const pts = [];
     for (let s = a; s <= b; s += 2) pts.push(sc.sx(s), sc.ly(s, k * lw));
     strokePath(ctx, 'rgba(255,255,255,0.92)', Math.max(1, ppm * 0.035), pts);
   }
   // the inside line is the curb, raised and white with its shadow
-  band(w, w + 0.18, 'rgba(0,0,0,0.25)'); level(sc.ly(a, w + 0.18), sc.ly(a, w - 0.02) + 1);
+  band(w, w + 0.18, 'rgba(0,0,0,0.25)');
   band(w - 0.02, w + 0.1, '#f4f4f0');
   ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
   ctx.beginPath();
