@@ -226,8 +226,8 @@ export function clearOf(faces, own, t, tilt) {
 export function treesBefore(trees, t, from, nearer = []) {
   const out = [];
   for (const q of trees) {
-    const c = q.L?.shrub || q.h < 3 ? null : before(q, t, from);
-    if (!c || nearer.some((o) => before(q, o, from))) continue;
+    const c = q.L?.shrub || q.h < 3 ? null : standsBefore(q, t, from);
+    if (!c || nearer.some((o) => standsBefore(q, o, from))) continue;
     // (a landmark's front is left clear, with trees by its sides: some stand in the way of all of it)
     if (t.mark && c.u > t.a + 0.12 * (t.b - t.a) && c.u < t.b - 0.12 * (t.b - t.a)) continue;
     out.push({ t: q, x: c.u * t.k, h: c.h * t.k, o: c.o });
@@ -235,12 +235,41 @@ export function treesBefore(trees, t, from, nearer = []) {
   return out.sort((a, b) => b.o - a.o).slice(-60);
 }
 /** where a tree is before a building, any of it: how far along (m there), how high, and how far from the course @param {any} q @param {Stood} t @param {number} from */
-function before(q, t, from) {
+function standsBefore(q, t, from) {
   const { F } = t, u = (q.x - F.x) * F.tx + (q.y - F.y) * F.ty, o = (q.x - F.x) * F.ty - (q.y - F.y) * F.tx + F.edge;
   if (o < Math.max(from, t.l * 0.35) || o > t.l + 1) return null;
   const r = farScale(o) / farScale(t.l), h = q.h * r; // (nearer, so bigger, and farther to the side)
   return u * r < t.a - 0.4 * h || u * r > t.b + 0.4 * h ? null : { u: u * r, h, o };
 }
+/** how long ago one was used: 50 if it never was @param {number[]} had @param {(h: number) => boolean} is */
+const apart = (had, is) => { const at = had.findLastIndex(is); return at < 0 ? 50 : had.length - at; };
+/** Which of its kind's shapes each tree has, and whether it is turned round: the one of them that was used longest ago along the course, and never its
+ * neighbor's, so no two alike are near each other @param {{ x: number, kind: string, shapes: number, own: number }[]} trees x: where along the course; shapes: how
+ * many its kind has; own: the one it has in the behind view @returns {{ v: number, turned: boolean }[]} */
+export function unlike(trees) {
+  const out = trees.map(() => ({ v: 0, turned: false })), used = /** @type {Map<string, number[]>} */ (new Map());
+  for (const i of [...trees.keys()].sort((a, b) => trees[a].x - trees[b].x)) {
+    const { kind, shapes: n, own } = trees[i];
+    if (!n) continue;
+    const had = used.get(kind) ?? used.set(kind, []).get(kind) ?? [], last = had[had.length - 1] ?? -1;
+    let best = -1, since = -1;
+    for (let q = 0; q < 2 * n; q++) {
+      const c = ((own + (q >> 1)) % n) * 2 + (q & 1), ago = apart(had, (h) => h >> 1 === c >> 1) * 99 + apart(had, (h) => h === c); // (each shape once, before any again turned round)
+      if (n > 1 && last >> 1 === c >> 1 && last >= 0) continue;
+      if (ago > since) { best = c; since = ago; }
+    }
+    had.push(best); if (had.length > 4 * n) had.shift();
+    out[i] = { v: best >> 1, turned: (best & 1) === 1 };
+  }
+  return out;
+}
+/** @param {HTMLCanvasElement} s @returns {HTMLCanvasElement} */
+function mirrored(s) {
+  const c = document.createElement('canvas'), x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })); c.width = s.width; c.height = s.height;
+  x.translate(s.width, 0); x.scale(-1, 1); x.drawImage(s, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+  return c;
+}
+
 /** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
@@ -249,6 +278,16 @@ export function* work(sc, B) {
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
   /** @type {Map<string, Stood[]>} */ const had = new Map();
+  // the trees before each, those nearer than another building in that one's picture; and a look for each tree
+  const shapes = (/** @type {any} */ q) => sc.sprites[q.kind] ?? sc.side?.main, before = /** @type {Map<Stood, ReturnType<typeof treesBefore>>} */ (new Map()), look = /** @type {Map<any, { v: number, turned: boolean }>} */ (new Map());
+  for (const t of B.list) {
+    if (t.l <= B.top) break;
+    t.k = ppm * sizeOf(sc, B, t); before.set(t, treesBefore(trees, t, B.top, B.list.filter((o) => o.l < t.l && o.l > B.top && Math.abs(o.s - t.s) < 60)));
+    yield;
+  }
+  const all = new Map([...before].flatMap(([t, G]) => G.map((g) => [g.t, t.s + g.x / t.k]))), T1 = [...all.keys()];
+  for (const [i, q] of unlike(T1.map((q) => ({ x: all.get(q) ?? 0, kind: String(q.kind), shapes: shapes(q)?.length ?? 0, own: q.v }))).entries()) look.set(T1[i], q);
+  yield;
   for (const t of B.list) {
     // (the course comes by here again, on its next lap: the one picture does for both)
     const seen = had.get(t.name) ?? [], twin = t.l > B.top && seen.find((o) => alike(o, t)), late = () => (sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3; // (with the race on: once it is out of the picture)
@@ -261,20 +300,20 @@ export function* work(sc, B) {
     if (p) {
       yield;
       if (own.length) pxBank(p.px, p.w, GROUND, { theme: sc.theme, air: sc.theme.sky[1], foot: p.oy, k, s: t.s - p.ox / k, l: t.l, haze });
-      // (those drawn over it when it goes by)
-      const nearer = far ? B.list.filter((o) => o.l < t.l && o.l > B.top && Math.abs(o.s - t.s) < 60) : [];
-      const G = far ? treesBefore(trees, t, B.top, nearer) : [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
+      const G = before.get(t) ?? [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
       const right = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 + g.x + p.ox - p.w))), cv = document.createElement('canvas'); cv.width = p.w + left + right; cv.height = p.h + up;
       const x = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true }));
       x.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), left, up);
       t.ox = p.ox + left; t.oy = p.oy + up; t.up = p.oy / k;
       for (const g of G) {
-        const S = sc.sprites[g.t.kind] ?? sc.side?.main, plan = /** @type {any} */ (S?.[g.t.v % S.length])?.plan, h = Math.round(g.h / 2) * 2, air2 = Math.round(haze * 20) / 20;
+        const S = shapes(g.t), { v, turned } = look.get(g.t) ?? { v: 0, turned: false }, plan = /** @type {any} */ (S?.[v])?.plan, h = Math.round(g.h / 2) * 2, air2 = Math.round(haze * 20) / 20;
         if (!plan || h < 4) continue;
-        const key = `${g.t.kind}|${g.t.v}|${h}|${air2}`;
+        const key = `${g.t.kind}|${v}|${turned}|${h}|${air2}`;
         let s = T.get(key);
         if (!s) {
-          s = pixelTree(plan, h, sc.sunDir); T.set(key, s);
+          s = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned round, its light is on the sun's side again)
+          if (turned) s = mirrored(s);
+          T.set(key, s);
           const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d'));
           y.globalCompositeOperation = 'source-atop'; y.fillStyle = `rgba(${air.map(Math.round).join()},${air2})`; y.fillRect(0, 0, s.width, s.height);
           yield;

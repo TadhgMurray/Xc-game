@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Solids } from '../js/render/solids.js';
 import { bldSolids } from '../js/render/chaseRoads.js';
-import { acrossFrom, alike, bank, clearOf, paintSide, shows, tiltOf, treesBefore } from '../js/render/sidePaint.js';
+import { acrossFrom, alike, bank, clearOf, paintSide, shows, tiltOf, treesBefore, unlike } from '../js/render/sidePaint.js';
 import { builtOf, farBuildings, farScale, fieldBuildings, inPlace } from '../js/render/sideBuilt.js';
 import { pxBank } from '../js/render/pixelGround.js';
 import { TALL, across, drawLetters, fitting, lettersOf, plain, wordsOf } from '../js/render/pixelLetters.js';
@@ -124,6 +124,16 @@ test('the scanned trees between the course and a building stand before it, the f
   assert.equal(treesBefore([tree(-3, -20, {})], stood(), 17).length, 1, 'one past its end whose leaves reach it');
   const back = stood({ l: 62, foot: [[[0, -60], [20, -60], [20, -70], [0, -70]]] });
   assert.equal(treesBefore([trees[0], trees[2]], back, 17).length, 2); assert.deepEqual(treesBefore([trees[0], trees[2]], back, 17, [stood()]).map((g) => g.t), [trees[2]], 'and each before the nearest it stands before alone');
+});
+
+test('no two trees near each other before the buildings have the same crown', () => {
+  const T = Array.from({ length: 24 }, (_, i) => ({ x: (i * 7) % 24, kind: i % 4 ? 'oak' : 'pine', shapes: 3, own: 7 })), look = unlike(T);
+  for (const kind of ['oak', 'pine']) {
+    const row = T.map((t, i) => ({ ...t, ...look[i] })).filter((t) => t.kind === kind).sort((a, b) => a.x - b.x);
+    assert.equal(row[0].v, 1, 'the first as it is in the behind view');
+    for (let i = 1; i < row.length; i++) { assert.notEqual(row[i].v, row[i - 1].v); if (i > 1) assert.notEqual(row[i].v, row[i - 2].v); for (let j = Math.max(0, i - 3); j < i; j++) assert.ok(row[i].v !== row[j].v || row[i].turned !== row[j].turned); }
+  }
+  assert.deepEqual(unlike([0, 1, 2].map((x) => ({ x, kind: 'oak', shapes: 1, own: 0 }))).map((q) => q.turned), [false, true, false], 'of one shape: every other one turned round');
 });
 
 test('a low sun behind a building does not shine on its wall', () => {
