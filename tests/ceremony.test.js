@@ -8,7 +8,7 @@ const { awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await im
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
-const { onInfield, sent, stand, unsent } = await import('../js/render/ceremony.js');
+const { onInfield, sent, Stage, stand, unsent } = await import('../js/render/ceremony.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
@@ -89,8 +89,8 @@ test('ceremony: over the country all of them stand in one straight line in order
     if (n > 2) assert.ok(x[1] < x[0] && x[0] < x[2]);
     for (let i = 3; i < n; i++) assert.ok(x[i] > x[i - 1]);
   }
-  for (const n of [3, 6, 8, 9]) {
-    const L = stand(n, true); assert.ok(L[0][2] > L[1][2] && L[1][2] > L[2][2]); assert.ok(L.slice(3).every((a) => a[2] === 0));
+  for (const n of [3, 5, 6, 7, 8, 9]) {
+    const L = stand(n, true), X = L.map((a) => a[0]); assert.ok(Math.abs(Math.min(...X) + Math.max(...X)) < 1e-9, `${n}: as far out on both sides`); assert.ok(L[0][2] > L[1][2] && L[1][2] > L[2][2]); assert.ok(L.slice(3).every((a) => a[2] === 0));
     for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > 0.6, `${n}: ${i} and ${j}`);
   }
 });
@@ -126,4 +126,15 @@ test('ceremony: sent to the worker that has the race as numbers, and put togethe
   assert.deepEqual(D.who.map((r) => r.ath.id), C?.who.map((r) => r.ath.id));
   assert.deepEqual(D.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)), C?.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)));
   assert.deepEqual(D.calls, C?.calls);
+});
+test('ceremony: the last picture has the middle in the middle: the podium\'s first place, or whoever of the line is in it, under a banner', () => {
+  for (const [W, H] of [[1280, 720], [1920, 1080], [390, 844], [844, 390]]) {
+    for (const [tier, key, n, track] of [['college', 'tncaa', 12, true], ['hs', 'tstate', 9, true], ['pro', 'tzurich', 12, true], ['college', 'nationals', 60], ['college', 'conf', 60], ['hs', 'state', 60]]) {
+      const C = at(tier, key, n, { track: !!track }), S = new Stage(/** @type {any} */ ({ W, H, course: { track } }), C, 'A meet', {}), x = S.shot(C.calls.length - 1).x;
+      assert.ok(S.banners(S.deckW()).includes(x), `${key} ${W}: a banner over the middle`);
+      if (track) { assert.equal(x, 0); continue; }
+      const X = S.spots.map((a) => a[0]).sort((a, b) => a - b), seen = X.filter((a) => a <= 2 * x - X[0] + 1e-9);
+      assert.ok(seen.length >= 3 && Math.abs(seen[0] + seen[seen.length - 1] - 2 * x) < 1e-9, `${key} ${W}: as much room on both sides`);
+    }
+  }
 });
