@@ -1,10 +1,11 @@
 // Buildings seen from the course that are modeled on the real ones: Belmont Mansion and Ridgeland's barn (Belmont Plateau), Fisher Hall
-// at Horace Mann (Van Cortlandt Park), the Stock Farm's brick barn (Stanford). Each one's place, outline and heights are measured in the
+// at Horace Mann (Van Cortlandt Park), the Stock Farm's brick barn (Stanford), the Atomium (Laeken). Each one's place, outline and heights are measured in the
 // course's laser scan (USGS 3DEP) and on the aerial photo; what its walls look like is from photographs:
 //   Belmont Mansion  Wikimedia Commons, A563 (2017) and WTP A11 Techserv 1 and 2; its back is in none, of its low wing only the near end
 //   Ridgeland's barn Historic American Buildings Survey, PA,51-PHILA,395-21 to 23, from the air; what color it is there isn't known: its roof is from the aerial
 //   Fisher Hall      culturenow.org (Gruzen Samton), from the school's side: the windows toward the park are a guess
 //   the brick barn   Stanford's campus map, building 14-860, from the east: its back, toward the course, is plain
+//   the Atomium      atomium.be, the_atomium_in_figures (its sizes) and its pictures of it; which spheres have legs is from the aerial
 // Meters of the course's own world, heights over the ground there.
 
 /* eslint max-params: off -- faces by their corners, sizes and colors */
@@ -251,11 +252,54 @@ function brickBarn(S, land) {
   for (let i = 0; i < n; i++) { const a = (L * (i + 0.5)) / n; on(S, B, [a - 0.55, a + 0.55, 2.2, 3.1], BRICK_DK, 0.04); on(S, B, [a - 0.4, a + 0.4, 2.3, 2.95], PANE, 0.07); }
 }
 
+// ---------------------------------------------------------------- the Atomium
+/** a crystal of iron, 165 billion times life size: nine steel spheres 18 m across, at the corners and the middle of a cube 47 m
+ * along each edge that stands on one corner, joined by tubes of 3.3 m along its edges and to its middle; 102 m in all. Three of its spheres
+ * have legs, stairs in them. It is polished: each sphere shows the sky above and the ground below @param {Solids} S @param {Land} land */
+function atomium(S, land) {
+  const [cx, cy] = [-385.2, 38], z = land(cx, cy), a = 47, R = 9, r = a * Math.sqrt(2 / 3), up = a / Math.sqrt(3), z0 = 11.6, rad = Math.PI / 180;
+  const SKY = ['#dfe8ee', '#c3d2de', '#9db4c8', '#7f99b0'], EARTH = ['#566066', '#857b69', '#a3957c', '#8a7f6c'], TUBE = '#c9ccca', LEG = '#dcdcd6', PANE = '#3d4b59';
+  const at = (/** @type {number} */ q, /** @type {number} */ d, /** @type {number} */ h) => /** @type {P3} */ ([cx + q * Math.cos(d * rad), cy + q * Math.sin(d * rad), z + h]);
+  const low = [59, 179, 299].map((d) => at(r, d, z0 + up)), high = [-1, 119, 239].map((d) => at(r, d, z0 + 2 * up)), foot = at(0, 0, z0), mid = at(0, 0, z0 + 1.5 * up), top = at(0, 0, z0 + 3 * up);
+  S.begin('building', 'the Atomium');
+  const ground = (/** @type {number} */ d, /** @type {number} */ q) => { const p = at(q, d, 0); return /** @type {P3} */ ([p[0], p[1], land(p[0], p[1]) - 0.4]); };
+  // the pavilion under it
+  const base = Array.from({ length: 16 }, (_, i) => xy(at(13, i * 22.5, 0)));
+  S.cur.foot.push(base);
+  S.prism(base, lowest(land, base.map(([x, y]) => [x, y, 0])) - 0.5, z + 3.6, PANE, TUBE);
+  // the tubes, between the spheres' skins
+  const tube = (/** @type {P3} */ p, /** @type {P3} */ q, /** @type {number} */ w, /** @type {number} */ e) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), u = p.map((v, i) => (q[i] - v) / l), k = Math.hypot(u[0], u[1]);
+    const s = k < 0.01 ? [1, 0, 0] : [-u[1] / k, u[0] / k, 0], t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
+    S.loft([e, l - e].map((m) => Array.from({ length: 8 }, (_, i) => { const c = w * Math.cos(i * 45 * rad), n = w * Math.sin(i * 45 * rad); return /** @type {P3} */ (p.map((v, j) => v + u[j] * m + s[j] * c + t[j] * n)); })), TUBE);
+  };
+  for (const p of low) { tube(foot, p, 1.65, R - 0.4); tube(mid, p, 1.65, R - 0.4); }
+  for (const p of high) { tube(top, p, 1.65, R - 0.4); tube(mid, p, 1.65, R - 0.4); for (const q of low) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < a) tube(q, p, 1.65, R - 0.4); }
+  tube(foot, mid, 1.65, R - 0.4); tube(mid, top, 1.65, R - 0.4);
+  // the spheres: bright toward the sky, dark where they show the edge of the trees, the paving under that
+  const N = 16, B = 8;
+  for (const c of [...low, ...high, foot, mid, top]) {
+    const pt = (/** @type {number} */ i, /** @type {number} */ b) => { const e = (90 - (b * 180) / B) * rad, d = ((i * 360) / N) * rad; return /** @type {P3} */ ([c[0] + R * Math.cos(e) * Math.cos(d), c[1] + R * Math.cos(e) * Math.sin(d), c[2] + R * Math.sin(e)]); };
+    for (let b = 0; b < B; b++) for (let i = 0; i < N; i++) {
+      const q = b === 0 ? [pt(0, 0), pt(i, 1), pt(i + 1, 1)] : b === B - 1 ? [pt(i, b), pt(0, B), pt(i + 1, b)] : [pt(i, b), pt(i, b + 1), pt(i + 1, b + 1), pt(i + 1, b)];
+      S.face(q, b < 4 ? (c === top && b === 2 && i % 2 ? PANE : SKY[b]) : EARTH[b - 4], false, false);
+    }
+  }
+  // two legs under each of the three low ones, stairs between them
+  for (const [i, d] of [59, 179, 299].entries()) {
+    const g = ground(d, 50), s = [-Math.sin(d * rad), Math.cos(d * rad)], b = low[i], n = [Math.cos(d * rad), Math.sin(d * rad)];
+    const side = (/** @type {number} */ k, /** @type {number} */ t) => /** @type {P3} */ ([g[0] + (b[0] + n[0] * 3 - g[0]) * t + s[0] * k * (5 - 2.6 * t), g[1] + (b[1] + n[1] * 3 - g[1]) * t + s[1] * k * (5 - 2.6 * t), g[2] + (b[2] - R + 1.2 - g[2]) * t]);
+    for (const k of [-1, 1]) S.beam(side(k, 0), side(k, 1), 1.5, 1.2, LEG);
+    for (let t = 1; t < 7; t++) S.beam(side(-1, t / 7), side(1, t / 7), 0.6, 0.5, LEG);
+  }
+}
+
 /** each course's: what draws it, and the middle of each outline on the map it stands in place of (its place, whatever its number in the list)
  * @type {Partial<Record<string, { build: ((S: Solids, land: Land) => void)[], from: P2[] }>>} */
 const REAL = {
   belmont: { build: [belmontMansion, receptionHall, ridgelandBarn], from: [[43, -558], [17, -568], [337, -348]] },
   vcp: { build: [fisherHall], from: [[483, -1496]] },
+  laeken: { build: [atomium], from: [[-385, 38]] },
   stanfordgc: { build: [brickBarn], from: [[424, -372]] },
 };
 /** @param {string} id @param {Solids} S @param {Land} land */
