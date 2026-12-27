@@ -289,34 +289,45 @@ layout(location = 2) in vec2 aW;
 layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec4 uFog; uniform vec3 uSun;
 out vec3 vC; out vec2 vT; out vec2 vL; // (vL: how far it is lit from the side here, and the sky's share)
-out float vD;
+out float vD; flat out vec3 vK; // (vK: how far a crown's picture is there, which way, a bare tree's wood its own color)
 void main() {
   vec3 d = aP - uCam;
   vec2 r = vec2(uRot.y, -uRot.x);
-  float far = length(d.xy), end = aC.w * 255.0;
-  d += 0.01 * vec3(r * aN.x, aN.y - aN.z * smoothstep(end * 0.7, end, far));
+  float far = length(d.xy), end = aC.w * 255.0, crown = step(205.0, end);
+  vK = vec3(end < 205.0 || end > 225.0 ? 2.0 : end < 215.0 ? 1.0 - smoothstep(64.0, 88.0, far) : smoothstep(76.0, 98.0, far), end > 205.0 ? 1.0 : 0.0, end > 205.0 ? mod(end + 0.5, 2.0) - 0.5 : 0.0);
+  d += 0.01 * vec3(r * aN.x, aN.y - aN.z * (1.0 - crown) * smoothstep(end * 0.7, end, far));
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
   float c2 = fwd * uRot.z - d.z * uRot.w;
   float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
-    c2 * ${Z_A} - ${Z_B}, c2);
+    (c2 - crown * min(0.6, c2 * 0.1)) * ${Z_A} - ${Z_B}, c2); // (a crown's leaves before its own trunk)
   vC = aC.rgb; vT = aW; vD = far;
   vL = vec2(dot(uSun.xy, r) * clamp(aN.x * 3.0 / aN.z, -1.0, 1.0), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
 const FS_B = `#version 300 es
 precision highp float;
-in vec3 vC; in vec2 vT; in vec2 vL; in float vD;
+in vec3 vC; in vec2 vT; in vec2 vL; in float vD; flat in vec3 vK;
 uniform sampler2D tB; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSnowC;
 out vec4 o;
+float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  vec4 a = texture(tB, vT);
+  // (close by, where one of the picture's pixels is many of the screen's: each broken up into leaves of its own, their edges
+  // and their light, on a grid that lies still in the picture)
+  vec2 at = vT; float own = 0.0, px = max(length(dFdx(vT)), length(dFdy(vT))) * 1024.0;
+  if (px < 0.6) {
+    float k = px < 0.075 ? 16.0 : px < 0.15 ? 8.0 : px < 0.3 ? 4.0 : 2.0;
+    vec2 g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g);
+    at += (vec2(h, hash2(g + 57.0)) - 0.5) * 2.2 * vec2(1.0 / 1024.0, 1.0 / 512.0); own = h - 0.5;
+  }
+  vec4 a = textureGrad(tB, at, dFdx(vT), dFdy(vT));
   if (a.a < 0.5) discard;
+  if (vK.x < 1.0 && fract(sin(dot(floor(vT * vec2(1024.0, 512.0)), vec2(12.9898, 78.233))) * 43758.5) > vK.x) discard; // (coming in, or going, a leaf at a time)
   if (vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
-  float t = a.r * 4.25 + vL.x * 0.9; // 0 deep in it, 4 in the light
-  vec3 c = a.g > 0.5 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
-    t > 3.2 ? vC * 1.34 + vec3(0.04, 0.05, 0.0) : t > 2.3 ? vC * 1.06 : t > 1.3 ? vC * vec3(0.82, 0.85, 0.74) : t > 0.5 ? vC * vec3(0.6, 0.68, 0.56) : vC * vec3(0.42, 0.54, 0.46);
+  float t = a.r * 4.25 + vL.x * 0.9 + own * 1.5; // 0 deep in it, 4 in the light
+  vec3 c = a.g > 0.5 ? (vK.z > 0.5 ? vC * 0.8 : vec3(0.31, 0.25, 0.20)) * (0.7 + t * 0.14) : a.g > 2.0 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
+    t > 3.2 ? vC * min(1.34, 0.94 / max(vC.r, vC.g)) + vec3(0.04, 0.05, 0.02) : t > 2.3 ? vC * 1.06 : t > 1.3 ? vC * vec3(0.82, 0.85, 0.74) : t > 0.5 ? vC * (vC.r > vC.g ? vec3(0.68, 0.6, 0.62) : vec3(0.6, 0.68, 0.56)) : vC * (vC.r > vC.g ? vec3(0.54, 0.44, 0.5) : vec3(0.42, 0.54, 0.46));
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
   o = vec4(mix(c, uSky, vL.y), 1.0);
 }`;
@@ -1787,12 +1798,13 @@ export class GroundGL {
     const one = (/** @type {any} */ t, /** @type {number} */ i) => {
       const oak = bare && H(i, 1) < 0.22;
       let col = rgb((oak ? oaks : pal)[Math.floor(H(i, 2) * (oak ? oaks : pal).length)]);
+      let broad = th.trees !== 'conifer' && !th.pines;
       const pc = !bare && ph ? ph(t.x, t.y, Math.max(1, t.L.r[1] * 0.35)) : null;
       if (pc && !(th.pines && !t.L.shrub)) { // (th.pines: all of its trees evergreen, their needles not the photograph's gray shade)
         // brought up to a lit crown's brightness (from above, a crown is half in its own shade), a little more color
         const lum = 0.3 * pc[0] + 0.55 * pc[1] + 0.15 * pc[2], lift = clamp(0.28 / Math.max(0.05, lum), 0.9, 2);
         const own = /** @type {[number, number, number]} */ (pc.map((c) => clamp((lum + (c - lum) * 1.8) * lift, 0, 1)));
-        const broad = (pc[0] + pc[1]) / 2 - pc[2] * 0.9 + H(i, 3) * 0.12 > 0.17; // (yellow-green, not blue-black)
+        broad = (pc[0] + pc[1]) / 2 - pc[2] * 0.9 + H(i, 3) * 0.12 > 0.17; // (yellow-green, not blue-black)
         if (fall && broad && H(i, 4) < 0.85) {
           const a = rgb(AUTUMN[Math.floor(H(i, 5) * AUTUMN.length)]);
           col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
@@ -1807,6 +1819,8 @@ export class GroundGL {
         col = [Math.min(1, col[0] * k * warm), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
       }
       return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub, over: !!t.L.over,
+        // (which kind: by its leaves' color, and a conifer is tall for its width)
+        kind: !broad && (th.trees === 'conifer' || th.pines || t.h > 3.2 * Math.max(...t.L.r)) ? 2 : th.oaks || H(i, 9) < 0.45 ? 1 : 0,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
@@ -1821,6 +1835,7 @@ export class GroundGL {
     /** @type {import('./buildPool.js').Job[]} */ const js = [];
     if (far.length) js.push(this.job('treeMeshes', [far, sun, bark, O, 1]));
     if (near.length) js.push(this.job('treeMeshes', [near, sun, bark, O, 2]));
+    this.crownJ = this.job('crowns', [trees, sun]);
     return js;
   }
   /**
@@ -1840,6 +1855,8 @@ export class GroundGL {
       out.push({ ...m, lace: true, ...(g.prim === 2 ? { wire: true } : {}), ...(g.lod ? { lod: g.lod } : {}) });
     }
     letGo(last);
+    const c = yield* this.wait(/** @type {any} */ (this.crownJ)), o = yield* this.vaoOf(c.V, c.I, null, true); // (their leaves)
+    out.push({ vao: o.vao, vb: o.vb, eb: o.eb, n: c.I.length, tex: [], bias: [0, 0], parts: c.P, use: new Uint8Array(c.P.length / 8), lace: true, brush: true, near: 9999, nears: c.near });
     return out;
   }
 
@@ -1857,13 +1874,13 @@ export class GroundGL {
   *underMeshes({ hide, g, shade: M, art }) {
     const v = this.v, gl = this.gl;
     if (hide) this.woodHide = yield* new WoodHide(hide).over(this.land);
+    this.brushT = this.brushTexture(art);
     if (!g?.P.length) return [];
     const t = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, M.nx, M.ny, 0, gl.RED, gl.UNSIGNED_BYTE, M.a); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
     this.shadeT = { t, x0: M.x0, y0: M.y0, w: M.nx * M.C, h: M.ny * M.C };
-    this.brushT = this.brushTexture(art);
     yield;
     yield* setDown(g, this.land, (x, y) => onGround(v, x, y, 0.8) || !!v.builtAt?.(x, y));
 const o = yield* this.vaoOf(g.V, g.I, null, true);

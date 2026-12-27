@@ -5,6 +5,7 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { boughs } from './crowns.js';
 import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
@@ -737,35 +738,10 @@ const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 22
 
 /**
  * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, over?: boolean, leafy: number,
- *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
+ *   col: [number, number, number], oak?: boolean, shrub?: boolean, kind?: number }} TreeIn kind: 0 round (maple, ash), 1 broad (oak), 2 a pine or spruce; near: beside the course, grown in full;
  *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
  */
 const UP = [0, 0, 1];
-// an icosahedron: a clump of leaves' ball
-const ICO = (() => {
-  const g = (1 + Math.sqrt(5)) / 2, v = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g],
-    [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
-  return v.map(([x, y, z]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
-})();
-const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-/** its two lowest corners; and its faces but the two that lie flattest underneath */
-const ICO_LOW = [6, 7], ICO_UP = ICO_F.filter((f) => f.reduce((z, i) => z + ICO[i][2], 0) > -2.2);
-/** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
-const ICO2 = (() => {
-  const v = ICO.map((p) => [...p]), F = [], mid = new Map();
-  const m = (/** @type {number} */ a, /** @type {number} */ b) => {
-    const k = a < b ? a * 64 + b : b * 64 + a;
-    let i = mid.get(k);
-    if (i === undefined) {
-      const x = v[a][0] + v[b][0], y = v[a][1] + v[b][1], z = v[a][2] + v[b][2], l = Math.hypot(x, y, z);
-      i = v.length; v.push([x / l, y / l, z / l]); mid.set(k, i);
-    }
-    return i;
-  };
-  for (const [a, b, c] of ICO_F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
-  return { v, F };
-})();
 /** A tree's own number, by where it stands (to 10 cm): its shape and its shade hang on this, not on its place in a list, so a building that
  * takes the trees off its ground leaves the others as they were. @param {number} x @param {number} y */
 export const treeNo = (x, y) => {
@@ -827,30 +803,7 @@ export function treeGeometry(trees, sun, bark) {
     if (!t.h) return; // (a pole the laser took for a tree)
     const k = treeNo(t.x, t.y);
     let ctr = 0; const R = () => hh(ctr++, k);
-    if (t.shrub) {
-      // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
-      // gorse, bramble, chaparral)
-      // (near: a few round clumps, each its own shade; far: one octahedron)
-      // (a wide one is several mounds, not one flat cake)
-      const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(2, Math.floor(rr / 1.2)) : 1;
-      for (let c = 0; c < n; c++) {
-        const shape = t.near ? (c ? { v: ICO, F: ICO_F } : ICO2) : { v: ICO, F: ICO_F };
-        const a = (c / Math.max(1, n - 1)) * Math.PI * 2 + R() * 1.2, d = c ? rr * (0.4 + R() * 0.3) : 0;
-        const rc = n > 1 ? rr * (c ? 0.45 + R() * 0.2 : 0.6) : rr * 0.78;
-        const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
-        const hz = Math.max(Math.min(H * (c ? 0.8 : 1), rc * 1.7) * 0.55, Math.min(rc * 0.5, H * 0.75));
-        const tone = 0.88 + R() * 0.24, col = [t.col[0] * tone, t.col[1] * tone, t.col[2] * tone];
-        const o = V.length / 13;
-        for (const [ux, uy, uz] of shape.v) {
-          const j = 0.9 + 0.2 * R(), px = ux * rc * j, py = uy * rc * j, pz = Math.max(uz * hz * j, -0.1);
-          const nl = Math.hypot(ux, uy, uz * 1.4) || 1;
-          // (sunk a little into the ground: no gap of light under it on a slope)
-          vtx(x + px, y + py, t.z + hz * 0.8 + pz - 0.12, col, 0.97, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
-        }
-        for (const [p, q, r] of shape.F) I.three(o + p, o + q, o + r);
-      }
-      return;
-    }
+    if (t.shrub) return; // (all leaves: crowns.js)
     const H = Math.max(t.h, 3), base = clampN(t.base, 1.2, H * 0.6), CH = H - base;
     /** the crown's radius at height z over the ground (0 at the top), from the four measured @param {number} z */
     const env = (z) => {
@@ -908,87 +861,14 @@ export function treeGeometry(trees, sun, bark) {
         }
       }
     }
-    const fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.55 : t.leafy;
-    if (fill >= 0.5) {
-      // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
-      // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), few = t.open ? 3 : 1, n = t.near ? 4 : few;
-      // (in a wood past the near ones, one ball, rounder: a clump's rough edges on a whole crown made it a cut stone)
-      const rough = n === 1 ? 0.07 : 0.14;
-      const mz = base + CH * 0.5, top = H;
-      /** @type {number[][]} */ const cl = [];
-      // the top clump, then the rest around and down the crown
-      const tz = n === 1 ? base + CH * 0.52 : base + CH * 0.74;
-      const tr = n === 1 ? Math.max(CH * 0.48, rMax * 0.92) : Math.max(CH * 0.26, env(tz) * 0.8);
-      cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 1.05)]);
-      const a0 = R() * Math.PI * 2;
-      // (three are the near tree's four without its last: a tree by the course keeps its shape as the lens leaves it)
-      for (let i = 1; i < n; i++) {
-        const u = (i - 0.5) / 3, z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5));
-        const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.55 + R() * 0.22), CH * 0.18);
-        const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
-        cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
-      }
-      const sqs = cl.map(() => 0), starts = /** @type {number[]} */ ([]);
-      for (const [q0, [x, y, z, rc]] of cl.entries()) {
-        const o = V.length / 13, sq = sqs[q0] = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
-        // (out over the course: none of it lower than the crown is, or the lens went through its leaves. Drawn up, not cut off there: a flat
-        // underside was a dead straight line across the picture)
-        const shut = t.over ? Math.min(1, Math.max(0.15, (z - base) / (rc * sq))) : 1;
-        for (const [ux, uy, uz] of ICO) {
-          const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j;
-          const flat = uz < 0 ? shut : 1, pz = uz * rc * j * sq * flat;
-          // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
-          let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz / flat + ((z + pz - mz) / CH) * 1.2; // (facing down as it does, for its edge to be ruffled)
-          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-          const f = clampN((z + pz - base) / CH, 0, 1);
-          vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz], shut < 1 ? Math.max(0, 1 - 1.2 * Math.abs(uz)) + (shut < 0.35 ? 2 : 0) : 0); // (its seam: a rim, for the leaves to break up; 2 more on one drawn all but flat)
-        }
-        starts.push(o);
-      }
-      if (!t.near && (t.stem || t.open)) {
-        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves.
-        // At a wood's edge, or in a row two deep, only one whose leaves start high up: it hung in the air)
-        let [k, lo] = [0, Infinity];
-        cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
-        if (t.stem && lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
-        else if (t.stem || lo > H * 0.3) spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
-      }
-      // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
-      // (nor, inside a wood, a crown's underside, over the ones below it)
-      for (const [k0, o] of starts.entries()) for (const [p, q, r] of (t.near || t.stem) ? ICO_F : ICO_UP) {
-        if (!t.near && n > 1 && cl.some(([x, y, z, rc], k1) => k1 !== k0 && [p, q, r].every((i) => within(V.a, (o + i) * 13, x, y, t.z + z, rc * DEEP, sqs[k1])))) continue;
-        I.three(o + p, o + q, o + r);
-      }
-      return;
-    }
-    // bare: the crown's shape, the haze of fine twigs
-    const seg = limbs ? 8 : t.near ? 7 : 5, rings = limbs ? 5 : t.near ? 4 : 2;
-    const c0 = V.length / 13;
-    for (let j = 0; j <= rings; j++) {
-      const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);
-      for (let s = 0; s < seg; s++) {
-        const a = ((s + (j & 1) * 0.5) / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        const lump = j === rings ? 1 : 0.8 + 0.4 * hh(k * 31 + j, s);
-        const nz = (f - 0.45) * 1.6, nn = Math.hypot(ca, sa, nz), dot = (ca * sun[0] + sa * sun[1] + nz * sun[2]) / nn;
-        const lit = 0.66 + 0.4 * Math.max(-0.3, dot) + 0.16 * f + (hh(k * 7 + j, s * 3) - 0.5) * 0.14;
-        vtx(cx(z) + ca * Rr * lump, cy(z) + sa * Rr * lump, t.z + z + (j === rings ? 0 : (hh(k + j, s * 5) - 0.5) * CH * 0.08),
-          [t.col[0] * lit, t.col[1] * lit, t.col[2] * lit], fill);
-      }
-    }
-    const midv = vtx(cx(base), cy(base), t.z + base + CH * 0.06, [t.col[0] * 0.55, t.col[1] * 0.55, t.col[2] * 0.55], fill);
-    for (let s = 0; s < seg; s++) I.three(midv, c0 + ((s + 1) % seg), c0 + s);
-    for (let j = 0; j < rings; j++) for (let s = 0; s < seg; s++) {
-      const a = c0 + j * seg + s, b = c0 + j * seg + ((s + 1) % seg), c = a + seg, d = b + seg;
-      I.three(a, b, c); I.three(b, d, c);
-    }
+    if (t.leafy < 0.5 && !t.oak) return; // (bare, and far off: its picture has its trunk)
+    if (t.near) { // in leaf: on up through its crown, and limbs out to its boughs, seen in the gaps
+      const top = base + CH * 0.8;
+      wood(P(cx(fork), cy(fork), fork), P(cx(top), cy(top), top), tw * 0.8, tw * 0.25, true);
+      if (!limbs) boughs(t, k).forEach(([x, y, z], i) => { if (i % 2) return; const z0 = Math.max(fork * 0.8, z - Math.hypot(x, y) * 0.8); wood(P(cx(z0), cy(z0), z0), [t.x + x, t.y + y, t.z + z], tw * 0.36, tw * 0.12); });
+    } else if (t.stem || t.open || base > H * 0.3) spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown as under a low one)
   });
   return { V: V.done(), I: I.done(), L: L.done() };
 }
-/** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
-const DEEP = 0.68;
-/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V @param {number} o
- * @param {number} x @param {number} y @param {number} z @param {number} r @param {number} sq */
-function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; } // eslint-disable-line max-params -- a corner and a ball
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

@@ -3,9 +3,10 @@
 // Worked out in plain numbers, never on a canvas: a page and a worker make the same to the last bit.
 
 /** the texture's size, and a plant's cell in it: SW wide, SH or twice that high */
-export const AW = 1024, AH = 256, SW = 64, SH = 64;
+export const AW = 1024, AH = 512, SW = 64, SH = 64;
 /** where each kind's pictures are: the first's column, its row (of SH), how many there are, how many rows high */
-export const ART = { bush: [0, 0, 8, 1], fern: [8, 0, 4, 1], thicket: [12, 0, 4, 1], sapling: [0, 1, 8, 2], pole: [8, 1, 8, 2] };
+export const ART = { bush: [0, 0, 8, 1], fern: [8, 0, 4, 1], thicket: [12, 0, 4, 1], sapling: [0, 1, 8, 2], pole: [8, 1, 8, 2],
+  twigs: [0, 3, 8, 1], clump: [0, 4, 8, 1], needles: [8, 4, 8, 1], round: [0, 5, 8, 1], wide: [8, 5, 8, 1], pine: [0, 6, 8, 2], bare: [8, 6, 8, 2] };
 
 /** @typedef {(x: number, y: number, tone: number, wood?: boolean) => void} Dot tone 0 (deep in it) to 4 (in the light) */
 
@@ -94,18 +95,77 @@ export function brushArt() {
     for (let i = 0; i < 3; i++) { const y = 30 + R() * 45, s = R() < 0.5 ? -1 : 1; twig(dot, [lean * y / 118, y], [lean * y / 118 + s * (6 + R() * 8), y + 5 + R() * 5], 0, 1); }
     for (let i = 0; i < 13; i++) { const y = 78 + R() * 40, w = 15 * Math.sin(((y - 70) / 56) * Math.PI); spray(dot, R, lean * y / 118 + (R() - 0.5) * 2 * w, y, 5 + R() * 3, 4 + R() * 2, 0.32, (y - 98) * 0.03); }
   });
+  trees(R, each);
   return A;
 }
 
-/** the next size down of the texture: a pixel there where enough of its four are, so a bush far off is no thinner
+/** the trees' own: what a near crown is hung with, and whole crowns for those far off @param {() => number} R
+ * @param {(a: number[], f: (dot: Dot, k: number) => void) => void} each */
+function trees(R, each) {
+  each(ART.clump, (dot) => { // a bough's leaves: sprays along a few twigs, light on top, gaps between
+    const n = 7 + Math.floor(R() * 3), root = [(R() - 0.5) * 20, 14 + R() * 10];
+    /** @type {number[][]} */ const E = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832 + R() * 0.7, d = 13 + R() * 9; E.push([Math.cos(a) * d * 1.05, 32 + Math.sin(a) * d * 0.85]); }
+    for (let i = 0; i < 6; i++) spray(dot, R, (R() - 0.5) * 30, 18 + R() * 22, 9, 6, 0.24, -1.5);
+    for (const e of E) twig(dot, root, e, (R() - 0.5) * 8, 0.7);
+    E.sort((a, b) => a[1] - b[1]);
+    for (const [x, y] of [...E, [0, 30], [-6, 38], [8, 40]]) spray(dot, R, x, y, 8 + R() * 3, 6 + R() * 2.5, 0.3, (y - 32) * 0.022 + (R() - 0.5) * 0.4);
+    for (let i = 0; i < 26; i++) { const a = R() * 6.2832, d = 24 + R() * 5; leaf(dot, Math.cos(a) * d, 32 + Math.sin(a) * d * 0.9, 1.4 + Math.sin(a) + R(), R()); }
+  });
+  each(ART.needles, (dot) => { // a pine's: flat layers of needles, their tips up
+    for (let i = 0; i < 7; i++) {
+      const y = 8 + i * 7.5 + R() * 3, w = 26 - Math.abs(i - 2.4) * 3.6, s = R() * 4 - 2;
+      twig(dot, [-w * 0.8 + s, y - 2], [w * 0.8 + s, y + 1], 0, 0.5);
+      for (let x = -w; x <= w; x += 0.8) { if (R() < 0.14) continue; const t = 1.2 + R() * 1.6 - Math.abs(x / w) * 0.2; for (let q = -2 - R() * 2; q < 2 + R() * 4; q++) dot(x + s + q * 0.35, y + q, t + q * 0.33); }
+    }
+  });
+  /** a whole crown: its limbs, then a heap of sprays, the low dark ones first @param {Dot} dot @param {number} tall
+   * @param {(f: number) => number} half how wide it is, f of the way up @param {number} n @param {number} size */
+  const crown = (dot, tall, half, n, size) => {
+    const lean = (R() - 0.5) * 5;
+    for (let i = 0; i < 7; i++) { const f = 0.45 + R() * 0.45, s = i & 1 ? 1 : -1; twig(dot, [0, 2], [lean + s * half(f) * (0.4 + R() * 0.4), tall * f], s * 3, 0.5, i ? 1 : 3); }
+    /** @type {number[][]} */ const C = [];
+    for (let i = 0; i < n; i++) { const f = 0.08 + 0.84 * ((i + R()) / n), u = (R() * 2 - 1) ** 1; C.push([lean * f + u * Math.max(0, half(f) - size * 0.55), f * tall, u]); }
+    for (let i = 0; i < n * 0.6; i++) { const f = 0.15 + R() * 0.65; spray(dot, R, (R() - 0.5) * 1.5 * half(f), f * tall, size, size * 0.7, 0.26, -1.5); }
+    for (const [x, y, u] of C) spray(dot, R, x, y, size * (0.8 + R() * 0.5), size * (0.62 + R() * 0.3), 0.34, (y / tall - 0.55) * 1.5 + (R() - 0.5) * 0.9 - u * u * 0.3);
+  };
+  each(ART.round, (dot, k) => crown(dot, 60, (f) => 27 * Math.sin(Math.min(1, f * 0.93 + 0.1) * Math.PI) ** 0.55 * (k & 1 ? 0.92 : 1), 24, 8.5)); // (maple, ash)
+  each(ART.wide, (dot, k) => crown(dot, 58, (f) => 29 * Math.min(1, 0.45 + f * 1.3) * Math.min(1, (1 - f) * 3.4 + 0.25) * (k & 1 ? 0.94 : 1), 22, 9)); // (oak: broad at the shoulders)
+  each(ART.pine, (dot, k) => { // boughs off one stem, each a spray of its own, no two alike: a spruce to the ground, or a white pine, broad and open
+    const H = 124, lean = (R() - 0.5) * 4, open = k & 1;
+    twig(dot, [0, 0], [lean, H - 3], 0, 0.8, 2);
+    /** @type {number[][]} */ const B = [];
+    for (let y = open ? 14 : 5; y < H - 3; y += (open ? 5.2 : 3.4) * (0.6 + R() * 0.8)) {
+      const f = y / H, w = open ? 26 * Math.min(1, (1 - f) * 2.2 + 0.16) * (0.45 + R() * 0.55) : 27 * (1 - f) ** 0.85 * (0.6 + R() * 0.45) + 2;
+      B.push([y, R() < 0.5 ? w : -w], [y + R() * 3, (R() < 0.5 ? 0.6 : 0.9) * (R() < 0.5 ? w : -w)]);
+    }
+    for (const [y, w] of B) {
+      const far = Math.abs(w), s = Math.sign(w), up = open ? 0.12 + R() * 0.2 : -0.3 - R() * 0.15, x0 = lean * y / H;
+      for (let i = 0, m = Math.max(2, Math.round(far / 4.5)); i < m; i++) { const d = (i + 0.7) / m; spray(dot, R, x0 + s * far * d * 0.9, y + far * d * up, 4.6, open ? 3 : 2.6, 0.42, y / H * 0.5 - 0.5 + d * 0.5 + (R() - 0.5) * 0.7); }
+    }
+  });
+  /** limbs off limbs, thinner each time @param {Dot} dot @param {number} x @param {number} y @param {number} a which way @param {number} l how long @param {number} n how many more times */
+  const branch = (dot, x, y, a, l, n) => {
+    const x1 = x + Math.cos(a) * l, y1 = y + Math.sin(a) * l;
+    twig(dot, [x, y], [x1, y1], (R() - 0.5) * l * 0.12, 1.4 + (3 - n) * 0.35, n > 2 ? 2 : 1);
+    if (n) for (let i = 0, m = 2 + (R() < 0.6 ? 1 : 0); i < m; i++) branch(dot, x1 - Math.cos(a) * l * 0.3 * R(), y1 - Math.sin(a) * l * 0.3 * R(), a * 0.9 + 0.157 + (i - (m - 1) / 2) * 0.7 + (R() - 0.5) * 0.4, l * (0.62 + R() * 0.18), n - 1);
+  };
+  each(ART.bare, (dot) => { for (let i = 0; i < 3; i++) branch(dot, 0, 2, 1.571 + (i - 1) * 0.3 + (R() - 0.5) * 0.15, 36 + R() * 6, 5); });
+  each(ART.twigs, (dot) => { for (let i = 0; i < 4; i++) branch(dot, (R() - 0.5) * 12, 4, 1.571 + (i - 1.5) * 0.45, 17 + R() * 4, 4); });
+}
+
+/** the next size down of the texture: a pixel there where enough of its four are, so a bush far off is no thinner; as light as one of them more
+ * than as all (their mean, a few sizes down, was one smooth shade)
  * @param {Uint8Array} A @param {number} w @param {number} h @param {number} [level] @returns {Uint8Array} */
 export function halfArt(A, w, h, level = 1) {
   const W = w >> 1, H = h >> 1, B = new Uint8Array(W * H * 4);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    let n = 0, t = 0, g = 0;
-    for (const o of [(y * 2 * w + x * 2) * 4, (y * 2 * w + x * 2 + 1) * 4, ((y * 2 + 1) * w + x * 2) * 4, ((y * 2 + 1) * w + x * 2 + 1) * 4]) if (A[o + 3] > 127) { n++; t += A[o]; g += A[o + 1]; }
+    let n = 0, t = 0, g = 0, one = 0;
+    const at = (x * 7 + y * 13 + level * 5) & 3;
+    let e = 0;
+    for (const o of [(y * 2 * w + x * 2) * 4, (y * 2 * w + x * 2 + 1) * 4, ((y * 2 + 1) * w + x * 2) * 4, ((y * 2 + 1) * w + x * 2 + 1) * 4]) { if (A[o + 3] > 127) { n++; t += A[o]; g += A[o + 1]; if (e === at || !one) one = A[o]; } e++; }
     const o = (y * W + x) * 4;
-    if (n > ((x + y + level) & 1)) { B[o] = t / n; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
+    if (n > ((x + y + level) & 1)) { B[o] = one * 0.6 + (t / n) * 0.4; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
     if (n === 1 && !((x + y + level) & 1)) { B[o] = t; B[o + 1] = g; }
   }
   return B;

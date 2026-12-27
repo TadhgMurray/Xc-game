@@ -8,7 +8,8 @@ import { clamp } from '../util.js';
 import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps, packLod } from './groundLod.js';
-import { treeGeometry } from './lidar.js';
+import { treeGeometry, treeNo } from './lidar.js';
+import { crownCards } from './crowns.js';
 import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 import { meshOf } from './solids.js';
@@ -118,6 +119,10 @@ export function* treeMeshes(trees, sun, bark, O, part = 0) {
   return out;
 }
 
+/** the trees' leaves (crowns.js) @param {import('./lidar.js').TreeIn[]} trees @param {[number, number, number]} sun */
+// eslint-disable-next-line require-yield
+function* crownJob(trees, sun) { return crownCards(trees, sun, treeNo); }
+
 /**
  * A grid of the land's blocks and their levels (groundLod.js), and on the first making of it which tiles each block
  * looks up and its colors, weights and slopes as two textures' numbers (GroundGL.gridMesh, gridTextures).
@@ -222,12 +227,12 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes, under: underJob,
+  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes, under: underJob, crowns: crownJob,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
 
-const TN = 19; // numbers a tree (packTrees)
+const TN = 20; // numbers a tree (packTrees)
 /** @param {import('./lidar.js').TreeIn[]} ts */
 function packTrees(ts) {
   const a = new Float64Array(ts.length * TN);
@@ -236,7 +241,7 @@ function packTrees(ts) {
     a[o] = t.x; a[o + 1] = t.y; a[o + 2] = t.z; a[o + 3] = t.h; a[o + 4] = t.base;
     a[o + 5] = t.r[0]; a[o + 6] = t.r[1]; a[o + 7] = t.r[2]; a[o + 8] = t.r[3];
     a[o + 9] = t.near ? 1 : 0; a[o + 10] = t.open ? 1 : 0; a[o + 11] = t.shrub ? 1 : 0; a[o + 12] = t.oak ? 1 : 0;
-    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0; a[o + 18] = t.over ? 1 : 0;
+    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0; a[o + 18] = t.over ? 1 : 0; a[o + 19] = t.kind ?? 0;
     o += TN;
   }
   return a;
@@ -246,7 +251,7 @@ function unpackTrees(a) {
   const ts = [];
   for (let o = 0; o < a.length; o += TN) {
     ts.push({ x: a[o], y: a[o + 1], z: a[o + 2], h: a[o + 3], base: a[o + 4], r: /** @type {[number, number, number, number]} */ ([a[o + 5], a[o + 6], a[o + 7], a[o + 8]]),
-      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], over: !!a[o + 18], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
+      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], over: !!a[o + 18], shrub: !!a[o + 11], oak: !!a[o + 12], kind: a[o + 19], leafy: a[o + 13],
       col: /** @type {[number, number, number]} */ ([a[o + 14], a[o + 15], a[o + 16]]) });
   }
   return ts;
@@ -274,6 +279,7 @@ export const PACK = {
   // (copied here in one go: copied by the sending, a large mesh took twice as long)
   parts: ([V, I, ...r]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(), i = I.slice(); return { args: [v, i, ...r], move: [v.buffer, i.buffer] }; },
   gridJob: ([V, o]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(); return { args: [v, o], move: [v.buffer] }; },
+  crowns: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
@@ -284,6 +290,7 @@ export const PACK = {
 export const UNPACK = {
   parts: (a) => a,
   gridJob: (a) => a,
+  crowns: ([a, ...r]) => [unpackTrees(a), ...r],
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
   osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}) }, ...r],
 };
