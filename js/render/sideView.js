@@ -28,6 +28,7 @@ import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround } from './sideAerial.js';
 import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
+import { drawnAs } from '../sim/track.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -542,7 +543,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
 /** the color of the ground at slice i, shaded by its grade unless `graded` is false @param {Scene} sc
  * @param {number} i @param {boolean} [graded] */
 function surfaceColor(sc, i, graded = true) {
-  const tr = sc.track, th = sc.theme, t = tr.terr[i];
+  const tr = sc.track, th = sc.theme, t = drawnAs(tr, i);
   /** @type {Record<string, string | undefined>} */
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),

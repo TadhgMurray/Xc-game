@@ -60,13 +60,13 @@ function nearest(v, t, free) {
   return null;
 }
 
-/** where a fan stands who'd be at s, off m past the course's edge: there, or moved off a marked track or a road beside the course (none in water: fanOK)
+/** where a fan stands who'd be at s, off m past the course's edge: there, or moved off a marked track or a road beside the course, or out behind a rope that swings out there (none in water: fanOK)
  * @param {View} v @param {number} s @param {number} side @param {number} off @returns {[number, number] | null} its s and
  *   how far out; null, no room for one */
 export function fanPlace(v, s, side, off) {
   const bad = (/** @type {number} */ t, /** @type {number} */ o) => {
     const [x, y] = v.side(v.at(t), side * (v.hw(t) + o));
-    return ownTrack(v, x, y) || onRoad(v, x, y);
+    return ownTrack(v, x, y) || onRoad(v, x, y) || !!v.ropes?.within(x, y);
   };
   if (!v.fanOK(s, side, off)) return null;
   if (!bad(s, off)) return [s, off];
