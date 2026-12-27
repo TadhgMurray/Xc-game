@@ -1,0 +1,38 @@
+// The barn at Hopkinton in the side view (sideBarn.js): in whole pixels, whole boards, no two bays the same.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { farSide, worn } from '../js/render/sideBarn.js';
+
+/** the barn's far side as the boxes it is made of, k px to a meter @param {number} k */
+function boxes(k) {
+  const px = (/** @type {number} */ v) => Math.round(v * k), W = px(23), /** @type {{ x: number, y: number, w: number, h: number, c: string }[]} */ out = [];
+  const c = /** @type {any} */ ({ fillStyle: '', fillRect(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) { out.push({ x, y, w, h, c: this.fillStyle }); } });
+  const far = px(8.3), S = { k, m: 23, q: Math.max(1, Math.round(k / 16)), far, stall: far + px(1.1), post: far + px(1.6), near: far + px(2.3), way: Array.from({ length: W }, (_, x) => far + px(4) - Math.floor(x / 150)) };
+  farSide(c, S);
+  return { out, S, W };
+}
+
+test('all of the barn is on whole pixels, at the sizes there are', () => {
+  for (const k of [10.6, 13.2, 15, 15.8, 31.5, 74.3]) for (const b of boxes(k).out) assert.ok([b.x, b.y, b.w, b.h].every(Number.isInteger) && b.w >= 0 && b.h >= 0, `${k}: ${JSON.stringify(b)}`);
+});
+test('its beams, its loft and its rail go from end to end, and its rafters from the eave to the ridge, evenly', () => {
+  const { out, S, W } = boxes(15), eave = S.far - Math.round(4.9 * 15);
+  assert.ok(out.filter((b) => b.x === 0 && b.w === W).length > 10, 'whole timbers');
+  const at = [...new Set(out.filter((b) => b.y === 0 && b.h === eave && b.w > 1).map((b) => b.x))].sort((a, b) => a - b), gap = at.slice(1).map((x, i) => x - at[i]);
+  assert.equal(at.length, 21, 'four to a bay'); assert.ok(Math.max(...gap) - Math.min(...gap) <= 1, `${gap}`);
+});
+test('no two of its bays have the same hay, and every bale is a whole one', () => {
+  const { out, S, W } = boxes(15), deck = S.post - Math.round(2.72 * 15), bay = Math.round(4.42 * 15), gold = new Set(['#a88a48', '#b99a55', '#c4a763']);
+  const at = [0, 1, 2, 3, 4].map((i) => JSON.stringify(out.filter((b) => gold.has(b.c) && b.y < deck && b.y + b.h <= deck && b.x >= 7 + i * bay && b.x + b.w < 7 + (i + 1) * bay + 4).map((b) => [b.x - i * bay, deck - b.y, b.w, b.h])));
+  assert.equal(new Set(at).size, 5); assert.ok(at.every((s) => s.length > 40));
+  const bales = out.filter((b) => gold.has(b.c) && b.w === Math.round(0.94 * 15) && b.h === Math.round(0.4 * 15));
+  assert.equal(bales.length, 11 + 5 + 6 + 2); assert.ok(bales.every((b) => b.x > 0 && b.x + b.w < W));
+});
+test('the ground out of its doors is bare by the door and grass by the end, with no straight edge', () => {
+  for (const left of [false, true]) {
+    const n = 90, /** @type {number[]} */ on = Array(n).fill(0), c = /** @type {any} */ ({ fillStyle: '', fillRect(/** @type {number} */ x) { on[left ? n - 1 - x : x]++; } });
+    worn(c, 15, 1, Array(n).fill(10), Array(n).fill(50), left);
+    assert.ok(on[0] > 30, `${on[0]} of 40 by the door`); assert.ok(on[n - 1] < 6, `${on[n - 1]} at the end`);
+    assert.ok(on.slice(1).every((v, i) => Math.abs(v - on[i]) < 12), `${on}`);
+  }
+});
