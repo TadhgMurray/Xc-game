@@ -53,7 +53,8 @@ function kindAt(k, t, shift) {
 export function rollForecast(course, rng, { month = null, pick = null, early: dawn = false } = {}) {
   const at = CLIMATE_AT[course.id];
   if (!at) return null;
-  const [rows, turns, winds, low] = at, season = SEASON[course.id], shift = season && month != null ? seasonTemp(course, month) - seasonTemp(course, season[1]) : 0;
+  const [rows, turns, winds, low] = at, season = SEASON[course.id], moved = season && month != null ? seasonTemp(course, month) - seasonTemp(course, season[1]) : 0;
+  const shift = moved * (moved > 0 ? 1.28 : 1.1); // (late mornings differ more over the season than its rule has it: NASA's hours at ten courses, 2010 to 2022)
   const draw = (/** @type {number[]} */ w) => { let x = rng.next() * w.reduce((a, b) => a + b, 0), i = 0; while (i < w.length - 1 && (x -= w[i]) >= 0) i++; return i; };
   const drawn = draw(rows.map((r) => r[1])), i = pick ? rows.findIndex((r) => KINDS[r[0]] === pick) : drawn, [no, , tm, ts, wm, ws] = rows[i < 0 ? drawn : i];
   let type = KINDS[no], temp = tm + shift + clamp(rng.normal(0, 1), -2.2, 2.2) * ts * clamp(1 - shift * 0.03, 0.6, 1.3); // (days differ less in a warm season than in a cold one)
