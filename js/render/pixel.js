@@ -181,10 +181,11 @@ export function laidGrays(theme) {
 
 /** as far off (dist2) as a color may be from the palette's and still be made one of them */
 const FAR = 9 * 34 * 34;
+/** a cell of the table with a kept color in it (Quantizer.lut) */ const KEPT = -3;
 
 /**
  * Snaps a frame to the palette. Colors far from every palette color (an ad, a tent, a uniform)
- * are left as they are; colors marked with keep() (the sprites') are never touched.
+ * are left as they are; colors marked with keep() (the sprites'), and those as good as them, are never touched.
  */
 export class Quantizer {
   /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
@@ -204,6 +205,8 @@ export class Quantizer {
       this.palR[i] = q[0]; this.palG[i] = q[1]; this.palB[i] = q[2];
       this.palHex[i] = (q[0] << 16) | (q[1] << 8) | q[2];
     }
+    /** each cell of 4 x 4 x 4 colors: its palette color, -1 not asked for yet, -2 left as it is, KEPT the same for a kept color lying in it. (All of its cell, as in
+     * the graphics card's pass, gpuQuant.js: a hot day's tint, or a gray one's, over the picture moves every sprite's color a little) */
     this.lut = new Int32Array(1 << 18).fill(-1);
     this.lutPx = new Uint32Array(1 << 18);
     this.keepBits = new Uint8Array(1 << 21);
@@ -223,10 +226,11 @@ export class Quantizer {
     const i = rgb >>> 3, bit = 1 << (rgb & 7);
     if (this.keepBits[i] & bit) return;
     this.keepBits[i] |= bit;
+    this.lut[((rgb >>> 6) & 0x3f000) | ((rgb >>> 4) & 0xfc0) | ((rgb >>> 2) & 63)] = KEPT;
     this.onKeep?.(rgb);
   }
   /** none kept: another race, its own pictures to be made (Scene.again) */
-  forget() { this.keepBits.fill(0); this.era = {}; }
+  forget() { this.keepBits.fill(0); for (let i = 0; i < this.lut.length; i++) if (this.lut[i] === KEPT) this.lut[i] = -1; this.era = {}; }
   /** the roads' gray this is, or -1 @param {number} r @param {number} g @param {number} b */
   laidGray(r, g, b) {
     const near = this.laid[g];
@@ -283,7 +287,7 @@ export class Quantizer {
    */
   apply(img, _ox, _oy) {
     const px = new Uint32Array(img.data.buffer, img.data.byteOffset, img.width * img.height);
-    const lut = this.lut, lutPx = this.lutPx, kb = this.keepBits;
+    const lut = this.lut, lutPx = this.lutPx;
     const sky = this.sky, above = sky ? this.skyTo * img.width : 0;
     let last = -1, put = -1;
     for (let i = 0, len = px.length; i < len; i++) {
@@ -291,16 +295,15 @@ export class Quantizer {
       if (i === above) last = -1;
       if (v === last) { if (put !== -1) px[i] = put; continue; }
       last = v; put = -1;
-      const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255, rgb = (r << 16) | (g << 8) | b;
+      const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255;
       const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
       if (i < above && sky?.[key]) continue;
-      if (kb[rgb >>> 3] & (1 << (rgb & 7))) continue;
       let q = lut[key];
       if (q === -1) {
         q = lut[key] = this.nearest((r & 252) + 2, (g & 252) + 2, (b & 252) + 2);
         lutPx[key] = q === -2 ? 0 : (((q & 255) << 16) | (q & 0xff00) | (q >>> 16)) >>> 0;
       }
-      if (q === -2) continue;
+      if (q < 0) continue;
       put = ((v & 0xff000000) | lutPx[key]) >>> 0;
       px[i] = put;
     }
