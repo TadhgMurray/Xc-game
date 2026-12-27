@@ -205,6 +205,7 @@ export class Track {
     // the last meters are the finish's, not the next lap's start's, where that is a hill lower (Parliament Hill, 13 m). At the others the
     // two are within a few meters, and their races stay the same to the last bit.
     const top = course.elev[course.elev.length - 1][1], apart = Math.abs(top - course.elev[0][1]) > 8;
+    const ease = course.ease, of = course.route?.of;
     const e0 = link ? elevAtLap(course, lap - link.out) : 0, e1 = link ? elevAtLap(course, link.back) : 0;
     for (let i = 0; i < N; i++) {
       const p = (this.offset + i) % lap, q = this.linkAt(i), k = link && q >= 0 ? course.s.length : sectionAtLap(course, p);
@@ -221,6 +222,7 @@ export class Track {
       this.mudness[i] = Math.max(0, this.mudness[i] - this.churnCap[i] * 0.45);
       this.tcost[i] = T.cost * (T.track ? 1 : XC_BASE) * (course.rough ?? 1); // rough: tussocks and plow
       if (ov) this.tcost[i] *= turnCost(ov, p); // a 200 m oval's tight turns
+      if (ease) { const at = of ? of[Math.min(i, this.D)] : p; if (at >= ease[0] && at < ease[1]) this.tcost[i] *= ease[2]; }
       this.soak[i] = soft ? Math.min(1, T.mudBase * 1.2) : 0;
     }
     return { elev, width };
@@ -487,3 +489,6 @@ export class Track {
     this.refreshE();
   }
 }
+
+/** the ground at meter i as it is drawn: its own, unless the course says what a stretch of it looks like (`drawn`) @param {Track} tr @param {number} i @returns {Terrain} */
+export const drawnAs = (tr, i) => tr.course.drawn?.[tr.course.s[tr.sec[i]]?.[2]] ?? tr.terr[i];

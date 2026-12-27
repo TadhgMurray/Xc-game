@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() { /* */ }, removeItem() { /* */ } };
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
-const { ropesOf } = await import('../tools/ropecheck.mjs');
-const { PTS } = await import('../js/render/ropes.js');
+const { kinks, ropesOf } = await import('../tools/ropecheck.mjs');
+const { byWall, PTS } = await import('../js/render/ropes.js');
+const { meshZ } = await import('../js/render/ground.js');
 
 // a road crossed twice a lap; a figure of eight; a start as wide as the first lap's turn; fences, a track and a wall; laps on the same ground
 for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wakemed', 'proM', 10000], ['elgoibar', 'proM', 9707], ['harlow', 'colM', 8000], ['mtsac', 'colM', 8000], ['rimrock', 'proM', 10000]])) {
@@ -25,6 +26,16 @@ for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wa
     }
   });
 }
+
+test('where two passes run side by side the rope goes on evenly, clear of the house there, and the fans stand behind it', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'cabell'), { div: 'colM', meters: 5000 }), r = ropesOf(v), R = v.ropes;
+  assert.deepEqual(kinks(R).map((k) => Math.round(k.s)), []);
+  assert.equal(r.inWay.length + r.fans.length, 0);
+  let by = 0;
+  for (let i = 0; i < R.n * (PTS + 1); i++) if (R.S[Math.floor(i / (PTS + 1)) * 2] > 3000 && byWall(v, R.P[i * 3], R.P[i * 3 + 1], 0.4)) by++;
+  assert.equal(by, 0, 'the house at 3070 m');
+  for (let mm = 3040; mm < 3110; mm++) { const f = v._fanI[mm]; if (f) assert.ok(!R.within(...v.side(v.at(f.s), f.side * (v.hw(f.s) + f.off))), `a fan in the rope at ${mm}`); }
+});
 
 test('the rope over the ground the field started on goes up once everyone is through, and unseen', async () => {
   const v = await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', meters: 4828 });
@@ -54,4 +65,21 @@ test('a distance board on the ground the field started on goes up with that rope
   assert.equal(v.ropesUp(R), false, 'in the picture and still far');
   v.cs = 800;
   assert.equal(v.ropesUp(R), true);
+});
+
+test('the rope by a lake runs on as level as if its bank were not let down, on stakes that reach the ground', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'mcalpine'), {});
+  ropesOf(v);
+  const R = v.ropes, Q = (PTS + 1) * 3;
+  let low = 0;
+  for (let i = 0; i < R.n; i++) {
+    for (let c = 0; c <= PTS; c++) {
+      const o = i * Q + c * 3, z = meshZ(v.dry, R.P[o], R.P[o + 1]) + 0.86 - 0.09 * Math.sin((Math.PI * c) / PTS);
+      assert.ok(R.P[o + 2] > z - 0.02 && R.P[o + 2] < z + 0.02 + Math.max(0, v.landZ(R.P[o], R.P[o + 1]) - meshZ(v.dry, R.P[o], R.P[o + 1])), `${(R.P[o + 2] - z).toFixed(2)} m off at ${R.S[i * 2]}`);
+    }
+    const { A } = v.ropeNew(R, i, 4).pl;
+    assert.ok(Math.abs(A[5] - A[7] - v.landZ(A[3], A[4])) < 0.02, `a stake off the ground at ${R.S[i * 2]}`);
+    if (A[7] > 0.05) low++;
+  }
+  assert.ok(low > 5, 'some stand where the bank is let down');
 });

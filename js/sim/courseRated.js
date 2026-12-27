@@ -20,7 +20,7 @@ const marks = new WeakMap();
 function markOf(c) {
   let h = marks.get(c);
   if (h === undefined) {
-    const s = JSON.stringify(OF.map((k) => /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (c))[k] ?? null));
+    const s = JSON.stringify(OF.map((k) => /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (c))[k] ?? null)) + (c.ease ?? '');
     h = 2166136261;
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
     marks.set(c, (h >>>= 0));

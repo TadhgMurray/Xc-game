@@ -10,7 +10,7 @@ import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
 import { askLift, askRace } from './asks.js';
-import { confMembers, regionPrefer, divOf } from './programs.js';
+import { confIn, asIn, programById, NATIONALS, throughTo, drawOn, drawRegion, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
@@ -18,7 +18,7 @@ import { meetTeams, missedState } from './homeState.js';
 import { stateField } from './stateField.js';
 import { afterFall, isBrooks } from './hsFall.js';
 import {
-  hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, collegePoll, pollRank, formSeconds,
+  hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, colStr, colHas, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetForecastFor } from './weekWeather.js';
@@ -142,17 +142,19 @@ function joinMore(o, meet, include, humans) {
   }
 }
 // who else the field is drawn from: the poll, the conference, the region
-/** @param {Career} c @param {Meet} meet */
+/** @param {Career} c @param {Meet} meet @returns {Partial<Omit<import('./fields.js').FieldOpts, 'strength'>> & { strength?: Record<string, number> }} */
 function fieldOpts(c, meet) {
   const prog = program(c);
   if (!prog) return {};
   // the field comes from your own division (Division II, III and the NAIA race their own seasons)
-  const strength = ensureCol(c).str, div = divOf(prog);
+  ensureCol(c);
+  const strength = colStr(c), div = divOf(prog), has = colHas(c);
+  const thru = meet.needs ? String(c.qual[`${meet.needs}In`] ?? '') : '';
   switch (meet.pool) {
-    case 'conf': return { strength, div, only: confMembers(prog, c.sex) };
-    case 'region': return { strength, div, ...regionPrefer(meet.region ?? prog.region, c.sex, div) };
-    case 'best': return { strength: Object.fromEntries(collegePoll(c).map((r) => [r.id, r.pts])), best: true, div };
-    case 'home': case undefined: return { strength, div };
+    case 'conf': return { strength, ...drawOn(c.sex, div, has, null), only: confIn(prog, c.sex, has) };
+    case 'region': return { strength, ...drawRegion(meet.region ?? prog.region, c.sex, div, has, meet.key === 'regional') };
+    case 'best': return { strength: Object.fromEntries(collegePoll(c).map((r) => [r.id, r.pts])), best: true, ...drawOn(c.sex, div, has, null), ...(thru ? { only: thru.split(',') } : {}) };
+    default: return { strength, ...drawOn(c.sex, div, has) };
   }
 }
 
@@ -191,13 +193,19 @@ export function meetSetup(c, meet, { more = [], players = [] } = {}) {
 }
 
 // how many more teams, from where, and who is already in
+/** Runners on their own at a college nationals are as good as a middling team's best there. @param {Career} c @param {Meet} meet */
+function soloUp(c, meet) {
+  const ids = String(c.qual[`${meet.needs}In`] ?? '').split(','), rows = collegePoll(c), of = rows.filter((r) => ids.includes(r.id));
+  const by = of.length ? of : rows.slice(0, meet.nTeams);
+  return by.reduce((s, r) => s + r.pts, 0) / Math.max(1, by.length);
+}
 /** @param {Career} c @param {Meet} meet @param {Include[]} include */
 function fieldShape(c, meet, include) {
   // a rival who qualified alone runs alone
   const realTeams = include.filter((x) => x.team.id !== 'open' && !x.indiv).length;
   const region = c.tier === 'hs' && !meet.big && meet.key !== 'nationals' ? c.region : null;
   const exclude = include.map((x) => x.team.id).concat(c.tier === 'pro' ? ['nUSA'] : []);
-  const solo = meet.solo && { ...meet.solo, n: meet.solo.n - include.length + realTeams };
+  const solo = meet.solo && { ...meet.solo, n: meet.solo.n - include.length + realTeams, ...(c.tier === 'college' ? { up: soloUp(c, meet) } : {}) };
   return { pool: meetTeams(meet, c.team.id), solo, nTeams: Math.max(meet.nTeams === 0 ? 0 : 1, (meet.nTeams ?? 0) - realTeams), region, include, clubs: meet.clubs, from: meet.from, wide: meet.wide, exclude };
 }
 
@@ -274,7 +282,7 @@ export function recordMeet(c, race, meet) {
     noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
   }
   /** @param {NonNullable<Meet['qualify']>} q */
-  const how = (q) => qualifyHow(c, q, { P, res, teams, tRes });
+  const how = (q) => qualifyHow(c, q, { P, res, teams, tRes }, meet.key);
   if (meet.qualify) noteQual(c, meet, how(meet.qualify), out.lines, meet.st && meet.key !== 'state' ? missLine(meet, meet.qualify, { P, res, teams, tRes }) : '');
   c.history.push(entry);
   if (P) firsts(c, entry, tRes, out.lines);
@@ -388,9 +396,23 @@ function champLines(c, meet, place) {
 /**
  * @param {Career} c @param {NonNullable<Meet['qualify']>} q
  * @param {{P:RaceRunner|undefined, res:{place:number, r:RaceRunner}[], teams:TeamScore[], tRes:TeamScore|undefined}} r
+ * @param {string} key the meet's
  * @returns {QualHow|null}
  */
-function qualifyHow(c, q, { P, res, teams, tRes }) {
+function qualifyHow(c, q, { P, res, teams, tRes }, key) {
+  const prog = program(c);
+  const has = colHas(c);
+  if (q.field && prog) {
+    // the real way (NATIONALS): the first teams here, the others' first as the poll has them, and the best of the rest
+    const by = NATIONALS[divOf(prog)].by, first = teams.filter((t) => t.place <= (q.teams ?? 0) && asIn(programById(t.teamId), has)?.[by] === prog[by]).map((t) => t.teamId);
+    const ids = throughTo(divOf(prog), collegePoll(c).map((r) => r.id), { key: prog[by], ids: first });
+    c.qual[`${key}In`] = ids.join(',');
+    if (tRes && first.includes(tRes.teamId)) return 'team';
+    if (tRes && ids.includes(tRes.teamId)) return 'atlarge';
+    if (!P) return null;
+    const thru = new Set(ids);
+    return res.filter((x) => x.place < P.place && !thru.has(x.r.teamId)).length < (q.indiv ?? 0) ? 'indiv' : null;
+  }
   const nTeams = q.teams ?? 0, atLarge = q.atLarge ?? 0, indiv = q.indiv ?? 0;
   if (tRes && tRes.place <= nTeams) return 'team';
   if (atLarge && tRes && pollRank(c) <= atLarge) return 'atlarge';

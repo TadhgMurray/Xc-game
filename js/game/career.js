@@ -13,7 +13,7 @@ import {
 import * as W from './workouts.js'; // weeks of real sessions, workouts and the season plan
 import {
   PROGRAMS, programsFor, programById, programTeam, upgradeCareerIds, trainingMods, coachPlan, programRoster,
-  programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, adjusted, divOf,
+  programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, isFirst, prestigeMoves, seasonHas, asIn, programsIn, LAST_RESORT, adjusted, divOf,
   DIVISIONS,
 } from './programs.js';
 import { regionOfState } from './homeState.js';
@@ -100,7 +100,7 @@ export * from './careerMeet.js';
  * In a real state's rounds (homeState.js) also: any (the individual places count on a qualifying team or not), times that get
  * you in whatever the place, min (a place counts only with it), best (the season's best time counts), next (a time
  * lets in only this many more, the next to finish).
- * @typedef {{indiv?:number, teams?:number, atLarge?:number, top?:number|Partial<Record<number, number>>,
+ * @typedef {{indiv?:number, teams?:number, atLarge?:number, field?:number, top?:number|Partial<Record<number, number>>,
  *   std?:string, any?:number, times?:Partial<Record<number, number>>, min?:Partial<Record<number, number>>, best?:number, next?:number}} Qualify
  */
 /**
@@ -212,7 +212,7 @@ export * from './careerMeet.js';
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
  * @property {Partial<Record<string, MeetResult>>} results by `season:meet key`
- * @property {Record<string, boolean|string|null>} qual meet key: qualified; meet key + 'How': how (a QualHow); + 'Miss': why not, for a real state's round
+ * @property {Record<string, boolean|string|null>} qual meet key: qualified; meet key + 'How': how (a QualHow); + 'Miss': why not, for a real state's round; + 'In': the teams through to a college's nationals, by id
  * @property {Record<string, {time:number, s:number, meet:string}>} prs course PRs, by `course:distance`
  * @property {Result[]} history
  * @property {Trophy[]} trophies
@@ -229,8 +229,9 @@ export * from './careerMeet.js';
  * @property {SharedLink|TeamLink} [mp]
  * @property {string|null} [prog] the college program
  * @property {Schol} [schol]
- * @property {{season:number, str:Record<string, number>, adj:Record<string, number>, base?:number,
- *   baseFor?:string}|null} [col] the season's program strengths and poll adjustments
+ * @property {{season:number, sch?:Record<string, {p:number}>, str?:Record<string, number>, adj:Record<string, number>, base?:number,
+ *   baseFor?:string}|null} [col] the season's poll adjustments, and what its programs' strengths are worked out from (colStr): schools'
+ *   prestige moved as the season began (sch); a season begun before every college was in the game has them written out (str)
  * @property {number} [colSeasons]
  * @property {number} [colStart]
  * @property {boolean} [redshirt]
@@ -436,7 +437,7 @@ export function migrateCareer(raw) {
     const pools = () => Array.isArray(s.sched) && c.sched.some((e) => e.type === 'meet' && e.meet.pool);
     const upgraded = upgradeCareerIds(c) && c.tier === 'college' ? progById(c.prog) : null;
     // (the cross country calendar only: a track season's calendar is the track's, kept as it is)
-    if (upgraded && c.part !== 'track' && pools()) c.sched = collegeCareerSchedule(upgraded, c.season, c.sex);
+    if (upgraded && c.part !== 'track' && pools()) c.sched = collegeCareerSchedule(upgraded, c.season, c.sex, colHas(c));
     if (c.tier === 'college') migrateCollege(c, s);
     if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); }
     c.wi = Math.max(0, Math.min(Math.floor(c.wi), c.sched.length));
@@ -459,7 +460,7 @@ function migrateFields(c, s) {
   c.seed = s.seed ?? 12345;
   // college coaches' names: a save from before they were saved gets the names it showed then
   if (!isObj(s.coaches)) c.coaches = legacyCoachNames();
-  for (const p of PROGRAMS) c.coaches[p.id] ||= p.coach;
+  for (const p of PROGRAMS) if (isFirst(p.id)) c.coaches[p.id] ||= p.coach;
   for (const k of OBJ_KEYS) if (!isObj(s[k])) c[k] = {};
   for (const k of LIST_KEYS) if (!Array.isArray(s[k])) c[k] = [];
   unpackResults(c.results, c.history); // results saved as places in the history
@@ -490,7 +491,7 @@ function migrateBodies(c, s) {
 function migrateCollege(c, s) {
   if (!progById(c.prog)) {
     const old = /** @type {Saved<Team>} */ (s.team ?? {});
-    const p = progById(old.id) ?? PROGRAMS.find((x) => x.name === old.name) ?? PROGRAMS[PROGRAMS.length - 1];
+    const p = progById(old.id) ?? PROGRAMS.find((x) => x.name === old.name) ?? LAST_RESORT;
     c.prog = p.id;
     c.team = { ...programTeam(p, c.sex), kitStyle: 'stripe' };
     c.schol ??= scholOf(old.scholarship ?? '');
@@ -510,11 +511,15 @@ const scholOf = (label) => {
   return label.startsWith('Partial') ? 'partial' : 'none';
 };
 /** @param {Career} c */
-const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed, c.season, c.sex, c.schools), adj: {} }; };
+const newCol = (c) => { c.col = { season: c.season, sch: prestigeMoves(c.schools), adj: {} }; };
+/** This season's program strengths, by id. @param {Career} c @returns {Record<string, number>} */
+export const colStr = (c) => c.col?.str ?? seasonStrengths(c.seed, c.season, c.sex, c.col?.sch ?? c.schools);
+/** The colleges in this season (seasonHas). @param {Career} c */
+export const colHas = (c) => seasonHas(c);
 /** @param {Career} c @returns {SchedEntry[]} */
 function freshSchedule(c) {
   const p = program(c);
-  if (p) return collegeCareerSchedule(p, c.season, c.sex);
+  if (p) return collegeCareerSchedule(p, c.season, c.sex, colHas(c));
   return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season, { state: c.state, school: c.team.id, solo: ownFall(c) });
 }
 
@@ -588,7 +593,7 @@ export const skipKey = (c, e) => {
 /** @param {{tier:Tier, prog?:string|null, schools?:Career['schools'], sex?:Sex}} c */
 export const program = (c) => {
   const p = c.tier === 'college' ? progById(c.prog) : null;
-  return p ? adjusted(p, c.schools, c.sex ?? null) : null; // as it is in this save
+  return p ? adjusted(asIn(p, seasonHas(/** @type {Career} */ (c))), c.schools, c.sex ?? null) : null; // as it is in this save
 };
 /** @param {Career} c @returns {{bias?:Record<string, number>, riskMul?:number, devMul?:number}} */
 export const progMods = (c) => {
@@ -742,10 +747,11 @@ export function collegePoll(c) {
   const col = ensureCol(c), me = String(c.prog);
   const wk = c.phase ? 1 : c.sched[Math.min(c.wi, c.sched.length - 1)]?.week ?? 1;
   const squad = [...(c.ath.injury || c.redshirt ? [] : [c.ath]), ...c.mates];
-  const mine = col.str[me] + rosterStrength(squad) - (col.base ?? 0) - (wk - 1) * DRIFT;
-  const rows = programsFor(c.sex, divOf(program(c))).map((p) => ({
+  const str = colStr(c), has = colHas(c);
+  const mine = str[me] + rosterStrength(squad) - (col.base ?? 0) - (wk - 1) * DRIFT;
+  const rows = programsIn(c.sex, divOf(program(c)), has).map((p) => ({
     id: p.id, name: p.name, colors: p.colors, me: p.id === me, rank: 0,
-    pts: (p.id === me ? mine : col.str[p.id]) + (col.adj[p.id] || 0),
+    pts: (p.id === me ? mine : str[p.id]) + (col.adj[p.id] || 0),
   }));
   rows.sort((a, b) => b.pts - a.pts);
   rows.forEach((r, i) => (r.rank = i + 1));
@@ -895,6 +901,7 @@ export function collegeOffers(c) {
 function joinProgram(c, p0, schol) {
   const p = adjusted(p0, c.schools, c.sex);
   Object.assign(c, { prog: p.id, team: { ...programTeam(p, c.sex), kitStyle: 'stripe' }, schol });
+  (c.coaches ??= {})[p.id] ??= p.coach; // their name is theirs from here on
   c.mates = asAthletes(programRoster(c.seed, p, c.sex, c.season));
   c.colStart = c.season;
   newCol(c);
@@ -908,7 +915,7 @@ function keepSchool(c) {
 
 /** @param {Career} c @param {Offer|null} [offer] */
 export function goToCollege(c, offer) {
-  const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? PROGRAMS[PROGRAMS.length - 1];
+  const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? LAST_RESORT;
   const sch = offer?.schol ?? scholOf(offer?.scholarship ?? '');
   const pro = c.tier === 'pro'; // (one who turned pro from high school: early.js)
   if (!pro) keepSchool(c);

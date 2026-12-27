@@ -10,7 +10,7 @@ import { drawKept, keep, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
-import { elevAtLap } from '../sim/track.js';
+import { drawnAs, elevAtLap } from '../sim/track.js';
 import { placeLandmarks } from './landmarks.js';
 import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
@@ -20,10 +20,12 @@ import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
+import { ropeHex } from './snow.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
-import { underRoof, inBarn, sunInto } from './barn.js';
+import { closeIn, hallIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
+import { castleSite } from './castle.js';
 import { drawPanes } from './panes.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
@@ -38,12 +40,13 @@ import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { wetNear } from './chaseRoads.js';
 import { START_WATER } from '../data/startWater.js';
+import { lakeBeds } from './lakes.js';
 import { placeBlockSteps } from './aerialBuildings.js';
-import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
+import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, housesTall, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
+import { drive, fitGroundSteps, groundBase, groundZ, meshZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { lampsOf } from './light.js';
 import { mist, misty, mistOn, MIST_AT, MIST_COL, MIST_D } from './mist.js';
@@ -194,6 +197,7 @@ export class ChaseView {
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
   /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  /** how high its waters lie (lakes.js) @type {(number | null)[]} */ lakes = [];
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
@@ -243,6 +247,7 @@ export class ChaseView {
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
+    /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
@@ -361,6 +366,12 @@ export class ChaseView {
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevRaw = (/** @type {number} */ p) => this.elevRaw(p);
     if (!course.track) yield* this.buildGroundSteps(elevRaw);
+    const wet = this.gnd && this.water();
+    if (this.gnd && wet) {
+      const { G, levels } = lakeBeds(this.gnd, wet, { X: this.X, Y: this.Y, hw: this.hwL });
+      this.dry = this.gnd; this.gnd = G; this.lakes = levels;
+      for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, this.X[p], this.Y[p]);
+    }
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
@@ -409,7 +420,7 @@ export class ChaseView {
       yield* cleanVenueOfSteps(this);
     }
     const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
-    if (osm) { this.houses = clearHouses(this, osm.blds); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
+    if (osm) { this.houses = clearHouses(this, osm.blds); yield; housesTall(this, this.houses, landOf(this)); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
   }
   /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
   *builtSteps() {
@@ -849,6 +860,9 @@ export class ChaseView {
       T[p] = elevRaw(p) * EX;
       across({ x: X[p], y: Y[p], tx: TX[p] / L, ty: TY[p] / L, k: K[p] }, T[p], hwL[p], 1, p);
     }
+    // (the castle a race runs through stands on ground of one height: the climb to it is drawn steeper than the land around, and its far end stood 9 m over that)
+    const hall = this.sc.course.features.find((f) => f.hall);
+    if (hall) for (const [x, y] of castleSite()) { pts.push(x, y, T[Math.round(hall.at + (hall.len ?? 0) / 2)], 0.3); of.push(-1); }
     // behind the start and past the finish of a course that doesn't end where it starts: off the lap, weakly (a lap
     // course's run-in behind its start is its own last stretch, already there)
     if (open) {
@@ -952,7 +966,7 @@ export class ChaseView {
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
     if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
-    const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
+    const near = closeIn(sc.track.features, f.s), cs = f.s - BACK * (1 - 0.45 * near), latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
     // smoothing runs in race time, so the camera keeps up at 8x or 32x just as it does at 1x
@@ -961,7 +975,7 @@ export class ChaseView {
     if (jump) this.lat = latT; else this.lat += (latT - this.lat) * ease(3);
     let [cx, cy] = this.side(this.at(cs), this.lat);
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
-    if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
+    if (gap > 0 && !sc.course.track) { const k = 1 + (standOff(gap) / gap - 1) * (1 - near); if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
     // (set to high it comes down before a barn's door, and up again past the far one: over the lintel it was in the wall)
     sunInto(this, sc.track.features, cs, () => sunClear(sc));
     const hi = VIEW.high ? 1 - Math.min(1, 2 * underRoof(sc.track.features, cs, 9)) : 0, up = UP + (HIGH - UP) * hi, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
@@ -1227,7 +1241,7 @@ export class ChaseView {
       const q = (pool[S.length] ??= { s: 0.5, a: { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 }, z: 0.5, hw: 0.5, terr: '', mud: 0.5, rut: 0.5, lo: null, ck: 0.5, g: 0.5, c: null, at: { x: 0.5, y: 0.5, d: 0.5, k: 0.5 } });
       const a = this.atTo(s, q.a);
       q.s = s; q.z = z; q.hw = this.hw(s);
-      q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i];
+      q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : drawnAs(tr, i);
       q.mud = mud; q.rut = go ? go.rut : mud; q.lo = go?.o ?? null; q.ck = go?.k ?? 0; q.g = tr.grade[i];
       q.c = this.projTo(a.x, a.y, z) ? q.at : null;
       q.at.x = PROJ[0]; q.at.y = PROJ[1]; q.at.d = PROJ[2]; q.at.k = PROJ[3];
@@ -1483,6 +1497,9 @@ export class ChaseView {
   }
   /** the land's height at a world point as drawn (chaseGL.js landOf) @param {number} x @param {number} y */
   landZ(x, y) { return this.landFn()(x, y); }
+  /** The land before the lakes' beds were let down in it (lakes.js); none: it is as it was @type {import('./ground.js').Ground | undefined} */ dry;
+  /** how far it was let down at (x, y), at the very edge of the course beside a lake (m): the rope runs on level there @param {number} x @param {number} y */
+  dugAt(x, y) { return this.dry && this.gnd ? Math.max(0, meshZ(this.dry, x, y) - meshZ(this.gnd, x, y)) : 0; }
   /** landZ() as a function, kept while the ground and the land are the same @returns {(x: number, y: number) => number} */
   landFn() {
     const L = this._landAt;
@@ -1592,7 +1609,7 @@ export class ChaseView {
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
     const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : (/** @type {Partial<Record<string, number>>} */ ({ fog: 1, rain: 0.6 }))[sc.course.weather] ?? 0;
-    const fogK = 0.26 + 0.56 * thick;
+    const clear = 1 - hallIn(sc.track.features, this.cs ?? 0, 13), fogK = (0.26 + 0.56 * thick) * clear; // (no air to pale what is in a hall)
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
     fog.D = fogD; fog.K = fogK; // (for what is paled as numbers: kept.js)
@@ -1639,7 +1656,8 @@ export class ChaseView {
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
       const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
       const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
-      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
+      this.lies = wxs?.snow ?? 0; // (how much snow lies, for the rope: snow.js)
+      gl.draw(ctx, { fogD, fogK, snow: this.lies, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
       if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
@@ -1799,8 +1817,9 @@ export class ChaseView {
       if (o.c) { CROWN[0] = o.x; CROWN[1] = o.y; CROWN[2] = o.w; CROWN[3] = o.h; gl.quad(o.c, CROWN, d - 0.6, a, dpr); }
       if (o.rects.length) gl.rects(o.rects, d - 0.6, a, dpr);
     };
-    let mst = misty(sc);
-    const lay = () => { mst = false; gl.veil(() => mist(sc, this.mistRow(F.horizon, Hv), (y, h, k) => gl.quad(null, [0, y, W, h], MIST_D, k, dpr, MIST_COL))); };
+    const thin = misty(sc) ? 1 - hallNear(sc.track.features, this.cs ?? 0) : 0; // (none on a hall's walls)
+    let mst = thin > 0;
+    const lay = () => { mst = false; gl.veil(() => mist(sc, this.mistRow(F.horizon, Hv), (y, h, k) => gl.quad(null, [0, y, W, h], MIST_D, k * thin, dpr, MIST_COL))); };
     for (let i = 0; i < n; i++) {
       const it = items[i];
       if (mst && DD[i] < MIST_D) lay();
@@ -2111,12 +2130,12 @@ export class ChaseView {
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
-      ctx.strokeStyle = F.fog(ROPE, d);
+      ctx.strokeStyle = F.fog(ropeHex(ROPE, this.lies), d);
       for (const side of [-1, 1]) {
         this.sideTo(a.a, side * a.hw);
         if (this.ropes?.inWay(SIDE[0], SIDE[1], a.s)) continue; // (another stretch crosses here)
         const p1 = this.pt(a, side * a.hw, 0.8), p2 = this.pt(b, side * b.hw, 0.8);
-        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ROPE, d), 0);
+        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ropeHex(ROPE, this.lies), d), 0);
         else this.line(ctx, p1, p2);
       }
     }
@@ -2246,8 +2265,8 @@ export class ChaseView {
    * @param {import('./ropes.js').Ropes} R @param {number} i @param {number} q @returns {Item} */
   ropeNew({ P, S, side }, i, q) {
     const o = i * (PTS + 1) * 3, st = q === 3 ? 9 : 3, a = q > 3 ? o + (q - 4) * PTS * 3 : q < 3 ? o + q * 12 : o, m = q > 3 ? a : a + 2 * st;
-    const A = Float64Array.of(P[m], P[m + 1], P[m + 2] - 0.86, P[a], P[a + 1], P[a + 2] - 0.86, NaN), pl = { G: this.gnd, T: this.terrain, A };
-    // (s: which stake it is, for its flag)
+    const A = Float64Array.of(P[m], P[m + 1], P[m + 2] - 0.86, P[a], P[a + 1], P[a + 2] - 0.86, NaN, this.dugAt(P[a], P[a + 1])), pl = { G: this.gnd, T: this.terrain, A };
+    // (s: which stake it is, for its flag; the last number: how much longer it is, down to the ground)
     const it = { s: Math.round(S[i * 2 + (q === 5 ? 1 : 0)]), d: 0.5, kept: true, side: side[i], pl };
     return q > 3 ? { ...it, k: 'stake' } : { ...it, k: 'rope', P, o: a, st };
   }
@@ -2377,7 +2396,7 @@ export class ChaseView {
     /** @param {typeof run} g */
     const paint = (g) => {
       if (g.length < 2) return;
-      const terr = tr.terr[tr.idx(g[0].s)], dm = g.reduce((t, e) => t + e.d, 0) / g.length;
+      const terr = drawnAs(tr, tr.idx(g[0].s)), dm = g.reduce((t, e) => t + e.d, 0) / g.length;
       let col = (terr === 'track' ? trackColor(this) : null) ?? SURF[terr] ?? th.dirt;
       if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
       // the hillside it lies on, down to the near ground's line at its depth, and its shoulder: without them a stretch

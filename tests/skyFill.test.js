@@ -1,7 +1,7 @@
-// The sky's color (js/render/skyFill.js): close steps with no edge between them, gray as it clouds over, left alone by the palette pass.
+// The sky's color (js/render/skyFill.js): close steps with no edge between them, gray as it clouds over, left alone by the palette pass; and the water's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { skyCells, skyStops } from '../js/render/skyFill.js';
+import { skyCells, skyStops, waterOf, WATER_STEPS } from '../js/render/skyFill.js';
 import { Quantizer } from '../js/render/pixel.js';
 import { hexToRgb } from '../js/util.js';
 
@@ -27,4 +27,24 @@ test('the palette pass leaves the sky\'s colors as they are above the horizon, a
 });
 test('few enough colors are the sky\'s for the land\'s to be snapped as before', () => {
   assert.ok(skyCells(TH, false).reduce((a, b) => a + b, 0) < (1 << 18) * 0.06);
+});
+test('water has the sky in it: gray under a gray one, and every shade of it kept', () => {
+  const sc = (/** @type {string} */ sky, /** @type {number} */ dark) => /** @type {any} */ ({
+    frameNo: 1, theme: TH, course: { weather: 'clear' }, light: { hour: 'day' }, sun: { p: 0, clear: 0 }, quant: new Quantizer([[10, 10, 10]]),
+    race: { weather: { fc: { sky }, state: () => ({ dark, fog: 0, rain: 0 }) } } });
+  const a = sc('clear', 0), b = sc('overcast', 0.15), A = waterOf(a), B = waterOf(b);
+  assert.ok(A.sky[2] - A.sky[0] !== B.sky[2] - B.sky[0]);
+  assert.equal(A.path, 0);
+  for (const [p, q, n] of /** @type {[number[], number[], number][]} */ ([[A.bank, A.deep, 12], [A.deep, A.sky, WATER_STEPS - 12]])) for (let i = 0; i <= n; i++) {
+    const c = p.map((v, k) => Math.round(v + (q[k] - v) * i / n));
+    assert.ok(a.quant.has((c[0] << 16) | (c[1] << 8) | c[2]));
+  }
+  // (and darker than the sky over it, by a tenth at least, or it looks like ice)
+  const over = hexToRgb(skyStops(TH, { dark: 0, fog: 0, cloud: 0 })[1][1]);
+  for (let k = 0; k < 3; k++) assert.ok(A.sky[k] < over[k] * 0.9 && A.deep[k] < A.sky[k] && A.bank[k] < A.deep[k]);
+  assert.equal(waterOf(a), A);
+  // (and with the fog over it, from none at one's feet to all of it at the horizon)
+  const f = sc('fog', 0); f.race.weather.state = () => ({ dark: 0, fog: 1, rain: 0 });
+  const F = waterOf(f);
+  for (let q = 0; q <= 0.38; q += 0.013) { const c = F.deep.map((v, k) => Math.round(v + ([225, 225, 218][k] - v) * q)); assert.ok(f.quant.has((c[0] << 16) | (c[1] << 8) | c[2]), `fog ${q}`); }
 });

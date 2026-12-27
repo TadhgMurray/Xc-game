@@ -3,8 +3,10 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
+import { realNear } from './realBuilds.js';
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
 import { drawRope, drawStake, placed } from './kept.js';
+import { ropeOn, ropeHex } from './snow.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
 import { coachMark } from './coachFigure.js';
@@ -122,7 +124,7 @@ export function landmarks(v, F) {
   if (v.terrain) return;
   const lmp = [];
   for (const lm of v.lms ?? []) {
-    if (lm.def.solid) continue;
+    if (lm.def.solid || realNear(sc.course.id, lm.x, lm.y)) continue; // (or the real one is modeled there)
     // (on the one ground, standing on the land drawn under it: at its own height it hung over a hollow, or sank into a rise)
     const p = v.proj(lm.x, lm.y, v.gnd ? v.landZ(lm.x, lm.y) : (lm.base ?? sc.track.minE) * EX), z = lm.zoom ?? 1;
     if (p && p.d >= 40 && p.x + (lm.def.w / 2) * p.k * z >= 0 && p.x - (lm.def.w / 2) * p.k * z <= W) lmp.push(
@@ -493,11 +495,11 @@ function spectator(v, ctx, p, who) {
 export function stake(v, ctx, it, fog) {
   const A = placed(v, it), p = v.proj(A[3], A[4], A[5]);
   if (!p || p.k < 1.5) return;
-  const w = clamp(0.028 * p.k, 1, 5), d = p.d;
-  ctx.fillStyle = fog('#ece8de', d);
+  const w = clamp(0.028 * p.k, 1, 5), d = p.d, A7 = A[7]; // (how much longer it is by a lake: chase.js ropeNew)
+  ctx.fillStyle = fog(ropeHex('#ece8de', v.lies ?? 0), d);
   if (v.sc.pp) { // whole device pixels, at least one wide: a thinner stake flickered in and out
     const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
+    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * (p.y + (A7 || 0) * p.k) + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
     v.sc.steady?.rect(X, Yt, n, Math.max(1, Yb - Yt)); // (still where it is with a runner close to it: steadyPeople.js)
@@ -521,7 +523,7 @@ const flagOf = (s) => (H1(s, 61) >= 0.35 ? '' : ['#e2231a', '#f5c400', '#1f5fbf'
  */
 export function edgeQuick(g, v, it, dd, fog, M) {
   if (it.k === 'stake') return drawStake(g, v, it, dd, fog, M, flagInt);
-  return drawRope(g, v, it, ROPE_INT, dd, fog, M);
+  return drawRope(g, v, it, ropeOn(ROPE_INT, v.lies ?? 0), dd, fog, M);
 }
 /**
  * A length of rope, sagging between the stakes (ropes.js: five points of it).
@@ -543,11 +545,11 @@ export function rope(v, ctx, it, fog) {
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
   if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1));
-  if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0, v.sc.steady);
+  if (v.sc.pp) pxLine(ctx, pts, fog(ropeHex(ROPE, v.lies ?? 0), d0), 0.016 * k0, v.sc.steady);
   else {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-    ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
+    ctx.strokeStyle = fog(ropeHex(ROPE, v.lies ?? 0), d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
     ctx.stroke();
   }
   ctx.globalAlpha = a0;

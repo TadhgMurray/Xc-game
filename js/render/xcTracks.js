@@ -4,6 +4,7 @@
 
 import { onOval, ovalAround } from '../sim/plan.js';
 import { PAVED } from '../data/paved.js';
+import { SCRAPS } from '../data/roadScraps.js';
 
 /** @typedef {import('../sim/plan.js').TrackOval} TrackOval */
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -243,7 +244,9 @@ export function onGround(v, x, y, m = 0) {
   if (L) for (let i = 0; i < L.length; i++) if (inFour(L[i], x, y, m)) return true;
   return false;
 }
-/** the pieces of the mapped roads (x0, y0, x1, y1, half as wide, its shoulders too) by the same squares @type {WeakMap<any[][], Map<number, number[][]>>} */
+/** the mapped roads of asphalt */
+const HARD = new Set(['m', 'l', 'p', 's']);
+/** the pieces of the mapped roads (x0, y0, x1, y1, half as wide, its shoulders too, which road of asphalt, -1 for none, and whether it begins and ends there) by the same squares @type {WeakMap<any[][], Map<number, number[][]>>} */
 const ROADS = new WeakMap();
 /** the squares a piece of road is on: a square's length of it at a time (a long one's box would be most of the map) @param {number[]} piece @returns {Set<number>} */
 function squaresAlong([x0, y0, x1, y1, h]) {
@@ -261,8 +264,8 @@ function roadSquares(roads) {
   const got = ROADS.get(roads);
   if (got) return got;
   /** @type {Map<number, number[][]>} */ const M = new Map();
-  for (const r of roads) if (!(r[2] & 2)) for (let k = 3; k + 3 < r.length; k += 2) { // (the grass grows under a bridge)
-    const piece = [...r.slice(k, k + 4), r[1] / 2 + 0.8];
+  for (const [i, r] of roads.entries()) if (!(r[2] & 2)) for (let k = 3; k + 3 < r.length; k += 2) { // (the grass grows under a bridge)
+    const piece = [...r.slice(k, k + 4), r[1] / 2 + 0.8, HARD.has(r[0]) ? i : -1, k === 3 ? 1 : 0, k + 5 >= r.length ? 1 : 0];
     for (const q of squaresAlong(piece)) M.set(q, [...M.get(q) ?? [], piece]);
   }
   ROADS.set(roads, M);
@@ -277,6 +280,56 @@ export function onRoad(v, x, y) {
     if (a * a + b * b < q[4] * q[4]) return true;
   }
   return false;
+}
+/** whether a point is on the asphalt of a mapped road (its shoulders not) but the one named @param {any[][]} roads @param {number} x @param {number} y @param {number} [but] */
+export function onAsphalt(roads, x, y, but = -1) {
+  const L = roadSquares(roads).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)));
+  return !!L && L.some((q) => {
+    if (q[5] < 0 || q[5] === but) return false;
+    const dx = q[2] - q[0], dy = q[3] - q[1], l2 = dx * dx + dy * dy || 1, u = ((x - q[0]) * dx + (y - q[1]) * dy) / l2, t = Math.max(0, Math.min(1, u)), in5 = 0.5 / Math.sqrt(l2);
+    if (q[6] && u < in5 || q[7] && u > 1 - in5) return false; // (square at its ends: where the road goes on as another, its lines do too)
+    return Math.hypot(q[0] + dx * t - x, q[1] + dy * t - y) < q[4] - 0.8;
+  });
+}
+/** the four corners of each piece of the asphalt laid by hand over the ground, one after another: for the mapped roads' own curbs and lines not to show
+ * through it (chaseRoads.js roadGeom, on the worker) @param {View} v */
+export function laidAsphalt(v) {
+  const fan = (/** @type {number[]} */ p) => Array.from({ length: Math.ceil((p.length / 2 - 2) / 2) }, (_, i) => { const a = 2 + i * 4, b = Math.min(a + 4, p.length - 2); return [p[0], p[1], p[a], p[a + 1], p[a + 2], p[a + 3], p[b], p[b + 1]]; }).flat();
+  return Float64Array.from([...(SCRAPS[v.sc.course.id] ?? []).flatMap(fan), ...groundOf(v).flatMap(({ rows, g }) => (g.surf !== 'road' && g.surf !== 'paved' || !g.over ? [] : rows.slice(1).flatMap((b, j) => { const a = rows[j]; return [...a[0], ...a[a.length - 1], ...b[b.length - 1], ...b[0]]; })))]);
+}
+/** whether a point is on that @param {Float64Array} L laidAsphalt @returns {(x: number, y: number) => boolean} */
+export function onLaid(L) {
+  /** @type {Map<number, number[][][]>} */ const M = new Map();
+  for (let o = 0; o < L.length; o += 8) {
+    const q = [0, 2, 4, 6].map((k) => [L[o + k], L[o + k + 1]]), lo = (/** @type {number} */ k) => Math.floor(Math.min(...q.map((p) => p[k])) / SQ), hi = (/** @type {number} */ k) => Math.floor(Math.max(...q.map((p) => p[k])) / SQ);
+    for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y), G = M.get(k); if (G) G.push(q); else M.set(k, [q]); }
+  }
+  return (x, y) => !!M.get(sq(Math.floor(x / SQ), Math.floor(y / SQ)))?.some((q) => inFour(q, x, y, 0));
+}
+/** A laid road's gravel shoulders, each in the lengths that show: not across other asphalt, where they were a curb in the middle of a road.
+ * @param {View & { roads?: any[][] }} v @param {number} i which of groundOf @returns {{ rows: number[][][], end: 0 | 1 }[]} */
+export function shouldersOf(v, i) {
+  const L = groundOf(v), { rows } = L[i], all = /** @type {{ rows: number[][][], end: 0 | 1 }[]} */ ([]);
+  const under = (/** @type {number} */ x, /** @type {number} */ y) => (!!v.roads && onAsphalt(v.roads, x, y))
+    || L.some(({ rows: R, g }, k) => k !== i && (g.surf === 'road' || g.surf === 'paved') && R.some((b, j) => j > 0 && Math.abs(b[0][0] - x) + Math.abs(b[0][1] - y) < 120 && inFour([R[j - 1][0], R[j - 1][R[j - 1].length - 1], b[b.length - 1], b[0]], x, y, 0)));
+  for (const end of /** @type {(0 | 1)[]} */ ([0, 1])) {
+    /** @type {number[][][]} */ let run = [];
+    const done = () => { if (run.length > 1) all.push({ rows: run, end }); run = []; };
+    for (const r of rows) {
+      const a = r[end ? r.length - 1 : 0], b = r[end ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
+      if (under(a[0] + (o[0] - a[0]) / 2, a[1] + (o[1] - a[1]) / 2)) done(); else run.push(end ? [a, o] : [o, a]);
+    }
+    done();
+  }
+  return all;
+}
+/** the lines painted on a venue's roads (paved.js paint), as mtsacProps.js coursePaint's @param {View} v @returns {[number[][], number, string, [number, number] | null][]} */
+export function roadPaint(v) {
+  return (PAVED[v.sc.course.id]?.paint ?? []).map(({ line, w = 0.12, col = '#e8e6de', dash = null }) => {
+    // (a point every meter: farther apart, the land rose over it between them, and it was a row of dots)
+    const P = smooth(line.map(([x, y]) => [x, y, 0]), false).map(([x, y]) => [x, y]);
+    return [P.flatMap((a, i) => { const b = P[i + 1]; return b ? row(a, b, Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])))).slice(0, -1) : [a]; }), w, col, dash];
+  });
 }
 /** whether something r meters around standing at a point would be on a venue's other ground or its track (paved.js): a tent, a
  * bus, a fan @param {View} v @param {number} x @param {number} y @param {number} r */

@@ -583,6 +583,7 @@ export class LiveWeather {
     this.off = fc.base * SOAK * (race.D / 5.2) * 0.5; // the start-line allowance for a venue that is usually wet
     this.wet = fc.ground - this.off;
     this.snow = 0; // snow lying on the grass, 0-1
+    this.lain = fc.type === 'snow' ? clamp(0.35 + fc.rain0 * 0.5, 0, 0.7) : 0; // and what lay when it began: only seen, the race goes by the snow since
     this.fog = fc.sky === 'fog' ? 1 : 0;
     /** @type {WxPoint[]} */
     this.hist = [];
@@ -599,6 +600,8 @@ export class LiveWeather {
   }
   /** fraction of the race the leader has run */
   lead() { if (this.led != null) return this.led; let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
+  /** whether snow may lie at any time in this race */
+  get canSnow() { return this.lain > 0 || this.frozen || this.events.some((e) => 'kind' in e && (e.kind === 'snow' || e.kind === 'sleet')); }
   get frozen() { return this.kind === 'snow' || this.kind === 'sleet'; }
   /** @param {number} dt */
   step(dt) {
@@ -714,7 +717,7 @@ export class LiveWeather {
   state() {
     return { rain: this.rain, kind: this.kind, snowing: this.frozen && this.rain > 0.05, temp: this.temp,
         wind: this.wind, wet: this.wet,
-      snow: this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6) };
+      snow: this.lain + (1 - this.lain) * this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6) };
   }
   chip() {
     const r = this.rain, w = this.wind.speed;
@@ -732,7 +735,7 @@ export class LiveWeather {
    */
   ground(w, firm) {
     let g = firm ? w[0] : '';
-    if (this.snow > 0.25) g = w[3];
+    if (Math.max(this.snow, this.lain) > 0.25) g = w[3];
     else if (this.wet > 0.35) g = w[2];
     else if (this.wet > 0.12) g = w[1];
     return g ? ' · ' + g : '';

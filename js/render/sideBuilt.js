@@ -4,6 +4,7 @@
 // smaller and slower the farther it is.
 
 import { clamp } from '../util.js';
+import { hideSun } from './sunLight.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -13,7 +14,9 @@ import { clamp } from '../util.js';
 /** One building from one stretch of the course. s: the meter it stands across from; l: how far its front is from the course's near edge;
  * a, b: its ends, m along the course from s; foot: what it stands on; up: how high its own top is over its foot, when painted; before: in front of the first tree line; mark: a landmark; faces: made when it is painted.
  * @typedef {{ name: string, s: number, l: number, a: number, b: number, tall: number, up: number, F: Frame, foot: number[][][], before: boolean, mark: boolean, faces: () => Face[], z: number, cv: HTMLCanvasElement | null,
- *   k: number, ox: number, oy: number, wait: boolean }} Stood */
+ *   k: number, ox: number, oy: number, wait: boolean, snow?: Lying | null }} Stood */
+/** Snow on one's roofs: the part of its picture they are in, which pixels of that, how much snow it takes to cover each (the least first), what they are without and with it;
+ * and how many are covered now, with how much lying @typedef {{ box: [number, number, number, number], at: Uint32Array, need: Float32Array, was: Uint32Array, white: Uint32Array, n: number, lies: number }} Lying */
 /** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean }} Built real: they are in the picture, all of them */
 
 /** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
@@ -52,9 +55,27 @@ export function buildingsReady(sc, ms = 4) {
   return false;
 }
 
+/** when one last had more snow put on it: one a frame @type {WeakMap<object, number>} */ const LAID = new WeakMap();
+/** Its roofs with as much snow on them as lies now: only what has changed since is painted, and that not until there is a little more of it @param {Scene} sc @param {Stood} t @param {boolean} [now] */
+export function snowOn(sc, t, now) {
+  if (!now && (sc.frameNo + Math.round(t.s)) % 16) return; // (looked at a few times a second, each at another frame)
+  const L = t.snow, lies = sc.race.weather?.state().snow ?? 0;
+  if (!L || !t.cv || Math.abs(lies - L.lies) < (now ? 1e-6 : 0.03) || (!now && LAID.get(sc) === sc.frameNo)) return;
+  L.lies = lies; LAID.set(sc, sc.frameNo);
+  let n = L.n;
+  while (n < L.at.length && L.need[n] <= lies) n++;
+  while (n > 0 && L.need[n - 1] > lies) n--;
+  if (n === L.n) return;
+  const c = /** @type {Ctx} */ (t.cv.getContext('2d')), [x, y, w, h] = L.box, im = c.getImageData(x, y, w, h), px = new Uint32Array(im.data.buffer);
+  for (let i = L.n; i < n; i++) px[L.at[i]] = L.white[i];
+  for (let i = n; i < L.n; i++) px[L.at[i]] = L.was[i];
+  c.putImageData(im, x, y); L.n = n;
+}
+
 /** one put down, its foot at x, y (css pixels) @param {Scene} sc @param {Ctx} ctx @param {Stood} t @param {number} size @param {number} x @param {number} y */
 // eslint-disable-next-line max-params -- a drawing and its place
 function place(sc, ctx, t, size, x, y) {
+  if (t.snow) snowOn(sc, t);
   const a = sc.dpr, cv = /** @type {HTMLCanvasElement} */ (t.cv), r = (sc.ppm * a * size) / t.k, k = Math.abs(r - 1) < 0.004 ? 1 : r;
   const w = Math.max(1, Math.round(cv.width * k)), h = Math.max(1, Math.round(cv.height * k)), sm = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
@@ -62,19 +83,14 @@ function place(sc, ctx, t, size, x, y) {
   ctx.imageSmoothingEnabled = sm;
 }
 
-/** How much of a low sun is behind what is built (sc.sun, sunLight.js), so its light isn't laid over the walls in front of it: it goes and comes
- * as they pass @param {Scene} sc @param {Built} B @param {number} foot */
+/** Those a low sun is behind hide it @param {Scene} sc @param {Built} B @param {number} foot */
 function sunBehind(sc, B, foot) {
-  const S = /** @type {any} */ (sc).sun;
-  if (!S) return;
-  let hid = 0;
-  if (S.clear > 0) for (const t of B.list) {
+  if (!(/** @type {any} */ (sc).sun?.clear > 0)) return;
+  for (const t of B.list) {
     if (!t.cv || t.wait) continue;
     const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
-    const rim = 0.04 * sc.W, x0 = x + t.a * r * t.k, x1 = x + t.b * r * t.k, top = y - t.up * r * t.k;
-    hid = Math.max(hid, clamp(Math.min(S.x - x0, x1 - S.x) / rim + 0.5, 0, 1) * clamp((S.y - top) / rim + 0.5, 0, 1));
+    hideSun(sc, x + t.a * r * t.k, x + t.b * r * t.k, y - t.up * r * t.k);
   }
-  S.hid = hid;
 }
 
 /** how long a frame may paint them, in ms: before the gun, and in the race */
