@@ -147,8 +147,8 @@ obetz 5000 a1kg87 3 2 13 0 -8 -4
 obetz 6000 a1kg87 3 2 13 0 -8 -4
 obetz 8000 a1kg87 3 2 13 0 -8 -4
 obetz 10000 a1kg87 3 2 13 0 -8 -4
-rimrock 5000 1a6gsyn 42 8 15 0 -6 25
-rimrock 6000 1a6gsyn 44 10 14 0 -5 24
+rimrock 5000 1a6gsyn1pwyq2p 45 12 15 0 -5 22
+rimrock 6000 1a6gsyn1l138el 43 11 15 0 -6 22
 rimrock 10000 1a6gsyn 39 8 14 0 -7 24
 westwindsor 5000 1dijnl4 11 3 15 0 -3 -4
 westwindsor 6000 1dijnl4 11 5 15 0 -5 -4
