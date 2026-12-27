@@ -4,17 +4,17 @@ import assert from 'node:assert/strict';
 
 const own = new Map();
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: (k) => own.get(k) ?? null, setItem: (k, v) => own.set(k, String(v)), removeItem: (k) => own.delete(k) });
-const { TRACK, awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
+const { awardFor, awardOf, ceremonyOf, isYours, photoCall, yourCall } = await import('../js/game/ceremony.js');
 const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
-const { sent, stand, unsent } = await import('../js/render/ceremony.js');
+const { onInfield, sent, Stage, stand, unsent } = await import('../js/render/ceremony.js');
+const { DIGITS, drawRunnerFront } = await import('../js/render/frontRunner.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
 const { makeField, scoringFor } = await import('../js/game/fields.js');
 
-TRACK.on = true; // (as it will be)
 /** a finished race of n: a0 first, seven to a team */
 const done = (award, n, { track = false, meet = 'A meet' } = {}) => {
   const res = Array.from({ length: n }, (_, i) => ({ place: i + 1, r: { time: 900 + i, teamId: `t${i % 9}`, team: { name: `T${i % 9}` }, ath: { id: `a${i}` } } }));
@@ -90,8 +90,8 @@ test('ceremony: over the country all of them stand in one straight line in order
     if (n > 2) assert.ok(x[1] < x[0] && x[0] < x[2]);
     for (let i = 3; i < n; i++) assert.ok(x[i] > x[i - 1]);
   }
-  for (const n of [3, 6, 8, 9]) {
-    const L = stand(n, true); assert.ok(L[0][2] > L[1][2] && L[1][2] > L[2][2]); assert.ok(L.slice(3).every((a) => a[2] === 0));
+  for (const n of [3, 5, 6, 7, 8, 9]) {
+    const L = stand(n, true), X = L.map((a) => a[0]); assert.ok(Math.abs(Math.min(...X) + Math.max(...X)) < 1e-9, `${n}: as far out on both sides`); assert.ok(L[0][2] > L[1][2] && L[1][2] > L[2][2]); assert.ok(L.slice(3).every((a) => a[2] === 0));
     for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1]) > 0.6, `${n}: ${i} and ${j}`);
   }
 });
@@ -113,6 +113,12 @@ test('ceremony: a real race with an award runs as it does without one', () => {
   const c = ceremonyOf(b);
   assert.equal(c.n, 40); assert.equal(c.teams.length, 4); assert.ok(c.teams.every((x) => x.runners.length === 7 && x.name && x.places.length === 5));
 });
+test('ceremony: on a track the podium and its banner stand on the grass clear of the long jump, seen straight across from the home straight', () => {
+  const I = /** @type {any} */ ({ cx: 100, cy: 50, ux: 1, uy: 0, nx: 0, ny: 1, Rk: 36, sh: 42, z: 0 }), p = onInfield(I, false, 4);
+  assert.ok(100 - p.x - 4 - 21 >= 3, 'the banner is a few meters past the pit'); assert.ok(p.y - (50 - 36) > 2, 'on the grass, inside the curb');
+  assert.ok(Math.abs(p.yaw - Math.PI / 2) < 1e-9, 'square across the infield');
+  const q = onInfield({ ...I, Rk: 18 }, true, 4); assert.ok(50 - q.y - 8 > 2 && q.y - (50 - 18 + 4.2) > 2, 'indoors between the two runways');
+});
 
 test('ceremony: sent to the worker that has the race as numbers, and put together there again', () => {
   const race = done(awardOf('college', { key: 'nationals' }), 60), C = ceremonyOf(/** @type {any} */ (race)), R = race.results().map((x, i) => Object.assign(x.r, { idx: i, bib: 100 + i }));
@@ -121,4 +127,30 @@ test('ceremony: sent to the worker that has the race as numbers, and put togethe
   assert.deepEqual(D.who.map((r) => r.ath.id), C?.who.map((r) => r.ath.id));
   assert.deepEqual(D.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)), C?.teams.map((t) => t.runners.map((r) => /** @type {any} */ (r).bib)));
   assert.deepEqual(D.calls, C?.calls);
+});
+test('ceremony: the last picture has the middle in the middle: the podium\'s first place, or whoever of the line is in it, under a banner', () => {
+  for (const [W, H] of [[1280, 720], [1920, 1080], [390, 844], [844, 390]]) {
+    for (const [tier, key, n, track] of [['college', 'tncaa', 12, true], ['hs', 'tstate', 9, true], ['pro', 'tzurich', 12, true], ['college', 'nationals', 60], ['college', 'conf', 60], ['hs', 'state', 60]]) {
+      const C = at(tier, key, n, { track: !!track }), S = new Stage(/** @type {any} */ ({ W, H, course: { track } }), C, 'A meet', {}), x = S.shot(C.calls.length - 1).x;
+      assert.ok(S.banners(S.deckW()).includes(x), `${key} ${W}: a banner over the middle`);
+      if (track) { assert.equal(x, 0); continue; }
+      const X = S.spots.map((a) => a[0]).sort((a, b) => a - b), seen = X.filter((a) => a <= 2 * x - X[0] + 1e-9);
+      assert.ok(seen.length >= 3 && Math.abs(seen[0] + seen[seen.length - 1] - 2 * x) < 1e-9, `${key} ${W}: as much room on both sides`);
+    }
+  }
+});
+test('ceremony: every stroke of every figure on a bib is as wide as the next, on whole pixels, at any size and height', () => {
+  globalThis.Path2D ??= /** @type {any} */ (class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} });
+  const kit = { primary: '#123456', secondary: '#ffffff', shorts: '#111111', style: 'plain' };
+  for (let s = 16; s < 130; s += 1.75) for (const height of [1.58, 1.7, 1.83, 1.9]) for (const bib of [101, 234, 567, 890, 11, 7]) {
+    /** @type {number[][]} */ const L = []; let k = 1, col = '';
+    const g = new Proxy({}, { set: (_, p, v) => { if (p === 'fillStyle') col = v; return true; }, get: (_, p) => {
+      if (p === 'scale') return (/** @type {number} */ a) => { k *= a; };
+      return p === 'fillRect' ? (/** @type {number[]} */ ...r) => { if (col === '#1c1c22') L.push(r.map((v) => v * k)); } : () => {};
+    } });
+    drawRunnerFront(/** @type {any} */ (g), 0, 0, s, /** @type {any} */ ({ skin: '#e4b08a', hair: '#1a1512', hairStyle: 'short', height }), /** @type {any} */ (kit), { bib });
+    const w = Math.round(L[0][2]), set = new Set(L.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`));
+    for (const r of L) { assert.ok(r.every((v) => Math.abs(v - Math.round(v)) < 1e-6), `${bib} at ${s}: on whole pixels`); assert.ok(Math.abs(r[2] - w) < 1e-6 && Math.abs(r[3] - w) < 1e-6, `${bib} at ${s}: ${r}`); }
+    assert.equal(set.size, [...String(bib)].reduce((n, c) => n + DIGITS[+c].reduce((m, row) => m + [1, 2, 4].filter((b) => row & b).length, 0), 0), 'and none missing');
+  }
 });

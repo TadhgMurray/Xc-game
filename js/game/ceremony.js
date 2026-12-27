@@ -19,8 +19,6 @@ import { honorsAt } from './awards.js';
  * @typedef {{ stage: 'steps' | 'line' | 'ncaa' | 'nxn', wood: number, wing: number }} Setting */
 /** @typedef {{ n: number, who: Runner[], teams: HonoredTeam[], calls: Call[], title: string, head: string, set: Setting }} Ceremony who: those called up, the winner first */
 
-/** a track's has no ceremony until its podium's new place is agreed on */
-export const TRACK = { on: false };
 /** meets held for their own sake, whose first three stand up */
 const DL = ['tpre', 'tbislett', 'tnyc', 'tmonaco'];
 /** how many are called up alone before the podium; more than so many come up in groups of as many first */
@@ -95,7 +93,7 @@ function teamsOf(race, n) {
 /** The ceremony of a finished race, or null where there's none. @param {HonoredRace} race @returns {Ceremony | null} */
 export function ceremonyOf(race) {
   const a = race.cfg.award;
-  if (!a || race.cfg.relay || (race.course.track && !TRACK.on)) return null;
+  if (!a || race.cfg.relay) return null;
   const st = stateFor(a);
   const who0 = race.results().filter((x) => x.r.time != null && !x.r.out).map((x) => x.r), rows = honored(a, !!race.course.track, race.meetName);
   const n = Math.min(who0.length, rows[rows.length - 1][1]), who = who0.slice(0, n);

@@ -2,11 +2,11 @@
 // of it is past the far edge of the field, where it hung in the sky, nor on the wrong side of the course's edge.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { landOval, landEnd } from '../js/render/sideScenery.js';
+import { landOval, groundTop } from '../js/render/sideScenery.js';
 
 /** a side view of a course that climbs, or drops, k m a meter @param {number} k @param {number} w */
 const view = (k, w) => {
-  const sc = { topDepth: 14, dpm: 10, ppm: 24, track: { D: 5000, widthAt: () => w }, sx: (/** @type {number} */ s) => s * 24, gy: (/** @type {number} */ s) => 250 - s * k * 24,
+  const sc = { topDepth: 14, farTreeBase: 105, dpm: 10, ppm: 24, track: { D: 5000, widthAt: () => w }, sx: (/** @type {number} */ s) => s * 24, gy: (/** @type {number} */ s) => 250 - s * k * 24,
     vd: (/** @type {number} */ _s, /** @type {number} */ l) => (w <= 11 ? l : l <= w ? (l * 11) / w : 11 + (l - w) * 0.5), ly: (/** @type {number} */ s, /** @type {number} */ l) => sc.gy(s) - sc.vd(s, l) * 10 };
   return /** @type {any} */ (sc);
 };
@@ -17,12 +17,14 @@ const drawn = (/** @type {any} */ sc, /** @type {any[]} */ a) => {
 };
 test('a shadow never leaves the ground, on the flat or a hill, on a trail or a wide field', () => {
   for (const k of [-0.2, 0, 0.1, 0.25]) for (const w of [4, 11, 30]) {
-    const sc = view(k, w), end = landEnd(sc, 100), d = end - 1; // (a tree at the skyline)
-    const P = drawn(sc, [[100, d], [3, 3], [w, end]]);
+    const sc = view(k, w); let d = w + 1;
+    while (sc.ly(100, d) > groundTop(sc, 100) + 2) d += 0.1; // (a tree at the skyline)
+    const P = drawn(sc, [[100, d], [3, 3], [w, Infinity]]);
+    assert.ok(P.some(([x, y]) => Math.abs(y - groundTop(sc, x / 24)) < 0.01), 'it goes all the way to the field\'s far edge');
     assert.ok(P.length > 8);
     for (const [x, y] of P) {
-      const g = sc.gy(x / 24);
-      assert.ok(y >= g - 14 * 10 - 0.01, `slope ${k}, width ${w}: ${(g - 140 - y).toFixed(1)} px over the field's edge`);
+      const g = groundTop(sc, x / 24);
+      assert.ok(y >= g - 0.01, `slope ${k}, width ${w}: ${(g - y).toFixed(1)} px over the field's edge`);
       assert.ok(y <= sc.ly(x / 24, w) + 0.01, 'the field\'s part stays off the course');
     }
   }

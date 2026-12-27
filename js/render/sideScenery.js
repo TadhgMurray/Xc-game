@@ -299,7 +299,7 @@ function woodsRows(sc, [m, sc0, w], list) {
 
 /**
  * The top edge of the field at s, as Scene.drawGround draws it: above it are the tree lines and the sky.
- * @param {XcScene} sc @param {number} s
+ * @param {import('./scene.js').Scene} sc @param {number} s
  */
 export const groundTop = (sc, s) => Math.min(sc.gy(s) - sc.topDepth * sc.dpm, sc.farTreeBase + 2);
 
@@ -434,23 +434,17 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
 }
 
 /** An oval lying on the land, added to the path: every point of its edge is set down on the ground under it, so on a slope it leans
- * with the slope and never hangs over the edge of a rise, and none of it is nearer than lo or farther than hi (meters across).
+ * with the slope, reaches the field's far edge and never hangs over it, and none of it is nearer than lo or farther than hi (meters across).
  * @param {import('./scene.js').Scene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} at along and across the course
  * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim */
 export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi]) {
   if (d + rd <= lo || d - rd >= hi) return;
   for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, m = s + Math.cos(a) * rs, y = sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi));
+    const a = (i / 24) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
     if (i) ctx.lineTo(sc.sx(m), y); else ctx.moveTo(sc.sx(m), y);
   }
   ctx.closePath();
 }
-/** how far across the land shows at s: past it is the sky or the far country @param {import('./scene.js').Scene} sc @param {number} s */
-export const landEnd = (sc, s) => {
-  const w = sc.track.widthAt(clamp(s, 0, sc.track.D)), top = sc.topDepth - 0.3, lim = sc.topDepth - 3;
-  return w <= lim ? top : w + (top - lim) * 2; // (the inverse of Scene.vd)
-};
-
 /**
  * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow round
  * the trunk, a little toward the camera and away from the sun, so every patch plainly belongs to the tree above it. (Thrown the
@@ -474,7 +468,7 @@ export function sideShadows(sc, ctx, s0, s1, course) {
     const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), x0 = sc.sx(t.s);
     if (x0 + (cw + L) * sc.ppm < 0 || x0 - (cw + L) * sc.ppm > sc.W) continue;
     const w = sc.track.widthAt(clamp(t.s, 0, sc.track.D));
-    landOval(sc, ctx, [t.s - lean * L * 0.25, t.d - L * 0.15], [cw, cw], course ? [-1, w] : [w, landEnd(sc, t.s)]);
+    landOval(sc, ctx, [t.s - lean * L * 0.25, t.d - L * 0.15], [cw, cw], course ? [-1, w] : [w, Infinity]);
   }
   ctx.fill('nonzero');
 }
