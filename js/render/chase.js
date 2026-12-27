@@ -14,7 +14,7 @@ import { elevAtLap } from '../sim/track.js';
 import { placeLandmarks } from './landmarks.js';
 import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
-import { chaseGround, chaseItems, runnerShift } from './steeple.js';
+import { chaseGround, chaseItems, jumpPose, runnerShift } from './steeple.js';
 import { ChaseScenery, groundTiles } from './chaseScenery.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
@@ -2090,11 +2090,13 @@ export class ChaseView {
   /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
   runnersFrom(items, R, cs, sMax) {
     if (this.sc.staged) return; // (nobody running at a ceremony)
+    // (a track hides no one's feet, but in the water: cut there, a shadow toward the lens was legs alone)
+    const { race } = this.sc, flat = !!this.sc.course.track;
     for (let i = 0; i < R.length; i++) {
       const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
       if (!(r.s > cs - 3 && r.s < sMax)) continue;
-      if (this.glv) this.runnerItem(items, r); else items.push({ s: r.s, k: 'runner', r });
+      if (this.glv) this.runnerItem(items, r); else items.push({ s: r.s, k: 'runner', r, noClip: flat && !(race.steeple && (jumpPose(race, r)?.h ?? 0) < 0) });
     }
   }
   /** where the runner followed is on screen, for those who cover them @param {Drawn} f */
