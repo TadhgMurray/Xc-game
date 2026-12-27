@@ -83,10 +83,10 @@ abbotstown 5000 1ttcy76 65 6 27 0 -9 41
 abbotstown 6000 1ttcy7617imvsq 66 6 27 0 -8 41
 abbotstown 8000 1ttcy763o778x 64 5 27 0 -9 41
 abbotstown 10000 1ttcy762c4353 64 5 27 0 -9 41
-italica 5000 19mpbp 76 11 7 0 -8 66
+italica 5000 19mpbp20wsjz 100 32 7 0 -5 66
 italica 6000 19mpbp 83 19 7 0 -9 66
 italica 8000 19mpbp 83 18 7 0 -8 66
-italica 9550 19mpbp 76 12 7 0 -9 66
+italica 9550 19mpbp1y7rs63 101 33 7 0 -5 65
 elgoibar 5000 190r6k4 159 44 47 0 -11 78
 elgoibar 6000 190r6k4 168 52 49 0 -12 77
 elgoibar 7620 190r6k4 161 47 49 0 -12 78
