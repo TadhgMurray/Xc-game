@@ -3,6 +3,7 @@
 // the team flags behind the start boxes. All are items the scene sorts with the runners.
 
 import { clamp } from '../util.js';
+import { TALL, drawLetters, fitting } from './pixelLetters.js';
 import { drawSpectator, drawSpectatorFront } from './spectators.js';
 import { TAU, hash, roundRect, boxes, fillPath, strokePath, crowdBy } from './sceneryShared.js';
 
@@ -278,6 +279,13 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
   const strip = (col, a, b) => fillPath(ctx, col, [xA, yA - a * kA, xB, yB - a * kB, xB, yB - b * kB, xA, yA - b * kA]);
   strip(dark ? '#16305a' : '#f3f1ea', lo, hi);
   strip(dark ? '#c8102e' : '#16305a', lo, lo + 0.1);
+  if (sc.pixel) {
+    const a = sc.dpr, high = 0.56 * Math.min(kA, kB) * a, k = Math.floor(high / TALL), text = k && (fitting(it.text, ((xB - xA) * a * 0.94) / k) || fitting('CROSS COUNTRY', ((xB - xA) * a * 0.94) / k));
+    const mid = 0.46; // (under the tape it hangs from, which dips across its top)
+    if (text) drawLetters(ctx, text, { x: (xA + xB) / 2, y: (x) => { const f = (x - xA) / (xB - xA); return yA + (yB - yA) * f - mid * (kA + (kB - kA) * f); }, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
+    strip('rgba(0,0,0,0.12)', hi, hi - 0.06);
+    return;
+  }
   let size = Math.round(0.46 * Math.min(kA, kB));
   ctx.font = `800 ${size}px "Barlow Condensed", sans-serif`;
   const tw = ctx.measureText(it.text).width, room = (xB - xA) * 0.9;

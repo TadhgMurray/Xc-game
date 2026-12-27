@@ -11,13 +11,12 @@ import { clamp } from '../util.js';
 /** where the course is looked across from: a point of it, the way it runs there, and how far to its edge
  * @typedef {{ x: number, y: number, tx: number, ty: number, edge: number }} Frame */
 /** One building from one stretch of the course. s: the meter it stands across from; l: how far its front is from the course's near edge;
- * a, b: its ends, m along the course from s; faces: made when it is painted.
- * @typedef {{ name: string, s: number, l: number, a: number, b: number, tall: number, F: Frame, faces: () => Face[], z: number, cv: HTMLCanvasElement | null,
+ * a, b: its ends, m along the course from s; foot: what it stands on; up: how high its own top is over its foot, when painted; before: in front of the first tree line; mark: a landmark; faces: made when it is painted.
+ * @typedef {{ name: string, s: number, l: number, a: number, b: number, tall: number, up: number, F: Frame, foot: number[][][], before: boolean, mark: boolean, faces: () => Face[], z: number, cv: HTMLCanvasElement | null,
  *   k: number, ox: number, oy: number, wait: boolean }} Stood */
 /** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean }} Built real: they are in the picture, all of them */
 
 /** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
-/** nearer the camera than the first tree line behind the field (sideScenery.js drawSideMid) */ export const BEFORE_TREES = 0.34;
 
 /** how big a thing past the field is, to one on the course: and how fast it goes by @param {number} l */
 export const farScale = (l) => FAR / (FAR + l);
@@ -60,6 +59,21 @@ function place(sc, ctx, t, size, x, y) {
   ctx.imageSmoothingEnabled = sm;
 }
 
+/** How much of a low sun is behind what is built (sc.sun, sunLight.js), so its light isn't laid over the walls in front of it: it goes and comes
+ * as they pass @param {Scene} sc @param {Built} B @param {number} foot */
+function sunBehind(sc, B, foot) {
+  const S = /** @type {any} */ (sc).sun;
+  if (!S) return;
+  let hid = 0;
+  if (S.clear > 0) for (const t of B.list) {
+    if (!t.cv || t.wait) continue;
+    const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
+    const rim = 0.04 * sc.W, x0 = x + t.a * r * t.k, x1 = x + t.b * r * t.k, top = y - t.up * r * t.k;
+    hid = Math.max(hid, clamp(Math.min(S.x - x0, x1 - S.x) / rim + 0.5, 0, 1) * clamp((S.y - top) / rim + 0.5, 0, 1));
+  }
+  S.hid = hid;
+}
+
 /** Those past the field, behind the first tree line or before it @param {Scene} sc @param {Ctx} ctx @param {number} foot @param {boolean} near
  * @param {() => void} [behind] draws what goes behind them @returns {boolean} whether there are any (and that was drawn) */
 // eslint-disable-next-line max-params -- a layer, where it stands and what is behind it
@@ -75,10 +89,11 @@ export function farBuildings(sc, ctx, foot, near, behind) {
   for (const t of B.list) {
     if (t.l <= B.top) break; // (the farthest come first)
     const p = farScale(t.l), k = p * sc.ppm, x = sc.W / 2 + (t.s - sc.camS) * k;
-    if ((p >= BEFORE_TREES) !== near || !t.cv) continue;
+    if (t.before !== near || !t.cv) continue;
     if (x + t.b * k < 0 || x + t.a * k > sc.W) { t.wait = false; continue; }
     if (!t.wait) place(sc, ctx, t, p, x, foot + 2);
   }
+  if (near) sunBehind(sc, B, foot);
   return B.real;
 }
 
@@ -92,14 +107,14 @@ export function fieldBuildings(sc) {
     if (x1 < -4 || x0 > sc.W + 4) { t.wait = false; continue; }
     if (t.wait) continue;
     out.push({ s: clamp(sc.camS, t.s + t.a, t.s + t.b), d: t.l, draw: (/** @type {Scene} */ S, /** @type {Ctx} */ ctx) => {
-      // its foot along the ground: as high as the ground is anywhere along it, and nothing of it lower than that
+      // its foot along the ground, halfway between where that is highest and lowest, and nothing of it under the ground
       const size = sizeOf(S, B, t), G = [];
-      let y = Infinity;
-      for (let j = 0, n = 6; j <= n; j++) { const s = t.s + t.a - 0.5 + ((t.b - t.a + 1) * j) / n, q = S.ly(s, t.l); G.push([S.sx(s), q]); y = Math.min(y, q); }
+      let y = Infinity, low = -Infinity;
+      for (let j = 0, n = 6; j <= n; j++) { const s = t.s + t.a - 0.5 + ((t.b - t.a + 1) * j) / n, q = S.ly(s, t.l); G.push([S.sx(s), q]); y = Math.min(y, q); low = Math.max(low, q); }
       ctx.save(); ctx.beginPath(); ctx.moveTo(G[0][0] - 9, 0);
       for (const [gx, gy] of G) ctx.lineTo(gx, gy + 0.5);
       ctx.lineTo(G[G.length - 1][0] + 9, 0); ctx.closePath(); ctx.clip();
-      place(S, ctx, t, size, S.sx(t.s), y);
+      place(S, ctx, t, size, S.sx(t.s), (y + low) / 2);
       ctx.restore();
     } });
   }

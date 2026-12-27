@@ -6,7 +6,8 @@ import { lit, triangles } from './solids.js';
 import { bldSolids } from './chaseRoads.js';
 import { landOf } from './chaseGL.js';
 import { modeDown } from './pixel.js';
-import { BEFORE_TREES, farScale, sizeOf } from './sideBuilt.js';
+import { pixelTree } from './pixelArt.js';
+import { farScale, sizeOf } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {import('./solids.js').Face} Face */
@@ -16,6 +17,8 @@ import { BEFORE_TREES, farScale, sizeOf } from './sideBuilt.js';
 /** @typedef {{ px: Uint32Array, w: number, h: number, ox: number, oy: number }} Pic its pixels, and which of them its place on the ground is */
 
 /** no house is drawn from farther than this (m), no landmark than that */ const HOUSE = 200, MARK = 320;
+/** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed. The houses of a street stand behind it, for the trees
+ * along the street; a landmark is in front of it until well past where it would be */ const STREET = 0.42, SHOWN = 0.25;
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
 const OWN = new Set(['course bridge', 'mill', 'tent', 'balloon', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
 
@@ -102,27 +105,26 @@ function* stand(sc, B) {
   for (let m = 0; ; m = Math.min(D, m + 4)) { const a = v.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty }); if (m >= D) break; }
   yield;
   /** @type {Stood[]} */ const list = [];
-  const put = (/** @type {string} */ name, /** @type {number[][]} */ foot, /** @type {number} */ tall, /** @type {number} */ far, /** @type {() => Face[]} */ faces) => {
-    let x = 0, y = 0;
+  const put = (/** @type {string} */ name, /** @type {number[][][]} */ feet, /** @type {number} */ tall, /** @type {number} */ far, /** @type {() => Face[]} */ faces) => {
+    const foot = feet.flat(); let x = 0, y = 0;
     for (const p of foot) { x += p[0] / foot.length; y += p[1] / foot.length; }
     const had = /** @type {number[]} */ ([]);
     for (const c of acrossFrom(way, x, y)) {
       if (c.d > far + 60) break;
       const on = clamp(c.m, 0, D), a = v.at(on), F = { x: a.x, y: a.y, tx: a.tx, ty: a.ty, edge: tr.widthAt(on) / 2 };
-      let l = Infinity, u0 = Infinity, u1 = -Infinity, z = 0, n = 0;
-      const at = foot.map((p) => { const u = (p[0] - F.x) * F.tx + (p[1] - F.y) * F.ty, o = (p[0] - F.x) * F.ty - (p[1] - F.y) * F.tx + F.edge; l = Math.min(l, o); u0 = Math.min(u0, u); u1 = Math.max(u1, u); return o; });
+      let l = Infinity, u0 = Infinity, u1 = -Infinity;
+      for (const p of foot) { const u = (p[0] - F.x) * F.tx + (p[1] - F.y) * F.ty, o = (p[0] - F.x) * F.ty - (p[1] - F.y) * F.tx + F.edge; l = Math.min(l, o); u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
       // (one too low to show over the first trees isn't made)
-      const size = farScale(l), apart = 100 / size + (u1 - u0);
-      if (l < F.edge * 2 + 0.3 || l > far || tall * size * sc.basePpm < (size < BEFORE_TREES ? 30 : 14) || had.some((m) => Math.abs(m - c.m) < apart)) continue;
-      foot.forEach((p, i) => { if (at[i] < l + 1.5) { z += land(p[0], p[1]); n++; } }); // (the ground at its front)
+      const size = farScale(l), apart = 100 / size + (u1 - u0), before = size >= (far === MARK ? SHOWN : STREET);
+      if (l < F.edge * 2 + 0.3 || l > far || tall * size * sc.basePpm < (before ? 14 : 30) || had.some((m) => Math.abs(m - c.m) < apart)) continue;
       had.push(c.m);
-      list.push({ name, s: on, l, a: u0, b: u1, tall, F, faces, z: z / n, cv: null, k: 0, ox: 0, oy: 0, wait: false });
+      list.push({ name, s: on, l, a: u0, b: u1, tall, up: tall, F, foot: feet, before, mark: far === MARK, faces, z: 0, cv: null, k: 0, ox: 0, oy: 0, wait: false });
     }
   };
   let i = 0;
   for (const s of v.structs) {
     if (OWN.has(s.kind) || !s.faces.length) continue;
-    const foot = s.foot.flat();
+    const foot = s.foot;
     let z0 = Infinity, z1 = -Infinity;
     for (const f of s.faces) for (const p of f.p) { if (p[2] < z0) z0 = p[2]; if (p[2] > z1) z1 = p[2]; }
     if (foot.length) put(s.name, foot, z1 - z0, s.kind === 'house' || s.name.startsWith('building ') ? HOUSE : MARK, () => s.faces);
@@ -132,26 +134,108 @@ function* stand(sc, B) {
     const foot = [];
     for (let k = 1; k + 1 < b.length; k += 2) foot.push([b[k], b[k + 1]]);
     const no = i++;
-    if (foot.length > 2) put(`house ${no}`, foot, b[0], HOUSE, () => bldSolids([b], land, no)[0]?.faces ?? []);
+    if (foot.length > 2) put(`house ${no}`, [foot], b[0], HOUSE, () => bldSolids([b], land, no)[0]?.faces ?? []);
     if (i % 60 === 0) yield;
   }
   list.sort((p, q) => q.l - p.l);
   B.list = list;
 }
+/**
+ * The land along a building's front, as faces from it down to the lowest of it: on a slope its wall comes down to the ground, not into it or short of it.
+ * Sets how high its foot is (z). deep: how far under that it goes on (0: no land made). @param {Stood} t @param {(x: number, y: number) => number} land @param {number[]} col @param {number} deep @param {number} [tilt] @returns {Face[]}
+ */
+export function bank(t, land, col, deep, tilt = 0) {
+  const { F } = t, n = Math.max(2, Math.ceil((t.b - t.a) / 0.8)), P = t.foot.map((q) => q.map(([x, y]) => [(x - F.x) * F.tx + (y - F.y) * F.ty, (x - F.x) * F.ty - (y - F.y) * F.tx]));
+  const at = (/** @type {number} */ u, /** @type {number} */ o) => [F.x + u * F.tx + o * F.ty, F.y + u * F.ty - o * F.tx], /** @type {number[][]} */ G = [];
+  for (let i = 0; i <= n; i++) {
+    const u = t.a + 0.01 + ((t.b - t.a - 0.02) * i) / n;
+    let o = Infinity;
+    for (const q of P) for (let j = 0, k = q.length - 1; j < q.length; k = j++) if ((q[j][0] <= u) !== (q[k][0] <= u)) o = Math.min(o, q[k][1] + ((u - q[k][0]) / (q[j][0] - q[k][0])) * (q[j][1] - q[k][1]));
+    if (o === Infinity) continue;
+    const [x, y] = at(u, o); G.push([u, o, land(x, y)]);
+  }
+  const Z = G.length ? G.map((g) => g[2]) : t.foot.flat().map(([x, y]) => land(x, y));
+  // (on the field beside the course the land is there already, as the course rises and falls: it stands halfway up that)
+  if (!deep) { t.z = Z.reduce((a, z) => a + z, 0) / Z.length; return []; }
+  t.z = Math.min(...Z);
+  const /** @type {Face[]} */ out = [], p3 = (/** @type {number} */ u, /** @type {number} */ o, /** @type {number} */ z) => /** @type {[number, number, number]} */ ([...at(u, o), z]);
+  for (let i = 1; i < G.length; i++) {
+    const [a, b] = [G[i - 1], G[i]], o = Math.min(a[1], b[1]) - 0.4, z = t.z - deep - Math.max(0, o + F.edge - t.l) * tilt;
+    out.push({ p: [p3(a[0], o, z), p3(b[0], o, z), p3(b[0], o, b[2]), p3(a[0], o, a[2])], c: col, fine: false, n: [-F.ty, F.tx, 0], decal: true });
+  }
+  return out;
+}
+/**
+ * A building's faces without the windows and doors that its bank (above) would cut across: on a slope the lowest row is partly in the ground, and half a window
+ * standing on the grass looks sunk. @param {Face[]} faces @param {Face[]} own the bank's @param {Stood} t @param {number} tilt @returns {Face[]}
+ */
+export function clearOf(faces, own, t, tilt) {
+  if (!own.length) return faces;
+  const { F } = t, step = 0.5, H = new Float32Array(Math.ceil((t.b - t.a) / step) + 2).fill(-Infinity);
+  const uv = (/** @type {number[]} */ [x, y, z]) => { const o = (x - F.x) * F.ty - (y - F.y) * F.tx; return [((x - F.x) * F.tx + (y - F.y) * F.ty - t.a) / step, z + o * tilt]; };
+  for (const { p } of own) for (const q of [p[2], p[3]]) { const [i, y] = uv(q), a = Math.max(0, Math.floor(i)); for (let j = Math.max(0, a - 1); j <= a + 1 && j < H.length; j++) H[j] = Math.max(H[j], y); }
+  return faces.filter(({ p, n, decal }) => {
+    if (!decal || p.length !== 4 || Math.abs(n[2]) > 0.1) return true;
+    let z0 = Infinity, z1 = -Infinity, u0 = Infinity, u1 = -Infinity, y0 = Infinity;
+    for (const q of p) { const [i, y] = uv(q); z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); u0 = Math.min(u0, i); u1 = Math.max(u1, i); y0 = Math.min(y0, y); }
+    // (as high as a window, a row of them or a door; not a wall, nor the dark band at its foot)
+    if (z1 - z0 < 0.9 || z1 - z0 > 2.6) return true;
+    for (let j = Math.max(0, Math.floor(u0)); j <= u1 && j < H.length; j++) if (H[j] > y0 + 0.15) return false;
+    return true;
+  });
+}
+/** The scanned trees that stand between the course and a building, far to near: how far along from it and how high in its own picture's pixels
+ * @param {any[]} trees @param {Stood} t @param {number} from past this (m from the course) @returns {{ t: any, x: number, h: number, o: number }[]} */
+export function treesBefore(trees, t, from) {
+  const { F } = t, out = [], p = farScale(t.l);
+  for (const q of trees) {
+    if (q.L?.shrub || q.h < 3) continue;
+    const u = (q.x - F.x) * F.tx + (q.y - F.y) * F.ty, o = (q.x - F.x) * F.ty - (q.y - F.y) * F.tx + F.edge;
+    if (o < Math.max(from, t.l * 0.35) || o > t.l + 1) continue;
+    const r = farScale(o) / p; // (nearer, so bigger, and farther to the side)
+    if (u * r < t.a - 2 || u * r > t.b + 2) continue;
+    // (a landmark's front is left clear, with trees by its sides: some stand in the way of all of it)
+    if (t.mark && u * r > t.a + 0.12 * (t.b - t.a) && u * r < t.b - 0.12 * (t.b - t.a)) continue;
+    out.push({ t: q, x: u * r * t.k, h: q.h * r * t.k, o });
+  }
+  return out.sort((a, b) => b.o - a.o).slice(-60);
+}
+
 /** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
-  const air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog';
+  const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), rough = hexToRgb(sc.theme.rough), fog = sc.course.weather === 'fog', trees = [...(v.aTrees?.values() ?? [])].flat();
+  /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
   for (const t of B.list) {
-    const far = t.l > B.top, k = ppm * sizeOf(sc, B, t), p = yield* paintSide(t.faces(), t.F, { k, z: t.z, l: t.l, tilt: far ? 0.1 : 0.22, deep: far ? 0.3 : 3, fine: k > 3,
-      air, haze: Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.3 * clamp((t.l - 6) / (B.top - 6), 0, 1) * 0.5) * (fog ? 2.2 : 1)) });
-    t.k = k; t.cv = null;
+    const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
+    const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
+    // (the land in front of it the color the field has at its far edge: sideView.js ground)
+    const c = rough.map((q, i) => (far ? q * 0.75 + air[i] * 0.25 : q)).map((q, i) => clamp((q - air[i] * haze) / (1 - haze) / 255 / lit([-t.F.ty, t.F.tx, 0]), 0, 1));
+    const tilt = far ? 0.1 : 0.22, own = bank(t, land, c, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
+    t.cv = null;
     if (p) {
-      const c = document.createElement('canvas'); c.width = p.w; c.height = p.h;
-      c.getContext('2d', { willReadFrequently: true })?.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), 0, 0);
-      t.cv = c; t.ox = p.ox; t.oy = p.oy;
+      yield;
+      const G = far ? treesBefore(trees, t, B.top) : [], left = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 - g.x - p.ox))), up = Math.ceil(Math.max(0, ...G.map((g) => g.h + 2 - p.oy)));
+      const right = Math.ceil(Math.max(0, ...G.map((g) => g.h * 0.5 + g.x + p.ox - p.w))), cv = document.createElement('canvas'); cv.width = p.w + left + right; cv.height = p.h + up;
+      const x = /** @type {CanvasRenderingContext2D} */ (cv.getContext('2d', { willReadFrequently: true }));
+      x.putImageData(new ImageData(new Uint8ClampedArray(/** @type {ArrayBuffer} */ (p.px.buffer)), p.w, p.h), left, up);
+      t.ox = p.ox + left; t.oy = p.oy + up; t.up = p.oy / k;
+      for (const g of G) {
+        const S = sc.sprites[g.t.kind] ?? sc.side?.main, plan = /** @type {any} */ (S?.[g.t.v % S.length])?.plan, h = Math.round(g.h / 2) * 2, air2 = Math.round(haze * 20) / 20;
+        if (!plan || h < 4) continue;
+        const key = `${g.t.kind}|${g.t.v}|${h}|${air2}`;
+        let s = T.get(key);
+        if (!s) {
+          s = pixelTree(plan, h, sc.sunDir); T.set(key, s);
+          const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d'));
+          y.globalCompositeOperation = 'source-atop'; y.fillStyle = `rgba(${air.map(Math.round).join()},${air2})`; y.fillRect(0, 0, s.width, s.height);
+          yield;
+        }
+        x.drawImage(s, Math.round(t.ox + g.x - s.width / 2), t.oy - s.height);
+      }
+      t.cv = cv;
       if ((sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3) t.wait = true; // (with the race on: once it is out of the picture)
     }
     yield;

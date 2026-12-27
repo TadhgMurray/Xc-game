@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Solids } from '../js/render/solids.js';
 import { bldSolids } from '../js/render/chaseRoads.js';
-import { acrossFrom, paintSide } from '../js/render/sidePaint.js';
-import { BEFORE_TREES, builtOf, farScale, fieldBuildings } from '../js/render/sideBuilt.js';
+import { acrossFrom, bank, clearOf, paintSide, treesBefore } from '../js/render/sidePaint.js';
+import { builtOf, farBuildings, farScale, fieldBuildings } from '../js/render/sideBuilt.js';
+import { TALL, across, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
 
 /** a course along x, so its far side is toward y below 0 */ const F = { x: 0, y: 0, tx: 1, ty: 0, edge: 2 };
 /** @param {import('../js/render/solids.js').Face[]} faces @param {object} [o] */
@@ -53,17 +54,63 @@ test('where the course is straight across from a place, on its far side only', (
   assert.equal(acrossFrom(way, -140, -30).length, 0);
 });
 
-test('the farther off, the smaller, and the first trees stand between', () => {
+test('the farther off, the smaller', () => {
   assert.ok(farScale(20) > farScale(80) && farScale(80) > farScale(300));
-  assert.ok(farScale(30) > BEFORE_TREES && farScale(150) < BEFORE_TREES);
 });
 
 test('one ready with the race on comes in once it is out of the picture', () => {
   const v = { ready: true }, sc = /** @type {any} */ ({ chase: v, track: {}, course: {}, basePpm: 10, dpr: 1, H: 600, W: 400, insetBottom: 0, camS: 100, sx: (/** @type {number} */ s) => 200 + (s - sc.camS) * 10 });
-  const B = /** @type {import('../js/render/sideBuilt.js').Built} */ (builtOf(sc)), t = { name: '', s: 100, l: 12, a: -5, b: 5, tall: 6, F, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: true };
+  const B = /** @type {import('../js/render/sideBuilt.js').Built} */ (builtOf(sc)), t = { name: '', s: 100, l: 12, a: -5, b: 5, tall: 6, up: 6, F, foot: [], before: true, mark: false, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: true };
   B.list = [t];
   assert.equal(fieldBuildings(sc).length, 0, 'in the picture: not yet');
   sc.camS = 160; assert.equal(fieldBuildings(sc).length, 0);
   sc.camS = 100; assert.equal(fieldBuildings(sc).length, 1);
   assert.equal(builtOf(/** @type {any} */ ({ ...sc, chase: { ready: false } })), null);
+});
+
+/** a building 20 m long, its front 30 m off (y -28) @param {object} [o] @returns {import('../js/render/sideBuilt.js').Stood} */
+const stood = (o) => ({ name: '', s: 0, l: 30, a: 0, b: 20, tall: 6, up: 6, F, foot: [[[0, -28], [20, -28], [20, -40], [0, -40]]], before: true, mark: false, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: false, ...o });
+
+test('on a slope a building stands on its ground, and the bank cuts no window in two', () => {
+  const t = stood(), land = (/** @type {number} */ x) => x * 0.2, own = bank(t, land, [0, 1, 0], 0.3);
+  assert.ok(Math.abs(t.z) < 0.05, 'its foot at the lowest of its front');
+  for (const f of own) for (const q of [f.p[2], f.p[3]]) assert.ok(Math.abs(q[2] - land(q[0])) < 0.01, 'and the land up to its wall all along');
+  const S = new Solids(); S.begin('house', 'one'); S.prism([[0, -40], [20, -40], [20, -28], [0, -28]], -0.5, 6, '#c02020');
+  const window = (/** @type {number} */ x, /** @type {number} */ z) => S.face([[x, -27.95, z], [x, -27.95, z + 1.2], [x + 2, -27.95, z + 1.2], [x + 2, -27.95, z]].map((p) => /** @type {any} */ (p)), '#2020c0');
+  window(1, 1); window(9, 1.5); window(9, 4.4); window(16, 4.4);
+  const all = S.list[0].faces, left = clearOf(all, own, t, 0);
+  assert.deepEqual(left.filter((f) => f.decal).map((f) => [Math.min(...f.p.map((q) => q[0])), f.p[0][2]]), [[1, 1], [9, 4.4], [16, 4.4]]);
+  assert.equal(left.length, all.length - 1, 'and its walls are left');
+  assert.deepEqual(bank(t, land, [0, 1, 0], 0), []); assert.ok(Math.abs(t.z - 2) < 0.05, 'on the field beside the course: halfway up');
+});
+
+test('the scanned trees between the course and a building stand before it, the far ones first', () => {
+  const tree = (/** @type {number} */ x, /** @type {number} */ y, /** @type {object} */ o) => ({ x, y, h: 10, kind: 'oak', v: 0, ...o });
+  const trees = [tree(10, -20, {}), tree(8, -26, {}), tree(10, -60, {}), tree(10, -3, {}), tree(200, -20, {}), tree(9, -22, { L: { shrub: true } })];
+  assert.deepEqual(treesBefore(trees, stood(), 17).map((g) => trees.indexOf(g.t)), [1, 0]);
+  const [far, near] = treesBefore(trees, stood(), 17);
+  assert.ok(near.h > far.h && far.h > 80, 'the nearer the bigger');
+  assert.equal(treesBefore(trees, stood({ mark: true }), 17).length, 0, 'a landmark has its front clear');
+});
+
+test('a low sun behind a building does not shine on its wall', () => {
+  const sun = { x: 260, y: 130, clear: 1, hid: 0 }, sc = /** @type {any} */ ({ chase: { ready: true }, track: {}, course: {}, basePpm: 10, ppm: 10, dpr: 1, H: 600, W: 400, insetBottom: 0, camS: 0, frameNo: 1, sun, sx: (/** @type {number} */ s) => 200 + s * 10 });
+  const B = /** @type {import('../js/render/sideBuilt.js').Built} */ (builtOf(sc)), t = stood({ up: 20, k: 10 * farScale(30), before: false, wait: false });
+  B.list = [t]; B.top = 17; B.real = true;
+  const ctx = /** @type {any} */ ({ drawImage() {} });
+  farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 1);
+  sun.x = 100; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'beside it: as ever');
+  sun.x = 260; sun.y = 20; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'and over its roof');
+});
+
+test('a sign has its letters on whole pixels, and as many of its words as fit', () => {
+  assert.equal(plain('Parc Lafontaine à Montréal!'), 'PARC LAFONTAINE A MONTREAL');
+  for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-&') {
+    const [L] = lettersOf(c); assert.ok(L.ink.length && L.w >= 1 && L.ink.every(([x, y]) => x < L.w && y < TALL), c);
+    assert.equal(across(c), L.w); assert.ok(L.ink.some(([x]) => x === L.w - 1) && (c === '-' || L.ink.some(([, y]) => y === TALL - 1)), c);
+  }
+  assert.equal(new Set([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].map((c) => JSON.stringify(lettersOf(c)[0].ink))).size, 36, 'no two alike');
+  assert.equal(fitting('Van Cortlandt Park', 200), 'VAN CORTLANDT PARK');
+  assert.equal(fitting('Park of the Lakes', across('PARK OF THE')), 'PARK');
+  assert.equal(fitting('Hopkinton', 10), '');
 });
