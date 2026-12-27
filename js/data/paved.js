@@ -10,14 +10,17 @@
  * surf: what it's made of ('road': the asphalt of the roads around, with its shoulders, chaseRoads.js); col: its color, if
  * not that surface's own. over: laid over the course, not under it. curve: a band's two sides curved through their points; worn:
  * no curb, its edges broken up into the ground beside. litter: only what lies on the ground, so trees and grass grow up through it
- * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'turf' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean, litter?: boolean }} Ground
+ * isle: an island in a road, a curb around it
+ * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'turf' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean, litter?: boolean, isle?: boolean }} Ground
  */
 /**
  * more: what there is, in a file of the venue's own (paved/<id>.js): a race needs only its own venue's
  * ground: that, once it has come (moreGround)
  * bare: the course's meters [from, to] drawn as the ground they lie on, where what's listed here is what's run on
  * oval: a 400 m track, as xcTracks.js draws them: its middle, the way its straights lie, its lanes, and its color if not the usual red
- * @typedef {{ more?: () => Promise<{ GROUND: Ground[] }>, ground?: Ground[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col?: string } }} Venue
+ * paint: the lines on its roads: along which points, how wide (0.12 m), what color (white), and dashes [m on, every m]
+ * @typedef {{ line: number[][], w?: number, col?: string, dash?: [number, number] }} Paint
+ * @typedef {{ more?: () => Promise<{ GROUND: Ground[], PAINT?: Paint[] }>, ground?: Ground[], paint?: Paint[], bare?: [number, number][], oval?: { at: [number, number], u: [number, number], str: number, r: number, w: number, lanes: number, col?: string } }} Venue
  */
 
 const BLUE = '#4d7fae';
@@ -127,5 +130,5 @@ export const PAVED = {
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */
 export async function moreGround(id) {
   const v = PAVED[id];
-  if (v?.more && !v.ground) v.ground = (await v.more()).GROUND;
+  if (v?.more && !v.ground) { const m = await v.more(); v.paint = m.PAINT; v.ground = m.GROUND; }
 }

@@ -10,6 +10,7 @@ import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
 import { lotL } from './mtsacField.js';
 import { groundOf, onGround, onLink, trackAt } from './xcTracks.js';
+import { inSight, sameGround } from './standers.js';
 import { VEIL, darker, drawCells, letGo, veil } from './kept.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -339,6 +340,49 @@ export function mtsacItems(v, items, cs, sMax) {
       const L = keep ? (keep.shrubs[k + p / 5] ??= shrubs(v, p, base)) : shrubs(v, p, base);
       for (let i = 0; i < L.length; i++) items.push(L[i]);
     }
+  }
+  if (keep) beyond(v, items, cs, sMax);
+}
+/** how tall the tallest of them are, m: farther than where that is a pixel of the picture there is nothing to see */ const TALLEST = 1.4;
+/**
+ * The same fences, walls and shrubs of the whole course, each with where it stands: past the stretch in view (mtsacItems) those the lens can see across a
+ * loop are drawn too, or they weren't there until the way to them was under 650 m. @param {View} v @returns {Generator<void, Far>}
+ */
+export function* beyondSteps(v) {
+  const tr = v.sc.track, { was } = yield* sameGround(v);
+  /** @type {Item[]} */ const L = [];
+  /** @type {number[]} */ const X = [];
+  /** @param {Item[]} l @param {number} at @param {number} r */
+  const put = (l, at, r) => { if (!l.length) return; const m = Math.min(tr.D, Math.max(0, Math.round(at))), p = v.at(at), z = v.z(at); for (const it of l) { L.push(it); X.push(p.x, p.y, z, r, it.s, was[m]); } };
+  yield;
+  for (let m = 0; m < tr.D; m += 8) {
+    put(stay(farFences(v, m, tr.D)), m + 4, 12);
+    for (let q = m; q < Math.min(tr.D, m + 8); q += 2) put(stay(walls(v, q, q)), q + 1, 12);
+    if (m % 40 === 32) yield;
+  }
+  for (let base = tr.D - tr.lap; base > -tr.lap; base -= tr.lap) for (let p = base ? Math.max(0, Math.ceil(-base / 5) * 5) : 5; p < TRACK0; p += 5) {
+    put(shrubs(v, p, base), base + p + 2.5, 24);
+    if (p % 50 === 0) yield;
+  }
+  return { G: v.gnd, T: v.terrain, R: v.sc.race, L, X: Float64Array.from(X) };
+}
+/** those of a course: X: six numbers each, where it stands, how far around it reaches, its meter and the meter of the time before there
+ * @typedef {{ G: any, T: any, R: any, L: Item[], X: Float64Array }} Far */
+/** @type {WeakMap<View, Far>} */ const BEYOND = new WeakMap();
+/** the ones made ready, a step at a time, if they aren't @param {View} v @returns {Generator<void, void>} */
+export function* readyBeyond(v) {
+  const K = BEYOND.get(v);
+  if (K?.G !== v.gnd || K?.T !== v.terrain || K?.R !== v.sc.race) BEYOND.set(v, yield* beyondSteps(v));
+}
+/** @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
+function beyond(v, items, cs, sMax) {
+  for (const g = readyBeyond(v); !g.next().done;);
+  const { L, X } = /** @type {Far} */ (BEYOND.get(v)), { x, y } = v.cam, to = ((v.F * v.artUnit()) / 3) * TALLEST;
+  for (let i = 0, o = 0; i < L.length; i++, o += 6) {
+    // (the next time around's: only once this one is run, being the same)
+    if (X[o + 4] < sMax || X[o + 5] > cs) continue;
+    const dx = X[o] - x, dy = X[o + 1] - y;
+    if (dx * dx + dy * dy < to * to && inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) items.push(L[i]);
   }
 }
 /** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some

@@ -13,8 +13,9 @@ import { mtsacRoped } from './mtsacProps.js';
  * The rope between two stakes, about 6 m of it: x0, y0, z0 .. of 13 points along it (P, 39 numbers a span), the ground under its middle
  * (M, x, y, z), the course's meter at each end (S) and which side of the way it is on.
  * @typedef {{ n: number, n0: number, after: number, P: Float32Array, M: Float32Array, S: Float32Array, side: Int8Array, last: Uint8Array,
- *   within: (x: number, y: number) => boolean, inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
+ *   bars: Bar[], within: (x: number, y: number) => boolean, inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
  * n0: how many of them stand from the start (first in the lists); the rest are put up once everyone is past race meter `after`.
+ * bars: the run-in's barriers (barsOf);
  * within: whether someone standing at (x, y), back from the edge of the way, is on the wrong side of a rope moved out from it (even), in it, or in a wall;
  * inWay: whether something at (x, y), by the way at race meter s, stands in another stretch's; clear: how far outside them all it is (negative: inside), late: once the field has gone from the start
  */
@@ -158,7 +159,91 @@ export function* ropeSteps(v, to) {
   yield;
   const all = spare([...runs.filter((r) => !r.late), ...tied(W, v, runs)]);
   meet(W, all);
-  return yield* spansOf(v, W, all, even(v, W, all));
+  const moved = even(v, W, all), bars = to < D ? barsOf(v, W, to, all) : [];
+  yield;
+  return yield* spansOf(v, W, to < D ? cut(W, all, bars) : all, moved, bars);
+}
+
+/** a panel of the run-in's barriers: the race meter it starts at, its side, how far from the way's middle its ends are, where they stand (x, y, x, y);
+ * late: put up with the late ropes @typedef {{ m: number, side: number, o: number, o2: number, at: number[], late: boolean }} Bar */
+/** from one barrier's start to the next's, how far outside its own edge one may stand (m), and a rope this near one gives way to it */ const PANEL = 2.5, OUT = 10, BY = 2;
+/**
+ * The barriers along the run-in. Like the rope they stand all race on the outside of all the ground it uses, so where laps share the run-in they are
+ * out at the edge of the widest; none stands across another stretch, which is left open, but over the start's ground, once the field has gone.
+ * @param {View} v @param {Way} W @param {number} from @param {Run[]} runs @returns {Bar[]}
+ */
+function barsOf(v, W, from, runs) {
+  const tr = v.sc.track, D = tr.D, /** @type {Bar[]} */ out = [], none = NaN;
+  /** how far in anyone's way (x, y) is (the start's ground run along here: not once the field has gone from it) @param {number} x @param {number} y @param {number} m @param {boolean} late */
+  const into = (x, y, m, late) => deep(W, x, y, late ? Math.min(D, m) : NaN, late ? 0.001 : 0, late);
+  for (const side of [-1, 1]) {
+    const first = Math.ceil(from / PANEL);
+    /** how far from the middle the foot at meter m stands, out of everyone's way @param {number} m @param {boolean} late */
+    const foot = (m, late) => {
+      const a = v.at(m), h = v.hw(m) + 0.2, d = (/** @type {number} */ o) => { const [x, y] = v.side(a, side * o); return into(x, y, m, late); };
+      if (d(h) <= 0.05) return h;
+      for (let o = h + 0.2; o <= h + OUT; o += 0.2) if (d(o) <= -0.1) return o;
+      return none;
+    };
+    /** @type {number[][]} */ const F = [];
+    for (let k = first; k * PANEL < D + 25 + PANEL; k++) F.push([foot(k * PANEL, false), foot(k * PANEL, true)]);
+    for (let k = 0; k + 1 < F.length; k++) {
+      const m = (first + k) * PANEL;
+      if (m >= D + 25 || tr.terr[tr.idx(Math.max(0, Math.min(D - 1, m)))] === 'track') continue;
+      for (const late of [false, true]) {
+        const o = F[k][+late], o2 = F[k + 1][+late];
+        if (!(Math.abs(o2 - o) < 2)) continue;
+        const [x0, y0] = v.side(v.at(m), side * o), [x1, y1] = v.side(v.at(m + PANEL), side * o2);
+        if ([0.25, 0.5, 0.75].some((f) => into(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, m, late) > LANE)) continue;
+        const b = { m, side, o, o2, at: [x0, y0, x1, y1], late };
+        // (over the start's ground, where its own rope stands: that stays)
+        if (late && runs.some((r) => !r.late && near(r.L, [b], BY))) continue;
+        out.push(b);
+        break;
+      }
+    }
+  }
+  // (no one or two of them alone)
+  const at = new Set(out.map((b) => b.side * (b.m + 9)));
+  return out.filter((b) => { let n = 1; for (const d of [-PANEL, PANEL]) for (let m = b.m + 9 + d; n < 3 && at.has(b.side * m); m += d) n++; return n > 2; });
+}
+/** whether a line comes within r of one of them @param {number[]} L @param {Bar[]} bars @param {number} r */
+const near = (L, bars, r) => { for (let k = 0; k < L.length; k += 3) if (nearest(bars, L[k], L[k + 1], r)) return true; return false; };
+/** the nearest point of the barriers to (x, y), closer than r @param {Bar[]} bars @param {number} x @param {number} y @param {number} r @returns {[number, number] | null} */
+function nearest(bars, x, y, r) {
+  /** @type {[number, number] | null} */ let to = null;
+  let most = r * r;
+  for (const { at: [ax, ay, bx, by] } of bars) {
+    if (Math.abs(ax - x) > r + 5 || Math.abs(ay - y) > r + 5) continue;
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < most) { most = d; to = [px, py]; }
+  }
+  return to;
+}
+/** the ropes without what runs along a barrier: each ends at it, and one that ended just short of it goes on to it @param {Way} W @param {Run[]} runs
+ * @param {Bar[]} bars @returns {Run[]} */
+function cut(W, runs, bars) {
+  const stand = bars.filter((b) => !b.late), /** @type {Run[]} */ out = [];
+  for (const { L, side, late } of runs) {
+    const B = late ? bars : stand;
+    /** @type {number[]} */ let N = [];
+    let tied = 0;
+    /** on to the barrier from the end at k @param {number} k @param {number} r @param {boolean} back */
+    const tie = (k, r, back) => {
+      const to = nearest(B, N[k], N[k + 1], r);
+      if (!to || Math.hypot(to[0] - N[k], to[1] - N[k + 1]) < 0.05 || [1, 2, 3, 4].some((q) => deep(W, N[k] + ((to[0] - N[k]) * q) / 5, N[k + 1] + ((to[1] - N[k + 1]) * q) / 5, NaN, 0, late) > LANE)) return;
+      tied++;
+      if (back) N.push(to[0], to[1], N[k + 2]); else N.unshift(to[0], to[1], N[k + 2]);
+    };
+    const done = () => {
+      tied = 0;
+      if (N.length) { tie(0, 5, false); tie(N.length - 3, 5, true); if (long(N) > (tied > 1 ? 2 * BY + 1 : 1)) out.push({ L: N, side, late }); }
+      N = [];
+    };
+    for (let k = 0; k < L.length; k += 3) if (nearest(B, L[k], L[k + 1], BY)) done(); else N.push(L[k], L[k + 1], L[k + 2]);
+    done();
+  }
+  return out;
 }
 
 /** no end of a rope in anybody's way, where the way widens all at once @param {Way} W @param {number[]} L @param {boolean} late */
@@ -392,11 +477,11 @@ function pull(v, W, P, own, a, b, late, moved) {
 }
 
 /** the ropes set on their stakes: one at each end and every 6 m or so between @param {View} v @param {Way} W @param {Run[]} runs
- * @param {number[]} moved @returns {Generator<void, Ropes>} */
-function* spansOf(v, W, runs, moved) {
+ * @param {number[]} moved @param {Bar[]} bars @returns {Generator<void, Ropes>} */
+function* spansOf(v, W, runs, moved, bars) {
   const counts = runs.map(({ L }) => Math.max(1, Math.round(long(L) / STAKES))), n = counts.reduce((a, b) => a + b, 0), Q = (PTS + 1) * 3;
   /** @type {Ropes} */
-  const R = { n, n0: counts.reduce((a, b, r) => a + (runs[r].late ? 0 : b), 0), after: W.wide - BEHIND, P: new Float32Array(n * Q), M: new Float32Array(n * 3), S: new Float32Array(n * 2), side: new Int8Array(n), last: new Uint8Array(n),
+  const R = { n, n0: counts.reduce((a, b, r) => a + (runs[r].late ? 0 : b), 0), after: W.wide - BEHIND, P: new Float32Array(n * Q), M: new Float32Array(n * 3), S: new Float32Array(n * 2), side: new Int8Array(n), last: new Uint8Array(n), bars,
     within: (x, y) => {
       if (byWall(v, x, y, 0.3)) return true;
       for (let k = 0; k < moved.length; k += 5) {
@@ -415,7 +500,7 @@ function* spansOf(v, W, runs, moved) {
     for (let j = 0; j <= m; j++) {
       const want = j * step;
       while (k + 6 < L.length && been + seg < want) { been += seg; k += 3; seg = Math.hypot(L[k + 3] - L[k], L[k + 4] - L[k + 1]); }
-      const f = Math.max(0, Math.min(1, (want - been) / (seg || 1))), x = L[k] + (L[k + 3] - L[k]) * f, y = L[k + 1] + (L[k + 4] - L[k + 1]) * f, z = v.landZ(x, y), s = L[k + 2] + (L[k + 5] - L[k + 2]) * f;
+      const f = Math.max(0, Math.min(1, (want - been) / (seg || 1))), x = L[k] + (L[k + 3] - L[k]) * f, y = L[k + 1] + (L[k + 4] - L[k + 1]) * f, z = v.landZ(x, y) + v.dugAt(x, y), s = L[k + 2] + (L[k + 5] - L[k + 2]) * f;
       const c = j % PTS, sp = i + Math.floor(j / PTS);
       // (a stake is the end of one length and the start of the next)
       if (j < m) put(R, sp, c, x, y, z, s);
