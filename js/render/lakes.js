@@ -3,13 +3,14 @@
 // steps; with the bed sloping away from the mapped shore, the ground and the water meet in one clean line.
 import { clamp } from '../util.js';
 import { meshZ } from './ground.js';
+import { boxOf, inWater } from './chaseRoads.js';
 
 /** @typedef {import('./ground.js').Ground} Ground */
 const S = 13; // numbers a corner (chaseGL.js)
 /** how far under its banks a lake lies (m) */ const UNDER = 0.3;
 /** how steep the bed goes down from the shore, at least and at most, and how deep at most */ const SLOPE = 0.12, STEEP = 0.5, DEEP = 0.7;
 /** how far under the course beside it a lake lies, and how much lower than it would at most for that (m): else it follows the land */ const BELOW = 0.15, LOWER = 0.3;
-/** how far the sheet's pieces lap over each other (m): edge to edge, the bed showed between them in specks */ const LAP = 0.2;
+/** how far a level lake's rim laps over its sheet (m) */ const LAP = 0.2;
 /** the bank: from this far in from the shore to this far out (m) */ const BANK = [-0.15, 0.45];
 /** how far in from the shore the water knows of it (chaseGL.js FS_W: the far bank mirrored) */ export const REACH = 40;
 
@@ -35,6 +36,43 @@ function off(x, y, q, j, k) {
   const ax = q[j], ay = q[j + 1], bx = q[k], by = q[k + 1];
   const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);
+}
+
+/** from x0 to x1, stopping at each even g meters between, and at those of these that are @param {number} x0 @param {number} x1 @param {number} g
+ * @param {number[]} at @returns {number[]} */
+function stops(x0, x1, g, at) {
+  const X = at.filter((x) => x > x0 + 0.01 && x < x1 - 0.01);
+  for (let x = Math.floor(x0 / g + 1) * g; x < x1 - 0.01; x += g) if (x > x0 + 0.01) X.push(x);
+  X.sort((a, b) => a - b);
+  return x1 > x0 ? [x0, ...X, x1] : [x0];
+}
+/** a ring's edges, each from its lower end up @param {number[]} q x, y, ... @returns {number[][]} */
+function ringEdges(q) {
+  const n = q.length;
+  /** @type {number[][]} */ const E = [];
+  for (let k = 0; k < n; k += 2) { const j = (k + 2) % n; if (q[k + 1] !== q[j + 1]) E.push(q[k + 1] < q[j + 1] ? [q[k], q[k + 1], q[j], q[j + 1]] : [q[j], q[j + 1], q[k], q[k + 1]]); }
+  return E;
+}
+/** whether a point is inside a ring @param {number[]} q x, y, ... @param {number} x @param {number} y */
+const within = (q, x, y) => ringEdges(q).filter((e) => e[1] <= y && e[3] > y && e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]) < x).length % 2 === 1;
+/** a shore with a corner wherever it goes in or out under a footbridge @param {number[]} q x, y, ... @param {number[][]} decks @returns {number[]} */
+function metBy(q, decks) {
+  if (!decks.length) return q;
+  const E = decks.flatMap(ringEdges), n = q.length;
+  /** @type {number[]} */ const out = [];
+  for (let k = 0; k < n; k += 2) {
+    const j = (k + 2) % n, x = q[k], y = q[k + 1], dx = q[j] - x, dy = q[j + 1] - y;
+    /** @type {number[]} */ const at = [];
+    for (const [a, b, c, d] of E) {
+      const den = dx * (d - b) - dy * (c - a);
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((a - x) * (d - b) - (b - y) * (c - a)) / den, u = ((a - x) * dy - (b - y) * dx) / den;
+      if (t > 1e-6 && t < 1 - 1e-6 && u >= 0 && u <= 1) at.push(t);
+    }
+    out.push(x, y);
+    for (const t of at.sort((p, r) => p - r)) out.push(x + dx * t, y + dy * t);
+  }
+  return out;
 }
 
 /**
@@ -65,6 +103,12 @@ export function lakeBeds(G, waters, way) {
   const levels = lakeLevels(waters, (x, y) => meshZ(G, x, y));
   if (levels.every((l) => l === null)) return { G, levels };
   const Z = G.Z.slice(), N = G.nx + 1, C = G.C, D = new Float32Array(Z.length), far = DEEP / SLOPE;
+  // (one the course runs over, on a bridge, lies on the land under it, which stays as it is)
+  waters.forEach((w, id) => {
+    if (levels[id] === null || !way) return;
+    const [x0, x1, y0, y1] = boxOf(w);
+    for (let k = 0; k < way.X.length; k++) if (way.X[k] > x0 && way.X[k] < x1 && way.Y[k] > y0 && way.Y[k] < y1 && inWater([w], way.X[k], way.Y[k])) { levels[id] = null; return; }
+  });
   // (the corners of the squares the course goes over)
   const run = new Uint8Array(Z.length);
   for (let k = 0; way && k < way.X.length; k++) {
@@ -114,21 +158,47 @@ export function lakeBeds(G, waters, way) {
   return { G: { ...G, Z }, levels };
 }
 
+/** the stretches of water across a row from y = a to b: pairs of a shore's x at its middle, at a and at b, but for the planks over it
+ * @param {number[][]} E its shores' edges @param {number[][][]} over the planks' @param {number} a @param {number} b @returns {number[][]} */
+function rowOf(E, over, a, b) {
+  const m = (a + b) / 2, meet = (/** @type {number[][]} */ F) => F.filter((e) => e[1] <= m && e[3] > m).map((e) => {
+    const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
+    return [at(m), at(a), at(b)];
+  }).sort((p, q) => p[0] - q[0]);
+  let on = meet(E);
+  for (const D of over) { // (what is left either side of the planks)
+    const d = meet(D);
+    for (let j = 0; j + 1 < d.length; j += 2) {
+      /** @type {number[][]} */ const left = [];
+      for (let k = 0; k + 1 < on.length; k += 2) {
+        const [P, Q] = [on[k], on[k + 1]];
+        if (d[j][0] >= Q[0] || d[j + 1][0] <= P[0]) { left.push(P, Q); continue; }
+        if (d[j][0] > P[0]) left.push(P, d[j]);
+        if (d[j + 1][0] < Q[0]) left.push(d[j + 1], Q);
+      }
+      on = left;
+    }
+  }
+  if (on.length % 2) on.pop();
+  return on;
+}
+
 /**
  * Open water: a pond or a river as a flat sheet, and the strip of wet earth along what runs down with the land, a thin line
  * (chaseGL.js uThin: never under a pixel wide, and paler as it would be). A level lake has none: its shore's last meter is at times behind the
  * lip of its bank, which broke the line into dashes. A corner's color in the sheet is how far in from the shore it is (0 to 1, REACH), for the water's shader.
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
  * @param {(x: number, y: number) => number} hz the ground as drawn @param {(number | null)[]} levels lakeLevels
+ * @param {number[][]} [decks] the planks of the footbridges the course runs over, x, y, ... around each: no water on top of them
  * @returns {{ V: Float32Array, I: Uint32Array, bank: { V: Float32Array, I: Uint32Array } }}
  */
-export function waterGeom(waters, hz, levels) {
+export function waterGeom(waters, hz, levels, decks = []) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
   /** @type {number[]} */ const BV = [];
   /** @type {number[]} */ const BI = [];
   waters.forEach((w, id) => {
-    const R = ringsOf(w), E = edgesOf(R), L = levels[id];
+    const R = ringsOf(w).map((q) => metBy(q, decks)), E = edgesOf(R), L = levels[id];
     const level = (/** @type {number} */ x, /** @type {number} */ y) => L ?? hz(x, y) + 0.15;
     const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ d) => { V.push(x, y, level(x, y), Math.min(1, d / REACH), 0, 1, 0, 0, 0, 0, 0, 0, 1); return V.length / S - 1; };
     const shore = (/** @type {number} */ x, /** @type {number} */ y) => {
@@ -139,29 +209,29 @@ export function waterGeom(waters, hz, levels) {
       }
       return d;
     };
-    const ys = [...new Set(E.flatMap((e) => [e[1], e[3]]))];
     // (a wide river's pieces bigger: the Ohio past Angel Mounds was 53,000 triangles)
     let area = 0, y0 = Infinity, y1 = -Infinity;
     for (const q of R) { const n = q.length / 2; let a = 0; for (let k = 0; k < n; k++) { const j = (k + 1) % n; a += q[2 * k] * q[2 * j + 1] - q[2 * j] * q[2 * k + 1]; } area += (Math.abs(a) / 2) * (q === R[0] ? 1 : -1); }
     for (const e of E) { y0 = Math.min(y0, e[1]); y1 = Math.max(y1, e[3]); }
-    const step = clamp(Math.sqrt(area) / 25, 6, 30);
+    const over = decks.map(ringEdges).filter((D) => D.some((e) => e[1] < y1 && e[3] > y0)), step = clamp(Math.sqrt(area) / 25, 6, 30);
+    const ys = [...new Set([...E, ...over.flat()].flatMap((e) => [e[1], e[3]]))].filter((y) => y >= y0 && y <= y1);
     for (let y = Math.ceil(y0 / step) * step; y < y1; y += step) ys.push(y);
     ys.sort((a, b) => a - b);
+    let nr = 0; for (const y of ys) if (!nr || y - ys[nr - 1] >= 0.02) ys[nr++] = y;
+    ys.length = nr;
+    /** the water across each row @type {number[][][]} */ const rows = [];
+    /** and where along each line between rows one of them has a corner @type {number[][]} */ const ends = ys.map(() => []);
     for (let k = 0; k + 1 < ys.length; k++) {
-      const a = ys[k], b = ys[k + 1];
-      if (b - a < 0.02) continue;
-      const m = (a + b) / 2, on = E.filter((e) => e[1] <= m && e[3] > m).map((e) => {
-        const at = (/** @type {number} */ y) => e[0] + ((e[2] - e[0]) * (y - e[1])) / (e[3] - e[1]);
-        return [at(m), at(a), at(b)];
-      }).sort((p, q) => p[0] - q[0]);
-      for (let j = 0; j + 1 < on.length; j += 2) {
-        const P = on[j], Q = on[j + 1], n = 2 + Math.floor((Q[0] - P[0]) / (step * 1.6));
-        let p0 = -1, p1 = -1;
-        for (let f = 0; f <= n; f++) {
-          const u = f / n, xa = P[1] + (Q[1] - P[1]) * u, xb = P[2] + (Q[2] - P[2]) * u, c0 = put(xa, a - LAP / 2, shore(xa, a)), c1 = put(xb, b + LAP / 2, shore(xb, b));
-          if (f) I.push(p0, c0, c1, p0, c1, p1);
-          p0 = c0; p1 = c1;
-        }
+      const on = rowOf(E, over, ys[k], ys[k + 1]);
+      rows.push(on);
+      for (const e of on) { ends[k].push(e[1]); ends[k + 1].push(e[2]); }
+    }
+    for (let k = 0; k < rows.length; k++) for (let j = 0, a = ys[k], b = ys[k + 1], on = rows[k]; j + 1 < on.length; j += 2) {
+      const P = on[j], Q = on[j + 1], A = stops(P[1], Q[1], step * 1.6, ends[k]), C = stops(P[2], Q[2], step * 1.6, ends[k + 1]);
+      // (corners at the same places along a line for the row below it and the row above: else the ground showed in thin lines between them)
+      let i0 = 0, i1 = 0, p0 = put(A[0], a, shore(A[0], a)), p1 = put(C[0], b, shore(C[0], b));
+      while (i0 + 1 < A.length || i1 + 1 < C.length) {
+        if (i1 + 1 === C.length || (i0 + 1 < A.length && A[i0 + 1] <= C[i1 + 1])) { const x = A[++i0], c = put(x, a, shore(x, a)); I.push(p0, c, p1); p0 = c; } else { const x = C[++i1], c = put(x, b, shore(x, b)); I.push(p0, c, p1); p1 = c; }
       }
     }
     // along the shore: the water on out under the bank, to where the ground comes up through it, and a river's wet earth on the ground there
@@ -174,11 +244,16 @@ export function waterGeom(waters, hz, levels) {
         const a = (k + n - 1) % n, b = (k + 1) % n, dx = q[2 * b] - q[2 * a], dy = q[2 * b + 1] - q[2 * a + 1], d = Math.hypot(dx, dy) || 1;
         return [(dy / d) * sg, (-dx / d) * sg];
       });
+      const box = boxOf(w), others = waters.filter((v) => { const c = v === w ? null : boxOf(v); return c && c[0] < box[1] && c[1] > box[0] && c[2] < box[3] && c[3] > box[2]; });
+      // (none where a creek runs into other water, or out of it, or under the planks)
+      const bare = (/** @type {number} */ x, /** @type {number} */ y) => decks.some((D) => within(D, x, y)) || (L === null && others.length > 0 && inWater(others, x, y, 0.5));
       let rim = [-1, -1], wet = [-1, -1];
       for (let k = 0; k < n; k++) {
         const j = (k + 1) % n, m = Math.max(1, Math.ceil(Math.hypot(q[2 * j] - q[2 * k], q[2 * j + 1] - q[2 * k + 1]) / (L === null ? 3 : 1)));
         for (let t = k ? 1 : 0; t <= m; t++) {
           const u = t / m, x = q[2 * k] + (q[2 * j] - q[2 * k]) * u, y = q[2 * k + 1] + (q[2 * j + 1] - q[2 * k + 1]) * u, ox = out[k][0] + (out[j][0] - out[k][0]) * u, oy = out[k][1] + (out[j][1] - out[k][1]) * u;
+          const h = (t - 0.5) / m;
+          if (t && bare(q[2 * k] + (q[2 * j] - q[2 * k]) * h, q[2 * k + 1] + (q[2 * j + 1] - q[2 * k + 1]) * h)) { rim = [-1, -1]; wet = [-1, -1]; }
           if (L !== null) { const p = [put(x - ox * LAP, y - oy * LAP, 0), put(x + ox * 0.1, y + oy * 0.1, 0)]; if (rim[0] >= 0) I.push(rim[0], rim[1], p[0], rim[1], p[1], p[0]); rim = p; continue; }
           const l = Math.hypot(ox, oy) || 1, p = BANK.map((f, e) => { const X = x + (ox / l) * f, Y = y + (oy / l) * f, to = (e * 2 - 1) / l; BV.push(X, Y, Math.max(level(X, Y), hz(X, Y)) + 0.05, 0.33, 0.3, 0.22, 0, 0, 0, 0, ox * to, oy * to, (BANK[1] - BANK[0]) / 2); return BV.length / S - 1; });
           if (wet[0] >= 0) BI.push(wet[0], wet[1], p[0], wet[1], p[1], p[0]);

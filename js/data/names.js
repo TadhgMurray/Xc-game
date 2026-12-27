@@ -186,6 +186,7 @@ export const SMALL_COLLEGES = [
   ['Middlebury', 'MIDD', '#0d395f', '#ffffff', 60, 62, 'Northeast', 'nescac', 'D3', 'New England'],
   ['Amherst', 'AMH', '#3f1f69', '#ffffff', 58, 58, 'Northeast', 'nescac', 'D3', 'New England'],
   ['Tufts', 'TUFT', '#3e8ede', '#512f2e', 58, 56, 'Northeast', 'nescac', 'D3', 'New England'],
+  ['Connecticut College', 'CONN', '#002f5f', '#ffffff', 50, 59, 'Northeast', 'nescac', 'D3', 'New England'],
   // UAA
   ['Washington U.', 'WASH', '#a51417', '#007360', 62, 66, 'Midwest', 'uaa', 'D3', 'Midwest'],
   ['Chicago', 'UCHI', '#800000', '#ffffff', 58, 62, 'Great Lakes', 'uaa', 'D3', 'Midwest'],
@@ -257,7 +258,7 @@ export const SCHOOL_TRAITS = {
   WINO: [60, 68], MOSO: [54, 56], PGST: [56, 62], UCM: [56, 60], CHIC: [62, 84], CPP: [72, 64], CSUS: [58, 56],
   WWU: [72, 82], UAA: [58, 60], SPU: [72, 68], SHIP: [58, 62], SRU: [60, 66], IUP: [58, 66], UWF: [62, 72],
   VAL: [54, 64], LEE: [62, 60],
-  WMS: [98, 74], MIDD: [96, 76], AMH: [98, 72], TUFT: [95, 78], WASH: [96, 80], UCHI: [98, 70], EMRY: [94, 76],
+  WMS: [98, 74], MIDD: [96, 76], AMH: [98, 72], TUFT: [95, 78], CONN: [89, 72], WASH: [96, 80], UCHI: [98, 70], EMRY: [94, 76],
   CWRU: [90, 64], JHU: [98, 70], HAV: [95, 66], DSON: [86, 68], CARL: [95, 74], STO: [86, 70], GUST: [82, 66],
   UWL: [72, 80], UWEC: [72, 76], UWO: [64, 66], PP: [97, 78], CMS: [97, 74], OXY: [88, 76], CALV: [80, 64],
   HOPE: [80, 70], ALB: [72, 56], NCC: [78, 64], WHTN: [84, 62], IWU: [82, 64], WART: [74, 64], LORA: [70, 60],

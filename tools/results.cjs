@@ -42,7 +42,10 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
         const busy = await pg.locator('[data-tut-x=skip], #modal:not([hidden]) button').first().isVisible();
         if (!busy && await pg.locator(MEET).first().isVisible()) return;
         let done = false;
-        for (const s of ON) { const l = pg.locator(s).first(); if (await l.isVisible() && await l.isEnabled()) { await l.click(); done = true; break; } }
+        // (the page can come up between the two looks: what starts the meet is never pressed here)
+        for (const s of ON) { const l = pg.locator(s).first(); if (await l.isVisible() && await l.isEnabled() && !await l.evaluate((e, m) => e.matches(m), MEET)) { await l.click(); done = true; break; } }
+        // (a busy computer takes longer than that to open a career: only a page that stays without a way on is stuck)
+        if (!done && await pg.waitForFunction((all) => all.some((s) => [...document.querySelectorAll(s)].some((e) => e.checkVisibility() && !/** @type {HTMLButtonElement} */ (e).disabled)), [...ON, ...MEET.split(', ')], { timeout: 15000 }).then(() => true, () => false)) continue;
         if (!done) throw new Error(`stuck on the way to a meet: ${(await pg.innerText('#scr-page')).slice(0, 80)}`);
       }
       throw new Error(`no meet in 80 presses: ${(await pg.innerText('#scr-page')).replace(/\s+/g, ' ').slice(0, 160)}`);
@@ -102,6 +105,17 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
       if (!await pg.locator('#scr-page.on #res-go').count()) fault(`${kind}: no results after the replay`);
       replays++;
     };
+    /** Share: its panel over the page, the picture drawn, each button of it, and away again */
+    const share = async () => {
+      const B = '.modal.share [data-sh=', up = () => pg.locator('.modal.share').count(), drawn = () => pg.waitForSelector(`.modal.share canvas`, { timeout: 60000 });
+      await pg.click('#res-share'); await drawn(); if (shots) await pg.screenshot({ path: path.join(shots, `share-${kind}.png`) });
+      const wide = await pg.locator('.modal.share canvas').evaluate((c) => c.width > c.height); await pg.click(`${B}tall]`);
+      await pg.waitForFunction((w) => { const c = document.querySelector('.modal.share canvas'); return c && (c.width > c.height) !== w; }, wide, { timeout: 60000 });
+      const got = pg.waitForEvent('download', { timeout: 30000 }); await pg.click(`${B}save]`); await (await got).delete(); await pg.click(`${B}copy]`);
+      await pg.click(`${B}close]`); if (await up()) fault(`${kind}: Close left the share panel up`);
+      await pg.click('#res-share'); await pg.waitForSelector('.modal.share'); await pg.keyboard.press('Escape'); await pg.waitForTimeout(200); if (await up()) fault(`${kind}: Escape left the share panel up`);
+      if (!await pg.locator('#scr-page.on #res-go').count()) fault(`${kind}: no results after sharing`);
+    };
     try {
       await race(3, kind === 'xc'); let n = 0;
       const nameOf = (/** @type {import('playwright').ElementHandle} */ l) => l.evaluate((e) => e.id || (e.dataset.again ? `again ${e.dataset.again}` : (e.querySelector('b') ?? e).textContent.replace(/\s+/g, ' ').trim().slice(0, 30)));
@@ -112,7 +126,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
         const name = await nameOf(l); await l.evaluate((e) => { e.dataset.seen = '1'; });
         if (await l.isDisabled()) continue;
         if (name === 'Put it up') await pg.fill('#mk-name', 'Ana Ortiz');
-        if (name === 'res-replay') await replay(); else await l.click({ timeout: 5000 });
+        if (name === 'res-replay') await replay(); else if (name === 'res-share') await share(); else await l.click({ timeout: 5000 });
         pressed.add(name); await pg.waitForTimeout(250);
         // (the server runs the race again before it lists the time)
         if (name === 'Put it up' && !await pg.waitForFunction(() => /of all players\.$/.test(document.querySelector('#res-mark')?.textContent ?? ''), null, { timeout: 90000 }).then(() => true, () => false)) fault(`${kind}: the time wasn't listed: ${await pg.textContent('#res-mark')}`);

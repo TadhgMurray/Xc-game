@@ -178,7 +178,7 @@ const LEG_ORDER = [1, 3, 2, 0];
 /**
  * How much better than its level a field's 800 m and longer legs are run. A school that gets this far has four good runners,
  * not one: 9 points at a high school, a few in college. No country has four of the world's best: fewer for the pros. (With
- * this the winning times are the real ones, see the README.)
+ * this the winning times are the real ones, see docs/track.md.)
  * @param {number} level
  */
 const deepBy = (level) => clamp((78 - level) * (level > 78 ? 0.75 : 0.45), -9, 9);
@@ -244,7 +244,7 @@ function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) 
  * @property {Team|null} [team]
  * @property {number} [leg]
  * @property {string} [meetName]
- * @property {import('../data/hours.js').Hour} [hour]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour]
  * @property {boolean} [raceDay]
  * @property {number|null} [goal]
  * @property {string|null} [nation]
@@ -265,7 +265,7 @@ export function makeRelayRace(o) {
   });
 }
 
-// Quick race: the field's strength over the level's base (the relay times in the README are
+// Quick race: the field's strength over the level's base (the relay times in docs/track.md are
 // for the championship field), and how many teams run in the section.
 /** @type {Record<string, { lvl: number, lanes: number, open: number }|undefined>} */
 export const RELAY_FIELDS = { dual: { lvl: 0, lanes: 4, open: 4 }, inv: { lvl: 3, lanes: 8, open: 10 },
@@ -281,7 +281,7 @@ export function relayTeamCount(k, field, course = null) {
 const GOAL_BY = { varsity: (n) => Math.ceil(n / 2), star: () => 3, phenom: () => 1 };
 /**
  * @param {{ course: Course, divKey: DivKey, relay: string, field?: string, me?: Athlete|null, team?: Team|null,
- *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour }} o
+ *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour | 'random' }} o
  */
 export function quickRelay({ course, divKey, relay, field = 'inv', me = null, team = null, leg = 0,
     goalBy = 'star', meetName = '', seed, hour }) {

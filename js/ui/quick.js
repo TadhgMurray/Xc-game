@@ -13,8 +13,8 @@ import { routed, routedSteps, isRouted, realRace } from '../sim/route.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
 import { hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
-import { HOURS, cleanHour, clockText, hourOfSetup, startTime } from '../data/hours.js';
-import { isSteeple, evMeters, evShort } from '../data/events.js';
+import { PICKS, cleanPick, hourOfSetup } from '../data/hours.js';
+import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
 import { onPad } from './screenFit.js';
@@ -49,7 +49,7 @@ const withCode = (f) => { if (code) f(code); else raceCode().then(f, () => {}); 
  * @typedef {{ kind: 'xc' | 'track', track: string, course: string, ev: Partial<Record<Tier, number | string>>, div: DivKey,
  *   field: FieldKey, role: 'race' | 'watch', level: Level, str: string, name: string, leg?: number | string, players: number,
  *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule,
- *   hour?: import('../data/hours.js').Hour }} QuickState hour: picked, else its meet's own
+ *   hour?: import('../data/hours.js').Hour | 'random' }} QuickState hour: the time of day (none: its meet's own, for the races everyone has the same: daily.js, sameRunner.js)
  */
 /** @typedef {{ team: Team, athletes: NewAthlete[] }} Entry */
 /** @typedef {{ divKey: DivKey, nTeams: number, level?: number, include?: Entry[], perTeam?: number, avoid?: NewAthlete[], event?: number }} FieldOpts */
@@ -278,7 +278,7 @@ export function quickState(s, preset) {
   return {
     kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev && typeof s.ev === 'object' ? s.ev : {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div && Object.hasOwn(DIVS, s.div) ? s.div : 'hsB', // (a damaged save kept the page from opening)
     field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: LEVELS.some((l) => l.k === s.level) ? /** @type {QuickState['level']} */ (s.level) : 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
-    name: s.name ?? 'Jordan Reyes', leg: s.leg, hour: cleanHour(s.hour) ?? undefined, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
+    name: s.name ?? 'Jordan Reyes', leg: s.leg, hour: cleanPick(s.hour) ?? 'random', players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
 /** the course picked, so the page opens on it next time, raced or not (the rest is kept once it's raced) @param {QuickState} st */
@@ -296,12 +296,10 @@ function settle(st) {
   return { tier, trk, fields, evs, rels, rel, f: fields.find((x) => x.k === st.field) ?? fields[1] };
 }
 /** @typedef {ReturnType<typeof settle>} Settled */
-/** the time of day: its meet's own, or one picked (none under a roof) @param {QuickState} st @param {Settled} s */
-function hourRow(st, { tier, trk, f }) {
-  const course = courseOf(trk ? st.track : st.course);
-  if (!course || course.indoor) return '';
-  const D = trk ? evMeters(st.ev[tier] ?? 1609) : raceDistance(course, st.div), own = startTime({ course, meetName: `${course.name} ${f.label}`, D, div: DIVS[st.div] });
-  return `<div><span class="label">Time of day</span><div class="seg" data-k="hour">${[['own', own ? clockText(own.t) : 'Usual'], ...Object.entries(HOURS)].map(([v, t]) => `<button data-v="${v}" class="${v === (st.hour ?? 'own') ? 'on' : ''}"${v === 'own' ? ' title="When this meet is run"' : ''}>${t}</button>`).join('')}</div></div>`;
+/** the time of day: random, or one picked (none under a roof) @param {QuickState} st @param {Settled} s */
+function hourRow(st, { trk }) {
+  if (courseOf(trk ? st.track : st.course)?.indoor) return '';
+  return `<div><span class="label">Time of day</span><div class="seg" data-k="hour">${PICKS.map(([v, t]) => `<button data-v="${v}" class="${v === (st.hour ?? 'random') ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
 }
 /** @param {QuickState} st @param {Settled} s @returns {import('./facts.js').Fact[]} */
 function summary(st, { tier, trk, rel, f }) {
@@ -401,7 +399,7 @@ export function quickRace(app, preset = {}) {
       if (!players && grp instanceof HTMLElement && v) {
         const k = String(grp.dataset.k);
         if (k === 'players') st.players = Number(v);
-        else if (k === 'hour') st.hour = cleanHour(v) ?? undefined;
+        else if (k === 'hour') st.hour = cleanPick(v) ?? 'random';
         else if (k === 'event') st.ev[DIVS[st.div].tier] = isRelay(v) ? v : Number(v);
         else Object.assign(st, { [k]: v });
       }
@@ -566,7 +564,7 @@ export function atlas(app, sel = 'vcp') {
     const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all .ccard');
     const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
-    const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
+    const real = hasRoutes(lap), traced = rates.filter((x) => { const r = realRace(lap, x.D); return r && !r.ours; });
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
     const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
     const parts = courseParts(cr);

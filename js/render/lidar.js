@@ -8,7 +8,7 @@
 import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -140,6 +140,9 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   toro: () => import('../data/lidar/toro.js'),
   wood: () => import('../data/lidar/wood.js'),
   brookside: () => import('../data/lidar/brookside.js'),
+  haywardhs: () => import('../data/lidar/haywardhs.js'),
+  newhall: () => import('../data/lidar/newhall.js'),
+  galway: () => import('../data/lidar/galway.js'),
   lisbon: () => import('../data/lidar/lisbon.js'),
   casper: () => import('../data/lidar/casper.js'),
   cedarville: () => import('../data/lidar/cedarville.js'),
@@ -329,6 +332,9 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   toro: () => import('../data/osm/toro.js'),
   wood: () => import('../data/osm/wood.js'),
   brookside: () => import('../data/osm/brookside.js'),
+  haywardhs: () => import('../data/osm/haywardhs.js'),
+  newhall: () => import('../data/osm/newhall.js'),
+  galway: () => import('../data/osm/galway.js'),
   lisbon: () => import('../data/osm/lisbon.js'),
   casper: () => import('../data/osm/casper.js'),
   cedarville: () => import('../data/osm/cedarville.js'),

@@ -3,28 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Harrier: Cross Country Running Game (XC)</title>
+<!-- site: made by scripts/site.mjs -->
+<title>Harrier, the cross country running game</title>
+<meta name="description" content="190+ real courses, Mt. SAC and Van Cortlandt included. Race any of them free in your browser, or start a career as a high school freshman.">
+<meta name="keywords" content="cross country game, XC game, cross country running game, running game, track and field game, running simulator, browser game, Mt. SAC cross country course, Van Cortlandt Park cross country course, Holmdel Park cross country course, LaVern Gibson cross country course">
+<meta property="og:site_name" content="Harrier">
+<meta property="og:title" content="Harrier, the cross country running game">
+<meta property="og:description" content="190+ real courses, Mt. SAC and Van Cortlandt included. Race any of them free in your browser, or start a career as a high school freshman.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://harrierxc.com/">
+<meta property="og:image" content="https://harrierxc.com/img/og-2.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A pack of runners from behind on a grass course, in pixel art">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://harrierxc.com/#site","name":"Harrier","alternateName":"Harrier XC","url":"https://harrierxc.com/"},{"@type":["VideoGame","WebApplication"],"@id":"https://harrierxc.com/#game","name":"Harrier","alternateName":["Harrier XC","Harrier cross country running game"],"url":"https://harrierxc.com/","description":"190+ real courses, Mt. SAC and Van Cortlandt included. Race any of them free in your browser, or start a career as a high school freshman.","image":"https://harrierxc.com/img/og-2.png","screenshot":["https://harrierxc.com/img/site/race.jpg","https://harrierxc.com/img/site/career.jpg","https://harrierxc.com/img/site/atlas.jpg","https://harrierxc.com/img/site/phone.jpg"],"genre":["Sports","Running","Cross country","Simulation"],"gamePlatform":"Web browser","applicationCategory":"GameApplication","operatingSystem":"Any","browserRequirements":"JavaScript","playMode":["SinglePlayer","MultiPlayer","CoOp"],"inLanguage":"en","isAccessibleForFree":true,"featureList":["190+ real cross country courses. Mt. SAC is in, and Van Cortlandt, and Parliament Hill in London","The real race route on 140+ of them, traced from a map","Quick race on any course","A career that starts freshman year of high school, with the real State meets","College after that, and a pro club if you get good enough","Coaching a high school or college team","Racing friends on one screen or online","Guillotine races, where the last runners are cut at each checkpoint","16 real tracks, 5 of them indoors","One race a day that is the same for everyone"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}]}</script>
+<!-- /site -->
 <link rel="artifact-thumbnail" href="img/thumb.png">
-<meta name="description" content="Harrier is a free cross country (XC) running game in your browser. Race real XC courses like Mt. SAC, Van Cortlandt and Holyrood Park, build a runner's career from high school to the pros, coach a team, or race friends online.">
-<meta name="keywords" content="cross country game, XC game, running game, cross country running game, XC running game, track and field game, running simulator, browser game">
 <meta name="theme-color" content="#141a2e">
 <link rel="canonical" href="https://harrierxc.com/">
 <link rel="icon" href="img/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta property="og:site_name" content="Harrier XC">
-<meta property="og:title" content="Harrier: the cross country running game">
-<meta property="og:description" content="Race real XC courses, build a career from high school to the pros, or coach a team. Free in your browser.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://harrierxc.com/">
-<meta property="og:image" content="https://harrierxc.com/img/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Harrier: the cross country running game">
-<meta name="twitter:description" content="Race real XC courses, build a career, or coach a team. Free in your browser.">
-<meta name="twitter:image" content="https://harrierxc.com/img/og.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Harrier","alternateName":["Harrier XC","Harrier cross country running game"],"url":"https://harrierxc.com/","description":"A cross country (XC) running game: race real courses, build a career from high school to the pros, coach a team, and race friends online.","genre":["Sports","Running","Cross country"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","playMode":["SinglePlayer","MultiPlayer"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <!-- the menu's words are in Archivo and its headings in Jersey 15: fetched with the page, not once the stylesheet has been read -->
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jersey15-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -58,7 +58,7 @@
   <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
 </div>
-<noscript><p style="color:#fff;padding:24px">Harrier is a cross country (XC) running game. It needs JavaScript to run.</p></noscript>
+<noscript><p style="color:#fff;padding:24px">Harrier is a cross country (XC) running game. It needs JavaScript to run. <a href="/courses/" style="color:#fff">The courses</a></p></noscript>
 <script type="module" src="js/main.js"></script>
 <link rel="prefetch" id="build-worker" href="js/buildWorker.js">
 <link rel="prefetch" id="sprite-worker" href="js/spriteWorker.js">

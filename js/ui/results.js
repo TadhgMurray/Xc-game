@@ -27,7 +27,7 @@ import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { onStretch } from '../sim/commentary.js';
-import { copyLine } from './copyLine.js';
+import { openShare, toShare } from './share.js';
 import { chuteHtml, chuteClicks } from './chute.js';
 import { ceremonyOf, isYours } from '../game/ceremony.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
@@ -43,9 +43,9 @@ import { teamStandings, TRACK_POINTS } from '../game/multi.js';
  * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
  *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
  * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
- * @typedef {{ same: () => void, fresh?: () => void, share?: () => string, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
- * last run in it), or a new one like it; the race of the day has a line to copy (share) and says what counted (note) instead
+ *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, note?: import('../game/runLog.js').RaceNote | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
+ * @typedef {{ same: () => void, fresh?: () => void, share?: () => import('./share.js').ToShare | null, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
+ * last run in it), or a new one like it; the race of the day shares your counted try (share) and says what counted (note) instead
  */
 
 /** The race opens with part of a lap (a 5000 with 200 m), which is no lap split. @param {Race} race */
@@ -182,8 +182,7 @@ function photoCaption([a, b]) {
 
 /** the way on from the results; after a quick race of your own, Run it again and New field first @param {string} id @param {string} label @param {Again} [again] */
 export const goHtml = (id, label, again) => (again ? '<button class="btn go" data-again="same">Run it again</button>' : '')
-  + (again?.fresh ? '<button class="btn" data-again="fresh">New field</button>' : '') + (again?.share ? '<button class="btn" data-again="share">Copy result</button>' : '')
-  + `<button class="btn${again ? '' : ' go'}" id="${id}">${esc(label)}</button>`;
+  + (again?.fresh ? '<button class="btn" data-again="fresh">New field</button>' : '') + `<button class="btn${again ? '' : ' go'}" id="${id}">${esc(label)}</button>`;
 /** @param {string | number} place @param {string} sup @param {string} big @param {string} facts @param {string} go its buttons (goHtml) */
 export const heroHtml = (place, sup, big, facts, go) => `<div class="res-hero"><div class="place">${place}<sup>${sup}</sup></div><div><div class="time">${big}</div>${facts}</div><div class="btn-row">${go}</div></div>`;
 
@@ -453,6 +452,7 @@ export function showResults(app, race, o = {}) {
   bandPage(app, { title: esc(raceTitle(race)), head, body, bandStyle: courseLook(race.course), foot: up ? nextBar(up, S.label) : '' });
   lateRows(S, document.querySelector('#scr-page .full-res tbody'));
   continueButtons(app, race, o.onContinue, o.again);
+  shareButton(o.again?.share ? o.again.share() : toShare(race, { myTeam: S.myTeam, focus: S.P, lines: recs.map((x) => x.t), title: raceTitle(race), tape, note: o.note }));
   wireFolds($('#scr-page'));
   for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
   if (up) nextClicks(up, o, S.label);
@@ -500,6 +500,12 @@ export function rehearseResults(race, o) {
   };
 }
 
+/** Share, by the results' other buttons, where there is something to @param {import('./share.js').ToShare | null} x */
+export function shareButton(x) {
+  const by = $opt('.res-hero [data-again=same]') ?? $opt('.res-hero #res-go'); if (!x || !by) return;
+  const b = document.createElement('button'); b.className = 'btn'; b.id = 'res-share'; b.textContent = 'Share'; b.onclick = () => { void openShare(x); };
+  by.after(b);
+}
 /** @param {App} app @param {Race} race @param {((race: Race) => void) | undefined} onContinue @param {Again} [again] */
 export function continueButtons(app, race, onContinue, again) {
   const pg = $('#scr-page'); pg.onclick = pg.onchange = pg.oninput = null;
@@ -509,9 +515,9 @@ export function continueButtons(app, race, onContinue, again) {
   if (again2) again2.onclick = go;
   if (!again) return;
   aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, hour: hourOf(race), solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
-  const { same, fresh, share } = again;
+  const { same, fresh } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
-    b.onclick = () => { if (b.dataset.again === 'same') same(); else if (b.dataset.again === 'share') void copyLine(b, share?.() ?? ''); else fresh?.(); };
+    b.onclick = () => { if (b.dataset.again === 'same') same(); else fresh?.(); };
   }
 }
 

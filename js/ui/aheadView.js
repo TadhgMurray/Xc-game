@@ -48,7 +48,7 @@ function barFor(race, mode) {
 }
 
 /** a canvas on no page has no size on one: the size it will have @param {HTMLCanvasElement} cv @param {number} W @param {number} H */
-function sized(cv, W, H) {
+export function sized(cv, W, H) {
   Object.defineProperty(cv, 'clientWidth', { configurable: true, value: W });
   Object.defineProperty(cv, 'clientHeight', { configurable: true, value: H });
 }
