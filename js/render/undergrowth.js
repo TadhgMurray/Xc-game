@@ -116,6 +116,7 @@ const BALL = (() => {
   return { v, f };
 })();
 
+/** a piece of its mesh is this wide, m */ const SQ = 24;
 /**
  * Its mesh, as treeGeometry's: corners of 13 numbers, triangles. @param {Float32Array} P plantUnder's, the ground's heights in
  * @param {number[][]} leaves the colors its leaves are, 0 to 1 @param {number[]} bark @param {number} fill how much of a clump is leaves
@@ -141,7 +142,23 @@ export function underGeometry(P, leaves, bark, fill, to) {
     V.push(x + lx, y + ly, z + h, bark[0] * 0.8, bark[1] * 0.8, bark[2] * 0.8, 1, 0, 0, -to, 0, 0, 1);
     for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), o + 3);
   };
-  for (let o = 0; o < P.length; o += PN) {
+  // (in squares of SQ meters, each a piece of the mesh drawn or not: first index, how many, its box)
+  /** @type {Map<number, number[]>} */ const sq = new Map();
+  for (let o = 0; o < P.length; o += PN) { const q = Math.floor(P[o] / SQ) * 65536 + Math.floor(P[o + 1] / SQ), c = sq.get(q); if (c) c.push(o); else sq.set(q, [o]); }
+  const parts = new Float32Array(sq.size * 8);
+  let np = 0;
+  for (const c of sq.values()) {
+    const i0 = I.length;
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const o of c) {
+      const w = P[o + 4] * 1.8 + 0.2;
+      x0 = Math.min(x0, P[o] - w); x1 = Math.max(x1, P[o] + w); y0 = Math.min(y0, P[o + 1] - w); y1 = Math.max(y1, P[o + 1] + w); z0 = Math.min(z0, P[o + 2] - 0.5); z1 = Math.max(z1, P[o + 2] + P[o + 3] * 1.2);
+      plant(o);
+    }
+    parts.set([i0, I.length - i0, x0, y0, z0, x1, y1, z1], np); np += 8;
+  }
+  return { V: V.done(), I: I.done(), P: parts };
+  function plant(/** @type {number} */ o) {
     const x = P[o], y = P[o + 1], z = P[o + 2], h = P[o + 3], r = P[o + 4], kind = P[o + 5], id = P[o + 6];
     const k = (kind === DARK ? 0.7 : kind === POLE ? 0.88 : 0.86) * (0.85 + 0.3 * hh(id, 91)), c = leaves[Math.floor(hh(id, 92) * leaves.length)], col = [c[0] * k, c[1] * k, c[2] * k];
     if (kind === BUSH) ball(x, y, z + h * 0.42, r, h * 0.6, col, id);
@@ -152,5 +169,4 @@ export function underGeometry(P, leaves, bark, fill, to) {
     } else if (kind === POLE) { stem(x, y, z, h * 0.98, 0.09 + h * 0.007, id); ball(x, y, z + h * 0.74, r, h * 0.26, col, id); }
     else ball(x, y, z + h * 0.4, r, h * 0.62, col, id, OCT);
   }
-  return { V: V.done(), I: I.done() };
 }

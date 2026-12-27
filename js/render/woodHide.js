@@ -5,7 +5,7 @@
 
 const C = 8;
 /** this much woods stops a line of sight (m); and one it stopped, until there is less than this */ const THICK = 104, THIN = 88;
-/** nothing nearer than this is asked about, m */ export const WOOD_NEAR = 100;
+/** nothing nearer than this is asked about, m */ export const WOOD_NEAR = 80;
 
 export class WoodHide {
   /** @param {Iterable<{ x: number, y: number, h: number, L?: { r: number[], shrub?: boolean } }[]>} trees in cells
@@ -48,7 +48,7 @@ export class WoodHide {
         const q = j * nx + i, a = j * 2 * mx + i * 2, shut = on[a] + on[a + 1] + on[a + mx] + on[a + mx + 1] > 3, x = x0 + (i + 0.5) * C, y = y0 + (j + 0.5) * C;
         this.top[q] = shut ? this.land(x, y) + h[q] * 0.8 : -1e9;
         const u = B ? Math.floor((x - B.x0) / 8) : -1, v = B ? Math.floor((y - B.y0) / 8) : -1;
-        this.w[q] = B && u >= 0 && v >= 0 && u < B.nx && v < B.ny && B.q[v * B.nx + u] ? 2 : 1;
+        this.w[q] = B && u >= 0 && v >= 0 && u < B.nx && v < B.ny && B.q[v * B.nx + u] ? (B.q[v * B.nx + u] > 3 ? 3 : 2) : 1;
       }
     }
     this.ok = true;

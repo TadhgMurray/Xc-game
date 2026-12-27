@@ -54,7 +54,7 @@ const UPLOAD = 1 << 20;
 const PHOTO_UP = 4 << 20;
 /** how far off (m) a tree's crown has no gaps in it at all (the shader's lace: from 145 m), so its far sides never show */
 const SOLID = 145;
-/** and the dark of the woods behind the brush (undergrowth.js) */ const FLAT = 36;
+/** and the dark of the woods behind the brush (undergrowth.js) */ const FLAT = 22;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
@@ -1802,7 +1802,7 @@ export class GroundGL {
       if (!p.length) continue;
       const g = underGeometry(Float32Array.from(p), pal, rgb('#4f463f'), bare ? 0.6 : 0.74, d);
       yield;
-      out.push({ ...yield* this.meshSteps(g.V, g.I, [], [0, 0]), lace: true, near: d, flat: true });
+      out.push({ ...yield* this.meshOf(g.V, { I: g.I, P: g.P, K: new Int32Array(0), use: new Uint8Array(g.P.length / 8) }, [], [0, 0]), lace: true, near: d, flat: true });
     }
     /** @type {any} */ (globalThis).__under = [near.length / PN, far.length / PN, out.map((m) => m.parts.reduce((s, c, k) => s + (k % 8 === 1 ? c : 0), 0) / 3)];
     return out;
