@@ -133,10 +133,10 @@ const prize = (x, y, z, p) => ({ key: `prize ${p.kind} ${p.h} ${p.metal?.[0]}`, 
 /** @param {number} x @param {number} y @param {number} place @returns {Thing} */
 const trophy = (x, y, place) => ({ key: `trophy ${place}`, x, y, z: 0.86, w: 1, h: 1.3, draw: (g, X, Y, k) => drawTrophy(g, X, Y, k, place === 1 ? 0.6 : 0.5, METAL[place] ?? METAL[3]) });
 
-/** the arms of those standing there while nothing else is happening */
-const IDLE = /** @type {Arms[]} */ (['clap', 'down', 'back', 'one', 'down', 'clap', 'back', 'up', 'down', 'back', 'clap']);
+/** the arms of those standing there while nothing else is happening: never over a medal or a number */
+const IDLE = /** @type {Arms[]} */ (['down', 'back', 'one', 'down', 'back', 'up', 'down', 'back', 'one', 'down', 'back']);
 /** and of those there while another is called up */
-const WAITING = /** @type {Arms[]} */ (['clap', 'down', 'clap', 'back', 'clap']);
+const WAITING = /** @type {Arms[]} */ (['down', 'back']);
 /** on a team's picture: who stands where, from its left */
 const TEAM = [5, 3, 1, 0, 2, 4, 6];
 

@@ -1,10 +1,12 @@
 # Harrier
 
+**Play it free in your browser: [harrierxc.com](https://harrierxc.com)**
+
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a program as its coach, or coach a few athletes of your own.
 
 <!-- features: made by scripts/site.mjs -->
-- 180+ real cross country courses, from Mt. SAC, Van Cortlandt Park, Holmdel Park and LaVern Gibson to Parliament Hill in London
-- The real 5K, 6K, 8K and 10K routes, where a map of them exists (120+ courses)
+- 190+ real cross country courses, from Mt. SAC, Van Cortlandt Park, Holmdel Park and LaVern Gibson to Parliament Hill in London
+- The real 5K, 6K, 8K and 10K routes, where a map of them exists (130+ courses)
 - Quick race: pick a course and go
 - Career: a runner from freshman year to the pros, with the real State meets, nationals and pro clubs
 - Coaching: run a high school or college team
@@ -13,8 +15,6 @@ A cross country running game in the browser: race the sport's most famous course
 - Track, indoors and out, on 16 real tracks, with relays and the steeplechase
 - A race of the day, the same for everyone
 <!-- /features -->
-
-Play it at https://harrierxc.com.
 
 No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
@@ -170,7 +170,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 - **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
 - **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 187 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 190 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -196,7 +196,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). A
 
 ## Distances and times
 
-A hundred and thirty-nine more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and forty-two more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -440,6 +440,12 @@ Bucknell in Lewisburg, Pennsylvania (Patriot League Championships of 2018 and 20
 
 Brookside in Pasadena, California (Cool Breeze Invitational, run there at night under portable flood lights) is the golf course beside the Rose Bowl, two loops on the fairways. The line is from the meet's own map of 2019, one smooth curve on an aerial photo, which was laid on the NAIP one (1.3 m off typically, nine tenths within 2.1). It is 1.2 m from the curve typically, nine tenths within 5.4, and up to 15 m where it goes around a tree or a bunker the curve runs over. The curve cuts corners: it is 4,303 m, 4,312 m as run here, stretched 12% to the 3 miles the meet states, the most of any course here. The map doesn't say where the real loop is wider and has no mile marks, so that is unknown. The meet's map of 2018 is a sketch of the same loop, and in 2021 the race moved across the wash to a course no map was found for. The land, trees and the height of the Rose Bowl are from USGS 3DEP lidar (the CA_LosAngeles_1_B23 survey), the roads, cart paths and buildings from OpenStreetMap.
 
+Hayward High School in Hayward, California (CIF North Coast Section championships, held here for the 21st time in a row in 2025) is the section's own course of 2025, a line drawn on Google Earth, laid on the NAIP photo (1.1 m off typically, nine tenths within 1.9): the lower field, the west field, behind the classrooms and over the blacktop twice, and the wood below twice. The line is 0.5 m from the section's typically, nine tenths within 4.5; under the trees, where that one is hidden, it is from the school district's survey map of 2016 (1.0 and 1.8 m), which also gives the order of the laps. It is 4,760 m as traced, stretched 1.4% to 3 miles. In 2026 the section ran a course altered for wet ground, which is not this one. The land and trees are from USGS 3DEP lidar (the CA_AlamedaCo_2_2021 survey), the roads and buildings from OpenStreetMap and that survey; the solar roofs over the lot and the blacktop and the townhouses across Second Street are newer than the survey and are not drawn.
+
+Newhall Park in Concord, California (De La Salle Invitational) has two real distances: 3 miles for the varsity and 2 miles for the freshmen and sophomores. The meet's 2 mile map is drawn on a satellite picture, which was laid on the NAIP photo (0.9 m off typically, nine tenths within 1.9), and the line is 0.3 m from it typically, nine tenths within 1.2. The meet's 3 mile map is drawn by hand: the second time by the creek, behind the pond and back over the meadow the line follows the park's own paths in the order it shows, from OpenStreetMap, the photo and the laser scan. The 3 miles are 4,842 m as traced, shortened 0.3%; the 2 mile line is 20 m long, so its start is 20 m on, and its marks at 1 and 2 miles fall within 75 m of where they should. The land and trees are from USGS 3DEP lidar flown in 2018, the roads, paths and buildings from OpenStreetMap and that survey.
+
+Galway Downs in Temecula, California (Cool Breeze Invitational, 2026, its first year there) is one long loop of a horse park, from the meet's own map: arrows on a satellite picture, which was laid on the NAIP photo (1.0 m off typically, nine tenths within 1.8). The line is 0.8 m from the arrows typically, nine tenths within 5.2; between arrows, and where they are drawn as square corners, it turns as the ground allows. It is 4,733 m as traced, stretched 2.0% to 3 miles, and the map's marks at 1 and 2 miles fall within 40 m of where they should. The race goes in to its finish by a tunnel under the racetrack; here it goes over the track at the same place. The land and trees are from USGS 3DEP lidar (the CA_CaliforniaGaps_4_B23 survey), the buildings from that survey, the racetrack and lanes from the photo.
+
 Highland Park in Attleboro, Massachusetts (2022 BIG EAST and NEWMAC Championships, USATF New England Championships, Highland Park Invitational) is the 5K of the Mark Coogan course from the park's own map, registered on the NAIP photo to 1.5 m. With its turns eased the line here is 4,987 m, stretched 0.3%, and the map's seven marks fall within about 30 m of where they should. Every division runs 5,000 m; the colleges' 8K and 6K there are more laps of it. A 319 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_2_2021 survey).
 
 Georgia College's West Campus course in Milledgeville, Georgia (2025 Peach Belt Championships) is the 8K from the map its Geographic Research Commons made for the meet, registered on the NAIP photo to 0.2 m. The drawn line is 7,675 m; with its turns eased the line here is 7,403 m, stretched 8.1%. College and pro men run 8,000 m; high school, college women and pro women 5,000, the last 5 km of it. A 311 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the GA_Central_1_2018 survey). The west side has been logged since the scan was flown, so the trees there that the photo no longer shows are left out (tools/lidar/fell.py).
@@ -642,6 +648,9 @@ Winning times are calibrated against real races. An average-strength field at a 
 | LIU Post, Brookville, 8 km / 6 km (2026 NEC) | 23:48 / 20:08 |
 | Bucknell, Lewisburg, 8 km / 6 km (2026 Patriot League) | 24:08 / 20:22 |
 | Brookside, Pasadena, 3 miles (2018 Cool Breeze seeded races) | 14:27 / 16:32 |
+| Hayward, 3 miles (2025 North Coast Section, fastest of five divisions) | 15:15 / 17:19 |
+| Newhall Park, Concord, 3 miles (2026 De La Salle Invitational) | 14:56 / 17:14 |
+| Galway Downs, 3 miles (2026 Cool Breeze Sundown Showdown) | 14:22 / 17:07 |
 | Highland Park, 5 km (2021 Highland Park Invitational) | 15:54 / 17:54 |
 | Georgia College West Campus, 8 km and 5 km (2025 Peach Belt Championships) | 24:53 / 18:35 |
 | Bourbon County Park, 5 km (2022 Kentucky state championships, Class 3A) | 15:24 / 17:04 |
