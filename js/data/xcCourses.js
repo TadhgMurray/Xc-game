@@ -1070,6 +1070,7 @@ export const XC_COURSES = [
       [1502, 1727, 'The Museum Roof', 'grass', 8],
       [1727, 1907, 'Relay Zone Return', 'grass', 8]],
     features: [{ at: 1168, type: 'water', len: 20 }, { at: 1531, type: 'roof', len: 255 }],
+    landmarks: [],
     // off the 2019 championships' own aerial photo, its perspective taken out by the paths and buildings in OpenStreetMap (2 or 3 m).
     // Laid again in 2026: the lap had other bends, and the land was drawn an eighth too small
     map: [[9.424, 50.82], [9.574, 48.146], [9.828, 45.475], [10.006, 42.797], [10.121, 40.116], [10.186, 37.433], [10.215, 34.749], [10.231, 32.065], [10.322, 29.384],
