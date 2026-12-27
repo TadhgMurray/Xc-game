@@ -41,6 +41,18 @@ test('a tree far off is one picture, a near one its boughs too, which are gone b
   assert.deepEqual([...crownCards([tree({})], SUN, treeNo).near].sort((a, b) => a - b), [BOUGHS, 9999]);
   assert.equal(corners(tree({ h: 0 })).n, 0);
 });
+test('no picture is drawn out wide: a flat broad crown is several side by side, out to its edge', () => {
+  for (const kind of [0, 1]) for (const [w, base, h] of [[10, 4.4, 7.3], [10.9, 1, 4.2], [8, 3, 12], [3, 5, 16]]) for (const shrub of [false, true]) {
+    const { V } = crownCards([tree({ near: false, kind, shrub, h, base: shrub ? 0 : base, r: [w, w, w * 0.9, w * 0.8] })], SUN, treeNo), S = new Int16Array(V.buffer), what = JSON.stringify({ kind, w, h, shrub });
+    let out = 0;
+    for (let i = 0; i < V.length; i += 28) {
+      const q = [0, 7, 14, 21].map((k) => [S[(i + k) * 2 + 10], S[(i + k) * 2 + 11]]), X = q.map((v) => v[0]), Y = q.map((v) => v[1]);
+      assert.ok(Math.max(...X) - Math.min(...X) < 1.6 * (Math.max(...Y) - Math.min(...Y)), what);
+      out = Math.max(out, Math.hypot(V[i] - 100, V[i + 1] + 50) + Math.max(...X) / 100);
+    }
+    if (!shrub) assert.ok(out > w * 0.8, `${what} ${out}`);
+  }
+});
 test('no round bushes: scrub is bushes with leaves, down to the ground', () => {
   for (const near of [true, false]) { const { out, n } = corners(tree({ shrub: true, base: 0, h: 2, r: [1.5, 1.5, 1.5, 1.5], near })); assert.ok(n >= 1 && Math.min(...out.map((q) => q[0])) <= 0); }
 });

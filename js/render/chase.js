@@ -546,6 +546,8 @@ export class ChaseView {
       const shrub = t.base === 0, far = best < 0 ? 0.4 : shrub && bd > 90 ? 0.5 : 1; // (past the search's 120 m)
       if (far < 1 && H1(i, 911) > far) continue;
       let r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r, base = t.base;
+      // (no crown is wider than one and a half times its tree's height: several low trees measured as one were a slab in the air)
+      if (!shrub && Math.max(...r) > t.h * 0.75) r = r.map((v) => Math.min(v, t.h * 0.75));
       // a crown out over the course: the runners go under it, so it starts above their heads (low, the lens was in
       // it and the runners behind it); a bush stops at the course's edge
       const room = edge - 0.3, over = !shrub && room < Math.max(...r);

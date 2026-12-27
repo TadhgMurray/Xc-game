@@ -301,18 +301,16 @@ void main() {
   vec2 r = vec2(uRot.y, -uRot.x);
   float far = length(d.xy), end = aC.w * 255.0, crown = step(205.0, end);
   vK = vec3(end < 205.0 || end > 225.0 ? 2.0 : end < 215.0 ? 1.0 - smoothstep(38.0, 56.0, far) : smoothstep(76.0, 98.0, far), end > 205.0 ? 1.0 : 0.0, end > 205.0 ? mod(end + 0.5, 2.0) - 0.5 : 0.0);
-  // (its middle, or a plant's foot, on a whole pixel, and its size in steps of a fiftieth: moved or grown by less than a pixel at a time,
-  // its leaves came and went. One gone for good is drawn as nothing at all)
-  float mid = crown * aN.z, on = vK.x > 0.0 && (crown > 0.5 || far < end) ? 0.01 : 0.0;
-  d.z += 0.01 * mid;
+  // (one gone for good is drawn as nothing at all; aN.z: a crown's middle, a plant's depth to sink by as it goes)
+  float on = vK.x > 0.0 && (crown > 0.5 || far < end) ? 0.01 : 0.0;
+  d += on * vec3(r * aN.x, aN.y - (1.0 - crown) * aN.z * smoothstep(end * 0.7, end, far));
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
   float c2 = fwd * uRot.z - d.z * uRot.w;
-  float px = uLens.w * uLens.z, w = max(c2, 0.05), size = exp2(floor(log2(px / w) * 32.0 + 0.5) / 32.0);
-  vec2 at = floor(vec2(uLens.x * uLens.w + px * c0 / w, uLens.y * uLens.w - px * c1 / w) + 0.5);
-  at += on * size * vec2(aN.x, -uRot.z * (aN.y - mid - (1.0 - crown) * aN.z * smoothstep(end * 0.7, end, far)));
-  gl_Position = c2 < 0.3 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4((at.x * 2.0 / uSize.x - 1.0) * c2, (1.0 - at.y * 2.0 / uSize.y) * c2,
+  float px = uLens.w * uLens.z;
+  float X = uLens.x * uLens.w * c2 + px * c0, Y = uLens.y * uLens.w * c2 - px * c1;
+  gl_Position = vec4(X * 2.0 / uSize.x - c2, c2 - Y * 2.0 / uSize.y,
     (c2 - crown * min(0.6, c2 * 0.1)) * ${Z_A} - ${Z_B}, c2); // (a crown's leaves before its own trunk)
   vC = aC.rgb; vT = aW; vD = far;
   vL = vec2(dot(uSun.xy, r) * (crown > 0.5 ? sign(aN.x) : clamp(aN.x * 3.0 / aN.z, -1.0, 1.0)), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
@@ -328,14 +326,15 @@ void main() {
   // and their light, on a grid that lies still in the picture)
   vec2 at = vT, px = fwidth(vT) * vec2(1024.0, 512.0); float own = 0.0, m = min(px.x, px.y);
   if (m < 0.6) { // (each way by itself: a low wide crown is drawn out sideways)
-    vec2 k = exp2(clamp(floor(-log2(px * 1.7)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
+    vec2 k = exp2(clamp(floor(-log2(px * 2.6)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
     at += (vec2(h, fract(h * 61.7)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * 0.7;
   }
-  vec4 a = textureGrad(tB, at, dFdx(vT) * 1.6, dFdy(vT) * 1.6);
+  float calm = mix(2.4, 1.6, smoothstep(50.0, 90.0, vD)); // (from fewer, bigger leaves than the screen could show: as many as it could, and they came and went at every step)
+  vec4 a = textureGrad(tB, at, dFdx(vT) * calm, dFdy(vT) * calm);
   if (a.a < 0.5) discard;
   if (vK.x < 1.0 && fract(sin(dot(floor(vT * vec2(1024.0, 512.0)), vec2(12.9898, 78.233))) * 43758.5) > vK.x) discard; // (coming in, or going, a leaf at a time)
   if (vK.y > 0.5 ? own + 0.5 > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
-  float t = a.r * 4.25 + vL.x * 0.9 + own * 1.5; // 0 deep in it, 4 in the light
+  float t = a.r * 4.25 + vL.x * 0.9 + own * 1.0; // 0 deep in it, 4 in the light
   vec3 c = a.g > 0.5 ? (vK.z > 0.5 ? vC * 0.8 : vec3(0.31, 0.25, 0.20)) * (0.7 + t * 0.14) : a.g > 2.0 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
     t > 3.2 ? vC * min(1.34, 0.94 / max(vC.r, vC.g)) + vec3(0.04, 0.05, 0.02) : t > 2.3 ? vC * 1.06 : t > 1.3 ? vC * vec3(0.82, 0.85, 0.74) : t > 0.5 ? vC * (vC.r > vC.g ? vec3(0.68, 0.6, 0.62) : vec3(0.6, 0.68, 0.56)) : vC * (vC.r > vC.g ? vec3(0.54, 0.44, 0.5) : vec3(0.42, 0.54, 0.46));
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
