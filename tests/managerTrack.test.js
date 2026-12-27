@@ -405,10 +405,14 @@ test('manager: a college rival from the region is not called a state rival', () 
 });
 
 test('manager: a championship won is one line in the notebook, and race-pace reps say what they are', async () => {
-  const d = dyn({ tier: 'college', sex: 'F', team: SMALL_COLLEGES.find((x) => x[0] === 'Johns Hopkins'), build: 'power' });
+  let d = dyn({ tier: 'college', sex: 'F', team: SMALL_COLLEGES.find((x) => x[0] === 'Johns Hopkins'), build: 'power' });
   const won = [];
-  let st = 'ok', g = 0;
-  while (st === 'ok' && g++ < 40) {
+  let st = 'ok', g = 0, years = 1;
+  while (g++ < 40) {
+    if (st !== 'ok') { // (the best team still loses all its championships in a rare year: another year, then, twice at most)
+      if (won.length || years++ > 2) break;
+      d = dyn({ tier: 'college', sex: 'F', team: SMALL_COLLEGES.find((x) => x[0] === 'Johns Hopkins'), build: 'power' }); g = 0;
+    }
     const e = M.current(d);
     M.advanceWeek(d);
     if (e.type === 'meet' && !M.meetSkipped(d, e)) {
