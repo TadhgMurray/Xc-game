@@ -20,6 +20,7 @@ import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
+import { ropeHex } from './snow.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
@@ -243,6 +244,7 @@ export class ChaseView {
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
+    /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
@@ -1587,7 +1589,7 @@ export class ChaseView {
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
     fog.D = fogD; fog.K = fogK; // (for what is paled as numbers: kept.js)
     if (this.glv?.kept) this.glv.kept.sky = hexInt(th.sky[1]);
-    return { wxs, fogD, fogK, fog, snow: (wxs?.snow ?? 0) * clear };
+    return { wxs, fogD, fogK, fog };
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
   frame(ctx, dt) {
@@ -1612,7 +1614,7 @@ export class ChaseView {
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
-    const { wxs, fogD, fogK, fog, snow } = this.haze();
+    const { wxs, fogD, fogK, fog } = this.haze();
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
@@ -1629,7 +1631,8 @@ export class ChaseView {
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
       const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
       const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
-      gl.draw(ctx, { fogD, fogK, snow, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
+      this.lies = wxs?.snow ?? 0; // (how much snow lies, for the rope: snow.js)
+      gl.draw(ctx, { fogD, fogK, snow: this.lies, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
       if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
@@ -2102,12 +2105,12 @@ export class ChaseView {
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
-      ctx.strokeStyle = F.fog(ROPE, d);
+      ctx.strokeStyle = F.fog(ropeHex(ROPE, this.lies), d);
       for (const side of [-1, 1]) {
         this.sideTo(a.a, side * a.hw);
         if (this.ropes?.inWay(SIDE[0], SIDE[1], a.s)) continue; // (another stretch crosses here)
         const p1 = this.pt(a, side * a.hw, 0.8), p2 = this.pt(b, side * b.hw, 0.8);
-        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ROPE, d), 0);
+        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ropeHex(ROPE, this.lies), d), 0);
         else this.line(ctx, p1, p2);
       }
     }

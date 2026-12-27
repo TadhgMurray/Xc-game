@@ -3,6 +3,7 @@
 // course runs into the screen. Far scenery is parallax tiles (backdrop.js); everything on the
 // course (trees, fans, tape, features) is world-locked and seeded per meter.
 
+import { underRoof } from './barn.js';
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
@@ -1258,13 +1259,15 @@ export class Scene {
   // weather now; without it (track races), the venue's usual sky.
   /** @param {Ctx} ctx @param {number} dt */
   drawWeather(ctx, dt) {
-    const { st, dark, fog, rain, n } = this.sky();
+    const { st, dark, fog, rain, n: all } = this.sky();
+    // (none falls on a lens under a barn's roof; in a hall it is seen past the door, dryHall)
+    const out = this.view === 'chase' && (all || st?.snowing) && !hallIn(this.track.features, this.chase?.cs ?? 0) ? 1 - underRoof(this.track.features, (this.follow?.s ?? this.camS) - 5) : 1, n = Math.round(all * out);
     if (dark > 0.02) { ctx.fillStyle = gloom(dark); this.around(ctx); }
     this.fog(ctx, fog);
     if (this.view === 'chase' && (n > 0 || st?.snowing)) this.dry = this.dryChase();
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
-    if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
+    if (st?.snowing && this.flakes.length && out > 0) this.snowfall(ctx, dt, st, out);
     if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; this.around(ctx); }
     this.dry = this.under = null;
   }
@@ -1341,10 +1344,10 @@ export class Scene {
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
   }
   // Snow and sleet; in the pixel style flakes of one pixel, the bigger ones a little cross.
-  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st */
-  snowfall(ctx, dt, st) {
+  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st @param {number} out how much of it isn't kept off by a roof */
+  snowfall(ctx, dt, st, out) {
     const { W, H, pixel } = this, a = this.dpr, B = new PxBatch(), grey = '#c8d2de';
-    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
+    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160) * out));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
     let i = 0;

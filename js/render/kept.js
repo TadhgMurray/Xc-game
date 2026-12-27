@@ -4,6 +4,7 @@
 // back, a cut at the near plane and a box of its own, some thousands of them a frame. The same numbers are worked out in the
 // same order, so the picture is the same to the pixel (tools/gpucount.cjs --ways 9 --off kept).
 
+import { ropeOn } from './snow.js';
 import { clamp, hexInt, mixInt } from '../util.js';
 import { SPR } from './spriteCorner.js';
 
@@ -178,7 +179,7 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   const w = clamp(0.028 * k, 1, 5), n = Math.max(1, Math.round(w * (Math.abs(M[0]) || 1)));
   const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
   corners(0, x, yt, x + n, yt, x + n, y1, x, y1); v.sc.steady.rect(x, yt, n, y1 - yt);
-  strip(g, 1, hazy(POLE, d, sky, fog), 1, dd);
+  strip(g, 1, hazy(ropeOn(POLE, v.lies ?? 0), d, sky, fog), 1, dd);
   if (A[6] < 0) return true;
   const t = py - 0.95 * k, fw = 0.26 * k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * k;
   const ax = M[0] * px + M[2] * t + M[4], ay = M[1] * px + M[3] * t + M[5], bx = px + fw, by = t + 0.08 * k + wave, cy = t + 0.18 * k;
