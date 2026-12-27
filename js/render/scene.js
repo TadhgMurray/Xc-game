@@ -525,7 +525,7 @@ export class Scene {
     const gray = grayOf(this.race);
     const newQ = () => {
       const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
-      if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
+      if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };
     if (!sh) return newQ();
