@@ -57,7 +57,7 @@ import { migrateHsSchool } from './regions.js';
 import { BASE_LEVEL, UNATTACHED, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule } from './schedule.js';
 import { freshness, ensureTrainingState } from './training.js';
-import { PROGRAMS, programById, programTeam, programRoster, hasTeam } from './programs.js';
+import { PROGRAMS, programById, programTeam, programRoster, hasTeam, isFirst, asIn, FIRST_ONLY } from './programs.js';
 import * as K from './career.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
@@ -88,9 +88,9 @@ import { wasBefore } from '../sim/forecast.js';
  * @typedef {'xc'|'indoor'|'outdoor'} TeamPart
  * @typedef {number|string} EvKey an event in meters, or a relay's key
  * @typedef {{v:1, code:string, name:string, region:string, school:number, seed:number, created:number,
- *   rule:DeadlineRule, college:string|null, go:Record<number, number>, tk?:TrackSeasons}} TeamDef
- *   `go`: when the creator moved each step on
- * @typedef {{region:string, college:string, tk?:TrackSeasons}} Cal the calendar a member's career keeps
+ *   rule:DeadlineRule, college:string|null, go:Record<number, number>, tk?:TrackSeasons, w?:2}} TeamDef
+ *   `go`: when the creator moved each step on; w: made since every college was in the game (without it, the first ones only)
+ * @typedef {{region:string, college:string, tk?:TrackSeasons, w?:2}} Cal the calendar a member's career keeps
  * @typedef {TeamDef|Cal} CalDef what the calendar is worked out from
  * @typedef {{season:number, wi:number, tier:Tier, part:TeamPart}} StepPos
  */
@@ -165,7 +165,7 @@ export function newTeamDef({
   indoor = true,
 }) {
   const tk = track ? { tk: { from: 1, indoor } } : {};
-  return cleanDef({ v: 1, code, name, region, school, seed, created: now, rule, college: null, go: {}, ...tk }, code);
+  return cleanDef({ v: 1, code, name, region, school, seed, created: now, rule, college: null, go: {}, w: 2, ...tk }, code);
 }
 /** @param {unknown} x @param {string} code @returns {TeamDef|null} */
 function cleanDef(x, code) {
@@ -181,7 +181,7 @@ function cleanDef(x, code) {
     v: 1, code, name: cleanText(d.name, 'Team'), region, school: int(was.idx, 0, HS[region].length - 1, 0),
     seed: int(d.seed, 0, 2 ** 31 - 1, 1), created: num(d.created, 0, 1e14, 0), rule: cleanRule(d.rule),
     college: p && bothTeams(p) ? p.id : null, go: cleanGo(d.go),
-    ...(tk ? { tk: { from: int(tk.from, 1, 99, 1), indoor: !!tk.indoor } } : {}),
+    ...(tk ? { tk: { from: int(tk.from, 1, 99, 1), indoor: !!tk.indoor } } : {}), ...(d.w === 2 ? { w: /** @type {const} */ (2) } : {}),
   };
 }
 /** @param {unknown} x @returns {DeadlineRule} */
@@ -197,7 +197,7 @@ function cleanGo(x) {
   return newest(go, KEEP_GO);
 }
 /** @param {import('./career.js').Program} p a program with a men's and a women's team */
-const bothTeams = (p) => hasTeam(p, 'M') && hasTeam(p, 'F');
+const bothTeams = (p) => hasTeam(p, 'M') && hasTeam(p, 'F') && !p.shut;
 /** @param {TeamDef} def */
 export const schoolOf = (def) => HS[def.region][def.school];
 /** @param {number} season @returns {Tier} */
@@ -206,7 +206,8 @@ export function tierOf(season) {
   return season <= 8 ? 'college' : 'pro';
 }
 // programs the team can go to: those with a men's and a women's team
-export const collegeChoices = () => PROGRAMS.filter(bothTeams);
+/** @param {TeamDef} def */
+export const collegeChoices = (def) => PROGRAMS.filter((p) => bothTeams(p) && (def.w || isFirst(p.id)));
 /** @type {Partial<Record<string, string[]>>} */
 const NEAR_NCAA = {
   Northeast: ['Northeast', 'Mid-Atlantic'], California: ['West', 'Mountain'], Northwest: ['West', 'Mountain'],
@@ -215,7 +216,7 @@ const NEAR_NCAA = {
 };
 /** @param {TeamDef} def */
 function defaultCollege(def) {
-  const all = collegeChoices().filter((p) => p.div === 'D1'), near = all.filter((p) => (NEAR_NCAA[def.region] ?? []).includes(p.region));
+  const all = PROGRAMS.filter((p) => isFirst(p.id) && bothTeams(p)).filter((p) => p.div === 'D1'), near = all.filter((p) => (NEAR_NCAA[def.region] ?? []).includes(p.region));
   const list = near.length ? near : all;
   return list[hashStr(def.code + ':' + def.seed) % list.length].id;
 }
@@ -224,7 +225,7 @@ function defaultCollege(def) {
 export const collegeOf = (def) => def.college ?? defaultCollege(/** @type {TeamDef} */ (def));
 /** the team's college program (the default one if none was picked) @param {TeamDef} def */
 export const collegeProg = (def) => {
-  const p = programById(collegeOf(def));
+  const p = asIn(programById(collegeOf(def)), def.w ? null : FIRST_ONLY);
   if (!p) throw new Error(`no program ${collegeOf(def)}`);
   return p;
 };
@@ -273,7 +274,7 @@ function calCareer(def, season, sex) {
   const tier = tierOf(season);
   return {
     tier, sex, season, region: def.region, seed: def.seed, team: teamFor(def, tier, sex),
-    prog: tier === 'college' ? collegeOf(def) : null, ath: null, mates: [], rivals: [], history: [], qual: {},
+    prog: tier === 'college' ? collegeOf(def) : null, old: !def.w, ath: null, mates: [], rivals: [], history: [], qual: {},
   };
 }
 /** @param {TeamDef} def @param {number} season @param {Sex} sex @param {TeamPart} [part] @returns {SchedEntry[]} */
@@ -284,7 +285,7 @@ export function teamSchedule(def, season, sex, part = 'xc') {
     case 'xc': break;
   }
   const t = tierOf(season);
-  if (t === 'college') return collegeCareerSchedule(collegeProg(def), season, sex);
+  if (t === 'college') return collegeCareerSchedule(collegeProg(def), season, sex, def.w ? null : FIRST_ONLY);
   return seasonSchedule(t, def.region, season);
 }
 // step -> { season, wi, tier, part }
@@ -316,7 +317,7 @@ function partOfCareer(c) {
 // the calendar a member's career keeps (the bits of the team that shape it)
 /** @param {TeamDef} def @returns {Cal} */
 export const calOf = (def) => ({
-  region: def.region, college: collegeOf(def), ...(def.tk ? { tk: { ...def.tk } } : {}),
+  region: def.region, college: collegeOf(def), ...(def.tk ? { tk: { ...def.tk } } : {}), ...(def.w ? { w: def.w } : {}),
 });
 /** @param {Career} c @returns {TeamLink|null} the career's link to its team */
 export const linkOf = (c) => (c.mp && 'team' in c.mp ? c.mp : null);
