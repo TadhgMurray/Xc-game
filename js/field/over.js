@@ -77,7 +77,7 @@ export class High extends Over {
   constructor(o) { super(o, 'high', { from: 13.2, ramp: 0.6, near: [5.5, 2.8], early: 2.6, late: 0.55, stride: [1.35, 0.62] }, { want: R.RISE.high + 0.07, down: 0.96 }); }
   /** @param {Stage} S */
   draw(S) {
-    const g = S.ground('high'), b = (g.pt(BAR, 0, 0)?.x ?? 0) - min(230, S.W * 0.2), c = curve(this.gap), run = this.phase === 'run', r = run ? g.pt(c.al, c.ac, 0)?.x ?? b : b, want = max(b - max(0, 860 - S.W / 2), min(b, r + S.W * 0.12)); S.begin(g, this.look(want, run ? 1 : 0.12)); this.lights(S);
+    const g = S.ground('high'), b = (g.pt(BAR, 0, 0)?.x ?? 0) - min(230, S.W * 0.2), c = curve(this.gap), run = this.phase === 'run', r = run ? g.pt(c.al, c.ac, 0)?.x ?? b : b, want = max(S.W / 2, min(b, r + S.W * 0.12)); S.begin(g, this.look(want, run ? 1 : 0.12)); this.lights(S);
     if (run) this.cross(S, S.pt(TK.al, TK.ac, 0)); const top = max(this.bar + 0.25, 2.2); this.upright(S, BAR, UP, top); this.judge(S, BAR - 0.6, 3.6, -PI * 0.6);
     const [pose, at] = this.shape(), front = at.al < BAR - 0.05; if (front) this.crossbar(S, BAR, UP, MAT); S.person(pose, at, this.me, { floor: at.al > BAR + 0.3 ? MAT : 0, flat: 0.27 }); if (!front) this.crossbar(S, BAR, UP, MAT);
     this.upright(S, BAR, -UP, top); this.label(S, [BAR, -UP, top]);

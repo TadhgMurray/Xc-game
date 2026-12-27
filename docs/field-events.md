@@ -11,7 +11,7 @@ further and leaves less time to press. The strip under the picture shows real ti
 | Long | at the board; over it is a foul | the angle |
 | Triple | at the board, then as the foot lands | the third is held, for the angle |
 | High | on the takeoff mark | over the bar, to snap the legs clear |
-| Vault | as the pole is planted | at the top, to let go |
+| Vault | as the pole is planted | at the top, to turn over the bar |
 | Shot, discus, hammer, weight | on the beat of each turn | straight down the middle; off it goes to the side or into the cage |
 | Javelin | at the line; over it is a foul | the angle, by the wind |
 

@@ -101,7 +101,8 @@ export class Stage {
   /** a pennant stuck in the ground @param {number} al @param {number} ac @param {string} col @param {number} h @param {string} [label] */
   flag(al, ac, col, h, label) {
     const a = this.pt(al, ac, 0), b = this.pt(al, ac, h), x = this.fx; if (!a || !b) return; const w = Math.max(4, Math.round(a.k * 0.34)), u = Math.max(3, Math.round(a.k * 0.24)), X = Math.round(a.x), Y = Math.round(b.y), l = Math.round(a.y - b.y);
-    x.fillStyle = '#14182a'; x.fillRect(X - 1, Y - 1, 3, l + 1); x.fillStyle = '#e8e6dc'; x.fillRect(X, Y, 1, l); x.fillStyle = '#14182a'; x.fillRect(X, Y - 1, w + 2, u + 2); x.fillStyle = col; x.fillRect(X + 1, Y, w, u); if (label) this.late.push([a.x + w / 2, b.y - 5, label, col]);
+    x.fillStyle = '#14182a'; x.fillRect(X - 1, Y - 1, 3, l + 1); x.fillStyle = '#e8e6dc'; x.fillRect(X, Y, 1, l); x.fillStyle = '#14182a'; x.fillRect(X, Y - 1, w + 2, u + 2); x.fillStyle = col; x.fillRect(X + 1, Y, w, u); if (!label) return;
+    let y = b.y - 5; const lx = a.x + w / 2; for (const [X2, Y2] of this.late) if (Math.abs(X2 - lx) < 30 && Math.abs(Y2 - y) < 9) y = Y2 - 10; this.late.push([lx, y, label, col]); // (two marks about the same: one over the other)
   }
   /** a round thing: a disc flat to the ground, or a ball (flat 1) @param {Pt} q @param {number} r @param {number} flat @param {string} col @param {string} lit */
   round(q, r, flat, col, lit) {

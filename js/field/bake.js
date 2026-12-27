@@ -17,7 +17,7 @@ export const ART = 2, H = 690;
 const SIDE = { W: 5000, near: 1.55, at: -7 };
 /** from a place in the field: from, to, in the field's own meters (outdoors) @type {Record<string, { W: number, cam: [number, number, number], look: [number, number, number], F?: number, cx?: number, cyS?: number, cs: number }>} */
 const FROM = {
-  high: { W: 2400, cam: [43, -19, 1.6], look: [48.4, -0.6, 1.75], F: 2000, cx: 1500, cyS: 280, cs: 60 },
+  high: { W: 2800, cam: [43, -19, 1.6], look: [48.4, -0.6, 1.75], F: 2000, cx: 1900, cyS: 280, cs: 60 },
   vault: { W: 3000, cam: [45.5, -21, 1.9], look: [45.5, 0, 1.9], F: 1150, cx: 2250, cyS: 440, cs: 60 },
   ring: { W: 1650, cam: [-61, -8, 3.3], look: [-41, -8, -0.2], cs: 290 },
   put: { W: 1650, cam: [-60, -8, 4.2], look: [-41, -8, -1.2], cs: 290 },
