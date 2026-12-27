@@ -822,7 +822,9 @@ export class ChaseView {
    * keeps the course's own heights) @param {number} p */
   elevRaw(p) {
     const tr = this.sc.track, lap = tr.lap, i = Math.round((((p - tr.offset) % lap) + lap) % lap);
-    return i <= tr.D ? tr.elev[i] : elevAtLap(this.sc.course, p);
+    // (nor is a meter first come to on the link from lap to lap the lap's own ground: its height was given the finish straight, and at Mt. SAC
+    // the track sank 5 m along the last lap and rose in a hill past the line)
+    return i <= tr.D && !(this.link && tr.linkAt(i) >= 0) ? tr.elev[i] : elevAtLap(this.sc.course, p);
   }
   /** buildGround, a piece at a time @param {(p: number) => number} elevRaw @returns {Generator<unknown, void>} */
   *buildGroundSteps(elevRaw) {
