@@ -38,7 +38,7 @@ export function* structureSteps(v, land) {
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
-  realBuilds(course.id, S, land);
+  realBuilds(course.id, S, land, v.clearOf());
   if (course.id === 'mandria') castle(S, land);
   if (course.id === 'hopkinton') barn(S, land, v.sc.theme.sun[0] * Math.PI * 2);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
