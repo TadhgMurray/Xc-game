@@ -161,7 +161,7 @@ export function hurtRisk(a, load, vol, riskMul = 1) {
 }
 
 /** A thrower's work goes into two ratings and a multi-eventer's into a dozen: this keeps their years about level. @type {Record<Grp, number>} */
-const PACE = { spr: 1.05, jmp: 1.45, thr: 0.85, mul: 2 };
+const PACE = { spr: 1.05, jmp: 1.45, thr: 0.85, mul: 2.4 };
 /**
  * One week. Out injured, nothing is trained.
  * @param {TfAthlete} a

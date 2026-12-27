@@ -69,15 +69,17 @@ export function groupEvents(g, tier, sex, state = null) {
  * @type {[number, number][]}
  */
 const SCALE = [[0, 0], [35, 40], [50, 59], [60, 70], [69, 79], [76, 85.5], [84, 91], [90, 95], [99, 99]];
-/** @param {number} x @param {0 | 1} from */
-function along(x, from) {
-  const v = Math.max(0, Math.min(99, x)), i = Math.max(1, SCALE.findIndex((p) => v <= p[from])), a = SCALE[i - 1], b = SCALE[i], to = 1 - from;
+/** The ratings an all-rounder has, all of them, to be this good at a multi: lower than a specialist's one. @type {[number, number][]} */
+const ROUND = [[0, 0], [20, 14], [50, 39], [70, 60], [80, 71], [88, 79], [95, 81.5], [99, 83]];
+/** @param {number} x @param {0 | 1} from @param {[number, number][]} [T] */
+function along(x, from, T = SCALE) {
+  const v = Math.max(0, Math.min(99, x)), i = Math.max(1, T.findIndex((p) => v <= p[from])), a = T[i - 1], b = T[i], to = 1 - from;
   return a[to] + (b[to] - a[to]) * (v - a[from]) / (b[from] - a[from]);
 }
 /** @param {number} level */
 export const toEv = (level) => along(level, 0);
-/** The ratings an all-rounder has, all of them, to be this good at a multi: lower than a specialist's one. @param {number} rating */
-export const allRound = (rating) => rating * 0.87 - Math.max(0, rating - 88) * 0.25;
+/** @param {number} rating */
+export const allRound = (rating) => along(rating, 0, ROUND);
 /** @param {number} rating */
 export const fromEv = (rating) => along(rating, 1);
 

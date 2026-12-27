@@ -19,6 +19,10 @@ An athlete's career has `c.grp` (`spr`, `jmp`, `thr`, `mul`; none is distance) a
 A coach's save has `d.job` (`spr`, `jmp`, `thr`, `head`; none is distance) and is kept in the same five slots.
 A save without them opens as distance.
 
+Teams, fields and athletes are reckoned on a distance runner's scale (50 high school, 69 college, 84 pro). Only `ath.tf` is on the
+event ratings' own, where 80 is a state champion. `toEv` and `fromEv` in `tfGroups.js` go between them, and `allRound` gives what a
+multi-eventer needs in each event.
+
 `allEv` is the first season a team's track titles are scored from every event. A new save has 1. A save from before gets its next
 season when it's opened. Titles already won stay. A distance coach is still judged on distance points.
 
