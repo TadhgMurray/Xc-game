@@ -109,15 +109,19 @@ def tags(ids, work):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('ids', nargs='*'); ap.add_argument('--work', default='/tmp/work'); ap.add_argument('--photo', action='store_true', help='the roofs alone'); o = ap.parse_args(); os.makedirs(o.work, exist_ok=True); sys.path.insert(0, HERE)
-    ids = o.ids or sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'js/data/osm')) if f.endswith('.js')); TAGS = {} if o.photo else tags(ids, o.work); n = np.zeros(4, int)
+    ids = o.ids or sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, 'js/data/osm')) if f.endswith('.js')); TAGS = {} if o.photo else tags(ids, o.work); TOLD = json.load(open(os.path.join(HERE, 'outlines.json'))); n = np.zeros(4, int)
     for i in ids:
         f = os.path.join(ROOT, 'js/data/osm', i + '.js'); g = os.path.join(ROOT, 'js/data/built', i + '.js'); h, O = rows(f, 'OSM'); hb, bl = rows(g, 'BUILT') if os.path.exists(g) else ('', []); A = O['blds'] + bl
         C = roofs(i, O['roads'], A); N = np.array([ring(b).min(0).tolist() + ring(b).max(0).tolist() for b in A]).reshape(-1, 4); T = TAGS.get(i, [])
-        X = np.zeros(len(A), int)
+        X = np.array([b[-1] // 32 * 32 if o.photo and len(b) % 2 == 0 else 0 for b in A], int)  # (the roofs alone: the rest as it was)
         for x, y, t in T:  # (the middle Overpass gives is its box's)
             if not len(N): break
             d = np.hypot((N[:, 0] + N[:, 2]) / 2 - x, (N[:, 1] + N[:, 3]) / 2 - y); k = int(np.argmin(d))
             if d[k] < 2: X[k] = made(t)
+        for q in TOLD.get(i, {}).get('looks', []):  # (by a paper or a picture of it, which the map hasn't: tools/lidar/outlines.json)
+            d = np.hypot((N[:, 0] + N[:, 2]) / 2 - q['at'][0], (N[:, 1] + N[:, 3]) / 2 - q['at'][1]); k = int(np.argmin(d))
+            if d[k] > 6: sys.exit(f"{i}: no building at {q['at']}")
+            X[k] = made(q['tags']); C[k] = 1 + ROOFS.index(q['roof']) if 'roof' in q else C[k]
         for b, c, x in zip(A, C, X):
             v = int(c + x)
             if len(b) % 2 == 0: b.pop()

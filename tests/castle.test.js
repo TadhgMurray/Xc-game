@@ -114,3 +114,8 @@ test('from the side the haze lies around the hall, on none of it and nowhere twi
   assert.equal(lay([20, 10, 30, 40, [40, 35, 30, 20]]).filter((v) => v === 1).length, 6000 - 30 * 40 + 8 * 5 + 8 * 10 + 6 * 20); // (and on the ground before it, up to its foot)
   for (const u of [[20, 10, 30, 40], [-40, -5, 90, 50], [60, -5, 90, 80], [-10, -10, 200, 200]]) lay(u).forEach((v, i) => { const x = i % 100, y = (i - x) / 100; assert.equal(v, x >= u[0] && x < u[0] + u[2] && y >= u[1] && y < u[1] + u[3] ? 0 : 1, `${u}: ${x}, ${y}`); });
 });
+
+test('times over the old way up are kept apart from those through the castle; the 5,000 m, which never goes there, keeps its own', () => {
+  const c = /** @type {import('../js/sim/types.js').Course} */ (courseById('mandria')), was = { 5000: 'kfmewl', 6000: '9lkhc5', 7662: 'jhb40g', 8000: '1ybl1ld', 9572: 'gw99la' };
+  for (const [D, v] of Object.entries(was)) (D === '5000' ? assert.equal : assert.notEqual)(routeVersion(c, +D), v, D);
+});

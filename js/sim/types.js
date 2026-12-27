@@ -73,6 +73,7 @@
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {import('./route.js').Route} [route] made for one race, from its real route (route.js): the lap is the race
  * @property {Theme} theme
+ * @property {Record<string, Terrain>} [drawn] stretches, by name, whose ground is drawn as another kind than they are run as
  * @property {number} [rough] tussocks and plow: a cost on every meter
  * @property {[number, number, number]} [ease] from and to on the lap, and what a meter there costs of what it would: a stretch moved to where it
  *   really goes, longer and higher than its meters say, takes as long as before

@@ -427,28 +427,28 @@
    "who": "college men",
    "official": 8000.0,
    "run": [
-    ["lap", 226, 3431],
+    ["lap", 226, 3435],
     ["Around the Last Tree"],
-    ["lap", 2011, 3431],
+    ["lap", 2006, 3435],
     ["Around the Last Tree"],
-    ["lap", 2011, 2019],
+    ["lap", 2006, 2014],
     ["Straight Past the Pond"],
-    ["lap", 2460, 2953],
+    ["lap", 2455, 2957],
     ["Down to the Road"],
     ["Up the Park Road"],
     ["Across to the Trail"],
-    ["lap", 3508, 5226]
+    ["lap", 3512, 5226]
    ],
-   "length": 7777,
+   "length": 7795,
    "source": "PacWest Conference championships manual of 2023: the map and the turn by turn description"
   },
   "6000": {
    "who": "college women",
    "official": 6000.0,
    "run": [
-    ["lap", 226, 3067],
+    ["lap", 226, 3071],
     ["The Disc Golf Loop"],
-    ["lap", 3160, 5226]
+    ["lap", 3164, 5226]
    ],
    "length": 5976,
    "source": "PacWest Conference championships manual of 2023: the map and the turn by turn description. From the end of the dirt road to the parking lot the map's line is good to about 15 m"

@@ -13,8 +13,9 @@ import { mtsacRoped } from './mtsacProps.js';
  * The rope between two stakes, about 6 m of it: x0, y0, z0 .. of 13 points along it (P, 39 numbers a span), the ground under its middle
  * (M, x, y, z), the course's meter at each end (S) and which side of the way it is on.
  * @typedef {{ n: number, n0: number, after: number, P: Float32Array, M: Float32Array, S: Float32Array, side: Int8Array, last: Uint8Array,
- *   inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
+ *   within: (x: number, y: number) => boolean, inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
  * n0: how many of them stand from the start (first in the lists); the rest are put up once everyone is past race meter `after`.
+ * within: whether someone standing at (x, y), back from the edge of the way, is on the wrong side of a rope moved out from it (even), in it, or in a wall;
  * inWay: whether something at (x, y), by the way at race meter s, stands in another stretch's; clear: how far outside them all it is (negative: inside), late: once the field has gone from the start
  */
 
@@ -157,7 +158,7 @@ export function* ropeSteps(v, to) {
   yield;
   const all = spare([...runs.filter((r) => !r.late), ...tied(W, v, runs)]);
   meet(W, all);
-  return yield* spansOf(v, W, all);
+  return yield* spansOf(v, W, all, even(v, W, all));
 }
 
 /** no end of a rope in anybody's way, where the way widens all at once @param {Way} W @param {number[]} L @param {boolean} late */
@@ -270,12 +271,142 @@ function meet(W, runs) {
   }
 }
 
+/** how far from where it was a rope is moved to run even (m), how far to each side of a kink, and what counts as one: that much of a turn
+ * one way and that much back (radians) within REACH / 2 */ const MOST = 1.6, REACH = 12, KINK = 0.2;
+/** the furthest in the way a rope drawn even may come: a little short of LANE */ const NIGH = 0.35;
+/** whether (x, y) is in a building close to the course, or within m of its wall @param {View} v @param {number} x @param {number} y @param {number} m */
+export function byWall(v, x, y, m) {
+  for (const { p, x0, x1, y0, y1 } of v.tall ?? []) {
+    if (x < x0 - m || x > x1 + m || y < y0 - m || y > y1 + m) continue;
+    let o = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [ax, ay] = p[j], [bx, by] = p[i], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < m) return true;
+      if ((by > y) !== (ay > y) && x < ((ax - bx) * (y - by)) / (ay - by) + bx) o = !o;
+    }
+    if (o) return true;
+  }
+  return false;
+}
+
+/**
+ * Kinks taken out: where two passes run side by side a few meters apart, the rope goes from the edge of one to the edge of the other and
+ * swung out and in between. Pulled even there, away from the way and never further into it than it was, nor nearer a wall than half a meter.
+ * @param {View} v @param {Way} W @param {Run[]} runs @returns {number[]} each point moved: from x, y, how far, which way (dx, dy)
+ */
+function even(v, W, runs) {
+  /** @type {number[]} */ const moved = [];
+  /** ropes tied end to end are one line here: which end of which rope is at each place @type {Map<string, [number, number][]>} */ const ends = new Map();
+  const name = (/** @type {number[]} */ L, /** @type {number} */ k) => `${L[k].toFixed(2)},${L[k + 1].toFixed(2)}`;
+  runs.forEach(({ L }, r) => { for (const e of [0, 1]) { const n = name(L, e ? L.length - 3 : 0), g = ends.get(n); if (g) g.push([r, e]); else ends.set(n, [[r, e]]); } });
+  /** @param {number} r @param {number} e @returns {[number, number] | null} */
+  const next = (r, e) => { const g = ends.get(name(runs[r].L, e ? runs[r].L.length - 3 : 0)) ?? [], q = g.length === 2 ? g.find((a) => a[0] !== r) : null; return q && runs[q[0]].late === runs[r].late ? q : null; };
+  /** @type {Set<number>} */ const seen = new Set();
+  for (let r0 = 0; r0 < runs.length; r0++) {
+    if (seen.has(r0)) continue;
+    // back to where the line begins, then along it
+    let r = r0, e = 0;
+    for (/** @type {[number, number] | null} */ let q = next(r, e), n = 0; q && q[0] !== r0 && n < runs.length; q = next(r, e), n++) { r = q[0]; e = 1 - q[1]; }
+    /** each point of it: its place, where that is kept @type {number[]} */ const P = [];
+    /** @type {[number[], number][][]} */ const own = [];
+    /** @type {[number, number] | null} */ let to = [r, e];
+    while (to && !seen.has(to[0])) {
+      const q = to;
+      const { L } = runs[q[0]], n = L.length / 3;
+      seen.add(q[0]);
+      for (let j = 0; j < n; j++) { const k = (q[1] ? n - 1 - j : j) * 3; if (!j && own.length) own[own.length - 1].push([L, k]); else { P.push(L[k], L[k + 1]); own.push([[L, k]]); } }
+      to = next(q[0], 1 - q[1]);
+    }
+    smooth(v, W, P, own, runs[r].late, moved);
+  }
+  return moved;
+}
+
+/** @param {View} v @param {Way} W @param {number[]} P a line's points @param {[number[], number][][]} own where each is kept @param {boolean} late
+ * @param {number[]} moved */
+// eslint-disable-next-line max-params -- a line, and where it is kept
+function smooth(v, W, P, own, late, moved) {
+  const n = own.length, at = new Float64Array(n), turn = new Float64Array(n);
+  for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(P[k * 2] - P[k * 2 - 2], P[k * 2 + 1] - P[k * 2 - 1]);
+  // (the way it goes over a meter each side of a point)
+  const way = (/** @type {number} */ a, /** @type {number} */ b) => Math.atan2(P[b * 2 + 1] - P[a * 2 + 1], P[b * 2] - P[a * 2]);
+  for (let k = 1, a = 0, b = 1; k + 1 < n; k++) {
+    while (a + 1 < k && at[k] - at[a + 1] >= 0.9) a++;
+    while (b < n - 1 && (b <= k || at[b] - at[k] < 0.9)) b++;
+    const t = way(k, b) - way(a, k);
+    turn[k] = Math.atan2(Math.sin(t), Math.cos(t)) * Math.min(1, (at[k + 1] - at[k - 1]) / 2 / 0.9);
+  }
+  for (let k = 1, last = -1; k + 1 < n; k++) {
+    if (k <= last) continue;
+    let l = 0, r = 0, q = k;
+    for (; q + 1 < n && at[q] - at[k] < REACH / 2; q++) if (turn[q] > 0) l += turn[q]; else r -= turn[q];
+    if (Math.min(l, r) < KINK) continue;
+    let a = k, b = q - 1;
+    while (a > 0 && at[k] - at[a] < REACH / 2) a--;
+    while (b < n - 1 && at[b] - at[q - 1] < REACH / 2) b++;
+    pull(v, W, P, own, a, b, late, moved);
+    last = q - 1;
+  }
+}
+
+/** points a to b of a line drawn even between them @param {View} v @param {Way} W @param {number[]} P @param {[number[], number][][]} own @param {number} a @param {number} b @param {boolean} late
+ * @param {number[]} moved */
+// eslint-disable-next-line max-params -- a stretch of a line, and where it is kept
+function pull(v, W, P, own, a, b, late, moved) {
+  const was = P.slice(a * 2, b * 2 + 2), most = [];
+  /** how far in the way (x, y) is, asked for from point q's own meter (a rope put up later is let be on the start's old ground along it)
+   * @param {number} x @param {number} y @param {number} q */
+  const depth = (x, y, q) => { const [L, i] = own[q][0]; return deep(W, x, y, L[i + 2], 0.001, late); };
+  /** how far in the way the rope is at most from (x, y) to point q @param {number} x @param {number} y @param {number} q */
+  const between = (x, y, q) => {
+    const dx = P[q * 2] - x, dy = P[q * 2 + 1] - y, n = Math.max(2, Math.ceil(Math.hypot(dx, dy) / 0.8));
+    let d = -9;
+    for (let i = 1; i < n; i++) d = Math.max(d, depth(x + (dx * i) / n, y + (dy * i) / n, q));
+    return d;
+  };
+  for (let k = a; k <= b; k++) { const d = depth(P[k * 2], P[k * 2 + 1], k); most.push(d > LANE ? d : Math.max(0, Math.min(0.25, d))); }
+  /** the same on the way from each to the next @type {number[]} */ const mid = [];
+  for (let k = a + 1; k <= b; k++) mid.push(Math.max(NIGH, between(P[k * 2], P[k * 2 + 1], k - 1)));
+  /** whether point k at (x, y) would have the rope further in the way on the way to point q than it was @param {number} x @param {number} y @param {number} k @param {number} q */
+  const into = (x, y, k, q) => { const d = between(x, y, q); return d > NIGH && d > between(P[k * 2], P[k * 2 + 1], q); };
+  // (freely first; where a straight between two points then cuts into the way around a bend, again and with an eye on those)
+  for (const wary of [false, true]) {
+    for (let i = 0; i < 60; i++) for (let k = a + 1; k < b; k++) {
+      const o = (k - a) * 2, da = Math.hypot(P[k * 2] - P[k * 2 - 2], P[k * 2 + 1] - P[k * 2 - 1]), db = Math.hypot(P[k * 2 + 2] - P[k * 2], P[k * 2 + 3] - P[k * 2 + 1]), f = da / (da + db || 1);
+      // (halfway to straight between its neighbors, where it lies between them now)
+      const x = (P[k * 2] + P[k * 2 - 2] + (P[k * 2 + 2] - P[k * 2 - 2]) * f) / 2, y = (P[k * 2 + 1] + P[k * 2 - 1] + (P[k * 2 + 3] - P[k * 2 - 1]) * f) / 2;
+      if (Math.hypot(x - was[o], y - was[o + 1]) > MOST || depth(x, y, k) > most[k - a] || byWall(v, x, y, 0.5)) continue;
+      if (wary && (into(x, y, k, k - 1) || into(x, y, k, k + 1))) continue;
+      P[k * 2] = x; P[k * 2 + 1] = y;
+    }
+    let cuts = false;
+    for (let k = a + 1; k <= b && !cuts; k++) cuts = between(P[k * 2], P[k * 2 + 1], k - 1) > mid[k - a - 1];
+    if (wary || !cuts) break;
+    for (let k = 0; k < was.length; k++) P[a * 2 + k] = was[k];
+  }
+  for (let k = a + 1; k < b; k++) {
+    const x = was[(k - a) * 2], y = was[(k - a) * 2 + 1], d = Math.hypot(P[k * 2] - x, P[k * 2 + 1] - y);
+    for (const [L, i] of own[k]) { L[i] = P[k * 2]; L[i + 1] = P[k * 2 + 1]; }
+    if (d > 0.15) moved.push(x, y, d, (P[k * 2] - x) / d, (P[k * 2 + 1] - y) / d);
+  }
+}
+
 /** the ropes set on their stakes: one at each end and every 6 m or so between @param {View} v @param {Way} W @param {Run[]} runs
- * @returns {Generator<void, Ropes>} */
-function* spansOf(v, W, runs) {
+ * @param {number[]} moved @returns {Generator<void, Ropes>} */
+function* spansOf(v, W, runs, moved) {
   const counts = runs.map(({ L }) => Math.max(1, Math.round(long(L) / STAKES))), n = counts.reduce((a, b) => a + b, 0), Q = (PTS + 1) * 3;
   /** @type {Ropes} */
   const R = { n, n0: counts.reduce((a, b, r) => a + (runs[r].late ? 0 : b), 0), after: W.wide - BEHIND, P: new Float32Array(n * Q), M: new Float32Array(n * 3), S: new Float32Array(n * 2), side: new Int8Array(n), last: new Uint8Array(n),
+    within: (x, y) => {
+      if (byWall(v, x, y, 0.3)) return true;
+      for (let k = 0; k < moved.length; k += 5) {
+        const dx = x - moved[k], dy = y - moved[k + 1];
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) continue;
+        const out = dx * moved[k + 3] + dy * moved[k + 4];
+        if (out > -1 && out < moved[k + 2] + 0.9 && Math.abs(dx * moved[k + 4] - dy * moved[k + 3]) < 0.8) return true;
+      }
+      return false;
+    },
     inWay: (x, y, s) => deep(W, x, y, W.first[Math.max(0, Math.min(W.n - 1, Math.round(s) + BEHIND))] - BEHIND) > LANE, clear: (x, y, late) => -deep(W, x, y, NaN, 0, late) };
   let i = 0;
   for (let r = 0; r < runs.length; r++) {

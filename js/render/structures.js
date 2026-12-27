@@ -144,6 +144,25 @@ export function buildsInScrub(v, list) {
   v.scrub = { x0, y0, nx, ny, H };
 }
 
+/** The houses within 9 m of the course among what is solid there (View.tall): the grass is drawn over the 3D picture, and showed through one's wall.
+ * @param {View} v @param {number[][]} blds [height, x, y, ...] @param {(x: number, y: number) => number} land */
+export function housesTall(v, blds, land) {
+  const clear = v.clearOf(), near = [];
+  for (const b of blds) {
+    /** @type {[number, number][]} */ const p = [];
+    for (let k = 1; k + 1 < b.length; k += 2) p.push([b[k], b[k + 1]]);
+    if (!p.some(([x, y], i) => {
+      const q = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(q[0] - x, q[1] - y) / 4) || 1;
+      for (let k = 0; k < n; k++) if (!clear(x + ((q[0] - x) * k) / n, y + ((q[1] - y) * k) / n, 9)) return true;
+      return false;
+    })) continue;
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    // (to its eaves: a house's height is to its ridge)
+    near.push({ p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), top: Math.max(...p.map(([x, y]) => land(x, y))) + Math.max(2.2, b[0] - 3.2), w: [0, 0, 0, 0] });
+  }
+  if (near.length) v.tall = [...v.tall ?? [], ...near];
+}
+
 /** The roads around a course (OpenStreetMap), a bridge of theirs that would stand in its way (a big race's start can be 80 m
  * across) laid on the ground instead. @param {View} v @param {any[][]} roads [kind, lanes, bits (2: a bridge), x, y, ...]
  * @param {(x: number, y: number) => number} land @returns {Generator<void, any[][]>} a road a step */
