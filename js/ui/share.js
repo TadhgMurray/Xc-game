@@ -46,10 +46,15 @@ export function toShare(race, { myTeam = null, focus = null, lines = [], title, 
   const won = teams.length > 1 && !race.course.track && teams[0].teamId === r.teamId && (r.isPlayer || r.teamId === myTeam);
   return { s: { ...base, k: 'run', place: r.place, n: of, t: r.time, name: fullName(r.ath), win: won ? teams[0].score : null, mark: r.isPlayer ? markOf(lines, r.place === 1) : '' }, race, who: r, tape, note: r.isPlayer ? note : null };
 }
-/** the panel @param {ToShare} x */
+/** the panel; from a page open since before the site was made anew it may be gone: the results stay up, and say so @param {ToShare} x */
 export async function openShare(x) {
   const s = okShared(x.s); // (what the picture says is what is kept)
-  if (s) try { (await import('./sharePanel.js')).sharePanel({ ...x, s }); } catch (e) { console.warn('share', e); }
+  if (!s) return;
+  try { (await import('./sharePanel.js')).sharePanel({ ...x, s }); } catch (e) {
+    console.warn('share', e);
+    const t = document.getElementById('toast');
+    if (t) { t.textContent = 'Sharing couldn’t be opened. Check your connection, or reload the page and share your next race.'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 7000); }
+  }
 }
 /** the game's own address, from the home screen: the phone's share sheet, or copied @param {HTMLElement} b its button */
 export async function shareGame(b) {
