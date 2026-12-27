@@ -17,6 +17,7 @@ import { bakeSteps, blocksTo } from './farFans.js';
 /** @param {import('../sim/track.js').Track} tr @param {string} type */
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
 /** how far past where it stands the lens has gone by it, m */ const BY = 3;
+/** a barrier farther than this is only its faces (chaseProps.js farBarrier), m */ const PLAIN = 60;
 /** a box to ask the ground about */ const B = new Float32Array(8);
 
 /** a farther one isn't a pixel of the picture: chaseProps.js fan() draws them no smaller @param {View} v @param {number} unit */
@@ -69,7 +70,8 @@ export function* standSteps(v) {
     for (const side of [-1, 1]) {
       const at = standing(v, m, side * (v.hw(m) + 0.2));
       // (one across another stretch's way, only once that has been run)
-      put({ s: m, k: 'scn', draw: (/** @type {any} */ ctx, /** @type {any} */ fog) => barrier(v, ctx, m, side, fog) }, at, 2.5, [v.ropes?.inWay(at[0], at[1], m) ? m - 650 : -Infinity, Infinity]);
+      const it = (/** @type {boolean} */ faces) => /** @type {any} */ ({ s: m, k: 'scn', ...(faces ? { faces } : {}), draw: (/** @type {any} */ ctx, /** @type {any} */ fog, /** @type {any} */ _i, w = v) => barrier(w, ctx, m, side, fog) });
+      put({ ...it(false), afar: it(true) }, at, 2.5, [v.ropes?.inWay(at[0], at[1], m) ? m - 650 : -Infinity, Infinity]);
     }
   }
   if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
@@ -96,7 +98,7 @@ export function standItems(v, items, cs) {
     const it = L[i];
     if (it.k === 'mill') { if (it.f.at + 14 > cs + 1) it.s = Math.max(cs + 1, it.f.at + 9.5); } // (sorted by its far end while the lens passes it)
     else if (it.k === 'hay' && it.f.at < cs + 0.5 && it.f.at > cs - 3) continue; // (under the lens)
-    items.push(it);
+    items.push(it.k === 'scn' && dx * dx + dy * dy > PLAIN * PLAIN ? /** @type {any} */ (it).afar ?? it : it);
   }
 }
 

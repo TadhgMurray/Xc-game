@@ -600,7 +600,14 @@ export function kmBox(v, s) {
  * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s where it's sorted: the ground's height there, with no land
  */
 export function underTent(v, ctx, t, s) {
-  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
+  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s);
+  if (keeping(v)) { // (far off, its shade alone: the people are with the far fans)
+    const E = (/** @type {number} */ u, /** @type {number} */ w) => /** @type {Vec3} */ ([t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + 0.02]);
+    /** @type {any} */ (v).ref = [t.x, t.y]; ctx.globalAlpha = 0.28;
+    v.poly(ctx, [E(-1.5, -1.5), E(1.5, -1.5), E(1.5, 1.5), E(-1.5, 1.5)], '#0f160a'); ctx.globalAlpha = 1;
+    return;
+  }
+  const p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k < 0.25 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
   const h = 1.5;
   /** @param {number} u @param {number} w @param {number} zz @returns {Vec3} */
@@ -623,6 +630,7 @@ export const tentPeople = (v, t, z = v.gnd ? v.landZ(t.x, t.y) : 0) => [0, 1].ma
  * @param {number} side @param {Fog} fog
  */
 export function barrier(v, ctx, s, side, fog) {
+  if (keeping(v)) { farBarrier(v, ctx, s, side, fog); return; }
   const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2);
   const o2 = side * (v.hw(s + 2.4) + 0.2);
   /** (its feet on the ground beside the course, not at the course's middle's height: edge())
@@ -632,7 +640,6 @@ export function barrier(v, ctx, s, side, fog) {
   const panel = (h0, h1) => [P(q, o, h0), P(q2, o2, h0), P(q2, o2, h1), P(q, o, h1)];
   const p = v.proj(...P(q, o, 0));
   if (!p || p.k < 1) return;
-  const ADS = ['#c8102e', '#1f4f9e', '#f2c230', '#1d6b3c', '#f4f4f0', '#2b2b2b'];
   const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)];
   v.poly(ctx, panel(0.12, 0.95), fog(ad, p.d));
   // a stripe, like a printed name
@@ -642,6 +649,19 @@ export function barrier(v, ctx, s, side, fog) {
   ctx.strokeStyle = fog('#b8bcc0', p.d); ctx.lineWidth = Math.max(1, 0.04 * p.k);
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
+
+/** whether what is drawn is being kept (kept.js) @param {View} v */
+const keeping = (v) => !!(/** @type {any} */ (v).keeps);
+/** the same far off, all of it faces (kept.js): its rail and post a hand wide @param {View} v @param {Ctx} ctx @param {number} s @param {number} side @param {Fog} fog */
+function farBarrier(v, ctx, s, side, fog) {
+  const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2), o2 = side * (v.hw(s + 2.4) + 0.2);
+  /** @param {number} a @param {number} b @param {string} c */
+  const band = (a, b, c) => v.poly(ctx, [v.edge(q, o, a), v.edge(q2, o2, a), v.edge(q2, o2, b), v.edge(q, o, b)], c);
+  const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)], [x, y] = v.edge(q, o, 0);
+  /** @type {any} */ (v).ref = [x, y];
+  band(0.12, 0.95, fog(ad, 0)); band(0.45, 0.6, fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', 0)); band(1.01, 1.09, fog('#b8bcc0', 0));
+}
+/** what is on the barriers */ const ADS = ['#c8102e', '#1f4f9e', '#f2c230', '#1d6b3c', '#f4f4f0', '#2b2b2b'];
 
 /**
  * The start's arch. The race begins with the camera a few meters behind it, so it fades out as a leg or the banner comes

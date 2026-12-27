@@ -242,6 +242,7 @@ export class ChaseScenery {
   /** @type {Generator<unknown, void> | undefined} what warm makes, under way */ warmG;
   /** @type {{ a: Sample, b: Sample, o: Near } | null} */ pend = null;
   /** @type {Thing[] | null} */ things = null;
+  /** the far tents' shades, for a ground @type {{ G: unknown, M: Map<Thing, Item> } | undefined} */ _shades;
   /** the deep crowd by the meter, for a theme @type {{ th: unknown, at: Map<number, Item[]> } | undefined} */ _crowd;
   /** @type {string | null} */ skyKey = null;
   /** @type {{ c: HTMLCanvasElement, q: number } | null} */ pano = null;
@@ -849,7 +850,17 @@ export class ChaseScenery {
       let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
       const s = cs + ds;
       // wx, wy: where it stands, for chase.js to stand it on the nearest ground drawn there (reground)
-      if (cv.glv ? inSight(cv, t.x, t.y, cv.landZ(t.x, t.y), 3) : s > cs + 2 && s < sMax) list.push(
+      if (cv.glv && cv.gnd) {
+        if (!inSight(cv, t.x, t.y, cv.landZ(t.x, t.y), 3)) continue;
+        if (Math.hypot(t.x - cv.cam.x, t.y - cv.cam.y) > 60) { // (its shade alone, the same every frame)
+          if (this._shades?.G !== cv.gnd) this._shades = { G: cv.gnd, M: new Map() };
+          let it = this._shades.M.get(t);
+          if (!it) this._shades.M.set(t, it = /** @type {Item} */ (/** @type {any} */ ({ s, k: 'scn', wx: t.x, wy: t.y, faces: true, draw: (/** @type {any} */ ctx, /** @type {any} */ _f, /** @type {any} */ q, w = cv) => underTent(w, ctx, t, q.s) })));
+          list.push(it);
+          continue;
+        }
+      }
+      if ((cv.glv && cv.gnd) || (s > cs + 2 && s < sMax)) list.push(
           { s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, _fog, it) => underTent(cv, ctx, t, it.s) });
     }
     const tr = sc.track;
