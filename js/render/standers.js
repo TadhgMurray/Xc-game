@@ -1,0 +1,99 @@
+// What stands by a cross country course in the 3D behind view, by where it stands: the fans, the crowds, the distance boards, the
+// mills, the bales, the barriers at the end. (By the meter of the course ahead, as it was, those on the hill across a loop weren't
+// there until the way to them was under 650 m, and then they all were at once.) Worked out once for a race's course.
+//
+// A lap run again has other people at the same place: there is whoever the lens passes next, so nobody changes but behind it.
+
+import { clamp } from '../util.js';
+import { barrier, standing } from './chaseProps.js';
+
+/** @typedef {import('./chase.js').ChaseView} View */
+/** @typedef {import('./chase.js').Item} Item */
+/** L: them; X: where each stands and how far around it reaches (x, y, z, r); A: from which meter of the lens's to which each is there
+ * @typedef {{ th: unknown, G: unknown, T: unknown, L: Item[], X: Float64Array, A: Float64Array }} Standers */
+
+/** @param {import('../sim/track.js').Track} tr @param {string} type */
+const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
+/** how far past where it stands the lens has gone by it, m */ const BY = 3;
+/** a box to ask the ground about */ const B = new Float32Array(8);
+
+/** a farther one isn't a pixel of the picture: chaseProps.js fan() draws them no smaller @param {View} v @param {number} unit */
+const farthest = (v, unit) => v.sc.opts.reach ?? Math.max(650, (v.F * unit) / 1.2);
+
+/** the lens's meters between which who stands at race meter m is there @param {View} v @param {number} m @returns {[number, number]} */
+function turns(v, m) {
+  const tr = v.sc.track, R = v.sc.course.route;
+  let was = -1, next = -1;
+  if (R && m >= 0 && m <= tr.D) {
+    for (let q = R.same[m]; q >= 0; q = R.again[q]) if (q < m) was = q; else if (q > m) { next = q; break; }
+  } else if (!R) { was = m - v.lap; next = m + v.lap <= tr.D + 40 ? m + v.lap : -1; }
+  return [was >= 0 ? was + BY : -Infinity, next >= 0 ? m + BY : Infinity];
+}
+
+/** worked out some meters at a time @param {View} v @returns {Generator<void, Standers>} */
+export function* standSteps(v) {
+  const tr = v.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), scn = v.scn;
+  const o = { th: v.sc.theme, G: v.gnd, T: v.terrain }, L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
+  /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
+  const put = (it, at, r, when) => { L.push(it); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
+  for (let m = 0; m <= D + 40; m++) {
+    if (m % 200 === 199) yield;
+    const one = /** @type {any[]} */ ([]);
+    v.alongAt(one, m, bridges);
+    if (scn && m >= 1 && m < D + 30) one.push(...scn.crowdAt(m));
+    if (!one.length) continue;
+    const when = turns(v, m);
+    for (const it of one) {
+      if (it.k === 'fan') { put(it, standing(v, it.s, it.side * (v.hw(it.s) + it.off)), 1.6, when); it.kept = true; continue; }
+      const [sd, off] = v.kmPlace(it.s);
+      put(it, standing(v, it.s, sd * (v.hw(it.s) + off)), 2.5, when);
+    }
+  }
+  yield;
+  for (const k of /** @type {const} */ (['mill', 'hay'])) for (const f of featuresOf(tr, k)) {
+    const s = k === 'mill' ? f.at + 9.5 : f.at + 0.3;
+    put(/** @type {Item} */ ({ s, clipS: s, k, f }), standing(v, clamp(f.at, 0, D), 0), k === 'mill' ? 16 : v.hw(f.at) + 1, turns(v, Math.round(f.at)));
+  }
+  if (scn) for (let m = Math.ceil((D - 150) / 2.5) * 2.5; m < D + 25; m += 2.5) {
+    if (tr.terr[tr.idx(clamp(m, 0, D - 1))] === 'track') continue;
+    for (const side of [-1, 1]) {
+      const at = standing(v, m, side * (v.hw(m) + 0.2));
+      // (one across another stretch's way, only once that has been run)
+      put({ s: m, k: 'scn', draw: (/** @type {any} */ ctx, /** @type {any} */ fog) => barrier(v, ctx, m, side, fog) }, at, 2.5, [v.ropes?.inWay(at[0], at[1], m) ? m - 650 : -Infinity, Infinity]);
+    }
+  }
+  return { ...o, L, X: Float64Array.from(X), A: Float64Array.from(A) };
+}
+
+/** those of them the lens can see, onto items @param {View} v @param {Item[]} items @param {number} cs */
+export function standItems(v, items, cs) {
+  let W = v.stand;
+  if (!W || W.th !== v.sc.theme || W.G !== v.gnd || W.T !== v.terrain) {
+    const g = standSteps(v);
+    let r = g.next();
+    while (!r.done) r = g.next();
+    W = v.stand = r.value;
+  }
+  const { L, X, A } = W, cx = v.cam.x, cy = v.cam.y;
+  const far = farthest(v, v.artUnit()), R2 = far * far;
+  for (let i = 0, a = 0, o = 0; i < L.length; i++, a += 2, o += 4) {
+    if (cs <= A[a] || cs > A[a + 1]) continue;
+    const dx = X[o] - cx, dy = X[o + 1] - cy;
+    if (dx * dx + dy * dy > R2 || !inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) continue;
+    const it = L[i];
+    if (it.k === 'mill') { if (it.f.at + 14 > cs + 1) it.s = Math.max(cs + 1, it.f.at + 9.5); } // (sorted by its far end while the lens passes it)
+    else if (it.k === 'hay' && it.f.at < cs + 0.5 && it.f.at > cs - 3) continue; // (under the lens)
+    items.push(it);
+  }
+}
+
+/** whether the lens could see what stands at (x, y, z), r around: in the picture, and no hill before it @param {View} v @param {number} x @param {number} y
+ * @param {number} z @param {number} r */
+// eslint-disable-next-line max-params -- a couple of thousand a frame
+export function inSight(v, x, y, z, r) {
+  const g = v.glv;
+  if (!g) return true;
+  if (g.out(x, y, z + 1, r + 1)) return false;
+  B[2] = x - r; B[3] = y - r; B[4] = z - 0.5; B[5] = x + r; B[6] = y + r; B[7] = z + 2 + r;
+  return !g.hid(B, 0, 0, 0);
+}

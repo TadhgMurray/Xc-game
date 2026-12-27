@@ -12,6 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
+import { inSight } from './standers.js';
 import { FIELDS, onGround, onRoad, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
 import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
@@ -848,12 +849,12 @@ export class ChaseScenery {
       let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
       const s = cs + ds;
       // wx, wy: where it stands, for chase.js to stand it on the nearest ground drawn there (reground)
-      if (s > cs + 2 && s < sMax) list.push(
+      if (cv.glv ? inSight(cv, t.x, t.y, cv.landZ(t.x, t.y), 3) : s > cs + 2 && s < sMax) list.push(
           { s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, _fog, it) => underTent(cv, ctx, t, it.s) });
     }
-    this.crowds(list, cs, sMax);
     const tr = sc.track;
-    for (let mm = Math.ceil(Math.max(cs + 2, D - 150) / 2.5) * 2.5; mm < Math.min(sMax, D + 25); mm += 2.5) {
+    if (!cv.glv) this.crowds(list, cs, sMax); // (in 3D: standers.js, and the barriers)
+    if (!cv.glv) for (let mm = Math.ceil(Math.max(cs + 2, D - 150) / 2.5) * 2.5; mm < Math.min(sMax, D + 25); mm += 2.5) {
       if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track') continue;
       for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
     }

@@ -204,7 +204,7 @@ void main() {
     if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
     if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
     if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
-    c = gC * (1.0 - a.a) + a.rgb;
+    c = mix(gC * (1.0 - a.a) + a.rgb, gC, smoothstep(240.0, 340.0, vD)); // (gone by there, where it is finer than a pixel: no edge to it)
   }
   if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
@@ -1488,16 +1488,16 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900, how: 0 });
-      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true, how: 0 });
+      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), how: 0 });
+      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 900 });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), worn: true, how: 0 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
-      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550, how: 0 });
+      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, how: 0 });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -2177,7 +2177,7 @@ export class GroundGL {
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 600 : 0, of: fine ? 'built fine' : 'built' });
       yield;
     }
   }
@@ -2188,7 +2188,7 @@ export class GroundGL {
    * @param {boolean} late those put up once the field has gone from the start (ropes.js)
    */
   *ropeMesh(tex, late) {
-    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), Q = (PTS + 1) * 3;
+    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), w = rgb('#ece8de'), Q = (PTS + 1) * 3;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
     /** @type {number[]} */ const V = [];
@@ -2196,11 +2196,17 @@ export class GroundGL {
     for (let i = late ? R?.n0 ?? 0 : 0; i < ((late ? R?.n : R?.n0) ?? 0); i++) {
       if (i % 200 === 199) yield;
       // (from stake to stake, by the third; each span's own middle with every corner, so all of it goes at once where it is drawn near)
-      const { P, M } = /** @type {import('./ropes.js').Ropes} */ (R);
+      const { P, M, last } = /** @type {import('./ropes.js').Ropes} */ (R);
       for (let q = 0; q <= PTS; q += 4) {
         const o = i * Q + q * 3, k = V.length / 13;
         V.push(P[o], P[o + 1], P[o + 2] - 0.05, c[0], c[1], c[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
         if (q) I.push(k - 1, k);
+      }
+      // (and its stakes: chaseProps.js stake)
+      for (const q of last[i] ? [0, PTS] : [0]) {
+        const o = i * Q + q * 3, k = V.length / 13;
+        for (const h of [-0.86, 0.09]) V.push(P[o], P[o + 1], P[o + 2] + h, w[0], w[1], w[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
+        I.push(k, k + 1);
       }
     }
     if (!I.length) return null;
@@ -2285,7 +2291,7 @@ export class GroundGL {
    * @param {0 | 1 | 2} only all of them (0), those nearer than SOLID (1), the rest (2)
    * @param {boolean} [pre] drawn with ZFS (zPass): its tiles not set
    */
-  drawParts(m, only, pre = false, maxD = 0) {
+  drawParts(m, only, pre = false) {
     const v = this.v, gl = this.gl, cam = v.cam;
     const [b0, b1] = m.bias;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
@@ -2302,7 +2308,6 @@ export class GroundGL {
           if ((d < TREE_NEAR) !== (lod === 1)) continue;
         }
         const zMin = this.depth(P, i);
-        if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > near) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
@@ -2472,7 +2477,6 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
-    const maxTreeD = Math.max(720, fogD * 1.15);
     for (const m of this.meshes) {
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
@@ -2493,11 +2497,11 @@ export class GroundGL {
         gl.uniform3f(uL.uRope, 0, 0, 0);
         gl.disable(gl.CULL_FACE);
         const split = !m.wire;
-        this.drawParts(m, split ? 1 : 0, true, maxTreeD);
+        this.drawParts(m, split ? 1 : 0, true);
         if (split) {
           useTreeSolid();
           gl.enable(gl.CULL_FACE);
-          this.drawParts(m, 2, true, maxTreeD);
+          this.drawParts(m, 2, true);
         }
         continue;
       }

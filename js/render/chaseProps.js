@@ -446,7 +446,7 @@ function stadiumProp(v, ctx, it) {
 
 /** where what stands off meters across from the middle at s has its feet: pt()'s point @param {View} v @param {number} s
  * @param {number} off @returns {Vec3} */
-function standing(v, s, off) {
+export function standing(v, s, off) {
   const a = v.at(s), up = v.gnd ? v.xslope(a, off) : v.bank(s, off);
   v.sideTo(a, off);
   const x = SIDE[0], y = SIDE[1];
@@ -605,7 +605,7 @@ export function underTent(v, ctx, t, s) {
   /** @param {number} u @param {number} w @param {number} zz @returns {Vec3} */
   const C = (u, w, zz) => [t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + zz];
   v.poly(ctx, [C(-h, -h, 0.02), C(h, -h, 0.02), C(h, h, 0.02), C(-h, h, 0.02)], 'rgba(15,22,10,0.28)');
-  if (p.k > 6) for (let i = 0; i < 2; i++) {
+  if (p.k > (v.glv ? 1.2 : 6)) for (let i = 0; i < 2; i++) {
     const q = v.proj(...C((H1(t.seed, i + 1) - 0.5) * 2, (H1(t.seed, i + 3) - 0.5) * 2, 0));
     if (q) spectator(v, ctx, q, v.sc.fan((t.seed % 100000) + i));
   }

@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { standItems, standSteps } from './standers.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
@@ -231,6 +232,7 @@ export class ChaseView {
     /** the 3D view's items, kept from frame to frame (made afresh, a thousand a frame, they were much of its garbage):
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
+    /** what stands by the course, by where (standers.js) @type {import('./standers.js').Standers | undefined} */ this.stand = undefined;
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
@@ -1071,8 +1073,7 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      const tr = sc.track, bridges = featuresOf(tr, 'bridge');
-      for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, bridges); if (!(n % 50)) yield; }
+      this.stand = yield* standSteps(this);
     }
     if (sc.course.id === 'mtsac') { worldFences(this); yield; }
     const items = [...this.itemsFrom(cs, sMax)];
@@ -2075,6 +2076,8 @@ export class ChaseView {
     const fp = this.pt({ a: this.at(f.s), z: this.z(f.s), s: f.s }, this.laneOf(f));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
   }
+  /** three of the page's pixels are one of the picture's on most screens: how many of those a pixel of the page is on this one (grassGL.js) */
+  artUnit() { return (this.sc.ctx.getTransform().a || 1) * 3; }
   /** a runner among the 3D view's items (glItems gives it its d) @param {Item[]} items @param {Drawn} r */
   runnerItem(items, r) {
     let it = this._runI.get(r);
@@ -2087,7 +2090,8 @@ export class ChaseView {
    */
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge');
-    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
+    if (this.glv) standItems(this, items, cs);
+    else for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
     this.ropeItems(items);
     this.featureItems(items, cs, sMax);
     const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
@@ -2337,7 +2341,7 @@ export class ChaseView {
    * {number} cs @param {number} sMax @param {number} fogD
    */
   othersOn(items, S, cs, sMax, fogD) {
-    const R = Math.min(fogD, 520), cam = this.cam;
+    const R = this.glv ? this.sc.opts.reach ?? 650 : Math.min(fogD, 520), cam = this.cam;
     for (const r of this.sc.race.runners) {
       if ((r.s > cs + 0.8 && r.s < sMax) || r.s < 0) continue;
       const a = this.atNow(r.s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.sqrt(dx * dx + dy * dy);
@@ -2349,12 +2353,12 @@ export class ChaseView {
   }
   /** Mills and bales, and race day. @param {Item[]} items @param {number} cs @param {number} sMax */
   featureItems(items, cs, sMax) {
-    const tr = this.sc.track;
+    const tr = this.sc.track, gl = !!this.glv; // (in 3D: standers.js)
     // a mill stays while the camera passes it, sorted by its far end; a row of bales by its far
     // face, so a runner going over it is drawn on top of it
-    for (const f of featuresOf(tr, 'mill')) if (f.at + 14 > cs + 1 && f.at - 10 < sMax) items.push(
+    for (const f of gl ? [] : featuresOf(tr, 'mill')) if (f.at + 14 > cs + 1 && f.at - 10 < sMax) items.push(
         { s: Math.max(cs + 1, f.at + 9.5), clipS: f.at - 6, k: 'mill', f });
-    for (const f of featuresOf(tr, 'hay')) if (f.at + 0.3 > cs + 0.8 && f.at < sMax) items.push(
+    for (const f of gl ? [] : featuresOf(tr, 'hay')) if (f.at + 0.3 > cs + 0.8 && f.at < sMax) items.push(
         { s: f.at + 0.3, clipS: f.at - 0.3, k: 'hay', f });
     if (this.sc.course.id === 'mtsac') mtsacItems(this, items, cs, sMax);
     this.scn?.items(items, cs, sMax); // tents, buses, deeper crowds, barriers
