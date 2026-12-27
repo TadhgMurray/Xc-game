@@ -18,7 +18,7 @@ def denoise(x,q=12,floor=.3):
     G=(G+np.roll(G,1,1)+np.roll(G,-1,1))/3;y=np.zeros(len(P));w2=np.zeros(len(P))
     for j,i in enumerate(T): y[i:i+n]+=np.fft.irfft(S[j]*G[j])*W;w2[i:i+n]+=W*W
     return (y/np.maximum(w2,1e-6))[n:n+len(x)]
-def steps(ks,lo,hi,num=10,L=.42,gap=.24):
+def steps(ks,lo,hi,num=24,L=.42,gap=.24):
     C=[];per=int(np.ceil(num/len(ks)))
     for k in ks:
         x=filt(denoise(rd(k)),lo,hi);e=env(x,18);pk,_=find_peaks(e,distance=int(gap*SR),prominence=np.percentile(e,90)*.35)
@@ -34,9 +34,15 @@ def steps(ks,lo,hi,num=10,L=.42,gap=.24):
         c=[d for d in C if d[4]==k];m=min(per,len(c));lv=np.array([d[2] for d in c]);la=np.array([d[0] for d in c])
         b=min(range(len(c)-m+1),key=lambda i:lv[i:i+m].std()+6*la[i:i+m].mean());T+=c[b:b+m]
     T=T[:num];print('  steps',ks,'found',len(C),'kept',len(T),'crest %.1f'%np.mean([c[1] for c in T]))
-    return [c[3]/np.sqrt((c[3]**2).mean())*.06 for c in T]
+    return [touch(c[3]) for c in T]
+def touch(y,over=6,ms=4):
+    # the front of a step held to so much over its body, so it lands and doesn't click
+    e=env(y,ms);r=np.sqrt((y*y).mean());g=np.minimum(1,(r*10**(over/20)/e)**.75);w=np.hanning(int(SR*.004)|1);y=y*np.convolve(np.pad(g,len(w)//2,'edge'),w/w.sum(),'valid');return y/np.sqrt((y*y).mean())*.06
 def runs(k,a,b,lo=110,hi=9000,dn=.25):
-    y=filt(denoise(rd(k),floor=dn),lo,hi)[int(a*SR):int(b*SR)];y=soft(y,.2);return y/np.sqrt((y*y).mean())*.06
+    y=filt(denoise(rd(k),floor=dn),lo,hi)[int(a*SR):int(b*SR)];y=soft(y,.2)
+    # (a twig snapping once in the loop is heard every time it comes round: what is bright and sudden is held to what the rest of it does)
+    for f,q in((2500,85),(5000,80)): h=filt(y,f);e=env(h,5);g=np.minimum(1,np.percentile(e,q)/e);w=np.hanning(129);y=y-h+h*np.convolve(np.pad(g,64,'edge'),w/w.sum(),'valid')
+    return y/np.sqrt((y*y).mean())*.06
 def soft(y,q=.35):
     e=env(y,6);g=np.minimum(1,(np.percentile(e,88)/e))**q;y=y*np.convolve(np.pad(g,64,'edge'),np.ones(129)/129,'valid');y=y/np.sqrt((y*y).mean())*.06;c=.42;return np.where(np.abs(y)>c,np.sign(y)*(c+(1-c)*np.tanh((np.abs(y)-c)/(1-c))),y)
 def loop(k,a,b,x=.6,lo=60,hi=None,rms=.08,flat=0,dn=0):
@@ -48,12 +54,12 @@ def bit(k,a,b,lo=80,hi=None,pk=None,rms=.08,fi=.02,fo=.15,dn=0):
 B=[]
 def put(name,xs,src): 
     for i,x in enumerate(xs if isinstance(xs,list) else [xs]): B.append((name,x,src))
-F=lambda name,ks,lo,hi,num=10,**k: put('feet:'+name,steps(ks,lo,hi,num,**k),ks)
+F=lambda name,ks,lo,hi,num=24,**k: put('feet:'+name,steps(ks,lo,hi,num,**k),ks)
 F('grass',['395564','395562'],110,9000)
 F('dirt',['319225','319224','395562'],110,8000)
 F('gravel',['137743','394859'],70,9000)
 F('woods',['264470','395564'],70,8000)
-F('paved',['273115','273108'],60,6000)
+F('paved',['257700','398418'],120,5000)
 F('track',['278927','278925'],60,4500)
 F('mud',['48248','30934'],60,6000)
 put('murmur',loop('354057',.8,8.6,.6,90,7000,flat=.5),['354057'])
@@ -64,6 +70,8 @@ put('claps',loop('198320',1.5,10.5,.8,150,10000,flat=.6),['198320'])
 put('bell',[bit('32324',.35,2.35,300,9000,fo=.5),bit('32324',5.4,7.5,300,9000,fo=.5)],['32324'])
 put('air',loop('341267',.3,15,2,45,9000,flat=.4),['341267'])
 put('wind',loop('180328',.3,7,1,40,2500,flat=.5),['180328'])
+put('rain',[loop('414393',.5,12.5,1.5,150,9000,flat=.6),loop('192439',1,10,1.5,250,9000,flat=.8)],['414393','192439'])
+put('gun',bit('404816',.09,2.6,70,None,fi=.004,fo=.8,dn=.3,rms=.05),['404816'])
 put('birds',[bit('245703',1.2,3.4,2500,None,fi=.2,fo=.3,dn=.1),bit('245703',8,10.5,2500,None,fi=.2,fo=.3,dn=.1),bit('410959',4.6,8.5,2000,None,fi=.6,fo=.8,dn=.2)],['245703','410959'])
 # breathing: out and in, a cycle at a time
 put('breath',[bit('202271',a,b,250,9000,fi=.06,fo=.1,dn=.12) for a,b in[(.55,1.95),(2.1,3.7),(3.8,5.1),(5.15,6.3),(7.75,8.9)]],['202271'])
@@ -73,11 +81,11 @@ put('run:grass',[runs('395564',.6,9),runs('395562',.5,6.5)],['395564','395562'])
 put('run:dirt',[runs('319225',1,8.5),runs('319224',.6,6.5)],['319225','319224'])
 put('run:gravel',[runs('137743',.4,6),runs('394859',1,6.5)],['137743','394859'])
 put('run:woods',[runs('264470',1,7),runs('321671',2,7)],['264470','321671'])
-put('run:paved',[runs('273115',3,9)],['273115'])
+put('run:paved',[touch(touch(runs('398418',8.5,18,200,7000),4,8),4,4),touch(touch(runs('257700',.1,6.1,120,6000),3,10),3,4)],['398418','257700'])
 put('run:track',[runs('278927',3,9)],['278927'])
 S=[];J={};t=0;pad=np.zeros(int(.06*SR));src={}
 for name,x,s in B:
     S+=[pad,x];t+=len(pad);J.setdefault(name,[]).append([round(t/SR,5),round(len(x)/SR,5)]);t+=len(x);src[name]=sorted(set(src.get(name,[]))|set(s))
-S=np.concatenate(S+[pad]);print('peak',np.abs(S).max(),'secs',len(S)/SR);S=np.clip(S,-1,1)*.7
-sf.write(f'{OUT}/race.wav',S,SR);subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'{OUT}/race.wav','-ac','1','-b:a','56k',f'{OUT}/race.mp3'],check=True)
+S=np.concatenate(S+[pad]);print('peak',np.abs(S).max(),'secs',len(S)/SR);S=np.clip(S*.7,-1,1)
+sf.write(f'{OUT}/race.wav',S,SR);subprocess.run(['ffmpeg','-loglevel','error','-y','-i',f'{OUT}/race.wav','-ac','1','-b:a','96k',f'{OUT}/race.mp3'],check=True)
 json.dump({'rate':SR,'at':J,'from':src},open(f'{OUT}/race.json','w'));print(os.path.getsize(f'{OUT}/race.mp3'),{k:len(v) for k,v in J.items()})

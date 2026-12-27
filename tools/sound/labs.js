@@ -245,7 +245,7 @@ export const labs = {
   /** music under the race: the game's own, turned down, and out of the way of the gun, the bell and the line */
   async music(u) {
     const { Soundtrack } = await import('../../js/music/soundtrack.js'), { ac, race } = u, d = Date.now; Date.now = () => 4242; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(ac.destination);
-    const low = ac.createGain(); low.gain.value = 0.42; low.connect(comp); const st = new Soundtrack(ac, low); st.setScene('race', 0.45); Date.now = d; st.playing = true; st.vol = 0.5; st.next = 0.05; st.out.gain.setTargetAtTime(0.5 * 0.55, 0, 0.4); let fin = false;
+    const low = ac.createGain(); low.gain.value = u.opts.alone ? 1 : 0.42; low.connect(comp); const st = new Soundtrack(ac, low); st.setScene('race', 0.45); Date.now = d; st.playing = true; st.vol = 0.5; st.next = 0.05; st.out.gain.setTargetAtTime(0.5 * 0.55, 0, 0.4); let fin = false;
     return (x) => { const f = x.focus, toGo = race.D - f.s; let v = 0.45 + 0.3 * clamp(f.s / race.D, 0, 1); if (toGo < 600) v = Math.max(v, 0.85); if (toGo < 250) v = 1; st.intensity(v); if (f.done && !fin) { fin = true; st.duck(2); } while (st.next < ac.currentTime + 0.14) { st.tick(st.next); st.next += 15 / st.song.bpm; } };
   },
 };

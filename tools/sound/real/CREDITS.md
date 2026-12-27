@@ -11,12 +11,12 @@ recordings, and each one's license is the one that set lists for it. `cut.py` is
 | footstepswetgrass.WAV | stomachache | https://freesound.org/s/48248/ | CC0 1.0 | feet:mud |
 | 12_runner_gravel.aiff | helupema | https://freesound.org/s/137743/ | CC0 1.0 | feet:gravel, run:gravel |
 | Soft Wind Blowing.mp3 | Aeonemi | https://freesound.org/s/180328/ | CC0 1.0 | wind |
+| Light rain and birds | CraigSnedeker | https://freesound.org/s/192439/ | CC0 1.0 | rain |
 | applauses.wav | schafferdavid | https://freesound.org/s/198320/ | CC0 1.0 | claps |
 | breathing | dragdark | https://freesound.org/s/202271/ | CC0 1.0 | breath |
 | Birdsong 02 (Carmarthen).aif | TicAshfield | https://freesound.org/s/245703/ | CC0 1.0 | birds |
+| RUNNING 1.wav | vmgraw | https://freesound.org/s/257700/ | CC0 1.0 | feet:paved, run:paved |
 | Footsteps Undergrowth 01 | aglinder | https://freesound.org/s/264470/ | CC0 1.0 | feet:woods, run:woods |
-| paving_12c_squeakysportshoes_run.wav | sturmankin | https://freesound.org/s/273108/ | CC0 1.0 | feet:paved |
-| paving_11c_sneakers_run.wav | sturmankin | https://freesound.org/s/273115/ | CC0 1.0 | feet:paved, run:paved |
 | soil_11c_sneakers_run.wav | sturmankin | https://freesound.org/s/278925/ | CC0 1.0 | feet:track |
 | soil_13c_sportshoes_run.wav | sturmankin | https://freesound.org/s/278927/ | CC0 1.0 | feet:track, run:track |
 | Running in place Dirt Tennis Shoes.wav | worthahep88 | https://freesound.org/s/319224/ | CC0 1.0 | feet:dirt, run:dirt |
@@ -31,4 +31,7 @@ recordings, and each one's license is the one that set lists for it. `cut.py` is
 | tlf-walking_running_gravel_02.wav | islandan | https://freesound.org/s/394859/ | CC0 1.0 | feet:gravel, run:gravel |
 | Jogging in a forest.MP3 | SoundsForHim | https://freesound.org/s/395562/ | CC0 1.0 | feet:grass, feet:dirt, run:grass |
 | Running in forest/grass.MP3 | SoundsForHim | https://freesound.org/s/395564/ | CC0 1.0 | feet:grass, feet:woods, run:grass |
+| Jogger | bone666138 | https://freesound.org/s/398418/ | CC0 1.0 | feet:paved, run:paved |
+| Gunshot.wav | straget | https://freesound.org/s/404816/ | CC0 1.0 | gun |
 | oiseaux Parc Heller.wav | OhmOhm | https://freesound.org/s/410959/ | CC0 1.0 | birds |
+| Mineiros Brasil selva - 1.12.17 - afternoon rain - short.wav | samwd | https://freesound.org/s/414393/ | CC0 1.0 | rain |
