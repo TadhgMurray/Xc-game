@@ -32,6 +32,7 @@ import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
 import { squadFor } from './careerMeet.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
+import * as TF from './tfCareer.js';
 import { slotsFor } from './slots.js';
 
 export { recruitScore } from './recruiting.js';
@@ -201,6 +202,9 @@ export * from './careerMeet.js';
  * @property {number} season
  * @property {number} wi this week's index in `sched`
  * @property {Part} part
+ * @property {import('./tfGroups.js').Grp} [grp] the event group, for a career that isn't in distance (tfCareer.js)
+ * @property {number} [allEv] the season from which a track team's score is every event's (new careers: the first)
+ * @property {import('./tfCareer.js').TfState} [tf] and its season, plan and rivals
  * @property {Team} team
  * @property {Athlete[]} mates
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
@@ -399,7 +403,7 @@ export function newCareer(o) {
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
     ...(o.mp ? { mp: o.mp } : {}),
-    recruit: R.newRecruit(), schools: {},
+    recruit: R.newRecruit(), schools: {}, allEv: 1,
   };
   c.mates = makeMates(rng, c, 9);
   W.ensurePlan(c, { auto: true }); W.ensureWk(c); W.applyAuto(c);
@@ -429,6 +433,8 @@ export function migrateCareer(raw) {
     migrateBodies(c, s);
     if (c.tier === 'pro') realClubs(c, c.pro?.lvl ?? proOffer(c).step); // saves from before the clubs were real ones
     R.ensureRecruit(c);
+    c.allEv ??= (Number(c.season) || 1) + 1; // (a career from before the other events: its track teams are scored from all of them next season)
+    if (TF.mend(c)) { if (c.tier === 'college') migrateCollege(c, s); c.v = 2; return c; }
     if (!Array.isArray(s.sched) || !c.sched.length) { c.part = 'xc'; c.sched = freshSchedule(c); } else if (c.tier === 'pro') fixFields(c.sched); // (before the track's state, which reads it)
     T.ensureTrack(c); // saves from before the track season have none
     rateHistory(c.history, c.sex); // saves from before performance ratings
@@ -851,8 +857,12 @@ function turnover(c, rng) {
   }
 }
 
+/** A season from its beginning: a career that has changed its event group back to distance (tfCareer.js). @param {Career} c */
+export function restart(c) { RV.fillCast(c, new RNG(c.seed + c.season * 31)); if (!c.mates.length) c.mates = makeMates(new RNG(c.seed + c.season), c, 9); startSeason(c); }
+
 /** @param {Career} c */
 function startSeason(c) {
+  if (c.grp && TF.arrived(c)) return; // (sprints, jumps, throws and multis have a year of their own)
   Object.assign(c, { part: 'xc', wi: 0, phase: null, weekInjured: null, qual: {}, portal: null, enter: undefined });
   c.sched = freshSchedule(c);
   if (c.tier === 'college') ensureCol(c);
@@ -938,8 +948,8 @@ const DEMOTE = { full: 'partial', partial: 'none', none: 'none', need: 'need' };
 /** @param {Career} c */
 export function enterPortal(c) {
   if (c.phase !== 'offseason') return null;
-  const spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length;
-  const back = spot <= 5 ? c.schol : DEMOTE[c.schol ?? 'none'];
+  const at = c.grp ? program(c) : undefined, spot = at ? TF.groupSpot(c, at).spot : 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length;
+  const back = spot <= TF.safeSpot(c) ? c.schol : DEMOTE[c.schol ?? 'none'];
   c.portal = { offers: R.portalOffers(c), back, spot };
   c.phase = 'portal';
   note(c, 'You entered the transfer portal.', '');
@@ -1006,6 +1016,7 @@ export function joinClub(c, team) {
 
 /** What waits after college: a club, and its contract. @param {Career} c */
 export function proOffer(c) {
+  if (TF.isTf(c)) { const pay = TF.payFor(c), step = pay ? 1 : 0; return { sponsored: !!pay, best: 99, trackBest: 99, o: Math.round(TF.tfOvr(c)), step, club: clubFor(c, step) }; }
   const o = ovr(c.ath.a);
   /** @param {string} key the best college place at a national final */
   const bestAt = (key) => {

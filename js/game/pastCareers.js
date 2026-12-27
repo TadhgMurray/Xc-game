@@ -10,8 +10,8 @@ import { teamBest } from './teamPast.js';
  * @typedef {[number, number, number, number | null, number, number | null, string, number, number | string]} MeetRow
  *   season, part (0 cross country, 1 indoor, 2 outdoor), meet (its place in `meets`), the team's place, of, score, the best result: who ('' a relay), place, event (0: cross country)
  * @typedef {Base & { kind: 'coach', seasons: number, wins: number, titles: number, hist: { s: number, team: string, goal: string, met: boolean, rank: number, trk?: boolean }[],
- *   honors: [number, number, string][], trophies: [string, number, number][], recs: [string, number, string, number, string, number][], people: [string, string, number, number, string][],
- *   meets: string[], res: MeetRow[] }} PastCoach honors: season, part, words. recs: event, time, who, season, meet, decimals. people (a personal coach's): name, team, years, trophies, best
+ *   honors: [number, number, string][], trophies: [string, number, number][], recs: [string, number | string, string, number, string, number][], people: [string, string, number, number, string][],
+ *   meets: string[], res: MeetRow[] }} PastCoach honors: season, part, words. recs: event, time (or a mark as it reads), who, season, meet, decimals. people (a personal coach's): name, team, years, trophies, best
  * @typedef {Base & { kind: 'team', uid: string, seasons: number, races: number, sum: [number, string, number, number, string][], res: Season[] }} PastTeam sum: season, division, best place, of, meet
  * @typedef {Base & { kind: 'league', w: number, l: number, res: [number, string, string, number, number][] }} PastLeague res: season, meet, friend, your place, theirs
  * @typedef {PastCoach | PastTeam | PastLeague} PastOther

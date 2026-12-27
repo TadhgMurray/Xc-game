@@ -34,6 +34,9 @@ import { awardFor } from './ceremony.js';
 import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
 import * as CO from './coaching.js';
+import { stateOf } from './tfMeets.js';
+import { teamMeet, champEvents, evGroup, TEAM_MEETS } from './tfTeam.js';
+import { teamsIn } from './tfCareer.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -522,6 +525,7 @@ export function finishMeet(d, meet) {
   if (meet.qualify) lines.push(...qualifyTeam(d, meet, meet.qualify, tm));
   if (d.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) lines.push(...collegeList(d));
   const pts = meet.champ && Object.keys(tm.pts).length ? distancePoints(d, meet, tm, lines) : null;
+  if (whole(d, meet)) lines.unshift(teamTitle(d, meet, tm));
   const { entry, n } = meetResult(d, meet, tm, pts);
   d.history.push(entry);
   d.results[`${d.season}:${d.part}:${meet.key}`] = entry;
@@ -617,6 +621,18 @@ function collegeList(d) {
   d.qual[key] = d.roster.some((a) => a.tq[key]) || !!d.tq['relay:dmr'];
   return on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : [];
 }
+/** Is it a meet with a team title from every event? @param {Dynasty} d @param {TrackMeet} meet */
+const whole = (d, meet) => TEAM_MEETS.includes(meet.key) && d.season >= (d.allEv ?? 1);
+/** The team score: the races you ran as they went, everything else worked out from how good each school is. @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @returns {Line} */
+function teamTitle(d, meet, tm) {
+  const evs = tm.races.filter((r) => tm.done[r.k]).map((r) => r.relay ?? r.ev), none = champEvents(d.tier, d.sex, !!meet.indoor, stateOf(d, meet)).filter((e) => evGroup(e) === 'dist' && !evs.includes(e));
+  const c = /** @type {TCareer} */ (/** @type {unknown} */ ({ ...teamView(d), prog: d.team.id }));
+  const { teams } = teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: stateOf(d, meet), teams: teamsIn(c, meet), seed: hashStr(`${d.seed}:${d.season}:${meet.key}`), divKey: divOf(d), myTeam: d.team.id, mine: Object.fromEntries(none.map((e) => [String(e), []])), known: { evs, pts: tm.pts } });
+  const mine = teams.find((t) => t.id === d.team.id);
+  if (!mine) return { t: '' };
+  if (mine.place === 1) d.trophies.push({ s: d.season, label: `${meet.name}, team title`, place: 1 });
+  return { t: `Team: ${ordinal(mine.place)} of ${teams.length}, ${mine.pts} points.`, k: mine.place <= 3 ? 'good' : '' };
+}
 /**
  * Distance points at a championship, and the rival programs head to head.
  * @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @param {Line[]} lines
@@ -634,7 +650,8 @@ export function distancePoints(d, meet, tm, lines) {
   if (winId === d.team.id) won = '';
   const t = `Distance points: ${ordinal(i + 1)} of ${table.length} with ${table.at(i)?.[1]}. ${won}`.trim();
   lines.unshift({ t: i >= 0 ? t : 'No distance points.', k: i === 0 ? 'good' : '' });
-  if (i === 0) d.trophies.push({ s: d.season, label: `${meet.name}, distance points`, place: 1 });
+  // (the team title is every event's, from the season `allEv` on: teamTitle below)
+  if (i === 0 && !whole(d, meet)) d.trophies.push({ s: d.season, label: `${meet.name}, distance points`, place: 1 });
   for (const rv of i >= 0 ? d.rivals : []) {
     if (tm.pts[rv.id] != null) h2hAdd(d, rv.id, table.findIndex(([id]) => id === rv.id) > i, meet.name, lines);
   }
