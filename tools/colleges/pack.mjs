@@ -54,6 +54,8 @@ for (const d of divs) {
     if (!cf) throw new Error(`${r.name}: no conference ${r.conf}`);
     if (!OLD_CONFS.has(r.conf)) used[r.conf] = r.conf.startsWith('ind-') ? ['Independent', 'Independent', 'Independents Invitational'] : [cf.name, cf.short, ...(cf.championship ? [cf.championship] : [])];
     if (old) {
+      // one that changes division moves when the division it leaves is here too, or its old conference is left too small
+      if (d !== (old[8] ?? 'D1') && !divs.includes(old[8] ?? 'D1')) { now[r.short] = [r.state]; continue; }
       const teams = `${old[4] ? 'M' : ''}${old[5] ? 'F' : ''}`, wasReg = old[9] ?? old[6];
       const ch = [r.dreg !== wasReg && d !== 'NAIA' ? r.dreg : '', r.conf !== old[7] ? r.conf : '', d !== (old[8] ?? 'D1') ? d : '', [...teams].find((s) => !r.teams.includes(s)) ?? ''];
       while (ch.length && !ch.at(-1)) ch.pop();
