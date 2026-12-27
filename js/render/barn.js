@@ -431,6 +431,16 @@ export function underRoof(list, s, ease = 1.5) {
   return 0;
 }
 
+/** How far in a hall the lens is at race meter s, for what the air pales: 0 outside, 1 from 4 m in; and back to 0 by `end` meters before its far door (what lies outside that door
+ * is paled before it comes into view) @param {import('../sim/types.js').Feature[]} list @param {number} s @param {number} [end] */
+export function hallIn(list, s, end = 0) {
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i], d = s - f.at, l = (f.len ?? 0) - end;
+    if (f.hall && d > -4 && d < l + 4) return Math.min(1, (d + 4) / 8, (l + 4 - d) / 8);
+  }
+  return 0;
+}
+
 /** How much of a hall is ahead of or around the lens at race meter s, where mist would lie on its walls: 0 past 45 m before it, 1 from 20 m before it to its far door
  * @param {import('../sim/types.js').Feature[]} list @param {number} s */
 export function hallNear(list, s) {

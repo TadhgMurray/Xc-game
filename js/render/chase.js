@@ -23,7 +23,7 @@ import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
-import { closeIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
+import { closeIn, hallIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
 import { castleSite } from './castle.js';
 import { drawPanes } from './panes.js';
 import { VIEW } from './viewOpts.js';
@@ -1582,12 +1582,12 @@ export class ChaseView {
     // how far the air pales the land at the far edge of the ground: a little on a clear day (the
     // real hills show beyond it, horizon.js), all but the whole of it in fog
     const thick = wxs ? clamp(Math.max(wxs.fog, wxs.rain / 0.6), 0, 1) : (/** @type {Partial<Record<string, number>>} */ ({ fog: 1, rain: 0.6 }))[sc.course.weather] ?? 0;
-    const fogK = 0.26 + 0.56 * thick;
+    const clear = 1 - hallIn(sc.track.features, this.cs ?? 0, 13), fogK = (0.26 + 0.56 * thick) * clear; // (no air to pale what is in a hall)
     /** @type {Fog} */
     const fog = (col, d) => mix(col, th.sky[1], clamp(d / fogD, 0, 1) * fogK);
     fog.D = fogD; fog.K = fogK; // (for what is paled as numbers: kept.js)
     if (this.glv?.kept) this.glv.kept.sky = hexInt(th.sky[1]);
-    return { wxs, fogD, fogK, fog };
+    return { wxs, fogD, fogK, fog, snow: (wxs?.snow ?? 0) * clear };
   }
   /** @param {CanvasRenderingContext2D} ctx @param {number} dt */
   frame(ctx, dt) {
@@ -1612,7 +1612,7 @@ export class ChaseView {
     // a roll of the camera turns the whole picture about the center of view
     if (rolled) { ctx.save(); ctx.translate(this.cx, this.cyS); ctx.rotate(this.roll); ctx.translate(-this.cx,
         -this.cyS); }
-    const { wxs, fogD, fogK, fog } = this.haze();
+    const { wxs, fogD, fogK, fog, snow } = this.haze();
     if (this.scn) this.scn.wxs = wxs;
     // the ground goes on until the haze has it all, so it never ends in plain view (a small view of
     // a split screen: less far)
@@ -1629,7 +1629,7 @@ export class ChaseView {
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
       const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
       const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
-      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
+      gl.draw(ctx, { fogD, fogK, snow, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
       if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };

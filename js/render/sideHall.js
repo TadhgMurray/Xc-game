@@ -7,7 +7,7 @@ import { hideSun } from './sunLight.js';
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** The picture's measures: k pixels to a meter up, u to a meter of the castle along; how far down from its top the far walls' feet, the rail, the way's far edge are, and
- * the way's near edge at each pixel along @typedef {{ k: number, u: number, wall: number, green: number, rail: number, far: number, way: number[] }} Size */
+ * the way's near edge at each pixel along @typedef {{ k: number, u: number, wall: number, green: number, rail: number, far: number, way: number[], used?: Set<string> }} Size used: the colors it is painted in */
 
 /** how high its roofs' tops are, the wing's eaves, the tower's, the ceiling, m over the floor */ const TOP = 15.6, WING = 10.8, TOWER = 13.2, OVER = 7.6;
 /** how far past the way the gallery's windows, the green hall's far wall and the rail before the carriages are, m; and how much floor there is this side of it */ const AWAY = { wall: 4.2, green: 3.1, rail: 0.4, near: 0.75 };
@@ -20,7 +20,7 @@ const rnd = (i, k) => { const v = Math.sin(i * 91.7 + k * 17.3 + 3.1) * 43758.54
 /** All of it @param {Ctx} c @param {Size} S */
 export function paintHall(c, S) {
   const { k, u, way } = S, W = way.length, px = (/** @type {number} */ v) => Math.round(v * k), X = (/** @type {number} */ a) => Math.round(a * u);
-  const box = (/** @type {string} */ col, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { if (w > 0 && h > 0) { c.fillStyle = col; c.fillRect(x, y, w, h); } };
+  const box = (/** @type {string} */ col, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { if (w > 0 && h > 0) { if (col[0] === '#') S.used?.add(col); c.fillStyle = col; c.fillRect(x, y, w, h); } };
   /** from a to b along and z0 to z1 up a wall whose foot is at y */
   const on = (/** @type {number} */ y, /** @type {string} */ col, /** @type {number[]} */ [a, b, z0, z1]) => { const x = X(a), t = y - px(z1); box(col, x, t, Math.max(1, X(b) - x), Math.max(1, y - px(z0) - t)); };
   const { wall, green, rail, far } = S, A = ROOMS.salone[1] + 0.05, B = ROOMS.gallery[0] - 0.05, C = ROOMS.gallery[1] + 0.05, D = ROOMS.porch[0] - 0.05, E = SPAN;
@@ -110,7 +110,7 @@ export function paintHall(c, S) {
   }
 }
 
-/** the picture there is, for a size @type {{ key: string, cv: HTMLCanvasElement | null, slope: number }} */ const PAINTED = { key: '', cv: null, slope: 0 };
+/** the picture there is, for a size @type {{ key: string, cv: HTMLCanvasElement | null, slope: number, used: Set<string>, era: object | null, foot: number[] }} */ const PAINTED = { key: '', cv: null, slope: 0, used: new Set(), era: null, foot: [] };
 /** The rooms from race meter a to b, behind the runners @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 export function hallBack(sc, ctx, a, b) {
   const A = sc.dpr, q = Math.max(1, Math.round((sc.ppm * A) / 16)), k = Math.round((sc.ppm * A * 10) / q) / 10, mid = (a + b) / 2, w = sc.track.widthAt(mid), W = Math.max(40, Math.round((b - a) * k));
@@ -120,15 +120,20 @@ export function hallBack(sc, ctx, a, b) {
     if (sc.sx(b + 14) < 0 || sc.sx(a - 14) > sc.W) return; // (not before it is all but in the picture)
     const way = Array.from({ length: W }, (_, x) => Math.round(near(a + ((x + 0.5) / W) * (b - a)))), cv = document.createElement('canvas');
     cv.width = W; cv.height = Math.max(...way) + Math.ceil(k * 1.2);
-    paintHall(/** @type {Ctx} */ (cv.getContext('2d')), { k, u: W / SPAN, wall: rows[0], green: rows[1], rail: rows[2], far: rows[3], way });
-    PAINTED.key = key; PAINTED.slope = slope; PAINTED.cv = cv;
+    paintHall(/** @type {Ctx} */ (cv.getContext('2d')), { k, u: W / SPAN, wall: rows[0], green: rows[1], rail: rows[2], far: rows[3], way, used: PAINTED.used });
+    PAINTED.key = key; PAINTED.slope = slope; PAINTED.cv = cv; PAINTED.era = null;
+    const nk = Math.round(AWAY.near * k) + Math.max(2, Math.round(0.3 * k)); // (paintHall's near wall)
+    PAINTED.foot = Array.from({ length: Math.ceil((W * q) / A / 8) }, (_, i) => ((way[Math.min(W - 1, Math.floor(((i * 8 + 4) * A) / q))] + nk) * q) / A);
   }
   const cv = PAINTED.cv;
   if (!cv) return;
+  // (left as painted, as people are: snapped to the palette below the horizon and not above it, a wall was of two colors with a line across it)
+  if (sc.quant && PAINTED.era !== sc.quant.era) { PAINTED.era = sc.quant.era; for (const c of PAINTED.used) sc.quant.keep(parseInt(c.slice(1), 16)); }
   // (the camera's part rounded apart from the castle's own, as the barn's: sideBarn.js)
   const cx = Math.round(-sc.camS * sc.ppm * A), cy = Math.round(sc.camElev * sc.ppm * sc.ex * A), x = (cx + Math.round(sc.sx(a) * A + sc.camS * sc.ppm * A)) / A, y = (cy + Math.round(top - sc.camElev * sc.ppm * sc.ex * A)) / A, wide = (W * q) / A, high = (cv.height * q) / A;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, x, y, wide, high); ctx.imageSmoothingEnabled = smooth;
   hideSun(sc, x, x + wide, y + (3 * k * q) / A);
+  sc.under = [x, y, wide, high, PAINTED.foot];
   sc.dry = (u, v) => u > x && u < x + wide && v > y && v < y + high; // (nothing falls in it)
 }

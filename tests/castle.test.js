@@ -9,10 +9,11 @@ import { Track } from '../js/sim/track.js';
 import { Race } from '../js/sim/race.js';
 import { makeField } from '../js/game/fields.js';
 import { RNG } from '../js/util.js';
-import { closeIn, hallNear, inBarn, underRoof } from '../js/render/barn.js';
+import { closeIn, hallIn, hallNear, inBarn, underRoof } from '../js/render/barn.js';
 import { SPAN, dryHall, hallOff, hallWay } from '../js/render/castle.js';
 import { paintHall } from '../js/render/sideHall.js';
 import { lampsOf } from '../js/render/light.js';
+import { Scene } from '../js/render/scene.js';
 
 const X0 = 486.95, Y0 = -102.48, UX = 0.4595, UY = 0.8882, course = courseById('mandria');
 /** along the castle's front and in from it */ const ab = (/** @type {number} */ x, /** @type {number} */ y) => [(x - X0) * UX + (y - Y0) * UY, (y - Y0) * UX - (x - X0) * UY];
@@ -69,6 +70,8 @@ test('no tree, tape, fan or lamp stands in it, and it is built once, whole', asy
   assert.equal(lampsOf(tr).filter((l) => l.s > f.at && l.s < f.at + len).length, 0);
   // the camera is closer to a runner who turns out of it, and nowhere else
   assert.ok(closeIn(tr.features, f.at + len) === 1 && closeIn(tr.features, f.at) === 0 && closeIn(tr.features, f.at + len + 20) === 0);
+  // no haze in it: left at its doors, and what is outside the main door paled before that comes into view
+  assert.deepEqual([-5, 4, 30, len - 4, len + 4].map((d) => hallIn(tr.features, f.at + d)), [0, 1, 1, 1, 0]); assert.deepEqual([len - 17, len - 9].map((d) => hallIn(tr.features, f.at + d, 13)), [1, 0]);
   // no mist on its walls: gone as the lens comes to it, back once it is out
   assert.deepEqual([-50, -20, 10, len, len + 12].map((d) => hallNear(tr.features, f.at + d)), [0, 1, 1, 1, 0]); assert.equal(hallNear([{ at: 100, type: 'barn', len: 40 }], 110), 0);
   // nothing of what stands in its rooms is over the way, lower than a runner's reach (its floors are flat; the doors' leaves stand beside it)
@@ -102,4 +105,12 @@ test('from the side its rooms are on whole pixels, with four windows, nine carri
     assert.equal(out.filter(([col, , , w]) => col === '#faf7ee' && w > 2 * k).length, 4); assert.equal(out.filter(([col]) => col === 'rgba(60,30,30,0.35)').length, 9);
     assert.ok(out.length < 20000, `${out.length}`);
   }
+});
+
+test('from the side the haze lies around the hall, on none of it and nowhere twice', () => {
+  const lay = (/** @type {any} */ under) => { const A = new Uint8Array(100 * 60), g = { addColorStop() {} }, c = { fillStyle: null, createLinearGradient: () => g, fillRect(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) { for (let j = Math.max(0, y); j < Math.min(60, y + h); j++) for (let i = Math.max(0, x); i < Math.min(100, x + w); i++) A[j * 100 + i]++; } };
+    Scene.prototype.fog.call(/** @type {any} */ ({ view: 'side', W: 100, H: 60, under, around: Scene.prototype.around }), /** @type {any} */ (c), 0.8); return A; };
+  assert.ok(lay(null).every((v) => v === 1));
+  assert.equal(lay([20, 10, 30, 40, [40, 35, 30, 20]]).filter((v) => v === 1).length, 6000 - 30 * 40 + 8 * 5 + 8 * 10 + 6 * 20); // (and on the ground before it, up to its foot)
+  for (const u of [[20, 10, 30, 40], [-40, -5, 90, 50], [60, -5, 90, 80], [-10, -10, 200, 200]]) lay(u).forEach((v, i) => { const x = i % 100, y = (i - x) / 100; assert.equal(v, x >= u[0] && x < u[0] + u[2] && y >= u[1] && y < u[1] + u[3] ? 0 : 1, `${u}: ${x}, ${y}`); });
 });
