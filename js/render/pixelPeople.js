@@ -74,8 +74,6 @@ const FAST = Math.PI / 8, AHEAD_BY = 4;
  * @param {number} k
  */
 const pband = (k) => (k < 12 ? Math.max(1, Math.round(k)) : Math.round(12 * 1.12 ** Math.round(Math.log(k / 12) / Math.log(1.12))));
-/** the same, by steps of w times (shown at their own size, so never more than half a step off) @param {number} k @param {number} w */
-const wband = (k, w) => Math.max(1, Math.round(12 * w ** Math.round(Math.log(k / 12) / Math.log(w))));
 const headband = (/** @type {DrawnRunner} */ r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
 /** @param {string} s */
 function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -942,8 +940,8 @@ export class PixelPeople {
     }
   }
   /** the size band (art pixels a meter) next after kb going up (dir 1) or down (-1) @param {number} kb @param {number} dir */
-  nextBand(kb, dir, wide = 0) {
-    for (let t = kb, i = 0; i < 40; i++) { t *= dir > 0 ? 1.02 : 1 / 1.02; const b = wide ? wband(t, wide) : pband(t); if (b !== kb) return b; }
+  nextBand(kb, dir) {
+    for (let t = kb, i = 0; i < 40; i++) { t *= dir > 0 ? 1.02 : 1 / 1.02; const b = pband(t); if (b !== kb) return b; }
     return 0;
   }
   /** an unusual pose, baked fresh if there is room @param {() => Sprite} make */
@@ -961,7 +959,7 @@ export class PixelPeople {
     // jumps as the camera comes up on them; never left to the plain drawing, which looks different
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
-    const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : this.fband(kArt)) * f, cold = !!o.cold;
+    const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : pband(kArt)) * f, cold = !!o.cold;
     const fr = this.cheerAt(sp, t);
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
@@ -986,16 +984,12 @@ export class PixelPeople {
    * @param {number} t @param {boolean} cold */
   fanSoon(sp, s, t, cold) {
     if (sp.sign) return;
-    const kTrue = s * this.sc.dpr * this.f, k = this.fband(kTrue / this.f) * this.f;
+    const kTrue = s * this.sc.dpr * this.f, k = pband(kTrue / this.f) * this.f;
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     if (q.k !== k || q.at !== 0 || q.cold !== cold) { q.k = k; q.at = 0; q.cold = cold; q.key = fanKey(sp, k, 0, cold); q.touched = -1; }
     this.planFan(sp, q, sp.cheer > 0.4 ? this.cheerAt(sp, t) : 0, kTrue);
   }
-  /** the size a near fan is drawn at (shown at their own): at 8x and over in wider steps, or each was another picture every frame @param {number} k */
-  fband(k) { const w = this.wide(); return w ? wband(k, w) : pband(k); }
-  /** those steps (0: the usual ones) */
-  wide() { const t = this.blocksFar ? this.sc.timeScale : 1; if (t < 8) return 0; return t < 16 ? 1.25 : 1.4; }
   /** the picture a fan has now, the newest of those kept to stand in for one not made yet @param {Fan} sp @param {FanSeen} q @param {Sprite} spr */
   fanHas(sp, q, spr) {
     q.touched = this.frameNo;
@@ -1055,14 +1049,14 @@ export class PixelPeople {
     };
     // (two sizes on: at speed the lens comes up on a fan a size a frame or two, sooner than one size on is made and back)
     for (let kk = k, i = 0; dir && i < 2; i++) {
-      kk = this.nextBand(kk / f, dir, this.wide()) * f;
+      kk = this.nextBand(kk / f, dir) * f;
       if (!(kk > 0) || this.tooBig(kk / f)) break;
       want(kk, fanMoves(sp, kk) ? fr : 0, (kk / f) * sp.h >= 6);
     }
     // (at 32x they come up more than two sizes in a frame or two: the sizes they'll be at then, too)
-    const two = dir > 0 ? this.nextBand(this.nextBand(k / f, 1, this.wide()), 1, this.wide()) * f : 0;
+    const two = dir > 0 ? this.nextBand(this.nextBand(k / f, 1), 1) * f : 0;
     for (let n = 2, was = two; two && v < 0 && n <= 4; n++) {
-      const t = z + v * n, kk = t > 0 && !this.tooBig(1 / t / f) ? this.fband(1 / t / f) * f : 0;
+      const t = z + v * n, kk = t > 0 && !this.tooBig(1 / t / f) ? pband(1 / t / f) * f : 0;
       if (!kk) break;
       if (kk <= was) continue;
       was = kk;
