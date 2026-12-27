@@ -64,7 +64,7 @@ export const KNOWN = {
   sunwillows: [[592, -337, 'a dead end between houses']],
   lubbock: [[534, -429, 'the track fades out']],
   bigspring: [[234, -388, 'a driveway']],
-  moesgaard: [[324, -618, 'the avenue leads to the museum, which the game does not have']],
+  moesgaard: [[63, -307, 'the avenue ends beyond the parking lots, and a path goes on in the grass']],
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
