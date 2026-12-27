@@ -3,7 +3,7 @@
  "lap": 5000,
  "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
  "pieces": {
-  "Round the Last Ball Field": {
+  "Around the Last Ball Field": {
    "terrain": "grass",
    "width": 8,
    "length": 94,
@@ -388,11 +388,11 @@
    "official": 8000.0,
    "run": [
     ["lap", 0, 1106],
-    ["Round the Last Ball Field"],
+    ["Around the Last Ball Field"],
     ["lap", 1214, 2826],
     ["Across to the Main Trail"],
     ["lap", 3138, 4593],
-    ["Round the Last Ball Field"],
+    ["Around the Last Ball Field"],
     ["lap", 1214, 2000],
     ["lap", 3293, 3024, "back"],
     ["Dark Road and Nursery Hill"],
