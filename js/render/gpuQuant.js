@@ -14,7 +14,7 @@ import { LOOK_GLSL, sendLook } from './sunLight.js';
 // (the art's rows top down, as the canvas has them: turned over here, not on each upload, where it was a slow copy)
 const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*0.5+0.5,0.5-p.y*0.5);gl_Position=vec4(p,0.0,1.0);}';
 const FS = `precision mediump float;
-uniform sampler2D art;uniform sampler2D lut;uniform vec2 px;varying vec2 uv;
+uniform sampler2D art;uniform sampler2D lut;uniform vec2 px;uniform float skyTo;varying vec2 uv;
 ${LOOK_GLSL}
 // an edge's smoothed pixel, part one side and part the other, given to the side it is nearer (pixel.js snapEdges)
 vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
@@ -33,14 +33,14 @@ void main(){
   vec3 i=floor(floor(o*255.0+0.5)*0.25);
   vec2 cell=vec2(mod(i.b,8.0)*64.0+i.r,floor(i.b*0.125)*64.0+i.g);
   vec4 m=texture2D(lut,(cell+0.5)*(1.0/512.0));
-  gl_FragColor=vec4(low(m.a>0.5?m.rgb:o,floor(uv/px)),1.0);
+  gl_FragColor=vec4(low(m.a>(uv.y/px.y<skyTo?0.8:0.5)?m.rgb:o,floor(uv/px)),1.0);
 }`;
 // (the same with WebGL 2, where a texel is read by its place: no filtering worked out for each of the six looks a pixel,
 // a fifth of the pass's time with a software GPU; the art's rows top down, as above, the edges held as CLAMP_TO_EDGE had)
 const VS2 = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
 const FS2 = `#version 300 es
 precision mediump float;
-uniform sampler2D art;uniform sampler2D lut;uniform ivec2 sz;out vec4 fc;
+uniform sampler2D art;uniform sampler2D lut;uniform ivec2 sz;uniform float skyTo;out vec4 fc;
 ${LOOK_GLSL}
 vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
   vec3 e=b-a;float L=dot(e,e);
@@ -58,7 +58,7 @@ void main(){
   o=side(c.rgb,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
   ivec3 i=ivec3(o*255.0+0.5)>>2;
   vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
-  fc=vec4(low(m.a>0.5?m.rgb:o,vec2(q)),1.0);
+  fc=vec4(low(m.a>(float(q.y)<skyTo?0.8:0.5)?m.rgb:o,vec2(q)),1.0);
 }`;
 // WebGL 2 fine-runner composite pass (runs after FS2 writes quantized+snapped art pixels into quantFBO,
 // cutting snapEdges + LUT texture work by f*f = 9x on real GPUs while keeping zero readback).
@@ -129,6 +129,7 @@ const cellOf = (rgb) => {
   return ((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r;
 };
 
+/** the alpha of a cell that is one of the sky's own colors: left as it is above the horizon, snapped below it (Quantizer.sky) */ const OF_SKY = 160;
 /** the red of a cell far from every palette color, its green and blue 0: no color of a palette's (forget) */ const FAR_OFF = 1;
 
 export class GpuQuant {
@@ -217,11 +218,12 @@ export class GpuQuant {
     let u = this.lookAt.get(pr);
     if (!u) {
       /** @type {Record<string, WebGLUniformLocation | null>} */ const at = {};
-      for (const k of ['gs', 'gh', 'sun', 'gold']) at[k] = this.gl.getUniformLocation(pr, k);
+      for (const k of ['gs', 'gh', 'sun', 'gold', 'skyTo']) at[k] = this.gl.getUniformLocation(pr, k);
       this.lookAt.set(pr, (u = (k) => at[k])); this.gl.uniform1i(this.gl.getUniformLocation(pr, 'dark'), 7);
     }
     this.sendDark(L?.dark);
     sendLook(this.gl, u, L);
+    this.gl.uniform1f(u('skyTo'), this.q.skyTo ?? 0);
   }
   /** its picture sent up, where there is one, and at hand @param {ImageData | null} [M] */
   sendDark(M) {
@@ -255,7 +257,7 @@ export class GpuQuant {
     for (let b = b0; b < b0 + 2; b++) for (let g = 0; g < 64; g++) for (let r = 0; r < 64; r++) {
       const v = q.nearest(r * 4 + 2, g * 4 + 2, b * 4 + 2), i = (((b >> 3) * 64 + g) * 512 + (b & 7) * 64 + r) * 4;
       if (v === -2) { L[i] = FAR_OFF; L[i + 3] = 0; continue; } // (marked, for forget: what the pass makes of it is its alpha's alone)
-      L[i] = (v >>> 16) & 255; L[i + 1] = (v >>> 8) & 255; L[i + 2] = v & 255; L[i + 3] = 255;
+      L[i] = (v >>> 16) & 255; L[i + 1] = (v >>> 8) & 255; L[i + 2] = v & 255; L[i + 3] = q.sky?.[(r << 12) | (g << 6) | b] ? OF_SKY : 255;
     }
     this.bAt = b0 + 2;
     if (this.bAt < 64) return false;
@@ -272,7 +274,11 @@ export class GpuQuant {
   forget() {
     const L = this.lut;
     if (!this.built) return;
-    for (let i = 0; i < L.length; i += 4) L[i + 3] = L[i] === FAR_OFF && !L[i + 1] && !L[i + 2] ? 0 : 255;
+    for (let i = 0; i < L.length; i += 4) {
+      if (L[i] === FAR_OFF && !L[i + 1] && !L[i + 2]) { L[i + 3] = 0; continue; }
+      const k = i >> 2, r = k & 63, g = (k >> 9) & 63, b = ((k >> 15) << 3) | ((k >> 6) & 7);
+      L[i + 3] = this.q.sky?.[(r << 12) | (g << 6) | b] ? OF_SKY : 255;
+    }
     this.nCells = 0; this.dirty = true; this.lutUp = false; // (all of it goes up)
   }
   /** the table on the GPU as it is here: all of it once, then the cells changed. The art pass's program, buffer and

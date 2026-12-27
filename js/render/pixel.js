@@ -180,6 +180,7 @@ export class Quantizer {
     /** @type {((rgb: number) => void) | null} the GPU pass's table follows (gpuQuant.js) */
     this.onKeep = null;
     /** which race's colors are kept (forget): another each time */ this.era = {};
+    /** the colors its sky can have (skyFill.js skyCells), left as they are in the rows above skyTo @type {Uint8Array | null} */ this.sky = null; this.skyTo = 0;
     // nearest()'s row: the green and blue last asked for, and (once asked for again) the colors near enough to them to
     // be the answer for some red: their reds, how far off the green and blue are, and which they are
     this.rowG = -1; this.rowB = -1; this.rowN = -1;
@@ -253,14 +254,17 @@ export class Quantizer {
   apply(img, _ox, _oy) {
     const px = new Uint32Array(img.data.buffer, img.data.byteOffset, img.width * img.height);
     const lut = this.lut, lutPx = this.lutPx, kb = this.keepBits;
+    const sky = this.sky, above = sky ? this.skyTo * img.width : 0;
     let last = -1, put = -1;
     for (let i = 0, len = px.length; i < len; i++) {
       const v = px[i];
+      if (i === above) last = -1;
       if (v === last) { if (put !== -1) px[i] = put; continue; }
       last = v; put = -1;
       const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255, rgb = (r << 16) | (g << 8) | b;
-      if (kb[rgb >>> 3] & (1 << (rgb & 7))) continue;
       const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+      if (i < above && sky?.[key]) continue;
+      if (kb[rgb >>> 3] & (1 << (rgb & 7))) continue;
       let q = lut[key];
       if (q === -1) {
         q = lut[key] = this.nearest((r & 252) + 2, (g & 252) + 2, (b & 252) + 2);

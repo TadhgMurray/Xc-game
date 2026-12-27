@@ -18,9 +18,10 @@ import {
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
-import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
+import { pxFieldSide, pxCourseSide, pxLine } from './pixelGround.js';
+import { cloudedOver, fillSky, skyStops } from './skyFill.js';
 import { sideLamps } from './lightOver.js';
-import { sunIn, easeTo } from './skyEase.js';
+import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
@@ -96,12 +97,15 @@ function sky(sc, ctx) {
   // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
   // seconds the rain takes to build, rather than switching it off in one frame
   const lowSun = sc.light.hour === 'morning' || sc.light.hour === 'evening';
-  const ov = (sc.sunE = easeTo(sc.sunE, sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0), sc.dtLast));
+  const ov = (sc.sunE = easeTo(sc.sunE, cloudedOver(sc), sc.dtLast));
   if (sc.pixel) {
-    // the pixel style: the sky in flat bands, the sun's glow in flat rings
-    bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, sc.horizonY + Hv * 0.1, W, 8, 0, H, sc.dpr);
-    if (!lowSun) for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
-      disc(ctx, sunX, sunY, r * H * (1 + 0.3 * ov), rgba(col, al * (1 - 0.4 * ov)));
+    // (the pixel style: its glow is in what the sky is filled with no harder than the sky itself, in no rings)
+    const st = sc.race.weather?.state(), foot = sc.horizonY + Hv * 0.1;
+    fillSky(sc, ctx, skyStops(theme, { dark: st?.dark ?? 0, fog: st?.fog ?? 0, cloud: ov }), foot, [foot, H - foot]);
+    if (!lowSun && ov < 1) {
+      const r = H * 0.42, g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, r);
+      g.addColorStop(0, rgba(col, 0.42 * (1 - ov))); g.addColorStop(0.3, rgba(col, 0.2 * (1 - ov))); g.addColorStop(0.65, rgba(col, 0.06 * (1 - ov))); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(Math.max(0, sunX - r), 0, r * 2, Math.min(foot, sunY + r));
     }
   } else {
     ctx.fillStyle = sc.skyGrad; ctx.fillRect(0, 0, W, H);
