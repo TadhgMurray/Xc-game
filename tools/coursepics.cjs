@@ -10,7 +10,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), { execFile
 const root = path.resolve(__dirname, '..'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coursepics-'));
 
 /** seconds into the race, where 120 shows a lone runner, fog or a low front group @type {Record<string, string>} */
-const AT = { mtsac: '190', vcp: '200', crystal: '150', mcalpine: '80', belmont: '240', oldsettlers: '80', spa: '80', spokane: '80', pierce: '80', falkirk: '80' };
+const AT = { mtsac: '184', vcp: '200', crystal: '150', mcalpine: '80', belmont: '240', oldsettlers: '80', spa: '80', spokane: '80', pierce: '80', falkirk: '80' };
 const when = (/** @type {string} */ id) => opt('at', opt('og', '') ? '256' : AT[id] ?? '120');
 
 /**
