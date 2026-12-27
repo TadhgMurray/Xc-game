@@ -263,7 +263,7 @@ export function train(d) {
   for (const u of units(d)) {
     const mul = coachMul(d, u.g) * (0.94 + facil * 0.03);
     for (const k of u.kids) for (let w = 0; w < n; w++) {
-      if (u.g === 'dist') { if (d.job === 'head') trainDist(k, mul, rng); else ownDist(d, u, k, mul, rng, lines, n > 1); continue; }
+      if (u.g === 'dist') { const ln = ownDist(d, u, k, { mul, rng, block: n > 1 }); if (ln) lines.push(ln); continue; }
       const tired = n > 1 && k.fatigue > 0.5, plan = tired ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u), r = trainTf(/** @type {import('./tfTrain.js').TfAthlete} */ (k), { g: /** @type {Grp} */ (u.g), plan, evs: [k.ev, ...k.evs.filter((e) => e !== k.ev)], rng, mod: modOf(/** @type {Grp} */ (u.g), k.type), devMul: mul, race: meet });
       if (r.hurt) { k.hurt = r.hurt.what; lines.push({ t: `${fullName(k)} is out ${r.hurt.weeks} week${r.hurt.weeks > 1 ? 's' : ''}. ${hurtText(r.hurt.what)}.`, k: 'bad' }); }
       else if (!k.injury) k.hurt = null;
@@ -280,11 +280,14 @@ function trainDist(k, mul, rng) {
   for (const x of /** @type {const} */ (['end', 'spd', 'hil', 'kck', 'iq', 'con'])) if (k.a[x] < k.pot - 6) k.a[x] = clamp(k.a[x] + 0.09 * mul * (0.5 + rng.next()), 1, 99);
 }
 
-/** A week you set for them yourself. @param {TfTeam} d @param {{ k: string, g: AnyGrp, kids: Kid[] }} u @param {Kid} k @param {number} mul @param {RNG} rng @param {Line[]} lines @param {boolean} block */
-function ownDist(d, u, k, mul, rng, lines, block) {
+/** A distance runner's week: a head coach's go by themselves, others by the plan you set. @param {TfTeam} d @param {{ k: string, g: AnyGrp, kids: Kid[] }} u @param {Kid} k @param {{ mul: number, rng: RNG, block: boolean }} o @returns {Line | null} */
+function ownDist(d, u, k, { mul, rng, block }) {
+  if (d.job === 'head') { trainDist(k, mul, rng); return null; }
   const plan = block && k.fatigue > 0.5 ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u);
   const hurt = trainRun(k, { plan, rng, devMul: mul, race: !!meetNow(d) });
-  if (hurt) { k.hurt = hurt.what; lines.push({ t: `${fullName(k)} is out ${hurt.weeks} week${hurt.weeks > 1 ? 's' : ''}. ${hurtText(hurt.what)}.`, k: 'bad' }); } else if (!k.injury) k.hurt = null;
+  if (!hurt) { if (!k.injury) k.hurt = null; return null; }
+  k.hurt = hurt.what;
+  return { t: `${fullName(k)} is out ${hurt.weeks} week${hurt.weeks > 1 ? 's' : ''}. ${hurtText(hurt.what)}.`, k: 'bad' };
 }
 
 // --- entries ---------------------------------------------------------------------------------

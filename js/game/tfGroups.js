@@ -153,7 +153,8 @@ export function linesOf(k, sex, state = null) {
   return L[k].flatMap((l) => {
     const evs = l.evs.filter((e) => e === 800 || all.includes(e));
     if (!evs.length) return [];
-    return [{ ...l, evs, label: k === 'jmp' && l.evs.length > evs.length ? (evs[0] === LJ ? 'Long jump' : 'Triple jump') : l.label }];
+    const one = evs[0] === LJ ? 'Long jump' : 'Triple jump';
+    return [{ ...l, evs, label: k === 'jmp' && l.evs.length > evs.length ? one : l.label }];
   });
 }
 

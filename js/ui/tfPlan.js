@@ -27,7 +27,7 @@ export function planHtml({ g, also = null, main = g, plan: p, evs, tier, fall, f
 export function planClick(p, b, usual) {
   const d = b.dataset;
   if (d.auto) return p.auto ? { ...p, auto: false } : { ...usual(), auto: true };
-  if (d.pre) { const { g: _, ...own } = p; return { ...own, preset: d.pre, auto: false, ...(d.pg && d.also ? { g: /** @type {import('../game/tfGroups.js').Grp} */ (d.pg) } : {}) }; }
+  if (d.pre) { const own = { ...p, preset: d.pre, auto: false }; delete own.g; return { ...own, ...(d.pg && d.also ? { g: /** @type {import('../game/tfGroups.js').Grp} */ (d.pg) } : {}) }; }
   if (d.tec) return { ...p, tec: p.tec === d.tec ? null : /** @type {TfPlan['tec']} */ (d.tec), auto: false };
   return null;
 }
