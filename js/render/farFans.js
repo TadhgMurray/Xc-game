@@ -84,7 +84,7 @@ void main(){
   vec4 c=uCell[i];int per=${WIDE}/int(c.x);
   float r=ka/float(i+1),sc=abs(r-1.0)>0.03?r:1.0; // (as PixelPeople.put has them)
   vec2 at=floor(vec2(uLens.x+(D.x*uRot.y-D.y*uRot.x)*k,uLens.y-(fwd*uRot.w+D.z*uRot.z)*k)*uLens.w+0.5);
-  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*c.xy,p=at+(q-vec2(c.x*0.5,c.z))*sc;
+  vec2 q=vec2(gl_VertexID&1,(gl_VertexID>>1)&1)*c.xy,p=at+(q-vec2(c.x*0.5,c.z))*sc;
   vC=ivec4((f%per)*int(c.x),int(c.w)+(f/per)*int(c.y),int(c.x)-1,int(c.y)-1);vP=q;
   gl_Position=vec4(p.x/uSize.x*2.0-1.0,1.0-p.y/uSize.y*2.0,uAt.y-uAt.z/max(d-0.6,0.35),1.0);
 }`;
@@ -97,6 +97,7 @@ void main(){
   fc=vec4(texelFetch(tC,ivec2(int(i),0),0).rgb,1.0);
 }`;
 
+/** a fan's two triangles */ const CORNERS = [0, 1, 2, 2, 1, 3];
 export class FarFansGL {
   /** @param {WebGL2RenderingContext} gl */
   constructor(gl) {
@@ -105,7 +106,8 @@ export class FarFansGL {
     this.buf = gl.createBuffer(); this.vao = gl.createVertexArray(); this.tF = gl.createTexture(); this.tC = gl.createTexture();
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); }
+    for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib = gl.createBuffer());
     gl.bindVertexArray(null);
   }
   /** its program begun, after those the ground waits on (asked about when it is first wanted) @returns {WebGLProgram} */
@@ -133,7 +135,11 @@ export class FarFansGL {
     const gl = this.gl, C = new Uint8Array(256 * 4), Y = new Float32Array(SIZES * 4);
     this.had = K;
     K.cols.forEach((c, i) => C.set([c >> 16, (c >> 8) & 255, c & 255, 255], (i + 1) * 4));
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, K.V, gl.STATIC_DRAW);
+    // (each one's numbers at all four of its corners, and all in one draw: a fan an instance, a software GPU took 2 us over each)
+    const A = new Float32Array(K.n * 32), I = new Uint32Array(K.n * 6);
+    for (let f = 0; f < K.n; f++) { for (let c = 0; c < 4; c++) A.set(K.V.subarray(f * 8, f * 8 + 8), f * 32 + c * 8); for (let c = 0; c < 6; c++) I[f * 6 + c] = f * 4 + CORNERS[c]; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferData(gl.ARRAY_BUFFER, A, gl.STATIC_DRAW);
+    gl.bindVertexArray(this.vao); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); gl.bindVertexArray(null);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.tF); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, K.w, K.h, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, K.px); this.plain();
     gl.bindTexture(gl.TEXTURE_2D, this.tC); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, C); this.plain();
@@ -161,7 +167,7 @@ export class FarFansGL {
     gl.uniform3f(u.uCam, v.cam.x, v.cam.y, v.cam.z); gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_); gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, o.dpr);
     gl.uniform2f(u.uSize, o.w, o.h); gl.uniform3f(u.uAt, o.cs, o.za, o.zb);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, K.n);
+    gl.drawElements(gl.TRIANGLES, K.n * 6, gl.UNSIGNED_INT, 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null);
   }
 }
