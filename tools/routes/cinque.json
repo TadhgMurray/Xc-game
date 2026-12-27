@@ -111,11 +111,11 @@
     ["Under the Embankment"],
     ["lap", 68, 167],
     ["Beside the Road"],
-    ["lap", 1151, 1961],
+    ["lap", 1159, 1961],
     ["lap", 0, 1961],
     ["lap", 0, 1961]
    ],
-   "length": 5154,
+   "length": 5146,
    "source": "the short lap of the club's own 1000 m map, then two full laps",
    "ours": true
   },

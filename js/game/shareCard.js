@@ -5,6 +5,7 @@
 // What is kept is a few numbers and three short lines: the runner's name in the game, never an account's, and nothing of who plays.
 
 import { DIVISIONS, courseById, courseFor, eventName, raceDiv, xcDist } from '../data/courses.js';
+import { biggerWins } from '../data/events.js';
 import { coursePath } from '../render/overview.js';
 import { routed } from '../sim/route.js';
 import { fmtTime, ordinal } from '../util.js';
@@ -42,9 +43,9 @@ const int = (/** @type {unknown} */ x, /** @type {number} */ a, /** @type {numbe
 export function okShared(o, now = Date.now()) {
   const c = typeof o?.c === 'string' ? courseById(o.c) : null;
   if (!c || !Object.hasOwn(DIVISIONS, String(o.div)) || !int(o.n, 1, 2000) || !int(o.place, 1, o.n)) return null;
-  if (typeof o.D !== 'number' || !(o.D >= 100 && o.D <= 50000)) return null;
+  if (typeof o.D !== 'number' || !(o.D >= 55 && o.D <= 50000) || (c.track && biggerWins(o.D))) return null; // (a jump or a throw has no picture yet)
   const team = o.k === 'team', t = Number(o.t);
-  if (team ? !int(o.pts, 0, 1e5) : !(t >= 10 && t <= 36000)) return null;
+  if (team ? !int(o.pts, 0, 1e5) : !(t >= (o.D < 100 ? 5 : 9) && t <= 36000)) return null;
   const day = int(o.day, 0, dayOf(now)) && dailyOn(o.day).course === o.c ? Number(o.day) : null;
   return { k: team ? 'team' : 'run', c: o.c, div: o.div, D: o.D, ev: line(o.ev, 40), place: o.place, n: o.n, t: team ? null : Math.round(t * 100) / 100, pts: team ? o.pts : null,
     name: line(o.name, 40), what: line(o.what, 48), win: int(o.win, 0, 1e5) ? o.win : null, mark: MARKS.includes(o.mark) ? o.mark : '', day, run: day != null && int(o.run, 2, 5000) ? o.run : 0 };

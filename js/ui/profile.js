@@ -2,6 +2,8 @@
 // device, and an account to keep the stats in step across devices.
 
 import { esc, fmtTime, ordinal, store } from '../util.js';
+import { kindOf } from '../data/events.js';
+import { markText } from '../data/marks.js';
 import { KITS } from '../game/multi.js';
 import * as P from '../game/profiles.js';
 import { backend, whoAmI, signIn, signUp, signOut, pullProfile, pushProfile } from '../net/account.js';
@@ -68,11 +70,13 @@ function stats(p) {
   return { s, T: P.totals(s), h2h: P.h2hTotals(s), pbs, saves: Object.values(s.saves).sort((a, b) => b.at - a.at), bf: s.c.saved?.races };
 }
 
-/** @param {{ what: string, where?: string, vs?: string, pl: number, of: number, t: number, mode?: string }} r */
+/** A PR as it is written: a time, or a jump's or a throw's mark. @param {{ k: string, t: number }} x */
+const best = (x) => (kindOf(P.pbEvent(x.k)) ? markText(P.pbEvent(x.k), x.t) : fmtTime(x.t, x.k[0] === 't' ? 2 : 1));
+/** @param {{ what: string, where?: string, vs?: string, pl: number, of: number, t: number, ev?: number, mode?: string }} r */
 function recentRow(r) {
   let sub = r.vs ? `<small>with ${esc(r.vs)}</small>` : '';
   if (r.where && r.where !== r.what) sub = `<small>${esc(r.where)}${r.vs ? `, with ${esc(r.vs)}` : ''}</small>`;
-  return `<li><span>${esc(r.what)}${sub}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] ?? '')}` : ''}</small></span></li>`;
+  return `<li><span>${esc(r.what)}${sub}</span><span class="r">${ordinal(r.pl)} of ${r.of}<small>${r.ev ? markText(r.ev, r.t) : fmtTime(r.t)}${r.mode ? `, ${esc(MODE[r.mode] ?? '')}` : ''}</small></span></li>`;
 }
 /** @param {{ name: string, kind: string, line?: string, over?: boolean, races?: number, wins?: number, titles?: number }} x */
 const saveRow = (x) => `<li><span>${esc(x.name)}<small>${esc(KIND[x.kind] ?? '')}${x.line ? `, ${esc(x.line)}` : ''}${x.over ? ', finished' : ''}</small></span><span class="r">${x.races ? plural(x.races, 'race') : ''}<small>${x.wins ? plural(x.wins, 'win') : ''}${x.titles ? `${x.wins ? ', ' : ''}${plural(x.titles, 'title')}` : ''}</small></span></li>`;
@@ -95,7 +99,7 @@ export function profilePage(app, o = {}) {
     body: `${note ? `<p class="mp-note">${esc(note)}</p>` : ''}
       <div class="grid2">
         <div style="display:grid;gap:22px;align-content:start">
-          ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${fmtTime(x.t, x.k[0] === 't' ? 2 : 1)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
+          ${panel('Personal bests', pbs.length ? tableHtml(['Race', ['Best', 'class="r"'], ['Best place', 'class="r"']], pbs.map((x) => `<tr><td>${esc(x.label)}</td><td class="r"><b>${best(x)}</b></td><td class="r">${x.best ? ordinal(x.best) : '—'}</td></tr>`).join(''), 'res') : muted('No races yet.'))}
           ${panel('Recent results', `${s.recent.length ? `<ul class="pf-list">${s.recent.map(recentRow).join('')}</ul>` : muted('Nothing yet.')}
             ${bf ? `<p class="muted pf-small">${bf} career race${bf === 1 ? '' : 's'} counted from a save made before profiles. Quick races from before then weren't kept, so they aren't counted.</p>` : ''}`)}
           ${panel('Head to head', h2h.length ? tableHtml(['Against', ['Won', 'class="r"'], ['Lost', 'class="r"']], h2h.map((x) => `<tr><td>${esc(or(x.name, 'Someone'))}</td><td class="r">${x.w}</td><td class="r">${x.l}</td></tr>`).join(''), 'res') : muted('Nobody yet.'))}
