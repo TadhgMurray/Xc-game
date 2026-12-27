@@ -33,6 +33,7 @@ import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfield
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
+import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
@@ -2057,7 +2058,8 @@ export class ChaseView {
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */
   trackStrip(F, a, b) {
     const ctx = F.ctx, d = depthOf(a, b), D = this.sc.track.D, race = this.sc.race;
-    this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(this.sc.course.surface ?? '', this.gradeShade(a.g)), d),
+    const wet = trackWet(this.sc), col = wet ? wetColor(this.sc.course.surface ?? SURF.track, wet, wetSky(this.sc), d / 70) : this.sc.course.surface ?? '';
+    this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(col, this.gradeShade(a.g)), d),
         true);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
     // the finish line comes around every lap

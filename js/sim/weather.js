@@ -10,6 +10,7 @@
 
 import { clamp, minus } from '../util.js';
 import { wayAt } from './plan.js';
+import { heatCost, heatShare, zeroOf } from './trackDay.js';
 import { onStretch, saysWhere } from './commentary.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -593,6 +594,9 @@ export class LiveWeather {
     this.rainFrom = undefined;
     /** @type {number|undefined} the fraction run, as an online host told it with its results (js/net/skySync.js) */
     this.led = undefined;
+    /** how much of the heat's cost there is, and what makes an average day on a track cost nothing (trackDay.js) */
+    const relay = /** @type {{ relay?: { legs: number[] } }} */ (/** @type {unknown} */ (race)).relay, runs = relay ? race.D / relay.legs.length : race.D; // (what one runner runs of it)
+    this.hot = heatShare(race.course, runs); this.zero = zeroOf(race.course, runs, RAIN_COST);
     this.windT = 0; this.eT = 0; this.wetE = this.wet; this.windE = { ...this.wind };
     // the race's average weather, for rating the results (rating.js raceDay)
     this.acc = { t: 0, wet: 0, wx: 0, heat: 0 };
@@ -602,6 +606,8 @@ export class LiveWeather {
   lead() { if (this.led != null) return this.led; let m = 0; for (const r of this.race.runners) if (r.s > m) m = r.s; return clamp(m / this.race.D, 0, 1); }
   /** whether snow may lie at any time in this race */
   get canSnow() { return this.lain > 0 || this.frozen || this.events.some((e) => 'kind' in e && (e.kind === 'snow' || e.kind === 'sleet')); }
+  /** the rain since the start, as `wet` counts it: what a track is wet with (last week's has long run off it) */
+  get fell() { return this.wet - this.fc.ground + this.off; }
   get frozen() { return this.kind === 'snow' || this.kind === 'sleet'; }
   /** @param {number} dt */
   step(dt) {
@@ -634,8 +640,8 @@ export class LiveWeather {
   apply(force, dt) {
     const race = this.race, tr = race.track;
     tr.wet = this.wet + this.snow * 0.3;
-    tr.wxK = 1 + RAIN_COST * this.rain + SNOW_COST * this.snow;
-    tr.heat = this.temp > 18 ? 1 + (this.temp - 18) * 0.004 : 1;
+    tr.wxK = (1 + RAIN_COST * this.rain + SNOW_COST * this.snow) * this.zero;
+    tr.heat = heatCost(this.temp, this.hot);
     this.windT += dt; this.eT += dt;
     const dw = Math.abs(this.wind.speed - this.windE.speed) + Math.abs(this.wind.to - this.windE.to) * 2;
     if (force || (this.windT > 2 && dw > 0.15)) {
@@ -717,7 +723,7 @@ export class LiveWeather {
   state() {
     return { rain: this.rain, kind: this.kind, snowing: this.frozen && this.rain > 0.05, temp: this.temp,
         wind: this.wind, wet: this.wet,
-      snow: this.lain + (1 - this.lain) * this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6) };
+      snow: this.lain + (1 - this.lain) * this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6), fell: this.fell };
   }
   chip() {
     const r = this.rain, w = this.wind.speed;
@@ -734,6 +740,7 @@ export class LiveWeather {
    * @param {[string, string, string, string]} w firm, soft, heavy, snow @param {boolean} firm
    */
   ground(w, firm) {
+    if (this.race.course.track) return this.fell > 0.04 || this.rain > 0.12 ? ' · track wet' : ''; // (nothing soaks in)
     let g = firm ? w[0] : '';
     if (Math.max(this.snow, this.lain) > 0.25) g = w[3];
     else if (this.wet > 0.35) g = w[2];
