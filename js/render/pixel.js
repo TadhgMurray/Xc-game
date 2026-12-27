@@ -125,6 +125,8 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));
   for (const [h, n] of NATURAL) ramp(h, n).forEach((c) => add(c));
   if (course.surface) ramp(course.surface, 7).forEach((c) => add(c));
+  // (a red track in the rain, plain and with the gray sky in it: it went to orange beside brown)
+  if (course.id === 'mtsac') for (const h of ['#7a4032', '#8f4c3b', '#a35844', '#b4614a', '#946052', '#a5705f', '#8c6d63', '#a08478']) add(hexToRgb(h), 40);
   if (BRICKED.has(course.id ?? '')) for (const h of ['#8f4c3c', '#a65a45', '#b66c56']) add(hexToRgb(h));
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {

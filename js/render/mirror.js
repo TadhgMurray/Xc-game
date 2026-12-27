@@ -35,12 +35,12 @@ vec3 shine(vec3 c, vec4 w, vec3 N) {
   if (uMat.x == 1.0) { // water: ripples, a row at a time, less far off
     float t = uMat.z, a = 26.0 / (vD + 14.0);
     float r0 = vn(vec2(vP.x * 0.5 + t * 0.5, vP.y * 0.5 - t * 0.35)) - 0.5, r1 = vn(vP.xy * 1.9 + vec2(-t * 0.8, t * 0.6)) - 0.5;
-    vec2 off = vec2(r0 * 5.0 + r1 * 4.0, r1 * 5.0) * min(a, 1.0) * (1.0 + wet);
+    vec2 off = vec2(r0 * 4.0 + r1 * 2.5, r1 * 2.5) * min(a, 1.0) * (1.0 + wet);
     // (far off its ripples, too small to draw, tip toward the lens and show the sky higher up: less of the far bank, and paler)
     float F = 0.2 + 0.52 * pow(graze, 2.0), calm = mix(0.35, 0.9, exp(-vD / 70.0));
     vec3 q = seenIn(off, V.z + 0.12, calm);
     c = mix(c * vec3(0.72, 0.8, 0.88), q * vec3(0.84, 0.93, 1.0), F);
-    c = mix(c, uSky, 0.35 * step(0.71, vn(vec2(dot(vP.xy, vec2(uRot2.y, -uRot2.x)) * 0.22, dot(vP.xy, uRot2) * 1.3 + t * 0.4))) * smoothstep(6.0, 30.0, vD) * smoothstep(260.0, 120.0, vD));
+    c = mix(c, uSky, 0.22 * step(0.8, vn(vec2(dot(vP.xy, vec2(uRot2.y, -uRot2.x)) * 0.22, dot(vP.xy, uRot2) * 1.3 + t * 0.4))) * smoothstep(6.0, 30.0, vD) * smoothstep(260.0, 120.0, vD));
     vec3 h = normalize(V + uSun + vec3(r0, r1, 0.0) * 0.35);
     float g = pow(max(h.z, 0.0), 160.0) * sun;
     return g > 0.45 ? mix(c, vec3(1.0, 0.96, 0.84), 0.75) : c;
@@ -61,8 +61,9 @@ vec3 shine(vec3 c, vec4 w, vec3 N) {
     float pool = vn(vP.xy * 0.33 + 9.0) * 0.7 + vn(vP.xy * 1.1) * 0.3; // (where it stands)
     float lies = smoothstep(0.5, 0.62, pool) * hard + smoothstep(0.66 - 0.1 * wet, 0.7 - 0.1 * wet, pool) * soil * (1.0 - hard);
     lies *= smoothstep(0.94, 0.985, n.z);
-    c *= 1.0 - wet * (hard * 0.32 + soil * 0.24 + w.x * 0.08);
-    float F = wet * (hard * (0.26 + 0.34 * pow(graze, 2.0)) * (1.0 - lies) + lies * (0.42 + 0.42 * pow(graze, 2.0)));
+    float red = smoothstep(0.15, 0.4, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * hard; // (a red track stays red between its puddles)
+    c *= 1.0 - wet * (hard * (0.32 - 0.24 * red) + soil * 0.24 + w.x * 0.08);
+    float F = wet * (hard * (0.26 + 0.34 * pow(graze, 2.0)) * (1.0 - lies) * (1.0 - 0.85 * red) + lies * (0.42 + 0.42 * pow(graze, 2.0)));
     if (F > 0.01) {
       float j = h2(floor(vP.xy * 5.0)) - 0.5;
       vec3 q = seenIn(vec2(j * 2.0, j * 7.0 * min(1.0, 14.0 / vD)) * (1.0 - lies * 0.85), V.z + 0.05, mix(0.2, 0.5, lies));
@@ -141,7 +142,7 @@ export class Mirror {
     const g = this.g, v = g.v, cam = v.cam;
     let W = 0, Z = 0;
     for (const m of g.meshes) if (m.mat === 1) {
-      const Q = (m.at ??= pointsOf(/** @type {Float32Array} */ (m.V))), kx = v.cx / v.F;
+      const Q = (m.at ??= pointsOf(m.V ?? new Float32Array(0))), kx = v.cx / v.F;
       m.V = undefined;
       for (let i = 0; i < Q.length; i += 3) { // (in front of the lens, not off to a side, and under it)
         const x = Q[i] - cam.x, y = Q[i + 1] - cam.y, f = x * v.cy_ + y * v.sy_;
@@ -189,7 +190,7 @@ export class Mirror {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, g.cv.width, g.cv.height);
     this.fresh = true;
   }
-  /** nothing of the runners in it, if there was @param {boolean} [only] */
+  /** nothing of the runners in it, if there was */
   wipe() {
     if (!this.any) return;
     const gl = this.g.gl;
