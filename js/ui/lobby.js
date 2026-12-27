@@ -372,7 +372,7 @@ function setupFacts(s, pl) {
   const rule = cutsIn(s);
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(trk ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
     rule ? ['Rules', `Guillotine, ${CUT_RULES[rule].label}`] : ['Teams', teamsFact(s)]]) + (rule ? `<p class="mp-rules">${cutsLine(s, pl)}</p>` : '');
 }
 /** @param {Session} S */
@@ -455,7 +455,7 @@ function setupHtml(S) {
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : teamsBlock(s, tier)}
     ${c?.indoor ? '' : `<div><span class="label">Time of day</span>${seg('hour', PICKS, s.hour ?? 'random')}</div>`}
-    ${trk ? '' : `<div><span class="label">Weather</span>${seg('wx', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}</div>`}
+    ${c?.indoor ? '' : `<div><span class="label">Weather</span>${seg('wx', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}</div>`}
     <div id="lb-speed">${speedOf(S)}</div>
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}</div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>

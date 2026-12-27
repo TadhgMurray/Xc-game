@@ -17,6 +17,12 @@ export const meetForecastFor = (c, meet) => (meet && !meet.track
   : null);
 
 /**
+ * The forecast for a track meet, one for the whole day; null indoors. (A team career's track meets have none: players on an older version
+ * of the game would run another race.) @param {{ seed: number, season: number }} c @param {{ key: string, name: string }} meet @param {import('../sim/types.js').Course} course
+ */
+export const trackForecastFor = (c, meet, course) => meetForecast(course, c.seed + c.season * 7919, `${meet.key}:${meet.name}`) ?? undefined;
+
+/**
  * How warm the week is, °C: the race's own forecast, or in a week without one the usual weather at home, on the course your
  * season opens on (a pro has no home course, so null).
  * @param {Career} c @returns {number | null}

@@ -40,6 +40,6 @@ function* again(o, s) {
   const P = /** @type {import('../sim/types.js').Runner} */ (race.player);
   /** @type {number | null} */ let r = null;
   try { r = rateRace(race)?.by.get(P.ath.id)?.pts ?? null; } catch { /* no rating for this one */ }
-  const wx = s.o ? wxOf(race) : null;
+  const wx = s.o && !race.course.track ? wxOf(race) : null; // (a track has no boards by weather)
   return { ...(wx ? { wx } : {}), key: boardOf(s, () => keyOfRace(race)), t: Math.round(t * 100) / 100, r, rn: s.day != null || s.same ? '' : fullName(P.ath) };
 }
