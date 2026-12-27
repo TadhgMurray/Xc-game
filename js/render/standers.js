@@ -18,6 +18,7 @@ import { bakeSteps, blocksTo } from './farFans.js';
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
 /** how far past where it stands the lens has gone by it, m */ const BY = 3;
 /** a barrier farther than this is only its faces (chaseProps.js farBarrier), m */ const PLAIN = 60;
+/** a far fan is made ready to be drawn near from this share of the size they will be */ const SOON = 0.5;
 /** a box to ask the ground about */ const B = new Float32Array(8);
 
 /** a farther one isn't a pixel of the picture: chaseProps.js fan() draws them no smaller @param {View} v @param {number} unit */
@@ -89,11 +90,20 @@ export function standItems(v, items, cs) {
     W = v.stand = r.value;
   }
   const { L, X, A, B: small } = W, cx = v.cam.x, cy = v.cam.y;
-  const far = farthest(v, v.artUnit()), R2 = far * far, art = (v.F * v.artUnit()) / 3, cards = v.glv?.fans.ok !== false && v.sc.pixel;
+  const far = farthest(v, v.artUnit()), R2 = far * far, art = (v.F * v.artUnit()) / 3, cards = v.glv?.fans.ok !== false && v.sc.pixel, pp = v.sc.pp;
+  if (pp) pp.blocksFar = !!cards;
+  const fx = v.cy_, fy = v.sy_, soon = (art / (5.5 * SOON)) ** 2; // (past there a fan is only ever one of the far)
   for (let i = 0, a = 0, o = 0; i < L.length; i++, a += 2, o += 4) {
-    if (cs <= A[a] || cs > A[a + 1]) continue;
     const dx = X[o] - cx, dy = X[o + 1] - cy;
-    if (small[i] && cards && art / Math.max(0.1, v.csz(X[o], X[o + 1], X[o + 2])) < small[i] - 0.01) continue; // (with the ground)
+    if (dx * fx + dy * fy < -20 || (cards && small[i] && dx * dx + dy * dy > soon) || cs <= A[a] || cs > A[a + 1]) continue;
+    if (small[i] && cards) { // (with the ground, but its next picture asked for as it comes near)
+      const k = art / Math.max(0.1, v.csz(X[o], X[o + 1], X[o + 2]));
+      if (k < small[i] - 0.01) {
+        const it = L[i];
+        if (k > small[i] * SOON && pp && it.k === 'fan' && inSight(v, X[o], X[o + 1], X[o + 2], 1.6)) pp.fanSoon(v.sc.fan(it.m), (k * 3) / v.artUnit(), !!v.sc.cold);
+        continue;
+      }
+    }
     if (dx * dx + dy * dy > R2 || !inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) continue;
     const it = L[i];
     if (it.k === 'mill') { if (it.f.at + 14 > cs + 1) it.s = Math.max(cs + 1, it.f.at + 9.5); } // (sorted by its far end while the lens passes it)
