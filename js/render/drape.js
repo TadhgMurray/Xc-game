@@ -81,6 +81,8 @@ export function wayOf(v) {
   for (let i = 0; i < n; i++) { w[i * 2] = v.X[i * 8]; w[i * 2 + 1] = v.Y[i * 8]; }
   return w;
 }
+/** whether a place is well clear of the course (25 m: its line's points are 8 m apart) @param {ArrayLike<number>} way (wayOf) @returns {(x: number, y: number) => boolean} */
+export const clearBy = (way) => (x, y) => { for (let q = 0; q < way.length; q += 2) if ((way[q] - x) ** 2 + (way[q + 1] - y) ** 2 < 625) return false; return true; };
 /** How far over the land a thing at a world point is laid (m), by how far it is from the course.
  * @param {ArrayLike<number>} way the course's points, x and y in turn (wayOf) @param {number} [least] beside it
  * @returns {(x: number, y: number) => number} */

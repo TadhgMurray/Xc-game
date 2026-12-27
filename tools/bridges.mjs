@@ -21,7 +21,8 @@ import { ROUTES } from '../js/data/routes.js';
 import { routed } from '../js/sim/route.js';
 import { lidarOf } from '../js/render/lidar.js';
 import { landOf } from '../js/render/chaseGL.js';
-import { bridgeEnds, inWater } from '../js/render/chaseRoads.js';
+import { archOver, bridgeEnds, inWater, toBanks } from '../js/render/chaseRoads.js';
+import { clearBy, wayOf } from '../js/render/drape.js';
 
 /** @typedef {{ sub: string, cls: string, lvl: number, len: number, w: number, wd: number | null, d: number, over: string[], on: [boolean, boolean], id: string, name: string | null, pts: number[][], app: number[][][] }} Real */
 /** @typedef {{ course: string, what: string, kind: string, name: string, x: number, y: number, at: number, off: number, len: number, more: string, bad: number }} Fault */
@@ -44,7 +45,8 @@ const away = (L, x, y) => { let r = Infinity; for (const [a, b] of L) r = Math.m
 
 /** @param {any} v a view (viewOf) @returns {Fault[]} */
 export function faultsOf(v) {
-  const id = v.sc.course.id, osm = lidarOf(id)?.osm, land = landOf(v), { X, Y, TX, TY, hwL, lap } = v;
+  const id = v.sc.course.id, map = lidarOf(id)?.osm, land = landOf(v), osm = map && toBanks(map, land, clearBy(wayOf(v))), // (its bridges as they are drawn)
+     { X, Y, TX, TY, hwL, lap } = v;
   /** @type {Fault[]} */ const out = [];
   if (!osm) return out;
   /** the race meter nearest a line of points, and how far past the course's edge it is @param {number[][]} L */
@@ -61,7 +63,7 @@ export function faultsOf(v) {
   const ways = [...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3), kind: String(r[0]), w: Number(r[1]) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1), kind: 'rail', w: 4 }))];
   const roads = v.roads ?? osm.roads, laid = new Set(); // (laid on the ground by clearRoads)
   /** @type {Set<string>} */ const had = new Set(roads.filter((/** @type {any[]} */ r) => (r[2] & 2) || r[0] === 'u').map((/** @type {any[]} */ r) => r.slice(3).join()));
-  osm.roads.forEach((r, i) => {
+  map?.roads.forEach((r, i) => {
     if (!(r[2] & 2) || had.has(r.slice(3).join())) return;
     const L = every2(r.slice(3)); // (or it stops at the course's edge)
     if (!roads.some((/** @type {any[]} */ q) => { if (q[0] !== 'f' || r[0] !== 'f') return false; const M = every2(q.slice(3)); return M.every(([x, y]) => away(L, x, y) < 1.2); })) laid.add(i);
@@ -84,7 +86,8 @@ export function faultsOf(v) {
     if (!hit) { put('ghost', L, o); return; }
     if (laid.has(i)) { put('grounded', L, { ...o, more: [...ov].join(' ') }); return; }
     // how high its deck is over the ground, at the highest
-    let up = 0; for (let k = 0; k <= m; k++) up = Math.max(up, e.z[0] + ((e.z[1] - e.z[0]) * k) / (m || 1) - land(L[k][0], L[k][1]));
+    let up = 0; const over = () => { for (let k = 0; k <= m; k++) up = Math.max(up, e.z[0] + ((e.z[1] - e.z[0]) * k) / (m || 1) + (4 * rise * k * (m - k)) / (m || 1) ** 2 - land(L[k][0], L[k][1])); };
+    let rise = 0; over(); if (up >= 0.9) { rise = archOver(ways, i, e, land); over(); } // (chaseRoads.js roadGeom)
     if (w.kind === 'f') return; // (as high as it should be, and down to the ground at its ends: structures.test.js)
     const s = [...ov], wet = L.some(([x, y]) => inWater(osm.water ?? [], x, y, w.w / 2 + 6)), need = s.some((q) => q.startsWith('rail')) ? 5 : s.some((q) => /^road:(?!foot|path|cycle|steps|track|service)/.test(q)) ? 4.2 : s.some((q) => q.startsWith('road')) ? 2.4 : 0.6;
     if (up < 0.6 && up < need && !wet) put('flat', L, { ...o, more: `${up.toFixed(1)} m up; over ${s.join(' ') || 'nothing on the map'}` });
