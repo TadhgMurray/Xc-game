@@ -145,6 +145,7 @@ await import('./tutorial.test.js');
 await import('./coach.test.js');
 // the pro women's track calibration
 await import('./calibration.test.js');
+await import('./stateField.test.js');
 // venue names, the season's best result, landmark heights
 await import('./polish.test.js');
 // the cross country side view's scenery: sky, furniture and crowd placement
@@ -305,15 +306,20 @@ await import('./trial.test.js');
 await import('./asks.test.js');
 await import('./questions.test.js');
 await import('./slowRunner.test.js');
+await import('./lifeWords.test.js');
+await import('./varsity.test.js');
+await import('./early.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
+await import('./startTimes.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');
 await import('./fieldWide.test.js');
 await import('./careerWords.test.js');
+await import('./kick.test.js');
 await import('./signing.test.js');
 await import('./retire.test.js');
 // the courses folded by region (ui/courseFold.js)
@@ -327,5 +333,7 @@ await import('./tuftsGL.test.js');
 // the behind view drawn on a worker, a trial (viewWorker.js)
 await import('./viewPack.test.js');
 await import('./viewRead.test.js');
+await import('./viewSame.test.js');
+await import('./sheetSoon.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');

@@ -54,7 +54,7 @@ test("a runner drawn with the one they had is not looked up, but every few frame
   for (let i = 0; i < 16; i++) names(pp, r, {});
   assert.equal(looked, 2);
   names(pp, mate, {}); names(pp, mate, {});
-  const team = () => [...pp.teamAt.values()].map((t) => t.s), his = team();
+  const team = () => pp.teamHas.map((i) => pp.teamAt[i].s), his = team();
   names(pp, r, {}); names(pp, r, {});
   assert.ok(team().every((s) => !his.includes(s)), 'theirs again, looked up or not');
   names(pp, r, { bonk: true }); assert.equal(names(pp, r, { bonk: true }).length, 0); assert.equal(names(pp, r, {}).length, 0);

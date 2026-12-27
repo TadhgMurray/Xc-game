@@ -90,7 +90,7 @@ function winLine(race, W, second) {
 }
 
 /** @param {Race} race @param {Runner} P */
-function yourLine(race, P) {
+export function yourLine(race, P) {
   const U = unit(race), trk = race.course.track, kp = P.kmPlace;
   if (P.out) return outLine(race, P);
   let s = `You ran ${fmtTime(P.time)} for ${ordinal(P.place)}`;
@@ -102,7 +102,7 @@ function yourLine(race, P) {
     const last = kp[kp.length - 1], best = Math.min(...kp);
     s += kp[0] === P.place ? `, the same as at ${U.first}` : `, from ${ordinal(kp[0])} at ${U.first}`;
     if (P.place !== last) s += `. You ${P.place < last ? `passed ${last - P.place}` : `lost ${P.place - last}`} late`;
-    if (best < P.place - 3) s += `, and were ${ordinal(best)} at one point`;
+    if (best < P.place - 3 && best < kp[0]) s += `, and were ${ordinal(best)} at one point`;
   }
   const sp = legs(P).slice(U.drop);
   if (sp.length >= 2) {
@@ -274,6 +274,7 @@ function recLines({ race, myTeam, P, myRt }, mode) {
       // the race is usually in the history already (recorded before the sheet shows): not a best to beat
       const self = [...c.history].reverse().find((h) => h.rating?.pts === myRt.pts && h.time != null && Math.abs(h.time - (P.time ?? 0)) < 0.01) ?? null;
       const b = bestNote(c, myRt.pts, c.season, self); recs.unshift({ k: b.k, t: b.t.replace(/^Season best (?=\d)/, 'Season best rating ') });
+      recs.unshift(...(self?.firsts?.split('\n') ?? []).map((t) => ({ k: 'good', t }))); // (you made the seven, a minute broken: game/varsity.js)
     }
   }
   try { recs.push(...watchLines(race).map((/** @type {{ won: boolean, t: string }} */ x) => ({ k: x.won ? 'good' : '', t: x.t }))); } catch (e) { console.warn('rivals', e); }

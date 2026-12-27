@@ -8,6 +8,7 @@ import { hexInt, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { onOval, ovalAround } from '../sim/plan.js';
+import { lotL } from './mtsacField.js';
 import { groundOf, onGround, onLink, trackAt } from './xcTracks.js';
 import { VEIL, darker, drawCells, letGo, veil } from './kept.js';
 
@@ -713,12 +714,14 @@ export function worldFences(v) {
   out = [];
   const D = v.sc.track.D, t0 = D - v.sc.track.lap + TRACK0, Q = [], z = v.z(D); // (t0: onto the track, race meters)
   for (let s = t0 + 2; s <= D; s += 2) Q.push(v.side(v.at(s), v.hw(s) + RAIL));
+  /** the course there, a point a meter: x, y, how near is on it (worked out once, not for each length of fence) @type {number[]} */ const R = [];
+  for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: onStretch)
+    const a = v.at(s);
+    R.push(a.x, a.y, v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3));
+  }
   /** where the course runs (the Gauntlet into the stadium, and around the track): the rail stops short of it */
   const open = (/** @type {number} */ x, /** @type {number} */ y) => {
-    for (let s = t0 - (D > v.sc.track.lap ? 240 : 80); s <= D; s += 1) { // (raced further than a lap, the whole Gauntlet: onStretch)
-      const a = v.at(s);
-      if (Math.hypot(a.x - x, a.y - y) < v.hw(s) + (s < t0 + 4 ? 1.2 : RAIL - 0.3)) return true;
-    }
+    for (let i = 0; i < R.length; i += 3) if (Math.hypot(R[i] - x, R[i + 1] - y) < R[i + 2]) return true;
     return false;
   };
   const o = v.sc.race.plan?.ovals?.[0], around = o ? ovalAround(o) : 0, n = Math.round(around / 2);
@@ -734,8 +737,9 @@ export function worldFences(v) {
   const world = (/** @type {number[]} */ [mx, my]) => [mx * pl.k + pl.ox, -my * pl.k + pl.oy];
   const C = [[290.3, 286.8], [296.4, 275.7], [366.0, 236.3], [390.2, 254.5], [441.7, 335.7], [361.0, 386.3], [350.9, 387.2], [342.8, 377.7]].map(world);
   const G = v.gnd, l = v.link;
-  /** open where the way from one lap to the next goes in and out, its gates @param {number[]} p */
-  const gate = (p) => !!l && onLink(v, p[0], p[1], 1);
+  const B = lotL(v);
+  /** open where the way from one lap to the next goes in and out and where the footbridge comes out, its gates @param {number[]} p */
+  const gate = (p) => (!!l && onLink(v, p[0], p[1], 1)) || (!!B && Math.hypot(p[0] - B.x - B.ty * (B.half + 3), p[1] - B.y + B.tx * (B.half + 3)) < 3.2);
   for (let i = 0; i < C.length; i++) {
     const a = C[i], b = C[(i + 1) % C.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / 3);
     for (let k = 0; k < m; k++) {

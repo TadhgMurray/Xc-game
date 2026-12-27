@@ -5,6 +5,7 @@
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
+import { Lately } from './lately.js';
 import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor, turnOf } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
@@ -24,11 +25,11 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
  * @typedef {import('./pixelFine.js').FineSprite & { cv: PixelImage, canvas?: HTMLCanvasElement | ImageBitmap, ox: number, oy: number,
  *   size: number, on: number, out: boolean, k?: number, seen?: number }} Sprite seen: the frame a fan's was last drawn
  */
-/** @typedef {{ cache: Map<string, Sprite>, px: number, store: PixelStore, bt?: number, btTick?: number }} Shared */
+/** @typedef {{ cache: Lately<string, Sprite>, px: number, store: PixelStore, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
- * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, sunDir?: number, cold?: boolean, follow?: unknown,
- *   art: { width: number, height: number } | null, quant?: { keep(c: number): void } | null,
+ * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
+ *   art: { width: number, height: number } | null, quant?: { keep(c: number): void, has(c: number): boolean } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
 /**
@@ -49,6 +50,7 @@ const sizes = new WeakMap();
 const sides = new WeakMap();
 /** sprites made ahead are kept this many frames for whoever wanted them, and no more than this many pixels of them */
 const AHEAD_FRAMES = 180, AHEAD_PX = 6e6;
+/** an outline given back */ const NO_PROF = new Int16Array(0);
 /** a fan's last sprite is let go once it hasn't been drawn for this many frames */
 const FAN_FRAMES = 300;
 /**
@@ -56,7 +58,7 @@ const FAN_FRAMES = 300;
  * @typedef {{ key: string, k: number, box?: number[], spec?: Spec, o?: { ss: number, cover: number }, back?: { at: number, tn: number, specAt: (at: number, kk: number, tn: number) => Spec }, guess?: number, near?: boolean, none?: boolean, held?: boolean, due?: number, from?: { code: number } }} Plan guess: 1 if it is less sure to be wanted, near: a fan's, near enough to be drawn in full,
  * held: a runner's, with one as good to stand in if it's late (covered), back: a runner's from behind, its box, spec and o worked out only once there is room for it (whole), from: what was planned from, forgotten if there was no room to ask (so it is planned again)
  */
-/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, prof?: Int16Array, cols?: Uint32Array }} Ahead pixels made ahead (and their canvas, the side view's), and the frame they were made */
+/** @typedef {{ px: Uint32Array, pp: Uint32Array, cut?: number[], at: number, canvas?: HTMLCanvasElement | ImageBitmap, prof?: Int16Array, cols?: Uint32Array, known?: object }} Ahead pixels made ahead (and their canvas, the side view's; known: the palette that has all their colors), and the frame they were made */
 let nextId = 1;
 /** @param {DrawnRunner} r @returns {number} */
 const idOf = (r) => ids.get(r) ?? (ids.set(r, nextId), nextId++);
@@ -89,15 +91,16 @@ const SLOTS = { b: [], s: [] };
  * and a teammate's is looked for at this size, then the next ones up, then the one down (teamBand's steps, 1.4 times each) */
 const SHRINK = 3, TEAM_BANDS = [0, 1, 2, 3, -1];
 for (const v of ['b', 's']) for (let i = 0; i < 8; i++) SLOTS[v].push(v + i);
-/** the names a team's last sprites go under (teamAt), by team, then by size, frame and view @type {Map<string, string[]>} */
-const teamNames = new Map();
-/** the name for a team's sprite at a size (kb) in a view, at a frame of the stride or (-1) at any @param {string} view @param {number} kb
+/** the numbers a team's last sprites go under (teamAt), by team, then by size, frame and view @type {Map<string, number[]>} */
+const teamNos = new Map();
+let teamNo = 0;
+/** the number for a team's sprite at a size (kb) in a view, at a frame of the stride or (-1) at any @param {string} view @param {number} kb
  * @param {string} teamKey @param {number} fr */
 function teamName(view, kb, teamKey, fr) {
-  let L = teamNames.get(teamKey);
-  if (!L) { if (teamNames.size > 512) teamNames.clear(); teamNames.set(teamKey, (L = [])); }
+  let L = teamNos.get(teamKey);
+  if (!L) { if (teamNos.size > 512) teamNos.clear(); teamNos.set(teamKey, (L = [])); }
   const i = (kb * 9 + fr + 1) * 2 + (view === 's' ? 1 : 0);
-  return (L[i] ??= fr < 0 ? `${view}|${kb}|${teamKey}` : `${view}|${kb}|${teamKey}|${fr}`);
+  return (L[i] ??= teamNo++);
 }
 /**
  * A runner as drawn from the side, kept from frame to frame: how they're drawn, and their sprites' names, each made once (made again
@@ -151,7 +154,7 @@ function sideSpec(r, w, at, lean) {
 /** the very sprite a runner was last drawn with, whose people it is of, its size, frame of the stride and turn, the frame it was looked up in,
  * and where it is kept for their team (a, b: teamAt, as emptied gen times). Over half of a pack are drawn with the one they had the frame before
  * @typedef {{ spr: Sprite | null, pp: PixelPeople | null, k: number, fr: number, turn: number, no: number, a: TeamAt | null, b: TeamAt | null, gen: number }} Now */
-/** a team's last sprite of a size, in a box of its own (so it is written over without being looked up) @typedef {{ s: Sprite }} TeamAt */
+/** a team's last sprite of a size, in a box of its own (so it is written over without being looked up) @typedef {{ s: Sprite | null }} TeamAt */
 /** looked up again after this many frames all the same, so it stays among those used last (get) */
 const LOOK_AGAIN = 8;
 /** @type {WeakMap<DrawnRunner, Behind>} */
@@ -286,28 +289,30 @@ export class PixelPeople {
     // the views of a split screen share what they bake: a runner at a size and a frame of the
     // stride is baked once for all of them (at the same fine grid)
     /** @type {Shared} */
-    const mem = { cache: new Map(), px: 0, store: new PixelStore() }, sh = sc.opts?.shared;
+    const mem = { cache: new Lately(), px: 0, store: new PixelStore() }, sh = sc.opts?.shared;
     this.mem = sh ? ((sh.people ??= {})[this.f] ??= mem) : mem;
     this.cache = this.mem.cache;
     this.layer = this.f > 1 ? new FineLayer(this.art.width, this.art.height, this.f) : null;
-    /** @type {Map<number, Sprite>} the last sprite of each fan */
-    this.fans = new Map();
+    /** @type {Lately<number, Sprite>} the last sprite of each fan */
+    this.fans = new Lately();
     /** @type {Sprite[]} let go by the store and by all who had them to stand in: their pixels are given back in tick() */
     this.done = [];
     /** @type {Map<number, Sprite>} the side view's crowd's, the same */ this.crowds = new Map();
     /** @type {Map<number, Sprite>} the last fan baked at each size: stands in for a fan with none yet, once this frame's
      * fans are made */
     this.fanAt = new Map();
-    /** @type {Map<string, TeamAt>} same-team cached pixel sprites per view/uniform/frame: stand in for unseen runners while worker bakes their exact sprite (no cartoon flash, no 200-runner freeze) */
-    this.teamAt = new Map();
+    /** @type {TeamAt[]} same-team cached pixel sprites per view/uniform/frame: stand in for unseen runners while worker bakes their exact sprite (no cartoon flash, no 200-runner freeze) */
+    this.teamAt = [];
+    /** which of them have a sprite. (By name in a Map emptied every 512, which at speed was several times a second, each time with a
+     * new one filled: the most of anything that was still in memory at a short collection) @type {number[]} */ this.teamHas = [];
     /** how often teamAt has been emptied, and where shows() last put a sprite in it */ this.teamGen = 0;
     /** @type {TeamAt | null} */ this.teamA = null; /** @type {TeamAt | null} */ this.teamB = null;
     this.ff = 0; // fans made this frame with nothing to stand in
     /** @type {(HTMLCanvasElement | undefined)[]} */
     this.ovs = [];
     this.ovk = 0;
-    /** @type {Map<string, Ahead>} sprites' pixels made ahead, in the page's spare time, before anything asked for them */
-    this.ahead = new Map();
+    /** @type {Lately<string, Ahead>} sprites' pixels made ahead, in the page's spare time, before anything asked for them */
+    this.ahead = new Lately();
     this.aheadPx = 0;
     /** @type {Plan[]} the sprites this frame's runners will most likely want next (made ahead if there is time) */
     this.plans = [];
@@ -334,7 +339,7 @@ export class PixelPeople {
     crewLook();
     // (the fans gone by, the longest ago first: kept for the whole race, their pictures came to 9 to 21 MB by its end. One
     // come upon again is far off, where a picture of them near by is no stand-in)
-    for (const [s, spr] of this.fans) { if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(s); this.less(spr); }
+    for (let p = this.fans.first; p; p = this.fans.first) { const spr = /** @type {Sprite} */ (p.value); if (this.frameNo - (spr.seen ?? 0) < FAN_FRAMES) break; this.fans.delete(p.key); this.less(spr); }
     if (!this.idle) this.plans.length = 0; // (kept while the spare time asked for hasn't come)
     this.n = 0; this.shown = 0; this.ff = 0; this.bt = 0; this.waited = this.wait; this.wait = 0; this.big = 0; this.most = 1.2; this.layer?.reset();
     const t = this.sc.opts?.shared?.tick;
@@ -345,6 +350,9 @@ export class PixelPeople {
   room() { return this.n < 1 || (this.bt < this.most && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
   tooBig(kArt) { return kArt > this.art.height * 0.8; }
+  /** the size a runner from behind is baked at: your own (or whoever is followed) at the very size they are, where the race goes slowly enough for
+   * it to be another only now and then, so none of their pixels is drawn double; the rest in steps @param {DrawnRunner} r @param {number} kArt */
+  sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt) : pband(kArt); }
   /** supersampling for a bake: 1x for mid/large sprites (which have pixels to spare) so more fit the frame budget @param {number} k */
   ss(k) {
     const ss = k > 24 ? 1 : 2;
@@ -389,7 +397,7 @@ export class PixelPeople {
     if (got?.prof) spr.cv = new PixelImage(wc, hc, pp, cut, got.prof);
     if (!got && key) this.noteFor(key);
     spr.canvas = got?.canvas; spr.ox = ox; spr.oy = oy;
-    if (got?.cols) this.keep(got.cols); else this.keepPx(spr.cv);
+    if (got?.cols) this.keep(got.cols); else if (!got?.known || got.known !== this.sc.quant) this.keepPx(spr.cv);
     const dt = performance.now() - t0;
     this.bt += dt; this.mem.bt = (this.mem.bt ?? 0) + dt;
     return spr;
@@ -444,17 +452,18 @@ export class PixelPeople {
       // (no room: planned again next frame. Taken as asked for, it was never asked for again, and was made here when wanted)
       if (this.going.size >= crewRoom() + ((p.near ?? p.none) ? NEAR_MORE : 0)) { if (p.from) p.from.code = -1; continue; }
       // (one that can't be sent is made here when it's wanted)
-      const q = this.whole(p);
+      const q = this.whole(p), { key } = p;
       if (crewMake({ box: q.box, f: this.f, o: q.o, sun: this.sc.sunDir ?? 1, spec: q.spec },
-        (a) => this.got(p.key, /** @type {Ahead | null} */ (a)))) this.going.add(p.key);
+        (a) => this.got(key, /** @type {Ahead | null} */ (a)))) this.going.add(key);
     }
     P.length = 0;
   }
   /** pixels nobody has any more, to the store for the next sprite of about their size (left to a collection, a pack's, some twenty a frame,
    * brought on a long one every few seconds); one still drawn by mistake would have none, not another's
-   * @param {{ px: Uint32Array, pp: Uint32Array, im?: PixelImage | null }} a */
+   * @param {{ px: Uint32Array, pp: Uint32Array, im?: PixelImage | null, prof?: Int16Array }} a */
   empty(a) {
-    const { px, pp } = a;
+    const { px, pp } = a, prof = a.im ? a.im.prof : a.prof;
+    if (prof && giveBack(prof)) { if (a.im) a.im.prof = NO_PROF; else a.prof = NO_PROF; }
     a.px = a.pp = NO_PX; if (a.im) a.im.px = NO_PX;
     for (const q of pp === px ? [px] : [px, pp]) if (q.length && !giveBack(q)) letGo(q);
   }
@@ -466,15 +475,20 @@ export class PixelPeople {
     if (!a) return;
     if (this.cache.has(key) || this.ahead.has(key)) { shut(a); return; }
     this.trimAhead();
-    const S = this.mem.store, px = S.copy(a.px);
-    this.ahead.set(key, { px, pp: a.pp === a.px ? px : S.copy(a.pp), cut: a.cut, at: this.frameNo, canvas: a.canvas, prof: a.prof?.slice(), cols: a.cols?.slice() }); this.aheadPx += px.length;
+    const S = this.mem.store, px = S.copy(a.px), q = this.sc.quant;
+    // (its colors, only where the palette hasn't one of them yet: once a race is on it nearly always has)
+    const C = a.cols; let n = 0;
+    if (q && C) while (n < C.length && q.has(C[n])) n++;
+    const known = q && C && n === C.length ? q : undefined;
+    this.ahead.set(key, { px, pp: a.pp === a.px ? px : S.copy(a.pp), cut: a.cut, at: this.frameNo, canvas: a.canvas, prof: a.prof && S.copy16(a.prof), cols: known ? undefined : C?.slice(), known }); this.aheadPx += px.length;
     this.noteFor(key);
   }
   /** those made ahead and not taken within a second or so let go, and never more than a few million pixels kept */
   trimAhead() {
-    for (const [k, a] of this.ahead) {
+    for (let p = this.ahead.first; p; p = this.ahead.first) {
+      const a = /** @type {Ahead} */ (p.value);
       if (this.frameNo - a.at < AHEAD_FRAMES && this.aheadPx <= AHEAD_PX) break;
-      this.ahead.delete(k); this.aheadPx -= a.px.length; this.empty(a); shut(a);
+      this.ahead.delete(p.key); this.aheadPx -= a.px.length; this.empty(a); shut(a);
     }
   }
   /** the planned sprites made, the nearest runners' first, while the page has time to spare @param {IdleDeadline} d */
@@ -521,12 +535,12 @@ export class PixelPeople {
    * @param {string} key @param {() => Sprite} make @param {boolean} [must] @returns {Sprite | null}
    */
   get(key, make, must = false) {
-    let s = this.cache.get(key);
-    if (s) { this.cache.delete(key); this.cache.set(key, s); return s; } // most recently used last
+    let s = this.cache.use(key);
+    if (s) return s;
     if (!must && !this.room()) { this.wait++; return null; }
     s = make(); this.cache.set(key, s); this.mem.px += s.size;
     // kept to about 24 million pixels: the least recently used go first
-    for (const [k, v] of this.cache) { if (this.mem.px <= 24e6) break; this.cache.delete(k); this.mem.px -= v.size; v.out = true; if (!v.on) this.done.push(v); }
+    for (let p = this.cache.first; p && this.mem.px > 24e6; p = this.cache.first) { const v = /** @type {Sprite} */ (p.value); this.cache.delete(p.key); this.mem.px -= v.size; v.out = true; if (!v.on) this.done.push(v); }
     return s;
   }
   /**
@@ -559,7 +573,7 @@ export class PixelPeople {
     const kb = this.teamBand(k);
     let teamStand = null;
     if (!anyCached && !mine && teamKey) for (const d of TEAM_BANDS) {
-      const o = (this.teamAt.get(teamName(view, kb + d, teamKey, fr)) ?? this.teamAt.get(teamName(view, kb + d, teamKey, -1)))?.s ?? null;
+      const o = this.teamAt[teamName(view, kb + d, teamKey, fr)]?.s ?? this.teamAt[teamName(view, kb + d, teamKey, -1)]?.s ?? null;
       if (sizeOk(o)) { teamStand = o; break; }
     }
     const hasStand = anyCached ?? mine ?? teamStand;
@@ -630,15 +644,19 @@ export class PixelPeople {
     last[slot] = this.instead(last[slot], s); last[any] = this.instead(last[any], s);
     if (teamKey) {
       const kb = this.teamBand(k);
-      if (this.teamAt.size > 512) { for (const t of this.teamAt.values()) this.less(t.s); this.teamAt.clear(); this.teamGen++; }
+      if (this.teamHas.length > 512) {
+        for (const i of this.teamHas) { const t = this.teamAt[i]; if (t.s) this.less(t.s); t.s = null; }
+        this.teamHas.length = 0; this.teamGen++;
+      }
       this.teamA = this.teamIs(teamName(view, kb, teamKey, fr), s); this.teamB = this.teamIs(teamName(view, kb, teamKey, -1), s);
     }
     return s;
   }
-  /** a team's last sprite under a name, now s @param {string} name @param {Sprite} s @returns {TeamAt} */
-  teamIs(name, s) {
-    let t = this.teamAt.get(name);
-    if (t) t.s = this.instead(t.s, s); else this.teamAt.set(name, (t = { s: this.instead(null, s) }));
+  /** a team's last sprite under a number, now s @param {number} no @param {Sprite} s @returns {TeamAt} */
+  teamIs(no, s) {
+    const t = (this.teamAt[no] ??= { s: null });
+    if (!t.s) this.teamHas.push(no);
+    t.s = this.instead(t.s, s);
     return t;
   }
   /** a runner's sprite from behind if it is there already, not looked up where it is the one of the frame before; else null
@@ -647,7 +665,7 @@ export class PixelPeople {
   // eslint-disable-next-line max-params -- a runner a frame: no object made to carry them
   same(r, w, fr, k, turn) {
     const N = w.now;
-    if (N.spr && N.fr === fr && N.k === k && N.turn === turn && N.pp === this && this.frameNo - N.no < LOOK_AGAIN && N.gen === this.teamGen && this.teamAt.size <= 512) {
+    if (N.spr && N.fr === fr && N.k === k && N.turn === turn && N.pp === this && this.frameNo - N.no < LOOK_AGAIN && N.gen === this.teamGen && this.teamHas.length <= 512) {
       if (N.a && N.b) { N.a.s = this.instead(N.a.s, N.spr); N.b.s = this.instead(N.b.s, N.spr); } // (their team's last, as if looked up)
       return N.spr;
     }
@@ -675,6 +693,8 @@ export class PixelPeople {
     const X = Math.round(x * a) - spr.ox * sc, Y = Math.round(y * a) - spr.oy * sc;
     // (onto a canvas: its pixels needed on one now)
     const img = /** @type {CanvasImageSource} */ (/** @type {any} */ (ctx).isRec ? spr.cv : canvasOf(spr));
+    const G = /** @type {any} */ (ctx), T = G.isRec ? G.m : null;
+    this.sc.steady?.figure(spr.cv, X + (T ? T[4] : 0), Y + (T ? T[5] : 0), sc);
     const L = this.layer, w = (spr.pw * sc) / a, h = (spr.ph * sc) / a;
     if (!L) {
       // (upright, as all but a runner falling or on a bank are: straight into the 3D picture's list)
@@ -843,7 +863,7 @@ export class PixelPeople {
     if (was.w > FAST) { this.planFast(r, was, k, keyAt, specAt); return; }
     // (at 16x and over the stride goes two frames at a time (back): the frame after this one is never asked for)
     const by = (this.sc.timeScale ?? 1) >= 16 ? 2 : 1, n1 = (fr + by) % 8, n2 = (fr + 2 * by) % 8;
-    const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : pband(soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
+    const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : this.sizeFor(r, soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
     // (planned already from this frame of the stride at these sizes: five names made and looked up a runner, every
     // frame, were most of a millisecond in a slow one)
     const code = (((k * 8192 + k2) * 16 + fr + (by - 1) * 8) * 9 + (turn + 1) * 3 + t2 + 1) * 2 + bonk;
@@ -945,10 +965,9 @@ export class PixelPeople {
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     const at = fanMoves(sp, k) ? fr : 0;
     if (q.k !== k || q.at !== at || q.cold !== cold) { q.k = k; q.at = at; q.cold = cold; q.key = fanKey(sp, k, at, cold); q.touched = -1; }
-    let spr = this.cache.get(q.key);
+    let spr = this.cache.use(q.key);
     if (spr) {
       // (most frames: the picture they had last frame, only marked as used)
-      this.cache.delete(q.key); this.cache.set(q.key, spr);
       spr.k = k; spr.seen = this.frameNo; this.fanFor(k, spr);
       if (q.touched < 0 || this.frameNo - q.touched >= 32) this.fanHas(sp, q, spr);
     } else {
@@ -962,9 +981,9 @@ export class PixelPeople {
   /** the picture a fan has now, the newest of those kept to stand in for one not made yet @param {Fan} sp @param {FanSeen} q @param {Sprite} spr */
   fanHas(sp, q, spr) {
     q.touched = this.frameNo;
-    this.instead(this.fans.get(sp.seed), spr); this.fans.delete(sp.seed); this.fans.set(sp.seed, spr);
+    this.instead(this.fans.use(sp.seed), spr); this.fans.set(sp.seed, spr);
     // the fans seen longest ago are let go (all at once, every fan was made again)
-    if (this.fans.size > 3000) for (const [s, o] of this.fans) { this.fans.delete(s); this.less(o); if (this.fans.size <= 2400) break; }
+    if (this.fans.size > 3000) for (let p = this.fans.first; p && this.fans.size > 2400; p = this.fans.first) { const o = /** @type {Sprite} */ (p.value); this.fans.delete(p.key); this.less(o); }
   }
   /** the last fan of a size, now this one @param {number} k @param {Sprite} spr */
   fanFor(k, spr) { const o = this.fanAt.get(k); if (o !== spr) this.fanAt.set(k, this.instead(o, spr)); }
@@ -1067,7 +1086,7 @@ export class PixelPeople {
   back(ctx, r, x, y, s, o, ang = 0) {
     const f = this.f, w = behindOf(r, o), kTrue = s * this.sc.dpr * f, big = this.tooBig(kTrue / f);
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
-    const k = pband(big ? this.art.height * 0.78 : kTrue / f) * f;
+    const k = (big ? pband(this.art.height * 0.78) : this.sizeFor(r, kTrue / f)) * f;
     const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, turn = o.turn ?? 0;
     if (odd) this.forget(w.now);
     w.seen = this.frameNo;

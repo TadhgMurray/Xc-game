@@ -15,7 +15,8 @@ for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
   for (const p of Object.values(d.pieces)) if (!TERRAIN[GROUND[p.terrain] ?? p.terrain]) throw new Error(`${d.id}: ground "${p.terrain}"`);
   if (!c) { console.log(`${d.id}: no such course`); continue; }
   if (Math.round(c.lap) !== Math.round(d.lap)) throw new Error(`${d.id}: traced on a lap of ${d.lap} m, the course's is ${c.lap}`);
-  const names = Object.keys(d.pieces), P = names.map((n) => { const p = d.pieces[n]; return [n, GROUND[p.terrain] ?? p.terrain, p.width, p.map.flat().map((v) => num(v)), p.elev.map((e) => e.map((v) => num(v, 10)))]; });
+  // (a second piece of the same ground is "Name 2" in the file and "Name" in the race)
+  const names = Object.keys(d.pieces), P = names.map((n) => { const p = d.pieces[n]; return [n.replace(/ \d+$/, ''), GROUND[p.terrain] ?? p.terrain, p.width, p.map.flat().map((v) => num(v)), p.elev.map((e) => e.map((v) => num(v, 10)))]; });
   const R = Object.entries(d.races).map(([D, r]) => {
     const run = r.run.map(([n, a, b, way]) => {
       if (n === 'lap') return way === 'back' || b > a ? [a, b] : [a, b + c.lap];

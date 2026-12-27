@@ -44,6 +44,7 @@ const app = {
     const p = el('#scr-page'), same = key != null && key === this.pageKey && p.classList.contains('on'),
       top = p.scrollTop;
     const fsel = same ? focusSelector(document.activeElement, p) : null;
+    const foot = !!document.activeElement?.closest('#scr-page .foot-bar'); // (pressed there: the next page's own button is ready for the next press)
     const kept = same && keep ? p.querySelector(keep) : null;
     if (!kept || !pageAround(p, kept, html, keep)) p.innerHTML = html;
     this.pageKey = key;
@@ -51,6 +52,7 @@ const app = {
     p.scrollTop = same ? top : 0;
     if (fsel) { try { /** @type {HTMLElement | null} */ (p.querySelector(fsel))?.focus({ preventScroll: true });
       } catch { /* selector from odd ids */ } }
+    if (foot && !p.contains(document.activeElement)) /** @type {HTMLElement | null} */ (p.querySelector('.foot-bar .btn.go:not(:disabled)'))?.focus({ preventScroll: true });
   },
   home() {
     this.show('title'); renderMenu(); attract.start();
@@ -139,7 +141,7 @@ function renderMenu() {
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
-    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past runners', '', 'bib wide') : ''}
+    ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
     <button class="report-link" data-go="report">Report a problem</button>`;
   dailySub();
 }
@@ -191,11 +193,11 @@ const saveBroke = (key, what) => (/** @type {unknown} */ err) => {
 /** @type {Record<string, (a: typeof app) => void>} */
 const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
-  daily: (a) => { import('./ui/daily.js').then((m) => m.dailyPage(a)).catch(loadFailed); },
+  daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
-  past: (a) => { import('./ui/pastRunners.js').then((m) => m.pastPage(a)).catch(loadFailed); },
+  past: (a) => { import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed); },
   careerLast: (a) => { CODE.career().then((m) => m.continueCareer(a)).catch(saveBroke('harrier.career', 'career')); },
   manager: (a) => { CODE.manager().then((m) => m.managerEntry(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
   managerLast: (a) => { CODE.manager().then((m) => m.continueDynasty(a)).catch(saveBroke('harrier.dynasty', 'coaching save')); },
@@ -269,7 +271,7 @@ function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
     if (k === 'careerLast') CODE.career().catch(() => {});
-    else if (k === 'managerLast') CODE.manager().catch(() => {});
+    else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); }).catch(() => {});
     else CODE.quick().then((m) => m.raceCode()).catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;
@@ -285,13 +287,14 @@ const DIV_KEYS = ['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG'];
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @type {Promise<{ Scene: typeof import('./render/scene.js').Scene, Race: typeof import('./sim/race.js').Race,
  *   makeField: typeof import('./game/fields.js').makeField, scoringFor: typeof import('./game/fields.js').scoringFor,
- *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance }> | null} */
+ *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance,
+ *   wayAhead: typeof import('./sim/raceSteps.js').wayAhead }> | null} */
 let attractModsP = null;
 const loadAttractMods = () => (attractModsP ??= Promise.all([
-  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'),
-]).then(([s, r, f, c]) => ({
+  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'), import('./sim/raceSteps.js'),
+]).then(([s, r, f, c, w]) => ({
   Scene: s.Scene, Race: r.Race, makeField: f.makeField, scoringFor: f.scoringFor,
-  COURSES: c.COURSES, raceDistance: c.raceDistance,
+  COURSES: c.COURSES, raceDistance: c.raceDistance, wayAhead: w.wayAhead,
 })));
 
 const attract = {
@@ -356,7 +359,7 @@ const attract = {
     // Before the first paint, warm multiple steps per frame (a call or two) so the live scene appears quickly.
     if (!this.shown) {
       let ok = false;
-      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 12;); // (a call is up to 16 ms and more: with 24 here, two of them)
+      for (const t0 = performance.now(); !(ok = scene.warmUp(8)) && performance.now() - t0 < 12;); // (short calls, as the last piece of one runs over)
       if (!ok) return;
     } else if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
@@ -398,7 +401,7 @@ const attract = {
    * @param {Scene} scene @returns {Generator<void, void>} */
   *nextSteps(scene) {
     if (!this.mods) return;
-    const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
+    const { Race, makeField, scoringFor, COURSES, raceDistance, wayAhead } = this.mods;
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
     const first = !this.race;
@@ -407,6 +410,7 @@ const attract = {
       nTeams: first ? 6 : (tier === 'pro' ? 10 : 12) })));
     const D = raceDistance(course, divKey);
     yield;
+    yield* wayAhead(course, D, field.entrants.length); // (made with the race, they were a tenth of a second of a slow phone's page)
     const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams,
       scoring: scoringFor(tier) });
     yield;

@@ -12,18 +12,17 @@ import { kitFor } from './runner.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
+import { lotL } from './mtsacField.js';
+import { campusBuildings } from './mtsacBuildings.js';
+import { BRICK, CONC, CONC_DK, CONC_LT, GLASS, STEEL, WHITE, box, joints, placer, railing } from './structureParts.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./solids.js').P3} P3 */
 /** @typedef {(x: number, y: number) => number} Land */
-/** @typedef {{ x: number, y: number, tx: number, ty: number, z: number }} Frame a place to build from: u meters ahead along
- * (tx, ty), w to its right, heights from z */
+/** @typedef {import('./structureParts.js').Frame} Frame */
 /** @typedef {{ u: [number, number], w: [number, number] }} Span */
 
-/** @param {Frame} F @returns {(u: number, w: number, h: number) => P3} */
-const placer = (F) => (u, w, h) => [F.x + F.tx * u + F.ty * w, F.y + F.ty * u - F.tx * w, F.z + h];
 
-const CONC = '#c4c0b6', CONC_LT = '#d6d3ca', CONC_DK = '#a8a49a', STEEL = '#9aa2a8', JOINT = '#938f85', WHITE = '#e9e8e4', BRICK = '#9a5a48', GLASS = '#3d4b59';
 
 /**
  * Everything built on the view's course that is there whoever races. @param {View} v once its ground, land and buildings are known (ChaseView.plant)
@@ -31,7 +30,7 @@ const CONC = '#c4c0b6', CONC_LT = '#d6d3ca', CONC_DK = '#a8a49a', STEEL = '#9aa2
  */
 export function* structureSteps(v, land) {
   const S = new Solids(), course = v.sc.course;
-  for (const [i, b] of (v.blocks ?? []).entries()) { building(S, b, land, `building ${i}`); if (i % 16 === 15) yield; }
+  for (const [i, b] of (v.blocks ?? []).entries()) { if (!b.own) building(S, b, land, `building ${i}`); if (i % 16 === 15) yield; }
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
@@ -195,10 +194,16 @@ export function* clearRoads(v, roads, land) {
     end(r[2]);
     return L;
   };
+  /** whether the course goes by within 26 m of an end of a bridge over a road, straight on: its ramp there is steep, to be down before it @param {any[]} r */
+  const near = (r) => [[3, 5], [r.length - 2, r.length - 4]].some(([a, b]) => {
+    const ux = r[a] - r[b], uy = r[a + 1] - r[b + 1], l = Math.hypot(ux, uy) || 1;
+    for (let d = 1; d <= 26; d++) if (!clear(r[a] + (ux * d) / l, r[a + 1] + (uy * d) / l, r[1] / 2 + 0.5)) return true;
+    return false;
+  });
   for (const r of roads) {
     const path = r[0] === 't' || r[0] === 'b';
     if (path) out.push(...cut(r));
-    else { const q = one(r); if (r[0] === 'f' && q[0] === 't') out.push(...stopped(r, q, clear, cut)); else out.push(q); }
+    else { const q = one(r); if (r[0] === 'f' && q[0] === 't') out.push(...stopped(r, q, clear, cut)); else out.push(q === r && r[0] === 'f' && r[2] & 4 && near(r) ? [r[0], r[1], r[2] | 16, ...r.slice(3)] : q); }
     if (r[2] & 2 || path) yield;
   }
   return out;
@@ -302,52 +307,10 @@ export function structItems(v, list, items) {
 }
 
 // ---------------------------------------------------------------- pieces
-/** a box between u0..u1, w0..w1, h0..h1 @param {Solids} S @param {ReturnType<typeof placer>} P @param {number[]} b [u0, u1, w0, w1, h0, h1]
- * @param {string} col @param {{ top?: string, fine?: boolean }} [o] */
-function box(S, P, [u0, u1, w0, w1, h0, h1], col, { top = col, fine = false } = {}) {
-  const f = [[u0, w0], [u1, w0], [u1, w1], [u0, w1]];
-  S.loft([f.map(([u, w]) => P(u, w, h0)), f.map(([u, w]) => P(u, w, h1))], col, { cap: top, fine });
-}
 /** a shape in (w, h) drawn out from u0 to u1, closed at both ends @param {Solids} S @param {ReturnType<typeof placer>} P
  * @param {number} u0 @param {number} u1 @param {number[][]} prof @param {import('./solids.js').Col} col
  * @param {{ cap?: string, fine?: boolean }} [o] */
 const drawn = (S, P, u0, u1, prof, col, o) => S.loft([u0, u1].map((u) => prof.map(([w, h]) => P(u, w, h))), col, o);
-/** a rail on posts through points a, b, ... each on what it stands on @param {Solids} S @param {P3[]} pts @param {string} col
- * @param {{ h?: number, gap?: number, bars?: number[], t?: number }} [o] */
-function railing(S, pts, col, { h = 1.05, gap = 2.4, bars = [1, 0.55], t = 0.06 } = {}) {
-  const up = (/** @type {P3} */ p, /** @type {number} */ d) => /** @type {P3} */ ([p[0], p[1], p[2] + d]);
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / gap));
-    for (const k of bars) S.beam(up(a, h * k), up(b, h * k), t, t, col, true);
-    for (let k = i ? 1 : 0; k <= n; k++) {
-      const p = /** @type {P3} */ ([0, 1, 2].map((q) => a[q] + ((b[q] - a[q]) * k) / n));
-      S.beam(up(p, -0.1), up(p, h), t, t, col, true);
-    }
-  }
-}
-/**
- * The joints between a concrete wall's castings: a line up it every 2.4 m or so and one along it at each lift's height
- * (a big blank face read as a sheet of card close by). Seen from near only.
- * @param {Solids} S @param {(a: number, h: number, o: number) => P3} at a point of the wall, a along it, h up, o out from it
- * @param {number} a0 @param {number} a1 @param {number} foot @param {(a: number) => number} top the wall's top at a
- */
-// eslint-disable-next-line max-params -- a wall's face
-function joints(S, at, a0, a1, foot, top) {
-  const n = Math.max(1, Math.round((a1 - a0) / 2.4)), A = Array.from({ length: n + 1 }, (_, i) => a0 + ((a1 - a0) * i) / n), T = 0.07;
-  const o = at(a0, 0, 0), e = at(a0, 0, 1), w = at(a1, 0, 0), turn = (w[0] - o[0]) * (e[1] - o[1]) - (w[1] - o[1]) * (e[0] - o[0]) > 0; // (which way around is outward)
-  const quad = (/** @type {number} */ x0, /** @type {number} */ x1, /** @type {number} */ h0, /** @type {number} */ h1) => {
-    const q = [[x0, h0], [x1, h0], [x1, h1], [x0, h1]].map(([a, h]) => at(a, h, 0.02));
-    S.face(turn ? q.reverse() : q, JOINT, true);
-  };
-  for (const a of A.slice(1, -1)) if (top(a) - foot > 0.8) quad(a - T / 2, a + T / 2, foot, Math.min(top(a - T / 2), top(a + T / 2)) - 0.02);
-  for (let h = foot + 2.6; h < foot + 30; h += 2.4) for (let i = 0; i < n; i++) {
-    // (as far along its piece as the wall is higher than that)
-    let x0 = A[i], x1 = A[i + 1];
-    while (x0 < x1 && top(x0) < h + 0.15) x0 += 0.2;
-    while (x1 > x0 && top(x1) < h + 0.15) x1 -= 0.2;
-    if (x1 - x0 > 0.3) quad(x0, x1, h, h + T);
-  }
-}
 /**
  * A stair on a solid base: from its top (at a, height top) going toward (du, dw) down to the ground, or to height `to`.
  * @param {Solids} S @param {ReturnType<typeof placer>} P @param {{ u: number, w: number, du: number, dw: number, top: number,
@@ -376,19 +339,18 @@ function stair(S, P, { u, w, du, dw, top, to, wide, run = 0.42, base }, ground) 
 
 // ---------------------------------------------------------------- a venue's buildings
 const WALLS = ['#c9b99a', '#b8ab95', '#a89478', '#bfb4a2', '#c4a882']; // stucco and block in sun
-const ROOF = '#a9a59b', DECK = '#dedad2', DECK_IN = '#3b3d40';
+const ROOF = '#a9a59b';
 /**
  * A building from its footprint: walls down into the lowest ground under it, a roof with its cornice, a band of windows a
- * story broken by piers; a big low one an open parking structure, slab edges and parapets over dark decks.
+ * story broken by piers. What it is isn't known, only how big: one that is known (a garage, a gymnasium) has its own model.
  * @param {Solids} S @param {import('./aerialBuildings.js').Block} b @param {Land} land @param {string} name
  */
 function building(S, b, land, name) {
   const pts = b.sign < 0 ? b.pts.slice().reverse() : b.pts, n = pts.length, zs = pts.map(([x, y]) => land(x, y));
   S.begin('building', name).foot.push(pts);
-  const z = b.z, top = Math.max(z + b.h, Math.max(...zs) + 2.6) + (b.deck ? 1.05 : 0), h = top - z;
-  const base = WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WALLS.length], col = b.deck ? DECK : base;
-  S.prism(pts, Math.min(z, ...zs) - 0.5, top, col, b.deck ? '#9c9a94' : ROOF);
-  const levels = b.deck ? Math.max(2, Math.round((h - 1.05) / 3)) : Math.max(1, Math.round(h / 3.8)), fh = (b.deck ? h - 1.05 : h) / levels;
+  const z = b.z, top = Math.max(z + b.h, Math.max(...zs) + 2.6), h = top - z, levels = Math.max(1, Math.round(h / 3.8)), fh = h / levels;
+  const base = WALLS[Math.abs(Math.round(b.cx * 7.31 + b.cy * 3.17)) % WALLS.length];
+  S.prism(pts, Math.min(z, ...zs) - 0.5, top, base, ROOF);
   for (let i = 0; i < n; i++) {
     const [ax, ay] = pts[i], [cx, cy] = pts[(i + 1) % n], len = Math.hypot(cx - ax, cy - ay);
     if (len < 0.05) continue;
@@ -396,20 +358,14 @@ function building(S, b, land, name) {
     /** what lies on the wall, from a0 to a1 along it, h0 to h1 up, `out` proud of it */
     const on = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ h0, /** @type {number} */ h1, /** @type {number} */ out, /** @type {string} */ c, fine = false) =>
       S.face([[a0, h0], [a1, h0], [a1, h1], [a0, h1]].map(([a, t]) => /** @type {P3} */ ([ax + ex * a + nx * out, ay + ey * a + ny * out, z + t])), c, fine);
-    if (!b.deck) { on(0, len, h - 0.45, h, 0.12, shade(base, 0.14)); on(0, len, 0, 0.5, 0.12, shade(base, -0.24)); }
+    on(0, len, h - 0.45, h, 0.12, shade(base, 0.14)); on(0, len, 0, 0.5, 0.12, shade(base, -0.24));
     if (len < 4) continue;
-    const ins = b.deck ? 0.5 : Math.min(len * 0.12, 1.2), bays = Math.max(1, Math.round(len / (b.deck ? 8.5 : 3.5)));
+    const ins = Math.min(len * 0.12, 1.2), bays = Math.max(1, Math.round(len / 3.5)), step = (len - 2 * ins) / bays;
     for (let f = 0; f < levels; f++) {
-      const t0 = b.deck ? f * fh + (f ? 1.05 : 0.2) : f * fh + fh * 0.32, t1 = b.deck ? (f + 1) * fh - 0.35 : f * fh + fh * 0.78;
+      const t0 = f * fh + fh * 0.32, t1 = f * fh + fh * 0.78;
       if (t1 - t0 < 0.6) continue;
-      on(ins, len - ins, t0, t1, 0.12, b.deck ? DECK_IN : GLASS);
-      const w = b.deck ? 0.28 : 0.24, step = (len - 2 * ins) / bays;
-      for (let k = 1; k < bays; k++) on(ins + k * step - w, ins + k * step + w, t0, t1, 0.2, col, true);
-    }
-    if (b.deck && len > 24) for (let a = 12; a < len - 6; a += 24) {
-      const q = /** @type {P3} */ ([ax + ex * a - nx * 0.4, ay + ey * a - ny * 0.4, top - 0.2]);
-      S.beam(q, [q[0], q[1], top + 5.5], 0.14, 0.14, '#8a8d90');
-      S.beam([q[0] - nx * 1.2, q[1] - ny * 1.2, top + 5.5], [q[0] + nx * 0.5, q[1] + ny * 0.5, top + 5.5], 0.3, 0.14, '#8a8d90');
+      on(ins, len - ins, t0, t1, 0.12, GLASS);
+      for (let k = 1; k < bays; k++) on(ins + k * step - 0.24, ins + k * step + 0.24, t0, t1, 0.2, base, true);
     }
   }
 }
@@ -567,6 +523,8 @@ function* mtsac(S, v, land) {
   yield;
   footbridge(S, v, land);
   yield;
+  yield* campusBuildings(S, land);
+  yield;
   yield* gauntletWall(S, v, land);
   yield;
   // these once, on the lap's last time around, which every race runs (a race meter's place is the same each time)
@@ -707,39 +665,21 @@ function* gauntletWall(S, v, land) {
 }
 
 /**
- * The blue steel footbridge over the Lot L road (OpenStreetMap way 1228383237, 17.6 m, square across the road; video 5:40):
- * trusses on two concrete piers, a landing at each end with a stair down beside the road, to the ground. (The ramp up to it from the
- * Airstrip's sidewalk is left out: the high school race's start is on that ground, whatever its size.) @param {Solids} S @param {View} v @param {Land} land
+ * The blue steel footbridge over the Lot L road (video 5:40): trusses from the training track's bank, where its deck runs out level
+ * onto the plaza, to a concrete tower on the island by the lot, with a landing and the only stair: along the road, and
+ * back beside the deck to the ground. @param {Solids} S @param {View} v @param {Land} land
  */
 function footbridge(S, v, land) {
-  const half = 1.4, top = 5.35;
-  // where it is on the map and in the aerial photographs, from the training track's plaza to the bed by the lot. A big race's start
-  // is so wide it is on that plaza, and a longer race's way from one lap to the next goes by its corner: then at the nearest place
-  // with room for its landings and a stair at each, on along the road (e) or across it (c)
-  const [ax, ay, bx, by] = [343.3, -384.6, 352.7, -400.4], l = Math.hypot(bx - ax, by - ay), L = l / 2, tx = (by - ay) / l, ty = -(bx - ax) / l, clear = v.clearOf();
-  const at = (/** @type {number} */ e, /** @type {number} */ c) => { const x = (ax + bx) / 2 - tx * e - ty * c, y = (ay + by) / 2 - ty * e + tx * c; return { x, y, tx, ty, z: land(x, y) }; };
-  /** @param {ReturnType<typeof at>} f @param {number} sd @param {number} u0 @param {number} u1 @param {number} w0 @param {number} w1 */
-  const free = (f, sd, u0, u1, w0, w1) => {
-    const Q = placer(f);
-    for (let u = u0; u <= u1 + 0.01; u += (u1 - u0) / 12) for (let w = w0; w <= w1 + 0.01; w += (w1 - w0) / 4) { const [x, y] = Q(u, sd * w, 0); if (!clear(x, y, 0.3)) return false; }
-    return true;
-  };
-  /** which way a side's stair goes: on toward the Airstrip (1) or back (-1), first the way that is mostly clear on that side; 0: no room @param {ReturnType<typeof at>} f @param {number} sd */
-  const way = (f, sd) => (free(f, sd, -1.8, 1.8, L - 1, L + 3.1) && [-sd, sd].find((g) => free(f, sd, g > 0 ? 1.8 : -14, g > 0 ? 14 : -1.8, L + 0.4, L + 2.9))) || 0;
-  let F = at(0, 0);
-  if (!way(F, -1) || !way(F, 1)) {
-    const near = [];
-    for (let e = 0; e <= 24; e += 2) for (let c = 0; c <= 5; c += 1) near.push([e, c]);
-    const q = near.sort((p, r) => p[0] + p[1] - r[0] - r[1]).map(([e, c]) => at(e, c)).find((g) => way(g, -1) && way(g, 1));
-    if (!q) return;
-    F = q;
-  }
-  const z = F.z, P = placer(F);
+  const at = lotL(v), half = 1.4;
+  if (!at) return;
+  const F = { x: at.x, y: at.y, tx: at.tx, ty: at.ty, z: land(at.x, at.y) }, P = placer(F), L = at.half, go = at.go, z = F.z;
   const ground = (/** @type {number} */ u, /** @type {number} */ w) => { const [x, y] = P(u, w, 0); return land(x, y) - z; };
+  // (level with the ground it comes out on)
+  const on = L + 3, top = Math.max(...[-1.4, 0, 1.4].map((u) => ground(u, on))) + 0.04;
   S.begin('footbridge', 'footbridge over Lot L');
   const blue = '#3d6c96', dark = '#2f5578', path = '#cfcabd';
   const cover = (/** @type {number[][]} */ q) => S.cur.foot.push(/** @type {any} */ (q.map(([u, w]) => P(u, w, 0).slice(0, 2))));
-  box(S, P, [-half, half, -L - 0.2, L + 0.2, top - 0.35, top], '#8b949a', { top: path });
+  box(S, P, [-half, half, -L - 0.2, on, top - 0.35, top], '#8b949a', { top: path });
   for (const e of [-half, half]) {
     const c = e < 0 ? blue : dark, n = 8;
     S.beam(P(e, -L, top - 0.1), P(e, L, top - 0.1), 0.18, 0.36, c);
@@ -751,20 +691,31 @@ function footbridge(S, v, land) {
     }
     railing(S, [P(e * 0.9, -L, top), P(e * 0.9, L, top)], blue, { h: 1.1, gap: 2.3, bars: [1, 0.75, 0.5, 0.25] });
   }
-  for (const sd of [-1, 1]) {
-    const g = Math.min(ground(0, sd * L), ground(0, sd * (L + 3.2)), ground(-2, sd * (L + 1)), ground(2, sd * (L + 1))) - 1;
-    // the pier under its end and the landing on it
-    box(S, P, [-1.7, 1.7, Math.min(sd * (L - 1), sd * (L + 3)), Math.max(sd * (L - 1), sd * (L + 3)), g, top - 0.35], CONC);
-    for (const e of [-1, 1]) joints(S, (a, h, o) => P(e * (1.7 + o), sd * a, h), L - 1, L + 3, g, () => top - 0.4);
-    joints(S, (a, h, o) => P(a, sd * (L - 1 - o), h), -1.7, 1.7, g, () => top - 0.4);
-    box(S, P, [-1.8, 1.8, Math.min(sd * (L + 0.2), sd * (L + 3.1)), Math.max(sd * (L + 0.2), sd * (L + 3.1)), top - 0.4, top], CONC_LT, { top: path });
-    cover([[-1.8, sd * (L - 1)], [1.8, sd * (L - 1)], [1.8, sd * (L + 3.1)], [-1.8, sd * (L + 3.1)]]);
-    // the stair, beside the road
-    const go = way(F, sd), w = sd * (L + 1.65), f = stair(S, P, { u: 1.8 * go, w, du: go, dw: 0, top, wide: 2, base: g }, ground);
-    S.cur.ends.push({ p: P(f[0] + 0.2 * go, f[1], f[2]), to: 'ground' });
-    cover([[1.8 * go, w - 1.4], [1.8 * go, w + 1.4], [f[0] + go, w + 1.4], [f[0] + go, w - 1.4]]);
-    railing(S, [P(-1.7 * go, sd * (L + 0.3), top), P(-1.7 * go, sd * (L + 3), top), P(1.7 * go, sd * (L + 3), top)], STEEL);
-  }
+  /** the least the ground is under a box @param {number} u0 @param {number} u1 @param {number} w0 @param {number} w1 */
+  const under = (u0, u1, w0, w1) => Math.min(ground(u0, w0), ground(u1, w0), ground(u0, w1), ground(u1, w1)) - 1;
+  // the track's side: its seat, a concrete wall set in the bank
+  const s0 = L - 0.6, s1 = L + 1.2, gs = under(-2, 2, s0, s1);
+  box(S, P, [-2.1, 2.1, s0, s1, gs, top - 0.35], CONC);
+  joints(S, (a, h, o) => P(a, s0 - o, h), -2.1, 2.1, gs, () => top - 0.4);
+  S.cur.ends.push({ p: P(0, on, top), to: 'ground' });
+  // the lot's side: the tower, with the landing on it
+  const g = under(-1.8, 1.8, -L - 3, -L + 1);
+  box(S, P, [-1.7, 1.7, -L - 3, -L + 1, g, top - 0.35], CONC);
+  for (const e of [-1, 1]) joints(S, (a, h, o) => P(e * (1.7 + o), -a, h), L - 1, L + 3, g, () => top - 0.4);
+  joints(S, (a, h, o) => P(a, -L + 1 + o, h), -1.7, 1.7, g, () => top - 0.4);
+  box(S, P, [-1.8, 1.8, -L - 3.1, -L - 0.2, top - 0.4, top], CONC_LT, { top: path });
+  cover([[-1.8, -L + 1], [1.8, -L + 1], [1.8, -L - 3.1], [-1.8, -L - 3.1]]);
+  // the stair: a flight along the road, a landing, and a flight back beside the deck
+  const mid = top * 0.48, w = -L - 1.75, f = stair(S, P, { u: 1.8 * go, w, du: go, dw: 0, top, to: mid, wide: 2.1, base: g }, ground);
+  const u0 = f[0], u1 = u0 + 2.2 * go, um = (u0 + u1) / 2, h = f[2], box2 = [Math.min(u0, u1), Math.max(u0, u1)];
+  box(S, P, [box2[0], box2[1], w - 1.05, w + 1.05, g, h], CONC, { top: path });
+  joints(S, (a, q, o) => P(u1 + go * o, a, q), w - 1.05, w + 1.05, g, () => h - 0.05);
+  const e = stair(S, P, { u: um, w: w + 1.05, du: 0, dw: 1, top: h, wide: 2.1, base: g }, ground);
+  S.cur.ends.push({ p: P(e[0], e[1] + 0.2, e[2]), to: 'ground' });
+  cover([[1.8 * go, w - 1.2], [u1, w - 1.2], [u1, w + 1.2], [1.8 * go, w + 1.2]]);
+  cover([[u0, w + 1.05], [u1, w + 1.05], [u1, e[1] + 0.8], [u0, e[1] + 0.8]]);
+  railing(S, [P(1.7 * go, -L - 3, top), P(-1.7 * go, -L - 3, top), P(-1.7 * go, -L - 0.3, top)], STEEL);
+  railing(S, [P(u0, w - 0.95, h), P(u1 - 0.1 * go, w - 0.95, h), P(u1 - 0.1 * go, w + 0.95, h)], STEEL);
   // the low steel rail along the lot's edge, beside the road, and along the bed the bridge comes down in
   for (const L of [[[400, -365], [391, -370.6], [383, -375.6], [375, -381.4], [370, -387.6], [367.2, -395]], [[360.4, -388.4], [355.4, -391.6], [351.4, -394]], [[345.6, -397.2], [340.4, -400.2]]]) {
     S.begin('rail', 'rail by the lot');
@@ -893,7 +844,7 @@ function courseBridge(S, v, f, land) {
   for (const sd of [-1, 1]) {
     const at = (/** @type {number} */ s, /** @type {number} */ o, /** @type {number} */ h) => { const q = Math.max(0, Math.min(D, s)), [x, y] = v.side(v.at(q), sd * (v.hw(q) + o)); return /** @type {P3} */ ([x, y, land(x, y) + h]); };
     // (none across the way in where another stretch of the course comes onto it)
-    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.1); })))) {
+    for (const R of runs(a, b, 1, (s) => [-1, 0, 1].every((d) => [0.35, 0.82].every((o) => { const p = at(s + d, o, 0); return clear(p[0], p[1], 0.4); })))) {
       S.loft(R.map((s) => [at(s, 0.35, -0.8), at(s, 0.35, 0.95), at(s, 0.7, 0.95), at(s, 0.7, -0.8)]), '#a09c90');
       for (let k = 0; k + 1 < R.length; k++) S.beam(at(R[k], 0.52, 1.25), at(R[k + 1], 0.52, 1.25), 0.07, 0.07, rail);
       for (const s of R.filter((_, k) => k % 2 === 0)) S.beam(at(s, 0.52, 0.9), at(s, 0.52, 1.28), 0.1, 0.1, rail);
@@ -927,6 +878,14 @@ function pathDeck(S, v, d, land) {
 }
 
 const CARS = ['#c8ccd0', '#2b2f36', '#8a1c22', '#1f3f6e', '#e8e8e4', '#5a6068', '#2f5a3a'];
+/** the tents among a view's structures put up again in place of those there, their teams others (ChaseScenery.newTeams) @param {View} v @param {Land} land */
+export function newTents(v, land) {
+  const S = new Solids(), at = new Map((v.structs ?? []).map((s, i) => [s.name, i]));
+  for (const [i, t] of (v.scn?.dayThings() ?? []).entries()) if (t.kind === 'tent') dayThing(S, t, land, i);
+  const L = v.structs?.slice() ?? [];
+  for (const s of S.list) L[/** @type {number} */ (at.get(s.name))] = s;
+  v.structs = L;
+}
 /** a wheel: eight sides, its axle across @param {Solids} S @param {ReturnType<typeof placer>} P @param {number} u @param {number} w
  * @param {number} r @param {number} t */
 // eslint-disable-next-line max-params -- where it is

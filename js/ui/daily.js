@@ -54,11 +54,13 @@ const share = (d) => { const t = tryOn(d.day); return t ? shareText(t, raceName(
 /** @param {number} day when the next one comes, on your clock */
 const nextAt = (day) => new Date(dayStart(day + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/** @param {App} app */
-export function dailyPage(app) {
-  const today = dayOf(), d = dailyOn(today), c = courseOf(d.course);
-  if (!c) { app.home(); return; }
-  const race = dailyRace(d), mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
+/** today's race, made: a good part of the wait for its page, so the menu makes it first, and the page in a turn of its own */
+export function dailyReady() { const today = dayOf(), d = dailyOn(today); return { today, d, race: courseOf(d.course) ? dailyRace(d) : null }; }
+/** @param {App} app @param {ReturnType<typeof dailyReady>} [ready] */
+export function dailyPage(app, { today, d, race } = dailyReady()) {
+  const c = courseOf(d.course);
+  if (!c || !race) { app.home(); return; }
+  const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
   aheadRace({ course: c, distance: race.D, n: race.runners.length, solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {

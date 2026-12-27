@@ -93,9 +93,25 @@ test('water: no tree and no bush stands in it', async () => {
 
 test("bridges: Van Cortlandt's old railway bridge goes over the course, well above the runners", async () => {
   const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'vcp')), { meters: 5000 });
-  const [f] = v.roads.filter((/** @type {any[]} */ r) => r[0] === 'f' && Math.hypot(r[3] - 992, r[4] + 1253) < 5), n = f.length;
+  const [f] = v.roads.filter((/** @type {any[]} */ r) => r[0] === 'f' && Math.hypot(r[3] - 767, r[4] + 866.5) < 5), n = f.length;
   let near = 1e9, p0 = 0;
-  for (let p = 0; p < v.lap; p++) { const d = Math.hypot(v.X[p] - 994, v.Y[p] + 1233); if (d < near) { near = d; p0 = p; } }
+  for (let p = 0; p < v.lap; p++) { const d = Math.hypot(v.X[p] - 768, v.Y[p] + 851.5); if (d < near) { near = d; p0 = p; } }
   assert.ok(near < 5);
   assert.ok(Math.min(v.landZ(f[3], f[4]), v.landZ(f[n - 2], f[n - 1])) - v.landZ(v.X[p0], v.Y[p0]) > 3.5);
+});
+
+test("bridges: Van Cortlandt's footbridge over the parkway meets both banks, the road in its cutting below", async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'vcp')), { meters: 8000 });
+  const s = v.structs.concat(roadGeom({ roads: v.roads }, v.landZ.bind(v)).bridges).find((/** @type {any} */ q) => q.ends?.length === 2 && q.ends.some((/** @type {any} */ e) => Math.hypot(e.p[0] - 957.2, e.p[1] + 841.6) < 4));
+  assert.ok(s, 'it stands');
+  const road = v.landZ(954.4, -828.5);
+  for (const { p } of s.ends) { assert.ok(Math.abs(p[2] - v.landZ(p[0], p[1])) < 0.35, 'an end on its bank'); assert.ok(p[2] - road > 3.5, `${(p[2] - road).toFixed(1)} m over the road`); }
+});
+
+test('ground: dug and raised for a structure once, however many races are made over it', async () => {
+  for (const [id, x, y] of /** @type {[string, number, number][]} */ ([['vcp', 954.4, -828.5], ['mtsac', 360.7, -382.6]])) {
+    const make = () => viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 }), a = await make(), was = a.landZ(x, y);
+    assert.equal((await make()).landZ(x, y), was, id);
+    assert.equal(a.landZ(x, y), was, `${id}: the first one's, still`);
+  }
 });

@@ -90,6 +90,14 @@ const AGE_K = /** @type {[number, number][]} */ ([[17, 1.25], [21, 1.0], [27, 0.
 // runner's `pot` is their ceiling now, as their training has made it (coaching.js), so it isn't used.
 const AGE_GAP = /** @type {[number, number][]} */ ([[14, 18], [15, 14], [16, 10], [17, 7], [18, 5.5], [19, 4], [20, 3],
   [21, 2], [22, 1.2], [23, 0.6], [24, 0.2]]);
+const QUICK = 2.1;
+/**
+ * How much faster a career runner improves in high school: up to QUICK times as fast for a phenom's ceiling (all of
+ * it from 92, none at 88 and under), so the best get near what their age allows by 17: usually about 4:04 for 1600 m, and
+ * 4:41 for a girl. A third of that at 14, furthest under it, or a first season would bring a minute over 5 km. The ceilings
+ * are the same for everyone. @param {number} pot @param {number} age
+ */
+const early = (pot, age) => (age <= 17 ? 1 + (QUICK - 1) * (age < 15 ? 0.3 : 1) * clamp((pot - 88) / 4, 0, 1) : 1);
 /** The most of a lifetime ceiling a runner can have at an age. @param {number} pot @param {number} age */
 export const reachAt = (pot, age) => pot - step(AGE_GAP, age, 0);
 /**
@@ -140,7 +148,7 @@ export function trainWeek(a0, o) {
 
 /** @param {TrainAthlete} a @param {WeekOpts} o @param {number} miles @param {number} loadN @param {WeekResult} out */
 function addGains(a, { focus, tier, rng, devMul = 1, bias = null, mode = 'run', week = null, life = false }, miles, loadN, out) {
-  const ageK = step(AGE_K, a.age, 0.1); // faster when young and far from the ceiling
+  const ageK = step(AGE_K, a.age, 0.1) * (life ? early(a.pot, a.age) : 1); // faster when young and far from the ceiling
   const cross = mode === 'cross', top = life ? reachAt(a.pot, a.age) : a.pot;
   /** @param {Attr} k @param {number} d @param {string} src */
   const add = (k, d, src) => {
@@ -180,7 +188,7 @@ const MATURITY = /** @type {[number, number][]} */ ([[15, 3.2], [17, 2.4], [19, 
  * @param {TrainAthlete} a @param {RNG} rng @param {boolean} [life]
  */
 export function offseasonGrowth(a, rng, life = false) {
-  const mat = step(MATURITY, a.age, -1.1), top = reachAt(a.pot, a.age + 1);
+  const mat = step(MATURITY, a.age, -1.1) * (life ? early(a.pot, a.age) : 1), top = reachAt(a.pot, a.age + 1);
   for (const k of /** @type {Attr[]} */ (Object.keys(a.a))) {
     const g = mat * (GROW_W[k] ?? 0.6) * (0.6 + rng.next() * 0.8), cap = top + (k === 'end' ? 0 : 4);
     if (!life) a.a[k] = clamp(a.a[k] + g * (a.a[k] < a.pot ? 1 : 0.3), 1, 99);

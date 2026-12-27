@@ -106,16 +106,18 @@ export function roadGeom(osm, hz) {
   /** a strip along a sampled line between two offsets from its middle, onto (V, I) @param {ReturnType<typeof sample>} q
    * @param {number} o0 @param {number} o1 @param {[number, number, number]} c @param {number} lift @param {Corners} VV
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
-  const strip = (q, o0, o1, c, lift, VV, II, dash = null) => {
-    const O = VV === V ? on : pon;
+  const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
+    const O = VV === V ? on : pon, wears = worn !== 0 && !up;
+    const side = worn < 0 ? o0 : o1, edge = wears ? side : NaN, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
       for (const o of [o0, o1]) {
+        const d = o === edge ? 0 : inner;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
-        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
       }
       if (prev >= 0) II.push(prev, prev + 1, b, prev + 1, b + 1, b);
       prev = b;
@@ -131,7 +133,7 @@ export function roadGeom(osm, hz) {
       const o = -hw + (2 * hw * i) / n, z = at(o);
       for (let k = 0; k < m; k++, b++) {
         on.push(0);
-        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1);
+        V.push(q.x[k] + q.nx[k] * o, q.y[k] + q.ny[k] * o, z[k], dirt[0], dirt[1], dirt[2], 0, 0, 0, 0, 0, 0, 1 + hw - Math.abs(o));
         if (i && k) I.push(b - m - 1, b - m, b - 1, b - m, b, b - 1);
       }
     }
@@ -172,7 +174,7 @@ export function roadGeom(osm, hz) {
     if (e && kind !== 'f' && flat(sample(xy, true, hz, e), hw)) { e = null; q0 = sample(xy, false, hz); }
     const q = thin(q0, !!e || kind === 'd');
     up = !!e;
-    if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4) }, e, hz); continue; }
+    if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4), steep: !!(flags & 16) }, e, hz); continue; }
     if (kind === 't') { trail(q0, hw, rgb(flags & 8 ? TRAIL.paved : TRAIL.dirt), !!(flags & 4)); continue; }
     if (kind === 'b') { trail(q0, hw, rgb(TRAIL.bed), false); continue; } // (a creek's bed, dry most of the year)
     if (kind === 'u') continue;
@@ -180,9 +182,9 @@ export function roadGeom(osm, hz) {
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
-    strip(q, -hw - 0.8, -hw, shoulder, 0, V, I);
+    strip(q, -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
     strip(q, -hw, hw, col, 0, V, I);
-    strip(q, hw, hw + 0.8, shoulder, 0, V, I);
+    strip(q, hw, hw + 1.2, shoulder, 0, V, I, null, 1);
     if (kind === 'm' || kind === 'l') {
       const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
       // (one-way: traffic along the way; on the right, its left edge yellow)
@@ -268,19 +270,20 @@ function bridge(S, q, o, e, hz) {
  * A footbridge, or a path's or a drive's (kind f): planks on two girders, a railing along each side (a long one's a truss, as
  * they are made), a concrete block under each end and posts under the middle of a long one. It clears what it is over: a
  * creek the land's grid hardly shows by a slight arch, a road by as much as a truck needs, and then with a stair or a ramp
- * down at an end left in the air. @param {Solids} S @param {ReturnType<typeof sample>} q @param {{ hw: number, high: boolean }} o half its
- * width, and whether it is over a road or a railroad @param {Ends} e @param {(x: number, y: number) => number} hz
+ * down at an end left in the air. @param {Solids} S @param {ReturnType<typeof sample>} q @param {{ hw: number, high: boolean, steep: boolean }} o half its
+ * width, whether it is over a road or a railroad, and whether the course is close by its end @param {Ends} e @param {(x: number, y: number) => number} hz
  */
-function pathBridge(S, q, { hw, high }, e, hz) {
+function pathBridge(S, q, { hw, high, steep }, e, hz) {
   const m = q.x.length, T = q.L[m - 1], long = T > 16, wood = '#93826a', post = long ? '#5d4a3e' : '#7b6a54', C = '#b3b0a6';
   const s = S.begin('path bridge', 'path bridge'), over = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ k, /** @type {number} */ w) => Math.max(...[-w, 0, w].map((o) => hz(x + q.nx[k] * o, y + q.ny[k] * o)));
   // (the ground all across it, but at an end its middle's: there it comes down to it)
   const g = q.x.map((x, k) => over(x, q.y[k], k, hw * clamp(Math.min(e.land[0] ? q.L[k] : 9, e.land[1] ? T - q.L[k] : 9) / 2.5, 0, 1))), need = high ? 4.9 : 0.55;
   const line = q.x.map((_, k) => e.z[0] + ((e.z[1] - e.z[0]) * q.L[k]) / (T || 1) + 0.08);
   // how far its middle half has to come up; as an arch where that is gentle, and all of it, its ends too, by the rest
+  // (by 2 m or less: not at all. The road lies in a cutting the land's grid half fills, and the real deck meets both banks)
   let up = 0;
   for (let k = 0; k < m; k++) { const u = q.L[k] / T; if (u > 0.25 && u < 0.75) up = Math.max(up, g[k] + need - line[k]); }
-  const arch = Math.min(up, T / 24), lift = up - arch < 0.3 ? 0 : up - arch;
+  const arch = Math.min(up, T / 24), lift = up - arch < 2.1 ? 0 : up - arch;
   const z = line.map((h, k) => { const u = q.L[k] / T; return Math.max(h + lift + arch * Math.min(1, 4 * u * (1 - u) * 1.34), g[k] + 0.06); });
   /** the points that make its line (all of them where the ground comes up to it) @type {number[]} */ const K = [0], tight = z.some((h, k) => h < g[k] + 0.07);
   for (let k = 1; k < m; k++) if (k === m - 1 || q.L[k] - q.L[K[K.length - 1]] >= (tight ? 1 : 3.9)) K.push(k);
@@ -312,10 +315,10 @@ function pathBridge(S, q, { hw, high }, e, hz) {
     block(k, 0.5, hw + 0.15);
     const drop = z[k] - g[k], sg = k ? 1 : -1, tx = q.ny[k] * sg, ty = -q.nx[k] * sg;
     if (drop < 0.22) { s.ends.push({ p: at(k, 0, 0), to: 'ground', r: hw + 3 }); continue; }
-    // left in the air: a ramp down to where it meets the ground, one in five, its sides solid
+    // left in the air: a ramp down to where it meets the ground, one in five (one in two with the course close by), its sides solid
     /** @type {number[][]} */ const R = [];
-    for (let d = 0; d <= 40; d += 1.5) {
-      const x = q.x[k] + tx * d, y = q.y[k] + ty * d, h = z[k] - d / 5, l = hz(x, y), c = over(x, y, k, hw);
+    for (let d = 0; d <= 40; d += steep ? 0.75 : 1.5) {
+      const x = q.x[k] + tx * d, y = q.y[k] + ty * d, h = z[k] - d / (steep ? 2 : 5), l = hz(x, y), c = over(x, y, k, hw);
       if (h <= l + 0.05 || d > 38) { R.push([x, y, l + 0.05]); break; }
       R.push([x, y, Math.max(h, c + 0.05)]);
     }
@@ -719,7 +722,9 @@ export class Traffic {
     // out of the picture, and a car there needs no more than which stretch it is on (update)
     /** @type {{ n: number, C: Float64Array, B: Float64Array, far: number, at: number }[]} */ this.st = [];
     let ns = 0;
-    for (const ln of lanes) { const s = stretches(ln, this.cars.filter((c) => c.lane === ln)); this.st.push({ ...s, at: ns }); ns += s.n; }
+    /** @type {Map<Lane, typeof this.cars>} */ const on = new Map(lanes.map((ln) => [ln, []]));
+    for (const c of this.cars) on.get(c.lane)?.push(c);
+    for (const ln of lanes) { const s = stretches(ln, on.get(ln) ?? []); this.st.push({ ...s, at: ns }); ns += s.n; }
     /** whether the lens may see any of each stretch (all the lanes'): 2 once the ground in front is known not to hide it */ this.see = new Uint8Array(ns).fill(1);
     /** every stretch's box */ this.box = new Float64Array(ns * 6);
     for (const { B, at } of this.st) this.box.set(B, at * 6);

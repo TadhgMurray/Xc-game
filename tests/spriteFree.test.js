@@ -40,3 +40,14 @@ test('one the store lets go keeps its pixels while anybody has it to stand in, a
   pp.fanFor(7, c); pp.fanFor(8, a); pp.fanFor(8, c); pp.tick(); assert.equal(a.px.length, 0, 'and there twice: given back once');
   assert.equal(c.px.length, 4);
 });
+
+test('its outline has a place in the store too, given back with its pixels, and its colors are kept only if the palette lacks one', () => {
+  const pp = people(), q = pp.sc.quant = /** @type {any} */ ({ on: new Set([1, 2]), has: (/** @type {number} */ c) => q.on.has(c), keep: (/** @type {number} */ c) => { q.on.add(c); } });
+  const one = (/** @type {number[]} */ ...cols) => ({ ...made(), prof: Int16Array.of(0, 1, 0, 1), cols: Uint32Array.from(cols) });
+  const S = pp.mem.store, lent = S.lent;
+  pp.got('x', /** @type {any} */ (one(1, 2))); pp.got('y', /** @type {any} */ (one(2, 3)));
+  const x = /** @type {any} */ (pp.ahead.get('x')), y = /** @type {any} */ (pp.ahead.get('y'));
+  assert.equal(x.known, q); assert.equal(x.cols, undefined); assert.deepEqual([...y.cols], [2, 3]); assert.equal(y.known, undefined);
+  assert.deepEqual([...x.prof], [0, 1, 0, 1]);
+  pp.empty(x); pp.empty(y); assert.equal(S.lent, lent); assert.equal(x.prof.length, 0);
+});

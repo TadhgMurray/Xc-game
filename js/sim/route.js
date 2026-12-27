@@ -6,7 +6,7 @@
 
 import { ROUTES } from '../data/routes.js';
 import { clamp, hashStr, lerp, smooth } from '../util.js';
-import { buildPlan } from './plan.js';
+import { buildPlan, planSteps } from './plan.js';
 import { Track, elevAtLap } from './track.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -52,10 +52,21 @@ export function* routedSteps(course, D) {
 
 /** whether routed() has it already: it's a moment's work the first time @param {Course} course @param {number} D */
 export const isRouted = (course, D) => !realRace(course, D) || !!COPY.get(course)?.has(D);
+/** a course's lap run once: a route's line is taken from its plan @param {Course} course */
+const lapOnce = (course) => new Track(course, Math.floor(course.lap), { startWidth: 50 });
+/** Where a race of D meters goes, made a piece at a time and kept: the race that asks for it next (race.js) has its course and its
+ * plan at once. @param {Course} course @param {number} D @param {number} startWidth @returns {Generator<void, void>} */
+export function* routeSteps(course, D, startWidth) {
+  const real = course.route ? undefined : realRace(course, D);
+  if (real && !plainEnd(course, real.run, D) && !MADE.get(course.map)?.has(D)) yield* planSteps(course, lapOnce(course));
+  const c = yield* routedSteps(course, D);
+  yield;
+  yield* planSteps(c, new Track(c, D, { startWidth }));
+}
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
-const LAP_AGAIN = { panorama: 2, tomsawyer: 2, mtsac: 2 };
+const LAP_AGAIN = { panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, mtsac: 2 };
 
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
  * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
@@ -230,9 +241,29 @@ function repeats(of) {
   return { same, again };
 }
 
+/**
+ * The lap's bridges, bales and water in race meters, each time the race comes to one and none where it doesn't.
+ * @param {Course} c @param {ArrayLike<number>} of each race meter's place on the lap @returns {Course['features']}
+ */
+function featuresOn(c, of) {
+  /** @type {Course['features']} */ const out = [];
+  for (const f of c.features) {
+    const mid = f.type === 'bridge', len = f.len ?? (mid ? 20 : 15), a = mid ? f.at - len / 2 : f.at, b = a + len;
+    for (let i = 0, from = -1; i <= of.length; i++) {
+      const on = i < of.length && of[i] >= a && of[i] <= b;
+      if (on && from < 0) from = i;
+      if (on || from < 0) continue;
+      // (all of it: a route that only joins the lap or leaves it there doesn't cross it)
+      if (i - from > len * 0.8) out.push({ ...f, at: mid ? (from + i - 1) / 2 : from });
+      from = -1;
+    }
+  }
+  return out.sort((u, v) => u.at - v.at);
+}
+
 /** @param {Course} course @param {(number | [number, number])[]} run @param {number} D @returns {Generator<void, Partial<Course>>} */
 function* routeOf(course, run, D) {
-  const tr = new Track(course, Math.floor(course.lap), { startWidth: 50 });
+  const tr = lapOnce(course);
   yield;
   const P = buildPlan(course, tr), R = ROUTES[course.id];
   yield;
@@ -247,7 +278,7 @@ function* routeOf(course, run, D) {
   for (let i = 0; i <= D; i += 5) map.push([Math.round(((x[i] - ox) / k) * 1000) / 1000, Math.round(((oy - y[i]) / k) * 1000) / 1000]);
   if (D % 5) map.push([(x[D] - ox) / k, (oy - y[D]) / k]);
   return {
-    lap: D, map, s: sections(legs, D), elev: heights(legs, D),
+    lap: D, map, s: sections(legs, D), elev: heights(legs, D), features: featuresOn(course, of),
     route: { base: course, X: Float32Array.from(x), Y: Float32Array.from(y), of: Float32Array.from(of), back: Uint8Array.from(back), ...repeats(of), placed: P.placed ?? { k, ox, oy }, m },
   };
 }

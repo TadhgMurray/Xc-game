@@ -388,7 +388,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   }
   for (const r of runs) {
     if (r.length < 4) continue;
-    if (sc.pixel) { pxLine(ctx, r, back ? '#f5f2e8' : '#faf8f0', lw); continue; }
+    if (sc.pixel) { pxLine(ctx, r, back ? '#f5f2e8' : '#faf8f0', lw, sc.steady); continue; }
     ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
     for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
     ctx.stroke();
@@ -398,7 +398,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     if (d == null) continue;
     const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
-    if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k); // whole pixels, as the tape
+    if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
     if (H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
@@ -425,7 +425,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
   /** @param {number[][]} runs @param {string} col @param {number} w */
   const stroke = (runs, col, w) => {
     for (const r of runs) {
-      if (sc.pixel) { pxLine(ctx, r, col, w); continue; }
+      if (sc.pixel) { pxLine(ctx, r, col, w, sc.steady); continue; }
       ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
       for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
       ctx.stroke();
@@ -741,10 +741,12 @@ function runner(sc, ctx, r, dt) {
 function ring(sc, ctx, r, [x, y], kpx) {
   ctx.fillStyle = `rgba(15,20,10,${sc.course.weather === 'clear' ? 0.26 : 0.12})`;
   ctx.beginPath(); ctx.ellipse(x - sc.sunDir * 0.35 * kpx, y, 0.42 * kpx, 0.09 * kpx, 0, 0, TAU); ctx.fill();
+  sc.steady.shade(x - sc.sunDir * 0.35 * kpx, y, 0.42 * kpx, 0.09 * kpx);
   if (!r.isPlayer && !(sc.highlightTeam && r.teamId === sc.highlightTeam)) return;
   ctx.strokeStyle = r.isPlayer ? r.tag ?? '#e2231a' : 'rgba(255,255,255,0.85)';
   ctx.lineWidth = Math.max(1.5, kpx * 0.05);
   ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
+  sc.steady.shade(x, y, 0.53 * kpx, 0.16 * kpx);
 }
 
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */

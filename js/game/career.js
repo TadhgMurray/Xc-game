@@ -16,6 +16,7 @@ import {
   programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, adjusted, divOf,
   DIVISIONS,
 } from './programs.js';
+import { regionOfState } from './homeState.js';
 import { hsRegion } from './regions.js';
 import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
@@ -95,13 +96,17 @@ export * from './careerMeet.js';
  */
 /**
  * How a meet qualifies runners for the next: top places (per event, on the track), teams, at-large bids, a standard.
+ * In a real state's rounds (homeState.js) also: any (the individual places count on a qualifying team or not), times that get
+ * you in whatever the place, min (a place counts only with it), best (the season's best time counts), next (a time
+ * lets in only this many more, the next to finish).
  * @typedef {{indiv?:number, teams?:number, atLarge?:number, top?:number|Partial<Record<number, number>>,
- *   std?:string}} Qualify
+ *   std?:string, any?:number, times?:Partial<Record<number, number>>, min?:Partial<Record<number, number>>, best?:number, next?:number}} Qualify
  */
 /**
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
  * in indoor.js and track.js have `track`).
  * @typedef {object} Meet
+ * @property {string | null} [cls] and the class, as in js/data/stateMarks.js (none: the largest)
  * @property {string} key
  * @property {string} name
  * @property {string} course
@@ -111,6 +116,7 @@ export * from './careerMeet.js';
  * @property {string} [champ]
  * @property {string} [needs] the meet whose qualifying this one needs
  * @property {Qualify} [qualify]
+ * @property {string} [st] a real state's own meet: its postal code (homeState.js)
  * @property {boolean} [open]
  * @property {'strong'|'weak'|'home'} [purse] a race a pro chose: its prize money, and what it does for them (proLife.js)
  * @property {string} [rather] the bigger meet the same weekend
@@ -149,7 +155,8 @@ export * from './careerMeet.js';
  *   est: rated on the course's usual day; a manager's runners keep only pts, flat and ev
  * @typedef {{s:number, tier:Tier, year:number, week:number, meet:string, key:string, course:string, dist:number,
  *   of:number, place?:number|null, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
- *   form?:number, open?:boolean}} ResultBase
+ *   form?:number, open?:boolean, jv?:boolean, firsts?:string}} ResultBase
+ *   jv: run in the JV race; firsts: what it was the first of, a line each, said on the results (varsity.js)
  * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'} TrackWhy why you didn't race a track meet
  * @typedef {ResultBase & {time?:number, teamPlace?:number|null, teamScore?:number|null, teams?:number,
  *   win?:number|null, why?:RaceWhy, track?:undefined, indoor?:undefined,
@@ -183,6 +190,7 @@ export * from './careerMeet.js';
  * @property {Me} ath
  * @property {Sex} sex
  * @property {string} region the high school region
+ * @property {string} [state] the state you go to high school in, by postal code (none: a career from before states)
  * @property {Archetype} archetype
  * @property {Talent} talent
  * @property {Tier} tier
@@ -201,7 +209,7 @@ export * from './careerMeet.js';
  * @property {Plan} plan
  * @property {SchedEntry[]} sched
  * @property {Partial<Record<string, MeetResult>>} results by `season:meet key`
- * @property {Record<string, boolean|QualHow|null>} qual meet key: qualified; meet key + 'How': how
+ * @property {Record<string, boolean|string|null>} qual meet key: qualified; meet key + 'How': how (a QualHow); + 'Miss': why not, for a real state's round
  * @property {Record<string, {time:number, s:number, meet:string}>} prs course PRs, by `course:distance`
  * @property {Result[]} history
  * @property {Trophy[]} trophies
@@ -228,11 +236,16 @@ export * from './careerMeet.js';
  * @property {{offers:{pid:string, schol:Schol}[], back:Schol|undefined, spot:number}|null} [portal]
  * @property {Out|null} [weekOut]
  * @property {boolean|null} [weekInjured]
+ * @property {{ pen: number, why: string[] } | null} [weekHurt] what this week's race is run on (a sore site, an injury come back from early)
  * @property {number} [peak]
  * @property {number} [weeks] weeks played, all told
  * @property {Form|null} [raceForm]
  * @property {Form & {s:number, w:number, meet:string, t?:1}} [lastRaceForm] t: on the track
  * @property {RaceWhy|null} [raceWhy]
+ * @property {boolean} [raceJv] the race just made is the meet's JV race (varsity.js)
+ * @property {import('./early.js').Early|null} [early] turned pro straight from high school
+ * @property {number} [study] go to college when this season ends (a pro who skipped it)
+ * @property {number} [seven] the season you made the seven, having raced JV
  * @property {{pen:number, why:string[], s:number, wi:number}|null} [raceHurt]
  * @property {Record<string, boolean>} [skip] meets a coach skips
  * @property {number} [fragile]
@@ -330,6 +343,8 @@ export const TALENT = {
 // js/data/stars.js sit at about 94 to 97, and a 96 at their best runs close to the records)
 
 const CLASS = ['Freshman', 'Sophomore', 'Junior', 'Senior'];
+/** @param {number} year */
+export const classOf = (year) => CLASS[Math.min(4, Math.max(1, year)) - 1];
 /** @type {Record<Tier, [DivKey, DivKey]>} */
 const DIV = { hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] };
 /** @param {Tier} tier @param {Sex} sex @returns {DivKey} */
@@ -345,7 +360,7 @@ export function classLabel(c) {
 
 /**
  * @param {{sex:Sex, talent:Talent, archetype:Archetype, tactic?:Tactic, first?:string, last?:string, region:string,
- *   look?:object, school:(string|number)[], seed?:number, coached?:boolean, mp?:SharedLink|TeamLink}} o
+ *   state?:string, look?:object, school:(string|number)[], schoolId?:string, seed?:number, coached?:boolean, mp?:SharedLink|TeamLink}} o
  * @returns {Career}
  */
 export function newCareer(o) {
@@ -353,7 +368,7 @@ export function newCareer(o) {
   const rng = new RNG(seed);
   const tal = TALENT[o.talent];
   // (an old 'West' is California or the Southwest, by the school)
-  const region = hsRegion(o.region, String(o.school[0])) ?? 'Northeast';
+  const region = regionOfState(o.state) ?? hsRegion(o.region, String(o.school[0])) ?? 'Northeast';
   const ath = newAthlete(rng, {
     sex: o.sex, level: tal.lvl, tactic: o.tactic, first: o.first, last: o.last, age: 14, region,
   }, 'hs');
@@ -368,14 +383,15 @@ export function newCareer(o) {
   Object.assign(ath.look, o.look ?? {});
   const me = Object.assign(ath, { body: ensureBody(ath) });
   me.body.part = 'xc';
-  const school = { ...teamFromTuple(o.school, 'h'), region, kitStyle: /** @type {KitStyle} */ ('sash') };
+  const school = { ...teamFromTuple(o.school, 'h'), ...(o.state && o.schoolId ? { id: o.schoolId } : {}), region, kitStyle: /** @type {KitStyle} */ ('sash') };
   /** @type {Career} */
   const c = {
     v: 2, seed, ath: me, sex: o.sex, region, archetype: o.archetype, talent: o.talent,
     tier: 'hs', year: 1, season: 1, wi: 0, part: 'xc',
     team: school, mates: [], coaches: coachNames(),
     plan: { focus: 'base', miles: MILES.hs.def },
-    sched: seasonSchedule('hs', region, 1),
+    ...(o.state ? { state: o.state } : {}),
+    sched: seasonSchedule('hs', region, 1, { state: o.state, school: school.id }),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
@@ -429,14 +445,14 @@ export function migrateCareer(raw) {
 /** @param {unknown} x @param {number} d */
 const numOr = (x, d) => Number(x) || d;
 /** Phases valid for each tier; any other truthy c.phase would trap endSeason() from advancing. */
-const TIER_PHASES = { hs: ['recruit'], college: ['offseason', 'portal', 'pro-decision'], pro: ['retire'] };
+const TIER_PHASES = { hs: ['recruit'], college: ['offseason', 'portal', 'pro-decision'], pro: ['retire', 'recruit'] };
 /** @param {Career} c @param {Saved<Career>} s the same save, as read */
 function migrateFields(c, s) {
   if (!['hs', 'college', 'pro'].includes(c.tier)) c.tier = 'hs';
   c.year = numOr(s.year, 1); c.season = numOr(s.season, 1); c.wi = Math.max(0, Math.floor(numOr(s.wi, 0)));
   if (c.part !== 'xc' && c.part !== 'track') c.part = 'xc';
   if (c.phase != null && !TIER_PHASES[c.tier].includes(c.phase)) c.phase = null;
-  if (c.phase === 'recruit' && c.year < 4) c.phase = null;
+  if (c.phase === 'recruit' && c.tier === 'hs' && c.year < 4) c.phase = null;
   c.seed = s.seed ?? 12345;
   // college coaches' names: a save from before they were saved gets the names it showed then
   if (!isObj(s.coaches)) c.coaches = legacyCoachNames();
@@ -496,7 +512,7 @@ const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed,
 function freshSchedule(c) {
   const p = program(c);
   if (p) return collegeCareerSchedule(p, c.season, c.sex);
-  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season);
+  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season, { state: c.state, school: c.team.id });
 }
 
 // A new runner, with the training state every athlete in a career has (yr: their school year).
@@ -634,12 +650,13 @@ export function formSeconds(f, dist, sex, tier) {
 }
 
 // --- college: the depth chart, redshirts, the coach's plan, the poll -----------------
-/** @param {Athlete} a */
-const selScore = (a) => ovr(a.a) + freshness(a) * 120;
+/** How fast they'd race today, not their overall rating: that counts a kick and tactics that move few places in a race, and put
+ * a runner well below where they finished. The faster, the higher. @param {Athlete} a */
+const selScore = (a) => -flat5k(a) * (1 - freshness(a));
 
 // Healthy runners in the order the coach would pick them. Includes you unless you're out.
-// Rating and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
-// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a better-rated one who's been 8th.
+// Speed and form on the day first (`rank`), then what each has run: the last three races, as places on the team, count for
+// half once there are two of them. A runner 1st and 2nd on the team isn't left at home for a faster one on paper who's been 8th.
 /** @typedef {{ath:Athlete, me:boolean, sc:number, rank:number, ran:number[]}} Depth */
 export const RACES = 3;
 const RAN_COUNTS = 0.5;
@@ -757,7 +774,7 @@ export function seasonSummary(c) {
 /** @param {Career} c @returns {Phase|'next'} */
 export function endSeason(c) {
   // a decision still pending from an earlier call (e.g. after a reload): don't grow everyone a second time
-  if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.year >= 4)) return c.phase;
+  if (c.phase && TIER_PHASES[c.tier]?.includes(c.phase) && (c.phase !== 'recruit' || c.tier === 'pro' || c.year >= 4)) return c.phase;
   c.phase = null;
   const rng = new RNG(c.seed + c.season * 7919);
   const end = c.ath.a.end;
@@ -811,6 +828,7 @@ function decision(c) {
   if (c.tier === 'hs' && c.year >= 4) { c.news.push(...R.signingDay(c)); return 'recruit'; }
   if (c.tier === 'college' && !c.redshirt) c.colSeasons = (c.colSeasons ?? c.year - 1) + 1;
   if (c.tier === 'college' && (c.colSeasons ?? 0) >= 4) return 'pro-decision';
+  if (c.tier === 'pro' && c.study === c.season) { c.news.push(...R.signingDay(c, true)); return 'recruit'; }
   return c.tier === 'pro' && (c.ath.age >= 36 || c.last === c.season) ? 'retire' : null; // (or you said it was your last: pastRunners.js)
 }
 // teammates grow a year; seniors graduate and freshmen arrive
@@ -879,20 +897,26 @@ function joinProgram(c, p0, schol) {
   newCol(c);
 }
 
+/** the high school, kept: it asks for you when you stop running (oldSchool.js) @param {Career} c */
+function keepSchool(c) {
+  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
+  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
+}
+
 /** @param {Career} c @param {Offer|null} [offer] */
 export function goToCollege(c, offer) {
   const p = progById(offer?.progId ?? offer?.pid ?? offer?.id) ?? PROGRAMS[PROGRAMS.length - 1];
   const sch = offer?.schol ?? scholOf(offer?.scholarship ?? '');
-  // the high school, kept: it asks for you when you stop running (oldSchool.js)
-  const mate = [...c.mates].sort((a, b) => ovr(b.a) - ovr(a.a))[0];
-  c.from = { name: c.team.name, short: c.team.short, ...(mate ? { mate: { first: mate.first, last: mate.last } } : {}) };
+  const pro = c.tier === 'pro'; // (one who turned pro from high school: early.js)
+  if (!pro) keepSchool(c);
+  else { c.early = { s: c.early?.s ?? c.season, back: c.season }; delete c.pro; delete c.study; delete c.last; }
   c.tier = 'college'; c.year = 1; c.season++;
   c.colSeasons = 0; c.redshirt = false; c.rsUsed = false; c.transfers = 0;
   joinProgram(c, p, sch);
   c.plan.miles = rampTo(c.ath, MILES.college.def, MILES.college);
   const rec = R.ensureRecruit(c);
   rec.signed = p.id; rec.committed = p.id;
-  const rvNews = RV.toCollege(c, p); // where your high school rivals went, and new ones
+  const rvNews = RV.toCollege(c, p, pro); // where your high school rivals went, and new ones
   note(c, `You signed with ${stop(p.name)} ${offer?.walkOn ? 'Walk-on.' : scholLabel(sch) + '.'}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
@@ -954,16 +978,18 @@ export function returnFromPortal(c) {
 /** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
 export function turnPro(c, { team } = {}) {
   const rng = new RNG(c.seed + 9001);
-  const { sponsored, club: drawn } = proOffer(c);
+  const { sponsored, club: drawn } = proOffer(c), hs = c.tier === 'hs';
+  if (hs) { keepSchool(c); c.early = { s: c.season }; }
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
   rng.next(); // (the club was drawn here once: the runners after it are as they were)
   c.team = team ?? drawn;
   c.mates = makeMates(rng, c, 7);
-  c.plan.miles = MILES.pro.def;
-  const rvNews = RV.toPro(c); // some college rivals stop; runners from abroad join the cast
+  c.plan.miles = hs ? rampTo(c.ath, MILES.pro.def, MILES.pro) : MILES.pro.def;
+  const rvNews = RV.toPro(c, hs); // some college rivals stop; runners from abroad join the cast
   // without an offer you still race, for a club, but nobody is paying you to
-  note(c, sponsored ? `You signed a professional contract with ${stop(c.team.name)}` : `You keep running after college, unsponsored, with ${stop(c.team.name)}`, 'good');
+  if (hs) note(c, `You turned pro straight from high school, with ${stop(c.team.name)}`, 'good');
+  else note(c, sponsored ? `You signed a professional contract with ${stop(c.team.name)}` : `You keep running after college, unsponsored, with ${stop(c.team.name)}`, 'good');
   startSeason(c);
   for (const t of rvNews) note(c, t);
 }
@@ -985,9 +1011,10 @@ export function proOffer(c) {
   };
   const best = bestAt('nationals'), trackBest = bestAt('tncaa');
   // an NCAA track final counts too: a top-eight finish is an All-American
-  const sponsored = o >= 74 || best <= 15 || trackBest <= 8;
+  const early = c.tier === 'hs' || (!!c.early && !c.early.back); // (nobody asks a high schooler who isn't good enough)
+  const sponsored = early || o >= 74 || best <= 15 || trackBest <= 8;
   // (the step of its contract: see CONTRACTS in proLife.js)
   let step = 0;
-  if (sponsored) step = o >= 74 ? 2 : 1;
+  if (sponsored) step = early || o >= 74 ? 2 : 1;
   return { sponsored, best, trackBest, o, step, club: clubFor(c, step) };
 }

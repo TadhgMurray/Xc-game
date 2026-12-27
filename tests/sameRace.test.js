@@ -12,18 +12,23 @@ import { hashStr } from '../js/util.js';
 // node tests/raceKinds.mjs 3 0.1 (another copy of the game: a third argument).
 // (dual, Griak's high school 5K, taken again when it got its real route: js/sim/route.js; it was 734213800 on the lap's end.)
 // (pro, LaVern Gibson's, taken again when it got its real route; it was 570698370.)
-// (mtsac210, moments, cuts and two, Mt. SAC's, taken again when its line went onto the real road by Lot L; they were 2320271540, 1313158861,
-// 3082617776 and 918890840.)
+// (mtsac210, moments, cuts and two, Mt. SAC's, taken again when its line went onto the real road by Lot L; they were 4200070548, 2514297629,
+// 2643555825 and 1423665980 on engine 2.)
 // (Those with a player on auto pace taken again when it began to keep a little back.)
+// (mile and hsSteeple, high school fields, taken again when their fronts were made as fast as real ones: liftFront, sim/trackEvents.js.)
+// (vcp154 and watched, both at Van Cortlandt, taken again when it was traced again: another course there, told apart by the
+// board's route (game/boards.js routeOf), not another engine.)
 // (All taken again when the feed's words were left out of them, WORDS their own number: not a race changed.)
+// (All but the shortest legs taken again when every runner got a kick, r4x800 and dmr also when a leg became the runner's own open race: engine 2.)
+// (steeple and hsSteeple taken again when who hurdles well stopped hanging on how many athletes were made before: other runners in it, the same engine.)
 const WAS = {
-  shelby210: 1052484511, mtsac210: 2795452440, vcp154: 4176884993, crystal84: 2214199366, dual: 1757026593, pro: 1331786339,
-  watched: 2478472049, moments: 1738482187, cuts: 389211837, cutsTrack: 4158039785, t800: 1069275170, t1500: 3616981458,
-  mile: 3728955741, steeple: 740395021, hsSteeple: 1053425910, oval: 80478407, oval1000: 2970581328, t10000: 3995177322,
-  r4x400: 2948287362, r4x800: 1336449952, dmr: 1321293472, two: 3372253188,
+  shelby210: 3314336515, mtsac210: 4202696985, vcp154: 2666480459, crystal84: 1806196506, dual: 1547196673, pro: 2749371530,
+  watched: 1230676427, moments: 4260194073, cuts: 206019685, cutsTrack: 2931905247, t800: 3899047928, t1500: 1470307177,
+  mile: 2709708643, steeple: 1163525354, hsSteeple: 2319999153, oval: 1007460956, oval1000: 4215839006, t10000: 2365896083,
+  r4x400: 2948287362, r4x800: 2369099139, dmr: 844039180, two: 1533090557,
 };
 
-/** what the feed says in all of them */ const WORDS = 2014806901;
+/** what the feed says in all of them */ const WORDS = 1580194925;
 
 test('every kind of race is the race it was, to the last bit', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('raceKinds.mjs', import.meta.url)), '3', '0.1']);
@@ -36,5 +41,5 @@ test('every kind of race is the race it was, to the last bit', async () => {
 // (Not a course that got its real route, or whose lap was traced again: each has a board of its own, js/sim/route.js routeVersion. Only this line, then.)
 test('races that changed are a new engine', () => {
   const now = `${ENGINE}: ${hashStr(JSON.stringify(WAS))}`;
-  assert.equal(now, '1: 1313436014', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
+  assert.equal(now, '2: 1670093046', 'The numbers above changed: raise ENGINE in js/sim/engine.js by one, then put this line right.');
 });

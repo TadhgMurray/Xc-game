@@ -100,12 +100,14 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {boolean} [clubs] senior clubs rather than nations
  * @property {'europe' | 'england'} [from] the teams of one place only
  * @property {number} [wide] how much further apart its runners are than usual: a stronger front, and a weaker back
+ * @property {number} [floor] how low a runner's level can be, for a JV race (25 unless told)
  * @property {Partial<Record<string, number>>|null} [strength] team strengths for the season
  * @property {boolean} [best] the strongest teams
  * @property {string[]|null} [only] these teams only (a conference meet)
  * @property {string[]|null} [prefer] these first (a regional meet), then `near`, then everyone else
  * @property {string[]|null} [near]
  * @property {Team[]|null} [teams] exactly these teams, in this order (coach mode's high-school league)
+ * @property {Team[]|null} [pool] the teams to draw from (a real state's schools)
  * @property {Athlete[]} [avoid] runners who race alongside but are added later (a track or relay field)
  * @property {number|null} [event] a track event; null for cross country
  * @property {boolean} [stars]
@@ -152,10 +154,10 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
   /** @type {Athlete[]} */
   const out = [];
   for (let k = 0; k < perTeam; k++) {
-    const level = clamp(base + (tStrength - k * T.depth + rng.normal(0, T.sd)) * (o.wide ?? 1), 25, 97);
+    const level = clamp(base + (tStrength - k * T.depth + rng.normal(0, T.sd)) * (o.wide ?? 1), o.floor ?? 25, 97);
     const nation = tier === 'pro' ? t.nation : null, age = rng.int(T.age[0], T.age[1]);
     const region = t.region ?? o.region;
-    const ath = makeAthlete(rng, { sex: div.sex, level, spread: 6, nation, age, region, tier, book });
+    const ath = makeAthlete(rng, { sex: div.sex, level, spread: 6, nation, age, region, tier, book, ...(o.floor == null ? {} : { min: o.floor }) });
     out.push(ath);
   }
   if (tier !== 'pro' || o.stars === false || (o.clubs && o.only)) return out; // (`only`: a rival's own clubmates)
@@ -179,8 +181,8 @@ function fieldPool(rng, o, div) {
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))
     : teamPool(div.tier, r, div.sex, only ? null : o.div ?? 'D1')).filter((t) => !exclude.includes(t.id));
-  let pool = only ? all(null).filter((t) => only.includes(t.id)) : all(o.region);
-  if (!only && !clubs && pool.length < nTeams) pool = all(null);
+  let pool = only ? all(null).filter((t) => only.includes(t.id)) : o.pool?.filter((t) => !exclude.includes(t.id)) ?? all(o.region);
+  if (!only && !o.pool && !clubs && pool.length < nTeams) pool = all(null);
   rng.shuffle(pool);
   /** @param {Team} t */
   const rank = (t) => {
