@@ -18,7 +18,8 @@ export function sideFigure(pp, ctx, r, x, y, kpx) {
   const [s, kTrue] = spriteOf(pp, r, 's', kpx, (k) => box(k, 1.45, 2.75), (c, X, Y, k, tp, ph) => {
     c.translate(X, Y); c.scale(k, -k); drawSide(c, tp, ph, r.ath.look, kitFor(r.team), { px: 1 / k, noBib: k < 14, head: k < 34 ? 1.12 : 1.05, headband: band(r) });
   });
-  pp.put(ctx, s, x, y, kTrue); return true;
+  const was = ctx.globalAlpha; if (!r.isPlayer) ctx.globalAlpha = was * 0.72; // the rest a little fainter: which one is you is plain
+  pp.put(ctx, s, x, y, kTrue); ctx.globalAlpha = was; return true;
 }
 export function backFigure(pp, ctx, r, x, y, kpx) {
   const [s, kTrue] = spriteOf(pp, r, 'b', kpx, (k) => box(k, 0.95, 2.75, 0.35), (c, X, Y, k, tp, ph) =>

@@ -11,14 +11,15 @@ const PATCH = {
   'js/data/oval.js': [['bank: o.bank ?? 0, indoor: true };', 'bank: o.bank ?? 0, indoor: !o.outdoor };']],
   'js/render/trackPaint.js': [["    : [\n      [0, 7.04, '#ffffff', 'line', 2], // 400 m start", "    : course.painted ? course.painted : [\n      [0, 7.04, '#ffffff', 'line', 2], // 400 m start"]],
   'js/render/scene.js': [['    r.phase += d;\n', '    if (!r.tp) r.phase += d;\n'],
-    ['ppm * (this.course.track ? 0.3 : 0.42)', 'ppm * (this.race.trial ? 0.37 : this.course.track ? 0.3 : 0.42)'],
+    ['ppm * (this.course.track ? 0.3 : 0.42)', 'ppm * (this.race.trial ? 0.54 : this.course.track ? 0.3 : 0.42)'],
     ['  drawLabels(ctx, s0, s1, dt = 0.016) {\n', '  drawLabels(ctx, s0, s1, dt = 0.016) {\n    if (this.race.trial) return;\n']],
   'js/render/pixelPeople.js': [
     ['  side(ctx, r, x, y, kpx, o, poseFn) {\n', '  side(ctx, r, x, y, kpx, o, poseFn) {\n    if (r.tp) return sideFigure(this, ctx, r, x, y, kpx);\n'],
     ['  back(ctx, r, x, y, s, o, ang = 0) {\n', '  back(ctx, r, x, y, s, o, ang = 0) {\n    if (r.tp) return backFigure(this, ctx, r, x, y, s);\n']],
   'js/render/chase.js': [['    if (race.steeple) items.push(...chaseItems(this, cs, sMax));\n', '    if (race.trial) items.push(...chaseThings(this, cs, sMax));\n    if (race.steeple) items.push(...chaseItems(this, cs, sMax));\n'],
     ["      case 'mast': case 'board':", "      case 'trial': return chaseThing(this, ctx, it, F.fog);\n      case 'mast': case 'board':"]],
-  'js/render/sideView.js': [['  if (race.steeple) bales.push(...sideItems(sc, s0, s1));', '  if (race.trial) bales.push(...sideThings(sc, s0, s1));\n  if (race.steeple) bales.push(...sideItems(sc, s0, s1));']],
+  'js/render/sideView.js': [['  vis.sort((a, b) => (b.dep ?? 0) - (a.dep ?? 0));\n', '  const near = (r) => (race.trial && r.isPlayer ? -1 : r.dep ?? 0); // (in the trial you are on top of the rest)\n  vis.sort((a, b) => near(b) - near(a));\n'],
+    ['  if (race.steeple) bales.push(...sideItems(sc, s0, s1));', '  if (race.trial) bales.push(...sideThings(sc, s0, s1));\n  if (race.steeple) bales.push(...sideItems(sc, s0, s1));']],
 };
 const NEED = { 'js/render/pixelPeople.js': 'sideFigure, backFigure', 'js/render/chase.js': 'chaseThings, chaseThing', 'js/render/sideView.js': 'sideThings' };
 /** cross country's own land and maps, megabytes no track asks for: the names kept, with nothing in them */

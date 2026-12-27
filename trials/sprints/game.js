@@ -189,7 +189,11 @@ function hud(g) {
   if (g.state === 'race') $('clock').textContent = Math.max(0, me.time ?? g.t).toFixed(2);
   if (me.notes.length > g.pops) { const n = me.notes[me.notes.length - 1]; g.pops = me.notes.length; const [t, c] = popOf(n); $('pop').textContent = t; $('pop').style.color = c; g.popAt = g.clock; if (n.g > 0) tone(n.g === 2 ? 880 : 660, 0.08, 0.05); else tone(150, 0.12, 0.06); }
   const x = clamp(me.r._sx ?? 0, 60, sc.W - 60), y = clamp((me.r._sy ?? 100) - 8, 90, sc.H);
-  if (g.clock - (g.popAt ?? -9) > 0.7) $('pop').textContent = ''; else { $('pop').style.left = `${x}px`; $('pop').style.top = `${y - (g.clock - g.popAt) * 30}px`; }
+  // your tag, over your head: it says how the last press was, then who you are again
+  const pop = $('pop'), told = g.clock - (g.popAt ?? -9) < 0.7; if (!told && pop.textContent !== 'You') { pop.textContent = 'You'; pop.style.color = '#ffffff'; } pop.classList.toggle('told', told);
+  pop.hidden = g.o.view !== 'side' && !told; pop.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - 4 + (me.phase === 'set' && g.o.view === 'side' ? 0.8 * sc.ppm : 0))}px) translate(-50%, -100%)`;
+  // the words before the gun: over the highest head in the picture, clear of everyone
+  if (g.state !== 'race' || g.t < 0.05) { let top = sc.H; for (const q of g.R) if (q.r._sy != null && q.r._sx > -20 && q.r._sx < sc.W + 20) top = Math.min(top, q.r._sy); const low = sc.W < 600, at = low ? sc.H - Math.max(...g.R.map((q) => (q.r._sy ?? 0) + 2.1 * (sc.view === 'side' ? sc.ppm : 0))) - (sc.view === 'side' ? 78 : 252) : sc.H - top + (g.o.view === 'side' ? 40 : 18); $('say').style.bottom = `${Math.round(clamp(at, 76, sc.H - 66))}px`; }
   const f = $('form').querySelector('b'), v = g.E.long ? me.tank : 1 - clamp(me.ten, 0, 1); f.style.width = `${v * 100}%`; f.style.background = v > 0.5 ? '#7de08a' : v > 0.25 ? '#ffd23f' : '#e2482f';
   const ride = $('ride'), on = g.o.way === 'hold' && me.phase === 'run' && !g.E.n; ride.hidden = !on;
   if (on) { ride.style.left = `${clamp(x + (g.o.view === 'side' ? 150 : 70), 10, sc.W - 40)}px`; ride.style.top = `${clamp(y + 10, 90, sc.H - 260)}px`; ride.querySelector('.r').style.height = `${(1 - me.line / 1.12) * 100}%`; ride.querySelector('.f').style.height = `${(me.ten / 1.12) * 100}%`; ride.querySelector('.f').style.background = me.over ? '#e2482f' : me.line - me.ten < 0.14 ? '#ffffff' : '#7de08a'; ride.querySelector('.n').style.bottom = `${(me.ten / 1.12) * 100}%`; }
@@ -227,11 +231,13 @@ function menu() {
   c.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { const v = b.dataset.v; pick[b.dataset.k] = b.dataset.k === 'ev' ? +v : v; try { localStorage.setItem('sprint-trial', JSON.stringify(pick)); } catch { /* not kept */ } c.querySelectorAll(`[data-k=${b.dataset.k}]`).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; });
   $('start').onclick = () => begin(pick);
 }
+/** what the buttons cover at the foot, px: the side view keeps its track above them, on a phone with the words as well */
+const insetOf = (o) => (o.view !== 'side' ? 0 : innerWidth < 600 ? 150 : 66);
 /** the picture for an event, made once @param {any} g */
 async function sceneFor(g) {
   let sc = scenes[g.o.ev];
   if (!sc) sc = scenes[g.o.ev] = new Scene($('cv'), { near: 1.55 });
-  sc.view = g.o.view; sc.setRace(g.race); sc.labels = 'none'; sc.follow = g.me.r; sc.insetBottom = g.o.view === 'side' ? 66 : 0;
+  sc.view = g.o.view; sc.setRace(g.race); sc.labels = 'none'; sc.follow = g.me.r; sc.insetBottom = insetOf(g.o);
   for (let i = 0; i < 4000 && !sc.warmUp(12); i++) if (i % 2) await nap(0);
   sc.snapCamera(); return sc;
 }
@@ -269,7 +275,7 @@ addEventListener('keydown', (e) => {
   if (!G || G.state === 'told') return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat && !keyDown) { keyDown = true; press(true, e.timeStamp); } }
   if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); pushTo(G, G.push + 1); } if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); pushTo(G, G.push - 1); }
-  if (e.code === 'KeyV') { G.o.view = G.o.view === 'side' ? 'chase' : 'side'; scenes[G.o.ev].view = G.o.view; scenes[G.o.ev].insetBottom = G.o.view === 'side' ? 66 : 0; scenes[G.o.ev].snapCamera(); }
+  if (e.code === 'KeyV') { G.o.view = G.o.view === 'side' ? 'chase' : 'side'; scenes[G.o.ev].view = G.o.view; scenes[G.o.ev].insetBottom = insetOf(G.o); scenes[G.o.ev].snapCamera(); }
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'Enter') { if (keyDown) press(false, e.timeStamp); keyDown = false; } });
 $('stage').addEventListener('pointerdown', (e) => {
