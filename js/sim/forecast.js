@@ -63,7 +63,7 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
   let type = KINDS[no], temp = tm + shift + clamp(rng.normal(0, 1), -2.2, 2.2) * ts * clamp(1 - shift * 0.03, 0.6, 1.3); // (days differ less in a warm season than in a cold one)
   if (!shift) temp = type === 'heat' ? Math.max(HOT, temp) : WET[type] || type === 'fog' ? temp : Math.min(HOT - 1, temp);
   if (!pick) type = kindAt(type, temp, shift);
-  if (type === 'snow') temp = Math.min(temp, 1.4); else if (type === 'sleet') temp = Math.min(temp, 4);
+  if (type === 'snow') temp = Math.min(temp, 1.4); else if (type === 'sleet') temp = clamp(temp, -2, 4); else if (WET[type]) temp = Math.max(temp, 1); // (rain is no colder: a picked one was at -1 once in some hundreds)
   temp = Math.round(temp);
   const wet = WET[type], rain0 = wet ? round(clamp(rng.normal(wet[0], wet[1]), wet[2], wet[3])) : 0, base = TYPICAL[course.weather] ?? 0;
   // the wind at 10 m over open ground, where the station is; from the way it mostly blows there
@@ -73,7 +73,8 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
   // what may change in the half hour or so of a race: half of what an hour does
   const gray = type === 'overcast' || type === 'fog', icy = clamp((3.5 - temp) / 4, 0, 0.9);
   const often = rows.reduce((a, r) => a + (WET[KINDS[r[0]]] ? r[1] : 0), 0) / 1e4;
-  const early = rng.chance(0.4), peak = round(clamp(rng.normal(0.32 + often * 0.4, 0.13), 0.12, 0.9)), tempDrop = Math.round(rng.range(1, 4));
+  const early = rng.chance(0.4), peak = round(clamp(rng.normal(0.32 + often * 0.4, 0.13), 0.12, 0.9)), drop = Math.round(rng.range(1, 4));
+  const tempDrop = wet && type !== 'snow' && type !== 'sleet' ? Math.min(drop, temp) : drop; // (nor does it freeze as it goes on)
   // (a course whose season is a wet one is soft on a dry day too: its times are of such ground)
   const ground = round(clamp(rng.normal(0, 0.12) + (wet ? (rain0 - base) * 0.3 : 0) + base * 0.5, -0.3, 0.45));
   // of the dry, gray or clear days that aren't windy, as many more are misty early on as the records have
