@@ -224,9 +224,9 @@ gardner 5000 1xy2f49 59 17 16 0 -7 33
 goddard 5000 1p5bivp 42 4 17 0 -5 26
 masterson 5000 3b42vtpx5jbf 38 -2 15 0 -8 33
 masterson 8000 3b42vt 41 0 15 0 -8 33
-polegreen 4000 1nultj 35 2 15 0 -5 23
-polegreen 6000 1nultj 35 2 15 0 -6 23
-polegreen 8000 1nultj 36 3 15 0 -6 23
+polegreen 4000 cvr0483w2725 36 3 15 0 -5 23
+polegreen 6000 cvr048kpk0bl 36 3 15 0 -6 23
+polegreen 8000 cvr048rbb7a2 36 3 15 0 -6 23
 highland 5000 1nkps7o 47 5 16 0 -6 33
 gcsu 5000 1d5kiqya2jt2q 59 18 17 0 -9 32
 gcsu 8000 1d5kiqy 61 14 19 0 -7 35
