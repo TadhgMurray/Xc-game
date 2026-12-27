@@ -103,7 +103,7 @@ export function shareApi({ dir, now = () => Date.now(), limited, log = () => {},
     const day = s.day !== null, can = day || !!x.note, line = c.hide ? `Race of the day, ${c.race}. The course is a surprise until you open it.` : `${where}. ${c.race}.`;
     const go = can ? `Beat ${c.big}` : 'Race this course', hint = day ? 'Same course, field, weather and runner.' : 'You get the same field, weather and runner.';
     return page({
-      title, about: line, url, img: `${url}.png${day && !c.hide ? '?d=1' : ''}`, alt: `${title}. ${c.course}`, robots: 'noindex', nav: `<a href="/">${TITLE}</a>`, h1: c.name, sub: `${title.slice(c.name.length + 2)}. ${c.course}`, foot: `<p>This link works for ${KEPT_DAYS} days.</p><p>${NOTE}</p>`,
+      title, about: line, url, img: `${url}.png${day && !c.hide ? '?d=1' : ''}`, alt: `${title}. ${c.course}`, robots: 'noindex', nav: `<a href="/">${TITLE}</a>`, h1: c.name, sub: `${title.slice(c.name.length + 2)}. ${c.course}`, foot: `<p><a href="/?race=${id}&amp;report=1">Report this page</a></p><p>This link works for ${KEPT_DAYS} days.</p><p>${NOTE}</p>`,
       main: `<img class="pic" src="/api/r/${id}.png${day && !c.hide ? '?d=1' : ''}" width="${WIDE.w}" height="${WIDE.h}" alt="${esc(`${title}. ${c.course}, ${c.race}`)}">
 <a class="go" href="/?race=${id}">${esc(go)}</a>
 <p>${can ? hint : ''}</p>
