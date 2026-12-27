@@ -177,6 +177,15 @@ Found by searching `js` and `server` for events used as numbers and times compar
 - A save made with the new events and opened in an older copy of the game: field rows have no `time`, so they read as "no time" there.
 - All players' records: a field event has no board until a played one can be checked on the server as a race is. Until then a mark is kept on the device only.
 
-## 10. Still to come
+## 10. Where the pits, rings, cages and runways are: `js/data/fieldPlaces.js`
 
-Where each pit, ring, cage and runway is at the game's stadiums, for drawing.
+Read off open aerial photos at ten of the stadiums and drawn back over them to check: Hayward Field, Drake, Hilmer Lodge, Franklin Field, Mike A. Myers, Cobb Track, Arcadia, Icahn, Louis II and Letzigrund. Each place is in meters on the real track, with the finish at the right end of the home straight. `onOval()` moves a place onto the oval the game draws. Good to half a meter where the photo is sharp and a meter and a half where it isn't.
+
+Not seen, or not certain:
+- **Bislett**: no open photo of Oslo could be fetched. **The indoor tracks**: they have roofs.
+- **Louis II**: the roofs hide both straights, so which side the finish is on is taken, not seen.
+- **Letzigrund**: no mats, pits or cage were out, and the back straight was in shadow.
+- **Drake**: no vault or high jump mats were out. **Franklin Field**: no throws in the stadium. **Arcadia**: no rings found, and its cage is a guess from a concrete pad outside the first turn.
+- Any place marked `sure: false` is there in the photo, but what it is for is a reading.
+
+Mats and cages are moved about, so theirs is where they stood on the day of the photo.
