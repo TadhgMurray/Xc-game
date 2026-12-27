@@ -128,7 +128,7 @@ mandria 8000 11fxage1ybl1ld 132 18 14 0 -8 107
 mandria 9572 11fxagegw99la 133 19 14 0 -8 108
 belmont 5000 18gxacq 21 15 9 0 -6 4
 belmont 6000 18gxacq 13 7 9 0 -6 4
-belmont 8000 18gxacq 23 17 8 0 -6 4
+belmont 8000 18gxacq3dtq1o 20 14 8 0 -6 4
 belmont 10000 18gxacq 21 15 9 0 -6 4
 mcalpine 5000 rx25z0 -10 5 2 0 -4 -13
 mcalpine 6000 rx25z0 -11 4 2 0 -4 -13
