@@ -18,6 +18,7 @@ import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } fr
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { glows } from './lightOver.js';
+import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
 import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
@@ -518,7 +519,11 @@ export class Scene {
     const sh = this.opts.shared;
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
-    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+    const newQ = () => {
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+      if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
+      return q;
+    };
     if (!sh) return newQ();
     if (sh.quant?.theme !== this.theme) sh.quant = { theme: this.theme, q: newQ() };
     return sh.quant.q;
@@ -1007,14 +1012,19 @@ export class Scene {
 
   /** a low sun's or a night's light over this frame, done with its palette pass (none: null) */
   look() {
+    return lookOf(this, this.skyLine());
+  }
+  /** the horizon, down the picture */
+  skyLine() {
     const v = this.view === 'chase' ? this.chase : null;
-    return lookOf(this, v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06);
+    return v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06;
   }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
+    if (quant) quant.skyTo = Math.round(this.skyLine() * this.dpr);
     if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
       this.gq.look = this.look();
