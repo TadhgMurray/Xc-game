@@ -2228,6 +2228,8 @@ export class GroundGL {
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
+    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
     for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 

@@ -66,7 +66,7 @@ export function* routeSteps(course, D, startWidth) {
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
-const LAP_AGAIN = { panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2, calvin: 2, cinque: 2, mtsac: 2, hopkinton: 2, polegreen: 2, franklin: 2, moesgaard: 2, khp: 2 };
+const LAP_AGAIN = { panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2, calvin: 2, cinque: 2, mtsac: 2, hopkinton: 2, polegreen: 2, franklin: 2, moesgaard: 2, khp: 2, mandria: 2 };
 
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
  * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
@@ -106,6 +106,15 @@ function lapLeg(c, P, from, to) {
   if (back) { of.reverse(); E.reverse(); S.reverse(); }
   const at = (/** @type {Float32Array} */ A) => of.map((p) => A[Math.min(p, P.n - 1)]);
   return { X: at(P.X), Y: at(P.Y), of, E, S, len, back };
+}
+
+/** A stretch of a lap whose meters are not all as long on the ground (Course.ease): its heights and named stretches where the ground they are of is, as its line is laid.
+ * @param {Leg} l */
+function byGround(l) {
+  const n = l.X.length, cum = new Float64Array(n);
+  for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(l.X[i] - l.X[i - 1], l.Y[i] - l.Y[i - 1]);
+  const at = (/** @type {number} */ s) => { const i = clamp(Math.floor(s), 0, n - 2); return cum[i] + (cum[i + 1] - cum[i]) * clamp(s - i, 0, 1); };
+  l.E = l.E.map(([s, z]) => [at(s), z]); l.S = l.S.map(([a, b, name, terr, w]) => [at(a), at(b), name, terr, w]); l.len = cum[n - 1];
 }
 
 /** Ground of its own: its points joined by a smooth line. @param {import('../data/routes.js').Piece} piece @param {import('./plan.js').Plan} P @param {number} at0 its first meter's number @param {boolean} back @returns {Leg} */
@@ -254,7 +263,7 @@ function featuresOn(c, of) {
       if (on && from < 0) from = i;
       if (on || from < 0) continue;
       // (all of it: a route that only joins the lap or leaves it there doesn't cross it)
-      if (i - from > len * 0.8) out.push({ ...f, at: mid ? (from + i - 1) / 2 : from });
+      if (i - from > len * 0.8) out.push({ ...f, at: mid ? (from + i - 1) / 2 : from, ...(f.hall ? { len: i - from } : null) }); // (a hall's own doors: race meters are longer than the lap's there)
       from = -1;
     }
   }
@@ -272,6 +281,7 @@ function* routeOf(course, run, D) {
   for (const p of R.pieces) { from.push(at); at += Math.ceil((p[4].at(-1)?.[0] ?? 0) * 1.1) + 20; }
   const legs = run.map((r) => (typeof r !== 'number' ? lapLeg(course, P, r[0], r[1]) : r < 0 ? pieceLeg(R.pieces[-1 - r], P, from[-1 - r], true) : pieceLeg(R.pieces[r], P, from[r], false)));
   yield;
+  if (course.ease) legs.forEach((l, i) => { if (typeof run[i] !== 'number') byGround(l); });
   const J = joined(legs), [x, y, m, [of, back]] = evenly(J.X, J.Y, D, [J.of, J.back]), { k, ox, oy } = P.placed ?? { k: P.mk, ox: 0, oy: 0 };
   yield;
   /** @type {[number, number][]} */ const map = [];

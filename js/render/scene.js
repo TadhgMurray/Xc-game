@@ -32,6 +32,7 @@ import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
 import { dryBehind, inBarn } from './barn.js';
+import { dryHall } from './castle.js';
 import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
@@ -1271,7 +1272,7 @@ export class Scene {
     if (!v?.cam || !f) return null;
     /** @type {import('./barn.js').Stood[]} */ const on = [];
     for (const r of this.race.runners) if (r._sx != null && r._sy != null && inBarn(list, r.s)) on.push({ x: r._sx, y: r._sy, k: v.F / Math.max(1, r.s - s) });
-    return dryBehind(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
+    return (f.hall ? dryHall : dryBehind)(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
   }
   /** the weather over the picture now */
   sky() {

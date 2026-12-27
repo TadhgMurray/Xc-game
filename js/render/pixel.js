@@ -128,6 +128,7 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   if (BRICKED.has(course.id ?? '')) for (const h of ['#8f4c3c', '#a65a45', '#b66c56']) add(hexToRgb(h));
   // (a barn the race runs through: its boards and its hay, in shade too, which had only the ground's shades to go to: green)
   if (course.features?.some((f) => f.type === 'barn')) for (const h of BARN) ramp(h, 11, 0.62, 0.3).forEach((c) => add(c, 24));
+  if (course.id === 'mandria') for (const h of CASTLE) ramp(h, 15, 0.62, 0.35).forEach((c) => add(c, 14));
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
@@ -137,6 +138,9 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
 
 /** old boards, wet, dry and new, and hay (barn.js) */
 const BARN = ['#4b3828', '#8f714f', '#a87a49', '#7d6b5a', '#b0914e', '#705a41'];
+
+/** a castle's brick, tiles and plaster, a floor's carpet and turf (castle.js) */
+const CASTLE = ['#cf9279', '#b8654a', '#d9d2c4', '#d5ddd3', '#8a2440', '#c4918b', '#4f8b43'];
 
 /** asphalt, its shoulders and paving, as chaseRoads.js and chaseGL.js color them */
 const LAID = ['#55585b', '#5c5f62', '#5f6164', '#696a6b', '#7a7a76', '#8e8e88'];

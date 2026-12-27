@@ -12,6 +12,7 @@ import { kitFor } from './runner.js';
 import { grandstand } from './oaklawn.js';
 import { realBuilds, realInstead } from './realBuilds.js';
 import { barn } from './barn.js';
+import { castle } from './castle.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -38,6 +39,7 @@ export function* structureSteps(v, land) {
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
   realBuilds(course.id, S, land);
+  if (course.id === 'mandria') castle(S, land);
   if (course.id === 'hopkinton') barn(S, land, v.sc.theme.sun[0] * Math.PI * 2);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {

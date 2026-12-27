@@ -23,7 +23,8 @@ import { gateItems } from './cutGate.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
-import { underRoof, inBarn, sunInto } from './barn.js';
+import { closeIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
+import { castleSite } from './castle.js';
 import { drawPanes } from './panes.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
@@ -848,6 +849,9 @@ export class ChaseView {
       T[p] = elevRaw(p) * EX;
       across({ x: X[p], y: Y[p], tx: TX[p] / L, ty: TY[p] / L, k: K[p] }, T[p], hwL[p], 1, p);
     }
+    // (the castle a race runs through stands on ground of one height: the climb to it is drawn steeper than the land around, and its far end stood 9 m over that)
+    const hall = this.sc.course.features.find((f) => f.hall);
+    if (hall) for (const [x, y] of castleSite()) { pts.push(x, y, T[Math.round(hall.at + (hall.len ?? 0) / 2)], 0.3); of.push(-1); }
     // behind the start and past the finish of a course that doesn't end where it starts: off the lap, weakly (a lap
     // course's run-in behind its start is its own last stretch, already there)
     if (open) {
@@ -951,7 +955,7 @@ export class ChaseView {
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
     if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
-    const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
+    const near = closeIn(sc.track.features, f.s), cs = f.s - BACK * (1 - 0.45 * near), latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
     // smoothing runs in race time, so the camera keeps up at 8x or 32x just as it does at 1x
@@ -960,7 +964,7 @@ export class ChaseView {
     if (jump) this.lat = latT; else this.lat += (latT - this.lat) * ease(3);
     let [cx, cy] = this.side(this.at(cs), this.lat);
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
-    if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
+    if (gap > 0 && !sc.course.track) { const k = 1 + (standOff(gap) / gap - 1) * (1 - near); if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
     // (set to high it comes down before a barn's door, and up again past the far one: over the lintel it was in the wall)
     sunInto(this, sc.track.features, cs, () => sunClear(sc));
     const hi = VIEW.high ? 1 - Math.min(1, 2 * underRoof(sc.track.features, cs, 9)) : 0, up = UP + (HIGH - UP) * hi, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
@@ -1785,8 +1789,9 @@ export class ChaseView {
       if (o.c) { CROWN[0] = o.x; CROWN[1] = o.y; CROWN[2] = o.w; CROWN[3] = o.h; gl.quad(o.c, CROWN, d - 0.6, a, dpr); }
       if (o.rects.length) gl.rects(o.rects, d - 0.6, a, dpr);
     };
-    let mst = misty(sc);
-    const lay = () => { mst = false; gl.veil(() => mist(sc, this.mistRow(F.horizon, Hv), (y, h, k) => gl.quad(null, [0, y, W, h], MIST_D, k, dpr, MIST_COL))); };
+    const thin = misty(sc) ? 1 - hallNear(sc.track.features, this.cs ?? 0) : 0; // (none on a hall's walls)
+    let mst = thin > 0;
+    const lay = () => { mst = false; gl.veil(() => mist(sc, this.mistRow(F.horizon, Hv), (y, h, k) => gl.quad(null, [0, y, W, h], MIST_D, k * thin, dpr, MIST_COL))); };
     for (let i = 0; i < n; i++) {
       const it = items[i];
       if (mst && DD[i] < MIST_D) lay();

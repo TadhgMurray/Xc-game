@@ -121,11 +121,11 @@ bydgoszcz 6000 adifnh 63 10 20 0 -8 42
 bydgoszcz 7488 adifnh 62 9 20 0 -9 41
 bydgoszcz 8000 adifnh 64 10 20 0 -8 42
 bydgoszcz 11148 adifnh 63 10 20 0 -8 42
-mandria 5000 11fxagekfmewl 122 5 15 0 -6 109
-mandria 6000 11fxage9lkhc5 133 20 14 0 -8 107
-mandria 7662 11fxagejhb40g 132 19 14 0 -8 107
-mandria 8000 11fxage1ybl1ld 132 18 14 0 -8 107
-mandria 9572 11fxagegw99la 133 19 14 0 -8 108
+mandria 5000 1b836gekfmewl 122 5 15 0 -6 109
+mandria 6000 1b836ge9lkhc5 131 30 14 0 -5 92
+mandria 7662 1b836gejhb40g 130 29 14 0 -5 92
+mandria 8000 1b836ge1ybl1ld 129 27 14 0 -4 92
+mandria 9572 1b836gegw99la 133 30 15 0 -5 94
 belmont 5000 18gxacq 21 15 9 0 -6 4
 belmont 6000 18gxacq 13 7 9 0 -6 4
 belmont 8000 18gxacq3dtq1o 20 14 8 0 -6 4
