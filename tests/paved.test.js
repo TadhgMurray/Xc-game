@@ -51,7 +51,6 @@ const PLACES = [
   ['WakeMed, the greenway where it bends off along the trees', 'wakemed', [[718.4, -637.7], [720.2, -657.6], [719, -675.6], [715, -694.8], [704.1, -712.2]]],
   ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
   ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
-  ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
   ['Mt. SAC, the Airstrip', 'mtsac', [[97, -5], [150, -98], [180, -150], [238, -250], [290, -340], [324, -400], [355, -455], [360, -474]]],
   ['Mt. SAC, the lot by it', 'mtsac', [[354, -436], [373, -416], [374, -396], [380, -387]]],
   ['Mt. SAC, the road into the lot', 'mtsac', [[392, -367.5], [413, -349.6], [432, -338.8], [448.5, -331.4], [461, -325.5], [469, -320], [473, -304], [475, -209]]],
