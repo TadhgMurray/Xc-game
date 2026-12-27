@@ -229,7 +229,10 @@ export function* setDown({ V, P }, land, no) {
  */
 export function* underJob(B, way, T, o) {
   const hide = yield* woodCells(T, B);
-  if (!B) return { hide, g: null, shade: null, art: null };
+  /** (the trees' leaves are in it too) */ const art = [brushArt()];
+  for (let k = 0, w = AW, h = AH; k < 4; k++, w >>= 1, h >>= 1) art.push(halfArt(art[k], w, h, k));
+  yield;
+  if (!B) return { hide, g: null, shade: null, art };
   const all = yield* plantUnder(B, way, T, o.bare, o.water);
   let n = 0;
   for (let k = 0; k < all.length; k += PN) { // (none in a creek, and it is seen from the path)
@@ -238,9 +241,6 @@ export function* underJob(B, way, T, o) {
     if (n < k) all.copyWithin(n, k, k + PN);
     n += PN;
   }
-  yield;
-  const art = [brushArt()];
-  for (let k = 0, w = AW, h = AH; k < 4; k++, w >>= 1, h >>= 1) art.push(halfArt(art[k], w, h, k));
   yield;
   const g = underGeometry(all.subarray(0, n), o.leaves, FAR, boundsOf(art[0]));
   yield;

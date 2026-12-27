@@ -49,7 +49,8 @@ export function crownCards(trees, sun, no) {
     const key = (kind === BOUGH || kind === BOUGH + 1 ? 1 : 0) + 2 * (Math.floor(t.x / SQ) * 65536 + Math.floor(t.y / SQ));
     let L = sq.get(key);
     if (!L) sq.set(key, (L = []));
-    L.push(t.x + x, t.y + y, z, N & 1 ? w : -w, z0, z1, cell, t.col[0] * k, t.col[1] * k, t.col[2] * k, kind); n++;
+    const up = t.kind === 2 && !t.shrub ? 1.25 : 1; // (needles hold more shade than leaves)
+    L.push(t.x + x, t.y + y, z, N & 1 ? w : -w, z0, z1, cell, t.col[0] * k * up, t.col[1] * k * up, t.col[2] * k * up, kind); n++;
   };
   const cellOf = (/** @type {number[]} */ [c, r, m], /** @type {number} */ u) => r * (AW / SW) + c + Math.floor(u * m);
   for (const t of trees) {

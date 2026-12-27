@@ -112,12 +112,14 @@ function trees(R, each) {
     for (const [x, y] of [...E, [0, 30], [-6, 38], [8, 40]]) spray(dot, R, x, y, 8 + R() * 3, 6 + R() * 2.5, 0.3, (y - 32) * 0.022 + (R() - 0.5) * 0.4);
     for (let i = 0; i < 26; i++) { const a = R() * 6.2832, d = 24 + R() * 5; leaf(dot, Math.cos(a) * d, 32 + Math.sin(a) * d * 0.9, 1.4 + Math.sin(a) + R(), R()); }
   });
-  each(ART.needles, (dot) => { // a pine's: flat layers of needles, their tips up
-    for (let i = 0; i < 7; i++) {
-      const y = 8 + i * 7.5 + R() * 3, w = 26 - Math.abs(i - 2.4) * 3.6, s = R() * 4 - 2;
-      twig(dot, [-w * 0.8 + s, y - 2], [w * 0.8 + s, y + 1], 0, 0.5);
-      for (let x = -w; x <= w; x += 0.8) { if (R() < 0.14) continue; const t = 1.2 + R() * 1.6 - Math.abs(x / w) * 0.2; for (let q = -2 - R() * 2; q < 2 + R() * 4; q++) dot(x + s + q * 0.35, y + q, t + q * 0.33); }
+  each(ART.needles, (dot) => { // a pine's: boughs hanging out either way, tufts of needles along each, the low ones dark
+    /** @type {number[][]} */ const T = [];
+    for (let i = 0; i < 11; i++) {
+      const y = 6 + i * 4.6 + R() * 5, s = i & 1 ? 1 : -1, far = (27 - Math.abs(i - 4) * 1.7) * (0.65 + R() * 0.35), fall = 0.12 + R() * 0.3;
+      for (let d = 0.05; d < 1; d += 0.17) T.push([s * far * d + (R() - 0.5) * 3, y - far * d * d * fall + (R() - 0.5) * 3, d]);
     }
+    T.sort((p, q) => p[1] - q[1]);
+    for (const [x, y, d] of T) spray(dot, R, x, y, 5 + R() * 2, 3 + R() * 1.5, 0.36, (y - 30) * 0.02 + d * 0.5 - 0.4 + (R() - 0.5) * 0.9);
   });
   /** a whole crown: its limbs, then a heap of sprays, the low dark ones first @param {Dot} dot @param {number} tall
    * @param {(f: number) => number} half how wide it is, f of the way up @param {number} n @param {number} size */
@@ -165,8 +167,8 @@ export function halfArt(A, w, h, level = 1) {
     let e = 0;
     for (const o of [(y * 2 * w + x * 2) * 4, (y * 2 * w + x * 2 + 1) * 4, ((y * 2 + 1) * w + x * 2) * 4, ((y * 2 + 1) * w + x * 2 + 1) * 4]) { if (A[o + 3] > 127) { n++; t += A[o]; g += A[o + 1]; if (e === at || !one) one = A[o]; } e++; }
     const o = (y * W + x) * 4;
-    if (n > ((x + y + level) & 1)) { B[o] = one * 0.6 + (t / n) * 0.4; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
-    if (n === 1 && !((x + y + level) & 1)) { B[o] = t; B[o + 1] = g; }
+    // (twigs thin out as they shrink, for the sky to show between them; leaves keep their cover)
+    if (g / n > 127 ? n > 2 || (n && at < n) : n > ((x + y + level) & 1)) { B[o] = one * 0.6 + (t / n) * 0.4; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
   }
   return B;
 }
