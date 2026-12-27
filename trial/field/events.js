@@ -1,12 +1,12 @@
 // The three events as they are played: what the athlete does from the button's press to the mark, how slowly time runs, and what is drawn.
 // A scene has step(dt) in real seconds, press(), release(), draw(stage) and lane(): what is due, and in how many real seconds.
 import * as R from './rules.js';
-import { along, blend, running } from './figure.js';
+import { along, blend, LINE, running, WAY } from './figure.js';
 import * as P from './poses.js';
 
 const { max, min, PI, sin, cos, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const f2 = (v) => v.toFixed(2);
-const OFFICIAL = { look: { skin: '#d19a6e', hair: '#5b5148', shoe: '#22252e', hairStyle: 'short' }, kit: { primary: '#f1efe8', secondary: '#f1efe8', shorts: '#2b3350' }, h: 1.76 };
+const OFFICIAL = { look: { skin: '#d19a6e', hair: '#5b5148', shoe: '#22252e', hairStyle: 'short' }, kit: { primary: '#f1efe8', secondary: '#f1efe8', shorts: '#2b3350' }, h: 1.68 };
 const flagHand = (col) => ({ hand: 1, draw: (x, q) => { const u = max(5, Math.round(q.k * 0.3)); x.fillStyle = '#e8e6dc'; x.fillRect(q.x - 1, q.y - u * 1.3, 2, u * 1.5); x.fillStyle = col; x.fillRect(q.x, q.y - u * 1.4, u * 1.4, u); } });
 /** real seconds until what a scene is doing gets to a point: run on ahead, in small steps */
 const until = (state, step, there) => { const s = { ...state }; let t = 0; while (!there(s) && t < 5) { step(s, 1 / 90); t += 1 / 90; } return t; };
@@ -21,14 +21,15 @@ class Base {
 }
 
 // ------------------------------------------------------------------ long jump
-/** the takeoff line, the pit, the middle of the runway */
-const LINE = -10, PIT = [-12, -21], WAY = -29.4;
+/** the pit */
+const PIT = [-12, -21];
 export class Long extends Base {
   static ground = 'long';
   static how = 'Press at the board and hold. Let go when the arc is green.';
   /** the pit, the runway and the board, as they are up close @param {import('./stage.js').Ground} g */
   static dress(g) {
     const n = (X, Y) => ((X * 7919 + Y * 104729) ^ (X * Y * 31)) & 7;
+    { const { base, dpm, way } = g.C, y0 = Math.floor((base - (way - 0.7) * dpm) / 2), y1 = Math.ceil((base - (way - 1.78) * dpm) / 2), n4 = g.w * 4, d = g.I.data; for (let y = y0 - 9; y < y1; y++) d.copyWithin(y * n4, (y - 60) * n4, (y - 59) * n4); } // (the game's own runway, a line at this distance)
     g.rect([PIT[1] - 0.25, PIT[0] + 0.25, WAY - 1.75, WAY + 1.75], '#d9d6cb'); g.rect([PIT[1] - 0.05, PIT[0] + 0.05, WAY - 1.55, WAY + 1.55], '#b3995f');
     g.rect([PIT[1], PIT[0], WAY - 1.42, WAY + 1.42], (X, Y) => [[222, 198, 144], [217, 192, 142], [226, 204, 152], [208, 182, 130]][n(X, Y) & 3]);
     g.rect([PIT[0] + 0.2, 37, WAY - 0.72, WAY + 0.72], '#efece2'); g.rect([PIT[0] + 0.2, 37, WAY - 0.61, WAY + 0.61], '#a8452f'); g.rect([PIT[0] + 0.2, 37, WAY - 0.61, WAY - 0.1], '#b04b34');
@@ -64,10 +65,10 @@ export class Long extends Base {
   toe() { return LINE + this.gap; }
   draw(S) {
     const g = S.gs[this.constructor.ground], u = this.since;
-    const near = this.phase === 'run' ? this.toe() - S.W / 72.7 * 0.18 : this.phase === 'through' ? LINE - 2 : LINE - 1.4 - (this.r ? smooth(u / (this.T ?? 1)) * 2.4 + (this.phase === 'sand' ? 0 : 0) : 0) - (this.phase === 'sand' ? 2.4 * 0 : 0);
+    const near = this.phase === 'run' ? this.toe() - S.W / g.C.ppm * 0.18 : this.phase === 'through' ? LINE - 2 : LINE - 1.4 - (this.r ? smooth(u / (this.T ?? 1)) * 2.4 + (this.phase === 'sand' ? 0 : 0) : 0) - (this.phase === 'sand' ? 2.4 * 0 : 0);
     const want = g.pt(this.phase === 'sand' ? LINE - 3.8 : near, WAY, 0).x; this.camx = this.camx === undefined ? want : this.camx + (want - this.camx) * (this.phase === 'run' ? 1 : 0.09);
     S.begin(g, this.camx); if (this.shook) { S.shake = this.shook; this.shook = 0; } if (this.fl) { S.flashes(this.fl); this.fl = 0; }
-    if (this.scar !== undefined && !this.scarred) { this.scarred = true; const X = this.scar; for (let i = 0; i < 260; i++) { const a = Math.random() * 7, q = Math.sqrt(Math.random()), p = g.pt(X + 0.35 + cos(a) * q * 0.62, WAY + sin(a) * q * 0.42, 0); if (p) g.dot(p.x / 3, p.y / 3, q < 0.72 ? [170, 142, 92] : [238, 220, 176], 0.8); } }
+    if (this.scar !== undefined && !this.scarred) { this.scarred = true; const X = this.scar; for (let i = 0; i < 260; i++) { const a = Math.random() * 7, q = Math.sqrt(Math.random()), p = g.pt(X + 0.35 + cos(a) * q * 0.62, WAY + sin(a) * q * 0.42, 0); if (p) g.dot(p.x / 2, p.y / 2, q < 0.72 ? [170, 142, 92] : [238, 220, 176], 0.8); } }
     // who is ahead, and your best
     for (const m of this.marks ?? []) if (m.v) S.flag(LINE - m.v, WAY - 1.7, m.col, 1.25, f2(m.v));
     const verdict = this.result ? (this.result.foul ? '#d6331f' : '#ffffff') : null;
@@ -258,7 +259,7 @@ export class Discus extends Base {
     if (this.phase === 'cage') { const d = -(this.r.dir * PI) / 180, t = min(1, this.since * 7), z = t < 1 ? 1.5 + t * 0.5 : max(0.05, 2 - (this.since - 0.14) ** 2 * 6), k = 3.4 * t * (t < 1 ? 1 : max(0.8, 1 - (this.since - 0.14) * 0.3)); this.saucer(S, [RING.al + k * cos(d), RING.ac + k * sin(d), z]); if (this.since < 0.05) S.shake = 0.8; }
     this.cage(S, true);
   }
-  meters(S, g) { const s = (R.SECTOR * PI) / 180; let y; for (let d = this.me.M < 45 ? 20 : 40; d <= 80; d += 10) { let t = s, p; do { p = S.pt(RING.al + d * cos(t), RING.ac - d * sin(t), 0); t -= 0.02; } while (p && p.x > S.W / 1.5 - 34 && t > 0); if (p && p.d > 9 && (y === undefined || Math.abs(p.y - y) > 15) && (y = p.y)) S.late.push([p.x + 16, p.y + 5, String(d), '#ffffff']); } }
+  meters(S, g) { const s = (R.SECTOR * PI) / 180; let y; for (let d = this.me.M < 45 ? 20 : 40; d <= 80; d += 10) { let t = s, p; do { p = S.pt(RING.al + d * cos(t), RING.ac - d * sin(t), 0); t -= 0.02; } while (p && p.x > S.W / 2 - 26 && t > 0); if (p && p.d > 9 && (y === undefined || Math.abs(p.y - y) > 15) && (y = p.y)) S.late.push([p.x + 16, p.y + 5, String(d), '#ffffff']); } }
   saucer(S, D) { const q = S.pt(...D), g = S.pt(D[0], D[1], 0); if (!q) return; const x = S.fx, r = min(9, max(3, q.k * 0.17)); if (g) { x.fillStyle = 'rgba(12,20,16,.45)'; x.fillRect(Math.round(g.x - r), Math.round(g.y), Math.round(r * 2), max(2, Math.round(r * 0.5))); } const el = (R1, c, dy = 0, k = 0.5) => { const n = Math.round(R1 * k); x.fillStyle = c; for (let y = -n; y <= n; y++) { const w = Math.round(R1 * Math.sqrt(max(0, 1 - (y / (n + 0.6)) ** 2))); x.fillRect(Math.round(q.x) - w, Math.round(q.y) + y + dy, w * 2, 1); } }; el(r + 1.5, '#10152a'); el(r, '#f2c200'); el(r * 0.6, '#fff2ad', -1, 0.3); }
   /** where it would go, let go now */
   aim(S) {

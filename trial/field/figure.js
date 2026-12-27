@@ -1,12 +1,16 @@
 // An athlete in any pose, seen from anywhere: a small skeleton stood in the field's own space and drawn with the game's proportions
 // (js/render/runner.js), then shaded and outlined in pixels as the game's people are. No faces.
 
+/** the long jump's: where its line is, along and across the field */
+export const LINE = -10, WAY = -29.4;
 const D = Math.PI / 180, { sin, cos, max, min, hypot } = Math;
 const mixv = (a, b, t) => a + (b - a) * t;
 export function shade(hex, a) { const n = parseInt(hex.slice(1), 16), f = (v) => Math.round(a < 0 ? v * (1 + a) : v + (255 - v) * a); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
 /** where a camera puts a point of the field: al along the straights, ac across them, z up. @param {{ cam: number[], yaw: number, pitch: number, F: number, cx: number, cyS: number }} C */
 export function lens(C) {
+  // (the game's side view: no nearer, no further, but what is across the field goes up the picture)
+  if (C.side) return (al, ac, z) => { const d = C.way + (WAY - ac), k = C.ppm * max(0.6, 1 - d * 0.009); return { x: C.line - (al - LINE) * C.ppm, y: C.base - d * C.dpm - z * k, d: 60 + d, k }; };
   const cy = cos(C.yaw), sy = sin(C.yaw), cp = cos(C.pitch), sp = sin(C.pitch), [X, Y, Z] = C.cam;
   return (al, ac, z) => { const dx = al - X, dy = ac - Y, dz = z - Z, f = dx * cy + dy * sy, d = f * cp - dz * sp; return d < 0.2 ? null : { x: C.cx + ((dx * sy - dy * cy) * C.F) / d, y: C.cyS - ((f * sp + dz * cp) * C.F) / d, d, k: C.F / d }; };
 }

@@ -1,9 +1,9 @@
-// What the three events are drawn on: the stadium as the game drew it (img/, in its own art pixels, three across), what is painted onto it,
-// and a finer layer for the people and what moves, as the game has it.
+// What the three events are drawn on: the stadium as the game drew it (img/, in its own art pixels), what is painted onto it,
+// and the people and what moves over that, in pixels of the same size.
 import { CAMS } from './cams.js';
 import { joints, lens, paint, pixels } from './figure.js';
 
-export const ART = 3, FINE = 1.5, H = 690;
+export const ART = 2, FINE = 2, H = 690;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
 /** a backdrop: its picture at art size, painted on in whole pixels */
@@ -33,16 +33,16 @@ export class Ground {
 
 export class Stage {
   /** @param {HTMLCanvasElement} cv */
-  constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.f = document.createElement('canvas'); this.fx = this.f.getContext('2d', { willReadFrequently: true }); this.ox = 0; this.t = 0; this.zoom = 1; this.low = 0.55; this.shake = 0; this.flash = []; this.fit(); }
+  constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.f = document.createElement('canvas'); this.fx = this.f.getContext('2d', { willReadFrequently: true }); this.ox = 0; this.t = 0; this.low = 0.55; this.shake = 0; this.flash = []; this.fit(); }
   fit() {
     const r = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1), w = Math.max(200, Math.round(r.width * d)), h = Math.max(150, Math.round(r.height * d));
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
-    this.u = Math.max(h / H, w / 1600); this.s = this.u * this.zoom; this.Wu = w / this.u; this.Hu = h / this.u; this.tall = h > w * 1.15; if (this.tall) { this.u = this.s = w / 560; this.Wu = 560; this.Hu = h / this.u; } this.W = w / this.s; this.top = Math.max(0, (H - h / this.s) * this.low); this.Hv = Math.min(H, h / this.s);
+    this.u = Math.max(h / H, w / 1600); this.s = this.u; this.Wu = w / this.u; this.Hu = h / this.u; this.tall = h > w * 1.15; if (this.tall) { this.u = this.s = w / 560; this.Wu = 560; this.Hu = h / this.u; } this.W = w / this.s; this.top = Math.max(0, (H - h / this.s) * this.low); this.Hv = Math.min(H, h / this.s);
     const fw = Math.ceil(this.W / FINE) + 2, fh = Math.ceil(H / FINE); if (this.f.width !== fw || this.f.height !== fh) { this.f.width = fw; this.f.height = fh; }
   }
   /** a new picture of a backdrop, x0 (its own pixels) at the middle */
   begin(g, mid) {
-    this.g = g; const most = g.w * ART - this.W; this.ox = Math.round(Math.max(0, Math.min(most, mid - this.W / 2)) / ART * 3) ; if (most < 0) this.ox = Math.round(most / 2);
+    this.g = g; const most = g.w * ART - this.W; this.ox = Math.round(Math.max(0, Math.min(most, mid - this.W / 2)) / ART) * ART; if (most < 0) this.ox = Math.round(most / 2);
     this.fx.clearRect(0, 0, this.f.width, this.f.height); this.late = [];
     this.pt = (a, c, z) => { const p = g.pt(a, c, z); return p && { x: (p.x - this.ox) / FINE, y: p.y / FINE, d: p.d, k: p.k / FINE }; };
   }

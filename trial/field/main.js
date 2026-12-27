@@ -132,7 +132,7 @@ async function others() {
 async function play() {
   const { ev, sex, level } = opts, E = EV[ev], M = R.LEVELS[level][sex][ev], names = { long: ['long'], high: ['high'], discus: ['ring', M < 48 ? 'near' : 'far'] }[ev]; audio.wake();
   const me = { name: 'You', M, you: true, look: LOOK[sex], kit: KITS[0], h: { M: { long: 1.84, high: 1.92, discus: 1.93 }, F: { long: 1.74, high: 1.8, discus: 1.8 } }[sex][ev] };
-  const g = (G = { ev, me, push: 1 }); $('#menu').hidden = true; $('#play').hidden = false; panel.hidden = true; document.body.dataset.state = 'between'; S.gs = {}; for (const n of names) { const gr = new Ground(n, await load(n)); E.C.dress(gr, M); S.gs[n] = gr; } S.far = S.gs.near ?? S.gs.far; S.zoom = { long: 1.35, high: 1.35, discus: 1 }[ev]; S.low = ev === 'long' ? 0.95 : 0.55; if (G !== g) return;
+  const g = (G = { ev, me, push: 1 }); $('#menu').hidden = true; $('#play').hidden = false; panel.hidden = true; document.body.dataset.state = 'between'; S.gs = {}; for (const n of names) { const gr = new Ground(n, await load(n)); E.C.dress(gr, M); S.gs[n] = gr; } S.far = S.gs.near ?? S.gs.far; if (G !== g) return;
   try { await document.fonts.load('30px "Jersey 15"'); } catch { /* it draws in another font */ }
   G.C = ev === 'high' ? new Heights([...R.fieldOf(sex, M, Math.random, ev), me], R.barsFor(M), Math.random) : new Series(ev, [...R.fieldOf(sex, M, Math.random, ev), me], Math.random);
   $('#where').textContent = `${E.name} · ${R.LEVELS[level].name}`; const idle = () => { const s = new E.C(me, g.push, 1, audio, [], G.C.bar); s.wait = 9; s.step = () => {}; for (const q of Object.values(S.gs)) q.reset(); G.sc = s; }; idle();
