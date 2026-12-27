@@ -1015,10 +1015,10 @@ export class ChaseView {
       const t0 = performance.now(), idle = this._idle ?? t0;
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
       /** since when it has only waited on them */ this._idle = waitedSince(t0) && performance.now() - t0 < 1 ? idle : undefined;
-      if (this.glWarm) { if (this.stand && !this.stand.far && !this.glv?.softGL) bakeFar(this.stand); restWorkers(); } // (with no graphics card the first picture needs every core: the far fans after it)
+      if (this.glWarm) { if (this.stand && !this.stand.far) bakeFar(this.stand); restWorkers(); }
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
       // (and then who stands along the way, in the long waits: most are over in a millisecond or two)
-      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || (t0 - idle > 8 && !this.standSoon(performance.now(), Math.min(cap, 3))))) goOn();
+      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || (t0 - idle > 8 && !this.glv?.softGL && !this.standSoon(performance.now(), Math.min(cap, 3))))) goOn();
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
@@ -1028,8 +1028,10 @@ export class ChaseView {
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
     // (and meanwhile all that stands in it made ready, a few milliseconds a call)
     if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now(), Math.min(cap, 16)); return false; }
-    if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
-    waitOff();
+    // (and, with no graphics card, where that is the longest wait and nothing was rehearsed, who stands along the way)
+    const stood = !this.glv?.softGL || !workerOn() || this.standSoon(performance.now(), Math.min(cap, 4));
+    if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return stood;
+    if (stood) waitOff();
     return false;
   }
   /** what stands along the way worked out (standers.js), some meters at a time till ms from t0 have gone: true once it is @param {number} t0 @param {number} ms */
