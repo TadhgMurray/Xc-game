@@ -16,8 +16,6 @@ A cross country running game in the browser: race the sport's most famous course
 - A race of the day, the same for everyone
 <!-- /features -->
 
-Play it at https://harrierxc.com.
-
 No build step and no dependencies. It is plain ES modules, a canvas and a few web fonts.
 
 ```bash
