@@ -18,7 +18,8 @@ for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, (
     if (q === c) { assert.deepEqual(race.run, [[c.lap - D, c.lap]], `${at}: as it was only where it is the end of the lap`); continue; }
     const r = q.route, tr = new Track(q, D), P = buildPlan(q, tr);
     assert.ok(q.lap === D && P.n === D + 1 && tr.offset === 0 && !tr.link, `${at}: its lap is the race`);
-    assert.ok(Math.abs(r.m / D - 1) < 0.08, `${at}: ${Math.round(r.m)} m on the map`);
+    // (a stretch moved to where it really goes is longer than its meters say: Course.ease)
+    assert.ok(Math.abs(r.m / D - 1) < (c.ease ? 0.11 : 0.08), `${at}: ${Math.round(r.m)} m on the map`);
     for (let i = 1; i <= D; i++) {
       const d = Math.hypot(P.X[i] - P.X[i - 1], P.Y[i] - P.Y[i - 1]);
       assert.ok(Math.abs(d - r.m / D) < 0.1, `${at}: ${d.toFixed(2)} m from ${i - 1} to ${i}`);

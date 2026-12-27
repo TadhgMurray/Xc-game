@@ -185,7 +185,7 @@ test('behind view: every point of a cross country course is drawn where the cour
     for (const D of Ds) for (const n of [42, 84, 217]) {
       const plan = buildPlan(course, new Track(course, D, { startWidth: clamp(16 + n * 0.32, 24, 90) })), P = chasePlan(plan, !!course.exact), L = plan.lap;
       const name = `${course.id} ${D} m, ${n} runners`;
-      let far = 0, at = 0, len = 0;
+      let far = 0, at = 0, len = 0, own = 0;
       const step = (Q, p) => Math.hypot(Q.X[(p + 1) % L] - Q.X[p], Q.Y[(p + 1) % L] - Q.Y[p]);
       // (Mt. SAC's 8K sets off, as wide as a start is, right into the tightest bend it has: a meter there is drawn a little longer)
       const gap = plan.open ? 0 : Math.max(0, step(plan, L - 1) - 1);
@@ -194,12 +194,13 @@ test('behind view: every point of a cross country course is drawn where the cour
         if (d > far) { far = d; at = p; }
         if (p === L - 1 && plan.open) continue;
         const e = step(P, p), e0 = step(plan, p);
-        len += e;
+        len += e; own += e0;
         // runners keep their speed, give or take, through an opened bend
         if (!gap) assert.ok(e > Math.min(0.7, e0 - 0.01) && e < Math.max(plan.link && course.id === 'mtsac' ? 1.42 : 1.35, e0 + 0.01), `${name}: a meter drawn as ${e.toFixed(2)} at ${p} m of the lap`);
       }
       assert.ok(far < 15 + gap / 2, `${name}: drawn ${far.toFixed(0)} m from its place at ${at} m of the lap`);
-      assert.ok(Math.abs(len - L) < L * 0.035, `${name}: a lap of ${L} m drawn ${len.toFixed(0)} m long`);
+      // (as long as it is laid, where some of its meters are longer: Course.ease)
+      assert.ok(Math.abs(len - (course.ease ? own : L)) < L * 0.035, `${name}: a lap of ${L} m drawn ${len.toFixed(0)} m long`);
     }
   }
 });
