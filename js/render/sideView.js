@@ -22,7 +22,8 @@ import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
-import { sideMapGround, sideBuildings } from './sideAerial.js';
+import { sideMapGround } from './sideAerial.js';
+import { farBuildings, fieldBuildings } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -116,8 +117,10 @@ function sky(sc, ctx) {
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
   const farT = sc.side?.far ?? sc.farTreeTile;
   tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.22, [foot - farT.height / sc.dpr]);
+  const real = farBuildings(sc, ctx, foot, false, () => landmarks(sc, ctx, foot, true)); // (the drawn ones behind what really stands there)
   if (isXc(sc)) drawSideMid(sc, ctx); // a nearer tree line, then tents and buses at the field's edge
-  landmarks(sc, ctx, foot, true);
+  if (!real) landmarks(sc, ctx, foot, true);
+  farBuildings(sc, ctx, foot, true);
 }
 
 /** a tile scrolled by `scroll` pixels, repeated across the view @param {Scene} sc @param {Ctx} ctx
@@ -357,7 +360,7 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
+    items); items.push(...fieldBuildings(sc)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));

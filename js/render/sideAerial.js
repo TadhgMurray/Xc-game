@@ -1,6 +1,6 @@
 // The side view's ground where the venue has a map of it (js/data/aerials.js): the field behind and
 // in front of the course in the colors of what the map has there (a lawn, a parking lot, the stadium's
-// track, a roof's concrete edge), a raised field up on its bank, and the buildings behind as fronts.
+// track, a roof's concrete edge) and a raised field up on its bank. (The buildings: sideBuilt.js.)
 // Without it the side view's background was the same dry field everywhere, whatever stood there.
 
 import { clamp, shade, mix } from '../util.js';
@@ -11,9 +11,6 @@ import { GROUND_COL } from './aerialWorld.js';
 
 const SHOWN = new Set(['lawn', 'asphalt', 'concrete', 'roof', 'track', 'sand', 'water']);
 const DIRT = '#c4a274', DL = 1.5; // meters a row across
-
-/** the buildings yet to come in, each once it is out of the picture (none in it yet: all of them) @type {WeakMap<object, Set<unknown>>} */
-const LATE = new WeakMap();
 
 /** the venue's map in the behind view's world, once that view has it (lawnSteps, before the first picture) @param {Scene} sc */
 function mapOf(sc) {
@@ -80,58 +77,4 @@ export function sideMapGround(sc, ctx, s0, s1) {
       }
     }
   }
-}
-
-/**
- * The buildings behind the course, each as the face it shows across the field: where its footprint lies on the far
- * side, out to the back of the picture. @param {Scene} sc @param {number} s0 @param {number} s1
- * @returns {import('./sideView.js').BackItem[]}
- */
-export function sideBuildings(sc, s0, s1) {
-  const M = mapOf(sc);
-  if (!M) return [];
-  // (which of them stand is known once the whole view from behind is made: if that is with the race on, each waits till it's out of the picture)
-  if (!M.cv.ready) { if ((sc.race?.t ?? 0) > 0) LATE.set(M.cv, new Set()); return []; }
-  const { cv } = M, tr = sc.track, D = tr.D, top = sc.topDepth, out = [];
-  const m0 = Math.floor(s0) - 40, m1 = Math.ceil(s1) + 40;
-  const pts = [];
-  for (let m = m0; m <= m1; m += 2) pts.push({ m, a: cv.at(clamp(m, 0, D)) });
-  const wait = LATE.get(cv), seen = new Set();
-  if (wait && !wait.size) for (const b of cv.blocks) wait.add(b);
-  for (const b of cv.blocks) {
-    // each corner as (meter of course, meters across to the far side)
-    let sA = Infinity, sB = -Infinity, near = Infinity, ok = true;
-    for (const [x, y] of b.pts) {
-      let best = null, bd = Infinity;
-      for (const q of pts) { const d = Math.hypot(q.a.x - x, q.a.y - y); if (d < bd) { bd = d; best = q; } }
-      if (!best || bd > top + 30) { ok = false; break; }
-      const off = (x - best.a.x) * best.a.ty - (y - best.a.y) * best.a.tx; // right of the course
-      const along = (x - best.a.x) * best.a.tx + (y - best.a.y) * best.a.ty;
-      if (off < 0) { ok = false; break; } // on the near side: out of the picture
-      const s = best.m + along, l = off + tr.widthAt(clamp(best.m, 0, D)) / 2;
-      sA = Math.min(sA, s); sB = Math.max(sB, s); near = Math.min(near, l);
-    }
-    if (!ok || sB < s0 - 5 || sA > s1 + 5 || near > top) continue;
-    if (wait?.has(b)) { seen.add(b); continue; }
-    const h = b.h, col = shade('#bfb4a2', ((Math.round(b.cx * 7.31 + b.cy * 3.17) % 5) - 2) * 0.05);
-    out.push({ s: (sA + sB) / 2, d: near, draw: (/** @type {Scene} */ S, /** @type {Ctx} */ ctx) => {
-      const x0 = S.sx(sA), x1 = S.sx(sB), y0 = S.ly(sA, near), y1 = S.ly(sB, near), k = S.depthScale(S.vd(sA, near));
-      const hp = h * S.ppm * k * 0.8;
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - hp); ctx.lineTo(x0, y0 - hp); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = shade(col, 0.12); // the cornice
-      ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1) - hp, Math.abs(x1 - x0), Math.max(1, hp * 0.06));
-      const floors = Math.max(1, Math.round(h / 3.8)), bays = Math.max(1, Math.round(Math.abs(x1 - x0) / (3.5 * S.ppm * k)));
-      ctx.fillStyle = '#4a5561';
-      for (let f = 0; f < floors; f++) for (let j = 0; j < bays; j++) {
-        const u0 = (j + 0.2) / bays, u1 = (j + 0.8) / bays, t0 = (f + 0.3) / floors, t1 = (f + 0.75) / floors;
-        const ya = y0 + (y1 - y0) * u0, yb = y0 + (y1 - y0) * u1;
-        ctx.beginPath();
-        ctx.moveTo(x0 + (x1 - x0) * u0, ya - hp * t0); ctx.lineTo(x0 + (x1 - x0) * u1, yb - hp * t0);
-        ctx.lineTo(x0 + (x1 - x0) * u1, yb - hp * t1); ctx.lineTo(x0 + (x1 - x0) * u0, ya - hp * t1); ctx.closePath(); ctx.fill();
-      }
-    } });
-  }
-  if (wait) { if (seen.size) LATE.set(cv, seen); else LATE.delete(cv); }
-  return out;
 }
