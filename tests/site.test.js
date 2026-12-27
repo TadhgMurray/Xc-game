@@ -10,7 +10,7 @@ const ld = (/** @type {string} */ h) => [...h.matchAll(/<script type="applicatio
 
 test('the head, the install manifest, the README and the preview picture are up to date', () => {
   for (const [f, make] of S.KEPT) assert.equal(read(f), make(read(f)), `${f} is behind the game: run node scripts/site.mjs`);
-  assert.equal(JSON.parse(read('img/site/og.json')).courses, S.MANY, 'img/og.png gives an old count: run node tools/coursepics.cjs --og 1');
+  assert.equal(JSON.parse(read('img/site/og.json')).courses, S.MANY, 'img/og-2.png gives an old count: run node tools/coursepics.cjs --og 1');
   assert.ok(COURSES.length >= parseInt(S.MANY, 10));
   assert.ok(S.TITLE.length <= 65 && S.ABOUT.length <= 160, `${S.TITLE.length} ${S.ABOUT.length}`);
   assert.ok(S.GITHUB.description.length <= 350 && S.GITHUB.topics.length <= 20 && S.GITHUB.topics.every((t) => /^[a-z0-9][a-z0-9-]{0,49}$/.test(t)));

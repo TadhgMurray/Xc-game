@@ -64,7 +64,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replac
 const gameLd = () => ({ '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebSite', '@id': `${HOME}#site`, name: 'Harrier', alternateName: 'Harrier XC', url: HOME },
   { '@type': ['VideoGame', 'WebApplication'], '@id': `${HOME}#game`, name: 'Harrier', alternateName: ['Harrier XC', 'Harrier cross country running game'], url: HOME, description: ABOUT,
-    image: `${HOME}img/og.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+    image: `${HOME}img/og-2.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'], inLanguage: 'en', isAccessibleForFree: true, featureList: FEATURES, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }] });
 /** @param {{ title: string, about: string, url: string, img: string, alt: string }} o */
 const cards = ({ title, about, url, img, alt }) => `<meta property="og:site_name" content="Harrier">
@@ -80,7 +80,7 @@ const cards = ({ title, about, url, img, alt }) => `<meta property="og:site_name
 export const headHtml = () => `<title>${esc(TITLE)}</title>
 <meta name="description" content="${esc(ABOUT)}">
 <meta name="keywords" content="${esc(KEYWORDS.join(', '))}">
-${cards({ title: TITLE, about: ABOUT, url: HOME, img: `${HOME}img/og.png`, alt: 'A pack of runners from behind on a grass course, in pixel art' })}
+${cards({ title: TITLE, about: ABOUT, url: HOME, img: `${HOME}img/og-2.png`, alt: 'A pack of runners from behind on a grass course, in pixel art' })}
 ${ld(gameLd())}`;
 /** what is between two marks in a file, put anew @param {string} s @param {string} a @param {string} b @param {string} mid */
 function between(s, a, b, mid) {
@@ -207,7 +207,7 @@ export function coursePage(c) {
   const title = `${c.name} cross country course map`, about = `${c.place}. The ${what} climbs ${st.gain} m. ${c.blurb}`;
   const foot = `<p>${esc(creditOf(c)).replace(/OpenStreetMap/, '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>')}</p><p>${NOTE}</p>`;
   return page({
-    title, about, url, img: HOME + (pic ? `${pic}.jpg` : 'img/og.png'), alt: pic ? `A race at ${c.name} in Harrier` : 'A cross country race in Harrier', h1: c.name, sub: c.place, foot,
+    title, about, url, img: HOME + (pic ? `${pic}.jpg` : 'img/og-2.png'), alt: pic ? `A race at ${c.name} in Harrier` : 'A cross country race in Harrier', h1: c.name, sub: c.place, foot,
     data: { '@context': 'https://schema.org', '@graph': [
       { '@type': 'WebPage', '@id': url, url, name: title, description: about, inLanguage: 'en', isPartOf: { '@id': `${HOME}#site` }, ...(pic ? { primaryImageOfPage: `${HOME}${pic}.jpg` } : {}),
         about: { '@type': 'Place', name: c.name, address: { '@type': 'PostalAddress', addressLocality: c.place.split(', ')[0], ...(c.country === 'USA' ? { addressRegion: where } : {}), addressCountry: code } } },
@@ -235,7 +235,7 @@ export function listPage() {
   const group = (/** @type {string} */ k) => `<h3>${esc(k)}</h3>\n<ul class="list">${(by.get(k) ?? []).sort((a, b) => ab(a.name, b.name)).map((c) => `<li><a href="/courses/${c.id}/">${esc(c.name)}</a><span>${esc(dists(realRaces(c)).join(', '))}</span><small>${esc(c.place)}</small></li>`).join('')}</ul>`;
   const about = `All ${COURSES.length} courses in Harrier, by state and country. Each one has a map and how much it climbs.`;
   return page({
-    title: 'Cross country course maps', about, url, img: `${HOME}img/og.png`, alt: 'A cross country race in Harrier', h1: 'Cross country courses', sub: `${COURSES.length} real ones, all in the game.`, foot: `<p>${NOTE}</p>`,
+    title: 'Cross country course maps', about, url, img: `${HOME}img/og-2.png`, alt: 'A cross country race in Harrier', h1: 'Cross country courses', sub: `${COURSES.length} real ones, all in the game.`, foot: `<p>${NOTE}</p>`,
     data: { '@context': 'https://schema.org', '@graph': [{ '@type': 'CollectionPage', '@id': url, url, name: 'Cross country courses', description: about, inLanguage: 'en', isPartOf: { '@id': `${HOME}#site` },
       mainEntity: { '@type': 'ItemList', numberOfItems: COURSES.length, itemListElement: COURSES.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, url: urlOf(c) })) } }, crumbs([['Harrier', HOME], ['Courses', url]])] },
     nav: `<a href="/">${TITLE}</a>`,
