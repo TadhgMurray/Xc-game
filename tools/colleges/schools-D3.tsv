@@ -65,7 +65,7 @@ CHAP	Chapman	#862633	#ffffff	MF	sciac	CA	Orange	West		2026:reg18/24;2024:reg14/2
 CHAT	Chatham	#735990	#ffffff	MF	pac	PA	Pittsburgh	Mid-Atlantic			2026:reg24/33	62,64,1232	https://en.wikipedia.org/wiki/Chatham_University
 UCHI	Chicago	#800000	#ffffff	MF	uaa	IL	Chicago	Midwest		2026:reg3/34,conf3/8;2025:reg2/32,conf2/8	2026:reg1/31;2025:reg2/30,conf3/8	4,95,7569	https://en.wikipedia.org/wiki/University_of_Chicago
 CNU	Christopher Newport	#0039a6	#ffffff	MF	c2c	VA	Newport News	South		2026:reg8/24,conf3/5;2025:reg10/24	2026:reg3/22,conf1/5;2025:reg7/26	86,75,4365	https://en.wikipedia.org/wiki/Christopher_Newport_University
-CCNY	City College of New York	#7d55c7	#000000	MF	cunyac	NY	New York	Niagara				4,95,8973	https://en.wikipedia.org/wiki/City_College_of_New_York
+CCNY	City College of New York	#7d55c7	#000000	MF	cunyac	NY	New York	Niagara				60,50,12505	https://en.wikipedia.org/wiki/City_College_of_New_York
 CMS	Claremont-Mudd-Scripps	#861f41	#f1be48	MF	sciac	CA	Claremont	West		2026:reg2/24;2024:reg2/24	2026:reg3/25;2024:reg1/25	10,90,1388	https://en.wikipedia.org/wiki/Claremont_McKenna_College
 CLRK	Clark	#cc0000	#ffffff	MF	newmac	MA	Worcester	Northeast		2025:reg20/32	2025:reg24/30	40,77,2214	https://en.wikipedia.org/wiki/Clark_University
 CLKS	Clarkson	#03522b	#ffd204	MF	liberty	NY	Potsdam	Mideast		2026:reg15/27	2026:reg26/28	77,72,2196	https://en.wikipedia.org/wiki/Clarkson_University
