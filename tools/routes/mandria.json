@@ -1,0 +1,229 @@
+{
+ "id": "mandria",
+ "lap": 1500,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "The Start Straight": {
+   "terrain": "grass",
+   "width": 18,
+   "length": 152,
+   "map": [
+    [62.03, 48.575],
+    [61.333, 48.32],
+    [60.639, 48.068],
+    [59.942, 47.817],
+    [59.246, 47.566],
+    [58.55, 47.315],
+    [57.854, 47.063],
+    [57.158, 46.81],
+    [56.463, 46.555],
+    [55.769, 46.298],
+    [55.076, 46.037],
+    [54.384, 45.776],
+    [53.69, 45.517],
+    [52.994, 45.266],
+    [52.293, 45.027],
+    [51.588, 44.803],
+    [50.879, 44.59],
+    [50.169, 44.383],
+    [49.459, 44.172],
+    [48.752, 43.952],
+    [48.051, 43.715],
+    [47.358, 43.454],
+    [46.674, 43.172],
+    [45.996, 42.875],
+    [45.318, 42.58],
+    [44.397, 42.224]
+   ],
+   "elev": [
+    [0, 260.0],
+    [20, 260.1],
+    [40, 260.1],
+    [60, 260.2],
+    [80, 260.3],
+    [100, 260.4],
+    [120, 260.4],
+    [140, 260.6],
+    [152, 260.6]
+   ]
+  },
+  "The Finish Straight": {
+   "terrain": "grass",
+   "width": 10,
+   "length": 166,
+   "map": [
+    [81.672, 28.146],
+    [81.516, 28.868],
+    [81.344, 29.587],
+    [81.117, 30.289],
+    [80.824, 30.967],
+    [80.476, 31.618],
+    [80.088, 32.246],
+    [79.672, 32.857],
+    [79.238, 33.455],
+    [78.797, 34.048],
+    [78.355, 34.64],
+    [77.913, 35.232],
+    [77.47, 35.823],
+    [77.024, 36.412],
+    [76.576, 37.0],
+    [76.126, 37.585],
+    [75.674, 38.17],
+    [75.223, 38.755],
+    [74.772, 39.341],
+    [74.324, 39.928],
+    [73.878, 40.517],
+    [73.433, 41.107],
+    [72.989, 41.697],
+    [72.545, 42.288],
+    [72.102, 42.879],
+    [71.658, 43.47],
+    [71.213, 44.06],
+    [70.767, 44.648],
+    [70.468, 45.04]
+   ],
+   "elev": [
+    [0, 258.5],
+    [20, 258.8],
+    [40, 258.9],
+    [60, 259.0],
+    [80, 259.1],
+    [100, 259.2],
+    [120, 259.3],
+    [140, 259.4],
+    [166, 259.4]
+   ]
+  },
+  "The Short Lap": {
+   "terrain": "grass",
+   "width": 8,
+   "length": 141,
+   "map": [
+    [75.623, 26.577],
+    [74.893, 26.45],
+    [74.186, 26.267],
+    [73.609, 25.849],
+    [73.261, 25.215],
+    [73.119, 24.497],
+    [73.158, 23.765],
+    [73.374, 23.064],
+    [73.746, 22.43],
+    [74.24, 21.885],
+    [74.827, 21.44],
+    [75.482, 21.102],
+    [76.182, 20.869],
+    [76.908, 20.731],
+    [77.645, 20.692],
+    [78.374, 20.783],
+    [79.065, 21.032],
+    [79.688, 21.423],
+    [80.242, 21.91],
+    [80.737, 22.46],
+    [81.184, 23.049],
+    [81.569, 23.679],
+    [81.835, 24.364],
+    [81.979, 25.461]
+   ],
+   "elev": [
+    [0, 259.2],
+    [20, 259.4],
+    [40, 260.4],
+    [60, 261.9],
+    [80, 264.6],
+    [100, 262.4],
+    [120, 260.0],
+    [141, 259.2]
+   ]
+  }
+ },
+ "races": {
+  "9572": {
+   "who": "senior men",
+   "official": 9572.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 317, 1020],
+    ["The Short Lap"],
+    ["lap", 1431, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1453],
+    ["The Finish Straight"]
+   ],
+   "length": 10184,
+   "source": "European Championships 2022 course map and the laps in its team manual (page 19)"
+  },
+  "8000": {
+   "who": "our own: the real start and finish with five long laps",
+   "official": 8000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 317, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1453],
+    ["The Finish Straight"]
+   ],
+   "length": 7454,
+   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
+   "ours": true
+  },
+  "7662": {
+   "who": "our own: the real start and finish with five long laps",
+   "official": 7662.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 317, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1453],
+    ["The Finish Straight"]
+   ],
+   "length": 7454,
+   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
+   "ours": true
+  },
+  "6000": {
+   "who": "under-23 women, under-20 men",
+   "official": 6000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 317, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1453],
+    ["The Finish Straight"]
+   ],
+   "length": 5954,
+   "source": "European Championships 2022 course map and the laps in its team manual (page 19)"
+  },
+  "5000": {
+   "who": "our own: the real start and finish with four short laps",
+   "official": 5000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 317, 1020],
+    ["The Short Lap"],
+    ["lap", 1431, 1500],
+    ["lap", 0, 1020],
+    ["The Short Lap"],
+    ["lap", 1431, 1500],
+    ["lap", 0, 1020],
+    ["The Short Lap"],
+    ["lap", 1431, 1500],
+    ["lap", 0, 1020],
+    ["The Short Lap"],
+    ["lap", 1431, 1453],
+    ["The Finish Straight"]
+   ],
+   "length": 4874,
+   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
+   "ours": true
+  }
+ }
+}
