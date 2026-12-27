@@ -1059,7 +1059,6 @@ export class ChaseView {
   *rehearseSteps(gl, near = false) {
     const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
     const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
-    if (this.scn) yield* this.scn.tuftSteps();
     signReady();
     yield;
     this.span = [cs - 25, sMax];

@@ -327,8 +327,8 @@ await import('./courseFold.test.js');
 await import('./sound.test.js');
 await import('./autoPace.test.js');
 await import('./newHeight.test.js');
-// the grass near the lens, by the graphics card (tuftsGL.js)
-await import('./tuftsGL.test.js');
+// the behind view's grass and far fans, by the graphics card (grassGL.js, farFans.js, standers.js)
+await import('./farSight.test.js');
 // the behind view drawn on a worker, a trial (viewWorker.js)
 await import('./viewPack.test.js');
 await import('./viewRead.test.js');
