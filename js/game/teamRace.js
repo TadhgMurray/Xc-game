@@ -11,7 +11,7 @@ import { wasBefore } from '../sim/forecast.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
 import { awardOf } from './ceremony.js';
-import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
+import { programById, confIn, drawOn, drawRegion, asIn, FIRST_ONLY, seasonStrengths } from './programs.js';
 import * as K from './career.js';
 import { keepRunner } from './pastRunners.js';
 import * as R from './recruiting.js';
@@ -277,12 +277,12 @@ function xcSquad(def, inp, { pos, team, n, uids }) {
 // who else is in the field: a college's poll, its conference, its region
 /** @param {TeamDef} def @param {Meet} meet @param {StepPos} pos @param {Sex} sex @returns {Partial<FieldOpts>} */
 function xcFieldOpts(def, meet, pos, sex) {
-  const p = pos.tier === 'college' ? programById(collegeOf(def)) : null;
+  const has = def.w ? null : FIRST_ONLY, p = pos.tier === 'college' ? asIn(programById(collegeOf(def)), has) : null;
   if (!p) return {};
   /** @type {Partial<FieldOpts>} */
-  const opts = { strength: seasonStrengths(def.seed, pos.season, sex), div: p.div };
-  if (meet.pool === 'conf') opts.only = confMembers(p, sex);
-  if (meet.pool === 'region') Object.assign(opts, regionPrefer(meet.region ?? (p.div === 'D1' ? p.region : p.dreg), sex, p.div));
+  const opts = { strength: seasonStrengths(def.seed, pos.season, sex), ...drawOn(sex, p.div, has, meet.pool ? null : undefined) };
+  if (meet.pool === 'conf') opts.only = confIn(p, sex, has);
+  if (meet.pool === 'region') Object.assign(opts, drawRegion(meet.region ?? (p.div === 'D1' ? p.region : p.dreg), sex, p.div, has, meet.key === 'regional'));
   if (meet.pool === 'best') opts.best = true;
   return opts;
 }
@@ -315,7 +315,7 @@ function addTeamRivals(inp, include, o) {
 function rivalMates(rr, ath, team, include, { n, div, level, meet, strength, sex, tier }) {
   const avoid = [ath, ...include.flatMap((x) => x.athletes)];
   const mates = fieldMates(() => makeField(rr, {
-    divKey: div, nTeams: 1, perTeam: n - 1, level, only: [team.id], clubs: !!meet.clubs, strength, avoid,
+    divKey: div, nTeams: 1, perTeam: n - 1, level, ...(tier === 'college' ? { teams: [team] } : { only: [team.id] }), clubs: !!meet.clubs, strength, avoid,
   }));
   const book = new NameBook([...avoid, ...mates]);
   const nation = ath.nation && ath.nation !== 'USA' ? ath.nation : null;
@@ -359,11 +359,11 @@ function buildTrackRace(def, inp, ev, pos, meet) {
     if (r.ev !== ev || seen.has(r.id) || r.team.id === team.id) continue;
     seen.add(r.id); add(r.team, rivalAthlete(r, sex));
   }
-  const p = tier === 'college' ? programById(collegeOf(def)) : null;
+  const p = tier === 'college' ? asIn(programById(collegeOf(def)), def.w ? null : FIRST_ONLY) : null;
   const rng = new RNG((inp.seed ^ 0x5bd1e995) >>> 0);
   const strength = p ? seasonStrengths(def.seed, pos.season, sex) : null;
   const { entrants, teams } = T.trackEntrants(rng, {
-    tier, sex, meet, ev, include, myTeam: team, region: def.region, prog: p, strength,
+    tier, sex, meet, ev, include, myTeam: team, region: def.region, prog: p, strength, has: def.w ? null : FIRST_ONLY,
   });
   const race = new Race({
     course, divKey: div, distance: ev, entrants, teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),

@@ -17,7 +17,7 @@ import { eventIn } from '../data/courses.js';
 import { teamPool } from './fields.js';
 import { stateTeams } from './homeState.js';
 import { stateName } from './hsLeague.js';
-import { PROGRAMS, conferenceOf, confMembers, divOf, divName } from './programs.js';
+import { PROGRAMS, conferenceOf, confIn, seasonHas, divOf, divName } from './programs.js';
 import * as K from './career.js';
 import { at } from './netCheck.js';
 
@@ -178,7 +178,7 @@ function hsSchedule(c) {
 function collegeSchedule(c) {
   const prog = K.progById(c.prog) ?? PROGRAMS[0];
   const conf = conferenceOf(prog);
-  const members = confMembers(prog, c.sex);
+  const members = confIn(prog, c.sex, seasonHas(/** @type {Parameters<typeof seasonHas>[0]} */ (/** @type {unknown} */ (c))));
   const host = PROGRAMS.find((p) => p.id === members[(c.season + 1) % Math.max(1, members.length)]) ?? prog;
   return [
     T(1),

@@ -415,7 +415,7 @@ function* spansOf(v, W, runs, moved) {
     for (let j = 0; j <= m; j++) {
       const want = j * step;
       while (k + 6 < L.length && been + seg < want) { been += seg; k += 3; seg = Math.hypot(L[k + 3] - L[k], L[k + 4] - L[k + 1]); }
-      const f = Math.max(0, Math.min(1, (want - been) / (seg || 1))), x = L[k] + (L[k + 3] - L[k]) * f, y = L[k + 1] + (L[k + 4] - L[k + 1]) * f, z = v.landZ(x, y), s = L[k + 2] + (L[k + 5] - L[k + 2]) * f;
+      const f = Math.max(0, Math.min(1, (want - been) / (seg || 1))), x = L[k] + (L[k + 3] - L[k]) * f, y = L[k + 1] + (L[k + 4] - L[k + 1]) * f, z = v.landZ(x, y) + v.dugAt(x, y), s = L[k + 2] + (L[k + 5] - L[k + 2]) * f;
       const c = j % PTS, sp = i + Math.floor(j / PTS);
       // (a stake is the end of one length and the start of the next)
       if (j < m) put(R, sp, c, x, y, z, s);

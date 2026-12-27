@@ -6,11 +6,11 @@ import { esc, fmtTime, ordinal, stop, list, signPct } from '../util.js';
 import { ATTRS, TACTICS } from '../sim/athlete.js';
 import { courseById, courseFor, DIVISIONS, meetDistance, xcDist, eventName } from '../data/courses.js';
 import { meetTimeText } from '../data/hours.js';
-import { HS_TEAMS, COLLEGES, SMALL_COLLEGES } from '../data/names.js';
+import { HS_TEAMS } from '../data/names.js';
 import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
 import { DIVISIONS as SCHOOL_DIVS, programById, programTeam, facilitiesLabel, gradeLabel, climateOf } from '../game/programs.js';
-import { CONFERENCES } from '../game/programs.js';
+import { CONFERENCES, COLLEGE_ROWS } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
 import * as D from '../game/manager.js';
@@ -59,7 +59,7 @@ const TACT = /** @type {Record<string, { label: string }>} */ (TACTICS);
 const DIVS = /** @type {Record<string, { label: string }>} */ (DIVISIONS);
 const HS = /** @type {Record<string, School[]>} */ (/** @type {unknown} */ (HS_TEAMS));
 // every college, Division I first (an index into this is an index into the game's own list)
-const COLS = /** @type {School[]} */ (/** @type {unknown} */ ([...COLLEGES, ...SMALL_COLLEGES]));
+const COLS = /** @type {School[]} */ (COLLEGE_ROWS);
 /** @param {School} c @returns {import('../game/programs.js').Div} */
 const cDiv = (c) => /** @type {import('../game/programs.js').Div} */ (c[8] ?? 'D1');
 const CONFS = /** @type {Record<string, { short: string }>} */ (CONFERENCES);

@@ -345,7 +345,7 @@ const meetWhere = (m) => { const c = courseOf(m.course); return (m.venue ? [m.ve
 function setButton(needSet, mine, c) { if (needSet) return `<button class="btn go" data-o="set" ${BIG}>Set your week</button>`; return mine && !c.over ? '<span class="selline">Your week is set.</span>' : ''; }
 /** @param {TeamDef} def @param {Pos} pos @param {boolean} pick */
 function collegeHtml(def, pos, pick) {
-  if (pick) return panel('College', `<p class="muted mpc-small">Pick before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices().map((/** @type {{ id: string, name: string }} */ p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div>`);
+  if (pick) return panel('College', `<p class="muted mpc-small">Pick before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices(def).map((/** @type {{ id: string, name: string }} */ p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div>`);
   return pos.season === 4 ? `<p class="muted">After senior year the team goes to ${esc(TC.collegeProg(def).name)} together.</p>` : '';
 }
 

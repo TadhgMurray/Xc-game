@@ -13,7 +13,7 @@ import { GROUPS, GROUP_MOD, TYPES, FALLS, BODY4, TECS, TF_LABEL as LABEL, isGrp,
 import { trainTf, coachTf, growTf, topOf, presetOf } from './tfTrain.js';
 import * as M from './tfMeets.js';
 import { teamMeet, ranked, TEAM_MEETS, PTS } from './tfTeam.js';
-import { programsFor, confMembers, divOf, divName } from './programs.js';
+import { programsFor, programsIn, confIn, asIn, seasonHas, divOf, divName } from './programs.js';
 import * as R from './recruiting.js';
 import * as K from './career.js';
 
@@ -428,7 +428,7 @@ export function teamsIn(c, meet) {
   /** @param {(g: import('./tfGroups.js').AnyGrp) => number} f */
   const levels = (f) => /** @type {Record<import('./tfGroups.js').AnyGrp, number>} */ (Object.fromEntries(G.map((g) => [g, f(g)])));
   if (c.tier === 'college') {
-    const p = K.program(c), all = programsFor(c.sex, divOf(p)), conf = p && meet.key.endsWith('conf') ? confMembers(p, c.sex) : null;
+    const has = seasonHas(c), p = asIn(K.program(c), has), all = programsIn(c.sex, divOf(p), has), conf = p && meet.key.endsWith('conf') ? confIn(p, c.sex, has) : null; // (a season under way when more colleges came keeps its teams)
     return all.filter((x) => (conf ? conf.includes(x.id) : true)).map((x) => ({ team: { id: x.id, name: x.name, short: x.short, colors: x.colors }, level: levels((g) => M.strengthLevel(M.groupStrength(x, g, c.sex))) }));
   }
   const teams = M.teamsAt(c, meet).slice(0, 40), has = teams.some((t) => t.id === c.team.id) ? teams : [c.team, ...teams];

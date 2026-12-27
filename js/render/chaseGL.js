@@ -23,9 +23,11 @@ import { ROPE, inF } from './chaseProps.js';
 import { roofsOf, sheltered } from './snow.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
-import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { SCRAPS } from '../data/roadScraps.js';
+import { bareAt, groundOf, laidAsphalt, onGround, railOut, roadPaint, shouldersOf, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
+import { WATER_STEPS, waterOf } from './skyFill.js';
 import { joined, meshOf, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -253,6 +255,39 @@ void main() {
   o = vec4(c, al);
 }`;
 
+// Open water (skyFill.js waterOf): the sky in it, more the flatter it is looked over, and a low sun's light in a path. A shader of
+// its own: a branch in the ground's was a millisecond a frame with a software GPU, on courses with no water too.
+const FS_W = `#version 300 es
+precision highp float;
+in vec3 vC; in float vD; in vec3 vP;
+uniform vec3 uCam; uniform vec4 uFog; uniform vec3 uSky; uniform vec3 uSnowC;
+uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath; uniform vec3 uBank; uniform vec4 uLens; uniform float uTime; uniform float uEdge;
+out vec4 o;
+float rnd(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float swell(vec2 p) {
+  vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
+  return mix(mix(rnd(i), rnd(i + vec2(1.0, 0.0)), f.x), mix(rnd(i + vec2(0.0, 1.0)), rnd(i + 1.0), f.x), f.y);
+}
+void main() {
+  float haze = clamp(vD / uFog.x, 0.0, 1.0) * uFog.y;
+  if (uEdge > 0.5) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, haze), 1.0); return; } // (its bank)
+  vec3 d = vP - uCam;
+  float h = max(-d.z, 0.3), D = length(d.xy), g = 1.0 - h / length(d);
+  // (ripples lie on the lake and drift. As big as show there, six pixels deep: one is meters deep far out over it, and finer ones flickered as
+  // the picture went by; and fainter out there)
+  float px = D * D / (h * uLens.z * uLens.w), c = log2(max(0.5, 6.0 * px)), a = exp2(floor(c));
+  vec2 w = vec2(0.8, 0.6) * uTime;
+  float k = floor(c), n = mix(swell((vP.xy + w * 0.25) / a + 7.0 * k), swell((vP.xy + w * 0.25) / (a * 2.0) + 7.0 * (k + 1.0)), fract(c)) - 0.5, r = n * mix(1.0, 0.5, smoothstep(2.0, 20.0, px));
+  // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
+  float t = 0.34 + 0.6 * g * g * g * g;
+  t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + r * 0.25)));
+  t = mix(t + r * 0.3, 1.0, haze);
+  vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
+  float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
+  t += on * (0.2 + 0.7 * smoothstep(0.24 - on * 0.3, 0.42 - on * 0.3, n));
+  t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + 0.5) / ${WATER_STEPS.toFixed(1)}; // (not dithered: the dots stood still on the picture as the water went by under them)
+  o = vec4(t < 0.375 ? mix(uBank, uDeep, t / 0.375) : t < 1.0 ? mix(uDeep, uLow, (t - 0.375) / 0.625) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
+}`;
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
 // replaces 16 varyings + 7 texture samplers + per-fragment normalize/branch with 3 varyings and 1 line in FS.
 const VS_T = `#version 300 es
@@ -473,7 +508,7 @@ function keep(c, e) {
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean, water?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -537,6 +572,7 @@ export class GroundGL {
     this.progL = this.program(VS, day(FS_LACE), 'lace');
     this.progT = this.program(day(VS_T), FS_T, 'tree');
     this.progC = this.program(VS_CAR, day(FS_CAR), 'car');
+    /** @type {WebGLProgram | null} open water's, where there is any */ this.progW = v.water()?.length ? this.program(VS, FS_W, 'water') : null;
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
@@ -618,6 +654,7 @@ export class GroundGL {
     const ways = [[this.prog, gl.TRIANGLES, true, false, false], [this.prog, gl.TRIANGLES, false, false, false], [this.prog, gl.TRIANGLES, true, true, false],
       [this.prog, gl.TRIANGLES, false, false, true], [this.progL, gl.TRIANGLES, true, false, false], [this.progL, gl.LINES, false, false, false],
       [this.progT, gl.TRIANGLES, true, true, false]];
+    if (this.progW) ways.push([this.progW, gl.TRIANGLES, true, false, false]);
     for (const [p, how, deep, cull, mix] of ways) {
       gl.useProgram(p); gl.depthMask(deep);
       if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
@@ -642,7 +679,7 @@ export class GroundGL {
       const at = m.parts[0] * 4;
       gl.depthMask(m.bias[0] <= 0 && !m.lines);
       gl.bindVertexArray(m.vao);
-      gl.useProgram(m.lines || m.lace ? this.progL : this.prog);
+      gl.useProgram(m.lines || m.lace ? this.progL : (m.water ? this.progW : null) ?? this.prog);
       if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
       if (!m.lace || m.wire) continue;
@@ -1311,13 +1348,13 @@ export class GroundGL {
   }
   /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
   done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
-  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
+  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car' | 'water'} [kind] */
   program(vs, fs, kind = 'solid') {
     const p = this.link(vs, fs);
     if (!this.par) this.uniforms(this.linked(p), kind); // (else once it's done: linkSteps)
     return p;
   }
-  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car'} [kind] */
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car' | 'water'} [kind] */
   uniforms(p, kind = 'solid') {
     const gl = this.gl;
     if (kind === 'lace') {
@@ -1325,6 +1362,11 @@ export class GroundGL {
       for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
         this.uL[k] = gl.getUniformLocation(p, k);
       }
+      return;
+    }
+    if (kind === 'water') {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ this.uW = {};
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath', 'uBank', 'uTime', 'uEdge', 'uThin']) this.uW[k] = gl.getUniformLocation(p, k);
       return;
     }
     if (kind === 'tree' || kind === 'car') {
@@ -1372,12 +1414,13 @@ export class GroundGL {
    */
   *linkSteps() {
     if (!this.par) return true;
-    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC)) yield WAIT;
+    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC) || (this.progW && !this.done(this.progW))) yield WAIT;
     try {
       this.uniforms(this.linked(this.prog), 'solid');
       this.uniforms(this.linked(this.progL), 'lace');
       this.uniforms(this.linked(this.progT), 'tree');
       this.uniforms(this.linked(this.progC), 'car');
+      if (this.progW) this.uniforms(this.linked(this.progW), 'water');
     } catch (e) { console.warn('3D ground unavailable', e); this.lost = true; return false; }
     return true;
   }
@@ -1566,18 +1609,20 @@ export class GroundGL {
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
     const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
-    if (paint) this.meshes.push(paint);
+    const onRoads = roadPaint(v).length > 0; // (on the mapped roads: over them)
+    if (paint && !onRoads) this.meshes.push(paint);
     for (const o of tracksOf(v)) this.meshes.push(yield* this.marksMesh(o, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900 });
-      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220 });
+      if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), near: 900, water: true });
+      if (W?.bank.I.length) this.meshes.push({ ...yield* this.meshSteps(W.bank.V, W.bank.I, none, [0.003, 0.2]), near: 900, water: true, thin: [0.22, 0.29, 0.25] });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
+      if (paint && onRoads) this.meshes.push(paint);
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
@@ -1834,7 +1879,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1963,7 +2008,7 @@ export class GroundGL {
     const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [P, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of [...coursePaint(v), ...roadPaint(v)]) {
       const c = rgb(col);
       let prev = -1, s = 0;
       P.forEach(([x, y], i) => {
@@ -1982,7 +2027,7 @@ export class GroundGL {
     }
     if (!I.length) return null;
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
@@ -1996,6 +2041,7 @@ export class GroundGL {
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
     let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
+      const i = groundOf(v).findIndex((q) => q.rows === rows);
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
@@ -2021,11 +2067,13 @@ export class GroundGL {
           I.push(q - 1, q, p - 1, q, p, p - 1);
         }));
       };
-      if (road) for (const e of [0, 1]) strip(rows.map((r) => {
-        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
-        return e ? [a, o] : [o, a];
-      }), ROAD.shoulder, !e, !!e);
+      if (road) for (const { rows: R, end } of shouldersOf(v, i)) strip(R, ROAD.shoulder, !end, !!end);
       strip(rows, col, !road, !road);
+      // (an island in a road: a curb of concrete all around it)
+      if (g.isle) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.3) / l, a[1] + ((a[1] - b[1]) * 0.3) / l];
+        return e ? [a, o] : [o, a];
+      }), '#bdb9ac', false, false);
       up++;
       // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
       if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
@@ -2271,7 +2319,7 @@ export class GroundGL {
       yield;
     }
     // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
-    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
+    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); if (roofs) sheltered(V, I, roofs.V, roofs.I); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
     for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
@@ -2553,6 +2601,14 @@ export class GroundGL {
     if (sn > 0) this.underRoofs(u);
     let laceInit = false, treeInit = false;
     const useSolid = () => { if (curP !== this.prog) { curP = this.prog; gl.useProgram(curP); } };
+    /** @param {Record<string, WebGLUniformLocation | null>} W */
+    const useWater = (W) => { // (what the ground's shader is told besides and this one has not, passes it by)
+      const w = waterOf(sc);
+      curP = /** @type {WebGLProgram} */ (this.progW); gl.useProgram(curP); setCommon(W);
+      gl.uniform3f(W.uPath, Math.cos(az), Math.sin(az), w.path);
+      gl.uniform1f(W.uTime, sc.time);
+      for (const [at, c] of /** @type {const} */ ([[W.uLow, w.sky], [W.uDeep, w.deep], [W.uGold, w.gold], [W.uBank, w.bank]])) gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
+    };
     const useLace = () => {
       if (curP !== this.progL) {
         curP = this.progL; gl.useProgram(curP);
@@ -2607,13 +2663,15 @@ export class GroundGL {
         }
         continue;
       }
-      useSolid();
-      gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
-      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.beams ? 2 : m.thin ? 1 : 0);
-      gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
-      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
+      const W = m.water && this.progW ? this.uW : null, q = W ?? u;
+      if (W) useWater(W); else useSolid();
+      gl.uniform2f(q.uBias, m.bias[0], m.bias[1]);
+      gl.uniform4f(q.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.beams ? 2 : m.thin ? 1 : 0);
+      gl.uniform4f(q.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
+      m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(q[`t${k}`], k); });
+      if (W) gl.uniform1f(W.uEdge, m.thin ? 1 : 0);
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
-      gl.uniform1f(/** @type {NonNullable<typeof u>} */ (u).uWorn, m.worn ? 1 : 0);
+      gl.uniform1f(q.uWorn, m.worn ? 1 : 0);
       if (m.worn) {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);
@@ -2621,7 +2679,7 @@ export class GroundGL {
         continue;
       }
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
-      this.drawParts(m, 0);
+      this.drawParts(m, 0, !!W);
     }
     gl.disable(gl.CULL_FACE);
     const tf = this.traffic;
