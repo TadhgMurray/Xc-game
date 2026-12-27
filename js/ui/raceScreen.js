@@ -1095,7 +1095,8 @@ export class RaceView {
     else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)
-      const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
+      // (filmed too it may not spin on for long: what it waits for may only come once the frame is over, and 20 s of it took 4 GB)
+      const t0 = performance.now(), lim = FILM ? 400 : (sheet || state.paused ? 24 : 20);
       if (hand) { /* (it makes it ready itself) */ } else if (!FILM && this.pump.on(warmUp)) state.warm = this.pump.done; // (made between the frames: warmPump.js)
       else while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }
