@@ -28,7 +28,7 @@ glendoveer 10000 14t1o9x15oure6 33 11 24 0 -9 5
 lavern 5000 1vyqrep1a7wv5e 18 4 13 0 -5 5
 lavern 6000 1vyqrep7y70y3 17 4 13 0 -5 5
 lavern 10000 1vyqrep8e1huj 17 4 13 0 -6 5
-zimmer 5000 4mqva0 16 5 7 0 -1 5
+zimmer 5000 4mqva0w8ocgh 16 5 7 0 -1 5
 zimmer 6000 4mqva0 16 5 7 0 -1 5
 zimmer 8000 4mqva0g5dxme 18 7 7 0 -1 5
 zimmer 10000 4mqva0h4pdna 17 6 7 0 -1 5
