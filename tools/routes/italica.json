@@ -1,0 +1,85 @@
+{
+ "id": "italica",
+ "lap": 2290,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "The Finish Straight": {
+   "terrain": "grass",
+   "width": 10,
+   "length": 189,
+   "map": [
+    [12.725, 59.662],
+    [12.29, 59.325],
+    [11.881, 58.956],
+    [11.516, 58.545],
+    [11.241, 58.069],
+    [11.115, 57.535],
+    [11.163, 56.989],
+    [11.346, 56.47],
+    [11.55, 55.958],
+    [11.755, 55.447],
+    [12.059, 54.989],
+    [12.504, 54.677],
+    [13.045, 54.703],
+    [13.525, 54.969],
+    [13.96, 55.305],
+    [14.457, 55.54],
+    [14.989, 55.68],
+    [15.531, 55.78],
+    [16.074, 55.87],
+    [16.619, 55.953],
+    [17.165, 56.025],
+    [17.712, 56.084],
+    [18.261, 56.129],
+    [18.811, 56.158],
+    [19.362, 56.176],
+    [19.912, 56.185],
+    [20.463, 56.186],
+    [21.014, 56.184],
+    [21.565, 56.179],
+    [22.115, 56.176],
+    [22.666, 56.175],
+    [23.492, 56.186]
+   ],
+   "elev": [
+    [0, 33.3],
+    [20, 33.9],
+    [40, 34.0],
+    [60, 33.0],
+    [80, 33.4],
+    [100, 34.1],
+    [120, 35.0],
+    [140, 35.9],
+    [160, 36.0],
+    [180, 36.7],
+    [189, 36.7]
+   ]
+  }
+ },
+ "races": {
+  "9550": {
+   "who": "the international races",
+   "official": 9550.0,
+   "run": [
+    ["lap", 2207, 0, "back"],
+    ["lap", 2290, 0, "back"],
+    ["lap", 2290, 0, "back"],
+    ["lap", 2290, 22, "back"],
+    ["The Finish Straight"]
+   ],
+   "length": 9244,
+   "source": "organizer's regulations of the 2025 Cross Internacional de Italica: the plans of circuit B (2,290 m), the start and the finish straight, and the table of laps, laid on the aerial photo by the streets"
+  },
+  "5000": {
+   "who": "under-20s",
+   "official": 5000.0,
+   "run": [
+    ["lap", 2207, 0, "back"],
+    ["lap", 2290, 22, "back"],
+    ["The Finish Straight"]
+   ],
+   "length": 4664,
+   "source": "organizer's regulations of the 2025 Cross Internacional de Italica: the plans of circuit B (2,290 m), the start and the finish straight, and the table of laps, laid on the aerial photo by the streets"
+  }
+ }
+}

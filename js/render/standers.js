@@ -61,7 +61,7 @@ const asked = (v) => [v.sc.theme, v.gnd, v.terrain, v.sc.race, v.sc.cold, v.sc.w
 
 /** worked out some meters at a time @param {View} v @returns {Generator<void, Standers>} */
 export function* standSteps(v) {
-  const tr = v.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge'), scn = v.scn;
+  const tr = v.sc.track, D = tr.D, bridges = v.bridgesOf(), scn = v.scn;
   const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
   const put = (it, at, r, when) => { L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };

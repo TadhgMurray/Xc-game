@@ -11,7 +11,7 @@ import { realRace, routed } from '../sim/route.js';
 export const hasRoutes = (c) => !!ROUTES[c.id];
 
 /** whether the lap as traced is itself the race of D meters @param {Course} c @param {number} D */
-const isLap = (c, D) => !!c.source && !hasRoutes(c) && Math.abs(D / c.lap - 1) < 0.015;
+export const isLap = (c, D) => !!c.source && !hasRoutes(c) && Math.abs(D / c.lap - 1) < 0.015;
 
 /** One line on the way a race of D meters goes; none where the lap as traced is that race. @param {Course} c @param {number} D */
 export function routeNote(c, D) {
@@ -19,6 +19,7 @@ export function routeNote(c, D) {
   if (!real) return untraced(c, [D]);
   const far = R1((routed(c, D).route?.m ?? D) / D - 1);
   const len = far ? `, ${Math.abs(far)}% ${far < 0 ? 'short' : 'long'} on the map` : '';
+  if (typeof real.ours === 'string') return `${real.ours}, so this route is our own${len}: ${real.by}.`;
   if (real.ours) return `We know of no ${xcDist(D)} race here, so this route is our own${len}: ${real.by}.`;
   return `The real ${xcDist(D)} route${len}. Source: ${real.by}.`;
 }

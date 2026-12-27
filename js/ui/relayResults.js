@@ -4,7 +4,8 @@ import { factsRow } from './facts.js';
 import { esc, fmtGap as gapRaw, fmtTime as fmtRaw, ordinal } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { raceDiv } from '../data/courses.js';
-import { heroHtml, goHtml, continueButtons, weatherText, raceTitle } from './results.js';
+import { heroHtml, goHtml, continueButtons, shareButton, weatherText, raceTitle } from './results.js';
+import { toShare } from './share.js';
 import { bandPage, tableHtml } from './pageKit.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -91,4 +92,5 @@ export function showRelayResults(app, race, { onContinue, continueLabel = 'Conti
       <div class="btn-row">${goHtml('res-go2', continueLabel, again)}</div>`,
   });
   continueButtons(app, race, onContinue, again);
+  shareButton(toShare(race, { focus: P, title: raceTitle(race) }));
 }

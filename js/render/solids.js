@@ -9,7 +9,8 @@
 /**
  * One structure: what it is, its faces, and for one that carries something (a bridge, a stair) its ends, each where it
  * must meet the ground or another structure. foot: the ground it covers (trees, fans and brush keep off it).
- * @typedef {{ kind: string, name: string, faces: Face[], ends: { p: P3, to: string, r?: number }[], foot: [number, number][][] }} Structure
+ * @typedef {{ kind: string, name: string, faces: Face[], ends: { p: P3, to: string, r?: number }[], foot: [number, number][][], panes?: import('./panes.js').Panes[], sun?: SunIn }} Structure
+ * @typedef {{ faces: Face[], L: Float32Array, N: number, W: number }} SunIn the sun that comes into a barn: on what it falls, and how much of a runner is in it, by where they are (barn.js)
  */
 /** @typedef {string | ((k: number) => string)} Col a color, or one for each side of a loft */
 
@@ -129,13 +130,18 @@ export class Solids {
       side, { cap: top, bare });
   }
   /** a beam from a to b, w wide and h deep (h: up and down, but for an upright one) @param {P3} a @param {P3} b
-   * @param {number} w @param {number} h @param {string} col @param {boolean} [fine] */
-  beam(a, b, w, h, col, fine = false) {
+   * @param {number} w @param {number} h @param {string} col @param {boolean} [fine] @param {number} [gap] a fine one's: how far apart
+   * those like it stand (m), so that far off, where they can't be told apart, they are left out together (chaseGL.js uThin) */
+  // eslint-disable-next-line max-params -- a beam, its size and color
+  beam(a, b, w, h, col, fine = false, gap = 0) {
     const [dx, dy, dz] = sub(b, a), l = Math.hypot(dx, dy, dz);
     if (l < 1e-4) return;
     const f = Math.hypot(dx, dy), nx = f > 1e-4 * l ? -dy / f : 0, ny = f > 1e-4 * l ? dx / f : 1; // across it, level
     const ux = (ny * dz) / l, uy = (-nx * dz) / l, uz = (nx * dy - ny * dx) / l; // and square to both
-    const ring = (/** @type {P3} */ p) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => /** @type {P3} */ ([p[0] + nx * i * w / 2 + ux * j * h / 2, p[1] + ny * i * w / 2 + uy * j * h / 2, p[2] + uz * j * h / 2]));
+    const ring = (/** @type {P3} */ p) => [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => {
+      const x = (nx * i * w + ux * j * h) / 2, y = (ny * i * w + uy * j * h) / 2, z = (uz * j * h) / 2, q = [p[0] + x, p[1] + y, p[2] + z];
+      return /** @type {P3} */ (/** @type {unknown} */ (fine ? [...q, x, y, z, gap] : q));
+    });
     this.loft([ring(a), ring(b)], col, { fine });
   }
 }
@@ -172,6 +178,8 @@ export function* meshOfSteps(list, fine) {
     const r = Math.min(1, f.c[0] * k), g = Math.min(1, f.c[1] * k), bl = Math.min(1, f.c[2] * k);
     for (const q of f.p) {
       V[o] = q[0]; V[o + 1] = q[1]; V[o + 2] = q[2]; V[o + 3] = r; V[o + 4] = g; V[o + 5] = bl;
+      // (a beam's corner: from its middle, and its gap)
+      if (q.length > 3) for (let j = 3; j < 7; j++) V[o + 3 + j] = /** @type {number[]} */ (q)[j];
       V[o + 10] = f.n[0]; V[o + 11] = f.n[1]; V[o + 12] = f.n[2];
       o += 13;
     }

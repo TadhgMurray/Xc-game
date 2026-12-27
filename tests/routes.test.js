@@ -11,6 +11,8 @@ const { buildPlan } = await import('../js/sim/plan.js');
 
 for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, () => {
   const c = courseById(id), base = buildPlan(c, new Track(c, Math.floor(c.lap)));
+  // (no step: 0.3 m in one, or what the lap's own steepest bank has)
+  const steep = Math.max(0.3, ...c.elev.map((e, i) => (i ? 1.05 * Math.abs((e[1] - c.elev[i - 1][1]) / (e[0] - c.elev[i - 1][0])) : 0)));
   for (const [key, race] of Object.entries(R.races)) {
     const D = Number(key), q = routed(c, D), at = `${id} ${D} m`, whole = race.run[0];
     if (q === c) { assert.deepEqual(race.run, [[c.lap - D, c.lap]], `${at}: as it was only where it is the end of the lap`); continue; }
@@ -20,7 +22,7 @@ for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, (
     for (let i = 1; i <= D; i++) {
       const d = Math.hypot(P.X[i] - P.X[i - 1], P.Y[i] - P.Y[i - 1]);
       assert.ok(Math.abs(d - r.m / D) < 0.1, `${at}: ${d.toFixed(2)} m from ${i - 1} to ${i}`);
-      assert.ok(Math.abs(tr.elev[i] - tr.elev[i - 1]) < 0.3, `${at}: a step up of ${(tr.elev[i] - tr.elev[i - 1]).toFixed(2)} m at ${i}`);
+      assert.ok(Math.abs(tr.elev[i] - tr.elev[i - 1]) < steep, `${at}: a step up of ${(tr.elev[i] - tr.elev[i - 1]).toFixed(2)} m at ${i}`);
       assert.ok(Math.abs(P.K[i]) < 1 / 6.5, `${at}: a bend of ${(1 / Math.abs(P.K[i])).toFixed(1)} m at ${i}`);
     }
     // (a step to the side at a join is shared between the two stretches: no more than half the widest, 11 m)
@@ -61,15 +63,15 @@ test('a time from before a race had its real route is kept, and not set against 
     return r;
   };
   const was = { t: 600, n: 'Old Hand', tm: '', d: '2026-01-01', m: 'quick', mt: 'Test', y: '', pl: 1, me: 1, r: 900 };
-  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'lehigh|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
-  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('lehigh', 5000));
+  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'belmont|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
+  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('belmont', 5000));
   const a = recordRace(race('griak', 5000), { mode: 'quick', career: null });
   assert.ok(a.record && /first one in the book/.test(a.lines[0].t), a.lines[0].t);
   assert.ok(topList('griak', 'hsB', 5000).every((e) => e.n !== was.n) && topList('griak', 'hsB', 5000).length);
   assert.deepEqual(oldList('griak', 'hsB', 5000), [was]);
   assert.deepEqual(meetRecords('griak', 'hsB', 5000).map((m) => !!m.old), [true, false]);
-  const b = recordRace(race('lehigh', 5000), { mode: 'quick', career: null });
-  assert.ok(!b.record && topList('lehigh', 'hsB', 5000)[0].n === was.n);
+  const b = recordRace(race('belmont', 5000), { mode: 'quick', career: null });
+  assert.ok(!b.record && topList('belmont', 'hsB', 5000)[0].n === was.n);
   delete globalThis.localStorage;
 });
 
@@ -79,10 +81,11 @@ test('a route has a version: its own per race, none for the end of the lap, the 
   assert.ok(v.every((x) => /^[0-9a-z]{4,8}$/.test(x)) || v[0] === '', String(v));
   assert.equal(new Set(v).size, 3);
   assert.equal(routeVersion(routed(z, 10000), 10000), v[2]);
-  assert.equal(routeVersion(courseById('franklin'), 6000), '');
+  assert.equal(routeVersion(courseById('mcalpine'), 6000), '');
   assert.equal(routeVersion(courseById('griak'), 8000), '');
   // a lap traced again: its own version where the race has no route too, so old times there aren't today's
   const { wayKey } = await import('../js/sim/route.js'), { hasOld } = await import('../js/game/records.js');
   assert.equal(routeVersion(courseById('panorama'), 4000), 'lap2');
-  assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('franklin', 5000));
+  assert.equal(routeVersion(courseById('mtsac'), 4828), 'lap2'); // (on the real road by Lot L since)
+  assert.ok(wayKey(courseById('panorama'), 5000) === '|r' && hasOld('panorama', 5000) && !hasOld('mcalpine', 5000));
 });

@@ -1,0 +1,125 @@
+{
+ "id": "holyrood",
+ "lap": 1500,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "Across the Parade Ground": {
+   "terrain": "grass",
+   "width": 10,
+   "length": 298,
+   "map": [
+    [48.211, 30.934],
+    [47.143, 31.081],
+    [46.127, 31.415],
+    [45.241, 32.013],
+    [44.539, 32.822],
+    [44.043, 33.772],
+    [43.773, 34.81],
+    [43.749, 35.881],
+    [43.949, 36.937],
+    [44.23, 37.977],
+    [44.311, 39.028],
+    [43.761, 39.873],
+    [42.806, 40.347],
+    [41.778, 40.668],
+    [40.739, 40.954],
+    [39.695, 41.225],
+    [38.648, 41.48],
+    [37.597, 41.721],
+    [36.544, 41.95],
+    [35.488, 42.171],
+    [34.434, 42.397],
+    [33.385, 42.642],
+    [32.343, 42.919],
+    [31.313, 43.238],
+    [30.302, 43.609],
+    [29.312, 44.036],
+    [28.338, 44.498],
+    [27.362, 44.955],
+    [26.363, 45.358],
+    [25.325, 45.637],
+    [24.257, 45.689],
+    [23.223, 45.425],
+    [22.283, 44.907],
+    [21.428, 44.253],
+    [20.624, 43.535],
+    [19.838, 42.797],
+    [19.058, 42.053],
+    [18.02, 40.995]
+   ],
+   "elev": [
+    [0, 38.3],
+    [20, 37.9],
+    [40, 38.2],
+    [60, 38.5],
+    [80, 39.2],
+    [100, 39.4],
+    [120, 39.3],
+    [140, 39.0],
+    [160, 39.0],
+    [180, 39.0],
+    [200, 39.0],
+    [220, 38.5],
+    [240, 38.6],
+    [260, 38.4],
+    [280, 37.9],
+    [298, 37.6]
+   ]
+  }
+ },
+ "races": {
+  "10000": {
+   "who": "our own: one short lap and six long",
+   "official": 10000.0,
+   "run": [
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500]
+   ],
+   "length": 9946,
+   "source": "one short lap, then six long ones, from the real start",
+   "ours": true
+  },
+  "8000": {
+   "who": "men",
+   "official": 8000.0,
+   "run": [
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500]
+   ],
+   "length": 7892,
+   "source": "Great Edinburgh XCountry course map in the 2017 Scottish Inter-District program, drawn on an aerial photo: the 1 km and 1.5 km laps and the table of laps"
+  },
+  "5000": {
+   "who": "our own: two short laps and two long",
+   "official": 5000.0,
+   "run": [
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500]
+   ],
+   "length": 4892,
+   "source": "two short laps, then two long ones, from the real start",
+   "ours": true
+  }
+ }
+}

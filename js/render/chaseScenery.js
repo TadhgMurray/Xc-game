@@ -19,7 +19,7 @@ import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
-import { underTent, barrier, startArch } from './chaseProps.js';
+import { underTent, barrier, startArch, inF } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTallAt, tallNear } from './structures.js';
 import { PAVED } from '../data/paved.js';
@@ -1076,7 +1076,8 @@ export class ChaseScenery {
     this.groundTo(A, s, off);
     const x = SPOT[0], y = SPOT[1], z = SPOT[2];
     // (nor on the rest of a running track, nor on a mapped road beside the course: over one it crosses, its own ground lies on top)
-    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y))) { T.nb = b0; return; }
+    // (nor on a bridge's planks, in the water, or on its bank)
+    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y)) || (on && inF(cv.bridgesOf(), s)) || cv.wetAt(x, y, WET)) { T.nb = b0; return; }
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub && this.scrubNear(x, y) ? scrub : 0; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;
@@ -1091,6 +1092,7 @@ export class ChaseScenery {
  * @typedef {{ m: number, V: number[], B: number[], n: number, nb: number, L: number[], at: number, keep: number,
  *   nextK: number, nextKeep: number }} TuftRow (L to nextKeep: tuftsSeen's)
  */
+/** how far from the water's edge a tuft stands: off the bare bank (m) */ const WET = 0.8;
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT
  * @param {string | null} g @param {number} edge */

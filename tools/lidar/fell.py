@@ -17,7 +17,7 @@ def inside(p, q):
     return r
 
 
-for id in sys.argv[1:]:
+for id in sys.argv[1:] if __name__ == "__main__" else []:
     out = json.load(open(os.path.join(HERE, 'felled.json'))).get(id, [])
     f = os.path.join(HERE, '..', '..', 'js', 'data', 'lidar', id + '.js'); s = open(f).read()
     m = re.search(r'"trees": "([^"]*)"', s); t = np.frombuffer(base64.b64decode(m[1]), '<i2').reshape(-1, 9)

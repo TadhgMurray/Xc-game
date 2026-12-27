@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { courseById } = await import('../js/data/courses.js');
 const { PAVED } = await import('../js/data/paved.js'), { ROUTES } = await import('../js/data/routes.js'), { routed } = await import('../js/sim/route.js');
-const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, tracksOf } = await import('../js/render/xcTracks.js');
+const { bareAt, groundOf, onGround, ownTrack, standsOn, trackAt, trackColor, trackMarks, trackPieces, tracksOf } = await import('../js/render/xcTracks.js');
 const { lidarOf } = await import('../js/render/lidar.js'), { fanPlace, onGrass } = await import('../js/render/dayPlaces.js');
 const { photoOwn } = await import('../js/render/chaseGL.js');
 const { onOval, ovalAround } = await import('../js/sim/plan.js');
@@ -51,9 +51,11 @@ const PLACES = [
   ['WakeMed, the greenway where it bends off along the trees', 'wakemed', [[718.4, -637.7], [720.2, -657.6], [719, -675.6], [715, -694.8], [704.1, -712.2]]],
   ['Woodward, the lake road', 'woodward', [[449.2, -736.8], [400, -764], [370, -811], [309.1, -1036.1]], [true, true]],
   ['Woodward, down the road', 'woodward', [[738.2, -51.1], [767.5, -84], [780, -138], [810.4, -189.6]], [true, true]],
-  ["Holyrood, Queen's Drive", 'holyrood', [[239.4, -396.8], [330, -397.1]], [true, true]],
-  ['Mt. SAC, the Airstrip', 'mtsac', [[186, -142], [237.6, -228], [300, -342], [359, -454]]],
-  ['Mt. SAC, the lot by it', 'mtsac', [[350, -418], [390, -390]]],
+  ['Mt. SAC, the Airstrip', 'mtsac', [[97, -5], [150, -98], [180, -150], [238, -250], [290, -340], [324, -400], [355, -455], [360, -474]]],
+  ['Mt. SAC, the lot by it', 'mtsac', [[354, -436], [373, -416], [374, -396], [380, -387]]],
+  ['Mt. SAC, the road into the lot', 'mtsac', [[392, -367.5], [413, -349.6], [432, -338.8], [448.5, -331.4], [461, -325.5], [469, -320], [473, -304], [475, -209]]],
+  ['Mt. SAC, the lot across the lawn', 'mtsac', [[243, -308], [288, -396]]],
+  ["Mt. SAC, the stadium's plaza", 'mtsac', [[349, -198], [382, -195], [398, -191.5], [457, -205.5], [492, -197]]],
   ['McAlpine, by the lake', 'mcalpine', [[52, -973], [30, -1003], [-4, -1041], [-48, -1063]]],
   ['McAlpine, the greenway', 'mcalpine', [[180.2, -582], [163, -620.5], [131, -680], [92, -762]]],
   ['Balboa, Upas Street', 'balboa', [[626.8, 5], [690, 7], [750.5, 3.6]], [true, true]],
@@ -247,24 +249,24 @@ const PLACES = [
   ['Hayward High School, The softball infield', 'haywardhs', [[301.4, -311.1], [301.4, -317.2], [301.4, -329.5], [301.4, -341.8], [301.4, -347.9]]],
   ['Hayward High School, The baseball infield', 'haywardhs', [[646.2, -321.3], [644.1, -330.5], [639, -346.9], [633.9, -362.2], [629.8, -371.4]]],
   ['Hayward High School, The infield grass', 'haywardhs', [[646.2, -330.5], [640, -344.8], [633.9, -358.1]]],
-  ['Newhall Park, The south lot', 'newhall', [[884.3, -834.3], [903.4, -854.4], [924.4, -879.4], [946.5, -911.5]]],
-  ['Newhall Park, The east lot', 'newhall', [[1042.7, -748.1], [1046.8, -758.1], [1059.8, -772.2], [1073.8, -788.2]]],
-  ['Newhall Park, The path by the creek', 'newhall', [[1212.2, -938.6], [1207.2, -942.6], [1194.1, -952.6], [1175.6, -946.1], [1156.5, -925.1], [1152.5, -909]]],
-  ['Newhall Park, The path by Turtle Creek Road', 'newhall', [[506.7, -360.9], [497.2, -366.4], [491.7, -381.1], [489.6, -386.7], [505.5, -416.1], [521.3, -438.7]]],
-  ['Newhall Park, The path behind the small pond', 'newhall', [[911.4, -651.7], [915, -637.8], [910.4, -623.4], [878.7, -607.6], [856.1, -585], [850.1, -557.2]]],
-  ['Newhall Park, The path by the big pond', 'newhall', [[805.4, -554.2], [805.9, -542.5], [805.1, -532.4], [801.3, -520], [786.4, -504.6], [771.8, -494.2]]],
-  ['Newhall Park, The oak tree corner', 'newhall', [[940.5, -828.3], [965.5, -817.3], [993.1, -800.2], [1015.7, -782.2], [1033.7, -768.2], [1041.7, -754.1]]],
-  ['Newhall Park, The path to the parking lot', 'newhall', [[953.2, -826.3], [962, -862], [968.1, -891.6], [966.9, -924.2], [968.8, -938], [974.3, -950.8]]],
-  ['Newhall Park, The dirt path on the hill', 'newhall', [[536.7, -574.7], [543.9, -582.3], [549.6, -591.2], [554.1, -602.8], [563.5, -615.8], [577.2, -632.5]]],
-  ['Newhall Park, The path across the hill', 'newhall', [[402, -467.4], [411.3, -474], [433.7, -490], [459, -513], [484.3, -536], [507, -542.8]]],
-  ['Newhall Park, The path up the hill', 'newhall', [[-17.8, -207.5], [-38.1, -236.2], [-46.2, -251.7], [-68.5, -267], [-72.8, -277.5], [-68, -297.8]]],
-  ['Newhall Park, The playground', 'newhall', [[966.5, -843.4], [974.6, -837.3], [983.6, -830.3]]],
   ['Galway Downs, The racetrack', 'galway', [[817.6, -289.9], [827.4, -289.9], [837.2, -289.9], [847.5, -290.9], [857.2, -292.5], [867, -294.5]]],
   ['Galway Downs, The training track', 'galway', [[747.8, -364.4], [754.4, -364.9], [761.1, -365.4], [768.3, -367], [775, -368.5], [782.2, -371.1]]],
   ['Galway Downs, The lane by the big fields', 'galway', [[265.7, -519.1], [270, -545.3], [274.4, -571.5], [272.4, -594.9], [270.3, -618.3], [275.4, -644.5]]],
   ['Galway Downs, The lane behind the polo fields', 'galway', [[364.9, -446.1], [389.8, -429.9], [414.7, -413.7], [443.9, -400.6], [473.1, -387.5], [502.2, -374.4]]],
   ['Galway Downs, The way in from the road', 'galway', [[350.5, -472.3], [363.3, -443], [350.5, -408.1], [341.7, -383.2], [333, -358.2]]],
   ['Galway Downs, The yard inside the track', 'galway', [[397.2, -640.4], [413.7, -665.1], [440.9, -691.3], [473.3, -705.7]]],
+  ['Newhall Park, The south lot', 'newhall', [[883.6, -839.1], [902.7, -859.1], [923.7, -884.2], [945.7, -916.2]]],
+  ['Newhall Park, The east lot', 'newhall', [[1041.9, -752.9], [1045.9, -762.9], [1058.9, -777], [1073, -793]]],
+  ['Newhall Park, The path by the creek', 'newhall', [[1211.2, -943.3], [1206.2, -947.3], [1193.2, -957.3], [1174.7, -950.8], [1155.6, -929.8], [1151.6, -913.7]]],
+  ['Newhall Park, The path by Turtle Creek Road', 'newhall', [[506.3, -366], [496.8, -371.5], [491.3, -386.3], [489.2, -391.8], [505.1, -421.2], [520.9, -443.8]]],
+  ['Newhall Park, The path behind the small pond', 'newhall', [[910.7, -656.7], [914.3, -642.7], [909.7, -628.4], [878, -612.6], [855.4, -589.9], [849.4, -562.1]]],
+  ['Newhall Park, The path by the big pond', 'newhall', [[804.7, -559.2], [805.3, -547.5], [804.5, -537.4], [800.7, -525], [785.8, -509.6], [771.2, -499.3]]],
+  ['Newhall Park, The oak tree corner', 'newhall', [[939.7, -833.1], [964.8, -822.1], [992.3, -805], [1014.9, -787], [1032.9, -773], [1040.9, -758.9]]],
+  ['Newhall Park, The path to the parking lot', 'newhall', [[952.4, -831.1], [961.2, -866.7], [967.4, -896.3], [966.2, -928.9], [968.1, -942.7], [973.5, -955.5]]],
+  ['Newhall Park, The dirt path on the hill', 'newhall', [[536.3, -579.7], [543.5, -587.3], [549.2, -596.2], [553.7, -607.8], [563.1, -620.7], [576.8, -637.4]]],
+  ['Newhall Park, The path across the hill', 'newhall', [[401.7, -472.5], [411, -479.1], [433.4, -495.1], [458.7, -518], [483.9, -541], [506.6, -547.8]]],
+  ['Newhall Park, The path up the hill', 'newhall', [[-17.8, -212.7], [-38.1, -241.4], [-46.2, -256.9], [-68.5, -272.2], [-72.7, -282.7], [-68, -302.9]]],
+  ['Newhall Park, The playground', 'newhall', [[965.8, -848.1], [973.8, -842.1], [982.8, -835.1]]],
   ['Saint-Galmier, the lane by the far turn', 'galmier', [[473.7, -425.2], [496.9, -352.4], [513.8, -283], [533.9, -236]], [true, true]],
   ['Le Mans, the lane behind the stands', 'lemans', [[367, -467.4], [340, -474.8], [294.9, -486.6], [207.5, -512.7], [85.8, -549.3]], [true, false]],
   ['Vittel, the gravel training track', 'vittel', [[387.2, -433.4], [615.0, -405.4], [751.7, -662.7], [636.0, -888.1], [421.8, -723.8]]],
@@ -276,8 +278,6 @@ const PLACES = [
   ['Lehigh, the road the course crosses', 'lehigh', [[1083.2, -581.9], [1093.3, -582.6]], [true, true]],
   ['Agri Park, along the trees', 'agripark', [[337, -1221.4], [497.3, -1226.6], [645.8, -1231.3]]],
   ['Agri Park, by the pond', 'agripark', [[618.3, -828.9], [613.9, -793.5]], [true, true]],
-  ['Franklin Park, Sigourney Street', 'franklin', [[374.2, -470.8], [400.6, -455.9]], [true, true]],
-  ['Franklin Park, Walnut Avenue', 'franklin', [[447.2, -374.2], [450.1, -335.7], [622.5, -40]], [false, true]],
   ['Bathurst, The Chase', 'bathurst', [[1522, -950.5], [1545, -902.2]], [true, true]],
   ['Hershey, Hockersville Road', 'hershey', [[580.4, -304.2], [566.2, -276]], [true, true]],
   ['Sanders Ferry, where the course turns', 'sandersferry', [[90.5, -334.4], [124.1, -325.4]], [true, true]],
@@ -345,6 +345,24 @@ const toRoad = (roads, [x, y]) => Math.min(...roads.flatMap((q) => Array.from({ 
   const [a, b, c, d] = q.slice(3 + 2 * i), u = c - a, w = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * w) / (u * u + w * w || 1)));
   return Math.hypot(a + t * u - x, b + t * w - y);
 })));
+
+test("the field inside a running track goes right out to its curb, around the bends too", async () => {
+  let n = 0;
+  for (const id of Object.keys(PAVED)) {
+    if (PAVED[id].oval) continue; // (its own, and only as much of its field as differs from the ground there: Pomona)
+    const v = await view(id);
+    for (const o of tracksOf(v)) {
+      n++;
+      const P = trackPieces(v, o), edge = P.slice(0, -1).flatMap(({ rows }) => rows.slice(1).flatMap((r, i) => [0, r.length - 1].map((k) => [rows[i][k], r[k]])));
+      for (let s = 0; s < ovalAround(o); s += 1.5) {
+        const [x, y] = onOval(o, s, -o.w / 2 - 0.02); // (just inside the curb: what's there is inside a piece, or within a few centimeters of one's edge)
+        const near = Math.min(...edge.map(([a, b]) => { const ux = b[0] - a[0], uy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(a[0] + t * ux - x, a[1] + t * uy - y); }));
+        assert.ok(near < 0.6, `${id}: ${near.toFixed(2)} m of bare ground inside the curb at ${s} m around`);
+      }
+    }
+  }
+  assert.ok(n, 'there is one');
+});
 
 test('a road, a path or a lot past the course goes on to where it really goes, at each of its places', async () => {
   assert.deepEqual([...new Set(PLACES.map((p) => p[1]))].sort(), Object.keys(PAVED).filter((id) => PAVED[id].more || PAVED[id].oval).sort(), 'every venue with ground in paved.js is held to it');
@@ -473,7 +491,7 @@ test('a point is on the other ground just when one of its pieces has it, all alo
     return Math.abs(s) === 4;
   };
   for (const id of ['mtsac', 'pomona', 'oakville', 'elgoibar']) {
-    const v = await view(id), four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+    const v = await view(id), four = groundOf(v).filter(({ g }) => !g.litter).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
     let on = 0, off = 0;
     for (let s = 0; s < v.sc.track.D; s += 1.7) for (let o = -13; o <= 13; o += 2.3) {
       const [x, y] = v.side(v.at(s), o);
@@ -485,4 +503,15 @@ test('a point is on the other ground just when one of its pieces has it, all alo
     }
     assert.ok(on > 20 && off > 20, `${id}: ${on} on it, ${off} not`);
   }
+});
+
+test('the race is on the road behind the trees, between its curbs, and under the footbridge onto the Airstrip', async () => {
+  const v = /** @type {any} */ (await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', teams: 8 })), { X, Y, hwL } = v;
+  for (let s = 2462; s < 2646; s++) {
+    const dx = X[s + 1] - X[s - 1], dy = Y[s + 1] - Y[s - 1], l = Math.hypot(dx, dy), w = s < 2606 ? hwL[s] - 0.3 : 0;
+    assert.ok(l / 2 > 0.9 && l / 2 < 1.05, `${s} m: a meter is ${(l / 2).toFixed(2)} m of road`);
+    for (const o of [-w, 0, w]) assert.ok(onGround(v, X[s] - (o * dy) / l, Y[s] + (o * dx) / l), `${s} m, ${o.toFixed(1)} m across`);
+  }
+  const at = [343.3 + 352.7, -384.6 - 400.4].map((q) => q / 2); // (the footbridge, from one landing to the other)
+  assert.ok(Math.min(...Array.from(X, (x, s) => Math.hypot(x - at[0], Y[s] - at[1]))) < 2.5, 'under the footbridge');
 });
