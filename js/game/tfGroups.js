@@ -1,7 +1,7 @@
 // The event groups of track and field: what each one is, the types of athlete in it, and what it does in a high school fall.
 // A career with no group is a distance career, as every career was before (docs/tf-career.md).
 
-import { HJ, PV, LJ, TJ, SP, DT, HT, JT, HEP, DEC, H100, H110, H300, H400 } from '../data/events.js';
+import { HJ, PV, LJ, TJ, SP, DT, HT, JT, HEP, DEC, H100, H110, H300, H400, kindOf } from '../data/events.js';
 
 /** @typedef {'spr' | 'jmp' | 'thr' | 'mul'} Grp a career's event group (distance: none) */
 /** @typedef {'dist' | Grp} AnyGrp */
@@ -33,6 +33,14 @@ export function setTf(tf, k, v) {
   if (isBody(k)) tf[k] = x; else tf.tec[k] = x;
 }
 
+/** Whose event it is. @param {number | string} ev @returns {AnyGrp} */
+export function groupOf(ev) {
+  const k = kindOf(ev);
+  if (!k) return 'dist';
+  if (k === 'multi') return 'mul';
+  if (k === 'throw') return 'thr';
+  return k === 'sprint' || k === 'hurdles' ? 'spr' : 'jmp';
+}
 /** @typedef {{ label: string, sub: string, who: string, coach: string }} GroupDef who: one of them */
 /** @type {Record<AnyGrp, GroupDef>} */
 export const GROUPS = {

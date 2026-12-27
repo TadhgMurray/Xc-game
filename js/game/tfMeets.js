@@ -5,7 +5,7 @@ import { RNG, clamp, hashStr } from '../util.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { normalMark } from '../sim/eventRatings.js';
 import { quickEvent } from '../sim/quickEvent.js';
-import { HJ, PV, LJ, TJ, SP, DT, HT, WT, JT, HEP, DEC, PEN, HEPI, H60, H100, H110, H300, H400, isMulti, isField, biggerWins, groupOf } from '../data/events.js';
+import { HJ, PV, LJ, TJ, SP, DT, HT, WT, JT, HEP, DEC, PEN, HEPI, H60, H100, H110, H300, H400, isMulti, isField, biggerWins } from '../data/events.js';
 import { isBetter } from '../data/marks.js';
 import { NameBook } from '../sim/naming.js';
 import { indoorSchedule, hasIndoor } from './indoor.js';
@@ -13,7 +13,7 @@ import { trackSchedule, ncaaRegion } from './track.js';
 import { BASE_LEVEL, teamPool } from './fields.js';
 import { stateTeams } from './homeState.js';
 import { PROGRAMS, programsFor, confMembers, divOf, prestigeOf } from './programs.js';
-import { BODY4, TECS, groupEvents } from './tfGroups.js';
+import { BODY4, TECS, groupEvents, groupOf } from './tfGroups.js';
 import * as K from './career.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -243,4 +243,3 @@ function shifted(me, ev, day) {
   for (const t of TECS) tf.tec[t] = clamp(tf.tec[t] + d, 1, 99);
   return tf;
 }
-export { groupOf };

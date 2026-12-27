@@ -5,7 +5,8 @@ import { RNG, hashStr, clamp } from '../util.js';
 import { NameBook, pickName } from '../sim/naming.js';
 import { fullName } from '../sim/athlete.js';
 import { quickEvent } from '../sim/quickEvent.js';
-import { evMeters, groupOf, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
+import { evMeters, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
+import { groupOf } from './tfGroups.js';
 import { allEvents, entrant, markAt } from './tfMeets.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
