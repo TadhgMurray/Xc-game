@@ -229,7 +229,7 @@ polegreen 4000 1nultj 35 2 15 0 -5 23
 polegreen 6000 1nultj 35 2 15 0 -6 23
 polegreen 8000 1nultj 36 3 15 0 -6 23
 highland 5000 1nkps7o 47 5 16 0 -6 33
-gcsu 5000 1d5kiqy 63 18 18 0 -8 35
+gcsu 5000 1d5kiqya2jt2q 59 18 17 0 -9 32
 gcsu 8000 1d5kiqy 61 14 19 0 -7 35
 bourbon 5000 1derul9 56 5 18 0 -8 41
 belfast 5000 1hym85z 61 5 21 0 -8 44
