@@ -1,0 +1,130 @@
+{
+ "id": "bathurst",
+ "lap": 2000,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "The Start Straight": {
+   "terrain": "grass",
+   "width": 30,
+   "length": 200,
+   "map": [
+    [58.876, 24.962],
+    [58.804, 25.347],
+    [58.732, 25.732],
+    [58.659, 26.117],
+    [58.585, 26.502],
+    [58.511, 26.887],
+    [58.435, 27.272],
+    [58.359, 27.656],
+    [58.282, 28.04],
+    [58.204, 28.424],
+    [58.125, 28.808],
+    [58.047, 29.192],
+    [57.968, 29.576],
+    [57.891, 29.961],
+    [57.815, 30.345],
+    [57.743, 30.73],
+    [57.672, 31.116],
+    [57.603, 31.502],
+    [57.532, 31.887],
+    [57.458, 32.272],
+    [57.381, 32.656],
+    [57.306, 33.041],
+    [57.239, 33.427],
+    [57.206, 33.817],
+    [57.249, 34.206],
+    [57.458, 34.527]
+   ],
+   "elev": [
+    [0, 722.1],
+    [20, 723.0],
+    [40, 723.9],
+    [60, 724.8],
+    [80, 725.5],
+    [100, 726.2],
+    [120, 726.8],
+    [140, 727.5],
+    [160, 728.8],
+    [180, 730.2],
+    [200, 731.6]
+   ]
+  },
+  "Up to the Finish": {
+   "terrain": "grass",
+   "width": 12,
+   "length": 102,
+   "map": [
+    [54.783, 27.523],
+    [54.985, 27.732],
+    [55.236, 27.883],
+    [55.524, 27.909],
+    [55.775, 27.762],
+    [55.968, 27.541],
+    [56.143, 27.305],
+    [56.329, 27.078],
+    [56.515, 26.85],
+    [56.697, 26.619],
+    [56.876, 26.387],
+    [57.054, 26.153],
+    [57.232, 25.919],
+    [57.411, 25.686],
+    [57.591, 25.454],
+    [57.772, 25.223],
+    [57.955, 24.993],
+    [58.142, 24.766]
+   ],
+   "elev": [
+    [0, 728.7],
+    [20, 727.7],
+    [40, 725.4],
+    [60, 724.1],
+    [80, 723.3],
+    [102, 722.2]
+   ]
+  }
+ },
+ "races": {
+  "10000": {
+   "who": "senior women and men",
+   "official": 10000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 24, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 1865],
+    ["Up to the Finish"]
+   ],
+   "length": 10143,
+   "source": "World Athletics team manual, World Cross Country Championships Bathurst 2023: the course map and the table of laps"
+  },
+  "8000": {
+   "who": "U20 men",
+   "official": 8000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 24, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 1865],
+    ["Up to the Finish"]
+   ],
+   "length": 8143,
+   "source": "World Athletics team manual, World Cross Country Championships Bathurst 2023: the course map and the table of laps"
+  },
+  "6000": {
+   "who": "U20 women",
+   "official": 6000.0,
+   "run": [
+    ["The Start Straight"],
+    ["lap", 24, 2000],
+    ["lap", 0, 2000],
+    ["lap", 0, 1865],
+    ["Up to the Finish"]
+   ],
+   "length": 6143,
+   "source": "World Athletics team manual, World Cross Country Championships Bathurst 2023: the course map and the table of laps"
+  }
+ }
+}
