@@ -2,7 +2,10 @@
 // the ground at its ends; and where the course itself runs over a footbridge, it has its planks and rails.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inWater, roadGeom } from '../js/render/chaseRoads.js';
+import { lidarOf } from '../js/render/lidar.js';
+import { landOf } from '../js/render/chaseGL.js';
+import { clearBy, wayOf } from '../js/render/drape.js';
+import { archOver, bridgeEnds, inWater, roadGeom, toBanks, waysOf } from '../js/render/chaseRoads.js';
 import { railOut } from '../js/render/xcTracks.js';
 import { OPEN, viewOf } from '../tools/structures.mjs';
 import { faultsOf } from '../tools/bridges.mjs';
@@ -113,5 +116,59 @@ test('ground: dug and raised for a structure once, however many races are made o
     const make = () => viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { meters: 5000 }), a = await make(), was = a.landZ(x, y);
     assert.equal((await make()).landZ(x, y), was, id);
     assert.equal(a.landZ(x, y), was, `${id}: the first one's, still`);
+  }
+});
+
+test('a road bridge the map ends at the foot of its bank goes on to the top of it, but not onto the course', () => {
+  // (a cutting 40 m wide with its floor from 10 to 30, its banks up to 5 m; the map's bridge from 6 to 34, halfway up them)
+  const hz = (/** @type {number} */ x) => 5 * Math.min(1, Math.max(0, Math.abs(x - 20) - 10) / 10), osm = { roads: [['s', 7, 2, 6, 0, 34, 0], ['s', 7, 0, 34, 0, 90, 0]] };
+  const far = () => true, [r, on] = toBanks(osm, hz, far).roads;
+  assert.ok(r[3] < 1 && r[r.length - 2] > 39, `from ${r[3]} to ${r[r.length - 2]}`);
+  assert.ok(Math.abs(on[3] - r[r.length - 2]) < 0.01 && on[5] === 90, 'the road begins where the bridge ends');
+  assert.equal(toBanks(osm, hz, (x) => x > 6).roads[0][3], 6);
+  assert.equal(toBanks(osm, () => 0, far).roads[0], osm.roads[0]); // (level ground: as the map has it)
+});
+
+test('a bridge the land leaves too low for what goes under it rises in its middle, no steeper than a street', () => {
+  const hz = (/** @type {number} */ x) => (x > 5 && x < 115 ? -3.5 : 0), osm = { roads: [['s', 7, 2, 0, 0, 120, 0], ['p', 7, 0, 60, -50, 60, 50]] }, W = waysOf(osm), [e] = bridgeEnds(W, hz);
+  assert.ok(e);
+  assert.ok(Math.abs(archOver(W, 0, e, hz) - 1) < 0.01);
+  assert.ok(archOver(W, 0, e, (x) => 3 * hz(x)) === 0); // (high enough)
+  assert.ok(archOver(W, 0, e, () => 0) <= 2); // (by one in fifteen at most)
+  assert.equal(archOver(W.slice(0, 1), 0, e, () => 0), 0); // (over nothing)
+});
+
+test("a road bridge's piers stand beside what goes under it, not on it, and a ramp's bridge meets the deck it joins", () => {
+  // (a road 100 m long over a cutting, a wide road under its middle, where its piers would stand, and a ramp up from the side onto its deck)
+  const hz = (/** @type {number} */ x) => (x > 3 && x < 97 ? -7 : 0), under = ['p', 18, 0, 50, -60, 50, 60], osm = { roads: [['m', 11, 3, 0, 0, 100, 0], under, ['p', 12, 0, 28, -60, 28, 60], ['l', 5.5, 3, 0, -9, 60, -4]] };
+  const { bridges } = roadGeom(osm, hz), piers = bridges.flatMap((b) => b.posts ?? []).filter((p) => !p.end);
+  assert.ok(piers.length >= 3, `${piers.length} piers`);
+  for (const { c } of piers) for (const [x] of c) assert.ok(Math.abs(x - 50) > 9 && Math.abs(x - 28) > 6, `one at ${x.toFixed(1)}`);
+  const e = bridgeEnds(waysOf(osm), hz)[3];
+  assert.ok(e && !e.land[1] && Math.abs(e.z[1]) < 0.1, 'its end is up at the deck');
+});
+
+for (const id of ['vcp', 'bethpage', 'johnhunt']) test(`${id}: no pier or end wall of a road bridge stands on a road that goes under it`, async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)), { teams: 2 }), hz = landOf(v), osm = toBanks(/** @type {any} */ (lidarOf(id)?.osm), hz, clearBy(wayOf(v))), low = waysOf(osm).filter((w) => !w.on && 'mlpsrail'.includes(w.kind));
+  let n = 0;
+  for (const b of roadGeom(osm, hz).bridges) for (const { c, end, up } of b.posts ?? []) {
+    if (up < 0.5) continue; // (in the bank)
+    n++;
+    for (const w of low) {
+      if (end && b.ends.some(({ p }) => [w.xy.slice(0, 2), w.xy.slice(-2)].some(([x, y]) => Math.hypot(x - p[0], y - p[1]) < 2.6))) continue; // (its own road)
+      for (let k = 0; k + 3 < w.xy.length; k += 2) for (const [x, y] of c) {
+        const [ax, ay] = [w.xy[k], w.xy[k + 1]], dx = w.xy[k + 2] - ax, dy = w.xy[k + 3] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        assert.ok(Math.hypot(ax + dx * t - x, ay + dy * t - y) > w.w / 2, `${end ? 'an end wall' : 'a pier'} at ${x.toFixed()}, ${y.toFixed()} on ${w.kind} ${w.w}`);
+      }
+    }
+  }
+  assert.ok(n > 3, `${n} stand clear of the ground`);
+});
+
+test('the path on from a footbridge and a creek bed show: only their edges are worn away', () => {
+  for (const kind of ['t', 'b']) {
+    const { V } = roadGeom({ roads: [[kind, 2.4, 4, 0, 0, 40, 0]] }, () => 0).road;
+    let mid = 0; for (let k = 0; k < V.length; k += 13) if (Math.abs(V[k + 1]) < 0.01) mid = Math.max(mid, V[k + 12]);
+    assert.ok(mid > 1.8, `${kind}: ${mid}`); // (one and how far in from its edge: chaseGL.js uWorn, all gone at one)
   }
 });
