@@ -2,7 +2,7 @@
  "sunwillows": {"tiles": true, "keep": [[1068.2, -623.7]], "why": "kept: built since the scan, seen on the photograph"},
  "hartranch": {"tiles": true, "keep": [[-248.7, -205.9], [-270.7, -173.2], [-287.0, -148.1], [-233.0, -122.8], [-197.1, -177.2]], "why": "kept: five houses built since the scan; not: gone, bare ground on the photograph", "not": [[104.6, -628.2]]},
  "saukie": {"not": [[96.7, 43.5], [498.5, 74.1]], "why": "a water tower on legs, 52 m high; a slab of concrete"},
- "holmdel": {"keep": [[1008.8, 209.8], [40.4, -544.1], [1079.5, 85.6], [405.9, -1263.0], [316.9, -822.2], [288.7, -934.6]], "why": "built since the scan, seen on the photograph"},
+ "holmdel": {"keep": [[1065.1, 223.3], [169.2, -479.1], [1130.5, 107.6], [507.3, -1148.9], [425.0, -738.2], [398.9, -842.9]], "why": "built since the scan, seen on the photograph"},
  "bigspring": {"keep": [[13.6, -169.8]], "why": "built since the scan, seen on the photograph"},
  "ohiontr": {"keep": [[-86.9, -1167.6]], "why": "built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[474.9, -843.5]]},
  "wartburg": {"keep": [[203.6, -244.4], [-21.8, -101.7], [-152.3, -7.3]], "why": "kept: built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[-28.4, -52.7]]},
