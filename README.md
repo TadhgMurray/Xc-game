@@ -1,5 +1,7 @@
 # Harrier
 
+**Play it free in your browser: [harrierxc.com](https://harrierxc.com)**
+
 A cross country running game in the browser: race the sport's most famous courses as a runner, play a career from freshman year to the world championships, or run a program as its coach, or coach a few athletes of your own.
 
 <!-- features: made by scripts/site.mjs -->
