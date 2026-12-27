@@ -74,7 +74,7 @@ test('the sun is as the day is', () => {
     const { type, sun } = roll('balboa', s); n[sun] = (n[sun] ?? 0) + 1;
     assert.ok({ mist: 'misty', fog: 'misty', clear: 'bright clear hazy', partly: 'clear hazy', wind: 'clear hazy', heat: 'clear hazy' }[type]?.includes(sun) ?? sun === 'none', `${type} ${sun}`);
   }
-  assert.ok(n.bright > 30 && n.bright < 240, JSON.stringify(n));
+  assert.ok(n.bright > 90 && n.bright < 260, JSON.stringify(n));
 });
 test('a meet at another time of year: no snow in September, none of the summer in November', () => {
   for (let s = 0; s < 800; s++) {

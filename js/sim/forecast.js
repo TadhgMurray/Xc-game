@@ -56,7 +56,7 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
   const [rows, turns, winds, low] = at, season = SEASON[course.id], shift = season && month != null ? seasonTemp(course, month) - seasonTemp(course, season[1]) : 0;
   const draw = (/** @type {number[]} */ w) => { let x = rng.next() * w.reduce((a, b) => a + b, 0), i = 0; while (i < w.length - 1 && (x -= w[i]) >= 0) i++; return i; };
   const drawn = draw(rows.map((r) => r[1])), i = pick ? rows.findIndex((r) => KINDS[r[0]] === pick) : drawn, [no, , tm, ts, wm, ws] = rows[i < 0 ? drawn : i];
-  let type = KINDS[no], temp = tm + shift + clamp(rng.normal(0, 1), -2.2, 2.2) * ts;
+  let type = KINDS[no], temp = tm + shift + clamp(rng.normal(0, 1), -2.2, 2.2) * ts * clamp(1 - shift * 0.03, 0.6, 1.3); // (days differ less in a warm season than in a cold one)
   if (!shift) temp = type === 'heat' ? Math.max(HOT, temp) : WET[type] || type === 'fog' ? temp : Math.min(HOT - 1, temp);
   if (!pick) type = kindAt(type, temp, shift);
   if (type === 'snow') temp = Math.min(temp, 1.4); else if (type === 'sleet') temp = Math.min(temp, 4);
@@ -76,10 +76,10 @@ export function rollForecast(course, rng, { month = null, pick = null, early: da
   const dry = type === 'clear' || type === 'partly' || type === 'overcast', u = rng.next() * rows.reduce((a, r) => a + (KINDS[r[0]] === 'clear' || KINDS[r[0]] === 'partly' || KINDS[r[0]] === 'overcast' ? r[1] : 0), 0);
   const more = (/** @type {WxKind} */ k, /** @type {number} */ n) => Math.max(0, n - (rows.find((r) => KINDS[r[0]] === k)?.[1] ?? 0));
   if (dawn && dry && !pick) { const m = more('mist', low[0]); if (u < m) type = 'mist'; else if (u < m + more('fog', low[1])) type = 'fog'; }
-  // how the sun shines: soft through haze as often as the air there is hazy, more so in heat; now and then on a clear day the air is clearer than ever
+  // how the sun shines: soft through haze as often as the air there is hazy, more so in heat; one clear day in six the air is clearer than ever
   const hazy = low[2] / 1e4, air = rng.next(), fair = type === 'clear' || type === 'partly' || type === 'heat' || type === 'wind';
   /** @type {Forecast['sun']} */
-  const sun = type === 'mist' || type === 'fog' ? 'misty' : !fair ? 'none' : air < (type === 'heat' ? 0.5 + hazy / 2 : hazy) ? 'hazy' : type === 'clear' && air > 0.88 ? 'bright' : 'clear';
+  const sun = type === 'mist' || type === 'fog' ? 'misty' : !fair ? 'none' : air < (type === 'heat' ? 0.5 + hazy / 2 : hazy) ? 'hazy' : type === 'clear' && air > 1 - (1 - hazy) / 6 ? 'bright' : 'clear';
   return {
     v: 1, course: course.id, type, sun, temp, sky: type === 'fog' ? 'fog' : wet || type === 'overcast' ? 'overcast' : 'clear', rain0,
     kind0: wet ? (type === 'snow' || type === 'sleet' ? type : 'rain') : null, ground, pFrozen: round(type === 'snow' || type === 'sleet' ? 1 : icy), base,
