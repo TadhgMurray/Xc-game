@@ -101,8 +101,8 @@ tomsawyer 6000 1fwl91g16e5w78 10 2 18 0 -5 -4
 tomsawyer 8000 1fwl91g6b6wha 9 2 17 0 -6 -4
 tomsawyer 10000 1fwl91g1nwhb5d 11 2 18 0 -4 -5
 woodward 5000 1bls79t -11 6 2 0 -3 -16
-woodward 6000 1bls79t -13 6 2 0 -4 -17
-woodward 8000 1bls79t -10 7 2 0 -3 -16
+woodward 6000 1bls79tcg5xeb -12 5 2 0 -3 -16
+woodward 8000 1bls79t1dcf3yu -10 9 2 0 -4 -17
 woodward 10000 1bls79t -11 7 2 0 -3 -16
 detweiller 4828 1hb2n6j -4 3 13 0 -7 -13
 detweiller 6000 1hb2n6j -4 5 13 0 -8 -13

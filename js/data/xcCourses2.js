@@ -379,7 +379,8 @@ export const XC_COURSES_2 = [
     blurb: 'Out around the lake, up the Roller Coaster Hills beside Highway 41, over Killer Hill and back the same way: home of the California state meet.',
     meets: 'CIF State Championships; Clovis Invitational',
     // 5K: the Clovis Invitational / CIF course map and the coaches\' course breakdown, traced on the NAIP photo (4946 m traced, stretched 1.1%);
-    // the first 226 m close the loop around the start field, run only in races longer than 5K: the 5K starts 226 m in
+    // the first 226 m close the loop around the start field, run only in races longer than 5K: the 5K starts 226 m in.
+    // The 6K and 8K are the PacWest Conference's (tools/routes/woodward.json)
     lap: 5226, dist: { hs: 5000 }, rough: 0.985, mud: 0.05, temp: 17, weather: 'clear',
     elev: [[0, 108.8], [20, 107.4], [40, 106.3], [60, 106.6], [80, 107.1], [100, 106.5], [120, 105.5], [140, 105.3], [160, 105.5], [180, 106.2],
       [200, 109.1], [220, 110.0], [240, 110.0], [260, 109.9], [280, 109.9], [300, 110.0], [320, 110.1], [340, 110.0], [360, 109.7], [380, 109.6],
