@@ -1,16 +1,11 @@
-// The crowd's voices and the race's samples made off the page's thread: started by audio.js, raceSounds.js or raceReal.js, sends back what was asked
-// for (after a # in its address, the samples by name; with nothing there, the crowd's voices), and is done.
+// The crowd's voices made off the page's thread: started by audio.js, sends them back once, and is done. With #herd in its address it makes
+// what raceReal.js asks for instead (raceHerd.js), one thing after another, till it's let go.
 
 import { crowdSamples } from './voices.js';
-import { samplesOf } from './raceSamples.js';
 import { made } from './raceHerd.js';
 
-const names = decodeURIComponent(globalThis.location.hash.slice(1));
-if (names === 'herd') globalThis.onmessage = (e) => { const x = made(e.data); globalThis.postMessage(x, { transfer: x.map((c) => c.buffer) }); }; // (one after another, till it's let go: raceReal.js)
-else if (names) {
-  for (const n of names.split(',')) { const x = samplesOf(n); globalThis.postMessage([n, x], { transfer: x.flat().map((c) => c.buffer) }); }
-  globalThis.postMessage(null);
-} else {
+if (globalThis.location.hash === '#herd') globalThis.onmessage = (e) => { const x = made(e.data); globalThis.postMessage(x, { transfer: x.map((c) => c.buffer) }); };
+else {
   const V = crowdSamples();
   let r = V.next();
   while (!r.done) r = V.next();

@@ -3,9 +3,9 @@
 // and every change falls on a bar; past the line the ending plays, a rest, and then the menu's part, low. It stands in for soundtrack.js.
 import { decode } from '../raceReal.js';
 
-/** whether it's on, and which songs play, in turn (chase, drumline, night: any of them, in any order): off until the owner has heard them and picked */
-export const BAND = { on: false, songs: ['chase'] };
-/** @type {Record<string, string>} */ const NAMES = { chase: 'Chase', drumline: 'Drumline', night: 'Night Run' };
+/** whether it's on (off, soundtrack.js plays), and the songs in the order they come: Chase first and every other time */
+export const BAND = { on: true, songs: ['chase', 'drumline', 'chase', 'night'] };
+/** @type {Record<string, string>} */ export const NAMES = { chase: 'Chase', drumline: 'Drumline', night: 'Night Run' };
 /** @typedef {'menu' | 'race' | 'last' | 'end'} Part */
 /** how loud it is with the race's own sound over it, and by itself */
 export const BESIDE = { race: 0.32, alone: 0.62 };
@@ -21,7 +21,7 @@ export class Band {
     /** @type {import('./soundtrack.js').Scene} */ this.scene = 'menu'; this.n = 0; this.song = BAND.songs[0]; this.vol = 0.5; this.playing = false; this.level = 0; this.beside = false; this.low = 1;
     /** @type {(() => void) | null} */ this.onSong = null; /** @type {Record<string, number> | null} */ this.bar = null;
     /** what's playing, and what rings on after it @type {{ part: Part, s: AudioBufferSourceNode, g: GainNode, begun: number, due: number } | null} */ this.now = null;
-    this.rest = 0; this.held = 0; this.rounds = 0; /** @type {ReturnType<typeof setInterval> | null} */ this.timer = null;
+    /** the one song that's been picked, over and over; none: all of them in turn */ this.pick = ''; this.raced = false; this.rest = 0; this.held = 0; this.rounds = 0; /** @type {ReturnType<typeof setInterval> | null} */ this.timer = null;
   }
   get name() { return NAMES[this.song] ?? this.song; }
   /** a part of this song, if it's in; asked for if not @param {Part} k */
@@ -43,11 +43,16 @@ export class Band {
   pause() { if (!this.playing) return; this.playing = false; this.loud(); if (this.timer) clearInterval(this.timer); this.timer = null; this.stop(); }
   stop(tc = 0.12) { const o = this.now; this.now = null; if (!o) return; const t = this.ac.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, tc); try { o.s.stop(t + tc * 8); } catch { /* ignore */ } }
   /** the next song @param {import('./soundtrack.js').Scene} [scene] */
-  newSong(scene = this.scene) { this.scene = scene; this.n = (this.n + 1) % BAND.songs.length; this.song = BAND.songs[this.n]; this.bar = null; this.rounds = 0; this.stop(); this.tidy(); void bars?.then((B) => { this.bar = B[this.song]; }); this.onSong?.(); this.pump(); }
+  newSong(scene = this.scene) { this.scene = scene; this.turn(); this.stop(); this.tidy(); this.onSong?.(); this.pump(); }
+  /** on to the next, or to the one picked */
+  turn() { if (this.pick) this.song = this.pick; else { this.n = (this.n + 1) % BAND.songs.length; this.song = BAND.songs[this.n]; } this.bar = null; this.rounds = 0; void bars?.then((B) => { this.bar = B[this.song]; }); }
+  /** one song, or all of them in turn ('') @param {string} id */
+  choose(id) { this.pick = NAMES[id] ? id : ''; if (!this.pick) { if (BAND.songs[this.n] !== this.song) this.n = Math.max(0, BAND.songs.indexOf(this.song)); } else if (this.pick !== this.song) this.newSong(); this.onSong?.(); }
   /** @param {import('./soundtrack.js').Scene} scene @param {number} _level */
   setScene(scene, _level) {
     if (scene === this.scene) return; const was = this.scene; this.scene = scene; this.rounds = 0;
-    if (scene === 'race') { this.stop(0.35); this.held = 0; } else if (was === 'race' || (was === 'results' && this.now?.part === 'end')) { if (this.now?.part !== 'end') this.stop(0.25); this.rest = this.ac.currentTime + 1.2; }
+    if (scene === 'race') { this.stop(0.35); this.held = 0; if (this.raced && !this.pick) { this.turn(); this.onSong?.(); } this.raced = true; } // (each race its own song)
+     else if (was === 'race' || (was === 'results' && this.now?.part === 'end')) { if (this.now?.part !== 'end') this.stop(0.25); this.rest = this.ac.currentTime + 1.2; }
     this.low = 1; if (scene === 'menu') this.beside = false; this.loud(); this.tidy(); this.pump();
   }
   /** (the race itself says what plays: race) @param {number} _v */
@@ -64,13 +69,13 @@ export class Band {
   /** keep it going: looked at a few times a second, a second and a half ahead, as a tab put away is looked at but once a second */
   pump() {
     const t = this.ac.currentTime, o = this.now; if (!this.playing) return;
-    if (this.ac.state !== 'running') return; // (nothing's fetched for a page that hasn't been pressed)
+    if (this.ac.state !== 'running' || document.readyState === 'loading' || document.readyState === 'interactive') return; // (nothing's fetched for a page that hasn't been pressed, or isn't all there yet)
     if (this.scene === 'race') { if (o && (o.part === 'race' || o.part === 'last') && o.due < t + 1.5) { if (o.due < t - 0.05) this.now = null; else this.start(o.part, o.due, 8, true); } return; }
     if (o?.part === 'end') { if (t < o.due + 7) return; this.now = null; }
     if (t < this.rest) return;
     if (!o || o.part !== 'menu') { this.start('menu', t + 0.05); return; }
     // the menu's part twice, then the next song's, after its last notes
-    if (o.due < t + 1.5) { if (o.due < t - 0.05) this.now = null; else if (++this.rounds % 2 === 0 && BAND.songs.length > 1) { const was = o; this.now = null; this.rest = was.due + 3; this.n = (this.n + 1) % BAND.songs.length; this.song = BAND.songs[this.n]; void bars?.then((B) => { this.bar = B[this.song]; }); this.tidy(); this.part('menu'); this.onSong?.(); } else this.start('menu', o.due, 0, true); }
+    if (o.due < t + 1.5) { if (o.due < t - 0.05) this.now = null; else if (++this.rounds % 2 === 0 && !this.pick) { const was = o; this.now = null; this.rest = was.due + 3; this.turn(); this.tidy(); this.part('menu'); this.onSong?.(); } else this.start('menu', o.due, 0, true); }
   }
   /** a race's frame @param {import('../sim/race.js').Race} race @param {import('../sim/race.js').Race['runners'][number]} r who it follows @param {{ paused: boolean, speed: number, beside: boolean }} o beside: the race's own sound is heard too */
   race(race, r, { paused, speed, beside }) {
