@@ -22,7 +22,7 @@ import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
-import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { WOOD_NEAR, WoodHide } from './woodHide.js';
 import { AH, AW } from './brushArt.js';
@@ -58,7 +58,7 @@ const SOLID = 145;
 /** @type {Record<string, string>} */
 const SURF = { paved: '#8e8e88', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** how paved.js's ground is laid: its share of layMesh's four textures, and a color of its own @type {Record<string, [number[], string?]>} */
-const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]] };
+const LAID = { road: [[0, 0, 0, 0], ROAD.asphalt], dirt: [[0, 1, 0, 0]], paved: [[0, 0, 0, 1]], turf: [[0.25, 0, 0, 0], GROUND_COL.lawn ?? '#5d8a38'] };
 
 /** @type {Map<string, [number, number, number]>} */ const RGB = new Map();
 const WHITE = [1, 1, 1];
@@ -128,11 +128,17 @@ layout(location = 1) in vec3 aC;
 layout(location = 2) in vec4 aW;
 layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
-uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0)
+uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0); or beams (2: solids.js)
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 void main() {
   vec3 P = aP, C = aC, N = aN;
-  if (uThin.w > 0.0) {
+  if (uThin.w > 1.5) {
+    // a rail or a bar (aW: this corner from the middle of it, and how far apart those like it stand): under a pixel wide it was
+    // drawn or not by chance, a fence in odd pieces. So it's never under one, and bars too close to tell apart go all together
+    vec3 e = aP - uCam;
+    float px = max(e.x * uRot.x + e.y * uRot.y, 0.5) / (uLens.z * uLens.w), h = length(aW.xyz);
+    if (h > 0.0) P += aW.xyz * (aW.w > 0.0 && aW.w < 4.0 * px ? -1.0 : max(0.75 * px / h, 1.0) - 1.0);
+  } else if (uThin.w > 0.0) {
     // a line a few centimeters wide (aN: which way its edge is, and half its width) is under a pixel from a couple of
     // dozen meters off, and was drawn as dots, wherever a pixel's middle happened to fall on it: so it's never drawn
     // under a pixel wide, and is as much paler as it is drawn wider, until it's the track's own color
@@ -160,7 +166,7 @@ void main() {
   }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     zClip, c2);
-  vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
+  vC = C; vW = uThin.w > 1.5 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** VS for the ground: with how deep in the woods' shade each corner is, from its map (undergrowth.js shadeMap; none: uSh.z 0) */
 const VS_S = VS.replace('void main() {', `uniform vec4 uSh; uniform highp sampler2D tSh; out float vS;
@@ -512,7 +518,7 @@ function keep(c, e) {
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
- * photo?: boolean, lace?: boolean, brush?: boolean, nears?: Float32Array, behind?: boolean, woods?: Uint8Array, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
+ * photo?: boolean, lace?: boolean, brush?: boolean, nears?: Float32Array, behind?: boolean, woods?: Uint8Array, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -1910,7 +1916,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2031,27 +2037,33 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
   }
 
   /**
-   * The paint on the course (mtsacProps.js coursePaint): a road's center lines, curbs and dashes, each a thin flat strip
-   * just over the course. @param {WebGLTexture[]} tex
+   * The paint on a road (mtsacProps.js coursePaint): its center lines, curb and dashes, each a thin flat strip, never under a pixel
+   * wide (the shader's uThin) and over the ground by as much as the road is: by less, it sank into the ground here and there and
+   * was a row of dots. @param {WebGLTexture[]} tex
    */
   *paintMesh(tex) {
-    const v = this.v, G = /** @type {Ground} */ (v.gnd), D = v.sc.track.D;
+    const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [s0, s1, off, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of coursePaint(v)) {
       const c = rgb(col);
-      let prev = -1;
-      for (let s = s0; s <= s1; s += 0.5) {
-        const on = !dash || (s - s0) % dash[1] < dash[0];
-        if (!on || s < 0 || s > D) { prev = -1; continue; }
-        const a = v.at(s), o = off(s), k = V.length / 13;
-        for (const [x, y] of [v.side(a, o - w / 2), v.side(a, o + w / 2)]) V.push(x, y, meshZ(G, x, y) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+      let prev = -1, s = 0;
+      P.forEach(([x, y], i) => {
+        const [ax, ay] = P[Math.max(0, i - 1)], [bx, by] = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+        if (i) s += Math.hypot(x - ax, y - ay);
+        if (dash && s % dash[1] >= dash[0]) { prev = -1; return; }
+        const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        for (const e of [-1, 1]) {
+          const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
+        }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
-      }
+      });
     }
     if (!I.length) return null;
-    return yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]);
+    yield;
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
@@ -2063,14 +2075,14 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     /** @type {number[]} */ const I = [];
     /** @type {number[]} */ const on = []; // (drapeSteps)
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
-    let up = 0;
+    let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
         const base = V.length / 13, N = R[0].length, hard = g.surf === 'paved' ? 2 : 1, out = EDGE / hard;
         R.forEach((row, j) => row.forEach(([x0, y0], i) => {
-          on.push(up * 0.004);
+          on.push(up * each);
           const a = Math.hypot(x0 - row[0][0], y0 - row[0][1]), b = Math.hypot(x0 - row[N - 1][0], y0 - row[N - 1][1]);
           let d = Math.min(e0 ? a + out : 99, e1 ? b + out : 99), x = x0, y = y0;
           /** whether more such ground lies on past here, away from q: no edge, but a seam @param {number[]} q */
@@ -2096,6 +2108,12 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       }), ROAD.shoulder, !e, !!e);
       strip(rows, col, !road, !road);
       up++;
+      // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
+      if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l;
+        const q = [-0.05 - 0.2 * H1(Math.round(a[0]), Math.round(a[1])), 0.2 + 0.35 * H1(Math.round(a[1]), Math.round(a[0]))].map((o) => [a[0] + ux * o, a[1] + uy * o]);
+        return e ? q : q.reverse();
+      }), mix(col, v.sc.theme.dirt, 0.4), false, false);
     }
     // (the start and finish lines again, where it lies over them)
     if (over) for (const sl of v.openEnd() ? [0, v.sc.track.D] : [0]) {
@@ -2261,15 +2279,19 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       const sh = v.scn ? (/** @type {string} */ c) => v.scn?.courseColor(/** @type {any} */ ({ s }), c) ?? c : (/** @type {string} */ c) => c;
       base = sh(base);
       if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
+      const deck = !!v.decks?.length && inF(v.decks, s); // (a footbridge's planks)
+      if (deck) { base = sh(Math.round(s * 2) & 1 ? '#a39277' : '#837359'); lawnHere = false; }
+      const L = deck ? railOut(v, s, -1) + 0.3 : hw, R = deck ? railOut(v, s, 1) + 0.3 : hw; // (its planks go on under the rails)
       for (const f of OFF) {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
         // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
-        const [x, y] = v.side(a, f * (Math.abs(f) === 1 ? hw + EDGE : hw)), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
+        const [x, y] = v.side(a, f * ((f < 0 ? L : R) + (Math.abs(f) === 1 && !deck ? EDGE : 0))), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
           (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
         let col = base;
         /** @type {number[]} */ let w;
-        if (terr === 'grass') {
+        if (deck) w = [0, 0, 0, 1];
+        else if (terr === 'grass') {
           if (lawnHere) {
             const g = grassAt(x, y, 1 - line * 0.5, s, bare);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
@@ -2281,7 +2303,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
           w = [0, 1 - m * line, m * line, 0];
         } else if (terr === 'mud') w = [0, 0, 1, 0];
         else w = [0, 0, 0, 1];
-        vert(x, y, rgb(col), w, Math.abs(f) === 1 ? 0 : hw * (1 - Math.abs(f)) + EDGE);
+        vert(x, y, rgb(col), w, deck ? 9 : Math.abs(f) === 1 ? 0 : hw * (1 - Math.abs(f)) + EDGE); // (planks end clean)
       }
       const twice = v.drawnBefore(s);
       if (rows && !again && !(twice && was)) for (let k = 0; k + 1 < nn; k++) {
@@ -2293,7 +2315,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       again = !again && nn !== half * 2 + 1;
       if (again) continue;
       if (s >= s1 - 1e-6) break;
-      s = Math.min(s1, s + 2);
+      s = Math.min(s1, s + (deck ? 0.5 : 2)); // (its planks, a pair to a meter)
     }
     // the start and finish lines
     for (const sl of open ? [0, D] : [0]) {
@@ -2323,7 +2345,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
   }
@@ -2667,7 +2689,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       }
       useSolid();
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
-      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
+      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.beams ? 2 : m.thin ? 1 : 0);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);

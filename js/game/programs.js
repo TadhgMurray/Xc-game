@@ -156,7 +156,7 @@ const HOME = Object.fromEntries(Object.entries({
   lubbock: 'TTU', agripark: 'ARK', johnhunt: 'LEE EMRY ALA', shelby: 'MISS', watts: 'TAMU RICE TEX UTSA', bostick: 'FLA', milliken: 'TENN',
   calvin: 'ND GVSU FER CALV HOPE', genesee: 'SYR COR', stanfordgc: 'STAN', wakemed: 'NCST UNC DUKE', iveyredmon: 'WAKE',
   tomsawyer: 'LOU LWC CVL', apalachee: 'FSU TULN UWF VAL', oatlands: 'GTWN JHU', belmont: 'NOVA PENN HAV', franklin: 'HARV TUFT PROV',
-  wickham: 'UCON YALE AMH WMS', westwindsor: 'PRIN', vcp: 'CLMB', colfax: 'MONT GONZ WAST MTST BOIS CIDA', ashcreek: 'ORST ORE SOU OIT',
+  wickham: 'UCON YALE AMH WMS', harkness: 'CONN', westwindsor: 'PRIN', vcp: 'CLMB', colfax: 'MONT GONZ WAST MTST BOIS CIDA', ashcreek: 'ORST ORE SOU OIT',
   unm: 'UNM UTEP', toka: 'NAU ASU', arcade: 'UCD CHIC', walkingstick: 'ADST CSUP COLO UNCO CLST AFA CSM WCU WYO',
   cedarville: 'CEDV INWU TAYL', yankton: 'AUGS DORD', stolaf: 'MNSU STO GUST', whitetail: 'UMD WINO UWEC MTU UWL', rutledge: 'MOSO PGST',
   ganscreek: 'UCM', principia: 'WASH', mtsac: 'CPP OXY', woodward: 'CSUS', bigspring: 'SHIP DSON', fredonia: 'SRU',
