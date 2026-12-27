@@ -9,6 +9,7 @@ import { INDOOR_QUICK } from '../data/indoor.js';
 import { fullName } from '../sim/athlete.js';
 import { rateRace, rate, usualDay } from '../sim/rating.js';
 import { wayKey } from '../sim/route.js';
+import { IN_WX, wxOf } from '../sim/forecast.js';
 
 /** @typedef {import('./f2types.js').Race} Race */
 /** @typedef {import('./f2types.js').Runner} Runner */
@@ -19,15 +20,15 @@ import { wayKey } from '../sim/route.js';
 /**
  * A mark in the book: time, name, team, date, mode, meet, season label, place, mine, rating.
  * @typedef {{ t: number, n: string, tm: string, d: string, m: Mode, mt: string, y: string, pl: number,
- *   me: 0 | 1, r?: number }} Mark
+ *   me: 0 | 1, r?: number, w?: string }} Mark w: the weather at the gun (a cross country race, since there are kinds of it)
  * @typedef {Mark & { venue: string, vn: string, D: number, trk: boolean, f: number, ev: number, est?: 1 }} RatedMark
  * @typedef {Mark & { venue: string, div: string, D: number, meet: string }} MeetMark
  * @typedef {{ t: number, d: string, mt: string, y: string, venue: string, vn: string, pl: number, div: string,
- *   D: number }} PB
+ *   D: number, w?: string }} PB
  * @typedef {{ r: number, t: number, d: string, mt: string, venue: string, vn: string, D: number, trk: boolean,
  *   f: number, ev: number }} BestRating
- * @typedef {{ name: string, kind: 'career' | 'quick', sex: string, rows: Dict<PB>, best?: BestRating }} PBOwner
- * @typedef {{ v: 1, rv?: 1, marks: Dict<Mark[]>, meets: Dict<MeetMark>, pbs: Dict<PBOwner>,
+ * @typedef {{ name: string, kind: 'career' | 'quick', sex: string, rows: Dict<PB>, wx?: Dict<PB>, best?: BestRating }} PBOwner
+ * @typedef {{ v: 1, rv?: 1, marks: Dict<Mark[]>, wx?: Dict<Mark[]>, meets: Dict<MeetMark>, pbs: Dict<PBOwner>,
  *   venues: Dict<{ name: string, place: string, track: boolean }>, rated: Dict<RatedMark[]> }} Book
  * @typedef {{ t: string, k: '' | 'good' }} Line
  * @typedef {{ lines: Line[], record?: boolean, meetRecord?: boolean, pb?: boolean }} Recorded
@@ -268,6 +269,14 @@ const REAL_ROWS = [
   ['stromlo', 'proW', 10000, 2016, 'Leanne Pompeani (Australia)', 'Winning time, 2025 World Cross Country trials'],
   ['toro', 'hsB', 4828, 921, 'Jorge Estrella (Andrew Hill)', 'Division II winning time, 2017 section championships'],
   ['toro', 'hsG', 4828, 1067.3, 'Mari Friedman (Santa Cruz)', 'Division IV winning time, 2017 section championships'],
+  ['brookside', 'hsB', 4828, 866.7, 'Dylan Wilbur (Crescenta Valley)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
+  ['brookside', 'hsG', 4828, 992.2, 'Sarah Shulze (Oak Park)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
+  ['haywardhs', 'hsB', 4828, 914.7, 'Clark Gregory (Campolindo)', 'Fastest winning time, 2025 North Coast Section championships'],
+  ['haywardhs', 'hsG', 4828, 1038.8, 'Ella Mogannam (Lick-Wilmerding)', 'Fastest winning time, 2025 North Coast Section championships'],
+  ['newhall', 'hsB', 4828, 895.7, 'Elias Thronson (Davis)', 'Winning time, 2026 De La Salle Invitational'],
+  ['newhall', 'hsG', 4828, 1033.7, 'Autumn Tanner (San Rafael)', 'Winning time, 2026 De La Salle Invitational'],
+  ['galway', 'hsB', 4828, 861.5, 'Elijah Medina (Redlands East Valley)', 'Sundown Showdown winning time, 2026 Cool Breeze Invitational'],
+  ['galway', 'hsG', 4828, 1026.6, 'Aislin McMahon (Somerset Academy)', 'Sundown Showdown winning time, 2026 Cool Breeze Invitational'],
   ['wood', 'hsB', 4828, 815.5, 'Abdinasir Hassan (Northfield, Denver)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['wood', 'hsG', 4828, 947.6, 'Madeleine Lane (Hopkinton)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['lisbon', 'proM', 10225, 1810, 'Aras Kaya (Turkey)', 'Winning time, 2019 European championships'],
@@ -533,7 +542,7 @@ function contextOf(race, o) {
  * @typedef {{ race: Race, book: Book, out: Recorded, ctx: RecordCtx, res: { r: Runner, place: number }[],
  *   trk: boolean, D: number, div: string, venue: string, date: string, where: string, mt: string,
  *   W: Runner & { time: number }, rr: import('./f2types.js').RaceRatings | null,
- *   entry: (r: Runner, place: number) => Mark, fm: (t: number) => string, who: (r: Runner) => string }} Rec
+ *   wx: import('../data/climate.js').WxKind | null, entry: (r: Runner, place: number) => Mark, fm: (t: number) => string, who: (r: Runner) => string }} Rec
  */
 
 /** The runner this screen's person ran; nobody, for one who only watched an online race (its first player isn't them). @param {Race} race */
@@ -566,15 +575,16 @@ export function recordRace(race, opts = {}) {
   /** @type {import('./f2types.js').RaceRatings | null} */
   let rr = null;
   try { rr = race._ratings ?? (race._ratings = rateRace(race)); } catch (e) { console.warn('ratings', e); }
+  const wx = trk ? null : wxOf(race);
   /** @type {Rec} */
   const x = {
-    race, book, out, ctx, res, trk, D, div: race.divKey, venue, date, where: race.course.name, mt,
+    race, book, out, ctx, res, trk, D, wx, div: race.divKey, venue, date, where: race.course.name, mt,
     W: /** @type {Runner & { time: number }} */ (res[0].r), rr,
     entry: (r, place) => {
       const rt = rr?.by.get(r.ath.id);
       return { t: t2(r.time ?? 0), n: fullName(r.ath), tm: r.team?.name ?? '', d: date, m: ctx.m, mt,
         y: ctx.season, pl: place,
-        me: mine(r) ? 1 : 0, ...(rt ? { r: rt.pts } : {}) };
+        me: mine(r) ? 1 : 0, ...(rt ? { r: rt.pts } : {}), ...(wx ? { w: wx } : {}) };
     },
     fm: (t) => fmtMark(t, trk),
     who: (r) => (me(r) ? 'You' : fullName(r.ath)),
@@ -592,8 +602,9 @@ export function recordRace(race, opts = {}) {
  * Course (or stadium) records and the all-time top 10.
  * @param {Rec} x
  */
-function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, mt, W, entry, fm, who }) {
+function courseRecords({ race, book, out, res, trk, D, div, venue, date, where, mt, W, wx, entry, fm, who }) {
   const ck = markKey(venue, div, D);
+  if (wx) { const k = `${wx}|${ck}`, L = (book.wx ??= {}); L[k] = [...(L[k] ?? []), ...res.slice(0, TOP).map((y) => entry(y.r, y.place))].sort((a, b) => a.t - b.t).slice(0, TOP); }
   const list = book.marks[ck] ?? [];
   const prev = list.at(0);
   const merged = [...list, ...res.slice(0, TOP).map((y) => entry(y.r, y.place))]
@@ -663,7 +674,7 @@ function lifeBest(o, pk) {
  * @param {Runner & { time: number }} P
  */
 function personalBest(x, P) {
-  const { book, out, ctx, trk, D, div, venue, date, where, mt, rr, fm } = x;
+  const { book, out, ctx, trk, D, div, venue, date, where, mt, rr, wx, fm } = x;
   const name = fullName(P.ath), sex = divOf(div).sex;
   const owner = ctx.m === 'career' ? `c:${ctx.career?.seed ?? 'career'}` : `q:${slug(name)}:${sex}`;
   const o = (book.pbs[owner] ??= /** @type {PBOwner} */ ({ name, kind: ctx.m === 'career' ? 'career' : 'quick',
@@ -672,14 +683,19 @@ function personalBest(x, P) {
   const pk = pbKeyOf(venue, div, D, trk);
   const pp = o.rows[pk], best = ctx.m === 'career' ? lifeBest(o, pk) : pp;
   const thing = trk ? `the ${eventIn(D)}` : `${where} (${distText(D, trk)})`;
-  if (!pp || P.time < pp.t - 0.005) {
-    o.rows[pk] = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D) };
-  }
+  /** @type {PB} */
+  const row = { t: t2(P.time), d: date, mt, y: ctx.season, venue, vn: where, pl: P.place, div, D: Math.round(D), ...(wx ? { w: wx } : {}) };
+  if (!pp || P.time < pp.t - 0.005) o.rows[pk] = row;
   if (!best || P.time < best.t - 0.005) {
     out.pb = true;
     const by = best ? `by ${gapS(best.t - P.time)}` : 'your first';
     out.lines.push({ k: 'good', t: `PR. ${fm(P.time)} for ${thing}, ${by}.` });
   } else out.lines.push({ k: '', t: `PR still ${fm(best.t)}.` });
+  if (wx) {
+    const W = (o.wx ??= {}), k = `${wx}|${pk}`, had = W[k];
+    if (!had || P.time < had.t - 0.005) W[k] = row;
+    if (had && best && P.time >= best.t - 0.005 && P.time < had.t - 0.005) out.lines.push({ k: 'good', t: `Your best here ${IN_WX[wx]}, ${fm(P.time)}, by ${gapS(had.t - P.time)}.` });
+  }
   const rt = rr?.by.get(P.ath.id);
   if (rt && ctx.m !== 'career') bestRating(x, o, rt, P);
 }
@@ -699,8 +715,8 @@ function bestRating({ out, trk, D, venue, date, where, mt }, o, rt, P) {
 }
 
 // --- reading the book for the records page ----------------------------------------------
-/** @param {string} venue @param {string} div @param {number} D @param {Book} [book] */
-export const topList = (venue, div, D, book = loadBook()) => book.marks[markKey(venue, div, D)] ?? [];
+/** @param {string} venue @param {string} div @param {number} D @param {Book} [book] @param {string} [wx] in this weather only */
+export const topList = (venue, div, D, book = loadBook(), wx = '') => (wx ? book.wx?.[`${wx}|${markKey(venue, div, D)}`] : book.marks[markKey(venue, div, D)]) ?? [];
 /** whether times here from before the race had its real route are kept apart @param {string} venue @param {number} D */
 export const hasOld = (venue, D) => !!wayKey(courseOf(venue), D);
 /** and those times @param {string} venue @param {string} div @param {number} D @param {Book} [book] */
@@ -753,19 +769,19 @@ export function venueList(book = loadBook()) {
  * @param {string} venue
  * @param {string} div
  * @param {number} D
- * @param {{ track?: boolean, career?: Career | null, book?: Book, old?: boolean }} [o] old: those from before its real route
+ * @param {{ track?: boolean, career?: Career | null, book?: Book, old?: boolean, wx?: string }} [o] wx: in this weather only; old: those from before its real route
  */
-export function pbsFor(venue, div, D, { track = false, career = store.get('harrier.career'), book = loadBook(), old = false } = {}) {
+export function pbsFor(venue, div, D, { track = false, career = store.get('harrier.career'), book = loadBook(), old = false, wx = '' } = {}) {
   const pk = pbKeyOf(venue, div, D, track, old);
   /**
    * @type {{
    *   owner: string, name: string, kind: string, t: number, mt: string, y: string, vn: string, d: string }[]}
    */
   const rows = Object.entries(book.pbs).flatMap(([owner, o]) => {
-    const r = o?.rows[pk];
-    return r ? [{ owner, name: o.name, kind: o.kind, ...r }] : [];
+    const r = wx ? o?.wx?.[`${wx}|${pk}`] : o?.rows[pk];
+    return o && r ? [{ owner, name: o.name, kind: o.kind, ...r }] : [];
   });
-  const row = career ? careerPB(career, venue, div, D, track, old) : null;
+  const row = career && !wx ? careerPB(career, venue, div, D, track, old) : null;
   const have = row && rows.find((r) => r.owner === row.owner);
   if (row && !have) rows.push(row);
   else if (row && have && row.t < have.t - 0.005) Object.assign(have, row);

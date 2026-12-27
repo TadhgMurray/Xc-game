@@ -98,6 +98,3 @@ export function countTry(day, { place, of, time }) {
 }
 /** a try in words: 9th of 84, 18:44.1 @param {Try} t */
 export const tryText = ([, place, of, cs]) => (place ? `${ordinal(place)} of ${of}, ${fmtTime(cs / 100)}` : 'Did not finish');
-/** The line to send. @param {Try} t @param {string} race the course and the race @param {number} run days in a row @param {string} [link] */
-export const shareText = (t, race, run, link = '') =>
-  `Harrier race of the day, ${dayName(t[0], true)}: ${race}. ${tryText(t)}.${run > 1 ? ` ${run} days in a row.` : ''}${link ? ` ${link}` : ''}`;

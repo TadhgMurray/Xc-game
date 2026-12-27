@@ -1,10 +1,72 @@
 {
-  "name": "Harrier: Cross Country Running Game",
-  "short_name": "Harrier XC",
-  "description": "A cross country (XC) running game: race real courses, build a career, coach a team.",
+  "name": "Harrier, the cross country running game",
+  "short_name": "Harrier",
+  "description": "190+ real courses, Mt. SAC and Van Cortlandt included. Race any of them free in your browser, or start a career as a high school freshman.",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "lang": "en",
+  "categories": [
+    "games",
+    "sports"
+  ],
   "background_color": "#141a2e",
   "theme_color": "#141a2e",
-  "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+  "icons": [
+    {
+      "src": "img/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/site/race.jpg",
+      "sizes": "1280x720",
+      "form_factor": "wide",
+      "label": "A race at Van Cortlandt Park",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "img/site/career.jpg",
+      "sizes": "1280x720",
+      "form_factor": "wide",
+      "label": "A week in a runner's career",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "img/site/atlas.jpg",
+      "sizes": "1280x720",
+      "form_factor": "wide",
+      "label": "The course atlas",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "img/site/phone.jpg",
+      "sizes": "780x1688",
+      "form_factor": "narrow",
+      "label": "Mt. SAC on a phone",
+      "type": "image/jpeg"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Quick race",
+      "url": "/?go=quick"
+    },
+    {
+      "name": "Career",
+      "url": "/?go=career"
+    },
+    {
+      "name": "Coach",
+      "url": "/?go=manager"
+    },
+    {
+      "name": "Race of the day",
+      "url": "/?go=daily"
+    }
+  ]
 }

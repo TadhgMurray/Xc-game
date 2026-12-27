@@ -27,6 +27,7 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
+import { awardFor } from './ceremony.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -715,7 +716,7 @@ export function meetSetup(d, meet) {
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
   return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined };
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined };
 }
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the

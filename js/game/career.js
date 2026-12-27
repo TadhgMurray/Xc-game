@@ -107,6 +107,7 @@ export * from './careerMeet.js';
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
  * in indoor.js and track.js have `track`).
  * @typedef {object} Meet
+ * @property {string | null} [cls] and the class, as in js/data/stateMarks.js (none: the largest)
  * @property {string} key
  * @property {string} name
  * @property {string} course
@@ -181,7 +182,7 @@ export * from './careerMeet.js';
  * @typedef {import('./track.js').TrackState} TrackState
  * @typedef {{id:string, slot:number, fseed:number}} SharedLink a shared career (mpCareer.js)
  * @typedef {{id:string, team:string, rec:number, set:number, cal:import('./teamCareer.js').Cal,
- *   fseed:number}} TeamLink a team career (teamCareer.js)
+ *   fseed:number, was?:boolean}} TeamLink a team career (teamCareer.js); was: begun under the weather of before (sim/forecast.js)
  * @typedef {{f:number, fit:number, fat:number}} Form
  */
 /**

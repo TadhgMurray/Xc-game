@@ -8,7 +8,7 @@
 import { moreGround } from '../data/paved.js';
 import { Corners, Indices } from './corners.js';
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -139,6 +139,10 @@ const HAS = /** @type {Record<string, () => Promise<{ LIDAR: any }>>} */ ({
   stromlo: () => import('../data/lidar/stromlo.js'),
   toro: () => import('../data/lidar/toro.js'),
   wood: () => import('../data/lidar/wood.js'),
+  brookside: () => import('../data/lidar/brookside.js'),
+  haywardhs: () => import('../data/lidar/haywardhs.js'),
+  newhall: () => import('../data/lidar/newhall.js'),
+  galway: () => import('../data/lidar/galway.js'),
   lisbon: () => import('../data/lidar/lisbon.js'),
   casper: () => import('../data/lidar/casper.js'),
   cedarville: () => import('../data/lidar/cedarville.js'),
@@ -327,6 +331,10 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   stromlo: () => import('../data/osm/stromlo.js'),
   toro: () => import('../data/osm/toro.js'),
   wood: () => import('../data/osm/wood.js'),
+  brookside: () => import('../data/osm/brookside.js'),
+  haywardhs: () => import('../data/osm/haywardhs.js'),
+  newhall: () => import('../data/osm/newhall.js'),
+  galway: () => import('../data/osm/galway.js'),
   lisbon: () => import('../data/osm/lisbon.js'),
   casper: () => import('../data/osm/casper.js'),
   cedarville: () => import('../data/osm/cedarville.js'),
@@ -393,6 +401,37 @@ const OSM_HAS = /** @type {Record<string, () => Promise<{ OSM: OsmFeat }>>} */ (
   mis: () => import('../data/osm/mis.js'),
   agripark: () => import('../data/osm/agripark.js'),
 });
+/** the venues with buildings OpenStreetMap hasn't got (tools/lidar/outlines.py), each its data module: they go with OSM_HAS's */
+const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>>} */ ({
+  abbey: () => import('../data/built/abbey.js'),
+  amend: () => import('../data/built/amend.js'),
+  bigspring: () => import('../data/built/bigspring.js'),
+  blueriver: () => import('../data/built/blueriver.js'),
+  bluesky: () => import('../data/built/bluesky.js'),
+  choctaw: () => import('../data/built/choctaw.js'),
+  cottonwood: () => import('../data/built/cottonwood.js'),
+  deerfield: () => import('../data/built/deerfield.js'),
+  flagstaff: () => import('../data/built/flagstaff.js'),
+  grahamcreek: () => import('../data/built/grahamcreek.js'),
+  hartranch: () => import('../data/built/hartranch.js'),
+  holmdel: () => import('../data/built/holmdel.js'),
+  kearney: () => import('../data/built/kearney.js'),
+  oaklawn: () => import('../data/built/oaklawn.js'),
+  obetz: () => import('../data/built/obetz.js'),
+  ohiontr: () => import('../data/built/ohiontr.js'),
+  osage: () => import('../data/built/osage.js'),
+  rutledge: () => import('../data/built/rutledge.js'),
+  sandersferry: () => import('../data/built/sandersferry.js'),
+  saukie: () => import('../data/built/saukie.js'),
+  spokane: () => import('../data/built/spokane.js'),
+  sunwillows: () => import('../data/built/sunwillows.js'),
+  timpanogos: () => import('../data/built/timpanogos.js'),
+  tomsawyer: () => import('../data/built/tomsawyer.js'),
+  wartburg: () => import('../data/built/wartburg.js'),
+  woodward: () => import('../data/built/woodward.js'),
+});
+/** whether a venue's buildings are partly those (for its credit) @param {string} id */
+export const hasBuilt = (id) => !!BUILT_HAS[id];
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
 const G30 = 'Copernicus GLO-30 land, Meta/WRI canopy heights and OpenStreetMap buildings';
 export const LIDAR_CREDIT = /** @type {Record<string, string>} */ ({
@@ -516,7 +555,7 @@ function decodeLidarBin(u) {
   return { L, D, T };
 }
 /** Decode OSM1 binary road/building/rail payload @param {Uint8Array} u @returns {OsmFeat} */
-function decodeOsmBin(u) {
+export function decodeOsmBin(u) {
   if (u[0] !== 79 || u[1] !== 83 || u[2] !== 77 || u[3] !== 49) throw new Error('bad osm magic');
   const dv = new DataView(u.buffer, u.byteOffset, u.byteLength);
   const nRoads = dv.getUint32(4, true), nBlds = dv.getUint32(8, true), nRails = dv.getUint32(12, true);
@@ -551,12 +590,13 @@ function decodeOsmBin(u) {
     const h10 = dv.getUint16(p, true); p += 2;
     const npts = dv.getUint16(p, true); p += 2;
     const row = new Array(1 + npts * 2);
-    row[0] = h10 / 10;
+    row[0] = (h10 & 0x7fff) / 10;
     let px = 0, py = 0;
     for (let j = 0; j < npts; j++) {
       px += readVar(); py += readVar();
       row[1 + j * 2] = px / 10; row[2 + j * 2] = py / 10;
     }
+    if (h10 & 0x8000) row.push(readVar()); // (how it looks: chaseRoads.js lookOf)
     blds[i] = row;
   }
   const rails = new Array(nRails);
@@ -628,6 +668,11 @@ export function loadLidar(id) {
     }
     return OSM_HAS[id]().then((m) => m.OSM).catch(() => null);
   };
+  const fetchBuilt = () => {
+    const mod = () => BUILT_HAS[id]().then((m) => m.BUILT).catch(() => /** @type {number[][]} */ ([]));
+    if (!canBin()) return mod();
+    try { return fetch(new URL(`data/built/${id}.bin.gz`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then((b) => decodeOsmBin(b).blds) : mod())).catch(mod); } catch { return mod(); }
+  };
   const fetchLidar = () => {
     if (canBin()) {
       try {
@@ -637,7 +682,7 @@ export function loadLidar(id) {
     }
     return Promise.resolve(null);
   };
-  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : fetchOsm();
+  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : !BUILT_HAS[id] ? fetchOsm() : Promise.all([fetchOsm(), fetchBuilt()]).then(([O, B]) => O && { ...O, blds: [...O.blds, ...B] });
   const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm]).then(async ([dec, O]) => {
     if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O }); return; }
     const m = await h();
@@ -684,6 +729,13 @@ export function lidarTrees(L) {
       r: /** @type {[number, number, number, number]} */ ([T[o + 5] / 10, T[o + 6] / 10, T[o + 7] / 10, T[o + 8] / 10]) });
   }
   return out;
+}
+
+/** those of them that are trees: the scan took light poles and pylons for trees too, over 20 m tall, a few meters across and on their own,
+ * and each was drawn as a pale tower or a lump on a stem @param {Lidar} L */
+export function standingTrees(L) {
+  const T = lidarTrees(L), tall = T.filter((t) => t.h > 8);
+  return T.filter((t) => t.h < 20 || t.base === 0 || Math.max(...t.r) > t.h / 8 || tall.some((o) => o !== t && Math.abs(o.x - t.x) < 14 && Math.hypot(o.x - t.x, o.y - t.y) < 14));
 }
 
 // ---------------------------------------------------------------- the trees as meshes

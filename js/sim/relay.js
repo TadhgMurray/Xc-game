@@ -178,7 +178,7 @@ const LEG_ORDER = [1, 3, 2, 0];
 /**
  * How much better than its level a field's 800 m and longer legs are run. A school that gets this far has four good runners,
  * not one: 9 points at a high school, a few in college. No country has four of the world's best: fewer for the pros. (With
- * this the winning times are the real ones, see the README.)
+ * this the winning times are the real ones, see docs/track.md.)
  * @param {number} level
  */
 const deepBy = (level) => clamp((78 - level) * (level > 78 ? 0.75 : 0.45), -9, 9);
@@ -244,6 +244,7 @@ function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) 
  * @property {Team|null} [team]
  * @property {number} [leg]
  * @property {string} [meetName]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour]
  * @property {boolean} [raceDay]
  * @property {number|null} [goal]
  * @property {string|null} [nation]
@@ -260,11 +261,11 @@ export function makeRelayRace(o) {
   return new RelayRace({
     course, divKey, distance: RELAYS[relay].legs.reduce((a, b) => a + b, 0), entrants: f.entrants, teams: f.teams,
     relay, playerIds: player ? [player.id] : [], meetName: o.meetName ?? '', raceDay: o.raceDay ?? true,
-    goal: o.goal ?? null, seed,
+    goal: o.goal ?? null, seed, ...(o.hour ? { hour: o.hour } : {}),
   });
 }
 
-// Quick race: the field's strength over the level's base (the relay times in the README are
+// Quick race: the field's strength over the level's base (the relay times in docs/track.md are
 // for the championship field), and how many teams run in the section.
 /** @type {Record<string, { lvl: number, lanes: number, open: number }|undefined>} */
 export const RELAY_FIELDS = { dual: { lvl: 0, lanes: 4, open: 4 }, inv: { lvl: 3, lanes: 8, open: 10 },
@@ -280,10 +281,10 @@ export function relayTeamCount(k, field, course = null) {
 const GOAL_BY = { varsity: (n) => Math.ceil(n / 2), star: () => 3, phenom: () => 1 };
 /**
  * @param {{ course: Course, divKey: DivKey, relay: string, field?: string, me?: Athlete|null, team?: Team|null,
- *   leg?: number, goalBy?: string, meetName?: string, seed?: number }} o
+ *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour | 'random' }} o
  */
 export function quickRelay({ course, divKey, relay, field = 'inv', me = null, team = null, leg = 0,
-    goalBy = 'star', meetName = '', seed }) {
+    goalBy = 'star', meetName = '', seed, hour }) {
   const tier = DIVISIONS[divKey].tier, n = relayTeamCount(relay, field, course);
   const level = BASE_LEVEL[tier] + (RELAY_FIELDS[field]?.lvl ?? 3);
   // your teammates are a team at your level: halfway between you and the field, a little better
@@ -291,7 +292,7 @@ export function quickRelay({ course, divKey, relay, field = 'inv', me = null, te
   const goal = me ? Math.min(n, (GOAL_BY[goalBy] ?? (() => 3))(n)) : null;
   return makeRelayRace({
     course, divKey, relay, nTeams: n, level, mates, seed: seed ??
-        (Math.random() * 1e9) | 0, player: me, team, leg, meetName, goal,
+        (Math.random() * 1e9) | 0, player: me, team, leg, meetName, goal, hour,
     nation: tier === 'pro' ? 'USA' : null,
   });
 }

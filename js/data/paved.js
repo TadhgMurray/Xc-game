@@ -8,8 +8,9 @@
  * way: a strip down a line of points [x, y, how wide], smoothed; ring: the line closes on itself, and is the strip's left edge
  * band: the ground between two lines of points
  * surf: what it's made of ('road': the asphalt of the roads around, with its shoulders, chaseRoads.js); col: its color, if
- * not that surface's own. over: laid over the course, not under it
- * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'road', col?: string, over?: boolean }} Ground
+ * not that surface's own. over: laid over the course, not under it. curve: a band's two sides curved through their points; worn:
+ * no curb, its edges broken up into the ground beside. litter: only what lies on the ground, so trees and grass grow up through it
+ * @typedef {{ way?: number[][], ring?: boolean, band?: [number[][], number[][]], surf: 'paved' | 'gravel' | 'dirt' | 'track' | 'turf' | 'road', col?: string, over?: boolean, curve?: boolean, worn?: boolean, litter?: boolean }} Ground
  */
 /**
  * more: what there is, in a file of the venue's own (paved/<id>.js): a race needs only its own venue's
@@ -42,8 +43,7 @@ export const PAVED = {
   cedarville: { more: () => import('./paved/cedarville.js') },
   wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], more: () => import('./paved/wakemed.js') },
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]], more: () => import('./paved/woodward.js') },
-  holyrood: { more: () => import('./paved/holyrood.js') },
-  mtsac: { more: () => import('./paved/mtsac.js') },
+  mtsac: { bare: [[0, 159], [2452, 2689], [4038, 4160], [4245, 4262]], more: () => import('./paved/mtsac.js') },
   mcalpine: { bare: [[231, 256]], more: () => import('./paved/mcalpine.js') },
   balboa: { more: () => import('./paved/balboa.js') },
   cinque: { more: () => import('./paved/cinque.js') },
@@ -66,7 +66,6 @@ export const PAVED = {
   agripark: { more: () => import('./paved/agripark.js') },
   // the open grass down to the dam
   wingate: { bare: [[1123, 1185], [4130, 4192], [7136, 7198]] },
-  franklin: { more: () => import('./paved/franklin.js') },
   bathurst: { more: () => import('./paved/bathurst.js') },
   // the mown lane between the woods, and the lawns past the houses
   bigspring: { bare: [[3898, 3977], [4043, 4252], [4638, 4992]] },
@@ -119,6 +118,10 @@ export const PAVED = {
   vcp: { more: () => import('./paved/vcp.js') },
   liu: { more: () => import('./paved/liu.js') },
   bucknell: { more: () => import('./paved/bucknell.js') },
+  brookside: { more: () => import('./paved/brookside.js') },
+  haywardhs: { more: () => import('./paved/haywardhs.js') },
+  newhall: { more: () => import('./paved/newhall.js') },
+  galway: { more: () => import('./paved/galway.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */

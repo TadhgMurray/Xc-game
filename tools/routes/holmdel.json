@@ -1,0 +1,131 @@
+{
+ "id": "holmdel",
+ "lap": 5000,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "Across the Meadow": {
+   "terrain": "grass",
+   "width": 9,
+   "length": 78,
+   "map": [
+    [42.749, 17.921],
+    [42.21, 17.967],
+    [41.705, 17.77],
+    [41.071, 17.21],
+    [40.262, 16.004],
+    [39.805, 14.76]
+   ],
+   "elev": [
+    [0, 81.5],
+    [20, 82.7],
+    [40, 84.6],
+    [60, 84.9],
+    [78, 83.9]
+   ]
+  },
+  "Around the Meadow Foot": {
+   "terrain": "grass",
+   "width": 8,
+   "length": 27,
+   "map": [
+    [31.086, 29.297],
+    [30.672, 29.311],
+    [30.287, 29.133],
+    [29.999, 28.826],
+    [29.919, 28.475]
+   ],
+   "elev": [
+    [0, 84.1],
+    [27, 85.5]
+   ]
+  },
+  "Over the Lawn": {
+   "terrain": "grass",
+   "width": 9,
+   "length": 334,
+   "map": [
+    [69.917, 85.273],
+    [69.517, 86.664],
+    [69.058, 88.035],
+    [68.165, 89.16],
+    [66.901, 89.85],
+    [65.477, 90.061],
+    [64.053, 89.806],
+    [62.63, 89.541],
+    [61.298, 88.991],
+    [60.248, 88.007],
+    [59.553, 86.74],
+    [59.083, 85.372],
+    [58.724, 83.969],
+    [58.45, 82.547],
+    [58.231, 81.24]
+   ],
+   "elev": [
+    [0, 51.5],
+    [20, 51.3],
+    [40, 51.3],
+    [60, 51.2],
+    [80, 51.2],
+    [100, 51.5],
+    [120, 51.9],
+    [140, 52.3],
+    [160, 52.4],
+    [180, 52.8],
+    [200, 53.1],
+    [220, 53.5],
+    [240, 54.1],
+    [260, 54.5],
+    [280, 55.2],
+    [300, 55.8],
+    [320, 56.6],
+    [334, 57.4]
+   ]
+  }
+ },
+ "races": {
+  "5000": {
+   "who": "high school 5K",
+   "official": 5000.0,
+   "run": [
+    ["lap", 1, 4999]
+   ],
+   "length": 4998,
+   "source": "Holmdel Park 5K course map, along the park's trails"
+  },
+  "6000": {
+   "who":"no race found: ours","ours":true,
+   "official": 6000.0,
+   "run": [
+    ["lap", 1, 2816],
+    ["Across the Meadow"],
+    ["lap", 1995, 4999]
+   ],
+   "length": 5897,
+   "source": "the 5K with the Bowl run twice"
+  },
+  "8000": {
+   "who":"no race found: ours","ours":true,
+   "official": 8000.0,
+   "run": [
+    ["lap", 1, 3087],
+    ["Around the Meadow Foot"],
+    ["lap", 1713, 3086],
+    ["Around the Meadow Foot"],
+    ["lap", 1712, 4999]
+   ],
+   "length": 7800,
+   "source": "the 5K with the way down to the Bowl and back run three times"
+  },
+  "10000": {
+   "who":"no race found: ours","ours":true,
+   "official": 10000.0,
+   "run": [
+    ["lap", 1, 4984],
+    ["Over the Lawn"],
+    ["lap", 278, 4999]
+   ],
+   "length": 10038,
+   "source": "the 5K twice, over the lawn between"
+  }
+ }
+}

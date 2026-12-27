@@ -6,6 +6,7 @@ import { STATE_WAYS } from '../data/stateWays.js';
 import { COURSES } from '../data/courses.js';
 import { clamp, fmtTime, hashStr, ordinal } from '../util.js';
 import { LATE_STATES, REGION_STATES } from './regions.js';
+import { stateField } from './stateField.js';
 import * as HL from './hsLeague.js';
 
 /** @typedef {import('./career.js').Team} Team */
@@ -87,8 +88,14 @@ export function xcPath(code, school) {
 }
 
 /** The times that got into State before states: about what the 16th best entry runs. @typedef {Partial<Record<number, number>>} Times */
-/** The nth best time in a state. @param {Times} base @param {number} ev @param {number} n */
-const nthTime = (base, ev, n) => { const t = base[ev]; return t ? Math.round(100 * t * (1 + 0.0011 * (n - 16))) / 100 : undefined; };
+/**
+ * The nth best time in a state: on from its State meet's real winner and 8th (stateField.js), or by the plain time where it has no results.
+ * @param {string} code @param {Sex} sex @param {Times} base @param {number} ev @param {number} n
+ */
+function nthTime(code, sex, base, ev, n) {
+  const f = stateField(code, { div: sex === 'F' ? 'hsG' : 'hsB', ev }), t = f ? f.eighth + (f.eighth - f.win) * 0.1 * (n - 8) : (base[ev] ?? 0) * (1 + 0.0011 * (n - 16));
+  return t ? Math.round(100 * t) / 100 : undefined;
+}
 /**
  * The track rounds before State. With none, the state goes by time alone, over the season (`alone`).
  * @param {string} code @param {string} school @param {Sex} sex @param {Times} base
@@ -99,7 +106,7 @@ export function trackPath(code, school, sex, base) {
   // Arizona's rounds only make its list, so the last of them is enough
   let list = p?.rounds ?? [{ name: 'Sectional', top: null }];
   if (p?.list && list.every((r) => r.top == null)) list = list.slice(-1);
-  const last = timesIn(p, sex, base), alone = !list.length;
+  const last = timesIn(code, p, sex, base), alone = !list.length;
   const rounds = list.map((r, i) => {
     const end = i === list.length - 1, byTime = !!p?.list || p?.std?.use === 'only';
     let unknown = 6;
@@ -113,9 +120,9 @@ export function trackPath(code, school, sex, base) {
 /**
  * The times that count at the last round. times: this fast gets in, whatever the place (the state's own standard, or about the
  * last time that makes its list or its extra places by time). min: a place counts only with this. best: the season's best counts.
- * @param {import('../data/stateWays.js').StateWay['tf'] | undefined} p @param {Sex} sex @param {Times} base @returns {Qualify}
+ * @param {string} code @param {import('../data/stateWays.js').StateWay['tf'] | undefined} p @param {Sex} sex @param {Times} base @returns {Qualify}
  */
-function timesIn(p, sex, base) {
+function timesIn(code, p, sex, base) {
   if (!p) return { times: { ...base } };
   const std = p.std?.[sex === 'F' ? 'hsG' : 'hsB'] ?? {}, use = p.std?.use;
   /** @type {Record<number, number>} */
@@ -123,7 +130,7 @@ function timesIn(p, sex, base) {
   /** @type {Record<number, number>} */
   const min = {};
   for (const ev of [800, 1600, 3200]) {
-    const own = std[ev], by = p.list ?? (p.wild ? clamp(8 + p.wild, 9, 24) : 0), cut = by ? nthTime(base, ev, by) : undefined;
+    const own = std[ev], by = p.list ?? (p.wild ? clamp(8 + p.wild, 9, 24) : 0), cut = by ? nthTime(code, sex, base, ev, by) : undefined;
     if (use === 'both' && own) min[ev] = own;
     const t = use === 'also' ? Math.max(own ?? 0, cut ?? 0) : Math.min(own && (use === 'only' || cut) ? own : Infinity, cut ?? Infinity);
     if (t && t < Infinity) times[ev] = t;
