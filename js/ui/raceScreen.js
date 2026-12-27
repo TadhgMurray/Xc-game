@@ -358,8 +358,13 @@ export class RaceView {
     look: (far) => { this.scene.gaze = far; },
     answer: (yes) => { if (!this.card.settled) return false; this.answer(yes); return true; },
   });
-  /** the head turned to a side while it is held (the behind view) @param {number} side @param {boolean} down */
-  look(side, down) { const s = this.scene; if (s && (down || s.gaze === side * 2)) s.gaze = down ? side * 2 : 0; }
+  /** the head turned to a side bit by bit while a key is held (the behind view); the other key then stops it there, and starts it again
+   * @param {number} side @param {boolean} down */
+  look(side, down) {
+    const s = this.scene; if (!s) return;
+    const g = s.gaze, held = Math.abs(g) > 1 ? Math.sign(g) : 0;
+    if (!down) { if (held === side) s.gaze = 0; } else if (held === -side) s.gaze = held * (Math.abs(g) === 2 ? 3 : 2); else s.gaze = side * 2;
+  }
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
     // a focused slider, box or menu keeps its own keys

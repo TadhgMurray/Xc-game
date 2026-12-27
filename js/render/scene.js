@@ -178,7 +178,7 @@ export class Scene {
     /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
-    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, or -2 or 2 a key held (first most of the way, then all of it) */ this.gaze = 0;
+    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, -2 or 2 while a key turns it, -3 or 3 told to stay as far as it is */ this.gaze = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
