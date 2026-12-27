@@ -22,9 +22,9 @@ balboa 6000 6nxa3z 13 19 0 0 -10 3
 balboa 8000 6nxa3z 6 13 0 0 -10 3
 balboa 10000 6nxa3z 8 15 0 0 -10 3
 glendoveer 5000 14t1o9xlap2 28 7 24 1 -9 5
-glendoveer 6000 14t1o9xh9dfyr 31 9 24 1 -9 5
+glendoveer 6000 14t1o9xh9dfyr 30 9 24 1 -9 5
 glendoveer 8000 14t1o9xi1auci 29 7 24 1 -9 5
-glendoveer 10000 14t1o9x15oure6 33 11 24 0 -9 5
+glendoveer 10000 14t1o9x15oure6 33 12 24 0 -9 5
 lavern 5000 1vyqrep1a7wv5e 18 4 13 0 -5 5
 lavern 6000 1vyqrep7y70y3 17 4 13 0 -5 5
 lavern 10000 1vyqrep8e1huj 17 4 13 0 -6 5

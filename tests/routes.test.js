@@ -37,6 +37,31 @@ for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, (
   }
 });
 
+test("hay bales and water lie on their own ground whichever way a race's route comes at them, each time it does", () => {
+  let n = 0;
+  for (const [id, R] of Object.entries(ROUTES)) {
+    const c = courseById(id);
+    if (!c.features.length) continue;
+    const base = buildPlan(c, new Track(c, Math.floor(c.lap)));
+    for (const D of Object.keys(R.races).map(Number)) {
+      const q = routed(c, D);
+      if (q === c) continue;
+      const P = buildPlan(q, new Track(q, D)), r = q.route;
+      for (const f of c.features) {
+        const mine = q.features.filter((x) => x.type === f.type && (Math.abs(r.of[x.at] - f.at) < 4 || Math.abs(r.of[x.at] - f.at - (f.len ?? 0)) < 4)), t = Math.round(f.at + (f.type === 'bridge' ? 0 : (f.len ?? 0) / 2));
+        let by = 0;
+        for (let i = 1; i <= D; i++) if (r.of[i] <= c.lap && (r.of[i] - t) * (r.of[i - 1] - t) <= 0 && Math.abs(r.of[i] - r.of[i - 1]) < 4 && r.of[i - 1] !== t) by++;
+        assert.equal(mine.length, by, `${id} ${D} m: the ${f.type} at ${f.at}`);
+        for (const x of mine) {
+          const m = Math.min(D, Math.round(x.at + (f.type === 'bridge' ? 0 : (f.len ?? 0) / 2)));
+          assert.ok(Math.hypot(P.X[m] - base.X[t], P.Y[m] - base.Y[t]) < 10, `${id} ${D} m: the ${f.type} at ${x.at}`); n++;
+        }
+      }
+    }
+  }
+  assert.ok(n > 5);
+});
+
 test('a course with no route for a race is the very same course', () => {
   for (const c of COURSES) for (const D of [3000, 4000, 5000, 8000, 10000]) if (!ROUTES[c.id]?.races[D]) assert.equal(routed(c, D), c);
 });

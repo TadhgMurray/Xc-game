@@ -230,6 +230,22 @@ function repeats(of) {
   return { same, again };
 }
 
+/**
+ * The lap's hay bales, water, bridges and roofs, at the race meters they're met at: as often as the race passes them, and none where it doesn't.
+ * (One with a length starts at its meter, a bridge has it in its middle: run backwards the far end comes first.)
+ * @param {Course} course @param {ArrayLike<number>} of @param {ArrayLike<number>} back @returns {Course['features']}
+ */
+function featuresOn({ features, lap }, of, back) {
+  return features.flatMap((f) => {
+    const far = f.type === 'bridge' ? f.at : (f.at + (f.len ?? 0)) % lap, out = [];
+    for (let i = 1; i < of.length; i++) {
+      const p = back[i] ? far : f.at, a = of[i - 1], b = of[i];
+      if (a <= lap && b <= lap && Math.abs(b - a) < 4 && (back[i] ? a > p && b <= p : a < p && b >= p)) out.push({ ...f, at: i });
+    }
+    return out;
+  }).sort((a, b) => a.at - b.at);
+}
+
 /** @param {Course} course @param {(number | [number, number])[]} run @param {number} D @returns {Generator<void, Partial<Course>>} */
 function* routeOf(course, run, D) {
   const tr = new Track(course, Math.floor(course.lap), { startWidth: 50 });
@@ -247,7 +263,7 @@ function* routeOf(course, run, D) {
   for (let i = 0; i <= D; i += 5) map.push([Math.round(((x[i] - ox) / k) * 1000) / 1000, Math.round(((oy - y[i]) / k) * 1000) / 1000]);
   if (D % 5) map.push([(x[D] - ox) / k, (oy - y[D]) / k]);
   return {
-    lap: D, map, s: sections(legs, D), elev: heights(legs, D),
+    lap: D, map, s: sections(legs, D), elev: heights(legs, D), features: featuresOn(course, of, back),
     route: { base: course, X: Float32Array.from(x), Y: Float32Array.from(y), of: Float32Array.from(of), back: Uint8Array.from(back), ...repeats(of), placed: P.placed ?? { k, ox, oy }, m },
   };
 }
