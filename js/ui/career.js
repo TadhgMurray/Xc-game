@@ -8,6 +8,7 @@ import { ATTRS, TACTICS, ovr, fullName } from '../sim/athlete.js';
 import { eventIn, eventName, xcDist } from '../data/courses.js';
 import { FOCUS, freshness, siteName, INJURIES, injuryName, weeksOut, has } from '../game/training.js';
 import * as K from '../game/career.js';
+import { fieldLine } from '../game/hsFall.js';
 import { partOf } from '../game/awards.js';
 import * as R from '../game/recruiting.js';
 import * as T from '../game/track.js';
@@ -203,7 +204,7 @@ function weekHead(c, W) {
   if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet);
-    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${meet.nTeams} teams, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>${inJv(c, meet) ? '' : wayHtml(wayLine(meet))}` + said;
+    return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${fieldLine(meet)}, ${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>${inJv(c, meet) ? '' : wayHtml(wayLine(meet))}` + said;
   }
   const why = whyNotState(c, meet);
   return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${why ? `${esc(why)} This is a training week.` : 'Not qualified. Training week.'}</p>`;

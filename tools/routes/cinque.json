@@ -1,0 +1,139 @@
+{
+ "id": "cinque",
+ "lap": 1961,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "Start": {
+   "terrain": "grass",
+   "width": 14,
+   "length": 112,
+   "map": [
+    [35.029, 46.681],
+    [34.221, 50.938],
+    [33.52, 55.215],
+    [32.67, 59.464],
+    [31.932, 63.179],
+    [32.278, 65.845],
+    [32.569, 66.505]
+   ],
+   "elev": [
+    [0, 189.7],
+    [20, 189.8],
+    [40, 189.8],
+    [60, 189.8],
+    [80, 189.8],
+    [100, 189.7],
+    [112, 189.2]
+   ]
+  },
+  "Under the Embankment": {
+   "terrain": "grass",
+   "width": 7,
+   "length": 119,
+   "map": [
+    [32.569, 66.505],
+    [33.567, 67.774],
+    [35.016, 68.475],
+    [36.628, 68.439],
+    [38.81, 67.59],
+    [42.539, 65.382],
+    [46.265, 63.17],
+    [49.871, 60.768],
+    [50.824, 59.945]
+   ],
+   "elev": [
+    [0, 189.2],
+    [20, 189.7],
+    [40, 189.8],
+    [60, 189.8],
+    [80, 189.7],
+    [100, 190.1],
+    [119, 190.0]
+   ]
+  },
+  "Beside the Road": {
+   "terrain": "grass",
+   "width": 7,
+   "length": 93,
+   "map": [
+    [59.282, 44.325],
+    [59.353, 42.905],
+    [58.746, 41.415],
+    [56.845, 38.581],
+    [54.864, 34.761],
+    [54.011, 32.207],
+    [53.2, 31.028],
+    [51.586, 30.39]
+   ],
+   "elev": [
+    [0, 191.2],
+    [20, 190.1],
+    [40, 190.1],
+    [60, 190.3],
+    [80, 190.3],
+    [93, 190.4]
+   ]
+  }
+ },
+ "races": {
+  "6000": {
+   "who": "women's 6K",
+   "official": 6000.0,
+   "run": [
+    ["Start"],
+    ["Under the Embankment"],
+    ["lap", 68, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961]
+   ],
+   "length": 6046,
+   "source": "Cinque Mulini course maps of 2026: three laps, the first by the embankment"
+  },
+  "8000": {
+   "who": "men's 8K",
+   "official": 8000.0,
+   "run": [
+    ["Start"],
+    ["Under the Embankment"],
+    ["lap", 68, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961]
+   ],
+   "length": 8007,
+   "source": "Cinque Mulini course maps of 2026: four laps, the first by the embankment"
+  },
+  "5000": {
+   "who": "high school 5K",
+   "official": 5000.0,
+   "run": [
+    ["Start"],
+    ["Under the Embankment"],
+    ["lap", 68, 167],
+    ["Beside the Road"],
+    ["lap", 1151, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961]
+   ],
+   "length": 5154,
+   "source": "the short lap of the club's own 1000 m map, then two full laps",
+   "ours": true
+  },
+  "10000": {
+   "who": "open 10K",
+   "official": 10000.0,
+   "run": [
+    ["Start"],
+    ["Under the Embankment"],
+    ["lap", 68, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961],
+    ["lap", 0, 1961]
+   ],
+   "length": 9968,
+   "source": "five laps, starting and finishing where the 6K and 8K do",
+   "ours": true
+  }
+ }
+}

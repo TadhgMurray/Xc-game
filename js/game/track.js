@@ -22,6 +22,7 @@ import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
+import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
@@ -527,7 +528,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name }));
+    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet) }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {

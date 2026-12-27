@@ -237,6 +237,7 @@ await import('./again.test.js');
 // the race of the day (game/daily.js)
 await import('./daily.test.js');
 await import('./replay.test.js');
+await import('./ceremony.test.js');
 await import('./chute.test.js');
 await import('./careerRisk.test.js');
 await import('./signing.test.js');
@@ -308,6 +309,7 @@ await import('./slowRunner.test.js');
 await import('./lifeWords.test.js');
 await import('./varsity.test.js');
 await import('./early.test.js');
+await import('./hsFall.test.js');
 await import('./proLife.test.js');
 await import('./pick.test.js');
 await import('./clubs.test.js');

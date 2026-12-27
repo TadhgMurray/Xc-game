@@ -27,6 +27,7 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
+import { awardFor } from './ceremony.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -500,7 +501,7 @@ function seasonGoal(d) {
  */
 function hsGoal(d, rk) {
   const sr = stateRank(d);
-  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at the National championship.' };
+  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at Nike Cross Nationals.' };
   if (sr <= 2) return { key: 'state', place: 1, text: 'Win the State championship.' };
   if (sr <= 6) return { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
   if (sr <= 16) return { key: 'state', place: 99, text: 'Qualify for the State championship as a team.' };
@@ -715,7 +716,7 @@ export function meetSetup(d, meet) {
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
   return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined };
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined };
 }
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the

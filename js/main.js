@@ -242,7 +242,7 @@ window.addEventListener('popstate', () => {
     again(); return;
   }
   const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
-    .find((b) => b.offsetParent && /^\s*←/.test(b.textContent ?? ''));
+    .find((b) => b.offsetParent && (b.dataset.ca === 'skip' || /^\s*←/.test(b.textContent ?? '')));
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });
@@ -335,18 +335,25 @@ const attract = {
     // (made a few milliseconds a frame by the loop: all at once it was a fifth of a second of a frozen menu)
     this.pend = this.nextSteps(scene);
     this.shown = false;
-    let last = performance.now();
+    let last = performance.now(), cost = 6, gap = 11.5; // (cost: what a picture takes to draw, ms)
+    const coarse = matchMedia('(pointer: coarse)').matches;
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
       // Use a generous slice until the first frame is on screen; then drop back to 8 ms background building.
       const buildMs = this.shown ? 8 : 20;
       for (const t0 = performance.now(); this.pend && performance.now() - t0 < buildMs;) if (this.pend.next().done) this.pend = null;
-      // Once the first frame has drawn, cap to 30 FPS to keep phones cool behind the menu.
-      if (this.shown && now - last < 1000 / 30 - 4) return;
+      // At 30 pictures a second the land hopped 8 pixels or more at a time, and read as jitter: about 60 where a picture is quick
+      // to draw, and 30 on a phone (to keep it cool behind the menu) or where it isn't. (Far apart, so it keeps to one of them:
+      // now one and now the other was worse than either.)
+      const slow = coarse || cost > (gap > 20 ? 8 : 11);
+      gap = slow ? 1000 / 30 - 4 : 11.5;
+      if (this.shown && now - last < gap) return;
       // a frame stamped before start() ran is not a step back
       const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
+      const t1 = performance.now();
       this.tick(scene, dt);
+      if (this.shown) cost += (performance.now() - t1 - cost) * 0.02;
     };
     this.raf = requestAnimationFrame(loop);
     this.onResize = () => { fit(); scene.resize(); };

@@ -9,6 +9,7 @@ import { clamp, shade } from '../util.js';
 import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
+import { grandstand } from './oaklawn.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -34,6 +35,7 @@ export function* structureSteps(v, land) {
   for (const [i, b] of (v.blocks ?? []).entries()) { building(S, b, land, `building ${i}`); if (i % 16 === 15) yield; }
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
+  if (course.id === 'oaklawn') grandstand(S, land);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {
     const lap = v.sc.track.lap, k = `${f.type} ${Math.round(((f.at % lap) + lap) % lap)}`;
@@ -536,8 +538,8 @@ function* westStand(S, v, P, ground) {
   const b0 = mid - half * 0.45, b1 = mid + half * 0.45, b = [b0, b1, w1 + 0.6, w1 + 7];
   box(S, P, [...b, D - 0.1, D + 6.8], WHITE);
   for (const [h0, h1] of [[0.9, 2.7], [4, 6]]) {
-    S.face([P(b0 + 0.8, b[2] - 0.12, D + h0), P(b0 + 0.8, b[2] - 0.12, D + h1), P(b1 - 0.8, b[2] - 0.12, D + h1), P(b1 - 0.8, b[2] - 0.12, D + h0)].reverse(), GLASS);
-    for (let u = b0 + 4; u < b1 - 2; u += 3.6) S.face([P(u, b[2] - 0.2, D + h0), P(u, b[2] - 0.2, D + h1), P(u + 0.3, b[2] - 0.2, D + h1), P(u + 0.3, b[2] - 0.2, D + h0)].reverse(), WHITE, true);
+    S.face([P(b0 + 0.8, b[2] - 0.12, D + h0), P(b0 + 0.8, b[2] - 0.12, D + h1), P(b1 - 0.8, b[2] - 0.12, D + h1), P(b1 - 0.8, b[2] - 0.12, D + h0)], GLASS);
+    for (let u = b0 + 4; u < b1 - 2; u += 3.6) S.face([P(u, b[2] - 0.2, D + h0), P(u, b[2] - 0.2, D + h1), P(u + 0.3, b[2] - 0.2, D + h1), P(u + 0.3, b[2] - 0.2, D + h0)], WHITE, true);
     for (const [u, sg] of [[b0 - 0.12, -1], [b1 + 0.12, 1]]) {
       const q = [P(u, b[2] + 0.8, D + h0), P(u, b[2] + 0.8, D + h1), P(u, b[3] - 0.8, D + h1), P(u, b[3] - 0.8, D + h0)];
       S.face(sg > 0 ? q : q.reverse(), GLASS);
@@ -869,8 +871,11 @@ function dayThing(S, t, land, i) {
     const yel = '#f0b416';
     box(S, P, [-l, l - 1.5, -w, w, 0.45, 2.9], yel, { top: '#e8e4d8' }); box(S, P, [l - 1.5, l, -w * 0.88, w * 0.88, 0.45, 1.6], yel);
     for (const sg of [-1, 1]) {
-      const lie = (/** @type {number[]} */ [a, b, h0, h1], /** @type {number} */ o, /** @type {string} */ c) => { const q = [P(a, sg * (w + o), h0), P(b, sg * (w + o), h0), P(b, sg * (w + o), h1), P(a, sg * (w + o), h1)]; S.face(sg > 0 ? q.reverse() : q, c); };
-      lie([-l + 0.5, l - 1.7, 1.7, 2.5], 0.08, '#2a3036'); lie([-l, l - 1.5, 1.2, 1.32], 0.08, '#1b1b1b');
+      const lie = (/** @type {number[]} */ [a, b, h0, h1], /** @type {number} */ o, /** @type {string} */ c) => { const q = [P(a, sg * (w + o), h0), P(b, sg * (w + o), h0), P(b, sg * (w + o), h1), P(a, sg * (w + o), h1)]; S.face(sg > 0 ? q : q.reverse(), c); };
+      const door = sg > 0 ? 1.1 : 0; // (on the curb side, by the driver)
+      lie([-l + 0.5, l - 1.7 - door, 1.7, 2.5], 0.08, '#2a3036'); lie([-l, l - 1.5 - door, 1.2, 1.32], 0.08, '#1b1b1b'); lie([-l, l - 1.5 - door, 0.72, 0.8], 0.08, '#1b1b1b');
+      for (let u = -l + 1.4; u < l - 2.2 - door; u += 1.05) lie([u, u + 0.16, 1.7, 2.5], 0.09, yel);
+      if (door) { lie([l - 2.5, l - 1.65, 0.55, 2.55], 0.08, '#2a3036'); lie([l - 2.11, l - 2.04, 0.55, 2.55], 0.09, yel); }
     }
     const f = l - 1.5 + 0.08;
     S.face([P(f, -1, 1.7), P(f, -1, 2.55), P(f, 1, 2.55), P(f, 1, 1.7)], '#2a3036'); S.face([P(-l - 0.08, -1, 1.7), P(-l - 0.08, 1, 1.7), P(-l - 0.08, 1, 2.5), P(-l - 0.08, -1, 2.5)], '#2a3036');

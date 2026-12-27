@@ -97,6 +97,7 @@ export class FarView {
     /** the last thing asked for that it says when it's ready with */ this.n = 1;
     this.W = W; this.H = H; this.bar = bar; this.dpr = window.devicePixelRatio || 1;
     /** the race's own, while there is one @type {ViewHand | null} */ this.hand = null;
+    /** its award ceremony, once it is over (ceremony.js) @type {{ hear(m: any): void } | null} */ this.awards = null;
     const cv = (this.cv = document.createElement('canvas'));
     cv.className = 'race-cv'; cv.style.display = 'none';
     const off = cv.transferControlToOffscreen();
@@ -115,14 +116,14 @@ export class FarView {
   again(/** @type {Scene['race']} */ race) { this.put(race, true); }
   /** @param {Scene['race']} race @param {boolean} again */
   put(race, again) {
-    this.made = madeFor(race); this.warm = false;
+    this.made = madeFor(race); this.warm = false; this.awards = null;
     // (its course and way are there already, and what is kept by them)
     this.w.postMessage({ k: 'race', n: ++this.n, again, kept: keptNow(KEPT), q: { ...pictureOf(race), course: null, plan: null } });
   }
   /** the race is on: all of it made, for a picture of its size, seen as it is there @param {ViewHand} hand */
   take(hand) {
     const { scene } = hand, { W, H } = scene;
-    this.hand = hand; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
+    this.hand = hand; this.awards = null; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
     this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
   }
   /** (not a track's: it is ready in no time, and is made afresh on the page too) */
@@ -135,7 +136,7 @@ export class FarView {
     if (m.k === 'err') this.fail(m.err);
     else if (m.k === 'shrink') small(this.w, m.url ?? '');
     else if (m.k === 'warm') { if (m.n === this.n) { this.warm = true; if (m.shape) store.setRaw('harrier.shape', m.shape); } }
-    else this.hand?.hear(m);
+    else (this.awards ?? this.hand)?.hear(m);
   }
   /** @param {unknown} why */
   fail(why) { console.warn('view worker let go', why); const h = this.hand; this.dispose(!!h); h?.leave(true); }
