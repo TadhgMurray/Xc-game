@@ -361,6 +361,7 @@ const RULES = {
     invite: { league: 1, region: 0.6 }, big: { league: 0.8, region: 0.8, national: 0.5 }, conf: { league: 1 },
     xq1: { league: 1, region: 0.5 }, xq2: { league: 1, region: 0.5 },
     state: { league: 1, region: 1 }, regional: { league: 1, region: 1, need: 1 }, nationals: { ...A(1), need: 1 },
+    breg: { league: 0.8, region: 0.8, need: 1 }, brooks: { ...A(0.8), need: 1 },
     tinvite: { league: 1, region: 0.5 }, tarcadia: A(0.6), trelays: { league: 0.8, region: 0.8, national: 0.3 },
     tconf: { league: 1 },
     tq1: { league: 1, region: 0.5 }, tq2: { league: 1, region: 0.5 },

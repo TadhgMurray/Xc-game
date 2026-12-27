@@ -56,7 +56,7 @@ function trackStart(name, own, course, D, sex) {
 function xcStart(name, own, course, D, { sex, tier }) {
   const u = USUAL_TIMES, by = `${name}|${course.id}`;
   if (own && litCourse(course)) return /** @type {Start} */ (real(AT[course.id], D, sex));
-  if (tier === 'hs' && name === 'National championship') return /** @type {Start} */ (real(course.id === 'balboa' ? 'Foot Locker Nationals' : 'Nike Cross Nationals', D, sex));
+  if (tier === 'hs' && name === 'National championship') return /** @type {Start} */ (real(course.id === 'balboa' ? 'Brooks XC Championships' : 'Nike Cross Nationals', D, sex));
   if (name === 'NCAA Championships') return /** @type {Start} */ (real('NCAA Division I Cross Country Championships', D, sex));
   if (course.id === 'bathurst' && /world/i.test(name)) return /** @type {Start} */ (real('World Cross Country Championships 2023', D, sex));
   if (tier === 'pro') return between(u.champXc, by); // (the ones known are at midday or after)

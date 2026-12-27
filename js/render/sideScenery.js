@@ -65,7 +65,7 @@ const cloudSize = (H) => /** @type {[number, number]} */ ([2200, Math.round(H * 
 export function pageClouds(scene) {
   const sc = /** @type {XcScene} */ (/** @type {unknown} */ (scene));
   if (sc.course.track || sc.course.indoor || skyKind(sc) !== 'clear') return null;
-  const S = /** @type {SideState} */ ({ real: sc.gfx === 'real', pixel: !!sc.pixel, sky: 'clear' }), c = makeClouds(sc, S, ...cloudSize(sc.H));
+  const S = /** @type {SideState} */ ({ real: sc.gfx === 'real', pixel: !!sc.pixel, sky: 'clear' }), c = makeClouds(sc, S, cloudSize(sc.H));
   return c.getContext('2d')?.getImageData(0, 0, c.width, c.height) ?? null;
 }
 /** those, on a canvas @param {XcScene} sc @returns {HTMLCanvasElement | null} */
@@ -99,7 +99,7 @@ export function sideSteps(sc) {
   /** @type {Generator<void, HTMLCanvasElement> | null} */ let mid = null;
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
   return [
-    () => { S.clouds = givenClouds(xc) ?? makeClouds(xc, S, ...cloudSize(H)); },
+    () => { const z = sc.opts?.sideOnly ? clamp(1 - sc.insetBottom / H, 0.3, 1) : 1; S.clouds = givenClouds(xc) ?? makeClouds(xc, S, cloudSize(H * z), z); },
     () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
     () => { // (a few of its trees a piece)
       const r = (mid ??= midTreeSteps(xc, S, 2200, Math.round(H * 0.17))).next();
@@ -433,30 +433,48 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
   }
 }
 
+/** An oval lying on the land, added to the path: every point of its edge is set down on the ground under it, so on a slope it leans
+ * with the slope and never hangs over the edge of a rise, and none of it is nearer than lo or farther than hi (meters across).
+ * @param {import('./scene.js').Scene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} at along and across the course
+ * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim */
+export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi]) {
+  if (d + rd <= lo || d - rd >= hi) return;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, m = s + Math.cos(a) * rs, y = sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi));
+    if (i) ctx.lineTo(sc.sx(m), y); else ctx.moveTo(sc.sx(m), y);
+  }
+  ctx.closePath();
+}
+/** how far across the land shows at s: past it is the sky or the far country @param {import('./scene.js').Scene} sc @param {number} s */
+export const landEnd = (sc, s) => {
+  const w = sc.track.widthAt(clamp(s, 0, sc.track.D)), top = sc.topDepth - 0.3, lim = sc.topDepth - 3;
+  return w <= lim ? top : w + (top - lim) * 2; // (the inverse of Scene.vd)
+};
+
 /**
  * The trees' shadows on a clear day: each a crisp patch of shade at the tree's foot, the crown's shadow round
  * the trunk, a little toward the camera and away from the sun, so every patch plainly belongs to the tree above it. (Thrown the
- * full length of a low sun, they landed as soft blobs on the course meters from any tree.) Under the runners.
- * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
+ * full length of a low sun, they landed as soft blobs on the course meters from any tree.) In two parts, each clipped where the
+ * course begins: on the field, under the trunks and the people standing on it, and on the course, under the runners. (All of it
+ * over the trunks and people, as it was, the shade looked hung in the air in front of them.)
+ * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1 @param {boolean} course
  */
-export function sideShadows(sc, ctx, s0, s1) {
+export function sideShadows(sc, ctx, s0, s1, course) {
   const S = sc.side;
   if (S.sky !== 'clear' || !S.shadow) return;
   const st = sc.race.weather?.state(), dark = st?.dark ?? 0, rain = st?.rain ?? 0; // the sun goes in when it rains
   const k = clamp(1 - (dark - 0.05) * 6, 0, 1) * (sc.course.weather === 'clear' ? 1 : 0.8) * clamp(1 - rain * 2.5, 0,
       1);
   if (k <= 0.05) return;
-  const ppm = sc.ppm, lean = sc.sunDir * 0.3, tw = Math.max(1, 0.14 * ppm);
+  const lean = sc.sunDir * 0.3;
   ctx.fillStyle = rgba(shade(sc.theme.rough, -0.45), 0.3 * k); // the ground's own color, darker: not a gray film
   ctx.beginPath();
   for (const t of sideTreeList(sc, s0, s1)) {
     if (t.woods) continue;
-    const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), sA = t.s, dA = t.d, x0 = sc.sx(sA), y0 = sc.ly(sA, dA);
-    if (x0 + (cw + L) * ppm < 0 || x0 - (cw + L) * ppm > sc.W) continue;
-    const sC = sA - lean * L * 0.25, dC = dA - L * 0.15, xc = sc.sx(sC), yc = sc.ly(sC, dC);
-    const rx = cw * ppm, ry = Math.max(2, Math.abs(sc.ly(sC, dC - cw) - yc));
-    ctx.moveTo(x0 - tw, y0); ctx.lineTo(x0 + tw, y0); ctx.lineTo(xc + tw, yc); ctx.lineTo(xc - tw, yc); ctx.closePath();
-    ctx.moveTo(xc + rx, yc); ctx.ellipse(xc, yc, rx, ry, 0, 0, Math.PI * 2);
+    const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), x0 = sc.sx(t.s);
+    if (x0 + (cw + L) * sc.ppm < 0 || x0 - (cw + L) * sc.ppm > sc.W) continue;
+    const w = sc.track.widthAt(clamp(t.s, 0, sc.track.D));
+    landOval(sc, ctx, [t.s - lean * L * 0.25, t.d - L * 0.15], [cw, cw], course ? [-1, w] : [w, landEnd(sc, t.s)]);
   }
   ctx.fill('nonzero');
 }
