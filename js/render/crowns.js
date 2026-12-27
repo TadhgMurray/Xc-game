@@ -52,6 +52,15 @@ export function crownCards(trees, sun, no) {
     const up = t.kind === 2 && !t.shrub ? 1.25 : 1; // (needles hold more shade than leaves)
     L.push(t.x + x, t.y + y, z, N & 1 ? w : -w, z0, z1, cell, t.col[0] * k * up, t.col[1] * k * up, t.col[2] * k * up, kind); n++;
   };
+  /** pictures side by side over a crown as wide as w each way and h high, each as wide for its height as it was painted (one drawn out wide was smeared
+   * into bars): where each is from the middle, how wide half of it. @param {number} k @param {number} w @param {number} h @param {number} own how wide it is painted, of its height @returns {number[][]} */
+  const abreast = (k, w, h, own) => {
+    const most = (h * own * 1.25) / 2;
+    if (w <= most) return [[0, 0, w]];
+    const s = Math.max(most * 0.92, w * 0.3), ring = w - s, n = Math.min(7, Math.max(2, Math.round((ring * 6.2832) / (s * 1.35)))), a0 = hh(k, 45) * 6.2832, out = ring > s * 0.8 ? [[0, 0, s]] : [];
+    for (let i = 0; i < n; i++) { const a = a0 + (i / n) * 6.2832; out.push([Math.cos(a) * ring, Math.sin(a) * ring, s * (0.88 + hh(k, 100 + i) * 0.24)]); }
+    return out;
+  };
   const cellOf = (/** @type {number[]} */ [c, r, m], /** @type {number} */ u) => r * (AW / SW) + c + Math.floor(u * m);
   for (const t of trees) {
     if (!t.h) continue; // (a pole the laser took for a tree)
@@ -60,18 +69,20 @@ export function crownCards(trees, sun, no) {
       const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), m = t.near ? 2 + Math.min(3, Math.floor(rr / 0.9)) : rr > 1.6 ? 2 : 1;
       for (let i = 0; i < m; i++) {
         const a = u(60 + i) * 6.2832, d = i ? rr * (0.35 + 0.35 * u(70 + i)) : 0, h = H * (i ? 0.75 + 0.45 * u(80 + i) : 1.15) * 1.25;
-        put(t, CROWN, k + i, Math.cos(a) * d, Math.sin(a) * d, t.z - 0.12 - d * 0.1, Math.max(h * 0.5, (m > 1 ? 0.75 : 1.15) * rr), 0, h, cellOf(ART.bush, u(90 + i)), 0.88 + 0.24 * u(95 + i));
+        abreast(k + i, Math.max(h * 0.5, (m > 1 ? 0.75 : 1.15) * rr), h, 1).forEach(([x, y, s], j) => put(t, CROWN, k + i + j, Math.cos(a) * d + x, Math.sin(a) * d + y, t.z - 0.12 - (d + Math.hypot(x, y)) * 0.1, s, 0, h * (j ? 0.85 + 0.2 * u(110 + j) : 1), cellOf(ART.bush, u(90 + i + j)), 0.88 + 0.24 * u(95 + i + j)));
       }
       continue;
     }
     const [base, CH, w] = shape(t);
     if (t.leafy < 0.6 && !t.oak) { // bare: its limbs, or near a few sprays of twigs on those drawn (lidar.js)
-      put(t, t.near ? BARE_FAR : BARE, k, 0, 0, t.z, Math.max(w, 1), 0, base + CH, cellOf(ART.bare, u(21)));
+      const wide = 2 * w > 0.75 * (base + CH); // (a broad one: sprays of limbs on the trunk lidar.js gives it)
+      if (wide) abreast(k, w, base * 0.4 + CH, 1).forEach(([x, y, s], j) => put(t, t.near ? BARE_FAR : BARE, k + j, x, y, t.z, s, base * 0.6, base + CH, cellOf(ART.twigs, u(21 + j))));
+      else put(t, t.near ? BARE_FAR : BARE, k, 0, 0, t.z, Math.max(w, 1), 0, base + CH, cellOf(ART.bare, u(21)));
       if (t.near) for (const [x, y, z, s] of boughs(t, k)) put(t, BOUGH + 1, k, x, y, t.z, s * 1.1, z - s * 0.8, z + s * 1.4, cellOf(ART.twigs, hh(k, Math.round(z * 10))));
       continue;
     }
     const pine = t.kind === 2;
-    put(t, CROWN, k, 0, 0, t.z, w, base - (t.over ? 0 : CH * 0.03), base + CH, cellOf(pine ? ART.pine : t.kind === 1 ? ART.wide : ART.round, u(21)));
+    abreast(k, w, CH, pine ? 0.45 : 1).forEach(([x, y, s], j) => put(t, CROWN, k + j, x, y, t.z, s, base - (t.over ? 0 : CH * 0.03), base + CH * (j ? 0.84 + 0.16 * u(120 + j) : 1), cellOf(pine ? ART.pine : t.kind === 1 ? ART.wide : ART.round, u(21 + j)), j ? 0.93 + 0.14 * u(130 + j) : 1));
     if (!t.near) continue;
     const mid = base + CH * 0.5;
     boughs(t, k).forEach(([x, y, z, s], i) => {
@@ -93,7 +104,7 @@ export function crownCards(trees, sun, no) {
         for (let c = 0; c < 3; c++) U8[e * 4 + 12 + c] = Math.min(255, L[o + 7 + c] * 255);
         U8[e * 4 + 15] = L[o + 10];
         U16[e * 2 + 8] = Math.round(((col * SW + px) / AW) * 65535); U16[e * 2 + 9] = Math.round(((row * SH + py) / AH) * 65535);
-        I16[e * 2 + 10] = Math.round(((px / SW) * 2 - 1) * w * 100); I16[e * 2 + 11] = Math.round((z0 + (z1 - z0) * (1 - py / H)) * 100); I16[e * 2 + 12] = Math.round(Math.abs(w) * 200);
+        I16[e * 2 + 10] = Math.round(((px / SW) * 2 - 1) * w * 100); I16[e * 2 + 11] = Math.round((z0 + (z1 - z0) * (1 - py / H)) * 100); I16[e * 2 + 12] = Math.round((z0 + z1) * 50); // (its middle, which it is placed by)
       }
       I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i); v += 4; i += 6;
       const W = Math.abs(w);

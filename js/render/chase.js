@@ -558,7 +558,7 @@ export class ChaseView {
       if (low) base = Math.min(2.7, t.h * 0.6);
       const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over } }; // (stem: with woods on three sides, its crown is the wood's edge)
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if ((shrub && bd < 90) || (low && base < 2)) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);

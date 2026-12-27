@@ -301,17 +301,21 @@ void main() {
   vec2 r = vec2(uRot.y, -uRot.x);
   float far = length(d.xy), end = aC.w * 255.0, crown = step(205.0, end);
   vK = vec3(end < 205.0 || end > 225.0 ? 2.0 : end < 215.0 ? 1.0 - smoothstep(38.0, 56.0, far) : smoothstep(76.0, 98.0, far), end > 205.0 ? 1.0 : 0.0, end > 205.0 ? mod(end + 0.5, 2.0) - 0.5 : 0.0);
-  // (one gone for good is drawn as nothing at all)
-  d += (vK.x > 0.0 && (crown > 0.5 || far < end) ? 0.01 : 0.0) * vec3(r * aN.x, aN.y - aN.z * (1.0 - crown) * smoothstep(end * 0.7, end, far));
+  // (its middle, or a plant's foot, on a whole pixel, and its size in steps of a fiftieth: moved or grown by less than a pixel at a time,
+  // its leaves came and went. One gone for good is drawn as nothing at all)
+  float mid = crown * aN.z, on = vK.x > 0.0 && (crown > 0.5 || far < end) ? 0.01 : 0.0;
+  d.z += 0.01 * mid;
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
   float c2 = fwd * uRot.z - d.z * uRot.w;
-  float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
-  gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
+  float px = uLens.w * uLens.z, w = max(c2, 0.05), size = exp2(floor(log2(px / w) * 32.0 + 0.5) / 32.0);
+  vec2 at = floor(vec2(uLens.x * uLens.w + px * c0 / w, uLens.y * uLens.w - px * c1 / w) + 0.5);
+  at += on * size * vec2(aN.x, -uRot.z * (aN.y - mid - (1.0 - crown) * aN.z * smoothstep(end * 0.7, end, far)));
+  gl_Position = c2 < 0.3 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4((at.x * 2.0 / uSize.x - 1.0) * c2, (1.0 - at.y * 2.0 / uSize.y) * c2,
     (c2 - crown * min(0.6, c2 * 0.1)) * ${Z_A} - ${Z_B}, c2); // (a crown's leaves before its own trunk)
   vC = aC.rgb; vT = aW; vD = far;
-  vL = vec2(dot(uSun.xy, r) * clamp(aN.x * 3.0 / aN.z, -1.0, 1.0), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
+  vL = vec2(dot(uSun.xy, r) * (crown > 0.5 ? sign(aN.x) : clamp(aN.x * 3.0 / aN.z, -1.0, 1.0)), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
 const FS_B = `#version 300 es
 precision highp float;
