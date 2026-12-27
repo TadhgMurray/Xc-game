@@ -1042,6 +1042,13 @@ export class ChaseScenery {
     }
     return this._tuftCol.C;
   }
+  /** what grows here, for the graphics card (grassGL.js) @returns {{ dry: boolean, fall: boolean, Q: number, C: Float32Array }} */
+  grassOf() {
+    const th = this.th, G = this._grass;
+    G.dry = !!th.dry; G.fall = th.trees === 'bare' || th.trees === 'autumn' || !!th.leaves; G.Q = this.real ? 30 : 45; G.C = this.tuftColors();
+    return G;
+  }
+  _grass = { dry: false, fall: false, Q: 30, C: new Float32Array(36) };
   /** @type {{ key: string, C: Float32Array } | undefined} */ _tuftCol;
   /** the rows tufts() will ask for from here, worked out a row a step @returns {Generator<void, void>} */
   *tuftSteps() {

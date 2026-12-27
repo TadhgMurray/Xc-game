@@ -1571,10 +1571,9 @@ export class ChaseView {
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
-      const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
-      const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
-      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
-      if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
+      const scn = COPY_TEST ? null : this.scn, card = !!scn && gl.grass.ok && !(/** @type {any} */ (globalThis).__canvasTufts);
+      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card });
+      if (scn && !(card && gl.grass.ok)) scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
