@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { farSide, worn } from '../js/render/sideBarn.js';
+import { hideSun } from '../js/render/sunLight.js';
+import { readFile } from 'node:fs/promises';
 
 /** the barn's far side as the boxes it is made of, k px to a meter @param {number} k */
 function boxes(k) {
@@ -35,4 +37,15 @@ test('the ground out of its doors is bare by the door and grass by the end, with
     assert.ok(on[0] > 30, `${on[0]} of 40 by the door`); assert.ok(on[n - 1] < 6, `${on[n - 1]} at the end`);
     assert.ok(on.slice(1).every((v, i) => Math.abs(v - on[i]) < 12), `${on}`);
   }
+});
+
+test('a low sun behind the barn does not shine on its inside wall, and is itself again past its end', async () => {
+  const sun = { x: 300, y: 100, clear: 1, hid: 0 }, sc = /** @type {any} */ ({ W: 400, sun });
+  hideSun(sc, 50, 380, 60); assert.equal(sun.hid, 1);
+  hideSun(sc, 0, 40, 60); assert.equal(sun.hid, 1, 'what stands beside it does not bring it back');
+  sun.hid = 0; hideSun(sc, -200, 280, 60); assert.equal(sun.hid, 0, 'past its end');
+  sun.hid = 0; hideSun(sc, -200, 300, 60); assert.equal(sun.hid, 0.5, 'half of it at the edge');
+  // (the barn says so as it is drawn; and the sun is hidden by nothing when a frame begins, or one hidden from the side stayed so from behind)
+  assert.match(await readFile(new URL('../js/render/sideBarn.js', import.meta.url), 'utf8'), /hideSun\(sc, x \/ A,/);
+  assert.match(await readFile(new URL('../js/render/sunLight.js', import.meta.url), 'utf8'), /S\.hid = 0;/);
 });
