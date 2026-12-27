@@ -67,7 +67,15 @@ put('murmur',loop('354058',.7,8.7,.6,90,7000,flat=.5),['354058'])
 put('cheer',loop('346689',5,15,1,140,8000,flat=.5),['346689'])
 put('cheer',loop('346685',4.2,15,1,140,8000,flat=.5),['346685'])
 put('claps',loop('198320',1.5,10.5,.8,150,10000,flat=.6),['198320'])
-put('bell',[bit('32324',.35,2.35,300,9000,fo=.5),bit('32324',5.4,7.5,300,9000,fo=.5)],['32324'])
+# someone shaking a cowbell by its strap, three goes at it
+put('bell',[touch(bit('231275',a,b,300,9000,fi=.05,fo=.5),9) for a,b in[(1.6,5.2),(7.6,11.2),(12.6,16.2)]],['231275'])
+# a shout through a bullhorn: nothing low, nothing high, a hard honk in the middle, driven till it breaks up; and it comes back off the trees
+def horn(parts,gap,hard,lo,mid):
+    y=np.concatenate([np.r_[p,np.zeros(int(gap*SR))] for p in parts]+[np.zeros(int(.35*SR))]);y=filt(y,lo,3400,4);y=np.tanh(y/np.abs(y).max()*hard);y=filt(y+mid*filt(y,1100,1900),lo-40,4200,4);o=y.copy()
+    for t,v in((.09,.16),(.21,.1)): k=int(t*SR);o[k:]+=v*filt(y,None,1800)[:-k]
+    return o/np.sqrt((o*o).mean())*.08
+_go=bit('241581',0,.72,150,None,fi=.005,fo=.05);_go=np.interp(np.arange(0,len(_go)-1,.94),np.arange(len(_go)),_go);_h=[bit('328842',a,b,200,None,fi=.02,fo=.08,dn=.1) for a,b in[(.7,1.4),(2.75,3.5)]]
+put('horn',[horn(_h,.18,5,520,.9),horn([_h[0],_go],.15,3.5,450,.7)],['241581','328842'])
 put('air',loop('341267',.3,15,2,45,9000,flat=.4),['341267'])
 put('wind',loop('180328',.3,7,1,40,2500,flat=.5),['180328'])
 put('rain',[loop('414393',.5,12.5,1.5,150,9000,flat=.6),loop('192439',1,10,1.5,250,9000,flat=.8)],['414393','192439'])
