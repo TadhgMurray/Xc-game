@@ -30,7 +30,7 @@ export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
  * @typedef {{ real: boolean, pixel: boolean, sky: SkyKind, cool: string, us: boolean, teams: TeamLook[],
  *   clouds: HTMLCanvasElement, far: HTMLCanvasElement, mid: HTMLCanvasElement,
  *   blobs: Record<import('./sideSky.js').BlobKind, HTMLCanvasElement[]>, litter: HTMLCanvasElement[] | null,
- *   shadow: HTMLCanvasElement[] | null, clusters: import('./sideCamp.js').Cluster[], canopy: HTMLCanvasElement | null,
+ *   shadow: HTMLCanvasElement[] | null, clusters: import('./sideCamp.js').Cluster[], hills?: HTMLCanvasElement, canopy: HTMLCanvasElement | null,
  *   canopyPat?: CanvasPattern | null, soil: HTMLCanvasElement[], main: HTMLCanvasElement[],
  *   alt: HTMLCanvasElement[] | null, altP: number, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
  *   fanCache?: Map<number, import('./sideCrowd.js').FanSprite>, fanPpm: number }} SideState
@@ -124,7 +124,36 @@ export function sideSteps(sc) {
       S.altP = ALT_P[th.trees] ?? 0;
       S.alt = alt ? [0, 1, 2].map((i) => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : null;
     },
+    // snow that lay when the race began: on the trees, near and far, and the hills behind
+    ...((sc.race.weather?.lain ?? 0) > 0 ? [() => {
+      S.main = S.main.map((c, i) => snowOn(c, 0.05, 0.75, i)); S.alt = S.alt?.map((c, i) => snowOn(c, 0.04, 0.75, i + 9)) ?? null;
+      S.far = snowOn(S.far, 0.12, 0.8, 21, 0.3); S.mid = snowOn(S.mid, 0.06, 0.85, 22, 0.12);
+      S.hills = snowOn(sc.backTile, 0, 0, 23, 0.6);
+      for (const c of S.clusters) c.spr = snowOn(c.spr, 0.07, 0.8, 24);
+    }] : []),
   ];
+}
+
+/** A picture with snow on it: on whatever of it has nothing over it for `up` of its height, k of that, and `all` over the whole.
+ * @param {HTMLCanvasElement} c @param {number} up @param {number} k @param {number} salt @param {number} [all] */
+function snowOn(c, up, k, salt, all = 0) {
+  const [o, x] = canvas(c.width, c.height), w = c.width, h = c.height;
+  x.drawImage(c, 0, 0);
+  const im = x.getImageData(0, 0, w, h), a = im.data, src = a.slice(), n = Math.max(1, Math.round(up * h)), P = 4;
+  let sum = 0, seen = 0;
+  for (let p = 0; p < src.length; p += 64) if (src[p + 3] > 90) { sum += src[p] + src[p + 1] + src[p + 2]; seen++; }
+  const mean = sum / Math.max(1, seen);
+  for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) {
+    const p = (j * w + i) * 4;
+    if (src[p + 3] < 90) continue;
+    const r = n * (0.35 + hash((i / P | 0) * 131 + (j / P | 0), 700 + salt)), over = j - Math.round(r), open = up > 0 && (over < 0 || src[(over * w + i) * 4 + 3] < 90);
+    const lit = up < 0.055 && up > 0 && src[p] + src[p + 1] + src[p + 2] > mean * 1.22 && hash((i / 6 | 0) * 71 + (j / 6 | 0), 720 + salt) < 0.7; // (the clumps of leaves in the light)
+    let q = lit ? 0.7 : all;
+    if (open) q = k;
+    for (let e = 0; e < 3; e++) a[p + e] += ([238, 241, 246][e] - a[p + e]) * q;
+  }
+  x.putImageData(im, 0, 0);
+  return o;
 }
 
 // ------------------------------------------------------------------ per frame: sky and distance
