@@ -82,7 +82,7 @@ class Competition {
     }
   }
   /** a bar a little under their usual, at a height one would be put @returns {number} */
-  warmBar() { const step = this.tier === 'hs' ? 0.0254 : 0.01; return Math.round((this.me.M * 0.95) / step) * step; }
+  warmBar() { const step = this.tier === 'hs' ? 0.0254 : 0.01; return Math.ceil(Math.round((this.me.M * 0.95) / step) * step * 1000 - 1e-6) / 1000; }
   practiced() { return KNOWN.has(this.key); }
   /** @param {import('../field/act.js').Try} o @returns {Promise<Choice>} */
   async choose(o) {

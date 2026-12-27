@@ -75,6 +75,7 @@ class SprintView {
     let ov = $opt('.overlay', this.root);
     if (!ov) { ov = document.createElement('div'); ov.className = 'overlay'; this.root.appendChild(ov); }
     ov.innerHTML = html;
+    const out = $opt('[data-o=quit]', ov); if (out && this.opts.over) out.textContent = 'Decide it for me';
     // (Enter or the space bar still held from the race isn't a press on the card)
     ov.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
     return ov;

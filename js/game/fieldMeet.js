@@ -95,7 +95,7 @@ export function heightsAhead(M, F, n = 4) {
 export function comeIn(F, me, list) { const good = F.can[me].normal * (F.ev === HJ ? 0.925 : 0.9); return list.filter((h) => h <= good).at(-1) ?? list[0]; }
 /** Where a try put you, in words: '' if nowhere new. @param {Meet} M @param {Finished} was @param {Finished} now */
 export function moved(M, was, now) {
-  const a = was.rows.find((r) => r.i === M.me), b = now.rows.find((r) => r.i === M.me); if (!b?.place || b.mark === a?.mark) return ''; return b.place === 1 ? 'You lead!' : `That puts you ${ordinal(b.place)}.`;
+  const a = was.rows.find((r) => r.i === M.me), b = now.rows.find((r) => r.i === M.me); if (!b?.place || b.mark === a?.mark) return ''; return b.place === 1 ? 'You lead.' : `That puts you ${ordinal(b.place)}.`;
 }
 
 // ------------------------------------------------------------------ a multi
@@ -117,7 +117,7 @@ export function multiNeed(M, so, ev) {
 function byText(mm, tier) { if (tier !== 'hs') return mm < 1000 ? `${Math.max(1, Math.round(mm / 10))} cm` : `${(mm / 1000).toFixed(2)} m`; const i = Math.max(1, Math.round(mm / 25.4)); return i < 12 ? `${i} in` : `${Math.floor(i / 12)} ft${i % 12 ? ` ${i % 12} in` : ''}`; }
 /** The mark that is worth so many points. @param {number} ev @param {string} sex @param {number} pts @param {number} near where to look from */
 export function markWorth(ev, sex, pts, near) {
-  let lo = near * 0.4, hi = near * 1.8; const up = biggerWins(ev); for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (points(ev, m, sex) < pts === up) lo = m; else hi = m; } return (lo + hi) / 2;
+  let lo = near * 0.4, hi = near * 1.8; const up = biggerWins(ev); for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (points(ev, m, sex) < pts === up) lo = m; else hi = m; } return up ? Math.ceil(hi - 1e-6) : Math.floor(lo * 100 + 1e-6) / 100;
 }
 /** Two marks of a part, the better first. @param {number} ev @param {Row} a @param {Row} b */
 export const better = (ev, a, b) => compareMarks(ev, markOf(ev, a), markOf(ev, b));

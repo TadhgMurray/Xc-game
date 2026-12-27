@@ -82,7 +82,7 @@ export class Stage {
   }
   /** the shadow under somebody or something @param {Pt} q @param {number} rx @param {number} ry */
   shadow(q, rx, ry) { const x = this.fx; x.fillStyle = 'rgba(12,20,16,.38)'; for (let y = -Math.round(ry); y <= Math.round(ry); y++) { const h = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y / (ry + 0.5)) ** 2))); x.fillRect(Math.round(q.x) - h, Math.round(q.y) + y, h * 2, 1); } }
-  /** somebody @param {import('./figure.js').Pose} P @param {import('./figure.js').At} at @param {Who} who @param {{ hold?: Hold, floor?: number, flat?: number }} [o] floor: what's under them, m; flat: how round their shadow is */
+  /** somebody @param {import('./figure.js').Pose} P @param {import('./figure.js').At} at @param {Who} who @param {{ hold?: Hold, floor?: number, flat?: number }} [o] floor: what's under them, m; flat: how wide their shadow is */
   person(P, at, who, { hold, floor = 0, flat = 0.2 } = {}) {
     const J = joints(P, at, who.h), S = this.pt(at.al, at.ac, 0), c = this.pt(...J.hip), q = this.pt(J.hip[0] + 0.1, J.hip[1] + 0.05, floor); if (!S || !c) return J;
     if (q) { const rx = q.k * (0.42 - Math.min(0.16, Math.max(0, J.hip[2] - 0.95 - floor) * 0.1)); this.shadow(q, rx, rx * flat); }
