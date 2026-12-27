@@ -130,10 +130,12 @@ export function waterOf(sc) {
   const tint = /** @type {number[][]} */ ([]); // (as Scene.drawWeather lays them on: rgb, and how thick)
   if (dark > 0.02) tint.push([36, 44, 54, dark * 0.42]);
   if (sc.theme.heat && (!st || st.rain < 0.1)) tint.push([255, 200, 120, 0.06]);
+  // (and the fog's, thick at the horizon and none at one's feet: Scene.fog)
+  const wash = Math.round((st?.fog ?? 0) * 20) / 20, most = Math.ceil(wash * 38);
   // (at night less of it: the lamps' light doesn't lie on it as on grass, and it shone, paler than the sky over it)
   const S = skyStops(sc.theme, { dark, fog: st?.fog ?? 0, cloud: sc.frameNo ? cloudedOver(sc) : 0 }), by = (/** @type {string} */ c, /** @type {number} */ k) => hexToRgb(c).map((v) => v * k * (sc.light.lamps ? 0.7 : 1));
   const deep = by(mix('#4a6472', S[0][1], 0.22), 0.94), sky = by(mix(S[1][1], S[2][1], 0.35), 0.8), bank = by(mix('#37493f', S[0][1], 0.1), 0.95);
-  const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${bank}|${deep}|${sky}|${tint.join()}`, era = sc.quant?.era ?? null;
+  const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${bank}|${deep}|${sky}|${tint.join()}|${wash}`, era = sc.quant?.era ?? null;
   let w = WATER.get(sc);
   if (!w) WATER.set(sc, (w = { key: '', era: null, bank, deep, sky, gold: hexToRgb('#ffd98c'), path }));
   w.path = path;
@@ -143,9 +145,9 @@ export function waterOf(sc) {
   for (let i = 0; sc.quant && i <= ends[3]; i++) {
     const k = Number(i >= OWN) + Number(i >= WATER_STEPS), f = (i - ends[k]) / (ends[k + 1] - ends[k]);
     const c = at[k].map((v, j) => tint.reduce((u, q) => u + (q[j] - u) * q[3], v + (at[k + 1][j] - v) * f));
-    for (let m = 0; m < 27; m++) {
-      const [r, g, u] = [m % 3, Math.floor(m / 3) % 3, Math.floor(m / 9)].map((d, j) => clamp(Math.round(c[j]) + d - 1, 0, 255));
-      sc.quant.keep((r << 16) | (g << 8) | u);
+    for (let q = 0; q <= most; q++) {
+      const [r, g, u] = c.map((v, j) => Math.round(v + (FOG[j] - v) * q * 0.01));
+      for (let x = Math.max(0, r - 1); x <= Math.min(255, r + 1); x++) for (let y = Math.max(0, g - 1); y <= Math.min(255, g + 1); y++) for (let z = Math.max(0, u - 1); z <= Math.min(255, u + 1); z++) sc.quant.keep((x << 16) | (y << 8) | z);
     }
   }
   return w;

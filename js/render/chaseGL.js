@@ -20,9 +20,11 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
+import { roofsOf, sheltered } from './snow.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
-import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { SCRAPS } from '../data/roadScraps.js';
+import { bareAt, groundOf, laidAsphalt, onGround, railOut, roadPaint, shouldersOf, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { WATER_STEPS, waterOf } from './skyFill.js';
@@ -34,6 +36,7 @@ import { letGo } from './corners.js';
 import { job, wait, WAIT, workerOn } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 import { bytesOf } from './pixelStore.js';
+import { drawnAs } from '../sim/track.js';
 export { PixelImage };
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -169,14 +172,11 @@ void main() {
   vC = C; vW = uThin.w > 0.0 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
- * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color
- * @param {number[]} [c] q in the day's light */
-export function photoOwn(q, l, c = q) {
+ * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
+export function photoOwn(q, l) {
   const step = (/** @type {number} */ u, /** @type {number} */ a, /** @type {number} */ b) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const g = Math.max(q[1], 0.01);
-  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97)) *
-    (1 - (1 - step(c[0] / Math.max(c[1], 0.01), 0.88, 0.98)) * step(c[2] / Math.max(c[1], 0.01), 0.66, 0.8)) *
-    (1 - (1 - step(l, 0.75, 1)) * step(c[2] / Math.max(c[1], 0.01), 0.72, 0.84));
+  return step(l, 0.4, 0.7) * (1 - (1 - step(q[0] / g, 0.78, 0.84)) * step(q[2] / g, 0.92, 0.97));
 }
 // Solid terrain/course/roads/buildings pass: NO discard, NO uLace branch, NO gl_FragDepth -> full Early-Z.
 const FS = `#version 300 es
@@ -195,6 +195,20 @@ float vn(vec2 p) { // (steady: by the place on the ground)
   vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y);
 }
+#ifdef SNOW
+// snow lying (uFog.z: how much of it, 0 to 1): in patches that grow together, on what faces up, less where it is run on (trod)
+// (none under a roof: uRf, two each: its middle, which way it is long; half its length and width, its height, how much higher further in)
+uniform vec4 uRf[16]; uniform int uRn;
+float snowAt(vec3 p, float up, float d, float trod) {
+  for (int i = 0; i < uRn; i++) {
+    vec4 a = uRf[i * 2], b = uRf[i * 2 + 1];
+    vec2 e = p.xy - a.xy, q = b.xy - abs(vec2(dot(e, a.zw), e.y * a.z - e.x * a.w));
+    if (p.z < b.z + b.w * q.y) trod = max(trod, 2.0 * smoothstep(-0.3, 0.5, min(q.x, q.y)));
+  }
+  float q = vn(p.xy * 0.4 + 3.0) * 0.6 + mix(vn(p.xy * 2.1 + 9.0), 0.5, smoothstep(30.0, 80.0, d)) * 0.4, k = uFog.z * 1.15 - trod;
+  return smoothstep(0.42, 0.7, up) * smoothstep(q - 0.1, q + 0.08, k);
+}
+#endif
 void main() {
   float al = 1.0, ed = vN.z - 1.0;
   if (uWorn > 0.0 && ed < ${(2 * EDGE).toFixed(2)}) {
@@ -226,17 +240,17 @@ void main() {
       float pl = dot(ph, vec3(0.3, 0.59, 0.11)), bl = dot(gC, vec3(0.3, 0.59, 0.11));
       float rg = raw.r / max(raw.g, 0.01), bg = raw.b / max(raw.g, 0.01);
       float own = smoothstep(bl * 0.4, bl * 0.7, pl) * (1.0 - (1.0 - smoothstep(0.78, 0.84, rg)) * smoothstep(0.92, 0.97, bg));
-      own *= 1.0 - (1.0 - smoothstep(0.88, 0.98, ph.r / max(ph.g, 0.01))) * smoothstep(0.66, 0.8, ph.b / max(ph.g, 0.01)); // (teal once in the day's light)
-      own *= 1.0 - (1.0 - smoothstep(bl * 0.75, bl, pl)) * smoothstep(0.72, 0.84, ph.b / max(ph.g, 0.01)); // (gray and dark: a pine's shade, lifted to pale blue-gray rims)
       ph *= clamp(pl, bl * 0.86, bl * 1.18) / max(pl, 0.01);
       float grain = dot(c, vec3(0.3, 0.59, 0.11)) / max(bl, 0.03);
       c = mix(c, ph * mix(1.0, grain, 0.55), uPg.x * e * own);
     }
   }
   vec3 n = normalize(gN);
+#ifdef SNOW
+  if (uFog.z > 0.0 && (dot(gN, gN) > 0.5 || uGrid.w > 0.0)) c = mix(c, uSnowC, 0.94 * snowAt(vP, n.z, vD, uWorn > 0.0 && ed < 60.0 ? smoothstep(0.7, 2.2, ed) * 0.42 : 0.0));
+#endif
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
-  c = mix(c, uSnowC, uFog.z);
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
   o = vec4(c, al);
 }`;
@@ -276,11 +290,6 @@ void main() {
 }`;
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
 // replaces 16 varyings + 7 texture samplers + per-fragment normalize/branch with 3 varyings and 1 line in FS.
-/** a tree's corner d from the lens, in VS_T and the lace's VS */
-const TRUNK = `  // (a trunk standing in the open never under a pixel or so wide: its crown hung in the air on nothing. Its corners at
-  // the foot have which way they are from its middle, and how far,
-  // and how much thinner it gets by its crown: it ran out in the air under a high one)
-  if (aW.y < 0.5 && aN.z < 0.5) d.xy += normalize(aN.xy) * clamp(max(1.6, 7.0 * aN.z) * length(d.xy) / (uLens.z * uLens.w) - length(aN.xy), 0.0, 1.2);`;
 const VS_T = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aP;
@@ -292,7 +301,6 @@ uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC;
 out vec3 vCol;
 void main() {
   vec3 d = aP - uCam;
-${TRUNK}
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -304,9 +312,15 @@ ${TRUNK}
   if (aW.y > 0.5) {
     float l = dot(normalize(aN), uSun) + (aW.z - 0.5) * 0.5;
     tc = l > 0.55 ? aC * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? aC * 1.02 : l > -0.3 ? aC * 0.82 : aC * vec3(0.62, 0.66, 0.7);
-    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+#ifdef SNOW
+    tc = mix(tc, uSnowC, uFog.z * smoothstep(0.0, 0.6, normalize(aN).z));
+#endif
   } else {
+#ifdef SNOW
     tc = mix(aC, uSnowC, uFog.z * 0.6);
+#else
+    tc = aC;
+#endif
   }
   vCol = mix(tc, uSky, clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
@@ -353,7 +367,9 @@ void main() {
   vec3 c = vC, n = normalize(vN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
-  c = mix(c, uSnowC, uFog.z);
+#ifdef SNOW
+  c = mix(c, uSnowC, uFog.z * smoothstep(0.42, 0.7, n.z));
+#endif
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
   o = vec4(c, 1.0);
 }`;
@@ -387,15 +403,10 @@ void main() {
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
     float far = smoothstep(50.0, 145.0, vD);
-    // (thinned out close to the lens, and its far side seen from inside, a leaf at a time: by blocks half a meter wide
-    // it broke into shards as the lens went through it)
-    if (dot(n, e) < 0.0 && hash3(floor(vP * 6.0) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
-    if (vD < 7.0 && hash3(floor(vP * 14.0)) > smoothstep(2.0, 7.0, vD)) discard;
+    if (dot(n, e) < 0.0 && hash3(floor(vP * 2.2) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
+    if (vD < 4.0 && hash3(floor(vP * 2.2)) > smoothstep(1.5, 4.0, vD)) discard;
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
-    // (vW.w: the seam around a crown drawn up from the course, and how its faces really lie there: seen edge on, leaves on one were
-    // a thin straight line. Farther off only those, but for a crown all but flat (2 more): broken up all around, the sky was seen through it in a slit)
-    if (vW.w > 0.0) { float lie = abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), e)); rim = max(rim, max(vW.w > 1.5 ? vW.w - 2.0 : vW.w * (1.0 - smoothstep(0.2, 0.5, lie) * smoothstep(12.0, 26.0, vD)), 1.0 - 2.5 * lie)); }
     float thr = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
     float fillBonus = (1.0 - vW.x) * 0.9;
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
@@ -411,16 +422,21 @@ void main() {
     vec3 c = vC;
     vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
     if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
-    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+#ifdef SNOW
+    if (uFog.z > 0.0) tc = mix(tc, uSnowC, 0.9 * smoothstep(-0.04, 0.04, n.z + (leaf - 0.5) * 1.3 - mix(1.3, 0.1, uFog.z)));
+#endif
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
   // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
   vec3 q = floor(vP * 2.2);
   float h = hash3(q);
-  if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
-  if (vD < 4.0 && hash3(floor(vP * 14.0) + 3.1) > smoothstep(1.5, 4.0, vD)) discard;
+  if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
+#ifdef SNOW
   vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
+#else
+  vec3 tc = vC;
+#endif
   o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
 }`;
 
@@ -547,11 +563,15 @@ export class GroundGL {
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
+    /** what keeps snow off the ground, on a day of it @type {import('./snow.js').Roof[]} */ this.roofs = [];
+    /** those near, as the card has them */ this._rf = new Float32Array(64);
     /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
-    this.prog = this.program(VS, FS, 'solid');
-    this.progL = this.program(VS.replace('vec3 d = P - uCam;', `vec3 d = P - uCam;\n${TRUNK}`), FS_LACE, 'lace');
-    this.progT = this.program(VS_T, FS_T, 'tree');
-    this.progC = this.program(VS_CAR, FS_CAR, 'car');
+    // (with no word of snow in them on a day it can't lie: what was asked of each pixel for it cost a millisecond a frame)
+    const day = (/** @type {string} */ src) => (v.sc.race.weather?.canSnow ? src.replace('\n', '\n#define SNOW\n') : src);
+    this.prog = this.program(VS, day(FS), 'solid');
+    this.progL = this.program(VS, day(FS_LACE), 'lace');
+    this.progT = this.program(day(VS_T), FS_T, 'tree');
+    this.progC = this.program(VS_CAR, day(FS_CAR), 'car');
     /** @type {WebGLProgram | null} open water's, where there is any */ this.progW = v.water()?.length ? this.program(VS, FS_W, 'water') : null;
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
@@ -1359,7 +1379,7 @@ export class GroundGL {
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uWorn', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
+      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB', 'uRf', 'uRn']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
   }
@@ -1589,7 +1609,8 @@ export class GroundGL {
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
     const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
-    if (paint) this.meshes.push(paint);
+    const onRoads = roadPaint(v).length > 0; // (on the mapped roads: over them)
+    if (paint && !onRoads) this.meshes.push(paint);
     for (const o of tracksOf(v)) this.meshes.push(yield* this.marksMesh(o, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
@@ -1601,6 +1622,7 @@ export class GroundGL {
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
+      if (paint && onRoads) this.meshes.push(paint);
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
@@ -1799,17 +1821,13 @@ export class GroundGL {
         if (fall && broad && H(i, 4) < 0.85) {
           const a = rgb(AUTUMN[Math.floor(H(i, 5) * AUTUMN.length)]);
           col = /** @type {[number, number, number]} */ (a.map((c, k) => c * 0.75 + own[k] * 0.25));
-        } else {
-          // (no crown is blue, or violet: that is the photograph's shade, not its leaves)
-          own[2] = Math.min(own[2], 0.82 * own[1]);
-          col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
-        }
+        } else col = /** @type {[number, number, number]} */ (own.map((c, k) => c * 0.65 + col[k] * 0.35));
       }
       if (!bare && !t.L.shrub) { // each its own shade: a wood of one green had no trees in it
         const k = 0.86 + 0.42 * H(i, 7), warm = 0.94 + 0.16 * H(i, 8);
         col = [Math.min(1, col[0] * k * warm), Math.min(1, col[1] * k), Math.min(1, col[2] * k)];
       }
-      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub, over: !!t.L.over,
+      return { x: t.x, y: t.y, z: this.land(t.x, t.y), h: t.h, base: t.L.base, r: t.L.r, near: t.L.near, open: t.L.open, stem: !!t.L.stem, shrub: !!t.L.shrub,
         leafy: oak ? 0.8 : bare ? 0.45 : 0.9, col: t.L.shrub ? scrubCol(i, pc) : col, oak };
     };
     // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
@@ -1861,7 +1879,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -1990,7 +2008,7 @@ export class GroundGL {
     const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [P, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of [...coursePaint(v), ...roadPaint(v)]) {
       const c = rgb(col);
       let prev = -1, s = 0;
       P.forEach(([x, y], i) => {
@@ -2009,7 +2027,7 @@ export class GroundGL {
     }
     if (!I.length) return null;
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
@@ -2023,6 +2041,7 @@ export class GroundGL {
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
     let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
+      const i = groundOf(v).findIndex((q) => q.rows === rows);
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
@@ -2048,11 +2067,13 @@ export class GroundGL {
           I.push(q - 1, q, p - 1, q, p, p - 1);
         }));
       };
-      if (road) for (const e of [0, 1]) strip(rows.map((r) => {
-        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
-        return e ? [a, o] : [o, a];
-      }), ROAD.shoulder, !e, !!e);
+      if (road) for (const { rows: R, end } of shouldersOf(v, i)) strip(R, ROAD.shoulder, !end, !!end);
       strip(rows, col, !road, !road);
+      // (an island in a road: a curb of concrete all around it)
+      if (g.isle) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.3) / l, a[1] + ((a[1] - b[1]) * 0.3) / l];
+        return e ? [a, o] : [o, a];
+      }), '#bdb9ac', false, false);
       up++;
       // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
       if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
@@ -2184,7 +2205,7 @@ export class GroundGL {
       // dry and brown, it stays)
       const r = rgb(ref), over = (/** @type {number} */ k, /** @type {number} */ least, /** @type {number} */ w) =>
         clamp((c[2] / Math.max(c[k], 0.01) - Math.max(r[2] / Math.max(r[k], 0.01), least)) / w, 0, 1);
-      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01), c) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
+      const own = bare ? photoOwn(q, l / Math.max(rL, 0.01)) : 1 - Math.min(over(1, 0.58, 0.06), over(0, 0.74, 0.1));
       return mix(`#${h(c[0])}${h(c[1])}${h(c[2])}`, ref, 1 - 0.85 * own);
     };
     /** @type {number[]} */ const V = [];
@@ -2208,7 +2229,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : drawnAs(tr, i);
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
@@ -2286,11 +2307,14 @@ export class GroundGL {
    * @param {WebGLTexture} grit @returns {Generator<unknown, void>}
    */
   *structMesh(grit) {
-    const L = this.v.structs ?? [];
+    const L = this.v.structs ?? [], snowy = this.v.sc.race.weather?.canSnow;
     if (!L.length) return;
+    /** @type {{ V: Float32Array, I: ArrayLike<number> } | null} */ let roofs = null;
+    if (snowy) { this.roofs.push(...roofsOf(L, landOf(this.v))); yield; }
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
+      if (snowy) { roofs ??= { V, I }; sheltered(V, I, roofs.V, roofs.I); yield; }
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
@@ -2322,6 +2346,17 @@ export class GroundGL {
     return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true, late };
   }
 
+  /** the roofs near the lens, for the snow (snowAt) @param {Record<string, WebGLUniformLocation | null>} U */
+  underRoofs(U) {
+    const c = this.v.cam, A = this._rf;
+    let n = 0;
+    if (this.roofs.length) {
+      const near = this.roofs.map((r) => ({ r, d: Math.hypot(r[0] - c.x, r[1] - c.y) - r[4] })).filter((q) => q.d < 160).sort((a, b) => a.d - b.d);
+      for (const { r } of near.slice(0, 8)) A.set(r, n++ * 8);
+    }
+    if (n) this.gl.uniform4fv(U.uRf, A);
+    this.gl.uniform1i(U.uRn, n);
+  }
   /** Precompute frustum plane normals once per frame for fast O(1) AABB culling in seen() and depth(). */
   prepFrustum() {
     const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W, F = v.F;
@@ -2545,7 +2580,7 @@ export class GroundGL {
     gl.disable(gl.CULL_FACE);
     const cam = v.cam, az = th.sun[0] * Math.PI * 2, el = 0.6;
     const sx = Math.cos(az) * Math.cos(el), sy = Math.sin(az) * Math.cos(el), sz = Math.sin(el);
-    const sn = clamp(snow * 0.8, 0, 0.8);
+    const sn = clamp(snow, 0, 1);
     /** @param {Record<string, WebGLUniformLocation | null>} U */
     const setCommon = (U) => {
       gl.uniform3f(U.uCam, cam.x, cam.y, cam.z);
@@ -2558,9 +2593,10 @@ export class GroundGL {
       gl.uniform3f(U.uSnowC, 0.93, 0.945, 0.965);
     };
     const u = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.u), uL = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uL), uT = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uT);
-    let curP = /** @type {WebGLProgram | null} */ (this.prog);
+    let curP = this.prog;
     gl.useProgram(curP);
     setCommon(u);
+    if (sn > 0) this.underRoofs(u);
     let laceInit = false, treeInit = false;
     const useSolid = () => { if (curP !== this.prog) { curP = this.prog; gl.useProgram(curP); } };
     /** @param {Record<string, WebGLUniformLocation | null>} W */
@@ -2602,13 +2638,13 @@ export class GroundGL {
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
       if (m.lines) {
-        if (m.late && !this.v._laid) return;
+        if (m.late && !this.v._laid) continue;
         useLace();
         gl.disable(gl.CULL_FACE);
         gl.uniform2f(uL.uBias, m.bias[0], m.bias[1]);
         gl.uniform3f(uL.uRope, 0, 0, ropeNear);
         this.drawParts(m, 0, true);
-        return;
+        continue;
       }
       if (m.lace) {
         // Near/mid trees (< SOLID) use alpha-tested FS_LACE; far trees (>= SOLID) use zero-sampler per-vertex progT.
@@ -2623,7 +2659,7 @@ export class GroundGL {
           gl.enable(gl.CULL_FACE);
           this.drawParts(m, 2, true, maxTreeD);
         }
-        return;
+        continue;
       }
       const W = m.water && this.progW ? this.uW : null, q = W ?? u;
       if (W) useWater(W); else useSolid();
@@ -2638,7 +2674,7 @@ export class GroundGL {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);
         gl.disable(gl.BLEND);
-        return;
+        continue;
       }
       if (m.grid) { this.drawGrid(m, { cam, cy: v.cy_, sy: v.sy_, cp: v.cp_, sp: v.sp_, px: v.F * dpr }); continue; }
       this.drawParts(m, 0, !!W);
@@ -2659,6 +2695,7 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     if (pre) { TG?.warm(this.cv.width, this.cv.height); return; }
+    if (TG && v.scn) TG.paint(v.scn.tuftColors());
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)

@@ -43,4 +43,8 @@ test('water has the sky in it: gray under a gray one, and every shade of it kept
   const over = hexToRgb(skyStops(TH, { dark: 0, fog: 0, cloud: 0 })[1][1]);
   for (let k = 0; k < 3; k++) assert.ok(A.sky[k] < over[k] * 0.9 && A.deep[k] < A.sky[k] && A.bank[k] < A.deep[k]);
   assert.equal(waterOf(a), A);
+  // (and with the fog over it, from none at one's feet to all of it at the horizon)
+  const f = sc('fog', 0); f.race.weather.state = () => ({ dark: 0, fog: 1, rain: 0 });
+  const F = waterOf(f);
+  for (let q = 0; q <= 0.38; q += 0.013) { const c = F.deep.map((v, k) => Math.round(v + ([225, 225, 218][k] - v) * q)); assert.ok(f.quant.has((c[0] << 16) | (c[1] << 8) | c[2]), `fog ${q}`); }
 });

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 
 globalThis.localStorage ??= { getItem: () => null, setItem() { /* */ }, removeItem() { /* */ } };
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
-const { ropesOf } = await import('../tools/ropecheck.mjs');
-const { PTS } = await import('../js/render/ropes.js');
+const { kinks, ropesOf } = await import('../tools/ropecheck.mjs');
+const { byWall, PTS } = await import('../js/render/ropes.js');
 const { meshZ } = await import('../js/render/ground.js');
 
 // a road crossed twice a lap; a figure of eight; a start as wide as the first lap's turn; fences, a track and a wall; laps on the same ground
@@ -26,6 +26,16 @@ for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wa
     }
   });
 }
+
+test('where two passes run side by side the rope goes on evenly, clear of the house there, and the fans stand behind it', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'cabell'), { div: 'colM', meters: 5000 }), r = ropesOf(v), R = v.ropes;
+  assert.deepEqual(kinks(R).map((k) => Math.round(k.s)), []);
+  assert.equal(r.inWay.length + r.fans.length, 0);
+  let by = 0;
+  for (let i = 0; i < R.n * (PTS + 1); i++) if (R.S[Math.floor(i / (PTS + 1)) * 2] > 3000 && byWall(v, R.P[i * 3], R.P[i * 3 + 1], 0.4)) by++;
+  assert.equal(by, 0, 'the house at 3070 m');
+  for (let mm = 3040; mm < 3110; mm++) { const f = v._fanI[mm]; if (f) assert.ok(!R.within(...v.side(v.at(f.s), f.side * (v.hw(f.s) + f.off))), `a fan in the rope at ${mm}`); }
+});
 
 test('the rope over the ground the field started on goes up once everyone is through, and unseen', async () => {
   const v = await viewOf(OPEN.find((c) => c.id === 'mtsac'), { div: 'hsB', meters: 4828 });

@@ -487,3 +487,6 @@ export class Track {
     this.refreshE();
   }
 }
+
+/** the ground at meter i as it is drawn: its own, unless the course says what a stretch of it looks like (`drawn`) @param {Track} tr @param {number} i @returns {Terrain} */
+export const drawnAs = (tr, i) => tr.course.drawn?.[tr.course.s[tr.sec[i]]?.[2]] ?? tr.terr[i];

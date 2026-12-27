@@ -181,7 +181,7 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /** @typedef {{ V: Float32Array, I: Uint32Array }} Laid */
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
- * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
+ * @param {import('./lidar.js').OsmFeat & { laid?: Float64Array, scraps?: number[][] }} osm laid: xcTracks.js laidAsphalt, scraps: roadScraps.js @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
  * @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels) @param {(number | null)[]} [levels] its waters' (lakes.js)
  * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
@@ -227,7 +227,7 @@ export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
 
-const TN = 19; // numbers a tree (packTrees)
+const TN = 18; // numbers a tree (packTrees)
 /** @param {import('./lidar.js').TreeIn[]} ts */
 function packTrees(ts) {
   const a = new Float64Array(ts.length * TN);
@@ -236,7 +236,7 @@ function packTrees(ts) {
     a[o] = t.x; a[o + 1] = t.y; a[o + 2] = t.z; a[o + 3] = t.h; a[o + 4] = t.base;
     a[o + 5] = t.r[0]; a[o + 6] = t.r[1]; a[o + 7] = t.r[2]; a[o + 8] = t.r[3];
     a[o + 9] = t.near ? 1 : 0; a[o + 10] = t.open ? 1 : 0; a[o + 11] = t.shrub ? 1 : 0; a[o + 12] = t.oak ? 1 : 0;
-    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0; a[o + 18] = t.over ? 1 : 0;
+    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0;
     o += TN;
   }
   return a;
@@ -246,7 +246,7 @@ function unpackTrees(a) {
   const ts = [];
   for (let o = 0; o < a.length; o += TN) {
     ts.push({ x: a[o], y: a[o + 1], z: a[o + 2], h: a[o + 3], base: a[o + 4], r: /** @type {[number, number, number, number]} */ ([a[o + 5], a[o + 6], a[o + 7], a[o + 8]]),
-      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], over: !!a[o + 18], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
+      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], shrub: !!a[o + 11], oak: !!a[o + 12], leafy: a[o + 13],
       col: /** @type {[number, number, number]} */ ([a[o + 14], a[o + 15], a[o + 16]]) });
   }
   return ts;
@@ -277,7 +277,7 @@ export const PACK = {
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
-    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks, laid: osm.laid, scraps: osm.scraps }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
   },
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
@@ -285,5 +285,5 @@ export const UNPACK = {
   parts: (a) => a,
   gridJob: (a) => a,
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
-  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}) }, ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}), ...(p.laid ? { laid: p.laid } : {}), ...(p.scraps ? { scraps: p.scraps } : {}) }, ...r],
 };
