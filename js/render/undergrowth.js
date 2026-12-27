@@ -30,9 +30,10 @@ export function brushOf(B) {
  * Where it all stands. @param {Brush} B @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hwL: ArrayLike<number>, n: number }} way
  * @param {Float32Array} T its trees (treesFlat)
  * @param {boolean} bare no leaves on them
+ * @param {number[][]} [water] the water by it, seen from the course as it is
  * @returns {Generator<void, Float32Array>} PN numbers a plant (the ground's height left 0)
  */
-export function* plantUnder(B, way, T, bare) {
+export function* plantUnder(B, way, T, bare, water = []) {
   const { X, Y, hwL, n } = way, C = 2, nx = B.nx * 4, ny = B.ny * 4, { x0, y0 } = B;
   // how far each 2 m of ground is from the course's edge, by the course (NIGH), and each 4 m of it farther out
   const E = new Float32Array(nx * ny).fill(1e9), roof = new Uint8Array(nx * ny), C4 = 4, mx = B.nx * 2, my = B.ny * 2, E4 = new Float32Array(mx * my).fill(1e9);
@@ -67,6 +68,22 @@ export function* plantUnder(B, way, T, bare) {
       for (let k = 1; k < m; k++) {
         const i = Math.floor((X[p] + (X[g] - X[p]) * k / m - x0) / C), j = Math.floor((Y[p] + (Y[g] - Y[p]) * k / m - y0) / C);
         if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) low[j * nx + i] = low[j * nx + i - 1] = low[j * nx + i + 1] = low[(j - 1) * nx + i] = low[(j + 1) * nx + i] = 1;
+      }
+    }
+  }
+  yield;
+  // and between the course and water beside it, to 26 m out, a creek is seen from the path
+  if (water.length) for (let p = 1; p < n - 1; p += 2) {
+    if (!(p % 201)) yield;
+    if (!inWater(water, X[p], Y[p], 28)) continue;
+    const dx = X[p + 1] - X[p - 1], dy = Y[p + 1] - Y[p - 1], L = Math.hypot(dx, dy) || 1;
+    for (const s of [-1, 1]) {
+      const ux = (-dy / L) * s, uy = (dx / L) * s, wide = hwL[p];
+      let d = 26;
+      while (d > 1 && !inWater(water, X[p] + ux * (wide + d), Y[p] + uy * (wide + d))) d -= 1.5;
+      for (; d > 1; d--) {
+        const i = Math.floor((X[p] + ux * (wide + d) - x0) / C), j = Math.floor((Y[p] + uy * (wide + d) - y0) / C);
+        if (i >= 0 && j >= 0 && i < nx && j < ny) low[j * nx + i] = 1;
       }
     }
   }
@@ -206,7 +223,7 @@ export function* setDown({ V, P }, land, no) {
 export function* underJob(B, way, T, o) {
   const hide = yield* woodCells(T, B);
   if (!B) return { hide, g: null, shade: null, art: null };
-  const all = yield* plantUnder(B, way, T, o.bare);
+  const all = yield* plantUnder(B, way, T, o.bare, o.water);
   let n = 0;
   for (let k = 0; k < all.length; k += PN) { // (none in a creek, and it is seen from the path)
     if (!(k % 7000)) yield;
