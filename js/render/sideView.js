@@ -9,6 +9,8 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from
 import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
+import { misty, mistOn } from './mist.js';
+import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
@@ -16,8 +18,10 @@ import {
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
-import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
-import { sunIn, easeTo } from './skyEase.js';
+import { pxFieldSide, pxCourseSide, pxLine } from './pixelGround.js';
+import { cloudedOver, fillSky, skyStops } from './skyFill.js';
+import { sideLamps } from './lightOver.js';
+import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
@@ -56,6 +60,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (bits) yield;
   ground(sc, ctx, s0, s1);
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1, false);
+  if (misty(sc)) mistOn(sc, ctx, sc.horizonY + (sc.H - sc.insetBottom) * 0.06);
   if (bits) yield;
   backObjects(sc, ctx, s0, s1);
   if (bits) yield;
@@ -64,6 +69,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1, true);
   drawWet(sc, ctx, s0, s1);
   if (bits) yield;
+  if (sc.light?.lamps && isXc(sc)) sideLamps(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
   sideGates(sc, ctx, s0, s1, 'back');
   if (bits) yield;
@@ -90,12 +96,16 @@ function sky(sc, ctx) {
   const [sxp, syp, col] = theme.sun, sunX = W * sxp, sunY = H * syp;
   // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
   // seconds the rain takes to build, rather than switching it off in one frame
-  const ov = (sc.sunE = easeTo(sc.sunE, sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0), sc.dtLast));
+  const lowSun = sc.light.hour === 'morning' || sc.light.hour === 'evening';
+  const ov = (sc.sunE = easeTo(sc.sunE, cloudedOver(sc), sc.dtLast));
   if (sc.pixel) {
-    // the pixel style: the sky in flat bands, the sun's glow in flat rings
-    bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, sc.horizonY + Hv * 0.1, W, 8, 0, H, sc.dpr);
-    for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
-      disc(ctx, sunX, sunY, r * H * (1 + 0.3 * ov), rgba(col, al * (1 - 0.4 * ov)));
+    // (the pixel style: its glow is in what the sky is filled with no harder than the sky itself, in no rings)
+    const st = sc.race.weather?.state(), foot = sc.horizonY + Hv * 0.1;
+    fillSky(sc, ctx, skyStops(theme, { dark: st?.dark ?? 0, fog: st?.fog ?? 0, cloud: ov }), foot, [foot, H - foot]);
+    if (!lowSun && ov < 1) {
+      const r = H * 0.42, g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, r);
+      g.addColorStop(0, rgba(col, 0.42 * (1 - ov))); g.addColorStop(0.3, rgba(col, 0.2 * (1 - ov))); g.addColorStop(0.65, rgba(col, 0.06 * (1 - ov))); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(Math.max(0, sunX - r), 0, r * 2, Math.min(foot, sunY + r));
     }
   } else {
     ctx.fillStyle = sc.skyGrad; ctx.fillRect(0, 0, W, H);
@@ -104,7 +114,8 @@ function sky(sc, ctx) {
     g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
+  if (lowSun) drawSun(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, ahead: false, clear: 1 - ov });
+  else if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
@@ -179,8 +190,9 @@ function stadium(sc, ctx) {
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);
     if (x == null || pr.k !== 'mast') continue;
-    drawMast(ctx, x, base, Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3),
-      mix('#f6f3df', haze, 0.15));
+    const up = Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2));
+    drawMast(ctx, x, base, up, mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
+    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.12 });
   }
   stands(sc, ctx, opp, (k) => kindH({ grand: sh, open: sh, none: tileH * 0.7 }, k));
   // the scoreboard stands on the infield, in front of the far side
@@ -190,6 +202,7 @@ function stadium(sc, ctx) {
     const bw = Math.min(sc.W * 0.13, 150), bhgt = bw * 0.42, y1 = base - Math.min(sh * 0.45, bhgt * 0.8);
     drawBoard(ctx, x - bw / 2, y1 - bhgt, x + bw / 2, y1, base + 4, boardInfo(sc.race), { frame: mix('#3a4048', haze,
       0.2) });
+    sc.shining.board = [x - bw / 2, y1 - bhgt, x + bw / 2, y1];
   }
 }
 
@@ -800,7 +813,7 @@ function ring(sc, ctx, r, [x, y], kpx) {
   ctx.strokeStyle = r.isPlayer ? r.tag ?? '#e2231a' : 'rgba(255,255,255,0.85)';
   ctx.lineWidth = Math.max(1.5, kpx * 0.05);
   ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
-  sc.steady.shade(x, y, 0.53 * kpx, 0.16 * kpx);
+  sc.steady.shade(x, y, 0.5 * kpx, 0.13 * kpx, ctx.lineWidth);
 }
 
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */

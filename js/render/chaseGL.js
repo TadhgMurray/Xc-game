@@ -982,6 +982,14 @@ export class GroundGL {
         col ? rgbOf(col) : WHITE, alpha, d, /** @type {any} */ (img));
   }
   /**
+   * Something see-through d from the lens, over what is behind it and never hiding what comes after (mist: a tent it
+   * lies halfway along was cut there). @param {() => void} put draws it, with quad
+   */
+  veil(put) {
+    const R = /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs), at = /** @type {WebGLTexture} */ (this.atlasTex), n = this.sn / (SPR * 4);
+    R.push([at, n, 0, true]); put(); R.push([at, this.sn / (SPR * 4), 0]);
+  }
+  /**
    * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
    * color. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), color @param {number} d
    * @param {number} alpha @param {number} dpr
@@ -1121,9 +1129,10 @@ export class GroundGL {
   /**
    * A shape of one color, its corners in P (canvas pixels, x, y, n numbers of them), as push of its triangles: Q has them two at a time, each
    * two's four corners by their place in P. @param {ArrayLike<number>} P @param {number} n @param {ArrayLike<number>} Q @param {string} css @param {number} alpha @param {number} d
+   * @param {ArrayLike<number>} D how much nearer than d each corner is, m
    */
   // eslint-disable-next-line max-params -- called for each runner's shadow, every frame
-  shade(P, n, Q, css, alpha, d) {
+  shade(P, n, Q, css, alpha, d, D) {
     const c = colorOf(css);
     if (!c || !(alpha * c[3] > 0.003)) return;
     let x0 = P[0], y0 = P[1], x1 = x0, y1 = y0;
@@ -1133,13 +1142,13 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height) return;
-    const z1 = 1 / Math.max(d, NEAR), col = pack(c), al = alpha * c[3], m = Q.length;
+    const col = pack(c), al = alpha * c[3], m = Q.length;
     this.svRoom(m * SPR);
     const V = (/** @type {Float32Array<ArrayBuffer>} */ (this.sv)), C = (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc));
     let o = this.sn;
     for (let i = 0; i < m; i++) {
       const e = Q[i] * 2;
-      V[o] = P[e]; V[o + 1] = P[e + 1]; V[o + 2] = z1; V[o + 3] = al; C[o + 4] = col; C[o + 5] = 0; o += SPR;
+      V[o] = P[e]; V[o + 1] = P[e + 1]; V[o + 2] = 1 / Math.max(d - D[Q[i]], NEAR); V[o + 3] = al; C[o + 4] = col; C[o + 5] = 0; o += SPR;
     }
     this.laid(/** @type {WebGLTexture} */ (this.atlasTex), o);
     this.box(x0, y0, x1, y1, null); this.soil(x0, y0, x1, y1);
@@ -1251,7 +1260,11 @@ export class GroundGL {
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc)), 0, this.sn);
     this.quadIndex(this.sn / (SPR * 4)); this.sendRows();
-    for (const [t, f, n] of /** @type {[WebGLTexture, number, number][]} */ (this.runs)) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
+    for (const [t, f, n, thin] of /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs)) {
+      if (thin) gl.depthMask(false);
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24);
+      if (thin) gl.depthMask(true);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)

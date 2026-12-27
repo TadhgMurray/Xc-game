@@ -2,6 +2,7 @@
 // draw, as much of one as the drawing reads and no more; then each picture's places, in one array of numbers handed back
 // and forth, so nothing is made for it.
 
+import { hourOf } from '../data/hours.js';
 import { BANDS } from '../sim/mudLines.js';
 import { figuresOf } from '../sim/relay.js';
 import { Track } from '../sim/track.js';
@@ -36,7 +37,7 @@ export const drawable = (race) => !race.onCourse;
  * @param {SceneRace} race */
 export function pictureOf(race) {
   return {
-    steeple: race.steeple ?? null, cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
+    steeple: race.steeple ?? null, cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, hour: hourOf(race), seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
     player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
     // (a relay: each team's runners, in the order they run, and its baton's color)
@@ -58,7 +59,7 @@ export function raceFrom(q) {
     vEq: 0, ph: r.ph, lean: 0, time: null, nj: 0, out: undefined,
   }))));
   /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
-  const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
+  const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, hour: q.hour, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
     player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
     done: false, steeple: q.steeple, cuts: q.cuts, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };

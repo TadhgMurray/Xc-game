@@ -888,6 +888,13 @@ export function lidarTrees(L) {
   return out;
 }
 
+/** those of them that are trees: the scan took light poles and pylons for trees too, over 20 m tall, a few meters across and on their own,
+ * and each was drawn as a pale tower or a lump on a stem @param {Lidar} L */
+export function standingTrees(L) {
+  const T = lidarTrees(L), tall = T.filter((t) => t.h > 8);
+  return T.filter((t) => t.h < 20 || t.base === 0 || Math.max(...t.r) > t.h / 8 || tall.some((o) => o !== t && Math.abs(o.x - t.x) < 14 && Math.hypot(o.x - t.x, o.y - t.y) < 14));
+}
+
 // ---------------------------------------------------------------- the trees as meshes
 /** a hash of integers to [0, 1) @param {number} a @param {number} b */
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
