@@ -95,7 +95,8 @@ function deep({ A, at, base, wide }, x, y, s, bend = 0, late = false) {
  */
 export function* ropeSteps(v, to) {
   const W = yield* wayOf(v), tr = v.sc.track, D = tr.D, mtsac = v.sc.course.id === 'mtsac', { A, first } = W;
-  const bridges = tr.features.filter((f) => f.type === 'bridge'), barns = tr.features.filter((f) => f.type === 'barn');
+  const bridges = v.bridgesOf(); // (those have rails)
+  const barns = tr.features.filter((f) => f.type === 'barn');
   /** each length of it: x, y, race meter a point @type {Run[]} */ const runs = [];
   /** the rope up already, by the squares it is in @type {Map<number, number[]>} */ const up = new Map();
   const E = new Float64Array(3 * (Math.floor(D) + 2));
