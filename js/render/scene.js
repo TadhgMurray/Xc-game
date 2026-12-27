@@ -6,7 +6,7 @@
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
-import { same } from './buildPool.js';
+import { same, waitOff } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
@@ -784,7 +784,9 @@ export class Scene {
       const ch = this.ensureChase();
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
-      if (!ch || !ch.warmUp(cap) || !lut) return false;
+      // (its code still on its way: it comes once the page is let go, so no spinning on it. A film spun for 20 s and 4 GB, and Chrome stopped it)
+      if (!ch) { if (lut) waitOff(); return false; }
+      if (!ch.warmUp(cap) || !lut) return false;
       if (this.landOnly) return true;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;
