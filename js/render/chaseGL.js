@@ -25,7 +25,7 @@ import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
-import { joined, meshOfSteps } from './solids.js';
+import { joined, meshOf, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -409,6 +409,7 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 const pack = (c) => (byte(c[0]) | (byte(c[1]) << 8) | (byte(c[2]) << 16) | 0xff000000) >>> 0;
 const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 const PACKED_WHITE = 0xffffffff;
+/** the color the runners' pictures are lit in just now (GroundGL.light) */ let LIT = PACKED_WHITE;
 /** how many sides an oval so many pixels from its middle to its edge is drawn with @param {number} r */
 function sidesOf(r) {
   if (r < 12) return r < 4 ? 6 : 8;
@@ -437,7 +438,7 @@ function keep(c, e) {
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
@@ -565,6 +566,29 @@ export class GroundGL {
     }
     this.fence = this.gl.fenceSync(this.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     this.gl.flush();
+  }
+  /**
+   * Each program drawn with once, a triangle of no size, in each state the meshes are drawn in: a driver finishes a shader only then, and it
+   * has the time now, while the workers make the trees. Left to preDraw, the race waited for them all at the end.
+   * @returns {Generator<unknown, void>}
+   */
+  *firstDraws() {
+    const gl = this.gl, o = yield* this.vaoOf(new Float32Array(3 * 13), new Uint32Array(3));
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(o.vao);
+    /** what, how, whether its depth is kept, its far sides left out, and it is mixed in with what is there
+     * @type {[WebGLProgram, number, boolean, boolean, boolean][]} */
+    const ways = [[this.prog, gl.TRIANGLES, true, false, false], [this.prog, gl.TRIANGLES, false, false, false], [this.prog, gl.TRIANGLES, true, true, false],
+      [this.prog, gl.TRIANGLES, false, false, true], [this.progL, gl.TRIANGLES, true, false, false], [this.progL, gl.LINES, false, false, false],
+      [this.progT, gl.TRIANGLES, true, true, false]];
+    for (const [p, how, deep, cull, mix] of ways) {
+      gl.useProgram(p); gl.depthMask(deep);
+      if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      if (mix) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND);
+      gl.drawElements(how, how === gl.LINES ? 2 : 3, gl.UNSIGNED_INT, 0);
+    }
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.bindVertexArray(null);
+    gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.vb); gl.deleteBuffer(o.eb);
+    gl.flush();
   }
   /**
    * A triangle of every mesh drawn in each way the race may draw it, in one corner pixel of preDraw's picture. A driver may
@@ -954,6 +978,8 @@ export class GroundGL {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
     gl.activeTexture(gl.TEXTURE0);
   }
+  /** how light the runners' pictures from here on are drawn: 1 as they are, less in a barn's shade @param {number} k */
+  light(k) { LIT = k === 1 ? PACKED_WHITE : pack([k, k * 0.98, k * 0.95]); }
   /**
    * A runner's picture, upright, from (x0, y0) to (x1, y1) (canvas pixels), alpha solid and d off: the corners push has of
    * the two triangles RecCtx.drawImage makes of it, written straight in (a pack's worth a frame).
@@ -968,7 +994,7 @@ export class GroundGL {
     let o = this.sn;
     for (let q = 0; q < 4; q++) {
       V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q > 1 ? y1 : y0; V[o + 2] = z1; V[o + 3] = alpha;
-      C[o + 4] = PACKED_WHITE; C[o + 5] = at + q; o += SPR;
+      C[o + 4] = LIT; C[o + 5] = at + q; o += SPR;
     }
     this.laid(/** @type {WebGLTexture} */ (ent.t ?? this.atlasTex), o);
     this.box(x0, y0, x1, y1, /** @type {any} */ (img)); this.soil(x0, y0, x1, y1);
@@ -1468,6 +1494,7 @@ export class GroundGL {
     this.photo = yield* this.photoOf(photoJ);
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
+    yield* this.firstDraws();
     const near = yield* this.wait(nearJ);
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
@@ -2188,6 +2215,7 @@ export class GroundGL {
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
   /**
@@ -2482,6 +2510,7 @@ export class GroundGL {
     }
     const maxTreeD = Math.max(720, fogD * 1.15);
     for (const m of this.meshes) {
+      if (m.sunny && !this.v.sunIn) continue;
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);
