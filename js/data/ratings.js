@@ -39,10 +39,10 @@ holyrood 5000 19vitpk 24 3 26 0 -10 6
 holyrood 6000 19vitpk 25 4 26 0 -10 6
 holyrood 8000 19vitpk 24 3 26 0 -10 6
 holyrood 10000 19vitpk 23 3 26 0 -11 6
-moesgaard 5000 1u3aqli 97 15 47 3 -11 42
-moesgaard 6000 1u3aqli 99 21 46 2 -12 41
-moesgaard 8000 1u3aqli 99 21 46 2 -12 41
-moesgaard 10240 1u3aqli 100 22 46 2 -11 41
+moesgaard 5000 am2xztlap2 105 28 46 3 -13 43
+moesgaard 6000 am2xzt5q4999 104 27 45 2 -13 41
+moesgaard 8000 am2xzt1vk5wyu 104 27 45 2 -13 42
+moesgaard 10240 am2xzt1gpnm10 102 25 45 2 -12 41
 bathurst 5000 2jna7a 30 10 16 4 -6 5
 bathurst 6000 2jna7agwxqse 30 11 16 4 -7 6
 bathurst 8000 2jna7a1d5cky 29 11 16 4 -7 6
