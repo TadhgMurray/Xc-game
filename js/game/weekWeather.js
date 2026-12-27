@@ -13,7 +13,7 @@ import { meetMonth, weekMonth } from './schedule.js';
  */
 export const meetForecastFor = (c, meet) => (meet && !meet.track
   ? meetForecast(courseById(meet.course), (c.mp?.fseed ?? c.seed) + c.season * 7919, `${meet.key}:${meet.name}`,
-      meetMonth(c.tier, c.sched, meet))
+      meetMonth(c.tier, c.sched, meet), !!c.mp && 'was' in c.mp && !!c.mp.was)
   : null);
 
 /**
