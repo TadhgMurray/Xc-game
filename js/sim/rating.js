@@ -30,7 +30,7 @@ import { buildPlan } from './plan.js';
 import { physiology, trackPhysiology } from './athlete.js';
 import { courseById, DIVISIONS, eventName } from '../data/courses.js';
 import { altitudeCS } from '../data/oval.js';
-import { isSteeple, evMeters } from '../data/events.js';
+import { isSteeple, evMeters, kindOf } from '../data/events.js';
 import { clamp, lerp, smooth, fmtTime } from '../util.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -482,6 +482,7 @@ const K1000 = { M: 1.054, F: 1.028 };
 export function rate(time, o) {
   const course = o.course == null ? null : theCourse(o.course);
   if (!course || !(time > 0) || !isFinite(time) || !(o.D > 0)) return null;
+  if (course.track && (kindOf(o.ev ?? 0) || kindOf(o.D))) return null; // (a sprint, a jump or a throw says nothing of a 5000 m)
   const sex = o.sex ?? 'M', K = course.track ? eventK(o.D, o.ev, sex) : null;
   if (K) {
     const r = rate(time / K.k, { ...o, course, D: K.D, ev: 0 });

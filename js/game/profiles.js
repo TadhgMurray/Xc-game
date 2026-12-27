@@ -7,6 +7,7 @@
 
 import { store } from '../util.js';
 import { courseById, eventName, xcDist } from '../data/courses.js';
+import { biggerWins, kindOf } from '../data/events.js';
 import { fullName } from '../sim/athlete.js';
 import { wayKey } from '../sim/route.js';
 import { KIT_KEYS } from './multi.js';
@@ -16,7 +17,7 @@ import { lookup } from './f2types.js';
  * @typedef {{ races: number, wins: number, pods: number }} Counts
  * @typedef {{ t: number, where: string, at: number }} PB
  * @typedef {'quick' | 'career' | 'online' | 'league'} RecentMode
- * @typedef {{ id: string, d: number, what: string, where: string, pl: number, of: number, t: number, mode: RecentMode,
+ * @typedef {{ id: string, d: number, what: string, where: string, pl: number, of: number, t: number, ev?: number, mode: RecentMode,
  *   vs?: string }} Recent
  * @typedef {'career' | 'coach' | 'manager' | 'shared'} SaveKind
  * @typedef {{ kind: SaveKind, name: string, line: string, races: number, wins: number, titles: number, at: number,
@@ -36,7 +37,7 @@ import { lookup } from './f2types.js';
  *   event?: number | string | null, venue?: string | null, place?: number | null, time?: number | null }} OldRace
  * @typedef {Omit<SaveLike, 'history'> & { ath: import('./f2types.js').Athlete, seed: number, history: OldRace[],
  *   prs?: Partial<Record<string, { time: number } | null>>,
- *   track?: { prs?: Partial<Record<string, { time: number, venue?: string } | null>> } }} OldCareer
+ *   track?: { prs?: Partial<Record<string, { time?: number, mark?: number, venue?: string } | null>> } }} OldCareer
  *   a career save as an older version may have left it
  */
 
@@ -250,7 +251,7 @@ const MODES = /** @type {const} */ (['quick', 'career', 'online', 'league']);
 const KINDS = /** @type {const} */ (['career', 'coach', 'manager', 'shared']);
 /** @param {Obj} r @returns {Recent} */
 const cleanRecent = (r) => ({ id: String(r.id), d: num(r.d), what: cleanName(r.what, '', 60), where: cleanName(r.where, '', 60),
-  pl: cnt(r.pl), of: cnt(r.of), t: num(r.t), mode: oneOf(r.mode, MODES, 'quick'),
+  pl: cnt(r.pl), of: cnt(r.of), t: num(r.t), ...(kindOf(num(r.ev)) ? { ev: num(r.ev) } : {}), mode: oneOf(r.mode, MODES, 'quick'),
   ...(r.vs ? { vs: cleanName(r.vs, '') } : {}) });
 /** @param {Obj} v @returns {SaveSum} */
 const cleanSave = (v) => ({ kind: oneOf(v.kind, KINDS, 'career'), name: cleanName(v.name, ''),
@@ -275,8 +276,8 @@ export function h2hTotals(s) {
 // --- recording a race ------------------------------------------------------------------------
 /**
  * @typedef {{ id: string, d: number, key: string | null, what: string, where: string, t: number, pl: number,
- *   of: number, mode: string, vs: { id: string, name: string, won: boolean }[] }} RaceResult
- * (id: unique for the race and runner)
+ *   of: number, mode: string, ev?: number, best?: number | null, vs: { id: string, name: string, won: boolean }[] }} RaceResult
+ * (id: unique for the race and runner; ev: a sprint's, jump's, throw's or multi's code, t its mark; best: what counts for a PR, where that isn't t: null, none)
  */
 /**
  * Count a result for a profile. Returns false if this race was already counted.
@@ -289,17 +290,21 @@ export function recordResult(p, res, device) {
   if (!okKey(res.id) || s.seen.includes(res.id) || s.recent.some((r) => r.id === res.id)) return false;
   s.seen.push(res.id); if (s.seen.length > SEEN) s.seen.splice(0, s.seen.length - SEEN);
   count((s.c[device] ??= { races: 0, wins: 0, pods: 0 }), res.pl);
-  if (res.key && res.t > 0) notePb(s, res.key, res);
+  if (res.key && res.t > 0) notePb(s, res.key, res.best === undefined ? res : { ...res, t: res.best ?? 0 });
   for (const v of res.vs) if (okId(v.id) && v.id !== p.id) meet(s, v, device);
   s.recent.unshift(cleanRecent({ ...res, vs: res.vs.map((v) => v.name).filter(Boolean).join(', ') }));
   s.recent.sort((a, b) => b.d - a.d);
   if (s.recent.length > RECENT) s.recent.length = RECENT;
   return true;
 }
+/** The event a PR's key is for (a jump's, a throw's or a multi's PR is kept in t too, whole millimeters or points), 0 for a course. @param {string} key */
+export const pbEvent = (key) => (key.startsWith('t|') ? Number(key.slice(2)) || 0 : 0);
+/** @param {string} key @param {number} t @param {{ t: number } | undefined} pb */
+const isPb = (key, t, pb) => !pb || (biggerWins(pbEvent(key)) ? t > pb.t : t < pb.t - 0.0005);
 /** @param {Stats} s @param {string} key @param {RaceResult} res */
 function notePb(s, key, res) {
   const pb = lookup(s.pb, key);
-  if (!pb || res.t < pb.t - 0.0005) s.pb[key] = { t: +res.t.toFixed(3), where: res.where || '', at: res.d };
+  if (res.t > 0 && isPb(key, res.t, pb)) s.pb[key] = { t: +res.t.toFixed(3), where: res.where || '', at: res.d };
   if (res.pl > 0) bestPlace(s, key, res.pl);
 }
 /** @param {Counts} c @param {number} pl */
@@ -359,6 +364,16 @@ export function noteRace(race, { mode = 'quick', device = null, at = now() } = {
   return done;
 }
 /**
+ * Count a jump, a throw, a sprint or a multi (js/game/eventBook.js) for a profile here, the active one unless another is named.
+ * @param {{ ev: number, id: string, t: number, best: number | null, pl: number, of: number, where: string, what: string, mode: string, at?: number, profile?: string | null }} o
+ */
+export function noteMark({ at = now(), profile, ...o }) {
+  const st = loadProfiles(), p = st.list.find((x) => x.id === (profile ?? st.active));
+  if (!p || !recordResult(p, { ...o, d: at, key: pbKey(null, o.ev, true), vs: [] }, st.device)) return false;
+  saveProfiles(st);
+  return true;
+}
+/**
  * A lone player's profile: in a career race the one that owns the career, else the active one.
  * @param {import('./f2types.js').Race} race @param {ProfileStore} st
  */
@@ -385,12 +400,12 @@ function raceMode(race, mode) {
 /**
  * Merge two maps key by key (keys of `a` first).
  * @template T @param {Record<string, T>} a @param {Record<string, T>} b
- * @param {(x: T | undefined, y: T | undefined) => T} f
+ * @param {(x: T | undefined, y: T | undefined, k: string) => T} f
  * @returns {Record<string, T>}
  */
 const mergeBy = (a, b, f) =>
   Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])]
-    .map((k) => [k, f(lookup(a, k), lookup(b, k))]));
+    .map((k) => [k, f(lookup(a, k), lookup(b, k), k)]));
 /**
  * The one `better` picks, or whichever exists.
  * @template T @param {T | undefined} x @param {T | undefined} y @param {(x: T, y: T) => boolean} yBetter @returns {T}
@@ -404,7 +419,7 @@ export function mergeStats(a0, b0) {
   for (const r of [...a.recent, ...b.recent]) if (!rec.has(r.id)) rec.set(r.id, r);
   return {
     c: mergeBy(a.c, b.c, COUNTS.merge),
-    pb: mergeBy(a.pb, b.pb, (x, y) => pick(x, y, (p, q) => q.t < p.t)),
+    pb: mergeBy(a.pb, b.pb, (x, y, k) => pick(x, y, (p, q) => (biggerWins(pbEvent(k)) ? q.t > p.t : q.t < p.t))),
     best: mergeBy(a.best, b.best, (x, y) => Math.min(x ?? 1e9, y ?? 1e9)),
     h2h: mergeBy(a.h2h, b.h2h, (x, y) => ({ n: (y?.n ?? '') || (x?.n ?? ''),
       c: mergeBy(x?.c ?? {}, y?.c ?? {}, WL.merge) })),
@@ -495,10 +510,12 @@ function backfill(p, { career = null, book = null }) {
     setPb(p.stats, trk ? pbKey(null, r.D, true) : pbKey(r.venue, r.D, false), r.t, r.vn || '');
   }
 }
+/** What a past result was: its time, or a jump's, a throw's or a multi's mark. @param {{ event?: unknown, track?: unknown, time?: number | null, mark?: number | null }} h */
+const markIn = (h) => (h.track && biggerWins(/** @type {number} */ (h.event)) ? h.mark : h.time) ?? 0;
 /** @param {Stats} s @param {OldCareer} career */
 function backfillCareer(s, career) {
   const c = lookup(s.c, 'saved') ?? (s.c.saved = { races: 0, wins: 0, pods: 0 });
-  const runs = career.history.filter((h) => h.place && (h.time ?? 0) > 0);
+  const runs = career.history.filter((h) => h.place && markIn(h) > 0);
   for (const h of runs) {
     count(c, h.place ?? 0);
     if (h.track) {
@@ -508,7 +525,7 @@ function backfillCareer(s, career) {
   for (const h of runs.slice(-RECENT).reverse()) {
     const where = h.track ? h.venue ?? '' : course(h.course)?.name ?? '';
     const id = `bf${career.seed}-${h.s}-${h.key}-${(h.event ?? 0) || h.dist}`;
-    s.recent.push(cleanRecent({ id, d: 0, what: h.meet, where, pl: h.place, of: h.of, t: h.time, mode: 'career' }));
+    s.recent.push(cleanRecent({ id, d: 0, what: h.meet, where, pl: h.place, of: h.of, t: markIn(h), ev: h.track && typeof h.event === 'number' ? h.event : 0, mode: 'career' }));
   }
   careerPbs(s, career);
   const sum = saveSummary('career', career);
@@ -521,11 +538,12 @@ function careerPbs(s, career) {
     if (v && v.time > 0) setPb(s, pbKey(cid, +D, false, way ? '|r' : ''), v.time, course(cid)?.name ?? '');
   }
   for (const [D, v] of Object.entries(career.track?.prs ?? {})) {
-    if (v && v.time > 0) setPb(s, pbKey(null, +D, true), v.time, v.venue ?? '');
+    const t = v && (biggerWins(D) ? v.mark : v.time);
+    if (v && t && t > 0) setPb(s, pbKey(null, +D, true), t, v.venue ?? '');
   }
 }
 /** @param {Stats} s @param {string} key @param {number} t @param {string} where */
 function setPb(s, key, t, where) {
   const pb = lookup(s.pb, key);
-  if (!pb || pb.t > t + 0.0005) s.pb[key] = { t: +(+t).toFixed(3), where, at: 0 };
+  if (isPb(key, t, pb)) s.pb[key] = { t: +(+t).toFixed(3), where, at: 0 };
 }

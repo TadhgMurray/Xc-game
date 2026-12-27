@@ -9,7 +9,7 @@
 // where a meter of oval is worth more or less than a meter of running. So lap counts,
 // splits, the bell and both cameras work unchanged, and the times are for the real course.
 
-import { EVENTS, isSteeple, evMeters, barrierHeight } from '../data/events.js';
+import { EVENTS, biggerWins, isSteeple, evMeters, barrierHeight } from '../data/events.js';
 import { clamp, smooth, hashStr, RNG } from '../util.js';
 import { shortName } from './athlete.js';
 import { ovalOf } from '../data/oval.js';
@@ -53,6 +53,7 @@ function lastBend(course) {
  * @returns {EventPlan|null}
  */
 export function eventPlan(course, ev, { relay = false } = {}) {
+  if (course?.track && biggerWins(ev)) throw new Error(`Event ${ev} isn't a race`); // (15003 would be run as fifteen kilometers)
   const info = EVENTS[ev];
   if (!course?.track || relay || !info) return null;
   /** @type {EventPlan} */
