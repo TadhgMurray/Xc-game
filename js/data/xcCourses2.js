@@ -2219,8 +2219,8 @@ export const XC_COURSES_2 = [
     blurb: 'An old gravel quarry on Puget Sound, turned to grass. Two loops of golf fairways and a flat meadow by the water, with a hay bale to jump. Nearly flat and open to the wind, so it is fast when dry and heavy in the winter rain.',
     meets: 'USATF National Club Championships · Pac-12 Championships · NCAA Division II Championships',
     // the 2 km and 3 km loops of the 2024 USATF club championships, from the official course map (an aerial photo with the
-    // route), registered on the NAIP photo. The 10K is 2, 2, 3 and 3 km here, so the 8K and 6K are its last loops (the club races ran
-    // the 3 km loops first). 9723 m traced, stretched 2.8% to 10 km. So that every race starts on the start field, the meadow loop
+    // route), registered on the NAIP photo. The lap is 2, 2, 3 and 3 km; the club races run the 3 km loops first, and so do
+    // the 6K, 8K and 10K here (tools/routes/chamberscreek.json). 9723 m traced, stretched 2.8% to 10 km. So that every race starts on the start field, the meadow loop
     // is up to 9 m wider than drawn and the corner after the finish is cut by up to 25 m
     lap: 10098, dist: { hs: 5000, colM: 8000, colW: 6000, proM: 10000, proW: 6000 }, rough: 1.0, mud: 0.35, temp: 8, weather: 'overcast',
     elev: [[0, 6.5], [20, 6.6], [40, 6.4], [60, 6.1], [80, 5.9], [100, 5.8], [120, 5.8], [140, 5.7], [160, 5.7], [180, 5.7],

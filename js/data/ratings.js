@@ -182,8 +182,8 @@ wakemed 8000 3udvv7190u2xg 12 7 6 0 -6 5
 wakemed 10000 3udvv7 12 8 6 0 -7 5
 chamberscreek 5000 6ach81 12 2 15 1 -11 5
 chamberscreek 6000 6ach81 13 3 15 1 -10 5
-chamberscreek 8000 6ach81 13 3 15 0 -10 5
-chamberscreek 10000 6ach81 13 2 15 0 -10 5
+chamberscreek 8000 6ach814zliee 13 2 15 0 -10 5
+chamberscreek 10000 6ach811tmp4w6 13 2 15 0 -10 5
 capdecouverte 4730 16et9s313un90z 130 10 38 0 -14 96
 capdecouverte 5960 16et9s31vkelb9 128 10 37 0 -15 96
 capdecouverte 7690 16et9s3w84ptp 130 10 38 0 -14 96
