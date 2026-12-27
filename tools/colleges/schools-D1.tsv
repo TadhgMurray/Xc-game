@@ -58,7 +58,7 @@ COLG	Colgate	#821019	#ffffff	MF	patriot	NY	Hamilton	Northeast		2025:reg19/38		14
 COLO	Colorado	#000000	#cfb87c	MF	big12	CO	Boulder	Mountain		2026:nat2,reg2/16;2025:nat10,reg4/18	2026:nat14,reg5/16;2025:nat13,reg4/17;2024:reg6	78,74,31939	https://en.wikipedia.org/wiki/University_of_Colorado_Boulder
 CLST	Colorado State	#1e4d2b	#c8c372	MF	pac12	CO	Fort Collins	Mountain		2026:reg10/16;2025:reg12/18	2026:reg11/16;2025:reg8/17;2024:reg7	89,68,25538	https://en.wikipedia.org/wiki/Colorado_State_University
 CLMB	Columbia	#b9d9eb	#1d4f91	MF	ivy	NY	New York	Northeast		2025:reg12/38	2025:reg10/37;2024:reg10	4,95,8973	https://en.wikipedia.org/wiki/Columbia_University
-COPP	Coppin State	#003056	#ffc915	MF	meac	MD	Baltimore	Mid-Atlantic				46,21,1844	https://en.wikipedia.org/wiki/Coppin_State_University
+COPP	Coppin State	#003056	#ffc915	MF	meac	MD	Baltimore	Mid-Atlantic		2026:conf5/8	2026:conf6/8	46,21,1844	https://en.wikipedia.org/wiki/Coppin_State_University
 COR	Cornell	#b31b1b	#ffffff	MF	ivy	NY	Ithaca	Northeast		2025:reg9/38	2025:reg9/37	9,95,15995	https://en.wikipedia.org/wiki/Cornell_University
 CREI	Creighton	#005ca9	#00235d	MF	bigeast	NE	Omaha	Midwest		2025:reg24/30	2025:reg27/32	80,83,4348	https://en.wikipedia.org/wiki/Creighton_University
 DART	Dartmouth	#00693e	#ffffff	MF	ivy	NH	Hanover	Northeast		2025:reg14/38	2025:reg14/37;2024:reg9	5,95,4541	https://en.wikipedia.org/wiki/Dartmouth_College
@@ -66,7 +66,7 @@ DAV	Davidson	#d02139	#ffffff	MF	a10	NC	Davidson	Southeast			2025:reg22/36	13,90,
 DAY	Dayton	#002f87	#d70036	MF	a10	OH	Dayton	Great Lakes		2024:reg25/31	2024:reg24/32	65,80,7682	https://en.wikipedia.org/wiki/University_of_Dayton
 DEP	DePaul	#003da5	#ffffff	MF	bigeast	IL	Chicago	Midwest		2025:reg20/30	2025:reg26/32	76,67,14090	https://en.wikipedia.org/wiki/DePaul_University
 DEL	Delaware	#00539f	#ffd200	F	cusa	DE	Newark	Mid-Atlantic				71,78,19071	https://en.wikipedia.org/wiki/University_of_Delaware
-DSU	Delaware State	#d51c28	#ffffff	MF	meac	DE	Dover	Mid-Atlantic				47,42,4398	https://en.wikipedia.org/wiki/Delaware_State_University
+DSU	Delaware State	#d51c28	#ffffff	MF	meac	DE	Dover	Mid-Atlantic		2026:conf2/8	2026:conf3/8	47,42,4398	https://en.wikipedia.org/wiki/Delaware_State_University
 DETM	Detroit Mercy	#a6093d	#ffffff	MF	horizon	MI	Detroit	Great Lakes		2024:reg23/31	2024:reg28/32	75,74,2438	https://en.wikipedia.org/wiki/University_of_Detroit_Mercy
 DRKE	Drake	#1b4677	#ffffff	MF	mvc	IA	Des Moines	Midwest		2025:reg18/30	2025:reg22/32	64,71,2543	https://en.wikipedia.org/wiki/Drake_University
 DUKE	Duke	#003087	#ffffff	MF	acc	NC	Durham	Southeast		2025:reg9/33	2026:nat21;2025:reg6/36	6,96,6442	https://en.wikipedia.org/wiki/Duke_University
@@ -77,7 +77,7 @@ ETAM	East Texas A&M	#0a2846	#edac09	MF	southland	TX	Commerce	South Central				92
 EIU	Eastern Illinois	#004c97	#ffffff	MF	ovc	IL	Charleston	Midwest		2025:reg26/30	2025:reg28/32	65,50,4188	https://en.wikipedia.org/wiki/Eastern_Illinois_University
 EKU	Eastern Kentucky	#861f41	#ffffff	MF	uac	KY	Richmond	Southeast		2026:nat16;2025:nat9,reg2/33	2025:reg13/36	78,51,12318	https://en.wikipedia.org/wiki/Eastern_Kentucky_University
 EMU	Eastern Michigan	#046a38	#ffffff	MF	mac	MI	Ypsilanti	Great Lakes		2024:reg14/31	2024:reg10/32	80,46,10055	https://en.wikipedia.org/wiki/Eastern_Michigan_University
-EWU	Eastern Washington	#b7142e	#ffffff	MF	bigsky	WA	Cheney	West		2025:reg25/30	2026:reg30/37;2025:reg28/39	91,43,6222	https://en.wikipedia.org/wiki/Eastern_Washington_University
+EWU	Eastern Washington	#b7142e	#ffffff	MF	bigsky	WA	Cheney	West		2025:reg25/30,conf7/10	2026:reg30/37;2025:reg28/39,conf8/10	91,43,6222	https://en.wikipedia.org/wiki/Eastern_Washington_University
 ELON	Elon	#73000a	#b59a57	MF	caa	NC	Elon	Southeast		2025:reg24/33	2025:reg16/36	66,81,6452	https://en.wikipedia.org/wiki/Elon_University
 EVAN	Evansville	#470a68	#ed8b00	MF	mvc	IN	Evansville	Great Lakes		2024:reg28/31		78,69,1539	https://en.wikipedia.org/wiki/University_of_Evansville
 FAIR	Fairfield	#e0143e	#ffffff	MF	metro	CT	Fairfield	Northeast		2025:reg33/38	2025:reg28/37	33,85,5373	https://en.wikipedia.org/wiki/Fairfield_University
@@ -111,10 +111,10 @@ HOF	Hofstra	#003591	#fdc82f	MF	caa	NY	Hempstead	Northeast		2025:reg10/38	2025:re
 HC	Holy Cross	#602d89	#ffffff	MF	patriot	MA	Worcester	Northeast		2025:reg24/38	2025:reg26/37	18,86,3106	https://en.wikipedia.org/wiki/College_of_the_Holy_Cross
 HOU	Houston	#c92a39	#ffffff	MF	big12	TX	Houston	South Central				74,66,38380	https://en.wikipedia.org/wiki/University_of_Houston
 HCU	Houston Christian	#062f87	#fa4d09	MF	southland	TX	Houston	South Central				84,48,2886	https://en.wikipedia.org/wiki/Houston_Christian_University
-HOW	Howard	#003a63	#e31837	MF	meac	DC	Washington	Mid-Atlantic				41,74,10108	https://en.wikipedia.org/wiki/Howard_University
+HOW	Howard	#003a63	#e31837	MF	meac	DC	Washington	Mid-Atlantic		2026:conf4/8	2026:conf1/8	41,74,10108	https://en.wikipedia.org/wiki/Howard_University
 IUIN	IU Indianapolis	#990000	#f1be48	MF	horizon	IN	Indianapolis	Great Lakes		2024:reg13/31	2024:reg26/32	76,54,13830	https://en.wikipedia.org/wiki/Indiana_University_Indianapolis
-IDHO	Idaho	#eaab00	#000000	MF	bigsky	ID	Moscow	West		2026:reg20/30;2025:reg23/30	2026:reg16/37;2025:reg15/39	76,60,7747	https://en.wikipedia.org/wiki/University_of_Idaho
-IDST	Idaho State	#f47920	#000000	MF	bigsky	ID	Pocatello	Mountain		2025:reg13/18	2025:reg14/17	,41,7583	https://en.wikipedia.org/wiki/Idaho_State_University
+IDHO	Idaho	#eaab00	#000000	MF	bigsky	ID	Moscow	West		2026:reg20/30;2025:reg23/30,conf6/10	2026:reg16/37;2025:reg15/39,conf5/10	76,60,7747	https://en.wikipedia.org/wiki/University_of_Idaho
+IDST	Idaho State	#f47920	#000000	MF	bigsky	ID	Pocatello	Mountain		2025:reg13/18,conf4/10	2025:reg14/17,conf4/10	,41,7583	https://en.wikipedia.org/wiki/Idaho_State_University
 ILL	Illinois	#13294b	#ff5f05	MF	b1g	IL	Urbana	Midwest		2025:reg16/30	2025:reg15/32;2024:reg8	42,86,36258	https://en.wikipedia.org/wiki/University_of_Illinois_Urbana-Champaign
 ILST	Illinois State	#ce142b	#ffffff	MF	mvc	IL	Normal	Midwest		2025:reg17/30	2025:reg12/32	88,67,19057	https://en.wikipedia.org/wiki/Illinois_State_University
 UIW	Incarnate Word	#cb333b	#ffffff	MF	southland	TX	San Antonio	South Central		2025:reg9		98,53,4440	https://en.wikipedia.org/wiki/University_of_the_Incarnate_Word
@@ -160,7 +160,7 @@ MRST	Marist	#c8102e	#ffffff	MF	metro	NY	Poughkeepsie	Northeast		2025:reg26/38	20
 MARQ	Marquette	#003366	#ffcc00	MF	bigeast	WI	Milwaukee	Great Lakes		2026:reg17;2024:reg31/31	2026:reg31;2024:reg27/32	81,79,7660	https://en.wikipedia.org/wiki/Marquette_University
 MRSH	Marshall	#00b140	#ffffff	MF	sunbelt	WV	Huntington	Mid-Atlantic				96,53,7266	https://en.wikipedia.org/wiki/Marshall_University
 MARY	Maryland	#ce1126	#ffffff	F	b1g	MD	College Park	Mid-Atlantic			2024:reg9	45,88,30760	https://en.wikipedia.org/wiki/University_of_Maryland,_College_Park
-UMES	Maryland Eastern Shore	#651d32	#ffffff	MF	meac	MD	Princess Anne	Mid-Atlantic				96,35,2391	https://en.wikipedia.org/wiki/University_of_Maryland_Eastern_Shore
+UMES	Maryland Eastern Shore	#651d32	#ffffff	MF	meac	MD	Princess Anne	Mid-Atlantic		2026:conf3/8	2026:conf8/8	96,35,2391	https://en.wikipedia.org/wiki/University_of_Maryland_Eastern_Shore
 MCN	McNeese	#00529b	#ffd204	MF	southland	LA	Lake Charles	South Central				78,47,5005	https://en.wikipedia.org/wiki/McNeese_State_University
 MEM	Memphis	#004991	#ffffff	MF	american	TN	Memphis	South				72,53,12701	https://en.wikipedia.org/wiki/University_of_Memphis
 MER	Mercer	#000000	#cb5307	MF	socon	GA	Macon	South				69,72,4500	https://en.wikipedia.org/wiki/Mercer_University
@@ -178,10 +178,10 @@ MVSU	Mississippi Valley State	#046a38	#ffffff	MF	swac	MS	Itta Bena	South				92,2
 MIZZ	Missouri	#000000	#fdb719	MF	sec	MO	Columbia	Midwest		2025:reg7/30,conf5/14	2026:nat23;2025:nat28,reg4/32,conf5/16	78,77,23929	https://en.wikipedia.org/wiki/University_of_Missouri
 MOST	Missouri State	#5e0009	#ffffff	F	cusa	MO	Springfield	Midwest			2025:reg20/32	91,59,13313	https://en.wikipedia.org/wiki/Missouri_State_University
 MONM	Monmouth	#041e42	#ffffff	MF	caa	NJ	West Long Branch	Mid-Atlantic				89,72,3684	https://en.wikipedia.org/wiki/Monmouth_University
-MONT	Montana	#70002e	#999999	MF	bigsky	MT	Missoula	Mountain		2026:reg16/16;2025:reg15/18		96,49,7488	https://en.wikipedia.org/wiki/University_of_Montana
-MTST	Montana State	#003875	#f1c400	MF	bigsky	MT	Bozeman	Mountain		2026:reg7/16;2025:reg11/18	2026:reg9/16;2025:reg11/17;2024:reg10	82,59,14451	https://en.wikipedia.org/wiki/Montana_State_University
+MONT	Montana	#70002e	#999999	MF	bigsky	MT	Missoula	Mountain		2026:reg16/16;2025:reg15/18,conf5/10	2025:conf9/10	96,49,7488	https://en.wikipedia.org/wiki/University_of_Montana
+MTST	Montana State	#003875	#f1c400	MF	bigsky	MT	Bozeman	Mountain		2026:reg7/16;2025:reg11/18,conf3/10	2026:reg9/16;2025:reg11/17,conf3/10;2024:reg10	82,59,14451	https://en.wikipedia.org/wiki/Montana_State_University
 MORE	Morehead State	#005eb8	#ffcf00	MF	ovc	KY	Morehead	Southeast		2025:reg31/33	2025:reg36/36	77,48,4578	https://en.wikipedia.org/wiki/Morehead_State_University
-MORG	Morgan State	#002d74	#ff4e00	MF	meac	MD	Baltimore	Mid-Atlantic				82,42,9019	https://en.wikipedia.org/wiki/Morgan_State_University
+MORG	Morgan State	#002d74	#ff4e00	MF	meac	MD	Baltimore	Mid-Atlantic		2026:conf8/8	2026:conf4/8	82,42,9019	https://en.wikipedia.org/wiki/Morgan_State_University
 MSM	Mount St. Mary's	#002f6c	#84754e	MF	metro	MD	Emmitsburg	Mid-Atlantic				74,61,1768	https://en.wikipedia.org/wiki/Mount_St._Mary's_University_(Maryland)
 MURR	Murray State	#002144	#ecac00	MF	mvc	KY	Murray	Southeast		2025:reg27/33	2025:reg19/36	86,60,6688	https://en.wikipedia.org/wiki/Murray_State_University
 NCST	NC State	#cc0000	#ffffff	MF	acc	NC	Raleigh	Southeast		2025:reg10/33	2026:nat6;2025:nat1,reg1/36;2024:reg1	42,85,27371	https://en.wikipedia.org/wiki/North_Carolina_State_University
@@ -195,18 +195,18 @@ UNM	New Mexico	#ba0c2f	#a7a8aa	MF	mw	NM	Albuquerque	Mountain		2026:nat1,reg1/16,
 NMSU	New Mexico State	#7e141b	#ffffff	MF	cusa	NM	Las Cruces	Mountain		2026:reg13/16;2025:reg16/18	2026:reg13/16;2025:reg15/17	89,54,11946	https://en.wikipedia.org/wiki/New_Mexico_State_University
 NIAG	Niagara	#582c83	#ffffff	MF	metro	NY	Niagara University	Northeast		2025:reg38/38	2025:reg36/37	87,63,2653	https://en.wikipedia.org/wiki/Niagara_University
 NICH	Nicholls	#c41230	#ffffff	MF	southland	LA	Thibodaux	South Central				91,51,4737	https://en.wikipedia.org/wiki/Nicholls_State_University
-NORF	Norfolk State	#007b5e	#fab80a	MF	meac	VA	Norfolk	Southeast				88,35,5392	https://en.wikipedia.org/wiki/Norfolk_State_University
+NORF	Norfolk State	#007b5e	#fab80a	MF	meac	VA	Norfolk	Southeast		2026:conf1/8	2026:conf2/8	88,35,5392	https://en.wikipedia.org/wiki/Norfolk_State_University
 UNA	North Alabama	#592b8a	#ffb92a	MF	uac	AL	Florence	South				87,56,5811	https://en.wikipedia.org/wiki/University_of_North_Alabama
 UNC	North Carolina	#7bafd4	#13294b	MF	acc	NC	Chapel Hill	Southeast		2025:reg5/33	2026:nat17;2025:nat11,reg3/36;2024:reg3	15,91,20752	https://en.wikipedia.org/wiki/University_of_North_Carolina_at_Chapel_Hill
 NCAT	North Carolina A&T	#004684	#fdb927	MF	caa	NC	Greensboro	Southeast				50,56,12182	https://en.wikipedia.org/wiki/North_Carolina_A%26T_State_University
-NCCU	North Carolina Central	#862633	#ffffff	MF	meac	NC	Durham	Southeast				87,47,6081	https://en.wikipedia.org/wiki/North_Carolina_Central_University
+NCCU	North Carolina Central	#862633	#ffffff	MF	meac	NC	Durham	Southeast		2026:conf6/8	2026:conf5/8	87,47,6081	https://en.wikipedia.org/wiki/North_Carolina_Central_University
 UND	North Dakota	#009a44	#ffffff	MF	summit	ND	Grand Forks	Midwest		2025:reg13/30	2025:reg8/32	77,61,9981	https://en.wikipedia.org/wiki/University_of_North_Dakota
 NDSU	North Dakota State	#005643	#ffc82e	MF	summit	ND	Fargo	Midwest		2025:reg19/30	2025:reg17/32	95,65,9471	https://en.wikipedia.org/wiki/North_Dakota_State_University
 UNF	North Florida	#00246b	#ffffff	MF	asun	FL	Jacksonville	South		2025:reg8		53,69,13359	https://en.wikipedia.org/wiki/University_of_North_Florida
 UNT	North Texas	#00853e	#ffffff	MF	american	TX	Denton	South Central				72,63,34341	https://en.wikipedia.org/wiki/University_of_North_Texas
 NE	Northeastern	#d41b2c	#ffffff	MF	caa	MA	Boston	Northeast		2025:reg17/38	2025:reg23/37;2024:reg6	5,91,17326	https://en.wikipedia.org/wiki/Northeastern_University
-NAU	Northern Arizona	#003466	#ffd200	MF	bigsky	AZ	Flagstaff	Mountain		2026:nat20,reg4/16;2025:nat8,reg3/18	2026:nat4,reg2/16;2025:nat8,reg3/17;2024:reg2	90,59,22903	https://en.wikipedia.org/wiki/Northern_Arizona_University
-UNCO	Northern Colorado	#013c65	#f6b000	MF	bigsky	CO	Greeley	Mountain				86,49,5598	https://en.wikipedia.org/wiki/University_of_Northern_Colorado
+NAU	Northern Arizona	#003466	#ffd200	MF	bigsky	AZ	Flagstaff	Mountain		2026:nat20,reg4/16;2025:nat8,reg3/18,conf1/10	2026:nat4,reg2/16;2025:nat8,reg3/17,conf1/10;2024:reg2	90,59,22903	https://en.wikipedia.org/wiki/Northern_Arizona_University
+UNCO	Northern Colorado	#013c65	#f6b000	MF	bigsky	CO	Greeley	Mountain		2025:conf9/10	2025:conf7/10	86,49,5598	https://en.wikipedia.org/wiki/University_of_Northern_Colorado
 NIU	Northern Illinois	#ba0c2f	#ffffff	F	horizon	IL	DeKalb	Midwest				70,48,11301	https://en.wikipedia.org/wiki/Northern_Illinois_University
 UNI	Northern Iowa	#500778	#ffb500	MF	mvc	IA	Cedar Falls	Midwest		2025:reg30/30	2025:reg18/32	93,69,7529	https://en.wikipedia.org/wiki/University_of_Northern_Iowa
 NKU	Northern Kentucky	#000000	#ffc82e	MF	horizon	KY	Highland Heights	Southeast		2025:reg19/33	2025:reg32/36	68,54,8246	https://en.wikipedia.org/wiki/Northern_Kentucky_University
@@ -229,7 +229,7 @@ PSU	Penn State	#041e42	#ffffff	MF	b1g	PA	University Park	Mid-Atlantic		2025:reg4
 PEPP	Pepperdine	#00205c	#ee7624	MF	wcc	CA	Malibu	West		2026:reg18/30,conf5/8;2025:reg17/30	2026:reg31/37,conf7/9;2025:reg37/39	63,78,3553	https://en.wikipedia.org/wiki/Pepperdine_University
 PITT	Pittsburgh	#003594	#ffb81c	MF	acc	PA	Pittsburgh	Mid-Atlantic		2025:reg6	2024:reg6	58,86,20370	https://en.wikipedia.org/wiki/University_of_Pittsburgh
 PORT	Portland	#330072	#ffffff	MF	wcc	OR	Portland	West		2026:nat27,reg4/30,conf1/8;2025:reg5/30	2026:reg10/37,conf2/9;2025:reg23/39;2024:reg5	89,80,2957	https://en.wikipedia.org/wiki/University_of_Portland
-PRST	Portland State	#154734	#ffffff	MF	bigsky	OR	Portland	West		2025:reg28/30	2025:reg32/39	91,53,13182	https://en.wikipedia.org/wiki/Portland_State_University
+PRST	Portland State	#154734	#ffffff	MF	bigsky	OR	Portland	West		2025:reg28/30,conf8/10	2025:reg32/39,conf10/10	91,53,13182	https://en.wikipedia.org/wiki/Portland_State_University
 PV	Prairie View A&M	#4f2582	#fec325	MF	swac	TX	Prairie View	South Central				79,46,8877	https://en.wikipedia.org/wiki/Prairie_View_A%26M_University
 PRES	Presbyterian	#0060a9	#ffffff	MF	bigsouth	SC	Clinton	Southeast				68,52,852	https://en.wikipedia.org/wiki/Presbyterian_College
 PRIN	Princeton	#e77500	#121212	MF	ivy	NJ	Princeton	Mid-Atlantic		2026:nat28;2025:reg1	2024:reg4	5,97,5709	https://en.wikipedia.org/wiki/Princeton_University
@@ -247,7 +247,7 @@ RMU	Robert Morris	#001e41	#aa182c	MF	horizon	PA	Moon	Mid-Atlantic				90,64,2896	
 RUTG	Rutgers	#cf102d	#ffffff	MF	b1g	NJ	New Brunswick	Mid-Atlantic		2025:reg7		58,84,37751	https://en.wikipedia.org/wiki/Rutgers_University–New_Brunswick
 SIUE	SIU Edwardsville	#d81e05	#ffffff	MF	ovc	IL	Edwardsville	Midwest				98,56,8750	https://en.wikipedia.org/wiki/Southern_Illinois_University_Edwardsville
 SMU	SMU	#cc0035	#ffffff	F	acc	TX	Dallas	South Central			2026:nat31;2024:reg5	63,83,7277	https://en.wikipedia.org/wiki/Southern_Methodist_University
-SAC	Sacramento State	#043927	#c4b581	MF	bigwest	CA	Sacramento	West		2026:conf10/11	2026:reg28/37,conf9/12;2025:reg16/39	94,54,28350	https://en.wikipedia.org/wiki/California_State_University,_Sacramento
+SAC	Sacramento State	#043927	#c4b581	MF	bigwest	CA	Sacramento	West		2026:conf10/11;2025:conf10/10	2026:reg28/37,conf9/12;2025:reg16/39,conf6/10	94,54,28350	https://en.wikipedia.org/wiki/California_State_University,_Sacramento
 SHU	Sacred Heart	#cd1041	#ffffff	MF	metro	CT	Fairfield	Northeast		2025:reg37/38	2025:reg25/37	65,77,7087	https://en.wikipedia.org/wiki/Sacred_Heart_University
 JOES	Saint Joseph's	#9e1b32	#ffffff	MF	a10	PA	Philadelphia	Mid-Atlantic		2025:reg8		89,81,4948	https://en.wikipedia.org/wiki/Saint_Joseph's_University
 SLU	Saint Louis	#003da5	#ffffff	MF	a10	MO	Saint Louis	Midwest		2025:reg25/30	2025:reg21/32	75,79,7267	https://en.wikipedia.org/wiki/Saint_Louis_University_(United_States)
@@ -265,7 +265,7 @@ HALL	Seton Hall	#0060a9	#ffffff	MF	bigeast	NJ	South Orange	Mid-Atlantic				73,70
 SIE	Siena	#006b54	#fcc917	MF	metro	NY	Loudonville	Northeast		2025:reg21/38		69,75,3409	https://en.wikipedia.org/wiki/Siena_University_(New_York)
 USA	South Alabama	#00205b	#bf0d3e	MF	sunbelt	AL	Mobile	South				71,55,8879	https://en.wikipedia.org/wiki/University_of_South_Alabama
 SC	South Carolina	#73000a	#ffffff	F	sec	SC	Columbia	Southeast			2026:nat11;2025:nat15,reg2/36,conf3/16	60,79,29820	https://en.wikipedia.org/wiki/University_of_South_Carolina
-SCST	South Carolina State	#900028	#ffffff	MF	meac	SC	Orangeburg	Southeast				83,32,2934	https://en.wikipedia.org/wiki/South_Carolina_State_University
+SCST	South Carolina State	#900028	#ffffff	MF	meac	SC	Orangeburg	Southeast		2026:conf7/8	2026:conf7/8	83,32,2934	https://en.wikipedia.org/wiki/South_Carolina_State_University
 SDAK	South Dakota	#ad0000	#ffffff	MF	summit	SD	Vermillion	Midwest		2025:reg27/30	2025:reg25/32	99,60,5439	https://en.wikipedia.org/wiki/University_of_South_Dakota
 SDST	South Dakota State	#0032a0	#ffd100	MF	summit	SD	Brookings	Midwest		2025:reg10/30	2025:reg10/32	98,62,9198	https://en.wikipedia.org/wiki/South_Dakota_State_University
 SFLA	South Florida	#006747	#cfc493	MF	american	FL	Tampa	South				43,78,37207	https://en.wikipedia.org/wiki/University_of_South_Florida
@@ -343,7 +343,7 @@ WAG	Wagner	#004331	#ffffff	MF	nec	NY	Staten Island	Northeast				88,62,1651	https
 WAKE	Wake Forest	#000000	#9e7e38	MF	acc	NC	Winston-Salem	Southeast		2026:nat8;2025:reg1/33	2025:nat21,reg5/36;2024:reg4	22,90,5485	https://en.wikipedia.org/wiki/Wake_Forest_University
 UW	Washington	#4b2e83	#b7a57a	MF	b1g	WA	Seattle	West		2026:nat30,reg2/30;2025:reg7/30	2026:reg5/37;2025:nat19,reg5/39;2024:reg3	39,85,31942	https://en.wikipedia.org/wiki/University_of_Washington
 WAST	Washington State	#981e32	#5e6a71	MF	pac12	WA	Pullman	West		2026:reg9/30;2025:reg3/30	2026:nat16,reg2/37;2025:nat27,reg4/39;2024:reg7	87,63,21099	https://en.wikipedia.org/wiki/Washington_State_University
-WEB	Weber State	#492365	#ffffff	MF	bigsky	UT	Ogden	Mountain		2026:reg11/16;2025:reg7/18	2026:reg12/16;2025:reg13/17	,50,16360	https://en.wikipedia.org/wiki/Weber_State_University
+WEB	Weber State	#492365	#ffffff	MF	bigsky	UT	Ogden	Mountain		2026:reg11/16;2025:reg7/18,conf2/10	2026:reg12/16;2025:reg13/17,conf2/10	,50,16360	https://en.wikipedia.org/wiki/Weber_State_University
 UWF	West Florida	#004c97	#009a44	MF	asun	FL	Pensacola	South				58,60,9330	https://en.wikipedia.org/wiki/University_of_West_Florida
 UWG	West Georgia	#0033a1	#db1a21	MF	uac	GA	Carrollton	South				52,44,7520	https://en.wikipedia.org/wiki/University_of_West_Georgia
 WVU	West Virginia	#002855	#eaaa00	F	big12	WV	Morgantown	Mid-Atlantic			2026:nat2,reg1;2025:nat9;2024:reg1	89,66,17385	https://en.wikipedia.org/wiki/West_Virginia_University
