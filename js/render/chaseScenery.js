@@ -1048,7 +1048,7 @@ export class ChaseScenery {
     G.dry = !!th.dry; G.fall = th.trees === 'bare' || th.trees === 'autumn' || !!th.leaves; G.Q = this.real ? 30 : 45; G.C = this.tuftColors();
     return G;
   }
-  _grass = { dry: false, fall: false, Q: 30, C: new Float32Array(36) };
+  /** @type {{ dry: boolean, fall: boolean, Q: number, C: Float32Array }} */ _grass = { dry: false, fall: false, Q: 30, C: new Float32Array(36) };
   /** @type {{ key: string, C: Float32Array } | undefined} */ _tuftCol;
   /** the rows tufts() will ask for from here, worked out a row a step @returns {Generator<void, void>} */
   *tuftSteps() {

@@ -12,9 +12,9 @@
 
 /** a square's side, and that of the small ones the thickest grass near the lens is in, m */
 const WIDE = 32, FINE = 8;
-/** things to a row sent */ const RUN = 64;
+/** things to a row sent */ const RUN = 32;
 /** things to a square meter that show from far off, and the kinds of them more that show only near the lens */
-const PER = 1, MORE = 3;
+const PER = 1, MORE = 3, STRAW = 3;
 /** how big (pixels a meter, three to one of the picture's) the first of the thickest shows from, and where it all does */
 const CLOSE = 21;
 /** as far as things grow smaller, pixels a meter: past there they are drawn as they are there */ const LEAST = 10.6;
@@ -24,8 +24,8 @@ const CLOSE = 21;
 
 /** @typedef {import('./ground.js').Ground} Ground */
 /** @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, tz: WebGLTexture, side: number, w: number, h: number, box: Float32Array, own: number[],
- *   edge: Float32Array | null, mask: WebGLTexture | null }} Land land the grass stands on: a grid of heights, its squares' boxes (x0, y0, z0, x1, y1, z1,
- *   two spare each), what of it is drawn, and how near the course each square comes */
+ *   edge: Float32Array | null, straw: { at: Uint32Array, S: Float32Array } | null, mask: WebGLTexture | null }} Land land the grass stands on: a grid of heights, its squares' boxes (x0, y0, z0, x1, y1, z1,
+ *   how steep it is at most, one spare), what of it is drawn, how near the course each square comes, and the straw at its edge: x, y, which it is, how soon it shows; and where each small square's starts */
 
 const HASH = `
 uint hs(uint a){a^=a>>16;a*=0x7feb352du;a^=a>>15;a*=0x846ca68bu;a^=a>>16;return a;}
@@ -41,13 +41,16 @@ flat out uvec2 vS;flat out vec4 vA;flat out vec4 vB;out vec2 at;
 ${HASH}
 void main(){
   gl_Position=vec4(2.0,2.0,2.0,1.0);vS=uvec2(0u);vA=vec4(0.0);vB=vec4(0.0);at=vec2(0.0);
-  int q=int(aQ),c=q&3,i=int(aA.z)+(q>>2),lay=int(aB.x);
-  if(i>=int(aB.y))return;
-  uint sq=hs(uint(int(aA.w))+uint(lay)*7919u),id=hs(sq+uint(i));
-  float fi=float(i)+0.5,sd=aB.z,n=aB.w;
-  // (each prefix of them spread evenly, and shaken loose of any pattern)
-  vec2 p=fract(vec2(h1(sq,1u),h1(sq,2u))+fi*vec2(0.7548776662,0.5698402910)+(vec2(h1(id,1u),h1(id,2u))-0.5)*1.1/sqrt(fi+1.0));
-  vec2 P=aA.xy+p*sd;
+  int q=int(aQ),c=q&3,lay=int(aB.x),i=int(aA.z)+(q>>2);
+  if(lay!=2&&i>=int(aB.y))return;
+  uint sq=0u,id;vec2 P;float n=aB.w,H;
+  if(lay==2){P=aA.xy;H=aA.w;id=hs(uint(int(aA.z)));} // (straw: its place found already, straws())
+  else{
+    sq=hs(uint(int(aA.w))+uint(lay)*7919u);id=hs(sq+uint(i));
+    float fi=float(i)+0.5;H=fi/n;
+    // (each prefix of them spread evenly, and shaken loose of any pattern)
+    P=aA.xy+aB.z*fract(vec2(h1(sq,1u),h1(sq,2u))+fi*vec2(0.7548776662,0.5698402910)+(vec2(h1(id,1u),h1(id,2u))-0.5)*1.1/sqrt(fi+1.0));
+  }
   if(P.x<uG.x||P.y<uG.y||(P.x>uHole.x&&P.y>uHole.y&&P.x<uHole.z&&P.y<uHole.w))return;
   vec2 f=(P-uG.xy)*uG.z;ivec2 g=ivec2(floor(f));
   if(g.x<0||g.y<0||g.x>=int(uN.x)||g.y>=int(uN.y))return;
@@ -57,7 +60,7 @@ void main(){
   vec3 D=vec3(P,z.x)-uCam;
   float fwd=D.x*uRot.x+D.y*uRot.y,far=fwd*uRot.z-D.z*uRot.w;
   if(far<0.35)return;
-  float k=uLens.z/far,kk=k*uUnit,H=fi/n,from;
+  float k=uLens.z/far,kk=k*uUnit,from;
   // (level ground far off is seen so flat that as many to its area as on a slope facing the lens would be a solid stripe)
   vec2 sl=vec2(b.x-a.x+d.x-e.x,e.x-a.x+d.x-b.x)*0.5*uG.z;float flatly=clamp(dot(vec3(sl,-1.0),D)/length(D)/0.04,0.12,1.0);
   if(lay==1){float u=H*3.0;from=(u<1.0?35.0:u<2.0?80.0:150.0)*(0.6+0.8*fract(u));}
@@ -75,8 +78,7 @@ void main(){
   bool bare=free<0.5;
   float tall=1.0,size,h2=h1(id,3u);int kind;
   if(lay==2){ // the straw along the trail's edge
-    float w=(z.y-0.4)/5.5;
-    if(on>0.5||bare||w<=0.0||w>=1.0||h1(id,9u)>0.33/pow(max(w,0.03),0.3333))return;
+    if(on>0.5||bare)return;
     tall=3.0+2.6*h1(id,8u);
   }else if(dry)tall=2.6+2.0*h1(id,8u);
   if((on>0.5&&!bare&&h1(id,6u)<0.6)||(lawn>0.5&&h1(id,6u)<0.75))return; // trampled flat on the line; mown
@@ -126,7 +128,9 @@ void main(){
       if(float(j)>=nb)break;
       uint s=vS.x+uint(j)*31u;
       float lean=((float(j)/(nb-1.0)-0.5)*0.7+(h1(s,5u)-0.5)*0.3)*h;
-      vec2 a=vA.xy+vec2((float(j)-nb*0.5)*vA.w,0.0),b=a+vec2(lean*0.3,-h*0.6),e=a+vec2(lean,-h*(0.75+0.25*h1(s,7u)));
+      float bx=vA.x+(float(j)-nb*0.5)*vA.w,dx=at.x-bx; // (a blade this pixel is well clear of: nothing)
+      if(dx<min(lean,0.0)-1.5||dx>max(lean,0.0)+1.5)continue;
+      vec2 a=vec2(bx,vA.y),b=a+vec2(lean*0.3,-h*0.6),e=a+vec2(lean,-h*(0.75+0.25*h1(s,7u)));
       a-=normalize(b-a+1e-6)*0.3927;e+=normalize(e-b+1e-6)*0.3927;vec2 l=a;
       for(int i=1;i<=m;i++){float t=float(i)/float(m);vec2 q=mix(mix(a,b,t),mix(b,e,t),t);o*=1.0-0.5*seg(at,l,q);l=q;}
     }
@@ -176,8 +180,8 @@ export class GrassGL {
     this.gl = gl; this.ok = true; this.asked = false;
     this.p = begin(gl, VS, FS); this.pm = begin(gl, MVS, MFS);
     /** @type {Land[]} */ this.lands = [];
-    /** this frame's rows, how many, and where each land's start */ this.R = new Float32Array(ROOM * ROW); this.n = 0; /** @type {number[]} */ this.starts = [];
-    this.cap = 0; this.rows = gl.createBuffer(); this.vao = gl.createVertexArray();
+    /** this frame's rows, how many, and where each land's start */ this.R = new Float32Array(ROOM * ROW); this.n = 0; this.starts = /** @type {number[]} */ ([]);
+    this.cap = 0; this.rows = gl.createBuffer(); this.sbuf = gl.createBuffer(); this.vao = gl.createVertexArray();
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     gl.bindVertexArray(this.vao);
     const Q = new Float32Array(RUN * 4).map((_, i) => i), I = new Uint16Array(RUN * 6);
@@ -218,7 +222,7 @@ export class GrassGL {
    * Land for it to stand on. @param {Ground} G its heights @param {{ dist: Float32Array, woods: Float32Array } | null} near how near the course each corner is, and in how
    * much of a wood @param {number[]} own the part of it drawn (x0, y0, x1, y1), or with none of near's, the hole in it @returns {Generator<void, void>}
    */
-  *land(G, near, own) {
+  *land(G, near, own, dry = false) {
     const gl = this.gl, { nx, ny, C, x0, y0, Z } = G, N = nx + 1, D = new Float32Array(N * (ny + 1) * 3);
     for (let q = 0; q < Z.length; q++) { D[q * 3] = Z[q]; D[q * 3 + 1] = near ? Math.min(near.dist[q], 99) : 99; D[q * 3 + 2] = near ? near.woods[q] : 0; }
     yield;
@@ -229,15 +233,43 @@ export class GrassGL {
       if (j && !(j % 12)) yield;
       for (let i = 0; i < w; i++) {
         const o = (j * w + i) * 8, a0 = Math.floor((i * side) / C), b0 = Math.floor((j * side) / C), a1 = Math.min(nx, Math.ceil(((i + 1) * side) / C)), b1 = Math.min(ny, Math.ceil(((j + 1) * side) / C));
-        let lo = Infinity, hi = -Infinity, e = 99;
-        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const q = (b * N + a) * 3, z = D[q]; if (z < lo) lo = z; if (z > hi) hi = z; if (D[q + 1] < e) e = D[q + 1]; }
-        box.set([x0 + i * side, y0 + j * side, lo, x0 + (i + 1) * side, y0 + (j + 1) * side, hi + 0.7], o);
+        let lo = Infinity, hi = -Infinity, e = 99, up = 0;
+        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const q = (b * N + a) * 3, z = D[q]; if (z < lo) lo = z; if (z > hi) hi = z; if (D[q + 1] < e) e = D[q + 1];
+          if (a < a1) up = Math.max(up, Math.abs(D[q + 3] - z)); if (b < b1) up = Math.max(up, Math.abs(D[q + N * 3] - z)); }
+        box.set([x0 + i * side, y0 + j * side, lo, x0 + (i + 1) * side, y0 + (j + 1) * side, hi + 0.7, (up / C) * 1.42], o);
         // (none of it drawn: nothing to stand on)
         if (near ? box[o + 3] < own[0] || box[o] > own[2] || box[o + 4] < own[1] || box[o + 1] > own[3] : box[o] >= own[0] && box[o + 3] <= own[2] && box[o + 1] >= own[1] && box[o + 4] <= own[3]) box[o + 5] = -1e9;
         if (edge) edge[j * w + i] = e;
       }
     }
-    this.lands.push({ x0, y0, C, nx, ny, tz, side, w, h, box, own, edge, mask: null });
+    this.lands.push({ x0, y0, C, nx, ny, tz, side, w, h, box, own, edge, straw: null, mask: null });
+    if (edge && dry) yield* this.straws(this.lands[0], D);
+  }
+  /**
+   * The straw along the course's edge, thickest at it: found once, square by small square, those that show from farthest first.
+   * @param {Land} L @param {Float32Array} D its corners' height, meters off the course and woods @returns {Generator<void, void>}
+   */
+  *straws({ x0, y0, C, nx, w, h, side, edge }, D) {
+    const m = side / FINE, N = nx + 1, n = FINE * FINE * STRAW, L = this.lands[0], at = new Uint32Array(w * h * m * m + 1), S = [];
+    /** @param {number} a */ const hash = (a) => { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); return (a ^ (a >>> 16)) >>> 0; };
+    for (let q = 0, c = 0; q < w * h; q++) {
+      if (!(q % 64)) yield;
+      for (let k = 0; k < m * m; k++, c++) {
+        at[c] = S.length / 4;
+        if (!edge || edge[q] >= 6) continue;
+        const X = ((q % w) * m + (k % m)) * FINE, Y = (Math.floor(q / w) * m + Math.floor(k / m)) * FINE;
+        for (let i = 0; i < n; i++) {
+          const a = hash(c * n + i + 1), x = X + ((a & 65535) / 65536) * FINE, y = Y + ((a >>> 16) / 65536) * FINE, gx = Math.floor(x / C), gy = Math.floor(y / C);
+          if (gx >= nx || gy >= L.ny) continue;
+          const o = (gy * N + gx) * 3 + 1, fx = x / C - gx, fy = y / C - gy;
+          const d = fx + fy <= 1 ? D[o] + fx * (D[o + 3] - D[o]) + fy * (D[o + N * 3] - D[o]) : D[o + N * 3 + 3] + (1 - fx) * (D[o + N * 3] - D[o + N * 3 + 3]) + (1 - fy) * (D[o + 3] - D[o + N * 3 + 3]);
+          const u = (d - 0.4) / 5.5;
+          if (u > 0 && u < 1 && (hash(a) & 65535) / 65536 < 0.33 / Math.cbrt(Math.max(u, 0.03))) S.push(x0 + x, y0 + y, a & 0xffffff, (i + 0.5) / n);
+        }
+      }
+    }
+    at[at.length - 1] = S.length / 4;
+    L.straw = { at, S: Float32Array.from(S) };
   }
   /**
    * Where it may stand on the first land: drawn from above, what the picture of the venue has there and then the meshes on the ground, in the order they lie.
@@ -280,10 +312,10 @@ export class GrassGL {
   }
   /**
    * The squares in view, and how many of each one's things. @param {{ x: number, y: number, z: number }} cam @param {number} F how many of its units a meter is a meter off (CLOSE's)
-   * @param {{ dry: boolean, Q: number }} th @param {(P: Float32Array, i: number) => boolean} sees whether any of a box can be seen
+   * @param {{ Q: number }} th @param {(P: Float32Array, i: number) => boolean} sees whether any of a box can be seen
    */
-  look(cam, F, { dry, Q }, sees) {
-    this.n = 0; this.starts.length = 0;
+  look(cam, F, { Q }, sees) {
+    this.n = 0; this.ns = 0; this.starts.length = 0;
     for (const L of this.lands) {
       this.starts.push(this.n);
       const { box, w, h, side, edge } = L, all = side * side * PER;
@@ -292,32 +324,53 @@ export class GrassGL {
         if (box[o + 5] < -1e8 || !sees(box, o - 2)) continue;
         // (as near as any of it is)
         const dx = Math.max(box[o] - cam.x, 0, cam.x - box[o + 3]), dy = Math.max(box[o + 1] - cam.y, 0, cam.y - box[o + 4]), dz = Math.max(box[o + 2] - cam.z, 0, cam.z - box[o + 5]);
-        const k = F / Math.max(0.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), s = (k / LEAST) ** 2;
-        const part = k > LEAST ? Math.min(1, Math.max(LEFT, (k - 4) / Q)) : LEFT * s;
+        const k = F / Math.max(0.5, Math.sqrt(dx * dx + dy * dy + dz * dz)), s = (k / LEAST) ** 2 * this.flat(box, o, cam, F / k);
+        const part = Math.min(1, Math.max(LEFT * Math.min(1, s), (k - 4) / Q));
         this.add(box[o], box[o + 1], q, 0, Math.ceil(part * all), side, all);
         if (!edge) continue;
-        if (dry && edge[q] < 6) this.add(box[o], box[o + 1], q, 2, Math.ceil(Math.min(1, s) * all * 3), side, all * 3);
-        if (k > CLOSE) this.fine(L, q, cam, F, sees);
+        const straw = !!L.straw && edge[q] < 6;
+        if (k > CLOSE || straw) this.fine(L, q, cam, F, sees, straw);
       }
     }
   }
+  /** as the shader's flatly, at most, for a square d m off @param {Float32Array} box @param {number} o @param {{ z: number }} cam @param {number} d */
+  flat(box, o, cam, d) { return Math.min(1, Math.max(0.12, ((Math.max(0, cam.z - box[o + 2]) + 0.1) / d + box[o + 6]) / 0.04)); }
   /** the thickest grass, in the small squares of a near one @param {Land} L @param {number} q @param {{ x: number, y: number, z: number }} cam @param {number} F
-   * @param {(P: Float32Array, i: number) => boolean} sees */
-  fine(L, q, cam, F, sees) {
-    const { box, side } = L, o = q * 8, m = side / FINE, all = FINE * FINE * MORE, B = this.b;
+   * @param {(P: Float32Array, i: number) => boolean} sees @param {boolean} straw whether the course's edge has its straw from them too */
+  // eslint-disable-next-line max-params
+  fine(L, q, cam, F, sees, straw) {
+    const { box, side } = L, T = straw ? L.straw : null, o = q * 8, m = side / FINE, all = FINE * FINE * MORE, B = this.b;
     B[4] = box[o + 2]; B[7] = box[o + 5];
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const x = box[o] + i * FINE, y = box[o + 1] + j * FINE, dx = Math.max(x - cam.x, 0, cam.x - x - FINE), dy = Math.max(y - cam.y, 0, cam.y - y - FINE);
       const k = F / Math.max(0.5, Math.sqrt(dx * dx + dy * dy));
-      if (k < CLOSE) continue;
+      const c = q * m * m + j * m + i, a = T?.at[c] ?? 0, edge = T ? T.at[c + 1] - a : 0;
+      if (k < CLOSE && !edge) continue;
       B[2] = x; B[3] = y; B[5] = x + FINE; B[6] = y + FINE;
       if (!sees(B, 0)) continue;
       let n = 0; // (as the shader has them: three lots, each over a stretch of sizes)
       for (const s of STEPS) n += Math.min(1, Math.max(0, (k / s - 0.6) / 0.8));
-      this.add(x, y, q * 16 + j * m + i, 1, Math.ceil((n / MORE) * all), FINE, all);
+      if (n) this.add(x, y, q * 16 + j * m + i, 1, Math.ceil((n / MORE) * all), FINE, all);
+      if (T && edge) {
+        const to = Math.min(1, (k / LEAST) ** 2 * this.flat(box, o, cam, F / k));
+        let e = a + edge;
+        if (to < 1) { let lo = a; while (lo < e) { const g = (lo + e) >> 1; if (T.S[g * 4 + 3] < to) lo = g + 1; else e = g; } }
+        if ((this.ns + e - a) * 4 > this.S.length) { const S = this.S; this.S = new Float32Array((S.length + (e - a) * 4) * 2); this.S.set(S); }
+        this.S.set(T.S.subarray(a * 4, e * 4), this.ns * 4); this.ns += e - a;
+      }
     }
   }
   b = new Float32Array(8);
+  /** this frame's straw, and how many */ S = new Float32Array(4096 * 4); ns = 0; scap = 0;
+  /** the land what is drawn next stands on @param {Land} L */
+  on(L) {
+    const gl = this.gl, u = this.u, [L0, L1] = this.lands;
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, L.tz);
+    gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, /** @type {WebGLTexture} */ (L0.mask));
+    gl.uniform4f(u.uG, L.x0, L.y0, 1 / L.C, 0); gl.uniform2f(u.uN, L.nx, L.ny);
+    const m = L === L1 ? null : L.mask, e = L === L1 ? L.own : [1, 1, 0, 0];
+    gl.uniform4f(u.uMk, L0.x0, L0.y0, m ? 1 / (this.px ?? 1) : 0, this.mw ?? 0); gl.uniform4f(u.uHole, e[0], e[1], e[2], e[3]);
+  }
   /**
    * This frame's drawn over the ground, among what is in the picture by its depth. @param {{ cam: { x: number, y: number, z: number }, cx: number, cyS: number, F: number,
    * cy_: number, sy_: number, cp_: number, sp_: number }} v @param {{ w: number, h: number, dpr: number, za: number, zb: number, sky: number[], fogD: number, fogK: number, snow: number, unit: number }} o za, zb: how
@@ -325,7 +378,7 @@ export class GrassGL {
    */
   draw(v, o, th) {
     if (!this.n || !this.ready()) return;
-    const gl = this.gl, u = this.u, [L0, L1] = this.lands;
+    const gl = this.gl, u = this.u, [L0] = this.lands;
     gl.useProgram(this.p); gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.rows);
     const len = this.n * ROW;
     if (len > this.cap) { this.cap = Math.max(ROOM * ROW, len * 2); gl.bufferData(gl.ARRAY_BUFFER, this.cap * 4, gl.DYNAMIC_DRAW); }
@@ -339,13 +392,16 @@ export class GrassGL {
     for (let i = 0; i < this.lands.length; i++) {
       const L = this.lands[i], a = this.starts[i], n = (this.starts[i + 1] ?? this.n) - a;
       if (!n) continue;
-      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, L.tz);
-      gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, /** @type {WebGLTexture} */ (L0.mask));
-      gl.uniform4f(u.uG, L.x0, L.y0, 1 / L.C, 0); gl.uniform2f(u.uN, L.nx, L.ny);
-      const m = L === L1 ? null : L.mask, e = L === L1 ? L.own : [1, 1, 0, 0];
-      gl.uniform4f(u.uMk, L0.x0, L0.y0, m ? 1 / (this.px ?? 1) : 0, this.mw ?? 0); gl.uniform4f(u.uHole, e[0], e[1], e[2], e[3]);
+      this.on(L);
       gl.vertexAttribPointer(1, 4, gl.FLOAT, false, ROW * 4, a * ROW * 4); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, ROW * 4, a * ROW * 4 + 16);
       gl.drawElementsInstanced(gl.TRIANGLES, RUN * 6, gl.UNSIGNED_SHORT, 0, n);
+    }
+    if (this.ns) { // (the straw: one a row, on the first land, its squares' numbers all the same)
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
+      if (this.ns * 4 > this.scap) { this.scap = this.S.length; gl.bufferData(gl.ARRAY_BUFFER, this.scap * 4, gl.DYNAMIC_DRAW); }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.S, 0, this.ns * 4);
+      this.on(L0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0); gl.disableVertexAttribArray(2); gl.vertexAttrib4f(2, 2, 1, 0, 1);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, this.ns); gl.enableVertexAttribArray(2);
     }
     gl.activeTexture(gl.TEXTURE0); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
   }

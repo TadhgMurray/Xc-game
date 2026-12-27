@@ -433,11 +433,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
- * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, how?: number, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn; of: what it is, of those another
- * race may have made again (redo), and vb, eb: its corners and indices */
+ * race may have made again (redo), vb, eb: its corners and indices; how: what it leaves of the grass (grassGL.js) */
 
 /** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
@@ -1522,7 +1522,7 @@ export class GroundGL {
     // the grass on all of it (grassGL.js)
     const g = this.grass, x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = v.terrain ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
     if (!g) return;
-    yield* g.land(G, near, own);
+    yield* g.land(G, near, own, !!v.scn?.th.dry);
     if (v.terrain) yield* g.land(v.terrain, null, own);
     yield;
     this.grassMask();
