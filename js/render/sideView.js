@@ -11,7 +11,7 @@ import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './
 import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
-  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, landEnd, sideTreeList, sideCrowd, sideFurniture,
+  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
   sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
@@ -366,7 +366,7 @@ function backObjects(sc, ctx, s0, s1) {
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
     ctx.beginPath();
-    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, landEnd(sc, it.s)]);
+    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity]);
     ctx.fill();
     if (sc.pixel) sc.drawPxTree(ctx, spr, x, y, hpx);
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
