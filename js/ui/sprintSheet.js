@@ -126,7 +126,7 @@ export function raceLines(race) {
   const [rise] = of('rise'), [line] = of('line'), st = of('stride'), ju = of('jump'), go = of('go'), ps = of('pass');
   if (rise?.g === 2) L.push('You rose at the right moment.');
   else if (rise?.g === 1) L.push(`You rose a touch ${rise.x > 0 ? 'late' : 'early'}.`);
-  else if (rise) L.push(`You rose too ${rise.x > 0 || rise.g < 0 ? 'late' : 'early'}, which cost you top speed.`);
+  else if (rise) L.push(`You rose too ${rise.x > 0 || rise.g < 0 ? 'late' : 'early'} and lost top speed.`);
   if (st.length) L.push(`${good(st)} of ${many(st.length, 'patch')
     .replace('patchs', 'patches')} on time.`);
   if (ju.length) L.push(`${good(ju)} of ${many(ju.length, 'hurdle')} taken cleanly${me.hits.length ? `, ${me.hits.length} hit` : ''}.`);

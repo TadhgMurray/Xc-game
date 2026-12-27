@@ -50,6 +50,7 @@ More about each part:
 - [Career and coaching](docs/career.md)
 - [Quick race, guillotine, records and the rest](docs/modes.md)
 - [Track](docs/track.md)
+- [Sprints and hurdles](docs/sprints.md)
 - [Racing](docs/racing.md)
 - [Courses](docs/courses.md) and where each one comes from
 - [Distances, times and ratings](docs/times.md)
