@@ -341,7 +341,11 @@ export class ChaseView {
     const elevRaw = (/** @type {number} */ p) => this.elevRaw(p);
     if (!course.track) yield* this.buildGroundSteps(elevRaw);
     const wet = this.gnd && lidarOf(course.id)?.osm?.water;
-    if (this.gnd && wet) { const { G, levels } = lakeBeds(this.gnd, wet); this.gnd = G; this.lakes = levels; }
+    if (this.gnd && wet) {
+      const { G, levels } = lakeBeds(this.gnd, wet, { X: this.X, Y: this.Y, hw: this.hwL });
+      this.gnd = G; this.lakes = levels;
+      for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, this.X[p], this.Y[p]);
+    }
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
