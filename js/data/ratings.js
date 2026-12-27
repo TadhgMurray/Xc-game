@@ -370,9 +370,9 @@ fredonia 8000 1f97jzq 37 4 17 0 -5 21
 fortvan 5000 1ikd8iy 66 12 20 0 -8 41
 fortvan 6000 1ikd8iy1hw0fkd 60 5 20 0 -7 42
 fortvan 8000 1ikd8iy 60 5 20 0 -7 42
-harkness 5000 11pnozs 27 1 11 0 -8 23
-harkness 6000 11pnozs435szj 28 3 11 0 -8 23
-harkness 8000 11pnozs 28 3 11 0 -9 23
+harkness 5000 rxtvuglap2 27 1 11 0 -8 23
+harkness 6000 rxtvug111ftmd 28 3 11 0 -8 22
+harkness 8000 rxtvuglap2 28 3 11 0 -9 23
 sandersferry 5000 1jyb54l 34 8 11 0 -9 23
 ridges 5000 17btz88 41 6 9 0 -6 32
 oldsettlers 5000 wujowf 4 4 4 0 -9 5
