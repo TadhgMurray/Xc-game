@@ -1,0 +1,126 @@
+// What is built around a course, in the side view: the very solids the behind view stands there (structures.js, chaseRoads.js), their
+// walls, windows, doors and roofs as they are, seen square on from the course's left. Each is painted once (sidePaint.js) and kept as
+// a picture. One on the field beside the course goes by with it; one farther off stands behind the field's edge,
+// smaller and slower the farther it is.
+
+import { clamp } from '../util.js';
+
+/** @typedef {import('./scene.js').Scene} Scene */
+/** @typedef {CanvasRenderingContext2D} Ctx */
+/** @typedef {import('./solids.js').Face} Face */
+/** where the course is looked across from: a point of it, the way it runs there, and how far to its edge
+ * @typedef {{ x: number, y: number, tx: number, ty: number, edge: number }} Frame */
+/** One building from one stretch of the course. s: the meter it stands across from; l: how far its front is from the course's near edge;
+ * a, b: its ends, m along the course from s; foot: what it stands on; up: how high its own top is over its foot, when painted; before: in front of the first tree line; mark: a landmark; faces: made when it is painted.
+ * @typedef {{ name: string, s: number, l: number, a: number, b: number, tall: number, up: number, F: Frame, foot: number[][][], before: boolean, mark: boolean, faces: () => Face[], z: number, cv: HTMLCanvasElement | null,
+ *   k: number, ox: number, oy: number, wait: boolean }} Stood */
+/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean }} Built real: they are in the picture, all of them */
+
+/** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
+
+/** how big a thing past the field is, to one on the course: and how fast it goes by @param {number} l */
+export const farScale = (l) => FAR / (FAR + l);
+
+/** @type {WeakMap<object, Built>} */ const BUILT = new WeakMap();
+/** what is kept of a view's buildings @param {Scene} sc @returns {Built | null} */
+export function builtOf(sc) {
+  const v = sc.chase;
+  if (!v?.ready || !sc.track || sc.course.track || sc.course.indoor) return null;
+  let B = BUILT.get(v);
+  if (!B) BUILT.set(v, (B = { list: [], top: 0, key: '', work: null, done: false, seen: -9, real: false }));
+  const key = `${sc.basePpm}|${sc.dpr}|${sc.H - sc.insetBottom}`;
+  if (B.key !== key) { B.key = key; B.done = false; B.work = null; B.top = Math.max(10, (0.41 * (sc.H - sc.insetBottom)) / (0.42 * sc.basePpm)); }
+  return B;
+}
+
+/** whether what goes by this name is in the picture where it really stands @param {Scene} sc @param {string} name */
+export function inPlace(sc, name) { const B = builtOf(sc); return !!B?.real && B.list.some((t) => t.cv && t.name === name); }
+
+/** how big one is drawn, to a thing on the course @param {Scene} sc @param {Built} B @param {Stood} t */
+export const sizeOf = (sc, B, t) => (t.l > B.top ? farScale(t.l) : sc.depthScale(sc.vd(t.s, t.l)));
+
+/** the painter, which needs the behind view's own files: loaded once that view is made (its files are the page's last)
+ * @type {typeof import('./sidePaint.js') | null} */ let painter = null;
+/** @type {Promise<void> | null} */ let loading = null;
+/** The side view's buildings made ready, as much as fits ms: true once all are, or there are none to make @param {Scene} sc @param {number} [ms] */
+export function buildingsReady(sc, ms = 4) {
+  const B = builtOf(sc);
+  if (!B || B.done) return true;
+  if (!painter) { void (loading ??= import('./sidePaint.js').then((m) => { painter = m; }, () => { loading = null; })); return false; }
+  B.work ??= painter.work(sc, B);
+  for (const t0 = performance.now(); performance.now() - t0 < ms;) if (B.work.next().done) { B.done = true; B.work = null; return true; }
+  return false;
+}
+
+/** one put down, its foot at x, y (css pixels) @param {Scene} sc @param {Ctx} ctx @param {Stood} t @param {number} size @param {number} x @param {number} y */
+// eslint-disable-next-line max-params -- a drawing and its place
+function place(sc, ctx, t, size, x, y) {
+  const a = sc.dpr, cv = /** @type {HTMLCanvasElement} */ (t.cv), r = (sc.ppm * a * size) / t.k, k = Math.abs(r - 1) < 0.004 ? 1 : r;
+  const w = Math.max(1, Math.round(cv.width * k)), h = Math.max(1, Math.round(cv.height * k)), sm = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, Math.round(x * a - t.ox * k) / a, Math.round(y * a - t.oy * k) / a, w / a, h / a);
+  ctx.imageSmoothingEnabled = sm;
+}
+
+/** How much of a low sun is behind what is built (sc.sun, sunLight.js), so its light isn't laid over the walls in front of it: it goes and comes
+ * as they pass @param {Scene} sc @param {Built} B @param {number} foot */
+function sunBehind(sc, B, foot) {
+  const S = /** @type {any} */ (sc).sun;
+  if (!S) return;
+  let hid = 0;
+  if (S.clear > 0) for (const t of B.list) {
+    if (!t.cv || t.wait) continue;
+    const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
+    const rim = 0.04 * sc.W, x0 = x + t.a * r * t.k, x1 = x + t.b * r * t.k, top = y - t.up * r * t.k;
+    hid = Math.max(hid, clamp(Math.min(S.x - x0, x1 - S.x) / rim + 0.5, 0, 1) * clamp((S.y - top) / rim + 0.5, 0, 1));
+  }
+  S.hid = hid;
+}
+
+/** Those past the field, behind the first tree line or before it @param {Scene} sc @param {Ctx} ctx @param {number} foot @param {boolean} near
+ * @param {() => void} [behind] draws what goes behind them @returns {boolean} whether there are any (and that was drawn) */
+// eslint-disable-next-line max-params -- a layer, where it stands and what is behind it
+export function farBuildings(sc, ctx, foot, near, behind) {
+  const B = builtOf(sc);
+  if (!B) return false;
+  if (!near) {
+    if (!B.done) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? 2 : 12);
+    if (B.done && B.list.length && ((sc.race?.t ?? 0) === 0 || sc.frameNo - B.seen > 2)) B.real = true; // (not with the race on show)
+    B.seen = sc.frameNo;
+    if (B.real) behind?.();
+  }
+  for (const t of B.list) {
+    if (t.l <= B.top) break; // (the farthest come first)
+    const p = farScale(t.l), k = p * sc.ppm, x = sc.W / 2 + (t.s - sc.camS) * k;
+    if (t.before !== near || !t.cv) continue;
+    // (by its picture: trees and ground reach past its ends)
+    const z = k / t.k; if (x + (t.cv.width - t.ox) * z < 0 || x - t.ox * z > sc.W) { t.wait = false; continue; }
+    if (!t.wait) place(sc, ctx, t, p, x, foot + 2);
+  }
+  if (near) sunBehind(sc, B, foot);
+  return B.real;
+}
+
+/** Those on the field beside the course, to be drawn with all else that stands there @param {Scene} sc @returns {import('./sideView.js').BackItem[]} */
+export function fieldBuildings(sc) {
+  const B = builtOf(sc), /** @type {import('./sideView.js').BackItem[]} */ out = [];
+  if (!B) return out;
+  for (let i = B.list.length - 1; i >= 0 && B.list[i].l <= B.top; i--) {
+    const t = B.list[i], x0 = sc.sx(t.s + t.a), x1 = sc.sx(t.s + t.b);
+    if (!t.cv) continue;
+    if (x1 < -4 || x0 > sc.W + 4) { t.wait = false; continue; }
+    if (t.wait) continue;
+    out.push({ s: clamp(sc.camS, t.s + t.a, t.s + t.b), d: t.l, draw: (/** @type {Scene} */ S, /** @type {Ctx} */ ctx) => {
+      // its foot along the ground, halfway between where that is highest and lowest, and nothing of it under the ground
+      const size = sizeOf(S, B, t), G = [];
+      let y = Infinity, low = -Infinity;
+      for (let j = 0, n = 6; j <= n; j++) { const s = t.s + t.a - 0.5 + ((t.b - t.a + 1) * j) / n, q = S.ly(s, t.l); G.push([S.sx(s), q]); y = Math.min(y, q); low = Math.max(low, q); }
+      ctx.save(); ctx.beginPath(); ctx.moveTo(G[0][0] - 9, 0);
+      for (const [gx, gy] of G) ctx.lineTo(gx, gy + 0.5);
+      ctx.lineTo(G[G.length - 1][0] + 9, 0); ctx.closePath(); ctx.clip();
+      place(S, ctx, t, size, S.sx(t.s), (y + low) / 2);
+      ctx.restore();
+    } });
+  }
+  return out;
+}
