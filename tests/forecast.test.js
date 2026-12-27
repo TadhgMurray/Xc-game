@@ -112,3 +112,26 @@ test('a course looks as the day is, and as itself where that is its own sky', ()
   assert.equal(dayCourse(v, 'rain').weather, 'rain'); assert.equal(dayCourse(v, 'rain'), dayCourse(v, 'heavy'));
   assert.equal(dayCourse(g, 'clear').weather, 'clear'); assert.notDeepEqual(dayCourse(g, 'clear').theme.sky, g.theme.sky);
 });
+test('records by weather: every day is the kind it says, and the book keeps each kind apart', async () => {
+  const R = await import('../js/game/records.js'), none = new Set();
+  for (const c of COURSES) for (let s = 0; s < 40; s++) {
+    const fc = /** @type {any} */ (F.dayFor(c, s, null, 'morning').forecast), k = F.wxOf({ course: c, weather: {}, forecast: fc });
+    if (k) assert.equal(k, fc.type); else { none.add(fc.type); assert.ok(!F.oddsAt(c)?.[/** @type {'fog'} */ (fc.type)], `${c.id} ${fc.type}`); }
+  }
+  assert.ok([...none].every((k) => k === 'mist' || k === 'fog'), [...none].join()); // (a mist so rare there that there's nothing to pick)
+  assert.equal(F.wxOf({ course: { id: 'glendoveer' }, weather: {}, forecast: /** @type {any} */ ({ temp: 10, rain0: 0, wind: { speed: 2, to: 0 } }) }), null);
+  const race = (/** @type {string} */ wx, /** @type {number} */ t) => {
+    const r = /** @type {any} */ (soloRace(new RNG(31), { ...quickState({ kind: 'xc', course: 'glendoveer', div: 'hsB', field: 'dual' }, {}), wx }));
+    r.runners.forEach((/** @type {any} */ x, /** @type {number} */ i) => { x.time = t + i; x.done = true; x.place = i + 1; }); r.results = () => r.runners.map((/** @type {any} */ x, /** @type {number} */ i) => ({ r: x, place: i + 1 }));
+    return { r, out: R.recordRace(r) };
+  };
+  R.clearBook();
+  const a = race('clear', 900), D = Math.round(a.r.D); race('rain', 950); const c = race('rain', 940), n = a.r.course.id;
+  const times = (/** @type {string} */ wx) => R.topList(n, 'hsB', D, undefined, wx).slice(0, 2).map((m) => m.t);
+  assert.deepEqual([times(''), times('clear'), times('rain'), times('fog')], [[900, 901], [900, 901], [940, 941], []]);
+  assert.equal(R.topList(n, 'hsB', D)[0].w, 'clear');
+  const me = (/** @type {string} */ wx) => R.pbsFor(n, 'hsB', D, { career: null, wx }).length;
+  assert.deepEqual([me(''), me('rain'), me('snow')], [1, 1, 0]);
+  assert.ok(c.out.lines.some((l) => /^Your best here in rain/.test(l.t)), c.out.lines.map((l) => l.t).join(' | '));
+  R.clearBook();
+});
