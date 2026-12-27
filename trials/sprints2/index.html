@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three ways to sprint</title>
+<meta name="claude:search" content="A playable trial of three ways to run a sprint in a pixel-art running game: hold to push and let go to float, change gear at the right moment, or keep your stride level with two hands. The same 100 meters against the same rivals, with a 400 and the 110 hurdles.">
+<style>
+@font-face{font-family:"Jersey 15";src:url(fonts/jersey15-latin.woff2) format("woff2");font-display:block}
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin.woff2) format("woff2");font-weight:400 800;font-stretch:62% 100%}
+@font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-800-latin.woff2) format("woff2");font-weight:800}
+:root{color-scheme:light;--board:#151b2e;--board2:#222a43;--board3:#3a4466;--dim:#b8bfd4;--paper:#fffbef;--ink:#1a1f30;--mute:#4c5264;--line:#d5cbae;--flag:#c4361f;--led:#ffd23f;--sel:#2a6a2c;--field:#d9e4bf;--field2:#d0dcb2;--good:#7de08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:repeating-linear-gradient(90deg,var(--field) 0 64px,var(--field2) 64px 128px);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font:400 34px/1.05 "Jersey 15",monospace;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #1d63ff;outline-offset:2px}
+#stage{position:relative;height:min(82vh,820px);min-height:min(470px,100svh);background:var(--board);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 24px));max-height:calc(100% - 20px);overflow:auto;background:var(--paper);padding:18px 20px 20px;box-shadow:0 0 0 3px var(--ink),8px 8px 0 3px rgba(10,14,28,.55)}
+.go{display:block;width:100%;min-height:54px;border:0;background:var(--flag);color:#fff;font:400 27px/1 "Jersey 15",monospace;box-shadow:0 4px 0 #7d1d0c}.go:active{transform:translateY(4px);box-shadow:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.two .alt{background:var(--board2);box-shadow:0 4px 0 #0b0f1c}
+#hud{position:absolute;inset:0;pointer-events:none;color:#fff;font-family:"Jersey 15",monospace}
+#clock{position:absolute;right:14px;top:12px;background:var(--board);color:var(--led);font-size:40px;line-height:1;padding:6px 12px 7px;font-variant-numeric:tabular-nums}
+#who{position:absolute;left:14px;top:12px;background:var(--board);padding:7px 12px;font-size:21px;line-height:1.1}#who small{display:block;font:14px/1.3 Archivo,sans-serif;color:var(--dim)}
+#lanes{position:absolute;left:14px;top:78px;background:rgba(21,27,46,.9);padding:6px 0;font:14px/1.35 Archivo,sans-serif;margin:0;list-style:none;min-width:210px}
+#lanes li{display:grid;grid-template-columns:26px 1fr auto;gap:6px;padding:2px 12px}#lanes li.me{background:var(--flag)}#lanes b{font:400 18px/1.1 "Jersey 15",monospace}
+#say{position:absolute;left:0;right:0;bottom:80%;text-align:center;font-size:clamp(34px,7vw,64px);line-height:1;text-shadow:0 3px 0 #0b0f1c,3px 0 0 #0b0f1c,-3px 0 0 #0b0f1c,0 -3px 0 #0b0f1c}
+#say small{display:block;font-size:.5em;margin-top:8px;color:var(--led)}
+body{background:var(--board)}#stage{height:100svh;max-height:none;min-height:340px}#lanes{min-width:190px}
+#pop{position:absolute;left:0;top:0;padding:3px 9px 5px;background:var(--flag);font-size:25px;line-height:1;white-space:nowrap}#pop::after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--flag);border-bottom:0}
+#gauge{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(620px,calc(100% - 20px));background:rgba(21,27,46,.94);padding:8px 14px 10px}
+.g-word{text-align:center;font-size:27px;line-height:1;margin-bottom:6px;color:var(--dim)}.g-word.hot{color:var(--led)}.g-word.bad{color:#ff8a6b}
+.g-bar{position:relative;height:28px;background:var(--board3);overflow:hidden}.g-bar i{position:absolute;top:0;bottom:0}.g-bar .fill{left:0;background:var(--good)}.g-bar .red{right:0;background:repeating-linear-gradient(135deg,#e2482f 0 8px,#8e2414 8px 16px);border-left:4px solid #fff}.g-bar .line{width:4px;margin-left:-2px;background:#fff}
+.g-ends{display:flex;justify-content:space-between;font:14px/1 Archivo,sans-serif;color:var(--dim);margin-top:5px}
+.g-gears{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g-gears div{position:relative;height:62px;background:var(--board3);overflow:hidden;color:var(--dim)}.g-gears i{position:absolute;left:0;right:0;bottom:0;height:0;background:#2a6a2c}.g-gears b{position:absolute;inset:0;display:grid;place-items:center;font:400 23px/1 "Jersey 15",monospace}
+.g-gears .on{color:#fff;box-shadow:inset 0 0 0 3px #fff}.g-gears .done{opacity:.35}
+.g-hands{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:stretch}.g-hands>div:not(.g-beam){display:flex;gap:7px;align-items:center;justify-content:center;min-width:88px;height:44px;background:var(--board3);font-size:22px}.g-hands>.on{background:var(--led)!important;color:var(--ink)}
+kbd{font:700 15px Archivo,sans-serif}.g-beam{position:relative;height:44px;background:linear-gradient(90deg,#8e2414,var(--board3) 30% 70%,#8e2414)}.g-beam i{position:absolute;top:0;bottom:0}.g-beam .ok{left:calc(50% - var(--w)/2);width:var(--w);background:#2a6a2c}.g-beam .needle{width:12px;margin-left:-6px;background:#fff;box-shadow:0 0 0 3px var(--board)}
+.g-legs{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;font:14px/1 Archivo,sans-serif;color:var(--dim);margin-top:8px}.g-legs i{height:12px;background:var(--board3);display:block}.g-legs b{display:block;height:100%}
+#quit{position:absolute;right:14px;top:64px;border:0;background:var(--board);color:#fff;min-height:40px;padding:0 14px;font:400 21px/1 "Jersey 15",monospace;pointer-events:auto}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.tabs button{min-height:54px;border:0;background:#fff;box-shadow:inset 0 0 0 2px var(--line);padding:6px 8px}.tabs b{font:400 23px/1 "Jersey 15",monospace}.tabs [aria-pressed=true]{background:var(--sel);color:#fff;box-shadow:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.seg button{flex:1 1 auto;min-height:44px;border:0;background:#fff;box-shadow:inset 0 0 0 2px var(--line);font-weight:600;padding:0 12px}.seg [aria-pressed=true]{background:var(--ink);color:#fff}.seg :disabled{opacity:.4;cursor:default}
+.what{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}.what p{margin:0;font-size:17px;line-height:1.4}.fine{margin:6px 0;font-size:14px;color:var(--mute)}
+.how{position:relative;height:56px;background:var(--board);overflow:hidden}.how i{position:absolute;top:0;bottom:0}.how.edge .fill{left:0;width:20%;background:var(--led);animation:push 3s infinite}.how.edge .red{right:0;width:22%;background:repeating-linear-gradient(135deg,#e2482f 0 8px,#8e2414 8px 16px)}
+@keyframes push{0%{width:15%}55%{width:74%}60%{width:74%}100%{width:15%}}
+.how.phases{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px}.how.phases i{position:static;background:var(--board3);animation:gear 4s infinite}.how.phases i:nth-child(2){animation-delay:1s}.how.phases i:nth-child(3){animation-delay:2s}.how.phases i:nth-child(4){animation-delay:3s}@keyframes gear{0%{background:var(--good)}20%{background:#2a6a2c}25%,100%{background:var(--board3)}}
+.how.level .ok{left:35%;width:30%;background:#2a6a2c}.how.level .needle{width:8px;background:#fff;animation:tip 2.6s infinite ease-in-out}@keyframes tip{0%,100%{left:40%}30%{left:72%}65%{left:25%}}
+#strip{display:block;width:100%;height:92px;margin-top:10px}h1 em{font-style:normal;font-size:.6em;background:#ffe45c;padding:1px 8px 3px;vertical-align:.15em}
+.res{list-style:none;margin:0;padding:0;columns:2;column-gap:22px;font-size:15px}.res li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:3px 4px;border-bottom:1px solid var(--line);break-inside:avoid;font-variant-numeric:tabular-nums}.res span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.res .me{background:#ffe45c;font-weight:700}
+[hidden]{display:none!important}
+@media(max-width:600px){#say{font-size:32px;bottom:60%}#hud.run #lanes{display:none}#lanes{top:66px;min-width:150px;font-size:12px;line-height:1.15}#lanes li{padding:1px 8px}#lanes b{font-size:15px}#clock{font-size:32px}#quit{top:54px}#who{font-size:18px}.card{padding:14px}h1{font-size:28px}.tabs b{font-size:19px}.what{grid-template-columns:90px 1fr}.what p{font-size:15px}.g-gears b{font-size:19px}.g-hands>div:not(.g-beam){min-width:66px;font-size:19px}#stage{height:100svh}}
+@media(max-height:480px){#hud.run #lanes{display:none}#stage{height:100svh}#lanes{top:64px;font-size:11px;line-height:1.05}#lanes li{padding:1px 8px}#lanes b{font-size:13px}#say{font-size:30px}.g-gears div{height:44px}#gauge{bottom:4px;padding:5px 12px 6px}.g-word{font-size:21px;margin-bottom:3px}.card{padding:10px 16px}}
+@media(prefers-reduced-motion:reduce){.how i{animation:none!important}}
+</style></head><body>
+<div id="stage" tabindex="0" aria-label="The race">
+  <canvas id="cv"></canvas>
+  <div id="hud" hidden>
+    <div id="who"></div><div id="clock">0.00</div><button id="quit">Menu</button><ul id="lanes"></ul>
+    <div id="say" aria-live="polite"></div><div id="pop" hidden></div><div id="gauge"></div>
+  </div>
+  <div class="card" id="card"><h1>Getting the track ready</h1></div>
+</div>
+<script type="module" src="trials/sprints2/game.js"></script>
+</body></html>
