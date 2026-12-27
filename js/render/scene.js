@@ -76,7 +76,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
   const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
@@ -158,6 +158,8 @@ export class Scene {
     this.ctx = ctx2d(canvas);
     this.out = this.ctx;
     this.opts = opts;
+    this.landY = 0; this.landWas = 0;
+    /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
@@ -916,6 +918,8 @@ export class Scene {
     if (this.pixel) {
       const q = this.ppm * dpr, qe = this.ppm * this.ex * dpr;
       this.camS = Math.round(camRaw * q) / q; this.camElev = Math.round(elevRaw * qe) / qe;
+      // (how far the land has gone down the picture, in whole art pixels: what is dotted on it goes with it)
+      this.landY += Math.round((this.camElev - this.landWas) * qe); this.landWas = this.camElev;
       // ...and the finished picture is put on screen that fraction of an art pixel over, so the
       // whole scene glides at screen pixels instead of ticking along in steps of three
       this.sub = [(this.camS - camRaw) * this.ppm * this.devDpr, (elevRaw - this.camElev) * this.ppm * this.ex * this.devDpr];
