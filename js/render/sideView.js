@@ -12,7 +12,7 @@ import { placeLandmarks } from './landmarks.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
-  sideCourseItems, sideNear, isXc, treeTall, treesAhead,
+  sideCourseItems, sideNear, isXc, treeTall, treesAhead, roofSolid,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
@@ -359,16 +359,22 @@ function backObjects(sc, ctx, s0, s1) {
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
     items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
+  const roof = isXc(sc) ? roofSolid(sc, s0, s1) : null;
   for (const it of items) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
-    ctx.fillStyle = 'rgba(20,25,15,0.12)';
-    ctx.beginPath();
-    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity]);
-    ctx.fill();
-    if (sc.pixel) sc.drawPxTree(ctx, spr, x, y, hpx);
+    if (!('low' in it)) {
+      ctx.fillStyle = 'rgba(20,25,15,0.12)';
+      ctx.beginPath();
+      landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity]);
+      ctx.fill();
+    }
+    if (sc.pixel) {
+      const r = wpx / 2 / sc.ppm + 0.5, under = roof && y - hpx < roof.y && roof.runs.some(([a, b]) => it.s - r > a && it.s + r < b);
+      sc.drawPxTree(ctx, spr, x, y, hpx, null, under ? roof.y : -Infinity);
+    }
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
@@ -839,7 +845,7 @@ function nearItems(sc, s0, s1) {
   }
   for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
     const c = clamp(m, 0, D), hot = m < 120 || D - m < 260 || tr.grade[tr.idx(c)] > 0.05;
-    if (sc.course.track || sc.inWoods(c) || sc.onBridge(m, 4) || sc.onRoof(m) || !hot ||
+    if (sc.course.track || tr.terr[tr.idx(c)] === 'woods' || sc.onBridge(m, 4) || sc.onRoof(m) || !hot ||
         H1(m, 98) >= 0.32 * sc.theme.crowd) continue;
     items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: sc.fan(m + 5000) });
   }

@@ -602,7 +602,7 @@ export class Scene {
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
     /** @type {(() => void | boolean)[] | null} */ let steps = null;
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
-    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
+    for (let i = 0; i < 13; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     // where the venue's map has lawns: in the first picture, not seconds into the race (sideAerial.js)
     /** @type {Generator<void, void> | null | undefined} */ let lawn; const t0 = performance.now();
@@ -722,13 +722,16 @@ export class Scene {
     return { c, x: left / a, y: (Math.round(yb * a) - dh) / a, w: dw / a, h: dh / a, rects };
   }
   /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
-   * @param {object | null} [who] the tree, for it to keep its drawing */
-  drawPxTree(ctx, spr, x, yb, hCss, who = null) {
+   * @param {object | null} [who] the tree, for it to keep its drawing @param {number} [top] nothing of it above this shows */
+  drawPxTree(ctx, spr, x, yb, hCss, who = null, top = -Infinity) {
     const o = this.pxTreeOps(spr, x, yb, hCss, who);
     if (!o) return;
     if (this.treeSink) { this.treeSink(o, ctx.globalAlpha); return; } // (the behind view's 3D trees)
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-    if (o.c) ctx.drawImage(o.c, o.x, o.y, o.w, o.h);
+    if (o.c && o.y < top) {
+      const n = Math.floor((top - o.y) * this.dpr) / this.dpr, k = o.c.height / o.h;
+      if (n < o.h) ctx.drawImage(o.c, 0, n * k, o.c.width, (o.h - n) * k, o.x, o.y + n, o.w, o.h - n);
+    } else if (o.c) ctx.drawImage(o.c, o.x, o.y, o.w, o.h);
     for (const [rx, ry, rw, rh, col] of o.rects) {
       if (ctx.fillStyle !== col) ctx.fillStyle = col;
       ctx.fillRect(rx, ry, rw, rh);
@@ -1113,7 +1116,7 @@ export class Scene {
   }
 
   /** @param {number} s */
-  inWoods(s) { return this.track.terr[this.track.idx(s)] === 'woods'; }
+  inWoods(s) { const i = this.track.idx(s), W = this.side?.stand; return W ? W.at[i] === 1 : this.track.terr[i] === 'woods'; }
   /** on a bridge, or in a barn: no tape, fan or grass beside the way there @param {number} s @param {number} [pad] */
   onBridge(s, pad = 0) {
     return this.track.features.some((f) => (f.type === 'bridge' ? Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad : f.type === 'barn' && s > f.at - pad && s < f.at + (f.len ?? 0) + pad));

@@ -46,7 +46,7 @@ export function sideCrowd(sc, s0, s1, items) {
   const raining = st ? st.rain > 0.12 : !!sc.wet, nearest = nearestRunner(sc, s0, s1);
   for (let m = Math.floor(s0) - 2; m < s1 + 2; m++) {
     if (m < -30 || m > D + 40 || sc.onBridge(m, 3)) continue;
-    const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
+    const s0m = clamp(m, 0, D), woods = tr.terr[tr.idx(s0m)] === 'woods';
     const hot = (m < 150 || D - m < 350 ? 1 : 0) + (tr.grade[tr.idx(s0m)] > 0.04 ? 0.8 : 0);
     for (let r = 0; r < 3; r++) {
       const p = rowDensity(sc.theme.crowd * crowdBy(sc.theme, tr.ownPos(s0m)), r, hot, woods);

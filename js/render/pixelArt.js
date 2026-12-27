@@ -5,6 +5,7 @@
 
 import { RNG, clamp } from '../util.js';
 import { ramp } from './pixel.js';
+import { AH, ART, AW, SH, SW, brushArt, halfArt } from './brushArt.js';
 import { TAU, hash } from './sceneryShared.js';
 
 /** @typedef {import('./sceneryShared.js').Seg} Seg */
@@ -16,12 +17,16 @@ import { TAU, hash } from './sceneryShared.js';
 /**
  * A broadleaf crown: leaf clumps [x, y, r] and holes [x, y, r] in plan units, two leaf colors.
  * @typedef {PlanBase & { form: 'crown', fork: number, limbs: Limb[], crown: { crx: number, cry: number, ccy: number },
- *   clumps: number[][], holes: number[][], cols: string[], altK: number, salt: number }} CrownPlan
+ *   clumps: number[][], cols: string[], altK: number, salt: number }} CrownPlan
  */
-/** @typedef {ConiferPlan | PalmPlan | BarePlan | CrownPlan} TreePlan */
+/** @typedef {{ of: 'bush' | 'fern' | 'thicket' | 'sapling', k: number, x: number, y: number, h: number, wk: number, lit: number, flip: boolean, col: string }} PlantPart
+ *   one plant in the picture: where its middle and foot are and how tall (shares of the picture), which of its kind, how much lighter */
+/** @typedef {PlanBase & { form: 'plant', parts: PlantPart[] }} PlantPlan what grows under the trees */
+/** @typedef {ConiferPlan | PalmPlan | BarePlan | CrownPlan | PlantPlan} TreePlan */
 /** @typedef {(x: number, y: number, u: number) => number} Shader color at (x, y), u across the line -1..1 */
 
 const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c', '#9a7a2a'];
+/** the brush, where it has turned */ const TURNED = ['#c8932c', '#b5782a', '#a9a03a'];
 const SUMMER = ['#5d7f3a', '#6b8a3e', '#4f7436', '#7c8f3e'];
 // 2x2 ordered dither, centered on zero
 const B2 = [-0.375, 0.125, 0.375, -0.125];
@@ -36,7 +41,7 @@ const BARK = { eucalyptus: '#c2b49a', palm: '#8a7558', conifer: '#4a3a2e' };
 const barkHex = (P) => BARK[P.kind] ?? '#54443a';
 // by species: width over height, limbs from the fork and their length; trunk width by form
 /** @type {Record<string, number | undefined>} */
-const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.8, oak: 1.3 };
+const WIDTH = { conifer: 0.4, poplar: 0.3, palm: 0.8, eucalyptus: 0.85, bare: 0.8, oak: 1.3, bush: 1.15, fern: 1.7, thicket: 1.1, sapling: 0.55, brush: 2.4, wall: 0.95 };
 /** @type {Record<string, number | undefined>} */
 const LIMBS = { poplar: 4, eucalyptus: 3, oak: 5 };
 /** @type {Record<string, number | undefined>} */
@@ -115,6 +120,7 @@ export function treePlan(kind, seed, autumn) {
   const R = new RNG(seed);
   const wk = WIDTH[kind] ?? 0.95;
   const cx = 0.5 + R.range(-0.03, 0.03);
+  if (kind === 'bush' || kind === 'fern' || kind === 'brush' || kind === 'wall') return plantPlan(R, kind, seed, autumn);
   if (kind === 'conifer') {
     return { form: 'conifer', kind, seed, wk, cx, tiers: R.int(6, 9), lean: R.range(-0.02, 0.02),
         bot: R.range(0.6, 0.84), col: R.pick(['#2c4632', '#2f4a36', '#34503a', '#2a4030']) };
@@ -154,7 +160,7 @@ export function treePlan(kind, seed, autumn) {
     limb(cx, fork, a, len * R.range(0.9, 1.15), [bare ? 0.03 : 0.035, bare ? 4 : 2]);
   }
   if (bare) return { form: 'bare', kind, seed, wk, cx, fork, limbs };
-  return { form: 'crown', kind, seed, wk, cx, fork, limbs, ...crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) };
+  return { form: 'crown', kind, seed, wk: wk * 1.18, cx, fork, limbs, ...crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) };
 }
 
 /**
@@ -166,9 +172,9 @@ export function treePlan(kind, seed, autumn) {
 function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
   const euc = kind === 'eucalyptus', poplar = kind === 'poplar';
   const crx = wk * (poplar ? 0.4 : 0.46), ccy = poplar ? 0.56 : 0.62;
-  let cry = 0.34, rk = 0.36, nC = 14, nH = 4;
-  if (kind === 'oak') { cry = 0.36; rk = 0.42; nC = 26; nH = 2; } // a low dense dome, dark
-  else if (poplar) { cry = 0.42; rk = 0.45; nC = 18; nH = 2; } else if (euc) { cry = 0.36; rk = 0.3; nC = 18; nH = 7; } // wispy, hanging, gappy
+  let cry = 0.34, rk = 0.36, nC = 14;
+  if (kind === 'oak') { cry = 0.36; rk = 0.42; nC = 26;; } // a low dense dome, dark
+  else if (poplar) { cry = 0.42; rk = 0.45; nC = 18;; } else if (euc) { cry = 0.36; rk = 0.3; nC = 18;; } // wispy, hanging, gappy
   const r0 = Math.min(crx, cry) * rk;
   const clumps = limbs.map(([, , ex, ey]) => [ex + R.range(-1, 1) * crx * 0.12, ey + R.range(-0.4, 1) * cry * 0.12,
       r0 * R.range(0.75, 1.1)]);
@@ -180,11 +186,9 @@ function crownPlan(R, { kind, wk, cx, fork, limbs }, autumn) {
     q[0] = clamp(q[0], 0.5 - wk / 2 + q[2] * 1.1, 0.5 + wk / 2 - q[2] * 1.1);
     q[1] = clamp(q[1], fork + q[2] * 0.6, 1 - q[2] * 1.05);
   }
-  const holes = Array.from({ length: nH },
-      () => [cx + R.range(-0.6, 0.6) * crx, ccy + R.range(-0.6, 0.3) * cry, R.range(0.012, 0.03)]);
   const cols = kind === 'oak' ? [R.pick(['#3b4f2d', '#425632', '#36482a']), R.pick(['#4f6238', '#33442a'])] :
     leafCols(R, euc, autumn);
-  return { crown: { crx, cry, ccy: kind === 'oak' ? 0.56 : ccy }, clumps, holes, cols, altK: R.range(0.15, 0.4),
+  return { crown: { crx, cry, ccy: kind === 'oak' ? 0.56 : ccy }, clumps, cols, altK: R.range(0.15, 0.4),
       salt: R.int(0, 1e6) };
 }
 /** @param {RNG} R @param {boolean} euc @param {boolean} autumn @returns {string[]} */
@@ -209,36 +213,38 @@ export function pixelTree(P, h, sunDir = 1) {
     return bark[clamp(Math.round(t), 0, 3)];
   };
   switch (P.form) {
-    case 'conifer': conifer(px, P, sunDir, barkAt); break;
+    case 'conifer': conifer(px, P, sunDir, barkAt, bark); break;
     case 'palm': palm(px, P, sunDir, [bark[0], barkAt]); break;
     case 'bare': limbsOf(px, P, barkAt, bark[0]); break;
-    case 'crown': limbsOf(px, P, barkAt, bark[0]); crown(px, P, sunDir); break;
+    case 'plant': plant(px, P, sunDir); break;
+    case 'crown': { // (its limbs show through the gaps, its trunk stands before the leaves behind it)
+      const wood = new Pix(px.w, px.h);
+      limbsOf(wood, P, barkAt, bark[0]);
+      crown(px, P, sunDir, bark);
+      for (let i = 0; i < px.d.length; i++) px.d[i] ||= wood.d[i];
+    }
   }
   return px.canvas();
 }
 
-/** @param {Pix} px @param {ConiferPlan} P @param {number} sunDir @param {Shader} barkAt */
-function conifer(px, P, sunDir, barkAt) {
-  const { w, h } = px, leaf = tones(P.col, 5, 0.75, 0.5);
-  const cx = w / 2 + P.lean * h, top = 1, bot = h * P.bot; // forest pines are bare low down
-  px.line([cx, h - 1, cx, bot - 2], Math.max(1, h * 0.03), barkAt);
-  const n = P.tiers;
+/** Boughs of needles all the way up, each layer over the one below it. @param {Pix} px @param {ConiferPlan} P @param {number} sunDir @param {Shader} barkAt @param {number[]} bark */
+function conifer(px, P, sunDir, barkAt, bark) {
+  const { w, h } = px, leaf = tones(P.col, 5, 0.6, 0.5), cx = w / 2 + P.lean * h, bot = h * P.bot; // forest pines are bare low down
+  const wood = new Pix(w, h), n = P.tiers + 3;
+  wood.line([cx, h - 1, cx, h * 0.04], Math.max(1, h * 0.03), barkAt);
+  for (let k = 0; k < 4; k++) { // (a few dead limbs under them)
+    const y = bot + (h - bot) * hash(k, 1, P.seed) * 0.5, l = w * (0.1 + hash(k, 2, P.seed) * 0.14) * (k & 1 ? 1 : -1);
+    wood.line([cx, y, cx + l, y + Math.abs(l) * 0.15], 1, bark[0]);
+  }
   for (let i = 0; i < n; i++) {
-    const y0 = top + ((bot - top) * i) / n * 0.92, y1 = top + ((bot - top) * (i + 1)) / n + h * 0.03;
-    const hw = (w / 2 - 1) * Math.pow((i + 1) / n, 0.85);
-    for (let y = Math.floor(y0); y <= y1; y++) {
-      const u = (y - y0) / Math.max(1, y1 - y0), half = hw * (0.25 + 0.75 * u);
-      for (let x = Math.floor(cx - half - 1); x <= cx + half + 1; x++) {
-        // a ragged, drooping edge: needles hang in sprays
-        if (Math.abs(x - cx) / Math.max(0.6,
-            half) > 1 + (hash(x, y, P.seed) - 0.6) * 0.5 * (u > 0.6 ? 1 : 0.3)) continue;
-        const t = 2 + ((x - cx) / Math.max(1, hw)) * sunDir * 1.4 - u * 1.1 + (1 - i / n) * 0.4 + (hash(x, y >> 1,
-            P.seed + 1) - 0.5) * 0.9 + b2(x, y);
-        px.set(x, y, leaf[clamp(Math.round(t), 0, 4)]);
-      }
+    const f = (i + 0.6) / n, half = (w / 2 - 1) * Math.pow(f, 0.8), m = Math.max(1, Math.round(1 + f * 2.4)), s = Math.max(3, (half * 1.5) / m + h * 0.035);
+    for (let k = 0; k < m; k++) {
+      const u = m > 1 ? (k / (m - 1)) * 2 - 1 : 0, sd = P.seed + i * 11 + k, x = cx + u * Math.max(0, half - s * 0.8) + (hash(sd, 3) - 0.5) * s * 0.5;
+      putLeaves(px, ART.needles, Math.floor(hash(sd, 4) * 8), { x, y: bot * f + s * (0.75 + hash(sd, 5) * 0.4 + Math.abs(u) * 0.2), w: s * 2, h: s * 1.7, flip: hash(sd, 6) < 0.5, pal: leaf, wood: bark,
+        lit: (a, b) => ((a - cx) / (w / 2)) * sunDir * 0.8 + (0.4 - f) * 0.7 + b2(a, b) * 0.3 });
     }
   }
-  px.rim(leaf[0], -sunDir, 1);
+  for (let i = 0; i < px.d.length; i++) px.d[i] ||= wood.d[i];
 }
 
 /** @param {Pix} px @param {PalmPlan} P @param {number} sunDir @param {[number, Shader]} bark [ring color, shader] */
@@ -292,93 +298,105 @@ function limbsOf(px, P, barkAt, twig) {
   }
 }
 
-/** the end of hash() (sceneryShared.js): its three numbers already mixed and added @param {number} v */
-function hash3(v) {
-  v = Math.imul(v ^ (v >>> 13), 1274126177); v ^= v >>> 16;
-  return (v >>> 0) / 4294967296;
+/** the leaves' pictures (brushArt.js), and at half, a quarter and an eighth of the size; made once @type {Uint8Array[] | null} */ let leafArt = null;
+/** @returns {Uint8Array[]} */
+export function leaves() {
+  if (leafArt) return leafArt;
+  leafArt = [brushArt()];
+  for (let k = 0, w = AW, h = AH; k < 3; k++, w >>= 1, h >>= 1) leafArt.push(halfArt(leafArt[k], w, h, k));
+  return leafArt;
+}
+/** the picture's column at each of the pixels across (putLeaves) */ let COL = new Uint8Array(512);
+/**
+ * One of the leaves' pictures put down behind what is there already: its leaves in pal's five shades, its wood in wood's.
+ * @param {Pix} px @param {number[]} cell its picture (ART) @param {number} k which of them
+ * @param {{ x: number, y: number, w: number, h: number, flip: boolean, pal: number[], wood: number[], lit: (x: number, y: number) => number }} o
+ *   x: its middle, y: its foot, w and h: how big (pixels), lit: how much lighter it is at a pixel
+ */
+function putLeaves(px, [c, r, n, tall], k, { x, y, w, h, flip, pal, wood, lit }) {
+  const lv = clamp(Math.round(Math.log2(SW / w)), 0, 3), A = leaves()[lv], cw = SW >> lv, ch = (SH * tall) >> lv, aw = AW >> lv;
+  const x0 = Math.round(x - w / 2), y0 = Math.round(y - h), ox = (c + (k % n)) * cw, oy = (r * SH) >> lv, nw = Math.max(1, Math.round(w)), nh = Math.max(1, Math.round(h));
+  if (COL.length < nw) COL = new Uint8Array(nw * 2);
+  for (let i = 0; i < nw; i++) { const u = Math.floor(((i + 0.5) / nw) * cw); COL[i] = flip ? cw - 1 - u : u; }
+  for (let j = Math.max(0, -y0); j < nh && y0 + j < px.h; j++) {
+    const row = (oy + Math.floor(((j + 0.5) / nh) * ch)) * aw + ox, to = (y0 + j) * px.w + x0;
+    for (let i = Math.max(0, -x0); i < nw && x0 + i < px.w; i++) {
+      if (px.d[to + i]) continue;
+      const o = (row + COL[i]) * 4;
+      if (!A[o + 3]) continue;
+      px.d[to + i] = A[o + 1] > 127 ? wood[A[o] > 90 ? 1 : 0] : pal[clamp(Math.round(A[o] / 60 + lit(x0 + i, y0 + j)), 0, 4)];
+    }
+  }
 }
 /**
- * The crown: clumps from the front back (a pixel once written is left, the same picture as
- * painting them back to front), then sky through the holes with a branch in the bigger gaps.
- * @param {Pix} px @param {CrownPlan} P @param {number} sunDir
+ * The crown: boughs of leaves, the ones in the light first (each is put down behind those there already), then the limbs.
+ * @param {Pix} px @param {CrownPlan} P @param {number} sunDir @param {number[]} bark
  */
-function crown(px, P, sunDir) {
+function crown(px, P, sunDir, bark) {
   const { w, h } = px, X = (/** @type {number} */ u) => (P.cx - 0.5) * h + w / 2 + (u - P.cx) * h;
   const Y = (/** @type {number} */ v) => h - 1 - v * h;
-  const { crx, ccy } = P.crown, lx = sunDir * 0.6, ly = -0.8;
-  const colA = tones(P.cols[0], 5, 0.8, 0.55), colB = tones(P.cols[1], 5, 0.8, 0.55);
-  const clumps = P.clumps.map((q,
-      i) => ({ x: X(q[0]), y: Y(q[1]), r: Math.max(1.2, q[2] * h), i,
-          s: ((q[0] - P.cx) * lx - (q[1] - ccy) * ly) / crx }));
+  const { crx, ccy } = P.crown, lx = sunDir * 0.6, ly = -0.8, cx0 = X(P.cx), cy0 = Y(ccy), wide = crx * h;
+  const colA = tones(P.cols[0], 5, 0.62, 0.42), colB = tones(P.cols[1], 5, 0.62, 0.42);
+  const lit = (/** @type {number} */ x, /** @type {number} */ y) => (((x - cx0) * lx + (y - cy0) * ly) / wide) * 1.1 + b2(x, y) * 0.3;
+  const clumps = P.clumps.map((q, i) => ({ q, i, s: ((q[0] - P.cx) * lx - (q[1] - ccy) * ly) / crx }));
   clumps.sort((a, b) => b.s - a.s);
-  // (thousands of pixels a tree, and several trees a frame at speed: the hashes of a row's and a pixel's place are
-  // worked out here, as hash() has them, and a sine only where the edge could still go either way; skip: from a pixel
-  // painted, how far on the next one that may not be is, 0 for one not painted)
-  const skip = new Uint16Array(w * h), out = px.d, sy = P.kind === 'eucalyptus' ? 1.3 : 1.08, salt = P.salt;
-  const cx0 = X(P.cx), cy0 = Y(ccy), wide = crx * h;
-  const s0 = Math.imul(salt, 2246822519), s5 = Math.imul(salt + 5, 2246822519), s6 = Math.imul(salt + 6, 2246822519);
-  for (const c of clumps) {
-    const pal = hash(c.i, 3, salt) < P.altK ? colB : colA, ph = hash(c.i, 4, salt) * TAU, r = c.r;
-    const cp = Math.cos(ph), sp = Math.sin(ph), cp2 = Math.cos(ph * 2), sp2 = Math.sin(ph * 2);
-    // the ragged edge only needs working out in a ring: well inside is leaf, well outside isn't
-    const rIn = Math.max(0, r * 0.74 - 0.55), rOut = r * 1.26 + 0.55, in2 = rIn * rIn, out2 = rOut * rOut;
-    const x0 = Math.max(0, Math.floor(c.x - r * 1.25)), x1 = Math.min(w - 1, c.x + r * 1.25);
-    for (let y = Math.max(0, Math.floor(c.y - r * 1.25)); y <= Math.min(h - 1, c.y + r * 1.25); y++) {
-      const dy = (y - c.y) * sy, dy2 = dy * dy, row = y * w, hy = Math.imul(y, 668265263);
-      const hy5 = (Math.imul(y >> 1, 668265263) + s5) | 0, crY = (y - cy0) * ly, locY = dy * ly;
-      if (dy2 > out2) continue;
-      for (let x = x0; x <= x1; x++) {
-        const on = skip[row + x];
-        if (on) {
-          let e = x + on;
-          while (e <= x1 && skip[row + e]) e += skip[row + e];
-          skip[row + x] = e - x;
-          if (e > x1) break;
-          x = e;
-        }
-        const dx = x - c.x, d2 = dx * dx + dy2;
-        if (d2 > out2) continue;
-        const hx = (Math.imul(x, 374761393) + hy) | 0;
-        if (d2 > in2) {
-          const e = (hash3((hx + s0) | 0) - 0.5) * 1.1, d = Math.sqrt(d2);
-          if (d > r * 1.2601 + e) continue;
-          if (d > r * 0.7399 + e) {
-            // the sines of 5 and 9 times the angle by multiplying its cosine and sine up: as good but for the last
-            // digits, so what is that close to the edge is worked out the long way
-            const c1 = dx / d, s1 = dy / d, c2 = c1 * c1 - s1 * s1, s2 = 2 * c1 * s1, c4 = c2 * c2 - s2 * s2, s4 = 2 * c2 * s2;
-            const c8 = c4 * c4 - s4 * s4, s8 = 2 * c4 * s4;
-            const q = r * (1 + 0.16 * ((s4 * c1 + c4 * s1) * cp + (c4 * c1 - s4 * s1) * sp) +
-              0.1 * ((s8 * c1 + c8 * s1) * cp2 + (c8 * c1 - s8 * s1) * sp2)) + e;
-            if (d > q + 1e-6) continue;
-            if (d > q - 1e-6) {
-              const a = Math.atan2(dy, dx), rr = r * (1 + 0.16 * Math.sin(a * 5 + ph) + 0.1 * Math.sin(a * 9 + ph * 2)) + e;
-              if (d2 > rr * rr) continue;
-            }
-          }
-        }
-        const loc = (dx * lx + locY) / r, cr = ((x - cx0) * lx + crY) / wide;
-        let t = 2.1 + loc * 1.25 + cr * 0.9 + (hash3((Math.imul(x >> 1, 374761393) + hy5) | 0) - 0.5) * 0.7 + b2(x, y) * 0.55;
-        if (hash3((hx + s6) | 0) < 0.05) t += 1.2; // a leaf catching the light
-        out[row + x] = pal[clamp(Math.round(t), 0, 4)]; skip[row + x] = 1;
-      }
-    }
+  for (const { q, i } of clumps) {
+    const r = Math.max(2, q[2] * h * 1.42);
+    putLeaves(px, ART.clump, Math.floor(hash(i, 5, P.salt) * 8), { x: clamp(X(q[0]), Math.min(r, w / 2), Math.max(w - r, w / 2)), y: Math.max(2 * r, Y(q[1]) + r), w: r * 2, h: r * 2, flip: hash(i, 6, P.salt) < 0.5,
+      pal: hash(i, 3, P.salt) < P.altK ? colB : colA, wood: bark, lit });
   }
-  holes(px, P);
-  px.rim(colA[0], -sunDir, 1);
 }
-
-/** sky through the crown, with a branch showing in the bigger gaps @param {Pix} px @param {CrownPlan} P */
-function holes(px, P) {
-  const { w, h } = px, X = (/** @type {number} */ u) => (P.cx - 0.5) * h + w / 2 + (u - P.cx) * h;
-  const Y = (/** @type {number} */ v) => h - 1 - v * h;
-  const branch = tones(barkHex(P), 4, 0.7, 0.45)[0];
-  for (const [hx, hy, hr] of P.holes) {
-    const cx = X(hx), cy = Y(hy), r = Math.max(0.8, hr * h);
-    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r * 1.4); x <= cx + r * 1.4; x++) {
-      const dx = (x - cx) / 1.4, dy = y - cy;
-      if (dx * dx + dy * dy <= r * r) px.set(x, y, r > 2.5 && Math.abs(dy + dx * 0.6) < 0.7 ? branch : 0);
-    }
+/** how much of the roof, from the top, has no gap in it */ export const ROOF_SOLID = 0.42;
+/**
+ * The roof of the woods from below, for the side view: boughs of the trees' own leaves, the lowest darkest, its lower edge in and out;
+ * it goes on into itself at the sides. @param {HTMLCanvasElement} c
+ * @param {{ seed: number, trees: string, autumn: boolean, ppm: number }} o
+ */
+export function leafRoof(c, { seed, trees, autumn, ppm }) {
+  const w = c.width, h = c.height, px = new Pix(w, h), R = new RNG(seed), pine = trees === 'conifer', r = ppm * 1.5;
+  const bark = tones('#54443a', 4, 0.7, 0.45), f = [R.range(0, TAU), R.range(0, TAU), R.range(0, TAU)];
+  const pals = Array.from({ length: 6 }, () => tones(pine ? R.pick(['#2c4632', '#34503a', '#2a4030']) : leafCols(R, trees === 'eucalyptus', autumn)[0], 5, 0.8, 0.5));
+  const edge = (/** @type {number} */ x) => { const u = (x / w) * TAU; return h * (0.72 + 0.12 * Math.sin(u * 3 + f[0]) + 0.08 * Math.sin(u * 7 + f[1]) + 0.05 * Math.sin(u * 17 + f[2])); };
+  const lit = (/** @type {number} */ x, /** @type {number} */ y) => 0.25 - (y / h) * 1.1 + b2(x, y) * 0.3;
+  // (those at the edge hang before the ones higher up)
+  for (let y = 1; y > -0.1; y -= (r * 0.55) / h) for (let x = 0, n = Math.round(w / (r * 0.95)); x < n; x++) {
+    const X = ((x + R.next()) / n) * w, Y = edge(X) * y + R.range(-0.4, 0.4) * r, s = r * R.range(0.8, 1.3), k = R.int(0, 7), flip = R.chance(0.5);
+    const pal = pals[Math.floor(clamp(0.5 + 0.5 * Math.sin((X / w) * TAU * 2 + f[1]) + R.range(-0.25, 0.25), 0, 0.999) * 6)];
+    for (const o of [-w, 0, w]) if (X + o > -s && X + o < w + s) putLeaves(px, pine ? ART.needles : ART.clump, k, { x: X + o, y: Y, w: s * 2, h: s * 2, flip, pal, wood: bark, lit });
   }
+  // (no gap above its solid part: what is under that isn't drawn)
+  for (let i = 0, e = w * Math.ceil(h * ROOF_SOLID); i < e; i++) px.d[i] ||= pals[0][0];
+  const x = c.getContext('2d'); if (!x) return;
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(px.canvas(), 0, 0); x.restore();
+}
+/** what grows under the trees, the front ones first @param {Pix} px @param {PlantPlan} P @param {number} sunDir */
+function plant(px, P, sunDir) {
+  const { w, h } = px, bark = tones(barkHex(P), 4, 0.7, 0.45);
+  for (const q of P.parts) {
+    const x = q.x * w, pw = q.h * h * q.wk;
+    putLeaves(px, ART[q.of], q.k, { x, y: h - q.y * h, w: pw, h: q.h * h, flip: q.flip, pal: tones(q.col, 5, 0.8, 0.5), wood: bark,
+      lit: (u, v) => ((u - x) / pw) * sunDir * 0.9 + b2(u, v) * 0.3 + q.lit });
+  }
+}
+/** a plant by itself, or several in one picture, far quicker to draw: a clump of brush, a stretch of thicket with young trees in it
+ * @param {RNG} R @param {string} kind @param {number} seed @param {boolean} autumn @returns {PlantPlan} */
+function plantPlan(R, kind, seed, autumn) {
+  const wk = WIDTH[kind] ?? 1;
+  /** @type {PlantPart[]} */ const parts = [];
+  /** @param {PlantPart['of']} of @param {number} x @param {number} y @param {number} h @param {number} lit */
+  const put = (of, x, y, h, lit) => {
+    const pw = WIDTH[of] ?? 1, half = Math.min(0.5, (h * pw) / wk / 2);
+    parts.push({ of, k: R.int(0, 7), x: clamp(x, half, 1 - half), y, h, wk: pw, lit, flip: R.chance(0.5), col: autumn && of !== 'fern' && of !== 'thicket' && R.chance(0.24) ? R.pick(TURNED) : R.pick(SUMMER) });
+  };
+  if (kind === 'brush') {
+    for (let i = 0; i < 2; i++) put(R.chance(0.3) ? 'fern' : 'bush', R.next(), 0, R.range(0.32, 0.5), 0);
+    for (let i = 0; i < 3; i++) put('bush', (i + R.next()) / 3, R.range(0.05, 0.22), R.range(0.5, 0.76), -0.2);
+  } else if (kind === 'wall') {
+    for (let i = 0; i < 3; i++) put('bush', (i + R.next()) / 3, R.range(0, 0.05), R.range(0.22, 0.34), -0.2);
+    for (let i = 0; i < 2; i++) put('sapling', (i + R.next()) / 2, R.range(0.02, 0.06), R.range(0.65, 0.92), -0.5);
+    for (let i = 0; i < 3; i++) put('thicket', (i + 0.5 + R.range(-0.15, 0.15)) / 3, 0.05, R.range(0.42, 0.62), -1);
+  } else put(/** @type {PlantPart['of']} */ (kind), 0.5, 0, 1, 0);
+  return { form: 'plant', kind, seed, wk, cx: 0.5, parts };
 }
 
 /**
@@ -390,7 +408,7 @@ function holes(px, P) {
  * @returns {[number, number, number, number, string][]}
  */
 export function trunkRects(P, cx, yb, hA, sunDir = 1) {
-  if (P.form === 'palm') return [];
+  if (P.form === 'palm' || P.form === 'plant') return [];
   /** @type {[number, number, number, number, string][]} */
   const out = [];
   const hex = (/** @type {number} */ c) => '#' + [c & 255, (c >> 8) & 255,

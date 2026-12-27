@@ -3,6 +3,7 @@
 // drawn into a canvas, seeded from the course, so nothing changes from frame to frame.
 
 import { clamp, lerp, mix, shade, rgba, RNG } from '../util.js';
+import { leafRoof } from './pixelArt.js';
 import { TAU, AUTUMN, vn, ellipses, fillPath, canvas, wrapX as wrap } from './sceneryShared.js';
 
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
@@ -295,6 +296,7 @@ export function makeCanopy(sc, S) {
     winterLimbs(x, [w, h, ppm], R);
     return c;
   }
+  if (sc.pixel) { leafRoof(c, { seed: sc.seed + 123, trees: th.trees, autumn: !!th.leaves, ppm: ppm * sc.dpr }); return c; }
   const pal = canopyPalette(th);
   // the canopy's lower edge: hangs lower in clumps (periodic, so the tile repeats cleanly)
   const f1 = R.range(0, TAU), f2 = R.range(0, TAU), f3 = R.range(0, TAU);
