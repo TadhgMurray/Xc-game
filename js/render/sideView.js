@@ -378,13 +378,22 @@ function backObjects(sc, ctx, s0, s1) {
   items.sort((a, b) => b.d - a.d);
   const roof = isXc(sc) ? roofSolid(sc, s0, s1) : null;
   const hung = sc.pixel ? items.filter((it) => 'type' in it && it.type === 'banner') : []; // (in front of the tape they hang from: it ran across their letters)
+  // (the shade at the foot of the woods' trees, all of it one shape: each by itself took a third of the time the woods do)
+  ctx.fillStyle = 'rgba(20,25,15,0.12)'; ctx.beginPath();
+  for (const it of items) {
+    if (!('spr' in it) || 'low' in it || !it.woods) continue;
+    const hpx = treeTall(sc, it), wpx = hpx * it.spr.width / it.spr.height, x = sc.sx(it.s);
+    if (x + wpx < 0 || x - wpx > sc.W) continue;
+    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity], 10);
+  }
+  ctx.fill();
   for (const it of items) {
     if (hung.includes(it)) continue;
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
-    if (!('low' in it)) {
+    if (!('low' in it) && !it.woods) {
       ctx.fillStyle = 'rgba(20,25,15,0.12)';
       ctx.beginPath();
       landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity]);

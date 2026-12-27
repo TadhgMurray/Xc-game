@@ -548,11 +548,11 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
 /** An oval lying on the land, added to the path: every point of its edge is set down on the ground under it, so on a slope it leans
  * with the slope, reaches the field's far edge and never hangs over it, and none of it is nearer than lo or farther than hi (meters across).
  * @param {import('./scene.js').Scene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} at along and across the course
- * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim */
-export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi]) {
+ * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim @param {number} [n] how many points its edge is of */
+export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi], n = 24) {
   if (d + rd <= lo || d - rd >= hi) return;
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
     if (i) ctx.lineTo(sc.sx(m), y); else ctx.moveTo(sc.sx(m), y);
   }
   ctx.closePath();

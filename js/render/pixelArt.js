@@ -29,8 +29,6 @@ const AUTUMN = ['#c8641e', '#d98b2b', '#b8452a', '#e2b13c', '#a8662a', '#c97a2c'
 /** the brush, where it has turned */ const TURNED = ['#c8932c', '#b5782a', '#a9a03a'];
 const SUMMER = ['#5d7f3a', '#6b8a3e', '#4f7436', '#7c8f3e'];
 /** the brush in a winter wood, as it is from behind (chaseGL.js underJob) */ const WINTER = ['#5c4e3e', '#685a44', '#544e3c', '#4a5632'];
-// 2x2 ordered dither, centered on zero
-const B2 = [-0.375, 0.125, 0.375, -0.125];
 /** packed color for a Uint32Array over ImageData (little-endian RGBA) @param {number[]} rgb */
 const pk = (rgb) => (0xff000000 | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0]) >>> 0;
 /** @param {string} hex @param {number} n @param {number} dark @param {number} light @returns {number[]} */
@@ -245,7 +243,7 @@ function conifer(px, P, sunDir, barkAt, bark) {
     for (let k = 0; k < m; k++) {
       const u = m > 1 ? (k / (m - 1)) * 2 - 1 : 0, sd = P.seed + i * 11 + k, x = cx + u * Math.max(0, half - s * 0.8) + (hash(sd, 3) - 0.5) * s * 0.5;
       putLeaves(px, ART.needles, Math.floor(hash(sd, 4) * 8), { x, y: bot * f + s * (0.75 + hash(sd, 5) * 0.4 + Math.abs(u) * 0.2), w: s * 2, h: s * 1.7, flip: hash(sd, 6) < 0.5, pal: leaf, wood: bark,
-        across: sunDir * 2.2 / w, lit: (b) => (-cx / (w / 2)) * sunDir * 1.1 + (down(b) - 0.55) * 1.1 });
+        across: sunDir * 1.4 / w, lit: (b) => (-cx / (w / 2)) * sunDir * 0.7 + (down(b) - 0.55) * 0.9 });
     }
   }
   for (let y = 0; y < Math.min(h, bot); y++) {
@@ -347,13 +345,13 @@ function putLeaves(px, [c, r, n, tall], k, { x, y, w, h, flip, pal, wood, lit, a
   for (let i = 0; i < nw; i++) { const u = Math.floor(((i + 0.5) / nw) * cw); COL[i] = flip ? cw - 1 - u : u; }
   const d = px.d, i0 = Math.max(0, -x0), i1 = Math.min(nw, px.w - x0);
   for (let j = Math.max(0, -y0); j < nh && y0 + j < px.h; j++) {
-    const row = (oy + Math.floor(((j + 0.5) / nh) * ch)) * aw + ox, to = (y0 + j) * px.w + x0, up = lit(y0 + j) + x0 * across + 0.5, dots = ((y0 + j) & 1) << 1;
+    const row = (oy + Math.floor(((j + 0.5) / nh) * ch)) * aw + ox, to = (y0 + j) * px.w + x0, up = lit(y0 + j) + x0 * across + 0.5;
     for (let i = i0; i < i1; i++) {
       if (d[to + i]) continue;
       const q = A[row + COL[i]];
       if (!q) continue;
       if (q < 3) { d[to + i] = wood[q - 1]; continue; }
-      const t = (q - 3) / 60 + up + i * across + B2[dots | ((x0 + i) & 1)] * 0.3;
+      const t = (q - 3) / 60 + up + i * across;
       d[to + i] = pal[t < 1 ? 0 : t >= 4 ? 4 : t | 0];
     }
   }
@@ -367,7 +365,7 @@ function crown(px, P, sunDir, bark) {
   const Y = (/** @type {number} */ v) => h - 1 - v * h;
   const { crx, ccy } = P.crown, lx = sunDir * 0.6, ly = -0.8, cx0 = X(P.cx), cy0 = Y(ccy), wide = crx * h;
   const colA = tones(P.cols[0], 5, 0.62, 0.42), colB = tones(P.cols[1], 5, 0.62, 0.42);
-  const across = lx * 1.1 / wide, lit = (/** @type {number} */ y) => ((y - cy0) * ly - cx0 * lx) * 1.1 / wide;
+  const across = lx * 0.6 / wide, lit = (/** @type {number} */ y) => ((y - cy0) * ly - cx0 * lx) * 0.6 / wide; // (less than a tone each way, for every bough to keep its own light top and dark foot)
   const clumps = P.clumps.map((q, i) => ({ q, i, s: ((q[0] - P.cx) * lx - (q[1] - ccy) * ly) / crx }));
   clumps.sort((a, b) => b.s - a.s);
   for (const { q, i } of clumps) {
@@ -401,7 +399,7 @@ export function leafRoof(c, { seed, trees, autumn, ppm }) {
 }
 /** the roof's leaves, six colors of them (a pine wood's nearly black against the light, for the pines to stand out from)
  * @param {RNG} R @param {string} trees @param {boolean} autumn */
-const roofPals = (R, trees, autumn) => Array.from({ length: 6 }, () => tones(trees === 'conifer' ? R.pick(['#1c2c22', '#203226', '#1a2a24']) : leafCols(R, trees === 'eucalyptus', autumn)[0], 5, 0.8, 0.5));
+const roofPals = (R, trees, autumn) => Array.from({ length: 6 }, () => tones(trees === 'conifer' ? R.pick(['#1c2c22', '#203226', '#1a2a24']) : leafCols(R, trees === 'eucalyptus', autumn)[0], 5, 0.8, trees === 'conifer' ? 0.16 : 0.5));
 /**
  * The boughs a trunk by the lens goes up into, under the roof (leafRoof, of the same seed): thick at the top, thin below, where its limbs show
  * between them. @param {{ seed: number, trees: string, autumn: boolean, ppm: number }} o @param {number} n which one @param {number} deep the roof's height
@@ -413,8 +411,8 @@ export function hungBough({ seed, trees, autumn, ppm }, n, deep) {
   const pals = roofPals(R, trees, autumn), Q = new RNG(seed + 71 + n * 13), w = Math.round(deep * 2.6), h = Math.round(deep * 1.75), px = new Pix(w, h);
   const lit = (/** @type {number} */ y) => 0.2 - y / h;
   for (let i = 0; i < 64; i++) {
-    const v = 1 - Math.pow(i / 64, 0.8), u = Q.range(-1, 1), low = 0.5 + 0.44 * Math.sqrt(1 - u * u), s = ppm * Q.range(0.8, 1.25) * (1 - v * 0.25);
-    putLeaves(px, pine ? ART.needles : ART.clump, Q.int(0, 7), { x: w / 2 + u * (w / 2 - s), y: Math.min(h - 1, low * v * h + s * 0.6), w: s * 2, h: s * 1.7, flip: Q.chance(0.5),
+    const v = 1 - Math.pow(i / 64, 0.8), u = Q.range(-1, 1), low = 0.5 + 0.44 * Math.sqrt(1 - u * u), s = ppm * (0.65 + Q.next() ** 2 * 1.1) * (1 - v * 0.2);
+    putLeaves(px, pine ? ART.needles : ART.clump, Q.int(0, 7), { x: w / 2 + u * (w / 2 - s), y: Math.min(h - 1, low * v * h + s * 0.6), w: s * 2, h: s * Q.range(1.5, 2.2), flip: Q.chance(0.5),
       pal: pals[(n * 2 + (Q.chance(0.5) ? 1 : 0)) % 6], wood: bark, lit });
   }
   return px.canvas();

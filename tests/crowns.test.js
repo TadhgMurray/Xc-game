@@ -2,7 +2,7 @@
 // place in the crown the laser measured, and they shrink without going bald or turning to one flat shade.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AH, ART, AW, SH, SW, brushArt, halfArt } from '../js/render/brushArt.js';
+import { AH, ART, AW, LEAF_MAP, SH, SW, brushArt, halfArt } from '../js/render/brushArt.js';
 import { BOUGHS, FILLS, crownCards } from '../js/render/crowns.js';
 import { treeNo } from '../js/render/lidar.js';
 
@@ -70,5 +70,32 @@ test('shrunk, a crown keeps its cover and its light and shade', () => {
     const q = of(B, w, s);
     assert.ok(q.cover > full.cover * 0.95 && q.cover < full.cover * 1.5, `${s}: ${q.cover.toFixed(2)} of ${full.cover.toFixed(2)}`);
     assert.ok(q.spread > full.spread * 0.5, `${s}: ${q.spread.toFixed(1)} of ${full.spread.toFixed(1)}`);
+  }
+});
+
+test('leaves are clumps of one tone each, near and far, not dots: next to no leaf pixel differs from all four beside it', () => {
+  for (let B = A, w = AW, h = AH, level = 0; level < 4; B = halfArt(B, w, h, level), w >>= 1, h >>= 1, level++) for (const name of /** @type {const} */ (['bush', 'clump', 'round', 'wide', 'pine', 'needles'])) {
+    const [c, r, n, tall] = ART[name], s = SW >> level, H = (SH * tall) >> level;
+    let all = 0, alone = 0;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < s * n - 1; x++) {
+      const o = (((r * SH) >> level) + y) * w + c * s + x, at = (/** @type {number} */ q) => (B[q * 4 + 3] && !B[q * 4 + 1] ? B[q * 4] : -999);
+      if (at(o) < 0) continue;
+      all++; if ([o - 1, o + 1, o - w, o + w].every((q) => Math.abs(at(q) - at(o)) > 24)) alone++;
+    }
+    assert.ok(alone / all < 0.11, `${name} ${level}: ${alone} of ${all}`);
+  }
+});
+test('no crown or bough is cut off straight at the edge of its picture', () => {
+  for (const name of /** @type {const} */ (['clump', 'needles', 'round', 'wide', 'pine', 'sapling', 'pole'])) for (let k = 0; k < 8; k++) {
+    const H = ART[name][3] * SH, on = (/** @type {number} */ x, /** @type {number} */ y) => (A[px(name, k, x, y) + 3] && !A[px(name, k, x, y) + 1] ? 1 : 0), n = [0, 0, 0, 0];
+    for (let x = 0; x < SW; x++) { n[0] += on(x, 1); n[1] += on(x, H - 1); }
+    for (let y = 0; y < H; y++) { n[2] += on(1, y); n[3] += on(SW - 2, y); }
+    assert.ok(Math.max(...n) <= 4, `${name} ${k}: ${n}`);
+  }
+});
+test('close by, a leaf has one color: every pixel of the leaf map points to the middle of its leaf, which is there', () => {
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const o = ((LEAF_MAP[1] + y) * AW + LEAF_MAP[0] + x) * 4;
+    assert.ok(Math.abs(A[o] - 128) <= 6 * 16 && Math.abs(A[o + 1] - 128) <= 6 * 16 && !(A[o] % 16) && !(A[o + 1] % 16), `${x}, ${y}`);
   }
 });

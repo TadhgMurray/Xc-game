@@ -14,7 +14,7 @@ import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { dayCourse } from './dayLook.js';
@@ -522,7 +522,7 @@ export class Scene {
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
     const newQ = () => {
-      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme), leafShades(this.theme));
       if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
       return q;
     };

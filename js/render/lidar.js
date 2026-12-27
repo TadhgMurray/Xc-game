@@ -994,7 +994,7 @@ export function treeGeometry(trees, sun, bark) {
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
       const wig = [(R() - 0.5) * tw * 3, (R() - 0.5) * tw * 3];
       wood(P(cx(fork), cy(fork), fork), P(cx(mid) + wig[0], cy(mid) + wig[1], mid), tw * 0.8, tw * 0.5);
-      wood(P(cx(mid) + wig[0], cy(mid) + wig[1], mid), P(cx(top), cy(top), top), tw * 0.5, 0.04);
+      wood(P(cx(mid) + wig[0], cy(mid) + wig[1], mid), P(cx(top), cy(top), top), tw * 0.5, THIN);
       /** @type {number[][]} */ const tips = [];
       const n = 4 + Math.floor(R() * 3), a0 = R() * Math.PI * 2;
       for (let i = 0; i < n; i++) {
@@ -1006,7 +1006,7 @@ export function treeGeometry(trees, sun, bark) {
         const kz = z0 + (z1 - z0) * 0.35, kr = r1 * 0.55;
         const kn = P(cx(kz) + Math.cos(az) * kr, cy(kz) + Math.sin(az) * kr, kz);
         const lr = tw * (0.42 - i * 0.03);
-        wood(s0, kn, lr, lr * 0.6); wood(kn, e, lr * 0.6, lr * 0.25);
+        wood(s0, kn, lr, lr * 0.6); wood(kn, e, lr * 0.6, Math.max(THIN, lr * 0.25));
         // its branches: from the bend and the end, toward the crown's edge round about
         for (const [from, w] of /** @type {[number[], number][]} */ ([[kn, 0.5], [e, 1]])) {
           for (let j = 0; j < 2; j++) {
@@ -1032,10 +1032,11 @@ export function treeGeometry(trees, sun, bark) {
     if (t.near) { // in leaf: on up through its crown, and limbs out to its boughs, seen in the gaps
       const top = base + CH * 0.8;
       wood(P(cx(fork), cy(fork), fork), P(cx(top), cy(top), top), tw * 0.8, tw * 0.25, true);
-      if (!limbs) boughs(t, k).forEach(([x, y, z], i) => { if (i % 2) return; const z0 = Math.max(fork * 0.8, z - Math.hypot(x, y) * 0.8); wood(P(cx(z0), cy(z0), z0), [t.x + x, t.y + y, t.z + z], tw * 0.36, tw * 0.12); });
+      if (!limbs) boughs(t, k).forEach(([x, y, z], i) => { if (i % 2) return; const z0 = Math.max(fork * 0.8, z - Math.hypot(x, y) * 0.8); wood(P(cx(z0), cy(z0), z0), [t.x + x, t.y + y, t.z + z], tw * 0.36, Math.max(THIN, tw * 0.12)); });
     } else if (t.stem || t.open || base > H * 0.3) spike(P(t.x, t.y, -0.9), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown as under a low one)
   });
   return { V: V.done(), I: I.done(), L: L.done() };
 }
+/** no limb thinner than this at its end, m: half a pixel off at 50 m, where a finer one is drawn as dots in the air */ const THIN = 0.06;
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

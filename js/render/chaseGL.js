@@ -322,21 +322,29 @@ uniform sampler2D tB; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSnowC;
 out vec4 o;
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  // (each leaf a square of the screen, on a grid that lies still in the picture: as big on every tree as far off, whatever its size
-  // or shape. So its grid is finer than the picture close by, where each is a leaf of its own, and coarser far off)
+  // (between the picture's own pixels, and at the size down that is nearest to the screen's: cut where half of it is leaf, its tones where one
+  // passes into the next, so a clump keeps a clean edge at any size, close by as far off, and nothing in it moves as it grows)
   const vec2 T = vec2(1024.0, 512.0);
-  vec2 px = fwidth(vT) * T, k = exp2(ceil(log2(px * mix(2.15, 1.7, smoothstep(50.0, 90.0, vD))) * 2.0) * 0.5), g = floor(vT * T / k), at = (g + 0.5) * k;
-  float own = 0.0, m = min(px.x, px.y);
-  if (m < 0.6) {
-    float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
-    at += (vec2(h, fract(h * 61.7)) - 0.5) * w; own = (h - 0.5) * 0.7;
+  vec2 at = vT * T, px = fwidth(at);
+  float lod = clamp(floor(log2(max(px.x, px.y)) + 0.6), 0.0, 4.0), row = floor(at.y / 64.0), e = 0.5 * exp2(lod);
+  // (never a leaf of the picture beside it. Some are two rows high)
+  bool tall = row > 5.5 || (row > 0.5 && row < 2.5);
+  vec2 c0 = vec2(floor(at.x / 64.0) * 64.0, tall ? (row < 3.0 ? 64.0 : 384.0) : row * 64.0);
+  // (drawn far bigger than it is: leaf by leaf, each the tone the picture has at its middle. Not before, nor smaller leaves: their edges flickered)
+  float m = max(px.x, px.y), own = 0.0;
+  if (m < 0.4 && vK.z < 0.5) {
+    vec2 q = exp2(clamp(floor(-log2(px * 1.4)), 0.0, 2.0)); // (each way by itself: a picture drawn tall had its leaves in streaks)
+    vec4 f = texelFetch(tB, ivec2(512, 192) + (ivec2(floor(at * q)) & 63), 0);
+    at = (floor(at * q) + 0.5 + floor(f.rg * 255.0 - 127.5) / 16.0) / q; own = (f.b * 255.0 - 128.0) / 88.0;
   }
-  vec2 cell = floor(vT * T / 64.0) * 64.0; // (never a leaf of the picture beside it)
-  vec4 a = textureLod(tB, clamp(at, cell + 0.5, cell + 63.5) / T, clamp(floor(log2(max(k.x, k.y)) + 0.3), 0.0, 4.0));
-  if (a.a < 0.5) discard;
-  if (vK.x < 1.0 && hash2(g + 7.0) > vK.x) discard; // (coming in, or going, a leaf at a time)
-  if (vK.y > 0.5 ? own + 0.5 > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
-  float t = a.r * 4.25 + vL.x * 0.9 + own * 1.0; // 0 deep in it, 4 in the light
+  vec4 a = textureLod(tB, clamp(at, c0 + e, c0 + vec2(64.0, tall ? 128.0 : 64.0) - e) / T, lod);
+  if (a.a < (a.g > a.a * 0.5 ? 0.3 : 0.5)) discard; // (a twig is a pixel wide: cut at half it came apart into bits)
+  a.rg /= a.a;
+  vec2 g = floor(at / 3.0);
+  // (coming in, or going: from its middle out, twigs from the limb, so no leaf or twig is ever by itself in the air)
+  if (vK.x < 1.0 && length((at - c0) / vec2(32.0, tall ? 64.0 : 32.0) * (vK.z > 0.5 ? vec2(1.0, 0.5) : vec2(1.0)) - 1.0) * 0.7 + hash2(g + 7.0) * 0.06 > vK.x * 1.06) discard;
+  if (vD < 13.0 && (vK.y > 0.5 ? hash2(g) > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD))) discard; // (at the lens)
+  float t = a.r * 4.25 + vL.x * 0.6 + own * 0.4; // 0 deep in it, 4 in the light
   vec3 c = a.g > 0.5 ? (vK.z > 0.5 ? vC * 0.8 : vec3(0.31, 0.25, 0.20)) * (0.7 + t * 0.14) : a.g > 2.0 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
     t > 3.2 ? vC * min(1.34, 0.94 / max(vC.r, vC.g)) + vec3(0.04, 0.05, 0.02) : t > 2.3 ? vC * 1.06 : t > 1.3 ? vC * vec3(0.82, 0.85, 0.74) : t > 0.5 ? vC * (vC.r > vC.g ? vec3(0.68, 0.6, 0.62) : vec3(0.6, 0.68, 0.56)) : vC * (vC.r > vC.g ? vec3(0.54, 0.44, 0.5) : vec3(0.42, 0.54, 0.46));
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
@@ -451,7 +459,7 @@ void main() {
   vec3 q = floor(vP * 2.2);
   float h = hash3(q);
   if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
-  if (vD < 4.0 && hash3(floor(vP * (vD < 2.4 ? 56.0 : 28.0)) + 3.1) > smoothstep(1.5, 4.0, vD)) discard;
+  if (vD < 2.8 && hash3(floor(vP * 56.0) + 3.1) > smoothstep(1.4, 2.8, vD)) discard; // (no farther off: a hole or two in a whole trunk were white dots on it)
   vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
   o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
 }`;
@@ -1918,7 +1926,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture()), LEVELS = art.length - 1;
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     art.forEach((a, k) => gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA, AW >> k, AH >> k, 0, gl.RGBA, gl.UNSIGNED_BYTE, a));
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_MAX_LEVEL, LEVELS], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MAX_LEVEL, LEVELS], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   }
 

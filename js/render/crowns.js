@@ -12,8 +12,8 @@ export const BOUGH = 210, BARE_FAR = 221, CROWN = 230, BARE = 241;
 export const BOUGHS = 58;
 
 /** what each kind's pictures fill of their cells: first column, last, first row, last (tests/crowns.test.js) */
-export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [4, 60, 0, 64], twigs: [0, 64, 4, 60], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],
-  round: [0, 64, 0, 64], wide: [0, 64, 0, 64], pine: [4, 60, 0, 128], bare: [0, 64, 0, 128] });
+export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [1, 63, 0, 64], twigs: [0, 64, 0, 64], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],
+  round: [0, 64, 0, 64], wide: [0, 64, 0, 64], pine: [1, 63, 0, 128], bare: [0, 64, 0, 128] });
 
 /** a hash of integers to [0, 1) @param {number} a @param {number} b */
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;

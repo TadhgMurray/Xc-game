@@ -159,6 +159,24 @@ export function laidGrays(theme) {
   return P;
 }
 
+/** how close (dist2) a color has to be to one of leafShades to be made that */
+const LEAF_NEAR = 900;
+/**
+ * Fall's red and orange leaves in the light and the shade, as chaseGL.js FS_B colors them: the scene has one dark red for all of it, and a
+ * crown close by was one flat shape. Apart from the palette, for what is nearly that shade only: among its colors they took red flags too.
+ * @param {{ trees?: string, leaves?: unknown }} theme @returns {RGB[]}
+ */
+export function leafShades(theme) {
+  /** @type {RGB[]} */
+  const P = [];
+  if (theme.trees !== 'autumn' && !theme.leaves) return P;
+  for (const h of ['#b8452a', '#c8641e', '#a8662a']) for (const [x, y, z] of [[1.06, 1.06, 1.06], [0.82, 0.85, 0.74], [0.68, 0.6, 0.62], [0.54, 0.44, 0.5]]) for (const k of [1.16, 1, 0.86, 0.74]) {
+    const [r, g, b] = hexToRgb(h), c = /** @type {RGB} */ ([Math.min(255, Math.round(r * x * k)), Math.round(g * y * k), Math.round(b * z * k)]);
+    if (!P.some((q) => dist2(q, c) < 300)) P.push(c);
+  }
+  return P;
+}
+
 /** as far off (dist2) as a color may be from the palette's and still be made one of them */
 const FAR = 9 * 34 * 34;
 
@@ -167,9 +185,9 @@ const FAR = 9 * 34 * 34;
  * are left as they are; colors marked with keep() (the sprites') are never touched.
  */
 export class Quantizer {
-  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
-  constructor(pal, laid = []) {
-    this.pal = pal;
+  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) @param {RGB[]} [leaf] fall's leaves (leafShades) */
+  constructor(pal, laid = [], leaf = []) {
+    this.pal = pal; this.leaf = leaf;
     /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
      * @type {(RGB[] | undefined)[]} */ this.laid = [];
     const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
@@ -225,6 +243,21 @@ export class Quantizer {
   nearest(r, g, b) {
     const own = this.laidGray(r, g, b);
     if (own >= 0) return own;
+    const q = this.inPal(r, g, b);
+    return this.leaf.length && r > g && r > b ? this.leafShade(r, g, b, q) : q;
+  }
+  /** the leaves' shade this is, where that is nearer than the palette's color q @param {number} r @param {number} g @param {number} b @param {number} q */
+  leafShade(r, g, b, q) {
+    let bd = LEAF_NEAR;
+    if (q >= 0) { const dr = r - (q >> 16), dg = g - ((q >> 8) & 255), db = b - (q & 255); bd = Math.min(bd, 2 * dr * dr + 4 * dg * dg + 3 * db * db); }
+    for (const c of this.leaf) {
+      const dr = r - c[0], dg = g - c[1], db = b - c[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; q = (c[0] << 16) | (c[1] << 8) | c[2]; }
+    }
+    return q;
+  }
+  /** @param {number} r @param {number} g @param {number} b */
+  inPal(r, g, b) {
     if (g === this.rowG && b === this.rowB) return this.inRow(r);
     this.rowG = g; this.rowB = b; this.rowN = -1;
     let best = -2, bd = FAR;
@@ -236,7 +269,7 @@ export class Quantizer {
     }
     return best;
   }
-  /** nearest(), for the green and blue it was last asked for (the palette's table asks for 64 reds of each: gpuQuant.js
+  /** inPal(), for the green and blue it was last asked for (the palette's table asks for 64 reds of each: gpuQuant.js
    * buildStep): the colors too far off in those two alone left out, the rest in the palette's order, so the answer is the
    * same one @param {number} r */
   inRow(r) {
