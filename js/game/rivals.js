@@ -13,6 +13,7 @@ import { HS_TEAMS, PRO_CLUBS, NATIONS, EUROPE } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
 import { programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
 import { hsRegion } from './regions.js';
+import { stateTeams } from './homeState.js';
 import { ensureTrainingState } from './training.js';
 import { ratingOf } from './bests.js';
 import { eventName } from '../data/courses.js';
@@ -110,6 +111,10 @@ function teamFor(c, scope, rng) {
   /** @param {Team[]} list */
   const free = (list) => { const l = list.filter((t) => !taken.has(t.id)); return l.length ? l : list; };
   if (c.tier === 'hs') {
+    if (c.state && scope !== 'national') {
+      const league = stateTeams(c.state, c.team.id), l = new Set(league.map((t) => t.id));
+      return rng.pick(free((scope === 'league' ? league : stateTeams(c.state).filter((t) => !l.has(t.id))).filter((t) => t.id !== c.team.id)));
+    }
     /** @type {string} */
     const reg = scope === 'national' ? rng.pick(Object.keys(HS).filter((r) => r !== c.region)) : c.region;
     return { ...rng.pick(free(HS[reg].map((t) => ({ ...teamFromTuple(t, 'h'), region: reg }))
@@ -354,9 +359,12 @@ const A = (p) => ({ league: p, region: p, national: p, conf: p, usa: p, intl: p 
 const RULES = {
   hs: {
     invite: { league: 1, region: 0.6 }, big: { league: 0.8, region: 0.8, national: 0.5 }, conf: { league: 1 },
+    xq1: { league: 1, region: 0.5 }, xq2: { league: 1, region: 0.5 },
     state: { league: 1, region: 1 }, regional: { league: 1, region: 1, need: 1 }, nationals: { ...A(1), need: 1 },
+    breg: { league: 0.8, region: 0.8, need: 1 }, brooks: { ...A(0.8), need: 1 },
     tinvite: { league: 1, region: 0.5 }, tarcadia: A(0.6), trelays: { league: 0.8, region: 0.8, national: 0.3 },
     tconf: { league: 1 },
+    tq1: { league: 1, region: 0.5 }, tq2: { league: 1, region: 0.5 },
     tsect: { league: 1, region: 1 }, tstate: { league: 1, region: 1, need: 1 }, tnats: { ...A(1), need: 1 },
     iinvite: { league: 1, region: 0.5 }, imillrose: { ...A(0.7), need: 1 }, iconf: { league: 1 },
     istate: { league: 1, region: 1 }, inbni: { ...A(1), need: 1 },
@@ -388,7 +396,7 @@ const schedMeet = (c, key) => c.sched.flatMap((x) => (x.type === 'meet' && x.mee
 export function qualified(c, rv, meet) {
   const prev = meet.needs ? schedMeet(c, meet.needs) : undefined;
   const r = prev && rv.res[`${c.season}:${prev.key}`];
-  if (prev?.qualify && r) return madeIt(c, rv, prev, prev.qualify, r);
+  if (prev?.qualify && r && prev.qualify.top !== 0) return madeIt(c, rv, prev, prev.qualify, r);
   const luck = (hash01(rv.ath.id, c.season, meet.key, 'q') - 0.5) * 8;
   return rv.ath.a.end + luck >= BASE_LEVEL[c.tier] + meet.lvl - 2;
 }
@@ -438,7 +446,8 @@ export function attending(c, meet) {
     if (p < 1 && hash01(rv.ath.id, c.season, meet.key) >= p) return false;
     // (a smaller race the same weekend as a big one: nobody is at both)
     if (meet.rather && hash01(rv.ath.id, c.season, meet.rather) < (RULES[c.tier][meet.rather]?.[scopeOf(c, rv)] ?? 0)) return false;
-    return !rule.need || qualified(c, rv, meet);
+    const byRound = meet.st ? !!meet.needs : !!rule.need; // (a real state's rounds are always run through)
+    return !byRound || qualified(c, rv, meet);
   });
 }
 
@@ -476,7 +485,7 @@ function teamMates(c, rv, include, rng, { divKey, level, strength = null, clubs 
   /** @type {import('../sim/types.js').Athlete[]} */
   let mates;
   try {
-    const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, only: [rv.team.id], clubs, strength, avoid });
+    const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, ...(rv.team.id.startsWith('hg') ? { teams: [rv.team] } : { only: [rv.team.id] }), clubs, strength, avoid });
     mates = f.entrants.map((e) => e.ath);
   } catch { mates = []; }
   const book = new NameBook([...avoid, ...mates]);

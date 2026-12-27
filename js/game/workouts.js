@@ -6,6 +6,7 @@ import { meetKey, shortMeet } from './schedule.js';
 import { physiology, fullName } from '../sim/athlete.js';
 import { FOCUS, MILES, freshness, isObj, liftEnd } from './training.js';
 import * as A from './asks.js';
+import * as F from './hsFall.js';
 import { weekTemp } from './weekWeather.js';
 
 /** @typedef {import('./training.js').Tier} Tier */
@@ -312,7 +313,7 @@ export const PHASES = {
  * @typedef {{ key: string, name: string, champ?: string | boolean, needs?: string, local?: boolean }} WMeet
  * @typedef {{ week: number, type: 'train' } | { week: number, type: 'meet', meet: WMeet }} SchedEntry
  * @typedef {Extract<SchedEntry, { type: 'meet' }>} MeetEntry
- * @typedef {{ key: string, id: DecisionId | null, choice: string | null, who?: string }} WeekEvent
+ * @typedef {{ key: string, id: DecisionId | null, choice: string | null, pre?: string, who?: string }} WeekEvent
  * @typedef {{ s: number, part: string, w: number, day?: string, key: string, avg: number, target: number | null,
  *   reps: number[], feel: string, tone: string, shape: number | null, dist: number | null, mate: string | null }} LogRow
  * @typedef {{ s: number, part: string, w: number, mi: number, x: number, ph: Phase, k: number, f: string, sh: number, i?: number }} HistWeek
@@ -452,6 +453,9 @@ function heaviestSite(a) {
   const s = Object.keys(load).sort((x, y) => (load[y] ?? 0) - (load[x] ?? 0))[0];
   if (s) load[s] = (load[s] ?? 0) + 0.3;
 }
+
+/** @param {WCareer} c */
+const asCareer = (c) => /** @type {import('./career.js').Career} */ (/** @type {unknown} */ (c));
 
 /** @typedef {(t: string, k?: Mood) => void} Say */
 /** @typedef {{ when: (c: WCareer, wk: Week) => boolean, p: number, text: (c: WCareer, wk: Week, who?: string) => string,
@@ -607,6 +611,18 @@ export const DECISIONS = {
       else { a.fatigue = Math.max(0, a.fatigue - 0.03); a.morale -= 0.01; say('You ran at 5:30 all week, and were asleep by 9.'); }
     },
   },
+  // (asked once, the week after State, whatever the dice say: hsFall.js)
+  enter: {
+    when: () => false, p: 0, text: (c) => F.enterText(asCareer(c)),
+    opts: { both: { label: 'Both', sub: 'Two chances, and more racing in your legs' }, nike: { label: 'Nike only', sub: 'The top two teams go on, and five more runners' },
+      brooks: { label: 'Brooks only', sub: 'Runners only, no teams. The first ten go on' }, none: { label: 'Neither', sub: 'Your fall ends here' } },
+    def: 'both', apply: () => {},
+  },
+  enterWest: {
+    when: () => false, p: 0, text: (c) => F.enterText(asCareer(c)),
+    opts: { both: { label: 'Enter it', sub: 'Two more weeks of training, then one more race' }, none: { label: 'Leave it', sub: 'Your fall ends here' } },
+    def: 'both', apply: () => {},
+  },
   altitude: {
     when: (c) => c.tier === 'pro' && c.part !== 'track' && !c.pro, // (a pro who runs their own winter pays for a camp)
     p: 0.07,
@@ -665,9 +681,11 @@ export function weekDecision(c, wk, racing) {
   /** @type {WeekEvent} */ const ev = { key, id: null, choice: null };
   const cross = c.ath.body?.mode === 'cross';
   let cool = false; // the heat was drawn for a week that isn't hot
-  if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
+  const fall = F.askEnter(asCareer(c));
+  if (fall && !(c.ath.injury > 0)) Object.assign(ev, { id: fall, pre: asCareer(c).enter });
+  else if (!(c.ath.injury > 0) && c.ath.body?.mode !== 'rest') {
     for (const [id, D] of /** @type {[DecisionId, Decision][]} */ (Object.entries(DECISIONS))) {
-      if (!rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
+      if (!D.p || !rng.chance(D.p) || (cross && !OFF_FEET.includes(id)) || recent.includes(id) || (asked.n[id] ?? 0) >= ASK_MOST) continue;
       let ok = false; try { ok = D.when(c, wk); } catch { /* ignore */ }
       if (ok && D.who && !(ev.who = D.who(c, racing?.()))) ok = false;
       if (ok) { ev.id = id; break; }
@@ -680,12 +698,13 @@ export function weekDecision(c, wk, racing) {
   return ev.id ? ev : null;
 }
 /** @param {WeekEvent | null} ev */
-export const decisionChoice = (ev) => (ev?.id ? ev.choice ?? DECISIONS[ev.id].def : null);
+export const decisionChoice = (ev) => (ev?.id ? ev.choice ?? ev.pre ?? DECISIONS[ev.id].def : null);
 /** @param {WCareer} c @param {string} opt */
 export function choose(c, opt) {
   const ev = ensureWk(c).ev;
   if (!ev?.id || !(opt in DECISIONS[ev.id].opts)) return false;
   ev.choice = opt;
+  if (ev.id === 'enter' || ev.id === 'enterWest') F.setEnter(asCareer(c), opt);
   if (ev.id === 'coach' && opt === 'follow') { c.plan.auto = true; applyAuto(c); }
   return true;
 }

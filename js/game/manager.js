@@ -27,6 +27,7 @@ import * as HL from './hsLeague.js'; // the high-school league: states, conferen
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
+import { awardFor } from './ceremony.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -268,7 +269,7 @@ function leaguePool(rng, d) {
     return COLS.filter((x) => x[side] > 0 && colDiv(x) === div).map((x) => ({ id: `c${x[1]}`, s: level(x) + rng.normal(0, 1.4) }));
   }
   // every school in every state: the named ones are a little stronger on average
-  return HL.schools().map((x) => ({ id: x.id, s: rng.normal(x.named ? 0.5 : -1, 4.2) }));
+  return HL.schools(d.team.id).map((x) => ({ id: x.id, s: rng.normal(x.named ? 0.5 : -1, 4.2) }));
 }
 /**
  * Saves from before the full high-school league (20 schools a region): the rest of the schools
@@ -285,7 +286,7 @@ function ensureLeague(d) {
     delete d.strength[id]; delete d.lbase[id]; delete d.form?.[id];
   }
   if (Array.isArray(d.rivals)) d.rivals = d.rivals.filter((r) => !isObj(r) || r.id === d.team.id || !!HL.schoolById(r.id));
-  for (const x of HL.schools()) {
+  for (const x of HL.schools(d.team.id)) {
     if (x.id === d.team.id || x.id in d.strength) continue;
     d.strength[x.id] = +rng.normal(x.named ? 0.5 : -1, 4.2).toFixed(2);
     d.lbase[x.id] = 0;
@@ -415,6 +416,11 @@ function realCollege(d) {
   saveDynasty(d);
 }
 
+/** A high school from its row, by its own id in the league (a made-up school's isn't its short name). @param {(string | number)[]} t */
+function hsTeamOf(t) {
+  const team = teamFromTuple(t, 'h'), own = HL.schoolById(team.id) ?? HL.everySchool().find((s) => s.short === team.short && s.name === team.name);
+  return own ? { ...team, id: own.id } : team;
+}
 /**
  * @param {{ tier: DTier, sex: 'M'|'F', region: string, team: College | School, build: keyof typeof BUILDS,
  *   coach?: string }} o
@@ -422,7 +428,7 @@ function realCollege(d) {
 export function newDynasty({ tier, sex, region, team, build, coach }) {
   const seed = (Math.random() * 1e9) | 0;
   const rng = new RNG(seed);
-  const t = tier === 'hs' ? { ...teamFromTuple(row(team), 'h'), region, kitStyle: /** @type {const} */ ('sash') }
+  const t = tier === 'hs' ? { ...hsTeamOf(row(team)), region, kitStyle: /** @type {const} */ ('sash') }
     : collegeTeam(/** @type {College} */ (team), sex);
   const prestige = t.prestige ?? 0;
   const off = tier === 'hs' ? BUILDS[build].off : (prestige - 75) * 0.25 + BUILDS[build].off * 0.5;
@@ -495,7 +501,7 @@ function seasonGoal(d) {
  */
 function hsGoal(d, rk) {
   const sr = stateRank(d);
-  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at the National championship.' };
+  if (rk > 0 && rk <= 6) return { key: 'nationals', place: 5, text: 'Top five at Nike Cross Nationals.' };
   if (sr <= 2) return { key: 'state', place: 1, text: 'Win the State championship.' };
   if (sr <= 6) return { key: 'state', place: 4, text: 'Top four at State, and on to the regional.' };
   if (sr <= 16) return { key: 'state', place: 99, text: 'Qualify for the State championship as a team.' };
@@ -710,7 +716,7 @@ export function meetSetup(d, meet) {
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
   return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, forecast: meetForecastFor(d, meet) ?? undefined };
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined };
 }
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the
@@ -744,7 +750,7 @@ function hsField(d, meet, rng, solo) {
     case 'state': ids = rounds('sectional', (s) => `${s.sect}`, C.state.filter((id) => HL.schoolById(id)?.state === me.state), HL.ADVANCE.sectional); break;
     case 'regional': ids = rounds('state', (s) => s.state, C.region, HL.stateAdvance(d.region)); break;
     case 'nationals': {
-      const all = HL.schools().map((s) => s.id).filter((id) => id !== d.team.id);
+      const all = HL.schools(d.team.id).map((s) => s.id).filter((id) => id !== d.team.id);
       const auto = rounds('regional', (s) => s.region, all, HL.ADVANCE.regional);
       const rest = bestOf(d, all.filter((id) => !auto.includes(id)), HL.NATS_TEAMS);
       ids = [...auto, ...rest].slice(0, HL.NATS_TEAMS - (solo ? 0 : 1));

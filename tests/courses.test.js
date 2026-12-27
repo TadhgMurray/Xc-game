@@ -170,7 +170,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
   for (const id of ['mcalpine', 'dannehl']) assert.ok(!courseById(id).source.approx, `${id} is traced from its course map`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
-  assert.equal(REGIONS.Heartland.regional, 'dannehl', 'the Heartland regional at Kenosha (Wisconsin is in the Heartland)');
+  assert.deepEqual(['Heartland', 'Northwest', 'Southwest', 'South', 'Southeast'].map((r) => REGIONS[r].regional), ['yankton', 'spokane', 'toka', 'watts', 'wakemed'], 'where Nike Cross holds them');
   assert.equal(REGIONS.Midwest.regional, 'lavern', 'the Midwest regional at LaVern Gibson, as Nike Cross Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
   assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');
@@ -1199,6 +1199,15 @@ test('Bucknell: distances, source, laps and times', () => {
   assert.equal(c.s.filter((s) => s[2].startsWith('Beside the Fairway')).length, 4, 'four laps');
   assert.ok(Math.abs(champWinner('bucknell', 'colM', null, 70) / 1428.3 - 1) < 0.03, 'men 8K (23:48.3 in 2026)');
   assert.ok(Math.abs(champWinner('bucknell', 'colW', null, 70) / 1181.6 - 1) < 0.05, 'women 6K (19:41.6 in 2026)');
+});
+
+test('Brookside: distances, source, loops and times', () => {
+  const c = courseById('brookside');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((s) => s[2].startsWith('The Long Fairway')).length, 2, 'two loops');
+  assert.ok(Math.abs(champWinner('brookside', 'hsB', null, 65) / 866.7 - 1) < 0.03, 'boys (14:26.7 in 2018)');
+  assert.ok(Math.abs(champWinner('brookside', 'hsG', null, 65) / 992.2 - 1) < 0.03, 'girls (16:32.2 in 2018)');
 });
 
 test('Highland Park: distances, source and times', () => {

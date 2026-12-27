@@ -22,7 +22,7 @@ export function reasons(c) {
   const bar = BAR[c.sex === 'F' ? 'F' : 'M'];
   /** @type {Reason[]} */
   const out = trackPRs(c).filter((x) => x.time < (bar[x.ev] ?? 0)).map((x) => ({ t: '', ev: x.ev, time: x.time, meet: x.meet, s: x.s }));
-  for (const h of c.history) if (h.tier === 'hs' && !h.track && h.key === 'nationals' && h.place === 1) out.push({ t: 'National champion', meet: h.meet, s: h.s });
+  for (const h of c.history) if (h.tier === 'hs' && !h.track && (h.key === 'nationals' || h.key === 'brooks') && h.place === 1) out.push({ t: 'National champion', meet: h.meet, s: h.s });
   return out;
 }
 /** Can you turn pro without going to college? @param {Career} c */

@@ -905,6 +905,7 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
+    if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -1103,6 +1104,8 @@ export class ChaseView {
     if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
+  /** the drawn pixels a meter is, a meter from the lens, for the picture as it is (lens), rounded up to the next 25 */
+  pixels() { const { W, H, dpr } = this.sc; return W && dpr ? Math.ceil((Math.max(W * 0.62, H * 0.95) * dpr) / 25) * 25 : Infinity; }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {
     this.F = Math.max(W * 0.62, Hv * 0.95);
@@ -1183,6 +1186,8 @@ export class ChaseView {
    */
   crests(S, H) {
     const clip = new Float32Array(S.length), low = new Float32Array(S.length), by = new Int32Array(S.length);
+    // (an award ceremony looks across a track, not along it: flat, and no part of it hides another)
+    if (this.sc.staged && this.sc.course.track) { by.fill(-1); return { clip: clip.fill(H), low: low.fill(H), by }; }
     let m = H, mi = -1;
     for (let j = 0; j < S.length; j++) {
       const q = S[j];
@@ -2064,6 +2069,7 @@ export class ChaseView {
   }
   /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
   runnersFrom(items, R, cs, sMax) {
+    if (this.sc.staged) return; // (nobody running at a ceremony)
     for (let i = 0; i < R.length; i++) {
       const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)

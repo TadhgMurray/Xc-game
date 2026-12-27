@@ -76,7 +76,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
   const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
@@ -158,6 +158,8 @@ export class Scene {
     this.ctx = ctx2d(canvas);
     this.out = this.ctx;
     this.opts = opts;
+    this.landY = 0; this.landWas = 0;
+    /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
@@ -172,6 +174,7 @@ export class Scene {
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
+    /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -313,7 +316,7 @@ export class Scene {
     const was = this.race, teams = !same(kitsOf(was), kitsOf(race)), lying = lyingOf(race), water = lying !== this.lying || race.track.wet !== this.wetAt0;
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
-    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0;
+    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
     this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -354,7 +357,7 @@ export class Scene {
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
   artCanvas(dpr) {
-    const A = (this.artPx = artScale(this.opts.artW?.() ?? this.W, dpr)),
+    const A = (this.artPx = this.opts.artW ? artScale(this.opts.artW(), dpr) : artScale(this.W, dpr, this.H)),
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
@@ -774,7 +777,7 @@ export class Scene {
     if (this.sideDone) return true;
     // the side view's layers a few milliseconds a call (all at once they were half a second of a frozen page)
     const q = (this._sq ??= this.sidePieces()), t0 = performance.now();
-    while (performance.now() - t0 < 16) {
+    while (performance.now() - t0 < Math.min(cap, 16)) {
       const f = q[0];
       if (!f) { this._sq = undefined; this.sideLayers(); return true; }
       if (f() !== false) q.shift();
@@ -898,6 +901,7 @@ export class Scene {
       this.sub = [0, 0];
       ch.frame(ctx, dt);
       if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
+      this.staged?.draw(ctx, dt);
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -914,6 +918,8 @@ export class Scene {
     if (this.pixel) {
       const q = this.ppm * dpr, qe = this.ppm * this.ex * dpr;
       this.camS = Math.round(camRaw * q) / q; this.camElev = Math.round(elevRaw * qe) / qe;
+      // (how far the land has gone down the picture, in whole art pixels: what is dotted on it goes with it)
+      this.landY += Math.round((this.camElev - this.landWas) * qe); this.landWas = this.camElev;
       // ...and the finished picture is put on screen that fraction of an art pixel over, so the
       // whole scene glides at screen pixels instead of ticking along in steps of three
       this.sub = [(this.camS - camRaw) * this.ppm * this.devDpr, (elevRaw - this.camElev) * this.ppm * this.ex * this.devDpr];
@@ -1352,8 +1358,16 @@ export class Scene {
     return v;
   }
 
+  /** one name tag: its middle, its size and where it points @param {Ctx} ctx @param {string} name @param {number[]} at @param {string[]} colors */
+  tagAt(ctx, name, [bx, y, tw, th, px], [bg, fg]) {
+    ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
+    ctx.fill();
+    ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+  }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -1389,11 +1403,7 @@ export class Scene {
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
-      const [bg, fg] = tagColors(r, kind);
-      ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
-      ctx.fill();
-      ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+      this.tagAt(ctx, name, [bx, y, tw, th, px], tagColors(r, kind));
     }
   }
 }

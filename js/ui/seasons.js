@@ -22,9 +22,12 @@ export function wireSeasons(body) {
   for (const d of /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll('#scr-page details[data-season]'))) {
     const key = d.dataset.season ?? '', box = d.querySelector('.fold-in');
     let made = d.open;
+    // (and the pictures of its award ceremonies: awardPhoto.js)
+    const photos = () => { if (box) void import('./awardPhoto.js').then((m) => m.photosIn(box, key)).catch(() => {}); };
+    if (made) photos();
     d.addEventListener('toggle', () => {
       if (d.open) open.add(key); else open.delete(key);
-      if (d.open && !made && box) { made = true; box.innerHTML = body(Number(key.split(':').pop())); }
+      if (d.open && !made && box) { made = true; box.innerHTML = body(Number(key.split(':').pop())); photos(); }
     });
   }
 }
