@@ -36,11 +36,11 @@ parliament 5000 1u2p6o0lap2 112 26 87 0 -6 5
 parliament 6000 1u2p6o0l5rc71 115 26 91 0 -6 4
 parliament 8000 1u2p6o01xbbhtj 109 21 89 0 -6 5
 parliament 12000 1u2p6o0vrm84b 110 21 89 0 -6 5
-holyrood 5000 1bv4wiv 25 4 26 0 -10 5
+holyrood 5000 1bv4wiv17o6bie 26 4 26 0 -9 5
 holyrood 6000 1bv4wiv 25 4 26 0 -10 5
 holyrood 8000 1bv4wivyyt2g8 26 4 26 0 -10 5
-holyrood 10000 1bv4wiv 24 3 26 0 -11 6
-moesgaard 5000 am2xztlap2 105 28 46 3 -13 43
+holyrood 10000 1bv4wiv13u1vwi 25 4 26 0 -10 5
+moesgaard 5000 am2xztvr97lm 114 38 45 2 -11 40
 moesgaard 6000 am2xzt5q4999 104 27 45 2 -13 41
 moesgaard 8000 am2xzt1vk5wyu 104 27 45 2 -13 42
 moesgaard 10240 am2xzt1gpnm10 102 25 45 2 -12 41
