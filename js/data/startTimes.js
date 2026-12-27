@@ -23,6 +23,21 @@ export const START_TIMES = [
     { dist: 0, sex: 'M', date: '2018-09-07', t: '21:34', sun: -29 },
   ], from: 'https://ca.milesplit.com/articles/246921/national-power-claremont-tops-field-opening-at-cool-breeze',
     note: 'the seeded races, under portable floodlights; the first varsity races are earlier, about 20:34' },
+  { name: 'Cool Breeze Invitational 2026', course: 'galway', races: [
+    { dist: 0, sex: 'W', date: '2026-09-05', t: '20:43', sun: -20 },
+    { dist: 0, sex: 'M', date: '2026-09-05', t: '21:08', sun: -25 },
+  ], from: 'https://files.finishedresults.com/XC2026/ASICS%20Cool%20Breeze%20Invitational%20-%2014299/15.pdf',
+    note: 'the Sundown Showdown; the varsity from 19:43. How the course is lit was not found' },
+  { name: 'North Coast Section Championships', course: 'haywardhs', races: [
+    { dist: 0, sex: 'M', date: '2025-11-22', t: '11:30', sun: 32 },
+    { dist: 0, sex: 'W', date: '2025-11-22', t: '13:00', sun: 30 },
+  ], from: 'https://redwoodempirerunning.com/wp-content/uploads/2025/11/NCS_Preview_25_Albert.pdf', note: 'Division 1; the first race is at 8:30' },
+  { name: 'De La Salle Invitational', course: 'newhall', races: [
+    { dist: 4828, sex: 'W', date: '2026-09-19', t: '09:35', sun: 30 },
+    { dist: 4828, sex: 'M', date: '2026-09-19', t: '10:05', sun: 35 },
+    { dist: 3219, sex: 'W', date: '2026-09-19', t: '11:05', sun: 45 },
+    { dist: 3219, sex: 'M', date: '2026-09-19', t: '11:30', sun: 48 },
+  ], from: 'https://dlsinvitational.com/race-schedule', note: 'the 2 miles: freshmen and sophomores' },
   { name: 'Augustana Twilight', course: 'yankton', races: [
     { dist: 0, sex: 'M', date: '2026-09-04', t: '21:15', sun: -14 },
     { dist: 0, sex: 'W', date: '2026-09-04', t: '21:45', sun: -19 },
