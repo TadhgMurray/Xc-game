@@ -118,6 +118,9 @@ const CLOSEST = 6.8, KNEE = 0.6;
 const standOff = (gap) => (gap >= CLOSEST + KNEE ? gap : CLOSEST + Math.max(0, gap - CLOSEST + KNEE) ** 2 / (4 * KNEE));
 const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
 const LOW = 0.65; // the least height of the lens: this much under its usual, over the land by it and over the runner's own
+// the head turned to a side (Scene.gaze): how far at the most (45 degrees), how far a key turns it at once (35), how long that is held before it
+// goes on, and in how long it is there (s); how quick it swings (most of the way in a quarter of a second)
+const LOOK = Math.PI / 4, LOOK_KEY = 35 / 45, LOOK_WAIT = 0.35, LOOK_ON = 0.9, LOOK_QUICK = 22;
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
@@ -193,7 +196,7 @@ export class ChaseView {
   /** where each lamp stands, by its race meter (lampPlace) @type {Map<number, [number, number] | null> | undefined} */ _lampX;
   /** where each distance board stands: side, meters past the edge @type {Map<number, [number, number]> | undefined} */ _kmX;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
-  yawS = 0; lift = 0; pitchS = 0; snapped = false;
+  yawS = 0; lift = 0; /** the head turned to a side: how far (radians, left more), how fast it turns, how long a key has been held */ turned = 0; turnV = 0; lookT = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
@@ -967,6 +970,7 @@ export class ChaseView {
   // ---------------------------------------------------------------- camera
   /** @param {number} dt */
   setCamera(dt) {
+    this.yaw -= this.turned || 0; // (the head's turn is on top of the camera's own way)
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
     if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
     const near = closeIn(sc.track.features, f.s), cs = f.s - BACK * (1 - 0.45 * near), latT = this.laneOf(f), g = this.geom;
@@ -1004,7 +1008,19 @@ export class ChaseView {
         (ROLL_FOLLOW * Math.atan(EX * Math.tan((g.bank * Math.PI) / 180)) * (bankAt(cs) + bankAt(f.s))) / 2 : 0;
     if (jump || isNaN(this.roll)) this.roll = rollT || -0; /* (as dt in frame's F) */ else this.roll += (rollT - this.roll) * ease(2.2);
     this.cam = { x: cx, y: cy, z: camZ + this.lift };
+    this.turnHead(dt, sc.gaze ?? 0);
+    this.yaw += this.turned;
     return f;
+  }
+  /** the head on its way to where it is asked to look, its start and its end soft @param {number} dt @param {number} gaze Scene.gaze */
+  turnHead(dt, gaze) {
+    const key = Math.abs(gaze) > 1;
+    this.lookT = key ? (this.lookT || 0) + dt : 0;
+    const u = clamp((this.lookT - LOOK_WAIT) / LOOK_ON, 0, 1), far = key ? LOOK_KEY + (1 - LOOK_KEY) * u * u * (3 - 2 * u) : Math.abs(gaze);
+    // (a spring that doesn't swing past, worked out exactly: the same however long the frames are)
+    const to = -Math.sign(gaze) * far * LOOK, a = (this.turned || 0) - to, v = this.turnV || 0, b = v + LOOK_QUICK * a, e = Math.exp(-LOOK_QUICK * dt), left = (a + b * dt) * e;
+    this.turnV = (v - LOOK_QUICK * b * dt) * e;
+    if (Math.abs(left) < 1e-4 && Math.abs(this.turnV) < 0.01) { this.turned = to || 0; this.turnV = 0; } else this.turned = to + left;
   }
   /**
    * How far the lens is raised: its height is over the middle of the course, and out at the end of a start line across a
@@ -1079,7 +1095,7 @@ export class ChaseView {
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
    * @param {boolean} teams its teams others @param {boolean} water more or less water lying on it, or none */
   again(teams, water) {
-    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.snapped = false;
+    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.turned = this.turnV = this.lookT = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
     this._laid = undefined; this._kmLate = undefined; this._sg = undefined;
@@ -1098,7 +1114,7 @@ export class ChaseView {
   /** f run with the camera where the first frame will have it, and the camera's state put back after @param {() => void} f */
   asFirst(f) {
     const sc = this.sc, keys = /** @type {const} */ (['lastF', 'cs', 'lat', 'yaw', 'pitch', 'roll', 'cam', 'F', 'cx', 'cyS', 'cy_', 'sy_', 'cp_', 'sp_',
-      'yawS', 'pitchS', 'snapped', 'lift']);
+      'yawS', 'pitchS', 'snapped', 'lift', 'turned', 'turnV', 'lookT']);
     const o = /** @type {any} */ (this), was = keys.map((k) => o[k]);
     try {
       this.setCamera(0);

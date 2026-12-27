@@ -236,3 +236,17 @@ test("behind view: at the end of a start line across a slope the camera is raise
   for (let i = 0; i < 300; i++) { const was = v.lift; run(); assert.ok(v.lift <= was && was - v.lift < 0.25); }
   assert.equal(v.lift, 0);
 });
+
+test('behind view: a key turns the head 35 degrees at once and on to 45 held, a stick or finger as far as it is pushed, and let go it is exactly where it was', () => {
+  const course = COURSES.find((c) => c.id === 'vcp'), race = raceOn(course, 'hsB'), f = race.runners[0], deg = Math.PI / 180;
+  f.s = 900; f.v = 0; f.l = f.vl = race.track.widthAt(900) / 2;
+  for (const fps of [20, 60, 144]) {
+    const cv = viewOf(race); cv.sc.follow = f;
+    const turn = (gaze, t) => { cv.sc.gaze = gaze; for (let i = 0; i < Math.round(t * fps); i++) cv.setCamera(1 / fps); return cv.yaw; };
+    const ahead = turn(0, 10), cam = { ...cv.cam }, to = (gaze, t) => angDiff(turn(gaze, t), ahead) / deg;
+    const quick = to(-2, 0.3), on = to(-2, 1.5);
+    assert.ok(quick > 33 && quick < 35.01 && Math.abs(on - 45) < 0.01, `${fps}: ${quick}, ${on}`);
+    assert.ok(Math.abs(to(2, 3) + 45) < 0.01 && Math.abs(to(0.5, 1) + 22.5) < 0.01 && Math.abs(to(-1, 1) - 45) < 0.01);
+    assert.ok(Math.abs(to(0, 1)) < 1e-9 && Math.hypot(cv.cam.x - cam.x, cv.cam.y - cam.y, cv.cam.z - cam.z) < 1e-6, 'and the lens itself stays where it was');
+  }
+});

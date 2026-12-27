@@ -144,7 +144,7 @@ export function playerCtrls(jumps = false, team = false) {
 export function padHelp({ jumps = false, rolls = false } = {}, team = false, asks = true) {
   const rows = [['Stick', 'Push or ease off, and steer'], ['A', 'Surge'], ['X', 'Tuck in'], ['Y', 'Auto-pace'],
     ...(jumps ? [['B', 'Time a jump, as you reach it (or leave it)']] : []), ...(rolls ? [['B', 'Hold on a downhill to let go. Faster, until you lose your balance']] : []),
-    ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Back', 'Camera'], ['Start', asks ? 'Pause' : 'Leave the race']];
+    ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Right stick', 'Look left or right, in the behind view'], ['Back', 'Camera'], ['Start', asks ? 'Pause' : 'Leave the race']];
   return `<div class="keys p">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
 }
 /** a phone or tablet: buttons on the screen, no keys */
@@ -158,6 +158,7 @@ export function keysHelp({ jumps = false, rolls = false } = {}, team = false, as
     <kbd>Follow</kbd><span>Tuck in behind</span>
     <kbd>Auto</kbd><span>Sets the pace for you</span>
     <kbd>◀ ▶</kbd><span>Steer</span>${jumps ? '\n    <kbd>Jump</kbd><span>As you reach it, to time a jump (or leave it)</span>' : ''}${rolls ? '\n    <kbd>Let go</kbd><span>Hold it on a downhill to roll faster. Let up before you lose your balance</span>' : ''}${team ? '\n    <kbd>Team up</kbd><span>Teammates just behind come up to you (two calls a race)</span>\n    <kbd>Team go</kbd><span>Teammates near you go now</span>' : ''}
+    <kbd>Drag</kbd><span>Across the picture, to look left or right in the behind view</span>
   </div>`;
   return `${pad}<div class="keys k">
     <kbd>↑ ↓</kbd><span>Push or ease off</span>
@@ -167,6 +168,7 @@ export function keysHelp({ jumps = false, rolls = false } = {}, team = false, as
     <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go. Faster, until you lose your balance</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
+    <kbd>Q E</kbd><span>Look left or right while you hold it, in the behind view</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
   </div>`;
 }
