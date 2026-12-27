@@ -419,10 +419,13 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
   // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
   // broke it into dashes that crawled as the view scrolled
-  const runs = /** @type {number[][]} */ ([[]]);
+  const runs = /** @type {number[][]} */ ([[]]), /** where it stops, on a post of its own @type {number[]} */ ends = [];
+  let was = NaN, off = false; // (the last place it was at; and whether it has stopped since)
   for (let s = first; s <= s1 + post; s += post / 4) {
     const d = depthFn(s);
-    if (d == null) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+    if (d == null) { if (runs[runs.length - 1].length) { runs.push([]); ends.push(was); } off = true; continue; }
+    if (off) ends.push(s);
+    was = s; off = false;
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
       d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
     runs[runs.length - 1].push(sc.sx(s), y);
@@ -434,14 +437,16 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
     ctx.stroke();
   }
-  for (let s = first; s <= s1 + post; s += post) {
+  const posts = ends.filter((s) => s % post);
+  for (let s = first; s <= s1 + post; s += post) posts.push(s);
+  for (const s of posts) {
     const d = depthFn(s);
     if (d == null) continue;
     const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
     if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
-    if (H1(fi, back ? 51 : 52) >= 0.45) continue;
+    if (s % post || H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
     poly(ctx, H1(fi, 53) < 0.5 ? '#e2231a' : '#f5c400', x, y - 0.95 * k, x + 0.32 * k, y - 0.86 * k + wave, x,
       y - 0.74 * k);
@@ -532,16 +537,18 @@ function surfaceColor(sc, i, graded = true) {
 /** the course's surface, a slice a meter, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
+  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank, barns = tr.features.filter((f) => f.type === 'barn');
+  // (by a barn's doors the grass beyond: the ground worn there is the barn's own, sideBarn.js)
+  const at = (/** @type {number} */ s) => { const f = barns.find((q) => s > q.at - 9 && s < q.at + (q.len ?? 0) + 9), n = (f?.len ?? 0) / 2, m = f ? f.at + n + (s < f.at + n ? -n - 9 : n + 9) : s; return tr.idx(clamp(m, 0, D)); };
   for (let s = a; s < b; s++) {
-    const i = tr.idx(clamp(s, 0, D)), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
+    const i = at(s), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
     // (in the pixel style no five-meter mowing bands and no shading by grade: each meter's slightly
     // different color was snapped to the palette as a hard-edged block on the course)
     let c = surfaceColor(sc, i, !sc.pixel);
     if (!sc.pixel && tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
     // feather a change of surface over a few meters rather than a ruled edge
     for (let k = 1; k <= 3; k++) {
-      const j = [tr.idx(clamp(s - k, 0, D)), tr.idx(clamp(s + k, 0, D))].find((q) => tr.terr[q] !== tr.terr[i]);
+      const j = [at(s - k), at(s + k)].find((q) => tr.terr[q] !== tr.terr[i]);
       if (j !== undefined) { c = mix(c, surfaceColor(sc, j, !sc.pixel), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
     }
     const x0 = sc.sx(s) - 0.5, x1 = sc.sx(s + 1) + 0.5;
