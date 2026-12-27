@@ -26,26 +26,27 @@ export const HOME = 'https://harrierxc.com/';
 export const MANY = `${Math.floor(COURSES.length / 10) * 10}+`;
 const name = (/** @type {string} */ id) => courseFor(id).name;
 const [SAC, VCP, HOLMDEL, LAVERN, PARLIAMENT] = ['mtsac', 'vcp', 'holmdel', 'lavern', 'parliament'].map(name);
-const routes = COURSES.filter((c) => ROUTES[c.id]).length;
+const short = (/** @type {string} */ n) => n.replace(/ Park$/, '');
+const tens = (/** @type {number} */ n) => `${Math.floor(n / 10) * 10}+`;
 
 export const FEATURES = [
-  `${MANY} real cross country courses, from ${SAC}, ${VCP}, ${HOLMDEL} and ${LAVERN} to ${PARLIAMENT} in London`,
-  `The real 5K, 6K, 8K and 10K routes, where a map of them exists (${Math.floor(routes / 10) * 10}+ courses)`,
-  'Quick race: pick a course and go',
-  'Career: a runner from freshman year to the pros, with the real State meets, nationals and pro clubs',
-  'Coaching: run a high school or college team',
-  'Race friends on one screen or online',
-  'Guillotine races: the last runners are cut at each checkpoint',
-  `Track, indoors and out, on ${TRACKS.length} real tracks, with relays and the steeplechase`,
-  'A race of the day, the same for everyone',
+  `${MANY} real cross country courses. ${SAC} is in, and ${short(VCP)}, and ${PARLIAMENT} in London`,
+  `The real race route on ${tens(COURSES.filter((c) => ROUTES[c.id]).length)} of them, traced from a map`,
+  'Quick race on any course',
+  'A career that starts freshman year of high school, with the real State meets',
+  'College after that, and a pro club if you get good enough',
+  'Coaching a high school or college team',
+  'Racing friends on one screen or online',
+  'Guillotine races, where the last runners are cut at each checkpoint',
+  `${TRACKS.length} real tracks, ${TRACKS.filter((t) => t.indoor).length} of them indoors`,
+  'One race a day that is the same for everyone',
 ];
-export const TITLE = `Harrier: cross country running game, ${MANY} real courses`;
-const short = (/** @type {string} */ n) => n.replace(/ Park$/, '');
-export const ABOUT = `Race ${MANY} real cross country courses free in your browser: ${SAC}, ${short(VCP)}, ${short(HOLMDEL)}. Take a runner from high school to the pros, or coach a team.`;
-const SHARE = `Race ${MANY} real XC courses, take a runner from high school to the pros, or coach a team. Free in your browser.`;
+/** what the game is called wherever a link to it shows */
+export const TITLE = 'Harrier, the cross country running game';
+export const ABOUT = `${MANY} real courses, ${SAC} and ${short(VCP)} included. Race any of them free in your browser, or start a career as a high school freshman.`;
 const KEYWORDS = ['cross country game', 'XC game', 'cross country running game', 'running game', 'track and field game', 'running simulator', 'browser game', `${SAC} cross country course`, `${VCP} cross country course`, `${HOLMDEL} cross country course`, `${LAVERN} cross country course`];
 export const GITHUB = {
-  description: `Free cross country running game in the browser: ${MANY} real courses, a career from high school to the pros, coaching, track and online races.`,
+  description: `${TITLE}. ${MANY} real courses, free in your browser.`,
   website: HOME,
   topics: ['cross-country', 'running', 'running-game', 'track-and-field', 'sports-game', 'browser-game', 'simulation-game', 'multiplayer-game', 'pixel-art', 'javascript', 'webgl', 'canvas'],
 };
@@ -63,9 +64,9 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replac
 const gameLd = () => ({ '@context': 'https://schema.org', '@graph': [
   { '@type': 'WebSite', '@id': `${HOME}#site`, name: 'Harrier', alternateName: 'Harrier XC', url: HOME },
   { '@type': ['VideoGame', 'WebApplication'], '@id': `${HOME}#game`, name: 'Harrier', alternateName: ['Harrier XC', 'Harrier cross country running game'], url: HOME, description: ABOUT,
-    image: `${HOME}img/og.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+    image: `${HOME}img/og-2.png`, screenshot: SCREENS.map((s) => HOME + s.src), genre: ['Sports', 'Running', 'Cross country', 'Simulation'], gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'], inLanguage: 'en', isAccessibleForFree: true, featureList: FEATURES, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } }] });
-/** @param {{ title: string, about: string, share?: string, url: string, img: string, alt: string }} o */
+/** @param {{ title: string, about: string, url: string, img: string, alt: string }} o */
 const cards = ({ title, about, url, img, alt }) => `<meta property="og:site_name" content="Harrier">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(about)}">
@@ -79,7 +80,7 @@ const cards = ({ title, about, url, img, alt }) => `<meta property="og:site_name
 export const headHtml = () => `<title>${esc(TITLE)}</title>
 <meta name="description" content="${esc(ABOUT)}">
 <meta name="keywords" content="${esc(KEYWORDS.join(', '))}">
-${cards({ title: 'Harrier, the cross country running game', about: SHARE, url: HOME, img: `${HOME}img/og.png`, alt: 'Runners from behind in a cross country race, in pixel art' })}
+${cards({ title: TITLE, about: ABOUT, url: HOME, img: `${HOME}img/og-2.png`, alt: 'A pack of runners from behind on a grass course, in pixel art' })}
 ${ld(gameLd())}`;
 /** what is between two marks in a file, put anew @param {string} s @param {string} a @param {string} b @param {string} mid */
 function between(s, a, b, mid) {
@@ -89,7 +90,7 @@ function between(s, a, b, mid) {
 }
 export const indexHtml = (/** @type {string} */ s) => between(s, '<!-- site: made by scripts/site.mjs -->', '<!-- /site -->', headHtml());
 export const manifest = () => `${JSON.stringify({
-  name: 'Harrier: cross country running game', short_name: 'Harrier', description: SHARE, id: '/', start_url: '/', scope: '/', display: 'standalone', lang: 'en', categories: ['games', 'sports'],
+  name: TITLE, short_name: 'Harrier', description: ABOUT, id: '/', start_url: '/', scope: '/', display: 'standalone', lang: 'en', categories: ['games', 'sports'],
   background_color: '#141a2e', theme_color: '#141a2e', icons: [{ src: 'img/icon.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
   screenshots: SCREENS.map((s) => ({ ...s, type: 'image/jpeg' })),
   shortcuts: [['Quick race', 'quick'], ['Career', 'career'], ['Coach', 'manager'], ['Race of the day', 'daily']].map(([n, k]) => ({ name: n, url: `/?go=${k}` })),
@@ -145,7 +146,7 @@ function mapHtml(lap, c, /** @type {string} */ what) {
   const pc = (/** @type {number} */ v) => `${N1(v * 100)}%`, u = W / 100;
   const xy = (/** @type {number[]} */ p) => `${N1((p[0] - X) / u)},${N1((p[1] - Y) / u)}`, d = `M${pts.map(xy).join(' ')}`, dot = (/** @type {number[]} */ p, /** @type {string} */ f) => { const [a, b] = xy(p).split(','); return `<circle cx="${a}" cy="${b}" r="1.5" fill="${f}" stroke="#1a1f30" stroke-width=".5"/>`; };
   const img = P ? `<img src="/img/thumb/${lap.id}.jpg" srcset="/img/thumb/${lap.id}.webp 480w, /img/thumb/${lap.id}.jpg 1400w" sizes="(max-width:820px) ${Math.round(P[0] / W * 92)}vw, ${Math.round(P[0] / W * 760)}px" alt="" loading="lazy" style="left:${pc((P[4] - X) / W)};top:${pc((P[5] - Y) / H)};width:${pc(P[0] / W)};height:${pc(P[3] / H)}">` : '';
-  return `<figure><div class="map" style="aspect-ratio:${N1(W / u)}/${N1(H / u)};background:${c.theme.grass}">${img}<svg viewBox="0 0 100 ${N1(H / u)}" role="img" aria-label="${esc(`Map of the ${what} at ${lap.name}`)}"><path d="${d}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#c4361f" stroke-width=".9" stroke-linejoin="round"/>${dot(pts[pts.length - 1], '#c4361f')}${dot(pts[0], '#fff')}</svg></div><figcaption>The ${esc(what)}. ${Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < u * 1.5 ? 'White dot: start and finish.' : 'White dot: start. Red dot: finish.'}</figcaption></figure>`;
+  return `<figure><div class="map" style="aspect-ratio:${N1(W / u)}/${N1(H / u)};background:${c.theme.grass}">${img}<svg viewBox="0 0 100 ${N1(H / u)}" role="img" aria-label="${esc(`Map of the ${what} at ${lap.name}`)}"><path d="${d}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#c4361f" stroke-width=".9" stroke-linejoin="round"/>${dot(pts[pts.length - 1], '#c4361f')}${dot(pts[0], '#fff')}</svg></div><figcaption>The ${esc(what)}. ${Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < u * 1.5 ? 'It starts and finishes at the white dot.' : 'White is the start, red the finish.'}</figcaption></figure>`;
 }
 /** @param {Course} c */
 function profileHtml(c) {
@@ -192,7 +193,7 @@ ${o.main}
 </body>
 </html>
 `;
-const NOTE = 'Harrier is a game, with no tie to the parks, schools or meets it names.';
+const NOTE = 'Harrier is a game. It has no tie to the places or meets in it.';
 const crumbs = (/** @type {[string, string][]} */ l) => ({ '@type': 'BreadcrumbList', itemListElement: l.map(([n, item], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item })) });
 export const urlOf = (/** @type {Course} */ c) => `${HOME}courses/${c.id}/`;
 /** the game, on this course (js/main.js reads it) @param {Course} c */
@@ -202,22 +203,22 @@ export const raceLink = (c) => `/?course=${c.id}`;
 export function coursePage(c) {
   const real = realRaces(c), shown = real.at(-1), r = shown ? routed(c, shown.D) : c, st = courseStats(r), meets = meetsOf(c), pic = picOf(c.id), [, code] = land(c), url = urlOf(c), where = whereOf(c);
   const what = shown ? xcDist(shown.D) : 'lap', lapKm = `${(c.lap / 1000).toFixed(2)} km`, near = COURSES.filter((x) => x !== c && whereOf(x) === where).slice(0, 12);
-  const title = `${c.name} cross country course: map, distances, climb`;
-  const about = `${c.name}, ${c.place}: ${real.length ? `the real ${and(dists(real))} on a map` : 'the course on a map'}, ${st.gain} m of climb, and the meets held there. Race it free in Harrier, a cross country game in your browser.`;
+  // (the facts of this course, so no two pages say the same)
+  const title = `${c.name} cross country course map`, about = `${c.place}. The ${what} climbs ${st.gain} m. ${c.blurb}`;
   const foot = `<p>${esc(creditOf(c)).replace(/OpenStreetMap/, '<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>')}</p><p>${NOTE}</p>`;
   return page({
-    title: title.length > 62 ? `${c.name} cross country course map` : title, about, url, img: HOME + (pic ? `${pic}.jpg` : 'img/og.png'), alt: pic ? `A race at ${c.name} in Harrier` : 'A cross country race in Harrier', h1: c.name, sub: c.place, foot,
+    title, about, url, img: HOME + (pic ? `${pic}.jpg` : 'img/og-2.png'), alt: pic ? `A race at ${c.name} in Harrier` : 'A cross country race in Harrier', h1: c.name, sub: c.place, foot,
     data: { '@context': 'https://schema.org', '@graph': [
       { '@type': 'WebPage', '@id': url, url, name: title, description: about, inLanguage: 'en', isPartOf: { '@id': `${HOME}#site` }, ...(pic ? { primaryImageOfPage: `${HOME}${pic}.jpg` } : {}),
         about: { '@type': 'Place', name: c.name, address: { '@type': 'PostalAddress', addressLocality: c.place.split(', ')[0], ...(c.country === 'USA' ? { addressRegion: where } : {}), addressCountry: code } } },
       crumbs([['Harrier', HOME], ['Courses', `${HOME}courses/`], [c.name, url]])] },
-    nav: '<a href="/">Harrier</a><a href="/courses/">All courses</a>',
+    nav: `<a href="/">${TITLE}</a><a href="/courses/">All courses</a>`,
     main: `<p>${esc(c.blurb)}</p>
 ${pic ? `<figure><img class="pic" src="/${pic}.jpg" srcset="/${pic}.webp 640w, /${pic}.jpg 1200w" sizes="(max-width:820px) 92vw, 760px" width="1200" height="630" alt="${esc(`A race at ${c.name} in the game, from behind the runners`)}"><figcaption>${esc(c.name)} in the game</figcaption></figure>` : ''}
-<a class="go" href="${raceLink(c)}">Race here</a><p class="small">Free, in your browser. Nothing to install.</p>
+<a class="go" href="${raceLink(c)}">Race here</a>
 <h2>Map</h2>
 ${mapHtml(c, r, what)}
-<dl><dt>${real.length ? 'Real routes' : 'Route'}</dt><dd>${real.length ? real.map((x) => `<b>${esc(xcDist(x.D))}</b>, ${esc(and(x.who))}${x.off ? ` <span class="small">(${x.off})</span>` : ''}`).join('<br>') : `A ${lapKm} lap${!c.source || c.source.approx ? ', roughly as it was' : ', from a real map'}. The game's races run laps of it.`}</dd>
+<dl><dt>${real.length ? 'Real routes' : 'Route'}</dt><dd>${real.length ? real.map((x) => `<b>${esc(xcDist(x.D))}</b>, ${esc(and(x.who))}${x.off ? ` <span class="small">(${x.off})</span>` : ''}`).join('<br>') : `A ${lapKm} lap${!c.source || c.source.approx ? ', roughly as it was' : ', from a real map'}. Races in the game run laps of it.`}</dd>
 <dt>Climb</dt><dd>${climb(st.gain)} over the ${what === 'lap' ? `${lapKm} lap` : what}</dd></dl>
 ${profileHtml(r)}<p class="small">Elevation, start to finish</p>
 <h2>Meets</h2>
@@ -232,14 +233,14 @@ export function listPage() {
   for (const c of COURSES) by.set(whereOf(c), [...(by.get(whereOf(c)) ?? []), c]);
   const us = new Set(COURSES.filter((c) => c.country === 'USA').map(whereOf)), ab = (/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b, 'en'), keys = [...by.keys()], url = `${HOME}courses/`;
   const group = (/** @type {string} */ k) => `<h3>${esc(k)}</h3>\n<ul class="list">${(by.get(k) ?? []).sort((a, b) => ab(a.name, b.name)).map((c) => `<li><a href="/courses/${c.id}/">${esc(c.name)}</a><span>${esc(dists(realRaces(c)).join(', '))}</span><small>${esc(c.place)}</small></li>`).join('')}</ul>`;
-  const about = `Maps of ${COURSES.length} real cross country courses, with distances, climb and meets: ${BEST.slice(0, 4).map(name).join(', ')} and more. Race any of them free in Harrier.`;
+  const about = `All ${COURSES.length} courses in Harrier, by state and country. Each one has a map and how much it climbs.`;
   return page({
-    title: `${COURSES.length} cross country courses: maps and distances | Harrier`, about, url, img: `${HOME}img/og.png`, alt: 'A cross country race in Harrier', h1: 'Cross country courses', sub: `${COURSES.length} real courses, all in the game.`, foot: `<p>${NOTE}</p>`,
+    title: 'Cross country course maps', about, url, img: `${HOME}img/og-2.png`, alt: 'A cross country race in Harrier', h1: 'Cross country courses', sub: `${COURSES.length} real ones, all in the game.`, foot: `<p>${NOTE}</p>`,
     data: { '@context': 'https://schema.org', '@graph': [{ '@type': 'CollectionPage', '@id': url, url, name: 'Cross country courses', description: about, inLanguage: 'en', isPartOf: { '@id': `${HOME}#site` },
       mainEntity: { '@type': 'ItemList', numberOfItems: COURSES.length, itemListElement: COURSES.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, url: urlOf(c) })) } }, crumbs([['Harrier', HOME], ['Courses', url]])] },
-    nav: '<a href="/">Harrier</a>',
+    nav: `<a href="/">${TITLE}</a>`,
     main: `<div class="cards">${BEST.map(courseFor).map((c) => `<a href="/courses/${c.id}/">${picOf(c.id) ? `<img src="/${picOf(c.id)}.webp" width="640" height="336" loading="lazy" alt="">` : ''}<span>${esc(c.name)}<small>${esc(c.place)}</small></span></a>`).join('')}</div>
-<h2>United States</h2><p class="small">The distances are those with a real map of the route.</p>
+<h2>United States</h2><p class="small">A distance is listed where there is a map of the real route.</p>
 ${keys.filter((k) => us.has(k)).sort(ab).map(group).join('\n')}
 <h2>Elsewhere</h2>
 ${keys.filter((k) => !us.has(k)).sort(ab).map(group).join('\n')}`,
