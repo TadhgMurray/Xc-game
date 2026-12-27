@@ -161,7 +161,7 @@ export function startRelay({ port = 8787, host = '0.0.0.0', maxRoom = 72, maxDir
   const serveStatic = staticDir ? makeStatic(staticDir) : null;
   const stats = statsApi({ core, workerPorts, dir: data, counts: api?.counts ?? null, log, trustProxy, origins });
   const server = http.createServer((req, res) => {
-    if (stats(req, res) || api?.(req, res) || serveStatic?.(req, res)) return;
+    if (stats(req, res) || api?.page(req, res) || api?.(req, res) || serveStatic?.(req, res)) return;
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Harrier relay. Connect with a WebSocket.\n');
   });

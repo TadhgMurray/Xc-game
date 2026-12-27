@@ -142,7 +142,7 @@ function renderMenu() {
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
-    <button class="report-link" data-go="report">Report a problem</button>`;
+    <p class="foot-links"><button class="report-link" data-go="share">Share Harrier</button><button class="report-link" data-go="report">Report a problem</button></p>`;
   dailySub();
 }
 /** the race of the day's line on its button: how you did today and your days in a row (the course is a surprise until you open it) */
@@ -206,6 +206,7 @@ const GO = {
   music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
   records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
+  share: () => { const b = $('#menu [data-go=share]'); void import('./ui/share.js').then((m) => m.shareGame(/** @type {HTMLElement} */ (b))).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
 // a save the browser refused (its storage for the game is full): told, at most every half minute
@@ -473,6 +474,9 @@ try {
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
     let seat = false; try { seat = !!sessionStorage.getItem('harrier.seat'); } catch { /* no storage */ }
     if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));
+    // the race someone shared (/api/r/ID: server/share.mjs). Once: a reload is the menu again
+    const race = params.get('race');
+    if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race)).catch(loadFailed); }
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
