@@ -2272,6 +2272,11 @@ export class ChaseView {
         if (S[i * 2] > cs && S[i * 2] < next) next = S[i * 2];
         seen ||= gl ? !gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ > -4;
       }
+      for (const { late, at, m } of R.bars) if (late) {
+        if (m > cs && m < next) next = m;
+        const x = (at[0] + at[2]) / 2 - this.cam.x, y = (at[1] + at[3]) / 2 - this.cam.y;
+        seen ||= gl ? !gl.out(x + this.cam.x, y + this.cam.y, this.landZ(x + this.cam.x, y + this.cam.y), 3) : x * this.cy_ + y * this.sy_ > -4;
+      }
       if (seen && next - cs > 260) return false;
     }
     return (this._laid = true);

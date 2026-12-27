@@ -646,13 +646,11 @@ export const tentPeople = (v, t, z = v.gnd ? v.landZ(t.x, t.y) : 0) => [0, 1].ma
 });
 
 /**
- * Metal crowd barriers along the run-in, a banner on each panel. @param {View} v @param {Ctx} ctx @param {number} s
- * @param {number} side @param {Fog} fog
+ * A metal crowd barrier of the run-in's, a banner on it. @param {View} v @param {Ctx} ctx @param {import('./ropes.js').Bar} b @param {Fog} fog
  */
-export function barrier(v, ctx, s, side, fog) {
-  if (keeping(v)) { farBarrier(v, ctx, s, side, fog); return; }
-  const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2);
-  const o2 = side * (v.hw(s + 2.4) + 0.2);
+export function barrier(v, ctx, b, fog) {
+  if (keeping(v)) { farBarrier(v, ctx, b, fog); return; }
+  const s = b.m, [q, o, q2, o2] = barrierEnds(v, b);
   /** (its feet on the ground beside the course, not at the course's middle's height: edge())
    * @param {import('./chase.js').Spot} Q @param {number} off @param {number} h @returns {Vec3} */
   const P = (Q, off, h) => v.edge(Q, off, h);
@@ -664,17 +662,19 @@ export function barrier(v, ctx, s, side, fog) {
   v.poly(ctx, panel(0.12, 0.95), fog(ad, p.d));
   // a stripe, like a printed name
   if (p.k > 6) v.poly(ctx, panel(0.45, 0.6), fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', p.d));
-  const a = v.proj(...P(q, o, 1.05)), b = v.proj(...P(q2, o2, 1.05));
-  if (!a || !b) return;
+  const a = v.proj(...P(q, o, 1.05)), e = v.proj(...P(q2, o2, 1.05));
+  if (!a || !e) return;
   ctx.strokeStyle = fog('#b8bcc0', p.d); ctx.lineWidth = Math.max(1, 0.04 * p.k);
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
+/** its two ends: each its place along the way and how far across it @param {View} v @param {import('./ropes.js').Bar} b @returns {[import('./chase.js').Spot, number, import('./chase.js').Spot, number]} */
+const barrierEnds = (v, { m, side, o, o2 }) => [spot(v, m), side * o, spot(v, m + 2.4), side * (o + (o2 - o) * 0.96)];
 
 /** whether what is drawn is being kept (kept.js) @param {View} v */
 const keeping = (v) => !!(/** @type {any} */ (v).keeps);
-/** the same far off, all of it faces (kept.js): its rail and post a hand wide @param {View} v @param {Ctx} ctx @param {number} s @param {number} side @param {Fog} fog */
-function farBarrier(v, ctx, s, side, fog) {
-  const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2), o2 = side * (v.hw(s + 2.4) + 0.2);
+/** the same far off, all of it faces (kept.js): its rail and post a hand wide @param {View} v @param {Ctx} ctx @param {import('./ropes.js').Bar} bar @param {Fog} fog */
+function farBarrier(v, ctx, bar, fog) {
+  const s = bar.m, [q, o, q2, o2] = barrierEnds(v, bar);
   /** @param {number} a @param {number} b @param {string} c */
   const band = (a, b, c) => v.poly(ctx, [v.edge(q, o, a), v.edge(q2, o2, a), v.edge(q2, o2, b), v.edge(q, o, b)], c);
   const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)], [x, y] = v.edge(q, o, 0);

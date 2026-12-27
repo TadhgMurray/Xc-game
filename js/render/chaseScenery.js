@@ -805,7 +805,7 @@ export class ChaseScenery {
    * @param {Item[]} list @param {number} cs @param {number} sMax
    */
   items(list, cs, sMax) {
-    const cv = this.cv, D = this.sc.track.D, lap = cv.lap, pc = cv.lapPos(cs), sc = this.sc;
+    const cv = this.cv, lap = cv.lap, pc = cv.lapPos(cs);
     for (const t of this.dayThings()) {
       if (t.kind !== 'tent') continue; // (a bus or a car is all in structures.js)
       let ds = t.p - pc; ds = ((ds % lap) + lap) % lap; if (ds > lap / 2) ds -= lap;
@@ -824,12 +824,8 @@ export class ChaseScenery {
       if ((cv.glv && cv.gnd) || (s > cs + 2 && s < sMax)) list.push(
           { s, k: 'scn', wx: t.x, wy: t.y, draw: (ctx, _fog, it) => underTent(cv, ctx, t, it.s) });
     }
-    const tr = sc.track;
     if (!cv.glv) this.crowds(list, cs, sMax); // (in 3D: standers.js, and the barriers)
-    if (!cv.glv) for (let mm = Math.ceil(Math.max(cs + 2, D - 150) / 2.5) * 2.5; mm < Math.min(sMax, D + 25); mm += 2.5) {
-      if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track') continue;
-      for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
-    }
+    if (!cv.glv) for (const b of cv.ropes?.bars ?? []) if (b.m > cs + 2 && b.m < sMax && (!b.late || cv._laid)) list.push({ s: b.m, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, b, fog) });
   }
   /**
    * crowds several deep on the hills and in the last few hundred meters @param {Item[]} list @param {number} cs @param

@@ -102,14 +102,9 @@ export function* standSteps(v) {
     const [from, to] = turns(same, clamp(Math.round(s), 0, D + 40));
     put(/** @type {Item} */ ({ s, k: 'lamp', side }), standing(v, s, 0), 20, [from, Math.min(to, s - 1)]);
   }
-  if (scn) for (let m = Math.ceil((D - 150) / 2.5) * 2.5; m < D + 25; m += 2.5) {
-    if (tr.terr[tr.idx(clamp(m, 0, D - 1))] === 'track') continue;
-    for (const side of [-1, 1]) {
-      const at = standing(v, m, side * (v.hw(m) + 0.2));
-      // (one across another stretch's way, only once that has been run)
-      const it = (/** @type {boolean} */ faces) => /** @type {any} */ ({ s: m, k: 'scn', ...(faces ? { faces } : {}), draw: (/** @type {any} */ ctx, /** @type {any} */ fog, /** @type {any} */ _i, w = v) => barrier(w, ctx, m, side, fog) });
-      put({ ...it(false), afar: it(true) }, at, 2.5, [v.ropes?.inWay(at[0], at[1], m) ? m - 650 : -Infinity, Infinity]);
-    }
+  for (const b of v.ropes?.bars ?? []) {
+    const it = (/** @type {boolean} */ faces) => /** @type {any} */ ({ s: b.m, k: 'scn', ...(faces ? { faces } : {}), ...(b.late ? { late: true } : {}), draw: (/** @type {any} */ ctx, /** @type {any} */ fog, /** @type {any} */ _i, w = v) => barrier(w, ctx, b, fog) });
+    put({ ...it(false), afar: it(true) }, standing(v, b.m, b.side * b.o), 2.5, [-Infinity, Infinity]);
   }
   if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
   return { of, far: null, args: [F, v.sc.sunDir ?? 1], baking: null, B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
@@ -150,6 +145,7 @@ export function standItems(v, items, cs) {
     }
     if (dx * dx + dy * dy > R2 || !inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) continue;
     const it = L[i];
+    if (/** @type {any} */ (it).late && !v._laid) continue; // (over the start's ground: up with its ropes)
     if (it.k === 'mill') { if (it.f.at + 14 > cs + 1) it.s = Math.max(cs + 1, it.f.at + 9.5); } // (sorted by its far end while the lens passes it)
     else if (it.k === 'hay' && it.f.at < cs + 0.5 && it.f.at > cs - 3) continue; // (under the lens)
     items.push(it.k === 'scn' && dx * dx + dy * dy > PLAIN * PLAIN ? /** @type {any} */ (it).afar ?? it : it);
