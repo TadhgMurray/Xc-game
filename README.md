@@ -156,7 +156,7 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 - **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
 - **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
 
-**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 186 courses, with each course's rating and where its time goes.
+**Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 187 courses, with each course's rating and where its time goes.
 
 ## Courses
 
@@ -182,7 +182,7 @@ Course maps traced on OpenStreetMap data © OpenStreetMap contributors (ODbL). E
 
 ## Distances and times
 
-A hundred and thirty-eight more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
+A hundred and thirty-nine more courses were added after that, each from its organizer's own map, with the ground, trees and buildings built the same way.
 
 Agri Park in Fayetteville, the University of Arkansas course (Chile Pepper Festival, and the NCAA South Central regionals of 2019, 2023 and 2025), is traced from the 10K map in the official 2023 regional manual, an aerial photo with the route drawn on it, registered on the NAIP photo (1.7 m on average). The 10K is 9.76 km traced, stretched 2.5% to 10 km; its first mile mark falls within about 15 m of the map's, and other places where the map's line changes color within about 100 to 250 m. Beside Drake Street the drawn line runs on the road, so that leg was moved about 12 m onto the grass, by judgment. The 6K and 5K run the last part of the 10K, not the women's own 6K course. A 376 m loop joins the finish to the start. For this course and the four below, what the lidar saw of power lines is taken out of the trees (`build.py --wires`).
 
@@ -424,6 +424,8 @@ LIU Post in Brookville, New York (NEC Championships of 2026, LIU Fall Festival) 
 
 Bucknell in Lewisburg, Pennsylvania (Patriot League Championships of 2018 and 2026, Bison Open) is traced from the university's own course map: straight arrows on an aerial photo, which was laid on the NAIP one (0.7 m off typically, nine tenths within 1.5). The line is 1.8 m from the arrows typically, nine tenths within 5; corners are rounded, up to 12 m, and it keeps to the grass where an arrow clips a road or a tree. The first lap goes straight across the practice fields from the start; the others go around by the roads. The men's 8K is four laps, 8,193 m as run here (8,228 on the arrows), and the women's 6K three, 6,055 m; the land keeps its real size. No official map of a 5K was found, so high school races start on the open fairway in the second lap and run 5,357 m from there, which the game counts as 5 km. The solar panels put up beside the course since the map's photo aren't drawn. The land and trees are from USGS 3DEP lidar (the PA_South_Central_B2_2017 survey), the roads and buildings from OpenStreetMap and, where it has none or old ones, the scan and the photo.
 
+Brookside in Pasadena, California (Cool Breeze Invitational, run there at night under portable flood lights) is the golf course beside the Rose Bowl, two loops on the fairways. The line is from the meet's own map of 2019, one smooth curve on an aerial photo, which was laid on the NAIP one (1.3 m off typically, nine tenths within 2.1). It is 1.2 m from the curve typically, nine tenths within 5.4, and up to 15 m where it goes around a tree or a bunker the curve runs over. The curve cuts corners: it is 4,303 m, 4,312 m as run here, stretched 12% to the 3 miles the meet states, the most of any course here. The map doesn't say where the real loop is wider and has no mile marks, so that is unknown. The meet's map of 2018 is a sketch of the same loop, and in 2021 the race moved across the wash to a course no map was found for. The land, trees and the height of the Rose Bowl are from USGS 3DEP lidar (the CA_LosAngeles_1_B23 survey), the roads, cart paths and buildings from OpenStreetMap.
+
 Highland Park in Attleboro, Massachusetts (2022 BIG EAST and NEWMAC Championships, USATF New England Championships, Highland Park Invitational) is the 5K of the Mark Coogan course from the park's own map, registered on the NAIP photo to 1.5 m. With its turns eased the line here is 4,987 m, stretched 0.3%, and the map's seven marks fall within about 30 m of where they should. Every division runs 5,000 m; the colleges' 8K and 6K there are more laps of it. A 319 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the MA_CentralEastern_2_2021 survey).
 
 Georgia College's West Campus course in Milledgeville, Georgia (2025 Peach Belt Championships) is the 8K from the map its Geographic Research Commons made for the meet, registered on the NAIP photo to 0.2 m. The drawn line is 7,675 m; with its turns eased the line here is 7,403 m, stretched 8.1%. College and pro men run 8,000 m; high school, college women and pro women 5,000, the last 5 km of it. A 311 m stretch joins the finish to the start and is run only in races longer than that. The land and trees are from USGS 3DEP lidar (the GA_Central_1_2018 survey). The west side has been logged since the scan was flown, so the trees there that the photo no longer shows are left out (tools/lidar/fell.py).
@@ -625,6 +627,7 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Youthtowne, Clinton, 8 km / 6 km (2026 Horizon League) | 23:53 / 20:11 |
 | LIU Post, Brookville, 8 km / 6 km (2026 NEC) | 23:48 / 20:08 |
 | Bucknell, Lewisburg, 8 km / 6 km (2026 Patriot League) | 24:08 / 20:22 |
+| Brookside, Pasadena, 3 miles (2018 Cool Breeze seeded races) | 14:27 / 16:32 |
 | Highland Park, 5 km (2021 Highland Park Invitational) | 15:54 / 17:54 |
 | Georgia College West Campus, 8 km and 5 km (2025 Peach Belt Championships) | 24:53 / 18:35 |
 | Bourbon County Park, 5 km (2022 Kentucky state championships, Class 3A) | 15:24 / 17:04 |

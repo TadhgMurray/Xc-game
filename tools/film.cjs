@@ -59,6 +59,9 @@ const srv = http.createServer((q, s) => {
   await click('#q-go'); await pg.waitForSelector('[data-o=go]'); await pg.waitForTimeout(400);
   await click('[data-o=go]');
   await pg.waitForFunction(() => globalThis.__film?.screen, null, { timeout: 20000 });
+  // (--bare: the game doesn't draw what its bar covers, and with only the bar hidden an old frame showed there: people see-through and cut off
+  // at the head, in the side view)
+  if (opt('bare', '')) await pg.evaluate(() => { Object.defineProperty(globalThis.__film.screen.scene, 'hideBottom', { get: () => 0, set() {} }); });
   // each step of the race from its own seed: what the page does between steps (the view made a piece at a time, as
   // much as fits a few milliseconds) takes varying numbers from Math.random, and the race after it differed run to run
   await pg.evaluate((seed) => { const S = globalThis.__film.screen, f = S.filmStep.bind(S); globalThis.__step = 0;
