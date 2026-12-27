@@ -158,6 +158,10 @@ Indoors the relays are the 4×400 and DMR for college teams, plus the 4×800 for
 - **Routes.** A course's board goes with its route. When the route changes a new board starts by itself, and the marks from before are listed under it as set on the old route.
 - **On the server** (`server/marks.mjs`, `server/markWorker.mjs`): plain files in the data folder's `marks`, one run checked at a time in a thread of its own so races and leagues don't wait for it, with a limit per player and per address. The claude.ai page has no server to check runs, so it shows only your own.
 
+**Sharing.** *Share* on any results page (and on the race of the day's) makes a picture of your finish, wide or tall, with your place on a bib, and a link. The link opens a page with the same picture and puts whoever presses *Beat* in the same race: same field, weather and runner. Nothing is made or sent until you press *Share*. The race of the day's course stays off the picture and the page until the day is over. *Share Harrier* on the home screen shares the game itself. (`js/game/shareCard.js` says what is kept and lays out the picture, `js/ui/share.js`, `js/ui/sharePanel.js`, `js/ui/shareDraw.js`, `js/ui/finishPic.js`, `js/ui/sharedRace.js`)
+
+- **On the server** (`server/share.mjs`): a record of up to about 6 KB in the data folder's `share`, gone after 90 days, with a limit per address and per day. It holds the runner's name in the game, the result and the race, nothing of who made it. A picture is never uploaded: the link's preview is drawn there (`server/sharePic.mjs`, letters from `server/shareFont.json`, made by `tools/sharefont.py`) over a finish of that course made ahead (`img/finish/`; for a new course run `node tools/finishpics.cjs`). The pages are at `/api/r/<id>`.
+
 **Course atlas.** Orienteering-style maps (contours and hill shading, open land and forest, the course in magenta with km marks), elevation profiles and notes for all 190 courses, with each course's rating and where its time goes.
 
 ## Courses

@@ -1069,7 +1069,16 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 .report textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; margin: 8px 0; min-height: 5em; resize: vertical; background: #fffdf3; color: #14182a; border: 2px solid #14182a; }
 .report .rp-shot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9em; }
 .report .rp-shot img { width: 100%; max-height: 140px; object-fit: contain; margin-top: 4px; }
+.foot-links { grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: wrap; gap: 0 22px; font-size: inherit; }
 .report-link { background: none; border: 0; color: var(--mute); text-decoration: underline; font: inherit; font-size: .85em; padding: 6px 0; cursor: pointer; grid-column: 1 / -1; justify-self: start; }
+/* a result's picture, before it is sent (js/ui/sharePanel.js) */
+.modal.share .card { max-width: 660px; }
+.sh-pic { position: relative; background: var(--board); border: 3px solid var(--ink); aspect-ratio: 1200 / 630; display: grid; place-items: center; margin-bottom: 16px; }
+.sh-pic:has(canvas) { aspect-ratio: auto; }
+.sh-pic canvas { display: block; max-width: 100%; max-height: 58vh; width: auto; height: auto; }
+.sh-pic .race-load { top: 50%; }
+.modal.share .btn[hidden] { display: none; }
+.sh-say { margin: 14px 0 0; font-size: 15px; min-height: 2.6em; }
 
 /* Phones held sideways: the start and pause sheets drop their tree line, which took a third of the
    short screen; the course's grass rule under the header stays. */
