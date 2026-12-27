@@ -5,6 +5,7 @@
 import { sideSnow, ropeHex } from './snow.js';
 import { underRoof } from './barn.js';
 import { trackColor } from './xcTracks.js';
+import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
@@ -555,7 +556,7 @@ function surfaceColor(sc, i, graded = true) {
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),
     paved: sc.course.id === 'cinque' ? '#9b9184' : '#7f7d78', gravel: '#a39a8a', sand: '#d8c39a',
-    track: sc.course.surface ?? trackColor({ sc }) ?? '#b5523b',
+    track: wetColor(sc.course.surface ?? trackColor({ sc }) ?? '#b5523b', trackWet(sc), wetSky(sc), 0.4),
   };
   let c = col[t] ?? th.grass;
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line
@@ -774,9 +775,7 @@ function bale(sc, ctx, b) {
 /** how a runner moves this frame: the stride on, how hard, leaning how far, and off the ground
  * how high (hay, a barrier, the water) @param {Scene} sc @param {Drawn} r @param {number} dt */
 function motion(sc, r, dt) {
-  const race = sc.race, tr = sc.track, hard = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
-  // (an easy stride for whoever is spent or has finished and is jogging down)
-  const intensity = (r.done || r.bonk) && hard < 1.08 ? 0.75 : Math.max(1, hard);
+  const race = sc.race, tr = sc.track, intensity = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
   const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))], cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(g, 0, 0.2) * 1.6;
   if (r.v > 0.05 || !race.t) sc.stride(r, dt * cad * TAU * Math.min(sc.timeScale, 2.5) * (r.v > 0.05 ? 1 : 0));
   const leanOn = (/** @type {number} */ gr) => (walk ? 0.03 : 0.12 + clamp(gr * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0));
@@ -795,7 +794,7 @@ function runner(sc, ctx, r, dt) {
   const kpx = sc.ppm * sc.depthScale(sc.vd(r.s, dep)), { intensity, walk, lean, leanIn, hop, jp, bonk } = motion(sc, r, dt);
   if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else ring(sc, ctx, r, [x, y], kpx);
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
-  const pose = () => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, lean,
+  const pose = (/** @type {number | undefined} */ run = undefined) => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, run, lean,
     bonk, walk }), jp);
   const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
   const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - (r.time ?? 0)) / 0.6, 0, 1) : 1) : 0;

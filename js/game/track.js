@@ -15,13 +15,15 @@ import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
 import { pickSpecialists, liftFront, setFront, hurdling } from '../sim/trackEvents.js';
 import { realFront } from './stateField.js';
+import { meetFront, setMeet } from './meetFront.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
-import { PROGRAMS, programsFor, conferenceOf, divOf, divName, drawOn, confIn, seasonHas } from './programs.js';
+import { PROGRAMS, programsFor, divOf, divName, drawOn, confIn, confAt, isJuco, seasonHas } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
 import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
+import { trackForecastFor } from './weekWeather.js';
 import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
@@ -161,6 +163,8 @@ export function setEvents(c, evs) {
 }
 
 // --- what you're built for ------------------------------------------------------------
+/** The junior colleges' nationals take slower marks than the NCAA's. @param {TCareer} c */
+const easeOf = (c) => (isJuco(K.program(c)) ? 1.04 : 1);
 /** How close each event is to the level's reference standard, the best first. @param {TCareer} c @param {Ath} [ath] */
 export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   const divKey = K.divFor(c.tier, c.sex);
@@ -174,7 +178,7 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
     return STANDARDS[ref][divKey][ev] ?? NaN;
   };
   return eventsFor(c, indoor).map((ev) => {
-    const t = estimate(c, ev, ath) ?? NaN, s = std(ev);
+    const t = estimate(c, ev, ath) ?? NaN, own = std(ev), s = own && +(own * easeOf(c)).toFixed(2);
     return { ev, t, std: s, ratio: t / (s ?? NaN) };
   })
     .sort((a, b) => a.ratio - b.ratio);
@@ -314,7 +318,7 @@ function collegeSchedule(c) {
     M(7, { key: lateKey, name: lateName, course: lateId, lvl: 5, ...big }),
     // the fast distance meet: seeded heats on a cool evening, where the season's marks are run
     M(8, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', lvl: 6, ...big }),
-    M(10, { key: 'tconf', name: `${conferenceOf(prog).short} Outdoor Championships`,
+    M(10, { key: 'tconf', name: `${confAt(prog, c.sex).short} Outdoor Championships`,
       course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region),
       venue: host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region }, n: 14, teams: 12, lvl: 4,
       depth: 2, double: true, champ: 'Conference', pool: 'conf', events: COL_EV }),
@@ -530,7 +534,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet) }));
+    teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)) }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {
@@ -572,7 +576,9 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
   // the event's specialists: speed for an 800, hurdling for a steeple
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   const real = tier === 'hs' ? realFront(meet, sex === 'F' ? 'hsG' : 'hsB', evMeters(ev)) : null;
+  const front = tier === 'pro' && meet.big ? meetFront(meet.course, K.divFor(tier, sex), ev) : null; // (the summer's meets abroad and New York's)
   if (real) setFront(picked, ev, real.win, real.eighth, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
+  else if (front != null) setMeet(picked, ev, front, tier, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
   else liftFront(picked, tier, meet.lvl);
   /** @type {import('../sim/types.js').Entrant[]} */
   const entrants = [];
@@ -619,7 +625,7 @@ function buildRelay(c, meet, cur, relay) {
   c.raceForm = { f, fit: c.ath.fitness, fat: c.ath.fatigue };
   c.raceHurt = h ? { pen: h.pen, why: h.why, s: c.season, wi: c.wi } : null;
   c.raceWhy = null;
-  return CR.buildCareerRelay(c, meet, relay, { course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex),
+  return CR.buildCareerRelay(c, meet, relay, { course: venueCourse(meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), divKey: K.divFor(c.tier, c.sex),
     pool: c.tier === 'college' ? relayPool(meet, c.sex, K.program(c)) : null,
     seed: c.seed + c.season * 1019 + c.wi * 29 + 13, form: f + cur.dayForm - (h?.pen ?? 0) });
 }
@@ -794,9 +800,9 @@ export function listName(c, indoor) {
 }
 /** Each event's season best against the list's standard. @param {TCareer} c @param {ReturnType<typeof LIST>} L */
 function listRows(c, L) {
-  const S = /** @type {Partial<Record<string, Partial<Record<number, number>>>>} */ (L.S)[K.divFor(c.tier, c.sex)];
+  const S = /** @type {Partial<Record<string, Partial<Record<number, number>>>>} */ (L.S)[K.divFor(c.tier, c.sex)], ease = easeOf(c);
   return eventsFor(c).map((ev) => {
-    const sb = seasonBest(c, ev)?.time ?? null, std = S?.[ev];
+    const sb = seasonBest(c, ev)?.time ?? null, std = S?.[ev] ? +(Number(S[ev]) * ease).toFixed(2) : undefined;
     return { ev, sb, std, on: !!(sb && std && sb <= std), rank: sb && std ? listRank(sb, std, L.n) : null };
   });
 }

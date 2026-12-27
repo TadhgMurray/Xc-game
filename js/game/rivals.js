@@ -6,12 +6,12 @@
 // through the round before. When you move on they do too; a rival who stops is kept, with the record.
 // Head-to-heads (c.h2h, by athlete id) are kept for the rivals and your own teammates.
 
-import { RNG, clamp, hashStr, ordinal, fmtTime } from '../util.js';
+import { RNG, clamp, hashStr, ordinal, fmtTime, stop } from '../util.js';
 import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS, PRO_CLUBS, NATIONS, EUROPE } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
-import { prestigeOf, seasonHas, asIn, programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
+import { prestigeOf, seasonHas, asIn, programsFor, programById, programTeam, confMembers, divOf, isJuco } from './programs.js';
 import { hsRegion } from './regions.js';
 import { stateTeams } from './homeState.js';
 import { ensureTrainingState } from './training.js';
@@ -104,6 +104,17 @@ function inferStyle(a) {
     ['grinder', a.end - a.kck - 10]];
   const [k, v] = d.sort((x, y) => y[1] - x[1])[0];
   return v > 3 ? k : 'balanced';
+}
+
+/** From a junior college to a four-year one: the rivals you had there move on too, one of them into your conference if there's a place.
+ * @param {Career} c @param {import('./programs.js').Program} p @returns {string[]} */
+export function moveUp(c, p) {
+  const rng = new RNG(hashStr(`${c.seed}:rvup:${c.season}`)), all = programsFor(c.sex, divOf(p)).filter((x) => x.id !== p.id), conf = confMembers(p, c.sex);
+  return active(c).filter((rv) => isJuco(programById(rv.team.id))).map((rv, i) => {
+    const near = i ? [] : all.filter((x) => conf.includes(x.id)), q = rng.pick(near.length ? near : peers(all, p, c.sex));
+    Object.assign(rv, { commit: q.id, team: programTeam(q, c.sex), league: false });
+    return `Your rival ${fullName(rv.ath)} goes on to ${stop(q.name)}`;
+  });
 }
 
 /** The programs a rival might run for: about as good as yours, or better. Some hundreds of others are never in your races.

@@ -111,7 +111,7 @@ const meCard = (me, p) => `<div class="card done"><h3><span class="lcd">${ordina
         <div class="btn-row"><button class="btn go" data-o="watch">Watch the rest</button></div></div>`;
 const KEYS = [['↑ ↓', 'Push or ease your effort.'], ['Space', 'Hold to surge. Near the line it\'s the dip.'],
   ['F', 'Follow the runner ahead.'], ['A', 'Auto-pace (full assists only).'], ['← →', 'Hold to steer. On Manual steering, let go and you hold that line.'],
-  ['V', 'Side view or behind.'], ['Q E', 'Hold to look left or right, in the behind view.'], ['Esc', 'Leave the race. It doesn\'t pause: the others are still running.']];
+  ['V', 'Side view or behind.'], ['Q E', 'Hold to turn your head left or right, in the behind view. Press the other one to stop it there.'], ['Esc', 'Leave the race. It doesn\'t pause: the others are still running.']];
 
 /** @param {object} raceIn @param {object} session @param {NetOpts} opts @returns {NetHooks} */
 export function netHooks(raceIn, session, { host, onLeave, onLobby = null, outLabel = 'Back to the menu', onEnd }) {

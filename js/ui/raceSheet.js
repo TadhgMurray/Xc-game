@@ -169,7 +169,7 @@ export function keysHelp({ jumps = false, rolls = false } = {}, team = false, as
     <kbd>← →</kbd><span>Steer</span>${jumps ? '\n    <kbd>J</kbd><span>Time a jump, as you reach it (or leave it)</span>' : ''}${rolls ? '\n    <kbd>J</kbd><span>Hold on a downhill to let go. Faster, until you lose your balance</span>' : ''}${team ? '\n    <kbd>T G</kbd><span>Call your team, twice a race: come up to me, or go now</span>' : ''}
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>Camera</span>
-    <kbd>Q E</kbd><span>Look left or right while you hold it, in the behind view</span>
+    <kbd>Q E</kbd><span>Hold to turn your head left or right, in the behind view. Press the other one to stop it there. Let go to look ahead</span>
     <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
   </div>`;
 }

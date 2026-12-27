@@ -17,6 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
+import { wetShades } from './wetTrack.js';
 import { dayCourse } from './dayLook.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
@@ -98,8 +99,14 @@ function lyingOf(race) {
 }
 /** what each team wears @param {SceneRace} race */
 const kitsOf = (race) => Object.values(race.teams).map(kitFor);
-/** a gray sky in it, or fog, or none said (quantizer) @param {SceneRace} race @returns {boolean | 'fog' | undefined} */
-function grayOf({ weather: wx }) { return wx ? (wx.fc.sky === 'fog' && 'fog') || wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
+/** a gray sky in it, fog, or none said, and 'wet' if a stretch of track in it is wet at any time (quantizer: nothing else has colors of its own
+ * in the wet, and a view made ahead of its race would be thrown away for a shower only one of the two has) @param {SceneRace} race */
+function grayOf({ weather: wx, course }) {
+  if (!wx) return undefined;
+  if (wx.fc.sky === 'fog') return 'fog';
+  const shower = wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0);
+  return (shower || wx.fc.rain0 > 0) && course.s?.some((q) => q[3] === 'track') ? 'wet' : wx.fc.sky !== 'clear' || shower;
+}
 /** What a behind view was made for: a scene says it of its own, and the page of one on a worker (ui/viewHand.js)
  * @typedef {{ race: SceneRace, lying: number, wetAt0?: number, style: string }} MadeFor */
 /** @param {SceneRace} race @returns {MadeFor} */
@@ -171,7 +178,7 @@ export class Scene {
     /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
-    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, or -2 or 2 a key held (first most of the way, then all of it) */ this.gaze = 0;
+    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, -2 or 2 while a key turns it, -3 or 3 told to stay as far as it is */ this.gaze = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
@@ -527,7 +534,7 @@ export class Scene {
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
     const newQ = () => {
-      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme));
       if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };

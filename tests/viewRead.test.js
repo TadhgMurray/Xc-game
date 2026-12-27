@@ -2,6 +2,8 @@
 // the race as the worker has it is drawn in a browser, with a trap on each thing the page's own race has. Read what wasn't sent, or what
 // was sent once and has changed since, and this fails, saying what: it goes in viewPack.js, pictureOf and raceFrom if it stays the same all
 // race, pack and unpack if it doesn't. (Without it the worker stopped, and the page drew the race as if nobody had asked for one.)
+import { courseById } from '../js/data/courses.js';
+import { dayFor } from '../js/sim/forecast.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -109,7 +111,8 @@ async function reads(o) {
 // (the last is the page's to draw as yet: looked at once viewPack.js drawable lets them through)
 const DAYS = [
   ['a dry day', { course: 'shelby', day: { weather: 'clear' } }], ['rain', { course: 'mtsac', day: { weather: 'rain', temp: 9 }, seed: 4 }], ['snow', { course: 'lavern', day: { weather: 'overcast', temp: -3 }, seed: 11 }],
-  ['a track race', { course: 'hayward', cfg: { distance: 5000 } }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
+  ['a track race', { course: 'hayward', cfg: { distance: 5000 } }],
+  ['rain on a track', { course: 'hayward', cfg: { distance: 5000, ...dayFor(/** @type {any} */ (courseById('hayward')), 5, 'heavy') } }], ['a day of snow', { course: 'griak', cfg: dayFor(/** @type {any} */ (courseById('griak')), 5, 'snow') }], ['an online race on an indoor track', { course: 'armory', cfg: { distance: 3000 }, online: true }],
   // (at the water jump and after it)
   ['a steeplechase', { course: 'hayward', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }], ['one with the water outside the bend', { course: 'franklinfield', cfg: { distance: 3001 }, at: [0, 60, 105, 180, Infinity] }],
   // (as the first three hand over)

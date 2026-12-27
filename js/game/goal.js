@@ -55,7 +55,7 @@ function rivalGoal(c) {
 }
 /** @param {Career} c @returns {PlaceGoal | null} */
 function placeGoal(c) {
-  const was = racesOf(c, c.season - 1), meets = c.sched.flatMap((e) => (e.type === 'meet' && !e.meet.track ? [e.meet] : []));
+  const was = racesOf(c, c.season - 1).filter((h) => h.tier !== 'college' || c.season - 1 !== c.juco), meets = c.sched.flatMap((e) => (e.type === 'meet' && !e.meet.track ? [e.meet] : []));
   const big = [...meets].reverse().find((m) => ['nationals', 'brooks', 'state', 'trials'].includes(m.key) && was.some((h) => h.key === m.key && c.tier === h.tier));
   const m = big ?? meets.find((x) => x.key === 'conf') ?? meets.find((x) => x.key === 'trials') ?? meets.at(-1);
   if (!m || (!big && inJv(c, m))) return null; // (a place in the JV race isn't one to want all season)

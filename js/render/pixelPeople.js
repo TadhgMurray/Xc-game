@@ -7,6 +7,7 @@
 
 import { BLOCKS } from './spectators.js';
 import { Lately } from './lately.js';
+import { gaitFor, gaitNow, newPace } from './pace.js';
 import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor, turnOf } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
 import { FineLayer } from './pixelFine.js';
@@ -20,6 +21,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /** @typedef {import('./runner.js').BackOpts} BackOpts */
 /** @typedef {import('./sceneryShared.js').Fan} Fan */
 /** @typedef {import('./sceneryShared.js').DrawnRunner} DrawnRunner */
+/** @typedef {import('./pace.js').Pace} Pace */
 /**
  * A baked sprite: fine pixels, the proxy as the 3D picture draws it (cv) and its canvas once one is wanted, the origin
  * (art pixels) and the size it was baked for (k, fine pixels a meter).
@@ -109,27 +111,24 @@ function teamName(view, kb, teamKey, fr) {
 /**
  * A runner as drawn from the side, kept from frame to frame: how they're drawn, and their sprites' names, each made once (made again
  * every frame, with all that goes to make a sprite there already was, they were half of what a runner cost here).
- * @typedef {{ id: number, k: number, sprint: number, flags: number, bonk: SideOpts['bonk'], walk: SideOpts['walk'], gloves: SideOpts['gloves'],
+ * @typedef {{ id: number, k: number, run: number, pace: Pace, flags: number, bonk: SideOpts['bonk'], walk: SideOpts['walk'], gloves: SideOpts['gloves'],
  *   baton: DrawnRunner['baton'], names: Map<number, string>, primary: string, secondary: string, teamKey: string }} Beside
  */
 /** @type {WeakMap<DrawnRunner, Beside>} */
 const besides = new WeakMap();
-/** how hard they are seen to run @param {number} i */
-function sprintOf(i) {
-  if (i < 1) return 0.75; // (a jog: sideView.js motion)
-  return i > 1.3 ? 1.45 : i > 1.08 ? 1.22 : 1;
-}
 /** a lean, as sprites have them: in steps @param {number} l */
 const leanStep = (l) => Math.round(l / 0.07) * 0.07;
 /** how big heads are at a size: a little bigger far off @param {number} k */
 const headAt = (k) => 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
-/** @param {DrawnRunner} r @param {SideOpts} o @param {number} k @returns {Beside} */
-function besideOf(r, o, k) {
-  const kit = kitFor(r.team), sprint = sprintOf(o.intensity), flags = (o.bonk ? 4 : 0) + (o.walk ? 2 : 0) + (o.gloves ? 1 : 0);
+/** @param {DrawnRunner} r @param {SideOpts} o @param {number} k @param {number} t race time @returns {Beside} */
+// eslint-disable-next-line max-params -- side's own
+function besideOf(r, o, k, t) {
+  const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.walk ? 2 : 0) + (o.gloves ? 1 : 0);
   let w = besides.get(r);
-  if (!w) besides.set(r, (w = { id: idOf(r), k, sprint, flags, bonk: o.bonk, walk: o.walk, gloves: o.gloves, baton: r.baton, names: new Map(), primary: '', secondary: '', teamKey: '' }));
-  if (w.k !== k || w.sprint !== sprint || w.flags !== flags || w.baton !== r.baton) {
-    w.k = k; w.sprint = sprint; w.flags = flags; w.bonk = o.bonk; w.walk = o.walk; w.gloves = o.gloves; w.baton = r.baton; w.names.clear();
+  if (!w) besides.set(r, (w = { id: idOf(r), k, run: -1, pace: newPace(), flags, bonk: o.bonk, walk: o.walk, gloves: o.gloves, baton: r.baton, names: new Map(), primary: '', secondary: '', teamKey: '' }));
+  const run = gaitNow(w.pace, r, t);
+  if (w.k !== k || w.run !== run || w.flags !== flags || w.baton !== r.baton) {
+    w.k = k; w.run = run; w.flags = flags; w.bonk = o.bonk; w.walk = o.walk; w.gloves = o.gloves; w.baton = r.baton; w.names.clear();
   }
   if (w.primary !== kit.primary || w.secondary !== kit.secondary) { w.primary = kit.primary; w.secondary = kit.secondary; w.teamKey = `${kit.primary}|${kit.secondary}`; }
   return w;
@@ -139,7 +138,7 @@ function nameAt(w, at, lean) {
   const i = Math.round(lean / 0.07) * 8 + at;
   let n = w.names.get(i);
   if (n === undefined) {
-    n = `s${w.id}|${w.k}|${at}|${lean.toFixed(2)}|${w.sprint}|${w.flags & 4 ? 1 : 0}${w.flags & 2 ? 1 : 0}${w.flags & 1}|${w.baton ?? ''}`;
+    n = `s${w.id}|${w.k}|${at}|${lean.toFixed(2)}|${w.run}|${w.flags & 4 ? 1 : 0}${w.flags & 2 ? 1 : 0}${w.flags & 1}|${w.baton ?? ''}`;
     w.names.set(i, n);
   }
   return n;
@@ -148,13 +147,13 @@ function nameAt(w, at, lean) {
 function sideSpec(r, w, at, lean) {
   const look = r.ath.look, k = w.k;
   return { kind: 's', k, at, look, kit: kitFor(r.team),
-    pose: { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: w.sprint, lean, bonk: w.bonk, walk: w.walk },
+    pose: { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: 1, run: w.run, lean, bonk: w.bonk, walk: w.walk },
     o: { gloves: w.gloves, phase: phaseOf(at), noBib: k < 14, baton: r.baton, head: headAt(k), px: 1 / k, headband: headband(r) } };
 }
 /**
  * A runner as drawn from behind, kept from frame to frame: how they're drawn (o, as of this frame), and their sprites' names, each made
  * once (made again every frame, with all that goes to make a sprite there already was, they were a sixth of a race's garbage).
- * @typedef {{ o: BackOpts, seen: number, look: DrawnRunner['ath']['look'], kit: ReturnType<typeof kitFor>, flags: number, baton: string, names: Map<number, string>,
+ * @typedef {{ o: BackOpts, seen: number, look: DrawnRunner['ath']['look'], kit: ReturnType<typeof kitFor>, flags: number, run: number, baton: string, names: Map<number, string>,
  *   teamKey: string, primary: string, secondary: string, keyAt: (at: number, kk: number, tn: number) => string,
  *   specAt: (at: number, kk: number, tn: number) => Spec, now: Now }} Behind
  */
@@ -171,7 +170,8 @@ function behindOf(r, o) {
   const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.gloves ? 2 : 0) + (o.bib ? 1 : 0), baton = o.baton ?? '';
   let w = behinds.get(r);
   if (!w) behinds.set(r, (w = newBehind(r, o, kit)));
-  if (w.flags !== flags || w.baton !== baton) { w.flags = flags; w.baton = baton; w.names.clear(); w.now.pp?.forget(w.now); }
+  const run = gaitFor(r, o.bonk);
+  if (w.flags !== flags || w.baton !== baton || w.run !== run) { w.flags = flags; w.run = run; w.baton = baton; w.names.clear(); w.now.pp?.forget(w.now); }
   if (w.primary !== kit.primary || w.secondary !== kit.secondary) {
     w.primary = kit.primary; w.secondary = kit.secondary; w.teamKey = `${kit.primary}|${kit.secondary}`;
   }
@@ -182,7 +182,7 @@ function behindOf(r, o) {
 function newBehind(r, o, kit) {
   const id = idOf(r), names = new Map();
   /** @type {Behind} */
-  const w = { o, seen: -99, look: r.ath.look, kit, flags: 0, baton: '', names, teamKey: '', primary: '', secondary: '',
+  const w = { o, seen: -99, look: r.ath.look, kit, flags: 0, run: -1, baton: '', names, teamKey: '', primary: '', secondary: '',
     // at: the stride frame, kk: the size, tn: how they're turned
     keyAt: (at, kk, tn) => {
       const c = (kk * 8 + at) * 3 + tn + 1;
@@ -190,12 +190,12 @@ function newBehind(r, o, kit) {
       if (key === undefined) {
         if (names.size >= 64) names.clear();
         const q = w.flags;
-        names.set(c, (key = `b${id}|${kk}|${at}|${tn}|${q >> 2}${(q >> 1) & 1}${q & 1}|${w.baton}`));
+        names.set(c, (key = `b${id}|${kk}|${at}|${tn}|${q >> 2}${(q >> 1) & 1}${q & 1}|${w.run}|${w.baton}`));
       }
       return key;
     },
     specAt: (at, kk, tn) => ({ kind: 'b', k: kk, at, look: w.look, kit: w.kit,
-      o: { ...w.o, turn: tn, head: 1.1, px: 1 / kk, headband: headband(r) } }), now: { spr: null, pp: null, k: 0, fr: 0, turn: 0, no: 0, a: null, b: null, gen: 0 } };
+      o: { ...w.o, turn: tn, run: w.run, head: 1.1, px: 1 / kk, headband: headband(r) } }), now: { spr: null, pp: null, k: 0, fr: 0, turn: 0, no: 0, a: null, b: null, gen: 0 } };
   return w;
 }
 /**
@@ -768,7 +768,7 @@ export class PixelPeople {
    * The side view: (x, y) the ground below the hip, kpx CSS pixels per meter. False if it is left
    * to the plain drawing.
    * @param {CanvasRenderingContext2D} ctx @param {DrawnRunner} r @param {number} x @param {number} y
-   * @param {number} kpx @param {SideOpts} o @param {() => Pose} poseFn the unusual pose
+   * @param {number} kpx @param {SideOpts} o @param {(run?: number) => Pose} poseFn the unusual pose
    */
   // eslint-disable-next-line max-params -- the call shape scene.js uses
   side(ctx, r, x, y, kpx, o, poseFn) {
@@ -777,7 +777,7 @@ export class PixelPeople {
     const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
     const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
     const odd = !!(o.down || o.dip || o.jp), rawFr = frameOf(o.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr;
-    const w = besideOf(r, o, k), lean = leanStep(o.lean), key = nameAt(w, fr, lean);
+    const w = besideOf(r, o, k, this.sc.race?.t ?? 0), lean = leanStep(o.lean), key = nameAt(w, fr, lean);
     // (there already, as most are: nothing to be made ready for making one)
     const spr = !odd && this.cache.has(key) ? this.shows(r, 's', fr, k, w.teamKey, /** @type {Sprite} */ (this.get(key, NONE, true)))
       : this.sideMade(r, w, { fr, lean, key, odd }, o, poseFn);
@@ -791,14 +791,14 @@ export class PixelPeople {
   /**
    * side() where the sprite isn't there yet: made, or another to stand in for it (null: neither).
    * @param {DrawnRunner} r @param {Beside} w @param {{ fr: number, lean: number, key: string, odd: boolean }} at @param {SideOpts} o
-   * @param {() => Pose} poseFn @returns {Sprite | null}
+   * @param {(run?: number) => Pose} poseFn @returns {Sprite | null}
    */
   // eslint-disable-next-line max-params -- side()'s own, in two
   sideMade(r, w, { fr, lean, key, odd }, o, poseFn) {
     const f = this.f, k = w.k, down = o.down ?? 0, dip = o.dip ?? 0;
     const make = () => {
       if (!odd) return this.sprite(boxFor(k, f, 1.8, 2.4), drawOf(sideSpec(r, w, fr, lean)), this.ss(k), key);
-      const pose = poseFn();
+      const pose = poseFn(w.run);
       return this.sprite(boxFor(k, f, down ? 4.2 : 1.8, 2.4), (x, X, Y) => {
         x.translate(X, Y); x.scale(k, -k);
         if (down) { x.translate(0, -0.06 * down); x.rotate(-down * 1.45); } else if (dip) x.rotate(-dip * 0.95);
@@ -1134,7 +1134,7 @@ export class PixelPeople {
   backNew(r, w, [fr, k, turn], key, big) {
     const f = this.f, { o, look, kit } = w;
     if (!key) {
-      const make = () => this.sprite(boxFor(k, f, 1.5, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y, k, r.phase, look, kit, { ...o, head: 1.1, px: 1 / k,
+      const make = () => this.sprite(boxFor(k, f, 1.5, 2.05), (x, X, Y) => drawRunnerBack(x, X, Y, k, r.phase, look, kit, { ...o, run: w.run, head: 1.1, px: 1 / k,
         headband: headband(r) }), this.ss(k), '');
       return this.fresh(make) ?? make();
     }

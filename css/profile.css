@@ -73,8 +73,7 @@
 .tc-strip button { margin-left: auto; }
 .tc-res small, .tc-table small { white-space: nowrap; }
 .tc-res tr.me td, .tc-table tr.me td { background: var(--hi2); }
-.tc-link, .tc-college { max-width: none; }
+.tc-link { max-width: none; }
 .tc-link input { text-transform: none; letter-spacing: 0; font-weight: 400; flex: 1; min-width: 0; }
-.tc-college select { flex: 1; min-width: 0; }
 .tc-roster [data-uname]:not(:empty)::after { content: ", "; }
 @media (max-width: 520px) { .tc-res .tc-of { display: none; } }

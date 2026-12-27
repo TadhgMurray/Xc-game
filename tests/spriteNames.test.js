@@ -25,7 +25,7 @@ function names(pp, r, o) {
 
 test('one name while they look the same, and it is found again; another when spent, gloved, turned, or with the baton', () => {
   const pp = people(), r = runner(), [a] = names(pp, r, {});
-  assert.match(a, /^b\d+\|\d+\|0\|0\|000\|$/);
+  assert.match(a, /^b\d+\|\d+\|0\|0\|000\|1\.2\|$/);
   assert.deepEqual(names(pp, r, {}), [], 'there already');
   const all = [a, ...[{ bonk: true }, { gloves: true }, { bib: true }, { turn: 1 }, { turn: -1 }, { baton: '#fff' }].map((o) => names(pp, r, o)[0])];
   assert.equal(new Set(all).size, 7); assert.ok(all.every(Boolean));

@@ -22,7 +22,7 @@ import { made } from './raceHerd.js';
 export const REAL = { on: true };
 
 /** how loud each part is. The field around you is what a race sounds like; your own feet sit under it */
-export const MIX = { all: 0.72, air: 0.17, wind: 0.13, rain: 0.42, birds: 0.08, own: 0.6, thin: 0.4, many: 0.44, near: 0.35, breath: 0.05, hard: 0.6, talk: 1.0, cheer: 2.5, claps: 1.15, bell: 0.06, gun: 1.0, heart: 1.0, wet: 0.3 };
+export const MIX = { all: 0.72, air: 0.17, wind: 0.13, rain: 0.42, birds: 0.08, own: 0.6, thin: 0.4, many: 0.44, near: 0.35, breath: 0.05, hard: 0.6, talk: 1.0, cheer: 2.5, claps: 1.15, bell: 2.1, horn: 2.1, gun: 1.0, heart: 1.0, wet: 0.3 };
 const RATE = 32000;
 
 // --- the files: decoded once, and kept from race to race ------------------------------------------
@@ -72,6 +72,18 @@ export function fansOf(race) {
   return F;
 }
 
+/** @typedef {{ m: number, sd: number, horn: boolean, next: number }} Noise someone with a cowbell or a bullhorn: how far along, which side, when it's heard again */
+/** who has one, along the course: a cowbell at a few places, a bullhorn at one (two in a long race), each where there are people and well away
+ * from the last, so never two at once; nobody in the woods, near the gun, or on the line itself @param {Race} race @param {[number, number][][]} F @param {() => number} rnd @returns {Noise[]} */
+export function noisesOf(race, F, rnd) {
+  const { D, track: tr } = race, L = /** @type {Noise[]} */ ([]), long = D > 6500, ok = (/** @type {number} */ m) => { for (let k = m - 30; k <= m + 30; k += 5) if (tr.terr[tr.idx(clamp(k, 0, D - 1))] === 'woods') return false; return true; };
+  const put = (/** @type {number} */ from, /** @type {number} */ to, /** @type {boolean} */ horn) => {
+    let best = 0, at = -1, sd = 1; for (let k = 0; k < 40; k++) { const m = Math.floor(from + rnd() * (to - from)); if (m < 250 || m > D - 40 || !ok(m) || L.some((x) => Math.abs(x.m - m) < 220)) continue; const n = [0, 0]; for (let j = m - 8; j < m + 8; j++) for (const [s] of F[j] ?? []) n[s > 0 ? 1 : 0]++; const v = Math.max(...n); if (v > best) { best = v; at = m; sd = n[1] > n[0] ? 1 : -1; } }
+    if (at >= 0) L.push({ m: at, sd, horn, next: 0 });
+  };
+  const n = long ? 4 : 3; for (let k = 0; k < n; k++) put(D * (k / n), D * ((k + 1) / n), false); if (long) put(D * 0.15, D * 0.5, true); put(D * (long ? 0.55 : 0.3), D - 60, true); return L;
+}
+
 // --- the field's feet: made on the voices' worker, one loop after another -------------------------
 /** @type {Worker | null} */ let maker = null;
 /** @type {{ o: import('./raceHerd.js').Job, done: (x: Float32Array[]) => void }[]} */ const jobs = [];
@@ -100,7 +112,7 @@ export class RaceReal {
   /** @param {AudioContext} ac @param {Race} race @param {Desk} D */
   constructor(ac, race, D) {
     this.ac = ac; this.race = race; this.D = D; this.live = 0; this.gone = false; /** whether it's playing; until then nothing is, and if the files can't be had audio.js has the race */ this.ready = false; this.waited = 0;
-    this.grounds = groundsOf(race); this.stadium = !!race.course.track; this.hour = hourOf(race); this.F = this.stadium ? null : fansOf(race);
+    this.grounds = groundsOf(race); this.stadium = !!race.course.track; this.hour = hourOf(race); this.F = this.stadium ? null : fansOf(race); this.noises = this.F ? noisesOf(race, this.F, Math.random) : [];
     /** what plays over and over, to stop at the end @type {AudioBufferSourceNode[]} */ this.loops = [];
     /** @type {AudioNode[]} */ this.outs = [];
     /** @type {Pack[]} */ this.packs = []; /** the rest of the field, further off @type {GainNode | null} */ this.rest = null;
@@ -108,16 +120,16 @@ export class RaceReal {
     this.half = -1; this.foot = 0; this.nth = 0; this.last = -1; this.wet = false; this.raining = false;
     // (made by build)
     const none = /** @type {any} */ (null); /** @type {GainNode} */ this.own = none; /** @type {GainNode} */ this.out = none; /** @type {GainNode} */ this.mid = none; /** @type {GainNode} */ this.far = none; /** @type {GainNode} */ this.bed = none; /** @type {GainNode} */ this.rainG = none; /** @type {BiquadFilterNode} */ this.lungs = none; /** @type {BiquadFilterNode} */ this.dip = none;
-    /** @type {Near} */ this.near = none; /** @type {AudioBuffer} */ this.beat = none; /** @type {GainNode} */ this.space = none; /** @type {BiquadFilterNode} */ this.thin = none; this.echo = 0; /** @type {BiquadFilterNode[]} */ this.feet = none; /** @type {{ sd: number, f: BiquadFilterNode, t: GainNode, c: GainNode, h: GainNode, bell: number }[]} */ this.sides = none;
+    /** @type {Near} */ this.near = none; /** @type {AudioBuffer} */ this.beat = none; /** @type {GainNode} */ this.space = none; /** @type {BiquadFilterNode} */ this.thin = none; this.echo = 0; /** @type {BiquadFilterNode[]} */ this.feet = none; /** @type {{ sd: number, f: BiquadFilterNode, t: GainNode, c: GainNode, h: GainNode }[]} */ this.sides = none;
   }
   gain(/** @type {number} */ v, /** @type {AudioNode} */ to) { const g = this.ac.createGain(); g.gain.value = v; g.connect(to); return g; }
   low(/** @type {number} */ f, /** @type {AudioNode} */ to) { const n = this.ac.createBiquadFilter(); n.type = 'lowpass'; n.frequency.value = f; n.Q.value = 0.3; n.connect(to); return n; }
   pan(/** @type {number} */ p, /** @type {AudioNode} */ to) { const n = this.ac.createStereoPanner?.(); if (!n) return this.gain(1, to); n.pan.value = p; n.connect(to); return n; }
   to(/** @type {AudioParam} */ p, /** @type {number} */ v, /** @type {number} */ tc) { p.setTargetAtTime(v, this.ac.currentTime, tc); }
-  /** a piece once, through a gain of its own @param {Cut} c @param {number} v @param {AudioNode} to @param {number} [rate] */
-  once(c, v, to, rate = 1) {
+  /** a piece once, through a gain of its own @param {Cut} c @param {number} v @param {AudioNode} to @param {number} [rate] @param {() => void} [over] */
+  once(c, v, to, rate = 1, over) {
     if (this.live >= 40 || this.D.quiet() || v < 0.0005) return; // (as many at once as a phone mixes)
-    const s = this.ac.createBufferSource(), g = this.gain(v, to); s.buffer = c.b; s.playbackRate.value = rate; s.connect(g); this.live++; s.onended = () => { this.live--; g.disconnect(); }; s.start(0, c.at, c.n);
+    const s = this.ac.createBufferSource(), g = this.gain(v, to); s.buffer = c.b; s.playbackRate.value = rate; s.connect(g); this.live++; s.onended = () => { this.live--; g.disconnect(); over?.(); }; s.start(0, c.at, c.n);
   }
   /** over and over @param {Cut} c @param {AudioNode} to @param {number} [off] */
   loop(c, to, off = 0) { const s = this.ac.createBufferSource(); s.buffer = c.b; s.loop = true; s.loopStart = c.at; s.loopEnd = c.at + c.n; s.connect(to); s.start(0, c.at + (off % c.n)); this.loops.push(s); return s; }
@@ -149,7 +161,7 @@ export class RaceReal {
     this.feet = [2600, 3300, 2900, 3700].map((f) => this.low(f, close)); this.lungs = this.low(3200, mid);
     // the crowd: each side's talk, cheering and clapping. (A dip in the middle of it, where a tune is: music comes through it, not over it)
     const dip = this.dip = ac.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 1100; dip.Q.value = 0.5; dip.gain.value = D.music() ? -5 : 0; dip.connect(far);
-    this.sides = [-1, 1].map((sd, i) => { const f = this.low(6000, this.pan(sd * 0.7, dip)), t = this.gain(0, f), c = this.gain(0, f), h = this.gain(0, f); this.loop(P.murmur[i], t); this.loop(P.cheer[i], c, i * 3); this.loop(P.claps[0], h, i * 4.7); return { sd, f, t, c, h, bell: 2 + i * 4 }; });
+    this.sides = [-1, 1].map((sd, i) => { const f = this.low(6000, this.pan(sd * 0.7, dip)), t = this.gain(0, f), c = this.gain(0, f), h = this.gain(0, f); this.loop(P.murmur[i], t); this.loop(P.cheer[i], c, i * 3); this.loop(P.claps[0], h, i * 4.7); return { sd, f, t, c, h }; });
     this.ready = true; this.look = 0; // (the feet are for another frame)
   }
   strip(/** @type {AudioNode} */ to) { const g = this.ac.createGain(), f = this.low(16000, this.pan(0, to)); g.gain.value = 0; g.connect(f); return { g, f, who: null, half: 0, n: 0, back: false, near: false, at: [0, 0, 16000] }; }
@@ -203,6 +215,8 @@ export class RaceReal {
     const h = Math.floor(f.phase / Math.PI);
     if (h !== this.half && this.half >= 0 && going && slow && f.v > 0.5) { const T = cutsOf(under(race, s + rnd() * 8 - 4), 'feet') ?? cutsOf('grass', 'feet'); if (T) this.once(T[this.foot = (this.foot + 1 + Number(rnd() < 0.06)) % T.length], M.own * (0.6 + 0.07 * f.v) * (0.82 + rnd() * 0.36) * (h & 1 ? 1 : 0.9), this.feet[this.nth = (this.nth + 1) & 3], 0.94 + rnd() * 0.1); }
     this.half = h;
+    // a cowbell for a few seconds as you come by it, or a bullhorn, once: from where they're standing
+    for (const q of this.noises) { const ds = q.m - s; if (ds > 28 || ds < -5 || (q.next -= dt) > 0 || !going || !slow || f.done || (q.horn && ds > 16)) continue; const c = q.horn ? P.horn[Math.floor(rnd() * P.horn.length)] : this.pick(P.bell); q.next = q.horn ? 1e9 : c.n * 0.93; this.noise(q, c, s, f.v * speed); }
     if (going) this.near.frame(race, f, dt, speed, (r, c) => { const T = cutsOf(under(race, r.s), 'feet'); if (T) this.once(this.pick(T), 1, c.g, 0.9 + rnd() * 0.18); if (c.back && c.near && c.n % 5 === 0) this.once(this.pick(P.pant), M.breath / 0.3, c.g, 0.95 + ((r.idx * 13) % 11) / 100); });
     // your breath: where it hurts (nearly out of reserve, over the top of a big climb, the last 400), and once you're into the race wherever
     // there's nobody much to hear over it: in the woods, out at the back of the course. There it comes forward, a spell of it and then a
@@ -220,9 +234,18 @@ export class RaceReal {
     if ((this.look += dt) >= 0.1) { const el = this.look; this.look = 0; this.slow(race, f, speed, el, tense); }
     return true;
   }
+  /** one of those, going by as it plays: near it's loud and over to its side, off it's soft and ahead or behind @param {Noise} q @param {Cut} c @param {number} s where it's heard from @param {number} v and how fast that goes by */
+  noise(q, c, s, v) {
+    const t = this.ac.currentTime, g = this.gain(0, this.far), n = this.pan(0, g), p = /** @type {StereoPannerNode} */ (n).pan;
+    for (let k = 0; k <= 6; k++) {
+      const d = q.m - s - (v * c.n * k) / 6, l = (q.horn ? MIX.horn : MIX.bell) / (1 + (Math.hypot(d, 4) / 16) ** 1.4), x = (q.sd * 4.5) / Math.hypot(5, d * 0.6), at = t + (c.n * k) / 6;
+      if (k) { g.gain.linearRampToValueAtTime(l, at); p?.linearRampToValueAtTime(x, at); } else { g.gain.setValueAtTime(l, t); p?.setValueAtTime(x, t); }
+    }
+    this.once(c, 1, n, 1, () => { n.disconnect(); g.disconnect(); });
+  }
   /** ten times a second: the field's feet, the crowd, the rain @param {Race} race @param {Runner} f @param {number} speed @param {number} el @param {number} tense */
   slow(race, f, speed, el, tense) {
-    const s = f.s, going = race.t > 0, M = MIX, rnd = Math.random, P = /** @type {Record<string, Cut[]>} */ (has('race')), toGo = race.D - s;
+    const s = f.s, going = race.t > 0, M = MIX, rnd = Math.random, toGo = race.D - s;
     // whose feet are wanted: the ground here and the one coming; one long past is let go
     for (const k of new Set([under(race, s), under(race, s + 40), under(race, s + 40 + 8 * speed), under(race, Math.max(0, s - 25))])) if (!this.packs.some((p) => p.k === k)) { this.pack(k); break; } // (one a time)
     // (it comes and goes, as they bunch and string out)
@@ -244,7 +267,6 @@ export class RaceReal {
       let e = sit; const F = this.F; if (F) for (let m = Math.max(0, Math.floor(s) - 40); m < s + 90 && m < F.length; m++) for (const [sd, row] of F[m]) if (sd === q.sd) e += 1 / (1 + ((m - s) ** 2 + (3 + row) ** 2) / 60) ** 1.5;
       let v = (e / 6) ** 1.35; v /= 1 + 0.7 * v; q.f.frequency.setTargetAtTime(2200 + 5000 * clamp(e / 6, 0, 1), t, 0.5); this.loud += v * heat;
       this.to(q.t.gain, M.talk * (0.012 + v) * hush, 0.5); this.to(q.c.gain, going ? M.cheer * v * (0.1 + 0.78 * heat) : 0, 0.45); this.to(q.h.gain, going ? M.claps * v * (0.25 + heat) : 0, 0.5);
-      if ((q.bell -= el) <= 0) { q.bell = 6 + rnd() * 9; if (e > 1.5 && going && speed < 3) this.once(P.bell[rnd() < 0.5 ? 0 : 1], M.bell * Math.min(1, v), this.pan(q.sd * 0.8, this.far), 0.94 + rnd() * 0.12); }
     }
     this.to(this.dip.gain, this.D.music() ? -5 : 0, 1);
     const wet = this.D.rain() * 2; // (0.5: rain, a quarter: drizzle)

@@ -1,6 +1,6 @@
 // Quick race setup and the course atlas.
 
-import { esc, RNG, store, clamp, fmtTime } from '../util.js';
+import { esc, RNG, store, clamp, fmtTime, hashStr } from '../util.js';
 import { COURSES, TRACK_EVENTS, eventName, xcDist, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
@@ -18,6 +18,7 @@ import { PICKS, cleanPick, hourOfSetup } from '../data/hours.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
+import { meetFront, setMeet } from '../game/meetFront.js';
 import { onPad } from './screenFit.js';
 import { playersBlock, onPlayersClick, readNames, localPlayers, localRace, maxLocal, splitOn, fieldSize } from './quickMulti.js';
 import { sameRace } from '../game/ghost.js';
@@ -305,7 +306,7 @@ function hourRow(st, { trk }) {
 }
 /** the weather: random, or one of what comes there on race day @param {QuickState} st @param {Settled} s */
 function wxRow(st, { trk }) {
-  const opts = trk ? [] : wxChoices(courseOf(st.course)), on = st.wx && opts.some(([k]) => k === st.wx) ? st.wx : 'random';
+  const opts = wxChoices(courseOf(trk ? st.track : st.course)), on = st.wx && opts.some(([k]) => k === st.wx) ? st.wx : 'random';
   return opts.length ? `<div><span class="label">Weather</span><div class="seg" data-k="wx">${segButtons([['random', 'Random'], ...opts], on)}</div></div>` : '';
 }
 /** @param {QuickState} st @param {Settled} s @returns {import('./facts.js').Fact[]} */
@@ -538,21 +539,22 @@ export function soloRace(rng, st) {
     include.push({ team: yourTeam(tier), athletes: [me, ...mates] }); playerIds.push(me.id);
   }
   const field = trk
-    ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level, include })
+    ? trackField(rng, D, tier, { divKey: st.div, nTeams: trackN(f, D, course) - include.length, perTeam: 1, level, include, front: meetFront(course.id, st.div, D, f.k) })
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9), ...(st.hour ? { hour: st.hour } : {}) };
-  if (st.wx && !trk) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
+  if (st.wx) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
   return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }
 
-/** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts} opts */
+/** @param {RNG} rng @param {number} ev @param {Tier} tier @param {FieldOpts & { front?: number | null }} opts front: the winner's level (meetFront) */
 export function trackField(rng, ev, tier, opts) {
   const need = opts.nTeams, include = opts.include ?? [];
   const f = fieldOf(rng, { ...opts, nTeams: Math.ceil(need * 1.5), include: [], avoid: include.flatMap((x) => x.athletes), event: ev });
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
-  liftFront(picked, tier, (opts.level ?? BASE_LEVEL[tier]) - BASE_LEVEL[tier]);
+  if (opts.front != null) setMeet(picked, ev, opts.front, tier, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
+  else liftFront(picked, tier, (opts.level ?? BASE_LEVEL[tier]) - BASE_LEVEL[tier]);
   /** @type {Record<string, Team>} */
   const teams = {};
   const entrants = [];

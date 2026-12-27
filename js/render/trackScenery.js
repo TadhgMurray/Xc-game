@@ -6,6 +6,7 @@
 // painting is in trackPaint.js and the camera behind in trackChase.js; both are re-exported here.
 
 import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
+import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { ovalOf, acrossOn } from '../data/oval.js';
 import { detourDepth } from '../sim/trackEvents.js';
 import { sideGround } from './steeple.js';
@@ -139,7 +140,7 @@ export function sideTrackGround(sc, ctx, s0, s1) {
     boxes(ctx, hz, [0, yF, W, yK - yF]);
   }
   // between the camera and the track: an apron of track surface, then the edge of the stand
-  ctx.fillStyle = shade(sc.course.surface ?? SURFACE, -0.1);
+  ctx.fillStyle = shade(wetSurface(sc, 0.2), -0.1);
   ctx.beginPath();
   for (let s = s0; s <= s1 + 2; s += 2) ctx.lineTo(sc.sx(s), sc.ly(s, 0));
   for (let s = s1 + 2; s >= s0; s -= 2) ctx.lineTo(sc.sx(s), sc.ly(s, -1.6));
@@ -194,6 +195,8 @@ export function sideTrack(sc, ctx, a, b, s0, s1) {
   sideInfield(sc, ctx, C, [a, b, w]);
   if (sc.race.steeple) sideGround(sc, ctx, s0, s1); // the water jump and the path to it
 }
+/** the surface as it is today @param {SideScene} sc @param {number} k as wetColor's */
+const wetSurface = (sc, k) => { const S = /** @type {any} */ (sc); return wetColor(sc.course.surface ?? SURFACE, trackWet(S), wetSky(S), k); };
 /**
  * The first race position at or after `from` with lap position p.
  * @param {SideScene} sc @param {number} p @param {number} from
@@ -268,7 +271,7 @@ function sideInfield(sc, ctx, C, [a, b, w]) {
   const f0 = td - 3.6, f1 = td - 1.0, inW = f0 - w - 0.6, L = g.lap;
   /** @type {Field} */
   const Fd = {
-    sc, ctx, a, b, w, L, inW, indoor, surf: sc.course.surface ?? SURFACE,
+    sc, ctx, a, b, w, L, inW, indoor, surf: wetSurface(sc, 0.8),
     // the infield is squeezed into the band between the curbs, so a pit or mat scales with inW
     // and stays well clear of the running lanes on both indoor and outdoor tracks
     kz: clamp(inW / (indoor ? 2 * g.R : 22), 0.25, 1),

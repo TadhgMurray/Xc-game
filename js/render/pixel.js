@@ -79,10 +79,11 @@ export function dist2(a, b) {
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
- * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[] }} [course]
- * @param {boolean | 'fog'} [gray] whether the sky is gray at any time in the race, or it is run in fog
+ * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[], s?: any[] }} [course]
+ * @param {boolean | 'fog' | 'wet'} [gray] whether the sky is gray at any time in the race ('wet': and its ground wet), or it is run in fog
+ * @param {string[]} [more] colors of its own
  */
-export function scenePalette(theme, course = {}, gray = course.weather === 'fog' ? 'fog' : !!course.weather && course.weather !== 'clear') {
+export function scenePalette(theme, course = {}, gray = course.weather === 'fog' ? 'fog' : course.weather === 'rain' || course.weather === 'drizzle' ? 'wet' : !!course.weather && course.weather !== 'clear', more = /** @type {string[]} */ ([])) {
   /** @type {RGB[]} */
   const P = [];
   /** @param {RGB} rgb @param {number} [near] how close to one already there is too close */
@@ -141,6 +142,9 @@ export function scenePalette(theme, course = {}, gray = course.weather === 'fog'
   // (a barn the race runs through: its boards and its hay, in shade too, which had only the ground's shades to go to: green)
   if (course.features?.some((f) => f.type === 'barn')) for (const h of BARN) ramp(h, 11, 0.62, 0.3).forEach((c) => add(c, 24));
   if (course.id === 'mandria') for (const h of CASTLE) ramp(h, 13, 0.62, 0.35).forEach((c) => add(c, 20));
+  // (a red track in the wet, plain and with the gray sky in it: it went to orange or to brown)
+  if (gray === 'wet' && course.s?.some((q) => q[3] === 'track')) for (const h of ['#8f4c3b', '#a35844', '#b4614a', '#86574a', '#946052', '#a5705f', '#8c6d63', '#a08478', '#5f2f26', '#6e382d', '#7c4134']) add(hexToRgb(h), 40);
+  for (const h of more) add(hexToRgb(h), 24);
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);

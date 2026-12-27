@@ -24,8 +24,8 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
  *   lean: number, headTilt: number, torso: number }} Pose
  */
 /**
- * @typedef {{ height: number, gait: number, arm?: number, intensity: number, lean: number,
- *   bonk?: boolean, walk?: boolean }} PoseOpts
+ * @typedef {{ height: number, gait: number, arm?: number, intensity: number, run?: number, lean: number,
+ *   bonk?: boolean, walk?: boolean }} PoseOpts run: gait.js gaitOf, where it is known better than from the intensity
  */
 /**
  * px (the pixel style): meters per pixel; head: head size; baton: its color.
@@ -144,7 +144,7 @@ export function runLegs(phase, k, g, wide = 1) {
 /** @param {number} phase @param {PoseOpts} o @returns {Pose} */
 export function computePose(phase, o) {
   const k = o.height / 1.75;
-  const torso = 0.5 * k, upper = 0.29 * k, fore = 0.27 * k, walk = !!o.walk, g = gaitOf(o.intensity);
+  const torso = 0.5 * k, upper = 0.29 * k, fore = 0.27 * k, walk = !!o.walk, g = o.run ?? gaitOf(o.intensity);
   const { legs, hipY } = walk ? walkLegs(phase, k, o.gait) : runLegs(phase, k, g, o.gait);
   const lean = o.lean;
   // arms (from the shoulder): sa the upper arm from straight down (+ forward), ef the forearm's bend past it, about square. Each

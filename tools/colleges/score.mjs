@@ -14,6 +14,9 @@ export const results = (s) => (s || '').split(';').filter(Boolean).flatMap((y) =
   const [yr, list] = y.split(':');
   return list.split(',').map((x) => { const m = /^(nat|reg|conf)(\d+)(?:\/(\d+))?$/.exec(x); if (!m) throw new Error(`result ${x}`); return { yr: +yr, k: m[1], place: +m[2], of: +(m[3] || 0) }; });
 });
+/** What a normal score is worth where none of the game's own schools race, set by hand: the junior colleges. The best of the NJCAA's first
+ * division run with middling Division I teams, and its last with the smaller Division III ones. */
+const LINE = { J1: [55, 8], J2: [49, 7], J3: [42, 5.5], CA: [47, 6.5], NW: [45, 6] };
 const mean = (l) => l.reduce((s, x) => s + x, 0) / l.length;
 const wmean = (l) => l.reduce((s, [v, w]) => s + v * w, 0) / l.reduce((s, [, w]) => s + w, 0);
 
@@ -37,7 +40,7 @@ export function score(teams, known) {
   const pts = anchors.flatMap((t) => zOf(t, ['nat', 'reg']).map((r) => ({ t, ...r, y: known(t.short) })));
   // a region's level (some are deeper than others), pulled to none where few of its schools are known
   const lvl = Object.fromEntries(Object.keys(regs).map((r) => [r, 0]));
-  let a = 62, b = 9;
+  let [a, b] = LINE[div] ?? [62, 9];
   for (let n = 0; n < 30; n++) {
     const xs = pts.map((p) => [p.z, p.y - (p.k === 'reg' ? lvl[p.t.dreg] : 0), p.w]);
     if (xs.length > 5) {

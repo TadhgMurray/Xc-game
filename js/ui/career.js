@@ -335,7 +335,7 @@ function sideHtml(c, { prog, trk, e }) {
   return { under, side: `${lastPanel(c)}${proPanel(c)}${todoPanel(c)}${goalPanel(c)}${minutesPanel(c)}${open ? ratings + nextMeets(sched) : ''}<div class="frows">
     ${body}${open ? '' : training}
     ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
-    ${prog ? foldRow('program', 'Program', `${ordinal(K.pollRank(c))} nationally`, `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
+    ${prog ? foldRow('program', 'Program', K.standing(c), `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
     ${open ? '' : foldRow('ratings', 'Ratings', 'Speed, hills, kick', ratings)}
     ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
     ${open ? '' : schedule}
