@@ -64,12 +64,13 @@ function makeStatic(dir) {
     let entry = cache.get(key);
     if (!entry) {
       let buf = fs.readFileSync(file);
-      if (dyn && buf.length >= 256) {
+      const pack = dyn && buf.length >= 256;
+      if (pack) {
         buf = enc === 'br'
           ? zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } })
           : zlib.gzipSync(buf, { level: 6 });
       }
-      entry = { buf, enc: dyn && buf.length < 256 ? '' : enc, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 16) + '"' };
+      entry = { buf, enc: dyn && !pack ? '' : enc, etag: '"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 16) + '"' };
       if (cache.size > 1024) cache.clear();
       cache.set(key, entry);
     }
