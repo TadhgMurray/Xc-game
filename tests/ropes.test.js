@@ -83,3 +83,13 @@ test('the rope by a lake runs on as level as if its bank were not let down, on s
   }
   assert.ok(low > 5, 'some stand where the bank is let down');
 });
+
+test('a rope or a barrier along the run-in, never both, and no barrier in anyone\'s way at any time of the race', async () => {
+  for (const id of ['elgoibar', 'vcp', 'balboa', 'stromlo']) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id))), r = ropesOf(v);
+    assert.ok(v.ropes.bars.length > 80, `${id}: ${v.ropes.bars.length} panels`);
+    assert.deepEqual(r.fence, [], id);
+    // (where a rope ends at one, the last meter of it is near)
+    assert.ok(r.both <= 14, `${id}: both along ${r.both} m`);
+  }
+});
