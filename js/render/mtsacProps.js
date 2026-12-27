@@ -305,7 +305,7 @@ export function mtsacItems(v, items, cs, sMax) {
   }
   if (keep) beyond(v, items, cs, sMax);
 }
-/** how far off a fence or a shrub is still a pixel or so of the picture, m */ const FARTHEST = 900;
+/** how tall the tallest of them are, m: farther than where that is a pixel of the picture there is nothing to see */ const TALLEST = 1.4;
 /**
  * The same fences, walls and shrubs of the whole course, each with where it stands: past the stretch in view (mtsacItems) those the lens can see across a
  * loop are drawn too, or they weren't there until the way to them was under 650 m. @param {View} v @returns {Generator<void, Far>}
@@ -339,12 +339,12 @@ export function* readyBeyond(v) {
 /** @param {View} v @param {Item[]} items @param {number} cs @param {number} sMax */
 function beyond(v, items, cs, sMax) {
   for (const g = readyBeyond(v); !g.next().done;);
-  const { L, X } = /** @type {Far} */ (BEYOND.get(v)), { x, y } = v.cam;
+  const { L, X } = /** @type {Far} */ (BEYOND.get(v)), { x, y } = v.cam, to = ((v.F * v.artUnit()) / 3) * TALLEST;
   for (let i = 0, o = 0; i < L.length; i++, o += 6) {
     // (the next time around's: only once this one is run, being the same)
     if (X[o + 4] < sMax || X[o + 5] > cs) continue;
     const dx = X[o] - x, dy = X[o + 1] - y;
-    if (dx * dx + dy * dy < FARTHEST * FARTHEST && inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) items.push(L[i]);
+    if (dx * dx + dy * dy < to * to && inSight(v, X[o], X[o + 1], X[o + 2], X[o + 3])) items.push(L[i]);
   }
 }
 /** what stands still along Mt. SAC's course, by the length of it: made once and drawn frame after frame (made afresh, some

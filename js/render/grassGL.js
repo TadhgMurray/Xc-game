@@ -78,9 +78,10 @@ void main(){
   bool bare=free<0.5;
   float tall=1.0,size,h2=h1(id,3u);int kind;
   if(lay==2){ // the straw along the trail's edge
-    if(on>0.5||bare)return;
+    if(on>0.5)return; // (on a bank of bare earth too)
     tall=3.0+2.6*h1(id,8u);
   }else if(dry)tall=2.6+2.0*h1(id,8u);
+  if(lay==2)bare=false;
   if((on>0.5&&!bare&&h1(id,6u)<0.6)||(lawn>0.5&&h1(id,6u)<0.75))return; // trampled flat on the line; mown
   bool woods=bare&&on>0.5&&z.z>0.6;
   if(lay!=2&&uTh.y>0.0&&h1(id,12u)<(on>0.5?0.22:0.3)){float r=h1(id,15u);kind=r<0.45?4:r<0.75?5:6;size=0.035+h1(id,13u)*0.04;}
