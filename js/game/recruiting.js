@@ -10,6 +10,7 @@ import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceO
   facilitiesLabel, gradeLabel, adjusted, isFirst } from './programs.js';
 import { isIndoor } from './indoor.js';
 import { lookup } from './f2types.js';
+import { tfScore, groupSpot, groupCard } from './tfCareer.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
 /** @typedef {import('./f2types.js').HistoryEntry} HistoryEntry */
@@ -211,6 +212,7 @@ export function bestTrack(c) {
  * @param {Career} c
  */
 export function recruitScore(c) {
+  if (c.grp) return tfScore(c);
   return Math.round(ovr(c.ath.a) + resultsBonus(c) + Math.max(timeBonus(c), bestTrack(c)?.pts ?? 0));
 }
 /** @param {number} s */
@@ -352,7 +354,7 @@ function makeOffers(c, s, threshold, late = false) {
     const kind = scholFor(p, schol(s - wantScore(c, p)));
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
     msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`,
-      text: `${scholLabel(kind)}. ${PHILOSOPHY[p.phil].label}, ${conferenceOf(p).name}${p.div !== 'D1' ? ` (${DIVISIONS[p.div].label})` : ''}.` });
+      text: `${scholLabel(kind)}. ${c.grp ? '' : `${PHILOSOPHY[p.phil].label}, `}${conferenceOf(p).name}${p.div !== 'D1' ? ` (${DIVISIONS[p.div].label})` : ''}.` });
     out.push(`${p.name} offered you a spot, ${scholLabel(kind).toLowerCase()}.`);
   }
   return out;
@@ -427,13 +429,13 @@ export function takeVisit(c, pid) {
   const m = recruitScore(c) - wantScore(c, p);
   const roster = programRoster(c.seed, p, c.sex, c.season + 1);
   /** @type {Visit} */
-  const rep = { s: c.season, spot: projectedSpot(c.ath, roster), of: roster.length + 1, upgraded: false,
+  const rep = { s: c.season, ...(c.grp ? groupSpot(c, p) : { spot: projectedSpot(c.ath, roster), of: roster.length + 1 }), upgraded: false,
     offered: false };
   r.interest[pid] = clamp((r.interest[pid] || 0) + 12, 0, 100);
   c.ath.morale = clamp(c.ath.morale + 0.03, 0, 1);
   visitOffer(c, p, m, rng, rep);
   r.visits[pid] = rep;
-  const lines = [`${PHILOSOPHY[p.phil].label} training.`, `${/^[AEIOU]/.test(CULTURE[p.culture].label) ? 'An' : 'A'} ${CULTURE[p.culture].label.toLowerCase()} team.`,
+  const lines = [c.grp ? `${groupCard(c, p)?.line ?? ''}.` : `${PHILOSOPHY[p.phil].label} training.`, `${/^[AEIOU]/.test(CULTURE[p.culture].label) ? 'An' : 'A'} ${CULTURE[p.culture].label.toLowerCase()} team.`,
     `You'd be #${rep.spot} of ${rep.of}.`];
   const now = scholLabel(lookup(r.offers, pid)?.schol).toLowerCase();
   if (rep.upgraded) lines.push(`They improved the offer to ${now}.`);
@@ -515,8 +517,8 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
   const p = adjusted(/** @type {Program} */ (programById(pid)), c.schools, c.sex); // as it is in this save
   const r = ensureRecruit(c);
   const v = visited ?? lookup(r.visits, pid) ?? null;
-  const roster = programRoster(c.seed, p, c.sex, season);
-  const spot = projectedSpot(c.ath, roster);
+  const roster = programRoster(c.seed, p, c.sex, season), tf = groupCard(c, p); // (tf: a career in another event group)
+  const spot = tf ? groupSpot(c, p).spot : projectedSpot(c.ath, roster);
   // ranked within its own division, in the season you'd run there
   const str = seasonStrengths(c.seed, season, c.sex, c.schools);
   const mine = str[pid], ahead = programsFor(c.sex, divOf(p)).filter((x) => x.id !== pid && str[x.id] > mine);
@@ -525,7 +527,7 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
     rank: mine === undefined ? 0 : ahead.length + 1, div: DIVISIONS[divOf(p)], attrs: schoolAttrs(p),
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: lookup(r.offers, pid) ?? null, interest: Math.round(r.interest[pid] || 0), visit: v,
-    spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home), depth: depthWord(spot),
+    spot, of: tf ? groupSpot(c, p).of : roster.length + 1, roster: v ? roster : null, tf, home: courseById(p.home), depth: depthWord(spot),
   };
 }
 
@@ -566,7 +568,7 @@ function collegeBonus(c) {
  * @param {Career} c
  */
 export function portalOffers(c) {
-  const s = Math.round(ovr(c.ath.a) + collegeBonus(c));
+  const s = c.grp ? tfScore(c) : Math.round(ovr(c.ath.a) + collegeBonus(c));
   return radar(c, `:portal${c.season}`).sort(byPrestige(c)).flatMap((p) => {
     const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
     if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season) || m < 0) return [];

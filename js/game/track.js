@@ -26,6 +26,7 @@ import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
+import { teamAt } from './tfCareer.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
@@ -834,6 +835,7 @@ export function finishTrackMeet(c, meet) {
   }
   c.results[`${c.season}:${meet.key}`] = meetResult(c, meet, cur);
   t.cur = null;
+  if (!c.mp && c.season >= (c.allEv ?? 1)) { const r = teamAt(c, meet, c.history.flatMap((h) => (h.s === c.season && h.key === meet.key && h.track && !h.relay && h.place ? [h.place] : [])), 'dist'); if (r) out.lines.push(r.line.t); }
   K.saveCareer(c);
   return out;
 }

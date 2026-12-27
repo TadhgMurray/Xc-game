@@ -15,7 +15,8 @@ import * as I from '../game/indoor.js';
 import { wayLine } from '../game/homeState.js';
 import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
-import { evMeters, evShort } from '../data/events.js';
+import { evMeters, evShort, biggerWins } from '../data/events.js';
+import { markOf, markText } from '../data/marks.js';
 import { runRace } from './raceScreen.js';
 import { forecastShort, forecastLines } from '../sim/weather.js';
 import { showResults } from './results.js';
@@ -129,14 +130,15 @@ export function trackRecordsPanel(c, { all = false } = {}) {
 
 /** @param {HistoryEntry} h */
 function markCell(h) {
-  if (!h.time) return '—';
+  const v = markOf(String(h.event), /** @type {any} */ (h));
+  if (v == null || (!h.time && !biggerWins(String(h.event)))) return '—';
   let tag = h.sb ? ' <span class="tag">SB</span>' : '';
   if (h.pr) tag = ' <span class="tag green">PR</span>';
-  return `${markT(h.time)}${tag}${h.relay && h.split ? `<br><small class="muted">your leg ${markT(h.split)}</small>` : ''}`;
+  return `${biggerWins(String(h.event)) ? esc(markText(String(h.event), v, { tier: h.tier })) : markT(Number(h.time))}${tag}${h.relay && h.split ? `<br><small class="muted">your leg ${markT(h.split)}</small>` : ''}`;
 }
 /** @param {HistoryEntry[]} rows */
-export const trackTable = (rows) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Event', 'class="opt"'], ['Place', 'class="r"'], ['Time', 'class="r"'], ['Form', 'class="r opt"']],
-  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><b class="opt-in">${esc(eventName(String(h.event)))}</b><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw opt">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td><td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
+export const trackTable = (rows, form = rows.some((h) => h.form != null)) => tableHtml([['Wk', 'class="opt"'], 'Meet', ['Event', 'class="opt"'], ['Place', 'class="r"'], [rows.some((h) => biggerWins(String(h.event))) ? 'Mark' : 'Time', 'class="r"'], ...(form ? [/** @type {[string, string]} */ (['Form', 'class="r opt"'])] : [])],
+  rows.map((h) => `<tr><td class="opt">${h.week}</td><td>${esc(h.meet)}<br><b class="opt-in">${esc(eventName(String(h.event)))}</b><small class="muted">${esc(h.venue ?? '')}</small></td><td class="nw opt">${esc(eventName(String(h.event)))}</td><td class="r">${h.place ? `${ordinal(h.place)} / ${h.of}` : whyTrack(h.why)}</td><td class="r">${markCell(h)}</td>${form ? `<td class="r opt">${h.form != null ? sgn(h.form) : '—'}</td>` : ''}</tr>`).join('') || '<tr><td colspan="6" class="muted">No races this season.</td></tr>', 'res');
 
 const STD = { indoor: { hs: 'state indoor standard', college: 'NCAA Indoor standard', pro: 'national-class mark' }, outdoor: { hs: 'state standard', college: 'NCAA First Round standard', pro: 'national-class mark' } };
 

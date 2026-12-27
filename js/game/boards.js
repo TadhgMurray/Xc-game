@@ -8,6 +8,7 @@
 //   d|20812                 a day's race of the day
 
 import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
+import { biggerWins } from '../data/events.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { cleanWx } from '../sim/forecast.js';
 import { routeVersion } from '../sim/route.js';
@@ -68,8 +69,9 @@ export function okKey(key) {
   const p = key.split('|');
   if (p[0] === 'w') return !!cleanWx(p[1]) && p[2] === 'x' && okKey(plainKey(key));
   if (p[0] === 'd') return p.length === 2 && /^\d{5}$/.test(p[1]);
-  if (!Object.hasOwn(DIVISIONS, p[p.length - 2] ?? '') || !/^\d{3,5}$/.test(p[p.length - 1])) return false;
-  if (p[0] === 't') return p.length === 4 && (p[1] === 'o' || p[1] === 'i');
+  if (!Object.hasOwn(DIVISIONS, p[p.length - 2] ?? '') || !/^\d{2,5}$/.test(p[p.length - 1])) return false;
+  // (a jump, a throw or a multi has no board: nothing can check one again as a race is checked)
+  if (p[0] === 't') return p.length === 4 && !biggerWins(Number(p[3])) && (p[1] === 'o' || p[1] === 'i');
   return p[0] === 'x' && p.length === 5 && !!courseById(p[1]) && /^[a-z0-9]{1,8}$/.test(p[2]);
 }
 /** @param {string} key */

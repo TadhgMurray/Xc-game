@@ -13,13 +13,16 @@ import { runnerName } from '../game/profiles.js';
 import { frameOf } from '../render/pixel.js';
 import { runnerFrames } from './look.js';
 import { $, $opt, hit, courseOf } from './screenTypes.js';
+import { begin, startsAs } from '../game/tfCareer.js';
+import { GROUPS, GRPS, TYPES, TF_LABEL, getTf, groupEvents, isGrp, shownRatings } from '../game/tfGroups.js';
+import { eventName } from '../data/courses.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('./screenTypes.js').Look} Look */
 /** @typedef {import('./screenTypes.js').Team} Team */
 /**
  * The choices so far.
- * @typedef {{ first: string, last: string, sex: 'M' | 'F', state: string, school: number, archetype: K.Archetype,
+ * @typedef {{ grp: import('../game/tfGroups.js').AnyGrp, type: string, evs: number[], first: string, last: string, sex: 'M' | 'F', state: string, school: number, archetype: K.Archetype,
  *   talent: K.Talent, tactic: K.Tactic, look: Look & { shoe: string, sock: string, gait: number, arm: number } }} Choice
  */
 
@@ -100,6 +103,20 @@ function coursesLine(state, school) {
   return `Home courses: ${[...new Set([C.home, C.conf, C.round])].map(name).join(', ')}. State: ${name(C.state)}.`;
 }
 
+/** The main event, in a group with more than one. @param {Choice} st */
+function mainEvents(st) {
+  if (!isGrp(st.grp)) return '';
+  const evs = groupEvents(st.grp, 'hs', st.sex, st.state);
+  return evs.length > 1 ? `<div><span class="label">Main event</span><div class="chips">${evs.map((e) => `<button class="chip ${st.evs[0] === e ? 'on' : ''}" data-tfev="${e}" aria-pressed="${st.evs[0] === e}">${esc(eventName(e))}</button>`).join('')}</div></div>` : '';
+}
+/** @param {Choice} st @param {import('../game/tfGroups.js').Grp} g */
+const typesHtml = (st, g) => `<div><span class="label">Type of ${GROUPS[g].who}</span><div class="plan-grid">${Object.entries(TYPES[g]).map(([k, t]) => `<button class="plan ${st.type === k ? 'on' : ''}" data-tftype="${k}" aria-pressed="${st.type === k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>`;
+/** @param {Choice} st @param {number} lvl @param {Record<string, number>} est a runner's @returns {[string, number][]} */
+function ratingsOf(st, lvl, est) {
+  if (!isGrp(st.grp)) return ATTRS.map((x) => [x.label, est[x.k]]);
+  const tf = startsAs({ grp: st.grp, type: st.type, ev: st.evs[0], sex: st.sex, lvl });
+  return shownRatings(st.grp, st.evs).map((k) => [TF_LABEL[k], getTf(tf, k)]);
+}
 /** @param {Choice} st @param {string} [backLabel] where the back button goes */
 function createHtml(st, backLabel = 'Menu') {
   const schools = schoolsIn(st.state);
@@ -115,6 +132,8 @@ function createHtml(st, backLabel = 'Menu') {
       <div class="page"><div class="page-in">
         <div class="grid2" style="align-items:start">
           <div style="display:grid;gap:20px">
+            <div><span class="label">Event</span><div class="plan-grid">${/** @type {const} */ (['dist', ...GRPS]).map((g) => `<button class="plan ${st.grp === g ? 'on' : ''}" data-grp="${g}" aria-pressed="${st.grp === g}"><b>${GROUPS[g].label}</b><span>${GROUPS[g].sub}</span></button>`).join('')}</div></div>
+            ${mainEvents(st)}
             <div class="form-grid">
               <div><label class="label" for="c-first">First name</label><input type="text" id="c-first" value="${esc(st.first)}" maxlength="16"></div>
               <div><label class="label" for="c-last">Last name</label><input type="text" id="c-last" value="${esc(st.last)}" maxlength="18"></div>
@@ -126,8 +145,8 @@ function createHtml(st, backLabel = 'Menu') {
                 <div class="muted" style="font-size:14px;margin-top:4px">${esc(coursesLine(st.state, schools[st.school].id))}</div></div>
             </div>
             <div><span class="label">Talent</span><div class="plan-grid">${Object.entries(TALENT).map(([k, t]) => `<button class="plan ${st.talent === k ? 'on' : ''}" data-talent="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
-            <div><span class="label">Type of runner</span><div class="plan-grid">${Object.entries(ARCHETYPES).map(([k, t]) => `<button class="plan ${st.archetype === k ? 'on' : ''}" data-arch="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
-            <div><span class="label">Racing style</span><div class="chips" data-k="tactic">${Object.entries(TACTICS).map(([k, t]) => `<button class="chip ${st.tactic === k ? 'on' : ''}" data-v="${k}" title="${esc(t.tip)}">${t.label}</button>`).join('')}</div></div>
+            ${isGrp(st.grp) ? typesHtml(st, st.grp) : `<div><span class="label">Type of runner</span><div class="plan-grid">${Object.entries(ARCHETYPES).map(([k, t]) => `<button class="plan ${st.archetype === k ? 'on' : ''}" data-arch="${k}"><b>${t.label}</b><span>${t.sub}</span></button>`).join('')}</div></div>
+            <div><span class="label">Racing style</span><div class="chips" data-k="tactic">${Object.entries(TACTICS).map(([k, t]) => `<button class="chip ${st.tactic === k ? 'on' : ''}" data-v="${k}" title="${esc(t.tip)}">${t.label}</button>`).join('')}</div></div>`}
           </div>
           <div style="display:grid;gap:16px;position:sticky;top:16px">
             <div style="overflow:hidden;height:300px;position:relative"><canvas id="c-prev" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
@@ -137,8 +156,8 @@ function createHtml(st, backLabel = 'Menu') {
               <div><span class="label">Hair</span><div class="chips">${HAIRS.map((c) => `<button class="chip" data-hair="${c}" aria-label="Hair color" style="width:40px;padding:0;background:${c};border-color:${st.look.hair === c ? 'var(--flag)' : 'transparent'};border-width:3px"></button>`).join('')}</div></div>
               <div class="chips">${STYLES[st.sex].map((h) => `<button class="chip ${st.look.hairStyle === h ? 'on' : ''}" data-style="${h}">${STYLE_LABEL[h]}</button>`).join('')}</div>
             </div>
-            <div class="panel"><h3 style="font-size:20px">Typical starting ratings</h3><div class="ratings">${ATTRS.map((x) => `<div class="rating"><span>${x.label}</span><span class="bar"><i style="width:${clamp(est[x.k], 0, 99)}%"></i></span><span class="v">${Math.round(est[x.k])}</span></div>`).join('')}</div>
-              <p class="muted" style="font-size:14px;margin:10px 0 0">Ceiling: ${T.pot[0]}–${T.pot[1]} endurance.</p></div>
+            <div class="panel"><h3 style="font-size:20px">Typical starting ratings</h3><div class="ratings">${ratingsOf(st, T.lvl, est).map(([l, v]) => `<div class="rating"><span>${l}</span><span class="bar"><i style="width:${clamp(v, 0, 99)}%"></i></span><span class="v">${Math.round(v)}</span></div>`).join('')}</div>
+              <p class="muted" style="font-size:14px;margin:10px 0 0">Ceiling: ${T.pot[0]}–${T.pot[1]}${isGrp(st.grp) ? '' : ' endurance'}.</p></div>
             <button class="btn go" id="c-go" style="font-size:22px;min-height:54px">Start freshman year</button>
           </div>
         </div>
@@ -151,7 +170,7 @@ function createHtml(st, backLabel = 'Menu') {
  */
 export function createCareer(app, start, back) {
   /** @type {Choice} */
-  const st = { ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', state: 'PA', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
+  const st = { grp: 'dist', type: '', evs: [], ...(loadLeagues().list.length ? runnerName() : { first: 'Jordan', last: 'Reyes' }), sex: 'M', state: 'PA', school: 0, archetype: 'balanced', talent: 'prospect', tactic: 'pack', look: { skin: '#d19a6e', hair: '#2e211a', hairStyle: 'short', height: 1.78, shoe: '#ff5a36', sock: '#ffffff', gait: 1, arm: 1 } };
   const teamOf = () => { const t = schoolsIn(st.state)[st.school]; return { id: 'preview' + t.short, name: t.name, short: t.short, colors: t.colors, kitStyle: /** @type {const} */ ('sash') }; };
   const render = () => {
     app.page(createHtml(st, back ? 'Saved careers' : 'Menu'), 'career-create');
@@ -174,7 +193,7 @@ export function createCareer(app, start, back) {
     const b = hit(e); if (!b) return;
     if (b.dataset.nav === 'home') { if (back) back(); else app.home(); return; }
     sync();
-    if (b.id === 'c-go') { const s = schoolsIn(st.state)[st.school]; start(K.newCareer({ ...st, region: s.region, school: [s.name, s.short, ...s.colors], schoolId: s.id })); return; }
+    if (b.id === 'c-go') { const s = schoolsIn(st.state)[st.school]; const nc = K.newCareer({ ...st, region: s.region, school: [s.name, s.short, ...s.colors], schoolId: s.id }); start(isGrp(st.grp) ? begin(nc, { grp: st.grp, type: st.type, events: st.evs }) : nc); return; }
     if (choose(st, b)) render();
   };
 }
@@ -185,11 +204,14 @@ function choose(st, b) {
   if (grp && d.v) {
     const k = grp.dataset.k;
     Object.assign(st, { [String(k)]: d.v });
-    if (k === 'sex') { st.look.hairStyle = STYLES[st.sex][0]; st.look.height = st.sex === 'F' ? 1.66 : 1.78; }
+    if (k === 'sex') { st.look.hairStyle = STYLES[st.sex][0]; st.look.height = st.sex === 'F' ? 1.66 : 1.78; if (isGrp(st.grp)) st.evs = [groupEvents(st.grp, 'hs', st.sex, st.state)[0]]; }
     return true;
   }
   if (d.talent) { if (Object.hasOwn(K.TALENT, d.talent)) st.talent = /** @type {K.Talent} */ (d.talent); }
   else if (d.arch) { if (Object.hasOwn(K.ARCHETYPES, d.arch)) st.archetype = /** @type {K.Archetype} */ (d.arch); }
+  else if (d.grp) { st.grp = isGrp(d.grp) ? d.grp : 'dist'; if (isGrp(st.grp)) { st.type = Object.keys(TYPES[st.grp])[0]; st.evs = [groupEvents(st.grp, 'hs', st.sex, st.state)[0]]; } }
+  else if (d.tftype) st.type = d.tftype;
+  else if (d.tfev) st.evs = [Number(d.tfev)];
   else if (d.skin) st.look.skin = d.skin;
   else if (d.hair) st.look.hair = d.hair;
   else if (d.style) st.look.hairStyle = d.style;

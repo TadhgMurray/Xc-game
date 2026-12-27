@@ -9,7 +9,7 @@ import { meetTimeText } from '../data/hours.js';
 import { HS_TEAMS } from '../data/names.js';
 import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
-import { DIVISIONS as SCHOOL_DIVS, programById, facilitiesLabel, gradeLabel, climateOf } from '../game/programs.js';
+import { DIVISIONS as SCHOOL_DIVS, programById, programTeam, facilitiesLabel, gradeLabel, climateOf } from '../game/programs.js';
 import { CONFERENCES, COLLEGE_ROWS } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
@@ -36,6 +36,8 @@ import { results } from './results.js';
 import { slotPicker, KEPT } from './slots.js';
 import { keepCoach } from '../game/pastCoach.js';
 import { runOut } from './runOut.js';
+import { JOBS, jobsAt, jobSub, newJob, isJob } from '../game/tfCoach.js';
+import { tfTeamScreen } from './tfTeam.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -94,6 +96,7 @@ export function tookOver(app, d, flash) { UI.tab = 'week'; hub(app, d, flash); }
 function openDynasty(app) {
   const d = D.loadDynasty();
   if (!d) throw new Error('The coaching save won\'t read');
+  if (isJob(d)) { tfTeamScreen(app, d); return; }
   if (d.phase === 'jobs') return jobs(app, d);
   if (d.phase === 'recruit') return recruiting(app, d);
   if (d.wi >= d.sched.length) return partEnd(app, d);
@@ -130,6 +133,7 @@ function offerAttrs(o) {
 function offerCard(d, o, i) {
   const div = o.tier === 'college' ? SCHOOL_DIVS[o.div ?? 'D1'].short : '';
   const where = o.tier === 'hs' ? `${o.region}, high school` : `${o.conf && Object.hasOwn(CONFS, o.conf) ? CONFS[o.conf].short : o.region}, ${div}`;
+  if (o.job === 'head') return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}</span><span class="tag green">Head coach, track and field</span></button>`;
   const step = o.tier === 'college' && d.tier === 'hs' ? '<span class="tag green">Step up to college</span>' : '';
   return `<button class="plan" data-job="${i}" style="min-height:96px;border-left:10px solid ${o.colors[0]}"><b>${esc(o.name)}</b><span>${esc(where)}, prestige ${o.prestige}</span><span class="muted" style="font-size:13px">${esc(offerAttrs(o))}</span> ${step}</button>`;
 }
@@ -157,6 +161,7 @@ function jobs(app, d, grads) {
     const i = b.dataset.job;
     if (i === undefined) return;
     const o = J.offers[+i];
+    if (o.job === 'head') return ask(app, `<h3>Head coach at ${esc(o.name)}?</h3><p>The whole track team, every event. You leave ${esc(d.team.name)} and its runners behind. Your trophies and seasons go with you.</p>`, ['Take the job', 'Not yet'], () => { const t = D.takeHead(d, +i); if (t) tfTeamScreen(app, t); });
     ask(app, `<h3>Take the job at ${esc(o.name)}?</h3><p>${esc(TIER_WORD[o.tier])}, prestige ${o.prestige}. You leave ${esc(d.team.name)} and its runners behind. Your trophies and records go with you.</p>`, ['Take the job', 'Not yet'], () => {
       D.takeJob(d, +i);
       app.toast(`Welcome to ${stop(d.team.name)}`);
@@ -185,7 +190,7 @@ const sw = (t, h) => `<span class="swatch" style="width:8px;height:${h}px;backgr
 
 // ---------------------------------------------------------------- setup
 /** @typedef {{ tier: 'hs' | 'college', sex: 'M' | 'F', region: string, school: number, college: number, build: keyof typeof D.BUILDS, coach: string,
- *   div?: import('../game/programs.js').Div }} Setup div: the college division to choose from */
+ *   div?: import('../game/programs.js').Div, job?: 'dist' | import('../game/tfCoach.js').Job }} Setup div: the college division to choose from */
 const michigan = () => Math.max(0, COLS.findIndex((c) => c[0] === 'Michigan'));
 /** @param {Setup} st @param {(c: School) => number} cPr */
 function schoolPicker(st, cPr) {
@@ -205,6 +210,20 @@ function schoolPicker(st, cPr) {
     <div class="full"><label class="label" for="m-col">College</label><select id="m-col">${opts}</select>
       <div class="muted" style="font-size:14px;margin-top:6px">${esc(about)}</div></div>`;
 }
+/** Which coach you are: distance, as it always was, or one of the others (tfCoach.js). @param {Setup} st */
+function jobPicker(st) {
+  const on = st.job ?? 'dist', own = jobsAt(st.tier).map((j) => /** @type {[string, string, string]} */ ([j, JOBS[j].label, jobSub(j, st.tier)]));
+  own.splice(1, 0, ['dist', 'Distance', '800 and up, cross country']);
+  return `<div><span class="label">Job</span><div class="plan-grid">${own.map(([k, l, s]) => `<button class="plan ${on === k ? 'on' : ''}" data-job="${k}" aria-pressed="${on === k}"><b>${l}</b><span>${s}</span></button>`).join('')}</div></div>`;
+}
+/** @param {App} app @param {Setup} st @param {import('../game/tfCoach.js').Job} job */
+function startJob(app, st, job) {
+  const h = HS[st.region][st.school], c = COLS[st.college], p = st.tier === 'college' ? programById(`c${c[1]}`) : undefined;
+  const team = p ? programTeam(p, st.sex) : { id: `h${h[1]}`, name: h[0], short: h[1], colors: [h[2], h[3]], region: st.region, kitStyle: /** @type {const} */ ('sash') };
+  const d = newJob({ job, tier: st.tier, sex: st.sex, region: p?.region ?? st.region, team, coach: st.coach });
+  D.saveDynasty(/** @type {Dynasty} */ (/** @type {unknown} */ (d)));
+  tfTeamScreen(app, d);
+}
 /** @param {App} app @param {Setup} st @param {string} backLabel where the back button goes */
 function setupPage(app, st, backLabel) {
   const isHS = st.tier === 'hs', F = st.sex === 'F';
@@ -223,12 +242,12 @@ function setupPage(app, st, backLabel) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← ${backLabel}</button>`, title: 'Take over a program',
     screen: 'mgr-setup',
-    body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:20px"><div class="form-grid">
+    body: `<div class="grid2" style="align-items:start"><div style="display:grid;gap:20px">${jobPicker(st)}<div class="form-grid">
       <div><span class="label">Level</span><div class="seg" data-k="tier">${segButtons([['hs', 'High school'], ['college', 'College']], st.tier)}</div></div>
       <div><span class="label">Team</span><div class="seg" data-k="sex">${segButtons([['M', isHS ? 'Boys' : 'Men'], ['F', isHS ? 'Girls' : 'Women']], st.sex)}</div></div>
       <div class="full"><label class="label" for="m-coach">Your name</label><input type="text" id="m-coach" value="${esc(st.coach)}" maxlength="24"></div>
       ${schoolPicker(st, cPr)}</div>
-      <div><span class="label">Program</span><div class="plan-grid">${builds}</div></div>
+      ${(st.job ?? 'dist') === 'dist' ? `<div><span class="label">Program</span><div class="plan-grid">${builds}</div></div>` : ''}
       <button class="btn go" id="m-go" style="font-size:22px;min-height:54px;justify-self:start">Take the job</button></div>
       <div style="overflow:hidden;height:340px;display:flex;flex-direction:column;background:${team.colors[0]}">
       <div style="padding:16px 18px 0;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.4)"><div style="font:800 40px/1 var(--cond)">${esc(team.name)}</div><div style="opacity:.85">${isHS ? esc(st.region) + ', ' : esc(CONFS[pickT[7]].short) + ', ' + esc(SCHOOL_DIVS[cDiv(pickT)].short) + ' '}${esc(DIVS[div].label)}</div></div>
@@ -251,10 +270,12 @@ function setup(app, back) {
       if (b.dataset.nav === 'home') return back ? back() : app.home();
       sync();
       const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
-      if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; return render(); }
+      if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; if (st.job && st.job !== 'dist' && !jobsAt(v).includes(st.job)) st.job = 'spr'; return render(); }
       if (k === 'sex' && (v === 'M' || v === 'F')) { st.sex = v; return render(); }
       if (k === 'div' && v && Object.hasOwn(SCHOOL_DIVS, v)) { st.div = /** @type {import('../game/programs.js').Div} */ (v); return render(); }
+      if (b.dataset.job) { st.job = /** @type {Setup['job']} */ (b.dataset.job); return render(); }
       if (b.dataset.build) { if (D.isBuild(b.dataset.build)) st.build = b.dataset.build; return render(); }
+      if (b.id === 'm-go' && st.job && st.job !== 'dist') return startJob(app, st, st.job);
       if (b.id === 'm-go') hub(app, D.newDynasty({ tier: st.tier, sex: st.sex, region: st.region, team: /** @type {import('../game/manager.js').College} */ (/** @type {unknown} */ (st.tier === 'hs' ? HS[st.region][st.school] : COLS[st.college])), build: st.build, coach: st.coach }));
     },
   });
