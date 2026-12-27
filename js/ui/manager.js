@@ -37,8 +37,9 @@ import { slotPicker, KEPT } from './slots.js';
 import { keepCoach } from '../game/pastCoach.js';
 import { runOut } from './runOut.js';
 import { newJob, isJob } from '../game/tfCoach.js';
+import { startFall, started, endFall, bringBack } from '../game/coachFall.js';
 import { jobPicker, pickJob, settleJob } from './pickGroup.js';
-import { tfTeamScreen } from './tfTeam.js';
+import { tfTeamScreen, setFall } from './tfTeam.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Dynasty} Dynasty */
@@ -97,7 +98,14 @@ export function tookOver(app, d, flash) { UI.tab = 'week'; hub(app, d, flash); }
 function openDynasty(app) {
   const d = D.loadDynasty();
   if (!d) throw new Error('The coaching save won\'t read');
-  if (isJob(d)) { tfTeamScreen(app, d); return; }
+  if (isJob(d)) { if (started(d)) openFall(app, d); else tfTeamScreen(app, d); return; }
+  openOwn(app, d);
+}
+/** Cross country for a coach with other groups too: these pages, for the season kept in the team's save. @param {App} app @param {import('../game/tfCoach.js').TfTeam} h */
+function openFall(app, h) { const x = startFall(h); if (!TABS[UI.tab] || UI.tab === 'recruit') UI.tab = 'week'; openOwn(app, x); }
+setFall(openFall);
+/** @param {App} app @param {Dynasty} d */
+function openOwn(app, d) {
   if (d.phase === 'jobs') return jobs(app, d);
   if (d.phase === 'recruit') return recruiting(app, d);
   if (d.wi >= d.sched.length) return partEnd(app, d);
@@ -106,6 +114,8 @@ function openDynasty(app) {
 }
 /** @param {App} app @param {Dynasty} d @param {Flash} [flash] */
 function partEnd(app, d, flash) {
+  const h = D.hostOf(d);
+  if (h) { MT.xcEnd(app, d, flash, { offseason: () => { /* (no button for it here) */ }, start: () => { const lines = endFall(h); D.saveDynasty(d); tfTeamScreen(app, h, lines.length ? { title: 'The others this fall', lines } : null); } }); return; }
   const o = { offseason: () => offseason(app, d), start: (/** @type {import('../game/manager.js').Part} */ part) => startPart(app, d, part) };
   (TM.inTrack(d) ? MT.partEnd : MT.xcEnd)(app, d, flash, o);
 }
@@ -280,7 +290,7 @@ function setup(app, back) {
 /** @type {Record<string, (d: Dynasty, e: Wk, raceWeek: boolean, skipped: boolean) => string>} */
 const TABS = { week: weekTab, roster: rosterTab, recruit: (d) => MT.recruitTab(d), schedule: schedTab, poll: pollTab, history: historyTab };
 /** @param {Dynasty} d */
-const tabNames = (d) => /** @type {[string, string][]} */ ([['week', 'This week'], ['roster', 'Roster'], ...(d.tier === 'college' ? [['recruit', 'Recruiting']] : []), ['schedule', 'Schedule'], ['poll', 'Rankings'], ['history', 'History']]);
+const tabNames = (d) => /** @type {[string, string][]} */ ([['week', 'This week'], ['roster', 'Roster'], ...(d.tier === 'college' && !d.within ? [['recruit', 'Recruiting']] : []), ['schedule', 'Schedule'], ['poll', 'Rankings'], ['history', 'History']]);
 /** @param {App} app @param {Dynasty} d @param {Flash} [flash] */
 function hub(app, d, flash) {
   const e = /** @type {Wk} */ (D.current(d)), skipped = D.meetSkipped(d, e), raceWeek = e.type === 'meet' && !skipped;
@@ -291,7 +301,7 @@ function hub(app, d, flash) {
   const meet = raceWeek ? D.meetOf(e) : null;
   if (meet) title = meet.name;
   bandPage(app, {
-    crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
+    crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button>${d.within ? '<button class="btn ghost small" data-nav="team">Whole team</button>' : ''}<span class="tag">${D.inSummer(d) ? `Summer before season ${d.season}, ${plural(-e.week, 'week')} to go` : `Season ${d.season}, week ${e.week}`}</span>${track ? `<span>${MT.partWord(d)}</span>` : ''}`,
     title: `<span class="swatch" style="background:${d.team.colors[0]};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`,
     head: `<p class="lead">${head}</p>`, style: 'display:grid;gap:22px', screen: 'mgr-hub',
     body: `${tabBar(tabNames(d), UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body">${(TABS[UI.tab] ?? historyTab)(d, e, raceWeek, skipped)}</div>`,
@@ -318,6 +328,7 @@ function hub(app, d, flash) {
     },
     click: (b, ev) => {
       if (b.dataset.nav === 'home') return app.home();
+      if (b.dataset.nav === 'team') { const h = D.hostOf(d); if (h) { bringBack(h); tfTeamScreen(app, h); } return; }
       if (b.dataset.tab) { UI.tab = b.dataset.tab; return again(); }
       if (b.dataset.to) { if (UI.tab !== 'week') { UI.tab = 'week'; again(); } return q(b.dataset.to)?.scrollIntoView({ block: 'center' }); }
       if (TR.onClick(app, ctx, b, again, { save })) return;
@@ -832,5 +843,5 @@ export const ranked = (h) => `${h.rank ? `ranked ${ordinal(h.rank)}` : 'unranked
 const seasonLine = (h) => `${h.team ? `${esc(h.team)}, ` : ''}${ranked(h)}`;
 /** @param {Dynasty} d */
 function historyTab(d) {
-  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${MT.seasonsPanel(d, seasonLine)}</div><div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${MT.seasonsPanel(d, seasonLine)}</div>${d.within ? '' : '<div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>'}`;
 }

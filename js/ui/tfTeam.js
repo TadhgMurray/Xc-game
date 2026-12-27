@@ -8,6 +8,7 @@ import { eventName, eventIn } from '../data/courses.js';
 import { markOf, markText } from '../data/marks.js';
 import * as C from '../game/tfCoach.js';
 import { saveDynasty } from '../game/manager.js';
+import { started } from '../game/coachFall.js';
 import { GROUPS } from '../game/tfGroups.js';
 import { planHtml, planClick, amount } from './tfPlan.js';
 import { digestHtml, foldRow, wireFolds } from './digest.js';
@@ -43,11 +44,15 @@ const grpName = (g) => GROUPS[g].label;
 /** @param {TfTeam} d */
 const mainName = (d) => (d.tier === 'college' ? 'the conference meet' : 'State');
 
+/** what opens the cross country pages (manager.js gives it, when it loads) @type {(app: App, d: TfTeam) => void} */
+let openFall = () => { /* none yet */ };
+/** @param {typeof openFall} f */
+export const setFall = (f) => { openFall = f; };
 /** The page a coach is on. @param {App} app @param {TfTeam} d @param {Flash | null} [flash] */
 export function tfTeamScreen(app, d, flash = null) {
   if (d.phase === 'jobs') return jobsPage(app, d, flash);
   if (d.phase === 'recruit') return recruitPage(app, d, flash);
-  if (d.wi >= d.sched.length) {
+  if (d.wi >= d.sched.length && !started(d)) {
     if (C.nextPart(d) === 'year-end') return yearPage(app, d, flash);
     C.startPart(d); save(d);
   }
@@ -65,12 +70,15 @@ function hub(app, d, flash) {
   const body = /** @type {Record<string, () => string>} */ ({ week: () => weekTab(d), staff: () => staffTab(d), kids: () => kidsTab(d), sched: () => schedTab(d), hist: () => histTab(d) })[UI.tab]();
   const skip = !meet && !fall && d.sched.slice(d.wi + 1).some((e) => e.type === 'meet');
   let label = skip ? 'Train' : 'Train this week';
-  if (meet) label = 'Go to the meet'; else if (fall) label = d.tier === 'hs' ? 'Train the fall' : 'Train four weeks';
+  const xc = C.inXc(d);
+  let go = meet ? 'meet' : 'train';
+  if (xc) go = 'xc';
+  if (xc) label = started(d) ? 'Back to cross country' : 'Start cross country'; else if (meet) label = 'Go to the meet'; else if (fall) label = d.tier === 'hs' ? 'Train the fall' : 'Train four weeks';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${when(d)}</span>`, title: `<span class="swatch" style="background:${esc(d.team.colors[0])};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`, screen: 'tf-team', style: 'display:grid;gap:22px',
     head: `<p class="lead">${esc(d.coach)}, ${C.jobWord(d.job)}. ${people(d)}, ${plural(d.roster.length, 'athlete')}.<br>Goal: ${plural(d.goal, 'point')} at ${mainName(d)}.</p>`,
     body: `${tabBar(tabs, UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body" style="display:grid;gap:18px">${body}</div>`,
-    foot: footBar(fall ? 'Fall' : `Week ${C.current(d)?.week}`, meet ? esc(meet.name) : '', `<button class="btn dark" data-go="${meet ? 'meet' : 'train'}" ${BIG}>${label}</button>${skip ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`),
+    foot: footBar(fall ? 'Fall' : `Week ${C.current(d)?.week}`, meet ? esc(meet.name) : '', `<button class="btn dark" data-go="${go}" ${BIG}>${label}</button>${skip ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`),
   });
   wireFolds(document);
   const page = () => /** @type {HTMLElement} */ (q('#scr-page')), again = () => { const y = page().scrollTop; hub(app, d, flash); page().scrollTop = y; };
@@ -88,6 +96,7 @@ function hub(app, d, flash) {
       if (x.x === 'entries' && meet) return entriesPage(app, d, meet, () => hub(app, d, null));
       const p = u && planClick(d.plans[u.k] ?? C.usual(d, u), b, () => C.usual(d, u));
       if (p && u) { d.plans[u.k] = p; save(d); return again(); }
+      if (x.go === 'xc') return openFall(app, d);
       if (x.go === 'meet') return goMeet(app, d);
       if (x.go) return train(app, d, x.go === 'skip' ? 30 : 1);
     },
@@ -109,11 +118,12 @@ function weekTab(d) {
   const U = C.myUnits(d), u = unitNow(d), out = d.roster.filter((k) => k.injury), pc = (/** @type {number} */ x) => `${Math.round(clamp(x, 0, 1) * 100)}%`;
   let title = 'Training week', line = nx?.type === 'meet' ? `Next meet: ${esc(nx.meet.name)}, week ${nx.week}.` : '';
   if (fall) { title = d.tier === 'hs' ? 'Fall' : `Block ${d.wi + 1} of ${d.sched.length}`; line = d.tier === 'hs' ? 'Ten weeks before the first meet.' : 'Four weeks of training.'; }
+  if (C.inXc(d)) { title = 'Fall'; line = 'Cross country for the distance runners. The others train.'; }
   if (meet) { title = esc(meet.name); line = [meet.venue?.name, meet.venue?.place].filter(Boolean).map((x) => esc(String(x))).join(', '); }
   const avg = (/** @type {'fitness' | 'fatigue'} */ k) => (u ? u.kids.reduce((s, x) => s + x[k], 0) / u.kids.length : 0);
   const plan = u ? `${U.length > 1 ? `<div class="seg" style="margin:12px 0 4px">${U.map((x) => `<button class="${x.k === u.k ? 'on' : ''}" data-unit="${x.k}">${esc(x.label)}, ${x.kids.length}</button>`).join('')}</div>` : ''}
     ${planHtml({ g: /** @type {import('../game/tfGroups.js').Grp} */ (u.g), plan: d.plans[u.k] ?? C.usual(d, u), evs: [...new Set(u.kids.flatMap((k) => k.evs))].slice(0, 4), tier: d.tier, fall, fit: `<p class="wk-fit">Fit <b>${pc(avg('fitness'))}</b>, tired <b>${pc(avg('fatigue'))}</b>.</p>`, auto: 'Usual plan' })}` : '';
-  const hurt = out.length ? panel('Injured', out.map((k) => `<p style="margin:6px 0 0"><b>${esc(fullName(k))}</b>, ${plural(k.injury, 'week')}. ${esc(C.hurtText(k.hurt))}</p>`).join('')) : '';
+  const hurt = out.length ? panel('Injured', out.map((k) => `<p style="margin:6px 0 0"><b>${esc(fullName(k))}</b>, ${plural(k.injury, 'week')}.${k.hurt ? ` ${esc(C.hurtText(k.hurt))}` : ''}</p>`).join('')) : '';
   return `<div class="hub"><div style="display:grid;gap:18px;align-content:start"><div class="week-card"><h3>${title}</h3>${line ? `<p style="margin:4px 0 0" class="muted">${line}</p>` : ''}${meet ? entryPeek(d, meet) : ''}${plan}</div></div>
     <div style="display:grid;gap:18px;align-content:start">${hurt}${relayPanel(d)}${bests(d)}</div></div>`;
 }
@@ -192,7 +202,7 @@ function schedTab(d) {
 }
 /** @param {TfTeam} d @param {import('../game/tfCoach.js').Result} r */
 function resText(d, r) {
-  if (r.teamPlace) return `${ordinal(r.teamPlace)}, ${r.score} points${d.job === 'head' ? '' : ` (${r.own} yours)`}`;
+  if (r.teamPlace) return `${ordinal(r.teamPlace)}, ${r.score} points${d.job === 'head' || r.own == null ? '' : ` (${r.own} yours)`}`;
   const w = r.rows.filter((x) => x.place === 1).length;
   if (w) return plural(w, 'win');
   return r.top ? esc(`${r.top.name}, ${ordinal(r.top.place)}`) : '';

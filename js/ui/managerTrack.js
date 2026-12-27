@@ -234,6 +234,7 @@ export function partEnd(app, d, flash, { offseason, start }) {
 }
 /** @param {Dynasty} d */
 export function xcEndButtons(d) {
+  if (d.within) return `<button class="btn go" data-x="outdoor" ${BIG}>On to the track season</button>`;
   const ind = TM.canStart(d, 'indoor');
   return `${ind ? `<button class="btn go" data-x="indoor" ${BIG}>Indoor season</button>` : ''}<button class="btn ${ind ? '' : 'go'}" data-x="outdoor" ${ind ? '' : BIG}>${ind ? 'Skip indoors' : 'Outdoor track season'}</button><button class="btn ghost" id="m-off">Skip track: graduation and recruiting</button><p class="muted" style="flex-basis:100%;margin:4px 0 0;font-size:14px">${ind ? 'Indoors first, then outdoors.' : esc(or(TM.noIndoorWhy(d), ''))} Seniors graduate after the track season.</p>`;
 }
@@ -259,7 +260,8 @@ export function xcEnd(app, d, flash, { offseason, start }) {
     body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
-  /** @type {HTMLElement} */ (q('#m-off')).onclick = offseason;
+  const off = q('#m-off');
+  if (off) off.onclick = offseason;
   onPage({ sel: '[data-x]', click: (b) => { const x = b.dataset.x; if (x === 'indoor' || x === 'outdoor') start(x); } });
 }
 

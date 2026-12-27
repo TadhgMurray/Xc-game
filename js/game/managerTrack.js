@@ -756,7 +756,7 @@ export const isRedshirt = (d, a) => a.rs === d.season;
  * @param {Dynasty} d @param {Member | undefined} a
  */
 export function canRedshirt(d, a) {
-  if (d.tier !== 'college' || !a || a.rsUsed || a.yr >= 4 || d.phase !== 'season') return false;
+  if (d.within || d.tier !== 'college' || !a || a.rsUsed || a.yr >= 4 || d.phase !== 'season') return false;
   return !a.th.some((h) => h.s === d.season && h.place && !h.open && !NOT_RACED.includes(String(h.key)));
 }
 /** @param {Dynasty} d @param {string} id */

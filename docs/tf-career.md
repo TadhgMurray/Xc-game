@@ -46,7 +46,11 @@ An athlete can change group in the fall, or take up a second one beside it. Tech
 ## Coaching
 
 - A job is one group, some together, or head coach. In high school the jumps and multis go together, and picking the sprints there adds them.
-- Distance alone is coach mode, with cross country. Distance with another group is track only, and you set the distance runners' weeks.
+- Distance alone is coach mode. With the distance runners and others (head coach too) the fall is cross country: `js/game/coachFall.js` keeps
+  a coach mode season in the save as `d.xc`, marked `within`, with the same runners by id. Its pages are coach mode's own. The others' fall
+  goes on beside it (`alongside`), and `endFall` brings the ratings, meets, titles and honors back and starts the track. In track season you
+  set the distance runners' weeks (a head coach's go by themselves). Saves without `d.xc` get one at their next fall.
+- A distance group has 7 places at least, enough to race.
 - With one group your athletes gain a little more than with several.
 - The goal is points at the conference meet, or at State in high school: what the group should score on paper and 5% more.
 - The head coach hires a coach for each group, can coach one group (not distance), and splits 45 places in college.
