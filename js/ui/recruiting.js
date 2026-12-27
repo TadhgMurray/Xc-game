@@ -8,6 +8,8 @@ import { fmtFlat } from '../game/bests.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestOfSeason } from '../game/proLife.js';
+import * as TF from '../game/tfCareer.js';
+import { markOf, markText } from '../data/marks.js';
 import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS } from '../game/programs.js';
 import { onPage, ask, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
 
@@ -49,18 +51,26 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
   const a = v.attrs;
   const facts = [
     ['Conference', `${esc(v.conf.name)}${p.div !== 'D1' ? `, <b>${esc(v.div.label)}</b>` : ''}`],
-    ['Program', `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
+    ['Program', v.tf ? esc(v.tf.line) : `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
     ['School', `Academics ${esc(a.academics)}, campus life ${esc(a.life)}, facilities ${esc(a.facilities)}<br><span class="muted">${esc(a.climate)}. ${esc(a.aid)}.</span>`],
-    ['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`],
-    ['Where', `${esc(p.region)} region, ${esc(v.dist.label.toLowerCase())}, home course ${esc(v.home?.name)}`],
+    ...(v.tf ? [] : [['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`]]),
+    ['Where', `${esc(p.region)} region, ${esc(v.dist.label.toLowerCase())}${v.tf ? '' : `, home course ${esc(v.home?.name)}`}`],
     ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
-    ...(visited ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
+    ...(visited && !v.tf ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
   ];
-  const me = { me: true, a: c.ath.a, first: c.ath.first, last: c.ath.last, yr: 0 };
-  const roster = visited && v.roster ? `<details class="roster-peek"><summary>Roster next season</summary><ol>${[...v.roster, me].sort((x, y) => ovr(y.a) - ovr(x.a)).map((/** @type {{ me?: boolean, a: K.Attrs, first: string, last: string, yr?: number }} */ m) => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.first)} ${esc(m.last)}${m.me ? ' (you)' : ` <small class="muted">${YEAR[Math.min(4, Math.max(1, m.yr ?? 0))]}</small>`}</span><b>${ovr(m.a)}</b></li>`).join('')}</ol></details>` : '';
+  const roommates = v.tf ? null : v.roster, me = { me: true, a: c.ath.a, first: c.ath.first, last: c.ath.last, yr: 0 };
+  const roster = visited && roommates ? `<details class="roster-peek"><summary>Roster next season</summary><ol>${[...roommates, me].sort((x, y) => ovr(y.a) - ovr(x.a)).map((/** @type {{ me?: boolean, a: K.Attrs, first: string, last: string, yr?: number }} */ m) => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.first)} ${esc(m.last)}${m.me ? ' (you)' : ` <small class="muted">${YEAR[Math.min(4, Math.max(1, m.yr ?? 0))]}</small>`}</span><b>${ovr(m.a)}</b></li>`).join('')}</ol></details>` : '';
   return `<article class="pcard" data-pid="${pid}"><span class="cl" style="background:${p.colors[0]}"></span><div class="pc-body">
     <div class="pc-h"><h4>${esc(p.name)}</h4>${offerTag(walkOn, sc)}${R.ensureRecruit(c).committed === pid && c.tier === 'hs' ? '<span class="tag green">Committed</span>' : ''}${visited ? '<span class="tag">Visited</span>' : ''}</div>
     <dl class="facts">${facts.map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>${roster}${actions ? `<div class="btn-row pc-act">${actions}</div>` : ''}</div></article>`;
+}
+
+/** What coaches see of someone in the sprints, jumps, throws or multis: the best marks, and the places at the big meets. @param {TF.TCareer} c */
+function tfProfile(c) {
+  const s = R.recruitScore(c), big = c.history.filter(placed).filter((h) => h.tier === 'hs' && bigMeet(h)).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
+  const prs = Object.entries(c.tf.prs).map(([ev, p]) => `<div><span class="label">${esc(eventName(ev))}</span><b class="num">${esc(markText(ev, markOf(ev, p), { tier: 'hs' }))}</b></div>`).join('');
+  return panel('What coaches see', `<div class="rprof"><div><span class="label">Recruit rating</span><span class="stars big-stars">${stars(R.recruitStars(s))}</span></div>${prs}<div><span class="label">Official visits left</span><b class="num">${R.ensureRecruit(c).visitsLeft}</b></div></div>
+    ${big.length ? `<ul class="sched">${big.map((h) => `<li><span class="wk">S${h.s}</span><span class="t">${esc(h.meet)}<small>${esc(eventName(h.event ?? 0))}</small></span><span class="rs">${ordinal(h.place)}, ${esc(markText(h.event ?? 0, markOf(h.event ?? 0, h), { tier: 'hs' }))}</span></li>`).join('')}</ul>` : ''}`);
 }
 
 /** @param {{ track?: boolean, key: string }} h */
@@ -72,6 +82,7 @@ const placed = (h) => !!h.place;
 const rated = (h) => !!h.rating;
 /** @param {Career} c */
 function profileHtml(c) {
+  if (TF.isTf(c)) return tfProfile(c);
   const s = R.recruitScore(c), b = R.best5k(c), hist = c.history.filter(placed).filter((h) => h.tier === 'hs');
   const br = hist.filter(rated).sort((x, y) => y.rating.pts - x.rating.pts)[0];
   const hs = hist.filter(bigMeet).sort((x, y) => y.s - x.s || x.place - y.place).slice(0, 6);
@@ -84,7 +95,7 @@ function profileHtml(c) {
 function leadLine(c, signing, opts) {
   const r = R.ensureRecruit(c), committed = r.committed ? prog(r.committed) : null;
   if (committed && (signing || c.year >= 4)) return `Committed to ${stop(committed.name)}`;
-  if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on.';
+  if (signing) return opts.some((o) => !o.walkOn) ? `Pick where you ${c.grp ? 'compete' : 'run'} in college.` : 'Nobody offered a scholarship, but you can walk on.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
   if (c.year < 4) return Object.values(r.interest).some((v) => Number(v) >= 20) ? 'Coaches are watching.' : 'No coaches are watching yet.';
   if (r.visitsLeft > 0) return 'Make your visits, then commit.';
@@ -97,7 +108,7 @@ const PAYS = { full: 'Full ride', partial: 'Partial', need: 'Need-based', none: 
 export function schoolRow(c, o, open, card) {
   const v = R.programCard(c, o.pid), p = v.p, mine = R.ensureRecruit(c).committed === o.pid;
   return `<details class="srow" data-pid="${o.pid}" ${open ? 'open' : ''}><summary><span class="cl" style="background:${p.colors[0]}"></span>
-    <span class="sr-n"><b>${esc(p.name)}</b><small>${mine ? 'Committed, ' : ''}${esc(v.div.short)}, ${esc(v.phil.label.toLowerCase())}</small></span>
+    <span class="sr-n"><b>${esc(p.name)}</b><small>${mine ? 'Committed, ' : ''}${esc(v.div.short)}, ${esc(v.tf ? v.tf.short : v.phil.label.toLowerCase())}</small></span>
     <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.visit ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
 }
 
@@ -117,7 +128,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
   const watchRow = (/** @type {[string, number]} */ [pid, v]) => {
     const p = prog(pid);
     let heat = 'Curious'; if (v >= 60) heat = 'Hot'; else if (v >= 40) heat = 'Warm';
-    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}, ${esc(PHIL[p.phil].label)}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
+    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}${c.grp ? '' : `, ${esc(PHIL[p.phil].label)}`}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
   };
   const list = signing ? `<div>${opts.map((o) => schoolRow(c, o, o.pid === open, o.pid === open ? cardOf(o) : '')).join('')}</div>` : opts.map(cardOf).join('');
   R.markRead(c); K.saveCareer(c);
@@ -170,13 +181,13 @@ function offLead(c) {
 }
 /** @param {App} app @param {Career} c @param {{ onDone: (f: Flash) => void }} o */
 export function offseasonScreen(app, c, { onDone }) {
-  const p = myProg(c), spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length, portal = c.phase === 'portal' ? c.portal : null;
-  const offer = (/** @type {{ pid: string, schol: K.Schol }} */ o) => pcard(c, o.pid, { schol: o.schol, season: c.season, spotOf: projectedSpot(c.ath, programRoster(c.seed, prog(o.pid), c.sex, c.season)), actions: `<button class="btn go" data-to="${o.pid}">Transfer here</button>` });
+  const p = myProg(c), spot = TF.isTf(c) ? TF.groupSpot(c, p).spot : 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length, portal = c.phase === 'portal' ? c.portal : null;
+  const offer = (/** @type {{ pid: string, schol: K.Schol }} */ o) => pcard(c, o.pid, { schol: o.schol, season: c.season, spotOf: TF.isTf(c) ? TF.groupSpot(c, prog(o.pid)).spot : projectedSpot(c.ath, programRoster(c.seed, prog(o.pid), c.sex, c.season)), actions: `<button class="btn go" data-to="${o.pid}">Transfer here</button>` });
   const main = portal
     ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section><div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`
     : `<div class="choice2">
-      <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
-      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= 5 || c.schol === 'need' || c.schol === 'none' ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
+      <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3>${TF.isTf(c) ? `<p>${esc(conferenceOf(p).name)}, ${esc(scholLabel(c.schol))}</p><p><b>#${spot} of ${TF.groupSpot(c, p).of}</b> in the ${TF.groupWord(c)}.</p>` : `<p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p>`}<button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
+      <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= TF.safeSpot(c) || c.schol === 'need' || c.schol === 'none' ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
   bandPage(app, {
     crumbs: `<span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,
@@ -191,6 +202,6 @@ export function offseasonScreen(app, c, { onDone }) {
     if (!b.dataset.to) return;
     const from = c.team.name; K.transferTo(c, b.dataset.to);
     const q = myProg(c), ph = PHIL[q.phil];
-    onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, { t: `Coach ${coachOf(c, q)} trains ${ph.label.toLowerCase()}: ${ph.detail}` }, { t: `New home course: ${courseName(q.home)}. ${distanceFromHome(c.region, q).label}.` }] });
+    onDone({ title: `Transferred to ${q.name}`, lines: [{ t: `From ${from} to ${q.name}: ${scholLabel(c.schol).toLowerCase()}.`, k: 'good' }, ...(TF.isTf(c) ? [] : [{ t: `Coach ${coachOf(c, q)} trains ${ph.label.toLowerCase()}: ${ph.detail}` }, { t: `New home course: ${courseName(q.home)}. ${distanceFromHome(c.region, q).label}.` }])] });
   } });
 }

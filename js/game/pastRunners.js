@@ -3,6 +3,7 @@
 import { fmtTime, ordinal, hashStr, list } from '../util.js';
 import { ovr, fullName } from '../sim/athlete.js';
 import { eventName } from '../data/courses.js';
+import { markOf, markText } from '../data/marks.js';
 import { careerHonors, honorText } from './awards.js';
 import { programById } from './programs.js';
 import { allPast, dropPast, keepPast } from './pastStore.js';
@@ -66,7 +67,7 @@ const big = (h) => (BIG[h.key] ?? 10) + ({ hs: 0, college: 20, pro: 30 }[h.tier]
 const MOST = 5;
 /** Up to five races to remember, oldest first, all of them from the results. @param {Career} c @returns {Moment[]} */
 export function moments(c) {
-  const h = c.history.filter((x) => Number(x.place) > 0 && Number(x.time) > 0 && !x.relay), won = h.filter((x) => x.place === 1);
+  const h = c.history.filter((x) => Number(x.place) > 0 && Number(rowMark(x)) > 0 && !x.relay), won = h.filter((x) => x.place === 1);
   const at = (/** @type {Result} */ x) => `${ordinal(Number(x.place))} of ${x.of}`;
   /** @type {[Result | undefined, (x: Result) => string][]} */
   const picks = [
@@ -74,7 +75,7 @@ export function moments(c) {
     [h.filter((x) => x.key === 'worlds').sort((a, b) => Number(a.place) - Number(b.place))[0], (x) => `${at(x)}, your best at the World Championships.`],
     [h.filter((x) => x.rating).sort((a, b) => (b.rating?.pts ?? 0) - (a.rating?.pts ?? 0))[0], (x) => `${at(x)} in ${fmtTime(Number(x.time), x.track ? 2 : 1)}, your best race by the ratings (${x.rating?.pts}).`],
     [won[0], () => 'Your first win.'],
-    [h.filter((x) => x.place === 2 && Number(x.win) > 0 && Number(x.time) - Number(x.win) < 2).sort((a, b) => (Number(a.time) - Number(a.win)) - (Number(b.time) - Number(b.win)))[0],
+    [h.filter((x) => x.place === 2 && Number(x.time) > 0 && Number(x.win) > 0 && Number(x.time) - Number(x.win) < 2).sort((a, b) => (Number(a.time) - Number(a.win)) - (Number(b.time) - Number(b.win)))[0],
       (x) => `2nd, by ${Math.max(0.01, Number(x.time) - Number(x.win)).toFixed(x.track ? 2 : 1)} s.`],
     [h[0], (x) => `${at(x)} in your first race.`],
   ];
@@ -84,6 +85,9 @@ export function moments(c) {
   return h.flatMap((x) => { const t = got.get(x); return t ? [moment(x, t)] : []; });
 }
 
+/** A result's mark: a time, or for a jump, a throw or a multi its millimeters or points. @param {Result} x */
+const rowMark = (x) => (x.track ? markOf(x.event ?? 0, x) : x.time);
+
 /** What's kept of a career. @param {Career} c @param {number} [now] @returns {Past} */
 export function pastOf(c, now = Date.now()) {
   const raced = c.history.filter((x) => x.place), end = raced[raced.length - 1], meets = [...new Set(c.history.map((x) => x.meet))];
@@ -92,13 +96,13 @@ export function pastOf(c, now = Date.now()) {
   return {
     v: 1, id: hashStr(`${c.seed}:${fullName(c.ath)}`).toString(36), at: now, first: c.ath.first, last: c.ath.last, sex: c.sex, team: c.team.name, color: c.team.colors[0],
     path: [...new Set([c.from?.name, c.prog ? programById(c.prog)?.name : null, c.tier === 'pro' || !c.from ? c.team.name : null].filter((x) => !!x).map(String))],
-    seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1 && !/^US team/.test(t.label)).length, peak: Math.max(c.peak ?? 0, ovr(a)),
-    end: end ? moment(end, `${ordinal(Number(end.place))} of ${end.of}${end.time ? ` in ${fmtTime(end.time, end.track ? 2 : 1)}` : ''}.`) : null,
+    seasons: c.season, races: raced.length, wins: raced.filter((x) => x.place === 1).length, titles: c.trophies.filter((t) => t.place === 1 && !/^US team/.test(t.label)).length, peak: Math.max(c.peak ?? 0, c.grp ? 0 : ovr(a)),
+    end: end ? moment(end, `${ordinal(Number(end.place))} of ${end.of}${rowMark(end) && !end.time ? `, ${markText(end.event ?? 0, rowMark(end), { tier: end.tier })}` : ''}${end.time ? ` in ${fmtTime(end.time, end.track ? 2 : 1)}` : ''}.`) : null,
     said: isLast(c), came: isLast(c) && c.history[c.history.length - 1]?.place ? whoCame(c) : '', moments: moments(c),
     trophies: c.trophies.map((t) => [t.label, t.place, t.s]), honors: careerHonors(c).map((x) => [honorText(x), x.s]),
-    prs: Object.entries(c.track?.prs ?? {}).flatMap(([ev, p]) => (p ? [/** @type {[number, number, string, number]} */ ([Number(ev), Number(cut(p.time)), p.meet, p.s])] : [])),
+    prs: Object.entries(c.track?.prs ?? {}).flatMap(([ev, p]) => (p ? [/** @type {[number, number, string, number]} */ ([Number(ev), Number(cut(markOf(ev, p))), p.meet, p.s])] : [])),
     met: Object.values(c.h2h).flatMap((x) => (x?.nm && x.w + x.l > 2 ? [/** @type {[string, string, number, number]} */ ([x.nm, x.tm ?? '', x.w, x.l])] : [])).sort((x, y) => y[2] + y[3] - x[2] - x[3]).slice(0, 8),
-    meets, res: c.history.map((x) => [x.s, Math.max(0, TIERS.indexOf(/** @type {Tier} */ (x.tier))), meets.indexOf(x.meet), x.track ? x.event ?? 0 : 0, Math.round(x.dist ?? 0), x.place ?? null, x.of ?? 0, cut(x.time)]),
+    meets, res: c.history.map((x) => [x.s, Math.max(0, TIERS.indexOf(/** @type {Tier} */ (x.tier))), meets.indexOf(x.meet), x.track ? x.event ?? 0 : 0, Math.round(x.dist ?? 0), x.place ?? null, x.of ?? 0, cut(rowMark(x))]),
   };
 }
 

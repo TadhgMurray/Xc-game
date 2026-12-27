@@ -56,6 +56,8 @@ import {
 } from './careerPanels.js';
 import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
 import { runOut } from './runOut.js';
+import { tfScreen, movePage } from './tfHub.js';
+import * as TF from '../game/tfCareer.js';
 
 export { animateRunner } from './careerCreate.js';
 export { fcText, fcMore } from './careerTrack.js';
@@ -126,6 +128,7 @@ export const setHubExtra = (fn) => { hubExtra = fn; };
 const PHASE_SCREEN = { recruit: signingDay, offseason, portal: offseason, 'pro-decision': proDecision, retire: summary };
 /** @param {App} app @param {Career} c */
 export function careerScreen(app, c) {
+  if (TF.isTf(c)) { tfHub(app, c); return; }
   const fn = c.phase ? PHASE_SCREEN[c.phase] : undefined;
   if (fn) { fn(app, c); return; }
   if (PL.pending(c)) { winter(app, c, () => hub(app, c)); return; }
@@ -136,6 +139,13 @@ function winter(app, c, done) {
   const races = () => winterPages(app, c, done), pages = () => { if (askWork(c)) workPage(app, c, races); else races(); };
   if (askNow(c)) todoPage(app, c, pages); else pages();
 }
+/** A career in the sprints, jumps, throws or multis has its own pages (tfHub.js), and these of ours. @param {App} app @param {Career} c @param {Flash | null} [flash] */
+function tfHub(app, c, flash) {
+  setCareerOwner(c.profile); setBookCareer(c);
+  tfScreen(app, c, flash, { signing: signingDay, offseason, summary, askRetire, askAbandon, recruiting: (a, k, done) => board(a, k, { back: done }), open: tfOpen });
+}
+/** @param {App} app @param {Career} c @param {Flash | null} [flash] */
+const tfOpen = (app, c, flash) => (TF.isTf(c) ? tfHub(app, c, flash) : hub(app, c, flash));
 /** @param {App} app @param {Career} c */
 const back = (app, c) => (/** @type {Flash} */ flash, /** @type {boolean} */ over) => (over ? seasonEnd : hub)(app, c, flash);
 
@@ -342,7 +352,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
     ${careerSeasons(c, foldRow)}
     ${open ? '' : diary}</div>
-  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}</div>`}` };
+  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}${TF.canMove(c) ? '<button class="btn small ghost" data-act="group">Change event group</button>' : ''}</div>`}` };
 }
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */
@@ -350,6 +360,7 @@ export const hubParts = { weekOf, weekButtons, pendingOf, acts: () => [...ACTS.k
 
 /** @param {App} app @param {Career} c @param {Flash | null} [flash] @param {Turn | null} [mp] */
 export function hub(app, c, flash, mp = null) {
+  if (TF.isTf(c)) { tfHub(app, c, flash); return; }
   const route = c.mp && 'team' in c.mp ? teamRoute : sharedRoute;
   if (c.mp && !mp && route) { route(app, c, flash); return; }
   if (!mp && !c.mp && hubExtra) mp = hubExtra(app, c) ?? null;
@@ -405,6 +416,7 @@ const ACTS = new Map(Object.entries({
   goal: (app, c) => goalPage(app, c, () => hub(app, c)),
   h2h: (app, c) => rivalsPage(app, c, () => hub(app, c)),
   recruit: (app, c) => board(app, c, { back: () => hub(app, c) }),
+  group: (app, c) => movePage(app, c, tfOpen),
   't-race': (app, c, W) => trackMeet(app, c, meetOf(W), true, { after: back(app, c), on: onward(app, c) }),
   't-sim': (app, c, W) => trackMeet(app, c, meetOf(W), false, { after: back(app, c), on: onward(app, c) }),
   't-rest': restMeet,
@@ -628,11 +640,12 @@ function signingDay(app, c) {
   board(app, c, { signing: true, onPro: canSkip(c) ? () => proDecision(app, c) : undefined, onSign: () => {
     const p = K.program(c);
     if (!p) throw new Error('signed, but with no college');
+    if (TF.isTf(c)) { tfHub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `${scholLabel(c.schol)}.`, k: 'good' }, { t: `You start at #${TF.groupSpot(c, p).spot} of ${TF.groupSpot(c, p).of} in the ${TF.groupWord(c)}.` }] }); return; }
     hub(app, c, { title: `Signed with ${c.team.name}`, lines: [{ t: `You join ${c.team.name} (${scholLabel(c.schol).toLowerCase()}).`, k: 'good' }, { t: `Coach ${coachOf(c, p)}: ${PHIL[p.phil].label.toLowerCase()}. ${PHIL[p.phil].detail}` }, { t: `You start at #${K.mySpot(c) ?? '—'} on their depth chart.` }] });
   } });
 }
 /** @param {App} app @param {Career} c */
-function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash} */ flash) => goalPage(app, c, () => hub(app, c, flash)) }); }
+function offseason(app, c) { offseasonScreen(app, c, { onDone: (/** @type {Flash} */ flash) => (TF.isTf(c) ? tfHub(app, c, flash) : goalPage(app, c, () => hub(app, c, flash))) }); }
 
 const others = () => (K.careerSlots.list().length > 1 ? ' Your other careers stay.' : '');
 /** The end of a career: asked first, since the save goes with it (a shared career's stays). @param {App} app @param {Career} c @param {() => void} yes */
