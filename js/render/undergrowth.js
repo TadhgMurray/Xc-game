@@ -9,7 +9,7 @@ import { woodCells } from './woodHide.js';
 /** the ground by the course the brush is known for, m from its edge */ const REACH = 46;
 /** how far out that is worked out to the 2 m */ const NIGH = 9;
 /** nothing that hides a fan (they stand to 3.3 m out) or hangs in the rope */ const CLEAR = 3.7;
-/** how many numbers a plant: x, y, the ground there, height, radius, kind, its own number */ export const PN = 7;
+/** how many numbers a plant: x, y, how far from the course's edge, height, radius, kind, its own number */ export const PN = 7;
 /** a bush, a sapling, a young tree gone up under the roof, the thicket behind, a fern */
 export const [BUSH, SAPLING, POLE, DARK, FERN] = [0, 1, 2, 3, 4];
 /** how far off each is drawn, m */ const FAR = [85, 100, 150, 140, 45];
@@ -31,7 +31,7 @@ export function brushOf(B) {
  * @param {Float32Array} T its trees (treesFlat)
  * @param {boolean} bare no leaves on them
  * @param {number[][]} [water] the water by it, seen from the course as it is
- * @returns {Generator<void, Float32Array>} PN numbers a plant (the ground's height left 0)
+ * @returns {Generator<void, Float32Array>} PN numbers a plant 
  */
 export function* plantUnder(B, way, T, bare, water = []) {
   const { X, Y, hwL, n } = way, C = 2, nx = B.nx * 4, ny = B.ny * 4, { x0, y0 } = B;
@@ -89,7 +89,7 @@ export function* plantUnder(B, way, T, bare, water = []) {
   }
   yield;
   /** @type {number[]} */ const out = [];
-  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ kind, /** @type {number} */ id) => { out.push(x, y, 0, h, r, kind, id); };
+  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ kind, /** @type {number} */ id, /** @type {number} */ e) => { out.push(x, y, e, h, r, kind, id); };
   for (let j = 0; j < ny; j++) {
     if (!(j % 40)) yield;
     for (let i = 0; i < nx; i++) {
@@ -102,15 +102,15 @@ export function* plantUnder(B, way, T, bare, water = []) {
       for (let g = 0; g < 2; g++) {
         const id = c * 2 + g, R = (/** @type {number} */ s) => hh(id * 31 + s, 5519), x = x0 + (i + R(1)) * C, y = y0 + (j + R(2)) * C, u = R(3);
         if (e < 20) {
-          if (!g && R(6) < 0.12 + thick * 0.35) put(x0 + (i + R(7)) * C, y0 + (j + R(8)) * C, 0.4 + R(9) * 0.3, 0.6 + R(10) * 0.35, FERN, id + 5e6);
+          if (!g && R(6) < 0.12 + thick * 0.35) put(x0 + (i + R(7)) * C, y0 + (j + R(8)) * C, 0.4 + R(9) * 0.3, 0.6 + R(10) * 0.35, FERN, id + 5e6, e);
           const bush = thick * 0.52, sap = bush + 0.015 + thick * 0.2;
           if (low[c]) continue;
-          if (u < bush) { const r = 0.6 + R(4) * 0.8; if (e > CLEAR + r - 0.4) put(x, y, r * 2.2, r, BUSH, id); }
-          else if (u < sap) put(x, y, 2.4 + R(5) * 3.6, 1, SAPLING, id);
-          else if (u > 0.97 && e > 6) put(x, y, 8 + R(5) * 6, 1.6, POLE, id);
+          if (u < bush) { const r = 0.6 + R(4) * 0.8; if (e > CLEAR + r - 0.4) put(x, y, r * 2.2, r, BUSH, id, e); }
+          else if (u < sap) put(x, y, 2.4 + R(5) * 3.6, 1, SAPLING, id, e);
+          else if (u > 0.97 && e > 6) put(x, y, 8 + R(5) * 6, 1.6, POLE, id, e);
         } else if (low[c]) continue;
-        else if (u < 0.04 + thick * 0.13) put(x, y, 2.6 + R(5) * 2.8, 1.6 + R(4) * 1.1, DARK, id);
-        else if (u > 0.982) put(x, y, 8 + R(5) * 7, 1.8, POLE, id);
+        else if (u < 0.04 + thick * 0.13) put(x, y, 2.6 + R(5) * 2.8, 1.6 + R(4) * 1.1, DARK, id, e);
+        else if (u > 0.982) put(x, y, 8 + R(5) * 7, 1.8, POLE, id, e);
       }
     }
   }
@@ -157,32 +157,39 @@ function hasNear(B, ci, cj) {
  * @param {number[]} to how far off each kind is drawn @param {ReturnType<typeof boundsOf>} full what of its cell each picture fills
  */
 export function underGeometry(P, leaves, to, full) {
-  const N = P.length / PN, V = new Float32Array(N * 4 * BV), U8 = new Uint8Array(V.buffer), U16 = new Uint16Array(V.buffer), I16 = new Int16Array(V.buffer), I = new Uint32Array(N * 6);
+  const cell = (/** @type {number} */ o) => { const [col, row, n] = KIND[P[o + 5]]; return row * (AW / SW) + col + Math.floor(hh(P[o + 6], 93) * n); };
+  const boxes = (/** @type {number} */ o) => /** @type {import('./brushArt.js').Box[]} */ (full.get(cell(o)));
+  let N = 0;
+  for (let o = 0; o < P.length; o += PN) N += boxes(o).length;
+  const V = new Float32Array(N * 4 * BV), U8 = new Uint8Array(V.buffer), U16 = new Uint16Array(V.buffer), I16 = new Int16Array(V.buffer), I = new Uint32Array(N * 6);
   // (in squares of SQ meters, each a piece of the mesh drawn or not: first index, how many, its box)
   /** @type {Map<number, number[]>} */ const sq = new Map();
   for (let o = 0; o < P.length; o += PN) { const q = (to[P[o + 5]] > 100 ? 1 : 0) + 2 * (Math.floor(P[o] / SQ) * 65536 + Math.floor(P[o + 1] / SQ)), c = sq.get(q); if (c) c.push(o); else sq.set(q, [o]); }
   const parts = new Float32Array(sq.size * 8), near = new Float32Array(sq.size);
   let np = 0, v = 0, t = 0;
   for (const c of sq.values()) {
+    c.sort((a, b) => P[a + 2] - P[b + 2]); // (those by the course first: from there they stand before the others, which are then drawn less of)
     const i0 = t;
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const o of c) {
-      const x = P[o], y = P[o + 1], z = P[o + 2] - 0.06, kind = P[o + 5], id = P[o + 6], [col, row, n, tall] = KIND[kind];
+      const x = P[o], y = P[o + 1], kind = P[o + 5], id = P[o + 6], tall = KIND[kind][3], at = cell(o), col = at % (AW / SW), row = Math.floor(at / (AW / SW)), H = tall * SH;
       const h = kind === BUSH || kind === FERN ? P[o + 4] * 2.5 : P[o + 3] * 1.06, w = (h / tall / 2) * (hh(id, 94) < 0.5 ? -1 : 1) * (kind === DARK ? 1.25 : 1), W = Math.abs(w);
-      const k = (kind === DARK ? 0.85 : 1.02) * (0.86 + 0.28 * hh(id, 91)), a = leaves[Math.floor(hh(id, 92) * leaves.length)], cell = col + Math.floor(hh(id, 93) * n), far = to[kind];
-      const [left, right, top] = /** @type {[number, number, number]} */ (full.get(row * (AW / SW) + cell));
-      for (let q = 0; q < 4; q++) {
-        const px = q & 1 ? right : left, up = q >> 1, side = (px / SW) * 2 - 1, e = (v + q) * BV;
-        V[e] = x; V[e + 1] = y; V[e + 2] = z;
-        U8[e * 4 + 12] = Math.min(255, a[0] * k * 255); U8[e * 4 + 13] = Math.min(255, a[1] * k * 255); U8[e * 4 + 14] = Math.min(255, a[2] * k * 255); U8[e * 4 + 15] = far;
-        U16[e * 2 + 8] = Math.round(((cell * SW + px) / AW) * 65535); U16[e * 2 + 9] = Math.round(((row * SH + (up ? top : tall * SH)) / AH) * 65535);
-        I16[e * 2 + 10] = Math.round(side * w * 100); I16[e * 2 + 11] = Math.round(up * h * (1 - top / (tall * SH)) * 100); I16[e * 2 + 12] = Math.round(h * 100);
+      const k = (kind === DARK ? 0.85 : 1.02) * (0.86 + 0.28 * hh(id, 91)), a = leaves[Math.floor(hh(id, 92) * leaves.length)], far = to[kind];
+      for (const [left, right, top, foot] of boxes(o)) {
+        for (let q = 0; q < 4; q++) {
+          const px = q & 1 ? right : left, py = q >> 1 ? top : foot, e = (v + q) * BV;
+          V[e] = x; V[e + 1] = y;
+          for (let i = 0; i < 3; i++) U8[e * 4 + 12 + i] = Math.min(255, a[i] * k * 255);
+          U8[e * 4 + 15] = far;
+          U16[e * 2 + 8] = Math.round(((col * SW + px) / AW) * 65535); U16[e * 2 + 9] = Math.round(((row * SH + py) / AH) * 65535);
+          I16[e * 2 + 10] = Math.round(((px / SW) * 2 - 1) * w * 100); I16[e * 2 + 11] = Math.round(h * (1 - py / H) * 100); I16[e * 2 + 12] = Math.round(h * 100);
+        }
+        I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], t); v += 4; t += 6;
       }
-      I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], t); v += 4; t += 6;
-      x0 = Math.min(x0, x - W); x1 = Math.max(x1, x + W); y0 = Math.min(y0, y - W); y1 = Math.max(y1, y + W); z0 = Math.min(z0, z); z1 = Math.max(z1, z + h);
+      x0 = Math.min(x0, x - W); x1 = Math.max(x1, x + W); y0 = Math.min(y0, y - W); y1 = Math.max(y1, y + W);
     }
     near[np / 8] = Math.max(...c.map((o) => to[P[o + 5]]));
-    parts.set([i0, t - i0, x0, y0, z0, x1, y1, z1], np); np += 8;
+    parts.set([i0, t - i0, x0, y0, 0, x1, y1, 0], np); np += 8;
   }
   return { V, I, P: parts, near };
 }

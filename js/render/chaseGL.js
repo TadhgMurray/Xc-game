@@ -303,7 +303,7 @@ void main() {
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     c2 * ${Z_A} - ${Z_B}, c2);
   vC = aC.rgb; vT = aW; vD = far;
-  vL = vec2(dot(uSun.xy, r) * sign(aN.x), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
+  vL = vec2(dot(uSun.xy, r) * clamp(aN.x * 3.0 / aN.z, -1.0, 1.0), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
 const FS_B = `#version 300 es
 precision highp float;

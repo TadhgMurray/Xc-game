@@ -111,15 +111,27 @@ export function halfArt(A, w, h, level = 1) {
   return B;
 }
 
-/** how much of each cell its plant fills, for a mesh with no empty edges to draw: the first and last column and the first row with
- * anything in it, by cell (its row times AW / SW, and its column) @param {Uint8Array} A @returns {Map<number, [number, number, number]>} */
+/** @typedef {[number, number, number, number]} Box the first column, the one past the last, the first row, the one past the last */
+/**
+ * The boxes to draw of each cell, none of its empty edges in them: one, or two where that is a good deal less to draw (a thin trunk, and
+ * the crown over it). By cell: its row times AW / SW, and its column. @param {Uint8Array} A @returns {Map<number, Box[]>}
+ */
 export function boundsOf(A) {
-  /** @type {Map<number, [number, number, number]>} */ const M = new Map();
+  /** @type {Map<number, Box[]>} */ const M = new Map();
   for (const [c, r, n, tall] of Object.values(ART)) for (let k = 0; k < n; k++) {
-    let a = SW, b = 0, top = tall * SH;
-    for (let y = 0; y < tall * SH; y++) for (let x = 0; x < SW; x++) if (A[((r * SH + y) * AW + (c + k) * SW + x) * 4 + 3]) { if (x < a) a = x; if (x > b) b = x; if (y < top) top = y; }
-    // (to whole pixels of its quarter size too)
-    M.set(r * (AW / SW) + c + k, [Math.floor(a / 4) * 4, Math.min(SW, Math.ceil((b + 1) / 4) * 4), Math.floor(top / 4) * 4]);
+    const H = tall * SH, L = new Int16Array(H).fill(SW), R = new Int16Array(H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < SW; x++) if (A[((r * SH + y) * AW + (c + k) * SW + x) * 4 + 3]) { if (x < L[y]) L[y] = x; if (x >= R[y]) R[y] = x + 1; }
+    /** the rows from a to b (to whole pixels of its quarter size too) @param {number} a @param {number} b @returns {Box} */
+    const box = (a, b) => {
+      while (a < b && !R[a]) a++;
+      let l = SW, q = 0;
+      for (let y = a; y < b; y++) { l = Math.min(l, L[y]); q = Math.max(q, R[y]); }
+      return [Math.floor(l / 4) * 4, Math.ceil(q / 4) * 4, Math.floor(a / 4) * 4, b];
+    };
+    const area = (/** @type {Box} */ [x0, x1, y0, y1]) => Math.max(0, x1 - x0) * (y1 - y0), all = box(0, H);
+    let best = [all], least = area(all) * 0.8;
+    for (let y = all[2] + 8; y < H - 4; y += 4) { const two = [box(0, y), box(y, H)], m = area(two[0]) + area(two[1]); if (m < least) { least = m; best = two; } }
+    M.set(r * (AW / SW) + c + k, best);
   }
   return M;
 }
