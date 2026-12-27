@@ -76,7 +76,7 @@ export function packRecruit(r) {
 // --- who has you on their list ------------------------------------------------------------------
 /** How many schools of each division look at a runner. No runner is watched by some 1,500 coaches, and most of them are nearby. */
 const LOOKING = /** @type {Partial<Record<import('./programs.js').Div, number>>} */ ({ D1: 66, D2: 28, D3: 28, NAIA: 14 });
-const EVERYWHERE = 80; // a program this good recruits the whole country
+const EVERYWHERE = 84; // a program this good recruits the whole country
 /** @type {{ k: string, list: Program[] } | null} the last list worked out: it is asked for every week */
 let LIST = null;
 /**
