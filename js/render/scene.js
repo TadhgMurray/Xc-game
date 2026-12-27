@@ -3,6 +3,7 @@
 // course runs into the screen. Far scenery is parallax tiles (backdrop.js); everything on the
 // course (trees, fans, tape, features) is world-locked and seeded per meter.
 
+import { underRoof } from './barn.js';
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
@@ -31,6 +32,7 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
+import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
 let ChaseViewCtor = null;
@@ -586,7 +588,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -634,6 +636,7 @@ export class Scene {
       this.sideDone = true;
       return true;
     });
+    P.push(() => this.pwOn !== true || this.view !== 'chase' || buildingsReady(this)); // (what stands behind the course, once the behind view has it)
     return P;
   }
 
@@ -1251,12 +1254,14 @@ export class Scene {
   // weather now; without it (track races), the venue's usual sky.
   /** @param {Ctx} ctx @param {number} dt */
   drawWeather(ctx, dt) {
-    const { W, H } = this, { st, dark, fog, rain, n } = this.sky();
+    const { W, H } = this, { st, dark, fog, rain, n: all } = this.sky();
+    // (none falls on a lens under a barn's roof)
+    const out = this.view === 'chase' && (all || st?.snowing) ? 1 - underRoof(this.track.features, (this.follow?.s ?? this.camS) - 5) : 1, n = Math.round(all * out);
     if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
     this.fog(ctx, fog);
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
-    if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
+    if (st?.snowing && this.flakes.length && out > 0) this.snowfall(ctx, dt, st, out);
     if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
   }
   /** the weather over the picture now */
@@ -1310,10 +1315,10 @@ export class Scene {
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
   }
   // Snow and sleet; in the pixel style flakes of one pixel, the bigger ones a little cross.
-  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st */
-  snowfall(ctx, dt, st) {
+  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st @param {number} out how much of it isn't kept off by a roof */
+  snowfall(ctx, dt, st, out) {
     const { W, H, pixel } = this, a = this.dpr, B = new PxBatch(), grey = '#c8d2de';
-    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
+    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160) * out));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
     for (const f of this.flakes.slice(0, nf)) {

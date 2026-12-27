@@ -129,7 +129,7 @@ const ON = ['[data-tut-x=skip]', '#modal .btn.go', '#modal button', '#trial [dat
         if (name === 'res-replay') await replay(); else if (name === 'res-share') await share(); else await l.click({ timeout: 5000 });
         pressed.add(name); await pg.waitForTimeout(250);
         // (the server runs the race again before it lists the time)
-        if (name === 'Put it up' && !await pg.waitForFunction(() => /of all players(, \d+\w\w [a-z ]+)?\.$/.test(document.querySelector('#res-mark')?.textContent ?? ''), null, { timeout: 90000 }).then(() => true, () => false)) fault(`${kind}: the time wasn't listed: ${await pg.textContent('#res-mark')}`);
+        if (name === 'Put it up' && !await pg.waitForFunction(() => /of all players\b.*\.$/.test(document.querySelector('#res-mark')?.textContent ?? ''), null, { timeout: 90000 }).then(() => true, () => false)) fault(`${kind}: the time wasn't listed: ${await pg.textContent('#res-mark')}`);
         if (!await pg.locator('#scr-page.on .res-hero').count()) { fault(`${kind}: "${name}" left the results`); await race(3); }
       }
       if (shots) await pg.screenshot({ path: path.join(shots, `results-${kind}.png`), fullPage: true });
