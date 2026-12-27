@@ -67,8 +67,8 @@ async function compare() {
           const kit = { primary: ['#232d4b', '#ffffff', '#7a1f2b'][i % 3], secondary: ['#f84c1e', '#b7a57a'][i % 2], style, shorts: '#131929' };
           const kk = k * f, at = (i * 5) % 16, px = 1 / kk;
           const spec = kind === 'b'
-            ? { kind, k: kk, at, look, kit, o: { gloves: false, bonk: false, bib: i % 2 === 0, hurdle: 0, turn: (i % 3) - 1, head: 1.1, px, headband: false } }
-            : { kind, k: kk, at, look, kit, pose: { height: look.height, gait: 1, arm: 1, intensity: [1, 1.22, 1.45][i % 3], lean: ((i % 7) - 1) * 0.07, bonk: i % 8 === 1, walk: i % 9 === 2 }, o: { gloves: i % 3 === 1, baton: i % 4 === 1 ? '#e2231a' : undefined, phase: at / 16, noBib: k < 14, head: 1.15, px, headband: i % 6 === 1 } };
+            ? { kind, k: kk, at, look, kit, o: { wear: null, bonk: false, bib: i % 2 === 0, hurdle: 0, turn: (i % 3) - 1, head: 1.1, px, headband: false } }
+            : { kind, k: kk, at, look, kit, pose: { height: look.height, gait: 1, arm: 1, intensity: [1, 1.22, 1.45][i % 3], lean: ((i % 7) - 1) * 0.07, bonk: i % 8 === 1, walk: i % 9 === 2 }, o: { wear: i % 3 === 1 ? { under: '#24262d', tights: null, sleeves: null, gloves: true, eyes: 'sun', oil: false, code: 'x' } : null, baton: i % 4 === 1 ? '#e2231a' : undefined, phase: at / 16, noBib: k < 14, head: 1.15, px, headband: i % 6 === 1 } };
           const W = Math.ceil(k * (kind === 'b' ? 0.95 : 1.9)) + 4, H = Math.ceil(k * 2.05) + 4, box = [W, H, Math.ceil(W / 2), H - 2];
           const o = { ss: kk > 24 ? 1 : 2, cover: kk > 24 ? 1 : 2 };
           const a = spritePixels(box, f, drawOf(spec), o, 1), B = await Promise.all(hands.map((w) => ask(w, { id: i, box, f, o, sun: 1, spec })));
@@ -107,7 +107,7 @@ async function lots() {
   const { openLot } = await import(/** @type {any} */ ('/js/render/spriteLot.js'));
   const ask = (/** @type {number} */ k) => ({ box: [k + 4, k * 2 + 8, (k + 4) >> 1, k * 2 + 6], f: 1, o: { ss: 1, cover: 1 }, sun: 1, spec: { kind: 'b', k, at: k % 16,
     look: { height: 1.7, skin: '#c68642', hair: '#2b1b10', hairStyle: 'short', shoe: '#f2f2f2', sock: '#ffffff' }, kit: { primary: '#232d4b', secondary: '#f84c1e', style: 'plain', shorts: '#131929' },
-    o: { gloves: false, bonk: false, bib: true, hurdle: 0, turn: 0, head: 1.1, px: 1 / k, headband: false } } });
+    o: { wear: null, bonk: false, bib: true, hurdle: 0, turn: 0, head: 1.1, px: 1 / k, headband: false } } });
   const w = new Worker('/js/spriteWorker.js', { type: 'module' }), sum = (/** @type {any} */ a) => (!a ? 'bad' : a.px.reduce((/** @type {number} */ s, /** @type {number} */ v) => (Math.imul(s, 31) + v) | 0, a.px.length));
   const go = (/** @type {any[]} */ Q) => new Promise((r, x) => {
     const got = /** @type {any[]} */ ([]); let msgs = 0;

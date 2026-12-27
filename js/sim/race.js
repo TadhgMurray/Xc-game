@@ -247,6 +247,7 @@ export class Race {
     // set by the modes that run a race, after it is made
     /** @type {boolean|undefined} a quick multiplayer race (ui/quickMulti.js) */ this.multi = undefined;
     /** @type {boolean|undefined} an online race (ui/lobby.js) */ this.online = undefined;
+    /** @type {string[]|undefined} whose skin shines: only seen (render/clothes.js) */ this.oil = undefined;
     /** @type {boolean|undefined} a league race (ui/leagueLive.js) */ this.league = undefined;
     /** @type {boolean|undefined} run live with others watching (league and team races) */ this.live = undefined;
     /** @type {boolean|undefined} a shared career's race (game/mpCareer.js) */ this.shared = undefined;

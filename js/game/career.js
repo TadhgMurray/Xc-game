@@ -227,6 +227,7 @@ export * from './careerMeet.js';
  * @property {Phase|null} [phase]
  * @property {boolean} [coached] an athlete in a coach's save (coach.js), which saves it
  * @property {SharedLink|TeamLink} [mp]
+ * @property {string} [oil] the week it was used (oil.js)
  * @property {string|null} [prog] the college program
  * @property {Schol} [schol]
  * @property {{season:number, sch?:Record<string, {p:number}>, str?:Record<string, number>, adj:Record<string, number>, base?:number,

@@ -38,10 +38,11 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /**
  * The side view's pose: phase, how hard they run, lean (leanIn: n frames on); jp over a barrier, down fallen, dip at the line.
  * @typedef {{ phase: number, intensity: number, lean: number, leanIn?: (n: number) => number, bonk?: boolean, walk?: boolean,
- *   gloves?: boolean, jp?: unknown, down?: number, dip?: number }} SideOpts
+ *   wear?: Wear | null, jp?: unknown, down?: number, dip?: number }} SideOpts
  */
 /** @typedef {(x: CanvasRenderingContext2D, X: number, Y: number, f: number) => void} DrawFine */
 /** @typedef {import('./spriteBake.js').Spec} Spec */
+/** @typedef {import('./clothes.js').Wear} Wear */
 
 /** runner -> an id for sprite keys, and the sprites they last had by frame of the stride */
 const ids = new WeakMap(), lasts = new WeakMap();
@@ -111,7 +112,7 @@ function teamName(view, kb, teamKey, fr) {
 /**
  * A runner as drawn from the side, kept from frame to frame: how they're drawn, and their sprites' names, each made once (made again
  * every frame, with all that goes to make a sprite there already was, they were half of what a runner cost here).
- * @typedef {{ id: number, k: number, run: number, pace: Pace, flags: number, bonk: SideOpts['bonk'], walk: SideOpts['walk'], gloves: SideOpts['gloves'],
+ * @typedef {{ id: number, k: number, run: number, pace: Pace, flags: number, bonk: SideOpts['bonk'], walk: SideOpts['walk'], wear: Wear | null,
  *   baton: DrawnRunner['baton'], names: Map<number, string>, primary: string, secondary: string, teamKey: string }} Beside
  */
 /** @type {WeakMap<DrawnRunner, Beside>} */
@@ -123,12 +124,12 @@ const headAt = (k) => 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
 /** @param {DrawnRunner} r @param {SideOpts} o @param {number} k @param {number} t race time @returns {Beside} */
 // eslint-disable-next-line max-params -- side's own
 function besideOf(r, o, k, t) {
-  const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.walk ? 2 : 0) + (o.gloves ? 1 : 0);
+  const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.walk ? 2 : 0), wear = o.wear ?? null;
   let w = besides.get(r);
-  if (!w) besides.set(r, (w = { id: idOf(r), k, run: -1, pace: newPace(), flags, bonk: o.bonk, walk: o.walk, gloves: o.gloves, baton: r.baton, names: new Map(), primary: '', secondary: '', teamKey: '' }));
+  if (!w) besides.set(r, (w = { id: idOf(r), k, run: -1, pace: newPace(), flags, bonk: o.bonk, walk: o.walk, wear, baton: r.baton, names: new Map(), primary: '', secondary: '', teamKey: '' }));
   const run = gaitNow(w.pace, r, t);
-  if (w.k !== k || w.run !== run || w.flags !== flags || w.baton !== r.baton) {
-    w.k = k; w.run = run; w.flags = flags; w.bonk = o.bonk; w.walk = o.walk; w.gloves = o.gloves; w.baton = r.baton; w.names.clear();
+  if (w.k !== k || w.run !== run || w.flags !== flags || w.wear !== wear || w.baton !== r.baton) {
+    w.k = k; w.run = run; w.flags = flags; w.bonk = o.bonk; w.walk = o.walk; w.wear = wear; w.baton = r.baton; w.names.clear();
   }
   if (w.primary !== kit.primary || w.secondary !== kit.secondary) { w.primary = kit.primary; w.secondary = kit.secondary; w.teamKey = `${kit.primary}|${kit.secondary}`; }
   return w;
@@ -138,7 +139,7 @@ function nameAt(w, at, lean) {
   const i = Math.round(lean / 0.07) * 8 + at;
   let n = w.names.get(i);
   if (n === undefined) {
-    n = `s${w.id}|${w.k}|${at}|${lean.toFixed(2)}|${w.run}|${w.flags & 4 ? 1 : 0}${w.flags & 2 ? 1 : 0}${w.flags & 1}|${w.baton ?? ''}`;
+    n = `s${w.id}|${w.k}|${at}|${lean.toFixed(2)}|${w.run}|${w.flags & 4 ? 1 : 0}${w.flags & 2 ? 1 : 0}|${w.baton ?? ''}|${w.wear?.code ?? ''}`;
     w.names.set(i, n);
   }
   return n;
@@ -148,12 +149,12 @@ function sideSpec(r, w, at, lean) {
   const look = r.ath.look, k = w.k;
   return { kind: 's', k, at, look, kit: kitFor(r.team),
     pose: { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: 1, run: w.run, lean, bonk: w.bonk, walk: w.walk },
-    o: { gloves: w.gloves, phase: phaseOf(at), noBib: k < 14, baton: r.baton, head: headAt(k), px: 1 / k, headband: headband(r) } };
+    o: { wear: w.wear, phase: phaseOf(at), noBib: k < 14, baton: r.baton, head: headAt(k), px: 1 / k, headband: headband(r) } };
 }
 /**
  * A runner as drawn from behind, kept from frame to frame: how they're drawn (o, as of this frame), and their sprites' names, each made
  * once (made again every frame, with all that goes to make a sprite there already was, they were a sixth of a race's garbage).
- * @typedef {{ o: BackOpts, seen: number, look: DrawnRunner['ath']['look'], kit: ReturnType<typeof kitFor>, flags: number, run: number, baton: string, names: Map<number, string>,
+ * @typedef {{ o: BackOpts, seen: number, look: DrawnRunner['ath']['look'], kit: ReturnType<typeof kitFor>, flags: number, run: number, baton: string, wear: Wear | null, names: Map<number, string>,
  *   teamKey: string, primary: string, secondary: string, keyAt: (at: number, kk: number, tn: number) => string,
  *   specAt: (at: number, kk: number, tn: number) => Spec, now: Now }} Behind
  */
@@ -167,11 +168,11 @@ const LOOK_AGAIN = 8;
 const behinds = new WeakMap();
 /** @param {DrawnRunner} r @param {BackOpts} o @returns {Behind} */
 function behindOf(r, o) {
-  const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.gloves ? 2 : 0) + (o.bib ? 1 : 0), baton = o.baton ?? '';
+  const kit = kitFor(r.team), flags = (o.bonk ? 4 : 0) + (o.bib ? 1 : 0), baton = o.baton ?? '', wear = o.wear ?? null;
   let w = behinds.get(r);
   if (!w) behinds.set(r, (w = newBehind(r, o, kit)));
   const run = gaitFor(r, o.bonk);
-  if (w.flags !== flags || w.baton !== baton || w.run !== run) { w.flags = flags; w.run = run; w.baton = baton; w.names.clear(); w.now.pp?.forget(w.now); }
+  if (w.flags !== flags || w.wear !== wear || w.baton !== baton || w.run !== run) { w.flags = flags; w.run = run; w.baton = baton; w.wear = wear; w.names.clear(); w.now.pp?.forget(w.now); }
   if (w.primary !== kit.primary || w.secondary !== kit.secondary) {
     w.primary = kit.primary; w.secondary = kit.secondary; w.teamKey = `${kit.primary}|${kit.secondary}`;
   }
@@ -182,7 +183,7 @@ function behindOf(r, o) {
 function newBehind(r, o, kit) {
   const id = idOf(r), names = new Map();
   /** @type {Behind} */
-  const w = { o, seen: -99, look: r.ath.look, kit, flags: 0, run: -1, baton: '', names, teamKey: '', primary: '', secondary: '',
+  const w = { o, seen: -99, look: r.ath.look, kit, flags: 0, run: -1, baton: '', wear: null, names, teamKey: '', primary: '', secondary: '',
     // at: the stride frame, kk: the size, tn: how they're turned
     keyAt: (at, kk, tn) => {
       const c = (kk * 8 + at) * 3 + tn + 1;
@@ -190,7 +191,7 @@ function newBehind(r, o, kit) {
       if (key === undefined) {
         if (names.size >= 64) names.clear();
         const q = w.flags;
-        names.set(c, (key = `b${id}|${kk}|${at}|${tn}|${q >> 2}${(q >> 1) & 1}${q & 1}|${w.run}|${w.baton}`));
+        names.set(c, (key = `b${id}|${kk}|${at}|${tn}|${q >> 2}${q & 1}|${w.run}|${w.baton}|${w.wear?.code ?? ''}`));
       }
       return key;
     },
@@ -803,7 +804,7 @@ export class PixelPeople {
         x.translate(X, Y); x.scale(k, -k);
         if (down) { x.translate(0, -0.06 * down); x.rotate(-down * 1.45); } else if (dip) x.rotate(-dip * 0.95);
         drawRunnerFigure(x, pose, r.ath.look, kitFor(r.team),
-            { gloves: o.gloves, phase: o.phase, noBib: k < 14, baton: r.baton, head: headAt(k), px: 1 / k,
+            { wear: o.wear, phase: o.phase, noBib: k < 14, baton: r.baton, head: headAt(k), px: 1 / k,
                 headband: headband(r) });
       }, this.ss(k));
     };

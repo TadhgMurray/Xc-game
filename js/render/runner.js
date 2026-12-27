@@ -16,6 +16,7 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
 /** @typedef {import('./sceneryShared.js').KitStyle} KitStyle */
 /** @typedef {import('./sceneryShared.js').TeamLook} TeamLook */
 /** @typedef {import('./sceneryShared.js').Fan} Fan */
+/** @typedef {import('./clothes.js').Wear} Wear */
 /** @typedef {{ kx: number, ky: number, ax: number, ay: number, fx: number, fy: number, drop: number }} Leg */
 /** @typedef {{ ex: number, ey: number, hx: number, hy: number, sa: number, ef: number }} Arm */
 /**
@@ -29,12 +30,12 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
  */
 /**
  * px (the pixel style): meters per pixel; head: head size; baton: its color.
- * @typedef {{ px?: number, gloves?: boolean, phase?: number, noBib?: boolean, baton?: string | null,
+ * @typedef {{ px?: number, wear?: Wear | null, phase?: number, noBib?: boolean, baton?: string | null,
  *   head?: number, headband?: boolean }} FigureOpts
  */
 /**
  * turn (-1 to 1): a three-quarter view; hurdle: how far over a barrier.
- * @typedef {{ turn?: number, bonk?: boolean, hurdle?: number, gloves?: boolean, bib?: boolean,
+ * @typedef {{ turn?: number, bonk?: boolean, hurdle?: number, wear?: Wear | null, bib?: boolean,
  *   head?: number, baton?: string | null, headband?: boolean, px?: number, run?: number }} BackOpts run: gait.js gaitOf (a race: not given)
  */
 /** @typedef {import('./sceneryShared.js').Seg} Seg */
@@ -179,8 +180,8 @@ export function shoulderOf(pose, k) {
  */
 
 /** @param {Fig} F @param {Leg} L @param {boolean} far */
-function figureLeg({ ctx, pose: { hipY }, look, kit, k, u }, L, far) {
-  const sk = far ? shade(look.skin, -0.28) : look.skin;
+function figureLeg({ ctx, pose: { hipY }, look, kit, opts, k, u }, L, far) {
+  const W = opts.wear, skin = W?.tights ?? look.skin, sk = far ? shade(skin, -0.28) : skin, sock = W?.tights ?? look.sock;
   const Kx = L.kx, Ky = hipY + L.ky, Ax = L.ax, Ay = hipY + L.ay;
   /** @param {number} t */
   const down = (t) => [Kx + (Ax - Kx) * t, Ky + (Ay - Ky) * t];
@@ -188,7 +189,8 @@ function figureLeg({ ctx, pose: { hipY }, look, kit, k, u }, L, far) {
   limb(ctx, [L.kx * 0.15, hipY + L.ky * 0.15, Kx, Ky], [0.15 * k, 0.095 * k, 0.006 * k], sk); // thigh
   limb(ctx, [Kx, Ky, cx, cy], [0.095 * k, 0.1 * k, 0.006 * k], sk); // the calf swells behind the upper third
   limb(ctx, [cx, cy, Ax, Ay], [0.1 * k, 0.058 * k], sk);
-  limb(ctx, [sx0, sy0, Ax, Ay], [0.066 * k, 0.062 * k], far ? shade(look.sock, -0.2) : look.sock);
+  limb(ctx, [sx0, sy0, Ax, Ay], [0.066 * k, 0.062 * k], far ? shade(sock, -0.2) : sock);
+  if (W?.oil && !far && !W.tights) shine(ctx, look.skin, u, [L.kx * 0.6 + 0.02 * k, hipY + L.ky * 0.6, Kx + 0.02 * k, Ky], [Kx + (cx - Kx) * 0.4 + 0.012 * k, Ky + (cy - Ky) * 0.4, cx + 0.012 * k, cy]);
   shoe(ctx, [Ax, Ay, L.fx, hipY + L.fy], k, far ? [shade(look.shoe, -0.25), '#c9c6bd'] : [look.shoe, '#f4f2ea']);
   // shorts leg: wide at the seat, a square hem across the thigh
   const hx = L.kx * 0.4, hy = hipY + L.ky * 0.4;
@@ -206,13 +208,17 @@ function figureLeg({ ctx, pose: { hipY }, look, kit, k, u }, L, far) {
  * strap over the shoulder.
  * @param {Fig} F @param {Arm} A @param {boolean} far
  */
-function figureArm({ ctx, look, kit, opts, k, S }, A, far) {
-  const sk = far ? shade(look.skin, -0.28) : look.skin;
+function figureArm({ ctx, look, kit, opts, k, u, S }, A, far) {
+  const W = opts.wear, bare = far ? shade(look.skin, -0.28) : look.skin, dark = (/** @type {string} */ c) => (far ? shade(c, -0.25) : c), sk = W?.under ? dark(W.under) : bare;
   const Ex = S.x + A.ex, Ey = S.y + A.ey, Hx = S.x + A.hx, Hy = S.y + A.hy;
   limb(ctx, [S.x, S.y, Ex, Ey], [0.09 * k, 0.065 * k, 0.004 * k], sk);
   limb(ctx, [Ex, Ey, Hx, Hy], [0.065 * k, 0.05 * k], sk);
+  if (W?.sleeves) { // (from the middle of the upper arm to the wrist)
+    const col = dark(W.sleeves);
+    limb(ctx, [S.x + A.ex * 0.55, S.y + A.ey * 0.55, Ex, Ey], [0.082 * k, 0.07 * k], col); limb(ctx, [Ex, Ey, Hx, Hy], [0.07 * k, 0.054 * k], col);
+  } else if (W?.oil && !far && !W.under) shine(ctx, look.skin, u, [S.x + A.ex * 0.4, S.y + A.ey * 0.4, Ex, Ey], [Ex + (Hx - Ex) * 0.25, Ey + (Hy - Ey) * 0.25 + 0.01 * k, Ex + (Hx - Ex) * 0.7, Ey + (Hy - Ey) * 0.7 + 0.01 * k]);
   const glove = far ? '#2a2a2a' : '#3b3b3b';
-  ellipses(ctx, opts.gloves ? glove : sk, [[Hx + (Hx - Ex) * 0.12, Hy + (Hy - Ey) * 0.12, 0.042 * k, 0.034 * k, Math.atan2(Hy - Ey, Hx - Ex)]]);
+  ellipses(ctx, W?.gloves ? glove : bare, [[Hx + (Hx - Ex) * 0.12, Hy + (Hy - Ey) * 0.12, 0.042 * k, 0.034 * k, Math.atan2(Hy - Ey, Hx - Ex)]]);
   strokePath(ctx, far ? shade(kit.primary, -0.25) : kit.primary, 0.1 * k, [S.x, S.y, S.x + A.ex * 0.18, S.y + A.ey * 0.18]);
 }
 
@@ -273,6 +279,7 @@ export function drawRunnerFigure(ctx, pose, look, kit, opts = {}) {
   // neck and head
   const hx = sx + Math.sin(pose.lean + pose.headTilt) * 0.17 * k, hy = hipY + sy + Math.cos(pose.lean) * 0.15 * k;
   strokePath(ctx, look.skin, 0.075 * k, [sx, hipY + sy, hx * 0.5 + sx * 0.5, (hy + hipY + sy) / 2]);
+  if (opts.wear?.under) strokePath(ctx, opts.wear.under, 0.095 * k, [sx, hipY + sy - 0.02 * k, sx + (hx - sx) * 0.22, hipY + sy + (hy - hipY - sy) * 0.22]);
   drawHead(ctx, [hx, hy, 0.105 * k * (opts.head ?? 1)], look, kit, opts);
   figureArm(F, arms[1], false);
   if (!opts.baton) return;
@@ -321,8 +328,8 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
       }
       break;
     case 'cap':
-      cap(kit.secondary, [0, 0.1, 1.05, Math.PI * 0.05, Math.PI * 0.98]);
-      ctx.fillRect(x + r * 0.4, y + r * 0.08, r * 1.1, r * 0.28);
+      cap(look.hair, [-0.06, 0.02, 1.02, Math.PI * 0.72, Math.PI * 1.16]); // the hair at the back, under it and out of its gap
+      sideCap(ctx, [x, y, r], kit.secondary);
       break;
     case 'bun':
       cap(look.hair, [-0.05, 0.1, 1.04, Math.PI * 0.08 + hl, Math.PI * 1.05]);
@@ -334,12 +341,35 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
     ctx.strokeStyle = kit.secondary; ctx.lineWidth = r * 0.3;
     ctx.beginPath(); ctx.arc(x, y, r * 0.98, Math.PI * 0.2, Math.PI * 0.9); ctx.stroke();
   }
+  if (opts.wear?.eyes) { sideGlasses(ctx, [x, y, r], opts.wear.eyes, opts.px ?? 0); if (opts.wear.eyes === 'sun') return; }
+  if (opts.wear?.oil) ellipses(ctx, shade(look.skin, 0.4), [[x + r * 0.42, y - r * 0.42, Math.max(r * 0.16, (opts.px ?? 0) * 0.55), Math.max(r * 0.14, (opts.px ?? 0) * 0.5)]]);
   if (!opts.px) return;
   // the pixel style: an eye, at least a pixel
   const e = Math.max(r * 0.13, opts.px * 0.55);
   ctx.fillStyle = shade(look.skin, -0.7); ctx.fillRect(x + r * 0.52 - e, y + r * 0.02 - e, e * 2, e * 2);
 }
 
+/** oil on bare skin: a narrow light down each limb, a pixel wide at least @param {CanvasRenderingContext2D} ctx @param {string} skin @param {number} u meters a pixel @param {...Seg} L */
+function shine(ctx, skin, u, ...L) { const w = Math.max(0.026, u * 0.8); for (const s of L) limb(ctx, s, [w, w * 0.8], shade(skin, 0.42)); }
+/** A running cap from the side: its crown in panels, a button on top, the band and the strap around the back with a gap over it, the peak out in front and a little
+ * down. @param {CanvasRenderingContext2D} ctx @param {number[]} at [x, y, r], y up @param {string} col */
+function sideCap(ctx, [x, y, r], col) {
+  const X = (/** @type {number} */ a) => x + r * a, Y = (/** @type {number} */ b) => y + r * b, dark = shade(col, -0.3);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X(0.98), Y(0.2));
+  ctx.bezierCurveTo(X(0.98), Y(0.95), X(0.5), Y(1.2), X(-0.05), Y(1.2)); ctx.bezierCurveTo(X(-0.62), Y(1.2), X(-1.02), Y(0.92), X(-1.08), Y(0.5));
+  ctx.lineTo(X(-0.72), Y(0.42)); ctx.lineTo(X(-0.66), Y(0.12)); ctx.closePath(); ctx.fill();
+  fillPath(ctx, dark, [X(-1.1), Y(0.2), X(-0.6), Y(0.1), X(-0.6), Y(0.26), X(-1.1), Y(0.36)]); // the strap
+  ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = r * 0.12; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(X(-0.02), Y(1.16)); ctx.quadraticCurveTo(X(0.32), Y(0.75), X(0.28), Y(0.24)); ctx.moveTo(X(-0.08), Y(1.16)); ctx.quadraticCurveTo(X(-0.5), Y(0.8), X(-0.52), Y(0.3)); ctx.stroke(); ctx.lineCap = 'round';
+  fillPath(ctx, dark, [X(0.5), Y(0.34), X(1.02), Y(0.34), X(1.82), Y(0.06), X(1.74), Y(-0.08), X(0.95), Y(0.1), X(0.5), Y(0.12)]); // the peak
+}
+/** Glasses from the side: a lens and the arm back to the ear. @param {CanvasRenderingContext2D} ctx @param {number[]} at [x, y, r], y up @param {'clear' | 'sun'} kind @param {number} px meters a pixel */
+function sideGlasses(ctx, [x, y, r], kind, px) {
+  const t = Math.max(r * 0.12, px * 0.9), h = Math.max(r * 0.42, px * 1.6), top = y + r * 0.26;
+  ctx.fillStyle = '#1d1f26'; ctx.fillRect(x - r * 0.2, top - t, r * 1.05, t);
+  if (kind === 'sun') { ctx.fillRect(x + r * 0.36, top - h, r * 0.62, h); ctx.fillStyle = '#5b6c8c'; ctx.fillRect(x + r * 0.66, top - t * 1.6, Math.max(r * 0.18, px * 0.9), t * 0.9); return; }
+  ctx.fillStyle = '#d3e2ea'; ctx.fillRect(x + r * 0.36, top - h - t * 0.4, r * 0.6, h - t * 0.6);
+}
 /**
  * What the runner from behind shares: px the size in pixels a meter, the bob and sway of the
  * stride, the hip and shoulder heights, and the three-quarter turn (at its size, tsd its side).
@@ -362,7 +392,7 @@ export const turnOf = (ang, k) => (k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1,
 // eslint-disable-next-line max-params -- the call shape chase.js uses
 export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   const px = s * ((look.height || 1.75) / 1.75);
-  if (px < 9) { backBlocks(ctx, [x, y, px, phase], look, kit); return; }
+  if (px < 9) { backBlocks(ctx, [x, y, px, phase], o.wear?.tights ? { ...look, skin: o.wear.tights } : look, kit); return; }
   ctx.save();
   ctx.translate(x, y); ctx.scale(px, px);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -382,6 +412,7 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   if (behind) backLower(B, off); // the heel coming up is nearer the camera than the shorts
   const hx = B.sway * 0.6 - tn * 0.012, hy = B.sh - 0.195;
   limb(ctx, [hx, B.sh + 0.02, hx, hy + 0.06], [0.122, 0.108], shade(look.skin, -0.1)); // the neck, in the head's shadow
+  if (o.wear?.under) limb(ctx, [hx, B.sh + 0.02, hx, B.sh - 0.05], [0.14, 0.128], shade(o.wear.under, -0.12));
   backSinglet(B);
   ctx.restore(); // the head is not squeezed, but turns
   backHead(B, [hx, hy, 0.1 * (o.head ?? 1), 0.117 * (o.head ?? 1)], phase);
@@ -399,7 +430,7 @@ function backBlocks(ctx, [x, y, px, phase], look, kit) {
   ctx.fillStyle = look.skin;
   ctx.fillRect(x - 0.12 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, Math.sin(phase - 2.57)) * 0.35) * px);
   ctx.fillRect(x + 0.04 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, -Math.sin(phase - 2.57)) * 0.35) * px);
-  ctx.fillStyle = look.hair; ctx.fillRect(x - 0.1 * px, y - (1.72 + bob) * px, 0.2 * px, 0.22 * px);
+  ctx.fillStyle = look.hairStyle === 'cap' ? kit.secondary : look.hair; ctx.fillRect(x - 0.1 * px, y - (1.72 + bob) * px, 0.2 * px, 0.22 * px);
 }
 
 /** how much higher a meter farther on is seen, from behind and a little above */
@@ -425,27 +456,30 @@ function backLegs({ sway, hipY, o }, legs) {
   return G[0].z > G[1].z ? G : [G[1], G[0]];
 }
 /** @param {Back} B @param {BackLeg} g */
-function backThigh({ ctx, look, hipY }, g) {
-  limb(ctx, [g.hx, hipY + 0.06, g.kx, g.kneeY], [0.155, 0.1, 0.008], look.skin);
+function backThigh({ ctx, look, o, px, hipY }, g) {
+  limb(ctx, [g.hx, hipY + 0.06, g.kx, g.kneeY], [0.155, 0.1, 0.008], o.wear?.tights ?? look.skin);
+  if (o.wear?.oil && !o.wear.tights && g.kneeY - hipY > 0.25) shine(ctx, look.skin, 1 / px, [g.kx - 0.022, hipY + (g.kneeY - hipY) * 0.62, g.kx - 0.018, g.kneeY - 0.03]);
 }
 /** the calf, sock and shoe @param {Back} B @param {BackLeg} g */
-function backLower({ ctx, look, kit, px }, { kx, kneeY, ax: fx, ay, tip, side }) {
+function backLower({ ctx, look, kit, o, px }, { kx, kneeY, ax: fx, ay, tip, side }) {
+  const leg = o.wear?.tights ?? look.skin;
   const cy = kneeY + (ay - kneeY) * 0.35, cxx = kx + (fx - kx) * 0.35;
-  limb(ctx, [kx, kneeY, cxx, cy], [0.1, 0.112, 0.006], look.skin);
-  limb(ctx, [cxx, cy, fx, ay], [0.112, 0.062], look.skin);
+  limb(ctx, [kx, kneeY, cxx, cy], [0.1, 0.112, 0.006], leg);
+  limb(ctx, [cxx, cy, fx, ay], [0.112, 0.062], leg);
   if (ay - kneeY > 0.25 && px > 36) {
     // calf definition: a shadow down the inner head, light on the outer one, the crease behind the knee
     const ix = -side * 0.026, ox = side * 0.03;
-    limb(ctx, [kx + ix * 0.7, kneeY + 0.05, cxx + ix, cy + 0.1], [0.045, 0.02], shade(look.skin, -0.07));
-    limb(ctx, [kx + ox * 0.7, kneeY + 0.06, cxx + ox, cy + 0.05], [0.03, 0.014], shade(look.skin, 0.05));
-    ctx.strokeStyle = shade(look.skin, -0.16); ctx.lineWidth = 0.008;
+    limb(ctx, [kx + ix * 0.7, kneeY + 0.05, cxx + ix, cy + 0.1], [0.045, 0.02], shade(leg, -0.07));
+    limb(ctx, [kx + ox * 0.7, kneeY + 0.06, cxx + ox, cy + 0.05], [0.03, 0.014], shade(leg, 0.05));
+    ctx.strokeStyle = shade(leg, -0.16); ctx.lineWidth = 0.008;
     ctx.beginPath();
     ctx.moveTo(kx - 0.03, kneeY - 0.005);
     ctx.quadraticCurveTo(kx, kneeY + 0.012, kx + 0.03, kneeY - 0.005);
     ctx.stroke();
   }
+  if (o.wear?.oil && !o.wear.tights && ay - kneeY > 0.2) shine(ctx, look.skin, 1 / px, [kx + (fx - kx) * 0.15 - 0.022, kneeY + (ay - kneeY) * 0.16, cxx - 0.024, cy + 0.06]);
   const dl = Math.hypot(fx - kx, ay - kneeY) || 1, sk = 0.045; // sock: a short band at the ankle, along the shin
-  limb(ctx, [fx - ((fx - kx) / dl) * sk, ay - ((ay - kneeY) / dl) * sk, fx, ay], [0.07, 0.068], look.sock || '#ffffff');
+  limb(ctx, [fx - ((fx - kx) / dl) * sk, ay - ((ay - kneeY) / dl) * sk, fx, ay], [0.07, 0.068], o.wear?.tights ?? (look.sock || '#ffffff'));
   const sole = kit.shorts === '#ffffff' ? '#dddddd' : '#f1f1ec', shoeC = look.shoe || '#ff5a36';
   if (tip < 0.5) {
     // heel counter of a planted (or just-lifting) shoe
@@ -473,13 +507,17 @@ function backLower({ ctx, look, kit, px }, { kx, kneeY, ax: fx, ay, tip, side })
  * An arm: the elbow swings back and up, close in to the body; the far arm tucks in behind it.
  * @param {Back} B @param {number} side @param {number} back
  */
-function backArm({ ctx, look, o, sway, sh, at, tsd }, side, back) {
+function backArm({ ctx, look, o, px, sway, sh, at, tsd }, side, back) {
   const tuck = side === tsd ? 1 - 0.4 * at : 1 + 0.06 * at, skinD = shade(look.skin, -0.1);
   const ex = side * (0.222 + back * 0.025) * tuck + sway, ey = sh + 0.3 - back * 0.11;
   const hx = side * (0.135 - back * 0.025) * tuck + sway, hy = ey + 0.135 - back * 0.06;
-  limb(ctx, [side * 0.185 + sway, sh + 0.07, ex, ey], [0.1, 0.07, 0.006], look.skin);
-  limb(ctx, [ex, ey, hx, hy], [0.07, 0.054], skinD);
-  disc(ctx, o.gloves ? '#222' : skinD, hx, hy, 0.043);
+  limb(ctx, [side * 0.185 + sway, sh + 0.07, ex, ey], [0.1, 0.07, 0.006], o.wear?.under ?? look.skin);
+  limb(ctx, [ex, ey, hx, hy], [0.07, 0.054], o.wear?.under ? shade(o.wear.under, -0.1) : skinD);
+  if (o.wear?.sleeves) {
+    const x0 = side * 0.185 + sway;
+    limb(ctx, [x0 + (ex - x0) * 0.6, sh + 0.07 + (ey - sh - 0.07) * 0.6, ex, ey], [0.09, 0.076], o.wear.sleeves); limb(ctx, [ex, ey, hx, hy], [0.076, 0.058], shade(o.wear.sleeves, -0.1));
+  } else if (o.wear?.oil && !o.wear.under) shine(ctx, look.skin, 1 / px, [side * 0.195 + sway - 0.012, sh + 0.1, ex - 0.012, ey - 0.05]);
+  disc(ctx, o.wear?.gloves ? '#222' : skinD, hx, hy, 0.043);
 }
 /** shorts, with a waistband, the seam between the legs and a little shading @param {Back} B */
 function backShorts({ ctx, kit, sway, hipY }) {
@@ -494,7 +532,8 @@ function backShorts({ ctx, kit, sway, hipY }) {
 /** shoulders and upper back, then the singlet over them, its pattern, shading and the bib @param {Back} B */
 function backSinglet({ ctx, look, kit, o, px, sway, hipY, sh, at, tsd }) {
   const X = (/** @type {number} */ v) => v + sway;
-  ctx.fillStyle = look.skin;
+  const skin = o.wear?.under ?? look.skin;
+  ctx.fillStyle = skin;
   ctx.beginPath();
   ctx.moveTo(X(-0.06), sh - 0.045);
   ctx.quadraticCurveTo(X(-0.17), sh - 0.035, X(-0.207), sh + 0.04);
@@ -504,7 +543,7 @@ function backSinglet({ ctx, look, kit, o, px, sway, hipY, sh, at, tsd }) {
   ctx.quadraticCurveTo(X(0.17), sh - 0.035, X(0.06), sh - 0.045);
   ctx.closePath(); ctx.fill();
   // the deltoids
-  ellipses(ctx, shade(look.skin, 0.08),
+  ellipses(ctx, shade(skin, o.wear?.oil && !o.wear.under ? 0.42 : 0.08),
       [[X(-0.19), sh + 0.05, 0.022, 0.04, 0.3], [X(0.19), sh + 0.05, 0.022, 0.04, -0.3]]);
   // the singlet: straps over the shoulders, a scooped back and armholes
   const torso = new Path2D();
@@ -595,19 +634,30 @@ function backHead(B, [hx, hy, rx, ry], phase) {
   strokePath(ctx, o.baton, 0.05, [bx - 0.01, by - 0.08, bx + 0.025, by + 0.1]);
   disc(ctx, look.skin, bx, by - 0.01, 0.04); // the fist around it
 }
+/** The same cap from behind: panels to the button on top, the gap over the strap with the hair showing in it, and turned the peak's end past the head.
+ * @param {CanvasRenderingContext2D} ctx @param {number[]} head [x, y, rx, ry], y down @param {string} col @param {string} hair @param {number} turn @param {number} px */
+// eslint-disable-next-line max-params
+function backCap(ctx, [hx, hy, rx, ry], col, hair, turn, px) {
+  const X = (/** @type {number} */ a) => hx + rx * a, Y = (/** @type {number} */ b) => hy + ry * b, dark = shade(col, -0.3), low = 0.06;
+  if (turn) fillPath(ctx, dark, [X(turn * 0.8), Y(-0.24), X(turn * 1.62), Y(-0.02), X(turn * 1.58), Y(0.1), X(turn * 0.8), Y(low)]);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X(-1.07), Y(low)); ctx.bezierCurveTo(X(-1.14), Y(-0.72), X(-0.62), Y(-1.1), X(0), Y(-1.1));
+  ctx.bezierCurveTo(X(0.62), Y(-1.1), X(1.14), Y(-0.72), X(1.07), Y(low)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = rx * 0.11; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(X(0), Y(-1.08)); ctx.lineTo(X(0), Y(-0.4));
+  for (const d of [-1, 1]) { ctx.moveTo(X(d * 0.06), Y(-1.05)); ctx.quadraticCurveTo(X(d * 0.66), Y(-0.78), X(d * 0.68), Y(low)); }
+  ctx.stroke(); ctx.lineCap = 'round';
+  ellipses(ctx, hair, [[X(0), Y(low), rx * 0.44, ry * 0.46, 0, Math.PI, TAU]]); // the gap
+  ctx.fillStyle = dark; ctx.fillRect(X(-1.07), Y(low - 0.04), rx * 2.14, Math.max(ry * 0.15, 1.2 / px)); // the band, and the strap
+}
 /**
  * The hair over the head from behind, a headband, a cheek when turned, a ponytail, braid or bun.
  * @param {Back} B @param {number[]} head [x, y, rx, ry] @param {number} swing
  */
-function backHair({ ctx, look, kit, o, at, tsd }, [hx, hy, rx, ry], swing) {
+function backHair({ ctx, look, kit, o, px, at, tsd }, [hx, hy, rx, ry], swing) {
   const hair = look.hair, st = look.hairStyle;
   ctx.fillStyle = hair;
   if (st === 'cap') {
-    ctx.fillStyle = kit.secondary;
-    ctx.beginPath();
-    ctx.ellipse(hx, hy - ry * 0.12, rx * 1.08, ry * 0.95, 0, Math.PI, Math.PI * 2);
-    ctx.lineTo(hx + rx * 1.08, hy + ry * 0.15); ctx.lineTo(hx - rx * 1.08, hy + ry * 0.15); ctx.fill();
-    ctx.fillStyle = shade(kit.secondary, -0.3); ctx.fillRect(hx - rx * 0.3, hy + ry * 0.05, rx * 0.6, ry * 0.13);
+    backCap(ctx, [hx, hy, rx, ry], kit.secondary, hair, tsd * at, px);
   } else if (st === 'curly') {
     for (let i = 0; i < 8; i++) {
       const a = Math.PI * (0.9 + i * 0.172);
@@ -628,10 +678,15 @@ function backHair({ ctx, look, kit, o, at, tsd }, [hx, hy, rx, ry], swing) {
     ctx.strokeStyle = kit.secondary; ctx.lineWidth = ry * 0.24;
     ctx.beginPath(); ctx.ellipse(hx, hy - ry * 0.22, rx * 1.02, ry * 0.32, 0, 0, Math.PI); ctx.stroke();
   }
+  if (o.wear?.eyes && px > 26) for (const d of [-1, 1]) { // glasses: an arm over each ear, the lens at the side they are turned to
+    const w = Math.max(rx * 0.24, 1 / px), h = Math.max(ry * 0.12, 0.9 / px);
+    ctx.fillStyle = '#1d1f26'; ctx.fillRect(hx + d * rx * 1.02 - w / 2, hy - ry * 0.02 - h / 2, w, h);
+  }
   if (at) {
     // turned: a cheek, and the tip of the nose when turned well round
     ellipses(ctx, look.skin, [[hx + tsd * rx * 0.9, hy + ry * 0.28, rx * 0.24 * at, ry * 0.5]]);
     if (at > 0.7) ellipses(ctx, look.skin, [[hx + tsd * rx * 1.12, hy + ry * 0.22, rx * 0.13, ry * 0.12]]);
+    if (o.wear?.eyes) { ctx.fillStyle = o.wear.eyes === 'sun' ? '#1d1f26' : '#c3d6e0'; ctx.fillRect(hx + tsd * rx * 1.02 - rx * 0.16, hy - ry * 0.02, rx * 0.32, Math.max(ry * 0.26, 1 / px)); }
   }
   if (st === 'pony') {
     ellipses(ctx, hair, [[hx + swing, hy + ry * 1.25, rx * 0.32, ry * 0.8, swing * 3]]);

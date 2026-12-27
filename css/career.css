@@ -256,3 +256,4 @@ table.h2h td small { font-size: 13px; }
 .goals .plan b { font-size: 21px; }
 .goals .plan span { font-size: 16px; }
 .bye { margin: 0; padding: 9px 0; border-top: 1px dashed var(--quiet); }
+.bottle { display: block; margin: 6px 4px 0 auto; padding: 4px 6px; border: 0; background: none; line-height: 0; cursor: pointer; } .bottle:disabled { cursor: default; }

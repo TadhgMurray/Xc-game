@@ -8,6 +8,7 @@ import { shortName } from '../sim/athlete.js';
 import { hashStr, shade } from '../util.js';
 import { bake } from './pixel.js';
 import { DIGITS, drawPrize, drawRunnerFront, drawTrophy, METAL } from './frontRunner.js';
+import { wearOf } from './clothes.js';
 import { kitFor } from './runner.js';
 import { fillPath, strokePath } from './sceneryShared.js';
 import { drawSpectatorFront } from './spectators.js';
@@ -53,7 +54,7 @@ export function stand(n, steps = false, held = 0) {
 }
 
 /** @param {Runner} r @param {import('./frontRunner.js').FrontOpts} o @param {[number, number, number]} at @returns {Thing} */
-const runner = (r, o, [x, y, z]) => ({ key: `${r.ath.id}|${o.arms}|${o.bib}|${o.medal?.[0]}|${o.smile ? 1 : 0}|${o.prize?.h}|${o.coat}`, x, y, z, w: 1.6, h: 2.2, sh: z ? 0 : 0.3,
+const runner = (r, o, [x, y, z]) => ({ key: `${o.wear?.code}|${r.ath.id}|${o.arms}|${o.bib}|${o.medal?.[0]}|${o.smile ? 1 : 0}|${o.prize?.h}|${o.coat}`, x, y, z, w: 1.6, h: 2.2, sh: z ? 0 : 0.3,
   draw: (g, X, Y, k) => drawRunnerFront(g, X, Y, k, r.ath.look, kitFor(r.team), o) });
 /** one box of the podium, from in front and a little over it @param {Ctx} g @param {number} k @param {number[]} at its middle, its foot and height @param {number} n */
 function box(g, k, [x, y, h], n) {
@@ -308,7 +309,7 @@ export class Stage {
       /** @type {import('./frontRunner.js').Prize | null} */ let held = null;
       if (p <= wood) held = { kind: 'wood', h: 0.4, metal: METAL[p] ?? METAL[3] }; else if (p <= wing) held = { kind: 'wing', h: win ? 0.6 : 0.42 };
       if (held) arms = 'front';
-      L.push(runner(r, { arms, medal: medalOf(C, p), bib: win && wing ? null : bibOf(r), smile: called || h % 4 !== 1, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, this.spots[j]));
+      L.push(runner(r, { wear: wearOf(this.sc.race, r), arms, medal: medalOf(C, p), bib: win && wing ? null : bibOf(r), smile: called || h % 4 !== 1, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, this.spots[j]));
     });
     return L;
   }
@@ -322,7 +323,7 @@ export class Stage {
       /** @type {Arms} */ let arms = end ? 'one' : 'round';
       /** @type {import('./frontRunner.js').Prize | null} */ let held = null;
       if (k === 0) arms = win && (wood || wing) ? 'lift' : 'hold'; else if (wood > 1) { arms = 'front'; held = { kind: 'wood', h: 0.38, metal: METAL[place] ?? METAL[3] }; }
-      L.push(runner(r, { arms, medal: wood || wing ? null : METAL[place] ?? REST, bib: win && wing ? null : bibOf(r), smile: true, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, [x0 + (j - mid) * gap, k ? 0 : 0.12, 0]));
+      L.push(runner(r, { wear: wearOf(this.sc.race, r), arms, medal: wood || wing ? null : METAL[place] ?? REST, bib: win && wing ? null : bibOf(r), smile: true, prize: held, ...(win && wing ? { coat: JACKET } : {}) }, [x0 + (j - mid) * gap, k ? 0 : 0.12, 0]));
     });
     if (wood) L.push(prize(x0, 0.2, win ? 1.9 : 0.5, { kind: 'wood', h: 0.68, metal: METAL[place] ?? METAL[3] }));
     else if (wing) L.push(prize(x0, 0.2, win ? 1.9 : 0.8, { kind: 'star', h: win ? 0.72 : 0.5 }));

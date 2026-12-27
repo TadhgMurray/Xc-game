@@ -4,6 +4,7 @@
 import { underRoof, barnLight } from './barn.js';
 import { clamp } from '../util.js';
 import { angDiff } from '../sim/plan.js';
+import { wearOf } from './clothes.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
@@ -21,7 +22,7 @@ import { bareAt, onGround, onRoad } from './xcTracks.js';
 /** @typedef {import('./chase.js').Spot} Spot */
 /** @typedef {import('./chase.js').Vec3} Vec3 */
 /** @typedef {CanvasRenderingContext2D} Ctx */
-/** @typedef {{ gloves: boolean, bonk: boolean, bib: boolean | undefined, baton: string | null | undefined, hurdle: number }} Opts */
+/** @typedef {{ wear: import('./clothes.js').Wear | null, bonk: boolean, bib: boolean | undefined, baton: string | null | undefined, hurdle: number }} Opts */
 
 const TAU = Math.PI * 2, NEAR = 0.35; // (NEAR: chase.js's)
 /** @type {HTMLCanvasElement | null} */
@@ -146,7 +147,7 @@ function coming(v, r, p, way) {
     const fwd = d * v.cp_ + up * v.sp_, t = THEN[c++];
     t.j = j; t.k = k; t.turn = turnOf(angDiff(dir, Math.atan2(fwd * v.sy_ - R * v.cy_, fwd * v.cy_ + R * v.sy_)), k);
   }
-  if (c) pp.soon(r, { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton }, m.w, THEN, c);
+  if (c) pp.soon(r, { wear: wearOf(sc.race, r), bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton }, m.w, THEN, c);
 }
 /** a runner's box, corner to corner, for unseen */ const BOX = [0, 0, 0, 0, 0, 0];
 /**
@@ -296,7 +297,7 @@ function stride(sc, r, dt) {
  * @param {{ s: number, q: Spot, off: number, hop: number, p: Proj, fade: number, hurdle: number }} o
  */
 function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
-  const sc = v.sc, opts = { turn: 0, gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
+  const sc = v.sc, opts = { turn: 0, wear: wearOf(sc.race, r), bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton, hurdle };
   const down = fallAmount(r, sc.race.t), lean = v.bankLean(s, q, off, hop, p);
   const xform = !!(lean || down);
   if (xform) {

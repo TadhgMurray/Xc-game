@@ -8,6 +8,7 @@ import { trackColor } from './xcTracks.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
+import { wearOf } from './clothes.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
 import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
@@ -796,15 +797,15 @@ function runner(sc, ctx, r, dt) {
   // (worked out only for a runner drawn plainly or in an unusual pose: nearly all are sprites already made)
   const pose = (/** @type {number | undefined} */ run = undefined) => jumpLegs(computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity, run, lean,
     bonk, walk }), jp);
-  const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, gloves = sc.cold;
+  const down = fallAmount(r, race.t), dx = x + down * 0.35 * kpx, dy = y - hop * kpx, wear = wearOf(race, r);
   const dip = !down && r.lean ? r.lean * (r.done ? clamp(1 - (race.t - (r.time ?? 0)) / 0.6, 0, 1) : 1) : 0;
   // the pixel style: a baked sprite (pixelPeople.js)
-  const o = { phase: r.phase, intensity, lean, leanIn, bonk, walk, gloves, jp, down, dip };
+  const o = { phase: r.phase, intensity, lean, leanIn, bonk, walk, wear, jp, down, dip };
   if (!(sc.pixel && sc.pp?.side(ctx, r, dx, dy, kpx, o, pose))) {
     ctx.save(); ctx.translate(dx, dy); ctx.scale(kpx, -kpx);
     if (down) { ctx.translate(0, -0.06 * down); ctx.rotate(-down * 1.45); } // face first, then up through a kneel
     else if (dip > 0) ctx.rotate(-dip * 0.95); // the dip: chest at the line
-    drawRunnerFigure(ctx, pose(), look, kitFor(r.team), { gloves, phase: r.phase, noBib: kpx < 14, baton: r.baton });
+    drawRunnerFigure(ctx, pose(), look, kitFor(r.team), { wear, phase: r.phase, noBib: kpx < 14, baton: r.baton });
     ctx.restore();
   }
   if (r === sc.ghost) ctx.globalAlpha = 1;

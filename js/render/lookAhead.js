@@ -4,6 +4,7 @@
 // a frame on a slow computer. One picture of each, at about the size they come in at, is enough to stand in till their own are made.
 
 import { angDiff } from '../sim/plan.js';
+import { wearOf } from './clothes.js';
 import { turnOf } from './runner.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -50,7 +51,7 @@ export class LookAhead {
       if (across < -side || across > side) continue;
       const k = v.F / dd;
       if (pp.hasLike(r, k, NEAR_ENOUGH)) continue;
-      pp.firstOf(r, { gloves: sc.cold, bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton }, k, turnOf(angDiff(Math.atan2(a.ty, a.tx), Math.atan2(dy, dx)), k));
+      pp.firstOf(r, { wear: wearOf(sc.race, r), bonk: !!r.bonk && !r.done, bib: r.isPlayer, baton: r.baton }, k, turnOf(angDiff(Math.atan2(a.ty, a.tx), Math.atan2(dy, dx)), k));
     }
   }
 }

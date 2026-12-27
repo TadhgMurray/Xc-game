@@ -3,6 +3,7 @@
 // their torso crossed. Earlier is to the right, every runner faces the line. Drawn in the
 // race's pixel art: the runners are the race's pixel sprites.
 
+import { wearOf } from './clothes.js';
 import { computePose, drawRunnerFigure, kitFor } from './runner.js';
 import { bake, band, artScale } from './pixel.js';
 import { clamp, shade, fmtTime } from '../util.js';
@@ -27,9 +28,9 @@ export function photoGroup(race) {
 /**
  * A runner as a pixel sprite, drawn by the race's sprite code (pixel.js bake): k art pixels to
  * the meter, leaning into the line. hx, hy: where the hip is in the sprite.
- * @param {PhotoRunner} r @param {number} k @param {number} lean
+ * @param {PhotoRunner} r @param {number} k @param {number} lean @param {import('./clothes.js').Wear | null} wear
  */
-function photoSprite(r, k, lean) {
+function photoSprite(r, k, lean, wear) {
   const look = r.ath.look;
   const hx = Math.ceil(k * 0.95) + 2, w = hx + Math.ceil(k * 1.7) + 2, h = Math.ceil(k * 2.35) + 4, hy = h - 2;
   const pose = computePose(r.phase, { height: look.height, gait: look.gait, arm: look.arm, intensity: 1.35, lean: 0.1 });
@@ -37,7 +38,7 @@ function photoSprite(r, k, lean) {
   const cv = bake(w, h, (x) => {
     x.translate(hx, hy); x.scale(k, -k);
     if (lean) x.rotate(-lean * 0.95);
-    drawRunnerFigure(x, pose, look, kitFor(r.team), { phase: r.phase, px: 1 / k, head, noBib: k < 14 });
+    drawRunnerFigure(x, pose, look, kitFor(r.team), { phase: r.phase, px: 1 / k, head, noBib: k < 14, wear });
   }, { ss: 3, cover: 3 });
   return { cv, hx, hy };
 }
@@ -91,7 +92,7 @@ export function drawPhotoFinish(canvas, race, group) {
   // the runners, far lane first: the chest on the hairline (the torso is what counts)
   for (const { r, y, kpx, x } of at) {
     const lean = Math.min(0.75, r.lean);
-    const k = band(kpx / s), spr = photoSprite(r, k, lean);
+    const k = band(kpx / s), spr = photoSprite(r, k, lean, wearOf(/** @type {import('./sceneTypes.js').SceneRace} */ (race), r));
     const hipX = (x - (0.18 + lean * 0.9) * kpx) / s, hipY = y / s;
     a.drawImage(spr.cv, Math.round(hipX - spr.hx), Math.round(hipY - spr.hy));
   }

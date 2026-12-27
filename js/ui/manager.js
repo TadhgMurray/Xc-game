@@ -23,6 +23,8 @@ import * as CO from '../game/coaching.js';
 import * as CE from '../game/coachEvents.js';
 import { answerRide, rideOf } from '../game/busHome.js';
 import { busCard } from './busHome.js';
+import { oilOn, oilRace, putOil } from '../game/oil.js';
+import { bottleHtml } from './bottle.js';
 import * as W from '../game/workouts.js';
 import * as TUT from './tutorial.js';
 import * as TM from '../game/managerTrack.js';
@@ -314,6 +316,7 @@ function hub(app, d, flash) {
 /** @param {Dynasty} d @param {HTMLElement} b */
 function onHubClick(d, b) {
   const { grp, talk, ease, easeall, summer, ev, bus } = b.dataset;
+  if (b.dataset.oil) { putOil(d); return true; }
   if (bus) { said(d, bus); return true; }
   if (ev) { answer(d, ev); return true; }
   if (grp) UI.grp = grp === 'jv' ? 'jv' : 'v';
@@ -434,9 +437,9 @@ export function checkSeven(app, d, act, meet) {
 /** @param {App} app @param {Dynasty} d @param {string} act @param {XMeet} meet */
 function runMeet(app, d, act, meet) {
   leaveMeet();
-  const rep = D.advanceWeek(d), race = D.buildMeet(d, meet);
+  const rep = D.advanceWeek(d), race = oilRace(d, D.buildMeet(d, meet), d.roster.map((a) => a.id));
   const rec = once(() => {
-    const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...weekLines(rep, d)];
+    const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...(oilOn(d) ? [{ t: 'The bus home smelled of olive oil.' }] : []), ...weekLines(rep, d)];
     const st = D.nextWeek(d); D.saveDynasty(d);
     return { lines, st };
   });
@@ -561,7 +564,7 @@ function weekTab(d, e, raceWeek, skipped) {
   return `<div class="hub"><div class="week-card">${TUT.link('manager')}${weekHead(d, e, raceWeek, skipped)}${busCard(d)}${eventCard(d)}${raceWeek && meet?.champ ? talkCard(d) : ''}${soreCard(d)}
     <div class="seg grp-tabs" style="margin-top:14px">${grps.map(([k, l]) => `<button data-grp="${k}" class="${g === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <p class="wk-plan">${esc(TR.planLine(plan))} <span class="muted">${d.auto ? "Coach's plan" : 'Your own plan'}.</span></p>
-    ${TR.weekGrid(wk)}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d, r)}</p>` : ''}
+    ${TR.weekGrid(wk)}${raceWeek ? bottleHtml(d, meet, D.meetForecastFor(d, meet)?.temp) : ''}${r >= 0.06 ? `<p class="wk-fit warn">${riskLine(d, r)}</p>` : ''}
     ${fold('team', 'Change the week', `<div class="tplan">${TR.seasonStrip(d)}${TR.planEditor(mgCtx(d, g), wk, { raceWeek: rw, champ: !!meet?.champ, label: v ? "The racing seven's week" : "Everyone else's week" })}</div>
     <div class="muted" style="font-size:14px" id="risk">${riskLine(d, r)}</div>`, tutOn(d))}</div>
     <div class="${offSight()}" style="display:grid;gap:18px;align-content:start">${TM.inTrack(d) ? MT.entriesPanel(d) + MT.listPanel(d) : ''}${sevenPanel(d)}${teamWorkoutPanel(d)}<div><h3 style="font-size:22px;margin-bottom:8px">Notebook</h3>${logHtml(notes.map((/** @type {{ kind: string, text: string }} */ l) => ({ t: l.text, k: l.kind })))}</div></div></div>`;

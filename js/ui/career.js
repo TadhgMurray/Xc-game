@@ -49,6 +49,8 @@ import { wayLine, whyNotState } from '../game/homeState.js';
 import { onPage, ask, bandPage, panel, tableHtml, BIG, plural } from './pageKit.js';
 import { createCareer } from './careerCreate.js';
 import { slotPicker, KEPT } from './slots.js';
+import { oilRace, putOil } from '../game/oil.js';
+import { bottleHtml } from './bottle.js';
 import {
   stars, potStars, pct, sgn, wks, newsLines, roundA, WHY_SHORT, trophyCls, meter, formGuide, formChart,
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
@@ -266,7 +268,7 @@ function weekCard(c, W, flash, mp) {
       ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
       ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
-      ${TR.weekGrid(wk)}
+      ${TR.weekGrid(wk)}${W.iRace && !trk && !c.mp && !mp ? bottleHtml(c, meet, temp) : ''}
       <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}${raceWeek ? ` <span id="form-line">${formLine(c, W.e)}</span>` : ''} ${TUT.link('career')}</p>
       ${W.iRace && temp !== null ? foldRow('warm', 'Warm-up', TR.warmupPeek(c), TR.warmupCard(c, temp)) : ''}
       ${foldRow('plan', 'Change the week', '', `${facts}${form}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
@@ -384,6 +386,7 @@ function wireHub(app, c, W, mp) {
     click: (b) => {
       picked();
       if (b.dataset.nav === 'home') return app.home();
+      if (b.dataset.oil) { putOil(c); save(); return hub(app, c); }
       if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
       const { niggle, rehab, act } = b.dataset;
@@ -513,14 +516,14 @@ function raceMeet(app, c, meet, live) {
   leaveMeet();
   /** @type {ReturnType<typeof K.advanceWeek>} */ let rep;
   let race = /** @type {Race} */ (/** @type {unknown} */ (null)); // (made by make)
-  const make = () => { rep = K.advanceWeek(c); race = /** @type {Race} */ (K.buildMeet(c, meet)); return race; };
+  const make = () => { rep = K.advanceWeek(c); race = /** @type {Race} */ (K.buildMeet(c, meet)); return c.mp ? race : oilRace(c, race, ['me']); };
   const rec = once(() => {
     const aim = TR.aimOf(c);
     const out = /** @type {{ lines: string[], form?: { sec: number } | null }} */ (K.recordMeet(c, race, meet));
     const P = race.runners.find((/** @type {import('./screenTypes.js').Runner} */ x) => x.ath.id === 'me');
     const wl = P ? TR.warmLine(c, race.D, (/** @type {number} */ f, /** @type {number} */ d) => K.formSeconds(f, d, c.sex, c.tier)) : null;
     const peak = TR.peakLine(c, meet) ?? TR.throughLine(c, meet, aim);
-    const lines = [...placeLines(c, race), ...out.lines.map((t) => ({ t, k: xcK(t, out) })), ...(wl ? [wl] : []), ...(peak ? [peak] : []), ...gainLines(rep), ...TR.reportLines(c, rep)];
+    const lines = [...placeLines(c, race), ...out.lines.map((t) => ({ t, k: xcK(t, out) })), ...(wl ? [wl] : []), ...(peak ? [peak] : []), ...(race.oil ? [{ t: 'You smelled of olives all day.' }] : []), ...gainLines(rep), ...TR.reportLines(c, rep)];
     const st = K.nextWeek(c); K.saveCareer(c); lines.push(...newsLines(c.news));
     return { lines, st };
   });

@@ -15,12 +15,12 @@ export const METAL = { 1: ['#f0b429', '#fff0a8', '#b07a12'], 2: ['#c3cad3', '#ff
  * A runner facing the camera, standing. x, y: between the feet; s: pixels a meter.
  * round: an arm over each neighbor's shoulder; hold: something held in front. lift: something held up over the head. bib: '' for a small one with no number to read
  * @typedef {'down' | 'up' | 'one' | 'hold' | 'round' | 'back' | 'front' | 'lift'} Arms
- * @typedef {{ arms?: Arms, medal?: Metal | null, bib?: number | '' | null, smile?: boolean, prize?: Prize | null, coat?: string }} FrontOpts prize: held out in one hand ('front'); coat: a jacket over the singlet
+ * @typedef {{ arms?: Arms, medal?: Metal | null, bib?: number | '' | null, smile?: boolean, prize?: Prize | null, coat?: string, wear?: import('./clothes.js').Wear | null }} FrontOpts prize: held out in one hand ('front'); coat: a jacket over the singlet
  * @param {Ctx} ctx @param {number} x @param {number} y @param {number} s @param {Look} look @param {Kit} kit @param {FrontOpts} [o]
  */
 // eslint-disable-next-line max-params -- as drawSpectatorFront's
 export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
-  const px = s * ((look.height || 1.75) / 1.75), skin = look.skin, hand = shade(skin, -0.1), arms = o.arms ?? 'down', sleeve = o.coat ?? skin, skD = shade(sleeve, -0.1);
+  const px = s * ((look.height || 1.75) / 1.75), skin = look.skin, W = o.wear, hand = W?.gloves ? '#33353c' : shade(skin, -0.1), arms = o.arms ?? 'down', sleeve = o.coat ?? W?.under ?? skin, leg = W?.tights ?? skin, skD = shade(sleeve, -0.1);
   if (o.coat) kit = { ...kit, primary: o.coat, secondary: o.coat, style: 'hoops' };
   const hip = -0.9, sh = -1.39, hy = -1.592, rx = 0.1, ry = 0.12;
   ctx.save(); ctx.translate(x, y); ctx.scale(px, px); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -30,16 +30,23 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   }
   if (look.hairStyle === 'pony' || look.hairStyle === 'braid') ellipses(ctx, shade(look.hair, -0.12), [[rx * 0.95, hy + ry * 1.0, rx * 0.3, ry * 0.95, -0.25]]);
   if (look.hairStyle === 'bun') disc(ctx, look.hair, 0, hy - ry * 1.12, rx * 0.5);
-  const reach = (/** @type {number} */ d, /** @type {number[]} */ to) => arm(ctx, sleeve, skD, d, to, hand);
+  const reach = (/** @type {number} */ d, /** @type {number[]} */ to) => {
+    arm(ctx, sleeve, skD, d, to, hand);
+    if (o.coat || !(W?.sleeves || W?.oil) || W.under) return;
+    const [ex, ey, hx, hy2] = to, c = W.sleeves ?? shade(skin, 0.42), w = W.sleeves ? 1 : Math.max(0.026, 0.8 / px) / 0.076, x0 = d * 0.184;
+    limb(ctx, [x0 + (d * ex - x0) * 0.6, -1.325 + (ey + 1.325) * 0.6, d * ex, ey], [0.082 * w, 0.076 * w], c); limb(ctx, [d * ex, ey, d * hx, hy2], [0.076 * w, 0.058 * w], c);
+    disc(ctx, hand, d * hx, hy2, 0.044);
+  };
   if (arms === 'back') for (const d of [-1, 1]) reach(d, [0.235, -1.1, 0.16, -0.95]);
   if (arms === 'round') for (const d of [-1, 1]) reach(d, [0.315, -1.27, 0.43, -1.375]);
   // legs, socks and shoes
   for (const d of [-1, 1]) {
-    limb(ctx, [d * 0.082, hip + 0.06, d * 0.09, -0.48], [0.16, 0.105, 0.008], skin);
-    limb(ctx, [d * 0.09, -0.48, d * 0.094, -0.32], [0.1, 0.112, 0.006], skin);
-    limb(ctx, [d * 0.094, -0.32, d * 0.092, -0.1], [0.11, 0.064], skin);
-    ellipses(ctx, hand, [[d * 0.09, -0.475, 0.03, 0.026]]); // the knee
-    limb(ctx, [d * 0.092, -0.16, d * 0.092, -0.09], [0.072, 0.07], look.sock || '#ffffff');
+    limb(ctx, [d * 0.082, hip + 0.06, d * 0.09, -0.48], [0.16, 0.105, 0.008], leg);
+    limb(ctx, [d * 0.09, -0.48, d * 0.094, -0.32], [0.1, 0.112, 0.006], leg);
+    limb(ctx, [d * 0.094, -0.32, d * 0.092, -0.1], [0.11, 0.064], leg);
+    ellipses(ctx, shade(leg, -0.1), [[d * 0.09, -0.475, 0.03, 0.026]]); // the knee
+    if (W?.oil && !W.tights) limb(ctx, [d * 0.09 - 0.015, -0.4, d * 0.094 - 0.015, -0.24], [0.03, 0.022], shade(skin, 0.42));
+    limb(ctx, [d * 0.092, -0.16, d * 0.092, -0.09], [0.072, 0.07], W?.tights ?? (look.sock || '#ffffff'));
     ellipses(ctx, '#f1f1ec', [[d * 0.1, -0.022, 0.064, 0.03]]);
     ellipses(ctx, look.shoe || '#ff5a36', [[d * 0.1, -0.05, 0.057, 0.042]]);
     ellipses(ctx, shade(look.shoe || '#ff5a36', -0.3), [[d * 0.098, -0.068, 0.026, 0.017]]);
@@ -50,6 +57,7 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0.08, hip - 0.02, 0.1, 0.19);
   // neck, shoulders
   limb(ctx, [0, sh + 0.02, 0, hy + 0.06], [0.118, 0.102], shade(skin, -0.14));
+  if (W?.under && !o.coat) limb(ctx, [0, sh + 0.05, 0, sh - 0.045], [0.15, 0.13], shade(W.under, -0.1));
   ctx.fillStyle = sleeve; ctx.beginPath(); ctx.moveTo(-0.055, sh - 0.045);
   ctx.quadraticCurveTo(-0.17, sh - 0.035, -0.205, sh + 0.04); ctx.quadraticCurveTo(-0.225, sh + 0.12, -0.185, sh + 0.21);
   ctx.lineTo(0.185, sh + 0.21); ctx.quadraticCurveTo(0.225, sh + 0.12, 0.205, sh + 0.04); ctx.quadraticCurveTo(0.17, sh - 0.035, 0.055, sh - 0.045);
@@ -82,7 +90,7 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   if (o.medal) medalOn(ctx, sh, o.medal);
   if (arms === 'front') { reach(-1, [0.243, -1.1, 0.222, -0.86]); reach(1, [0.265, -1.08, 0.36, -0.84]); if (o.prize) drawPrize(ctx, 0.39, -0.83, 1, o.prize); disc(ctx, hand, 0.37, -0.825, 0.04); }
   if (arms === 'hold') for (const d of [-1, 1]) reach(d, [0.25, -1.12, 0.1, -1.0]);
-  head(ctx, look, kit, [0, Math.round(hy * px) / px, rx, ry], !!o.smile, px);
+  head(ctx, look, kit, [0, Math.round(hy * px) / px, rx, ry], !!o.smile, px, W?.eyes);
   ctx.restore();
 }
 /** the figures of a bib, three pixels by five */
@@ -100,9 +108,9 @@ function medalOn(ctx, sh, [c, hi, lo, r1 = '#1f3f8f', r2 = '#d8232a']) {
 }
 /** how light a color is, 0 to 255 @param {string} c '#rrggbb' */
 const lum = (c) => { const v = parseInt(c.slice(1, 7), 16); return ((v >> 16) * 3 + ((v >> 8) & 255) * 6 + (v & 255)) / 10; };
-/** @param {Ctx} ctx @param {Look} look @param {Kit} kit @param {number[]} at @param {boolean} smile @param {number} px */
+/** @param {Ctx} ctx @param {Look} look @param {Kit} kit @param {number[]} at @param {boolean} smile @param {number} px @param {'clear' | 'sun' | null} [glasses] */
 // eslint-disable-next-line max-params
-function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
+function head(ctx, look, kit, [hx, hy, rx, ry], smile, px, glasses = null) {
   const sk = look.skin, hair = look.hair, st = look.hairStyle, ink = mix(shade(sk, -0.7), '#1a1210', 0.5);
   ellipses(ctx, shade(sk, -0.1), [[hx - rx * 0.98, hy + ry * 0.1, rx * 0.2, ry * 0.26], [hx + rx * 0.98, hy + ry * 0.1, rx * 0.2, ry * 0.26]]);
   ctx.fillStyle = sk; ctx.beginPath(); ctx.moveTo(hx, hy - ry);
@@ -118,6 +126,14 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
     R(ink, L(e0, ew), 0, ew, eh); R(brow, L(e0, ew + 1), -n(ry * 0.2) - 1, ew + 1, 1);
     R(mix(sk, '#e2574a', 0.14), L(e0 + ew - 1, 2), eh + n(ry * 0.1), 2, 1);
   }
+  if (glasses) { // (a lens over each eye, joined across the nose)
+    const w = ew + 2, x0 = e0 - 1, sun = glasses === 'sun', rim = sun ? '#1d1f26' : '#3d424d';
+    for (const d of [-1, 1]) {
+      const L = d > 0 ? x0 : -x0 - w;
+      if (sun) { R(rim, L, -1, w, eh + 2); R('#5b6c8c', L + 1, 0, 1, 1); } else { R('#dbe7ec', L, 0, w, eh); R(ink, d > 0 ? e0 : -e0 - ew, 0, ew, eh); R(rim, L, -1, w, 1); }
+    }
+    R(rim, -x0, sun ? 0 : -1, x0 * 2, 1);
+  }
   R(shade(sk, -0.15), -1, n(ry * 0.3), 2, 1);
   const mw = n(rx * 0.42), my = n(ry * 0.5), lip = dark ? mix('#c46a5e', sk, 0.35) : mix('#8a3a34', sk, 0.25);
   if (smile) { R('#ffffff', 1 - mw, my, mw * 2 - 2, 1); R(lip, -mw, my, 1, 1); R(lip, mw - 1, my, 1, 1); R(lip, 1 - mw, my + 1, mw * 2 - 2, 1); }
@@ -126,7 +142,10 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
   ctx.fillStyle = st === 'buzz' ? mix(hair, sk, 0.25) : hair;
   if (st === 'cap') {
     ctx.fillStyle = kit.secondary; ctx.beginPath(); ctx.moveTo(hx - rx * 1.08, hy - ry * 0.3); ctx.bezierCurveTo(hx - rx * 1.1, hy - ry * 1.5, hx + rx * 1.1, hy - ry * 1.5, hx + rx * 1.08, hy - ry * 0.3); ctx.fill();
-    ellipses(ctx, shade(kit.secondary, -0.3), [[hx, hy - ry * 0.32, rx * 1.12, ry * 0.17]]); return;
+    ctx.strokeStyle = shade(kit.secondary, -0.2); ctx.lineWidth = Math.max(rx * 0.1, 0.8 / px); ctx.beginPath(); ctx.moveTo(hx, hy - ry * 1.18); ctx.lineTo(hx, hy - ry * 0.5);
+    for (const d of [-1, 1]) { ctx.moveTo(hx + d * rx * 0.1, hy - ry * 1.15); ctx.quadraticCurveTo(hx + d * rx * 0.7, hy - ry * 0.9, hx + d * rx * 0.72, hy - ry * 0.4); }
+    ctx.stroke();
+    ellipses(ctx, shade(kit.secondary, -0.45), [[hx, hy - ry * 0.27, rx * 1.02, ry * 0.15]]); ellipses(ctx, shade(kit.secondary, -0.18), [[hx, hy - ry * 0.36, rx * 1.12, ry * 0.15]]); return; // (the peak, and under it)
   }
   if (st === 'curly') { for (let i = 0; i < 9; i++) { const a = Math.PI * (0.98 + i * 0.13); disc(ctx, i % 2 ? hair : shade(hair, 0.06), hx + Math.cos(a) * rx * 0.95, hy - ry * 0.2 + Math.sin(a) * ry * 0.82, rx * 0.36); } return; }
   if (st === 'long') { // (parted in the middle, off the forehead and back over the ears' tops: the whole face shows)
