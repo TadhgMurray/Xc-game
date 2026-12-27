@@ -3,7 +3,6 @@
 // course runs into the screen. Far scenery is parallax tiles (backdrop.js); everything on the
 // course (trees, fans, tape, features) is world-locked and seeded per meter.
 
-import { underRoof } from './barn.js';
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
@@ -32,7 +31,8 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
-import { dryBehind, inBarn } from './barn.js';
+import { dryBehind, hallIn, inBarn } from './barn.js';
+import { dryHall } from './castle.js';
 import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
@@ -171,6 +171,7 @@ export class Scene {
     /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
+    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, or -2 or 2 a key held (first most of the way, then all of it) */ this.gaze = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
@@ -199,6 +200,7 @@ export class Scene {
     /** by the time of day it is run at (light.js) @type {import('./light.js').Light} */ this.light;
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
     /** what a roof keeps off this frame, if there is one near (barn.js) @type {import('./barn.js').Dry | null} */ this.dry = null;
+    /** and the air's haze and gloom: a hall's part of the picture from the side, x, y, its size, and how far down its near wall's foot is at each eighth pixel along (sideHall.js) @type {[number, number, number, number, number[]?] | null} */ this.under = null;
     this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
     /** @type {[number, number]} the art canvas's offset on screen, in device pixels (blit) */
@@ -333,7 +335,7 @@ export class Scene {
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
     this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
-    this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
+    this.gaze = 0; this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
     // (the people's pictures made afresh, and the colors kept for them: left from the race before, more of the land's shades
@@ -1032,7 +1034,8 @@ export class Scene {
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
-    if (quant) quant.skyTo = Math.round(this.skyLine() * this.dpr);
+    // (none of it is sky from in a hall: its walls were of two colors, with a line across them at the horizon)
+    if (quant) quant.skyTo = this.view === 'chase' && hallIn(this.track.features, this.chase?.cs ?? 0, 13) > 0.5 ? 0 : Math.round(this.skyLine() * this.dpr);
     if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
       this.gq.look = this.look();
@@ -1256,17 +1259,15 @@ export class Scene {
   // weather now; without it (track races), the venue's usual sky.
   /** @param {Ctx} ctx @param {number} dt */
   drawWeather(ctx, dt) {
-    const { W, H } = this, { st, dark, fog, rain, n: all } = this.sky();
-    // (none falls on a lens under a barn's roof)
-    const out = this.view === 'chase' && (all || st?.snowing) ? 1 - underRoof(this.track.features, (this.follow?.s ?? this.camS) - 5) : 1, n = Math.round(all * out);
-    if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
+    const { st, dark, fog, rain, n } = this.sky();
+    if (dark > 0.02) { ctx.fillStyle = gloom(dark); this.around(ctx); }
     this.fog(ctx, fog);
     if (this.view === 'chase' && (n > 0 || st?.snowing)) this.dry = this.dryChase();
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
-    if (st?.snowing && this.flakes.length && out > 0) this.snowfall(ctx, dt, st, out);
-    if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
-    this.dry = null;
+    if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
+    if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; this.around(ctx); }
+    this.dry = this.under = null;
   }
   /** what the barn keeps off, from behind */
   dryChase() {
@@ -1274,7 +1275,7 @@ export class Scene {
     if (!v?.cam || !f) return null;
     /** @type {import('./barn.js').Stood[]} */ const on = [];
     for (const r of this.race.runners) if (r._sx != null && r._sy != null && inBarn(list, r.s)) on.push({ x: r._sx, y: r._sy, k: v.F / Math.max(1, r.s - s) });
-    return dryBehind(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
+    return (f.hall ? dryHall : dryBehind)(v, Math.max(v.z(f.at), v.z(f.at + (f.len ?? 0))), on);
   }
   /** the weather over the picture now */
   sky() {
@@ -1296,13 +1297,25 @@ export class Scene {
 
   /** @param {Ctx} ctx @param {number} fog */
   fog(ctx, fog) {
+    // (none in a hall: from behind it is left at the door, from the side it lies around what is seen of it)
+    if (this.view === 'chase') fog *= 1 - hallIn(this.track.features, this.chase?.cs ?? 0);
     if (fog <= 0.02) return;
     const g = ctx.createLinearGradient(0, 0, 0, this.H);
     // behind the runners, fog belongs in the distance: thick at the horizon, none on the nearest runners
     const stops = this.view === 'chase' ? [[0, 0.3], [0.36, 0.38], [0.62, 0.04], [1, 0]] : [[0, 0.25], [0.42, 0.42],
       [1, 0.06]];
     for (const [o, a] of stops) g.addColorStop(o, `rgba(225,225,218,${(a * fog).toFixed(3)})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, this.W, this.H);
+    ctx.fillStyle = g; this.around(ctx);
+  }
+
+  /** the whole picture filled, but a hall seen from the side: the air outside is not in it @param {Ctx} ctx */
+  around(ctx) {
+    const { W, H } = this;
+    if (!this.under) { ctx.fillRect(0, 0, W, H); return; }
+    const [x, y, w, h, foot] = this.under;
+    for (const [a, b, c, d] of [[0, 0, W, y], [0, y + h, W, H], [0, Math.max(0, y), x, y + h], [x + w, Math.max(0, y), W, y + h]]) if (c > a && d > b) ctx.fillRect(a, b, c - a, d - b);
+    // (and what ground there is before it)
+    if (foot) for (let i = Math.max(0, Math.floor(-x / 8)); i < foot.length && x + i * 8 < W; i++) ctx.fillRect(x + i * 8, y + foot[i], Math.min(8, w - i * 8), h - foot[i]);
   }
 
   // Rain streaks; in the pixel style each drop a short streak of whole art pixels, slanting a
@@ -1329,10 +1342,10 @@ export class Scene {
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
   }
   // Snow and sleet; in the pixel style flakes of one pixel, the bigger ones a little cross.
-  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st @param {number} out how much of it isn't kept off by a roof */
-  snowfall(ctx, dt, st, out) {
+  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st */
+  snowfall(ctx, dt, st) {
     const { W, H, pixel } = this, a = this.dpr, B = new PxBatch(), grey = '#c8d2de';
-    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160) * out));
+    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
     let i = 0;

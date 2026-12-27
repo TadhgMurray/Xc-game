@@ -304,7 +304,7 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 /* once the race's picture is over it: out of sight, the browser still laid it under every frame, a third of what it takes to put
    one on the screen (a split screen for three has a corner with no picture) */
 #scr-race.drawn:not(.mp-split) { background: none; }
-.race-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.race-cv { touch-action: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .race-load { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(21, 27, 46, .88); color: #fff; font: 700 15px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #070a14; box-shadow: 4px 4px 0 0 #070a14; pointer-events: none; z-index: 3; }
 .race-load[hidden] { display: none; }
 @media (orientation: portrait) { .race-load { top: 36%; white-space: nowrap; } } /* (over the picture, not the gauges) */
@@ -1092,6 +1092,7 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 /* music (js/music): the Music page, a race's settings, the HUD's now-playing line */
 .mus-page { display: grid; gap: 18px; max-width: 760px; }
 .mus-src { flex-wrap: wrap; }
+.mus-src + .mus-row { margin-top: 10px; }
 .mus-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .mus-row input[type=text] { flex: 1; min-width: 12em; min-height: 44px; border: 2px solid var(--ink); padding: 0 10px; font: 500 15px var(--text); background: #fff; }
 .mus-row input[aria-invalid=true] { border-color: #c8102e; }

@@ -1,9 +1,10 @@
 // People drawn in meters: the articulated runner side-on (facing +x, y up), the runner from
 // behind for the chase camera (y down), and spectators side-on and facing the camera.
-// The gait is a two-segment leg with a sinusoidal hip and a knee that folds in early swing;
-// arms counter-swing. Hip height comes from the stance leg so the body rises and falls.
+// The gait is a leg's bends as measured on runners (gait.js); arms counter-swing. Hip height comes from the leg that is down, and
+// from an arc between landings, so the body rises and falls.
 
 import { shade, clamp, mix } from '../util.js';
+import { RACE, bendAt, downFor, gaitOf, through } from './gait.js';
 import { TAU, fillPath, strokePath, ellipses, disc, limb, roundRect } from './sceneryShared.js';
 
 export { roundRect };
@@ -34,7 +35,7 @@ export { drawSpectator, drawSpectatorFront } from './spectators.js';
 /**
  * turn (-1 to 1): a three-quarter view; hurdle: how far over a barrier.
  * @typedef {{ turn?: number, bonk?: boolean, hurdle?: number, gloves?: boolean, bib?: boolean,
- *   head?: number, baton?: string | null, headband?: boolean, px?: number }} BackOpts
+ *   head?: number, baton?: string | null, headband?: boolean, px?: number, run?: number }} BackOpts run: gait.js gaitOf (a race: not given)
  */
 /** @typedef {import('./sceneryShared.js').Seg} Seg */
 
@@ -94,37 +95,65 @@ function shoe(ctx, [ax, ay, fx, fy], k, [col, soleCol]) {
     [toe * 0.98, -t * 1.0], [toe * 0.55, -t * 1.25], [heel * 0.6, -t * 1.45], [heel * 1.15, -t * 1.2]]));
 }
 
+/** a walker's leg @param {number} p its phase @param {number} k @param {number} gait @returns {Leg} */
+function walkLeg(p, k, gait) {
+  const thigh = 0.45 * k, shin = 0.46 * k, a1 = 0.18 * gait * Math.sin(p) + 0.06, swing = Math.max(0, Math.cos(p + 0.9)), a2 = a1 - 0.2 - 0.5 * swing * swing;
+  const kx = Math.sin(a1) * thigh, ky = -Math.cos(a1) * thigh, ax = kx + Math.sin(a2) * shin, ay = ky - Math.cos(a2) * shin;
+  const fa = a2 + Math.PI / 2 - 0.15 - 0.6 * swing;
+  return { kx, ky, ax, ay, fx: ax + Math.sin(fa) * 0.24 * k, fy: ay - Math.cos(fa) * 0.24 * k, drop: -ay };
+}
+/** feet never go through the ground: a foot that would is laid along it, toe down @param {Leg[]} legs @param {number} hipY @param {number} k */
+function grounded(legs, hipY, k) {
+  const fl = 0.24 * k, floor = -hipY + 0.02;
+  for (const L of legs) {
+    if (L.fy >= floor) continue;
+    const dy = clamp(floor - L.ay, -fl, fl);
+    L.fx = L.ax + Math.sqrt(Math.max(0, fl * fl - dy * dy)); L.fy = L.ay + dy;
+  }
+  return { legs, hipY };
+}
+/** how high the hip is over the ground a leg stands on: on its whole foot, or on its toe @param {Leg} L @param {number} k */
+const over = (L, k) => Math.max(0.07 * k - L.ay, 0.05 * k - L.fy);
+/** @param {number} phase @param {number} k @param {number} gait */
+function walkLegs(phase, k, gait) {
+  const legs = [walkLeg(phase, k, gait), walkLeg(phase + Math.PI, k, gait)];
+  return grounded(legs, Math.max(legs[0].drop, legs[1].drop) + 0.07, k);
+}
+/**
+ * A runner's legs so far through a stride (gait.js), and how high the hip is: over the foot that is down, and between two landings on a
+ * low arc from where the one pushed off to where the other comes down.
+ * @param {number} phase @param {number} k @param {number} g gait.js gaitOf @param {number} [wide] how long this one's stride is (1: as measured) @returns {{ legs: Leg[], hipY: number }}
+ */
+export function runLegs(phase, k, g, wide = 1) {
+  const own = 1 + (wide - 1) * clamp(2 - g, 0, 1); // (all alike in a sprint, or the longest would step out of their sprites)
+  const leg = (/** @type {number} */ u) => {
+    const b = bendAt(u, g), a1 = b.thigh * own, a2 = a1 - b.knee, f = a2 + b.ankle;
+    const kx = Math.sin(a1) * 0.45 * k, ky = -Math.cos(a1) * 0.45 * k, ax = kx + Math.sin(a2) * 0.46 * k, ay = ky - Math.cos(a2) * 0.46 * k;
+    return { kx, ky, ax, ay, fx: ax + Math.cos(f) * 0.24 * k, fy: ay + Math.sin(f) * 0.24 * k, drop: -ay };
+  };
+  const u = through(phase), legs = [leg(u), leg((u + 0.5) % 1)], half = u % 0.5, down = downFor(g);
+  let hipY;
+  if (half < down) hipY = over(legs[u < 0.5 ? 0 : 1], k);
+  else {
+    const t = (half - down) / (0.5 - down), a = over(leg(down), k), b = over(leg(0), k);
+    hipY = a + (b - a) * t + 4 * t * (1 - t) * (0.015 + 0.02 * g) * k;
+  }
+  return grounded(legs, hipY, k);
+}
+
 /** @param {number} phase @param {PoseOpts} o @returns {Pose} */
 export function computePose(phase, o) {
   const k = o.height / 1.75;
-  const thigh = 0.45 * k, shin = 0.46 * k, torso = 0.5 * k, upper = 0.29 * k, fore = 0.27 * k;
-  const sprint = clamp(o.intensity - 1, 0, 0.45), walk = o.walk ? 1 : 0;
-  const amp = (0.4 + sprint * 0.55) * o.gait * (walk ? 0.45 : 1);
-  const legs = [phase, phase + Math.PI].map((p) => {
-    const a1 = amp * Math.sin(p) + 0.06;
-    const swing = Math.max(0, Math.cos(p + 0.9));
-    const a2 = a1 - (walk ? 0.2 + 0.5 * swing * swing : 0.25 + (1.2 + sprint * 0.9) * swing * swing);
-    const kx = Math.sin(a1) * thigh, ky = -Math.cos(a1) * thigh;
-    const ax = kx + Math.sin(a2) * shin, ay = ky - Math.cos(a2) * shin;
-    const fa = a2 + Math.PI / 2 - 0.15 - 0.6 * swing;
-    return { kx, ky, ax, ay, fx: ax + Math.sin(fa) * 0.24 * k, fy: ay - Math.cos(fa) * 0.24 * k, drop: -ay };
-  });
-  const hipY = Math.max(legs[0].drop, legs[1].drop) + 0.07 + (walk ? 0 : 0.03 * Math.max(0, Math.sin(2 * phase)));
-  // feet never go through the ground: a foot that would is laid along it, toe down
-  const fl = 0.24 * k, floor = -hipY + 0.02;
-  for (const L of legs.filter((l) => l.fy < floor)) {
-    const dy = clamp(floor - L.ay, -fl, fl), dir = Math.sign(L.fx - L.ax) || 1;
-    L.fx = L.ax + dir * Math.sqrt(Math.max(0, fl * fl - dy * dy)); L.fy = L.ay + dy;
-  }
+  const torso = 0.5 * k, upper = 0.29 * k, fore = 0.27 * k, walk = !!o.walk, g = gaitOf(o.intensity);
+  const { legs, hipY } = walk ? walkLegs(phase, k, o.gait) : runLegs(phase, k, g, o.gait);
   const lean = o.lean;
-  // arms (from the shoulder): sa the upper arm from straight down (+ forward), ef the forearm's
-  // bend past it. A plain pendulum swing a little behind the body; the arm lags the leg by 1/16
-  // stride and the elbow opens at the back and closes in front.
-  const armAmp = 0.55 * (o.arm ?? 1) * (1 + sprint * 0.9) * (o.bonk ? 1.3 : 1) * (walk ? 0.4 : 1);
+  // arms (from the shoulder): sa the upper arm from straight down (+ forward), ef the forearm's bend past it, about square. Each
+  // goes forward as the leg on its side goes back, wider the harder they run; the elbow opens at the back and closes in front.
+  const amp = (walk ? 0.22 : 0.42 + 0.17 * g + 0.07 * g * g) * (o.arm ?? 1) * (o.bonk ? 1.3 : 1);
   const arms = [phase + Math.PI, phase].map((p) => {
-    const s = Math.sin(p - Math.PI / 8);
-    const sa = -0.2 - armAmp * s + lean * 0.5;
-    const ef = 1.55 - 0.3 * s + (o.bonk ? 0.25 : 0);
+    const s = Math.sin(p + (walk ? -Math.PI / 8 : -0.97));
+    const sa = -0.22 - amp * s + lean * 0.5;
+    const ef = 1.6 - (0.2 + 0.1 * g) * s + (o.bonk ? 0.25 : 0);
     const ex = Math.sin(sa) * upper, ey = -Math.cos(sa) * upper, fa = sa + ef;
     return { ex, ey, hx: ex + Math.sin(fa) * fore, hy: ey - Math.cos(fa) * fore, sa, ef };
   });
@@ -317,7 +346,8 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
  * @typedef {{ ctx: CanvasRenderingContext2D, look: Look, kit: Kit, o: BackOpts, px: number,
  *   sn: number, sway: number, hipY: number, sh: number, at: number, tsd: number }} Back
  */
-/** @typedef {{ hx: number, kneeY: number, kx: number, fx: number, fy: number, L: number, side: number }} BackLeg */
+/** a leg from behind: hip, knee and ankle, how far the toe hangs under the ankle (tip: 1, the sole all to us), how far on the ankle is (z)
+ * @typedef {{ hx: number, kneeY: number, kx: number, ax: number, ay: number, tip: number, z: number, side: number }} BackLeg */
 
 /** which way a runner from behind is drawn turned (-1, 0, 1): ang how far they face from the lens's line (radians), k their
  * size (CSS pixels a meter); too small to tell, none @param {number} ang @param {number} k */
@@ -340,15 +370,16 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   // narrows, the far arm tucks in behind it, the near flank shows and the head shows a cheek.
   const tn = o.turn ?? 0, at = Math.abs(tn);
   ctx.save(); ctx.scale(1 - 0.14 * at, 1);
-  const sn = Math.sin(phase), bob = -Math.abs(Math.cos(phase)) * 0.035 + (o.bonk ? 0.02 : 0);
+  // (the same stride as from the side; the weight goes over to the foot that is down)
+  const run = runLegs(phase, 1, o.run ?? (o.bonk ? 0.2 : RACE)), hipY = -run.hipY + (o.bonk ? 0.02 : 0), sn = Math.sin(phase - 0.97);
   /** @type {Back} */
-  const B = { ctx, look, kit, o, px, sn, sway: sn * 0.022, hipY: -0.9 + bob, sh: -1.39 + bob, at, tsd: Math.sign(tn) };
-  const [up, down] = backLegs(B);
-  backThigh(B, down); backLower(B, down); backThigh(B, up);
-  if (up.L < 0.3) backLower(B, up);
+  const B = { ctx, look, kit, o, px, sn, sway: Math.sin(phase - 2.57) * 0.022, hipY, sh: hipY - 0.49, at, tsd: Math.sign(tn) };
+  const [on, off] = backLegs(B, run.legs), behind = off.z < -0.12;
+  backThigh(B, on); backLower(B, on); backThigh(B, off);
+  if (!behind) backLower(B, off);
   backArm(B, -1, Math.max(0, -sn)); backArm(B, 1, Math.max(0, sn));
   backShorts(B);
-  if (up.L >= 0.3) backLower(B, up); // the kicked-up heel is nearer the camera than the shorts
+  if (behind) backLower(B, off); // the heel coming up is nearer the camera than the shorts
   const hx = B.sway * 0.6 - tn * 0.012, hy = B.sh - 0.195;
   limb(ctx, [hx, B.sh + 0.02, hx, hy + 0.06], [0.122, 0.108], shade(look.skin, -0.1)); // the neck, in the head's shadow
   backSinglet(B);
@@ -362,53 +393,47 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
  * @param {Look} look @param {Kit} kit
  */
 function backBlocks(ctx, [x, y, px, phase], look, kit) {
-  const bob = Math.abs(Math.cos(phase)) * 0.03;
+  const bob = Math.abs(Math.sin(phase - 0.6)) * 0.03;
   ctx.fillStyle = kit.shorts; ctx.fillRect(x - 0.14 * px, y - (0.98 + bob) * px, 0.28 * px, 0.2 * px);
   ctx.fillStyle = kit.primary; ctx.fillRect(x - 0.17 * px, y - (1.45 + bob) * px, 0.34 * px, 0.5 * px);
   ctx.fillStyle = look.skin;
-  ctx.fillRect(x - 0.12 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, Math.sin(phase)) * 0.35) * px);
-  ctx.fillRect(x + 0.04 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, -Math.sin(phase)) * 0.35) * px);
+  ctx.fillRect(x - 0.12 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, Math.sin(phase - 2.57)) * 0.35) * px);
+  ctx.fillRect(x + 0.04 * px, y - (0.8 + bob) * px, 0.08 * px, (0.8 - Math.max(0, -Math.sin(phase - 2.57)) * 0.35) * px);
   ctx.fillStyle = look.hair; ctx.fillRect(x - 0.1 * px, y - (1.72 + bob) * px, 0.2 * px, 0.22 * px);
 }
 
+/** how much higher a meter farther on is seen, from behind and a little above */
+const FAR_UP = 0.08;
 /**
- * The legs from behind, [the one lifted more, the other]. The stance leg is long and nearly
- * straight; the swing leg's knee drives away from us (so it reads higher) while the heel kicks
- * up toward the camera. Over a barrier the lead leg reaches away and the trail leg's knee comes
- * around and out to the side, the foot tucked up behind it.
- * @param {Back} B @returns {BackLeg[]}
+ * The legs from behind, [the one farther on, the other]: the side view's own, seen end on, so a knee driven forward shows its thigh
+ * short and a heel coming up behind shows its sole. Over a barrier the lead leg reaches away and the trail leg's knee comes around and
+ * out to the side, the foot tucked up behind it.
+ * @param {Back} B @param {Leg[]} legs runLegs @returns {BackLeg[]}
  */
-function backLegs({ sn, sway, hipY, o }) {
-  /** @param {number} side @param {number} L @returns {BackLeg} */
-  const geo = (side, L) => {
-    const kneeY = hipY + 0.43 * (1 - 0.32 * L);
-    return { hx: side * 0.075 + sway, kneeY, kx: side * 0.082 + sway * 0.6, fx: side * (0.08 - L * 0.025) + sway * 0.3,
-        fy: kneeY + 0.45 * (1 - 1.5 * L), L, side };
-  };
-  const lift = (/** @type {number} */ v) => Math.pow(Math.max(0, v), 1.25);
-  let gL = geo(-1, lift(sn));
-  const gR = geo(1, lift(-sn)), b = o.hurdle;
-  if (b) {
-    gL = geo(-1, gL.L + (0.85 - gL.L) * b);
-    gR.kx += 0.22 * b;
-    gR.kneeY -= 0.26 * b;
-    gR.fx += 0.3 * b;
-    gR.fy += (gR.kneeY + 0.06 - gR.fy) * b;
-    gR.L = Math.max(gR.L, 0.4 * b);
-  }
-  return gL.L > gR.L ? [gL, gR] : [gR, gL];
+function backLegs({ sway, hipY, o }, legs) {
+  const b = o.hurdle ?? 0;
+  const G = legs.map((l, i) => {
+    const side = i ? -1 : 1;
+    /** @type {BackLeg} */
+    const g = { hx: side * 0.075 + sway, kneeY: hipY - l.ky - l.kx * FAR_UP, kx: side * 0.082 + sway * 0.6, ax: side * (0.072 - 0.02 * clamp(-l.ax * 2, 0, 1)) + sway * 0.3,
+      ay: hipY - l.ay - l.ax * FAR_UP, tip: (l.ay - l.fy) / 0.24, z: l.ax, side };
+    if (!b) return g;
+    const to = i ? { kx: g.kx, kneeY: hipY + 0.31, ax: g.ax, ay: hipY + 0.18, tip: 0.85, z: 0.4 } : { kx: 0.3, kneeY: hipY + 0.17, ax: 0.38, ay: hipY + 0.18, tip: 0.4, z: -0.4 };
+    for (const q of /** @type {(keyof typeof to)[]} */ (Object.keys(to))) g[q] += (to[q] - g[q]) * b;
+    return g;
+  });
+  return G[0].z > G[1].z ? G : [G[1], G[0]];
 }
 /** @param {Back} B @param {BackLeg} g */
 function backThigh({ ctx, look, hipY }, g) {
   limb(ctx, [g.hx, hipY + 0.06, g.kx, g.kneeY], [0.155, 0.1, 0.008], look.skin);
 }
 /** the calf, sock and shoe @param {Back} B @param {BackLeg} g */
-function backLower({ ctx, look, kit, px }, { kx, kneeY, fx, fy, L, side }) {
-  const ay = fy - 0.085 * (1 - L); // ankle: above the shoe when planted, at the heel when kicked up
+function backLower({ ctx, look, kit, px }, { kx, kneeY, ax: fx, ay, tip, side }) {
   const cy = kneeY + (ay - kneeY) * 0.35, cxx = kx + (fx - kx) * 0.35;
   limb(ctx, [kx, kneeY, cxx, cy], [0.1, 0.112, 0.006], look.skin);
   limb(ctx, [cxx, cy, fx, ay], [0.112, 0.062], look.skin);
-  if (L < 0.55 && px > 36) {
+  if (ay - kneeY > 0.25 && px > 36) {
     // calf definition: a shadow down the inner head, light on the outer one, the crease behind the knee
     const ix = -side * 0.026, ox = side * 0.03;
     limb(ctx, [kx + ix * 0.7, kneeY + 0.05, cxx + ix, cy + 0.1], [0.045, 0.02], shade(look.skin, -0.07));
@@ -422,14 +447,14 @@ function backLower({ ctx, look, kit, px }, { kx, kneeY, fx, fy, L, side }) {
   const dl = Math.hypot(fx - kx, ay - kneeY) || 1, sk = 0.045; // sock: a short band at the ankle, along the shin
   limb(ctx, [fx - ((fx - kx) / dl) * sk, ay - ((ay - kneeY) / dl) * sk, fx, ay], [0.07, 0.068], look.sock || '#ffffff');
   const sole = kit.shorts === '#ffffff' ? '#dddddd' : '#f1f1ec', shoeC = look.shoe || '#ff5a36';
-  if (L < 0.35) {
+  if (tip < 0.5) {
     // heel counter of a planted (or just-lifting) shoe
-    ellipses(ctx, shoeC, [[fx, fy - 0.025, 0.062, 0.046]]);
-    if (L > 0.12) ellipses(ctx, sole, [[fx, fy - 0.01, 0.052, 0.018]]);
+    ellipses(ctx, shoeC, [[fx, ay + 0.03, 0.062, 0.046]]);
+    if (tip > 0.3) ellipses(ctx, sole, [[fx, ay + 0.05, 0.052, 0.018]]);
     return;
   }
   // sole toward the camera: heel at the ankle, toes hanging below it
-  const h = 0.11 + (L - 0.35) * 0.14, y0 = ay - 0.01;
+  const h = 0.04 + tip * 0.17, y0 = ay - 0.01;
   /** @param {number} s @param {string} col */
   const solePath = (s, col) => {
     ctx.fillStyle = col; ctx.beginPath();

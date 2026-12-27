@@ -12,7 +12,7 @@ const N = await import('../js/sim/naming.js');
 const { RNG } = await import('../js/util.js');
 const { makeAthlete } = await import('../js/sim/athlete.js');
 const { makeField } = await import('../js/game/fields.js');
-const { PROGRAMS, programRoster, programById, coachOf } = await import('../js/game/programs.js');
+const { PROGRAMS, programRoster, programById, coachOf, isFirst } = await import('../js/game/programs.js');
 const { STARS, STAR_KINDS } = await import('../js/data/stars.js');
 const ST = await import('../js/sim/stars.js');
 const K = await import('../js/game/career.js');
@@ -112,7 +112,8 @@ test('names: a NameBook steps past names in use, and no invented runner has a re
   const taken = P.NATION_NAMES.KEN.last.F.filter((l) => l !== 'Chebet').map((last) => ({ first: 'X', last }));
   for (let i = 0; i < 20; i++) assert.notEqual(full(N.pickName(new RNG(i), { nation: 'KEN', sex: 'F', book: new N.NameBook(taken), first: 'Beatrice' })), 'Beatrice Chebet');
   // coaches: every program has its own
-  const coaches = PROGRAMS.map((p) => p.coach);
+  const coaches = PROGRAMS.filter((p) => isFirst(p.id)).map((p) => p.coach), every = PROGRAMS.map((p) => p.coach);
+  assert.ok(dupes(every) <= every.length * 0.01, `${dupes(every)} coaches of ${every.length} share a name with another`);
   assert.equal(dupes(coaches), 0);
   assert.equal(dupes(coaches.map((c) => c.split(' ').slice(1).join(' '))), 0, 'and its own surname');
 });
@@ -197,9 +198,10 @@ test('names: real runners race in senior fields, for their own team, in their ow
 });
 
 test('names: a college coach keeps the name a save first showed', () => {
-  // a new career saves every programme's coach
+  // a new career saves the coach of every program the game had first; the others are named by their school
+  const first = PROGRAMS.filter((p) => isFirst(p.id));
   const c = K.newCareer({ first: 'Test', last: 'Runner', sex: 'F', region: 'Southwest', school: HS_TEAMS.Southwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 7 });
-  assert.equal(Object.keys(c.coaches).length, PROGRAMS.length);
+  assert.equal(Object.keys(c.coaches).length, first.length);
   for (const p of PROGRAMS) assert.equal(coachOf(c, p), p.coach);
   const again = K.migrateCareer(JSON.parse(JSON.stringify(c)));
   for (const p of PROGRAMS) assert.equal(coachOf(again, p), p.coach);
@@ -212,7 +214,7 @@ test('names: a college coach keeps the name a save first showed', () => {
   assert.equal(coachOf(back, programById('cHARV')), 'Logan Nguyen');
   assert.equal(coachOf(back, programById('cNAU')), 'Naomi Iverson');
   assert.equal(coachOf(back, programById('cUTSA')), 'Hazel Callahan');
-  for (const p of PROGRAMS) assert.ok(/^\S+ \S/.test(back.coaches[p.id]), p.id);
+  for (const p of first) assert.ok(/^\S+ \S/.test(back.coaches[p.id]), p.id);
   // and keeps them from then on
   const later = K.migrateCareer(JSON.parse(JSON.stringify(back)));
   assert.deepEqual(later.coaches, back.coaches);

@@ -11,7 +11,7 @@ import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS, PRO_CLUBS, NATIONS, EUROPE } from '../data/names.js';
 import { teamFromTuple, makeField, BASE_LEVEL } from './fields.js';
-import { programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
+import { prestigeOf, seasonHas, asIn, programsFor, programById, programTeam, confMembers, divOf } from './programs.js';
 import { hsRegion } from './regions.js';
 import { stateTeams } from './homeState.js';
 import { ensureTrainingState } from './training.js';
@@ -105,6 +105,9 @@ function inferStyle(a) {
   return v > 3 ? k : 'balanced';
 }
 
+/** The programs a rival might run for: about as good as yours, or better. Some hundreds of others are never in your races.
+ * @param {import('./programs.js').Program[]} list @param {import('./programs.js').Program | null} me @param {import('./programs.js').Sex} sex */
+const peers = (list, me, sex) => { const at = me ? prestigeOf(me, sex) + 3 : 80; return [...list].sort((a, b) => Math.abs(prestigeOf(a, sex) - at) - Math.abs(prestigeOf(b, sex) - at)).slice(0, 40); };
 /** @param {Career} c @param {Scope} scope @param {RNG} rng @returns {Team} */
 function teamFor(c, scope, rng) {
   const taken = new Set([c.team.id, ...active(c).map((rv) => rv.team.id)]);
@@ -128,7 +131,7 @@ function teamFor(c, scope, rng) {
       if (scope === 'conf') return conf.includes(p.id);
       return !conf.includes(p.id) && (p.region === c.team.region) === (scope === 'region');
     });
-    return rng.pick(free((pool.length ? pool : all).map((p) => programTeam(p, c.sex))));
+    return rng.pick(free((scope === 'conf' && pool.length ? pool : peers(pool.length ? pool : all, me, c.sex)).map((p) => programTeam(p, c.sex))));
   }
   if (scope === 'intl') {
     /** @type {string} */
@@ -305,7 +308,7 @@ export function toCollege(c, p, pro = false) {
   const conf = confMembers(p, c.sex).filter((id) => id !== p.id);
   for (const rv of active(c)) {
     const rp = programById(rv.commit);
-    const q = rp && rp.id !== p.id ? rp : rng.pick(programsFor(c.sex, divOf(p)).filter((x) => x.id !== p.id));
+    const q = rp && rp.id !== p.id ? rp : rng.pick(peers(programsFor(c.sex, divOf(p)).filter((x) => x.id !== p.id), p, c.sex));
     rv.commit = q.id;
     rv.team = programTeam(q, c.sex);
     rv.league = false;
@@ -410,10 +413,13 @@ function madeIt(c, rv, prev, q, r) {
   let cap = typeof q.top === 'object' ? undefined : q.top;
   if (typeof q.top === 'object' && r.ev !== null) cap = q.top[r.ev]; // per event on the track
   if (prev.track) return r.place <= (cap ?? 3);
+  if (inNats(c, prev.key, rv)) return true;
   if (q.teams && r.tp && r.tp <= q.teams) return true;
-  if (q.atLarge && r.tp && K.pollRank(c, rv.team.id) <= q.atLarge) return true;
+  if (!q.field && q.atLarge && r.tp && K.pollRank(c, rv.team.id) <= q.atLarge) return true;
   return r.place <= (q.indiv ?? 0) * (q.atLarge ? 3 : 1);
 }
+/** Is a rival's college among the teams through to nationals? @param {Career} c @param {string} key the round before @param {Rival} rv */
+const inNats = (c, key, rv) => String(c.qual[`${key}In`] ?? '').split(',').includes(rv.team.id);
 /**
  * Whether a rival's whole team is at a qualifiers-only meet (otherwise they run as an individual).
  * @param {Career} c @param {Rival} rv @param {Meet} meet
@@ -421,6 +427,7 @@ function madeIt(c, rv, prev, q, r) {
 function teamIn(c, rv, meet) {
   if (meet.from === 'england') return false; // (England's clubs, and a few guests from here)
   if (!meet.needs || c.tier === 'pro') return true; // national teams come whole
+  if (inNats(c, meet.needs, rv)) return true;
   const teams = schedMeet(c, meet.needs)?.qualify?.teams;
   const tp = rv.res[`${c.season}:${meet.needs}`]?.tp;
   return !!(teams && tp && tp <= teams);
@@ -434,12 +441,13 @@ export function attending(c, meet) {
   const rule = RULES[c.tier][meet.key];
   if (!rule || inJv(c, meet)) return []; // (they're in the varsity race)
   // a college rival in another division meets you only at open meets, never at a championship
-  const mine = c.tier === 'college' ? divOf(programById(c.prog) ?? programById(c.team.id)) : null;
+  const has = c.tier === 'college' ? seasonHas(c) : null, divIn = (/** @type {string | null | undefined} */ id) => divOf(asIn(programById(id), has));
+  const mine = c.tier === 'college' ? divIn(programById(c.prog) ? c.prog : c.team.id) : null;
   const closed = !!meet.champ || !!rule.need || !!rule.same || ['conf', 'tconf', 'iconf', 'regional', 'nationals', 'prenats'].includes(meet.key);
   return active(c).filter((rv) => {
     const p = rule[scopeOf(c, rv)] ?? 0;
     if (rv.team.id === c.team.id || p <= 0) return false;
-    if (mine && closed && divOf(programById(rv.team.id)) !== mine) return false;
+    if (mine && closed && divIn(rv.team.id) !== mine) return false;
     if (meet.from === 'europe' && !EUROPE.includes(rv.ath.nation ?? '')) return false;
     if (rule.same === 'region' && rv.team.region !== c.team.region) return false;
     if (rule.same === 'half' && T.ncaaRegion(rv.team.region) !== T.ncaaRegion(c.team.region)) return false;
@@ -485,7 +493,7 @@ function teamMates(c, rv, include, rng, { divKey, level, strength = null, clubs 
   /** @type {import('../sim/types.js').Athlete[]} */
   let mates;
   try {
-    const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, ...(rv.team.id.startsWith('hg') ? { teams: [rv.team] } : { only: [rv.team.id] }), clubs, strength, avoid });
+    const f = makeField(rng, { divKey, nTeams: 1, perTeam: n, level, ...(/^(hg|c)/.test(rv.team.id) ? { teams: [rv.team] } : { only: [rv.team.id] }), clubs, strength, avoid });
     mates = f.entrants.map((e) => e.ath);
   } catch { mates = []; }
   const book = new NameBook([...avoid, ...mates]);

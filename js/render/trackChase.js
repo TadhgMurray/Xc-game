@@ -613,9 +613,16 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     if (u < len && d <= 90) laneNumbers(view, ctx, edge, [a, a.s + u, lwA]);
   }
   // lane lines, stroked together; lane 1's inside line is the curb: white, raised, with a shadow inside it
+  // (the head turned, those near the lens are seen across: as strips on the ground, for a stroke as thick as they are near came out as slabs)
+  const flat = d < 25 && !!(/** @type {{ turned?: number }} */ (view).turned);
   ctx.beginPath();
   let kk = 0;
   for (let k = 1; k <= nl; k++) {
+    if (flat) {
+      const at = (/** @type {StripEnd} */ q, /** @type {number} */ lw, /** @type {number} */ w) => edge(q, -q.hw + k * lw + w, 0.03);
+      view.poly(ctx, [at(a, lwA, -0.025), at(b, lwB, -0.025), at(b, lwB, 0.025), at(a, lwA, 0.025)], fog('#f6f4ee', d));
+      continue;
+    }
     const p1 = view.proj(...edge(a, -a.hw + k * lwA, 0.03)), p2 = view.proj(...edge(b, -b.hw + k * lwB, 0.03));
     if (!p1 || !p2) continue;
     ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); kk = Math.max(kk, p1.k);

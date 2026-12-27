@@ -8,31 +8,33 @@ import { landOf } from './chaseGL.js';
 import { modeDown } from './pixel.js';
 import { pixelTree } from './pixelArt.js';
 import { pxBank } from './pixelGround.js';
-import { farScale, sizeOf } from './sideBuilt.js';
+import { farScale, sizeOf, snowOn } from './sideBuilt.js';
+import { keeps, needAt, underOwn } from './snow.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {import('./solids.js').Face} Face */
 /** @typedef {import('./sideBuilt.js').Frame} Frame */
 /** @typedef {import('./sideBuilt.js').Stood} Stood */
 /** @typedef {import('./sideBuilt.js').Built} Built */
-/** @typedef {{ px: Uint32Array, w: number, h: number, ox: number, oy: number }} Pic its pixels, and which of them its place on the ground is */
+/** @typedef {{ px: Uint32Array, w: number, h: number, ox: number, oy: number, white?: Uint32Array }} Pic its pixels, and which of them its place on the ground is; white: what each is with snow on it, on a day of that (0: none lies there) */
 
 /** no house is drawn from farther than this (m), no landmark than that; but one so tall it stands high in the picture (TALL css px) is, to the last */ const HOUSE = 200, MARK = 320, TALL = 90, LAST = 700;
 /** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed, and is no real one: what is built is in front of it
  * until well past where it would be, with the trees that really stand before it (treesBefore). Where none are known, a street's houses are behind it from nearer */ const STREET = 0.42, SHOWN = 0.25;
 /** what stands for ground in a picture, until it is painted (pxBank), and how far past a building's ends its own goes on (m) */ const GROUND = 0xff030201, PAST = 9;
+/** snow, as it lies on the ground (snow.js) */ const SNOW = [237, 241, 246];
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
 const OWN = new Set(['course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
 
 /**
  * Faces seen from the course's left, square on and a little from above, the nearest at every point.
- * @param {Face[]} faces @param {Frame} F @param {{ k: number, z: number, l: number, tilt: number, deep: number, fine: boolean, air: number[], haze: number }} o
+ * @param {Face[]} faces @param {Frame} F @param {{ k: number, z: number, l: number, tilt: number, deep: number, fine: boolean, air: number[], haze: number, snowy?: boolean }} o
  *   k: pixels a meter; z: the ground's height there; l: where its front is; tilt: how much a meter back is up the picture; deep: how far
- *   under the ground to go; fine: with its small parts; air, haze: the air's color and how much of it there is
+ *   under the ground to go; fine: with its small parts; air, haze: the air's color and how much of it there is; snowy: snow can lie on it
  * @returns {Generator<void, Pic | null>} a piece at a time: a grandstand is twenty thousand faces
  */
-export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze }) {
-  const SS = 2, q = k * SS, /** @type {number[][]} */ T = [], /** @type {number[]} */ C = [];
+export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, snowy }) {
+  const SS = 2, q = k * SS, /** @type {number[][]} */ T = [], /** @type {number[]} */ C = [], /** @type {number[]} */ S = [], bare = snowy ? underOwn(faces) : null;
   let x0 = Infinity, x1 = -Infinity, y1 = 0;
   let i = 0;
   for (const f of faces) {
@@ -49,19 +51,21 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze }) {
     for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
     y1 = Math.max(y1, up);
     const c = [0, 1, 2].map((i) => Math.min(255, Math.round(f.c[i] * 255 * light + air[i] * haze))), I = triangles(f.p);
-    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(/** @type {any} */ (f).ground ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); }
+    const land = /** @type {any} */ (f).ground, on = !bare || bare.has(f) ? 0 : land ? 1 : 0.94 * keeps(f.n[2]), // (and on the land it stands on)
+      s = on > 0.2 ? [0, 1, 2].map((i) => Math.round(c[i] + (SNOW[i] * Math.min(1, light + 0.04) + air[i] * haze - c[i]) * on)) : null;
+    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(land ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); if (bare) S.push(s ? (0xff000000 | (s[2] << 16) | (s[1] << 8) | s[0]) >>> 0 : 0); }
   }
   if (!T.length) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);
   if (w < 1 || h < 1 || w * h > 4e6) return null;
-  const W = w * SS, H = h * SS, px = new Uint32Array(W * H), D = new Float32Array(W * H).fill(Infinity);
-  const to = { px, D, W, H, ox: ox * SS, oy: oy * SS };
-  for (let n = 0; n < T.length; n++) { if (n % 600 === 599) yield; tri(T[n], C[n], to); }
-  return { px: modeDown(px, w, h, SS, 2), w, h, ox, oy };
+  const W = w * SS, H = h * SS, px = new Uint32Array(W * H), D = new Float32Array(W * H).fill(Infinity), white = bare ? new Uint32Array(W * H) : null;
+  const to = { px, D, white, W, H, ox: ox * SS, oy: oy * SS };
+  for (let n = 0; n < T.length; n++) { if (n % 600 === 599) yield; tri(T[n], C[n], to, S[n]); }
+  return { px: modeDown(px, w, h, SS, 2), w, h, ox, oy, ...(white && { white: modeDown(white, w, h, SS, 3) }) };
 }
 /** one triangle, where it is the nearest yet @param {number[]} t its corners: across, up, depth @param {number} c
- * @param {{ px: Uint32Array, D: Float32Array, W: number, H: number, ox: number, oy: number }} o */
-function tri(t, c, { px, D, W, H, ox, oy }) {
+ * @param {{ px: Uint32Array, D: Float32Array, white: Uint32Array | null, W: number, H: number, ox: number, oy: number }} o @param {number} s its color with snow on it */
+function tri(t, c, { px, D, white, W, H, ox, oy }, s) {
   const ax = t[0] + ox, ay = oy - t[1], bx = t[3] + ox, by = oy - t[4], cx = t[6] + ox, cy = oy - t[7], A = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   if (Math.abs(A) < 1e-9) return;
   const du = t[5] - t[2], dv = t[8] - t[2], r1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5)), E = [[ax, ay, bx, by], [bx, by, cx, cy], [cx, cy, ax, ay]];
@@ -75,7 +79,7 @@ function tri(t, c, { px, D, W, H, ox, oy }) {
     }
     for (let i = Math.max(0, Math.ceil(l - 0.5)), e = Math.min(W - 1, Math.ceil(m - 0.5) - 1); i <= e; i++) {
       const x = i + 0.5 - ax, v = y - ay, d = t[2] + ((x * (cy - ay) - v * (cx - ax)) * du + (v * (bx - ax) - x * (by - ay)) * dv) / A, at = r * W + i;
-      if (d < D[at]) { D[at] = d; px[at] = c; }
+      if (d < D[at]) { D[at] = d; px[at] = c; if (white) white[at] = s; }
     }
   }
 }
@@ -270,10 +274,23 @@ function mirrored(s) {
   return c;
 }
 
+/**
+ * Where snow comes to lie on a picture, what takes the least of it first (sideBuilt.js snowOn). @param {Pic} p @param {CanvasRenderingContext2D} x the picture as it is with
+ * the trees before it: on those none is put @param {number} left @param {number} up where p is in it @param {number} k pixels a meter @returns {import('./sideBuilt.js').Lying | null}
+ */
+// eslint-disable-next-line max-params -- a picture, and where it is
+export function lying({ px, w, h, white }, x, left, up, k) {
+  if (!white?.some(Boolean)) return null;
+  const now = new Uint32Array(x.getImageData(left, up, w, h).data.buffer), /** @type {[number, number][]} */ L = [];
+  for (let i = 0; i < white.length; i++) if (white[i] && now[i] === px[i]) L.push([i, needAt((i % w) / k, (Math.floor(i / w) * 3) / k)]); // (a roof's meters up the picture are fewer than they are on it)
+  L.sort((a, b) => a[1] - b[1]);
+  return { box: [left, up, w, h], at: Uint32Array.from(L, (q) => q[0]), need: Float32Array.from(L, (q) => q[1]), was: Uint32Array.from(L, (q) => px[q[0]]), white: Uint32Array.from(L, (q) => white[q[0]]), n: 0, lies: 0 };
+}
+
 /** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
-  const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog', trees = [...(v.aTrees?.values() ?? [])].flat();
+  const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog', snowy = !!sc.race.weather?.canSnow, trees = [...(v.aTrees?.values() ?? [])].flat();
   /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
@@ -291,12 +308,12 @@ export function* work(sc, B) {
   for (const t of B.list) {
     // (the course comes by here again, on its next lap: the one picture does for both)
     const seen = had.get(t.name) ?? [], twin = t.l > B.top && seen.find((o) => alike(o, t)), late = () => (sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3; // (with the race on: once it is out of the picture)
-    if (twin) { t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; if (late()) t.wait = true; continue; }
+    if (twin) { t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; t.snow = twin.snow; if (late()) t.wait = true; continue; }
     had.set(t.name, [...seen, t]);
     const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
     const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
-    const tilt = tiltOf(t, far), own = bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
-    t.cv = null;
+    const tilt = tiltOf(t, far), own = bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze, snowy });
+    t.cv = null; t.snow = null;
     if (p) {
       yield;
       if (own.length) pxBank(p.px, p.w, GROUND, { theme: sc.theme, air: sc.theme.sky[1], foot: p.oy, k, s: t.s - p.ox / k, l: t.l, haze });
@@ -321,6 +338,7 @@ export function* work(sc, B) {
         x.drawImage(s, Math.round(t.ox + g.x - s.width / 2), t.oy - s.height);
       }
       t.cv = cv;
+      if (p.white) { yield; t.snow = lying(p, x, left, up, k); snowOn(sc, t, true); }
       if (late()) t.wait = true;
     }
     yield;

@@ -207,12 +207,15 @@ export function faults(r) {
 export function placeOf(v, land) {
   const G = new Map(), { X, Y, lap } = v, C = 48; // (as far as the widest start reaches to each side)
   for (let p = 0; p < lap; p++) { const k = Math.floor(X[p] / C) * 100003 + Math.floor(Y[p] / C); let L = G.get(k); if (!L) G.set(k, (L = [])); L.push(p); }
+  // (a hall's way turns in it: only what is beside a meter of it is on that meter, not what is ahead)
+  const halls = v.sc.track.features?.filter((f) => f.hall).map((f) => [f.at - v.sc.track.offset, f.len ?? 0]) ?? [];
+  const past = (p, x, y) => halls.some(([a, n]) => p >= a - 3 && p <= a + n + 3) && Math.abs((x - X[p]) * v.TX[p] + (y - Y[p]) * v.TY[p]) > 0.7 * (Math.hypot(v.TX[p], v.TY[p]) || 1);
   const zc = (p) => (v.zc ? v.zc[p] : land(X[p], Y[p]));
   const lane = (x, y) => {
     let best = null;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of G.get((Math.floor(x / C) + i) * 100003 + Math.floor(y / C) + j) ?? []) {
       const o = alongside(v, p, x, y, 0);
-      if (o > 0 && (!best || o > best.off)) best = { off: o, z: zc(p) };
+      if (o > 0 && !past(p, x, y) && (!best || o > best.off)) best = { off: o, z: zc(p) };
     }
     // (and on the way from one lap to the next)
     const l = v.link, w = l && { ...l, hwL: l.hw, sc: { track: { offset: v.sc.track.linkAt(0) } } };

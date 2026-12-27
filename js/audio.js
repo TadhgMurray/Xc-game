@@ -10,9 +10,11 @@
 // - The field: the feet of the runners around the one we follow, the more of them the closer the pack.
 // - The crowd's own sounds over the bed: claps, cowbells along a cross country course, a whistle at the finish.
 // - Events: the starting gun, the bell for the last lap, the finish beep.
+// All but the bell and the finish are played from recordings now (raceReal.js); what's made here is for when their files can't be had.
 
 import { store, clamp } from './util.js';
 import { music } from './music/index.js';
+import { REAL, RaceReal } from './raceReal.js';
 import { crowdSamples, VOICE_RATE } from './voices.js';
 import { SoundNodes } from './soundNodes.js';
 
@@ -25,6 +27,8 @@ import { SoundNodes } from './soundNodes.js';
  * @typedef {object} Session
  * @property {Race} race
  * @property {Beds | null} beds
+ * @property {RaceReal | null} [real]  the race through recordings: undefined till it's asked for, null if they can't be had
+ * @property {number} shown  frames drawn
  * @property {boolean} gun  fired (or too late to)
  * @property {boolean} bell
  * @property {boolean} pDone  the player's finish beeped
@@ -394,7 +398,7 @@ function packSteps(S, focus, dt, vol, dest) {
 
 // --- the ambience beds -----------------------------------------------------------------------
 function buildBeds() {
-  const { white, brown } = BUF(), bus = gainNode(0), amb = gainNode(1), crowd = gainNode(0);
+  const bus = gainNode(0), amb = gainNode(1), crowd = gainNode(0);
   amb.connect(OUT()); bus.connect(amb);
   /** a group of the mixer, into the race's bus (the feet past it: the bus dips at speed) @param {Group} k */
   const group = (k, to = bus) => { const g = gainNode(LEVELS[k]); g.connect(to); return g; };
@@ -405,6 +409,12 @@ function buildBeds() {
   /** @type {AudioBufferSourceNode[]} */
   const srcs = [];
   const B = { bus, amb, crowd, murG, cheerG, rainG: gainNode(0), windG: gainNode(0), wl: filt('bandpass', 420, 1.6), mix, srcs, gone: false };
+  if (!REAL.on) fillBeds(B);
+  return B;
+}
+/** what plays in the beds: the crowd's voices once they're made, the rain and the wind @param {Beds} B */
+function fillBeds(B) {
+  const { srcs, murG, cheerG, mix } = B, { white, brown } = BUF();
   crowdVoices(A(), () => {
     if (B.gone || !voices) return;
     const V = voices;
@@ -422,7 +432,6 @@ function buildBeds() {
   const wlow = filt('lowpass', 180, 0.7);
   windG.connect(mix.wind); wl.connect(windG); wlow.connect(windG);
   srcs.push(loop(brown, wl, 0.31), loop(brown, wlow, 1.27));
-  return B;
 }
 /** @param {AudioParam} param @param {number} v @param {number} [tc] */
 const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().currentTime, tc); } catch { /* ignore */ } };
@@ -430,7 +439,7 @@ const glide = (param, v, tc = 0.3) => { try { param.setTargetAtTime(v, A().curre
 /** the gun, the bell and the finish beeps, at any speed @param {Session} S @param {Race} race @param {Runner | null |
  * undefined} P @param {number} dt */
 function events(S, race, P, dt) {
-  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { gun(); music.duck(1); } }
+  if (!S.gun && race.t > 0) { S.gun = true; if (race.t < 3) { if (!S.real?.gun()) gun(); music.duck(1); } }
   if (race.course.track && !S.bell && race.bellRung) { S.bell = true; bell(); music.duck(2); }
   if (P && !S.pDone && P.done) { S.pDone = true; finishBeep(!P.out); if (!P.out) S.cheer = 1; music.duck(1.5); } // (out at a cut: no cheer)
   if (!S.wDone && race.finishers.length) {
@@ -504,7 +513,15 @@ function frame(S, focus, P, [speed, view, dt]) {
   const race = S.race;
   if (!S.beds) { S.beds = buildBeds(); glide(S.beds.bus.gain, 1, 0.8); }
   const B = S.beds;
+  if (S.real === undefined) S.real = RaceReal.for(A(), race, { to: B.amb, ev: EV(), quiet: () => !outLevel(), url: voiceUrl, dens: (s) => density(race, s, race.course.theme.crowd), rain: () => rainLevel(race), music: () => music.under() });
   events(S, race, P, dt);
+  if (S.real) {
+    if (S.real.frame({ race, focus, speed, dt })) {
+      S.tick += dt; if (S.tick >= 0.1) { S.tick = 0; glide(B.amb.gain, music.inRaceMusic() ? 0 : 1, 0.2); }
+      return;
+    }
+    S.real.end(true); S.real = null; fillBeds(B); // (its files can't be had: the race made here, then)
+  }
   const step = stepped(S, focus, dt, speed), now = A().currentTime;
   if (step && speed < 8 && race.t > 0 && focus.v > 0.5 && now - S.lastStep > 0.07) {
     S.lastStep = now;
@@ -599,10 +616,13 @@ export const sound = {
     this.end(true);
     music.raceBegin(race);
     this.listen();
-    sess = { race, beds: null, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
+    sess = { race, beds: null, shown: 0, gun: false, bell: !!race.bellRung, pDone: !!race.player?.done,
       wDone: race.finishers.length > 0, paused: false,
       focus: null, half: 0, lastPh: 0, stale: 0, clock: 0, lastStep: 0, lastPack: 0, tick: 1, cheer: 0, gust: 1,
       stepDt: 0.33, breathT: 0.5, inhale: true, puff: 0.3, doneT: 0, crowdT: 1.5 };
+    // (here, while the race is being built, and not in a frame someone is watching: opening the sound takes a while. The page has been pressed
+    // to get here, so the heart and the crowd can be there while you wait)
+    if (REAL.on && !ac && outLevel() && /** @type {any} */ (globalThis.navigator)?.userActivation?.hasBeenActive) ctx();
     if (ac?.state === 'suspended') ac.resume().catch(() => {});
   },
   // Every frame. paused: the user paused the race; speed: the sim speed multiplier.
@@ -610,8 +630,10 @@ export const sound = {
    * dt?: number }} u */
   update({ race, focus, P, speed = 1, paused = false, view = 'side', dt = 0.016 }) {
     const S = sess;
-    if (focus && S?.race === race) music.raceTick({ race, focus, P, paused });
-    if (S?.race !== race || !ac || !focus) return;
+    if (focus && S?.race === race) music.raceTick({ race, focus, P, paused, speed });
+    if (S?.race !== race || !focus) return;
+    if (++S.shown === 30 && outLevel()) RaceReal.prepare(race);
+    if (!ac) return;
     if (paused !== S.paused) {
       S.paused = paused;
       try { (paused ? ac.suspend() : ac.resume()).catch(() => {}); } catch { /* ignore */ }
@@ -622,7 +644,7 @@ export const sound = {
   // The race screen closes: fade the beds out and let them go.
   end(now = false) {
     if (sess) music.raceEnd();
-    const B = sess?.beds, a = ac;
+    const B = sess?.beds, a = ac; sess?.real?.end(now);
     sess = null;
     if (!B || !a) return;
     B.gone = true; // (the crowd's voices, if they're still being made, aren't started for it)

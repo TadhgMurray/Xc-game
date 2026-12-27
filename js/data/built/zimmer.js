@@ -1,0 +1,3 @@
+// zimmer: buildings OpenStreetMap hasn't got, in the game's world meters (tools/lidar/outlines.py; do not edit). Outlines: Microsoft
+// Global ML Building Footprints (ODbL 1.0); heights: WI_DaneCo_2017 (USGS 3DEP). [height (m; a pitched roof's ridge), x0, y0, ...]
+export const BUILT = [[4.5,-93.4,-1071.0,-95.4,-1065.0,-101.6,-1067.1,-99.6,-1073.1],[3.6,34.0,-878.7,41.4,-877.2,39.8,-869.3,32.3,-870.8,1],[4.6,388.9,-771.7,398.4,-771.7,398.4,-758.3,380.7,-758.3,380.7,-766.8,388.9,-766.8,4],[3.0,606.3,-791.7,611.0,-791.7,611.0,-781.2,606.3,-781.2,6],[4.9,1055.3,-810.7,1068.3,-811.1,1068.9,-790.7,1059.6,-790.4,1059.3,-802.1,1055.5,-802.0]];

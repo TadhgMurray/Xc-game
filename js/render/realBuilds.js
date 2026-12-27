@@ -298,6 +298,7 @@ function atomium(S, land) {
 /** each course's: what draws it, and the middle of each outline on the map it stands in place of (its place, whatever its number in the list)
  * @type {Partial<Record<string, { build: ((S: Solids, land: Land) => void)[], from: P2[] }>>} */
 const REAL = {
+  mandria: { build: [], from: [[441.5, -32]] }, // (the castle: castle.js)
   belmont: { build: [belmontMansion, receptionHall, ridgelandBarn], from: [[43, -558], [17, -568], [337, -348]] },
   vcp: { build: [fisherHall, vanCortlandtHouse], from: [[483, -1496], [694, -1781]] },
   balboa: { build: [morleyPool], from: [[394, -187]] },
