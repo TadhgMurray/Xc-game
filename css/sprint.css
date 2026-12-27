@@ -30,10 +30,12 @@
   .sp-console .ctrls { grid-row: 1; } .sp-console .status { grid-column: 1 / -1; grid-row: 2; height: 26px; }
   .sp-push .cbtn { font-size: 15px; min-height: 48px; }
   .sp-say { top: 24%; }
+  .sp-pop { font-size: 17px; padding: 2px 5px 3px; }
+  .sp-pop::after { margin-left: -4px; border-width: 4px; }
   #scr-race.sp .hud-where { min-width: 60%; }
   .sp-ride { height: 150px; }
 }
 @media (max-height: 520px) {
   .sp-console { grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1fr); }
-  .sp-console .status { grid-column: auto; grid-row: auto; } .sp-push .cbtn { min-height: 42px; } .sp-say { top: 18%; font-size: 40px; } .sp-ride { height: 120px; }
+  .sp-console .status { grid-column: auto; grid-row: auto; } .sp-push .cbtn { min-height: 42px; } .sp-say { top: 18%; font-size: 40px; } .sp-pop { font-size: 16px; padding: 1px 5px 2px; } .sp-pop::after { margin-left: -4px; border-width: 4px; } .sp-ride { height: 120px; }
 }
