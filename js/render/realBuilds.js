@@ -1,5 +1,5 @@
 // Buildings seen from the course that are modeled on the real ones: Belmont Mansion and Ridgeland's barn (Belmont Plateau), Fisher Hall
-// at Horace Mann (Van Cortlandt Park), the Stock Farm's brick barn (Stanford), the Atomium (Laeken). Each one's place, outline and heights are measured in the
+// at Horace Mann (Van Cortlandt Park), the Stock Farm's brick barn (Stanford), the Atomium (Laeken); more in realBuilds2.js. Each one's place, outline and heights are measured in the
 // course's laser scan (USGS 3DEP) and on the aerial photo; what its walls look like is from photographs:
 //   Belmont Mansion  Wikimedia Commons, A563 (2017) and WTP A11 Techserv 1 and 2; its back is in none, of its low wing only the near end
 //   Ridgeland's barn Historic American Buildings Survey, PA,51-PHILA,395-21 to 23, from the air; what color it is there isn't known: its roof is from the aerial
@@ -10,6 +10,7 @@
 
 /* eslint max-params: off -- faces by their corners, sizes and colors */
 import { box, placer, railing } from './structureParts.js';
+import { morleyPool, robbieStadium, vanCortlandtHouse } from './realBuilds2.js';
 
 /** @typedef {[number, number]} P2 */
 /** @typedef {import('./solids.js').P3} P3 */
@@ -19,31 +20,31 @@ import { box, placer, railing } from './structureParts.js';
 
 /** a wall from one place to another in a building's own frame, looking away from (iu, iw) @param {ReturnType<typeof placer>} P
  * @param {P2} from @param {P2} to @param {P2} inn @returns {{ at: Wall, l: number, n: P2 }} */
-function wall(P, [u0, w0], [u1, w1], [iu, iw]) {
+export function wall(P, [u0, w0], [u1, w1], [iu, iw]) {
   const l = Math.hypot(u1 - u0, w1 - w0), du = (u1 - u0) / l, dw = (w1 - w0) / l, s = (iu - u0) * dw - (iw - w0) * du > 0 ? -1 : 1, nu = dw * s, nw = -du * s;
   const o = P(0, 0, 0), q = P(nu, nw, 0);
   return { l, n: [q[0] - o[0], q[1] - o[1]], at: (a, h, out = 0) => P(u0 + du * a + nu * out, w0 + dw * a + nw * out, h) };
 }
 /** a flat piece on a wall: a window, a shutter, a stripe @param {Solids} S @param {ReturnType<typeof wall>} W @param {number[]} b [from, to, bottom, top]
  * @param {string} col @param {number} [out] @param {boolean} [fine] */
-function on(S, W, [a0, a1, h0, h1], col, out = 0.05, fine = false) {
+export function on(S, W, [a0, a1, h0, h1], col, out = 0.05, fine = false) {
   const q = [W.at(a0, h0, out), W.at(a1, h0, out), W.at(a1, h1, out), W.at(a0, h1, out)];
   const x = q[1][0] - q[0][0], y = q[1][1] - q[0][1];
   S.face(y * W.n[0] - x * W.n[1] < 0 ? q.reverse() : q, col, fine);
 }
 /** the lowest ground along an outline @param {Land} land @param {P3[]} p */
-const lowest = (land, p) => p.reduce((lo, a, i) => {
+export const lowest = (land, p) => p.reduce((lo, a, i) => {
   const b = p[(i + 1) % p.length];
   for (let k = 0; k < 6; k++) lo = Math.min(lo, land(a[0] + ((b[0] - a[0]) * k) / 6, a[1] + ((b[1] - a[1]) * k) / 6));
   return lo;
 }, Infinity);
 /** a frame from a toward b, its heights from z @param {P2} a @param {P2} b @param {number} z */
-function frame(a, b, z) {
+export function frame(a, b, z) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
   return placer({ x: a[0], y: a[1], tx: (b[0] - a[0]) / l, ty: (b[1] - a[1]) / l, z });
 }
 /** the outline it covers, for what grows and stands there @param {Solids} S @param {ReturnType<typeof placer>} P @param {P2[]} f */
-const covers = (S, P, f) => { S.cur.foot.push(f.map(([u, w]) => { const q = P(u, w, 0); return [q[0], q[1]]; })); };
+export const covers = (S, P, f) => { S.cur.foot.push(f.map(([u, w]) => { const q = P(u, w, 0); return [q[0], q[1]]; })); };
 
 // ---------------------------------------------------------------- Belmont Mansion
 /** three stories of cream-painted brick with gray cornerstones and green shutters, a porch on three sides, a walk with a white railing on
@@ -157,7 +158,7 @@ function ridgelandBarn(S, land) {
 const xy = (p) => [p[0], p[1]];
 /** a window in its white frame, a on along its wall @param {Solids} S @param {ReturnType<typeof wall>} W @param {number} a @param {number} h0 @param {number} h1
  * @param {string} glass @param {string} trim */
-function pane(S, W, a, h0, h1, glass, trim) {
+export function pane(S, W, a, h0, h1, glass, trim) {
   on(S, W, [a - 0.6, a + 0.6, h0 - 0.12, h1 + 0.12], trim, 0.04); on(S, W, [a - 0.48, a + 0.48, h0, h1], glass, 0.07);
   on(S, W, [a - 0.04, a + 0.04, h0, h1], trim, 0.09, true); on(S, W, [a - 0.48, a + 0.48, (h0 + h1) / 2 - 0.04, (h0 + h1) / 2 + 0.04], trim, 0.09, true);
 }
@@ -298,12 +299,21 @@ function atomium(S, land) {
  * @type {Partial<Record<string, { build: ((S: Solids, land: Land) => void)[], from: P2[] }>>} */
 const REAL = {
   belmont: { build: [belmontMansion, receptionHall, ridgelandBarn], from: [[43, -558], [17, -568], [337, -348]] },
-  vcp: { build: [fisherHall], from: [[483, -1496]] },
+  vcp: { build: [fisherHall, vanCortlandtHouse], from: [[483, -1496], [694, -1781]] },
+  balboa: { build: [morleyPool], from: [[394, -187]] },
+  griak: { build: [robbieStadium], from: [[642, -526]] },
   laeken: { build: [atomium], from: [[-385, 38]] },
   stanfordgc: { build: [brickBarn], from: [[424, -372]] },
 };
-/** @param {string} id @param {Solids} S @param {Land} land */
-export const realBuilds = (id, S, land) => { for (const f of REAL[id]?.build ?? []) f(S, land); };
+/** (one that a race's own wide start or finish runs over is left out there) @param {string} id @param {Solids} S @param {Land} land
+ * @param {(x: number, y: number, m: number) => boolean} clear whether a place is m clear of the course (ChaseView.clearOf) */
+export function realBuilds(id, S, land, clear) {
+  for (const f of REAL[id]?.build ?? []) {
+    const n = S.list.length;
+    f(S, land);
+    if (S.list.slice(n).some((s) => s.faces.some((q) => q.p.some(([x, y]) => !clear(x, y, 0))))) S.list.length = n;
+  }
+}
 /** whether one of these stands in place of a mapped building @param {string} id @param {number[]} b [height, x0, y0, ...] */
 export function realInstead(id, b) {
   const R = REAL[id];
@@ -313,3 +323,5 @@ export function realInstead(id, b) {
   for (let k = 0; k < n; k++) { x += b[1 + 2 * k] / n; y += b[2 + 2 * k] / n; }
   return R.from.some((p) => Math.hypot(p[0] - x, p[1] - y) < 4);
 }
+/** whether one of these stands at a place, give or take 40 m @param {string} id @param {number} x @param {number} y */
+export const realNear = (id, x, y) => !!REAL[id]?.from.some((p) => Math.hypot(p[0] - x, p[1] - y) < 40);
