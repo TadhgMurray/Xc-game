@@ -109,6 +109,10 @@ export function ropesOf(v) {
     if (q) inWay.push({ s, side, what: `${c % PTS ? 'rope' : 'stake'} ${lie(s, q.t)}`, t: q.t, deep: q.deep });
     const k = `${Math.floor(x / 4)}|${Math.floor(y / 4)}`, l = cells.get(k); if (l) l.push([x, y]); else cells.set(k, [[x, y]]);
   }
+  const bars = R.bars.flatMap((b) => [0, 0.25, 0.5, 0.75, 1].map((f) => ({ b, x: b.at[0] + (b.at[2] - b.at[0]) * f, y: b.at[1] + (b.at[3] - b.at[1]) * f })));
+  /** how many of its meters have a rope along them too */ let both = 0;
+  for (const { x, y } of bars) { let d = 9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${Math.floor(x / 4) + i}|${Math.floor(y / 4) + j}`) ?? []) d = Math.min(d, Math.hypot(q[0] - x, q[1] - y)); if (d < 1.4) both += 0.5; }
+  for (const { x, y } of bars) { const k = `${Math.floor(x / 4)}|${Math.floor(y / 4)}`, l = cells.get(k); if (l) l.push([x, y]); else cells.set(k, [[x, y]]); }
   const roped = (/** @type {number} */ x, /** @type {number} */ y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of cells.get(`${Math.floor(x / 4) + i}|${Math.floor(y / 4) + j}`) ?? []) if (Math.hypot(q[0] - x, q[1] - y) < 2.5) return true; return false; };
   /** the start's own rope within 8 m, where the way runs over the start's ground */
   const start = (/** @type {number} */ x, /** @type {number} */ y) => { for (let i = 0; i < R.n0 * (PTS + 1) * 3; i += 6) if (Math.abs(R.P[i] - x) < 9 && Math.hypot(R.P[i] - x, R.P[i + 1] - y) < 9) return true; return false; };
@@ -129,6 +133,7 @@ export function ropesOf(v) {
     // (or a step further on: the flat end of the start's ground, or the finish)
     for (let q = 1; q <= 2 && !by; q++) { const t = Math.max(0, Math.min(D, s + (e ? q : -q))), [ex, ey] = v.side(v.at(t), side * v.hw(t)); by = passes(W, ex, ey, 0).some((k) => other(s, k.t)); }
     for (let j = 0; j < R.n && !by; j++) if (Math.abs(j - i) > 1 || (e ? j > i : j < i)) for (let c = 0; c <= PTS; c++) { const p = j * Q + c * 3; if (Math.hypot(R.P[p] - x, R.P[p + 1] - y) < 2.5) by = true; }
+    by ||= bars.some((b) => Math.hypot(b.x - x, b.y - y) < 0.3);
     for (let q = s - 4; q <= s + 4 && !by; q++) { const [ex, ey] = v.side(v.at(q), side * v.hw(q)); by = tr.terr[tr.idx(Math.max(0, Math.min(D, Math.round(q))))] === 'track' || ownTrack(v, ex, ey) || (mtsac && !mtsacRoped(tr, q, side)) || v.builtAt(ex, ey) || v.wetAt(ex, ey, 1); }
     if (!by) loose.push({ s, side, what: `end${i < R.n0 ? '' : ' late'}` });
   }
@@ -137,17 +142,14 @@ export function ropesOf(v) {
     const [x, y] = v.side(v.at(i.s), i.side * (v.hw(i.s) + i.off)), q = passes(W, x, y).find((p) => p.deep > 0.1);
     if (q) fans.push({ s: mm, side: i.side, what: 'fan', t: q.t, deep: q.deep });
   }
-  // the run-in's barriers: they are put up in the last 370 m, so only a leg run then or just before could meet them
-  for (let s = Math.ceil((D - 150) / 2.5) * 2.5; s < D; s += 2.5) if (tr.terr[tr.idx(s)] !== 'track') for (const side of [-1, 1]) {
-    const [x, y] = v.side(v.at(s), side * (v.hw(s) + 0.2)), q = over(x, y, s, EDGE);
-    if (q && q.t > D - 800) fence.push({ s, side, what: `barrier ${lie(s, q.t)}`, t: q.t, deep: q.deep });
-  }
+  // the run-in's barriers: there all race, or (late) from when the field is off the start's ground
+  for (const { b, x, y } of bars) { const q = passes(W, x, y).find((p) => p.deep > EDGE && (!b.late || p.t > R.after + 3)); if (q) fence.push({ s: b.m, side: b.side, what: 'barrier', t: q.t, deep: q.deep }); }
   // trees, bushes, and what is built
   /** @type {any[]} */ const things = [], trees = new Set([...(v.aTrees?.values() ?? [])].flat().concat((v.buckets ?? []).flat()));
   for (const t of trees) { const shrub = !!t.L?.shrub, q = passes(W, t.x, t.y).find((p) => p.deep > (shrub ? 0.3 : 0.1)); if (q) things.push({ s: q.t, side: 0, what: shrub ? 'bush' : 'tree', deep: q.deep }); }
   for (const t of v.scn.dayThings()) { const q = passes(W, t.x, t.y, 1.5)[0]; if (q) things.push({ s: q.t, side: 0, what: t.kind, deep: q.deep }); }
   for (let k = 1000; k < D; k += 1000) { const [sd, o, late] = v.kmPlace(k), [x, y] = v.side(v.at(k), sd * (v.hw(k) + o)), q = passes(W, x, y).find((p) => p.deep > EDGE && !(late && p.t <= R.after + 3)); if (q) things.push({ s: k, side: sd, what: 'km board', deep: q?.deep ?? o, t: q?.t }); }
-  return { D, ms, n: R.n, late: R.n - R.n0, kinks: kinks(R), inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
+  return { D, ms, n: R.n, late: R.n - R.n0, both, kinks: kinks(R), inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
 }
 const drive = (/** @type {Generator<void, any>} */ g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 

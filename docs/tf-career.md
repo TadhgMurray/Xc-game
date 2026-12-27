@@ -13,6 +13,8 @@ team. Distance is as it was. Everything else is in the `tf*` files.
 | `js/game/tfCoach.js` | the sprints, jumps, throws and head coach |
 | `js/ui/tfHub.js`, `js/ui/tfTeam.js`, `js/ui/tfPlan.js` | their pages |
 
+`OWN_CAREERS` in `tfGroups.js` set to `false` leaves only the coaching.
+
 ## Saves
 
 An athlete's career has `c.grp` (`spr`, `jmp`, `thr`, `mul`; none is distance) and `c.tf`. The ratings are `c.ath.tf`.

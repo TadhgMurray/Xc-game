@@ -34,6 +34,9 @@ export function setTf(tf, k, v) {
   if (isBody(k)) tf[k] = x; else tf.tec[k] = x;
 }
 
+/** Whether an athlete's own career can be in a group other than distance (a new career's Event row, and moving there from distance). @type {boolean} */
+export const OWN_CAREERS = true;
+
 /** @typedef {{ label: string, sub: string, who: string, coach: string }} GroupDef who: one of them */
 /** @type {Record<AnyGrp, GroupDef>} */
 export const GROUPS = {

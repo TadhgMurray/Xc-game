@@ -14,7 +14,7 @@ import { frameOf } from '../render/pixel.js';
 import { runnerFrames } from './look.js';
 import { $, $opt, hit, courseOf } from './screenTypes.js';
 import { begin, startsAs } from '../game/tfCareer.js';
-import { GROUPS, GRPS, TYPES, TF_LABEL, getTf, groupEvents, isGrp, shownRatings } from '../game/tfGroups.js';
+import { OWN_CAREERS, GROUPS, GRPS, TYPES, TF_LABEL, getTf, groupEvents, isGrp, shownRatings } from '../game/tfGroups.js';
 import { eventName } from '../data/courses.js';
 
 /** @typedef {import('./screenTypes.js').App} App */
@@ -132,7 +132,7 @@ function createHtml(st, backLabel = 'Menu') {
       <div class="page"><div class="page-in">
         <div class="grid2" style="align-items:start">
           <div style="display:grid;gap:20px">
-            <div><span class="label">Event</span><div class="plan-grid">${/** @type {const} */ (['dist', ...GRPS]).map((g) => `<button class="plan ${st.grp === g ? 'on' : ''}" data-grp="${g}" aria-pressed="${st.grp === g}"><b>${GROUPS[g].label}</b><span>${GROUPS[g].sub}</span></button>`).join('')}</div></div>
+            ${OWN_CAREERS ? `<div><span class="label">Event</span><div class="plan-grid">${/** @type {const} */ (['dist', ...GRPS]).map((g) => `<button class="plan ${st.grp === g ? 'on' : ''}" data-grp="${g}" aria-pressed="${st.grp === g}"><b>${GROUPS[g].label}</b><span>${GROUPS[g].sub}</span></button>`).join('')}</div></div>` : ''}
             ${mainEvents(st)}
             <div class="form-grid">
               <div><label class="label" for="c-first">First name</label><input type="text" id="c-first" value="${esc(st.first)}" maxlength="16"></div>

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Trees the laser scan has and the aerial photo no longer shows: felled since the scan was flown. felled.json lists the
+"""Trees the laser scan has and the aerial photo no longer shows: felled since the scan was flown, or never one: the roof of a
+building added since (outlines.py), taken for a crown. felled.json lists the
 cleared ground by course, as outlines in the fit's own metres (east, north: fits/<id>.json), so they stay put when the course
 is placed again. After make.py, before pack.mjs:  python3 tools/lidar/fell.py <id>"""
 import base64, json, os, re, sys

@@ -3,6 +3,7 @@
 // race day team tents, buses, cars, crowd barriers and inflatable arches. Each is drawn in 3D
 // through the view's camera.
 
+import { blocksTo } from './farFans.js';
 import { realNear } from './realBuilds.js';
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
 import { drawRope, drawStake, placed } from './kept.js';
@@ -453,7 +454,7 @@ function stadiumProp(v, ctx, it) {
 
 /** where what stands off meters across from the middle at s has its feet: pt()'s point @param {View} v @param {number} s
  * @param {number} off @returns {Vec3} */
-function standing(v, s, off) {
+export function standing(v, s, off) {
   const a = v.at(s), up = v.gnd ? v.xslope(a, off) : v.bank(s, off);
   v.sideTo(a, off);
   const x = SIDE[0], y = SIDE[1];
@@ -619,25 +620,37 @@ export function kmBox(v, s) {
  * @param {View} v @param {Ctx} ctx @param {Thing} t @param {number} s where it's sorted: the ground's height there, with no land
  */
 export function underTent(v, ctx, t, s) {
-  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s), p = v.proj(t.x, t.y, z);
+  const z = v.gnd ? v.landZ(t.x, t.y) : v.z(s);
+  if (keeping(v)) { // (far off, its shade alone: the people are with the far fans)
+    const E = (/** @type {number} */ u, /** @type {number} */ w) => /** @type {Vec3} */ ([t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + 0.02]);
+    /** @type {any} */ (v).ref = [t.x, t.y]; ctx.globalAlpha = 0.28;
+    v.poly(ctx, [E(-1.5, -1.5), E(1.5, -1.5), E(1.5, 1.5), E(-1.5, 1.5)], '#0f160a'); ctx.globalAlpha = 1;
+    return;
+  }
+  const p = v.proj(t.x, t.y, z);
   if (!p || p.d < 3 || p.k < 0.25 || p.x < -12 * p.k || p.x > v.sc.W + 12 * p.k) return;
   const h = 1.5;
   /** @param {number} u @param {number} w @param {number} zz @returns {Vec3} */
   const C = (u, w, zz) => [t.x + t.tx * u + t.ty * w, t.y + t.ty * u - t.tx * w, z + zz];
   v.poly(ctx, [C(-h, -h, 0.02), C(h, -h, 0.02), C(h, h, 0.02), C(-h, h, 0.02)], 'rgba(15,22,10,0.28)');
-  if (p.k > 6) for (let i = 0; i < 2; i++) {
-    const q = v.proj(...C((H1(t.seed, i + 1) - 0.5) * 2, (H1(t.seed, i + 3) - 0.5) * 2, 0));
-    if (q) spectator(v, ctx, q, v.sc.fan((t.seed % 100000) + i));
+  const cards = v.glv && v.glv.fans.ok && v.sc.pixel, art = v.artUnit() / 3;
+  if (p.k > (cards ? 1.2 : 6)) for (const w of tentPeople(v, t, z)) {
+    const q = v.proj(w.x, w.y, w.z);
+    if (q && !(cards && q.k * art < blocksTo(w.who) - 0.01)) spectator(v, ctx, q, w.who); // (farther off, with the ground: standers.js)
   }
 }
+/** the two people under a team's tent @param {View} v @param {Thing} t @param {number} [z] */
+export const tentPeople = (v, t, z = v.gnd ? v.landZ(t.x, t.y) : 0) => [0, 1].map((i) => {
+  const u = (H1(t.seed, i + 1) - 0.5) * 2, w = (H1(t.seed, i + 3) - 0.5) * 2;
+  return { x: t.x + t.tx * u + t.ty * w, y: t.y + t.ty * u - t.tx * w, z, who: v.sc.fan((t.seed % 100000) + i) };
+});
 
 /**
- * Metal crowd barriers along the run-in, a banner on each panel. @param {View} v @param {Ctx} ctx @param {number} s
- * @param {number} side @param {Fog} fog
+ * A metal crowd barrier of the run-in's, a banner on it. @param {View} v @param {Ctx} ctx @param {import('./ropes.js').Bar} b @param {Fog} fog
  */
-export function barrier(v, ctx, s, side, fog) {
-  const q = spot(v, s), q2 = spot(v, s + 2.4), o = side * (v.hw(s) + 0.2);
-  const o2 = side * (v.hw(s + 2.4) + 0.2);
+export function barrier(v, ctx, b, fog) {
+  if (keeping(v)) { farBarrier(v, ctx, b, fog); return; }
+  const s = b.m, [q, o, q2, o2] = barrierEnds(v, b);
   /** (its feet on the ground beside the course, not at the course's middle's height: edge())
    * @param {import('./chase.js').Spot} Q @param {number} off @param {number} h @returns {Vec3} */
   const P = (Q, off, h) => v.edge(Q, off, h);
@@ -645,16 +658,30 @@ export function barrier(v, ctx, s, side, fog) {
   const panel = (h0, h1) => [P(q, o, h0), P(q2, o2, h0), P(q2, o2, h1), P(q, o, h1)];
   const p = v.proj(...P(q, o, 0));
   if (!p || p.k < 1) return;
-  const ADS = ['#c8102e', '#1f4f9e', '#f2c230', '#1d6b3c', '#f4f4f0', '#2b2b2b'];
   const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)];
   v.poly(ctx, panel(0.12, 0.95), fog(ad, p.d));
   // a stripe, like a printed name
   if (p.k > 6) v.poly(ctx, panel(0.45, 0.6), fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', p.d));
-  const a = v.proj(...P(q, o, 1.05)), b = v.proj(...P(q2, o2, 1.05));
-  if (!a || !b) return;
+  const a = v.proj(...P(q, o, 1.05)), e = v.proj(...P(q2, o2, 1.05));
+  if (!a || !e) return;
   ctx.strokeStyle = fog('#b8bcc0', p.d); ctx.lineWidth = Math.max(1, 0.04 * p.k);
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
+/** its two ends: each its place along the way and how far across it @param {View} v @param {import('./ropes.js').Bar} b @returns {[import('./chase.js').Spot, number, import('./chase.js').Spot, number]} */
+const barrierEnds = (v, { m, side, o, o2 }) => [spot(v, m), side * o, spot(v, m + 2.4), side * (o + (o2 - o) * 0.96)];
+
+/** whether what is drawn is being kept (kept.js) @param {View} v */
+const keeping = (v) => !!(/** @type {any} */ (v).keeps);
+/** the same far off, all of it faces (kept.js): its rail and post a hand wide @param {View} v @param {Ctx} ctx @param {import('./ropes.js').Bar} bar @param {Fog} fog */
+function farBarrier(v, ctx, bar, fog) {
+  const s = bar.m, [q, o, q2, o2] = barrierEnds(v, bar);
+  /** @param {number} a @param {number} b @param {string} c */
+  const band = (a, b, c) => v.poly(ctx, [v.edge(q, o, a), v.edge(q2, o2, a), v.edge(q2, o2, b), v.edge(q, o, b)], c);
+  const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)], [x, y] = v.edge(q, o, 0);
+  /** @type {any} */ (v).ref = [x, y];
+  band(0.12, 0.95, fog(ad, 0)); band(0.45, 0.6, fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', 0)); band(1.01, 1.09, fog('#b8bcc0', 0));
+}
+/** what is on the barriers */ const ADS = ['#c8102e', '#1f4f9e', '#f2c230', '#1d6b3c', '#f4f4f0', '#2b2b2b'];
 
 /** the letters of a banner's word, five picture's pixels high: each a stroke's x, y, width and height @type {Record<string, [number, number[][]]>} */
 const LETTERS = {
