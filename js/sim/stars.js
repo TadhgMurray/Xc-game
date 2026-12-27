@@ -6,7 +6,7 @@
 import { RNG, clamp, hashStr } from '../util.js';
 import { STARS, STAR_KINDS } from '../data/stars.js';
 import { PRO_CLUBS } from '../data/names.js';
-import { evMeters, isSteeple } from '../data/events.js';
+import { evMeters, isSteeple, kindOf } from '../data/events.js';
 import { randomLook } from './athlete.js';
 
 /** @typedef {import('../data/stars.js').Star} Star */
@@ -45,6 +45,7 @@ const FITS = [[1000, ['800']], [1700, ['800', 'mid']], [3300, ['mid', 'long']], 
 export function starFits(kind, ev) {
   if (ev == null) return kind === 'xc' || kind === 'long' || kind === 'road';
   if (isSteeple(ev)) return kind === 'steeple';
+  if (kindOf(ev)) return false; // (none of them is a sprinter, a jumper or a thrower)
   const m = evMeters(ev);
   return (FITS.find(([up]) => m <= up) ?? FITS[FITS.length - 1])[1].includes(kind);
 }
