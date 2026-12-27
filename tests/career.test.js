@@ -7,7 +7,7 @@ globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, s
 
 const K = await import('../js/game/career.js');
 const R = await import('../js/game/recruiting.js');
-const { programById, PROGRAMS, programsFor, CONFERENCES, NCAA_REGIONS, confMembers, LEGACY_IDS, hasTeam, regionPrefer } = await import('../js/game/programs.js');
+const { programById, PROGRAMS, programsFor, CONFERENCES, NCAA_REGIONS, confMembers, LEGACY_IDS, hasTeam, regionPrefer, drawOn } = await import('../js/game/programs.js');
 const { makeField } = await import('../js/game/fields.js');
 const { RNG } = await import('../js/util.js');
 const M = await import('../js/game/manager.js');
@@ -290,7 +290,7 @@ test('college programs are real: every school has a real conference and NCAA reg
   assert.ok(!names.has('Mesa Alta') && !names.has('Cascade State'), 'the fictional schools are gone');
   for (const r of NCAA_REGIONS) assert.ok(PROGRAMS.some((p) => p.region === r), `someone in the ${r} region`);
   // (a Division II, III or NAIA conference is here with three or four of its members)
-  for (const [k, conf] of Object.entries(CONFERENCES)) assert.ok(conf.members.length >= (programById('c' + conf.members[0]).div === 'D1' ? 5 : 3), `${k} has members`);
+  for (const [k, conf] of Object.entries(CONFERENCES)) if (!k.startsWith('ind-')) assert.ok(conf.members.length >= (programById('c' + conf.members[0]).div === 'D1' ? 5 : 3), `${k} has members`);
   // every old fictional id maps to a real programme with men's and women's teams
   for (const [old, id] of Object.entries(LEGACY_IDS)) { const p = programById(id); assert.ok(p && hasTeam(p, 'M') && hasTeam(p, 'F'), old); assert.equal(programById(old), p); }
   // the altitude programs
@@ -306,11 +306,12 @@ test('college programs are real: every school has a real conference and NCAA reg
 test('conference meets have enough teams, for men and for women', () => {
   for (const sex of ['M', 'F']) {
     for (const [k, conf] of Object.entries(CONFERENCES)) {
+      if (k.startsWith('ind-')) continue; // (in no conference)
       const p = programById('c' + conf.members[0]);
       const ids = confMembers(p, sex);
       assert.ok(ids.length >= (p.div === 'D1' ? 5 : 3), `${k} ${sex}: ${ids.length} teams`);
       // the field a conference championship draws is exactly the conference
-      const f = makeField(new RNG(3), { divKey: sex === 'F' ? 'colW' : 'colM', nTeams: ids.length, only: ids, perTeam: 7 });
+      const f = makeField(new RNG(3), { divKey: sex === 'F' ? 'colW' : 'colM', nTeams: ids.length, only: ids, perTeam: 7, ...drawOn(sex, p.div, null, null) });
       assert.deepEqual(Object.keys(f.teams).sort(), [...ids].sort());
     }
     // and every program's career calendar has a real conference meet and regional
@@ -319,12 +320,12 @@ test('conference meets have enough teams, for men and for women', () => {
       const sched = collegeCareerSchedule(p, 3, sex).filter((e) => e.type === 'meet').map((e) => e.meet);
       const conf = sched.find((m) => m.key === 'conf');
       assert.ok(conf.nTeams >= 5 && programsFor(sex).some((q) => q.name === conf.host && q.conf === p.conf), `${p.name}: ${conf.name}`);
-      assert.equal(sched.find((m) => m.key === 'regional').name, `${p.region} Regional`);
+      assert.equal(sched.find((m) => m.key === 'regional').name, `${p.dreg} Regional`);
     }
   }
   // regionals fill from the region first, then its neighbors
   const { prefer, near } = regionPrefer('Southeast', 'M');
-  const f = makeField(new RNG(5), { divKey: 'colM', nTeams: 14, prefer, near });
+  const f = makeField(new RNG(5), { divKey: 'colM', nTeams: prefer.length + 4, prefer, near, ...drawOn('M', 'D1', null, null) });
   const ids = Object.keys(f.teams);
   assert.ok(prefer.every((id) => ids.includes(id)), 'the whole region runs');
   assert.ok(ids.every((id) => prefer.includes(id) || near.includes(id)), 'topped up from next door');

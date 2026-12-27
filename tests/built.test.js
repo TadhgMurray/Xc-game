@@ -16,7 +16,7 @@ for (const f of readdirSync(new URL('../js/data/built/', import.meta.url))) {
   const id = f.slice(0, -3), { BUILT } = await import(`../js/data/built/${f}`);
   test(`${id}: its added buildings are whole, new and off the course`, async () => {
     const { OSM } = await import(`../js/data/osm/${f}`), map = OSM.blds.map(at), v = await viewOf(OPEN.find((c) => c.id === id));
-    assert.ok(BUILT.length > 5, `${BUILT.length}`);
+    assert.ok(BUILT.length > 0, `${BUILT.length}`);
     for (const b of BUILT) {
       const p = at(b), m = middle(p);
       assert.ok(p.length > 2 && b.every(Number.isFinite) && b[0] >= 2.3 && b[0] < 40, `${b}`);

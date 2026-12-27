@@ -10,7 +10,7 @@ import { Replay } from './replay.js';
 const BEFORE = 16;
 
 /** @param {Runner} r @param {number} s @param {number} l @returns {Runner} */
-const at = (r, s, l) => Object.create(r, Object.getOwnPropertyDescriptors({ s, l, vl: l, lean: 0, done: false, fall: null, bonk: false, isPlayer: false, phase: r.phase, dep: undefined, _sx: null, _sy: null, _stT: undefined }));
+const at = (r, s, l) => Object.create(r, Object.getOwnPropertyDescriptors({ s, l, vl: l, lean: 0, done: s < -9, fall: null, bonk: false, isPlayer: false, phase: r.phase, dep: undefined, _sx: null, _sy: null, _stT: undefined }));
 
 /** Where everyone was as r came up to the line: as the race was, where its end was noted (the tape follows r), else by the clock, from their times.
  * @param {Race} race @param {Runner} r @param {import('./replay.js').Tape | null | undefined} tape @param {number} before m

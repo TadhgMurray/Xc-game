@@ -3,6 +3,7 @@ game draws of them: the footbridges, the paths on from them, and the creeks they
   node tools/bridges.mjs --ways WORK/ways.json         each course's line and how wide it is
   python3 tools/lidar/bridgemap.py fetch WORK          what the map has within 500 m of each (a while: read from the release's files)
   python3 tools/lidar/bridgemap.py list WORK           -> tools/lidar/bridges.json, every bridge there: tools/bridges.mjs holds the game to it
+  python3 tools/lidar/bridgemap.py add WORK [id ...]   -> what draw leaves out though an aerial photo shows it (ADD below), into js/data/osm as it is
   python3 tools/lidar/bridgemap.py draw WORK [id ...]  -> js/data/osm/<id>.js; then node tools/lidar/pack.mjs <id ...>
 Needs numpy, shapely and pyarrow."""
 import json,math,pickle,re,os,sys,time,collections
@@ -340,8 +341,53 @@ def draw():
         new+=[['b',round(h,1),0]+r1(q.simplify(.25).coords) for q,h in beds]
         if not new and not ribs and not patch: continue
         o['roads']+=new; tot[0]+=sum(r[0]=='f' for r in new)
-        if new and 'f a footbridge' not in head: head=head.rstrip('\n')+"\n// Roads of kind f: a footbridge, or a path's or a drive's (flags 4: over a road or a railway), and t: the path on from one (flags 8: paved, 4: as far as a street); b: a creek's bed with no water in it most of the year; they and the creeks under the bridges: tools/lidar/bridgemap.py.\n"
+        if new and 'Roads of kind f' not in head: head=head.rstrip('\n')+"\n// Roads of kind f: a footbridge, or a path's or a drive's (flags 4: over a road or a railway), and t: the path on from one (flags 8: paved, 4: as far as a street); b: a creek's bed with no water in it most of the year; they and the creeks under the bridges: tools/lidar/bridgemap.py.\n"
         open(p,'w').write(head+'export const OSM = '+json.dumps(o,separators=(',',':'))+';\n')
     open(WF,'w').write("// The open water at a course whose start, in a race of these meters, is so wide it is over the river by a footbridge: kept clear of it there\n// (else js/data/osm's). Written by tools/lidar/bridgemap.py.\n/** @type {Record<string, Record<string, number[][]>>} */\nexport const START_WATER = "+json.dumps(starts,separators=(',',':'))+';\n')
     print('footbridges',tot[0],'creeks',tot[1],'points',tot[2]); print({k:len(v) for k,v in left.items()})
-{'fetch':fetch,'list':listed,'draw':draw}[sys.argv[1]]()
+# What the rules of draw leave out, each seen on an aerial photograph (Esri World Imagery): a footbridge by its id, the way on from a bridge that is
+# drawn ('on': its own ends' paths), a piece of a way by its id from one place to another, as what, a creek's bed, a second track.
+ADD={
+    'casper':{'f':['w1083871451']}, # planks over the neck between two ponds
+    'saxton':{'f':['w1333612998'],'way':[(['t',2.2,4],(664,-69),(741,-93))]}, # over Orphanage Stream, from the gravel path to the car park
+    'reno':{'f':['w1104817040']}, # over Highland Ditch, where the path meets the track
+    'detweiller':{'f':['w857426122'],'bed':[((370,-215),(470,-272))]}, # (the other one, 16 m east, is under a stretch of the course too wide for it)
+    'blueriver':{'on':['w902042711'],'foot':[(3,(55,-462))]}, # (a truss bridge for walkers and bicycles, drawn as a street's)
+    'timpanogos':{'on':['w1034204750','w1067477768','w1067450147','w870442712'],'foot':[(3,(529,-503)),(3,(500,-592)),(3,(27,5.5)),(3,(38,49))], # (planks, for golf carts)
+        'way':[(['t',2.5,8],(600,-514),(582,-478))]},
+    'vcp':{'foot':[(9.6,(769,-835),32)]}, # the Putnam line's old bridge over the parkway, as wide as its two tracks, green girders either side
+    'monu':{'rail':['Colorado Springs Siding']},
+}
+def add():
+    seg,wat=[pickle.load(open(S+k+'.pkl','rb')) for k in ('seg','water')]; real=json.load(open(REAL)); mercs=json.load(open(S+'merc.json')); r1=lambda P:[round(float(c),1) for p in P for c in p]
+    def piece(G,a,b): # of the way that goes by both, from the one to the other
+        g=min(G,key=lambda g:g.distance(Point(a))+g.distance(Point(b))); u,v=g.project(Point(a)),g.project(Point(b)); return substring(g,u,v) if u<v else substring(g,v,u)
+    for c,q in ADD.items():
+        if sys.argv[3:] and c not in sys.argv[3:]: continue
+        p=f'{R}js/data/osm/{c}.js'; head,o=open(p).read().split('export const OSM = '); o=json.loads(o.rstrip().rstrip(';')); w=proj(json.load(open(F+c+'.json')),mercs[c]); new=[]
+        line=lambda L,ok: [g for k in L if ok(k) for g in [shapely.transform(wkb.loads(bytes(k['geometry'])),w)] if g.geom_type=='LineString']
+        G=line(seg[c],lambda k:k['subtype']=='road'); by={b['id']:b for b in real[c]}
+        for i in q.get('f',[])+q.get('on',[]):
+            b=by[i]; wd=b['w'] if b['cls']!='service' else 2.5
+            if i in q.get('f',[]): new.append(['f',round(wd,1),2]+r1(b['pts']))
+            for a in b['app']:
+                if len(a)>1 and LineString(a).length>.5: new.append(['t',round(wd*.8,1) if i in q.get('f',[]) else wd,8 if i in q.get('on',[]) else 0]+r1(LineString(a).simplify(.15).coords))
+        for wd,at,*fl in q.get('foot',[]): # (a bridge there, as a footbridge so wide)
+            z=min((z for z in o['roads'] if z[2]&2),key=lambda z:LineString(list(zip(z[3::2],z[4::2]))).distance(Point(at))); z[:3]=['f',wd,z[2]|sum(fl)]
+        for k,a,b in q.get('way',[]): new.append(k+r1(piece(G,a,b).simplify(.15).coords))
+        for a,b in q.get('bed',[]): new.append(['b',2.2,0]+r1(piece(line(wat[c],lambda k:k['class'] in ('stream','ditch')),a,b).simplify(.3).coords))
+        have={json.dumps(z) for z in o['roads']+o.get('rails',[])}
+        o['roads']+=[z for z in new if json.dumps(z) not in have]
+        for n in q.get('rail',[]):
+            for k in seg[c]:
+                if (k['names'] or {}).get('primary')!=n: continue
+                g=line([k],lambda k:True)[0]; cut=sorted({0,1,*(t for f in k['rail_flags'] or [] if 'is_bridge' in f['values'] for t in f['between'] or [0,1])})
+                on=lambda t: any('is_bridge' in f['values'] and (f['between'] or [0,1])[0]<=t<=(f['between'] or [0,1])[1] for f in k['rail_flags'] or [])
+                B=[z for z in o['rails'] if len(z)>4]; ys=[v for z in B for v in z[2::2]]
+                for a,b in zip(cut,cut[1:]):
+                    y=substring(g,a,b,normalized=True).intersection(Point(200,-300).buffer(1500))
+                    for y in getattr(y,'geoms',[y]):
+                        if y.geom_type=='LineString' and y.length>3: z=[2 if on((a+b)/2) else 0]+r1(y.simplify(.3).coords); o['rails']+=[z] if json.dumps(z) not in have else []
+        if new and 'Roads of kind f' not in head: head=head.rstrip('\n')+"\n// Roads of kind f: a footbridge, or a path's or a drive's, (flags 32: with a railroad's girders), and t: the path on from one (flags 8: paved, 4: as far as a street); b: a creek's bed (tools/lidar/bridgemap.py).\n"
+        open(p,'w').write(head+'export const OSM = '+json.dumps(o,separators=(',',':'))+';\n'); print(c,len(new))
+{'fetch':fetch,'list':listed,'draw':draw,'add':add}[sys.argv[1]]()

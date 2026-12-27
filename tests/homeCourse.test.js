@@ -2,7 +2,7 @@
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const K = await import('../js/game/career.js'), { PROGRAMS, programById } = await import('../js/game/programs.js');
+const K = await import('../js/game/career.js'), { PROGRAMS, programById, isFirst } = await import('../js/game/programs.js');
 const { COURSES, courseById, meetDistance, raceDistance } = await import('../js/data/courses.js'), { collegeCareerSchedule, seasonSchedule } = await import('../js/game/schedule.js');
 const { meetDist } = await import('../js/ui/careerPanels.js'), { HS_TEAMS } = await import('../js/data/names.js'), { readFileSync } = await import('node:fs');
 const home = (s) => programById('c' + s).home;
@@ -10,7 +10,7 @@ const home = (s) => programById('c' + s).home;
 test('every college is listed once, with an American course, and its own where the game has it', () => {
   const src = readFileSync(new URL('../js/game/programs.js', import.meta.url), 'utf8').match(/const HOME = [\s\S]*?\n\}\)/)[0];
   const listed = [...src.matchAll(/\w+: '([A-Z ]+)'/g)].flatMap((m) => m[1].split(' '));
-  assert.deepEqual([...listed].sort(), PROGRAMS.map((p) => p.short).sort());
+  assert.deepEqual([...listed].sort(), PROGRAMS.filter((p) => isFirst(p.id)).map((p) => p.short).sort());
   for (const p of PROGRAMS) assert.equal(COURSES.find((c) => c.id === p.home)?.country, 'USA', p.name);
   const own = { PSU: 'pennstate', CEDV: 'cedarville', CALV: 'calvin', WIS: 'zimmer', MSU: 'forestakers', ISU: 'ames', OKST: 'osu',
     UNM: 'unm', IOWA: 'ashton', TAMU: 'watts', ARK: 'agripark', FLA: 'bostick', FSU: 'apalachee', UVA: 'panorama', CARL: 'carleton', STO: 'stolaf', WART: 'wartburg',

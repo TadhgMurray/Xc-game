@@ -9,9 +9,12 @@ import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps, packLod } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
-import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
-import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { LINES, ROADS, clearBy, drapeSteps, liftBy } from './drape.js';
+import { roadGeom, toBanks, bldGeom } from './chaseRoads.js';
+import { waterGeom } from './lakes.js';
 import { meshOf } from './solids.js';
+import { bakeSteps } from './farFans.js';
+import { landSteps } from './grassLand.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -179,19 +182,26 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 
 /** @typedef {{ V: Float32Array, I: Uint32Array }} Laid */
 /**
- * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
- * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
- * @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels)
- * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
+ * The roads and water around the course (chaseRoads.js) on the one ground as its mesh is drawn.
+ * @param {import('./lidar.js').OsmFeat & { laid?: Float64Array, scraps?: number[][] }} osm laid: xcTracks.js laidAsphalt, scraps: roadScraps.js @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
+ * @param {(number | null)[]} [levels] its waters' (lakes.js)
+ * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
  */
-export function* osmGeom(osm, G, way, px = Infinity) {
+export function* osmGeom(osm, G, way, levels = []) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
-  const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
+  const { road: r, paint: p, lanes, bridges } = roadGeom(toBanks(osm, hz, clearBy(way)), hz), lift = liftBy(way);
   yield;
   const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
-  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz, way, px), W: osm.water?.length ? waterGeom(osm.water, hz, osm.decks) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, W: osm.water?.length ? waterGeom(osm.water, hz, levels, osm.decks) : null };
 }
+/**
+ * And its buildings: a job of their own, the last asked for, made while the page lays out the rest. @param {number[][]} blds
+ * @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels)
+ * @returns {Generator<void, Laid>}
+ */
+// eslint-disable-next-line require-yield
+export function* houses(blds, G, way, px = Infinity) { return bldGeom({ blds }, (x, y) => meshZ(G, x, y), way, px); }
 
 /**
  * The venue's photograph's pixels (RGBA, as WebGL would have them from the picture: GroundGL.photoOf), decoded off the
@@ -221,7 +231,7 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes,
+  parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, grassLand: landSteps, solveGround, agree: agreeSteps, photoBytes,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
@@ -274,9 +284,10 @@ export const PACK = {
   parts: ([V, I, ...r]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(), i = I.slice(); return { args: [v, i, ...r], move: [v.buffer, i.buffer] }; },
   gridJob: ([V, o]) => { if (!ArrayBuffer.isView(V)) return null; const v = /** @type {Float32Array} */ (V).slice(); return { args: [v, o], move: [v.buffer] }; },
   treeMeshes: ([ts, ...r]) => { const a = packTrees(ts); return { args: [a, ...r], move: [a.buffer] }; },
+  houses: ([blds, ...r]) => { const a = packRows(blds); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
-    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks, laid: osm.laid, scraps: osm.scraps }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
   },
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
@@ -284,5 +295,6 @@ export const UNPACK = {
   parts: (a) => a,
   gridJob: (a) => a,
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
-  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}) }, ...r],
+  houses: ([a, ...r]) => [unpackRows(a), ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}), ...(p.laid ? { laid: p.laid } : {}), ...(p.scraps ? { scraps: p.scraps } : {}) }, ...r],
 };

@@ -167,6 +167,7 @@ export function* planSteps(course, tr) {
   yield;
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
   if (course.id === 'mtsac') onRoad(X, Y);
+  if (course.id === 'mandria') along(X, Y, 1020, 1431, MANDRIA_HALL);
   const { TX, TY, K } = bends(X, Y, lap, n, open);
   const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
   if (byKey.size > 32) byKey.clear();
@@ -174,6 +175,9 @@ export function* planSteps(course, tr) {
   return plan;
 }
 
+/** La Mandria's way up to the castle, through it and down again: in at the south end of its front wing, along inside it and out at the main door in the
+ * middle of its front, as the 2022 championships' map draws it. (That map has the castle too small: its line, laid on the ground, turned back 40 m short of it) */
+const MANDRIA_HALL = [[594, -205.5], [578, -198], [562, -191.5], [546, -184.5], [531, -176], [517, -166], [504, -155], [493, -144.5], [482.5, -133], [475, -122.5], [471.8, -114.5], [473.6, -106.8], [475.9, -102.4], [478.2, -97.9], [480.5, -93.5], [482.8, -89.0], [485.0, -84.6], [487.3, -80.2], [489.6, -75.7], [491.9, -71.3], [494.2, -66.8], [496.5, -62.4], [498.8, -58.0], [499.8, -56.0], [500.6, -55.0], [501.5, -54.2], [502.7, -53.6], [503.9, -53.4], [505.1, -53.5], [506.3, -54.0], [508.2, -54.9], [510.8, -56.3], [514.5, -58.0], [519.8, -59.6], [526, -68.5], [538, -78.5], [550, -91], [561, -104], [571, -117], [581, -130], [592, -142], [604.5, -152], [618.5, -160], [632.5, -168], [645, -178.5], [654.5, -191]];
 /** Mt. SAC's road behind the trees, down its middle: from where it comes in past the training track's fence, under the footbridge
  * and out onto the Airstrip (the 2026 aerial, and the college's race map: mile 2) */
 const MTSAC_ROAD = [[460, -326.6], [453, -330], [446.7, -333], [439.7, -336.4], [431.8, -341], [421.7, -346.5], [413.7, -350.9], [405.8, -355.9], [397.8, -361], [389.8, -366.2], [381.8, -371.1], [371.9, -377], [361.8, -382.7], [353.8, -387.2], [345.8, -391.8], [338.5, -396], [333, -400.6], [330.6, -407], [332.2, -414]];
@@ -181,8 +185,12 @@ const MTSAC_ROAD = [[460, -326.6], [453, -330], [446.7, -333], [439.7, -336.4], 
  * The race on that road, meters 2,448 to 2,650 of the lap: the traced line ran 4 to 5 m beside it, over a planted bed. The road
  * is 192 m there and the lap still counts 202, so nothing after it moves. @param {Float32Array} X @param {Float32Array} Y
  */
-function onRoad(X, Y) {
-  const A = 2448, B = 2650, P = (/** @type {number} */ s) => [X[s], Y[s]], Q = [P(A - 14), P(A), ...MTSAC_ROAD, P(B), P(B + 14)], F = [], L = [0];
+function onRoad(X, Y) { along(X, Y, 2448, 2650, MTSAC_ROAD); }
+/** Meters A to B of a lap on another line, through these points, laid evenly along it; the rest stays where it is
+ * @param {Float32Array} X @param {Float32Array} Y @param {number} A @param {number} B @param {number[][]} way */
+// eslint-disable-next-line max-params -- a line and where it goes
+function along(X, Y, A, B, way) {
+  const P = (/** @type {number} */ s) => [X[s], Y[s]], Q = [P(A - 14), P(A), ...way, P(B), P(B + 14)], F = [], L = [0];
   for (let i = 1; i < Q.length - 2; i++) for (let k = 0; k < 20; k++) {
     const t = k / 20, [a, b, c, d] = [Q[i - 1], Q[i], Q[i + 1], Q[i + 2]];
     F.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t)));
