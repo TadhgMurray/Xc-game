@@ -17,16 +17,3 @@ test('a conifer comes to a point, and a low crown is not lifted', () => {
   assert.ok(r[0] > r[1] && r[1] > r[2] && r[2] > r[3]);
   assert.equal(fullCrown('autumn', 20, 1, [3, 3, 3, 3], 5).base, 1);
 });
-test('a crown in leaf is round: a heap of clumps where its shape is seen, one ball inside a wood, never a bipyramid', async () => {
-  const { treeGeometry } = await import('../js/render/lidar.js');
-  const t = { x: 0, y: 0, z: 0, h: 14, base: 3, r: [3, 4, 4, 2], leafy: 0.9, col: [0.4, 0.5, 0.2] };
-  const tris = (o) => treeGeometry([{ ...t, ...o }], [0.5, 0.5, 0.7], [0.3, 0.3, 0.3]).I.length / 3;
-  assert.equal(tris({ near: false, open: false }), 18); // (a ball's 20 less its underside)
-  const g = treeGeometry([{ ...t, near: false, open: true }], [0.5, 0.5, 0.7], [0.3, 0.3, 0.3]);
-  let wood = 0;
-  for (let i = 0; i < g.I.length; i += 3) if (g.V[g.I[i] * 13 + 7] < 0.5) wood++; // (13 numbers a corner, the eighth: is it a leaf)
-  const heap = g.I.length / 3 - wood; // (three balls', less what is deep in one another)
-  assert.ok(heap <= 54 && heap > 36, `${heap}`);
-  assert.equal(wood, 3); // (and its trunk: a crown that starts this high hung in the air)
-  assert.ok(tris({ near: true }) >= 80);
-});

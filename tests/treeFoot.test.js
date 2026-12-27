@@ -21,7 +21,7 @@ test('a tree in the open reaches the ground from any distance, high or low its c
     assert.ok(q.low <= 0 && q.low > -1, `${what}: its foot at ${q.low.toFixed(1)} m`); assert.ok(q.gap < 0.3, `${what}: a gap of ${q.gap.toFixed(1)} m`);
   }
 });
-test('a far tree costs three sides of trunk at most, and one inside a wood less than its crown did', () => {
-  assert.ok(foot(tree({})).n <= 23); assert.equal(foot(tree({ stem: false })).n, 18);
-  assert.ok(foot(tree({ open: true })).n <= 63);
+test('a far tree costs three sides of trunk at most, and one inside a wood none', () => {
+  assert.equal(foot(tree({})).n, 3); assert.equal(foot(tree({ open: true })).n, 3);
+  assert.equal(treeGeometry([tree({ stem: false, base: 3 })], SUN, BARK).I.length, 0);
 });

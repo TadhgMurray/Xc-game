@@ -1,5 +1,5 @@
 // The leaves of the 3D trees (lidar.js has their wood): every crown a picture out of brushArt.js, a leaf at a time, standing in the
-// measured crown's place and turned to the lens; near the lens its boughs too, each a picture of its own, all round it and lit from the
+// measured crown's place and turned to the lens; near the lens its boughs too, each a picture of its own, all around it and lit from the
 // sun's side. The picture of the whole crown stays from far to near, so nothing changes shape as the lens comes up to it.
 
 import { AH, ART, AW, SH, SW } from './brushArt.js';
@@ -12,7 +12,7 @@ export const BOUGH = 210, BARE_FAR = 221, CROWN = 230, BARE = 241;
 export const BOUGHS = 90;
 
 /** what each kind's pictures fill of their cells: first column, last, first row, last (tests/crowns.test.js) */
-export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [4, 60, 0, 64], twigs: [0, 64, 4, 60], clump: [0, 64, 4, 60], needles: [4, 64, 0, 60],
+export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [4, 60, 0, 64], twigs: [0, 64, 4, 60], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],
   round: [0, 64, 0, 64], wide: [0, 64, 0, 64], pine: [4, 60, 0, 128], bare: [0, 64, 0, 128] });
 
 /** a hash of integers to [0, 1) @param {number} a @param {number} b */
@@ -24,13 +24,13 @@ function shape(t) {
   // (never much slimmer than it is tall: the laser cuts a wood's crowns up where they meet)
   return [base, CH, t.kind === 2 ? Math.max(r, CH * 0.2) : Math.max(r * 1.08, CH * 0.42)];
 }
-/** where a near tree's boughs are, from its foot: x, y, z, how wide half of it @param {import('./lidar.js').TreeIn} t @param {number} k its number @returns {number[][]} */
+/** where a near tree's boughs are (over the course none lower than its crown is), from its foot: x, y, z, how wide half of it @param {import('./lidar.js').TreeIn} t @param {number} k its number @returns {number[][]} */
 export function boughs(t, k) {
   const [base, CH, w] = shape(t), n = t.kind === 2 ? 9 : Math.min(12, Math.round(6 + w * CH * 0.09)), out = [], a0 = hh(k, 41) * 6.2832;
   for (let i = 0; i < n; i++) {
     const f = (i + 0.5) / n, a = a0 + i * 2.39996, s = Math.min(3.4, Math.max(1.1, w * (0.4 + hh(k, 50 + i) * 0.16)));
     const at = t.kind === 2 ? w * (1 - f) ** 0.8 * 0.72 : (w - s * 0.45) * Math.sqrt(Math.max(0, 1 - (f * 1.75 - 0.75) ** 2)) * 0.95;
-    out.push([Math.cos(a) * at, Math.sin(a) * at, base + Math.max(s * 0.62, CH * (0.1 + 0.8 * f)), s]);
+    out.push([Math.cos(a) * at, Math.sin(a) * at, base + Math.max(s * (t.over ? 0.9 : 0.62), CH * (0.1 + 0.8 * f)), s]);
   }
   return out;
 }
@@ -71,7 +71,7 @@ export function crownCards(trees, sun, no) {
       continue;
     }
     const pine = t.kind === 2;
-    put(t, CROWN, k, 0, 0, t.z, w, base - CH * 0.03, base + CH, cellOf(pine ? ART.pine : t.kind === 1 ? ART.wide : ART.round, u(21)));
+    put(t, CROWN, k, 0, 0, t.z, w, base - (t.over ? 0 : CH * 0.03), base + CH, cellOf(pine ? ART.pine : t.kind === 1 ? ART.wide : ART.round, u(21)));
     if (!t.near) continue;
     const mid = base + CH * 0.5;
     boughs(t, k).forEach(([x, y, z, s], i) => {

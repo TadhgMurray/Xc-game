@@ -17,7 +17,7 @@ const dotIn = (A, cx, cy, h) => (x, y, tone, wood = false) => {
   const o = ((cy + j) * AW + cx + i) * 4;
   A[o] = Math.round(Math.max(0, Math.min(4, tone)) * 60); A[o + 1] = wood ? 255 : 0; A[o + 3] = 255;
 };
-/** a leaf of a few pixels, some way round @param {Dot} dot @param {number} x @param {number} y @param {number} tone @param {number} u */
+/** a leaf of a few pixels, some way around @param {Dot} dot @param {number} x @param {number} y @param {number} tone @param {number} u */
 function leaf(dot, x, y, tone, u) {
   dot(x, y, tone);
   const k = Math.floor(u * 6);
@@ -168,7 +168,7 @@ export function halfArt(A, w, h, level = 1) {
     for (const o of [(y * 2 * w + x * 2) * 4, (y * 2 * w + x * 2 + 1) * 4, ((y * 2 + 1) * w + x * 2) * 4, ((y * 2 + 1) * w + x * 2 + 1) * 4]) { if (A[o + 3] > 127) { n++; t += A[o]; g += A[o + 1]; if (e === at || !one) one = A[o]; } e++; }
     const o = (y * W + x) * 4;
     // (twigs thin out as they shrink, for the sky to show between them; leaves keep their cover)
-    if (g / n > 127 ? n > 2 || (n && at < n) : n > ((x + y + level) & 1)) { B[o] = one * 0.6 + (t / n) * 0.4; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
+    if (g / n > 127 ? n > 2 || (n && at < n) : n > (at ? 1 : 0)) { B[o] = one * 0.6 + (t / n) * 0.4; B[o + 1] = g / n > 127 ? 255 : 0; B[o + 3] = 255; }
   }
   return B;
 }
