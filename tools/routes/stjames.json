@@ -1,0 +1,18 @@
+{
+ "id": "stjames",
+ "lap": 8000,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {},
+ "races": {
+  "6000": {
+   "who": "college women",
+   "official": 6000.0,
+   "run": [
+    ["lap", 0, 448],
+    ["lap", 2324, 8000]
+   ],
+   "length": 6124,
+   "source": "three of the 8K's four loops, as on the conference meet's women's map of 2012, with the start and finish of the 8K's map of 2017"
+  }
+ }
+}
