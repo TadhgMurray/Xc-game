@@ -7,7 +7,7 @@ import { clamp } from '../util.js';
 
 /** how far from the lens it begins, m (where the ground is as far down the picture as it reaches) */ export const MIST_D = 16;
 /** where the land it lies on is looked for, m ahead */ export const MIST_AT = [60, 90, 130, 180];
-/** pale gray once the low sun's gold is over it (lightOver.js) */ export const MIST_COL = '#e2ecfc';
+/** pale gray once the low sun's gold is over it (sunLight.js) */ export const MIST_COL = '#dbdddd';
 const MOST = 0.55, STEPS = 9;
 /** how far up and down it thins out, in parts of the view's height */ const UP = 0.09, DOWN = 0.11;
 

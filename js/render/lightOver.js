@@ -1,10 +1,8 @@
-// A race's light (light.js) laid over its finished picture, before it goes on the page: morning's and evening's warm low sun,
-// and at night the dark with the lamps' pools of light in it (the mist at daybreak: mist.js). A small picture of light, a few art
-// By day nothing is done.
-// pixels to each of its own, in even steps like the rest, multiplied with what is there; the lamps' glow is added.
+// The light of a race run at night (light.js) laid over its finished picture, before it goes on the page: the dark, with the
+// lamps' pools of light in it. A small picture of light, a few art pixels to each of its own, in even steps like the rest,
+// multiplied with what is there; the lamps' glow is added. (Morning's and evening's low sun: sunLight.js. Mist: mist.js.)
 import { clamp, hexToRgb, lerp } from '../util.js';
 import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
-import { sunIn } from './skyEase.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -16,8 +14,6 @@ import { sunIn } from './skyEase.js';
 /** in how many steps */ const STEP = 255 / 28;
 const LUT = [0, 0.5, 0.75, 0.25].map((b) => Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, Math.floor(v / STEP + b) * STEP)));
 const rgb = (/** @type {string} */ h) => hexToRgb(h);
-const WARM = { morning: ['#fff2e2', '#ffe3bd', '#f4d9b8'].map(rgb), evening: ['#f6dce6', '#ffd3a2', '#e9c3ae'].map(rgb) };
-/** with the sun behind cloud */ const DULL = { morning: rgb('#eef0f4'), evening: rgb('#c9cbdc') };
 const DARK = { land: ['#1b2348', '#3a4472', '#5f6b98', '#7683b0'].map(rgb), track: ['#2a3154', '#5b6188', '#525e8c', '#6a77a6'].map(rgb) };
 /** lighter under trees, where the lamps' light is thrown back: the runners between two of them */ const WOODS = rgb('#97a1c8');
 const LAMP = [255, 238, 205], WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
@@ -115,27 +111,16 @@ export function lit(sc, img, k) {
 /** @param {Scene} sc @param {Ctx} out the picture @param {number} k its pixels to an art pixel @param {number} [rows] how many rows of art pixels of it show */
 export function lightOver(sc, out, k, rows = Infinity) {
   const L = sc.light, on = sc.shining;
-  if (L.hour !== 'day' && !sc.course.indoor) {
+  if (L.lamps) {
     const { W, H, artPx, devDpr } = sc, A = (artPx * Q) / devDpr, full = H / A, Hv = H - sc.insetBottom, v = sc.view === 'chase' ? sc.chase : null;
     const hz = v ? v.cyS - v.F * Math.tan(v.pitch) : sc.horizonY + Hv * 0.06; // the horizon, down the picture
     const o = { A, w: Math.ceil(W / A), h: Math.ceil(Math.min(full, rows / Q)), full, Hv, hz, px: Q * k };
-    if (L.lamps) night(sc, out, o); else low(sc, out, o);
+    night(sc, out, o);
   }
   on.heads.length = on.masts.length = 0; on.board = null;
 }
 /** @typedef {{ A: number, w: number, h: number, full: number, Hv: number, hz: number, px: number }} Size A: css pixels to one of the light's; w, h: how many of those,
  * full: down to the foot of the page; hz: the horizon; px: the picture's pixels to one */
-/** A low sun: gold where it reaches, cooler toward the feet; made again only as the horizon moves @param {Scene} sc @param {Ctx} out @param {Size} o */
-function low(sc, out, { A, w, h, full, hz, px }) {
-  const { hour } = sc.light, k = /** @type {'morning' | 'evening'} */ (hour), ov = 0.7 * sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0);
-  const m = map('light', w, h), at = clamp(Math.round((hz / A) * 4) / 4 / full, 0.05, 0.95), key = `${k}|${at}|${Math.round(ov * 64)}`;
-  if (m.key !== key) {
-    const [a, b, c] = WARM[k].map((x) => mixed(x, DULL[k], ov));
-    rows(h, full, [[0, a], [at, b], [1, c]], null); fill(m.im); steps(m.im); m.c.putImageData(m.im, 0, 0); m.key = key;
-  }
-  put(out, px, m.cv, 'multiply');
-}
-
 /** how much of the way ahead is under trees @param {Scene} sc @param {number} s */
 function woodsBy(sc, s) {
   let n = 0;

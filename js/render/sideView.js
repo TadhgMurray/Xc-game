@@ -10,6 +10,7 @@ import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { misty, mistOn } from './mist.js';
+import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture,
@@ -93,11 +94,12 @@ function sky(sc, ctx) {
   const [sxp, syp, col] = theme.sun, sunX = W * sxp, sunY = H * syp;
   // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
   // seconds the rain takes to build, rather than switching it off in one frame
+  const lowSun = sc.light.hour === 'morning' || sc.light.hour === 'evening';
   const ov = (sc.sunE = easeTo(sc.sunE, sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0), sc.dtLast));
   if (sc.pixel) {
     // the pixel style: the sky in flat bands, the sun's glow in flat rings
     bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, sc.horizonY + Hv * 0.1, W, 8, 0, H, sc.dpr);
-    for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
+    if (!lowSun) for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
       disc(ctx, sunX, sunY, r * H * (1 + 0.3 * ov), rgba(col, al * (1 - 0.4 * ov)));
     }
   } else {
@@ -107,7 +109,8 @@ function sky(sc, ctx) {
     g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
+  if (lowSun) drawSun(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, ahead: false, clear: 1 - ov });
+  else if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }

@@ -11,6 +11,8 @@ import { cachedSteps } from './bakeCache.js';
 import { drive } from './ground.js';
 import { angDiff } from '../sim/plan.js';
 import { sunGlow, easeTo } from './skyEase.js';
+import { drawSun } from './sunLight.js';
+import { sunClear } from './chaseRunner.js';
 import { landmarks } from './chaseProps.js';
 import { skyline, drawSkyline } from './horizon.js';
 import { TAU, AUTUMN, canvas as makeCanvas, linGrad, leafClumps } from './sceneryShared.js';
@@ -255,6 +257,9 @@ export function sky(scn, ctx, W, Hv, horizon) {
   /** @type {[number, string][]} */
   const stops = [[0, mix(top, '#8a9098', fogK * 0.6)], [0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)],
       [1, mix(low, '#c8ccd0', dark * 0.3)]];
+  // (a low sun's sky under cloud: gray, not the blue that comes out right only with the sun's own light on it)
+  const cloud = sc.light.hour === 'morning' || sc.light.hour === 'evening' ? 0.75 * (1 - sc.sun.clear) : 0;
+  if (cloud > 0) for (const [i, col] of ['#a3a8ae', '#b4b7ba', '#c6c6c4'].entries()) stops[i][1] = mix(stops[i][1], col, cloud);
   for (const [t, col] of stops) g.addColorStop(t, col);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
   // (in many narrow bands: in nine, the palest, cream at the horizon, stood as one wide stripe over the hills)
@@ -746,7 +751,9 @@ export function backdrop(v, F, fogD) {
   const dA = angDiff(th.sun[0] * TAU, v.yaw);
   const glow = (v.glowE = easeTo(v.glowE, sunGlow(wxs, sc.course.weather), F.dt));
   const sx = v.cx - Math.tan(clamp(dA, -1.2, 1.2)) * v.F, sR = Hv * 0.45;
-  if (glow > 0.01 && Math.abs(dA) < 1.2 && sx > -sR && sx < W + sR) {
+  if (sc.light.hour === 'morning' || sc.light.hour === 'evening') {
+    drawSun(sc, ctx, { x: v.cx - Math.tan(clamp(dA, -1.5, 1.5)) * v.F, hz: horizon, f: v.F, ahead: Math.abs(dA) < 0.35, clear: Math.min(glow, sunClear(sc)) });
+  } else if (glow > 0.01 && Math.abs(dA) < 1.2 && sx > -sR && sx < W + sR) {
     const sy = horizon - (0.75 - th.sun[1]) * Hv * 0.5, g = ctx.createRadialGradient(sx, sy, 2, sx, sy, sR);
     g.addColorStop(0, rgba('#fffae6', 0.75 * glow)); g.addColorStop(0.15, rgba('#fff6dc', 0.25 * glow));
     g.addColorStop(1, 'rgba(255,246,220,0)');
