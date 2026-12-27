@@ -2,6 +2,8 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { sideSnow, ropeHex } from './snow.js';
+import { underRoof } from './barn.js';
 import { trackColor } from './xcTracks.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
@@ -123,7 +125,7 @@ function sky(sc, ctx) {
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
   // (the far country stands still: it rose a little on high ground, and it was seen to go up and down)
-  const back = sc.backTile, foot = sc.horizonY + Hv * 0.06;
+  const back = sc.side?.hills ?? sc.backTile, foot = sc.horizonY + Hv * 0.06;
   tiles(sc, ctx, back, sc.camS * sc.ppm * 0.05, [sc.horizonY - back.height / sc.dpr + Hv * 0.06]);
   landmarks(sc, ctx, foot - (sc.farTreeTile.height / sc.dpr) * 0.45, false);
   sc.farTreeBase = foot;
@@ -271,6 +273,9 @@ function ground(sc, ctx, s0, s1) {
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
+  const snow = isXc(sc) ? sc.race.weather?.state().snow ?? 0 : 0;
+  // snow lying on all of it, but what a barn's roof keeps it off
+  if (snow > 0.03) sideSnow(ctx, snow, s0, s1 + step, { x: (s) => sc.sx(s), y0: () => H, y1: topY, foot: (s) => sc.gy(s), w: 0, dpm: sc.dpm });
   // distance haze that follows the land
   // (one smooth fade: in two flat layers it was two hard-edged bands across the far field)
   const hz = top * sc.dpm * 0.35, air = theme.sky[1];
@@ -438,7 +443,8 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   const depthFn = mtsac ? (s) => (mtsacEdge(sc.track, s, side) ? null : depthFn0(s)) : depthFn0;
   if (mtsac) sideFences(sc, ctx, [s0, s1], depthFn0, side);
   const ppm = sc.ppm, post = 7, first = Math.floor(s0 / post) * post;
-  const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
+  const lies = sc.race.weather?.state().snow ?? 0, pole = ropeHex('#efece2', lies);
+  const col = lies > 0.08 ? pole : back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
   // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
   // broke it into dashes that crawled as the view scrolled
   const runs = /** @type {number[][]} */ ([[]]), /** where it stops, on a post of its own @type {number[]} */ ends = [];
@@ -454,7 +460,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   }
   for (const r of runs) {
     if (r.length < 4) continue;
-    if (sc.pixel) { pxLine(ctx, r, back ? '#f5f2e8' : '#faf8f0', lw, sc.steady); continue; }
+    if (sc.pixel) { pxLine(ctx, r, ropeHex(back ? '#f5f2e8' : '#faf8f0', lies), lw, sc.steady); continue; }
     ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(r[0], r[1]);
     for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
     ctx.stroke();
@@ -465,8 +471,8 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     const d = depthFn(s);
     if (d == null) continue;
     const k = sc.depthScale(sc.vd(s, d)) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
-    ctx.fillStyle = '#efece2';
-    if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
+    ctx.fillStyle = pole;
+    if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], pole, 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
     if (s % post || H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
@@ -932,11 +938,8 @@ function drawWet(sc, ctx, s0, s1) {
     }
   }
   if (st.snow <= 0.03) return;
-  // snow lying on the course and the grass in front of it
-  ctx.fillStyle = `rgba(244,247,252,${clamp(st.snow * 0.7, 0, 0.7).toFixed(3)})`;
-  ctx.beginPath();
-  for (let s = s0; s <= s1; s += 4) ctx.lineTo(sc.sx(s), far(s));
-  ctx.lineTo(sc.W + 10, sc.H); ctx.lineTo(-10, sc.H);
-  ctx.closePath(); ctx.fill();
+  // snow lying on the course: from its edges in, and where it is run on trodden thin
+  const W = Math.round(tr.widthAt(clamp((s0 + s1) / 2, 0, D)));
+  sideSnow(ctx, st.snow, s0, s1, { x: (s) => sc.sx(s), y0: (s) => sc.gy(s), y1: far, foot: (s) => sc.gy(s), w: Math.min(W, 40), dpm: (sc.gy(sc.camS) - far(sc.camS)) / W, bare: (s) => underRoof(tr.features, s) > 0.5 });
 }
 
