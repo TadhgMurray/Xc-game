@@ -216,7 +216,7 @@ export function trainRun(k, { plan, rng, devMul = 1, race = false }) {
   k.fatigue = clamp(k.fatigue * 0.55 + load * 0.42, 0, 1.6);
   k.fitness = clamp(k.fitness + (Math.min(1.25, load * 0.9) - k.fitness) * 0.22, 0, 1.3);
   const m = Math.min(1.3, load + 0.1) * devMul * (k.fatigue > 1 ? 0.7 : 1);
-  for (const x of /** @type {const} */ (['end', 'spd', 'hil', 'kck', 'iq', 'con'])) k.a[x] = clamp(k.a[x] + (p.run?.[x] ?? 0) * m * clamp((k.pot - 4 - k.a[x]) / 25, 0, 1.2) * (0.6 + rng.next() * 0.8), 1, 99);
+  for (const x of /** @type {const} */ (['end', 'spd', 'hil', 'kck', 'iq', 'con'])) k.a[x] = clamp(k.a[x] + (p.run?.[x] ?? 0) * 2.1 * m * clamp((k.pot - 4 - k.a[x]) / 25, 0, 1.2) * (0.6 + rng.next() * 0.8), 1, 99);
   k.vols = [...(k.vols ?? []), vol].slice(-8);
   if (!rng.chance(risk)) return null;
   const hurt = { what: p.hurt, weeks: rng.int(1, 4) };
