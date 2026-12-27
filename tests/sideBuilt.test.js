@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Solids } from '../js/render/solids.js';
 import { bldSolids } from '../js/render/chaseRoads.js';
-import { acrossFrom, bank, clearOf, paintSide, treesBefore } from '../js/render/sidePaint.js';
-import { builtOf, farBuildings, farScale, fieldBuildings } from '../js/render/sideBuilt.js';
+import { acrossFrom, alike, bank, clearOf, paintSide, shows, tiltOf, treesBefore } from '../js/render/sidePaint.js';
+import { builtOf, farBuildings, farScale, fieldBuildings, inPlace } from '../js/render/sideBuilt.js';
 import { TALL, across, drawLetters, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
 
 /** a course along x, so its far side is toward y below 0 */ const F = { x: 0, y: 0, tx: 1, ty: 0, edge: 2 };
@@ -58,6 +58,31 @@ test('the farther off, the smaller', () => {
   assert.ok(farScale(20) > farScale(80) && farScale(80) > farScale(300));
 });
 
+test('what stands near is before the drawn tree line, and one tall enough is seen from far off', () => {
+  const ppm = 34;
+  assert.equal(shows(30, 6, ppm, false, false), 'before');
+  assert.equal(shows(100, 8, ppm, false, true), 'before', 'the trees in front of it are known, and are painted there');
+  assert.equal(shows(100, 8, ppm, false, false), 'behind', 'where they are not, it is behind the drawn ones');
+  assert.equal(shows(100, 8, ppm, true, false), 'before', 'a landmark, wherever');
+  assert.equal(shows(160, 8, ppm, false, true), 'behind');
+  assert.equal(shows(240, 10, ppm, false, true), null, 'a house past where one is told from another');
+  assert.equal(shows(240, 49, ppm, false, true), 'behind', 'and a tower as far off');
+  assert.equal(shows(900, 300, ppm, true, true), null);
+  assert.equal(shows(180, 3, ppm, false, true), null, 'lower than the trees');
+});
+
+test('a deep flat roof is an edge from the ground, and a house shows its roof', () => {
+  const t = stood(), big = stood({ tall: 8, foot: [[[0, -28], [150, -28], [150, -228], [0, -228]]] });
+  assert.equal(tiltOf(t, true), 0.1); assert.equal(tiltOf(t, false), 0.22);
+  assert.ok(tiltOf(big, true) * 200 < 0.3 * big.tall, 'no more of it than a quarter of the building');
+});
+
+test('a building passed again on the next lap is the one picture', () => {
+  assert.ok(alike(stood({ s: 100 }), stood({ s: 1700 })));
+  assert.ok(!alike(stood(), stood({ l: 34 })), 'from farther off it is smaller');
+  assert.ok(!alike(stood(), stood({ F: { ...F, tx: Math.cos(0.1), ty: Math.sin(0.1) } })), 'and from another side it is another');
+});
+
 test('one ready with the race on comes in once it is out of the picture', () => {
   const v = { ready: true }, sc = /** @type {any} */ ({ chase: v, track: {}, course: {}, basePpm: 10, dpr: 1, H: 600, W: 400, insetBottom: 0, camS: 100, sx: (/** @type {number} */ s) => 200 + (s - sc.camS) * 10 });
   const B = /** @type {import('../js/render/sideBuilt.js').Built} */ (builtOf(sc)), t = { name: '', s: 100, l: 12, a: -5, b: 5, tall: 6, up: 6, F, foot: [], before: true, mark: false, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: true };
@@ -65,6 +90,7 @@ test('one ready with the race on comes in once it is out of the picture', () => 
   assert.equal(fieldBuildings(sc).length, 0, 'in the picture: not yet');
   sc.camS = 160; assert.equal(fieldBuildings(sc).length, 0);
   sc.camS = 100; assert.equal(fieldBuildings(sc).length, 1);
+  t.name = 'balloon'; assert.equal(inPlace(sc, 'balloon'), false); B.real = true; assert.equal(inPlace(sc, 'balloon'), true, 'and is not drawn a second time as a landmark'); assert.equal(inPlace(sc, 'mill'), false);
   assert.equal(builtOf(/** @type {any} */ ({ ...sc, chase: { ready: false } })), null);
 });
 

@@ -23,7 +23,7 @@ import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround } from './sideAerial.js';
-import { farBuildings, fieldBuildings } from './sideBuilt.js';
+import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -228,6 +228,7 @@ function landmarks(sc, ctx, baseY, near) {
     fog = sc.course.weather === 'fog';
   for (const lm of [...sc.lms].sort((a, b) => b.dist - a.dist)) {
     if (near !== (lm.dist < 400 || !!lm.open)) continue;
+    if (lm.kind === 'greatballoon' && inPlace(sc, 'great park balloon')) continue; // (it stands where it really is, and nowhere else)
     // this landmark's nearest race position, on the lap the camera is on
     let s = lm.p - tr.offset; s += Math.round((sc.camS - s) / tr.lap) * tr.lap;
     // low buildings get a minimum height so they show over the tree line

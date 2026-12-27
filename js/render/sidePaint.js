@@ -16,11 +16,11 @@ import { farScale, sizeOf } from './sideBuilt.js';
 /** @typedef {import('./sideBuilt.js').Built} Built */
 /** @typedef {{ px: Uint32Array, w: number, h: number, ox: number, oy: number }} Pic its pixels, and which of them its place on the ground is */
 
-/** no house is drawn from farther than this (m), no landmark than that */ const HOUSE = 200, MARK = 320;
-/** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed. The houses of a street stand behind it, for the trees
- * along the street; a landmark is in front of it until well past where it would be */ const STREET = 0.42, SHOWN = 0.25;
+/** no house is drawn from farther than this (m), no landmark than that; but one so tall it stands high in the picture (TALL css px) is, to the last */ const HOUSE = 200, MARK = 320, TALL = 90, LAST = 700;
+/** the first tree line behind the field (sideScenery.js drawSideMid) goes by at 0.34 of the course's speed, and is no real one: what is built is in front of it
+ * until well past where it would be, with the trees that really stand before it (treesBefore). Where none are known, a street's houses are behind it from nearer */ const STREET = 0.42, SHOWN = 0.25;
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
-const OWN = new Set(['course bridge', 'mill', 'tent', 'balloon', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
+const OWN = new Set(['course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
 
 /**
  * Faces seen from the course's left, square on and a little from above, the nearest at every point.
@@ -99,26 +99,47 @@ export function acrossFrom(way, x, y) {
   return out.sort((p, q) => p.d - q.d);
 }
 
+/** Whether a building shows, and then whether it is in front of the first tree line. One too low to show over the trees isn't made
+ * @param {number} l how far off @param {number} tall m @param {number} ppm css px a meter on the course @param {boolean} mark a landmark
+ * @param {boolean} scanned the trees that stand there are known @returns {'before' | 'behind' | null} */
+// eslint-disable-next-line max-params -- a building, and what is known of where it stands
+export function shows(l, tall, ppm, mark, scanned) {
+  const size = farScale(l), high = tall * size * ppm, before = size >= (mark || scanned ? SHOWN : STREET);
+  const last = mark ? MARK : HOUSE;
+  if (l > (high >= TALL ? LAST : last) || high < (before ? 14 : 30)) return null;
+  return before ? 'before' : 'behind';
+}
+
+/** How far one is looked down on (its roof's rise in the picture, to its depth): a big flat roof seen from the ground is an edge, not a field
+ * @param {Stood} t @param {boolean} far */
+export function tiltOf(t, far) {
+  let near = Infinity, back = -Infinity;
+  for (const f of t.foot) for (const q of f) { const o = (q[0] - t.F.x) * t.F.ty - (q[1] - t.F.y) * t.F.tx; near = Math.min(near, o); back = Math.max(back, o); }
+  return Math.min(far ? 0.1 : 0.22, ((far ? 0.25 : 0.5) * t.tall) / Math.max(1, back - near));
+}
+
+/** whether two looks at one building are the same picture: from as far off, along the same way @param {Stood} p @param {Stood} q */
+export const alike = (p, q) => Math.abs(p.l - q.l) < 0.5 && Math.abs(p.a - q.a) < 0.5 && Math.abs(p.b - q.b) < 0.5 && p.F.tx * q.F.tx + p.F.ty * q.F.ty > 0.9998 && p.before === q.before;
+
 /** all that stands beside the course, each with where it is seen from @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 function* stand(sc, B) {
-  const v = /** @type {any} */ (sc.chase), tr = sc.track, land = landOf(v), D = tr.D, /** @type {{ m: number, x: number, y: number, tx: number, ty: number }[]} */ way = [];
+  const v = /** @type {any} */ (sc.chase), tr = sc.track, land = landOf(v), D = tr.D, scanned = v.aTrees?.size > 0, /** @type {{ m: number, x: number, y: number, tx: number, ty: number }[]} */ way = [];
   for (let m = 0; ; m = Math.min(D, m + 4)) { const a = v.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty }); if (m >= D) break; }
   yield;
   /** @type {Stood[]} */ const list = [];
-  const put = (/** @type {string} */ name, /** @type {number[][][]} */ feet, /** @type {number} */ tall, /** @type {number} */ far, /** @type {() => Face[]} */ faces) => {
+  const put = (/** @type {string} */ name, /** @type {number[][][]} */ feet, /** @type {number} */ tall, /** @type {boolean} */ mark, /** @type {() => Face[]} */ faces) => {
     const foot = feet.flat(); let x = 0, y = 0;
     for (const p of foot) { x += p[0] / foot.length; y += p[1] / foot.length; }
     const had = /** @type {number[]} */ ([]);
     for (const c of acrossFrom(way, x, y)) {
-      if (c.d > far + 60) break;
+      if (c.d > LAST + 60) break;
       const on = clamp(c.m, 0, D), a = v.at(on), F = { x: a.x, y: a.y, tx: a.tx, ty: a.ty, edge: tr.widthAt(on) / 2 };
       let l = Infinity, u0 = Infinity, u1 = -Infinity;
       for (const p of foot) { const u = (p[0] - F.x) * F.tx + (p[1] - F.y) * F.ty, o = (p[0] - F.x) * F.ty - (p[1] - F.y) * F.tx + F.edge; l = Math.min(l, o); u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
-      // (one too low to show over the first trees isn't made)
-      const size = farScale(l), apart = 100 / size + (u1 - u0), before = size >= (far === MARK ? SHOWN : STREET);
-      if (l < F.edge * 2 + 0.3 || l > far || tall * size * sc.basePpm < (before ? 14 : 30) || had.some((m) => Math.abs(m - c.m) < apart)) continue;
+      const apart = 100 / farScale(l) + (u1 - u0), at = shows(l, tall, sc.basePpm, mark, scanned);
+      if (l < F.edge * 2 + 0.3 || !at || had.some((m) => Math.abs(m - c.m) < apart)) continue;
       had.push(c.m);
-      list.push({ name, s: on, l, a: u0, b: u1, tall, up: tall, F, foot: feet, before, mark: far === MARK, faces, z: 0, cv: null, k: 0, ox: 0, oy: 0, wait: false });
+      list.push({ name, s: on, l, a: u0, b: u1, tall, up: tall, F, foot: feet, before: at === 'before', mark, faces, z: 0, cv: null, k: 0, ox: 0, oy: 0, wait: false });
     }
   };
   let i = 0;
@@ -127,14 +148,14 @@ function* stand(sc, B) {
     const foot = s.foot;
     let z0 = Infinity, z1 = -Infinity;
     for (const f of s.faces) for (const p of f.p) { if (p[2] < z0) z0 = p[2]; if (p[2] > z1) z1 = p[2]; }
-    if (foot.length) put(s.name, foot, z1 - z0, s.kind === 'house' || s.name.startsWith('building ') ? HOUSE : MARK, () => s.faces);
+    if (foot.length) put(s.name, foot, z1 - z0, !(s.kind === 'house' || s.name.startsWith('building ')), () => s.faces);
     if (++i % 8 === 0) yield;
   }
   for (const b of v.houses ?? []) {
     const foot = [];
     for (let k = 1; k + 1 < b.length; k += 2) foot.push([b[k], b[k + 1]]);
     const no = i++;
-    if (foot.length > 2) put(`house ${no}`, [foot], b[0], HOUSE, () => bldSolids([b], land, no)[0]?.faces ?? []);
+    if (foot.length > 2) put(`house ${no}`, [foot], b[0], false, () => bldSolids([b], land, no)[0]?.faces ?? []);
     if (i % 60 === 0) yield;
   }
   list.sort((p, q) => q.l - p.l);
@@ -208,12 +229,17 @@ export function* work(sc, B) {
   /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
   // (each at the size it has at the speed the race is run at)
   const ppm = sc.basePpm * sc.zoomTarget * sc.dpr;
+  /** @type {Map<string, Stood[]>} */ const had = new Map();
   for (const t of B.list) {
+    // (the course comes by here again, on its next lap: the one picture does for both)
+    const seen = had.get(t.name) ?? [], twin = t.l > B.top && seen.find((o) => alike(o, t)), late = () => (sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3; // (with the race on: once it is out of the picture)
+    if (twin) { t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; if (late()) t.wait = true; continue; }
+    had.set(t.name, [...seen, t]);
     const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
     const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
     // (the land in front of it the color the field has at its far edge: sideView.js ground)
     const c = rough.map((q, i) => (far ? q * 0.75 + air[i] * 0.25 : q)).map((q, i) => clamp((q - air[i] * haze) / (1 - haze) / 255 / lit([-t.F.ty, t.F.tx, 0]), 0, 1));
-    const tilt = far ? 0.1 : 0.22, own = bank(t, land, c, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
+    const tilt = tiltOf(t, far), own = bank(t, land, c, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze });
     t.cv = null;
     if (p) {
       yield;
@@ -236,7 +262,7 @@ export function* work(sc, B) {
         x.drawImage(s, Math.round(t.ox + g.x - s.width / 2), t.oy - s.height);
       }
       t.cv = cv;
-      if ((sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3) t.wait = true; // (with the race on: once it is out of the picture)
+      if (late()) t.wait = true;
     }
     yield;
   }

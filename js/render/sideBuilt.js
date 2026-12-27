@@ -33,6 +33,9 @@ export function builtOf(sc) {
   return B;
 }
 
+/** whether what goes by this name is in the picture where it really stands @param {Scene} sc @param {string} name */
+export function inPlace(sc, name) { const B = builtOf(sc); return !!B?.real && B.list.some((t) => t.cv && t.name === name); }
+
 /** how big one is drawn, to a thing on the course @param {Scene} sc @param {Built} B @param {Stood} t */
 export const sizeOf = (sc, B, t) => (t.l > B.top ? farScale(t.l) : sc.depthScale(sc.vd(t.s, t.l)));
 
