@@ -3,7 +3,7 @@
 //   edge     hold to push, let go to float. Pushing tightens you; past the red you tie up. The red comes in as you tire.
 //   phases   one tap moves you on: drive, rise, flat out, hold on. Each pulls hard at first and then less. You say when.
 //   level    left for longer steps, right for quicker ones, both to push. Top speed is level, and tiring tips you off it.
-import { OFF, ON, DT } from '../../js/sim/sprint.js';
+import { ON, DT } from '../../js/sim/sprint.js';
 export { DT };
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
