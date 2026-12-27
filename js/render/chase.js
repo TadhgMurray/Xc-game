@@ -34,7 +34,6 @@ import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
-import { BUSH, PN, SAPLING, brushOf, plantUnder } from './undergrowth.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
@@ -542,11 +541,6 @@ export class ChaseView {
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
-    }
-    const B = /** @type {any} */ (globalThis).__BRUSH;
-    if (B) {
-      const P = this.under = yield* plantUnder(brushOf(B), this.ways(), this.aTrees.values(), bare);
-      for (let o = 0; o < P.length; o += PN) if (P[o + 5] === BUSH || P[o + 5] === SAPLING) scrub.push(P[o], P[o + 1], P[o + 4] * 0.85, P[o + 3]);
     }
     // where the scrub by the course stands, a meter at a time (its height, decimeters): no grass tuft is drawn in it or
     // behind it (the tufts are drawn over the 3D picture: one in a bush showed through it)

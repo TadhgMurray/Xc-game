@@ -12,6 +12,7 @@ import { treeGeometry } from './lidar.js';
 import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 import { meshOf } from './solids.js';
+import { underJob } from './undergrowth.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -220,7 +221,7 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes,
+  parts, treeMeshes, gridJob, nearField, osmGeom, solveGround, agree: agreeSteps, photoBytes, under: underJob,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });

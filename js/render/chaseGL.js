@@ -25,8 +25,8 @@ import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { WOOD_NEAR, WoodHide } from './woodHide.js';
-import { AH, AW, brushArt, halfArt } from './brushArt.js';
-import { DARK, FERN, PN, POLE, brushOf, shadeMap, underGeometry } from './undergrowth.js';
+import { AH, AW } from './brushArt.js';
+import { BV, brushOf, setDown, treesFlat } from './undergrowth.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
@@ -284,8 +284,8 @@ ${TRUNK}
 const VS_B = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aP;
-layout(location = 1) in vec3 aC;
-layout(location = 2) in vec4 aW;
+layout(location = 1) in vec4 aC;
+layout(location = 2) in vec2 aW;
 layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec4 uFog; uniform vec3 uSun;
 out vec3 vC; out vec2 vT; out vec2 vL; // (vL: how far it is lit from the side here, and the sky's share)
@@ -293,8 +293,8 @@ out float vD;
 void main() {
   vec3 d = aP - uCam;
   vec2 r = vec2(uRot.y, -uRot.x);
-  float far = length(d.xy);
-  d += vec3(r * aN.x, aN.y - aN.z * smoothstep(aW.w * 0.7, aW.w, far));
+  float far = length(d.xy), end = aC.w * 255.0;
+  d += 0.01 * vec3(r * aN.x, aN.y - aN.z * smoothstep(end * 0.7, end, far));
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -302,7 +302,7 @@ void main() {
   float kx = 2.0 * uLens.w / uSize.x, ky = 2.0 * uLens.w / uSize.y;
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     c2 * ${Z_A} - ${Z_B}, c2);
-  vC = aC; vT = aW.xy; vD = far;
+  vC = aC.rgb; vT = aW; vD = far;
   vL = vec2(dot(uSun.xy, r) * sign(aN.x), clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
 const FS_B = `#version 300 es
@@ -565,7 +565,6 @@ export class GroundGL {
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
-    /** @type {import('./undergrowth.js').Brush | null} */ this.brush = null;
     /** @type {WoodHide | null} */ this.woodHide = null;
     /** the brush's pictures (brushArt.js) @type {WebGLTexture | null} */ this.brushT = null;
     /** @type {{ t: WebGLTexture, x0: number, y0: number, w: number, h: number } | null} the shade under the trees */ this.shadeT = null;
@@ -635,6 +634,29 @@ export class GroundGL {
     this.gl.flush();
   }
   /**
+   * Each program drawn with once, a triangle of no size, in each state the meshes are drawn in: a driver finishes a shader only then, and it
+   * has the time now, while the workers make the trees. Left to preDraw, the race waited for them all at the end.
+   * @returns {Generator<unknown, void>}
+   */
+  *firstDraws() {
+    const gl = this.gl, I = new Uint32Array(3), a = yield* this.vaoOf(new Float32Array(39), I), b = yield* this.vaoOf(new Float32Array(3 * BV), I, null, true);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    /** @type {[WebGLProgram, WebGLVertexArrayObject, number, boolean, boolean, boolean][]} what, its corners, how, its depth kept, its far sides left out, mixed in */ const ways = [
+      [this.prog, a.vao, gl.TRIANGLES, true, false, false], [this.prog, a.vao, gl.TRIANGLES, false, false, false], [this.prog, a.vao, gl.TRIANGLES, true, true, false],
+      [this.prog, a.vao, gl.TRIANGLES, false, false, true], [this.progL, a.vao, gl.TRIANGLES, true, false, false], [this.progL, a.vao, gl.LINES, false, false, false],
+      [this.progT, a.vao, gl.TRIANGLES, true, true, false], [this.progB, b.vao, gl.TRIANGLES, true, false, false]];
+    for (const [p, vao, how, deep, cull, mix] of ways) {
+      gl.useProgram(p); gl.bindVertexArray(vao); gl.depthMask(deep);
+      if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      if (mix) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); }
+      gl.drawElements(how, how === gl.LINES ? 2 : 3, gl.UNSIGNED_INT, 0);
+      gl.disable(gl.BLEND);
+    }
+    gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.bindVertexArray(null);
+    for (const o of [a, b]) { gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.vb); gl.deleteBuffer(o.eb); }
+    gl.flush();
+  }
+  /**
    * A triangle of every mesh drawn in each way the race may draw it, in one corner pixel of preDraw's picture. A driver may
    * finish a shader, or take in a mesh, only when it is first drawn with, the page held up until it has; and one or two meshes a race aren't
    * in the picture until some hundreds of meters, or some kilometers, on (tools/stalls.cjs).
@@ -648,10 +670,10 @@ export class GroundGL {
       const at = m.parts[0] * 4;
       gl.depthMask(m.bias[0] <= 0 && !m.lines);
       gl.bindVertexArray(m.vao);
-      gl.useProgram(m.lines || m.lace ? this.progL : this.prog);
+      gl.useProgram(m.brush ? this.progB : m.lines || m.lace ? this.progL : this.prog);
       if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
-      if (!m.lace || m.wire) continue;
+      if (!m.lace || m.wire || m.brush) continue;
       gl.useProgram(this.progT); gl.enable(gl.CULL_FACE); // (the far ones)
       gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_INT, at);
     }
@@ -699,12 +721,16 @@ export class GroundGL {
    * filled later), sent up a slice at a time. @param {Float32Array | null} V @param {Uint32Array | null} I
    * @param {WebGLBuffer | null} [vb] @returns {Generator<unknown, { vao: WebGLVertexArrayObject, vb: WebGLBuffer, eb: WebGLBuffer }>}
    */
-  *vaoOf(V, I, vb = null) {
+  *vaoOf(V, I, vb = null, brush = false) {
     const gl = this.gl, vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
     const ab = vb ?? /** @type {WebGLBuffer} */ (gl.createBuffer()), eb = /** @type {WebGLBuffer} */ (gl.createBuffer());
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, ab);
-    for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
+    if (brush) for (const [loc, n, type, unit, off] of /** @type {[number, number, number, boolean, number][]} */ ([[0, 3, gl.FLOAT, false, 0],
+      [1, 4, gl.UNSIGNED_BYTE, true, 12], [2, 2, gl.UNSIGNED_SHORT, true, 16], [3, 3, gl.SHORT, false, 20]])) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, n, type, unit, BV * 4, off);
+    } else for (const [name, n, off] of /** @type {[string, number, number][]} */ ([['aP', 3, 0], ['aC', 3, 3], ['aW', 4, 6], ['aN', 3, 10]])) {
       const loc = gl.getAttribLocation(this.prog, name);
       if (loc < 0) continue;
       gl.enableVertexAttribArray(loc);
@@ -1537,12 +1563,13 @@ export class GroundGL {
     this.photo = yield* this.photoOf(photoJ);
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
+    yield* this.firstDraws();
     const near = yield* this.wait(nearJ);
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
-    const treeMeshes = yield* this.treeMeshes(treeJ);
+    const treeMeshes = yield* this.treeMeshes(treeJ), underJ = this.underJob(); // (sent only now: ahead of the trees and the land on the workers, those waited for it)
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
@@ -1582,10 +1609,7 @@ export class GroundGL {
         yield;
       }
     }
-    const brush = yield* this.underMeshes();
-    for (const m of brush) this.meshes.push(m); // (first, solid as most of it is: what is behind it isn't worked out)
     for (const m of treeMeshes) this.meshes.push(m);
-    if (v.aTrees?.size) { const W = new WoodHide([...v.aTrees.values()], this.land, this.brush ?? null); yield* W.steps(); this.woodHide = W; }
     yield* this.structMesh(tex.grit); // the stands, bridges, buildings, tents
     for (const late of [false, true]) {
       const rope = yield* this.ropeMesh([tex.verge, tex.verge, tex.verge, tex.verge], late);
@@ -1596,6 +1620,8 @@ export class GroundGL {
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
     yield* hide.steps();
     this.hide = hide;
+    // (asked for last, while a worker made it; drawn after the trees: a crown or a trunk before it hides it, and not its gaps them)
+    if (underJ) this.meshes.push( ...yield* this.underMeshes(yield* this.wait(underJ)));
   }
 
   /**
@@ -1817,43 +1843,37 @@ export class GroundGL {
     return out;
   }
 
-  /** what grows under the trees (undergrowth.js): what is by the course, near the lens; the dark behind it, farther @returns {Generator<unknown, Mesh[]>} */
-  *underMeshes() {
-    const v = this.v, th = v.sc.theme, B = /** @type {any} */ (globalThis).__BRUSH;
-    if (!B || !v.aTrees?.size) return [];
-    const bare = th.trees === 'bare', br = this.brush = brushOf(B), P = v.under ?? new Float32Array(0);
-    const M = shadeMap(br, v.aTrees.values(), th.sun[0] * Math.PI * 2, bare), gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture());
+  /** what grows under the trees, begun on a worker (undergrowth.js); null: no trees */
+  underJob() {
+    const v = this.v, th = v.sc.theme, B = /** @type {any} */ (globalThis).__BRUSH, bare = th.trees === 'bare';
+    if (!v.aTrees?.size) return null;
+    const leaves = (th.trees === 'conifer' ? ['#4c6e40', '#567a46', '#44643e', '#647e46'] : bare ? ['#7e6a50', '#8a7656', '#6c6248', '#5a6638'] :
+      th.trees === 'autumn' || th.leaves ? ['#5f7a38', '#6c8038', '#4f7034', '#7c8840', '#587836', '#4c6c36', '#66803a', '#a8883c'] : ['#54782f', '#608236', '#4a6c30', '#6c8840']).map(rgb);
+    const { X, Y, hwL, n } = v.ways();
+    return this.job('under', [B ? brushOf(B) : null, { X, Y, hwL, n }, treesFlat(v.aTrees.values()),
+      { az: th.sun[0] * Math.PI * 2, bare, leaves, water: lidarOf(v.sc.course.id)?.osm?.water ?? [] }]);
+  }
+  /** its mesh, the shade it is all in and the woods that hide what is behind them, from that @param {any} r @returns {Generator<unknown, Mesh[]>} */
+  *underMeshes({ hide, g, shade: M, art }) {
+    const v = this.v, gl = this.gl;
+    if (hide) this.woodHide = yield* new WoodHide(hide).over(this.land);
+    if (!g?.P.length) return [];
+    const t = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, M.nx, M.ny, 0, gl.RED, gl.UNSIGNED_BYTE, M.a); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
     this.shadeT = { t, x0: M.x0, y0: M.y0, w: M.nx * M.C, h: M.ny * M.C };
-    this.brushT = this.brushTexture();
+    this.brushT = this.brushTexture(art);
     yield;
-    /** @type {number[]} */ const L = [];
-    for (let o = 0; o < P.length; o += PN) {
-      const x = P[o], y = P[o + 1], kind = P[o + 5];
-      if (!(o % 7000)) yield;
-      if (onGround(v, x, y, 0.8) || v.builtAt?.(x, y)) continue;
-      if (v.wetAt?.(x, y, kind === FERN ? 0.5 : 6)) continue; // (none in a creek, and it is seen from the path)
-      L.push(x, y, this.land(x, y), P[o + 3], P[o + 4], kind, P[o + 6]);
-    }
-    if (!L.length) return [];
-    yield;
-    const pal = (th.trees === 'conifer' ? ['#4c6e40', '#567a46', '#44643e', '#647e46'] : bare ? ['#7e6a50', '#8a7656', '#6c6248', '#5a6638'] :
-      th.trees === 'autumn' || th.leaves ? ['#5f7a38', '#6c8038', '#4f7034', '#7c8840', '#587836', '#4c6c36', '#66803a', '#a8883c'] : ['#54782f', '#608236', '#4a6c30', '#6c8840']).map(rgb);
-    const g = underGeometry(Float32Array.from(L), pal, (kind) => (kind === POLE || kind === DARK ? 190 : kind === FERN ? 50 : 95));
-    yield;
-    return [{ ...yield* this.meshOf(g.V, { I: g.I, P: g.P, K: new Int32Array(0), use: new Uint8Array(g.P.length / 8) }, [], [0, 0]), lace: true, brush: true, near: 190, nears: g.near }];
+    yield* setDown(g, this.land, (x, y) => onGround(v, x, y, 0.8) || !!v.builtAt?.(x, y));
+const o = yield* this.vaoOf(g.V, g.I, null, true);
+    return [{ vao: o.vao, vb: o.vb, eb: o.eb, n: g.I.length, tex: [], bias: [0, 0], parts: g.P, use: new Uint8Array(g.P.length / 8), lace: true, brush: true, near: 190, nears: g.near }];
   }
-  /** the brush's pictures as a texture, each size down made so that a bush is no thinner far off @returns {WebGLTexture} */
-  brushTexture() {
-    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture()), LEVELS = 4;
+  /** the brush's pictures as a texture, each size down made so that a bush is no thinner far off @param {Uint8Array[]} art @returns {WebGLTexture} */
+  brushTexture(art) {
+    const gl = this.gl, t = /** @type {WebGLTexture} */ (gl.createTexture()), LEVELS = art.length - 1;
     gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    let a = brushArt(), w = AW, h = AH;
-    for (let k = 0; k <= LEVELS; k++) {
-      gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, a);
-      if (k < LEVELS) { a = halfArt(a, w, h, k); w >>= 1; h >>= 1; }
-    }
+    art.forEach((a, k) => gl.texImage2D(gl.TEXTURE_2D, k, gl.RGBA, AW >> k, AH >> k, 0, gl.RGBA, gl.UNSIGNED_BYTE, a));
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_MAX_LEVEL, LEVELS], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   }
@@ -2415,16 +2435,18 @@ export class GroundGL {
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > (m.nears ? m.nears[i >> 3] : near)) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
-        if (zMin > WOOD_NEAR && WH?.ok && WH.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue;
+        if (zMin > WOOD_NEAR && WH && WH.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue;
         list[ln++] = i; list[ln++] = zMin;
       }
       if (!ln) return;
-      // Sort by 96m distance ring (front-to-back for Early-Z), then by index offset to coalesce adjacent chunks
+      // Sort by 96m distance ring (front-to-back for Early-Z), then by index offset to coalesce adjacent chunks (brush, thin and one
+      // before the other, by 8 m)
+      const ring = m.brush ? 8 : 96;
       for (let k = 2; k < ln; k += 2) {
-        const pi = list[k], pd = list[k + 1], pb = (pd / 96) | 0;
+        const pi = list[k], pd = list[k + 1], pb = (pd / ring) | 0;
         let j = k - 2;
         while (j >= 0) {
-          const jb = (list[j + 1] / 96) | 0;
+          const jb = (list[j + 1] / ring) | 0;
           if (jb < pb || (jb === pb && P[list[j]] <= P[pi])) break;
           list[j + 2] = list[j]; list[j + 3] = list[j + 1]; j -= 2;
         }
@@ -2471,7 +2493,7 @@ export class GroundGL {
         if (near && boxOff(P, i, cam) > (m.nears ? m.nears[i >> 3] : near)) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
-        if (m.behind && this.woodHide?.ok && this.depth(P, i) > WOOD_NEAR && this.woodHide.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue; // (as the trees about it are)
+        if (m.behind && this.woodHide && this.depth(P, i) > WOOD_NEAR && this.woodHide.hidden(P, i, cam, (m.woods ??= new Uint8Array(P.length >> 3)))) continue; // (as the trees about it are)
         const b = Us ? Us[i >> 3] : 15;
         if (ub >= 0 && b !== ub) flushMD();
         ub = b;
@@ -2610,7 +2632,7 @@ export class GroundGL {
         this.drawParts(m, 0, true);
         return;
       }
-      if (m.brush) { useBrush(); this.drawParts(m, 0, true, maxTreeD); return; }
+      if (m.brush) { useBrush(); gl.disable(gl.CULL_FACE); this.drawParts(m, 0, true, maxTreeD); return; }
       if (m.lace) {
         // Near/mid trees (< SOLID) use alpha-tested FS_LACE; far trees (>= SOLID) use zero-sampler per-vertex progT.
         useLace();

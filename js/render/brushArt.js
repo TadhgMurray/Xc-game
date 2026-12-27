@@ -110,3 +110,16 @@ export function halfArt(A, w, h, level = 1) {
   }
   return B;
 }
+
+/** how much of each cell its plant fills, for a mesh with no empty edges to draw: the first and last column and the first row with
+ * anything in it, by cell (its row times AW / SW, and its column) @param {Uint8Array} A @returns {Map<number, [number, number, number]>} */
+export function boundsOf(A) {
+  /** @type {Map<number, [number, number, number]>} */ const M = new Map();
+  for (const [c, r, n, tall] of Object.values(ART)) for (let k = 0; k < n; k++) {
+    let a = SW, b = 0, top = tall * SH;
+    for (let y = 0; y < tall * SH; y++) for (let x = 0; x < SW; x++) if (A[((r * SH + y) * AW + (c + k) * SW + x) * 4 + 3]) { if (x < a) a = x; if (x > b) b = x; if (y < top) top = y; }
+    // (to whole pixels of its quarter size too)
+    M.set(r * (AW / SW) + c + k, [Math.floor(a / 4) * 4, Math.min(SW, Math.ceil((b + 1) / 4) * 4), Math.floor(top / 4) * 4]);
+  }
+  return M;
+}
