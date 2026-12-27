@@ -46,7 +46,7 @@ function table(ev, sex, tier) {
   const divKey = K.divFor(tier, sex), key = `${divKey}${ev}`, had = TABLE.get(key);
   if (had) return had;
   const T = Array.from({ length: 100 }, (_, x) => {
-    const q = isMulti(ev) ? allRound(toEv(x)) : toEv(x), r = 18 + 0.55 * q; // (nobody in these events runs as well as they do the rest)
+    const q = isMulti(ev) ? allRound(toEv(x), sex) : toEv(x), r = 18 + 0.55 * q; // (nobody in these events runs as well as they do the rest)
     return Number(normalMark(/** @type {any} */ ({ id: 'flat', sex, a: { end: r, spd: r, hil: 40, mud: 40, kck: r, iq: 40, con: r }, tf: flatTf(q) }), ev, { divKey }));
   });
   TABLE.set(key, T);
@@ -197,10 +197,11 @@ export function teamsAt(c, meet) {
 /** Someone of a level, better at some things than others. @param {RNG} rng @param {{ sex: Sex, level: number, ev: number, tier: Tier, book: NameBook, team?: Team, region?: string | null }} o @returns {Entrant} */
 export function entrant(rng, { sex, level, ev, tier, book, team, region = null }) {
   const x = makeAthlete(rng, { sex, level: 45, tier, book, region, nation: team?.nation ?? (tier === 'pro' ? 'USA' : null), age: { hs: 17, college: 20, pro: 26 }[tier] });
-  const n = (sd = 3) => clamp((isMulti(ev) ? allRound(toEv(level)) : toEv(level)) + rng.normal(0, sd), 5, 99);
+  const at = (/** @type {number} */ l) => (isMulti(ev) ? allRound(toEv(l), sex) : toEv(l));
+  const n = (sd = 3) => clamp(at(level) + rng.normal(0, sd), 5, 99);
   const tf = /** @type {Tf} */ ({ vel: n(), pow: n(), spr: n(), hold: n(), tec: Object.fromEntries(TECS.map((k) => [k, n(4)])) });
   // (what they are best at is this event: put them where the level says)
-  const off = toEv(level) - toEv(evLevel({ id: x.id, sex, tf, a: x.a }, ev));
+  const off = at(level) - at(evLevel({ id: x.id, sex, tf, a: x.a }, ev));
   for (const k of BODY4) tf[k] = clamp(tf[k] + off, 1, 99);
   for (const k of TECS) tf.tec[k] = clamp(tf.tec[k] + off, 1, 99);
   return { id: x.id, first: x.first, last: x.last, sex, tf, a: x.a, ...(team ? { team } : {}) };

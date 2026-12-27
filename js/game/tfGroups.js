@@ -69,8 +69,10 @@ export function groupEvents(g, tier, sex, state = null) {
  * @type {[number, number][]}
  */
 const SCALE = [[0, 0], [35, 40], [50, 59], [60, 70], [69, 79], [76, 85.5], [84, 91], [90, 95], [99, 99]];
-/** The ratings an all-rounder has, all of them, to be this good at a multi: lower than a specialist's one. @type {[number, number][]} */
-const ROUND = [[0, 0], [20, 14], [50, 39], [70, 60], [80, 71], [88, 79], [95, 81.5], [99, 83]];
+/** The ratings an all-rounder has, all of them, to be this good at a multi: lower than a specialist's one, and in the decathlon's ten
+ * lower than in the heptathlon's seven. @type {Record<'M' | 'F', [number, number][]>} */
+const ROUND = { M: [[0, 0], [20, 13], [50, 36], [70, 58], [80, 70.2], [88, 79.4], [95, 81.3], [99, 81.6]],
+  F: [[0, 0], [20, 15], [50, 42], [70, 63], [80, 74], [88, 81], [95, 84], [99, 86]] };
 /** @param {number} x @param {0 | 1} from @param {[number, number][]} [T] */
 function along(x, from, T = SCALE) {
   const v = Math.max(0, Math.min(99, x)), i = Math.max(1, T.findIndex((p) => v <= p[from])), a = T[i - 1], b = T[i], to = 1 - from;
@@ -78,8 +80,8 @@ function along(x, from, T = SCALE) {
 }
 /** @param {number} level */
 export const toEv = (level) => along(level, 0);
-/** @param {number} rating */
-export const allRound = (rating) => along(rating, 0, ROUND);
+/** @param {number} rating @param {string} [sex] */
+export const allRound = (rating, sex) => along(rating, 0, ROUND[sex === 'F' ? 'F' : 'M']);
 /** @param {number} rating */
 export const fromEv = (rating) => along(rating, 1);
 

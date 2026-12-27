@@ -119,11 +119,11 @@ const tecK = (age) => Math.max(0.6, ageK(age));
 
 /**
  * The most of a rating someone can have at their age. A technique they don't train stays low, so a new event takes a year or so.
- * @param {{ pot: number, age: number }} a @param {Body4 | Tec} k @param {TfMod | null} [mod] their type's @param {string} [g] their group
+ * @param {{ pot: number, age: number, sex?: string }} a @param {Body4 | Tec} k @param {TfMod | null} [mod] their type's @param {string} [g] their group
  */
 export const topOf = (a, k, mod = null, g = '') => {
   const top = toEv(reachAt(a.pot, a.age) + 4 + (mod?.[k] ?? 0) * 0.6);
-  return clamp(g === 'mul' ? allRound(top) : top, 1, 99);
+  return clamp(g === 'mul' ? allRound(top, a.sex) : top, 1, 99);
 };
 
 /** @param {TfAthlete} a @param {Body4 | Tec} k @param {number} d @param {RNG} rng @param {{ mod: TfMod | null, g: string }} o */

@@ -60,7 +60,7 @@ export const meIn = (c) => ({ id: 'me', first: c.ath.first, last: c.ath.last, se
  * @param {{ grp: Grp, type: string, ev: number, sex: import('./career.js').Sex, lvl: number, rng?: RNG | null, tier?: 'hs' | 'college' }} o lvl: on a runner's scale; rng: none for the usual ones; tier: a college's athletes know the hammer too @returns {Tf}
  */
 export function startsAs({ grp, type, ev, sex, lvl, rng = null, tier = 'hs' }) {
-  const q = grp === 'mul' ? allRound(toEv(lvl)) : toEv(lvl), tf = /** @type {Tf} */ (M.flatTf(q)), mod = modOf(grp, type), own = new Set([ev, ...groupEvents(grp, tier, sex)].flatMap((e) => tecOfEv(e)));
+  const q = grp === 'mul' ? allRound(toEv(lvl), sex) : toEv(lvl), tf = /** @type {Tf} */ (M.flatTf(q)), mod = modOf(grp, type), own = new Set([ev, ...groupEvents(grp, tier, sex)].flatMap((e) => tecOfEv(e)));
   const n = (/** @type {number} */ sd) => rng?.normal(0, sd) ?? 0;
   for (const k of BODY4) setTf(tf, k, q + n(2.5) + (mod[k] ?? 0));
   for (const k of TECS) setTf(tf, k, own.has(k) ? q - 6 + n(3) + (mod[k] ?? 0) : q - 36 + n(3));
