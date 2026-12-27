@@ -9,8 +9,8 @@ import { letGo } from './corners.js';
 import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps, packLod } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
-import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
-import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { LINES, ROADS, clearBy, drapeSteps, liftBy } from './drape.js';
+import { roadGeom, toBanks, bldGeom, waterGeom } from './chaseRoads.js';
 import { meshOf } from './solids.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
@@ -187,7 +187,7 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
  */
 export function* osmGeom(osm, G, way, px = Infinity) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
-  const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
+  const { road: r, paint: p, lanes, bridges } = roadGeom(toBanks(osm, hz, clearBy(way)), hz), lift = liftBy(way);
   yield;
   const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
   return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz, way, px), W: osm.water?.length ? waterGeom(osm.water, hz, osm.decks) : null };

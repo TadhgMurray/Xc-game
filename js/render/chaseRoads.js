@@ -63,7 +63,7 @@ function sample(xy, bridge, hz, ends = null, half = 0) {
     // (never under the land: where the ground between its ends rises over the line from end to end, over that)
     // (all across it, but for its last few meters each end, where it comes down into the bank)
     for (let k = 0; k < m; k++) {
-      const line = z0 + ((z1 - z0) * L[k]) / T, mid = hz(x[k], y[k]) + 0.02, in8 = clamp(Math.min(l0 ? L[k] : 8, l1 ? T - L[k] : 8) / 8, 0, 1);
+      const line = z0 + ((z1 - z0) * L[k]) / T + (4 * (ends?.rise ?? 0) * L[k] * (T - L[k])) / T ** 2, mid = hz(x[k], y[k]) + 0.02, in8 = clamp(Math.min(l0 ? L[k] : 8, l1 ? T - L[k] : 8) / 8, 0, 1);
       const side = half ? Math.max(...[-half, -half / 2, half / 2, half].map((o) => hz(x[k] + nx[k] * o, y[k] + ny[k] * o))) + 0.55 : mid, top = Math.max(line, mid);
       z.push(top + Math.max(0, side - top) * in8);
     }
@@ -165,14 +165,14 @@ export function roadGeom(osm, hz) {
     const T = q.L[q.L.length - 1], m = q.x.length;
     for (let k = 0; k < m; k++) {
       const b = V.length / S, h = whole ? hw : hw * clamp(0.12 + (T - q.L[k]) / 12, 0, 1);
-      for (const o of [h, -h]) {
+      for (const o of [h, 0, -h]) { // (worn at both its edges, whole along its middle: chaseGL.js uWorn)
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
-        on.push(0); V.push(x, y, hz(x, y), c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1);
+        on.push(0); V.push(x, y, hz(x, y), c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, o ? 1 : 1.6 + h);
       }
-      if (k) I.push(b - 1, b - 2, b, b - 1, b, b + 1);
+      if (k) for (const i of [b, b + 1]) I.push(i - 2, i - 3, i, i - 2, i, i + 1);
     }
   };
-  const B = new Solids(), ends = bridgeEnds([...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1) }))], hz);
+  const ways = waysOf(osm), B = new Solids(), ends = bridgeEnds(ways, hz);
   /** a bridge with nothing under it as drawn: its deck on the ground all the way, and no water there. It was two walls across
    * a field, or across the road it goes over; it is laid on the land as the road beside it is. @param {ReturnType<typeof sample>} q @param {number} o */
   const flat = (q, o) => q.x.every((x, k) => q.z[k] - hz(x, q.y[k]) < 0.9 && !(osm.water && inWater(osm.water, x, q.y[k], o + 6)));
@@ -183,10 +183,13 @@ export function roadGeom(osm, hz) {
   for (const r of osm.roads) {
     const [kind, w, flags] = r, xy = r.slice(3), hw = w / 2;
     let e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, hw + 1.1);
-    if (e && kind !== 'f' && flat(sample(xy, true, hz, e), hw)) { e = null; q0 = sample(xy, false, hz); }
+    if (e && kind !== 'f') {
+      if (flat(sample(xy, true, hz, e), hw)) { e = null; q0 = sample(xy, false, hz); }
+      else { e = { ...e, rise: archOver(ways, way - 1, e, hz) }; q0 = sample(xy, true, hz, e, hw + 1.1); }
+    }
     const q = thin(q0, !!e || kind === 'd');
     up = !!e;
-    if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4), steep: !!(flags & 16) }, e, hz); continue; }
+    if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4), steep: !!(flags & 16), rail: !!(flags & 32) }, e, hz); continue; }
     if (kind === 't') { trail(q0, hw, rgb(flags & 8 ? TRAIL.paved : TRAIL.dirt), !!(flags & 4)); continue; }
     if (kind === 'b') { trail(q0, hw, rgb(TRAIL.bed), false); continue; } // (a creek's bed, dry most of the year)
     if (kind === 'u') continue;
@@ -212,7 +215,10 @@ export function roadGeom(osm, hz) {
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
     let e = ends[way++], q0 = sample(r.slice(1), !!(r[0] & 2), hz, e, 2.4);
-    if (e && flat(sample(r.slice(1), true, hz, e), 2.4)) { e = null; q0 = sample(r.slice(1), false, hz); }
+    if (e) {
+      if (flat(sample(r.slice(1), true, hz, e), 2.4)) { e = null; q0 = sample(r.slice(1), false, hz); }
+      else { e = { ...e, rise: archOver(ways, way - 1, e, hz) }; q0 = sample(r.slice(1), true, hz, e, 2.4); }
+    }
     const q = thin(q0, !!e);
     up = !!e;
     if (e) bridge(B, q, 2.4, e, hz);
@@ -225,7 +231,80 @@ export function roadGeom(osm, hz) {
   return { road: { V: V.done(), I: new Uint32Array(I), on: new Float32Array(on) }, paint: { V: PV.done(), I: new Uint32Array(PI), on: new Float32Array(pon) }, lanes, bridges: B.list };
 }
 
-/** @typedef {{ z: [number, number], land: [boolean, boolean] }} Ends a bridge's height at each end, and whether it comes down to the land there */
+/** @typedef {{ z: [number, number], land: [boolean, boolean], rise?: number }} Ends a bridge's height at each end, whether it comes down to the land there, and how far its middle rises over the line between (archOver) */
+/** @typedef {{ on: boolean, xy: number[], kind: string }} Way a road or railroad: whether it is on a bridge, where it goes, its kind (rail: a railroad) */
+/** the roads and, after them, the railroads @param {{ roads: any[][], rails?: number[][] }} osm @returns {Way[]} */
+export const waysOf = (osm) => [...osm.roads.map((r) => ({ on: !!(r[2] & 2), xy: r.slice(3), kind: String(r[0]) })), ...(osm.rails ?? []).map((r) => ({ on: !!(r[0] & 2), xy: r.slice(1), kind: 'rail' }))];
+
+/**
+ * How far a bridge's middle rises over the straight line between its ends, for what goes under it to have room (a truck 4.5 m, a train 5.5): the land
+ * as measured, a point every few meters, is not as deep there as the road is. No steeper at its ends than a street may be, one in fifteen; a railroad, one in forty.
+ * @param {Way[]} ways @param {number} i the bridge @param {Ends} e @param {(x: number, y: number) => number} hz
+ */
+export function archOver(ways, i, e, hz) {
+  const { xy } = ways[i];
+  if (!e.land[0] || !e.land[1]) return 0; // (one of several, end to end)
+  let T = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let k = 0; k < xy.length; k += 2) { if (k) T += Math.hypot(xy[k] - xy[k - 2], xy[k + 1] - xy[k - 1]); x0 = Math.min(x0, xy[k]); x1 = Math.max(x1, xy[k]); y0 = Math.min(y0, xy[k + 1]); y1 = Math.max(y1, xy[k + 1]); }
+  let up = 0;
+  for (const w of ways) if (!w.on && 'mlpsrail'.includes(w.kind)) for (let j = 0; j + 3 < w.xy.length; j += 2) {
+    const [ax, ay, bx, by] = [w.xy[j], w.xy[j + 1], w.xy[j + 2], w.xy[j + 3]];
+    if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(ay, by) < y0 || Math.min(ay, by) > y1) continue;
+    for (let k = 0, L = 0; k + 3 < xy.length; k += 2) {
+      const ux = xy[k + 2] - xy[k], uy = xy[k + 3] - xy[k + 1], l = Math.hypot(ux, uy), vx = bx - ax, vy = by - ay, d = ux * vy - uy * vx;
+      const t = d ? ((ax - xy[k]) * vy - (ay - xy[k + 1]) * vx) / d : -1, o = d ? ((ax - xy[k]) * uy - (ay - xy[k + 1]) * ux) / d : -1;
+      if (t >= 0 && t <= 1 && o >= 0 && o <= 1) {
+        const u = (L + l * t) / (T || 1), line = e.z[0] + (e.z[1] - e.z[0]) * u, need = w.kind === 'rail' ? 5.5 : 4.5;
+        if (u > 0.1 && u < 0.9) up = Math.max(up, (hz(ax + vx * o, ay + vy * o) + need - line) / (4 * u * (1 - u)));
+      }
+      L += l;
+    }
+  }
+  return Math.min(up, T / (ways[i].kind === 'rail' ? 160 : 60));
+}
+
+/**
+ * The roads' and railroads' bridges as long as the land has them: the map often ends one at the foot of its bank, and the land as measured goes on
+ * up past it, so that the bridge lay down in its own cutting. Each such end goes on along the road from it, up to 16 m, to the top of the bank.
+ * @template {{ roads: any[][], rails?: number[][] }} T @param {T} osm @param {(x: number, y: number) => number} hz the land's height
+ * @param {(x: number, y: number) => boolean} clear whether a place is well clear of the course @returns {T}
+ */
+export function toBanks(osm, hz, clear) {
+  const ways = waysOf(osm).map((w) => ({ ...w, on: w.on && w.kind !== 'f' && w.kind !== 'u', rail: w.kind === 'rail' }));
+  if (!ways.some((w) => w.on)) return osm;
+  const key = (/** @type {number} */ x, /** @type {number} */ y) => `${Math.round(x)}|${Math.round(y)}`, bridged = /** @type {Map<string, number>} */ (new Map());
+  for (const w of ways) if (w.on) for (const k of [key(w.xy[0], w.xy[1]), key(w.xy[w.xy.length - 2], w.xy[w.xy.length - 1])]) bridged.set(k, (bridged.get(k) ?? 0) + 1);
+  /** the way's points turned about @param {number[]} q */
+  const back = (q) => { const o = /** @type {number[]} */ ([]); for (let k = q.length - 2; k >= 0; k -= 2) o.push(q[k], q[k + 1]); return o; };
+  /** a bridge's points with those past its last one @param {(typeof ways)[0]} w @param {number[]} q */
+  const on = (w, q) => {
+    const n = q.length, x = q[n - 2], y = q[n - 1], l = Math.hypot(x - q[n - 4], y - q[n - 3]) || 1, ux = (x - q[n - 4]) / l, uy = (y - q[n - 3]) / l;
+    if ((bridged.get(key(x, y)) ?? 0) > 1) return q; // (it goes on as another)
+    // the way on from there: the road that starts at its end and goes on most as it did, or straight on
+    let best = 0.9, /** @type {number[]} */ next = [x, y, x + ux * 16, y + uy * 16];
+    for (const v of ways) if (!v.on && v.rail === w.rail) for (const p of [v.xy, back(v.xy)]) {
+      if (p.length < 4 || Math.hypot(p[0] - x, p[1] - y) > 1.5) continue;
+      const m = Math.hypot(p[2] - p[0], p[3] - p[1]) || 1, c = ((p[2] - p[0]) * ux + (p[3] - p[1]) * uy) / m;
+      if (c > best) { best = c; next = p; }
+    }
+    /** @type {number[][]} */ const at = [[x, y, hz(x, y)]];
+    for (let k = 0, left = 16; k + 3 < next.length && left > 0; k += 2) {
+      const dx = next[k + 2] - next[k], dy = next[k + 3] - next[k + 1], m = Math.hypot(dx, dy), t = Math.max(1, Math.ceil(m / 2));
+      for (let i = 1; i <= t && left > 0; i++, left -= m / t) {
+        const a = next[k] + (dx * i) / t, b = next[k + 1] + (dy * i) / t;
+        if (!clear(a, b)) { left = 0; break; }
+        at.push([a, b, hz(a, b)]);
+      }
+    }
+    const top = Math.max(...at.map((p) => p[2]));
+    if (top < at[0][2] + 0.4) return q;
+    return [...q, ...at.slice(1, at.findIndex((p) => p[2] > top - 0.2) + 1).flatMap(([a, b]) => [a, b])];
+  };
+  const grown = (/** @type {(typeof ways)[0]} */ w) => { const a = on(w, w.xy), r = back(a), b = on(w, r); return b === r ? a : back(b); };
+  const long = ways.map((w) => (w.on && w.xy.length > 3 ? grown(w) : w.xy)), n = osm.roads.length;
+  return { ...osm, roads: osm.roads.map((r, i) => (long[i] === ways[i].xy ? r : [...r.slice(0, 3), ...long[i]])), ...(osm.rails ? { rails: osm.rails.map((r, i) => (long[n + i] === ways[n + i].xy ? r : [r[0], ...long[n + i]])) } : null) };
+}
+
 /**
  * Each bridge's ends, in the ways' order (none for a way that isn't one). A long bridge is often mapped as several ways one
  * after another: only where it meets a road that isn't a bridge does it come down to the land; between, it is a straight
@@ -282,11 +361,11 @@ function bridge(S, q, o, e, hz) {
  * A footbridge, or a path's or a drive's (kind f): planks on two girders, a railing along each side (a long one's a truss, as
  * they are made), a concrete block under each end and posts under the middle of a long one. It clears what it is over: a
  * creek the land's grid hardly shows by a slight arch, a road by as much as a truck needs, and then with a stair or a ramp
- * down at an end left in the air. @param {Solids} S @param {ReturnType<typeof sample>} q @param {{ hw: number, high: boolean, steep: boolean }} o half its
+ * down at an end left in the air. @param {Solids} S @param {ReturnType<typeof sample>} q @param {{ hw: number, high: boolean, steep: boolean, rail?: boolean }} o half its
  * width, whether it is over a road or a railroad, and whether the course is close by its end @param {Ends} e @param {(x: number, y: number) => number} hz
  */
-function pathBridge(S, q, { hw, high, steep }, e, hz) {
-  const m = q.x.length, T = q.L[m - 1], long = T > 16, wood = '#93826a', post = long ? '#5d4a3e' : '#7b6a54', C = '#b3b0a6';
+function pathBridge(S, q, { hw, high, steep, rail = false }, e, hz) {
+  const m = q.x.length, T = q.L[m - 1], long = T > 16, wood = rail ? '#8b7a5f' : '#93826a', post = rail ? '#4d8263' : long ? '#5d4a3e' : '#7b6a54', C = '#b3b0a6';
   const s = S.begin('path bridge', 'path bridge'), over = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ k, /** @type {number} */ w) => Math.max(...[-w, 0, w].map((o) => hz(x + q.nx[k] * o, y + q.ny[k] * o)));
   // (the ground all across it, but at an end its middle's: there it comes down to it)
   const g = q.x.map((x, k) => over(x, q.y[k], k, hw * clamp(Math.min(e.land[0] ? q.L[k] : 9, e.land[1] ? T - q.L[k] : 9) / 2.5, 0, 1))), need = high ? 4.9 : 0.55;
@@ -300,9 +379,14 @@ function pathBridge(S, q, { hw, high, steep }, e, hz) {
   /** the points that make its line (all of them where the ground comes up to it) @type {number[]} */ const K = [0], tight = z.some((h, k) => h < g[k] + 0.07);
   for (let k = 1; k < m; k++) if (k === m - 1 || q.L[k] - q.L[K[K.length - 1]] >= (tight ? 1 : 3.9)) K.push(k);
   const at = (/** @type {number} */ k, /** @type {number} */ w, /** @type {number} */ h) => /** @type {[number, number, number]} */ ([q.x[k] + q.nx[k] * w, q.y[k] + q.ny[k] * w, z[k] + h]);
-  S.loft(K.map((k) => [at(k, -hw, 0), at(k, hw, 0), at(k, hw, -0.14), at(k, -hw, -0.14)]), (i) => (i === 0 ? wood : '#6f6150'));
+  const W0 = rail ? hw - 0.25 : hw;
+  S.loft(K.map((k) => [at(k, -W0, 0), at(k, W0, 0), at(k, W0, -0.14), at(k, -W0, -0.14)]), (i) => (i === 0 ? wood : '#6f6150'));
   const deep = clamp(T / 28, 0.28, 0.8), H = 1.15;
-  for (const sd of [-1, 1]) {
+  if (rail) for (const sd of [-1, 1]) { // an old railroad's: two green girders as high as its sides, a flange along each's top and foot, ribs up them
+    const o = sd * (hw - 0.2), U = 1.05, D = -0.14 - 1.1;
+    for (const [w, a, b] of [[0.06, U, D], [0.22, U + 0.08, U - 0.02], [0.22, D + 0.1, D]]) S.loft(K.map((k) => [at(k, o - w, a), at(k, o + w, a), at(k, o + w, b), at(k, o - w, b)]), post);
+    K.forEach((k) => S.beam(at(k, o, D), at(k, o, U), 0.34, 0.12, '#41705a', true));
+  } else for (const sd of [-1, 1]) {
     const o = sd * (hw - 0.09);
     S.loft(K.map((k) => [at(k, o - 0.09, -0.1), at(k, o + 0.09, -0.1), at(k, o + 0.09, -0.1 - deep), at(k, o - 0.09, -0.1 - deep)]), post);
     K.forEach((k, i) => {
