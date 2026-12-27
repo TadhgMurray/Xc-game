@@ -7,6 +7,7 @@
 
 import { RNG, clamp } from '../util.js';
 import { ovr, fullName, shortName } from '../sim/athlete.js';
+import { isJuco, programById } from './programs.js';
 
 /**
  * @typedef {import('./manager.js').Dynasty} Team
@@ -87,7 +88,7 @@ export function eventCard(d, ev) {
       return { label: 'Heavy legs', text: 'The seven look flat on the warm-up. They\'re tired from the last few weeks.',
         yes: ["Cut Thursday's session", 'Fresher legs this week, a little fitness given up'], no: ['Keep the plan', 'They do the work tired'] };
     case 'teamRun':
-      return { label: 'The seniors ask', text: "They want Saturday's long run as one team run on the trails, all together at the slowest runner's pace.",
+      return { label: isJuco(programById(String(d.team?.id))) ? 'The sophomores ask' : 'The seniors ask', text: "They want Saturday's long run as one team run on the trails, all together at the slowest runner's pace.",
         yes: ['Do it', 'Buy-in up for everyone, leaders most; the seven lose a little of the run'], no: ['Keep it on the roads', 'Grinders are happy; the leaders less so'] };
     case 'extra':
       if (!a) return null;

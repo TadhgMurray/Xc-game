@@ -34,7 +34,7 @@ const CHAMP = /** @type {Record<string, string>} */ ({ conf: 'Conference', state
  * @param {string} [school] yours, at high school @returns {Award | null}
  */
 export function awardOf(tier, meet, school) {
-  const { key, st, champ } = meet, of = tier === 'hs' ? { ...(school ? { school } : {}), ...(st ? { st, ...(champ ? { champ } : {}) } : {}) } : {};
+  const { key, st, champ } = meet, of = tier === 'hs' ? { ...(school ? { school } : {}), ...(st ? { st, ...(champ ? { champ } : {}) } : {}) } : key === 'conf' && champ === 'Regional' ? { champ } : {}; // (a junior college's region's meet can stand for its conference's)
   if (honorsAt(tier, key).length && !(tier === 'pro' && DL.includes(key))) return { tier, key, ...of };
   if (key === 'regional') return { tier, key, ...of };
   return meet.big || DL.includes(key) ? { tier, key, small: true } : null;
@@ -50,7 +50,7 @@ const stateFor = (a) => (AT_STATE.test(a.key) ? a.st ?? (a.school ? schoolById(a
 export const stateMedals = (st, track, usual) => STATE_MEDALS[st ?? '']?.[track ? 1 : 0] || usual;
 
 /** "All-American" of "NCAA All-American, first team" @param {string} label */
-const plain = (label) => label.replace(/^(NCAA|NAIA)( Division I+)? /, '').replace(/, (first|second) team$/, '');
+const plain = (label) => label.replace(/^(NCAA|NAIA|NJCAA|California|NWAC)( Division I+)? /, '').replace(/, (first|second) team$/, '');
 /** @param {string} word */
 const many = (word) => (word === 'All-American' ? 'All-Americans' : word);
 
@@ -68,13 +68,13 @@ function honored(a, track, meet) {
     const all = rows[0].to, n = stateMedals(stateFor(a), track, all);
     return n > all ? [[1, all, 'All-State'], [all + 1, n, 'State medal']] : [[1, n, 'All-State']];
   }
-  return rows.map((x) => [x.from, x.to, x.label.replace(/^(NCAA|NAIA)( Division I+)? /, '')]);
+  return rows.map((x) => [x.from, x.to, x.label.replace(/^(NCAA|NAIA|NJCAA|California|NWAC)( Division I+)? /, '')]);
 }
 
 /** What it looks like there. The NCAA's: the finals' participant and host manuals and photos of the 2025 awards; Nike Cross Nationals': photos of 2026
  * @param {Award} a @param {HonoredRace} race @returns {Setting} */
 function settingOf(a, race) {
-  const college = a.tier === 'college' && !race.course.track && !/^NAIA/.test(race.meetName), nats = a.key === 'nationals';
+  const college = a.tier === 'college' && !race.course.track && !/^(NAIA|NJCAA|CCCAA|NWAC)/.test(race.meetName), nats = a.key === 'nationals';
   const wood = college ? { nationals: 15, regional: 1 }[a.key] ?? 0 : 0, nxn = a.tier === 'hs' && nats && race.course.id !== 'balboa';
   if (race.course.track || (a.tier === 'pro' && a.key === 'worlds')) return { stage: 'steps', wood: 0, wing: 0 };
   if (nxn) return { stage: 'nxn', wood, wing: 3 };

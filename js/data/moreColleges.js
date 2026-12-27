@@ -91,6 +91,51 @@ export const MORE_CONFS = {
   chicagoland: ['Chicagoland Collegiate Athletic Conference', 'CCAC'],
   redriver: ['Red River Athletic Conference', 'Red River'],
   calpac: ['California Pacific Conference', 'Cal Pac'],
+  wjcac: ['Western Junior College Athletic Conference', 'WJCAC'],
+  kjccc: ['Kansas Jayhawk Community College Conference', 'KJCCC'],
+  swjcc: ['Southwest Junior College Conference', 'SWJCC'],
+  accac: ['Arizona Community College Athletic Conference', 'ACCAC'],
+  njcaa9: ['NJCAA Region 9', 'Region 9'],
+  fcsaa: ['Florida College System Activities Association', 'FCSAA'],
+  ntjcac: ['North Texas Junior College Athletic Conference', 'NTJCAC'],
+  scenicwest: ['Scenic West Athletic Conference', 'Scenic West'],
+  mccac: ['Missouri Community College Athletic Conference', 'MCCAC'],
+  gcaajc: ['Georgia Collegiate Athletic Association', 'GCAA'],
+  mdjuco: ['Maryland Junior College Athletic Conference', 'Maryland JUCO'],
+  iccac: ['Iowa Community College Athletic Conference', 'ICCAC'],
+  cjcc: ['Carolinas Junior College Conference', 'Carolinas'],
+  macccms: ['Mississippi Association of Community Colleges Conference', 'MACCC'],
+  njcaa15: ['NJCAA Region 15', 'Region 15'],
+  njcaa24: ['NJCAA Region 24', 'Region 24'],
+  mccaa: ['Michigan Community College Athletic Association', 'MCCAA'],
+  bistate: ['Bi-State Conference', 'Bi-State'],
+  acccal: ['Alabama Community College Conference', 'ACCC'],
+  arrowhead: ['Arrowhead Conference', 'Arrowhead'],
+  occac: ['Ohio Community College Athletic Conference', 'OCCAC'],
+  mondak: ['Mon-Dak Conference', 'Mon-Dak'],
+  epac: ['Eastern Pennsylvania Athletic Conference', 'EPAC'],
+  gardenst: ['Garden State Athletic Conference', 'Garden State'],
+  tccaa: ['Tennessee Community College Athletic Association', 'TCCAA'],
+  wnyac: ['Western New York Athletic Conference', 'Western New York'],
+  skyway: ['Illinois Skyway Collegiate Conference', 'Skyway'],
+  wpac: ['Western Pennsylvania Athletic Conference', 'WPAC'],
+  masscc: ['Massachusetts Community College Athletic Association', 'Mass CC'],
+  midstate: ['Mid-State Athletic Conference', 'Mid-State'],
+  mountval: ['Mountain Valley Athletic Conference', 'Mountain Valley'],
+  n4c: ['North Central Community College Conference', 'N4C'],
+  cunycc: ['CUNY Athletic Conference community colleges', 'CUNY CC'],
+  westernstate: ['Western State Conference', 'Western State'],
+  big8ca: ['Big 8 Conference', 'Big 8'],
+  goldenvalley: ['Golden Valley Conference', 'Golden Valley'],
+  southcoast: ['South Coast Conference', 'South Coast'],
+  inlandempire: ['Inland Empire Conference', 'Inland Empire'],
+  coastca: ['Coast Conference', 'Coast'],
+  centralvalley: ['Central Valley Conference', 'Central Valley'],
+  pcacca: ['Pacific Coast Athletic Conference', 'PCAC'],
+  orangeempire: ['Orange Empire Conference', 'Orange Empire'],
+  bayvalley: ['Bay Valley Conference', 'Bay Valley'],
+  nwacs: ['Northwest Athletic Conference South Region', 'NWAC South'],
+  nwacn: ['Northwest Athletic Conference North Region', 'NWAC North'],
 };
 /** The first schools now: the state, and what has changed since their row in names.js ('': as there): the division's region, the
  * conference, the division, and the sex that has no team any more. @type {Record<string, string[]>} */
@@ -1471,4 +1516,359 @@ UNT Dallas|UNTD|0000ff|ffffff|50|49|TX||55|57|cottonwood
 Northern New Mexico|NNMC|006d3b|001329|50|49|NM||45|43|unm|1
 Pacific Union|PUC|246238|bda769|50|49|CA||69|54|arcade
 Simpson (Calif.)|SIMC|c8102e|ffffff|52|52|CA||54|49|arcade
+@wjcac|J1
+Amarillo|AMAR|003da5|ffffff|57|58|TX|Region 5|49|61|lubbock
+Eastern New Mexico-Ruidoso|ENMUR|4a5560|e8e4da|58|60|NM|Region 5|45|40|unm|1
+El Paso CC|EPCC|4a5560|e8e4da|55|66|TX|Region 5|41|64|unm
+New Mexico JC|NMJC|c8102e|ffc72c|69|62|NM|Region 5|58|59|lubbock
+New Mexico Military|NMMI|c8102e|000000|0|60|NM|Region 5|67|47|lubbock
+Odessa|ODES|003da5|ffffff|65|69|TX|Region 5|52|60|lubbock
+South Plains|SPC|003da5|f26722|55|60|TX|Region 5|46|58|lubbock
+Western Texas|WTC|003da5|ffffff|61|60|TX|Region 5|62|53|lubbock
+@kjccc|J1
+Barton CC|BARTK|0056b4|b6985a|57|57|KS|Region 6|54|57|osu
+Butler (Kan.)|BUCC|43215f|a29061|64|62|KS|Region 6|48|58|osu
+Cloud County|CLOUD|000000|ffd900|56|61|KS|Region 6|65|56|rimrock
+Coffeyville|COFF|ff173d|ffffff|53|57|KS|Region 6|56|52|rutledge
+Colby CC|COLBY|0038a8|ffffff|60|56|KS|Region 6|64|56|monu
+Dodge City|DC3|4e2583|efb30f|55|57|KS|Region 6|54|52|osu
+Fort Hays Tech Northwest|FHTN|000000|f6be00|57|64|KS|Region 6|75|57|monu
+Fort Scott|FSCC|5b122b|808080|55|57|KS|Region 6|56|50|rutledge
+Garden City|GCCC|512f2e|ffc700|57|57|KS|Region 6|61|58|walkingstick
+Highland (Kan.)|HCCK|002855|ffc72c|57|57|KS|Region 6|54|53|rimrock
+Hutchinson|HUTCH|d9293e|ffffff|66|62|KS|Region 6|63|64|osu
+Neosho County|NCCC|000000|ff7800|54|55|KS|Region 6|58|53|rutledge
+Pratt CC|PRACC|0e4d8e|ffffff|48|57|KS|Region 6|60|51|osu
+@swjcc|J1
+Blinn|BLINN|003da5|ffffff|59|59|TX|Region 14|40|57|watts
+Bossier Parish|BPCC|6a1b2d|ffc72c|0|56|LA|Region 14|42|55|choctaw
+Victoria (Tex.)|VICT|4a5560|e8e4da|55|56|TX|Region 14|48|53|watts
+@accac|J1
+Central Arizona|CAC|006400|ffc72c|65|61|AZ|Region 1|40|53|toka
+@njcaa9|J1
+Central Wyoming|CWC|4a5560|e8e4da|54|55|WY|Region 9|55|52|amend|1
+Trinidad State|TSJC|003da5|ffc72c|54|55|CO|Region 9|62|57|walkingstick|1
+@fcsaa|J1
+Chipola|CHIP|002366|ffc72c|0|55|FL|Region 8|66|60|apalachee
+Seminole State (Fla.)|SSCFL|003087|f1c400|52|55|FL|Region 8|55|68|abbey
+@ntjcac|J1
+Cisco|CISCO|0047b6|ffffff|0|58|TX|Region 5|53|54|cottonwood
+Hill|HILLC|4a5560|e8e4da|56|57|TX|Region 5|50|54|cottonwood
+North Central Texas|NCTC|003da5|ffffff|55|58|TX|Region 5|50|60|cottonwood
+Ranger|RANG|5b2c83|ffffff|58|62|TX|Region 5|49|49|cottonwood
+Weatherford|WEATH|000000|ffc72c|0|63|TX|Region 5|40|52|cottonwood
+@scenicwest|J1
+Colorado Northwestern|CNCC|c8102e|ffffff|55|0|CO|Region 18|52|46|timpanogos|1
+Salt Lake|SLCC|1d4ed8|ffc72c|62|62|UT|Region 18|43|63|slcrac|1
+Snow|SNOW|003da5|f26722|65|67|UT|Region 18|56|61|timpanogos|1
+Southern Idaho|CSID|ffc72c|000000|62|68|ID|Region 18|48|56|slcrac
+@mccac|J1
+Crowder|CROW|4a5560|e8e4da|60|59|MO|Region 16|59|60|rutledge
+@gcaajc|J1
+Georgia Highlands|GHC|000066|f26722|0|56|GA|Region 17|41|54|johnhunt
+@mdjuco|J1
+Hagerstown|HAGE|4a5560|e8e4da|51|55|MD|Region 20|54|58|oatlands
+@iccac|J1
+Indian Hills|IHCC|6a1b2d|ffc72c|59|59|IA|Region 11|55|55|ashton
+Iowa Central|ICCC|000080|ffffff|65|58|IA|Region 11|54|58|ames
+Iowa Western|IWCC|1d4ed8|ffffff|67|72|IA|Region 11|56|59|ames
+@cjcc|J1
+Louisburg|LOUC|4a5560|e8e4da|52|55|NC|Region 10|58|44|wakemed
+South Carolina-Sumter|USCS|73000a|ffffff|53|0|SC|Region 10|59|50|wingate
+@macccms|J1
+Meridian|MCCMS|008000|ffffff|54|57|MS|Region 23|53|56|choctaw
+@njcaa15|J1
+Monroe (N.Y.)|MONRU|4488dd|ffcc33|53|54|NY|Region 15|63|65|vcp
+@njcaa24|J1
+Vincennes|VINC|1e2952|ffd700|62|62|IN|Region 24|52|58|angelmounds
+@mdjuco|J2
+Allegany|ALCM|006400|0a1f44|49|49|MD|Region 20|56|57|oatlands
+Baltimore County|CCBC|4a5560|e8e4da|49|49|MD|Region 20|40|60|oatlands
+Carroll CC|CARC|4a5560|e8e4da|51|49|MD|Region 20|56|57|oatlands
+Howard CC|HOWC|4a5560|e8e4da|49|49|MD|Region 20|43|57|oatlands
+@kjccc|J2
+Allen (Kan.)|ALLEN|4a5560|e8e4da|56|52|KS|Region 6|52|49|rimrock
+Cowley|COWL|000000|ef5311|59|62|KS|Region 6|61|58|osu
+@mccaa|J2
+Alpena|ALPC|9f1d35|ffffff|43|0|MI|Region 12|58|52|forestakers
+Bay|BAYC|00813b|ffffff|46|45|MI|Region 12|47|48|calvin
+Grand Rapids|GRCC|ffcb05|003da5|52|59|MI|Region 12|40|58|calvin
+Jackson|JACKM|f0a817|7d0044|49|50|MI|Region 12|48|56|mis
+Kirtland|KIRT|2c3e4f|ffffff|47|50|MI|Region 12|51|50|calvin
+Lake Michigan|LAKMI|c8102e|ffffff|40|50|MI|Region 12|46|51|calvin
+Lansing|LANSC|003da5|8a8d8f|63|54|MI|Region 12|42|58|forestakers
+Macomb|MACO|4a5560|e8e4da|58|57|MI|Region 12|40|58|mis
+Marian-Ancilla|ANCIL|ffc72c|000000|49|50|IN|Region 12|57|43|stjames
+Mid Michigan|MIDM|003d71|00aeef|49|50|MI|Region 12|46|52|calvin
+Montcalm|MONTC|4a5560|e8e4da|44|48|MI|Region 12|57|54|calvin
+Mott|MOTT|000000|ffcc33|49|53|MI|Region 12|46|57|forestakers
+Muskegon|MSKCC|003da5|ffc72c|53|61|MI|Region 12|48|54|calvin
+North Central Michigan|NCMC|003da5|ffc72c|48|53|MI|Region 12|52|50|calvin
+Oakland CC|OAKC|006400|ffffff|52|46|MI|Region 12|40|59|forestakers
+Schoolcraft|SCHO|102753|ce8e25|49|50|MI|Region 12|40|56|mis
+Southwestern Michigan|SMCMI|4a5560|e8e4da|57|53|MI|Region 12|52|53|calvin
+St. Clair County|SC4|003da5|ffc72c|54|56|MI|Region 12|53|55|forestakers
+Wayne County|WCCCD|4a5560|e8e4da|36|37|MI|Region 12|42|57|mis
+@bistate|J2
+Arkansas-Rich Mountain|UARM|4a5560|e8e4da|54|51|AR|Region 2|70|56|agripark
+Carl Albert State|CASC|003da5|ffffff|53|53|OK|Region 2|52|52|agripark
+Connors State|CNRS|f26722|000000|51|51|OK|Region 2|55|57|agripark
+Murray State (Okla.)|MURO|4a5560|e8e4da|52|53|OK|Region 2|49|52|osu
+National Park|NPC|4a5560|e8e4da|51|51|AR|Region 2|46|50|agripark
+Northwest Arkansas|NWACC|4a5560|e8e4da|55|56|AR|Region 2|51|60|agripark
+Redlands CC|REDL|4a5560|e8e4da|52|51|OK|Region 2|50|49|osu
+@acccal|J2
+Calhoun|CALC|4a5560|e8e4da|53|56|AL|Region 22|51|62|johnhunt
+Coastal Alabama|COAL|4a5560|e8e4da|51|53|AL|Region 22|49|59|choctaw
+Enterprise State|ESCC|006400|ffffff|51|51|AL|Region 22|53|54|apalachee
+Gadsden State|GSCC|ba122b|000000|51|54|AL|Region 22|48|56|johnhunt
+Jefferson State|JSCC|4a5560|e8e4da|50|51|AL|Region 22|43|56|johnhunt
+Lurleen B. Wallace|LBW|003da5|ffffff|51|52|AL|Region 22|59|55|apalachee
+Marion Military|MMI|f26722|000000|51|52|AL|Region 22|52|43|johnhunt
+Northeast Alabama|NACC|003da5|ffffff|54|54|AL|Region 22|61|59|johnhunt
+Northwest Shoals|NWSC|000080|ff0000|51|52|AL|Region 22|53|55|johnhunt
+Shelton State|SSCC|006400|50c878|57|55|AL|Region 22|46|54|johnhunt
+Southern Union|SUSCC|4a5560|e8e4da|53|52|AL|Region 22|46|56|johnhunt
+Wallace State|WSH|4a5560|e8e4da|59|61|AL|Region 22|60|64|johnhunt
+Wallace-Dothan|WCCD|4a5560|e8e4da|51|52|AL|Region 22|51|57|apalachee
+@arrowhead|J2
+Carl Sandburg|SANDB|4a5560|e8e4da|52|40|IL|Region 4|58|54|saukie
+Highland (Ill.)|HCCIL|ff7f00|ffffff|49|49|IL|Region 4|61|55|zimmer
+Illinois Valley|IVCC|4a5560|e8e4da|49|45|IL|Region 4|53|56|detweiller
+Kishwaukee|KISH|4a5560|e8e4da|49|47|IL|Region 4|56|57|stjames
+Sauk Valley|SVCC|4a5560|e8e4da|49|52|IL|Region 4|62|57|saukie
+@cjcc|J2
+Central Carolina|CCCNC|4a5560|e8e4da|49|49|NC|Region 10|56|60|wakemed
+Cleveland CC|CLVCC|003da5|ffffff|51|49|NC|Region 10|50|50|milliken
+Gaston|GASTC|0e2c59|f4c300|0|49|NC|Region 10|65|66|mcalpine
+Northeastern Tech|NETC|4a5560|e8e4da|49|0|SC|Region 10|58|53|wingate
+Richard Bland|RBC|115740|ffffff|49|49|VA|Region 10|53|49|polegreen
+@fcsaa|J2
+Central Florida CC|CCF|4a5560|e8e4da|0|52|FL|Region 8|54|62|bostick
+Daytona State|DSC|0079c1|002f87|60|61|FL|Region 8|51|64|bostick
+Eastern Florida State|EFSC|007940|003c5b|55|57|FL|Region 8|54|67|abbey
+Florida Gateway|FGC|006400|ffd200|50|51|FL|Region 8|58|59|bostick
+Florida State-Jacksonville|FSCJ|005f7f|231f20|54|52|FL|Region 8|49|67|bostick
+Gulf Coast State|GCSC|003da5|ffc72c|0|56|FL|Region 8|55|60|apalachee
+Lake-Sumter State|LSSC|1251a4|ffffff|55|53|FL|Region 8|55|61|abbey
+Pasco-Hernando State|PHSC|000000|e6bb00|59|57|FL|Region 8|52|62|abbey
+Pensacola State|PSC|036a38|ffffff|0|52|FL|Region 8|50|62|apalachee
+South Florida State|SFSC|4a5560|e8e4da|0|52|FL|Region 8|61|60|abbey
+State College of Florida|SCFMS|387c2b|00355f|0|52|FL|Region 8|52|63|abbey
+Tallahassee State|TALST|005296|e5b611|0|51|FL|Region 8|50|64|apalachee
+@accac|J2
+Coconino|COCO|00797a|ffc72c|59|56|AZ|Region 1|44|51|toka|1
+Estrella Mountain|EMCC|642667|bd893f|55|56|AZ|Region 1|45|56|toka
+Glendale (Ariz.)|GCCAZ|cb333b|2d2926|57|56|AZ|Region 1|40|56|toka
+Mesa CC|MESAC|004c97|ffffff|62|67|AZ|Region 1|40|57|toka
+Paradise Valley|PVCC|003da5|d9c89e|63|64|AZ|Region 1|40|53|toka
+Pima|PIMA|f26722|003da5|62|60|AZ|Region 1|42|61|toka
+Southern Nevada|CSNV|0a1f44|ffc72c|56|58|NV|Region 1|40|64|riverside
+Tohono O'odham|TOCC|4a5560|e8e4da|55|56|AZ|Region 1|42|44|toka
+@occac|J2
+Cuyahoga|TRIC|008c95|000000|0|43|OH|Region 12|42|61|silvercreek
+@njcaa24|J2
+Danville Area|DACC|006400|ffc72c|52|0|IL|Region 24|60|57|lavern
+Heartland|HCCH|003da5|ffffff|59|58|IL|Region 24|61|62|detweiller
+Kaskaskia|KASK|000080|ffffff|53|52|IL|Region 24|65|62|principia
+Lake Land|LLC|af0000|000000|61|56|IL|Region 24|64|63|lavern
+Parkland|PRKLD|00833e|fed820|0|54|IL|Region 24|51|57|lavern
+Spoon River|SRC|1e1850|639d87|53|0|IL|Region 24|57|52|detweiller
+@mondak|J2
+Dawson|DAWS|c8102e|000000|51|49|MT|Region 13|61|45|amend
+Williston State|WILST|006400|ffffff|49|49|ND|Region 13|57|51|amend
+@epac|J2
+Delaware Tech|DTCC|006400|ffffff|48|49|DE|Region 19|43|60|dreampark
+Harcum|HARC|800080|ffffff|48|49|PA|Region 19|60|54|youthtowne
+@iccac|J2
+Des Moines Area|DMACC|003da5|ffffff|64|61|IA|Region 11|52|65|ames
+Eastern Iowa|EICC|4a5560|e8e4da|52|52|IA|Region 11|56|61|saukie
+Hawkeye|HAWK|0051a6|fe6100|51|52|IA|Region 11|59|61|wartburg
+North Iowa Area|NIACC|007fff|ffc72c|53|53|IA|Region 11|68|61|wartburg
+Southeastern (Iowa)|SECC|af0000|000000|56|55|IA|Region 11|62|60|saukie
+Southwestern (Iowa)|SWIA|c8102e|0a1f44|52|0|IA|Region 11|71|59|ames
+@macccms|J2
+East Central (Miss.)|ECCC|000000|ffc61e|49|50|MS|Region 23|56|55|choctaw
+Northeast Mississippi|NEMCC|000000|ccbb77|52|54|MS|Region 23|56|59|shelby
+@gardenst|J2
+Essex County|ESSC|008000|ffff00|48|49|NJ|Region 19|40|54|vcp
+Union (N.J.)|UCNJ|4a5560|e8e4da|48|49|NJ|Region 19|47|61|holmdel
+@tccaa|J2
+Jackson State CC|JSCT|006400|ffc72c|0|52|TN|Region 7|47|53|shelby
+Motlow State|MOTL|006400|ffc72c|50|0|TN|Region 7|51|58|johnhunt
+Pellissippi State|PELL|003da5|ffd200|55|55|TN|Region 7|48|60|milliken
+Roane State|RNST|4a5560|e8e4da|54|50|TN|Region 7|53|58|johnhunt
+Walters State|WALT|d50032|00244d|52|51|TN|Region 7|53|59|milliken
+@swjcc|J2
+Jacksonville College|JACKC|5b2c83|ffc72c|56|52|TX|Region 14|57|41|watts
+Texas Southmost|TSC|f5831a|0a4776|56|56|TX|Region 14|51|58|watts
+@mccac|J2
+Metropolitan (Mo.)|MCCKC|002366|ffffff|50|50|MO|Region 16|49|63|rimrock
+State Fair|SFCC|4a5560|e8e4da|55|54|MO|Region 16|54|58|ganscreek
+@wnyac|J2
+Monroe CC|MCCNY|ffc72c|000000|48|49|NY|Region 3|44|58|genesee
+@skyway|J2
+Moraine Valley|MVCC|006400|ffffff|56|55|IL|Region 4|52|63|stjames
+Morton|MORT|4a5560|e8e4da|48|50|IL|Region 4|47|53|stjames
+Oakton|OAKT|4a5560|e8e4da|41|0|IL|Region 4|46|58|stjames
+Waubonsee|WAUB|4a5560|e8e4da|47|50|IL|Region 4|54|63|stjames
+@njcaa15|J2
+Orange County (N.Y.)|OCCNY|0a1f44|f26722|48|49|NY|Region 15|43|54|bluesky
+@wpac|J2
+Potomac State|PSCWV|eaaa00|002855|51|55|WV|Region 20|53|50|oatlands
+Westmoreland|WESTC|0083c2|ffffff|49|50|PA|Region 20|46|52|youthtowne
+@njcaa9|J2
+Southeast (Neb.)|SCCNE|4a5560|e8e4da|52|49|NE|Region 9|52|62|rimrock
+@wpac|J3
+Allegheny County|CCAC|c8102e|ffffff|42|43|PA|Region 20|43|59|youthtowne
+Pennsylvania Highlands|PHIGH|4a5560|e8e4da|42|0|PA|Region 20|56|51|pennstate
+@gardenst|J3
+Atlantic Cape|ACCC|4a5560|e8e4da|0|44|NJ|Region 19|45|55|dreampark
+Bergen|BERG|32127a|f26722|43|44|NJ|Region 19|41|58|vcp
+Brookdale|BRKC|1f3d7d|ffffff|46|44|NJ|Region 19|46|60|holmdel
+Ocean County|OCEAN|4a5560|e8e4da|43|44|NJ|Region 19|55|62|holmdel
+Rowan-Cumberland|RCSJC|29568f|ffc600|43|46|NJ|Region 19|50|54|dreampark
+Rowan-Gloucester|RCSJG|29568f|ffc600|46|46|NJ|Region 19|49|58|dreampark
+@masscc|J3
+Bristol|BRISC|003119|878b8f|42|43|MA|Region 21|42|56|franklin
+MassBay|MASSB|000080|5a8e23|42|43|MA|Region 21|45|54|franklin
+Northern Essex|NECC|4a5560|e8e4da|42|43|MA|Region 21|46|55|franklin
+@midstate|J3
+Broome|BROOM|232323|eeb310|43|43|NY|Region 3|45|53|bluesky
+Finger Lakes|FLCC|003da5|ffffff|43|43|NY|Region 3|48|55|genesee
+Onondaga|OCCSY|56a0d3|ffffff|47|43|NY|Region 3|46|56|genesee
+@mountval|J3
+Clinton|CLINT|003da5|f26722|43|44|NY|Region 3|50|43|stlawrence
+Herkimer|HERK|163029|c99212|43|44|NY|Region 3|53|52|stlawrence
+Hudson Valley|HVCC|00492c|ffffff|48|47|NY|Region 3|48|60|bowdoin
+Mohawk Valley|MVNY|2e8b57|000000|43|44|NY|Region 3|52|57|stlawrence
+@n4c|J3
+DuPage|CODG|228b22|ffffff|52|51|IL|Region 4|41|61|stjames
+Harper|HARP|003da5|ffffff|50|46|IL|Region 4|58|68|stjames
+Joliet|JJC|5b2c83|ffffff|46|45|IL|Region 4|41|58|stjames
+@mccac|J3
+East Central (Mo.)|ECCMO|1d4ed8|c5b358|45|0|MO|Region 16|58|57|principia
+Jefferson (Mo.)|JEFC|c8102e|001489|47|48|MO|Region 16|53|57|principia
+Mineral Area|MINAC|c8102e|000000|50|53|MO|Region 16|61|59|osage
+St. Charles|STCC|931638|919693|44|49|MO|Region 16|48|58|principia
+@wnyac|J3
+Erie|SUNYE|c8102e|000000|42|46|NY|Region 3|44|57|fredonia
+Jamestown CC|JCCNY|006400|ffc72c|42|0|NY|Region 3|55|56|fredonia
+@njcaa15|J3
+Fashion Institute|FITNY|4a5560|e8e4da|43|50|NY|Region 15|80|76|vcp
+Suffolk County|SUFFC|000000|ffffff|46|44|NY|Region 15|43|62|sunkenmeadow
+Westchester|WCCNY|062c49|ceaf0f|43|44|NY|Region 15|43|58|vcp
+@gcaajc|J3
+Georgia Military|GMC|c8102e|000000|42|48|GA|Region 17|50|58|milliken
+Oxford (Ga.)|OXF|003da5|ffc72c|42|44|GA|Region 17|97|69|milliken
+@epac|J3
+Harrisburg Area|HACC|4a5560|e8e4da|43|43|PA|Region 19|40|58|hershey
+Luzerne County|LUZ|0a1f44|00797a|0|43|PA|Region 19|42|52|bucknell
+Northampton|NCCPA|003da5|f26722|43|43|PA|Region 19|40|56|lehigh
+Philadelphia CC|CCPHI|000000|fff200|43|0|PA|Region 19|41|59|belmont
+Thaddeus Stevens|TSCT|990000|b0b7bc|48|43|PA|Region 19|72|61|hershey
+@occac|J3
+Hocking|HOCK|fca311|0084c9|43|0|OH|Region 12|50|51|obetz
+Lorain County|LCCC|0a1f44|f9cd04|47|43|OH|Region 12|50|60|silvercreek
+Terra State|TERRA|4a5560|e8e4da|43|42|OH|Region 12|58|54|kenyon
+@cunycc|J3
+Hostos|HOST|4a5560|e8e4da|43|43|NY|Region 15|40|53|vcp
+Kingsborough|KBCC|003da5|f26722|43|43|NY|Region 15|45|59|vcp
+LaGuardia|LAGCC|c4262e|ffffff|43|43|NY|Region 15|42|60|vcp
+Manhattan CC|BMCC|4a5560|e8e4da|45|43|NY|Region 15|41|62|vcp
+Queensborough|QCC|ffb339|1c3056|43|43|NY|Region 15|41|58|vcp
+@mccaa|J3
+Kellogg|KELL|003da5|8a8d8f|46|49|MI|Region 12|45|53|forestakers
+@cjcc|J3
+Patrick & Henry|PHCC|ffc72c|000000|42|43|VA|Region 10|57|55|iveyredmon
+@westernstate|CA
+Allan Hancock|AHC|004988|ffcd00|50|50|CA|South|48|61|pierce
+Antelope Valley|AVC|8b1c40|f18a20|49|50|CA|South|47|63|pierce
+Bakersfield College|BAKC|c8102e|ffffff|52|50|CA|South|40|60|pierce
+Canyons|COC|003da5|ffc72c|53|52|CA|South|52|68|pierce
+Citrus|CITR|004371|f15a25|49|50|CA|South|57|66|mtsac
+Cuesta|CUES|026d4d|000000|49|53|CA|South|59|67|woodward
+Glendale (Calif.)|GLCC|a32035|ffc629|50|55|CA|South|52|65|pierce
+Los Angeles Mission|LAMC|003da5|b0b7bc|49|50|CA|South|42|58|pierce
+Moorpark|MOOR|000000|9bcbeb|56|50|CA|South|52|66|pierce
+Oxnard|OXN|4a5560|e8e4da|49|50|CA|South|51|62|pierce
+Santa Monica|SMON|00549e|ffffff|49|50|CA|South|40|63|pierce
+Ventura|VENT|ff6c0e|030000|49|50|CA|South|52|65|pierce
+West Los Angeles|WLAC|003da5|ffc72c|49|54|CA|South|43|58|pierce
+@big8ca|CA
+American River|ARC|c8102e|ffffff|55|53|CA|North|49|69|arcade
+Diablo Valley|DVC|006400|ffffff|45|48|CA|North|59|72|ggp
+Modesto|MJC|003da5|ffffff|49|48|CA|North|44|63|stanfordgc
+Sacramento City|SCC|8a0028|fcce00|38|48|CA|North|47|65|arcade
+San Joaquin Delta|SJDC|f9c623|101010|45|48|CA|North|47|65|arcade
+Santa Rosa|SRJC|4a5560|e8e4da|43|48|CA|North|48|65|ggp
+Sierra|SIER|af2124|ffffff|0|48|CA|North|53|68|arcade
+@goldenvalley|CA
+Butte|BUTTE|000000|ccac00|51|49|CA|North|55|66|arcade
+Lake Tahoe|LTCC|4a5560|e8e4da|50|45|CA|North|62|64|arcade|1
+Redwoods|CR|4a5560|e8e4da|49|37|CA|North|50|58|arcade
+Shasta|SHAS|006400|ffffff|44|45|CA|North|43|56|arcade
+@southcoast|CA
+Cerritos|CERR|002e66|ffffff|52|54|CA|South|44|64|mtsac
+Compton|COMP|c8102e|ffffff|49|51|CA|South|46|54|mtsac
+East Los Angeles|ELAC|006400|ffffff|43|52|CA|South|49|69|mtsac
+El Camino|ECC|003da5|8a8d8f|49|49|CA|South|50|68|pierce
+Long Beach City|LBCC|ee2a24|000000|49|52|CA|South|44|66|mtsac
+Los Angeles Harbor|LAHC|003da5|ffd200|55|45|CA|South|52|63|mtsac
+Mt. San Antonio|MSAC|6a1b2d|ffffff|57|62|CA|South|52|71|mtsac
+Pasadena City|PCC|9a122c|ffc72c|49|51|CA|South|54|71|mtsac
+@inlandempire|CA
+Cerro Coso|CCOSO|4a5560|e8e4da|48|47|CA|South|48|55|pomona
+Chaffey|CHAF|c8102e|000000|48|47|CA|South|47|65|pomona
+Crafton Hills|CRAF|006400|ffc72c|58|47|CA|South|49|59|riverside
+Desert|COD|cc0000|ffc423|48|47|CA|South|47|62|riverside
+Victor Valley|VVC|6a1b2d|ffc72c|48|47|CA|South|52|59|pomona
+@coastca|CA
+Chabot|CHAB|4a5560|e8e4da|46|49|CA|North|57|69|crystal
+De Anza|DEANZ|4a5560|e8e4da|47|48|CA|North|66|76|stanfordgc
+Hartnell|HARTN|9a2a2a|ffd700|51|56|CA|North|51|64|stanfordgc
+Monterey Peninsula|MPC|850237|ffffff|40|49|CA|North|53|62|stanfordgc
+San Jose City|SJCC|5b2c83|ffc72c|45|49|CA|North|51|62|stanfordgc
+San Mateo|SANM|003da5|ffffff|42|49|CA|North|59|68|crystal
+@centralvalley|CA
+Clovis CC|CLOV|4a5560|e8e4da|58|59|CA|North|58|67|woodward
+Fresno City|FCC|c8102e|ffffff|35|51|CA|North|40|63|woodward
+Madera|MADC|4a5560|e8e4da|46|51|CA|North|51|59|woodward
+Porterville|PRTV|c8102e|000000|46|51|CA|North|50|56|woodward
+Sequoias|COS|24337a|f05423|53|54|CA|North|52|66|woodward
+@pcacca|CA
+Cuyamaca|CUYA|131721|e2e0c1|54|50|CA|South|48|61|balboa
+Imperial Valley|IVCCA|c8102e|000000|0|50|CA|South|54|65|balboa
+San Bernardino Valley|SBVC|25347a|979899|54|53|CA|South|46|63|riverside
+San Diego City|SDCC|c8102e|ffc72c|51|50|CA|South|42|59|balboa
+San Diego Mesa|SDMC|0a1f44|ffc72c|63|58|CA|South|51|68|balboa
+Southwestern (Calif.)|SWCC|ffc72c|6a1b2d|51|50|CA|South|49|67|balboa
+@orangeempire|CA
+Fullerton College|FULC|00449e|ffd600|50|51|CA|South|51|68|mtsac
+Golden West|GWC|ffc72c|006400|49|49|CA|South|58|68|mtsac
+Orange Coast|OCC|f99239|002d6a|52|45|CA|South|55|70|mtsac
+Riverside City|RCC|f26722|000000|60|56|CA|South|51|68|riverside
+Saddleback|SADD|b30838|fdbe57|48|51|CA|South|56|71|riverside
+Santa Ana|SANA|e31837|000000|44|0|CA|South|44|66|mtsac
+Santiago Canyon|SCCOL|003da5|ffc72c|49|49|CA|South|56|67|mtsac
+@bayvalley|CA
+Laney|LANEY|228b22|c0c0c0|0|47|CA|North|46|59|ggp
+Mendocino|MENDO|002666|bf9900|45|47|CA|North|46|53|arcade
+Merritt|MERR|ffc72c|000000|45|47|CA|North|44|56|ggp
+@nwacs|NW
+Chemeketa|CHEM|4a5560|e8e4da|0|43|OR|South|40|55|ashcreek
+Clackamas|CLACK|4a5560|e8e4da|41|40|OR|South|44|56|glendoveer
+Clark CC|CLARC|003da5|ffffff|44|43|WA|South|50|59|fortvan
+Lane CC|LANEC|4a5560|e8e4da|53|48|OR|South|43|56|ashcreek
+Mt. Hood|MHCC|4a5560|e8e4da|43|36|OR|South|42|53|glendoveer
+Southwestern Oregon|SWOCC|4a5560|e8e4da|49|55|OR|South|55|53|ashcreek
+Treasure Valley|TVCC|4a5560|e8e4da|46|50|OR|South|54|52|colfax
+Umpqua|UMPQ|4a5560|e8e4da|37|45|OR|South|51|55|ashcreek
+@nwacn|NW
+Edmonds|EDMO|4a5560|e8e4da|45|43|WA|North|43|53|chamberscreek
+Everett|EVCC|c8102e|ffffff|45|51|WA|North|50|59|chamberscreek
+Green River|GREEN|4a5560|e8e4da|45|43|WA|North|53|61|chamberscreek
+Olympic|OLYC|c8102e|ffffff|45|43|WA|North|49|57|chamberscreek
+Pierce|PIER|4a5560|e8e4da|0|43|WA|North|48|58|chamberscreek
+Spokane|CCSPO|003da5|ffc72c|55|43|WA|North|48|56|spokane
 `;

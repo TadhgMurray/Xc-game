@@ -52,24 +52,31 @@ export const RULES = [
   ['pro', ['tzurich'], 1, 1, 'Diamond League champion', 'aa'],
 ];
 const MEDAL = ['gold', 'silver', 'bronze'];
+/** The junior colleges' national (or state) meets: how many are All-Americans at each. @type {Record<string, number>} */
+const JUCO_AA = { 'NJCAA Division I': 15, 'NJCAA Division II': 25, 'NJCAA Division III': 15, CCCAA: 14, NWAC: 7 };
+/** The junior colleges' association or division a meet is of, or none. @param {string | null | undefined} meet */
+const jucoOf = (meet) => /^(NJCAA Division I{1,3}|CCCAA|NWAC)(?= )(?! (North|South) )/.exec(meet ?? '')?.[1] ?? null;
 // a Division II, III or NAIA championship's honors carry its name
 /** @param {string} label @param {string | null | undefined} meet */
 const divLabel = (label, meet) => {
   if (!label.startsWith('NCAA')) return label;
   if (/^NAIA/.test(meet ?? '')) return label.replace('NCAA', 'NAIA');
+  const jc = jucoOf(meet);
+  if (jc) return label.replace('NCAA', jc === 'CCCAA' ? 'California' : jc.split(' ')[0]);
   const m = /^NCAA (Division III?)\b/.exec(meet ?? '');
   return m ? label.replace('NCAA', `NCAA ${m[1]}`) : label;
 };
 
 /**
  * The honors a meet gives, by place: its rows of RULES, a division's own where it differs (the coaches' association's: Division III
- * names 35 All-Region, NAIA track the first eight only). @param {Tier} tier @param {string} key @param {string | null} [meet] its name
+ * names 35 All-Region, NAIA track the first eight only; the junior colleges': JUCO_AA, and a region's meet that stands for a conference's). @param {Tier} tier @param {string} key @param {string | null} [meet] its name
  * @returns {{ from: number, to: number, label: string, kind: HonorKind }[]}
  */
 export function honorsAt(tier, key, meet) {
-  const naia = /^NAIA/.test(meet ?? ''), d3 = /\bDivision III\b/.test(meet ?? '');
-  return RULES.filter(([t, keys, from]) => t === tier && keys.includes(key) && !(naia && from === 9))
-    .map(([, , from, to, label, kind]) => ({ from, to: d3 && label === 'All-Region' ? 35 : to, label: divLabel(naia ? label.replace(', first team', '') : label, meet), kind }));
+  const naia = /^NAIA/.test(meet ?? ''), d3 = /\bDivision III\b/.test(meet ?? ''), jc = jucoOf(meet), region = /^Region \d|California Regional$/.test(meet ?? '');
+  return RULES.filter(([t, keys, from]) => t === tier && keys.includes(key) && !((naia || jc) && from === 9))
+    .map(([, , from, to, label, kind]) => ({ from, to: jc && key === 'nationals' ? JUCO_AA[jc] : d3 && label === 'All-Region' ? 35 : to,
+      label: divLabel(naia || jc ? label.replace(', first team', '') : region ? label.replace('Conference', 'Region') : label, meet), kind }));
 }
 
 /**

@@ -27,6 +27,7 @@ const names = new Map();
 const old = new Map([...COLLEGES, ...SMALL_COLLEGES].map((c) => [c[1], c]));
 const confs = new Map(read('confs.tsv').map((c) => [c.key, c]));
 const used = new Map();
+let plain = 0;
 for (const div of ['D1', 'D2', 'D3', 'NAIA', 'JUCO']) {
   if (!existsSync(new URL(`schools-${div}.tsv`, dir))) continue;
   const rows = read(`schools-${div}.tsv`);
@@ -36,7 +37,9 @@ for (const div of ['D1', 'D2', 'D3', 'NAIA', 'JUCO']) {
     if (codes.has(r.short)) say(`code ${r.short} is also ${codes.get(r.short)}`);
     if (names.has(r.name)) say('two schools with this name');
     codes.set(r.short, r.name); names.set(r.name, div);
-    if (![r.color1, r.color2].every((c) => /^#[0-9a-f]{6}$/.test(c))) say('colors');
+    // A junior college whose colors were not found has both cells empty; the game gives it neutral ones.
+    if (div === 'JUCO' && !r.color1 && !r.color2) plain++;
+    else if (![r.color1, r.color2].every((c) => /^#[0-9a-f]{6}$/.test(c))) say('colors');
     else if (contrast(r.color1, r.color2) < 1.9 && !old.has(r.short)) say(`colors too close: ${r.color1} ${r.color2}`);
     if (!/^(MF|M|F)$/.test(r.teams)) say(`teams "${r.teams}"`);
     if (!confs.has(r.conf)) say(`conference "${r.conf}"`);
@@ -54,5 +57,6 @@ for (const div of ['D1', 'D2', 'D3', 'NAIA', 'JUCO']) {
 }
 for (const [s, c] of old) if (!codes.has(s)) console.log(`in the game, not here yet: ${c[0]} (${s}, ${c[8] ?? 'D1'})`);
 for (const [k, [m, f]] of used) if (Math.max(m, f) < 5) console.log(`small conference: ${k} ${m} men's, ${f} women's`);
+console.log(`colors not found, left empty: ${plain}`);
 console.log(bad.length ? bad.join('\n') : 'no faults');
 process.exitCode = bad.length ? 1 : 0;

@@ -57,7 +57,7 @@ import { migrateHsSchool } from './regions.js';
 import { BASE_LEVEL, UNATTACHED, teamFromTuple } from './fields.js';
 import { seasonSchedule, collegeCareerSchedule } from './schedule.js';
 import { freshness, ensureTrainingState } from './training.js';
-import { PROGRAMS, programById, programTeam, programRoster, hasTeam, isFirst, asIn, FIRST_ONLY } from './programs.js';
+import { PROGRAMS, programById, programTeam, programRoster, hasTeam, isFirst, isJuco, asIn, FIRST_ONLY } from './programs.js';
 import * as K from './career.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
@@ -207,7 +207,7 @@ export function tierOf(season) {
 }
 // programs the team can go to: those with a men's and a women's team
 /** @param {TeamDef} def */
-export const collegeChoices = (def) => PROGRAMS.filter((p) => bothTeams(p) && (def.w || isFirst(p.id)));
+export const collegeChoices = (def) => PROGRAMS.filter((p) => bothTeams(p) && !isJuco(p) && (def.w || isFirst(p.id)));
 /** @type {Partial<Record<string, string[]>>} */
 const NEAR_NCAA = {
   Northeast: ['Northeast', 'Mid-Atlantic'], California: ['West', 'Mountain'], Northwest: ['West', 'Mountain'],
@@ -832,7 +832,7 @@ export function addSheet(tm, sheet) {
 /** @param {TeamRec} tm @param {string} pid @param {number} g */
 export function pickCollege(tm, pid, g) {
   const p = K.progById(pid);
-  if (tm.uid !== tm.owner || !p || !bothTeams(p) || !canPickCollege(tm.def, g)) return false;
+  if (tm.uid !== tm.owner || !p || !bothTeams(p) || isJuco(p) || !canPickCollege(tm.def, g)) return false;
   tm.def.college = p.id;
   refreshRow(tm);
   return true;

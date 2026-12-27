@@ -11,7 +11,7 @@ const { natsField, collegeCareerSchedule } = await import('../js/game/schedule.j
 const runner = (o = {}) => K.newCareer({ first: 'Jo', last: 'Reyes', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack', seed: 12, ...o });
 const toCollege = (c, id) => { c.year = 4; c.wi = c.sched.length; K.endSeason(c); K.goToCollege(c, { progId: id, schol: 'partial' }); return c; };
 const FULL = { D1: [325, 355], D2: [255, 280], D3: [375, 390], NAIA: [175, 180] }; // men's and women's teams at least
-const DIVS = [...P.ALL_HERE];
+const DIVS = [...P.ALL_HERE].filter((d) => !P.DIVISIONS[d].juco); // (the junior colleges: juco.test.js)
 
 test('every college: as many teams as there are, each with its own code, a conference, a state and a coach', () => {
   for (const d of DIVS) {

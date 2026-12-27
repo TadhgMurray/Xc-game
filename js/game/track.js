@@ -16,7 +16,7 @@ import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../d
 import { pickSpecialists, liftFront, setFront, hurdling } from '../sim/trackEvents.js';
 import { realFront } from './stateField.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
-import { PROGRAMS, programsFor, conferenceOf, divOf, divName, drawOn, confIn, seasonHas } from './programs.js';
+import { PROGRAMS, programsFor, divOf, divName, drawOn, confIn, confAt, isJuco, seasonHas } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
 import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
@@ -159,6 +159,8 @@ export function setEvents(c, evs) {
 }
 
 // --- what you're built for ------------------------------------------------------------
+/** The junior colleges' nationals take slower marks than the NCAA's. @param {TCareer} c */
+const easeOf = (c) => (isJuco(K.program(c)) ? 1.04 : 1);
 /** How close each event is to the level's reference standard, the best first. @param {TCareer} c @param {Ath} [ath] */
 export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
   const divKey = K.divFor(c.tier, c.sex);
@@ -172,7 +174,7 @@ export function eventOutlook(c, ath = c.ath, indoor = I.isIndoor(c)) {
     return STANDARDS[ref][divKey][ev] ?? NaN;
   };
   return eventsFor(c, indoor).map((ev) => {
-    const t = estimate(c, ev, ath) ?? NaN, s = std(ev);
+    const t = estimate(c, ev, ath) ?? NaN, own = std(ev), s = own && +(own * easeOf(c)).toFixed(2);
     return { ev, t, std: s, ratio: t / (s ?? NaN) };
   })
     .sort((a, b) => a.ratio - b.ratio);
@@ -312,7 +314,7 @@ function collegeSchedule(c) {
     M(7, { key: lateKey, name: lateName, course: lateId, lvl: 5, ...big }),
     // the fast distance meet: seeded heats on a cool evening, where the season's marks are run
     M(8, { key: 'tpj', name: 'Payton Jordan Invitational', course: 'stanford', lvl: 6, ...big }),
-    M(10, { key: 'tconf', name: `${conferenceOf(prog).short} Outdoor Championships`,
+    M(10, { key: 'tconf', name: `${confAt(prog, c.sex).short} Outdoor Championships`,
       course: host.short === 'ORE' ? 'hayward' : homeTrack(host.region),
       venue: host.short === 'ORE' ? null : { name: `${host.name} track`, place: host.region }, n: 14, teams: 12, lvl: 4,
       depth: 2, double: true, champ: 'Conference', pool: 'conf', events: COL_EV }),
@@ -792,9 +794,9 @@ export function listName(c, indoor) {
 }
 /** Each event's season best against the list's standard. @param {TCareer} c @param {ReturnType<typeof LIST>} L */
 function listRows(c, L) {
-  const S = /** @type {Partial<Record<string, Partial<Record<number, number>>>>} */ (L.S)[K.divFor(c.tier, c.sex)];
+  const S = /** @type {Partial<Record<string, Partial<Record<number, number>>>>} */ (L.S)[K.divFor(c.tier, c.sex)], ease = easeOf(c);
   return eventsFor(c).map((ev) => {
-    const sb = seasonBest(c, ev)?.time ?? null, std = S?.[ev];
+    const sb = seasonBest(c, ev)?.time ?? null, std = S?.[ev] ? +(Number(S[ev]) * ease).toFixed(2) : undefined;
     return { ev, sb, std, on: !!(sb && std && sb <= std), rank: sb && std ? listRank(sb, std, L.n) : null };
   });
 }

@@ -20,7 +20,7 @@ export const FAC_RISK = [1, 1, 0.93, 0.85, 0.8];
 /** Success a facilities upgrade costs. */
 export const UPGRADE = 6;
 /** The places that make an All-American at each division's national championship. @type {Record<Div, number>} */
-export const ALL_AMERICAN = { D1: 40, D2: 40, D3: 40, NAIA: 30 };
+export const ALL_AMERICAN = { D1: 40, D2: 40, D3: 40, NAIA: 30, J1: 15, J2: 25, J3: 15, CA: 14, NW: 7 };
 
 /**
  * @typedef {{ team?: number | null, conf?: number | null, best?: number | null, aa?: number, rank?: number,
