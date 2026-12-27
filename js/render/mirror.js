@@ -56,7 +56,8 @@ vec3 shine(vec3 c, vec4 w, vec3 N) {
   float hard = uMat.x == 2.0 ? 1.0 : w.w, soil = w.y + w.z;
   float s = max(dot(n, H), 0.0);
   // dry: a road's worn stone catches a low sun, dry grass a little of it, loose dirt none
-  c += vec3(1.0, 0.95, 0.82) * steps(pow(s, 10.0) * sun * (1.0 - wet), 4.0) * (hard * 0.12 + w.x * 0.05);
+  // (smooth, and little: in steps it speckled a whole lot of asphalt)
+  c += vec3(1.0, 0.95, 0.82) * pow(s, 10.0) * sun * (1.0 - wet) * (hard * 0.015 + w.x * 0.04);
   if (wet > 0.0) {
     float pool = vn(vP.xy * 0.33 + 9.0) * 0.7 + vn(vP.xy * 1.1) * 0.3; // (where it stands)
     float lies = smoothstep(0.5, 0.62, pool) * hard + smoothstep(0.66 - 0.1 * wet, 0.7 - 0.1 * wet, pool) * soil * (1.0 - hard);
