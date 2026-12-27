@@ -4,6 +4,7 @@
 // smaller and slower the farther it is.
 
 import { clamp } from '../util.js';
+import { hideSun } from './sunLight.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -62,19 +63,14 @@ function place(sc, ctx, t, size, x, y) {
   ctx.imageSmoothingEnabled = sm;
 }
 
-/** How much of a low sun is behind what is built (sc.sun, sunLight.js), so its light isn't laid over the walls in front of it: it goes and comes
- * as they pass @param {Scene} sc @param {Built} B @param {number} foot */
+/** Those a low sun is behind hide it @param {Scene} sc @param {Built} B @param {number} foot */
 function sunBehind(sc, B, foot) {
-  const S = /** @type {any} */ (sc).sun;
-  if (!S) return;
-  let hid = 0;
-  if (S.clear > 0) for (const t of B.list) {
+  if (!(/** @type {any} */ (sc).sun?.clear > 0)) return;
+  for (const t of B.list) {
     if (!t.cv || t.wait) continue;
     const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
-    const rim = 0.04 * sc.W, x0 = x + t.a * r * t.k, x1 = x + t.b * r * t.k, top = y - t.up * r * t.k;
-    hid = Math.max(hid, clamp(Math.min(S.x - x0, x1 - S.x) / rim + 0.5, 0, 1) * clamp((S.y - top) / rim + 0.5, 0, 1));
+    hideSun(sc, x + t.a * r * t.k, x + t.b * r * t.k, y - t.up * r * t.k);
   }
-  S.hid = hid;
 }
 
 /** how long a frame may paint them, in ms: before the gun, and in the race */
