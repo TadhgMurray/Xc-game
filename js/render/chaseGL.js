@@ -1517,6 +1517,7 @@ export class GroundGL {
     if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     const treeMeshes = yield* this.treeMeshes(treeJ);
+    const grassJ = this.grassJobs(G, near); // (the workers have only small things now, till the land's levels)
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
@@ -1562,15 +1563,15 @@ export class GroundGL {
       if (rope) this.meshes.push(rope);
     }
     yield;
-    yield* this.gridLevels(this.restSteps(G, near, bldJ));
+    yield* this.gridLevels(this.restSteps(G, grassJ, bldJ));
     this.grassMask();
   }
   /**
    * What is made while the workers make the land's coarser levels: what the ground hides, the houses, what the grass stands on. @param {Ground} G
-   * @param {{ dist: Float32Array, woods: Float32Array }} near @param {import('./buildPool.js').Job | null} bldJ @returns {Generator<unknown, void>}
+   * @param {import('./buildPool.js').Job[]} grassJ @param {import('./buildPool.js').Job | null} bldJ @returns {Generator<unknown, void>}
    */
-  *restSteps(G, near, bldJ) {
-    const v = this.v, g = this.grass;
+  *restSteps(G, grassJ, bldJ) {
+    const v = this.v;
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
     yield* hide.steps();
     this.hide = hide;
@@ -1580,11 +1581,14 @@ export class GroundGL {
     if (B?.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, [vg, vg, vg, vg], [0, 0]), solid: true, how: 0 });
     yield;
     // the grass on all of it (grassGL.js)
-    if (!g) return;
-    const x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = v.terrain ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
-    yield* g.land(G, near, own, !!v.scn?.th.dry);
-    if (v.terrain) yield* g.land(v.terrain, null, own);
-    yield;
+    for (const j of grassJ) { this.grass.land(yield* this.wait(j)); yield; }
+  }
+  /** the land the grass stands on, the course's and the venue's, asked for @param {Ground} G @param {{ dist: Float32Array, woods: Float32Array }} near */
+  grassJobs(G, near) {
+    const v = this.v, T = v.terrain, x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = T ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
+    const of = (/** @type {Pick<Ground, 'x0' | 'y0' | 'C' | 'nx' | 'ny' | 'Z'>} */ q) => ({ x0: q.x0, y0: q.y0, C: q.C, nx: q.nx, ny: q.ny, Z: q.Z });
+    if (!this.grass) return [];
+    return [this.job('grassLand', [of(G), { dist: near.dist, woods: near.woods }, own, !!v.scn?.th.dry]), ...(T ? [this.job('grassLand', [of(T), null, own])] : [])];
   }
   /** the fans far off, over the ground drawn, and their colors left as they are (standers.js) @param {number} dpr @param {boolean} on */
   drawFans(dpr, on) {

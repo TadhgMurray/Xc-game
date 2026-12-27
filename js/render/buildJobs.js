@@ -13,6 +13,7 @@ import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
 import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
 import { meshOf } from './solids.js';
 import { bakeSteps } from './farFans.js';
+import { landSteps } from './grassLand.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -228,7 +229,7 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, solveGround, agree: agreeSteps, photoBytes,
+  parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, grassLand: landSteps, solveGround, agree: agreeSteps, photoBytes,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });

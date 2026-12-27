@@ -10,11 +10,11 @@
 //
 // Where they may stand is a picture of the ground from above (mask), drawn once from the meshes that lie on it.
 
-/** a square's side, and that of the small ones the thickest grass near the lens is in, m */
-const WIDE = 32, FINE = 8;
+import { FINE } from './grassLand.js';
+
 /** things to a row sent */ const RUN = 32;
 /** things to a square meter that show from far off, and the kinds of them more that show only near the lens */
-const PER = 1, MORE = 3, STRAW = 3;
+const PER = 1, MORE = 3;
 /** how big (pixels a meter, three to one of the picture's) the first of the thickest shows from, and where it all does */
 const CLOSE = 21;
 /** as far as things grow smaller, pixels a meter: past there they are drawn as they are there */ const LEAST = 10.6;
@@ -22,10 +22,7 @@ const CLOSE = 21;
 /** rows a frame has room for from the start, eight numbers a row */ const ROOM = 1024, ROW = 8;
 /** a pixel of the mask, m, and the most of them a side */ const FINEST = 1, MOST = 2048;
 
-/** @typedef {import('./ground.js').Ground} Ground */
-/** @typedef {{ x0: number, y0: number, C: number, nx: number, ny: number, tz: WebGLTexture, side: number, w: number, h: number, box: Float32Array, own: number[],
- *   edge: Float32Array | null, straw: { at: Uint32Array, S: Float32Array } | null, mask: WebGLTexture | null }} Land land the grass stands on: a grid of heights, its squares' boxes (x0, y0, z0, x1, y1, z1,
- *   how steep it is at most, one spare), what of it is drawn, how near the course each square comes, and the straw at its edge: x, y, which it is, how soon it shows; and where each small square's starts */
+/** @typedef {Omit<import('./grassLand.js').Laid, 'D'> & { tz: WebGLTexture, mask: WebGLTexture | null }} Land */
 
 const HASH = `
 uint hs(uint a){a^=a>>16;a*=0x7feb352du;a^=a>>15;a*=0x846ca68bu;a^=a>>16;return a;}
@@ -223,59 +220,8 @@ export class GrassGL {
     gl.activeTexture(gl.TEXTURE0);
     return x;
   }
-  /**
-   * Land for it to stand on. @param {Ground} G its heights @param {{ dist: Float32Array, woods: Float32Array } | null} near how near the course each corner is, and in how
-   * much of a wood @param {number[]} own the part of it drawn (x0, y0, x1, y1), or with none of near's, the hole in it @returns {Generator<void, void>}
-   */
-  *land(G, near, own, dry = false) {
-    const gl = this.gl, { nx, ny, C, x0, y0, Z } = G, N = nx + 1, D = new Float32Array(N * (ny + 1) * 3);
-    for (let q = 0; q < Z.length; q++) { D[q * 3] = Z[q]; D[q * 3 + 1] = near ? Math.min(near.dist[q], 99) : 99; D[q * 3 + 2] = near ? near.woods[q] : 0; }
-    yield;
-    const tz = this.tex(gl.RGB32F, N, ny + 1, gl.RGB, gl.FLOAT, D);
-    yield;
-    const side = near ? WIDE : WIDE * 2, w = Math.ceil((nx * C) / side), h = Math.ceil((ny * C) / side), box = new Float32Array(w * h * 8), edge = near ? new Float32Array(w * h) : null;
-    for (let j = 0; j < h; j++) {
-      if (j && !(j % 12)) yield;
-      for (let i = 0; i < w; i++) {
-        const o = (j * w + i) * 8, a0 = Math.floor((i * side) / C), b0 = Math.floor((j * side) / C), a1 = Math.min(nx, Math.ceil(((i + 1) * side) / C)), b1 = Math.min(ny, Math.ceil(((j + 1) * side) / C));
-        let lo = Infinity, hi = -Infinity, e = 99, up = 0;
-        for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const q = (b * N + a) * 3, z = D[q]; if (z < lo) lo = z; if (z > hi) hi = z; if (D[q + 1] < e) e = D[q + 1];
-          if (a < a1) up = Math.max(up, Math.abs(D[q + 3] - z)); if (b < b1) up = Math.max(up, Math.abs(D[q + N * 3] - z)); }
-        box.set([x0 + i * side, y0 + j * side, lo, x0 + (i + 1) * side, y0 + (j + 1) * side, hi + 0.7, (up / C) * 1.42], o);
-        // (none of it drawn: nothing to stand on)
-        if (near ? box[o + 3] < own[0] || box[o] > own[2] || box[o + 4] < own[1] || box[o + 1] > own[3] : box[o] >= own[0] && box[o + 3] <= own[2] && box[o + 1] >= own[1] && box[o + 4] <= own[3]) box[o + 5] = -1e9;
-        if (edge) edge[j * w + i] = e;
-      }
-    }
-    this.lands.push({ x0, y0, C, nx, ny, tz, side, w, h, box, own, edge, straw: null, mask: null });
-    if (edge && dry) yield* this.straws(this.lands[0], D);
-  }
-  /**
-   * The straw along the course's edge, thickest at it: found once, square by small square, those that show from farthest first.
-   * @param {Land} L @param {Float32Array} D its corners' height, meters off the course and woods @returns {Generator<void, void>}
-   */
-  *straws({ x0, y0, C, nx, w, h, side, edge }, D) {
-    const m = side / FINE, N = nx + 1, n = FINE * FINE * STRAW, L = this.lands[0], at = new Uint32Array(w * h * m * m + 1), S = [];
-    /** @param {number} a */ const hash = (a) => { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); return (a ^ (a >>> 16)) >>> 0; };
-    for (let q = 0, c = 0; q < w * h; q++) {
-      if (!(q % 64)) yield;
-      for (let k = 0; k < m * m; k++, c++) {
-        at[c] = S.length / 4;
-        if (!edge || edge[q] >= 6) continue;
-        const X = ((q % w) * m + (k % m)) * FINE, Y = (Math.floor(q / w) * m + Math.floor(k / m)) * FINE;
-        for (let i = 0; i < n; i++) {
-          const a = hash(c * n + i + 1), x = X + ((a & 65535) / 65536) * FINE, y = Y + ((a >>> 16) / 65536) * FINE, gx = Math.floor(x / C), gy = Math.floor(y / C);
-          if (gx >= nx || gy >= L.ny) continue;
-          const o = (gy * N + gx) * 3 + 1, fx = x / C - gx, fy = y / C - gy;
-          const d = fx + fy <= 1 ? D[o] + fx * (D[o + 3] - D[o]) + fy * (D[o + N * 3] - D[o]) : D[o + N * 3 + 3] + (1 - fx) * (D[o + N * 3] - D[o + N * 3 + 3]) + (1 - fy) * (D[o + 3] - D[o + N * 3 + 3]);
-          const u = (d - 0.4) / 5.5;
-          if (u > 0 && u < 1 && (hash(a) & 65535) / 65536 < 0.33 / Math.cbrt(Math.max(u, 0.03))) S.push(x0 + x, y0 + y, a & 0xffffff, (i + 0.5) / n);
-        }
-      }
-    }
-    at[at.length - 1] = S.length / 4;
-    L.straw = { at, S: Float32Array.from(S) };
-  }
+  /** land for it to stand on, worked out by landSteps @param {import('./grassLand.js').Laid} l */
+  land({ D, ...l }) { this.lands.push({ ...l, tz: this.tex(this.gl.RGB32F, l.nx + 1, l.ny + 1, this.gl.RGB, this.gl.FLOAT, D), mask: null }); }
   /**
    * Where it may stand on the first land: drawn from above, what the picture of the venue has there and then the meshes on the ground, in the order they lie.
    * @param {{ vao: WebGLVertexArrayObject, eb: WebGLBuffer | null | undefined, n: number, how: number }[]} on @param {import('./aerialWorld.js').AerialWorld | null} [air]
