@@ -83,7 +83,7 @@ const srv = http.createServer((q, s) => {
       S.advance = () => {};
       for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); await globalThis.__nap(4); }
       await globalThis.__nap(600); await globalThis.__calm(); globalThis.__step = 1e6; delete S.advance;
-    } else for (let k = 0; k < 600 && !S.state.warm; k++) S.filmStep(0);
+    } else for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); if (!S.state.warm) await globalThis.__nap(4); } // (let go of, or the view's own code never comes)
     if (!S.state.warm) throw new Error('the race is not showing: the course was not loaded');
     for (let k = 0; k < 60; k++) { S.filmStep(1 / 30); if (worker) await globalThis.__calm(); }
     if (worker && S.scene.pp && !S.scene.pp.toWorker()) throw new Error('no sprite worker'); }, worker);
