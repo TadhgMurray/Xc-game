@@ -176,7 +176,7 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   if (k < 1.5) return true;
   const px = v.cx + ((dx * v.sy_ - dy * v.cy_) * F) / d, py = v.cyS - ((fwd * v.sp_ + dz * v.cp_) * F) / d, sky = /** @type {{ sky: number }} */ (g.kept).sky;
   const w = clamp(0.028 * k, 1, 5), n = Math.max(1, Math.round(w * (Math.abs(M[0]) || 1)));
-  const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * py + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
+  const x = Math.round(M[0] * px + M[4]) - (n >> 1), yb = Math.round(M[3] * (py + (A[7] || 0) * k) + M[5]), yt = Math.round(M[3] * (py - 0.95 * k) + M[5]), y1 = yt + Math.max(1, yb - yt);
   corners(0, x, yt, x + n, yt, x + n, y1, x, y1); v.sc.steady.rect(x, yt, n, y1 - yt);
   strip(g, 1, hazy(POLE, d, sky, fog), 1, dd);
   if (A[6] < 0) return true;

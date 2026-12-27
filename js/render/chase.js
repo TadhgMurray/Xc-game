@@ -41,7 +41,7 @@ import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, cl
 import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
-import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
+import { drive, fitGroundSteps, groundBase, groundZ, meshZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { lampsOf } from './light.js';
 import { mist, misty, mistOn, MIST_AT, MIST_COL, MIST_D } from './mist.js';
@@ -343,7 +343,7 @@ export class ChaseView {
     const wet = this.gnd && lidarOf(course.id)?.osm?.water;
     if (this.gnd && wet) {
       const { G, levels } = lakeBeds(this.gnd, wet, { X: this.X, Y: this.Y, hw: this.hwL });
-      this.gnd = G; this.lakes = levels;
+      this.dry = this.gnd; this.gnd = G; this.lakes = levels;
       for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, this.X[p], this.Y[p]);
     }
     yield;
@@ -1431,6 +1431,9 @@ export class ChaseView {
   }
   /** the land's height at a world point as drawn (chaseGL.js landOf) @param {number} x @param {number} y */
   landZ(x, y) { return this.landFn()(x, y); }
+  /** The land before the lakes' beds were let down in it (lakes.js); none: it is as it was @type {import('./ground.js').Ground | undefined} */ dry;
+  /** how far it was let down at (x, y), at the very edge of the course beside a lake (m): the rope runs on level there @param {number} x @param {number} y */
+  dugAt(x, y) { return this.dry && this.gnd ? Math.max(0, meshZ(this.dry, x, y) - meshZ(this.gnd, x, y)) : 0; }
   /** landZ() as a function, kept while the ground and the land are the same @returns {(x: number, y: number) => number} */
   landFn() {
     const L = this._landAt;
@@ -2188,8 +2191,8 @@ export class ChaseView {
    * @param {import('./ropes.js').Ropes} R @param {number} i @param {number} q @returns {Item} */
   ropeNew({ P, S, side }, i, q) {
     const o = i * (PTS + 1) * 3, st = q === 3 ? 9 : 3, a = q > 3 ? o + (q - 4) * PTS * 3 : q < 3 ? o + q * 12 : o, m = q > 3 ? a : a + 2 * st;
-    const A = Float64Array.of(P[m], P[m + 1], P[m + 2] - 0.86, P[a], P[a + 1], P[a + 2] - 0.86, NaN), pl = { G: this.gnd, T: this.terrain, A };
-    // (s: which stake it is, for its flag)
+    const A = Float64Array.of(P[m], P[m + 1], P[m + 2] - 0.86, P[a], P[a + 1], P[a + 2] - 0.86, NaN, this.dugAt(P[a], P[a + 1])), pl = { G: this.gnd, T: this.terrain, A };
+    // (s: which stake it is, for its flag; the last number: how much longer it is, down to the ground)
     const it = { s: Math.round(S[i * 2 + (q === 5 ? 1 : 0)]), d: 0.5, kept: true, side: side[i], pl };
     return q > 3 ? { ...it, k: 'stake' } : { ...it, k: 'rope', P, o: a, st };
   }
