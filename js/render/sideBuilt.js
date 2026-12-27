@@ -77,6 +77,9 @@ function sunBehind(sc, B, foot) {
   S.hid = hid;
 }
 
+/** how long a frame may paint them, in ms: before the gun, and in the race */
+export const PACE = { line: 12, race: 2 };
+
 /** Those past the field, behind the first tree line or before it @param {Scene} sc @param {Ctx} ctx @param {number} foot @param {boolean} near
  * @param {() => void} [behind] draws what goes behind them @returns {boolean} whether there are any (and that was drawn) */
 // eslint-disable-next-line max-params -- a layer, where it stands and what is behind it
@@ -84,7 +87,7 @@ export function farBuildings(sc, ctx, foot, near, behind) {
   const B = builtOf(sc);
   if (!B) return false;
   if (!near) {
-    if (!B.done) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? 2 : 12);
+    if (!B.done) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? PACE.race : PACE.line);
     if (B.done && B.list.length && ((sc.race?.t ?? 0) === 0 || sc.frameNo - B.seen > 2)) B.real = true; // (not with the race on show)
     B.seen = sc.frameNo;
     if (B.real) behind?.();
