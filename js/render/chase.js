@@ -29,7 +29,7 @@ import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
-import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
+import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
@@ -986,14 +986,15 @@ export class ChaseView {
   /** what stands along the way worked out (standers.js), some meters at a time till ms from t0 have gone: true once it is @param {number} t0 @param {number} ms */
   standSoon(t0, ms) {
     if (this.sc.course.track || !this.glv || (!this._sg && standsNow(this))) return true;
-    const g = (this._sg ??= standSteps(this));
+    const g = (this._sg ??= this.standing());
     do {
       const r = g.next();
       if (r.done) { this.stand = r.value; this._sg = undefined; return true; }
     } while (performance.now() - t0 < ms);
     return false;
   }
-  /** @type {ReturnType<typeof standSteps> | undefined} */ _sg;
+  *standing() { const W = yield* standSteps(this); if (this.sc.course.id === 'mtsac') yield* readyBeyond(this); return W; }
+  /** @type {ReturnType<ChaseView['standing']> | undefined} */ _sg;
   /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
   forRunners() { this.rehearsed = false; this._rh = undefined; }
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
@@ -1087,7 +1088,7 @@ export class ChaseView {
     if (!sc.course.track) {
       while (!this.standSoon(0, 0)) yield;
     }
-    if (sc.course.id === 'mtsac') { worldFences(this); yield; }
+    if (sc.course.id === 'mtsac') { worldFences(this); yield; yield* readyBeyond(this); }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
