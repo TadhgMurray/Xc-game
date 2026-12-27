@@ -31,7 +31,7 @@ import { drawPanes } from './panes.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
-import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
+import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
@@ -1285,8 +1285,8 @@ export class ChaseView {
       S.push(q);
       const ds = s - cs, k = g?.bank && ds < 110 ? bankAmount(g, this.lapPos(s)) : 0;
       // where a bank rises or falls, closely enough that the surface curves smoothly
-      s += Math.min(ds >= 340 ? 18 : ds >= 160 ? 10 : ds >= 60 ? 6 : ds >= 18 ? 3 : 1.5, k > 0 && k < 1 ?
-          Math.max(2, ds / 20) : Infinity);
+      const far = Math.min(ds >= 340 ? 18 : ds >= 160 ? 10 : ds >= 60 ? 6 : ds >= 18 ? 3 : 1.5, k > 0 && k < 1 ? Math.max(2, ds / 20) : Infinity);
+      s += this.sc.course.track ? trackStep(this, s, far) : far;
     }
     return S;
   }
@@ -2045,8 +2045,11 @@ export class ChaseView {
     const { ctx, W, H, S, clip } = F, trk = !!this.sc.course.track;
     this.scn?.beginLayer(W, F.Hv, this.sc.dpr || 1);
     // (a track's grass goes down first: each piece's edge lay as a green streak across the apron behind it)
-    if (trk) for (let j = S.length - 2; j >= 0; j--) this.poly(ctx, this.band(S[j], S[j + 1], this.vergeW(S[j]), 0), F.fog(this.sc.theme.grass, depthOf(S[j], S[j + 1])), true);
-    for (let j = S.length - 2; j >= 0; j--) {
+    // (and what is around a track is drawn once around: the strips go on to the end of the race, lap over lap in the same place)
+    const once = trk ? S.findIndex((q) => q.s >= S[0].s + this.lap) : -1, far = once < 0 ? S.length - 2 : once - 1;
+    if (trk) for (let j = far; j >= 0; j--) this.poly(ctx, this.band(S[j], S[j + 1], this.vergeW(S[j]), 0), F.fog(this.sc.theme.grass, depthOf(S[j], S[j + 1])), true);
+    if (trk) chaseStands(this, ctx, S.slice(0, far + 2), S.map((a, j) => depthOf(a, S[j + 1] ?? a)), F.edge);
+    for (let j = far; j >= 0; j--) {
       if (trk) {
         const a = S[j], b = S[j + 1], d = depthOf(a, b);
         chaseTrackside(this, ctx, a, b, d, F.edge, F.fog); // the apron, the stands or a fence, the ad boards

@@ -7,6 +7,7 @@
 import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
 import { detourDepth } from '../sim/trackEvents.js';
 import { standPush } from './steeple.js';
+import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
@@ -25,6 +26,7 @@ import {
 /** @typedef {import('./sceneryShared.js').Fog} Fog */
 /** @typedef {import('./sceneryShared.js').Edge} Edge */
 /** @typedef {import('./trackPaint.js').Mark} Mark */
+/** @typedef {import('./planeLayer.js').Tex} Tex */
 /** @typedef {import('./stadium.js').StandKind} StandKind */
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
@@ -34,7 +36,7 @@ import {
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
  */
-/** @typedef {{ pat: (lv: number, mip: number) => CanvasPattern | null, h: number, avg: string }} StandTex */
+/** @typedef {{ at: (lv: number, mip: number) => Tex, h: number, avg: string }} StandTex */
 /** the oval a track view draws (only tracks get here) @param {ChaseCam} view */
 function ovalOfView(view) {
   if (!view.geom) throw new Error('not a track');
@@ -48,7 +50,7 @@ function ovalOfView(view) {
  */
 /** What a venue keeps per camera. */
 /**
- * @typedef {{ stex: Map<string, StandTex>, ads?: CanvasPattern | null, inf?: Infield, marks?: Mark[],
+ * @typedef {{ stex: Map<string, StandTex>, ads?: Tex, planes?: Planes, inf?: Infield, marks?: Mark[],
  *   nums?: HTMLCanvasElement }} ViewCache
  */
 /** @type {WeakMap<object, ViewCache>} */
@@ -61,86 +63,78 @@ function cacheOf(view) {
 }
 
 // ------------------------------------------------------------------ textured planes
-const M = typeof DOMMatrix !== 'undefined' ? new DOMMatrix() : null;
-/**
- * Fill the screen quad Q with a pattern, mapping the texture points t (px) to the screen points P,
- * growing it by just over half a pixel so neighboring quads leave no seam.
- * @param {CanvasRenderingContext2D} ctx @param {CanvasPattern} pat @param {Proj[]} Q
- * @param {[{ x: number, y: number }, { x: number, y: number }, { x: number, y: number }]} P
- * @param {[[number, number], [number, number], [number, number]]} t
- */
-function quadTex(ctx, pat, Q, [P0, P1, P2], [t0, t1, t2]) {
-  const du1 = t1[0] - t0[0], dv1 = t1[1] - t0[1], du2 = t2[0] - t0[0], dv2 = t2[1] - t0[1];
-  const den = du1 * dv2 - du2 * dv1;
-  if (Math.abs(den) < 1e-9 || !M) return;
-  const dx1 = P1.x - P0.x, dy1 = P1.y - P0.y, dx2 = P2.x - P0.x, dy2 = P2.y - P0.y;
-  M.a = (dx1 * dv2 - dx2 * dv1) / den; M.c = (dx2 * du1 - dx1 * du2) / den;
-  M.b = (dy1 * dv2 - dy2 * dv1) / den; M.d = (dy2 * du1 - dy1 * du2) / den;
-  M.e = P0.x - M.a * t0[0] - M.c * t0[1]; M.f = P0.y - M.b * t0[0] - M.d * t0[1];
-  pat.setTransform(M);
-  const cx = (Q[0].x + Q[1].x + Q[2].x + Q[3].x) / 4, cy = (Q[0].y + Q[1].y + Q[2].y + Q[3].y) / 4;
-  ctx.fillStyle = pat; ctx.beginPath();
-  for (const q of Q) {
-    const dx = q.x - cx, dy = q.y - cy, l = Math.hypot(dx, dy) || 1;
-    ctx.lineTo(q.x + (dx / l) * 0.6, q.y + (dy / l) * 0.6);
-  }
-  ctx.closePath(); ctx.fill();
-}
-// A plane between two lines along a segment of track [a, b], textured: the line (o1, h1) gets
-// texture row v1, the line (o2, h2) row v2; u runs along the lap at PXM px a meter.
 const PXM = 24, TEXM = 40, TEXW = PXM * TEXM;
+/** The stands' seats and the wall's boards of a frame, each pixel of them looked up in true perspective (planeLayer.js), before what is around them is
+ * drawn: which strips have them, by their near end. */
+class Planes {
+  layer = new PlaneLayer();
+  /** @type {Map<StripEnd, Proj[]>} */ seats = new Map();
+  /** @type {Map<StripEnd, Proj[]>} */ wall = new Map();
+}
 /**
- * A plane's placing: the strip ends, the two lines (offset and height each), their texture rows,
- * how far an outside water jump pushes it back at each end, how many bands to split it into,
- * and whether the texture reads left to right as seen from the track (ad boards).
- * @typedef {{ a: StripEnd, b: StripEnd, lines: [number, number, number, number], v: [number, number],
- *   push: [number, number], bands: number, flip?: boolean }} Plane
+ * A strip of plane from one line beside the course to another (the offset and height of each), its corners in turn if all of it is before the lens.
+ * @param {ChaseCam} view @param {Edge} edge @param {StripEnd} a @param {StripEnd} b @param {[number, number, number, number]} lines @param {[number, number]} push how far
+ * an outside water jump pushes it back at each end @returns {{ Q: Proj[], w: [number, number] } | null} w: how long it is along each line
  */
+function cornersOf(view, edge, a, b, [o1, h1, o2, h2], [pA, pB]) {
+  const P = [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], Q = [];
+  for (const p of P) { const q = view.proj(...p); if (!q) return null; Q.push(q); }
+  const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.max(0.01, Math.hypot(q[0] - p[0], q[1] - p[1]));
+  return { Q, w: [far(P[0], P[1]), far(P[3], P[2])] };
+}
+/** how many screen pixels one of a texture's covers there @param {Proj[]} Q @param {number} rows @param {number} len */
+const sizeOf = ([A0, B0, , A1], rows, len) => Math.max(Math.hypot(A1.x - A0.x, A1.y - A0.y) / rows, Math.hypot(B0.x - A0.x, B0.y - A0.y) / (len * PXM));
+/** the seats' foot by the kind of stand: how far behind the wall, how high, and how near they are drawn one by one (m) @type {Record<StandKind, [number, number, number]>} */
+const SEATS = { berm: [0.5, 0, 260], bleach: [0.6, 0.7, 260], arena: [0.3, 1, 200], grand: [0.5, 1, 260], open: [0.5, 1, 260], none: [0.5, 1, 260] };
+const WALL = 3.5; // from the outside lane to the padded wall
+/** a strip begins where it is cut: a hair on, or it could be told as the end of the one before */ const CUT = 1e-4;
+/** a strip's place along its 40 m tile of texture, in its pixels @param {ChaseCam} view @param {number} s */
+const tileAt = (view, s) => { const p = view.lapPos(s + CUT); return (p - Math.floor(p / TEXM) * TEXM) * PXM; };
+/** where a track is cut into strips: every so many meters of the lap, all of them parts of a 40 m tile */ const CUTS = [20, 10, 20 / 3, 5, 4, 10 / 3, 2.5, 2, 5 / 3];
 /**
- * `pick(r)` gives [pattern, scale] for a plane whose texture shows r screen pixels for each of its
- * own: a smaller copy for far planes, so the seats don't shimmer. Sampling is smooth only where
- * the texture is magnified; elsewhere nearest-pixel sampling is close enough and much cheaper.
- * Returns false if the plane reaches behind the camera.
- * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Edge} edge
- * @param {(r: number) => [CanvasPattern | null | undefined, number]} pick @param {Plane} pl
+ * How far it is to the next cut in a track, some `far` meters on. The cuts are places on the track, where a tile of the stands or a stand begins among them: cut
+ * from the camera on, every strip went along with it, and the bends, the stands' ends and the crowd in them were never twice in the same place.
+ * @param {ChaseCam} view @param {number} s @param {number} far
  */
-function texPlane(view, ctx, edge, pick, { a, b, lines: [o1, h1, o2, h2], v: [v1, v2], push: [pA, pB], bands, flip }) {
-  /** @type {[Proj, Proj, number][]} */
-  const pts = [];
-  for (let i = 0; i <= bands; i++) {
-    const t = i / bands, o = o1 + (o2 - o1) * t, hh = h1 + (h2 - h1) * t;
-    const A = view.proj(...edge(a, o + pA, hh)), B = view.proj(...edge(b, o + pB, hh));
-    if (!A || !B) return false;
-    pts.push([A, B, t]);
+export function trackStep(view, s, far) {
+  const p = view.lapPos(s), w = CUTS.find((c) => c <= far * 1.26) ?? CUTS[CUTS.length - 1];
+  let q = Math.min(view.lap, (Math.floor(p / w + 1e-3) + 1) * w);
+  for (const st of view.sc.course.stands ?? []) for (const e of [st[0], st[1]]) if (e > p + 0.02 && e < q) q = e;
+  return Math.max(0.02, q - p);
+}
+/**
+ * A frame's seats and boards, far to near, before the strips are drawn (chaseTrackside).
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd[]} S @param {number[]} depth how far off each strip is @param {Edge} edge
+ */
+export function chaseStands(view, ctx, S, depth, edge) {
+  const C = cacheOf(view), P = (C.planes ??= new Planes()), { sc } = view, steeple = !!sc.race.steeple, { layer } = P;
+  P.seats.clear(); P.wall.clear(); layer.begin(ctx);
+  for (let j = S.length - 2; j >= 0; j--) {
+    const a = S[j], b = S[j + 1], d = depth[j], lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL, len = b.s - a.s, u0 = tileAt(view, a.s);
+    /** @type {[number, number]} */ const push = steeple ? [standPush(view, a.s), standPush(view, b.s)] : [0, 0];
+    if (st) {
+      const kind = standKind(st), [o, h, near] = SEATS[kind], K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + st[2], st[3]], push) : null;
+      if (K) {
+        const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.7 ? 0 : r > 0.35 ? 1 : 2;
+        // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
+        const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6), tex = t.at(thin < 0.25 ? 0 : thin < 0.72 ? 1 : 2, mip), k = 1 / (1 << mip);
+        if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [u0 * k, (u0 + len * PXM) * k], v: [tex.h, 0], w: K.w })) P.seats.set(a, K.Q);
+      }
+    }
+    const K = d < 150 ? cornersOf(view, edge, a, b, [o0, 0, o0, 1], push) : null;
+    // (the boards read left to right as seen from the track)
+    if (K && layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex: adsTex(view), u: [TEXW - u0, TEXW - u0 - len * PXM], v: [48, 0], w: K.w })) P.wall.set(a, K.Q);
   }
-  const A0 = pts[0][0], An = pts[bands][0], B0 = pts[0][1];
-  const r = Math.max(Math.hypot(An.x - A0.x, An.y - A0.y) / Math.abs(v1 - v2),
-    Math.hypot(B0.x - A0.x, B0.y - A0.y) / ((b.s - a.s) * PXM));
-  const [pat, ts] = pick(r);
-  if (!pat) return true;
-  const u0 = (((view.lapPos(a.s) * PXM) % TEXW) + TEXW) % TEXW, uA = (flip ? TEXW - u0 : u0) * ts;
-  const uB = uA + (flip ? -1 : 1) * (b.s - a.s) * PXM * ts;
-  const V = (/** @type {number} */ t) => (v1 + (v2 - v1) * t) * ts;
-  const prevSmooth = ctx.imageSmoothingEnabled;
-  ctx.imageSmoothingEnabled = view.sc.pixel ? false : r * ts > 3;
-  for (let i = 0; i < bands; i++) {
-    const [P0, Q0, ta] = pts[i], [P1, Q1, tb] = pts[i + 1], vb = V(tb), vm = (V(ta) + vb) / 2;
-    // the map that is exact at the band's middle, filling the whole quad grown by half a pixel
-    const mA = { x: (P0.x + P1.x) / 2, y: (P0.y + P1.y) / 2 }, mB = { x: (Q0.x + Q1.x) / 2, y: (Q0.y + Q1.y) / 2 };
-    const mC = { x: mA.x + (P1.x - P0.x) / 2, y: mA.y + (P1.y - P0.y) / 2 };
-    quadTex(ctx, pat, [P0, Q0, Q1, P1], [mA, mB, mC], [[uA, vm], [uB, vm], [uA, vb]]);
-  }
-  ctx.imageSmoothingEnabled = prevSmooth;
-  return true;
+  layer.end(ctx);
 }
 
 /**
  * The stand textures for the camera behind: one per kind and size of stand at a venue. Three fills
  * of the stand (full, half empty, mostly empty), each at three sizes for near, middle and far,
  * made when first needed.
- * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Stand} st @returns {StandTex}
+ * @param {ChaseCam} view @param {Stand} st @returns {StandTex}
  */
-function standTex(view, ctx, st) {
+function standTex(view, st) {
   const course = view.sc.course, kind = standKind(st), key = `${kind}:${st[2]}:${st[3]}`, C = cacheOf(view);
   const had = C.stex.get(key);
   if (had) return had;
@@ -150,24 +144,23 @@ function standTex(view, ctx, st) {
   if (kind === 'berm') bermTex(bx, ox, grass, seed);
   else paintStand(bx, { ...standLook(kind, rows, seatsFor(course)), x0: 0, y0: 0, w: TEXW, h: hpx, pxm: PXM, rows,
       seed }, ox);
-  /** @type {Map<number, CanvasPattern | null>} */
-  const pats = new Map();
+  /** @type {Map<number, Tex>} */ const made = new Map();
   /** @param {number} lv how empty @param {number} mip how much smaller */
-  const pat = (lv, mip) => {
-    const k = lv * 3 + mip;
-    if (pats.has(k)) return pats.get(k) ?? null;
+  const at = (lv, mip) => {
+    const k = lv * 3 + mip, was = made.get(k);
+    if (was) return was;
     const f = 1 / (1 << mip), [c, x] = canvas(Math.round(TEXW * f), Math.max(4, Math.round(hpx * f)));
     x.imageSmoothingQuality = 'high';
     x.drawImage(base, 0, 0, c.width, c.height);
     if (lv) { x.globalAlpha = lv === 1 ? 0.5 : 0.95; x.drawImage(ov, 0, 0, c.width, c.height); }
-    const p = ctx.createPattern(c, 'repeat');
-    pats.set(k, p);
-    return p;
+    const t = texOf(c, x);
+    made.set(k, t);
+    return t;
   };
   let avg = '#4a4d55';
   if (kind === 'berm') avg = shade(grass, -0.08);
   else if (kind === 'arena') avg = '#3a3036';
-  const t = { pat, h: hpx, avg };
+  const t = { at, h: hpx, avg };
   C.stex.set(key, t);
   return t;
 }
@@ -206,25 +199,23 @@ function bermTex(bx, ox, g, seed) {
     if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
   }
 }
-/** The padded wall's ad boards as a pattern. @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx */
-function adsTex(view, ctx) {
+/** The padded wall's ad boards. @param {ChaseCam} view */
+function adsTex(view) {
   const C = cacheOf(view);
-  if (C.ads !== undefined) return C.ads;
+  if (C.ads) return C.ads;
   const [c, x] = canvas(TEXW, 48);
   paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
-  return (C.ads = ctx.createPattern(c, 'repeat'));
+  return (C.ads = texOf(c, x));
 }
 
 // ------------------------------------------------------------------ trackside
 /**
  * What the trackside painters share along one strip: its ends and distance, the stand there, how
  * far an outside water jump pushes it back, a plane between two lines in one color (quad), haze
- * far away, and a textured plane (tex) that says whether it could be drawn.
+ * far away, and its seats (tex: chaseStands), false if it has none to be seen one by one.
  * @typedef
  *   {{ d: number, lp: number, o0: number, quad: (o1: number, h1: number, o2: number, h2: number, col: string) => void,
- *   haze: (o1: number, h1: number, o2: number, h2: number) => void,
- *   tex: (t: StandTex, lines: [number, number, number, number], near: number) => boolean,
- *   fog: Fog }} Side
+ *   haze: (o1: number, h1: number, o2: number, h2: number) => void, tex: () => boolean, fog: Fog }} Side
  */
 /**
  * Outside the track along one segment: the apron, then the stand (or a fence), with the padded
@@ -235,6 +226,7 @@ function adsTex(view, ctx) {
 // eslint-disable-next-line max-params -- the call shape chase.js uses
 export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
+  const P = cacheOf(view).planes, seats = P?.seats.get(a), wall = P?.wall.get(a);
   // room for an outside water jump
   const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
   // (the grass past it, over the foot of the boards farther on)
@@ -242,7 +234,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
   view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), -0.08), d), true); // (its joins closed: no grass between)
-  const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
+  const lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL;
   /** @type {Side['quad']} */
   const quad = (o1, h1, o2, h2, col) => {
     view.poly(ctx, [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], col);
@@ -252,35 +244,22 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const S = {
     d, lp, o0, quad, fog,
     haze: (o1, h1, o2, h2) => { if (d > 90) quad(o1, h1, o2, h2, hazeCol); },
-    tex: (t, lines, near) => {
-      if (d >= near) return false;
-      // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
-      const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6);
-      let lv = 2;
-      if (thin < 0.25) lv = 0;
-      else if (thin < 0.72) lv = 1;
-      /** @param {number} r @returns {[CanvasPattern | null, number]} */
-      const pick = (r) => {
-        let mip = 2;
-        if (r > 0.7) mip = 0;
-        else if (r > 0.35) mip = 1;
-        return [t.pat(lv, mip), 1 / (1 << mip)];
-      };
-      return texPlane(view, ctx, edge, pick, { a, b, lines, v: [t.h, 0], push: [pA, pB], bands: d < 25 ? 2 : 1 });
-    },
+    tex: () => { if (seats) P?.layer.fill(ctx, seats, wall); return !!seats; }, // (and the boards below them)
   };
-  if (st) standSide(S, standKind(st), st, standTex(view, ctx, st));
-  else { // a chain-link fence behind the wall, and whatever the venue has beyond it
+  if (st) {
+    const next = standAt(sc.course, view.lapPos(b.s + 0.05));
+    // (where another goes on from it, not quite as steep: the sliver between the two slopes, or a line of sky showed there)
+    if (next && next !== st) {
+      const slopes = [SEATS[standKind(st)], [st[2], st[3]], [next[2], next[3]], SEATS[standKind(next)]];
+      view.poly(ctx, slopes.map(([o, h]) => edge(b, o0 + o + pB, h)), fog(standTex(view, st).avg, d), true);
+    }
+    standSide(S, standKind(st), st, standTex(view, st));
+  } else { // a chain-link fence behind the wall, and whatever the venue has beyond it
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
   // the padded wall with ad boards, all the way around
-  const ads = { a, b, lines: /** @type {[number, number, number, number]} */ ([o0, 0, o0, 1.0]),
-      v: /** @type {[number, number]} */ ([48, 0]),
-    push: /** @type {[number, number]} */ ([pA, pB]), bands: 1, flip: true };
-  if (!(d < 150 && texPlane(view, ctx, edge, () => [adsTex(view, ctx), 1], ads))) {
-    quad(o0, 0, o0, 1.0, fog(AD_COLS[Math.floor(lp / 5.5) % AD_COLS.length], d));
-  } else if (d > 90) quad(o0, 0, o0, 1.0, hazeCol);
+  if (wall) { if (!seats) P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(AD_COLS[Math.floor(lp / 5.5) % AD_COLS.length], d));
   quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
 }
 /**
@@ -290,23 +269,20 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
  */
 function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
   const [, , dep, ht] = st;
-  /** @param {number} o @param {number} h @param {number} near @param {string} [col] */
-  const seats = (o, h, near, col = t.avg) => {
-    if (!tex(t, [o0 + o, h, o0 + dep, ht], near)) quad(o0 + o, h, o0 + dep, ht, fog(col, d));
-  };
+  const [o, h] = SEATS[kind], seats = (/** @type {string} */ col = t.avg) => { if (!tex()) quad(o0 + o, h, o0 + dep, ht, fog(col, d)); };
   switch (kind) {
     case 'berm':
-      seats(0.5, 0, 260);
+      seats();
       haze(o0 + 0.5, 0, o0 + dep, ht);
       return;
     case 'bleach':
       quad(o0 + dep, 0, o0 + dep, ht + 1, fog('#6d757d', d));
-      seats(0.6, 0.7, 260, '#9aa1a8');
+      seats('#9aa1a8');
       quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
       haze(o0 + 0.6, 0.7, o0 + dep, ht);
       return;
     case 'arena': { // steep seats up to the hall's back wall, a lit ribbon board on the balcony
-      seats(0.3, 1.0, 200);
+      seats();
       const m = o0 + dep * 0.5;
       quad(m, ht * 0.5, m, ht * 0.5 + 0.55, fog('#15171b', d));
       const rib = ['#d8262e', '#f2c230', '#3d7ee0', '#e8e8e8'][Math.floor(lp / 21) % 4];
@@ -315,7 +291,7 @@ function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
       return;
     }
     case 'grand': case 'open': case 'none':
-      seats(0.5, 1.0, 260);
+      seats();
       haze(o0 + 0.5, 1.0, o0 + dep, ht);
       if (kind !== 'grand') {
         quad(o0 + dep, ht, o0 + dep, ht + 1.1, fog('#b9bfc5', d)); // the rail along the top
@@ -616,8 +592,9 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     if (u < len && d <= 90) laneNumbers(view, ctx, edge, [a, a.s + u, lwA]);
   }
   // lane lines, stroked together; lane 1's inside line is the curb: white, raised, with a shadow inside it
-  // (the head turned, those near the lens are seen across: as strips on the ground, for a stroke as thick as they are near came out as slabs)
-  const flat = d < 25 && !!(/** @type {{ turned?: number }} */ (view).turned);
+  const kOf = (/** @type {number} */ k) => view.proj(...edge(a, -a.hw + k * lwA, 0.03))?.k ?? 1e6, k0 = kOf(1), k1 = kOf(nl);
+  // (the head turned, or on a bend, those near the lens are seen across: as strips on the ground, for a stroke as thick as they are near came out as slabs)
+  const flat = d < 25 && (!!(/** @type {{ turned?: number }} */ (view).turned) || Math.max(k0, k1) > 1.5 * Math.min(k0, k1));
   ctx.beginPath();
   let kk = 0;
   for (let k = 1; k <= nl; k++) {

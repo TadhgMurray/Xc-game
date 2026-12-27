@@ -16,7 +16,7 @@ import { trackMarks, waterJump, paintAds, poolSprite, SAND, MAT_BLUE, MAT_RED, S
 
 export { seatsFor, crowdAt, thinAt, paintStand, paintAds, trackMarks, waterJump, lampGlow } from './trackPaint.js';
 export {
-  chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners,
+  chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners,
 } from './trackChase.js';
 
 /** @typedef {import('./sceneryShared.js').SideScene} SideScene */
