@@ -19,7 +19,7 @@ export const cleanPick = (h) => (h === 'random' ? h : cleanHour(h));
 export const PICKS = [['random', 'Random'], .../** @type {[Hour, string][]} */ (Object.entries(HOURS))];
 
 /** courses lit all along the way for their own meets */
-const LIT = new Set(['toka', 'wood', 'yankton', 'brookside']);
+const LIT = new Set(['toka', 'wood', 'yankton', 'brookside', 'galway']);
 /** the lights of a course out of town: is it run at night there @param {{ id?: string }} c */
 export const litCourse = (c) => LIT.has(c.id ?? '');
 
@@ -44,7 +44,7 @@ function real(name, D, sex) {
   return { t: r.t, hour: lightOfSun(r.sun, mins(r.t)) };
 }
 /** what a meet at a course or a track goes by @type {Record<string, string>} */
-const AT = { toka: 'Desert Twilight', wood: 'Woodbridge Cross Country Classic', yankton: 'Augustana Twilight', brookside: 'Cool Breeze Invitational', stanford: 'Payton Jordan Invitational',
+const AT = { toka: 'Desert Twilight', wood: 'Woodbridge Cross Country Classic', yankton: 'Augustana Twilight', brookside: 'Cool Breeze Invitational', galway: 'Cool Breeze Invitational 2026', newhall: 'De La Salle Invitational', haywardhs: 'North Coast Section Championships', stanford: 'Payton Jordan Invitational',
   arcadia: 'Arcadia Invitational', franklinfield: 'Penn Relays', myers: 'Texas Relays', hilmer: 'Mt. SAC Relays', bislett: 'Bislett Games', louis2: 'Herculis' };
 
 /** the first and the last start usual for a meet of that name @param {string} name @param {boolean} track @param {string} tier */
@@ -70,7 +70,7 @@ function known(name, own, course, D, { sex, tier }) {
     if (own && course.id === 'hayward' && /NCAA final/.test(name)) return real('NCAA Outdoor Championships', D, sex);
     return own && !/State final/.test(name) && AT[course.id] ? real(AT[course.id], D, sex) : null;
   }
-  if (own && litCourse(course)) return real(AT[course.id], D, sex);
+  if (own && AT[course.id]) return real(AT[course.id], D, sex);
   if (tier === 'hs' && name === 'National championship') return real(course.id === 'balboa' ? 'Brooks XC Championships' : 'Nike Cross Nationals', D, sex);
   if (name === 'NCAA Championships') return real('NCAA Division I Cross Country Championships', D, sex);
   return course.id === 'bathurst' && /world/i.test(name) ? real('World Cross Country Championships 2023', D, sex) : null;

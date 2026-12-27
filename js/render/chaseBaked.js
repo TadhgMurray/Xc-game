@@ -6,7 +6,8 @@
 
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { posterizeSteps } from './pixel.js';
-import { bandFill, rnd as H1 } from './pixelGround.js';
+import { rnd as H1 } from './pixelGround.js';
+import { cloudedOver, DEEP, fillSky, skyStops } from './skyFill.js';
 import { cachedSteps } from './bakeCache.js';
 import { drive } from './ground.js';
 import { angDiff } from '../sim/plan.js';
@@ -239,8 +240,6 @@ function shine({ x, R, real, wrap }, sky, n) {
 /** how foggy it is (0..1) @param {Scn} scn */
 const fogOf = (scn) => scn.wxs?.fog ?? (scn.sc.course.weather === 'fog' ? 1 : 0);
 
-/** the sky's middle color, between its blue and its pale foot @param {{ sky: string[] }} th */
-export const skyMid = (th) => mix(mix(th.sky[0], '#ffffff', 0.4), th.sky[1], 0.3);
 /**
  * The sky: a gradient (in flat steps in the pixel style), then the cloud panorama, darkened in rain.
  * @param {Scn} scn @param {Ctx} ctx @param {number} W @param {number} Hv @param {number} horizon
@@ -250,30 +249,12 @@ export function sky(scn, ctx, W, Hv, horizon) {
   // shows below the horizon afterward the land has a hole in it
   if (/** @type {any} */ (globalThis).__inspect?.sky) { ctx.fillStyle = '#ff00ff'; ctx.fillRect(-W, -Hv, 3 * W, 3 * Hv); return; }
   const cv = scn.cv, th = scn.th, F = cv.F, sc = scn.sc, dark = scn.wxs?.dark ?? 0, fogK = fogOf(scn);
-  // (the middle of the sky the blue paled with white, then warmed: straight from the blue to the cream it went
-  // through a gray lavender, a band of it across the sky)
-  const g = ctx.createLinearGradient(0, horizon - Hv * 0.75, 0, horizon), mid = skyMid(th);
-  const top = mix(th.sky[0], '#3c4a5c', 0.12 + dark * 0.4), low = mix(mix(th.sky[1], th.sky[0], 0.18), '#ffffff', 0.08);
-  /** @type {[number, string][]} */
-  const stops = [[0, mix(top, '#8a9098', fogK * 0.6)], [0.62, mix(mid, '#9aa0a6', dark * 0.35 + fogK * 0.5)],
-      [1, mix(low, '#c8ccd0', dark * 0.3)]];
-  // (a low sun's sky under cloud: gray, not the blue that comes out right only with the sun's own light on it)
-  const cloud = sc.light.hour === 'morning' || sc.light.hour === 'evening' ? 0.75 * (1 - sc.sun.clear) : 0;
-  if (cloud > 0) for (const [i, col] of ['#a3a8ae', '#b4b7ba', '#c6c6c4'].entries()) stops[i][1] = mix(stops[i][1], col, cloud);
-  for (const [t, col] of stops) g.addColorStop(t, col);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
-  // (in many narrow bands: in nine, the palest, cream at the horizon, stood as one wide stripe over the hills)
-  if (sc.pixel) {
-    bandFill(ctx, stops, horizon - Hv * 0.75, horizon, W, 18, 0, Math.max(0, horizon + 2), sc.dpr);
-    // (each band's color kept by the palette pass: snapped to the scene's palette the eighteen came out as two, a
-    // blue-gray sky over a hard-edged cream stripe)
-    const q = /** @type {any} */ (sc).quant;
-    if (q) for (let k = 0; k <= 18; k++) {
-      const t = k / 18; let i = 0;
-      while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
-      const c = mix(stops[i][1], stops[i + 1][1], clamp((t - stops[i][0]) / Math.max(1e-6, stops[i + 1][0] - stops[i][0]), 0, 1));
-      q.keep(parseInt(c.slice(1, 7), 16));
-    }
+  const S = skyStops(th, { dark, fog: fogK, cloud: cloudedOver(sc) });
+  if (sc.pixel) fillSky(sc, ctx, S, horizon, [Hv * DEEP]);
+  else {
+    const g = ctx.createLinearGradient(0, horizon - Hv * DEEP, 0, horizon);
+    for (const [t, col] of S) g.addColorStop(t, col);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
   }
   if (fogK > 0.6) return;
   const P = skyPano(scn, F, Hv), r = P.q, pw = P.c.width / r, ph = P.c.height / r;
@@ -742,6 +723,7 @@ function leafClump(x, R, { qx, qy, r, col, s0, lx, ly, leaf }) {
 export function backdrop(v, F, fogD) {
   const { ctx, W, Hv, horizon, wxs } = F, sc = v.sc, th = sc.theme, scn = v.scn;
   if (scn) sky(scn, ctx, W, Hv, horizon);
+  else if (sc.pixel) fillSky(sc, ctx, skyStops(th, { dark: wxs?.dark ?? 0, fog: wxs?.fog ?? 0, cloud: cloudedOver(sc) }), horizon, [Hv * DEEP]);
   else {
     ctx.fillStyle = linGrad(ctx, [0, horizon - Hv * 0.6, 0, horizon], [[0, th.sky[0]], [1, th.sky[1]]]);
     ctx.fillRect(0, 0, W, Math.max(0, horizon + 2));
@@ -749,7 +731,7 @@ export function backdrop(v, F, fogD) {
   // the sun's glow fades as the sky darkens (eased, so it never blinks out), and is drawn whenever
   // any of it reaches the picture, so it slides in from the edge as the camera turns
   const dA = angDiff(th.sun[0] * TAU, v.yaw);
-  const glow = (v.glowE = easeTo(v.glowE, sunGlow(wxs, sc.course.weather), F.dt));
+  const glow = (v.glowE = easeTo(v.glowE, sunGlow(wxs, sc.course.weather) * (1 - cloudedOver(sc)), F.dt));
   const sx = v.cx - Math.tan(clamp(dA, -1.2, 1.2)) * v.F, sR = Hv * 0.45;
   if (sc.light.hour === 'morning' || sc.light.hour === 'evening') {
     drawSun(sc, ctx, { x: v.cx - Math.tan(clamp(dA, -1.5, 1.5)) * v.F, hz: horizon, f: v.F, ahead: Math.abs(dA) < 0.35, clear: Math.min(glow, sunClear(sc)) });

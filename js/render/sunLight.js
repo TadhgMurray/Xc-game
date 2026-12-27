@@ -36,7 +36,7 @@ function atSun({ n, TX, TY }, az) {
   const c = Math.cos(az), s = Math.sin(az);
   let some = 0;
   for (let i = 0; i < n; i++) if (TX[i] * c + TY[i] * s > 0.9) some++;
-  return some > n * 0.1;
+  return some > n * 0.06; // (WakeMed's, where it was first seen and liked, is 8% of it)
 }
 /** @type {WeakMap<object, number>} */ const POWER = new WeakMap();
 /** How strong a race's sun is (SUN; 0: none). Settled by its own forecast, so the same race has the same one for everybody. @param {Scene} sc */
@@ -63,12 +63,13 @@ export function sunPower(sc) {
 /** the one there is @type {Look} */ const LOOK = { s: [1, 1, 1], h: [1, 1, 1], x: 0, y: 0, r: 1, hz: 0, end: 1, k: [0, 0, 0] };
 /** and a night's @type {Look} */ const NIGHT = { ...LOOK, dark: null };
 
-const at = (/** @type {number[][]} */ C, /** @type {number} */ p) => { // (soft, clear, bright)
-  const [i, t] = p < SUN.clear ? [0, (p - SUN.soft) / (SUN.clear - SUN.soft)] : [1, (p - SUN.clear) / (SUN.bright - SUN.clear)];
+/** the strengths DISC and KIND are given for */ const FOR = [0.65, 1, 2];
+const at = (/** @type {number[][]} */ C, /** @type {number} */ p) => {
+  const i = p < FOR[1] ? 0 : 1, t = (p - FOR[i]) / (FOR[i + 1] - FOR[i]);
   return C[i].map((v, k) => v + (C[i + 1][k] - v) * clamp(t, 0, 1));
 };
 /** its disc's color; then how big (art pixels), how strong the ring around it, how strong its gold, and how far that reaches (in parts of the picture's height) */
-const DISC = [[255, 222, 160], [255, 240, 196], [255, 250, 226]], KIND = [[3.4, 0.28, 0.42, 1], [3.4, 0.4, 0.62, 1.05], [6, 0.42, 0.9, 1.3]];
+const DISC = [[255, 222, 160], [255, 240, 196], [255, 250, 226]], KIND = [[3.4, 0.28, 0.42, 1], [3.4, 0.4, 0.62, 1.05], [7.5, 0.5, 1, 2.1]];
 
 /**
  * The sun's disc in the sky, and where it is kept for the frame's light. @param {Scene} sc @param {CanvasRenderingContext2D} ctx
@@ -96,7 +97,7 @@ export function lookOf(sc, hz) {
   if (sc.course.indoor || (hour !== 'morning' && hour !== 'evening')) return null;
   const { s, h } = GRADE[hour], D = DULL[hour], L = LOOK, d = sc.dpr, H = (sc.H - sc.insetBottom) * d, [, , k, reach] = at(KIND, S.p), ov = 1 - S.clear;
   for (let i = 0; i < 3; i++) { L.s[i] = s[i] + (D[i] - s[i]) * ov; L.h[i] = h[i] + (D[i] - h[i]) * ov; L.k[i] = (GOLD[hour][i] / 255) * k * S.clear; }
-  L.x = S.x * d; L.y = S.y * d; L.r = reach * H; L.hz = hz * d; L.end = 0.16 * H;
+  L.x = S.x * d; L.y = S.y * d; L.r = reach * H; L.hz = hz * d; L.end = (0.16 - 0.06 * clamp(S.p - SUN.clear, 0, 1)) * H; // (the bright one's sooner: not over the runners)
   return L;
 }
 

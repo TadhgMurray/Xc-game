@@ -3,7 +3,7 @@
 // palette pass multiplies what it makes by (gpuQuant.js; darken here where that is done in JavaScript). The lamps and their glow
 // go on the page after it. (Morning's and evening's low sun: sunLight.js. Mist: mist.js.)
 import { clamp, hexToRgb, lerp } from '../util.js';
-import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
+import { GAP, GLOW, LAMP_H, lampsOf, tallOf } from './light.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -12,13 +12,20 @@ import { GAP, GLOW, LAMP_H, lampsOf } from './light.js';
 /** colors down the picture: how far down (0 to 1) and which @typedef {[number, number[]][]} Stops */
 
 /** art pixels to one of the light's */ export const Q = 3;
+/** how far past the way's far edge they stand, seen from the side, m */ const BESIDE = 1.5;
 /** in how many steps */ const STEP = 255 / 28;
 const LUT = [0, 0.5, 0.75, 0.25].map((b) => Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, Math.floor(v / STEP + b) * STEP)));
 const rgb = (/** @type {string} */ h) => hexToRgb(h);
 const DARK = { land: ['#1b2348', '#3a4472', '#5f6b98', '#7683b0'].map(rgb), track: ['#2a3154', '#5b6188', '#525e8c', '#6a77a6'].map(rgb) };
 /** lighter under trees, where the lamps' light is thrown back: the runners between two of them */ const WOODS = rgb('#97a1c8');
-const LAMP = [255, 238, 205], WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
-/** a pool's light from its middle out: this much at 0.45 of its reach, none at the end */ const KNEE = 0.45, AT_KNEE = 0.8;
+/** what a lamp lights is lit in, right under it: a pale warm white, on the grass too (whiter, that was lime) */ const LAMP = [250, 226, 208];
+const WASH = [0.95 * 185, 0.95 * 180, 0.95 * 160];
+/** how far a lamp's light reaches over the ground, m */ const FAR = 30;
+/** its light so far off, by the distance squared: the most at the post's foot, less and less from there on, to nothing @type {Float32Array} */
+const FALL = Float32Array.from({ length: 1025 }, (_, i) => { const q = i / 1024; return 1.7 * (1 + q * 16) ** -1.5 * (1 - q) ** 2; });
+/** how bright it is with that much light from all the lamps together, in 64ths: never more than one is right under it */
+const SUM = Float32Array.from({ length: 257 }, (_, i) => 1 - Math.exp((-i / 64) * 1.5));
+/** how much of it what stands up in it catches, and up to how high (m) */ const STANDS = 0.55, TALL = 5.5;
 
 /** the picture of light, one for everything drawn here @type {ImageData | null} */ let MAP = null;
 /** the color so far down @param {Stops} stops @param {number} t @param {number[]} out */
@@ -41,33 +48,30 @@ function rows(h, full, stops, wash) {
     for (let k = 0; k < 3; k++) ROWS[y * 3 + k] = Math.min(255, C3[k] + WASH[k] * u);
   }
 }
-/** the picture of light made from them @param {ImageData} im */
+/** the lamps' light on each of its pixels, summed @type {Float32Array} */ let LIT = new Float32Array(0);
+/** the picture of light made from both @param {ImageData} im */
 function fill(im) {
   const { width: w, height: h, data: D } = im;
-  for (let y = 0, o = 0; y < h; y++) {
-    const r = ROWS[y * 3], g = ROWS[y * 3 + 1], b = ROWS[y * 3 + 2];
-    for (let x = 0; x < w; x++, o += 4) { D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = 255; }
-  }
-}
-/** a pool of light in it, no darker anywhere for it @param {ImageData} im @param {number[]} p its middle, how far it reaches across and down, how bright
- * @param {number} hz the horizon's row, over which there is only a haze of it @param {number} up over how many rows that ends */
-function pool({ width: w, height: h, data: D }, [cx, cy, rx, ry, a], hz, up) {
-  const y0 = Math.max(0, Math.floor(cy - ry), Math.floor(hz - up)), y1 = Math.min(h - 1, Math.ceil(cy + ry));
-  for (let y = y0; y <= y1; y++) {
-    const v = (y + 0.5 - cy) / ry, left = 1 - v * v;
-    if (left <= 0) continue;
-    const e = (y + 0.5 - (hz - up)) / (up * 1.14), m = a * (e < 0.55 ? Math.max(0, e) * 0.4 : lerp(0.22, 1, clamp((e - 0.55) / 0.45, 0, 1)));
-    const half = rx * Math.sqrt(left), x0 = Math.max(0, Math.floor(cx - half)), x1 = Math.min(w - 1, Math.ceil(cx + half));
-    for (let x = x0, o = (y * w + x0) * 4; x <= x1; x++, o += 4) {
-      const u = (x + 0.5 - cx) / rx, d = Math.sqrt(u * u + v * v);
-      if (d >= 1) continue;
-      const i = m * (d < KNEE ? 1 - (1 - AT_KNEE) * d / KNEE : AT_KNEE * (1 - d) / (1 - KNEE));
-      if (LAMP[0] * i > D[o]) D[o] = LAMP[0] * i;
-      if (LAMP[1] * i > D[o + 1]) D[o + 1] = LAMP[1] * i;
-      if (LAMP[2] * i > D[o + 2]) D[o + 2] = LAMP[2] * i;
+  for (let y = 0, o = 0, i = 0; y < h; y++) {
+    const r = ROWS[y * 3], g = ROWS[y * 3 + 1], b = ROWS[y * 3 + 2], R = Math.max(0, LAMP[0] - r), G = Math.max(0, LAMP[1] - g), B = Math.max(0, LAMP[2] - b);
+    for (let x = 0; x < w; x++, o += 4, i++) {
+      const l = LIT[i], u = l ? SUM[Math.min(256, (l * 64) | 0)] : 0;
+      D[o] = r + R * u; D[o + 1] = g + G * u; D[o + 2] = b + B * u; D[o + 3] = 255;
     }
   }
 }
+/**
+ * One lamp's light on a row of the picture. @param {number} o the row's first pixel in LIT @param {number} w how many it has @param {number} x0 the
+ * lamp's place along it @param {number} m meters to a pixel of it @param {number} off how far before or behind the lamp the ground there is, m @param {number} by how much of its light
+ */
+function shine(o, w, x0, m, off, by) {
+  const f = off * off, left = FAR * FAR - f;
+  if (left <= 0 || by < 0.01) return;
+  const half = Math.sqrt(left) / m, a = Math.max(0, Math.ceil(x0 - half)), b = Math.min(w - 1, Math.floor(x0 + half)), n = 1024 / (FAR * FAR);
+  for (let x = a; x <= b; x++) { const u = (x - x0) * m; LIT[o + x] += by * FALL[((u * u + f) * n) | 0]; }
+}
+/** what stands in a lamp's light, so high over its foot @param {number} up m */
+const stands = (up) => (up > 0 && up < TALL ? STANDS * Math.min(1, up) * (1 - up / TALL) : 0);
 /** in even steps, the ones between dithered @param {ImageData} im */
 function steps({ width: w, height: h, data: D }) {
   for (let y = 0, o = 0; y < h; y++) {
@@ -120,8 +124,9 @@ function night(sc, { A, w, h, full, Hv, hz }) {
   // (a stadium is lit from its masts: even over the track, fading into the stands)
   const y0 = (hz - Hv * 0.2) / sc.H, y1 = (hz + Hv * 0.12) / sc.H;
   rows(h, full, [[0, a], [at * 0.85, b], [at, mixed(c, WOODS, wood * 0.6)], [1, mixed(d, WOODS, wood)]], tr ? (t) => clamp((t - y0) / (y1 - y0), 0, 1) : null);
+  if (LIT.length < w * h) LIT = new Float32Array(w * h); else LIT.fill(0);
+  if (!tr && sc.view === 'chase' && sc.chase) lampsAhead(sc.chase, A, w, h); else if (!tr) lampsBeside(sc, A, w, h);
   fill(m);
-  if (!tr) for (const p of pools(sc, A, hz)) pool(m, p, hz / A, (Hv * 0.22) / A);
   if (on.board) screen(m, on.board.map((v) => v / A));
   steps(m);
   return m;
@@ -130,26 +135,36 @@ function night(sc, { A, w, h, full, Hv, hz }) {
 function screen({ width: w, height: h, data: D }, [x0, y0, x1, y1]) {
   for (let y = Math.max(0, Math.round(y0)); y < Math.min(h, Math.round(y1)); y++) for (let x = Math.max(0, Math.round(x0)), o = (y * w + x) * 4; x < Math.min(w, Math.round(x1)); x++, o += 4) D[o] = D[o + 1] = D[o + 2] = 255;
 }
-/** the lamps' pools on the ground, in the light's pixels @param {Scene} sc @param {number} A @param {number} hz @returns {number[][]} */
-function pools(sc, A, hz) {
-  /** @type {number[][]} */ const P = [], v = sc.view === 'chase' ? sc.chase : null, all = lampsOf(sc.track);
-  if (!v) {
-    const k = sc.ppm, far = sc.W / 2 / k + 16;
-    for (const { s } of all) if (Math.abs(s - sc.camS) < far) {
-      const y0 = sc.ly(s, 0), y1 = sc.ly(s, sc.track.widthAt(clamp(s, 0, sc.track.D))); // (from the near edge of the way to the far one)
-      P.push([sc.sx(s) / A, ((y0 + y1) / 2 - 0.8 * k) / A, (13 * k) / A, (6.4 * k + (y0 - y1) / 2) / A, 1]);
+/** the lamps' light from the side, each around its own post @param {Scene} sc @param {number} A @param {number} w @param {number} h */
+function lampsBeside(sc, A, w, h) {
+  const k = sc.ppm, far = sc.W / 2 / k + FAR, tr = sc.track;
+  for (const { s } of lampsOf(tr)) {
+    if (Math.abs(s - sc.camS) > far) continue;
+    const x = sc.sx(s) / A, foot = sc.ly(s, tr.widthAt(clamp(s, 0, tr.D)) + BESIDE);
+    for (let y = 0, o = 0; y < h; y++, o += w) {
+      const up = foot - (y + 0.5) * A;
+      shine(o, w, x, A / k, up / sc.dpm, up > 0 ? clamp(1 - up / (k * 3.5), 0, 1) : 1);
+      shine(o, w, x, A / k, 0, stands(up / (k * 0.8)));
     }
-    return P;
   }
-  const cs = v.cs ?? 0;
-  for (const { s, side } of all) {
-    if (s < cs - 20 || s > cs + 230) continue;
-    const q = v.spot(s), hw = v.hw(s), p = v.pt(q, side * (hw + 3) * 0.15);
-    if (!p) continue;
-    const flat = clamp((p.y - hz) / (sc.H * 0.6), 0.08, 0.34), fade = clamp(1.25 - (s - cs) / 230, 0.25, 1), near = Math.min(1, 60 / p.k + 0.55); // (right by the lens it is no brighter than elsewhere)
-    P.push([p.x / A, (p.y - 0.8 * p.k) / A, (Math.max(13, hw + 7) * p.k) / A, Math.max(1, ((12 * flat + 2.2) * p.k) / A), fade * near]);
+}
+/** The same from behind: where each row of the picture meets the ground a lamp stands on, as it slopes there, so its light lies on the ground around the
+ * post. (A lamp just behind the camera still lights what is before it.) @param {import('./chase.js').ChaseView} v @param {number} A @param {number} w @param {number} h */
+function lampsAhead(v, A, w, h) {
+  const cs = v.cs ?? 0, { cam, cy_: cy, sy_: sy, cp_: cp, sp_: sp, F } = v;
+  for (const { s, side } of lampsOf(v.sc.track)) {
+    const at = s > cs - 2 * FAR && s < cs + 260 ? v.lampPlace(s, side) : null;
+    if (!at) continue;
+    const n = tallOf(at[1]), far = FAR * n, [X, Y] = v.side(v.at(s), at[0] * (v.hw(s) + at[1])), dx = X - cam.x, dy = Y - cam.y, f0 = dx * cy + dy * sy, r0 = dx * sy - dy * cy;
+    if (f0 < -far || Math.abs(r0) - far > (Math.max(f0, 0) + far) * 1.1) continue;
+    const z = v.landZ(X, Y), slope = (v.landZ(X + cy * 6, Y + sy * 6) - v.landZ(X - cy * 6, Y - sy * 6)) / 12, high = cam.z - z + slope * f0, by = clamp((cs + 260 - s) / 80, 0, 1);
+    const d0 = f0 * cp - (z - cam.z) * sp, foot = v.cyS - ((f0 * sp + (z - cam.z) * cp) * F) / d0;
+    for (let y = 0, o = 0; y < h; y++, o += w) {
+      const Y0 = (y + 0.5) * A, t = (v.cyS - Y0) / F, d = high / (slope * (cp + t * sp) - t * cp + sp);
+      if (d > 0.3 && d < 400) shine(o, w, (v.cx + (r0 * F) / d) / A, (A * d) / F / n, (d * (cp + t * sp) - f0) / n, by);
+      if (d0 > 2) shine(o, w, (v.cx + (r0 * F) / d0) / A, (A * d0) / F / n, 0, by * stands(((foot - Y0) * d0) / F));
+    }
   }
-  return P;
 }
 
 /** the glow around a lamp: strongest in its middle, nothing long before its edge @returns {HTMLCanvasElement} */
@@ -198,10 +213,10 @@ export function glows(sc, out) {
   heads.length = masts.length = 0; on.board = null;
 }
 
-/** A lamp on its post, as it stands in the picture. @param {Ctx} ctx @param {Head} p its foot @param {Shining} on @param {number} a an art pixel */
-export function lampPost(ctx, p, on, a) {
-  const { k } = p, y = p.y - LAMP_H * k, w = Math.max(a, k * 0.16), bw = Math.max(2 * a, k * 1.5), bh = Math.max(a, k * 0.55);
-  ctx.fillStyle = '#4a5064'; ctx.fillRect(p.x - w / 2, y, w, LAMP_H * k);
+/** A lamp on its post, as it stands in the picture. @param {Ctx} ctx @param {Head} p its foot @param {Shining} on @param {number} a an art pixel @param {number} [tall] (light.js tallOf) */
+export function lampPost(ctx, p, on, a, tall = 1) {
+  const { k } = p, y = p.y - LAMP_H * tall * k, w = Math.max(a, k * 0.16), bw = Math.max(2 * a, k * 1.5), bh = Math.max(a, k * 0.55);
+  ctx.fillStyle = '#4a5064'; ctx.fillRect(p.x - w / 2, y, w, LAMP_H * tall * k);
   ctx.fillStyle = '#fffbe8'; ctx.fillRect(p.x - bw / 2, y - bh, bw, bh);
   on.heads.push({ x: p.x, y, k });
 }
@@ -209,6 +224,6 @@ export function lampPost(ctx, p, on, a) {
 export function sideLamps(sc, ctx, s0, s1) {
   for (const { s } of lampsOf(sc.track)) {
     if (s < s0 - GAP / 4 || s > s1 + GAP / 4) continue;
-    lampPost(ctx, { x: sc.sx(s), y: sc.ly(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 1.5), k: sc.ppm * 0.8 }, sc.shining, sc.artPx / sc.devDpr);
+    lampPost(ctx, { x: sc.sx(s), y: sc.ly(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + BESIDE), k: sc.ppm * 0.8 }, sc.shining, sc.artPx / sc.devDpr);
   }
 }
