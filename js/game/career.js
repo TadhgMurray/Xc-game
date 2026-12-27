@@ -179,7 +179,7 @@ export * from './careerMeet.js';
  * @typedef {import('./track.js').TrackState} TrackState
  * @typedef {{id:string, slot:number, fseed:number}} SharedLink a shared career (mpCareer.js)
  * @typedef {{id:string, team:string, rec:number, set:number, cal:import('./teamCareer.js').Cal,
- *   fseed:number}} TeamLink a team career (teamCareer.js)
+ *   fseed:number, was?:boolean}} TeamLink a team career (teamCareer.js); was: begun under the weather of before (sim/forecast.js)
  * @typedef {{f:number, fit:number, fat:number}} Form
  */
 /**

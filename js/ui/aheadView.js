@@ -201,10 +201,10 @@ export function dropView(more) {
   letGo(s, more); if (!(s instanceof FarView)) cutWork();
 }
 /** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n
- * @param {import('../data/hours.js').Hour} [hour] the light it is run in */
-export function restsOver(course, D, n, hour = 'day') {
+ * @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known */
+export function restsOver(course, D, n, hour = 'day', wx = null) {
   const was = resting?.scene.race;
-  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour;
+  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour && (was.weather?.fc.type ?? null) === wx;
 }
 /** the view on the worker, made or kept, if there is one */
 export const farNow = () => { const v = kept?.scene ?? resting?.scene; return v instanceof FarView && !v.gone ? v : null; };

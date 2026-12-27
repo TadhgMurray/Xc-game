@@ -41,7 +41,7 @@ export function makeClouds(sc, S, w, h) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 5);
   if (S.sky === 'fog') return c;
   const clear = S.sky === 'clear';
-  if (clear) for (let i = 0; i < 10; i++) cumulus(sc, S, x, [R, w, h]);
+  if (clear) for (let i = 0; i < 10 * (sc.theme.clouds ?? 1); i++) cumulus(sc, S, x, [R, w, h]);
   else cloudDeck(sc, x, [R, w, h], S.sky === 'rain' ? 1 : 0);
   return blurCopy(S, c, (S.real ? 2.4 - +clear * 0.8 : 0.6) * sc.dpr);
 }

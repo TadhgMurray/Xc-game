@@ -7,6 +7,7 @@ import { makeAthlete, ovr, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { courseFor, meetDistance } from '../data/courses.js';
 import { Race, meetForecast } from '../sim/race.js';
+import { wasBefore } from '../sim/forecast.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
 import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
@@ -249,7 +250,7 @@ export function teamSetup(def, inp) {
     course, divKey: div, distance: meetDistance(meet, course, div, sex),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
-      meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet)),
+      meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet), wasBefore(def.created)),
     seed: inp.seed,
   } };
 }
@@ -474,7 +475,7 @@ function* fromSheetSteps(def, sheet) {
  * @param {{uid:string, g?:number, now?:number}} w
  */
 export function startCareer(def, o, { uid, g = 0, now = Date.now() }) {
-  const mp = { id: 'T' + def.code, team: def.code, rec: -1, set: -1, cal: calOf(def), fseed: def.seed };
+  const mp = { id: 'T' + def.code, team: def.code, rec: -1, set: -1, cal: calOf(def), fseed: def.seed, was: wasBefore(def.created) };
   const seed = o.seed ?? ((def.seed ^ hashStr(String(uid))) >>> 0);
   const c = K.newCareer({ ...o, region: def.region, school: schoolOf(def), seed, mp });
   c.profile = o.prof ?? null;

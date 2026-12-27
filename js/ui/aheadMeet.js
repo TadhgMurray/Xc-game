@@ -12,7 +12,7 @@ import { Race } from '../sim/race.js';
 import { courseRating } from '../sim/rating.js';
 import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 
-/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, hour?: import('../data/hours.js').Hour, solo?: boolean, viewed?: boolean }} Coming the race to come,
+/** @typedef {{ course: { id: string, track?: unknown }, distance: number, n: number, hour?: import('../data/hours.js').Hour, wx?: import('../data/climate.js').WxKind | null, solo?: boolean, viewed?: boolean }} Coming the race to come,
  * n running; solo: you alone at the keys, on a screen of your own (whoever else is in it); viewed: its view is begun on already */
 
 /** ms on the page before anything is begun: weeks clicked through cost nothing */ const STAY = 500;
@@ -23,21 +23,21 @@ import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 /** whether the page of now is still the one shown */
 const onPage = () => { const page = document.querySelector('.screen.on')?.firstElementChild; return () => !!page?.isConnected; };
 
-/** @param {{ course: Coming['course'], distance: number, entrants: unknown[], divKey?: string, meetName?: string, hour?: Coming['hour'] }} o a race all but built @returns {Coming} */
-export const coming = (o) => ({ course: o.course, distance: o.distance, n: o.entrants.length, hour: hourOfSetup(o) });
+/** @param {{ course: Coming['course'], distance: number, entrants: unknown[], divKey?: string, meetName?: string, hour?: Coming['hour'], forecast?: import('../sim/types.js').Forecast | null }} o a race all but built @returns {Coming} */
+export const coming = (o) => ({ course: o.course, distance: o.distance, n: o.entrants.length, hour: hourOfSetup(o), wx: o.forecast?.type });
 /** What any race over a course needs, on its way. @param {{ id: string }} course @param {boolean} [solo] yours alone: fetched where it'll be drawn */
 export function aheadLoad(course, solo) {
   if (solo && viewLoad(course.id, onPage(), farNow())) return;
   loadLidar(course.id); preloadChase(); warmWorkers();
 }
 /** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o @param {() => boolean} [still] whether it is still to come */
-export function aheadRace({ course, distance, n, solo, hour }, still = onPage()) {
+export function aheadRace({ course, distance, n, solo, hour, wx }, still = onPage()) {
   if (course.track) return;
-  if (restsOver(course, distance, n, hour)) return; // (the last race's view, still here, is its)
+  if (restsOver(course, distance, n, hour, wx)) return; // (the last race's view, still here, is its)
   dropRested(true);
-  if (solo && viewAhead(/** @type {any} */ (course), distance, n, still, hour)) { stopAhead(); return; } // (made where it'll be drawn)
+  if (solo && viewAhead(/** @type {any} */ (course), distance, n, still, hour, wx)) { stopAhead(); return; } // (made where it'll be drawn)
   dropAhead(); aheadLoad(course);
-  aheadOf(/** @type {any} */ (course), distance, n, hour);
+  aheadOf(/** @type {any} */ (course), distance, n, hour, wx);
 }
 /**
  * Begin on it once the page has been stayed on. @param {() => Coming | null} ask asked then (null: none)

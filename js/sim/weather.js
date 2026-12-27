@@ -369,7 +369,7 @@ export function seasonTemp(course, month) {
 // how hard it usually rains on race day at a venue whose usual sky is wet: the calibrated
 // times were run in it, so only rain above (or below) this changes the ground
 /** @type {Partial<Record<string, number>>} */
-const TYPICAL = { rain: 0.3, drizzle: 0.15 };
+export const TYPICAL = { rain: 0.3, drizzle: 0.15 };
 /** @type {Partial<Record<string, number>>} */
 const SKY_RAIN = { rain: 0.55, drizzle: 0.45, overcast: 0.3, fog: 0.25 };
 /** @param {Course} c */
@@ -471,8 +471,10 @@ export function makeForecast(course, rng, { wind = null, typicalWind = 2, month 
   };
 }
 
+/** the kinds of day (forecast.js) not said by how hard it rains or by the sky @type {Partial<Record<string, string>>} */
+const DAYS = { partly: 'partly cloudy', mist: 'misty', wind: 'windy', heat: 'hot', drizzle: 'drizzle', rain: 'rain', heavy: 'heavy rain', sleet: 'sleet', snow: 'snow' };
 /** @param {Forecast} fc */
-const skyWords = (fc) => (fc.rain0 > 0 ? `${intensityWord(fc.rain0)} ${kindWord(fc.kind0, fc.rain0)}` : fc.sky);
+const skyWords = (fc) => (fc.rain0 > 0 ? (fc.type ? DAYS[fc.type] : null) ?? `${intensityWord(fc.rain0)} ${kindWord(fc.kind0, fc.rain0)}` : (fc.type && DAYS[fc.type]) ?? fc.sky);
 
 /** the chance of rain is on the short line (forecastShort) @param {Forecast} fc */
 const rainOnShort = (fc) => fc.rain0 <= 0 && (fc.pRain ?? 0) >= 0.25;
@@ -711,7 +713,7 @@ export class LiveWeather {
   chip() {
     const r = this.rain, w = this.wind.speed;
     let sky = this.fc.sky === 'clear' && !this.rainFrom ? 'Dry' : 'Dry, cloudy';
-    if (this.fog > 0.4) sky = 'Fog';
+    if (this.fog > 0.4) sky = 'Fog'; else if (this.fc.type === 'mist' && !this.rainFrom) sky = 'Mist';
     if (r > 0.05) sky = `${cap(intensityWord(r))} ${kindWord(this.kind, r)}`;
     const firm = this.wet + this.off < -0.12;
     const ground = this.ground(['ground firm', 'ground soft', 'ground heavy', 'snow lying'], firm);
@@ -737,7 +739,7 @@ export class LiveWeather {
     /** @param {WeatherEvent['say']} say */
     const find = (say) => this.events.find((e) => e.say === say);
     const K = kindWord(peak.kind, peak.rain);
-    if (peak.rain < 0.06) return ({ fog: 'Fog, dry', clear: 'Dry and clear', overcast: 'Dry, overcast' })[this.fc.sky];
+    if (peak.rain < 0.06) return ({ partly: 'Dry, partly cloudy', mist: 'Mist, dry', wind: 'Dry and windy', heat: 'Dry and hot' })[/** @type {'mist'} */ (this.fc.type)] ?? ({ fog: 'Fog, dry', clear: 'Dry and clear', overcast: 'Dry, overcast' })[this.fc.sky];
     if (first.rain >= 0.06 && last.rain >= 0.06) {
       if (peak.rain - first.rain <= 0.2) return `${cap(intensityWord(peak.rain))} ${K} throughout`;
       const by = km(find('heavier')?.f ?? peak.f);
