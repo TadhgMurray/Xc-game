@@ -244,7 +244,7 @@ function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) 
  * @property {Team|null} [team]
  * @property {number} [leg]
  * @property {string} [meetName]
- * @property {import('../data/hours.js').Hour} [hour]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour]
  * @property {boolean} [raceDay]
  * @property {number|null} [goal]
  * @property {string|null} [nation]
@@ -281,7 +281,7 @@ export function relayTeamCount(k, field, course = null) {
 const GOAL_BY = { varsity: (n) => Math.ceil(n / 2), star: () => 3, phenom: () => 1 };
 /**
  * @param {{ course: Course, divKey: DivKey, relay: string, field?: string, me?: Athlete|null, team?: Team|null,
- *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour }} o
+ *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour | 'random' }} o
  */
 export function quickRelay({ course, divKey, relay, field = 'inv', me = null, team = null, leg = 0,
     goalBy = 'star', meetName = '', seed, hour }) {

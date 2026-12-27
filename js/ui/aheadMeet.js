@@ -23,7 +23,7 @@ import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 /** whether the page of now is still the one shown */
 const onPage = () => { const page = document.querySelector('.screen.on')?.firstElementChild; return () => !!page?.isConnected; };
 
-/** @param {{ course: Coming['course'], distance: number, entrants: unknown[], divKey?: string, meetName?: string, hour?: Coming['hour'] }} o a race all but built @returns {Coming} */
+/** @param {{ course: Coming['course'], distance: number, entrants: unknown[], divKey?: string, meetName?: string, hour?: Coming['hour'] | 'random', seed?: number }} o a race all but built @returns {Coming} */
 export const coming = (o) => ({ course: o.course, distance: o.distance, n: o.entrants.length, hour: hourOfSetup(o) });
 /** What any race over a course needs, on its way. @param {{ id: string }} course @param {boolean} [solo] yours alone: fetched where it'll be drawn */
 export function aheadLoad(course, solo) {
