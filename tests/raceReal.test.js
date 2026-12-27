@@ -27,8 +27,8 @@ G.AudioContext = Ctx; G.OfflineAudioContext = Ctx;
 let counting = false;
 G.document = { baseURI: 'http://x/', hidden: false, addEventListener() {}, getElementById: () => null, querySelector: () => (counting ? {} : null), querySelectorAll: () => [] };
 G.window = { addEventListener() {} };
-G.fetch = (/** @type {string} */ u) => { const f = u.split('/').pop() ?? ''; asked.push(f); if (down) return Promise.reject(new Error('away')); return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(fs.readFileSync(new URL(`../data/sound/${f}`, import.meta.url), 'utf8'))), arrayBuffer: () => Promise.resolve({ name: f }) }); };
-const { sound } = await import('../js/audio.js'), { REAL, settled } = await import('../js/raceReal.js'), { BAND, Band } = await import('../js/music/band.js'), { herd } = await import('../js/raceHerd.js');
+G.fetch = (/** @type {string} */ u) => { const f = u.split('/').pop() ?? ''; asked.push(f); if (down) return Promise.reject(new Error('away')); return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(fs.readFileSync(new URL(`../data/sound/${f}`, import.meta.url), 'utf8'))), arrayBuffer: () => Promise.resolve({ name: f, slice() { return this; } }) }); };
+const { sound } = await import('../js/audio.js'), { REAL, settled } = await import('../js/raceReal.js'), { BAND, Band, nextEight } = await import('../js/music/band.js'), { herd } = await import('../js/raceHerd.js');
 const ORDER = [...BAND.songs], wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** @param {string} kind @param {{ from?: number, lead?: number, secs: number, speed?: number, on?: boolean, set?: (real: any, P: any) => void }} o */
@@ -112,10 +112,18 @@ test('the music through a race: in after the gun, the last 400 on a bar, its end
   b.setScene('race', 0.4); b.play(); for (let k = 0; k < 40; k++) { b.race(race, r, o); await wait(k > 28 ? 2 : 0); }
   assert.equal(played.length, 0, 'before the gun'); const L = /** @type {any} */ (b.bar);
   const go = async (/** @type {number} */ secs) => { for (let k = 0; k < secs * 60; k++) { now += 1 / 60; race.t += 1 / 60; if (!r.done) r.s += 0.1; if (r.s >= 1000) r.done = true; b.race(race, r, o); if (k % 12 === 0) b.pump(); if (k % 600 === 0) await wait(); } };
-  await go(260); assert.equal(b.beside, true); b.setScene('menu', 0.3); assert.equal(b.beside, false, 'left at the race\'s level'); b.pause(); const P = played.map((p) => p.name.split('-')[1]).filter((x, i, a) => x !== a[i - 1]);
+  await go(260); assert.equal(b.beside, true); b.setScene('menu', 0.3); assert.equal(b.beside, false, 'left at the race\'s level'); b.pause(); const P = played.map((p) => p.name.split('-')[1].replace(/^[qmfxt]\d$/, 'race')).filter((x, i, a) => x !== a[i - 1]);
   assert.deepEqual(P, ['race', 'last', 'end', 'menu']);
   const first = played[0], last = /** @type {any} */ (played.find((p) => p.name === 'chase-last')); assert.ok(first.at > 10.9 && first.at < 11.2, `in at ${first.at - 10}`);
-  const bars = (last.at - first.at) / L.race; assert.ok(Math.abs(bars - Math.round(bars)) < 0.05 || played.filter((p) => p.name === 'chase-race').length > 1, `${bars} bars`);
+  const bars = (last.at - first.at) / L.race; assert.ok(Math.abs(bars - Math.round(bars)) < 0.05, `${bars} bars`);
+});
+test('a race\'s music, eight bars at a time: quiet and big, on the beat of the one before, fetched as it comes, and hardly the same twice', async () => {
+  BAND.songs = ['drumline']; now = 10; asked = []; played.length = 0; const b = new Band(/** @type {any} */ (new Ctx()), /** @type {any} */ (node())), race = /** @type {any} */ ({ t: 0, D: 8000 }), r = /** @type {any} */ ({ s: 0, done: false }), o = { paused: false, speed: 1, beside: true };
+  b.setScene('race', 0.4); b.play(); for (let k = 0; k < 300 * 60; k++) { if (k > 60) { now += 1 / 60; race.t += 1 / 60; r.s += 0.09; } b.race(race, r, o); if (k % 12 === 0) { b.pump(); await wait(); } if (k === 60 * 30) assert.ok(asked.length < 8, `${asked.length} files in the first half minute`); }
+  b.pause(); BAND.songs = ORDER; const L = /** @type {any} */ (b.bar).race * 8, S = played.filter((p) => p.name[9] !== 't'), T = played.filter((p) => p.name[9] === 't'); assert.ok(S.length > 18, `${S.length}`); assert.equal(new Set(asked).size, asked.length, 'fetched twice');
+  S.forEach((p, i) => { if (i) assert.ok(Math.abs(p.at - S[i - 1].at - L) < 0.001, `a gap at ${i}`); }); for (const p of T) assert.ok(S.some((q) => q.at === p.at), 'a tune off by itself');
+  const had = /** @type {import('../js/music/band.js').Eight[]} */ ([]); for (let k = 0; k < 110; k++) had.push(nextEight(had)); // (an 8K at 1x, 25 minutes)
+  had.forEach((e, i) => { if (i) { assert.notEqual(e.back, had[i - 1].back); if (e.tune) { assert.notEqual(e.tune, had[i - 1].tune); assert.ok(!had.slice(Math.max(0, i - 20), i).some((x) => x.back === e.back && x.tune === e.tune), `${e.back} with ${e.tune} again at ${i}`); } } });
 });
 test('the songs: Chase first and every other one, never the same twice running; one picked is the only one', () => {
   BAND.songs = ORDER; const b = new Band(/** @type {any} */ (new Ctx()), /** @type {any} */ (node())), L = [b.song]; for (let k = 0; k < 11; k++) { b.setScene('race', 0.4); b.setScene('menu', 0.3); L.push(b.song); }
@@ -125,5 +133,5 @@ test('the songs: Chase first and every other one, never the same twice running; 
 });
 test('every file there is a place for is there', () => {
   for (const f of Object.keys(CUTS)) assert.ok(fs.existsSync(new URL(`../data/sound/${f}.mp3`, import.meta.url)), f);
-  for (const s of ['chase', 'drumline', 'night']) for (const k of ['menu', 'race', 'last', 'end']) assert.ok(fs.existsSync(new URL(`../data/sound/${s}-${k}.mp3`, import.meta.url)), `${s}-${k}`);
+  for (const s of ['chase', 'drumline', 'night']) for (const k of ['menu', 'last', 'end', 'q1', 'q2', 'm1', 'm2', 'f1', 'f2', 'x1', 'x2', 't1', 't2', 't3', 't4', 't5', 't6']) assert.ok(fs.existsSync(new URL(`../data/sound/${s}-${k}.mp3`, import.meta.url)), `${s}-${k}`);
 });
