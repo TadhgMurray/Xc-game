@@ -9,6 +9,8 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from
 import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
+import { misty, mistOn } from './mist.js';
+import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
@@ -16,13 +18,16 @@ import {
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
-import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
-import { sunIn, easeTo } from './skyEase.js';
+import { pxFieldSide, pxCourseSide, pxLine } from './pixelGround.js';
+import { cloudedOver, fillSky, skyStops } from './skyFill.js';
+import { sideLamps } from './lightOver.js';
+import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
-import { sideMapGround, sideBuildings } from './sideAerial.js';
+import { sideMapGround } from './sideAerial.js';
+import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -56,6 +61,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (bits) yield;
   ground(sc, ctx, s0, s1);
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1, false);
+  if (misty(sc)) mistOn(sc, ctx, sc.horizonY + (sc.H - sc.insetBottom) * 0.06);
   if (bits) yield;
   backObjects(sc, ctx, s0, s1);
   if (bits) yield;
@@ -64,6 +70,7 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   if (isXc(sc)) sideShadows(sc, ctx, s0, s1, true);
   drawWet(sc, ctx, s0, s1);
   if (bits) yield;
+  if (sc.light?.lamps && isXc(sc)) sideLamps(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
   sideGates(sc, ctx, s0, s1, 'back');
   if (bits) yield;
@@ -90,12 +97,16 @@ function sky(sc, ctx) {
   const [sxp, syp, col] = theme.sun, sunX = W * sxp, sunY = H * syp;
   // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
   // seconds the rain takes to build, rather than switching it off in one frame
-  const ov = (sc.sunE = easeTo(sc.sunE, sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0), sc.dtLast));
+  const lowSun = sc.light.hour === 'morning' || sc.light.hour === 'evening';
+  const ov = (sc.sunE = easeTo(sc.sunE, cloudedOver(sc), sc.dtLast));
   if (sc.pixel) {
-    // the pixel style: the sky in flat bands, the sun's glow in flat rings
-    bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, sc.horizonY + Hv * 0.1, W, 8, 0, H, sc.dpr);
-    for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
-      disc(ctx, sunX, sunY, r * H * (1 + 0.3 * ov), rgba(col, al * (1 - 0.4 * ov)));
+    // (the pixel style: its glow is in what the sky is filled with no harder than the sky itself, in no rings)
+    const st = sc.race.weather?.state(), foot = sc.horizonY + Hv * 0.1;
+    fillSky(sc, ctx, skyStops(theme, { dark: st?.dark ?? 0, fog: st?.fog ?? 0, cloud: ov }), foot, [foot, H - foot]);
+    if (!lowSun && ov < 1) {
+      const r = H * 0.42, g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, r);
+      g.addColorStop(0, rgba(col, 0.42 * (1 - ov))); g.addColorStop(0.3, rgba(col, 0.2 * (1 - ov))); g.addColorStop(0.65, rgba(col, 0.06 * (1 - ov))); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(Math.max(0, sunX - r), 0, r * 2, Math.min(foot, sunY + r));
     }
   } else {
     ctx.fillStyle = sc.skyGrad; ctx.fillRect(0, 0, W, H);
@@ -104,7 +115,8 @@ function sky(sc, ctx) {
     g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
+  if (lowSun) drawSun(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, ahead: false, clear: 1 - ov });
+  else if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
@@ -116,8 +128,10 @@ function sky(sc, ctx) {
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
   const farT = sc.side?.far ?? sc.farTreeTile;
   tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.22, [foot - farT.height / sc.dpr]);
+  const real = farBuildings(sc, ctx, foot, false, () => landmarks(sc, ctx, foot, true)); // (the drawn ones behind what really stands there)
   if (isXc(sc)) drawSideMid(sc, ctx); // a nearer tree line, then tents and buses at the field's edge
-  landmarks(sc, ctx, foot, true);
+  if (!real) landmarks(sc, ctx, foot, true);
+  farBuildings(sc, ctx, foot, true);
 }
 
 /** a tile scrolled by `scroll` pixels, repeated across the view @param {Scene} sc @param {Ctx} ctx
@@ -179,8 +193,9 @@ function stadium(sc, ctx) {
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);
     if (x == null || pr.k !== 'mast') continue;
-    drawMast(ctx, x, base, Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3),
-      mix('#f6f3df', haze, 0.15));
+    const up = Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2));
+    drawMast(ctx, x, base, up, mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
+    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.12 });
   }
   stands(sc, ctx, opp, (k) => kindH({ grand: sh, open: sh, none: tileH * 0.7 }, k));
   // the scoreboard stands on the infield, in front of the far side
@@ -190,6 +205,7 @@ function stadium(sc, ctx) {
     const bw = Math.min(sc.W * 0.13, 150), bhgt = bw * 0.42, y1 = base - Math.min(sh * 0.45, bhgt * 0.8);
     drawBoard(ctx, x - bw / 2, y1 - bhgt, x + bw / 2, y1, base + 4, boardInfo(sc.race), { frame: mix('#3a4048', haze,
       0.2) });
+    sc.shining.board = [x - bw / 2, y1 - bhgt, x + bw / 2, y1];
   }
 }
 
@@ -225,6 +241,7 @@ function landmarks(sc, ctx, baseY, near) {
     fog = sc.course.weather === 'fog';
   for (const lm of [...sc.lms].sort((a, b) => b.dist - a.dist)) {
     if (near !== (lm.dist < 400 || !!lm.open)) continue;
+    if (lm.kind === 'greatballoon' && inPlace(sc, 'great park balloon')) continue; // (it stands where it really is, and nowhere else)
     // this landmark's nearest race position, on the lap the camera is on
     let s = lm.p - tr.offset; s += Math.round((sc.camS - s) / tr.lap) * tr.lap;
     // low buildings get a minimum height so they show over the tree line
@@ -357,9 +374,11 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
+    items); items.push(...fieldBuildings(sc)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
+  const hung = sc.pixel ? items.filter((it) => 'type' in it && it.type === 'banner') : []; // (in front of the tape they hang from: it ran across their letters)
   for (const it of items) {
+    if (hung.includes(it)) continue;
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
@@ -372,6 +391,7 @@ function backObjects(sc, ctx, s0, s1) {
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
+  for (const it of hung) if ('draw' in it) it.draw(sc, ctx, 0, 0, 1, it);
   for (const f of tr.features) {
     const len = f.len ?? 0;
     if (f.type === 'bridge' && f.at + len / 2 > s0 && f.at - len / 2 < s1) {
@@ -427,7 +447,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     if (off) ends.push(s);
     was = s; off = false;
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
-      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
+      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(sc.vd(s, d)); // (as wide a start is squeezed: at its own depth the tape hung low, across its banners)
     runs[runs.length - 1].push(sc.sx(s), y);
   }
   for (const r of runs) {
@@ -442,7 +462,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   for (const s of posts) {
     const d = depthFn(s);
     if (d == null) continue;
-    const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
+    const k = sc.depthScale(sc.vd(s, d)) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
     if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
@@ -794,7 +814,7 @@ function ring(sc, ctx, r, [x, y], kpx) {
   ctx.strokeStyle = r.isPlayer ? r.tag ?? '#e2231a' : 'rgba(255,255,255,0.85)';
   ctx.lineWidth = Math.max(1.5, kpx * 0.05);
   ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
-  sc.steady.shade(x, y, 0.53 * kpx, 0.16 * kpx);
+  sc.steady.shade(x, y, 0.5 * kpx, 0.13 * kpx, ctx.lineWidth);
 }
 
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */

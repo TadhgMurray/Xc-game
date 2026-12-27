@@ -28,7 +28,7 @@ import {
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
  * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
- *   staged?: unknown },
+ *   staged?: unknown }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -236,8 +236,11 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
   // room for an outside water jump
   const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
+  // (the grass past it, over the foot of the boards farther on)
+  const w = view.vergeW(a);
+  view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
   /** @type {Side['quad']} */
   const quad = (o1, h1, o2, h2, col) => {
