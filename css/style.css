@@ -1133,7 +1133,7 @@ div:has(> #a-map), div:has(> #a-prof) { box-shadow: 0 0 0 3px var(--ink), 6px 6p
 .mus-eq.on i:nth-child(3) { animation-duration: 1.1s; animation-delay: -.6s; }
 @keyframes mus-eq { from { height: 2px; } to { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .mus-eq.on i { animation: none; height: 100%; } }
-@media (max-width: 560px) { .mus-fab .mus-fab-l { display: none; } .mus-fab > span { grid-template-columns: auto; padding: 8px 8px 9px; } }
+@media (max-width: 560px) { .mus-fab .mus-fab-l:not(.wait) { display: none; } .mus-fab > span { grid-template-columns: auto; padding: 8px 8px 9px; } }
 
 /* the effort reading: room for "112.5%" at every size, the gauges still lined up */
 .gauge-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; }
