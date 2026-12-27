@@ -219,7 +219,7 @@ export class Scene {
     /** @type {CanvasPattern | null} */ this.grain = null;
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
-    /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
+    /** a low sun: where it is in the picture, how strong, how clear the sky, how long it has been looked at, and how much of it a building hides, 0 to 1 (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0, hid: 0 };
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
@@ -1094,7 +1094,7 @@ export class Scene {
    * @param {ImageData} [px] its pixels, if they are at hand */
   blit(out, img, w, h, px) {
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
-    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow };
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow, px };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);
@@ -1147,9 +1147,9 @@ export class Scene {
 
   /** @param {number} s */
   inWoods(s) { return this.track.terr[this.track.idx(s)] === 'woods'; }
-  /** @param {number} s @param {number} [pad] */
+  /** on a bridge, or in a barn: no tape, fan or grass beside the way there @param {number} s @param {number} [pad] */
   onBridge(s, pad = 0) {
-    return this.track.features.some((f) => f.type === 'bridge' && Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad);
+    return this.track.features.some((f) => (f.type === 'bridge' ? Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad : f.type === 'barn' && s > f.at - pad && s < f.at + (f.len ?? 0) + pad));
   }
 
   /** whether meter s is on a roof the course runs over (nothing grows on the glass front below) @param {number} s */

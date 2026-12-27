@@ -112,6 +112,8 @@ def build(D, only=()):
 // (what a station can't see, high cloud, is from NASA's CERES satellites).
 // turns: the chance that it is wet an hour later when dry, when gray, and dry when wet. winds: percent from the north, northeast ...
 // northwest. early: how often in 10,000 there is mist, and fog, at 7 and 8 in the morning; and haze, of all fair hours.
+// THE ODDS OF A PLACE STAY AS THEY ARE once players have them: the race of the day and a career's meets are worked out from them each
+// time, so others would change races already run. New places are only added.
 /** @typedef {{'snow'|'sleet'|'heavy'|'rain'|'drizzle'|'fog'|'mist'|'heat'|'wind'|'clear'|'partly'|'overcast'}} WxKind */
 /** @type {{WxKind[]}} */
 export const KINDS = {json.dumps(KINDS).replace('"', "'")};

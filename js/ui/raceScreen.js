@@ -726,7 +726,7 @@ export class RaceView {
     const { app, race, mode, myTeam, opts } = this;
     if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
   /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
   lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }
@@ -1095,7 +1095,8 @@ export class RaceView {
     else if (this.hand?.gone) this.dropHand();
     if (!state.warm) {
       if (sheet && !state.raceMade) { state.raceMade = true; this.warmRace(0); } // (making it is one long piece: here, where frames are full)
-      const t0 = performance.now(), lim = FILM ? 20000 : (sheet || state.paused ? 24 : 20);
+      // (filmed too it may not spin on for long: what it waits for may only come once the frame is over, and 20 s of it took 4 GB)
+      const t0 = performance.now(), lim = FILM ? 400 : (sheet || state.paused ? 24 : 20);
       if (hand) { /* (it makes it ready itself) */ } else if (!FILM && this.pump.on(warmUp)) state.warm = this.pump.done; // (made between the frames: warmPump.js)
       else while (!(state.warm = warmUp()) && performance.now() - t0 < lim && !waitedSince(t0));
     }

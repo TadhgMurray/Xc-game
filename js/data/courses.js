@@ -24,7 +24,7 @@ export const TERRAIN = {
   paved: { label: 'Paved', cost: 0.97, mudBase: 0.0 },
   gravel: { label: 'Gravel', cost: 1.0, mudBase: 0.1 },
   sand: { label: 'Sand', cost: 1.1, mudBase: 0.0 },
-  track: { label: 'Track', cost: 1.05, mudBase: 0.0, track: true }, // calibrated to real winning times (see README)
+  track: { label: 'Track', cost: 1.05, mudBase: 0.0, track: true }, // calibrated to real winning times (see docs/times.md)
 };
 
 /** @type {Course[]} */

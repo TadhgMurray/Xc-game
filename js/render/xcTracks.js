@@ -65,9 +65,13 @@ export function trackPieces(v, o) {
   const F = FIELDS[v.sc.course.id] ?? {}, end = o.str / 2 + o.r, L = ovalAround(o);
   /** the field from a0 to a1 along, curb to curb (and a little under it) @param {number} a0 @param {number} a1 */
   const field = (a0, a1) => {
-    const n = Math.max(1, Math.ceil((a1 - a0) / 3));
+    // (a row every 3 m of the curb, not of the way along: around a bend's end those were 14 m of the curb apart, and between them,
+    // straight across, a strip up to a meter and a half wide of the ground under it all showed inside the curb)
+    const arc = (/** @type {number} */ a) => Math.sign(a) * (Math.min(Math.abs(a), o.str / 2) + o.r * Math.asin(Math.min(1, Math.max(0, Math.abs(a) - o.str / 2) / o.r)));
+    const back = (/** @type {number} */ q) => Math.sign(q) * (Math.min(Math.abs(q), o.str / 2) + o.r * Math.sin(Math.max(0, Math.abs(q) - o.str / 2) / o.r));
+    const q0 = arc(a0), q1 = arc(a1), n = Math.max(1, Math.ceil((q1 - q0) / 3));
     return Array.from({ length: n + 1 }, (_, i) => {
-      const a = a0 + ((a1 - a0) * i) / n, past = Math.max(0, Math.abs(a) - o.str / 2), h = Math.sqrt(Math.max(0, o.r ** 2 - past ** 2)) + 0.3;
+      const a = i === n ? a1 : back(q0 + ((q1 - q0) * i) / n), past = Math.max(0, Math.abs(a) - o.str / 2), h = Math.sqrt(Math.max(0, o.r ** 2 - past ** 2)) + 0.3;
       return row(from(o, a, -h), from(o, a, h), 18);
     });
   };
@@ -127,6 +131,18 @@ export function alongside(v, p, x, y, m) {
   const dx = x - v.X[p], dy = y - v.Y[p], tx = v.TX[p], ty = v.TY[p], l = dx * tx + dy * ty;
   return l > 2.5 + m || l < -(p - v.sc.track.offset >= 0 && p - v.sc.track.offset < 2 ? 10 : 2.5 + m) ? -1 : v.hwL[p] + m - Math.abs(dx * ty - dy * tx);
 }
+/** How far out the rail of a footbridge the course runs over stands: at its edge, or past it where the way bends, clear of
+ * the runners (structures.js pathDeck; its planks go on to it, chaseGL.js courseMesh). @param {import('./chase.js').ChaseView} v
+ * @param {number} s @param {number} sd -1 the left, 1 the right */
+export function railOut(v, s, sd) {
+  const q = v.at(s), p = Math.round(v.lapPos(s));
+  let o = v.hw(s);
+  for (let k = 0; k < 12; k++, o += 0.15) {
+    const [x, y] = v.side(q, sd * (o + 0.12));
+    if ([-4, -3, -2, -1, 0, 1, 2, 3, 4].every((e) => alongside(v, (p + e + v.lap) % v.lap, x, y, 0.2) <= 0)) break;
+  }
+  return o;
+}
 
 /** whether a point is on the way from one lap to the next, or within m of it @param {View} v @param {number} x @param {number} y @param {number} m */
 export function onLink(v, x, y, m) {
@@ -156,7 +172,14 @@ export function groundOf(v) {
     } else {
       const [A, B] = /** @type {[number[][], number[][]]} */ (g.band);
       rows = [];
-      for (let i = 0; i + 1 < A.length; i++) {
+      // (each side curved through its points, as many places down one as down the other)
+      if (g.curve) {
+        const w = Math.max(...A.map((p, k) => Math.hypot(p[0] - B[k][0], p[1] - B[k][1]))), m = Math.max(2, Math.ceil(w / 6));
+        for (let i = 0; i + 1 < A.length; i++) {
+          const n = Math.max(1, Math.ceil(Math.max(Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]), Math.hypot(B[i + 1][0] - B[i][0], B[i + 1][1] - B[i][1])) / 1.5));
+          for (let k = i ? 1 : 0; k <= n; k++) rows.push(row(curveAt(A, i, k / n), curveAt(B, i, k / n), m));
+        }
+      } else for (let i = 0; i + 1 < A.length; i++) {
         const n = Math.max(1, Math.ceil(Math.max(Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]), Math.hypot(B[i + 1][0] - B[i][0], B[i + 1][1] - B[i][1])) / 5));
         const m = Math.max(2, Math.ceil(Math.max(...A.map((p, k) => Math.hypot(p[0] - B[k][0], p[1] - B[k][1]))) / 6)), a = row(A[i], A[i + 1], n), b = row(B[i], B[i + 1], n);
         for (let k = i ? 1 : 0; k <= n; k++) rows.push(row(a[k], b[k], m));
@@ -166,6 +189,17 @@ export function groundOf(v) {
   });
   LAID.set(id, out);
   return out;
+}
+
+/** t of the way from point i of an open line to the next, on the curve through them all (by the root of how far apart they are:
+ * no loop nor overshoot where a short piece meets a long one) @param {number[][]} P @param {number} i @param {number} t */
+function curveAt(P, i, t) {
+  const b = P[i], c = P[i + 1], a = P[i - 1] ?? [2 * b[0] - c[0], 2 * b[1] - c[1]], d = P[i + 2] ?? [2 * c[0] - b[0], 2 * c[1] - b[1]];
+  const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.sqrt(Math.hypot(q[0] - p[0], q[1] - p[1])) || 1e-3;
+  const t1 = far(a, b), t2 = t1 + far(b, c), t3 = t2 + far(c, d), u = t1 + (t2 - t1) * t;
+  const on = (/** @type {number[]} */ p, /** @type {number[]} */ q, /** @type {number} */ u0, /** @type {number} */ u1) => [0, 1].map((k) => (p[k] * (u1 - u) + q[k] * (u - u0)) / (u1 - u0));
+  const ab = on(a, b, 0, t1), bc = on(b, c, t1, t2), cd = on(c, d, t2, t3);
+  return on(on(ab, bc, 0, t2), on(bc, cd, t1, t3), t1, t2);
 }
 
 /** a line of points [x, y, width] with a point every 4 m or so, curved through them @param {number[][]} P @param {boolean} ring */
@@ -193,7 +227,7 @@ function squaresOf(v) {
   const id = v.sc.course.id, got = SQUARES.get(id);
   if (got) return got;
   /** @type {Map<number, number[][][]>} */ const M = new Map();
-  const four = groundOf(v).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
+  const four = groundOf(v).filter(({ g }) => !g.litter).flatMap(({ rows }) => rows.slice(1).map((b, i) => [rows[i][0], rows[i][b.length - 1], b[b.length - 1], b[0]]));
   for (const q of four) {
     const lo = (/** @type {number} */ k) => Math.floor((Math.min(...q.map((p) => p[k])) - 1) / SQ), hi = (/** @type {number} */ k) => Math.floor((Math.max(...q.map((p) => p[k])) + 1) / SQ);
     for (let x = lo(0); x <= hi(0); x++) for (let y = lo(1); y <= hi(1); y++) { const k = sq(x, y); M.set(k, [...M.get(k) ?? [], q]); }

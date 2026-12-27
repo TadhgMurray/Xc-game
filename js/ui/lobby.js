@@ -454,8 +454,8 @@ function setupHtml(S) {
     <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}</div>
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : teamsBlock(s, tier)}
-    ${c?.indoor ? '' : `<div><span class="label">Time of day</span>${seg('hour', PICKS, s.hour ?? 'random')}</div>`}
     ${trk ? '' : `<div><span class="label">Weather</span>${seg('wx', [['random', 'Random'], ...wxChoices(c), ['settled', 'Settled']], wxShown(s))}</div>`}
+    ${c?.indoor ? '' : `<div><span class="label">Time of day</span>${seg('hour', PICKS, s.hour ?? 'random')}</div>`}
     <div id="lb-speed">${speedOf(S)}</div>
     <div><span class="label">Who can join</span>${seg('pub', [['0', 'With the code'], ['1', 'Anyone']], S.lobby.pub ? '1' : '0')}</div>
     <div><label class="label" for="lb-lname">Race name</label><input type="text" id="lb-lname" maxlength="24" autocomplete="off" value="${esc(S.lobby.name)}" placeholder="${esc(`${meOf(S).name}'s race`)}"></div>

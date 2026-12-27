@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { darken, darkOf, Q } from '../js/render/lightOver.js';
+import { hungOf, lampsOf } from '../js/render/light.js';
 
 /** @param {number} width @param {number} height @param {(x: number, y: number, k: number) => number} f */
 const pic = (width, height, f) => /** @type {ImageData} */ (/** @type {unknown} */ ({
@@ -48,4 +49,12 @@ test('a lamp\'s light is brightest at its own post, less with every meter from i
   sc.track.features = [{ type: 'bridge', at: 0, len: D }]; sc.track = { ...sc.track };
   const none = /** @type {ImageData} */ (darkOf(sc, 200)), dark = at(180);
   assert.equal(none, M); assert.ok(between > dark + 40, `between two of them it is lit too: ${between}, ${dark} with none`);
+});
+
+test('in a barn no floodlight stands: its own strings of lights hang all through it', () => {
+  const tr = { D: 400, lapAt: Float64Array.from({ length: 401 }, (_, s) => s), features: [{ type: 'barn', at: 200, len: 23 }] };
+  assert.ok(lampsOf(tr).length > 5 && !lampsOf(tr).some(({ s }) => s > 199 && s < 224));
+  const L = hungOf(tr);
+  assert.ok(L.length > 3 && L.every((s) => s > 200 && s < 223));
+  assert.equal(hungOf({ D: 400, features: [] }).length, 0);
 });

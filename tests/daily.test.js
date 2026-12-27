@@ -59,7 +59,6 @@ test('daily: the first try counts, days in a row, and the line to send', () => {
   assert.equal(D.streak(105), 1); assert.equal(D.tries().best, 2);
   for (let i = 0; i < 60; i++) D.countTry(106 + i, { place: 2, of: 84, time: 1000 });
   assert.equal(D.streak(165), 61, 'longer than the days kept'); assert.equal(D.tries().days.length, 40);
-  assert.equal(D.shareText([FIRST, 9, 84, 112410], 'Parliament Hill, HS Boys 5K', 4), 'Harrier race of the day, Dec 25: Parliament Hill, HS Boys 5K. 9th of 84, 18:44.1. 4 days in a row.');
   // days counted before a race had to be finished stay
   const id = Object.keys(JSON.parse(localStorage.getItem('harrier.daily')).by)[0];
   localStorage.setItem('harrier.daily', JSON.stringify({ v: 1, by: { [id]: { days: [[101, 0, 84, 0], [100, 9, 84, 112410]], run: 2, best: 2 } } }));

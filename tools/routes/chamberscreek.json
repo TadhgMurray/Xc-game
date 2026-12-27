@@ -1,0 +1,37 @@
+{
+ "id": "chamberscreek",
+ "lap": 10098,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {},
+ "races": {
+  "10000": {
+   "who": "pro and open men (3K, 3K, 2K, 2K)",
+   "official": 10000.0,
+   "run": [
+    ["lap", 4098, 10098],
+    ["lap", 0, 4032]
+   ],
+   "length": 10032,
+   "source": "2024 USATF National Club Championships course map and its key: 6K two 3K loops, 8K two 3K and one 2K, 10K two 3K and two 2K"
+  },
+  "8000": {
+   "who": "college men (3K, 3K, 2K)",
+   "official": 8000.0,
+   "run": [
+    ["lap", 4098, 10098],
+    ["lap", 2016, 4032]
+   ],
+   "length": 8016,
+   "source": "2024 USATF National Club Championships course map and its key: 6K two 3K loops, 8K two 3K and one 2K, 10K two 3K and two 2K"
+  },
+  "6000": {
+   "who": "women (3K, 3K)",
+   "official": 6000.0,
+   "run": [
+    ["lap", 4098, 10098]
+   ],
+   "length": 6000,
+   "source": "2024 USATF National Club Championships course map and its key: 6K two 3K loops, 8K two 3K and one 2K, 10K two 3K and two 2K"
+  }
+ }
+}

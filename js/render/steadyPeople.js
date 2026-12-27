@@ -150,19 +150,21 @@ export class SteadyPeople {
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
    * One small draw a rectangle, none over another: a clip to all of them cost a graphics card three whole screens more.
    * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
-   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number, end?: number }} o end: the
+   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number, end?: number, px?: ImageData }} o px: img's pixels, if they are at hand; end: the
    * first art row the page covers (nothing is drawn from there on, and the people's mask would be left black) */
-  blit(out, img, { dx, dy, w, h, A, sub, css, end = Infinity }) {
+  blit(out, img, { dx, dy, w, h, A, sub, css, end = Infinity, px: pic }) {
     const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
     if (this.n && (px !== dx || py !== dy)) {
       const o = { px, py, css, A }, W = Math.round(w / A), H = Math.min(Math.round(h / A), end), n = this.cut(W, H, o), R = this.rects, [l, t, r, b] = this.part;
       if (n) {
-        this.people(W, H, o); this.edges(W, H, Math.sign(px - dx), Math.sign(py - dy));
+        this.people(W, H, o); 
+        const of = pic?.width === W ? new Uint32Array(pic.data.buffer, pic.data.byteOffset, pic.width * pic.height) : null; // (their colors straight in, no canvas drawn over another)
+        this.edges(W, H, Math.sign(px - dx), Math.sign(py - dy), of);
         const { them, rope, side, over } = this.parts, lay = (/** @type {typeof them} */ q, /** @type {number} */ x, /** @type {number} */ y) => {
-          if (q.any) out.drawImage(only(q, img, this.part, x, y), l, t, r - l, b - t, dx + l * A, dy + t * A, (r - l) * A, (b - t) * A);
+          if (q.any) out.drawImage(only(q, of ? null : img, this.part, x, y), l, t, r - l, b - t, dx + l * A, dy + t * A, (r - l) * A, (b - t) * A);
         };
         lay(side, Math.sign(px - dx), 0); lay(over, 0, Math.sign(py - dy));
-        const P = only(them, img, this.part, 0, 0);
+        const P = only(them, of ? null : img, this.part, 0, 0);
         for (let i = 0; i < n; i += 4) {
           const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
           out.drawImage(P, x, y, cw, ch, px + x * A, py + y * A, cw * A, ch * A);
@@ -217,10 +219,12 @@ export class SteadyPeople {
   }
   /** What goes where, ex and ey being which way (-1 to 1): them, and the edge of their shadow, so its inside, and what lies in it, stays; on
    * the side they come from what is next to them, over what the picture beneath still shows of them there; and the ropes no one is in front of.
-   * @param {number} W @param {number} H @param {number} ex @param {number} ey */
-  edges(W, H, ex, ey) {
+   * @param {number} W @param {number} H @param {number} ex @param {number} ey @param {Uint32Array | null} C the picture's
+   * colors, where they are at hand: what is next to them then goes in side whole, else in side and over, those pixels only marked */
+  // eslint-disable-next-line max-params -- once a frame
+  edges(W, H, ex, ey, C) {
     const M = this.own, K = this.dark, Z = this.part, [l, t, r, b] = Z, { them, side, over, rope } = this.parts, S = this.ropes;
-    const T = clean(them, W, H, Z), X = clean(side, W, H, Z), Y = clean(over, W, H, Z), dy = ey * W;
+    const T = clean(them, W, H, Z), X = clean(side, W, H, Z), Y = C ? X : clean(over, W, H, Z), dy = ey * W;
     const free = (/** @type {number} */ q) => !M[q] && !K[q];
     for (let y = t; y < b; y++) {
       const up = ey && y - ey >= 0 && y - ey < H, on = ey && y + ey < b && y + ey >= t;
@@ -229,19 +233,20 @@ export class SteadyPeople {
         if (!own && !K[q]) continue;
         const back = ex && x - ex >= 0 && x - ex < W, fore = ex && x + ex >= 0 && x + ex < W;
         if (own) {
-          T[q] = ON;
-          if (back && !M[q - ex]) X[q] = ON; else if (up && !M[q - dy]) Y[q] = ON;
-        } else if (back && free(q - ex)) T[q] = X[q] = ON; else if (up && free(q - dy)) T[q] = Y[q] = ON;
-        else if ((fore && free(q + ex)) || (on && free(q + dy))) T[q] = ON;
+          T[q] = C ? C[q] : ON;
+          if (back && !M[q - ex]) X[q] = C ? C[q - ex] : ON; else if (up && !M[q - dy]) Y[q] = C ? C[q - dy] : ON;
+        } else if (back && free(q - ex)) { T[q] = C ? C[q] : ON; X[q] = C ? C[q - ex] : ON; }
+        else if (up && free(q - dy)) { T[q] = C ? C[q] : ON; Y[q] = C ? C[q - dy] : ON; }
+        else if ((fore && free(q + ex)) || (on && free(q + dy))) T[q] = C ? C[q] : ON;
       }
     }
-    them.any = side.any = over.any = true; side.any &&= !!ex; over.any &&= !!ey; rope.any = this.nr > 0;
+    them.any = true; side.any = !!ex || !!C; over.any = !!ey && !C; rope.any = this.nr > 0;
     if (!this.nr) return;
     const P = clean(rope, W, H, Z);
     for (let i = 0; i < this.nr; i += 5) {
       const x0 = Math.max(l, S[i]), x1 = Math.min(r, S[i] + S[i + 2]), y0 = Math.max(t, S[i + 1]), y1 = Math.min(b, S[i + 1] + S[i + 3]), most = ON + S[i + 4];
       // (nor where someone in front of it comes over it, from the pixel before)
-      for (let y = y0; y < y1; y++) for (let k = y * W + x0, e = y * W + x1; k < e; k++) if (M[k] <= most && !(ex && M[k - ex] > most) && !(ey && M[k - dy] > most)) { P[k] = ON; T[k] = 0; }
+      for (let y = y0; y < y1; y++) for (let k = y * W + x0, e = y * W + x1; k < e; k++) if (M[k] <= most && !(ex && M[k - ex] > most) && !(ey && M[k - dy] > most)) { P[k] = C ? C[k] : ON; T[k] = 0; }
     }
   }
   /** the boxes grown out to cells of CELL art pixels, and those cut into rectangles that don't overlap: runs along each row,
@@ -290,13 +295,14 @@ function clean(q, W, H, [, t, , b]) {
   M.fill(0, t * W, b * W);
   return M;
 }
-/** img where the part's pixels are, moved (x, y) art pixels, on its canvas @param {ReturnType<typeof part>} q @param {HTMLCanvasElement} img @param {number[]} at the
+/** img where the part's pixels are, moved (x, y) art pixels, on its canvas @param {ReturnType<typeof part>} q @param {HTMLCanvasElement | null} img (null: its colors are in it already) @param {number[]} at the
  * part of the picture they are in @param {number} dx @param {number} dy @returns {HTMLCanvasElement} */
 function only(q, img, [l, t, r, b], dx, dy) {
-  const c = (q.cv ??= document.createElement('canvas')), mask = /** @type {ImageData} */ (q.mask), { width: w, height: h } = mask, f = img.width / w; // (f: finer people, pixelFine.js)
+  const c = (q.cv ??= document.createElement('canvas')), mask = /** @type {ImageData} */ (q.mask), { width: w, height: h } = mask, f = (img?.width ?? w) / w; // (f: finer people, pixelFine.js)
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   x.putImageData(mask, 0, 0, l, t, r - l, b - t);
+  if (!img) return c;
   // (none from past its edge: its pixels would be half see-through there)
   const x0 = Math.max(l, dx), y0 = Math.max(t, dy), x1 = Math.min(r, w + dx), y1 = Math.min(b, h + dy);
   x.globalCompositeOperation = 'source-atop'; x.imageSmoothingEnabled = false;

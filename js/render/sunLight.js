@@ -96,7 +96,7 @@ export function lookOf(sc, hz) {
   if (dark) { NIGHT.dark = dark; return NIGHT; }
   if (sc.course.indoor || (hour !== 'morning' && hour !== 'evening')) return null;
   const { s, h } = GRADE[hour], D = DULL[hour], L = LOOK, d = sc.dpr, H = (sc.H - sc.insetBottom) * d, [, , k, reach] = at(KIND, S.p), ov = 1 - S.clear;
-  for (let i = 0; i < 3; i++) { L.s[i] = s[i] + (D[i] - s[i]) * ov; L.h[i] = h[i] + (D[i] - h[i]) * ov; L.k[i] = (GOLD[hour][i] / 255) * k * S.clear; }
+  for (let i = 0; i < 3; i++) { L.s[i] = s[i] + (D[i] - s[i]) * ov; L.h[i] = h[i] + (D[i] - h[i]) * ov; L.k[i] = (GOLD[hour][i] / 255) * k * S.clear * (1 - (S.hid ?? 0)); }
   L.x = S.x * d; L.y = S.y * d; L.r = reach * H; L.hz = hz * d; L.end = (0.16 - 0.06 * clamp(S.p - SUN.clear, 0, 1)) * H; // (the bright one's sooner: not over the runners)
   return L;
 }
