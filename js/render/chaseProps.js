@@ -14,6 +14,7 @@ import { rnd as H1, pxLine } from './pixelGround.js';
 import { PixelImage } from './pixelImage.js';
 import { PROJ, SIDE } from './sceneryShared.js';
 import { lampPost } from './lightOver.js';
+import { tallOf } from './light.js';
 import { millFrame } from './structures.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -586,7 +587,7 @@ export function kmPost(v, ctx, s, n) {
 /** a lamp by the course, at night @param {View} v @param {Ctx} ctx @param {number} s @param {number} side */
 export function lamp(v, ctx, s, side) {
   const at = v.lampPlace(s, side), p = at && v.pt(spot(v, s), at[0] * (v.hw(s) + at[1]));
-  if (p && p.k > 0.3 && p.x > -4 * p.k && p.x < v.sc.W + 4 * p.k) lampPost(ctx, p, v.sc.shining, v.sc.artPx / v.sc.devDpr);
+  if (p && p.k > 0.3 && p.x > -4 * p.k && p.x < v.sc.W + 4 * p.k) lampPost(ctx, p, v.sc.shining, v.sc.artPx / v.sc.devDpr, tallOf(at[1]));
 }
 /** where a distance board at s stands on the picture, or null if it isn't drawn @param {View} v @param {number} s */
 const kmAt = (v, s) => { const [sd, off, late] = v.kmPlace(s), p = late && !v._laid ? null : v.pt(spot(v, s), sd * (v.hw(s) + off)); return !p || p.k < 2 || p.d < 3 ? null : p; };

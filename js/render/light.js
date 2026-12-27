@@ -79,6 +79,8 @@ function mist(course, weather) {
 
 /** a lamp every so many meters, on one side and then the other */ export const GAP = 24;
 /** how high they hang, m */ export const LAMP_H = 7.5;
+/** How many times as high one has to be, and as far as it lights, that can only stand so far off (m past the way's edge: a wide start's field is no place for a post) @param {number} o */
+export const tallOf = (o) => 1 + Math.max(0, o - 9) / 18;
 /** @type {WeakMap<object, Lamp[]>} */ const LAMPS = new WeakMap();
 /** The lamps along a race's course: at the same places of the way each time around, none on a bridge or under a roof. @param {any} tr its track @returns {Lamp[]} */
 export function lampsOf(tr) {

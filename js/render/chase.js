@@ -2211,7 +2211,7 @@ export class ChaseView {
     const C = (this._lampX ??= new Map()), had = C.get(s), a = this.at(s), hw = this.hw(s);
     if (had !== undefined || !this.ropes) return had ?? null;
     /** @type {[number, number] | null} */ let to = null;
-    find: for (let o = 2.6; o < 26; o += o < 9 ? 0.8 : 2) for (const sd of [side, -side]) {
+    find: for (let o = 2.6; o < 50; o += o < 9 ? 0.8 : 2) for (const sd of [side, -side]) {
       const [x, y] = this.side(a, sd * (hw + o));
       if (this.builtAt(x, y) || this.wetAt(x, y, 0.5) || this.ropes.clear(x, y, false) < 0.8) continue;
       to = [sd, o]; break find;

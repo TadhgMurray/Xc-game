@@ -1,7 +1,7 @@
 // A night's light on the picture (js/render/lightOver.js darken): as the palette pass's shader has it, a small picture of light, blended.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { darken, Q } from '../js/render/lightOver.js';
+import { darken, darkOf, Q } from '../js/render/lightOver.js';
 
 /** @param {number} width @param {number} height @param {(x: number, y: number, k: number) => number} f */
 const pic = (width, height, f) => /** @type {ImageData} */ (/** @type {unknown} */ ({
@@ -32,4 +32,20 @@ test('what the page covers, below the light, is left alone', () => {
   const im = pic(9, 12, () => 200);
   darken(im, pic(3, 2, () => 0));
   assert.equal(im.data[(6 * 9) * 4], 200); assert.equal(im.data[(5 * 9) * 4], 0);
+});
+test('a lamp\'s light is brightest at its own post, less with every meter from it, and joins the next one\'s along the way', () => {
+  Object.assign(globalThis, { ImageData: class { constructor(/** @type {number} */ w, /** @type {number} */ h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } } });
+  const D = 400, W = 900, k = 12;
+  const sc = /** @type {any} */ ({ W, H: 480, artPx: 1, devDpr: 1, clipRow: 480, insetBottom: 0, camS: 192, ppm: k, dpm: 5, view: 'side', course: {}, light: { lamps: true, park: 0 },
+    shining: { heads: [], masts: [], board: null }, inWoods: () => false, sx: (/** @type {number} */ s) => W / 2 + (s - 192) * k, ly: (/** @type {number} */ s, /** @type {number} */ l) => 400 - l * 5,
+    track: { D, features: [], lapAt: Array.from({ length: D }, (_, i) => i), widthAt: () => 8 } });
+  const M = /** @type {ImageData} */ (darkOf(sc, 200)), foot = Math.floor((400 - 9.5 * 5) / Q), at = (/** @type {number} */ s, /** @type {number} */ y = foot) => { const i = (y * M.width + Math.floor(sc.sx(s) / Q)) * 4; return M.data[i] + M.data[i + 1]; };
+  for (const post of [168, 192, 216]) {
+    for (const way of [-1, 1]) for (let m = 0; m < 12; m += 2) assert.ok(at(post + way * m) >= at(post + way * (m + 2)) - 20, `${post}, ${m} m off`);
+    assert.ok(at(post) > at(post + 12) + 60 && at(post) > at(post, foot + 20) + 60, `${post} is the brightest`);
+  }
+  const between = at(180);
+  sc.track.features = [{ type: 'bridge', at: 0, len: D }]; sc.track = { ...sc.track };
+  const none = /** @type {ImageData} */ (darkOf(sc, 200)), dark = at(180);
+  assert.equal(none, M); assert.ok(between > dark + 40, `between two of them it is lit too: ${between}, ${dark} with none`);
 });
