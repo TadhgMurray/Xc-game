@@ -29,7 +29,7 @@ import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
-import { GROUND_COL } from './aerialWorld.js';
+import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { ownTrack, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
@@ -37,7 +37,7 @@ import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
-import { buildFieldSteps, fieldItems } from './aerialFields.js';
+import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
@@ -209,6 +209,7 @@ export class ChaseView {
   /** @type {Float32Array | null} what grows under the trees (undergrowth.js plantUnder) */ under = null;
   /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
   /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
+  /** @type {import('./aerialWorld.js').AerialWorld | null} the venue's map, once the side view has its lawns (lawnSteps) */ lawn = null;
   /** @type {Uint8Array | null} each map cell's field kind (0 none; 99 a raised field's dirt track) */ fieldKind = null;
   /** @type {import('./aerialFields.js').Raised[]} a venue's raised fields, by aerialFields.js */ raised = [];
   /** @type {{ k: number, ox: number, oy: number } | undefined} */ placed;
@@ -261,6 +262,19 @@ export class ChaseView {
   // ---------------------------------------------------------------- geometry
   /** the geometry and all that stands on it, at once (or the rest of it, if it was begun a piece at a time) */
   build() { drive(this._bs ??= this.buildSteps()); this._bs = undefined; }
+  /** What the side view shows of a venue's map but its buildings (sideAerial.js), before the rest is built: the line, and where its lawns are.
+   * All of it is kept, and used again by buildSteps. @returns {Generator<void, void>} */
+  *lawnSteps() {
+    const { course, race: { plan } } = this.sc;
+    if (this.ready || this.lawn || course.track || !AERIALS[course.id]) return;
+    Object.assign(this, yield* chasePlanSteps(plan, !!course.exact));
+    yield;
+    const aw = aerialWorld(course, plan);
+    if (!aw) return;
+    yield;
+    const M = yield* fieldMapSteps(this, aw, course.id);
+    this.fieldLift = M.lift; this.fieldKind = M.kind; this.lawn = aw;
+  }
   /** the same, a piece at a time: a generator, yielding between pieces (warmUp drives it a few milliseconds a frame) */
   *buildSteps() {
     const sc = this.sc, course = sc.course, plan = sc.race.plan;
@@ -908,6 +922,7 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
+    if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -1106,6 +1121,8 @@ export class ChaseView {
     if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
+  /** the drawn pixels a meter is, a meter from the lens, for the picture as it is (lens), rounded up to the next 25 */
+  pixels() { const { W, H, dpr } = this.sc; return W && dpr ? Math.ceil((Math.max(W * 0.62, H * 0.95) * dpr) / 25) * 25 : Infinity; }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {
     this.F = Math.max(W * 0.62, Hv * 0.95);
@@ -1186,6 +1203,8 @@ export class ChaseView {
    */
   crests(S, H) {
     const clip = new Float32Array(S.length), low = new Float32Array(S.length), by = new Int32Array(S.length);
+    // (an award ceremony looks across a track, not along it: flat, and no part of it hides another)
+    if (this.sc.staged && this.sc.course.track) { by.fill(-1); return { clip: clip.fill(H), low: low.fill(H), by }; }
     let m = H, mi = -1;
     for (let j = 0; j < S.length; j++) {
       const q = S[j];
@@ -2067,6 +2086,7 @@ export class ChaseView {
   }
   /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
   runnersFrom(items, R, cs, sMax) {
+    if (this.sc.staged) return; // (nobody running at a ceremony)
     for (let i = 0; i < R.length; i++) {
       const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)

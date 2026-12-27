@@ -242,7 +242,7 @@ window.addEventListener('popstate', () => {
     again(); return;
   }
   const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
-    .find((b) => b.offsetParent && /^\s*←/.test(b.textContent ?? ''));
+    .find((b) => b.offsetParent && (b.dataset.ca === 'skip' || /^\s*←/.test(b.textContent ?? '')));
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });
@@ -287,13 +287,14 @@ const DIV_KEYS = ['proM', 'proW', 'colM', 'colW', 'hsB', 'hsG'];
 /** @typedef {import('./sim/race.js').Race} Race */
 /** @type {Promise<{ Scene: typeof import('./render/scene.js').Scene, Race: typeof import('./sim/race.js').Race,
  *   makeField: typeof import('./game/fields.js').makeField, scoringFor: typeof import('./game/fields.js').scoringFor,
- *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance }> | null} */
+ *   COURSES: typeof import('./data/courses.js').COURSES, raceDistance: typeof import('./data/courses.js').raceDistance,
+ *   wayAhead: typeof import('./sim/raceSteps.js').wayAhead }> | null} */
 let attractModsP = null;
 const loadAttractMods = () => (attractModsP ??= Promise.all([
-  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'),
-]).then(([s, r, f, c]) => ({
+  import('./render/scene.js'), import('./sim/race.js'), import('./game/fields.js'), import('./data/courses.js'), import('./sim/raceSteps.js'),
+]).then(([s, r, f, c, w]) => ({
   Scene: s.Scene, Race: r.Race, makeField: f.makeField, scoringFor: f.scoringFor,
-  COURSES: c.COURSES, raceDistance: c.raceDistance,
+  COURSES: c.COURSES, raceDistance: c.raceDistance, wayAhead: w.wayAhead,
 })));
 
 const attract = {
@@ -334,18 +335,25 @@ const attract = {
     // (made a few milliseconds a frame by the loop: all at once it was a fifth of a second of a frozen menu)
     this.pend = this.nextSteps(scene);
     this.shown = false;
-    let last = performance.now();
+    let last = performance.now(), cost = 6, gap = 11.5; // (cost: what a picture takes to draw, ms)
+    const coarse = matchMedia('(pointer: coarse)').matches;
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
       // Use a generous slice until the first frame is on screen; then drop back to 8 ms background building.
       const buildMs = this.shown ? 8 : 20;
       for (const t0 = performance.now(); this.pend && performance.now() - t0 < buildMs;) if (this.pend.next().done) this.pend = null;
-      // Once the first frame has drawn, cap to 30 FPS to keep phones cool behind the menu.
-      if (this.shown && now - last < 1000 / 30 - 4) return;
+      // At 30 pictures a second the land hopped 8 pixels or more at a time, and read as jitter: about 60 where a picture is quick
+      // to draw, and 30 on a phone (to keep it cool behind the menu) or where it isn't. (Far apart, so it keeps to one of them:
+      // now one and now the other was worse than either.)
+      const slow = coarse || cost > (gap > 20 ? 8 : 11);
+      gap = slow ? 1000 / 30 - 4 : 11.5;
+      if (this.shown && now - last < gap) return;
       // a frame stamped before start() ran is not a step back
       const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
+      const t1 = performance.now();
       this.tick(scene, dt);
+      if (this.shown) cost += (performance.now() - t1 - cost) * 0.02;
     };
     this.raf = requestAnimationFrame(loop);
     this.onResize = () => { fit(); scene.resize(); };
@@ -358,7 +366,7 @@ const attract = {
     // Before the first paint, warm multiple steps per frame (a call or two) so the live scene appears quickly.
     if (!this.shown) {
       let ok = false;
-      for (const t0 = performance.now(); !(ok = scene.warmUp()) && performance.now() - t0 < 12;); // (a call is up to 16 ms and more: with 24 here, two of them)
+      for (const t0 = performance.now(); !(ok = scene.warmUp(8)) && performance.now() - t0 < 12;); // (short calls, as the last piece of one runs over)
       if (!ok) return;
     } else if (!scene.warmUp()) return;
     const simDt = dt * 1.5, n = Math.max(1, Math.ceil(simDt / 0.1));
@@ -400,7 +408,7 @@ const attract = {
    * @param {Scene} scene @returns {Generator<void, void>} */
   *nextSteps(scene) {
     if (!this.mods) return;
-    const { Race, makeField, scoringFor, COURSES, raceDistance } = this.mods;
+    const { Race, makeField, scoringFor, COURSES, raceDistance, wayAhead } = this.mods;
     const rng = new RNG(), course = COURSES[this.idx++ % COURSES.length];
     const divKey = rng.pick(DIV_KEYS), tier = TIER_OF[divKey];
     const first = !this.race;
@@ -409,6 +417,7 @@ const attract = {
       nTeams: first ? 6 : (tier === 'pro' ? 10 : 12) })));
     const D = raceDistance(course, divKey);
     yield;
+    yield* wayAhead(course, D, field.entrants.length); // (made with the race, they were a tenth of a second of a slow phone's page)
     const race = new Race({ course, divKey, distance: D, entrants: field.entrants, teams: field.teams,
       scoring: scoringFor(tier) });
     yield;

@@ -23,7 +23,38 @@ const FIELD = { lawn: 1, track: 7, sand: 8 }, TILE = 20; // cells a tile across 
 const RAISED = /** @type {Record<string, [number, number, number, number][]>} */ ({
   mtsac: [[202.7, 218.6, 1.9, 4]], // the field beside the start line, its dirt track around the edge
 });
-const DIRT = '#c4a274';
+const DIRT = '#c4a274', TW = 6.5, E = 2; // a raised field's track: how wide, and how far in from the edge
+
+/** @typedef {{ kind: Uint8Array, lift: Float32Array, boxes: Box[] }} FieldMap each map cell's field kind (0 none; 99 a raised field's dirt track) and
+ * lift, and the raised fields' places */
+/** @type {WeakMap<object, FieldMap>} by the map as laid on a course (aerialWorld.js) */
+const maps = new WeakMap();
+/**
+ * Where a venue's fields are, all the side view needs of them, a few ms at a time: made once for a course as laid out, for that view and
+ * the one from behind, and kept (nobody writes on it). @param {View} v its line and widths @param {import('./aerialWorld.js').AerialWorld} aw
+ * @param {string} venue @returns {Generator<void, FieldMap>}
+ */
+export function* fieldMapSteps(v, aw, venue) {
+  const had = maps.get(aw);
+  if (had) return had;
+  const { w, h, cells } = aw, N = w * h, kind = new Uint8Array(N), lift = new Float32Array(N), /** @type {Box[]} */ boxes = [];
+  for (let k = 0; k < N; k++) if (cells[k] === FIELD.lawn || cells[k] === FIELD.track || cells[k] === FIELD.sand) kind[k] = cells[k];
+  yield;
+  // a raised field: the lawn around the point, squared off into a flat bank with a small track on it
+  for (const [ci, cj, up, ring] of RAISED[venue] ?? []) {
+    const f = yield* boxSteps(v, aw, kind, ci, cj, up, ring);
+    if (!f) continue;
+    boxes.push(f);
+    for (let k = 0; k < N; k++) {
+      if (!(k % 5000)) yield;
+      const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), [a, b] = f.local(x, y), g = f.at(a, b);
+      if (g) { lift[k] = up; kind[k] = g; }
+    }
+  }
+  const M = { kind, lift, boxes };
+  maps.set(aw, M);
+  return M;
+}
 
 /**
  * The fields of a venue, cut into tiles. @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw
@@ -40,23 +71,10 @@ export function buildFields(v, aw, T, venue) {
  * @returns {Generator<void, Tile[]>}
  */
 export function* buildFieldSteps(v, aw, T, venue) {
-  const { w, h, cells } = aw, N = w * h, kind = new Uint8Array(N), lift = new Float32Array(N);
-  for (let k = 0; k < N; k++) if (cells[k] === FIELD.lawn || cells[k] === FIELD.track || cells[k] === FIELD.sand) kind[k] = cells[k];
+  const { w, h } = aw, N = w * h, M = yield* fieldMapSteps(v, aw, venue), kind = M.kind.slice(), lift = M.lift.slice();
+  v.raised = M.boxes.map((b) => raisedField(T, b));
+  v.fieldLift = M.lift; v.fieldKind = M.kind; // for the side view (sideAerial.js)
   yield;
-  // a raised field: the lawn around the point, squared off into a flat bank with a small track on it
-  /** @type {Raised[]} */ const raised = [];
-  for (const [ci, cj, up, ring] of RAISED[venue] ?? []) {
-    const f = raisedField(v, aw, T, kind, ci, cj, up, ring);
-    if (!f) continue;
-    raised.push(f);
-    for (let k = 0; k < N; k++) {
-      if (!(k % 5000)) yield;
-      const i = k % w, j = (k - i) / w, [x, y] = aw.world(i, j), [a, b] = f.local(x, y), g = f.at(a, b);
-      if (g) { lift[k] = up; kind[k] = g; }
-    }
-  }
-  v.raised = raised;
-  v.fieldLift = lift.slice(); v.fieldKind = kind.slice(); // for the side view (sideAerial.js)
   for (let k = 0; k < N; k++) if (lift[k]) { kind[k] = 0; lift[k] = 0; } // drawn whole, below (drawRaised)
   // not on the course or just beside it: the field stops at its shoulder
   const { X, Y, hwL, n: lap } = v.ways(), B = 12, grid = new Map();
@@ -181,13 +199,11 @@ function drawTile(v, ctx, t, fog) {
 const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#b9b2a3', COPING = '#d6d0c2';
 
 /**
- * A raised field: the lawn around a map cell, squared off along its long side, kept clear of the course,
- * lifted flat on a bank with a small dirt track around its infield and a chain-link fence along its edge.
- * @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw @param {import('./aerialTerrain.js').Terrain} T
+ * Where a raised field is: the lawn around a map cell, squared off along its long side and kept clear of the course, a small dirt track
+ * around its infield. @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw
  * @param {Uint8Array} kind @param {number} ci @param {number} cj @param {number} up @param {number} ring
- * @returns {Raised | null}
  */
-function raisedField(v, aw, T, kind, ci, cj, up, ring) {
+function* boxSteps(v, aw, kind, ci, cj, up, ring) {
   const { w, h } = aw, N = w * h, seed = Math.floor(cj) * w + Math.floor(ci);
   if (kind[seed] !== FIELD.lawn) return null;
   const inF = new Uint8Array(N), stack = [seed], P = [];
@@ -195,12 +211,14 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   while (stack.length) {
     const k = /** @type {number} */ (stack.pop()), i = k % w, j = (k - i) / w;
     P.push(aw.world(i, j));
+    if (!(P.length % 1500)) yield;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = i + di, b = j + dj, q = b * w + a;
       if (a >= 0 && b >= 0 && a < w && b < h && !inF[q] && kind[q] === FIELD.lawn) { inF[q] = 1; stack.push(q); }
     }
   }
   if (P.length < 60) return null;
+  yield;
   // its long axis
   let ox = 0, oy = 0;
   for (const [x, y] of P) { ox += x; oy += y; }
@@ -229,6 +247,24 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
     else if (k === 2) b0 = Math.max(b0, pb + m); else b1 = Math.min(b1, pb - m);
   }
   if (a1 - a0 < 40 || b1 - b0 < 30) return null;
+  const ac = (a0 + a1) / 2, bc = (b0 + b1) / 2, A = (a1 - a0) / 2, B = (b1 - b0) / 2;
+  /** inside the stadium inset e @param {number} a @param {number} b @param {number} e */
+  const inStad = (a, b, e) => {
+    const hA = A - e, hB = B - e, R = Math.min(hA, hB), da = Math.max(0, Math.abs(a - ac) - (hA - R)),
+      db = Math.max(0, Math.abs(b - bc) - (hB - R));
+    return Math.hypot(da, db) <= R;
+  };
+  return {
+    up, local, world, a0, a1, b0, b1, ac, bc, A, B, ox, oy,
+    at: (/** @type {number} */ a, /** @type {number} */ b) => (a < a0 || a > a1 || b < b0 || b > b1 ? 0 : inStad(a, b, E) && !inStad(a, b, E + TW) ? 99 : FIELD.lawn),
+  };
+}
+/** @typedef {NonNullable<ReturnType<typeof boxSteps> extends Generator<any, infer R> ? R : never>} Box */
+/**
+ * The raised field there: lifted flat on a bank, a chain-link fence along its edge.
+ * @param {import('./aerialTerrain.js').Terrain} T @param {Box} box @returns {Raised}
+ */
+function raisedField(T, { up, local, world, a0, a1, b0, b1, ac, bc, A, B, ox, oy, at }) {
   // flat on top, graded into the land: banked up where the land falls away below it
   let zs = 0, n = 0;
   for (let s = 0; s <= 6; s++) for (let t = 0; t <= 6; t++) {
@@ -236,7 +272,6 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
     zs += z; n++;
   }
   const zTop = zs / n + up;
-  const ac = (a0 + a1) / 2, bc = (b0 + b1) / 2, A = (a1 - a0) / 2, B = (b1 - b0) / 2, TW = 6.5, E = 2;
   /** a stadium shape: half lengths along a and b, inside the top by e @param {number} e @returns {[number, number][]} */
   const stad = (e) => {
     const hA = A - e, hB = B - e, R = Math.min(hA, hB), La = hA - R, Lb = hB - R, /** @type {[number, number][]} */ out = [];
@@ -245,12 +280,6 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
       out.push([ac + (ca >= 0 ? La : -La) + R * ca, bc + (sa >= 0 ? Lb : -Lb) + R * sa]);
     }
     return out;
-  };
-  /** inside the stadium inset e @param {number} a @param {number} b @param {number} e */
-  const inStad = (a, b, e) => {
-    const hA = A - e, hB = B - e, R = Math.min(hA, hB), da = Math.max(0, Math.abs(a - ac) - (hA - R)),
-      db = Math.max(0, Math.abs(b - bc) - (hB - R));
-    return Math.hypot(da, db) <= R;
   };
   const zt = zTop + 0.05, flat = (/** @type {[number, number][]} */ pts, /** @type {number} */ dz) =>
     /** @type {Quad} */ (pts.map(([a, b]) => world(a, b, zt + dz)));
@@ -298,7 +327,7 @@ function raisedField(v, aw, T, kind, ci, cj, up, ring) {
   const [cx, cy] = world(ac, bc, 0);
   return {
     cx, cy, r: Math.hypot(A, B) + 6, zTop, local: (x, y) => { const [a, b] = local(x, y); return [a, b]; },
-    at: (a, b) => (a < a0 || a > a1 || b < b0 || b > b1 ? 0 : inStad(a, b, E) && !inStad(a, b, E + TW) ? 99 : FIELD.lawn),
+    at,
     top: flat(corners, 0), outer: flat(stad(E), 0.01), inner: flat(stad(E + TW), 0.02), lane: flat(stad(E + TW / 2), 0.025),
     stripes, banks, fence,
   };

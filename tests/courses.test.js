@@ -12,6 +12,7 @@ const { makeField, scoringFor } = await import('../js/game/fields.js');
 const { REAL_RECORDS } = await import('../js/game/records.js');
 const { seasonSchedule, collegeCareerSchedule, REGIONS, ncaaCourse } = await import('../js/game/schedule.js');
 const { routed } = await import('../js/sim/route.js');
+const { ROUTES } = await import('../js/data/routes.js');
 const { PROGRAMS } = await import('../js/game/programs.js');
 
 test('course data: sections, heights, map, landmarks, theme and source are complete', () => {
@@ -170,7 +171,7 @@ test('Belmont Plateau, McAlpine and Dannehl: 5K courses, sources, calendars and 
   assert.ok(!courseById('belmont').source.approx, 'Belmont is traced');
   for (const id of ['mcalpine', 'dannehl']) assert.ok(!courseById(id).source.approx, `${id} is traced from its course map`);
   assert.equal(REGIONS.Northeast.invite, 'belmont');
-  assert.equal(REGIONS.Heartland.regional, 'dannehl', 'the Heartland regional at Kenosha (Wisconsin is in the Heartland)');
+  assert.deepEqual(['Heartland', 'Northwest', 'Southwest', 'South', 'Southeast'].map((r) => REGIONS[r].regional), ['yankton', 'spokane', 'toka', 'watts', 'wakemed'], 'where Nike Cross holds them');
   assert.equal(REGIONS.Midwest.regional, 'lavern', 'the Midwest regional at LaVern Gibson, as Nike Cross Midwest');
   const se = PROGRAMS.find((p) => p.region === 'Southeast');
   assert.equal(collegeCareerSchedule(se, 1).find((e) => e.meet?.key === 'early').meet.course, 'mcalpine');
@@ -1199,6 +1200,41 @@ test('Bucknell: distances, source, laps and times', () => {
   assert.equal(c.s.filter((s) => s[2].startsWith('Beside the Fairway')).length, 4, 'four laps');
   assert.ok(Math.abs(champWinner('bucknell', 'colM', null, 70) / 1428.3 - 1) < 0.03, 'men 8K (23:48.3 in 2026)');
   assert.ok(Math.abs(champWinner('bucknell', 'colW', null, 70) / 1181.6 - 1) < 0.05, 'women 6K (19:41.6 in 2026)');
+});
+
+test('Brookside: distances, source, loops and times', () => {
+  const c = courseById('brookside');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((s) => s[2].startsWith('The Long Fairway')).length, 2, 'two loops');
+  assert.ok(Math.abs(champWinner('brookside', 'hsB', null, 65) / 866.7 - 1) < 0.03, 'boys (14:26.7 in 2018)');
+  assert.ok(Math.abs(champWinner('brookside', 'hsG', null, 65) / 992.2 - 1) < 0.03, 'girls (16:32.2 in 2018)');
+});
+
+test('Hayward High School: distances, source, laps and times', () => {
+  const c = courseById('haywardhs');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.equal(c.s.filter((s) => s[2].startsWith('The Blacktop')).length, 2, 'twice over the blacktop');
+  assert.ok(Math.abs(champWinner('haywardhs', 'hsB', null, 58) / 914.7 - 1) < 0.03, 'boys (15:14.7 in 2025)');
+  assert.ok(Math.abs(champWinner('haywardhs', 'hsG', null, 58) / 1038.8 - 1) < 0.03, 'girls (17:18.8 in 2025)');
+});
+
+test('Newhall Park: distances, source, both real routes and times', () => {
+  const c = courseById('newhall');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.deepEqual(Object.keys(ROUTES.newhall.races), ['3219', '4828'], '2 miles and 3 miles');
+  assert.ok(Math.abs(champWinner('newhall', 'hsB', null, 62) / 895.7 - 1) < 0.03, 'boys (14:55.7 in 2026)');
+  assert.ok(Math.abs(champWinner('newhall', 'hsG', null, 62) / 1033.7 - 1) < 0.03, 'girls (17:13.7 in 2026)');
+});
+
+test('Galway Downs: distances, source and times', () => {
+  const c = courseById('galway');
+  assert.deepEqual(['hsB', 'hsG', 'colM'].map((d) => raceDistance(c, d)), [4828, 4828, 4828]);
+  assert.ok(!c.source.approx && c.source.elev === 'USGS 3DEP LiDAR' && c.elev.length * 20 >= c.lap * 0.95);
+  assert.ok(Math.abs(champWinner('galway', 'hsB', null, 64) / 861.5 - 1) < 0.03, 'boys (14:21.5 in 2026)');
+  assert.ok(Math.abs(champWinner('galway', 'hsG', null, 64) / 1026.6 - 1) < 0.03, 'girls (17:06.6 in 2026)');
 });
 
 test('Highland Park: distances, source and times', () => {

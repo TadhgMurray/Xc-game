@@ -27,7 +27,7 @@ import { lidarOf, treeNo } from './lidar.js';
 import { WOOD_NEAR, WoodHide } from './woodHide.js';
 import { AH, AW } from './brushArt.js';
 import { BV, brushOf, setDown, treesFlat } from './undergrowth.js';
-import { Traffic, BOX, ROAD } from './chaseRoads.js';
+import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -1599,7 +1599,7 @@ export class GroundGL {
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550, behind: true });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR, behind: true });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1893,7 +1893,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
