@@ -330,7 +330,7 @@ hereford 4828 1hgptuo 97 35 18 0 -13 57
 walkingstick 5000 18u4ldd 13 3 2 0 -7 14
 walkingstick 6000 18u4ldd1urlp1s 12 3 2 0 -7 14
 walkingstick 10000 18u4ldd 12 3 2 0 -7 14
-shelby 5000 9852ml 38 9 11 0 -6 23
+shelby 5000 9852ml1rn67qg 31 2 11 0 -6 24
 shelby 6000 9852ml1g56bzq 34 5 11 0 -5 23
 shelby 8000 9852ml 34 4 11 0 -5 23
 ashcreek 5000 16colu15bvvbc 51 2 22 0 -5 32
