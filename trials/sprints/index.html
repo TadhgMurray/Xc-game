@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprints and hurdles trial</title>
+<meta name="claude:search" content="A playable trial of sprint and hurdle races for a pixel-art running game: the 100 meters, the 400 meters and the 110 meter hurdles on a stadium track, in two ways of running at top speed. Pick an event, react to the gun, rise from the drive and time the finish. Below it are stills of the start, drive, stride and hurdle poses.">
+<style>
+@font-face{font-family:"Jersey 15";src:url(fonts/jersey15-latin.woff2) format("woff2");font-display:block}
+@font-face{font-family:Archivo;src:url(fonts/archivo-latin.woff2) format("woff2");font-weight:400 800;font-stretch:62% 100%}
+@font-face{font-family:"Barlow Condensed";src:url(fonts/barlow-condensed-800-latin.woff2) format("woff2");font-weight:800}
+:root{color-scheme:light;--board:#151b2e;--board2:#222a43;--board3:#3a4466;--dim:#b8bfd4;--paper:#fffbef;--ink:#1a1f30;--mute:#4c5264;--line:#d5cbae;--flag:#c4361f;--led:#ffd23f;--sel:#2a6a2c;--field:#d9e4bf;--field2:#d0dcb2;--good:#7de08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:repeating-linear-gradient(90deg,var(--field) 0 64px,var(--field2) 64px 128px);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font:400 34px/1.05 "Jersey 15",monospace;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #1d63ff;outline-offset:2px}
+#stage{position:relative;height:min(82vh,820px);min-height:min(470px,100svh);background:var(--board);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 24px));max-height:calc(100% - 20px);overflow:auto;background:var(--paper);padding:18px 20px 20px;box-shadow:0 0 0 3px var(--ink),8px 8px 0 3px rgba(10,14,28,.55)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:6px 0 14px}
+.row button{min-height:48px;padding:6px 10px;border:0;background:#fff;box-shadow:inset 0 0 0 2px var(--line);text-align:left;line-height:1.2}
+.row button b{display:block;font:400 23px/1 "Jersey 15",monospace}.row button small{font-size:13px;color:var(--mute)}
+.row button[aria-pressed=true]{background:var(--sel);color:#fff;box-shadow:inset 0 0 0 2px var(--sel)}.row button[aria-pressed=true] small{color:#dcecd2}
+.lab{font-weight:700;font-size:15px}
+.go{display:block;width:100%;min-height:54px;border:0;background:var(--flag);color:#fff;font:400 27px/1 "Jersey 15",monospace;box-shadow:0 4px 0 #7d1d0c}.go:active{transform:translateY(4px);box-shadow:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.two .alt{background:var(--board2);box-shadow:0 4px 0 #0b0f1c}
+#hud{position:absolute;inset:0;pointer-events:none;color:#fff;font-family:"Jersey 15",monospace}
+#clock{position:absolute;right:14px;top:12px;background:var(--board);color:var(--led);font-size:40px;line-height:1;padding:6px 12px 7px;font-variant-numeric:tabular-nums}
+#who{position:absolute;left:14px;top:12px;background:var(--board);padding:7px 12px;font-size:21px;line-height:1.1}#who small{display:block;font:14px/1.3 Archivo,sans-serif;color:var(--dim)}
+#lanes{position:absolute;left:14px;top:78px;background:rgba(21,27,46,.9);padding:6px 0;font:14px/1.35 Archivo,sans-serif;margin:0;list-style:none;min-width:210px}
+#lanes li{display:grid;grid-template-columns:26px 1fr auto;gap:6px;padding:2px 12px}#lanes li.me{background:var(--flag)}#lanes b{font:400 18px/1.1 "Jersey 15",monospace}
+#say{position:absolute;left:0;right:0;bottom:80%;text-align:center;font-size:clamp(34px,7vw,64px);line-height:1;text-shadow:0 3px 0 #0b0f1c,3px 0 0 #0b0f1c,-3px 0 0 #0b0f1c,0 -3px 0 #0b0f1c}
+#say small{display:block;font-size:.5em;margin-top:8px;color:var(--led)}
+#pop{position:absolute;left:0;top:0;padding:3px 9px 5px;background:var(--flag);font-size:25px;line-height:1;white-space:nowrap}#pop::after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--flag);border-bottom:0}#pop.told{background:var(--board)}#pop.told::after{border-top-color:var(--board)}
+#foot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px;align-items:stretch;width:min(560px,calc(100% - 24px))}
+#push{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:1 1 60%;pointer-events:auto}
+#push button{min-height:46px;border:0;background:rgba(21,27,46,.92);color:var(--dim);font:400 21px/1 "Jersey 15",monospace}#push button.on{background:var(--led);color:var(--ink)}
+.bar{flex:1 1 34%;background:rgba(21,27,46,.92);padding:5px 10px 7px;font:13px/1.2 Archivo,sans-serif;color:#fff}.bar i{display:block;height:12px;margin-top:5px;background:var(--board3);position:relative}.bar i b{position:absolute;inset:0 auto 0 0;background:var(--good)}
+#ride{position:absolute;width:26px;height:190px;background:var(--board);box-shadow:0 0 0 3px var(--board)}
+#ride .f{position:absolute;left:0;right:0;bottom:0;background:var(--good)}#ride .r{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(0deg,#e2482f 0 6px,#b13420 6px 12px)}#ride .n{position:absolute;left:-7px;right:-7px;height:5px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}td,th{padding:4px 8px 4px 0;text-align:left;border-bottom:1px solid var(--line)}td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}tr.me td{background:#ffe45c;font-weight:700}tr.cut td{border-bottom:3px solid var(--ink)}
+.notes{margin:0;padding:0;list-style:none;display:grid;gap:3px;font-size:15px}
+main{max-width:1180px;margin:0 auto;padding:26px 16px 60px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin:14px 0 34px}
+.sheet{background:var(--paper);padding:16px 18px}.sheet p{margin:6px 0 0}.sheet h3{font-size:27px}
+figure{margin:0;background:var(--board);color:#fff}figure img{display:block;width:100%;height:auto;image-rendering:pixelated}figcaption{padding:8px 12px;font-size:15px}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:14px}
+[hidden]{display:none!important}
+@media(max-width:600px){#say{font-size:32px}#lanes{top:66px;min-width:170px;font-size:12px;line-height:1.2}#lanes li{padding:1px 10px}#lanes b{font-size:15px}#clock{font-size:32px}#who{font-size:18px}.card{padding:14px}h1{font-size:28px}#push button{font-size:18px}.row{grid-template-columns:repeat(3,1fr);gap:6px}.row.w2{grid-template-columns:1fr 1fr}.row button{padding:6px 7px}.row button b{font-size:20px}}
+@media(max-height:480px){#stage{height:100svh}#lanes{top:64px;font-size:12px;line-height:1.15}#lanes li{padding:1px 10px}#lanes b{font-size:15px}#foot{bottom:6px}#push button{min-height:44px}#say{font-size:32px}}
+</style></head><body>
+<div id="stage" tabindex="0" aria-label="The race">
+  <canvas id="cv"></canvas>
+  <div id="hud" hidden>
+    <div id="who"></div><div id="clock">0.00</div><ul id="lanes"></ul>
+    <div id="say" aria-live="polite"></div><div id="pop"></div>
+    <div id="ride" hidden><div class="r"></div><div class="f"></div><div class="n"></div></div>
+    <div id="foot"><div id="push"></div><div class="bar" id="form"><span></span><i><b></b></i></div></div>
+  </div>
+  <div class="card" id="card"><h1 id="wait">Getting the track ready…</h1></div>
+</div>
+<main>
+  <h2>Two ways to run. Which one is more fun?</h2>
+  <div class="cols">
+    <section class="sheet"><h3>Tap</h3><p>Tap on each yellow patch in your lane. White in the middle is spot on. Pick how hard you push: harder is faster, but the patches get shorter and you tighten up sooner.</p></section>
+    <section class="sheet"><h3>Hold and let go</h3><p>Hold from the gun to push, and let go on the patch to rise, clear a hurdle or lean. At top speed, hold and let go to stay just under the red. The red comes down as you tire.</p></section>
+    <section class="sheet"><h3>Controls</h3><p><b>Keys:</b> space bar. In Tap, up and down change your push. V changes the view.</p><p><b>Touch:</b> anywhere on the race. <b>Controller:</b> A, with the D-pad for your push.</p></section>
+  </div>
+  <h2>The poses, from the game's own picture</h2>
+  <div class="pics" id="pics"></div>
+</main>
+<script type="module" src="trial/game.js"></script>
+</body></html>

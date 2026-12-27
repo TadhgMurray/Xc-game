@@ -191,7 +191,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  * A runner, as drawn.
  * @typedef {{ s: number, phase: number, done?: boolean, fall?: Fall | null, team?: TeamLook | null,
  *   ath: { id?: string, name?: string, look: Look }, baton?: string | null, isPlayer?: boolean,
- *   nj?: number }} DrawnRunner
+ *   nj?: number, idx?: number, tp?: import('../sim/sprintRace.js').Doing }} DrawnRunner
  */
 /** A steeplechase water jump's plan. @typedef {import('../sim/trackEvents.js').SteeplePlan} WaterPlan */
 /** @typedef {import('../sim/trackEvents.js').Steeple} Steeple */

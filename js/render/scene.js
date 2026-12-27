@@ -1000,7 +1000,7 @@ export class Scene {
     const { W, H, track } = this, f = this.follow ?? this.race.player ?? this.race.leader;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
     const ppm = (this.ppm = this.basePpm * this.zoom);
-    this.dpm = ppm * (this.course.track ? 0.3 : 0.42); // a flatter look across a flat track
+    this.dpm = ppm * (this.course.track ? this.race.sprint ? 0.54 : 0.3 : 0.42); // a flatter look across a flat track
     const tgt = this.fixedS ?? f.s + (W * 0.12) / ppm;
     // the camera eases in race time, so at 16x it trails the runner by the same meters as at 1x
     const k = 1 - Math.exp(-dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5) * Math.max(1, this.timeScale));
@@ -1203,7 +1203,7 @@ export class Scene {
   stride(r, d) {
     const sh = this.opts.shared;
     if (sh) { if (r._stT === sh.tick) return; r._stT = sh.tick; }
-    r.phase += d;
+    if (!('tp' in r && r.tp)) r.phase += d; // (a sprinter's is their own: sim/sprintRace.js)
   }
 
   // ---------------------------------------------------------------- particles and weather
@@ -1420,6 +1420,7 @@ export class Scene {
   }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.race.sprint) return;
     if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];

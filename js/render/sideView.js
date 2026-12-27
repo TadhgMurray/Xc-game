@@ -2,6 +2,7 @@
 // the course and its features, the runners, and what passes in front of the lens. The scene
 // (scene.js) owns the camera and the projection (sx, gy, ly); these draw with it.
 
+import { sprintArt } from './sprintArt.js';
 import { trackColor } from './xcTracks.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
@@ -713,7 +714,9 @@ function* runnersOn(sc, ctx, s0, s1, dt) {
   // side is the far side: lane 0 (the left tape) is drawn at the back.
   for (const r of vis) r.dep = Math.max(0, tr.widthAt(r.s) - (r.vl ?? r.l)) - (race.steeple ? runnerShift(race, r.s,
     true) : 0);
-  vis.sort((a, b) => (b.dep ?? 0) - (a.dep ?? 0));
+  // (in a sprint you are on top of the rest: which one is you is plain)
+  const near = race.sprint ? (/** @type {(typeof vis)[number]} */ r) => (r.isPlayer ? -1 : r.dep ?? 0) : (/** @type {(typeof vis)[number]} */ r) => r.dep ?? 0;
+  vis.sort((a, b) => near(b) - near(a));
   const bales = balesIn(sc, s0, s1);
   let bi = 0;
   for (const r of vis) {
@@ -736,6 +739,7 @@ function balesIn(sc, s0, s1) {
       bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
     }
   }
+  if (race.sprint) bales.push(...(sprintArt.beside?.(sc, s0, s1) ?? []));
   if (race.steeple) bales.push(...sideItems(sc, s0, s1)); // steeplechase barriers, sorted the same way
   if (isXc(sc)) bales.push(...sideCourseItems(sc, s0, s1)); // the team flags behind the start boxes
   return bales.sort((a, b) => b.dep - a.dep);
