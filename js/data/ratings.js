@@ -65,9 +65,9 @@ khp 6000 1dolzl7 18 6 13 0 -7 5
 khp 8000 1dolzl7 18 6 13 0 -6 5
 khp 10000 1dolzl7 20 8 13 0 -6 5
 belgrade 5000 ll0n0x -5 1 4 5 -8 -8
-belgrade 6000 ll0n0x -5 2 4 4 -8 -7
-belgrade 8000 ll0n0x -5 2 4 4 -8 -7
-belgrade 10000 ll0n0x -4 2 4 5 -8 -7
+belgrade 6000 ll0n0xx7o3nn -4 2 4 4 -5 -8
+belgrade 8000 ll0n0x1407rvx -4 2 4 4 -5 -8
+belgrade 10000 ll0n0x1ugo3la -3 2 4 4 -5 -8
 crystal 4748 17yrds7 55 31 3 0 -3 23
 crystal 6000 17yrds7 57 34 3 0 -3 23
 crystal 8000 17yrds7 55 32 3 0 -3 23
