@@ -534,7 +534,7 @@ osage 8000 1ld7ukv 27 5 7 0 -7 23
 bluesky 5000 1d50shg 30 1 8 0 -4 24
 bluesky 6000 1d50shgm2jol9 32 5 8 0 -4 23
 bluesky 8000 1d50shg 33 5 8 0 -4 24
-youthtowne 5000 1q8mvtr 12 4 8 0 -6 5
+youthtowne 5000 1q8mvtr8dczd1 14 5 8 0 -4 5
 youthtowne 6000 1q8mvtr1s0rnhr 14 6 8 0 -5 5
 youthtowne 8000 1q8mvtrnbn8yl 12 4 8 0 -5 5
 natchitoches 4828 scn29i 13 2 14 0 -10 7
