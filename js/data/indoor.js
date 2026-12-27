@@ -3,7 +3,7 @@
 // straight length, six lanes and the bank angle. `alt` is the venue's height above sea
 // level in meters; distance races at altitude are slower (see sim/race.js).
 //
-// What is checked and what is assumed (see the README):
+// What is checked and what is assumed (see docs/track.md):
 //   The Armory: a banked six-lane 200 m Mondo track on the third floor of the Fort
 //     Washington Avenue Armory on 168th Street; the Millrose Games moved here in 2012;
 //     renamed the Nike Track & Field Center at the Armory in 2023; Nike Indoor Nationals.

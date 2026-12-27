@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // American spelling and usage check: British spellings and -isms in what the player reads (UI
-// strings, race text, data names and descriptions), in code comments and in the README.
+// strings, race text, data names and descriptions), in code comments, in the README and in docs/.
 // Run: node tools/usspell.mjs [--fix]   Prints each hit as file:line: word -> suggestion and exits 1
 // if there are any. --fix applies the rules that have a plain replacement (the rest are listed).
 //
 // Only prose is checked: comments and string literals in js/ (generated data left out), comments
-// and strings in css/, index.html, and README.md outside `code`. Code (identifiers such as
+// and strings in css/, index.html, README.md and docs/ outside `code`. Code (identifiers such as
 // d.honours, kept for old saves) isn't. Proper names are on ALLOW.
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -119,7 +119,7 @@ const ALLOW = [
   /National Aquatic Centre/, /Osage Centre/, /Kerb(s)?\b(?= Tracker)/, /Parliament Hill/, /Holyrood/, /English National/, /World Athletics/,
   /European Athletics/, /Athletics (Ireland|Kenya|Australia|Canada|Weekly|Federation of India)/, /UK Athletics/, /Scottish Athletics/,
   /Irish Athletics/, /Northern Ireland Athletics/, /Welsh Athletics/, /Royal Spanish Athletics Federation/, /Athletics Association/,
-  /Athletics Club/, /Athletics Championships/, /Commonwealth Games/, /\bFirst Round\b/, /national_lidar_programme/, /LIDAR Programme/i, /Autumn(?=, )/, /Favour(?=, )/,
+  /Athletics Club/, /Athletics Championships/, /Commonwealth Games/, /\bFirst Round\b/, /national_lidar_programme/, /LIDAR Programme/i, /Autumn(?=, )/, /Autumn Tanner/, /Favour(?=, )/,
   /Rock Centre/, /Equestrian Centre/, /Sports Centre/, /Leisure Centre/, /Visitor Centre/, /Centre(?= (Court|Parcs))/, /Grey(?= (Abbey|Street|College|Cup))/,
   /Earl Grey/, /McIntyre/, /Tyrell/, /Tyrese/, /\bLady Grey\b/, /Theatre(?= Royal)/, /Bridleway/, /\bTram(way)?\b/,
 ];
@@ -252,7 +252,7 @@ export function hits(src, ext) {
 
 /** The files checked, relative to the repo root. */
 export function files() {
-  const out = ['index.html', 'README.md'];
+  const out = ['index.html', 'README.md', ...readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
   const walk = (d) => {
     for (const f of readdirSync(join(ROOT, d))) {
       const p = join(d, f);

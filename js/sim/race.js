@@ -10,6 +10,7 @@ import { kickIn, kickOf, kickPhysiology, kickWord, usableKick, wholeReserve, phy
 import { routed } from './route.js';
 import { buildPlan } from './plan.js';
 import { altitudeCS, altitudeReserve } from '../data/oval.js';
+import { rollForecast } from './forecast.js';
 import { LiveWeather, makeForecast } from './weather.js';
 import { mudAtO, chooseMudLine } from './mudLines.js';
 import { eventPlan, setupEvent, steepleStep, laneGrid, laneStep, waterfallGrid, alleyStep, pace800, isShortEv,
@@ -42,6 +43,8 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {Scoring} [scoring]
  * @property {string[]} [playerIds]
  * @property {string} [meetName]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour] the light it is run in, picked for it, or random, by its seed (else its meet's: data/hours.js)
+ * @property {import('../game/ceremony.js').Award | null} [award] what the meet gives its first ones (game/ceremony.js)
  * @property {number|null} [goal] the place the player is aiming for
  * @property {boolean} [raceDay] everyone fit and rested, no good or bad days (it's down to tactics)
  * @property {string} [relay]
@@ -60,10 +63,12 @@ export const DIP_M = 8;
  * the save and the meet, so the preview and the race agree. Cross country only. `month`: the
  * meet's (schedule.js meetMonth), for the time of year's temperature.
  * @param {Course|null|undefined} course @param {number} seed @param {number|null} [month]
+ * @param {boolean} [was] by the rule of before the climate table, for what began under it
  */
-export function meetForecast(course, seed, key = '', month = null) {
+export function meetForecast(course, seed, key = '', month = null, was = false) {
   if (!course || course.track) return null;
-  return makeForecast(course, new RNG((seed + hashStr(String(key))) >>> 0),
+  const at = (seed + hashStr(String(key))) >>> 0;
+  return (was ? null : rollForecast(course, new RNG(at), { month })) ?? makeForecast(course, new RNG(at),
       { typicalWind: VENUE_WIND[course.id] ?? 2, month });
 }
 // Falls. Every shoulder-to-shoulder contact and every clipped heel carries a small chance

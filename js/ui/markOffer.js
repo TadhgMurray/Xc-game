@@ -3,7 +3,8 @@
 import { esc, ordinal } from '../util.js';
 import { hit } from './pageKit.js';
 import { board, keepMine, mine, placeOf, sendMark } from '../net/marks.js';
-import { keyOfRace, dayKey } from '../game/boards.js';
+import { keyOfRace, dayKey, wxKey } from '../game/boards.js';
+import { IN_WX, wxOf } from '../sim/forecast.js';
 import { okName, shownName } from '../game/okName.js';
 
 /** A run of your own to the line. @typedef {{ race: import('./screenTypes.js').Race, o: import('../game/runLog.js').RaceNote, l: import('../game/runLog.js').RunLog, day?: number, same?: string }} Ran */
@@ -19,9 +20,13 @@ export function nameIn(box) {
 export async function offerMark(el, { race, o, l, day, same }) {
   const key = same ?? (day == null ? keyOfRace(race) : dayKey(day)), m = mine();
   if (m.on === false) return;
-  const b = await board(key), pl = b ? placeOf(b, key, l.t) : 0;
-  if (!pl || !el.isConnected) return;
-  const where = `${ordinal(pl)} of all players${same ? ', same runner' : ''}`;
+  const wx = same || day != null || race.course.track ? null : wxOf(race), wk = wx ? wxKey(key, wx) : '';
+  const [b, wb] = await Promise.all([board(key), wk ? board(wk) : null]);
+  /** where it comes, among all and among those in its weather @param {number} all @param {number} in_ */
+  const said = (all, in_) => [all ? `${ordinal(all)} of all players${same ? ', same runner' : ''}` : '', in_ && wx ? `${ordinal(in_)} ${all ? '' : 'of all players '}${IN_WX[wx]}` : ''].filter(Boolean).join(', ');
+  const pl = b ? placeOf(b, key, l.t) : 0, wpl = b && wb ? placeOf(wb, wk, l.t) : 0;
+  if (!(pl || wpl) || !el.isConnected) return;
+  const where = said(pl, wpl);
   const line = (/** @type {string} */ t) => { el.innerHTML = `<p class="good">${esc(t)}</p>`; el.hidden = false; };
   /** @type {import('../game/markCheck.js').Sent} */ let sent = { o, l };
   if (same) sent = { same, l }; else if (day != null) sent = { day, l };
@@ -29,8 +34,8 @@ export async function offerMark(el, { race, o, l, day, same }) {
     line(`${where}. Checking the run…`);
     const how = await sendMark(key, sent).catch((e) => e);
     if (typeof how !== 'string') { line(how instanceof Error ? how.message : 'It couldn\'t be sent.'); return; }
-    const now = how === 'ok' ? await board(key) : null;
-    if (how === 'ok') line(`${ordinal(now?.me ?? pl)} of all players${same ? ', same runner' : ''}.`);
+    const [now, wnow] = how === 'ok' ? await Promise.all([pl ? board(key) : null, wpl ? board(wk) : null]) : [];
+    if (how === 'ok') line(`${said(pl && (now?.me ?? pl), wpl && (wnow?.me ?? wpl))}.`);
     else line(how === 'wait' ? `${where}, once the run is checked.` : "Couldn't check the run, so it isn't listed.");
   };
   if (m.on) { await send(); return; }

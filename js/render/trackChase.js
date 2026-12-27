@@ -27,7 +27,8 @@ import {
 /** @typedef {import('./stadium.js').StandKind} StandKind */
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
- * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean },
+ * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
+ *   staged?: unknown }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -235,8 +236,11 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const sc = view.sc, th = sc.theme, steeple = !!sc.race.steeple;
   // room for an outside water jump
   const pA = steeple ? standPush(view, a.s) : 0, pB = steeple ? standPush(view, b.s) : 0;
+  // (the grass past it, over the foot of the boards farther on)
+  const w = view.vergeW(a);
+  view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
   /** @type {Side['quad']} */
   const quad = (o1, h1, o2, h2, col) => {
@@ -325,11 +329,13 @@ function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
 }
 
 // ------------------------------------------------------------------ the infield
+/** the long jump by each straight: how far inside the curb, and where its pit ends from the middle of the straight, m */
+export const JUMP = { in: 4.4, end: 21 };
 /**
  * The infield's frame, in world space, made once per camera.
  * @param {ChaseCam} view @returns {Infield}
  */
-function infieldOf(view) {
+export function infieldOf(view) {
   const C = cacheOf(view);
   if (C.inf) return C.inf;
   const g = ovalOfView(view), lap = view.lap, off = view.sc.track.offset;
@@ -383,7 +389,7 @@ function stripesOf(I, Lmax) {
  * A point of the infield frame, `al` along and `ac` across. @param {Infield} I @param {number} al @param {number} ac
  * @returns {[number, number]}
  */
-const W2 = (I, al, ac) => [I.cx + I.ux * al + I.nx * ac, I.cy + I.uy * al + I.ny * ac];
+export const W2 = (I, al, ac) => [I.cx + I.ux * al + I.nx * ac, I.cy + I.uy * al + I.ny * ac];
 /**
  * A point of the infield frame at height z above the ground. @param {Infield} I @param {number} al @param {number} ac
  * @param {number} z @returns {P3}
@@ -474,7 +480,7 @@ function fieldOutdoors(G, Lmax) {
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
   for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the curb
-    const c = dir * (Rk - 4.4), a0 = -dir * 34, a1 = dir * 12, ap = dir * 21;
+    const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end;
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
     line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
     line([a0, c + 0.61, a1, c + 0.61], fog('#ffffff', 60), 0.05);
@@ -614,7 +620,9 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     if (!p1 || !p2) continue;
     ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); kk = Math.max(kk, p1.k);
   }
-  if (kk) { ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke(); }
+  if (kk && !(sc.staged && kk < 25)) { // (straight across the infield they'd be all there was to see of the far one)
+    ctx.strokeStyle = fog('#f6f4ee', d); ctx.lineWidth = Math.max(0.7, 0.05 * kk); ctx.stroke();
+  }
   const off = -a.hw, offB = -b.hw;
   view.poly(ctx, [edge(a, off - 0.16, 0.02), edge(b, offB - 0.16, 0.02), edge(b, offB - 0.02, 0.02),
     edge(a, off - 0.02, 0.02)], fog('#3d4a3a', d));

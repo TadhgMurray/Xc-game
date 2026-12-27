@@ -9,20 +9,25 @@ import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from
 import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
+import { misty, mistOn } from './mist.js';
+import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
-  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, sideTreeList, sideCrowd, sideFurniture,
+  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
   sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
-import { pxFieldSide, pxCourseSide, bandFill, pxLine } from './pixelGround.js';
-import { sunIn, easeTo } from './skyEase.js';
+import { pxFieldSide, pxCourseSide, pxLine } from './pixelGround.js';
+import { cloudedOver, fillSky, skyStops } from './skyFill.js';
+import { sideLamps } from './lightOver.js';
+import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
-import { sideMapGround, sideBuildings } from './sideAerial.js';
+import { sideMapGround } from './sideAerial.js';
+import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -55,14 +60,17 @@ export function* sideDrawn(sc, [far, ctx], s0, s1, dt, bits) {
   sky(sc, far);
   if (bits) yield;
   ground(sc, ctx, s0, s1);
+  if (isXc(sc)) sideShadows(sc, ctx, s0, s1, false);
+  if (misty(sc)) mistOn(sc, ctx, sc.horizonY + (sc.H - sc.insetBottom) * 0.06);
   if (bits) yield;
   backObjects(sc, ctx, s0, s1);
   if (bits) yield;
   drawCourse(sc, ctx, s0, s1);
   if (bits) yield;
-  if (isXc(sc)) sideShadows(sc, ctx, s0, s1);
+  if (isXc(sc)) sideShadows(sc, ctx, s0, s1, true);
   drawWet(sc, ctx, s0, s1);
   if (bits) yield;
+  if (sc.light?.lamps && isXc(sc)) sideLamps(sc, ctx, s0, s1);
   drawFeatures(sc, ctx, s0, s1, 'back');
   sideGates(sc, ctx, s0, s1, 'back');
   if (bits) yield;
@@ -89,12 +97,16 @@ function sky(sc, ctx) {
   const [sxp, syp, col] = theme.sun, sunX = W * sxp, sunY = H * syp;
   // how far the sun has gone in (0 sun out, 1 overcast): rain arriving dims it over the
   // seconds the rain takes to build, rather than switching it off in one frame
-  const ov = (sc.sunE = easeTo(sc.sunE, sunIn(sc.course.weather, sc.race.weather?.state().dark ?? 0), sc.dtLast));
+  const lowSun = sc.light.hour === 'morning' || sc.light.hour === 'evening';
+  const ov = (sc.sunE = easeTo(sc.sunE, cloudedOver(sc), sc.dtLast));
   if (sc.pixel) {
-    // the pixel style: the sky in flat bands, the sun's glow in flat rings
-    bandFill(ctx, [[0, theme.sky[0]], [1, theme.sky[1]]], 0, sc.horizonY + Hv * 0.1, W, 8, 0, H, sc.dpr);
-    for (const [r, al] of [[0.42, 0.1], [0.26, 0.12], [0.13, 0.2]]) {
-      disc(ctx, sunX, sunY, r * H * (1 + 0.3 * ov), rgba(col, al * (1 - 0.4 * ov)));
+    // (the pixel style: its glow is in what the sky is filled with no harder than the sky itself, in no rings)
+    const st = sc.race.weather?.state(), foot = sc.horizonY + Hv * 0.1;
+    fillSky(sc, ctx, skyStops(theme, { dark: st?.dark ?? 0, fog: st?.fog ?? 0, cloud: ov }), foot, [foot, H - foot]);
+    if (!lowSun && ov < 1) {
+      const r = H * 0.42, g = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, r);
+      g.addColorStop(0, rgba(col, 0.42 * (1 - ov))); g.addColorStop(0.3, rgba(col, 0.2 * (1 - ov))); g.addColorStop(0.65, rgba(col, 0.06 * (1 - ov))); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(Math.max(0, sunX - r), 0, r * 2, Math.min(foot, sunY + r));
     }
   } else {
     ctx.fillStyle = sc.skyGrad; ctx.fillRect(0, 0, W, H);
@@ -103,7 +115,8 @@ function sky(sc, ctx) {
     g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
-  if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
+  if (lowSun) drawSun(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, ahead: false, clear: 1 - ov });
+  else if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
   const clouds = sc.side?.clouds ?? sc.cloudTile;
   tiles(sc, ctx, clouds, sc.camS * sc.ppm * 0.02 + sc.time * 4, [0]);
   if (sc.course.track) { stadium(sc, ctx); return; }
@@ -115,8 +128,10 @@ function sky(sc, ctx) {
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
   const farT = sc.side?.far ?? sc.farTreeTile;
   tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.22, [foot - farT.height / sc.dpr]);
+  const real = farBuildings(sc, ctx, foot, false, () => landmarks(sc, ctx, foot, true)); // (the drawn ones behind what really stands there)
   if (isXc(sc)) drawSideMid(sc, ctx); // a nearer tree line, then tents and buses at the field's edge
-  landmarks(sc, ctx, foot, true);
+  if (!real) landmarks(sc, ctx, foot, true);
+  farBuildings(sc, ctx, foot, true);
 }
 
 /** a tile scrolled by `scroll` pixels, repeated across the view @param {Scene} sc @param {Ctx} ctx
@@ -178,8 +193,9 @@ function stadium(sc, ctx) {
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);
     if (x == null || pr.k !== 'mast') continue;
-    drawMast(ctx, x, base, Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2)), mix('#6b737c', haze, 0.3),
-      mix('#f6f3df', haze, 0.15));
+    const up = Math.min(base - 12, Math.max(sh * 1.5, Hv * 0.2));
+    drawMast(ctx, x, base, up, mix('#6b737c', haze, 0.3), mix('#f6f3df', haze, 0.15));
+    if (sc.light?.lamps) sc.shining.masts.push({ x, y: base - up * 1.05, k: up * 0.12 });
   }
   stands(sc, ctx, opp, (k) => kindH({ grand: sh, open: sh, none: tileH * 0.7 }, k));
   // the scoreboard stands on the infield, in front of the far side
@@ -189,6 +205,7 @@ function stadium(sc, ctx) {
     const bw = Math.min(sc.W * 0.13, 150), bhgt = bw * 0.42, y1 = base - Math.min(sh * 0.45, bhgt * 0.8);
     drawBoard(ctx, x - bw / 2, y1 - bhgt, x + bw / 2, y1, base + 4, boardInfo(sc.race), { frame: mix('#3a4048', haze,
       0.2) });
+    sc.shining.board = [x - bw / 2, y1 - bhgt, x + bw / 2, y1];
   }
 }
 
@@ -224,6 +241,7 @@ function landmarks(sc, ctx, baseY, near) {
     fog = sc.course.weather === 'fog';
   for (const lm of [...sc.lms].sort((a, b) => b.dist - a.dist)) {
     if (near !== (lm.dist < 400 || !!lm.open)) continue;
+    if (lm.kind === 'greatballoon' && inPlace(sc, 'great park balloon')) continue; // (it stands where it really is, and nowhere else)
     // this landmark's nearest race position, on the lap the camera is on
     let s = lm.p - tr.offset; s += Math.round((sc.camS - s) / tr.lap) * tr.lap;
     // low buildings get a minimum height so they show over the tree line
@@ -243,9 +261,7 @@ function ground(sc, ctx, s0, s1) {
   const { W, H, theme } = sc, step = 6 / sc.ppm * 4, top = sc.topDepth, base = sc.farTreeBase;
   /** @param {number} s */
   const topY = (s) => Math.min(sc.gy(s) - top * sc.dpm, base + 2);
-  const g = ctx.createLinearGradient(0, base, 0, H);
-  g.addColorStop(0, theme.rough); g.addColorStop(1, shade(theme.rough, -0.25));
-  ctx.fillStyle = g;
+  ctx.fillStyle = landRamp(sc, ctx, 'land', [[base, theme.rough, 1], [H, shade(theme.rough, -0.25), 1]]);
   ctx.beginPath(); ctx.moveTo(0, H);
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
@@ -255,14 +271,55 @@ function ground(sc, ctx, s0, s1) {
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
   // distance haze that follows the land
   // (one smooth fade: in two flat layers it was two hard-edged bands across the far field)
-  const hz = top * sc.dpm * 0.35, hg = ctx.createLinearGradient(0, base - 2, 0, base + hz);
-  hg.addColorStop(0, rgba(theme.sky[1], 0.5)); hg.addColorStop(0.45, rgba(theme.sky[1], 0.24)); hg.addColorStop(1, rgba(theme.sky[1], 0));
-  ctx.fillStyle = hg;
+  const hz = top * sc.dpm * 0.35, air = theme.sky[1];
+  ctx.fillStyle = landRamp(sc, ctx, 'haze', [[base - 2, air, 0.5], [base - 2 + (hz + 2) * 0.45, air, 0.24], [base + hz, air, 0]]);
   ctx.beginPath();
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
   for (let s = s1 + step; s >= s0; s -= step) ctx.lineTo(sc.sx(s), topY(s) + hz);
   ctx.fill();
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
+}
+
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/** A smooth change of color down the field. In the pixel style its in-between shades are dots of the two either side (the browser
+ * dots its own gradients, but on a grid that stands still on the screen: over land going by it crawled, all over every far field),
+ * on a grid that is part of the land. @param {Scene} sc @param {Ctx} ctx @param {string} name @param {[number, string, number][]} stops
+ * down the picture: where, color and how solid @returns {CanvasGradient | CanvasPattern} */
+function landRamp(sc, ctx, name, stops) {
+  const y0 = stops[0][0], y1 = stops[stops.length - 1][0];
+  if (!sc.pixel) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    for (const [y, col, a] of stops) g.addColorStop((y - y0) / (y1 - y0), rgba(col, a));
+    return g;
+  }
+  const dpr = sc.dpr, h = Math.ceil(sc.H * dpr) + 2, py = ((sc.landY % 4) + 4) % 4, key = stops.join() + h;
+  const R = sc.landRamps, S = R[name]?.key === key ? R[name] : (R[name] = { key, at: [] });
+  const pat = (S.at[py] ??= rampTile(ctx, stops, [h, dpr, py]));
+  const x = Math.round(sc.camS * sc.ppm * dpr) % 4;
+  pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, -x / dpr, 0]));
+  return pat;
+}
+/** @param {Ctx} ctx @param {[number, string, number][]} stops @param {[number, number, number]} at its height, the pixels to one of the page's, and which
+ * row of the dots it begins with @returns {CanvasPattern} */
+function rampTile(ctx, stops, [h, dpr, py]) {
+  const c = document.createElement('canvas'), x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+  c.width = 4; c.height = h;
+  const im = x.createImageData(4, h), rows = stops.map(([y, col, a]) => {
+    x.fillStyle = col; x.fillRect(0, 0, 1, 1);
+    const d = x.getImageData(0, 0, 1, 1).data;
+    return [y * dpr, d[0], d[1], d[2], a * 255];
+  });
+  for (let r = 0; r < h; r++) {
+    let i = 0;
+    while (i < rows.length - 2 && r + 0.5 > rows[i + 1][0]) i++;
+    const [p, q] = [rows[i], rows[i + 1]], k = clamp((r + 0.5 - p[0]) / (q[0] - p[0]), 0, 1);
+    for (let j = 0; j < 4; j++) {
+      const b = (BAYER[((r - py + 4) & 3) * 4 + j] + 0.5) / 16;
+      for (let n = 0; n < 4; n++) im.data[(r * 4 + j) * 4 + n] = Math.floor(p[n + 1] + (q[n + 1] - p[n + 1]) * k + b);
+    }
+  }
+  x.putImageData(im, 0, 0);
+  return /** @type {CanvasPattern} */ (ctx.createPattern(c, 'repeat-x'));
 }
 
 /** Where a cross country course is on a track: the infield's mown turf beyond it and the far side of the oval across it (as in a
@@ -317,20 +374,24 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...sideBuildings(sc, s0, s1)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
+    items); items.push(...fieldBuildings(sc)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
+  const hung = sc.pixel ? items.filter((it) => 'type' in it && it.type === 'banner') : []; // (in front of the tape they hang from: it ran across their letters)
   for (const it of items) {
+    if (hung.includes(it)) continue;
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     ctx.fillStyle = 'rgba(20,25,15,0.12)';
-    ctx.beginPath(); ctx.ellipse(x - sc.sunDir * hpx * 0.02, y, wpx * 0.3, Math.max(2, wpx * 0.04), 0, 0, TAU);
+    ctx.beginPath();
+    landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity]);
     ctx.fill();
     if (sc.pixel) sc.drawPxTree(ctx, spr, x, y, hpx);
     else ctx.drawImage(spr, x - wpx / 2, y - hpx, wpx, hpx);
   }
   drawTape(sc, ctx, [s0, s1], (s) => (sc.onBridge(s, 2) ? null : tr.widthAt(clamp(s, 0, D))), true);
+  for (const it of hung) if ('draw' in it) it.draw(sc, ctx, 0, 0, 1, it);
   for (const f of tr.features) {
     const len = f.len ?? 0;
     if (f.type === 'bridge' && f.at + len / 2 > s0 && f.at - len / 2 < s1) {
@@ -378,12 +439,15 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   const col = back ? 'rgba(245,242,232,0.8)' : 'rgba(250,248,240,0.95)', lw = Math.max(1, ppm * 0.035);
   // in the pixel style in whole pixels: a hairline is thinner than one there, and the palette pass
   // broke it into dashes that crawled as the view scrolled
-  const runs = /** @type {number[][]} */ ([[]]);
+  const runs = /** @type {number[][]} */ ([[]]), /** where it stops, on a post of its own @type {number[]} */ ends = [];
+  let was = NaN, off = false; // (the last place it was at; and whether it has stopped since)
   for (let s = first; s <= s1 + post; s += post / 4) {
     const d = depthFn(s);
-    if (d == null) { if (runs[runs.length - 1].length) runs.push([]); continue; }
+    if (d == null) { if (runs[runs.length - 1].length) { runs.push([]); ends.push(was); } off = true; continue; }
+    if (off) ends.push(s);
+    was = s; off = false;
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
-      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
+      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(sc.vd(s, d)); // (as wide a start is squeezed: at its own depth the tape hung low, across its banners)
     runs[runs.length - 1].push(sc.sx(s), y);
   }
   for (const r of runs) {
@@ -393,14 +457,16 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i], r[i + 1]);
     ctx.stroke();
   }
-  for (let s = first; s <= s1 + post; s += post) {
+  const posts = ends.filter((s) => s % post);
+  for (let s = first; s <= s1 + post; s += post) posts.push(s);
+  for (const s of posts) {
     const d = depthFn(s);
     if (d == null) continue;
-    const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
+    const k = sc.depthScale(sc.vd(s, d)) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
     if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
-    if (H1(fi, back ? 51 : 52) >= 0.45) continue;
+    if (s % post || H1(fi, back ? 51 : 52) >= 0.45) continue;
     const wave = Math.sin(sc.time * 5 + fi) * 0.04 * k;
     poly(ctx, H1(fi, 53) < 0.5 ? '#e2231a' : '#f5c400', x, y - 0.95 * k, x + 0.32 * k, y - 0.86 * k + wave, x,
       y - 0.74 * k);
@@ -491,16 +557,18 @@ function surfaceColor(sc, i, graded = true) {
 /** the course's surface, a slice a meter, feathered between surfaces
  * @param {Scene} sc @param {Ctx} ctx @param {number} a @param {number} b */
 function surface(sc, ctx, a, b) {
-  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank;
+  const tr = sc.track, D = tr.D, bank = !!sc.geom?.bank, barns = tr.features.filter((f) => f.type === 'barn');
+  // (by a barn's doors the grass beyond: the ground worn there is the barn's own, sideBarn.js)
+  const at = (/** @type {number} */ s) => { const f = barns.find((q) => s > q.at - 9 && s < q.at + (q.len ?? 0) + 9), n = (f?.len ?? 0) / 2, m = f ? f.at + n + (s < f.at + n ? -n - 9 : n + 9) : s; return tr.idx(clamp(m, 0, D)); };
   for (let s = a; s < b; s++) {
-    const i = tr.idx(clamp(s, 0, D)), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
+    const i = at(s), w = tr.widthAt(clamp(s, 0, D)), w2 = tr.widthAt(clamp(s + 1, 0, D));
     // (in the pixel style no five-meter mowing bands and no shading by grade: each meter's slightly
     // different color was snapped to the palette as a hard-edged block on the course)
     let c = surfaceColor(sc, i, !sc.pixel);
     if (!sc.pixel && tr.terr[i] === 'grass' && Math.floor(s / 5) % 2) c = shade(c, 0.045);
     // feather a change of surface over a few meters rather than a ruled edge
     for (let k = 1; k <= 3; k++) {
-      const j = [tr.idx(clamp(s - k, 0, D)), tr.idx(clamp(s + k, 0, D))].find((q) => tr.terr[q] !== tr.terr[i]);
+      const j = [at(s - k), at(s + k)].find((q) => tr.terr[q] !== tr.terr[i]);
       if (j !== undefined) { c = mix(c, surfaceColor(sc, j, !sc.pixel), 0.5 * (1 - (k - 0.5) / 3.5)); break; }
     }
     const x0 = sc.sx(s) - 0.5, x1 = sc.sx(s + 1) + 0.5;
@@ -746,7 +814,7 @@ function ring(sc, ctx, r, [x, y], kpx) {
   ctx.strokeStyle = r.isPlayer ? r.tag ?? '#e2231a' : 'rgba(255,255,255,0.85)';
   ctx.lineWidth = Math.max(1.5, kpx * 0.05);
   ctx.beginPath(); ctx.ellipse(x, y, 0.5 * kpx, 0.13 * kpx, 0, 0, TAU); ctx.stroke();
-  sc.steady.shade(x, y, 0.53 * kpx, 0.16 * kpx);
+  sc.steady.shade(x, y, 0.5 * kpx, 0.13 * kpx, ctx.lineWidth);
 }
 
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */

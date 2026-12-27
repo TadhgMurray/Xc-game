@@ -13,7 +13,8 @@ import { PRO_CLUBS } from '../data/names.js';
 import { Race } from '../sim/race.js';
 import { RelayRace } from '../sim/relay.js';
 import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../data/events.js';
-import { pickSpecialists, hurdling } from '../sim/trackEvents.js';
+import { pickSpecialists, liftFront, setFront, hurdling } from '../sim/trackEvents.js';
+import { realFront } from './stateField.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
 import { PROGRAMS, programsFor, confMembers, conferenceOf, divOf, divName } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
@@ -21,6 +22,7 @@ import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as I from './indoor.js';
+import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
@@ -439,6 +441,11 @@ export function meetInProgress(c, meet = K.meetOf(K.current(c))) {
   const here = cur && meet && c.part === 'track' && cur.s === c.season && cur.wi === c.wi && cur.key === meet.key;
   return here ? cur : null;
 }
+/**
+ * A good day gives the best high school runners less: one who runs 4:02 most springs isn't a 3:54 miler on the right
+ * afternoon (ten have ever run 3:57.7). A bad day is as bad as anyone's. @param {TCareer} c @param {number} form
+ */
+const bestDay = (c, form) => (c.tier === 'hs' && form > 0 ? form * (1 - 0.7 * clamp((c.ath.a.end - 80) / 5, 0, 1)) : form);
 /** @param {TCareer} c @param {TrackMeet} meet @returns {MeetState} */
 export function beginMeet(c, meet) {
   const t = ensureTrack(c);
@@ -447,7 +454,7 @@ export function beginMeet(c, meet) {
   const relay = en.runs ? en.relay : null;
   t.cur = { s: c.season, wi: c.wi, key: meet.key, events: relay ? [...en.events, relay.key] : en.events,
     from: en.runs ? en.from : null, why: en.why ?? null, unattached: en.runs && en.unattached, relay, done: {},
-    dayForm: dayFormRoll(rng, c.ath) + (c.ath.morale - 0.6) * 0.01 };
+    dayForm: bestDay(c, dayFormRoll(rng, c.ath) + (c.ath.morale - 0.6) * 0.01) };
   return t.cur;
 }
 /** The next race you have at this meet, or null when you're done (or not racing). @param {TCareer} c @param {TrackMeet} meet */
@@ -522,7 +529,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name }));
+    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet) }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {
@@ -563,6 +570,9 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
     ...(tier === 'college' ? collegePool(meet, sex, prog, strength) : {}) });
   // the event's specialists: speed for an 800, hurdling for a steeple
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
+  const real = tier === 'hs' ? realFront(meet, sex === 'F' ? 'hsG' : 'hsB', evMeters(ev)) : null;
+  if (real) setFront(picked, ev, real.win, real.eighth, new RNG(hashStr(picked.map((e) => e.ath.last).join(','))));
+  else liftFront(picked, tier, meet.lvl);
   /** @type {import('../sim/types.js').Entrant[]} */
   const entrants = [];
   /** @type {Record<string, Team>} */

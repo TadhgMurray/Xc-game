@@ -18,6 +18,7 @@ import {
 } from './programs.js';
 import { regionOfState } from './homeState.js';
 import { hsRegion } from './regions.js';
+import { ownFall } from './hsFall.js';
 import { schoolSeason, ALL_AMERICAN, hsSchool, FAC_RISK, diaryLine } from './schools.js';
 import * as R from './recruiting.js';
 import * as T from './track.js';
@@ -107,12 +108,14 @@ export * from './careerMeet.js';
  * A meet on a calendar (cross country here and in schedule.js; indoor and outdoor track meets
  * in indoor.js and track.js have `track`).
  * @typedef {object} Meet
+ * @property {string | null} [cls] and the class, as in js/data/stateMarks.js (none: the largest)
  * @property {string} key
  * @property {string} name
  * @property {string} course
  * @property {number} lvl
  * @property {number} [nTeams]
  * @property {boolean} [big]
+ * @property {{n:number, up:number, sd:number, areas?:string[]}} [solo] runners who come alone, each from a school that isn't there: how many, how much better than the meet's level, how far apart, and from which regions
  * @property {string} [champ]
  * @property {string} [needs] the meet whose qualifying this one needs
  * @property {Qualify} [qualify]
@@ -180,7 +183,7 @@ export * from './careerMeet.js';
  * @typedef {import('./track.js').TrackState} TrackState
  * @typedef {{id:string, slot:number, fseed:number}} SharedLink a shared career (mpCareer.js)
  * @typedef {{id:string, team:string, rec:number, set:number, cal:import('./teamCareer.js').Cal,
- *   fseed:number}} TeamLink a team career (teamCareer.js)
+ *   fseed:number, was?:boolean}} TeamLink a team career (teamCareer.js); was: begun under the weather of before (sim/forecast.js)
  * @typedef {{f:number, fit:number, fat:number}} Form
  */
 /**
@@ -191,6 +194,7 @@ export * from './careerMeet.js';
  * @property {Sex} sex
  * @property {string} region the high school region
  * @property {string} [state] the state you go to high school in, by postal code (none: a career from before states)
+ * @property {import('./hsFall.js').Enter} [enter] the regionals after State this fall (hsFall.js)
  * @property {Archetype} archetype
  * @property {Talent} talent
  * @property {Tier} tier
@@ -393,7 +397,7 @@ export function newCareer(o) {
     team: school, mates: [], coaches: coachNames(),
     plan: { focus: 'base', miles: MILES.hs.def },
     ...(o.state ? { state: o.state } : {}),
-    sched: seasonSchedule('hs', region, 1, { state: o.state, school: school.id }),
+    sched: seasonSchedule('hs', region, 1, { state: o.state, school: school.id, solo: ownFall(o) }),
     results: {}, qual: {}, prs: {}, history: [], trophies: [], log: [], h2h: {},
     rivals: [], exRivals: [], formHist: [], news: [],
     ...(o.coached ? { coached: true } : {}),
@@ -515,7 +519,7 @@ const newCol = (c) => { c.col = { season: c.season, str: seasonStrengths(c.seed,
 function freshSchedule(c) {
   const p = program(c);
   if (p) return collegeCareerSchedule(p, c.season, c.sex);
-  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season, { state: c.state, school: c.team.id });
+  return seasonSchedule(c.tier, c.tier === 'college' ? c.team.region ?? c.region : c.region, c.season, { state: c.state, school: c.team.id, solo: ownFall(c) });
 }
 
 // A new runner, with the training state every athlete in a career has (yr: their school year).
@@ -853,7 +857,7 @@ function turnover(c, rng) {
 
 /** @param {Career} c */
 function startSeason(c) {
-  Object.assign(c, { part: 'xc', wi: 0, phase: null, weekInjured: null, qual: {}, portal: null });
+  Object.assign(c, { part: 'xc', wi: 0, phase: null, weekInjured: null, qual: {}, portal: null, enter: undefined });
   c.sched = freshSchedule(c);
   if (c.tier === 'college') ensureCol(c);
   if (c.plan.auto) { c.ath.miHist = [1, 2, 3].map(() => W.baseMiles(c)); autoPlan(c); }

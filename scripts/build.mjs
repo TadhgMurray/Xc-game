@@ -8,6 +8,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import * as esbuild from 'esbuild';
 import { ratingsFile } from './ratings.mjs';
+import { KEPT, pages } from './site.mjs';
 
 const ROOT = process.cwd(), DIST = path.join(ROOT, 'dist');
 const COMPRESS = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.xml', '.txt', '.svg']);
@@ -71,19 +72,25 @@ async function compressTree(dir) {
 }
 
 // the last builds' chunks are kept a while: a page still open from before a deploy (or a browser
-// holding an old main.js) asks for them by name, and would get nothing
-const CHUNKS = path.join(DIST, 'js', 'c'), KEEP_MS = 14 * 864e5;
-/** @type {Map<string, Buffer>} */
+// holding an old main.js) asks for them by name, and would get nothing. Counted from when a build last made
+// them (OWN: what the last one made), however often it is built since
+const CHUNKS = path.join(DIST, 'js', 'c'), KEEP_MS = 14 * 864e5, OWN = path.join(ROOT, '.cache', 'chunks.json');
+/** @type {Set<string>} */
+const own = new Set(fs.existsSync(OWN) ? JSON.parse(fs.readFileSync(OWN, 'utf8')) : []);
+/** @type {Map<string, { b: Buffer, at: Date }>} */
 const old = new Map();
 if (fs.existsSync(CHUNKS)) for (const f of fs.readdirSync(CHUNKS)) {
   const p = path.join(CHUNKS, f);
-  if (!f.endsWith('.br') && !f.endsWith('.gz') && Date.now() - fs.statSync(p).mtimeMs < KEEP_MS) old.set(f, fs.readFileSync(p));
+  if (f.endsWith('.br') || f.endsWith('.gz')) continue;
+  const at = own.has(f) ? new Date() : fs.statSync(p).mtime;
+  if (Date.now() - +at < KEEP_MS) old.set(f, { b: fs.readFileSync(p), at });
 }
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
-for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt', 'sitemap.xml']) {
-  if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
-}
+for (const f of ['index.html', 'manifest.webmanifest', 'robots.txt']) fs.copyFileSync(path.join(ROOT, f), path.join(DIST, f));
+// the head and the manifest as today's courses have them, the course pages and the sitemap (scripts/site.mjs)
+for (const [f, make] of KEPT) { const p = path.join(DIST, f); if (fs.existsSync(p)) fs.writeFileSync(p, make(fs.readFileSync(p, 'utf8'))); }
+for (const [f, s] of pages()) { fs.mkdirSync(path.dirname(path.join(DIST, f)), { recursive: true }); fs.writeFileSync(path.join(DIST, f), s); }
 for (const d of ['img', 'fonts', 'stats', 'data']) if (fs.existsSync(path.join(ROOT, d))) copyTree(path.join(ROOT, d), path.join(DIST, d));
 
 // the courses' ratings, worked out afresh: the file in js/data may be behind a course changed since
@@ -93,7 +100,7 @@ const { metafile } = await esbuild.build({
   // (and the workers the behind view is made on, its sprites made ahead on, the crowd's voices made on and, a trial, the view itself drawn on, each
   // its own entry: render/buildPool.js, render/spriteCrew.js, audio.js and ui/viewHand.js find them by the page's links to them)
   entryPoints: [path.join(ROOT, 'js/main.js'), path.join(ROOT, 'js/buildWorker.js'), path.join(ROOT, 'js/spriteWorker.js'), path.join(ROOT, 'js/voiceWorker.js'), path.join(ROOT, 'js/viewWorker.js')], outdir: path.join(DIST, 'js'), bundle: true, splitting: true,
-  plugins: [ratings], format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
+  plugins: [ratings], format: 'esm', minify: true, target: ['es2022'], legalComments: 'none', entryNames: 'c/[name]-[hash]', chunkNames: 'c/[hash]', logLevel: 'warning', metafile: true,
 });
 // the chunks main.js imports before it can run (not those it loads later, when a mode is opened): named in the page, so
 // the browser fetches them alongside main.js rather than only once it has main.js and has read what it imports
@@ -107,24 +114,29 @@ const walkStatic = (f) => {
     first.push(outRel(im.path)); walkStatic(im.path);
   }
 };
-walkStatic(Object.keys(metafile.outputs).find((f) => outRel(f) === 'js/main.js') ?? '');
+// (main.js and the workers have their contents in their names too: a page open from before a deploy starts the worker it was built with)
+/** @type {Map<string, string>} */
+const entries = new Map(Object.entries(metafile.outputs).flatMap(([f, o]) => (o.entryPoint ? [[outRel(o.entryPoint).replace(/^(\.\.\/)+/, ''), f]] : [])));
+walkStatic(entries.get('js/main.js') ?? '');
 // the stylesheets, each on its own (the page loads most of them after first paint)
 const css = fs.readdirSync(path.join(ROOT, 'css')).filter((f) => f.endsWith('.css')).map((f) => path.join(ROOT, 'css', f));
 await esbuild.build({
   entryPoints: css, outdir: path.join(DIST, 'css'), minify: true, logLevel: 'warning',
 });
 
-for (const [f, b] of old) { const p = path.join(CHUNKS, f); if (!fs.existsSync(p)) fs.writeFileSync(p, b); }
+fs.mkdirSync(path.dirname(OWN), { recursive: true });
+fs.writeFileSync(OWN, JSON.stringify(fs.readdirSync(CHUNKS)));
+for (const [f, { b, at }] of old) { const p = path.join(CHUNKS, f); if (!fs.existsSync(p)) { fs.writeFileSync(p, b); fs.utimesSync(p, at, at); } }
 // the page names its script and stylesheets with a hash of what's in them, so a browser never pairs
 // a new page with an old cached script, or the other way around
 const hash = (/** @type {string} */ rel) =>
   crypto.createHash('sha256').update(fs.readFileSync(path.join(DIST, rel))).digest('hex').slice(0, 10);
 const page = path.join(DIST, 'index.html');
 fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace(/(href|src)="((?:css|js)\/[\w-]+\.(?:css|js))"/g,
-    (m, a, rel) => (fs.existsSync(path.join(DIST, rel)) ? `${a}="${rel}?v=${hash(rel)}"` : m))
+    (m, a, rel) => (entries.has(rel) ? `${a}="${outRel(entries.get(rel) ?? '')}"` : fs.existsSync(path.join(DIST, rel)) ? `${a}="${rel}?v=${hash(rel)}"` : m))
   // (each chunk's name is its contents' hash already: no ?v= wanted, and none put, so the page's link and main.js's
   // import are the one address)
-  .replace(/(<script type="module" src="js\/main\.js[^"]*"><\/script>)/, (m) => first.map((f) => `<link rel="modulepreload" href="${f}">`).join('\n') + (first.length ? '\n' : '') + m));
+  .replace(/(<script type="module" src="js\/c\/main-[^"]*"><\/script>)/, (m) => first.map((f) => `<link rel="modulepreload" href="${f}">`).join('\n') + (first.length ? '\n' : '') + m));
 
 const t = await compressTree(DIST), kb = (/** @type {number} */ n) => (n / 1024).toFixed(1) + ' KB';
 console.log(`dist/: ${t.files} text files (${t.fresh} compressed, the rest unchanged), ${kb(t.raw)} raw, ${kb(t.gz)} gzip, ${kb(t.br)} brotli`);

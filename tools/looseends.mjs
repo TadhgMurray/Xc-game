@@ -35,7 +35,6 @@ export const KNOWN = {
   spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],
   vcp: [[960, -819, 'the parkway goes on under the footbridge the race runs over'], [946, -822, 'the parkway goes on under the footbridge the race runs over'],
     [950, -835, 'the parkway goes on under the footbridge the race runs over'], [962, -832, 'the parkway goes on under the footbridge the race runs over']],
-  khp: [[958, -665, 'a lane on the map that the photo does not show']],
   grahamcreek: [[328, -335, 'the track fades into the mown field'], [39, -147, 'an apron onto the field'], [181, -154, 'an apron onto the field'], [377, -147, 'an apron onto the field'], [-8, -174, 'the walk ends at the park building']],
   osage: [[509, -420, 'the service yard ends in the grass']],
   bluesky: [[578, -677, 'the edge of the gravel lot'], [589, -737, 'the edge of the gravel lot'], [532, -791, 'the end of the small lot'], [1155, -1203, 'the drive ends at the pond']],
@@ -54,12 +53,10 @@ export const KNOWN = {
   saxton: [[422, -364, 'the edge of a parking lot, at the trees']],
   unm: [[111, -248, 'the edge of a parking lot'], [302, 16, 'a street end between houses']],
   harkness: [[217, -200, 'the edge of a parking lot']],
-  cinque: [[52, -223, 'the mill yard'], [44, -153, 'the farm yard'], [339, -208, 'the course turns off the road into a field'],
-    [303, -145, 'the course turns off the road into a field'], [222, -160, 'the course turns off the road into a field'], [119, -222, 'the course turns off the road into a field']],
+  cinque: [[41, -154, 'the farm yard']],
   belgrade: [[451, -153, 'the course turns off a path; there is no photo to show where the path goes'], [372, -202, 'the course turns off a path; there is no photo to show where the path goes'],
     [395, -215, 'the course turns off a path; there is no photo to show where the path goes']],
   mandria: [[505, -149, 'the photo shows no paving going on'], [580, -114, 'the photo shows no paving going on']],
-  mtsac: [[299, -373, 'the course crosses the lawn'], [259, -300, 'the course crosses the lawn']],
   woodward: [[785, -234, 'the photo shows no paving going on']],
   mcalpine: [[-9, -975, 'the path ends at a shelter']],
   wakemed: [[-29, -406, 'a dead end street'], [-10, -244, 'a dead end street'], [-17, -297, 'a dead end street'], [-5, -347, 'a dead end street'], [-16, -135, 'a dead end street'],
@@ -70,7 +67,7 @@ export const KNOWN = {
   sunwillows: [[592, -337, 'a dead end between houses']],
   lubbock: [[534, -429, 'the track fades out']],
   bigspring: [[234, -388, 'a driveway']],
-  moesgaard: [[324, -618, 'the avenue leads to the museum, which the game does not have']],
+  moesgaard: [[63, -307, 'the avenue ends beyond the parking lots, and a path goes on in the grass']],
   bowdoin: [[369, -450, 'the end of a parking lot'], [442, 15, 'a track in the woods'], [476, -13, 'a track in the woods'], [540, -94, 'the dirt path is the same road'], [541, -100, 'the dirt path is the same road']],
   bostick: [[735, -189, 'a driveway']],
   ashcreek: [[538, -218, 'a dead end street']],
@@ -125,12 +122,13 @@ export function looseEnds(v) {
   const onCourse = (d, p) => d < 3 && (HARD.has(terrL[p]) || terrL[p] === 'dirt');
   for (const r of [...roads, ...rails]) {
     const { q, s } = r, n = q.length, ends = [[q[s], q[s + 1]], [q[n - 2], q[n - 1]]];
+    if (r.kind === 't' || r.kind === 'b' || r.kind === 'u') continue; // (a path worn away to nothing, chaseRoads.js; a creek's dry bed; a footbridge the course runs on)
     if (Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]) < MEETS) continue; // (a loop closes on itself)
     ends.forEach(([x, y], e) => {
       const [d, p] = off(x, y);
       if (d > (r.on ? FAR : NEAR)) return;
       const m = next(r, x, y, r.rail), own = e ? away(q.slice(0, n - 4), s, x, y) : away(q, s + 4, x, y);
-      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p)) return;
+      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p) || (r.kind === 'f' && d < r.w / 2 + 2)) return; // (a footbridge comes out onto the course)
       out.push({ what: r.on ? 'bridge' : r.rail ? 'rail' : 'road', x: Math.round(x), y: Math.round(y), off: Math.round(d), next: Math.round(m), kind: String(r.kind) });
     });
   }
