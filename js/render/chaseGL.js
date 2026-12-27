@@ -33,6 +33,7 @@ import { letGo } from './corners.js';
 import { job, wait, WAIT, workerOn } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 import { bytesOf } from './pixelStore.js';
+import { drawnAs } from '../sim/track.js';
 export { PixelImage };
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -2145,7 +2146,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : drawnAs(tr, i);
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
