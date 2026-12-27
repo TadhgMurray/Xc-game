@@ -242,9 +242,9 @@ export function goalPlace({ goal, rows }) {
   const place = rows.find((h) => h.key === goal.key)?.teamPlace;
   return place ? `The team came ${ordinal(place)}.` : `The team didn't ${goal.key === 'conf' ? 'score there' : 'get there'}.`;
 }
-/** The final ranking, as the hub has it. @param {ReturnType<typeof D.seasonReview>} rev @param {string} tier */
-const rankLine = ({ rank, srank }, tier) => {
-  const nat = rank ? `${ordinal(rank)} nationally` : 'unranked nationally';
+/** The final ranking, as the hub has it. @param {ReturnType<typeof D.seasonReview>} rev @param {string} tier @param {string} [where] */
+const rankLine = ({ rank, srank }, tier, where = 'nationally') => {
+  const nat = rank ? `${ordinal(rank)} ${where}` : 'unranked nationally';
   return `Final ranking: ${tier === 'hs' ? `${ordinal(srank)} in the state, ` : ''}${nat}.`;
 };
 /** @param {App} app @param {Dynasty} d @param {Flash | null | undefined} flash @param {{ offseason: () => void, start: (part: import('../game/manager.js').Part) => void }} o */
@@ -254,7 +254,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" id="m-menu">← Menu</button><span class="tag">Season ${d.season} review</span>`,
     title: rev.met ? 'Goal met' : 'Goal missed',
-    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier)}</p>`,
+    head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier, D.whereNow(d))}</p>`,
     style: 'display:grid;gap:22px',
     body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });

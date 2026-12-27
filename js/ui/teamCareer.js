@@ -17,6 +17,7 @@ import { hub, setTeamRoute } from './career.js';
 import * as TR from './training.js';
 import { profilePage } from './profile.js';
 import { $, $opt, hit, courseOf, DIVS } from './screenTypes.js';
+import { schoolPick } from './schoolPick.js';
 import { ask, panel, tableHtml, segButtons, plural, BIG } from './pageKit.js';
 import { noTag } from './playerNo.js';
 import {
@@ -345,7 +346,7 @@ const meetWhere = (m) => { const c = courseOf(m.course); return (m.venue ? [m.ve
 function setButton(needSet, mine, c) { if (needSet) return `<button class="btn go" data-o="set" ${BIG}>Set your week</button>`; return mine && !c.over ? '<span class="selline">Your week is set.</span>' : ''; }
 /** @param {TeamDef} def @param {Pos} pos @param {boolean} pick */
 function collegeHtml(def, pos, pick) {
-  if (pick) return panel('College', `<p class="muted mpc-small">Pick before the last week of senior year.</p><div class="mp-join-row tc-college"><select id="tc-col" aria-label="College">${TC.collegeChoices(def).map((/** @type {{ id: string, name: string }} */ p) => `<option value="${esc(p.id)}" ${p.id === TC.collegeOf(def) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><button class="btn" data-o="college">Save</button></div>`);
+  if (pick) return panel('College', `<p class="muted mpc-small">Pick before the last week of senior year.</p><div class="pk-own"><b>${esc(TC.collegeProg(def).name)}</b><button class="btn" data-o="college">Change college</button></div>`);
   return pos.season === 4 ? `<p class="muted">After senior year the team goes to ${esc(TC.collegeProg(def).name)} together.</p>` : '';
 }
 
@@ -428,7 +429,12 @@ async function teamClick(app, T, b, toSet) {
   if (o === 'refresh') { /** @type {HTMLButtonElement} */ (b).disabled = true; await sync(T); return step(app, T); }
   if (o === 'go') { TC.goNow(T, g); await sync(T); return step(app, T, [{ title: 'Moved on', lines: [{ t: "The week moved on. Anyone who hadn't set theirs gets their plan." }] }]); }
   if (o === 'track-on' || o === 'track-off') { const on = o === 'track-on'; if (TC.setTrack(T, on, g)) { await sync(T); app.toast(on ? 'Track seasons from next season.' : 'Cross country only.'); } else app.toast("That can't change now."); return step(app, T); }
-  if (o === 'college') { const pid = /** @type {HTMLSelectElement | null} */ ($opt('#tc-col'))?.value ?? ''; if (TC.pickCollege(T, pid, g)) { await sync(T); app.toast(`${TC.collegeProg(T.def).name} it is.`); } return; }
+  if (o === 'college') {
+    const can = new Set(TC.collegeChoices(stateOf(T).def).map((p) => p.id)), again = () => step(app, T);
+    leaveRoom();
+    return schoolPick(app, { kind: 'team', title: 'Pick a college', lead: 'For the whole team, men and women.', back: 'The team', sex: T.c.sex, bothSexes: true, divs: 'four', ok: (p) => can.has(p.id), onBack: again,
+      onPick: async (p) => { const ok = TC.pickCollege(T, p.id, stateOf(T).clk.g); if (ok) await sync(T); again(); app.toast(ok ? `${TC.collegeProg(T.def).name} it is.` : "That can't change now."); } });
+  }
   if (o === 'copy') { const i = /** @type {HTMLInputElement} */ ($('#tc-link')); try { await navigator.clipboard.writeText(i.value); app.toast('Link copied.'); } catch { i.select(); app.toast('Copy the link from the box.'); } return; }
   if (o === 'leave') {
     const def = stateOf(T).def;

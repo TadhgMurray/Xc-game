@@ -8,8 +8,9 @@ import { fmtFlat } from '../game/bests.js';
 import * as K from '../game/career.js';
 import * as R from '../game/recruiting.js';
 import { bestOfSeason } from '../game/proLife.js';
-import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS } from '../game/programs.js';
-import { onPage, ask, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
+import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS, isJuco } from '../game/programs.js';
+import { schoolPick } from './schoolPick.js';
+import { onPage, ask, q, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('./pageKit.js').Career} Career */
@@ -84,7 +85,7 @@ function profileHtml(c) {
 function leadLine(c, signing, opts) {
   const r = R.ensureRecruit(c), committed = r.committed ? prog(r.committed) : null;
   if (committed && (signing || c.year >= 4)) return `Committed to ${stop(committed.name)}`;
-  if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on.';
+  if (signing) return opts.some((o) => !o.walkOn) ? 'Pick where you run in college.' : 'Nobody offered a scholarship, but you can walk on, or start at a junior college.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
   if (c.year < 4) return Object.values(r.interest).some((v) => Number(v) >= 20) ? 'Coaches are watching.' : 'No coaches are watching yet.';
   if (r.visitsLeft > 0) return 'Make your visits, then commit.';
@@ -101,11 +102,36 @@ export function schoolRow(c, o, open, card) {
     <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.visit ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
 }
 
-/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void, open?: string }} [o] `open`: the school whose card is showing. onPro: read the contract of a high schooler good enough for one */
-export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, open } = {}) {
+/** The colleges you wrote to, and the way to write to one more. @param {Career} c */
+function writeHtml(c) {
+  const r = R.ensureRecruit(c), wrote = R.wroteTo(c).flatMap((id) => programById(id) ?? []), left = R.WRITES - wrote.length, can = R.canWrite(c);
+  if (!can && !wrote.length) return '';
+  const state = (/** @type {Program} */ p) => { if (r.offers[p.id]) return 'Offer'; return (r.interest[p.id] ?? 0) >= 20 ? 'Watching you' : 'Answered'; };
+  const list = wrote.map((p) => `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}, ${DIVISIONS[p.div].short}</small></span><span class="tag">${state(p)}</span></div>`).join('');
+  return `<section><h3 class="sec-h">Write to colleges <span class="muted">${wrote.length} of ${R.WRITES}</span></h3><p>A letter gets a coach to look at you. It never makes the offer for you.</p>${list ? `<div class="watch">${list}</div>` : ''}${can ? `<div class="btn-row"><button class="btn dark" data-x="write">${wrote.length ? `Write to another (${left} left)` : 'Pick a college'}</button></div>` : ''}</section>`;
+}
+/** Every four-year college, to write to one after another. @param {App} app @param {Career} c @param {() => void} back */
+function writePage(app, c, back) {
+  const r = R.ensureRecruit(c), left = R.WRITES - R.wroteTo(c).length, again = () => writePage(app, c, back);
+  const tag = (/** @type {Program} */ p) => { if (r.wrote?.[p.id]) return 'Written'; if (r.offers[p.id]) return 'Offer'; return (r.interest[p.id] ?? 0) >= 20 ? 'Watching' : ''; };
+  schoolPick(app, { kind: 'write', title: 'Write to a college', lead: `${plural(left, 'letter')} left.`, back: 'Recruiting', sex: c.sex, divs: 'four', tag, onBack: back, onPick: (p) => {
+    if (r.wrote?.[p.id]) return app.toast(`You wrote to ${p.name} already.`);
+    ask(app, `<h3>Write to ${esc(p.name)}?</h3><p>${esc(conferenceOf(p).name)}, ${DIVISIONS[p.div].short}. Prestige ${prestigeOf(p, c.sex)}. ${esc(distanceFromHome(c.region, p).label)}.</p>`, ['Send it', 'Not yet'], () => {
+      const say = R.writeTo(c, p.id); K.saveCareer(c);
+      if (say == null) return back();
+      const more = R.canWrite(c), m = app.modal(`<h3>${esc(p.name)} answered</h3><p>Coach ${esc(coachOf(c, p))}: "${esc(say)}"</p><div class="btn-row">${more ? '<button class="btn go" data-ok="more">Write to another</button>' : ''}<button class="btn" data-ok="1">Done</button></div>`);
+      m.onclick = (e) => { const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-ok]')); if (!b && e.target !== m) return; app.closeModal(); if (b?.dataset.ok === 'more') again(); else back(); };
+    });
+  } });
+}
+
+/** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void, open?: string, juco?: string }} [o] `open`: the school whose card is showing. juco: a junior college you looked up. onPro: read the contract of a high schooler good enough for one */
+export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, open, juco } = {}) {
   const r = R.ensureRecruit(c);
   /** @type {Option[]} */
   const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => +(b.pid === r.committed) - +(a.pid === r.committed) || prestigeOf(prog(b.pid), c.sex) - prestigeOf(prog(a.pid), c.sex));
+  const near = signing ? R.jucoOptions(c) : [], found = juco && !near.some((o) => o.pid === juco) ? [R.jucoPlace(c, prog(juco))] : [];
+  /** @type {Option[]} */ const jucos = [...found, ...near];
   const watching = Object.entries(r.interest).filter(([pid, v]) => v >= 20 && !r.offers[pid] && programById(pid)).sort((a, b) => b[1] - a[1]);
   const actFor = (/** @type {Option} */ o) => [
     signing ? `<button class="btn go" data-sign="${o.pid}">${o.walkOn ? 'Walk on here' : 'Sign'}</button>` : '',
@@ -119,7 +145,9 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
     let heat = 'Curious'; if (v >= 60) heat = 'Hot'; else if (v >= 40) heat = 'Warm';
     return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}, ${esc(PHIL[p.phil].label)}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
   };
-  const list = signing ? `<div>${opts.map((o) => schoolRow(c, o, o.pid === open, o.pid === open ? cardOf(o) : '')).join('')}</div>` : opts.map(cardOf).join('');
+  const rows = (/** @type {Option[]} */ l) => `<div>${l.map((o) => schoolRow(c, o, o.pid === open, o.pid === open ? cardOf(o) : '')).join('')}</div>`;
+  const list = signing ? rows(opts) : opts.map(cardOf).join('');
+  const jucoHtml = signing ? `<section><h3 class="sec-h">Junior college</h3><p>Two years, then a four-year school. The ones nearest home always have a place for you.</p>${rows(jucos)}<div class="btn-row"><button class="btn" data-x="juco">Find another junior college</button></div></section>` : '';
   R.markRead(c); K.saveCareer(c);
   const lead = leadLine(c, signing, opts);
   bandPage(app, {
@@ -127,14 +155,17 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
     title: signing ? 'Signing day' : 'Recruiting', head: lead ? `<p class="lead">${esc(lead)}</p>` : '',
     pageCls: 'rgrid', screen: signing ? 'career-signing' : 'career-recruit',
     body: `<div class="rcol">${signing && onPro ? panel('Turn pro', `<p><b>${esc(K.proOffer(c).club.name)} wants you now, without college.</b></p><button class="btn dark" data-x="pro">See the contract</button>`) : ''}<section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
-      ${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}</div>
+      ${signing ? '' : writeHtml(c)}${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}${jucoHtml}</div>
       <div class="rcol">${profileHtml(c)}${panel('Inbox', inboxHtml(c))}</div>`,
   });
-  const again = (/** @type {string | undefined} */ pid = undefined) => recruitingBoard(app, c, { signing, back, onSign, onPro, open: pid });
+  const again = (/** @type {string | undefined} */ pid = undefined) => recruitingBoard(app, c, { signing, back, onSign, onPro, open: pid, juco });
   const page = onPage({ click: (b) => {
     const d = b.dataset;
     if (d.x === 'back') return back?.();
     if (d.x === 'pro') return onPro?.();
+    if (d.x === 'write') return writePage(app, c, () => again());
+    if (d.x === 'juco') return schoolPick(app, { kind: 'juco', title: 'Pick a junior college', back: 'Signing day', sex: c.sex, divs: 'juco', onBack: () => again(),
+      onPick: (p) => { recruitingBoard(app, c, { signing, back, onSign, onPro, open: p.id, juco: p.id }); q(`.srow[data-pid="${p.id}"]`)?.scrollIntoView({ block: 'center' }); } });
     if (d.visit) {
       const rep = R.takeVisit(c, d.visit); K.saveCareer(c);
       if (!rep) return again(d.visit);
@@ -145,13 +176,13 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
     }
     if (d.commit) { const p = prog(d.commit); return ask(app, `<h3>Commit to ${esc(p.name)}?</h3><p>Everyone else stops recruiting you.</p>`, ['Commit', 'Not yet'], () => { R.commit(c, p.id); K.note(c, `You committed to ${stop(p.name)}`, 'good'); K.saveCareer(c); again(); }, again); }
     if (d.decommit) { R.decommit(c); K.note(c, 'You decommitted.', 'bad'); K.saveCareer(c); return again(); }
-    const o = opts.find((x) => x.pid === d.sign);
+    const o = [...opts, ...jucos].find((x) => x.pid === d.sign);
     if (o) { K.goToCollege(c, { progId: o.pid, schol: o.schol, walkOn: o.walkOn }); onSign?.(); }
   } });
   // a press opens a school's card, and closes the one before
   if (signing) for (const el of page.querySelectorAll('.srow')) {
     el.addEventListener('toggle', () => {
-      const D = /** @type {HTMLDetailsElement} */ (el), o = opts.find((x) => x.pid === D.dataset.pid), box = D.querySelector('.sr-card');
+      const D = /** @type {HTMLDetailsElement} */ (el), o = [...opts, ...jucos].find((x) => x.pid === D.dataset.pid), box = D.querySelector('.sr-card');
       if (!D.open || !o || !box) return;
       if (!box.firstChild) box.innerHTML = cardOf(o);
       for (const x of page.querySelectorAll('.srow[open]')) if (x !== D) /** @type {HTMLDetailsElement} */ (x).open = false;
@@ -164,6 +195,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
 /** @param {Career} c */
 function offLead(c) {
   const p = myProg(c), portal = c.phase === 'portal' ? c.portal : null;
+  if (K.mustMove(c)) return `Your two years at ${p.name} are done. You go on as a junior, with two seasons left and your times and titles kept.`;
   if (portal) return `${portal.offers.length ? `${portal.offers.length} program${portal.offers.length > 1 ? 's want' : ' wants'} you.` : 'No calls yet.'} ${portal.back === c.schol ? `${p.name} would still take you back.` : `${p.name} would take you back with ${scholLabel(portal.back).toLowerCase()}.`}`;
   const left = 4 - (c.colSeasons ?? 0), best = bestOfSeason(c, c.season - 1);
   return `${plural(left, 'year')} of eligibility left. ${best ? `Best result last season: ${ordinal(best.place ?? 0)}${best.track ? ` in the ${eventIn(best.event)}` : ''} at the ${best.meet}.` : ''}`;
@@ -171,17 +203,17 @@ function offLead(c) {
 /** @param {App} app @param {Career} c @param {{ onDone: (f: Flash) => void }} o */
 export function offseasonScreen(app, c, { onDone }) {
   const p = myProg(c), spot = 1 + c.mates.filter((m) => ovr(m.a) > ovr(c.ath.a)).length, portal = c.phase === 'portal' ? c.portal : null;
-  const offer = (/** @type {{ pid: string, schol: K.Schol }} */ o) => pcard(c, o.pid, { schol: o.schol, season: c.season, spotOf: projectedSpot(c.ath, programRoster(c.seed, prog(o.pid), c.sex, c.season)), actions: `<button class="btn go" data-to="${o.pid}">Transfer here</button>` });
+  const offer = (/** @type {{ pid: string, schol: K.Schol, walkOn?: boolean }} */ o) => pcard(c, o.pid, { schol: o.schol, walkOn: o.walkOn, season: c.season, spotOf: projectedSpot(c.ath, programRoster(c.seed, prog(o.pid), c.sex, c.season)), actions: `<button class="btn go" data-to="${o.pid}">${o.walkOn ? 'Walk on here' : 'Transfer here'}</button>` }), out = K.mustMove(c);
   const main = portal
-    ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section><div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`
+    ? `<section><h3 class="sec-h">Transfer offers <span class="muted">${portal.offers.length}</span></h3>${portal.offers.length ? portal.offers.map(offer).join('') : '<p class="muted">No offers.</p>'}</section>${out ? '' : `<div class="btn-row"><button class="btn dark" data-x="return">Go back to ${esc(p.name)}</button></div>`}`
     : `<div class="choice2">
-      <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${ordinal(K.pollRank(c))}.</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
+      <div class="choice"><span class="label">Stay</span><h3>${esc(p.name)}</h3><p>${esc(conferenceOf(p).name)}, Coach ${esc(coachOf(c, p))} (${esc(PHIL[p.phil].label.toLowerCase())}), ${esc(scholLabel(c.schol))}</p><p>About <b>#${spot}</b> on the depth chart. Team ranked ${K.standing(c)}.${isJuco(p) ? ' One more year, then a four-year school.' : ''}</p><button class="btn go" data-x="stay">Stay at ${esc(p.name)}</button></div>
       <div class="choice"><span class="label">Transfer portal</span><h3>See who wants you</h3><details class="roster-peek"><summary>How the portal works</summary><p class="muted">Programs make offers on your college results and ratings. A move means a new coach, new teammates and a new region.</p></details><p class="muted">${esc(spot <= 5 || c.schol === 'need' || c.schol === 'none' ? 'You could come back on the same terms.' : `You're #${spot}. Come back and you may lose the scholarship.`)}</p><button class="btn" data-x="portal">Enter the transfer portal</button></div></div>`;
   bandPage(app, {
     crumbs: `<span class="tag">${portal ? 'Transfer portal' : 'Off-season'}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
-    title: portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,
+    title: out ? 'Where next?' : portal ? 'In the transfer portal' : 'Stay or go?', head: `<p class="lead">${offLead(c)}</p>`,
     style: 'display:grid;gap:22px', screen: portal ? 'career-portal' : 'career-offseason',
-    body: `${!portal && c.news.length ? panel('Over the summer', logHtml(c.news.map((t) => ({ t })))) : ''}${main}`,
+    body: `${(!portal || out) && c.news.length ? panel('Over the summer', logHtml(c.news.map((t) => ({ t })))) : ''}${main}`,
   });
   onPage({ click: (b) => {
     const x = b.dataset.x;
