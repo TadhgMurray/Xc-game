@@ -38,7 +38,7 @@ export const drawable = (race) => !race.onCourse;
 export function pictureOf(race) {
   return {
     steeple: race.steeple ?? null, cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, hour: hourOf(race), seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
-    player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
+    player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events, lain: race.weather.lain, canSnow: race.weather.canSnow } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
     // (a relay: each team's runners, in the order they run, and its baton's color)
     legs: 'figures' in race ? race.runners.map((r) => ({ baton: r.baton ?? r.relay?.fumble?.col, by: (r.relay?.legs ?? []).map((l) => ({ ath: l.ath, ph: { cs: l.ph.cs } })) })) : null,
