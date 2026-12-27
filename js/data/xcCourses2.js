@@ -1356,7 +1356,7 @@ export const XC_COURSES_2 = [
     meets: 'Ivy League Heptagonals 2011, 2014, 2018, 2021 and 2024 · NCAA Mid-Atlantic Regional 2008 and 2015',
     // the 8K course of the 2024 Ivy League Heptagonals (the Meadows course, first raced in 2024), from the official course map, traced on the NAIP photo and the mapped course lanes
     // (7897 m traced, stretched 1.3% to 8 km); the first 136 m join the finish back to the start and are run only in races longer than 8K:
-    // the 8K starts 136 m in, and shorter races start later on the same route, so all races share the finish
+    // the 8K starts 136 m in. The women's 6K has its own map and its own way (tools/routes/westwindsor.json)
     lap: 8136, dist: { hs: 5000, colM: 8000, colW: 6000 }, rough: 0.99, mud: 0.35, temp: 10, weather: 'overcast',
     elev: [[0, 27.9], [20, 28.2], [40, 28.6], [60, 28.9], [80, 29.2], [100, 29.4], [120, 29.4], [140, 29.2], [160, 29.0], [180, 28.6],
       [200, 28.1], [220, 27.6], [240, 27.2], [260, 27.1], [280, 27.1], [300, 26.9], [320, 26.5], [340, 26.3], [360, 26.2], [380, 25.9],
