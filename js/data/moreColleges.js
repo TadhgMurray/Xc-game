@@ -951,7 +951,7 @@ Concordia (Minn.)|CMOR|7d0042|ffcf46|50|52|MN|North|76|65|griak
 Hamline|HMLN|95021e|ffffff|47|47|MN|North|63|59|griak
 Macalester|MAC|01426a|d44420|55|54|MN|North|93|72|griak
 Saint Benedict|CSBN|be0f34|ffffff|0|52|MN|North|81|68|griak
-Saint John's (Minn.)|STJN|be0f34|ffffff|55|0|MN|North|71|63|griak
+Saint John's (Minn.)|STJN|be0f34|ffffff|55|0|MN|North|70|62|griak
 Saint Mary's (Minn.)|SMUM|c8102e|002855|49|46|MN|North|70|61|whitetail
 St. Catherine|SCAT|491a6a|f7d465|0|48|MN|North|70|66|griak
 St. Scholastica|CSS|2650a4|f4bd49|52|54|MN|North|71|64|whitetail
@@ -1035,7 +1035,7 @@ William Smith|WSMI|00593d|ffffff|0|50|NY|Niagara|77|65|genesee
 @cunyac|D3
 Baruch|BARU|00263e|8bb8e8|45|46|NY|Niagara|74|76|vcp
 Brooklyn|BKLN|862041|f1be48|45|46|NY|Metro|64|68|vcp
-City College of New York|CCNY|7d55c7|000000|45|46|NY|Niagara|71|63|vcp
+City College of New York|CCNY|7d55c7|000000|45|46|NY|Niagara|62|68|vcp
 Hunter|HUNR|2e008b|ffc72c|45|46|NY|Niagara|67|73|vcp
 John Jay|JJAY|0d2c89|ffffff|45|46|NY|Niagara|64|69|vcp
 Lehman|LEHM|1c377b|c9a93e|45|46|NY|Niagara|61|67|vcp
