@@ -510,7 +510,7 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean, water?: boolean,
- * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, how?: number, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid, faces?: Float32Array | null, solid?: boolean, of?: string, how?: number, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn; of: what it is, of those another
@@ -562,7 +562,7 @@ export class GroundGL {
     this.noiseTex = this.makeNoiseTex();
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
-    /** the grass on the land */ this.grass = new GrassGL(gl);
+    /** the grass on the land */ this.grass = new GrassGL(gl, this.softGL);
     /** the fans far off */ this.fans = new FarFansGL(gl);
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
@@ -1455,16 +1455,16 @@ export class GroundGL {
   /**
    * mesh(), a piece at a time: its pieces worked out on the worker (buildJobs.js parts), sent up a slice at a time.
    * @param {Float32Array} V @param {Uint32Array} I @param {WebGLTexture[]} tex @param {[number, number]} bias
-   * @param {number} [prim] @param {number[] | null} [origin] @returns {Generator<unknown, Mesh>}
+   * @param {number} [prim] @param {number[] | null} [origin] @param {boolean} [faced] closed things: those of its faces that look away not sent @returns {Generator<unknown, Mesh>}
    */
   // eslint-disable-next-line max-params -- mesh()'s own
-  *meshSteps(V, I, tex, bias, prim = 3, origin = /** @type {number[] | null} */ (null)) {
+  *meshSteps(V, I, tex, bias, prim = 3, origin = /** @type {number[] | null} */ (null), faced = false) {
     // the pieces: where the triangles may be drawn in any order (each hides what's behind it), by square of land;
     // else (the course over itself in a fixed order, the rope's lines) in their own order, a run at a time
     // (origin: by square of a fixed grid, whatever it is, so two meshes' pieces line up square for square)
     const free = (prim === 3 && bias[0] <= 0) || !!origin;
     if (prim === 3 && bias[0] > 0) yield* this.lies(V, I);
-    const r = yield* this.wait(this.job('parts', [V, I, prim, free, origin]));
+    const r = yield* this.wait(this.job('parts', faced ? [V, I, prim, free, origin, true] : [V, I, prim, free, origin]));
     return yield* this.meshOf(V, r, tex, bias);
   }
   /**
@@ -1474,7 +1474,7 @@ export class GroundGL {
    */
   *meshOf(V, r, tex, bias, vb = null) {
     const o = yield* this.vaoOf(V, r.I, vb);
-    return { vao: o.vao, n: r.I.length, tex, bias, parts: r.P, keys: r.K, use: r.use, vb: o.vb, eb: o.eb };
+    return { vao: o.vao, n: r.I.length, tex, bias, parts: r.P, keys: r.K, use: r.use, faces: r.F, vb: o.vb, eb: o.eb };
   }
 
   /**
@@ -2379,7 +2379,7 @@ export class GroundGL {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
       if (snowy) { roofs ??= { V, I }; sheltered(V, I, roofs.V, roofs.I); yield; }
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 600 : 0, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0], 3, null, true), solid: true, beams: fine, near: fine ? 600 : 0, of: fine ? 'built fine' : 'built' });
       yield;
     }
     // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
@@ -2581,7 +2581,7 @@ export class GroundGL {
       for (let i = 0; i < P.length; i += 8) {
         if (near && boxOff(P, i, cam) > near) continue;
         if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-        if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
+        if (!this.seen(P, i) || (m.faces && this.away(P, i, m.faces)) || this.hid(P, i, b0, b1)) continue;
         const b = Us ? Us[i >> 3] : 15;
         if (ub >= 0 && b !== ub) flushMD();
         ub = b;
@@ -2600,7 +2600,7 @@ export class GroundGL {
     for (let i = 0; i < P.length; i += 8) {
       if (near && boxOff(P, i, cam) > near) continue;
       if (only && (this.depth(P, i) >= SOLID) !== (only === 2)) continue;
-      if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
+      if (!this.seen(P, i) || (m.faces && this.away(P, i, m.faces)) || this.hid(P, i, b0, b1)) continue;
       const b = Us ? Us[i / 8] : 15;
       if (a >= 0 && a + n === P[i] && b === ub) { n += P[i + 1]; continue; }
       if (n) go();
@@ -2611,6 +2611,20 @@ export class GroundGL {
   /** whether the ground in front of a piece's box hides all of it (groundHide.js), drawn as much nearer as its mesh is (bias)
    * @param {Float32Array} P @param {number} i @param {number} b0 @param {number} b1 */
   hid(P, i, b0, b1) { return !!this.hide && this.hide.hidden(P, i + 2, b0, b1); }
+  /** the picture's pixels to one of the page's */ dpr = 1;
+  /** whether nothing is drawn of a piece, wherever in its box it is: its faces all look away from the lens, or it's all bars too close to tell apart (F: Mesh.faces, five numbers a piece) @param {Float32Array} P @param {number} i @param {Float32Array} F */
+  away(P, i, F) {
+    const v = this.v, c = v.cam, o = (i >> 3) * 5, s = F[o + 3], gap = F[o + 4];
+    if (gap) { // (as VS has it, for the nearest of it)
+      const f = (v.cy_ > 0 ? P[i + 2] - c.x : P[i + 5] - c.x) * v.cy_ + (v.sy_ > 0 ? P[i + 3] - c.y : P[i + 6] - c.y) * v.sy_;
+      if (gap * v.F * this.dpr < 3.99 * f) return true;
+    }
+    if (s > 1) return false;
+    const x = c.x - (P[i + 2] + P[i + 5]) / 2, y = c.y - (P[i + 3] + P[i + 6]) / 2, z = c.z - (P[i + 4] + P[i + 7]) / 2, d = Math.sqrt(x * x + y * y + z * z);
+    // (a rail far off is drawn wider than it is, a pixel: some to spare for that)
+    const r = (Math.hypot(P[i + 5] - P[i + 2], P[i + 6] - P[i + 3], P[i + 7] - P[i + 4]) / 2 + 0.1) / d + 0.01;
+    return r < 1 && F[o] * x + F[o + 1] * y + F[o + 2] * z < -d * (s * Math.sqrt(1 - r * r) + r * Math.sqrt(1 - s * s)) && s * s + r * r < 1;
+  }
   /** how far in front of the lens a piece's box's nearest corner is (P[i + 2 ..]) @param {Float32Array} P @param {number} i @returns {number} */
   depth(P, i) {
     const pl = this._pl;
@@ -2625,7 +2639,7 @@ export class GroundGL {
     const v = this.v, g = this.grass, scn = v.scn;
     if (!scn || !g.ready()) return;
     const th = scn.grassOf(), unit = dpr * 3; // (three of the page's pixels to one of the picture's, on most screens: as thick on every one)
-    g.look(v.cam, v.F * unit, th, this.sees);
+    g.look(v, this.cv.width / dpr, this.cv.height / dpr, unit, th, this.sees);
     g.draw(v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, sky, fogD, fogK, snow, unit, pre }, th);
   }
   /** whether any of a box (seen's) can be seen @type {(P: Float32Array, i: number) => boolean} */
@@ -2645,7 +2659,7 @@ export class GroundGL {
     gl.clearColor(0, 0, 0, 0); // (the sky and the far hills behind, painted on the 2D canvas, show where no ground is)
     gl.depthMask(true); // (clear only clears what may be written)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const dpr = ctx.getTransform().a || 1;
+    const dpr = this.dpr = ctx.getTransform().a || 1;
     const depth = () => { if ((/** @type {any} */ (globalThis)).__glNoDepth) gl.disable(gl.DEPTH_TEST); else { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } };
     depth();
     gl.disable(gl.CULL_FACE);

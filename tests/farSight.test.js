@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { farSteps, standSteps } from '../js/render/standers.js';
 import { bakeSteps, blocksTo } from '../js/render/farFans.js';
 import { hexInt } from '../js/util.js';
+import { pieces } from '../js/render/buildJobs.js';
+import { GroundGL } from '../js/render/chaseGL.js';
 
 /** @template T @param {Generator<unknown, T>} g @returns {T} */
 const all = (g) => { let r = g.next(); while (!r.done) r = g.next(); return r.value; };
@@ -59,4 +61,36 @@ test('a lap run three times has one lap\'s people by it, not all three\'s at onc
     if (Math.abs(it.s - 1030) < 60) own++; else others++;
   });
   assert.ok(own > 10 && others * 5 < own, `${own} and ${others} of other laps`);
+});
+
+test('a stand\'s faces are left out only where every one of them looks away from the lens, or is a bar gone too close to the next', () => {
+  // (two hundred boxes turned every way, some of them bars with a gap)
+  const V = [], I = [], rnd = (() => { let s = 7; return () => (s = (s * 48271) % 2147483647) / 2147483647; })();
+  for (let b = 0; b < 200; b++) {
+    const a = rnd() * 6.3, c = [rnd() * 60, rnd() * 60, rnd() * 8], gap = b % 3 ? 0 : 0.2 + rnd() * 2, h = [1, 0.4, 0.2];
+    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) {
+      const o = V.length / 13, q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, w]) => { const p = [0, 0, 0]; p[ax] = s * h[ax]; p[(ax + 1) % 3] = u * h[(ax + 1) % 3] * s; p[(ax + 2) % 3] = w * h[(ax + 2) % 3]; return p; });
+      for (const [x, y, z] of q) V.push(c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a), c[2] + z, 0, 0, 0, 0, 0, z, gap, 0, 0, 1);
+      I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+  }
+  const v = Float32Array.from(V), was = pieces(v, Uint32Array.from(I), 3, true), r = pieces(v, Uint32Array.from(I), 3, true, null, true), F = /** @type {Float32Array} */ (r.F);
+  const tris = (/** @type {Uint32Array} */ J) => Array.from({ length: J.length / 3 }, (_, i) => J.slice(i * 3, i * 3 + 3).join()).sort();
+  assert.deepEqual(tris(r.I), tris(was.I), 'all there still'); assert.equal(was.F, null); assert.equal(F.length, (r.P.length / 8) * 5);
+  let cut = 0, all = 0;
+  for (let k = 0; k < 40; k++) {
+    const an = rnd() * 6.3, d = 40 + rnd() * 300, cam = { x: 30 + Math.cos(an) * d, y: 30 + Math.sin(an) * d, z: rnd() * 30 }, g = { v: { cam, cy_: -Math.cos(an), sy_: -Math.sin(an), F: 280 }, dpr: 1 };
+    for (let i = 0; i < r.P.length; i += 8) {
+      all++;
+      if (!GroundGL.prototype.away.call(/** @type {any} */ (g), r.P, i, F)) continue;
+      cut++;
+      for (let t = r.P[i]; t < r.P[i] + r.P[i + 1]; t += 3) {
+        const [p, q, w] = [0, 1, 2].map((e) => V.slice(r.I[t + e] * 13, r.I[t + e] * 13 + 10)), u = [0, 1, 2].map((e) => q[e] - p[e]), n = [0, 1, 2].map((e) => w[e] - p[e]);
+        const see = (u[1] * n[2] - u[2] * n[1]) * (cam.x - p[0]) + (u[2] * n[0] - u[0] * n[2]) * (cam.y - p[1]) + (u[0] * n[1] - u[1] * n[0]) * (cam.z - p[2]);
+        const gone = [p, q, w].every((c) => c[9] > 0 && c[9] * 280 < 4 * ((c[0] - cam.x) * g.v.cy_ + (c[1] - cam.y) * g.v.sy_));
+        assert.ok(see < 0 || gone, 'nothing that shows is left out');
+      }
+    }
+  }
+  assert.ok(cut > all * 0.3, `${cut} of ${all}`);
 });

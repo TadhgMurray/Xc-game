@@ -22,9 +22,9 @@ const S = 13; // numbers a corner (chaseGL.js)
  * A mesh's pieces (Mesh.parts), and its indices put in their order. free: triangles are gathered by the square of land
  * they're on (64 m); else they stay in order, a run of 768 indices a piece.
  * @param {Float32Array} V @param {Uint32Array} I @param {number} prim @param {boolean} free
- * @param {number[] | null} [origin] @returns {{ I: Uint32Array, P: Float32Array, K: Int32Array }}
+ * @param {number[] | null} [origin] @param {boolean} [faced] a closed thing's (faceWays) @returns {{ I: Uint32Array, P: Float32Array, K: Int32Array, F: Float32Array | null }}
  */
-export function pieces(V, I, prim, free, origin = /** @type {number[] | null} */ (null)) {
+export function pieces(V, I, prim, free, origin = /** @type {number[] | null} */ (null), faced = false) { // eslint-disable-line max-params
   const nT = Math.floor(I.length / prim);
   /** each primitive's piece */ const key = new Int32Array(nT);
   /** the primitives in their pieces' order (null: as they come) @type {Uint32Array | null} */ let order = null;
@@ -46,23 +46,62 @@ export function pieces(V, I, prim, free, origin = /** @type {number[] | null} */
     order = new Uint32Array(nT);
     for (let t = 0; t < nT; t++) order[at[key[t]]++] = t;
   } else for (let t = 0; t < nT; t++) key[t] = Math.floor((t * prim) / 768);
-  const J = new Uint32Array(nT * prim), P = [], K = [];
+  const J = new Uint32Array(nT * prim), P = [], K = [], F = /** @type {number[]} */ ([]);
   let start = 0;
   for (let r = 0; r < nT; r++) {
     const t = order ? order[r] : r;
     for (let e = 0; e < prim; e++) J[r * prim + e] = I[t * prim + e];
     const last = r === nT - 1 || key[order ? order[r + 1] : r + 1] !== key[t];
     if (!last) continue;
-    let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, f = -Infinity, g = -Infinity;
-    for (let k = start * prim; k < (r + 1) * prim; k++) {
-      const o = J[k] * S, x = V[o], y = V[o + 1], z = V[o + 2];
-      if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > f) f = y; if (z < c) c = z; if (z > g) g = z;
+    let k = start * prim;
+    for (const n of faced ? faceWays(V, J, k, (r + 1) * prim, F) : [(r + 1 - start) * prim]) {
+      const k0 = k;
+      let a = Infinity, b = Infinity, c = Infinity, d = -Infinity, f = -Infinity, g = -Infinity;
+      for (; k < k0 + n; k++) {
+        const o = J[k] * S, x = V[o], y = V[o + 1], z = V[o + 2];
+        if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > f) f = y; if (z < c) c = z; if (z > g) g = z;
+      }
+      P.push(k0, n, a, b, c - 1, d, f, g + 3); // (a little room: banks, the rope's lift)
+      K.push(key[t]);
     }
-    P.push(start * prim, (r + 1 - start) * prim, a, b, c - 1, d, f, g + 3); // (a little room: banks, the rope's lift)
-    K.push(key[t]);
     start = r + 1;
   }
-  return { I: J, P: Float32Array.from(P), K: Int32Array.from(K) };
+  return { I: J, P: Float32Array.from(P), K: Int32Array.from(K), F: faced ? Float32Array.from(F) : null };
+}
+/** bars are put in lots by their gaps too: up to each of these, m, and more */ const GAPS = [0.4, 1, 2.2];
+/** a piece of fewer indices than this isn't parted by the way its faces look */ const FEW = 1500;
+/**
+ * A piece of closed things put in lots by the way their faces look, so that those that all look away from the lens needn't be sent (half
+ * of all a stand's rails and seats): the indices from a to b put in the lots' order. @param {Float32Array} V @param {Uint32Array} J @param {number} a @param {number} b
+ * @param {number[]} F a lot's middle way (x, y, z), the sine of the most any of it is off that, 2 if it may look any way, and if all of it is bars that
+ * go once they are too close to tell apart (chaseGL.js VS), the widest gap between any: put on the end @returns {number[]} how many indices each lot has
+ */
+function faceWays(V, J, a, b, F) {
+  if (b - a < FEW) { F.push(0, 0, 0, 2, 0); return [b - a]; }
+  /** @type {{ I: number[], N: number[], s: number[], gap: number }[]} */ const L = Array.from({ length: 11 * (GAPS.length + 2) }, () => ({ I: [], N: [], s: [0, 0, 0], gap: 0 }));
+  for (let k = a; k < b; k += 3) {
+    const p = J[k] * S, q = J[k + 1] * S, r = J[k + 2] * S, ux = V[q] - V[p], uy = V[q + 1] - V[p + 1], uz = V[q + 2] - V[p + 2], vx = V[r] - V[p], vy = V[r + 1] - V[p + 1], vz = V[r + 2] - V[p + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, h = Math.hypot(x, y, z);
+    // (up, down, one of eight ways around; too thin to say: any way)
+    const g0 = Math.min(V[p + 9], V[q + 9], V[r + 9]), gap = g0 > 0 ? Math.max(V[p + 9], V[q + 9], V[r + 9]) : 0;
+    let w = 0;
+    if (gap) { w = 1; while (w <= GAPS.length && gap > GAPS[w - 1]) w++; }
+    const G = L[w * 11 + (h < 1e-7 ? 10 : z > 0.7 * h ? 8 : z < -0.7 * h ? 9 : Math.floor((Math.atan2(y, x) / Math.PI + 1) * 4 + 0.5) & 7)];
+    G.gap = Math.max(G.gap, gap);
+    G.I.push(J[k], J[k + 1], J[k + 2]);
+    if (h >= 1e-7) { G.N.push(x / h, y / h, z / h); G.s[0] += x / h; G.s[1] += y / h; G.s[2] += z / h; }
+  }
+  const out = [];
+  let o = a;
+  for (const { I, N, s, gap } of L) {
+    if (!I.length) continue;
+    J.set(I, o); o += I.length; out.push(I.length);
+    const h = Math.hypot(s[0], s[1], s[2]);
+    let c = 1;
+    for (let i = 0; i < N.length; i += 3) c = Math.min(c, (N[i] * s[0] + N[i + 1] * s[1] + N[i + 2] * s[2]) / h);
+    if (!N.length || !(c > 0.1)) F.push(0, 0, 0, 2, gap); else F.push(s[0] / h, s[1] / h, s[2] / h, Math.sqrt(Math.max(0, 1 - c * c)), gap);
+  }
+  return out;
 }
 
 /** which of the four tiles each corner has any of, a bit each @param {Float32Array} V @param {number} n corners */
@@ -85,15 +124,15 @@ function pieceUse(vb, I, P) {
 
 /**
  * A mesh's pieces, its indices in their order and which tiles each piece looks up (GroundGL.mesh): free as mesh() has
- * it. @param {Float32Array} V @param {Uint32Array} I @param {number} prim @param {boolean} free @param {number[] | null} origin
+ * it. @param {Float32Array} V @param {Uint32Array} I @param {number} prim @param {boolean} free @param {number[] | null} origin @param {boolean} [faced]
  * @returns {Generator<void, MeshParts>}
  */
 // eslint-disable-next-line require-yield
-export function* parts(V, I, prim, free, origin) {
-  const p = pieces(V, I, prim, free, origin);
-  return { I: p.I, P: p.P, K: p.K, use: pieceUse(cornerUse(V, V.length / S), p.I, p.P) };
+export function* parts(V, I, prim, free, origin, faced = false) { // eslint-disable-line max-params
+  const p = pieces(V, I, prim, free, origin, faced);
+  return { I: p.I, P: p.P, K: p.K, F: p.F, use: pieceUse(cornerUse(V, V.length / S), p.I, p.P) };
 }
-/** @typedef {{ I: Uint32Array, P: Float32Array, K: Int32Array, use: Uint8Array }} MeshParts */
+/** @typedef {{ I: Uint32Array, P: Float32Array, K: Int32Array, F: Float32Array | null, use: Uint8Array }} MeshParts F: which way each piece's faces look, if they were put in lots by that (faceWays) */
 
 /**
  * The venue's trees' meshes (GroundGL.treeMesh): the ones far from the course as their crowns' shapes; those near it
