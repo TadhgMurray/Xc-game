@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OPEN, viewOf } from '../tools/structures.mjs';
-import { roofSolid } from '../js/render/sideScenery.js';
+import { canopyDepth, roofDepth, roofSolid } from '../js/render/sideScenery.js';
 import { sideWoods } from '../js/render/sideWoods.js';
 import { treePlan } from '../js/render/pixelArt.js';
 
@@ -48,4 +48,30 @@ test('side view: the brush in a winter wood is brown, as it is from behind', () 
   const cols = (/** @type {boolean} */ winter) => new Set(/** @type {any} */ (treePlan('brush', 77, false, winter)).parts.map((/** @type {any} */ q) => q.col));
   const summer = cols(false), winter = cols(true);
   for (const c of winter) assert.ok(!summer.has(c), c);
+});
+test('side view: the roof of leaves holds still while the camera goes along under it', () => {
+  // a rise and a dip in the ground under it, the frame's two ends going over them a few centimeters at a time
+  const ly = (/** @type {number} */ s) => 330 - 60 * Math.exp(-(((s - 200) / 9) ** 2)), at = (/** @type {number} */ s0) => /** @type {any} */ ({ pixel: true, theme: { trees: 'autumn' }, side: { canopy: { height: 230 }, stand: { runs: [[0, 500]] } },
+    H: 768, W: 1200, insetBottom: 0, ppm: 30, basePpm: 30, dpr: 1, track: { D: 5000, widthAt: () => 5 }, ly, vd: () => 5, depthScale: () => 1, s0 });
+  let was = 0, way = 0, turns = 0, least = 999;
+  for (let s0 = 140; s0 < 230; s0 += 0.07) {
+    const hh = canopyDepth(at(s0), s0, s0 + 45), d = Math.sign(Math.round(hh * 1e6) - Math.round(was * 1e6));
+    if (was && d) { if (way && d !== way) turns++; way = d; }
+    was = hh; least = Math.min(least, hh);
+  }
+  assert.ok(least < 200, 'it makes room for the runners on the rise');
+  assert.ok(turns <= 1, `down once and up once, not ${turns} turns`);
+});
+test('side view: no roof is drawn far from the woods, or where it would be a sliver', () => {
+  const sc = (/** @type {number} */ y) => /** @type {any} */ ({ pixel: true, theme: { trees: 'autumn' }, side: { canopy: { height: 230 }, stand: { runs: [[100, 200]] } }, H: 768, W: 1200, insetBottom: 0, ppm: 30, basePpm: 30, dpr: 1,
+    track: { D: 5000, widthAt: () => 5 }, ly: () => y, vd: () => 5, depthScale: () => 1 });
+  assert.ok(roofDepth(sc(500), 120, 160) > 100);
+  assert.ok(roofDepth(sc(500), 210, 250) > 100, 'sliding up out of the frame past their edge');
+  assert.equal(roofDepth(sc(500), 300, 340), 0);
+  assert.equal(roofDepth(sc(110), 120, 160), 0);
+});
+test('side view: a pine wood is of four greens, dark to light', () => {
+  const g = new Set(Array.from({ length: 40 }, (_, i) => parseInt(/** @type {any} */ (treePlan('conifer', i * 53, false)).col.slice(3, 5), 16)));
+  assert.equal(g.size, 4);
+  assert.ok(Math.max(...g) - Math.min(...g) > 35, [...g].join());
 });

@@ -2,7 +2,7 @@
 // the trees went through their leaves too: how much of it was stopped under 4 m, 8 m of ground at a time, is how thick it is
 // there (js/data/brush, tools/lidar/brush.py). Only under crowns: scrub in the open is among the trees themselves (lidar.js).
 // Each a picture of a plant (brushArt.js), two triangles, turned to the lens as the runners are; nothing to work out a frame.
-import { AH, ART, AW, SH, SW, boundsOf, brushArt, halfArt } from './brushArt.js';
+import { AH, ART, AW, SH, SW, boundsOf, brushSteps, halfArt } from './brushArt.js';
 import { inWater } from './chaseRoads.js';
 import { woodCells } from './woodHide.js';
 
@@ -258,7 +258,7 @@ export function* setDown({ V, P }, land, no) {
 export function* underJob(B, way, T, o) {
   B ??= yield* guessBrush(way, T, o.leafy);
   const hide = yield* woodCells(T, B);
-  /** (the trees' leaves are in it too) */ const art = [brushArt()];
+  /** (the trees' leaves are in it too) */ const art = [yield* brushSteps()];
   for (let k = 0, w = AW, h = AH; k < 4; k++, w >>= 1, h >>= 1) art.push(halfArt(art[k], w, h, k));
   yield;
   const all = yield* plantUnder(B, way, T, o.bare, o.water);

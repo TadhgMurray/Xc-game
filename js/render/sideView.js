@@ -14,7 +14,7 @@ import { drawSun } from './sunLight.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
   drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
-  sideCourseItems, sideNear, isXc, treeTall, treesAhead, roofSolid,
+  sideCourseItems, sideNear, isXc, treeTall, treesAhead, roofDepth, roofSolid,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
 import { figuresOf } from '../sim/relay.js';
@@ -849,10 +849,10 @@ function foreground(sc, ctx, s0, s1) {
     }
   }
   ctx.stroke();
-  /** @type {number[]} */ const up = [];
+  /** @type {number[]} */ const up = [], roof = isXc(sc) ? roofDepth(sc, s0, s1) : 0;
   for (const it of nearItems(sc, s0, s1)) {
     const x = sc.sx(it.s), y = sc.ly(it.s, it.d), k = sc.depthScale(it.d) * ppm;
-    if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k); up.push(x); continue; }
+    if (it.k === 'trunk') { trunk(sc, ctx, Math.round(it.s), [x, y], k, roof); up.push(x); continue; }
     ctx.save();
     drawSpectator(ctx, x, y, k, { ...it.sp, coat: shade(it.sp.coat, -0.35), pants: '#15171b', skin: shade(it.sp.skin,
       -0.3) }, sc.time);
@@ -880,28 +880,41 @@ function nearItems(sc, s0, s1) {
   return items.sort((a, b) => b.d - a.d);
 }
 
-/** a tree trunk beside the lens, running out of the top of the frame
- * @param {Scene} sc @param {Ctx} ctx @param {number} n @param {[number, number]} at  its foot @param {number} k */
-function trunk(sc, ctx, n, [x, y], k) {
+/** a tree trunk beside the lens, running out of the top of the frame, or parting into limbs that go up into the leaves there
+ * @param {Scene} sc @param {Ctx} ctx @param {number} n @param {[number, number]} at  its foot @param {number} k @param {number} roof how far
+ * down those hang, 0 for none */
+// eslint-disable-next-line max-params -- how the frame is drawn, and the leaves' depth
+function trunk(sc, ctx, n, [x, y], k, roof) {
   const w = (0.5 + H1(n, 101) * 0.35) * k, wt = w * 0.62, lean = (H1(n, 102) - 0.5) * 0.25 * k;
   const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
   g.addColorStop(0, '#1e1a14'); g.addColorStop(sc.sunDir < 0 ? 0.3 : 0.7, '#4a3f30'); g.addColorStop(1, '#16130f');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(x - w * 0.95, y); ctx.quadraticCurveTo(x - w * 0.5, y - 0.15 * k, x - w / 2, y - 0.6 * k); // root flare
-  ctx.lineTo(x - wt / 2 + lean, 0); ctx.lineTo(x + wt / 2 + lean, 0);
+  const yf = roof ? Math.min(y * 0.7, roof * 1.42) : 0, xf = x + lean * (1 - yf / y), wf = wt + (w - wt) * (yf / y);
+  /** @type {Path2D | null} */ let limbs = null;
+  if (roof) {
+    ctx.lineTo(xf - wf / 2, yf); ctx.lineTo(xf + wf / 2, yf);
+    limbs = new Path2D(); // (each a taper from the fork, side by side there)
+    for (const [i, out, w0, w1] of [[0, -1.5 - H1(n, 110), 0.6, 0.3], [1, 0.25 - H1(n, 111) * 0.5, 0.5, 0.24], [2, 1.3 + H1(n, 112), 0.6, 0.3]]) {
+      const lx = xf + (i - 1) * wf * 0.22, tx = xf + out * wf, ty = roof * (0.2 + H1(n, 113 + i) * 0.15), mx = (lx * 2 + tx) / 3, my = (yf + ty) / 2;
+      limbs.moveTo(lx - (w0 * wf) / 2, yf + 1); limbs.quadraticCurveTo(mx - (w0 * wf) / 2, my, tx - (w1 * wf) / 2, ty);
+      limbs.lineTo(tx + (w1 * wf) / 2, ty); limbs.quadraticCurveTo(mx + (w0 * wf) / 2, my, lx + (w0 * wf) / 2, yf + 1); limbs.closePath();
+    }
+  } else { ctx.lineTo(x - wt / 2 + lean, 0); ctx.lineTo(x + wt / 2 + lean, 0); }
   ctx.lineTo(x + w / 2, y - 0.6 * k); ctx.quadraticCurveTo(x + w * 0.5, y - 0.15 * k, x + w * 0.95, y);
   ctx.closePath(); ctx.fill();
+  if (limbs) { ctx.fillStyle = '#382f25'; ctx.fill(limbs); }
   // bark: a few dark vertical fissures
   ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = Math.max(1, w * 0.05);
   for (let q = 0; q < 4; q++) {
-    const fx = (H1(n * 4 + q, 103) - 0.5) * 0.7, y0 = y * H1(n * 4 + q, 104), len = y * (0.15 + H1(n * 4 + q,
+    const fx = (H1(n * 4 + q, 103) - 0.5) * 0.7, y0 = yf + (y - yf) * H1(n * 4 + q, 104), len = y * (0.15 + H1(n * 4 + q,
       105) * 0.25);
     polyline(ctx, x + fx * w + lean * (1 - y0 / y), y0, x + fx * w * 0.9 + lean * (1 - (y0 + len) / y), Math.min(y - 2,
       y0 + len));
   }
   // a branch forking off near the top of the frame
-  if (H1(n, 106) < 0.6) {
+  if (!roof && H1(n, 106) < 0.6) {
     const by = y * (0.12 + H1(n, 107) * 0.2), dir = H1(n, 108) < 0.5 ? -1 : 1;
     ctx.strokeStyle = '#231d16'; ctx.lineWidth = wt * 0.35; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x + lean * (1 - by / y), by);

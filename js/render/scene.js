@@ -27,7 +27,7 @@ import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
-import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
+import { leafStep, treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
@@ -612,14 +612,14 @@ export class Scene {
         if (this.gfx === 'real' && this.cloudTile) lightClouds(this.cloudTile);
         if (this.pixel) flattenFar(this);
       },
-      () => { this.farLayers(); this.sprites = {}; }];
+      () => { this.farLayers(); this.sprites = {}; }, () => this.sideDone || !this.pixel || leafStep()];
     for (const k of this.treeKinds) for (let i = 0; i < 6; i++) P.push(() => {
       if (!this.sideDone) (this.sprites[k] ??= []).push(this.makeTree(k, new RNG(this.seed + i * 17), hPx));
     });
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
     /** @type {(() => void | boolean)[] | null} */ let steps = null;
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
-    for (let i = 0; i < 13; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
+    for (let i = 0; i < 16; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     // where the venue's map has lawns: in the first picture, not seconds into the race (sideAerial.js)
     /** @type {Generator<void, void> | null | undefined} */ let lawn; const t0 = performance.now();
