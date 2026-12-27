@@ -43,7 +43,7 @@
  "trentham": {"outlines": "linz"},
  "lavern": {"scan": "IN_Statewide_Opt2_B4_2017"},
  "mtsac": {"scan": "USGS_LPC_CA_LosAngeles_2016_LAS_2018", "keep": [[186.9, -261.2], [263.2, -256.2]], "why": "kept: no roof in the scan, but seen on the photograph; not: where the campus is drawn from photographs (mtsacBuildings.js)", "not": [[256.0, -440.4], [263.2, -256.2]]},
- "stanfordgc": {"keep": [[457.8, -286.7]], "why": "kept: no roof in the scan, but seen on the photograph"},
+ "stanfordgc": {"keep": [[457.8, -286.7]], "why": "kept: no roof in the scan, but seen on the photograph; one more point by hand in the 18 m house's south wall, [551.4, 66.2], where the ground dips"},
  "wood": {"keep": [[971.2, -391.1], [971.3, -446.4], [973.3, -431.2], [971.1, -409.7]], "why": "kept: no roof in the scan, but seen on the photograph"},
  "unm": {"keep": [[569.1, -294.9]], "why": "kept: no roof in the scan, but seen on the photograph"},
  "cave": {"not": [[1263.4, -28.2], [1287.2, -28.2]], "drawn": [[[1262, -30.2], [1296, -30.2], [1296, -23.4], [1262, -23.4]], {"at": [[466.5, -836.8], [467.0, -850.8], [472.6, -850.6], [472.1, -836.6]], "h": 5.4, "near": 3}], "why": "a filling station's roof, drawn on the photograph: two bits of it were outlined"},
