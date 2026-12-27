@@ -43,7 +43,7 @@ test('the longest jump is the record, and one with too much wind isn’t', () =>
   assert.equal(R.meetRecords('hayward', D, E.LJ)[0].t, 7650);
   assert.equal(R.pbsFor('hayward', D, E.LJ, { track: true, career: null })[0].t, 7650);
   assert.equal(R.fmtRow(7650, true, E.LJ, D), '7.65 m');
-  assert.equal(R.fmtRow(7650, true, E.LJ, 'hsB').slice(0, 5), '25\' 1');
+  assert.equal(R.fmtRow(7650, true, E.LJ, 'hsB').slice(0, 4), '25-1');
   assert.equal(R.fmtRow(845.2, true, 5000, D), R.fmtMark(845.2, true));
 });
 test('a sprint’s lowest time, from any round; the 100’s with two meters behind it', () => {

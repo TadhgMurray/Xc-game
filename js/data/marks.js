@@ -28,11 +28,11 @@ export const isBetter = (ev, a, b) => a != null && compareMarks(ev, a, b) < 0;
 const quarters = (mm) => Math.floor(mm / 6.35 + 1e-9);
 /** Feet and inches as millimeters. @param {number} ft @param {number} [inch] to a quarter */
 export const mmOf = (ft, inch = 0) => Math.ceil((ft * 12 + inch) * 25.4 - 1e-6);
-const PART = ['', '¼', '½', '¾'];
-/** 6' 2", 48' 7¼". @param {number} mm */
+const PART = ['', '.25', '.5', '.75'];
+/** 6-2, 48-7.25: feet and inches as US results print them. @param {number} mm */
 export function feetText(mm) {
   const q = quarters(mm), inch = Math.floor(q / 4);
-  return `${Math.floor(inch / 12)}' ${inch % 12}${PART[q % 4]}"`;
+  return `${Math.floor(inch / 12)}-${inch % 12}${PART[q % 4]}`;
 }
 /** 1.88 m: the centimeters not whole left off. @param {number} mm */
 export const meterText = (mm) => `${(Math.floor(mm / 10 + 1e-9) / 100).toFixed(2)} m`;

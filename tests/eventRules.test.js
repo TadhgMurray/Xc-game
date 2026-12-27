@@ -53,9 +53,9 @@ test('the bar starts under the sixth entry and goes up as it should', () => {
   const hs = { tier: 'hs', state: 'KS', sex: 'M' };
   const marks = [mmOf(6, 8), mmOf(6, 6), mmOf(6, 6), mmOf(6, 4), mmOf(6, 4), mmOf(6, 4), mmOf(6, 2), mmOf(6)];
   let h = firstHeight(E.HJ, hs, marks);
-  assert.equal(feetText(h), '6\' 0"');
-  h = nextHeight(E.HJ, hs, h, 8); assert.equal(feetText(h), '6\' 2"');
-  h = nextHeight(E.HJ, hs, h, 3); assert.equal(feetText(h), '6\' 3"');
+  assert.equal(feetText(h), '6-0');
+  h = nextHeight(E.HJ, hs, h, 8); assert.equal(feetText(h), '6-2');
+  h = nextHeight(E.HJ, hs, h, 3); assert.equal(feetText(h), '6-3');
   assert.equal(nextHeight(E.PV, { tier: 'pro', sex: 'M' }, 5800, 3), 5850);
 });
 test('events by group', () => {
