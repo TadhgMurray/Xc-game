@@ -1,0 +1,3 @@
+// gcsu: buildings OpenStreetMap hasn't got, in the game's world meters (tools/lidar/outlines.py; do not edit). Outlines: Microsoft
+// Global ML Building Footprints (ODbL 1.0); heights: GA_Central_1_2018 (USGS 3DEP). [height (m; a pitched roof's ridge), x0, y0, ...]
+export const BUILT = [[2.5,-460.8,-411.7,-466.2,-412.2,-465.4,-420.5,-460.1,-420.0],[2.5,-458.0,-471.8,-452.1,-471.0,-453.3,-462.5,-459.1,-463.3],[4.8,407.1,445.5,417.2,459.0,413.5,461.8,420.8,471.5,418.2,473.4,400.8,450.2],[5.0,484.2,-537.5,476.3,-526.3,465.3,-534.1,473.2,-545.2,9],[3.6,581.0,-902.9,581.2,-904.4,588.3,-903.2,586.8,-894.9,578.6,-896.4,579.8,-903.1,10]];

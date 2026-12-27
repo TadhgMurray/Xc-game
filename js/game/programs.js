@@ -7,6 +7,7 @@
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { COLLEGES, SMALL_COLLEGES, SCHOOL_TRAITS } from '../data/names.js';
+import { MORE, MORE_CONFS, FIRST_NOW } from '../data/moreColleges.js';
 import { OLD_POOLS } from '../data/legacyNames.js';
 import { makeAthlete, ovr } from '../sim/athlete.js';
 import { NameBook, coachName } from '../sim/naming.js';
@@ -23,9 +24,10 @@ import { ensureTrainingState, MILES } from './training.js';
  * @typedef {{ id: string, name: string, short: string, colors: string[], prestige: number,
  *   pr: Record<Sex, number>, region: string, conf: string, coach: string, phil: PhilKey,
  *   culture: CultureKey, facilities: number, altitude: boolean, home: string, div: Div, dreg: string,
- *   acad: number, life: number }} Program
+ *   acad: number, life: number, state: string, was?: { div: Div, dreg: string, conf: string }, shut?: Sex }} Program
  *   div: the division; dreg: its region in the division (Division I: the NCAA region; NAIA: none);
- *   acad, life: academics and campus life, 1-100; facilities: 1 (basic) to 4 (elite)
+ *   acad, life: academics and campus life, 1-100; facilities: 1 (basic) to 4 (elite); state: its postal code;
+ *   was: its division, region and conference before all the colleges came, if they have changed (asIn); shut: the team it no longer has
  */
 
 // The divisions: what they're called, their championship, and what aid they give. Division III gives
@@ -85,8 +87,47 @@ export const CULTURE = {
 /**
  * @typedef {[string, string, string, string, number, number, string, string, Div?, string?]} CollegeRow
  *   name, short, colors, prestige M/F, region, conf, division (Division I if missing), division region
+ * @typedef {{ acad: number, life: number, state: string, home: string, alt: boolean }} More what a school in moreColleges.js has besides
  */
-const ROWS = /** @type {CollegeRow[]} */ ([...COLLEGES, ...SMALL_COLLEGES]);
+// The first schools the game had come first, in their order: old saves' indexes, coaches and draws go by it.
+const FIRST = /** @type {CollegeRow[]} */ ([...COLLEGES, ...SMALL_COLLEGES]);
+// The region of the map a state is in, as the nine NCAA Division I regions have them.
+const REGION_OF = Object.fromEntries(Object.entries({ Northeast: 'CT MA ME NH NY RI VT', 'Mid-Atlantic': 'DE DC MD NJ PA WV',
+  Southeast: 'KY NC SC VA', South: 'AL FL GA MS TN', 'Great Lakes': 'IN MI OH WI', Midwest: 'IA IL KS MN MO ND NE SD OK',
+  'South Central': 'AR LA TX', Mountain: 'AZ CO ID MT NM NV UT WY', West: 'AK CA HI OR WA' })
+  .flatMap(([r, st]) => st.split(' ').map((x) => [x, r])));
+/** @type {Map<string, More>} */
+const EXTRA = new Map();
+/** The rest, packed a conference at a time (see moreColleges.js). @returns {CollegeRow[]} */
+function unpack() {
+  /** @type {CollegeRow[]} */
+  const out = [];
+  let conf = '', div = /** @type {Div} */ ('D1');
+  for (const line of MORE.split('\n')) {
+    if (!line) continue;
+    if (line[0] === '@') { const [k, v] = line.slice(1).split('|'); conf = k; div = /** @type {Div} */ (v); continue; }
+    const [name, short, c1, c2, m, f, state, dreg, acad, life, home, alt] = line.split('|');
+    const region = REGION_OF[state] ?? 'Northeast';
+    out.push([name, short, `#${c1}`, `#${c2}`, +m, +f, region, conf, div, dreg || (div === 'NAIA' ? '' : region)]);
+    EXTRA.set(short, { acad: +acad, life: +life, state, home, alt: alt === '1' });
+  }
+  return out;
+}
+/** Every college, the first ones first. @type {CollegeRow[]} */
+export const COLLEGE_ROWS = [...FIRST, ...unpack()];
+const ROWS = COLLEGE_ROWS;
+// (what has changed at the first schools: their rows here have it, their Program keeps what was besides)
+FIRST.forEach((t, i) => {
+  const [, dreg = '', conf = '', div = '', shut = ''] = FIRST_NOW[t[1]] ?? [];
+  if (!dreg && !conf && !div && !shut) return;
+  ROWS[i] = [t[0], t[1], t[2], t[3], shut === 'M' ? 0 : t[4], shut === 'F' ? 0 : t[5], t[6], conf || t[7], /** @type {Div} */ (div || (t[8] ?? 'D1')), dreg || (t[9] ?? t[6])];
+});
+const FIRST_IDS = new Set(FIRST.map((t) => `c${t[1]}`));
+/** Is this one of the schools the game had before it had them all? @param {string} id */
+export const isFirst = (id) => FIRST_IDS.has(id);
+/** @type {Record<string, string[]>} program shorts by conference */
+const IN_CONF = {};
+for (const t of ROWS) (IN_CONF[t[7]] ??= []).push(t[1]);
 
 // Real conferences for the 2026 season, after realignment. `meet` names the championship where it
 // isn't "<short> Championship"; `members` are program shorts.
@@ -115,8 +156,9 @@ export const CONFERENCES = Object.fromEntries(Object.entries({
   // NAIA
   ccc: ['Cascade Collegiate Conference', 'Cascade'], crossroads: ['Crossroads League', 'Crossroads'],
   gpac: ['Great Plains Athletic Conference', 'GPAC'], midsouth: ['Mid-South Conference', 'Mid-South'],
+  ...MORE_CONFS,
 }).map(([k, [name, short, meet]]) => [k, { name, short, ...(meet ? { meet } : {}),
-  members: ROWS.filter((t) => t[7] === k).map((t) => t[1]) }]));
+  members: IN_CONF[k] ?? [] }]));
 /** @param {Pick<Conference, 'short' | 'meet'>} conf */
 export const confMeetName = (conf) => conf.meet ?? `${conf.short} Championship`;
 
@@ -180,6 +222,7 @@ const COACHES = new NameBook(); // no two programs share a coach's name or surna
  * @returns {Program}
  */
 function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = region]) {
+  const more = EXTRA.get(short);
   const prestige = Math.max(prM, prF);
   const rng = new RNG(hashStr('programme:' + short)); // (the old spelling kept: it seeds the rosters old saves have seen)
   // the very best programs lean to volume or balance; small ones are more varied
@@ -187,17 +230,33 @@ function build([name, short, c1, c2, prM, prF, region, conf, div = 'D1', dreg = 
   const phils = prestige >= 86 ? ['mileage', 'balanced', 'mileage', 'strength', 'speed']
     : ['mileage', 'speed', 'strength', 'balanced', 'development'];
   const phil = rng.pick(phils);
-  const coach = coachName(rng, rng.chance(0.35) ? 'F' : 'M', { region, book: COACHES });
+  const sex = rng.chance(0.35) ? 'F' : 'M';
+  // (there are some 1,500 of the others: a coach is named when one is asked for)
+  const coach = more ? '' : coachName(rng, sex, { region, book: COACHES });
   const facilities = clamp(Math.round((prestige - 58) / 13 + rng.range(-0.6, 0.6)), 1, 3);
   /** @type {CultureKey} */
   const culture = rng.pick(['tight', 'competitive', 'relaxed', 'driven']);
-  const [acad, life] = SCHOOL_TRAITS[short] ?? [60, 60];
-  return { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
-    culture, facilities, altitude: ALTITUDE.includes(short), home: HOME[short] ?? 'franklin', div, dreg,
-    acad, life };
+  const [acad, life] = more ? [more.acad, more.life] : SCHOOL_TRAITS[short] ?? [60, 60];
+  /** @type {Program} */
+  const p = { id: 'c' + short, name, short, colors: [c1, c2], prestige, pr: { M: prM, F: prF }, region, conf, coach, phil,
+    culture, facilities, altitude: more?.alt ?? ALTITUDE.includes(short), home: (more?.home || HOME[short]) ?? 'franklin', div, dreg,
+    acad, life, state: more?.state ?? FIRST_NOW[short]?.[0] ?? '' };
+  if (more) {
+    let named = '';
+    Object.defineProperty(p, 'coach', { enumerable: true, configurable: true,
+      get: () => (named ||= coachName(new RNG(hashStr('coach:' + short)), sex, { region })) });
+  }
+  return p;
 }
 
-export const PROGRAMS = ROWS.map((t) => build(t));
+export const PROGRAMS = ROWS.map((t, i) => {
+  const old = FIRST[i];
+  if (!old || old === t) return build(t);
+  // (built as it was, so that its coach and rosters are the ones old saves have seen)
+  const p = build(old), shut = /** @type {Sex | undefined} */ (FIRST_NOW[t[1]][4]);
+  const now = { conf: t[7], div: /** @type {Div} */ (t[8]), dreg: t[9] ?? '' }, was = { conf: p.conf, div: p.div, dreg: p.dreg };
+  return Object.assign(p, now, now.conf !== was.conf || now.div !== was.div || now.dreg !== was.dreg ? { was } : {}, shut ? { shut } : {});
+});
 /** @type {Record<string, Program | undefined>} */
 const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
 
@@ -205,11 +264,12 @@ const BY_ID = Object.fromEntries(PROGRAMS.map((p) => [p.id, p]));
 // versions do to the name pools. coachOf is the name to show.
 /** @param {{ coaches?: Record<string, string> } | null | undefined} c @param {Program | null | undefined} p */
 export const coachOf = (c, p) => (p ? c?.coaches?.[p.id] ?? p.coach : '');
-export const coachNames = () => Object.fromEntries(PROGRAMS.map((p) => [p.id, p.coach]));
+/** The first schools' coaches, for a new save (another's name is kept once you run for them). @returns {Record<string, string>} */
+export const coachNames = () => Object.fromEntries(PROGRAMS.filter((p) => isFirst(p.id)).map((p) => [p.id, p.coach]));
 // The names the old pools gave, for saves from before coaches were saved: the same seed and draws
 // as build() made then (philosophy, sex, given name, surname).
 export function legacyCoachNames() {
-  return Object.fromEntries(PROGRAMS.map((p) => {
+  return Object.fromEntries(PROGRAMS.filter((p) => isFirst(p.id)).map((p) => {
     const rng = new RNG(hashStr('programme:' + p.short));
     rng.next();
     const sex = rng.chance(0.35) ? 'F' : 'M';
@@ -228,6 +288,8 @@ export const LEGACY_IDS = {
 export const programById = (id) => (id ? BY_ID[id] ?? BY_ID[LEGACY_IDS[id] ?? ''] ?? null : null);
 /** @param {string} id */
 export const currentId = (id) => (BY_ID[id] ? id : LEGACY_IDS[id] ?? id);
+/** Where a save whose college can't be read goes. @type {Program} */
+export const LAST_RESORT = PROGRAMS[FIRST.length - 1];
 /** @param {Program} p */
 export const conferenceOf = (p) => CONFERENCES[p.conf];
 
@@ -243,12 +305,31 @@ export const hasTeam = (p, sex) => !sex || prestigeOf(p, sex) > 0;
  * The programs with a team of this sex, in one division (Division I unless told; null: every division).
  * @param {Sex | null} [sex] @param {Div | null} [div]
  */
-export const programsFor = (sex, div = 'D1') => PROGRAMS.filter((p) => hasTeam(p, sex) && (!div || p.div === div));
-/** @param {Program} p @param {Sex | null} [sex] */
-export const confMembers = (p, sex) => conferenceOf(p).members.flatMap((s) => {
+export const programsFor = (sex, div = 'D1') => [...listOf(sex, div)];
+/** @type {Map<string, Program[]>} */
+const LISTS = new Map();
+/** @param {Sex | null | undefined} sex @param {Div | null} div */
+function listOf(sex, div) {
+  const k = `${sex}|${div}`;
+  let l = LISTS.get(k);
+  if (!l) LISTS.set(k, (l = PROGRAMS.filter((p) => hasTeam(p, sex) && (!sex || p.shut !== sex) && (!div || p.div === div))));
+  return l;
+}
+/** @type {Program[]} the first schools as they were before the rest came */
+const OLD = PROGRAMS.slice(0, FIRST.length).map((p) => (p.was ? { ...p, ...p.was } : p));
+/** The programs of a season: today's, or for one begun before the rest came those there were, in the divisions they were in.
+ * @param {Sex | null | undefined} sex @param {Div | null} div @param {Has} has @returns {Program[]} */
+export const programsIn = (sex, div, has) => (has?.old ? OLD.filter((p) => hasTeam(p, sex) && (!div || p.div === div) && has(p.id)) : listOf(sex, div));
+/** A program as it is in a season: its conference, region and division were others in one begun before the rest came.
+ * @template {Program | null} P @param {P} p @param {Has} has @returns {P} */
+export const asIn = (p, has) => (has?.old && p?.was ? { ...p, ...p.was } : p);
+/** The teams of a program's conference. (A few schools are in none: theirs is the season's meet with others of their region.)
+ * @param {Program} p @param {Sex | null} [sex] @returns {string[]} */
+export const confMembers = (p, sex) => (p.conf.startsWith('ind-') ? [...listOf(sex, p.div).filter((q) => q.conf === p.conf),
+  ...listOf(sex, p.div).filter((q) => q.conf !== p.conf && q.dreg === p.dreg)].slice(0, 8).map((q) => q.id) : conferenceOf(p).members.flatMap((s) => {
   const q = BY_ID['c' + s];
-  return q && hasTeam(q, sex) ? [q.id] : [];
-});
+  return q && hasTeam(q, sex) && (q.shut !== sex || !sex || q === p) ? [q.id] : [];
+}));
 /**
  * A regional field: the region's programs first, then its neighbors'. In Division II and III the
  * region is the division's own (`region` is then a division region: dreg), the neighbors those
@@ -256,17 +337,95 @@ export const confMembers = (p, sex) => conferenceOf(p).members.flatMap((s) => {
  * @param {string} region
  * @param {Sex | null} [sex]
  * @param {Div} [div]
+ * @param {Has} [has]
  */
-export function regionPrefer(region, sex, div = 'D1') {
-  const all = programsFor(sex, div);
+export function regionPrefer(region, sex, div = 'D1', has = null) {
+  const all = programsIn(sex, div, has);
   /** @param {string[]} rs */
   const ids = (rs) => all.filter((p) => rs.includes(p.region)).map((p) => p.id);
-  if (div === 'D1') return { prefer: ids([region]), near: ids(NEAR[region] ?? []) };
+  if (div === 'D1') return { prefer: all.filter((p) => p.dreg === region).map((p) => p.id), near: all.filter((p) => p.dreg !== region && NEAR[region]?.includes(p.region)).map((p) => p.id) };
   const mine = all.filter((p) => p.dreg === region || p.region === region);
   const geo = [...new Set(mine.map((p) => p.region))];
   const prefer = mine.map((p) => p.id);
   return { prefer, near: ids(geo.flatMap((r) => [r, ...(NEAR[r] ?? [])])).filter((id) => !prefer.includes(id)) };
 }
+
+/** A meet with nobody in particular invited draws on this many of the division's strongest: a big invitational gets good teams. */
+const INVITED = 66;
+/** A region's smaller meets draw on its better half. */
+const LOCAL = 18;
+/** Only the first schools, as they were. @type {NonNullable<Has>} */
+export const FIRST_ONLY = Object.assign((/** @type {string} */ id) => isFirst(id), { old: true });
+/** @typedef {(((id: string) => boolean) & { old?: boolean }) | null} Has only these schools (null: all); old: a season under way when the rest of them came */
+/**
+ * The colleges in a career's season: all of them (null), or those the game had when it began. A team career begun with those
+ * keeps to them, so that every member's phone makes the same race.
+ * @param {{ season: number, col?: { season: number, str?: Record<string, number> } | null, mp?: object | null, old?: boolean }} c @returns {Has}
+ */
+export function seasonHas(c) {
+  const cal = /** @type {{ cal?: { w?: number } } | null | undefined} */ (c.mp)?.cal, str = c.col?.season === c.season ? c.col.str : null;
+  if (c.old || (cal && !cal.w)) return FIRST_ONLY;
+  return str ? Object.assign((/** @type {string} */ id) => id in str, { old: true }) : null;
+}
+/**
+ * How a division fills its cross country nationals, as in 2026: teams in the field; the first `auto` of each region (NAIA: each
+ * conference with six teams, and a second from one with twelve), and the best of the rest at large; `per` runners a region
+ * from teams that aren't through, and how many runners that makes in all. A field has at most some 290 runners in the game.
+ * @type {Record<Div, { teams: number, auto: number, by: 'dreg' | 'conf', per: number, indiv: number }>}
+ */
+export const NATIONALS = {
+  D1: { teams: 32, auto: 2, by: 'dreg', per: 4, indiv: 38 },
+  D2: { teams: 34, auto: 3, by: 'dreg', per: 2, indiv: 24 },
+  D3: { teams: 32, auto: 1, by: 'dreg', per: 7, indiv: 70 },
+  NAIA: { teams: 36, auto: 1, by: 'conf', per: 2, indiv: 40 },
+};
+/** The divisions with every college in the game. @type {Set<Div>} */
+export const ALL_HERE = new Set(PROGRAMS.slice(FIRST.length).map((p) => p.div));
+/** The most teams at one meet in the game. */
+export const MOST_TEAMS = 38;
+/**
+ * The teams through to a division's nationals.
+ * @param {Div} div @param {string[]} order every team of the division, best first
+ * @param {{ key: string, ids: string[] }} mine the region's (or conference's) race you saw: its own first teams
+ * @returns {string[]}
+ */
+export function throughTo(div, order, mine) {
+  const F = NATIONALS[div], out = new Set(mine.ids);
+  const size = /** @type {Record<string, number>} */ ({}), got = /** @type {Record<string, number>} */ ({});
+  const at = (/** @type {string} */ id) => BY_ID[id]?.[F.by] ?? '';
+  for (const id of order) size[at(id)] = (size[at(id)] ?? 0) + 1;
+  for (const id of order) {
+    const k = at(id), n = F.by === 'conf' ? Math.floor(Math.min(12, size[k]) / 6) * F.auto : F.auto;
+    if (k === mine.key || (got[k] ?? 0) >= n) continue;
+    got[k] = (got[k] ?? 0) + 1; out.add(id);
+  }
+  for (const id of order) { if (out.size >= F.teams) break; out.add(id); }
+  return [...out];
+}
+/** The conference's teams of this sex in a season. @param {Program} p @param {Sex | null} [sex] @param {Has} [has] */
+export function confIn(p, sex, has = null) {
+  if (!has?.old) return has ? confMembers(p, sex).filter(has) : confMembers(p, sex);
+  const conf = asIn(p, has).conf;
+  return OLD.filter((q) => q.conf === conf && hasTeam(q, sex) && has(q.id)).map((q) => q.id);
+}
+/**
+ * What a college field draws on, for makeField: the division's teams, and how many of the strongest a meet of its kind gets.
+ * @param {Sex | null} sex @param {Div} div @param {Has} [has] @param {number | null} [among]
+ * @returns {{ div: Div, cols: import('./career.js').Team[], among?: number }}
+ */
+export const drawOn = (sex, div, has = null, among = INVITED) => ({ div, cols: fieldTeams(sex, div, has), ...(among && !has ? { among } : {}) });
+/** The same for a region's meet: its own teams first (regionPrefer). @param {string} region @param {Sex} sex @param {Div} div @param {Has} [has] @param {boolean} [all] the regional itself: every team there is */
+export function drawRegion(region, sex, div, has = null, all = false) {
+  const { prefer, near } = regionPrefer(region, sex, div, has), of = has ? prefer.filter(has) : prefer;
+  return { ...drawOn(sex, div, has, all || of.length < LOCAL ? null : LOCAL), prefer: of, near: has ? near.filter(has) : near };
+}
+/**
+ * A division's teams of one sex as a field draws on them (fields.js FieldOpts.cols), the first schools first.
+ * @param {Sex | null} sex @param {Div | null} [div] @param {Has} [has]
+ * @returns {import('./career.js').Team[]}
+ */
+export const fieldTeams = (sex, div = 'D1', has = null) => programsIn(sex, div, has).filter((p) => !has || has(p.id)).map((p) => (
+  { id: p.id, name: p.name, short: p.short, colors: [...p.colors], prestige: prestigeOf(p, sex), region: p.region, conf: p.conf }));
 
 /**
  * The object a race and the UI use for a team.
@@ -360,8 +519,8 @@ export function upgradeCareerIds(c) {
     c.team = { ...programTeam(p, c.sex), kitStyle: c.team.kitStyle ?? 'stripe' };
     changed = true;
   }
-  const col = /** @type {{ str?: object } | null | undefined} */ (c.col); // an older save's may have no strengths
-  if (col && (!col.str || Object.keys(col.str).some((id) => !BY_ID[id]))) { c.col = null; changed = true; }
+  const col = /** @type {{ str?: object, sch?: object } | null | undefined} */ (c.col); // an older save's may have no strengths
+  if (col && (col.str ? Object.keys(col.str).some((id) => !BY_ID[id]) : !col.sch)) { c.col = null; changed = true; }
   return changed;
 }
 
@@ -464,9 +623,12 @@ export function projectedSpot(ath, roster) {
   return 1 + roster.filter((m) => ovr(m.a) > me).length;
 }
 
+/** @type {{ k: string, str: Record<string, number> }[]} the last few worked out: a page asks for the same ones again and again */
+const STRS = [];
 /**
  * Season strength for every program, fixed for the season so results line up with the poll.
  * The men's and women's polls are separate; with no sex, each program is ranked on its best team.
+ * (Kept and handed out again: don't change it.)
  * @param {number} seed
  * @param {number} season
  * @param {Sex | null} [sex]
@@ -474,11 +636,19 @@ export function projectedSpot(ath, roster) {
  * @returns {Record<string, number>}
  */
 export function seasonStrengths(seed, season, sex, adj = null) {
-  const rng = new RNG((seed + season * 313 + (sex === 'F' ? 7919 : 0)) >>> 0);
-  // every division (Division I first, so its draws are as they always were); a school's prestige as it is in the save
-  return Object.fromEntries(programsFor(sex, null).map((p) => [p.id,
-    (prestigeOf(adjusted(p, adj, sex ?? null), sex) - 75) * 0.25 + rng.normal(0, 1)]));
+  const k = `${seed}:${season}:${sex}:${JSON.stringify(prestigeMoves(adj))}`, had = STRS.find((x) => x.k === k);
+  if (had) return had.str;
+  const rng = new RNG((seed + season * 313 + (sex === 'F' ? 7919 : 0)) >>> 0), at = `${seed}:${season}:${sex}:`;
+  // every division; a school's prestige as it is in the save. The first schools draw one after another, as they always
+  // did (Division I first); each of the rest has its own draw, so another school in the list never moves it.
+  const str = Object.fromEntries(PROGRAMS.filter((p) => hasTeam(p, sex)).map((p) => [p.id, (prestigeOf(adjusted(p, adj, sex ?? null), sex) - 75) * 0.25
+    + (isFirst(p.id) ? rng.normal(0, 1) : clamp(new RNG(hashStr(at + p.id)).normal(0, 1), -3, 3))]));
+  STRS.unshift({ k, str }); STRS.length = Math.min(STRS.length, 4);
+  return str;
 }
+/** Only the prestige of what has happened to schools in a save: all a season's strengths need. @param {Partial<Record<string, SchoolAdj>> | null | undefined} adj
+ * @returns {Record<string, { p: number }>} */
+export const prestigeMoves = (adj) => Object.fromEntries(Object.entries(adj ?? {}).flatMap(([id, a]) => (a?.p ? [[id, { p: a.p }]] : [])));
 
 /**
  * Strength of a real roster on the same scale (mean of the top five, adjusted for depth).

@@ -9,7 +9,8 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
-import { TuftsGL } from './tuftsGL.js';
+import { GrassGL } from './grassGL.js';
+import { FarFansGL } from './farFans.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
 import { clamp, hexInt, mix, shade } from '../util.js';
 import { rnd as H1 } from './pixelGround.js';
@@ -26,9 +27,9 @@ import { PTS } from './ropes.js';
 import { SCRAPS } from '../data/roadScraps.js';
 import { bareAt, groundOf, laidAsphalt, onGround, railOut, roadPaint, shouldersOf, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
-import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
+import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { WATER_STEPS, waterOf } from './skyFill.js';
-import { joined, meshOf, meshOfSteps } from './solids.js';
+import { joined, meshOf, meshOfSteps, triangles } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -230,7 +231,7 @@ void main() {
     if (uUse.y > 0.0 && gW.y > 0.004) a += texture(t1, uv) * gW.y;
     if (uUse.z > 0.0 && gW.z > 0.004) a += texture(t2, uv) * gW.z;
     if (uUse.w > 0.0 && gW.w > 0.004) a += texture(t3, uv) * gW.w;
-    c = gC * (1.0 - a.a) + a.rgb;
+    c = mix(gC * (1.0 - a.a) + a.rgb, gC, smoothstep(240.0, 340.0, vD)); // (gone by there, where it is finer than a pixel: no edge to it)
   }
   if (uPg.x > 0.0) { // the ground's color from the aerial photograph, the tiles' grain over it
     vec2 q = (vP.xy - uPh.xy) * uPh.zw;
@@ -509,11 +510,11 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
  * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean, water?: boolean,
- * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
+ * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, how?: number, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
  * grid: a grid of the land drawn coarser far off (gridMesh); solid: closed and wound outward, its far sides not drawn; of: what it is, of those another
- * race may have made again (redo), and vb, eb: its corners and indices */
+ * race may have made again (redo), vb, eb: its corners and indices; how: what it leaves of the grass (grassGL.js) */
 
 /** @typedef {{ L: import('./groundLod.js').GridLod, V: Float32Array | null, mark: Uint8Array, lev: Int8Array, see: Uint8Array, vao: WebGLVertexArrayObject, eb: WebGLBuffer | null,
  * ix: GridIndex | null, tA: WebGLTexture | null, tB: WebGLTexture | null, x0: number, y0: number, C: number, nx: number, ny: number,
@@ -522,6 +523,8 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
  * the cells something lies on; none if it is to be drawn only in full), each block's level this frame and whether it is seen, the indices
  * drawn (eb, ix), the full grid's colors and slopes as textures (uGrid), where its first corner would be
  * on its spacing, its spacing; how its levels are made */
+
+/** what has a floor no grass grows on: a tent, a bank or a bridge has none */ const FLOORED = new Set(['building', 'barn floor', 'house', 'stand']);
 
 export class GroundGL {
   /** the frustum's planes this frame (prepFrustum) @type {Float64Array | undefined} */ _pl = undefined;
@@ -559,7 +562,8 @@ export class GroundGL {
     this.noiseTex = this.makeNoiseTex();
     // a lost context (the GPU reset, too many contexts open) is noticed, and the view goes on without it (ChaseView.frame)
     /** @type {boolean} */ this.lost = false;
-    /** the grass near the lens, once it is wanted @type {TuftsGL | undefined} */ this.tuftsG = undefined;
+    /** the grass on the land */ this.grass = new GrassGL(gl);
+    /** the fans far off */ this.fans = new FarFansGL(gl);
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
@@ -609,7 +613,7 @@ export class GroundGL {
    * GPU's first use of each program, texture and way of drawing (its shaders made ready for each, the textures sent
    * up), most of half a second with a software GPU, done while the start sheet shows rather than in the first frame.
    * A fence after it: preDone says when the GPU has finished. @param {CanvasRenderingContext2D} ctx
-   * @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: ((s: number) => number) | null }} o
+   * @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: boolean }} o
    */
   preDraw(ctx, o) {
     if (this.lost || this.pend) return;
@@ -1580,7 +1584,7 @@ export class GroundGL {
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     const photoJ = !noPhoto && Lp?.bytes && workerOn() ? this.job('photoBytes', [Lp.bytes]) : null; // (its pixels: sent up whole from the picture, the page stood still for it)
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
-    const treeJ = yield* this.treeJob();
+    const treeJ = yield* this.treeJob(), bldJ = this.bldJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
     const { tex } = this;
@@ -1589,21 +1593,23 @@ export class GroundGL {
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     yield* this.firstDraws();
+    this.grass?.begin(); this.fans?.begin();
     const near = yield* this.wait(nearJ);
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     if (v.terrain) this.meshes.push({ ...yield* this.landMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;
     const treeMeshes = yield* this.treeMeshes(treeJ);
+    const grassJ = this.grassJobs(G, near); // (the workers have only small things now, till the land's levels)
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
     const lay = [tex.verge, tex.dirt, tex.mud, tex.grit], under = yield* this.layMesh(false, lay);
-    if (under) this.meshes.push(under);
-    this.meshes.push({ ...yield* this.courseMesh(lay), of: 'course' });
+    if (under) this.meshes.push({ ...under, how: 1 });
+    this.meshes.push({ ...yield* this.courseMesh(lay), of: 'course', how: 2 });
     const over = yield* this.layMesh(true, lay);
-    if (over) this.meshes.push(over);
-    for (const o of tracksOf(v)) this.meshes.push(yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit])); // (over the course, which ends at its edge)
+    if (over) this.meshes.push({ ...over, how: 1 });
+    for (const o of tracksOf(v)) this.meshes.push({ ...yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit]), how: 1 }); // (over the course, which ends at its edge)
     yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
@@ -1615,18 +1621,17 @@ export class GroundGL {
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
-      const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), near: 900, water: true });
-      if (W?.bank.I.length) this.meshes.push({ ...yield* this.meshSteps(W.bank.V, W.bank.I, none, [0.003, 0.2]), near: 900, water: true, thin: [0.22, 0.29, 0.25] });
-      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
+      const { R, W } = yield* this.wait(osmJ);
+      if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), water: true, how: 0 });
+      if (W?.bank.I.length) this.meshes.push({ ...yield* this.meshSteps(W.bank.V, W.bank.I, none, [0.003, 0.2]), water: true, how: 0, thin: [0.22, 0.29, 0.25] });
+      if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), worn: true, how: 0 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
       if (paint && onRoads) this.meshes.push(paint);
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
-      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR });
+      if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1643,10 +1648,59 @@ export class GroundGL {
       if (rope) this.meshes.push(rope);
     }
     yield;
-    yield* this.gridLevels();
+    yield* this.gridLevels(this.restSteps(G, grassJ, bldJ));
+    this.grassMask();
+  }
+  /**
+   * What is made while the workers make the land's coarser levels: what the ground hides, the houses, what the grass stands on. @param {Ground} G
+   * @param {import('./buildPool.js').Job[]} grassJ @param {import('./buildPool.js').Job | null} bldJ @returns {Generator<unknown, void>}
+   */
+  *restSteps(G, grassJ, bldJ) {
+    const v = this.v;
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
     yield* hide.steps();
     this.hide = hide;
+    yield;
+    // the houses around it, each closed (the workers' last job: waited for last)
+    const B = bldJ && (yield* this.wait(bldJ)), vg = this.tex.verge;
+    if (B?.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, [vg, vg, vg, vg], [0, 0]), solid: true, how: 0 });
+    yield;
+    yield* this.feetSteps();
+    // the grass on all of it (grassGL.js)
+    for (const j of grassJ) { this.grass.land(yield* this.wait(j)); yield; }
+  }
+  /** the land the grass stands on, the course's and the venue's, asked for @param {Ground} G @param {{ dist: Float32Array, woods: Float32Array }} near */
+  grassJobs(G, near) {
+    const v = this.v, T = v.terrain, x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = T ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
+    const of = (/** @type {Pick<Ground, 'x0' | 'y0' | 'C' | 'nx' | 'ny' | 'Z'>} */ q) => ({ x0: q.x0, y0: q.y0, C: q.C, nx: q.nx, ny: q.ny, Z: q.Z });
+    if (!this.grass) return [];
+    return [this.job('grassLand', [of(G), { dist: near.dist, woods: near.woods }, own, !!v.scn?.th.dry]), ...(T ? [this.job('grassLand', [of(T), null, own])] : [])];
+  }
+  /** the fans far off, over the ground drawn, and their colors left as they are (standers.js) @param {number} dpr @param {boolean} on */
+  drawFans(dpr, on) {
+    const v = this.v, K = v.stand?.far, q = v.sc.quant;
+    if (!on || !K || v.sc.course.track || !v.sc.pixel) return;
+    if (q && K.cols.length && !q.has(K.cols[0])) for (const c of K.cols) q.keep(c);
+    this.fans.draw(K, v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, cs: v.cs ?? 0 });
+  }
+  /** the floors of what is built there, for the grass to keep off @returns {Generator<unknown, void>} */
+  *feetSteps() {
+    /** @type {number[]} */ const V = [], /** @type {number[]} */ I = [];
+    for (const s of this.v.structs ?? []) if (FLOORED.has(s.kind)) for (const f of s.foot) {
+      const b = V.length / 13;
+      for (const [x, y] of f) V.push(x, y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1);
+      for (const t of triangles(f.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, 0])))) I.push(b + t);
+    }
+    if (!I.length) return;
+    const { vao, eb } = yield* this.vaoOf(Float32Array.from(V), Uint32Array.from(I));
+    this.feet = { vao, eb, n: I.length, how: 0 };
+  }
+  /** @type {{ vao: WebGLVertexArrayObject, eb: WebGLBuffer | null, n: number, how: number } | undefined} */ feet;
+  /** where the grass may stand: not on what lies on the ground */
+  grassMask() {
+    const on = this.meshes.filter((m) => m.how !== undefined).map((m) => ({ vao: m.vao, eb: m.eb, n: m.n, how: /** @type {number} */ (m.how) }));
+    if (this.feet) on.push(this.feet);
+    this.grass?.mask(on, this.v.scn?.aerial);
   }
 
   /**
@@ -1657,7 +1711,7 @@ export class GroundGL {
     const { tex } = this, was = this.meshes, /** @type {Mesh[]} */ made = [];
     this.meshes = made;
     try {
-      if (course) made.push({ ...yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]), of: 'course' });
+      if (course) made.push({ ...yield* this.courseMesh([tex.verge, tex.dirt, tex.mud, tex.grit]), of: 'course', how: 2 });
       if (built) yield* this.structMesh(tex.grit);
     } finally { this.meshes = was; }
     const gl = this.gl;
@@ -1667,10 +1721,12 @@ export class GroundGL {
       gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.vb ?? null); gl.deleteBuffer(m.eb ?? null);
       return n;
     });
+    if (course) this.grassMask();
   }
   /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
-   * ground's, where they overlap, which is drawn in front of it) @returns {Generator<unknown, void>} */
-  *gridLevels() {
+   * ground's, where they overlap, which is drawn in front of it) @param {Generator<unknown, void>} meanwhile what is made while the workers make them
+   * @returns {Generator<unknown, void>} */
+  *gridLevels(meanwhile) {
     /** @type {[Grid, import('./buildPool.js').Job][]} */ const jobs = [];
     for (const m of this.meshes) {
       const g = m.grid;
@@ -1679,6 +1735,7 @@ export class GroundGL {
       const { nx, ny, even, B, mask } = g.o;
       jobs.push([g, this.job('gridJob', [g.V, { nx, ny, even, B, mask, mark: g.mark }])]);
     }
+    yield* meanwhile;
     for (const [g, j] of jobs) {
       const { L } = yield* this.wait(j);
       // (the same blocks: the tiles each looks up as before)
@@ -1879,7 +1936,12 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: [], roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.lakes]) : null;
+  }
+  /** and the houses */
+  bldJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), L = v.houses ?? lidarOf(v.sc.course.id)?.osm?.blds;
+    return L?.length ? this.job('houses', [L, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2033,6 +2095,8 @@ export class GroundGL {
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
    * the course or what lies over it, on the land as drawn @param {boolean} over @param {WebGLTexture[]} tex */
   *layMesh(over, tex) {
+    // (what only lies on the ground: bare earth with a trace of grass, too little to see, by which the grass knows to grow up through it: grassGL.js)
+    const LITTER = [1 / 255, 254 / 255, 0, 0];
     const v = this.v, G = /** @type {any} */ (v.gnd), L = groundOf(v).filter(({ g }) => !!g.over === over);
     if (!L.length) return null;
     /** @type {number[]} */ const V = [];
@@ -2042,7 +2106,7 @@ export class GroundGL {
     let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
       const i = groundOf(v).findIndex((q) => q.rows === rows);
-      const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
+      const road = g.surf === 'road', [w0, own] = LAID[g.surf] ?? LAID.paved, w = g.litter ? LITTER : w0, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
         const base = V.length / 13, N = R[0].length, hard = g.surf === 'paved' ? 2 : 1, out = EDGE / hard;
@@ -2315,9 +2379,11 @@ export class GroundGL {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
       if (snowy) { roofs ??= { V, I }; sheltered(V, I, roofs.V, roofs.I); yield; }
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 600 : 0, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
+    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); if (roofs) sheltered(V, I, roofs.V, roofs.I); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
     for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
@@ -2327,7 +2393,7 @@ export class GroundGL {
    * @param {boolean} late those put up once the field has gone from the start (ropes.js)
    */
   *ropeMesh(tex, late) {
-    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), Q = (PTS + 1) * 3;
+    const v = this.v, R = v.ropes, c = rgb(mix(ROPE, v.sc.theme.rough, 0.62)), w = rgb('#ece8de'), Q = (PTS + 1) * 3;
     // (far off a rope is a thread: a full pixel of white read as paint along the course's edges, so it's the ground's
     // own color, a little paler)
     /** @type {number[]} */ const V = [];
@@ -2335,11 +2401,17 @@ export class GroundGL {
     for (let i = late ? R?.n0 ?? 0 : 0; i < ((late ? R?.n : R?.n0) ?? 0); i++) {
       if (i % 200 === 199) yield;
       // (from stake to stake, by the third; each span's own middle with every corner, so all of it goes at once where it is drawn near)
-      const { P, M } = /** @type {import('./ropes.js').Ropes} */ (R);
+      const { P, M, last } = /** @type {import('./ropes.js').Ropes} */ (R);
       for (let q = 0; q <= PTS; q += 4) {
         const o = i * Q + q * 3, k = V.length / 13;
         V.push(P[o], P[o + 1], P[o + 2] - 0.05, c[0], c[1], c[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
         if (q) I.push(k - 1, k);
+      }
+      // (and its stakes: chaseProps.js stake)
+      for (const q of last[i] ? [0, PTS] : [0]) {
+        const o = i * Q + q * 3, k = V.length / 13;
+        for (const h of [-0.86, 0.09]) V.push(P[o], P[o + 1], P[o + 2] + h, w[0], w[1], w[2], M[i * 3], 0, M[i * 3 + 1], 0, 0, 0, 1);
+        I.push(k, k + 1);
       }
     }
     if (!I.length) return null;
@@ -2435,7 +2507,7 @@ export class GroundGL {
    * @param {0 | 1 | 2} only all of them (0), those nearer than SOLID (1), the rest (2)
    * @param {boolean} [pre] drawn with ZFS (zPass): its tiles not set
    */
-  drawParts(m, only, pre = false, maxD = 0) {
+  drawParts(m, only, pre = false) {
     const v = this.v, gl = this.gl, cam = v.cam;
     const [b0, b1] = m.bias;
     const P = m.parts, mode = m.lines || m.wire ? gl.LINES : gl.TRIANGLES, lod = m.lod, K = m.keys, O = this.treeO, near = m.near ?? 0;
@@ -2452,7 +2524,6 @@ export class GroundGL {
           if ((d < TREE_NEAR) !== (lod === 1)) continue;
         }
         const zMin = this.depth(P, i);
-        if (maxD && zMin > maxD) continue;
         if (only && (zMin >= SOLID) !== (only === 2)) continue;
         if (near && boxOff(P, i, cam) > near) continue;
         if (!this.seen(P, i) || this.hid(P, i, b0, b1)) continue;
@@ -2549,25 +2620,25 @@ export class GroundGL {
       + fy * ((fy >= 0 ? P[i + 3] : P[i + 6]) - pl[1])
       + fz * ((fz >= 0 ? P[i + 4] : P[i + 7]) - pl[2]);
   }
-  /** the grass near the lens, before the ground it is painted over (tuftsGL.js) @param {TuftsGL} G @param {(s: number) => number} clipY
-   * @param {number} dpr */
-  tuftMasks(G, clipY, dpr) {
-    const v = this.v;
-    if (!v.scn) return;
-    v.scn.tuftsTo(G, clipY);
-    G.masks(v, { w: this.cv.width, h: this.cv.height, dpr, W: v.sc.W });
+  /** the grass, over the ground drawn @param {number} dpr @param {number} fogD @param {number} fogK @param {number} snow @param {number[]} sky @param {boolean} pre */
+  drawGrass(dpr, fogD, fogK, snow, sky, pre) { // eslint-disable-line max-params
+    const v = this.v, g = this.grass, scn = v.scn;
+    if (!scn || !g.ready()) return;
+    const th = scn.grassOf(), unit = dpr * 3; // (three of the page's pixels to one of the picture's, on most screens: as thick on every one)
+    g.look(v.cam, v.F * unit, th, this.sees);
+    g.draw(v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, sky, fogD, fogK, snow, unit, pre }, th);
   }
+  /** whether any of a box (seen's) can be seen @type {(P: Float32Array, i: number) => boolean} */
+  sees = (P, i) => this.seen(P, i) && !this.hid(P, i, 0, 0);
   /**
    * Draw the ground as the camera sees it, onto ctx (whose transform is the view's: css pixels at dpr). @param
-   * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: ((s: number) => number) | null }} o
+   * {CanvasRenderingContext2D} ctx @param {{ fogD: number, fogK: number, snow: number, ropeNear?: number, tufts?: boolean }} o
    * @param {boolean} [pre] only on the GPU, not put on ctx, and not counted a frame (preDraw)
    */
-  draw(ctx, { fogD, fogK, snow, ropeNear = 220, tufts }, pre = false) {
+  draw(ctx, { fogD, fogK, snow, ropeNear = 220, tufts = false }, pre = false) {
     const v = this.v, sc = v.sc, gl = this.gl, cvs = ctx.canvas, th = sc.theme;
     this.prepFrustum();
     if (this.cv.width !== cvs.width || this.cv.height !== cvs.height) { this.cv.width = cvs.width; this.cv.height = cvs.height; }
-    const TG = tufts || pre ? (this.tuftsG ??= new TuftsGL(gl)) : null;
-    if (TG && tufts) this.tuftMasks(TG, tufts, ctx.getTransform().a || 1);
     gl.viewport(0, 0, cvs.width, cvs.height);
     const sky = rgb(th.sky[1]);
     if (this.own && !this.sn) this.atlasAhead(); // (first: it draws to the atlas, and a picture begun would have to be set aside)
@@ -2631,7 +2702,6 @@ export class GroundGL {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ph.t); gl.uniform1i(u.tP, 4);
       gl.uniform4f(u.uPh, ph.box[0], ph.box[1], 1 / (ph.box[2] - ph.box[0]), 1 / (ph.box[3] - ph.box[1]));
     }
-    const maxTreeD = Math.max(720, fogD * 1.15);
     for (const m of this.meshes) {
       if (m.sunny && !this.v.sunIn) continue;
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
@@ -2653,11 +2723,11 @@ export class GroundGL {
         gl.uniform3f(uL.uRope, 0, 0, 0);
         gl.disable(gl.CULL_FACE);
         const split = !m.wire;
-        this.drawParts(m, split ? 1 : 0, true, maxTreeD);
+        this.drawParts(m, split ? 1 : 0, true);
         if (split) {
           useTreeSolid();
           gl.enable(gl.CULL_FACE);
-          this.drawParts(m, 2, true, maxTreeD);
+          this.drawParts(m, 2, true);
         }
         continue;
       }
@@ -2694,8 +2764,9 @@ export class GroundGL {
       }
     }
     gl.bindVertexArray(null);
-    if (pre) { TG?.warm(this.cv.width, this.cv.height); return; }
-    if (TG && v.scn) TG.paint(v.scn.tuftColors());
+    if (tufts || pre) this.drawGrass(dpr, fogD, fogK, sn, sky, pre);
+    this.drawFans(dpr, tufts || pre);
+    if (pre) return;
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);
     // once there are many, the sprites drawn longest ago give their textures back (never one drawn in the last few
     // frames: at high speed a runner's stride runs through all its frames in a moment, and each was made again)

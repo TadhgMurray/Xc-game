@@ -44,6 +44,9 @@ export async function viewOf(course, { div = 'colM', meters, teams = 30 } = {}) 
 export function structuresOf(v) {
   const land = landOf(v), L = v.structs.map((s) => ({ ...s, wound: true })), osm = lidarOf(v.sc.course.id)?.osm;
   const near = (/** @type {number[]} */ xy, /** @type {number} */ m) => { for (let k = 0; k + 1 < xy.length; k += 2) for (let p = 0; p < v.lap; p += 8) if (Math.hypot(v.X[p] - xy[k], v.Y[p] - xy[k + 1]) < m) return true; return false; };
+  // (the rooms a race runs through, seen from the course only by way of the doors of the building they are in: one with it)
+  const rooms = L.findIndex((s) => s.name === 'inside the castle');
+  if (rooms > 0) { const [r] = L.splice(rooms, 1), i = L.findIndex((s) => s.name === 'the castle'); L[i] = { ...L[i], faces: [...L[i].faces, ...r.faces, ...r.close ?? []] }; }
   if (osm) {
     (v.houses ?? []).forEach((b) => { const i = osm.blds.indexOf(b); if (near(b.slice(1, 1 + 2 * ((b.length - 1) >> 1)), 250)) L.push({ ...bldSolids([b], land, i)[0], name: `house ${i}`, wound: true }); });
     (v.roads ?? osm.roads).forEach((r, i) => { if ((r[2] & 2) && near(r.slice(3), 400)) for (const s of roadGeom({ roads: [r] }, land).bridges) L.push({ ...s, name: `road bridge ${i}`, wound: true }); });

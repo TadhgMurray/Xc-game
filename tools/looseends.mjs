@@ -75,6 +75,7 @@ export const KNOWN = {
   casper: [[957, -272, 'the edge of a parking lot']],
   devens: [[867, -298, 'a drive ends at a small lot']],
   oakville: [[543, -91, 'the map has the road go on, but the photo shows only trees']],
+  mandria: [[477, -100, "the castle's stone floor starts at its south door"]],
   mis: [[724, -1266, 'the course leaves the lane, which goes on beside it']],
   polegreen: [[153, -450, 'the drive ends at the field']],
   timpanogos: [[383, -441, 'the cart path ends at a green'], [470, -387, 'the cart path ends at a tee'], [487, -392, 'the cart path ends at a tee'], [233, -516, 'the cart path ends in the dirt'],

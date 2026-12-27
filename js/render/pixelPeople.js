@@ -5,6 +5,7 @@
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
+import { BLOCKS } from './spectators.js';
 import { Lately } from './lately.js';
 import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor, turnOf } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
@@ -114,7 +115,10 @@ function teamName(view, kb, teamKey, fr) {
 /** @type {WeakMap<DrawnRunner, Beside>} */
 const besides = new WeakMap();
 /** how hard they are seen to run @param {number} i */
-const sprintOf = (i) => (i > 1.3 ? 1.45 : i > 1.08 ? 1.22 : 1);
+function sprintOf(i) {
+  if (i < 1) return 0.75; // (a jog: sideView.js motion)
+  return i > 1.3 ? 1.45 : i > 1.08 ? 1.22 : 1;
+}
 /** a lean, as sprites have them: in steps @param {number} l */
 const leanStep = (l) => Math.round(l / 0.07) * 0.07;
 /** how big heads are at a size: a little bigger far off @param {number} k */
@@ -288,7 +292,7 @@ export class PixelPeople {
     this.bt = 0; // ms spent baking this frame
     this.most = 1.2; // and the most to spend
     this.wait = 0; this.waited = 0; this.big = 0;
-    this.f = sc.fine ?? 1;
+    this.f = sc.fine ?? 1; /** whether a fan small enough for blocks is drawn with the ground (farFans.js) */ this.blocksFar = false;
     // the views of a split screen share what they bake: a runner at a size and a frame of the
     // stride is baked once for all of them (at the same fine grid)
     /** @type {Shared} */
@@ -965,8 +969,7 @@ export class PixelPeople {
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
     const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : pband(kArt)) * f, cold = !!o.cold;
-    // (the moment of their cheer: held at 8x and over)
-    const fr = this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6;
+    const fr = this.cheerAt(sp, t);
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     const at = fanMoves(sp, k) ? fr : 0;
@@ -983,6 +986,18 @@ export class PixelPeople {
     this.put(ctx, spr, x, y, kTrue);
     if (!sp.sign && !big) this.planFan(sp, q, sp.cheer > 0.4 ? fr : 0, kTrue);
     return true;
+  }
+  /** the moment of a fan's cheer, of six: held at 8x and over @param {Fan} sp @param {number} t */
+  cheerAt(sp, t) { return this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6; }
+  /** a fan still drawn with the ground (farFans.js) but near being drawn here: their next sizes planned, as fan() plans them @param {Fan} sp @param {number} s
+   * @param {number} t @param {boolean} cold */
+  fanSoon(sp, s, t, cold) {
+    if (sp.sign) return;
+    const kTrue = s * this.sc.dpr * this.f, k = pband(kTrue / this.f) * this.f;
+    let q = this.fanQ.get(sp);
+    if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
+    if (q.k !== k || q.at !== 0 || q.cold !== cold) { q.k = k; q.at = 0; q.cold = cold; q.key = fanKey(sp, k, 0, cold); q.touched = -1; }
+    this.planFan(sp, q, sp.cheer > 0.4 ? this.cheerAt(sp, t) : 0, kTrue);
   }
   /** the picture a fan has now, the newest of those kept to stand in for one not made yet @param {Fan} sp @param {FanSeen} q @param {Sprite} spr */
   fanHas(sp, q, spr) {
@@ -1037,6 +1052,7 @@ export class PixelPeople {
     const dir = m.dir, cheer = sp.cheer > 0.4;
     // (each asked for only if it is neither there nor on its way: most are)
     const want = (/** @type {number} */ kk, /** @type {number} */ at, /** @type {boolean | undefined} */ near) => {
+      if (this.blocksFar && (kk / f) * sp.h < BLOCKS) return;
       const key = fanKey(sp, kk, at, cold);
       if (this.wanting(key)) this.plan({ key, k: kk, box: boxFor(kk, f, 1.5, sp.h + 0.6), spec: fanSpec(sp, kk, at, cold), o: this.ss(kk), near });
     };

@@ -102,3 +102,13 @@ test('what a race has to share: yours, your team\'s when you coach it, else the 
   const T = teamScores(dual)[2], team = toShare(dual, { title: 'Dual', myTeam: T.teamId }); assert.equal(team.s.k, 'team'); assert.equal(team.s.pts, T.score); assert.equal(team.who.teamId, T.teamId); assert.ok(okShared(team.s));
   const rel = over(K[Object.keys(K).find((k) => /rel|x/i.test(k) && K[k](4).relay)](4)), r = toShare(rel, { title: 'Relay' }), s = okShared(r.s); assert.ok(s && s.ev && s.name); assert.ok(cardOf(s).race.includes(s.ev));
 });
+
+test('the picture at the finish: whoever isn\'t in it is out of the race, so the boards by the line are up', async () => {
+  const { finishOf } = await import('../js/game/finishMoment.js');
+  const runners = [190, 200, 215].map((t) => ({ s: 1000, l: 0, v: 5, time: t, ph: { cs: 5 }, done: true, phase: 0 }));
+  const race = /** @type {any} */ ({ D: 1000, t: 220, runners, order: runners, weather: null, done: true });
+  const { race: own, r } = finishOf(race, /** @type {any} */ (runners[1]));
+  assert.ok(!r.done && r.s > 900, 'the runner is on the way to the line');
+  for (const q of own.runners) assert.equal(q.done, q.s < 0, `at ${q.s} m`);
+  assert.ok(own.runners.some((q) => q.done), 'somebody is behind, out of the picture');
+});

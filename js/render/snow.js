@@ -2,6 +2,7 @@
 // Snow lying on the ground, for both views: what stands under a roof stays bare (roofsOf, sheltered: the behind view, whose
 // patches chaseGL.js makes itself), the side view's ground gets the same patches (sideSnow), and the rope is darker against it.
 import { clamp } from '../util.js';
+import { meshOf } from './solids.js';
 
 /** @typedef {[number, number, number, number, number, number, number, number]} Roof the ground a roof keeps the snow off: its middle, which way it is long, half its length and half
  * its width, its lowest height, and how much higher it is a meter further in from its long sides */
@@ -53,6 +54,24 @@ export function sheltered(V, I, RV, RI) {
     const x = (V[a] + V[b] + V[c]) / 3, y = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3;
     if (at.get(key(Math.floor(x / C), Math.floor(y / C)))?.some((q) => over(RV, RI, q, x, y) > z + 0.4)) for (const o of [a, b, c]) half(V, o + 10);
   }
+}
+/** Which of a building's faces lie under a roof of its own @param {import('./solids.js').Face[]} faces @returns {Set<import('./solids.js').Face>} */
+export function underOwn(faces) {
+  const up = faces.filter((f) => f.n[2] >= UP), /** @type {Set<import('./solids.js').Face>} */ out = new Set(), s = { kind: '', name: '', faces: up, ends: [], foot: [] }, roofs = meshOf([s], false);
+  for (const fine of [false, true]) {
+    const { V, I } = fine ? meshOf([s], true) : { V: roofs.V.slice(), I: roofs.I };
+    sheltered(V, I, roofs.V, roofs.I);
+    let o = 0;
+    for (const f of up) if (f.fine === fine) { if (Math.hypot(V[o + 10], V[o + 11], V[o + 12]) < 0.6) out.add(f); o += 13 * f.p.length; }
+  }
+  return out;
+}
+/** How much a face that looks up this far keeps of what falls on it, as chaseGL.js snowAt has it @param {number} up */
+export const keeps = (up) => step(UP, 0.7, up);
+/** How much snow it takes to lie at a place, x and y in meters: the side view's patches @param {number} x @param {number} y */
+export function needAt(x, y) {
+  const at = (/** @type {number} */ v) => ((Math.floor(v * RES) % N) + N) % N;
+  return needs()[at(y) * N + at(x)] / 1.15;
 }
 /** a normal made half as long, if it isn't yet @param {Float32Array} V @param {number} j where it is */
 function half(V, j) {

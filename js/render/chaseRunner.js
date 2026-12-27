@@ -196,7 +196,7 @@ function sunShadow(v, F, r, q, foot, st) {
   const tk = v.F / td, sk = v.F / sd, g = tk / foot.k - 1;
   const ax = v.cx + (cx + A[0] * L + Z[0] * dz) * tk - foot.x, ay = v.cyS - (cy + A[1] * L + Z[1] * dz) * tk - foot.y;
   const bx = v.cx + (cx + B[0]) * sk - foot.x, by = v.cyS - (cy + B[1]) * sk - foot.y;
-  const { ctx } = F, sw = Math.sin(r.phase) * 0.17;
+  const { ctx } = F, sw = Math.sin(r.phase - 0.57) * 0.17;
   SHADE[0] = ax; SHADE[1] = ay;
   if (/** @type {any} */ (ctx).isRec) {
     const M = /** @type {any} */ (ctx).m, X = M[0] * foot.x + M[2] * foot.y + M[4], Y = M[1] * foot.x + M[3] * foot.y + M[5];

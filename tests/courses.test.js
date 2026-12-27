@@ -202,7 +202,7 @@ test('Hershey, Obetz, Rim Rock, West Windsor and Watts: distances, sources, cale
   for (const id of ['rimrock', 'watts', 'westwindsor']) assert.ok(!courseById(id).source.approx, `${id} follows its official course map`);
   assert.equal(REGIONS.Northeast.state, 'hershey', 'the PIAA championships at Hershey');
   assert.equal(REGIONS.Midwest.state, 'obetz', 'the OHSAA championships at Fortress Obetz');
-  const reg = (region) => collegeCareerSchedule(PROGRAMS.find((p) => p.region === region), 1).find((e) => e.meet?.key === 'regional')?.meet.course;
+  const reg = (region) => collegeCareerSchedule(PROGRAMS.find((p) => p.div === 'D1' && p.dreg === region), 1).find((e) => e.meet?.key === 'regional')?.meet.course;
   assert.equal(reg('Midwest'), 'rimrock', 'NCAA Midwest regional at Rim Rock Farm');
   assert.equal(reg('Mid-Atlantic'), 'westwindsor', 'NCAA Mid-Atlantic regional at West Windsor');
   assert.equal(reg('South Central'), 'watts', 'NCAA South Central regional at the Dale Watts course');

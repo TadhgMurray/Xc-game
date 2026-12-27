@@ -113,6 +113,8 @@ function teamStrength(rng, t, tier, clubs, strength) {
  * @property {number|null} [event] a track event; null for cross country
  * @property {boolean} [stars]
  * @property {string|null} [div] a college field's division (Division I unless told)
+ * @property {Team[]|null} [cols] a college field's teams, all there are to draw from (programs.js fieldTeams; none: names.js's own)
+ * @property {number} [among] a college field drawn from this many of the strongest left (by `strength`), whichever are preferred first
  */
 // Build a field. Names in the field never repeat, and stay clear of `include` and `avoid`.
 // In a senior field a team can bring real runners (js/data/stars.js) who race `event`: they take
@@ -177,7 +179,7 @@ function teamRunners(rng, t, { o, div, base, perTeam, book }) {
 function soloRunners(rng, { o, div, base, book }, teams) {
   const S = o.solo;
   if (!S || S.n <= 0) return [];
-  const own = new Set([...Object.keys(teams), ...(o.exclude ?? [])]), from = (S.areas ?? [null]).flatMap((r) => teamPool(div.tier, r, div.sex, 'D1'));
+  const own = new Set([...Object.keys(teams), ...(o.exclude ?? [])]), from = div.tier === 'college' && o.cols ? o.cols : (S.areas ?? [null]).flatMap((r) => teamPool(div.tier, r, div.sex, 'D1'));
   const pool = rng.shuffle(from.filter((t) => !own.has(t.id))), T = TIER[div.tier];
   return Array.from({ length: pool.length ? S.n : 0 }, (_, i) => {
     const t = pool[i % pool.length];
@@ -193,18 +195,24 @@ function fieldPool(rng, o, div) {
   const { nTeams = 12, exclude = [], clubs = false, strength = null, only } = o;
   if (o.teams) return o.teams.filter((t) => !exclude.includes(t.id)).slice(0, nTeams);
   if (o.from) return rng.shuffle(FROM[o.from]().filter((t) => !exclude.includes(t.id))).slice(0, nTeams);
+  const cols = div.tier === 'college' && !clubs ? o.cols : null;
   /** @param {string|null|undefined} r */
   const all = (r) => (clubs
     ? PRO_CLUBS.map((t) => ({ ...teamFromTuple(t, 'p'), nation: 'USA' }))
-    : teamPool(div.tier, r, div.sex, only ? null : o.div ?? 'D1')).filter((t) => !exclude.includes(t.id));
+    : cols ?? teamPool(div.tier, r, div.sex, only ? null : o.div ?? 'D1')).filter((t) => !exclude.includes(t.id));
   let pool = only ? all(null).filter((t) => only.includes(t.id)) : o.pool?.filter((t) => !exclude.includes(t.id)) ?? all(o.region);
   if (!only && !o.pool && !clubs && pool.length < nTeams) pool = all(null);
   rng.shuffle(pool);
+  const first = new Set(o.prefer), then = new Set(o.near);
   /** @param {Team} t */
   const rank = (t) => {
-    if (o.prefer?.includes(t.id)) return 0;
-    return o.near?.includes(t.id) ? 1 : 2;
+    if (first.has(t.id)) return 0;
+    return then.has(t.id) ? 1 : 2;
   };
+  if (o.among && strength && pool.length > o.among) { // (the draw's order kept)
+    const top = new Set([...pool].sort((a, b) => rank(a) - rank(b) || (strength[b.id] ?? -99) - (strength[a.id] ?? -99)).slice(0, o.among));
+    pool = pool.filter((t) => top.has(t));
+  }
   if (o.prefer || o.near) pool.sort((a, b) => rank(a) - rank(b));
   if (strength && o.best) pool.sort((a, b) => rank(a) - rank(b) || (strength[b.id] ?? -99) - (strength[a.id] ?? -99));
   return pool.slice(0, nTeams);
