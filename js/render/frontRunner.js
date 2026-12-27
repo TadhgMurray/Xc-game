@@ -14,7 +14,7 @@ export const METAL = { 1: ['#f0b429', '#fff0a8', '#b07a12'], 2: ['#c3cad3', '#ff
 /**
  * A runner facing the camera, standing. x, y: between the feet; s: pixels a meter.
  * round: an arm over each neighbor's shoulder; hold: something held in front. lift: something held up over the head. bib: '' for a small one with no number to read
- * @typedef {'down' | 'up' | 'one' | 'clap' | 'hold' | 'round' | 'back' | 'front' | 'lift'} Arms
+ * @typedef {'down' | 'up' | 'one' | 'hold' | 'round' | 'back' | 'front' | 'lift'} Arms
  * @typedef {{ arms?: Arms, medal?: Metal | null, bib?: number | '' | null, smile?: boolean, prize?: Prize | null, coat?: string }} FrontOpts prize: held out in one hand ('front'); coat: a jacket over the singlet
  * @param {Ctx} ctx @param {number} x @param {number} y @param {number} s @param {Look} look @param {Kit} kit @param {FrontOpts} [o]
  */
@@ -24,7 +24,11 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   if (o.coat) kit = { ...kit, primary: o.coat, secondary: o.coat, style: 'hoops' };
   const hip = -0.9, sh = -1.39, hy = -1.592, rx = 0.1, ry = 0.12;
   ctx.save(); ctx.translate(x, y); ctx.scale(px, px); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (look.hairStyle === 'long') { ctx.fillStyle = shade(look.hair, -0.12); ctx.beginPath(); ctx.moveTo(-rx * 1.1, hy); ctx.lineTo(rx * 1.1, hy); ctx.lineTo(rx * 1.35, sh + 0.13); ctx.lineTo(-rx * 1.35, sh + 0.13); ctx.fill(); }
+  if (look.hairStyle === 'long') { // (behind the neck and the shoulders, in to the neck at its ends)
+    ctx.fillStyle = shade(look.hair, -0.16); ctx.beginPath(); ctx.moveTo(-rx * 0.9, hy - ry * 0.5);
+    ctx.bezierCurveTo(-rx * 1.5, hy + ry * 0.3, -rx * 1.5, hy + ry * 1.1, -rx * 1.15, sh + 0.01); ctx.lineTo(rx * 1.15, sh + 0.01);
+    ctx.bezierCurveTo(rx * 1.5, hy + ry * 1.1, rx * 1.5, hy + ry * 0.3, rx * 0.9, hy - ry * 0.5); ctx.fill();
+  }
   if (look.hairStyle === 'pony' || look.hairStyle === 'braid') ellipses(ctx, shade(look.hair, -0.12), [[rx * 0.95, hy + ry * 1.0, rx * 0.3, ry * 0.95, -0.25]]);
   if (look.hairStyle === 'bun') disc(ctx, look.hair, 0, hy - ry * 1.12, rx * 0.5);
   const reach = (/** @type {number} */ d, /** @type {number[]} */ to) => arm(ctx, sleeve, skD, d, to, hand);
@@ -78,7 +82,6 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   }
   if (o.medal) medalOn(ctx, sh, o.medal);
   if (arms === 'front') { reach(-1, [0.243, -1.1, 0.222, -0.86]); reach(1, [0.265, -1.08, 0.36, -0.84]); if (o.prize) drawPrize(ctx, 0.39, -0.83, 1, o.prize); disc(ctx, hand, 0.37, -0.825, 0.04); }
-  if (arms === 'clap') for (const d of [-1, 1]) reach(d, [0.25, -1.12, 0.03, -1.22]);
   if (arms === 'hold') for (const d of [-1, 1]) reach(d, [0.25, -1.12, 0.1, -1.0]);
   head(ctx, look, kit, [0, Math.round(hy * px) / px, rx, ry], !!o.smile, px);
   ctx.restore();
@@ -96,6 +99,8 @@ function medalOn(ctx, sh, [c, hi, lo, r1 = '#1f3f8f', r2 = '#d8232a']) {
   strokePath(ctx, r1, 0.034, [-0.075, sh - 0.03, -0.006, sh + 0.17]); strokePath(ctx, r2, 0.034, [0.075, sh - 0.03, 0.006, sh + 0.17]);
   disc(ctx, lo, 0, sh + 0.215, 0.062); disc(ctx, c, 0, sh + 0.212, 0.052); ellipses(ctx, hi, [[-0.014, sh + 0.197, 0.022, 0.018]]);
 }
+/** how light a color is, 0 to 255 @param {string} c '#rrggbb' */
+const lum = (c) => { const v = parseInt(c.slice(1, 7), 16); return ((v >> 16) * 3 + ((v >> 8) & 255) * 6 + (v & 255)) / 10; };
 /** @param {Ctx} ctx @param {Look} look @param {Kit} kit @param {number[]} at @param {boolean} smile @param {number} px */
 // eslint-disable-next-line max-params
 function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
@@ -107,16 +112,17 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
   // eyes, brows, nose and smile on the picture's own pixels, the same both sides: in between them one eye came out bigger than the other
   const u = 1 / px, n = (/** @type {number} */ v) => Math.max(1, Math.round(v * px));
   const R = (/** @type {string} */ c, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) => { ctx.fillStyle = c; ctx.fillRect(hx + x * u, hy + y * u, w * u, h * u); };
-  const e0 = n(rx * 0.26), ew = n(rx * 0.3), eh = Math.max(ew, n(ry * 0.26)), brow = mix(shade(hair, -0.1), sk, 0.3);
+  const e0 = n(rx * 0.26), ew = n(rx * 0.3), eh = Math.max(ew, n(ry * 0.26)), dark = lum(sk) < 90, brow = mix(shade(hair, -0.1), sk, 0.3);
   for (const d of [-1, 1]) {
     const L = (/** @type {number} */ a, /** @type {number} */ w) => (d > 0 ? a : -a - w);
+    if (dark) R(mix(sk, '#ffffff', 0.62), L(e0 + ew, 1), 0, 1, eh); // (the white of the eye: dark on dark, it could not be seen)
     R(ink, L(e0, ew), 0, ew, eh); R(brow, L(e0, ew + 1), -n(ry * 0.2) - 1, ew + 1, 1);
-    R(mix(sk, '#e2574a', 0.22), L(e0 + ew - 1, 2), eh + n(ry * 0.14), 2, 1);
+    R(mix(sk, '#e2574a', 0.14), L(e0 + ew, 2), eh + n(ry * 0.1), 2, 1);
   }
   R(shade(sk, -0.15), -1, n(ry * 0.3), 2, 1);
-  const mw = n(rx * 0.42), my = n(ry * 0.5), lip = mix('#6b2320', sk, 0.15);
+  const mw = n(rx * 0.42), my = n(ry * 0.5), lip = dark ? mix('#c46a5e', sk, 0.35) : mix('#8a3a34', sk, 0.25);
   if (smile) { R('#ffffff', 1 - mw, my, mw * 2 - 2, 1); R(lip, -mw, my, 1, 1); R(lip, mw - 1, my, 1, 1); R(lip, 1 - mw, my + 1, mw * 2 - 2, 1); }
-  else { R(lip, 1 - mw, my + 1, mw * 2 - 2, 1); R(lip, mw - 1, my, 1, 1); R(lip, -mw, my, 1, 1); }
+  else { const c = Math.max(1, mw - 1); R(lip, -c, my + 1, c * 2, 1); R(lip, c, my, 1, 1); R(lip, -c - 1, my, 1, 1); } // (closed, its corners up)
   // hair
   ctx.fillStyle = st === 'buzz' ? mix(hair, sk, 0.25) : hair;
   if (st === 'cap') {
@@ -124,10 +130,19 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
     ellipses(ctx, shade(kit.secondary, -0.3), [[hx, hy - ry * 0.32, rx * 1.12, ry * 0.17]]); return;
   }
   if (st === 'curly') { for (let i = 0; i < 9; i++) { const a = Math.PI * (0.98 + i * 0.13); disc(ctx, i % 2 ? hair : shade(hair, 0.06), hx + Math.cos(a) * rx * 0.95, hy - ry * 0.2 + Math.sin(a) * ry * 0.82, rx * 0.36); } return; }
+  if (st === 'long') { // (parted in the middle, off the forehead, and back past the ears)
+    for (const d of [-1, 1]) {
+      const X = (/** @type {number} */ v) => hx + d * rx * v, Y = (/** @type {number} */ v) => hy + ry * v;
+      ctx.fillStyle = d < 0 ? hair : shade(hair, -0.07); ctx.beginPath(); ctx.moveTo(X(-0.04), Y(-1.18));
+      ctx.bezierCurveTo(X(0.8), Y(-1.3), X(1.3), Y(-0.7), X(1.26), Y(0.1)); ctx.quadraticCurveTo(X(1.28), Y(0.5), X(1.12), Y(0.75));
+      ctx.quadraticCurveTo(X(0.98), Y(0.3), X(0.98), Y(-0.1)); ctx.quadraticCurveTo(X(0.75), Y(-0.45), X(-0.04), Y(-0.82)); ctx.closePath(); ctx.fill();
+      strokePath(ctx, shade(hair, 0.09), 0.014, [X(0.3), Y(-0.98), X(0.8), Y(-0.72), X(1.08), Y(-0.2)]);
+    }
+    return;
+  }
   const low = st === 'buzz' ? 0.42 : 0.5, side = st === 'buzz' ? 0.1 : 0.05;
   ctx.beginPath(); ctx.moveTo(hx - rx * 1.05, hy - ry * side); ctx.bezierCurveTo(hx - rx * 1.22, hy - ry * 1.36, hx + rx * 1.22, hy - ry * 1.36, hx + rx * 1.05, hy - ry * side);
   ctx.lineTo(hx + rx * 0.88, hy - ry * 0.3); ctx.quadraticCurveTo(hx + rx * 0.3, hy - ry * (low + 0.14), hx - rx * 0.35, hy - ry * low); ctx.lineTo(hx - rx * 0.88, hy - ry * 0.28); ctx.closePath(); ctx.fill();
-  if (st === 'long') { ctx.fillRect(hx - rx * 1.16, hy - ry * 0.4, rx * 0.3, ry * 1.7); ctx.fillRect(hx + rx * 0.86, hy - ry * 0.4, rx * 0.3, ry * 1.7); }
 }
 
 /** the team's trophy: a cup on columns, on a wooden base; x, y: the middle of its foot; h m high
