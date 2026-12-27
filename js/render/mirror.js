@@ -29,47 +29,53 @@ vec3 seenIn(vec2 off, float up, float clear) {
   return s * (1.0 - r.a * k) + r.rgb * k;
 }
 float steps(float x, float n) { return floor(x * n + h2(floor(vP.xy * 7.0)) * 0.9) / n; }
-vec3 shine(vec3 c, vec4 w, vec3 N) {
-  vec3 V = normalize(uCam - vP); float len = length(N); vec3 n = N / len;
-  float graze = 1.0 - clamp(V.z, 0.0, 1.0), wet = uMir.w, sun = uMat.y, far = smoothstep(260.0, 90.0, vD);
-  if (uMat.x == 1.0) { // water: ripples, a row at a time, less far off
-    float t = uMat.z, a = 26.0 / (vD + 14.0);
-    float r0 = vn(vec2(vP.x * 0.5 + t * 0.5, vP.y * 0.5 - t * 0.35)) - 0.5, r1 = vn(vP.xy * 1.9 + vec2(-t * 0.8, t * 0.6)) - 0.5;
-    vec2 off = vec2(r0 * 4.0 + r1 * 2.5, r1 * 2.5) * min(a, 1.0) * (1.0 + wet);
-    // (far off its ripples, too small to draw, tip toward the lens and show the sky higher up: less of the far bank, and paler)
-    float F = 0.2 + 0.52 * pow(graze, 2.0), calm = mix(0.35, 0.9, exp(-vD / 70.0));
-    vec3 q = seenIn(off, V.z + 0.12, calm);
-    c = mix(c * vec3(0.72, 0.8, 0.88), q * vec3(0.84, 0.93, 1.0), F);
-    c = mix(c, uSky, 0.22 * step(0.8, vn(vec2(dot(vP.xy, vec2(uRot2.y, -uRot2.x)) * 0.22, dot(vP.xy, uRot2) * 1.3 + t * 0.4))) * smoothstep(6.0, 30.0, vD) * smoothstep(260.0, 120.0, vD));
-    vec3 h = normalize(V + uSun + vec3(r0, r1, 0.0) * 0.35);
-    float g = pow(max(h.z, 0.0), 160.0) * sun;
-    return g > 0.45 ? mix(c, vec3(1.0, 0.96, 0.84), 0.75) : c;
-  }
+// water: ripples, a row at a time, less far off
+vec3 waterOf(vec3 c, vec3 V, float graze, float wet, float sun) {
+  float t = uMat.z, a = 26.0 / (vD + 14.0);
+  float r0 = vn(vec2(vP.x * 0.5 + t * 0.5, vP.y * 0.5 - t * 0.35)) - 0.5, r1 = vn(vP.xy * 1.9 + vec2(-t * 0.8, t * 0.6)) - 0.5;
+  vec2 off = vec2(r0 * 4.0 + r1 * 2.5, r1 * 2.5) * min(a, 1.0) * (1.0 + wet);
+  // (far off its ripples, too small to draw, tip toward the lens and show the sky higher up: less of the far bank, and paler)
+  float F = 0.2 + 0.52 * pow(graze, 2.0), calm = mix(0.35, 0.9, exp(-vD / 70.0));
+  vec3 q = seenIn(off, V.z + 0.12, calm);
+  c = mix(c * vec3(0.72, 0.8, 0.88), q * vec3(0.84, 0.93, 1.0), F);
+  c = mix(c, uSky, 0.22 * step(0.8, vn(vec2(dot(vP.xy, vec2(uRot2.y, -uRot2.x)) * 0.22, dot(vP.xy, uRot2) * 1.3 + t * 0.4))) * smoothstep(6.0, 30.0, vD) * smoothstep(260.0, 120.0, vD));
+  vec3 h = normalize(V + uSun + vec3(r0, r1, 0.0) * 0.35);
+  float g = pow(max(h.z, 0.0), 160.0) * sun;
+  return g > 0.45 ? mix(c, vec3(1.0, 0.96, 0.84), 0.75) : c;
+}
+// what is built: metal (len 2), glass (3), and the wet tops of the rest
+vec3 builtOf(vec3 c, vec3 V, vec3 n, float len, float graze, float wet, float sun) {
   vec3 H = normalize(V + uSun);
-  if (uMat.x == 3.0) {
-    if (len < 1.5) return wet > 0.0 && n.z > 0.5 ? mix(c * (1.0 - 0.16 * wet), uSky, 0.22 * wet * pow(graze, 3.0)) : c;
-    vec3 R = reflect(-V, n);
-    float s = max(dot(n, H), 0.0), F = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
-    if (len > 2.5) return mix(c, skyAt(max(R.z, 0.0)), steps(0.3 + 0.45 * F, 5.0)) + vec3(1.0, 0.95, 0.8) * step(0.5, pow(s, 60.0) * sun) * 0.5;
-    return mix(c, skyAt(max(R.z, 0.0)), 0.12 + 0.3 * F) + vec3(1.0, 0.95, 0.82) * steps(pow(s, 14.0) * sun, 4.0) * 0.4;
-  }
+  if (len < 1.5) return wet > 0.0 && n.z > 0.5 ? mix(c * (1.0 - 0.16 * wet), uSky, 0.22 * wet * pow(graze, 3.0)) : c;
+  vec3 R = reflect(-V, n);
+  float s = max(dot(n, H), 0.0), F = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0);
+  if (len > 2.5) return mix(c, skyAt(max(R.z, 0.0)), steps(0.3 + 0.45 * F, 5.0)) + vec3(1.0, 0.95, 0.8) * step(0.5, pow(s, 60.0) * sun) * 0.5;
+  return mix(c, skyAt(max(R.z, 0.0)), 0.12 + 0.3 * F) + vec3(1.0, 0.95, 0.82) * steps(pow(s, 14.0) * sun, 4.0) * 0.4;
+}
+// ground and roads in the wet
+vec3 wetOf(vec3 c, vec4 w, vec3 V, vec3 n, float graze, float wet) {
   float hard = uMat.x == 2.0 ? 1.0 : w.w, soil = w.y + w.z;
-  float s = max(dot(n, H), 0.0);
-  // dry: a road's worn stone catches a low sun, dry grass a little of it, loose dirt none
-  // (smooth, and little: in steps it speckled a whole lot of asphalt)
-  c += vec3(1.0, 0.95, 0.82) * pow(s, 10.0) * sun * (1.0 - wet) * (hard * 0.015 + w.x * 0.04);
-  if (wet > 0.0) {
-    float pool = vn(vP.xy * 0.33 + 9.0) * 0.7 + vn(vP.xy * 1.1) * 0.3; // (where it stands)
-    float lies = smoothstep(0.5, 0.62, pool) * hard + smoothstep(0.66 - 0.1 * wet, 0.7 - 0.1 * wet, pool) * soil * (1.0 - hard);
-    lies *= smoothstep(0.94, 0.985, n.z);
-    float red = smoothstep(0.15, 0.4, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * hard; // (a red track stays red between its puddles)
-    c *= 1.0 - wet * (hard * (0.32 - 0.24 * red) + soil * 0.24 + w.x * 0.08);
-    float F = wet * (hard * (0.26 + 0.34 * pow(graze, 2.0)) * (1.0 - lies) * (1.0 - 0.85 * red) + lies * (0.42 + 0.42 * pow(graze, 2.0)));
-    if (F > 0.01) {
-      float j = h2(floor(vP.xy * 5.0)) - 0.5;
-      vec3 q = seenIn(vec2(j * 2.0, j * 7.0 * min(1.0, 14.0 / vD)) * (1.0 - lies * 0.85), V.z + 0.05, mix(0.2, 0.5, lies));
-      c = mix(c, q, min(F + who * 0.22 * wet, 0.85));
-    }
+  float pool = vn(vP.xy * 0.33 + 9.0) * 0.7 + vn(vP.xy * 1.1) * 0.3; // (where it stands)
+  float lies = smoothstep(0.5, 0.62, pool) * hard + smoothstep(0.66 - 0.1 * wet, 0.7 - 0.1 * wet, pool) * soil * (1.0 - hard);
+  lies *= smoothstep(0.94, 0.985, n.z);
+  float red = smoothstep(0.15, 0.4, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * hard; // (a red track stays red between its puddles)
+  c *= 1.0 - wet * (hard * (0.32 - 0.24 * red) + soil * 0.24 + w.x * 0.08);
+  float F = wet * (hard * (0.26 + 0.34 * pow(graze, 2.0)) * (1.0 - lies) * (1.0 - 0.85 * red) + lies * (0.42 + 0.42 * pow(graze, 2.0)));
+  if (F > 0.01) {
+    float j = h2(floor(vP.xy * 5.0)) - 0.5;
+    vec3 q = seenIn(vec2(j * 2.0, j * 7.0 * min(1.0, 14.0 / vD)) * (1.0 - lies * 0.85), V.z + 0.05, mix(0.2, 0.5, lies));
+    c = mix(c, q, min(F + who * 0.22 * wet, 0.85));
+  }
+  return c;
+}
+// (each behind its own if, not a return: a card may do what comes after a return all the same. Dry ground and dry walls: nothing)
+vec3 shine(vec3 c, vec4 w, vec3 N) {
+  float len2 = dot(N, N), wet = uMir.w;
+  if (uMat.x == 1.0 || wet > 0.0 || (uMat.x == 3.0 && len2 > 2.25)) {
+    vec3 V = normalize(uCam - vP), n = normalize(N); float graze = 1.0 - clamp(V.z, 0.0, 1.0);
+    if (uMat.x == 1.0) c = waterOf(c, V, graze, wet, uMat.y);
+    else if (uMat.x == 3.0) c = builtOf(c, V, n, sqrt(len2), graze, wet, uMat.y);
+    else if (wet > 0.0) c = wetOf(c, w, V, n, graze, wet);
   }
   return c;
 }
@@ -115,7 +121,7 @@ export class Mirror {
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.su = {};
     for (const k of ['uSize', 't', 'uB', 'uAtlas', 'tS', 'uRow', 'uL']) this.su[k] = gl.getUniformLocation(this.s, k);
     this.row = new Float32Array(ROWS);
-    /** this frame's: whether anything mirrors, its level, and whether it is a wet road's */ this.on = false; this.z = 0; this.road = false;
+    /** this frame's: whether anything mirrors, its level, and whether it is a wet road's */ this.on = false; this.a0 = 0; this.a1 = 0; /** frames since anything mirrored: the scenery's turn and the runners' */ this.turn = 0; this.z = 0; this.road = false;
     /** the runners' picture's: drawn for this frame's ground yet; anything in it */ this.fresh = true; this.any = false;
     /** @type {{ f: WebGLFramebuffer, t: WebGLTexture, d: WebGLRenderbuffer }[]} */ this.F = [];
   }
@@ -142,6 +148,7 @@ export class Mirror {
   look(wet, hz) {
     const g = this.g, v = g.v, cam = v.cam;
     let W = 0, Z = 0;
+    this.a0 = Infinity; this.a1 = -Infinity;
     for (const m of g.meshes) if (m.mat === 1) {
       const Q = (m.at ??= pointsOf(m.V ?? new Float32Array(0))), kx = v.cx / v.F;
       m.V = undefined;
@@ -150,36 +157,51 @@ export class Mirror {
         if (f < 1 || f > 300 || Q[i + 2] > cam.z || Math.abs(x * v.sy_ - y * v.cy_) > f * kx + 6) continue;
         const k = 1 / (f * f);
         W += k; Z += k * Q[i + 2];
+        const a = (x * v.sy_ - y * v.cy_) / f, e = 9 / f;
+        if (a - e < this.a0) this.a0 = a - e;
+        if (a + e > this.a1) this.a1 = a + e;
       }
     }
     this.road = !W && wet > 0.12; this.on = W > 0 || this.road;
-    if (!this.on) return;
+    if (this.road) { this.a0 = -Infinity; this.a1 = Infinity; }
+    if (!this.on) { this.turn = 0; return; }
+    this.turn++;
     this.z = W ? Z / W : hz(cam.x + v.cy_ * 14, cam.y + v.sy_ * 14);
     for (let k = 0; k < ROWS; k++) {
       this.row[k] = (this.road ? hz(cam.x + v.cy_ * k * EVERY, cam.y + v.sy_ * k * EVERY) : this.z) - cam.z;
     }
   }
+  /** does a piece's box stand anywhere in the water's direction? @param {Float32Array} P @param {number} i */
+  beyond(P, i) {
+    const v = this.g.v, cam = v.cam;
+    let l = true, r = true;
+    for (let k = 0; k < 4; k++) {
+      const x = P[i + (k & 1 ? 5 : 2)] - cam.x, y = P[i + (k & 2 ? 6 : 3)] - cam.y, f = x * v.cy_ + y * v.sy_, a = x * v.sy_ - y * v.cy_;
+      if (f < 1) return true;
+      if (a > this.a0 * f) l = false;
+      if (a < this.a1 * f) r = false;
+    }
+    return !l && !r;
+  }
   /** the land, trees and built things upside down @param {(U: Record<string, WebGLUniformLocation | null>) => void} common */
   draw(common) {
+    this.fresh = true;
+    if (this.turn > 2 && !(this.turn & 1)) return; // (the runners' turn: never both in a frame, but in the first)
     const g = this.g, gl = g.gl, cam = g.v.cam;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.F[0].f); gl.viewport(0, 0, this.w, this.h);
     gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.p); common(this.u); gl.uniform1f(this.u.uZ, this.z);
     gl.disable(gl.CULL_FACE);
     for (const m of g.meshes) {
-      if (m.lines || m.wire || m.mat === 1 || (m.bias[0] > 0 && !m.grid)) continue;
+      if (m.lines || m.wire || m.beams || m.lod === 1 || m.mat === 1 || (m.bias[0] > 0 && !m.grid)) continue;
       const far = m.lace ? 380 : m.grid ? 500 : 420;
       gl.uniform1f(this.u.uLeaf, m.lace ? 1 : 0);
       gl.bindVertexArray(m.vao);
       if (m.grid) { const ix = m.grid.ix; if (ix) for (let k = 0; k < ix.nGroups; k += 4) gl.drawElements(gl.TRIANGLES, ix.groups[k + 1], gl.UNSIGNED_INT, ix.groups[k] * 4); continue; }
-      const P = m.parts, K = m.keys, O = g.treeO;
+      const P = m.parts;
       let a = -1, n = 0;
       for (let i = 0; i < P.length; i += 8) {
-        if (m.lod && K && O) {
-          const key = K[i / 8], ox = O[0] + ((key & 255) + 0.5) * 64 - cam.x, oy = O[1] + ((key >> 8) + 0.5) * 64 - cam.y;
-          if ((Math.sqrt(ox * ox + oy * oy) < g.nearTrees) !== (m.lod === 1)) continue;
-        }
-        if (P[i + 7] < this.z || !g.seen(P, i)) continue;
+        if (P[i + 7] < this.z || !g.seen(P, i) || !this.beyond(P, i)) continue;
         const x = Math.max(P[i + 2] - cam.x, 0, cam.x - P[i + 5]), y = Math.max(P[i + 3] - cam.y, 0, cam.y - P[i + 6]);
         if (x * x + y * y > far * far) continue;
         if (a >= 0 && a + n === P[i]) { n += P[i + 1]; continue; }
@@ -189,7 +211,6 @@ export class Mirror {
       if (n) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, g.cv.width, g.cv.height);
-    this.fresh = true;
   }
   /** nothing of the runners in it, if there was */
   wipe() {
@@ -201,7 +222,7 @@ export class Mirror {
   /** this flush's sprites, their buffer and rows up and bound (GroundGL.flush), once more and upside down
    * @param {number} W @param {number} H @param {[WebGLTexture, number, number][]} runs @param {{ uB: number, uAtlas: [number, number, number, number], tS: number }} o */
   sprites(W, H, runs, o) {
-    if (!this.on) return;
+    if (!this.on || (this.turn > 2 && this.turn & 1)) return;
     const gl = this.g.gl, u = this.su, dpr = W / (2 * this.g.v.cx || W);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.F[1].f); gl.viewport(0, 0, this.w, this.h);
     if (this.fresh) { gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.fresh = false; }

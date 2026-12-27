@@ -41,8 +41,8 @@ export { PixelImage };
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
 const TREE_NEAR = 100;
-/** how wet the ground is to look at, 0 to 1 @param {{ wet: number, rain: number, snow: number } | undefined} w @param {string} still the course's usual weather */
-const wetOf = (w, still) => (w ? clamp(Math.max(w.wet * 1.4, w.rain * 1.6), 0, 1) * (1 - clamp(w.snow * 3, 0, 1)) : still === 'rain' ? 0.8 : still === 'drizzle' ? 0.5 : 0);
+/** how wet the ground is to look at, 0 to 1 (a dry day's own few hundredths are none: its ground then costs nothing) @param {{ wet: number, rain: number, snow: number } | undefined} w @param {string} still the course's usual weather */
+const wetOf = (w, still) => (w ? clamp((Math.max(w.wet * 1.4, w.rain * 1.6) - 0.12) * 1.14, 0, 1) * (1 - clamp(w.snow * 3, 0, 1)) : still === 'rain' ? 0.8 : still === 'drizzle' ? 0.5 : 0);
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
 const LOD_TOL = 2.4;
