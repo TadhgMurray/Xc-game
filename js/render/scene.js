@@ -16,6 +16,11 @@ import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
+import { lightOf, themeIn } from './light.js';
+import { glows } from './lightOver.js';
+import { skyCells } from './skyFill.js';
+import { lookOf, lookOver } from './sunLight.js';
+import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
@@ -52,7 +57,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, away?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
  *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); away: both views are drawn elsewhere (ui/viewHand.js), so there is
  *   nothing to make here
- * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { course: object, q: Quantizer } }} Shared
+ * @typedef {{ tick: number, laneT?: number, skipLanes?: boolean, quant?: { theme: object, q: Quantizer } }} Shared
  */
 /** a tree's plan (pixelArt.js): what the pixel style redraws it from @typedef {import('./pixelArt.js').TreePlan} TreePlan
  */
@@ -99,7 +104,7 @@ export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.tra
 /** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
 export function sameLand({ race: was, style }, race) {
   const T = was.track, t = race.track;
-  return race.course === was.course && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+  return race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
     same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
     !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
 }
@@ -188,6 +193,7 @@ export class Scene {
     /** @type {SceneRace['track']} */ this.track;
     /** @type {SceneRace['course']} */ this.course;
     /** @type {SceneRace['course']['theme']} */ this.theme;
+    /** by the time of day it is run at (light.js) @type {import('./light.js').Light} */ this.light;
     /** @type {ReturnType<typeof ovalOf> | null} */ this.geom = null;
     this.seed = 0; this.sunDir = 1; this.cold = false; this.wet = false; this.lying = 0;
     /** @type {import('./sceneTypes.js').SceneFeature[]} */ this.hays = [];
@@ -213,6 +219,8 @@ export class Scene {
     /** @type {CanvasPattern | null} */ this.grain = null;
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
+    /** a low sun: where it is in the picture, how strong, how clear the sky, how long it has been looked at, and how much of it a building hides, 0 to 1 (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0, hid: 0 };
+    /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
     /** @type {unknown} */ this.gk = null; // the pixel style's ground set (pixelGround.js)
@@ -258,7 +266,10 @@ export class Scene {
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
-    this.race = race; this.track = race.track; this.course = race.course; this.theme = race.course.theme;
+    this.race = race; this.track = race.track; this.course = race.course;
+    const hour = hourOf(race);
+    this.light = lightOf(race.course, race.weather, hour);
+    this.theme = themeIn(race.course.theme, hour);
     this.hasRace = true;
     if (!this.opts.sideOnly) {
       import('./lidar.js').then((m) => m.loadLidar(race.course.id)).catch(() => {});
@@ -278,7 +289,7 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.dropChase();
-    this.sunE = null;
+    this.sunE = null; this.sun.long = 0;
     this.resize(true);
   }
 
@@ -407,13 +418,13 @@ export class Scene {
           TILE_W,
           Math.round(H * 0.24), k, theme, this.seed + 101 + i, { course, pxm: this.basePpm * 0.3 });
       });
-      this.props = trackProps(course);
+      this.props = trackProps(course, theme);
     }
     // the clouds, far tree line, tree sprites and the side view's layers are made when first
     // wanted (farLayers, sideLayers): the behind view on a cross country course needs none of them
     this.sideAfresh();
     this.treeKinds = treeKindsOf(theme);
-    const sameQ = this.quant && this.quantFor === course && !this.opts.shared;
+    const sameQ = this.quant && this.quantFor === theme && !this.opts.shared;
     if (sameQ) this.gpuPalette(); else this.newPalette();
     this.treeMaps = new Set(); this.treePx = 0; this.gk = null;
     // vignette + grain
@@ -434,7 +445,7 @@ export class Scene {
   }
   /** the race's palette, and the pass on the GPU that puts it on */
   newPalette() {
-    this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = this.course;
+    this.quant = this.quantizer(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null; this.quantFor = this.theme;
     this.gpuPalette();
   }
   gpuPalette() {
@@ -475,7 +486,7 @@ export class Scene {
   *backChaseSteps() {
     const { course, theme, H, dpr } = this, sc = this;
     if (this.opts.sideOnly || !skyline(course.id ?? '')) return null;
-    return /** @type {HTMLCanvasElement} */ (yield* cachedSteps(`backc|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, function* () {
+    return /** @type {HTMLCanvasElement} */ (yield* cachedSteps(`backc|${lookKey(course, theme)}|${this.style}|${this.gfx}|${H}|${dpr}`, function* () {
       let c = makeBackdrop(sc, TILE_W, Math.round(H * 0.34), theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop, true);
       yield;
       if (sc.gfx === 'real') { c = soften(c, sc.pixel ? 0 : 1.4 * dpr, theme.sky[1], 0.1); yield; }
@@ -494,7 +505,7 @@ export class Scene {
   /** the side view's backdrop @returns {HTMLCanvasElement} */
   get backTile() {
     const { course, theme, H, dpr } = this;
-    return (this._back ??= cached(`back|${lookKey(course)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
+    return (this._back ??= cached(`back|${lookKey(course, theme)}|${this.style}|${this.gfx}|${H}|${dpr}`, () => {
       let c = makeBackdrop(this, TILE_W, Math.round(H * 0.34),
         theme.backdrop === 'stadium' ? 'rolling' : theme.backdrop);
       if (this.gfx === 'real') c = soften(c, 0, theme.sky[1], 0.1);
@@ -509,9 +520,13 @@ export class Scene {
     const sh = this.opts.shared;
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
-    const newQ = () => new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+    const newQ = () => {
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+      if (!this.course.indoor) q.sky = skyCells(this.theme, gray || this.course.weather === 'fog');
+      return q;
+    };
     if (!sh) return newQ();
-    if (sh.quant?.course !== this.course) sh.quant = { course: this.course, q: newQ() };
+    if (sh.quant?.theme !== this.theme) sh.quant = { theme: this.theme, q: newQ() };
     return sh.quant.q;
   }
 
@@ -997,19 +1012,31 @@ export class Scene {
     return [s0, s1];
   }
 
+  /** a low sun's or a night's light over this frame, done with its palette pass (none: null) */
+  look() {
+    return lookOf(this, this.skyLine());
+  }
+  /** the horizon, down the picture */
+  skyLine() {
+    const v = this.view === 'chase' ? this.chase : null;
+    return v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06;
+  }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
   finish(ctx, s0, s1, dt) {
     const { W, H, art, pp, quant } = this;
+    if (quant) quant.skyTo = Math.round(this.skyLine() * this.dpr);
     if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
+      this.gq.look = this.look();
       const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
       if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)
         const out = this.out, A = this.artPx;
-        one.show(art);
+        one.gq.look = this.gq.look; one.show(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
         this.blit(out, one.g.cv, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1018,6 +1045,7 @@ export class Scene {
         const out = this.out, A = this.artPx, g = this.gq.render(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
         this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1026,6 +1054,7 @@ export class Scene {
         const out = this.out, A = this.artPx, g = this.gq.renderWithFine(art, L);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
         this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1040,11 +1069,14 @@ export class Scene {
       pp.look(img); // where people still show, before the palette pass
       snapEdges(img); // crisp edges, no fringe of in-between colors
       quant.apply(img, ox & 3, 0);
+      const sun = this.look();
+      if (sun) lookOver(img, sun);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
+      glows(this, out);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -1063,7 +1095,7 @@ export class Scene {
    * @param {ImageData} [px] its pixels, if they are at hand */
   blit(out, img, w, h, px) {
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
-    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow, px };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);

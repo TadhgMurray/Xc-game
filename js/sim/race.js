@@ -42,6 +42,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {Scoring} [scoring]
  * @property {string[]} [playerIds]
  * @property {string} [meetName]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour] the light it is run in, picked for it, or random, by its seed (else its meet's: data/hours.js)
  * @property {import('../game/ceremony.js').Award | null} [award] what the meet gives its first ones (game/ceremony.js)
  * @property {number|null} [goal] the place the player is aiming for
  * @property {boolean} [raceDay] everyone fit and rested, no good or bad days (it's down to tactics)

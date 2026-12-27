@@ -62,14 +62,15 @@ const small = (/** @type {Worker} */ w, /** @type {string} */ url) => { void shr
 /**
  * A race of your own to come: its ground and pictures made there while the page before it is read, not here (ahead.js), where the
  * race would have no use for them. @param {import('../render/chase.js').Course} course @param {number} D @param {number} n
- * @param {() => boolean} still whether that page is still up @returns {boolean} false where the page draws, and is to begin on them itself
+ * @param {() => boolean} still whether that page is still up @param {import('../data/hours.js').Hour} [hour] the light it is run in
+ * @returns {boolean} false where the page draws, and is to begin on them itself
  */
-export function viewAhead(course, D, n, still) {
+export function viewAhead(course, D, n, still, hour = 'day') {
   if (!ON || course.track) return false;
   try {
     const w = begun?.w ?? open();
     begin(w, still);
-    w.postMessage({ k: 'ahead', course, D, n });
+    w.postMessage({ k: 'ahead', course, D, n, hour });
     return true;
   } catch (e) { console.warn('view not begun early', e); dropAhead(); return false; }
 }

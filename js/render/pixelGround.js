@@ -571,30 +571,6 @@ function zoneMarks(S, m, zone, off, half) {
 }
 
 // --- sky and distance -----------------------------------------------------------------------
-/**
- * A gradient as n flat bands (stops: [t, color] from y0 to y1), filling rows top..bottom, band
- * edges on whole art pixels (a: art pixels per unit).
- * @param {CanvasRenderingContext2D} ctx @param {[number, string][]} stops @param {number} y0 @param {number} y1
- * @param {[W: number, n: number, top: number, bottom: number, a?: number]} rest
- */
-export function bandFill(ctx, stops, y0, y1, ...[W, n, top, bottom, a = 1 / 3]) {
-  /** @param {number} t */
-  const at = (t) => {
-    let i = 0;
-    while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
-    const [ta, ca] = stops[i], [tb, cb] = stops[i + 1];
-    return mix(ca, cb, clamp((t - ta) / Math.max(1e-6, tb - ta), 0, 1));
-  };
-  /** @param {number} y */
-  const snap = (y) => Math.round(y * a) / a;
-  let prev = snap(top);
-  for (let k = 0; k <= n; k++) {
-    const yb = k === n ? bottom : snap(clamp(y0 + ((k + 0.5) / n) * (y1 - y0), top, bottom));
-    if (yb > prev) { ctx.fillStyle = at(k / n); ctx.fillRect(0, prev, W, yb - prev); }
-    prev = Math.max(prev, yb);
-  }
-}
-
 /** The backdrop tile in a few flat tones. @param {HTMLCanvasElement} backTile */
 export function flattenScene(backTile) { posterize(backTile, 6); }
 /**

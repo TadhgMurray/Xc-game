@@ -140,7 +140,7 @@ export function buildMpRace(setup, humans) {
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
     scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
-    ...(setup.weather === 'settled' ? { weather: false } : {}) };
+    ...(setup.weather === 'settled' ? { weather: false } : {}), ...(setup.hour ? { hour: setup.hour } : {}) };
   const race = cutsIn(setup) && field.entrants.length >= LEAST ? new CutRace({ ...cfg, cuts: setup.cuts ?? 'standard' }) : new Race(cfg);
   for (const r of race.runners) {
     if (!r.isPlayer) continue;
@@ -270,7 +270,7 @@ export function localRace(s, seed = (Math.random() * 2 ** 31) | 0) {
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   /** @type {Setup} */
   const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live',
-    seed, ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
+    seed, ...(st.hour ? { hour: st.hour } : {}), ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
   return { race: buildMpRace(setup, humans), humans };
 }
 /** @param {string | undefined} s @param {string} d */
