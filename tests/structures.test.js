@@ -194,3 +194,12 @@ test('a thin rail or bar knows how far it reaches from its middle, and how far a
     assert.equal(V[o + 9], 0.25);
   }
 });
+
+test('a building modeled on the real one stands in place of its outline on the map, and of no other', async () => {
+  const { realInstead } = await import('../js/render/realBuilds.js'), { lidarOf } = await import('../js/render/lidar.js');
+  for (const [id, n] of /** @type {[string, number][]} */ ([['belmont', 3], ['vcp', 1], ['stanfordgc', 1], ['mtsac', 0]])) {
+    const c = /** @type {(typeof OPEN)[0]} */ (OPEN.find((o) => o.id === id));
+    await viewOf(c, { meters: raceDistance(c, 'colM') });
+    assert.equal((lidarOf(id)?.osm?.blds ?? []).filter((/** @type {number[]} */ b) => realInstead(id, b)).length, n, id);
+  }
+});
