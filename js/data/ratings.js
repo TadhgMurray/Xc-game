@@ -353,7 +353,7 @@ stolaf 8000 hejret 52 5 12 0 -5 40
 saukie 5000 1vtk68n 29 4 9 0 -6 23
 saukie 6000 1vtk68nwiib6f 29 2 9 0 -5 23
 saukie 8000 1vtk68n 28 2 9 0 -7 23
-bigspring 5000 1tmah2g 42 7 13 0 -7 29
+bigspring 5000 1tmah2gnb29un 47 10 14 0 -5 27
 bigspring 6000 1tmah2g1h2gv7q 42 9 13 0 -9 28
 bigspring 8000 1tmah2g 41 8 13 0 -9 29
 ames 5000 jd53c0 15 6 7 0 -2 4
