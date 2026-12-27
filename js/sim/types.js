@@ -73,6 +73,7 @@
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {import('./route.js').Route} [route] made for one race, from its real route (route.js): the lap is the race
  * @property {Theme} theme
+ * @property {Record<string, Terrain>} [drawn] stretches, by name, whose ground is drawn as another kind than they are run as
  * @property {number} [rough] tussocks and plow: a cost on every meter
  * @property {number} [funnel] meters over which the wide start narrows to the course's own width (520)
  * @property {number} [alt] altitude, meters

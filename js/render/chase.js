@@ -11,7 +11,7 @@ import { drawKept, keep, placed } from './kept.js';
 import { clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
-import { elevAtLap } from '../sim/track.js';
+import { drawnAs, elevAtLap } from '../sim/track.js';
 import { placeLandmarks } from './landmarks.js';
 import { trackProps } from './stadium.js';
 import { ovalOf, bankLift, bankAmount } from '../data/oval.js';
@@ -21,6 +21,7 @@ import { chasePlanSteps } from './chasePlan.js';
 import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
+import { ropeHex } from './snow.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
@@ -40,7 +41,7 @@ import { signReady } from './spectators.js';
 import { wetNear } from './chaseRoads.js';
 import { START_WATER } from '../data/startWater.js';
 import { placeBlockSteps } from './aerialBuildings.js';
-import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
+import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, housesTall, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
@@ -243,6 +244,7 @@ export class ChaseView {
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
+    /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
@@ -409,7 +411,7 @@ export class ChaseView {
       yield* cleanVenueOfSteps(this);
     }
     const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
-    if (osm) { this.houses = clearHouses(this, osm.blds); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
+    if (osm) { this.houses = clearHouses(this, osm.blds); yield; housesTall(this, this.houses, landOf(this)); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
   }
   /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
   *builtSteps() {
@@ -1214,7 +1216,7 @@ export class ChaseView {
       const q = (pool[S.length] ??= { s: 0.5, a: { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, k: 0.5 }, z: 0.5, hw: 0.5, terr: '', mud: 0.5, rut: 0.5, lo: null, ck: 0.5, g: 0.5, c: null, at: { x: 0.5, y: 0.5, d: 0.5, k: 0.5 } });
       const a = this.atTo(s, q.a);
       q.s = s; q.z = z; q.hw = this.hw(s);
-      q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : tr.terr[i];
+      q.terr = s > D - 1 ? (tr.terr[tr.idx(D - 1)] === 'track' ? 'track' : 'grass') : drawnAs(tr, i);
       q.mud = mud; q.rut = go ? go.rut : mud; q.lo = go?.o ?? null; q.ck = go?.k ?? 0; q.g = tr.grade[i];
       q.c = this.projTo(a.x, a.y, z) ? q.at : null;
       q.at.x = PROJ[0]; q.at.y = PROJ[1]; q.at.d = PROJ[2]; q.at.k = PROJ[3];
@@ -1626,7 +1628,8 @@ export class ChaseView {
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
       const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
       const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
-      gl.draw(ctx, { fogD, fogK, snow: wxs?.snow ?? 0, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
+      this.lies = wxs?.snow ?? 0; // (how much snow lies, for the rope: snow.js)
+      gl.draw(ctx, { fogD, fogK, snow: this.lies, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
       if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
@@ -2098,12 +2101,12 @@ export class ChaseView {
     if (inF(featuresOf(tr, 'bridge'), a.s)) railings(this, F, a, b);
     // far off, the rope along the edges is a hairline; nearer it is drawn with the runners
     else if (!fenced && a.s > F.cs + ROPE_NEAR) {
-      ctx.strokeStyle = F.fog(ROPE, d);
+      ctx.strokeStyle = F.fog(ropeHex(ROPE, this.lies), d);
       for (const side of [-1, 1]) {
         this.sideTo(a.a, side * a.hw);
         if (this.ropes?.inWay(SIDE[0], SIDE[1], a.s)) continue; // (another stretch crosses here)
         const p1 = this.pt(a, side * a.hw, 0.8), p2 = this.pt(b, side * b.hw, 0.8);
-        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ROPE, d), 0);
+        if (this.sc.pp && p1 && p2) pxLine(ctx, [p1.x, p1.y, p2.x, p2.y], F.fog(ropeHex(ROPE, this.lies), d), 0);
         else this.line(ctx, p1, p2);
       }
     }
@@ -2365,7 +2368,7 @@ export class ChaseView {
     /** @param {typeof run} g */
     const paint = (g) => {
       if (g.length < 2) return;
-      const terr = tr.terr[tr.idx(g[0].s)], dm = g.reduce((t, e) => t + e.d, 0) / g.length;
+      const terr = drawnAs(tr, tr.idx(g[0].s)), dm = g.reduce((t, e) => t + e.d, 0) / g.length;
       let col = (terr === 'track' ? trackColor(this) : null) ?? SURF[terr] ?? th.dirt;
       if (terr === 'grass') col = mix(th.grass, '#d9cf9a', 0.12);
       // the hillside it lies on, down to the near ground's line at its depth, and its shoulder: without them a stretch

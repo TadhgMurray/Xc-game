@@ -413,6 +413,7 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   deerfield: () => import('../data/built/deerfield.js'),
   flagstaff: () => import('../data/built/flagstaff.js'),
   grahamcreek: () => import('../data/built/grahamcreek.js'),
+  harkness: () => import('../data/built/harkness.js'),
   hartranch: () => import('../data/built/hartranch.js'),
   holmdel: () => import('../data/built/holmdel.js'),
   kearney: () => import('../data/built/kearney.js'),
