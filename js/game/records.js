@@ -3,6 +3,8 @@
 // in any mode. Kept in localStorage; championship history is read from the career save.
 
 import { store, fmtTime, ordinal, gapS } from '../util.js';
+import { biggerWins, kindOf } from '../data/events.js';
+import { compareMarks, markOf, markText } from '../data/marks.js';
 import { DIVISIONS, COURSES, TRACKS, TRACK_EVENTS, courseById, eventIn, eventName, raceDistance,
   xcDist } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
@@ -434,7 +436,7 @@ export function loadBook() {
   return b;
 }
 /** @param {Book} b */
-const saveBook = (b) => store.set(KEY, b);
+export const saveBook = (b) => store.set(KEY, b);
 export function clearBook() { store.del(KEY); }
 
 /** @param {string} venue @param {Book} b */
@@ -492,6 +494,11 @@ const markKey = (venue, div, D, old = false) => `${venue}|${div}|${Math.round(D)
 const pbKeyOf = (venue, div, D, track, old = false) => (track ? `trk|${div}|${Math.round(D)}` : markKey(venue, div, D, old));
 /** @param {number} t @param {boolean} [track] */
 export const fmtMark = (t, track) => fmtTime(t, track ? 2 : 1);
+/** The same for any event's: a jump, a throw or a multi is under its event's code, its mark kept in t (js/game/eventBook.js).
+ * @param {number} t @param {boolean} track @param {number} D @param {string} div */
+export const fmtRow = (t, track, D, div) => (track && kindOf(D) ? markText(D, t, { tier: divOf(div).tier }) : fmtMark(t, track));
+/** A row of the book from what a finished event knows. @param {Omit<Mark, 'd'> & { now: Date }} x @returns {Mark} */
+export const bookRow = ({ now, ...x }) => ({ ...x, d: isoDate(now) });
 /** @param {number} D @param {boolean} [track] */
 export const distText = (D, track) => (track ? eventName(D) : xcDist(Math.round(D)));
 /** @param {number} n */
@@ -515,16 +522,16 @@ export const shownCareer = () => bookCareer ?? store.get('harrier.career');
  * @typedef {{ mode?: string, myTeam?: string | null, now?: Date, career?: Career | null,
  *   dynasty?: { season?: number } | null }} RecordOpts
  * @typedef {{ m: Mode, season: string, career: Career | null }} RecordCtx
- * @typedef {{ time: number, s?: number, meet?: string, tier?: Tier, venue?: string }} SavedPR
+ * @typedef {{ time?: number, mark?: number, s?: number, meet?: string, tier?: Tier, venue?: string }} SavedPR
  * @typedef {Pick<Career, 'sex' | 'seed' | 'ath'> & { prs?: Partial<Record<string, SavedPR>>,
  *   track?: { prs?: Partial<Record<number, SavedPR>> } }} SavedCareer a career save, maybe from an older version
  */
 /**
- * @param {Race} race
+ * @param {{ cfg: { raceDay?: boolean } }} race
  * @param {RecordOpts} o
  * @returns {RecordCtx}
  */
-function contextOf(race, o) {
+export function contextOf(race, o) {
   if (o.mode === 'coach') return { m: 'coach', season: '', career: null };
   if (o.mode === 'manager') {
     const d = o.dynasty !== undefined ? o.dynasty : store.get('harrier.dynasty');
@@ -749,7 +756,7 @@ export function meetRecords(venue, div, D, book = loadBook()) {
   const way = hasOld(venue, D);
   return Object.entries(book.meets)
     .flatMap(([k, m]) => (m?.venue === venue && m.div === div && m.D === Math.round(D) ? [way && !k.endsWith('|r') ? { ...m, old: true } : m] : []))
-    .sort((a, b) => a.t - b.t);
+    .sort((a, b) => compareMarks(D, a.t, b.t));
 }
 
 /**
@@ -784,8 +791,8 @@ export function pbsFor(venue, div, D, { track = false, career = store.get('harri
   const row = career && !wx ? careerPB(career, venue, div, D, track, old) : null;
   const have = row && rows.find((r) => r.owner === row.owner);
   if (row && !have) rows.push(row);
-  else if (row && have && row.t < have.t - 0.005) Object.assign(have, row);
-  return rows.sort((a, b) => a.t - b.t);
+  else if (row && have && (biggerWins(D) ? row.t > have.t : row.t < have.t - 0.005)) Object.assign(have, row);
+  return rows.sort((a, b) => compareMarks(D, a.t, b.t));
 }
 
 /**
@@ -800,8 +807,9 @@ function careerPB(career, venue, div, D, track, old = false) {
   const { sex, tier } = divOf(div);
   if (career.sex !== sex) return null;
   const pr = savedPR(career, venue, D, track, old);
-  if (!pr?.time || (pr.tier && pr.tier !== tier)) return null;
-  return { owner: `c:${career.seed}`, name: fullName(career.ath), kind: 'career', t: pr.time, d: '', mt: pr.meet ?? '',
+  const t = track ? markOf(D, pr) : pr?.time;
+  if (!pr || !t || (pr.tier && pr.tier !== tier)) return null;
+  return { owner: `c:${career.seed}`, name: fullName(career.ath), kind: 'career', t, d: '', mt: pr.meet ?? '',
     y: `Season ${pr.s ?? ''}`.trim(), vn: pr.venue ?? '' };
 }
 /**

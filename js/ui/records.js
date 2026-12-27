@@ -77,7 +77,7 @@ function body(st) {
   const old = wx ? [] : R.oldList(...at, book), oldPbs = new Set(was ? R.pbsFor(...at, { book, old: true }) : []);
   const meets = R.meetRecords(...at, book), cname = R.careerName();
   /** @param {number} t */
-  const fm = (t) => R.fmtMark(t, trk);
+  const fm = (t) => R.fmtRow(t, trk, D, st.div);
   return `
     ${pickHtml(st, { trk, list, venue, dists, D, wx })}
     <div class="grid2">

@@ -76,6 +76,18 @@ export const biggerWins = (ev) => isField(ev) || isMulti(ev);
 /** Is it measured with the wind: the sprints and hurdles up to 200 m, long and triple, outdoors? @param {number|string|null|undefined} ev */
 export const hasWind = (ev) => { const k = kindOf(ev), m = EVENTS[Number(ev)]?.m ?? 0; return k === 'jump' || ((k === 'sprint' || k === 'hurdles') && m <= 200); };
 
+/**
+ * The group an event is coached and entered in: distance races and their relays, sprints with hurdles and the short relays, jumps,
+ * throws, multis. @param {number|string|null|undefined} ev @returns {'dist' | 'spr' | 'jmp' | 'thr' | 'mul'}
+ */
+export function groupOf(ev) {
+  const k = kindOf(ev);
+  if (k === 'sprint' || k === 'hurdles' || ev === '4x100' || ev === '4x200' || ev === 'smr') return 'spr';
+  if (k === 'height' || k === 'jump') return 'jmp';
+  if (k === 'throw') return 'thr';
+  return k === 'multi' ? 'mul' : 'dist';
+}
+
 /** @param {number|string} ev */
 export const evMeters = (ev) => EVENTS[+ev]?.m ?? +ev;
 /** @param {number|string} ev */
