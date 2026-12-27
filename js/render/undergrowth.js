@@ -1,14 +1,15 @@
 // What grows under the trees: bushes, saplings, thin young trees, and the dark of the woods behind them. The laser that measured
 // the trees went through their leaves too: how much of it was stopped under 4 m, 8 m of ground at a time, is how thick it is
 // there (js/data/brush, tools/lidar/brush.py). Only under crowns: scrub in the open is among the trees themselves (lidar.js).
-// All one mesh of few triangles, with nothing to work out a frame.
-import { Corners, Indices } from './corners.js';
+// Each a picture of a plant (brushArt.js), two triangles, turned to the lens as the runners are; nothing to work out a frame.
+import { AH, ART, AW, SH, SW } from './brushArt.js';
 
 /** the ground by the course the brush is known for, m from its edge */ const REACH = 46;
 /** nothing that hides a fan (they stand to 3.3 m out) or hangs in the rope */ const CLEAR = 3.7;
 /** how many numbers a plant: x, y, the ground there, height, radius, kind, its own number */ export const PN = 7;
-/** a bush, a sapling (a stem, two clumps), a young tree under the roof (a pole, a clump), and the dark behind (one clump) */
-export const [BUSH, SAPLING, POLE, DARK] = [0, 1, 2, 3];
+/** a bush, a sapling, a young tree gone up under the roof, the thicket behind, a fern */
+export const [BUSH, SAPLING, POLE, DARK, FERN] = [0, 1, 2, 3, 4];
+/** each one's pictures */ const KIND = [ART.bush, ART.sapling, ART.pole, ART.thicket, ART.fern];
 
 /** @typedef {{ x0: number, y0: number, nx: number, ny: number, q: Uint8Array }} Brush q: 0 for no woods, 1 to 15 how thick */
 /** a hash of integers to [0, 1) @param {number} a @param {number} b */
@@ -51,6 +52,20 @@ export function* plantUnder(B, way, trees, bare) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) roof[j * nx + i] = 1;
   }
   yield;
+  // where a runner looks to see the next bend and who is ahead, 60 m on, the brush stays under the eyes
+  const low = new Uint8Array(nx * ny);
+  for (let p = 0; p < n; p += 4) {
+    if (!(p % 400)) yield;
+    for (const on of [20, 32, 46, 60]) {
+      const g = (p + on) % n, m = Math.ceil(on / 1.6);
+      if (Math.hypot(X[g] - X[p], Y[g] - Y[p]) > on * 1.2) continue; // (the end of a course that isn't a loop)
+      for (let k = 1; k < m; k++) {
+        const i = Math.floor((X[p] + (X[g] - X[p]) * k / m - x0) / C), j = Math.floor((Y[p] + (Y[g] - Y[p]) * k / m - y0) / C);
+        if (i > 0 && j > 0 && i < nx - 1 && j < ny - 1) low[j * nx + i] = low[j * nx + i - 1] = low[j * nx + i + 1] = low[(j - 1) * nx + i] = low[(j + 1) * nx + i] = 1;
+      }
+    }
+  }
+  yield;
   /** @type {number[]} */ const out = [];
   const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ kind, /** @type {number} */ id) => { out.push(x, y, 0, h, r, kind, id); };
   for (let j = 0; j < ny; j++) {
@@ -58,16 +73,21 @@ export function* plantUnder(B, way, trees, bare) {
     for (let i = 0; i < nx; i++) {
       const c = j * nx + i, q = B.q[(j >> 2) * B.nx + (i >> 2)], e = E[c];
       if (!q || !roof[c] || e < CLEAR || e > REACH) continue;
-      const R = (/** @type {number} */ s) => hh(c * 31 + s, 5519), x = x0 + (i + R(1)) * C, y = y0 + (j + R(2)) * C;
-      // (thick: how much of a man's height of the woods is leaves; an edge the sun gets to is brush to the ground)
-      const thick = Math.min(1, (bare ? 0.14 + q * 0.1 : 0.22 + q * 0.14)), u = R(3);
-      if (e < 20) {
-        const bush = thick * 0.5, sap = bush + 0.02 + thick * 0.3;
-        if (u < bush) { const r = 0.55 + R(4) * 0.75; if (e > CLEAR + r - 0.4) put(x, y, r * (1.1 + R(5) * 0.7), r, BUSH, c); }
-        else if (u < sap) { const r = 0.8 + R(4) * 0.7; if (e > CLEAR + r - 0.3) put(x, y, 2.4 + R(5) * 3.4, r, SAPLING, c); }
-        else if (u > 0.96 && e > 7) put(x, y, 8 + R(5) * 7, 1.4 + R(4) * 1.1, POLE, c);
-      } else if (u < 0.08 + thick * 0.2) put(x, y, 2.6 + R(5) * 3.6, 1.8 + R(4) * 1.4, DARK, c);
-      else if (u > 0.965) put(x, y, 8 + R(5) * 7, 1.6 + R(4) * 1.3, POLE, c);
+      // (thick: how much of a man's height of the woods is leaves; two tries at a plant for each 2 m, or it stood in rows)
+      const thick = Math.min(1, (bare ? 0.14 + q * 0.1 : 0.22 + q * 0.14));
+      for (let g = 0; g < 2; g++) {
+        const id = c * 2 + g, R = (/** @type {number} */ s) => hh(id * 31 + s, 5519), x = x0 + (i + R(1)) * C, y = y0 + (j + R(2)) * C, u = R(3);
+        if (e < 20) {
+          if (!g && R(6) < 0.12 + thick * 0.35) put(x0 + (i + R(7)) * C, y0 + (j + R(8)) * C, 0.4 + R(9) * 0.3, 0.6 + R(10) * 0.35, FERN, id + 5e6);
+          const bush = thick * 0.52, sap = bush + 0.015 + thick * 0.2;
+          if (low[c]) continue;
+          if (u < bush) { const r = 0.6 + R(4) * 0.8; if (e > CLEAR + r - 0.4) put(x, y, r * 2.2, r, BUSH, id); }
+          else if (u < sap) put(x, y, 2.4 + R(5) * 3.6, 1, SAPLING, id);
+          else if (u > 0.97 && e > 6) put(x, y, 8 + R(5) * 6, 1.6, POLE, id);
+        } else if (low[c]) continue;
+        else if (u < 0.1 + thick * 0.28) put(x, y, 2.6 + R(5) * 2.8, 1.6 + R(4) * 1.1, DARK, id);
+        else if (u > 0.975) put(x, y, 8 + R(5) * 7, 1.8, POLE, id);
+      }
     }
   }
   return Float32Array.from(out);
@@ -106,67 +126,36 @@ function hasNear(B, ci, cj) {
 }
 
 /** a ball of eight sides and six corners, and one of twenty and twelve */
-const OCT = { v: [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], f: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]] };
-const BALL = (() => {
-  // (a five-sided one: a corner on top, a ring, a ring under it: no underside, it is on the ground or over the head)
-  const v = [[0, 0, 1]], f = [];
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; v.push([Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0.45]); }
-  for (let k = 0; k < 6; k++) { const a = ((k + 0.5) / 6) * Math.PI * 2; v.push([Math.cos(a) * 0.95, Math.sin(a) * 0.95, -0.5]); }
-  for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; f.push([0, 1 + k, 1 + n], [1 + k, 7 + k, 1 + n], [1 + n, 7 + k, 7 + n]); }
-  return { v, f };
-})();
-
 /** a piece of its mesh is this wide, m */ const SQ = 24;
 /**
- * Its mesh, as treeGeometry's: corners of 13 numbers, triangles. @param {Float32Array} P plantUnder's, the ground's heights in
- * @param {number[][]} leaves the colors its leaves are, 0 to 1 @param {number[]} bark @param {number} fill how much of a clump is leaves
- * @param {number} to how far off it is drawn: gone into the ground by there
+ * Its mesh: each plant one of brushArt.js's pictures, standing on the ground and turned to the lens (VS_B): corners of 13 numbers (its foot;
+ * its color; where in the texture, which side of it, how far off it is drawn: gone into the ground by there; how far to the side and up),
+ * two triangles. @param {Float32Array} P plantUnder's, the ground's heights in @param {number[][]} leaves the colors its leaves are, 0 to 1
+ * @param {(kind: number) => number} to how far off a kind is drawn
  */
-export function underGeometry(P, leaves, bark, fill, to) {
-  const V = new Corners(Math.max(256, (P.length / PN) * 26)), I = new Indices(Math.max(256, (P.length / PN) * 90));
-  const ball = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ r, /** @type {number} */ hz, /** @type {number[]} */ col, /** @type {number} */ id, S = BALL) => {
-    const o = V.length / 13, t = hh(id, 71) * 6;
-    const ca = Math.cos(t), sa = Math.sin(t);
-    S.v.forEach(([a, b, c], k) => {
-      const j = 0.8 + 0.4 * hh(id * 13 + k, 73), u = a * ca - b * sa, w = a * sa + b * ca, l = Math.hypot(a, b, c);
-      V.push(x + u * r * j, y + w * r * j, z + c * hz * j, col[0], col[1], col[2], fill, 2, 0.62 + c * 0.38, -to, u / l * 0.8, w / l * 0.8, 0.35 + c / l * 0.8);
-    });
-    for (const [a, b, c] of S.f) I.three(o + a, o + b, o + c);
-  };
-  const stem = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ id) => {
-    const o = V.length / 13, lx = (hh(id, 81) - 0.5) * h * 0.12, ly = (hh(id, 82) - 0.5) * h * 0.12;
-    for (let s = 0; s < 3; s++) {
-      const a = (s / 3) * Math.PI * 2 + id, ca = Math.cos(a), sa = Math.sin(a), lit = 0.62 + 0.18 * s;
-      V.push(x + ca * r, y + sa * r, z - 0.3, bark[0] * lit, bark[1] * lit, bark[2] * lit, 1, 0, 0, -to, 0, 0, 1);
-    }
-    V.push(x + lx, y + ly, z + h, bark[0] * 0.8, bark[1] * 0.8, bark[2] * 0.8, 1, 0, 0, -to, 0, 0, 1);
-    for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), o + 3);
-  };
+export function underGeometry(P, leaves, to) {
+  const N = P.length / PN, V = new Float32Array(N * 52), I = new Uint32Array(N * 6);
   // (in squares of SQ meters, each a piece of the mesh drawn or not: first index, how many, its box)
   /** @type {Map<number, number[]>} */ const sq = new Map();
-  for (let o = 0; o < P.length; o += PN) { const q = Math.floor(P[o] / SQ) * 65536 + Math.floor(P[o + 1] / SQ), c = sq.get(q); if (c) c.push(o); else sq.set(q, [o]); }
-  const parts = new Float32Array(sq.size * 8);
-  let np = 0;
+  for (let o = 0; o < P.length; o += PN) { const q = (to(P[o + 5]) > 100 ? 1 : 0) + 2 * (Math.floor(P[o] / SQ) * 65536 + Math.floor(P[o + 1] / SQ)), c = sq.get(q); if (c) c.push(o); else sq.set(q, [o]); }
+  const parts = new Float32Array(sq.size * 8), near = new Float32Array(sq.size);
+  let np = 0, v = 0, t = 0;
   for (const c of sq.values()) {
-    const i0 = I.length;
+    const i0 = t;
     let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (const o of c) {
-      const w = P[o + 4] * 1.8 + 0.2;
-      x0 = Math.min(x0, P[o] - w); x1 = Math.max(x1, P[o] + w); y0 = Math.min(y0, P[o + 1] - w); y1 = Math.max(y1, P[o + 1] + w); z0 = Math.min(z0, P[o + 2] - 0.5); z1 = Math.max(z1, P[o + 2] + P[o + 3] * 1.2);
-      plant(o);
+      const x = P[o], y = P[o + 1], z = P[o + 2] - 0.06, kind = P[o + 5], id = P[o + 6], [col, row, n, tall] = KIND[kind];
+      const h = kind === BUSH || kind === FERN ? P[o + 4] * 2.5 : P[o + 3] * 1.06, w = (h / tall / 2) * (hh(id, 94) < 0.5 ? -1 : 1) * (kind === DARK ? 1.25 : 1), W = Math.abs(w);
+      const k = (kind === DARK ? 0.85 : 1.02) * (0.86 + 0.28 * hh(id, 91)), a = leaves[Math.floor(hh(id, 92) * leaves.length)], cell = col + Math.floor(hh(id, 93) * n), far = to(kind);
+      for (let q = 0; q < 4; q++) {
+        const s = q & 1 ? 1 : -1, up = q >> 1;
+        V.set([x, y, z, a[0] * k, a[1] * k, a[2] * k, (cell + 0.5 + s * 0.5) * (SW / AW), (row + (up ? 0 : tall)) * (SH / AH), s * Math.sign(w), far, s * w, up * h, h], v * 13 + q * 13);
+      }
+      I.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], t); v += 4; t += 6;
+      x0 = Math.min(x0, x - W); x1 = Math.max(x1, x + W); y0 = Math.min(y0, y - W); y1 = Math.max(y1, y + W); z0 = Math.min(z0, z); z1 = Math.max(z1, z + h);
     }
-    parts.set([i0, I.length - i0, x0, y0, z0, x1, y1, z1], np); np += 8;
+    near[np / 8] = to(P[c[0] + 5]);
+    parts.set([i0, t - i0, x0, y0, z0, x1, y1, z1], np); np += 8;
   }
-  return { V: V.done(), I: I.done(), P: parts };
-  function plant(/** @type {number} */ o) {
-    const x = P[o], y = P[o + 1], z = P[o + 2], h = P[o + 3], r = P[o + 4], kind = P[o + 5], id = P[o + 6];
-    const k = (kind === DARK ? 0.7 : kind === POLE ? 0.88 : 0.86) * (0.85 + 0.3 * hh(id, 91)), c = leaves[Math.floor(hh(id, 92) * leaves.length)], col = [c[0] * k, c[1] * k, c[2] * k];
-    if (kind === BUSH) ball(x, y, z + h * 0.42, r, h * 0.6, col, id);
-    else if (kind === SAPLING) {
-      stem(x, y, z, h * 0.95, 0.05 + h * 0.008, id);
-      ball(x, y, z + h * 0.7, r * 0.85, h * 0.32, col, id);
-      ball(x + (hh(id, 93) - 0.5) * r, y + (hh(id, 94) - 0.5) * r, z + h * 0.36, r, h * 0.27, col.map((v) => v * 0.88), id + 7);
-    } else if (kind === POLE) { stem(x, y, z, h * 0.98, 0.09 + h * 0.007, id); ball(x, y, z + h * 0.74, r, h * 0.26, col, id); }
-    else ball(x, y, z + h * 0.4, r, h * 0.62, col, id, OCT);
-  }
+  return { V, I, P: parts, near };
 }
