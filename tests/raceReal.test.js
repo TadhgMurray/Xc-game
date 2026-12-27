@@ -31,12 +31,12 @@ G.fetch = (/** @type {string} */ u) => { const f = u.split('/').pop() ?? ''; ask
 const { sound } = await import('../js/audio.js'), { REAL, settled } = await import('../js/raceReal.js'), { BAND, Band } = await import('../js/music/band.js'), { herd } = await import('../js/raceHerd.js');
 const ORDER = [...BAND.songs], wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
-/** @param {string} kind @param {{ from?: number, lead?: number, secs: number, speed?: number, on?: boolean }} o */
-async function run(kind, { from = 0, lead = 0, secs, speed = 1, on = true }) {
+/** @param {string} kind @param {{ from?: number, lead?: number, secs: number, speed?: number, on?: boolean, set?: (real: any, P: any) => void }} o */
+async function run(kind, { from = 0, lead = 0, secs, speed = 1, on = true, set }) {
   REAL.on = on; now = 1; asked = []; const race = (await kinds())[kind](3), P = race.player ?? race.order[0], dt = 1 / 60; while (race.t < from) race.step(dt);
   sound.begin(race); sound.unlock(); const up = (d = dt) => sound.update({ race, focus: P, P, speed, dt: d, view: 'chase' });
   for (let k = 0; k < 40; k++) up(1e-6); for (let k = 0; k < 200 && (k < 3 || !settled() || (on && !sound._debug().sess?.real?.ready)); k++) { await wait(5); up(1e-6); }
-  played.length = 0; let most = 0; const gun = now + lead;
+  set?.(sound._debug().sess?.real, P); played.length = 0; let most = 0; const gun = now + lead;
   for (let k = 0; k < (lead + secs) * 60; k++) {
     counting = now > gun - 1.95 && now < gun;
     if (now >= gun) for (let j = 0; j < speed; j++) race.step(dt);
@@ -77,6 +77,20 @@ test('a heart before the gun, faster as it comes, and none after; no hard breath
 test('hard breathing in the middle of a race, where there is hardly a crowd, though nobody is spent yet', async () => {
   const { race, one } = await run('vcp154', { from: 330, secs: 40 }), P = race.player, n = one.filter((p) => piece(p) === 'hard').length;
   assert.ok(P.s / race.D > 0.3 && race.D - P.s > 500 && P.w / P.ph.dprime > 0.25, `at ${P.s} of ${race.D}, ${P.w / P.ph.dprime} left`); assert.ok(n >= 5, `${n} breaths`);
+});
+test('a cowbell at a few places and a bullhorn once or twice, where there are people, never two together, in the woods or at the start', async () => {
+  const { noisesOf, fansOf } = await import('../js/raceReal.js'), { RNG } = await import('../js/util.js'), { soloRace } = await import('../js/ui/quick.js'), { COURSES } = await import('../js/data/courses.js'); let some = 0;
+  for (const c of COURSES) for (const div of ['hsB', 'colM']) {
+    const race = soloRace(new RNG(5), /** @type {any} */ ({ kind: 'xc', course: c.id, div, field: 'champ', role: 'race', level: 'star', str: 'allround', name: 'A B', players: 1, mp: [] })), L = noisesOf(race, fansOf(race), Math.random), horns = L.filter((q) => q.horn).length;
+    assert.ok(horns <= 2 && L.length - horns <= 4, `${c.id}: ${L.length}`); if (horns && L.length > 2) some++;
+    for (const q of L) { assert.ok(q.m >= 250 && q.m <= race.D - 40, `${c.id}: at ${q.m}`); assert.notEqual(race.track.terr[race.track.idx(q.m)], 'woods'); for (const o of L) assert.ok(o === q || Math.abs(o.m - q.m) >= 220, `${c.id}: ${o.m} and ${q.m}`); }
+  }
+  assert.ok(some > COURSES.length, `${some} races with both`);
+  // heard as they're passed, one side, a bell for a few seconds and a shout once; not again behind you, nor when it's sped up
+  const set = (/** @type {any} */ real, /** @type {any} */ P) => { real.noises = [{ m: P.s + 40, sd: 1, horn: false, next: 0 }, { m: P.s + 260, sd: -1, horn: true, next: 0 }]; };
+  const of = (/** @type {{ one: typeof played }} */ x, /** @type {string} */ k) => x.one.filter((p) => piece(p) === k), a = await run('vcp154', { from: 100, secs: 65, set }), bells = of(a, 'bell'), horn = of(a, 'horn');
+  assert.ok(bells.length >= 1 && bells.length <= 3, `${bells.length} bells`); assert.equal(horn.length, 1); assert.ok(horn[0].at > Math.max(...bells.map((p) => p.end)) + 10);
+  const b = await run('vcp154', { from: 100, secs: 12, speed: 8, set }); assert.equal(of(b, 'bell').length + of(b, 'horn').length, 0);
 });
 test('its files can\'t be had: the race sounds as it did', async () => {
   const fresh = await import('../js/raceReal.js?away'); down = true; fresh.REAL.on = true; const race = (await kinds()).vcp154(3), ac = /** @type {any} */ (new Ctx());

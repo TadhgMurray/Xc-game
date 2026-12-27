@@ -4,10 +4,10 @@
 //   node tools/sound/rec.cjs --out x.wav [--course mtsac] [--div colM] [--field champ] [--track 1500] [--seed 3]
 //        [--from 60 | --togo 300] [--secs 20] [--lead 2] [--speed 1] [--view chase] [--who player|N] [--kick M]
 //        [--solo feet,pack] [--mute crowd] [--root .] [--lab name] [--wx rain] [--wind 7] [--hour morning] [--vol 0.35]
-//        [--real 1] [--band chase] [--only hard,cheer] [--less hard]
+//        [--bell 8] [--horn 20] [--real 1] [--band chase] [--only hard,cheer] [--less hard]
 //
 // --real 1: from the recordings, as the game plays it (js/raceReal.js; without it, what's made in audio.js); --band: that song too; --only, --less: some parts of its MIX,
-// or all but those. --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
+// or all but those. --bell, --horn: someone with a cowbell or a bullhorn, passed so many seconds in, and nobody else has one. --lead: silence of the start line before the gun; --who N: follow the runner in place N (iN: number N in the field, whatever their place); --kick M: the player kicks with
 // M to go; --solo, --mute: groups of the mixer (LEVELS in js/audio.js); --lab name: an idea not in the game yet, from
 // tools/sound/labs.js. require() it for record(opts), many to a browser.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
@@ -48,6 +48,7 @@ const inPage = async (o) => {
   const D = sound._debug(), B = D.sess.beds, groups = Object.keys(B.mix ?? {});
   for (let k = 0; k < 600 && B.srcs.length < 10; k++) await new Promise((r) => setTimeout(r, 50)); // (the crowd's voices)
   if (o.real) for (let k = 0; k < 400 && !D.sess.real?.ready; k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); }
+  if (o.bell || o.horn) { const R = D.sess.real, F = R.F, put = (sec, horn) => { const m = Math.round(P.s + P.v * sec), n = [0, 0]; for (let j = m - 8; j < m + 8; j++) for (const [s] of F?.[j] ?? []) n[s > 0 ? 1 : 0]++; return { m, sd: n[1] > n[0] ? 1 : -1, horn, next: 0 }; }; R.noises = [...(o.bell ? [put(+o.bell, false)] : []), ...(o.horn ? [put(+o.horn, true)] : [])]; }
   if (o.real || o.band) for (let k = 0; k < 120; k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); } // (its feet, and the music's parts)
   const L = lab ? await lab({ race, ac: off, sound, B, D, opts: o, P }) : null;
   const drop = (g) => { if (g === 'events') D.ev?.disconnect(); else B.mix[g]?.disconnect(); };
