@@ -239,7 +239,7 @@ const FS_W = `#version 300 es
 precision highp float;
 in vec3 vC; in float vD; in vec3 vP;
 uniform vec3 uCam; uniform vec4 uFog; uniform vec3 uSky; uniform vec3 uSnowC;
-uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath; uniform vec3 uBank; uniform vec4 uLens;
+uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath; uniform vec3 uBank; uniform vec4 uLens; uniform float uTime; uniform float uEdge;
 out vec4 o;
 float rnd(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float swell(vec2 p) {
@@ -248,19 +248,21 @@ float swell(vec2 p) {
 }
 void main() {
   float haze = clamp(vD / uFog.x, 0.0, 1.0) * uFog.y;
-  if (vC.b < vC.r) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, haze), 1.0); return; } // (its bank)
+  if (uEdge > 0.5) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, haze), 1.0); return; } // (its bank)
   vec3 d = vP - uCam;
   float h = max(-d.z, 0.3), D = length(d.xy), g = 1.0 - h / length(d);
-  // (ripples as big as show there: a pixel is meters deep far out over it, and finer ones only flickered)
-  float c = log2(max(0.45, 1.5 * D * D / (h * uLens.z * uLens.w))), a = exp2(floor(c));
-  float n = mix(swell(vP.xy / a), swell(vP.xy / (a * 2.0) + 7.0), fract(c)) - 0.5;
+  // (ripples lie on the lake and drift. As big as show there, six pixels deep: one is meters deep far out over it, and finer ones flickered as
+  // the picture went by; and fainter out there)
+  float px = D * D / (h * uLens.z * uLens.w), c = log2(max(0.5, 6.0 * px)), a = exp2(floor(c));
+  vec2 w = vec2(0.8, 0.6) * uTime;
+  float k = floor(c), n = mix(swell((vP.xy + w * 0.25) / a + 7.0 * k), swell((vP.xy + w * 0.25) / (a * 2.0) + 7.0 * (k + 1.0)), fract(c)) - 0.5, r = n * mix(1.0, 0.5, smoothstep(2.0, 20.0, px));
   // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
   float t = 0.34 + 0.6 * g * g * g * g;
-  t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + n * 0.35)));
-  t = mix(t + n * 0.34, 1.0, haze);
+  t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + r * 0.25)));
+  t = mix(t + r * 0.3, 1.0, haze);
   vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
   float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
-  t += on * (0.2 + 0.7 * smoothstep(0.78 - on * 0.4, 0.95 - on * 0.4, swell(vec2(aside * 60.0, log(D) * 9.0)) + n * 0.4));
+  t += on * (0.2 + 0.7 * smoothstep(0.24 - on * 0.3, 0.42 - on * 0.3, n));
   t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + 0.5) / ${WATER_STEPS.toFixed(1)}; // (not dithered: the dots stood still on the picture as the water went by under them)
   o = vec4(t < 0.375 ? mix(uBank, uDeep, t / 0.375) : t < 1.0 ? mix(uDeep, uLow, (t - 0.375) / 0.625) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
 }`;
@@ -624,7 +626,7 @@ export class GroundGL {
       const at = m.parts[0] * 4;
       gl.depthMask(m.bias[0] <= 0 && !m.lines);
       gl.bindVertexArray(m.vao);
-      gl.useProgram(m.lines || m.lace ? this.progL : (m.water && this.progW) || this.prog);
+      gl.useProgram(m.lines || m.lace ? this.progL : (m.water ? this.progW : null) ?? this.prog);
       if (m.solid && !m.lines && !m.lace) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.drawElements(m.lines || m.wire ? gl.LINES : gl.TRIANGLES, m.lines || m.wire ? 2 : 3, gl.UNSIGNED_INT, at);
       if (!m.lace || m.wire) continue;
@@ -1308,7 +1310,7 @@ export class GroundGL {
     }
     if (kind === 'water') {
       /** @type {Record<string, WebGLUniformLocation | null>} */ this.uW = {};
-      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath', 'uBank']) this.uW[k] = gl.getUniformLocation(p, k);
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath', 'uBank', 'uTime', 'uEdge', 'uThin']) this.uW[k] = gl.getUniformLocation(p, k);
       return;
     }
     if (kind === 'tree' || kind === 'car') {
@@ -1557,6 +1559,7 @@ export class GroundGL {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
       if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), near: 900, water: true });
+      if (W?.bank.I.length) this.meshes.push({ ...yield* this.meshSteps(W.bank.V, W.bank.I, none, [0.003, 0.2]), near: 900, water: true, thin: [0.22, 0.29, 0.25] });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
@@ -2510,6 +2513,7 @@ export class GroundGL {
       const w = waterOf(sc);
       curP = /** @type {WebGLProgram} */ (this.progW); gl.useProgram(curP); setCommon(W);
       gl.uniform3f(W.uPath, Math.cos(az), Math.sin(az), w.path);
+      gl.uniform1f(W.uTime, sc.time);
       for (const [at, c] of /** @type {const} */ ([[W.uLow, w.sky], [W.uDeep, w.deep], [W.uGold, w.gold], [W.uBank, w.bank]])) gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
     };
     const useLace = () => {
@@ -2572,6 +2576,7 @@ export class GroundGL {
       gl.uniform4f(q.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
       gl.uniform4f(q.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(q[`t${k}`], k); });
+      if (W) gl.uniform1f(W.uEdge, m.thin ? 1 : 0);
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.uniform1f(q.uWorn, m.worn ? 1 : 0);
       if (m.worn) {

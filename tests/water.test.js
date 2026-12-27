@@ -23,6 +23,15 @@ const sheet = (g, n = g.I.length) => {
   return a;
 };
 
+/** whether a sheet covers (x, y) @param {{ V: Float32Array, I: Uint32Array }} g @param {number} x @param {number} y */
+const covers = (g, x, y) => {
+  for (let k = 0; k < g.I.length; k += 3) {
+    const s = [0, 1, 2].map((e) => { const a = 13 * g.I[k + e], b = 13 * g.I[k + ((e + 1) % 3)]; return (g.V[b] - g.V[a]) * (y - g.V[a + 1]) - (g.V[b + 1] - g.V[a + 1]) * (x - g.V[a]); });
+    if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true;
+  }
+  return false;
+};
+
 /** a ground of 4 m cells round a water, this high @param {(x: number, y: number) => number} z */
 const land = (z) => {
   const G = { x0: -40, y0: -40, C: 4, nx: 60, ny: 45, Z: new Float32Array(61 * 46) };
@@ -33,10 +42,13 @@ const land = (z) => {
 test('water: a pond with an island is covered but for the island, and lies level', () => {
   const w = [2, 4, 0, 0, 60, 0, 60, 40, 0, 40, 4, 20, 10, 20, 20, 30, 20, 30, 10];
   const levels = lakeLevels([w], () => 3), g = waterGeom([w], () => 3, levels);
-  // (the bank is a strip half a meter wide round both shores, and the water goes on 0.2 m under it)
-  const a = sheet(g), bank = (0.5 + 0.2) * (200 + 40);
-  assert.ok(Math.abs(a - bank - 2300) < 70, `area ${a - bank}`);
-  for (let i = 0; i < g.V.length; i += 13) if (g.V[i + 5] === 1) assert.equal(g.V[i + 2], Math.fround(/** @type {number} */ (levels[0])));
+  // (its pieces lap over each other, so what they cover is asked, not their area; and the bank is a strip 0.6 m wide round both shores)
+  for (let x = -5.1; x < 66; x += 0.9) for (let y = -5.1; y < 46; y += 0.9) {
+    if (inWater([w], x, y) && !covers(g, x, y)) assert.fail(`no water at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+    if (!inWater([w], x, y, 0.45) && covers(g, x, y)) assert.fail(`water on the land at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+  }
+  assert.ok(Math.abs(sheet(g.bank) - 0.6 * (200 + 40)) < 25, `the bank's area ${sheet(g.bank)}`);
+  for (let i = 0; i < g.V.length; i += 13) assert.equal(g.V[i + 2], Math.fround(/** @type {number} */ (levels[0])));
 });
 
 test('water: a lake whose bed the course beside it lifts is over it all the way to the shore, and under its banks', () => {

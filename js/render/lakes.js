@@ -7,7 +7,9 @@ import { meshZ } from './ground.js';
 /** @typedef {import('./ground.js').Ground} Ground */
 const S = 13; // numbers a corner (chaseGL.js)
 /** how far under its banks a lake lies (m) */ const UNDER = 0.3;
-/** how steep the bed goes down from the shore, and how deep at most */ const SLOPE = 0.12, DEEP = 0.7;
+/** how steep the bed goes down from the shore, at least and at most, and how deep at most */ const SLOPE = 0.12, STEEP = 0.5, DEEP = 0.7;
+/** how far the sheet's pieces lap over each other (m): edge to edge, the bed showed between them in specks */ const LAP = 0.2;
+/** the bank: from this far in from the shore to this far out (m) */ const BANK = [-0.15, 0.45];
 /** how far in from the shore the water knows of it (chaseGL.js FS_W: the far bank mirrored) */ export const REACH = 40;
 
 /** a water's shores, the outermost first: x0, y0, x1, y1, ... @param {number[]} w */
@@ -74,31 +76,40 @@ export function lakeBeds(G, waters) {
       };
       for (let j = j0(Math.min(...Y) - far); j <= jz; j++) for (let i = i0(Math.min(...X) - far); i <= iz; i++) near(i, j);
     }
+    /** @type {Set<number>} */ const wet = new Set();
     let y0 = Infinity, y1 = -Infinity;
     for (const e of E) { y0 = Math.min(y0, e[1]); y1 = Math.max(y1, e[3]); }
     for (let j = j0(y0); j <= j1(y1); j++) {
       const X = across(E, G.y0 + j * C);
       for (let k = 0; k + 1 < X.length; k += 2) for (let i = i0(X[k]); i <= i1(X[k + 1]); i++) {
         const o = j * N + i;
-        Z[o] = L - (by.has(o) ? D[o] * SLOPE : DEEP) - 0.02; by.delete(o);
+        Z[o] = L - (by.has(o) ? D[o] * SLOPE : DEEP) - 0.02; if (by.delete(o)) wet.add(o);
       }
     }
     for (const o of by) if (D[o] < C * 1.5) Z[o] = Math.max(Z[o], L + D[o] * SLOPE * 0.7);
+    // (a corner in the water as steeply under it as the banks next to it are over it: else grass came up through it short of its shore)
+    for (const o of wet) {
+      if (D[o] > C * 1.5) continue;
+      let up = SLOPE;
+      for (const q of [o - 1, o + 1, o - N, o + N, o - N - 1, o + N + 1, o - N + 1, o + N - 1]) if (by.has(q)) up = Math.max(up, (Z[q] - L) / Math.max(D[q], 0.3));
+      Z[o] = Math.min(Z[o], L - D[o] * Math.min(up, STEEP) - 0.02);
+    }
   });
   return { G: { ...G, Z }, levels };
 }
 
 /**
- * Open water: a pond or a river as a flat sheet, with a strip of wet earth around it. A corner's color is how far in from the shore it is
- * (0 to 1, REACH), for the water's shader; the strip's is its own.
+ * Open water: a pond or a river as a flat sheet, and the strip of wet earth around it, a thin line (chaseGL.js uThin: never under a pixel wide,
+ * and paler as it would be). A corner's color in the sheet is how far in from the shore it is (0 to 1, REACH), for the water's shader.
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
  * @param {(x: number, y: number) => number} hz the ground as drawn @param {(number | null)[]} levels lakeLevels
- * @returns {{ V: Float32Array, I: Uint32Array }}
+ * @returns {{ V: Float32Array, I: Uint32Array, bank: { V: Float32Array, I: Uint32Array } }}
  */
 export function waterGeom(waters, hz, levels) {
   /** @type {number[]} */ const V = [];
   /** @type {number[]} */ const I = [];
-  const bank = [0.33, 0.3, 0.22];
+  /** @type {number[]} */ const BV = [];
+  /** @type {number[]} */ const BI = [];
   waters.forEach((w, id) => {
     const R = ringsOf(w), E = edgesOf(R), L = levels[id];
     const level = (/** @type {number} */ x, /** @type {number} */ y) => L ?? hz(x, y) + 0.15;
@@ -130,7 +141,7 @@ export function waterGeom(waters, hz, levels) {
         const P = on[j], Q = on[j + 1], n = 2 + Math.floor((Q[0] - P[0]) / (step * 1.6));
         let p0 = -1, p1 = -1;
         for (let f = 0; f <= n; f++) {
-          const u = f / n, xa = P[1] + (Q[1] - P[1]) * u, xb = P[2] + (Q[2] - P[2]) * u, c0 = put(xa, a, shore(xa, a)), c1 = put(xb, b, shore(xb, b));
+          const u = f / n, xa = P[1] + (Q[1] - P[1]) * u, xb = P[2] + (Q[2] - P[2]) * u, c0 = put(xa, a - LAP / 2, shore(xa, a)), c1 = put(xb, b + LAP / 2, shore(xb, b));
           if (f) I.push(p0, c0, c1, p0, c1, p1);
           p0 = c0; p1 = c1;
         }
@@ -148,16 +159,16 @@ export function waterGeom(waters, hz, levels) {
       });
       let rim = [-1, -1], wet = [-1, -1];
       for (let k = 0; k < n; k++) {
-        const j = (k + 1) % n, m = Math.max(1, Math.ceil(Math.hypot(q[2 * j] - q[2 * k], q[2 * j + 1] - q[2 * k + 1]) / 3));
+        const j = (k + 1) % n, m = Math.max(1, Math.ceil(Math.hypot(q[2 * j] - q[2 * k], q[2 * j + 1] - q[2 * k + 1]) / (L === null ? 3 : 1)));
         for (let t = k ? 1 : 0; t <= m; t++) {
           const u = t / m, x = q[2 * k] + (q[2 * j] - q[2 * k]) * u, y = q[2 * k + 1] + (q[2 * j + 1] - q[2 * k + 1]) * u, ox = out[k][0] + (out[j][0] - out[k][0]) * u, oy = out[k][1] + (out[j][1] - out[k][1]) * u;
-          if (L !== null) { const p = [put(x, y, 0), put(x + ox * 0.2, y + oy * 0.2, 0)]; if (rim[0] >= 0) I.push(rim[0], rim[1], p[0], rim[1], p[1], p[0]); rim = p; }
-          const p = [-0.2, 0.3].map((f) => { const X = x + ox * f, Y = y + oy * f; V.push(X, Y, Math.max(level(X, Y), hz(X, Y)) + 0.04, ...bank, 0, 0, 0, 0, 0, 0, 1); return V.length / S - 1; });
-          if (wet[0] >= 0) I.push(wet[0], wet[1], p[0], wet[1], p[1], p[0]);
+          if (L !== null) { const p = [put(x - ox * LAP, y - oy * LAP, 0), put(x + ox * 0.1, y + oy * 0.1, 0)]; if (rim[0] >= 0) I.push(rim[0], rim[1], p[0], rim[1], p[1], p[0]); rim = p; }
+          const l = Math.hypot(ox, oy) || 1, p = BANK.map((f, e) => { const X = x + (ox / l) * f, Y = y + (oy / l) * f, to = (e * 2 - 1) / l; BV.push(X, Y, Math.max(level(X, Y), hz(X, Y)) + 0.05, 0.33, 0.3, 0.22, 0, 0, 0, 0, ox * to, oy * to, (BANK[1] - BANK[0]) / 2); return BV.length / S - 1; });
+          if (wet[0] >= 0) BI.push(wet[0], wet[1], p[0], wet[1], p[1], p[0]);
           wet = p;
         }
       }
     });
   });
-  return { V: Float32Array.from(V), I: Uint32Array.from(I) };
+  return { V: Float32Array.from(V), I: Uint32Array.from(I), bank: { V: Float32Array.from(BV), I: Uint32Array.from(BI) } };
 }
