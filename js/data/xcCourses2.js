@@ -5617,7 +5617,7 @@ export const XC_COURSES_2 = [
     blurb: 'A mile loop behind the campus, five times for the men. Out past the meadow and around the track, back up a long straight beside the railroad, then close around the pond to where you began.',
     meets: 'Peach Belt Championships (2024), UNG Invitational',
     // from the university's own 2023 course map: consecutive loops of one mile, then a finish up from the pond, laid on the NAIP photo to about 2 m. Three
-    // loops and the finish as drawn come to 4,988 m, a 5K, and five to 8,240 m, so an 8K starts 240 m down the first straight here. With its turns eased the
+    // loops and the finish as drawn come to 4,988 m, a 5K, and five to 8,240 m, and both start where the map has the start (tools/routes/ungxc.json). With its turns eased the
     // line is 8159 m, stretched 1.0% to 8,240 m. The finish is 110 m past the start, with a way back drawn between them that no race here runs
     lap: 8240, dist: { hs: 5000, colM: 8000, colW: 5000, proM: 8000, proW: 5000 }, rough: 1.04, funnel: 230, mud: 0.35, temp: 18, weather: 'clear',
     elev: [[0, 355.7], [20, 355.5], [40, 355.1], [60, 354.7], [80, 354.0], [100, 353.5], [120, 353.7], [140, 354.2], [160, 354.5], [180, 354.6],

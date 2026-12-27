@@ -232,8 +232,8 @@ gcsu 5000 1d5kiqya2jt2q 59 18 17 0 -9 32
 gcsu 8000 1d5kiqy 61 14 19 0 -7 35
 bourbon 5000 1derul9 56 5 18 0 -8 41
 belfast 5000 1hym85z 61 5 21 0 -8 44
-ungxc 5000 1wumpst 65 4 19 0 -3 45
-ungxc 8000 1wumpst 66 4 19 0 -3 45
+ungxc 5000 1wumpst9j18kj 65 4 19 0 -3 45
+ungxc 8000 1wumpstbc32cb 65 5 19 0 -3 45
 deerfield 5000 1hgqof 78 8 21 0 -6 54
 rvxc 5000 19wifer 42 2 15 0 -8 32
 silvercreek 5000 taqpx31e1sqxu 47 3 18 0 -6 33
