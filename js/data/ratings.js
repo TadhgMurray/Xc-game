@@ -59,10 +59,10 @@ osu 5000 1t1sgom6l11ov 13 7 6 0 -5 5
 osu 6000 1t1sgomgt2ec 17 8 7 0 -3 5
 osu 8000 1t1sgomed8ste 14 6 7 0 -4 5
 osu 10000 1t1sgom 14 8 7 0 -5 5
-khp 5000 1dolzl7 19 7 13 0 -6 5
-khp 6000 1dolzl7 18 6 13 0 -7 5
-khp 8000 1dolzl7 18 6 13 0 -6 5
-khp 10000 1dolzl7 20 8 13 0 -6 5
+khp 5000 vgpkqelap2 14 6 13 0 -10 5
+khp 6000 vgpkqe1s1o1he 14 4 13 0 -9 5
+khp 8000 vgpkqekvjca0 14 5 13 0 -10 5
+khp 10000 vgpkqe5scfq7 13 5 13 0 -10 5
 belgrade 5000 ll0n0x -5 1 4 5 -8 -8
 belgrade 6000 ll0n0xx7o3nn -4 2 4 4 -5 -8
 belgrade 8000 ll0n0x1407rvx -4 2 4 4 -5 -8

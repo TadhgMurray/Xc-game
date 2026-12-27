@@ -35,7 +35,6 @@ export const KNOWN = {
   spokane: [[392, -107, 'the gravel road by the railroad ends at the top of the course'], [383, -267, 'the park path ends at a lookout over the course'], [178, -218, 'the gravel path ends at the finish line']],
   vcp: [[960, -819, 'the parkway goes on under the footbridge the race runs over'], [946, -822, 'the parkway goes on under the footbridge the race runs over'],
     [950, -835, 'the parkway goes on under the footbridge the race runs over'], [962, -832, 'the parkway goes on under the footbridge the race runs over']],
-  khp: [[958, -665, 'a lane on the map that the photo does not show']],
   grahamcreek: [[328, -335, 'the track fades into the mown field'], [39, -147, 'an apron onto the field'], [181, -154, 'an apron onto the field'], [377, -147, 'an apron onto the field'], [-8, -174, 'the walk ends at the park building']],
   osage: [[509, -420, 'the service yard ends in the grass']],
   bluesky: [[578, -677, 'the edge of the gravel lot'], [589, -737, 'the edge of the gravel lot'], [532, -791, 'the end of the small lot'], [1155, -1203, 'the drive ends at the pond']],
