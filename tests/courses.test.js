@@ -14,6 +14,8 @@ const { seasonSchedule, collegeCareerSchedule, REGIONS, ncaaCourse } = await imp
 const { routed } = await import('../js/sim/route.js');
 const { ROUTES } = await import('../js/data/routes.js');
 const { PROGRAMS } = await import('../js/game/programs.js');
+const { buildPlan } = await import('../js/sim/plan.js');
+const { Track } = await import('../js/sim/track.js');
 
 test('course data: sections, heights, map, landmarks, theme and source are complete', () => {
   const ids = new Set();
@@ -1227,6 +1229,14 @@ test('Newhall Park: distances, source, both real routes and times', () => {
   assert.deepEqual(Object.keys(ROUTES.newhall.races), ['3219', '4828'], '2 miles and 3 miles');
   assert.ok(Math.abs(champWinner('newhall', 'hsB', null, 62) / 895.7 - 1) < 0.03, 'boys (14:55.7 in 2026)');
   assert.ok(Math.abs(champWinner('newhall', 'hsG', null, 62) / 1033.7 - 1) < 0.03, 'girls (17:13.7 in 2026)');
+});
+test('Newhall Park: the race crosses the creek on both footbridges', () => {
+  const c = routed(/** @type {any} */ (courseById('newhall')), 4828), p = buildPlan(c, new Track(c, 4828));
+  // (the ends of each, from OpenStreetMap)
+  for (const [a, b, c, d] of [[1029.9, -976.8, 1044.4, -978.8], [1142.1, -901.2, 1131.6, -891.2]]) for (const t of [0, 0.5, 1]) {
+    const x = a + (c - a) * t, y = b + (d - b) * t;
+    assert.ok(p.X.some((/** @type {number} */ X, /** @type {number} */ j) => Math.hypot(X - x, p.Y[j] - y) < 1.5), `not over ${x}, ${y}`);
+  }
 });
 
 test('Galway Downs: distances, source and times', () => {
