@@ -5,6 +5,7 @@
 //   float: how far over the ground its lowest part stands (each part that touches no other)
 //   sunk: how far the land comes up through its top
 //   cross: how far into the course's way it reaches, lower than a runner's head and a bit
+//   turned: windows, doors and trim that face into the wall they lie on, so none sees them
 //   ends: how far each end of what carries a path is from what it leads to
 import { alongside, trackAt } from '../js/render/xcTracks.js';
 import { triangles } from '../js/render/solids.js';
@@ -64,7 +65,7 @@ class Near {
  * Everything wrong with a structure. @param {S} st @param {{ land: (x: number, y: number) => number,
  *   lane: (x: number, y: number) => { off: number, z: number } | null, eyes: P3[] }} at land: the ground's height as
  *   drawn; lane: at a point on the course, how far inside its edge, and the course's height; eyes: lenses on the course
- * @returns {{ open: number, hollow: number, float: number, sunk: number, cross: number, ends: number, at?: P3 }}
+ * @returns {{ open: number, hollow: number, float: number, sunk: number, cross: number, ends: number, turned: number, at?: P3 }}
  */
 export function check(st, { land, lane, eyes }) {
   const seen = new Set(), F = [];
@@ -75,7 +76,7 @@ export function check(st, { land, lane, eyes }) {
     seen.add(key);
     F.push({ p: f.p, b: boxOf(f.p), decal: !!f.decal, fine: !!f.fine, thin: narrow(f.p) < 0.3, T: triangles(f.p) });
   }
-  const big = F.filter((f) => !f.fine && !f.decal), all = new Near(F), out = { open: 0, hollow: 0, float: 0, sunk: 0, cross: 0, ends: 0 };
+  const big = F.filter((f) => !f.fine && !f.decal), all = new Near(F), out = { open: 0, hollow: 0, float: 0, sunk: 0, cross: 0, ends: 0, turned: 0 };
   // open rims
   for (const f of big) {
     if (f.thin) continue;
@@ -119,7 +120,27 @@ export function check(st, { land, lane, eyes }) {
   }
   for (const e of st.ends ?? []) out.ends = Math.max(out.ends, Math.abs(e.p[2] - land(e.p[0], e.p[1])));
   if (st.wound && eyes.length) out.hollow = hollow(F.filter((f) => !f.decal), eyes, land);
+  if (st.wound) out.turned = turned(F, out);
   return out;
+}
+/** what lies on a wall and is wound the wrong way round: the wall is just before it, facing it, and not just behind it */
+function turned(F, out) {
+  let bad = 0;
+  const W = new Near(F.filter((f) => !f.decal && !f.thin)); // (not a post or rail it stands behind)
+  for (const f of F) {
+    if (!f.decal) continue;
+    const [a, b, c] = [f.p[f.T[0]], f.p[f.T[1]], f.p[f.T[2]]], n = cross(sub(b, a), sub(c, a)), l = Math.hypot(...n), m = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
+    if (l < 1e-6 || Math.abs(n[2]) > 0.9 * l) continue; // (a floor lies under what stands on it)
+    const u = n.map((v) => v / l), L = W.at(m).map((j) => W.F[j]).filter((w) => !apart(w.b, [...m, ...m], 0.25));
+    const wall = (/** @type {number} */ way) => L.some((w) => { for (let k = 0; k < w.T.length; k += 3) {
+      const [p, q, r] = [w.p[w.T[k]], w.p[w.T[k + 1]], w.p[w.T[k + 2]]], N = cross(sub(q, p), sub(r, p)), A = Math.hypot(...N);
+      if (A < 1e-9 || way * dot(N, u) > -0.8 * A) continue;
+      const t = dot(sub(p, m), N) / dot(u, N) * way; // (how far off it is that way)
+      if (t > 1e-4 && t < 0.25 && triDist2([0, 1, 2].map((i) => m[i] + u[i] * way * t), p, q, r) < 1e-6) return true;
+    } return false; });
+    if (wall(1) && !wall(-1)) { bad++; out.at ??= m; }
+  }
+  return bad;
 }
 /** rays from the lenses to the middles of its faces that meet the back of a face first, above the ground */
 function hollow(F, eyes, land) {
@@ -168,7 +189,7 @@ function boxHit(b, e, d) {
 }
 
 /** what each measure may be before it is a fault */
-export const LIMIT = { open: 1, hollow: 0, float: 0.25, sunk: 0.15, cross: 0.05, ends: 0.35 };
+export const LIMIT = { open: 1, hollow: 0, float: 0.25, sunk: 0.15, cross: 0.05, ends: 0.35, turned: 0 };
 /** the faults in a check's numbers, in words @param {ReturnType<typeof check>} r */
 export function faults(r) {
   const out = [];
@@ -178,6 +199,7 @@ export function faults(r) {
   if (r.sunk > LIMIT.sunk) out.push(`land ${r.sunk.toFixed(1)} m over its top`);
   if (r.cross > LIMIT.cross) out.push(`${r.cross.toFixed(1)} m into the course`);
   if (r.ends > LIMIT.ends) out.push(`an end ${r.ends.toFixed(1)} m from what it leads to`);
+  if (r.turned > LIMIT.turned) out.push(`${r.turned} windows, doors or trim facing into the wall`);
   return out;
 }
 

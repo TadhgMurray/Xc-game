@@ -23,6 +23,8 @@ async function compare(o) {
   const [{ COURSES, TRACKS, raceDistance }, { makeField, scoringFor }, { Race }, { RNG }, { Scene }, { Quantizer }, { viewHand, FarView, splitHand }, { sameRace }, { CutRace }] = await Promise.all(['/js/data/courses.js', '/js/game/fields.js', '/js/sim/race.js',
     '/js/util.js', '/js/render/scene.js', '/js/render/pixel.js', '/js/ui/viewHand.js', '/js/game/ghost.js', '/js/sim/guillotine.js'].map(get));
   Quantizer.prototype.keep = () => {}; Math.random = () => 0.999; // (no mud, no leaves: each would have its own)
+  // (every building painted at the first frame: one done after the gun keeps out of sight till it is off the screen, and on a busy machine one of the two had one more)
+  const { PACE } = await get('/js/render/sideBuilt.js'); PACE.line = PACE.race = 1e9;
   const W = Worker, nap = () => new Promise((r) => { requestAnimationFrame(r); });
   globalThis.Worker = /** @type {any} */ (class extends W {
     constructor(/** @type {any} */ u, /** @type {any} */ w) {
@@ -30,6 +32,7 @@ async function compare(o) {
       // (what it is told before its program is there is kept for it)
       super(URL.createObjectURL(new Blob([`const q = []; globalThis.onmessage = (e) => { q.push(e); };
         const { Quantizer } = await import('${location.origin}/js/render/pixel.js'); Quantizer.prototype.keep = () => {}; Math.random = () => 0.999;
+        const { PACE } = await import('${location.origin}/js/render/sideBuilt.js'); PACE.line = PACE.race = 1e9;
         await import('${u}'); for (const e of q) globalThis.onmessage(e);`], { type: 'text/javascript' })), w);
     }
   });

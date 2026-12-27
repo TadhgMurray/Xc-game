@@ -1,0 +1,37 @@
+{
+ "id": "polegreen",
+ "lap": 8211,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {},
+ "races": {
+  "8000": {
+   "who": "men 8K (four laps)",
+   "official": 8000.0,
+   "run": [
+    ["lap", 296, 8211]
+   ],
+   "length": 7915,
+   "source": "Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"
+  },
+  "6000": {
+   "who": "women 6K (three laps)",
+   "official": 6000.0,
+   "run": [
+    ["lap", 296, 600],
+    ["lap", 2579, 8211]
+   ],
+   "length": 5936,
+   "source": "Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"
+  },
+  "4000": {
+   "who": "high school 4K (two laps)",
+   "official": 4000.0,
+   "run": [
+    ["lap", 296, 600],
+    ["lap", 4557, 8211]
+   ],
+   "length": 3958,
+   "source": "Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"
+  }
+ }
+}

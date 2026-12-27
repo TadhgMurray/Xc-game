@@ -9,10 +9,12 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { campus } from '../js/render/mtsacBuildings.js';
 
 const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
+const { lotL } = await import('../js/render/mtsacField.js');
 const { behindTall, tallNear } = await import('../js/render/structures.js'), { alongside } = await import('../js/render/xcTracks.js');
 const { check, faults, placeOf } = await import('../tools/structcheck.mjs'), { landOf } = await import('../js/render/chaseGL.js'), { onOval, ovalAround } = await import('../js/sim/plan.js');
 
@@ -42,11 +44,22 @@ test('every structure on every course is whole, on the ground and joined to what
   assert.deepEqual(bad, []);
 });
 
+test("Mt. SAC's footbridge runs out level onto the training track, and has its one stair at the lot's end", async () => {
+  const c = /** @type {any} */ (OPEN.find((q) => q.id === 'mtsac'));
+  for (const meters of [4828, 5000, 6000, 10000]) {
+    const v = await viewOf(c, { meters }), at = /** @type {any} */ (lotL(v)), q = v.structs.find((/** @type {any} */ s) => s.name === 'footbridge over Lot L');
+    const [track, lot] = q.ends.map((/** @type {any} */ e) => e.p), road = v.landZ(at.x, at.y);
+    assert.ok(track[2] - road > 4.9 && lot[2] - road < 1, `${meters} m: the deck comes out ${(track[2] - road).toFixed(1)} m over the road, the stair ${(lot[2] - road).toFixed(1)}`);
+    for (const u of [-1.4, 0, 1.4]) { const g = v.landZ(track[0] + at.tx * u, track[1] + at.ty * u); assert.ok(track[2] - g > 0 && track[2] - g < 0.2, `${meters} m: the ground ${(track[2] - g).toFixed(2)} m under the deck's end`); }
+  }
+});
+
 test('Mt. SAC has its stands, its bridge over Lot L, its tower and its scoreboard in every race', async () => {
   const A = await audits();
   for (const m of [raceDistance(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), 'hsB'), 5000, 6000, 8000, 10000]) {
     const names = new Set(A[`mtsac@${m}`].map((q) => q.name));
-    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n) || (n === 'scoreboard' && (m === 5000 || m === 10000)), `${m} m: no ${n}`); // (the biggest field's 5K starts on its ground, and every 10K beside it)
+    for (const n of ['grandstand', 'east bleachers', 'footbridge over Lot L', 'gauntlet wall 0', 'summit tower', 'summit shade', 'scoreboard']) assert.ok(names.has(n) || (n === 'footbridge over Lot L' && m === 8000) || (n === 'scoreboard' && (m === 5000 || m === 10000)), `${m} m: no ${n}`); // (the biggest field's 5K starts on its ground, and every 10K beside it)
+    // (a full field's 8 km start is over the island by the lot where the footbridge's stair stands: there it is left out)
     // (and the two halls at the stadium's north end: mapped 18 m too far south, they were left out for the track and stands)
     const halls = A[`mtsac@${m}`].filter((q) => q.kind === 'building' && q.mid && Math.hypot(q.mid[0] - 405, q.mid[1]) < 60);
     assert.equal(halls.length, 2, `${m} m: ${halls.length} halls by the stadium`);
@@ -119,11 +132,12 @@ test('the check sees what stands on the way from one lap to the next, or on a tr
 });
 
 test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {
-  /** @type {any} */ const pier = { p: [[10, -2], [14, -2], [14, 2], [10, 2]], x0: 10, x1: 14, y0: -2, y1: 2, top: 4 }, lens = { x: 0, y: 0, z: 2.4 };
-  assert.ok(behindTall([pier], lens, 40, 1, 0), 'far beyond it');
-  assert.ok(!behindTall([pier], lens, 8, 0, 0), 'before it');
-  assert.ok(!behindTall([pier], lens, 40, 20, 0), 'beside it');
-  assert.ok(!behindTall([{ ...pier, top: 0.3 }], lens, 40, 1, 0), 'seen over a low one');
+  /** @type {any} */ const pier = { p: [[10, -2], [14, -2], [14, 2], [10, 2]], x0: 10, x1: 14, y0: -2, y1: 2, top: 4, w: [0, 0, 0, 0] }, lens = { x: 0, y: 0, z: 2.4 }, T = tallNear([pier], lens, 80);
+  assert.ok(behindTall(T, lens, 40, 1, 0), 'far beyond it');
+  assert.ok(!behindTall(T, lens, 8, 0, 0), 'before it');
+  assert.ok(!behindTall(T, lens, 40, 20, 0), 'beside it');
+  assert.ok(!behindTall([{ ...T[0], top: 0.3 }], lens, 40, 1, 0), 'seen over a low one');
+  assert.ok(behindTall(tallNear([pier], { x: 12, y: 0, z: 2.4 }, 80), { x: 12, y: 0, z: 2.4 }, 40, 1, 0), 'from within its bounds');
   assert.deepEqual([tallNear([pier], lens, 80).length, tallNear([pier], { x: 300, y: 0 }, 80).length], [1, 0]);
   const start = { X: [0], Y: [0], TX: [1], TY: [0], hwL: [40], sc: { track: { offset: 0 } } };
   assert.deepEqual([[0, 35], [-8, 35], [-20, 0], [0, 45]].map(([x, y]) => alongside(start, 0, x, y, 0) > 0), [true, true, false, false]);
@@ -149,4 +163,76 @@ test('no grass tufts on the mapped roads beside a course', async () => {
   }
   assert.ok(by > 500, `only ${by} tufts beside the course`);
   assert.equal(on, 0, `${on} tufts on the road beside the course`);
+});
+
+test("structures: what Mt. SAC's big buildings are is from what they are, not how big: two garages and a gymnasium, each its own model", async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 4828 }), names = v.structs.map((/** @type {any} */ q) => q.name);
+  for (const n of ['Gateway parking structure', 'Champions parking structure', 'gymnasium', 'gymnasium hall', 'pool grandstand']) assert.equal(names.filter((/** @type {string} */ m) => m === n).length, 1, n);
+  // (no plain building stands in the footprints that have models; those over 160 m from the course aren't in the list)
+  const own = v.blocks.filter((/** @type {any} */ b) => b.own);
+  assert.ok(own.length > 0);
+  for (const [i, b] of v.blocks.entries()) assert.equal(names.includes(`building ${i}`), !b.own);
+  // Champions' deck is one level over the street (4.2 m, the land as drawn 1.8 times as high), and meets the ground on its far side
+  const q = v.structs.find((/** @type {any} */ g) => g.name === 'Champions parking structure'), foot = q.foot[0];
+  const top = Math.max(...q.faces.filter((/** @type {any} */ f) => f.n[2] > 0.95 && f.p.length === foot.length).flatMap((/** @type {any} */ f) => f.p.map((/** @type {number[]} */ p) => p[2])));
+  assert.ok(Math.abs(top - v.landZ(...campus(358, 120))) < 0.4, 'flush with the plaza');
+  const street = top - Math.min(...foot.map((/** @type {[number, number]} */ q) => v.landZ(...q)));
+  assert.ok(street > 2.5 && street < 10, `${street}`);
+});
+
+test('a thin rail or bar knows how far it reaches from its middle, and how far apart those like it stand, so far off it is never drawn in odd pieces', async () => {
+  const { meshOfSteps } = await import('../js/render/solids.js'), S = new Solids();
+  S.begin('stand', 'a fence', [0, 0]);
+  S.beam([0, 0, 1], [2, 0, 1], 0.04, 0.06, '#222222', true, 0.25);
+  const it = meshOfSteps(S.list, true); let r = it.next();
+  while (!r.done) r = it.next();
+  const { V } = r.value;
+  assert.ok(V.length > 0);
+  for (let o = 0; o < V.length; o += 13) {
+    // (each corner, less what it says of itself, is on the line down the beam's middle)
+    assert.ok(Math.abs(V[o + 1] - V[o + 7]) < 1e-6 && Math.abs(V[o + 2] - V[o + 8] - 1) < 1e-6, `corner ${o / 13} is off the middle`);
+    assert.ok(Math.abs(Math.hypot(V[o + 6], V[o + 7], V[o + 8]) - Math.hypot(0.02, 0.03)) < 1e-6);
+    assert.equal(V[o + 9], 0.25);
+  }
+});
+
+test('a building modeled on the real one stands in place of its outline on the map, and of no other', async () => {
+  const { realInstead } = await import('../js/render/realBuilds.js'), { lidarOf } = await import('../js/render/lidar.js');
+  for (const [id, n] of /** @type {[string, number][]} */ ([['belmont', 3], ['vcp', 1], ['stanfordgc', 1], ['laeken', 1], ['mtsac', 0]])) {
+    const c = /** @type {(typeof OPEN)[0]} */ (OPEN.find((o) => o.id === id));
+    await viewOf(c, { meters: raceDistance(c, 'colM') });
+    assert.equal((lidarOf(id)?.osm?.blds ?? []).filter((/** @type {number[]} */ b) => realInstead(id, b)).length, n, id);
+  }
+});
+
+// The 40 m after the line of a course that ends away from its start wasn't counted as course: at Stanford two tents stood in the way of
+// everyone who had finished, and trees, buses and houses at forty other courses.
+test('nothing stands in the runners\' way in the last 50 m of a race or the 40 m after its line', async () => {
+  for (const [id, teams] of /** @type {[string, number][]} */ ([['stanfordgc', 7], ['stanfordgc', 12], ['angelmounds', 4], ['galmier', 12], ['atapuerca', 4], ['woodward', 30], ['thetford', 12], ['mtsac', 7], ['vcp', 12]])) {
+    const c = /** @type {any} */ (OPEN.find((q) => q.id === id)), v = await viewOf(c, { div: 'hsB', meters: raceDistance(c, 'hsB'), teams }), D = v.sc.track.D;
+    const at = [...v.scn.dayThings().map((/** @type {any} */ t) => [t.kind, t.x, t.y]), ...[...v.aTrees.values(), ...v.buckets].flat().map((/** @type {any} */ t) => ['tree', t.x, t.y]),
+      ...(v.houses ?? []).flatMap((/** @type {number[]} */ b) => Array.from({ length: (b.length - 1) >> 1 }, (_, k) => ['house', b[1 + 2 * k], b[2 + 2 * k]]))];
+    for (let s = D - 50; s <= D + 40; s++) {
+      const a = v.at(s), hw = v.hw(s), hit = at.find(([, x, y]) => Math.hypot(x - a.x, y - a.y) < hw);
+      assert.equal(hit, undefined, `${id}, ${teams} teams, ${Math.round(s - D)} m from the line: a ${hit?.[0]}`);
+    }
+  }
+});
+
+test('a light pole or a pylon in the laser scan is no tree (Stanford: a pale tower over the finish)', async () => {
+  const { lidarOf, lidarTrees, standingTrees } = await import('../js/render/lidar.js');
+  await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'stanfordgc')), { meters: 5000 });
+  const L = /** @type {any} */ (lidarOf('stanfordgc')), at = (/** @type {{ x: number, y: number }[]} */ T) => T.filter((t) => Math.hypot(t.x - 524.4, t.y + 107.2) < 1).length;
+  assert.deepEqual([at(lidarTrees(L)), at(standingTrees(L))], [1, 0]);
+  assert.ok(lidarTrees(L).length - standingTrees(L).length < 10, 'and only those few');
+});
+
+// In a race of more than a lap the first lap leaves the course before its finish straight (Course.link). That straight was drawn at the link's
+// heights: at Mt. SAC the track sank 5 m along the last lap and rose in a hill past the line, at Crystal Springs the same.
+test('the last lap is drawn at its own height, over a link from lap to lap or not', async () => {
+  for (const [id, div] of [['mtsac', 'colM'], ['mtsac', 'proM'], ['crystal', 'colW'], ['crystal', 'colM'], ['hershey', 'colM']]) {
+    const c = /** @type {any} */ (OPEN.find((q) => q.id === id)), v = await viewOf(c, { div, meters: raceDistance(c, /** @type {any} */ (div)), teams: 12 }), tr = v.sc.track;
+    assert.ok(v.link, `${id} ${div} has a link`);
+    for (let s = tr.D - 400; s < tr.D; s += 5) { const e = v.zc[Math.floor(v.lapPos(s))] / 1.8 - tr.elevAt(s); assert.ok(Math.abs(e) < 1, `${id} ${div}, ${Math.round(tr.D - s)} m to go: ${e.toFixed(1)} m off`); }
+  }
 });

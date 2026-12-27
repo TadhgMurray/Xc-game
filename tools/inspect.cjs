@@ -98,9 +98,9 @@ async function inspectCourse(b, port, course) {
   const cvs = pg.locator('.race-cv');
   const clipsOut = [];
   for (let c = 0; c < FRACS.length; c++) {
-    const t = await pg.evaluate((fr) => { const S = globalThis.__film.screen, f = () => S.scene.follow ?? S.race.player, m = fr * S.race.track.D;
+    const t = await pg.evaluate(async (fr) => { const S = globalThis.__film.screen, f = () => S.scene.follow ?? S.race.player, m = fr * S.race.track.D;
       let n = 0; while (f().s < m && !S.race.done && n++ < 200000) S.filmStep(0.1, true);
-      for (let k = 0; k < 600 && !S.state.warm; k++) S.filmStep(0);
+      for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); if (!S.state.warm) await new Promise((ok) => { setTimeout(ok, 4); }); }
       for (let k = 0; k < 45; k++) S.filmStep(1 / 30);
       return S.race.t; }, FRACS[c]);
     const fr = [];

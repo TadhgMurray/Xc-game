@@ -33,6 +33,9 @@ export function viewHand(scene, alone, far = null) {
 /** whether a race's view would be drawn there @param {Scene['race']} race */
 export const farAble = (race) => ON && race.humans.length === 1 && drawable(race);
 
+/** whether the finish of a race that is over can be drawn there (finishPic.js) @param {Scene['race']} race */
+export const farShot = (race) => ON && drawable(race);
+
 /** the worker with a race to come begun on it @type {{ w: Worker, timer: ReturnType<typeof setInterval> } | null} */
 let begun = null;
 /** a page left so long (ms) and no race begun: it goes */
@@ -59,14 +62,15 @@ const small = (/** @type {Worker} */ w, /** @type {string} */ url) => { void shr
 /**
  * A race of your own to come: its ground and pictures made there while the page before it is read, not here (ahead.js), where the
  * race would have no use for them. @param {import('../render/chase.js').Course} course @param {number} D @param {number} n
- * @param {() => boolean} still whether that page is still up @returns {boolean} false where the page draws, and is to begin on them itself
+ * @param {() => boolean} still whether that page is still up @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known
+ * @returns {boolean} false where the page draws, and is to begin on them itself
  */
-export function viewAhead(course, D, n, still) {
+export function viewAhead(course, D, n, still, hour = 'day', wx = null) {
   if (!ON || course.track) return false;
   try {
     const w = begun?.w ?? open();
     begin(w, still);
-    w.postMessage({ k: 'ahead', course, D, n });
+    w.postMessage({ k: 'ahead', course, D, n, hour, wx });
     return true;
   } catch (e) { console.warn('view not begun early', e); dropAhead(); return false; }
 }
@@ -97,6 +101,8 @@ export class FarView {
     /** the last thing asked for that it says when it's ready with */ this.n = 1;
     this.W = W; this.H = H; this.bar = bar; this.dpr = window.devicePixelRatio || 1;
     /** the race's own, while there is one @type {ViewHand | null} */ this.hand = null;
+    /** told of the picture of its finish asked for (shoot), or that there is none @type {((m: Shot | null) => void) | null} */ this.shot = null;
+    /** its award ceremony, once it is over (ceremony.js) @type {{ hear(m: any): void } | null} */ this.awards = null;
     const cv = (this.cv = document.createElement('canvas'));
     cv.className = 'race-cv'; cv.style.display = 'none';
     const off = cv.transferControlToOffscreen();
@@ -115,14 +121,14 @@ export class FarView {
   again(/** @type {Scene['race']} */ race) { this.put(race, true); }
   /** @param {Scene['race']} race @param {boolean} again */
   put(race, again) {
-    this.made = madeFor(race); this.warm = false;
+    this.made = madeFor(race); this.warm = false; this.awards = null;
     // (its course and way are there already, and what is kept by them)
     this.w.postMessage({ k: 'race', n: ++this.n, again, kept: keptNow(KEPT), q: { ...pictureOf(race), course: null, plan: null } });
   }
   /** the race is on: all of it made, for a picture of its size, seen as it is there @param {ViewHand} hand */
   take(hand) {
     const { scene } = hand, { W, H } = scene;
-    this.hand = hand; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
+    this.hand = hand; this.awards = null; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
     this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
   }
   /** (not a track's: it is ready in no time, and is made afresh on the page too) */
@@ -135,12 +141,20 @@ export class FarView {
     if (m.k === 'err') this.fail(m.err);
     else if (m.k === 'shrink') small(this.w, m.url ?? '');
     else if (m.k === 'warm') { if (m.n === this.n) { this.warm = true; if (m.shape) store.setRaw('harrier.shape', m.shape); } }
-    else this.hand?.hear(m);
+    else if (m.k === 'shot') { this.shot?.(/** @type {any} */ (m)); this.shot = null; }
+    else (this.awards ?? this.hand)?.hear(m);
+  }
+  /** A picture of a moment of its race, of this size: finishMoment.js. @param {Scene['race']} race @param {number} i who it is of @param {number} W @param {number} H @param {number} bar how much of its foot is covered @returns {Promise<Shot | null>} */
+  shoot(race, i, W, H, bar) {
+    if (this.gone) return Promise.resolve(null);
+    const A = new Float64Array(roomFor(race));
+    pack(A, race, { timeScale: 1, zoomTarget: 1, insetBottom: bar, hideBottom: 0, follow: race.runners[i], ghost: null, fixedS: null }, 0, { see: false, high: false });
+    return new Promise((r) => { this.shot = r; this.w.postMessage({ k: 'shot', A, i, W, H, bar }, [A.buffer]); });
   }
   /** @param {unknown} why */
   fail(why) { console.warn('view worker let go', why); const h = this.hand; this.dispose(!!h); h?.leave(true); }
   /** @param {boolean} [stay] its last picture stays up, till whoever has it (cv) takes it down */
-  dispose(stay = false) { if (this.gone) return; this.gone = true; this.w.terminate(); if (!stay) this.cv.remove(); }
+  dispose(stay = false) { if (this.gone) return; this.gone = true; this.w.terminate(); this.shot?.(null); this.shot = null; if (!stay) this.cv.remove(); }
   /** let go of, its worker left for the next to be begun there, if that comes soon */
   giveBack() {
     if (this.gone || begun) { this.dispose(); return; }
@@ -150,6 +164,7 @@ export class FarView {
   }
 }
 
+/** @typedef {{ im: ImageBitmap, arch: number[] | null }} Shot arch: where the finish's arch is on it: left, top, right */
 /** what one view was last told @typedef {{ W: number, H: number, dpr: number, covers: number[][] | null, told: unknown[] }} Told */
 /** @param {Scene} s @param {Told} was @param {(m: Record<string, unknown>) => void} post */
 function tellOf(s, was, post) {

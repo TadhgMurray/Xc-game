@@ -47,10 +47,11 @@ export const across = (p, course) =>
 
 /**
  * Floodlight masts and the scoreboard, by lap position. Indoors the lights are in the roof.
- * @param {SceneCourse} course @returns {{ k: 'mast' | 'board', p: number }[]}
+ * @param {SceneCourse} course @param {SceneCourse['theme']} [th] its colors in the light it is seen in: every track has them lit at night
+ * @returns {{ k: 'mast' | 'board', p: number }[]}
  */
-export function trackProps(course) {
-  const th = course.theme, f = lapOf(course) / LAP;
+export function trackProps(course, th = course.theme) {
+  const f = lapOf(course) / LAP;
   /** @type {{ k: 'mast' | 'board', p: number }[]} */
   const out = th.lights && !course.indoor ? [8, 108, 208, 308].map((p) => ({ k: 'mast', p: p * f })) : [];
   out.push({ k: 'board', p: th.board ?? 258 * f });

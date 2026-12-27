@@ -1,0 +1,80 @@
+{
+ "id": "khp",
+ "lap": 5286,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "Past the Gap": {
+   "terrain": "grass",
+   "width": 12,
+   "length": 98,
+   "map": [
+    [56.323, 42.909],
+    [56.882, 42.14],
+    [57.394, 41.344],
+    [57.844, 40.508],
+    [58.282, 39.666],
+    [58.781, 38.861],
+    [59.384, 38.131],
+    [60.054, 37.459],
+    [60.728, 36.791],
+    [61.346, 36.073],
+    [61.894, 35.298],
+    [62.425, 34.512],
+    [63.015, 33.771],
+    [63.716, 33.14],
+    [64.534, 32.677],
+    [65.44, 32.431],
+    [66.693, 32.509]
+   ],
+   "elev": [
+    [0, 259.5],
+    [20, 259.8],
+    [40, 260.1],
+    [60, 260.9],
+    [80, 262.4],
+    [98, 263.1]
+   ]
+  }
+ },
+ "races": {
+  "10000": {
+   "who": "our own: the 5K twice",
+   "official": 10000.0,
+   "run": [
+    ["lap", 286, 5286],
+    ["lap", 0, 5286]
+   ],
+   "length": 10286,
+   "source": "the 5K course twice",
+   "ours": true
+  },
+  "8000": {
+   "who": "our own: the 5K, then the east side again",
+   "official": 8000.0,
+   "run": [
+    ["lap", 286, 5286],
+    ["lap", 0, 1985],
+    ["Past the Gap"],
+    ["lap", 4252, 5286]
+   ],
+   "length": 8117,
+   "source": "the whole 5K, then its east side again without the west field",
+   "ours": true
+  },
+  "6000": {
+   "who": "our own: the east side of the course twice",
+   "official": 6000.0,
+   "run": [
+    ["lap", 286, 1985],
+    ["Past the Gap"],
+    ["lap", 4252, 5286],
+    ["lap", 0, 1985],
+    ["Past the Gap"],
+    ["lap", 4252, 5286]
+   ],
+   "length": 5948,
+   "source": "the east side of the course twice, without the west field",
+   "ours": true
+  }
+ }
+}

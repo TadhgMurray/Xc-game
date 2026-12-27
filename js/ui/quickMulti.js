@@ -9,6 +9,8 @@ import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/cours
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
+import { dayFor } from '../sim/forecast.js';
+import { hourOfSetup } from '../data/hours.js';
 import { CutRace, LEAST, roomFor } from '../sim/guillotine.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { KITS, kitTeam, tagColor, hostTeam, shortScoring } from '../game/multi.js';
@@ -140,7 +142,7 @@ export function buildMpRace(setup, humans) {
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
     scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
-    ...(setup.weather === 'settled' ? { weather: false } : {}) };
+    ...(setup.weather === 'settled' ? { weather: false } : setup.wx && !trk ? dayFor(course, setup.seed, setup.wx, hourOfSetup({ course, distance: D, divKey: setup.div, meetName: people ? name : `${name} ${f.label}`, hour: setup.hour, seed: setup.seed })) : {}), ...(setup.hour ? { hour: setup.hour } : {}) };
   const race = cutsIn(setup) && field.entrants.length >= LEAST ? new CutRace({ ...cfg, cuts: setup.cuts ?? 'standard' }) : new Race(cfg);
   for (const r of race.runners) {
     if (!r.isPlayer) continue;
@@ -161,12 +163,14 @@ function teamNote(teams, sc, base, trk) {
   const n = ['', 'one', 'two', 'three', 'four'][sc.scorers] ?? String(sc.scorers);
   return `Short teams weren't filled out, so each team scored its first ${n}, as the smallest team had ${n}.${few}`;
 }
+/** (and one with weather by the course's climate: a game from before it would have another day) @param {{ cfg?: { forecast?: import('../sim/types.js').Forecast | null } }} race */
+const dayCheck = ({ cfg }) => { const fc = cfg?.forecast; return fc?.type ? `|${fc.type}${fc.temp},${fc.rain0},${fc.wind.speed}` : ''; };
 /**
  * a fingerprint of a built race, so a guest can tell they built the same one as the host
  * (an ordinary race's as it always was; one with cuts differs, so an older game that doesn't know of them says so)
- * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string, ph?: { kick: number } }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null }} race
+ * @param {{ runners: { ath: { first: string, last: string, a: { end: number } }, teamId: string, ph?: { kick: number } }[], D: number, course: import('../sim/types.js').Course, cuts?: { keep: number }[] | null, cfg?: { forecast?: import('../sim/types.js').Forecast | null } }} race
  */
-export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}${r.ph?.kick ? `k${r.ph.kick.toFixed(1)}` : ''}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '')) % 1e9; }; // (a version without this course's real route runs another race)
+export const raceCheck = (race) => { const way = routeVersion(race.course, race.D); return hashStr(race.runners.map((r) => `${r.ath.first}${r.ath.last}${r.teamId}${r.ath.a.end}${r.ph?.kick ? `k${r.ph.kick.toFixed(1)}` : ''}`).join('|') + (race.cuts ? `|${race.cuts.map((c) => c.keep).join()}` : '') + (way ? `|${way}` : '') + dayCheck(race)) % 1e9; }; // (a version without this course's real route runs another race)
 /** Said a little differently since races have had speeds: a game from before them finds that the race isn't its own, and says so
  * (reload the page), rather than running one it would lose its place in. @param {number} ck */
 const said = (ck) => (ck + 271828183) % 1e9 || 1;
@@ -270,7 +274,7 @@ export function localRace(s, seed = (Math.random() * 2 ** 31) | 0) {
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   /** @type {Setup} */
   const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live',
-    seed, ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
+    seed, ...(st.hour ? { hour: st.hour } : {}), ...(st.wx ? { wx: st.wx } : {}), ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
   return { race: buildMpRace(setup, humans), humans };
 }
 /** @param {string | undefined} s @param {string} d */

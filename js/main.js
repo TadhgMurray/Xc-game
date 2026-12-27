@@ -142,7 +142,7 @@ function renderMenu() {
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
-    <button class="report-link" data-go="report">Report a problem</button>`;
+    <p class="foot-links"><button class="report-link" data-go="share">Share Harrier</button><button class="report-link" data-go="report">Report a problem</button></p>`;
   dailySub();
 }
 /** the race of the day's line on its button: how you did today and your days in a row (the course is a surprise until you open it) */
@@ -206,6 +206,7 @@ const GO = {
   music: (a) => { import('./ui/musicPage.js').then((m) => m.musicPage(a)).catch(loadFailed); },
   records: (a) => { import('./ui/records.js').then((m) => m.recordsPage(a)).catch(loadFailed); },
   shared: (a) => { loadExtras().then(() => import('./ui/mpCareer.js')).then((m) => m.sharedEntry(a)).catch(loadFailed); },
+  share: () => { const b = $('#menu [data-go=share]'); void import('./ui/share.js').then((m) => m.shareGame(/** @type {HTMLElement} */ (b))).catch(loadFailed); },
   report: () => { import('./ui/report.js').then((m) => m.openReport({ screen: 'title', course: attract.race?.course.id })).catch(loadFailed); },
 };
 // a save the browser refused (its storage for the game is full): told, at most every half minute
@@ -242,7 +243,7 @@ window.addEventListener('popstate', () => {
     again(); return;
   }
   const back = [.../** @type {NodeListOf<HTMLElement>} */ (on.querySelectorAll('button, a'))]
-    .find((b) => b.offsetParent && /^\s*←/.test(b.textContent ?? ''));
+    .find((b) => b.offsetParent && (b.dataset.ca === 'skip' || /^\s*←/.test(b.textContent ?? '')));
   back?.click();
   if (!el('#scr-title').classList.contains('on')) again();
 });
@@ -335,18 +336,25 @@ const attract = {
     // (made a few milliseconds a frame by the loop: all at once it was a fifth of a second of a frozen menu)
     this.pend = this.nextSteps(scene);
     this.shown = false;
-    let last = performance.now();
+    let last = performance.now(), cost = 6, gap = 11.5; // (cost: what a picture takes to draw, ms)
+    const coarse = matchMedia('(pointer: coarse)').matches;
     /** @param {number} now */
     const loop = (now) => {
       this.raf = requestAnimationFrame(loop);
       // Use a generous slice until the first frame is on screen; then drop back to 8 ms background building.
       const buildMs = this.shown ? 8 : 20;
       for (const t0 = performance.now(); this.pend && performance.now() - t0 < buildMs;) if (this.pend.next().done) this.pend = null;
-      // Once the first frame has drawn, cap to 30 FPS to keep phones cool behind the menu.
-      if (this.shown && now - last < 1000 / 30 - 4) return;
+      // At 30 pictures a second the land hopped 8 pixels or more at a time, and read as jitter: about 60 where a picture is quick
+      // to draw, and 30 on a phone (to keep it cool behind the menu) or where it isn't. (Far apart, so it keeps to one of them:
+      // now one and now the other was worse than either.)
+      const slow = coarse || cost > (gap > 20 ? 8 : 11);
+      gap = slow ? 1000 / 30 - 4 : 11.5;
+      if (this.shown && now - last < gap) return;
       // a frame stamped before start() ran is not a step back
       const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
+      const t1 = performance.now();
       this.tick(scene, dt);
+      if (this.shown) cost += (performance.now() - t1 - cost) * 0.02;
     };
     this.raf = requestAnimationFrame(loop);
     this.onResize = () => { fit(); scene.resize(); };
@@ -459,9 +467,16 @@ try {
     // a team career invitation: ?team=CODE
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
+    // from outside: a course's page (/courses/ID/: ?course=ID), or a shortcut (?go=career). Once: a reload is the menu again
+    const course = params.get('course'), go = params.get('go') ?? '';
+    if (course || go) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } }
+    if (course) CODE.quick().then((m) => m.quickRace(app, { course })).catch(loadFailed); else if (Object.hasOwn(GO, go)) GO[go](app);
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
     let seat = false; try { seat = !!sessionStorage.getItem('harrier.seat'); } catch { /* no storage */ }
     if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));
+    // the race someone shared (/api/r/ID: server/share.mjs). Once: a reload is the menu again
+    const race = params.get('race');
+    if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } (params.has('report') ? import('./ui/report.js').then((m) => { m.openReport({ screen: 'shared race', link: race.slice(0, 20) }); }) : import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race))).catch(loadFailed); }
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

@@ -23,6 +23,8 @@ import os, time, urllib.error, argparse, json, math
 import xml.etree.ElementTree as ET
 import numpy as np
 from scipy.spatial import cKDTree
+import heights
+from heights import MOST_LANES
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--id', required=True); ap.add_argument('--fit', required=True)
@@ -187,7 +189,9 @@ for f in o.osm:
             if dist(pts).min() > (sreach if KIND[hw] == 's' else o.reach): continue
             seen.add(wid)
             oneway = t.get('oneway') == 'yes' or hw in ('motorway', 'motorway_link')
-            try: lanes = int(t.get('lanes', '').split(';')[0])
+            try:
+                lanes = int(t.get('lanes', '').split(';')[0])
+                if lanes > MOST_LANES: raise ValueError  # (a slip of the hand: a speed limit typed as lanes, a road 248 m wide)
             except ValueError: lanes = LANES.get(hw, 1) // (2 if oneway and hw != 'motorway' else 1) or 1
             width = lanes * WIDTH[hw] + (SEEN.get('shoulder', 3.5) if hw in ('motorway', 'trunk') else 1.0)
             flags = (1 if oneway else 0) | (2 if bridge else 0)
@@ -308,4 +312,6 @@ with open(o.out, 'w') as f:
         f.write(";\n// rails: [flags (2 bridge), x0, y0, ...].\n" if rails else ".\n")
     if out.get('water'): f.write('// water: [rings, points of the shore, x0, y0, ..., points of an island, x0, y0, ...].\n')
     f.write("export const OSM = " + json.dumps(out, separators=(',', ':')) + ";\n")
+# (what the laser scan and the photographs say of its buildings' heights, heights.json: looked up once, put in again here)
+if os.path.abspath(o.out) == os.path.abspath(os.path.join(heights.ROOT, 'js/data/osm', o.id + '.js')): heights.apply(o.id, json.load(open(heights.TABLE)))
 print(o.id, 'roads', len(roads), 'buildings', len(blds), 'rails', len(rails))

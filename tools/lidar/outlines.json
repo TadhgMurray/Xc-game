@@ -1,0 +1,22 @@
+{
+ "sunwillows": {"tiles": true, "keep": [[1068.2, -623.7]], "why": "kept: built since the scan, seen on the photograph"},
+ "hartranch": {"tiles": true, "keep": [[-248.7, -205.9], [-270.7, -173.2], [-287.0, -148.1], [-233.0, -122.8], [-197.1, -177.2]], "why": "kept: five houses built since the scan; not: gone, bare ground on the photograph", "not": [[104.6, -628.2]]},
+ "saukie": {"not": [[96.7, 43.5], [498.5, 74.1]], "why": "a water tower on legs, 52 m high; a slab of concrete"},
+ "holmdel": {"keep": [[1065.1, 223.3], [169.2, -479.1], [1130.5, 107.6], [507.3, -1148.9], [425.0, -738.2], [398.9, -842.9]], "why": "built since the scan, seen on the photograph"},
+ "bigspring": {"keep": [[13.6, -169.8]], "why": "built since the scan, seen on the photograph"},
+ "ohiontr": {"keep": [[-86.9, -1167.6]], "why": "built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[474.9, -843.5]]},
+ "wartburg": {"keep": [[203.6, -244.4], [-21.8, -101.7], [-152.3, -7.3]], "why": "kept: built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[-28.4, -52.7]]},
+ "kearney": {"keep": [[202.5, -71.3]], "why": "kept: built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[328.4, -895.1], [369.5, -872.8], [362.6, -900.7]]},
+ "obetz": {"keep": [[606.0, 169.6]], "why": "kept: built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[849.8, -607.7], [862.0, -618.5], [880.5, -619.4]]},
+ "oaklawn": {"keep": [[730.6, 143.5]], "why": "kept: built since the scan, seen on the photograph"},
+ "sandersferry": {"keep": [[-293.7, 191.6]], "why": "kept: built since the scan, seen on the photograph"},
+ "woodward": {"keep": [[-244.2, -1408.4]], "why": "kept: built since the scan, seen on the photograph; not: the amphitheater's sails, one block of them only, and half of a pavilion, drawn whole", "not": [[358.5, -720.7], [639.4, -559.3], [636.5, -569.1], [663.2, -580.2]], "drawn": [[[350.2, -713.8], [361.6, -714.3], [360.6, -726.4], [349.9, -725.7]]]},
+ "flagstaff": {"keep": [[147.4, -27.2]], "why": "kept: built since the scan, seen on the photograph"},
+ "spokane": {"keep": [[-36.7, -804.4], [836.8, -337.7]], "why": "kept: built since the scan, seen on the photograph"},
+ "cottonwood": {"keep": [[1336.8, -896.1], [1208.0, -1229.9], [1259.4, -990.7], [1279.7, -1081.3], [1264.2, -854.9], [1241.2, -1054.5], [1215.7, -851.2], [1297.9, -992.0], [1194.6, -1289.8], [1156.9, -1270.7], [263.4, -1183.7], [694.2, -1106.6], [540.2, 5.2]], "why": "kept: built since the scan, seen on the photograph; not: gone, bare ground on the photograph", "not": [[998.5, 75.0]]},
+ "tomsawyer": {"keep": [[199.7, -231.5], [125.4, -465.4], [65.9, -229.9], [62.4, -317.1], [102.2, -382.8], [184.9, -539.6], [140.3, -322.4], [208.9, -163.5], [112.6, -421.1], [261.3, -503.9], [145.0, -511.8], [200.4, -361.9], [220.2, -422.4], [220.0, -470.5], [189.4, -431.9], [167.7, -365.4], [201.4, -299.7], [291.5, -440.0], [151.1, -178.2], [263.4, -388.6], [243.1, -326.6], [145.2, -242.5], [252.6, -280.1], [1599.1, -857.5]], "why": "kept: built since the scan, seen on the photograph"},
+ "abbey": {"tiles": true, "scan": "FL_2018PascoCounty_1_C22"},
+ "amend": {"not": [[-276.8, 108.5], [-202.1, 99.3], [295.9, -44.0], [327.4, -91.8], [333.6, -98.1], [362.6, -81.2], [853.0, -33.6], [890.2, -25.0], [898.7, 16.9], [964.9, -402.8]], "why": "not: gone, bare ground on the photograph"},
+ "rutledge": {"not": [[886.9, -705.2], [926.1, -743.3], [938.0, -743.3], [977.5, -696.7]], "why": "not: gone, bare ground on the photograph"},
+ "blueriver": {"not": [[673.5, -708.6]], "why": "not: gone, bare ground on the photograph"}
+}

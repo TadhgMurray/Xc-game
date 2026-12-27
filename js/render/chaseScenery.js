@@ -19,7 +19,7 @@ import { THING } from './tuftsGL.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
-import { underTent, barrier, startArch } from './chaseProps.js';
+import { underTent, barrier, startArch, inF } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTallAt, tallNear } from './structures.js';
 import { PAVED } from '../data/paved.js';
@@ -150,7 +150,7 @@ export function raceDayLayout(g) {
 }
 
 /** what's baked for a course and style is kept under @param {View['sc']} sc */
-export const bakedKey = (sc) => `${lookKey(sc.course)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
+export const bakedKey = (sc) => `${lookKey(sc.course, sc.theme)}|${sc.style}|${sc.gfx}|${sc.dpr}`;
 /** the ground's tiles for it made ahead, one a step, each put on the picture's own canvas as a pattern once, unseen: a tile
  * is only painted when first used, and the lot at once was a sixth of a second on a slow phone
  * @param {View['sc']} sc @returns {Generator<unknown, void>} */
@@ -822,10 +822,10 @@ export class ChaseScenery {
     const cv = this.cv, sc = this.sc;
     if (this.things) return this.things;
     // (none where a house or one of the venue's buildings stands)
-    const built = [...(cv.houses ?? []).map((b) => b.slice(1)), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
+    const built = [...(cv.houses ?? []).map((b) => b.slice(1, 1 + 2 * ((b.length - 1) >> 1))), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
     const day = raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
-      clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
+      clear: cv.openEnd() ? cv.clearOf(3) : cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,
       usa: sc.course.country === 'USA', terr: cv.terrL,
       taken: (x, y) => ((!PAVED[sc.course.id]?.oval || !!FIELDS[sc.course.id]) && !!trackAt(cv, x, y, 4)) || !!cv.wetAt?.(x, y, 4), // (nor on a running track or its field, nor in a lake; paved.js's own track with no field of its own: onGrass)
     }).filter((t) => !built.some((p) => nearHouse(p, t.x, t.y, t.kind === 'bus' ? 6 : 3)));
@@ -1177,7 +1177,8 @@ export class ChaseScenery {
     this.groundTo(A, s, off);
     const x = SPOT[0], y = SPOT[1], z = SPOT[2];
     // (nor on the rest of a running track, nor on a mapped road beside the course: over one it crosses, its own ground lies on top)
-    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y))) { T.nb = b0; return; }
+    // (nor on a bridge's planks, in the water, or on its bank)
+    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y)) || (on && inF(cv.bridgesOf(), s)) || cv.wetAt(x, y, WET)) { T.nb = b0; return; }
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub && this.scrubNear(x, y) ? scrub : 0; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;
@@ -1193,6 +1194,7 @@ export class ChaseScenery {
  *   nextK: number, nextKeep: number, gen: number, S?: TuftSort }} TuftRow (L to nextKeep: tuftsSeen's)
  */
 /** rows kept ready from the lens on (fewer than are kept, 256, so none takes the place of one in view) */ const AHEAD = 250;
+/** how far from the water's edge a tuft stands: off the bare bank (m) */ const WET = 0.8;
 /** rows of tufts sent up in a frame before any that aren't in view yet wait for the next */ const SOON = 6;
 const TUFT = 15, STEP = [0, 35, 80, 150], NEAR = 0.35; // (NEAR: chase.js's)
 /** about how tall a tuft stands (m), for whether a bush hides it @param {any} th @param {boolean} on @param {string} onT

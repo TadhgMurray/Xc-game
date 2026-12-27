@@ -14,7 +14,7 @@
 /** @typedef {[start: number, end: number, name: string, terrain: Terrain, width: number]} Section */
 
 /**
- * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge', at: number,
+ * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge'|'barn', at: number,
  *   len?: number }} Feature something on the course, at lap meters
  */
 
@@ -29,7 +29,7 @@
  * How a venue looks.
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
- *   heat?: boolean, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
+ *   heat?: boolean, clouds?: number, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
  *   crowdBy?: number[][] }} Theme
  */
 
@@ -284,6 +284,8 @@
  * @property {string} course
  * @property {number} temp
  * @property {'clear'|'overcast'|'fog'} sky
+ * @property {import('../data/climate.js').WxKind} [type] the kind of day it is (forecast.js); one of before says none
+ * @property {'bright'|'clear'|'hazy'|'misty'|'none'} [sun] how it shines; bright: a rare day of very clear air
  * @property {number} rain0 rain at the start, 0..1
  * @property {Precip|null} kind0
  * @property {number} ground how soft the ground is against an ordinary day

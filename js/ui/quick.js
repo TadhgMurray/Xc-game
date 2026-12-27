@@ -4,6 +4,7 @@ import { esc, RNG, store, clamp, fmtTime } from '../util.js';
 import { COURSES, TRACK_EVENTS, eventName, xcDist, courseStats, raceDistance, TERRAIN } from '../data/courses.js';
 import { NameBook } from '../sim/naming.js';
 import { Race } from '../sim/race.js';
+import { cleanWx, dayFor, wxAt, wxChoices } from '../sim/forecast.js';
 import { makeField, BASE_LEVEL, scoringFor } from '../game/fields.js';
 import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview.js';
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
@@ -11,8 +12,9 @@ import { courseParts, secText, REF5K } from '../sim/rating.js';
 import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
 import { routed, routedSteps, isRouted, realRace } from '../sim/route.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
-import { hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
+import { hasBuilt, hasLidar, LIDAR_CREDIT } from '../render/lidar.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
+import { PICKS, cleanPick, hourOfSetup } from '../data/hours.js';
 import { isSteeple, evShort } from '../data/events.js';
 import { ovalOf } from '../data/oval.js';
 import { pickSpecialists, liftFront } from '../sim/trackEvents.js';
@@ -22,7 +24,7 @@ import { sameRace } from '../game/ghost.js';
 import { CutRace, RULES as CUT_RULES, cutRule, roomFor, rulesText } from '../sim/guillotine.js';
 import { courseLook } from './look.js';
 import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
-import { bandPage, footBar, onPage } from './pageKit.js';
+import { bandPage, footBar, onPage, segButtons } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox, findCourses, foundLine } from './courseFind.js';
 
@@ -47,13 +49,15 @@ const withCode = (f) => { if (code) f(code); else raceCode().then(f, () => {}); 
 /**
  * @typedef {{ kind: 'xc' | 'track', track: string, course: string, ev: Partial<Record<Tier, number | string>>, div: DivKey,
  *   field: FieldKey, role: 'race' | 'watch', level: Level, str: string, name: string, leg?: number | string, players: number,
- *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule }} QuickState
+ *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule,
+ *   hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random' }} QuickState hour: the time of day (none: its meet's own); wx: the
+ *   weather (none: as it was before there was a choice), for the races everyone has the same: daily.js, sameRunner.js)
  */
 /** @typedef {{ team: Team, athletes: NewAthlete[] }} Entry */
 /** @typedef {{ divKey: DivKey, nTeams: number, level?: number, include?: Entry[], perTeam?: number, avoid?: NewAthlete[], event?: number }} FieldOpts */
 
 const fieldOf = /** @type {(rng: RNG, o: FieldOpts) => { entrants: { ath: NewAthlete, teamId: string }[], teams: Record<string, Team> }} */ (/** @type {unknown} */ (makeField));
-const relayRace = /** @type {(o: { course: Course, divKey: DivKey, relay: string, field: FieldKey, me: NewAthlete | null, team: Team, leg: number, goalBy: Level, meetName: string }) => ReturnType<typeof quickRelay>} */ (/** @type {unknown} */ (quickRelay));
+const relayRace = /** @type {(o: { course: Course, divKey: DivKey, relay: string, field: FieldKey, me: NewAthlete | null, team: Team, leg: number, goalBy: Level, meetName: string, hour?: QuickState['hour'] }) => ReturnType<typeof quickRelay>} */ (/** @type {unknown} */ (quickRelay));
 const teamCount = /** @type {(k: string, field: FieldKey, c: Course) => number} */ (/** @type {unknown} */ (relayTeamCount));
 
 /** each course's rating at a distance, worked out once a session @type {Map<string, ReturnType<typeof ratingShown> | null>} */
@@ -276,7 +280,7 @@ export function quickState(s, preset) {
   return {
     kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev && typeof s.ev === 'object' ? s.ev : {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div && Object.hasOwn(DIVS, s.div) ? s.div : 'hsB', // (a damaged save kept the page from opening)
     field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: LEVELS.some((l) => l.k === s.level) ? /** @type {QuickState['level']} */ (s.level) : 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
-    name: s.name ?? 'Jordan Reyes', leg: s.leg, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
+    name: s.name ?? 'Jordan Reyes', leg: s.leg, hour: cleanPick(s.hour) ?? 'random', wx: cleanWx(s.wx) ?? 'random', players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
 /** the course picked, so the page opens on it next time, raced or not (the rest is kept once it's raced) @param {QuickState} st */
@@ -294,6 +298,16 @@ function settle(st) {
   return { tier, trk, fields, evs, rels, rel, f: fields.find((x) => x.k === st.field) ?? fields[1] };
 }
 /** @typedef {ReturnType<typeof settle>} Settled */
+/** the time of day: random, or one picked (none under a roof) @param {QuickState} st @param {Settled} s */
+function hourRow(st, { trk }) {
+  if (courseOf(trk ? st.track : st.course)?.indoor) return '';
+  return `<div><span class="label">Time of day</span><div class="seg" data-k="hour">${PICKS.map(([v, t]) => `<button data-v="${v}" class="${v === (st.hour ?? 'random') ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+}
+/** the weather: random, or one of what comes there on race day @param {QuickState} st @param {Settled} s */
+function wxRow(st, { trk }) {
+  const opts = trk ? [] : wxChoices(courseOf(st.course)), on = st.wx && opts.some(([k]) => k === st.wx) ? st.wx : 'random';
+  return opts.length ? `<div><span class="label">Weather</span><div class="seg" data-k="wx">${segButtons([['random', 'Random'], ...opts], on)}</div></div>` : '';
+}
 /** @param {QuickState} st @param {Settled} s @returns {import('./facts.js').Fact[]} */
 function summary(st, { tier, trk, rel, f }) {
   const div = DIVS[st.div].label, c = courseOf(trk ? st.track : st.course);
@@ -344,7 +358,7 @@ export function quickRace(app, preset = {}) {
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
-            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${roomOn(st) ? `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}</div>` : ''}${cutsOn(st) ? `<div>${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]))}<p class="muted q-rules">${cutsHint(st, f)}</p></div>` : ''}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
+            ${seg('field', 'Field', fields.map((f) => [f.k, esc(f.label)]))}${roomOn(st) ? `<div>${seg('rules', 'Rules', [['race', 'Ordinary race'], ['cuts', 'Guillotine']])}</div>` : ''}${cutsOn(st) ? `<div>${seg('cuts', 'Cuts', Object.entries(CUT_RULES).map(([k, r]) => [k, r.label]))}<p class="muted q-rules">${cutsHint(st, f)}</p></div>` : ''}${hourRow(st, s)}${wxRow(st, s)}${seg('role', 'You', [['race', 'Race it'], ['watch', 'Watch it']])}</div>
           <div style="display:grid;gap:18px;align-content:start;${st.role === 'watch' ? 'opacity:.4;pointer-events:none' : ''}">
             ${rel ? seg('leg', 'Your leg', rel.legs.map((d, k) => [k, `Leg ${k + 1}, ${d} m`])) : ''}
             <div><label class="label" for="q-name">Runner name</label><input type="text" id="q-name" value="${esc(st.name)}" maxlength="28" autocomplete="off"></div>
@@ -392,6 +406,8 @@ export function quickRace(app, preset = {}) {
       if (!players && grp instanceof HTMLElement && v) {
         const k = String(grp.dataset.k);
         if (k === 'players') st.players = Number(v);
+        else if (k === 'hour') st.hour = cleanPick(v) ?? 'random';
+        else if (k === 'wx') st.wx = cleanWx(v) ?? 'random';
         else if (k === 'event') st.ev[DIVS[st.div].tier] = isRelay(v) ? v : Number(v);
         else Object.assign(st, { [k]: v });
       }
@@ -410,8 +426,9 @@ function ready(st) {
   const id = st.course, course = courseOf(id), tier = DIVS[st.div].tier;
   if (!course) return;
   const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
+  const hour = hourOfSetup({ course, distance: raceDistance(course, st.div), divKey: st.div, meetName: `${course.name} ${f.label}`, hour: st.hour });
   clearTimeout(soon);
-  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7) })); return; }
+  if (st.role !== 'race' || st.players > 1) { coming = null; withCode((m) => m.aheadRace({ course, distance: raceDistance(course, st.div), n: f.n * (tier === 'pro' ? 6 : 7), hour, wx: wxAt(course, st.wx) })); return; }
   // (your own race itself, once you have stayed on the course a moment, and its whole view for it: aheadView.js)
   withCode((m) => m.aheadLoad(course, true));
   soon = setTimeout(() => {
@@ -419,7 +436,7 @@ function ready(st) {
     withCode((m) => {
       const D = raceDistance(course, st.div), n = f.n * (tier === 'pro' ? 6 : 7);
       if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
-      else m.aheadRace({ course, distance: D, n, solo: true }); // (seen from the side: what it stands on all the same)
+      else m.aheadRace({ course, distance: D, n, solo: true, hour, wx: wxAt(course, st.wx) }); // (seen from the side: what it stands on all the same)
     });
   }, 250 * 2 ** Math.min(3, flicked));
   flicked = id === last ? flicked : flicked + 1; last = id;
@@ -459,7 +476,7 @@ function start(app, st) {
   if (trk && isRelay(ev)) {
     const course = /** @type {Course} */ (courseOf(st.track)), L = BASE_LEVEL[tier] + (RELAY_FIELDS[st.field]?.lvl ?? 0) + levelOff(st.level);
     const me = st.role === 'race' ? makeMe(rng, st, L, tier) : null, label = fieldsFor(tier, true, course).find((x) => x.k === st.field)?.label ?? '';
-    run(app, st, relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim() }), { same: sameRace });
+    run(app, st, relayRace({ course, divKey: st.div, relay: String(ev), field: st.field, me, team: yourTeam(tier), leg: Number(st.leg) || 0, goalBy: st.level, meetName: `${course.name} ${label}`.trim(), hour: st.hour }), { same: sameRace });
     return;
   }
   if (st.role === 'race' && st.players > 1) {
@@ -525,7 +542,8 @@ export function soloRace(rng, st) {
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
   /** @type {import('../sim/race.js').RaceConfig} */
-  const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9) };
+  const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9), ...(st.hour ? { hour: st.hour } : {}) };
+  if (st.wx && !trk) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
   return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }
 
@@ -555,15 +573,15 @@ export function atlas(app, sel = 'vcp') {
     const same = app.pageKey === 'atlas' && !!$opt('#scr-page.on .a-all .ccard');
     const rates = /** @type {[DivKey, string][]} */ ([['hsB', 'High school'], ['colW', 'College women'], ['colM', 'College men'], ['proM', 'Senior']]).map(([k, l]) => ({ l, ...ratingShown(lap, raceDistance(lap, k)) })).filter((x, i, a) => a.findIndex((y) => y.D === x.D) === i);
     // the race picked, on its own route: its map, climb, ground and profile (a course with none shows its lap)
-    const real = hasRoutes(lap), traced = rates.filter((x) => realRace(lap, x.D));
+    const real = hasRoutes(lap), traced = rates.filter((x) => { const r = realRace(lap, x.D); return r && !r.ours; });
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
     const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
     const parts = courseParts(cr);
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
-    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.` : '';
-    const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land;
+    const land = hasLidar(c.id) ? ` Land and trees: ${esc(LIDAR_CREDIT[c.id] ?? 'USGS 3DEP LiDAR and NAIP photo')}.${hasBuilt(c.id) ? ' Buildings: © OpenStreetMap contributors and Microsoft building footprints (ODbL).' : ''}` : '';
+    const src = (c.source ? `${c.source.map === 'OpenStreetMap' ? 'Map © OpenStreetMap contributors.' : `Route from the ${esc(c.source.map)}.`} Elevation: ${esc(c.source.elev)}.${c.source.approx ? ' Approximate route.' : ''}` : 'Drawn from race descriptions.') + land + (wxChoices(c).length ? ' Weather: Iowa Environmental Mesonet and NASA POWER.' : '');
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Course atlas', keep: same ? '.a-all' : '',
       style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),

@@ -1,0 +1,6 @@
+{"id":"newhall","lap":5076,"units":"from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+"pieces":{
+},
+"races":{
+"4828":{"who":"high school varsity and JV, 3 miles","official":4828.0,"run":[["lap",248,5075]],"length":4827,"source":"official De La Salle Invitational course maps","note":"the creek path, the hill, then round the pond and the Back Forty"},
+"3219":{"who":"high school freshmen and sophomores, 2 miles","official":3219.0,"run":[["lap",269,2834],["lap",4421,5075]],"length":3220,"source":"official De La Salle Invitational course maps (the 2 mile map is 21 m long as traced, so the start is 21 m on)","note":"the hill, then straight to the Back Forty"}}}

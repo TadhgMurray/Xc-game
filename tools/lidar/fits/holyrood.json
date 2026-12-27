@@ -1,1 +1,1 @@
-{"id": "holyrood", "lat": 55.9456, "lon": -3.1638, "A": [[0.9396926207859084, -0.3420201433256687, -423.56096331991455], [0.3420201433256687, 0.9396926207859084, 978.0120684885705]], "mean": 0, "src": "official course map, fitted by eye on aerial photos"}
+{"id": "holyrood", "lat": 55.9456, "lon": -3.1638, "A": [[0.9729727507552245, -0.23091995645203928, -394.391316050773], [0.2309199564520393, 0.9729727507552245, 979.2987490836994]], "mean": 3, "src": "official course map (2017, on an aerial photo), set on OpenStreetMap's Queen's Drive and St Margaret's Loch"}
