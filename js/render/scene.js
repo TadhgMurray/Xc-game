@@ -3,8 +3,6 @@
 // course runs into the screen. Far scenery is parallax tiles (backdrop.js); everything on the
 // course (trees, fans, tape, features) is world-locked and seeded per meter.
 
-import { underRoof } from './barn.js';
-import { insideBarn } from './sideBarn.js';
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
@@ -123,8 +121,6 @@ const DROPS = /** @type {Table} */ ({ rain: 220, drizzle: 90 }), CALM_RAIN = /**
   drizzle: 0.22 });
 /** the tint of a hot course */
 const HEAT = 'rgba(255,200,120,0.06)';
-/** @param {[number, number, number, number]} b @param {number} x @param {number} y */
-const isIn = (b, x, y) => x > b[0] && x < b[2] && y > b[1] && y < b[3];
 /** and of a dark sky @param {number} dark */
 const gloom = (dark) => `rgba(36,44,54,${(dark * 0.42).toFixed(3)})`;
 const RAIN_SHARE = /** @type {Table} */ ({ snow: 0, sleet: 0.5 }); // of the rain falling as rain
@@ -177,7 +173,6 @@ export class Scene {
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
     /** @type {Particle[]} */ this.parts = [];
     /** @type {Drop[]} */ this.rain = [];
-    /** where in the picture no rain or snow falls (drawWeather) @type {ReturnType<typeof insideBarn>} */ this.dry = null;
     /** @type {Flake[]} */ this.flakes = [];
     /** @type {SceneRunner | null} */ this.follow = null;
     /** @type {string | null} */ this.highlightTeam = null;
@@ -1256,17 +1251,12 @@ export class Scene {
   // weather now; without it (track races), the venue's usual sky.
   /** @param {Ctx} ctx @param {number} dt */
   drawWeather(ctx, dt) {
-    const { W, H } = this, { st, dark, fog, rain, n: all } = this.sky();
-    // (none falls under a barn's roof: from the runner's first steps in, when the picture is all barn, till the camera behind is out too)
-    const at = (this.follow ?? this.race.player ?? this.race.leader)?.s ?? 0, F = this.track.features;
-    const out = this.view === 'chase' && (all || st?.snowing) ? 1 - Math.max(underRoof(F, at - 2), underRoof(F, at - 7.5)) : 1, n = Math.round(all * out);
+    const { W, H } = this, { st, dark, fog, rain, n } = this.sky();
     if (dark > 0.02) { ctx.fillStyle = gloom(dark); ctx.fillRect(0, 0, W, H); }
     this.fog(ctx, fog);
-    // (nor in it, seen from the side)
-    this.dry = this.view === 'side' && (n > 0 || st?.snowing) ? insideBarn(this) : null;
     if (n > 0) this.rainfall(ctx, dt, n, rain, st);
     // snow and sleet: flakes drifting on the wind
-    if (st?.snowing && this.flakes.length && out > 0) this.snowfall(ctx, dt, st, out);
+    if (st?.snowing && this.flakes.length) this.snowfall(ctx, dt, st);
     if (this.theme.heat && (!st || st.rain < 0.1)) { ctx.fillStyle = HEAT; ctx.fillRect(0, 0, W, H); }
   }
   /** the weather over the picture now */
@@ -1312,7 +1302,6 @@ export class Scene {
       d.y += d.v * dt; d.x -= d.v * slant * dt;
       if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 100); }
       if (d.x < -20) d.x = W + 10;
-      if (this.dry && isIn(this.dry, d.x, d.y)) continue;
       if (!pixel) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * slant, d.y - d.l); continue; }
       const X = Math.round(d.x * a), Y = Math.round(d.y * a), L = 2 + Math.round(d.l * a * 0.35);
       for (let i = 0; i < L; i++) B.px(X + Math.round(i * slant), Y - i, i ? tail : head);
@@ -1321,17 +1310,16 @@ export class Scene {
     if (!st) { ctx.fillStyle = 'rgba(60,70,80,0.08)'; ctx.fillRect(0, 0, W, H); }
   }
   // Snow and sleet; in the pixel style flakes of one pixel, the bigger ones a little cross.
-  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st @param {number} out how much of it isn't kept off by a roof */
-  snowfall(ctx, dt, st, out) {
+  /** @param {Ctx} ctx @param {number} dt @param {WeatherState} st */
+  snowfall(ctx, dt, st) {
     const { W, H, pixel } = this, a = this.dpr, B = new PxBatch(), grey = '#c8d2de';
-    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160) * out));
+    const nf = Math.min(this.flakes.length, Math.round(st.rain * (st.kind === 'snow' ? 380 : 160)));
     ctx.fillStyle = 'rgba(250,252,255,0.85)';
     ctx.beginPath();
     for (const f of this.flakes.slice(0, nf)) {
       f.y += f.v * dt; f.x += (Math.sin(this.time * 1.3 + f.p) * 14 - st.wind.speed * 7) * dt;
       if (f.y > H) { f.y = -6; f.x = Math.random() * W; }
       if (f.x < -6) f.x = W + 4; else if (f.x > W + 6) f.x = -4;
-      if (this.dry && isIn(this.dry, f.x, f.y)) continue;
       if (!pixel) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); continue; }
       const X = Math.round(f.x * a), Y = Math.round(f.y * a);
       B.px(X, Y, '#fafcff');
