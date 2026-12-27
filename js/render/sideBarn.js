@@ -197,6 +197,14 @@ function painted(w, h, draw) {
 }
 /** whether any of it is in the picture, or nearly @param {Scene} sc @param {number} a @param {number} b */
 const inView = (sc, a, b) => sc.sx(b + WORN + 3) > 0 && sc.sx(a - WORN - 3) < sc.W;
+/** The barn's inside in the picture, where nothing falls: left, top, right, bottom; null when none is @param {Scene} sc @returns {[number, number, number, number] | null} */
+export function insideBarn(sc) {
+  for (const f of sc.track.features) if (f.type === 'barn' && inView(sc, f.at, f.at + (f.len ?? 0))) {
+    const a = f.at, b = a + (f.len ?? 0), m = (a + b) / 2;
+    return [sc.sx(a), sc.ly(m, sc.track.widthAt(a) + BARN.wall) - BARN.ridge * sc.ppm, sc.sx(b), Math.max(sc.gy(a), sc.gy(b)) + 0.5 * sc.ppm];
+  }
+  return null;
+}
 /** The pictures of the barn from race meter a to b, painted if there are none of its size, and where they go: x, y in the picture's pixels
  * @param {Scene} sc @param {number} a @param {number} b */
 function pictures(sc, a, b) {
