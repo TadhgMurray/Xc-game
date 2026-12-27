@@ -9,6 +9,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { campus } from '../js/render/mtsacBuildings.js';
 
 const { raceDistance } = await import('../js/data/courses.js');
 const { Solids } = await import('../js/render/solids.js');
@@ -161,4 +162,19 @@ test('no grass tufts on the mapped roads beside a course', async () => {
   }
   assert.ok(by > 500, `only ${by} tufts beside the course`);
   assert.equal(on, 0, `${on} tufts on the road beside the course`);
+});
+
+test("structures: what Mt. SAC's big buildings are is from what they are, not how big: two garages and a gymnasium, each its own model", async () => {
+  const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'mtsac')), { meters: 4828 }), names = v.structs.map((/** @type {any} */ q) => q.name);
+  for (const n of ['Gateway parking structure', 'Champions parking structure', 'gymnasium', 'gymnasium hall', 'pool grandstand']) assert.equal(names.filter((/** @type {string} */ m) => m === n).length, 1, n);
+  // (no plain building stands in the footprints that have models; those over 160 m from the course aren't in the list)
+  const own = v.blocks.filter((/** @type {any} */ b) => b.own);
+  assert.ok(own.length > 0);
+  for (const [i, b] of v.blocks.entries()) assert.equal(names.includes(`building ${i}`), !b.own);
+  // Champions' deck is one level over the street (4.2 m, the land as drawn 1.8 times as high), and meets the ground on its far side
+  const q = v.structs.find((/** @type {any} */ g) => g.name === 'Champions parking structure'), foot = q.foot[0];
+  const top = Math.max(...q.faces.filter((/** @type {any} */ f) => f.n[2] > 0.95 && f.p.length === foot.length).flatMap((/** @type {any} */ f) => f.p.map((/** @type {number[]} */ p) => p[2])));
+  assert.ok(Math.abs(top - v.landZ(...campus(358, 120))) < 0.4, 'flush with the plaza');
+  const street = top - Math.min(...foot.map((/** @type {[number, number]} */ q) => v.landZ(...q)));
+  assert.ok(street > 2.5 && street < 10, `${street}`);
 });
