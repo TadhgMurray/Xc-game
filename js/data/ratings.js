@@ -259,8 +259,8 @@ iveyredmon 6000 4f39451hrc5fy 36 5 13 0 -11 28
 iveyredmon 8000 4f394512lnodv 37 3 13 0 -8 28
 iveyredmon 10000 4f39451r8dbly 34 5 13 0 -12 28
 laeken 4500 4t8pm6 188 7 47 0 -16 150
-laeken 6000 4t8pm6 189 7 47 0 -16 150
-laeken 9000 4t8pm61y4o4xb 189 7 47 0 -16 150
+laeken 6000 4t8pm61xxjowo 190 8 47 0 -15 150
+laeken 9000 4t8pm61xsuf7i 189 7 47 0 -15 150
 wollaton 5000 19p3hn6irbh6n 79 12 23 0 -7 50
 wollaton 6000 19p3hn617cqtpm 77 10 23 0 -6 50
 wollaton 8000 19p3hn6uxgxxz 77 10 23 0 -6 50
