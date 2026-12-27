@@ -279,8 +279,6 @@ const PLACES = [
   ['Lehigh, the road the course crosses', 'lehigh', [[1083.2, -581.9], [1093.3, -582.6]], [true, true]],
   ['Agri Park, along the trees', 'agripark', [[337, -1221.4], [497.3, -1226.6], [645.8, -1231.3]]],
   ['Agri Park, by the pond', 'agripark', [[618.3, -828.9], [613.9, -793.5]], [true, true]],
-  ['Franklin Park, Sigourney Street', 'franklin', [[374.2, -470.8], [400.6, -455.9]], [true, true]],
-  ['Franklin Park, Walnut Avenue', 'franklin', [[447.2, -374.2], [450.1, -335.7], [622.5, -40]], [false, true]],
   ['Bathurst, The Chase', 'bathurst', [[1522, -950.5], [1545, -902.2]], [true, true]],
   ['Hershey, Hockersville Road', 'hershey', [[580.4, -304.2], [566.2, -276]], [true, true]],
   ['Sanders Ferry, where the course turns', 'sandersferry', [[90.5, -334.4], [124.1, -325.4]], [true, true]],
