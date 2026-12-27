@@ -44,9 +44,9 @@ moesgaard 6000 1u3aqli 99 21 46 2 -12 41
 moesgaard 8000 1u3aqli 99 21 46 2 -12 41
 moesgaard 10240 1u3aqli 100 22 46 2 -11 41
 bathurst 5000 2jna7a 30 10 16 4 -6 5
-bathurst 6000 2jna7a 29 10 16 4 -6 6
-bathurst 8000 2jna7a 29 10 16 4 -6 6
-bathurst 10000 2jna7a 29 10 16 4 -6 6
+bathurst 6000 2jna7agwxqse 30 11 16 4 -7 6
+bathurst 8000 2jna7a1d5cky 29 11 16 4 -7 6
+bathurst 10000 2jna7a1uf94f7 29 11 16 4 -6 6
 cinque 5000 jh9xec1oa25ve 50 2 19 0 -9 39
 cinque 6000 jh9xecnbef08 51 2 19 0 -9 39
 cinque 8000 jh9xec1jfkzwf 51 2 19 0 -9 39
