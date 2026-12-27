@@ -5189,8 +5189,8 @@ export const XC_COURSES_2 = [
     blurb: 'Two loops from the playing fields into the pines: the woods and the meadow first, a long run beside the highway, then the logged ground on the far side and its tight little turns. Home up the fields.',
     meets: 'Peach Belt Championships',
     // the 8K of the 2025 Peach Belt Championships from Georgia College's Geographic Research Commons' map, laid on the NAIP photo to 0.2 m and traced along the
-    // drawn line. That is 7,675 m; with its turns eased it is 7403 m, stretched 8.1% to 8 km. It is two loops and a finish; the women's 5K is the last 5 km of it
-    // here. The first 311 m join the finish back to the start; no race here is longer than 8 km, so none runs them
+    // drawn line. That is 7,675 m; with its turns eased it is 7403 m, stretched 8.1% to 8 km. It is two loops and a finish. The 5K has
+    // its own map and its own way (tools/routes/gcsu.json). The first 311 m join the finish back to the start; no race here is longer than 8 km, so none runs them
     lap: 8311, dist: { hs: 5000, colM: 8000, colW: 5000, proM: 8000, proW: 5000 }, rough: 1.03, mud: 0.35, temp: 19, weather: 'clear',
     elev: [[0, 98.3], [20, 98.0], [40, 97.9], [60, 98.1], [80, 98.2], [100, 98.3], [120, 98.3], [140, 98.2], [160, 98.1], [180, 98.0],
       [200, 98.4], [220, 98.3], [240, 98.3], [260, 98.2], [280, 98.2], [300, 98.3], [320, 98.4], [340, 98.5], [360, 98.5], [380, 98.5],
