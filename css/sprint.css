@@ -1,0 +1,41 @@
+/* a sprint, a hurdles race or a 4x100 (js/ui/sprintScreen.js): what the race screen doesn't have */
+#scr-race.sp { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#scr-race.sp .overlay, #scr-race.sp .board { touch-action: auto; }
+.sp-console { grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr); }
+.sp-console .status { min-height: 26px; }
+.sp-push { flex-wrap: nowrap; align-items: center; }
+.sp-push .cbtn { flex: 1 1 0; min-height: 44px; font-size: 16px; touch-action: none; padding-left: 6px; padding-right: 6px; }
+.sp-push .cbtn.on { background: var(--led); border-color: var(--led); color: var(--ink); }
+.sp-push kbd { font: 600 13px var(--text); color: var(--dim); white-space: nowrap; }
+.sp-say { position: absolute; left: 12px; right: 12px; top: 15%; text-align: center; pointer-events: none; font: 400 clamp(38px, 7vw, 72px)/1 var(--lcd); color: #fff; text-shadow: 0 3px 0 #070a14, 3px 0 0 #070a14, -3px 0 0 #070a14, 0 -3px 0 #070a14; }
+.sp-say small { display: block; font-size: .5em; margin-top: 8px; color: var(--led); }
+.sp-pop { position: absolute; left: 0; top: 0; padding: 3px 9px 5px; background: var(--flag); color: #fff; font: 400 25px/1 var(--lcd); white-space: nowrap; pointer-events: none; }
+.sp-pop::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--flag); }
+.sp-ride { position: absolute; left: 0; top: 0; width: 26px; height: 190px; background: var(--board); box-shadow: 0 0 0 3px var(--board); pointer-events: none; }
+.sp-ride i { position: absolute; left: 0; right: 0; }
+.sp-ride .f { bottom: 0; background: #7de08a; }
+.sp-ride .r { top: 0; background: repeating-linear-gradient(0deg, #e2482f 0 6px, #b13420 6px 12px); }
+.sp-ride .n { left: -7px; right: -7px; height: 5px; margin-bottom: -2px; background: #fff; }
+.sp-lanes { width: 100%; } .sp-lanes th { text-align: left; font: 700 13px var(--text); color: var(--mute); }
+.sp-lanes .r, .sp-lanes th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-lanes td { vertical-align: middle; }
+.sp-lanes td.num:first-child { font: 400 20px/1.2 var(--lcd); width: 42px; }
+.sp-lanes tr.riv td { background: var(--hi); font-weight: 700; }
+.sp-card .st-note { margin: 0 0 8px; }
+.sp-res .sp-q { margin-left: 8px; font-size: 12px; padding: 2px 6px 3px; }
+#scr-race.sp .assist { grid-template-columns: 6.2em repeat(2, minmax(0, 1fr)); }
+.res-2 .full-res + .full-res { margin-top: 18px; }
+@media (max-width: 760px) {
+  .sp-console { grid-template-columns: auto minmax(0, 1fr); }
+  .sp-console .ctrls { grid-row: 1; } .sp-console .status { grid-column: 1 / -1; grid-row: 2; height: 26px; }
+  .sp-push .cbtn { font-size: 15px; min-height: 48px; }
+  .sp-say { top: 24%; }
+  .sp-pop { font-size: 17px; padding: 2px 5px 3px; }
+  .sp-pop::after { margin-left: -4px; border-width: 4px; }
+  #scr-race.sp .hud-where { min-width: 60%; }
+  .sp-ride { height: 150px; }
+}
+@media (max-height: 520px) {
+  .sp-console { grid-template-columns: auto minmax(0, 1.5fr) minmax(0, 1fr); }
+  .sp-console .status { grid-column: auto; grid-row: auto; } .sp-push .cbtn { min-height: 42px; } .sp-say { top: 18%; font-size: 40px; } .sp-pop { font-size: 16px; padding: 1px 5px 2px; } .sp-pop::after { margin-left: -4px; border-width: 4px; } .sp-ride { height: 120px; }
+}

@@ -260,14 +260,16 @@ function foesAt(c, meet, ev) {
 /** An event and what it is indoors. @param {number} a @param {number} b */
 const sameAs = (a, b) => a === b || tecOfEv(a).join() === tecOfEv(b).join();
 
-/** Everything a played event needs: who is in it, and your form. @param {TCareer} c @param {number} ev */
+/** Everything a played event needs: who is in it, you with today's form. @param {TCareer} c @param {number} ev */
 export function eventSetup(c, ev) {
   const meet = K.meetNow(c), cur = beginMeet(c), foes = foesAt(c, meet, ev);
-  return { meet, ev, me: meIn(c), day: cur.form, others: M.fieldFor(c, meet, ev, foes), indoor: !!meet.indoor, divKey: K.divFor(c.tier, c.sex) };
+  const me = meIn(c), day = cur.form - 0.004 * Object.keys(cur.done).length;
+  // (played, it's you as you are today: the same day the worked-out one has)
+  return { meet, ev, me: { ...me, tf: M.shifted(me, ev, day) }, ath: c.ath, team: c.team, career: c, state: M.stateOf(c, meet), seed: hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:p`), day: cur.form, others: M.fieldFor(c, meet, ev, foes), indoor: !!meet.indoor, divKey: K.divFor(c.tier, c.sex) };
 }
-/** Do an event: worked out at once, or with the mark you made (`given`). @param {TCareer} c @param {number} ev @param {Omit<EvRow, 'i' | 'place'> | null} [given] */
+/** Do an event: worked out at once, or with the mark you made (`given`). @param {TCareer} c @param {number} ev @param {import('./tfMeets.js').Given | null} [given] */
 export function doEvent(c, ev, given = null) {
-  const s = eventSetup(c, ev), res = M.runEvent(c, s.meet, ev, { me: s.me, day: s.day - 0.004 * Object.keys(c.tf.cur?.done ?? {}).length, others: s.others, given });
+  const s = eventSetup(c, ev), res = M.runEvent(c, s.meet, ev, { me: meIn(c), day: s.day - 0.004 * Object.keys(c.tf.cur?.done ?? {}).length, others: s.others, given });
   return { res, lines: record(c, s.meet, res) };
 }
 /** @param {TCareer} c @param {Meet} meet @param {import('./tfMeets.js').EvResult} res @returns {Line[]} */

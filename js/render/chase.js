@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { sprintArt } from './sprintArt.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
@@ -96,7 +97,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
  *   | { k: 'rope', side: number, P: Float32Array, o: number, st: number }
  *   | { k: 'km', n: number } | { k: 'lamp', side: number } | { k: 'hay' | 'mill', f: Feature }
  *   | { k: 'scn', draw: (ctx: CanvasRenderingContext2D, fog: Fog, it?: any, w?: any) => void }
- *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'finish' })} Item
+ *   | { k: 'steeple', J: import('./steeple.js').Jump } | { k: 'cage' | 'wbar' } | { k: 'sprint', it: any } | { k: 'finish' })} Item
  */
 /**
  * One frame's drawing state.
@@ -2156,6 +2157,7 @@ export class ChaseView {
       }
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
     } else this.courseItems(items, cs, sMax);
+    if (race.sprint) items.push(...(sprintArt.ahead?.(this, cs, sMax) ?? []));
     if (race.steeple) items.push(...chaseItems(this, cs, sMax));
     gateItems(this, items, cs, sMax); // a guillotine race's cuts
     if (D > cs && D < sMax) items.push({ s: D, k: 'finish' });
@@ -2526,7 +2528,7 @@ export class ChaseView {
   /**
    * What stands by the course: fans, the rope, km boards, bales and mills; at a track its fixtures.
    * @param {Item & { k: 'fan' | 'stake' | 'rope' | 'km' | 'lamp' | 'hay' | 'mill' | 'mast' | 'board' | 'cage' | 'wbar' |
-   *   'steeple' }} it
+   *   'steeple' | 'sprint' }} it
    * @param {Frame} F
    */
   prop(it, F) {
@@ -2539,6 +2541,7 @@ export class ChaseView {
       case 'lamp': return lamp(this, ctx, it.s, it.side);
       case 'hay': return hay(this, ctx, it.f.at, F.fog);
       case 'mill': return mill(this, ctx, it.f, F.fog);
+      case 'sprint': sprintArt.thing?.(this, ctx, it, F.fog); return;
       case 'mast': case 'board': case 'cage': case 'wbar': case 'steeple': return prop(this, ctx, it, F.fog);
     }
   }

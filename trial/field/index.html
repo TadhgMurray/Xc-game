@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harrier field events trial</title>
+<meta name="claude:search" content="A playable trial of the long jump, high jump and discus for Harrier.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@font-face { font-family: Archivo; src: url(fonts/archivo-latin.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Jersey 15'; src: url(fonts/jersey15-latin.woff2) format('woff2'); }
+:root { --board: #151b2e; --board2: #222a43; --line: #39446a; --paper: #fffbef; --dim: #c3cae0; --gold: #ffd23f; --flag: #c4361f; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--board); color: var(--paper); font: 16px/1.45 Archivo, system-ui, sans-serif; min-height: 100vh; }
+button { font: 600 16px/1.2 Archivo, system-ui, sans-serif; color: var(--paper); background: var(--board2); border: 2px solid var(--line); min-height: 46px; padding: 8px 16px; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: var(--dim); }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+button[aria-pressed=true] { background: var(--paper); color: #1a1f30; border-color: var(--paper); }
+.go { background: var(--gold); color: #1a1f30; border-color: var(--gold); min-width: 130px; }
+.go:hover { background: #ffe07a; }
+h1, h2, h3, .big { font-family: 'Jersey 15', Archivo, sans-serif; font-weight: 400; line-height: 1; }
+#menu { max-width: 1080px; margin: 0 auto; padding: 36px 20px 60px; }
+#menu h1 { font-size: clamp(40px, 7vw, 64px); }
+#menu > p { max-width: 60ch; color: var(--dim); margin-top: 10px; }
+.events { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 24px; }
+.events button { padding: 0; text-align: left; overflow: hidden; }
+.events img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; image-rendering: pixelated; }
+.events span { display: block; padding: 10px 14px 12px; font: 400 28px/1 'Jersey 15', sans-serif; }
+.set { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+#about { color: var(--dim); }
+#menu h2 { font-size: 34px; margin: 48px 0 14px; }
+.stills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 14px; }
+figure img { width: 100%; display: block; image-rendering: pixelated; }
+figcaption { color: var(--dim); padding-top: 6px; }
+#play { position: fixed; inset: 0; background: #10152a; touch-action: none; user-select: none; -webkit-user-select: none; }
+#stage { width: 100%; height: 100%; display: block; }
+.bar { position: absolute; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; gap: 8px; align-items: center; padding: 10px 12px; pointer-events: none; }
+.bar button { pointer-events: auto; min-height: 44px; font-size: 14px; background: #151b2eee; }
+#where { font: 400 24px/1 'Jersey 15', sans-serif; background: #151b2eee; padding: 10px 14px; margin-right: auto; }
+#panel { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(880px, calc(100% - 24px)); max-height: calc(100% - 76px); overflow: auto; background: #151b2ef5; border: 3px solid #10152a; padding: 20px; display: grid; grid-template-columns: 1fr 330px; gap: 24px; touch-action: pan-y; }
+.left:only-child { grid-column: 1 / -1; }
+#panel h2 { font-size: 32px; margin-bottom: 4px; }
+#panel h3 { font-size: 22px; margin: 14px 0 6px; }
+#panel p { color: var(--dim); }
+#panel .said { color: var(--paper); border-bottom: 2px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+.push { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pick { padding: 8px 4px 10px; font-size: 15px; }
+.pick i { display: block; height: 6px; width: var(--win); margin: 7px auto 0; background: #4fb85a; }
+.what { padding-top: 6px; min-height: 2em; font-size: 15px; }
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.news { font: 400 30px/1.1 'Jersey 15', sans-serif; min-height: 2.2em; margin-top: 8px; }
+#panel .news { color: var(--paper); } #panel .news.good { color: #8dff96; } #panel .news.bad { color: #ffb3a3; }
+.board { list-style: none; padding: 0; font-variant-numeric: tabular-nums; }
+.board li { display: grid; grid-template-columns: 26px 1fr auto 52px; gap: 6px; padding: 5px 8px; font-size: 15px; }
+.board b { color: var(--dim); font-weight: 500; } .board em, .board i { font-style: normal; } .board em { text-align: right; font-weight: 600; } .board i { letter-spacing: .1em; color: var(--dim); }
+.board span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board .you { background: var(--flag); } .board .you b, .board .you i { color: var(--paper); } .board .now { outline: 2px solid var(--gold); outline-offset: -2px; } .board .cut { border-bottom: 2px dashed var(--line); }
+@media (max-width: 720px) { .events { gap: 8px; } .events span { font-size: 21px; padding: 8px; } .stills { grid-template-columns: 1fr; } #panel { grid-template-columns: 1fr; gap: 12px; padding: 14px; bottom: 8px; } #panel h2 { font-size: 27px; } .board li { padding: 2px 8px; } #where { font-size: 19px; padding: 11px 10px; } .bar button { padding: 6px 10px; } .pick { font-size: 14px; } }
+@media (max-height: 560px) { #panel { bottom: 4px; padding: 10px 14px; max-height: calc(100% - 8px); } #panel h3 { margin: 6px 0 4px; } .board li { padding: 1px 8px; font-size: 14px; } .said { padding-bottom: 5px; margin-bottom: 6px; } .news { min-height: 1.2em; } }
+</style>
+</head>
+<body data-state="menu">
+<main id="menu">
+  <h1>Field events, a trial</h1>
+  <p>One button does everything: press at the mark, hold, let go at the moment. The harder you push, the more it’s worth and the faster it all goes by.</p>
+  <div class="events" role="group" aria-label="Event">
+    <button type="button" data-set="ev:long"><img src="stills/long-flight.png" alt=""><span>Long jump</span></button>
+    <button type="button" data-set="ev:high"><img src="stills/high-over.png" alt=""><span>High jump</span></button>
+    <button type="button" data-set="ev:discus"><img src="stills/discus-turn.png" alt=""><span>Discus</span></button>
+  </div>
+  <div class="set" role="group" aria-label="Level">
+    <button type="button" data-set="level:0">High school varsity</button><button type="button" data-set="level:1">State final</button><button type="button" data-set="level:2">College final</button><button type="button" data-set="level:3">World final</button>
+  </div>
+  <div class="set" role="group" aria-label="Who"><button type="button" data-set="sex:M">Men and boys</button><button type="button" data-set="sex:F">Women and girls</button></div>
+  <div class="set"><button type="button" class="go" id="start">Start</button><span id="about"></span></div>
+  <p>Space or Enter, a tap anywhere, or A on a controller. Arrows choose how hard.</p>
+  <h2>Stills</h2>
+  <div class="stills" id="stills"></div>
+</main>
+<div id="play" hidden>
+  <canvas id="stage"></canvas>
+  <div class="bar"><span id="where"></span><button type="button" id="mute">Sound on</button><button type="button" id="leave">Leave</button></div>
+  <section id="panel" hidden aria-live="polite"></section>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

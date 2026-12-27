@@ -34,7 +34,7 @@
  */
 
 /** An indoor oval: straight length, lanes, lane width (m), banking (degrees). */
-/** @typedef {{ str: number, lanes: number, laneW: number, bank?: number }} OvalSpec */
+/** @typedef {{ str: number, lanes: number, laneW: number, bank?: number, outdoor?: boolean }} OvalSpec outdoor: a 400 m track with its straights made longer (sprintRace.js) */
 
 /** A stand by a track: lap meters from and to, depth and height (m), what it is. */
 /**
@@ -82,6 +82,7 @@
  * @property {true} [track]
  * @property {string} [surface] the track's color
  * @property {Stand[]} [stands]
+ * @property {[number, number, string, string, number?][]} [painted] a sprint's own lines on the track (sprintRace.js), in place of the usual
  * @property {boolean} [indoor]
  * @property {OvalSpec} [oval] an indoor 200 m oval
  * @property {boolean} [local] a local indoor venue (localIndoor)
@@ -234,6 +235,8 @@
  * @property {{ J: Jump, to: number, f: number, loss: number, fall?: boolean }|null} [jmp]
  * @property {number} [wet] steeple: where they came out of the water
  * @property {boolean} [blindJump]
+ * @property {import('./sprintRace.js').Doing} [tp] a sprinter's pose (sprintRace.js); lane: theirs, from 0
+ * @property {number} [lane]
  * @property {number} [blindLogT]
  * @property {number} [jumpFalls]
  * @property {{ n: number, lost: number }} [jumps]

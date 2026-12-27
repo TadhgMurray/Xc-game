@@ -29,6 +29,7 @@ import * as K from './career.js';
 /** @typedef {'fall' | 'indoor' | 'outdoor'} TfPart */
 /** An athlete in a field: only what a result needs. @typedef {{ id: string, first: string, last: string, sex: Sex, tf: Tf, a: import('../sim/types.js').Ratings, team?: Team }} Entrant */
 /** @typedef {{ i: number, place: number | null, time?: number | null, mark?: number | null, wind?: number | null, out?: string }} EvRow */
+/** a mark you made yourself; rest: what the others did in the same one, by their place in `who` @typedef {Omit<EvRow, 'i' | 'place'> & { rest?: Record<number, import('../sim/meetEvent.js').Row> }} Given */
 /** @typedef {{ ev: number, rows: EvRow[], who: Entrant[] }} EvResult who: by a row's i */
 
 // --- how good a mark is ----------------------------------------------------------------------
@@ -239,17 +240,17 @@ export const asEntrant = (ath) => ({ ath, teamId: ath.team?.id ?? null });
 /**
  * An event at a meet, at once: you with `day` (form, as a share of your mark) or with a mark you made yourself, and the rest.
  * @param {Career} c @param {Meet} meet @param {number} ev
- * @param {{ me: Entrant | null, day?: number, others: Entrant[], given?: Omit<EvRow, 'i' | 'place'> | null }} o @returns {EvResult}
+ * @param {{ me: Entrant | null, day?: number, others: Entrant[], given?: Given | null }} o @returns {EvResult}
  */
 export function runEvent(c, meet, ev, { me, day = 0, others, given = null }) {
   const who = me ? [me, ...others] : others, seed = hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:r`);
-  const mine = me ? { ...me, tf: shifted(me, ev, day) } : null;
+  const mine = me ? { ...me, tf: shifted(me, ev, day) } : null, { rest = {}, ...own } = given ?? {};
   const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
-    ...(given && me ? { given: { 0: { ...given, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) });
+    ...(given && me ? { given: { ...rest, 0: { ...own, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) });
   return { ev, rows: /** @type {EvRow[]} */ (r.rows), who };
 }
 /** Your ratings on a good or a bad day: a day worth 1% is worth 1% of the mark. @param {Entrant} me @param {number} ev @param {number} day @returns {Tf} */
-function shifted(me, ev, day) {
+export function shifted(me, ev, day) {
   if (!day) return me.tf;
   const now = markAt(ev, me.sex, evLevel(me, ev)), k = isMulti(ev) || isField(ev) ? 1.6 : 1;
   const want = now * (1 + (biggerWins(ev) ? 1 : -1) * day * k), d = toEv(levelOf(ev, me.sex, want)) - toEv(levelOf(ev, me.sex, now));

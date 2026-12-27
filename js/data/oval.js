@@ -41,7 +41,7 @@ export function ovalOf(course) {
   const hit = cache.get(o);
   if (hit?.lap === course.lap) return hit;
   const lap = course.lap || 200, str = o.str, bend = (lap - 2 * str) / 2;
-  const g = { lap, str, bend, R: bend / Math.PI, lanes: o.lanes, laneW: o.laneW, bank: o.bank ?? 0, indoor: true };
+  const g = { lap, str, bend, R: bend / Math.PI, lanes: o.lanes, laneW: o.laneW, bank: o.bank ?? 0, indoor: !o.outdoor };
   cache.set(o, g);
   return g;
 }

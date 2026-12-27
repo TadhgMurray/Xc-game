@@ -6,6 +6,7 @@ import { esc, ordinal, clamp } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventIn, eventName } from '../data/courses.js';
 import { isMulti, isField } from '../data/events.js';
+import { isSprint } from '../data/sprints.js';
 import { markOf, markText, isBetter } from '../data/marks.js';
 import * as K from '../game/career.js';
 import * as T from '../game/tfCareer.js';
@@ -29,9 +30,9 @@ import { onPage, ask, bandPage, panel, tableHtml, BIG, logHtml, footBar, plural 
 /** What the career's own pages do for this one. @typedef {{ signing: (app: App, c: Career) => void, offseason: (app: App, c: Career) => void, summary: (app: App, c: Career) => void,
  *   askRetire: (app: App, c: Career, yes: () => void) => void, askAbandon: (app: App, c: Career) => void, recruiting: (app: App, c: Career, back: () => void) => void, open: (app: App, c: Career, flash?: Flash | null) => void }} Nav */
 
-/** Plays an event with you in it and gives back your mark; none for an event that can only be worked out.
- * @type {{ can: (ev: number) => boolean, play: (app: App, setup: ReturnType<typeof T.eventSetup>) => Promise<Omit<import('../game/tfMeets.js').EvRow, 'i' | 'place'> | null> } | null} */
-let player = null;
+/** Plays an event with you in it and gives back your mark and the others' (eventPlay.js, fetched when it's wanted); none for an event that can only be worked out.
+ * @type {{ can: (ev: number) => boolean, play: (app: App, setup: ReturnType<typeof T.eventSetup>) => Promise<import('../game/tfMeets.js').Given | null> } | null} */
+let player = { can: (ev) => isField(ev) || isMulti(ev) || isSprint(ev), play: async (app, setup) => (await import('./eventPlay.js')).playCareerEvent(app, setup) };
 /** @param {typeof player} p */
 export const setEventPlayer = (p) => { player = p; };
 
@@ -273,7 +274,7 @@ function startMeet(app, c, nav) {
 function nextEvent(app, c, lines, nav) {
   const ev = T.nextEvent(c);
   if (ev == null) return endMeet(app, c, lines, nav);
-  const go = (/** @type {Omit<import('../game/tfMeets.js').EvRow, 'i' | 'place'> | null} */ given) => {
+  const go = (/** @type {import('../game/tfMeets.js').Given | null} */ given) => {
     const { res, lines: got } = T.doEvent(c, ev, given);
     K.saveCareer(c);
     resultPage(app, c, res, () => nextEvent(app, c, [...lines, ...got], nav));
@@ -282,7 +283,7 @@ function nextEvent(app, c, lines, nav) {
   const P = player, meet = K.meetNow(c);
   bandPage(app, { crumbs: `<span class="tag">${esc(meet.name)}</span>`, title: esc(eventName(ev)), screen: 'career-tf-event', style: 'display:grid;gap:18px',
     body: `${lines.length ? panel('So far', logHtml(lines)) : ''}<div class="btn-row"><button class="btn go" data-x="play" ${BIG}>${isField(ev) || isMulti(ev) ? 'Compete' : 'Race it'}</button><button class="btn" data-x="sim">Simulate it</button></div>` });
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'sim') go(null); else void P.play(app, T.eventSetup(c, ev)).then(go); } });
+  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'sim') go(null); else P.play(app, T.eventSetup(c, ev)).then(go, (e) => { console.warn('event', e); go(null); }); } });
 }
 /** @param {App} app @param {TCareer} c @param {import('./screenTypes.js').Line[]} lines @param {Nav} nav */
 function endMeet(app, c, lines, nav) {
