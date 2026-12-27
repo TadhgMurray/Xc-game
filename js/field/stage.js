@@ -25,6 +25,8 @@ export class Ground {
   /** back to how it was at keep() */
   reset() { this.I.data.set(this.base); this.dirty = true; }
   keep() { this.base.set(this.I.data); }
+  /** where along the field it is seen from */
+  cam() { return this.C.side ? 0 : this.C.cam[0]; }
   /** @param {number} X @param {number} Y @param {number[]} c @param {number} [a] */
   dot(X, Y, c, a = 1) { X |= 0; Y |= 0; if (X < 0 || Y < 0 || X >= this.w || Y >= this.h) return; const i = (Y * this.w + X) * 4, d = this.I.data; for (let j = 0; j < 3; j++) d[i + j] = d[i + j] * (1 - a) + c[j] * a; this.dirty = true; }
   /** a flat shape given by its corners @param {V[]} P @param {Paint} col @param {number} [a] */

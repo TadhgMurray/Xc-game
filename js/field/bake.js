@@ -8,21 +8,22 @@ import { RNG } from '../util.js';
 
 /** @typedef {import('./figure.js').Cam} Cam */
 /** @typedef {import('../ui/screenTypes.js').Course} Course */
-/** @typedef {'side' | 'high' | 'vault' | 'ring' | 'put' | 'near' | 'far'} View side: the runway; ring, put: from behind the thrower; near, far: out where it lands */
+/** @typedef {'side' | 'high' | 'vault' | 'ring' | 'put' | 'near' | 'far' | 'deep'} View side: the runway; ring, put: from behind the thrower; near, far, deep: out where it lands */
 /** @typedef {{ cv: HTMLCanvasElement, C: Cam, surf: string, indoor: boolean }} Picture */
 
 /** how many of a picture's own units one of its pixels is; how high a picture is */
 export const ART = 2, H = 690;
 /** the side view's: how wide, how near, and where its middle is */
-const SIDE = { W: 5000, near: 1.55, at: -19.5 };
+const SIDE = { W: 5000, near: 1.55, at: -7 };
 /** from a place in the field: from, to, in the field's own meters (outdoors) @type {Record<string, { W: number, cam: [number, number, number], look: [number, number, number], F?: number, cx?: number, cyS?: number, cs: number }>} */
 const FROM = {
   high: { W: 2400, cam: [43, -19, 1.6], look: [48.4, -0.6, 1.75], F: 2000, cx: 1500, cyS: 280, cs: 60 },
-  vault: { W: 2700, cam: [45.5, -21, 1.9], look: [48.4, -0.5, 2.9], F: 1150, cx: 1850, cyS: 320, cs: 60 },
+  vault: { W: 3000, cam: [45.5, -21, 1.9], look: [45.5, 0, 1.9], F: 1150, cx: 2250, cyS: 440, cs: 60 },
   ring: { W: 1650, cam: [-61, -8, 3.3], look: [-41, -8, -0.2], cs: 290 },
   put: { W: 1650, cam: [-60, -8, 4.2], look: [-41, -8, -1.2], cs: 290 },
   near: { W: 1650, cam: [-46, -8, 9], look: [-18, -8, 0], cs: 290 },
   far: { W: 1650, cam: [-24, -8, 9], look: [4, -8, 0], cs: 290 },
+  deep: { W: 1650, cam: [-4, -8, 9], look: [24, -8, 0], cs: 290 },
 };
 /** under a roof the high jump and the ring are in other places: what the field's own are moved by @type {Record<string, [number, number]>} */
 const ROOF = { high: [-22.5, 0], vault: [-22.5, 0], ring: [25.5, 8], put: [25.5, 8] };

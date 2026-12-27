@@ -21,7 +21,7 @@ export const WORTH = {
 };
 /** no two attempts are the same, however well they are timed: a share of the mark @type {Record<FieldKey, number>} */
 const SPREAD = { long: 0.008, triple: 0.007, high: 0.005, vault: 0.007, shot: 0.009, discus: 0.012, hammer: 0.011, weight: 0.01, javelin: 0.016 };
-/** how far off a practiced person's finger is, in seconds */
+/** how far off a practiced person's finger is, in seconds (what the marks are set for: tests/field.test.js) */
 export const HAND = 0.026;
 
 const cm = (/** @type {number} */ v) => Math.floor(v * 100 + 1e-6) / 100;
@@ -115,29 +115,9 @@ export function ringThrow(ev, M, { push, q, dir, form = 1 }) {
 export const spearAngle = (wind) => 35 + 1.3 * wind;
 /** @param {number} M @param {{ push: number, gap: number, angle: number, wind: number, form?: number, dir?: number }} o @returns {Result} */
 export function javelin(M, { push, gap, angle, wind, form = 1, dir = 0 }) {
-  const full = M * 1.022 * form * (1 + 0.006 * wind) * WORTH.javelin[push] * Math.max(0.45, 1 - 1.1 * off(angle, spearAngle(wind)) ** 2), foul = gap < 0 ? over(gap) : null;
+  const full = M * 0.988 * form * (1 + 0.006 * wind) * WORTH.javelin[push] * Math.max(0.45, 1 - 1.1 * off(angle, spearAngle(wind)) ** 2), foul = gap < 0 ? over(gap) : null;
   return { foul, mark: foul ? 0 : cm(full - gap), full, gap, angle, wind, dir };
 }
 
-// ------------------------------------------------------------------ people nobody plays
-/** one attempt by somebody nobody plays, or by you when you leave it to the game
- * @param {FieldKey} ev @param {{ M: number, push: number, bar?: number, wind?: number, tired?: number, hand?: number }} o @param {Rnd} rnd @returns {Result} */
-export function auto(ev, { M, push, bar = 0, wind = 0, tired = 0, hand = HAND }, rnd) {
-  const slow = slowAt(push, tired), slip = () => bell(rnd) * hand * slow, form = formOf(ev, rnd);
-  if (ev === 'high' || ev === 'vault') return overBar(ev, M, { push, off: slip() * runSpeed(ev, M), kick: bell(rnd) * hand * airRate(ev, slow) * 1.5, bar, form });
-  if (ev === 'long' || ev === 'triple' || ev === 'javelin') {
-    const v = runSpeed(ev, M), gap = hand * slow * v * 1.05 + slip() * v, good = ev === 'javelin' ? spearAngle(wind) : ANGLE, angle = clamp(good + bell(rnd) * hand * 1.3 * climbRate(ev, push), 2, 60), o = { push, gap, angle, form, wind };
-    if (ev === 'long') return longJump(M, o);
-    return ev === 'triple' ? tripleJump(M, { ...o, q: [beatOf(slip()), beatOf(slip())] }) : javelin(M, { ...o, dir: bell(rnd) * 5 });
-  }
-  return ringThrow(ev, M, { push, q: TURN[ev].beats.map(() => beatOf(slip())), dir: (slip() * turnSpeed(ev, 0, []) * 180) / Math.PI, form });
-}
-/** how hard to go: one in the book first, then what is needed @param {{ best: number, round: number, need: number, M: number }} o @param {Rnd} rnd */
-export function pushFor({ best, round, need, M }, rnd) {
-  if (!best) return round > 0 || rnd() < 0.5 ? 0 : 1;
-  return need > M || rnd() < 0.25 ? 2 : 1;
-}
-/** how hard to go at a bar @param {number} bar @param {number} M */
-export const pushAt = (bar, M) => { if (bar > M * 0.985) return 2; return bar > M * 0.955 ? 1 : 0; };
 /** numbers that come out the same from the same seed @param {number} seed @returns {Rnd} */
 export const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
