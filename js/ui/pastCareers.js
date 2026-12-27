@@ -32,7 +32,7 @@ function coachBody(p) {
   return { season, html: `${p.trophies.length ? `<div class="chips">${p.trophies.map(([l, place, s]) => `<span class="trophy ${trophyCls(place)}"><i></i>${esc(l)}, S${s}</span>`).join('')}</div>` : ''}
     ${all.length ? panel('Seasons', seasonRows(p.id, all, season)) : ''}
     ${p.cut && p.hist.length ? panel('Seasons', ul(p.hist.map((h) => `Season ${h.s}, ${h.team}: goal ${h.met ? 'met' : 'missed'}${h.rank ? `, ranked ${ordinal(h.rank)}` : ''}`))) + (p.honors.length ? panel('Honors', ul(p.honors.map((h) => `S${h[0]}: ${h[2]}`))) : '') : ''}
-    ${p.recs.length ? panel('Program records', tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], p.recs.map(([l, t, who, s, meet, dec]) => `<tr><td>${esc(l)}</td><td class="r">${fmtTime(t, dec)}</td><td>${esc(who)}</td><td class="opt muted">${s ? `S${s}` : 'As a runner'}, ${esc(meet)}</td></tr>`).join(''), 'res')) : ''}
+    ${p.recs.length ? panel('Program records', tableHtml(['Event', ['Mark', 'class="r"'], 'Who', ['When', 'class="opt"']], p.recs.map(([l, t, who, s, meet, dec]) => `<tr><td>${esc(l)}</td><td class="r">${typeof t === 'string' ? esc(t) : fmtTime(t, dec)}</td><td>${esc(who)}</td><td class="opt muted">${s ? `S${s}` : 'As a runner'}, ${esc(meet)}</td></tr>`).join(''), 'res')) : ''}
     ${p.people.length ? panel('Runners coached', tableHtml(['Runner', ['Years', 'class="r"'], 'Best'], p.people.map(([n, team, y, tr, best]) => `<tr><td>${esc(n)}<br><small class="muted">${esc(team)}</small></td><td class="r">${y}</td><td>${esc(best) || '—'}${tr ? `<br><small class="muted">${tr === 1 ? '1 trophy' : `${tr} trophies`}</small>` : ''}</td></tr>`).join(''), 'res')) : ''}` };
 }
 /** @param {PastTeam} p @returns {Body} */
