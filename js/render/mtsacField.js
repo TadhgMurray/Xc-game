@@ -98,6 +98,8 @@ export function raiseTrack(v, G) {
 const CAMPUS = [[118, 68], [-20, -5], [-32, -92], [36, -148], [118, -92], [165, -108], [262, -264], [298, -248], [336, -212], [338, -176], [352, -160], [352, 55], [330, 74]];
 /** the land's heights as drawn: 1.8 times over, from the height the course has beside it */
 const HIGH = 1.8, LOW = 2.6;
+/** and no more than this over the land's own height: the knoll by the gymnasium came out higher than anything the course goes near */
+const KNOLL = 203.2;
 /**
  * The campus's ground as the scan has it (tools/lidar/regrade.py). Fitted to the course's profile it bent to that over some 60 m,
  * and the level decks and courts by it stood in a slope. Picture only: by the course it is left as it is.
@@ -109,10 +111,11 @@ export function levelCampus(v, G, dem) {
   for (let j = Math.max(0, Math.floor((-280 - G.y0) / G.C)); j <= Math.min(G.ny, (85 - G.y0) / G.C); j++) for (let i = Math.max(0, Math.floor((-45 - G.x0) / G.C)); i <= Math.min(G.nx, (365 - G.x0) / G.C); i++) {
     const x = G.x0 + i * G.C, y = G.y0 + j * G.C, o = outside(x, y, CAMPUS);
     if (o >= 12) continue;
+    const h = dem(x, y);
     let d = Infinity;
     for (let k = 0; k < P.length; k += 3) d = Math.min(d, Math.hypot(P[k] - x, P[k + 1] - y) - P[k + 2]);
-    G.Z[j * N + i] += (dem(x, y) * HIGH - LOW - G.Z[j * N + i]) * clamp((d - 2.5) / 5, 0, 1) * (1 - o / 12);
+    G.Z[j * N + i] += (Math.min(h * HIGH - LOW, h + KNOLL) - G.Z[j * N + i]) * clamp((d - 2.5) / 5, 0, 1) * (1 - o / 12);
   }
 }
 /** the shapes these are worked out from, as numbers (what the ground is kept under: groundStore.js) */
-export const RAISED = [...EDGE.flat(), FROM, ...CAMPUS.flat(), HIGH, LOW];
+export const RAISED = [...EDGE.flat(), FROM, ...CAMPUS.flat(), HIGH, LOW, KNOLL];
