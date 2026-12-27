@@ -5,6 +5,7 @@
 // the same figures as the other styles (runner.js), so falls, dips, hills and barriers still
 // read. Unusual poses (a fall, a dip, a barrier) are baked fresh each frame.
 
+import { sprintArt } from './sprintArt.js';
 import { Lately } from './lately.js';
 import { drawRunnerFigure, drawRunnerBack, drawSpectator, drawSpectatorFront, kitFor, turnOf } from './runner.js';
 import { bake, frameOf, phaseOf } from './pixel.js';
@@ -76,7 +77,7 @@ const FAST = Math.PI / 8, AHEAD_BY = 4;
  * @param {number} k
  */
 const pband = (k) => (k < 12 ? Math.max(1, Math.round(k)) : Math.round(12 * 1.12 ** Math.round(Math.log(k / 12) / Math.log(1.12))));
-const headband = (/** @type {DrawnRunner} */ r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
+export const headband = (/** @type {DrawnRunner} */ r) => r.ath.look.hairStyle !== 'cap' && hash(r.ath.id ?? r.ath.name ?? '') % 6 === 0;
 /** @param {string} s */
 function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 /**
@@ -768,6 +769,7 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- the call shape scene.js uses
   side(ctx, r, x, y, kpx, o, poseFn) {
+    if (r.tp && sprintArt.side) { sprintArt.side(this, ctx, r, x, y, kpx); return true; }
     const f = this.f, fast = this.sc.timeScale >= 8, crew = this.toWorker();
     if (fast && crew) this.most = 0; // (the workers make them: here one a frame at most)
     const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
@@ -1090,6 +1092,7 @@ export class PixelPeople {
    */
   // eslint-disable-next-line max-params -- the call shape chase.js uses
   back(ctx, r, x, y, s, o, ang = 0) {
+    if (r.tp && sprintArt.back) { sprintArt.back(this, ctx, r, x, y, s); return true; }
     const f = this.f, w = behindOf(r, o), kTrue = s * this.sc.dpr * f, big = this.tooBig(kTrue / f);
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
     const k = (big ? pband(this.art.height * 0.78) : this.sizeFor(r, kTrue / f)) * f;

@@ -286,7 +286,7 @@ export function trackMarks(course) {
   const out = [];
   /** [lap position of lane 1, meters added per lane outward, color, kind, first lane] */
   /** @type {[number, number, string, MarkKind, number?][]} */
-  const plan = g.indoor
+  const plan = /** @type {[number, number, string, MarkKind, number?][] | undefined} */ (course.painted) ?? (g.indoor
     ? [
       [0, 3.6 * f * 2, '#ffffff', 'line', 2], // 200 m start
       [g.bend, 0, '#2f9e4a', 'line', 2], // the break line
@@ -299,7 +299,7 @@ export function trackMarks(course) {
       [300 - 10, 3.52, '#f2c230', 'bar'], [300 + 20, 3.52, '#f2c230', 'bar'], // 4x100 m zones
       [390, 0, '#2f6fd6', 'bar'], [10, 0, '#2f6fd6', 'bar'], // 4x400 m zones
       [100, 3.52, '#f2c230', 'tri'],
-    ];
+    ]);
   for (const [p, st, col, kind, from = 1] of plan) {
     for (let k = from; k <= g.lanes; k++) out.push({ p: (((p + st * (k - 1)) % L) + L) % L, k, col, kind });
   }
