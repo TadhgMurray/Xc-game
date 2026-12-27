@@ -774,7 +774,9 @@ function bale(sc, ctx, b) {
 /** how a runner moves this frame: the stride on, how hard, leaning how far, and off the ground
  * how high (hay, a barrier, the water) @param {Scene} sc @param {Drawn} r @param {number} dt */
 function motion(sc, r, dt) {
-  const race = sc.race, tr = sc.track, intensity = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
+  const race = sc.race, tr = sc.track, hard = r.vEq / r.ph.cs, walk = r.done && r.v < 2.6;
+  // (an easy stride for whoever is spent or has finished and is jogging down)
+  const intensity = (r.done || r.bonk) && hard < 1.08 ? 0.75 : Math.max(1, hard);
   const g = tr.grade[tr.idx(clamp(r.s, 0, tr.D))], cad = walk ? 0.9 : 0.55 + r.v * 0.18 + clamp(g, 0, 0.2) * 1.6;
   if (r.v > 0.05 || !race.t) sc.stride(r, dt * cad * TAU * Math.min(sc.timeScale, 2.5) * (r.v > 0.05 ? 1 : 0));
   const leanOn = (/** @type {number} */ gr) => (walk ? 0.03 : 0.12 + clamp(gr * 2.6, -0.12, 0.34) + (intensity > 1.2 ? 0.05 : 0) - (r.bonk ? 0.05 : 0));
@@ -828,7 +830,7 @@ function ring(sc, ctx, r, [x, y], kpx) {
 /** mud and splashes off the feet, breath in the cold @param {Scene} sc @param {Drawn} r @param {number} dt */
 function kick(sc, r, dt) {
   const tr = sc.track, i = tr.idx(clamp(r.s, 0, tr.D)),
-    foot = Math.sin(r.phase) > 0.95 || Math.sin(r.phase + Math.PI) > 0.95;
+    foot = Math.abs(Math.cos(r.phase)) > 0.95; // (a foot lands each half turn: gait.js)
   if (foot && tr.mudAt(i) > 0.45 && Math.random() < 0.35 * sc.timeScale ** -0.3) sc.emit('mud', r, 2);
   if (tr.obst[i] > 1.1 && tr.obst[i] < 1.3 && foot && Math.random() < 0.5) sc.emit('splash', r, 3);
   if (sc.cold && Math.random() < dt * 1.2) sc.emit('breath', r, 1);
