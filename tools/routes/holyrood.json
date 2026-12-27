@@ -68,6 +68,24 @@
   }
  },
  "races": {
+  "10000": {
+   "who": "our own: one short lap and six long",
+   "official": 10000.0,
+   "run": [
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500]
+   ],
+   "length": 9946,
+   "source": "one short lap, then six long ones, from the real start",
+   "ours": true
+  },
   "8000": {
    "who": "men",
    "official": 8000.0,
@@ -85,6 +103,23 @@
    ],
    "length": 7892,
    "source": "Great Edinburgh XCountry course map in the 2017 Scottish Inter-District program, drawn on an aerial photo: the 1 km and 1.5 km laps and the table of laps"
+  },
+  "5000": {
+   "who": "our own: two short laps and two long",
+   "official": 5000.0,
+   "run": [
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 586],
+    ["Across the Parade Ground"],
+    ["lap", 1438, 1500],
+    ["lap", 0, 1500],
+    ["lap", 0, 1500]
+   ],
+   "length": 4892,
+   "source": "two short laps, then two long ones, from the real start",
+   "ours": true
   }
  }
 }

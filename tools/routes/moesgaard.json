@@ -139,6 +139,19 @@
    "length": 5963,
    "source": "World Championships 2019 team manual, the course on an aerial photo with its marked meters and the table of laps",
    "ours": true
+  },
+  "5000": {
+   "who": "our own: from the real start, two and a half laps to the straight in the far field",
+   "official": 5000.0,
+   "run": [
+    ["The Start Field"],
+    ["lap", 56, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 980]
+   ],
+   "length": 4940,
+   "source": "from the real start, two and a half laps to the straight in the far field",
+   "ours": true
   }
  }
 }
