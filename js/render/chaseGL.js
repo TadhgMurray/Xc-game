@@ -2478,13 +2478,13 @@ export class GroundGL {
       + fy * ((fy >= 0 ? P[i + 3] : P[i + 6]) - pl[1])
       + fz * ((fz >= 0 ? P[i + 4] : P[i + 7]) - pl[2]);
   }
-  /** the grass, over the ground drawn @param {number} dpr @param {number} fogD @param {number} fogK @param {number} snow @param {number[]} sky */
-  drawGrass(dpr, fogD, fogK, snow, sky) {
+  /** the grass, over the ground drawn @param {number} dpr @param {number} fogD @param {number} fogK @param {number} snow @param {number[]} sky @param {boolean} pre */
+  drawGrass(dpr, fogD, fogK, snow, sky, pre) { // eslint-disable-line max-params
     const v = this.v, g = this.grass, scn = v.scn;
     if (!scn || !g.ready()) return;
     const th = scn.grassOf(), unit = dpr * 3; // (three of the page's pixels to one of the picture's, on most screens: as thick on every one)
     g.look(v.cam, v.F * unit, th, this.sees);
-    g.draw(v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, sky, fogD, fogK, snow, unit }, th);
+    g.draw(v, { w: this.cv.width, h: this.cv.height, dpr, za: +Z_A, zb: +Z_B, sky, fogD, fogK, snow, unit, pre }, th);
   }
   /** whether any of a box (seen's) can be seen @type {(P: Float32Array, i: number) => boolean} */
   sees = (P, i) => this.seen(P, i) && !this.hid(P, i, 0, 0);
@@ -2611,7 +2611,7 @@ export class GroundGL {
       }
     }
     gl.bindVertexArray(null);
-    if (tufts || pre) this.drawGrass(dpr, fogD, fogK, sn, sky);
+    if (tufts || pre) this.drawGrass(dpr, fogD, fogK, sn, sky, pre);
     this.drawFans(dpr, tufts || pre);
     if (pre) return;
     if (ONE_COPY) this.owed = true; else this.blitGL(ctx, 0, 0, this.cv.width, this.cv.height);

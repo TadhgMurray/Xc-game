@@ -374,7 +374,7 @@ export class GrassGL {
   }
   /**
    * This frame's drawn over the ground, among what is in the picture by its depth. @param {{ cam: { x: number, y: number, z: number }, cx: number, cyS: number, F: number,
-   * cy_: number, sy_: number, cp_: number, sp_: number }} v @param {{ w: number, h: number, dpr: number, za: number, zb: number, sky: number[], fogD: number, fogK: number, snow: number, unit: number }} o za, zb: how
+   * cy_: number, sy_: number, cp_: number, sp_: number }} v @param {{ w: number, h: number, dpr: number, za: number, zb: number, sky: number[], fogD: number, fogK: number, snow: number, unit: number, pre: boolean }} o pre: seen by nobody, a square of each enough; za, zb: how
    * its depths go @param {{ dry: boolean, fall: boolean, Q: number, C: Float32Array }} th
    */
   draw(v, o, th) {
@@ -395,14 +395,14 @@ export class GrassGL {
       if (!n) continue;
       this.on(L);
       gl.vertexAttribPointer(1, 4, gl.FLOAT, false, ROW * 4, a * ROW * 4); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, ROW * 4, a * ROW * 4 + 16);
-      gl.drawElementsInstanced(gl.TRIANGLES, RUN * 6, gl.UNSIGNED_SHORT, 0, n);
+      gl.drawElementsInstanced(gl.TRIANGLES, RUN * 6, gl.UNSIGNED_SHORT, 0, o.pre ? 1 : n);
     }
     if (this.ns) { // (the straw: one a row, on the first land, its squares' numbers all the same)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sbuf);
       if (this.ns * 4 > this.scap) { this.scap = this.S.length; gl.bufferData(gl.ARRAY_BUFFER, this.scap * 4, gl.DYNAMIC_DRAW); }
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.S, 0, this.ns * 4);
       this.on(L0); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0); gl.disableVertexAttribArray(2); gl.vertexAttrib4f(2, 2, 1, 0, 1);
-      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, this.ns); gl.enableVertexAttribArray(2);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, o.pre ? 1 : this.ns); gl.enableVertexAttribArray(2);
     }
     gl.activeTexture(gl.TEXTURE0); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
   }

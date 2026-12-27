@@ -4,7 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
-import { farSteps, standItems, standSteps, standsNow } from './standers.js';
+import { bakeFar, farSteps, standItems, standSteps, standsNow } from './standers.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
@@ -1013,7 +1013,7 @@ export class ChaseView {
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
       const t0 = performance.now();
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
-      if (this.glWarm) restWorkers();
+      if (this.glWarm) { if (this.stand && !this.stand.far) bakeFar(this.stand); restWorkers(); }
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
       // (and then who stands along the way)
       else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || !this.standSoon(t0, Math.min(cap, 16)))) goOn();

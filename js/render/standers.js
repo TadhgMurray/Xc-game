@@ -6,15 +6,16 @@
 
 import { clamp } from '../util.js';
 import { barrier, standing, tentPeople } from './chaseProps.js';
-import { job, wait } from './buildPool.js';
+import { job, restWorkers, wait } from './buildPool.js';
+import { drive } from './ground.js';
 import { blocksTo } from './farFans.js';
 import { lampsOf } from './light.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
 /** L: them; X: where each stands and how far around it reaches (x, y, z, r); A: from which meter of the lens's to which each is there; B: how big (of the
- * picture's pixels a meter) a fan is one of far's up to (farFans.js: those are drawn with the ground, once far is there: baking); of: what they were worked out for
- * @typedef {{ of: unknown[], L: Item[], X: Float64Array, A: Float64Array, B: Float64Array, far: import('./farFans.js').Baked | null, baking: import('./buildPool.js').Job }} Standers */
+ * picture's pixels a meter) a fan is one of far's up to (farFans.js: those are drawn with the ground, once far is there: baking, their pictures being made of args); of: what they were worked out for
+ * @typedef {{ of: unknown[], L: Item[], X: Float64Array, A: Float64Array, B: Float64Array, far: import('./farFans.js').Baked | null, args: any[], baking: import('./buildPool.js').Job | null }} Standers */
 
 /** @param {import('../sim/track.js').Track} tr @param {string} type */
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
@@ -105,25 +106,27 @@ export function* standSteps(v) {
     }
   }
   if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
-  // (the small pictures of them all: on a worker, while the view goes on being made)
-  return { of, far: null, baking: job('farFans', [F, v.sc.sunDir ?? 1]), B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
+  return { of, far: null, args: [F, v.sc.sunDir ?? 1], baking: null, B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
 }
 
 /** whether those worked out are for what there is now @param {View} v */
 export const standsNow = (v) => { const W = v.stand; return !!W && asked(v).every((q, i) => q === W.of[i]); };
+/** the small pictures of the far fans begun, on a worker: once the ground is made (the race waits on that, and these kept the workers from it) @param {Standers} W */
+export const bakeFar = (W) => (W.baking ??= job('farFans', W.args));
 /** the far fans' pictures waited for @param {Standers} W @returns {Generator<unknown, void>} */
-export function* farSteps(W) { W.far ??= yield* wait(W.baking); }
+export function* farSteps(W) { W.far ??= yield* wait(bakeFar(W)); }
 
 /** those of them the lens can see, onto items @param {View} v @param {Item[]} items @param {number} cs */
 export function standItems(v, items, cs) {
   if (!standsNow(v)) { // (not made with the view: all of it now)
-    const g = standSteps(v);
-    let r = g.next();
-    while (!r.done) r = g.next();
-    v.stand = r.value; r.value.baking.sent = false;
-    for (const f = farSteps(r.value); !f.next().done;);
+    v.stand = drive(standSteps(v));
+    drive(farSteps(v.stand));
   }
   const W = /** @type {Standers} */ (v.stand);
+  if (!W.far) { // (nothing waited for them: no rehearsal where there's no graphics card, chase.js)
+    const j = bakeFar(W);
+    if (j.done) { W.far = j.value; restWorkers(); } else if (!j.sent) drive(farSteps(W));
+  }
   const { L, X, A, B: small } = W, cx = v.cam.x, cy = v.cam.y;
   const far = farthest(v, v.artUnit()), R2 = far * far, art = (v.F * v.artUnit()) / 3, cards = v.glv?.fans.ok !== false && v.sc.pixel, pp = v.sc.pp;
   if (pp) pp.blocksFar = !!cards;
