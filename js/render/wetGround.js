@@ -39,16 +39,14 @@ vec3 wetOf(vec3 c, vec4 w, vec3 N) {
   float soil = w.y + w.z, hard = w.x > 0.2 ? 0.0 : clamp(1.0 - w.x - soil, 0.0, 1.0) * (w.y > 0.002 && w.y < 0.004 ? 0.0 : 1.0);
   soil *= 1.0 - step(0.2, w.x);
   if (hard + soil < 0.05 || vD > 220.0) return c * (1.0 - uWet * (hard * 0.2 + soil * 0.12));
+  float red = clamp((max(c.r, c.b) - min(c.g, c.b)) * 4.0 - 0.6, 0.0, 1.0) * hard; // (a red track stays red and shines evenly: it is laid to drain, so nothing stands on it)
   float at = mix(0.68 - 0.08 * uWet, 0.56, hard), any = max(hard, soil);
   vec2 lay = textureLod(tPool, vP.xy * 0.015625, 0.0).rg; // (how soon water stands there, and a grain)
-  float deep = lay.x - at, damp = clamp(deep * 8.0 + 1.0, 0.0, 1.0); // (darker around it, before the water starts)
-  float red = clamp((max(c.r, c.b) - min(c.g, c.b)) * 4.0 - 0.6, 0.0, 1.0) * hard; // (a red track stays red)
-  float lies = clamp(deep * (7.7 + 14.0 * red), 0.0, 1.0); lies *= lies * (3.0 - 2.0 * lies) * clamp((N.z * N.z / dot(N, N) - 0.865) * 9.0, 0.0, 1.0) * any * min(uWet * 2.0, 1.0);
+  float deep = lay.x - at, damp = clamp(deep * 8.0 + 1.0, 0.0, 1.0) * (1.0 - red); // (darker around it, before the water starts)
+  float lies = clamp(deep * 7.7, 0.0, 1.0); lies *= lies * (3.0 - 2.0 * lies) * clamp((N.z * N.z / dot(N, N) - 0.865) * 9.0, 0.0, 1.0) * any * min(uWet * 2.0, 1.0) * (1.0 - min(red * 1.6, 1.0));
   c *= 1.0 - uWet * (hard * (0.24 - 0.14 * red) + soil * 0.14 + 0.1 * damp * any);
-  // (a puddle on it is water, not dust: no red comes through, more of the sky in it, a dark wet rim around it)
-  c = mix(c * (1.0 - 0.34 * red * uWet * clamp(deep * 22.0 + 1.0, 0.0, 1.0)), vec3(0.29, 0.28, 0.27), lies * red);
   vec3 d = vP - uCam; float l = inversesqrt(max(dot(d.xy, d.xy), 0.25)), t = d.z * l, g = 1.0 / (1.0 + t * t); g *= g;
-  float F = uWet * (hard * (0.12 + 0.4 * g) * (1.0 - 0.75 * red) * (1.0 - lies) + lies * (0.28 + 0.44 * g + 0.2 * red));
+  float F = uWet * (hard * (0.12 + 0.4 * g) * (1.0 - 0.45 * red) * (1.0 - lies) + lies * (0.28 + 0.44 * g));
   // (a loop run once or not at all: where there is no graphics card, an if is worked out both ways, and most dirt has nothing in it to see)
   for (float k = step(0.02, F); k > 0.0; k -= 1.0) {
     // (what stands by a course is some 50 m off: what is seen at the ground's own angle turned up is that much further down it)

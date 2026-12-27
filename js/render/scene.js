@@ -17,6 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
+import { wetShades } from './wetTrack.js';
 import { dayCourse } from './dayLook.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
@@ -533,7 +534,7 @@ export class Scene {
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
     const newQ = () => {
-      const q = new Quantizer(scenePalette(this.theme, this.course, gray), laidGrays(this.theme));
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme));
       if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };

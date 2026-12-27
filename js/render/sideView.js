@@ -5,6 +5,7 @@
 import { sideSnow, ropeHex } from './snow.js';
 import { underRoof } from './barn.js';
 import { trackColor } from './xcTracks.js';
+import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { sideCoach } from './coachFigure.js';
 import { clamp, mix, shade, rgba } from '../util.js';
 import { computePose, drawRunnerFigure, drawSpectator, kitFor, fallAmount } from './runner.js';
@@ -555,7 +556,7 @@ function surfaceColor(sc, i, graded = true) {
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),
     paved: sc.course.id === 'cinque' ? '#9b9184' : '#7f7d78', gravel: '#a39a8a', sand: '#d8c39a',
-    track: sc.course.surface ?? trackColor({ sc }) ?? '#b5523b',
+    track: wetColor(sc.course.surface ?? trackColor({ sc }) ?? '#b5523b', trackWet(sc), wetSky(sc), 0.4),
   };
   let c = col[t] ?? th.grass;
   const mud = tr.goingAt(i)?.firm ?? tr.mudAt(i); // mud lines: the ground beside the churned line

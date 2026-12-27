@@ -10,6 +10,7 @@ import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 import { SIDE } from './sceneryShared.js';
 import { VIEW } from './viewOpts.js';
 import { seenBelow } from './wetGround.js';
+import { trackWet } from './wetTrack.js';
 import { bareAt, onGround, onRoad } from './xcTracks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -85,11 +86,23 @@ export function drawRunner(v, F, r, { s }) {
   if (gl) gl.light(barnLight(sc.track.features, r.s, off, roof, v.sunIn));
   const g = /** @type {any} */ (F.ctx).isRec ? /** @type {any} */ (F.ctx).g : null, k = g?.wet > 0 && hop <= 0 && !r.fall && r !== sc.ghost && !roof ? seenBelow(g.wet, hardUnder(v, r, off), p.d) : 0;
   if (k) { const m = /** @type {any} */ (F.ctx).m, B = g.below; B.k = k; B.y = m[3] * p.y + m[5]; B.level = m[3] * (v.cyS - (v.F * v.sp_) / v.cp_) + m[5]; B.d = p.d; }
+  const low = !g && hop <= 0 && !r.fall && r !== sc.ghost ? seenBelow(trackWet(sc), 'track', p.d) * 0.6 : 0;
+  if (low) turned(v, F.ctx, r, low);
   figure(v, F.ctx, r, FIG);
   if (k) g.below.k = 0;
   if (gl) gl.light(1);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
 }
+/** in the wet track of a stadium (all of it on the canvas): their own picture once more, feet to feet @param {View} v @param {Ctx} ctx @param {Runner} r @param {number} k how clearly */
+function turned(v, ctx, r, k) {
+  const { p } = FIG, st = v.sc.steady, a0 = ctx.globalAlpha;
+  ctx.save(); ctx.translate(0, 2 * p.y); ctx.scale(1, -1);
+  // (not told of to who holds them still: it isn't them)
+  v.sc.steady = NOBODY; LOW.k = k;
+  try { figure(v, ctx, r, FIG); } finally { v.sc.steady = st; LOW.k = 0; ctx.restore(); ctx.globalAlpha = a0; }
+}
+/** what is told instead: as one who holds nobody @type {any} */ const NOBODY = { x: 0, y: 0 };
+/** how clearly the one being drawn is seen in the ground (0: it is they themselves) */ const LOW = { k: 0 };
 /** the ground each runner was last on, asked again every half a meter @type {WeakMap<Runner, { s: number, terr: string }>} */ const UNDER = new WeakMap();
 /** the ground a runner is on: the course's own, or grass where that is drawn as the land it lies on and no road or path is there @param {View} v
  * @param {Runner} r @param {number} off */
@@ -298,16 +311,16 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
   if (sc.pp) {
     // the pixel style: a baked sprite, always solid (a see-through runner read as a glitch, two
     // figures smeared into each other); from off to one side, or around a bend, three-quarter on
-    if (a0 !== 1) ctx.globalAlpha = 1;
+    if (LOW.k) ctx.globalAlpha = LOW.k; else if (a0 !== 1) ctx.globalAlpha = 1;
     if (r === sc.ghost) ctx.globalAlpha = GHOST_A; else if (VIEW.see && covers) ctx.globalAlpha = fade; // (asked for: the race's settings)
     v.sideTo(q.a, off);
     const ang = angDiff(Math.atan2(q.a.ty, q.a.tx), Math.atan2(SIDE[1] - v.cam.y, SIDE[0] - v.cam.x));
     opts.turn = turnOf(ang, p.k);
     if (!sc.pp.back(ctx, r, p.x, p.y, p.k, opts, ang)) drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look,
         kitFor(r.team), { ...opts, turn: 0 }); // (this one never was turned)
-  } else if (covers) ghost(sc, ctx, r, p, { fade, opts });
+  } else if (covers && !LOW.k) ghost(sc, ctx, r, p, { fade, opts });
   else {
-    ctx.globalAlpha = r === sc.ghost ? GHOST_A : haze;
+    ctx.globalAlpha = LOW.k || (r === sc.ghost ? GHOST_A : haze);
     drawRunnerBack(ctx, p.x, p.y, p.k, r.phase, r.ath.look, kitFor(r.team), opts);
   }
   if (xform) ctx.restore();

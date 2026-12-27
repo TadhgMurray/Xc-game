@@ -305,7 +305,7 @@ function hourRow(st, { trk }) {
 }
 /** the weather: random, or one of what comes there on race day @param {QuickState} st @param {Settled} s */
 function wxRow(st, { trk }) {
-  const opts = trk ? [] : wxChoices(courseOf(st.course)), on = st.wx && opts.some(([k]) => k === st.wx) ? st.wx : 'random';
+  const opts = wxChoices(courseOf(trk ? st.track : st.course)), on = st.wx && opts.some(([k]) => k === st.wx) ? st.wx : 'random';
   return opts.length ? `<div><span class="label">Weather</span><div class="seg" data-k="wx">${segButtons([['random', 'Random'], ...opts], on)}</div></div>` : '';
 }
 /** @param {QuickState} st @param {Settled} s @returns {import('./facts.js').Fact[]} */
@@ -543,7 +543,7 @@ export function soloRace(rng, st) {
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9), ...(st.hour ? { hour: st.hour } : {}) };
-  if (st.wx && !trk) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
+  if (st.wx) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
   return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }
 

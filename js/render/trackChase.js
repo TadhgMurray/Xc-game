@@ -8,6 +8,7 @@ import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
 import { detourDepth } from '../sim/trackEvents.js';
 import { standPush } from './steeple.js';
 import { standAt, standKind } from './stadium.js';
+import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 import {
   seatsFor, crowdAt, paintStand, paintAds, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, AD_COLS, SAND, MAT_BLUE,
@@ -240,7 +241,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const w = view.vergeW(a);
   view.poly(ctx, [edge(a, a.hw + 3 + pA, 0), edge(b, b.hw + 3 + pB, 0), edge(b, b.hw + w, 0), edge(a, a.hw + w, 0)], fog(th.grass, d), true);
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
-  view.poly(ctx, apron, fog(shade(sc.course.surface ?? SURFACE, -0.08), d), true); // (its joins closed: no grass between)
+  view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s), st = standAt(sc.course, lp), o0 = a.hw + 3.5;
   /** @type {Side['quad']} */
   const quad = (o1, h1, o2, h2, col) => {
@@ -456,7 +457,7 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   if (!view.poly(ctx, curb, view.indoor ? th.grass : shade(th.grass, -0.04))) return;
   /** @type {Ground} */
   const G = {
-    view, ctx, I, fog, z, surf: sc.course.surface ?? SURFACE,
+    view, ctx, I, fog, z, surf: surfaceNow(sc, 0.6),
     fogP: (q, col) => {
       const c = view.proj(...q[0]);
       view.poly(ctx, q, c ? fog(col, c.d) : col);
@@ -591,6 +592,8 @@ function infieldWater({ view, I, surf, fogP }, S) {
     mix('#9fc4cf', view.sc.theme.sky[0], 0.4));
 }
 
+/** the surface as it is today @param {any} sc @param {number} k as wetColor's */
+function surfaceNow(sc, k) { const w = trackWet(sc), c = sc.course.surface ?? SURFACE; return w ? wetColor(c, w, wetSky(sc), k) : c; }
 // ------------------------------------------------------------------ the lanes
 /**
  * The track along one segment: lane one's wear, the painted marks, the lane numbers, then the
@@ -604,7 +607,7 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
   /** @param {number} l0 @param {number} l1 @param {string} col */
   const strip = (l0, l1, col) => view.poly(ctx, [edge(a, -a.hw + l0 * lwA, 0.025), edge(b, -b.hw + l0 * lwB, 0.025),
     edge(b, -b.hw + l1 * lwB, 0.025), edge(a, -a.hw + l1 * lwA, 0.025)], col);
-  if (d < 160) strip(0.12, 0.88, fog(shade(sc.course.surface ?? SURFACE, -0.08), d));
+  if (d < 160) strip(0.12, 0.88, fog(shade(surfaceNow(sc, d / 70), -0.08), d));
   const L = view.lap, pa = view.lapPos(a.s), len = b.s - a.s;
   const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // meters from a to lap position p
   if (d < 220) laneMarks(view, ctx, { a, b, d, edge, fog, lw: [lwA, lwB], ahead });
@@ -693,7 +696,7 @@ function numberSheet(n) {
 export function chaseTrackGrain(view, ctx, cs) {
   const sc = view.sc;
   if (sc.gfx !== 'real') return;
-  const surf = sc.course.surface ?? SURFACE, paths = [new Path2D(), new Path2D()];
+  const surf = surfaceNow(sc, 0.8), paths = [new Path2D(), new Path2D()];
   for (let m = Math.ceil(cs + 1); m < cs + 18; m++) {
     const z = view.z(m), hw = view.hw(m), n = Math.round(view.lapPos(m));
     for (let j = 0; j < 10; j++) {

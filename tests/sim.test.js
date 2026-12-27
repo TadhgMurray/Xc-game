@@ -135,6 +135,7 @@ await import('./routeFiles.test.js');
 await import('./weather.test.js');
 await import('./forecast.test.js');
 await import('./snow.test.js');
+await import('./trackWeather.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching

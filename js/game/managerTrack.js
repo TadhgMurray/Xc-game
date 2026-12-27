@@ -29,6 +29,7 @@ import { divFor } from './career.js';
 import { ratingOf } from './bests.js';
 import * as T from './track.js';
 import * as I from './indoor.js';
+import { trackForecastFor } from './weekWeather.js';
 import { awardFor } from './ceremony.js';
 import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
@@ -331,7 +332,7 @@ export function buildRace(d, meet, k) {
     .filter((x) => x.athletes.length);
   const { entrants, teams } = T.trackField(teamView(d), meet, ev, include, rng);
   const race = new Race({ course: T.venueCourse(meet), divKey: divOf(d), distance: ev, entrants, teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet) });
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)) });
   return Object.assign(race, { mgrKey: k });
 }
 /**
@@ -347,7 +348,7 @@ function buildRelay(d, meet, k, key, ids) {
   const ath = legs.at(0), mates = legs.slice(1);
   if (!ath) throw new Error('a relay with no legs');
   const c = { tier: d.tier, sex: d.sex, team: d.team, ath, mates };
-  const opts = { course: T.venueCourse(meet), divKey: divOf(d), seed: d.seed + d.season * 1019 + d.wi * 29 + 13 };
+  const opts = { course: T.venueCourse(meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)), divKey: divOf(d), seed: d.seed + d.season * 1019 + d.wi * 29 + 13 };
   const race = CR.buildCareerRelay(c, meet, { key, leg: 0, mates: ids }, opts);
   for (const r of race.runners) { r.isPlayer = false; r.ctrl = null; }
   race.playerIds.clear();

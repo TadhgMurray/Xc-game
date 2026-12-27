@@ -12,6 +12,7 @@ import * as K from '../game/career.js';
 import { divOf, divName } from '../game/programs.js';
 import * as T from '../game/track.js';
 import * as I from '../game/indoor.js';
+import { trackForecastFor } from '../game/weekWeather.js';
 import { wayLine } from '../game/homeState.js';
 import * as CA from '../game/carryOn.js';
 import { isRelayKey, relayLine } from '../game/careerRelay.js';
@@ -68,7 +69,7 @@ export function trackMeetHead(c, meet, en, going) {
   const at = meetTimeText(meet.name, course, evMeters(evs[0] ?? 1609), K.divFor(c.tier, c.sex));
   let tag = meet.big ? ', <span class="tag">Invitational</span>' : '';
   if (meet.champ) tag = ' <span class="tag red">Championship</span>';
-  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${at && `${at}, `}${course.temp}°C, ${esc(course.weather)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${wayHtml(going ? '' : evs.map((ev) => [ev, wayLine(meet, Number(ev))]).filter((x) => x[1])
+  return `<h3>${esc(meet.name)}</h3><p class="wk-where">${set ? `<b>${esc(set)}</b> ` : ''}${esc(course.name)}, ${esc(course.place)}, ${at && `${at}, `}${fcText(trackForecastFor(c, meet, course), course)}${tag}${meet.needs ? ' <span class="tag">Qualifiers only</span>' : ''}</p>${wayHtml(going ? '' : evs.map((ev) => [ev, wayLine(meet, Number(ev))]).filter((x) => x[1])
     .map(([ev, t], _, all) => (all.length > 1 ? `${eventName(ev)}: ${t}` : t)).join(' '))}${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
