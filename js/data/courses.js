@@ -182,6 +182,7 @@ export const TRACKS = [
     blurb: 'Built on top of a parking lot. Warm nights here have brought world records.',
     meets: 'Herculis (Diamond League)',
     lap: 400, mud: 0, temp: 25, weather: 'clear',
+    mild: { div: 'proM', k: 0.25 }, // the men's 5000 m on its warm nights is as fast as Oslo's (means of 12:48 and 12:47, docs/times.md): trackDay.js heatIn
     elev: [[0, 15], [400, 15]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
     stands: [[315.6, 400, 28, 20, 'grand'], [0, 115.6, 18, 12, 'open'], [115.6, 200, 24, 16, 'open'],
       [200, 315.6, 20, 16, 'open']],
@@ -214,7 +215,7 @@ export function courseFor(id) {
   return c;
 }
 
-// `track`: the pro women's own track calibration (trackPhysiology in js/sim/athlete.js).
+// `track`: the pro women's own track calibration, `far`: what the pro men keep of their speed in a long race (trackPhysiology in js/sim/athlete.js).
 // Women's critical speed is 12% below men's, which fits college, high school and World
 // Cross Country results (women 13-16% slower). At the top of the sport the gap on the track
 // is narrower (Diamond League winners about 12%, the world records 10-11%), and with the
@@ -229,7 +230,8 @@ export const DIVISIONS = {
   hsG: { label: 'High school girls', short: 'HS Girls', sex: 'F', dist: 5000, tier: 'hs', key: 'hs' },
   colM: { label: 'College men', short: 'NCAA Men', sex: 'M', dist: 8000, tier: 'college', key: 'colM' },
   colW: { label: 'College women', short: 'NCAA Women', sex: 'F', dist: 6000, tier: 'college', key: 'colW' },
-  proM: { label: 'Senior men', short: 'Senior Men', sex: 'M', dist: 10000, tier: 'pro', key: 'proM' },
+  proM: { label: 'Senior men', short: 'Senior Men', sex: 'M', dist: 10000, tier: 'pro', key: 'proM',
+    far: [[1610, 1], [3000, 1.028], [5000, 1.028], [10000, 1.014]] },
   proW: { label: 'Senior women', short: 'Senior Women', sex: 'F', dist: 10000, tier: 'pro', key: 'proW',
     track: { cs: 1.052, dprime: 0.86, jump: 1 } },
 };

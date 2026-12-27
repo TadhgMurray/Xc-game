@@ -51,7 +51,7 @@ const withCode = (f) => { if (code) f(code); else raceCode().then(f, () => {}); 
  * @typedef {{ kind: 'xc' | 'track', track: string, course: string, ev: Partial<Record<Tier, number | string>>, div: DivKey,
  *   field: FieldKey, role: 'race' | 'watch', level: Level, str: string, name: string, leg?: number | string, players: number,
  *   mp: ReturnType<typeof localPlayers>, screen?: string, rules?: 'race' | 'cuts', cuts?: import('../sim/guillotine.js').CutRule,
- *   hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random' }} QuickState hour: the time of day (none: its meet's own); wx: the
+ *   hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', far?: boolean }} QuickState far: pro men's long track races as they are run now (RaceConfig; none in a race everyone has the same). hour: the time of day (none: its meet's own); wx: the
  *   weather (none: as it was before there was a choice), for the races everyone has the same: daily.js, sameRunner.js)
  */
 /** @typedef {{ team: Team, athletes: NewAthlete[] }} Entry */
@@ -281,7 +281,7 @@ export function quickState(s, preset) {
   return {
     kind, track: kept(preset.track ?? s.track, 'hayward'), ev: s.ev && typeof s.ev === 'object' ? s.ev : {}, course: kept(preset.course ?? s.course, 'vcp'), div: s.div && Object.hasOwn(DIVS, s.div) ? s.div : 'hsB', // (a damaged save kept the page from opening)
     field: s.field ?? 'inv', role: s.role ?? 'race', rules: s.rules === 'cuts' ? 'cuts' : 'race', cuts: cutRule(s.cuts) ?? 'standard', level: LEVELS.some((l) => l.k === s.level) ? /** @type {QuickState['level']} */ (s.level) : 'star', str: s.str && s.str in STRENGTHS ? s.str : 'allround',
-    name: s.name ?? 'Jordan Reyes', leg: s.leg, hour: cleanPick(s.hour) ?? 'random', wx: cleanWx(s.wx) ?? 'random', players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
+    name: s.name ?? 'Jordan Reyes', leg: s.leg, hour: cleanPick(s.hour) ?? 'random', wx: cleanWx(s.wx) ?? 'random', far: true, players: clamp(Number(s.players) || 1, 1, 4), mp: localPlayers(s.mp), screen: s.screen,
   };
 }
 /** the course picked, so the page opens on it next time, raced or not (the rest is kept once it's raced) @param {QuickState} st */
@@ -543,7 +543,7 @@ export function soloRace(rng, st) {
     : fieldOf(rng, { divKey: st.div, nTeams: f.n - include.length, level, include });
   const goal = st.role === 'race' ? Math.max(1, Math.ceil(field.entrants.length * GOAL[st.level])) : null;
   /** @type {import('../sim/race.js').RaceConfig} */
-  const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9), ...(st.hour ? { hour: st.hour } : {}) };
+  const cfg = { course, divKey: st.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds, scoring: scoringFor(tier), meetName: `${course.name} ${f.label}`, raceDay: true, goal, seed: rng.int(0, 1e9), ...(st.hour ? { hour: st.hour } : {}), ...(trk && st.far ? { far: true } : {}) };
   if (st.wx) Object.assign(cfg, dayFor(course, Number(cfg.seed), st.wx, hourOfSetup(cfg)));
   return cutsOn(st) ? new CutRace({ ...cfg, goal: null, cuts: st.cuts ?? 'standard' }) : new Race(cfg);
 }

@@ -21,7 +21,7 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
  *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
- *   speed?: number, full?: true }} Setup cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
+ *   speed?: number, full?: true, far?: true }} Setup far: pro men run a long track race as they do now (RaceConfig). cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
  * @typedef {{ pid: string, name: string, kit: string, level: string, str: string, ready: boolean, host: boolean,
@@ -180,7 +180,7 @@ export function cleanSetup(s, ok) {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
     ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
-    ...hourIn(s), ...wxIn(s), ...cleanPace(s),
+    ...hourIn(s), ...wxIn(s), ...(s.far === true ? { far: true } : {}), ...cleanPace(s),
   };
 }
 

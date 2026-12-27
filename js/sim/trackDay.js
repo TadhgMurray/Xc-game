@@ -33,6 +33,15 @@ function shareAt(D) {
 /** How much of the heat's cost a race has: by its length on the track (HEAT), all of it in cross country. @param {Course} course @param {number} D */
 export const heatShare = (course, D) => (course.track ? shareAt(D) : 1);
 /**
+ * The same for a race: where it is run after dark and real times say so, the warmth costs a long race less (the course's `mild`), there being no
+ * sun in it. Only for who it was checked for, and in a race that asks for it (RaceConfig.far).
+ * @param {{ course: Course, divKey: string, cfg: { far?: boolean } }} race @param {number} D what one runner runs, m
+ */
+export function heatIn({ course, divKey, cfg }, D) {
+  const share = heatShare(course, D), M = cfg.far ? course.mild : null;
+  return M?.div === divKey && share > 0 ? share * M.k : share;
+}
+/**
  * What the temperature multiplies the cost by. The long races lose above 18 degrees; the short ones gain with every degree up to 32, and on a
  * cold day are slower for it.
  * @param {number} temp deg C @param {number} [share]
@@ -63,11 +72,12 @@ function mean(f, m, s) {
 /** rain at the start, each kind's middle */ const RAIN = { drizzle: 0.15, rain: 0.38, heavy: 0.7, sleet: 0.32, snow: 0.36 };
 
 /** What a track race is multiplied by so that its place's average day costs what a race there always has: at its usual temperature, in its
- * usual light wind. 1 off the track. @param {Course} course @param {number} D @param {number} rainCost @returns {number} */
-export function zeroOf(course, D, rainCost) {
+ * usual light wind. 1 off the track.
+ * @param {Course} course @param {number} D @param {number} rainCost @param {number} [share] how much of the heat's cost there is @returns {number} */
+export function zeroOf(course, D, rainCost, share = heatShare(course, D)) {
   const at = course.track ? CLIMATE_AT[course.id] : null;
   if (!at) return 1;
-  const share = heatShare(course, D), vw = VENUE_WIND[course.id] ?? 2;
+  const vw = VENUE_WIND[course.id] ?? 2;
   let sum = 0, all = 0, was = 0;
   for (const [no, n, tm, ts, wm, ws] of at[0]) {
     all += n;

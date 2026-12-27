@@ -57,6 +57,7 @@
  * @property {Partial<Record<DivKey|'hs', number>>} [dist] race distance by division, where not the usual
  * @property {number} mud 0..1
  * @property {number} temp usual race-day °C
+ * @property {{ div: DivKey, k: number }} [mild] a track where warmth costs a division's long races less, being run after dark: k of it (trackDay.js heatIn)
  * @property {Sky} weather
  * @property {[number, number][]} elev lap meters, meters above sea level
  * @property {Section[]} s
@@ -91,7 +92,7 @@
 /**
  * A division: who races, how far.
  * @typedef {{ label: string, short: string, sex: Sex, dist: number, tier: Tier, key: string,
- *   track?: { cs: number, dprime: number, jump: number } }} Division
+ *   track?: { cs: number, dprime: number, jump: number }, far?: [number, number][] }} Division
  */
 
 // --- runners ------------------------------------------------------------------------------

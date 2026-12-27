@@ -9,8 +9,8 @@ import { setFront } from '../sim/trackEvents.js';
 /**
  * The winner's level (eventFit) at 800, 1500 and 5000 m: from 40 seeded races at each of six levels, in the weather of the place, set to the
  * mean of the real winning times beside each (years, seconds). There are no pacemakers in the game: what they give is in the level.
- * - 5000 m: AS NEAR AS IT GETS. The best of the game's 5000 m runners are some 30 s behind the real ones at every track (docs/times.md), and
- *   a level over 98 has everyone at the top of the scale.
+ * - 5000 m: a level over 98 has everyone at the top of the scale. The men's are won in the real times with `far` on the pro men's division
+ *   (courses.js, docs/times.md).
  * - An estimate where no mark is given.
  * @type {Record<string, Partial<Record<DivKey, [number, number, number]>>>}
  */

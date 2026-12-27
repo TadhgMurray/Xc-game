@@ -141,16 +141,34 @@ export function physiology(ath, { dayForm = 0, freshness = 0 } = {}) {
 }
 
 /**
+ * How much more speed there is over a distance: none up to the mile, all of it from 3000 to 5000 m, and half of it at 10,000 m (over which the
+ * model faded too little: the world's best and hundredth best run it in 2.08 and 2.09 times their 5000 m, and the model's did in 2.07).
+ * @param {[number, number][]} far meters, times @param {number} D
+ */
+export function farK(far, D) {
+  if (D <= far[0][0]) return far[0][1];
+  for (let i = 1; i < far.length; i++) {
+    const [a, x] = far[i - 1], [b, y] = far[i];
+    if (D <= b) return x + ((y - x) * (D - a)) / (b - a);
+  }
+  return far[far.length - 1][1];
+}
+/**
  * On the track the anaerobic reserve buys an elite miler less than the model gives it
  * (calibrated so 1500 m winners land near real times; high schoolers are unchanged). A
  * division can carry its own track calibration (the pro women). Used by Race, relay legs
  * and the ratings, so a time rates the same wherever it is run.
- * @param {Physiology} ph @param {{ a: Ratings }} ath @param {Division|null|undefined} div
+ *
+ * The pro men fade too much from 1500 m to 5000 m in the model: a field of the best there are won in 12:58, and the world record is 12:35.
+ * So they keep more of their speed in a long race (`far` on the division: farK). Only in a race that asks for it (RaceConfig.far): one from
+ * before is run again as it was.
+ * @param {Physiology} ph @param {{ a: Ratings }} ath @param {Division|null|undefined} div @param {number} [far] the distance, m, of a race that asks for it
  */
-export function trackPhysiology(ph, ath, div) {
+export function trackPhysiology(ph, ath, div, far = 0) {
   ph.dprime *= clamp(1 - (ath.a.end - 62) * 0.005, 0.85, 1);
   const T = div?.track;
   if (T) { ph.cs *= T.cs; ph.dprime *= T.dprime; }
+  if (far && div?.far) ph.cs *= farK(div.far, far);
   return ph;
 }
 

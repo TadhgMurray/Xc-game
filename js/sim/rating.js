@@ -415,11 +415,11 @@ export function conditions(c, D, day) {
  * (track, D: the event), with a division's own track calibration. Critical speed drifts down
  * through a race (ph.drift per minute), and the anaerobic tank W′ pays for the rest:
  * E − W′ = cs (T − drift T² / 120).
- * @param {number} x @param {Sex} sex @param {number} E @param {{ track: boolean, D: number, div: Division|null }} o
+ * @param {number} x @param {Sex} sex @param {number} E @param {{ track: boolean, D: number, div: Division|null, far?: boolean }} o far: as the race had it (trackPhysiology)
  */
-function modelTime(x, sex, E, { track, D, div }) {
+function modelTime(x, sex, E, { track, D, div, far }) {
   const ath = refAth(x, sex), ph = physiology(ath);
-  if (track) trackPhysiology(ph, ath, div); // as Race.makeRunner does on a track
+  if (track) trackPhysiology(ph, ath, div, far ? D : 0); // as Race.makeRunner does on a track
   const cs = ph.cs, a = (cs * ph.drift) / 120, rhs = Math.max(1, E - ph.dprime);
   const disc = cs * cs - 4 * a * rhs;
   const T = disc > 0 && a > 0 ? (cs - Math.sqrt(disc)) / (2 * a) : rhs / cs;
@@ -429,11 +429,11 @@ function modelTime(x, sex, E, { track, D, div }) {
 /**
  * The ability that runs time T, with E(x) the work over the race for ability x.
  * @param {number} T @param {Sex} sex @param {number|((x: number) => number)} E @param {boolean} track @param {number} D
- * @param {Division|null} [div]
+ * @param {Division|null} [div] @param {boolean} [far]
  */
 // eslint-disable-next-line max-params -- the event's own arguments, passed through
-function abilityFor(T, sex, E, track, D, div = null) {
-  const Ef = typeof E === 'function' ? E : () => E, o = { track, D, div };
+function abilityFor(T, sex, E, track, D, div = null, far = false) {
+  const Ef = typeof E === 'function' ? E : () => E, o = { track, D, div, far };
   let lo = -150, hi = 250;
   for (let it = 0; it < 50; it++) {
     const m = (lo + hi) / 2;
@@ -442,8 +442,8 @@ function abilityFor(T, sex, E, track, D, div = null) {
   return (lo + hi) / 2;
 }
 
-/** @param {number} x @param {Sex} sex @param {number} D @param {Division|null} [div] */
-export const flatTrackTime = (x, sex, D, div = null) => modelTime(x, sex, stdPerM(D) * D, { track: true, D, div });
+/** @param {number} x @param {Sex} sex @param {number} D @param {Division|null} [div] @param {boolean} [far] */
+export const flatTrackTime = (x, sex, D, div = null, far = false) => modelTime(x, sex, stdPerM(D) * D, { track: true, D, div, far });
 /** @param {number} t5 */
 export const waPoints = (t5) => Math.round(WA_A * Math.max(0, WA_B - t5) ** 2);
 /** The flat-track 5000 m (men's) a number of points is worth. @param {number} pts */
@@ -471,7 +471,7 @@ const K800 = { M: 1.085, F: 1.048 };
 const K1000 = { M: 1.054, F: 1.028 };
 /**
  * @typedef {{ course: Course|string|null|undefined, D: number, sex?: Sex, day?: Day|null, ev?: number,
- *   div?: import('./types.js').DivKey|null }} RateOpts
+ *   div?: import('./types.js').DivKey|null, far?: boolean }} RateOpts far: the race had it (RaceConfig)
  */
 /**
  * pts: the rating; t5: the flat-track 5000 m it is worth (the runner's own sex); flat: the
@@ -488,11 +488,11 @@ export function rate(time, o) {
   if (!course || !(time > 0) || !isFinite(time) || !(o.D > 0)) return null;
   const sex = o.sex ?? 'M', K = course.track ? eventK(o.D, o.ev, sex) : null;
   if (K) {
-    const r = rate(time / K.k, { ...o, course, D: K.D, ev: 0 });
+    const r = rate(time / K.k, { ...o, course, D: K.D, ev: 0, ...(isSteeple(o.ev ?? o.D) ? { far: false } : {}) }); // (the steeplechase is set by itself)
     return r && { ...r, flat: +(r.flat * K.k).toFixed(1), ev: K.ev ?? r.ev };
   }
   const div = o.div ? DIVISIONS[o.div] : null; // a division's own track calibration (the pro women)
-  return rateFlat(time, course, o.D, { sex, day: o.day === undefined ? usualDay(course) : o.day, div });
+  return rateFlat(time, course, o.D, { sex, day: o.day === undefined ? usualDay(course) : o.day, div, far: !!o.far && !!course.track });
 }
 /**
  * A track event raced unlike a flat even effort: a steeplechase, or an 800 or 1000 (unless
@@ -510,16 +510,16 @@ function eventK(D, evCode, sex) {
 /**
  * A flat race: the ability the time is worth on the day, then the flat-track times and points.
  * @param {number} time @param {Course} course @param {number} D
- * @param {{ sex: Sex, day: Day|null, div: Division|null }} o
+ * @param {{ sex: Sex, day: Day|null, div: Division|null, far: boolean }} o
  * @returns {Rating}
  */
-function rateFlat(time, course, D, { sex, day, div }) {
+function rateFlat(time, course, D, { sex, day, div, far }) {
   const p = profile(course, D), t = table(p, course, day), trk = !!course.track;
-  const x = abilityFor(time, sex, (m) => interp(t.day, m), trk, p.D, div);
-  const t5 = flatTrackTime(x, sex, 5000, div);
+  const x = abilityFor(time, sex, (m) => interp(t.day, m), trk, p.D, div, far);
+  const t5 = flatTrackTime(x, sex, 5000, div, far);
   const t5m = sex === 'F' ? flatTrackTime(x, 'M', 5000) : t5;
   const ev = equivEvent(p.D, trk);
-  const flat = ev === 5000 ? t5 : flatTrackTime(x, sex, ev, div);
+  const flat = ev === 5000 ? t5 : flatTrackTime(x, sex, ev, div, far);
   const E0 = interp(t.base, x);
   return {
     pts: waPoints(t5m), t5: +t5.toFixed(1), flat: +flat.toFixed(1), ev, k: +(E0 / (stdPerM(p.D) * p.D)).toFixed(4),
@@ -544,7 +544,7 @@ export function* rateRaceSteps(race) {
   const by = new Map();
   for (const r of race.finishers) {
     if (by.size % 8 === 7) yield;
-    if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D, sex: r.ath.sex, day, div: race.divKey }));
+    if (r.time) by.set(r.ath.id, rate(r.time, { course: race.course, D, sex: r.ath.sex, day, div: race.divKey, far: race.cfg.far }));
   }
   yield;
   const course = courseRating(race.course, race.D);

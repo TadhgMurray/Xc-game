@@ -22,7 +22,7 @@ export function estimate(c, ev, ath = c.ath) {
   const me = { ...ath, id: 'tt', a: { ...ath.a }, tactic: /** @type {const} */ ('even') };
   const r = new Race({ course: { ...courseFor('drake'), temp: 14 }, divKey: divFor(c.tier, c.sex), distance: ev,
     entrants: [{ ath: me, teamId: 'x' }], teams: { x: { id: 'x', name: 'x', short: 'x', colors: ['#000', '#fff'] } },
-    seed: 7, raceDay: true, wind: { speed: 0, to: 0 } });
+    seed: 7, raceDay: true, wind: { speed: 0, to: 0 }, far: true });
   r.simulateToEnd(0.5);
   /** @type {number | null} */
   const t = r.results()[0]?.r.time ?? null;

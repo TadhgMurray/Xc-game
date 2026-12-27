@@ -51,6 +51,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {import('./guillotine.js').CutRule} [cuts] a guillotine race (CutRace): its rules
  * @property {Wind|null} [wind]
  * @property {false} [weather] keep the weather fixed
+ * @property {boolean} [far] on the track the pro men keep more of their speed over a long race (trackPhysiology): every new race, none from before
  * @property {Forecast|null} [forecast] a forecast made earlier (the career meet preview)
  */
 
@@ -283,7 +284,7 @@ export class Race {
     const ath = e.ath, alt = this.course.alt;
     const ph = this.cfg.raceDay ? physiology(ath) : physiology(ath,
         { dayForm: e.dayForm ?? dayFormRoll(this.rng, ath), freshness: e.freshness ?? 0 });
-    if (this.course.track) trackPhysiology(ph, ath, this.div); // an elite miler's tank; the pro women
+    if (this.course.track) trackPhysiology(ph, ath, this.div, this.cfg.far && !this.steeple ? this.D : 0); // an elite miler's tank; the pro women
     // thin air: less aerobic power at altitude
     if (alt) { ph.cs *= altitudeCS(alt); ph.dprime *= altitudeReserve(alt); }
     if (this.evt) eventPhysiology(this, ph, ath);

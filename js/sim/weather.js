@@ -10,7 +10,7 @@
 
 import { clamp, minus } from '../util.js';
 import { wayAt } from './plan.js';
-import { heatCost, heatShare, zeroOf } from './trackDay.js';
+import { heatCost, heatIn, zeroOf } from './trackDay.js';
 import { onStretch, saysWhere } from './commentary.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -596,7 +596,7 @@ export class LiveWeather {
     this.led = undefined;
     /** how much of the heat's cost there is, and what makes an average day on a track cost nothing (trackDay.js) */
     const relay = /** @type {{ relay?: { legs: number[] } }} */ (/** @type {unknown} */ (race)).relay, runs = relay ? race.D / relay.legs.length : race.D; // (what one runner runs of it)
-    this.hot = heatShare(race.course, runs); this.zero = zeroOf(race.course, runs, RAIN_COST);
+    this.hot = heatIn(race, runs); this.zero = zeroOf(race.course, runs, RAIN_COST, this.hot);
     this.windT = 0; this.eT = 0; this.wetE = this.wet; this.windE = { ...this.wind };
     // the race's average weather, for rating the results (rating.js raceDay)
     this.acc = { t: 0, wet: 0, wx: 0, heat: 0 };

@@ -190,8 +190,8 @@ Winning times are calibrated against real races. An average-strength field at a 
 | Track, college 800 | 1:45 · 2:01 |
 | Track, college 1500 / 5000 / 10,000 | 3:33 / 13:38 / 28:07 · 4:12 / 15:54 / 32:43 |
 | Track, college 3000 m steeplechase | 8:27 · 9:31 |
-| Track, pro 800 / mile / 3000 | 1:42 / 3:47 / 7:42 · 1:56 / 4:15 / 8:30 |
-| Track, pro 1500 / 5000 / 10,000 | 3:26 / 13:19 / 27:38 · 3:56 / 14:32 / 29:55 |
+| Track, pro 800 / mile / 3000 | 1:42 / 3:47 / 7:30 · 1:56 / 4:15 / 8:30 |
+| Track, pro 1500 / 5000 / 10,000 | 3:26 / 12:58 / 27:16 · 3:56 / 14:32 / 29:55 |
 | Track, pro 3000 m steeplechase | 8:11 · 9:02 |
 
 The NCAA final is the deepest field of the year, so it is drawn three levels stronger than the other big college meets. Fields are narrower than they were: a championship field is mostly runners close to the winner's level, so the gaps behind the winner (about 40 s to 10th and a minute and a half to 50th in a college 8K) match real results.
@@ -202,11 +202,11 @@ The summer's track meets have fields of their own strength (`js/game/meetFront.j
 
 | Meet | Simulated | Real |
 | --- | --- | --- |
-| Monaco, men 800 / 1500 / 5000 | 1:42.3 / 3:27.7 / 13:33 | 1:42.3 / 3:27.5 / 12:46 |
+| Monaco, men 800 / 1500 / 5000 | 1:42.3 / 3:27.7 / 12:55 | 1:42.3 / 3:27.5 / 12:48 |
 | Monaco, women | 1:57.1 / 3:52.7 / 14:51 | 1:56.9 / 3:50.7 / 14:39 |
-| Oslo, men | 1:43.1 / 3:29.4 / 13:11 | 1:42.8 / 3:28.8 / 12:47 |
+| Oslo, men | 1:43.1 / 3:29.4 / 12:48 | 1:42.8 / 3:28.8 / 12:47 |
 | Oslo, women 800 / 5000 | 1:58.7 / 14:26 | 1:58.2 / 14:26 |
-| Zürich, men | 1:43.6 / 3:30.4 / 13:17 | 1:43.3 / 3:29.6 / 12:47 |
+| Zürich, men | 1:43.6 / 3:30.4 / 12:54 | 1:43.3 / 3:29.6 / 12:55 |
 | Zürich, women | 1:57.8 / 4:00.4 / 14:33 | 1:57.5 / 4:00.4 / 14:10 |
 | New York, men 800 / 1500 | 1:45.1 / 3:35.8 | 1:44.9 / 3:35.5 |
 | New York, women 800 | 2:00.1 | 1:59.9 |
@@ -215,19 +215,36 @@ The summer's track meets have fields of their own strength (`js/game/meetFront.j
 | State at Austin, boys mile / two mile | 4:10.5 / 8:50.9 | 4:09.9 / 8:55.7 |
 | State at Austin, girls | 4:47.2 / 10:10.9 | 4:46.4 / 10:14.6 |
 
-The State's real 1600 and 3200 are given as the mile and two mile (0.6% longer). The men's 5000 m stays 25 to 50 s behind the real one at these meets and at every other track: the best runners in the game are at the top of the scale there.
+The State's real 1600 and 3200 are given as the mile and two mile (0.6% longer).
+
+The pro men's 5000 m is beside the mean of the winning times found in 2021 to 2026 (five at Oslo, three at Monaco and Zürich). The other pro men's meets, 60 seeded races each:
+
+| Pro men | Simulated: winner / 5th / last | Real winners, mean |
+| --- | --- | --- |
+| Prefontaine Classic, 5000 | 13:03 / 13:13 / 13:43 | 12:54 (one year, two races) |
+| Bislett Games, 5000 | 12:48 / 12:57 / 13:32 | 12:47 |
+| Herculis, 5000 | 12:53 / 13:03 / 13:38 | 12:48 |
+| Weltklasse, 5000 | 12:54 / 13:04 / 13:33 | 12:55 |
+| US championships, 5000 | 13:18 / 13:37 / 14:20 | 13:23 |
+| Payton Jordan, 5000 | 13:24 / 13:45 / 14:47 | 13:19 |
+| US championships, 10,000 | 27:54 / 28:28 / 30:29 | 28:38 (28:09 without the two slowest) |
+| Payton Jordan, 10,000 | 28:02 / 28:42 / 31:25 | 28:10 |
+
+Until this was set (`far`, below) the same 5000s were won 22 to 38 s slower. (The pro men's 3000, 5000 and 10,000 in the first table are the older ones made faster by what `far` gave the same races run both ways at Austin: 2.5%, 2.6% and 1.3%.)
 
 Indoors, the same fields in calm air (simulated winners):
 
 | Race | Outdoor 400 m | Banked 200 m | Flat 200 m | Albuquerque (1,510 m, banked) |
 | --- | --- | --- | --- | --- |
 | Pro men, mile | 3:47.5 | 3:50.7 (+1.4%) | 3:52.9 (+2.4%) | 3:51.4 (+1.7%) |
-| Pro men, 3000 | 7:49.5 | 7:55.1 (+1.2%) | 7:57.7 (+1.8%) | 7:59.5 (+2.1%) |
-| Pro men, 5000 | 13:27.7 | 13:35.7 (+1.0%) | 13:41.2 (+1.7%) | 13:48.2 (+2.5%) |
+| Pro men, 3000 | 7:37.6 | 7:42.5 (+1.1%) | 7:45.3 (+1.7%) | 7:46.6 (+2.0%) |
+| Pro men, 5000 | 13:06.5 | 13:13.8 (+0.9%) | 13:19.4 (+1.6%) | 13:26.3 (+2.5%) |
 | College men, mile | 3:57.1 | 4:00.6 (+1.5%) | 4:02.2 (+2.1%) | 4:00.0 (+1.2%) |
 | College men, 5000 | 13:51.2 | 14:00.0 (+1.1%) | 14:05.4 (+1.7%) | 14:14.0 (+2.7%) |
 | High school boys, two mile | 9:21.6 | 9:27.6 (+1.1%) | 9:31.7 (+1.8%) | 9:33.0 (+2.0%) |
 | Pro women, 5000 | 14:42.2 | 14:52.0 (+1.1%) | 14:58.5 (+1.9%) | 15:06.8 (+2.8%) |
+
+(The pro men's 3000 and 5000 are the times measured before `far`, made faster by what it gave 16 races at each of four tracks: 2.6 to 2.7%.)
 
 The same six runners at the Armory over 800 m, 1000 m and the mile (simulated winners, four seeds): pro men 1:46.7, 2:21.0 and 3:57.8; pro women 2:01.6, 2:40.3 and 4:35.1; college men 1:52.4, 2:27.9 and 4:11.8; high school girls 2:22.1, 3:06.9 and 5:18.6. Like the 800, the 1000 has its own factor in the ratings (`K1000`: 1.054 for men, 1.028 for women), set so a field rates about the same over all three: the pro and college fields within about 10 points, high schoolers within about 20.
 
@@ -237,7 +254,7 @@ Real indoor marks sit about 1–2% behind outdoor ones: the world records are 3:
 - At Tyson: the 2026 NCAA winners.
 - At Albuquerque: the 2024 US Indoor 3000 winners.
 
-Women's critical speed is 12% below men's of the same rating, about 13.5% more time per km, which is the gap in high school, college and World Cross Country results. At the top of the sport the gap on the track is narrower (Diamond League winners about 12%, the world records 10–11%), so on the track a pro woman runs 5.2% above her rating's critical speed with 14% less anaerobic tank, and her steeple barriers cost what a man's do (other women's lower barriers cost them a little less). This is `track` on the pro women's division in `js/data/courses.js`; the ratings use it too, so a pro woman's track and cross country runs rate alike. Over the country, and for high school and college women, nothing changes. Cross-country ground costs 1.5% more than a measured road even on good grass, and rough courses (Moesgaard's tussocks) add more. On the track, short events lean on the anaerobic tank more than long ones, so a pure endurance runner has a smaller tank there.
+Women's critical speed is 12% below men's of the same rating, about 13.5% more time per km, which is the gap in high school, college and World Cross Country results. At the top of the sport the gap on the track is narrower (Diamond League winners about 12%, the world records 10–11%), so on the track a pro woman runs 5.2% above her rating's critical speed with 14% less anaerobic tank, and her steeple barriers cost what a man's do (other women's lower barriers cost them a little less). This is `track` on the pro women's division in `js/data/courses.js`; the ratings use it too, so a pro woman's track and cross country runs rate alike. The pro men have one of their own for the long races (`far`, there too). Set on the 1500, the critical-speed model fades too much by 5000 m, and with ratings that stop at 99 no field could make it up: twelve men of 99 won in 12:58 at Oslo. So from the mile their critical speed on the track rises to 2.8% more at 3000 and 5000 m, and is 1.4% more at 10,000 m (real 10,000s take 2.08 to 2.09 times the 5000; without the smaller number the game's took 2.07). The steeplechase has its own calibration and is left alone. Everyone in the race gets the same, so who wins doesn't change. And at Monaco, run after dark, warmth costs the pro men's long races a quarter of what it does by day (`mild`; an estimate, set on three real 5000s). A race says it is one of these (`far` in its setup); one from before has no such word and is run again as it was. A team career's pro races don't have it yet, because players on an older version would run another race. Over the country, and for high school and college women, nothing changes. Cross-country ground costs 1.5% more than a measured road even on good grass, and rough courses (Moesgaard's tussocks) add more. On the track, short events lean on the anaerobic tank more than long ones, so a pure endurance runner has a smaller tank there.
 
 ## Course and performance ratings
 

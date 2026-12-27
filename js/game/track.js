@@ -106,7 +106,7 @@ export const STANDARDS = {
   ncaa: { colM: { 800: 108.5, 1500: 225, [SC3000]: 530, 5000: 845, 10000: 1770 },
     colW: { 800: 126, 1500: 260, [SC3000]: 605, 5000: 975, 10000: 2030 } },
   // a national-class mark
-  pro: { proM: { 800: 106, 1500: 216, [MILE]: 233, 3000: 465, [SC3000]: 510, 5000: 810, 10000: 1690 },
+  pro: { proM: { 800: 106, 1500: 216, [MILE]: 233, 3000: 453, [SC3000]: 510, 5000: 788, 10000: 1667 },
     proW: { 800: 122, 1500: 250, [MILE]: 270, 3000: 530, [SC3000]: 580, 5000: 930, 10000: 1950 } },
 };
 /** The events you pick from (the mile and two mile are run where a meet holds them instead). @type {Record<Tier, number[]>} */
@@ -532,7 +532,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)) }));
+    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {

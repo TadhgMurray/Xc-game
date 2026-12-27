@@ -75,7 +75,7 @@ export const INDOOR_STANDARDS = {
     colM: { 800: 109.5, [MILE]: 243, 3000: 490, 5000: 845 }, colW: { 800: 127.5, [MILE]: 281, 3000: 561, 5000: 975 },
   },
   // a national-class mark
-  pro: { proM: { 800: 107, [MILE]: 236, 3000: 470, 5000: 818 }, proW: { 800: 123, [MILE]: 273, 3000: 535, 5000: 940 } },
+  pro: { proM: { 800: 107, [MILE]: 236, 3000: 458, 5000: 796 }, proW: { 800: 123, [MILE]: 273, 3000: 535, 5000: 940 } },
 };
 /** @type {Record<Std, string>} */
 export const INDOOR_STD_LABEL = {

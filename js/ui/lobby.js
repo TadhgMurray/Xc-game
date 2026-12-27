@@ -198,7 +198,7 @@ function connecting(app, text, onCancel) {
   onPage({ sel: '[data-o=cancel]', click: () => { newFlow(); onCancel(); } });
 }
 /** @returns {Setup} */
-const defaultSetup = () => ({ kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', hour: 'random', wx: 'random', seed: 1 });
+const defaultSetup = () => ({ kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', hour: 'random', wx: 'random', far: true, seed: 1 });
 /** @param {Session} S */
 function watchLeave(S) {
   const u = ui(S);
@@ -295,7 +295,7 @@ async function hostRace(app, me, { pub = false } = {}) {
   if (room === undefined) return;
   if (!room) return multiEntry(app, NO_CONNECT);
   const saved = mine();
-  const S = new HostSession(room.chan, { pid: makePid(), code: room.code, me, kits: KIT_KEYS, ok: CHECKS, setup: { hour: 'random', wx: 'random', .../** @type {Setup} */ (saved.setup ?? defaultSetup()) }, pub, lobby: { name: saved.lname ?? '' } });
+  const S = new HostSession(room.chan, { pid: makePid(), code: room.code, me, kits: KIT_KEYS, ok: CHECKS, setup: { hour: 'random', wx: 'random', far: true, .../** @type {Setup} */ (saved.setup ?? defaultSetup()) }, pub, lobby: { name: saved.lname ?? '' } });
   void sayHere(room.code, S.pid);
   if (!S.lobby.setup) S.setSetup(defaultSetup());
   goLobby(app, S);

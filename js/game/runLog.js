@@ -18,7 +18,7 @@ import { DIVISIONS, courseById } from '../data/courses.js';
  * 'c' and 'h' a move or a climb given up, or an Act. @typedef {[number, number | string, (number | boolean | null)?]} Did */
 /** @typedef {{ v: 1, e: number, q: 0 | 1, steps: string, did: Did[], t: number }} RunLog e: the engine (sim/engine.js); q: the race asks questions; t: the time */
 /** A field, small enough to send: who is in it is an array of ENT's fields then ATH's, and `a` in RATE's order.
- * @typedef {{ c: string, temp: number, div: string, D: number, seed: number, rd: 0 | 1, sc: any, mn: string, fc?: any, wd?: any, me: number, tm: string[], tn: string[], R: any[][] }} RaceNote */
+ * @typedef {{ c: string, temp: number, div: string, D: number, seed: number, rd: 0 | 1, sc: any, mn: string, fc?: any, wd?: any, far?: 1, me: number, tm: string[], tn: string[], R: any[][] }} RaceNote */
 
 /** a frame of the race is a whole number of these to the second */
 export const TICK = 2048;
@@ -123,7 +123,7 @@ export function noteRace(race) {
   });
   if (R.some((r) => r[0] < 0)) return null;
   return { c: C.id, temp: C.temp, div: cfg.divKey, D: cfg.distance, seed: race.seed, rd: cfg.raceDay ? 1 : 0, sc: cfg.scoring ?? null, mn: cfg.meetName ?? '',
-    ...(cfg.forecast ? { fc: cfg.forecast } : {}), ...(cfg.wind ? { wd: cfg.wind } : {}), me: P.idx, tm, tn: tm.map((k) => String(teams[k]?.name ?? '')), R };
+    ...(cfg.forecast ? { fc: cfg.forecast } : {}), ...(cfg.wind ? { wd: cfg.wind } : {}), ...(cfg.far ? { far: 1 } : {}), me: P.idx, tm, tn: tm.map((k) => String(teams[k]?.name ?? '')), R };
 }
 /** The race made again. @param {RaceNote} o @param {boolean} [asks] @returns {Race} */
 export function raceFrom(o, asks = false) {
@@ -137,7 +137,7 @@ export function raceFrom(o, asks = false) {
   });
   const race = new Race(/** @type {any} */ ({ course: base.temp === o.temp ? base : { ...base, temp: o.temp }, divKey: o.div, distance: o.D, entrants, teams,
     playerIds: [entrants[o.me].ath.id], meetName: o.mn, seed: o.seed, ...(o.sc ? { scoring: o.sc } : {}), ...(o.rd ? { raceDay: true } : {}),
-    ...(o.fc ? { forecast: o.fc } : {}), ...(o.wd ? { wind: o.wd } : {}) }));
+    ...(o.fc ? { forecast: o.fc } : {}), ...(o.wd ? { wind: o.wd } : {}), ...(o.far ? { far: true } : {}) }));
   o.R.forEach((r, i) => { if (r[1]) race.runners[i].csPen = r[1]; });
   race.moments = asks;
   return race;
