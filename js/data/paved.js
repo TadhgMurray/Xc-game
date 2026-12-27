@@ -121,6 +121,7 @@ export const PAVED = {
   bucknell: { more: () => import('./paved/bucknell.js') },
   brookside: { more: () => import('./paved/brookside.js') },
   haywardhs: { more: () => import('./paved/haywardhs.js') },
+  newhall: { more: () => import('./paved/newhall.js') },
 };
 
 /** a venue's other ground, fetched once (lidar.js, along with its land) @param {string} id */
