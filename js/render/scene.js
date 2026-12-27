@@ -171,6 +171,7 @@ export class Scene {
     /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
+    /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, or -2 or 2 a key held (first most of the way, then all of it) */ this.gaze = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
@@ -334,7 +335,7 @@ export class Scene {
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
     this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
-    this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
+    this.gaze = 0; this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
     // (the people's pictures made afresh, and the colors kept for them: left from the race before, more of the land's shades

@@ -118,6 +118,8 @@ const KEYS = {
   KeyA: (v, down) => { if (down) v.toggle('auto'); },
   ArrowLeft: (v, down) => { v.steerKey(-1, down); return true; },
   ArrowRight: (v, down) => { v.steerKey(1, down); return true; },
+  KeyQ: (v, down) => { v.look(-1, down); },
+  KeyE: (v, down) => { v.look(1, down); },
   KeyP: (v, down) => { if (down) v.togglePause(); },
   KeyC: (v, down) => { if (down) { v.cycleCam(1); if (v.state.spectating) v.setCam('manual', true); } },
   KeyV: (v, down) => { if (down) v.flipView(); },
@@ -282,7 +284,7 @@ export class RaceView {
     padsFor(() => !this.state.ended && (this.mp?.localDone ? !this.mp.localDone() : !!this.ctrl && !!this.P && !this.P.done && !this.P.out));
     window.addEventListener('keydown', this.onKey);
     document.addEventListener('visibilitychange', this.onHide);
-    window.addEventListener('keyup', this.onKey);
+    window.addEventListener('keyup', this.onKey); window.addEventListener('blur', this.onBlur);
     window.addEventListener('resize', this.onResize);
     root.onpointerdown = (e) => this.onPointerDown(e);
     root.onpointerup = this.onPointerUp;
@@ -353,8 +355,11 @@ export class RaceView {
     effort: (d) => { this.effortBy(d); }, steer: (dir) => { this.steer(dir); }, follow: () => { this.toggle('follow'); }, auto: () => { this.toggle('auto'); },
     surge: (on) => { if (!this.ctrl) return; if (on) this.touch(); this.ctrl.surge = on; if (on) this.tryDip(); },
     jump: (down) => { this.jump(down); }, call: (kind) => { this.callTeam(kind); }, view: () => { this.flipView(); },
+    look: (far) => { this.scene.gaze = far; },
     answer: (yes) => { if (!this.card.settled) return false; this.answer(yes); return true; },
   });
+  /** the head turned to a side while it is held (the behind view) @param {number} side @param {boolean} down */
+  look(side, down) { const s = this.scene; if (s && (down || s.gaze === side * 2)) s.gaze = down ? side * 2 : 0; }
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
     // a focused slider, box or menu keeps its own keys
@@ -369,13 +374,21 @@ export class RaceView {
   /** @param {PointerEvent} e */
   onPointerDown(e) {
     if (this.mp?.pointer?.(e)) return;
-    const b = hit(e, '[data-act]'); if (!b) return;
+    const b = hit(e, '[data-act]');
+    if (!b) { if (e.pointerType === 'touch' && /** @type {Element} */ (e.target).matches('.race-cv')) this.dragLook(e); return; }
     const a = b.dataset.act;
     if (a === 'up' || a === 'down') this.hold(() => this.effortBy(a === 'up' ? 0.005 : -0.005));
     else if (a === 'surge' && this.ctrl) { this.touch(); this.ctrl.surge = true; this.tryDip(); capture(b, e); }
     else if (a === 'jump') { this.jump(); capture(b, e); }
     else if (a === 'callup' || a === 'callgo') this.callTeam(a === 'callup' ? 'up' : 'go');
     else if (a === 'left' || a === 'right') { this.steer(a === 'left' ? -1 : 1); capture(b, e); }
+  }
+  /** a finger drawn across the picture turns the head that way, as far as it is drawn, till it is lifted @param {PointerEvent} e */
+  dragLook(e) {
+    const el = /** @type {HTMLElement} */ (e.target), x = e.clientX, all = Math.min(160, el.clientWidth / 4); // (all the way: a quarter of a phone's width)
+    el.onpointermove = (m) => { if (m.pointerId !== e.pointerId) return; const d = m.clientX - x; this.scene.gaze = Math.sign(d) * clamp((Math.abs(d) - 12) / all, 0, 1); };
+    const end = (/** @type {PointerEvent} */ u) => { if (u.pointerId !== e.pointerId) return; el.onpointermove = el.onpointerup = el.onpointercancel = null; this.scene.gaze = 0; };
+    el.onpointerup = el.onpointercancel = end;
   }
   /** @param {PointerEvent} e */
   onPointerUp = (e) => {
@@ -746,7 +759,7 @@ export class RaceView {
     cancelAnimationFrame(this.state.raf); sound.end();
     window.removeEventListener('keydown', this.onKey);
     document.removeEventListener('visibilitychange', this.onHide);
-    window.removeEventListener('keyup', this.onKey);
+    window.removeEventListener('keyup', this.onKey); window.removeEventListener('blur', this.onBlur);
     window.removeEventListener('resize', this.onResize);
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
@@ -764,6 +777,8 @@ export class RaceView {
     for (const o of root.querySelectorAll('.overlay')) /** @type {HTMLElement} */ (o).onclick = null;
   };
   onResize = () => { this.scene.resize(); this.mp?.resize?.(); };
+  /** the keys let go of while elsewhere aren't heard: the head swings back */
+  onBlur = () => { if (this.scene) this.scene.gaze = 0; };
   /** the tab put away mid-race: paused, so it's where it was on coming back (an online race can't wait, so not that) */
   onHide = () => { if (document.hidden && !this.mp && !this.state.paused && !this.state.ended && !this.race.done) this.togglePause(); };
 

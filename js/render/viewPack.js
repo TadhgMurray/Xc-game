@@ -13,7 +13,7 @@ import { clamp } from '../util.js';
 /** @typedef {import('../sim/types.js').Wind} Wind */
 /** @typedef {{ rain: number, kind: string, snowing: boolean, temp: number, wind: Wind, wet: number, snow: number, fog: number, dark: number }} Sky */
 /** how the page has the scene set, but for what goes with the places
- * @typedef {{ timeScale: number, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
+ * @typedef {{ timeScale: number, gaze?: number, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
  *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
 /** @typedef {import('../sim/relay.js').Figure} Figure */
 /** @typedef {{ ath: SceneRunner['ath'], ph: { cs: number }, phase?: number }} Leg */
@@ -78,7 +78,7 @@ export const roomFor = (race) => HEAD + race.runners.length * (EACH + ('figures'
 export function pack(A, race, set, dt, look, side = false) {
   const { runners: R, order: O, track: tr } = race, f = set.follow, g = set.ghost, w = race.weather;
   A[0] = race.t; A[1] = dt; A[2] = set.timeScale; A[3] = set.zoomTarget; A[4] = set.insetBottom; A[5] = set.hideBottom;
-  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0); A[8] = tr.wet;
+  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0); A[8] = tr.wet; A[26] = set.gaze ?? 0;
   if (g) { A[9] = g.s; A[10] = g.l; A[11] = g.v; A[12] = g.done ? 1 : 0; }
   if (w) {
     const st = w.state();
@@ -146,7 +146,7 @@ const groundFrom = (s, n) => clamp(Math.floor(s) - BACK, 0, Math.max(0, n - BACK
  * @param {{ see: boolean, high: boolean }} look @returns {'side' | 'chase'} the view asked for */
 export function unpack(A, race, set, look) {
   const { runners: R, order: O, track: tr } = race, g = set.ghost, w = race.sky;
-  race.t = A[0]; set.timeScale = A[2]; set.zoomTarget = A[3]; set.insetBottom = A[4]; set.hideBottom = A[5];
+  race.t = A[0]; set.timeScale = A[2]; set.zoomTarget = A[3]; set.insetBottom = A[4]; set.hideBottom = A[5]; set.gaze = A[26];
   set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; race.done = (A[7] & 8) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
   if (g) { g.s = A[9]; g.l = g.vl = A[10]; g.v = A[11]; g.done = A[12] > 0; }
   if (w) {
