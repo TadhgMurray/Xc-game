@@ -1562,22 +1562,29 @@ export class GroundGL {
       if (rope) this.meshes.push(rope);
     }
     yield;
-    yield* this.gridLevels();
+    yield* this.gridLevels(this.restSteps(G, near, bldJ));
+    this.grassMask();
+  }
+  /**
+   * What is made while the workers make the land's coarser levels: what the ground hides, the houses, what the grass stands on. @param {Ground} G
+   * @param {{ dist: Float32Array, woods: Float32Array }} near @param {import('./buildPool.js').Job | null} bldJ @returns {Generator<unknown, void>}
+   */
+  *restSteps(G, near, bldJ) {
+    const v = this.v, g = this.grass;
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
     yield* hide.steps();
     this.hide = hide;
     yield;
     // the houses around it, each closed (the workers' last job: waited for last)
-    const B = bldJ && (yield* this.wait(bldJ)), vg = tex.verge;
+    const B = bldJ && (yield* this.wait(bldJ)), vg = this.tex.verge;
     if (B?.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, [vg, vg, vg, vg], [0, 0]), solid: true, how: 0 });
     yield;
     // the grass on all of it (grassGL.js)
-    const g = this.grass, x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = v.terrain ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
     if (!g) return;
+    const x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = v.terrain ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
     yield* g.land(G, near, own, !!v.scn?.th.dry);
     if (v.terrain) yield* g.land(v.terrain, null, own);
     yield;
-    this.grassMask();
   }
   /** the fans far off, over the ground drawn, and their colors left as they are (standers.js) @param {number} dpr @param {boolean} on */
   drawFans(dpr, on) {
@@ -1613,8 +1620,9 @@ export class GroundGL {
     if (course) this.grassMask();
   }
   /** the land's coarser levels, now that where things lie on it is known (and the venue's land: not over the one
-   * ground's, where they overlap, which is drawn in front of it) @returns {Generator<unknown, void>} */
-  *gridLevels() {
+   * ground's, where they overlap, which is drawn in front of it) @param {Generator<unknown, void>} meanwhile what is made while the workers make them
+   * @returns {Generator<unknown, void>} */
+  *gridLevels(meanwhile) {
     /** @type {[Grid, import('./buildPool.js').Job][]} */ const jobs = [];
     for (const m of this.meshes) {
       const g = m.grid;
@@ -1623,6 +1631,7 @@ export class GroundGL {
       const { nx, ny, even, B, mask } = g.o;
       jobs.push([g, this.job('gridJob', [g.V, { nx, ny, even, B, mask, mark: g.mark }])]);
     }
+    yield* meanwhile;
     for (const [g, j] of jobs) {
       const { L } = yield* this.wait(j);
       // (the same blocks: the tiles each looks up as before)
