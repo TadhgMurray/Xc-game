@@ -1,0 +1,190 @@
+short	name	color1	color2	teams	conf	state	city	dreg	sub	mres	wres	acad	src
+ABAC	Abraham Baldwin	#006400	#ffc72c	MF	ssac	GA	Tifton					76,40,3208	https://en.wikipedia.org/wiki/Abraham_Baldwin_Agricultural_College
+AQ	Aquinas	#76232f	#ffffff	MF	whac	MI	Grand Rapids			2025:nat26;2024:nat18	2025:nat18;2024:nat18	90,56,1083	https://en.wikipedia.org/wiki/Aquinas_College_(Michigan)
+ARZC	Arizona Christian	#da291c	#f1b434	MF	gsac	AZ	Phoenix			2025:conf3/8		71,34,1165	https://en.wikipedia.org/wiki/Arizona_Christian_University
+AMU	Ave Maria	#0a2240	#00833e	MF	sun	FL	Ave Maria			2026:nat33;2025:nat30,conf1		41,53,1298	https://en.wikipedia.org/wiki/Ave_Maria_University
+BAKR	Baker	#1e2d50	#f4761d	MF	heart	KS	Baldwin City				2025:conf7	94,55,1100	https://en.wikipedia.org/wiki/Baker_University
+BELU	Bellevue	#523178	#daaa00	MF	frontier	NE	Bellevue				2024:nat32	,29,10220	https://en.wikipedia.org/wiki/Bellevue_University
+BENK	Benedictine (Kan.)	#231f20	#b30838	MF	heart	KS	Atchison			2026:nat31;2025:nat33,conf3;2024:nat24	2026:nat14;2025:nat16,conf1	98,65,2272	https://en.wikipedia.org/wiki/Benedictine_College
+BTNY	Bethany (Kan.)	#0035ad	#ffd100	MF	kcac	KS	Lindsborg			2026:conf11/13;2025:conf5/13	2026:conf8/12;2025:conf7/13	56,31,569	https://en.wikipedia.org/wiki/Bethany_College_(Kansas)
+BETI	Bethel (Ind.)	#17489a	#ffffff	MF	crossroads	IN	Mishawaka					98,60,1008	https://en.wikipedia.org/wiki/Bethel_University_(Indiana)
+BETK	Bethel (Kan.)	#8a2432	#ffffff	MF	kcac	KS	North Newton			2026:conf5/13;2025:conf4/13	2026:conf9/12;2025:conf5/13	94,50,504	https://en.wikipedia.org/wiki/Bethel_College_(Kansas)
+BETT	Bethel (Tenn.)	#005daa	#ffffff	MF	midsouth	TN	McKenzie			2025:conf2/7	2025:conf6/7	60,29,1547	https://en.wikipedia.org/wiki/Bethel_University_(Tennessee)
+BSC	Bismarck State	#5070b6	#ffffff	MF	frontier	ND	Bismarck					,44,2839	https://en.wikipedia.org/wiki/Bismarck_State_College
+BMCU	Blue Mountain	#0c1137	#4a8ac9	MF	ssac	MS	Blue Mountain			2025:conf4/5		89,42,498	https://en.wikipedia.org/wiki/Blue_Mountain_Christian_University
+BREN	Brenau	#010101	#ebbc4e	F	appalachian	GA	Gainesville				2025:conf5	88,34,1029	https://en.wikipedia.org/wiki/Brenau_University
+BRES	Brescia	#004c97	#daaa00	MF	riverstates	KY	Owensboro				2025:conf9/9	35,49,545	https://en.wikipedia.org/wiki/Brescia_University
+BPU	Brewton-Parker	#f78f1e	#012d6b	MF	ssac	GA	Mount Vernon					96,23,774	https://en.wikipedia.org/wiki/Brewton–Parker_Christian_University
+BRCL	Briar Cliff	#00205b	#f2a900	MF	gpac	IA	Sioux City			2026:conf9/11;2025:conf11/11	2026:conf12/12;2025:conf10/12	,46,624	https://en.wikipedia.org/wiki/Briar_Cliff_University
+BRYN	Bryan	#990000	#fdba00	MF	appalachian	TN	Dayton					,53,814	https://en.wikipedia.org/wiki/Bryan_College
+BUSH	Bushnell	#041e42	#ffcd00	MF	ccc	OR	Eugene			2026:conf12/12;2025:conf12/12	2026:conf10/12;2025:conf10/11	67,58,517	https://en.wikipedia.org/wiki/Bushnell_University
+CVL	Campbellsville	#003da5	#a2aaad	MF	midsouth	KY	Campbellsville			2025:conf4/7	2025:conf5/7;2024:nat26	80,34,2840	https://en.wikipedia.org/wiki/Campbellsville_University
+CARO	Carroll (Mont.)	#330072	#ceb888	MF	frontier	MT	Helena			2025:nat16,conf2	2026:nat22;2025:nat20,conf1;2024:nat12	71,68,1092	https://en.wikipedia.org/wiki/Carroll_College_(Montana)
+CBC	Central Baptist	#003da5	#ffffff	MF	amidwest	AR	Conway					63,41,484	https://en.wikipedia.org/wiki/Central_Baptist_College
+CCCK	Central Christian (Kan.)	#cc0000	#ffffff	MF	sooner	KS	McPherson					53,32,380	https://en.wikipedia.org/wiki/Central_Christian_College_of_Kansas
+CMET	Central Methodist	#006341	#ffffff	MF	heart	MO	Fayette					57,49,1040	https://en.wikipedia.org/wiki/Central_Methodist_University
+CHMP	Champion Christian	#004990	#ffffff	M	continental	AR	Hot Springs					,23,144	https://en.wikipedia.org/wiki/Champion_Christian_College
+CLKE	Clarke	#0c2340	#ffcd00	MF	heart	IA	Dubuque					72,52,742	https://en.wikipedia.org/wiki/Clarke_University
+CLRY	Cleary	#9d2235	#0c2340	MF	whac	MI	Howell					68,68,738	https://en.wikipedia.org/wiki/Cleary_University
+CIDA	College of Idaho	#5e2d79	#f2a900	MF	ccc	ID	Caldwell			2026:nat4,conf3/12;2025:nat14,conf3/12;2024:nat7	2026:nat1,conf1/12;2025:nat5,conf1/11;2024:nat1	49,68,1041	https://en.wikipedia.org/wiki/College_of_Idaho
+COFO	College of the Ozarks	#710a2c	#ffffff	MF	sooner	MO	Point Lookout				2025:conf2	12,63,1444	https://en.wikipedia.org/wiki/College_of_the_Ozarks
+CCMO	Columbia (Mo.)	#002855	#c7c8ca	MF	amidwest	MO	Columbia			2026:nat22;2025:nat31,conf1/5;2024:nat33	2026:nat32;2025:nat33,conf1/5;2024:nat29	,51,4950	https://en.wikipedia.org/wiki/Columbia_College_(Missouri)
+CCSC	Columbia (S.C.)	#5b2c83	#ffffff	MF	appalachian	SC	Columbia					94,41,1343	https://en.wikipedia.org/wiki/Columbia_College_(South_Carolina)
+CIU	Columbia International	#002b5c	#fdd14f	MF	appalachian	SC	Columbia					94,50,716	https://en.wikipedia.org/wiki/Columbia_International_University
+CONC	Concordia (Neb.)	#002d72	#ffffff	MF	gpac	NE	Seward			2026:conf3/11;2025:conf3/11	2026:conf6/12;2025:conf5/12	86,60,1283	https://en.wikipedia.org/wiki/Concordia_University_(Nebraska)
+CORB	Corban	#041e42	#f2a900	MF	ccc	OR	Salem			2026:nat14,conf4/12;2025:nat13,conf5/12	2026:conf9/12;2025:conf6/11	94,61,678	https://en.wikipedia.org/wiki/Corban_University
+CORN	Cornerstone	#13294b	#d9c89d	MF	whac	MI	Grand Rapids			2026:nat25;2025:nat29;2024:nat13	2026:nat3;2025:nat7	78,62,1298	https://en.wikipedia.org/wiki/Cornerstone_University
+COTT	Cottey	#3a5dae	#fbdb65	F	amidwest	MO	Nevada				2025:conf2/5	69,58,254	https://en.wikipedia.org/wiki/Cottey_College
+CRC	Crowley's Ridge	#115740	#ffffff	MF	amidwest	AR	Paragould			2025:conf4/5		,48,165	https://en.wikipedia.org/wiki/Crowley's_Ridge_College
+CSC	Culver-Stockton	#003594	#ffffff	MF	heart	MO	Canton					99,45,807	https://en.wikipedia.org/wiki/Culver–Stockton_College
+CUMB	Cumberland	#98002e	#ffffff	MF	midsouth	TN	Lebanon			2025:conf3/7	2025:conf2/7	67,45,2104	https://en.wikipedia.org/wiki/Cumberland_University
+UCUM	Cumberlands	#7a1f2b	#ffffff	MF	midsouth	KY	Williamsburg			2026:nat1;2025:nat3,conf1/7;2024:nat6	2026:nat13;2025:nat13,conf1/7;2024:nat3	99,50,6941	https://en.wikipedia.org/wiki/University_of_the_Cumberlands
+DKST	Dakota State	#004165	#00a9e0	MF	frontier	SD	Madison			2024:nat30		88,49,2071	https://en.wikipedia.org/wiki/Dakota_State_University
+DWU	Dakota Wesleyan	#004c97	#ffffff	MF	gpac	SD	Mitchell			2026:conf10/11;2025:conf10/11	2026:conf10/12;2025:conf12/12	73,54,670	https://en.wikipedia.org/wiki/Dakota_Wesleyan_University
+DLTN	Dalton State	#00263a	#ffffff	F	ssac	GA	Dalton					,29,4553	https://en.wikipedia.org/wiki/Dalton_State_College
+DEFI	Defiance	#7300e6	#ffd200	MF	whac	OH	Defiance					48,36,499	https://en.wikipedia.org/wiki/Defiance_College
+DCKS	Dickinson State	#002d72	#ffffff	MF	frontier	ND	Dickinson					37,40,1090	https://en.wikipedia.org/wiki/Dickinson_State_University
+DILL	Dillard	#000000	#ffffff	MF	hbcuac	LA	New Orleans				2026:nat36	42,51,1063	https://en.wikipedia.org/wiki/Dillard_University
+DOAN	Doane	#f47b20	#000000	MF	gpac	NE	Crete			2026:nat28,conf2/11;2025:nat20,conf1/11	2026:nat23,conf3/12;2025:conf4/12;2024:nat20	98,59,978	https://en.wikipedia.org/wiki/Doane_University
+DORD	Dordt	#000000	#f2a900	MF	gpac	IA	Sioux Center			2026:nat21,conf1/11;2025:conf2/11;2024:nat11	2026:nat2,conf1/12;2025:nat3,conf1/12;2024:nat25	68,72,1597	https://en.wikipedia.org/wiki/Dordt_University
+EOU	Eastern Oregon	#002855	#b3a369	MF	ccc	OR	La Grande			2026:nat16,conf5/12;2025:nat7,conf1/12;2024:nat25	2026:nat10,conf3/12;2025:nat22,conf3/11;2024:nat11	98,38,2172	https://en.wikipedia.org/wiki/Eastern_Oregon_University
+ERAZ	Embry-Riddle (Ariz.)	#003594	#ffc521	MF	gsac	AZ	Prescott			2026:nat13;2025:nat17,conf2/8;2024:nat15	2026:nat11;2025:nat8;2024:nat9	77,69,3218	https://en.wikipedia.org/wiki/Embry–Riddle_Aeronautical_University,_Prescott
+EVNG	Evangel	#75243d	#ffffff	MF	kcac	MO	Springfield			2026:conf3/13;2025:conf3/13	2026:conf3/12;2025:conf3/13	72,60,1229	https://en.wikipedia.org/wiki/Evangel_University
+EVER	Evergreen State	#046a38	#ffffff	MF	ccc	WA	Olympia			2026:conf9/12;2025:conf9/12	2026:conf7/12;2025:conf7/11	96,38,2160	https://en.wikipedia.org/wiki/The_Evergreen_State_College
+FAUL	Faulkner	#0032a0	#ffffff	MF	ssac	AL	Montgomery			2025:conf5/5		73,37,1549	https://en.wikipedia.org/wiki/Faulkner_University
+FISK	Fisk	#002d72	#f0b323	MF	hbcuac	TN	Nashville					37,40,1035	https://en.wikipedia.org/wiki/Fisk_University
+FLCO	Florida College	#c8102e	#ffffff	MF	continental	FL	Temple Terrace					70,61,588	https://en.wikipedia.org/wiki/Florida_College
+FNU	Florida National	#9d2235	#ffffff	MF	continental	FL	Miami					,40,2449	https://en.wikipedia.org/wiki/Florida_National_University
+FHU	Freed-Hardeman	#6f2c3f	#ffcd00	MF	midsouth	TN	Henderson			2025:conf7/7	2025:conf4/7	60,73,1212	https://en.wikipedia.org/wiki/Freed–Hardeman_University
+FRND	Friends	#ab0635	#ffffff	MF	kcac	KS	Wichita			2026:conf4/13;2025:conf6/13	2026:conf4/12;2025:conf6/13	55,51,1048	https://en.wikipedia.org/wiki/Friends_University
+GTKY	Georgetown (Ky.)	#000000	#ff6600	MF	midsouth	KY	Georgetown			2025:conf6/7	2025:conf3/7	91,49,1097	https://en.wikipedia.org/wiki/Georgetown_College
+GOSH	Goshen	#582c83	#ffffff	MF	crossroads	IN	Goshen			2026:nat11;2025:nat18;2024:nat26		84,59,773	https://en.wikipedia.org/wiki/Goshen_College
+GOVS	Governors State	#010101	#e57200	MF	chicagoland	IL	University Park				2025:nat32	48,23,2556	https://en.wikipedia.org/wiki/Governors_State_University
+GRCE	Grace	#a6101b	#ffffff	MF	crossroads	IN	Winona Lake			2024:nat8	2026:nat5;2025:nat10;2024:nat19	82,60,1464	https://en.wikipedia.org/wiki/Grace_College_%26_Seminary
+GRLD	Graceland	#00275c	#ffcb0b	MF	heart	IA	Lamoni					81,44,798	https://en.wikipedia.org/wiki/Graceland_University
+GVIE	Grand View	#ba0c2f	#ffffff	MF	heart	IA	Des Moines					99,49,1486	https://en.wikipedia.org/wiki/Grand_View_University
+HLGU	Hannibal-LaGrange	#b51219	#002b58	MF	amidwest	MO	Hannibal			2025:conf3/5	2025:conf4/5	73,56,410	https://en.wikipedia.org/wiki/Hannibal–LaGrange_University
+HASK	Haskell	#470a68	#ffb81c	MF	continental	KS	Lawrence			2026:nat6;2025:nat24;2024:nat35	2026:nat35;2025:nat34;2024:nat35	90,27,978	https://en.wikipedia.org/wiki/Haskell_Indian_Nations_University
+HAST	Hastings	#9d2235	#ffffff	MF	gpac	NE	Hastings			2026:conf7/11;2025:conf7/11	2026:conf7/12;2025:conf8/12	72,54,891	https://en.wikipedia.org/wiki/Hastings_College
+HESS	Hesston	#004990	#ffffff	MF	continental	KS	Hesston					,68,372	https://en.wikipedia.org/wiki/Hesston_College
+HIU	Hope International	#001489	#ffffff	MF	gsac	CA	Fullerton			2025:conf4/8		33,53,564	https://en.wikipedia.org/wiki/Hope_International_University
+HUNT	Huntington	#00563f	#ffffff	MF	crossroads	IN	Huntington					76,59,1082	https://en.wikipedia.org/wiki/Huntington_University_(United_States)
+IUC	IU Columbus	#980000	#eceaea	MF	riverstates	IN	Columbus				2025:conf7/9		https://en.wikipedia.org/wiki/Indiana_University_Columbus
+IUE	IU East	#0078c1	#ffffff	MF	riverstates	IN	Richmond			2026:nat29;2025:nat12,conf2/11;2024:nat29	2026:nat26;2025:conf3/9;2024:nat16	67,41,2589	https://en.wikipedia.org/wiki/Indiana_University_East
+IUK	IU Kokomo	#0078c1	#ffffff	MF	riverstates	IN	Kokomo			2025:conf4/11	2025:conf4/9	86,46,2352	https://en.wikipedia.org/wiki/Indiana_University_Kokomo
+IUNW	IU Northwest	#7593ab	#ffffff	MF	chicagoland	IN	Gary					73,36,2661	https://en.wikipedia.org/wiki/Indiana_University_Northwest
+INTC	Indiana Tech	#fa4616	#000000	MF	whac	IN	Fort Wayne					70,44,1441	https://en.wikipedia.org/wiki/Indiana_Institute_of_Technology
+INWU	Indiana Wesleyan	#a6192e	#000000	MF	crossroads	IN	Marion			2026:nat19;2025:nat1;2024:nat10	2026:nat9;2025:nat11;2024:nat5	89,68,1974	https://en.wikipedia.org/wiki/Indiana_Wesleyan_University
+JARV	Jarvis Christian	#f8cc4a	#0631a2	MF	hbcuac	TX	Hawkins					,23,577	https://en.wikipedia.org/wiki/Jarvis_Christian_University
+JBU	John Brown	#144c84	#f9ca24	MF	sooner	AR	Siloam Springs				2025:conf3	76,77,1471	https://en.wikipedia.org/wiki/John_Brown_University
+JUDS	Judson	#172751	#a4832e	MF	chicagoland	IL	Elgin					48,34,708	https://en.wikipedia.org/wiki/Judson_University
+KWU	Kansas Wesleyan	#5a2a82	#fec524	MF	kcac	KS	Salina			2026:conf2/13;2025:nat27,conf2/13;2024:nat14	2026:nat17,conf1/12;2025:nat15,conf1/13;2024:nat22	72,42,956	https://en.wikipedia.org/wiki/Kansas_Wesleyan_University
+KEIS	Keiser	#0d295e	#006db3	MF	sun	FL	West Palm Beach					97,58,17678	https://en.wikipedia.org/wiki/Keiser_University
+KCU	Kentucky Christian	#eb1927	#ffffff	MF	riverstates	KY	Grayson					61,25,429	https://en.wikipedia.org/wiki/Kentucky_Christian_University
+LASI	La Sierra	#004363	#f5c400	MF	gsac	CA	Riverside			2025:conf8/8		92,52,1116	https://en.wikipedia.org/wiki/La_Sierra_University
+LTU	Lawrence Tech	#005fb8	#ffffff	MF	whac	MI	Southfield					56,60,1668	https://en.wikipedia.org/wiki/Lawrence_Technological_University
+LCSC	Lewis-Clark State	#003865	#e10000	MF	ccc	ID	Lewiston			2026:conf8/12;2025:conf8/12;2024:nat19	2026:nat8,conf2/12;2025:nat26,conf4/11;2024:nat13	88,39,2385	https://en.wikipedia.org/wiki/Lewis–Clark_State_College
+LIFE	Life	#164732	#97c93c	MF	ssac	GA	Marietta					93,43,893	https://en.wikipedia.org/wiki/Life_University
+LWC	Lindsey Wilson	#002d72	#ffffff	MF	midsouth	KY	Columbia			2025:conf5/7	2025:conf7/7	,41,1585	https://en.wikipedia.org/wiki/Lindsey_Wilson_University
+LOLA	Loyola (La.)	#660000	#f4aa00	MF	ssac	LA	New Orleans			2025:conf2/5		93,61,2812	https://en.wikipedia.org/wiki/Loyola_University_New_Orleans
+MADO	Madonna	#003893	#fcd116	MF	whac	MI	Livonia			2026:nat9;2025:nat11		63,54,1632	https://en.wikipedia.org/wiki/Madonna_University
+MARI	Marian (Ind.)	#031e51	#fdb813	MF	crossroads	IN	Indianapolis			2026:nat8;2025:nat15;2024:nat12	2026:nat20;2025:nat6;2024:nat10	95,65,2266	https://en.wikipedia.org/wiki/Marian_University_(Indiana)
+MCPH	McPherson	#cc0000	#ffffff	MF	kcac	KS	McPherson			2026:conf9/13;2025:conf8/13	2026:conf10/12;2025:conf12/13	77,43,872	https://en.wikipedia.org/wiki/McPherson_College
+UMDB	Michigan-Dearborn	#fad224	#001449	MF	whac	MI	Dearborn					56,61,5952	https://en.wikipedia.org/wiki/University_of_Michigan–Dearborn
+MACU	Mid-America Christian	#ac1f2d	#ffffff	MF	sooner	OK	Oklahoma City			2026:nat17		92,31,1666	https://en.wikipedia.org/wiki/Mid-America_Christian_University
+MNU	MidAmerica Nazarene	#071d49	#bf0d3e	MF	heart	KS	Olathe					79,42,983	https://en.wikipedia.org/wiki/MidAmerica_Nazarene_University
+MIDL	Midland	#0c2340	#e87722	MF	gpac	NE	Fremont			2026:conf6/11;2025:conf5/11	2026:conf8/12;2025:conf9/12	66,44,1159	https://en.wikipedia.org/wiki/Midland_University
+MWAY	Midway	#0055a5	#ffd24f	MF	riverstates	KY	Midway				2025:conf6/9	95,45,1262	https://en.wikipedia.org/wiki/Midway_University
+MLGN	Milligan	#ff6a13	#ffffff	MF	appalachian	TN	Elizabethton			2026:nat3;2025:nat8,conf1/13;2024:nat4	2026:nat7;2025:nat2,conf1;2024:nat2	72,62,818	https://en.wikipedia.org/wiki/Milligan_University
+MOBU	Missouri Baptist	#002144	#ffffff	MF	heart	MO	St. Louis				2025:nat31,conf3	69,50,1488	https://en.wikipedia.org/wiki/Missouri_Baptist_University
+MVC	Missouri Valley	#501e54	#f56600	MF	heart	MO	Marshall			2025:conf12		69,25,1443	https://en.wikipedia.org/wiki/Missouri_Valley_University
+MOBI	Mobile	#a32136	#ffffff	MF	ssac	AL	Prichard			2025:nat35,conf1/5	2024:nat30	78,57,1307	https://en.wikipedia.org/wiki/University_of_Mobile
+MSUN	Montana State-Northern	#5070b6	#ffffff	MF	frontier	MT	Havre					,39,761	https://en.wikipedia.org/wiki/Montana_State_University–Northern
+MTEC	Montana Tech	#5070b6	#ffffff	MF	frontier	MT	Butte			2024:nat21	2025:nat23	91,61,1480	https://en.wikipedia.org/wiki/Montana_Technological_University
+UMWE	Montana-Western	#5070b6	#ffffff	MF	frontier	MT	Dillon					100,46,1198	https://en.wikipedia.org/wiki/University_of_Montana_Western
+MONR	Montreat	#0a2240	#aa9767	MF	appalachian	NC	Montreat			2026:nat27;2025:nat21,conf2/13;2024:nat5	2026:nat27;2025:nat19,conf2;2024:nat21	69,43,762	https://en.wikipedia.org/wiki/Montreat_College
+MSID	Morningside	#7c2629	#ffffff	MF	gpac	IA	Sioux City			2026:conf8/11;2025:conf6/11	2026:conf5/12;2025:nat25,conf2/12	71,52,1163	https://en.wikipedia.org/wiki/Morningside_University
+MMU	Mount Marty	#091f40	#fdb71a	MF	gpac	SD	Yankton			2026:conf5/11;2025:conf8/11	2026:conf11/12;2025:conf11/12	43,63,697	https://en.wikipedia.org/wiki/Mount_Marty_University
+MMRY	Mount Mary	#00467e	#897840	F	chicagoland	WI	Milwaukee					62,54,631	https://en.wikipedia.org/wiki/Mount_Mary_University
+MMER	Mount Mercy	#003768	#ffdd00	MF	heart	IA	Cedar Rapids			2025:nat32,conf2;2024:nat27	2026:nat21;2025:nat29,conf2;2024:nat33	83,52,1107	https://en.wikipedia.org/wiki/Mount_Mercy_University
+MVNU	Mount Vernon Nazarene	#002855	#046938	MF	crossroads	OH	Mount Vernon					84,63,1358	https://en.wikipedia.org/wiki/Mount_Vernon_Nazarene_University
+NELS	Nelson	#592c82	#f9a51b	MF	sooner	TX	Waxahachie					89,37,1479	https://en.wikipedia.org/wiki/Nelson_University
+NAMU	North American	#002d74	#ffffff	F	redriver	TX	Stafford					,41,609	https://en.wikipedia.org/wiki/North_American_University
+NNMC	Northern New Mexico	#006d3b	#001329	MF	calpac	NM	Espanola					,17,926	https://en.wikipedia.org/wiki/Northern_New_Mexico_College
+NWUW	Northwest (Wash.)	#004677	#fdbe50	MF	ccc	WA	Kirkland			2026:nat26,conf6/12;2025:conf6/12	2026:conf8/12;2025:conf9/11	83,67,645	https://en.wikipedia.org/wiki/Northwest_University_(United_States)
+NWIA	Northwestern (Iowa)	#a80000	#ffffff	MF	gpac	IA	Orange City			2026:conf4/11;2025:conf4/11	2026:conf4/12;2025:conf6/12	80,66,1175	https://en.wikipedia.org/wiki/Northwestern_College_(Iowa)
+OKCU	Oklahoma City	#004b87	#ffffff	MF	sooner	OK	Oklahoma City			2026:nat18;2025:nat28,conf1;2024:nat23	2026:nat15;2025:nat14,conf1;2024:nat7	77,56,1514	https://en.wikipedia.org/wiki/Oklahoma_City_University
+OPSU	Oklahoma Panhandle State	#001f5b	#cf0a2c	MF	sooner	OK	Goodwell					,17,917	https://en.wikipedia.org/wiki/Oklahoma_Panhandle_State_University
+OKWU	Oklahoma Wesleyan	#002244	#fdb913	MF	kcac	OK	Bartlesville			2026:conf8/13;2025:conf13/13	2026:conf6/12;2025:conf8/13	66,45,673	https://en.wikipedia.org/wiki/Oklahoma_Wesleyan_University
+ONAZ	Olivet Nazarene	#48206e	#fdb913	MF	chicagoland	IL	Bourbonnais			2024:nat22	2026:nat18;2025:nat17;2024:nat23	56,60,2603	https://en.wikipedia.org/wiki/Olivet_Nazarene_University
+OIT	Oregon Tech	#003865	#ffc72c	MF	ccc	OR	Klamath Falls			2026:conf7/12;2025:conf7/12	2026:conf5/12;2025:conf5/11	95,46,2892	https://en.wikipedia.org/wiki/Oregon_Institute_of_Technology
+OTTK	Ottawa	#000000	#ffbe29	MF	kcac	KS	Ottawa			2026:conf13/13;2025:conf9/13	2026:conf11/12;2025:conf9/13	83,26,870	https://en.wikipedia.org/wiki/Ottawa_University
+OUAZ	Ottawa (Ariz.)	#000000	#ffbe29	MF	gsac	AZ	Surprise			2025:conf6/8		78,24,836	https://en.wikipedia.org/wiki/Ottawa_University_Arizona
+OLLU	Our Lady of the Lake	#0056b9	#ffffff	MF	redriver	TX	San Antonio			2026:nat32;2025:nat34,conf1;2024:nat34	2025:nat28;2024:nat34	,44,1066	https://en.wikipedia.org/wiki/Our_Lady_of_the_Lake_University
+PUC	Pacific Union	#246238	#bda769	MF	calpac	CA	Angwin					47,52,805	https://en.wikipedia.org/wiki/Pacific_Union_College
+PARK	Park	#a90553	#f5a81c	MF	heart	MO	Parkville			2026:nat5;2025:nat25,conf1		,36,4555	https://en.wikipedia.org/wiki/Park_University
+PRKG	Park Gilbert	#9d2235	#f5a81c	M	gsac	AZ	Gilbert			2025:conf7/8			https://en.wikipedia.org/wiki/Park_University_Gilbert
+PERU	Peru State	#0d4d92	#ffffff	MF	heart	NE	Peru					,37,1092	https://en.wikipedia.org/wiki/Peru_State_College
+PHIL	Philander Smith	#1f5b41	#cfb62b	MF	hbcuac	AR	Little Rock					,36,751	https://en.wikipedia.org/wiki/Philander_Smith_University
+PIKE	Pikeville	#ff4713	#ffffff	MF	appalachian	KY	Pikeville					,41,1135	https://en.wikipedia.org/wiki/University_of_Pikeville
+PRVM	Providence (Mont.)	#5070b6	#ffffff	MF	frontier	MT	Great Falls					50,28,528	https://en.wikipedia.org/wiki/University_of_Providence
+REIN	Reinhardt	#003468	#f0b310	MF	appalachian	GA	Waleska					62,38,1066	https://en.wikipedia.org/wiki/Reinhardt_University
+RIO	Rio Grande	#b80000	#ffffff	MF	riverstates	OH	Rio Grande			2026:nat23;2025:nat19,conf1/11	2026:nat12;2025:nat24,conf1/9;2024:nat27	,42,1400	https://en.wikipedia.org/wiki/University_of_Rio_Grande
+ROCC	Rochester Christian	#ce202f	#ffffff	MF	whac	MI	Rochester					98,42,792	https://en.wikipedia.org/wiki/Rochester_Christian_University
+RMC	Rocky Mountain	#005a2d	#af9b0a	MF	frontier	MT	Billings			2026:nat30;2025:nat4,conf1	2025:conf3;2024:nat24	70,45,840	https://en.wikipedia.org/wiki/Rocky_Mountain_College
+RUST	Rust	#0696d6	#181d50	MF	hbcuac	MS	Holly Springs					49,11,467	https://en.wikipedia.org/wiki/Rust_College
+SCAD	SCAD	#fdd100	#000000	MF	sun	GA	Savannah			2025:conf3;2024:nat9	2026:nat16;2025:nat21,conf1/7;2024:nat28	83,70,15243	https://en.wikipedia.org/wiki/Savannah_College_of_Art_and_Design
+SFIN	Saint Francis (Ind.)	#084ca4	#ffffff	MF	crossroads	IN	Fort Wayne				2026:nat25	96,56,1567	https://en.wikipedia.org/wiki/University_of_Saint_Francis_(Indiana)
+USMK	Saint Mary (Kan.)	#0c2340	#ffd100	MF	kcac	KS	Leavenworth			2026:nat15,conf1/13;2025:nat10,conf1/13;2024:nat3	2026:nat28,conf2/12;2025:nat9,conf2/13;2024:nat6	87,46,925	https://en.wikipedia.org/wiki/University_of_Saint_Mary
+CSMN	Saint Mary (Neb.)	#093254	#f6cf3c	F	gpac	NE	Omaha				2026:nat24,conf2/12;2025:conf3/12	45,60,445	https://en.wikipedia.org/wiki/College_of_Saint_Mary
+SMWC	Saint Mary-of-the-Woods	#0078c1	#ffffff	MF	riverstates	IN	Saint Mary's			2025:conf7/11	2025:conf5/9	72,49,853	https://en.wikipedia.org/wiki/Saint_Mary-of-the-Woods_College
+SXU	Saint Xavier	#b20838	#ffffff	MF	chicagoland	IL	Chicago					84,55,3096	https://en.wikipedia.org/wiki/Saint_Xavier_University
+USAO	Science & Arts	#cc0000	#ffffff	MF	sooner	OK	Chickasha					66,42,941	https://en.wikipedia.org/wiki/University_of_Science_and_Arts_of_Oklahoma
+SIMC	Simpson (Calif.)	#c8102e	#ffffff	MF	calpac	CA	Redding			2026:nat34;2025:nat36	2026:nat34;2025:nat36	86,35,809	https://en.wikipedia.org/wiki/Simpson_University
+SOKA	Soka	#10147f	#ffc72a	MF	gsac	CA	Aliso Viejo			2025:conf5/8		43,88,484	https://en.wikipedia.org/wiki/Soka_University_of_America
+SEFL	Southeastern	#000000	#e31b23	MF	sun	FL	Lakeland			2025:conf2	2026:nat31;2025:conf2/7	53,43,4813	https://en.wikipedia.org/wiki/Southeastern_University_(Florida)
+SOU	Southern Oregon	#c8102e	#000000	MF	ccc	OR	Ashland			2026:nat12,conf2/12;2025:nat6,conf2/12;2024:nat16	2026:nat29,conf4/12;2025:nat12,conf2/11	89,43,2751	https://en.wikipedia.org/wiki/Southern_Oregon_University
+USW	Southwest (N.M.)	#d42027	#032740	MF	redriver	NM	Hobbs					,19,346	https://en.wikipedia.org/wiki/University_of_the_Southwest
+SWCK	Southwestern (Kan.)	#8031a7	#ffffff	MF	kcac	KS	Winfield			2026:conf10/13;2025:conf12/13	2025:conf13/13	76,39,924	https://en.wikipedia.org/wiki/Southwestern_College_(Kansas)
+SPMC	Spartanburg Methodist	#074a8c	#ffffff	MF	appalachian	SC	Saxon					78,44,1116	https://en.wikipedia.org/wiki/Spartanburg_Methodist_College
+SPAR	Spring Arbor	#001641	#ffdd00	MF	crossroads	MI	Spring Arbor			2025:nat22	2024:nat17	52,62,1010	https://en.wikipedia.org/wiki/Spring_Arbor_University
+SAMB	St. Ambrose	#002d72	#ffffff	MF	heart	IA	Davenport					77,70,1916	https://en.wikipedia.org/wiki/St._Ambrose_University
+STFR	St. Francis (Ill.)	#503412	#ffd400	MF	chicagoland	IL	Joliet			2026:nat20;2025:nat23;2024:nat20	2026:nat4;2024:nat15	65,64,1223	https://en.wikipedia.org/wiki/University_of_St._Francis_(Joliet)
+STU	St. Thomas (Fla.)	#862633	#ffffff	MF	sun	FL	Miami Gardens					98,28,2214	https://en.wikipedia.org/wiki/St._Thomas_University_(Florida)
+STRL	Sterling	#00275d	#a9233e	MF	kcac	KS	Sterling			2026:conf6/13;2025:conf7/13	2026:conf7/12;2025:conf10/13	48,39,538	https://en.wikipedia.org/wiki/Sterling_College_(Kansas)
+STIL	Stillman	#16304b	#c5b358	MF	hbcuac	AL	Tuscaloosa					62,32,706	https://en.wikipedia.org/wiki/Stillman_College
+TABR	Tabor	#002d72	#ffcd00	MF	kcac	KS	Hillsboro			2026:conf7/13;2025:conf10/13	2026:conf5/12;2025:conf4/13	65,32,494	https://en.wikipedia.org/wiki/Tabor_College_(Kansas)
+TALL	Talladega	#000000	#ffffff	MF	hbcuac	AL	Talladega				2025:nat35,conf1	85,44,701	https://en.wikipedia.org/wiki/Talladega_College
+TAYL	Taylor	#4b2e83	#f2a900	MF	crossroads	IN	Upland			2026:nat24;2025:nat5;2024:nat2	2026:nat6;2025:nat1;2024:nat8	74,78,2025	https://en.wikipedia.org/wiki/Taylor_University
+TNWU	Tennessee Wesleyan	#0a2c86	#ffffff	MF	appalachian	TN	Athens					69,49,846	https://en.wikipedia.org/wiki/Tennessee_Wesleyan_University
+TAMV	Texas A&M-Victoria	#da291c	#ffffff	M	redriver	TX	Victoria					96,22,2513	https://en.wikipedia.org/wiki/Texas_A%26M_University–Victoria
+TXWU	Texas Wesleyan	#002460	#fed000	MF	sooner	TX	Fort Worth					69,38,1741	https://en.wikipedia.org/wiki/Texas_Wesleyan_University
+TMAS	The Master's	#0d223f	#daaa00	MF	gsac	CA	Santa Clarita			2026:nat7;2025:nat2,conf1/8;2024:nat1	2026:nat19;2025:nat4;2024:nat4	84,58,1622	https://en.wikipedia.org/wiki/The_Master's_University
+THGA	Thomas (Ga.)	#006938	#000000	MF	ssac	GA	Thomasville					38,28,998	https://en.wikipedia.org/wiki/Thomas_University
+TOUG	Tougaloo	#002a85	#ffffff	MF	hbcuac	MS	Tougaloo				2024:nat36	60,58,639	https://en.wikipedia.org/wiki/Tougaloo_College
+TWES	Trinity Western	#002856	#bd9b60	MF	ccc	BC	Langley			2026:nat2,conf1/12;2025:nat9,conf4/12	2026:conf6/12;2025:conf8/11		https://en.wikipedia.org/wiki/Trinity_Western_University
+TMCU	Truett McConnell	#002a46	#fec541	MF	appalachian	GA	Cleveland					78,56,744	https://en.wikipedia.org/wiki/Truett_McConnell_University
+UHSP	UHSP	#4e2a84	#fcb714	MF	amidwest	MO	St. Louis			2025:conf2/5	2025:conf5/5	90,56,337	https://en.wikipedia.org/wiki/University_of_Health_Sciences_and_Pharmacy_in_St._Louis
+UNTD	UNT Dallas	#0000ff	#ffffff	MF	redriver	TX	Dallas			2025:conf3		84,39,2878	https://en.wikipedia.org/wiki/University_of_North_Texas_at_Dallas
+UTS	UT Southern	#54565a	#ff8300	MF	ssac	TN	Pulaski			2026:nat10;2025:conf3/5		87,32,864	https://en.wikipedia.org/wiki/University_of_Tennessee_Southern
+UNKY	Union (Ky.)	#f16422	#ffffff	MF	appalachian	KY	Barbourville					63,40,746	https://en.wikipedia.org/wiki/Union_Commonwealth_University
+VCSU	Valley City State	#810027	#ffffff	MF	frontier	ND	Valley City					99,50,958	https://en.wikipedia.org/wiki/Valley_City_State_University
+UVI	Virgin Islands	#000000	#ffffff	MF	hbcuac	VI	Saint Thomas					99,24,1518	https://en.wikipedia.org/wiki/University_of_the_Virgin_Islands
+VITE	Viterbo	#9c1f2e	#ffffff	MF	chicagoland	WI	La Crosse					72,63,1249	https://en.wikipedia.org/wiki/Viterbo_University
+VOOR	Voorhees	#006ea7	#ffffff	MF	hbcuac	SC	Denmark					,25,440	https://en.wikipedia.org/wiki/Voorhees_University
+WVIT	WVU Tech	#0078c1	#ffffff	MF	riverstates	WV	Beckley					37,30,981	https://en.wikipedia.org/wiki/West_Virginia_University_Institute_of_Technology
+WALD	Waldorf	#471f6e	#b79257	MF	gpac	IA	Forest City			2026:conf11/11;2025:conf9/11	2026:conf9/12;2025:conf7/12	77,43,1827	https://en.wikipedia.org/wiki/Waldorf_University
+WALL	Walla Walla	#3f4727	#c36d15	MF	ccc	WA	College Place			2026:conf10/12;2025:conf10/12	2026:conf11/12;2025:conf11/11	,58,1252	https://en.wikipedia.org/wiki/Walla_Walla_University
+WARN	Warner	#002b5c	#e9aa1c	MF	sun	FL	Lake Wales					43,31,756	https://en.wikipedia.org/wiki/Warner_University
+WPU	Warner Pacific	#73b5e0	#ffffff	MF	ccc	OR	Portland			2026:nat35,conf11/12;2025:conf11/12	2026:conf12/12	71,48,375	https://en.wikipedia.org/wiki/Warner_Pacific_University
+WASU	Washington Adventist	#183657	#ee6623	M	continental	MD	Takoma Park					46,42,452	https://en.wikipedia.org/wiki/Washington_Adventist_University
+WBU	Wayland Baptist	#cc0000	#ffffff	MF	sooner	TX	Plainview					56,20,2041	https://en.wikipedia.org/wiki/Wayland_Baptist_University
+WEBB	Webber	#234f33	#ae831f	MF	sun	FL	Babson Park					69,31,813	https://en.wikipedia.org/wiki/Webber_International_University
+WILB	Wilberforce	#156734	#eecb14	MF	hbcuac	OH	Wilberforce					40,7,822	https://en.wikipedia.org/wiki/Wilberforce_University
+WILE	Wiley	#5c3a8c	#ffffff	MF	hbcuac	TX	Marshall			2026:nat36;2025:nat37,conf1		,40,712	https://en.wikipedia.org/wiki/Wiley_University
+WCRY	William Carey	#d01144	#ffffff	MF	ssac	MS	Hattiesburg			2024:nat32	2026:nat30;2025:nat30	60,57,2201	https://en.wikipedia.org/wiki/William_Carey_University
+WPNN	William Penn	#002d72	#ffffff	MF	heart	IA	Oskaloosa					52,38,1301	https://en.wikipedia.org/wiki/William_Penn_University
+WWDS	William Woods	#124734	#ffffff	MF	heart	MO	Fulton			2024:nat28		71,47,1300	https://en.wikipedia.org/wiki/William_Woods_University
+WLBU	Williams Baptist	#0a4fa2	#ffffff	MF	amidwest	AR	Walnut Ridge			2025:conf5/5	2025:conf3/5	83,36,478	https://en.wikipedia.org/wiki/Williams_Baptist_University
+XULA	Xavier (La.)	#ffc530	#000000	MF	ssac	LA	New Orleans					69,55,2628	https://en.wikipedia.org/wiki/Xavier_University_of_Louisiana
+YORK	York (Neb.)	#005eb8	#ffffff	MF	kcac	NE	York			2026:conf12/13;2025:conf11/13	2026:conf12/12;2025:conf11/13	52,45,428	https://en.wikipedia.org/wiki/York_University_(Nebraska)

@@ -52,7 +52,7 @@ CAP	Capital	#330072	#ffffff	MF	oac	OH	Bexley	Great Lakes		2026:reg12/38	2026:reg
 CARL	Carleton	#a6192e	#f1be48	MF	miac	MN	Northfield	North		2026:reg9/32,conf2/11	2026:reg2/32,conf1/12	20,89,2086	https://en.wikipedia.org/wiki/Carleton_College
 CARW	Carlow	#3c1053	#f1c400	MF	amcc	PA	Pittsburgh	Mid-Atlantic				87,69,1348	https://en.wikipedia.org/wiki/Carlow_University
 CARM	Carnegie Mellon	#990000	#ffffff	MF	uaa	PA	Pittsburgh	Mid-Atlantic		2026:reg2/33,conf2/8;2025:reg2/31	2026:reg2/33;2025:reg2/28	12,94,7304	https://en.wikipedia.org/wiki/Carnegie_Mellon_University
-CARR	Carroll	#e35205	#0c2340	MF	cciw	WI	Waukesha	North		2026:reg27/32,conf8/9	2026:reg23/32,conf8/9	67,69,2523	https://en.wikipedia.org/wiki/Carroll_University
+CARR	Carroll (Wis.)	#e35205	#0c2340	MF	cciw	WI	Waukesha	North		2026:reg27/32,conf8/9	2026:reg23/32,conf8/9	67,69,2523	https://en.wikipedia.org/wiki/Carroll_University
 CARH	Carthage	#d72316	#ffffff	MF	cciw	WI	Kenosha	North		2026:reg13/32,conf2/9	2026:reg19/32,conf5/9	87,66,2660	https://en.wikipedia.org/wiki/Carthage_College
 CWRU	Case Western Reserve	#0a304e	#a6a6a6	MF	uaa	OH	Cleveland	Great Lakes		2026:reg3/38,conf5/8	2026:reg5/35	37,87,6437	https://en.wikipedia.org/wiki/Case_Western_Reserve_University
 CUA	Catholic	#990000	#ffffff	MF	landmark	DC	Washington	South		2026:reg11/24	2026:reg2/22	83,76,3154	https://en.wikipedia.org/wiki/The_Catholic_University_of_America
