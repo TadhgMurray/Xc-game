@@ -84,7 +84,7 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   ctx.restore();
 }
 /** the figures of a bib, three pixels by five */
-const DIGITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 3, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
+export const DIGITS = [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 3, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]];
 /** @param {Ctx} ctx @param {string} skin @param {string} skD @param {number} d its side, -1 or 1 @param {number[]} to its elbow and hand @param {string} hand */
 // eslint-disable-next-line max-params
 const arm = (ctx, skin, skD, d, [ex, ey, hx, hy], hand) => {
