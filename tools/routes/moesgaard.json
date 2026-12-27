@@ -1,0 +1,144 @@
+{
+ "id": "moesgaard",
+ "lap": 1907,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "The Start Field": {
+   "terrain": "grass",
+   "width": 16,
+   "length": 202,
+   "map": [
+    [8.507, 69.259],
+    [8.555, 68.248],
+    [8.605, 67.238],
+    [8.654, 66.227],
+    [8.703, 65.216],
+    [8.753, 64.206],
+    [8.802, 63.195],
+    [8.851, 62.184],
+    [8.899, 61.174],
+    [8.947, 60.163],
+    [8.996, 59.152],
+    [9.047, 58.141],
+    [9.098, 57.131],
+    [9.151, 56.12],
+    [9.201, 55.11],
+    [9.248, 54.099],
+    [9.29, 53.088],
+    [9.327, 52.077],
+    [9.366, 51.066],
+    [9.416, 50.055],
+    [9.483, 49.045],
+    [9.573, 48.038],
+    [9.676, 47.031],
+    [9.774, 46.024],
+    [9.86, 45.016],
+    [9.948, 43.754]
+   ],
+   "elev": [
+    [0, 56.5],
+    [20, 57.7],
+    [40, 59.1],
+    [60, 60.4],
+    [80, 61.7],
+    [100, 62.9],
+    [120, 64.3],
+    [140, 65.5],
+    [160, 66.8],
+    [180, 68.2],
+    [202, 69.4]
+   ]
+  },
+  "The Finish Straight": {
+   "terrain": "grass",
+   "width": 12,
+   "length": 156,
+   "map": [
+    [12.689, 57.621],
+    [12.27, 56.99],
+    [11.855, 56.358],
+    [11.389, 55.766],
+    [10.763, 55.353],
+    [10.041, 55.458],
+    [9.611, 56.068],
+    [9.428, 56.799],
+    [9.392, 57.555],
+    [9.346, 58.31],
+    [9.294, 59.065],
+    [9.243, 59.821],
+    [9.196, 60.576],
+    [9.153, 61.332],
+    [9.116, 62.088],
+    [9.082, 62.844],
+    [9.052, 63.6],
+    [9.024, 64.357],
+    [8.998, 65.113],
+    [8.972, 65.87],
+    [8.947, 66.626],
+    [8.921, 67.383],
+    [8.893, 68.139],
+    [8.863, 68.895],
+    [8.83, 69.652],
+    [8.793, 70.408],
+    [8.751, 71.163]
+   ],
+   "elev": [
+    [0, 61.7],
+    [20, 63.0],
+    [40, 62.9],
+    [60, 61.7],
+    [80, 60.4],
+    [100, 59.2],
+    [120, 57.8],
+    [140, 56.5],
+    [156, 55.4]
+   ]
+  }
+ },
+ "races": {
+  "10240": {
+   "who": "senior women and men",
+   "official": 10240.0,
+   "run": [
+    ["The Start Field"],
+    ["lap", 56, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1847],
+    ["The Finish Straight"]
+   ],
+   "length": 9777,
+   "source": "World Championships 2019 team manual, the course on an aerial photo with its marked meters and the table of laps"
+  },
+  "8000": {
+   "who": "our own: the real start and finish with four laps",
+   "official": 8000.0,
+   "run": [
+    ["The Start Field"],
+    ["lap", 56, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1847],
+    ["The Finish Straight"]
+   ],
+   "length": 7870,
+   "source": "World Championships 2019 team manual, the course on an aerial photo with its marked meters and the table of laps",
+   "ours": true
+  },
+  "6000": {
+   "who": "our own: the real start and finish with three laps",
+   "official": 6000.0,
+   "run": [
+    ["The Start Field"],
+    ["lap", 56, 1907],
+    ["lap", 0, 1907],
+    ["lap", 0, 1847],
+    ["The Finish Straight"]
+   ],
+   "length": 5963,
+   "source": "World Championships 2019 team manual, the course on an aerial photo with its marked meters and the table of laps",
+   "ours": true
+  }
+ }
+}

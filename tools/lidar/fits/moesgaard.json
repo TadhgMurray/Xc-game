@@ -1,1 +1,1 @@
-{"id": "moesgaard", "lat": 56.0864, "lon": 10.2225, "A": [[1.0268467227125244, -0.47882649055221255, -676.2095804957288], [0.47882649055221255, 1.0268467227125244, 711.1638937885239]], "mean": 0, "src": "official course map, fitted by eye on aerial photos"}
+{"id": "moesgaard", "lat": 56.0864, "lon": 10.2225, "A": [[0.8958449800156773, -0.417739374701022, -260.8072536774662], [0.417739374701022, 0.8958449800156773, 555.9594271934601]], "mean": 2, "scale": 0.988455569762693, "src": "the 2019 championships' aerial course map, set on OpenStreetMap's paths and buildings"}
