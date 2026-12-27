@@ -7,12 +7,15 @@
 // the cell (Quantizer.keep). First a smoothed edge pixel is given to one side of its edge, so edges
 // stay crisp instead of fringed with in-between colors. Without WebGL the JavaScript pass stays (scene.js finish).
 
+import { LOOK_GLSL, sendLook } from './sunLight.js';
+
 /** @typedef {import('./pixel.js').Quantizer} Quantizer */
 
 // (the art's rows top down, as the canvas has them: turned over here, not on each upload, where it was a slow copy)
 const VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*0.5+0.5,0.5-p.y*0.5);gl_Position=vec4(p,0.0,1.0);}';
 const FS = `precision mediump float;
 uniform sampler2D art;uniform sampler2D lut;uniform vec2 px;varying vec2 uv;
+${LOOK_GLSL}
 // an edge's smoothed pixel, part one side and part the other, given to the side it is nearer (pixel.js snapEdges)
 vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
   vec3 e=b-a;float L=dot(e,e);
@@ -30,7 +33,7 @@ void main(){
   vec3 i=floor(floor(o*255.0+0.5)*0.25);
   vec2 cell=vec2(mod(i.b,8.0)*64.0+i.r,floor(i.b*0.125)*64.0+i.g);
   vec4 m=texture2D(lut,(cell+0.5)*(1.0/512.0));
-  gl_FragColor=vec4(m.a>0.5?m.rgb:o,1.0);
+  gl_FragColor=vec4(low(m.a>0.5?m.rgb:o,floor(uv/px)),1.0);
 }`;
 // (the same with WebGL 2, where a texel is read by its place: no filtering worked out for each of the six looks a pixel,
 // a fifth of the pass's time with a software GPU; the art's rows top down, as above, the edges held as CLAMP_TO_EDGE had)
@@ -38,6 +41,7 @@ const VS2 = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);
 const FS2 = `#version 300 es
 precision mediump float;
 uniform sampler2D art;uniform sampler2D lut;uniform ivec2 sz;out vec4 fc;
+${LOOK_GLSL}
 vec3 side(vec3 c,vec3 a,vec3 b,inout float best,inout vec3 o){
   vec3 e=b-a;float L=dot(e,e);
   if(L<0.0225||L<=best)return o;
@@ -54,7 +58,7 @@ void main(){
   o=side(c.rgb,texelFetch(art,ivec2(q.x,max(q.y-1,0)),0).rgb,texelFetch(art,ivec2(q.x,min(q.y+1,sz.y-1)),0).rgb,best,o);
   ivec3 i=ivec3(o*255.0+0.5)>>2;
   vec4 m=texelFetch(lut,ivec2(((i.b&7)<<6)+i.r,((i.b>>3)<<6)+i.g),0);
-  fc=vec4(m.a>0.5?m.rgb:o,1.0);
+  fc=vec4(low(m.a>0.5?m.rgb:o,vec2(q)),1.0);
 }`;
 // WebGL 2 fine-runner composite pass (runs after FS2 writes quantized+snapped art pixels into quantFBO,
 // cutting snapEdges + LUT texture work by f*f = 9x on real GPUs while keeping zero readback).
@@ -62,13 +66,14 @@ const FS2_COMP = `#version 300 es
 precision mediump float;
 uniform sampler2D art;uniform sampler2D quant;uniform sampler2D proxy;uniform sampler2D fine;
 uniform ivec2 sz;uniform int f;out vec4 fc;
+${LOOK_GLSL}
 bool cellVis(ivec2 q){
   vec4 p=texelFetch(proxy,q,0);
   if(p.a<0.5)return false;
   vec3 a=texelFetch(art,q,0).rgb;
   return all(lessThanEqual(abs(a-p.rgb),vec3(0.012)));
 }
-void main(){
+void cell(){
   ivec2 fq=ivec2(int(gl_FragCoord.x),sz.y*f-1-int(gl_FragCoord.y));
   ivec2 q=fq/f;
   // Pass 1 (quantFBO) stores art rows flipped vertically relative to gl_FragCoord.y in Pass 2
@@ -96,7 +101,8 @@ void main(){
     }
   }
   fc=texelFetch(quant,qq,0);
-}`;
+}
+void main(){cell();fc.rgb=low(fc.rgb,vec2(ivec2(int(gl_FragCoord.x),sz.y*f-1-int(gl_FragCoord.y))/f));}`;
 
 let ok = /** @type {boolean | null} */ (null);
 /** whether this browser can run the pass on a hardware GPU (checked once; on software WebGL the CPU LUT pass is much faster) */
@@ -143,6 +149,8 @@ export class GpuQuant {
     // (a lost context noticed: the scene does its palette pass without it from then on)
     /** @type {boolean} */ this.lost = false;
     /** @type {boolean} run once unseen, before the first frame (Scene.warmUp) */ this.pre = false;
+    /** the low sun's light on the next picture (sunLight.js; null: none) @type {import('./sunLight.js').Look | null} */ this.look = null;
+    /** where each program has its numbers @type {WeakMap<WebGLProgram, (name: string) => WebGLUniformLocation | null>} */ this.lookAt = new WeakMap();
     /** @type {number} the art texture's size as last made */ this.artW = 0; /** @type {number} */ this.artH = 0;
     if (!on) c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     /** @type {WebGLVertexArrayObject | null} its own, in another's context (bound by whoever calls) */ this.vao = on ? on.gl.createVertexArray() : null;
@@ -202,6 +210,16 @@ export class GpuQuant {
         this.changed(i); this.twin?.changed(i);
       }
     };
+  }
+  /** the light's numbers to the program in use @param {WebGLProgram} pr @param {import('./sunLight.js').Look | null} L */
+  light(pr, L) {
+    let u = this.lookAt.get(pr);
+    if (!u) {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ const at = {};
+      for (const k of ['gs', 'gh', 'sun', 'gold']) at[k] = this.gl.getUniformLocation(pr, k);
+      this.lookAt.set(pr, (u = (k) => at[k]));
+    }
+    sendLook(this.gl, u, L);
   }
   /** a cell of the table changed, to go up @param {number} i where it is in it */
   changed(i) {
@@ -309,7 +327,7 @@ export class GpuQuant {
       gl.viewport(0, 0, c.width, c.height);
       if (this.gl2) gl.uniform2i(this.pxLoc, c.width, c.height); else gl.uniform2f(this.pxLoc, 1 / c.width, 1 / c.height);
     } else gl.viewport(0, 0, c.width, c.height);
-    this.syncLut();
+    this.syncLut(); this.light(this.pr, this.look);
     this.sendArt(art);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return c;
@@ -330,7 +348,7 @@ export class GpuQuant {
     const gl = this.gl;
     this.syncLut();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-    gl.useProgram(this.pr); gl.uniform2i(this.pxLoc, W, H);
+    gl.useProgram(this.pr); gl.uniform2i(this.pxLoc, W, H); this.light(this.pr, this.look);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -394,7 +412,7 @@ export class GpuQuant {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.quantFBO);
     gl.viewport(0, 0, W, H);
     gl.useProgram(this.pr);
-    gl.uniform2i(this.pxLoc, W, H);
+    gl.uniform2i(this.pxLoc, W, H); this.light(this.pr, null); // (it comes last, over the people too)
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // Write fine pixels (opaque only, back-to-front) into L.buf and touched proxy cells into proxyBuf
@@ -434,7 +452,7 @@ export class GpuQuant {
     if (c.width !== FW || c.height !== FH) { c.width = FW; c.height = FH; }
     gl.viewport(0, 0, FW, FH);
     gl.useProgram(this.prF);
-    gl.uniform2i(this.fSzLoc, W, H); gl.uniform1i(this.fFLoc, f);
+    gl.uniform2i(this.fSzLoc, W, H); gl.uniform1i(this.fFLoc, f); this.light(this.prF, this.look);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.quantTex);
     const pUp0 = Math.min(ay0, this.proxyRows[0]), pUp1 = Math.max(ay1, this.proxyRows[1]);
     const fUp0 = Math.min(fy0, this.fineRows[0]), fUp1 = Math.max(fy1, this.fineRows[1]);

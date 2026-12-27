@@ -18,6 +18,7 @@ import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } fr
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { lightOver, lit } from './lightOver.js';
+import { lookOf, lookOver } from './sunLight.js';
 import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
@@ -214,6 +215,7 @@ export class Scene {
     /** @type {CanvasPattern | null} */ this.grain = null;
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
+    /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
     /** the picture in its light (lightOver.js lit) @type {HTMLCanvasElement | undefined} */ this.litCv = undefined;
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
@@ -284,7 +286,7 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.dropChase();
-    this.sunE = null;
+    this.sunE = null; this.sun.long = 0;
     this.resize(true);
   }
 
@@ -1000,8 +1002,13 @@ export class Scene {
     return [s0, s1];
   }
 
-  /** the finished picture in the light of its time of day: itself, by day @param {HTMLCanvasElement} img */
-  inLight(img) { return this.light.hour === 'day' || this.course.indoor ? img : lit(this, img, img.width / /** @type {HTMLCanvasElement} */ (this.art).width); }
+  /** a low sun's light over this frame, done with its palette pass (none: null) */
+  look() {
+    const v = this.view === 'chase' ? this.chase : null;
+    return lookOf(this, v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06);
+  }
+  /** the finished picture under the lamps of a night race: itself, by day @param {HTMLCanvasElement} img */
+  inLight(img) { return !this.light.lamps ? img : lit(this, img, img.width / /** @type {HTMLCanvasElement} */ (this.art).width); }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
@@ -1009,10 +1016,11 @@ export class Scene {
     const { W, H, art, pp, quant } = this;
     if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
+      this.gq.look = this.look();
       const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
       if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)
         const out = this.out, A = this.artPx;
-        one.show(art);
+        one.gq.look = this.gq.look; one.show(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
         this.blit(out, this.inLight(one.g.cv), art.width * A, art.height * A);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
@@ -1045,12 +1053,14 @@ export class Scene {
       pp.look(img); // where people still show, before the palette pass
       snapEdges(img); // crisp edges, no fringe of in-between colors
       quant.apply(img, ox & 3, 0);
+      const sun = this.look();
+      if (sun) lookOver(img, sun);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
-      if (this.light.hour !== 'day') lightOver(this, out, A);
+      if (this.light.lamps) lightOver(this, out, A);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
