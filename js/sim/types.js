@@ -15,7 +15,7 @@
 
 /**
  * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge'|'barn', at: number,
- *   len?: number }} Feature something on the course, at lap meters
+ *   len?: number, hall?: boolean }} Feature something on the course, at lap meters; a barn: a building the race runs through (hall: the castle's, La Mandria)
  */
 
 /**
@@ -75,6 +75,8 @@
  * @property {Theme} theme
  * @property {Record<string, Terrain>} [drawn] stretches, by name, whose ground is drawn as another kind than they are run as
  * @property {number} [rough] tussocks and plow: a cost on every meter
+ * @property {[number, number, number]} [ease] from and to on the lap, and what a meter there costs of what it would: a stretch moved to where it
+ *   really goes, longer and higher than its meters say, takes as long as before
  * @property {number} [funnel] meters over which the wide start narrows to the course's own width (520)
  * @property {number} [alt] altitude, meters
  * @property {true} [track]
