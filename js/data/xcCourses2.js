@@ -1207,7 +1207,7 @@ export const XC_COURSES_2 = [
     meets: 'NCAA Championships 1998 · NCAA Midwest Regional 2015 and 2026 · Rim Rock Classic',
     // the 10K course of the 2026 NCAA Division II Championships, from the official course map in the NCAA participant manual, traced on the NAIP photo
     // (9967 m traced, stretched 0.3% to 10 km); the first 253 m join the finish back to the start and are run only in races longer than 10K:
-    // the 10K starts 253 m in, and shorter races start later on the same route, so all races share the finish
+    // the 10K starts 253 m in. The 5K, 6K and 8K run their own ways (tools/routes/rimrock.json), from the university's own maps
     lap: 10253, dist: { hs: 5000, colM: 10000, colW: 6000 }, rough: 1.02, mud: 0.3, temp: 9, weather: 'clear',
     elev: [[0, 298.2], [20, 298.6], [40, 299.0], [60, 299.0], [80, 298.7], [100, 298.0], [120, 297.1], [140, 296.9], [160, 297.4], [180, 297.9],
       [200, 298.5], [220, 298.4], [240, 297.8], [260, 297.4], [280, 297.3], [300, 297.3], [320, 298.1], [340, 299.0], [360, 299.8], [380, 300.3],
