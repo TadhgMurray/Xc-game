@@ -58,6 +58,7 @@ export function buildingsReady(sc, ms = 4) {
 /** when one last had more snow put on it: one a frame @type {WeakMap<object, number>} */ const LAID = new WeakMap();
 /** Its roofs with as much snow on them as lies now: only what has changed since is painted, and that not until there is a little more of it @param {Scene} sc @param {Stood} t @param {boolean} [now] */
 export function snowOn(sc, t, now) {
+  if (!now && (sc.frameNo + Math.round(t.s)) % 16) return; // (looked at a few times a second, each at another frame)
   const L = t.snow, lies = sc.race.weather?.state().snow ?? 0;
   if (!L || !t.cv || Math.abs(lies - L.lies) < (now ? 1e-6 : 0.03) || (!now && LAID.get(sc) === sc.frameNo)) return;
   L.lies = lies; LAID.set(sc, sc.frameNo);

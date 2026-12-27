@@ -75,10 +75,10 @@ test('as more falls more of a roof is white, the picture is touched only then, a
   buf[p.white?.findIndex(Boolean) ?? 0] = 0xff112233; // (a tree before it)
   const tree = p.white?.findIndex(Boolean) ?? 0, L = lying(p, x, 0, 0, 8); reads = 0;
   let snow = 0;
-  const sc = /** @type {any} */ ({ frameNo: 0, race: { weather: { state: () => ({ snow }) } } }), t = /** @type {any} */ ({ snow: L, cv: { getContext: () => x } }), n = () => buf.filter((v, i) => v !== was[i] && i !== tree).length;
+  const sc = /** @type {any} */ ({ frameNo: 0, race: { weather: { state: () => ({ snow }) } } }), t = /** @type {any} */ ({ s: 0, snow: L, cv: { getContext: () => x } }), n = () => buf.filter((v, i) => v !== was[i] && i !== tree).length;
   let last = 0;
-  for (snow = 0; snow < 0.9; snow += 0.01) { sc.frameNo++; snowOn(sc, t); const now = n(); assert.ok(now >= last); last = now; }
+  for (snow = 0; snow < 0.9; snow += 0.01) { sc.frameNo++; const r0 = reads; snowOn(sc, t); assert.equal(reads, r0, 'not every frame'); sc.frameNo += 15; snowOn(sc, t); const now = n(); assert.ok(now >= last); last = now; }
   assert.ok(last > (L?.at.length ?? 0) * 0.9 && reads <= 30, `${reads} times`);
   assert.equal(buf[tree], 0xff112233, 'the tree is left as it is');
-  snow = 0; sc.frameNo++; snowOn(sc, t); assert.equal(n(), 0);
+  snow = 0; sc.frameNo += 16; snowOn(sc, t); assert.equal(n(), 0);
 });
