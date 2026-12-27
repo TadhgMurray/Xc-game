@@ -31,6 +31,7 @@ import { runOut } from './runOut.js';
 import { hub, careerScreen, setHubExtra } from './career.js';
 import { autoSync } from './profile.js';
 import { onPage, q, or, BIG, bandPage } from './pageKit.js';
+import { okEasy } from '../sim/easyRace.js';
 
 /** @typedef {import('./pageKit.js').App} App */
 /** @typedef {import('../sim/types.js').Sex} Sex */
@@ -176,7 +177,7 @@ export function packField(race, { hostUid, guestUid }) {
       a: a.a, tactic: a.tactic, look: a.look, ...league } };
   });
   return { v: 1, course: race.course.id, div: race.divKey, D: race.D, meet: race.meetName, scoring: race.scoring, fc: race.forecast ?? null, teams, ents,
-    hu: hostUid, gu: guestUid, seed: race.seed };
+    hu: hostUid, gu: guestUid, seed: race.seed, ...(race.cfg.easy ? { ez: race.cfg.easy } : {}) };
 }
 /** @typedef {ReturnType<typeof packField>} Field */
 /** @typedef {{ t: string, a: Ath, df?: number, fr?: number, cp?: number }} Ent */
@@ -251,7 +252,8 @@ export function unpackField(f, { meUid, course, div, again = false }) {
   const scoring = scoringOf(f.scoring);
   // the luck of it too: both games then run the same race, and either can go on with it alone
   const race = new Race({ course: C, divKey: div, distance: clamp(+f.D || 5000, 1000, 16000), entrants, teams, playerIds: ['me', host.ath.id], scoring,
-    meetName: String(f.meet || '').replace(/[<>]/g, '').slice(0, 60), ...(validForecast(f.fc) ? { forecast: f.fc } : { weather: false }), ...(isInt(f.seed) ? { seed: f.seed } : {}) });
+    meetName: String(f.meet || '').replace(/[<>]/g, '').slice(0, 60), ...(validForecast(f.fc) ? { forecast: f.fc } : { weather: false }), ...(isInt(f.seed) ? { seed: f.seed } : {}),
+    ...(f.ez && okEasy(f.ez) ? { easy: f.ez } : {}) });
   race.runners.forEach((r, i) => { const p = dayOf(f.ents[i].cp); if (p) r.csPen = p; });
   return race;
 }
