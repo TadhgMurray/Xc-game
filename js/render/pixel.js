@@ -289,8 +289,8 @@ export class Quantizer {
 }
 
 let snapBuf = new Uint8ClampedArray(0);
-let snapBuf32 = new Uint32Array(snapBuf.buffer);
-const SNAP_MIN_L = 0.0225 * 65025;
+let snapBuf32 = new Int32Array(snapBuf.buffer);
+const SNAP_MIN_L = Math.floor(0.0225 * 65025);
 const SNAP_MAX_R2 = 0.0036 * 65025;
 
 /**
@@ -303,51 +303,41 @@ export function snapEdges(img) {
   const W = img.width, H = img.height, d = img.data, nBytes = W * H * 4;
   if (snapBuf.length < nBytes) {
     snapBuf = new Uint8ClampedArray(nBytes);
-    snapBuf32 = new Uint32Array(snapBuf.buffer);
+    snapBuf32 = new Int32Array(snapBuf.buffer);
   }
   const src32 = snapBuf32;
-  const dst32 = new Uint32Array(d.buffer, d.byteOffset, W * H);
+  const dst32 = new Int32Array(d.buffer, d.byteOffset, W * H);
   src32.set(dst32);
   for (let y = 1; y < H - 1; y++) {
-    let p = y * W + 1;
+    let p = y * W + 1, cv = src32[p - 1], rv = src32[p];
     for (let x = 1; x < W - 1; x++, p++) {
-      const cv = src32[p];
-      const lv = src32[p - 1], rv = src32[p + 1];
+      const lv = cv; cv = rv; rv = src32[p + 1];
       const uv = src32[p - W], dv = src32[p + W];
-      const hOk = lv !== rv && cv !== lv && cv !== rv;
-      const vOk = uv !== dv && cv !== uv && cv !== dv;
-      if (!hOk && !vOk) continue;
       const c0 = cv & 255, c1 = (cv >>> 8) & 255, c2 = (cv >>> 16) & 255;
-      let best = SNAP_MIN_L, pick = -1;
-      if (hOk) {
+      let best = SNAP_MIN_L, pick = cv;
+      // (between the two: from 0.08 to 0.92 of the way from one to the other, and no farther off that line than SNAP_MAX_R2. In whole
+      // numbers, with no division: over leaves, where every pixel is unlike the next, this is most of the pass)
+      if (cv !== lv && cv !== rv && lv !== rv) {
         const a0 = lv & 255, a1 = (lv >>> 8) & 255, a2 = (lv >>> 16) & 255;
         const er = (rv & 255) - a0, eg = ((rv >>> 8) & 255) - a1, eb = ((rv >>> 16) & 255) - a2;
-        const L = er * er + eg * eg + eb * eb;
+        const L = (er * er + eg * eg + eb * eb) | 0;
         if (L > best) {
-          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const dot = cr * er + cg * eg + cb * eb;
-          if (dot >= 0.08 * L && dot <= 0.92 * L) {
-            const t = dot / L;
-            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = dot + dot < L ? lv : rv; }
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2, dot = (cr * er + cg * eg + cb * eb) | 0;
+          if (dot * 25 >= 2 * L && dot * 25 <= 23 * L && (cr * cr + cg * cg + cb * cb - SNAP_MAX_R2) * L <= dot * dot) {
+            best = L; pick = dot + dot < L ? lv : rv;
           }
         }
       }
-      if (vOk) {
+      if (cv !== uv && cv !== dv && uv !== dv) {
         const a0 = uv & 255, a1 = (uv >>> 8) & 255, a2 = (uv >>> 16) & 255;
         const er = (dv & 255) - a0, eg = ((dv >>> 8) & 255) - a1, eb = ((dv >>> 16) & 255) - a2;
-        const L = er * er + eg * eg + eb * eb;
+        const L = (er * er + eg * eg + eb * eb) | 0;
         if (L > best) {
-          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const dot = cr * er + cg * eg + cb * eb;
-          if (dot >= 0.08 * L && dot <= 0.92 * L) {
-            const t = dot / L;
-            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { pick = dot + dot < L ? uv : dv; }
-          }
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2, dot = (cr * er + cg * eg + cb * eb) | 0;
+          if (dot * 25 >= 2 * L && dot * 25 <= 23 * L && (cr * cr + cg * cg + cb * cb - SNAP_MAX_R2) * L <= dot * dot) pick = dot + dot < L ? uv : dv;
         }
       }
-      if (pick !== -1) dst32[p] = (cv & 0xff000000) | (pick & 0x00ffffff);
+      if (pick !== cv) dst32[p] = (cv & 0xff000000) | (pick & 0x00ffffff);
     }
   }
 }
