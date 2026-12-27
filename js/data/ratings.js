@@ -222,7 +222,7 @@ oakville 5000 siy666 38 2 18 0 -6 24
 queensbury 5000 1yc2rzl 65 8 20 0 -2 40
 gardner 5000 1xy2f49 59 17 16 0 -7 33
 goddard 5000 1p5bivp 42 4 17 0 -5 26
-masterson 5000 3b42vt 38 -1 15 0 -8 33
+masterson 5000 3b42vtpx5jbf 38 -2 15 0 -8 33
 masterson 8000 3b42vt 41 0 15 0 -8 33
 polegreen 4000 1nultj 35 2 15 0 -5 23
 polegreen 6000 1nultj 35 2 15 0 -6 23

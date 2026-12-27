@@ -293,6 +293,8 @@ export const ROUTES = /** @type {any} */ ({
   massey: { pieces: [],
     races: { 4000: {"run":[[0,4000]],"by":"New Zealand Secondary Schools Championships 2023 course map"},
       6000: {"run":[[0,2000],[0,4000]],"by":"New Zealand Secondary Schools Championships 2023 course map"} } },
+  masterson: { pieces: [],
+    races: { 5000: {"run":[[409,3124],[6208,7151],[4500,5687],[8338,8409]],"by":"Bluegrass Invitational course maps, 5K (2021)"} } },
   mciver: { pieces: [],
     races: { 6000: {"run":[[327,2240],[4244,8327]],"by":"Lewis & Clark College 2024 NCAA Division III West Regional 6K course map"},
       8000: {"run":[[327,8327]],"by":"Lewis & Clark College 2024 NCAA Division III West Regional 8K course map"} } },
