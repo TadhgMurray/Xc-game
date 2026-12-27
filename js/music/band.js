@@ -5,8 +5,8 @@
 import { decode } from '../raceReal.js';
 
 /** whether it's on (off, soundtrack.js plays), and the songs in the order they come: Chase first and every other time */
-export const BAND = { on: true, songs: ['chase', 'drumline', 'chase', 'night'] };
-/** @type {Record<string, string>} */ export const NAMES = { chase: 'Chase', drumline: 'Drumline', night: 'Night Run' };
+export const BAND = { on: true, songs: ['chase', 'drumline', 'chase', 'backroads', 'chase', 'night', 'chase', 'bus', 'chase', 'light'] };
+/** @type {Record<string, string>} */ export const NAMES = { chase: 'Chase', drumline: 'Drumline', night: 'Night Run', backroads: 'Back Roads', bus: 'School Bus', light: 'First Light' };
 /** @typedef {'menu' | 'race' | 'last' | 'end'} Part */
 /** @typedef {{ back: string, tune: string }} Eight eight bars of a race: what's under, and the tune over it ('' for none) */
 /** how full the eights are, one after another, and round again: q quiet, m middling, f full, x a change of chords, in two halves */

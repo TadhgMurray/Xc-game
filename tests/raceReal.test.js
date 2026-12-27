@@ -28,7 +28,7 @@ let counting = false;
 G.document = { baseURI: 'http://x/', hidden: false, addEventListener() {}, getElementById: () => null, querySelector: () => (counting ? {} : null), querySelectorAll: () => [] };
 G.window = { addEventListener() {} };
 G.fetch = (/** @type {string} */ u) => { const f = u.split('/').pop() ?? ''; asked.push(f); if (down) return Promise.reject(new Error('away')); return Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(fs.readFileSync(new URL(`../data/sound/${f}`, import.meta.url), 'utf8'))), arrayBuffer: () => Promise.resolve({ name: f, slice() { return this; } }) }); };
-const { sound } = await import('../js/audio.js'), { REAL, settled } = await import('../js/raceReal.js'), { BAND, Band, nextEight } = await import('../js/music/band.js'), { herd } = await import('../js/raceHerd.js');
+const { sound } = await import('../js/audio.js'), { REAL, settled } = await import('../js/raceReal.js'), { BAND, Band, NAMES, nextEight } = await import('../js/music/band.js'), { herd } = await import('../js/raceHerd.js');
 const ORDER = [...BAND.songs], wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** @param {string} kind @param {{ from?: number, lead?: number, secs: number, speed?: number, on?: boolean, set?: (real: any, P: any) => void }} o */
@@ -126,12 +126,12 @@ test('a race\'s music, eight bars at a time: quiet and big, on the beat of the o
   had.forEach((e, i) => { if (i) { assert.notEqual(e.back, had[i - 1].back); if (e.tune) { assert.notEqual(e.tune, had[i - 1].tune); assert.ok(!had.slice(Math.max(0, i - 20), i).some((x) => x.back === e.back && x.tune === e.tune), `${e.back} with ${e.tune} again at ${i}`); } } });
 });
 test('the songs: Chase first and every other one, never the same twice running; one picked is the only one', () => {
-  BAND.songs = ORDER; const b = new Band(/** @type {any} */ (new Ctx()), /** @type {any} */ (node())), L = [b.song]; for (let k = 0; k < 11; k++) { b.setScene('race', 0.4); b.setScene('menu', 0.3); L.push(b.song); }
-  assert.equal(L[0], 'chase'); assert.deepEqual([...new Set(L)].sort(), ['chase', 'drumline', 'night']); const R = L.slice(1); assert.equal(R[0], 'chase', 'the first race has the song the menu had');
+  BAND.songs = ORDER; const b = new Band(/** @type {any} */ (new Ctx()), /** @type {any} */ (node())), L = [b.song]; for (let k = 0; k < 20; k++) { b.setScene('race', 0.4); b.setScene('menu', 0.3); L.push(b.song); }
+  assert.equal(L[0], 'chase'); assert.deepEqual([...new Set(L)].sort(), ['backroads', 'bus', 'chase', 'drumline', 'light', 'night']); const R = L.slice(1); assert.equal(R[0], 'chase', 'the first race has the song the menu had');
   assert.ok(R.every((x, i) => !i || x !== R[i - 1]), R.join()); assert.ok(R.filter((x) => x === 'chase').length >= R.length / 2);
   b.choose('night'); for (let k = 0; k < 4; k++) { b.setScene('race', 0.4); assert.equal(b.song, 'night'); b.setScene('menu', 0.3); } b.choose(''); b.newSong(); assert.equal(b.song, 'chase');
 });
 test('every file there is a place for is there', () => {
   for (const f of Object.keys(CUTS)) assert.ok(fs.existsSync(new URL(`../data/sound/${f}.mp3`, import.meta.url)), f);
-  for (const s of ['chase', 'drumline', 'night']) for (const k of ['menu', 'last', 'end', 'q1', 'q2', 'm1', 'm2', 'f1', 'f2', 'x1', 'x2', 't1', 't2', 't3', 't4', 't5', 't6']) assert.ok(fs.existsSync(new URL(`../data/sound/${s}-${k}.mp3`, import.meta.url)), `${s}-${k}`);
+  for (const s of Object.keys(NAMES)) for (const k of ['menu', 'last', 'end', 'q1', 'q2', 'm1', 'm2', 'f1', 'f2', 'x1', 'x2', 't1', 't2', 't3', 't4', 't5', 't6']) assert.ok(fs.existsSync(new URL(`../data/sound/${s}-${k}.mp3`, import.meta.url)), `${s}-${k}`);
 });
