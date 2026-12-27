@@ -28,7 +28,7 @@ def grid(D, i, p, wet):
             if min(t, d, w, r) < -90: continue
             t += (up - p['z']) * LAPSE; d += (up - p['z']) * LAPSE
             if r >= wet: q = ('snow' if t <= 1 else 'sleet' if t <= 2 else 'heavy' if r >= wet + 4 else 'rain' if r >= wet + 1 else 'drizzle')
-            elif t - d <= 2.5 and w < 2.5: q = 'fog' if t - d <= 0.8 else 'mist'
+            elif t - d <= 1.8 and w < 2.5: q = 'fog' if t - d <= 0.4 else 'mist'
             elif t >= HOT: q = 'heat'
             elif w >= WINDY: q = 'wind'
             else: q = sky(c)
