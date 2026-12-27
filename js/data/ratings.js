@@ -43,10 +43,10 @@ moesgaard 5000 am2xztvr97lm 114 38 45 2 -11 40
 moesgaard 6000 am2xzt5q4999 104 27 45 2 -13 41
 moesgaard 8000 am2xzt1vk5wyu 104 27 45 2 -13 42
 moesgaard 10240 am2xzt1gpnm10 102 25 45 2 -12 41
-bathurst 5000 189d8g5 30 10 16 4 -5 5
-bathurst 6000 189d8g5gwxqse 30 11 16 4 -7 6
-bathurst 8000 189d8g51d5cky 30 11 16 4 -6 6
-bathurst 10000 189d8g51uf94f7 30 11 16 4 -6 6
+bathurst 5000 1jcbkfq 30 10 16 4 -6 5
+bathurst 6000 1jcbkfqgwxqse 30 11 16 4 -7 6
+bathurst 8000 1jcbkfq1d5cky 29 11 16 4 -7 6
+bathurst 10000 1jcbkfq1uf94f7 29 11 16 4 -7 6
 cinque 5000 zviw4d12yh7du 50 2 19 0 -9 39
 cinque 6000 zviw4dnbef08 51 2 19 0 -9 39
 cinque 8000 zviw4d1jfkzwf 51 2 19 0 -9 39
