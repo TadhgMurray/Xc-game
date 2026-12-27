@@ -218,3 +218,11 @@ test('nothing stands in the runners\' way in the last 50 m of a race or the 40 m
     }
   }
 });
+
+test('a light pole or a pylon in the laser scan is no tree (Stanford: a pale tower over the finish)', async () => {
+  const { lidarOf, lidarTrees, standingTrees } = await import('../js/render/lidar.js');
+  await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === 'stanfordgc')), { meters: 5000 });
+  const L = /** @type {any} */ (lidarOf('stanfordgc')), at = (/** @type {{ x: number, y: number }[]} */ T) => T.filter((t) => Math.hypot(t.x - 524.4, t.y + 107.2) < 1).length;
+  assert.deepEqual([at(lidarTrees(L)), at(standingTrees(L))], [1, 0]);
+  assert.ok(lidarTrees(L).length - standingTrees(L).length < 10, 'and only those few');
+});
