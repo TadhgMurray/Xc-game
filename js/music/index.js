@@ -12,6 +12,7 @@
 
 import { store, clamp, esc } from '../util.js';
 import { Soundtrack } from './soundtrack.js';
+import { BAND, Band, NAMES } from './band.js';
 import * as F from './files.js';
 import * as SP from './spotify.js';
 
@@ -20,16 +21,18 @@ import * as SP from './spotify.js';
 /** @typedef {Race['runners'][number]} Runner */
 
 const PREF = 'harrier.music2';
-// in a race it's the music or the race's own sound (feet, breathing, the crowd), not both on top of each other
-/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, inRace: 'sound' | 'music', paused: boolean }} */
-const P = { src: 'game', vol: 0.5, shuffle: true, list: null, inRace: 'sound', paused: false, ...store.get(PREF, {}) };
+// in a race it's the race's own sound (feet, breathing, the crowd), with the game's music under it, or the music by itself; your own files and
+// Spotify aren't played over it
+/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, inRace: 'sound' | 'music', paused: boolean, song: string }} */
+const P = { src: 'game', song: '', vol: 0.5, shuffle: true, list: null, inRace: 'sound', paused: false, ...store.get(PREF, {}) };
 if (P.inRace !== 'music') P.inRace = 'sound';
+if (!NAMES[P.song]) P.song = '';
 delete /** @type {any} */ (P).races;
 const save = () => store.set(PREF, P);
 
 // --- state ------------------------------------------------------------------------------------------
 /** @type {AudioContext | null} */ let ac = null;
-/** @type {Soundtrack | null} */ let st = null;
+/** @type {Soundtrack | Band | null} */ let st = null;
 /** @type {F.Track[]} */ let tracks = [];
 let fi = -1;
 /** @type {number[]} */ let order = [];
@@ -51,7 +54,7 @@ function track() {
     if (!A) return null;
     ac = new A(); const a = /** @type {AudioContext} */ (ac);
     const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(a.destination);
-    st = new Soundtrack(a, comp); st.setVolume(P.vol); st.onSong = refresh; a.onstatechange = apply;
+    st = BAND.on ? new Band(a, comp) : new Soundtrack(a, comp); if (st instanceof Band && P.song) st.choose(P.song); st.setVolume(P.vol); st.onSong = refresh; a.onstatechange = apply;
   } catch { st = null; }
   return st;
 }
@@ -105,7 +108,9 @@ async function spStart() {
 
 // --- what plays ----------------------------------------------------------------------------------------
 /** whether music is wanted now: the listener's play/pause, and the scene */
-const wanted = () => P.src !== 'off' && !P.paused && (P.inRace === 'music' || scene === 'menu');
+const wanted = () => P.src !== 'off' && !P.paused && (P.inRace === 'music' || scene === 'menu' || both());
+/** the new music plays under a race's own sound, as well as in its place */
+const both = () => BAND.on && P.src === 'game';
 /** start, stop and swap sources to match the choice, the scene and play/pause */
 function apply() {
   if (!started) return;
@@ -154,26 +159,29 @@ const btn = (/** @type {string} */ act, /** @type {string} */ label, /** @type {
 function transport() {
   if (P.src === 'off') return '';
   const pp = playing() ? btn('pause', 'Pause music', ICON.pause) : btn('play', 'Play music', ICON.play);
-  return `${P.src === 'game' ? '' : btn('prev', 'Previous', ICON.prev)}${pp}${btn('next', P.src === 'game' ? 'New song' : 'Next', ICON.next)}`;
+  return `${P.src === 'game' ? '' : btn('prev', 'Previous', ICON.prev)}${pp}${P.src === 'game' && BAND.on && P.song ? '' : btn('next', P.src === 'game' ? 'New song' : 'Next', ICON.next)}`;
 }
 const srcSeg = () => `<div class="seg mus-src">${/** @type {Src[]} */ (['off', 'game', 'files', 'spotify']).map((s) => `<button data-mus="src" data-v="${s}" class="${P.src === s ? 'on' : ''}">${SRC_LABEL[s]}</button>`).join('')}</div>`;
 const volRow = () => `<label class="mus-vol"><span class="label">Volume</span><input type="range" min="0" max="100" value="${Math.round(P.vol * 100)}" data-mus-vol></label>`;
 
+/** the game's own songs: all of them in turn, or the one you like */
+const songSeg = () => (BAND.on && P.src === 'game' ? `<div class="seg mus-src">${[['', 'All'], ...Object.entries(NAMES)].map(([id, l]) => `<button data-mus="song" data-v="${id}" class="${P.song === id ? 'on' : ''}" aria-pressed="${P.song === id}">${l}</button>`).join('')}</div>` : '');
+
 /** the race HUD's line: what's on and a skip */
 function hudHtml() {
   const t = P.src === 'off' || !playing() ? '' : nowText();
-  return t ? `<span class="mus-np-t">&#9835; ${esc(t)}</span>${btn('next', 'Next (N)', ICON.next, 'mus-b mus-sm')}` : '';
+  return t ? `<span class="mus-np-t">&#9835; ${esc(t)}</span>${P.src === 'game' && BAND.on && P.song ? '' : btn('next', 'Next (N)', ICON.next, 'mus-b mus-sm')}` : '';
 }
 /** a race's settings: the source, play and skip, volume; the rest is on the Music page */
 /** in a race: its own sound, or the music */
 function raceSeg() {
-  return `<div class="seg mus-seg">${[['sound', 'Race sounds'], ['music', 'Music']].map(([v, l]) =>
+  return `<div class="seg mus-seg">${[['sound', both() ? 'Race and music' : 'Race sounds'], ['music', both() ? 'Music only' : 'Music']].map(([v, l]) =>
     `<button class="${P.inRace === v ? 'on' : ''}" data-mus="inrace" data-v="${v}" aria-pressed="${P.inRace === v}">${l}</button>`).join('')}</div>`;
 }
 function panelHtml() {
   const t = nowText(), hear = `<span class="lbl">Hear</span>${raceSeg()}`;
-  if (P.inRace !== 'music') return `<div class="mus-panel">${hear}</div>`;
-  return `<div class="mus-panel">${hear}<span class="lbl">Music</span>${srcSeg()}
+  if (P.inRace !== 'music' && !both()) return `<div class="mus-panel">${hear}</div>`;
+  return `<div class="mus-panel">${hear}<span class="lbl">Music</span>${srcSeg()}${songSeg()}
     <div class="mus-row">${transport()}<span class="mus-now">${esc(t)}</span></div>
     ${P.src === 'off' ? '' : volRow()}
     ${P.src === 'spotify' && !SP.now ? '<p class="muted">Pick a playlist on the Music page, from the main menu.</p>' : ''}
@@ -181,6 +189,7 @@ function panelHtml() {
 }
 function pageGame() {
   return `<div class="panel"><h3>Harrier soundtrack</h3>
+    ${songSeg()}
     <div class="mus-row mus-big">${transport()}<span class="mus-now">${esc(nowText())}</span></div></div>`;
 }
 function pageFiles() {
@@ -265,6 +274,7 @@ function act(act, b) {
       if (P.src === 'spotify') { if (SP.now) SP.resume(); else if (P.list) void SP.playList(P.list.uri, P.shuffle).catch((e) => { spErr = e.message; refresh(); }); }
       apply(); return;
     case 'inrace': P.inRace = b.dataset.v === 'music' ? 'music' : 'sound'; save(); apply(); return;
+    case 'song': P.song = b.dataset.v ?? ''; P.paused = false; save(); if (st instanceof Band) st.choose(P.song); apply(); return;
     case 'pause': P.paused = true; save(); if (P.src === 'spotify') SP.pause(); apply(); return;
     case 'next':
       if (P.src === 'game') { st?.newSong(); refresh(); } else if (P.src === 'files') fileStep(1); else if (P.src === 'spotify') SP.next();
@@ -332,9 +342,10 @@ export const music = {
   /** a race opened @param {Race} _race */
   raceBegin(_race) { scene = 'race'; st?.setScene('race', 0.45); apply(); },
   /** a race's frame: how it's going sets the soundtrack's intensity
-   * @param {{ race: Race, focus: Runner, P?: Runner | null, paused: boolean }} u */
-  raceTick({ race, focus, P: me, paused }) {
+   * @param {{ race: Race, focus: Runner, P?: Runner | null, paused: boolean, speed?: number }} u */
+  raceTick({ race, focus, P: me, paused, speed = 1 }) {
     if (!st || P.src !== 'game') return;
+    if (st instanceof Band) { st.race(race, me ?? focus, { paused, speed, beside: P.inRace !== 'music' }); return; }
     const r = me ?? focus, D = race.D, toGo = D - r.s;
     if (r.done || (me && me.done)) { if (st.scene !== 'results') st.setScene('results', 0.3); return; }
     let lv = 0.45 + 0.3 * clamp(r.s / D, 0, 1);
@@ -353,10 +364,12 @@ export const music = {
   },
   /** N in a race */
   next() { act('next', /** @type {any} */ ({ dataset: {} })); },
+  /** whether music plays under a race's own sound */
+  under: () => both() && !P.paused && P.vol > 0,
   /** whether music, not the race's own sound, plays in a race */
   inRaceMusic: () => P.src !== 'off' && P.inRace === 'music' && !P.paused,
   /** for checks in the browser */
-  _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac }),
+  _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac, st }),
   hud: () => '<div class="mus-np" data-mus-view="hud"></div>',
   panel: () => '<div data-mus-view="panel"></div>',
   page: () => '<div data-mus-view="page"></div>',
