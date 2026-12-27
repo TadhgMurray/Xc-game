@@ -4,7 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
-import { standItems, standSteps } from './standers.js';
+import { farSteps, standItems, standSteps, standsNow } from './standers.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
@@ -220,8 +220,8 @@ export class ChaseView {
   /** @type {boolean | undefined} */ glWarm;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
   /** what stands in it is made ready (rehearse) */ rehearsed = false;
-  /** @type {Generator<void, void> | undefined} the same, switched to in the race (coming) */ _cm;
-  /** @type {Generator<void, void> | undefined} */ _rh;
+  /** @type {Generator<unknown, void> | undefined} the same, switched to in the race (coming) */ _cm;
+  /** @type {Generator<unknown, void> | undefined} */ _rh;
 
   /** @param {Scene} scene */
   constructor(scene) {
@@ -968,7 +968,8 @@ export class ChaseView {
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
       if (this.glWarm) restWorkers();
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
-      else if (this.scn && waitedSince(t0) && !this.warmScn(t0, Math.min(cap, 16))) goOn();
+      // (and then who stands along the way)
+      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || !this.standSoon(t0, Math.min(cap, 16)))) goOn();
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
@@ -982,6 +983,17 @@ export class ChaseView {
     waitOff();
     return false;
   }
+  /** what stands along the way worked out (standers.js), some meters at a time till ms from t0 have gone: true once it is @param {number} t0 @param {number} ms */
+  standSoon(t0, ms) {
+    if (this.sc.course.track || !this.glv || (!this._sg && standsNow(this))) return true;
+    const g = (this._sg ??= standSteps(this));
+    do {
+      const r = g.next();
+      if (r.done) { this.stand = r.value; this._sg = undefined; return true; }
+    } while (performance.now() - t0 < ms);
+    return false;
+  }
+  /** @type {ReturnType<typeof standSteps> | undefined} */ _sg;
   /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
   forRunners() { this.rehearsed = false; this._rh = undefined; }
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
@@ -990,7 +1002,7 @@ export class ChaseView {
     this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
-    this._laid = undefined; this._kmLate = undefined;
+    this._laid = undefined; this._kmLate = undefined; this._sg = undefined;
     if (teams) { this.scn?.newTeams(); newTents(this, landOf(this)); }
     this.glv?.again(water, teams);
     if (teams || water) { this.glWarm = undefined; this.glPre = undefined; }
@@ -1031,7 +1043,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._rh ??= this.rehearseSteps(gl));
-      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
+      for (;;) { const r = g.next(); done = !!r.done; if (done || r.value === WAIT || performance.now() - t0 >= ms) break; }
     });
     if (done) this._rh = undefined;
     return done || !this._rh;
@@ -1048,7 +1060,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._cm ??= this.rehearseSteps(gl, true));
-      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
+      for (;;) { const r = g.next(); done = !!r.done; if (done || r.value === WAIT || performance.now() - t0 >= ms) break; }
     });
     if (done) this._cm = undefined;
     return done || !this._cm;
@@ -1056,7 +1068,7 @@ export class ChaseView {
   /** the other view chosen again before it was shown, or it is shown: the next time from the start */
   notComing() { this._cm = undefined; }
   /** rehearse a thing a step, the camera set as for the first frame @param {GroundGL} gl @param {boolean} [near] the nearest first
-   * @returns {Generator<void, void>} */
+   * @returns {Generator<unknown, void>} */
   *rehearseSteps(gl, near = false) {
     const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
     const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
@@ -1073,7 +1085,7 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      this.stand = yield* standSteps(this);
+      while (!this.standSoon(0, 0)) yield;
     }
     if (sc.course.id === 'mtsac') { worldFences(this); yield; }
     const items = [...this.itemsFrom(cs, sMax)];
@@ -1088,6 +1100,7 @@ export class ChaseView {
       try { this.item(it, F); } finally { sc.treeSink = null; rec.ok = false; rec.end(); }
       yield;
     }
+    if (this.stand && !this.stand.far) { yield* farSteps(this.stand); restWorkers(); }
   }
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
    * milliseconds from t0: true once they're all made. (For a picture this size: the bar below it grows while they are

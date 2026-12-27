@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { standSteps } from '../js/render/standers.js';
 import { bakeSteps, blocksTo } from '../js/render/farFans.js';
+import { wait } from '../js/render/buildPool.js';
 import { hexInt } from '../js/util.js';
 
 /** @template T @param {Generator<unknown, T>} g @returns {T} */
@@ -19,7 +20,7 @@ test('everybody by the course stands somewhere, one on a lap run again giving wa
     /** @type {any[]} */ const want = [];
     for (let m = 0; m <= v.sc.track.D + 40; m++) v.alongAt(want, m, v.sc.track.features.filter((/** @type {any} */ f) => f.type === 'bridge'));
     assert.ok(fans.length > 200 && fans.length >= want.filter((i) => i.k === 'fan').length, `${id}: ${fans.length}`);
-    assert.ok(W.X.every(Number.isFinite)); assert.ok(W.far.n >= fans.length);
+    assert.ok(W.X.every(Number.isFinite)); assert.ok(all(/** @type {Generator<unknown, any>} */ (wait(W.baking))).n >= fans.length);
     for (let i = 0; i < W.L.length; i++) assert.ok(W.A[i * 2] < W.A[i * 2 + 1], `${id}: ${W.L[i].k} at ${W.L[i].s} is there at some time`);
     // (where each stands is one person's at a time, whatever lap it is)
     const at = new Map();

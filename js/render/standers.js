@@ -6,13 +6,14 @@
 
 import { clamp } from '../util.js';
 import { barrier, standing, tentPeople } from './chaseProps.js';
-import { bakeSteps, blocksTo } from './farFans.js';
+import { job, wait } from './buildPool.js';
+import { blocksTo } from './farFans.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Item} Item */
 /** L: them; X: where each stands and how far around it reaches (x, y, z, r); A: from which meter of the lens's to which each is there; B: how big (of the
- * picture's pixels a meter) a fan is one of far's up to (farFans.js: those are drawn with the ground); of: what they were worked out for
- * @typedef {{ of: unknown[], L: Item[], X: Float64Array, A: Float64Array, B: Float64Array, far: import('./farFans.js').Baked }} Standers */
+ * picture's pixels a meter) a fan is one of far's up to (farFans.js: those are drawn with the ground, once far is there: baking); of: what they were worked out for
+ * @typedef {{ of: unknown[], L: Item[], X: Float64Array, A: Float64Array, B: Float64Array, far: import('./farFans.js').Baked | null, baking: import('./buildPool.js').Job }} Standers */
 
 /** @param {import('../sim/track.js').Track} tr @param {string} type */
 const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
@@ -99,19 +100,25 @@ export function* standSteps(v) {
     }
   }
   if (scn) for (const t of scn.dayThings()) if (t.kind === 'tent') for (const p of tentPeople(v, t)) F.push({ ...p, from: -Infinity, to: Infinity });
-  const far = yield* bakeSteps(F, v.sc.sunDir ?? 1);
-  return { of, far, B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
+  // (the small pictures of them all: on a worker, while the view goes on being made)
+  return { of, far: null, baking: job('farFans', [F, v.sc.sunDir ?? 1]), B: Float64Array.from(S), L, X: Float64Array.from(X), A: Float64Array.from(A) };
 }
+
+/** whether those worked out are for what there is now @param {View} v */
+export const standsNow = (v) => { const W = v.stand; return !!W && asked(v).every((q, i) => q === W.of[i]); };
+/** the far fans' pictures waited for @param {Standers} W @returns {Generator<unknown, void>} */
+export function* farSteps(W) { W.far ??= yield* wait(W.baking); }
 
 /** those of them the lens can see, onto items @param {View} v @param {Item[]} items @param {number} cs */
 export function standItems(v, items, cs) {
-  let W = v.stand;
-  if (!W || asked(v).some((q, i) => q !== W?.of[i])) {
+  if (!standsNow(v)) { // (not made with the view: all of it now)
     const g = standSteps(v);
     let r = g.next();
     while (!r.done) r = g.next();
-    W = v.stand = r.value;
+    v.stand = r.value; r.value.baking.sent = false;
+    for (const f = farSteps(r.value); !f.next().done;);
   }
+  const W = /** @type {Standers} */ (v.stand);
   const { L, X, A, B: small } = W, cx = v.cam.x, cy = v.cam.y;
   const far = farthest(v, v.artUnit()), R2 = far * far, art = (v.F * v.artUnit()) / 3, cards = v.glv?.fans.ok !== false && v.sc.pixel, pp = v.sc.pp;
   if (pp) pp.blocksFar = !!cards;
