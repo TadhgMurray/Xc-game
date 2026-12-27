@@ -10,7 +10,8 @@ import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps, packLod } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
-import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { roadGeom, bldGeom } from './chaseRoads.js';
+import { waterGeom } from './lakes.js';
 import { meshOf } from './solids.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
@@ -181,16 +182,16 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and buildings around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
- * @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels)
+ * @param {number} [px] the drawn pixels a meter is, a meter off (ChaseView.pixels) @param {(number | null)[]} [levels] its waters' (lakes.js)
  * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, B: ReturnType<typeof bldGeom>, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
  */
-export function* osmGeom(osm, G, way, px = Infinity) {
+export function* osmGeom(osm, G, way, px = Infinity, levels = []) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
   const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
   yield;
   const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
-  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz, way, px), W: osm.water?.length ? waterGeom(osm.water, hz) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, B: bldGeom(osm, hz, way, px), W: osm.water?.length ? waterGeom(osm.water, hz, levels) : null };
 }
 
 /**

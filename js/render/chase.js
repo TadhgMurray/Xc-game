@@ -35,6 +35,7 @@ import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { inWater } from './chaseRoads.js';
+import { lakeBeds } from './lakes.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
@@ -186,6 +187,7 @@ export class ChaseView {
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
   /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
+  /** how high its waters lie (lakes.js) @type {(number | null)[]} */ lakes = [];
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
@@ -338,6 +340,8 @@ export class ChaseView {
     this.buckets = Array.from({ length: Math.ceil(lap / 8) + 1 }, () => []);
     const elevRaw = (/** @type {number} */ p) => this.elevRaw(p);
     if (!course.track) yield* this.buildGroundSteps(elevRaw);
+    const wet = this.gnd && lidarOf(course.id)?.osm?.water;
+    if (this.gnd && wet) { const { G, levels } = lakeBeds(this.gnd, wet); this.gnd = G; this.lakes = levels; }
     yield;
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));

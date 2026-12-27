@@ -35,9 +35,12 @@ test('water has the sky in it: gray under a gray one, and every shade of it kept
   const a = sc('clear', 0), b = sc('overcast', 0.15), A = waterOf(a), B = waterOf(b);
   assert.ok(A.sky[2] - A.sky[0] !== B.sky[2] - B.sky[0]);
   assert.equal(A.path, 0);
-  for (let i = 0; i <= WATER_STEPS; i++) {
-    const c = A.deep.map((v, k) => Math.round(v + (A.sky[k] - v) * i / WATER_STEPS));
+  for (const [p, q, n] of /** @type {[number[], number[], number][]} */ ([[A.bank, A.deep, 6], [A.deep, A.sky, WATER_STEPS - 6]])) for (let i = 0; i <= n; i++) {
+    const c = p.map((v, k) => Math.round(v + (q[k] - v) * i / n));
     assert.ok(a.quant.has((c[0] << 16) | (c[1] << 8) | c[2]));
   }
+  // (and darker than the sky over it, by a tenth at least, or it looks like ice)
+  const over = hexToRgb(skyStops(TH, { dark: 0, fog: 0, cloud: 0 })[1][1]);
+  for (let k = 0; k < 3; k++) assert.ok(A.sky[k] < over[k] * 0.9 && A.deep[k] < A.sky[k] && A.bank[k] < A.deep[k]);
   assert.equal(waterOf(a), A);
 });

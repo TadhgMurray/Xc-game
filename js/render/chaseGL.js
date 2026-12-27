@@ -239,16 +239,30 @@ const FS_W = `#version 300 es
 precision highp float;
 in vec3 vC; in float vD; in vec3 vP;
 uniform vec3 uCam; uniform vec4 uFog; uniform vec3 uSky; uniform vec3 uSnowC;
-uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath;
-const float DITHER[4] = float[4](0.125, 0.625, 0.875, 0.375); // (as the sky's: skyFill.js)
+uniform vec3 uLow; uniform vec3 uDeep; uniform vec3 uGold; uniform vec3 uPath; uniform vec3 uBank; uniform vec4 uLens;
 out vec4 o;
+float rnd(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float swell(vec2 p) {
+  vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
+  return mix(mix(rnd(i), rnd(i + vec2(1.0, 0.0)), f.x), mix(rnd(i + vec2(0.0, 1.0)), rnd(i + 1.0), f.x), f.y);
+}
 void main() {
-  if (vC.b < vC.r) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0); return; } // (its bank)
+  float haze = clamp(vD / uFog.x, 0.0, 1.0) * uFog.y;
+  if (vC.b < vC.r) { o = vec4(mix(mix(vC, uSnowC, uFog.z), uSky, haze), 1.0); return; } // (its bank)
   vec3 d = vP - uCam;
-  float t = 0.16 + 0.6 * pow(1.0 - clamp(-d.z / length(d), 0.0, 1.0), 6.0) + (vC.g - 0.44) * 0.9;
-  t = mix(t, 1.0, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y) + uPath.z * 0.5 * smoothstep(0.95, 1.0, dot(normalize(d.xy), uPath.xy));
-  t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + DITHER[(int(gl_FragCoord.y) & 1) * 2 + (int(gl_FragCoord.x) & 1)]) / ${WATER_STEPS.toFixed(1)};
-  o = vec4(t < 1.0 ? mix(uDeep, uLow, t) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
+  float h = max(-d.z, 0.3), D = length(d.xy), g = 1.0 - h / length(d);
+  // (ripples as big as show there: a pixel is meters deep far out over it, and finer ones only flickered)
+  float c = log2(max(0.45, 1.5 * D * D / (h * uLens.z * uLens.w))), a = exp2(floor(c));
+  float n = mix(swell(vP.xy / a), swell(vP.xy / (a * 2.0) + 7.0), fract(c)) - 0.5;
+  // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
+  float t = 0.34 + 0.6 * g * g * g * g;
+  t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + n * 0.35)));
+  t = mix(t + n * 0.34, 1.0, haze);
+  vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
+  float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
+  t += on * (0.2 + 0.7 * smoothstep(0.78 - on * 0.4, 0.95 - on * 0.4, swell(vec2(aside * 60.0, log(D) * 9.0)) + n * 0.4));
+  t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + 0.5) / ${WATER_STEPS.toFixed(1)}; // (not dithered: the dots stood still on the picture as the water went by under them)
+  o = vec4(t < 0.375 ? mix(uBank, uDeep, t / 0.375) : t < 1.0 ? mix(uDeep, uLow, (t - 0.375) / 0.625) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
 }`;
 // Dedicated zero-sampler, per-vertex-lit shader for distant solid trees (>= SOLID):
 // replaces 16 varyings + 7 texture samplers + per-fragment normalize/branch with 3 varyings and 1 line in FS.
@@ -1294,7 +1308,7 @@ export class GroundGL {
     }
     if (kind === 'water') {
       /** @type {Record<string, WebGLUniformLocation | null>} */ this.uW = {};
-      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath']) this.uW[k] = gl.getUniformLocation(p, k);
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uLow', 'uDeep', 'uGold', 'uPath', 'uBank']) this.uW[k] = gl.getUniformLocation(p, k);
       return;
     }
     if (kind === 'tree' || kind === 'car') {
@@ -1542,8 +1556,7 @@ export class GroundGL {
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
       const { R, B, W } = yield* this.wait(osmJ);
-      if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), near: 900, water: true });
-      if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 220, water: true });
+      if (W?.I.length) this.meshes.push({ ...yield* this.meshSteps(W.V, W.I, none, [0.0014, 0.025]), near: 900, water: true });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), near: 650, worn: true });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
@@ -1808,7 +1821,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2497,7 +2510,7 @@ export class GroundGL {
       const w = waterOf(sc);
       curP = /** @type {WebGLProgram} */ (this.progW); gl.useProgram(curP); setCommon(W);
       gl.uniform3f(W.uPath, Math.cos(az), Math.sin(az), w.path);
-      for (const [at, c] of /** @type {const} */ ([[W.uLow, w.sky], [W.uDeep, w.deep], [W.uGold, w.gold]])) gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
+      for (const [at, c] of /** @type {const} */ ([[W.uLow, w.sky], [W.uDeep, w.deep], [W.uGold, w.gold], [W.uBank, w.bank]])) gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
     };
     const useLace = () => {
       if (curP !== this.progL) {
