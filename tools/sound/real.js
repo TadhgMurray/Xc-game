@@ -1,6 +1,6 @@
 // The race out of recordings (tools/sound/real/, all public domain): one place you're standing in, not one effect after another. The air
 // and far birds are always there; the feet around you are one sound that thickens and thins; everything goes through the same
-// open space, and what is further is duller. The music (tools/sound/music/) is over it, and the crowd and the air make room for it. Not in the game: rec.cjs --lab real.
+// open space, and what is further is duller. The music (data/sound/, tools/sound/music/) is over it, and the crowd and the air make room for it. The game's own is js/raceReal.js; this is what was listened to, and where a change is tried: rec.cjs --lab real.
 import { Kit, Near } from '../../js/soundKit.js';
 import { fansOf } from '../../js/raceSounds.js';
 import { hourOf } from '../../js/data/hours.js';
@@ -142,7 +142,7 @@ export async function real({ race, ac, B, opts }) {
 /** the music through a race: in after the gun, the race's part round and round, the last 400's from 400 out, and its ending at the
  * line; each change on a bar @param {BaseAudioContext} ac @param {string} way chase, drumline or night @param {number} vol @param {AudioNode} to */
 async function music(ac, way, vol, to) {
-  const at = '/tools/sound/music/', bars = (await fetch(`${at}bars.json`).then((r) => r.json()))[way], g = ac.createGain(); g.gain.value = vol; g.connect(to);
+  const at = '/data/sound/', bars = (await fetch(`${at}bars.json`).then((r) => r.json()))[way], g = ac.createGain(); g.gain.value = vol; g.connect(to);
   const [race, last, end] = await Promise.all(['race', 'last', 'end'].map((k) => fetch(`${at}${way}-${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b))));
   const B = { race: { b: race, bar: bars.race, from: 8 }, last: { b: last, bar: bars.last, from: 8 }, end: { b: end, bar: bars.last, from: 0 } };
   let now = '', g0 = /** @type {GainNode | null} */ (null), due = 0, begun = 0;

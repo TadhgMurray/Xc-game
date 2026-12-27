@@ -12,6 +12,7 @@
 
 import { store, clamp, esc } from '../util.js';
 import { Soundtrack } from './soundtrack.js';
+import { BAND, Band } from './band.js';
 import * as F from './files.js';
 import * as SP from './spotify.js';
 
@@ -29,7 +30,7 @@ const save = () => store.set(PREF, P);
 
 // --- state ------------------------------------------------------------------------------------------
 /** @type {AudioContext | null} */ let ac = null;
-/** @type {Soundtrack | null} */ let st = null;
+/** @type {Soundtrack | Band | null} */ let st = null;
 /** @type {F.Track[]} */ let tracks = [];
 let fi = -1;
 /** @type {number[]} */ let order = [];
@@ -51,7 +52,7 @@ function track() {
     if (!A) return null;
     ac = new A(); const a = /** @type {AudioContext} */ (ac);
     const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(a.destination);
-    st = new Soundtrack(a, comp); st.setVolume(P.vol); st.onSong = refresh; a.onstatechange = apply;
+    st = BAND.on ? new Band(a, comp) : new Soundtrack(a, comp); st.setVolume(P.vol); st.onSong = refresh; a.onstatechange = apply;
   } catch { st = null; }
   return st;
 }
@@ -105,7 +106,9 @@ async function spStart() {
 
 // --- what plays ----------------------------------------------------------------------------------------
 /** whether music is wanted now: the listener's play/pause, and the scene */
-const wanted = () => P.src !== 'off' && !P.paused && (P.inRace === 'music' || scene === 'menu');
+const wanted = () => P.src !== 'off' && !P.paused && (P.inRace === 'music' || scene === 'menu' || both());
+/** the new music plays under a race's own sound, as well as in its place */
+const both = () => BAND.on && P.src === 'game';
 /** start, stop and swap sources to match the choice, the scene and play/pause */
 function apply() {
   if (!started) return;
@@ -167,12 +170,12 @@ function hudHtml() {
 /** a race's settings: the source, play and skip, volume; the rest is on the Music page */
 /** in a race: its own sound, or the music */
 function raceSeg() {
-  return `<div class="seg mus-seg">${[['sound', 'Race sounds'], ['music', 'Music']].map(([v, l]) =>
+  return `<div class="seg mus-seg">${[['sound', both() ? 'Race and music' : 'Race sounds'], ['music', both() ? 'Music only' : 'Music']].map(([v, l]) =>
     `<button class="${P.inRace === v ? 'on' : ''}" data-mus="inrace" data-v="${v}" aria-pressed="${P.inRace === v}">${l}</button>`).join('')}</div>`;
 }
 function panelHtml() {
   const t = nowText(), hear = `<span class="lbl">Hear</span>${raceSeg()}`;
-  if (P.inRace !== 'music') return `<div class="mus-panel">${hear}</div>`;
+  if (P.inRace !== 'music' && !both()) return `<div class="mus-panel">${hear}</div>`;
   return `<div class="mus-panel">${hear}<span class="lbl">Music</span>${srcSeg()}
     <div class="mus-row">${transport()}<span class="mus-now">${esc(t)}</span></div>
     ${P.src === 'off' ? '' : volRow()}
@@ -332,9 +335,10 @@ export const music = {
   /** a race opened @param {Race} _race */
   raceBegin(_race) { scene = 'race'; st?.setScene('race', 0.45); apply(); },
   /** a race's frame: how it's going sets the soundtrack's intensity
-   * @param {{ race: Race, focus: Runner, P?: Runner | null, paused: boolean }} u */
-  raceTick({ race, focus, P: me, paused }) {
+   * @param {{ race: Race, focus: Runner, P?: Runner | null, paused: boolean, speed?: number }} u */
+  raceTick({ race, focus, P: me, paused, speed = 1 }) {
     if (!st || P.src !== 'game') return;
+    if (st instanceof Band) { st.race(race, me ?? focus, { paused, speed, beside: P.inRace !== 'music' }); return; }
     const r = me ?? focus, D = race.D, toGo = D - r.s;
     if (r.done || (me && me.done)) { if (st.scene !== 'results') st.setScene('results', 0.3); return; }
     let lv = 0.45 + 0.3 * clamp(r.s / D, 0, 1);
@@ -354,9 +358,11 @@ export const music = {
   /** N in a race */
   next() { act('next', /** @type {any} */ ({ dataset: {} })); },
   /** whether music, not the race's own sound, plays in a race */
+  /** whether music plays under a race's own sound */
+  under: () => both() && !P.paused && P.vol > 0,
   inRaceMusic: () => P.src !== 'off' && P.inRace === 'music' && !P.paused,
   /** for checks in the browser */
-  _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac }),
+  _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac, st }),
   hud: () => '<div class="mus-np" data-mus-view="hud"></div>',
   panel: () => '<div data-mus-view="panel"></div>',
   page: () => '<div data-mus-view="page"></div>',

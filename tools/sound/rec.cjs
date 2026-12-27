@@ -15,7 +15,8 @@ const inPage = async (o) => {
   let a = o.seed >>> 0;
   Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   localStorage.setItem('harrier.sound', JSON.stringify({ on: true, vol: o.vol }));
-  const SR = 48000, FR = SR / 60, secs = o.secs, off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
+  const SR = 48000, live = o.real || o.band, FR = SR / 60, secs = o.secs, off = new OfflineAudioContext(2, Math.ceil(secs * SR), SR);
+  if (live) Object.defineProperty(off, 'state', { get: () => 'running' }); // (it says it's stopped whenever it's asked)
   globalThis.AudioContext = /** @type {any} */ (function () { return off; });
   const { RNG } = await import('/js/util.js'), { soloRace } = await import('/js/ui/quick.js'), { sound } = await import('/js/audio.js');
   const tier = o.div.startsWith('hs') ? 'hs' : o.div.startsWith('col') ? 'college' : 'pro';
@@ -33,6 +34,11 @@ const inPage = async (o) => {
   if (o.togo != null) while (race.D - who().s > o.togo && race.t < 4000) step(0);
   else if (o.from > 0) while (race.t < o.from) step(0);
   else lead = o.lead;
+  let ready = () => true, pump = () => {};
+  if (live) { // (the new sound and the new music as the game would play them: --real 1 --band chase; --band by itself: music only)
+    const [{ REAL, settled }, { BAND }, { music }] = await Promise.all([import('/js/raceReal.js'), import('/js/music/band.js'), import('/js/music/index.js')]);
+    ready = settled; pump = () => music._debug().st?.pump(); REAL.on = !!o.real; if (o.band) { BAND.on = true; BAND.songs = [o.band]; await music.init(); for (let k = 0; k < 100 && !music._debug().started; k++) await new Promise((r) => setTimeout(r, 20)); }
+  }
   const ideas = await import('/js/raceSounds.js').catch(() => null); for (const k of o.on ?? []) ideas.ON[k] = true;
   const lab = o.lab ? (await import('/tools/sound/labs.js')).labs[o.lab] : null;
   sound.begin(race); sound.unlock();
@@ -41,6 +47,8 @@ const inPage = async (o) => {
   const D = sound._debug(), B = D.sess.beds, groups = Object.keys(B.mix ?? {});
   for (let k = 0; k < 600 && B.srcs.length < 10; k++) await new Promise((r) => setTimeout(r, 50)); // (the crowd's voices)
   if (o.on) for (let k = 0; k < 600 && (k < 2 || !ideas.settled()); k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); } // (and the samples)
+  if (o.real) for (let k = 0; k < 400 && !D.sess.real?.ready; k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); }
+  if (o.real || o.band) for (let k = 0; k < 120; k++) { sound.update({ ...up(), dt: 0.0001 }); await new Promise((r) => setTimeout(r, 25)); } // (its feet, and the music's parts)
   const L = lab ? await lab({ race, ac: off, sound, B, D, opts: o, P }) : null;
   const drop = (g) => { if (g === 'events') D.ev?.disconnect(); else B.mix[g]?.disconnect(); };
   if (o.solo) for (const g of [...groups, 'events']) if (!o.solo.includes(g)) drop(g);
@@ -48,14 +56,14 @@ const inPage = async (o) => {
   const log = [], n = Math.floor(secs * 60);
   let cost = 0, worst = 0;
   const go = (k) => {
-    if (o.on && lead && k === Math.max(1, Math.round((lead - 1.95) * 60))) document.body.insertAdjacentHTML('beforeend', '<div class="countdown">3</div>'); // (as the race screen counts)
+    if ((o.on || live) && lead && k === Math.max(1, Math.round((lead - 1.95) * 60))) document.body.insertAdjacentHTML('beforeend', '<div class="countdown">3</div>'); // (as the race screen counts)
     if (k === Math.round(lead * 60)) document.querySelector('.countdown')?.remove();
     if (k / 60 >= lead) for (let j = 0; j < o.speed; j++) step(1);
-    const t0 = performance.now(); sound.update(up()); L?.(up(), k / 60); const c = performance.now() - t0;
+    const t0 = performance.now(); sound.update(up()); pump(); L?.(up(), k / 60); const c = performance.now() - t0;
     cost += c; worst = Math.max(worst, c);
     if (k % 60 === 0) { const f = who(); log.push({ t: +race.t.toFixed(1), s: Math.round(f.s), v: +f.v.toFixed(2), left: +(f.w / f.ph.dprime).toFixed(2), place: race.order.indexOf(f) + 1, near: race.runners.filter((r) => r !== f && !r.done && Math.abs(r.s - f.s) < 6).length, terr: race.track.terr[race.track.idx(Math.min(f.s, race.D))] }); }
   };
-  for (let k = 1; k < n; k++) off.suspend((k * FR) / SR).then(() => { try { go(k); } catch (e) { console.error(e); } off.resume(); });
+  for (let k = 1; k < n; k++) off.suspend((k * FR) / SR).then(async () => { for (let q = 0; q < 400 && !ready(); q++) await new Promise((r) => setTimeout(r, 10)); try { go(k); } catch (e) { console.error(e); } off.resume(); });
   const out = await off.startRendering(), [l, r] = [out.getChannelData(0), out.getChannelData(1)], pcm = new Int16Array(l.length * 2);
   let clip = 0;
   for (let i = 0; i < l.length; i++) for (const [c, d] of [[0, l], [1, r]]) { const v = d[i]; if (Math.abs(v) > 1) clip++; pcm[i * 2 + c] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))); }
