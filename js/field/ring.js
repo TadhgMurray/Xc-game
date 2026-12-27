@@ -4,7 +4,7 @@ import { along, AT, blend, running, WAY } from './figure.js';
 import { Act, clamp, deg, mix, OFFICIAL2, smooth, until } from './act.js';
 import { RING, SPEARS } from './dress.js';
 import { sayMeters } from './base.js';
-import { Runup } from './runway.js';
+import { Runup, runX } from './runway.js';
 import { DISC, HAMMER, SAD, SHOT, SPEAR, STAND } from './poses.js';
 
 /** @typedef {import('./act.js').Stage} Stage */
@@ -89,8 +89,8 @@ export class Ring extends Act {
   }
   /** @param {Stage} S */
   body(S) {
-    const run = this.phase === 'run', a = run ? this.a : this.at + min(1.5, this.since * 5), { from, beats } = this.T, q = clamp((a - from) / -from, 0, 1), P = this.K.poses, wire = this.K.wire > 0, yaw = wire ? max(a, beats[0]) : a, side = wire ? 0 : 0.15;
-    const at = { al: RING.al - 0.72 + (wire ? 1.15 : 1.35) * smooth(q * 1.05), ac: RING.ac + sin(q * PI) * side, z: 0, yaw, feet: true }, pose = run ? along(this.turns(), this.wait > 0 ? from : a) : along([[0, P.let], [0.5, P.after], [0.8, P.after], [1.3, STAND]], this.since);
+    const run = this.phase === 'run', gone = this.since + (this.phase === 'down' ? this.K.T : 0), a = run ? this.a : this.at + min(1.5, gone * 5), { from, beats } = this.T, q = clamp((a - from) / -from, 0, 1), P = this.K.poses, wire = this.K.wire > 0, yaw = wire ? max(a, beats[0]) : a, side = wire ? 0 : 0.15;
+    const at = { al: RING.al - 0.72 + (wire ? 1.15 : 1.35) * smooth(q * 1.05), ac: RING.ac + sin(q * PI) * side, z: 0, yaw, feet: true }, pose = run ? along(this.turns(), this.wait > 0 ? from : a) : along([[0, P.let], [0.5, P.after], [0.8, P.after], [1.3, STAND]], gone);
     if (!run) { S.person(pose, at, this.me, { flat: 0.36 }); return; }
     if (!wire) { S.person(pose, at, this.me, { hold: { hand: 1, draw: (_, p) => S.round(p, max(4, p.k * (this.kind === 'shot' ? 0.085 : 0.13)), this.K.flat === 1 ? 1 : 0.6, this.K.col, this.K.lit) }, flat: 0.36 }); return; }
     // the ball on its wire: out along the way they face, low on one side of the ring and high on the other
@@ -165,7 +165,7 @@ export class Spear extends Runup {
   /** @param {Stage} S */
   draw(S) {
     const r = this.r; if (r && ((this.phase === 'fly' && this.since > 0.75) || this.phase === 'down')) { landing(S, this, { r, u: this.phase === 'down' ? 1 : this.u, path: this.path.bind(this), half: SPEARS, thing: this.far.bind(this) }); if (this.result) this.inset = (/** @type {Stage} */ s) => this.foot(s, '#fbfaf4'); return; }
-    const g = S.ground('side'), run = this.phase === 'run', want = g.pt(run ? AT + this.gap - 3.6 : AT - 1.5, WAY, 0)?.x ?? 0; S.begin(g, this.look(want, run ? 1 : 0.09)); this.lights(S); this.judge(S, AT + 1.2, WAY - 3.4, PI * 0.75); S.person(STAND, { al: AT + 9, ac: WAY - 3.6, z: 0, yaw: PI * 0.45, feet: true }, OFFICIAL2);
+    const g = S.ground('side'), run = this.phase === 'run', want = run ? runX(S, g, this.gap) : g.pt(AT - 1.5, WAY, 0)?.x ?? 0; S.begin(g, this.look(want, run ? 1 : 0.09)); this.lights(S); this.judge(S, AT + 1.2, WAY - 3.4, PI * 0.75); S.person(STAND, { al: AT + 9, ac: WAY - 3.6, z: 0, yaw: PI * 0.45, feet: true }, OFFICIAL2);
     if (run || this.phase === 'hold') this.arrow(S, AT + 0.1, WAY + 2.2); const [pose, at] = this.shape(), J = S.person(pose, at, this.me, { flat: 0.16 }); if (this.phase === 'hold') this.arc(S, [at.al, 1.9], 11, this.good); this.stick(S, J); if (this.result) this.inset = (/** @type {Stage} */ s) => this.foot(s, '#fbfaf4');
   }
   /** the javelin, in the hand or just out of it @param {Stage} S @param {import('./figure.js').Body} J */

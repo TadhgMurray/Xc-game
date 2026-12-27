@@ -78,9 +78,11 @@ class Competition {
     if (this.meet.setup.multi && this.practiced()) return true;
     for (let said = ''; ;) {
       const c = await this.card({ title: 'Warm-up', lines: [this.play.how, 'This one doesn’t count.'], said, act: said ? 'Again' : 'Try one', alt: ['start', 'Start the competition'], warm: true }); if (c === null) return false; if (c === 'start') { KNOWN.add(this.key); return true; }
-      const o = this.try1(), act = await this.P.attempt({ ...o, bar: this.high ? Math.round(this.me.M * 95) / 100 : 0, marks: [] }); if (!act?.result) return false; said = `${headOf(act.result, this.F.ev, this.tier)} ${act.words()}`; this.P.say(said); this.P.idle(o);
+      const o = this.try1(), act = await this.P.attempt({ ...o, bar: this.high ? this.warmBar() : 0, marks: [] }); if (!act?.result) return false; said = `${headOf(act.result, this.F.ev, this.tier)} ${act.words()}`; this.P.say(said); this.P.idle(o);
     }
   }
+  /** a bar a little under their usual, at a height one would be put @returns {number} */
+  warmBar() { const step = this.tier === 'hs' ? 0.0254 : 0.01; return Math.round((this.me.M * 0.95) / step) * step; }
   practiced() { return KNOWN.has(this.key); }
   /** @param {import('../field/act.js').Try} o @returns {Promise<Choice>} */
   async choose(o) {
@@ -93,7 +95,7 @@ class Competition {
     const f = F.result(), rows = warm ? '' : board(M.tableOf(this.meet, f, { cut: M.cutOf(this.meet, F) }));
     return new Promise((ok) => {
       const shut = P.onLeave, done = (/** @type {string | number | null} */ v) => { P.onLeave = shut; ok(v); }; P.onLeave = () => { done(null); shut(); };
-      P.show(`<div class="fld-l">${said ? `<p class="said">${esc(said)}</p>` : ''}<h2>${esc(title)}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+      P.show(`<div class="fld-l">${said ? `<p class="said">${esc(said)}</p>` : ''}<h2>${esc(whole(title))}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
         ${heights.length ? `<h3>Jump at</h3><div class="fld-seg" data-k="bar" role="group" aria-label="Height">${heights.map((h, i) => `<button data-bar="${h}" ${press(!i)}>${say(F.ev, h, tier)}</button>`).join('')}</div>` : ''}
         <h3>How hard?</h3><div class="fld-seg push" data-k="push" role="group" aria-label="How hard to push">${R.PUSH.map((n, i) => `<button data-push="${i}" ${press(i === this.push)}>${n}<i style="--win:${[100, 62, 38][i]}%"></i></button>`).join('')}</div><p class="what">${what[this.push]}</p>
         <div class="btn-row"><button class="btn go" data-go="1">${label()}</button><button class="btn dark" data-alt="${alt[0]}">${alt[1]}</button>${rest ? '<button class="btn dark" data-alt="rest">Decide the rest</button>' : ''}</div></div>${rows}`, (b) => {
@@ -116,6 +118,8 @@ class Competition {
 }
 /** the events warmed up for already, since the game was opened @type {Set<string>} */
 const KNOWN = new Set();
+/** feet and inches kept on one line @param {string} t */
+const whole = (t) => t.replace(/' (?=\d)/g, '\'\u00a0');
 /** @param {HTMLElement} b */
 function mark(b) { for (const x of b.parentElement?.children ?? []) x.setAttribute('aria-pressed', String(x === b)); }
 /** @param {number} n */

@@ -117,7 +117,7 @@ let thumbObs = null;
 /** what the first scroll of the page does */
 let scrolled = () => {};
 /** the course maps on the cards (lazy-loaded as cards near the viewport) and ratings for visible cards */
-const paintCourseThumbs = () => {
+export const paintCourseThumbs = () => {
   thumbObs?.disconnect(); window.removeEventListener('scroll', scrolled, true);
   const cvs = $$('canvas[data-map]');
   /** @type {HTMLElement[]} */ const rateQueue = [];
@@ -205,7 +205,7 @@ const paintCourseThumbs = () => {
   }
 };
 /** a track's @param {Course} c */
-const trackInside = (c) => `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>`;
+export const trackInside = (c) => `<div class="thumb" style="background:${c.theme.grass}"><canvas data-map="${c.id}"></canvas></div><div class="meta"><h4>${esc(c.name)}</h4><div class="where">${esc(c.place)}</div><dl class="stats"><div><dt>Track</dt><dd><i style="display:inline-block;width:10px;height:10px;vertical-align:-1px;margin-right:5px;background:${c.surface}"></i>${c.indoor ? `${c.lap} m ${c.oval?.bank ? 'banked' : 'flat'}, indoors` : '400 m outdoors'}</dd></div><div><dt>Race day</dt><dd>${c.temp}°C</dd></div></dl>`;
 /** @param {Course} c @param {string} sel */
 const trackCard = (c, sel) => `<button class="ccard ${c.id === sel ? 'on' : ''}" data-track="${c.id}">${trackInside(c)}</div></button>`;
 /** @param {Course} c @param {number} D */
@@ -354,7 +354,7 @@ export function quickRace(app, preset = {}) {
       pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), '<button class="btn go" id="q-go"><span class="wide">To the start line</span><span class="slim">Start line</span></button>'),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
+      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button><button data-v="field">Field events</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -405,6 +405,7 @@ export function quickRace(app, preset = {}) {
       st.name = typed() || st.name;
       if (!players && grp instanceof HTMLElement && v) {
         const k = String(grp.dataset.k);
+        if (k === 'kind' && v === 'field') { void import('./field.js').then((m) => m.fieldPage(app), (e) => app.loadFailed(e)); return; }
         if (k === 'players') st.players = Number(v);
         else if (k === 'hour') st.hour = cleanPick(v) ?? 'random';
         else if (k === 'wx') st.wx = cleanWx(v) ?? 'random';

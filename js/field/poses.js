@@ -48,7 +48,7 @@ export const DISC = {
   after: pose({ bend: 14, lh: -30, lo: 14, lk: 40, rh: 30, ro: 8, rk: 34, twist: 56, ls: -50, lx: 60, le: 40, rs: 110, rx: 40, re: 20 }),
 };
 /** the shot at the neck, and pushed up and out */
-const NECK = { rs: 52, rx: 68, re: 142 };
+const NECK = { rs: 72, rx: 22, re: 160 };
 export const SHOT = {
   wind: pose({ ...DISC.wind, ...NECK, bend: 30, twist: -50 }), spinA: pose({ ...DISC.spinA, ...NECK, bend: 20, twist: -34 }), spinB: pose({ ...DISC.spinB, ...NECK, bend: 24, twist: -40 }), power: pose({ ...DISC.power, ...NECK, bend: 6 }),
   let: pose({ ...DISC.let, twist: 30, rs: 132, rx: 14, re: 0, head: -22 }), after: DISC.after,

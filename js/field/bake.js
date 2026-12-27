@@ -83,7 +83,7 @@ export function bake(view, course, hour = '') {
 }
 /** @param {View} view @param {Course} course @param {string} hour @returns {Promise<Picture>} */
 async function take(view, course, hour) {
-  const side = view === 'side', W = side ? SIDE.W : FROM[view].W, race = raceAt(course, hour), big = blank(W), s = /** @type {any} */ (new Scene(big, /** @type {any} */ ({ noPrewarm: true, res: 1, sideOnly: side })));
+  const side = view === 'side', W = side ? SIDE.W : FROM[view].W, race = raceAt(course, hour), big = blank(W), s = /** @type {any} */ (new Scene(big, /** @type {any} */ ({ noPrewarm: true, res: 1, dpr: 1, sideOnly: side })));
   try {
     s.opts.artW = () => ART * 440; if (side) s.opts.near = SIDE.near; else { s.view = 'chase'; s.follow = race.runners[0]; s.insetBottom = 0; }
     s.setRace(race); s.tagged = () => []; const cam = await (side ? fromSide(s, race) : fromField(s, race, view)), { cv, ox, oy } = small(big);

@@ -39,7 +39,7 @@ export class FieldPlay {
     /** each frame's work, ms: read by the tests @type {number[]} */
     this.cost = [];
     app.show('race'); this.root = $('#scr-race');
-    this.root.innerHTML = `<div class="fld"><canvas id="f-stage"></canvas><div class="fld-bar"><b id="f-title"></b>${sound.button()}<button class="cbtn" id="h-pause">Pause</button></div><div class="fld-over" id="f-card" hidden></div><p class="sr-only" id="f-say" aria-live="polite"></p></div>`;
+    this.root.innerHTML = `<div class="fld"><canvas id="f-stage"></canvas><div class="fld-bar"><b id="f-title"></b>${sound.button()}<button class="cbtn" id="h-pause">Pause</button></div><div class="fld-over" id="f-card" hidden></div><p class="fld-say" id="f-say" aria-live="polite"></p></div>`;
     $('#f-title').textContent = title; this.S = new Stage(/** @type {HTMLCanvasElement} */ ($('#f-stage'))); this.card = $('#f-card'); this.off = new AbortController(); this.listen(); padsFor(() => this.playing && !this.paused);
     const go = (/** @type {number} */ now) => { if (this.gone) return; this.raf = requestAnimationFrame(go); this.frame(now); }; this.raf = requestAnimationFrame(go);
   }

@@ -16,6 +16,8 @@ const { max, min, PI, sin, cos, abs, floor, round, sqrt } = Math;
 const PACE = [0.965, 0.99, 1.01];
 
 /** somebody running up to a mark */
+/** the picture's middle while they run in: them near its left side, however narrow it is @param {Stage} S @param {import('./stage.js').Ground} g @param {number} gap */
+export function runX(S, g, gap) { const me = g.pt(AT + gap, WAY, 0)?.x ?? 0, far = abs((g.pt(AT + gap - 3.6, WAY, 0)?.x ?? 0) - me); return me + min(far, S.W / 2 - 110); }
 export class Runup extends Act {
   /** @param {import('./act.js').Try} o @param {{ from: number, ramp?: number, near?: [number, number], early?: number, late?: number, stride?: [number, number] }} r
    *  from: how far away they start, m; ramp: how long it takes to get going, s; near: where time slows, and over how far; early, late: how far before and after the mark a press is still one; stride: how long steps are, and how much longer they get */
@@ -63,7 +65,7 @@ export class Runup extends Act {
   }
   /** the toe and the line, close up @param {Stage} S @param {string} [board] what it is painted with past the line */
   foot(S, board = '#3b7a3a') {
-    const x = S.x, r = /** @type {Result} */ (this.result), w = 236, h = 104, X = S.Wu - w - 18, Y = S.tall ? 268 : 92, m = 150, line = X + 168, surf = S.g?.surf ?? '#a8452f', box = (/** @type {string} */ c, /** @type {[number, number, number, number]} */ [a, b, c1, d]) => { x.fillStyle = c; x.fillRect(a, b, c1, d); };
+    const x = S.x, r = /** @type {Result} */ (this.result), w = 236, h = 104, X = S.tall ? (S.Wu - w) / 2 : S.Wu - w - 18, Y = S.tall ? 760 : 92, m = 150, line = X + 168, surf = S.g?.surf ?? '#a8452f', box = (/** @type {string} */ c, /** @type {[number, number, number, number]} */ [a, b, c1, d]) => { x.fillStyle = c; x.fillRect(a, b, c1, d); };
     box('#10152a', [X - 5, Y - 5, w + 10, h + 10]); box(surf, [X, Y, w, h]); box('rgba(0,0,0,.16)', [X, Y + 74, w, 30]); box('#fbfaf4', [line - 0.2 * m, Y + 62, 0.2 * m, 12]); box(board, [line, Y + 62, 22, 12]); box('#ffe45c', [line - 1, Y + 20, 3, 54]);
     const t = round(line - clamp(this.at, -0.35, 0.62) * m), { skin, shoe } = this.me.look; x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip();
     box('#10152a', [t - 47, Y + 35, 50, 29]); box('#10152a', [t - 45, Y + 10, 22, 30]); box(skin, [t - 42, Y, 16, 36]); box('#f1efe8', [t - 42, Y + 26, 16, 9]); box(shoe, [t - 44, Y + 38, 30, 18]); box(shoe, [t - 20, Y + 44, 20, 12]); box('#f4f2ea', [t - 44, Y + 56, 44, 5]); x.restore();
@@ -108,7 +110,7 @@ export class Long extends Runup {
   }
   /** @param {Stage} S */
   draw(S) {
-    const g = S.ground('side'), want = g.pt(this.mid(), WAY, 0)?.x ?? 0; S.begin(g, this.look(want, this.phase === 'run' ? 1 : 0.09)); this.lights(S); if (this.shook) { S.shake = this.shook; this.shook = 0; }
+    const g = S.ground('side'), want = this.phase === 'run' ? runX(S, g, this.gap) : g.pt(this.mid(), WAY, 0)?.x ?? 0; S.begin(g, this.look(want, this.phase === 'run' ? 1 : 0.09)); this.lights(S); if (this.shook) { S.shake = this.shook; this.shook = 0; }
     if (!Number.isNaN(this.scar) && !this.scarred) this.dig(g);
     for (const m of this.marks) if (m.v > this.board) S.flag(AT - m.v, WAY - 1.7, m.col, 1.25, m.text);
     this.judge(S, AT + 1.5, WAY - 2.2, PI * 0.75); S.person(STAND, { al: AT - this.board - 3.2, ac: WAY - 2.7, z: 0, yaw: PI * 0.45, feet: true }, OFFICIAL2);

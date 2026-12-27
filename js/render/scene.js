@@ -55,7 +55,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * what moves runners on screen moves them once a frame, and people are baked once for all. sideOnly: the view is
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
- * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
+ * @typedef {{ res?: number, dpr?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
  *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, away?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
  *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); away: both views are drawn elsewhere (ui/viewHand.js), so there is
  *   nothing to make here
@@ -357,7 +357,7 @@ export class Scene {
 
   /** @param {boolean} [force] */
   resize(force) {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.pixel ? 2 : 1.5) * (this.pixel ? 1 : this.opts.res ?? 1);
+    const dpr = this.opts.dpr ?? Math.min(window.devicePixelRatio || 1, this.pixel ? 2 : 1.5) * (this.pixel ? 1 : this.opts.res ?? 1);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
     if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
     this.W = W; this.H = H; this.dpr = this.devDpr = dpr;
