@@ -243,7 +243,7 @@ export function beginMeet(c) {
   const now = thisMeet(c);
   if (!now) throw new Error('no meet this week');
   const cur = c.tf.cur;
-  if (cur && cur.s === c.season && cur.wi === c.wi && cur.key === now.meet.key) return cur;
+  if (cur?.s === c.season && cur.wi === c.wi && cur.key === now.meet.key) return cur;
   const rng = new RNG(c.seed + c.season * 977 + c.wi * 41 + hashStr(now.meet.key) % 1000);
   const con = c.ath.a.con ?? 50, day = rng.normal(0, 0.009 - con * 0.00005) + freshness(c.ath) * 0.5 + (c.ath.morale - 0.6) * 0.01;
   c.tf.cur = { s: c.season, wi: c.wi, key: now.meet.key, events: now.events, done: {}, form: clamp(day, -0.03, 0.025) };
@@ -292,7 +292,9 @@ function record(c, meet, res) {
   c.history.push(row);
   cur.done[ev] = { place: row.place, of: rows.length, ...(v != null ? asMark(ev, v) : {}), pr: !!row.pr, ...(row.wind != null ? { wind: row.wind } : {}) };
   c.ath.fatigue = clamp(c.ath.fatigue + (isMulti(ev) ? 0.25 : 0.05), 0, 1.6);
-  if (row.place) c.ath.morale = clamp(c.ath.morale + (row.pr ? 0.05 : 0) + (row.place <= 3 ? 0.04 : row.place > rows.length * 0.7 ? -0.03 : 0), 0.1, 1);
+  let mood = row.pr ? 0.05 : 0;
+  if (row.place && row.place <= 3) mood += 0.04; else if (row.place && row.place > rows.length * 0.7) mood -= 0.03;
+  if (row.place) c.ath.morale = clamp(c.ath.morale + mood, 0.1, 1);
   trophy(c, meet, ev, row.place);
   K.note(c, `${meet.name}, ${eventName(ev)}: ${row.place ? `${ordinal(row.place)} of ${row.of}, ${markText(ev, v, { tier: c.tier })}${row.pr ? ' (PR)' : ''}` : 'no mark'}.`, row.pr || (row.place ?? 9) <= 3 ? 'good' : '');
   return lines;
@@ -381,7 +383,9 @@ const DL = ['tpre', 'tbislett', 'tnyc', 'tmonaco'];
 /** @param {TCareer} c @param {Meet} meet @param {Cur} cur @returns {Line[]} */
 function money(c, meet, cur) {
   if (c.tier !== 'pro') return [];
-  const P = meet.key === 'tzurich' ? PURSE_FINAL : meet.key === 'tworld' ? (meet.champ === 'Olympic' ? [] : PURSE_WORLD) : DL.includes(meet.key) ? PURSE : [];
+  /** @type {number[]} */
+  let P = [];
+  if (meet.key === 'tzurich') P = PURSE_FINAL; else if (meet.key === 'tworld' && meet.champ !== 'Olympic') P = PURSE_WORLD; else if (DL.includes(meet.key)) P = PURSE;
   const won = Object.values(cur.done).reduce((s, d) => s + (d?.place ? P[d.place - 1] ?? 0 : 0), 0);
   if (!won) return [];
   c.tf.cash = (c.tf.cash ?? 0) + won;
@@ -514,7 +518,7 @@ function testDay(c) {
   return { fly: (3.62 - tf.vel * 0.0102) * (f ? 1.11 : 1), clean: (95 + tf.pow * 2.5) * (f ? 0.66 : 1), broad: (1.95 + (tf.spr * 0.6 + tf.pow * 0.4) * 0.0145) * (f ? 0.84 : 1), back: (8.5 + (tf.pow * 0.7 + tf.spr * 0.3) * 0.125) * (f ? 0.92 : 1) };
 }
 /** @param {string} k @param {number} v */
-const testText = (k, v) => (k === 'fly' ? v.toFixed(2) : k === 'clean' ? `${Math.round(v / 5) * 5} lb` : `${v.toFixed(2)} m`);
+const testText = (k, v) => { if (k === 'fly') return v.toFixed(2); return k === 'clean' ? `${Math.round(v / 5) * 5} lb` : `${v.toFixed(2)} m`; };
 /** @param {TfMod} got */
 export function gainText(got) {
   const L = /** @type {[keyof TfMod, number][]} */ (Object.entries(got)).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -635,11 +639,13 @@ export function groupCard(c, p) {
   return { rank, of: all.length, line: `${GROUPS[g].label}, ${ordinal(rank)} of ${all.length}`, short: `${groupWord(c)} ${ordinal(rank)}` };
 }
 
+/** A contract by how good you are: below the score, dollars a year. @type {[number, number][]} */
+const PAY = [[82, 12000], [88, 30000], [94, 65000]];
 /** A shoe company's yearly pay for someone this good: most field eventers and hurdlers get less than sprinters and milers. @param {TCareer} c */
 export function payFor(c) {
-  const s = tfScore(c), k = c.grp === 'spr' ? 1 : c.grp === 'mul' || c.grp === 'jmp' ? 0.75 : 0.65;
+  const s = tfScore(c), k = { spr: 1, jmp: 0.75, mul: 0.75, thr: 0.65 }[c.grp];
   if (s < 76) return 0;
-  return Math.round((s < 82 ? 12000 : s < 88 ? 30000 : s < 94 ? 65000 : 120000) * k / 1000) * 1000;
+  return Math.round((PAY.find(([to]) => s < to)?.[1] ?? 120000) * k / 1000) * 1000;
 }
 /** @param {TCareer} c @returns {string[]} */
 function newDeal(c) {

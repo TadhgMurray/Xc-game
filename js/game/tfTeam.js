@@ -21,12 +21,13 @@ import { allEvents, entrant, markAt } from './tfMeets.js';
 export const PTS = [10, 8, 6, 5, 4, 3, 2, 1];
 /** Every event a championship scores, by level: the distance ones too, and the relays. @param {Tier} tier @param {Sex} sex @param {boolean} indoor @returns {(number | string)[]} */
 export function champEvents(tier, sex, indoor) {
-  const dist = indoor ? (tier === 'hs' ? [800, 1600, 3200] : [800, MILE, 3000, 5000]) : (tier === 'hs' ? [800, 1600, 3200] : [800, 1500, SC3000, 5000, 10000]);
-  const multi = tier === 'hs' ? [] : [indoor ? (sex === 'F' ? PEN : HEPI) : (sex === 'F' ? HEP : DEC)];
-  return [...dist, ...allEvents(tier, sex, indoor), ...multi, ...(indoor ? ['dmr', '4x400'] : tier === 'hs' ? ['4x100', '4x400', '4x800'] : ['4x100', '4x400'])];
+  const all = allEvents(tier, sex, indoor), F = sex === 'F';
+  if (tier === 'hs') return [800, 1600, 3200, ...all, ...(indoor ? ['dmr', '4x400'] : ['4x100', '4x400', '4x800'])];
+  if (indoor) return [800, MILE, 3000, 5000, ...all, F ? PEN : HEPI, 'dmr', '4x400'];
+  return [800, 1500, SC3000, 5000, 10000, ...all, F ? HEP : DEC, '4x100', '4x400'];
 }
 /** Whose event it is: the short relays are the sprinters', the long ones the distance runners'. @param {number | string} ev @returns {AnyGrp} */
-export const evGroup = (ev) => (typeof ev === 'string' ? (ev === '4x100' || ev === '4x400' ? 'spr' : 'dist') : groupOf(ev));
+export const evGroup = (ev) => { if (typeof ev !== 'string') return groupOf(ev); return ev === '4x100' || ev === '4x400' ? 'spr' : 'dist'; };
 
 /** What the best in the world run in the distance events, men and women. @type {Record<number, [number, number]>} */
 const DIST = { 800: [102.5, 115], 1500: [209, 233], [MILE]: [227, 253], 1600: [225.5, 251.5], 3000: [450, 502], 3200: [481, 538], [SC3000]: [482, 535], 5000: [768, 862], 10000: [1590, 1785] };
@@ -39,7 +40,8 @@ function distAt(ev, sex, level) {
 const FLYING = { '4x100': 2.35, '4x200': 2.4, '4x400': 2.6, '4x800': 3, dmr: 2.5 };
 /** The time for a level in an event that isn't worked out runner by runner: the distance races and the relays. @param {number | string} ev @param {Sex} sex @param {number} level */
 export function timeAt(ev, sex, level) {
-  let t = 0;
+  /** @type {number} */
+  let t;
   if (ev === '4x100') t = 4 * markAt(100, sex, level); else if (ev === '4x200') t = 4 * markAt(200, sex, level); else if (ev === '4x400') t = 4 * markAt(400, sex, level); else if (ev === '4x800') t = 4 * distAt(800, sex, level);
   else if (ev === 'dmr') t = distAt(1500, sex, level) * 0.79 + markAt(400, sex, level - 8) + distAt(800, sex, level) + distAt(1600, sex, level); else t = distAt(Number(ev), sex, level);
   return Math.round((t - (typeof ev === 'string' ? FLYING[ev] ?? 0 : 0)) * 100) / 100;

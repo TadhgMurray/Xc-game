@@ -187,13 +187,15 @@ export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul 
   return { gains, risk, hurt };
 }
 
+/** What a year does for the body, by age: up to it, and how much. @type {[number, number][]} */
+const BY_AGE = [[15, 2.6], [17, 2], [19, 1.3], [22, 0.6], [29, 0.1], [32, -0.8]];
 /**
  * A year older: growing up adds a little of everything, up to what the age allows, and past 30 takes some away.
  * @param {TfAthlete} a @param {RNG} rng @param {TfMod | null} [mod]
  */
 export function growTf(a, rng, mod = null) {
   const up = { ...a, age: a.age + 1 };
-  const y = a.age <= 15 ? 2.6 : a.age <= 17 ? 2 : a.age <= 19 ? 1.3 : a.age <= 22 ? 0.6 : a.age <= 29 ? 0.1 : a.age <= 32 ? -0.8 : -1.6;
+  const y = BY_AGE.find(([to]) => a.age <= to)?.[1] ?? -1.6;
   for (const k of /** @type {Body4[]} */ (['vel', 'pow', 'spr', 'hold'])) {
     const now = getTf(a.tf, k), g = y * (0.6 + rng.next() * 0.8);
     setTf(a.tf, k, g > 0 ? Math.max(now, Math.min(now + g, topOf(up, k, mod))) : now + g);
@@ -206,7 +208,8 @@ export function coachTf({ g, evs, week, weeks, race, soon, fatigue }) {
   const keys = presetsFor(g, evs).filter((k) => k !== 'meet' && k !== 'rest'), at = week / Math.max(1, weeks);
   if (race === 'champ' || soon) return { preset: 'meet', vol: 0.9 };
   if (fatigue > 0.95) return { preset: 'rest', vol: 0.8 };
-  const third = at < 0.34 ? keys.slice(0, 2) : at < 0.67 ? keys.slice(1, 4) : keys.slice(-2);
+  let third = keys.slice(-2);
+  if (at < 0.34) third = keys.slice(0, 2); else if (at < 0.67) third = keys.slice(1, 4);
   const hurdler = keys.includes('hurdles') && week % 2 === 0;
   return { preset: hurdler ? 'hurdles' : third[week % third.length], vol: at < 0.5 ? 1.05 : 0.95 };
 }
