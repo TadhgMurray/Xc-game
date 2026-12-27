@@ -146,7 +146,7 @@ test('honors: the rules for each level', () => {
   const c = make();
   const H = (tier, key, place, o = {}) => ({ s: 1, tier, key, meet: key, place, time: 900, of: 100, ...o });
   const labels = (s, part) => AW.partHonors(c, s, part).map((x) => x.label);
-  c.history = [H('hs', 'conf', 7), H('hs', 'state', 15), H('hs', 'nationals', 16)];
+  c.history = [H('hs', 'conf', 7), H('hs', 'state', 15), H('hs', 'nationals', 22)];
   assert.deepEqual(labels(1, 'xc'), ['All-League, first team', 'All-State']);
   c.history = [H('hs', 'conf', 8), H('hs', 'state', 16), H('hs', 'nationals', 15)];
   assert.deepEqual(labels(1, 'xc'), ['All-League, second team', 'All-American']);

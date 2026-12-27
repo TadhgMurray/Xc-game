@@ -24,7 +24,7 @@ import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
-import { Traffic, BOX, ROAD } from './chaseRoads.js';
+import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { joined, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -125,11 +125,17 @@ layout(location = 1) in vec3 aC;
 layout(location = 2) in vec4 aW;
 layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
-uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0)
+uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0); or beams (2: solids.js)
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 void main() {
   vec3 P = aP, C = aC, N = aN;
-  if (uThin.w > 0.0) {
+  if (uThin.w > 1.5) {
+    // a rail or a bar (aW: this corner from the middle of it, and how far apart those like it stand): under a pixel wide it was
+    // drawn or not by chance, a fence in odd pieces. So it's never under one, and bars too close to tell apart go all together
+    vec3 e = aP - uCam;
+    float px = max(e.x * uRot.x + e.y * uRot.y, 0.5) / (uLens.z * uLens.w), h = length(aW.xyz);
+    if (h > 0.0) P += aW.xyz * (aW.w > 0.0 && aW.w < 4.0 * px ? -1.0 : max(0.75 * px / h, 1.0) - 1.0);
+  } else if (uThin.w > 0.0) {
     // a line a few centimeters wide (aN: which way its edge is, and half its width) is under a pixel from a couple of
     // dozen meters off, and was drawn as dots, wherever a pixel's middle happened to fall on it: so it's never drawn
     // under a pixel wide, and is as much paler as it is drawn wider, until it's the track's own color
@@ -157,7 +163,7 @@ void main() {
   }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     zClip, c2);
-  vC = C; vW = aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
+  vC = C; vW = uThin.w > 1.5 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
  * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
@@ -432,7 +438,7 @@ function keep(c, e) {
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
 /** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
- * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], worn?: boolean,
+ * photo?: boolean, lace?: boolean, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
  * z0, x1, y1, z1), so only those the lens can see are drawn; use: which of the four tiles each piece has any of (bits);
@@ -1497,7 +1503,7 @@ export class GroundGL {
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: 550 });
+      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, near: BLD_NEAR });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1750,7 +1756,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2179,7 +2185,7 @@ export class GroundGL {
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
-      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
+      if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
   }
@@ -2505,7 +2511,7 @@ export class GroundGL {
       }
       useSolid();
       gl.uniform2f(u.uBias, m.bias[0], m.bias[1]);
-      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.thin ? 1 : 0);
+      gl.uniform4f(u.uThin, m.thin?.[0] ?? 0, m.thin?.[1] ?? 0, m.thin?.[2] ?? 0, m.beams ? 2 : m.thin ? 1 : 0);
       gl.uniform4f(u.uPg, m.photo && ph ? ph.k : 0, ph?.g[0] ?? 1, ph?.g[1] ?? 1, ph?.g[2] ?? 1);
       m.tex.forEach((t, k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[`t${k}`], k); });
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);

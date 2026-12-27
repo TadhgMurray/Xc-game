@@ -64,7 +64,7 @@ function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, sea
 }
 
 /** @param {{ track?: boolean, key: string }} h */
-const bigMeet = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tarcadia', 'tsect'] : ['state', 'regional', 'nationals', 'big']).includes(h.key);
+const bigMeet = (h) => (h.track ? ['tstate', 'tnats', 'trelays', 'tarcadia', 'tsect'] : ['state', 'regional', 'nationals', 'breg', 'brooks', 'big']).includes(h.key);
 /** @typedef {K.Result & { place: number }} Row */
 /** @param {K.Result} h @returns {h is Row} */
 const placed = (h) => !!h.place;

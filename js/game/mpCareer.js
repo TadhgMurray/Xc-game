@@ -212,6 +212,8 @@ export function buildShared(grp, meet) {
     r.pid = 'slot' + x.slot; r.prof = x.prof; r.pname = nameOf(x); r.tag = tagColor(x.kit);
   }
   race.shared = true;
+  const { award } = race.cfg;
+  if (award) award.keeps = Object.fromEntries(grp.map((y) => [`h${y.slot}`, `c${y.c.seed}:${y.c.season}`]));
   return race;
 }
 
