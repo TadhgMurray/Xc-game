@@ -122,7 +122,7 @@ function tag(c, wide, [x, y, s]) {
 export function pictureOf(c, { tall = false, arch = null, wide }) {
   const V = tall
     ? { bib: [48, 738, 330, 330, 280], x: 48, r: 1032, room: 984, time: [210, 1078, 600], name: [112, 1182], course: [44, 1252], race: [32, 1300], way: [866, 640, 170, 170, 8], logo: [48, 104, 104], tag: [34, 48, 36] }
-    : { bib: [40, 330, 264, 262, 220], x: 344, r: 1164, room: 480, time: [136, 550, 420], name: [78, 503], course: [35, 553], race: [28, 592], way: [1016, 30, 150, 150, 7], logo: [28, 80, 92], tag: [30, 33, 26] };
+    : { bib: [40, 330, 264, 262, 220], x: 344, r: 1164, room: 480, time: [136, 550, 420], name: [78, 503], course: [35, 553], race: [28, 592], way: [1016, 30, 150, 150, 7], logo: [28, 80, 92], tag: [30, 22, 26] };
   const H = tall ? TALL : WIDE, strip = H.h - H.bar;
   const time = fit(wide, 'lcd', c.big, V.time[0], V.time[2]), left = tall ? V.room : Math.min(V.room, V.r - wide('lcd', c.big, time) - 24 - V.x), site = V.race[0], room = V.room - (tall ? wide('bold', SITE, site) + 30 : 0);
   const say = (/** @type {Face} */ f, /** @type {string} */ t, /** @type {number[]} */ [s, y], /** @type {number} */ w, /** @type {string} */ col) => /** @type {Op} */ ({ k: 'text', f, s: fit(wide, f, t, s, w), x: V.x, y, t, c: col, a: 'l' });
