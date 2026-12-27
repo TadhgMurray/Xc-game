@@ -726,7 +726,7 @@ export class RaceView {
     const { app, race, mode, myTeam, opts } = this;
     if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
   /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
   lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }

@@ -4,6 +4,7 @@
 // A race's own Scene is kept the same way once it is over, for the same race run again or the next over that land (rest).
 
 import { WarmPump } from './warmPump.js';
+import { hourOf } from '../data/hours.js';
 import { stopAhead } from '../render/ahead.js';
 import { dropBaked, lookedAt, raced } from '../render/bakeCache.js';
 import { cutWork, dropEarly, workerOn } from '../render/buildPool.js';
@@ -47,7 +48,7 @@ function barFor(race, mode) {
 }
 
 /** a canvas on no page has no size on one: the size it will have @param {HTMLCanvasElement} cv @param {number} W @param {number} H */
-function sized(cv, W, H) {
+export function sized(cv, W, H) {
   Object.defineProperty(cv, 'clientWidth', { configurable: true, value: W });
   Object.defineProperty(cv, 'clientHeight', { configurable: true, value: H });
 }
@@ -207,10 +208,11 @@ export function dropView(more) {
   if (!s) return;
   letGo(s, more); if (!(s instanceof FarView)) cutWork();
 }
-/** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n */
-export function restsOver(course, D, n) {
+/** whether a race of n over D meters of a course has the last one's view still here to take @param {unknown} course @param {number} D @param {number} n
+ * @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known */
+export function restsOver(course, D, n, hour = 'day', wx = null) {
   const was = resting?.scene.race;
-  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n);
+  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour && (was.weather?.fc.type ?? null) === wx;
 }
 /** the view on the worker, made or kept, if there is one */
 export const farNow = () => { const v = kept?.scene ?? resting?.scene; return v instanceof FarView && !v.gone ? v : null; };

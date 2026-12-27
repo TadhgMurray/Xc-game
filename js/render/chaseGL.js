@@ -568,6 +568,29 @@ export class GroundGL {
     this.gl.flush();
   }
   /**
+   * Each program drawn with once, a triangle of no size, in each state the meshes are drawn in: a driver finishes a shader only then, and it
+   * has the time now, while the workers make the trees. Left to preDraw, the race waited for them all at the end.
+   * @returns {Generator<unknown, void>}
+   */
+  *firstDraws() {
+    const gl = this.gl, o = yield* this.vaoOf(new Float32Array(3 * 13), new Uint32Array(3));
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(o.vao);
+    /** what, how, whether its depth is kept, its far sides left out, and it is mixed in with what is there
+     * @type {[WebGLProgram, number, boolean, boolean, boolean][]} */
+    const ways = [[this.prog, gl.TRIANGLES, true, false, false], [this.prog, gl.TRIANGLES, false, false, false], [this.prog, gl.TRIANGLES, true, true, false],
+      [this.prog, gl.TRIANGLES, false, false, true], [this.progL, gl.TRIANGLES, true, false, false], [this.progL, gl.LINES, false, false, false],
+      [this.progT, gl.TRIANGLES, true, true, false]];
+    for (const [p, how, deep, cull, mix] of ways) {
+      gl.useProgram(p); gl.depthMask(deep);
+      if (cull) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
+      if (mix) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND);
+      gl.drawElements(how, how === gl.LINES ? 2 : 3, gl.UNSIGNED_INT, 0);
+    }
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.bindVertexArray(null);
+    gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.vb); gl.deleteBuffer(o.eb);
+    gl.flush();
+  }
+  /**
    * A triangle of every mesh drawn in each way the race may draw it, in one corner pixel of preDraw's picture. A driver may
    * finish a shader, or take in a mesh, only when it is first drawn with, the page held up until it has; and one or two meshes a race aren't
    * in the picture until some hundreds of meters, or some kilometers, on (tools/stalls.cjs).
@@ -866,6 +889,14 @@ export class GroundGL {
         col ? rgbOf(col) : WHITE, alpha, d, /** @type {any} */ (img));
   }
   /**
+   * Something see-through d from the lens, over what is behind it and never hiding what comes after (mist: a tent it
+   * lies halfway along was cut there). @param {() => void} put draws it, with quad
+   */
+  veil(put) {
+    const R = /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs), at = /** @type {WebGLTexture} */ (this.atlasTex), n = this.sn / (SPR * 4);
+    R.push([at, n, 0, true]); put(); R.push([at, this.sn / (SPR * 4), 0]);
+  }
+  /**
    * Many solid rectangles standing d from the lens (a near tree's bark, a pixel at a time): one lot of triangles a
    * color. @param {[number, number, number, number, string][]} R x, y, w, h (css pixels), color @param {number} d
    * @param {number} alpha @param {number} dpr
@@ -1005,9 +1036,10 @@ export class GroundGL {
   /**
    * A shape of one color, its corners in P (canvas pixels, x, y, n numbers of them), as push of its triangles: Q has them two at a time, each
    * two's four corners by their place in P. @param {ArrayLike<number>} P @param {number} n @param {ArrayLike<number>} Q @param {string} css @param {number} alpha @param {number} d
+   * @param {ArrayLike<number>} D how much nearer than d each corner is, m
    */
   // eslint-disable-next-line max-params -- called for each runner's shadow, every frame
-  shade(P, n, Q, css, alpha, d) {
+  shade(P, n, Q, css, alpha, d, D) {
     const c = colorOf(css);
     if (!c || !(alpha * c[3] > 0.003)) return;
     let x0 = P[0], y0 = P[1], x1 = x0, y1 = y0;
@@ -1017,13 +1049,13 @@ export class GroundGL {
       if (y < y0) y0 = y; else if (y > y1) y1 = y;
     }
     if (x1 < 0 || y1 < 0 || x0 > this.cv.width || y0 > this.cv.height) return;
-    const z1 = 1 / Math.max(d, NEAR), col = pack(c), al = alpha * c[3], m = Q.length;
+    const col = pack(c), al = alpha * c[3], m = Q.length;
     this.svRoom(m * SPR);
     const V = (/** @type {Float32Array<ArrayBuffer>} */ (this.sv)), C = (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc));
     let o = this.sn;
     for (let i = 0; i < m; i++) {
       const e = Q[i] * 2;
-      V[o] = P[e]; V[o + 1] = P[e + 1]; V[o + 2] = z1; V[o + 3] = al; C[o + 4] = col; C[o + 5] = 0; o += SPR;
+      V[o] = P[e]; V[o + 1] = P[e + 1]; V[o + 2] = 1 / Math.max(d - D[Q[i]], NEAR); V[o + 3] = al; C[o + 4] = col; C[o + 5] = 0; o += SPR;
     }
     this.laid(/** @type {WebGLTexture} */ (this.atlasTex), o);
     this.box(x0, y0, x1, y1, null); this.soil(x0, y0, x1, y1);
@@ -1135,7 +1167,11 @@ export class GroundGL {
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, (/** @type {Uint32Array<ArrayBuffer>} */ (this.sc)), 0, this.sn);
     this.quadIndex(this.sn / (SPR * 4)); this.sendRows();
-    for (const [t, f, n] of /** @type {[WebGLTexture, number, number][]} */ (this.runs)) { gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24); }
+    for (const [t, f, n, thin] of /** @type {[WebGLTexture, number, number, boolean?][]} */ (this.runs)) {
+      if (thin) gl.depthMask(false);
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, f * 24);
+      if (thin) gl.depthMask(true);
+    }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     // only the part drawn on goes over (the GL picture's rows run bottom up)
@@ -1471,6 +1507,7 @@ export class GroundGL {
     this.photo = yield* this.photoOf(photoJ);
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
+    yield* this.firstDraws();
     const near = yield* this.wait(nearJ);
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;

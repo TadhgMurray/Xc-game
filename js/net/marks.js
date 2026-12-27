@@ -31,7 +31,7 @@ export const hasBoards = () => !claudeUse() && !!accountBase();
 const server = async () => { const b = await backend(); if (b.kind === null) resetBackend(); return b.kind === 'relay' ? b : null; }; // (asked again the next time)
 
 /** @param {any} r @returns {import('../game/boards.js').Row | null} */
-const row = (r) => (typeof r?.t === 'number' && r.t > 0 ? { id: String(r.id ?? ''), n: String(r.n ?? '').slice(0, 24), rn: String(r.rn ?? '').slice(0, 24), r: Number.isFinite(r.r) ? r.r : null, t: r.t, d: String(r.d ?? '').slice(0, 10), e: Number(r.e) || 0, no: Number(r.no) || 0 } : null);
+const row = (r) => (typeof r?.t === 'number' && r.t > 0 ? { id: String(r.id ?? ''), n: String(r.n ?? '').slice(0, 24), rn: String(r.rn ?? '').slice(0, 24), r: Number.isFinite(r.r) ? r.r : null, t: r.t, d: String(r.d ?? '').slice(0, 10), e: Number(r.e) || 0, no: Number(r.no) || 0, ...(r.w ? { w: String(r.w).slice(0, 10) } : {}) } : null);
 /** @param {unknown} a */
 const rows = (a) => (Array.isArray(a) ? a.map(row).filter((x) => x !== null) : []);
 /** A board, or null when it can't be had. @param {string} key @returns {Promise<Board | null>} */

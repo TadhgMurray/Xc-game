@@ -1,10 +1,11 @@
 // Film the race a frame at a time, so a look at it is the same every run and shows what moves.
 //
 //   node tools/film.cjs [--course mtsac] [--view chase|side] [--at 170] [--frames 24] [--fps 30]
-//                       [--every 0] [--speed 1] [--out film] [--root .] [--seed 1] [--field 200] [--div colM]
+//                       [--poster 1] [--every 0] [--speed 1] [--out film] [--root .] [--seed 1] [--field 200] [--div colM]
 //
 // --at: race seconds to seek to; --frames at --fps from there (consecutive frames: flicker, popping,
 // stepping); --every N: instead one still every N race seconds to the finish (a whole-race sweep).
+// --dpr 2: twice the pixels, as a phone has.
 // --field 200: a championship field of 210 (the quick race's own else).
 // Writes out/f-000.png..., then runs tools/filmcheck.py over them (contact sheet, flicker map, crops).
 const { chromium } = require('playwright'), { find } = require('./pagekit.cjs');
@@ -29,7 +30,7 @@ const srv = http.createServer((q, s) => {
 (async () => {
   await new Promise((r) => (srv.listening ? r() : srv.once('listening', r)));
   const port = srv.address().port, b = await chromium.launch();
-  const pg = await (await b.newContext({ viewport: { width: W, height: H } })).newPage();
+  const pg = await (await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +opt('dpr', 1) })).newPage();
   // the same race every run: Math.random seeded (--seed), so two films can be compared
   await pg.addInitScript((seed) => { let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +opt('seed', 1));
@@ -82,12 +83,20 @@ const srv = http.createServer((q, s) => {
       S.advance = () => {};
       for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); await globalThis.__nap(4); }
       await globalThis.__nap(600); await globalThis.__calm(); globalThis.__step = 1e6; delete S.advance;
-    } else for (let k = 0; k < 600 && !S.state.warm; k++) S.filmStep(0);
+    } else for (let k = 0; k < 3000 && !S.state.warm; k++) { S.filmStep(0); if (!S.state.warm) await globalThis.__nap(4); } // (let go of, or the view's own code never comes)
     if (!S.state.warm) throw new Error('the race is not showing: the course was not loaded');
     for (let k = 0; k < 60; k++) { S.filmStep(1 / 30); if (worker) await globalThis.__calm(); }
     if (worker && S.scene.pp && !S.scene.pp.toWorker()) throw new Error('no sprite worker'); }, worker);
+  // --poster 1: a picture to share: the front group (5 to 12 of them) from behind, the camera on its last runner and nobody nearer than
+  // them, no name tags
+  const poster = () => pg.evaluate(() => { const S = globalThis.__film.screen, { scene, race } = S, up = race.order.filter((r) => !r.done);
+    // (of the 5th to the 12th, the one with the most of them close ahead)
+    const near = (i) => up.slice(0, i).filter((r) => r.s - up[i].s < 11 && r.s - up[i].s > 0.6).length, n = [4, 5, 6, 7, 8, 9, 10, 11].reduce((a, i) => (up[i] && near(i) > near(a) ? i : a), 4);
+    const f = (scene.follow = up[n]); S.state.cam = 'manual'; scene.rival = null; scene.tagged = () => [];
+    const ch = scene.chase, from = ch.runnersFrom; ch.runnersFrom = function (items, R, cs, sMax) { return from.call(this, items, R.filter((r) => r === f || r.s > f.s + 0.6), cs, sMax); };
+    });
   const camOf = () => pg.evaluate(() => { const S = globalThis.__film.screen.scene, c = S.chase, f = S.follow ?? S.race.player;
-    return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
+    return c ? { yaw: +c.yaw.toFixed(5), pitch: +c.pitch.toFixed(5), roll: +c.roll.toFixed(5), cs: +(c.cs ?? 0).toFixed(2), lat: +c.lat.toFixed(3), fs: +(f?.s ?? 0).toFixed(2), fx: +((f?._sx ?? 0) / S.W).toFixed(3), fl: +(f?.vl ?? 0).toFixed(3) } : { camS: S.camS }; });
   // --bare 1: the picture alone, no HUD over it (for the share card and the thumbnail)
   // --noticker 1: the race's news lines hidden (each goes after 9 real seconds, so which show differs run to run), and
   // the page's transitions off (they run on the real clock)
@@ -194,6 +203,7 @@ const srv = http.createServer((q, s) => {
     }
   } else {
     const rt = opt('probe', '') ? at : await seek(at);
+    if (opt('poster', '')) await poster();
     if (!opt('probe', '')) await settle();
     for (let i = 0; i < frames; i++) {
       await pg.evaluate(async ([dt, n, worker]) => { for (let k = 0; k < n; k++) globalThis.__film.screen.filmStep(dt); if (worker) await globalThis.__calm(); }, [1 / fps, lag, worker]);

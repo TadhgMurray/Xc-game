@@ -17,6 +17,7 @@ import { loadFonts, standIn } from './render/standIn.js';
 /** the height of the bar below the picture while it gets ready */ let bar = 0;
 /** made before its race, or that one begun: whose its pictures are (bakeCache.js) */ let early = false;
 /** its last race's scene kept as it was (Scene.rest); not (left before it was all made): the next is made afresh */ let rested = false;
+/** its award ceremony is all made */ let stagedAll = false;
 /** @type {import('./ui/warmPump.js').WarmPump | null} */ let pump = null;
 /** from behind, the ground in 3D (but a track's, drawn on the canvas everywhere), or it isn't drawn here (viewPack.js drawable): the page is told, and draws */
 const inDepth = (s = scene) => { if (s.view !== 'chase' || race.course.track) return; const g = s.chase?.glv; if (!g || g.lost) throw new Error('no WebGL 2 here'); };
@@ -53,11 +54,11 @@ const DO = {
       import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page), import('./render/bakeCache.js'), import('./render/buildPool.js'), import('./render/planted.js')]);
   },
   /** a race to come: its ground and its pictures begun, as the page does for one it draws itself (ahead.js)
-   * @param {{ course: any, D: number, n: number }} m */
-  async ahead({ course, D, n }) {
+   * @param {{ course: any, D: number, n: number, hour: import('./data/hours.js').Hour, wx?: import('./data/climate.js').WxKind | null }} m */
+  async ahead({ course, D, n, hour, wx }) {
     const [{ preloadChase }, , , , { aheadOf }, { loadLidar }] = await code;
     if (scene) return;
-    loadLidar(course.id); preloadChase(); aheadOf(course, D, n);
+    loadLidar(course.id); preloadChase(); aheadOf(course, D, n, hour, wx);
   },
   /** what any race over a course needs @param {{ id: string }} m */
   async load({ id }) {
@@ -147,12 +148,13 @@ const DO = {
     const st = (scene.staged = new Stage(scene, unsent(m.C, race.runners), m.name, m.yours, m.colors)); st.still = m.still;
     scene.insetBottom = 0;
     if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
+    stagedAll = false;
     const go = () => {
       if (scene?.staged !== st) return;
       try {
         if (!scene.warmUp() || !st.ahead(12, 0)) { setTimeout(go, 0); return; }
-        inDepth(); scene.frame(0); post({ k: 'staged' });
-      } catch (err) { post({ k: 'err', in: 'stage', err: String(err) }); }
+        inDepth(); scene.frame(0); stagedAll = true; post({ k: 'staged' });
+      } catch (err) { stagedAll = true; post({ k: 'err', in: 'stage', err: String(err) }); }
     };
     go();
   },
@@ -168,6 +170,25 @@ const DO = {
     const { blobOf } = await import('./render/ceremony.js'), c = st.photo(i);
     scene.frame(0);
     post({ k: 'photo', blob: await blobOf(c) });
+  },
+  /** the finish of its race for a shared result: a picture of its size, sent back (ui/finishPic.js). Its race over and its scene kept, it is left as
+   * it was; else the scene was made for this alone @param {{ A: Float64Array<ArrayBuffer>, i: number, W: number, H: number, bar: number }} m */
+  async shot({ A, i, W, H, bar: b }) {
+    const { shootFinish } = await import('./render/finishShot.js'), wait = () => new Promise((r) => { setTimeout(r, 8); });
+    while (scene.staged && !stagedAll) await wait(); // (the ceremony on its way is made first)
+    const st = scene.staged, was = { W: scene.W, H: scene.H, dpr: devicePixelRatio, clouds: scene.opts.clouds ?? null }, again = rested;
+    try {
+      scene.staged = null;
+      DO.size({ W, H, dpr: 1, clouds: null }); scene.insetBottom = b;
+      P.unpack(A, race, scene, look);
+      while (!scene.warmUp()) await wait();
+      const arch = shootFinish(scene, race.runners[i], b); inDepth();
+      const im = await globalThis.createImageBitmap(scene.cv);
+      post({ k: 'shot', im, arch }, [im]);
+    } finally {
+      if (again) { if (!st) scene.rest(); scene.insetBottom = st ? 0 : bar; DO.size(was); }
+      scene.staged = st;
+    }
   },
   /** it is over: the scene as its race left it */
   unstage() { scene.staged = null; scene.insetBottom = bar; scene.rest(); },

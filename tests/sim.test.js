@@ -133,6 +133,7 @@ await import('./routes.test.js');
 await import('./stretch.test.js');
 await import('./routeFiles.test.js');
 await import('./weather.test.js');
+await import('./forecast.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
@@ -260,7 +261,7 @@ await import('./jumpTiming.test.js');
 await import('./downhill.test.js');
 // calling your team (sim/packCall.js)
 await import('./packCall.test.js');
-// American spelling and usage everywhere the player reads, in the comments and the README (tools/usspell.mjs)
+// American spelling and usage everywhere the player reads, in the comments, the README and docs/ (tools/usspell.mjs)
 await import('./usspell.test.js');
 // regions, divisions and schools: the Nike regions, Division II, III and NAIA, school attributes, old saves
 await import('./schools.test.js');
@@ -316,6 +317,9 @@ await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
 await import('./startTimes.test.js');
+await import('./hours.test.js');
+await import('./sunLight.test.js');
+await import('./lightOver.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');
@@ -339,3 +343,5 @@ await import('./viewSame.test.js');
 await import('./sheetSoon.test.js');
 // a horse racing track around a course (render/chaseRoads.js)
 await import('./racetrack.test.js');
+// what search engines and link previews are told, and the course pages (scripts/site.mjs)
+await import('./site.test.js');

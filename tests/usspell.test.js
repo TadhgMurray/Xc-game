@@ -1,10 +1,10 @@
-// American spelling and usage in what the player reads, the comments and the README: no British
+// American spelling and usage in what the player reads, the comments, the README and docs/: no British
 // spellings or -isms (tools/usspell.mjs has the rules and the proper names kept). Imported by sim.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const { check, hits } = await import('../tools/usspell.mjs');
+const { check, files, hits } = await import('../tools/usspell.mjs');
 
 // Not yet checked: courses and README paragraphs being rewritten elsewhere. Empty these once they're in.
 const PENDING_COURSES = [];
@@ -14,7 +14,7 @@ const PENDING_README = [];
 function pendingLines(f) {
   const lines = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n');
   const out = [];
-  if (f === 'README.md') lines.forEach((l, i) => { if (PENDING_README.some((p) => l.startsWith(p))) out.push([i + 1, i + 1]); });
+  if (f === 'README.md' || f.startsWith('docs/')) lines.forEach((l, i) => { if (PENDING_README.some((p) => l.startsWith(p))) out.push([i + 1, i + 1]); });
   if (f === 'js/data/xcCourses2.js') {
     lines.forEach((l, i) => {
       if (!PENDING_COURSES.some((id) => l.includes(`id: '${id}'`))) return;
@@ -37,7 +37,8 @@ test('usspell: the rules', () => {
   assert.deepEqual(words('The **Honours** are in `managerHonours.js`.', 'md'), ['Honours>Honors']);
 });
 
-test('usspell: no British spellings or usages in js/, css/, index.html or README.md', () => {
+test('usspell: no British spellings or usages in js/, css/, index.html, README.md or docs/', () => {
+  assert.ok(files().filter((f) => f.startsWith('docs/')).length >= 9, 'docs/ is read');
   const pend = new Map();
   const left = check().filter((l) => {
     const [, f, n] = /^([^:]+):(\d+):/.exec(l) ?? [];
