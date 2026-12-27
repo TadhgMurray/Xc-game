@@ -133,7 +133,7 @@ test('no two trees near each other before the buildings have the same crown', ()
     assert.equal(row[0].v, 1, 'the first as it is in the behind view');
     for (let i = 1; i < row.length; i++) { assert.notEqual(row[i].v, row[i - 1].v); if (i > 1) assert.notEqual(row[i].v, row[i - 2].v); for (let j = Math.max(0, i - 3); j < i; j++) assert.ok(row[i].v !== row[j].v || row[i].turned !== row[j].turned); }
   }
-  assert.deepEqual(unlike([0, 1, 2].map((x) => ({ x, kind: 'oak', shapes: 1, own: 0 }))).map((q) => q.turned), [false, true, false], 'of one shape: every other one turned round');
+  assert.deepEqual(unlike([0, 1, 2].map((x) => ({ x, kind: 'oak', shapes: 1, own: 0 }))).map((q) => q.turned), [false, true, false], 'of one shape: every other one turned around');
 });
 
 test('a low sun behind a building does not shine on its wall', () => {

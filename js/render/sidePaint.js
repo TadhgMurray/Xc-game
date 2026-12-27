@@ -243,7 +243,7 @@ function standsBefore(q, t, from) {
 }
 /** how long ago one was used: 50 if it never was @param {number[]} had @param {(h: number) => boolean} is */
 const apart = (had, is) => { const at = had.findLastIndex(is); return at < 0 ? 50 : had.length - at; };
-/** Which of its kind's shapes each tree has, and whether it is turned round: the one of them that was used longest ago along the course, and never its
+/** Which of its kind's shapes each tree has, and whether it is turned around: the one of them that was used longest ago along the course, and never its
  * neighbor's, so no two alike are near each other @param {{ x: number, kind: string, shapes: number, own: number }[]} trees x: where along the course; shapes: how
  * many its kind has; own: the one it has in the behind view @returns {{ v: number, turned: boolean }[]} */
 export function unlike(trees) {
@@ -254,7 +254,7 @@ export function unlike(trees) {
     const had = used.get(kind) ?? used.set(kind, []).get(kind) ?? [], last = had[had.length - 1] ?? -1;
     let best = -1, since = -1;
     for (let q = 0; q < 2 * n; q++) {
-      const c = ((own + (q >> 1)) % n) * 2 + (q & 1), ago = apart(had, (h) => h >> 1 === c >> 1) * 99 + apart(had, (h) => h === c); // (each shape once, before any again turned round)
+      const c = ((own + (q >> 1)) % n) * 2 + (q & 1), ago = apart(had, (h) => h >> 1 === c >> 1) * 99 + apart(had, (h) => h === c); // (each shape once, before any again turned around)
       if (n > 1 && last >> 1 === c >> 1 && last >= 0) continue;
       if (ago > since) { best = c; since = ago; }
     }
@@ -311,7 +311,7 @@ export function* work(sc, B) {
         const key = `${g.t.kind}|${v}|${turned}|${h}|${air2}`;
         let s = T.get(key);
         if (!s) {
-          s = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned round, its light is on the sun's side again)
+          s = pixelTree(plan, h, turned ? -sc.sunDir : sc.sunDir); // (turned around, its light is on the sun's side again)
           if (turned) s = mirrored(s);
           T.set(key, s);
           const y = /** @type {CanvasRenderingContext2D} */ (s.getContext('2d'));
