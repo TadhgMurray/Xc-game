@@ -337,7 +337,7 @@ function* makeSky(scn, F, Hv) {
   // blue under each cloud, low down in the pale sky)
   const shadow = over ? mix(th.sky[0], '#4a5058', rain ? 0.6 : 0.45) : mix(mix(th.sky[0], th.sky[1], 0.5), '#9aa2ac', 0.5);
   const tmp = canvas(1, 1);
-  for (const cl of cloudsOf(R, over, pw, ph)) {
+  for (const cl of cloudsOf(R, over, pw, ph, th.clouds)) {
     yield;
     // (low ones, far off, pale with the air and not so flat: thin and dark-based they read as blue-gray bars)
     const w = cl.w, depth = cl.up / ph, hgt = w * (over ? 0.2 : 0.3) * (0.7 + 0.3 * depth), bx = w * 0.6;
@@ -376,8 +376,8 @@ function veil(scn, x, w, h) {
  * (u around the panorama, up from the horizon), how wide, and its seed; low ones first.
  * @param {RNG} R @param {boolean} over @param {number} pw @param {number} ph
  */
-function cloudsOf(R, over, pw, ph) {
-  return Array.from({ length: over ? 120 : 34 }, () => {
+function cloudsOf(R, over, pw, ph, many = 1) {
+  return Array.from({ length: over ? 120 : 34 * many }, () => {
     const up = 3 + Math.pow(R.next(), over ? 1.15 : 1.5) * ph * 0.97;
     return { u: R.next() * pw, up, w: up * R.range(over ? 1.8 : 1.3, over ? 3.4 : 2.6), seed: R.int(0, 1e6) };
   }).sort((a, b) => a.up - b.up);
