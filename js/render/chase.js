@@ -30,11 +30,12 @@ import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfield
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
-import { ownTrack, trackAt, trackColor } from './xcTracks.js';
+import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
 import { PTS, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
-import { inWater } from './chaseRoads.js';
+import { wetNear } from './chaseRoads.js';
+import { START_WATER } from '../data/startWater.js';
 import { placeBlockSteps } from './aerialBuildings.js';
 import { structureSteps, dayStructureSteps, newTents, builtOn, buildsInScrub, clearHouses, clearRoads, structItems } from './structures.js';
 import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
@@ -47,6 +48,7 @@ import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
+import { cutsOf, sinkRoads } from './roadCuts.js';
 
 // the shoulder in bands out from the course edge (m), each colored as the venue's map has it
 const A_CELL = 40; // meters: the cells the map's trees are kept in
@@ -242,6 +244,7 @@ export class ChaseView {
     /** all that is built on the course (structures.js) @type {import('./solids.js').Structure[]} */ this.structs = [];
     /** the houses around it (OpenStreetMap), those clear of it @type {number[][] | undefined} */ this.houses = undefined;
     /** and the roads (clearRoads) @type {any[][] | undefined} */ this.roads = undefined;
+    /** the footbridges it runs over (clearRoads) @type {{ type: 'bridge', at: number, len: number }[] | undefined} */ this.decks = undefined;
     /** whether a map point is in one of them @type {(x: number, y: number) => boolean} */ this.builtAt = () => false;
     /** the solid ones close by the course (structures.js behindTall) @type {import('./structures.js').Tall[] | undefined} */ this.tall = undefined;
     /** whether what is built there is made (builtSteps) */ this.stood = false;
@@ -487,7 +490,8 @@ export class ChaseView {
     /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
-      const t = all[i], gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
+      const t = all[i]; if (this.wetAt(t.x, t.y, 0) && !this.ashore(t)) continue;
+      const gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       // the nearest meter of it within four squares: the squares near a tree's own with any of the course in them are found
       // once for all the trees in it. First how near any of it is, squared; then only the meters about that near are
@@ -555,6 +559,16 @@ export class ChaseView {
       }
       this.scrub = { x0, y0, nx, ny, H };
     }
+  }
+  /** A tree measured over open water stands on the nearest bank, its crown out over it; none within 6 m, or a bush (a bridge or
+   * a pier the scan took for one), and it isn't there. @param {{ x: number, y: number, base: number }} t moved @returns {boolean} */
+  ashore(t) {
+    if (t.base === 0) return false;
+    for (let d = 1.5; d <= 6; d += 1.5) for (let k = 0; k < 8; k++) {
+      const x = t.x + d * Math.cos(k * Math.PI / 4), y = t.y + d * Math.sin(k * Math.PI / 4);
+      if (!this.wetAt(x, y, 0.4)) { t.x = x; t.y = y; return true; }
+    }
+    return false;
   }
   /** how tall the scrub is at a world point (m; 0 where there's none) @param {number} x @param {number} y */
   scrubAt(x, y) {
@@ -855,7 +869,13 @@ export class ChaseView {
     };
     yield;
     // (solved once: kept in the browser for the next race over it)
-    const G = yield* keptGround(groundKey(this.sc.course.id, this.placed, open, [P, hwL, X, Y], [this.buildGroundSteps, this.sharedGround]), () => solve(this));
+    const { id } = this.sc.course, roads = lidarOf(id)?.osm?.roads;
+    const G = yield* keptGround(groundKey(id, this.placed, open, [P, hwL, X, Y, cutsOf(id, roads)], [this.buildGroundSteps, this.sharedGround, sinkRoads]), (function* (/** @type {ChaseView} */ v) {
+      // (dug and raised for what stands on it, once: kept so, and on a ground of its own, as the solved one is kept too)
+      const g = yield* solve(v), G = { ...g, Z: g.Z.slice() };
+      sinkRoads(v, G, roads);
+      return G;
+    }).bind(null, this));
     this.gnd = G;
     this.zc = new Float32Array(lap);
     for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, X[p], Y[p]);
@@ -1072,7 +1092,7 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      const tr = sc.track, bridges = featuresOf(tr, 'bridge');
+      const tr = sc.track, bridges = this.bridgesOf();
       for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, bridges); if (!(n % 50)) yield; }
     }
     if (sc.course.id === 'mtsac') { worldFences(this); yield; }
@@ -2088,12 +2108,14 @@ export class ChaseView {
     if (!it) this._runI.set(r, (it = { s: 0.5, d: 0.5, k: 'runner', r }));
     it.s = r.s; items.push(it);
   }
+  /** the bridges it runs over: the course's own, and the footbridges */
+  bridgesOf() { const L = featuresOf(this.sc.track, 'bridge'); return /** @type {Feature[]} */ (this.decks?.length ? [...L, ...this.decks] : L); }
   /**
    * Fans, the rope and its stakes, km boards, mills and bales on a cross country course. @param {Item[]} items @param
    * {number} cs @param {number} sMax
    */
   courseItems(items, cs, sMax) {
-    const tr = this.sc.track, D = tr.D, bridges = featuresOf(tr, 'bridge');
+    const tr = this.sc.track, D = tr.D, bridges = this.bridgesOf();
     for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
     this.ropeItems(items);
     this.featureItems(items, cs, sMax);
@@ -2215,8 +2237,18 @@ export class ChaseView {
     const side = (H1(g, 31) < 0.5 ? -1 : 1) * (turned ? -1 : 1), at = fanPlace(this, mm + H1(g, 23) * (turned ? -1 : 1), side, 1.1 + H1(g, 22) * 2.2); // (a little back from the rope, not on it)
     if (at) items.push({ s: at[0], k: 'fan', m: g, side, off: at[1] });
   }
+  /** the planks of the footbridges the course runs over, from above: x, y, ... around each @returns {number[][]} */
+  planks() {
+    return (this.decks ?? []).map(({ at, len }) => {
+      const n = Math.max(1, Math.ceil(len / 2)), a = [], b = [];
+      for (let i = 0; i <= n; i++) { const s = at - len / 2 + (len * i) / n, p = this.at(s); a.push(...this.side(p, -railOut(this, s, -1) - 0.3)); b.unshift(...this.side(p, railOut(this, s, 1) + 0.3)); }
+      return [...a, ...b];
+    });
+  }
+  /** the open water around the course: this race's own where its wide start is by it @returns {number[][] | undefined} */
+  water() { const sc = this.sc; return START_WATER[sc.course.id]?.[Math.round(sc.track.D)] ?? lidarOf(sc.course.id)?.osm?.water; }
   /** whether open water is at (x, y), or within m of it @param {number} x @param {number} y @param {number} m */
-  wetAt(x, y, m) { const W = lidarOf(this.sc.course.id)?.osm?.water; return !!W && inWater(W, x, y, m); }
+  wetAt(x, y, m) { const W = this.water(); return !!W && wetNear(W, x, y, m); }
   /**
    * Whether a fan off to `side` of the course at s, `off` past its edge, stands clear of the course: where two
    * stretches run side by side, one beside the one stretch stood on the other.
