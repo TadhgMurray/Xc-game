@@ -3,8 +3,8 @@
 // and every change falls on a bar; past the line the ending plays, a rest, and then the menu's part, low. It stands in for soundtrack.js.
 import { decode } from '../raceReal.js';
 
-/** whether it's on, and which songs there are, in turn: off until the owner has heard them and picked */
-export const BAND = { on: false, songs: ['chase', 'drumline', 'night'] };
+/** whether it's on, and which songs play, in turn (chase, drumline, night: any of them, in any order): off until the owner has heard them and picked */
+export const BAND = { on: false, songs: ['chase'] };
 /** @type {Record<string, string>} */ const NAMES = { chase: 'Chase', drumline: 'Drumline', night: 'Night Run' };
 /** @typedef {'menu' | 'race' | 'last' | 'end'} Part */
 /** how loud it is with the race's own sound over it, and by itself */
@@ -64,7 +64,7 @@ export class Band {
   /** keep it going: looked at a few times a second, a second and a half ahead, as a tab put away is looked at but once a second */
   pump() {
     const t = this.ac.currentTime, o = this.now; if (!this.playing) return;
-    if (this.ac.state !== 'running') { this.part(this.scene === 'race' ? 'race' : 'menu'); return; }
+    if (this.ac.state !== 'running') return; // (nothing's fetched for a page that hasn't been pressed)
     if (this.scene === 'race') { if (o && (o.part === 'race' || o.part === 'last') && o.due < t + 1.5) { if (o.due < t - 0.05) this.now = null; else this.start(o.part, o.due, 8, true); } return; }
     if (o?.part === 'end') { if (t < o.due + 7) return; this.now = null; }
     if (t < this.rest) return;
