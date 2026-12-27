@@ -905,6 +905,7 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
+    if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -2066,6 +2067,7 @@ export class ChaseView {
   }
   /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
   runnersFrom(items, R, cs, sMax) {
+    if (this.sc.staged) return; // (nobody running at a ceremony)
     for (let i = 0; i < R.length; i++) {
       const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)
