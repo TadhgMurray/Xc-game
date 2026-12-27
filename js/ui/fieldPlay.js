@@ -93,7 +93,7 @@ export class FieldPlay {
   idle(o) { for (const g of Object.values(this.S.gs)) g.reset(); this.act = new ACTS[o.ev]({ ...o, form: 1 }); this.playing = false; this.stale = true; }
   /** one attempt, played; null: they left @param {Try} o @returns {Promise<Act | null>} */
   attempt(o) {
-    for (const g of Object.values(this.S.gs)) g.reset(); this.act = new ACTS[o.ev](o); this.card.hidden = true; this.last = performance.now(); this.playing = true; this.down = false; /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.(); return new Promise((ok) => { this.done = ok; });
+    for (const g of Object.values(this.S.gs)) g.reset(); this.act = new ACTS[o.ev](o); this.card.hidden = true; this.last = performance.now(); this.playing = true; this.down = false; this.padWas = gamepads().some((p) => !!p?.buttons[0]?.pressed); /* (what's down already is what chose this) */ /** @type {HTMLElement | null} */ (document.activeElement)?.blur?.(); return new Promise((ok) => { this.done = ok; });
   }
   /** you, as an attempt needs you @param {Who} w @param {number} M a good mark, m @param {number} tired */
   doer({ ath, team }, M, tired) {

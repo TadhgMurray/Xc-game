@@ -44,6 +44,6 @@ export async function playCareerEvent(app, s) {
   }
   const { playField } = await import('./field.js'), f = await playField(app, meet, course);
   if (!f) return null;
-  if (s.meet.course === course.id) { try { recordEvent(f, { course, entrants: meet.setup.entrants, me: 0, meetName: meet.meetName }); } catch (e) { console.warn('records', e); } }
+  if (s.meet.course === course.id) { try { recordEvent(f, { course, entrants: meet.setup.entrants, me: 0, meetName: meet.meetName, career: s.career }); } catch (e) { console.warn('records', e); } }
   return givenOf(f.rows);
 }

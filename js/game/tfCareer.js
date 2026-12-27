@@ -265,7 +265,7 @@ export function eventSetup(c, ev) {
   const meet = K.meetNow(c), cur = beginMeet(c), foes = foesAt(c, meet, ev);
   const me = meIn(c), day = cur.form - 0.004 * Object.keys(cur.done).length;
   // (played, it's you as you are today: the same day the worked-out one has)
-  return { meet, ev, me: { ...me, tf: M.shifted(me, ev, day) }, ath: c.ath, team: c.team, state: M.stateOf(c, meet), seed: hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:p`), day: cur.form, others: M.fieldFor(c, meet, ev, foes), indoor: !!meet.indoor, divKey: K.divFor(c.tier, c.sex) };
+  return { meet, ev, me: { ...me, tf: M.shifted(me, ev, day) }, ath: c.ath, team: c.team, career: c, state: M.stateOf(c, meet), seed: hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:p`), day: cur.form, others: M.fieldFor(c, meet, ev, foes), indoor: !!meet.indoor, divKey: K.divFor(c.tier, c.sex) };
 }
 /** Do an event: worked out at once, or with the mark you made (`given`). @param {TCareer} c @param {number} ev @param {import('./tfMeets.js').Given | null} [given] */
 export function doEvent(c, ev, given = null) {

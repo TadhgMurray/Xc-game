@@ -56,7 +56,7 @@ export function recordEvent(f, o) {
   const out = { lines: [] };
   const ev = Number(f.ev);
   if (!kindOf(ev)) return out;
-  const book = loadBook(), venue = venueOf(o.course), tier = DIVISIONS[f.divKey].tier, ctx = contextOf({ cfg: {} }, o), mt = o.meetName ?? '';
+  const book = loadBook(), venue = venueOf(o.course), tier = DIVISIONS[f.divKey].tier, ctx = contextOf({ cfg: { raceDay: !o.career && !o.mode } }, o) /* (with no career and no mode given, it's a quick one: nobody's career has it) */, mt = o.meetName ?? '';
   if (venue.startsWith('v:')) book.venues[venue] = { name: o.course.name, place: o.course.place ?? '', track: true };
   const text = (/** @type {number} */ v) => markText(ev, v, { tier });
   const name = (/** @type {number} */ i) => fullName(o.entrants[i].ath), who = (/** @type {number} */ i) => (i === o.me ? 'You' : name(i));

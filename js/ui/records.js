@@ -8,6 +8,7 @@ import * as R from '../game/records.js';
 import { cutBook } from '../game/cutBook.js';
 import { RULES as CUT_RULES } from '../sim/guillotine.js';
 import { board, boardHtml, choiceChange, choiceClick, choiceHtml, hasBoards, keyOf } from './allRecords.js';
+import { biggerWins } from '../data/events.js';
 import { IN_WX, cleanWx, wxAt, wxChoices } from '../sim/forecast.js';
 import { onPage, segButtons, bandPage, tableHtml } from './pageKit.js';
 
@@ -77,7 +78,7 @@ function body(st) {
   const old = wx ? [] : R.oldList(...at, book), oldPbs = new Set(was ? R.pbsFor(...at, { book, old: true }) : []);
   const meets = R.meetRecords(...at, book), cname = R.careerName();
   /** @param {number} t */
-  const fm = (t) => R.fmtRow(t, trk, D, st.div);
+  const fm = (t) => R.fmtRow(t, trk, D, st.div), far = trk && biggerWins(D), Time = far ? 'Mark' : 'Time';
   return `
     ${pickHtml(st, { trk, list, venue, dists, D, wx })}
     <div class="grid2">
@@ -86,35 +87,35 @@ function body(st) {
         ${rec ? `<div class="rec-time num">${fm(rec.t)}</div>
           <div><b>${esc(rec.n)}</b>${rec.tm ? ` <span class="muted">${esc(rec.tm)}</span>` : ''}${rec.me ? ' <span class="tag">You</span>' : ''}</div>
           <div class="muted" style="font-size:14px">${esc([rec.mt, when(rec), R.modeLabel(rec.m)].filter(Boolean).join(', '))}</div>`
-          : `<p class="muted" style="margin:6px 0 0">No ${esc(what)} races here${inWx} yet.</p>`}
+          : `<p class="muted" style="margin:6px 0 0">${far ? `No marks in the ${esc(what)} here yet.` : `No ${esc(what)} races here${inWx} yet.`}</p>`}
         ${real ? `<div class="rec-real"><span class="label">Real world</span><b class="num">${real.t % 1 ? fm(real.t) : fmtTime(real.t, 0)}</b> ${esc(real.who)}<div class="muted" style="font-size:14px">${esc(real.what)}</div></div>` : ''}
       </div>
-      <div>${h3(wx ? 'Your bests' : 'Your PRs', table(['Runner', ['Time', 'class="r"'], 'Where', ['When', 'class="opt"']],
+      <div>${h3(wx ? 'Your bests' : 'Your PRs', table([far ? 'Athlete' : 'Runner', [Time, 'class="r"'], 'Where', ['When', 'class="opt"']],
         [...pbs, ...oldPbs].map((p) => `<tr ${me(p.owner.startsWith('c:') && p.name === cname)}><td>${esc(p.name)} <small class="muted">${p.kind === 'career' ? 'Career' : 'Quick race'}</small></td><td class="r">${fm(p.t)}</td><td>${esc([trk ? p.vn : '', p.mt, oldPbs.has(p) ? 'old route' : ''].filter(Boolean).join(', ') || '—')}</td><td class="opt muted when">${esc(when(p) || '—')}</td></tr>`),
         muted(wx ? 'None yet.' : 'No PRs yet.')))}</div>
     </div>
-    ${wx ? topHtml(top, fm) : lists(div.short, { top, old, meets, cname, fm, rated: R.ratedList(st.div, book) })}
+    ${wx ? topHtml(top, fm) : lists(div.short, { top, old, meets, cname, fm, Time, rated: R.ratedList(st.div, book) })}
     <div class="btn-row"><button class="btn" data-nav="home">Menu</button>${top.length || old.length || oldPbs.size || pbs.length || meets.length ? '<button class="btn ghost" data-clear>Clear records</button>' : ''}</div>`;
 }
 
-/** The top 10. @param {R.Mark[]} top @param {(t: number) => string} fm */
-const topHtml = (top, fm) => `<div>${h3('All-time top 10', table(['#', ['Time', 'class="r"'], ['Rating', 'class="r" title="Performance rating"'], 'Athlete', ['Team', 'class="opt"'], 'Meet', ['When', 'class="opt"'], ['Mode', 'class="opt"']],
+/** The top 10. @param {R.Mark[]} top @param {(t: number) => string} fm @param {string} [Time] what a mark is called */
+const topHtml = (top, fm, Time = 'Time') => `<div>${h3('All-time top 10', table(['#', [Time, 'class="r"'], ['Rating', 'class="r" title="Performance rating"'], 'Athlete', ['Team', 'class="opt"'], 'Meet', ['When', 'class="opt"'], ['Mode', 'class="opt"']],
       top.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td class="r muted">${e.r ?? '—'}</td><td>${esc(e.n)}${e.pl ? ` <small class="muted">${ordinal(e.pl)}</small>` : ''}</td><td class="opt">${esc(e.tm)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td><td class="opt muted">${esc(R.modeLabel(e.m))}</td></tr>`),
       muted('Empty so far.')))}</div>`;
 /**
  * The lists under the record: the top 10, by rating, meet records and championships.
  * @param {string} dv the division's short name
- * @param {{ top: R.Mark[], old: R.Mark[], meets: R.MeetMark[], rated: R.RatedMark[], cname: string | null, fm: (t: number) => string }} o
+ * @param {{ top: R.Mark[], old: R.Mark[], meets: R.MeetMark[], rated: R.RatedMark[], cname: string | null, fm: (t: number) => string, Time: string }} o
  */
-function lists(dv, { top, old, meets, rated, cname, fm }) {
-  return `${topHtml(top, fm)}
+function lists(dv, { top, old, meets, rated, cname, fm, Time }) {
+  return `${topHtml(top, fm, Time)}
     ${old.length ? `<div>${h3('On the old route', `${table(['#', ['Time', 'class="r"'], 'Athlete', 'Meet', ['When', 'class="opt"']],
       old.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)}</td><td>${e.mt ? esc(e.mt) : '—'}</td><td class="opt muted when">${esc(when(e))}</td></tr>`), '')}`)}</div>` : ''}
     <div>${h3(`Best performances by rating: ${esc(dv)}`, '<p class="muted" style="font-size:14px;margin:0 0 8px">In World Athletics points, for what the run was worth on a flat track.</p>')}
       ${table(['#', ['Rating', 'class="r"'], 'Athlete', ['Time', 'class="r"'], 'Where', ['Worth on a track', 'class="r opt"'], ['When', 'class="opt"']],
         rated.map((e, i) => `<tr ${me(!!e.me)}><td class="pl">${i + 1}</td><td class="r"><b>${e.r}</b></td><td>${esc(e.n)}${e.tm ? ` <small class="muted">${esc(e.tm)}</small>` : ''}</td><td class="r">${R.fmtMark(e.t, e.trk)}</td><td>${esc(e.vn)} <small class="muted">${esc(R.distText(e.D, e.trk))}${e.mt ? `, ${esc(e.mt)}` : ''}</small></td><td class="r opt muted">${e.f ? `${fmtTime(e.f, e.ev < 3000 ? 1 : 0)} <small>${esc(eventName(e.ev))}</small>` : '—'}</td><td class="opt muted when">${esc(when(e) || '—')}</td></tr>`),
         muted(`No ${esc(dv)} races in your book yet.`))}</div>
-    ${meets.length ? `<div>${h3('Meet records', table(['Meet', ['Time', 'class="r"'], 'Athlete', ['When', 'class="opt"']],
+    ${meets.length ? `<div>${h3('Meet records', table(['Meet', [Time, 'class="r"'], 'Athlete', ['When', 'class="opt"']],
       meets.map((e) => `<tr ${me(!!e.me)}><td>${esc(e.meet)}${/** @type {{ old?: boolean }} */ (e).old ? ' <small class="muted">old route</small>' : ''}</td><td class="r">${fm(e.t)}</td><td>${esc(e.n)} <small class="muted">${esc(e.tm)}</small></td><td class="opt muted when">${esc(when(e))}</td></tr>`), ''))}</div>` : ''}
     <div>${h3(`Championship history${cname ? `: ${esc(cname)}` : ''}`, table(['Season', 'Meet', ['Place', 'class="r"'], ['Time', 'class="r"'], ['Course', 'class="opt"']],
       R.championshipHistory().map((h) => `<tr ${me(h.place === 1)}><td class="muted">${h.season} <small>${esc(h.label)}</small></td><td>${esc(h.meet)}${h.track && h.event ? ` <small class="muted">${eventName(h.event)}</small>` : ''}</td><td class="r"><b>${ordinal(h.place)}</b>${h.of ? ` <small class="muted">of ${h.of}</small>` : ''}</td><td class="r">${h.time ? R.fmtMark(h.time, h.track) : '—'}</td><td class="opt">${esc(h.course)}</td></tr>`),
