@@ -18,7 +18,8 @@ for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, (
     if (q === c) { assert.deepEqual(race.run, [[c.lap - D, c.lap]], `${at}: as it was only where it is the end of the lap`); continue; }
     const r = q.route, tr = new Track(q, D), P = buildPlan(q, tr);
     assert.ok(q.lap === D && P.n === D + 1 && tr.offset === 0 && !tr.link, `${at}: its lap is the race`);
-    assert.ok(Math.abs(r.m / D - 1) < 0.08, `${at}: ${Math.round(r.m)} m on the map`);
+    // (a stretch moved to where it really goes is longer than its meters say: Course.ease)
+    assert.ok(Math.abs(r.m / D - 1) < (c.ease ? 0.11 : 0.08), `${at}: ${Math.round(r.m)} m on the map`);
     for (let i = 1; i <= D; i++) {
       const d = Math.hypot(P.X[i] - P.X[i - 1], P.Y[i] - P.Y[i - 1]);
       assert.ok(Math.abs(d - r.m / D) < 0.1, `${at}: ${d.toFixed(2)} m from ${i - 1} to ${i}`);
@@ -63,13 +64,13 @@ test('a time from before a race had its real route is kept, and not set against 
     return r;
   };
   const was = { t: 600, n: 'Old Hand', tm: '', d: '2026-01-01', m: 'quick', mt: 'Test', y: '', pl: 1, me: 1, r: 900 };
-  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'belmont|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
-  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('belmont', 5000));
-  const a = recordRace(race('griak', 5000), { mode: 'quick', career: null });
+  store.set('harrier.records', { ...loadBook(), marks: { 'lehigh|hsB|5000': [was], 'belmont|hsB|5000': [was] }, meets: { 'Test|lehigh|hsB|5000': { ...was, venue: 'lehigh', div: 'hsB', D: 5000, meet: 'Test' } } });
+  assert.ok(hasOld('lehigh', 5000) && !hasOld('lehigh', 8000) && !hasOld('belmont', 5000));
+  const a = recordRace(race('lehigh', 5000), { mode: 'quick', career: null });
   assert.ok(a.record && /first one in the book/.test(a.lines[0].t), a.lines[0].t);
-  assert.ok(topList('griak', 'hsB', 5000).every((e) => e.n !== was.n) && topList('griak', 'hsB', 5000).length);
-  assert.deepEqual(oldList('griak', 'hsB', 5000), [was]);
-  assert.deepEqual(meetRecords('griak', 'hsB', 5000).map((m) => !!m.old), [true, false]);
+  assert.ok(topList('lehigh', 'hsB', 5000).every((e) => e.n !== was.n) && topList('lehigh', 'hsB', 5000).length);
+  assert.deepEqual(oldList('lehigh', 'hsB', 5000), [was]);
+  assert.deepEqual(meetRecords('lehigh', 'hsB', 5000).map((m) => !!m.old), [true, false]);
   const b = recordRace(race('belmont', 5000), { mode: 'quick', career: null });
   assert.ok(!b.record && topList('belmont', 'hsB', 5000)[0].n === was.n);
   delete globalThis.localStorage;
@@ -82,7 +83,7 @@ test('a route has a version: its own per race, none for the end of the lap, the 
   assert.equal(new Set(v).size, 3);
   assert.equal(routeVersion(routed(z, 10000), 10000), v[2]);
   assert.equal(routeVersion(courseById('mcalpine'), 6000), '');
-  assert.equal(routeVersion(courseById('griak'), 8000), '');
+  assert.equal(routeVersion(courseById('lehigh'), 8000), '');
   // a lap traced again: its own version where the race has no route too, so old times there aren't today's
   const { wayKey } = await import('../js/sim/route.js'), { hasOld } = await import('../js/game/records.js');
   assert.equal(routeVersion(courseById('panorama'), 4000), 'lap2');

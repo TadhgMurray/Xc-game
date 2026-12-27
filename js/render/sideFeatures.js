@@ -7,6 +7,7 @@ import { roundRect } from './runner.js';
 import { poly, polyline, disc } from './backdrop.js';
 import { H1, TAU, drawRailing } from './sideView.js';
 import { barnBack, barnFront } from './sideBarn.js';
+import { hallBack } from './sideHall.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -23,6 +24,7 @@ export function drawFeatures(sc, ctx, s0, s1, layer) {
     else if (key === 'mill|back') millBack(sc, ctx, f.at);
     else if (key === 'mill|front') millFront(sc, ctx, f.at);
     else if (key === 'bridge|front') bridge(sc, ctx, f);
+    else if (f.hall) { if (layer === 'back') hallBack(sc, ctx, f.at, f.at + len); }
     else if (key === 'barn|back') barnBack(sc, ctx, f.at, f.at + len);
     else if (key === 'barn|front') barnFront(sc, ctx, f.at, f.at + len);
     else if (key === 'roof|front') roof(sc, ctx, f.at, f.at + len);

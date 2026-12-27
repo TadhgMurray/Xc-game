@@ -337,7 +337,7 @@ export class GrassGL {
     gl.uniform1i(u.tZ, 10); gl.uniform1i(u.tM, 11);
     gl.uniform3f(u.uCam, v.cam.x, v.cam.y, v.cam.z); gl.uniform4f(u.uRot, v.cy_, v.sy_, v.cp_, v.sp_); gl.uniform4f(u.uLens, v.cx, v.cyS, v.F, o.dpr);
     gl.uniform2f(u.uSize, o.w, o.h); gl.uniform1f(u.uUnit, o.unit); gl.uniform4f(u.uTh, th.dry ? 1 : 0, th.fall ? 1 : 0, th.Q, 0);
-    gl.uniform4f(u.uFog, o.fogD, o.fogK, o.za, o.zb); gl.uniform3f(u.uSky, o.sky[0], o.sky[1], o.sky[2]); gl.uniform4f(u.uSnow, 0.93, 0.945, 0.965, o.snow);
+    gl.uniform4f(u.uFog, o.fogD, o.fogK, o.za, o.zb); gl.uniform3f(u.uSky, o.sky[0], o.sky[1], o.sky[2]); gl.uniform4f(u.uSnow, 0.93, 0.945, 0.965, o.snow * 0.5); // (snow lies in it, and it stands out of the snow)
     gl.uniform4fv(u.uC, th.C);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
     for (let i = 0; i < this.lands.length; i++) {

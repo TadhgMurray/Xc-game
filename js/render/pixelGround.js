@@ -559,7 +559,7 @@ function zoneMarks(S, m, zone, off, half) {
     const key = m * 9973 + j * 7 + zone * 100003 + 11, u = (rnd(key, 1) * 2 - 1) * half, v = rnd(key, 2), P = pixel(u, v);
     if (!P) continue;
     const r = rnd(key, 3), s = m + v, l = off + u;
-    if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.92 : 0.6))) continue; // snow lying covers most of it
+    if (rnd(key, 6) > thick(s, l) * (1 - S.snow * (zone ? 0.97 : 0.85))) continue; // snow lying covers most of it
     g.onLine = Math.abs(u) < a.hw * 0.4; g.edge = Math.abs(u) > a.hw * 0.7;
     g.mud = (g.onLine ? S.rut : S.mud) > 0.6 ? 1 : 0;
     const kind = zone ? groundKind(gk, r, [s, l, woods], g) : courseKind(r, s, l, g);

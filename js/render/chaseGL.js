@@ -21,6 +21,7 @@ import { TP, makeTiles, AUTUMN } from './chaseBaked.js';
 import { cached } from './bakeCache.js';
 import { ONE_COPY } from './copyTest.js';
 import { ROPE, inF } from './chaseProps.js';
+import { roofsOf, sheltered } from './snow.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
 import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
@@ -34,6 +35,7 @@ import { letGo } from './corners.js';
 import { job, wait, WAIT, workerOn } from './buildPool.js';
 import { PixelImage } from './pixelImage.js';
 import { bytesOf } from './pixelStore.js';
+import { drawnAs } from '../sim/track.js';
 export { PixelImage };
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -140,10 +142,12 @@ void main() {
     // a line a few centimeters wide (aN: which way its edge is, and half its width) is under a pixel from a couple of
     // dozen meters off, and was drawn as dots, wherever a pixel's middle happened to fall on it: so it's never drawn
     // under a pixel wide, and is as much paler as it is drawn wider, until it's the track's own color
+    // (aW: the ground's rise a meter along x and y: on a road falling away from the camera a line looks thinner than on the level)
     vec3 e = aP - uCam;
-    float z = max(e.x * uRot.x + e.y * uRot.y, 0.5), f = uLens.z * uLens.w / z, g = f * max(-e.z, 0.3) / z;
+    float z = max(e.x * uRot.x + e.y * uRot.y, 0.5), f = uLens.z * uLens.w / z;
     float nr = aN.x * uRot.y - aN.y * uRot.x, nf = aN.x * uRot.x + aN.y * uRot.y;
-    float r = e.x * uRot.y - e.y * uRot.x, w = aN.z * 2.0, px = 1.1 * length(vec2(f * (nf + nr * r / z), g * nr)) / (f * g); // (a pixel's width across the line, in meters)
+    float r = e.x * uRot.y - e.y * uRot.x, w = aN.z * 2.0, ur = aW.x * uRot.y - aW.y * uRot.x, uf = max(-e.z, 0.3) / z + aW.x * uRot.x + aW.y * uRot.y;
+    float px = 1.1 * length(vec2(nf + nr * r / z, nr * uf - nf * ur)) / (f * max(abs(uf + ur * r / z), 0.3 / z)); // (a pixel's width across the line, in meters)
     float s = min(w / px, 1.0);
     P.xy += aN.xy * (clamp(px, w, 1.0) - w) * 0.5;
     C = mix(uThin.rgb, aC, s * smoothstep(0.12, 0.35, s));
@@ -164,7 +168,7 @@ void main() {
   }
   gl_Position = vec4((uLens.x * kx - 1.0) * c2 + uLens.z * kx * c0, (1.0 - uLens.y * ky) * c2 + uLens.z * ky * c1,
     zClip, c2);
-  vC = C; vW = uThin.w > 1.5 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
+  vC = C; vW = uThin.w > 0.0 ? vec4(0.0) : aW; vT = P.xy / ${TP.toFixed(1)}; vD = c2; vN = N; vP = P;
 }`;
 /** how much of the photograph's color the ground takes, 0 to 1, as FS works it out (own): none where it's dark or blue-green, a tree's
  * shade @param {number[]} q the photograph's color there @param {number} l how light it is against the ground's own color */
@@ -190,6 +194,20 @@ float vn(vec2 p) { // (steady: by the place on the ground)
   vec2 i = floor(p), f = p - i; f *= f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y);
 }
+#ifdef SNOW
+// snow lying (uFog.z: how much of it, 0 to 1): in patches that grow together, on what faces up, less where it is run on (trod)
+// (none under a roof: uRf, two each: its middle, which way it is long; half its length and width, its height, how much higher further in)
+uniform vec4 uRf[16]; uniform int uRn;
+float snowAt(vec3 p, float up, float d, float trod) {
+  for (int i = 0; i < uRn; i++) {
+    vec4 a = uRf[i * 2], b = uRf[i * 2 + 1];
+    vec2 e = p.xy - a.xy, q = b.xy - abs(vec2(dot(e, a.zw), e.y * a.z - e.x * a.w));
+    if (p.z < b.z + b.w * q.y) trod = max(trod, 2.0 * smoothstep(-0.3, 0.5, min(q.x, q.y)));
+  }
+  float q = vn(p.xy * 0.4 + 3.0) * 0.6 + mix(vn(p.xy * 2.1 + 9.0), 0.5, smoothstep(30.0, 80.0, d)) * 0.4, k = uFog.z * 1.15 - trod;
+  return smoothstep(0.42, 0.7, up) * smoothstep(q - 0.1, q + 0.08, k);
+}
+#endif
 void main() {
   float al = 1.0, ed = vN.z - 1.0;
   if (uWorn > 0.0 && ed < ${(2 * EDGE).toFixed(2)}) {
@@ -227,9 +245,11 @@ void main() {
     }
   }
   vec3 n = normalize(gN);
+#ifdef SNOW
+  if (uFog.z > 0.0 && (dot(gN, gN) > 0.5 || uGrid.w > 0.0)) c = mix(c, uSnowC, 0.94 * snowAt(vP, n.z, vD, uWorn > 0.0 && ed < 60.0 ? smoothstep(0.7, 2.2, ed) * 0.42 : 0.0));
+#endif
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
-  c = mix(c, uSnowC, uFog.z);
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
   o = vec4(c, al);
 }`;
@@ -258,9 +278,15 @@ void main() {
   if (aW.y > 0.5) {
     float l = dot(normalize(aN), uSun) + (aW.z - 0.5) * 0.5;
     tc = l > 0.55 ? aC * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? aC * 1.02 : l > -0.3 ? aC * 0.82 : aC * vec3(0.62, 0.66, 0.7);
-    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+#ifdef SNOW
+    tc = mix(tc, uSnowC, uFog.z * smoothstep(0.0, 0.6, normalize(aN).z));
+#endif
   } else {
+#ifdef SNOW
     tc = mix(aC, uSnowC, uFog.z * 0.6);
+#else
+    tc = aC;
+#endif
   }
   vCol = mix(tc, uSky, clamp(c2 / uFog.x, 0.0, 1.0) * uFog.y);
 }`;
@@ -307,7 +333,9 @@ void main() {
   vec3 c = vC, n = normalize(vN);
   float k = clamp((dot(n, uSun) - uSun.z) * 0.9, -0.14, 0.14);
   c = k > 0.0 ? mix(c, vec3(1.0), k) : c * (1.0 + k);
-  c = mix(c, uSnowC, uFog.z);
+#ifdef SNOW
+  c = mix(c, uSnowC, uFog.z * smoothstep(0.42, 0.7, n.z));
+#endif
   c = mix(c, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y);
   o = vec4(c, 1.0);
 }`;
@@ -360,7 +388,9 @@ void main() {
     vec3 c = vC;
     vec3 tc = l > 0.55 ? c * 1.24 + vec3(0.05, 0.05, 0.0) : l > 0.1 ? c * 1.02 : l > -0.3 ? c * 0.82 : c * vec3(0.62, 0.66, 0.7);
     if (far < 1.0) tc *= mix(0.84 + 0.32 * (lf2 * 0.5 + lf3 * 0.5), 1.0, far);
-    tc = mix(tc, uSnowC, uFog.z * 0.6 * step(0.1, l));
+#ifdef SNOW
+    if (uFog.z > 0.0) tc = mix(tc, uSnowC, 0.9 * smoothstep(-0.04, 0.04, n.z + (leaf - 0.5) * 1.3 - mix(1.3, 0.1, uFog.z)));
+#endif
     o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
@@ -368,7 +398,11 @@ void main() {
   vec3 q = floor(vP * 2.2);
   float h = hash3(q);
   if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD)) * smoothstep(1.5, 4.0, vD)) discard;
+#ifdef SNOW
   vec3 tc = mix(vC, uSnowC, uFog.z * 0.6);
+#else
+  vec3 tc = vC;
+#endif
   o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
 }`;
 
@@ -496,11 +530,15 @@ export class GroundGL {
     this.cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     // (where the browser compiles shaders off the page's thread, its programs are compiled and linked now, all of
     // them, and asked about only once they're done (linkSteps), while the meshes are made: asking at once waited on each)
+    /** what keeps snow off the ground, on a day of it @type {import('./snow.js').Roof[]} */ this.roofs = [];
+    /** those near, as the card has them */ this._rf = new Float32Array(64);
     /** @type {{ COMPLETION_STATUS_KHR: number } | null} */ this.par = lazy ? gl.getExtension('KHR_parallel_shader_compile') : null;
-    this.prog = this.program(VS, FS, 'solid');
-    this.progL = this.program(VS, FS_LACE, 'lace');
-    this.progT = this.program(VS_T, FS_T, 'tree');
-    this.progC = this.program(VS_CAR, FS_CAR, 'car');
+    // (with no word of snow in them on a day it can't lie: what was asked of each pixel for it cost a millisecond a frame)
+    const day = (/** @type {string} */ src) => (v.sc.race.weather?.canSnow ? src.replace('\n', '\n#define SNOW\n') : src);
+    this.prog = this.program(VS, day(FS), 'solid');
+    this.progL = this.program(VS, day(FS_LACE), 'lace');
+    this.progT = this.program(day(VS_T), FS_T, 'tree');
+    this.progC = this.program(VS_CAR, day(FS_CAR), 'car');
     /** @type {WebGLProgram | null} the sprites' program, begun (sprites) */ this.sp0 = this.par ? this.link(SVS, SFS) : null;
     /** scratch for sorting the trees' pieces front to back @type {Float64Array} */ this._sortBuf = new Float64Array(512);
     /** @type {Mesh[]} */ this.meshes = [];
@@ -1301,7 +1339,7 @@ export class GroundGL {
     }
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uThin', 'uWorn', 'uSky', 'uFog', 'uSun', 'uSnowC', 't0', 't1', 't2', 't3', 'tP',
-      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB']) {
+      'uPh', 'uPg', 'uUse', 'uGrid', 'uGridSz', 'gA', 'gB', 'uRf', 'uRn']) {
       this.u[k] = gl.getUniformLocation(p, k);
     }
   }
@@ -1978,9 +2016,10 @@ export class GroundGL {
         if (i) s += Math.hypot(x - ax, y - ay);
         if (dash && s % dash[1] >= dash[0]) { prev = -1; return; }
         const nx = (by - ay) / l, ny = (ax - bx) / l, k = V.length / 13;
+        const ux = (meshZ(G, x + 1, y) - meshZ(G, x - 1, y)) / 2, uy = (meshZ(G, x, y + 1) - meshZ(G, x, y - 1)) / 2;
         for (const e of [-1, 1]) {
           const px = x + (nx * e * w) / 2, py = y + (ny * e * w) / 2;
-          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], 0, 0, 0, 0, nx * e, ny * e, w / 2);
+          V.push(px, py, meshZ(G, px, py) + 0.01, c[0], c[1], c[2], ux, uy, 0, 0, nx * e, ny * e, w / 2);
         }
         if (prev >= 0) I.push(prev, prev + 1, k, prev + 1, k + 1, k);
         prev = k;
@@ -2189,7 +2228,7 @@ export class GroundGL {
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
-      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : tr.terr[i];
+      const a = v.at(s), hw = v.hw(s), i = tr.idx(clamp(s, 0, D - 1)), bare = bareAt(v, (i + tr.offset) % v.lap), terr = s > D - 1 || bare ? 'grass' : drawnAs(tr, i);
       const ov = over[Math.round((s - s0) / 2)] ?? 0, half = ov && terr === 'grass' ? Math.max(2, Math.ceil(hw / 2.4)) : 2;
       // (a row with more or fewer points than the last: the last strip ends on its own number, and the next starts here)
       /** @type {number} */ const nn = again || !rows ? half * 2 + 1 : n;
@@ -2267,14 +2306,19 @@ export class GroundGL {
    * @param {WebGLTexture} grit @returns {Generator<unknown, void>}
    */
   *structMesh(grit) {
-    const L = this.v.structs ?? [];
+    const L = this.v.structs ?? [], snowy = this.v.sc.race.weather?.canSnow;
     if (!L.length) return;
+    /** @type {{ V: Float32Array, I: ArrayLike<number> } | null} */ let roofs = null;
+    if (snowy) { this.roofs.push(...roofsOf(L, landOf(this.v))); yield; }
     for (const fine of [false, true]) {
       const P = this.v.structM, M = P?.M[+fine] ?? null, rest = yield* meshOfSteps(M ? L.slice(P?.n) : L, fine), { V, I } = M ? joined(M, rest) : rest;
       yield;
+      if (snowy) { roofs ??= { V, I }; sheltered(V, I, roofs.V, roofs.I); yield; }
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 600 : 0, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
+    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
     for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
@@ -2309,6 +2353,17 @@ export class GroundGL {
     return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, /** @type {[number, number]} */ ([0, 0]), 2), lines: true, late };
   }
 
+  /** the roofs near the lens, for the snow (snowAt) @param {Record<string, WebGLUniformLocation | null>} U */
+  underRoofs(U) {
+    const c = this.v.cam, A = this._rf;
+    let n = 0;
+    if (this.roofs.length) {
+      const near = this.roofs.map((r) => ({ r, d: Math.hypot(r[0] - c.x, r[1] - c.y) - r[4] })).filter((q) => q.d < 160).sort((a, b) => a.d - b.d);
+      for (const { r } of near.slice(0, 8)) A.set(r, n++ * 8);
+    }
+    if (n) this.gl.uniform4fv(U.uRf, A);
+    this.gl.uniform1i(U.uRn, n);
+  }
   /** Precompute frustum plane normals once per frame for fast O(1) AABB culling in seen() and depth(). */
   prepFrustum() {
     const v = this.v, W = 2 * v.cx, H = Math.max(v.sc.H, v.cyS / 0.44), m = 0.15 * W, F = v.F;
@@ -2531,7 +2586,7 @@ export class GroundGL {
     gl.disable(gl.CULL_FACE);
     const cam = v.cam, az = th.sun[0] * Math.PI * 2, el = 0.6;
     const sx = Math.cos(az) * Math.cos(el), sy = Math.sin(az) * Math.cos(el), sz = Math.sin(el);
-    const sn = clamp(snow * 0.8, 0, 0.8);
+    const sn = clamp(snow, 0, 1);
     /** @param {Record<string, WebGLUniformLocation | null>} U */
     const setCommon = (U) => {
       gl.uniform3f(U.uCam, cam.x, cam.y, cam.z);
@@ -2547,6 +2602,7 @@ export class GroundGL {
     let curP = this.prog;
     gl.useProgram(curP);
     setCommon(u);
+    if (sn > 0) this.underRoofs(u);
     let laceInit = false, treeInit = false;
     const useSolid = () => { if (curP !== this.prog) { curP = this.prog; gl.useProgram(curP); } };
     const useLace = () => {

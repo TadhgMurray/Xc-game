@@ -408,19 +408,6 @@ export const LANDMARKS = {
     for (let a = -77; a <= 77; a += 3) ctx.lineTo(x + a * k, y - (12.6 + 5 + 4 * Math.sin((a + 77) / 25)) * k);
     ctx.lineTo(x + 77 * k, y - 12.6 * k); ctx.closePath(); ctx.fill();
   } },
-  // the Castello della Mandria at La Mandria: a long, low royal farm palace of pale ochre
-  // plaster under terracotta roofs, a taller center block and rows of windows
-  mandria: { w: 150, h: 20, draw(ctx, x, y, k, C) {
-    const p = pen(ctx, x, y, k);
-    p.rect(-75, 0, 150, 10, C('#c9ad7e'));
-    p.poly([[-76, 10], [76, 10], [73, 13.5], [-73, 13.5]], C('#9c5a3c'));
-    p.rect(-16, 0, 32, 14, C('#d1b689'));
-    p.poly([[-17, 14], [17, 14], [13, 18.5], [-13, 18.5]], C('#8f5236'));
-    for (let a = -71; a < 71; a += 5) { if (Math.abs(a) < 18) continue; for (const b of [1.8, 6]) p.rect(a, b, 1.6,
-      2.4, C('#4f4236')); }
-    for (let a = -13; a < 14; a += 4) for (const b of [2, 6.5, 10.5]) p.rect(a, b, 1.8, 2.4, C('#4f4236'));
-    p.rect(-2.5, 0, 5, 4.6, C('#3e342b'));
-  } },
   // the Great Park's tethered balloon in Irvine, 36 m tall, down on its landing: an orange ball with paler gores, its
   // lines and the ring of the gondola (behind the runner: structures.js balloon)
   greatballoon: { w: 24, h: 36, solid: true, draw(ctx, x, y, k, C) {

@@ -19,7 +19,7 @@ import { clamp, hexInt, mix, shade, rgba, RNG, hashStr } from '../util.js';
 import { PxBatch, pxChaseStrip, rnd as H1 } from './pixelGround.js';
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { AUTUMN, TP, TPPM, makeTiles, tileSteps, skyPanoSteps, lineSteps, treeSprites, treeSpriteSteps } from './chaseBaked.js';
-import { underTent, barrier, startArch, inF } from './chaseProps.js';
+import { underTent, barrier, inF } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTallAt, tallNear } from './structures.js';
 import { PAVED } from '../data/paved.js';
@@ -801,7 +801,7 @@ export class ChaseScenery {
   }
   /**
    * Add this frame's race-day things to chase.js's list of items (sorted far to near there): tents,
-   * buses or cars, crowds, barriers along the run-in and the start arch.
+   * buses or cars, crowds and barriers along the run-in (no start arch: the race begins with the camera at it).
    * @param {Item[]} list @param {number} cs @param {number} sMax
    */
   items(list, cs, sMax) {
@@ -830,8 +830,6 @@ export class ChaseScenery {
       if (tr.terr[tr.idx(clamp(mm, 0, D - 1))] === 'track') continue;
       for (const side of [-1, 1]) list.push({ s: mm, k: 'scn', draw: (ctx, fog) => barrier(cv, ctx, mm, side, fog) });
     }
-    if (cs < 0 && sMax > 0) list.push(
-        { s: 0, k: 'scn', draw: (ctx, fog) => startArch(cv, ctx, fog) });
   }
   /**
    * crowds several deep on the hills and in the last few hundred meters @param {Item[]} list @param {number} cs @param

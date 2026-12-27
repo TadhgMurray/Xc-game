@@ -397,6 +397,28 @@ export function barnLight(list, s, off, roof, sun) {
   return 1 - 0.24 * (1 - k) * roof;
 }
 
+/** @typedef {(x: number, y: number, i: number) => boolean} Dry whether drop i of the rain, or flake of the snow, at x, y of the picture is under a roof */
+/** How far off drop i falls, m: near ones and far, always the same for each */ const awayOf = (/** @type {number} */ i) => 2 + 34 * ((i * 0.618034) % 1);
+/** a runner's box in the picture @typedef {{ x: number, y: number, k: number }} Stood */
+
+/** The view from behind by the barn: which of the rain it keeps off. Inside, only what falls past the far door is seen, and that by way of the door; from
+ * in front of it, none beyond its doorway. Null past it, and beside it. @param {{ cam: { x: number, y: number, z: number }, cx: number, cyS: number, F: number, cy_: number, sy_: number,
+ * cp_: number, sp_: number }} v the camera @param {number} land the ground at its doors
+ * @param {Stood[]} [on] the runners in the barn: none on them either, seen against the door @returns {Dry | null} */
+export function dryBehind(v, land, on = []) {
+  const w = Math.hypot(B[0] - A[0], B[1] - A[1]), l = Math.hypot(C[0] - A[0], C[1] - A[1]), ux = (C[0] - A[0]) / l, uy = (C[1] - A[1]) / l, { cam, cy_, sy_, cp_, sp_ } = v;
+  const dx = cam.x - A[0], dy = cam.y - A[1], a = dx * ux + dy * uy, b = dx * uy - dy * ux - w / 2, top = land + 3.5 - cam.z, foot = land - cam.z;
+  if (a >= l || (a >= 0 && Math.abs(b) > w / 2)) return null;
+  return (x, y, i) => {
+    // (its way from the eye, for each meter off it is: along the barn, across it, up)
+    const X = (x - v.cx) / v.F, Y = (v.cyS - y) / v.F, f = cp_ + Y * sp_, gx = f * cy_ + X * sy_, gy = f * sy_ - X * cy_, up = Y * cp_ - sp_, da = gx * ux + gy * uy, db = gx * uy - gy * ux;
+    const by = (/** @type {number} */ t) => Math.abs(b + t * db) < DOOR && t * up < top && t * up > foot, away = awayOf(i);
+    const out = da > 0 ? (l - a) / da : Infinity, past = away > out && by(out);
+    if (a < 0) { const t = da > 0 ? -a / da : Infinity; return away > t && by(t) && !past; }
+    return !past || on.some((r) => Math.abs(x - r.x) < 0.5 * r.k && y > r.y && y < r.y + 2.1 * r.k);
+  };
+}
+
 /** How far under a barn's roof race meter s is: 0 outside, 1 a few meters in from its doors. @param {import('../sim/types.js').Feature[]} list the course's
  * features @param {number} s @param {number} [ease] over how many meters, from as far before a door to as far past it */
 export function underRoof(list, s, ease = 1.5) {
@@ -405,6 +427,38 @@ export function underRoof(list, s, ease = 1.5) {
     if (f.type !== 'barn') continue;
     const d = Math.min(s - f.at, f.at + (f.len ?? 0) - s);
     if (d > -ease) return Math.min(1, (d + ease) / (2 * ease));
+  }
+  return 0;
+}
+
+/** How far in a hall the lens is at race meter s, for what the air pales: 0 outside, 1 from 4 m in; and back to 0 by `end` meters before its far door (what lies outside that door
+ * is paled before it comes into view) @param {import('../sim/types.js').Feature[]} list @param {number} s @param {number} [end] */
+export function hallIn(list, s, end = 0) {
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i], d = s - f.at, l = (f.len ?? 0) - end;
+    if (f.hall && d > -4 && d < l + 4) return Math.min(1, (d + 4) / 8, (l + 4 - d) / 8);
+  }
+  return 0;
+}
+
+/** How much of a hall is ahead of or around the lens at race meter s, where mist would lie on its walls: 0 past 45 m before it, 1 from 20 m before it to its far door
+ * @param {import('../sim/types.js').Feature[]} list @param {number} s */
+export function hallNear(list, s) {
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    if (f.hall && s > f.at - 45 && s < f.at + (f.len ?? 0) + 12) return Math.min(1, (s - f.at + 45) / 25, (f.at + (f.len ?? 0) + 12 - s) / 12);
+  }
+  return 0;
+}
+
+/** How much nearer the camera comes to a runner at race meter s: up to 1 as they turn out of a hall by a door in its side, or its corner would hide them
+ * @param {import('../sim/types.js').Feature[]} list @param {number} s */
+export function closeIn(list, s) {
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    if (!f.hall) continue;
+    const d = s - f.at - (f.len ?? 0), k = Math.min(1, Math.max(0, Math.min(d + 17, 13 - d) / 8));
+    if (k) return k * k * (3 - 2 * k);
   }
   return 0;
 }
