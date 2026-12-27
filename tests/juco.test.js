@@ -134,3 +134,26 @@ test('the picker: by name, state, conference and division, the strongest first',
   assert.equal(ask({ div: 'juco' }).length, P.programsFor('M', 'juco').length);
   const all = ask({}); assert.ok(all.every((p, i) => !i || all[i - 1].pr.M >= p.pr.M)); assert.equal(ask({ q: 'zzzz' }).length, 0);
 });
+
+test('from a junior college the best teams call as they would any transfer, not more', () => {
+  let paid = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const ovr of [66, 70, 74]) {
+    const c = atJuco('cIWCC', { seed });
+    for (const k in c.ath.a) if (typeof c.ath.a[k] === 'number') c.ath.a[k] = ovr;
+    c.history.push({ s: c.season, tier: 'college', year: 1, week: 12, meet: 'NJCAA Division I Championships', key: 'nationals', course: 'ames', dist: 8000, of: 260, place: 3, time: 1500 });
+    const best = R.portalOffers(c).filter((o) => P.prestigeOf(P.programById(o.pid), 'M') >= 85);
+    assert.ok(best.length <= 6, `${best.length} of them`); paid += R.portalOffers(c).filter((o) => o.schol === 'full').length;
+  }
+  assert.ok(paid > 36, 'the ones that pay still call');
+});
+
+test('coaching a small four-year school: a season moves its prestige a point or two', () => {
+  for (const name of ['Earlham', 'Caltech', 'Penn State Altoona']) {
+    const d = M.newDynasty({ tier: 'college', sex: 'M', team: P.COLLEGE_ROWS.find((t) => t[0] === name), build: 'contender', coach: 'C' }), was = d.prestige;
+    d.wi = d.sched.length; M.beginOffseason(d);
+    assert.ok(was < 53 && Math.abs(d.prestige - was) <= 3, `${name}: ${was} to ${d.prestige}`);
+  }
+  const d = M.newDynasty({ tier: 'college', sex: 'M', team: P.COLLEGE_ROWS.find((t) => t[0] === 'Earlham'), build: 'contender', coach: 'C' });
+  d.prestige = 50; d.wi = d.sched.length; M.beginOffseason(d);
+  assert.ok(d.prestige >= 50, 'one already lifted stays where it is');
+});

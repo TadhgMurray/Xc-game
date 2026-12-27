@@ -1064,7 +1064,7 @@ function prestigeAfter(d, met, rank) {
   // top-five finish), so a contender takes the best part of a decade to become a powerhouse
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
   const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA|NAIA|NJCAA|CCCAA|NWAC/.test(t.label ?? ''));
-  return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), isJuco(progNow(d)) ? 30 : 50, 99);
+  return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), d.prestige < 50 || isJuco(progNow(d)) ? 30 : 50, 99); // (a small school climbs a point or two at a time as well)
 }
 /** A junior college's class: more of them, a little better for its prestige (they have a year to grow there, not three) and keener. */
 const JUCO_CLASS = { n: 22, off: -1, pull: 0.15 };

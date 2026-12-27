@@ -581,10 +581,12 @@ export function portalOffers(c, season = c.season) {
     if (p.id === c.prog || !hasNeed(c, p, 'portal' + season) || m < 0) return [];
     return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];
   });
-  if (!juco) return all.slice(0, 6);
-  // the more of them the higher you finished: half the best teams, half the ones that pay most
+  const six = all.slice(0, 6), best = (/** @type {{ pid: string }} */ o) => prestigeOf(/** @type {Program} */ (programById(o.pid)), c.sex) >= BEST_TEAMS;
+  if (!juco) return six;
+  // the more of them the higher you finished: half the best teams, half the ones that pay most (of
+  // the very best, only those any transfer as good would hear from)
   const n = JUCO_CALLS(jucoPlaceAt(c, ['nationals'])), top = all.slice(0, Math.ceil(n / 2));
-  const paid = all.slice(top.length).sort((a, b) => SCHOL_RANK[b.schol] - SCHOL_RANK[a.schol]).slice(0, n - top.length);
+  const paid = all.slice(top.length).filter((o) => six.includes(o) || !best(o)).sort((a, b) => SCHOL_RANK[b.schol] - SCHOL_RANK[a.schol]).slice(0, n - top.length);
   return all.filter((o) => top.includes(o) || paid.includes(o));
 }
 
@@ -595,6 +597,8 @@ const JUCO_NATS = /** @type {[number, number][]} */ ([[1, 8], [5, 6.5], [15, 5],
 const JUCO_CALLS = steps([[1, 10], [5, 9], [15, 8], [40, 6], [998, 5], [ALL, 4]]);
 /** The best place at any of these meets, 999 if there's none. @param {Career} c @param {string[]} keys */
 const jucoPlaceAt = (c, keys) => Math.min(999, ...c.history.filter((h) => h.tier === 'college' && !h.relay && keys.includes(h.key) && h.place).map((h) => Number(h.place)));
+/** The very best teams: this prestige and up. */
+const BEST_TEAMS = 85;
 /** @param {Career} c */
 function jucoBonus(c) {
   const at = (/** @type {string[]} */ keys, /** @type {[number, number][]} */ s) => steps([...s, [ALL, 0]])(jucoPlaceAt(c, keys));
