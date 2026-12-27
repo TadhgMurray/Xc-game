@@ -305,8 +305,15 @@ const REAL = {
   laeken: { build: [atomium], from: [[-385, 38]] },
   stanfordgc: { build: [brickBarn], from: [[424, -372]] },
 };
-/** @param {string} id @param {Solids} S @param {Land} land */
-export const realBuilds = (id, S, land) => { for (const f of REAL[id]?.build ?? []) f(S, land); };
+/** (one that a race's own wide start or finish runs over is left out there) @param {string} id @param {Solids} S @param {Land} land
+ * @param {(x: number, y: number, m: number) => boolean} clear whether a place is m clear of the course (ChaseView.clearOf) */
+export function realBuilds(id, S, land, clear) {
+  for (const f of REAL[id]?.build ?? []) {
+    const n = S.list.length;
+    f(S, land);
+    if (S.list.slice(n).some((s) => s.faces.some((q) => q.p.some(([x, y]) => !clear(x, y, 0))))) S.list.length = n;
+  }
+}
 /** whether one of these stands in place of a mapped building @param {string} id @param {number[]} b [height, x0, y0, ...] */
 export function realInstead(id, b) {
   const R = REAL[id];
