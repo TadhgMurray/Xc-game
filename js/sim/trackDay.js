@@ -39,7 +39,7 @@ export const heatShare = (course, D) => (course.track ? shareAt(D) : 1);
  */
 export function heatIn({ course, divKey, cfg }, D) {
   const share = heatShare(course, D), M = cfg.far ? course.mild : null;
-  return M?.div === divKey && share > 0 ? share * M.k : share;
+  return M && M.div === divKey && share > 0 ? share * M.k : share;
 }
 /**
  * What the temperature multiplies the cost by. The long races lose above 18 degrees; the short ones gain with every degree up to 32, and on a

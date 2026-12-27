@@ -40,7 +40,7 @@ test('the rope is itself without snow and darker on it', () => {
 
 test('some snow lies at the gun on a day of snow, it is only seen, and a dry day has none to draw', () => {
   const fc = (/** @type {any} */ o) => /** @type {any} */ ({ v: 1, course: 'griak', temp: -1, sky: 'overcast', rain0: 0, kind0: null, ground: 0, pFrozen: 0, base: 0, pRain: 0, window: [0.3, 0.8], peak: 0.3, tempDrop: 0, wind: { speed: 2, to: 1 }, pWind: 0, windKind: 'up', ...o });
-  const at = (/** @type {any} */ o) => new LiveWeather(/** @type {any} */ ({ D: 5000, course: { id: 'griak' }, track: { setWind() {} } }), fc(o), new RNG(3));
+  const at = (/** @type {any} */ o) => new LiveWeather(/** @type {any} */ ({ D: 5000, cfg: {}, course: { id: 'griak' }, track: { setWind() {} } }), fc(o), new RNG(3));
   const snow = at({ type: 'snow', rain0: 0.4, kind0: 'snow' }), dry = at({});
   assert.ok(snow.canSnow && snow.lain > 0.35 && snow.state().snow >= snow.lain);
   assert.equal(snow.snow, 0, 'the race goes by what falls in it');
