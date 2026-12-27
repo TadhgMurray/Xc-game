@@ -6,8 +6,8 @@ import { ovr, fullName } from '../sim/athlete.js';
 import { courseById, eventIn, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
-  scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, nationalRank, coachOf, DIVISIONS, divOf, climateOf,
-  facilitiesLabel, gradeLabel, adjusted } from './programs.js';
+  scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, coachOf, DIVISIONS, divOf, climateOf,
+  facilitiesLabel, gradeLabel, adjusted, isFirst } from './programs.js';
 import { isIndoor } from './indoor.js';
 import { lookup } from './f2types.js';
 
@@ -22,7 +22,7 @@ import { lookup } from './f2types.js';
  * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[] }} Visit
  * @typedef {{ interest: Record<string, number>, offers: Record<string, Offer>, visits: Record<string, Visit>,
  *   letters: Record<string, boolean>, inbox: Msg[], visitsLeft: number, committed: string | null, seq: number,
- *   signed?: string | null, signingDone?: boolean }} Recruit
+ *   signed?: string | null, signingDone?: boolean, w?: 2 }} Recruit   w: begun since every college was in the game (radar)
  */
 
 export const VISITS = 5;
@@ -38,7 +38,7 @@ const COURSE_FACTOR = { vcp: 1.025, mtsac: 1.045, franklin: 1.033, holmdel: 1.03
 
 /** A new runner's recruiting: nobody has written yet. @returns {Recruit} */
 export const newRecruit = () => ({ interest: {}, offers: {}, visits: {}, letters: {}, inbox: [], visitsLeft: VISITS,
-  committed: null, seq: 0 });
+  committed: null, seq: 0, w: 2 });
 
 /** The recruiting state, filled in for an older or mangled save. @param {Career} c @returns {Recruit} */
 export function ensureRecruit(c) {
@@ -51,6 +51,7 @@ export function ensureRecruit(c) {
   r.visitsLeft ??= VISITS;
   if (r.committed === undefined) r.committed = null;
   r.seq ??= 0;
+  if (!r.w && c.year < 2 && !Object.keys(r.interest ?? {}).length) r.w = 2; // nobody has looked yet: everyone may
   return c.recruit;
 }
 
@@ -70,6 +71,32 @@ export function packRecruit(r) {
   }
   return /** @type {Recruit} */ ({ committed: r.committed ?? null, signed: r.signed ?? null,
     ...(r.signingDone ? { signingDone: true } : {}), offers: r.offers, visits, visitsLeft: r.visitsLeft, seq: r.seq });
+}
+
+// --- who has you on their list ------------------------------------------------------------------
+/** How many schools of each division look at a runner. No runner is watched by some 1,500 coaches, and most of them are nearby. */
+const LOOKING = /** @type {Partial<Record<import('./programs.js').Div, number>>} */ ({ D1: 66, D2: 28, D3: 28, NAIA: 14 });
+const EVERYWHERE = 80; // a program this good recruits the whole country
+/** @type {{ k: string, list: Program[] } | null} the last list worked out: it is asked for every week */
+let LIST = null;
+/**
+ * The programs that might recruit you, whatever you run: in every division the best, and of the rest more from your state and
+ * near it than far away. A career whose coaches were already writing keeps the schools it had.
+ * @param {Career} c @param {string} [when] another time they look than high school (the transfer portal): other schools do
+ * @returns {Program[]}
+ */
+export function radar(c, when = '') {
+  const r = ensureRecruit(c), all = programsFor(c.sex, null);
+  if (!r.w && !when) return all.filter((p) => isFirst(p.id));
+  const k = `${c.seed}:${c.sex}:${c.region}:${c.state}${when}`;
+  if (LIST?.k === k) return [...LIST.list];
+  /** @param {Program} p */
+  const far = (p) => { if (c.state && p.state === c.state) return 8; return { close: 4, drive: 2, far: 1 }[distanceFromHome(c.region, p).k] ?? 1; };
+  const list = Object.entries(LOOKING).flatMap(([div, n]) => all.filter((p) => p.div === div)
+    .map((p) => ({ p, w: prestigeOf(p, c.sex) >= EVERYWHERE ? 2 : ((hashStr(`${c.seed}${when}:list:${p.id}`) % 9973 + 1) / 9974) ** (1 / far(p)) }))
+    .sort((a, b) => b.w - a.w || byPrestige(c)(a.p, b.p)).slice(0, n).map((x) => x.p));
+  LIST = { k, list };
+  return [...list];
 }
 
 /** @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
@@ -272,7 +299,7 @@ function watchCall(c, r) {
   const e = c.sched.at(c.wi + 1);
   if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
   if (e.meet.needs && !c.qual[e.meet.needs]) return []; // (they said they'd watch you at a Nationals you'd missed)
-  const p = programsFor(c.sex, null).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
+  const p = radar(c).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
     .sort(byPrestige(c)).at(0);
   if (!p) return [];
   msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`,
@@ -287,12 +314,13 @@ function letters(c, r, s, entry) {
   const rate = ({ 2: 0.1, 3: 0.22 }[c.year] ?? 0.32) * (notable(entry) ? 2 : 1);
   /** @type {Program[]} */
   const fresh = [];
-  for (const p of programsFor(c.sex, null)) {
+  for (const p of radar(c)) {
     const tgt = interestTarget(c, p, s);
     // sophomores only hear from programs that are well below their level
     if (c.year === 2 && s - wantScore(c, p) < 5) continue;
     const cur = r.interest[p.id] || 0;
-    r.interest[p.id] = clamp(cur + (tgt - cur) * Math.min(1, rate), 0, 100);
+    if (!tgt && cur < 0.5) { delete r.interest[p.id]; continue; } // (not saved: nothing to say)
+    r.interest[p.id] = +clamp(cur + (tgt - cur) * Math.min(1, rate), 0, 100).toFixed(2);
     if (!r.letters[p.id] && r.interest[p.id] >= 25 && !r.committed) { r.letters[p.id] = true; fresh.push(p); }
   }
   fresh.sort(byPrestige(c));
@@ -316,7 +344,7 @@ function makeOffers(c, s, threshold, late = false) {
   const r = ensureRecruit(c);
   /** @type {string[]} */
   const out = [];
-  for (const p of programsFor(c.sex, null).sort(byPrestige(c))) {
+  for (const p of radar(c).sort(byPrestige(c))) {
     if (lookup(r.offers, p.id) || !hasNeed(c, p) || (r.interest[p.id] || 0) < threshold) continue;
     // once a recruit has plenty of offers, only programs better than all of them still offer
     const have = Object.keys(r.offers).flatMap((id) => programById(id) ?? []);
@@ -354,7 +382,7 @@ export function signingDay(c, again = false) {
   r.signingDone = true;
   const s = recruitScore(c);
   // saves from before recruiting existed have no interest yet: coaches catch up at once
-  for (const p of programsFor(c.sex, null)) r.interest[p.id] = Math.max(r.interest[p.id] || 0, interestTarget(c, p, s));
+  for (const p of radar(c)) { const v = Math.max(r.interest[p.id] || 0, interestTarget(c, p, s)); if (v) r.interest[p.id] = v; }
   const news = r.committed ? [] : makeOffers(c, s, 48, true);
   const q = programById(r.committed);
   if (r.committed && q && !lookup(r.offers, r.committed)) {
@@ -464,7 +492,7 @@ export function signingOptions(c) {
   const opts = Object.entries(r.offers).filter(([pid]) => programById(pid))
     .map(([pid, o]) => ({ pid, schol: o.schol, walkOn: false }));
   if (opts.length < 3) {
-    const small = programsFor(c.sex, null).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex))
+    const small = radar(c).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex))
       .filter((p) => !lookup(r.offers, p.id));
     for (const p of small.slice(0, 3 - opts.length)) opts.push({ pid: p.id, schol: 'none', walkOn: true });
   }
@@ -491,10 +519,10 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
   const spot = projectedSpot(c.ath, roster);
   // ranked within its own division, in the season you'd run there
   const str = seasonStrengths(c.seed, season, c.sex, c.schools);
-  const same = Object.fromEntries(Object.entries(str).filter(([id]) => divOf(programById(id)) === divOf(p)));
+  const mine = str[pid], ahead = programsFor(c.sex, divOf(p)).filter((x) => x.id !== pid && str[x.id] > mine);
   return {
     p, team: programTeam(p, c.sex), prestige: prestigeOf(p, c.sex), conf: conferenceOf(p),
-    rank: nationalRank(same, pid), div: DIVISIONS[divOf(p)], attrs: schoolAttrs(p),
+    rank: mine === undefined ? 0 : ahead.length + 1, div: DIVISIONS[divOf(p)], attrs: schoolAttrs(p),
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: lookup(r.offers, pid) ?? null, interest: Math.round(r.interest[pid] || 0), visit: v,
     spot, of: roster.length + 1, roster: v ? roster : null, home: courseById(p.home), depth: depthWord(spot),
@@ -539,7 +567,7 @@ function collegeBonus(c) {
  */
 export function portalOffers(c) {
   const s = Math.round(ovr(c.ath.a) + collegeBonus(c));
-  return programsFor(c.sex, null).sort(byPrestige(c)).flatMap((p) => {
+  return radar(c, `:portal${c.season}`).sort(byPrestige(c)).flatMap((p) => {
     const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
     if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season) || m < 0) return [];
     return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];

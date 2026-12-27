@@ -1,5 +1,5 @@
 import { courseById } from '../data/courses.js';
-import { CONFERENCES, programById, hasTeam, confMeetName, DIVISIONS } from './programs.js';
+import { CONFERENCES, NATIONALS, MOST_TEAMS, ALL_HERE, asIn, programById, programsFor, confIn, confMeetName, DIVISIONS } from './programs.js';
 import { CONF_SIZE, SECT_SIZE, ADVANCE, NATS_TEAMS, perState, stateAdvance, STATES } from './hsLeague.js';
 import { hsRegion } from './regions.js';
 import { homeCourses, xcPath } from './homeState.js';
@@ -97,7 +97,8 @@ const WORLDS = ['belgrade', 'bathurst', 'moesgaard', 'kololo', 'fukuoka', 'bydgo
 
 /**
  * @typedef {{teamMode?:boolean, conf?:{short:string, meet?:string}|null, confTeams?:number,
- *   regionTeams?:number, solo?:boolean, div?:import('./programs.js').Div, dreg?:string, own?:string, state?:string, school?:string}} SchedOpts
+ *   regionTeams?:number, solo?:boolean, div?:import('./programs.js').Div, dreg?:string, own?:string, state?:string, school?:string,
+ *   nats?:ReturnType<typeof natsField>|null}} SchedOpts   nats: the real way to a college's nationals (natsField)
  */
 // Division II, Division III and the NAIA hold their own championships. In the game each moves
 // between three (the NAIA two) of the courses the game has, one a season.
@@ -213,9 +214,9 @@ export function farMeet(region, season) {
 /** a college's season opens at 8K for men and 6K for women, whatever its home course's own race is (a longer one's last part) */
 const OPENER = { M: 8000, F: 6000 };
 /** @param {string} region @param {number} season @param {SchedOpts} o @returns {SchedEntry[]} */
-function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false, div = 'D1', dreg, own }) {
+function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 24, teamMode = false, div = 'D1', dreg, own, nats = null }) {
   const home = COLLEGE_HOME[region] ?? 'franklin';
-  if (div !== 'D1') return smallTeamSchedule(region, season, { conf, confTeams, regionTeams, div, dreg, own });
+  if (div !== 'D1') return smallTeamSchedule(region, season, { conf, confTeams, regionTeams, div, dreg, own, nats });
   return [
     T(1),
     M(2, { key: 'dual', name: 'Season opener', course: own ?? home, dists: OPENER, nTeams: 4, lvl: 0 }),
@@ -230,14 +231,14 @@ function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTe
     }),
     T(9),
     M(10, {
-      key: 'regional', name: `${region} Regional`, course: home, nTeams: Math.min(24, regionTeams), lvl: 4,
-      champ: 'Regional', qualify: teamMode ? { indiv: 4, teams: 2, atLarge: 22 } : { indiv: 25, teams: 2 },
+      key: 'regional', name: `${(nats && dreg) || region} Regional`, course: home, nTeams: nats?.region ?? Math.min(24, regionTeams), lvl: 4,
+      champ: 'Regional', qualify: nats ? nats.qualify : teamMode ? { indiv: 4, teams: 2, atLarge: 22 } : { indiv: 25, teams: 2 },
     }),
     T(11),
     // the deepest field of the year: about 28:40 and 19:30, as the real meet; 31 teams, as the
     // real one (18 automatic bids and 13 at-large)
     M(12, {
-      key: 'nationals', name: 'NCAA Championships', course: ncaaCourse(season), nTeams: teamMode ? 31 : 24, lvl: 10, champ: 'NCAA',
+      key: 'nationals', name: 'NCAA Championships', course: ncaaCourse(season), nTeams: nats?.teams ?? (teamMode ? 31 : 24), lvl: 10, champ: 'NCAA',
       needs: 'regional', champDist: true,
     }),
   ];
@@ -250,7 +251,7 @@ function collegeSchedule(region, season, { conf = null, confTeams = 10, regionTe
  * @param {string} region @param {number} season @param {SchedOpts & { div: import('./programs.js').Div }} o
  * @returns {SchedEntry[]}
  */
-function smallTeamSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 16, div, dreg, own }) {
+function smallTeamSchedule(region, season, { conf = null, confTeams = 10, regionTeams = 16, div, dreg, own, nats = null }) {
   const D = DIVISIONS[div], home = COLLEGE_HOME[region] ?? 'franklin', site = divCourse(div, season);
   const early = Object.hasOwn(EARLY, region) ? EARLY[region] : EARLY.Northeast;
   return [
@@ -263,16 +264,16 @@ function smallTeamSchedule(region, season, { conf = null, confTeams = 10, region
     T(7),
     M(8, {
       key: 'conf', name: conf ? confMeetName(conf) : 'Conference championship', course: home, nTeams: confTeams,
-      lvl: 0, champ: 'Conference', ...(D.regionals ? {} : { qualify: { teams: 1, indiv: 5, atLarge: 20 } }),
+      lvl: 0, champ: 'Conference', ...(D.regionals ? {} : { qualify: nats?.qualify ?? { teams: 1, indiv: 5, atLarge: 20 } }),
     }),
     T(9),
     ...(D.regionals ? [M(10, {
-      key: 'regional', name: `${D.label} ${dreg || region} Regional`, course: home, nTeams: Math.min(20, regionTeams), lvl: 1,
-      champ: 'Regional', qualify: { indiv: 7, teams: 3, atLarge: 18 },
+      key: 'regional', name: `${D.label} ${dreg || region} Regional`, course: home, nTeams: nats?.region ?? Math.min(20, regionTeams), lvl: 1,
+      champ: 'Regional', qualify: nats?.qualify ?? { indiv: 7, teams: 3, atLarge: 18 },
     })] : [T(10)]),
     T(11),
     M(12, {
-      key: 'nationals', name: D.champ, course: site, nTeams: 24, lvl: 3, champ: D.label, needs: D.regionals ? 'regional' : 'conf',
+      key: 'nationals', name: D.champ, course: site, nTeams: nats?.teams ?? 24, lvl: 3, champ: D.label, needs: D.regionals ? 'regional' : 'conf',
       champDist: div === 'D2',
     }),
   ];
@@ -370,17 +371,31 @@ const REGIONAL_COURSE = {
 };
 
 /**
- * @param {Program} prog @param {number} season @param {import('./career.js').Sex|null} [sex]
+ * The real way to nationals from this program's regional (NAIA: its conference meet), and how big both are: null for a season
+ * without all of the division's colleges in it.
+ * @param {Program} prog @param {import('./career.js').Sex | null} sex @param {import('./programs.js').Has} [has]
+ */
+export function natsField(prog, sex, has = null) {
+  if (has?.old || !ALL_HERE.has(prog.div)) return null;
+  const N = NATIONALS[prog.div], all = programsFor(sex, prog.div), mine = all.filter((p) => p[N.by] === prog[N.by]).length;
+  const teams = N.by === 'conf' ? Math.floor(Math.min(12, mine) / 6) * N.auto : N.auto;
+  return { teams: Math.min(N.teams, all.length), region: Math.min(MOST_TEAMS, mine), solo: { n: Math.min(N.indiv, all.length), up: 0, sd: 1.6 },
+    qualify: { teams, indiv: N.per, atLarge: Math.max(0, N.teams - teams), field: N.teams } };
+}
+
+/**
+ * @param {Program} prog @param {number} season @param {import('./career.js').Sex|null} [sex] @param {import('./programs.js').Has} [has]
  * @returns {SchedEntry[]}
  */
-export function collegeCareerSchedule(prog, season, sex = null) {
-  if ((prog.div ?? 'D1') !== 'D1') return smallCareerSchedule(prog, season, sex);
+export function collegeCareerSchedule(prog, season, sex = null, has = null) {
+  prog = asIn(prog, has);
+  if ((prog.div ?? 'D1') !== 'D1') return smallCareerSchedule(prog, season, sex, has);
   const conf = CONFERENCES[prog.conf];
   // the conference's teams of your sex (West Virginia, Utah and Oregon State have no men's team)
-  const members = conf.members.map((s) => programById('c' + s)).filter((p) => !!p && hasTeam(p, sex));
+  const members = confIn(prog, sex, has).map((id) => /** @type {Program} */ (programById(id)));
   const host = /** @type {Program} */ (members[season % members.length]);
   const early = Object.hasOwn(EARLY, prog.region) ? EARLY[prog.region] : EARLY.Northeast;
-  const ncaa = ncaaCourse(season), region = prog.region;
+  const ncaa = ncaaCourse(season), region = prog.region, dreg = has?.old ? region : prog.dreg, F = natsField(prog, sex, has);
   // teams get fitter through the fall, as yours does: fields are a little stronger every week
   /** @param {number} week @param {number} x */
   const L = (week, x) => +(x + (week - 1) * DRIFT).toFixed(2);
@@ -408,14 +423,14 @@ export function collegeCareerSchedule(prog, season, sex = null) {
     }),
     T(11),
     M(12, {
-      key: 'regional', name: `${region} Regional`, course: REGIONAL_COURSE[region] ?? 'franklin', nTeams: 14,
-      lvl: L(12, 1), champ: 'Regional', pool: 'region', region, champDist: true,
-      qualify: { indiv: 4, teams: 2, atLarge: 10 },
+      key: 'regional', name: `${dreg} Regional`, course: REGIONAL_COURSE[dreg] ?? 'franklin', nTeams: F?.region ?? 14,
+      lvl: L(12, 1), champ: 'Regional', pool: 'region', region: dreg, champDist: true,
+      qualify: F?.qualify ?? { indiv: 4, teams: 2, atLarge: 10 },
     }),
     T(13),
     M(14, {
-      key: 'nationals', name: 'NCAA Championships', course: ncaa, nTeams: 16, lvl: L(14, 2), champ: 'NCAA',
-      needs: 'regional', champDist: true, pool: 'best',
+      key: 'nationals', name: 'NCAA Championships', course: ncaa, nTeams: F?.teams ?? 16, lvl: L(14, 2), champ: 'NCAA',
+      needs: 'regional', champDist: true, pool: 'best', ...(F ? { solo: F.solo } : {}),
     }),
   ];
 }
@@ -451,15 +466,15 @@ export function weekMonth(tier, sched, week) {
  * conference preview at home, the division's pre-nationals, the conference meet, the division's
  * regional (the NAIA has none: its conference meet qualifies, with at-large teams from the national
  * poll) and its national championship. Fields come from the division (careerMeet.js fieldOpts).
- * @param {Program} prog @param {number} season @param {import('./career.js').Sex|null} [sex]
+ * @param {Program} prog @param {number} season @param {import('./career.js').Sex|null} [sex] @param {import('./programs.js').Has} [has]
  * @returns {SchedEntry[]}
  */
-function smallCareerSchedule(prog, season, sex = null) {
+function smallCareerSchedule(prog, season, sex = null, has = null) {
   const conf = CONFERENCES[prog.conf], D = DIVISIONS[prog.div];
-  const members = conf.members.map((s) => programById('c' + s)).filter((p) => !!p && hasTeam(p, sex));
+  const members = confIn(prog, sex, has).map((id) => /** @type {Program} */ (programById(id)));
   const host = /** @type {Program} */ (members[season % members.length] ?? prog);
   const early = Object.hasOwn(EARLY, prog.region) ? EARLY[prog.region] : EARLY.Northeast;
-  const site = divCourse(prog.div, season), region = prog.dreg || prog.region;
+  const site = divCourse(prog.div, season), region = prog.dreg || prog.region, F = natsField(prog, sex, has);
   /** @param {number} week @param {number} x */
   const L = (week, x) => +(x + (week - 1) * DRIFT).toFixed(2);
   return [
@@ -479,18 +494,18 @@ function smallCareerSchedule(prog, season, sex = null) {
     M(10, {
       key: 'conf', name: confMeetName(conf), course: host.home, nTeams: members.length, lvl: L(10, 0.5),
       champ: 'Conference', pool: 'conf', host: host.name,
-      ...(D.regionals ? {} : { qualify: { indiv: 5, teams: 1, atLarge: 20 } }),
+      ...(D.regionals ? {} : { qualify: F?.qualify ?? { indiv: 5, teams: 1, atLarge: 20 } }),
     }),
     T(11),
     ...(D.regionals ? [M(12, {
       key: 'regional', name: `${D.label} ${region} Regional`, course: REGIONAL_COURSE[prog.region] ?? 'franklin',
-      nTeams: 12, lvl: L(12, 1), champ: 'Regional', pool: 'region', region, champDist: prog.div === 'D2',
-      qualify: { indiv: 7, teams: 3, atLarge: 18 },
+      nTeams: F?.region ?? 12, lvl: L(12, 1), champ: 'Regional', pool: 'region', region, champDist: prog.div === 'D2',
+      qualify: F?.qualify ?? { indiv: 7, teams: 3, atLarge: 18 },
     })] : [T(12)]),
     T(13),
     M(14, {
-      key: 'nationals', name: D.champ, course: site, nTeams: 16, lvl: L(14, 2), champ: D.label,
-      needs: D.regionals ? 'regional' : 'conf', champDist: prog.div === 'D2', pool: 'best',
+      key: 'nationals', name: D.champ, course: site, nTeams: F?.teams ?? 16, lvl: L(14, 2), champ: D.label,
+      needs: D.regionals ? 'regional' : 'conf', champDist: prog.div === 'D2', pool: 'best', ...(F ? { solo: F.solo } : {}),
     }),
   ];
 }
