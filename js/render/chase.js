@@ -962,7 +962,7 @@ export class ChaseView {
     const [lx, ly] = this.side(this.at(f.s + 12), this.lat), [fx, fy] = this.side(this.at(f.s), this.lat), gap = Math.hypot(cx - fx, cy - fy);
     if (gap > 0 && !sc.course.track) { const k = standOff(gap) / gap; if (k > 1) { cx = fx + (cx - fx) * k; cy = fy + (cy - fy) * k; } }
     // (set to high it comes down before a barn's door, and up again past the far one: over the lintel it was in the wall)
-    sunInto(this, sc.track.features, cs, () => sunClear(sc));
+    sunInto(this, sc.track.features, cs, () => (sc.light.hour === 'day' ? sunClear(sc) : 0));
     const hi = VIEW.high ? 1 - Math.min(1, 2 * underRoof(sc.track.features, cs, 9)) : 0, up = UP + (HIGH - UP) * hi, camZ = Math.max(this.z(cs), this.z(f.s) - 0.4) + up + this.bank(cs, this.lat) * 0.8;
     const lzFlat = camZ - up + 0.85 - HIGH_DIP * hi, lz = lzFlat + (this.z(f.s + 12) + 0.85 - HIGH_DIP * hi - lzFlat) * PITCH_FOLLOW;
     const toF = Math.atan2(fy - cy, fx - cx), toLook = Math.atan2(ly - cy, lx - cx);
