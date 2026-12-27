@@ -391,7 +391,7 @@ hardwick 12400 xtu64z 108 5 33 0 -7 78
 stromlo 5000 v53ald 53 7 5 0 -10 51
 stromlo 10000 v53ald 53 7 5 0 -10 51
 falkirk 5000 tws69g 103 6 32 0 -14 78
-falkirk 6000 tws69g 102 5 32 0 -13 78
+falkirk 6000 tws69g8oydo4 106 8 33 0 -12 78
 falkirk 10000 tws69g 104 7 33 0 -13 78
 toro 4828 15qg2i3 75 11 8 0 -4 60
 wood 4828 22b8lt -5 -1 3 0 -8 1
