@@ -534,7 +534,7 @@ export class ChaseView {
         }
       }
       let edge = best < 0 ? 1e9 : bd - hwL[best];
-      if (bd < widest + 12) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
+      if (bd < widest + Math.max(12, ...t.r)) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
       if (edge < 1) { // its stem on the course: beside it, if it is one of a wood's (left out, the woods had no roof over the path)
         const by = t.h > 7 && edge > -7 && t.base !== 0 && open(t) < 3 ? besideOf({ X, Y, hwL }, t, best, H1(i, 913)) : null;
         if (!by || this.wetAt(by.x, by.y, 0)) continue;
@@ -558,7 +558,10 @@ export class ChaseView {
       if (room < Math.max(...r)) {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
-      } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
+      } else if (!shrub) {
+        ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
+        if (Math.max(...r) > room) r = r.map((v) => Math.min(v, room)); // (made fuller, still not over the course: that low, it was in their faces)
+      }
       // (over where the fans stand, a low crown starts above their heads: they were legs under a bush. One too small for that is a bush to them)
       const low = !shrub && edge - Math.max(...r) < 3.8 && base < 2.7;
       if (low) base = Math.min(2.7, t.h * 0.6);
