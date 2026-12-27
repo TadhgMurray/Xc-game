@@ -185,7 +185,7 @@ function through(groups, size, given) {
   const ok = groups.map((g) => g.rows.filter((r) => !r.out)), on = ok.flatMap((g) => g.slice(0, each));
   on.push(...ok.flatMap((g) => g.slice(each)).sort(byTime).slice(0, Math.max(0, size - on.length)));
   const ids = on.sort(byTime).map((r) => r.i);
-  for (const r of groups.flatMap((g) => g.rows)) if (given[r.i] && !ids.includes(r.i)) { if (ids.length >= size) ids.pop(); ids.push(r.i); }
+  for (const r of groups.flatMap((g) => g.rows)) if (given[r.i] && !ids.includes(r.i)) { const k = ids.findLastIndex((i) => !given[i]); if (ids.length >= size && k >= 0) ids.splice(k, 1); ids.push(r.i); }
   return ids;
 }
 

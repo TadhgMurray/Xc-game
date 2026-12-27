@@ -1,8 +1,9 @@
 // The runs of a multi, run: the sprints and hurdles on their own screen (sprintScreen.js), the 800, 1000 and 1500 as any race on the track is.
 // Everybody in it is as good at each as their ratings have them (eventRatings.js), so a run played and one decided come from the same numbers.
-import { clamp } from '../util.js';
+import { clamp, RNG } from '../util.js';
 import { isSprint } from '../data/sprints.js';
 import { divOf, normalMark } from '../sim/eventRatings.js';
+import { sprintAbility } from '../sim/meetEvent.js';
 import { Race } from '../sim/race.js';
 import { runSprintOut } from '../sim/sprintRace.js';
 import { lanesOf, SprintMeet } from '../game/sprintMeet.js';
@@ -21,8 +22,8 @@ import { raceCode } from './quick.js';
 /** Run it. Null: they left it, and it's decided for them. @param {import('./screenTypes.js').App} app @param {Run} o @returns {Promise<Rows | null>} */
 export const runPart = (app, o) => (isSprint(o.ev) ? sprintPart(app, o) : distancePart(app, o));
 
-/** who runs with you: you first, then the rest as far as there are lanes @param {Run} o @param {number} n @returns {number[]} */
-const heat = ({ meet }, n) => [meet.me, ...meet.setup.entrants.map((_, i) => i).filter((i) => i !== meet.me)].slice(0, n);
+/** who runs with you: you first, then those nearest you in it, as far as there are lanes @param {Run} o @param {number} n @returns {number[]} */
+function heat(o, n) { const { me, setup } = o.meet, mine = worthOf(o, me); return [me, ...setup.entrants.map((_, i) => ({ i, d: Math.abs(worthOf(o, i) - mine) })).filter(({ i }) => i !== me).sort((a, b) => a.d - b.d).map(({ i }) => i)].slice(0, n); }
 /** what somebody is good for in it, s @param {Run} o @param {number} i */
 const worthOf = ({ meet, ev, slow }, i) => (normalMark(meet.setup.entrants[i].ath, ev, { divKey: meet.setup.divKey }) ?? 0) * (i === meet.me ? 1 + slow : 1);
 
@@ -35,7 +36,9 @@ export class PartMeet extends SprintMeet {
 }
 /** @param {Run} o @returns {{ race: PartMeet, who: number[] }} */
 export function sprintOf(o) {
-  const { meet, ev, course } = o, who = heat(o, lanesOf(course, /** @type {any} */ (ev))), people = who.map((i) => { const e = meet.setup.entrants[i], w = worthOf(o, i); return { ath: e.ath, teamId: e.teamId, team: e.team, worth: w, mark: w }; });
+  const { meet, ev, course } = o, luck = new RNG(o.seed ^ 0x5d), who = heat(o, lanesOf(course, /** @type {any} */ (ev))), people = who.map((i) => { const e = meet.setup.entrants[i], w = worthOf(o, i), A = sprintAbility(e.ath, ev, meet.setup.divKey);
+    // (the day they have, as sprintMeet.js has it; yours is as you are)
+    const day = i === meet.me ? 1 : 1 + clamp(luck.normal(0, 1), -2, 2) * (A.sd / A.time) * 0.6; return { ath: e.ath, teamId: e.teamId, team: e.team, worth: w * day, mark: w }; });
   const me = { first: people[0].ath.first, last: people[0].ath.last, up: 0, team: people[0].team };
   return { who, race: new PartMeet({ course, ev: /** @type {any} */ (ev), divKey: meet.setup.divKey, way: sprintWay(), heats: 0, field: 0, seed: o.seed, hour: /** @type {any} */ (o.hour), meetName: o.name, me, people }) };
 }
