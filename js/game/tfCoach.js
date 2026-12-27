@@ -159,7 +159,7 @@ function takeOver(d) {
 }
 /** What someone has done before they came: a mark in each of their events. @param {TfTeam} d @param {Kid} k */
 function firstBests(d, k) {
-  for (const ev of k.evs) { const v = levelIn(k, ev) - 1; k.prs[ev] = { ...asBest(ev, k.g === 'dist' ? timeAt(ev, k.sex, v) : M.markAt(ev, k.sex, v, d.tier)), s: 0, meet: '' }; }
+  for (const ev of k.evs) { const v = levelIn(k, ev) - 1; k.prs[ev] = { ...asBest(ev, k.g === 'dist' ? timeAt(ev, k.sex, v, d.tier) : M.markAt(ev, k.sex, v, d.tier)), s: 0, meet: '' }; }
 }
 /** @param {number} ev @param {number} v */
 const asBest = (ev, v) => /** @type {{ time?: number, mark?: number }} */ (asMark(ev, Number(ev) < 15000 ? Math.round(v * 100) / 100 : Math.round(v)));
@@ -346,7 +346,7 @@ export function toggle(d, meet, ev, id) {
 export function relayTime(d, key, ids, luck = 0) {
   const leg = key === '4x100' ? 100 : 400, ks = ids.flatMap((id) => byId(d, id) ?? []);
   if (ks.length < 4) return null;
-  if (key === '4x800' || key === 'dmr') return timeAt(key, d.sex, ks.reduce((s, k) => s + levelIn(k, key === 'dmr' ? 1500 : 800), 0) / 4 + luck);
+  if (key === '4x800' || key === 'dmr') return timeAt(key, d.sex, ks.reduce((s, k) => s + levelIn(k, key === 'dmr' ? 1500 : 800), 0) / 4 + luck, d.tier);
   const flat = ks.reduce((s, k) => s + M.markAt(leg, k.sex, levelIn(k, leg), d.tier), 0);
   return Math.round((flat - (leg === 100 ? 2.35 : 2.6) + handoffs(d, ids) + luck) * 100) / 100;
 }
@@ -441,7 +441,7 @@ export const nameOf = (d, id) => { if (id.includes('+')) return d.team.name; con
 function relayAt(d, meet, key, ids) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${meet.key}:${key}`)), t = relayTime(d, key, ids, rng.normal(0, 0.15));
   if (!t) return null;
-  const { mid, sd } = M.fieldLevel(d.tier, meet), others = Array.from({ length: 11 }, () => timeAt(key, d.sex, mid + rng.normal(0, sd * 0.8)));
+  const { mid, sd } = M.fieldLevel(d.tier, meet), others = Array.from({ length: 11 }, () => timeAt(key, d.sex, mid + rng.normal(0, sd * 0.8), d.tier));
   return { ev: key, id: ids.join('+'), place: 1 + others.filter((x) => x < t).length, of: 12, time: t };
 }
 /** The distance runners at an invitational: by how good they are. @param {TfTeam} d @param {Meet} meet @param {number} ev @param {Kid[]} ks @returns {Row[]} */
@@ -449,7 +449,7 @@ function distAt(d, meet, ev, ks) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${meet.key}:${ev}`)), { mid, sd } = M.fieldLevel(d.tier, meet), n = 14;
   const others = Array.from({ length: n }, () => mid + rng.normal(0, sd));
   const own = ks.map((k) => ({ k, v: levelIn(k, ev) + rng.normal(0, 2) }));
-  return own.map(({ k, v }) => ({ ev, id: k.id, place: 1 + others.filter((x) => x > v).length + own.filter((x) => x.v > v).length, of: n + ks.length, time: timeAt(ev, d.sex, v) }));
+  return own.map(({ k, v }) => ({ ev, id: k.id, place: 1 + others.filter((x) => x > v).length + own.filter((x) => x.v > v).length, of: n + ks.length, time: timeAt(ev, d.sex, v, d.tier) }));
 }
 /** @param {TfTeam} d @param {Meet} meet @param {Row[]} rows @returns {Line[]} */
 function keepMarks(d, meet, rows) {
@@ -599,7 +599,7 @@ function prospects(d, rng) {
     return Array.from({ length: Math.max(5, openIn(d, g) * 3) }, (_, i) => {
       const level = clamp(L + rng.normal(0, 5), 25, 90), k = newKid(rng, hs, { g, yr: 4, level, book, n: i, id: `p${d.season}-${g}-${i}` }), ev = k.ev;
       const pot = clamp(Math.round(level + rng.range(4, 20)), 40, 97);
-      return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level) : M.markAt(ev, d.sex, level, 'hs'), level, stars: clamp(Math.round((level + pot * 0.4 - 75) / 4.5), 1, 5), pot,
+      return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level, 'hs') : M.markAt(ev, d.sex, level, 'hs'), level, stars: clamp(Math.round((level + pot * 0.4 - 75) / 4.5), 1, 5), pot,
         want: clamp(Math.round(55 + (L - level) * 5 + (pull - 1) * 60 + d.rep * 0.25 + rng.normal(0, 10)), 3, 97), state: 'open' });
     }).sort((a, b) => b.level - a.level);
   });

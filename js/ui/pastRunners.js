@@ -24,8 +24,8 @@ const momentHtml = (m) => `<p><b>${esc(m.when)}, ${esc(m.meet)}.</b> ${esc(m.t)}
 /** What a career comes to, from what's kept of it. @param {Past} p */
 export function pastPanels(p) {
   const met = p.met.map(([nm, tm, w, l]) => `<tr><td><b>${esc(nm)}</b>${tm ? `<br><small class="muted">${esc(tm)}</small>` : ''}</td><td class="r num"><b>${w}–${l}</b></td></tr>`).join('');
-  return `${p.end ? panel(p.said ? 'The last race' : 'Their last race', momentHtml(p.end) + (p.said && p.came ? `<p>${esc(p.came)}</p>` : '')) : ''}
-    ${p.moments.length ? panel('Races to remember', p.moments.map(momentHtml).join('')) : ''}
+  return `${p.end ? panel(`${p.said ? 'The' : 'Their'} last ${p.tf ? 'meet' : 'race'}`, momentHtml(p.end) + (p.said && p.came ? `<p>${esc(p.came)}</p>` : '')) : ''}
+    ${p.moments.length ? panel(p.tf ? 'To remember' : 'Races to remember', p.moments.map(momentHtml).join('')) : ''}
     <div class="chips">${p.trophies.map(([l, place, s]) => `<span class="trophy ${trophyCls(place)}"><i></i>${esc(l)}, S${s}</span>`).join('') || '<span class="muted">No championship podiums.</span>'}</div>
     ${p.honors.length ? panel('Honors', `<ul class="sched">${p.honors.map(([t, s]) => `<li><span class="wk">S${s}</span><span class="t">${esc(t)}</span></li>`).join('')}</ul>`) : ''}
     ${p.prs.length ? panel('Track records', tableHtml(['Event', ['PR', 'class="r"'], 'Set at'], p.prs.map(([ev, t, m, s]) => `<tr><td>${esc(eventName(ev))}</td><td class="r"><b>${esc(markText(ev, t))}</b></td><td><small>${esc(m)}, S${s}</small></td></tr>`).join(''), 'res')) : ''}

@@ -6,6 +6,7 @@ import { NameBook, pickName } from '../sim/naming.js';
 import { fullName } from '../sim/athlete.js';
 import { quickEvent } from '../sim/meetEvent.js';
 import { evMeters, groupOf, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
+import { timeFor } from './stateField.js';
 import { allEvents, entrant, markAt, asEntrant } from './tfMeets.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
@@ -31,8 +32,9 @@ export const evGroup = (ev) => (ev === '4x400' ? 'spr' : groupOf(ev));
 
 /** What the best in the world run in the distance events, men and women. @type {Record<number, [number, number]>} */
 const DIST = { 800: [102.5, 115], 1500: [209, 233], [MILE]: [227, 253], 1600: [225.5, 251.5], 3000: [450, 502], 3200: [481, 538], [SC3000]: [482, 535], 5000: [768, 862], 10000: [1590, 1785] };
-/** The time someone at a level runs in a distance event. @param {number} ev @param {Sex} sex @param {number} level */
-function distAt(ev, sex, level) {
+/** The time someone at a level runs in a distance event: a high school's as its state meets have it. @param {number} ev @param {Sex} sex @param {number} level @param {Tier} [tier] */
+function distAt(ev, sex, level, tier) {
+  if (tier === 'hs') { let e = 3200; if (ev <= 800) e = 800; else if (ev <= 1700) e = 1600; return timeFor(sex === 'F' ? 'hsG' : 'hsB', e, Math.max(level, 30)) * (ev / e) ** 1.07; }
   const x = Math.max(0, 92 - level);
   return (DIST[ev] ?? DIST[5000])[sex === 'F' ? 1 : 0] * (1 + 0.0016 * x + 0.00005 * x * x);
 }
@@ -42,8 +44,8 @@ const FLYING = { '4x100': 2.35, '4x200': 2.4, '4x400': 2.6, '4x800': 3, dmr: 2.5
 export function timeAt(ev, sex, level, tier) {
   /** @type {number} */
   let t;
-  if (ev === '4x100') t = 4 * markAt(100, sex, level, tier); else if (ev === '4x200') t = 4 * markAt(200, sex, level, tier); else if (ev === '4x400') t = 4 * markAt(400, sex, level, tier); else if (ev === '4x800') t = 4 * distAt(800, sex, level);
-  else if (ev === 'dmr') t = distAt(1500, sex, level) * 0.79 + markAt(400, sex, level - 8, tier) + distAt(800, sex, level) + distAt(1600, sex, level); else t = distAt(Number(ev), sex, level);
+  if (ev === '4x100') t = 4 * markAt(100, sex, level, tier); else if (ev === '4x200') t = 4 * markAt(200, sex, level, tier); else if (ev === '4x400') t = 4 * markAt(400, sex, level, tier); else if (ev === '4x800') t = 4 * distAt(800, sex, level, tier);
+  else if (ev === 'dmr') t = distAt(1500, sex, level, tier) * 0.79 + markAt(400, sex, level - 8, tier) + distAt(800, sex, level, tier) + distAt(1600, sex, level, tier); else t = distAt(Number(ev), sex, level, tier);
   return Math.round((t - (typeof ev === 'string' ? FLYING[ev] ?? 0 : 0)) * 100) / 100;
 }
 /** how much a race in a distance event varies, in levels; four together vary less @param {RNG} rng @param {boolean} relay */

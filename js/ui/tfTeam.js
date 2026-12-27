@@ -28,8 +28,10 @@ const save = (d) => saveDynasty(/** @type {import('./pageKit.js').Dynasty} */ (/
 const RELAY = /** @type {Record<string, string>} */ ({ '4x100': '4×100', '4x200': '4×200', '4x400': '4×400', '4x800': '4×800', dmr: 'Distance medley', smr: 'Sprint medley' });
 /** @param {number | string} ev */
 const evLabel = (ev) => (isNaN(Number(ev)) ? RELAY[String(ev)] ?? String(ev) : eventName(Number(ev)));
+/** A relay's time: under a minute, no 0: before it. @param {number} t */
+const sec = (t) => (t < 59.995 ? t.toFixed(2) : fmtTime(t, 2));
 /** @param {TfTeam} d @param {number | string} ev @param {number | null | undefined} v */
-const mk = (d, ev, v) => { if (v == null) return ''; return isNaN(Number(ev)) ? fmtTime(v, 2) : markText(Number(ev), v, { tier: d.tier }); };
+const mk = (d, ev, v) => { if (v == null) return ''; return isNaN(Number(ev)) ? sec(v) : markText(Number(ev), v, { tier: d.tier }); };
 /** @param {number} n */
 const stars = (n) => `<span class="num" title="${n} of 5" aria-label="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
 /** @param {TfTeam} d */
@@ -126,7 +128,7 @@ function relayPanel(d) {
   const ids = C.relayFour(d, '4x100'), rec = d.recs['4x100'], t = C.relayTime(d, '4x100', ids);
   if (!t) return '';
   return panel('4×100', `${tableHtml(['Leg', 'Name', ['100', 'class="r"']], ids.map((id, i) => { const k = /** @type {Kid} */ (C.byId(d, id)); return `<tr><td class="pl">${i + 1}</td><td>${esc(fullName(k))}</td><td class="r num">${esc(mk(d, 100, markOf(100, k.prs[100] ?? null)))}</td></tr>`; }).join(''), 'res')}
-    <p style="margin:10px 0 0">About <b class="num">${fmtTime(t, 2)}</b>${rec ? `, best <b class="num">${mk(d, '4x100', rec.time)}</b>` : ''}. The handoffs cost ${C.handoffs(d, ids).toFixed(2)}.</p>`);
+    <p style="margin:10px 0 0">About <b class="num">${sec(t)}</b>${rec ? `, best <b class="num">${mk(d, '4x100', rec.time)}</b>` : ''}. The handoffs cost ${C.handoffs(d, ids).toFixed(2)}.</p>`);
 }
 /** The best so far this year; before the first meet, what they came with. @param {TfTeam} d */
 function bests(d) {

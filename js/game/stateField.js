@@ -46,8 +46,8 @@ function levelIn(at, T, t) {
   while (i < at.length - 1 && t < T[i]) i++;
   return clamp(at[i - 1] + ((T[i - 1] - t) / (T[i - 1] - T[i])) * (at[i] - at[i - 1]), 20, 94);
 }
-/** @param {Div} div @param {number} ev @param {number} level */
-function timeFor(div, ev, level) {
+/** @param {Div} div @param {number} ev 800, 1600 or 3200 @param {number} level */
+export function timeFor(div, ev, level) {
   const T = RUNS[div][ev], i = clamp(Math.floor((level - AT[0]) / 8), 0, AT.length - 2);
   return T[i] + ((level - AT[i]) / 8) * (T[i + 1] - T[i]);
 }
