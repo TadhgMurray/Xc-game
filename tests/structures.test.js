@@ -132,11 +132,12 @@ test('the check sees what stands on the way from one lap to the next, or on a tr
 });
 
 test('grass beyond a pier is not drawn over it, and a wide start reaches to its sides, not back behind its line', () => {
-  /** @type {any} */ const pier = { p: [[10, -2], [14, -2], [14, 2], [10, 2]], x0: 10, x1: 14, y0: -2, y1: 2, top: 4 }, lens = { x: 0, y: 0, z: 2.4 };
-  assert.ok(behindTall([pier], lens, 40, 1, 0), 'far beyond it');
-  assert.ok(!behindTall([pier], lens, 8, 0, 0), 'before it');
-  assert.ok(!behindTall([pier], lens, 40, 20, 0), 'beside it');
-  assert.ok(!behindTall([{ ...pier, top: 0.3 }], lens, 40, 1, 0), 'seen over a low one');
+  /** @type {any} */ const pier = { p: [[10, -2], [14, -2], [14, 2], [10, 2]], x0: 10, x1: 14, y0: -2, y1: 2, top: 4, w: [0, 0, 0, 0] }, lens = { x: 0, y: 0, z: 2.4 }, T = tallNear([pier], lens, 80);
+  assert.ok(behindTall(T, lens, 40, 1, 0), 'far beyond it');
+  assert.ok(!behindTall(T, lens, 8, 0, 0), 'before it');
+  assert.ok(!behindTall(T, lens, 40, 20, 0), 'beside it');
+  assert.ok(!behindTall([{ ...T[0], top: 0.3 }], lens, 40, 1, 0), 'seen over a low one');
+  assert.ok(behindTall(tallNear([pier], { x: 12, y: 0, z: 2.4 }, 80), { x: 12, y: 0, z: 2.4 }, 40, 1, 0), 'from within its bounds');
   assert.deepEqual([tallNear([pier], lens, 80).length, tallNear([pier], { x: 300, y: 0 }, 80).length], [1, 0]);
   const start = { X: [0], Y: [0], TX: [1], TY: [0], hwL: [40], sc: { track: { offset: 0 } } };
   assert.deepEqual([[0, 35], [-8, 35], [-20, 0], [0, 45]].map(([x, y]) => alongside(start, 0, x, y, 0) > 0), [true, true, false, false]);
