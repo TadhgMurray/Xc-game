@@ -68,9 +68,10 @@ test('recruiting: a hundred and some schools have you on their list, more of the
     assert.ok(l.length <= 140 && l.length >= 90, `${l.length} schools`);
     assert.deepEqual(R.radar(c).map((p) => p.id), l.map((p) => p.id), 'the same ones every week');
     const isNear = (p) => P.isLocal('Northeast', p.region);
-    near.list += l.filter(isNear).length; near.m += l.length; near.all += P.programsFor('M', null).filter(isNear).length; near.n += P.programsFor('M', null).length;
+    const d1 = l.filter((p) => p.div === 'D1'), all = P.programsFor('M', 'D1');
+    near.list += d1.filter(isNear).length; near.m += d1.length; near.all += all.filter(isNear).length; near.n += all.length;
   }
-  if (DIVS.length) assert.ok(near.list / near.m > near.all / near.n, 'more than its share from near home');
+  if (P.ALL_HERE.has('D1')) assert.ok(near.list / near.m > near.all / near.n, 'more than its share from near home');
   // a runner the coaches are already writing to keeps the schools of then
   const c = runner(), r = R.ensureRecruit(c);
   delete r.w; r.interest.cNAU = 30; c.year = 3;
