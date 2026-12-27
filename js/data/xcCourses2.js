@@ -3707,7 +3707,8 @@ export const XC_COURSES_2 = [
     // line between them is the park's own paths as mapped on OpenStreetMap; the start, the spur at the east end and the finish are
     // from the map. It is moved 0.5 m on average, 3.5 at most, around trees that the
     // laser scan shows, and up to 15 m off the pond's edge at the east end. It is 7947 m,
-    // set to 8 km, and the four mile marks fall within 40 m of where they should. The link back to the start is the game's own
+    // set to 8 km, and the four mile marks fall within 40 m of where they should. The link back to the start is the game's own.
+    // The women's 6K is three of the loops (tools/routes/stjames.json)
     lap: 8000, dist: { hs: 4023, colM: 8000, colW: 6000, proM: 8000, proW: 6000 }, rough: 1.03, mud: 0.35, temp: 10, weather: 'clear',
     elev: [[0, 232.5], [20, 232.5], [40, 233.0], [60, 233.6], [80, 233.7], [100, 233.3], [120, 232.3], [140, 231.4], [160, 230.8], [180, 230.1],
       [200, 229.7], [220, 229.3], [240, 229.1], [260, 229.1], [280, 229.2], [300, 229.2], [320, 228.5], [340, 227.6], [360, 227.3], [380, 227.3],

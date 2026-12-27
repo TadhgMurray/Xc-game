@@ -412,6 +412,8 @@ export const ROUTES = /** @type {any} */ ({
     races: { 5000: {"run":[[113,967],0,[2232,3445],[5391,8113]],"by":"Stanford Athletics 2018 Stanford Invitational course map"},
       6000: {"run":[[113,1500],[3445,8113]],"by":"Stanford Athletics 2018 Stanford Invitational course map"},
       8000: {"run":[[113,8113]],"by":"Stanford Athletics 2018 Stanford Invitational course map"} } },
+  stjames: { pieces: [],
+    races: { 6000: {"run":[[0,448],[2324,8000]],"by":"three of the 8K's four loops, as on the conference meet's women's map of 2012, with the start and finish of the 8K's map of 2017"} } },
   stlawrence: { pieces: [["Around the Diamond","grass",8,[32.38,34.16,31.85,35.35,29.82,38.11,28.37,39.16,25.11,40.68,21.71,41.87,18.27,42.93,16.72,43.44,15.81,44.13,15.46,45.02,15.7,45.97,16.77,48.17,18.75,50.56,21.41,52.99,22.87,53.71,25.09,54.25,27.05,54.15,29.15,53.83,30.92,53,33.64,51.49],[[0,115.9],[20,114.9],[40,115.3],[60,115.5],[80,115.7],[100,115.6],[120,115.7],[140,114.7],[160,113.4],[180,112.3],[200,111.5],[220,111],[240,110.8],[260,110.7],[271,110.8]]]],
     races: { 6000: {"run":[[56,3650],[1430,1860],[5033,6362],0,[7699,8056]],"by":"2025 NCAA Division III Mideast regional manual course maps"},
       8000: {"run":[[56,8056]],"by":"2025 NCAA Division III Mideast regional manual course maps"} } },
