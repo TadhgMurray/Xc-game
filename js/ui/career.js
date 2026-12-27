@@ -58,6 +58,7 @@ import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, t
 import { runOut } from './runOut.js';
 import { tfScreen, movePage } from './tfHub.js';
 import * as TF from '../game/tfCareer.js';
+import { OWN_CAREERS } from '../game/tfGroups.js';
 
 export { animateRunner } from './careerCreate.js';
 export { fcText, fcMore } from './careerTrack.js';
@@ -352,7 +353,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
     ${careerSeasons(c, foldRow)}
     ${open ? '' : diary}</div>
-  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}${TF.canMove(c) ? '<button class="btn small ghost" data-act="group">Change event group</button>' : ''}</div>`}` };
+  ${c.mp && c.tier !== 'pro' ? '' : `<div class="btn-row"><button class="btn small ghost" data-act="retire">${c.tier === 'pro' ? 'Retire' : 'Abandon career'}</button>${PR.canSay(c) ? '<button class="btn small ghost" data-act="say-last">Make this your last season</button>' : ''}${OWN_CAREERS && TF.canMove(c) ? '<button class="btn small ghost" data-act="group">Change event group</button>' : ''}</div>`}` };
 }
 
 /** The hub's week and its buttons, for tests/stuck.test.js (every week has a way on). */

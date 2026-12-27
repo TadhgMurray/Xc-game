@@ -13,6 +13,9 @@ team. Distance is as it was. Everything else is in the `tf*` files.
 | `js/game/tfCoach.js` | the sprints, jumps, throws and head coach |
 | `js/ui/tfHub.js`, `js/ui/tfTeam.js`, `js/ui/tfPlan.js` | their pages |
 
+So far only the coaching can be reached. `OWN_CAREERS` in `tfGroups.js` set to `true` opens the athlete's own careers: the Event row of a
+new career, and moving there from distance.
+
 ## Saves
 
 An athlete's career has `c.grp` (`spr`, `jmp`, `thr`, `mul`; none is distance) and `c.tf`. The ratings are `c.ath.tf`.
