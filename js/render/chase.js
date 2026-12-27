@@ -28,7 +28,7 @@ import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
-import { mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
+import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
@@ -49,6 +49,7 @@ import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, lidarTrees } from './lidar.js';
 import { cutsOf, sinkRoads } from './roadCuts.js';
+import { RAISED, raiseTrack } from './mtsacField.js';
 
 // the shoulder in bands out from the course edge (m), each colored as the venue's map has it
 const A_CELL = 40; // meters: the cells the map's trees are kept in
@@ -477,7 +478,7 @@ export class ChaseView {
     let widest = 0;
     for (const w of hwL) widest = Math.max(widest, w);
     yield;
-    const all = lidarTrees(L), bare = this.sc.theme.trees === 'bare';
+    const all = this.sc.course.id === 'mtsac' ? mtsacBed(lidarTrees(L), X, Y) : lidarTrees(L), bare = this.sc.theme.trees === 'bare';
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     // how many trees stand in each 12 m square: one in the open or at a wood's edge (a square beside it with none) is
     // seen whole, one inside a wood is a piece of its roof
@@ -870,10 +871,11 @@ export class ChaseView {
     yield;
     // (solved once: kept in the browser for the next race over it)
     const { id } = this.sc.course, roads = lidarOf(id)?.osm?.roads;
-    const G = yield* keptGround(groundKey(id, this.placed, open, [P, hwL, X, Y, cutsOf(id, roads)], [this.buildGroundSteps, this.sharedGround, sinkRoads]), (function* (/** @type {ChaseView} */ v) {
+    const G = yield* keptGround(groundKey(id, this.placed, open, [P, hwL, X, Y, cutsOf(id, roads), RAISED], [this.buildGroundSteps, this.sharedGround, sinkRoads, raiseTrack]), (function* (/** @type {ChaseView} */ v) {
       // (dug and raised for what stands on it, once: kept so, and on a ground of its own, as the solved one is kept too)
       const g = yield* solve(v), G = { ...g, Z: g.Z.slice() };
       sinkRoads(v, G, roads);
+      if (id === 'mtsac') raiseTrack(v, G);
       return G;
     }).bind(null, this));
     this.gnd = G;
