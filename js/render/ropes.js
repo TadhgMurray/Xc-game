@@ -96,6 +96,7 @@ function deep({ A, at, base, wide }, x, y, s, bend = 0, late = false) {
 export function* ropeSteps(v, to) {
   const W = yield* wayOf(v), tr = v.sc.track, D = tr.D, mtsac = v.sc.course.id === 'mtsac', { A, first } = W;
   const bridges = v.bridgesOf(); // (those have rails)
+  const barns = tr.features.filter((f) => f.type === 'barn');
   /** each length of it: x, y, race meter a point @type {Run[]} */ const runs = [];
   /** the rope up already, by the squares it is in @type {Map<number, number[]>} */ const up = new Map();
   const E = new Float64Array(3 * (Math.floor(D) + 2));
@@ -105,7 +106,7 @@ export function* ropeSteps(v, to) {
       if (s % 400 === 399) yield;
       const i = s + BEHIND, o = s * 3;
       E[o + 2] = 99;
-      if (first[i] !== i || s > to || tr.terr[tr.idx(s)] === 'track' || (mtsac && !mtsacRoped(tr, s, side)) || bridges.some((f) => s >= f.at - (f.len ?? 20) / 2 - 1 && s <= f.at + (f.len ?? 20) / 2 + 1)) continue;
+      if (first[i] !== i || s > to || tr.terr[tr.idx(s)] === 'track' || (mtsac && !mtsacRoped(tr, s, side)) || bridges.some((f) => s >= f.at - (f.len ?? 20) / 2 - 1 && s <= f.at + (f.len ?? 20) / 2 + 1) || barns.some((f) => s > f.at - 1 && s < f.at + (f.len ?? 0) + 1)) continue;
       const [x, y] = v.side(v.at(s), side * A[i * 6 + 4]);
       E[o] = x; E[o + 1] = y;
       if (ownTrack(v, x, y)) continue;

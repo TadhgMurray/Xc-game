@@ -11,6 +11,7 @@ import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { grandstand } from './oaklawn.js';
 import { realBuilds, realInstead } from './realBuilds.js';
+import { barn } from './barn.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -37,6 +38,7 @@ export function* structureSteps(v, land) {
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
   realBuilds(course.id, S, land);
+  if (course.id === 'hopkinton') barn(S, land, v.sc.theme.sun[0] * Math.PI * 2);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {
     const lap = v.sc.track.lap, k = `${f.type} ${Math.round(((f.at % lap) + lap) % lap)}`;
@@ -59,17 +61,30 @@ export function* dayStructureSteps(v, land) {
 }
 
 /** what is open under its top: grass beyond it shows */
-const SEEN_THROUGH = new Set(['tent', 'light mast', 'tower', 'shade', 'scoreboard']);
-/** @typedef {{ p: [number, number][], x0: number, x1: number, y0: number, y1: number, top: number }} Tall the ground something solid covers, its bounds, and the height of its top */
+const SEEN_THROUGH = new Set(['barn floor', 'tent', 'light mast', 'tower', 'shade', 'scoreboard']);
+/** @typedef {{ p: [number, number][], x0: number, x1: number, y0: number, y1: number, top: number, w: number[] }} Tall the ground something solid covers, its bounds, the height of its
+ * top, and which way it lies from the lens (tallNear): toward its right and its left edge, none (all 0) with the lens within its bounds */
 /** @param {[number, number][]} p @param {import('./solids.js').Structure} s @returns {Tall} */
 function tallOf(p, s) {
   let [x0, x1, y0, y1, top] = [Infinity, -Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   for (const f of s.faces) if (!f.fine && !f.decal) for (const q of f.p) if (q[2] > top && q[0] > x0 - 0.3 && q[0] < x1 + 0.3 && q[1] > y0 - 0.3 && q[1] < y1 + 0.3) top = q[2];
-  return { p, x0, x1, y0, y1, top };
+  return { p, x0, x1, y0, y1, top, w: [0, 0, 0, 0] };
 }
-/** those of them within reach of the lens @param {Tall[] | undefined} T @param {{ x: number, y: number }} c @param {number} reach */
-export const tallNear = (T, c, reach) => (T ?? []).filter((t) => t.x0 < c.x + reach && t.x1 > c.x - reach && t.y0 < c.y + reach && t.y1 > c.y - reach);
+/** those of them within reach of the lens @param {Tall[] | undefined} T @param {{ x: number, y: number }} c @param {number} reach @returns {Tall[]} */
+export function tallNear(T, c, reach) {
+  const L = (T ?? []).filter((t) => t.x0 < c.x + reach && t.x1 > c.x - reach && t.y0 < c.y + reach && t.y1 > c.y - reach);
+  for (const { p, x0, x1, y0, y1, w } of L) {
+    if (c.x >= x0 && c.x <= x1 && c.y >= y0 && c.y <= y1) { w.fill(0); continue; }
+    w[0] = w[2] = p[0][0] - c.x; w[1] = w[3] = p[0][1] - c.y;
+    for (let i = 1; i < p.length; i++) {
+      const x = p[i][0] - c.x, y = p[i][1] - c.y;
+      if (w[0] * y - w[1] * x < 0) { w[0] = x; w[1] = y; }
+      if (w[2] * y - w[3] * x > 0) { w[2] = x; w[3] = y; }
+    }
+  }
+  return L;
+}
 /**
  * Whether one of them stands between the lens c and a spot on the ground (the grass is drawn over the 3D picture: all
  * that lay beyond a pier showed through it). @param {Tall[]} T @param {{ x: number, y: number, z: number }} c @param {number} x @param {number} y @param {number} z
@@ -81,7 +96,8 @@ export function behindTall(T, c, x, y, z) { AT3[2] = x; AT3[3] = y; AT3[4] = z; 
 export function behindTallAt(T, c, V, o) {
   const x = V[o + 2], y = V[o + 3], z = V[o + 4];
   const dx = x - c.x, dy = y - c.y;
-  for (const { p, x0, x1, y0, y1, top } of T) {
+  for (const { p, x0, x1, y0, y1, top, w } of T) {
+    if (w[0] * dy - w[1] * dx < 0 || w[2] * dy - w[3] * dx > 0) continue; // (to the side of it, as nearly all are)
     if ((x < x0 && c.x < x0) || (x > x1 && c.x > x1) || (y < y0 && c.y < y0) || (y > y1 && c.y > y1)) continue;
     for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
       const ex = p[i][0] - p[j][0], ey = p[i][1] - p[j][1], q = dx * ey - dy * ex;
