@@ -18,10 +18,10 @@ test('the sun is as strong as the sky is clear, and seldom very bright: the same
   for (let i = 0; i < 1200; i++) {
     const p = sunPower(scene({ temp: i / 40 }));
     assert.equal(sunPower(scene({ temp: i / 40 })), p);
-    if (p === SUN.bright) bright++; else assert.equal(p, SUN.clear);
+    if (p > SUN.clear) bright++; else assert.equal(p, SUN.clear);
     assert.equal(sunPower(scene({ temp: i / 40, plan: AWAY })), SUN.clear); // (never where nobody runs at it)
   }
-  assert.ok(Math.abs(bright / 1200 - 1 / RARE) < 0.05, `${bright}`);
+  assert.ok(Math.abs(bright / 1200 - (SUN.bright > SUN.clear ? 1 / RARE : 0)) < 0.05, `${bright}`); // (held back: as strong as the clear one)
 });
 test('a forecast that names its sun has that one', () => {
   for (const [sun, p] of /** @type {const} */ ([['none', 0], ['hazy', SUN.soft], ['misty', SUN.soft], ['clear', SUN.clear], ['bright', SUN.bright]])) assert.equal(sunPower(scene({ sun })), p);
@@ -40,6 +40,16 @@ test('the bright one is eased off while it is straight ahead, a little at a time
     was = sc.sun.p;
   }
   assert.equal(was, SUN.clear);
+});
+test('a stronger sun gives more light, whatever its strengths are set to', () => {
+  let was = 0;
+  for (const p of [0.65, 0.8, 1, 1.5, 2]) {
+    const sc = scene();
+    sc.sun = { x: 200, y: 60, p, clear: 1, long: 0 };
+    const k = /** @type {NonNullable<ReturnType<typeof lookOf>>} */ (lookOf(sc, 100)).k[0];
+    assert.ok(k > was, `${p}: ${k}`);
+    was = k;
+  }
 });
 test('by day, at night and indoors it does nothing', () => {
   for (const hour of ['day', 'night']) assert.equal(lookOf(scene({ hour }), 100), null);
