@@ -169,8 +169,8 @@
     ["The Finish Straight"]
    ],
    "length": 7454,
-   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
-   "ours": true
+   "source": "the real start and finish with five long laps",
+   "ours": "The real race has short laps that the picture map can't place"
   },
   "7662": {
    "who": "our own: the real start and finish with five long laps",
@@ -185,8 +185,8 @@
     ["The Finish Straight"]
    ],
    "length": 7454,
-   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
-   "ours": true
+   "source": "the real start and finish with five long laps",
+   "ours": "The real race has short laps that the picture map can't place"
   },
   "6000": {
    "who": "under-23 women, under-20 men",
@@ -222,7 +222,7 @@
     ["The Finish Straight"]
    ],
    "length": 4874,
-   "source": "European Championships 2022 course map and the laps in its team manual (page 19)",
+   "source": "the real start and finish with four short laps",
    "ours": true
   }
  }

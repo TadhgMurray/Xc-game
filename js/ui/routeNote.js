@@ -19,6 +19,7 @@ export function routeNote(c, D) {
   if (!real) return untraced(c, [D]);
   const far = R1((routed(c, D).route?.m ?? D) / D - 1);
   const len = far ? `, ${Math.abs(far)}% ${far < 0 ? 'short' : 'long'} on the map` : '';
+  if (typeof real.ours === 'string') return `${real.ours}, so this route is our own${len}: ${real.by}.`;
   if (real.ours) return `We know of no ${xcDist(D)} race here, so this route is our own${len}: ${real.by}.`;
   return `The real ${xcDist(D)} route${len}. Source: ${real.by}.`;
 }
