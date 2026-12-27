@@ -43,6 +43,7 @@ import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from '.
 import { drive, fitGroundSteps, groundBase, groundZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
 import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { lampsOf } from './light.js';
+import { mist, misty, mistOn, MIST_AT, MIST_COL, MIST_D } from './mist.js';
 import { takePlanted, takePlanting } from './planted.js';
 import { noteShape } from './picturesAhead.js';
 import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
@@ -907,6 +908,7 @@ export class ChaseView {
   /** @param {number} dt */
   setCamera(dt) {
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
+    if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
     const cs = f.s - BACK, latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -1105,6 +1107,8 @@ export class ChaseView {
     if (this.warmed) noteShape(sc.W, Hv);
     return this.warmed;
   }
+  /** the drawn pixels a meter is, a meter from the lens, for the picture as it is (lens), rounded up to the next 25 */
+  pixels() { const { W, H, dpr } = this.sc; return W && dpr ? Math.ceil((Math.max(W * 0.62, H * 0.95) * dpr) / 25) * 25 : Infinity; }
   /** the lens for a picture W wide with Hv of it in view, aimed by setCamera @param {number} W @param {number} Hv */
   lens(W, Hv) {
     this.F = Math.max(W * 0.62, Hv * 0.95);
@@ -1185,6 +1189,8 @@ export class ChaseView {
    */
   crests(S, H) {
     const clip = new Float32Array(S.length), low = new Float32Array(S.length), by = new Int32Array(S.length);
+    // (an award ceremony looks across a track, not along it: flat, and no part of it hides another)
+    if (this.sc.staged && this.sc.course.track) { by.fill(-1); return { clip: clip.fill(H), low: low.fill(H), by }; }
     let m = H, mi = -1;
     for (let j = 0; j < S.length; j++) {
       const q = S[j];
@@ -1610,10 +1616,14 @@ export class ChaseView {
       }
       this.scn.shadows(ctx, sh);
     }
+    let mst = misty(sc);
+    const lay = () => { mst = false; mistOn(sc, ctx, this.mistRow(horizon, Hv)); };
     for (const it of items) {
+      if (mst && it.s - cs < MIST_D) lay();
       if (it.land && it.d != null) this.landClipped(F, it, it.d);
       else this.clipped(F, it, this.cutY(G, it.clipS ?? it.s, it.d));
     }
+    if (mst) lay();
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
     this.s0 = cs; this.s1 = sMax;
@@ -1649,6 +1659,14 @@ export class ChaseView {
       DD[i] = this.csz(x, y, this.z(s));
     }
     return DD;
+  }
+  /** how far down the picture mist lies: where the land ahead is, some way off (at the horizon it hung in the treetops over a
+   * valley). @param {number} hz the horizon's row @param {number} Hv */
+  mistRow(hz, Hv) {
+    const land = this.landFn(), { x, y } = this.cam, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    let sum = 0, n = 0;
+    for (const d of MIST_AT) { const p = this.proj(x + d * c, y + d * s, land(x + d * c, y + d * s)); if (p) { sum += p.y; n++; } }
+    return n ? clamp(sum / n - 0.02 * Hv, hz - 0.12 * Hv, hz + 0.2 * Hv) : hz;
   }
   /**
    * With the ground in 3D: everything that stands on it, far to near by its own distance from the lens, each hidden
@@ -1723,8 +1741,11 @@ export class ChaseView {
       if (o.c) { CROWN[0] = o.x; CROWN[1] = o.y; CROWN[2] = o.w; CROWN[3] = o.h; gl.quad(o.c, CROWN, d - 0.6, a, dpr); }
       if (o.rects.length) gl.rects(o.rects, d - 0.6, a, dpr);
     };
+    let mst = misty(sc);
+    const lay = () => { mst = false; gl.veil(() => mist(sc, this.mistRow(F.horizon, Hv), (y, h, k) => gl.quad(null, [0, y, W, h], MIST_D, k, dpr, MIST_COL))); };
     for (let i = 0; i < n; i++) {
       const it = items[i];
+      if (mst && DD[i] < MIST_D) lay();
       if (it.k === 'tree') {
         d = DD[i];
         // (faded out over a few meters and toward the middle, not cut: one switched off and on as it crossed a line)
@@ -1764,6 +1785,7 @@ export class ChaseView {
       if (!path || it.noClip === true || this.lowest(it) < min) { this.item(it, F); continue; }
       ctx.save(); ctx.clip(path); this.item(it, F); ctx.restore();
     }
+    if (mst) lay();
     gl.flush(ctx, true, sc.oneGo());
     ctx.globalAlpha = 1;
   }
@@ -2067,6 +2089,7 @@ export class ChaseView {
   }
   /** those of R on the stretch in view @param {Item[]} items @param {readonly Drawn[]} R @param {number} cs @param {number} sMax */
   runnersFrom(items, R, cs, sMax) {
+    if (this.sc.staged) return; // (nobody running at a ceremony)
     for (let i = 0; i < R.length; i++) {
       const r = R[i];
       // from just behind the lens: one alongside is still in the picture at its side (each is left out by where it lands)

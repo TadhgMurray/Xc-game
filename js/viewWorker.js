@@ -114,6 +114,7 @@ const DO = {
   async race(m) {
     const [{ Scene }] = await code;
     settle(m.kept);
+    scene.staged = null;
     race = P.raceFrom({ ...m.q, course: race.course, plan: race.plan });
     if (!m.again) scene.swapRace(race);
     else if (rested) scene.again(race);
@@ -138,6 +139,38 @@ const DO = {
     rested = scene.canRest();
     if (rested) scene.rest();
   },
+  /** its race over, the award ceremony put in its scene and made ready: the course is there already (ui/ceremony.js)
+   * @param {{ C: any, name: string, yours: import('./game/ceremony.js').Yours, colors: string[] | null, still: boolean, W: number, H: number, dpr: number }} m */
+  async stage(m) {
+    const { Stage, unsent } = await import('./render/ceremony.js');
+    if (!rested) throw new Error('no scene to stage it in');
+    const st = (scene.staged = new Stage(scene, unsent(m.C, race.runners), m.name, m.yours, m.colors)); st.still = m.still;
+    scene.insetBottom = 0;
+    if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
+    const go = () => {
+      if (scene?.staged !== st) return;
+      try {
+        if (!scene.warmUp() || !st.ahead(12, 0)) { setTimeout(go, 0); return; }
+        inDepth(); scene.frame(0); post({ k: 'staged' });
+      } catch (err) { post({ k: 'err', in: 'stage', err: String(err) }); }
+    };
+    go();
+  },
+  /** a picture of it, at a call @param {{ i: number, dt: number }} m */
+  award({ i, dt }) {
+    const st = scene.staged; if (!st) return;
+    if (i !== st.now) st.show(i);
+    try { scene.frame(dt); st.ahead(4); } finally { post({ k: 'awarded' }); }
+  },
+  /** the one kept with the season @param {{ i: number }} m */
+  async photo({ i }) {
+    const st = scene.staged; if (!st) return;
+    const { blobOf } = await import('./render/ceremony.js'), c = st.photo(i);
+    scene.frame(0);
+    post({ k: 'photo', blob: await blobOf(c) });
+  },
+  /** it is over: the scene as its race left it */
+  unstage() { scene.staged = null; scene.insetBottom = bar; scene.rest(); },
   /** let go of, another to be begun */
   async drop() {
     const [, , , , { stopAhead }, , , { dropBaked }, { cutWork, dropEarly }, { dropPlanted }] = await code;

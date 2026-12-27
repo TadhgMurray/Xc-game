@@ -42,7 +42,7 @@ const MODE_LABEL = { quick: 'Quick race', career: 'Career', manager: 'Coach', co
 export const modeLabel = (m) => MODE_LABEL[m] ?? '';
 /** @type {Record<Tier, string>} */
 const TIER_LABEL = { hs: 'High school', college: 'College', pro: 'Pro' };
-const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'trials', 'worlds', 'tconf', 'tsect', 'tstate',
+const CHAMP_KEYS = new Set(['conf', 'state', 'regional', 'nationals', 'breg', 'brooks', 'trials', 'worlds', 'tconf', 'tsect', 'tstate',
   'tnats', 'tregional', 'tncaa', 'tusa', 'tzurich']);
 
 const DIVS = /** @type {Dict<{ sex: 'M' | 'F', tier: Tier }>} */ (DIVISIONS);

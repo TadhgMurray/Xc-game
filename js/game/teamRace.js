@@ -10,6 +10,7 @@ import { Race, meetForecast } from '../sim/race.js';
 import { wasBefore } from '../sim/forecast.js';
 import { makeField, BASE_LEVEL, scoringFor } from './fields.js';
 import { meetMonth } from './schedule.js';
+import { awardOf } from './ceremony.js';
 import { programById, confMembers, regionPrefer, seasonStrengths } from './programs.js';
 import * as K from './career.js';
 import { keepRunner } from './pastRunners.js';
@@ -224,6 +225,8 @@ export function buildTeamRace(def, inp) {
   if (inp.ev != null) return buildTrackRace(def, inp, inp.ev, x.pos, x.meet);
   return Object.assign(new Race(/** @type {RaceConfig} */ (x.cfg)), { teamMeet: { code: def.code, g: inp.g, div: inp.div, teamId: x.teamId } });
 }
+/** @param {TeamDef} def @param {number} season @param {Tier} tier @param {Meet} meet @param {string} team */
+const awardHere = (def, season, tier, meet, team) => { const a = awardOf(tier, meet, team); return a && { ...a, keep: `t${def.code}:${season}` }; };
 /** a cross country meet's race, all but built (one on the track: only where and when)
  * @param {TeamDef} def @param {Inputs} inp @returns {{ pos: StepPos, meet: Meet, cfg?: RaceConfig, teamId?: string } | null} */
 export function teamSetup(def, inp) {
@@ -249,7 +252,7 @@ export function teamSetup(def, inp) {
   return { pos, meet, teamId: team.id, cfg: {
     course, divKey: div, distance: meetDistance(meet, course, div, sex),
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
-    meetName: meet.name, forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
+    meetName: meet.name, award: awardHere(def, pos.season, tier, meet, team.id), forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
       meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet), wasBefore(def.created)),
     seed: inp.seed,
   } };
@@ -364,7 +367,7 @@ function buildTrackRace(def, inp, ev, pos, meet) {
   });
   const race = new Race({
     course, divKey: div, distance: ev, entrants, teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
-    meetName: meet.name, seed: inp.seed,
+    meetName: meet.name, award: awardHere(def, pos.season, tier, meet, team.id), seed: inp.seed,
   });
   return Object.assign(race, { teamMeet });
 }
@@ -412,10 +415,9 @@ function qualifyOutcome(race, meet, teamId, ents) {
   const teamQ = teamHow(mine?.place ?? Infinity, nT, q.atLarge ? atLarge : 0);
   const inTeams = new Set(teams.filter((t) => t.place <= atLarge).map((t) => t.teamId));
   const res = race.results();
-  // on their own: the runners ahead (at college, those not on a team that got through)
+  // on their own: the runners ahead who aren't on a team that got through
   /** @param {Runner} P */
-  const ahead = (P) => (q.atLarge
-    ? res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length : P.place - 1);
+  const ahead = (P) => res.filter((x) => x.place < P.place && !inTeams.has(x.r.teamId)).length;
   for (const u of Object.keys(ents)) {
     if (teamQ && !ents[u].un) { out[u] = teamQ; continue; }
     const P = race.runners.find((r) => r.ath.id === memberId(u));

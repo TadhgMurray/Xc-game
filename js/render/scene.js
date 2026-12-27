@@ -18,7 +18,8 @@ import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } fr
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { dayCourse } from './dayLook.js';
-import { lightOver, lit } from './lightOver.js';
+import { glows } from './lightOver.js';
+import { lookOf, lookOver } from './sunLight.js';
 import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
@@ -80,7 +81,7 @@ const TURN_FRAMES = 12, TURN_MS = 6;
 /** and first at most so many to make a view not yet made */
 const BUILD_FRAMES = 300;
 /** what drawing the side view changes of the scene */
-const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
+const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
   const c = dayCourse(race.course, race.weather?.fc.type), wet = c.weather === 'rain' || c.weather === 'drizzle';
@@ -162,6 +163,8 @@ export class Scene {
     this.ctx = ctx2d(canvas);
     this.out = this.ctx;
     this.opts = opts;
+    this.landY = 0; this.landWas = 0;
+    /** @type {Record<string, { key: string, at: CanvasPattern[] }>} */ this.landRamps = {};
     this.camS = 0; this.camElev = 0; this.ex = 1.5; this.zoom = 1; this.zoomTarget = 1; this.exSnap = false;
     this.time = -0; this.dtLast = -0; this.frameNo = 0; this.ppm = 0; this.dpm = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
@@ -176,6 +179,7 @@ export class Scene {
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
+    /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -214,7 +218,7 @@ export class Scene {
     /** @type {CanvasPattern | null} */ this.grain = null;
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
-    /** the picture in its light (lightOver.js lit) @type {HTMLCanvasElement | undefined} */ this.litCv = undefined;
+    /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
@@ -255,7 +259,7 @@ export class Scene {
   dispose() {
     this.dropChase(); if (!this.opts.shared) this.gq?.dispose(); this.gq = null;
     // and its pictures: something on the page can still hold the scene until the next race (tens of MB of canvases)
-    this.pp = null; this.side = null; this.art = null; this.litCv = undefined; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
+    this.pp = null; this.side = null; this.art = null; this.far = new FarStill(); this.sprites = {}; this.treeMaps = new Set(); this.quant = null; this.quantFor = null;
   }
 
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
@@ -284,7 +288,7 @@ export class Scene {
     this.camElev = this.track.elevAt(Math.max(0, this.camS));
     this.parts = [];
     this.dropChase();
-    this.sunE = null;
+    this.sunE = null; this.sun.long = 0;
     this.resize(true);
   }
 
@@ -323,7 +327,7 @@ export class Scene {
     const was = this.race, teams = !same(kitsOf(was), kitsOf(race)), lying = lyingOf(race), water = lying !== this.lying || race.track.wet !== this.wetAt0;
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
-    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0;
+    this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
     this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
@@ -908,6 +912,7 @@ export class Scene {
       this.sub = [0, 0];
       ch.frame(ctx, dt);
       if (this.oneWay !== 'one') this.drawWeather(ctx, dt); // (there's none but flat tints, then, and they're put on there)
+      this.staged?.draw(ctx, dt);
       if (hid) ctx.restore();
       ch.unsnap();
       this.finish(ctx, ch.s0 ?? 0, ch.s1 ?? 0, dt);
@@ -924,6 +929,8 @@ export class Scene {
     if (this.pixel) {
       const q = this.ppm * dpr, qe = this.ppm * this.ex * dpr;
       this.camS = Math.round(camRaw * q) / q; this.camElev = Math.round(elevRaw * qe) / qe;
+      // (how far the land has gone down the picture, in whole art pixels: what is dotted on it goes with it)
+      this.landY += Math.round((this.camElev - this.landWas) * qe); this.landWas = this.camElev;
       // ...and the finished picture is put on screen that fraction of an art pixel over, so the
       // whole scene glides at screen pixels instead of ticking along in steps of three
       this.sub = [(this.camS - camRaw) * this.ppm * this.devDpr, (elevRaw - this.camElev) * this.ppm * this.ex * this.devDpr];
@@ -999,8 +1006,11 @@ export class Scene {
     return [s0, s1];
   }
 
-  /** the finished picture in the light of its time of day: itself, by day @param {HTMLCanvasElement} img */
-  inLight(img) { return this.light.hour === 'day' || this.course.indoor ? img : lit(this, img, img.width / /** @type {HTMLCanvasElement} */ (this.art).width); }
+  /** a low sun's or a night's light over this frame, done with its palette pass (none: null) */
+  look() {
+    const v = this.view === 'chase' ? this.chase : null;
+    return lookOf(this, v ? v.cyS - v.F * Math.tan(v.pitch) : this.horizonY + (this.H - this.insetBottom) * 0.06);
+  }
   // the end of a frame: a light leak, the labels, a vignette and grain; or, in the pixel
   // style, the art pixels snapped to the palette and put on screen, then the labels sharp
   /** @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt */
@@ -1008,12 +1018,14 @@ export class Scene {
     const { W, H, art, pp, quant } = this;
     if (this.gq?.lost) { this.gq = null; if (/** @type {SharedGq | undefined} */ (this.opts.shared)?.gq) /** @type {SharedGq} */ (this.opts.shared).gq = null; } // (its context lost: done below instead)
     if (art && pp && quant && this.gq) { // the palette pass + optional fine-pixel runners on GPU (gpuQuant.js)
+      this.gq.look = this.look();
       const L = pp.layer, hasFine = !!(L && L.recs.length), g3 = this.chase?.glv, one = g3?.one;
       if (one?.owed && this.view === 'chase') { // (all but the art canvas is there already: oneGL.js)
         const out = this.out, A = this.artPx;
-        one.show(art);
+        one.gq.look = this.gq.look; one.show(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(one.g.cv), art.width * A, art.height * A);
+        this.blit(out, one.g.cv, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1021,7 +1033,8 @@ export class Scene {
       if (!hasFine) {
         const out = this.out, A = this.artPx, g = this.gq.render(art);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1029,7 +1042,8 @@ export class Scene {
       if (this.gq.gl2 && L.recs.every((r) => r.alpha >= 1)) {
         const out = this.out, A = this.artPx, g = this.gq.renderWithFine(art, L);
         out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
-        this.blit(out, this.inLight(g), art.width * A, art.height * A);
+        this.blit(out, g, art.width * A, art.height * A);
+        glows(this, out);
         out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
         this.drawLabels(out, s0, s1, dt);
         return;
@@ -1044,12 +1058,14 @@ export class Scene {
       pp.look(img); // where people still show, before the palette pass
       snapEdges(img); // crisp edges, no fringe of in-between colors
       quant.apply(img, ox & 3, 0);
+      const sun = this.look();
+      if (sun) lookOver(img, sun);
       ctx.putImageData(img, 0, 0);
       const out = this.out, A = this.artPx;
       out.setTransform(1, 0, 0, 1, 0, 0); out.imageSmoothingEnabled = false;
       this.blit(out, art, art.width * A, art.height * A, img);
       pp.compose(out, img, A, Math.round(this.sub[0]), Math.round(this.sub[1])); // the people, on their finer grid
-      if (this.light.hour !== 'day') lightOver(this, out, A);
+      glows(this, out);
       out.setTransform(this.devDpr, 0, 0, this.devDpr, 0, 0);
       this.drawLabels(out, s0, s1, dt);
       return;
@@ -1069,7 +1085,7 @@ export class Scene {
   blit(out, img, w, h, px) {
     this.steady.lines = !!this.course.track;
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
-    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);
@@ -1366,8 +1382,16 @@ export class Scene {
     return v;
   }
 
+  /** one name tag: its middle, its size and where it points @param {Ctx} ctx @param {string} name @param {number[]} at @param {string[]} colors */
+  tagAt(ctx, name, [bx, y, tw, th, px], [bg, fg]) {
+    ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
+    ctx.fill();
+    ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+  }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -1403,11 +1427,7 @@ export class Scene {
       // stacked labels glide to their slot instead of hopping between slots (kept per view: with
       // a split screen another view has its own tags for the same runner)
       y = Math.max(sy + this.glide(r, y - sy, ease), th / 2 + 4);
-      const [bg, fg] = tagColors(r, kind);
-      ctx.fillStyle = bg; roundRect(ctx, bx - tw / 2, y - th / 2, tw, th, 3); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(px - 4, y + th / 2); ctx.lineTo(px + 4, y + th / 2); ctx.lineTo(px, y + th / 2 + 5);
-      ctx.fill();
-      ctx.fillStyle = fg; ctx.fillText(name, bx, y + 1);
+      this.tagAt(ctx, name, [bx, y, tw, th, px], tagColors(r, kind));
     }
   }
 }

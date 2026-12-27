@@ -822,7 +822,7 @@ export class ChaseScenery {
     const cv = this.cv, sc = this.sc;
     if (this.things) return this.things;
     // (none where a house or one of the venue's buildings stands)
-    const built = [...(cv.houses ?? []).map((b) => b.slice(1)), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
+    const built = [...(cv.houses ?? []).map((b) => b.slice(1, 1 + 2 * ((b.length - 1) >> 1))), ...(cv.blocks ?? []).map((b) => b.pts.flat())];
     const day = raceDayLayout({
       X: cv.X, Y: cv.Y, TX: cv.TX, TY: cv.TY, hw: cv.hwL, lap: cv.lap, finish: cv.lapPos(sc.track.D), start: cv.lapPos(0),
       clear: cv.link ? cv.clearOf() : undefined, teams: /** @type {Thing['team'][]} */ (Object.values(sc.race.teams)), seed: this.seed,

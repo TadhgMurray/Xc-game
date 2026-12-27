@@ -3,6 +3,7 @@
 // scene.light, read by whatever draws. By day everything here leaves the picture as it was.
 import { litCourse } from '../data/hours.js';
 import { clamp, hashStr, mix } from '../util.js';
+import { before } from './sunLight.js';
 
 /** @typedef {import('../data/hours.js').Hour} Hour */
 /** @typedef {[number, number, number]} Three */
@@ -23,11 +24,11 @@ import { clamp, hashStr, mix } from '../util.js';
  */
 
 /** the sun's height by day, as the land is lit (chaseGL.js) */ const DAY_UP = 34;
-/** @type {Record<Hour, { up: number, col: string, ambient: Three, long: number, exposure: number, glow: number, sky: ((top: string) => [string, string]) | null }>} */
+/** @type {Record<Hour, { up: number, col: string, ambient: Three, long: number, exposure: number, glow: number, sky: ((top: string, low: string) => [string, string]) | null }>} */
 const KINDS = {
-  morning: { up: 14, col: '#ffd08a', ambient: [1, 0.92, 0.82], long: 2.6, exposure: 1, glow: 0.15, sky: (t) => [mix(t, '#6f8fbe', 0.6), '#ffcf9a'] },
+  morning: { up: 14, col: '#ffd08a', ambient: [1, 0.92, 0.82], long: 2.6, exposure: 1, glow: 0.15, sky: (t, l) => [before('morning', t), before('morning', mix(l, '#f2e2ce', 0.5))] },
   day: { up: DAY_UP, col: '', ambient: [1, 1, 1], long: 1, exposure: 1, glow: 0, sky: null },
-  evening: { up: 11, col: '#ffb765', ambient: [0.98, 0.84, 0.76], long: 2.6, exposure: 1, glow: 0.2, sky: (t) => [mix(t, '#56649c', 0.7), '#ffb27c'] },
+  evening: { up: 11, col: '#ffb765', ambient: [0.98, 0.84, 0.76], long: 2.6, exposure: 1, glow: 0.2, sky: (t, l) => [before('evening', mix(t, '#b9b4c4', 0.12)), before('evening', mix(l, '#facd9b', 0.55))] },
   night: { up: -20, col: '#c6d2ff', ambient: [0.42, 0.47, 0.65], long: 1, exposure: 0.5, glow: 0.6, sky: null },
 };
 /** the sun's place on a theme's picture (across, down), and its color @type {Record<Hour, (s: [number, number, string]) => [number, number, string]>} */
@@ -39,14 +40,14 @@ const SUN = {
 };
 /** the themes made so far: always the same one for the same, as what is made from a theme is kept by it @type {WeakMap<object, Partial<Record<Hour, any>>>} */
 const THEMES = new WeakMap();
-/** A course's colors in this light: its own by day. (Its ground's never change: the picture is lit as a whole, lightOver.js.)
+/** A course's colors in this light: its own by day. (Its ground's never change: the picture is lit as a whole, sunLight.js and lightOver.js.)
  * @template {{ sky: any, sun: any, lights?: boolean }} T @param {T} th @param {Hour} hour @returns {T} */
 export function themeIn(th, hour) {
   if (hour === 'day') return th;
   let of = THEMES.get(th);
   if (!of) THEMES.set(th, (of = {}));
   const sky = KINDS[hour].sky;
-  return (of[hour] ??= { ...th, ...(sky ? { sky: sky(th.sky[0]) } : {}), sun: SUN[hour](th.sun), ...(hour === 'night' ? { lights: true } : {}) });
+  return (of[hour] ??= { ...th, ...(sky ? { sky: sky(th.sky[0], th.sky[1]) } : {}), sun: SUN[hour](th.sun), ...(hour === 'night' ? { lights: true } : {}) });
 }
 const three = (/** @type {string} */ h) => /** @type {Three} */ ([1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255));
 /** How a race is lit. @param {any} course @param {{ fc?: { sky?: string, type?: string } } | null | undefined} weather the day's (none: the course's usual) @param {Hour} hour @returns {Light} */

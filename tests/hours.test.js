@@ -34,11 +34,32 @@ test('no cross country race is run in the dark where there are no lights', () =>
 test('the big track meets are in the evening or at night', () => {
   for (const n of ['State championship', 'Big Ten Outdoor Championships', 'Weltklasse Zürich', 'League championship', 'West sectional']) assert.match(String(at(n, 'letzigrund', 1609)?.hour), /evening|night/, n);
 });
+test('a race at random has one of the times such races have there: by its seed, the same for everybody', () => {
+  const run = (/** @type {string} */ id, /** @type {any} */ div, /** @type {string} */ label, /** @type {number} */ D) => {
+    /** @type {Record<string, number>} */ const n = {};
+    for (let seed = 0; seed < 300; seed++) {
+      const course = courseById(id), race = { course, D, div: DIVISIONS[/** @type {'hsB'} */ (div)], meetName: `${course?.name} ${label}`, cfg: { hour: 'random', seed } }, h = hourOf(race);
+      assert.equal(hourOf(structuredClone(race)), h);
+      assert.match(hourText(race), /^\d+:\d\d [ap]m$/);
+      n[h] = (n[h] ?? 0) + 1;
+    }
+    return n;
+  };
+  const vcp = run('vcp', 'hsB', 'Invitational', 4000), hay = run('hayward', 'colM', 'NCAA final', 5000);
+  assert.ok(vcp.morning > 30 && vcp.day > 30 && !vcp.night && !vcp.evening, JSON.stringify(vcp));
+  assert.ok(hay.evening + hay.night > 150 && !hay.morning, JSON.stringify(hay));
+  assert.deepEqual(run('toka', 'hsB', 'Invitational', 5000), { night: 300 }); // (lit for its own meet, and raced only then)
+});
+test('a quick race with no choice yet is at random, and one everybody has keeps its meet\'s own time', () => {
+  assert.equal(quickState({}, {}).hour, 'random'); assert.equal(quickState({ hour: /** @type {any} */ ('noon') }, {}).hour, 'random');
+  const { hour: _, ...own } = quickState({ course: 'toka' }, {}), race = soloRace(new RNG(5), own);
+  assert.equal(race.cfg.hour, undefined); assert.equal(hourOf(race), 'night');
+});
 test('a quick race is run at the hour picked, everywhere it is drawn', () => {
   const st = quickState({ course: 'vcp', hour: /** @type {any} */ ('night') }, {}), race = soloRace(new RNG(5), st);
   assert.equal(hourOf(race), 'night'); assert.equal(hourText(race), 'night');
   assert.equal(hourOf(raceFrom(structuredClone({ ...pictureOf(/** @type {any} */ (race)), track: { ...race.track } }))), 'night');
-  const own = soloRace(new RNG(5), quickState({ course: 'vcp' }, {}));
+  const own = soloRace(new RNG(5), { ...quickState({ course: 'vcp' }, {}), hour: undefined });
   assert.equal(own.cfg.hour, undefined); assert.match(hourText(own), /^\d+:\d\d am$/);
   // the light says nothing of how it is run
   while (!race.done) { race.step(0.25); own.step(0.25); }
@@ -46,7 +67,7 @@ test('a quick race is run at the hour picked, everywhere it is drawn', () => {
 });
 test('the hour a host picks reaches everyone, and nothing else does', () => {
   const s = { kind: 'xc', place: 'vcp', div: 'hsB', ev: 0, field: 'inv', weather: 'live', seed: 3 };
-  assert.equal(cleanSetup({ ...s, hour: 'evening' }, CHECKS)?.hour, 'evening');
+  assert.equal(cleanSetup({ ...s, hour: 'evening' }, CHECKS)?.hour, 'evening'); assert.equal(cleanSetup({ ...s, hour: 'random' }, CHECKS)?.hour, 'random');
   for (const hour of [undefined, 'noon', 7, 'constructor']) assert.ok(!('hour' in /** @type {object} */ (cleanSetup({ ...s, hour }, CHECKS))));
   assert.equal(cleanHour('toString'), null);
   assert.equal(clockText('12:05'), '12:05 pm'); assert.equal(clockText('00:10'), '12:10 am'); assert.equal(clockText('21:15'), '9:15 pm');

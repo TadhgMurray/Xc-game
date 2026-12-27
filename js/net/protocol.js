@@ -2,7 +2,7 @@
 // Normal races use 7-byte deterministic lockstep frames; late join / drift fallback uses
 // stateless compact binary snapshots (self-contained, zero state, ~6x smaller than JSON).
 
-import { cleanHour } from '../data/hours.js';
+import { cleanPick } from '../data/hours.js';
 import { cleanWx } from '../sim/forecast.js';
 import { clamp } from '../util.js';
 import { wholeReserve } from '../sim/athlete.js';
@@ -20,7 +20,7 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour, wx?: import('../data/climate.js').WxKind | 'random', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
+ *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
  *   speed?: number, full?: true }} Setup cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
@@ -166,8 +166,8 @@ function cleanChatLog(a) {
 const cleanPace = (s) => { const speed = cleanSpeed(s.speed); return { ...(speed !== DEF_SPEED ? { speed } : {}), ...(s.full === true ? { full: true } : {}) }; };
 /** its weather: random by what comes there, or a kind picked (one from a game of before the choice says neither) @param {Msg} s @returns {{ wx?: import('../data/climate.js').WxKind | 'random' }} */
 const wxIn = (s) => { const wx = s.wx === 'random' ? s.wx : cleanWx(s.wx); return wx ? { wx } : {}; };
-/** the time of day picked for it, where one is @param {Msg} s @returns {{ hour?: import('../data/hours.js').Hour }} */
-const hourIn = (s) => { const hour = cleanHour(s.hour); return hour ? { hour } : {}; };
+/** its time of day: random, or one picked (one from a game of before the choice says neither: its meet's own) @param {Msg} s @returns {{ hour?: import('../data/hours.js').Hour | 'random' }} */
+const hourIn = (s) => { const hour = cleanPick(s.hour); return hour ? { hour } : {}; };
 /** @param {unknown} s @param {Checks} ok @returns {Setup | null} */
 export function cleanSetup(s, ok) {
   if (!isMsg(s)) return null;

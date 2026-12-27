@@ -9,6 +9,7 @@ import { courseById, eventName, xcDist } from '../data/courses.js';
 import { REGIONS } from '../game/schedule.js';
 import { REHAB, INJURIES, NIGGLE_WORD, siteName, niggleLevel, worstNiggle, weeksOut } from '../game/training.js';
 import * as K from '../game/career.js';
+import { fieldLine } from '../game/hsFall.js';
 import * as T from '../game/track.js';
 import * as R from '../game/recruiting.js';
 import * as C from '../game/coach.js';
@@ -196,7 +197,7 @@ function meetLine(meet) {
     return `${esc(T.venueCourse(meet).name)}, ${kind}${meet.needs ? ', qualifiers only' : ''}`;
   }
   const cs = course(meet.course);
-  return `${esc(cs.name)}, ${esc(cs.place)}, ${meet.nTeams} teams${meet.champ ? ', <span class="tag red">Championship</span>' : ''}`;
+  return `${esc(cs.name)}, ${esc(cs.place)}, ${fieldLine(meet)}${meet.champ ? ', <span class="tag red">Championship</span>' : ''}`;
 }
 /** @param {Ath} e */
 function athHead(e) {

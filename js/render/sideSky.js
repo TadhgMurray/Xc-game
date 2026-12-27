@@ -34,24 +34,25 @@ function blurCopy(S, c, px) {
 /**
  * Clouds with shape: fair-weather cumulus (bright heaped tops, flat gray bases) under a clear
  * sky; a deck of stratocumulus cells with darker undersides when it's overcast, lower and darker
- * in rain. Smaller and flatter toward the horizon.
- * @param {XcScene} sc @param {SideState} S @param {number} w @param {number} h
+ * in rain. Smaller and flatter toward the horizon. z: their size, for a picture shorter than its page (the menu's: at full size
+ * only their dark undersides hung in view, over the hills).
+ * @param {XcScene} sc @param {SideState} S @param {[number, number]} size @param {number} [z]
  */
-export function makeClouds(sc, S, w, h) {
+export function makeClouds(sc, S, [w, h], z = 1) {
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 5);
   if (S.sky === 'fog') return c;
   const clear = S.sky === 'clear';
-  if (clear) for (let i = 0; i < 10 * (sc.theme.clouds ?? 1); i++) cumulus(sc, S, x, [R, w, h]);
-  else cloudDeck(sc, x, [R, w, h], S.sky === 'rain' ? 1 : 0);
+  if (clear) for (let i = 0; i < 10 * (sc.theme.clouds ?? 1); i++) cumulus(sc, S, x, [R, w, h, z]);
+  else cloudDeck(sc, x, [R, w, h, z], S.sky === 'rain' ? 1 : 0);
   return blurCopy(S, c, (S.real ? 2.4 - +clear * 0.8 : 0.6) * sc.dpr);
 }
 /**
  * One fair-weather cumulus: puffs heaped over a flat base, lit from the sun's side.
- * @param {XcScene} sc @param {SideState} S @param {CanvasRenderingContext2D} x @param {[RNG, number, number]} tile
+ * @param {XcScene} sc @param {SideState} S @param {CanvasRenderingContext2D} x @param {[RNG, number, number, number]} tile
  */
-function cumulus(sc, S, x, [R, w, h]) {
+function cumulus(sc, S, x, [R, w, h, z]) {
   const th = sc.theme, shadow = mix(th.sky[0], '#8f9aab', 0.55), lit = mix('#ffffff', th.sun[2], 0.25);
-  const t = R.next(), yb = h * (0.22 + 0.62 * Math.pow(t, 0.8)), size = (1 - t * 0.6) * R.range(40, 105);
+  const t = R.next(), yb = h * (0.22 + 0.62 * Math.pow(t, 0.8)), size = (1 - t * 0.6) * R.range(40, 105) * z;
   const cx = R.range(0, w);
   /** @type {[number, number, number][]} */
   const puffs = [];
@@ -93,12 +94,12 @@ function cumulus(sc, S, x, [R, w, h]) {
 /**
  * An overcast deck: broad darker masses first, so it isn't one even gray, then lumpy cells
  * gathered in drifts with breaks between, the far ones first so the ones overhead overlap them.
- * @param {XcScene} sc @param {CanvasRenderingContext2D} x @param {[RNG, number, number]} tile @param {number} rain
+ * @param {XcScene} sc @param {CanvasRenderingContext2D} x @param {[RNG, number, number, number]} tile @param {number} rain
  */
-function cloudDeck(sc, x, [R, w, h], rain) {
+function cloudDeck(sc, x, [R, w, h, z], rain) {
   const th = sc.theme, mass = mix(th.sky[0], '#4a525c', 0.35 + rain * 0.25);
   for (let i = 0; i < 16; i++) {
-    const cx = R.range(0, w), cy = h * R.range(0.05, 0.75), rw = R.range(150, 400), rh = rw * R.range(0.12, 0.25);
+    const cx = R.range(0, w), cy = h * R.range(0.05, 0.75), rw = R.range(150, 400) * z, rh = rw * R.range(0.12, 0.25);
     wrap(x, w, () => {
       const g = x.createRadialGradient(cx, cy, 1, cx, cy, rw);
       g.addColorStop(0, rgba(mass, 0.38)); g.addColorStop(1, rgba(mass, 0));
@@ -115,7 +116,7 @@ function cloudDeck(sc, x, [R, w, h], rain) {
   }
   cells.sort((a, b) => b[1] - a[1]);
   for (const [px, t, sd] of cells) {
-    const Rc = new RNG(sd), y = h * (0.02 + 0.86 * t), cw = lerp(130, 22, t) * Rc.range(0.6, 1.4);
+    const Rc = new RNG(sd), y = h * (0.02 + 0.86 * t), cw = lerp(130, 22, t) * Rc.range(0.6, 1.4) * z;
     const ch = cw * lerp(0.42, 0.2, t);
     const under = mix(th.sky[0], '#4f5862', 0.3 + rain * 0.22 + Rc.range(0, 0.12));
     const top = mix(th.sky[1], '#ffffff', 0.32 - rain * 0.22 + Rc.range(-0.08, 0.08));
