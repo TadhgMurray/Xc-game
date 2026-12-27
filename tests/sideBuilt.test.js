@@ -5,7 +5,7 @@ import { Solids } from '../js/render/solids.js';
 import { bldSolids } from '../js/render/chaseRoads.js';
 import { acrossFrom, bank, clearOf, paintSide, treesBefore } from '../js/render/sidePaint.js';
 import { builtOf, farBuildings, farScale, fieldBuildings } from '../js/render/sideBuilt.js';
-import { TALL, across, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
+import { TALL, across, drawLetters, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
 
 /** a course along x, so its far side is toward y below 0 */ const F = { x: 0, y: 0, tx: 1, ty: 0, edge: 2 };
 /** @param {import('../js/render/solids.js').Face[]} faces @param {object} [o] */
@@ -113,4 +113,15 @@ test('a sign has its letters on whole pixels, and as many of its words as fit', 
   assert.equal(fitting('Van Cortlandt Park', 200), 'VAN CORTLANDT PARK');
   assert.equal(fitting('Park of the Lakes', across('PARK OF THE')), 'PARK');
   assert.equal(fitting('Hopkinton', 10), '');
+});
+
+test('and each letter of a sloping sign lands on whole pixels, once', () => {
+  const g = globalThis, had = /** @type {any} */ (g).document, /** @type {number[][]} */ put = [];
+  /** @type {any} */ (g).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {} }) }) };
+  try {
+    const ctx = /** @type {any} */ ({ imageSmoothingEnabled: true, drawImage: (/** @type {any[]} */ ...a) => put.push(a.slice(-4)) });
+    drawLetters(ctx, 'MT. SAC', { x: 40.3, y: (x) => 20.7 - x * 0.1, col: '#ffffff', dpr: 1.5, k: 2 });
+    assert.equal(put.length, 6); assert.ok(put.flat().every((v) => Math.abs(v * 1.5 - Math.round(v * 1.5)) < 1e-9));
+    assert.ok(put[0][1] > put[5][1] && put.every((q, i) => !i || q[0] >= put[i - 1][0] + put[i - 1][2])); assert.equal(ctx.imageSmoothingEnabled, true);
+  } finally { /** @type {any} */ (g).document = had; }
 });

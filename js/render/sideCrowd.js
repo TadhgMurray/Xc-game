@@ -272,17 +272,19 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
   const xA = sc.sx(sA), xB = sc.sx(sB), yA = sc.ly(sA, wA), yB = sc.ly(sB, wB);
   if (xB < 0 || xA > sc.W) return;
   const lo = 0.12, hi = 0.88, dark = hash(it.k, 623) < 0.5;
+  // (along the ground as the tape goes, or that ran across the letters where the ground dips)
+  const G = [0, 1, 2, 3, 4].map((i) => { const s = sA + (i * 6.3) / 4, w = tr.widthAt(clamp(s, 0, D)) + 0.04; return [sc.sx(s), sc.ly(s, w), sc.ppm * sc.depthScale(sc.vd(s, w))]; });
   /**
    * the band of the banner from height a to b (meters, in its own scale) @param {string} col @param {number} a
    * @param {number} b
    */
-  const strip = (col, a, b) => fillPath(ctx, col, [xA, yA - a * kA, xB, yB - a * kB, xB, yB - b * kB, xA, yA - b * kA]);
+  const strip = (col, a, b) => fillPath(ctx, col, [...G.flatMap(([x, y, k]) => [x, y - a * k]), ...[...G].reverse().flatMap(([x, y, k]) => [x, y - b * k])]);
   strip(dark ? '#16305a' : '#f3f1ea', lo, hi);
   strip(dark ? '#c8102e' : '#16305a', lo, lo + 0.1);
   if (sc.pixel) {
     const a = sc.dpr, high = 0.56 * Math.min(kA, kB) * a, k = Math.floor(high / TALL), text = k && (fitting(it.text, ((xB - xA) * a * 0.94) / k) || fitting('CROSS COUNTRY', ((xB - xA) * a * 0.94) / k));
     const mid = 0.46; // (under the tape it hangs from, which dips across its top)
-    if (text) drawLetters(ctx, text, { x: (xA + xB) / 2, y: (x) => { const f = (x - xA) / (xB - xA); return yA + (yB - yA) * f - mid * (kA + (kB - kA) * f); }, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
+    if (text) drawLetters(ctx, text, { x: (xA + xB) / 2, y: (x) => { const f = clamp(((x - xA) / (xB - xA)) * 4, 0, 3.999), [, y0, k0] = G[f | 0], [, y1, k1] = G[(f | 0) + 1]; return y0 + (y1 - y0) * (f % 1) - mid * (k0 + (k1 - k0) * (f % 1)); }, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
     strip('rgba(0,0,0,0.12)', hi, hi - 0.06);
     return;
   }

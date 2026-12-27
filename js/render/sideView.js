@@ -427,7 +427,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
     const d = depthFn(s);
     if (d == null) { if (runs[runs.length - 1].length) runs.push([]); continue; }
     const u = (((s - first) / post) % 1 + 1) % 1, y = sc.ly(s,
-      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(d);
+      d) - (0.86 - 0.09 * Math.sin(Math.PI * u)) * ppm * sc.depthScale(sc.vd(s, d)); // (as wide a start is squeezed: at its own depth the tape hung low, across its banners)
     runs[runs.length - 1].push(sc.sx(s), y);
   }
   for (const r of runs) {
@@ -440,7 +440,7 @@ function drawTape(sc, ctx, [s0, s1], depthFn0, back) {
   for (let s = first; s <= s1 + post; s += post) {
     const d = depthFn(s);
     if (d == null) continue;
-    const k = sc.depthScale(d) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
+    const k = sc.depthScale(sc.vd(s, d)) * ppm, x = sc.sx(s), y = sc.ly(s, d), fi = Math.round(s / post);
     ctx.fillStyle = '#efece2';
     if (sc.pixel) pxLine(ctx, [x, y - 0.95 * k, x, y], '#efece2', 0.06 * k, sc.steady); // whole pixels, as the tape
     else ctx.fillRect(x - 0.03 * k, y - 0.95 * k, 0.06 * k, 0.95 * k);
