@@ -102,7 +102,7 @@ test('wind can freshen mid-race; snow falls and lies only when cold', () => {
   assert.equal(warm.weather.snow, 0);
 });
 
-test('the career meet preview shows the forecast the race then uses; tracks have no weather', () => {
+test('the career meet preview shows the forecast the race then uses; a track has one outdoors, and no weather without it', () => {
   const c = K.newCareer({ first: 'Wx', last: 'Test', sex: 'M', region: 'Midwest', school: HS_TEAMS.Midwest[0], archetype: 'balanced', talent: 'prospect', tactic: 'pack' });
   const e = c.sched.find((x) => x.meet && !x.meet.track);
   const fc = K.meetForecastFor(c, e.meet);
@@ -111,7 +111,7 @@ test('the career meet preview shows the forecast the race then uses; tracks have
   const r = K.buildMeet(c, e.meet);
   assert.deepEqual(r.forecast, fc);
   assert.deepEqual(r.wind, fc.wind);
-  assert.equal(meetForecast(TRACKS[0], 1), null);
+  assert.ok(!TRACKS[0].indoor && meetForecast(TRACKS[0], 1)); assert.equal(meetForecast(/** @type {any} */ (TRACKS.find((x) => x.indoor)), 1), null);
   const f = makeField(new RNG(1), { divKey: 'colM', nTeams: 2 });
   const t = new Race({ course: TRACKS[0], divKey: 'colM', distance: 5000, entrants: f.entrants, teams: f.teams, scoring: scoringFor('college'), seed: 1 });
   assert.ok(!t.weather);
