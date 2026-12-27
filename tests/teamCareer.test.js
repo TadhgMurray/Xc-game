@@ -194,7 +194,7 @@ test('team careers: data from other members is cleaned, and a result that does n
 test('team careers: a friend who joins later starts where the team is; the team goes to college together', () => {
   const def = TC.newTeamDef({ code: 'XYZ789', name: 'Late Club', region: 'Midwest', school: 1, rule: { kind: 'daily', at: 0 }, seed: 7, now: T0 });
   assert.ok(TC.canPickCollege(def, 0));
-  const pick = TC.collegeChoices()[3];
+  const pick = TC.collegeChoices(def)[3];
   def.college = pick.id;
   const g = TC.stepOf(5, 0);
   assert.equal(TC.stepPos(def, g).tier, 'college');

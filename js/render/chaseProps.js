@@ -6,6 +6,7 @@
 import { realNear } from './realBuilds.js';
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
 import { drawRope, drawStake, placed } from './kept.js';
+import { ropeOn, ropeHex } from './snow.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
 import { coachMark } from './coachFigure.js';
@@ -494,11 +495,11 @@ function spectator(v, ctx, p, who) {
 export function stake(v, ctx, it, fog) {
   const A = placed(v, it), p = v.proj(A[3], A[4], A[5]);
   if (!p || p.k < 1.5) return;
-  const w = clamp(0.028 * p.k, 1, 5), d = p.d;
-  ctx.fillStyle = fog('#ece8de', d);
+  const w = clamp(0.028 * p.k, 1, 5), d = p.d, A7 = A[7]; // (how much longer it is by a lake: chase.js ropeNew)
+  ctx.fillStyle = fog(ropeHex('#ece8de', v.lies ?? 0), d);
   if (v.sc.pp) { // whole device pixels, at least one wide: a thinner stake flickered in and out
     const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
+    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * (p.y + (A7 || 0) * p.k) + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
     v.sc.steady?.rect(X, Yt, n, Math.max(1, Yb - Yt)); // (still where it is with a runner close to it: steadyPeople.js)
@@ -522,7 +523,7 @@ const flagOf = (s) => (H1(s, 61) >= 0.35 ? '' : ['#e2231a', '#f5c400', '#1f5fbf'
  */
 export function edgeQuick(g, v, it, dd, fog, M) {
   if (it.k === 'stake') return drawStake(g, v, it, dd, fog, M, flagInt);
-  return drawRope(g, v, it, ROPE_INT, dd, fog, M);
+  return drawRope(g, v, it, ropeOn(ROPE_INT, v.lies ?? 0), dd, fog, M);
 }
 /**
  * A length of rope, sagging between the stakes (ropes.js: five points of it).
@@ -544,11 +545,11 @@ export function rope(v, ctx, it, fog) {
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
   if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1));
-  if (v.sc.pp) pxLine(ctx, pts, fog(ROPE, d0), 0.016 * k0, v.sc.steady);
+  if (v.sc.pp) pxLine(ctx, pts, fog(ropeHex(ROPE, v.lies ?? 0), d0), 0.016 * k0, v.sc.steady);
   else {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-    ctx.strokeStyle = fog(ROPE, d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
+    ctx.strokeStyle = fog(ropeHex(ROPE, v.lies ?? 0), d0); ctx.lineWidth = clamp(0.016 * k0, 1, 2.4);
     ctx.stroke();
   }
   ctx.globalAlpha = a0;
@@ -654,24 +655,6 @@ export function barrier(v, ctx, s, side, fog) {
   ctx.strokeStyle = fog('#b8bcc0', p.d); ctx.lineWidth = Math.max(1, 0.04 * p.k);
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
-
-/**
- * The start's arch. The race begins with the camera a few meters behind it, so it fades out as a leg or the banner comes
- * within ARCH_FAR meters, and is gone by ARCH_NEAR: beside the lens, a leg filled a side of the picture.
- * @param {View} v @param {Ctx} ctx @param {Fog} fog
- */
-export function startArch(v, ctx, fog) {
-  const q = spot(v, 0), hw = v.hw(-0.5) + 0.7, L = v.edge(q, -hw), R = v.edge(q, hw), c = v.cam;
-  // (the nearest point, on the ground, of the line from leg to leg: the banner is over it)
-  const dx = R[0] - L[0], dy = R[1] - L[1], u = clamp(((c.x - L[0]) * dx + (c.y - L[1]) * dy) / (dx * dx + dy * dy), 0, 1);
-  const k = clamp((Math.hypot(L[0] + dx * u - c.x, L[1] + dy * u - c.y) - ARCH_NEAR) / (ARCH_FAR - ARCH_NEAR), 0, 1);
-  if (!k) return;
-  const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * k;
-  arch(v, ctx, 0, ['START', '#1f4f9e'], fog);
-  ctx.globalAlpha = a0;
-}
-const ARCH_NEAR = 5.5, ARCH_FAR = 9;
 
 /** the letters of a banner's word, five picture's pixels high: each a stroke's x, y, width and height @type {Record<string, [number, number[][]]>} */
 const LETTERS = {

@@ -15,7 +15,7 @@ test('signing: the poll on the card is the one you join', () => {
     c.year = 4;
     const said = R.programCard(c, pid).rank;
     K.goToCollege(c, { progId: pid, schol: 'full' });
-    const d1 = Object.fromEntries(Object.entries(c.col.str).filter(([id]) => P.divOf(P.programById(id)) === 'D1'));
+    const d1 = Object.fromEntries(Object.entries(K.colStr(c)).filter(([id]) => P.divOf(P.programById(id)) === 'D1'));
     assert.equal(said, P.nationalRank(/** @type {any} */ (d1), pid), pid);
   }
 });

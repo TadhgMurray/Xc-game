@@ -20,10 +20,9 @@ import { RelayRace } from '../sim/relay.js';
 import { eventFit, hurdling } from '../sim/trackEvents.js';
 import { evMeters } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
-import { COLLEGES } from '../data/names.js';
 import * as HL from './hsLeague.js';
 import { scoringFor } from './fields.js';
-import { programById } from './programs.js';
+import { programById, COLLEGE_ROWS } from './programs.js';
 import { freshness, isObj } from './training.js';
 import { lookup } from './f2types.js';
 import { divFor } from './career.js';
@@ -745,13 +744,7 @@ function h2hAdd(d, id, won, meet, lines) {
 export function rivalName(_d, id) {
   const hs = id.startsWith('h') ? HL.schoolById(id)?.name : undefined;
   if (hs) return hs;
-  const col = COLLEGES.find((x) => `c${x[1]}` === id);
-  return nameIn(col) ?? progOf(id)?.name ?? id;
-}
-/** a team's name, the first field of its tuple in names.js @param {(string | number)[] | undefined} t */
-function nameIn(t) {
-  const n = t?.[0];
-  return typeof n === 'string' ? n : undefined;
+  return progOf(id)?.name ?? id;
 }
 
 // --- redshirts (college) --------------------------------------------------------------------
@@ -805,7 +798,7 @@ const REDRAWS = 12;
  */
 export function portalIn(d, rng, make) {
   if (d.tier !== 'college') return [];
-  const pool = COLLEGES.filter((x) => `c${x[1]}` !== d.team.id && Number(x[d.sex === 'F' ? 5 : 4]) > 0);
+  const pool = COLLEGE_ROWS.filter((x) => (x[8] ?? 'D1') === 'D1' && `c${x[1]}` !== d.team.id && Number(x[d.sex === 'F' ? 5 : 4]) > 0);
   // (this year's freshmen have only just come: the team is who was here before them)
   const slowest = Math.max(0, ...d.roster.filter((a) => a.yr > 1 || a.rsYrs).map(CO.est5k)), again = new RNG(d.seed + d.season * 8527);
   return Array.from({ length: 4 }, () => {

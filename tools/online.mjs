@@ -25,10 +25,12 @@ const TRUNK = 0.5;
 /** @typedef {{ what: 'building' | 'water' | 'trunk', i: number, from: number, to: number, x: number, y: number, meters: number[] }} OnLine
  *   i: its number in the map; from, to: the first and last meter of the race in it; x, y: the middle of that; meters: the races that do it */
 
-/** What the race really goes through or over: near x, y, and why. (None is needed now. Three courses do: Moesgaard's race runs over
+/** What the race really goes through or over: near x, y, and why. (Three courses more do, and need no line here: Moesgaard's race runs over
  * the museum's roof, Cinque Mulini's through the mills' yards and Hopkinton's through the barn, and those aren't in the maps as
  * houses, but built as what they are.) @type {Record<string, [number, number, string][]>} */
-export const KNOWN = {};
+export const KNOWN = {
+  mandria: [[491, -73, "the castle's front wing: in at its south door, along the carriage hall and out at the main door (js/render/castle.js)"]],
+};
 
 /** the distances a course is raced over: each division's, and each it has a real route for @param {any} c @returns {number[]} */
 export const distances = (c) => [...new Set([...Object.keys(DIVISIONS).map((d) => raceDistance(c, /** @type {any} */ (d))), ...Object.keys(ROUTES[c.id]?.races ?? {}).map(Number)])].filter((m) => m > 0).sort((a, b) => a - b);
