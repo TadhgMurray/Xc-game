@@ -58,7 +58,6 @@ export const KNOWN = {
   belgrade: [[451, -153, 'the course turns off a path; there is no photo to show where the path goes'], [372, -202, 'the course turns off a path; there is no photo to show where the path goes'],
     [395, -215, 'the course turns off a path; there is no photo to show where the path goes']],
   mandria: [[505, -149, 'the photo shows no paving going on'], [580, -114, 'the photo shows no paving going on']],
-  mtsac: [[299, -373, 'the course crosses the lawn'], [259, -300, 'the course crosses the lawn']],
   woodward: [[785, -234, 'the photo shows no paving going on']],
   mcalpine: [[-9, -975, 'the path ends at a shelter']],
   wakemed: [[-29, -406, 'a dead end street'], [-10, -244, 'a dead end street'], [-17, -297, 'a dead end street'], [-5, -347, 'a dead end street'], [-16, -135, 'a dead end street'],
@@ -124,12 +123,13 @@ export function looseEnds(v) {
   const onCourse = (d, p) => d < 3 && (HARD.has(terrL[p]) || terrL[p] === 'dirt');
   for (const r of [...roads, ...rails]) {
     const { q, s } = r, n = q.length, ends = [[q[s], q[s + 1]], [q[n - 2], q[n - 1]]];
+    if (r.kind === 't' || r.kind === 'b' || r.kind === 'u') continue; // (a path worn away to nothing, chaseRoads.js; a creek's dry bed; a footbridge the course runs on)
     if (Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]) < MEETS) continue; // (a loop closes on itself)
     ends.forEach(([x, y], e) => {
       const [d, p] = off(x, y);
       if (d > (r.on ? FAR : NEAR)) return;
       const m = next(r, x, y, r.rail), own = e ? away(q.slice(0, n - 4), s, x, y) : away(q, s + 4, x, y);
-      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p)) return;
+      if (m < MEETS || own < 1 || onGround(v, x, y, 1) || onCourse(d, p) || (r.kind === 'f' && d < r.w / 2 + 2)) return; // (a footbridge comes out onto the course)
       out.push({ what: r.on ? 'bridge' : r.rail ? 'rail' : 'road', x: Math.round(x), y: Math.round(y), off: Math.round(d), next: Math.round(m), kind: String(r.kind) });
     });
   }

@@ -1,0 +1,20 @@
+{
+ "id": "masterson",
+ "lap": 8409,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {},
+ "races": {
+  "5000": {
+   "who": "high school, women 5K",
+   "official": 5000.0,
+   "run": [
+    ["lap", 409, 3124],
+    ["lap", 6208, 7151],
+    ["lap", 4500, 5687],
+    ["lap", 8338, 8409]
+   ],
+   "length": 4916,
+   "source": "Bluegrass Invitational course maps, 5K (2021)"
+  }
+ }
+}
