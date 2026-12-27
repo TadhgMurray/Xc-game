@@ -422,7 +422,7 @@ void main() {
     // (thinned out close to the lens, and its far side seen from inside, a leaf at a time: by blocks half a meter wide
     // it broke into shards as the lens went through it)
     if (dot(n, e) < 0.0 && hash3(floor(vP * 6.0) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
-    if (vD < 7.0 && hash3(floor(vP * 14.0)) > smoothstep(2.0, 7.0, vD)) discard;
+    if (vD < 5.0 && hash3(floor(vP * 14.0)) > smoothstep(2.0, 5.0, vD)) discard;
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
     // (vW.w: the seam around a crown drawn up from the course, and how its faces really lie there: seen edge on, leaves on one were
