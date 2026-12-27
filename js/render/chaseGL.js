@@ -23,7 +23,8 @@ import { ROPE, inF } from './chaseProps.js';
 import { roofsOf, sheltered } from './snow.js';
 import { mtsacTrails, coursePaint } from './mtsacProps.js';
 import { PTS } from './ropes.js';
-import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
+import { SCRAPS } from '../data/roadScraps.js';
+import { bareAt, groundOf, laidAsphalt, onGround, railOut, roadPaint, shouldersOf, trackAt, trackColor, trackMarks, trackPieces, tracksOf } from './xcTracks.js';
 import { lidarOf, treeNo } from './lidar.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { WATER_STEPS, waterOf } from './skyFill.js';
@@ -1608,7 +1609,8 @@ export class GroundGL {
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
     const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
-    if (paint) this.meshes.push(paint);
+    const onRoads = roadPaint(v).length > 0; // (on the mapped roads: over them)
+    if (paint && !onRoads) this.meshes.push(paint);
     for (const o of tracksOf(v)) this.meshes.push(yield* this.marksMesh(o, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
@@ -1620,6 +1622,7 @@ export class GroundGL {
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
       if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
+      if (paint && onRoads) this.meshes.push(paint);
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true, near: 650 });
@@ -1876,7 +1879,7 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels(), v.lakes]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x
@@ -2005,7 +2008,7 @@ export class GroundGL {
     const v = this.v, G = /** @type {Ground} */ (v.gnd);
     /** @type {number[]} */ const V = [];
     /** @type {number[]} */ const I = [];
-    for (const [P, w, col, dash] of coursePaint(v)) {
+    for (const [P, w, col, dash] of [...coursePaint(v), ...roadPaint(v)]) {
       const c = rgb(col);
       let prev = -1, s = 0;
       P.forEach(([x, y], i) => {
@@ -2024,7 +2027,7 @@ export class GroundGL {
     }
     if (!I.length) return null;
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(SURF.paved), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: 260 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under
@@ -2038,6 +2041,7 @@ export class GroundGL {
     const sh = (/** @type {number} */ x, /** @type {number} */ y, /** @type {string} */ c) => rgb(shade(c, (H1(Math.round(x / 7), Math.round(y / 7)) - 0.5) * 0.025));
     let up = 0; const each = Math.min(0.004, 0.02 / L.length); // (each a hair over the one before, the last not in the air)
     for (const { rows, g } of L) {
+      const i = groundOf(v).findIndex((q) => q.rows === rows);
       const road = g.surf === 'road', [w, own] = LAID[g.surf] ?? LAID.paved, col = g.col ?? own ?? SURF[g.surf] ?? v.sc.theme.dirt;
       /** a strip of the rows' points @param {number[][][]} R @param {string} c */
       const strip = (R, c, e0 = true, e1 = true) => { // (e0, e1: whether that side is its edge)
@@ -2063,11 +2067,13 @@ export class GroundGL {
           I.push(q - 1, q, p - 1, q, p, p - 1);
         }));
       };
-      if (road) for (const e of [0, 1]) strip(rows.map((r) => {
-        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.8) / l, a[1] + ((a[1] - b[1]) * 0.8) / l];
-        return e ? [a, o] : [o, a];
-      }), ROAD.shoulder, !e, !!e);
+      if (road) for (const { rows: R, end } of shouldersOf(v, i)) strip(R, ROAD.shoulder, !end, !!end);
       strip(rows, col, !road, !road);
+      // (an island in a road: a curb of concrete all around it)
+      if (g.isle) for (const e of [0, 1]) strip(rows.map((r) => {
+        const a = r[e ? r.length - 1 : 0], b = r[e ? r.length - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, o = [a[0] + ((a[0] - b[0]) * 0.3) / l, a[1] + ((a[1] - b[1]) * 0.3) / l];
+        return e ? [a, o] : [o, a];
+      }), '#bdb9ac', false, false);
       up++;
       // (no curb: a strip of the grit between the two along each side, its own edges in and out a hand or two from place to place)
       if (g.worn) for (const e of [0, 1]) strip(rows.map((r) => {
