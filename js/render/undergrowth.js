@@ -19,13 +19,6 @@ export const [BUSH, SAPLING, POLE, DARK, FERN] = [0, 1, 2, 3, 4];
 /** a hash of integers to [0, 1) @param {number} a @param {number} b */
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
-/** @param {{ x0: number, y0: number, nx: number, ny: number, q: string }} B @returns {Brush} */
-export function brushOf(B) {
-  const s = atob(B.q), q = new Uint8Array(B.nx * B.ny);
-  for (let i = 0; i < q.length; i++) { const c = s.charCodeAt(i >> 1); q[i] = i & 1 ? c >> 4 : c & 15; }
-  return { ...B, q };
-}
-
 /**
  * Where it all stands. @param {Brush} B @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hwL: ArrayLike<number>, n: number }} way
  * @param {Float32Array} T its trees (treesFlat)

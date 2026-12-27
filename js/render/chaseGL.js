@@ -26,7 +26,7 @@ import { bareAt, groundOf, onGround, railOut, trackAt, trackColor, trackMarks, t
 import { lidarOf, treeNo } from './lidar.js';
 import { WOOD_NEAR, WoodHide } from './woodHide.js';
 import { AH, AW } from './brushArt.js';
-import { BV, brushOf, setDown, treesFlat } from './undergrowth.js';
+import { BV, setDown, treesFlat } from './undergrowth.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
 import { joined, meshOf, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
@@ -1876,13 +1876,13 @@ export class GroundGL {
 
   /** what grows under the trees, begun on a worker (undergrowth.js); null: no trees */
   underJob() {
-    const v = this.v, th = v.sc.theme, B = /** @type {any} */ (globalThis).__BRUSH, bare = th.trees === 'bare';
+    const v = this.v, th = v.sc.theme, L = lidarOf(v.sc.course.id), bare = th.trees === 'bare';
     if (!v.aTrees?.size) return null;
     const leaves = (th.trees === 'conifer' ? ['#4c6e40', '#567a46', '#44643e', '#647e46'] : bare ? ['#7e6a50', '#8a7656', '#6c6248', '#5a6638'] :
       th.trees === 'autumn' || th.leaves ? ['#5f7a38', '#6c8038', '#4f7034', '#7c8840', '#587836', '#4c6c36', '#66803a', '#a8883c'] : ['#54782f', '#608236', '#4a6c30', '#6c8840']).map(rgb);
     const { X, Y, hwL, n } = v.ways();
-    return this.job('under', [B ? brushOf(B) : null, { X, Y, hwL, n }, treesFlat(v.aTrees.values()),
-      { az: th.sun[0] * Math.PI * 2, bare, leaves, water: lidarOf(v.sc.course.id)?.osm?.water ?? [] }]);
+    return this.job('under', [L?.brush ?? null, { X, Y, hwL, n }, treesFlat(v.aTrees.values()),
+      { az: th.sun[0] * Math.PI * 2, bare, leaves, water: L?.osm?.water ?? [] }]);
   }
   /** its mesh, the shade it is all in and the woods that hide what is behind them, from that @param {any} r @returns {Generator<unknown, Mesh[]>} */
   *underMeshes({ hide, g, shade: M, art }) {

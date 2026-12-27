@@ -12,7 +12,8 @@ import { Corners, Indices } from './corners.js';
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
- *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
+ *   box: [number, number, number, number], osm: OsmFeat | null,
+ *   brush: import('./undergrowth.js').Brush | null }} Lidar brush: how thick it is under the trees, where that was measured
  *   box: the photo's ground, x0 y0 x1 y1; osm: its roads and buildings, where they've been gathered; bytes: the photo's
  *   file as it came, for the worker to decode its pixels from (chaseGL.js photoOf) without fetching it again */
 
@@ -431,6 +432,130 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   wartburg: () => import('../data/built/wartburg.js'),
   woodward: () => import('../data/built/woodward.js'),
 });
+/** the venues whose brush was measured under their trees (tools/lidar/brush.py), each its data module @typedef {{ x0: number, y0: number, nx: number, ny: number, q: string }} BrushText */
+const BRUSH_HAS = /** @type {Record<string, () => Promise<{ BRUSH: BrushText }>>} */ ({
+  agripark: () => import('../data/brush/agripark.js'),
+  amend: () => import('../data/brush/amend.js'),
+  ames: () => import('../data/brush/ames.js'),
+  angelmounds: () => import('../data/brush/angelmounds.js'),
+  apalachee: () => import('../data/brush/apalachee.js'),
+  arcade: () => import('../data/brush/arcade.js'),
+  ashton: () => import('../data/brush/ashton.js'),
+  balboa: () => import('../data/brush/balboa.js'),
+  bartlett: () => import('../data/brush/bartlett.js'),
+  belfast: () => import('../data/brush/belfast.js'),
+  belmont: () => import('../data/brush/belmont.js'),
+  bethpage: () => import('../data/brush/bethpage.js'),
+  bigspring: () => import('../data/brush/bigspring.js'),
+  blueriver: () => import('../data/brush/blueriver.js'),
+  bluesky: () => import('../data/brush/bluesky.js'),
+  bostick: () => import('../data/brush/bostick.js'),
+  bourbon: () => import('../data/brush/bourbon.js'),
+  bowdoin: () => import('../data/brush/bowdoin.js'),
+  brookside: () => import('../data/brush/brookside.js'),
+  bucknell: () => import('../data/brush/bucknell.js'),
+  cabell: () => import('../data/brush/cabell.js'),
+  calvin: () => import('../data/brush/calvin.js'),
+  carleton: () => import('../data/brush/carleton.js'),
+  cave: () => import('../data/brush/cave.js'),
+  choctaw: () => import('../data/brush/choctaw.js'),
+  colfax: () => import('../data/brush/colfax.js'),
+  cottonwood: () => import('../data/brush/cottonwood.js'),
+  crystal: () => import('../data/brush/crystal.js'),
+  dannehl: () => import('../data/brush/dannehl.js'),
+  deerfield: () => import('../data/brush/deerfield.js'),
+  detweiller: () => import('../data/brush/detweiller.js'),
+  devens: () => import('../data/brush/devens.js'),
+  flagstaff: () => import('../data/brush/flagstaff.js'),
+  forestakers: () => import('../data/brush/forestakers.js'),
+  fortdodge: () => import('../data/brush/fortdodge.js'),
+  franklin: () => import('../data/brush/franklin.js'),
+  fredonia: () => import('../data/brush/fredonia.js'),
+  galway: () => import('../data/brush/galway.js'),
+  ganscreek: () => import('../data/brush/ganscreek.js'),
+  gardner: () => import('../data/brush/gardner.js'),
+  gcsu: () => import('../data/brush/gcsu.js'),
+  genesee: () => import('../data/brush/genesee.js'),
+  ggp: () => import('../data/brush/ggp.js'),
+  goddard: () => import('../data/brush/goddard.js'),
+  grahamcreek: () => import('../data/brush/grahamcreek.js'),
+  griak: () => import('../data/brush/griak.js'),
+  harkness: () => import('../data/brush/harkness.js'),
+  haywardhs: () => import('../data/brush/haywardhs.js'),
+  hershey: () => import('../data/brush/hershey.js'),
+  highland: () => import('../data/brush/highland.js'),
+  holmdel: () => import('../data/brush/holmdel.js'),
+  hopkinton: () => import('../data/brush/hopkinton.js'),
+  houghton: () => import('../data/brush/houghton.js'),
+  hpa: () => import('../data/brush/hpa.js'),
+  iveyredmon: () => import('../data/brush/iveyredmon.js'),
+  johnhunt: () => import('../data/brush/johnhunt.js'),
+  kearney: () => import('../data/brush/kearney.js'),
+  kenyon: () => import('../data/brush/kenyon.js'),
+  khp: () => import('../data/brush/khp.js'),
+  killens: () => import('../data/brush/killens.js'),
+  lehigh: () => import('../data/brush/lehigh.js'),
+  liu: () => import('../data/brush/liu.js'),
+  lockhaven: () => import('../data/brush/lockhaven.js'),
+  masterson: () => import('../data/brush/masterson.js'),
+  mcalpine: () => import('../data/brush/mcalpine.js'),
+  milliken: () => import('../data/brush/milliken.js'),
+  mis: () => import('../data/brush/mis.js'),
+  monu: () => import('../data/brush/monu.js'),
+  natchitoches: () => import('../data/brush/natchitoches.js'),
+  newhall: () => import('../data/brush/newhall.js'),
+  oahu: () => import('../data/brush/oahu.js'),
+  oakville: () => import('../data/brush/oakville.js'),
+  oatlands: () => import('../data/brush/oatlands.js'),
+  obetz: () => import('../data/brush/obetz.js'),
+  ohiontr: () => import('../data/brush/ohiontr.js'),
+  oldsettlers: () => import('../data/brush/oldsettlers.js'),
+  osage: () => import('../data/brush/osage.js'),
+  osu: () => import('../data/brush/osu.js'),
+  panorama: () => import('../data/brush/panorama.js'),
+  parkhurst: () => import('../data/brush/parkhurst.js'),
+  pennstate: () => import('../data/brush/pennstate.js'),
+  penrose: () => import('../data/brush/penrose.js'),
+  pierce: () => import('../data/brush/pierce.js'),
+  polegreen: () => import('../data/brush/polegreen.js'),
+  pomona: () => import('../data/brush/pomona.js'),
+  ponaganset: () => import('../data/brush/ponaganset.js'),
+  principia: () => import('../data/brush/principia.js'),
+  queensbury: () => import('../data/brush/queensbury.js'),
+  reno: () => import('../data/brush/reno.js'),
+  ridges: () => import('../data/brush/ridges.js'),
+  rimrock: () => import('../data/brush/rimrock.js'),
+  riverside: () => import('../data/brush/riverside.js'),
+  rutledge: () => import('../data/brush/rutledge.js'),
+  rvxc: () => import('../data/brush/rvxc.js'),
+  salem: () => import('../data/brush/salem.js'),
+  sandersferry: () => import('../data/brush/sandersferry.js'),
+  saukie: () => import('../data/brush/saukie.js'),
+  shelby: () => import('../data/brush/shelby.js'),
+  silvercreek: () => import('../data/brush/silvercreek.js'),
+  spokane: () => import('../data/brush/spokane.js'),
+  stanfordgc: () => import('../data/brush/stanfordgc.js'),
+  stjames: () => import('../data/brush/stjames.js'),
+  stlawrence: () => import('../data/brush/stlawrence.js'),
+  stolaf: () => import('../data/brush/stolaf.js'),
+  sunkenmeadow: () => import('../data/brush/sunkenmeadow.js'),
+  thetford: () => import('../data/brush/thetford.js'),
+  toka: () => import('../data/brush/toka.js'),
+  tomsawyer: () => import('../data/brush/tomsawyer.js'),
+  toro: () => import('../data/brush/toro.js'),
+  ungxc: () => import('../data/brush/ungxc.js'),
+  unm: () => import('../data/brush/unm.js'),
+  vcp: () => import('../data/brush/vcp.js'),
+  wartburg: () => import('../data/brush/wartburg.js'),
+  watts: () => import('../data/brush/watts.js'),
+  westwindsor: () => import('../data/brush/westwindsor.js'),
+  whitetail: () => import('../data/brush/whitetail.js'),
+  wingate: () => import('../data/brush/wingate.js'),
+  woodward: () => import('../data/brush/woodward.js'),
+  yankton: () => import('../data/brush/yankton.js'),
+  youthtowne: () => import('../data/brush/youthtowne.js'),
+  zimmer: () => import('../data/brush/zimmer.js'),
+});
 /** whether a venue's buildings are partly those (for its credit) @param {string} id */
 export const hasBuilt = (id) => !!BUILT_HAS[id];
 /** where each venue's land, trees and photo come from (for the course atlas), when not USGS 3DEP LiDAR and NAIP */
@@ -491,15 +616,15 @@ const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesg
 /** Each venue loaded, compact (its heights as stored, two bytes a cell; its trees): the module's own copy, base64 text,
  * is let go once read. DONE, the venue unpacked with its photograph (tens of MB), is kept for the last few venues
  * only, and unpacked again from here if one comes back (a career visits dozens of courses).
- * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }>} */
+ * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null, B: import('./undergrowth.js').Brush | null }>} */
 const RAW = new Map();
 const KEEP = 4;
 
 /** @param {string} id @param {HTMLImageElement | null} ph @param {Blob | null} [bytes] */
 function unpack(id, ph, bytes = null) {
-  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
+  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null, B: import('./undergrowth.js').Brush | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
   for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
-  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, bytes, box: L.box ?? OLDBOX[id], osm: r.O });
+  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, bytes, box: L.box ?? OLDBOX[id], osm: r.O, brush: r.B });
   for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
 }
 
@@ -554,6 +679,19 @@ function decodeLidarBin(u) {
     }
   }
   return { L, D, T };
+}
+/** @param {BrushText} B @returns {import('./undergrowth.js').Brush} */
+export function brushOf(B) {
+  const s = atob(B.q), q = new Uint8Array(B.nx * B.ny);
+  for (let i = 0; i < q.length; i++) { const c = s.charCodeAt(i >> 1); q[i] = i & 1 ? c >> 4 : c & 15; }
+  return { x0: B.x0, y0: B.y0, nx: B.nx, ny: B.ny, q };
+}
+/** what grows under the trees, as packed (tools/lidar/pack.mjs packBrush) @param {Uint8Array} u @returns {import('./undergrowth.js').Brush} */
+export function decodeBrushBin(u) {
+  if (u[0] !== 66 || u[1] !== 82 || u[2] !== 83 || u[3] !== 49) throw new Error('bad brush magic');
+  const d = new DataView(u.buffer, u.byteOffset, u.byteLength), nx = d.getUint16(8, true), ny = d.getUint16(10, true), q = new Uint8Array(nx * ny);
+  for (let i = 0; i < q.length; i++) { const c = u[12 + (i >> 1)]; q[i] = i & 1 ? c >> 4 : c & 15; }
+  return { x0: d.getInt16(4, true), y0: d.getInt16(6, true), nx, ny, q };
 }
 /** Decode OSM1 binary road/building/rail payload @param {Uint8Array} u @returns {OsmFeat} */
 export function decodeOsmBin(u) {
@@ -674,6 +812,12 @@ export function loadLidar(id) {
     if (!canBin()) return mod();
     try { return fetch(new URL(`data/built/${id}.bin.gz`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then((b) => decodeOsmBin(b).blds) : mod())).catch(mod); } catch { return mod(); }
   };
+  /** @returns {Promise<import('./undergrowth.js').Brush | null>} */
+  const fetchBrush = () => {
+    const mod = () => BRUSH_HAS[id]().then((m) => brushOf(m.BRUSH)).catch(() => null);
+    if (!canBin()) return mod();
+    try { return fetch(new URL(`data/brush/${id}.bin.gz`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then(decodeBrushBin) : mod())).catch(mod); } catch { return mod(); }
+  };
   const fetchLidar = () => {
     if (canBin()) {
       try {
@@ -684,12 +828,12 @@ export function loadLidar(id) {
     return Promise.resolve(null);
   };
   const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : !BUILT_HAS[id] ? fetchOsm() : Promise.all([fetchOsm(), fetchBuilt()]).then(([O, B]) => O && { ...O, blds: [...O.blds, ...B] });
-  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm]).then(async ([dec, O]) => {
-    if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O }); return; }
+  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm, RAW.has(id) || !BRUSH_HAS[id] ? null : fetchBrush()]).then(async ([dec, O, B]) => {
+    if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O, B }); return; }
     const m = await h();
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     if (typeof L.dem !== 'string') throw new Error('LiDAR module already read');
-    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
+    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O, B });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
   const ground = moreGround(id).catch(() => {}); // (without it the course is drawn all the same)

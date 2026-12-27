@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { OPEN, viewOf } from '../tools/structures.mjs';
-import { lidarOf } from '../js/render/lidar.js';
+import { brushOf, lidarOf } from '../js/render/lidar.js';
 import { raceDistance } from '../js/data/courses.js';
-import { PN, brushOf, plantUnder, treesFlat } from '../js/render/undergrowth.js';
+import { PN, plantUnder, treesFlat } from '../js/render/undergrowth.js';
 
 /** how far a point is past the course's edge (m; 99: far off) @param {any} w */
 function edgeTo(w) {
