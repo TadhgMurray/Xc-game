@@ -8,6 +8,7 @@ import { bakeAhead } from './bakeCache.js';
 import { bakedKey, groundTiles } from './chaseScenery.js';
 import { lineSteps, skyPanoSteps, treeSpriteSteps } from './chaseBaked.js';
 import { themeIn } from './light.js';
+import { dayCourse } from './dayLook.js';
 import { artScale, styleFrom } from './pixel.js';
 import { treeKindsOf } from './backdrop.js';
 import { Scene } from './scene.js';
@@ -24,9 +25,10 @@ export function noteShape(W, Hv) {
   if (JSON.stringify(store.get(KEY)) !== JSON.stringify(s)) store.set(KEY, s);
 }
 
-/** @param {any} course @param {import('../data/hours.js').Hour} [hour] the light it is run in @returns {Generator<unknown, void>} */
-export function* picturesAhead(course, hour = 'day') {
+/** @param {any} course @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known @returns {Generator<unknown, void>} */
+export function* picturesAhead(course, hour = 'day', wx = null) {
   if (course.track || course.indoor) return;
+  course = dayCourse(course, wx);
   const win = windowNow(), had = /** @type {Shape | null} */ (store.get(KEY));
   const at = had && had.W > 0 && had.Hv > 0 && String(had.win) === String(win) ? had : null;
   // (as Scene.resize has it, for a race across the whole window)
