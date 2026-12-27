@@ -332,6 +332,8 @@ export const ROUTES = /** @type {any} */ ({
       8000: {"run":[[4,1636],3,[3774,4615],1,[451,5000]],"by":"English National course map, 8 km: a medium lap and a large one, fitted to the mapped paths and ponds"},
       10000: {"run":[[4,4615],1,[451,5000]],"by":"English National course map, 10 km: two large laps, fitted to the mapped paths and ponds"},
       12000: {"run":[[4,1635],3,[3774,4615],1,[451,4615],1,[451,5000]],"by":"English National course map, 12 km: a medium lap and two large ones, fitted to the mapped paths and ponds"} } },
+  pennstate: { pieces: [["The Early Turn","grass",9,[36.63,57.49,36.25,57.36,35.86,57.25,35.47,57.16,35.08,57.08,34.7,56.98,34.34,56.8,34.05,56.54,33.88,56.18,33.82,55.79,33.85,55.4,33.98,55.02,34.2,54.7,34.51,54.45,34.87,54.28,35.26,54.2,35.66,54.18,36.06,54.18,36.46,54.16,36.86,54.14,37.26,54.1,37.66,54.06,38.05,54.01,38.45,53.96,38.85,53.91,39.44,53.83],[[0,359.3],[20,359.3],[40,359.1],[60,358.3],[80,358.2],[100,358.4],[120,359],[140,357.5],[153,357.5]]]],
+    races: { 6000: {"run":[[338,3305],[5272,5785],0,[6320,8707]],"by":"Penn State's own 6K course map, drawn by the university's Gould Center for Geography"} } },
   penrose: { pieces: [],
     races: { 5000: {"run":[[287,5287]],"by":"CHSAA state championships course maps of 2026 and 2015, traced on the NAIP photo"} } },
   pierce: { pieces: [],

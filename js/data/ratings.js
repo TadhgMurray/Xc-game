@@ -204,7 +204,7 @@ calvin 5000 1pd9qxxr7tgbn 44 4 13 0 -6 32
 calvin 6000 1pd9qxx1663qtg 45 6 13 0 -6 33
 calvin 8000 1pd9qxx1j5wf69 45 5 13 0 -6 33
 pennstate 4023 1dmx85l 50 13 10 0 -5 32
-pennstate 6000 1dmx85l 47 10 10 0 -5 32
+pennstate 6000 1dmx85l1jobslx 41 3 10 0 -4 32
 pennstate 8369 1dmx85l 41 3 10 0 -5 32
 thetford 5020 18x83nn 84 24 21 0 -4 43
 principia 5000 1495qct17ojrvl 35 5 15 0 -9 24

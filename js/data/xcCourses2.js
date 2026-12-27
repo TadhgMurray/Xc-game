@@ -3140,7 +3140,8 @@ export const XC_COURSES_2 = [
     // drawing with a scale bar: laid on OpenStreetMap's streets (their drawn edges 4 m from the center lines, as they should be), its
     // quarter mile bar comes to 402.5 m (402.3). The line is the map's own, 8372 m as drawn against 8369, moved 2.3 m on average and 9.3
     // at most around trees that the laser scan shows and off the lanes: 8273 m, stretched 1.2%. All ten half mile marks fall within 80 m
-    // of where they should. The first 338 m join the finish back to the start and are run only in races longer than 5.2 miles. High
+    // of where they should. The first 338 m join the finish back to the start and are run only in races longer than 5.2 miles. The
+    // women's 6K is from the same office's map of it (tools/routes/pennstate.json). High
     // school races are 2.5 miles, as a 5K would start across a pond
     lap: 8707, dist: { hs: 4023, colM: 8369, colW: 6000, proM: 8369, proW: 6000 }, rough: 1.03, mud: 0.22, temp: 12, weather: 'clear',
     elev: [[0, 368.3], [20, 368.1], [40, 368.5], [60, 369.1], [80, 369.4], [100, 369.9], [120, 370.6], [140, 371.2], [160, 371.2], [180, 371.6],
