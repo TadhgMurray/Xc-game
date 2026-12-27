@@ -9,7 +9,7 @@
 /**
  * One structure: what it is, its faces, and for one that carries something (a bridge, a stair) its ends, each where it
  * must meet the ground or another structure. foot: the ground it covers (trees, fans and brush keep off it).
- * @typedef {{ kind: string, name: string, faces: Face[], ends: { p: P3, to: string, r?: number }[], foot: [number, number][][], panes?: import('./panes.js').Panes[], sun?: SunIn }} Structure
+ * @typedef {{ kind: string, name: string, faces: Face[], ends: { p: P3, to: string, r?: number }[], foot: [number, number][][], panes?: import('./panes.js').Panes[], sun?: SunIn, close?: Face[] }} Structure close: what of it is only drawn from near by (chaseGL.js)
  * @typedef {{ faces: Face[], L: Float32Array, N: number, W: number }} SunIn the sun that comes into a barn: on what it falls, and how much of a runner is in it, by where they are (barn.js)
  */
 /** @typedef {string | ((k: number) => string)} Col a color, or one for each side of a loft */
