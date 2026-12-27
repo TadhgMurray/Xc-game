@@ -7,6 +7,7 @@ import { clamp } from '../util.js';
 import { Corners } from './corners.js';
 import { rnd as H1 } from './pixelGround.js';
 import { Solids, meshOf } from './solids.js';
+import { onAsphalt, onLaid } from './xcTracks.js';
 
 const S = 13;
 const ASPHALT = { m: '#55585b', l: '#5c5f62', p: '#5f6164', s: '#696a6b' };
@@ -78,10 +79,10 @@ function sample(xy, bridge, hz, ends = null, half = 0) {
  * The sampled line with only the points it needs: where it is straight and even, a point every 2 m drew the same strip
  * as one every 40 (a long way of road was most of the 3D picture's triangles). A point is kept where the line through
  * it bends, or (high: what isn't laid on the land after, drape.js) its height does, by more than a few centimeters.
- * @param {ReturnType<typeof sample>} q @param {boolean} high
+ * @param {ReturnType<typeof sample>} q @param {boolean} high @param {(l: number) => number} [wider] how much wider it is at a place along it
  * @returns {ReturnType<typeof sample>}
  */
-function thin(q, high) {
+function thin(q, high, wider = undefined) {
   const m = q.x.length, keep = [0];
   let i = 0;
   while (i < m - 1) {
@@ -91,7 +92,7 @@ function thin(q, high) {
       let ok = true;
       for (let k = i + 1; k < t && ok; k++) {
         const f = (q.L[k] - q.L[i]) / ((q.L[t] - q.L[i]) || 1);
-        if (Math.abs(((q.x[k] - q.x[i]) * dy - (q.y[k] - q.y[i]) * dx) / d) > 0.08 || high && Math.abs(q.z[k] - (q.z[i] + dz * f)) > 0.06) ok = false;
+        if (Math.abs(((q.x[k] - q.x[i]) * dy - (q.y[k] - q.y[i]) * dx) / d) > 0.08 || high && Math.abs(q.z[k] - (q.z[i] + dz * f)) > 0.06 || wider && Math.abs(wider(q.L[k]) - (wider(q.L[i]) + (wider(q.L[t]) - wider(q.L[i])) * f)) > 0.05) ok = false;
       }
       if (!ok) break;
       j = t;
@@ -102,8 +103,31 @@ function thin(q, high) {
   return { x: pick(q.x), y: pick(q.y), z: pick(q.z), nx: pick(q.nx), ny: pick(q.ny), L: pick(q.L) };
 }
 
+/** the least two ways' widths differ by for the step between them to be drawn out (m), how far along for each meter of it, and at least and most */
+const STEP = 0.6, DRAWN = 12, LEAST = 12, MOST = 45;
 /**
- * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][], water?: number[][] }} osm @param {(x: number, y: number) => number} hz
+ * Where a road goes on as another way of another width, the narrower opens out to it over some way, as a lane begins: a road stepped out or
+ * in square there. By which road: half of what it is wider by at its start, over how many meters, and at its end.
+ * @param {any[][]} roads @returns {Map<number, [number, number, number, number]>} */
+export function tapers(roads) {
+  /** @type {Map<string, [number, number][]>} the ends at each place: which road, and 0 its start or 1 its end */ const at = new Map();
+  roads.forEach((r, i) => {
+    if (!'mlps'.includes(r[0])) return;
+    for (const e of [0, 1]) { const n = r.length, k = e ? `${Math.round(r[n - 2])}|${Math.round(r[n - 1])}` : `${Math.round(r[3])}|${Math.round(r[4])}`; const L = at.get(k); if (L) L.push([i, e]); else at.set(k, [[i, e]]); }
+  });
+  /** @type {Map<number, [number, number, number, number]>} */ const out = new Map();
+  for (const L of at.values()) {
+    if (L.length !== 2 || L[0][0] === L[1][0]) continue; // (a junction)
+    const [a, b] = roads[L[0][0]][1] < roads[L[1][0]][1] ? L : [L[1], L[0]], r = roads[a[0]], d = roads[b[0]][1] - r[1];
+    if (d < STEP || r[2] & 2) continue; // (a bridge's walls stand where they are)
+    let len = 0; for (let k = 3; k + 3 < r.length; k += 2) len += Math.hypot(r[k + 2] - r[k], r[k + 3] - r[k + 1]);
+    const t = out.get(a[0]) ?? [0, 1, 0, 1]; t[a[1] * 2] = d / 2; t[a[1] * 2 + 1] = Math.max(1, Math.min(len, MOST, Math.max(LEAST, d * DRAWN))); out.set(a[0], t);
+  }
+  return out;
+}
+
+/**
+ * The roads' asphalt and their paint, and the railroads. @param {{ roads: any[][], rails?: number[][], water?: number[][], laid?: Float64Array, scraps?: number[][] }} osm laid: laidAsphalt, scraps: roadScraps.js, @param {(x: number, y: number) => number} hz
  * @returns {{ road: { V: Float32Array, I: Uint32Array, on: Float32Array }, paint: { V: Float32Array, I: Uint32Array, on: Float32Array }, lanes: Lane[], bridges: import('./solids.js').Structure[] }}
  *   bridges: what holds up those on one, and their walls; on: per corner of road and paint, how far over the land it is,
  *   NaN on a bridge (drape.js, which lays the rest on the land all over: here only the corners are)
@@ -120,13 +144,13 @@ export function roadGeom(osm, hz) {
    * @param {number[]} II @param {number[] | null} dash [on, period] meters */
   const strip = (q, o0, o1, c, lift, VV, II, dash = null, worn = 0) => { // (worn: -1 or 1, which side of it is a worn edge: chaseGL.js uWorn)
     const O = VV === V ? on : pon, wears = worn !== 0 && !up;
-    const side = worn < 0 ? o0 : o1, edge = wears ? side : NaN, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
+    const side = worn < 0 ? o0 : o1, inner = wears ? o1 - o0 : 99; // (its worn side, and how far in from it the other is)
     let prev = -1;
     for (let k = 0; k < q.x.length; k++) {
       if (dash && (q.L[k] % dash[1]) > dash[0] && k) { prev = -1; continue; }
       const b = VV.length / S;
-      for (const o of [o0, o1]) {
-        const d = o === edge ? 0 : inner;
+      for (const i of [o0, o1]) {
+        const d = wears && i === side ? 0 : inner, o = wide && Math.abs(i) >= wide.hw - 1.9 ? i + Math.sign(i) * wide.at(q.L[k]) : i;
         const x = q.x[k] + q.nx[k] * o, y = q.y[k] + q.ny[k] * o;
         O.push(up ? NaN : lift);
         VV.push(x, y, (up ? q.z[k] : hz(x, y)) + lift, c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 1 + d);
@@ -177,15 +201,40 @@ export function roadGeom(osm, hz) {
    * a field, or across the road it goes over; it is laid on the land as the road beside it is. @param {ReturnType<typeof sample>} q @param {number} o */
   const flat = (q, o) => q.x.every((x, k) => q.z[k] - hz(x, q.y[k]) < 0.9 && !(osm.water && inWater(osm.water, x, q.y[k], o + 6)));
   let way = 0, /** whether the way being made is a bridge */ up = false;
+  /** how much farther out the edges of the way being made are, at a place along it (tapers), and half its own width @type {{ hw: number, at: (l: number) => number } | null} */ let wide = null;
+  const taper = tapers(osm.roads);
   /** a lane's line: at the land's own height there, not the road's middle's @param {ReturnType<typeof sample>} q @param {number} o */
   const along = (q, o) => (up || !o ? q : { ...q, z: q.x.map((x, k) => hz(x + q.nx[k] * o, q.y[k] + q.ny[k] * o)) });
+  const under = osm.laid?.length ? onLaid(osm.laid) : () => false;
+  /** the lengths of a sampled line that show at o from its middle: not over another road's asphalt, where a shoulder or an edge line was a curb
+   * across the road @param {ReturnType<typeof sample>} q @param {number} o @param {number} i which road @param {boolean} [gap] those instead
+   * where the other road's asphalt begins within the shoulder: grass showed in the gap between them @returns {ReturnType<typeof sample>[]} */
+  const shown = (q, o, i, gap = false) => {
+    const m = q.x.length, clear = (/** @type {number} */ k) => { const w = o + (wide && o ? Math.sign(o) * wide.at(q.L[k]) : 0), x = q.x[k] + q.nx[k] * w, y = q.y[k] + q.ny[k] * w; const own = up || !onAsphalt(osm.roads, x, y, i) && !under(x, y); if (!gap) return own; const e = w - Math.sign(o) * 0.5, a = q.x[k] + q.nx[k] * e, b = q.y[k] + q.ny[k] * e; return !own && !onAsphalt(osm.roads, a, b, i) && !under(a, b); };
+    /** @type {ReturnType<typeof sample>[]} */ const runs = [];
+    for (let k = 0; k < m; k++) {
+      if (!clear(k)) continue;
+      const a = k; while (k + 1 < m && clear(k + 1)) k++;
+      if (k > a) { const cut = (/** @type {number[]} */ v) => v.slice(a, k + 1); runs.push({ x: cut(q.x), y: cut(q.y), z: cut(q.z), nx: cut(q.nx), ny: cut(q.ny), L: cut(q.L) }); }
+    }
+    return runs;
+  };
+  // the scraps of grass between roads that run together: paved, as the roads around them are
+  for (const p of osm.scraps ?? []) {
+    const c = rgb(ASPHALT.s), a = V.length / S;
+    for (let k = 0; k < p.length; k += 2) { on.push(0); V.push(p[k], p[k + 1], hz(p[k], p[k + 1]), c[0], c[1], c[2], 0, 0, 0, 0, 0, 0, 100); }
+    for (let k = 2; k < p.length / 2; k++) I.push(a, a + k - 1, a + k);
+  }
   const white = rgb('#e8e6de'), yellow = rgb('#d9b23a'), shoulder = rgb(ROAD.shoulder);
   for (const r of osm.roads) {
     const [kind, w, flags] = r, xy = r.slice(3), hw = w / 2;
     let e = ends[way++], q0 = sample(xy, !!(flags & 2), hz, e, hw + 1.1);
     if (e && kind !== 'f' && flat(sample(xy, true, hz, e), hw)) { e = null; q0 = sample(xy, false, hz); }
-    const q = thin(q0, !!e || kind === 'd');
+    let q = thin(q0, !!e || kind === 'd');
     up = !!e;
+    const tp = taper.get(way - 1), T = q0.L[q0.L.length - 1];
+    wide = tp ? { hw, at: (l) => Math.max(0, tp[0] * (1 - l / tp[1]), tp[2] * (1 - (T - l) / tp[3])) } : null;
+    if (tp && !e) q = thin(q0, false, wide?.at);
     if (kind === 'f') { if (e) pathBridge(B, q0, { hw, high: !!(flags & 4), steep: !!(flags & 16) }, e, hz); continue; }
     if (kind === 't') { trail(q0, hw, rgb(flags & 8 ? TRAIL.paved : TRAIL.dirt), !!(flags & 4)); continue; }
     if (kind === 'b') { trail(q0, hw, rgb(TRAIL.bed), false); continue; } // (a creek's bed, dry most of the year)
@@ -194,20 +243,22 @@ export function roadGeom(osm, hz) {
     if (kind === 'd') { racetrack(q, hw, white); continue; }
     const col = rgb(/** @type {Record<string, string>} */ (ASPHALT)[kind] ?? ASPHALT.s);
     // the asphalt, a little wider than its lanes: a shoulder of gravel either side
-    strip(q, -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
+    for (const e of [-1, 1]) for (const s of shown(q0, e * (hw + 0.6), way - 1, true)) strip(thin(s, false), e < 0 ? -hw - 0.65 : hw, e < 0 ? -hw : hw + 0.65, col, 0, V, I);
+    for (const s of shown(q0, -hw - 0.6, way - 1)) strip(thin(s, up), -hw - 1.2, -hw, shoulder, 0, V, I, null, -1);
     strip(q, -hw, hw, col, 0, V, I);
-    strip(q, hw, hw + 1.2, shoulder, 0, V, I, null, 1);
+    for (const s of shown(q0, hw + 0.6, way - 1)) strip(thin(s, up), hw, hw + 1.2, shoulder, 0, V, I, null, 1);
     if (kind === 'm' || kind === 'l') {
       const sh = kind === 'm' ? 1.8 : 0.6, n = Math.max(1, Math.round((w - 2 * sh) / 3.7)), lw = (w - 2 * sh) / n;
       // (one-way: traffic along the way; on the right, its left edge yellow)
-      strip(q, hw - sh - 0.08, hw - sh + 0.08, white, 0, PV, PI);
-      strip(q, -hw + sh - 0.08, -hw + sh + 0.08, yellow, 0, PV, PI);
+      for (const s of shown(q0, hw - sh, way - 1)) strip(thin(s, up), hw - sh - 0.08, hw - sh + 0.08, white, 0, PV, PI);
+      for (const s of shown(q0, -hw + sh, way - 1)) strip(thin(s, up), -hw + sh - 0.08, -hw + sh + 0.08, yellow, 0, PV, PI);
       for (let i = 1; i < n; i++) { const o = -hw + sh + i * lw; strip(q0, o - 0.07, o + 0.07, white, 0, PV, PI, [3, 12]); }
       if (kind === 'm') for (let i = 0, o = hw - sh - lw / 2; i < n; i++, o -= lw) lanes.push({ q: along(q0, o), off: o, fast: i === n - 1, i });
     } else if (kind === 'p') {
-      strip(q, -0.2, -0.06, yellow, 0, PV, PI); strip(q, 0.06, 0.2, yellow, 0, PV, PI);
+      for (const s of shown(q0, 0, way - 1)) { const t = thin(s, up); strip(t, -0.2, -0.06, yellow, 0, PV, PI); strip(t, 0.06, 0.2, yellow, 0, PV, PI); }
     }
   }
+  wide = null;
   // the railroads: a bed of ballast, the sleepers' dark band and two steel rails on it
   const ballast = rgb('#8e8a84'), sleepers = rgb('#5b4c40'), steel = rgb('#cfd2d6');
   for (const r of osm.rails ?? []) {
