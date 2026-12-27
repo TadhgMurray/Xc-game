@@ -11,6 +11,8 @@ const { buildPlan } = await import('../js/sim/plan.js');
 
 for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, () => {
   const c = courseById(id), base = buildPlan(c, new Track(c, Math.floor(c.lap)));
+  // (no step: 0.3 m in one, or what the lap's own steepest bank has)
+  const steep = Math.max(0.3, ...c.elev.map((e, i) => (i ? 1.05 * Math.abs((e[1] - c.elev[i - 1][1]) / (e[0] - c.elev[i - 1][0])) : 0)));
   for (const [key, race] of Object.entries(R.races)) {
     const D = Number(key), q = routed(c, D), at = `${id} ${D} m`, whole = race.run[0];
     if (q === c) { assert.deepEqual(race.run, [[c.lap - D, c.lap]], `${at}: as it was only where it is the end of the lap`); continue; }
@@ -20,7 +22,7 @@ for (const [id, R] of Object.entries(ROUTES)) test(`the real routes at ${id}`, (
     for (let i = 1; i <= D; i++) {
       const d = Math.hypot(P.X[i] - P.X[i - 1], P.Y[i] - P.Y[i - 1]);
       assert.ok(Math.abs(d - r.m / D) < 0.1, `${at}: ${d.toFixed(2)} m from ${i - 1} to ${i}`);
-      assert.ok(Math.abs(tr.elev[i] - tr.elev[i - 1]) < 0.3, `${at}: a step up of ${(tr.elev[i] - tr.elev[i - 1]).toFixed(2)} m at ${i}`);
+      assert.ok(Math.abs(tr.elev[i] - tr.elev[i - 1]) < steep, `${at}: a step up of ${(tr.elev[i] - tr.elev[i - 1]).toFixed(2)} m at ${i}`);
       assert.ok(Math.abs(P.K[i]) < 1 / 6.5, `${at}: a bend of ${(1 / Math.abs(P.K[i])).toFixed(1)} m at ${i}`);
     }
     // (a step to the side at a join is shared between the two stretches: no more than half the widest, 11 m)
