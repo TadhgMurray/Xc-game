@@ -179,7 +179,8 @@ export class GrassGL {
   /** @param {WebGL2RenderingContext} gl */
   constructor(gl) {
     this.gl = gl; this.ok = true; this.asked = false;
-    /** @type {WebGLProgram | null} */ this.p = null; /** @type {WebGLProgram | null} */ this.pm = null;
+    /** @type {WebGLProgram | null} */ this.p = null;
+    /** @type {WebGLProgram | null} */ this.pm = null;
     /** @type {Land[]} */ this.lands = [];
     /** this frame's rows, how many, and where each land's start */ this.R = new Float32Array(ROOM * ROW); this.n = 0; this.starts = /** @type {number[]} */ ([]);
     this.cap = 0; this.rows = gl.createBuffer(); this.sbuf = gl.createBuffer(); this.vao = gl.createVertexArray();

@@ -228,6 +228,7 @@ export class ChaseView {
   /** @type {Generator<unknown, void> | undefined} */ _bs;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
+  /** @type {number | undefined} */ _idle;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
   /** what stands in it is made ready (rehearse) */ rehearsed = false;
   /** @type {Generator<unknown, void> | undefined} the same, switched to in the race (coming) */ _cm;
@@ -1011,12 +1012,13 @@ export class ChaseView {
     if (sc.landOnly) return !this.scn || this.warmScn(performance.now(), cap); // (no more than this yet: nothing on the GPU: aheadView.js)
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
-      const t0 = performance.now();
+      const t0 = performance.now(), idle = this._idle ?? t0;
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
-      if (this.glWarm) { if (this.stand && !this.stand.far) bakeFar(this.stand); restWorkers(); }
+      /** since when it has only waited on them */ this._idle = waitedSince(t0) && performance.now() - t0 < 1 ? idle : undefined;
+      if (this.glWarm) { if (this.stand && !this.stand.far && !this.glv?.softGL) bakeFar(this.stand); restWorkers(); } // (with no graphics card the first picture needs every core: the far fans after it)
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
-      // (and then who stands along the way)
-      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || !this.standSoon(performance.now(), Math.min(cap, 3)))) goOn();
+      // (and then who stands along the way, in the long waits: most are over in a millisecond or two)
+      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || (t0 - idle > 8 && !this.standSoon(performance.now(), Math.min(cap, 3))))) goOn();
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
