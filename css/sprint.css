@@ -30,6 +30,7 @@
   .sp-console .ctrls { grid-row: 1; } .sp-console .status { grid-column: 1 / -1; grid-row: 2; height: 26px; }
   .sp-push .cbtn { font-size: 15px; min-height: 48px; }
   .sp-say { top: 24%; }
+  #scr-race.sp .hud-where { min-width: 60%; }
   .sp-ride { height: 150px; }
 }
 @media (max-height: 520px) {

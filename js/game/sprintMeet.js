@@ -83,8 +83,8 @@ export class SprintMeet {
       L.push({ ath: aths[0], teamId: team.id, team, worth: mark * day(), mark });
     };
     if (o.me) add(o.me.team, o.field + o.me.up, o.me);
-    // (fewer countries than places in a big field: some have two or three in it)
-    for (let k = 0; L.length < n && from.entrants.length; k++) add(from.teams[from.entrants[k % from.entrants.length].teamId], o.field + rng.normal(0, 3.6), null);
+    // (fewer countries than places in a big field: some have two or three in it, but one relay team each)
+    for (let k = 0; L.length < n && k < from.entrants.length * (relay ? 1 : 9); k++) add(from.teams[from.entrants[k % from.entrants.length].teamId], o.field + rng.normal(0, 3.6), null);
     return L;
   }
   /** how much of a rival's day is luck, as a part of their time: what the running itself doesn't already give (meetEvent.js's in all) @param {Athlete} ath */
