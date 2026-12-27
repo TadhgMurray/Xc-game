@@ -61,15 +61,15 @@ test('a time from before a race had its real route is kept, and not set against 
     return r;
   };
   const was = { t: 600, n: 'Old Hand', tm: '', d: '2026-01-01', m: 'quick', mt: 'Test', y: '', pl: 1, me: 1, r: 900 };
-  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'lehigh|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
-  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('lehigh', 5000));
+  store.set('harrier.records', { ...loadBook(), marks: { 'griak|hsB|5000': [was], 'belmont|hsB|5000': [was] }, meets: { 'Test|griak|hsB|5000': { ...was, venue: 'griak', div: 'hsB', D: 5000, meet: 'Test' } } });
+  assert.ok(hasOld('griak', 5000) && !hasOld('griak', 8000) && !hasOld('belmont', 5000));
   const a = recordRace(race('griak', 5000), { mode: 'quick', career: null });
   assert.ok(a.record && /first one in the book/.test(a.lines[0].t), a.lines[0].t);
   assert.ok(topList('griak', 'hsB', 5000).every((e) => e.n !== was.n) && topList('griak', 'hsB', 5000).length);
   assert.deepEqual(oldList('griak', 'hsB', 5000), [was]);
   assert.deepEqual(meetRecords('griak', 'hsB', 5000).map((m) => !!m.old), [true, false]);
-  const b = recordRace(race('lehigh', 5000), { mode: 'quick', career: null });
-  assert.ok(!b.record && topList('lehigh', 'hsB', 5000)[0].n === was.n);
+  const b = recordRace(race('belmont', 5000), { mode: 'quick', career: null });
+  assert.ok(!b.record && topList('belmont', 'hsB', 5000)[0].n === was.n);
   delete globalThis.localStorage;
 });
 

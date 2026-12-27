@@ -72,7 +72,7 @@ crystal 4748 17yrds7 55 31 3 0 -3 23
 crystal 6000 17yrds7 57 34 3 0 -3 23
 crystal 8000 17yrds7 55 32 3 0 -3 23
 crystal 10000 17yrds7 54 30 3 0 -3 23
-lehigh 5000 dcb6ne 9 0 11 0 -6 5
+lehigh 5000 dcb6neufyjba 17 5 11 0 -4 5
 lehigh 6000 dcb6ne 11 0 11 0 -5 5
 lehigh 8000 dcb6ne 14 3 11 0 -5 5
 lehigh 10000 dcb6ne 13 2 11 0 -6 5
