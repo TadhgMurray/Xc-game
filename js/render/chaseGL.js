@@ -322,17 +322,19 @@ uniform sampler2D tB; uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSnowC;
 out vec4 o;
 float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  // (close by, where one of the picture's pixels is many of the screen's: each broken up into leaves of its own, their edges
-  // and their light, on a grid that lies still in the picture)
-  vec2 at = vT, px = fwidth(vT) * vec2(1024.0, 512.0); float own = 0.0, m = min(px.x, px.y);
-  if (m < 0.6) { // (each way by itself: a low wide crown is drawn out sideways)
-    vec2 k = exp2(clamp(floor(-log2(px * 2.6)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
-    at += (vec2(h, fract(h * 61.7)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * 0.7;
+  // (each leaf a square of the screen, on a grid that lies still in the picture: as big on every tree as far off, whatever its size
+  // or shape. So its grid is finer than the picture close by, where each is a leaf of its own, and coarser far off)
+  const vec2 T = vec2(1024.0, 512.0);
+  vec2 px = fwidth(vT) * T, k = exp2(ceil(log2(px * mix(2.15, 1.7, smoothstep(50.0, 90.0, vD))) * 2.0) * 0.5), g = floor(vT * T / k), at = (g + 0.5) * k;
+  float own = 0.0, m = min(px.x, px.y);
+  if (m < 0.6) {
+    float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
+    at += (vec2(h, fract(h * 61.7)) - 0.5) * w; own = (h - 0.5) * 0.7;
   }
-  float calm = mix(2.4, 1.6, smoothstep(50.0, 90.0, vD)); // (from fewer, bigger leaves than the screen could show: as many as it could, and they came and went at every step)
-  vec4 a = textureGrad(tB, at, dFdx(vT) * calm, dFdy(vT) * calm);
+  vec2 cell = floor(vT * T / 64.0) * 64.0; // (never a leaf of the picture beside it)
+  vec4 a = textureLod(tB, clamp(at, cell + 0.5, cell + 63.5) / T, clamp(floor(log2(max(k.x, k.y)) + 0.3), 0.0, 4.0));
   if (a.a < 0.5) discard;
-  if (vK.x < 1.0 && fract(sin(dot(floor(vT * vec2(1024.0, 512.0)), vec2(12.9898, 78.233))) * 43758.5) > vK.x) discard; // (coming in, or going, a leaf at a time)
+  if (vK.x < 1.0 && hash2(g + 7.0) > vK.x) discard; // (coming in, or going, a leaf at a time)
   if (vK.y > 0.5 ? own + 0.5 > smoothstep(3.0, 13.0, vD) * 1.6 : vD < 5.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > smoothstep(2.0, 5.0, vD)) discard; // (at the lens)
   float t = a.r * 4.25 + vL.x * 0.9 + own * 1.0; // 0 deep in it, 4 in the light
   vec3 c = a.g > 0.5 ? (vK.z > 0.5 ? vC * 0.8 : vec3(0.31, 0.25, 0.20)) * (0.7 + t * 0.14) : a.g > 2.0 ? vec3(0.31, 0.25, 0.20) * (0.7 + t * 0.14) :
