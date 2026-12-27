@@ -1068,7 +1068,7 @@ export class Scene {
   blit(out, img, w, h, px) {
     this.steady.lines = !!this.course.track;
     const dx = Math.round(this.sub[0]), dy = Math.round(this.sub[1]), F = this.far, A = this.artPx, R = F.rows;
-    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr };
+    const o = { dx, dy, w, h, A, sub: this.sub, css: this.devDpr, end: this.clipRow };
     if (!R || img.width !== F.near?.width || (!dx && !dy && !this.steady.n)) {
       over(out, img, [dx, dy], { r0: 0, n: img.height, w, h });
       if (out === this.out) this.steady.blit(out, img, o);
