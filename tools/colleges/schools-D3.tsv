@@ -1,119 +1,119 @@
 short	name	color1	color2	teams	conf	state	city	dreg	sub	mres	wres	acad	src
-ADRN	Adrian	#000000	#ffc72c	MF	miaam	MI	Adrian	Great Lakes		2026:reg31/38	2026:reg28/35	73,51,1604	https://en.wikipedia.org/wiki/Adrian_College
-AGNS	Agnes Scott	#5f249f	#ffffff	F	ccs	GA	Decatur	South				62,68,836	https://en.wikipedia.org/wiki/Agnes_Scott_College
-ALB	Albion	#4b2e83	#f1be48	MF	miaam	MI	Albion	Great Lakes		2026:reg28/38	2026:reg32/35	81,57,1300	https://en.wikipedia.org/wiki/Albion_College
+ADRN	Adrian	#000000	#ffc72c	MF	miaam	MI	Adrian	Great Lakes		2026:reg31/38;2025:reg23/37	2026:reg28/35;2025:reg31/37	73,51,1604	https://en.wikipedia.org/wiki/Adrian_College
+AGNS	Agnes Scott	#5f249f	#ffffff	F	ccs	GA	Decatur	South			2025:reg23/26	62,68,836	https://en.wikipedia.org/wiki/Agnes_Scott_College
+ALB	Albion	#4b2e83	#f1be48	MF	miaam	MI	Albion	Great Lakes		2026:reg28/38;2025:reg32/37	2026:reg32/35;2025:reg37/37	81,57,1300	https://en.wikipedia.org/wiki/Albion_College
 ALBR	Albright	#ba0c2f	#ffffff	MF	maccom	PA	Reading	Mid-Atlantic				76,51,1217	https://en.wikipedia.org/wiki/Albright_College
 ALFR	Alfred	#550d8a	#f5aa01	MF	empire8	NY	Alfred	Niagara				74,46,1423	https://en.wikipedia.org/wiki/Alfred_University
 ALFS	Alfred State	#003c71	#ffcd00	MF	sunyac	NY	Alfred	Niagara				76,53,3563	https://en.wikipedia.org/wiki/Alfred_State_College
-ALLE	Allegheny	#0c2340	#ffc72c	MF	pac	PA	Meadville	Great Lakes		2026:reg32/38	2026:reg22/35	55,70,1156	https://en.wikipedia.org/wiki/Allegheny_College
-ALMA	Alma	#862633	#ffffff	MF	miaam	MI	Alma	Great Lakes		2026:reg29/38	2026:reg25/35	57,68,1148	https://en.wikipedia.org/wiki/Alma_College
+ALLE	Allegheny	#0c2340	#ffc72c	MF	pac	PA	Meadville	Great Lakes		2026:reg32/38;2025:reg29/37	2026:reg22/35;2025:reg25/37	55,70,1156	https://en.wikipedia.org/wiki/Allegheny_College
+ALMA	Alma	#862633	#ffffff	MF	miaam	MI	Alma	Great Lakes		2026:reg29/38;2025:reg33/37	2026:reg25/35;2025:reg23/37	57,68,1148	https://en.wikipedia.org/wiki/Alma_College
 ALV	Alvernia	#9b2743	#eaaa00	MF	maccom	PA	Reading	Mid-Atlantic		2026:reg23/33	2026:reg29/33	58,51,2152	https://en.wikipedia.org/wiki/Alvernia_University
 ALVO	Alverno	#010101	#e4002b	F	c2c	WI	Milwaukee	North				86,47,631	https://en.wikipedia.org/wiki/Alverno_College
-AMH	Amherst	#3f1f69	#ffffff	MF	nescac	MA	Amherst	Mideast				9,93,1911	https://en.wikipedia.org/wiki/Amherst_College
-ANDI	Anderson (Ind.)	#fe5000	#ffffff	MF	hcac	IN	Anderson	Great Lakes		2026:reg33/38;2025:conf5/8	2025:conf7/7	79,56,1057	https://en.wikipedia.org/wiki/Anderson_University_(Indiana)
-ARCA	Arcadia	#9d2235	#ffffff	MF	macfre	PA	Glenside	Metro				80,58,1948	https://en.wikipedia.org/wiki/Arcadia_University
-ASB	Asbury	#3c1053	#ffffff	MF	ccs	KY	Wilmore	Great Lakes				63,65,1420	https://en.wikipedia.org/wiki/Asbury_University
-AGSB	Augsburg	#75263b	#ffffff	MF	miac	MN	Minneapolis	North		2026:reg31/32,conf11/11	2026:conf12/12	82,55,2494	https://en.wikipedia.org/wiki/Augsburg_University
-AGSI	Augustana (Ill.)	#002f6c	#ffd100	MF	cciw	IL	Rock Island	Midwest		2026:conf5/9	2026:conf4/9	63,73,2490	https://en.wikipedia.org/wiki/Augustana_College_(Illinois)
-AURO	Aurora	#003591	#ffffff	MF	nacc	IL	Aurora	Midwest				81,61,3974	https://en.wikipedia.org/wiki/Aurora_University
-AVER	Averett	#0c2340	#ffb81c	MF	odac	VA	Danville	South				57,45,1231	https://en.wikipedia.org/wiki/Averett_University
+AMH	Amherst	#3f1f69	#ffffff	MF	nescac	MA	Amherst	Mideast		2026:reg3/27;2025:conf3/11	2026:reg5/28;2025:conf5/11	9,93,1911	https://en.wikipedia.org/wiki/Amherst_College
+ANDI	Anderson (Ind.)	#fe5000	#ffffff	MF	hcac	IN	Anderson	Great Lakes		2026:reg33/38;2025:reg36/37,conf5/8	2025:reg35/37,conf7/7	79,56,1057	https://en.wikipedia.org/wiki/Anderson_University_(Indiana)
+ARCA	Arcadia	#9d2235	#ffffff	MF	macfre	PA	Glenside	Metro		2025:reg13/26	2025:reg9/25	80,58,1948	https://en.wikipedia.org/wiki/Arcadia_University
+ASB	Asbury	#3c1053	#ffffff	MF	ccs	KY	Wilmore	Great Lakes		2026:conf2/5;2025:reg27/37	2026:conf2/5	63,65,1420	https://en.wikipedia.org/wiki/Asbury_University
+AGSB	Augsburg	#75263b	#ffffff	MF	miac	MN	Minneapolis	North		2026:reg31/32,conf11/11;2025:reg25/31,conf9/11	2026:conf12/12	82,55,2494	https://en.wikipedia.org/wiki/Augsburg_University
+AGSI	Augustana (Ill.)	#002f6c	#ffd100	MF	cciw	IL	Rock Island	Midwest		2026:reg16/34,conf5/9;2025:reg16/32,conf7/9	2026:reg10/31,conf4/9;2025:reg17/30,conf4/8	63,73,2490	https://en.wikipedia.org/wiki/Augustana_College_(Illinois)
+AURO	Aurora	#003591	#ffffff	MF	nacc	IL	Aurora	Midwest		2026:reg29/34	2026:reg16/31;2025:reg10/30	81,61,3974	https://en.wikipedia.org/wiki/Aurora_University
+AVER	Averett	#0c2340	#ffb81c	MF	odac	VA	Danville	South			2025:reg21/26	57,45,1231	https://en.wikipedia.org/wiki/Averett_University
 APU	Azusa Pacific	#990000	#ffffff	MF	sciac	CA	Azusa	West				88,63,2759	https://en.wikipedia.org/wiki/Azusa_Pacific_University
 BABS	Babson	#006644	#ffffff	MF	newmac	MA	Wellesley	Northeast		2025:reg6/32	2025:reg17/30	17,92,2728	https://en.wikipedia.org/wiki/Babson_College
-BW	Baldwin Wallace	#4e3629	#f1c400	MF	oac	OH	Berea	Great Lakes		2026:reg13/38	2026:reg13/35	76,68,2842	https://en.wikipedia.org/wiki/Baldwin_Wallace_University
-BARD	Bard	#010101	#ffffff	MF	liberty	NY	Annandale-on-Hudson	Mideast				52,69,2414	https://en.wikipedia.org/wiki/Bard_College
+BW	Baldwin Wallace	#4e3629	#f1c400	MF	oac	OH	Berea	Great Lakes		2026:reg13/38;2025:reg4/37	2026:reg13/35;2025:reg20/37	76,68,2842	https://en.wikipedia.org/wiki/Baldwin_Wallace_University
+BARD	Bard	#010101	#ffffff	MF	liberty	NY	Annandale-on-Hudson	Mideast		2026:reg21/27	2026:reg22/28	52,69,2414	https://en.wikipedia.org/wiki/Bard_College
 BARU	Baruch	#00263e	#8bb8e8	MF	cunyac	NY	New York	Niagara				48,70,16154	https://en.wikipedia.org/wiki/Baruch_College
-BATE	Bates	#b30838	#ffffff	MF	nescac	ME	Lewiston	Northeast		2025:reg4/32	2025:reg6/30	13,88,1760	https://en.wikipedia.org/wiki/Bates_College
+BATE	Bates	#b30838	#ffffff	MF	nescac	ME	Lewiston	Northeast		2025:reg4/32,conf6/11	2025:reg6/30,conf8/11	13,88,1760	https://en.wikipedia.org/wiki/Bates_College
 BATT	Batten	#003e69	#15a7cc	MF	odac	VA	Virginia Beach	South		2026:reg15/24,conf6/9;2025:conf7/10	2026:reg7/22,conf3/10	73,45,1256	https://en.wikipedia.org/wiki/Batten_University
-BELH	Belhaven	#1d3c34	#ffd100	MF	ccs	MS	Jackson	South				50,61,1471	https://en.wikipedia.org/wiki/Belhaven_University
-BELO	Beloit	#003865	#f2a900	MF	mwc	WI	Beloit	North		2026:reg32/32	2026:reg26/32	63,75,926	https://en.wikipedia.org/wiki/Beloit_College
+BELH	Belhaven	#1d3c34	#ffd100	MF	ccs	MS	Jackson	South			2026:conf3/5	50,61,1471	https://en.wikipedia.org/wiki/Belhaven_University
+BELO	Beloit	#003865	#f2a900	MF	mwc	WI	Beloit	North		2026:reg32/32;2025:reg27/31	2026:reg26/32;2025:reg29/30	63,75,926	https://en.wikipedia.org/wiki/Beloit_College
 BENU	Benedictine (Ill.)	#ba0c2f	#000000	MF	nacc	IL	Lisle	Midwest				95,43,1942	https://en.wikipedia.org/wiki/Benedictine_University
-BRA	Berea	#004b87	#ffffff	MF	hcac	KY	Berea	Great Lakes		2025:conf7/8	2025:conf5/7	19,66,1513	https://en.wikipedia.org/wiki/Berea_College
-BRRY	Berry	#00205b	#ffffff	MF	saa	GA	Mount Berry	South		2026:reg6/24	2026:reg14/22	64,71,2245	https://en.wikipedia.org/wiki/Berry_College
+BRA	Berea	#004b87	#ffffff	MF	hcac	KY	Berea	Great Lakes		2025:reg37/37,conf7/8	2025:reg33/37,conf5/7	19,66,1513	https://en.wikipedia.org/wiki/Berea_College
+BRRY	Berry	#00205b	#ffffff	MF	saa	GA	Mount Berry	South		2026:reg6/24;2025:reg5/24	2026:reg14/22;2025:reg9/26	64,71,2245	https://en.wikipedia.org/wiki/Berry_College
 BTHY	Bethany (W.Va.)	#115740	#ffffff	MF	pac	WV	Bethany	Mid-Atlantic				59,48,614	https://en.wikipedia.org/wiki/Bethany_College_(West_Virginia)
-BLC	Bethany Lutheran	#a6192e	#ffffff	MF	umac	MN	Mankato	North		2026:reg29/32	2026:reg31/32	39,58,669	https://en.wikipedia.org/wiki/Bethany_Lutheran_College
-BETH	Bethel (Minn.)	#002f5f	#fdc900	MF	miac	MN	Arden Hills	North		2026:reg14/32,conf5/11	2026:reg18/32,conf8/12	88,72,1871	https://en.wikipedia.org/wiki/Bethel_University_(Minnesota)
-BLKB	Blackburn	#f33452	#ffffff	MF	sliac	IL	Carlinville	Midwest				63,45,471	https://en.wikipedia.org/wiki/Blackburn_College_(Illinois)
+BLC	Bethany Lutheran	#a6192e	#ffffff	MF	umac	MN	Mankato	North		2026:reg29/32;2025:reg30/31	2026:reg31/32	39,58,669	https://en.wikipedia.org/wiki/Bethany_Lutheran_College
+BETH	Bethel (Minn.)	#002f5f	#fdc900	MF	miac	MN	Arden Hills	North		2026:reg14/32,conf5/11;2025:reg22/31,conf6/11	2026:reg18/32,conf8/12;2025:reg10/30,conf7/11	88,72,1871	https://en.wikipedia.org/wiki/Bethel_University_(Minnesota)
+BLKB	Blackburn	#f33452	#ffffff	MF	sliac	IL	Carlinville	Midwest		2026:reg32/34;2025:reg31/32		63,45,471	https://en.wikipedia.org/wiki/Blackburn_College_(Illinois)
 BLUF	Bluffton	#512d6d	#ffffff	MF	hcac	OH	Bluffton	Great Lakes		2026:reg36/38	2026:reg34/35	67,53,582	https://en.wikipedia.org/wiki/Bluffton_University
-BOWD	Bowdoin	#000000	#ffffff	MF	nescac	ME	Brunswick	Northeast		2025:reg7/32	2025:reg5/30	7,93,1873	https://en.wikipedia.org/wiki/Bowdoin_College
-BRAN	Brandeis	#002855	#ffffff	MF	uaa	MA	Waltham	Northeast		2026:conf6/8;2025:reg12/32	2025:reg3/30	40,81,3618	https://en.wikipedia.org/wiki/Brandeis_University
-BREV	Brevard	#003b75	#ffffff	MF	usasouth	NC	Brevard	South		2026:reg18/24	2026:reg21/22	42,40,815	https://en.wikipedia.org/wiki/Brevard_College
-BRDG	Bridgewater (Va.)	#9d2235	#ffffff	MF	odac	VA	Bridgewater	South		2026:reg17/24,conf7/9;2025:conf5/10	2026:conf7/10;2025:conf4/8	92,52,1400	https://en.wikipedia.org/wiki/Bridgewater_College
+BOWD	Bowdoin	#000000	#ffffff	MF	nescac	ME	Brunswick	Northeast		2025:reg7/32,conf11/11	2025:reg5/30,conf7/11	7,93,1873	https://en.wikipedia.org/wiki/Bowdoin_College
+BRAN	Brandeis	#002855	#ffffff	MF	uaa	MA	Waltham	Northeast		2026:conf6/8;2025:reg12/32,conf8/8	2025:reg3/30,conf6/8	40,81,3618	https://en.wikipedia.org/wiki/Brandeis_University
+BREV	Brevard	#003b75	#ffffff	MF	usasouth	NC	Brevard	South		2026:reg18/24;2025:reg19/24	2026:reg21/22	42,40,815	https://en.wikipedia.org/wiki/Brevard_College
+BRDG	Bridgewater (Va.)	#9d2235	#ffffff	MF	odac	VA	Bridgewater	South		2026:reg17/24,conf7/9;2025:reg16/24,conf5/10	2026:conf7/10;2025:reg13/26,conf4/8	92,52,1400	https://en.wikipedia.org/wiki/Bridgewater_College
 BRSU	Bridgewater State	#a6192e	#ffffff	MF	mascac	MA	Bridgewater	Northeast		2025:reg11/32		88,52,7829	https://en.wikipedia.org/wiki/Bridgewater_State_University
 BRPT	Brockport	#00533e	#ffc726	MF	empire8	NY	Brockport	Niagara				71,50,5784	https://en.wikipedia.org/wiki/SUNY_Brockport
 BKLN	Brooklyn	#862041	#f1be48	MF	cunyac	NY	Brooklyn	Metro				58,53,10543	https://en.wikipedia.org/wiki/Brooklyn_College
 BMC	Bryn Mawr	#fedb00	#010101	F	centennial	PA	Bryn Mawr	Metro				29,83,1359	https://en.wikipedia.org/wiki/Bryn_Mawr_College
-BVU	Buena Vista	#0c2340	#ffcd00	MF	arc	IA	Storm Lake	Midwest				78,58,1366	https://en.wikipedia.org/wiki/Buena_Vista_University
+BVU	Buena Vista	#0c2340	#ffcd00	MF	arc	IA	Storm Lake	Midwest		2026:reg22/34,conf8/8;2025:reg19/32,conf8/9	2026:reg21/31,conf7/8;2025:reg22/30,conf7/9	78,58,1366	https://en.wikipedia.org/wiki/Buena_Vista_University
 BFST	Buffalo State	#cc6600	#ffffff	MF	sunyac	NY	Buffalo	Niagara				73,34,5097	https://en.wikipedia.org/wiki/Buffalo_State_University
-CARN	Cairn	#6f263d	#ffffff	MF	unitedeast	PA	Langhorne	Metro				88,54,775	https://en.wikipedia.org/wiki/Cairn_University
+CARN	Cairn	#6f263d	#ffffff	MF	unitedeast	PA	Langhorne	Metro		2025:reg26/26	2025:reg21/25	88,54,775	https://en.wikipedia.org/wiki/Cairn_University
 CLU	Cal Lutheran	#492d74	#ffcc24	MF	sciac	CA	Thousand Oaks	West		2026:reg21/24;2024:reg22/24	2026:reg10/25;2024:reg20/25	76,69,2296	https://en.wikipedia.org/wiki/California_Lutheran_University
 CALT	Caltech	#ff6c0c	#ffffff	MF	sciac	CA	Pasadena	West		2026:reg14/24;2024:reg7/24	2026:reg12/25;2024:reg12/25	3,90,987	https://en.wikipedia.org/wiki/California_Institute_of_Technology
-CALV	Calvin	#8c2131	#f3cd00	MF	miaam	MI	Grand Rapids	Great Lakes		2026:reg2/38	2026:reg2/35	71,77,3193	https://en.wikipedia.org/wiki/Calvin_University
-CAP	Capital	#330072	#ffffff	MF	oac	OH	Bexley	Great Lakes		2026:reg12/38	2026:reg17/35	70,57,1585	https://en.wikipedia.org/wiki/Capital_University
-CARL	Carleton	#a6192e	#f1be48	MF	miac	MN	Northfield	North		2026:reg9/32,conf2/11	2026:reg2/32,conf1/12	20,89,2086	https://en.wikipedia.org/wiki/Carleton_College
+CALV	Calvin	#8c2131	#f3cd00	MF	miaam	MI	Grand Rapids	Great Lakes		2026:reg2/38;2025:reg12/37	2026:reg2/35;2025:reg2/37	71,77,3193	https://en.wikipedia.org/wiki/Calvin_University
+CAP	Capital	#330072	#ffffff	MF	oac	OH	Bexley	Great Lakes		2026:reg12/38;2025:reg11/37	2026:reg17/35;2025:reg29/37	70,57,1585	https://en.wikipedia.org/wiki/Capital_University
+CARL	Carleton	#a6192e	#f1be48	MF	miac	MN	Northfield	North		2026:reg9/32,conf2/11;2025:reg11/31,conf2/11	2026:reg2/32,conf1/12;2025:reg2/30,conf1/11	20,89,2086	https://en.wikipedia.org/wiki/Carleton_College
 CARW	Carlow	#3c1053	#f1c400	MF	amcc	PA	Pittsburgh	Mid-Atlantic				87,69,1348	https://en.wikipedia.org/wiki/Carlow_University
-CARM	Carnegie Mellon	#990000	#ffffff	MF	uaa	PA	Pittsburgh	Mid-Atlantic		2026:reg2/33,conf2/8;2025:reg2/31	2026:reg2/33;2025:reg2/28	12,94,7304	https://en.wikipedia.org/wiki/Carnegie_Mellon_University
-CARR	Carroll (Wis.)	#e35205	#0c2340	MF	cciw	WI	Waukesha	North		2026:reg27/32,conf8/9	2026:reg23/32,conf8/9	67,69,2523	https://en.wikipedia.org/wiki/Carroll_University
-CARH	Carthage	#d72316	#ffffff	MF	cciw	WI	Kenosha	North		2026:reg13/32,conf2/9	2026:reg19/32,conf5/9	87,66,2660	https://en.wikipedia.org/wiki/Carthage_College
-CWRU	Case Western Reserve	#0a304e	#a6a6a6	MF	uaa	OH	Cleveland	Great Lakes		2026:reg3/38,conf5/8	2026:reg5/35	37,87,6437	https://en.wikipedia.org/wiki/Case_Western_Reserve_University
-CUA	Catholic	#990000	#ffffff	MF	landmark	DC	Washington	South		2026:reg11/24	2026:reg2/22	83,76,3154	https://en.wikipedia.org/wiki/The_Catholic_University_of_America
-CEDR	Cedar Crest	#ffc72c	#010101	F	unitedeast	PA	Allentown	Metro				84,60,834	https://en.wikipedia.org/wiki/Cedar_Crest_College
+CARM	Carnegie Mellon	#990000	#ffffff	MF	uaa	PA	Pittsburgh	Mid-Atlantic		2026:reg2/33,conf2/8;2025:reg2/31,conf3/8	2026:reg2/33;2025:reg2/28,conf2/8	12,94,7304	https://en.wikipedia.org/wiki/Carnegie_Mellon_University
+CARR	Carroll (Wis.)	#e35205	#0c2340	MF	cciw	WI	Waukesha	North		2026:reg27/32,conf8/9;2025:reg26/31,conf8/9	2026:reg23/32,conf8/9;2025:reg26/30,conf8/8	67,69,2523	https://en.wikipedia.org/wiki/Carroll_University
+CARH	Carthage	#d72316	#ffffff	MF	cciw	WI	Kenosha	North		2026:reg13/32,conf2/9;2025:reg14/31,conf2/9	2026:reg19/32,conf5/9;2025:reg21/30,conf7/8	87,66,2660	https://en.wikipedia.org/wiki/Carthage_College
+CWRU	Case Western Reserve	#0a304e	#a6a6a6	MF	uaa	OH	Cleveland	Great Lakes		2026:reg3/38,conf5/8;2025:reg6/37,conf6/8	2026:reg5/35;2025:reg6/37,conf7/8	37,87,6437	https://en.wikipedia.org/wiki/Case_Western_Reserve_University
+CUA	Catholic	#990000	#ffffff	MF	landmark	DC	Washington	South		2026:reg11/24;2025:reg9/24	2026:reg2/22;2025:reg4/26	83,76,3154	https://en.wikipedia.org/wiki/The_Catholic_University_of_America
+CEDR	Cedar Crest	#ffc72c	#010101	F	unitedeast	PA	Allentown	Metro			2025:reg23/25	84,60,834	https://en.wikipedia.org/wiki/Cedar_Crest_College
 CTLA	Centenary (La.)	#800000	#ffffff	MF	scac	LA	Shreveport	South				56,62,685	https://en.wikipedia.org/wiki/Centenary_College_of_Louisiana
 CTNJ	Centenary (N.J.)	#051c2c	#ffffff	MF	atleast	NJ	Hackettstown	Metro				83,66,910	https://en.wikipedia.org/wiki/Centenary_University
-CNTI	Central (Iowa)	#e4002b	#ffffff	MF	arc	IA	Pella	Midwest				86,59,1070	https://en.wikipedia.org/wiki/Central_College_(Iowa)
-CNTR	Centre	#000000	#ffcc00	MF	saa	KY	Danville	Great Lakes		2026:reg18/38	2026:reg18/35	54,79,1400	https://en.wikipedia.org/wiki/Centre_College
+CNTI	Central (Iowa)	#e4002b	#ffffff	MF	arc	IA	Pella	Midwest		2026:reg5/34,conf2/8;2025:reg6/32,conf3/9	2026:reg4/31,conf2/8;2025:reg4/30,conf2/9	86,59,1070	https://en.wikipedia.org/wiki/Central_College_(Iowa)
+CNTR	Centre	#000000	#ffcc00	MF	saa	KY	Danville	Great Lakes		2026:reg18/38;2025:reg17/37	2026:reg18/35;2025:reg9/37	54,79,1400	https://en.wikipedia.org/wiki/Centre_College
 CHAP	Chapman	#862633	#ffffff	MF	sciac	CA	Orange	West		2026:reg18/24;2024:reg14/24	2026:reg15/25;2024:reg13/25	65,83,7478	https://en.wikipedia.org/wiki/Chapman_University
 CHAT	Chatham	#735990	#ffffff	MF	pac	PA	Pittsburgh	Mid-Atlantic			2026:reg24/33	62,64,1232	https://en.wikipedia.org/wiki/Chatham_University
-UCHI	Chicago	#800000	#ffffff	MF	uaa	IL	Chicago	Midwest		2026:conf3/8		4,95,7569	https://en.wikipedia.org/wiki/University_of_Chicago
-CNU	Christopher Newport	#0039a6	#ffffff	MF	c2c	VA	Newport News	South		2026:reg8/24	2026:reg3/22	86,75,4365	https://en.wikipedia.org/wiki/Christopher_Newport_University
+UCHI	Chicago	#800000	#ffffff	MF	uaa	IL	Chicago	Midwest		2026:reg3/34,conf3/8;2025:reg2/32,conf2/8	2026:reg1/31;2025:reg2/30,conf3/8	4,95,7569	https://en.wikipedia.org/wiki/University_of_Chicago
+CNU	Christopher Newport	#0039a6	#ffffff	MF	c2c	VA	Newport News	South		2026:reg8/24,conf3/5;2025:reg10/24	2026:reg3/22,conf1/5;2025:reg7/26	86,75,4365	https://en.wikipedia.org/wiki/Christopher_Newport_University
 CCNY	City College of New York	#7d55c7	#000000	MF	cunyac	NY	New York	Niagara				4,95,8973	https://en.wikipedia.org/wiki/City_College_of_New_York
 CMS	Claremont-Mudd-Scripps	#861f41	#f1be48	MF	sciac	CA	Claremont	West		2026:reg2/24;2024:reg2/24	2026:reg3/25;2024:reg1/25	10,90,1388	https://en.wikipedia.org/wiki/Claremont_McKenna_College
 CLRK	Clark	#cc0000	#ffffff	MF	newmac	MA	Worcester	Northeast		2025:reg20/32	2025:reg24/30	40,77,2214	https://en.wikipedia.org/wiki/Clark_University
-CLKS	Clarkson	#03522b	#ffd204	MF	liberty	NY	Potsdam	Mideast				77,72,2196	https://en.wikipedia.org/wiki/Clarkson_University
-USCG	Coast Guard	#2554c7	#f47f24	MF	newmac	CT	New London	Mideast				22,95,1108	https://en.wikipedia.org/wiki/United_States_Coast_Guard_Academy
-COE	Coe	#93282c	#cba052	MF	arc	IA	Cedar Rapids	Midwest				64,60,1164	https://en.wikipedia.org/wiki/Coe_College
-COLB	Colby	#002878	#ffffff	MF	nescac	ME	Waterville	Northeast		2025:reg3/32	2025:reg8/30	7,87,2407	https://en.wikipedia.org/wiki/Colby_College
+CLKS	Clarkson	#03522b	#ffd204	MF	liberty	NY	Potsdam	Mideast		2026:reg15/27	2026:reg26/28	77,72,2196	https://en.wikipedia.org/wiki/Clarkson_University
+USCG	Coast Guard	#2554c7	#f47f24	MF	newmac	CT	New London	Mideast		2026:reg7/27	2026:reg8/28	22,95,1108	https://en.wikipedia.org/wiki/United_States_Coast_Guard_Academy
+COE	Coe	#93282c	#cba052	MF	arc	IA	Cedar Rapids	Midwest		2026:reg23/34,conf7/8;2025:reg26/32,conf9/9	2026:reg25/31,conf8/8;2025:reg24/30,conf9/9	64,60,1164	https://en.wikipedia.org/wiki/Coe_College
+COLB	Colby	#002878	#ffffff	MF	nescac	ME	Waterville	Northeast		2025:reg3/32,conf7/11	2025:reg8/30,conf11/11	7,87,2407	https://en.wikipedia.org/wiki/Colby_College
 CSAW	Colby-Sawyer	#0085ca	#ffffff	MF	gnacne	NH	New London	Northeast		2025:reg32/32	2025:reg20/30	80,56,771	https://en.wikipedia.org/wiki/Colby–Sawyer_College
 CC	Colorado College	#000000	#efab1e	MF	scac	CO	Colorado Springs	West		2026:reg3/24;2024:reg5/24	2026:reg4/25;2024:reg2/25	18,86,2014	https://en.wikipedia.org/wiki/Colorado_College
-CMOR	Concordia (Minn.)	#7d0042	#ffcf46	MF	miac	MN	Moorhead	North		2026:reg23/32,conf8/11	2026:reg14/32,conf5/12	63,70,1829	https://en.wikipedia.org/wiki/Concordia_College_(Moorhead,_Minnesota)
+CMOR	Concordia (Minn.)	#7d0042	#ffcf46	MF	miac	MN	Moorhead	North		2026:reg23/32,conf8/11;2025:reg23/31,conf8/11	2026:reg14/32,conf5/12;2025:reg15/30,conf5/11	63,70,1829	https://en.wikipedia.org/wiki/Concordia_College_(Moorhead,_Minnesota)
 CTX	Concordia (Texas)	#4a1f78	#f2ae22	MF	scac	TX	Austin	West		2026:reg23/24;2024:reg24/24	2026:reg24/25	91,43,1185	https://en.wikipedia.org/wiki/Concordia_University_Texas
-CUW	Concordia (Wis.)	#005596	#faa634	MF	nacc	WI	Mequon	North		2026:reg25/32	2026:reg24/32	78,67,2197	https://en.wikipedia.org/wiki/Concordia_University_Wisconsin
-CUCH	Concordia Chicago	#800000	#ffd700	MF	nacc	IL	River Forest	Midwest				93,47,1323	https://en.wikipedia.org/wiki/Concordia_University_Chicago
-CONN	Connecticut College	#002f5f	#ffffff	MF	nescac	CT	New London	Mideast				37,82,1937	https://en.wikipedia.org/wiki/Connecticut_College
-CORI	Cornell (Iowa)	#523178	#ffffff	MF	mwc	IA	Mount Vernon	Midwest				80,60,1086	https://en.wikipedia.org/wiki/Cornell_College
+CUW	Concordia (Wis.)	#005596	#faa634	MF	nacc	WI	Mequon	North		2026:reg25/32;2025:reg20/31	2026:reg24/32;2025:reg14/30	78,67,2197	https://en.wikipedia.org/wiki/Concordia_University_Wisconsin
+CUCH	Concordia Chicago	#800000	#ffd700	MF	nacc	IL	River Forest	Midwest		2026:reg25/34;2025:reg27/32	2026:reg28/31;2025:reg25/30	93,47,1323	https://en.wikipedia.org/wiki/Concordia_University_Chicago
+CONN	Connecticut College	#002f5f	#ffffff	MF	nescac	CT	New London	Mideast		2026:reg8/27;2025:conf8/11	2026:reg6/28;2025:conf3/11	37,82,1937	https://en.wikipedia.org/wiki/Connecticut_College
+CORI	Cornell (Iowa)	#523178	#ffffff	MF	mwc	IA	Mount Vernon	Midwest		2026:reg12/34;2025:reg14/32	2026:reg7/31;2025:reg8/30	80,60,1086	https://en.wikipedia.org/wiki/Cornell_College
 CORT	Cortland	#b91000	#ffffff	MF	sunyac	NY	Cortland	Niagara				60,72,5901	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Cortland
-COV	Covenant	#008556	#ffffff	MF	ccs	GA	Lookout Mountain	South		2026:reg9/24	2026:reg9/22	87,69,939	https://en.wikipedia.org/wiki/Covenant_College
+COV	Covenant	#008556	#ffffff	MF	ccs	GA	Lookout Mountain	South		2026:reg9/24,conf1/5;2025:reg12/24	2026:reg9/22,conf1/5;2025:reg12/26	87,69,939	https://en.wikipedia.org/wiki/Covenant_College
 CRWN	Crown (Minn.)	#3c1053	#ffffff	MF	umac	MN	St. Bonifacius	North				23,47,796	https://en.wikipedia.org/wiki/Crown_College_(Minnesota)
 CURR	Curry	#462c8d	#ffffff	MF	cne	MA	Milton	Northeast		2025:reg29/32		88,50,1780	https://en.wikipedia.org/wiki/Curry_College
 UD	Dallas	#003a70	#ffffff	MF	scac	TX	Irving	West				53,66,1403	https://en.wikipedia.org/wiki/University_of_Dallas
-DPAU	DePauw	#111c24	#ffcf01	MF	ncac	IN	Greencastle	Great Lakes		2026:reg11/38	2026:reg9/35	57,78,1905	https://en.wikipedia.org/wiki/DePauw_University
-DESL	DeSales	#ba0c2f	#002855	MF	macfre	PA	Center Valley	Metro				77,70,2128	https://en.wikipedia.org/wiki/DeSales_University
+DPAU	DePauw	#111c24	#ffcf01	MF	ncac	IN	Greencastle	Great Lakes		2026:reg11/38;2025:reg20/37	2026:reg9/35;2025:reg7/37	57,78,1905	https://en.wikipedia.org/wiki/DePauw_University
+DESL	DeSales	#ba0c2f	#002855	MF	macfre	PA	Center Valley	Metro		2025:reg7/26	2025:reg12/25	77,70,2128	https://en.wikipedia.org/wiki/DeSales_University
 DEAN	Dean	#862633	#ffffff	MF	gnacne	MA	Franklin	Northeast				74,53,1089	https://en.wikipedia.org/wiki/Dean_College
-DVU	Delaware Valley	#215732	#ffffff	MF	macfre	PA	Doylestown	Metro				93,50,1628	https://en.wikipedia.org/wiki/Delaware_Valley_University
-DENI	Denison	#a6192e	#ffffff	MF	ncac	OH	Granville	Great Lakes		2026:reg7/38	2026:reg10/35	17,78,2380	https://en.wikipedia.org/wiki/Denison_University
+DVU	Delaware Valley	#215732	#ffffff	MF	macfre	PA	Doylestown	Metro		2025:reg21/26	2025:reg17/25	93,50,1628	https://en.wikipedia.org/wiki/Delaware_Valley_University
+DENI	Denison	#a6192e	#ffffff	MF	ncac	OH	Granville	Great Lakes		2026:reg7/38;2025:reg18/37	2026:reg10/35;2025:reg18/37	17,78,2380	https://en.wikipedia.org/wiki/Denison_University
 DSON	Dickinson	#c8102e	#ffffff	MF	centennial	PA	Carlisle	Mid-Atlantic		2026:reg6/33;2025:reg4/31	2026:reg14/33;2025:reg9/28	42,74,2273	https://en.wikipedia.org/wiki/Dickinson_College
-DOMI	Dominican (Ill.)	#002855	#ffffff	MF	nacc	IL	River Forest	Midwest				90,61,2561	https://en.wikipedia.org/wiki/Dominican_University_(Illinois)
-DREW	Drew	#0c2340	#ffffff	MF	landmark	NJ	Madison	Metro				68,71,1533	https://en.wikipedia.org/wiki/Drew_University
-DUBQ	Dubuque	#002d72	#ffffff	MF	arc	IA	Dubuque	Midwest				89,45,1440	https://en.wikipedia.org/wiki/University_of_Dubuque
-EARL	Earlham	#861f41	#ffffff	MF	hcac	IN	Richmond	Great Lakes		2026:reg38/38;2025:conf6/8		73,75,670	https://en.wikipedia.org/wiki/Earlham_College
+DOMI	Dominican (Ill.)	#002855	#ffffff	MF	nacc	IL	River Forest	Midwest			2026:reg31/31	90,61,2561	https://en.wikipedia.org/wiki/Dominican_University_(Illinois)
+DREW	Drew	#0c2340	#ffffff	MF	landmark	NJ	Madison	Metro		2025:reg16/26	2025:reg10/25	68,71,1533	https://en.wikipedia.org/wiki/Drew_University
+DUBQ	Dubuque	#002d72	#ffffff	MF	arc	IA	Dubuque	Midwest		2026:reg14/34,conf6/8;2025:reg10/32,conf6/9	2026:reg19/31,conf6/8;2025:reg16/30,conf6/9	89,45,1440	https://en.wikipedia.org/wiki/University_of_Dubuque
+EARL	Earlham	#861f41	#ffffff	MF	hcac	IN	Richmond	Great Lakes		2026:reg38/38;2025:reg34/37,conf6/8		73,75,670	https://en.wikipedia.org/wiki/Earlham_College
 ETBU	East Texas Baptist	#081f2c	#ecbc00	MF	amsw	TX	Marshall	West			2026:reg16/25	58,45,1352	https://en.wikipedia.org/wiki/East_Texas_Baptist_University
-EAST	Eastern	#6f2c3f	#ffffff	MF	maccom	PA	St. Davids	Metro				91,58,2404	https://en.wikipedia.org/wiki/Eastern_University_(United_States)
-ECSC	Eastern Connecticut State	#0c2340	#ffffff	MF	littleeast	CT	Willimantic	Mideast				83,54,3418	https://en.wikipedia.org/wiki/Eastern_Connecticut_State_University
-EMEN	Eastern Mennonite	#0057b7	#ffffff	MF	odac	VA	Harrisonburg	South		2026:reg13/24,conf5/9;2025:conf8/10	2026:reg19/22,conf6/10;2025:conf6/8	100,60,754	https://en.wikipedia.org/wiki/Eastern_Mennonite_University
+EAST	Eastern	#6f2c3f	#ffffff	MF	maccom	PA	St. Davids	Metro		2025:reg12/26	2025:reg14/25	91,58,2404	https://en.wikipedia.org/wiki/Eastern_University_(United_States)
+ECSC	Eastern Connecticut State	#0c2340	#ffffff	MF	littleeast	CT	Willimantic	Mideast		2026:reg12/27	2026:reg21/28	83,54,3418	https://en.wikipedia.org/wiki/Eastern_Connecticut_State_University
+EMEN	Eastern Mennonite	#0057b7	#ffffff	MF	odac	VA	Harrisonburg	South		2026:reg13/24,conf5/9;2025:reg21/24,conf8/10	2026:reg19/22,conf6/10;2025:reg17/26,conf6/8	100,60,754	https://en.wikipedia.org/wiki/Eastern_Mennonite_University
 EDGE	Edgewood	#9d2235	#ffffff	MF	nacc	WI	Madison	North				76,61,1107	https://en.wikipedia.org/wiki/Edgewood_University
 ETWN	Elizabethtown	#004c97	#ffffff	MF	landmark	PA	Elizabethtown	Mid-Atlantic		2026:reg7/33;2025:reg9/31	2026:reg11/33;2025:reg12/28	78,82,1868	https://en.wikipedia.org/wiki/Elizabethtown_College
-ELMH	Elmhurst	#0c2340	#00a3e0	MF	cciw	IL	Elmhurst	Midwest		2026:conf6/9	2026:conf3/9	74,64,3006	https://en.wikipedia.org/wiki/Elmhurst_University
+ELMH	Elmhurst	#0c2340	#00a3e0	MF	cciw	IL	Elmhurst	Midwest		2026:reg17/34,conf6/9;2025:reg18/32,conf6/9	2026:reg6/31,conf3/9;2025:reg9/30,conf2/8	74,64,3006	https://en.wikipedia.org/wiki/Elmhurst_University
 ELMS	Elms	#154734	#89764b	MF	gnacne	MA	Chicopee	Mideast				85,63,949	https://en.wikipedia.org/wiki/Elms_College
 EMRS	Emerson	#2e008b	#ffc72c	MF	newmac	MA	Boston	Northeast		2025:reg27/32	2025:reg19/30	51,80,3870	https://en.wikipedia.org/wiki/Emerson_College
 EMMA	Emmanuel (Mass.)	#0047bb	#ffcd00	MF	gnacne	MA	Boston	Northeast		2025:reg30/32	2025:reg23/30	76,64,1854	https://en.wikipedia.org/wiki/Emmanuel_College_(Massachusetts)
-EMRY	Emory	#012169	#f2a900	MF	uaa	GA	Atlanta	South		2026:reg4/24,conf7/8	2026:reg1/22	11,91,7298	https://en.wikipedia.org/wiki/Emory_University
+EMRY	Emory	#012169	#f2a900	MF	uaa	GA	Atlanta	South		2026:reg4/24,conf7/8;2025:reg4/24,conf5/8	2026:reg1/22;2025:reg1/26,conf5/8	11,91,7298	https://en.wikipedia.org/wiki/Emory_University
 ENDI	Endicott	#00325b	#007c5a	MF	cne	MA	Beverly	Northeast		2025:reg24/32	2025:reg9/30	71,74,3125	https://en.wikipedia.org/wiki/Endicott_College
-EUR	Eureka	#862633	#ac8400	MF	sliac	IL	Eureka	Midwest				85,36,522	https://en.wikipedia.org/wiki/Eureka_College
-FDUF	FDU-Florham	#9d1536	#ffffff	MF	macfre	NJ	Madison	Metro				95,71,1990	https://en.wikipedia.org/wiki/Fairleigh_Dickinson_University
+EUR	Eureka	#862633	#ac8400	MF	sliac	IL	Eureka	Midwest		2026:reg34/34		85,36,522	https://en.wikipedia.org/wiki/Eureka_College
+FDUF	FDU-Florham	#9d1536	#ffffff	MF	macfre	NJ	Madison	Metro		2025:reg22/26		95,71,1990	https://en.wikipedia.org/wiki/Fairleigh_Dickinson_University
 FARM	Farmingdale State	#004c45	#ffffff	MF	skyline	NY	Farmingdale	Metro				63,49,9552	https://en.wikipedia.org/wiki/Farmingdale_State_College
 FITC	Fitchburg State	#00563f	#e9af2f	MF	mascac	MA	Fitchburg	Northeast		2025:reg17/32		87,53,2752	https://en.wikipedia.org/wiki/Fitchburg_State_University
 FRAM	Framingham State	#ebab00	#000000	MF	mascac	MA	Framingham	Northeast		2025:reg25/32	2025:reg25/30	84,46,2566	https://en.wikipedia.org/wiki/Framingham_State_University
-FUS	Franciscan	#2c5234	#998542	MF	pac	OH	Steubenville	Great Lakes		2026:reg22/38	2026:reg21/35	58,76,2901	https://en.wikipedia.org/wiki/Franciscan_University_of_Steubenville
-FRNK	Franklin	#ffd100	#001e60	MF	hcac	IN	Franklin	Great Lakes		2026:reg30/38;2025:conf3/8	2026:reg35/35;2025:conf6/7	70,58,900	https://en.wikipedia.org/wiki/Franklin_College_(Indiana)
+FUS	Franciscan	#2c5234	#998542	MF	pac	OH	Steubenville	Great Lakes		2026:reg22/38;2025:reg19/37	2026:reg21/35;2025:reg14/37	58,76,2901	https://en.wikipedia.org/wiki/Franciscan_University_of_Steubenville
+FRNK	Franklin	#ffd100	#001e60	MF	hcac	IN	Franklin	Great Lakes		2026:reg30/38;2025:reg21/37,conf3/8	2026:reg35/35;2025:reg34/37,conf6/7	70,58,900	https://en.wikipedia.org/wiki/Franklin_College_(Indiana)
 FM	Franklin & Marshall	#0035ad	#73cfff	MF	centennial	PA	Lancaster	Mid-Atlantic		2026:reg14/33;2025:reg16/31	2026:reg3/33;2025:reg11/28	28,79,1799	https://en.wikipedia.org/wiki/Franklin_%26_Marshall_College
 FRED	Fredonia	#0033a0	#ffffff	MF	sunyac	NY	Fredonia	Niagara				78,55,2755	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Fredonia
 GALL	Gallaudet	#e8d4a2	#002a5c	MF	unitedeast	DC	Washington	South		2026:reg22/24		58,52,812	https://en.wikipedia.org/wiki/Gallaudet_University
@@ -124,283 +124,287 @@ GBRG	Gettysburg	#e87722	#002f6c	MF	centennial	PA	Gettysburg	Mid-Atlantic		2026:r
 GORD	Gordon	#003882	#00ffff	MF	cne	MA	Wenham	Northeast		2025:reg15/32	2025:reg18/30	69,71,1278	https://en.wikipedia.org/wiki/Gordon_College_(Massachusetts)
 GOUC	Goucher	#003da5	#ffd100	MF	landmark	MD	Towson	Mid-Atlantic		2026:reg26/33		78,56,964	https://en.wikipedia.org/wiki/Goucher_College
 GRBO	Greensboro	#007a53	#ffffff	MF	usasouth	NC	Greensboro	South				70,42,708	https://en.wikipedia.org/wiki/Greensboro_College
-GREN	Greenville	#e35205	#ffffff	MF	sliac	IL	Greenville	Midwest				98,52,955	https://en.wikipedia.org/wiki/Greenville_University
-GRIN	Grinnell	#000000	#da291c	MF	mwc	IA	Grinnell	Midwest				15,86,1729	https://en.wikipedia.org/wiki/Grinnell_College
+GREN	Greenville	#e35205	#ffffff	MF	sliac	IL	Greenville	Midwest		2026:reg28/34;2025:reg25/32	2026:reg20/31;2025:reg19/30	98,52,955	https://en.wikipedia.org/wiki/Greenville_University
+GRIN	Grinnell	#000000	#da291c	MF	mwc	IA	Grinnell	Midwest		2026:reg8/34;2025:reg9/32	2026:reg9/31;2025:reg5/30	15,86,1729	https://en.wikipedia.org/wiki/Grinnell_College
 GCC	Grove City	#da291c	#ffffff	MF	pac	PA	Grove City	Mid-Atlantic		2026:reg10/33;2025:reg14/31	2026:reg7/33;2025:reg15/28	72,81,2216	https://en.wikipedia.org/wiki/Grove_City_College
-GUIL	Guilford	#862633	#ffffff	MF	odac	NC	Greensboro	South		2025:conf10/10	2026:conf8/10	80,43,1001	https://en.wikipedia.org/wiki/Guilford_College
-GUST	Gustavus Adolphus	#000000	#ffc72c	MF	miac	MN	St. Peter	North		2026:reg20/32,conf6/11	2026:reg13/32,conf7/12	61,77,1878	https://en.wikipedia.org/wiki/Gustavus_Adolphus_College
+GUIL	Guilford	#862633	#ffffff	MF	odac	NC	Greensboro	South		2025:reg24/24,conf10/10	2026:conf8/10	80,43,1001	https://en.wikipedia.org/wiki/Guilford_College
+GUST	Gustavus Adolphus	#000000	#ffc72c	MF	miac	MN	St. Peter	North		2026:reg20/32,conf6/11;2025:reg17/31,conf5/11	2026:reg13/32,conf7/12;2025:reg5/30,conf3/11	61,77,1878	https://en.wikipedia.org/wiki/Gustavus_Adolphus_College
 GMER	Gwynedd Mercy	#bf0d3e	#ffb81c	MF	atleast	PA	Lower Gwynedd Township	Metro				90,58,1067	https://en.wikipedia.org/wiki/Gwynedd_Mercy_University
-HAM	Hamilton	#002f86	#d6ba8b	MF	nescac	NY	Clinton	Niagara				14,90,2030	https://en.wikipedia.org/wiki/Hamilton_College_(New_York)
-HMLN	Hamline	#95021e	#ffffff	MF	miac	MN	St. Paul	North		2026:reg28/32,conf10/11	2026:reg28/32,conf11/12	88,53,1776	https://en.wikipedia.org/wiki/Hamline_University
-HSC	Hampden-Sydney	#9d183d	#ffffff	M	odac	VA	Hampden Sydney	South		2026:reg16/24,conf8/9;2025:conf6/10		41,63,946	https://en.wikipedia.org/wiki/Hampden–Sydney_College
-HANV	Hanover	#a6192e	#ffffff	MF	hcac	IN	Hanover	Great Lakes		2026:reg25/38;2025:conf4/8	2026:reg19/35;2025:conf3/7	84,69,1031	https://en.wikipedia.org/wiki/Hanover_College
+HAM	Hamilton	#002f86	#d6ba8b	MF	nescac	NY	Clinton	Niagara		2025:conf9/11	2025:conf9/11	14,90,2030	https://en.wikipedia.org/wiki/Hamilton_College_(New_York)
+HMLN	Hamline	#95021e	#ffffff	MF	miac	MN	St. Paul	North		2026:reg28/32,conf10/11;2025:reg28/31,conf11/11	2026:reg28/32,conf11/12;2025:reg23/30,conf10/11	88,53,1776	https://en.wikipedia.org/wiki/Hamline_University
+HSC	Hampden-Sydney	#9d183d	#ffffff	M	odac	VA	Hampden Sydney	South		2026:reg16/24,conf8/9;2025:reg20/24,conf6/10		41,63,946	https://en.wikipedia.org/wiki/Hampden–Sydney_College
+HANV	Hanover	#a6192e	#ffffff	MF	hcac	IN	Hanover	Great Lakes		2026:reg25/38;2025:reg24/37,conf4/8	2026:reg19/35;2025:reg13/37,conf3/7	84,69,1031	https://en.wikipedia.org/wiki/Hanover_College
 HSUT	Hardin-Simmons	#581483	#ad841f	MF	amsw	TX	Abilene	West			2024:reg23/25	90,44,1283	https://en.wikipedia.org/wiki/Hardin–Simmons_University
-HART	Hartford	#da1a32	#ffffff	MF	cne	CT	West Hartford	Northeast				96,57,4146	https://en.wikipedia.org/wiki/University_of_Hartford
+HART	Hartford	#da1a32	#ffffff	MF	cne	CT	West Hartford	Northeast		2026:reg11/27	2026:reg17/28	96,57,4146	https://en.wikipedia.org/wiki/University_of_Hartford
 HWCK	Hartwick	#0033a1	#ffffff	MF	empire8	NY	Oneonta	Niagara				70,53,1087	https://en.wikipedia.org/wiki/Hartwick_College
-HAV	Haverford	#8b0000	#000000	MF	centennial	PA	Haverford	Metro				12,89,1430	https://en.wikipedia.org/wiki/Haverford_College
-HEID	Heidelberg	#fa4616	#ffffff	MF	oac	OH	Tiffin	Great Lakes		2026:reg20/38	2026:reg29/35	86,61,915	https://en.wikipedia.org/wiki/Heidelberg_University_(Ohio)
+HAV	Haverford	#8b0000	#000000	MF	centennial	PA	Haverford	Metro		2025:reg4/26	2025:reg7/25	12,89,1430	https://en.wikipedia.org/wiki/Haverford_College
+HEID	Heidelberg	#fa4616	#ffffff	MF	oac	OH	Tiffin	Great Lakes		2026:reg20/38;2025:reg15/37	2026:reg29/35;2025:reg26/37	86,61,915	https://en.wikipedia.org/wiki/Heidelberg_University_(Ohio)
 HNDX	Hendrix	#010101	#e87722	MF	scac	AR	Conway	Midwest				56,72,1100	https://en.wikipedia.org/wiki/Hendrix_College
 HILB	Hilbert	#0071ce	#ffc629	MF	amcc	NY	Hamburg	Niagara				97,50,921	https://en.wikipedia.org/wiki/Hilbert_College
-HIRM	Hiram	#003a70	#ffffff	MF	pac	OH	Hiram	Great Lakes			2026:reg31/35	94,56,777	https://en.wikipedia.org/wiki/Hiram_College
+HIRM	Hiram	#003a70	#ffffff	MF	pac	OH	Hiram	Great Lakes			2026:reg31/35;2025:reg30/37	94,56,777	https://en.wikipedia.org/wiki/Hiram_College
 HOBA	Hobart	#472663	#ff6418	M	liberty	NY	Geneva	Niagara				64,71,1786	https://en.wikipedia.org/wiki/Hobart_and_William_Smith_Colleges
-HLNS	Hollins	#298bc8	#ffffff	F	odac	VA	Roanoke	South			2025:conf7/8	68,69,665	https://en.wikipedia.org/wiki/Hollins_University
+HLNS	Hollins	#298bc8	#ffffff	F	odac	VA	Roanoke	South			2025:reg22/26,conf7/8	68,69,665	https://en.wikipedia.org/wiki/Hollins_University
 HOOD	Hood	#236192	#ffffff	MF	maccom	MD	Frederick	Mid-Atlantic		2025:reg20/31		78,54,1194	https://en.wikipedia.org/wiki/Hood_College
-HOPE	Hope	#f46a1f	#002244	MF	miaam	MI	Holland	Great Lakes		2026:reg1/38	2026:reg1/35	79,78,3288	https://en.wikipedia.org/wiki/Hope_College
+HOPE	Hope	#f46a1f	#002244	MF	miaam	MI	Holland	Great Lakes		2026:reg1/38;2025:reg1/37	2026:reg1/35;2025:reg3/37	79,78,3288	https://en.wikipedia.org/wiki/Hope_College
 HGHT	Houghton	#2e1a47	#b3a369	MF	empire8	NY	Houghton	Niagara				89,62,753	https://en.wikipedia.org/wiki/Houghton_University
 HUNR	Hunter	#2e008b	#ffc72c	MF	cunyac	NY	New York	Niagara				54,59,16289	https://en.wikipedia.org/wiki/Hunter_College
-HNTG	Huntingdon	#c8102e	#ffffff	MF	ccs	AL	Montgomery	South				69,48,879	https://en.wikipedia.org/wiki/Huntingdon_College
+HNTG	Huntingdon	#c8102e	#ffffff	MF	ccs	AL	Montgomery	South		2026:conf5/5	2026:conf5/5	69,48,879	https://en.wikipedia.org/wiki/Huntingdon_College
 HUSS	Husson	#004c45	#a89968	MF	nac	ME	Bangor	Northeast			2025:reg26/30	81,60,2618	https://en.wikipedia.org/wiki/Husson_University
-ILLC	Illinois College	#003591	#818a90	MF	mwc	IL	Jacksonville	Midwest				78,61,930	https://en.wikipedia.org/wiki/Illinois_College
-IIT	Illinois Tech	#cc0000	#ffffff	MF	nacc	IL	Chicago	Midwest				55,71,2833	https://en.wikipedia.org/wiki/Illinois_Institute_of_Technology
-IWU	Illinois Wesleyan	#00843d	#ffffff	MF	cciw	IL	Bloomington	Midwest		2026:conf7/9	2026:conf2/9	39,73,1582	https://en.wikipedia.org/wiki/Illinois_Wesleyan_University
-IMM	Immaculata	#062562	#68b2e3	MF	atleast	PA	Immaculata	Metro				86,63,1320	https://en.wikipedia.org/wiki/Immaculata_University
+ILLC	Illinois College	#003591	#818a90	MF	mwc	IL	Jacksonville	Midwest		2026:reg27/34;2025:reg23/32	2026:reg23/31;2025:reg26/30	78,61,930	https://en.wikipedia.org/wiki/Illinois_College
+IIT	Illinois Tech	#cc0000	#ffffff	MF	nacc	IL	Chicago	Midwest		2026:reg33/34;2025:reg28/32	2025:reg27/30	55,71,2833	https://en.wikipedia.org/wiki/Illinois_Institute_of_Technology
+IWU	Illinois Wesleyan	#00843d	#ffffff	MF	cciw	IL	Bloomington	Midwest		2026:reg18/34,conf7/9;2025:reg17/32,conf5/9	2026:reg12/31,conf2/9;2025:reg11/30,conf3/8	39,73,1582	https://en.wikipedia.org/wiki/Illinois_Wesleyan_University
+IMM	Immaculata	#062562	#68b2e3	MF	atleast	PA	Immaculata	Metro		2025:reg24/26	2025:reg16/25	86,63,1320	https://en.wikipedia.org/wiki/Immaculata_University
 ITH	Ithaca	#003b71	#ffbb00	MF	liberty	NY	Ithaca	Niagara				69,72,4242	https://en.wikipedia.org/wiki/Ithaca_College
-JCU	John Carroll	#28334a	#b9975b	MF	ncac	OH	University Heights	Great Lakes		2026:reg6/38	2026:reg3/35	81,74,2274	https://en.wikipedia.org/wiki/John_Carroll_University
+JCU	John Carroll	#28334a	#b9975b	MF	ncac	OH	University Heights	Great Lakes		2026:reg6/38;2025:reg3/37	2026:reg3/35;2025:reg4/37	81,74,2274	https://en.wikipedia.org/wiki/John_Carroll_University
 JJAY	John Jay	#0d2c89	#ffffff	MF	cunyac	NY	New York	Niagara				57,54,11590	https://en.wikipedia.org/wiki/John_Jay_College_of_Criminal_Justice
 JHU	Johns Hopkins	#002d72	#000000	MF	centennial	MD	Baltimore	Mid-Atlantic		2026:nat1,reg1/33;2025:reg1/31	2026:reg1/33;2025:reg1/28	6,93,5693	https://en.wikipedia.org/wiki/Johns_Hopkins_University
 JWU	Johnson & Wales	#004680	#eaaa00	F	cne	RI	Providence	Mideast				88,49,3868	https://en.wikipedia.org/wiki/Johnson_%26_Wales_University
 JWUC	Johnson & Wales (N.C.)	#153683	#fcb913	MF	c2c	NC	Charlotte	South				80,39,1184	https://en.wikipedia.org/wiki/Johnson_%26_Wales_University
 JUN	Juniata	#1b365d	#a89968	MF	landmark	PA	Huntingdon	Mid-Atlantic		2026:reg21/33;2025:reg23/31	2026:reg20/33;2025:reg24/28	79,69,1191	https://en.wikipedia.org/wiki/Juniata_College
-KZOO	Kalamazoo	#ec6820	#ffffff	MF	miaam	MI	Kalamazoo	Great Lakes		2026:reg14/38	2026:reg23/35	75,74,1149	https://en.wikipedia.org/wiki/Kalamazoo_College
-KEAN	Kean	#003057	#ffffff	MF	njac	NJ	Union Township	Metro				76,48,11433	https://en.wikipedia.org/wiki/Kean_University
+KZOO	Kalamazoo	#ec6820	#ffffff	MF	miaam	MI	Kalamazoo	Great Lakes		2026:reg14/38;2025:reg13/37	2026:reg23/35;2025:reg10/37	75,74,1149	https://en.wikipedia.org/wiki/Kalamazoo_College
+KEAN	Kean	#003057	#ffffff	MF	njac	NJ	Union Township	Metro		2025:reg17/26	2025:reg19/25	76,48,11433	https://en.wikipedia.org/wiki/Kean_University
 KSC	Keene State	#c60c30	#ffffff	MF	littleeast	NH	Keene	Northeast		2025:reg8/32	2025:reg11/30	90,56,2699	https://en.wikipedia.org/wiki/Keene_State_College
-KEN	Kenyon	#4b2e84	#ffffff	MF	ncac	OH	Gambier	Great Lakes		2026:reg15/38	2026:reg14/35	31,86,1732	https://en.wikipedia.org/wiki/Kenyon_College
+KEN	Kenyon	#4b2e84	#ffffff	MF	ncac	OH	Gambier	Great Lakes		2026:reg15/38;2025:reg10/37	2026:reg14/35;2025:reg16/37	31,86,1732	https://en.wikipedia.org/wiki/Kenyon_College
 KEUK	Keuka	#00583d	#ffc423	MF	empire8	NY	Keuka Park	Niagara				68,49,966	https://en.wikipedia.org/wiki/Keuka_College
 KEYS	Keystone	#001680	#f79239	MF	unitedeast	PA	La Plume Township	Mid-Atlantic				85,38,771	https://en.wikipedia.org/wiki/Keystone_College
 KNGS	King's (Pa.)	#cc0033	#ffcd00	MF	macfre	PA	Wilkes-Barre	Mid-Atlantic		2026:reg19/33;2025:reg19/31	2026:reg22/33;2025:reg26/28	93,61,1484	https://en.wikipedia.org/wiki/King's_College_(Pennsylvania)
-KNOX	Knox	#5b2b82	#fce200	MF	mwc	IL	Galesburg	Midwest				71,73,1127	https://en.wikipedia.org/wiki/Knox_College_(Illinois)
+KNOX	Knox	#5b2b82	#fce200	MF	mwc	IL	Galesburg	Midwest		2026:reg30/34;2025:reg21/32	2026:reg30/31;2025:reg28/30	71,73,1127	https://en.wikipedia.org/wiki/Knox_College_(Illinois)
 LRU	La Roche	#ee2e24	#ffffff	MF	amcc	PA	Pittsburgh	Mid-Atlantic				76,46,751	https://en.wikipedia.org/wiki/La_Roche_University
 ULV	La Verne	#003c29	#be5d11	MF	sciac	CA	La Verne	West		2026:reg16/24;2024:reg13/24	2026:reg20/25;2024:reg17/25	71,61,3050	https://en.wikipedia.org/wiki/University_of_La_Verne
-LFC	Lake Forest	#c8102e	#000000	MF	mwc	IL	Lake Forest	Midwest				57,73,1813	https://en.wikipedia.org/wiki/Lake_Forest_College
+LAGR	LaGrange	#c4203c	#ffffff	M	ccs	GA	LaGrange	South		2026:conf3/5		62,35,636	https://en.wikipedia.org/wiki/LaGrange_College
+LFC	Lake Forest	#c8102e	#000000	MF	mwc	IL	Lake Forest	Midwest		2026:reg19/34;2025:reg24/32	2026:reg22/31;2025:reg20/30	57,73,1813	https://en.wikipedia.org/wiki/Lake_Forest_College
 LAKE	Lakeland	#0c233f	#ffc62f	MF	nacc	WI	Sheboygan	North				86,38,1212	https://en.wikipedia.org/wiki/Lakeland_University
 LBC	Lancaster Bible	#c51230	#ffffff	MF	unitedeast	PA	Lancaster	Mid-Atlantic		2026:reg24/33;2025:reg27/31	2026:reg27/33;2025:reg19/28	56,69,1569	https://en.wikipedia.org/wiki/Lancaster_Bible_College
 LASL	Lasell	#13294b	#69b3e7	MF	gnacne	MA	Newton	Northeast				81,64,1226	https://en.wikipedia.org/wiki/Lasell_University
-LAWR	Lawrence	#003d6a	#ffffff	MF	mwc	WI	Appleton	North		2026:reg12/32	2026:reg16/32	64,79,1396	https://en.wikipedia.org/wiki/Lawrence_University
+LAWR	Lawrence	#003d6a	#ffffff	MF	mwc	WI	Appleton	North		2026:reg12/32;2025:reg16/31	2026:reg16/32;2025:reg20/30	64,79,1396	https://en.wikipedia.org/wiki/Lawrence_University
 LETU	LeTourneau	#001e69	#f8b435	MF	scac	TX	Longview	West		2024:reg15/24		38,62,1468	https://en.wikipedia.org/wiki/LeTourneau_University
 LVC	Lebanon Valley	#00305c	#ffffff	MF	macfre	PA	Annville	Mid-Atlantic		2026:reg3/33;2025:reg3/31	2026:reg16/33;2025:reg3/28	84,69,1684	https://en.wikipedia.org/wiki/Lebanon_Valley_College
 LEHM	Lehman	#1c377b	#c9a93e	MF	cunyac	NY	Bronx	Niagara				57,48,10696	https://en.wikipedia.org/wiki/Lehman_College
 LESL	Lesley	#8c92ac	#ffffff	MF	nac	MA	Boston	Northeast		2025:reg31/32		97,42,1122	https://en.wikipedia.org/wiki/Lesley_University
 LC	Lewis & Clark	#e66b3f	#ffffff	MF	nwc	OR	Portland	West		2026:reg7/24,conf3/9;2024:reg9/24,conf4/9	2026:reg22/25,conf8/9;2024:reg7/25,conf4/8	78,74,2120	https://en.wikipedia.org/wiki/Lewis_%26_Clark_College
 LINF	Linfield	#470a68	#d50032	MF	nwc	OR	McMinnville	West		2026:reg19/24,conf8/9;2024:reg19/24,conf9/9	2026:reg21/25,conf7/9	85,62,1621	https://en.wikipedia.org/wiki/Linfield_University
-LORA	Loras	#522d80	#f2a900	MF	arc	IA	Dubuque	Midwest				100,64,1083	https://en.wikipedia.org/wiki/Loras_College
-LUTH	Luther	#0b3d91	#ffffff	MF	mwc	IA	Decorah	Midwest				72,65,1379	https://en.wikipedia.org/wiki/Luther_College_(Iowa)
+LORA	Loras	#522d80	#f2a900	MF	arc	IA	Dubuque	Midwest		2026:reg6/34,conf3/8;2025:reg4/32,conf2/9	2026:reg5/31,conf3/8;2025:reg7/30,conf3/9	100,64,1083	https://en.wikipedia.org/wiki/Loras_College
+LUTH	Luther	#0b3d91	#ffffff	MF	mwc	IA	Decorah	Midwest		2026:reg7/34;2025:reg11/32,conf7/9	2026:reg17/31;2025:reg13/30,conf5/9	72,65,1379	https://en.wikipedia.org/wiki/Luther_College_(Iowa)
 LYCO	Lycoming	#00305c	#e6b012	MF	landmark	PA	Williamsport	Mid-Atlantic		2026:reg33/33;2025:reg31/31	2026:reg26/33;2025:reg28/28	74,58,996	https://en.wikipedia.org/wiki/Lycoming_College
-LYNB	Lynchburg	#e4002b	#ffffff	MF	odac	VA	Lynchburg	South		2026:reg2/24,conf2/9;2025:conf2/10	2026:reg6/22,conf2/10;2025:conf2/8	43,59,1577	https://en.wikipedia.org/wiki/University_of_Lynchburg
-LYON	Lyon	#001e51	#ffffff	MF	sliac	AR	Batesville	Midwest				63,45,648	https://en.wikipedia.org/wiki/Lyon_College
+LYNB	Lynchburg	#e4002b	#ffffff	MF	odac	VA	Lynchburg	South		2026:reg2/24,conf2/9;2025:reg2/24,conf2/10	2026:reg6/22,conf2/10;2025:reg5/26,conf2/8	43,59,1577	https://en.wikipedia.org/wiki/University_of_Lynchburg
+LYON	Lyon	#001e51	#ffffff	MF	sliac	AR	Batesville	Midwest		2025:reg32/32	2026:reg26/31;2025:reg29/30	63,45,648	https://en.wikipedia.org/wiki/Lyon_College
 MCLA	MCLA	#25408f	#a3b86a	F	mascac	MA	North Adams	Mideast				90,47,713	https://en.wikipedia.org/wiki/Massachusetts_College_of_Liberal_Arts
 MIT	MIT	#a31f34	#c2c0bf	MF	newmac	MA	Cambridge	Northeast		2026:nat7;2025:reg1/32	2025:reg2/30	5,96,4535	https://en.wikipedia.org/wiki/Massachusetts_Institute_of_Technology
-MSOE	MSOE	#ba122b	#ffffff	MF	nacc	WI	Milwaukee	North		2026:reg5/32	2026:reg27/32	59,63,2654	https://en.wikipedia.org/wiki/Milwaukee_School_of_Engineering
+MSOE	MSOE	#ba122b	#ffffff	MF	nacc	WI	Milwaukee	North		2026:reg5/32;2025:reg9/31	2026:reg27/32;2025:reg27/30	59,63,2654	https://en.wikipedia.org/wiki/Milwaukee_School_of_Engineering
 MUW	MUW	#174074	#75b2dd	MF	sliac	MS	Columbus	South				90,53,1605	https://en.wikipedia.org/wiki/Mississippi_University_for_Women
-MAC	Macalester	#01426a	#d44420	MF	miac	MN	St. Paul	North		2026:reg11/32,conf4/11	2026:reg7/32,conf3/12	29,91,2131	https://en.wikipedia.org/wiki/Macalester_College
+MAC	Macalester	#01426a	#d44420	MF	miac	MN	St. Paul	North		2026:reg11/32,conf4/11;2025:reg12/31,conf3/11	2026:reg7/32,conf3/12;2025:reg13/30,conf4/11	29,91,2131	https://en.wikipedia.org/wiki/Macalester_College
 MMAC	Maine Maritime	#003da5	#fdda25	MF	nac	ME	Castine	Northeast		2025:reg22/32		54,58,942	https://en.wikipedia.org/wiki/Maine_Maritime_Academy
 UMF	Maine-Farmington	#782f40	#ffffff	MF	nac	ME	Farmington	Northeast		2025:reg18/32	2025:reg21/30	97,50,1140	https://en.wikipedia.org/wiki/University_of_Maine_at_Farmington
 UMPI	Maine-Presque Isle	#0032a0	#ffc72c	MF	nac	ME	Presque Isle	Northeast				100,39,1913	https://en.wikipedia.org/wiki/University_of_Maine_at_Presque_Isle
-MANC	Manchester	#e0cc61	#0a0203	MF	hcac	IN	North Manchester	Great Lakes		2026:reg17/38;2025:conf2/8	2026:reg7/35;2025:conf1/7	71,48,936	https://en.wikipedia.org/wiki/Manchester_University_(Indiana)
+MANC	Manchester	#e0cc61	#0a0203	MF	hcac	IN	North Manchester	Great Lakes		2026:reg17/38;2025:reg16/37,conf2/8	2026:reg7/35;2025:reg15/37,conf1/7	71,48,936	https://en.wikipedia.org/wiki/Manchester_University_(Indiana)
 MVLL	Manhattanville	#a60438	#ffffff	MF	skyline	NY	Purchase	Niagara				87,59,1362	https://en.wikipedia.org/wiki/Manhattanville_University
 MBU	Maranatha Baptist	#041e41	#f0c415	MF	ind-D3	WI	Watertown	North				72,66,541	https://en.wikipedia.org/wiki/Maranatha_Baptist_University
 MRNW	Marian (Wis.)	#003da5	#ffffff	MF	nacc	WI	Fond du Lac	North				75,46,1010	https://en.wikipedia.org/wiki/Marian_University_(Wisconsin)
 MRTA	Marietta	#00205b	#ffffff	MF	oac	OH	Marietta	Great Lakes		2026:reg37/38		79,61,952	https://en.wikipedia.org/wiki/Marietta_College
-MLC	Martin Luther	#000000	#c8102e	MF	umac	MN	New Ulm	North		2026:reg24/32	2026:reg20/32	87,75,725	https://en.wikipedia.org/wiki/Martin_Luther_College
-MBAL	Mary Baldwin	#ffc525	#53585b	MF	usasouth	VA	Staunton	South			2026:reg20/22	,38,1090	https://en.wikipedia.org/wiki/Mary_Baldwin_University
+MLC	Martin Luther	#000000	#c8102e	MF	umac	MN	New Ulm	North		2026:reg24/32;2025:reg29/31	2026:reg20/32;2025:reg24/30	87,75,725	https://en.wikipedia.org/wiki/Martin_Luther_College
+MBAL	Mary Baldwin	#ffc525	#53585b	MF	usasouth	VA	Staunton	South		2025:reg23/24	2026:reg20/22	,38,1090	https://en.wikipedia.org/wiki/Mary_Baldwin_University
 UMHB	Mary Hardin-Baylor	#4f1f91	#ffc726	MF	amsw	TX	Belton	West			2024:reg22/25	96,47,2759	https://en.wikipedia.org/wiki/University_of_Mary_Hardin–Baylor
-UMW	Mary Washington	#14315a	#ffffff	MF	c2c	VA	Fredericksburg	South		2026:reg14/24	2026:reg16/22	80,65,3566	https://en.wikipedia.org/wiki/University_of_Mary_Washington
-MMNT	Marymount	#10069f	#ffffff	MF	atleast	VA	Arlington	South				93,55,1810	https://en.wikipedia.org/wiki/Marymount_University
-MVTN	Maryville (Tenn.)	#640a28	#ff6600	MF	saa	TN	Maryville	South		2026:reg19/24	2026:reg18/22	61,48,1005	https://en.wikipedia.org/wiki/Maryville_College
+UMW	Mary Washington	#14315a	#ffffff	MF	c2c	VA	Fredericksburg	South		2026:reg14/24,conf4/5;2025:reg8/24	2026:reg16/22,conf4/5;2025:reg11/26	80,65,3566	https://en.wikipedia.org/wiki/University_of_Mary_Washington
+MMNT	Marymount	#10069f	#ffffff	MF	atleast	VA	Arlington	South			2025:reg18/26	93,55,1810	https://en.wikipedia.org/wiki/Marymount_University
+MVTN	Maryville (Tenn.)	#640a28	#ff6600	MF	saa	TN	Maryville	South		2026:reg19/24;2025:reg17/24	2026:reg18/22;2025:reg19/26	61,48,1005	https://en.wikipedia.org/wiki/Maryville_College
 MRYW	Marywood	#1a5632	#f5a800	MF	macfre	PA	Scranton	Mid-Atlantic		2026:reg13/33;2025:reg10/31	2026:reg21/33;2025:reg22/28	61,68,1784	https://en.wikipedia.org/wiki/Marywood_University
 MMA	Mass Maritime	#002066	#ffd527	MF	mascac	MA	Buzzards Bay	Northeast				95,73,1395	https://en.wikipedia.org/wiki/Massachusetts_Maritime_Academy
 MCD	McDaniel	#00674d	#f6d016	MF	centennial	MD	Westminster	Mid-Atlantic		2026:reg28/33;2025:reg21/31	2026:reg19/33;2025:reg20/28	78,56,1617	https://en.wikipedia.org/wiki/McDaniel_College
 MCM	McMurry	#6f1830	#ffffff	MF	amsw	TX	Abilene	West			2024:reg16/25	57,42,1176	https://en.wikipedia.org/wiki/McMurry_University
-MEC	Medgar Evers	#231f20	#fdd044	MF	cunyac	NY	Brooklyn	Metro				86,19,3233	https://en.wikipedia.org/wiki/Medgar_Evers_College
-USMM	Merchant Marine	#093a88	#ffffff	MF	skyline	NY	Kings Point	Metro				34,78,962	https://en.wikipedia.org/wiki/United_States_Merchant_Marine_Academy
-MERE	Meredith	#6d1a34	#ffffff	F	usasouth	NC	Raleigh	South			2026:reg12/22	74,72,1188	https://en.wikipedia.org/wiki/Meredith_College
+MEC	Medgar Evers	#231f20	#fdd044	MF	cunyac	NY	Brooklyn	Metro			2025:reg22/25	86,19,3233	https://en.wikipedia.org/wiki/Medgar_Evers_College
+USMM	Merchant Marine	#093a88	#ffffff	MF	skyline	NY	Kings Point	Metro		2025:reg9/26		34,78,962	https://en.wikipedia.org/wiki/United_States_Merchant_Marine_Academy
+MERE	Meredith	#6d1a34	#ffffff	F	usasouth	NC	Raleigh	South			2026:reg12/22;2025:reg8/26	74,72,1188	https://en.wikipedia.org/wiki/Meredith_College
 MESS	Messiah	#002856	#ffffff	MF	maccom	PA	Grantham	Mid-Atlantic		2026:reg4/33;2025:reg5/31	2026:reg4/33;2025:reg8/28	79,78,2259	https://en.wikipedia.org/wiki/Messiah_University
-METH	Methodist	#034d36	#fabf16	MF	usasouth	NC	Fayetteville	South				75,39,1448	https://en.wikipedia.org/wiki/Methodist_University
-MIDD	Middlebury	#0d395f	#ffffff	MF	nescac	VT	Middlebury	Mideast				11,93,2738	https://en.wikipedia.org/wiki/Middlebury_College
-MLKN	Millikin	#113c61	#ffffff	MF	cciw	IL	Decatur	Midwest		2026:conf3/9	2026:conf7/9	67,51,1382	https://en.wikipedia.org/wiki/Millikin_University
+METH	Methodist	#034d36	#fabf16	MF	usasouth	NC	Fayetteville	South			2025:reg26/26	75,39,1448	https://en.wikipedia.org/wiki/Methodist_University
+MIDD	Middlebury	#0d395f	#ffffff	MF	nescac	VT	Middlebury	Mideast		2026:reg5/27;2025:conf5/11	2026:reg2/28;2025:conf2/11	11,93,2738	https://en.wikipedia.org/wiki/Middlebury_College
+MLKN	Millikin	#113c61	#ffffff	MF	cciw	IL	Decatur	Midwest		2026:reg15/34,conf3/9;2025:reg13/32,conf4/9	2026:reg18/31,conf7/9;2025:reg15/30,conf6/8	67,51,1382	https://en.wikipedia.org/wiki/Millikin_University
 MLSP	Millsaps	#330066	#ffffff	MF	saa	MS	Jackson	South		2026:reg21/24		43,58,549	https://en.wikipedia.org/wiki/Millsaps_College
-UMMO	Minnesota Morris	#8c1919	#e19b14	MF	umac	MN	Morris	North		2026:reg30/32	2026:reg32/32	75,58,936	https://en.wikipedia.org/wiki/University_of_Minnesota_Morris
+UMMO	Minnesota Morris	#8c1919	#e19b14	MF	umac	MN	Morris	North		2026:reg30/32;2025:reg31/31	2026:reg32/32	75,58,936	https://en.wikipedia.org/wiki/University_of_Minnesota_Morris
 MISE	Misericordia	#0168b3	#fed105	MF	macfre	PA	Dallas	Mid-Atlantic		2026:reg17/33;2025:reg7/31	2026:reg6/33;2025:reg4/28	71,73,1672	https://en.wikipedia.org/wiki/Misericordia_University
 MTCH	Mitchell	#000000	#e91b2d	MF	gnacne	CT	New London	Mideast				95,46,377	https://en.wikipedia.org/wiki/Mitchell_College
-MONI	Monmouth (Ill.)	#a40c34	#ffffff	MF	mwc	IL	Monmouth	Midwest				91,58,702	https://en.wikipedia.org/wiki/Monmouth_College
-MCLR	Montclair State	#d1190d	#ffffff	F	njac	NJ	Montclair	Metro				88,66,18376	https://en.wikipedia.org/wiki/Montclair_State_University
-MORV	Moravian	#00267a	#ffffff	MF	landmark	PA	Bethlehem	Metro				54,74,1949	https://en.wikipedia.org/wiki/Moravian_University
+MONI	Monmouth (Ill.)	#a40c34	#ffffff	MF	mwc	IL	Monmouth	Midwest		2026:reg20/34;2025:reg29/32		91,58,702	https://en.wikipedia.org/wiki/Monmouth_College
+MCLR	Montclair State	#d1190d	#ffffff	F	njac	NJ	Montclair	Metro			2025:reg11/25	88,66,18376	https://en.wikipedia.org/wiki/Montclair_State_University
+MORV	Moravian	#00267a	#ffffff	MF	landmark	PA	Bethlehem	Metro		2025:reg3/26	2025:reg3/25	54,74,1949	https://en.wikipedia.org/wiki/Moravian_University
 MTAL	Mount Aloysius	#192c70	#ffffff	MF	amcc	PA	Cresson	Mid-Atlantic				82,53,1094	https://en.wikipedia.org/wiki/Mount_Aloysius_College
-MHC	Mount Holyoke	#203861	#7fbce5	F	newmac	MA	South Hadley	Mideast				36,82,2169	https://en.wikipedia.org/wiki/Mount_Holyoke_College
+MHC	Mount Holyoke	#203861	#7fbce5	F	newmac	MA	South Hadley	Mideast			2026:reg25/28	36,82,2169	https://en.wikipedia.org/wiki/Mount_Holyoke_College
 MSMC	Mount Saint Mary (N.Y.)	#0067b1	#ffffff	MF	skyline	NY	Newburgh	Mideast				89,55,1148	https://en.wikipedia.org/wiki/Mount_Saint_Mary_College_(New_York)
 UMSV	Mount Saint Vincent	#c5b358	#007e95	MF	skyline	NY	Bronx	Metro				85,52,2692	https://en.wikipedia.org/wiki/University_of_Mount_Saint_Vincent
 MSJ	Mount St. Joseph	#003366	#ffcc00	MF	hcac	OH	Cincinnati	Great Lakes		2026:reg34/38		59,54,1129	https://en.wikipedia.org/wiki/Mount_St._Joseph_University
-UMU	Mount Union	#661c78	#ffffff	MF	oac	OH	Alliance	Great Lakes		2026:reg10/38	2026:reg12/35	78,65,1995	https://en.wikipedia.org/wiki/University_of_Mount_Union
-MUHL	Muhlenberg	#a41d36	#ffffff	MF	centennial	PA	Allentown	Metro				72,83,1727	https://en.wikipedia.org/wiki/Muhlenberg_College
-MUSK	Muskingum	#bf2037	#ffffff	MF	oac	OH	New Concord	Great Lakes		2026:reg35/38	2026:reg33/35	82,53,1376	https://en.wikipedia.org/wiki/Muskingum_University
-NYU	NYU	#57068c	#ffffff	MF	uaa	NY	New York	Niagara		2026:conf1/8		9,88,28663	https://en.wikipedia.org/wiki/New_York_University
+UMU	Mount Union	#661c78	#ffffff	MF	oac	OH	Alliance	Great Lakes		2026:reg10/38;2025:reg7/37	2026:reg12/35;2025:reg12/37	78,65,1995	https://en.wikipedia.org/wiki/University_of_Mount_Union
+MUHL	Muhlenberg	#a41d36	#ffffff	MF	centennial	PA	Allentown	Metro		2025:reg19/26	2025:reg13/25	72,83,1727	https://en.wikipedia.org/wiki/Muhlenberg_College
+MUSK	Muskingum	#bf2037	#ffffff	MF	oac	OH	New Concord	Great Lakes		2026:reg35/38;2025:reg31/37	2026:reg33/35;2025:reg28/37	82,53,1376	https://en.wikipedia.org/wiki/Muskingum_University
+NYU	NYU	#57068c	#ffffff	MF	uaa	NY	New York	Niagara		2026:conf1/8;2025:conf1/8	2025:conf1/8	9,88,28663	https://en.wikipedia.org/wiki/New_York_University
 NAZ	Nazareth (N.Y.)	#4b375e	#d4a66d	MF	empire8	NY	Pittsford	Niagara				75,73,1873	https://en.wikipedia.org/wiki/Nazareth_University
-NWU	Nebraska Wesleyan	#aa985d	#ffffff	MF	arc	NE	Lincoln	Midwest				80,61,1453	https://en.wikipedia.org/wiki/Nebraska_Wesleyan_University
+NWU	Nebraska Wesleyan	#aa985d	#ffffff	MF	arc	NE	Lincoln	Midwest		2026:reg10/34,conf5/8;2025:reg8/32,conf5/9	2026:reg11/31,conf5/8;2025:reg14/30,conf4/9	80,61,1453	https://en.wikipedia.org/wiki/Nebraska_Wesleyan_University
 NEUM	Neumann	#003466	#ffd102	MF	maccom	PA	Aston	Metro				81,46,1533	https://en.wikipedia.org/wiki/Neumann_University
 UNE	New England	#003882	#ffffff	MF	cne	ME	Biddeford	Northeast		2025:reg23/32	2025:reg15/30	92,62,2135	https://en.wikipedia.org/wiki/University_of_New_England_(United_States)
 NEC	New England College	#000f30	#ffffff	MF	gnacne	NH	Henniker	Northeast			2025:reg28/30	92,38,1022	https://en.wikipedia.org/wiki/New_England_College
 NCHO	Nichols	#000000	#007a5f	MF	cne	MA	Dudley	Northeast		2025:reg26/32		81,54,1163	https://en.wikipedia.org/wiki/Nichols_College
 NCWU	North Carolina Wesleyan	#003c69	#d8a901	MF	usasouth	NC	Rocky Mount	South				80,45,1214	https://en.wikipedia.org/wiki/North_Carolina_Wesleyan_University
-NCC	North Central (Ill.)	#b5121b	#ffffff	MF	cciw	IL	Naperville	Midwest		2026:conf1/9	2026:conf1/9	77,62,2428	https://en.wikipedia.org/wiki/North_Central_College
+NCC	North Central (Ill.)	#b5121b	#ffffff	MF	cciw	IL	Naperville	Midwest		2026:reg1/34,conf1/9;2025:reg3/32,conf1/9	2026:reg8/31,conf1/9;2025:reg12/30,conf5/8	77,62,2428	https://en.wikipedia.org/wiki/North_Central_College
 NCUM	North Central (Minn.)	#002857	#b4a169	MF	umac	MN	Minneapolis	North				99,59,709	https://en.wikipedia.org/wiki/North_Central_University
-NPU	North Park	#0057a8	#fcce0d	MF	cciw	IL	Chicago	Midwest		2026:conf9/9	2026:conf9/9	69,52,1818	https://en.wikipedia.org/wiki/North_Park_University
+NPU	North Park	#0057a8	#fcce0d	MF	cciw	IL	Chicago	Midwest		2026:reg26/34,conf9/9;2025:reg30/32,conf9/9	2026:reg24/31,conf9/9	69,52,1818	https://en.wikipedia.org/wiki/North_Park_University
 UNWS	Northwestern-St. Paul	#331e54	#ecac00	MF	umac	MN	Roseville	North				93,74,1442	https://en.wikipedia.org/wiki/University_of_Northwestern_-_St._Paul
-NRWH	Norwich	#87212e	#907c4b	MF	gnacne	VT	Northfield	Mideast				74,61,2428	https://en.wikipedia.org/wiki/Norwich_University
+NRWH	Norwich	#87212e	#907c4b	MF	gnacne	VT	Northfield	Mideast		2026:reg20/27	2026:reg23/28	74,61,2428	https://en.wikipedia.org/wiki/Norwich_University
 NDMU	Notre Dame (Md.)	#003768	#64c295	MF	unitedeast	MD	Baltimore	Mid-Atlantic				82,44,709	https://en.wikipedia.org/wiki/Notre_Dame_of_Maryland_University
-OBER	Oberlin	#c41e3a	#ffc40c	MF	ncac	OH	Oberlin	Great Lakes		2026:reg16/38	2026:reg15/35	34,81,2887	https://en.wikipedia.org/wiki/Oberlin_College
+OBER	Oberlin	#c41e3a	#ffc40c	MF	ncac	OH	Oberlin	Great Lakes		2026:reg16/38;2025:reg14/37	2026:reg15/35;2025:reg22/37	34,81,2887	https://en.wikipedia.org/wiki/Oberlin_College
 OXY	Occidental	#ff6600	#000000	MF	sciac	CA	Los Angeles	West		2026:reg13/24;2024:reg16/24	2026:reg9/25;2024:reg9/25	44,79,1877	https://en.wikipedia.org/wiki/Occidental_College
-OGLE	Oglethorpe	#000000	#ffdd00	MF	saa	GA	Atlanta	South		2026:reg24/24	2026:reg15/22	88,55,1352	https://en.wikipedia.org/wiki/Oglethorpe_University
-ONU	Ohio Northern	#ff6600	#ffffff	MF	oac	OH	Ada	Great Lakes		2026:reg5/38	2026:reg11/35	74,71,2489	https://en.wikipedia.org/wiki/Ohio_Northern_University
-OWU	Ohio Wesleyan	#c51230	#ffffff	MF	ncac	OH	Delaware	Great Lakes		2026:reg26/38	2026:reg4/35	56,64,1516	https://en.wikipedia.org/wiki/Ohio_Wesleyan_University
-OLIV	Olivet	#bd0034	#ffffff	MF	miaam	MI	Olivet	Great Lakes		2026:reg24/38		83,37,892	https://en.wikipedia.org/wiki/University_of_Olivet
+OGLE	Oglethorpe	#000000	#ffdd00	MF	saa	GA	Atlanta	South		2026:reg24/24;2025:reg13/24	2026:reg15/22;2025:reg15/26	88,55,1352	https://en.wikipedia.org/wiki/Oglethorpe_University
+ONU	Ohio Northern	#ff6600	#ffffff	MF	oac	OH	Ada	Great Lakes		2026:reg5/38;2025:reg9/37	2026:reg11/35;2025:reg8/37	74,71,2489	https://en.wikipedia.org/wiki/Ohio_Northern_University
+OWU	Ohio Wesleyan	#c51230	#ffffff	MF	ncac	OH	Delaware	Great Lakes		2026:reg26/38;2025:reg30/37	2026:reg4/35;2025:reg5/37	56,64,1516	https://en.wikipedia.org/wiki/Ohio_Wesleyan_University
+OLIV	Olivet	#bd0034	#ffffff	MF	miaam	MI	Olivet	Great Lakes		2026:reg24/38;2025:reg28/37	2025:reg36/37	83,37,892	https://en.wikipedia.org/wiki/University_of_Olivet
 ONEO	Oneonta	#cb2c30	#ffffff	MF	sunyac	NY	Oneonta	Niagara				70,66,4643	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Oneonta
 OSW	Oswego	#235937	#ffcc33	MF	sunyac	NY	Oswego	Niagara				81,58,5473	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Oswego
-OTT	Otterbein	#e21b23	#ca9e5a	MF	oac	OH	Westerville	Great Lakes		2026:reg8/38	2026:reg8/35	85,61,2157	https://en.wikipedia.org/wiki/Otterbein_University
-OZRK	Ozarks (Ark.)	#9c9a9b	#582d70	MF	scac	AR	Clarksville	Midwest				60,48,767	https://en.wikipedia.org/wiki/University_of_the_Ozarks
+OTT	Otterbein	#e21b23	#ca9e5a	MF	oac	OH	Westerville	Great Lakes		2026:reg8/38;2025:reg5/37	2026:reg8/35;2025:reg11/37	85,61,2157	https://en.wikipedia.org/wiki/Otterbein_University
+OZRK	Ozarks (Ark.)	#9c9a9b	#582d70	MF	scac	AR	Clarksville	Midwest		2026:reg11/34;2025:reg15/32	2026:reg15/31;2025:reg21/30	60,48,767	https://en.wikipedia.org/wiki/University_of_the_Ozarks
 PACU	Pacific (Ore.)	#b51217	#ffffff	MF	nwc	OR	Forest Grove	West		2026:reg17/24,conf7/9;2024:reg21/24,conf8/9	2026:reg18/25,conf5/9;2024:reg19/25,conf8/8	90,71,1516	https://en.wikipedia.org/wiki/Pacific_University
 PLU	Pacific Lutheran	#000000	#fbba37	MF	nwc	WA	Tacoma	West		2026:conf9/9;2024:reg18/24,conf7/9	2026:reg19/25,conf6/9;2024:reg21/25,conf7/8	78,64,2401	https://en.wikipedia.org/wiki/Pacific_Lutheran_University
 PCT	Penn College	#bed330	#000000	MF	unitedeast	PA	Williamsport	Mid-Atlantic		2026:reg29/33;2025:reg28/31	2026:reg31/33;2025:reg27/28	,51,4464	https://en.wikipedia.org/wiki/Pennsylvania_College_of_Technology
-PSAB	Penn State Abington	#bed330	#000000	MF	unitedeast	PA	Abington	Metro				97,22,2877	https://en.wikipedia.org/wiki/Penn_State_Abington
+PSAB	Penn State Abington	#bed330	#000000	MF	unitedeast	PA	Abington	Metro		2025:reg20/26	2025:reg25/25	97,22,2877	https://en.wikipedia.org/wiki/Penn_State_Abington
 PSAL	Penn State Altoona	#001e44	#ffffff	MF	amcc	PA	Altoona	Mid-Atlantic		2026:reg32/33;2025:reg26/31	2026:reg30/33;2025:reg25/28	98,16,2367	https://en.wikipedia.org/wiki/Penn_State_Altoona
 PSBD	Penn State Behrend	#001e44	#ffffff	F	amcc	PA	Erie	Niagara				97,47,3240	https://en.wikipedia.org/wiki/Penn_State_Erie,_The_Behrend_College
 PSBK	Penn State Berks	#bed330	#000000	MF	unitedeast	PA	Reading	Mid-Atlantic		2026:reg20/33;2025:reg22/31	2026:reg28/33	99,29,1872	https://en.wikipedia.org/wiki/Penn_State_Berks
 PSBW	Penn State Brandywine	#bed330	#000000	MF	unitedeast	PA	Media	Metro				98,19,1223	https://en.wikipedia.org/wiki/Penn_State_Brandywine
 PSHB	Penn State Harrisburg	#bed330	#000000	MF	unitedeast	PA	Harrisburg	Mid-Atlantic		2026:reg30/33;2025:reg30/31	2026:reg25/33;2025:reg23/28	98,27,4031	https://en.wikipedia.org/wiki/Penn_State_Harrisburg
-PFE	Pfeiffer	#ffc627	#000000	MF	usasouth	NC	Misenheimer	South		2026:reg3/24	2026:reg11/22	96,48,655	https://en.wikipedia.org/wiki/Pfeiffer_University
-PIED	Piedmont	#144734	#b5a268	MF	ccs	GA	Demorest	South			2026:reg22/22	93,52,1117	https://en.wikipedia.org/wiki/Piedmont_University
+PFE	Pfeiffer	#ffc627	#000000	MF	usasouth	NC	Misenheimer	South		2026:reg3/24;2025:reg3/24	2026:reg11/22;2025:reg20/26	96,48,655	https://en.wikipedia.org/wiki/Pfeiffer_University
+PIED	Piedmont	#144734	#b5a268	MF	ccs	GA	Demorest	South		2026:conf4/5;2025:reg18/24	2026:reg22/22,conf4/5;2025:reg24/26	93,52,1117	https://en.wikipedia.org/wiki/Piedmont_University
 UPG	Pittsburgh-Greensburg	#003594	#ffb81c	MF	amcc	PA	Greensburg	Mid-Atlantic				95,45,1305	https://en.wikipedia.org/wiki/University_of_Pittsburgh_at_Greensburg
-PLAT	Plattsburgh	#c8102e	#ffffff	MF	sunyac	NY	Plattsburgh	Mideast				78,56,3769	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Plattsburgh
+PLAT	Plattsburgh	#c8102e	#ffffff	MF	sunyac	NY	Plattsburgh	Mideast		2026:reg18/27	2026:reg15/28	78,56,3769	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Plattsburgh
 PLYM	Plymouth State	#135841	#ffffff	MF	littleeast	NH	Plymouth	Northeast		2025:reg13/32	2025:reg10/30	88,52,3153	https://en.wikipedia.org/wiki/Plymouth_State_University
 PP	Pomona-Pitzer	#0057b8	#f68026	MF	sciac	CA	Claremont	West		2026:reg1/24;2024:reg1/24	2026:reg1/25;2024:reg5/25	7,92,1666	https://en.wikipedia.org/wiki/Pomona_College
-PRAT	Pratt	#ffce2e	#000000	MF	atleast	NY	Brooklyn	Niagara				73,74,3910	https://en.wikipedia.org/wiki/Pratt_Institute
-PRNC	Principia	#b5985a	#102b52	MF	sliac	IL	Elsah	Midwest				,71,339	https://en.wikipedia.org/wiki/Principia_College
+PRAT	Pratt	#ffce2e	#000000	MF	atleast	NY	Brooklyn	Niagara			2025:reg18/25	73,74,3910	https://en.wikipedia.org/wiki/Pratt_Institute
+PRNC	Principia	#b5985a	#102b52	MF	sliac	IL	Elsah	Midwest		2026:reg24/34;2025:reg22/32		,71,339	https://en.wikipedia.org/wiki/Principia_College
 UPS	Puget Sound	#660000	#ffffff	MF	nwc	WA	Tacoma	West		2026:reg11/24,conf4/9;2024:reg11/24,conf5/9	2026:reg8/25,conf3/9;2024:reg14/25,conf5/8	72,69,1594	https://en.wikipedia.org/wiki/University_of_Puget_Sound
 PURC	Purchase	#877050	#ffffff	MF	skyline	NY	Purchase	Niagara				74,61,3197	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Purchase
 RIT	RIT	#f76902	#ffffff	MF	liberty	NY	Rochester	Niagara				67,70,13215	https://en.wikipedia.org/wiki/Rochester_Institute_of_Technology
-RPI	RPI	#e2231b	#ffffff	MF	liberty	NY	Troy	Mideast				63,80,5714	https://en.wikipedia.org/wiki/Rensselaer_Polytechnic_Institute
-RAMA	Ramapo	#87212e	#ffffff	MF	njac	NJ	Mahwah	Metro				71,68,4898	https://en.wikipedia.org/wiki/Ramapo_College
-RAND	Randolph	#fad000	#000000	MF	odac	VA	Lynchburg	South		2026:reg23/24,conf9/9;2025:conf9/10	2026:conf10/10;2025:conf8/8	94,54,658	https://en.wikipedia.org/wiki/Randolph_College
+RPI	RPI	#e2231b	#ffffff	MF	liberty	NY	Troy	Mideast		2026:reg1/27	2026:reg9/28	63,80,5714	https://en.wikipedia.org/wiki/Rensselaer_Polytechnic_Institute
+RAMA	Ramapo	#87212e	#ffffff	MF	njac	NJ	Mahwah	Metro		2025:reg14/26	2025:reg6/25	71,68,4898	https://en.wikipedia.org/wiki/Ramapo_College
+RAND	Randolph	#fad000	#000000	MF	odac	VA	Lynchburg	South		2026:reg23/24,conf9/9;2025:reg22/24,conf9/10	2026:conf10/10;2025:conf8/8	94,54,658	https://en.wikipedia.org/wiki/Randolph_College
 RDLD	Redlands	#7a2426	#ffffff	MF	sciac	CA	Redlands	West		2026:reg9/24;2024:reg12/24	2026:reg14/25;2024:reg6/25	83,65,2049	https://en.wikipedia.org/wiki/University_of_Redlands
-RGNT	Regent	#002f6c	#069948	M	c2c	VA	Virginia Beach	South				38,52,4729	https://en.wikipedia.org/wiki/Regent_University
+RGNT	Regent	#002f6c	#069948	MF	c2c	VA	Virginia Beach	South		2026:conf5/5	2026:conf5/5	38,52,4729	https://en.wikipedia.org/wiki/Regent_University
 REGC	Regis (Mass.)	#b6121d	#eca600	MF	gnacne	MA	Weston	Northeast				70,71,956	https://en.wikipedia.org/wiki/Regis_College_(Massachusetts)
 RIC	Rhode Island College	#910027	#c39909	MF	littleeast	RI	Providence	Mideast				92,45,5049	https://en.wikipedia.org/wiki/Rhode_Island_College
-RHOD	Rhodes	#c4022b	#ffffff	MF	saa	TN	Memphis	South		2026:reg10/24	2026:reg8/22	50,81,1836	https://en.wikipedia.org/wiki/Rhodes_College
-RIP	Ripon	#c31d36	#ffffff	MF	mwc	WI	Ripon	North		2026:reg17/32	2026:reg9/32	80,59,688	https://en.wikipedia.org/wiki/Ripon_College_(Wisconsin)
+RHOD	Rhodes	#c4022b	#ffffff	MF	saa	TN	Memphis	South		2026:reg10/24;2025:reg6/24	2026:reg8/22;2025:reg3/26	50,81,1836	https://en.wikipedia.org/wiki/Rhodes_College
+RIP	Ripon	#c31d36	#ffffff	MF	mwc	WI	Ripon	North		2026:reg17/32;2025:reg21/31	2026:reg9/32;2025:reg9/30	80,59,688	https://en.wikipedia.org/wiki/Ripon_College_(Wisconsin)
 RIV	Rivier	#004c97	#ffffff	MF	gnacne	NH	Nashua	Northeast				83,56,1231	https://en.wikipedia.org/wiki/Rivier_University
-ROAN	Roanoke	#ad1742	#ffffff	MF	odac	VA	Salem	South		2026:reg5/24,conf3/9;2025:conf3/10	2026:reg13/22,conf5/10;2025:conf5/8	83,64,1767	https://en.wikipedia.org/wiki/Roanoke_College
-ROCH	Rochester	#001e5f	#ffd82b	MF	uaa	NY	Rochester	Niagara		2026:conf8/8		40,83,6331	https://en.wikipedia.org/wiki/University_of_Rochester
-RKFD	Rockford	#522e91	#ffce51	MF	nacc	IL	Rockford	Midwest				93,44,972	https://en.wikipedia.org/wiki/Rockford_University
-RWIL	Roger Williams	#003d6e	#e0ad12	MF	cne	RI	Bristol	Mideast				88,67,3946	https://en.wikipedia.org/wiki/Roger_Williams_University
-RHIT	Rose-Hulman	#741415	#ffffff	MF	hcac	IN	Terre Haute	Great Lakes		2026:reg9/38;2025:conf1/8	2026:reg20/35;2025:conf4/7	77,74,2309	https://en.wikipedia.org/wiki/Rose-Hulman_Institute_of_Technology
-ROWN	Rowan	#57150b	#ffcc00	MF	njac	NJ	Glassboro	Metro				78,69,15841	https://en.wikipedia.org/wiki/Rowan_University
-SAGE	Russell Sage	#006f51	#ffffff	MF	empire8	NY	Albany	Mideast				53,59,1244	https://en.wikipedia.org/wiki/Russell_Sage_College
-RUTC	Rutgers-Camden	#cf102d	#ffffff	MF	njac	NJ	Camden	Metro				66,61,3753	https://en.wikipedia.org/wiki/Rutgers_University–Camden
-RUTN	Rutgers-Newark	#cf102d	#ffffff	MF	njac	NJ	Newark	Metro				71,65,7709	https://en.wikipedia.org/wiki/Rutgers_University–Newark
-CNTN	SUNY Canton	#002d72	#009a44	MF	sunyac	NY	Canton	Mideast				92,37,2741	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Canton
+ROAN	Roanoke	#ad1742	#ffffff	MF	odac	VA	Salem	South		2026:reg5/24,conf3/9;2025:reg7/24,conf3/10	2026:reg13/22,conf5/10;2025:reg14/26,conf5/8	83,64,1767	https://en.wikipedia.org/wiki/Roanoke_College
+ROCH	Rochester	#001e5f	#ffd82b	MF	uaa	NY	Rochester	Niagara		2026:conf8/8;2025:conf7/8	2025:conf8/8	40,83,6331	https://en.wikipedia.org/wiki/University_of_Rochester
+RKFD	Rockford	#522e91	#ffce51	MF	nacc	IL	Rockford	Midwest		2026:reg31/34	2026:reg27/31;2025:reg23/30	93,44,972	https://en.wikipedia.org/wiki/Rockford_University
+RWIL	Roger Williams	#003d6e	#e0ad12	MF	cne	RI	Bristol	Mideast		2026:reg13/27	2026:reg18/28	88,67,3946	https://en.wikipedia.org/wiki/Roger_Williams_University
+RHIT	Rose-Hulman	#741415	#ffffff	MF	hcac	IN	Terre Haute	Great Lakes		2026:reg9/38;2025:reg2/37,conf1/8	2026:reg20/35;2025:reg24/37,conf4/7	77,74,2309	https://en.wikipedia.org/wiki/Rose-Hulman_Institute_of_Technology
+ROWN	Rowan	#57150b	#ffcc00	MF	njac	NJ	Glassboro	Metro		2025:reg5/26	2025:reg4/25	78,69,15841	https://en.wikipedia.org/wiki/Rowan_University
+SAGE	Russell Sage	#006f51	#ffffff	MF	empire8	NY	Albany	Mideast		2026:reg23/27	2026:reg28/28	53,59,1244	https://en.wikipedia.org/wiki/Russell_Sage_College
+RUTC	Rutgers-Camden	#cf102d	#ffffff	MF	njac	NJ	Camden	Metro		2025:reg18/26		66,61,3753	https://en.wikipedia.org/wiki/Rutgers_University–Camden
+RUTN	Rutgers-Newark	#cf102d	#ffffff	MF	njac	NJ	Newark	Metro		2025:reg25/26		71,65,7709	https://en.wikipedia.org/wiki/Rutgers_University–Newark
+CNTN	SUNY Canton	#002d72	#009a44	MF	sunyac	NY	Canton	Mideast		2026:reg26/27		92,37,2741	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Canton
 COBL	SUNY Cobleskill	#fe5000	#000000	MF	sunyac	NY	Cobleskill	Niagara				84,45,1904	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Cobleskill
 DELH	SUNY Delhi	#2c5234	#ffc72c	MF	sunyac	NY	Delhi	Niagara				89,46,2843	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Delhi
 SMAR	SUNY Maritime	#0f2752	#ffffff	MF	skyline	NY	The Bronx	Niagara				72,54,1285	https://en.wikipedia.org/wiki/State_University_of_New_York_Maritime_College
 SMOR	SUNY Morrisville	#00175d	#ffffff	MF	sunyac	NY	Morrisville	Niagara				92,29,1923	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Morrisville
-NPLZ	SUNY New Paltz	#00205b	#0072ce	MF	njac	NY	New Paltz	Mideast				62,69,6086	https://en.wikipedia.org/wiki/State_University_of_New_York_at_New_Paltz
+NPLZ	SUNY New Paltz	#00205b	#0072ce	MF	njac	NY	New Paltz	Mideast		2026:reg16/27	2026:reg24/28	62,69,6086	https://en.wikipedia.org/wiki/State_University_of_New_York_at_New_Paltz
 OWES	SUNY Old Westbury	#00693e	#fffff0	MF	skyline	NY	Old Westbury	Metro				84,43,4162	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Old_Westbury
 SPOL	SUNY Poly	#002d72	#eaaa00	MF	empire8	NY	Marcy	Niagara				81,56,1849	https://en.wikipedia.org/wiki/State_University_of_New_York_Polytechnic_Institute
 POTS	SUNY Potsdam	#8a1538	#a2aaad	MF	sunyac	NY	Potsdam	Mideast				78,55,1823	https://en.wikipedia.org/wiki/State_University_of_New_York_at_Potsdam
-CSBN	Saint Benedict	#be0f34	#ffffff	F	miac	MN	St. Joseph	North			2026:reg15/32,conf6/12	92,83,1370	https://en.wikipedia.org/wiki/College_of_Saint_Benedict_and_Saint_John's_University
+CSBN	Saint Benedict	#be0f34	#ffffff	F	miac	MN	St. Joseph	North			2026:reg15/32,conf6/12;2025:reg16/30,conf8/11	92,83,1370	https://en.wikipedia.org/wiki/College_of_Saint_Benedict_and_Saint_John's_University
 SELZ	Saint Elizabeth	#1d2858	#ffffff	MF	atleast	NJ	Convent Station	Metro				71,49,557	https://en.wikipedia.org/wiki/Saint_Elizabeth_University
 SFPA	Saint Francis (Pa.)	#bd1f25	#ffffff	MF	pac	PA	Loretto	Mid-Atlantic				77,77,1557	https://en.wikipedia.org/wiki/Saint_Francis_University
-STJN	Saint John's (Minn.)	#be0f34	#ffffff	M	miac	MN	Collegeville	North		2026:reg10/32,conf3/11			https://en.wikipedia.org/wiki/College_of_Saint_Benedict_and_Saint_John's_University
+STJN	Saint John's (Minn.)	#be0f34	#ffffff	M	miac	MN	Collegeville	North		2026:reg10/32,conf3/11;2025:reg13/31,conf4/11			https://en.wikipedia.org/wiki/College_of_Saint_Benedict_and_Saint_John's_University
+USJ	Saint Joseph (Conn.)	#002d62	#ffd200	MF	gnacne	CT	West Hartford	Northeast				79,62,838	https://en.wikipedia.org/wiki/University_of_Saint_Joseph_(Connecticut)
 SJME	Saint Joseph's (Maine)	#005ccb	#ffffff	MF	gnacne	ME	Standish	Northeast				84,56,964	https://en.wikipedia.org/wiki/Saint_Joseph's_College_of_Maine
-SMCI	Saint Mary's (Ind.)	#00335f	#458cca	F	miaam	IN	Notre Dame	Great Lakes			2026:reg16/35	76,75,1458	https://en.wikipedia.org/wiki/Saint_Mary's_College_(Indiana)
-SMUM	Saint Mary's (Minn.)	#c8102e	#002855	MF	miac	MN	Winona	North		2026:reg26/32,conf9/11	2026:reg30/32,conf10/12	93,64,1073	https://en.wikipedia.org/wiki/Saint_Mary's_University_of_Minnesota
+SMCI	Saint Mary's (Ind.)	#00335f	#458cca	F	miaam	IN	Notre Dame	Great Lakes			2026:reg16/35;2025:reg19/37	76,75,1458	https://en.wikipedia.org/wiki/Saint_Mary's_College_(Indiana)
+SMUM	Saint Mary's (Minn.)	#c8102e	#002855	MF	miac	MN	Winona	North		2026:reg26/32,conf9/11;2025:conf10/11	2026:reg30/32,conf10/12;2025:reg22/30,conf9/11	93,64,1073	https://en.wikipedia.org/wiki/Saint_Mary's_University_of_Minnesota
 SVC	Saint Vincent	#1e5632	#daac28	MF	pac	PA	Latrobe	Mid-Atlantic		2026:reg18/33;2025:reg15/31	2026:reg10/33;2025:reg13/28	62,70,1259	https://en.wikipedia.org/wiki/Saint_Vincent_College
-SALI	Salisbury	#8a0000	#ffc420	MF	c2c	MD	Salisbury	Mid-Atlantic		2026:reg5/33;2025:reg6/31	2026:reg5/33;2025:reg10/28	87,61,6057	https://en.wikipedia.org/wiki/Salisbury_University
-SALV	Salve Regina	#00447c	#ffffff	MF	newmac	RI	Newport	Mideast				68,73,2121	https://en.wikipedia.org/wiki/Salve_Regina_University
+SALI	Salisbury	#8a0000	#ffc420	MF	c2c	MD	Salisbury	Mid-Atlantic		2026:reg5/33,conf2/5;2025:reg6/31	2026:reg5/33,conf3/5;2025:reg10/28	87,61,6057	https://en.wikipedia.org/wiki/Salisbury_University
+SALV	Salve Regina	#00447c	#ffffff	MF	newmac	RI	Newport	Mideast		2026:reg25/27	2026:reg16/28	68,73,2121	https://en.wikipedia.org/wiki/Salve_Regina_University
 SLC	Sarah Lawrence	#3d6229	#6e9a43	MF	skyline	NY	Yonkers	Niagara				62,66,1530	https://en.wikipedia.org/wiki/Sarah_Lawrence_College
 SCHR	Schreiner	#581515	#ffffff	MF	amsw	TX	Kerrville	West		2026:reg22/24	2026:reg25/25	88,45,1053	https://en.wikipedia.org/wiki/Schreiner_University
 SCRN	Scranton	#4a245e	#ffffff	MF	landmark	PA	Scranton	Mid-Atlantic		2026:reg12/33;2025:reg11/31	2026:reg8/33;2025:reg14/28	81,82,3554	https://en.wikipedia.org/wiki/University_of_Scranton
-SEWA	Sewanee	#582c83	#ceb888	MF	saa	TN	Sewanee	South		2026:reg12/24	2026:reg17/22	57,79,1607	https://en.wikipedia.org/wiki/Sewanee:_The_University_of_the_South
-SHEN	Shenandoah	#98012d	#ffffff	MF	odac	VA	Winchester	South		2026:reg7/24,conf4/9;2025:conf4/10	2026:reg10/22,conf4/10;2025:conf3/8	77,63,2116	https://en.wikipedia.org/wiki/Shenandoah_University
+SEWA	Sewanee	#582c83	#ceb888	MF	saa	TN	Sewanee	South		2026:reg12/24;2025:reg11/24	2026:reg17/22;2025:reg16/26	57,79,1607	https://en.wikipedia.org/wiki/Sewanee:_The_University_of_the_South
+SHEN	Shenandoah	#98012d	#ffffff	MF	odac	VA	Winchester	South		2026:reg7/24,conf4/9;2025:reg14/24,conf4/10	2026:reg10/22,conf4/10;2025:reg10/26,conf3/8	77,63,2116	https://en.wikipedia.org/wiki/Shenandoah_University
 SIMM	Simmons	#0a416a	#f5d03a	F	gnacne	MA	Boston	Northeast			2025:reg30/30	70,77,1670	https://en.wikipedia.org/wiki/Simmons_University
-SIMP	Simpson (Iowa)	#931a29	#efb402	MF	arc	IA	Indianola	Midwest				86,63,1227	https://en.wikipedia.org/wiki/Simpson_College
-SMTH	Smith	#002d62	#f1ab00	F	newmac	MA	Northampton	Mideast				21,86,2544	https://en.wikipedia.org/wiki/Smith_College
+SIMP	Simpson (Iowa)	#931a29	#efb402	MF	arc	IA	Indianola	Midwest		2026:reg9/34,conf4/8;2025:reg7/32,conf4/9	2026:reg14/31,conf4/8;2025:reg18/30,conf8/9	86,63,1227	https://en.wikipedia.org/wiki/Simpson_College
+SMTH	Smith	#002d62	#f1ab00	F	newmac	MA	Northampton	Mideast			2026:reg10/28	21,86,2544	https://en.wikipedia.org/wiki/Smith_College
 USMA	Southern Maine	#1e3b78	#ffcc00	MF	littleeast	ME	Portland	Northeast		2025:reg14/32	2025:reg16/30	79,43,4222	https://en.wikipedia.org/wiki/University_of_Southern_Maine
-SVU	Southern Virginia	#9e1b32	#ffffff	MF	usasouth	VA	Buena Vista	South		2026:reg20/24	2026:reg4/22	96,40,936	https://en.wikipedia.org/wiki/Southern_Virginia_University
+SVU	Southern Virginia	#9e1b32	#ffffff	MF	usasouth	VA	Buena Vista	South		2026:reg20/24;2025:reg15/24	2026:reg4/22;2025:reg6/26	96,40,936	https://en.wikipedia.org/wiki/Southern_Virginia_University
 STHW	Southwestern (Texas)	#000000	#ffcc33	MF	saa	TX	Georgetown	West		2026:reg24/24;2024:reg17/24	2026:reg23/25;2024:reg18/25	43,74,1440	https://en.wikipedia.org/wiki/Southwestern_University
-SPAL	Spalding	#2b338c	#ffd103	MF	sliac	KY	Louisville	Great Lakes				99,45,583	https://en.wikipedia.org/wiki/Spalding_University
-SPRI	Springfield	#862633	#ffffff	MF	newmac	MA	Springfield	Mideast				72,71,1751	https://en.wikipedia.org/wiki/Springfield_College_(Massachusetts)
-SCAT	St. Catherine	#491a6a	#f7d465	F	miac	MN	St. Paul	North			2026:reg21/32,conf9/12	92,67,2473	https://en.wikipedia.org/wiki/St._Catherine_University
+SPAL	Spalding	#2b338c	#ffd103	MF	sliac	KY	Louisville	Great Lakes		2025:reg35/37		99,45,583	https://en.wikipedia.org/wiki/Spalding_University
+SPRI	Springfield	#862633	#ffffff	MF	newmac	MA	Springfield	Mideast		2026:reg19/27	2026:reg20/28	72,71,1751	https://en.wikipedia.org/wiki/Springfield_College_(Massachusetts)
+SCAT	St. Catherine	#491a6a	#f7d465	F	miac	MN	St. Paul	North			2026:reg21/32,conf9/12;2025:reg25/30,conf11/11	92,67,2473	https://en.wikipedia.org/wiki/St._Catherine_University
 SJF	St. John Fisher	#993333	#ffcc33	MF	empire8	NY	Pittsford	Niagara				66,74,2565	https://en.wikipedia.org/wiki/St._John_Fisher_University
-SLAW	St. Lawrence	#af1e2d	#ffffff	MF	liberty	NY	Canton	Mideast				54,79,1918	https://en.wikipedia.org/wiki/St._Lawrence_University
+SJBK	St. Joseph's (Brooklyn)	#0077d4	#ffffff	MF	skyline	NY	Brooklyn	Metro				72,68,3144	https://en.wikipedia.org/wiki/St._Joseph's_University_(New_York)
+SJLI	St. Joseph's (Long Island)	#03205b	#f9b826	MF	skyline	NY	Patchogue	Metro		2025:reg15/26	2025:reg20/25	72,68,3144	https://en.wikipedia.org/wiki/St._Joseph's_University_(New_York)
+SLAW	St. Lawrence	#af1e2d	#ffffff	MF	liberty	NY	Canton	Mideast		2026:reg9/27	2026:reg7/28	54,79,1918	https://en.wikipedia.org/wiki/St._Lawrence_University
 SMCM	St. Mary's (Md.)	#00205c	#fec10d	MF	unitedeast	MD	St. Mary's City	Mid-Atlantic		2026:reg22/33;2025:reg25/31	2026:reg23/33;2025:reg21/28	69,65,1603	https://en.wikipedia.org/wiki/St._Mary's_College_of_Maryland
-SNC	St. Norbert	#1a472b	#edbd3d	MF	nacc	WI	De Pere	North		2026:reg16/32	2026:reg17/32	86,72,1662	https://en.wikipedia.org/wiki/St._Norbert_College
-STO	St. Olaf	#000000	#f1be48	MF	miac	MN	Northfield	North		2026:nat26,reg3/32,conf1/11	2026:reg6/32,conf2/12	48,83,3093	https://en.wikipedia.org/wiki/St._Olaf_College
-CSS	St. Scholastica	#2650a4	#f4bd49	MF	miac	MN	Duluth	North		2026:reg18/32,conf7/11	2026:reg10/32,conf4/12	93,67,1765	https://en.wikipedia.org/wiki/The_College_of_St._Scholastica
+SNC	St. Norbert	#1a472b	#edbd3d	MF	nacc	WI	De Pere	North		2026:reg16/32;2025:reg15/31	2026:reg17/32;2025:reg19/30	86,72,1662	https://en.wikipedia.org/wiki/St._Norbert_College
+STO	St. Olaf	#000000	#f1be48	MF	miac	MN	Northfield	North		2026:nat26,reg3/32,conf1/11;2025:reg4/31,conf1/11	2026:reg6/32,conf2/12;2025:reg4/30,conf2/11	48,83,3093	https://en.wikipedia.org/wiki/St._Olaf_College
+CSS	St. Scholastica	#2650a4	#f4bd49	MF	miac	MN	Duluth	North		2026:reg18/32,conf7/11;2025:reg19/31,conf7/11	2026:reg10/32,conf4/12;2025:reg11/30,conf6/11	93,67,1765	https://en.wikipedia.org/wiki/The_College_of_St._Scholastica
 USTX	St. Thomas (Texas)	#ff0000	#f2bf49	MF	scac	TX	Houston	West		2026:reg8/24;2024:reg20/24	2026:reg11/25;2024:reg25/25	90,67,3220	https://en.wikipedia.org/wiki/University_of_St._Thomas_(Texas)
-STEV	Stevens Institute of Technology	#a32638	#ffffff	MF	macfre	NJ	Hoboken	Metro				48,89,4222	https://en.wikipedia.org/wiki/Stevens_Institute_of_Technology
+STEV	Stevens Institute of Technology	#a32638	#ffffff	MF	macfre	NJ	Hoboken	Metro		2025:reg6/26	2025:reg8/25	48,89,4222	https://en.wikipedia.org/wiki/Stevens_Institute_of_Technology
 STVN	Stevenson	#004e42	#ffffff	MF	maccom	MD	Stevenson	Mid-Atlantic		2026:reg27/33;2025:reg24/31	2026:reg32/33	79,67,3102	https://en.wikipedia.org/wiki/Stevenson_University
-STOC	Stockton	#000000	#80bcec	MF	njac	NJ	Pomona	Metro				89,68,7537	https://en.wikipedia.org/wiki/Stockton_University
+STOC	Stockton	#000000	#80bcec	MF	njac	NJ	Pomona	Metro		2025:reg8/26	2025:reg5/25	89,68,7537	https://en.wikipedia.org/wiki/Stockton_University
 SUFF	Suffolk	#142f53	#c6a141	MF	cne	MA	Boston	Northeast		2025:reg19/32	2025:reg4/30	82,59,4268	https://en.wikipedia.org/wiki/Suffolk_University
 SUSQ	Susquehanna	#651c32	#ff6a14	MF	landmark	PA	Selinsgrove	Mid-Atlantic		2026:reg9/33;2025:reg12/31	2026:reg17/33;2025:reg17/28	81,79,2163	https://en.wikipedia.org/wiki/Susquehanna_University
-SWAT	Swarthmore	#9d2235	#ffffff	MF	centennial	PA	Swarthmore	Metro				7,92,1613	https://en.wikipedia.org/wiki/Swarthmore_College
-SBC	Sweet Briar	#ee2b74	#ffffff	F	odac	VA	Sweet Briar	South			2026:conf9/10	76,57,443	https://en.wikipedia.org/wiki/Sweet_Briar_College
-TCNJ	TCNJ	#154a7c	#fcbc15	MF	njac	NJ	Ewing	Metro				62,85,7105	https://en.wikipedia.org/wiki/The_College_of_New_Jersey
+SWAT	Swarthmore	#9d2235	#ffffff	MF	centennial	PA	Swarthmore	Metro		2025:reg2/26	2025:reg1/25	7,92,1613	https://en.wikipedia.org/wiki/Swarthmore_College
+SBC	Sweet Briar	#ee2b74	#ffffff	F	odac	VA	Sweet Briar	South			2026:conf9/10;2025:reg25/26	76,57,443	https://en.wikipedia.org/wiki/Sweet_Briar_College
+TCNJ	TCNJ	#154a7c	#fcbc15	MF	njac	NJ	Ewing	Metro		2025:reg1/26	2025:reg2/25	62,85,7105	https://en.wikipedia.org/wiki/The_College_of_New_Jersey
 TLU	Texas Lutheran	#000000	#eaab00	MF	scac	TX	Seguin	West		2026:reg20/24;2024:reg23/24	2026:reg13/25;2024:reg24/25	96,52,1304	https://en.wikipedia.org/wiki/Texas_Lutheran_University
 THIE	Thiel	#998643	#0d204a	MF	pac	PA	Greenville	Mid-Atlantic				72,53,788	https://en.wikipedia.org/wiki/Thiel_College
 THOM	Thomas (Maine)	#b52c1f	#ffffff	MF	nac	ME	Waterville	Northeast		2025:reg21/32	2025:reg29/30	96,58,647	https://en.wikipedia.org/wiki/Thomas_College
-TRAN	Transylvania	#b20d35	#ffffff	MF	hcac	KY	Lexington	Great Lakes		2025:conf8/8	2026:reg26/35;2025:conf2/7	87,65,1005	https://en.wikipedia.org/wiki/Transylvania_University
-TRIN	Trine	#00305c	#c5b783	MF	miaam	IN	Angola	Great Lakes		2026:reg4/38	2026:reg6/35	85,70,2324	https://en.wikipedia.org/wiki/Trine_University
-TRNC	Trinity (Conn.)	#00305c	#f7d117	MF	nescac	CT	Hartford	Mideast				29,83,2146	https://en.wikipedia.org/wiki/Trinity_College_(Connecticut)
+TRAN	Transylvania	#b20d35	#ffffff	MF	hcac	KY	Lexington	Great Lakes		2025:conf8/8	2026:reg26/35;2025:reg21/37,conf2/7	87,65,1005	https://en.wikipedia.org/wiki/Transylvania_University
+TRIN	Trine	#00305c	#c5b783	MF	miaam	IN	Angola	Great Lakes		2026:reg4/38;2025:reg8/37	2026:reg6/35;2025:reg1/37	85,70,2324	https://en.wikipedia.org/wiki/Trine_University
+TRNC	Trinity (Conn.)	#00305c	#f7d117	MF	nescac	CT	Hartford	Mideast		2026:reg10/27;2025:conf10/11	2026:reg11/28;2025:conf10/11	29,83,2146	https://en.wikipedia.org/wiki/Trinity_College_(Connecticut)
 TRNT	Trinity (Texas)	#723130	#ffffff	MF	saa	TX	San Antonio	West		2026:reg10/24;2024:reg8/24	2026:reg2/25;2024:reg8/25	26,82,2505	https://en.wikipedia.org/wiki/Trinity_University_(Texas)
-TUFT	Tufts	#3e8ede	#512f2e	MF	nescac	MA	Medford	Northeast		2025:reg2/32	2025:reg1/30	11,94,7061	https://en.wikipedia.org/wiki/Tufts_University
-UCSC	UC Santa Cruz	#0f1640	#e0a600	MF	c2c	CA	Santa Cruz	West		2026:reg4/24;2024:reg4/24	2026:reg7/25;2024:reg3/25	66,74,17940	https://en.wikipedia.org/wiki/University_of_California,_Santa_Cruz
+TUFT	Tufts	#3e8ede	#512f2e	MF	nescac	MA	Medford	Northeast		2025:reg2/32,conf1/11	2025:reg1/30,conf4/11	11,94,7061	https://en.wikipedia.org/wiki/Tufts_University
+UCSC	UC Santa Cruz	#0f1640	#e0a600	MF	c2c	CA	Santa Cruz	West		2026:reg4/24,conf1/5;2024:reg4/24	2026:reg7/25,conf2/5;2024:reg3/25	66,74,17940	https://en.wikipedia.org/wiki/University_of_California,_Santa_Cruz
 UMB	UMass Boston	#005a8b	#a0cfeb	MF	littleeast	MA	Boston	Northeast				84,51,11512	https://en.wikipedia.org/wiki/University_of_Massachusetts_Boston
 UMSD	UMass Dartmouth	#003764	#fec24d	MF	littleeast	MA	Dartmouth	Northeast		2025:reg10/32	2025:reg13/30	91,49,5221	https://en.wikipedia.org/wiki/University_of_Massachusetts_Dartmouth
-UNIO	Union (N.Y.)	#822433	#ffffff	MF	liberty	NY	Schenectady	Mideast				44,81,2046	https://en.wikipedia.org/wiki/Union_College
-URS	Ursinus	#98012e	#fcb034	MF	centennial	PA	Collegeville	Metro				92,73,1491	https://en.wikipedia.org/wiki/Ursinus_College
+UNIO	Union (N.Y.)	#822433	#ffffff	MF	liberty	NY	Schenectady	Mideast		2026:reg14/27	2026:reg13/28	44,81,2046	https://en.wikipedia.org/wiki/Union_College
+URS	Ursinus	#98012e	#fcb034	MF	centennial	PA	Collegeville	Metro		2025:reg11/26	2025:reg15/25	92,73,1491	https://en.wikipedia.org/wiki/Ursinus_College
 UTIC	Utica	#0c223f	#e75200	MF	empire8	NY	Utica	Niagara				92,54,2278	https://en.wikipedia.org/wiki/Utica_University
-VASS	Vassar	#951829	#ffffff	MF	liberty	NY	Poughkeepsie	Mideast				19,89,2444	https://en.wikipedia.org/wiki/Vassar_College
-VTCS	Vermont State-Castleton	#00563b	#ffffff	MF	littleeast	VT	Castleton	Mideast				82,41,3590	https://en.wikipedia.org/wiki/Vermont_State_University
-VTLY	Vermont State-Lyndon	#046a38	#002855	MF	nac	VT	Lyndonville	Mideast				82,41,3590	https://en.wikipedia.org/wiki/Vermont_State_University
+VASS	Vassar	#951829	#ffffff	MF	liberty	NY	Poughkeepsie	Mideast		2026:reg6/27	2026:reg3/28	19,89,2444	https://en.wikipedia.org/wiki/Vassar_College
+VTCS	Vermont State-Castleton	#00563b	#ffffff	MF	littleeast	VT	Castleton	Mideast		2026:reg24/27	2026:reg27/28	82,41,3590	https://en.wikipedia.org/wiki/Vermont_State_University
+VTLY	Vermont State-Lyndon	#046a38	#002855	MF	nac	VT	Lyndonville	Mideast		2026:reg27/27		82,41,3590	https://en.wikipedia.org/wiki/Vermont_State_University
 WPI	WPI	#ac2b37	#ffffff	MF	newmac	MA	Worcester	Northeast		2025:reg5/32	2025:reg12/30	60,90,5447	https://en.wikipedia.org/wiki/Worcester_Polytechnic_Institute
-WAB	Wabash	#ec1c2c	#fdc9a1	M	ncac	IN	Crawfordsville	Great Lakes		2026:reg21/38		63,73,866	https://en.wikipedia.org/wiki/Wabash_College
+WAB	Wabash	#ec1c2c	#fdc9a1	M	ncac	IN	Crawfordsville	Great Lakes		2026:reg21/38;2025:reg25/37		63,73,866	https://en.wikipedia.org/wiki/Wabash_College
 WWC	Warren Wilson	#004976	#ffffff	MF	c2c	NC	Swannanoa	South				71,40,707	https://en.wikipedia.org/wiki/Warren_Wilson_College
-WART	Wartburg	#f47b20	#000000	MF	arc	IA	Waverly	Midwest		2026:nat2		76,68,1452	https://en.wikipedia.org/wiki/Wartburg_College
+WART	Wartburg	#f47b20	#000000	MF	arc	IA	Waverly	Midwest		2026:nat2,reg2/34,conf1/8;2025:reg1/32,conf1/9	2026:reg3/31,conf1/8;2025:reg3/30,conf1/9	76,68,1452	https://en.wikipedia.org/wiki/Wartburg_College
 WJ	Washington & Jefferson	#000000	#a4343a	MF	pac	PA	Washington	Mid-Atlantic		2026:reg15/33;2025:reg17/31	2026:reg9/33;2025:reg6/28	81,66,1295	https://en.wikipedia.org/wiki/Washington_%26_Jefferson_College
-WASH	Washington U.	#a51417	#007360	MF	uaa	MO	St. Louis	Midwest		2026:conf4/8		12,93,7857	https://en.wikipedia.org/wiki/Washington_University_in_St._Louis
-WLEE	Washington and Lee	#003399	#ffffff	MF	odac	VA	Lexington	South		2026:reg1/24,conf1/9;2025:conf1/10	2026:reg5/22,conf1/10;2025:conf1/8	14,96,1881	https://en.wikipedia.org/wiki/Washington_and_Lee_University
+WASH	Washington U.	#a51417	#007360	MF	uaa	MO	St. Louis	Midwest		2026:reg4/34,conf4/8;2025:reg5/32,conf4/8	2026:reg2/31;2025:reg1/30,conf4/8	12,93,7857	https://en.wikipedia.org/wiki/Washington_University_in_St._Louis
+WLEE	Washington and Lee	#003399	#ffffff	MF	odac	VA	Lexington	South		2026:reg1/24,conf1/9;2025:reg1/24,conf1/10	2026:reg5/22,conf1/10;2025:reg2/26,conf1/8	14,96,1881	https://en.wikipedia.org/wiki/Washington_and_Lee_University
 WAYB	Waynesburg	#b95205	#ffffff	MF	pac	PA	Waynesburg	Mid-Atlantic		2026:reg31/33;2025:reg29/31	2026:reg18/33;2025:reg18/28	90,54,1009	https://en.wikipedia.org/wiki/Waynesburg_University
-WBST	Webster	#0047bb	#ffbf3f	MF	sliac	MO	St. Louis	Midwest				86,58,2304	https://en.wikipedia.org/wiki/Webster_University
+WBST	Webster	#0047bb	#ffbf3f	MF	sliac	MO	St. Louis	Midwest		2026:reg21/34;2025:reg20/32	2026:reg29/31;2025:reg30/30	86,58,2304	https://en.wikipedia.org/wiki/Webster_University
 WELL	Wellesley	#0142a4	#ffffff	F	newmac	MA	Wellesley	Northeast			2025:reg7/30	14,91,2300	https://en.wikipedia.org/wiki/Wellesley_College
 WIT	Wentworth	#cf142b	#f7d417	MF	cne	MA	Boston	Northeast		2025:reg9/32	2025:reg27/30	91,63,3747	https://en.wikipedia.org/wiki/Wentworth_Institute_of_Technology
-WESL	Wesleyan (Conn.)	#d72121	#000000	MF	nescac	CT	Middletown	Mideast				16,90,3067	https://en.wikipedia.org/wiki/Wesleyan_University
-WCSU	Western Connecticut	#002856	#ff4d00	MF	littleeast	CT	Danbury	Mideast				87,51,3511	https://en.wikipedia.org/wiki/Western_Connecticut_State_University
-WNE	Western New England	#003082	#e6b012	MF	cne	MA	Springfield	Mideast				83,64,2603	https://en.wikipedia.org/wiki/Western_New_England_University
-WSFD	Westfield State	#00247d	#8e774d	MF	mascac	MA	Westfield	Mideast				81,49,3615	https://en.wikipedia.org/wiki/Westfield_State_University
+WESL	Wesleyan (Conn.)	#d72121	#000000	MF	nescac	CT	Middletown	Mideast		2026:reg4/27;2025:conf4/11	2026:reg4/28;2025:conf6/11	16,90,3067	https://en.wikipedia.org/wiki/Wesleyan_University
+WCSU	Western Connecticut	#002856	#ff4d00	MF	littleeast	CT	Danbury	Mideast		2026:reg22/27		87,51,3511	https://en.wikipedia.org/wiki/Western_Connecticut_State_University
+WNE	Western New England	#003082	#e6b012	MF	cne	MA	Springfield	Mideast			2026:reg19/28	83,64,2603	https://en.wikipedia.org/wiki/Western_New_England_University
+WSFD	Westfield State	#00247d	#8e774d	MF	mascac	MA	Westfield	Mideast		2026:reg17/27	2026:reg14/28	81,49,3615	https://en.wikipedia.org/wiki/Westfield_State_University
 WMMO	Westminster (Mo.)	#002f56	#6eb1df	MF	sliac	MO	Fulton	Midwest				79,55,638	https://en.wikipedia.org/wiki/Westminster_College_(Missouri)
 WMPA	Westminster (Pa.)	#0c2340	#ffffff	MF	pac	PA	New Wilmington	Mid-Atlantic				93,60,1041	https://en.wikipedia.org/wiki/Westminster_College_(Pennsylvania)
-WHTN	Wheaton (Ill.)	#f47b20	#002855	MF	cciw	IL	Wheaton	Midwest		2026:conf4/9	2026:conf6/9	87,82,2121	https://en.wikipedia.org/wiki/Wheaton_College_(Illinois)
+WHTN	Wheaton (Ill.)	#f47b20	#002855	MF	cciw	IL	Wheaton	Midwest		2026:reg13/34,conf4/9;2025:reg12/32,conf3/9	2026:reg13/31,conf6/9;2025:reg6/30,conf1/8	87,82,2121	https://en.wikipedia.org/wiki/Wheaton_College_(Illinois)
 WHMA	Wheaton (Mass.)	#1374ba	#ffffff	MF	newmac	MA	Norton	Northeast		2025:reg16/32	2025:reg14/30	68,72,1773	https://en.wikipedia.org/wiki/Wheaton_College_(Massachusetts)
 WHIT	Whitman	#001f5b	#ffc627	MF	nwc	WA	Walla Walla	West		2026:reg15/24,conf6/9;2024:reg10/24,conf3/9	2026:reg17/25,conf4/9;2024:reg15/25,conf6/8	38,75,1531	https://en.wikipedia.org/wiki/Whitman_College
 WTTR	Whittier	#661c78	#edb200	MF	sciac	CA	Whittier	West				81,55,764	https://en.wikipedia.org/wiki/Whittier_College
 WTWR	Whitworth	#c22033	#ffffff	MF	nwc	WA	Spokane	West		2026:reg6/24,conf2/9;2024:reg6/24,conf2/9	2026:reg6/25,conf2/9;2024:reg11/25,conf3/8	90,67,1858	https://en.wikipedia.org/wiki/Whitworth_University
-WIDE	Widener	#0057b8	#ffc845	MF	maccom	PA	Chester	Metro				71,67,2951	https://en.wikipedia.org/wiki/Widener_University
+WIDE	Widener	#0057b8	#ffc845	MF	maccom	PA	Chester	Metro		2025:reg10/26		71,67,2951	https://en.wikipedia.org/wiki/Widener_University
 WILK	Wilkes	#002855	#ffcd00	MF	landmark	PA	Wilkes-Barre	Mid-Atlantic		2026:reg25/33	2026:reg33/33	91,59,1985	https://en.wikipedia.org/wiki/Wilkes_University
 WLMT	Willamette	#98002e	#b39d6e	MF	nwc	OR	Salem	West		2026:reg12/24,conf5/9;2024:conf6/9	2026:conf9/9;2024:reg10/25,conf2/8	77,71,1592	https://en.wikipedia.org/wiki/Willamette_University
 PEAC	William Peace	#006944	#ffffff	MF	usasouth	NC	Raleigh	South				94,49,666	https://en.wikipedia.org/wiki/William_Peace_University
 WSMI	William Smith	#00593d	#ffffff	F	liberty	NY	Geneva	Niagara				64,71,1786	https://en.wikipedia.org/wiki/Hobart_and_William_Smith_Colleges
-WMS	Williams	#500082	#fdcc09	MF	nescac	MA	Williamstown	Mideast				8,95,2076	https://en.wikipedia.org/wiki/Williams_College
-WLMO	Wilmington (Ohio)	#024e43	#7ab800	MF	oac	OH	Wilmington	Great Lakes		2026:reg23/38	2026:reg30/35	92,48,1006	https://en.wikipedia.org/wiki/Wilmington_College_(Ohio)
-WLC	Wisconsin Lutheran	#006643	#ffffff	MF	nacc	WI	Milwaukee	North		2026:reg22/32	2026:reg22/32	78,66,943	https://en.wikipedia.org/wiki/Wisconsin_Lutheran_College
-UWEC	Wisconsin-Eau Claire	#00205b	#ffc72c	MF	wiac	WI	Eau Claire	North		2026:reg8/32	2026:reg4/32	82,62,8895	https://en.wikipedia.org/wiki/University_of_Wisconsin–Eau_Claire
-UWL	Wisconsin-La Crosse	#8a1538	#a2aaad	MF	wiac	WI	La Crosse	North		2026:nat9,reg1/32	2026:reg1/32	76,71,9277	https://en.wikipedia.org/wiki/University_of_Wisconsin–La_Crosse
-UWO	Wisconsin-Oshkosh	#000000	#ffc72c	MF	wiac	WI	Oshkosh	North		2026:reg15/32	2026:reg5/32	86,47,6877	https://en.wikipedia.org/wiki/University_of_Wisconsin–Oshkosh
-UWPL	Wisconsin-Platteville	#ff5800	#0047ba	MF	wiac	WI	Platteville	North		2026:reg21/32	2026:reg29/32	89,58,5837	https://en.wikipedia.org/wiki/University_of_Wisconsin–Platteville
-UWRF	Wisconsin-River Falls	#c80f2e	#ffffff	MF	wiac	WI	River Falls	North		2026:reg7/32	2026:reg8/32	82,58,4205	https://en.wikipedia.org/wiki/University_of_Wisconsin–River_Falls
-UWSP	Wisconsin-Stevens Point	#59178a	#fcc917	MF	wiac	WI	Stevens Point	North		2026:reg2/32	2026:reg3/32	92,53,7306	https://en.wikipedia.org/wiki/University_of_Wisconsin–Stevens_Point
-UWST	Wisconsin-Stout	#012169	#ffffff	MF	wiac	WI	Menomonie	North		2026:reg6/32	2026:reg12/32	88,52,5842	https://en.wikipedia.org/wiki/University_of_Wisconsin–Stout_Polytechnic
-UWS	Wisconsin-Superior	#000000	#ffd046	MF	umac	WI	Superior	North		2026:reg19/32	2026:reg25/32	93,43,1807	https://en.wikipedia.org/wiki/University_of_Wisconsin–Superior
-UWW	Wisconsin-Whitewater	#502d7f	#ffffff	MF	wiac	WI	Whitewater	North		2026:reg4/32	2026:reg11/32	86,56,9405	https://en.wikipedia.org/wiki/University_of_Wisconsin–Whitewater
-WITT	Wittenberg	#c51f35	#ffffff	MF	ncac	OH	Springfield	Great Lakes		2026:reg19/38	2026:reg24/35	72,61,1215	https://en.wikipedia.org/wiki/Wittenberg_University
-WOO	Wooster	#000000	#f7be15	MF	ncac	OH	Wooster	Great Lakes		2026:reg27/38	2026:reg27/35	60,71,1730	https://en.wikipedia.org/wiki/College_of_Wooster
+WMS	Williams	#500082	#fdcc09	MF	nescac	MA	Williamstown	Mideast		2026:reg2/27;2025:conf2/11	2026:reg1/28;2025:conf1/11	8,95,2076	https://en.wikipedia.org/wiki/Williams_College
+WLMO	Wilmington (Ohio)	#024e43	#7ab800	MF	oac	OH	Wilmington	Great Lakes		2026:reg23/38;2025:reg22/37	2026:reg30/35;2025:reg32/37	92,48,1006	https://en.wikipedia.org/wiki/Wilmington_College_(Ohio)
+WLC	Wisconsin Lutheran	#006643	#ffffff	MF	nacc	WI	Milwaukee	North		2026:reg22/32;2025:reg18/31	2026:reg22/32;2025:reg28/30	78,66,943	https://en.wikipedia.org/wiki/Wisconsin_Lutheran_College
+UWEC	Wisconsin-Eau Claire	#00205b	#ffc72c	MF	wiac	WI	Eau Claire	North		2026:reg8/32;2025:reg6/31	2026:reg4/32;2025:reg3/30	82,62,8895	https://en.wikipedia.org/wiki/University_of_Wisconsin–Eau_Claire
+UWL	Wisconsin-La Crosse	#8a1538	#a2aaad	MF	wiac	WI	La Crosse	North		2026:nat9,reg1/32;2025:reg1/31	2026:reg1/32;2025:reg1/30	76,71,9277	https://en.wikipedia.org/wiki/University_of_Wisconsin–La_Crosse
+UWO	Wisconsin-Oshkosh	#000000	#ffc72c	MF	wiac	WI	Oshkosh	North		2026:reg15/32;2025:reg7/31	2026:reg5/32;2025:reg8/30	86,47,6877	https://en.wikipedia.org/wiki/University_of_Wisconsin–Oshkosh
+UWPL	Wisconsin-Platteville	#ff5800	#0047ba	MF	wiac	WI	Platteville	North		2026:reg21/32;2025:reg3/31	2026:reg29/32;2025:reg17/30	89,58,5837	https://en.wikipedia.org/wiki/University_of_Wisconsin–Platteville
+UWRF	Wisconsin-River Falls	#c80f2e	#ffffff	MF	wiac	WI	River Falls	North		2026:reg7/32;2025:reg10/31	2026:reg8/32;2025:reg12/30	82,58,4205	https://en.wikipedia.org/wiki/University_of_Wisconsin–River_Falls
+UWSP	Wisconsin-Stevens Point	#59178a	#fcc917	MF	wiac	WI	Stevens Point	North		2026:reg2/32;2025:reg2/31	2026:reg3/32;2025:reg7/30	92,53,7306	https://en.wikipedia.org/wiki/University_of_Wisconsin–Stevens_Point
+UWST	Wisconsin-Stout	#012169	#ffffff	MF	wiac	WI	Menomonie	North		2026:reg6/32;2025:reg8/31	2026:reg12/32;2025:reg18/30	88,52,5842	https://en.wikipedia.org/wiki/University_of_Wisconsin–Stout_Polytechnic
+UWS	Wisconsin-Superior	#000000	#ffd046	MF	umac	WI	Superior	North		2026:reg19/32;2025:reg24/31	2026:reg25/32;2025:reg30/30	93,43,1807	https://en.wikipedia.org/wiki/University_of_Wisconsin–Superior
+UWW	Wisconsin-Whitewater	#502d7f	#ffffff	MF	wiac	WI	Whitewater	North		2026:reg4/32;2025:reg5/31	2026:reg11/32;2025:reg6/30	86,56,9405	https://en.wikipedia.org/wiki/University_of_Wisconsin–Whitewater
+WITT	Wittenberg	#c51f35	#ffffff	MF	ncac	OH	Springfield	Great Lakes		2026:reg19/38	2026:reg24/35;2025:reg17/37	72,61,1215	https://en.wikipedia.org/wiki/Wittenberg_University
+WOO	Wooster	#000000	#f7be15	MF	ncac	OH	Wooster	Great Lakes		2026:reg27/38;2025:reg26/37	2026:reg27/35;2025:reg27/37	60,71,1730	https://en.wikipedia.org/wiki/College_of_Wooster
 WOR	Worcester State	#003896	#f0e07d	MF	mascac	MA	Worcester	Northeast		2025:reg28/32	2025:reg22/30	88,57,3930	https://en.wikipedia.org/wiki/Worcester_State_University
 YU	Yeshiva	#325a89	#85878a	MF	skyline	NY	New York	Niagara				56,87,2852	https://en.wikipedia.org/wiki/Yeshiva_University
 YCNY	York (N.Y.)	#0d2c89	#ffffff	MF	cunyac	NY	Queens	Metro				64,27,4345	https://en.wikipedia.org/wiki/York_College,_City_University_of_New_York
