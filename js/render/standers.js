@@ -24,15 +24,36 @@ const featuresOf = (tr, type) => tr.features.filter((x) => x.type === type);
 /** a farther one isn't a pixel of the picture: chaseProps.js fan() draws them no smaller @param {View} v @param {number} unit */
 const farthest = (v, unit) => v.sc.opts.reach ?? Math.max(650, (v.F * unit) / 1.2);
 
-/** the lens's meters between which who stands at race meter m is there @param {View} v @param {number} m @returns {[number, number]} */
-function turns(v, m) {
-  const tr = v.sc.track, R = v.sc.course.route;
-  let was = -1, next = -1;
-  if (R && m >= 0 && m <= tr.D) {
-    for (let q = R.same[m]; q >= 0; q = R.again[q]) if (q < m) was = q; else if (q > m) { next = q; break; }
-  } else if (!R) { was = m - v.lap; next = m + v.lap <= tr.D + 40 ? m + v.lap : -1; }
-  return [was >= 0 ? was + BY : -Infinity, next >= 0 ? m + BY : Infinity];
+/** the course goes over the same ground again where it comes this near itself (m, between middles) */ const SAME = 7;
+/**
+ * For each meter of the race, the last one before it that was on the same ground and the next one that will be (-1: none), by where
+ * the course goes: a course of three laps is laid as one long way at some places. @param {View} v @returns {{ was: Int32Array, next: Int32Array }}
+ */
+export function sameGround(v) {
+  const n = v.sc.track.D + 41, was = new Int32Array(n).fill(-1), next = new Int32Array(n).fill(-1), P = new Float64Array(n * 2);
+  /** @type {Map<number, number[]>} */ const G = new Map();
+  const cell = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / SAME) * 100003 + Math.floor(y / SAME);
+  for (let m = 0; m < n; m++) { const p = v.at(m); P[m * 2] = p.x; P[m * 2 + 1] = p.y; }
+  for (let m = 0; m < n; m++) {
+    const x = P[m * 2], y = P[m * 2 + 1];
+    let b = -1; // (of those before it, the last visit's nearest)
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of G.get(cell(x + i * SAME, y + j * SAME)) ?? []) {
+      if (m - q < 150 || (P[q * 2] - x) ** 2 + (P[q * 2 + 1] - y) ** 2 > SAME * SAME) continue;
+      if (b < 0 || q > b + 50) b = q;
+      else if (q > b - 50 && (P[q * 2] - x) ** 2 + (P[q * 2 + 1] - y) ** 2 < (P[b * 2] - x) ** 2 + (P[b * 2 + 1] - y) ** 2) b = q;
+    }
+    was[m] = b;
+    if (b >= 0 && next[b] < 0) next[b] = m;
+    const c = cell(x, y), L = G.get(c);
+    if (L) L.push(m); else G.set(c, [m]);
+  }
+  // (the nearest to each going one way isn't always each other's: a meter between two that are passed again is passed again)
+  for (let m = 1; m < n - 1; m++) if (next[m] < 0) for (let d = 1; d < 5 && next[m] < 0; d++) { const q = next[m - d] ?? -1; if (q >= 0 && (next[m + 1] >= 0 || next[m + 2] >= 0 || next[m + 3] >= 0)) next[m] = q; }
+  return { was, next };
 }
+
+/** the lens's meters between which who stands at race meter m is there @param {{ was: Int32Array, next: Int32Array }} W @param {number} m @returns {[number, number]} */
+const turns = ({ was, next }, m) => [was[m] >= 0 ? was[m] + BY : -Infinity, next[m] >= 0 ? m + BY : Infinity];
 
 /** what they go by: another, and they are worked out again @param {View} v */
 const asked = (v) => [v.sc.theme, v.gnd, v.terrain, v.sc.race, v.sc.cold, v.sc.wet, v.sc.sunDir];
@@ -43,13 +64,15 @@ export function* standSteps(v) {
   const of = asked(v), F = /** @type {import('./farFans.js').Far[]} */ ([]), S = /** @type {number[]} */ ([]), L = /** @type {Item[]} */ ([]), X = /** @type {number[]} */ ([]), A = /** @type {number[]} */ ([]);
   /** @param {Item} it @param {number[]} at @param {number} r @param {[number, number]} when */
   const put = (it, at, r, when) => { L.push(it); S.push(0); X.push(at[0], at[1], at[2], r); A.push(when[0], when[1]); };
+  const same = sameGround(v);
+  yield;
   for (let m = 0; m <= D + 40; m++) {
     if (m % 200 === 199) yield;
     const one = /** @type {any[]} */ ([]);
     v.alongAt(one, m, bridges);
     if (scn && m >= 1 && m < D + 30) one.push(...scn.crowdAt(m));
     if (!one.length) continue;
-    const when = turns(v, m);
+    const when = turns(same, m);
     for (const it of one) {
       if (it.k === 'fan') {
         const at = standing(v, it.s, it.side * (v.hw(it.s) + it.off)), who = v.sc.fan(it.m);
@@ -64,7 +87,7 @@ export function* standSteps(v) {
   yield;
   for (const k of /** @type {const} */ (['mill', 'hay'])) for (const f of featuresOf(tr, k)) {
     const s = k === 'mill' ? f.at + 9.5 : f.at + 0.3;
-    put(/** @type {Item} */ ({ s, clipS: s, k, f }), standing(v, clamp(f.at, 0, D), 0), k === 'mill' ? 16 : v.hw(f.at) + 1, turns(v, Math.round(f.at)));
+    put(/** @type {Item} */ ({ s, clipS: s, k, f }), standing(v, clamp(f.at, 0, D), 0), k === 'mill' ? 16 : v.hw(f.at) + 1, turns(same, clamp(Math.round(f.at), 0, D)));
   }
   if (scn) for (let m = Math.ceil((D - 150) / 2.5) * 2.5; m < D + 25; m += 2.5) {
     if (tr.terr[tr.idx(clamp(m, 0, D - 1))] === 'track') continue;
@@ -100,7 +123,7 @@ export function standItems(v, items, cs) {
       const k = art / Math.max(0.1, v.csz(X[o], X[o + 1], X[o + 2]));
       if (k < small[i] - 0.01) {
         const it = L[i];
-        if (k > small[i] * SOON && pp && it.k === 'fan' && inSight(v, X[o], X[o + 1], X[o + 2], 1.6)) pp.fanSoon(v.sc.fan(it.m), (k * 3) / v.artUnit(), !!v.sc.cold);
+        if (k > small[i] * SOON && pp && it.k === 'fan' && inSight(v, X[o], X[o + 1], X[o + 2], 1.6)) pp.fanSoon(v.sc.fan(it.m), (k * 3) / v.artUnit(), v.sc.time, !!v.sc.cold);
         continue;
       }
     }

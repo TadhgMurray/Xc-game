@@ -46,3 +46,17 @@ test('more colors than there is room for: the nearest there is', () => {
   const K = all(bakeSteps(L, -1));
   assert.ok(K.cols.length <= 255); assert.ok(K.px.every((p) => p <= K.cols.length));
 });
+
+test('a lap run three times has one lap\'s people by it, not all three\'s at once', async () => {
+  const { OPEN, viewOf } = await import('../tools/structures.mjs'), { sameGround } = await import('../js/render/standers.js');
+  const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((q) => q.id === 'wingate')), { teams: 8 })), { was, next } = sameGround(v);
+  assert.ok(Math.abs(next[500] - 3507) < 12 && Math.abs(was[3507] - 500) < 12 && Math.abs(next[3507] - 6514) < 24 && was[500] === -1, `${next[500]} ${was[3507]} ${next[3507]}`);
+  v.sc.fan ??= (/** @type {number} */ m) => ({ h: 1.7, coat: '#c03030', pants: '#223', skin: '#8d5a3b', hat: null, umbrella: null, seed: m, cheer: 0 });
+  const W = all(standSteps(v)), p = v.at(1000);
+  let own = 0, others = 0;
+  W.L.forEach((it, i) => {
+    if (it.k !== 'fan' || W.A[i * 2] >= 980 || W.A[i * 2 + 1] < 980 || Math.hypot(W.X[i * 4] - p.x, W.X[i * 4 + 1] - p.y) > 40) return;
+    if (Math.abs(it.s - 1000) < 60) own++; else others++;
+  });
+  assert.ok(own > 10 && others * 5 < own, `${own} and ${others} of other laps`);
+});

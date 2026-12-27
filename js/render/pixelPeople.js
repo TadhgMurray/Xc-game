@@ -962,8 +962,7 @@ export class PixelPeople {
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
     const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : this.fband(kArt)) * f, cold = !!o.cold;
-    // (the moment of their cheer: held at 8x and over)
-    const fr = this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6;
+    const fr = this.cheerAt(sp, t);
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     const at = fanMoves(sp, k) ? fr : 0;
@@ -981,15 +980,17 @@ export class PixelPeople {
     if (!sp.sign && !big) this.planFan(sp, q, sp.cheer > 0.4 ? fr : 0, kTrue);
     return true;
   }
+  /** the moment of a fan's cheer, of six: held at 8x and over @param {Fan} sp @param {number} t */
+  cheerAt(sp, t) { return this.sc.timeScale >= 8 ? 0 : ((Math.floor(((t * 7 + sp.seed) / (Math.PI * 2)) * 6) % 6) + 6) % 6; }
   /** a fan still drawn with the ground (farFans.js) but near being drawn here: their next sizes planned, as fan() plans them @param {Fan} sp @param {number} s
-   * @param {boolean} cold */
-  fanSoon(sp, s, cold) {
+   * @param {number} t @param {boolean} cold */
+  fanSoon(sp, s, t, cold) {
     if (sp.sign) return;
     const kTrue = s * this.sc.dpr * this.f, k = this.fband(kTrue / this.f) * this.f;
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
     if (q.k !== k || q.at !== 0 || q.cold !== cold) { q.k = k; q.at = 0; q.cold = cold; q.key = fanKey(sp, k, 0, cold); q.touched = -1; }
-    this.planFan(sp, q, 0, kTrue);
+    this.planFan(sp, q, sp.cheer > 0.4 ? this.cheerAt(sp, t) : 0, kTrue);
   }
   /** the size a near fan is drawn at (shown at their own): at 8x and over in wider steps, or each was another picture every frame @param {number} k */
   fband(k) { const w = this.wide(); return w ? wband(k, w) : pband(k); }
