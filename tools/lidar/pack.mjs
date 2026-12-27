@@ -1,5 +1,6 @@
 // The binary copies the browser loads, from the modules build.py and osmfeat.py write:
 //   js/data/lidar/<id>.js -> data/lidar/<id>.bin.gz (LDR2)    js/data/osm/<id>.js -> data/osm/<id>.bin.gz (OSM1)
+//   js/data/built/<id>.js -> data/built/<id>.bin.gz (OSM1, with buildings alone)
 // (js/render/lidar.js decodeLidarBin and decodeOsmBin read them; the module itself is the fallback, and Node's copy.)
 //   node tools/lidar/pack.mjs <id>... [--out dir]    --check: compare with the files there now instead of writing
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ export function packOsm(O) {
   const rails = O.rails ?? [];
   for (const n of [O.roads.length, O.blds.length, rails.length]) { u16(n & 0xffff); u16(n >>> 16); }
   for (const [kind, w, flags, ...xy] of O.roads) { b.push(kind.charCodeAt(0)); u16(Math.round(w * 10)); b.push(flags); u16(xy.length / 2); line(xy); }
-  for (const [h, ...xy] of O.blds) { u16(Math.round(h * 10)); u16(xy.length / 2); line(xy); }
+  for (const [h, ...xy] of O.blds) { const look = xy.length % 2 ? /** @type {number} */ (xy.pop()) : 0; u16(Math.round(h * 10) | (look ? 0x8000 : 0)); u16(xy.length / 2); line(xy); if (look) vint(look); } // (looks.py)
   for (const [flags, ...xy] of rails) { b.push(flags); u16(xy.length / 2); line(xy); }
   if (O.water?.length) { // (after all the rest, so a file without any is as it was)
     u16(O.water.length);
@@ -57,7 +58,7 @@ export function packOsm(O) {
   }
   return Buffer.concat([Buffer.from('OSM1', 'latin1'), Buffer.from(b)]);
 }
-for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm]])) {
+for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm], ['built', 'BUILT', (/** @type {number[][]} */ blds) => packOsm({ roads: [], blds })]])) {
   const src = `${ROOT}js/data/${dir}/${id}.js`;
   if (!fs.existsSync(src)) continue;
   const raw = pack((await import(src))[key]), f = `${OUT}/${dir}/${id}.bin.gz`;

@@ -32,7 +32,10 @@ export const RULES = [
   ['hs', ['tconf', 'iconf'], 1, 3, 'All-League', 'league'],
   ['hs', ['state'], 1, 15, 'All-State', 'state'],
   ['hs', ['tstate', 'istate'], 1, 6, 'All-State', 'state'],
-  ['hs', ['nationals'], 1, 15, 'All-American', 'aa'],
+  ['hs', ['nationals'], 1, 21, 'All-American', 'aa'], // (Nike Cross Nationals: first 21)
+  ['hs', ['brooks'], 1, 5, 'All-American, first team', 'aa'], // (Brooks XC Championships: first 15, in three teams)
+  ['hs', ['brooks'], 6, 10, 'All-American, second team', 'aa'],
+  ['hs', ['brooks'], 11, 15, 'All-American, third team', 'aa'],
   ['hs', ['tnats', 'inbni'], 1, 6, 'All-American', 'aa'],
   ['college', ['conf'], 1, 7, 'All-Conference, first team', 'league'],
   ['college', ['conf'], 8, 14, 'All-Conference, second team', 'league'],
@@ -84,6 +87,7 @@ export function partHonors(c, s, part) {
     const place = h.place ?? 0;
     for (const { from, to, label, kind } of honorsAt(h.tier, h.key, h.meet)) {
       if (place < from || place > to) continue;
+      if (place > 15 && h.meet === 'National championship') continue; // (the high school final of older saves: first 15)
       const medal = h.key === 'worlds' ? `${MEDAL[place - 1]} ` : '';
       out.push({ s, part, tier: h.tier, label: label.replace(/medal$/, `${medal}medal`), kind, meet: h.meet, place,
         ev: h.track ? h.event : null });
