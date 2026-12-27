@@ -1,12 +1,12 @@
 # New music for Harrier, three ways, each one tune in three places (menu, race, last 400) and an ending for the line: played from single
 # notes of real instruments, all public domain (CREDITS.md), and written here. Not in the game: for the owner to hear first.
-#   python3 band.py <folder with wav/ and inst.json> <out folder> [chase,drumline,night] [menu,race,last,end] [bars]
+#   python3 band.py <folder with wav/, the notes by number> <out folder> [chase,drumline,night] [menu,race,last,end] [bars]
 import numpy as np,json,sys,os
 import soundfile as sf
 from scipy.signal import butter,sosfilt,resample_poly,fftconvolve
 from math import gcd
 SR=44100;SRC=sys.argv[1] if len(sys.argv)>1 else '.';R=np.random.default_rng(5);USED={}
-I=json.load(open(f'{SRC}/inst.json'));cache={};last={}
+I=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'inst.json')))  # (each note: its label, how far off it, where it begins);cache={};last={}
 def raw(s):
     if s['id'] not in cache:
         x,r=sf.read(f"{SRC}/wav/{s['id']}.wav",always_2d=True,dtype='float64');x=x.mean(1);g=gcd(r,SR);x=resample_poly(x,SR//g,r//g) if r!=SR else x
