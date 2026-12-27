@@ -12,6 +12,7 @@ The sounds' own pages were not opened: the site asks automated visitors to stay 
 | cowbell.wav | UncleSigmund | https://freesound.org/s/32324/ | CC0 1.0 | bell |
 | footstepswetgrass.WAV | stomachache | https://freesound.org/s/48248/ | CC0 1.0 | feet:mud |
 | 12_runner_gravel.aiff | helupema | https://freesound.org/s/137743/ | CC0 1.0 | feet:gravel, run:gravel |
+| Heavy Breathing | Under7dude | https://freesound.org/s/163383/ | CC0 1.0 | hard |
 | Soft Wind Blowing.mp3 | Aeonemi | https://freesound.org/s/180328/ | CC0 1.0 | wind |
 | Light rain and birds | CraigSnedeker | https://freesound.org/s/192439/ | CC0 1.0 | rain |
 | applauses.wav | schafferdavid | https://freesound.org/s/198320/ | CC0 1.0 | claps |
@@ -30,6 +31,7 @@ The sounds' own pages were not opened: the site asks automated visitors to stay 
 | Crowd cheer 2.wav | Adam_N | https://freesound.org/s/346689/ | CC0 1.0 | cheer |
 | Crowd5.wav | eeease | https://freesound.org/s/354057/ | CC0 1.0 | murmur |
 | Crowd4.wav | eeease | https://freesound.org/s/354058/ | CC0 1.0 | murmur |
+| 160170_Out of breath_OWI.WAV | CarloVan19 | https://freesound.org/s/367321/ | CC0 1.0 | hard |
 | tlf-walking_running_gravel_02.wav | islandan | https://freesound.org/s/394859/ | CC0 1.0 | feet:gravel, run:gravel |
 | Jogging in a forest.MP3 | SoundsForHim | https://freesound.org/s/395562/ | CC0 1.0 | feet:grass, feet:dirt, run:grass |
 | Running in forest/grass.MP3 | SoundsForHim | https://freesound.org/s/395564/ | CC0 1.0 | feet:grass, feet:woods, run:grass |
