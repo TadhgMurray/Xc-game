@@ -10,6 +10,7 @@ const C = await import('../js/game/coach.js');
 const K = await import('../js/game/career.js');
 const T = await import('../js/game/track.js');
 const { HS_TEAMS, COLLEGES, SMALL_COLLEGES } = await import('../js/data/names.js');
+const { est5k } = await import('../js/game/coaching.js');
 const { RNG } = await import('../js/util.js');
 
 // a program made from a fixed seed (newDynasty draws its seed from Math.random)
@@ -96,6 +97,20 @@ test('manager: a college year, cross country, indoors, outdoors, then recruiting
   const t = M.byId(d, tr[0].id);
   assert.ok(t && t.yr >= 2, 'the transfer joins with their years');
   assert.ok(d.roster.every((a) => a.trk && Array.isArray(a.th)));
+});
+
+test('manager: no transfer is slower than the whole team they want to join', () => {
+  const of = (sex, div, n) => { const i = sex === 'F' ? 5 : 4; return [...COLLEGES, ...SMALL_COLLEGES].filter((x) => (x[8] ?? 'D1') === div && x[i] > 0).sort((a, b) => b[i] - a[i])[n]; };
+  let slower = 0, all = 0;
+  for (const sex of ['M', 'F']) for (const team of [of(sex, 'D1', 0), of(sex, 'D1', 30), of(sex, 'D3', 15)]) for (let seed = 1; seed <= 12; seed++) {
+    const d = dyn({ tier: 'college', sex, team }, seed);
+    M.beginOffseason(d);
+    const slowest = Math.max(...d.roster.filter((a) => a.yr > 1 || a.rsYrs).map(est5k)), tr = d.prospects.filter((p) => p.tr);
+    assert.equal(tr.length, 4, `${team[0]}: as many as ever`);
+    assert.equal(new Set([...d.roster, ...d.prospects].map((a) => a.id)).size, d.roster.length + d.prospects.length, 'everyone is somebody');
+    for (const p of tr) { all++; if (est5k(p) > slowest) slower++; }
+  }
+  assert.ok(slower <= all * 0.01, `${slower} of ${all} slower than everyone on the team`);
 });
 
 test('manager: high school without winter track goes straight outdoors, with the 4x800', () => {
