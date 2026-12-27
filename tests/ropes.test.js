@@ -7,6 +7,7 @@ globalThis.localStorage ??= { getItem: () => null, setItem() { /* */ }, removeIt
 const { OPEN, viewOf } = await import('../tools/structures.mjs');
 const { kinks, ropesOf } = await import('../tools/ropecheck.mjs');
 const { byWall, PTS } = await import('../js/render/ropes.js');
+const { meshZ } = await import('../js/render/ground.js');
 
 // a road crossed twice a lap; a figure of eight; a start as wide as the first lap's turn; fences, a track and a wall; laps on the same ground
 for (const [id, div, meters] of /** @type {[string, string, number][]} */ ([['wakemed', 'proM', 10000], ['elgoibar', 'proM', 9707], ['harlow', 'colM', 8000], ['mtsac', 'colM', 8000], ['rimrock', 'proM', 10000]])) {
@@ -64,4 +65,21 @@ test('a distance board on the ground the field started on goes up with that rope
   assert.equal(v.ropesUp(R), false, 'in the picture and still far');
   v.cs = 800;
   assert.equal(v.ropesUp(R), true);
+});
+
+test('the rope by a lake runs on as level as if its bank were not let down, on stakes that reach the ground', async () => {
+  const v = await viewOf(OPEN.find((c) => c.id === 'mcalpine'), {});
+  ropesOf(v);
+  const R = v.ropes, Q = (PTS + 1) * 3;
+  let low = 0;
+  for (let i = 0; i < R.n; i++) {
+    for (let c = 0; c <= PTS; c++) {
+      const o = i * Q + c * 3, z = meshZ(v.dry, R.P[o], R.P[o + 1]) + 0.86 - 0.09 * Math.sin((Math.PI * c) / PTS);
+      assert.ok(R.P[o + 2] > z - 0.02 && R.P[o + 2] < z + 0.02 + Math.max(0, v.landZ(R.P[o], R.P[o + 1]) - meshZ(v.dry, R.P[o], R.P[o + 1])), `${(R.P[o + 2] - z).toFixed(2)} m off at ${R.S[i * 2]}`);
+    }
+    const { A } = v.ropeNew(R, i, 4).pl;
+    assert.ok(Math.abs(A[5] - A[7] - v.landZ(A[3], A[4])) < 0.02, `a stake off the ground at ${R.S[i * 2]}`);
+    if (A[7] > 0.05) low++;
+  }
+  assert.ok(low > 5, 'some stand where the bank is let down');
 });

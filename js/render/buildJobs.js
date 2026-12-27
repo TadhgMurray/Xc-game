@@ -10,7 +10,8 @@ import { solveGround, agreeSteps, meshZ } from './ground.js';
 import { gridLodSteps, packLod } from './groundLod.js';
 import { treeGeometry } from './lidar.js';
 import { LINES, ROADS, drapeSteps, liftBy } from './drape.js';
-import { roadGeom, bldGeom, waterGeom } from './chaseRoads.js';
+import { roadGeom, bldGeom } from './chaseRoads.js';
+import { waterGeom } from './lakes.js';
 import { meshOf } from './solids.js';
 import { bakeSteps } from './farFans.js';
 import { landSteps } from './grassLand.js';
@@ -182,16 +183,17 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /** @typedef {{ V: Float32Array, I: Uint32Array }} Laid */
 /**
  * The roads and water around the course (chaseRoads.js) on the one ground as its mesh is drawn.
- * @param {import('./lidar.js').OsmFeat} osm @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
+ * @param {import('./lidar.js').OsmFeat & { laid?: Float64Array, scraps?: number[][] }} osm laid: xcTracks.js laidAsphalt, scraps: roadScraps.js @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
+ * @param {(number | null)[]} [levels] its waters' (lakes.js)
  * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
  */
-export function* osmGeom(osm, G, way) {
+export function* osmGeom(osm, G, way, levels = []) {
   const hz = (/** @type {number} */ x, /** @type {number} */ y) => meshZ(G, x, y);
   const { road: r, paint: p, lanes, bridges } = roadGeom(osm, hz), lift = liftBy(way);
   yield;
   const road = yield* drapeSteps(r.V, r.I, G, lift, r.on, ROADS), paint = yield* drapeSteps(p.V, p.I, G, lift, p.on, LINES);
-  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, W: osm.water?.length ? waterGeom(osm.water, hz, osm.decks) : null };
+  return { R: { road, paint, lanes, held: meshOf(bridges, false) }, W: osm.water?.length ? waterGeom(osm.water, hz, levels, osm.decks) : null };
 }
 /**
  * And its buildings: a job of their own, the last asked for, made while the page lays out the rest. @param {number[][]} blds
@@ -285,7 +287,7 @@ export const PACK = {
   houses: ([blds, ...r]) => { const a = packRows(blds); return { args: [a, ...r], move: [a.buffer] }; },
   osmGeom: ([osm, ...r]) => {
     const roads = packRows(osm.roads.map((/** @type {any[]} */ x) => x.slice(1))), blds = packRows(osm.blds), rails = osm.rails ? packRows(osm.rails) : null, water = osm.water ? packRows(osm.water) : null;
-    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
+    return { args: [{ kinds: osm.roads.map((/** @type {any[]} */ x) => x[0]), roads, blds, rails, water, decks: osm.decks, laid: osm.laid, scraps: osm.scraps }, ...r], move: [roads, blds, rails, water].flatMap((x) => (x ? [x.buffer] : [])) };
   },
 };
 /** and as they were (on the worker) @type {Record<string, (a: any[]) => any[]>} */
@@ -294,5 +296,5 @@ export const UNPACK = {
   gridJob: (a) => a,
   treeMeshes: ([a, ...r]) => [unpackTrees(a), ...r],
   houses: ([a, ...r]) => [unpackRows(a), ...r],
-  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}) }, ...r],
+  osmGeom: ([p, ...r]) => [{ roads: unpackRows(p.roads).map((x, i) => [p.kinds[i], ...x]), blds: unpackRows(p.blds), ...(p.rails ? { rails: unpackRows(p.rails) } : {}), ...(p.water ? { water: unpackRows(p.water) } : {}), ...(p.decks ? { decks: p.decks } : {}), ...(p.laid ? { laid: p.laid } : {}), ...(p.scraps ? { scraps: p.scraps } : {}) }, ...r],
 };
