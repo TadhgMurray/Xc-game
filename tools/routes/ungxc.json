@@ -1,0 +1,27 @@
+{
+ "id": "ungxc",
+ "lap": 8240,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {},
+ "races": {
+  "8000": {
+   "who": "men 8K (five loops)",
+   "official": 8000.0,
+   "run": [
+    ["lap", 0, 8240]
+   ],
+   "length": 8240,
+   "source": "University of North Georgia course map (2023): consecutive loops, then the finish"
+  },
+  "5000": {
+   "who": "women, high school 5K (three loops)",
+   "official": 5000.0,
+   "run": [
+    ["lap", 0, 60],
+    ["lap", 3330, 8240]
+   ],
+   "length": 4970,
+   "source": "University of North Georgia course map (2023): consecutive loops, then the finish"
+  }
+ }
+}
