@@ -1,10 +1,10 @@
 // The ground each race really covers, by its length (made by tools/routes/build.mjs from tools/routes/*.json: change those).
 // pieces: ground the traced lap doesn't have: name, terrain, width, its line (map units: x, y, x, y ...), heights ([m along, m]).
 // races: run: stretches of the lap [from, to] (from more than to: backwards; to past the lap's end: on from its start) and pieces by number (-1 - number: backwards),
-// in the order they're run; by: the map it's from.
+// in the order they're run; by: the map it's from; ours: 1: nobody's map, a route of the game's own (by: how it goes).
 
 /** @typedef {[string, import('../sim/types.js').Terrain, number, number[], [number, number][]]} Piece */
-/** @typedef {{ run: (number | [number, number])[], by: string }} RealRace */
+/** @typedef {{ run: (number | [number, number])[], by: string, ours?: 1 }} RealRace */
 /** @type {Record<string, { pieces: Piece[], races: Record<number, RealRace> }>} */
 export const ROUTES = /** @type {any} */ ({
   abbey: { pieces: [["Out of the Start Box","grass",16,[7.61,62.72,8.5,61.93,9.39,61.12,10.26,60.29,11.1,59.44,11.92,58.56,12.69,57.65,13.28,56.81],[[0,37.3],[20,37],[40,36.8],[60,36.9],[80,37.1],[97,37.3]]],["Up the Eighteenth","grass",12,[51.72,37.7,52.16,37.97,52.71,38.51,53.13,39.14,53.41,39.77,53.57,40.59,53.68,41.79,53.68,42.71,53.56,43.19,53.23,43.8,52.6,44.6,51.83,45.27,50.84,45.97,49.81,46.64,49.27,46.86,48.47,46.94,47.28,46.98,46.07,46.99,44.88,46.96,43.69,46.91,42.51,46.81,41.35,46.6,40.18,46.36,38.99,46.19,37.79,46.06,37.13,46.06,36.61,46.2,36.22,46.44,35.96,46.74,35.87,47.1,35.88,48.03,35.99,48.39,36.24,48.71,37.23,49.5,38.17,50.23,39.14,50.93,40.09,51.65,41.03,52.38,41.98,53.14,42.15,53.28],[[0,37.2],[20,35.5],[40,34],[60,33.1],[80,32.6],[100,32.6],[120,32.8],[140,33.1],[160,34],[180,35],[200,36],[220,36.7],[240,37.3],[260,38.1],[280,39.1],[300,40.2],[320,39.7],[340,38.4],[360,37],[380,35.8],[400,34.8],[415,34.3]]],["Past the Bunkers","grass",12,[43.78,33.66,43.53,34.87,43.17,35.92,42.74,36.77,42.22,37.41,41.32,38.24,40.41,39.04,39.53,39.84,38.62,40.6,37.67,41.33,36.68,42,35.82,42.68,35.12,43.37,34.87,43.79,34.77,44.33,34.75,45.53,34.88,46.19,35.25,47.05,35.77,47.83,36.49,48.78,37.24,49.71,38.03,50.6,38.87,51.42,39.76,52.2,40.71,52.94,41.61,53.57],[[0,45.7],[20,45],[40,43.8],[60,43.2],[80,42.7],[100,42.2],[120,42.3],[140,42.5],[160,42.7],[180,42.2],[200,41.2],[220,39.8],[240,38.4],[260,37],[280,35.8],[300,34.7],[312,34.3]]]],
