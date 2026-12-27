@@ -110,7 +110,7 @@ import { wasBefore } from '../sim/forecast.js';
 /**
  * A race's inputs: cross country (v1, one per meet and division) or a track event or relay (v2).
  * @typedef {{g:number, div:import('../sim/types.js').DivKey, seed:number, ents:Record<string, Entry>, players:string[], live:boolean,
- *   at:number, by:string}} InputsBase
+ *   at:number, by:string, ez?:1}} InputsBase ez: some races may not be run flat out (easyMeets.js); an older sheet's all are
  * @typedef {InputsBase & ({v:1, ev?:undefined, legs?:undefined} | {v:2, ev:EvKey, legs?:string[]})} Inputs
  * @typedef {{t:number[], p:number[], tp:number, ts:number, nt:number, of:number,
  *   m:Record<string, [number, number]>, q:Record<string, QualHow>, meet?:string}} Results

@@ -27,6 +27,8 @@ import { awardFor } from './ceremony.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
 import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
+import { easyFor } from './easyMeets.js';
+import { isTempo, tempoTeams } from '../sim/easyRace.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -189,6 +191,7 @@ export function meetSetup(c, meet, { more = [], players = [] } = {}) {
   const field = makeField(rng, { divKey, level, ...fieldShape(c, meet, include), ...(real ? { wide: real.wide } : {}), ...opts, ...(jv ? { wide: jv.wide, floor: jv.floor } : {}) });
   return {
     course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: humans,
+    ...easyFor(meet, null, [c.seed, c.season, c.wi], team.id),
     scoring: scoringFor(c.tier), meetName: raceName(meet, !!jv), award: jv ? null : awardFor('c', c, meet), forecast: meetForecastFor(c, meet) ?? undefined,
   };
 }
@@ -279,7 +282,8 @@ export function recordMeet(c, race, meet) {
     });
   }
   if (c.tier === 'college') {
-    updatePoll(c, teams);
+    const easy = tempoTeams(race); // (a team that ran it as a tempo hasn't lost to anyone)
+    updatePoll(c, teams.filter((t) => !easy.has(t.teamId)));
     noteRan(c, res.filter((x) => x.r.teamId === c.team.id).map((x) => x.r.ath.id));
   }
   /** @param {NonNullable<Meet['qualify']>} q */
@@ -377,7 +381,7 @@ function afterRace(c, race, P, tRes, out) {
   const k = c.tier === 'college' && tRes ? tRes.runners.findIndex((x) => x.r.ath.id === 'me') : -1;
   if (k >= 0) out.lines.push(`${ordinal(k + 1)} for ${stop(c.team.name)}`);
   const a = c.ath, mine = ovr(a.a);
-  const exp = 1 + race.runners.filter((r) => r.ath.id !== 'me' && ovr(r.ath.a) > mine).length;
+  const exp = 1 + race.runners.filter((r) => r.ath.id !== 'me' && ovr(r.ath.a) > mine && !isTempo(race, r)).length;
   const delta = clamp((exp - P.place) / Math.max(4, exp), -0.6, 0.6);
   a.morale = clamp(a.morale + delta * 0.18, 0.1, 1);
   a.a.iq = clamp(a.a.iq + 0.35 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);

@@ -4,6 +4,7 @@
 import { hashStr } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { active, scopeOf } from './rivals.js';
+import { isTempo } from '../sim/easyRace.js';
 
 /** @typedef {import('./f2types.js').Career} Career */
 /** @typedef {import('./f2types.js').Race} Race */
@@ -45,7 +46,7 @@ export function chuteOf(c, race, meet, wi) {
   const P = race.runners.find((r) => r.ath.id === 'me'), time = P?.time;
   if (!P || !time || race.relay) return null;
   const by = new Map(active(c).map((rv) => [rv.ath.id, rv])), off = (/** @type {Runner} */ r) => Math.abs((r.time ?? Infinity) - time);
-  const near = race.runners.filter((r) => by.has(r.ath.id) && off(r) < time * CLOSE).sort((a, b) => off(a) - off(b))[0];
+  const near = race.runners.filter((r) => by.has(r.ath.id) && off(r) < time * CLOSE && !isTempo(race, r)).sort((a, b) => off(a) - off(b))[0];
   const rv = near && by.get(near.ath.id), was = spoken(c);
   const key = [c.seed, c.season, meet.key, race.ev ?? '', near?.ath.id].join('|');
   if (!rv || Math.abs(wi - was.wi) < REST || draw(key, 'chute') >= ODDS) return null;

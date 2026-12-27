@@ -44,7 +44,7 @@ function cleanBase(s, relays) {
 }
 // the inputs' fields after the players
 /** @param {Record<string, unknown>} s */
-const inputsTail = (s) => ({ live: !!s.live, at: num(s.at, 0, 1e14, 0), by: okUid(s.by) ? s.by : '' });
+const inputsTail = (s) => ({ ...(s.ez === 1 ? { ez: /** @type {1} */ (1) } : {}), live: !!s.live, at: num(s.at, 0, 1e14, 0), by: okUid(s.by) ? s.by : '' });
 /** @param {unknown} x @returns {Sheet|null} */
 export function cleanSheet(x) {
   const s = rec(x), b = s ? cleanBase(s, true) : null;

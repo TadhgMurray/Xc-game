@@ -28,6 +28,8 @@ import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
 import { awardFor } from './ceremony.js';
+import { easyFor } from './easyMeets.js';
+import { isTempo, tempoTeams } from '../sim/easyRace.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -752,7 +754,7 @@ export function meetSetup(d, meet) {
     region: local ? d.region : null, strength: d.strength, best, include: [{ team: d.team, athletes: seven, extra }],
     exclude: [d.team.id], ...opts });
   const field = makeField(rng, cfg);
-  return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [],
+  return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], ...easyFor(meet, null, [d.seed, d.season, d.wi], d.team.id),
     scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined };
 }
 /**
@@ -845,7 +847,8 @@ export function recordMeet(d, race, meet) {
   const teams = race.teamScores();
   const mine = teams.find((t) => t.teamId === d.team.id);
   const ours = race.results().filter((x) => x.r.teamId === d.team.id);
-  const lines = [teamForm(d, meet, teams, mine)];
+  const easy = tempoTeams(race); // (a team that ran it as a tempo hasn't lost to anyone)
+  const lines = [teamForm(d, meet, teams, mine, easy)];
   for (const x of ours) {
     const a = byId(d, x.r.ath.id);
     if (a) lines.push(...xcRunner(d, race, meet, a, x));
@@ -878,10 +881,11 @@ function xcEntry(d, meet, of, mine, lead) {
 }
 /**
  * Form for the poll: beat the teams around you and you climb. The team's line.
- * @param {Dynasty} d @param {DMeet} meet @param {TeamScore[]} teams @param {TeamScore | undefined} mine @returns {Line}
+ * @param {Dynasty} d @param {DMeet} meet @param {TeamScore[]} teams @param {TeamScore | undefined} mine @param {Set<string>} [easy] @returns {Line}
  */
-function teamForm(d, meet, teams, mine) {
+function teamForm(d, meet, teams, mine, easy) {
   for (const t of teams) {
+    if (easy?.has(t.teamId)) continue;
     const f = (d.form[t.teamId] ?? 0) * 0.7 + ((teams.length / 2 - t.place) / teams.length) * (meet.champ ? 3 : 1.6);
     d.form[t.teamId] = +f.toFixed(2);
   }
@@ -905,7 +909,7 @@ function xcRunner(d, race, meet, a, x) {
   if (pr && x.r.time) best[k] = x.r.time;
   a.fatigue = clamp(a.fatigue + 0.12, 0, 1.6);
   a.a.iq = clamp(a.a.iq + 0.3 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
-  const exp = 1 + race.runners.filter((r) => ovr(r.ath.a) > ovr(a.a)).length;
+  const exp = 1 + race.runners.filter((r) => ovr(r.ath.a) > ovr(a.a) && !isTempo(race, r)).length;
   a.morale = clamp(a.morale + clamp((exp - x.place) / Math.max(5, exp), -0.5, 0.5) * 0.15, 0.1, 1);
   return pr && prev ? [{ t: `${fullName(a)}: course PR, ${fmtTime(x.r.time)}.`, k: 'good' }] : [];
 }

@@ -22,6 +22,7 @@ import { tapStep } from './jumpTiming.js';
 import { letGoStep } from './downhill.js';
 import { nextMoment, holdPlayerCover, tallyStep, newTally, hillPace, HILL_BURN } from './moments.js';
 import { coachStep } from './coachSpot.js';
+import { easyOf, easyPace, easyCall } from './easyRace.js';
 
 export { Track, gradeFactor, VENUE_WIND, scoreTeams };
 
@@ -49,6 +50,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {boolean} [raceDay] everyone fit and rested, no good or bad days (it's down to tactics)
  * @property {string} [relay]
  * @property {import('./guillotine.js').CutRule} [cuts] a guillotine race (CutRace): its rules
+ * @property {import('./easyRace.js').EasyPlan} [easy] not run flat out by everyone (easyRace.js)
  * @property {Wind|null} [wind]
  * @property {false} [weather] keep the weather fixed
  * @property {Forecast|null} [forecast] a forecast made earlier (the career meet preview)
@@ -217,6 +219,7 @@ export class Race {
     this.moments = false;
     /** @type {import('./coachSpot.js').Coach | null} a team's coach standing on the course (coachSpot.js) */
     this.onCourse = null;
+    /** @type {import('./easyRace.js').EasyRace|null|undefined} who is taking it easy (easyRace.js) */ this.easy = cfg.easy ? undefined : null;
     this.talk = talkState();
     this._pendingFin = 0;
     this._lo = 0;
@@ -260,6 +263,7 @@ export class Race {
     /** @type {import('../game/records.js').Recorded|undefined} */ this._records = undefined;
     /** @type {boolean|undefined} */ this._prof = undefined;
     /** @type {string|undefined} */ this._uid = undefined;
+    if (cfg.easy) easyOf(this); // (now, before a mode changes anyone's day: the same on every device)
     this.gridStart();
     this.log(introText(this), 'info');
   }
@@ -425,6 +429,7 @@ export class Race {
     else if (r.order?.type === 'go' && dRem < GO_M) tgt = ph.vmax; // the coach says go: all of it, whatever's left
     else tgt = this.cruise(r, dRem);
     if (isShortEv(this.ev)) tgt = pace800(this, r, tgt);
+    if (this.easy !== null) tgt = easyPace(this, r, dRem, tgt);
     if (r.kickOpen && !r.went) this.goes(r, tgt);
     if (this.track.lines) chooseMudLine(this, r); // the inside of a muddy bend or the firmer outside
     r.noise = clamp(r.noise * 0.9 + this.rng.normal(0, ph.noise * 0.35), -ph.noise, ph.noise);
@@ -673,6 +678,7 @@ export class Race {
       this._pendingFin = 0;
     }
     commentary(this);
+    if (this.easy && !this.easy.told) easyCall(this);
     if (this.finishers.length === this.runners.length) { this.done = true; this.onDone?.(); }
   }
 
