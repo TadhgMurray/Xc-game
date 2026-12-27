@@ -472,7 +472,7 @@ try {
     if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));
     // the race someone shared (/api/r/ID: server/share.mjs). Once: a reload is the menu again
     const race = params.get('race');
-    if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race)).catch(loadFailed); }
+    if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } (params.has('report') ? import('./ui/report.js').then((m) => { m.openReport({ screen: 'shared race', link: race.slice(0, 20) }); }) : import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race))).catch(loadFailed); }
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
