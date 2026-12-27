@@ -6,7 +6,7 @@
 import { clamp, rgba, hashStr, RNG, luminance, store } from '../util.js';
 import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
-import { same } from './buildPool.js';
+import { same, waitOff } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
 import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
@@ -17,6 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
+import { dayCourse } from './dayLook.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
@@ -30,6 +31,7 @@ import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
+import { buildingsReady } from './sideBuilt.js';
 
 /** @type {(typeof import('./chase.js').ChaseView) | null} */
 let ChaseViewCtor = null;
@@ -84,7 +86,7 @@ const BUILD_FRAMES = 300;
 const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
-  const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
+  const c = dayCourse(race.course, race.weather?.fc.type), wet = c.weather === 'rain' || c.weather === 'drizzle';
   if (c.track) return 0;
   const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? hashStr(c.id)) >>> 0;
   const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
@@ -103,7 +105,7 @@ export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.tra
 /** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
 export function sameLand({ race: was, style }, race) {
   const T = was.track, t = race.track;
-  return race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+  return dayCourse(race.course, race.weather?.fc.type) === dayCourse(was.course, was.weather?.fc.type) && race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
     same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
     !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
 }
@@ -265,10 +267,10 @@ export class Scene {
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
-    this.race = race; this.track = race.track; this.course = race.course;
+    this.race = race; this.track = race.track; this.course = dayCourse(race.course, race.weather?.fc.type);
     const hour = hourOf(race);
-    this.light = lightOf(race.course, race.weather, hour);
-    this.theme = themeIn(race.course.theme, hour);
+    this.light = lightOf(this.course, race.weather, hour);
+    this.theme = themeIn(this.course.theme, hour);
     this.hasRace = true;
     if (!this.opts.sideOnly) {
       import('./lidar.js').then((m) => m.loadLidar(race.course.id)).catch(() => {});
@@ -585,7 +587,7 @@ export class Scene {
         const f = q[0];
         if (!f) this.pwDone = true; else if (f() !== false) q.shift(); // (false: more of that piece next frame)
       } while (still && !this.pwDone && performance.now() - t0 < 48);
-    } else if (this.ensureChase()?.warmUp()) this.pwDone = true;
+    } else if (this.ensureChase()?.warmUp() && buildingsReady(this)) this.pwDone = true;
   }
   /** sideLayers in pieces, a tree at a time (a piece that returns false has more to do: called again) @returns {(() => void | boolean)[]} */
   sidePieces() {
@@ -633,6 +635,7 @@ export class Scene {
       this.sideDone = true;
       return true;
     });
+    P.push(() => this.pwOn !== true || this.view !== 'chase' || buildingsReady(this)); // (what stands behind the course, once the behind view has it)
     return P;
   }
 
@@ -786,7 +789,9 @@ export class Scene {
       const ch = this.ensureChase();
       if (this._backC === undefined) { this.backChaseStep(); return false; }
       if (this._backC === null && !this._back) { void this.backTile; return false; } // (then it shows the side view's)
-      if (!ch || !ch.warmUp(cap) || !lut) return false;
+      // (its code still on its way: it comes once the page is let go, so no spinning on it. A film spun for 20 s and 4 GB, and Chrome stopped it)
+      if (!ch) { if (lut) waitOff(); return false; }
+      if (!ch.warmUp(cap) || !lut) return false;
       if (this.landOnly) return true;
       if (ONE_GL && this.art) this.oneMade()?.show(this.art); // (run once unseen, as the usual pass is)
       return true;
