@@ -29,7 +29,7 @@
  * How a venue looks.
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
- *   heat?: boolean, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
+ *   heat?: boolean, clouds?: number, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
  *   crowdBy?: number[][] }} Theme
  */
 
@@ -73,6 +73,7 @@
  * @property {{ map: string, elev: string, approx?: boolean }} [source]
  * @property {import('./route.js').Route} [route] made for one race, from its real route (route.js): the lap is the race
  * @property {Theme} theme
+ * @property {Record<string, Terrain>} [drawn] stretches, by name, whose ground is drawn as another kind than they are run as
  * @property {number} [rough] tussocks and plow: a cost on every meter
  * @property {number} [funnel] meters over which the wide start narrows to the course's own width (520)
  * @property {number} [alt] altitude, meters
@@ -284,6 +285,8 @@
  * @property {string} course
  * @property {number} temp
  * @property {'clear'|'overcast'|'fog'} sky
+ * @property {import('../data/climate.js').WxKind} [type] the kind of day it is (forecast.js); one of before says none
+ * @property {'bright'|'clear'|'hazy'|'misty'|'none'} [sun] how it shines; bright: a rare day of very clear air
  * @property {number} rain0 rain at the start, 0..1
  * @property {Precip|null} kind0
  * @property {number} ground how soft the ground is against an ordinary day

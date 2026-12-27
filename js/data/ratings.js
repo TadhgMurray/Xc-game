@@ -228,8 +228,8 @@ polegreen 4000 cvr0483w2725 36 3 15 0 -5 23
 polegreen 6000 cvr048kpk0bl 36 3 15 0 -6 23
 polegreen 8000 cvr048rbb7a2 36 3 15 0 -6 23
 highland 5000 1nkps7o 47 5 16 0 -6 33
-gcsu 5000 1d5kiqya2jt2q 59 18 17 0 -9 32
-gcsu 8000 1d5kiqy 61 14 19 0 -7 35
+gcsu 5000 1d5kiqy1qtfrf3 57 18 17 0 -10 32
+gcsu 8000 1d5kiqy8k1xae 60 14 19 0 -8 35
 bourbon 5000 1derul9 56 5 18 0 -8 41
 belfast 5000 1hym85z 61 5 21 0 -8 44
 ungxc 5000 1wumpst9j18kj 65 4 19 0 -3 45
@@ -370,9 +370,9 @@ fredonia 8000 1f97jzq 37 4 17 0 -5 21
 fortvan 5000 1ikd8iy 66 12 20 0 -8 41
 fortvan 6000 1ikd8iy1hw0fkd 60 5 20 0 -7 42
 fortvan 8000 1ikd8iy 60 5 20 0 -7 42
-harkness 5000 11pnozs 27 1 11 0 -8 23
-harkness 6000 11pnozs435szj 28 3 11 0 -8 23
-harkness 8000 11pnozs 28 3 11 0 -9 23
+harkness 5000 rxtvuglap2 27 1 11 0 -8 23
+harkness 6000 rxtvug111ftmd 28 3 11 0 -8 22
+harkness 8000 rxtvuglap2 28 3 11 0 -9 23
 sandersferry 5000 1jyb54l 34 8 11 0 -9 23
 ridges 5000 56stao 42 6 9 0 -6 32
 oldsettlers 5000 wujowf 4 4 4 0 -9 5

@@ -413,6 +413,7 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   deerfield: () => import('../data/built/deerfield.js'),
   flagstaff: () => import('../data/built/flagstaff.js'),
   grahamcreek: () => import('../data/built/grahamcreek.js'),
+  harkness: () => import('../data/built/harkness.js'),
   hartranch: () => import('../data/built/hartranch.js'),
   holmdel: () => import('../data/built/holmdel.js'),
   kearney: () => import('../data/built/kearney.js'),
@@ -729,6 +730,13 @@ export function lidarTrees(L) {
       r: /** @type {[number, number, number, number]} */ ([T[o + 5] / 10, T[o + 6] / 10, T[o + 7] / 10, T[o + 8] / 10]) });
   }
   return out;
+}
+
+/** those of them that are trees: the scan took light poles and pylons for trees too, over 20 m tall, a few meters across and on their own,
+ * and each was drawn as a pale tower or a lump on a stem @param {Lidar} L */
+export function standingTrees(L) {
+  const T = lidarTrees(L), tall = T.filter((t) => t.h > 8);
+  return T.filter((t) => t.h < 20 || t.base === 0 || Math.max(...t.r) > t.h / 8 || tall.some((o) => o !== t && Math.abs(o.x - t.x) < 14 && Math.hypot(o.x - t.x, o.y - t.y) < 14));
 }
 
 // ---------------------------------------------------------------- the trees as meshes

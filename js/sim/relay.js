@@ -244,6 +244,7 @@ function playerRelayTeam(rng, { divKey, relay, me, leg, level, nation = null }) 
  * @property {Team|null} [team]
  * @property {number} [leg]
  * @property {string} [meetName]
+ * @property {import('../data/hours.js').Hour | 'random'} [hour]
  * @property {boolean} [raceDay]
  * @property {number|null} [goal]
  * @property {string|null} [nation]
@@ -260,7 +261,7 @@ export function makeRelayRace(o) {
   return new RelayRace({
     course, divKey, distance: RELAYS[relay].legs.reduce((a, b) => a + b, 0), entrants: f.entrants, teams: f.teams,
     relay, playerIds: player ? [player.id] : [], meetName: o.meetName ?? '', raceDay: o.raceDay ?? true,
-    goal: o.goal ?? null, seed,
+    goal: o.goal ?? null, seed, ...(o.hour ? { hour: o.hour } : {}),
   });
 }
 
@@ -280,10 +281,10 @@ export function relayTeamCount(k, field, course = null) {
 const GOAL_BY = { varsity: (n) => Math.ceil(n / 2), star: () => 3, phenom: () => 1 };
 /**
  * @param {{ course: Course, divKey: DivKey, relay: string, field?: string, me?: Athlete|null, team?: Team|null,
- *   leg?: number, goalBy?: string, meetName?: string, seed?: number }} o
+ *   leg?: number, goalBy?: string, meetName?: string, seed?: number, hour?: import('../data/hours.js').Hour | 'random' }} o
  */
 export function quickRelay({ course, divKey, relay, field = 'inv', me = null, team = null, leg = 0,
-    goalBy = 'star', meetName = '', seed }) {
+    goalBy = 'star', meetName = '', seed, hour }) {
   const tier = DIVISIONS[divKey].tier, n = relayTeamCount(relay, field, course);
   const level = BASE_LEVEL[tier] + (RELAY_FIELDS[field]?.lvl ?? 3);
   // your teammates are a team at your level: halfway between you and the field, a little better
@@ -291,7 +292,7 @@ export function quickRelay({ course, divKey, relay, field = 'inv', me = null, te
   const goal = me ? Math.min(n, (GOAL_BY[goalBy] ?? (() => 3))(n)) : null;
   return makeRelayRace({
     course, divKey, relay, nTeams: n, level, mates, seed: seed ??
-        (Math.random() * 1e9) | 0, player: me, team, leg, meetName, goal,
+        (Math.random() * 1e9) | 0, player: me, team, leg, meetName, goal, hour,
     nation: tier === 'pro' ? 'USA' : null,
   });
 }
