@@ -24,7 +24,7 @@ TRACKS = {'hayward': (44.0422, -123.0705, 135, 6.45), 'drake': (41.6050, -93.656
           'louis2': (43.7276, 7.4156, 10, 7.33), 'letzigrund': (47.3828, 8.5036, 410, 9.15)}
 AT = {'mtsac': (34.04690, -117.84130), 'lavern': (39.46024, -87.26064)}  # (courses with no fit)
 # stations chosen by hand: the nearest was on a hilltop, or had a gap
-SET = {'mandria': 'LIMF', 'bydgoszcz': 'EPBY', 'carleton': 'FBL', 'stolaf': 'FBL'}
+SET = {'mandria': 'LIMF', 'bydgoszcz': 'EPBY', 'carleton': 'FBL', 'stolaf': 'FBL', 'harlow': 'BDU', 'galway': 'F70'}
 # no station near, or one with other weather (over the range, on the dry coast): NASA's hourly analysis (power.larc.nasa.gov), which
 # is rain, cloud, wind and temperature over some 50 km, told apart as at Christchurch and Wellington, where both are known (table.py)
 GRID = ['barge', 'spa', 'saxton', 'agrodome', 'massey', 'bathurst', 'hpa']; TEST = {'halswell': 'NZCH', 'trentham': 'NZWN', 'stromlo': 'YSCB'}
@@ -135,11 +135,15 @@ def kind(r):
     return [('clear' if c <= 1 else 'partly' if c <= 3 else 'overcast', 1)]
 WET = {'snow', 'sleet', 'heavy', 'rain', 'drizzle'}
 
+AIRPORT = re.compile(r'\b(AP|ARPT|AIRPORT|AIR|MUNI|MUNICIPAL|FIELD|INTL|INTERNATIONAL|TERMINAL|AFB|NAS)\b')
 def stations(D):
     os.makedirs(D, exist_ok=True); S = []
     for r in csv.reader(io.StringIO(kept(f'{D}/stations.csv', IEM + 'sites/networks.php?network=_ALL_&format=csv&nohtml=on'))):
-        if len(r) < 8 or not r[7].strip().endswith('ASOS') or r[6].strip(): continue
-        try: S.append(dict(id=r[0], name=r[1], lat=float(r[2]), lon=float(r[3]), z=float(r[4]), since=r[5][:4], net=r[7].strip()))
+        if len(r) < 8 or r[6].strip(): continue
+        net = r[7].strip(); old = net.endswith('_DCP') and re.fullmatch('[A-Z]{3}', r[0]) and AIRPORT.search(r[1].upper())
+        if not net.endswith('ASOS') and not old: continue
+        # (some big airports are listed with the river gauges only, from the day they were put there: their reports go back as far as the others')
+        try: S.append(dict(id=r[0], name=r[1], lat=float(r[2]), lon=float(r[3]), z=float(r[4]), since='' if old else r[5][:4], net=net))
         except ValueError: pass
     return S
 def zone(D, s):

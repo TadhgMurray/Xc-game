@@ -104,7 +104,8 @@ def build(D, only=()):
         if n < 2000 or years < 14: print('few reports:', i, n, years)
     head = f'''// How often each kind of weather comes at each course and outdoor track, in its race hours within {HALF} days of its race's, from
 // {YEARS[0]}-{YEARS[-1]} hourly reports of the nearest good weather station (tools/climate/climate.py; do not edit). The reports: Iowa
-// Environmental Mesonet, Iowa State University, in the public domain; for {len(GRID)} places with no station near, NASA's POWER analysis.
+// Environmental Mesonet, Iowa State University, in the public domain; for {len(GRID)} places with no station near, NASA's POWER analysis
+// (free to use with credit, CC BY 4.0: registry.opendata.aws/nasa-power).
 // A place: [kinds, turns, winds, early]. kinds: [which of KINDS, how often in 10,000, temperature and its spread, wind and its spread
 // (deg C and m/s at 10 m)], one report being one kind, the first that fits: heat is {HOT} deg C and up, wind {WINDY} m/s and up (both
 // dry), fog under 1 km of view, mist under 5 km or lying low on a cool, clear, still morning, partly 3 to 7 eighths of cloud
