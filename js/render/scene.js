@@ -17,6 +17,7 @@ import { buildSide, sideSteps } from './sideScenery.js';
 import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
+import { dayCourse } from './dayLook.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
@@ -84,7 +85,7 @@ const BUILD_FRAMES = 300;
 const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
-  const c = race.course, wet = c.weather === 'rain' || c.weather === 'drizzle';
+  const c = dayCourse(race.course, race.weather?.fc.type), wet = c.weather === 'rain' || c.weather === 'drizzle';
   if (c.track) return 0;
   const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? hashStr(c.id)) >>> 0;
   const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
@@ -103,7 +104,7 @@ export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.tra
 /** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
 export function sameLand({ race: was, style }, race) {
   const T = was.track, t = race.track;
-  return race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+  return dayCourse(race.course, race.weather?.fc.type) === dayCourse(was.course, was.weather?.fc.type) && race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
     same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
     !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
 }
@@ -265,10 +266,10 @@ export class Scene {
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
-    this.race = race; this.track = race.track; this.course = race.course;
+    this.race = race; this.track = race.track; this.course = dayCourse(race.course, race.weather?.fc.type);
     const hour = hourOf(race);
-    this.light = lightOf(race.course, race.weather, hour);
-    this.theme = themeIn(race.course.theme, hour);
+    this.light = lightOf(this.course, race.weather, hour);
+    this.theme = themeIn(this.course.theme, hour);
     this.hasRace = true;
     if (!this.opts.sideOnly) {
       import('./lidar.js').then((m) => m.loadLidar(race.course.id)).catch(() => {});

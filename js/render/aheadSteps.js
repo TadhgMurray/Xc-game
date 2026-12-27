@@ -11,16 +11,17 @@ import { GroundGL, landOf } from './chaseGL.js';
 import { chasePlanSteps } from './chasePlan.js';
 import { lidarOf } from './lidar.js';
 import { themeIn } from './light.js';
+import { dayCourse } from './dayLook.js';
 import { keepPlanted, keepPlanting } from './planted.js';
 import { meshOfSteps } from './solids.js';
 import { treeKindsOf } from './backdrop.js';
 
 /**
  * The course laid out and planted as ChaseView.buildSteps does it, and the jobs GroundGL.buildSteps then starts, started:
- * a view that is never drawn. @param {any} course @param {number} D @param {number} n runners @param {import('../data/hours.js').Hour} [hour] the light it is run in
+ * a view that is never drawn. @param {any} course @param {number} D @param {number} n runners @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known
  * @returns {Generator<unknown, void>}
  */
-export function* aheadSteps(course, D, n, hour = 'day') {
+export function* aheadSteps(course, D, n, hour = 'day', wx = null) {
   course = routed(course, D);
   const track = new Track(course, D, { startWidth: startOf(n) });
   yield;
@@ -29,7 +30,7 @@ export function* aheadSteps(course, D, n, hour = 'day') {
   const v = Object.create(ChaseView.prototype);
   Object.assign(v, { gnd: null, open: null, aTrees: new Map(), blocks: [], raised: [], fields: [], geom: null, indoor: false },
     yield* chasePlanSteps(plan, !!course.exact));
-  const theme = themeIn(course.theme, hour);
+  const theme = themeIn(dayCourse(course, wx).theme, hour);
   v.sc = { course, track, race: { plan, track }, theme, treeKinds: treeKindsOf(theme) };
   v.scn = { aerial: aerialWorld(course, plan) };
   // (first of all where its lawns are: the side view's first picture waits for that)
