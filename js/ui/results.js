@@ -6,6 +6,7 @@ import { nth } from '../sim/guillotine.js';
 import { cutReport, keepCuts, yours } from '../game/cutBook.js';
 import { $, $$, esc, closeGap, fmtGap, fmtTime, ordinal, fmtPace, gapS } from '../util.js';
 import { eventName, xcDist, raceDiv } from '../data/courses.js';
+import { hourOf, hourText } from '../data/hours.js';
 import { fullName, shortName } from '../sim/athlete.js';
 import { numberIn } from '../net/here.js';
 import { noTag } from './playerNo.js';
@@ -61,7 +62,8 @@ export function distLabel(race) {
   return race.course.track ? eventName(race.ev ?? race.D) : xcDist(race.D);
 }
 /** @param {Race} race */
-export const weatherText = (race) => (race.weather ? race.weather.summary().replace(/ · /g, ', ') : `${race.course.temp}°C, ${race.course.weather}`);
+export const weatherText = (race) => [hourText(race), dayText(race)].filter(Boolean).join(', ');
+const dayText = (/** @type {Race} */ race) => (race.weather ? race.weather.summary().replace(/ · /g, ', ') : `${race.course.temp}°C, ${race.course.weather}`);
 /** @param {Runner} r */
 const legs = (r) => r.splits.map((/** @type {number} */ t, /** @type {number} */ i) => t - (i ? r.splits[i - 1] : 0));
 /** @param {number} n */
@@ -512,7 +514,7 @@ export function continueButtons(app, race, onContinue, again) {
   const again2 = $opt('#res-go2');
   if (again2) again2.onclick = go;
   if (!again) return;
-  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
+  aheadSoon(() => ({ course: race.course, distance: race.D, n: race.runners.length, hour: hourOf(race), solo: race.humans.length === 1 && drawable(race) })); // (its course begun on for the next go)
   const { same, fresh } = again;
   for (const b of /** @type {NodeListOf<HTMLElement>} */ (pg.querySelectorAll('[data-again]'))) {
     b.onclick = () => { if (b.dataset.again === 'same') same(); else fresh?.(); };
