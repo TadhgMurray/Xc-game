@@ -72,7 +72,7 @@ export function needOf(M, F) {
 /** @param {Meet} M @param {FieldEvent} F @param {Standing} s @returns {[string, string]} */
 function needHigh(M, F, { f, t, usual, first, mine }) {
   const at = F.next(), used = at?.jumpoff ? 2 : F.word(M.me).length, tries = used ? `${many(3 - used, 'try').replace('trys', 'tries')} left.` : 'Three tries.', head = at?.jumpoff ? `A jump-off for first, at ${t(at.height)}. One try.` : `The bar is at ${t(at?.height)}. ${tries}`;
-  if (!first.mark) return [head, usual]; const level = f.rows.filter((r) => r.place === 1).length; if (mine.place === 1) { const next = f.rows.find((r) => r.i !== M.me); return [head, `You lead. ${next?.mark ? `${who(M, next)} has ${t(next.mark)}.` : usual}`]; }
+  if (!first.mark) return [head, usual]; const level = f.rows.filter((r) => r.place === 1).length; if (at?.jumpoff) return [head, 'Clear it and they miss, and you win.']; if (mine.place === 1 && level > 1) return [head, `You and ${level === 2 ? who(M, /** @type {Row} */ (f.rows.find((r) => r.place === 1 && r.i !== M.me))) : `${level - 1} others`} are level on ${t(first.mark)}.`]; if (mine.place === 1) { const next = f.rows.find((r) => r.i !== M.me); return [head, `You lead. ${next?.mark ? `${who(M, next)} has ${t(next.mark)}.` : usual}`]; }
   return [head, level > 1 ? `${level} are level on ${t(first.mark)}.` : `${who(M, first)} leads with ${t(first.mark)}.`];
 }
 /** @param {Meet} M @param {Row} r */
@@ -91,6 +91,8 @@ export function cutOf(M, F) { const n = F.R.finalists ?? 8; return F.vertical ||
 export function heightsAhead(M, F, n = 4) {
   const { tier, sex } = divOf(M.setup.divKey), list = [F.height]; while (list.length < n) list.push(M.setup.multi ? list[list.length - 1] + multiRaise(F.ev) : nextHeight(F.ev, { tier, sex, indoor: !!M.setup.indoor, state: M.setup.state ?? null }, list[list.length - 1], F.left())); return list;
 }
+/** A sensible bar to come in at, of those ahead: the one a few under your usual. @param {FieldEvent} F @param {number} me @param {number[]} list */
+export function comeIn(F, me, list) { const good = F.can[me].normal * (F.ev === HJ ? 0.925 : 0.9); return list.filter((h) => h <= good).at(-1) ?? list[0]; }
 /** Where a try put you, in words: '' if nowhere new. @param {Meet} M @param {Finished} was @param {Finished} now */
 export function moved(M, was, now) {
   const a = was.rows.find((r) => r.i === M.me), b = now.rows.find((r) => r.i === M.me); if (!b?.place || b.mark === a?.mark) return ''; return b.place === 1 ? 'You lead!' : `That puts you ${ordinal(b.place)}.`;

@@ -20,7 +20,7 @@ import { sprintResults } from './sprintResults.js';
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('../game/sprintMeet.js').SprintMeet} SprintMeet */
 /** @typedef {import('../sim/sprintRace.js').SprintRace} SprintRace */
-/** onDone: back to where it was set up; same: the same meet from its start again; fresh: another @typedef {{ onDone: () => void, same?: () => void, fresh?: () => void }} SprintOpts */
+/** onDone: back to where it was set up; same: the same meet from its start again; fresh: another @typedef {{ onDone: () => void, same?: () => void, fresh?: () => void, over?: () => void }} SprintOpts over: it's part of something else (a multi), which shows what came of it */
 /** sheet: the start sheet is up; load: waiting on the track's picture; told: the results are up
  * @typedef {'sheet' | 'load' | 'marks' | 'set' | 'race' | 'false' | 'told'} State */
 
@@ -335,6 +335,7 @@ class SprintView {
   page(told, heat) {
     const { app, meet, opts } = this;
     this.cleanup();
+    if (opts.over) { opts.over(); return; }
     sprintResults(app, meet, { ...opts, told, heat });
   }
   quit() { const { meet } = this; if (meet.rounds.length && !meet.finished) { this.page([], null); return; } this.cleanup(); this.opts.onDone(); }

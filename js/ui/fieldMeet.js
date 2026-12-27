@@ -1,6 +1,7 @@
 // A jump, a throw or a multi played through: whose go it is, the card between them, the others going by, and the parts of a multi one after another.
 import { esc, RNG, hashStr } from '../util.js';
 import { evShort, EVENTS, isField, kindOf } from '../data/events.js';
+import { isSprint } from '../data/sprints.js';
 import { markOf, windText } from '../data/marks.js';
 import { FieldEvent, multiResult, partsOf, quickPart, setupRules } from '../sim/meetEvent.js';
 import { divOf } from '../sim/eventRatings.js';
@@ -11,6 +12,11 @@ import * as M from '../game/fieldMeet.js';
 import { sound } from '../audio.js';
 import { FieldPlay, keepPush, pushKept } from './fieldPlay.js';
 
+/** the runs of a multi, fetched when there are any to be run */
+const runs = () => import('./fieldRuns.js');
+/** can it be run, not only decided? @param {number} ev */
+const runnable = (ev) => isSprint(ev) || ev === 800 || ev === 1000 || ev === 1500;
+
 /** @typedef {import('./screenTypes.js').App} App */
 /** @typedef {import('../game/fieldMeet.js').Meet} Meet */
 /** @typedef {import('../sim/meetEvent.js').Finished} Finished */
@@ -20,12 +26,6 @@ import { FieldPlay, keepPush, pushKept } from './fieldPlay.js';
 /** @typedef {import('../field/act.js').Result} Result */
 /** @typedef {{ course: import('./screenTypes.js').Course, hour?: string }} Place */
 /** how a try is gone about: how hard, which height, or the game's own choice of it @typedef {{ push: number, at: number } | 'try' | 'rest' | null} Choice */
-
-/** who runs a race of a multi for you: gives the time in seconds, or null to have it decided. ready: whether it can @type {{ ready: (ev: number) => boolean, run: (app: App, o: { meet: Meet, ev: number, seed: number, tired: number, place: Place, name: string }) => Promise<number | null> }[]} */
-const runners = [];
-/** @param {typeof runners[0]} r */
-export const addRunner = (r) => { runners.push(r); };
-const runnerOf = (/** @type {number} */ ev) => runners.find((r) => r.ready(ev));
 
 /** how much each push is worth, and how long its moment lasts, in a few words */
 const WHAT = { far: ['Slowest, and easiest to time. A little shorter.', 'A full mark if you time it.', 'Fastest, and hardest to time. The most there is.'], high: ['Slowest, and easiest to time. A little lower.', 'A full height if you time it.', 'Fastest, and hardest to time. The most there is.'] };
@@ -41,7 +41,7 @@ class Competition {
   /** @param {FieldPlay} P @param {Meet} meet @param {Place} place @param {{ tired?: number, onSpent?: () => void }} o */
   constructor(P, meet, place, { tired = 0, onSpent = () => {} }) {
     this.P = P; this.meet = meet; this.place = place; this.tired = tired; this.onSpent = onSpent; this.F = new FieldEvent(meet.setup); this.key = /** @type {import('../field/base.js').FieldKey} */ (keyOf(meet.setup.ev)); this.tier = divOf(meet.setup.divKey).tier; this.high = this.F.vertical;
-    this.play = PLAY[this.key]; this.push = pushKept(); /** the height you're waiting for */ this.from = 0; this.rnd = R.seeded(hashStr(`${meet.setup.seed}:tries`)); this.said = ''; this.warm = false; /** everything left is decided for you */ this.auto = false;
+    this.play = PLAY[this.key]; this.push = pushKept(); /** the height you're waiting for */ this.from = 0; /** your last try and what it did, shown while the others go */ this.news = ''; this.jumpoff = false; /** the bar offered first */ this.first = 0; this.rnd = R.seeded(hashStr(`${meet.setup.seed}:tries`)); this.said = ''; this.warm = false; /** everything left is decided for you */ this.auto = false;
     const can = this.F.can[meet.me]; this.me = P.doer(meet.setup.entrants[meet.me], can.normal / 1000, tired);
   }
   /** @returns {import('../field/act.js').Try} */
@@ -60,7 +60,7 @@ class Competition {
     for (;;) {
       const more = await this.others(); if (this.P.gone) return null; if (!more) break; const at = this.F.next(); if (!at) break;
       if (this.auto || (this.high && !at.jumpoff && (at.height ?? 0) < this.from)) { if (this.auto) this.F.work(); else this.F.put('-'); continue; }
-      const o = this.try1(); this.P.idle(o); const c = await this.choose(o); if (c === null || this.P.gone) return null; if (c === 'rest') { this.auto = true; continue; } if (c === 'try') { this.decided(); continue; }
+      const o = this.try1(); this.jumpoff = !!at.jumpoff; this.P.idle(o); const c = await this.choose(o); this.news = ''; if (c === null || this.P.gone) return null; if (c === 'rest') { this.auto = true; continue; } if (c === 'try') { this.decided(); continue; }
       if (c.at > (at.height ?? 0)) { this.from = c.at; this.said = ''; continue; } this.go(await this.P.attempt({ ...o, push: c.push })); if (c.push === 2) this.onSpent();
     }
     return this.F.result();
@@ -72,7 +72,7 @@ class Competition {
   /** your try, decided */
   decided() { const was = this.F.result(), t = this.F.work(), o = t?.outcome; let text = ''; if (typeof o === 'string') text = { o: 'Clear.', x: 'Miss.', '-': 'Passed.', r: 'Retired.' }[o]; else if (o) text = o.k === 'o' ? `${say(this.F.ev, o.mark, this.tier)}.` : 'Foul.'; this.tell(text, was, this.F.result()); }
   /** @param {string} t @param {Finished} was @param {Finished} now */
-  tell(t, was, now) { const more = this.high ? '' : M.moved(this.meet, was, now), out = this.high && this.F.done[this.meet.me] ? 'That’s three misses.' : ''; this.said = [t, more, out].filter(Boolean).join(' '); this.P.say(this.said); }
+  tell(t, was, now) { const more = this.high ? '' : M.moved(this.meet, was, now), out = this.high && !this.jumpoff && this.F.word(this.meet.me).endsWith('xxx') ? 'That’s three misses.' : ''; this.said = [t, out].filter(Boolean).join(' '); this.news = [this.said, more].filter(Boolean).join(' '); this.P.say(this.news); }
   /** goes that don't count, for as long as they want one. false: they left */
   async practice() {
     if (this.meet.setup.multi && this.practiced()) return true;
@@ -87,16 +87,18 @@ class Competition {
   /** @param {import('../field/act.js').Try} o @returns {Promise<Choice>} */
   async choose(o) {
     const [head, more] = M.needOf(this.meet, this.F), lines = [more]; if (!this.high && o.wind && this.key !== 'shot') lines.push(windLine(o.wind, this.key)); if (this.tired >= 0.12) lines.push(M.tiredWord(this.tired));
-    const heights = this.high && !this.F.next()?.jumpoff ? M.heightsAhead(this.meet, this.F) : [], c = await this.card({ title: head, lines, said: this.said, act: this.play.act, alt: ['try', 'Decide it for me'], rest: true, heights }); if (c === 'try' || c === 'rest') return c; return typeof c === 'number' ? { push: this.push, at: c } : null;
+    const heights = this.high && !this.F.next()?.jumpoff ? this.barsNow() : [], c = await this.card({ title: head, lines, said: this.said, act: this.play.act, alt: ['try', 'Decide it for me'], rest: true, heights }); if (c === 'try' || c === 'rest') return c; return typeof c === 'number' ? { push: this.push, at: c } : null;
   }
+  /** the bars to pick from, the one to come in at first: the bar now, and near what you usually jump if you haven't come in yet */
+  barsNow() { const all = M.heightsAhead(this.meet, this.F, 24), me = this.meet.me; if (this.F.heights[me].some(([, w]) => w && w !== '-')) { this.first = all[0]; return all.slice(0, 4); } this.first = M.comeIn(this.F, me, all); const k = all.indexOf(this.first); return k < 2 ? all.slice(0, 4) : [all[0], ...all.slice(k - 1, k + 2)]; }
   /** @param {{ title: string, lines: string[], said: string, act: string, alt: [string, string], rest?: boolean, warm?: boolean, heights?: number[] }} o @returns {Promise<string | number | null>} */
   card({ title, lines, said, act, alt, rest = false, warm = false, heights = [] }) {
-    const { P, F, tier } = this, what = this.high ? WHAT.high : WHAT.far; let bar = heights[0] ?? 0; const label = () => (heights.length && bar > heights[0] ? `Pass to ${say(F.ev, bar, tier)}` : act), press = (/** @type {boolean} */ on) => `aria-pressed="${on}"`;
+    const { P, F, tier } = this, what = this.high ? WHAT.high : WHAT.far; let bar = heights.length ? this.first : 0; const label = () => (heights.length && bar > heights[0] ? `Wait for ${say(F.ev, bar, tier)}` : act), press = (/** @type {boolean} */ on) => `aria-pressed="${on}"`;
     const f = F.result(), rows = warm ? '' : board(M.tableOf(this.meet, f, { cut: M.cutOf(this.meet, F) }));
     return new Promise((ok) => {
       const shut = P.onLeave, done = (/** @type {string | number | null} */ v) => { P.onLeave = shut; ok(v); }; P.onLeave = () => { done(null); shut(); };
       P.show(`<div class="fld-l">${said ? `<p class="said">${esc(said)}</p>` : ''}<h2>${esc(whole(title))}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
-        ${heights.length ? `<h3>Jump at</h3><div class="fld-seg" data-k="bar" role="group" aria-label="Height">${heights.map((h, i) => `<button data-bar="${h}" ${press(!i)}>${say(F.ev, h, tier)}</button>`).join('')}</div>` : ''}
+        ${heights.length ? `<h3>Jump at</h3><div class="fld-seg" data-k="bar" role="group" aria-label="Height">${heights.map((h) => `<button data-bar="${h}" ${press(h === bar)}>${say(F.ev, h, tier)}</button>`).join('')}</div>` : ''}
         <h3>How hard?</h3><div class="fld-seg push" data-k="push" role="group" aria-label="How hard to push">${R.PUSH.map((n, i) => `<button data-push="${i}" ${press(i === this.push)}>${n}<i style="--win:${[100, 62, 38][i]}%"></i></button>`).join('')}</div><p class="what">${what[this.push]}</p>
         <div class="btn-row"><button class="btn go" data-go="1">${label()}</button><button class="btn dark" data-alt="${alt[0]}">${alt[1]}</button>${rest ? '<button class="btn dark" data-alt="rest">Decide the rest</button>' : ''}</div></div>${rows}`, (b) => {
         const d = b.dataset; if (d.push) { this.push = Number(d.push); keepPush(this.push); mark(b); const w = P.card.querySelector('.what'); if (w) w.textContent = what[this.push]; P.noise.wake(); P.noise.tick(); }
@@ -110,7 +112,7 @@ class Competition {
     for (let at = F.next(); at; at = F.next()) {
       if (at.i === meet.me) { P.skip = null; return true; } const was = F.result(), o = F.work()?.outcome, now = F.result(); if (fast || !o || o === '-' || P.gone) { if (P.gone) return false; continue; }
       const name = nameShort(meet, at.i), text = lineFor({ name, o, ev: F.ev, height: at.height, tier, out: F.done[at.i] }), a = was.rows.find((r) => r.i === at.i), b = now.rows.find((r) => r.i === at.i), up = !high && b?.mark !== a?.mark; let mood = up ? 'good' : ''; if (o === 'x' || (typeof o !== 'string' && o.k === 'x')) mood = 'bad';
-      P.show(`<div class="fld-l"><h2>${title(at)}</h2><p class="news ${mood}">${esc(text)}${up && b?.place ? `, ${place(b.place)}` : ''}</p><p class="hint">Press to skip</p></div>${board(M.tableOf(meet, now, { cut: M.cutOf(meet, F) }))}`, undefined, { still: true }); shown = true;
+      P.show(`<div class="fld-l">${this.news ? `<p class="said">${esc(this.news)}</p>` : ''}<h2>${title(at)}</h2><p class="news ${mood}">${esc(text)}${up && b?.place ? `, ${place(b.place)}` : ''}</p><p class="hint">Press to skip</p></div>${board(M.tableOf(meet, now, { cut: M.cutOf(meet, F) }))}`, undefined, { still: true }); shown = true;
       if (up) P.noise.tick(); for (let i = 0; i < 9 && !fast; i++) await wait(50); if (P.gone) return false; while (P.paused) await wait(100);
     }
     P.skip = null; if (shown) P.card.hidden = true; return false;
@@ -168,13 +170,13 @@ class Multi {
   async play(p) {
     const { meet } = this, ev = this.evs[p], o = /** @type {Meet['setup']} */ ({ ...meet.setup, ev, multi: true, rounds: 1, seed: hashStr(`${meet.setup.seed}:${meet.setup.ev}:${p}`), entrants: meet.setup.entrants.map((e) => ({ ...e, seedMark: null })) });
     if (isField(ev)) { const P = this.screen(), name = EVENTS[ev]?.name ?? ''; P.name(`${name}, event ${p + 1} of ${this.evs.length}`); return new Competition(P, { ...meet, setup: o }, this.place, { tired: this.tired(p), onSpent: () => { this.spent++; } }).run(); }
-    const r = runnerOf(ev); if (!r) return quickPart(meet.setup, p); this.P?.close(); const time = await r.run(this.app, { meet, ev, seed: o.seed, tired: this.tired(p), place: this.place, name: `${EVENTS[Number(meet.setup.ev)]?.name ?? ''}, event ${p + 1} of ${this.evs.length}` });
-    return quickPart(meet.setup, p, time === null ? {} : { [meet.me]: { i: meet.me, place: null, time } });
+    const { runPart } = await runs(); this.P?.close(); const base = M.tiredAt(this.days, p, 0), slow = 0.02 * (this.tired(p) - base), rows = await runPart(this.app, { meet, ev, seed: o.seed, slow, ...this.place, name: `${EVENTS[Number(meet.setup.ev)]?.name ?? ''}, event ${p + 1} of ${this.evs.length}` });
+    return quickPart(meet.setup, p, rows ?? {});
   }
   table() { const so = multiResult(this.meet.setup, this.done); return { so, html: this.done.length ? board(M.tableOf(this.meet, so)) : '' }; }
   /** @param {number} p @returns {Promise<string | null>} */
   async card(p) {
-    const P = this.screen(), ev = this.evs[p], { so, html } = this.table(), [head, more] = M.multiNeed(this.meet, so, ev), can = isField(ev) || !!runnerOf(ev), day = this.days.length > 1 && p === this.days[0].length ? 'Day two. ' : ''; P.name(titleOf(this.meet)); if (!P.act) await this.backdrop(P);
+    const P = this.screen(), ev = this.evs[p], { so, html } = this.table(), [head, more] = M.multiNeed(this.meet, so, ev), can = isField(ev) || runnable(ev), day = this.days.length > 1 && p === this.days[0].length ? 'Day two. ' : ''; P.name(titleOf(this.meet)); if (!P.act) await this.backdrop(P);
     return this.ask(P, `<div class="fld-l">${this.said ? `<p class="said">${esc(this.said)}</p>` : ''}<p class="label">${day}Event ${p + 1} of ${this.evs.length}</p><h2 class="big">${esc(EVENTS[ev]?.name ?? '')}</h2><p><b>${esc(head)}</b> ${esc(more)}</p><p>${esc(M.tiredWord(this.tired(p)))}</p>${this.strip(p)}
       <div class="btn-row"><button class="btn go" data-c="${can ? 'play' : 'try'}">${this.verb(ev, can)}</button>${can ? '<button class="btn dark" data-c="try">Decide it for me</button>' : ''}<button class="btn dark" data-c="rest">Decide the rest</button></div></div>${html}`);
   }
