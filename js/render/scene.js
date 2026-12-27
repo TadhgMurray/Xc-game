@@ -218,7 +218,7 @@ export class Scene {
     /** @type {CanvasPattern | null} */ this.grain = null;
     /** @type {Record<string, StandTile>} */ this.standTiles = {};
     /** @type {{ k: string, p: number }[]} */ this.props = [];
-    /** a low sun: where it is in the picture, how strong, how clear the sky, and how long it has been looked at (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0 };
+    /** a low sun: where it is in the picture, how strong, how clear the sky, how long it has been looked at, and how much of it a building hides, 0 to 1 (sunLight.js) */ this.sun = { x: -1e4, y: 0, p: 1, clear: 0, long: 0, hid: 0 };
     /** what shines in the frame being drawn (lightOver.js) @type {import('./lightOver.js').Shining} */ this.shining = { heads: [], masts: [], board: null };
     /** @type {Record<string, TreeSprite[]>} */ this.sprites = {};
     /** @type {TreeKind[]} */ this.treeKinds = [];
