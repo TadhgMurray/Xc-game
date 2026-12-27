@@ -103,6 +103,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 export { EX }; // vertical exaggeration
 const PITCH_FOLLOW = 0.35; // how much the camera tilts with the slope ahead (1 = fully, which flattens hills)
 const BACK = 7.5, UP = 2.35, NEAR = 0.35;
+/** how far (m) past the line of a course that ends away from its start the ground is kept clear: as far as those who have finished run on */ const RUN_ON = 45;
 /** BACK along the course is not that far around a bend: from its inside the camera came to 3 or 4 m from the runner, their legs
  * under the panel. Cross country it is never nearer than CLOSEST m: moved straight back from them, so it turns no faster, and
  * eased into it over KNEE m either side (0.15 m further back at most), or it stopped closing in with a jolt. */
@@ -180,6 +181,7 @@ export class ChaseView {
   /** @type {ArrayLike<string>} */ terrL = [];
   /** the way from one lap to the next, in a race that has one @type {import('../sim/plan.js').Link | undefined} */ link;
   /** @type {{ X: Arr, Y: Arr, hwL: Arr, n: number, of: (i: number) => number } | undefined} ways' answer */ _ways;
+  /** @type {{ D: number, w: ReturnType<ChaseView['ways']> } | undefined} over's */ _over;
   /** the rope, as it stands on the ground all race (ropes.js) @type {import('./ropes.js').Ropes | null} */ ropes = null;
   /** where each distance board stands: side, meters past the edge @type {Map<number, [number, number]> | undefined} */ _kmX;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
@@ -298,8 +300,8 @@ export class ChaseView {
     this.ready = true;
   }
 
-  /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) */
-  clearOf() { const w = this.ways(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, 2, !!this.sc.course.route); }
+  /** a test of whether a map point is clear of the course by `margin` (a coarse grid of the course) @param {number} [r] how many of its 25 m squares about the point it looks in: margins to so far */
+  clearOf(r = 2) { const w = this.over(); return courseClearGrid(w.X, w.Y, w.hwL, w.n, r, !!this.sc.course.route); }
   /**
    * All the ground the race goes over: the lap, a point a meter, then the link from each lap to the next, if there is one.
    * of(i): point i's lap meter.
@@ -312,6 +314,18 @@ export class ChaseView {
     for (let p = 0; p < lap; p++) { W.X[p] = X[p]; W.Y[p] = Y[p]; W.hwL[p] = hwL[p]; }
     W.X.set(l.X, lap); W.Y.set(l.Y, lap); W.hwL.set(l.hw, lap);
     return (this._ways = { ...W, n, of: (i) => (i < lap ? i : (l.a + i - lap) % lap) });
+  }
+  /** ways, and where a course that doesn't end at its start is run on past the line (RUN_ON): the ground nothing may stand on. Left out, it
+   * was open grass, with tents, trees and buses in the way of everyone who had finished @returns {ReturnType<ChaseView['ways']>} */
+  over() {
+    const w = this.ways(), D = this.sc.track.D;
+    if (this.geom || !this.openEnd()) return w;
+    if (this._over?.D === D) return this._over.w;
+    const n = w.n + RUN_ON, last = Math.floor(this.lapPos(D - 1)), X = new Float32Array(n), Y = new Float32Array(n), hwL = new Float32Array(n);
+    X.set(w.X.subarray(0, w.n)); Y.set(w.Y.subarray(0, w.n)); hwL.set(w.hwL.subarray(0, w.n));
+    for (let i = 0; i < RUN_ON; i++) { const s = D + i, a = this.at(s); X[w.n + i] = a.x; Y[w.n + i] = a.y; hwL[w.n + i] = this.hw(s); }
+    this._over = { D, w: { X, Y, hwL, n, of: (i) => (i < w.n ? w.of(i) : last) } };
+    return this._over.w;
   }
   /** Where the mills stand (this.millSide) and the trees (this.buckets, by lap position, 8 m a bucket). */
   plant() { for (const g of [this.plantSteps(), this.builtSteps(), this.daySteps()]) drive(g); }
@@ -426,7 +440,7 @@ export class ChaseView {
     const L = lidarOf(this.sc.course.id);
     if (L) { yield* this.plantLidar(L); return; }
     const aw = /** @type {import('./aerialWorld.js').AerialWorld} */ (this.scn?.aerial), sc = this.sc;
-    const { X, Y, hwL, n: lap, of } = this.ways(), G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
+    const { X, Y, hwL, n: lap, of } = this.over(), G = 30, grid = new Map(), REACH = 700, NG = Math.ceil(REACH / G);
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
     for (let p = 0; p < lap; p += 3) {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
@@ -473,7 +487,7 @@ export class ChaseView {
    * @param {import('./lidar.js').Lidar} L @returns {Generator<void, void>}
    */
   *plantLidar(L) {
-    const { X, Y, hwL, n: lap, of } = this.ways(), G = 30, grid = new Map();
+    const { X, Y, hwL, n: lap, of } = this.over(), G = 30, grid = new Map();
     const KEY = (/** @type {number} */ gx, /** @type {number} */ gy) => (gx + 4096) * 8192 + gy + 4096;
     for (let p = 0; p < lap; p += 2) {
       const k = KEY(Math.floor(X[p] / G), Math.floor(Y[p] / G));
