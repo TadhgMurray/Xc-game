@@ -19,7 +19,7 @@ for (const f of readdirSync(new URL('../js/data/built/', import.meta.url))) {
     assert.ok(BUILT.length > 5, `${BUILT.length}`);
     for (const b of BUILT) {
       const p = at(b), m = middle(p);
-      assert.ok(b.length % 2 === 1 && p.length > 2 && b.every(Number.isFinite) && b[0] >= 2.3 && b[0] < 40, `${b}`);
+      assert.ok(p.length > 2 && b.every(Number.isFinite) && b[0] >= 2.3 && b[0] < 40, `${b}`);
       assert.ok(!map.some((/** @type {number[][]} */ q) => inside(q, m[0], m[1])), `on a mapped one: ${m}`);
       for (let k = 0; k < v.lap; k += 4) assert.ok(!inside(p, v.X[k], v.Y[k]), `on the course at ${k} m: ${m}`);
     }
@@ -44,4 +44,23 @@ test('houses as the race draws them: all a runner can see, and nothing else', ()
   const key = (f) => JSON.stringify([f.p, f.c].map((L) => L.flat().map((v) => Math.round(v * 1000) / 1000)).map((L, i) => (i ? L : L.slice().sort((a, b) => a - b))));
   const had = new Set(all.flatMap((s) => s.faces.map(key)));
   assert.deepEqual(seen[0].faces.filter((f) => !had.has(key(f))), []);
+});
+
+test('a house by the course has windows one by one and one door, far off a band', () => {
+  const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
+  const box = (x, w, l) => [6, x, 90, x + w, 90, x + w, 90 + l, x, 90 + l], flat = () => 0;
+  const wide = (f) => Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), on = (b) => bldSolids([b], flat, 0, way, 275)[0].faces.filter((f) => f.decal && f.p[2][2] > 1);
+  const doors = (L) => L.filter((f) => Math.abs(f.p[0][2]) < 0.01 && Math.abs(f.p[2][2] - 2.1) < 0.01), house = on(box(230, 10, 14)), hall = on(box(230, 20, 40)), far = on(box(420, 10, 14));
+  assert.equal(doors(house).length, 1); assert.equal(doors(hall).length, 1);
+  assert.ok(house.length > 6 && house.every((f) => wide(f) < 1.2), 'a house: narrow windows');
+  assert.ok(hall.filter((f) => wide(f) < 2.6).length === hall.length && hall.length > house.length, 'a hall: rows of them');
+  assert.equal(doors(far).length, 0); assert.ok(far.length && far.every((f) => wide(f) > 8), 'far off: a band a wall');
+});
+
+test('how a building looks: its roof and walls as known, a barn with its door alone; packed and read again', () => {
+  const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
+  const box = [6, 240, 90, 250, 90, 250, 104, 240, 104], flat = () => 0, on = (look) => bldSolids([look ? [...box, look] : box], flat, 0, way, 275)[0];
+  const cols = (s) => new Set(s.faces.map((f) => JSON.stringify(f.c))), plain = on(0), known = on(5 + 32), barn = on(5 + 32 + 256), decals = (s) => s.faces.filter((f) => f.decal && f.p[2][2] > 1).length;
+  assert.deepEqual(known.foot, plain.foot); assert.equal(known.faces.length, plain.faces.length);
+  assert.notDeepEqual(cols(known), cols(plain)); assert.equal(decals(barn), 1); assert.ok(decals(known) > 6);
 });

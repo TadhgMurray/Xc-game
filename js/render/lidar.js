@@ -584,12 +584,13 @@ export function decodeOsmBin(u) {
     const h10 = dv.getUint16(p, true); p += 2;
     const npts = dv.getUint16(p, true); p += 2;
     const row = new Array(1 + npts * 2);
-    row[0] = h10 / 10;
+    row[0] = (h10 & 0x7fff) / 10;
     let px = 0, py = 0;
     for (let j = 0; j < npts; j++) {
       px += readVar(); py += readVar();
       row[1 + j * 2] = px / 10; row[2 + j * 2] = py / 10;
     }
+    if (h10 & 0x8000) row.push(readVar()); // (how it looks: chaseRoads.js lookOf)
     blds[i] = row;
   }
   const rails = new Array(nRails);
