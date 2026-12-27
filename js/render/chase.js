@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { bakeFar, farSteps, standItems, standSteps, standsNow } from './standers.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
@@ -32,7 +33,7 @@ import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
-import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, worldFences } from './mtsacProps.js';
+import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
@@ -232,10 +233,11 @@ export class ChaseView {
   /** @type {Generator<unknown, void> | undefined} */ _bs;
   /** @type {((x: number, y: number, m: number) => boolean) | undefined} */ _fanClr; // the build, begun a piece at a time (warmUp)
   /** @type {boolean | undefined} */ glWarm;
+  /** @type {number | undefined} */ _idle;
   /** @type {number | undefined} when the first picture was drawn unseen (warmUp) */ glPre;
   /** what stands in it is made ready (rehearse) */ rehearsed = false;
-  /** @type {Generator<void, void> | undefined} the same, switched to in the race (coming) */ _cm;
-  /** @type {Generator<void, void> | undefined} */ _rh;
+  /** @type {Generator<unknown, void> | undefined} the same, switched to in the race (coming) */ _cm;
+  /** @type {Generator<unknown, void> | undefined} */ _rh;
 
   /** @param {Scene} scene */
   constructor(scene) {
@@ -246,6 +248,7 @@ export class ChaseView {
     /** the 3D view's items, kept from frame to frame (made afresh, a thousand a frame, they were much of its garbage):
      * the trees', the first of them in use @type {any[]} */ this._treeI = [];
     /** the runners' @type {WeakMap<object, any>} */ this._runI = new WeakMap();
+    /** what stands by the course, by where (standers.js) @type {import('./standers.js').Standers | undefined} */ this.stand = undefined;
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
@@ -1037,11 +1040,13 @@ export class ChaseView {
     if (sc.landOnly) return !this.scn || this.warmScn(performance.now(), cap); // (no more than this yet: nothing on the GPU: aheadView.js)
     if (!this.glWarm) { // the 3D ground's meshes, before the first frame
       if (!this.glv && this.glOn(true)) return false; // (its shaders and the like, a piece of their own)
-      const t0 = performance.now();
+      const t0 = performance.now(), idle = this._idle ?? t0;
       this.glWarm = this.glOn(true)?.more(Math.min(cap, 20)) ?? true;
-      if (this.glWarm) restWorkers();
+      /** since when it has only waited on them */ this._idle = waitedSince(t0) && performance.now() - t0 < 1 ? idle : undefined;
+      if (this.glWarm) { if (this.stand && !this.stand.far) bakeFar(this.stand); restWorkers(); }
       // (waiting on the worker: the sky and the tree lines meanwhile. Made first, they kept the worker's longest jobs from being begun)
-      else if (this.scn && waitedSince(t0) && !this.warmScn(t0, Math.min(cap, 16))) goOn();
+      // (and then who stands along the way, in the long waits: most are over in a millisecond or two)
+      else if (waitedSince(t0) && ((this.scn && !this.warmScn(t0, Math.min(cap, 16))) || (t0 - idle > 8 && !this.glv?.softGL && !this.standSoon(performance.now(), Math.min(cap, 3))))) goOn();
       return false;
     }
     if (this.scn && !this.warmScn(performance.now(), cap)) return false;
@@ -1051,10 +1056,24 @@ export class ChaseView {
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
     // (and meanwhile all that stands in it made ready, a few milliseconds a call)
     if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now(), Math.min(cap, 16)); return false; }
-    if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return true;
-    waitOff();
+    // (and, with no graphics card, where that is the longest wait and nothing was rehearsed, who stands along the way)
+    const stood = !this.glv?.softGL || !workerOn() || this.standSoon(performance.now(), Math.min(cap, 4));
+    if (!this.glv || !workerOn() || this.glv.preDone() || performance.now() - this.glPre > 2000) return stood;
+    if (stood) waitOff();
     return false;
   }
+  /** what stands along the way worked out (standers.js), some meters at a time till ms from t0 have gone: true once it is @param {number} t0 @param {number} ms */
+  standSoon(t0, ms) {
+    if (this.sc.course.track || !this.glv || (!this._sg && standsNow(this))) return true;
+    const g = (this._sg ??= this.standing());
+    do {
+      const r = g.next();
+      if (r.done) { this.stand = r.value; this._sg = undefined; return true; }
+    } while (performance.now() - t0 < ms);
+    return false;
+  }
+  *standing() { const W = yield* standSteps(this); if (this.sc.course.id === 'mtsac') yield* readyBeyond(this); return W; }
+  /** @type {ReturnType<ChaseView['standing']> | undefined} */ _sg;
   /** other runners in the race, or the picture another height: the first picture's things to be made ready again (most of them kept) */
   forRunners() { this.rehearsed = false; this._rh = undefined; }
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
@@ -1063,7 +1082,7 @@ export class ChaseView {
     this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
-    this._laid = undefined; this._kmLate = undefined;
+    this._laid = undefined; this._kmLate = undefined; this._sg = undefined;
     if (teams) { this.scn?.newTeams(); newTents(this, landOf(this)); }
     this.glv?.again(water, teams);
     if (teams || water) { this.glWarm = undefined; this.glPre = undefined; }
@@ -1104,7 +1123,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._rh ??= this.rehearseSteps(gl));
-      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
+      for (;;) { const r = g.next(); done = !!r.done; if (done || r.value === WAIT || performance.now() - t0 >= ms) break; }
     });
     if (done) this._rh = undefined;
     return done || !this._rh;
@@ -1121,7 +1140,7 @@ export class ChaseView {
     this.asFirst(() => {
       if (sc.pixel) this.snap(sc.H - sc.insetBottom);
       const g = (this._cm ??= this.rehearseSteps(gl, true));
-      while (!(done = !!g.next().done) && performance.now() - t0 < ms);
+      for (;;) { const r = g.next(); done = !!r.done; if (done || r.value === WAIT || performance.now() - t0 >= ms) break; }
     });
     if (done) this._cm = undefined;
     return done || !this._cm;
@@ -1129,11 +1148,10 @@ export class ChaseView {
   /** the other view chosen again before it was shown, or it is shown: the next time from the start */
   notComing() { this._cm = undefined; }
   /** rehearse a thing a step, the camera set as for the first frame @param {GroundGL} gl @param {boolean} [near] the nearest first
-   * @returns {Generator<void, void>} */
+   * @returns {Generator<unknown, void>} */
   *rehearseSteps(gl, near = false) {
     const sc = this.sc, { W, H } = sc, Hv = H - sc.insetBottom, cs = /** @type {number} */ (this.cs), pp = /** @type {import('./pixelPeople.js').PixelPeople} */ (sc.pp);
     const sMax = Math.min(cs + (sc.opts.reach ?? 650), sc.track.D + 70);
-    if (this.scn) yield* this.scn.tuftSteps();
     signReady();
     yield;
     this.span = [cs - 25, sMax];
@@ -1147,10 +1165,9 @@ export class ChaseView {
     yield;
     // (what stands along the way worked out some meters at a time: at once, most of a tenth of a second on a phone)
     if (!sc.course.track) {
-      const tr = sc.track, bridges = this.bridgesOf();
-      for (let mm = Math.max(0, Math.ceil(cs - 3)), n = 1; mm < sMax && mm <= tr.D + 40; mm++, n++) { this.alongAt([], mm, bridges); if (!(n % 50)) yield; }
+      while (!this.standSoon(performance.now(), 2)) yield;
     }
-    if (sc.course.id === 'mtsac') { worldFences(this); yield; }
+    if (sc.course.id === 'mtsac') { worldFences(this); yield; yield* readyBeyond(this); }
     const items = [...this.itemsFrom(cs, sMax)];
     yield;
     if (!sc.course.track) this.othersOn(items, S, cs, sMax, fogD);
@@ -1163,6 +1180,7 @@ export class ChaseView {
       try { this.item(it, F); } finally { sc.treeSink = null; rec.ok = false; rec.end(); }
       yield;
     }
+    if (this.stand && !this.stand.far) { yield* farSteps(this.stand); restWorkers(); }
   }
   /** the scenery's pictures the first frame needs (the sky a cloud at a time, the tree lines), as many as fit a few
    * milliseconds from t0: true once they're all made. (For a picture this size: the bar below it grows while they are
@@ -1654,11 +1672,10 @@ export class ChaseView {
     if (gl) { // the ground in 3D: the land and the whole course at once, each pixel the nearest
       backdrop(this, F, fogD);
       // (the grass near the lens by the graphics card, with the ground, or on the canvas where it can't: __canvasTufts: there always, to compare)
-      const cut = (/** @type {number} */ s) => clip[sIndex(S, s)], scn = COPY_TEST ? null : this.scn;
-      const card = scn && !rolled && gl.tuftsG?.ok !== false && !(/** @type {any} */ (globalThis).__canvasTufts);
+      const scn = COPY_TEST ? null : this.scn, card = !!scn && gl.grass.ok && !(/** @type {any} */ (globalThis).__canvasTufts);
       this.lies = wxs?.snow ?? 0; // (how much snow lies, for the rope: snow.js)
-      gl.draw(ctx, { fogD, fogK, snow: this.lies, ropeNear: ROPE_NEAR, tufts: card ? cut : null });
-      if (scn && !(card && gl.tuftsG?.ok)) scn.tufts(ctx, cut);
+      gl.draw(ctx, { fogD, fogK, snow: this.lies, ropeNear: ROPE_NEAR, tufts: card });
+      if (scn && !(card && gl.grass.ok)) scn.tufts(ctx, (s) => clip[sIndex(S, s)]);
     } else this.ground(F, fogD);
     const G = { S, clip, low, by };
     // the rest of the course where it comes back near: the far side of a loop, an out-and-back
@@ -2183,6 +2200,8 @@ export class ChaseView {
     const fp = this.pt({ a: this.at(f.s), z: this.z(f.s), s: f.s }, this.laneOf(f));
     this.focusP = fp && { x: fp.x, y: fp.y, k: fp.k, d: fp.d };
   }
+  /** three of the page's pixels are one of the picture's on most screens: how many of those a pixel of the page is on this one (grassGL.js) */
+  artUnit() { return (this.sc.ctx.getTransform().a || 1) * 3; }
   /** a runner among the 3D view's items (glItems gives it its d) @param {Item[]} items @param {Drawn} r */
   runnerItem(items, r) {
     let it = this._runI.get(r);
@@ -2197,8 +2216,9 @@ export class ChaseView {
    */
   courseItems(items, cs, sMax) {
     const tr = this.sc.track, D = tr.D, bridges = this.bridgesOf();
-    for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
-    if (this.sc.light?.lamps) for (const { s, side } of lampsOf(tr)) if (s > cs + 1 && s < sMax) items.push({ s, k: 'lamp', side });
+    if (this.glv) standItems(this, items, cs);
+    else for (let mm = Math.ceil(cs - 3); mm < sMax && mm <= D + 40; mm++) if (mm >= 0) this.alongAt(items, mm, bridges);
+    if (!this.glv && this.sc.light?.lamps) for (const { s, side } of lampsOf(tr)) if (s > cs + 1 && s < sMax) items.push({ s, k: 'lamp', side });
     this.ropeItems(items);
     this.featureItems(items, cs, sMax);
     const coach = coachFan(this.sc.race), cc = this.sc.race.onCourse; // the coach, if you're one, by the tape
@@ -2473,7 +2493,7 @@ export class ChaseView {
    * {number} cs @param {number} sMax @param {number} fogD
    */
   othersOn(items, S, cs, sMax, fogD) {
-    const R = Math.min(fogD, 520), cam = this.cam;
+    const R = this.glv ? this.sc.opts.reach ?? 650 : Math.min(fogD, 520), cam = this.cam;
     for (const r of this.sc.race.runners) {
       if ((r.s > cs + 0.8 && r.s < sMax) || r.s < 0) continue;
       const a = this.atNow(r.s), dx = a.x - cam.x, dy = a.y - cam.y, dist = Math.sqrt(dx * dx + dy * dy);
@@ -2485,12 +2505,12 @@ export class ChaseView {
   }
   /** Mills and bales, and race day. @param {Item[]} items @param {number} cs @param {number} sMax */
   featureItems(items, cs, sMax) {
-    const tr = this.sc.track;
+    const tr = this.sc.track, gl = !!this.glv; // (in 3D: standers.js)
     // a mill stays while the camera passes it, sorted by its far end; a row of bales by its far
     // face, so a runner going over it is drawn on top of it
-    for (const f of featuresOf(tr, 'mill')) if (f.at + 14 > cs + 1 && f.at - 10 < sMax) items.push(
+    for (const f of gl ? [] : featuresOf(tr, 'mill')) if (f.at + 14 > cs + 1 && f.at - 10 < sMax) items.push(
         { s: Math.max(cs + 1, f.at + 9.5), clipS: f.at - 6, k: 'mill', f });
-    for (const f of featuresOf(tr, 'hay')) if (f.at + 0.3 > cs + 0.8 && f.at < sMax) items.push(
+    for (const f of gl ? [] : featuresOf(tr, 'hay')) if (f.at + 0.3 > cs + 0.8 && f.at < sMax) items.push(
         { s: f.at + 0.3, clipS: f.at - 0.3, k: 'hay', f });
     if (this.sc.course.id === 'mtsac') mtsacItems(this, items, cs, sMax);
     this.scn?.items(items, cs, sMax); // tents, buses, deeper crowds, barriers
