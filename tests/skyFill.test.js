@@ -1,0 +1,30 @@
+// The sky's color (js/render/skyFill.js): close steps with no edge between them, gray as it clouds over, left alone by the palette pass.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { skyCells, skyStops } from '../js/render/skyFill.js';
+import { Quantizer } from '../js/render/pixel.js';
+import { hexToRgb } from '../js/util.js';
+
+const TH = { sky: ['#7ea6d8', '#e6dcc8'] };
+const spread = (/** @type {string} */ c) => { const [r, , b] = hexToRgb(c); return b - r; };
+
+test('clouded over, the sky is gray, in its blue and in its foot', () => {
+  const clear = skyStops(TH, { dark: 0, fog: 0, cloud: 0 }), gray = skyStops(TH, { dark: 0.15, fog: 0, cloud: 1 });
+  assert.ok(spread(clear[0][1]) > 45);
+  for (const [, c] of gray) assert.ok(Math.abs(spread(c)) < 32, c);
+});
+test('the palette pass leaves the sky\'s colors as they are above the horizon, and only there', () => {
+  const q = new Quantizer([60, 100, 140, 180, 220].flatMap((v) => [[v, v, v], [v, v, v + 30]])), W = 4, H = 8;
+  q.sky = skyCells(TH, true); q.skyTo = 4;
+  for (const w of [{ dark: 0, fog: 0, cloud: 0 }, { dark: 0.02, fog: 0, cloud: 0.5 }, { dark: 0, fog: 0, cloud: 1 }]) for (const [, c] of skyStops(TH, w)) {
+    const rgb = hexToRgb(c), data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([...rgb, 255], i * 4);
+    const out = q.apply({ width: W, height: H, data }).data;
+    assert.deepEqual([...out.slice(0, 3)], rgb);
+    assert.deepEqual([...out.slice(3 * W * 4, 3 * W * 4 + 3)], rgb);
+    assert.notDeepEqual([...out.slice(4 * W * 4, 4 * W * 4 + 3)], rgb);
+  }
+});
+test('few enough colors are the sky\'s for the land\'s to be snapped as before', () => {
+  assert.ok(skyCells(TH, false).reduce((a, b) => a + b, 0) < (1 << 18) * 0.06);
+});

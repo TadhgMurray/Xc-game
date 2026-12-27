@@ -20,17 +20,17 @@ const spare = (f) => {
 
 /**
  * Begin on a course's ground for a race of D meters with n runners in it (its start is as wide as they need); another
- * course begun is let go. @param {Course} course @param {number} D @param {number} n
+ * course begun is let go. @param {Course} course @param {number} D @param {number} n @param {import('../data/hours.js').Hour} [hour] the light it is run in
  */
-export function aheadOf(course, D, n) {
-  const key = `${course.id}|${D}|${startOf(n)}`;
+export function aheadOf(course, D, n, hour = 'day') {
+  const key = `${course.id}|${D}|${startOf(n)}|${hour}`;
   if (key === now || !workerOn()) return;
   stopAhead(); dropEarly(); dropPlanted(); dropBaked(course.id);
   now = key;
   const id = ++gen, live = () => gen === id;
   Promise.all([import('./aheadSteps.js'), import('./picturesAhead.js'), import('./lidar.js')]).then(([{ aheadSteps }, { picturesAhead }, { lidarPending }]) => {
     // (its ground and all that stands on it, the longest to make, then its pictures)
-    const all = function* () { yield* aheadSteps(course, D, n); yield* picturesAhead(course); };
+    const all = function* () { yield* aheadSteps(course, D, n, hour); yield* picturesAhead(course, hour); };
     /** @type {Generator<unknown, void> | null} */ let g = null;
     const next = (/** @type {number} */ ms) => {
       if (!live()) return;

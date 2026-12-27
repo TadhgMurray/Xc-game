@@ -8,9 +8,10 @@
 // on screen by the shift that puts that runner where they really are. The one followed is then never more than half a
 // screen pixel out, and the rest move over an art pixel only as they gain or lose ground on them.
 //
-// That part is a box around each. A piece of rope in the box went with it, and jumped up and down against the rest: so of someone
-// with a rope in their box it is only them, their shadow and an art pixel around them (outline), and the rope there is put on again
-// last, where it belongs, but where someone is in front of it.
+// That part is only them, to the pixel, and the edge of their shadow. The ground right by them once went too (a box around each, then an
+// art pixel around them), and every line on it stepped there: a rope, a lane line, the edge of a road. What of the picture beneath
+// still shows past them, less than an art pixel on one side, is covered with the ground next to it, which stays where it is
+// (edges). A rope in front of someone is put on again last.
 
 /** smaller than this on screen (CSS pixels to the meter), a runner is left to the picture's own shift */
 export const STEADY_K = 20;
@@ -20,37 +21,23 @@ const STAY = 0.7;
 const CELL = 4;
 
 /** @typedef {import('./pixelImage.js').PixelImage} PixelImage */
-/** @type {WeakMap<PixelImage, [Int16Array, Int16Array]>} */ const OUTLINES = new WeakMap();
-/** a picture's outline, and the same with an art pixel around it (the picture beneath has them up to an art pixel over): row, first
- * column and last (not in it), in threes. @param {PixelImage} im @returns {[Int16Array, Int16Array]} */
+/** @type {WeakMap<PixelImage, Int16Array>} */ const OUTLINES = new WeakMap();
+/** each run of a picture's pixels: its row, first column and last (not in it), in threes @param {PixelImage} im @returns {Int16Array} */
 export function outline(im) {
   let o = OUTLINES.get(im);
   if (o) return o;
-  const { px, stride, cx, cy, bx0, bx1, by0, by1 } = im, w = bx1 - bx0 + 2;
+  const { px, stride, cx, cy, bx0, bx1, by0, by1 } = im;
   /** @type {number[]} */ const out = [];
-  if (bx1 <= bx0) { OUTLINES.set(im, (o = [new Int16Array(0), new Int16Array(0)])); return o; }
-  // (each row three times over, a pixel to each side, into the rows around: Q, its first column bx0 - 1 and first row by0 - 1)
-  const Q = new Uint8Array(w * (by1 - by0 + 2));
   for (let y = by0; y < by1; y++) {
-    const p = (y - cy) * stride - cx, q = (y - by0 + 1) * w + 1 - bx0;
+    const p = (y - cy) * stride - cx;
     for (let x = bx0; x < bx1; x++) {
       if (!(px[p + x] >>> 24)) continue;
       const from = x;
       while (x < bx1 && px[p + x] >>> 24) x++;
       out.push(y, from, x);
-      for (let k = -w; k <= w; k += w) for (let e = q + k + x, i = q + k + from - 1; i <= e; i++) Q[i] = 1;
     }
   }
-  const own = Int16Array.from(out);
-  out.length = 0;
-  for (let i = 0, y = by0 - 1; y <= by1; y++) for (let x = 0; x < w; x++, i++) {
-    if (!Q[i]) continue;
-    const from = x;
-    while (x < w && Q[i]) { x++; i++; }
-    out.push(y, bx0 - 1 + from, bx0 - 1 + x);
-    x--; i--;
-  }
-  OUTLINES.set(im, (o = [own, Int16Array.from(out)]));
+  OUTLINES.set(im, (o = Int16Array.from(out)));
   return o;
 }
 /** someone's (their number is added), or by them */ const ON = 0xff000000;
@@ -65,17 +52,17 @@ export class SteadyPeople {
     /** someone is held, and the art pixel they are on */ this.held = false; this.cx = 0; this.cy = 0;
     /** @type {WeakMap<object, { x: number, y: number, no: number }>} how many art pixels each was from the one held, and in which frame */ this.on = new WeakMap();
     this.no = 0; this.a = 1; /** the picture turned about (tx, ty), CSS pixels, by an angle of cosine c and sine s */ this.c = 1; this.s = 0; this.tx = 0; this.ty = 0;
-    /** each one's picture (null: none, all their box goes), and by eights: where it is and how large, art pixels, and how far their shadow
-     * goes from which feet, CSS pixels @type {(PixelImage | null)[]} */ this.pics = []; this.who = new Float64Array(2048);
-    /** the picture put down since place(), and where @type {PixelImage | null} */ this.pic = null; this.X = 0; this.Y = 0; this.by = 1;
-    /** the ovals of their shadows, art pixels: middle and half its size, in fours */ this.ovals = new Float64Array(1024); this.no4 = 0;
+    /** each one's picture (null: none, all their box goes), and by nines: where it is and how large, art pixels, and how it is turned with the picture
+     * or leans (its place in art pixels from CSS ones, as a canvas's transform; the first NaN: upright) @type {(PixelImage | null)[]} */ this.pics = []; this.who = new Float64Array(2304);
+    /** the picture put down since place(), and where @type {PixelImage | null} */ this.pic = null; this.X = 0; this.Y = 0; this.by = 1; this.T = new Float64Array(6).fill(NaN);
+    /** the ovals of their shadows and rings, CSS pixels: middle, half its size, how thick its line is (0: filled) and how many runners were drawn before it, in sixes */ this.ovals = new Float64Array(1536); this.no4 = 0;
+    /** the shadows the sun throws, corners of quarters, art pixels, in eights */ this.quads = new Float64Array(8192); this.nq = 0;
     /** the ropes as rectangles, art pixels: left, top, width, height, and how many runners were drawn before it, in fives */ this.ropes = new Float64Array(10240); this.nr = 0;
-    /** @type {ImageData | null} */ this.mask = null;
-    /** @type {ImageData | null} */ this.ropeMask = null;
-    /** the part of the picture with a rope by someone in it, art pixels: left, top, right, bottom */ this.part = [0, 0, 0, 0];
-    /** each one's kind (cut) @type {number[]} */ this.kinds = [];
-    /** the cells with a rope in */ this.roped = new Uint8Array(0); /** whether each has a rope in their box */ this.by1 = new Uint8Array(256);
-    /** the people alone, and the ropes @type {HTMLCanvasElement | null} */ this.cv = null; /** @type {HTMLCanvasElement | null} */ this.ropeCv = null;
+    /** whose each pixel is (with ON), the shadows, and the parts of the picture put on again: them, the ropes, and what covers them on one side, from beside and
+     * from above or below */ this.own = new Uint32Array(0); this.dark = new Uint8Array(0);
+    /** @type {Record<'them' | 'rope' | 'side' | 'over', { mask: ImageData | null, cv: HTMLCanvasElement | null, any: boolean }>} */
+    this.parts = { them: part(), rope: part(), side: part(), over: part() };
+    /** the part of the picture someone is in, art pixels: left, top, right, bottom */ this.part = [0, 0, 0, 0];
     /** where the last placed go, CSS pixels @type {[number, number]} */ this.at = [0, 0];
   }
   /** a frame begun: where on it the one followed is, CSS pixels, a art pixels to each (null: nobody held). On a
@@ -83,7 +70,7 @@ export class SteadyPeople {
    * @param {{ x: number, y: number } | null | undefined} p @param {number} a @param {{ roll: number, cx: number, cyS: number }} [v] */
   hold(p, a, v) {
     const roll = v?.roll ?? 0; this.c = Math.cos(roll); this.s = Math.sin(roll); this.tx = v?.cx ?? 0; this.ty = v?.cyS ?? 0;
-    this.n = this.no4 = this.nr = 0; this.no++; this.a = a; this.held = !!p;
+    this.n = this.no4 = this.nr = this.nq = 0; this.no++; this.a = a; this.held = !!p;
     const X = p ? p.x * a : 0, Y = p ? p.y * a : 0;
     this.cx = Math.round(X); this.cy = Math.round(Y); this.x = X - this.cx; this.y = Y - this.cy;
   }
@@ -101,14 +88,27 @@ export class SteadyPeople {
     o.no = no; at[0] = (this.cx + o.x) / a; at[1] = (this.cy + o.y) / a;
     return at;
   }
-  /** the picture of the one just placed, put down at (X, Y), art pixels, by times its size @param {PixelImage} im @param {number} X @param {number} Y @param {number} by */
-  figure(im, X, Y, by) { this.pic = im; this.X = X; this.Y = Y; this.by = by; }
-  /** an oval of their shadow, CSS pixels @param {number} x @param {number} y @param {number} rx @param {number} ry */
-  shade(x, y, rx, ry) {
+  /** the picture of the one just placed, put down at (X, Y), art pixels, by times its size; T: turned, a canvas's transform from CSS pixels to art ones, (X, Y) being before it
+   * @param {PixelImage} im @param {number} X @param {number} Y @param {number} by @param {ArrayLike<number> | null} [T] */
+  // eslint-disable-next-line max-params -- called for each runner, every frame
+  figure(im, X, Y, by, T = null) {
+    this.pic = im; this.X = X; this.Y = Y; this.by = by; this.T[0] = NaN;
+    if (T) for (let k = 0; k < 6; k++) this.T[k] = T[k];
+  }
+  /** an oval of their shadow, or a ring w thick, CSS pixels @param {number} x @param {number} y @param {number} rx @param {number} ry @param {number} [w] */
+  // eslint-disable-next-line max-params -- the same
+  shade(x, y, rx, ry, w = 0) {
     if (!this.x && !this.y) return;
-    const n = this.no4, { a } = this; let O = this.ovals;
-    if (n + 4 > O.length) { this.ovals = new Float64Array(O.length * 2); this.ovals.set(O); O = this.ovals; }
-    O[n] = x * a; O[n + 1] = y * a; O[n + 2] = rx * a + 1; O[n + 3] = ry * a + 1; this.no4 = n + 4;
+    const n = this.no4; let O = this.ovals;
+    if (n + 6 > O.length) { this.ovals = new Float64Array(O.length * 2); this.ovals.set(O); O = this.ovals; }
+    O[n] = x; O[n + 1] = y; O[n + 2] = rx; O[n + 3] = ry; O[n + 4] = w; O[n + 5] = this.n / 4; this.no4 = n + 6;
+  }
+  /** the shadow the sun throws: corners, x and y in art pixels, and the quarters they make, four of them each @param {ArrayLike<number>} P @param {ArrayLike<number>} Q */
+  thrown(P, Q) {
+    if (!this.x && !this.y) return;
+    let S = this.quads;
+    if (this.nq + Q.length * 2 > S.length) { this.quads = new Float64Array(S.length * 2); this.quads.set(S); S = this.quads; }
+    for (let i = 0; i < Q.length; i++) { S[this.nq++] = P[Q[i] * 2]; S[this.nq++] = P[Q[i] * 2 + 1]; }
   }
   /** a piece of a rope, or a stake, art pixels @param {number} x @param {number} y @param {number} w @param {number} h */
   rect(x, y, w, h) {
@@ -128,11 +128,11 @@ export class SteadyPeople {
    * @param {number} x @param {number} y @param {number} k @param {number} [tx] @param {number} [ty] */
   add(x, y, k, tx = 0, ty = 0) {
     if (!this.x && !this.y) return;
-    const w = 0.62 * k, { c, s, a } = this, i = this.n / 4, o = i * 8;
-    if (o + 8 > this.who.length) { const W = this.who; this.who = new Float64Array(W.length * 2); this.who.set(W); }
+    const w = 0.62 * k, { c, s } = this, i = this.n / 4, o = i * 9;
+    if (o + 9 > this.who.length) { const W = this.who; this.who = new Float64Array(W.length * 2); this.who.set(W); }
     const W = this.who;
-    this.pics[i] = s ? null : this.pic; // (turned with the picture: all their box)
-    W[o] = this.X; W[o + 1] = this.Y; W[o + 2] = this.by; W[o + 3] = x * a; W[o + 4] = y * a; W[o + 5] = 0.3 * k * a; W[o + 6] = tx * a; W[o + 7] = ty * a;
+    this.pics[i] = this.pic; this.pic = null;
+    W[o] = this.X; W[o + 1] = this.Y; W[o + 2] = this.by; W.set(this.T, o + 3);
     const l = x - w + Math.min(0, tx), r = x + w + Math.max(0, tx), t = y - 2.15 * k + Math.min(0, ty), b = y + 0.25 * k + Math.max(0, ty);
     if (!s) { this.box(l, t, r, b); return; }
     // (turned with the picture, and the box that holds it)
@@ -150,139 +150,130 @@ export class SteadyPeople {
    * already; A device pixels an art pixel, sub the camera's fraction of one (device pixels), css device pixels a CSS one.
    * One small draw a rectangle, none over another: a clip to all of them cost a graphics card three whole screens more.
    * @param {CanvasRenderingContext2D} out @param {HTMLCanvasElement} img
-   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number }} o */
-  blit(out, img, { dx, dy, w, h, A, sub, css }) {
+   * @param {{ dx: number, dy: number, w: number, h: number, A: number, sub: number[], css: number, end?: number }} o end: the
+   * first art row the page covers (nothing is drawn from there on, and the people's mask would be left black) */
+  blit(out, img, { dx, dy, w, h, A, sub, css, end = Infinity }) {
     const { c, s } = this, px = Math.round(sub[0] + (this.x * c - this.y * s) * A), py = Math.round(sub[1] + (this.x * s + this.y * c) * A);
     if (this.n && (px !== dx || py !== dy)) {
-      const o = { px, py, css, A }, W = Math.round(w / A), H = Math.round(h / A), n = this.cut(W, H, o), R = this.rects, P = this.part;
-      const them = P[2] ? this.people(img, W, H, o) : img;
-      for (let i = 0; i < n; i += 4) {
-        const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
-        out.drawImage(this.kinds[i / 4] > 1 ? them : img, x, y, cw, ch, px + x * A, py + y * A, cw * A, ch * A);
-      }
-      if (P[2]) {
-        const [l, t, r, b] = P;
-        this.ropeCv = only(this.ropeCv, /** @type {ImageData} */ (this.ropeMask), img, P);
-        out.drawImage(this.ropeCv, l, t, r - l, b - t, dx + l * A, dy + t * A, (r - l) * A, (b - t) * A);
-      }
-    }
-    this.n = this.nr = this.no4 = 0;
-  }
-  /** the finished picture where those with a rope by them are, and nothing else
-   * @param {HTMLCanvasElement} img @param {number} W @param {number} H @param {{ px: number, py: number, css: number, A: number }} o @returns {HTMLCanvasElement} */
-  people(img, W, H, { px, py, css, A }) {
-    if (this.mask?.width !== W || this.mask.height !== H) this.mask = new ImageData(W, H);
-    const D = this.mask, M = new Uint32Array(D.data.buffer), { who, pics, ovals: O, boxes: B, by1: near, part: [, top, , end] } = this;
-    M.fill(0, top * W, end * W);
-    let v = ON;
-    const row = (/** @type {number} */ y, /** @type {number} */ x0, /** @type {number} */ x1) => {
-      if (y >= top && y < end) for (let i = y * W + Math.max(0, x0), e = y * W + Math.min(W, x1); i < e; i++) M[i] = v; // (short: a fill took longer)
-    };
-    /** someone's picture's outline @param {Int16Array} S @param {number} X @param {number} Y @param {number} by */
-    const rows = (S, X, Y, by) => {
-      if (by === 1 && Number.isInteger(X) && Number.isInteger(Y)) { // (nearly everyone)
-        for (let k = 0; k < S.length; k += 3) {
-          const y = Y + S[k];
-          if (y < top || y >= end) continue;
-          for (let i = y * W + Math.max(0, X + S[k + 1]), e = y * W + Math.min(W, X + S[k + 2]); i < e; i++) M[i] = v;
+      const o = { px, py, css, A }, W = Math.round(w / A), H = Math.min(Math.round(h / A), end), n = this.cut(W, H, o), R = this.rects, [l, t, r, b] = this.part;
+      if (n) {
+        this.people(W, H, o); this.edges(W, H, Math.sign(px - dx), Math.sign(py - dy));
+        const { them, rope, side, over } = this.parts, lay = (/** @type {typeof them} */ q, /** @type {number} */ x, /** @type {number} */ y) => {
+          if (q.any) out.drawImage(only(q, img, this.part, x, y), l, t, r - l, b - t, dx + l * A, dy + t * A, (r - l) * A, (b - t) * A);
+        };
+        lay(side, Math.sign(px - dx), 0); lay(over, 0, Math.sign(py - dy));
+        const P = only(them, img, this.part, 0, 0);
+        for (let i = 0; i < n; i += 4) {
+          const x = R[i], y = R[i + 1], cw = R[i + 2] - x, ch = R[i + 3] - y;
+          out.drawImage(P, x, y, cw, ch, px + x * A, py + y * A, cw * A, ch * A);
         }
-        return;
-      }
-      for (let k = 0; k < S.length; k += 3) {
-        for (let y = Math.floor(Y + S[k] * by), y1 = Math.ceil(Y + (S[k] + 1) * by); y < y1; y++) row(y, Math.floor(X + S[k + 1] * by), Math.ceil(X + S[k + 2] * by));
-      }
-    };
-    for (let i = 0; i < this.no4; i += 4) {
-      for (let y = Math.floor(O[i + 1] - O[i + 3]); y <= O[i + 1] + O[i + 3]; y++) {
-        const u = (y - O[i + 1]) / O[i + 3], r = O[i + 2] * Math.sqrt(Math.max(0, 1 - u * u));
-        row(y, Math.floor(O[i] - r), Math.ceil(O[i] + r));
+        lay(rope, 0, 0);
       }
     }
-    for (let i = 0, o = 0; i < this.n; i += 4, o += 8) {
-      const im = pics[i / 4];
-      if (!near[i / 4]) continue;
-      if (!im) {
-        const x0 = Math.floor((B[i] * css - px) / A), x1 = Math.ceil((B[i + 2] * css - px) / A);
-        for (let y = Math.floor((B[i + 1] * css - py) / A), y1 = Math.ceil((B[i + 3] * css - py) / A); y < y1; y++) row(y, x0, x1);
+    this.n = this.nr = this.no4 = this.nq = 0;
+  }
+  /** whose each pixel is, in own, and where a shadow is, in dark @param {number} W @param {number} H @param {{ px: number, py: number, css: number, A: number }} o */
+  people(W, H, { px, py, css, A }) {
+    if (this.own.length < W * H) { this.own = new Uint32Array(W * H); this.dark = new Uint8Array(W * H); }
+    const M = this.own, K = this.dark, { who, pics, boxes: B, ovals: O, quads: S, a, part: [, top, , end] } = this;
+    M.fill(0, top * W, end * W); K.fill(0, top * W, end * W);
+    for (let i = 0; i < this.nq; i += 8) quarter(K, W, top, end, S, i);
+    for (let i = 0, k = 0, o = 0; i <= this.n; i += 4, o += 9) {
+      const v = ON + i / 4 + 1;
+      for (; k < this.no4 && O[k + 5] <= i / 4; k += 6) this.oval(O[k + 4] ? M : K, O[k + 4] ? v : 1, W, k);
+      if (i === this.n) break;
+      const im = pics[i / 4], X = who[o], Y = who[o + 1], by = who[o + 2];
+      if (!im) { // (drawn some other way: all their box)
+        const x0 = Math.max(0, Math.floor((B[i] * css - px) / A)), x1 = Math.min(W, Math.ceil((B[i + 2] * css - px) / A));
+        for (let y = Math.max(top, Math.floor((B[i + 1] * css - py) / A)), y1 = Math.min(end, Math.ceil((B[i + 3] * css - py) / A)); y < y1; y++) for (let x = x0; x < x1; x++) M[y * W + x] = v;
         continue;
       }
-      rows(outline(im)[1], who[o], who[o + 1], who[o + 2]);
-      // (the shadow the sun throws, from the feet to the head's end)
-      const tx = who[o + 6], ty = who[o + 7], hw = who[o + 5], n = Math.ceil(Math.abs(ty));
-      if (tx || ty) for (let j = 0; j <= n; j++) {
-        const t = n ? j / n : 0, x = who[o + 3] + tx * t, most = hw + (n ? Math.abs(tx) / n : Math.abs(tx));
-        row(Math.round(who[o + 4] + ty * t), Math.floor(x - most), Math.ceil(x + most));
+      if (!Number.isNaN(who[o + 3])) { turned(M, v, W, top, end, im, who, o, a); continue; }
+      const Z = outline(im);
+      if (by === 1 && Number.isInteger(X) && Number.isInteger(Y)) { // (nearly everyone)
+        for (let z = 0; z < Z.length; z += 3) {
+          const y = Y + Z[z];
+          if (y < top || y >= end) continue;
+          for (let q = y * W + Math.max(0, X + Z[z + 1]), e = y * W + Math.min(W, X + Z[z + 2]); q < e; q++) M[q] = v; // (short: a fill took longer)
+        }
+        continue;
+      }
+      // (a pixel is what its middle shows)
+      for (let z = 0; z < Z.length; z += 3) {
+        const x0 = Math.max(0, Math.ceil(X + Z[z + 1] * by - 0.5)), x1 = Math.min(W, Math.ceil(X + Z[z + 2] * by - 0.5));
+        for (let y = Math.max(top, Math.ceil(Y + Z[z] * by - 0.5)), y1 = Math.min(end, Math.ceil(Y + (Z[z] + 1) * by - 0.5)); y < y1; y++) for (let x = x0; x < x1; x++) M[y * W + x] = v;
       }
     }
-    // (themselves, over what is only by them: the nearest of them where there are several)
-    for (let i = 0, o = 0; i < this.n; i += 4, o += 8) {
-      const im = pics[i / 4];
-      v = ON + i / 4 + 1;
-      if (im && near[i / 4]) rows(outline(im)[0], who[o], who[o + 1], who[o + 2]);
-    }
-    this.apart(M, W, H);
-    return (this.cv = only(this.cv, D, img, this.part));
   }
-  /** the ropes taken from the people's part M, W by H, where nobody is in front of them, and into a part of their own
-   * @param {Uint32Array} M @param {number} W @param {number} H */
-  apart(M, W, H) {
-    const S = this.ropes, [l, t, r, b] = this.part;
-    if (this.ropeMask?.width !== W || this.ropeMask.height !== H) this.ropeMask = new ImageData(W, H);
-    const P = new Uint32Array(this.ropeMask.data.buffer);
-    P.fill(0, t * W, b * W);
+  /** an oval, or a ring, as it is drawn: turned with the picture @param {Uint32Array | Uint8Array} M @param {number} v @param {number} W @param {number} k which */
+  oval(M, v, W, k) {
+    const O = this.ovals, { c, s, a, tx, ty, part: [, top, , end] } = this, w = O[k + 4] / 2, rx = O[k + 2] + w, ry = O[k + 3] + w, nx = O[k + 2] - w, ny = O[k + 3] - w;
+    const mx = O[k] - tx, my = O[k + 1] - ty, X = tx + mx * c - my * s, Y = ty + mx * s + my * c, hw = Math.hypot(rx * c, ry * s), hh = Math.hypot(rx * s, ry * c);
+    const x0 = Math.max(0, Math.floor((X - hw) * a)), x1 = Math.min(W, Math.ceil((X + hw) * a));
+    for (let y = Math.max(top, Math.floor((Y - hh) * a)), y1 = Math.min(end, Math.ceil((Y + hh) * a)); y < y1; y++) for (let x = x0; x < x1; x++) {
+      const p = (x + 0.5) / a - X, q = (y + 0.5) / a - Y, e = p * c + q * s, f = q * c - p * s;
+      if ((e / rx) ** 2 + (f / ry) ** 2 <= 1 && !(w && nx > 0 && ny > 0 && (e / nx) ** 2 + (f / ny) ** 2 < 1)) M[y * W + x] = v;
+    }
+  }
+  /** What goes where, ex and ey being which way (-1 to 1): them, and the edge of their shadow, so its inside, and what lies in it, stays; on
+   * the side they come from what is next to them, over what the picture beneath still shows of them there; and the ropes no one is in front of.
+   * @param {number} W @param {number} H @param {number} ex @param {number} ey */
+  edges(W, H, ex, ey) {
+    const M = this.own, K = this.dark, Z = this.part, [l, t, r, b] = Z, { them, side, over, rope } = this.parts, S = this.ropes;
+    const T = clean(them, W, H, Z), X = clean(side, W, H, Z), Y = clean(over, W, H, Z), dy = ey * W;
+    const free = (/** @type {number} */ q) => !M[q] && !K[q];
+    for (let y = t; y < b; y++) {
+      const up = ey && y - ey >= 0 && y - ey < H, on = ey && y + ey < b && y + ey >= t;
+      for (let x = l, q = y * W + l; x < r; x++, q++) {
+        const own = M[q];
+        if (!own && !K[q]) continue;
+        const back = ex && x - ex >= 0 && x - ex < W, fore = ex && x + ex >= 0 && x + ex < W;
+        if (own) {
+          T[q] = ON;
+          if (back && !M[q - ex]) X[q] = ON; else if (up && !M[q - dy]) Y[q] = ON;
+        } else if (back && free(q - ex)) T[q] = X[q] = ON; else if (up && free(q - dy)) T[q] = Y[q] = ON;
+        else if ((fore && free(q + ex)) || (on && free(q + dy))) T[q] = ON;
+      }
+    }
+    them.any = side.any = over.any = true; side.any &&= !!ex; over.any &&= !!ey; rope.any = this.nr > 0;
+    if (!this.nr) return;
+    const P = clean(rope, W, H, Z);
     for (let i = 0; i < this.nr; i += 5) {
       const x0 = Math.max(l, S[i]), x1 = Math.min(r, S[i] + S[i + 2]), y0 = Math.max(t, S[i + 1]), y1 = Math.min(b, S[i + 1] + S[i + 3]), most = ON + S[i + 4];
-      for (let y = y0; y < y1; y++) for (let k = y * W + x0, e = y * W + x1; k < e; k++) if (M[k] <= most) P[k] = ON;
+      // (nor where someone in front of it comes over it, from the pixel before)
+      for (let y = y0; y < y1; y++) for (let k = y * W + x0, e = y * W + x1; k < e; k++) if (M[k] <= most && !(ex && M[k - ex] > most) && !(ey && M[k - dy] > most)) { P[k] = ON; T[k] = 0; }
     }
-    for (let y = t; y < b; y++) for (let k = y * W + l, e = y * W + r; k < e; k++) if (P[k]) M[k] = 0;
-  }
-  /** the cells the ropes are in, cw by ch @param {number} cw @param {number} ch */
-  ropeCells(cw, ch) {
-    if (this.roped.length < cw * ch) this.roped = new Uint8Array(cw * ch); else this.roped.fill(0, 0, cw * ch);
-    const S = this.ropes, Q = this.roped;
-    for (let i = 0; i < this.nr; i += 5) {
-      const x0 = Math.max(0, Math.floor(S[i] / CELL)), x1 = Math.min(cw - 1, Math.floor((S[i] + S[i + 2] - 1) / CELL));
-      const y0 = Math.max(0, Math.floor(S[i + 1] / CELL)), y1 = Math.min(ch - 1, Math.floor((S[i + 1] + S[i + 3] - 1) / CELL));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) Q[y * cw + x] = 1;
-    }
-    return Q;
   }
   /** the boxes grown out to cells of CELL art pixels, and those cut into rectangles that don't overlap: runs along each row,
    * a run the same as one in the row above added to it. In this.rects, art pixels of the picture (W by H, its corner at
-   * device pixel (px, py)): left, top, right, bottom in fours, and in this.kinds 2 for one with only people with a rope by them in it. How many numbers
+   * device pixel (px, py)): left, top, right, bottom in fours, and all they are in in this.part. How many numbers
    * @param {number} W @param {number} H @param {{ px: number, py: number, css: number, A: number }} o */
   cut(W, H, { px, py, css, A }) {
-    const B = this.boxes, cw = Math.ceil(W / CELL), ch = Math.ceil(H / CELL), R = this.rects, K = this.kinds, C = CELL * A;
+    const B = this.boxes, cw = Math.ceil(W / CELL), ch = Math.ceil(H / CELL), R = this.rects, C = CELL * A;
     if (this.cells.length < cw * ch) this.cells = new Uint8Array(cw * ch); else this.cells.fill(0, 0, cw * ch);
     const M = this.cells;
-    const Q = this.nr ? this.ropeCells(cw, ch) : null, near = this.by1.length < this.n / 4 ? (this.by1 = new Uint8Array(this.n / 2)) : this.by1, P = this.part;
+    const P = this.part;
     let top = ch, end = 0;
     P[0] = W; P[1] = H; P[2] = P[3] = 0;
     for (let i = 0; i < this.n; i += 4) {
       const x0 = Math.max(0, Math.floor((B[i] * css - px) / C)), x1 = Math.min(cw, Math.ceil((B[i + 2] * css - px) / C));
       const y0 = Math.max(0, Math.floor((B[i + 1] * css - py) / C)), y1 = Math.min(ch, Math.ceil((B[i + 3] * css - py) / C));
-      let by = 0;
-      if (Q) for (let y = y0; y < y1 && !by; y++) for (let x = x0; x < x1 && !by; x++) by = Q[y * cw + x];
-      near[i / 4] = by;
       if (x1 <= x0 || y1 <= y0) continue;
-      if (by) {
-        for (let y = y0; y < y1; y++) for (let k = y * cw + x0, e = y * cw + x1; k < e; k++) M[k] ||= 2;
-        P[0] = Math.min(P[0], x0 * CELL); P[1] = Math.min(P[1], y0 * CELL); P[2] = Math.max(P[2], Math.min(W, x1 * CELL)); P[3] = Math.max(P[3], Math.min(H, y1 * CELL));
-      } else for (let y = y0; y < y1; y++) M.fill(1, y * cw + x0, y * cw + x1);
+      for (let y = y0; y < y1; y++) M.fill(1, y * cw + x0, y * cw + x1);
+      P[0] = Math.min(P[0], x0 * CELL); P[1] = Math.min(P[1], y0 * CELL); P[2] = Math.max(P[2], Math.min(W, x1 * CELL)); P[3] = Math.max(P[3], Math.min(H, y1 * CELL));
       top = Math.min(top, y0); end = Math.max(end, y1);
     }
     let n = 0, open = 0; // (open: the first rectangle that may reach the row above's foot)
     for (let y = top; y < end; y++) {
       const from = n;
       for (let x = 0; x < cw; x++) {
-        const kind = M[y * cw + x], x0 = x;
-        if (!kind) continue;
-        while (x < cw && M[y * cw + x] === kind) x++;
+        const x0 = x;
+        if (!M[y * cw + x]) continue;
+        while (x < cw && M[y * cw + x]) x++;
         const l = x0 * CELL, r = Math.min(W, x * CELL), t = y * CELL, b = Math.min(H, t + CELL);
         let k = open;
-        while (k < from && !(R[k + 3] === t && R[k] === l && R[k + 2] === r && K[k / 4] === kind)) k += 4;
-        if (k < from) R[k + 3] = b; else { R[n] = l; R[n + 1] = t; R[n + 2] = r; R[n + 3] = b; K[n / 4] = kind; n += 4; }
-        x--; // (one of the other kind may begin right here)
+        while (k < from && !(R[k + 3] === t && R[k] === l && R[k + 2] === r)) k += 4;
+        if (k < from) R[k + 3] = b; else { R[n] = l; R[n + 1] = t; R[n + 2] = r; R[n + 3] = b; n += 4; }
       }
       while (open < n && R[open + 3] <= y * CELL) open += 4;
     }
@@ -290,13 +281,59 @@ export class SteadyPeople {
   }
 }
 
-/** img where mask is, on cv (made if it isn't there), the part l, t, r, b of it @param {HTMLCanvasElement | null} cv @param {ImageData} mask
- * @param {HTMLCanvasElement} img @param {number[]} part @returns {HTMLCanvasElement} */
-function only(cv, mask, img, [l, t, r, b]) {
-  const c = cv ?? document.createElement('canvas'), { width: w, height: h } = mask, f = img.width / w; // (f: finer people, pixelFine.js)
+/** a part of the picture put on again: which pixels, those on a canvas of its own (made when first wanted), and whether there are any @returns {{ mask: ImageData | null, cv: HTMLCanvasElement | null, any: boolean }} */
+function part() { return { mask: null, cv: null, any: false }; }
+/** its pixels, W by H, none of them in it over the rows where anyone is @param {ReturnType<typeof part>} q @param {number} W @param {number} H @param {number[]} at @returns {Uint32Array} */
+function clean(q, W, H, [, t, , b]) {
+  if (q.mask?.width !== W || q.mask.height !== H) q.mask = new ImageData(W, H);
+  const M = new Uint32Array(q.mask.data.buffer);
+  M.fill(0, t * W, b * W);
+  return M;
+}
+/** img where the part's pixels are, moved (x, y) art pixels, on its canvas @param {ReturnType<typeof part>} q @param {HTMLCanvasElement} img @param {number[]} at the
+ * part of the picture they are in @param {number} dx @param {number} dy @returns {HTMLCanvasElement} */
+function only(q, img, [l, t, r, b], dx, dy) {
+  const c = (q.cv ??= document.createElement('canvas')), mask = /** @type {ImageData} */ (q.mask), { width: w, height: h } = mask, f = img.width / w; // (f: finer people, pixelFine.js)
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
   x.putImageData(mask, 0, 0, l, t, r - l, b - t);
-  x.globalCompositeOperation = 'source-atop'; x.drawImage(img, l * f, t * f, (r - l) * f, (b - t) * f, l, t, r - l, b - t);
+  // (none from past its edge: its pixels would be half see-through there)
+  const x0 = Math.max(l, dx), y0 = Math.max(t, dy), x1 = Math.min(r, w + dx), y1 = Math.min(b, h + dy);
+  x.globalCompositeOperation = 'source-atop'; x.imageSmoothingEnabled = false;
+  x.drawImage(img, (x0 - dx) * f, (y0 - dy) * f, (x1 - x0) * f, (y1 - y0) * f, x0, y0, x1 - x0, y1 - y0);
   return c;
+}
+/** four corners of S from i, filled where a pixel's middle is in them (its first corner sees all of it) @param {Uint8Array} M @param {number} W @param {number} top @param {number} end
+ * @param {Float64Array} S @param {number} i */
+// eslint-disable-next-line max-params -- a hundred runners' a frame
+function quarter(M, W, top, end, S, i) {
+  const y0 = Math.max(top, Math.ceil(Math.min(S[i + 1], S[i + 3], S[i + 5], S[i + 7]) - 0.5)), y1 = Math.min(end - 1, Math.floor(Math.max(S[i + 1], S[i + 3], S[i + 5], S[i + 7]) - 0.5));
+  for (let y = y0; y <= y1; y++) {
+    const v = y + 0.5; let l = Infinity, r = -Infinity;
+    for (let k = 0, j = 6; k < 8; j = k, k += 2) {
+      const a = S[i + j + 1], b = S[i + k + 1];
+      if ((a <= v) === (b <= v)) continue;
+      const x = S[i + j] + ((v - a) / (b - a)) * (S[i + k] - S[i + j]);
+      if (x < l) l = x;
+      if (x > r) r = x;
+    }
+    for (let q = y * W + Math.max(0, Math.ceil(l - 0.5)), e = y * W + Math.min(W - 1, Math.floor(r - 0.5)); q <= e; q++) M[q] = 1;
+  }
+}
+/** a picture turned, as it is drawn: each pixel is the one its middle falls on @param {Uint32Array} M @param {number} v @param {number} W @param {number} top @param {number} end
+ * @param {PixelImage} im @param {Float64Array} P @param {number} o where in P: its place, size and turn (who) @param {number} a art pixels to a CSS one */
+// eslint-disable-next-line max-params -- the same
+function turned(M, v, W, top, end, im, P, o, a) {
+  const X = P[o], Y = P[o + 1], n = P[o + 2] / a, A = P[o + 3], B = P[o + 4], C = P[o + 5], D = P[o + 6], E = P[o + 7] + (A * X + C * Y) / a, F = P[o + 8] + (B * X + D * Y) / a;
+  const { px, stride, cx, cy, bx0, bx1, by0, by1 } = im, det = (A * D - B * C) * n;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [i, j] of [[bx0, by0], [bx1, by0], [bx0, by1], [bx1, by1]]) {
+    const x = E + (A * i + C * j) * n, y = F + (B * i + D * j) * n;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (!det) return;
+  for (let y = Math.max(top, Math.floor(y0)), e = Math.min(end, Math.ceil(y1)); y < e; y++) for (let x = Math.max(0, Math.floor(x0)), f = Math.min(W, Math.ceil(x1)); x < f; x++) {
+    const p = x + 0.5 - E, q = y + 0.5 - F, i = Math.floor((p * D - q * C) / det), j = Math.floor((q * A - p * B) / det);
+    if (i >= bx0 && i < bx1 && j >= by0 && j < by1 && px[(j - cy) * stride - cx + i] >>> 24) M[y * W + x] = v;
+  }
 }
