@@ -5,7 +5,7 @@ import { raceDistance, xcDist } from '../data/courses.js';
 import { forecastShort } from '../sim/weather.js';
 import { drawMap } from '../render/overview.js';
 import { aheadRace } from './aheadMeet.js';
-import { countTry, dailyOn, dayName, dayOf, dayStart, shareText, streak, tries, tryOn, tryText } from '../game/daily.js';
+import { countTry, dailyOn, dayName, dayOf, dayStart, streak, tries, tryOn, tryText } from '../game/daily.js';
 import { sameRace } from '../game/ghost.js';
 import { activeProfile } from '../game/profiles.js';
 import { runRace } from './raceScreen.js';
@@ -13,7 +13,7 @@ import { soloRace } from './quick.js';
 import { localPlayers } from './quickMulti.js';
 import { factsRow } from './facts.js';
 import { courseLook } from './look.js';
-import { copyLine } from './copyLine.js';
+import { openShare } from './share.js';
 import { board, mine as me } from '../net/marks.js';
 import { boardTable } from './allRecords.js';
 import { dayKey } from '../game/boards.js';
@@ -43,13 +43,12 @@ export function dayRunner(race, name) {
   if (P) Object.assign(P.ath, { first, last: rest.join(' ') || first, mono: !rest.length });
   return race;
 }
-/** @param {Daily} d */
-const raceName = (d) => { const c = courseOf(d.course); return c ? `${c.name}, ${DIVS[d.div].short} ${xcDist(raceDistance(c, d.div))}` : ''; };
 
-/** the page's address, for the line to send: only when it is one a friend could open */
-const link = () => { try { return location.protocol === 'https:' && window.top === window ? location.origin + location.pathname : ''; } catch { return ''; } };
-/** @param {Daily} d */
-const share = (d) => { const t = tryOn(d.day); return t ? shareText(t, raceName(d), streak(d.day), link()) : ''; };
+/** your counted try, to share: the picture says which course once the day is over @param {Daily} d @returns {import('./share.js').ToShare | null} */
+function share(d) {
+  const t = tryOn(d.day), c = courseOf(d.course);
+  return t?.[1] && c ? { s: { k: 'run', c: d.course, div: d.div, D: raceDistance(c, d.div), place: t[1], n: t[2], t: t[3] / 100, name: yourName(), day: d.day, run: streak(d.day) } } : null;
+}
 
 /** @param {number} day when the next one comes, on your clock */
 const nextAt = (day) => new Date(dayStart(day + 1)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -71,7 +70,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
         <div class="daily-race"><h3>${esc(c.name)}</h3><div class="muted">${esc(c.place)}</div>
           ${factsRow([['Race', `${DIVS[d.div].label}, ${xcDist(race.D)}`], ['Starters', race.runners.length], ['Weather', fc ? forecastShort(fc) : null]])}
           ${mine ? `<p class="daily-mine"><span>Your counted try</span><b>${tryText(mine)}</b></p>` : `<p>Your first try counts.</p>`}
-          <div class="btn-row">${mine ? '<button class="btn go" data-o="share">Copy result</button><button class="btn" data-o="race">Run it again</button>' : '<button class="btn go" data-o="race">To the start line</button>'}</div></div>
+          <div class="btn-row">${mine ? `${mine[1] ? '<button class="btn go" data-o="share">Share</button>' : ''}<button class="btn${mine[1] ? '' : ' go'}" data-o="race">Run it again</button>` : '<button class="btn go" data-o="race">To the start line</button>'}</div></div>
         ${run || best > 1 ? `<div class="daily-run"><b>${run}</b><span>${run === 1 ? 'day' : 'days'} in a row</span>${best > run ? `<small>Your best is ${best}</small>` : ''}</div>` : ''}
       </div>
       ${mine ? '<div id="d-board" hidden></div>' : ''}
@@ -81,7 +80,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   if (mine) void allToday(today);
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
-    else if (b.dataset.o === 'share') void copyLine(b, share(d));
+    else if (b.dataset.o === 'share') { const x = share(d); if (x) void openShare(x); }
     else if (b.dataset.o === 'race') { if (dayOf() !== today) dailyPage(app); else start(app, d, race); } // (left open past midnight: the new day's)
   } });
 }

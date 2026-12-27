@@ -28,7 +28,7 @@ import { WOOD_NEAR, WoodHide } from './woodHide.js';
 import { AH, AW } from './brushArt.js';
 import { BV, brushOf, setDown, treesFlat } from './undergrowth.js';
 import { Traffic, BOX, ROAD, BLD_NEAR } from './chaseRoads.js';
-import { joined, meshOfSteps } from './solids.js';
+import { joined, meshOf, meshOfSteps } from './solids.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
@@ -492,6 +492,7 @@ const QUAD = [0, 1, 2, 0, 2, 3];
 const pack = (c) => (byte(c[0]) | (byte(c[1]) << 8) | (byte(c[2]) << 16) | 0xff000000) >>> 0;
 const byte = (/** @type {number} */ v) => (v <= 0 ? 0 : v >= 1 ? 255 : (v * 255 + 0.5) | 0);
 const PACKED_WHITE = 0xffffffff;
+/** the color the runners' pictures are lit in just now (GroundGL.light) */ let LIT = PACKED_WHITE;
 /** how many sides an oval so many pixels from its middle to its edge is drawn with @param {number} r */
 function sidesOf(r) {
   if (r < 12) return r < 4 ? 6 : 8;
@@ -520,7 +521,7 @@ function keep(c, e) {
 /** the log depth a distance d is tested at (as the fragment shader's) @param {number} d */
 export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR / NEAR);
 
-/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean,
+/** @typedef {{ vao: WebGLVertexArrayObject, n: number, tex: WebGLTexture[], bias: [number, number], back?: boolean, lines?: boolean, late?: boolean, sunny?: boolean,
  * photo?: boolean, lace?: boolean, brush?: boolean, nears?: Float32Array, behind?: boolean, woods?: Uint8Array, use?: Uint8Array, wire?: boolean, lod?: 1 | 2, keys?: Int32Array, near?: number, thin?: number[], beams?: boolean, worn?: boolean,
  * parts: Float32Array, grid?: Grid, solid?: boolean, of?: string, vb?: WebGLBuffer | null, eb?: WebGLBuffer | null }} Mesh lod: drawn only in the squares of land near the lens (1) or only in those past it (2), by
  * each piece's square (keys, on the fixed grid TREE_O);  parts: its pieces, 8 numbers each (first index, how many, then the box around them: x0, y0,
@@ -1068,6 +1069,8 @@ export class GroundGL {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // (as whatever sends pictures here finds it)
     gl.activeTexture(gl.TEXTURE0);
   }
+  /** how light the runners' pictures from here on are drawn: 1 as they are, less in a barn's shade @param {number} k */
+  light(k) { LIT = k === 1 ? PACKED_WHITE : pack([k, k * 0.98, k * 0.95]); }
   /**
    * A runner's picture, upright, from (x0, y0) to (x1, y1) (canvas pixels), alpha solid and d off: the corners push has of
    * the two triangles RecCtx.drawImage makes of it, written straight in (a pack's worth a frame).
@@ -1082,7 +1085,7 @@ export class GroundGL {
     let o = this.sn;
     for (let q = 0; q < 4; q++) {
       V[o] = q === 1 || q === 2 ? x1 : x0; V[o + 1] = q > 1 ? y1 : y0; V[o + 2] = z1; V[o + 3] = alpha;
-      C[o + 4] = PACKED_WHITE; C[o + 5] = at + q; o += SPR;
+      C[o + 4] = LIT; C[o + 5] = at + q; o += SPR;
     }
     this.laid(/** @type {WebGLTexture} */ (ent.t ?? this.atlasTex), o);
     this.box(x0, y0, x1, y1, /** @type {any} */ (img)); this.soil(x0, y0, x1, y1);
@@ -2351,6 +2354,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       if (I.length) this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: fine, near: fine ? 190 : 1600, of: fine ? 'built fine' : 'built' });
       yield;
     }
+    for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 
   /**
@@ -2662,6 +2666,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     if (this.woodHide) this.woodHide.n++;
     /** @param {Mesh} m */
     const mesh = (m) => {
+      if (m.sunny && !this.v.sunIn) return;
       gl.depthMask(m.bias[0] <= 0 && !m.lines); // the course lies on the ground without hiding it from itself: its
       // stretches over each other are drawn one over the other in a fixed order, not by a depth that flickers between them
       gl.bindVertexArray(m.vao);

@@ -14,7 +14,7 @@
 /** @typedef {[start: number, end: number, name: string, terrain: Terrain, width: number]} Section */
 
 /**
- * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge', at: number,
+ * @typedef {{ type: 'hay'|'mill'|'roof'|'water'|'bridge'|'barn', at: number,
  *   len?: number }} Feature something on the course, at lap meters
  */
 
