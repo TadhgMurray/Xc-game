@@ -1,10 +1,10 @@
 // The ground each race really covers, by its length (made by tools/routes/build.mjs from tools/routes/*.json: change those).
 // pieces: ground the traced lap doesn't have: name, terrain, width, its line (map units: x, y, x, y ...), heights ([m along, m]).
 // races: run: stretches of the lap [from, to] (from more than to: backwards; to past the lap's end: on from its start) and pieces by number (-1 - number: backwards),
-// in the order they're run; by: the map it's from; ours: 1: nobody's map, a route of the game's own (by: how it goes).
+// in the order they're run; by: the map it's from; ours: 1: nobody's map, a route of the game's own (by: how it goes), or why it is, where there is such a race.
 
 /** @typedef {[string, import('../sim/types.js').Terrain, number, number[], [number, number][]]} Piece */
-/** @typedef {{ run: (number | [number, number])[], by: string, ours?: 1 }} RealRace */
+/** @typedef {{ run: (number | [number, number])[], by: string, ours?: 1 | string }} RealRace */
 /** @type {Record<string, { pieces: Piece[], races: Record<number, RealRace> }>} */
 export const ROUTES = /** @type {any} */ ({
   abbey: { pieces: [["Out of the Start Box","grass",16,[7.61,62.72,8.5,61.93,9.39,61.12,10.26,60.29,11.1,59.44,11.92,58.56,12.69,57.65,13.28,56.81],[[0,37.3],[20,37],[40,36.8],[60,36.9],[80,37.1],[97,37.3]]],["Up the Eighteenth","grass",12,[51.72,37.7,52.16,37.97,52.71,38.51,53.13,39.14,53.41,39.77,53.57,40.59,53.68,41.79,53.68,42.71,53.56,43.19,53.23,43.8,52.6,44.6,51.83,45.27,50.84,45.97,49.81,46.64,49.27,46.86,48.47,46.94,47.28,46.98,46.07,46.99,44.88,46.96,43.69,46.91,42.51,46.81,41.35,46.6,40.18,46.36,38.99,46.19,37.79,46.06,37.13,46.06,36.61,46.2,36.22,46.44,35.96,46.74,35.87,47.1,35.88,48.03,35.99,48.39,36.24,48.71,37.23,49.5,38.17,50.23,39.14,50.93,40.09,51.65,41.03,52.38,41.98,53.14,42.15,53.28],[[0,37.2],[20,35.5],[40,34],[60,33.1],[80,32.6],[100,32.6],[120,32.8],[140,33.1],[160,34],[180,35],[200,36],[220,36.7],[240,37.3],[260,38.1],[280,39.1],[300,40.2],[320,39.7],[340,38.4],[360,37],[380,35.8],[400,34.8],[415,34.3]]],["Past the Bunkers","grass",12,[43.78,33.66,43.53,34.87,43.17,35.92,42.74,36.77,42.22,37.41,41.32,38.24,40.41,39.04,39.53,39.84,38.62,40.6,37.67,41.33,36.68,42,35.82,42.68,35.12,43.37,34.87,43.79,34.77,44.33,34.75,45.53,34.88,46.19,35.25,47.05,35.77,47.83,36.49,48.78,37.24,49.71,38.03,50.6,38.87,51.42,39.76,52.2,40.71,52.94,41.61,53.57],[[0,45.7],[20,45],[40,43.8],[60,43.2],[80,42.7],[100,42.2],[120,42.3],[140,42.5],[160,42.7],[180,42.2],[200,41.2],[220,39.8],[240,38.4],[260,37],[280,35.8],[300,34.7],[312,34.3]]]],
@@ -181,6 +181,11 @@ export const ROUTES = /** @type {any} */ ({
   fortvan: { pieces: [],
     races: { 6000: {"run":[[88,1000],[2991,8088]],"by":"NAIA national championships course map, Fort Vancouver (3 loops 6k women, 4 loops 8k men)"},
       8000: {"run":[[88,8088]],"by":"NAIA national championships course map, Fort Vancouver (3 loops 6k women, 4 loops 8k men)"} } },
+  franklin: { pieces: [["Around the Backstop","grass",9,[71.69,52.66,72.36,52.39,73.01,52.1,73.65,51.77,74.29,51.44,74.94,51.16,75.63,50.95,76.31,50.76,76.92,50.41,77.31,49.84,77.37,49.16,77.13,48.49,76.78,47.87,76.39,47.27,75.95,46.7,75.49,46.16,74.98,45.65,74.36,45.08],[[0,41.1],[20,40.8],[40,40.9],[60,40.9],[80,41.3],[103,42]]],["Across to the Hill","dirt",7,[56.73,18.91,56.06,18.65,55.38,18.45,54.73,18.17,54.26,17.66,53.96,17.02,53.69,16.36,53.47,15.68,53.42,14.98,53.6,14.04],[[0,42.5],[20,42.3],[40,41.9],[56,41.6]]]],
+    races: { 5000: {"run":[[0,5031]],"by":"Franklin Park 5K course map (Boston Athletic Association, 2005), and the same course drawn on an aerial photo by a school that runs it"},
+      6000: {"run":[[0,4669],0,[1103,832],1,[2192,2951],[4863,5031]],"by":"Franklin Park 6K course map (Boston Athletic Association, 2002)"},
+      8000: {"run":[[0,4937],[3025,4669],0,[1103,832],1,[2192,2951],[4863,5031]],"by":"Franklin Park 8K course map (Boston Athletic Association, 2005)"},
+      10000: {"run":[[0,4937],[3025,4669],0,[1103,832],1,[2192,5031]],"by":"Franklin Park 10K course map (Boston Athletic Association, 2014)"} } },
   fredonia: { pieces: [],
     races: { 6000: {"run":[[52,1000],[2994,8052]],"by":"2026 NCAA Division III regional manual course maps"},
       8000: {"run":[[52,8052]],"by":"2026 NCAA Division III regional manual course maps"} } },
@@ -248,6 +253,10 @@ export const ROUTES = /** @type {any} */ ({
       6000: {"run":[[1,2816],0,[1995,4999]],"by":"the 5K with the Bowl run twice","ours":1},
       8000: {"run":[[1,3087],1,[1713,3086],1,[1712,4999]],"by":"the 5K with the way down to the Bowl and back run three times","ours":1},
       10000: {"run":[[1,4984],2,[278,4999]],"by":"the 5K twice, over the lawn between","ours":1} } },
+  holyrood: { pieces: [["Across the Parade Ground","grass",10,[48.21,30.93,47.14,31.08,46.13,31.42,45.24,32.01,44.54,32.82,44.04,33.77,43.77,34.81,43.75,35.88,43.95,36.94,44.23,37.98,44.31,39.03,43.76,39.87,42.81,40.35,41.78,40.67,40.74,40.95,39.7,41.23,38.65,41.48,37.6,41.72,36.54,41.95,35.49,42.17,34.43,42.4,33.39,42.64,32.34,42.92,31.31,43.24,30.3,43.61,29.31,44.04,28.34,44.5,27.36,44.96,26.36,45.36,25.33,45.64,24.26,45.69,23.22,45.43,22.28,44.91,21.43,44.25,20.62,43.54,19.84,42.8,19.06,42.05,18.02,41],[[0,38.3],[20,37.9],[40,38.2],[60,38.5],[80,39.2],[100,39.4],[120,39.3],[140,39],[160,39],[180,39],[200,39],[220,38.5],[240,38.6],[260,38.4],[280,37.9],[298,37.6]]]],
+    races: { 5000: {"run":[[0,586],0,[1438,2086],0,[1438,1500],[0,3000]],"by":"two short laps, then two long ones, from the real start","ours":1},
+      8000: {"run":[[0,586],0,[1438,2086],0,[1438,1500],[0,3000],[0,3000]],"by":"Great Edinburgh XCountry course map in the 2017 Scottish Inter-District program, drawn on an aerial photo: the 1 km and 1.5 km laps and the table of laps"},
+      10000: {"run":[[0,586],0,[1438,1500],[0,3000],[0,3000],[0,3000]],"by":"one short lap, then six long ones, from the real start","ours":1} } },
   hopkinton: { pieces: [["First Lap Cutoff","grass",8,[50.07,64.12,50.13,66.44,50.45,67.46,51.22,68.45,53.36,70.61,56.07,72.36,58.33,73.43,60.76,74.03,62,73.93,62.49,73.72],[[0,117.2],[20,117.3],[40,117.9],[60,117.5],[80,116.6],[99,116.2]]]],
     races: { 5000: {"run":[[489,1154],0,[4130,8412]],"by":"Hopkinton Runners Society / USATF New England 5,000 m course map: half a lap, then two full laps"},
       6000: {"run":[[397,1500],[3514,8412]],"by":"2024 NCAA Division III East regional manual and 2025 Division II regional manual course maps (2K laps)"},
@@ -278,6 +287,10 @@ export const ROUTES = /** @type {any} */ ({
   kenyon: { pieces: [],
     races: { 6000: {"run":[[66,338],[338,1596],[3976,4897],[2098,2718],[338,1596],[3976,4897],[7278,8066]],"by":"Kenyon College course maps, men 8000 m and women 6000 m"},
       8000: {"run":[[66,338],[338,1617],[1617,2089],[2089,2718],[338,1596],[3976,4897],[2098,2718],[338,1617],[1617,2089],[7269,8066]],"by":"Kenyon College course maps, men 8000 m and women 6000 m"} } },
+  khp: { pieces: [["Past the Gap","grass",12,[56.32,42.91,56.88,42.14,57.39,41.34,57.84,40.51,58.28,39.67,58.78,38.86,59.38,38.13,60.05,37.46,60.73,36.79,61.35,36.07,61.89,35.3,62.43,34.51,63.02,33.77,63.72,33.14,64.53,32.68,65.44,32.43,66.69,32.51],[[0,259.5],[20,259.8],[40,260.1],[60,260.9],[80,262.4],[98,263.1]]]],
+    races: { 6000: {"run":[[286,1985],0,[4252,7271],0,[4252,5286]],"by":"the east side of the course twice, without the west field","ours":1},
+      8000: {"run":[[286,7271],0,[4252,5286]],"by":"the whole 5K, then its east side again without the west field","ours":1},
+      10000: {"run":[[286,10572]],"by":"the 5K course twice","ours":1} } },
   laeken: { pieces: [["The Start Field","grass",30,[-6.49,48.94,-5.18,49.63,-3.86,50.24,-2.52,50.83,-1.16,51.41,0.19,51.99,1.52,52.6,2.83,53.26,4.1,54,5.32,54.82,6.47,55.73,7.6,56.68,8.72,57.62,9.87,58.53,11.09,59.34,12.39,60.02,13.74,60.6,15.11,61.14,16.47,61.69,18.29,62.42],[[0,41.8],[20,41.3],[40,40.9],[60,40.4],[80,40.1],[100,40],[116,40]]],["The Finish Straight","grass",12,[34.5,39.79,33.13,40.35,31.77,40.86,30.37,41.26,28.93,41.55,27.48,41.74,26.02,41.88,24.55,41.96,23.09,41.99,21.62,42,20.15,41.99,18.69,41.97,17.22,41.96,15.75,41.95,14.29,41.95,12.82,41.96,11.35,41.96,9.89,41.97,8.42,41.97,6.95,41.97,5.49,41.97,4.02,41.97,2.55,41.96,1.09,41.96,-0.38,41.96,-1.85,41.96,-3.31,41.96,-5.03,41.96],[[0,43.4],[20,43.1],[40,42.5],[60,42.4],[80,42.4],[100,42.8],[120,42.8],[140,42.8],[163,43]]]],
     races: { 6000: {"run":[0,[186,3000],[0,2950],1],"by":"European Athletics team manual, European Cross Country Championships Brussels 2023: the course map with its start and finish, and the table of laps"},
       9000: {"run":[0,[186,3000],[0,3000],[0,2950],1],"by":"European Athletics team manual, European Cross Country Championships Brussels 2023: the course map with its start and finish, and the table of laps"} } },
@@ -313,10 +326,10 @@ export const ROUTES = /** @type {any} */ ({
       6000: {"run":[[252,700],[4162,4948],0,[5211,8151],0,[8414,10252]],"by":"2026 NCAA Division II South Central regional manual, 6K and 10K course maps"},
       10000: {"run":[[252,10252]],"by":"2026 NCAA Division II South Central regional manual, 6K and 10K course maps"} } },
   mandria: { pieces: [["The Start Straight","grass",18,[62.03,48.58,61.33,48.32,60.64,48.07,59.94,47.82,59.25,47.57,58.55,47.32,57.85,47.06,57.16,46.81,56.46,46.56,55.77,46.3,55.08,46.04,54.38,45.78,53.69,45.52,52.99,45.27,52.29,45.03,51.59,44.8,50.88,44.59,50.17,44.38,49.46,44.17,48.75,43.95,48.05,43.72,47.36,43.45,46.67,43.17,46,42.88,45.32,42.58,44.4,42.22],[[0,260],[20,260.1],[40,260.1],[60,260.2],[80,260.3],[100,260.4],[120,260.4],[140,260.6],[152,260.6]]],["The Finish Straight","grass",10,[81.67,28.15,81.52,28.87,81.34,29.59,81.12,30.29,80.82,30.97,80.48,31.62,80.09,32.25,79.67,32.86,79.24,33.46,78.8,34.05,78.36,34.64,77.91,35.23,77.47,35.82,77.02,36.41,76.58,37,76.13,37.59,75.67,38.17,75.22,38.76,74.77,39.34,74.32,39.93,73.88,40.52,73.43,41.11,72.99,41.7,72.55,42.29,72.1,42.88,71.66,43.47,71.21,44.06,70.77,44.65,70.47,45.04],[[0,258.5],[20,258.8],[40,258.9],[60,259],[80,259.1],[100,259.2],[120,259.3],[140,259.4],[166,259.4]]],["The Short Lap","grass",8,[75.62,26.58,74.89,26.45,74.19,26.27,73.61,25.85,73.26,25.22,73.12,24.5,73.16,23.77,73.37,23.06,73.75,22.43,74.24,21.89,74.83,21.44,75.48,21.1,76.18,20.87,76.91,20.73,77.65,20.69,78.37,20.78,79.07,21.03,79.69,21.42,80.24,21.91,80.74,22.46,81.18,23.05,81.57,23.68,81.83,24.36,81.98,25.46],[[0,259.2],[20,259.4],[40,260.4],[60,261.9],[80,264.6],[100,262.4],[120,260],[141,259.2]]]],
-    races: { 5000: {"run":[0,[317,1020],2,[1431,2520],2,[1431,2520],2,[1431,2520],2,[1431,1453],1],"by":"European Championships 2022 course map and the laps in its team manual (page 19)","ours":1},
+    races: { 5000: {"run":[0,[317,1020],2,[1431,2520],2,[1431,2520],2,[1431,2520],2,[1431,1453],1],"by":"the real start and finish with four short laps","ours":1},
       6000: {"run":[0,[317,3000],[0,2953],1],"by":"European Championships 2022 course map and the laps in its team manual (page 19)"},
-      7662: {"run":[0,[317,1500],[0,3000],[0,2953],1],"by":"European Championships 2022 course map and the laps in its team manual (page 19)","ours":1},
-      8000: {"run":[0,[317,1500],[0,3000],[0,2953],1],"by":"European Championships 2022 course map and the laps in its team manual (page 19)","ours":1},
+      7662: {"run":[0,[317,1500],[0,3000],[0,2953],1],"by":"the real start and finish with five long laps","ours":"The real race has short laps that the picture map can't place"},
+      8000: {"run":[0,[317,1500],[0,3000],[0,2953],1],"by":"the real start and finish with five long laps","ours":"The real race has short laps that the picture map can't place"},
       9572: {"run":[0,[317,1020],2,[1431,1500],[0,3000],[0,3000],[0,2953],1],"by":"European Championships 2022 course map and the laps in its team manual (page 19)"} } },
   massey: { pieces: [],
     races: { 4000: {"run":[[0,4000]],"by":"New Zealand Secondary Schools Championships 2023 course map"},
@@ -330,6 +343,11 @@ export const ROUTES = /** @type {any} */ ({
     races: { 5000: {"run":[[153,1712],1,[1990,4690],[7764,8153]],"by":"Eye Opener 5K course map, Roger Milliken Center"},
       6000: {"run":[[153,5225],0,[7815,8153]],"by":"2025 NCAA Division III regional manual course maps: the red loop, then the green"},
       8000: {"run":[[153,8153]],"by":"2025 NCAA Division III regional manual course maps: the red loop, then the green"} } },
+  moesgaard: { pieces: [["The Start Field","grass",16,[8.51,69.26,8.56,68.25,8.61,67.24,8.65,66.23,8.7,65.22,8.75,64.21,8.8,63.2,8.85,62.18,8.9,61.17,8.95,60.16,9,59.15,9.05,58.14,9.1,57.13,9.15,56.12,9.2,55.11,9.25,54.1,9.29,53.09,9.33,52.08,9.37,51.07,9.42,50.06,9.48,49.05,9.57,48.04,9.68,47.03,9.77,46.02,9.86,45.02,9.95,43.75],[[0,56.5],[20,57.7],[40,59.1],[60,60.4],[80,61.7],[100,62.9],[120,64.3],[140,65.5],[160,66.8],[180,68.2],[202,69.4]]],["The Finish Straight","grass",12,[12.69,57.62,12.27,56.99,11.86,56.36,11.39,55.77,10.76,55.35,10.04,55.46,9.61,56.07,9.43,56.8,9.39,57.56,9.35,58.31,9.29,59.07,9.24,59.82,9.2,60.58,9.15,61.33,9.12,62.09,9.08,62.84,9.05,63.6,9.02,64.36,9,65.11,8.97,65.87,8.95,66.63,8.92,67.38,8.89,68.14,8.86,68.9,8.83,69.65,8.79,70.41,8.75,71.16],[[0,61.7],[20,63],[40,62.9],[60,61.7],[80,60.4],[100,59.2],[120,57.8],[140,56.5],[156,55.4]]]],
+    races: { 5000: {"run":[0,[56,1907],[0,2887]],"by":"from the real start, two and a half laps to the straight in the far field","ours":1},
+      6000: {"run":[0,[56,1907],[0,3754],1],"by":"the real start and finish with three laps","ours":1},
+      8000: {"run":[0,[56,3814],[0,3754],1],"by":"the real start and finish with four laps","ours":1},
+      10240: {"run":[0,[56,1907],[0,3814],[0,3754],1],"by":"World Championships 2019 team manual, the course on an aerial photo with its marked meters and the table of laps"} } },
   montauban: { pieces: [["Hairpin at the Bend","grass",8,[58.57,92.9,60.67,89.35,61.18,88.14,61.13,87.03,60.52,86.09,59.55,85.53,57.71,85.27,56.26,85.62,55.4,86.34,54.84,87.52,54.23,90.46,53.83,92.29,53.17,93.17,52.14,93.63,51.12,94.09],[[0,92.4],[20,92.5],[40,92.5],[60,92.6],[80,92.7],[100,93],[120,92.8],[122,92.9]]]],
     races: { 4625: {"run":[[227,660],[660,1478],0,[2262,2365],[2365,4618],[9123,10050]],"by":"2021 French championships, athle.fr schedule and course map; U20 women from the 2020 schedule at the same place"},
       5323: {"run":[[227,660],[660,2365],[2365,4618],[9123,10050]],"by":"2021 French championships, athle.fr schedule and course map; U20 women from the 2020 schedule at the same place"},
@@ -389,6 +407,10 @@ export const ROUTES = /** @type {any} */ ({
       10010: {"run":[[482,750],[750,1792],[1792,3540],[3540,5840],[3540,5840],[3540,5672],[10272,10492]],"by":"2018 French championships, athle.fr schedule and course map"} } },
   pocatello: { pieces: [],
     races: { 5000: {"run":[[319,5319]],"by":"Idaho High School Activities Association 2020 state meet manual"} } },
+  polegreen: { pieces: [],
+    races: { 4000: {"run":[[296,600],[4557,8211]],"by":"Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"},
+      6000: {"run":[[296,600],[2579,8211]],"by":"Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"},
+      8000: {"run":[[296,8211]],"by":"Collegiate Running Association and University of Richmond, Pole Green Park 2K loop map: 4K two laps, 6K three, 8K four"} } },
   pomona: { pieces: [["The Right Fork","dirt",6,[37.08,83.66,37.87,82.8,39.44,82.05,43.54,80.83,47.62,79.53,49.49,78.98,50.93,78,51.89,76.79,52.23,75.68,52.1,74.52,50.92,71.44,48.54,68.12,45.78,64.85,44.3,63.3,42.94,62.58,41.58,62.5,37.31,62.8,36.92,62.83],[[0,359.8],[20,359.8],[40,360],[60,360.2],[80,360.6],[100,361.9],[120,362.2],[140,362.1],[160,362.4],[180,362.7],[200,363.1],[208,363.2]]]],
     races: { 6000: {"run":[[164,2033],0,[2154,4244],0,[6575,8164]],"by":"2025 NCAA Division III West regional manual course map: men go left and women right at the fork on each loop"},
       8000: {"run":[[164,8164]],"by":"2025 NCAA Division III West regional manual course map: men go left and women right at the fork on each loop"} } },
