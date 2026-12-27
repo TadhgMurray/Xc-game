@@ -65,6 +65,10 @@ const NATURAL = [
   ['#8e8e88', 5], ['#5a5e60', 4], ['#3e2b1d', 4], // paving, asphalt, wet mud
 ];
 
+/** the courses with big brick buildings beside them (realBuilds.js): brick went to orange or to maroon, there being nothing between
+ * @type {Set<string>} */
+const BRICKED = new Set(['vcp', 'stanfordgc']);
+
 /** weighted color distance, squared @param {ArrayLike<number>} a @param {ArrayLike<number>} b */
 export function dist2(a, b) {
   const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
@@ -75,7 +79,7 @@ export function dist2(a, b) {
  * The palette for one course: long ramps for its grass, rough and earth, shorter ones for the
  * distance, the sky's gradient and the common materials. Near-duplicates are dropped.
  * @param {{ grass: string, rough: string, dirt: string, back: string, sky: string[] }} theme
- * @param {{ surface?: string, indoor?: boolean, weather?: string }} [course]
+ * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string }} [course]
  * @param {boolean} [gray] whether the sky is gray at any time in the race
  */
 export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear') {
@@ -121,6 +125,7 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   ramp(mix(theme.sky[1], '#ffffff', 0.5), 5, 0.55, 0.6).forEach((c) => add(c));
   for (const [h, n] of NATURAL) ramp(h, n).forEach((c) => add(c));
   if (course.surface) ramp(course.surface, 7).forEach((c) => add(c));
+  if (BRICKED.has(course.id ?? '')) for (const h of ['#8f4c3c', '#a65a45', '#b66c56']) add(hexToRgb(h));
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
