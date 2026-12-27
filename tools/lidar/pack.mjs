@@ -1,5 +1,6 @@
 // The binary copies the browser loads, from the modules build.py and osmfeat.py write:
 //   js/data/lidar/<id>.js -> data/lidar/<id>.bin.gz (LDR2)    js/data/osm/<id>.js -> data/osm/<id>.bin.gz (OSM1)
+//   js/data/built/<id>.js -> data/built/<id>.bin.gz (OSM1, with buildings alone)
 // (js/render/lidar.js decodeLidarBin and decodeOsmBin read them; the module itself is the fallback, and Node's copy.)
 //   node tools/lidar/pack.mjs <id>... [--out dir]    --check: compare with the files there now instead of writing
 import fs from 'node:fs';
@@ -57,7 +58,7 @@ export function packOsm(O) {
   }
   return Buffer.concat([Buffer.from('OSM1', 'latin1'), Buffer.from(b)]);
 }
-for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm]])) {
+for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm], ['built', 'BUILT', (/** @type {number[][]} */ blds) => packOsm({ roads: [], blds })]])) {
   const src = `${ROOT}js/data/${dir}/${id}.js`;
   if (!fs.existsSync(src)) continue;
   const raw = pack((await import(src))[key]), f = `${OUT}/${dir}/${id}.bin.gz`;
