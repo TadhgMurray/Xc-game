@@ -17,6 +17,13 @@ from scipy.spatial import cKDTree
 H = os.path.dirname(os.path.abspath(__file__)); repo = os.path.join(H, '../..'); sys.path.append(H)
 from frame import merc
 W = sys.argv[1]; BASE = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/'; R = 6378137.0; FAR = 45; C = 8
+# surveys not on S3 by the name the land was built from: others over the same ground, the first with points there taken
+ELSE = dict(abbey=['FL_Peninsular_Sumter_2018', 'FL_PascoCo_2011'], ashcreek=['OR_WWildfires_2_A22', 'OR_WWildfires_1_A22'],
+            casper=['WY_SouthCentral_1_2020', 'USGS_LPC_WY_Casper_Natrona_2015_LAS_2017'], eagle=['ID_SouthernID_2_2018', 'ID_SouthernID_21_2018', 'USGS_LPC_ID_FEMAHQ_2018_LAS_2019'],
+            harlow=['CO_DRCOG_2_2020', 'CO_DRCOG_1_2020', 'CO_NWCO_2_2020'], hereford=['USGS_LPC_MD_PA_SandySupp_2014_LAS_2016', 'MD_VA_NCB_KGeorge_1_2020'],
+            lane=['OR_McKenzieRiver_1_2021', 'OR_WWildfires_1_A22'], mciver=['OR_WWildfires_2_A22'], nrc=['OK_Statewide_1_D22', 'OK_Statewide_2_D22'],
+            slcrac=['UT_StatewideNCentral_4_2020', 'UT_StatewideCenSouth_1_2020', 'USGS_LPC_UT_Wasatch_L4_2013_LAS_2016'], walkingstick=['CO_Eastern_B5_2018'],
+            wickham=['CT_Statewide_B4_2016', 'CT_Statewide_B6_2016', 'USGS_LPC_CT_Sandy_2014_LAS_2015'])
 def get(u):
     for i in range(5):
         try:
@@ -25,14 +32,17 @@ def get(u):
             if i == 4: raise
             time.sleep(2 * (i + 1))
 def one(id):
+    for survey in ELSE.get(id, [None]):
+        if points(id, survey): return
+def points(id, survey):
     out = f'{W}/pts/{id}.npz'
-    if os.path.exists(out): return
+    if os.path.exists(out): return True
     d = json.load(open(f'{W}/lines/{id}.json')); m = re.search(r'from ([A-Za-z0-9_\-]+) \(USGS 3DEP', d['src'])
-    if not m: return
+    if not m and not survey: return True
     F = json.load(open(f'{repo}/tools/lidar/fits/{id}.json')); A = merc(F); M, t = A[:, :2], A[:, 2]; Mi = np.linalg.inv(M)
     la, lo = F['lat'], F['lon']; k = 1 / math.cos(math.radians(la)); mx0 = math.radians(lo) * R; my0 = math.log(math.tan(math.pi / 4 + math.radians(la) / 2)) * R
     L = np.array(d['L'])[::3, :2]; P = (L @ M.T + t) * k + [mx0, my0]; T = cKDTree(P); far = (FAR + 6) * k
-    ept = m[1]; info = json.loads(get(BASE + ept + '/ept.json')); B = info['bounds']
+    ept = survey or m[1]; info = json.loads(get(BASE + ept + '/ept.json')); B = info['bounds']
     def hit(key):
         D, x, y, z = map(int, key.split('-')); s = (B[3] - B[0]) / 2 ** D; c = [B[0] + (x + .5) * s, B[1] + (y + .5) * s]
         dd = np.maximum(np.abs(P - c) - s / 2, 0); return (dd ** 2).sum(1).min() < far ** 2
@@ -48,8 +58,10 @@ def one(id):
         dd, _ = T.query(xy, distance_upper_bound=far); w = np.isfinite(dd); q = ((xy[w] - [mx0, my0]) / k - t) @ Mi.T
         return q[:, 0], q[:, 1], np.asarray(l.z)[w], np.asarray(l.classification)[w], np.asarray(l.return_number)[w], np.asarray(l.number_of_returns)[w]
     with ThreadPoolExecutor(8) as ex: r = list(ex.map(piece, keys))
+    if sum(len(a[0]) for a in r) < 1e5: return False
     c = lambda j, ty: np.concatenate([a[j] for a in r]).astype(ty)
     np.savez(out, x=c(0, 'f4'), y=c(1, 'f4'), z=c(2, 'f4'), c=c(3, 'u1'), rn=c(4, 'u1'), nr=c(5, 'u1')); print(id, len(keys), 'pieces', sum(len(a[0]) for a in r), flush=True)
+    return True
 def grid(id):
     if not os.path.exists(f'{W}/pts/{id}.npz'): return
     d = json.load(open(f'{W}/lines/{id}.json')); P = np.load(f'{W}/pts/{id}.npz'); x, y, z, c, rn = (P[k] for k in ('x', 'y', 'z', 'c', 'rn')); L = np.array(d['L']); xy = L[:, :2]
@@ -65,7 +77,6 @@ def grid(id):
     jj, ii_ = np.mgrid[0:ny, 0:nx]; dd, _ = cKDTree(xy).query(np.c_[(ii_.ravel() + .5) * C + x0, (jj.ravel() + .5) * C + y0]); q[dd.reshape(ny, nx) > 47] = 0
     b = q.astype(np.uint8).ravel(); b = np.append(b, np.uint8(0)) if len(b) % 2 else b; b = b[::2] | b[1::2] << 4
     print(id, nx, ny, 'cells', int((q > 0).sum()), 'mean', round(float(q[q > 0].mean()), 2) if (q > 0).any() else 0, np.percentile(q[q > 0], [10, 50, 90]) if (q > 0).any() else '')
-    if (q > 0).sum() < 40: return  # (hardly a wood)
     F = json.load(open(f'{repo}/tools/lidar/fits/{id}.json')); fit = [round(float(v), 5) for r in F['A'] for v in r] + [round(F['lat'], 6), round(F['lon'], 6)]
     B = dict(x0=int(x0), y0=int(y0), nx=int(nx), ny=int(ny), fit=fit, q=base64.b64encode(b.tobytes()).decode())
     open(f'{repo}/js/data/brush/{id}.js', 'w').write(f"// {id}: how thick it is under the trees by the course, each 8 m, from the laser's points (tools/lidar/brush.py; do not edit)\nexport const BRUSH = {json.dumps(B)};\n")
