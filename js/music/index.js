@@ -21,8 +21,8 @@ import * as SP from './spotify.js';
 
 const PREF = 'harrier.music2';
 // in a race it's the music or the race's own sound (feet, breathing, the crowd), not both on top of each other
-/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, inRace: 'sound' | 'music' }} */
-const P = { src: 'game', vol: 0.5, shuffle: true, list: null, inRace: 'sound', ...store.get(PREF, {}) };
+/** @type {{ src: Src, vol: number, shuffle: boolean, list: { uri: string, name: string } | null, inRace: 'sound' | 'music', paused: boolean }} */
+const P = { src: 'game', vol: 0.5, shuffle: true, list: null, inRace: 'sound', paused: false, ...store.get(PREF, {}) };
 if (P.inRace !== 'music') P.inRace = 'sound';
 delete /** @type {any} */ (P).races;
 const save = () => store.set(PREF, P);
@@ -35,8 +35,8 @@ let fi = -1;
 /** @type {number[]} */ let order = [];
 /** @type {HTMLAudioElement | null} */ let el = null;
 let elUrl = '';
-let started = false; // a gesture has let sound start
-let wantPlay = true; // the listener's play/pause
+let started = false; // sound has been tried: by itself once the page is up, or at the first press
+let filesOk = false; // the browser has let your files play
 /** @type {'menu' | 'race' | 'results'} */ let scene = 'menu';
 let spName = '', spErr = '';
 /** @type {SP.Playlist[] | null} */ let spLists = null;
@@ -51,7 +51,7 @@ function track() {
     if (!A) return null;
     ac = new A(); const a = /** @type {AudioContext} */ (ac);
     const comp = a.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(a.destination);
-    st = new Soundtrack(a, comp); st.setVolume(P.vol); st.onSong = refresh;
+    st = new Soundtrack(a, comp); st.setVolume(P.vol); st.onSong = refresh; a.onstatechange = apply;
   } catch { st = null; }
   return st;
 }
@@ -65,7 +65,7 @@ function audioEl() {
   if (!el) {
     el = new globalThis.Audio(); el.volume = P.vol;
     el.addEventListener('ended', () => fileStep(1));
-    el.addEventListener('play', refresh); el.addEventListener('pause', refresh);
+    el.addEventListener('play', refresh); el.addEventListener('playing', () => { filesOk = true; refresh(); }); el.addEventListener('pause', refresh);
   }
   return el;
 }
@@ -104,12 +104,14 @@ async function spStart() {
 }
 
 // --- what plays ----------------------------------------------------------------------------------------
+/** whether music is wanted now: the listener's play/pause, and the scene */
+const wanted = () => P.src !== 'off' && !P.paused && (P.inRace === 'music' || scene === 'menu');
 /** start, stop and swap sources to match the choice, the scene and play/pause */
 function apply() {
   if (!started) return;
-  const inRace = scene !== 'menu', on = wantPlay && (P.inRace === 'music' || !inRace);
+  const on = wanted();
   // the game's own
-  if (P.src === 'game' && on) { const s = track(); if (s) { if (ac?.state === 'suspended') ac.resume().catch(() => {}); s.play(); } }
+  if (P.src === 'game' && on) { const s = track(); if (s) { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); s.play(); } }
   else st?.pause();
   // files
   if (P.src === 'files' && on) { if (el?.paused !== false) void filePlay(); }
@@ -120,16 +122,21 @@ function apply() {
   refresh();
 }
 
-function unlock() {
-  if (started) return;
+/** music is wanted and the browser is holding it back till the page is pressed */
+const waiting = () => started && wanted() && (P.src === 'game' ? !!ac && ac.state !== 'running' : P.src === 'files' && tracks.length > 0 && !filesOk);
+/** Start it, or try again. Not every press counts for a browser (a finger only as it lifts, Escape never), and a call or another app
+ * can stop the sound later: so every press tries for as long as it's held back. @param {Event} [e] */
+function unlock(e) {
+  if (e && /** @type {Element | null} */ (e.target)?.closest?.('[data-mus]')) return; // (its own controls: their click does it)
+  if (started && !waiting()) return;
   started = true;
   apply();
 }
 
 // --- the controls, drawn wherever they're asked for -------------------------------------------------------------
 const playing = () => {
-  if (!wantPlay) return false;
-  if (P.src === 'game') return !!st?.playing;
+  if (P.paused) return false;
+  if (P.src === 'game') return !!st?.playing && ac?.state === 'running';
   if (P.src === 'files') return !!el && !el.paused;
   if (P.src === 'spotify') return !!SP.now && !SP.now.paused;
   return false;
@@ -222,9 +229,10 @@ const NOTE = '<svg class="mus-note" viewBox="0 0 16 16" width="28" height="28" s
   + '<rect x="6" y="2" width="9" height="3"/><rect x="6" y="2" width="2" height="10"/><rect x="13" y="2" width="2" height="9"/>'
   + '<rect x="2" y="12" width="6" height="2"/><rect x="3" y="11" width="4" height="4"/>'
   + '<rect x="9" y="11" width="6" height="2"/><rect x="10" y="10" width="4" height="4"/></svg>';
+const fabText = () => (P.src === 'off' ? 'Music off' : waiting() ? 'Press for music' : 'Music');
 function fabHtml() {
   const on = P.src !== 'off' && playing();
-  return `${NOTE}<span class="mus-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="mus-fab-l">${P.src === 'off' ? 'Music off' : 'Music'}</span>`;
+  return `${NOTE}<span class="mus-eq ${on ? 'on' : ''}" aria-hidden="true"><i></i><i></i><i></i></span><span class="mus-fab-l ${waiting() ? 'wait' : ''}">${fabText()}</span>`;
 }
 const VIEWS = { hud: hudHtml, panel: panelHtml, page: pageHtml, fab: fabHtml };
 function refresh() {
@@ -234,7 +242,7 @@ function refresh() {
     if (h == null || n.dataset.musHtml === h) continue;
     // the button: change it in place, so a click that began on it still lands (replacing it mid-press loses the click)
     const eq = v === 'fab' ? n.querySelector('.mus-eq') : null, lb = eq && n.querySelector('.mus-fab-l');
-    if (eq && lb) { eq.classList.toggle('on', P.src !== 'off' && playing()); lb.textContent = P.src === 'off' ? 'Music off' : 'Music'; }
+    if (eq && lb) { eq.classList.toggle('on', P.src !== 'off' && playing()); lb.textContent = fabText(); lb.classList.toggle('wait', waiting()); }
     else n.innerHTML = h;
     n.dataset.musHtml = h;
   }
@@ -247,31 +255,31 @@ function act(act, b) {
   switch (act) {
     case 'src': {
       const v = /** @type {Src} */ (b.dataset.v);
-      P.src = v; save(); wantPlay = true;
+      P.src = v; P.paused = false; save();
       if (v === 'files') void loadFiles();
       if (v === 'spotify') void spStart();
       apply(); return;
     }
     case 'play':
-      wantPlay = true;
+      P.paused = false; save();
       if (P.src === 'spotify') { if (SP.now) SP.resume(); else if (P.list) void SP.playList(P.list.uri, P.shuffle).catch((e) => { spErr = e.message; refresh(); }); }
       apply(); return;
     case 'inrace': P.inRace = b.dataset.v === 'music' ? 'music' : 'sound'; save(); apply(); return;
-    case 'pause': wantPlay = false; if (P.src === 'spotify') SP.pause(); apply(); return;
+    case 'pause': P.paused = true; save(); if (P.src === 'spotify') SP.pause(); apply(); return;
     case 'next':
       if (P.src === 'game') { st?.newSong(); refresh(); } else if (P.src === 'files') fileStep(1); else if (P.src === 'spotify') SP.next();
       return;
     case 'prev':
       if (P.src === 'files') { if (el && el.currentTime > 4) el.currentTime = 0; else fileStep(-1); } else if (P.src === 'spotify') SP.prev();
       return;
-    case 'pick': fi = +(b.dataset.i ?? 0); wantPlay = true; void filePlay(); return;
+    case 'pick': fi = +(b.dataset.i ?? 0); P.paused = false; save(); void filePlay(); return;
     case 'del': void F.remove(+(b.dataset.id ?? 0)).then(() => { const a = el; if (a && a.dataset.id === b.dataset.id) { a.pause(); a.removeAttribute('data-id'); fi = -1; } return loadFiles(); }); return;
     case 'shuffle': P.shuffle = !P.shuffle; save(); reorder(); refresh(); return;
     case 'sp-in': SP.signIn().catch((e) => { spErr = e.message; refresh(); }); return;
     case 'sp-id': SP.setClientId(''); refresh(); return;
     case 'sp-out': SP.signOut(); spLists = null; spName = ''; refresh(); return;
     case 'sp-list': {
-      P.list = { uri: b.dataset.uri ?? '', name: b.dataset.name ?? '' }; save(); wantPlay = true; spErr = '';
+      P.list = { uri: b.dataset.uri ?? '', name: b.dataset.name ?? '' }; P.paused = false; save(); spErr = '';
       if (!SP.ready()) { spErr = 'The player isn\'t ready yet: give it a moment.'; refresh(); return; }
       SP.playList(P.list.uri, P.shuffle).catch((e) => { spErr = `Couldn't start it: ${e.message}`; refresh(); });
       refresh(); return;
@@ -281,11 +289,15 @@ function act(act, b) {
 }
 
 export const music = {
-  /** Once, at start: wait for a gesture to start sound; finish a Spotify sign-in if this is the return from one.
+  /** Once, at start: music by itself where the browser lets it, else at the first press; finish a Spotify sign-in if this is the return from one.
    * @returns {Promise<boolean>} whether this load is the return from Spotify (show the Music page) */
   async init() {
     if (typeof document === 'undefined') return false;
-    for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, unlock, { capture: true, once: true });
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
+    // once the page has drawn, so the menu isn't held up (a press from before this ran counts too)
+    const first = () => { if (!started) unlock(); };
+    if ('requestIdleCallback' in globalThis) requestIdleCallback(first, { timeout: 1500 }); else setTimeout(first, 400);
     document.addEventListener('click', (e) => {
       const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-mus]'));
       if (b && b.dataset.mus) act(b.dataset.mus, b);
@@ -298,7 +310,7 @@ export const music = {
     });
     document.addEventListener('change', (e) => {
       const i = /** @type {HTMLInputElement} */ (e.target);
-      if (i.dataset.musFiles != null && i.files?.length) void F.add(i.files).then(async (n) => { await loadFiles(); if (n && P.src === 'files') { wantPlay = true; apply(); } });
+      if (i.dataset.musFiles != null && i.files?.length) void F.add(i.files).then(async (n) => { await loadFiles(); if (n && P.src === 'files') { P.paused = false; save(); apply(); } });
     });
     document.addEventListener('submit', (e) => {
       const f = /** @type {HTMLFormElement} */ (e.target);
@@ -310,7 +322,7 @@ export const music = {
     // controls put on screen later (a race's settings, its HUD) are drawn as they arrive
     let due = false;
     new MutationObserver(() => { if (!due) { due = true; queueMicrotask(() => { due = false; refresh(); }); } }).observe(document.body, { childList: true, subtree: true });
-    if (P.src === 'files') void loadFiles();
+    if (P.src === 'files') void loadFiles().then(apply);
     const r = await SP.finishSignIn().catch((e) => String(e?.message ?? e));
     if (r !== 'none') { P.src = 'spotify'; save(); if (r !== 'ok') spErr = r; else void spStart(); return true; }
     if (P.src === 'spotify') void spStart();
@@ -342,7 +354,7 @@ export const music = {
   /** N in a race */
   next() { act('next', /** @type {any} */ ({ dataset: {} })); },
   /** whether music, not the race's own sound, plays in a race */
-  inRaceMusic: () => P.src !== 'off' && P.inRace === 'music' && wantPlay,
+  inRaceMusic: () => P.src !== 'off' && P.inRace === 'music' && !P.paused,
   /** for checks in the browser */
   _debug: () => ({ src: P.src, started, playing: playing(), now: nowText(), level: st?.level ?? null, scene: st?.scene ?? null, ac }),
   hud: () => '<div class="mus-np" data-mus-view="hud"></div>',
