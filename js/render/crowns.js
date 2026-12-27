@@ -9,7 +9,7 @@ import { BV } from './undergrowth.js';
  * a bough, gone by BOUGHS meters; a tree whose limbs are drawn, there from about TREE_NEAR on; a crown, always there. One more: bare, its wood its own color */
 export const BOUGH = 210, BARE_FAR = 221, CROWN = 230, BARE = 241;
 /** how near a tree's boughs are drawn, meters */
-export const BOUGHS = 90;
+export const BOUGHS = 58;
 
 /** what each kind's pictures fill of their cells: first column, last, first row, last (tests/crowns.test.js) */
 export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [4, 60, 0, 64], twigs: [0, 64, 4, 60], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],

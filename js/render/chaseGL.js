@@ -294,8 +294,9 @@ void main() {
   vec3 d = aP - uCam;
   vec2 r = vec2(uRot.y, -uRot.x);
   float far = length(d.xy), end = aC.w * 255.0, crown = step(205.0, end);
-  vK = vec3(end < 205.0 || end > 225.0 ? 2.0 : end < 215.0 ? 1.0 - smoothstep(64.0, 88.0, far) : smoothstep(76.0, 98.0, far), end > 205.0 ? 1.0 : 0.0, end > 205.0 ? mod(end + 0.5, 2.0) - 0.5 : 0.0);
-  d += 0.01 * vec3(r * aN.x, aN.y - aN.z * (1.0 - crown) * smoothstep(end * 0.7, end, far));
+  vK = vec3(end < 205.0 || end > 225.0 ? 2.0 : end < 215.0 ? 1.0 - smoothstep(38.0, 56.0, far) : smoothstep(76.0, 98.0, far), end > 205.0 ? 1.0 : 0.0, end > 205.0 ? mod(end + 0.5, 2.0) - 0.5 : 0.0);
+  // (one gone for good is drawn as nothing at all)
+  d += (vK.x > 0.0 && (crown > 0.5 || far < end) ? 0.01 : 0.0) * vec3(r * aN.x, aN.y - aN.z * (1.0 - crown) * smoothstep(end * 0.7, end, far));
   float fwd = d.x * uRot.x + d.y * uRot.y;
   float c0 = d.x * uRot.y - d.y * uRot.x;
   float c1 = fwd * uRot.w + d.z * uRot.z;
@@ -318,7 +319,7 @@ void main() {
   vec2 at = vT, px = fwidth(vT) * vec2(1024.0, 512.0); float own = 0.0, m = min(px.x, px.y);
   if (m < 0.6) { // (each way by itself: a low wide crown is drawn out sideways)
     vec2 k = exp2(clamp(floor(-log2(px * 1.7)), 0.0, 5.0)), g = floor(vT * vec2(1024.0, 512.0) * k); float h = hash2(g), w = m < 0.15 ? 3.4 : m < 0.3 ? 2.4 : 1.6;
-    at += (vec2(h, hash2(g + 57.0)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * 0.7;
+    at += (vec2(h, fract(h * 61.7)) - 0.5) * w * vec2(1.0 / 1024.0, 1.0 / 512.0); own = (h - 0.5) * 0.7;
   }
   vec4 a = textureGrad(tB, at, dFdx(vT) * 1.6, dFdy(vT) * 1.6);
   if (a.a < 0.5) discard;
