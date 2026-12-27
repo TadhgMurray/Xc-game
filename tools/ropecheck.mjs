@@ -60,6 +60,34 @@ function places(L) {
   return r;
 }
 
+/** where a rope swings to and fro: 15 degrees or more one way and as much back within 6 m @param {import('../js/render/ropes.js').Ropes} R */
+export function kinks(R) {
+  /** @type {{ s: number, side: number, what: string, deep: number }[]} */ const out = [];
+  /** @type {number[][]} */ let P = [];
+  const Q = (PTS + 1) * 3, line = (/** @type {number} */ side) => {
+    // a point every half meter, and which way it goes over the next meter
+    /** @type {number[][]} */ const E = [];
+    let been = 0;
+    for (let k = 1; k < P.length; k++) {
+      const [ax, ay, s] = P[k - 1], [bx, by] = P[k], d = Math.hypot(bx - ax, by - ay);
+      for (; E.length * 0.5 <= been + d; ) { const f = (E.length * 0.5 - been) / (d || 1); E.push([ax + (bx - ax) * f, ay + (by - ay) * f, s]); }
+      been += d;
+    }
+    const H = E.slice(0, -2).map(([x, y], k) => Math.atan2(E[k + 2][1] - y, E[k + 2][0] - x)), T = H.slice(1).map((h, k) => Math.atan2(Math.sin(h - H[k]), Math.cos(h - H[k])) * 57.3);
+    for (let k = 0, last = -99; k < T.length; k++) {
+      const W = T.slice(k, k + 12), l = W.reduce((a, t) => a + Math.max(0, t), 0), w = Math.min(l, l - W.reduce((a, t) => a + t, 0)), had = out[out.length - 1];
+      if (w <= 15) continue;
+      if (k - last > 20) out.push({ s: E[Math.min(E.length - 1, k + 6)][2], side, what: 'kink', deep: w }); else had.deep = Math.max(had.deep, w);
+      last = k;
+    }
+  };
+  for (let i = 0; i < R.n; i++) {
+    for (let c = P.length ? 1 : 0; c <= PTS; c++) P.push([R.P[i * Q + c * 3], R.P[i * Q + c * 3 + 1], R.S[i * 2] + ((R.S[i * 2 + 1] - R.S[i * 2]) * c) / PTS]);
+    if (R.last[i]) { line(R.side[i]); P = []; }
+  }
+  return out;
+}
+
 /** @param {any} v the view of a race (structures.mjs viewOf) */
 export function ropesOf(v) {
   const tr = v.sc.track, D = tr.D, W = pathOf(v), ropeTo = v.scn.barrierFrom(), mtsac = v.sc.course.id === 'mtsac', t0 = performance.now();
@@ -119,7 +147,7 @@ export function ropesOf(v) {
   for (const t of trees) { const shrub = !!t.L?.shrub, q = passes(W, t.x, t.y).find((p) => p.deep > (shrub ? 0.3 : 0.1)); if (q) things.push({ s: q.t, side: 0, what: shrub ? 'bush' : 'tree', deep: q.deep }); }
   for (const t of v.scn.dayThings()) { const q = passes(W, t.x, t.y, 1.5)[0]; if (q) things.push({ s: q.t, side: 0, what: t.kind, deep: q.deep }); }
   for (let k = 1000; k < D; k += 1000) { const [sd, o, late] = v.kmPlace(k), [x, y] = v.side(v.at(k), sd * (v.hw(k) + o)), q = passes(W, x, y).find((p) => p.deep > EDGE && !(late && p.t <= R.after + 3)); if (q) things.push({ s: k, side: sd, what: 'km board', deep: q?.deep ?? o, t: q?.t }); }
-  return { D, ms, n: R.n, late: R.n - R.n0, inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
+  return { D, ms, n: R.n, late: R.n - R.n0, kinks: kinks(R), inWay: places(inWay), gaps: places(gaps), loose, fans: places(fans), fence: places(fence), things, why };
 }
 const drive = (/** @type {Generator<void, any>} */ g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
@@ -132,7 +160,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   /** @type {[any, number, string][]} */
   const races = (ids.length ? ids : OPEN.map((c) => c.id)).flatMap((id) => { const [n, m] = id.split('@'), c = OPEN.find((q) => q.id === n); if (!c) throw new Error(`no course ${n}`); return distances(c).filter(([d]) => !m || d === +m).map(([d, k]) => /** @type {[any, number, string]} */ ([c, d, k])); }).filter((_, i) => i % pn === pi - 1);
   /** @type {any[]} */ const out = [];
-  const K = ['inWay', 'gaps', 'loose', 'fans', 'fence', 'things'];
+  const K = ['kinks', 'inWay', 'gaps', 'loose', 'fans', 'fence', 'things'];
   const m = (/** @type {any[]} */ L) => L.reduce((a, q) => a + (q.what === 'gap' ? q.n * 2 : /^rope/.test(q.what) ? q.n / 2 : 0), 0);
   for (const [c, d, div] of races) {
     const r = ropesOf(await viewOf(c, { div, meters: d }));

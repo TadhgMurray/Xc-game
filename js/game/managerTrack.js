@@ -797,16 +797,22 @@ export function portalOut(d, rng) {
   }
   return out;
 }
+const REDRAWS = 12;
 /**
- * Transfers in the portal who would come, with a year already done.
- * @param {Dynasty} d @param {RNG} rng @param {(yr: number) => Member} make
+ * Transfers in the portal who would come, with a year already done. A runner who'd be slower than everybody on the team doesn't
+ * ask: they are drawn again, up to REDRAWS times (with draws of their own, so that the rest of the off-season is as it would be).
+ * @param {Dynasty} d @param {RNG} rng @param {(yr: number, rng?: RNG) => Member} make
  */
 export function portalIn(d, rng, make) {
   if (d.tier !== 'college') return [];
   const pool = COLLEGES.filter((x) => `c${x[1]}` !== d.team.id && Number(x[d.sex === 'F' ? 5 : 4]) > 0);
+  // (this year's freshmen have only just come: the team is who was here before them)
+  const slowest = Math.max(0, ...d.roster.filter((a) => a.yr > 1 || a.rsYrs).map(CO.est5k)), again = new RNG(d.seed + d.season * 8527);
   return Array.from({ length: 4 }, () => {
     const yr = rng.chance(0.5) ? 2 : 3;
-    return Object.assign(make(yr), { tr: true, yr, from: rng.pick(pool)[0] });
+    let a = make(yr);
+    for (let i = 0; i < REDRAWS && slowest && CO.est5k(a) > slowest; i++) a = make(yr, again);
+    return Object.assign(a, { tr: true, yr, from: rng.pick(pool)[0] });
   });
 }
 

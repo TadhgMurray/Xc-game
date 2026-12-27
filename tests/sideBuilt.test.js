@@ -142,8 +142,8 @@ test('a low sun behind a building does not shine on its wall', () => {
   B.list = [t]; B.top = 17; B.real = true;
   const ctx = /** @type {any} */ ({ drawImage() {} });
   farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 1);
-  sun.x = 100; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'beside it: as ever');
-  sun.x = 260; sun.y = 20; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'and over its roof');
+  sun.hid = 0; sun.x = 100; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'beside it: as ever');
+  sun.hid = 0; sun.x = 260; sun.y = 20; farBuildings(sc, ctx, 200, true); assert.equal(sun.hid, 0, 'and over its roof');
 });
 
 test('a sign has its letters on whole pixels, and as many of its words as fit', () => {

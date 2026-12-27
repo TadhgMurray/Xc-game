@@ -67,7 +67,10 @@ export function* routeSteps(course, D, startWidth) {
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
 const LAP_AGAIN = { panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2, calvin: 2, cinque: 2, mtsac: 2, hopkinton: 2, polegreen: 2, franklin: 2, moesgaard: 2, khp: 2, fukuoka: 2, elgoibar: 2, lubbock: 2,
-  italica: 2, griak: 2, harlow: 2, johnhunt: 2, kololo: 2, toro: 2 };
+  italica: 2, griak: 2, harlow: 2, johnhunt: 2, kololo: 2, toro: 2, harkness: 2 };
+
+/** the same for a race with a route of its own, over a lap traced again since that route was made @type {Record<string, number[]>} */
+const WAY_AGAIN = { harkness: [2] };
 
 /** Which way a race of D meters goes here, as a few letters that only change when its route does: '' for the end of the lap, as a race
  * with no route is (or which tracing of the lap, where it was traced again). For times kept apart by route, and two games telling whether they run the same one. @param {Course | null | undefined} course @param {number} D */
@@ -75,7 +78,7 @@ export function routeVersion(course, D) {
   const d = Math.round(D), real = course && !course.track && realRace(course, d);
   if (!real || plainEnd(course.route?.base ?? course, real.run, d)) return course && LAP_AGAIN[course.id] ? `lap${LAP_AGAIN[course.id]}` : '';
   const own = ROUTES[course.id].pieces;
-  return hashStr(JSON.stringify([d, real.run, real.run.flatMap((r) => (typeof r === 'number' ? [own[r < 0 ? -1 - r : r].slice(1)] : []))])).toString(36);
+  return hashStr(JSON.stringify([d, real.run, real.run.flatMap((r) => (typeof r === 'number' ? [own[r < 0 ? -1 - r : r].slice(1)] : [])), ...(WAY_AGAIN[course.id] ?? [])])).toString(36);
 }
 
 /** What is put on the end of the key a time over D meters here is kept under: a race with its own route is not the race over

@@ -24,10 +24,12 @@ import { sideLamps } from './lightOver.js';
 import { easeTo } from './skyEase.js';
 import { AUTUMN, disc, poly, polyline } from './backdrop.js';
 import { drawFeatures } from './sideFeatures.js';
+import { inBarn } from './barn.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround } from './sideAerial.js';
 import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
+import { drawnAs } from '../sim/track.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -542,7 +544,7 @@ function sideFences(sc, ctx, [s0, s1], depthFn, side) {
 /** the color of the ground at slice i, shaded by its grade unless `graded` is false @param {Scene} sc
  * @param {number} i @param {boolean} [graded] */
 function surfaceColor(sc, i, graded = true) {
-  const tr = sc.track, th = sc.theme, t = tr.terr[i];
+  const tr = sc.track, th = sc.theme, t = drawnAs(tr, i);
   /** @type {Record<string, string | undefined>} */
   const col = {
     grass: th.grass, dirt: th.dirt, woods: mix(th.dirt, '#3d3326', 0.25), mud: mix(th.dirt, '#4a3526', 0.45),
@@ -923,7 +925,7 @@ function drawWet(sc, ctx, s0, s1) {
   if (pool > 0.06) {
     for (let m = Math.floor(s0 / 3) * 3; m < s1; m += 3) {
       const soak = tr.soak[tr.idx(clamp(m, 0, D))];
-      if (soak < 0.3 || H1(m, 201) > pool * soak * 0.45) continue;
+      if (soak < 0.3 || H1(m, 201) > pool * soak * 0.45 || inBarn(tr.features, m + 1)) continue;
       const l = (0.1 + H1(m, 203) * 0.8) * tr.widthAt(clamp(m, 0, D));
       const rx = (0.7 + H1(m, 205) * 1.5) * sc.ppm, ry = Math.max(1, (0.3 + H1(m, 207) * 0.5) * sc.dpm);
       drawPuddle(sc, ctx, sc.sx(m + H1(m, 209) * 2), sc.ly(m, l), rx * 0.85, ry, m, st.rain ?? 0);
