@@ -270,6 +270,8 @@ const REAL_ROWS = [
   ['toro', 'hsG', 4828, 1067.3, 'Mari Friedman (Santa Cruz)', 'Division IV winning time, 2017 section championships'],
   ['brookside', 'hsB', 4828, 866.7, 'Dylan Wilbur (Crescenta Valley)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
   ['brookside', 'hsG', 4828, 992.2, 'Sarah Shulze (Oak Park)', 'Seeded race winning time, 2018 Cool Breeze Invitational'],
+  ['haywardhs', 'hsB', 4828, 914.7, 'Clark Gregory (Campolindo)', 'Fastest winning time, 2025 North Coast Section championships'],
+  ['haywardhs', 'hsG', 4828, 1038.8, 'Ella Mogannam (Lick-Wilmerding)', 'Fastest winning time, 2025 North Coast Section championships'],
   ['wood', 'hsB', 4828, 815.5, 'Abdinasir Hassan (Northfield, Denver)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['wood', 'hsG', 4828, 947.6, 'Madeleine Lane (Hopkinton)', 'Sweepstakes winning time, 2026 Woodbridge Classic'],
   ['lisbon', 'proM', 10225, 1810, 'Aras Kaya (Turkey)', 'Winning time, 2019 European championships'],

@@ -217,6 +217,8 @@ export const ROUTES = /** @type {any} */ ({
       8000: {"run":[[126,8126]],"by":"Connecticut College, Harkness Memorial State Park course page: written turn by turn description, and map"} } },
   harlow: { pieces: [],
     races: { 5000: {"run":[[208,5208]],"by":"TEAM Boulder and USATF 5 km course map, 2022"} } },
+  haywardhs: { pieces: [],
+    races: { 4828: {"run":[[194,5021]],"by":"CIF North Coast Section course map, 2025"} } },
   holmdel: { pieces: [["Across the Meadow","grass",9,[42.75,17.92,42.21,17.97,41.71,17.77,41.07,17.21,40.26,16,39.81,14.76],[[0,81.5],[20,82.7],[40,84.6],[60,84.9],[78,83.9]]],["Around the Meadow Foot","grass",8,[31.09,29.3,30.67,29.31,30.29,29.13,30,28.83,29.92,28.48],[[0,84.1],[27,85.5]]],["Over the Lawn","grass",9,[69.92,85.27,69.52,86.66,69.06,88.04,68.17,89.16,66.9,89.85,65.48,90.06,64.05,89.81,62.63,89.54,61.3,88.99,60.25,88.01,59.55,86.74,59.08,85.37,58.72,83.97,58.45,82.55,58.23,81.24],[[0,51.5],[20,51.3],[40,51.3],[60,51.2],[80,51.2],[100,51.5],[120,51.9],[140,52.3],[160,52.4],[180,52.8],[200,53.1],[220,53.5],[240,54.1],[260,54.5],[280,55.2],[300,55.8],[320,56.6],[334,57.4]]]],
     races: { 5000: {"run":[[1,4999]],"by":"Holmdel Park 5K course map, along the park's trails"},
       6000: {"run":[[1,2816],0,[1995,4999]],"by":"the 5K with the Bowl run twice","ours":1},
