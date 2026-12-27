@@ -493,11 +493,11 @@ function spectator(v, ctx, p, who) {
 export function stake(v, ctx, it, fog) {
   const A = placed(v, it), p = v.proj(A[3], A[4], A[5]);
   if (!p || p.k < 1.5) return;
-  const w = clamp(0.028 * p.k, 1, 5), d = p.d;
+  const w = clamp(0.028 * p.k, 1, 5), d = p.d, A7 = A[7]; // (how much longer it is by a lake: chase.js ropeNew)
   ctx.fillStyle = fog('#ece8de', d);
   if (v.sc.pp) { // whole device pixels, at least one wide: a thinner stake flickered in and out
     const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
-    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * p.y + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
+    const X = Math.round(m.a * p.x + m.e) - (n >> 1), Yb = Math.round(m.d * (p.y + (A7 || 0) * p.k) + m.f), Yt = Math.round(m.d * (p.y - 0.95 *
         p.k) + m.f);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillRect(X, Yt, n, Math.max(1, Yb - Yt)); ctx.restore();
     v.sc.steady?.rect(X, Yt, n, Math.max(1, Yb - Yt)); // (still where it is with a runner close to it: steadyPeople.js)
