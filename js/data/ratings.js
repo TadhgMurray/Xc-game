@@ -128,7 +128,7 @@ mandria 8000 11fxage1ybl1ld 132 18 14 0 -8 107
 mandria 9572 11fxagegw99la 133 19 14 0 -8 108
 belmont 5000 18gxacq 21 15 9 0 -6 4
 belmont 6000 18gxacq 13 7 9 0 -6 4
-belmont 8000 18gxacq 23 17 8 0 -6 4
+belmont 8000 18gxacq3dtq1o 20 14 8 0 -6 4
 belmont 10000 18gxacq 21 15 9 0 -6 4
 mcalpine 5000 rx25z0 -10 5 2 0 -4 -13
 mcalpine 6000 rx25z0 -11 4 2 0 -4 -13
@@ -310,9 +310,9 @@ dreampark 8000 1khmjx3 36 2 16 0 -6 23
 kearney 5000 t6i9gh 27 5 4 0 -5 23
 hartranch 5000 1cb9t8s 49 3 5 0 -6 48
 ohiontr 5000 17hswv3 31 1 11 0 -6 24
-colfax 5000 s5y96t 26 1 9 0 -8 23
-colfax 6000 s5y96t 26 1 9 0 -7 23
-colfax 10000 s5y96t 26 1 9 0 -7 23
+colfax 5000 s5y96t1v94kly 26 1 9 0 -8 23
+colfax 6000 s5y96t1rzsd3x 26 1 9 0 -7 23
+colfax 10000 s5y96t1yr0a9y 26 1 9 0 -7 23
 salem 5000 wsi6zv1b0qpin 31 2 11 0 -5 23
 salem 6000 wsi6zva8ee6a 30 2 11 0 -5 23
 salem 8000 wsi6zv 31 2 11 0 -5 23
