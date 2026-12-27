@@ -10,6 +10,7 @@ import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
 import { grandstand } from './oaklawn.js';
+import { realBuilds, realInstead } from './realBuilds.js';
 import { GAUNTLET_WALL, RAIL, TRACK0, onStretch } from './mtsacProps.js';
 import { alongside, railOut, onLink, trackAt } from './xcTracks.js';
 import { placeLandmarks } from './landmarks.js';
@@ -35,6 +36,7 @@ export function* structureSteps(v, land) {
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
   if (course.id === 'oaklawn') grandstand(S, land);
+  realBuilds(course.id, S, land);
   /** @type {Set<string>} */ const at = new Set(); // (one a lap: a race of several laps lists each once a lap, at the one place)
   for (const f of v.sc.track.features ?? []) {
     const lap = v.sc.track.lap, k = `${f.type} ${Math.round(((f.at % lap) + lap) % lap)}`;
@@ -236,6 +238,7 @@ export function clearHouses(v, blds) {
   /** @type {Set<number>} */ const by = new Set(), sq = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / 64) * 100003 + Math.floor(y / 64);
   for (let p = 0; p < lap; p += 8) for (const i of [-64, 0, 64]) for (const j of [-64, 0, 64]) by.add(sq(X[p] + i, Y[p] + j));
   return blds.filter((b) => {
+    if (realInstead(v.sc.course.id, b)) return false;
     let far = true, big = 0;
     for (let k = 1; k + 1 < b.length && far; k += 2) {
       const e = k + 3 < b.length ? k + 2 : 1, n = Math.ceil(Math.max(Math.abs(b[e] - b[k]), Math.abs(b[e + 1] - b[k + 1])) / 60) || 1;
