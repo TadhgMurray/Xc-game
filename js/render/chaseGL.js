@@ -1501,7 +1501,7 @@ export class GroundGL {
     const Lp = lidarOf(sc.course.id), im = Lp?.photo, noPhoto = !im || /** @type {any} */ (globalThis).__noPhoto;
     const photoJ = !noPhoto && Lp?.bytes && workerOn() ? this.job('photoBytes', [Lp.bytes]) : null; // (its pixels: sent up whole from the picture, the page stood still for it)
     if (!noPhoto) yield* this.photoTintSteps(); // (first: photoPix, for the trees, changes it)
-    const treeJ = yield* this.treeJob();
+    const treeJ = yield* this.treeJob(), bldJ = this.bldJob();
     const T = cached(`tiles|${v.scn?.bk ?? sc.course.id}`, () => makeTiles(th, sc.gfx === 'real', v.scn?.seed ?? 1));
     yield;
     const { tex } = this;
@@ -1536,7 +1536,7 @@ export class GroundGL {
     // the roads and houses around the course (OpenStreetMap), on the land as drawn, and the traffic on the highways
     if (osmJ) {
       const none = [tex.verge, tex.verge, tex.verge, tex.verge];
-      const { R, B, W } = yield* this.wait(osmJ);
+      const { R, W } = yield* this.wait(osmJ);
       if (W?.water.I.length) this.meshes.push({ ...yield* this.meshSteps(W.water.V, W.water.I, none, [0.0014, 0.025]), how: 0 });
       if (W?.glint.I.length) this.meshes.push({ ...yield* this.meshSteps(W.glint.V, W.glint.I, none, [0.002, 0.035]), near: 900 });
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), worn: true, how: 0 });
@@ -1546,7 +1546,6 @@ export class GroundGL {
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
       if (R.held.I.length) this.meshes.push({ ...yield* this.meshSteps(R.held.V, R.held.I, none, [0, 0]), solid: true });
-      if (B.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, none, [0, 0]), solid: true, how: 0 });
       if (R.lanes.length) {
         yield;
         const clear = v.clearOf(), T = new Traffic(R.lanes);
@@ -1567,6 +1566,10 @@ export class GroundGL {
     const hide = new GroundHide(G, v.terrain ? 15 : 0); // (the ground as groundMesh draws it)
     yield* hide.steps();
     this.hide = hide;
+    yield;
+    // the houses around it, each closed (the workers' last job: waited for last)
+    const B = bldJ && (yield* this.wait(bldJ)), vg = tex.verge;
+    if (B?.I.length) this.meshes.push({ ...yield* this.meshSteps(B.V, B.I, [vg, vg, vg, vg], [0, 0]), solid: true, how: 0 });
     yield;
     // the grass on all of it (grassGL.js)
     const g = this.grass, x1 = G.x0 + G.nx * G.C, y1 = G.y0 + G.ny * G.C, e = v.terrain ? 60 : 0, own = [G.x0 + e, G.y0 + e, x1 - e, y1 - e];
@@ -1820,7 +1823,12 @@ export class GroundGL {
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
   osmJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-    return osm ? this.job('osmGeom', [{ ...osm, blds: v.houses ?? osm.blds, roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
+    return osm ? this.job('osmGeom', [{ ...osm, blds: [], roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks() }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v)]) : null;
+  }
+  /** and the houses */
+  bldJob() {
+    const v = this.v, G = /** @type {Ground} */ (v.gnd), L = v.houses ?? lidarOf(v.sc.course.id)?.osm?.blds;
+    return L?.length ? this.job('houses', [L, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.pixels()]) : null;
   }
 
   /** the field's color at a world point, d meters from the course's edge, w of it woods @param {number} x

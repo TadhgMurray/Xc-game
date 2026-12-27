@@ -51,7 +51,7 @@ export function* aheadSteps(course, D, n, hour = 'day', wx = null) {
   if (v.gnd) {
     gl.v = v; gl._pix = undefined; gl.land = landOf(v);
     gl.nearJob();
-    gl.osmJob();
+    gl.osmJob(); // (not the houses: how fine they are goes by the picture they are for)
     yield;
   }
   yield* v.builtSteps();

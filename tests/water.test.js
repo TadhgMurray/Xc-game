@@ -116,6 +116,8 @@ test('water: what the build worker is sent keeps every part of a map: roads, bui
   for (const o of [osm, { roads: osm.roads, blds: osm.blds }]) {
     const p = PACK.osmGeom([o, 7]), got = UNPACK.osmGeom(structuredClone(p.args, { transfer: p.move }));
     assert.deepEqual(got, [o, 7]);
+    const h = PACK.houses([o.blds, 7]);
+    assert.deepEqual(UNPACK.houses(structuredClone(h.args, { transfer: h.move })), [o.blds, 7]);
   }
 });
 
