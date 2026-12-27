@@ -1,2 +1,2 @@
 // elgoibar: buildings OpenStreetMap hasn't got, in the game's world meters (tools/lidar/outlines.py; do not edit). Outlines: the photograph (PNOA, CC BY 4.0 scne.es), by hand; heights: by size. [height (m; a pitched roof's ridge), x0, y0, ...]
-export const BUILT = [[5.5,-51.0,-106.0,-28.0,-106.0,-28.0,-118.0,-51.0,-118.0,15],[6,461.0,-71.0,512.0,-101.0,485.0,-148.0,435.0,-118.0,15],[6,492.0,-146.0,571.0,-191.0,552.0,-221.0,530.0,-228.0,472.0,-181.0,10],[6,529.0,-79.0,583.0,-120.0,572.0,-143.0,587.0,-151.0,571.0,-189.0,492.0,-144.0,11]];
+export const BUILT = [[5.5,-51.0,-106.0,-28.0,-106.0,-28.0,-118.0,-51.0,-118.0,15]];

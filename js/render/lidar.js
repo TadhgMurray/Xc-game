@@ -479,6 +479,7 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   halswell: () => import('../data/built/halswell.js'),
   hardwick: () => import('../data/built/hardwick.js'),
   harkness: () => import('../data/built/harkness.js'),
+  harlow: () => import('../data/built/harlow.js'),
   hartranch: () => import('../data/built/hartranch.js'),
   haywardhs: () => import('../data/built/haywardhs.js'),
   hereford: () => import('../data/built/hereford.js'),
