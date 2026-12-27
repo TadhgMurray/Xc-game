@@ -467,6 +467,10 @@ try {
     // a team career invitation: ?team=CODE
     const params = new URLSearchParams(location.search);
     const team = params.get('team');
+    // from outside: a course's page (/courses/ID/: ?course=ID), or a shortcut (?go=career). Once: a reload is the menu again
+    const course = params.get('course'), go = params.get('go') ?? '';
+    if (course || go) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } }
+    if (course) CODE.quick().then((m) => m.quickRace(app, { course })).catch(loadFailed); else if (Object.hasOwn(GO, go)) GO[go](app);
     if (team) import('./ui/teamCareer.js').then((m) => m.teamInvite(app, team)).catch((e) => console.error(e));
     let seat = false; try { seat = !!sessionStorage.getItem('harrier.seat'); } catch { /* no storage */ }
     if (seat && !team && !params.has('join')) import('./ui/lobby.js').then((m) => m.backToRace(app)).catch((e) => console.error(e));

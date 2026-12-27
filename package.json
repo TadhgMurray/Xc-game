@@ -7,6 +7,7 @@
   "scripts": {
     "start": "npx --yes http-server -c-1 -p 8080 .",
     "build": "node scripts/build.mjs",
+    "site": "node scripts/site.mjs",
     "test": "node tests/sim.test.js",
     "inspect": "node tools/inspect.cjs",
     "typecheck": "tsc -p .",

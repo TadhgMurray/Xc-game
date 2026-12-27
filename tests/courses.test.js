@@ -96,7 +96,7 @@ test('career schedules only use real courses, and the new ones appear', () => {
   assert.equal(collegeCareerSchedule(penn, 1).find((e) => e.meet?.key === 'early').meet.course, 'lehigh', 'Mid-Atlantic colleges open at the Paul Short Run');
 });
 
-// Championship-strength fields, as the README calibration table, with the weather held fixed.
+// Championship-strength fields, as the table in docs/times.md, with the weather held fixed.
 function champWinner(id, div, D, level, seed = 1) {
   const course = courseById(id);
   const rng = new RNG(seed * 7 + 1);
