@@ -233,9 +233,10 @@ function setup(app, back) {
   /** @type {Setup} */
   const st = { tier: 'hs', sex: 'M', region: 'Northeast', school: 0, college: michigan(), build: 'contender', coach: 'Coach Reyes' };
   const render = () => setupPage(app, st, back ? 'Saved programs' : 'Menu');
-  render();
   const sync = () => { st.coach = val('#m-coach').trim() || st.coach; };
-  onPage({
+  // (the page and its buttons: the college picker has the page to itself while it's up)
+  const open = () => { render(); listen(); };
+  const listen = () => onPage({
     change: (t) => { sync(); if (t.id === 'm-school') { st.school = +t.value; render(); }
       if (t.id === 'm-region' && Object.hasOwn(HS, t.value)) { st.region = t.value; st.school = 0; render(); } },
     click: (b) => {
@@ -244,12 +245,13 @@ function setup(app, back) {
       const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
       if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; return render(); }
       if (k === 'sex' && (v === 'M' || v === 'F')) { st.sex = v; return render(); }
-      if (b.id === 'm-find') return schoolPick(app, { kind: 'job', title: 'Pick a college', back: 'Your new job', sex: st.sex, bothSexes: true, onBack: render,
-        onPick: (p, sex) => { st.sex = sex; st.college = COLS.findIndex((c) => `c${c[1]}` === p.id); render(); } });
+      if (b.id === 'm-find') return schoolPick(app, { kind: 'job', title: 'Pick a college', back: 'Your new job', sex: st.sex, bothSexes: true, onBack: open,
+        onPick: (p, sex) => { st.sex = sex; st.college = COLS.findIndex((c) => `c${c[1]}` === p.id); open(); } });
       if (b.dataset.build) { if (D.isBuild(b.dataset.build)) st.build = b.dataset.build; return render(); }
       if (b.id === 'm-go') hub(app, D.newDynasty({ tier: st.tier, sex: st.sex, region: st.region, team: /** @type {import('../game/manager.js').College} */ (/** @type {unknown} */ (st.tier === 'hs' ? HS[st.region][st.school] : COLS[st.college])), build: st.build, coach: st.coach }));
     },
   });
+  open();
 }
 
 // ---------------------------------------------------------------- hub
