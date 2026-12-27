@@ -133,6 +133,7 @@ await import('./routes.test.js');
 await import('./stretch.test.js');
 await import('./routeFiles.test.js');
 await import('./weather.test.js');
+await import('./forecast.test.js');
 // track events: the 800 in lanes, the mile, the steeplechase
 await import('./events.test.js');
 // training weeks, workouts, the season plan and team coaching
@@ -316,6 +317,9 @@ await import('./pick.test.js');
 await import('./clubs.test.js');
 await import('./homeCourse.test.js');
 await import('./startTimes.test.js');
+await import('./hours.test.js');
+await import('./sunLight.test.js');
+await import('./lightOver.test.js');
 await import('./pastRunners.test.js');
 await import('./stillToDo.test.js');
 await import('./yearWork.test.js');

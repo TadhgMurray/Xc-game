@@ -377,6 +377,40 @@ export function pxFieldSide(sc, ctx, s0, s1) {
   B.end(ctx, a);
 }
 
+const DOTS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/**
+ * The ground before a building past the field (sidePaint.js), in its picture: as the field's far edge is where they meet, and going on up from there, paler, in
+ * the field's own drier and greener patches, tufts and leaves. @param {Uint32Array} px the picture, w across @param {number} w @param {number} is the color
+ * that stands for ground in it @param {{ theme: Theme, air: string, foot: number, k: number, s: number, l: number, haze: number }} o foot: the row the field's edge is at; k: pixels a
+ * meter; s, l: where on the course's map its left side and its foot are; haze: how much of the air's color is over it at least
+ */
+export function pxBank(px, w, is, { theme, air, foot, k, s, l, haze }) {
+  const on = /** @type {number[]} */ ([]), STEP = 0.06, n = px.length;
+  for (let i = 0; i < n; i++) if (px[i] === is) on.push(i);
+  if (!on.length) return;
+  const abgr = (/** @type {string} */ c) => { const q = parseInt(c.slice(1), 16); return (0xff000000 | ((q & 255) << 16) | (q & 0xff00) | (q >> 16)) >>> 0; };
+  const pale = (/** @type {number} */ up) => clamp(Math.max(0.5, haze) + up * 0.018, 0, 0.72), T = ['#000000', theme.rough, '#ffffff'].map((c) => mix(theme.rough, c, 0.09));
+  /** @type {Map<number, number>} */ const C = new Map();
+  const col = (/** @type {number} */ tone, /** @type {number} */ h) => { const key = tone * 64 + h; let c = C.get(key); if (c === undefined) C.set(key, (c = abgr(mix(T[tone], air, h * STEP)))); return c; };
+  for (const i of on) {
+    const x = i % w, y = (i - x) / w, up = Math.max(0, foot - y) / k, dot = (DOTS[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+    px[i] = col(clamp(Math.floor(patch(s + x / k, l + up * 5, 31) * 3.4 - 0.7 + dot), 0, 2), Math.floor(pale(up) / STEP + dot));
+  }
+  const ground = new Uint8Array(n); for (const i of on) ground[i] = 1;
+  const seed = Math.round(s * 7 + l * 131);
+  for (const i of on) {
+    const r = rnd(i, seed);
+    // (its upper edge in blades, not a ruled line along the wall)
+    if (i >= w && !ground[i - w] && r > 0.55) px[i - w] = px[i];
+    if (r > 0.016) continue;
+    const x = i % w, y = (i - x) / w, up = Math.max(0, foot - y) / k, h = pale(up), M = shapeOf(theme, fieldKind(rnd(i, seed + 1), s + x / k, l + up * 5, false, !!theme.leaves, !!theme.dry), { u: rnd(i, seed + 2), v: rnd(i, seed + 3) }, false);
+    for (let j = 0; j < M.length; j += 5) for (let b = 0; b < M[j + 4]; b++) for (let a = 0; a < M[j + 3]; a++) {
+      const X = x + M[j + 1] + a, q = (y + M[j + 2] + b) * w + X;
+      if (X >= 0 && X < w && ground[q]) px[q] = abgr(mix(NAMES[M[j]], air, h));
+    }
+  }
+}
+
 /**
  * The course surface between a and b: tufts beside the running line, the line worn to earth or
  * churned to mud, pebbles, roots and leaves on the trails.
@@ -537,30 +571,6 @@ function zoneMarks(S, m, zone, off, half) {
 }
 
 // --- sky and distance -----------------------------------------------------------------------
-/**
- * A gradient as n flat bands (stops: [t, color] from y0 to y1), filling rows top..bottom, band
- * edges on whole art pixels (a: art pixels per unit).
- * @param {CanvasRenderingContext2D} ctx @param {[number, string][]} stops @param {number} y0 @param {number} y1
- * @param {[W: number, n: number, top: number, bottom: number, a?: number]} rest
- */
-export function bandFill(ctx, stops, y0, y1, ...[W, n, top, bottom, a = 1 / 3]) {
-  /** @param {number} t */
-  const at = (t) => {
-    let i = 0;
-    while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
-    const [ta, ca] = stops[i], [tb, cb] = stops[i + 1];
-    return mix(ca, cb, clamp((t - ta) / Math.max(1e-6, tb - ta), 0, 1));
-  };
-  /** @param {number} y */
-  const snap = (y) => Math.round(y * a) / a;
-  let prev = snap(top);
-  for (let k = 0; k <= n; k++) {
-    const yb = k === n ? bottom : snap(clamp(y0 + ((k + 0.5) / n) * (y1 - y0), top, bottom));
-    if (yb > prev) { ctx.fillStyle = at(k / n); ctx.fillRect(0, prev, W, yb - prev); }
-    prev = Math.max(prev, yb);
-  }
-}
-
 /** The backdrop tile in a few flat tones. @param {HTMLCanvasElement} backTile */
 export function flattenScene(backTile) { posterize(backTile, 6); }
 /**

@@ -249,7 +249,7 @@ function stopped(r, g, clear, cut) {
 /** The houses around a course (OpenStreetMap) that stand clear of it: one mapped over it (a finish tent, a stand, a footprint
  * a few meters out) was a wall across the way. @param {View} v @param {number[][]} blds @returns {number[][]} */
 export function clearHouses(v, blds) {
-  const clear = v.clearOf(), { X, Y, hwL, n: lap } = v.ways();
+  const clear = v.clearOf(), { X, Y, hwL, n: lap } = v.over();
   // (most are nowhere near it: the 64 m squares it comes within a square of)
   /** @type {Set<number>} */ const by = new Set(), sq = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / 64) * 100003 + Math.floor(y / 64);
   for (let p = 0; p < lap; p += 8) for (const i of [-64, 0, 64]) for (const j of [-64, 0, 64]) by.add(sq(X[p] + i, Y[p] + j));

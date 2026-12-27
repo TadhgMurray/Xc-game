@@ -49,7 +49,7 @@ test('houses as the race draws them: all a runner can see, and nothing else', ()
 test('a house by the course has windows one by one and one door, far off a band', () => {
   const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
   const box = (x, w, l) => [6, x, 90, x + w, 90, x + w, 90 + l, x, 90 + l], flat = () => 0;
-  const wide = (f) => Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), on = (b) => bldSolids([b], flat, 0, way, 275)[0].faces.filter((f) => f.decal && f.p[2][2] > 1);
+  const wide = (f) => Math.hypot(f.p[1][0] - f.p[0][0], f.p[1][1] - f.p[0][1]), on = (b) => { const F = bldSolids([b], flat, 0, way, 275)[0].faces, top = Math.max(...F.filter((f) => Math.abs(f.n[2]) < 0.1 && !f.decal).flatMap((f) => f.p.map((q) => q[2]))); return F.filter((f) => f.decal && f.p[2][2] > 1 && f.p[2][2] < top - 0.01); }; // (not a flat roof's edge)
   const doors = (L) => L.filter((f) => Math.abs(f.p[0][2]) < 0.01 && Math.abs(f.p[2][2] - 2.1) < 0.01), house = on(box(230, 10, 14)), hall = on(box(230, 20, 40)), far = on(box(420, 10, 14));
   assert.equal(doors(house).length, 1); assert.equal(doors(hall).length, 1);
   assert.ok(house.length > 6 && house.every((f) => wide(f) < 1.2), 'a house: narrow windows');
@@ -63,4 +63,16 @@ test('how a building looks: its roof and walls as known, a barn with its door al
   const cols = (s) => new Set(s.faces.map((f) => JSON.stringify(f.c))), plain = on(0), known = on(5 + 32), barn = on(5 + 32 + 256), decals = (s) => s.faces.filter((f) => f.decal && f.p[2][2] > 1).length;
   assert.deepEqual(known.foot, plain.foot); assert.equal(known.faces.length, plain.faces.length);
   assert.notDeepEqual(cols(known), cols(plain)); assert.equal(decals(barn), 1); assert.ok(decals(known) > 6);
+});
+
+test('a building looks like what the map says it is', () => {
+  const way = []; for (let i = 0; i < 200; i += 8) way.push(i, 0, 200, i, 200 - i, 200, 0, 200 - i);
+  const on = (use, levels = 0, shape = 0, high = 8) => bldSolids([[high, 240, 90, 252, 90, 252, 110, 240, 110, 5 + 32 + use * 256 + levels * 4096 + shape * 131072]], () => 0, 0, way, 275)[0].faces;
+  const lying = (F) => F.filter((f) => f.decal && f.p[2][2] > 1).length, top = (F) => Math.max(...F.flatMap((f) => f.p.map((q) => q[2])));
+  const [house, church, works, open] = [0, 4, 7, 8].map((u) => on(u));
+  assert.ok(lying(house) > lying(works), 'a works: no rows of windows'); assert.ok(lying(church) > 1);
+  assert.equal(lying(open), 0, 'a roof on posts: nothing to put a window in');
+  assert.ok(open.filter((f) => Math.abs(f.n[2]) < 0.1).every((f) => Math.max(...f.p.map((q) => Math.hypot(q[0] - f.p[0][0], q[1] - f.p[0][1]))) < 1 || Math.min(...f.p.map((q) => q[2])) > 4), 'and no walls');
+  assert.ok(lying(on(2, 2, 1, 12)) < lying(on(2, 4, 1, 12)), 'its stories as many as mapped');
+  assert.ok(top(on(0, 0, 1)) < top(on(0, 0, 2)) + 0.01, 'flat no higher than its ridge');
 });

@@ -54,11 +54,11 @@ const DO = {
       import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page), import('./render/bakeCache.js'), import('./render/buildPool.js'), import('./render/planted.js')]);
   },
   /** a race to come: its ground and its pictures begun, as the page does for one it draws itself (ahead.js)
-   * @param {{ course: any, D: number, n: number }} m */
-  async ahead({ course, D, n }) {
+   * @param {{ course: any, D: number, n: number, hour: import('./data/hours.js').Hour, wx?: import('./data/climate.js').WxKind | null }} m */
+  async ahead({ course, D, n, hour, wx }) {
     const [{ preloadChase }, , , , { aheadOf }, { loadLidar }] = await code;
     if (scene) return;
-    loadLidar(course.id); preloadChase(); aheadOf(course, D, n);
+    loadLidar(course.id); preloadChase(); aheadOf(course, D, n, hour, wx);
   },
   /** what any race over a course needs @param {{ id: string }} m */
   async load({ id }) {
