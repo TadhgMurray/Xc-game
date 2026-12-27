@@ -104,6 +104,7 @@ test('on a slope a building stands on its ground, and the bank cuts no window in
   for (const f of own) for (const q of [f.p[2], f.p[3]]) assert.ok(q[0] < 0 || q[0] > 20 ? q[2] < Math.max(0, land(q[0])) + 0.01 : Math.abs(q[2] - land(q[0])) < 0.01, 'and the land up to its wall all along');
   const ends = own.flatMap((f) => f.p.map((q) => q[0])); assert.ok(Math.min(...ends) < -8 && Math.max(...ends) > 28, 'and on past both its ends, lower and lower'); assert.ok(own[0].p[3][2] < 0.01 && own[own.length - 1].p[2][2] < 0.8);
   assert.ok(bank(t, (x) => (x > 9 && x < 12 ? 5 : 1), 0.3).every((f) => f.p[2][2] < 1.01), 'but no spike of it');
+  assert.ok(bank(t, (x) => (x > 9 && x < 11 ? 0 : 1), 0.3).filter((f) => f.p[3][0] > 0 && f.p[2][0] < 20).every((f) => f.p[2][2] > 0.99), 'and no slit'); assert.ok(Math.abs(t.z) < 0.01);
   const S = new Solids(); S.begin('house', 'one'); S.prism([[0, -40], [20, -40], [20, -28], [0, -28]], -0.5, 6, '#c02020');
   const window = (/** @type {number} */ x, /** @type {number} */ z) => S.face([[x, -27.95, z], [x, -27.95, z + 1.2], [x + 2, -27.95, z + 1.2], [x + 2, -27.95, z]].map((p) => /** @type {any} */ (p)), '#2020c0');
   window(1, 1); window(9, 1.5); window(9, 4.4); window(16, 4.4);

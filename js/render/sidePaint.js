@@ -163,6 +163,11 @@ function* stand(sc, B) {
   list.sort((p, q) => q.l - p.l);
   B.list = list;
 }
+/** a row of heights without its dips (way 1) or its rises (-1) narrower than 2r + 1 places @param {number[]} H @param {number} r @param {number} way @returns {number[]} */
+function level(H, r, way) {
+  const n = H.length, most = (/** @type {number[]} */ q) => way * Math.max(...q.map((h) => h * way)), wide = Array.from({ length: n + 2 * r }, (_, j) => most(H.slice(Math.max(0, j - 2 * r), j + 1)));
+  return H.map((_, i) => -way * Math.max(...wide.slice(i, i + 2 * r + 1).map((h) => -h * way)));
+}
 /**
  * The land along a building's front, as faces from it down to the lowest of it: on a slope its wall comes down to the ground, not into it or short of it. It goes on
  * a little past both ends, lower and lower: cut off with the wall it was a step, and what is between two buildings stood in a slot.
@@ -178,14 +183,13 @@ export function bank(t, land, deep, tilt = 0) {
     if (o === Infinity) continue;
     const [x, y] = at(u, o); G.push([u, o, land(x, y)]);
   }
-  // (a rise too narrow to be land, where a wall steps back and comes forward again, is left out: it stood up before the wall as a spike)
-  const reach = Math.round(5 / ((t.b - t.a) / n)), seen = G.map(([, o, z]) => z + o * tilt), low = new Map();
-  for (let j = -reach; j < G.length + reach; j++) low.set(j, Math.min(...seen.slice(Math.max(0, j - reach), Math.max(0, j + reach + 1))));
-  for (const [i, g] of G.entries()) { let up = -Infinity; for (let j = i - reach; j <= i + reach; j++) up = Math.max(up, low.get(j)); g[2] = up - g[1] * tilt; }
   const Z = G.length ? G.map((g) => g[2]) : t.foot.flat().map(([x, y]) => land(x, y));
   // (on the field beside the course the land is there already, as the course rises and falls: it stands halfway up that)
   if (!deep) { t.z = Z.reduce((a, z) => a + z, 0) / Z.length; return []; }
   t.z = Math.min(...Z);
+  // (what is too narrow to be land is left out: a slit where a post stands forward, a spike where a wall steps back and comes forward again)
+  const a1 = n / (t.b - t.a), seen = level(level(G.map(([, o, z]) => z + o * tilt), Math.round(1.6 * a1), 1), Math.round(5 * a1), -1);
+  for (const [i, g] of G.entries()) g[2] = seen[i] - g[1] * tilt;
   if (G.length) for (const [e, way] of /** @type {[number[], number][]} */ ([[G[0], -1], [G[G.length - 1], 1]])) for (let d = 0.8; d <= PAST; d += 0.8) {
     const u = e[0] + way * d, [x, y] = at(u, e[1]), g = [u, e[1], t.z - deep + Math.max(0, land(x, y) - t.z + deep) * (1 - (d / PAST) ** 2)];
     if (way > 0) G.push(g); else G.unshift(g);
