@@ -723,7 +723,7 @@ export class LiveWeather {
   state() {
     return { rain: this.rain, kind: this.kind, snowing: this.frozen && this.rain > 0.05, temp: this.temp,
         wind: this.wind, wet: this.wet,
-      snow: this.lain + (1 - this.lain) * this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6) };
+      snow: this.lain + (1 - this.lain) * this.snow, fog: this.fog, dark: clamp((this.fc.sky === 'clear' ? 0 : 0.15) + this.rain * 0.55, 0, 0.6), fell: this.fell };
   }
   chip() {
     const r = this.rain, w = this.wind.speed;

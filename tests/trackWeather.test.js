@@ -74,7 +74,7 @@ test('a run sent from a track is run again in its weather, and gets no board of 
 });
 
 test('the track is wet with the rain of the race, not with last week\'s, and never indoors', () => {
-  const sc = (/** @type {any} */ course, /** @type {any} */ st, fell = 0) => /** @type {any} */ ({ course, race: { weather: { state: () => ({ rain: 0, dark: 0, snowing: false, ...st }), fell } }, theme: { sky: ['#6fa8dc', '#cfe2f3'] } });
+  const sc = (/** @type {any} */ course, /** @type {any} */ st, fell = 0) => /** @type {any} */ ({ course, race: { weather: { state: () => ({ rain: 0, dark: 0, snowing: false, fell, ...st }) } }, theme: { sky: ['#6fa8dc', '#cfe2f3'] } });
   assert.equal(trackWet(sc(HAYWARD, {})), 0);
   assert.ok(trackWet(sc(HAYWARD, { rain: 0.7 })) > 0.7); assert.ok(trackWet(sc(HAYWARD, {}, 0.2)) > 0.3, 'after it stopped');
   assert.equal(trackWet(sc(IN[0], { rain: 0.7 })), 0); assert.equal(trackWet(sc(HAYWARD, { rain: 0.7, snowing: true })), 0);

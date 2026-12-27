@@ -11,7 +11,7 @@ import { clamp } from '../util.js';
 /** @typedef {import('./sceneTypes.js').SceneRace} SceneRace */
 /** @typedef {import('./sceneTypes.js').SceneRunner} SceneRunner */
 /** @typedef {import('../sim/types.js').Wind} Wind */
-/** @typedef {{ rain: number, kind: string, snowing: boolean, temp: number, wind: Wind, wet: number, snow: number, fog: number, dark: number }} Sky */
+/** @typedef {{ rain: number, kind: string, snowing: boolean, temp: number, wind: Wind, wet: number, snow: number, fog: number, dark: number, fell: number }} Sky */
 /** how the page has the scene set, but for what goes with the places
  * @typedef {{ timeScale: number, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
  *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
@@ -38,7 +38,7 @@ export const drawable = (race) => !race.onCourse;
 export function pictureOf(race) {
   return {
     steeple: race.steeple ?? null, cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, hour: hourOf(race), seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
-    player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events } : null,
+    player: race.player?.idx ?? -1, live: race.weather ? { fc: race.weather.fc, events: race.weather.events, lain: race.weather.lain, canSnow: race.weather.canSnow } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
     // (a relay: each team's runners, in the order they run, and its baton's color)
     legs: 'figures' in race ? race.runners.map((r) => ({ baton: r.baton ?? r.relay?.fumble?.col, by: (r.relay?.legs ?? []).map((l) => ({ ath: l.ath, ph: { cs: l.ph.cs } })) })) : null,
@@ -58,7 +58,7 @@ export function raceFrom(q) {
     curPlace: r.curPlace, place: r.place, done: false, bonk: false, fall: null, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
     vEq: 0, ph: r.ph, lean: 0, time: null, nj: 0, out: undefined,
   }))));
-  /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
+  /** @type {Sky} */ const sky = { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0, fell: 0 };
   const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, hour: q.hour, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
     player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), weather: q.live ? { ...q.live, state: () => sky } : null, sky,
     done: false, steeple: q.steeple, cuts: q.cuts, onCourse: null,
@@ -83,7 +83,7 @@ export function pack(A, race, set, dt, look, side = false) {
   if (w) {
     const st = w.state();
     A[13] = st.rain; A[14] = KINDS.indexOf(st.kind); A[15] = st.snowing ? 1 : 0; A[16] = st.temp; A[17] = st.wind.speed; A[18] = st.wind.to;
-    A[19] = st.wet; A[20] = st.snow; A[21] = st.fog; A[22] = st.dark;
+    A[19] = st.wet; A[20] = st.snow; A[21] = st.fog; A[22] = st.dark; A[26] = st.fell;
   }
   let o = HEAD;
   for (let i = 0; i < R.length; i++) {
@@ -151,7 +151,7 @@ export function unpack(A, race, set, look) {
   if (g) { g.s = A[9]; g.l = g.vl = A[10]; g.v = A[11]; g.done = A[12] > 0; }
   if (w) {
     w.rain = A[13]; w.kind = KINDS[A[14]] ?? 'rain'; w.snowing = A[15] > 0; w.temp = A[16]; w.wind.speed = A[17]; w.wind.to = A[18];
-    w.wet = A[19]; w.snow = A[20]; w.fog = A[21]; w.dark = A[22];
+    w.wet = A[19]; w.snow = A[20]; w.fog = A[21]; w.dark = A[22]; w.fell = A[26];
   }
   let o = HEAD;
   for (let i = 0; i < R.length; i++) {

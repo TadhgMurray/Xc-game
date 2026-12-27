@@ -10,7 +10,7 @@ export function trackWet(sc) {
   const X = sc.course.track && !sc.course.indoor ? sc.race.weather : null;
   if (!X) return 0;
   const st = X.state();
-  return st.snowing ? 0 : clamp(st.rain * 1.1 + X.fell * 2.4, 0, 1);
+  return st.snowing ? 0 : clamp(st.rain * 1.1 + st.fell * 2.4, 0, 1);
 }
 /** the surface's color, wet @param {string} col @param {number} w trackWet @param {string} sky @param {number} [k] how much of the sky it shows, 0 near to 1 far off */
 export const wetColor = (col, w, sky, k = 0) => (w > 0.02 ? mix(shade(col, -0.24 * w), sky, w * (0.05 + 0.33 * clamp(k, 0, 1))) : col);
