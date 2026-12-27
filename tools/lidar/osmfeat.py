@@ -34,7 +34,7 @@ ap.add_argument('--breach', type=float, default=None, help='buildings only withi
 ap.add_argument('--sreach', type=float, default=None, help='streets (kind s) only within this of the course (default --reach)')
 ap.add_argument('--minarea', type=float, default=0, help='drop buildings smaller than this (m2)')
 ap.add_argument('--apt', type=float, default=10, help='an apartment house without a height on the map is this high (m; 8 or less: a town house, with its own pitched roof)')
-ap.add_argument('--clear', type=float, default=8, help='buildings: keep this clear of the course line (m)')
+ap.add_argument('--clear', type=float, default=3, help='buildings: keep this clear of the course line (m); a wall further off is really beside the way')
 ap.add_argument('--rclear', type=float, default=3, help='roads, railways: keep their edge this clear of the course line (m)')
 ap.add_argument('--water', type=float, default=0, help='ponds, lakes and rivers within this of the course too (m; 0: none, as the courses before Plouay)')
 ap.add_argument('--wclear', type=float, default=6, help='water: keep its edge this clear of the course line (m)')

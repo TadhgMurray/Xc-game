@@ -116,7 +116,7 @@ const USAGE = [
 
 /** Proper names (and identifiers quoted in prose) that keep their spelling. */
 const ALLOW = [
-  /National Aquatic Centre/, /Osage Centre/, /Kerb(s)?\b(?= Tracker)/, /Parliament Hill/, /Holyrood/, /English National/, /World Athletics/,
+  /National Aquatic Centre/, /Licence Ouverte/, /Osage Centre/, /Kerb(s)?\b(?= Tracker)/, /Parliament Hill/, /Holyrood/, /English National/, /World Athletics/,
   /European Athletics/, /Athletics (Ireland|Kenya|Australia|Canada|Weekly|Federation of India)/, /UK Athletics/, /Scottish Athletics/,
   /Irish Athletics/, /Northern Ireland Athletics/, /Welsh Athletics/, /Royal Spanish Athletics Federation/, /Athletics Association/,
   /Athletics Club/, /Athletics Championships/, /Commonwealth Games/, /\bFirst Round\b/, /national_lidar_programme/, /LIDAR Programme/i, /Autumn(?=, )/, /Autumn Tanner/, /Favour(?=, )/,
