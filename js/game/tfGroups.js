@@ -1,7 +1,8 @@
 // The event groups of track and field: what each one is, the types of athlete in it, and what it does in a high school fall.
 // A career with no group is a distance career, as every career was before (docs/tf-career.md).
 
-import { HJ, PV, LJ, TJ, SP, DT, HT, JT, HEP, DEC, H100, H110, H300, H400, kindOf } from '../data/events.js';
+import { HJ, PV, LJ, TJ, SP, DT, HT, JT, HEP, DEC, H100, H110, H300, H400 } from '../data/events.js';
+import { isHeld } from '../data/eventRules.js';
 
 /** @typedef {'spr' | 'jmp' | 'thr' | 'mul'} Grp a career's event group (distance: none) */
 /** @typedef {'dist' | Grp} AnyGrp */
@@ -33,14 +34,6 @@ export function setTf(tf, k, v) {
   if (isBody(k)) tf[k] = x; else tf.tec[k] = x;
 }
 
-/** Whose event it is. @param {number | string} ev @returns {AnyGrp} */
-export function groupOf(ev) {
-  const k = kindOf(ev);
-  if (!k) return 'dist';
-  if (k === 'multi') return 'mul';
-  if (k === 'throw') return 'thr';
-  return k === 'sprint' || k === 'hurdles' ? 'spr' : 'jmp';
-}
 /** @typedef {{ label: string, sub: string, who: string, coach: string }} GroupDef who: one of them */
 /** @type {Record<AnyGrp, GroupDef>} */
 export const GROUPS = {
@@ -54,19 +47,39 @@ export const GRPS = /** @type {Grp[]} */ (['spr', 'jmp', 'thr', 'mul']);
 /** @param {unknown} g @returns {g is Grp} */
 export const isGrp = (g) => GRPS.includes(/** @type {Grp} */ (g));
 
-/** The hurdles run outdoors, by level and sex: the sprint and the long one. @param {Tier} tier @param {Sex} sex */
-export const hurdlesOf = (tier, sex) => [sex === 'F' ? H100 : H110, tier === 'hs' ? H300 : H400];
+/** Does a high school in this state do this event outdoors? With no state named, yes. @param {number} ev @param {Sex} sex @param {string | null} [state] */
+const stateHas = (ev, sex, state) => !state || isHeld(ev, { tier: 'hs', state, sex });
+/** The hurdles run outdoors: the sprint and the long one. @param {Tier} tier @param {Sex} sex @param {string | null} [state] a high school's: a few run the 400 */
+export const hurdlesOf = (tier, sex, state) => [sex === 'F' ? H100 : H110, tier === 'hs' && !(state && stateHas(H400, sex, state)) ? H300 : H400];
 
 /**
  * The events a group can take up, outdoors. The hammer comes with college: few high schools throw it.
- * @param {Grp} g @param {Tier} tier @param {Sex} sex @returns {number[]}
+ * @param {Grp} g @param {Tier} tier @param {Sex} sex @param {string | null} [state] a high school's: not every state has the javelin, the vault or the triple jump @returns {number[]}
  */
-export function groupEvents(g, tier, sex) {
-  if (g === 'spr') return [100, 200, 400, ...hurdlesOf(tier, sex)];
-  if (g === 'jmp') return [LJ, TJ, HJ, PV];
-  if (g === 'thr') return tier === 'hs' ? [SP, DT, JT] : [SP, DT, HT, JT];
+export function groupEvents(g, tier, sex, state = null) {
+  if (g === 'spr') return [100, 200, 400, ...hurdlesOf(tier, sex, state)];
+  if (g === 'jmp') return [LJ, TJ, HJ, PV].filter((e) => tier !== 'hs' || stateHas(e, sex, state));
+  if (g === 'thr') return tier === 'hs' ? [SP, DT, JT].filter((e) => stateHas(e, sex, state)) : [SP, DT, HT, JT];
   return [sex === 'F' ? HEP : DEC];
 }
+
+/**
+ * A distance runner's scale (js/game/fields.js: 50 high school, 69 college, 84 pro) on the one the event ratings use, where 80 is
+ * a state champion and 88 the 8th at the NCAA. Careers and teams reckon in the first; only the ratings themselves (ath.tf) are in the second.
+ * @type {[number, number][]}
+ */
+const SCALE = [[0, 0], [35, 40], [50, 59], [60, 70], [69, 79], [76, 85.5], [84, 91], [90, 95], [99, 99]];
+/** @param {number} x @param {0 | 1} from */
+function along(x, from) {
+  const v = Math.max(0, Math.min(99, x)), i = Math.max(1, SCALE.findIndex((p) => v <= p[from])), a = SCALE[i - 1], b = SCALE[i], to = 1 - from;
+  return a[to] + (b[to] - a[to]) * (v - a[from]) / (b[from] - a[from]);
+}
+/** @param {number} level */
+export const toEv = (level) => along(level, 0);
+/** The ratings an all-rounder has, all of them, to be this good at a multi: lower than a specialist's one. @param {number} rating */
+export const allRound = (rating) => rating * 0.87 - Math.max(0, rating - 88) * 0.25;
+/** @param {number} rating */
+export const fromEv = (rating) => along(rating, 1);
 
 /** The technique an event is made of, the most of it first. @type {Partial<Record<number, Tec[]>>} */
 const TEC_OF = { 100: ['start'], 200: ['start'], 400: ['start'], [H100]: ['hurdle', 'start'], [H110]: ['hurdle', 'start'],

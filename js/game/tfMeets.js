@@ -3,9 +3,10 @@
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { makeAthlete } from '../sim/athlete.js';
-import { normalMark } from '../sim/eventRatings.js';
-import { quickEvent } from '../sim/quickEvent.js';
-import { HJ, PV, LJ, TJ, SP, DT, HT, WT, JT, HEP, DEC, PEN, HEPI, H60, H100, H110, H300, H400, isMulti, isField, biggerWins } from '../data/events.js';
+import { normalMark, eventLevel } from '../sim/eventRatings.js';
+import { programOf } from '../data/eventRules.js';
+import { quickEvent } from '../sim/meetEvent.js';
+import { HJ, PV, LJ, TJ, SP, DT, HT, WT, JT, HEP, DEC, PEN, HEPI, H55, H60, H100, H110, H300, H400, isMulti, isField, biggerWins, groupOf } from '../data/events.js';
 import { isBetter } from '../data/marks.js';
 import { NameBook } from '../sim/naming.js';
 import { indoorSchedule, hasIndoor } from './indoor.js';
@@ -13,7 +14,7 @@ import { trackSchedule, ncaaRegion } from './track.js';
 import { BASE_LEVEL, teamPool } from './fields.js';
 import { stateTeams } from './homeState.js';
 import { PROGRAMS, programsFor, confMembers, divOf, prestigeOf } from './programs.js';
-import { BODY4, TECS, groupEvents, groupOf } from './tfGroups.js';
+import { BODY4, TECS, groupEvents, toEv, fromEv, allRound } from './tfGroups.js';
 import * as K from './career.js';
 
 /** @typedef {import('./career.js').Career} Career */
@@ -35,41 +36,53 @@ import * as K from './career.js';
 export const flatTf = (x) => ({ vel: x, pow: x, spr: x, hold: x, tec: { start: x, hurdle: x, high: x, vault: x, horiz: x, shot: x, disc: x, hammer: x, jav: x } });
 /** @type {Map<string, number[]>} */
 const TABLE = new Map();
-/** The mark of someone with every rating at `level`. @param {number} ev @param {Sex} sex @param {number} level */
-export function markAt(ev, sex, level) {
-  const T = table(ev, sex), x = clamp(level, 0, 99), i = Math.min(98, Math.floor(x));
+/** The mark of someone at a level (a runner's scale, js/game/tfGroups.js toEv). @param {number} ev @param {Sex} sex @param {number} level @param {Tier} [tier] high schools throw lighter things */
+export function markAt(ev, sex, level, tier = 'college') {
+  const T = table(ev, sex, tier), x = clamp(level, 0, 99), i = Math.min(98, Math.floor(x));
   return T[i] + (T[i + 1] - T[i]) * (x - i);
 }
-/** @param {number} ev @param {Sex} sex */
-function table(ev, sex) {
-  const key = `${sex}${ev}`, had = TABLE.get(key);
+/** @param {number} ev @param {Sex} sex @param {Tier} tier */
+function table(ev, sex, tier) {
+  const divKey = K.divFor(tier, sex), key = `${divKey}${ev}`, had = TABLE.get(key);
   if (had) return had;
-  const a = { end: 40, spd: 40, hil: 40, mud: 40, kck: 40, iq: 40, con: 40 };
-  const T = Array.from({ length: 100 }, (_, x) => Number(normalMark(/** @type {any} */ ({ id: 'flat', sex, a: { ...a, end: x, spd: x, kck: x, con: x }, tf: flatTf(x) }), ev)));
+  const T = Array.from({ length: 100 }, (_, x) => {
+    const q = isMulti(ev) ? allRound(toEv(x)) : toEv(x), r = 18 + 0.55 * q; // (nobody in these events runs as well as they do the rest)
+    return Number(normalMark(/** @type {any} */ ({ id: 'flat', sex, a: { end: r, spd: r, hil: 40, mud: 40, kck: r, iq: 40, con: r }, tf: flatTf(q) }), ev, { divKey }));
+  });
   TABLE.set(key, T);
   return T;
 }
-/** How good a mark is, on the scale the ratings use: the level of someone who does it on an ordinary day. @param {number} ev @param {Sex} sex @param {number | null | undefined} v */
-export function levelOf(ev, sex, v) {
+/** How good a mark is: the level of someone who does it on an ordinary day. @param {number} ev @param {Sex} sex @param {number | null | undefined} v @param {Tier} [tier] */
+export function levelOf(ev, sex, v, tier = 'college') {
   if (v == null) return 0;
   let lo = 0, hi = 99;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (isBetter(ev, markAt(ev, sex, m), v)) hi = m; else lo = m; }
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (isBetter(ev, markAt(ev, sex, m, tier), v)) hi = m; else lo = m; }
   return Math.round(lo * 10) / 10;
 }
-/** @param {{ id: string, sex: string, tf?: unknown, a: unknown }} ath @param {number} ev */
-export const evLevel = (ath, ev) => levelOf(ev, ath.sex === 'F' ? 'F' : 'M', normalMark(/** @type {any} */ (ath), ev));
+/** The level someone's ratings put them at in an event. @param {{ id: string, sex: string, tf?: unknown, a: unknown }} ath @param {number} ev */
+export function evLevel(ath, ev) {
+  const a = /** @type {any} */ (ath), sex = ath.sex === 'F' ? 'F' : 'M';
+  return isMulti(ev) ? levelOf(ev, sex, normalMark(a, ev, { divKey: K.divFor('college', sex) })) : fromEv(eventLevel(a, ev));
+}
 
 // --- events ----------------------------------------------------------------------------------
-/** What an outdoor event is indoors (undefined: nothing). @type {Record<number, number | undefined>} */
-const INDOORS = { 100: 60, 200: 200, 400: 400, [H100]: H60, [H110]: H60, [H300]: 400, [H400]: 400, [LJ]: LJ, [TJ]: TJ, [HJ]: HJ, [PV]: PV,
-  [SP]: SP, [DT]: SP, [JT]: SP, [HT]: WT, [HEP]: PEN, [DEC]: HEPI };
-/** @param {number} ev @param {Tier} tier */
-const indoorOf = (ev, tier) => {
-  if (tier === 'hs' && isMulti(ev)) return undefined;
-  return ev === DT && tier !== 'hs' ? WT : INDOORS[ev];
-};
-/** Every single event at a level, in the order of a meet's program. @param {Tier} tier @param {Sex} sex @param {boolean} indoor */
-export function allEvents(tier, sex, indoor) {
+/** What an outdoor event is indoors, the likeliest first (undefined: nothing). @type {Record<number, number[] | undefined>} */
+const INDOORS = { 100: [60, 55], 200: [200, 300], 300: [300, 400], 400: [400, 300], [H100]: [H60, H55], [H110]: [H60, H55], [H300]: [400, 300], [H400]: [400, 300], [LJ]: [LJ], [TJ]: [TJ], [HJ]: [HJ], [PV]: [PV],
+  [SP]: [SP], [DT]: [WT, SP], [JT]: [SP], [HT]: [WT], [HEP]: [PEN], [DEC]: [HEPI] };
+/** @param {number} ev @param {{ tier: Tier, sex: Sex, state?: string | null }} c @param {Meet} meet */
+function indoorOf(ev, c, meet) {
+  if (isMulti(ev)) return c.tier === 'hs' ? undefined : INDOORS[ev]?.[0];
+  const held = allEvents(c.tier, c.sex, true, stateOf(c, meet));
+  return INDOORS[ev]?.find((e) => held.includes(e));
+}
+/** The meets a high school goes to outside its state. */
+const AWAY = ['tnats', 'inbni', 'tarcadia', 'trelays'];
+/** Whose program a meet has. @param {{ tier: Tier, state?: string | null }} c @param {Meet} meet */
+export const stateOf = (c, meet) => (c.tier === 'hs' && !AWAY.includes(meet.key) ? c.state ?? null : null);
+/** Every single event at a level, in the order of a meet's program. @param {Tier} tier @param {Sex} sex @param {boolean} indoor @param {string | null} [state] a high school's @returns {number[]} */
+export function allEvents(tier, sex, indoor, state = null) {
+  const own = tier === 'hs' && state ? /** @type {number[]} */ (programOf({ tier, state, indoor, sex }).filter((e) => typeof e === 'number' && !isMulti(e))) : [];
+  if (own.length) return own;
   if (indoor) return [60, H60, 200, 400, HJ, PV, LJ, TJ, SP, ...(tier === 'hs' ? [] : [WT])];
   return [100, sex === 'F' ? H100 : H110, 200, 400, tier === 'hs' ? H300 : H400, HJ, PV, LJ, TJ, SP, DT, ...(tier === 'hs' ? [] : [HT]), JT];
 }
@@ -87,24 +100,24 @@ function spread(evs, good, n) {
 /**
  * What someone would do at a meet, from the events they've picked for the season. A multi takes the place of everything else
  * where there is one; elsewhere a multi-eventer does the best of its events alone.
- * @param {{ tier: Tier, sex: Sex }} c @param {Meet} meet @param {number[]} evs @param {(ev: number) => number} good how good they are at one
+ * @param {{ tier: Tier, sex: Sex, state?: string | null }} c @param {Meet} meet @param {number[]} evs @param {(ev: number) => number} good how good they are at one
  * @returns {number[]}
  */
 export function meetEvents(c, meet, evs, good) {
   const multi = evs.find(isMulti), singles = evs.filter((e) => !isMulti(e));
   if (multi) {
-    const m = meet.indoor ? indoorOf(multi, c.tier) : multi;
+    const m = meet.indoor ? indoorOf(multi, c, meet) : multi;
     if (m && MULTI_AT.includes(meet.key) && (c.tier !== 'hs' || !meet.indoor)) return [m];
     if (meet.needs || c.tier === 'pro') return [];
-    if (!singles.length) singles.push(...spread(allEvents(c.tier, c.sex, false), good, c.tier === 'hs' ? 3 : 2));
+    if (!singles.length) singles.push(...spread(allEvents(c.tier, c.sex, false, stateOf(c, meet)), good, c.tier === 'hs' ? 3 : 2));
   }
-  const out = meet.indoor ? singles.map((e) => indoorOf(e, c.tier)) : singles;
+  const out = meet.indoor ? singles.map((e) => indoorOf(e, c, meet)) : singles;
   return [...new Set(out.filter((e) => e !== undefined))].slice(0, MAX_EVENTS[c.tier]);
 }
-/** The events someone can pick: their group's own, and in high school any other group's too. @param {Grp} g @param {Tier} tier @param {Sex} sex */
-export function pickable(g, tier, sex) {
-  const own = groupEvents(g, tier, sex);
-  return tier === 'pro' ? own : [...own, ...allEvents(tier, sex, false).filter((e) => !own.includes(e))];
+/** The events someone can pick: their group's own, and in high school any other group's too. @param {Grp} g @param {Tier} tier @param {Sex} sex @param {string | null} [state] */
+export function pickable(g, tier, sex, state = null) {
+  const own = groupEvents(g, tier, sex, state);
+  return tier === 'pro' ? own : [...own, ...allEvents(tier, sex, false, state).filter((e) => !own.includes(e))];
 }
 
 // --- the calendar ----------------------------------------------------------------------------
@@ -168,7 +181,7 @@ export const strengthLevel = (strength) => BASE_LEVEL.college - 2 + (strength - 
 /** The teams a meet draws on. @param {Career} c @param {Meet} meet @returns {Team[]} */
 export function teamsAt(c, meet) {
   if (c.tier === 'hs') {
-    const st = c.state && !['tnats', 'inbni', 'tarcadia', 'trelays'].includes(meet.key) ? stateTeams(c.state, meet.key === 'tconf' || meet.key === 'iconf' ? c.team.id : undefined) : [];
+    const st = c.state && !AWAY.includes(meet.key) ? stateTeams(c.state, meet.key === 'tconf' || meet.key === 'iconf' ? c.team.id : undefined) : [];
     return st.length > 3 ? st : teamPool('hs', meet.big || meet.key.endsWith('nats') || meet.key === 'inbni' ? null : c.region);
   }
   if (c.tier === 'pro') return meet.clubs || (meet.champ === 'National') ? [] : teamPool('pro');
@@ -184,10 +197,10 @@ export function teamsAt(c, meet) {
 /** Someone of a level, better at some things than others. @param {RNG} rng @param {{ sex: Sex, level: number, ev: number, tier: Tier, book: NameBook, team?: Team, region?: string | null }} o @returns {Entrant} */
 export function entrant(rng, { sex, level, ev, tier, book, team, region = null }) {
   const x = makeAthlete(rng, { sex, level: 45, tier, book, region, nation: team?.nation ?? (tier === 'pro' ? 'USA' : null), age: { hs: 17, college: 20, pro: 26 }[tier] });
-  const n = (sd = 3) => clamp(level + rng.normal(0, sd), 5, 98);
+  const n = (sd = 3) => clamp((isMulti(ev) ? allRound(toEv(level)) : toEv(level)) + rng.normal(0, sd), 5, 99);
   const tf = /** @type {Tf} */ ({ vel: n(), pow: n(), spr: n(), hold: n(), tec: Object.fromEntries(TECS.map((k) => [k, n(4)])) });
   // (what they are best at is this event: put them where the level says)
-  const off = level - evLevel({ id: x.id, sex, tf, a: x.a }, ev);
+  const off = toEv(level) - toEv(evLevel({ id: x.id, sex, tf, a: x.a }, ev));
   for (const k of BODY4) tf[k] = clamp(tf[k] + off, 1, 99);
   for (const k of TECS) tf.tec[k] = clamp(tf.tec[k] + off, 1, 99);
   return { id: x.id, first: x.first, last: x.last, sex, tf, a: x.a, ...(team ? { team } : {}) };
@@ -220,6 +233,8 @@ export function fieldFor(c, meet, ev, foes = []) {
   return out;
 }
 
+/** As the event's engine takes them. @param {Entrant} ath */
+export const asEntrant = (ath) => ({ ath, teamId: ath.team?.id ?? null });
 /**
  * An event at a meet, at once: you with `day` (form, as a share of your mark) or with a mark you made yourself, and the rest.
  * @param {Career} c @param {Meet} meet @param {number} ev
@@ -228,15 +243,15 @@ export function fieldFor(c, meet, ev, foes = []) {
 export function runEvent(c, meet, ev, { me, day = 0, others, given = null }) {
   const who = me ? [me, ...others] : others, seed = hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:r`);
   const mine = me ? { ...me, tf: shifted(me, ev, day) } : null;
-  const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, entrants: mine ? [mine, ...others] : others, seed,
-    ...(given && me ? { given: { 0: given } } : {}) });
+  const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
+    ...(given && me ? { given: { 0: { ...given, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) });
   return { ev, rows: /** @type {EvRow[]} */ (r.rows), who };
 }
 /** Your ratings on a good or a bad day: a day worth 1% is worth 1% of the mark. @param {Entrant} me @param {number} ev @param {number} day @returns {Tf} */
 function shifted(me, ev, day) {
   if (!day) return me.tf;
-  const now = Number(normalMark(/** @type {any} */ (me), ev)), k = isMulti(ev) || isField(ev) ? 1.6 : 1;
-  const want = now * (1 + (biggerWins(ev) ? 1 : -1) * day * k), d = levelOf(ev, me.sex, want) - levelOf(ev, me.sex, now);
+  const now = markAt(ev, me.sex, evLevel(me, ev)), k = isMulti(ev) || isField(ev) ? 1.6 : 1;
+  const want = now * (1 + (biggerWins(ev) ? 1 : -1) * day * k), d = toEv(levelOf(ev, me.sex, want)) - toEv(levelOf(ev, me.sex, now));
   /** @type {Tf} */
   const tf = { ...me.tf, tec: { ...me.tf.tec } };
   for (const b of BODY4) tf[b] = clamp(tf[b] + d, 1, 99);

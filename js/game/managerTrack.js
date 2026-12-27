@@ -34,6 +34,7 @@ import { awardFor } from './ceremony.js';
 import * as CR from './careerRelay.js';
 import { closePart } from './managerHonours.js';
 import * as CO from './coaching.js';
+import { stateOf } from './tfMeets.js';
 import { teamMeet, champEvents, evGroup, TEAM_MEETS } from './tfTeam.js';
 import { teamsIn } from './tfCareer.js';
 
@@ -624,9 +625,9 @@ function collegeList(d) {
 const whole = (d, meet) => TEAM_MEETS.includes(meet.key) && d.season >= (d.allEv ?? 1);
 /** The team score: the races you ran as they went, everything else worked out from how good each school is. @param {Dynasty} d @param {TrackMeet} meet @param {MeetDay} tm @returns {Line} */
 function teamTitle(d, meet, tm) {
-  const evs = tm.races.filter((r) => tm.done[r.k]).map((r) => r.relay ?? r.ev), none = champEvents(d.tier, d.sex, !!meet.indoor).filter((e) => evGroup(e) === 'dist' && !evs.includes(e));
+  const evs = tm.races.filter((r) => tm.done[r.k]).map((r) => r.relay ?? r.ev), none = champEvents(d.tier, d.sex, !!meet.indoor, stateOf(d, meet)).filter((e) => evGroup(e) === 'dist' && !evs.includes(e));
   const c = /** @type {TCareer} */ (/** @type {unknown} */ ({ ...teamView(d), prog: d.team.id }));
-  const { teams } = teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, teams: teamsIn(c, meet), seed: hashStr(`${d.seed}:${d.season}:${meet.key}`), divKey: divOf(d), myTeam: d.team.id, mine: Object.fromEntries(none.map((e) => [String(e), []])), known: { evs, pts: tm.pts } });
+  const { teams } = teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: stateOf(d, meet), teams: teamsIn(c, meet), seed: hashStr(`${d.seed}:${d.season}:${meet.key}`), divKey: divOf(d), myTeam: d.team.id, mine: Object.fromEntries(none.map((e) => [String(e), []])), known: { evs, pts: tm.pts } });
   const mine = teams.find((t) => t.id === d.team.id);
   if (!mine) return { t: '' };
   if (mine.place === 1) d.trophies.push({ s: d.season, label: `${meet.name}, team title`, place: 1 });

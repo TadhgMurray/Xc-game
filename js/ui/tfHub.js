@@ -116,7 +116,7 @@ function teamPanel(c) {
 }
 /** The events for the season, picked with chips. @param {TCareer} c */
 function eventPicker(c) {
-  const can = M.pickable(c.grp, c.tier, c.sex), on = c.tf.events;
+  const can = M.pickable(c.grp, c.tier, c.sex, c.state), on = c.tf.events;
   return `<div class="chips tf-evs">${can.map((e) => `<button class="chip ${on.includes(e) ? 'on' : ''}" data-ev="${e}" aria-pressed="${on.includes(e)}">${esc(eventName(e))}</button>`).join('')}</div>`;
 }
 /** @param {TCareer} c */

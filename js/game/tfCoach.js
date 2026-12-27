@@ -5,7 +5,7 @@
 // In high school the sprints coach has the jumps and the multis too. In college they're their own job: JUMPS_APART says so, and set to
 // false they go to the sprints coach there as well.
 
-import './career.js'; // (first: the modules under it lead back to one another)
+import * as K from './career.js'; // (first: the modules under it lead back to one another)
 import { RNG, clamp, hashStr, ordinal } from '../util.js';
 import { isMulti, SC3000, JT } from '../data/events.js';
 import { asMark, isBetter, isWindy, markOf } from '../data/marks.js';
@@ -118,7 +118,7 @@ function newKid(rng, d, { g, yr, level, book, n, id }) {
 /** What someone does, by their type and their place in the group, so that every event has somebody. @param {TfTeam} d @param {AnyGrp} g @param {string} type @param {number} n @returns {number[]} */
 function eventsFor(d, g, type, n) {
   if (g === 'dist') { const L = DIST[d.tier]; return [L[n % L.length], L[(n + 1) % L.length]]; }
-  const E = groupEvents(g, d.tier, d.sex), H = hurdlesOf(d.tier, d.sex);
+  const E = groupEvents(g, d.tier, d.sex, d.state), H = hurdlesOf(d.tier, d.sex, d.state);
   if (g === 'mul') return d.tier === 'hs' ? [H[0], E[0]] : [E[0]];
   if (g === 'spr') { if (type === 'hurdler') return [H[n % 2], H[(n + 1) % 2]]; if (type === 'long') return [400, 200]; return type === 'starter' ? [100, 200] : [200, 100]; }
   const i = n % E.length;
@@ -155,11 +155,11 @@ function takeOver(d) {
   }
   if (d.job === 'head') { d.focus = null; hireList(d); }
   d.career.push({ id: d.team.id, name: d.team.name, colors: d.team.colors, tier: d.tier, sex: d.sex, from: d.season, job: d.job });
-  for (const k of d.roster) firstBests(k);
+  for (const k of d.roster) firstBests(d, k);
 }
-/** What someone has done before they came: a mark in each of their events. @param {Kid} k */
-function firstBests(k) {
-  for (const ev of k.evs) { const v = levelIn(k, ev) - 1; k.prs[ev] = { ...asBest(ev, k.g === 'dist' ? timeAt(ev, k.sex, v) : M.markAt(ev, k.sex, v)), s: 0, meet: '' }; }
+/** What someone has done before they came: a mark in each of their events. @param {TfTeam} d @param {Kid} k */
+function firstBests(d, k) {
+  for (const ev of k.evs) { const v = levelIn(k, ev) - 1; k.prs[ev] = { ...asBest(ev, k.g === 'dist' ? timeAt(ev, k.sex, v) : M.markAt(ev, k.sex, v, d.tier)), s: 0, meet: '' }; }
 }
 /** @param {number} ev @param {number} v */
 const asBest = (ev, v) => /** @type {{ time?: number, mark?: number }} */ (asMark(ev, Number(ev) < 15000 ? Math.round(v * 100) / 100 : Math.round(v)));
@@ -240,7 +240,7 @@ export function usual(d, u) {
   /** @type {'champ' | 'meet' | null} */
   let race = null;
   if (m) race = m.champ ? 'champ' : 'meet';
-  return coachTf({ g, evs: [u.kids[0]?.ev ?? groupEvents(g, d.tier, d.sex)[0]], week: d.wi, weeks: d.part === 'fall' ? 40 : d.sched.length, race, soon,
+  return coachTf({ g, evs: [u.kids[0]?.ev ?? groupEvents(g, d.tier, d.sex, d.state)[0]], week: d.wi, weeks: d.part === 'fall' ? 40 : d.sched.length, race, soon,
     fatigue: u.kids.reduce((s, x) => s + x.fatigue, 0) / Math.max(1, u.kids.length) });
 }
 /** @param {TfTeam} d */
@@ -276,7 +276,7 @@ function trainDist(k, mul, rng) {
 /** The events at a meet that are yours to enter. @param {TfTeam} d @param {Meet} meet @returns {(number | string)[]} */
 export function myEvents(d, meet) {
   const G = groupsOf(d.job, d.tier), multi = ['tconf', 'tncaa', 'iconf', 'incaa'].includes(meet.key);
-  return champEvents(d.tier, d.sex, !!meet.indoor).filter((ev) => G.includes(evGroup(ev)) && (multi || typeof ev === 'string' || !isMulti(ev)));
+  return champEvents(d.tier, d.sex, !!meet.indoor, M.stateOf(d, meet)).filter((ev) => G.includes(evGroup(ev)) && (multi || typeof ev === 'string' || !isMulti(ev)));
 }
 /** @param {string | number} ev */
 export const isRelay = (ev) => typeof ev === 'string';
@@ -347,7 +347,7 @@ export function relayTime(d, key, ids, luck = 0) {
   const leg = key === '4x100' ? 100 : 400, ks = ids.flatMap((id) => byId(d, id) ?? []);
   if (ks.length < 4) return null;
   if (key === '4x800' || key === 'dmr') return timeAt(key, d.sex, ks.reduce((s, k) => s + levelIn(k, key === 'dmr' ? 1500 : 800), 0) / 4 + luck);
-  const flat = ks.reduce((s, k) => s + M.markAt(leg, k.sex, levelIn(k, leg)), 0);
+  const flat = ks.reduce((s, k) => s + M.markAt(leg, k.sex, levelIn(k, leg), d.tier), 0);
   return Math.round((flat - (leg === 100 ? 2.35 : 2.6) + handoffs(d, ids) + luck) * 100) / 100;
 }
 /** What the handoffs lose, in seconds: less for four who have run together. @param {TfTeam} d @param {string[]} ids */
@@ -371,7 +371,7 @@ function simulate(d, meet, entries, salt) {
     } else mine[ev] = ks.map((k) => ({ ath: { ...inField(k), tf: k.tf }, level: k.g === 'dist' ? levelIn(k, Number(ev)) + rng.normal(0, 1) : undefined }));
   }
   const teams = teamsFor(d, meet);
-  return teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, teams, seed: hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`), divKey: divKey(d), myTeam: d.team.id, mine });
+  return teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: M.stateOf(d, meet), teams, seed: hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`), divKey: divKey(d), myTeam: d.team.id, mine });
 }
 /** What your entries should score, on paper. @param {TfTeam} d @param {Meet} meet @returns {{ pts: number, place: number, of: number }} pts: your own group's; place: the team's */
 export function onPaper(d, meet) {
@@ -381,7 +381,7 @@ export function onPaper(d, meet) {
   return { pts: Math.round(pts / N), place: Math.round(place / N), of };
 }
 /** @param {TfTeam} d */
-export const divKey = (d) => ({ hsM: 'hsB', hsF: 'hsG', collegeM: 'colM', collegeF: 'colW' })[`${d.tier}${d.sex}`];
+export const divKey = (d) => K.divFor(d.tier, d.sex);
 /** @param {TfTeam} d @param {Meet} meet @returns {import('./tfTeam.js').TeamIn[]} */
 function teamsFor(d, meet) {
   const G = /** @type {const} */ (['dist', 'spr', 'jmp', 'thr', 'mul']), lv = (/** @type {(g: AnyGrp) => number} */ f) => /** @type {Record<AnyGrp, number>} */ (Object.fromEntries(G.map((g) => [g, f(g)])));
@@ -515,7 +515,7 @@ export function endYear(d) {
   const gone = d.roster.filter((k) => k.yr >= 4);
   d.roster = d.roster.filter((k) => k.yr < 4);
   for (const k of d.roster) {
-    if (k.g === 'dist') { offseasonGrowth(/** @type {any} */ (k), rng, true); } else { growTf(/** @type {any} */ (k), rng, modOf(k.g, k.type)); k.age++; }
+    if (k.g === 'dist') { offseasonGrowth(/** @type {any} */ (k), rng, true); } else { growTf(/** @type {any} */ (k), rng, modOf(k.g, k.type), k.g); k.age++; }
     k.yr++; k.injury = 0; k.hurt = null; k.fatigue = 0.2; k.fitness = 0.5; k.vols = [];
   }
   d.offers = jobOffers(d, rng);
@@ -599,7 +599,7 @@ function prospects(d, rng) {
     return Array.from({ length: Math.max(5, openIn(d, g) * 3) }, (_, i) => {
       const level = clamp(L + rng.normal(0, 5), 25, 90), k = newKid(rng, hs, { g, yr: 4, level, book, n: i, id: `p${d.season}-${g}-${i}` }), ev = k.ev;
       const pot = clamp(Math.round(level + rng.range(4, 20)), 40, 97);
-      return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level) : M.markAt(ev, d.sex, level), level, stars: clamp(Math.round((level + pot * 0.4 - 75) / 4.5), 1, 5), pot,
+      return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level) : M.markAt(ev, d.sex, level, 'hs'), level, stars: clamp(Math.round((level + pot * 0.4 - 75) / 4.5), 1, 5), pot,
         want: clamp(Math.round(55 + (L - level) * 5 + (pull - 1) * 60 + d.rep * 0.25 + rng.normal(0, 10)), 3, 97), state: 'open' });
     }).sort((a, b) => b.level - a.level);
   });
@@ -619,8 +619,8 @@ export function offer(d, id) {
 function join(d, p) {
   const rng = new RNG(hashStr(`${d.seed}:${p.id}`)), k = newKid(rng, d, { g: p.g, yr: 1, level: p.level, book: new NameBook(), n: 0, id: `k${p.id}` });
   Object.assign(k, { first: p.first, last: p.last, type: p.type, pot: p.pot });
-  if (p.g !== 'dist') { const same = groupEvents(p.g, d.tier, d.sex), ev = p.ev === 301 ? 401 : p.ev; k.ev = same.includes(ev) ? ev : same[0]; k.evs = [k.ev, ...k.evs.filter((e) => e !== k.ev)].slice(0, 2); k.tf = startsAs({ grp: p.g, type: p.type, ev: k.ev, sex: d.sex, lvl: p.level, rng, tier: d.tier }); k.prs = {}; }
-  firstBests(k);
+  if (p.g !== 'dist') { const same = groupEvents(p.g, d.tier, d.sex, d.state), ev = p.ev === 301 ? 401 : p.ev; k.ev = same.includes(ev) ? ev : same[0]; k.evs = [k.ev, ...k.evs.filter((e) => e !== k.ev)].slice(0, 2); k.tf = startsAs({ grp: p.g, type: p.type, ev: k.ev, sex: d.sex, lvl: p.level, rng, tier: d.tier }); k.prs = {}; }
+  firstBests(d, k);
   return k;
 }
 /** Everyone in: the places nobody signed for go to walk-ons, and a high school's to those who turn up. Then the new year. @param {TfTeam} d @returns {Line[]} */

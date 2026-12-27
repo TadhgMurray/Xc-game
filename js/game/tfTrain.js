@@ -3,7 +3,7 @@
 
 import { clamp } from '../util.js';
 import { reachAt } from './training.js';
-import { getTf, setTf, tecOf, TECS } from './tfGroups.js';
+import { getTf, setTf, tecOf, TECS, toEv, allRound } from './tfGroups.js';
 
 /** @typedef {import('../util.js').RNG} RNG */
 /** @typedef {import('./tfGroups.js').Grp} Grp */
@@ -119,20 +119,23 @@ const tecK = (age) => Math.max(0.6, ageK(age));
 
 /**
  * The most of a rating someone can have at their age. A technique they don't train stays low, so a new event takes a year or so.
- * @param {{ pot: number, age: number }} a @param {Body4 | Tec} k @param {TfMod | null} [mod] their type's
+ * @param {{ pot: number, age: number }} a @param {Body4 | Tec} k @param {TfMod | null} [mod] their type's @param {string} [g] their group
  */
-export const topOf = (a, k, mod = null) => clamp(reachAt(a.pot, a.age) + 4 + (mod?.[k] ?? 0) * 0.6, 1, 99);
+export const topOf = (a, k, mod = null, g = '') => {
+  const top = toEv(reachAt(a.pot, a.age) + 4 + (mod?.[k] ?? 0) * 0.6);
+  return clamp(g === 'mul' ? allRound(top) : top, 1, 99);
+};
 
-/** @param {TfAthlete} a @param {Body4 | Tec} k @param {number} d @param {RNG} rng @param {TfMod | null} mod */
-function raise(a, k, d, rng, mod) {
+/** @param {TfAthlete} a @param {Body4 | Tec} k @param {number} d @param {RNG} rng @param {{ mod: TfMod | null, g: string }} o */
+function raise(a, k, d, rng, { mod, g }) {
   if (d <= 0) return 0;
-  const now = getTf(a.tf, k), top = topOf(a, k, mod);
+  const now = getTf(a.tf, k), top = topOf(a, k, mod, g);
   const isTec = TECS.includes(/** @type {Tec} */ (k));
   // (what's furthest behind comes fastest: a technique never trained, above all)
   const room = clamp((top - now) / (isTec ? 26 : 30), 0, isTec ? 2 : 1.3);
-  const g = d * (isTec ? tecK(a.age) : ageK(a.age)) * room * (0.8 + rng.next() * 0.4);
-  setTf(a.tf, k, now + g);
-  return g;
+  const up = d * (isTec ? tecK(a.age) : ageK(a.age)) * room * (0.8 + rng.next() * 0.4);
+  setTf(a.tf, k, now + up);
+  return up;
 }
 
 /** Which technique a week's work goes to, as shares of it. @param {number[]} evs @param {TfPlan} plan @returns {[Tec, number][]} */
@@ -157,6 +160,8 @@ export function hurtRisk(a, load, vol, riskMul = 1) {
   return clamp((0.007 + 0.09 * Math.max(0, fat - 0.82) + 0.08 * Math.max(0, ramp - 1.15)) * riskMul, 0.002, 0.5);
 }
 
+/** A thrower's work goes into two ratings and a multi-eventer's into a dozen: this keeps their years about level. @type {Record<Grp, number>} */
+const PACE = { spr: 1.05, jmp: 1.45, thr: 0.85, mul: 2 };
 /**
  * One week. Out injured, nothing is trained.
  * @param {TfAthlete} a
@@ -176,9 +181,9 @@ export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul 
   a.fatigue = clamp(a.fatigue * 0.55 + load * 0.42, 0, 1.6);
   a.fitness = clamp(a.fitness + (Math.min(1.25, load * 0.9) - a.fitness) * 0.22, 0, 1.3);
   /** @type {TfMod} */
-  const gains = {}, k = Math.min(1.3, load + 0.1) * devMul * (a.fatigue > 1 ? 0.7 : 1);
+  const gains = {}, k = Math.min(1.3, load + 0.1) * devMul * PACE[g] * (a.fatigue > 1 ? 0.7 : 1);
   /** @param {Body4 | Tec} key @param {number} d */
-  const add = (key, d) => { const x = raise(a, key, d * k, rng, mod); if (x) gains[key] = (gains[key] ?? 0) + x; };
+  const add = (key, d) => { const x = raise(a, key, d * k, rng, { mod, g }); if (x) gains[key] = (gains[key] ?? 0) + x; };
   for (const b of /** @type {Body4[]} */ (['vel', 'pow', 'spr', 'hold'])) add(b, p.gain[b] ?? 0);
   if (p.gain.tec) for (const [t, w] of tecShares(evs, plan)) add(t, p.gain.tec * w);
   a.vols = [...(a.vols ?? []), vol].slice(-8);
@@ -191,14 +196,14 @@ export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul 
 const BY_AGE = [[15, 2.6], [17, 2], [19, 1.3], [22, 0.6], [29, 0.1], [32, -0.8]];
 /**
  * A year older: growing up adds a little of everything, up to what the age allows, and past 30 takes some away.
- * @param {TfAthlete} a @param {RNG} rng @param {TfMod | null} [mod]
+ * @param {TfAthlete} a @param {RNG} rng @param {TfMod | null} [mod] @param {string} [grp]
  */
-export function growTf(a, rng, mod = null) {
+export function growTf(a, rng, mod = null, grp = '') {
   const up = { ...a, age: a.age + 1 };
   const y = BY_AGE.find(([to]) => a.age <= to)?.[1] ?? -1.6;
   for (const k of /** @type {Body4[]} */ (['vel', 'pow', 'spr', 'hold'])) {
     const now = getTf(a.tf, k), g = y * (0.6 + rng.next() * 0.8);
-    setTf(a.tf, k, g > 0 ? Math.max(now, Math.min(now + g, topOf(up, k, mod))) : now + g);
+    setTf(a.tf, k, g > 0 ? Math.max(now, Math.min(now + g, topOf(up, k, mod, grp))) : now + g);
   }
 }
 

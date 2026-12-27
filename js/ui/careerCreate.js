@@ -106,7 +106,7 @@ function coursesLine(state, school) {
 /** The main event, in a group with more than one. @param {Choice} st */
 function mainEvents(st) {
   if (!isGrp(st.grp)) return '';
-  const evs = groupEvents(st.grp, 'hs', st.sex);
+  const evs = groupEvents(st.grp, 'hs', st.sex, st.state);
   return evs.length > 1 ? `<div><span class="label">Main event</span><div class="chips">${evs.map((e) => `<button class="chip ${st.evs[0] === e ? 'on' : ''}" data-tfev="${e}" aria-pressed="${st.evs[0] === e}">${esc(eventName(e))}</button>`).join('')}</div></div>` : '';
 }
 /** @param {Choice} st @param {import('../game/tfGroups.js').Grp} g */
@@ -204,12 +204,12 @@ function choose(st, b) {
   if (grp && d.v) {
     const k = grp.dataset.k;
     Object.assign(st, { [String(k)]: d.v });
-    if (k === 'sex') { st.look.hairStyle = STYLES[st.sex][0]; st.look.height = st.sex === 'F' ? 1.66 : 1.78; if (isGrp(st.grp)) st.evs = [groupEvents(st.grp, 'hs', st.sex)[0]]; }
+    if (k === 'sex') { st.look.hairStyle = STYLES[st.sex][0]; st.look.height = st.sex === 'F' ? 1.66 : 1.78; if (isGrp(st.grp)) st.evs = [groupEvents(st.grp, 'hs', st.sex, st.state)[0]]; }
     return true;
   }
   if (d.talent) { if (Object.hasOwn(K.TALENT, d.talent)) st.talent = /** @type {K.Talent} */ (d.talent); }
   else if (d.arch) { if (Object.hasOwn(K.ARCHETYPES, d.arch)) st.archetype = /** @type {K.Archetype} */ (d.arch); }
-  else if (d.grp) { st.grp = isGrp(d.grp) ? d.grp : 'dist'; if (isGrp(st.grp)) { st.type = Object.keys(TYPES[st.grp])[0]; st.evs = [groupEvents(st.grp, 'hs', st.sex)[0]]; } }
+  else if (d.grp) { st.grp = isGrp(d.grp) ? d.grp : 'dist'; if (isGrp(st.grp)) { st.type = Object.keys(TYPES[st.grp])[0]; st.evs = [groupEvents(st.grp, 'hs', st.sex, st.state)[0]]; } }
   else if (d.tftype) st.type = d.tftype;
   else if (d.tfev) st.evs = [Number(d.tfev)];
   else if (d.skin) st.look.skin = d.skin;

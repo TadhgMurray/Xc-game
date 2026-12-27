@@ -4,10 +4,9 @@
 import { RNG, hashStr, clamp } from '../util.js';
 import { NameBook, pickName } from '../sim/naming.js';
 import { fullName } from '../sim/athlete.js';
-import { quickEvent } from '../sim/quickEvent.js';
-import { evMeters, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
-import { groupOf } from './tfGroups.js';
-import { allEvents, entrant, markAt } from './tfMeets.js';
+import { quickEvent } from '../sim/meetEvent.js';
+import { evMeters, groupOf, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
+import { allEvents, entrant, markAt, asEntrant } from './tfMeets.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
 /** @typedef {import('./career.js').Sex} Sex */
@@ -20,15 +19,15 @@ import { allEvents, entrant, markAt } from './tfMeets.js';
 /** @typedef {{ ev: number | string, rows: { place: number, name: string, teamId: string, id: string | null, pts: number, time?: number | null, mark?: number | null }[], own: (Partial<import('./tfMeets.js').EvRow> & { id: string | null, place: number, pts: number, of: number })[] }} EvSummary the first eight, and all of your own */
 
 export const PTS = [10, 8, 6, 5, 4, 3, 2, 1];
-/** Every event a championship scores, by level: the distance ones too, and the relays. @param {Tier} tier @param {Sex} sex @param {boolean} indoor @returns {(number | string)[]} */
-export function champEvents(tier, sex, indoor) {
-  const all = allEvents(tier, sex, indoor), F = sex === 'F';
+/** Every event a championship scores, by level: the distance ones too, and the relays. @param {Tier} tier @param {Sex} sex @param {boolean} indoor @param {string | null} [state] @returns {(number | string)[]} */
+export function champEvents(tier, sex, indoor, state = null) {
+  const all = allEvents(tier, sex, indoor, state), F = sex === 'F';
   if (tier === 'hs') return [800, 1600, 3200, ...all, ...(indoor ? ['dmr', '4x400'] : ['4x100', '4x400', '4x800'])];
   if (indoor) return [800, MILE, 3000, 5000, ...all, F ? PEN : HEPI, 'dmr', '4x400'];
   return [800, 1500, SC3000, 5000, 10000, ...all, F ? HEP : DEC, '4x100', '4x400'];
 }
 /** Whose event it is: the short relays are the sprinters', the long ones the distance runners'. @param {number | string} ev @returns {AnyGrp} */
-export const evGroup = (ev) => { if (typeof ev !== 'string') return groupOf(ev); return ev === '4x100' || ev === '4x400' ? 'spr' : 'dist'; };
+export const evGroup = (ev) => (ev === '4x400' ? 'spr' : groupOf(ev));
 
 /** What the best in the world run in the distance events, men and women. @type {Record<number, [number, number]>} */
 const DIST = { 800: [102.5, 115], 1500: [209, 233], [MILE]: [227, 253], 1600: [225.5, 251.5], 3000: [450, 502], 3200: [481, 538], [SC3000]: [482, 535], 5000: [768, 862], 10000: [1590, 1785] };
@@ -39,12 +38,12 @@ function distAt(ev, sex, level) {
 }
 /** What a relay's four save on their flat times by not starting from blocks: three of them run into the zone. @type {Record<string, number>} */
 const FLYING = { '4x100': 2.35, '4x200': 2.4, '4x400': 2.6, '4x800': 3, dmr: 2.5 };
-/** The time for a level in an event that isn't worked out runner by runner: the distance races and the relays. @param {number | string} ev @param {Sex} sex @param {number} level */
-export function timeAt(ev, sex, level) {
+/** The time for a level in an event that isn't worked out runner by runner: the distance races and the relays. @param {number | string} ev @param {Sex} sex @param {number} level @param {Tier} [tier] */
+export function timeAt(ev, sex, level, tier) {
   /** @type {number} */
   let t;
-  if (ev === '4x100') t = 4 * markAt(100, sex, level); else if (ev === '4x200') t = 4 * markAt(200, sex, level); else if (ev === '4x400') t = 4 * markAt(400, sex, level); else if (ev === '4x800') t = 4 * distAt(800, sex, level);
-  else if (ev === 'dmr') t = distAt(1500, sex, level) * 0.79 + markAt(400, sex, level - 8) + distAt(800, sex, level) + distAt(1600, sex, level); else t = distAt(Number(ev), sex, level);
+  if (ev === '4x100') t = 4 * markAt(100, sex, level, tier); else if (ev === '4x200') t = 4 * markAt(200, sex, level, tier); else if (ev === '4x400') t = 4 * markAt(400, sex, level, tier); else if (ev === '4x800') t = 4 * distAt(800, sex, level);
+  else if (ev === 'dmr') t = distAt(1500, sex, level) * 0.79 + markAt(400, sex, level - 8, tier) + distAt(800, sex, level) + distAt(1600, sex, level); else t = distAt(Number(ev), sex, level);
   return Math.round((t - (typeof ev === 'string' ? FLYING[ev] ?? 0 : 0)) * 100) / 100;
 }
 /** how much a race in a distance event varies, in levels; four together vary less @param {RNG} rng @param {boolean} relay */
@@ -54,20 +53,20 @@ const luck = (rng, relay) => rng.normal(0, relay ? 1.3 : 2.6);
  * The whole meet. `mine`: your team's entries (their athletes), by event, each with a mark already made if there is one; an event left
  * out is filled from your team's level like anyone's. `known`: events already run (the distance coach's own races) and the points each
  * team has from them.
- * @param {{ tier: Tier, sex: Sex, indoor: boolean, teams: TeamIn[], seed: number, divKey: string, myTeam: string,
+ * @param {{ tier: Tier, sex: Sex, indoor: boolean, state?: string | null, teams: TeamIn[], seed: number, divKey: import('../sim/types.js').DivKey, myTeam: string,
  *   mine?: Partial<Record<string, { ath: Entrant, given?: Partial<EvRow> | null, level?: number }[]>>, perTeam?: number, known?: { evs: (number | string)[], pts: Partial<Record<string, number>> } | null }} o
  * @returns {{ teams: TeamRow[], events: EvSummary[] }}
  */
-export function teamMeet({ tier, sex, indoor, teams, seed, divKey, myTeam, mine = {}, perTeam = 2, known = null }) {
+export function teamMeet({ tier, sex, indoor, state = null, teams, seed, divKey, myTeam, mine = {}, perTeam = 2, known = null }) {
   /** @type {Map<string, TeamRow>} */
   const by = new Map(teams.map(({ team }) => [team.id, { id: team.id, name: team.name, colors: team.colors, pts: 0, by: {}, place: 0 }]));
   for (const [id, p] of Object.entries(known?.pts ?? {})) { const t = by.get(id); if (t && p) { t.pts += p; t.by.dist = (t.by.dist ?? 0) + p; } }
-  const events = champEvents(tier, sex, indoor).filter((ev) => !known?.evs.includes(ev)).map((ev) => {
+  const events = champEvents(tier, sex, indoor, state).filter((ev) => !known?.evs.includes(ev)).map((ev) => {
     const g = evGroup(ev), rng = new RNG(hashStr(`${seed}:${ev}`)), own = mine[String(ev)];
     /** @type {EvSummary['rows']} */
     let rows;
     if (g === 'dist' || typeof ev === 'string') rows = byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay: typeof ev === 'string', perTeam });
-    else rows = byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, divKey, perTeam });
+    else rows = byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam });
     rows.forEach((r, i) => {
       r.pts = PTS[i] ?? 0;
       const t = by.get(r.teamId);
@@ -99,10 +98,10 @@ function byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay, perTeam }) 
   all.sort((a, b) => b.x - a.x);
   const book = new NameBook();
   // (only those in the points are seen, so only they need a name)
-  return all.map((r, i) => ({ place: i + 1, name: r.name || i > 7 ? r.name : fullName(pickName(rng, { sex, tier, book })), teamId: r.teamId, id: r.id, pts: 0, time: timeAt(ev, sex, r.x) }));
+  return all.map((r, i) => ({ place: i + 1, name: r.name || i > 7 ? r.name : fullName(pickName(rng, { sex, tier, book })), teamId: r.teamId, id: r.id, pts: 0, time: timeAt(ev, sex, r.x, tier) }));
 }
-/** @param {RNG} rng @param {{ teams: TeamIn[], g: AnyGrp, ev: number, own: { ath: Entrant, given?: Partial<EvRow> | null }[] | undefined, myTeam: string, tier: Tier, sex: Sex, indoor: boolean, divKey: string, perTeam: number }} o */
-function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, divKey, perTeam }) {
+/** @param {RNG} rng @param {{ teams: TeamIn[], g: AnyGrp, ev: number, own: { ath: Entrant, given?: Partial<EvRow> | null }[] | undefined, myTeam: string, tier: Tier, sex: Sex, indoor: boolean, state: string | null, divKey: import('../sim/types.js').DivKey, perTeam: number }} o */
+function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam }) {
   /** @type {{ level: number, team: Team }[]} */
   const want = [];
   for (const { team, level } of teams) if (team.id !== myTeam || !own) for (const x of depth(rng, level[g], perTeam)) want.push({ level: x, team });
@@ -113,7 +112,7 @@ function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, divKey, per
   /** @type {Record<number, any>} */
   const given = {};
   (own ?? []).forEach((o, i) => { if (o.given) given[i] = o.given; });
-  const r = quickEvent({ ev, divKey, indoor, entrants, seed: hashStr(`${rng.seed}:q`), given });
+  const r = quickEvent({ ev, divKey, indoor, state, entrants: entrants.map(asEntrant), seed: hashStr(`${rng.seed}:q`), given });
   return /** @type {EvRow[]} */ (r.rows).filter((x) => x.place).map((x) => {
     const e = entrants[x.i], mineIt = x.i < me.length;
     return { place: Number(x.place), name: `${e.first} ${e.last}`, teamId: mineIt ? myTeam : e.team?.id ?? '', id: mineIt ? e.id : null, pts: 0,
