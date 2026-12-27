@@ -199,9 +199,9 @@ plouay 10010 ep6phq1059erh 163 13 41 0 -17 126
 cedarville 5000 191jvqyz8z9l 29 3 9 0 -6 23
 cedarville 6000 191jvqdtlwmc 27 3 9 0 -8 23
 cedarville 8000 191jvq1qe5wn 28 3 9 0 -6 23
-calvin 5000 oe7pg7 47 7 13 0 -6 33
-calvin 6000 oe7pg7 44 4 13 0 -6 33
-calvin 8000 oe7pg7 45 5 13 0 -6 33
+calvin 5000 1pd9qxxr7tgbn 44 4 13 0 -6 32
+calvin 6000 1pd9qxx1663qtg 45 6 13 0 -6 33
+calvin 8000 1pd9qxx1j5wf69 45 5 13 0 -6 33
 pennstate 4023 1dmx85l 50 13 10 0 -5 32
 pennstate 6000 1dmx85l 47 10 10 0 -5 32
 pennstate 8369 1dmx85l 41 3 10 0 -5 32
