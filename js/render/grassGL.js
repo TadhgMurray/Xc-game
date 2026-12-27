@@ -72,6 +72,7 @@ void main(){
   if(uMk.z>0.0){
     vec2 m=(P-uMk.xy)*uMk.z;
     if(m.x>=0.0&&m.y>=0.0&&m.x<uMk.w){vec2 t=texelFetch(tM,ivec2(m),0).rg;free=t.x;on=step(0.75,t.y);lawn=step(0.25,t.y)-on;}
+    if(on>0.5&&z.y>0.25){on=0.0;if(free>0.02)free=1.0;} // (what is drawn wider than the way run is as the land beside it)
   }
   bool dry=uTh.x>0.0&&on<0.5&&lawn<0.5,hard=free<0.02;
   if(hard)return;
