@@ -510,7 +510,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     const eave = flat ? null : offset(p, 0.4), at = (/** @type {number[][]} */ q, /** @type {number} */ z) => q.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, z]));
     const top = eave && hipped(p, eave, gabled);
     /** the roof's color, by its side: a gable's ends are wall */ const side = gabled && top ? (/** @type {number} */ k) => { const a = top.q[k], c = top.q[(k + 1) % m]; return Math.hypot(a[0] - c[0], a[1] - c[1]) < 0.1 ? wall : roof; } : roof;
-    /** whether what is so high (m) is under a pixel from the course */ const tiny = (/** @type {number} */ v) => off > 0 && v * px < off;
+    /** whether what is so high (m) is under a pixel from the course */ const tiny = (/** @type {number} */ v) => off > 0 && v * px < off * (off > FAR ? 3 : 1);
     const win = wc.map((v, j) => [0.16, 0.2, 0.26][j] + v * 0.12), fl = look.levels || Math.max(1, Math.round(h / 2.9)), sh = look.levels ? clamp((zt - zh - 0.1) / fl, 2.6, 4.6) : 2.9;
     /** a wall's color with its windows' in it, by their share of it @param {number} k */
     const glazed = (k) => {
@@ -594,8 +594,10 @@ function panes(d, hall) {
   const n = clamp(hall ? Math.floor((d - 0.6) / 3.2) : Math.round((d - 0.6) / 2.7), 1, 16), c = (d - 0.6) / n;
   return { n, c, w: hall ? c * 0.62 : Math.min(1.15, c * 0.5) };
 }
-/** how far from the camera houses are drawn, m (chaseGL.js) */
-export const BLD_NEAR = 550;
+/** how far from the course houses are made, m: as far as one is more than a pixel or two (those far off in few pieces) */
+export const BLD_NEAR = 2500;
+/** past here one has no more to it than the picture's own pixels show, each three of the screen's: hundreds of them with every window
+ * were the ground's making a tenth longer, m */ const FAR = 550;
 /** how far a footprint is from the course, m, at the least (to its middle, less its size, and half the way between two of
  * the points looked at) @param {number[]} b @param {ArrayLike<number>} way */
 function wayOff(b, way) {

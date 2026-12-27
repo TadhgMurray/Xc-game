@@ -13,6 +13,7 @@ import { AERIALS, aerialCells, GROUND } from '../data/aerials.js';
  * @property {(x: number, y: number) => number} index  the cell at a world point (-1 off the grid)
  * @property {(i: number, j: number) => [number, number]} world  the middle of cell (i, j) in the world
  * @property {Uint8Array} cells
+ * @property {() => Uint8Array} most  as kindM has them, every cell
  * @property {number} w
  * @property {number} h
  * @property {number} size  a cell's width in meters
@@ -39,6 +40,7 @@ export function aerialWorld(course, plan) {
     cells, w, h, size: Math.hypot(ta, tb) * k,
     kind(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[cells[q]]; },
     kindM(x, y) { const q = out.index(x, y); return q < 0 ? null : GROUND[(major ??= majority(cells, w, h))[q]]; },
+    most: () => (major ??= majority(cells, w, h)),
     frac(x, y) {
       const mx = (x - ox) / k - te, my = -(y - oy) / k - tf;
       return [(td * mx - tc * my) / det, (-tb * mx + ta * my) / det];
