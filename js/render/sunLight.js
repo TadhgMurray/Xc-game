@@ -8,7 +8,7 @@ import { darken, darkOf, Q } from './lightOver.js';
 /** @typedef {import('./scene.js').Scene} Scene */
 
 /** how strong the sun is: through haze, thin cloud or mist; in a clear sky; and now and then in a very clear one */
-export const SUN = { soft: 0.65, clear: 1, bright: 2 };
+export const SUN = { soft: 0.65, clear: 1, bright: 1 };
 /** by what the forecast calls it (fc.sun); one that doesn't say: from its sky, below @type {Record<string, number>} */ const CALLED = { none: 0, hazy: SUN.soft, misty: SUN.soft, clear: SUN.clear, bright: SUN.bright };
 /** a very clear morning or evening with the course running at the sun has the bright one this seldom: 1 in */ export const RARE = 6;
 /** seconds of looking straight at the bright one until it is no more than the clear one */ const TIRES = 9;
