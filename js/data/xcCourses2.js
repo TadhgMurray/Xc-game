@@ -1475,7 +1475,7 @@ export const XC_COURSES_2 = [
     meets: 'NCAA South Central Regional 2015, 2017, 2018, 2022, 2024 and 2026 · SEC Championships',
     // the 10K course of the 2026 NCAA South Central Regional, from the official course map (Texas A&M athletics), traced on the NAIP photo
     // (10159 m traced, shortened 1.6% to 10 km); the first 762 m join the finish back to the start and are run only in races longer than 10K:
-    // the 10K starts 762 m in, and shorter races start later on the same route, so all races share the finish
+    // the 10K starts 762 m in. The 5K and 6K are from the school's own maps of them (tools/routes/watts.json)
     lap: 10762, dist: { hs: 5000, colM: 10000, colW: 6000 }, rough: 0.99, mud: 0.15, temp: 17, weather: 'clear',
     elev: [[0, 103.3], [20, 103.5], [40, 103.3], [60, 103.3], [80, 103.6], [100, 103.9], [120, 103.9], [140, 103.9], [160, 103.9], [180, 103.8],
       [200, 103.8], [220, 103.8], [240, 103.8], [260, 103.8], [280, 103.9], [300, 103.9], [320, 103.9], [340, 103.9], [360, 103.9], [380, 103.9],

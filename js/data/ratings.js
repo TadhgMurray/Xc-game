@@ -154,8 +154,8 @@ westwindsor 5000 1dijnl4 11 3 15 0 -3 -4
 westwindsor 6000 1dijnl417cat8i 9 2 15 0 -5 -4
 westwindsor 8000 1dijnl4 9 2 15 0 -4 -4
 westwindsor 10000 1dijnl4 11 4 15 0 -4 -4
-watts 5000 jxoo9y 3 5 7 0 -7 -2
-watts 6000 jxoo9y 5 6 7 0 -5 -2
+watts 5000 jxoo9y1rwpyws 2 2 7 0 -5 -2
+watts 6000 jxoo9y2w7q8 1 2 6 0 -3 -4
 watts 10000 jxoo9y 2 2 7 0 -6 -2
 agripark 5000 j2dhs65mcfrz 3 5 9 0 -6 -4
 agripark 6000 j2dhs6pfi8lj 3 4 9 0 -6 -4
