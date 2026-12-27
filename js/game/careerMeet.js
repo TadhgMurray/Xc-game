@@ -10,15 +10,16 @@ import { makeField, BASE_LEVEL, scoringFor, UNATTACHED } from './fields.js';
 import { freshness, formLabel } from './training.js';
 import * as W from './workouts.js';
 import { askLift, askRace } from './asks.js';
-import { confIn, asIn, programById, NATIONALS, throughTo, drawOn, drawRegion, divOf } from './programs.js';
+import { confIn, asIn, programById, NATIONALS, throughTo, firstHome, drawOn, drawRegion, divOf } from './programs.js';
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
+import { jucoLetters } from './recruiting.js';
 import { meetTeams, missedState } from './homeState.js';
 import { stateField } from './stateField.js';
 import { afterFall, isBrooks } from './hsFall.js';
 import {
-  hooks, note, saveCareer, current, program, divFor, depthChart, noteRan, ensureCol, colStr, colHas, collegePoll, pollRank, formSeconds,
+  hooks, note, saveCareer, current, program, inJuco, divFor, depthChart, noteRan, ensureCol, colStr, colHas, collegePoll, pollRank, formSeconds,
 } from './career.js';
 import { applyRaceHurt, injure, wks, B } from './careerWeek.js';
 import { meetForecastFor } from './weekWeather.js';
@@ -288,6 +289,7 @@ export function recordMeet(c, race, meet) {
   c.history.push(entry);
   if (P) firsts(c, entry, tRes, out.lines);
   noteClose(c, race, entry.key);
+  if (P && meet.key === 'nationals' && inJuco(c)) { const wrote = jucoLetters(c); if (wrote) out.lines.push(wrote); }
   hooks.recorded?.(c, race, meet, entry);
   c.results[c.season + ':' + meet.key] = entry;
   afterFall(c, meet, how, out.lines);
@@ -391,7 +393,7 @@ function champLines(c, meet, place) {
     c.trophies.push({ s: c.season, tier: c.tier, title: meet.name, place, label: what });
   }
   const Name = meet.name.toUpperCase().slice(0, 1) + meet.name.slice(1);
-  if (place === 1) note(c, `${Name}. You're the ${/^NCAA|^NAIA|^Brooks/.test(label) ? label : label.toLowerCase()}.`, 'good');
+  if (place === 1) note(c, `${Name}. You're the ${/^NCAA|^NAIA|^NJCAA|^CCCAA|^NWAC|^Brooks/.test(label) ? label : label.toLowerCase()}.`, 'good');
 }
 // Through to the next round: as a team, an at-large bid on the poll, or on your own (the top few
 // who are not on a qualifying team).
@@ -406,7 +408,7 @@ function qualifyHow(c, q, { P, res, teams, tRes }, key) {
   const has = colHas(c);
   if (q.field && prog) {
     // the real way (NATIONALS): the first teams here, the others' first as the poll has them, and the best of the rest
-    const by = NATIONALS[divOf(prog)].by, first = teams.filter((t) => t.place <= (q.teams ?? 0) && asIn(programById(t.teamId), has)?.[by] === prog[by]).map((t) => t.teamId);
+    const by = NATIONALS[divOf(prog)].by, first = firstHome(prog, teams, q.teams ?? 0, (id) => asIn(programById(id), has)?.[by]);
     const ids = throughTo(divOf(prog), collegePoll(c).map((r) => r.id), { key: prog[by], ids: first });
     c.qual[`${key}In`] = ids.join(',');
     if (tRes && first.includes(tRes.teamId)) return 'team';

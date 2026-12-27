@@ -17,7 +17,7 @@ import { eventIn } from '../data/courses.js';
 import { teamPool } from './fields.js';
 import { stateTeams } from './homeState.js';
 import { stateName } from './hsLeague.js';
-import { PROGRAMS, conferenceOf, confIn, seasonHas, divOf, divName } from './programs.js';
+import { PROGRAMS, DIVISIONS, conferenceOf, confAt, confIn, seasonHas, divOf, divName } from './programs.js';
 import * as K from './career.js';
 import { at } from './netCheck.js';
 
@@ -38,7 +38,7 @@ export const NO_INDOOR_CONFS = ['pac12'];
 export function hasIndoor(c) {
   switch (c.tier) {
     case 'hs': return INDOOR_HS_REGIONS.includes(c.region);
-    case 'college': { const p = K.program(c); return !!p && !NO_INDOOR_CONFS.includes(p.conf); }
+    case 'college': { const p = K.program(c); return !!p && !NO_INDOOR_CONFS.includes(p.conf) && !DIVISIONS[p.div].noIndoor; }
     case 'pro': return true;
   }
 }
@@ -51,6 +51,8 @@ export const indoorEvents = (c) => INDOOR_EVENTS[c.tier];
 export function noIndoorWhy(c) {
   if (c.tier === 'hs') return `No winter track in ${c.region === 'California' ? '' : 'the '}${c.region}.`;
   if (c.tier !== 'college') return '';
+  const p = K.program(c), D = p && DIVISIONS[p.div];
+  if (D?.noIndoor) return `${D.label} schools have no indoor season.`;
   return `${conferenceOf(K.program(c) ?? PROGRAMS[0]).short} has no indoor season.`;
 }
 
@@ -177,7 +179,7 @@ function hsSchedule(c) {
 /** @param {CalOf} c */
 function collegeSchedule(c) {
   const prog = K.progById(c.prog) ?? PROGRAMS[0];
-  const conf = conferenceOf(prog);
+  const conf = confAt(prog, c.sex);
   const members = confIn(prog, c.sex, seasonHas(/** @type {Parameters<typeof seasonHas>[0]} */ (/** @type {unknown} */ (c))));
   const host = PROGRAMS.find((p) => p.id === members[(c.season + 1) % Math.max(1, members.length)]) ?? prog;
   return [

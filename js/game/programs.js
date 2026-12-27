@@ -1,7 +1,8 @@
 // College programs for career mode: conferences, coaches and their training philosophies, team
 // culture, facilities, rosters and the season's national poll. The schools, conferences and regions
 // are real (2026 season); coaches, their philosophies and every athlete are invented. Division I
-// programs and real Division II, Division III and NAIA ones (each division races its own season).
+// programs and real Division II, Division III and NAIA ones (each division races its own season), and
+// the junior colleges: two years, then on to a four-year school.
 // A school's attributes (prestige, academics, campus life, facilities, climate) can move in a save:
 // see schoolAdj and adjusted, and js/game/schools.js for how success changes them.
 
@@ -20,7 +21,7 @@ import { ensureTrainingState, MILES } from './training.js';
 /** @typedef {'mileage' | 'speed' | 'strength' | 'balanced' | 'development'} PhilKey */
 /** @typedef {'tight' | 'competitive' | 'relaxed' | 'driven'} CultureKey */
 /**
- * @typedef {'D1' | 'D2' | 'D3' | 'NAIA'} Div
+ * @typedef {'D1' | 'D2' | 'D3' | 'NAIA' | 'J1' | 'J2' | 'J3' | 'CA' | 'NW'} Div
  * @typedef {{ id: string, name: string, short: string, colors: string[], prestige: number,
  *   pr: Record<Sex, number>, region: string, conf: string, coach: string, phil: PhilKey,
  *   culture: CultureKey, facilities: number, altitude: boolean, home: string, div: Div, dreg: string,
@@ -33,8 +34,13 @@ import { ensureTrainingState, MILES } from './training.js';
 // The divisions: what they're called, their championship, and what aid they give. Division III gives
 // no athletic scholarships (aid is academic and need-based), and the NAIA has no regionals: its
 // conference meets send teams straight to its national championship.
-/** @type {Record<Div, { label: string, short: string, champ: string, ncaa: boolean, regionals: boolean,
- *   aid: string }>} */
+// The junior colleges (`juco`) race in five: the NJCAA's three divisions, California's own association
+// and the Northwest's, over `dists`; `aa`: the places that make an All-American there; `where`: whose best
+// they are, outside the NJCAA (their last meet is the state's or the conference's); no `indoor` season there.
+/** @typedef {{ label: string, short: string, champ: string, ncaa: boolean, regionals: boolean, aid: string, juco?: boolean,
+ *   dists?: Record<Sex, number>, aa?: number, where?: string, noIndoor?: boolean }} DivInfo */
+const NJCAA = { ncaa: false, regionals: true, juco: true, dists: { M: 8000, F: 5000 } };
+/** @type {Record<Div, DivInfo>} */
 export const DIVISIONS = {
   D1: { label: 'NCAA Division I', short: 'D-I', champ: 'NCAA Championships', ncaa: true, regionals: true,
     aid: 'Athletic scholarships' },
@@ -44,13 +50,28 @@ export const DIVISIONS = {
     regionals: true, aid: 'No athletic scholarships: academic and need-based aid' },
   NAIA: { label: 'NAIA', short: 'NAIA', champ: 'NAIA Championships', ncaa: false, regionals: false,
     aid: 'Athletic scholarships, mostly partial' },
+  J1: { ...NJCAA, label: 'NJCAA Division I', short: 'NJCAA D-I', champ: 'NJCAA Division I Championships', aa: 15,
+    aid: 'Athletic scholarships, up to a full ride' },
+  J2: { ...NJCAA, label: 'NJCAA Division II', short: 'NJCAA D-II', champ: 'NJCAA Division II Championships', aa: 25,
+    aid: 'Athletic scholarships for tuition, fees and books' },
+  J3: { ...NJCAA, label: 'NJCAA Division III', short: 'NJCAA D-III', champ: 'NJCAA Division III Championships', aa: 15,
+    aid: 'No athletic scholarships' },
+  CA: { label: 'CCCAA', short: 'CCCAA', champ: 'CCCAA State Championships', ncaa: false, regionals: true, juco: true,
+    dists: { M: 6437, F: 5000 }, aa: 14, where: 'in California', noIndoor: true, aid: 'No athletic scholarships' },
+  NW: { label: 'NWAC', short: 'NWAC', champ: 'NWAC Championships', ncaa: false, regionals: false, juco: true,
+    dists: { M: 8000, F: 6000 }, aa: 7, where: 'in the Northwest', noIndoor: true, aid: 'Some athletic scholarships' },
 };
+export const DIVS = /** @type {Div[]} */ (Object.keys(DIVISIONS));
+/** Is this a junior college? @param {{ div?: Div } | null | undefined} p */
+export const isJuco = (p) => !!DIVISIONS[p?.div ?? 'D1'].juco;
+/** The seasons a runner has there. @param {{ div?: Div } | null | undefined} p */
+export const yearsAt = (p) => (isJuco(p) ? 2 : 4);
 /** @param {Program | null | undefined} p @returns {Div} */
 export const divOf = (p) => p?.div ?? 'D1';
 /** An NCAA meet's name for a division ("NCAA Outdoor Championships": "NAIA Outdoor Championships").
  * @param {string} name @param {Div} div */
 export const divName = (name, div) => (div === 'D1' ? name
-  : name.replace(/^NCAA /, `${DIVISIONS[div].label} `).replace('First Round', 'Qualifier'));
+  : name.replace(/^NCAA /, `${DIVISIONS[div].label} `).replace(DIVISIONS[div].juco ? /((East|West) )?First Round/ : 'First Round', 'Qualifier'));
 
 // How a coach trains you: `bias` multiplies weekly gains in each rating, `miles` shifts the
 // prescribed mileage, `risk` scales injury risk.
@@ -302,17 +323,18 @@ export const prestigeOf = (p, sex) => (sex ? p.pr[sex] : p.prestige);
 /** @param {Program} p @param {Sex | null} [sex] */
 export const hasTeam = (p, sex) => !sex || prestigeOf(p, sex) > 0;
 /**
- * The programs with a team of this sex, in one division (Division I unless told; null: every division).
- * @param {Sex | null} [sex] @param {Div | null} [div]
+ * The programs with a team of this sex, in one division (Division I unless told; null: every four-year division; 'juco': every
+ * junior college).
+ * @param {Sex | null} [sex] @param {Div | 'juco' | null} [div]
  */
 export const programsFor = (sex, div = 'D1') => [...listOf(sex, div)];
 /** @type {Map<string, Program[]>} */
 const LISTS = new Map();
-/** @param {Sex | null | undefined} sex @param {Div | null} div */
+/** @param {Sex | null | undefined} sex @param {Div | 'juco' | null} div */
 function listOf(sex, div) {
   const k = `${sex}|${div}`;
   let l = LISTS.get(k);
-  if (!l) LISTS.set(k, (l = PROGRAMS.filter((p) => hasTeam(p, sex) && (!sex || p.shut !== sex) && (!div || p.div === div))));
+  if (!l) LISTS.set(k, (l = PROGRAMS.filter((p) => hasTeam(p, sex) && (!sex || p.shut !== sex) && (div && div !== 'juco' ? p.div === div : isJuco(p) === !!div))));
   return l;
 }
 /** @type {Program[]} the first schools as they were before the rest came */
@@ -323,9 +345,46 @@ export const programsIn = (sex, div, has) => (has?.old ? OLD.filter((p) => hasTe
 /** A program as it is in a season: its conference, region and division were others in one begun before the rest came.
  * @template {Program | null} P @param {P} p @param {Has} has @returns {P} */
 export const asIn = (p, has) => (has?.old && p?.was ? { ...p, ...p.was } : p);
+/** The fewest teams that make a conference meet of a junior college conference: with fewer, its region's is the meet. */
+const ENOUGH = 5;
+/** @type {Map<string, { members: string[], own: boolean, region: boolean }>} */
+const JUCO_MEETS = new Map();
+/**
+ * A junior college's way through the fall: its conference's meet and then its region's, or only one of them where the conference is
+ * small or is nearly all of the region. members: the teams at the first, filled up from near by where there are only a few;
+ * own: it's the conference's; region: the region's comes after it.
+ * @param {Program} p @param {Sex | null} [sex]
+ */
+function jucoMeets(p, sex) {
+  const k = `${p.div}|${p.conf}|${p.dreg}|${sex}`, had = JUCO_MEETS.get(k);
+  if (had) return had;
+  // (a conference can have teams in two or three divisions)
+  const all = listOf(sex, p.div), own = all.filter((q) => q.conf === p.conf), more = all.filter((q) => q.dreg === p.dreg && q.conf !== p.conf);
+  let got;
+  if (own.length >= ENOUGH && (more.length > 2 || !more.length)) got = { members: own, own: true, region: DIVISIONS[p.div].regionals && !!more.length };
+  else {
+    const mine = all.filter((q) => q.dreg === p.dreg), next = NEAR[p.region] ?? [], far = next.flatMap((r) => NEAR[r] ?? []);
+    const at = (/** @type {Program} */ q) => [[p.region], next, far].findIndex((l) => l.includes(q.region));
+    const near = all.filter((q) => q.dreg !== p.dreg && at(q) >= 0).map((q, i) => ({ q, i, d: at(q) })).sort((x, y) => x.d - y.d || x.i - y.i).map((x) => x.q);
+    got = { members: [...mine, ...near.slice(0, Math.max(0, 8 - mine.length))], own: false, region: false };
+  }
+  const out = { ...got, members: got.members.map((q) => q.id) };
+  JUCO_MEETS.set(k, out);
+  return out;
+}
+/** Does its region hold a meet between the conference's and nationals? @param {Program} p @param {Sex | null} [sex] */
+export const hasRegional = (p, sex) => (isJuco(p) ? jucoMeets(p, sex).region : DIVISIONS[p.div].regionals);
+/** The conference as its meets are named: a junior college's may be its region's. @param {Program} p @param {Sex | null} [sex] @returns {Pick<Conference, 'short' | 'meet'>} */
+export const confAt = (p, sex) => {
+  if (!isJuco(p) || jucoMeets(p, sex).own) return conferenceOf(p);
+  const half = HALF[p.dreg];
+  return half ? { short: half, meet: `${half} Regional` } : { short: p.dreg };
+};
+/** California's two halves, each with its regional. @type {Record<string, string | undefined>} */
+export const HALF = { North: 'Northern California', South: 'Southern California' };
 /** The teams of a program's conference. (A few schools are in none: theirs is the season's meet with others of their region.)
  * @param {Program} p @param {Sex | null} [sex] @returns {string[]} */
-export const confMembers = (p, sex) => (p.conf.startsWith('ind-') ? [...listOf(sex, p.div).filter((q) => q.conf === p.conf),
+export const confMembers = (p, sex) => (isJuco(p) ? jucoMeets(p, sex).members : p.conf.startsWith('ind-') ? [...listOf(sex, p.div).filter((q) => q.conf === p.conf),
   ...listOf(sex, p.div).filter((q) => q.conf !== p.conf && q.dreg === p.dreg)].slice(0, 8).map((q) => q.id) : conferenceOf(p).members.flatMap((s) => {
   const q = BY_ID['c' + s];
   return q && hasTeam(q, sex) && (q.shut !== sex || !sex || q === p) ? [q.id] : [];
@@ -371,14 +430,27 @@ export function seasonHas(c) {
  * How a division fills its cross country nationals, as in 2026: teams in the field; the first `auto` of each region (NAIA: each
  * conference with six teams, and a second from one with twelve), and the best of the rest at large; `per` runners a region
  * from teams that aren't through, and how many runners that makes in all. A field has at most some 290 runners in the game.
- * @type {Record<Div, { teams: number, auto: number, by: 'dreg' | 'conf', per: number, indiv: number }>}
+ * The junior colleges': any team may enter the NJCAA's, so nearly all of a division is there; California takes 16 teams from its south
+ * and 8 from its north (`autos`); every team of the Northwest is at its final.
+ * @type {Record<Div, { teams: number, auto: number, autos?: Partial<Record<string, number>>, by: 'dreg' | 'conf', per: number, indiv: number }>}
  */
 export const NATIONALS = {
   D1: { teams: 32, auto: 2, by: 'dreg', per: 4, indiv: 38 },
   D2: { teams: 34, auto: 3, by: 'dreg', per: 2, indiv: 24 },
   D3: { teams: 32, auto: 1, by: 'dreg', per: 7, indiv: 70 },
   NAIA: { teams: 36, auto: 1, by: 'conf', per: 2, indiv: 40 },
+  J1: { teams: 32, auto: 2, by: 'dreg', per: 7, indiv: 40 },
+  J2: { teams: 38, auto: 2, by: 'dreg', per: 5, indiv: 24 },
+  J3: { teams: 28, auto: 2, by: 'dreg', per: 7, indiv: 40 },
+  CA: { teams: 24, auto: 8, autos: { South: 16, North: 8 }, by: 'dreg', per: 15, indiv: 30 },
+  NW: { teams: 14, auto: 8, by: 'dreg', per: 7, indiv: 0 },
 };
+/** The first teams of a region (or conference) that go through by their place there. @param {Program} p @param {number} [size] how many teams there are (NAIA) */
+export const autoFor = (p, size = 0) => { const N = NATIONALS[p.div]; return N.by === 'conf' ? Math.floor(Math.min(12, size) / 6) * N.auto : N.autos?.[p.dreg] ?? N.auto; };
+/** The first teams home of a program's own region (or conference) at its last meet before nationals. @param {Program} p @param {{ place: number, teamId: string }[]} teams
+ * in order @param {number} n how many go through @param {(id: string) => string | undefined} key a team's region */
+export const firstHome = (p, teams, n, key) => (isJuco(p) ? teams.filter((t) => key(t.teamId) === p.dreg).slice(0, n)
+  : teams.filter((t) => t.place <= n && key(t.teamId) === p[NATIONALS[p.div].by])).map((t) => t.teamId);
 /** The divisions with every college in the game. @type {Set<Div>} */
 export const ALL_HERE = new Set(PROGRAMS.slice(FIRST.length).map((p) => p.div));
 /** The most teams at one meet in the game. */
@@ -395,7 +467,7 @@ export function throughTo(div, order, mine) {
   const at = (/** @type {string} */ id) => BY_ID[id]?.[F.by] ?? '';
   for (const id of order) size[at(id)] = (size[at(id)] ?? 0) + 1;
   for (const id of order) {
-    const k = at(id), n = F.by === 'conf' ? Math.floor(Math.min(12, size[k]) / 6) * F.auto : F.auto;
+    const k = at(id), n = F.by === 'conf' ? Math.floor(Math.min(12, size[k]) / 6) * F.auto : F.autos?.[k] ?? F.auto;
     if (k === mine.key || (got[k] ?? 0) >= n) continue;
     got[k] = (got[k] ?? 0) + 1; out.add(id);
   }
@@ -561,12 +633,16 @@ const SCHOL = { full: 'Full scholarship', partial: 'Partial scholarship', none: 
 /** @param {string | null | undefined} k */
 export const scholLabel = (k) => SCHOL[k ?? 'none'] ?? 'No scholarship';
 /**
- * What a program can actually offer: Ivy League schools give no athletic scholarships.
+ * What a program can actually offer: Ivy League schools give no athletic scholarships, nor do some junior colleges.
  * @param {Program | null} p
  * @param {Schol} k
  * @returns {Schol}
  */
-export const scholFor = (p, k) => (p?.conf === 'ivy' || p?.div === 'D3' ? 'need' : k);
+export const scholFor = (p, k) => {
+  if (p?.conf === 'ivy' || p?.div === 'D3') return 'need';
+  if (p?.div === 'J3' || p?.div === 'CA') return 'none';
+  return k === 'full' && (p?.div === 'J2' || p?.div === 'NW') ? 'partial' : k;
+};
 
 /** @param {Program} p @param {Sex} sex */
 const programLevel = (p, sex) => BASE_LEVEL.college - 1 + (prestigeOf(p, sex) - 75) * 0.25;
@@ -591,11 +667,11 @@ function collegian(rng, { p, sex, level, yr, book }) {
  */
 export function programRoster(seed, p, sex, season, n = 13) {
   const rng = new RNG((seed ^ hashStr(p.id + ':' + season)) >>> 0);
-  const base = programLevel(p, sex), book = new NameBook();
+  const base = programLevel(p, sex), book = new NameBook(), years = yearsAt(p);
   // seniors are a few points better than freshmen: everyone grows about that much a year
   return Array.from({ length: n }, (_, i) => {
-    const yr = (i % 4) + 1;
-    return collegian(rng, { p, sex, level: base - i * 0.6 + (yr - 2.5) * 2.2 + rng.normal(0, 2.4), yr, book });
+    const yr = (i % years) + 1;
+    return collegian(rng, { p, sex, level: base - i * 0.6 + (yr - (years + 1) / 2) * 2.2 + rng.normal(0, 2.4), yr, book });
   });
 }
 
@@ -610,7 +686,7 @@ export function programRoster(seed, p, sex, season, n = 13) {
 export function programFreshmen(rng, p, sex, n, roster = []) {
   const book = new NameBook(roster);
   return Array.from({ length: n }, () => collegian(rng,
-    { p, sex, level: programLevel(p, sex) - 3.6 + rng.normal(0, 2.6), yr: 1, book }));
+    { p, sex, level: programLevel(p, sex) - (isJuco(p) ? 1.6 : 3.6) + rng.normal(0, 2.6), yr: 1, book }));
 }
 
 /**

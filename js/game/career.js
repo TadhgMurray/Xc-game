@@ -1,6 +1,6 @@
 // Career mode: one athlete from freshman year through college to the senior ranks.
 
-import { RNG, clamp, store, stop } from '../util.js';
+import { RNG, clamp, store, stop, ordinal } from '../util.js';
 import { makeAthlete, ovr, physiology, fullName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
 import { HS_TEAMS } from '../data/names.js';
@@ -14,7 +14,7 @@ import * as W from './workouts.js'; // weeks of real sessions, workouts and the 
 import {
   PROGRAMS, programsFor, programById, programTeam, upgradeCareerIds, trainingMods, coachPlan, programRoster,
   programFreshmen, seasonStrengths, rosterStrength, scholLabel, coachNames, legacyCoachNames, isFirst, prestigeMoves, seasonHas, asIn, programsIn, LAST_RESORT, adjusted, divOf,
-  DIVISIONS,
+  DIVISIONS, isJuco, yearsAt,
 } from './programs.js';
 import { regionOfState } from './homeState.js';
 import { hsRegion } from './regions.js';
@@ -239,8 +239,9 @@ export * from './careerMeet.js';
  * @property {number} [colStart]
  * @property {boolean} [redshirt]
  * @property {boolean} [rsUsed]
+ * @property {number} [juco] the last season at a junior college, for a runner who has moved on from one
  * @property {number} [transfers]
- * @property {{offers:{pid:string, schol:Schol}[], back:Schol|undefined, spot:number}|null} [portal]
+ * @property {{offers:{pid:string, schol:Schol, walkOn?:boolean}[], back:Schol|undefined, spot:number}|null} [portal]
  * @property {Out|null} [weekOut]
  * @property {boolean|null} [weekInjured]
  * @property {{ pen: number, why: string[] } | null} [weekHurt] what this week's race is run on (a sore site, an injury come back from early)
@@ -356,11 +357,20 @@ export const classOf = (year) => CLASS[Math.min(4, Math.max(1, year)) - 1];
 const DIV = { hs: ['hsB', 'hsG'], college: ['colM', 'colW'], pro: ['proM', 'proW'] };
 /** @param {Tier} tier @param {Sex} sex @returns {DivKey} */
 export const divFor = (tier, sex) => DIV[tier][sex === 'F' ? 1 : 0];
+/** Is the runner at a junior college? @param {Career} c */
+export const inJuco = (c) => c.tier === 'college' && isJuco(programById(c.prog));
+/** Your team's place in the coaches' poll: "3rd nationally", and in California or the Northwest its place there. @param {Career} c */
+export const standing = (c) => `${ordinal(pollRank(c))} ${DIVISIONS[program(c)?.div ?? 'D1'].where ?? 'nationally'}`;
+/** Is a result from the runner's junior college days? Its championships aren't the NCAA's. @param {Career} c @param {{ s: number }} h */
+export const atJuco = (c, h) => inJuco(c) || h.s <= (c.juco ?? 0);
+/** A junior college runner whose two seasons there are run: on to a four-year school, or nowhere. @param {Career} c */
+export const mustMove = (c) => inJuco(c) && (c.colSeasons ?? 0) >= 2;
 /** @param {Career} c */
 export function classLabel(c) {
   if (c.tier === 'pro') return `Pro, year ${c.year}`;
   if (c.tier === 'hs') return CLASS[clamp(c.year - 1, 0, 3)];
   const cls = CLASS[clamp(c.colSeasons ?? c.year - 1, 0, 3)];
+  if (inJuco(c)) return `${CLASS[clamp(c.colSeasons ?? 0, 0, 1)]} (junior college)`;
   if (c.redshirt) return `${cls} (redshirt year)`;
   return `${c.rsUsed ? 'Redshirt ' + cls.toLowerCase() : cls} (college)`;
 }
@@ -703,7 +713,7 @@ export function mySpot(c) { const i = depthChart(c).findIndex((x) => x.me); retu
 
 /** @param {Career} c */
 export function canRedshirt(c) {
-  if (c.tier !== 'college' || c.rsUsed || c.redshirt || (c.colSeasons ?? 0) >= 3 || c.part === 'track') return false;
+  if (c.tier !== 'college' || c.rsUsed || c.redshirt || (c.colSeasons ?? 0) >= 3 || c.part === 'track' || inJuco(c)) return false;
   return !c.history.some((h) => h.s === c.season && h.place && h.key !== 'opener' && h.key !== 'early');
 }
 /** @param {Career} c @param {boolean} [on] */
@@ -810,7 +820,9 @@ export function endSeason(c) {
   c.redshirt = false;
   newCol(c);
   recenterRoster(c);
-  return (c.phase = 'offseason');
+  if (!mustMove(c)) return (c.phase = 'offseason');
+  c.portal = { offers: R.moveOn(c), back: 'none', spot: 0 };
+  return (c.phase = 'portal');
 }
 /**
  * Your college's season, as the school sees it: success moves its prestige, pays for facilities and
@@ -849,15 +861,15 @@ function decision(c) {
 function turnover(c, rng) {
   for (const m of c.mates) { offseasonGrowth(m, rng); m.yr = (m.yr ?? 1) + 1; }
   if (c.tier === 'pro') return;
-  const leaving = c.mates.filter((m) => (m.yr ?? 0) > 4), p = program(c);
+  const p = program(c), years = yearsAt(p), leaving = c.mates.filter((m) => (m.yr ?? 0) > years);
   c.byes = { s: c.season, list: goodbyes(c, leaving, [...c.mates].sort((x, y) => ovr(y.a) - ovr(x.a)).at(0)) };
   const fresh = p
     ? asAthletes(programFreshmen(rng, p, c.sex, leaving.length, [c.ath, ...c.mates]))
     : makeMates(rng, c, leaving.length).map((m) => Object.assign(m, { yr: 1, age: 14 })); // (freshmen, all of them)
-  c.mates = c.mates.filter((m) => (m.yr ?? 0) <= 4).concat(fresh);
+  c.mates = c.mates.filter((m) => (m.yr ?? 0) <= years).concat(fresh);
   if (leaving.length) {
     const who = leaving.slice(0, 4).map(fullName).join(', ');
-    c.news.push(`${leaving.length} teammate${leaving.length > 1 ? 's' : ''} graduated: ${who}.`);
+    c.news.push(`${leaving.length} teammate${leaving.length > 1 ? 's' : ''} ${years === 2 ? 'moved on after two years' : 'graduated'}: ${who}.`);
   }
 }
 
@@ -939,7 +951,7 @@ export function goToCollege(c, offer) {
 // --- between college seasons: stay, or enter the transfer portal -----------------
 /** @param {Career} c */
 export function stayInSchool(c) {
-  if (c.phase !== 'offseason' && c.phase !== 'portal') return false;
+  if ((c.phase !== 'offseason' && c.phase !== 'portal') || mustMove(c)) return false;
   startSeason(c);
   return true;
 }
@@ -963,7 +975,7 @@ export function transferTo(c, pid) {
   const o = c.phase === 'portal' ? c.portal?.offers.find((x) => x.pid === pid) : null;
   const p = progById(pid);
   if (!o || !p) return false;
-  const from = c.team.name;
+  const from = c.team.name, up = inJuco(c);
   joinProgram(c, p, o.schol);
   c.transfers = (c.transfers ?? 0) + 1;
   const others = programsFor(c.sex).filter((x) => x.id !== p.id);
@@ -971,14 +983,17 @@ export function transferTo(c, pid) {
     const alt = others.find((x) => x.region === rv.team.region) ?? others[0];
     rv.team = programTeam(alt, c.sex); rv.commit = alt.id;
   }
-  note(c, `Transferred from ${from} to ${stop(p.name)} ${scholLabel(o.schol)}.`, 'good');
+  note(c, `Transferred from ${from} to ${stop(p.name)} ${o.walkOn ? 'Walk-on' : scholLabel(o.schol)}.`, 'good');
+  if (up) c.juco = c.season - 1;
+  const news = up ? RV.moveUp(c, p) : [];
   startSeason(c);
+  for (const t of news) note(c, t);
   return true;
 }
 
 /** @param {Career} c */
 export function returnFromPortal(c) {
-  if (c.phase !== 'portal' || !c.portal) return false;
+  if (c.phase !== 'portal' || !c.portal || mustMove(c)) return false;
   const was = c.schol;
   c.schol = c.portal.back;
   const same = c.schol === was;
@@ -1020,7 +1035,7 @@ export function proOffer(c) {
   const o = ovr(c.ath.a);
   /** @param {string} key the best college place at a national final */
   const bestAt = (key) => {
-    const ps = c.history.filter((h) => h.tier === 'college' && h.key === key && h.place).map((h) => Number(h.place));
+    const ps = c.history.filter((h) => h.tier === 'college' && h.key === key && h.place && !atJuco(c, h)).map((h) => Number(h.place));
     return ps.length ? Math.min(...ps) : 99;
   };
   const best = bestAt('nationals'), trackBest = bestAt('tncaa');

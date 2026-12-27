@@ -2,7 +2,7 @@
 globalThis.localStorage ??= /** @type {any} */ ({ getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 });
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const K = await import('../js/game/career.js'), { PROGRAMS, programById, isFirst } = await import('../js/game/programs.js');
+const K = await import('../js/game/career.js'), { PROGRAMS, programById, isFirst, isJuco } = await import('../js/game/programs.js');
 const { COURSES, courseById, meetDistance, raceDistance } = await import('../js/data/courses.js'), { collegeCareerSchedule, seasonSchedule } = await import('../js/game/schedule.js');
 const { meetDist } = await import('../js/ui/careerPanels.js'), { HS_TEAMS } = await import('../js/data/names.js'), { readFileSync } = await import('node:fs');
 const home = (s) => programById('c' + s).home;
@@ -19,8 +19,9 @@ test('every college is listed once, with an American course, and its own where t
 });
 
 const opener = (sched) => sched.find((e) => e.type === 'meet' && ['opener', 'dual'].includes(e.meet.key)).meet;
-test('every college opens over 8K for men and 6K for women, in both modes, on a course a college race is run on', () => {
+test('every four-year college opens over 8K for men and 6K for women, in both modes, on a course a college race is run on', () => {
   for (const p of PROGRAMS) {
+    if (isJuco(p)) continue; // (theirs are over their own distances: juco.test.js)
     const k = courseById(p.home), coach = opener(seasonSchedule('college', p.region, 5, { teamMode: true, div: p.div, dreg: p.dreg, own: p.home }));
     assert.ok(raceDistance(k, 'colM') >= 8000 && raceDistance(k, 'colW') === 6000, `${p.name}: ${k.name}`);
     for (const [sex, D] of [['M', 8000], ['F', 6000]]) for (const m of [opener(collegeCareerSchedule(p, 5, sex)), coach]) assert.equal(meetDistance(m, courseById(m.course), K.divFor('college', sex), sex), D, `${p.name}, ${sex}`);

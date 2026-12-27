@@ -77,6 +77,27 @@
 .facts dt { color: var(--mute); font-weight: 600; font-size: 14px; }
 .facts dd { margin: 0; }
 .pc-act { margin-top: 12px; }
+/* finding a college among all of them */
+.pk { max-width: 860px; }
+.pk-ask { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 12px; margin-bottom: 14px; }
+.pk-ask :is(input, select) { width: 100%; min-width: 0; }
+.pk-segs { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.pk-n { display: flex; justify-content: space-between; margin: 14px 0 6px; }
+.pk-n span { color: var(--mute); }
+.pk-row { appearance: none; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; width: 100%; min-height: 60px; padding: 8px 12px 8px 10px; border: 0; border-bottom: 1px dashed var(--quiet);
+  background: var(--paper); color: inherit; font: inherit; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.pk-row > i { align-self: stretch; }
+.pk-row > span { grid-column: 2; }
+.pk-row em { font-style: normal; margin-left: 4px; vertical-align: 2px; }
+.pk-row > u { grid-column: 3; text-align: right; text-decoration: none; font-size: 19px; font-weight: 700; line-height: 1.1; }
+.pk-row b { display: block; font-size: 17px; line-height: 1.2; }
+.pk-row small { display: block; font-size: 14px; font-weight: 400; color: var(--mute); }
+@media (hover: hover) { .pk-row:hover { background: var(--hi); } }
+.pk-row:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+@media (max-width: 640px) { .pk-ask { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pk-q { grid-column: 1 / -1; } }
+/* the college picked, on the page that asked for it */
+.pk-own { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pk-own b { font-size: 20px; }
 /* a school on signing day: a row, and its card under it when it's pressed */
 .srow { background: var(--paper); border-bottom: 1px dashed var(--quiet); }
 .srow > summary { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 14px; gap: 0 12px; align-items: center; min-height: 60px; padding: 8px 12px 8px 10px; list-style: none; cursor: pointer; }
@@ -105,6 +126,7 @@
 .watch { display: grid; gap: 2px; }
 .wrow { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(60px, 120px) auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .wrow .swatch { margin: 0; }
+.watch > .wrow { content-visibility: auto; contain-intrinsic-size: auto 52px; } /* (there can be seventy) */
 .wn { display: grid; line-height: 1.2; }
 .wn small { font-size: 13px; }
 .ibar { height: 8px; background: var(--chalk); overflow: hidden; }

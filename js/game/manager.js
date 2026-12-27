@@ -10,8 +10,8 @@ import { courseById, courseFor, meetDistance } from '../data/courses.js';
 import { HS_TEAMS } from '../data/names.js';
 import { makeField, scoringFor, teamFromTuple, BASE_LEVEL } from './fields.js';
 import { seasonSchedule, meetMonth, natsField } from './schedule.js';
-import { programById, conferenceOf, regionPrefer, isLocal, currentId, divOf as progDiv, DIVISIONS, adjusted,
-  climateOf, COLLEGE_ROWS, isFirst, asIn, NATIONALS, throughTo, confIn, drawOn } from './programs.js';
+import { programById, regionPrefer, isLocal, currentId, divOf as progDiv, DIVISIONS, adjusted,
+  climateOf, COLLEGE_ROWS, isFirst, asIn, NATIONALS, throughTo, firstHome, confIn, confAt, hasRegional, isJuco, yearsAt, drawOn } from './programs.js';
 import { schoolSeason, diaryLine, seasonSuccess, hsSchool, FAC_RISK, ALL_AMERICAN } from './schools.js';
 import { hsRegion, migrateHsSchool } from './regions.js';
 import { ensureTrainingState, freshness, offseasonGrowth, MILES, isObj } from './training.js';
@@ -112,6 +112,10 @@ const row = (x) => /** @type {(string | number)[]} */ (x.slice(0, 8));
 const colDiv = (x) => x[8] ?? 'D1';
 /** The division the coach's team races in (high school: none, so Division I's). @param {Pick<Dynasty, 'tier' | 'team'>} d */
 export const divNow = (d) => (d.tier === 'college' ? progDiv(progNow(d)) : 'D1');
+/** Whose best its ranking is of, where it isn't the country's: California's or the Northwest's own. @param {Dynasty} d */
+export const whereNow = (d) => (d.tier === 'college' ? DIVISIONS[divNow(d)].where : undefined);
+/** How many years its runners have: two at a junior college. @param {Dynasty} d */
+export const yearsOf = (d) => (d.tier === 'college' ? yearsAt(programById(d.team.id)) : 4);
 /** The coach's program as it is this season (asIn). @param {Pick<Dynasty, 'team'> & { strength?: Dynasty['strength'] }} d */
 const progNow = (d) => asIn(programById(d.team.id), inLeague(d));
 const SCHOOLS = /** @type {Record<string, School[]>} */ (/** @type {unknown} */ (HS_TEAMS));
@@ -226,7 +230,7 @@ function freshAthlete(rng, d, yr, off, avoid = []) {
   const [mi, q] = priorTraining(rng, d.tier, yr);
   // what they've done shows: a runner on miles and good workouts is that bit faster already
   const typ = MILES[d.tier].def * (d.tier === 'hs' ? 0.35 + yr * 0.15 : 0.7);
-  const level = base + (yr - 2.5) * (d.tier === 'hs' ? 3.2 : 2.4) + rng.normal(0, 4.5) + (mi - typ) * 0.12 + (q - 0.55) * 8;
+  const level = base + (yr - (yearsOf(d) + 1) / 2) * (d.tier === 'hs' ? 3.2 : 2.4) + rng.normal(0, 4.5) + (mi - typ) * 0.12 + (q - 0.55) * 8;
   const book = new NameBook([...d.roster, ...avoid]);
   /** @type {Parameters<typeof makeAthlete>[1]} */
   const opts = /** @type {never} */ ({ sex: d.sex, level, age, region: d.region, tier: d.tier, book });
@@ -337,7 +341,7 @@ function collegeSchedOpts(d) {
   const prog = progNow(d);
   if (!prog) throw new Error(`no program ${d.team.id}`);
   const div = progDiv(prog), { prefer, near } = regionField(d, prog);
-  return { teamMode: true, conf: conferenceOf(prog), confTeams: confIn(prog, d.sex, inLeague(d)).length,
+  return { teamMode: true, conf: confAt(prog, d.sex), after: hasRegional(prog, d.sex), confTeams: confIn(prog, d.sex, inLeague(d)).length,
     regionTeams: new Set([...prefer, ...near, d.team.id].filter(inLeague(d))).size, div, dreg: prog.dreg, own: prog.home, nats: natsField(prog, d.sex, inLeague(d)) };
 }
 /** The program's regional field: its NCAA region (Division II and III: the division's region), and the nearby ones.
@@ -465,7 +469,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
     sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season', school: {},
   }));
   const n = tier === 'hs' ? 16 : ROSTER_MAX[tier] - 1;
-  for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % 4) + 1, off));
+  for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % yearsOf(d)) + 1, off));
   // the league: every other program gets a persistent strength
   const pool = leaguePool(rng, d);
   d.lbase = {};
@@ -523,8 +527,9 @@ function seasonGoal(d) {
 function confGoal(d) {
   const prog = progNow(d), me = teamOffset(d);
   const ahead = prog ? confIn(prog, d.sex, inLeague(d)).filter((id) => id !== d.team.id && (d.strength[id] ?? -99) > me).length : 0;
-  const place = Math.max(3, ahead); // (ahead + 1 is where it's ranked)
-  return { key: 'conf', place, text: `Finish top ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][place - 3] ?? place} at the conference championship.` };
+  const juco = isJuco(prog), place = Math.max(3, juco ? ahead + 1 : ahead); // (ahead + 1 is where it's ranked: with half its team new, that's enough of a junior college)
+  const at = juco && prog && /^Region|California$/.test(confAt(prog, d.sex).short) ? 'regional' : 'conference championship';
+  return { key: 'conf', place, text: `Finish top ${['three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][place - 3] ?? place} at the ${at}.` };
 }
 /**
  * A high school's goal, by where it stands nationally and in its state: most teams aim to get
@@ -927,9 +932,11 @@ function xcTitles(d, meet, mine, ours) {
  */
 function xcQualify(d, race, meet, teams, mine) {
   const q = /** @type {{ teams?: number, indiv?: number, atLarge?: number, field?: number }} */ (meet.qualify ?? {});
-  const nT = q.teams ?? 0, rk = poll(d).findIndex((x) => x.me) + 1;
-  const auto = !!mine && mine.place <= nT, prog = d.tier === 'college' && q.field ? programById(d.team.id) : null;
-  (d.adv ??= {})[meet.key] = teams.filter((t) => t.place <= nT && t.teamId !== d.team.id).map((t) => t.teamId);
+  const nT = q.teams ?? 0, rk = poll(d).findIndex((x) => x.me) + 1, prog = d.tier === 'college' && q.field ? programById(d.team.id) : null;
+  // (a junior college's meet can have teams of other regions in it)
+  const first = isJuco(prog) && prog ? firstHome(prog, teams, nT, (id) => programById(id)?.dreg) : teams.filter((t) => t.place <= nT).map((t) => t.teamId);
+  const auto = !!mine && first.includes(d.team.id);
+  (d.adv ??= {})[meet.key] = first.filter((id) => id !== d.team.id);
   if (prog) { delete d.qual[meet.key]; d.qauto = auto ? meet.key : undefined; if (auto) d.qual[meet.key] = true; }
   const all = prog ? natsTeams(d, prog, meet) : null;
   const atLarge = !auto && !!mine && (all ? all.includes(d.team.id) : !!q.atLarge && rk > 0 && rk <= q.atLarge);
@@ -975,8 +982,8 @@ export function beginOffseason(d) {
   d.schoolNews = schoolAfter(d, was, rev.met);
   for (const t of d.schoolNews.map(diaryLine).filter(Boolean)) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
   TM.closePart(d); // the honors of the part just finished
-  const grads = d.roster.filter((a) => a.yr >= 4);
-  d.roster = d.roster.filter((a) => a.yr < 4);
+  const years = yearsOf(d), grads = d.roster.filter((a) => a.yr >= years);
+  d.roster = d.roster.filter((a) => a.yr < years);
   const left = TM.portalOut(d, rng); // college: a few unhappy runners transfer out
   for (const a of d.roster) {
     CO.mileCeiling(a, d.tier);
@@ -1001,7 +1008,7 @@ export function beginOffseason(d) {
   d.hist ??= [];
   d.hist.push({ s: d.season, ...(TM.inTrack(d) ? { trk: true } : {}), rank: rev.rank, goal: rev.goal.text, met: rev.met, team: d.team.name,
     rows: rev.rows.map((r) => ({ meet: r.meet, place: r.teamPlace, of: r.of })) });
-  note(d, `${grads.length} senior${grads.length === 1 ? '' : 's'} graduate.`);
+  note(d, years === 2 ? `${grads.length} runner${grads.length === 1 ? ' is' : 's are'} done here after two years.` : `${grads.length} senior${grads.length === 1 ? '' : 's'} graduate.`);
   if (left.length) note(d, `${left.map(fullName).join(' and ')} entered the transfer portal and left.`, 'bad');
   d.jobs = jobMarket(d, rev, new RNG(d.seed + d.season * 5113));
   if (d.jobs.offers.length) d.phase = 'jobs'; else d.jobs = null;
@@ -1056,20 +1063,22 @@ function prestigeAfter(d, met, rank) {
   // a program's standing follows its results over years: a point or two a good season (a title, a
   // top-five finish), so a contender takes the best part of a decade to become a powerhouse
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
-  const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA|NAIA/.test(t.label ?? ''));
-  return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), 50, 99);
+  const title = d.trophies.some((t) => t.s === d.season && t.place === 1 && !t.indiv && /NCAA|NAIA|NJCAA|CCCAA|NWAC/.test(t.label ?? ''));
+  return clamp(Math.round(d.prestige + (met ? 1 : -1) + (rank && rank <= 5 ? 1 : 0) + (title ? 1 : 0)), isJuco(progNow(d)) ? 30 : 50, 99);
 }
+/** A junior college's class: more of them, a little better for its prestige (they have a year to grow there, not three) and keener. */
+const JUCO_CLASS = { n: 22, off: -1, pull: 0.15 };
 /**
  * A recruiting class, and transfers in the portal (college, in the off-season). High school: the
  * freshmen who turn out, more at a bigger program.
  * @param {Dynasty} d @param {Rng} rng @param {boolean} [portalToo] @param {boolean} [portalOnly]
  */
 function makeProspects(d, rng, portalToo = true, portalOnly = false) {
-  let n = d.tier === 'college' ? 16 : rng.int(7, 10) + Math.round((d.prestige - 50) / 6);
+  let n = d.tier === 'college' ? (yearsOf(d) === 2 ? JUCO_CLASS.n : 16) : rng.int(7, 10) + Math.round((d.prestige - 50) / 6);
   if (portalOnly) n = 0;
   /** @type {Member[]} */
   const out = [];
-  const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - 4 : (d.prestige - 60) * 0.15 - 5.5;
+  const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - (yearsOf(d) === 2 ? JUCO_CLASS.off : 4) : (d.prestige - 60) * 0.15 - 5.5;
   const off = () => base + rng.normal(0, 3);
   const portal = portalToo ? TM.portalIn(d, rng, (yr, r = rng) => freshAthlete(r, d, yr, base + r.normal(0, 3) - 1, out)) : [];
   for (let i = 0; i < n + portal.length; i++) {
@@ -1092,7 +1101,7 @@ function makeProspects(d, rng, portalToo = true, portalOnly = false) {
 /** How keen a prospect is on the program. @param {Dynasty} d @param {Member} p @param {Rng} rng */
 function interest(d, p, rng) {
   // a big name draws everyone; the best prospects have the most choice
-  const pull = (d.prestige - 70) / 60 - (ovr(p.a) - BASE_LEVEL[d.tier] + 13) * 0.05;
+  const pull = (d.prestige - 70) / 60 + (yearsOf(d) === 2 ? JUCO_CLASS.pull : 0) - (ovr(p.a) - BASE_LEVEL[d.tier] + 13) * 0.05;
   const local = !p.tr && isLocal(p.from ?? '', d.region) ? 0.1 : 0;
   return clamp(0.5 + pull + local + acadPull(d, p) + rng.normal(0, 0.1), 0.05, 0.95);
 }
@@ -1111,7 +1120,7 @@ export function acadPull(d, p) {
 /** @param {Dynasty} d */
 export const slots = (d) => Math.max(0, rosterMax(d) - d.roster.length);
 /** Roster spots open next season, as recruiting goes on in this one. @param {Dynasty} d */
-export const openNext = (d) => Math.max(0, ROSTER_MAX[d.tier] - d.roster.filter((a) => a.yr < 4 || TM.isRedshirt(d, a)).length
+export const openNext = (d) => Math.max(0, ROSTER_MAX[d.tier] - d.roster.filter((a) => a.yr < yearsOf(d) || TM.isRedshirt(d, a)).length
   - (d.prospects ?? []).filter((p) => p.committed).length);
 
 // --- recruiting through the season (college) ----------------------------------------------
@@ -1243,8 +1252,8 @@ export function signingDay(d) {
 }
 
 // --- the coach's career: reputation, job offers, moving programs ------------------------
-/** About how many colleges have a job open in a year. */
-const JOBS_OPEN = 140;
+/** About how many colleges have a job open in a year, and junior colleges. */
+const JOBS_OPEN = 140, JUCO_JOBS = 30;
 /** A job's level on the one scale reputation is measured on: colleges sit above most high schools. */
 const JOB_LEVEL = { hs: -10, college: -8 };
 /** The level of the coach's job now. @param {Dynasty} d */
@@ -1281,10 +1290,11 @@ function allJobs(d) {
       out.push({ id, tier: 'hs', region, idx, name: t[0], colors: [t[2], t[3]], prestige, level: prestige + JOB_LEVEL.hs });
     });
   }
+  const jucos = COLS.filter((t) => DIVISIONS[colDiv(t)].juco).length;
   COLS.forEach((t, idx) => {
-    const prestige = t[side];
-    // some of the colleges are looking for a coach in a year, about as many as the high schools
-    if (!prestige || hashStr(`${d.seed}:${d.season}:${t[1]}`) % COLS.length >= JOBS_OPEN) return;
+    const prestige = t[side], juco = DIVISIONS[colDiv(t)].juco;
+    // some of the colleges are looking for a coach in a year, about as many as the high schools, and some junior colleges
+    if (!prestige || hashStr(`${d.seed}:${d.season}:${t[1]}`) % (juco ? jucos : COLS.length - jucos) >= (juco ? JUCO_JOBS : JOBS_OPEN)) return;
     // a smaller division's job sits a little lower on the coach's scale than its prestige says
     out.push({ id: `c${t[1]}`, tier: 'college', region: t[6], idx, name: t[0], colors: [t[2], t[3]], prestige,
       level: prestige + JOB_LEVEL.college - (colDiv(t) === 'D1' ? 0 : 4), conf: t[7], div: colDiv(t) });
@@ -1385,9 +1395,9 @@ export function takeJob(d, i) {
   });
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
   delete raw.plan; delete raw.jv; // ensureCoaching makes plans for the new level
-  // the roster the new coach inherits: sophomores to seniors, room left for a recruiting class
-  const n = ROSTER_MAX[d.tier] - 4;
-  for (let k = 0; k < n; k++) d.roster.push(freshAthlete(rng, d, (k % 3) + 2, off));
+  // the roster the new coach inherits: sophomores to seniors, room left for a recruiting class (a junior college's: its second-years)
+  const two = yearsOf(d) === 2, n = ROSTER_MAX[d.tier] - (two ? 8 : 4);
+  for (let k = 0; k < n; k++) d.roster.push(freshAthlete(rng, d, two ? 2 : (k % 3) + 2, off));
   /** @type {Partial<Record<string, number>>} */
   const lbase = {};
   for (const p of leaguePool(rng, d)) {
