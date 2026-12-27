@@ -43,7 +43,7 @@ export const FEATURES = [
   `${TRACKS.length} real tracks, ${TRACKS.filter((t) => t.indoor).length} of them indoors`,
   'One race a day that is the same for everyone',
 ];
-export const ABOUT = `${MANY} real courses, ${SAC} and ${short(VCP)} included. Race any of them free in your browser, or start a career as a high school freshman.`;
+export const ABOUT = `${MANY} real cross country courses, ${SAC} and ${short(VCP)} included, plus track from the 800 to the 10K. Free in your browser, with a career mode.`;
 const KEYWORDS = ['cross country game', 'XC game', 'cross country running game', 'running game', 'track and field game', 'running simulator', 'browser game', `${SAC} cross country course`, `${VCP} cross country course`, `${HOLMDEL} cross country course`, `${LAVERN} cross country course`];
 export const GITHUB = {
   description: `${TITLE}. ${MANY} real courses, free in your browser.`,
