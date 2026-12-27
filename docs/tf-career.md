@@ -16,7 +16,8 @@ team. Distance is as it was. Everything else is in the `tf*` files.
 ## Saves
 
 An athlete's career has `c.grp` (`spr`, `jmp`, `thr`, `mul`; none is distance) and `c.tf`. The ratings are `c.ath.tf`.
-A coach's save has `d.job` (`spr`, `jmp`, `thr`, `head`; none is distance) and is kept in the same five slots.
+`c.tf.also` is a second group, if there is one. A coach's save has `d.job`: `head`, or the groups joined with `+`, the main one first (`jmp+mul`; none is distance). Saves from before
+that (`d.v` 1) are mended when they're opened: a high school's `spr` had the jumps and multis in it, a college's `jmp` the multis. It is kept in the same five slots.
 A save without them opens as distance.
 
 Teams, fields and athletes are reckoned on a distance runner's scale (50 high school, 69 college, 84 pro). Only `ath.tf` is on the
@@ -32,15 +33,24 @@ Fall is training: ten weeks and a sport or the weight room in high school, three
 school has it, and outdoors. College goes conference, regional (the top 12 go on), NCAA. A pro has the Diamond League, US
 championships and the Worlds or Olympics.
 
-An athlete can change group in the fall. Technique starts low in the new one and the body ratings stay.
+An athlete can change group in the fall, or take up a second one beside it. Technique starts low in the new one and the body ratings stay.
+
+## Two groups, and the 800
+
+- `STARTS` and `linesOf` in `tfGroups.js` are what a new athlete can pick; `js/ui/pickGroup.js` draws that and a coach's choice of groups.
+- With a second group every third week of the coach's plan is that group's (`plan.g`), not at championships. The type counts 65%, the
+  second group 35%.
+- A sprinter can run the 800. Its endurance (`c.ath.a.end`) goes up a little each healthy week. It's worked out like the race that ends a multi.
+- `coachWord` is what the coach says of an event: about what you'd do today and how long it takes to learn. `coachPick` is one to try.
 
 ## Coaching
 
-- In high school the sprints coach has the jumps and multis. In college they are their own job. `JUMPS_APART` in `tfCoach.js` set to
-  `false` gives them to the sprints coach there too.
+- A job is one group, some together, or head coach. In high school the jumps and multis go together, and picking the sprints there adds them.
+- Distance alone is coach mode, with cross country. Distance with another group is track only, and you set the distance runners' weeks.
+- With one group your athletes gain a little more than with several.
 - The goal is points at the conference meet, or at State in high school: what the group should score on paper and 5% more.
 - The head coach hires a coach for each group, can coach one group (not distance), and splits 45 places in college.
-- Offers for the same job at a stronger school come from a reputation of 46, head coach from 60 and three seasons. A distance coach can be offered
+- Offers for the same job at a stronger school come from a reputation of 46, head coach from 60 and three seasons. From 50 there can be one for a group fewer at a better school or a group more. A distance coach can be offered
   a head coach's job from 60 and the fourth season. It carries on in the same save.
 
 ## For the events that can be played

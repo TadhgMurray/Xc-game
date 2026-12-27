@@ -24,8 +24,10 @@ function year(d) {
   return worst;
 }
 
+/** one group each, some together, and all of them */
+const JOBS = { hs: ['spr', 'jmp+mul', 'thr', 'spr+jmp+mul', 'thr+dist', 'head'], college: ['spr', 'jmp', 'mul', 'thr', 'jmp+mul', 'thr+mul', 'spr+dist', 'dist+jmp+mul+thr', 'head'] };
 test('every job at every level, three years, saved and read back', () => {
-  for (const tier of ['hs', 'college']) for (const job of C.jobsAt(tier)) for (const sex of ['M', 'F']) {
+  for (const tier of ['hs', 'college']) for (const job of JOBS[/** @type {'hs' | 'college'} */ (tier)]) for (const sex of ['M', 'F']) {
     let d = make(job, tier, sex);
     for (let y = 0; y < 3; y++) {
       const worst = year(d);
@@ -41,7 +43,7 @@ test('every job at every level, three years, saved and read back', () => {
       for (const p of [...d.prospects]) if (C.openIn(d, p.g)) C.offer(d, p.id);
       C.closeClass(d);
       assert.equal(d.phase, 'season');
-      for (const g of C.groupsOf(job, tier)) assert.equal(C.openIn(d, g), 0);
+      for (const g of C.groupsOf(job)) assert.equal(C.openIn(d, g), 0);
       assert.ok(C.spotsUsed(d) <= C.spotLimit(d));
     }
   }
@@ -100,4 +102,15 @@ test('the head coach: hiring, coaching a group and the places', () => {
   assert.ok(C.setSpots(d, 'dist', -1) && C.setSpots(d, 'thr', 1));
   C.coachSelf(d, 'thr'); assert.equal(d.focus, 'thr'); assert.ok(C.myUnits(d).every((u) => u.g === 'thr'));
   const h = d.market.thr[0]; C.hire(d, 'thr', 0); assert.equal(d.staff.thr, h); assert.equal(d.focus, null);
+});
+
+test('saves from before the jobs could be joined keep the same groups', () => {
+  for (const [tier, was, now] of [['hs', 'spr', 'spr+jmp+mul'], ['college', 'jmp', 'jmp+mul'], ['college', 'spr', 'spr'], ['hs', 'thr', 'thr'], ['college', 'head', 'head']]) {
+    const raw = JSON.parse(JSON.stringify(C.packTf ? C.packTf(make(now, tier)) : make(now, tier)));
+    raw.v = 1; raw.job = was; raw.career[0].job = was;
+    const d = C.mend(raw);
+    assert.equal(d.job, now); assert.equal(d.career[0].job, now);
+    assert.equal(C.mend(JSON.parse(JSON.stringify(d))).job, now);
+  }
+  assert.equal(C.isJob({ job: 'spr+nope' }), false); assert.equal(C.isJob({ job: 'dist' }), false);
 });

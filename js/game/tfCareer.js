@@ -33,7 +33,7 @@ import * as K from './career.js';
 /** @typedef {{ s: number, wi: number, key: string, events: number[], done: Partial<Record<number, Done>>, form: number }} Cur the meet under way */
 /** @typedef {{ time?: number, mark?: number, s: number, tier: import('./career.js').Tier, year: number, meet: string }} TfPr */
 /**
- * @typedef {{ type: string, part: TfPart, events: number[], plan: TfPlan, fall?: string | null, foes: Foe[], prs: Partial<Record<number, TfPr>>,
+ * @typedef {{ type: string, also?: Grp | null, part: TfPart, events: number[], plan: TfPlan, fall?: string | null, foes: Foe[], prs: Partial<Record<number, TfPr>>,
  *   vols?: number[], hurt?: { what: string, weeks: number } | null, cur?: Cur | null, team?: { s: number, key: string, meet: string, rows: TeamRow[] } | null,
  *   at?: string, pay?: number, cash?: number, tests?: Record<string, number>[], moved?: { s: number, from: string } | null }} TfState
  */
@@ -45,7 +45,9 @@ export const isTf = (c) => !!c && isGrp(c.grp) && !!c.tf;
 /** The career's own ratings, made the first time they're asked for. @param {Career} c @returns {Tf} */
 export function myTf(c) { const a = /** @type {any} */ (c.ath); return (a.tf ??= structuredClone(tfOf(a))); }
 /** @param {TCareer} c @returns {TfMod} */
-export const typeMod = (c) => modOf(c.grp, c.tf.type);
+export const typeMod = (c) => (c.tf.also ? blend(modOf(c.grp, c.tf.type), modOf(c.tf.also, '')) : modOf(c.grp, c.tf.type));
+/** Someone in two groups is built between them, nearer the first. @param {TfMod} a @param {TfMod} b @returns {TfMod} */
+const blend = (a, b) => Object.fromEntries([...BODY4, ...TECS].map((k) => [k, (a[k] ?? 0) * 0.65 + (b[k] ?? 0) * 0.35]));
 /** @param {Grp} g @param {string} type @returns {TfMod} */
 export function modOf(g, type) {
   const a = GROUP_MOD[g], b = (TYPES[g][type] ?? Object.values(TYPES[g])[0]).mod;
@@ -57,45 +59,46 @@ export const meIn = (c) => ({ id: 'me', first: c.ath.first, last: c.ath.last, se
 // --- starting --------------------------------------------------------------------------------
 /**
  * The ratings someone starts with: at the talent's level in the main event, whatever that's made of.
- * @param {{ grp: Grp, type: string, ev: number, sex: import('./career.js').Sex, lvl: number, rng?: RNG | null, tier?: 'hs' | 'college' }} o lvl: on a runner's scale; rng: none for the usual ones; tier: a college's athletes know the hammer too @returns {Tf}
+ * @param {{ grp: Grp, type: string, ev: number, sex: import('./career.js').Sex, lvl: number, rng?: RNG | null, tier?: 'hs' | 'college', also?: Grp | null }} o also: a second group; lvl: on a runner's scale; rng: none for the usual ones; tier: a college's athletes know the hammer too @returns {Tf}
  */
-export function startsAs({ grp, type, ev, sex, lvl, rng = null, tier = 'hs' }) {
-  const q = grp === 'mul' ? allRound(toEv(lvl), sex) : toEv(lvl), tf = /** @type {Tf} */ (M.flatTf(q)), mod = modOf(grp, type), own = new Set([ev, ...groupEvents(grp, tier, sex)].flatMap((e) => tecOfEv(e)));
+export function startsAs({ grp, type, ev, sex, lvl, rng = null, tier = 'hs', also = null }) {
+  const q = grp === 'mul' ? allRound(toEv(lvl), sex) : toEv(lvl), tf = /** @type {Tf} */ (M.flatTf(q)), mod = also ? blend(modOf(grp, type), modOf(also, '')) : modOf(grp, type), two = new Set((also ? groupEvents(also, tier, sex) : []).flatMap((e) => tecOfEv(e))), own = new Set([ev, ...groupEvents(grp, tier, sex)].flatMap((e) => tecOfEv(e)));
   const n = (/** @type {number} */ sd) => rng?.normal(0, sd) ?? 0;
   for (const k of BODY4) setTf(tf, k, q + n(2.5) + (mod[k] ?? 0));
-  for (const k of TECS) setTf(tf, k, own.has(k) ? q - 6 + n(3) + (mod[k] ?? 0) : q - 36 + n(3));
-  const a = { end: lvl - 16, spd: lvl, hil: 40, mud: 40, kck: 40, iq: 40, con: 40 }, off = toEv(lvl) - toEv(M.evLevel({ id: 'me', sex, a, tf }, ev));
+  for (const k of TECS) setTf(tf, k, own.has(k) ? q - 6 + n(3) + (mod[k] ?? 0) : q - (two.has(k) ? 14 : 36) + n(3));
+  const a = { end: lvl - (type === 'mid' ? 3 : 16), spd: lvl, hil: 40, mud: 40, kck: 40, iq: 40, con: 40 }, off = toEv(lvl) - toEv(M.evLevel({ id: 'me', sex, a, tf }, ev));
   for (const k of [...BODY4, ...own]) setTf(tf, k, getTf(tf, k) + off);
   return tf;
 }
 /**
  * Make a new career (K.newCareer has run) one in another group.
- * @param {Career} c @param {{ grp: Grp, type: string, events: number[] }} o @returns {TCareer}
+ * @param {Career} c @param {{ grp: Grp, type: string, events: number[], also?: Grp | null }} o @returns {TCareer}
  */
-export function begin(c, { grp, type, events }) {
+export function begin(c, { grp, type, events, also = null }) {
   const ty = Object.hasOwn(TYPES[grp], type) ? type : Object.keys(TYPES[grp])[0], lvl = c.ath.a.end, rng = new RNG(c.seed + 77);
-  const tf = startsAs({ grp, type: ty, ev: okEvents(grp, c, events)[0], sex: c.sex, lvl, rng });
+  const tf = startsAs({ grp, type: ty, ev: okEvents(grp, c, events, also)[0], sex: c.sex, lvl, rng, also });
   /** @type {any} */ (c.ath).tf = tf;
   c.log = [];
   // not a distance runner: the endurance is an ordinary athlete's
-  c.ath.a.end = clamp(lvl - 16, 15, 60); c.ath.a.hil = clamp(c.ath.a.hil - 12, 12, 60);
-  return adopt(c, grp, ty, events);
+  c.ath.a.end = clamp(lvl - (ty === 'mid' ? 3 : 16), 15, 60); c.ath.a.hil = clamp(c.ath.a.hil - 12, 12, 60);
+  return adopt(c, grp, ty, events, also);
 }
-/** @param {Career} c @param {Grp} grp @param {string} type @param {number[]} events @returns {TCareer} */
-function adopt(c, grp, type, events) {
+/** @param {Career} c @param {Grp} grp @param {string} type @param {number[]} events @param {Grp | null} [also] @returns {TCareer} */
+function adopt(c, grp, type, events, also = null) {
   const t = /** @type {TCareer} */ (c);
   t.grp = grp;
-  t.tf = { type, part: 'fall', events: okEvents(grp, c, events), plan: { preset: 'base', vol: 1, auto: true }, foes: [], prs: c.tf?.prs ?? {},
+  t.tf = { type, ...(also ? { also } : {}), part: 'fall', events: okEvents(grp, c, events, also), plan: { preset: 'base', vol: 1, auto: true }, foes: [], prs: c.tf?.prs ?? {},
     ...(c.tf?.cash ? { cash: c.tf.cash } : {}), ...(c.tf?.pay != null ? { pay: c.tf.pay } : {}) };
   c.rivals = [];
   t.tf.foes = foesFor(t);
   startYear(t);
   return t;
 }
-/** The events someone may have, cut to what their level allows. @param {Grp} grp @param {Career} c @param {number[]} events */
-function okEvents(grp, c, events) {
-  const can = M.pickable(grp, c.tier, c.sex, c.state), own = groupEvents(grp, c.tier, c.sex, c.state);
+/** The events someone may have, cut to what their level allows. @param {Grp} grp @param {Career} c @param {number[]} events @param {Grp | null} [also] */
+function okEvents(grp, c, events, also = c.tf?.also ?? null) {
+  const can = M.pickable(grp, c.tier, c.sex, c.state, also), own = groupEvents(grp, c.tier, c.sex, c.state);
   const list = [...new Set(events)].filter((e) => can.includes(e)).slice(0, M.MAX_EVENTS[c.tier]);
+  if (list.includes(800) && !list.some((e) => own.includes(e))) return [400, ...list].slice(0, M.MAX_EVENTS[c.tier]);
   return list.some((e) => own.includes(e)) ? list : [own[0], ...list].slice(0, M.MAX_EVENTS[c.tier]);
 }
 /** @param {TCareer} c @param {number[]} events */
@@ -138,6 +141,7 @@ export function mend(c) {
   const t = /** @type {any} */ (typeof c.tf === 'object' && c.tf ? c.tf : (c.tf = /** @type {any} */ ({})));
   const g = c.grp;
   if (!Object.hasOwn(TYPES[g], t.type)) t.type = Object.keys(TYPES[g])[0];
+  if (t.also != null && (!isGrp(t.also) || t.also === g)) delete t.also;
   if (!['fall', 'indoor', 'outdoor'].includes(t.part)) t.part = 'fall';
   t.events = okEvents(g, c, Array.isArray(t.events) ? t.events.map(Number) : []);
   if (!t.plan || typeof t.plan !== 'object') t.plan = { preset: 'base', vol: 1, auto: true };
@@ -193,27 +197,31 @@ const champAt = (c, i = c.wi) => { const m = K.meetOf(c.sched[i]); return !!m?.c
 /** The coach's plan for this week. @param {TCareer} c @returns {TfPlan} */
 export function coachPlan(c) {
   const m = K.meetOf(K.current(c));
-  const p = coachTf({ g: c.grp, evs: c.tf.events, week: c.wi, weeks: c.tf.part === 'fall' ? 40 : c.sched.length, race: champAt(c) ? 'champ' : m && 'meet',
+  const two = c.tf.also && !champAt(c) && c.wi % 3 === 2 ? c.tf.also : null; // (in two groups, every third week is the second one's)
+  const p = coachTf({ g: two ?? c.grp, evs: c.tf.events, week: c.wi, weeks: c.tf.part === 'fall' ? 40 : c.sched.length, race: champAt(c) ? 'champ' : m && 'meet',
     soon: champAt(c, c.wi + 1) && !!K.meetOf(c.sched[c.wi + 1])?.needs, fatigue: c.ath.fatigue });
-  return { ...p, tec: c.tf.plan.tec ?? null };
+  return { ...p, tec: c.tf.plan.tec ?? null, ...(two ? { g: two } : {}) };
 }
 /** Follow the coach this week, if that's what you do. @param {TCareer} c */
 export function autoTf(c) { if (c.tf.plan.auto) c.tf.plan = { ...coachPlan(c), auto: true }; }
 
 /** @param {TCareer} c @returns {{ devMul: number, riskMul: number }} */
 const mods = (c) => { const m = K.progMods(c); return { devMul: m.devMul ?? 1, riskMul: m.riskMul ?? 1 }; };
+/** Whose week a plan is. @param {TCareer} c @param {TfPlan} [plan] */
+export const weekOf = (c, plan = c.tf.plan) => (plan.g && plan.g === c.tf.also ? plan.g : c.grp);
 /** @param {TCareer} c */
 const asTrain = (c) => { myTf(c); const a = /** @type {import('./tfTrain.js').TfAthlete} */ (/** @type {unknown} */ (c.ath)); a.vols = c.tf.vols; return a; };
 /** What the week's training would leave you with, for the page. @param {TCareer} c @param {TfPlan} [plan] */
 export function projected(c, plan = c.tf.plan) {
-  const a = structuredClone(asTrain(c)), r = trainTf(a, { g: c.grp, plan, evs: c.tf.events, rng: new RNG(1), mod: typeMod(c), riskMul: mods(c).riskMul, race: !!thisMeet(c)?.events.length });
+  const a = structuredClone(asTrain(c)), r = trainTf(a, { g: weekOf(c, plan), of: c.grp, plan, evs: c.tf.events, rng: new RNG(1), mod: typeMod(c), riskMul: mods(c).riskMul, race: !!thisMeet(c)?.events.length });
   return { form: freshness(a), risk: r.risk };
 }
 
 /** One week of training. @param {TCareer} c @returns {{ lines: Line[], gains: TfMod, hurt: { what: string, weeks: number } | null }} */
 export function trainWeekTf(c) {
   const rng = new RNG(c.seed + c.season * 131 + c.wi * 17 + ({ indoor: 5, fall: 3, outdoor: 0 }[c.tf.part])), a = asTrain(c), m = mods(c);
-  const was = a.injury, r = trainTf(a, { g: c.grp, plan: c.tf.plan, evs: c.tf.events, rng, mod: typeMod(c), ...m, race: !!thisMeet(c)?.events.length });
+  const was = a.injury, r = trainTf(a, { g: weekOf(c), of: c.grp, plan: c.tf.plan, evs: c.tf.events, rng, mod: typeMod(c), ...m, race: !!thisMeet(c)?.events.length });
+  if (!r.hurt && !was) endurance(c, 1);
   c.tf.vols = a.vols;
   c.peak = Math.max(c.peak ?? 0, Math.round(tfOvr(c)));
   /** @type {Line[]} */
@@ -227,6 +235,11 @@ export function trainWeekTf(c) {
   c.formHist.push({ s: c.season, w: K.current(c)?.week ?? 0, t: 1, ...(c.tf.part === 'indoor' ? { i: /** @type {const} */ (1) } : {}), fit: +a.fitness.toFixed(3), fat: +a.fatigue.toFixed(3), f: +freshness(a).toFixed(4) });
   c.formHist = c.formHist.slice(-16);
   return { lines, gains: r.gains, hurt: r.hurt };
+}
+/** An 800 runner's miles: the endurance goes up as far as talent lets it. @param {TCareer} c @param {number} weeks */
+function endurance(c, weeks) {
+  if (!c.tf.events.includes(800)) return;
+  c.ath.a.end = clamp(c.ath.a.end + weeks * 0.35 * clamp((c.ath.pot - 4 - c.ath.a.end) / 25, 0, 1), 1, 99);
 }
 /** @type {Record<string, string>} */
 export const HURT = { hamstring: 'Pulled a hamstring', groin: 'Strained your groin', shin: 'Shin splints', hip: 'Sore hip', ankle: 'Rolled an ankle', heel: 'Bruised heel',
@@ -497,14 +510,14 @@ export function fallBlock(c) {
   /** @type {Line[]} */
   const lines = [], rng = new RNG(c.seed + c.season * 557 + c.wi * 29), a = asTrain(c), m = mods(c);
   for (let w = 0; w < 4; w++) {
-    const r = trainTf(a, { g: c.grp, plan: w === 3 ? { ...c.tf.plan, vol: c.tf.plan.vol * 0.75 } : c.tf.plan, evs: c.tf.events, rng, mod: typeMod(c), ...m });
+    const r = trainTf(a, { g: weekOf(c), of: c.grp, plan: w === 3 ? { ...c.tf.plan, vol: c.tf.plan.vol * 0.75 } : c.tf.plan, evs: c.tf.events, rng, mod: typeMod(c), ...m });
     for (const [k, v] of /** @type {[keyof TfMod, number][]} */ (Object.entries(r.gains))) got[k] = (got[k] ?? 0) + v;
-    if (r.hurt) { c.tf.hurt = r.hurt; lines.push({ t: `${HURT[r.hurt.what] ?? 'Sore'}. Out ${r.hurt.weeks} week${r.hurt.weeks > 1 ? 's' : ''}.`, k: 'bad' }); }
+    if (r.hurt) { c.tf.hurt = r.hurt; lines.push({ t: `${HURT[r.hurt.what] ?? 'Sore'}. Out ${r.hurt.weeks} week${r.hurt.weeks > 1 ? 's' : ''}.`, k: 'bad' }); } else endurance(c, 1);
   }
   c.tf.vols = a.vols;
   const now = testDay(c), was = c.tf.tests?.at(-1) ?? null;
   c.tf.tests = [...(c.tf.tests ?? []), now].slice(-4);
-  lines.unshift({ t: `${presetOf(c.grp, c.tf.plan.preset).label}: ${gainText(got)}.`, k: 'good' });
+  lines.unshift({ t: `${presetOf(weekOf(c), c.tf.plan.preset).label}: ${gainText(got)}.`, k: 'good' });
   c.wi++;
   autoTf(c);
   K.saveCareer(c);
@@ -599,6 +612,31 @@ export function moveTo(c, g, events = []) {
   K.saveCareer(c);
   return true;
 }
+/** Take up a second group beside your own, or drop it (null): in the fall, like a move. @param {TCareer} c @param {Grp | null} g */
+export function setAlso(c, g) {
+  if (!canMove(c) || g === c.grp || (c.tf.also ?? null) === g) return false;
+  const was = c.tf.also;
+  if (g) c.tf.also = g; else delete c.tf.also;
+  if (was && !g) c.tf.events = okEvents(c.grp, c, c.tf.events.filter((e) => !groupEvents(was, c.tier, c.sex, c.state).includes(e)));
+  if (g) { const ev = moves(c).find((m) => m.g === g)?.ev; if (ev != null) c.tf.events = okEvents(c.grp, c, [...c.tf.events.slice(0, M.MAX_EVENTS[c.tier] - 1), ev]); }
+  autoTf(c);
+  K.note(c, g ? `You do the ${GROUPS[g].label.toLowerCase()} too now.` : `Only the ${GROUPS[c.grp].label.toLowerCase()} now.`, '');
+  K.saveCareer(c);
+  return true;
+}
+/** What the coach says of an event for you: about what you'd do in it today, and whether it's one for you. @param {TCareer} c @param {number} ev */
+export function coachWord(c, ev) {
+  const me = levelNow(c), at = M.evLevel(meIn(c), ev), v = normalMark(/** @type {any} */ (meIn(c)), ev, { divKey: K.divFor(c.tier, c.sex), state: c.tier === 'hs' ? c.state : null });
+  let t = "You'd be starting from nothing.";
+  if (at >= me - 3) t = 'It suits you.'; else if (at >= me - 9) t = 'Give it a season.'; else if (at >= me - 18) t = 'It takes a year or two to learn.';
+  return `About ${markText(ev, v, { tier: c.tier })} today. ${t}`;
+}
+/** An event the coach would have you try: the best of those you don't do, if you'd be good at it. @param {TCareer} c @returns {number | null} */
+export function coachPick(c) {
+  if (c.tf.events.length >= M.MAX_EVENTS[c.tier] || c.tf.events.some(isMulti)) return null;
+  const me = levelNow(c), L = M.pickable(c.grp, c.tier, c.sex, c.state, c.tf.also).filter((e) => !c.tf.events.includes(e) && !isMulti(e)).map((e) => ({ e, v: M.evLevel(meIn(c), e) })).sort((a, b) => b.v - a.v)[0];
+  return L && L.v >= me - 5 ? L.e : null;
+}
 /** The type of athlete you'd be in a group: the one your ratings are nearest. @param {Career} c @param {Grp} g */
 export function bestType(c, g) {
   const tf = myTf(c), avg = BODY4.reduce((s, k) => s + tf[k], 0) / 4;
@@ -636,6 +674,8 @@ export function groupSpot(c, p) {
 export const safeSpot = (c) => (isTf(c) ? Math.ceil(SPOTS[c.grp] / 3) : 5);
 /** @param {Career} c */
 export const groupWord = (c) => GROUPS[c.grp ?? 'dist'].label.toLowerCase();
+/** The groups someone is in: "Jumps and sprints". @param {TCareer} c */
+export const groupsText = (c) => `${GROUPS[c.grp].label}${c.tf.also ? ` and ${GROUPS[c.tf.also].label.toLowerCase()}` : ''}`;
 /** What a college's card says of your group: how it ranks in its division. @param {Career} c @param {import('./programs.js').Program} p */
 export function groupCard(c, p) {
   if (!isTf(c)) return null;

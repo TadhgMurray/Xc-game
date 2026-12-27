@@ -68,11 +68,12 @@ export function evLevel(ath, ev) {
 
 // --- events ----------------------------------------------------------------------------------
 /** What an outdoor event is indoors, the likeliest first (undefined: nothing). @type {Record<number, number[] | undefined>} */
-const INDOORS = { 100: [60, 55], 200: [200, 300], 300: [300, 400], 400: [400, 300], [H100]: [H60, H55], [H110]: [H60, H55], [H300]: [400, 300], [H400]: [400, 300], [LJ]: [LJ], [TJ]: [TJ], [HJ]: [HJ], [PV]: [PV],
+const INDOORS = { 800: [800], 100: [60, 55], 200: [200, 300], 300: [300, 400], 400: [400, 300], [H100]: [H60, H55], [H110]: [H60, H55], [H300]: [400, 300], [H400]: [400, 300], [LJ]: [LJ], [TJ]: [TJ], [HJ]: [HJ], [PV]: [PV],
   [SP]: [SP], [DT]: [WT, SP], [JT]: [SP], [HT]: [WT], [HEP]: [PEN], [DEC]: [HEPI] };
 /** @param {number} ev @param {{ tier: Tier, sex: Sex, state?: string | null }} c @param {Meet} meet */
 function indoorOf(ev, c, meet) {
   if (isMulti(ev)) return c.tier === 'hs' ? undefined : INDOORS[ev]?.[0];
+  if (ev === 800) return 800;
   const held = allEvents(c.tier, c.sex, true, stateOf(c, meet));
   return INDOORS[ev]?.find((e) => held.includes(e));
 }
@@ -115,9 +116,9 @@ export function meetEvents(c, meet, evs, good) {
   const out = meet.indoor ? singles.map((e) => indoorOf(e, c, meet)) : singles;
   return [...new Set(out.filter((e) => e !== undefined))].slice(0, MAX_EVENTS[c.tier]);
 }
-/** The events someone can pick: their group's own, and in high school any other group's too. @param {Grp} g @param {Tier} tier @param {Sex} sex @param {string | null} [state] */
-export function pickable(g, tier, sex, state = null) {
-  const own = groupEvents(g, tier, sex, state);
+/** The events someone can pick: their group's own, and in high school any other group's too. @param {Grp} g @param {Tier} tier @param {Sex} sex @param {string | null} [state] @param {Grp | null} [also] a second group */
+export function pickable(g, tier, sex, state = null, also = null) {
+  const own = [...new Set([g, ...(also ? [also] : [])].flatMap((x) => [...groupEvents(x, tier, sex, state), ...(x === 'spr' ? [800] : [])]))];
   return tier === 'pro' ? own : [...own, ...allEvents(tier, sex, false, state).filter((e) => !own.includes(e))];
 }
 
@@ -201,6 +202,7 @@ export function entrant(rng, { sex, level, ev, tier, book, team, region = null }
   const at = (/** @type {number} */ l) => (isMulti(ev) ? allRound(toEv(l), sex) : toEv(l));
   const n = (sd = 3) => clamp(at(level) + rng.normal(0, sd), 5, 99);
   const tf = /** @type {Tf} */ ({ vel: n(), pow: n(), spr: n(), hold: n(), tec: Object.fromEntries(TECS.map((k) => [k, n(4)])) });
+  if (ev === 800) x.a = { ...x.a, end: n() };
   // (what they are best at is this event: put them where the level says)
   const off = at(level) - at(evLevel({ id: x.id, sex, tf, a: x.a }, ev));
   for (const k of BODY4) tf[k] = clamp(tf[k] + off, 1, 99);
@@ -245,7 +247,7 @@ export const asEntrant = (ath) => ({ ath, teamId: ath.team?.id ?? null });
 export function runEvent(c, meet, ev, { me, day = 0, others, given = null }) {
   const who = me ? [me, ...others] : others, seed = hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:r`);
   const mine = me ? { ...me, tf: shifted(me, ev, day) } : null, { rest = {}, ...own } = given ?? {};
-  const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
+  const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), ...(ev === 800 ? { multi: true } : {}), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
     ...(given && me ? { given: { ...rest, 0: { ...own, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) });
   return { ev, rows: /** @type {EvRow[]} */ (r.rows), who };
 }

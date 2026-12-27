@@ -126,7 +126,7 @@ function slotSummary(d) {
   if (!isObj(team) || !Array.isArray(d?.roster)) return null;
   const hs = d.tier === 'hs', F = d.sex === 'F';
   const who = hs ? ['boys', 'girls'] : ['men', 'women'];
-  return { name: String(team.name), line: `${hs ? 'High school' : 'College'} ${who[F ? 1 : 0]}${TC.isJob(d) ? `, ${TC.JOBS[d.job].label.toLowerCase()}` : ''}`,
+  return { name: String(team.name), line: `${hs ? 'High school' : 'College'} ${who[F ? 1 : 0]}${TC.isJob(d) ? `, ${TC.jobName(d.job).toLowerCase()}` : ''}`,
     more: `${String(d.coach)}, season ${Number(d.season) || 1}`, color: team.colors[0], prof: d.profile ?? null };
 }
 /** A save of another coach's job goes the way of the distance coach's: the slots, the menu and the past coaches know it as one. @param {TC.TfTeam | null} d @returns {Dynasty | null} */

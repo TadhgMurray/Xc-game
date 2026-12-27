@@ -2,8 +2,7 @@
 // (manager.js), and these are saved beside it, with `job` saying which one it is. A coach has their own group's athletes, weeks and
 // meets; the head coach has the whole team, hires the others and says who does what at a championship.
 //
-// In high school the sprints coach has the jumps and the multis too. In college they're their own job: JUMPS_APART says so, and set to
-// false they go to the sprints coach there as well.
+// A job is one group or any of them together ('spr', 'jmp+mul', 'dist+thr'), the main one first. The distance group on its own is coach mode.
 
 import * as K from './career.js'; // (first: the modules under it lead back to one another)
 import { RNG, clamp, hashStr, ordinal } from '../util.js';
@@ -15,7 +14,7 @@ import { offseasonGrowth } from './training.js';
 import { packResults, packRow, unpackResults } from './savePack.js';
 import { programsFor, confMembers, divOf, programById, programTeam } from './programs.js';
 import { BODY4, TECS, TYPES, GROUPS, TF_LABEL, groupEvents, getTf, hurdlesOf, tecOf as tecsOf } from './tfGroups.js';
-import { trainTf, growTf, coachTf } from './tfTrain.js';
+import { trainTf, trainRun, growTf, coachTf } from './tfTrain.js';
 import { startsAs, modOf, listMark, HURT } from './tfCareer.js';
 import * as M from './tfMeets.js';
 import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js';
@@ -32,7 +31,7 @@ import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js'
 /** @typedef {import('./tfMeets.js').Entrant} Entrant */
 /** @typedef {import('./tfTeam.js').TeamRow} TeamRow */
 /** @typedef {import('./tfTeam.js').EvSummary} EvSummary */
-/** @typedef {'spr' | 'jmp' | 'thr' | 'head'} Job */
+/** @typedef {string} Job 'head', or groups joined with + */
 /** @typedef {{ time?: number, mark?: number, s: number, meet: string }} Best */
 /**
  * @typedef {{ id: string, first: string, last: string, sex: 'M' | 'F', g: AnyGrp, type: string, yr: number, age: number, pot: number, a: import('../sim/types.js').Ratings, tf: Tf,
@@ -46,7 +45,7 @@ import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js'
  * @typedef {{ job: Job, tier: 'hs' | 'college', id: string, name: string, colors: string[], strength: number, region: string, st?: string }} JobOffer
  */
 /**
- * @typedef {{ v: 1, job: Job, seed: number, tier: 'hs' | 'college', sex: 'M' | 'F', region: string, state?: string, team: Team, coach: string, season: number, wi: number, part: TfPart,
+ * @typedef {{ v: number, job: Job, seed: number, tier: 'hs' | 'college', sex: 'M' | 'F', region: string, state?: string, team: Team, coach: string, season: number, wi: number, part: TfPart,
  *   roster: Kid[], plans: Partial<Record<string, TfPlan>>, focus?: AnyGrp | null, staff: Partial<Record<AnyGrp, Helper | null>>, market?: Partial<Record<AnyGrp, Helper[]>>, spots: Partial<Record<AnyGrp, number>>,
  *   entries: Record<string, string[]>, sched: SchedEntry[], qual: Record<string, boolean>, phase: 'season' | 'review' | 'jobs' | 'recruit', rep: number, goal: number, level?: Partial<Record<AnyGrp, number>>,
  *   pts: { indoor: number | null, outdoor: number | null }, results: Record<string, Result>, history: Result[], hist: { s: number, team: string, goal: string, met: boolean, rank: number, trk: true }[],
@@ -55,25 +54,33 @@ import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js'
  */
 /** @typedef {{ t: string, k?: 'good' | 'bad' | '' }} Line */
 
-export const JUMPS_APART = true;
-/** @type {Record<Job, { label: string, sub: string }>} */
-export const JOBS = {
-  head: { label: 'Head coach', sub: 'The whole team' }, spr: { label: 'Sprints', sub: 'Sprints, hurdles, relays' },
-  jmp: { label: 'Jumps', sub: 'Jumps and multis' }, thr: { label: 'Throws', sub: 'Shot, discus, hammer, javelin' },
-};
-/** @param {unknown} d @returns {d is TfTeam} */
-export const isJob = (d) => !!d && typeof d === 'object' && Object.hasOwn(JOBS, String(/** @type {{ job?: unknown }} */ (d).job));
-/** The jobs there are at a level: a high school's jumps are with the sprints. @param {'hs' | 'college'} tier @returns {Job[]} */
-export const jobsAt = (tier) => /** @type {Job[]} */ (['head', 'spr', ...(tier === 'college' && JUMPS_APART ? ['jmp'] : []), 'thr']);
-/** What a job is of, at a level. @param {Job} job @param {'hs' | 'college'} tier @returns {AnyGrp[]} */
-export function groupsOf(job, tier) {
-  if (job === 'head') return ['dist', 'spr', 'jmp', 'mul', 'thr'];
-  if (job === 'jmp') return ['jmp', 'mul'];
-  if (job === 'thr') return ['thr'];
-  return tier === 'hs' || !JUMPS_APART ? ['spr', 'jmp', 'mul'] : ['spr'];
+/** The groups, in the order a job names them. @type {AnyGrp[]} */
+export const GROUP_KEYS = ['dist', 'spr', 'jmp', 'mul', 'thr'];
+/** What each is called to a coach, in words that can be joined. @type {Record<AnyGrp, { words: string[], sub: string }>} */
+const COACHED = { dist: { words: ['distance'], sub: '800 and up, cross country' }, spr: { words: ['sprints', 'hurdles'], sub: 'Relays too' }, jmp: { words: ['jumps'], sub: 'Long, triple, high, vault' },
+  mul: { words: ['multis'], sub: 'Decathlon, heptathlon' }, thr: { words: ['throws'], sub: 'Shot, discus, hammer, javelin' } };
+/** A job of these groups, the first the main one: 'head', or their names joined with + ('dist' alone is the distance coach's own mode). @param {AnyGrp[]} G @param {AnyGrp} [first] @returns {Job} */
+export const jobOf = (G, first = G[0]) => [first, ...GROUP_KEYS.filter((g) => g !== first && G.includes(g))].join('+');
+/** What a job is of. @param {Job} job @returns {AnyGrp[]} */
+export const groupsOf = (job) => (job === 'head' ? [...GROUP_KEYS] : /** @type {AnyGrp[]} */ (job.split('+').filter((g) => GROUP_KEYS.includes(/** @type {AnyGrp} */ (g)))));
+/** The parts a job is put together from. A high school has one coach for the jumps and the multis. @param {'hs' | 'college'} tier @returns {AnyGrp[][]} */
+export const partsAt = (tier) => (tier === 'hs' ? [['dist'], ['spr'], ['jmp', 'mul'], ['thr']] : GROUP_KEYS.map((g) => [g]));
+/** "Sprints, hurdles and jumps". @param {AnyGrp[]} G */
+export function groupName(G) {
+  const w = GROUP_KEYS.filter((g) => G.includes(g)).flatMap((g) => COACHED[g].words), t = w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0];
+  return t[0].toUpperCase() + t.slice(1);
 }
-/** @param {Job} job @param {'hs' | 'college'} tier */
-export const jobSub = (job, tier) => { if (job === 'spr' && (tier === 'hs' || !JUMPS_APART)) return 'Sprints, hurdles, jumps'; if (job === 'thr' && tier === 'hs') return 'Shot, discus, javelin'; return JOBS[job].sub; };
+/** @param {AnyGrp[]} G @param {'hs' | 'college'} tier */
+export function groupSub(G, tier) { if (tier === 'hs' && G[0] === 'thr') return 'Shot, discus, javelin'; return COACHED[G[0]].sub; }
+/** @param {Job | 'dist'} job */
+export const jobName = (job) => (job === 'head' ? 'Head coach' : groupName(groupsOf(job)));
+/** The same in a sentence: "head coach", "throws coach". @param {Job | 'dist'} job */
+export const jobWord = (job) => (job === 'head' ? 'head coach' : `${jobName(job).toLowerCase()} coach`);
+/** @param {unknown} d @returns {d is TfTeam} */
+export function isJob(d) {
+  const job = d && typeof d === 'object' ? /** @type {{ job?: unknown }} */ (d).job : null;
+  return typeof job === 'string' && job !== 'dist' && (job === 'head' || (!!job && job.split('+').every((g) => GROUP_KEYS.includes(/** @type {AnyGrp} */ (g)))));
+}
 /** How many are in each group, usually. @type {Record<'hs' | 'college', Record<AnyGrp, number>>} */
 const SIZE = { hs: { dist: 12, spr: 10, jmp: 6, mul: 2, thr: 6 }, college: { dist: 14, spr: 14, jmp: 7, mul: 3, thr: 7 } };
 /** The roster limit of a Division I team that shares revenue with its athletes. */
@@ -85,7 +92,7 @@ export const PER_MEET = 4;
 /** What the calendars and the fields (tfMeets.js) need of a career, for a team. @param {TfTeam} d @returns {Career} */
 export function asCareer(d) {
   return /** @type {Career} */ (/** @type {unknown} */ ({ tier: d.tier, sex: d.sex, seed: d.seed, season: d.season, region: d.region, state: d.state, team: d.team, prog: d.tier === 'college' ? d.team.id : undefined,
-    year: 2, part: 'track', grp: d.job === 'head' ? 'spr' : groupsOf(d.job, d.tier)[0], ath: { first: d.coach, last: '' }, wi: d.wi, qual: {}, history: [], schools: {} }));
+    year: 2, part: 'track', grp: d.job === 'head' ? 'spr' : groupsOf(d.job).find((g) => g !== 'dist'), ath: { first: d.coach, last: '' }, wi: d.wi, qual: {}, history: [], schools: {} }));
 }
 /** @param {Kid} k @returns {Entrant} */
 export const inField = (k) => ({ id: k.id, first: k.first, last: k.last, sex: k.sex, tf: k.tf, a: k.a });
@@ -108,7 +115,7 @@ const DIST = { hs: [1600, 800, 3200], college: [1500, 800, 5000, SC3000, 10000] 
 /** @param {RNG} rng @param {TfTeam} d @param {{ g: AnyGrp, yr: number, level: number, book: NameBook, n: number, id?: string }} o @returns {Kid} */
 function newKid(rng, d, { g, yr, level, book, n, id }) {
   const x = makeAthlete(rng, { sex: d.sex, level: clamp(level, 15, 92), tier: d.tier, book, region: d.region, nation: null, age: (d.tier === 'hs' ? 13 : 17) + yr });
-  const types = g === 'dist' ? [''] : Object.keys(TYPES[g]), type = rng.pick(types);
+  const types = g === 'dist' ? [''] : Object.keys(TYPES[g]), type = rng.pick(types.filter((t) => t !== 'mid'));
   const evs = eventsFor(d, g, type, n), ev = evs[0];
   const tf = g === 'dist' ? M.flatTf(clamp(level - 14, 10, 70)) : startsAs({ grp: g, type, ev, sex: d.sex, lvl: level, rng, tier: d.tier });
   const pot = clamp(Math.round(level + (d.tier === 'hs' ? rng.range(10, 34) : rng.range(4, 18)) * (1.15 - yr * 0.15)), 40, 97);
@@ -135,7 +142,7 @@ function strengthOf(d, g) { const p = programById(d.team.id); return p ? M.group
  */
 export function newJob({ job, tier, sex, region, state, team, coach, seed = (Math.random() * 1e9) | 0, rep = 40 }) {
   /** @type {TfTeam} */
-  const d = { v: 1, job, seed, tier, sex, region, ...(state ? { state } : {}), team, coach: coach || 'Coach', season: 1, wi: 0, part: 'fall', roster: [], plans: {}, focus: null, staff: {}, spots: {}, entries: {},
+  const d = { v: 2, job, seed, tier, sex, region, ...(state ? { state } : {}), team, coach: coach || 'Coach', season: 1, wi: 0, part: 'fall', roster: [], plans: {}, focus: null, staff: {}, spots: {}, entries: {},
     sched: [], qual: {}, phase: 'season', rep, goal: 0, pts: { indoor: null, outdoor: null }, results: {}, history: [], hist: [], trophies: [], log: [], recs: {}, career: [] };
   takeOver(d);
   note(d, `${d.coach} takes over at ${team.name}.`, 'good');
@@ -146,7 +153,7 @@ export function newJob({ job, tier, sex, region, state, team, coach, seed = (Mat
 function takeOver(d) {
   const rng = new RNG(d.seed + d.season * 97), book = new NameBook();
   d.roster = []; d.level = {}; d.staff = {}; d.market = {}; d.plans = {}; d.entries = {}; d.results = {}; d.recs = {};
-  for (const g of groupsOf(d.job, d.tier)) {
+  for (const g of groupsOf(d.job)) {
     d.level[g] = d.tier === 'college' ? M.strengthLevel(strengthOf(d, g)) : 52 + (hashStr(`${d.team.id}:${g}`) % 1000) / 1000 * 7;
     const n = SIZE[d.tier][g], L = Number(d.level[g]);
     for (let i = 0; i < n; i++) d.roster.push(newKid(rng, d, { g, yr: (i % 4) + 1, level: L - i * 1.3 + ((i % 4) - 1.5) * 2 + rng.normal(0, 2.5), book, n: i }));
@@ -171,7 +178,7 @@ function helper(rng, lvl, book) {
 /** Three to pick from for each group. @param {TfTeam} d */
 function hireList(d) {
   const rng = new RNG(d.seed + d.season * 211), book = new NameBook();
-  d.market = Object.fromEntries(groupsOf('head', d.tier).map((g) => [g, [1, 0, -1].map((x) => helper(rng, clamp(Math.round(1.8 + d.rep / 30 + x + rng.normal(0, 0.5)), 1, 5), book)).sort((a, b) => b.lvl - a.lvl)]));
+  d.market = Object.fromEntries(groupsOf('head').map((g) => [g, [1, 0, -1].map((x) => helper(rng, clamp(Math.round(1.8 + d.rep / 30 + x + rng.normal(0, 0.5)), 1, 5), book)).sort((a, b) => b.lvl - a.lvl)]));
 }
 /** @param {TfTeam} d @param {AnyGrp} g @param {number} i */
 export function hire(d, g, i) {
@@ -186,7 +193,8 @@ export function hire(d, g, i) {
 export function coachSelf(d, g) { d.focus = d.focus === g ? null : g; }
 /** How well a group is coached: 1 is ordinary. @param {TfTeam} d @param {AnyGrp} g */
 export function coachMul(d, g) {
-  if (d.job !== 'head' || d.focus === g) return 1.08;
+  if (d.job !== 'head') return 1.13 - 0.03 * groupsOf(d.job).length; // (one group gets more of a coach than four do)
+  if (d.focus === g) return 1.08;
   const h = d.staff[g];
   return h ? 0.82 + h.lvl * 0.08 : 0.72;
 }
@@ -214,7 +222,7 @@ function goalFor(d) {
 function ownPoints(d, teams) {
   const t = teams.find((x) => x.id === d.team.id);
   if (!t) return 0;
-  return groupsOf(d.job, d.tier).reduce((s, g) => s + (t.by[g] ?? 0), 0);
+  return groupsOf(d.job).reduce((s, g) => s + (t.by[g] ?? 0), 0);
 }
 
 /** @param {string | null | undefined} what */
@@ -226,25 +234,25 @@ export function units(d) {
   /** @type {{ k: string, label: string, g: AnyGrp, kids: Kid[] }[]} */
   const out = [];
   const add = (/** @type {string} */ k, /** @type {string} */ label, /** @type {AnyGrp} */ g, /** @type {(x: Kid) => boolean} */ is) => { const kids = d.roster.filter((x) => x.g === g && is(x)); if (kids.length) out.push({ k, label, g, kids }); };
-  for (const g of groupsOf(d.job, d.tier)) {
+  for (const g of groupsOf(d.job)) {
     if (g === 'spr') { add('spr', 'Short sprints', g, (x) => x.type !== 'long' && x.type !== 'hurdler'); add('long', '400', g, (x) => x.type === 'long'); add('hur', 'Hurdles', g, (x) => x.type === 'hurdler'); }
     else add(g, GROUPS[g].label, g, () => true);
   }
   return out;
 }
 /** The units you train yourself. @param {TfTeam} d */
-export const myUnits = (d) => units(d).filter((u) => u.g !== 'dist' && (d.job !== 'head' || d.focus === u.g));
+export const myUnits = (d) => units(d).filter((u) => (d.job !== 'head' ? true : u.g !== 'dist' && d.focus === u.g));
 /** The coach's plan for a unit this week. @param {TfTeam} d @param {{ g: AnyGrp, kids: Kid[] }} u @returns {TfPlan} */
 export function usual(d, u) {
-  const m = meetNow(d), g = /** @type {Grp} */ (u.g), nx = d.sched.at(d.wi + 1), soon = nx?.type === 'meet' && !!nx.meet.champ;
+  const m = meetNow(d), g = u.g, nx = d.sched.at(d.wi + 1), soon = nx?.type === 'meet' && !!nx.meet.champ;
   /** @type {'champ' | 'meet' | null} */
   let race = null;
   if (m) race = m.champ ? 'champ' : 'meet';
-  return coachTf({ g, evs: [u.kids[0]?.ev ?? groupEvents(g, d.tier, d.sex, d.state)[0]], week: d.wi, weeks: d.part === 'fall' ? 40 : d.sched.length, race, soon,
+  return coachTf({ g, evs: [u.kids[0]?.ev ?? (g === 'dist' ? 1500 : groupEvents(g, d.tier, d.sex, d.state)[0])], week: d.wi, weeks: d.part === 'fall' ? 40 : d.sched.length, race, soon,
     fatigue: u.kids.reduce((s, x) => s + x.fatigue, 0) / Math.max(1, u.kids.length) });
 }
 /** @param {TfTeam} d */
-export function autoPlans(d) { for (const u of units(d)) if (u.g !== 'dist' && (!d.plans[u.k] || d.plans[u.k]?.auto || !myUnits(d).some((x) => x.k === u.k))) d.plans[u.k] = { ...usual(d, u), auto: true }; }
+export function autoPlans(d) { for (const u of units(d)) if ((u.g !== 'dist' || d.job !== 'head') && (!d.plans[u.k] || d.plans[u.k]?.auto || !myUnits(d).some((x) => x.k === u.k))) d.plans[u.k] = { ...usual(d, u), auto: true }; }
 
 /** A week (or, in the fall, a block of four). @param {TfTeam} d @returns {Line[]} */
 export function train(d) {
@@ -255,7 +263,7 @@ export function train(d) {
   for (const u of units(d)) {
     const mul = coachMul(d, u.g) * (0.94 + facil * 0.03);
     for (const k of u.kids) for (let w = 0; w < n; w++) {
-      if (u.g === 'dist') { trainDist(k, mul, rng); continue; }
+      if (u.g === 'dist') { if (d.job === 'head') trainDist(k, mul, rng); else ownDist(d, u, k, mul, rng, lines, n > 1); continue; }
       const tired = n > 1 && k.fatigue > 0.5, plan = tired ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u), r = trainTf(/** @type {import('./tfTrain.js').TfAthlete} */ (k), { g: /** @type {Grp} */ (u.g), plan, evs: [k.ev, ...k.evs.filter((e) => e !== k.ev)], rng, mod: modOf(/** @type {Grp} */ (u.g), k.type), devMul: mul, race: meet });
       if (r.hurt) { k.hurt = r.hurt.what; lines.push({ t: `${fullName(k)} is out ${r.hurt.weeks} week${r.hurt.weeks > 1 ? 's' : ''}. ${hurtText(r.hurt.what)}.`, k: 'bad' }); }
       else if (!k.injury) k.hurt = null;
@@ -272,10 +280,17 @@ function trainDist(k, mul, rng) {
   for (const x of /** @type {const} */ (['end', 'spd', 'hil', 'kck', 'iq', 'con'])) if (k.a[x] < k.pot - 6) k.a[x] = clamp(k.a[x] + 0.09 * mul * (0.5 + rng.next()), 1, 99);
 }
 
+/** A week you set for them yourself. @param {TfTeam} d @param {{ k: string, g: AnyGrp, kids: Kid[] }} u @param {Kid} k @param {number} mul @param {RNG} rng @param {Line[]} lines @param {boolean} block */
+function ownDist(d, u, k, mul, rng, lines, block) {
+  const plan = block && k.fatigue > 0.5 ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u);
+  const hurt = trainRun(k, { plan, rng, devMul: mul, race: !!meetNow(d) });
+  if (hurt) { k.hurt = hurt.what; lines.push({ t: `${fullName(k)} is out ${hurt.weeks} week${hurt.weeks > 1 ? 's' : ''}. ${hurtText(hurt.what)}.`, k: 'bad' }); } else if (!k.injury) k.hurt = null;
+}
+
 // --- entries ---------------------------------------------------------------------------------
 /** The events at a meet that are yours to enter. @param {TfTeam} d @param {Meet} meet @returns {(number | string)[]} */
 export function myEvents(d, meet) {
-  const G = groupsOf(d.job, d.tier), multi = ['tconf', 'tncaa', 'iconf', 'incaa'].includes(meet.key);
+  const G = groupsOf(d.job), multi = ['tconf', 'tncaa', 'iconf', 'incaa'].includes(meet.key);
   return champEvents(d.tier, d.sex, !!meet.indoor, M.stateOf(d, meet)).filter((ev) => G.includes(evGroup(ev)) && (multi || typeof ev === 'string' || !isMulti(ev)));
 }
 /** @param {string | number} ev */
@@ -528,15 +543,18 @@ export function endYear(d) {
 function jobOffers(d, rng) {
   /** @type {JobOffer[]} */
   const out = [], years = d.season - (d.career[0]?.from ?? 1) + 1;
-  const now = d.tier === 'hs' ? 40 : groupsOf(d.job, d.tier).reduce((s, g) => s + strengthOf(d, g), 0) / groupsOf(d.job, d.tier).length;
+  const now = d.tier === 'hs' ? 40 : groupsOf(d.job).reduce((s, g) => s + strengthOf(d, g), 0) / groupsOf(d.job).length;
   const list = programsFor(d.sex).filter((p) => p.id !== d.team.id);
   const want = (/** @type {Job} */ job, /** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ n) => {
-    const G = groupsOf(job, 'college'), at = list.map((p) => ({ p, s: Math.round(G.reduce((x, g) => x + M.groupStrength(p, g, d.sex), 0) / G.length) })).filter(({ s }) => s > from && s <= to);
+    const G = groupsOf(job), at = list.map((p) => ({ p, s: Math.round(G.reduce((x, g) => x + M.groupStrength(p, g, d.sex), 0) / G.length) })).filter(({ s }) => s > from && s <= to);
     for (const { p, s } of rng.shuffle(at).slice(0, n)) if (!out.some((o) => o.id === p.id)) out.push({ job, tier: 'college', id: p.id, name: p.name, colors: p.colors, strength: s, region: p.region });
   };
+  const mine = groupsOf(d.job), own = mine.filter((g) => g !== 'dist'), others = GROUP_KEYS.filter((g) => !mine.includes(g));
   if (d.rep >= 46) want(d.job, now + 1, 32 + d.rep * 0.7, d.rep >= 60 ? 2 : 1);
   if (d.job !== 'head' && d.rep >= 60 && years >= 3) want('head', 40, 18 + d.rep * 0.72, 1);
-  if (d.job === 'spr' && d.tier === 'hs' && d.rep >= 50) want('jmp', 40, 30 + d.rep * 0.6, 1);
+  // a bigger college wants a coach for one thing, a smaller one a coach for one thing more
+  if (d.job !== 'head' && mine.length > 1 && own.length && d.rep >= 50) want(rng.pick(own), now + 3, 30 + d.rep * 0.75, 1);
+  if (d.job !== 'head' && others.length > 1 && d.rep >= 50) want(jobOf([...mine, rng.pick(others)], mine[0]), 40, 30 + d.rep * 0.55, 1);
   return out;
 }
 /** @param {TfTeam} d @param {number} i the offer, or below 0 to stay */
@@ -552,13 +570,13 @@ export function answerJob(d, i) {
   d.roster = d.roster.filter((k) => k.yr > 1);
   d.prospects = prospects(d, new RNG(d.seed + d.season * 41));
   d.phase = 'recruit';
-  note(d, `${d.coach} takes over at ${p.name}: ${JOBS[o.job].label.toLowerCase()}.`, 'good');
+  note(d, `${d.coach} takes over at ${p.name}: ${jobWord(o.job)}.`, 'good');
 }
 
 /** A head coach's job for a distance coach with a name, or none this year. @param {import('./manager.js').Dynasty} d @param {{ next: () => number, shuffle: <T>(a: T[]) => T[] }} rng @returns {string | null} the school's id */
 export function headOffer(d, rng) {
   if (d.rep < 60 || d.season < 4 || rng.next() > 0.45) return null;
-  const G = groupsOf('head', 'college'), at = programsFor(d.sex).filter((p) => { const s = G.reduce((x, g) => x + M.groupStrength(p, g, d.sex), 0) / G.length; return p.id !== d.team.id && s > 40 && s <= 18 + d.rep * 0.72; });
+  const G = groupsOf('head'), at = programsFor(d.sex).filter((p) => { const s = G.reduce((x, g) => x + M.groupStrength(p, g, d.sex), 0) / G.length; return p.id !== d.team.id && s > 40 && s <= 18 + d.rep * 0.72; });
   return at.length ? rng.shuffle(at)[0].id : null;
 }
 /** A distance coach who takes the whole team: their name, seasons, titles and meets go with them. @param {import('./manager.js').Dynasty} d @param {string} id @returns {TfTeam | null} */
@@ -581,7 +599,7 @@ export function fromDistance(d, id) {
 /** The places left in each group. @param {TfTeam} d @param {AnyGrp} g */
 export const openIn = (d, g) => Math.max(0, (d.spots[g] ?? SIZE[d.tier][g]) - d.roster.filter((k) => k.g === g).length);
 /** @param {TfTeam} d */
-export const spotsUsed = (d) => groupsOf(d.job, d.tier).reduce((s, g) => s + (d.spots[g] ?? 0), 0);
+export const spotsUsed = (d) => groupsOf(d.job).reduce((s, g) => s + (d.spots[g] ?? 0), 0);
 /** The most places the head coach can hand out. @param {TfTeam} d */
 export const spotLimit = (d) => (d.tier === 'college' ? ROSTER : 60);
 /** @param {TfTeam} d @param {AnyGrp} g @param {number} by */
@@ -594,7 +612,7 @@ export function setSpots(d, g, by) {
 /** High school seniors who'd come, or might. @param {TfTeam} d @param {RNG} rng @returns {Prospect[]} */
 function prospects(d, rng) {
   const book = new NameBook(), hs = /** @type {TfTeam} */ ({ ...d, tier: 'hs' });
-  return groupsOf(d.job, d.tier).filter((g) => g !== 'dist' || d.job === 'head').flatMap((g) => {
+  return groupsOf(d.job).flatMap((g) => {
     const L = groupLevel(d, g) - 6, pull = coachMul(d, g);
     return Array.from({ length: Math.max(5, openIn(d, g) * 3) }, (_, i) => {
       const level = clamp(L + rng.normal(0, 5), 25, 90), k = newKid(rng, hs, { g, yr: 4, level, book, n: i, id: `p${d.season}-${g}-${i}` }), ev = k.ev;
@@ -605,7 +623,7 @@ function prospects(d, rng) {
   });
 }
 /** How many offers there are to make: a few more than there are places. @param {TfTeam} d */
-export const offersLeft = (d) => groupsOf(d.job, d.tier).reduce((s, g) => s + openIn(d, g), 0) + 4 - (d.prospects ?? []).filter((p) => p.state !== 'open').length;
+export const offersLeft = (d) => groupsOf(d.job).reduce((s, g) => s + openIn(d, g), 0) + 4 - (d.prospects ?? []).filter((p) => p.state !== 'open').length;
 /** An offer, answered at once. @param {TfTeam} d @param {string} id @returns {Line | null} */
 export function offer(d, id) {
   const p = d.prospects?.find((x) => x.id === id);
@@ -626,7 +644,7 @@ function join(d, p) {
 /** Everyone in: the places nobody signed for go to walk-ons, and a high school's to those who turn up. Then the new year. @param {TfTeam} d @returns {Line[]} */
 export function closeClass(d) {
   const rng = new RNG(d.seed + d.season * 401), book = new NameBook(d.roster), was = d.roster.length;
-  for (const g of groupsOf(d.job, d.tier)) {
+  for (const g of groupsOf(d.job)) {
     if (d.job === 'head' && d.focus !== g) for (const p of (d.prospects ?? []).filter((x) => x.g === g).slice(0, openIn(d, g) + 2)) offer(d, p.id); // (an assistant recruits for their own group)
     const n = openIn(d, g);
     for (let i = 0; i < n; i++) d.roster.push(newKid(rng, d, { g, yr: 1, level: groupLevel(d, g) - (d.tier === 'hs' ? 10 : 13) + rng.normal(0, 4), book, n: i + rng.int(0, 5) }));
@@ -647,10 +665,19 @@ export function pack(d) {
   const history = d.history.map((h) => (h.s < d.season - 1 && h.rows.length ? { ...h, rows: h.rows.filter((r) => r.place <= 3) } : packRow(h)));
   return { ...d, history, results: /** @type {TfTeam['results']} */ (Object.fromEntries(Object.entries(packResults(d.results, d.history, (r) => r)).filter(([k]) => Number(k.split(':')[0]) >= d.season - 1))) };
 }
+/** Saves from when a high school's sprints job had the jumps and the multis in it, and a college's jumps job the multis. @param {TfTeam} d */
+function renamed(d) {
+  const now = (/** @type {string} */ job, /** @type {string} */ tier) => { if (job === 'spr' && tier === 'hs') return 'spr+jmp+mul'; return job === 'jmp' ? 'jmp+mul' : job; };
+  d.job = now(d.job, d.tier);
+  for (const j of Array.isArray(d.career) ? d.career : []) j.job = now(j.job, j.tier);
+  for (const o of d.offers ?? []) o.job = now(o.job, o.tier);
+  d.v = 2;
+}
 /** Read back, what's missing filled in. @param {unknown} raw @returns {TfTeam | null} */
 export function mend(raw) {
   if (!isJob(raw)) return null;
   const d = raw;
+  if (d.v === 1) renamed(d);
   if (!d.team || !Array.isArray(d.roster) || !d.roster.length) return null;
   for (const k of /** @type {const} */ (['history', 'hist', 'trophies', 'log', 'career'])) if (!Array.isArray(d[k])) /** @type {any} */ (d)[k] = [];
   for (const k of /** @type {const} */ (['results', 'plans', 'entries', 'qual', 'staff', 'spots', 'recs'])) if (!d[k] || typeof d[k] !== 'object') /** @type {any} */ (d)[k] = {};

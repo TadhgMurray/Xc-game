@@ -109,6 +109,7 @@ export const TYPES = {
     starter: { label: 'Starter', sub: 'More power. Best in the 100', mod: { pow: 6, start: 8, hold: -7 } },
     flyer: { label: 'Flyer', sub: 'More speed. Best in the 200', mod: { vel: 5, start: -6 } },
     long: { label: 'Long sprinter', sub: 'Slows less. Best in the 400', mod: { hold: 10, pow: -4, start: -4 } },
+    mid: { label: 'Half-miler', sub: 'More endurance. Best in the 800', mod: { hold: 10, pow: -7, start: -6, vel: -2 } },
     hurdler: { label: 'Hurdler', sub: 'More technique over hurdles', mod: { hurdle: 12, vel: -3, hold: 1 } },
   },
   jmp: {
@@ -127,6 +128,34 @@ export const TYPES = {
     even: { label: 'Even', sub: 'No weak event', mod: { vault: 4, high: 3, hurdle: 3 } },
   },
 };
+
+/** What someone new can be, a step finer than the groups: the hurdles are the sprinters' own, but not many are both.
+ * @typedef {'spr' | 'hur' | 'jmp' | 'thr' | 'mul'} StartKey
+ * @typedef {{ label: string, evs: number[], type: string }} LineDef evs: the main event first; type: the type that suits it */
+/** @type {Record<StartKey, { label: string, sub: string, grp: Grp }>} */
+export const STARTS = {
+  spr: { label: 'Sprints', sub: '100 to 800', grp: 'spr' }, hur: { label: 'Hurdles', sub: 'Short, long or both', grp: 'spr' },
+  jmp: { label: 'Jumps', sub: 'Long, triple, high, vault', grp: 'jmp' }, thr: { label: 'Throws', sub: 'Shot, discus, javelin', grp: 'thr' },
+  mul: { label: 'Multis', sub: 'A bit of everything', grp: 'mul' },
+};
+export const START_KEYS = /** @type {StartKey[]} */ (Object.keys(STARTS));
+/** The choices inside one, leaving out what a high school in this state doesn't have. @param {StartKey} k @param {Sex} sex @param {string | null} [state] @returns {LineDef[]} */
+export function linesOf(k, sex, state = null) {
+  const [short, long] = hurdlesOf('hs', sex, state), all = GRPS.flatMap((g) => groupEvents(g, 'hs', sex, state));
+  /** @type {Record<StartKey, LineDef[]>} */
+  const L = {
+    spr: [{ label: '100 and 200', evs: [100, 200], type: 'starter' }, { label: '400', evs: [400, 200], type: 'long' }, { label: '400 and 800', evs: [400, 800], type: 'mid' }],
+    hur: [{ label: 'Both', evs: [short, long], type: 'hurdler' }, { label: `${short - 1} hurdles`, evs: [short, 100], type: 'hurdler' }, { label: `${long - 1} hurdles`, evs: [long, 400], type: 'hurdler' }],
+    jmp: [{ label: 'Long and triple', evs: [LJ, TJ], type: 'quick' }, { label: 'High jump', evs: [HJ], type: 'springy' }, { label: 'Pole vault', evs: [PV], type: 'quick' }],
+    thr: [{ label: 'Shot and discus', evs: [SP, DT], type: 'strong' }, { label: 'Shot', evs: [SP], type: 'strong' }, { label: 'Discus', evs: [DT], type: 'quick' }, { label: 'Javelin', evs: [JT], type: 'quick' }],
+    mul: [{ label: sex === 'F' ? 'Heptathlon' : 'Decathlon', evs: [sex === 'F' ? HEP : DEC], type: 'even' }],
+  };
+  return L[k].flatMap((l) => {
+    const evs = l.evs.filter((e) => e === 800 || all.includes(e));
+    if (!evs.length) return [];
+    return [{ ...l, evs, label: k === 'jmp' && l.evs.length > evs.length ? (evs[0] === LJ ? 'Long jump' : 'Triple jump') : l.label }];
+  });
+}
 
 /**
  * What a high school athlete can do in the fall: how much of each rating it gives over the season, how fit it leaves them,

@@ -117,11 +117,20 @@ function teamPanel(c) {
 }
 /** The events for the season, picked with chips. @param {TCareer} c */
 function eventPicker(c) {
-  const can = M.pickable(c.grp, c.tier, c.sex, c.state), on = c.tf.events;
+  const can = M.pickable(c.grp, c.tier, c.sex, c.state, c.tf.also), on = c.tf.events;
   return `<div class="chips tf-evs">${can.map((e) => `<button class="chip ${on.includes(e) ? 'on' : ''}" data-ev="${e}" aria-pressed="${on.includes(e)}">${esc(eventName(e))}</button>`).join('')}</div>`;
 }
+/** the event pressed last, which the coach has a word on */
+let asked = 0;
+/** What the coach says of the event you've just pressed, or of one you could take up. @param {TCareer} c */
+function coachLine(c) {
+  const on = c.tf.events, can = M.pickable(c.grp, c.tier, c.sex, c.state, c.tf.also);
+  if (asked && can.includes(asked) && asked !== on[0]) return `<p style="margin:10px 0 0"><b>Coach on the ${esc(eventIn(asked))}:</b> ${esc(T.coachWord(c, asked))}</p>${on.includes(asked) ? `<div class="btn-row" style="margin-top:8px"><button class="btn small" data-main="${asked}">Make it your main event</button></div>` : ''}`;
+  const e = T.coachPick(c);
+  return e == null ? '' : `<p style="margin:10px 0 0"><b>Coach: try the ${esc(eventIn(e))}.</b> ${esc(T.coachWord(c, e))}</p>`;
+}
 /** @param {TCareer} c */
-const evFold = (c) => foldRow('tf-events', 'Events', esc(list(c.tf.events)), `${eventPicker(c)}<p class="muted" style="margin:8px 0 0">Up to ${M.MAX_EVENTS[c.tier]}. The first is your main event.</p>`);
+const evFold = (c) => foldRow('tf-events', 'Events', esc(list(c.tf.events)), `${eventPicker(c)}<p class="muted" style="margin:8px 0 0">Up to ${M.MAX_EVENTS[c.tier]}. Your main event is the ${esc(eventIn(c.tf.events[0]))}.</p>${coachLine(c)}`);
 /** @param {TCareer} c */
 function side(c) {
   const rows = [
@@ -151,10 +160,12 @@ function common(app, c, b, nav) {
   if (d.x === 'abandon') { nav.askAbandon(app, c); return true; }
   if (d.act === 'recruit') { nav.recruiting(app, c, () => tfScreen(app, c, null, nav)); return true; }
   if (d.ev) {
-    const ev = Number(d.ev), on = c.tf.events, next = on.includes(ev) ? on.filter((e) => e !== ev) : [...on, ev].slice(-M.MAX_EVENTS[c.tier]);
+    const ev = Number(d.ev), on = c.tf.events, next = on.includes(ev) ? on.filter((e) => e !== ev) : [...on.slice(0, M.MAX_EVENTS[c.tier] - 1), ev];
+    asked = ev;
     T.setEvents(c, next); T.autoTf(c); K.saveCareer(c);
     return 'again';
   }
+  if (d.main) { const ev = Number(d.main); T.setEvents(c, [ev, ...c.tf.events.filter((e) => e !== ev)]); T.autoTf(c); K.saveCareer(c); return 'again'; }
   return false;
 }
 
@@ -163,7 +174,7 @@ function common(app, c, b, nav) {
 function plan(c) {
   const now = T.projected(c), a = c.ath, pc = (/** @type {number} */ x) => `${Math.round(clamp(x, 0, 1) * 100)}%`;
   const fit = `<p class="wk-fit">Fit <b>${pc(a.fitness)}</b>, tired <b>${pc(a.fatigue)}</b>, <span class="${now.risk > 0.05 ? 'red' : ''}">injury risk <b>${(now.risk * 100).toFixed(now.risk < 0.1 ? 1 : 0)}%</b></span>.</p>`;
-  return planHtml({ g: c.grp, plan: c.tf.plan, evs: c.tf.events, tier: c.tier, fall: c.tf.part === 'fall', fit, auto: "Coach's plan" });
+  return planHtml({ g: T.weekOf(c), also: c.tf.also ?? null, main: c.grp, plan: c.tf.plan, evs: c.tf.events, tier: c.tier, fall: c.tf.part === 'fall', fit, auto: "Coach's plan" });
 }
 /** @param {TCareer} c */
 function nextLine(c) {
@@ -215,7 +226,7 @@ function hub(app, c, flash, nav) {
       if (t.id !== 'tf-vol') return;
       c.tf.plan = { ...c.tf.plan, vol: Number(t.value), auto: false };
       const n = $opt('#tf-n');
-      if (n) n.textContent = amount(c.grp, c.tier, c.tf.plan.vol);
+      if (n) n.textContent = amount(T.weekOf(c), c.tier, c.tf.plan.vol);
     },
     change: (t) => { if (t.id === 'tf-vol') { K.saveCareer(c); again(); } },
   });
@@ -352,6 +363,12 @@ function proPage(app, c, nav) {
 }
 
 // ---------------------------------------------------------------- another group
+/** Keep your group and take up another beside it. @param {import('../game/career.js').Career} c @param {ReturnType<typeof T.moves>} rows */
+function secondRow(c, rows) {
+  if (!T.isTf(c)) return '';
+  const now = c.tf.also ?? '', L = rows.filter((m) => m.g !== 'dist' && (m.g === now || T.wanted(c, m)));
+  return `<div><span class="label">Or stay and also do</span><div class="chips"><button class="chip ${now ? '' : 'on'}" data-second="" aria-pressed="${!now}">Nothing else</button>${L.map((m) => `<button class="chip ${m.g === now ? 'on' : ''}" data-second="${m.g}" aria-pressed="${m.g === now}">${esc(GROUPS[m.g].label)}</button>`).join('')}</div></div>`;
+}
 /** What you'd do in every other group today; from a distance career too. @param {App} app @param {Career} c @param {Nav['open']} open */
 export function movePage(app, c, open) {
   const rows = T.moves(c), from = c.grp ?? 'dist';
@@ -359,10 +376,11 @@ export function movePage(app, c, open) {
     crumbs: '<button class="btn ghost small" data-x="back">← Back</button>', title: 'Change event group', screen: 'career-tf-move', style: 'display:grid;gap:18px',
     head: `<p class="lead">${esc(GROUPS[from].label)} now. What you'd do today:</p>`,
     body: `<div class="plan-grid">${rows.map((m) => { const ok = T.wanted(c, m);
-      return `<button class="plan" data-g="${m.g}" ${ok ? '' : 'disabled'}><b>${esc(GROUPS[m.g].label)}</b><span>${m.mark == null ? 'Your running is as you left it' : `${esc(eventName(m.ev))}, about ${esc(mk(c, m.ev, m.mark))}`}${ok ? '' : `<br>${c.tier === 'pro' ? 'Not good enough yet' : 'The coach says no'}`}</span></button>`; }).join('')}</div>`,
+      return `<button class="plan" data-g="${m.g}" ${ok ? '' : 'disabled'}><b>${esc(GROUPS[m.g].label)}</b><span>${m.mark == null ? 'Your running is as you left it' : `${esc(eventName(m.ev))}, about ${esc(mk(c, m.ev, m.mark))}`}${ok ? '' : `<br>${c.tier === 'pro' ? 'Not good enough yet' : 'The coach says no'}`}</span></button>`; }).join('')}</div>${secondRow(c, rows)}`,
   });
   onPage({ click: (b) => {
     if (b.dataset.x === 'back') return open(app, c);
+    if (b.dataset.second != null && T.isTf(c)) { T.setAlso(c, /** @type {any} */ (b.dataset.second) || null); return movePage(app, c, open); }
     const m = rows.find((x) => x.g === b.dataset.g);
     if (!m) return;
     ask(app, `<h3>Move to the ${esc(GROUPS[m.g].label.toLowerCase())}?</h3><p>Your marks and results stay. A new event takes about a year to learn.</p>`, ['Move', 'Not now'], () => { T.moveTo(c, m.g); open(app, c); }, () => movePage(app, c, open));

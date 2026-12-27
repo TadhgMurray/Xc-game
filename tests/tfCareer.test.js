@@ -10,7 +10,7 @@ const K = await import('../js/game/career.js');
 const T = await import('../js/game/tfCareer.js');
 const M = await import('../js/game/tfMeets.js');
 const R = await import('../js/game/recruiting.js');
-const { TYPES, GRPS, groupEvents, fallsFor, BODY4, TECS } = await import('../js/game/tfGroups.js');
+const { TYPES, GRPS, START_KEYS, STARTS, linesOf, groupEvents, fallsFor, BODY4, TECS } = await import('../js/game/tfGroups.js');
 const { markOf, isBetter, markText } = await import('../js/data/marks.js');
 const { biggerWins } = await import('../js/data/events.js');
 const { schoolsIn } = await import('../js/game/homeState.js');
@@ -105,4 +105,30 @@ test('a meet is quick: your events and the whole team score', () => {
   T.beginMeet(c); for (let ev = T.nextEvent(c); ev != null; ev = T.nextEvent(c)) T.doEvent(c, ev); T.finishMeet(c);
   assert.ok(performance.now() - t0 < 1500, `${performance.now() - t0} ms`);
   void M; void biggerWins;
+});
+
+test('every start there is, alone and with a second group: a year of it, and it reads back the same', () => {
+  for (const sex of ['M', 'F']) for (const k of START_KEYS) for (const l of linesOf(k, sex, 'PA')) for (const k2 of [null, ...START_KEYS]) {
+    if (k2 && STARTS[k2].grp === STARTS[k].grp) continue;
+    const also = k2 ? STARTS[k2].grp : null, evs = [...l.evs, ...(k2 ? linesOf(k2, sex, 'PA')[0].evs : [])].slice(0, 4), base = make('dist', { sex });
+    let c = T.begin(base, { grp: STARTS[k].grp, type: l.type, events: evs, also });
+    assert.deepEqual(c.tf.events, evs, `${k} ${l.label} and ${k2}`);
+    assert.equal(c.tf.also ?? null, also);
+    const plans = new Set(), was = T.tfOvr(c);
+    T.playFall(c, fallsFor(c.grp, c.sex)[1]); T.startPart(c);
+    for (; c.wi < c.sched.length; T.nextWeek(c)) { plans.add(T.weekOf(c)); const m = T.thisMeet(c); T.trainWeekTf(c); if (m) { T.beginMeet(c); for (let ev = T.nextEvent(c); ev != null; ev = T.nextEvent(c)) T.doEvent(c, ev); T.finishMeet(c); } }
+    assert.equal(plans.has(also ?? 'none'), !!also, 'some weeks are the second group\'s');
+    assert.ok(T.tfOvr(c) >= was);
+    c = again(c); assert.equal(c.tf.also ?? null, also); assert.deepEqual(c.tf.events, evs);
+    for (const e of evs) assert.match(T.coachWord(c, e), /^About .+ today\. /);
+  }
+});
+
+test('a second group taken up and dropped, and an event the state does not have', () => {
+  const c = make('jmp', { events: [15003, 15004] });
+  assert.ok(T.setAlso(c, 'spr')); assert.ok(c.tf.events.some((e) => groupEvents('spr', 'hs', 'M').includes(e)));
+  assert.ok(T.setAlso(c, null)); assert.ok(!c.tf.also); assert.deepEqual(c.tf.events, [15003, 15004]);
+  assert.ok(!linesOf('thr', 'M', 'TX').some((l) => l.label === 'Javelin'));
+  while (!T.thisMeet(c) && T.startPart(c)); c.wi = 1; c.tf.part = 'outdoor';
+  assert.ok(!T.setAlso(c, 'spr'), 'not in the season');
 });

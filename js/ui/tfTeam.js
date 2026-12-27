@@ -68,7 +68,7 @@ function hub(app, d, flash) {
   if (meet) label = 'Go to the meet'; else if (fall) label = d.tier === 'hs' ? 'Train the fall' : 'Train four weeks';
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${when(d)}</span>`, title: `<span class="swatch" style="background:${esc(d.team.colors[0])};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`, screen: 'tf-team', style: 'display:grid;gap:22px',
-    head: `<p class="lead">${esc(d.coach)}, ${C.JOBS[d.job].label.toLowerCase()}${head ? '' : ' coach'}. ${people(d)}, ${plural(d.roster.length, 'athlete')}.<br>Goal: ${plural(d.goal, 'point')} at ${mainName(d)}.</p>`,
+    head: `<p class="lead">${esc(d.coach)}, ${C.jobWord(d.job)}. ${people(d)}, ${plural(d.roster.length, 'athlete')}.<br>Goal: ${plural(d.goal, 'point')} at ${mainName(d)}.</p>`,
     body: `${tabBar(tabs, UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body" style="display:grid;gap:18px">${body}</div>`,
     foot: footBar(fall ? 'Fall' : `Week ${C.current(d)?.week}`, meet ? esc(meet.name) : '', `<button class="btn dark" data-go="${meet ? 'meet' : 'train'}" ${BIG}>${label}</button>${skip ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`),
   });
@@ -124,7 +124,7 @@ function entryPeek(d, meet) {
 }
 /** @param {TfTeam} d */
 function relayPanel(d) {
-  if (!C.groupsOf(d.job, d.tier).includes('spr')) return '';
+  if (!C.groupsOf(d.job).includes('spr')) return '';
   const ids = C.relayFour(d, '4x100'), rec = d.recs['4x100'], t = C.relayTime(d, '4x100', ids);
   if (!t) return '';
   return panel('4×100', `${tableHtml(['Leg', 'Name', ['100', 'class="r"']], ids.map((id, i) => { const k = /** @type {Kid} */ (C.byId(d, id)); return `<tr><td class="pl">${i + 1}</td><td>${esc(fullName(k))}</td><td class="r num">${esc(mk(d, 100, markOf(100, k.prs[100] ?? null)))}</td></tr>`; }).join(''), 'res')}
@@ -154,7 +154,7 @@ function train(app, d, n) {
 // ---------------------------------------------------------------- the athletes
 /** @param {TfTeam} d */
 function kidsTab(d) {
-  return C.groupsOf(d.job, d.tier).map((g) => {
+  return C.groupsOf(d.job).map((g) => {
     const L = d.roster.filter((k) => k.g === g).sort((a, b) => C.kidOvr(b) - C.kidOvr(a));
     if (!L.length) return '';
     return `<div><h3>${esc(grpName(g))}, ${L.length}</h3>${tableHtml(['Name', 'Events', ['Best', 'class="r"'], ['OVR', 'class="r"']], L.map((k) => kidRow(d, k)).join(''), 'res')}</div>`;
@@ -173,7 +173,7 @@ function kidRow(d, k) {
 // ---------------------------------------------------------------- the assistants
 /** @param {TfTeam} d */
 function staffTab(d) {
-  const G = C.groupsOf('head', d.tier), used = C.spotsUsed(d), full = used >= C.spotLimit(d), pick = /** @type {AnyGrp} */ (UI.grp), M = d.market?.[pick] ?? [];
+  const G = C.groupsOf('head'), used = C.spotsUsed(d), full = used >= C.spotLimit(d), pick = /** @type {AnyGrp} */ (UI.grp), M = d.market?.[pick] ?? [];
   const rows = G.map((g) => { const h = d.staff[g], n = d.spots[g] ?? 0, self = d.focus === g;
     let who = h ? `${esc(h.name)}<br>${stars(h.lvl)}` : 'Nobody';
     if (self) who = '<b>You</b>';
@@ -201,7 +201,7 @@ function resText(d, r) {
 function histTab(d) {
   const years = [...d.hist].reverse().map((h) => `<tr><td class="pl">${h.s}</td><td>${esc(h.team)}</td><td>${esc(h.goal)}</td><td>${h.met ? 'Yes' : 'No'}</td></tr>`).join('');
   const recs = Object.entries(d.recs).flatMap(([ev, r]) => (r ? [`<tr><td>${esc(evLabel(ev))}</td><td>${esc(r.name)}<br><small class="muted">${esc(r.meet)}, S${r.s}</small></td><td class="r num">${esc(mk(d, ev, r.time ?? r.mark))}</td></tr>`] : [])).join('');
-  const jobs = d.career.map((j, i) => `<tr><td>${dot(j.colors)}${esc(j.name)}</td><td>${j.job === 'dist' ? 'Distance' : C.JOBS[j.job].label}</td><td class="r">S${j.from}${d.career[i + 1] ? `–${d.career[i + 1].from - 1}` : ' on'}</td></tr>`).join('');
+  const jobs = d.career.map((j, i) => `<tr><td>${dot(j.colors)}${esc(j.name)}</td><td>${C.jobName(j.job)}</td><td class="r">S${j.from}${d.career[i + 1] ? `–${d.career[i + 1].from - 1}` : ' on'}</td></tr>`).join('');
   const last = d.history.slice(-14).reverse().map((r) => `<tr><td class="pl">S${r.s}</td><td>${esc(r.meet)}</td><td class="r">${resText(d, r)}</td></tr>`).join('');
   return `<div class="frows">${d.trophies.length ? foldRow('tt-tro', 'Trophies', String(d.trophies.length), `<div class="chips">${d.trophies.slice(-40).reverse().map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`, { force: false }) : ''}
     ${last ? foldRow('tt-last', 'Meets', '', tableHtml(['', 'Meet', ['', 'class="r"']], last, 'res')) : ''}${recs ? foldRow('tt-recs', 'Team records', '', tableHtml(['Event', 'Name', ['Mark', 'class="r"']], recs, 'res')) : ''}
@@ -290,8 +290,8 @@ function yearPage(app, d, flash) {
 function jobsPage(app, d, flash) {
   const L = d.offers ?? [];
   bandPage(app, {
-    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: L.length > 1 ? 'Job offers' : 'Job offer', head: `<p class="lead">You're ${d.job === 'head' ? 'head coach' : `the ${C.JOBS[d.job].label.toLowerCase()} coach`} at ${esc(d.team.name)}.</p>`, screen: 'tf-jobs', style: 'display:grid;gap:18px',
-    body: `${flash ? digestHtml(flash) : ''}${L.map((o, i) => `<div class="panel"><h3>${dot(o.colors)}${esc(o.name)}</h3><p style="margin:6px 0 10px">${C.JOBS[o.job].label}. ${esc(C.jobSub(o.job, o.tier))}. Strength ${o.strength}.</p><button class="btn dark" data-take="${i}">Take the job</button></div>`).join('')}`,
+    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: L.length > 1 ? 'Job offers' : 'Job offer', head: `<p class="lead">You're ${d.job === 'head' ? '' : 'the '}${C.jobWord(d.job)} at ${esc(d.team.name)}.</p>`, screen: 'tf-jobs', style: 'display:grid;gap:18px',
+    body: `${flash ? digestHtml(flash) : ''}${L.map((o, i) => `<div class="panel"><h3>${dot(o.colors)}${esc(o.name)}</h3><p style="margin:6px 0 10px">${C.jobName(o.job)}. Strength ${o.strength}.</p><button class="btn dark" data-take="${i}">Take the job</button></div>`).join('')}`,
     foot: footBar(esc(d.team.name), '', `<button class="btn dark" data-take="-1" ${BIG}>Stay</button>`),
   });
   onPage({ click: (b) => {
@@ -305,7 +305,7 @@ function jobsPage(app, d, flash) {
 const ANSWER = { signed: '<span class="tag green">Signed</span>', gone: '<span class="tag">Elsewhere</span>' };
 /** @param {App} app @param {TfTeam} d @param {Flash | null} flash */
 function recruitPage(app, d, flash) {
-  const G = C.groupsOf(d.job, d.tier), left = C.offersLeft(d), P = d.prospects ?? [], mineG = d.job === 'head' && d.focus ? [d.focus] : G;
+  const G = C.groupsOf(d.job), left = C.offersLeft(d), P = d.prospects ?? [], mineG = d.job === 'head' && d.focus ? [d.focus] : G;
   const list = (/** @type {AnyGrp} */ g) => { const L = P.filter((p) => p.g === g), open = C.openIn(d, g); if (!L.length) return '';
     return `<div><h3>${esc(grpName(g))}, ${open ? `${plural(open, 'place')} open` : 'full'}</h3>${tableHtml(['Name', ['Best', 'class="r"'], ['Coming', 'class="r"'], ''], L.map((p) => `<tr><td><b>${esc(`${p.first} ${p.last}`)}</b><br><small class="muted">${esc(p.ev ? evLabel(p.ev) : '')} </small>${stars(p.stars)}</td><td class="r num">${esc(p.mark ? markText(p.ev, p.mark, { tier: 'hs' }) : '')}</td><td class="r">${p.state === 'open' ? `${p.want}%` : ''}</td><td class="r">${p.state === 'open' ? `<button class="btn small" data-offer="${p.id}" ${open && left > 0 ? '' : 'disabled'}>Offer</button>` : ANSWER[p.state]}</td></tr>`).join(''), 'res')}</div>`; };
   const hs = d.tier === 'hs';
@@ -322,4 +322,4 @@ function recruitPage(app, d, flash) {
   } });
 }
 /** @param {TfTeam} d */
-const staffIf = (d) => tableHtml(['Group', ['Coming back', 'class="r"'], ['New', 'class="r"']], C.groupsOf(d.job, d.tier).map((g) => `<tr><td>${esc(grpName(g))}</td><td class="r">${d.roster.filter((k) => k.g === g).length}</td><td class="r">${C.openIn(d, g)}</td></tr>`).join(''), 'res');
+const staffIf = (d) => tableHtml(['Group', ['Coming back', 'class="r"'], ['New', 'class="r"']], C.groupsOf(d.job).map((g) => `<tr><td>${esc(grpName(g))}</td><td class="r">${d.roster.filter((k) => k.g === g).length}</td><td class="r">${C.openIn(d, g)}</td></tr>`).join(''), 'res');

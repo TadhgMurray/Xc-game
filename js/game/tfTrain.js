@@ -16,18 +16,20 @@ import { getTf, setTf, tecOf, TECS, toEv, allRound } from './tfGroups.js';
  * What the week needs of an athlete.
  * @typedef {{ tf: Tf, pot: number, age: number, fitness: number, fatigue: number, injury: number, morale: number,
  *   vols?: number[], sharp?: number, stale?: number }} TfAthlete vols: the last weeks' load, 1 a usual one
- * @typedef {{ preset: string, vol: number, tec?: Tec | null, auto?: boolean }} TfPlan vol: 1 is the level's usual amount
+ * @typedef {{ preset: string, vol: number, tec?: Tec | null, auto?: boolean, g?: Grp }} TfPlan vol: 1 is the level's usual amount; g: whose week it is, for someone in two groups
  */
 /** A day: its name, how much (times the week's amount) and of what. @typedef {[string, number, string, 1?]} DayDef */
-/** @typedef {{ label: string, k: number, gain: TfMod & { tec?: number }, days: DayDef[], hurt: string }} PresetDef */
+/** @typedef {import('./tfGroups.js').AnyGrp} AnyGrp */
+/** @typedef {{ run?: Partial<Record<'end' | 'spd' | 'hil' | 'kck' | 'iq' | 'con', number>>, label: string, k: number, gain: TfMod & { tec?: number }, days: DayDef[], hurt: string }} PresetDef */
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** @type {Record<string, DayDef>} */
 const D = { off: ['Off', 0, ''], lift: ['Lift', 0, 'Heavy'], fast: ['Lift', 0, 'Fast'], light: ['Lift', 0, 'Light'], jog: ['Easy', 0, 'Drills'] };
 const OFF = D.off, LIFT = D.lift, FAST = D.fast, LIGHT = D.light, JOG = D.jog;
 
-/** the throws a week that are usual, and the like: what the slider counts @type {Record<Grp, { label: string, n: number, step: number }>} */
+/** the throws a week that are usual, and the like: what the slider counts @type {Record<AnyGrp, { label: string, n: number, step: number }>} */
 export const VOLUME = {
+  dist: { label: 'Miles a week', n: 60, step: 1 },
   spr: { label: 'Fast meters a week', n: 2400, step: 100 }, jmp: { label: 'Jumps a week', n: 60, step: 5 },
   thr: { label: 'Throws a week', n: 110, step: 5 }, mul: { label: 'Hours a week', n: 16, step: 1 },
 };
@@ -35,8 +37,21 @@ export const VOLUME = {
 export const TIER_VOL = { hs: 0.7, college: 1, pro: 1.2 };
 export const VOL_MIN = 0.3, VOL_MAX = 1.8;
 
-/** @type {Record<Grp, Record<string, PresetDef>>} */
+/** @type {Record<AnyGrp, Record<string, PresetDef>>} */
 export const PRESETS = {
+  dist: {
+    base: { label: 'Base', k: 1.05, gain: {}, run: { end: 0.2, hil: 0.06, con: 0.05 }, hurt: 'shin',
+      days: [['Easy', 6, 'mi'], ['Steady', 8, 'mi', 1], ['Easy', 6, 'mi'], ['Hills', 8, '200 m', 1], ['Easy', 5, 'mi'], ['Long', 12, 'mi', 1], OFF] },
+    tempo: { label: 'Tempo', k: 1.1, gain: {}, run: { end: 0.22, iq: 0.06, con: 0.08 }, hurt: 'shin',
+      days: [['Easy', 6, 'mi'], ['Tempo', 5, 'mi', 1], ['Easy', 6, 'mi'], ['Easy', 6, 'mi'], ['Cruise', 5, '1000 m', 1], ['Long', 11, 'mi', 1], OFF] },
+    reps: { label: 'Intervals', k: 1.2, gain: {}, run: { end: 0.16, spd: 0.14, kck: 0.06 }, hurt: 'hamstring',
+      days: [['Easy', 6, 'mi'], ['Reps', 6, '800 m', 1], ['Easy', 6, 'mi'], ['Reps', 10, '400 m', 1], ['Easy', 5, 'mi'], ['Long', 10, 'mi', 1], OFF] },
+    speed: { label: 'Speed', k: 1.05, gain: {}, run: { spd: 0.2, kck: 0.18 }, hurt: 'hamstring',
+      days: [['Easy', 6, 'mi'], ['Reps', 8, '200 m', 1], ['Easy', 6, 'mi'], ['Reps', 4, '300 m', 1], ['Easy', 5, 'mi'], ['Long', 9, 'mi'], OFF] },
+    meet: { label: 'Meet week', k: 0.6, gain: {}, run: { kck: 0.04 }, hurt: 'shin',
+      days: [['Easy', 5, 'mi'], ['Reps', 4, '300 m', 1], ['Easy', 5, 'mi'], ['Easy', 4, 'mi'], OFF, ['Easy', 3, 'mi'], ['Long', 8, 'mi']] },
+    rest: { label: 'Rest', k: 0.35, gain: {}, run: {}, hurt: 'shin', days: [['Easy', 4, 'mi'], OFF, ['Easy', 4, 'mi'], OFF, ['Easy', 4, 'mi'], ['Easy', 5, 'mi'], OFF] },
+  },
   spr: {
     base: { label: 'Base', k: 1.05, gain: { hold: 0.3, pow: 0.16, vel: 0.05 }, hurt: 'shin',
       days: [['Tempo', 8, '200 m', 1], LIFT, ['Hills', 8, '60 m', 1], JOG, ['Tempo', 6, '300 m', 1], LIFT, OFF] },
@@ -95,12 +110,12 @@ export const PRESETS = {
 /** the technique a multi's two technique weeks work on @type {Record<string, Tec[]>} */
 const HALF = { tec1: ['hurdle', 'high', 'horiz', 'vault'], tec2: ['shot', 'disc', 'jav'] };
 
-/** @param {Grp} g @param {string} k @returns {PresetDef} */
+/** @param {AnyGrp} g @param {string} k @returns {PresetDef} */
 export const presetOf = (g, k) => (Object.hasOwn(PRESETS[g], k) ? PRESETS[g][k] : Object.values(PRESETS[g])[0]);
-/** The presets to pick from: the hurdles week only for a hurdler. @param {Grp} g @param {number[]} evs */
+/** The presets to pick from: the hurdles week only for a hurdler. @param {AnyGrp} g @param {number[]} evs */
 export const presetsFor = (g, evs) => Object.keys(PRESETS[g]).filter((k) => k !== 'hurdles' || evs.some((e) => tecOf(e).includes('hurdle')));
 
-/** The week, day by day. @param {Grp} g @param {TfPlan} plan @param {Tier} tier */
+/** The week, day by day. @param {AnyGrp} g @param {TfPlan} plan @param {Tier} tier */
 export function weekDays(g, plan, tier) {
   const v = plan.vol * TIER_VOL[tier];
   return presetOf(g, plan.preset).days.map(([name, n, what, key], i) => {
@@ -165,10 +180,10 @@ const PACE = { spr: 1.05, jmp: 1.45, thr: 0.85, mul: 2.4 };
 /**
  * One week. Out injured, nothing is trained.
  * @param {TfAthlete} a
- * @param {{ g: Grp, plan: TfPlan, evs: number[], rng: RNG, mod?: TfMod | null, devMul?: number, riskMul?: number, race?: boolean }} o race: a meet this week
+ * @param {{ g: Grp, plan: TfPlan, evs: number[], rng: RNG, mod?: TfMod | null, devMul?: number, riskMul?: number, race?: boolean, of?: Grp }} o race: a meet this week; of: the athlete's own group, when the week is another one's
  * @returns {{ gains: TfMod, risk: number, hurt: { what: string, weeks: number } | null }}
  */
-export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul = 1, race = false }) {
+export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul = 1, race = false, of = g }) {
   if (a.injury > 0) {
     a.injury--;
     a.fitness = clamp(a.fitness - 0.05, 0, 1.3);
@@ -183,13 +198,30 @@ export function trainTf(a, { g, plan, evs, rng, mod = null, devMul = 1, riskMul 
   /** @type {TfMod} */
   const gains = {}, k = Math.min(1.3, load + 0.1) * devMul * PACE[g] * (a.fatigue > 1 ? 0.7 : 1);
   /** @param {Body4 | Tec} key @param {number} d */
-  const add = (key, d) => { const x = raise(a, key, d * k, rng, { mod, g }); if (x) gains[key] = (gains[key] ?? 0) + x; };
+  const add = (key, d) => { const x = raise(a, key, d * k, rng, { mod, g: of }); if (x) gains[key] = (gains[key] ?? 0) + x; };
   for (const b of /** @type {Body4[]} */ (['vel', 'pow', 'spr', 'hold'])) add(b, p.gain[b] ?? 0);
   if (p.gain.tec) for (const [t, w] of tecShares(evs, plan)) add(t, p.gain.tec * w);
   a.vols = [...(a.vols ?? []), vol].slice(-8);
   const hurt = rng.chance(risk) ? { what: p.hurt, weeks: rng.int(1, 4) } : null;
   if (hurt) a.injury = hurt.weeks;
   return { gains, risk, hurt };
+}
+
+/** A distance runner's week, for a coach who has them beside another group: the ratings in `a.a` rise with it.
+ * @param {{ a: import('../sim/types.js').Ratings, pot: number, fitness: number, fatigue: number, injury: number, vols?: number[] }} k
+ * @param {{ plan: TfPlan, rng: RNG, devMul?: number, race?: boolean }} o @returns {{ what: string, weeks: number } | null} hurt */
+export function trainRun(k, { plan, rng, devMul = 1, race = false }) {
+  if (k.injury > 0) { k.injury--; k.fitness = clamp(k.fitness - 0.05, 0, 1.3); k.fatigue *= 0.5; return null; }
+  const p = presetOf('dist', plan.preset), vol = plan.vol * (race ? 0.85 : 1), load = p.k * vol, risk = hurtRisk(/** @type {TfAthlete} */ (/** @type {unknown} */ (k)), load, vol);
+  k.fatigue = clamp(k.fatigue * 0.55 + load * 0.42, 0, 1.6);
+  k.fitness = clamp(k.fitness + (Math.min(1.25, load * 0.9) - k.fitness) * 0.22, 0, 1.3);
+  const m = Math.min(1.3, load + 0.1) * devMul * (k.fatigue > 1 ? 0.7 : 1);
+  for (const x of /** @type {const} */ (['end', 'spd', 'hil', 'kck', 'iq', 'con'])) k.a[x] = clamp(k.a[x] + (p.run?.[x] ?? 0) * m * clamp((k.pot - 4 - k.a[x]) / 25, 0, 1.2) * (0.6 + rng.next() * 0.8), 1, 99);
+  k.vols = [...(k.vols ?? []), vol].slice(-8);
+  if (!rng.chance(risk)) return null;
+  const hurt = { what: p.hurt, weeks: rng.int(1, 4) };
+  k.injury = hurt.weeks;
+  return hurt;
 }
 
 /** What a year does for the body, by age: up to it, and how much. @type {[number, number][]} */
@@ -207,7 +239,7 @@ export function growTf(a, rng, mod = null, grp = '') {
   }
 }
 
-/** The coach's week: work early on, speed and technique in the middle, rest before the big meets. @param {{ g: Grp, evs: number[],
+/** The coach's week: work early on, speed and technique in the middle, rest before the big meets. @param {{ g: AnyGrp, evs: number[],
  *   week: number, weeks: number, race: 'champ' | 'meet' | null, soon: boolean, fatigue: number }} o soon: a championship next week @returns {TfPlan} */
 export function coachTf({ g, evs, week, weeks, race, soon, fatigue }) {
   const keys = presetsFor(g, evs).filter((k) => k !== 'meet' && k !== 'rest'), at = week / Math.max(1, weeks);
