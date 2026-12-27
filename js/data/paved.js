@@ -43,7 +43,6 @@ export const PAVED = {
   cedarville: { more: () => import('./paved/cedarville.js') },
   wakemed: { bare: [[497, 545], [2062, 2184], [4680, 4793]], more: () => import('./paved/wakemed.js') },
   woodward: { bare: [[340, 678], [2736, 2863], [4808, 5138]], more: () => import('./paved/woodward.js') },
-  holyrood: { more: () => import('./paved/holyrood.js') },
   mtsac: { bare: [[0, 159], [2452, 2689], [4038, 4160], [4245, 4262]], more: () => import('./paved/mtsac.js') },
   mcalpine: { bare: [[231, 256]], more: () => import('./paved/mcalpine.js') },
   balboa: { more: () => import('./paved/balboa.js') },
@@ -67,7 +66,6 @@ export const PAVED = {
   agripark: { more: () => import('./paved/agripark.js') },
   // the open grass down to the dam
   wingate: { bare: [[1123, 1185], [4130, 4192], [7136, 7198]] },
-  franklin: { more: () => import('./paved/franklin.js') },
   bathurst: { more: () => import('./paved/bathurst.js') },
   // the mown lane between the woods, and the lawns past the houses
   bigspring: { bare: [[3898, 3977], [4043, 4252], [4638, 4992]] },
