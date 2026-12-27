@@ -51,8 +51,9 @@ export function* paintSide(faces, F, { k, z, l, tilt, deep, fine, air, haze, sno
     for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); }
     y1 = Math.max(y1, up);
     const c = [0, 1, 2].map((i) => Math.min(255, Math.round(f.c[i] * 255 * light + air[i] * haze))), I = triangles(f.p);
-    const on = bare && !bare.has(f) ? 0.94 * keeps(f.n[2]) : 0, s = on > 0.2 ? [0, 1, 2].map((i) => Math.round(c[i] + (SNOW[i] * Math.min(1, light + 0.04) + air[i] * haze - c[i]) * on)) : null;
-    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(/** @type {any} */ (f).ground ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); if (bare) S.push(s ? (0xff000000 | (s[2] << 16) | (s[1] << 8) | s[0]) >>> 0 : 0); }
+    const land = /** @type {any} */ (f).ground, on = !bare || bare.has(f) ? 0 : land ? 1 : 0.94 * keeps(f.n[2]), // (and on the land it stands on)
+      s = on > 0.2 ? [0, 1, 2].map((i) => Math.round(c[i] + (SNOW[i] * Math.min(1, light + 0.04) + air[i] * haze - c[i]) * on)) : null;
+    for (let i = 0; i < I.length; i += 3) { T.push([...P[I[i]], ...P[I[i + 1]], ...P[I[i + 2]]]); C.push(land ? GROUND : (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0); if (bare) S.push(s ? (0xff000000 | (s[2] << 16) | (s[1] << 8) | s[0]) >>> 0 : 0); }
   }
   if (!T.length) return null;
   const ox = Math.ceil(-x0 / SS) + 1, w = ox + Math.ceil(x1 / SS) + 1, oy = Math.ceil(y1 / SS) + 1, h = oy + Math.ceil(deep * k);

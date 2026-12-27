@@ -65,6 +65,8 @@ test('from the side snow can lie on a roof, not on a wall or on what is under th
   const dry = sideOf(false, faces), p = sideOf(true, faces), white = /** @type {Uint32Array} */ (p.white);
   assert.equal(dry.white, undefined); assert.deepEqual(p.px, dry.px, 'the picture itself is the same');
   const rows = new Set(); white.forEach((v, i) => { if (v) rows.add(p.oy - Math.floor(i / p.w)); });
+  const land = /** @type {any} */ ({ p: [[0, -17, 0], [10, -17, 0], [10, -17, 1], [0, -17, 1]], n: [0, 1, 0], c: [0, 0, 0], fine: false, decal: true, ground: true }), g = sideOf(true, [...faces, land]);
+  assert.ok(g.white?.[(g.oy - 9) * g.w + g.ox + 40], 'and the land before it');
   assert.ok(rows.size > 8 && Math.min(...rows) > 5.1 * 8, 'only the top of it'); // (4.4 m up, and what 4 m back is up the picture)
 });
 
