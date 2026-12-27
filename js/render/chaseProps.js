@@ -705,23 +705,27 @@ export function arch(v, ctx, s, [text, col], fog) {
   const P = (off, h) => v.pt(q, off, h);
   const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 4.6), R1 = P(hw, 4.6);
   if (!L0 || !R0 || !L1 || !R1) return;
-  const k = (L0.k + R0.k) / 2, d = L0.d, tube = 1.0 * k, bh = 0.75 * k;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const [c, w] of /** @type {[string, number][]} */ (
-      [[fog(shade(col, -0.35), d), tube], [fog(col, d), tube * 0.78]])) {
-    ctx.strokeStyle = c; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(L0.x, L0.y); ctx.lineTo(L1.x, L1.y); ctx.lineTo(R1.x, R1.y); ctx.lineTo(R0.x, R0.y);
-    ctx.stroke();
+  // (each leg as thick as it is near, and the corners square: as one thick rounded line the top corners looked cut off)
+  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 0.75 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
+  /** the frame, f of its full thickness about its middle @param {number} f @param {string} c */
+  const frame = (f, c) => {
+    const l = hl * f, r = hr * f, tl = Math.abs(l), tr = Math.abs(r), foot = (1 - f) * 0.1; // (its outline shows under the feet too)
+    ctx.fillStyle = c; // (in three pieces that meet and don't lap: the 3D picture fills only shapes with no hollow in them, and faded, a lap showed)
+    for (const Q of [[L0.x - l, L0.y - tl * foot, L1.x - l, L1.y + tl, L1.x + l, L1.y + tl, L0.x + l, L0.y - tl * foot],
+      [R0.x - r, R0.y - tr * foot, R1.x - r, R1.y + tr, R1.x + r, R1.y + tr, R0.x + r, R0.y - tr * foot],
+      [L1.x - l, L1.y - tl, R1.x + r, R1.y - tr, R1.x + r, R1.y + tr, L1.x - l, L1.y + tl]]) {
+      ctx.beginPath(); ctx.moveTo(Q[0], Q[1]); ctx.lineTo(Q[2], Q[3]); ctx.lineTo(Q[4], Q[5]); ctx.lineTo(Q[6], Q[7]); ctx.closePath(); ctx.fill();
+    }
+  };
+  frame(1, fog(shade(col, -0.35), d)); frame(0.78, fog(col, d));
+  ctx.fillStyle = rgba('#ffffff', 0.25); // the light down each leg and along the top
+  for (const [A, B, h] of /** @type {[import('./chase.js').Proj, import('./chase.js').Proj, number][]} */ ([[L0, L1, hl], [R0, R1, hr]])) {
+    const w = Math.abs(h);
+    ctx.beginPath(); ctx.moveTo(A.x - w * 0.6, A.y - w * 0.1); ctx.lineTo(B.x - w * 0.6, B.y - w * 0.6); ctx.lineTo(B.x - w * 0.2, B.y - w * 0.6); ctx.lineTo(A.x - w * 0.2, A.y - w * 0.1); ctx.fill();
   }
-  ctx.strokeStyle = rgba('#ffffff', 0.25); ctx.lineWidth = tube * 0.2;
-  ctx.beginPath(); ctx.moveTo(L0.x - tube * 0.2, L0.y); ctx.lineTo(L1.x - tube * 0.2, L1.y - tube * 0.2);
-  ctx.lineTo(R1.x, R1.y - tube * 0.2); ctx.stroke();
   ctx.fillStyle = fog('#f6f4ee', d); ctx.beginPath();
-  for (const [P0, sx, sy] of /** @type {[import('./chase.js').Proj, number, number][]} */ (
-      [[L1, 1, -1], [R1, -1, -1], [R1, -1, 1], [L1, 1, 1]])) {
-    ctx.lineTo(P0.x + sx * tube * 0.5, P0.y + (sy * bh) / 2);
-  }
+  for (const [P0, h, sx, sy] of /** @type {[import('./chase.js').Proj, number, number, number][]} */ (
+      [[L1, hl, 1, -1], [R1, hr, -1, -1], [R1, hr, -1, 1], [L1, hl, 1, 1]])) ctx.lineTo(P0.x + sx * h, P0.y + sy * Math.abs(h) * 0.75);
   ctx.fill();
   bannerWord(ctx, text, L1, R1, bh, fog(shade(col, -0.2), d));
-  ctx.lineCap = 'butt';
 }

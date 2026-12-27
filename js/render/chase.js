@@ -1189,6 +1189,8 @@ export class ChaseView {
    */
   crests(S, H) {
     const clip = new Float32Array(S.length), low = new Float32Array(S.length), by = new Int32Array(S.length);
+    // (an award ceremony looks across a track, not along it: flat, and no part of it hides another)
+    if (this.sc.staged && this.sc.course.track) { by.fill(-1); return { clip: clip.fill(H), low: low.fill(H), by }; }
     let m = H, mi = -1;
     for (let j = 0; j < S.length; j++) {
       const q = S[j];

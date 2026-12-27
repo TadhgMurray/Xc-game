@@ -1,0 +1,149 @@
+{
+ "id": "atapuerca",
+ "lap": 2034,
+ "units": "from/to: lap metres; map: the course's own map units; elev: [metres along, metres above sea]",
+ "pieces": {
+  "Start": {
+   "terrain": "grass",
+   "width": 14,
+   "length": 237,
+   "map": [
+    [46.18, 79.41],
+    [50.32, 76.49],
+    [54.47, 73.57],
+    [58.61, 70.64],
+    [62.74, 67.7],
+    [66.85, 64.74],
+    [70.97, 61.78],
+    [75.08, 58.82],
+    [79.2, 55.86],
+    [82.41, 53.13],
+    [84.28, 49.6],
+    [84.67, 48.4]
+   ],
+   "elev": [
+    [0, 943.1],
+    [20, 943.1],
+    [40, 943.0],
+    [60, 943.0],
+    [80, 943.7],
+    [100, 944.0],
+    [120, 944.0],
+    [140, 943.2],
+    [160, 943.2],
+    [180, 943.4],
+    [200, 943.9],
+    [220, 943.6],
+    [237, 943.0]
+   ]
+  },
+  "Finish": {
+   "terrain": "grass",
+   "width": 8,
+   "length": 148,
+   "map": [
+    [33.15, 93.65],
+    [35.14, 90.94],
+    [38.03, 89.21],
+    [42.43, 86.68],
+    [46.83, 84.15],
+    [51.22, 81.61],
+    [55.61, 79.07],
+    [59.26, 76.95]
+   ],
+   "elev": [
+    [0, 944.0],
+    [20, 944.0],
+    [40, 944.0],
+    [60, 944.0],
+    [80, 944.0],
+    [100, 944.0],
+    [120, 943.8],
+    [140, 943.6],
+    [148, 943.5]
+   ]
+  },
+  "The Short Cut": {
+   "terrain": "grass",
+   "width": 8,
+   "length": 78,
+   "map": [
+    [40.94, 33.35],
+    [41.93, 32.32],
+    [41.82, 30.88],
+    [40.7, 29.95],
+    [38.23, 28.75],
+    [33.58, 26.73],
+    [31.44, 25.81],
+    [29.6, 25.87]
+   ],
+   "elev": [
+    [0, 942.0],
+    [20, 942.0],
+    [40, 942.0],
+    [60, 942.0],
+    [78, 942.0]
+   ]
+  }
+ },
+ "races": {
+  "4068": {
+   "who": "under 18 and under 20",
+   "official": 4072.0,
+   "run": [
+    ["Start"],
+    ["lap", 157, 2034],
+    ["lap", 0, 1832],
+    ["Finish"]
+   ],
+   "length": 4095,
+   "source": "Spanish federation RFEA and Cross de Atapuerca maps of 2025: two of the long lap"
+  },
+  "6102": {
+   "who": "under 23",
+   "official": 6106.0,
+   "run": [
+    ["Start"],
+    ["lap", 157, 2034],
+    ["lap", 0, 2034],
+    ["lap", 0, 1832],
+    ["Finish"]
+   ],
+   "length": 6129,
+   "source": "Spanish federation RFEA and Cross de Atapuerca maps of 2025: three of the long lap"
+  },
+  "6821": {
+   "who": "open men and women",
+   "official": 6821.0,
+   "run": [
+    ["Start"],
+    ["lap", 157, 784],
+    ["The Short Cut"],
+    ["lap", 1374, 2034],
+    ["lap", 0, 784],
+    ["The Short Cut"],
+    ["lap", 1374, 2034],
+    ["lap", 0, 2034],
+    ["lap", 0, 1832],
+    ["Finish"]
+   ],
+   "length": 7139,
+   "source": "Spanish federation RFEA and Cross de Atapuerca maps of 2025: two of the short lap, two of the long",
+   "note": "The program planned 7,096 m; the results give 6,821 m. The maps don't say which laps come first."
+  },
+  "8136": {
+   "who": "men's 8K",
+   "official": 8136.0,
+   "run": [
+    ["Start"],
+    ["lap", 157, 2034],
+    ["lap", 0, 2034],
+    ["lap", 0, 2034],
+    ["lap", 0, 1832],
+    ["Finish"]
+   ],
+   "length": 8163,
+   "source": "Spanish federation RFEA and Cross de Atapuerca maps of 2025; four of the long lap, as the championships of 2022 ran"
+  }
+ }
+}
