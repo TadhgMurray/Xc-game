@@ -769,8 +769,8 @@ export function treeGeometry(trees, sun, bark) {
   };
   const twig = [bark[0] * 1.25, bark[1] * 1.22, bark[2] * 1.2];
   /** a length of wood from a to b, ra to rb thick: three sides @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb
-   * @param {boolean} [foot] a trunk: its corners' normals are from its middle (chaseGL.js VS_T) */
-  const wood = (a, b, ra, rb, foot = false) => {
+   * @param {boolean} [foot] a trunk: its corners' normals are from its middle (chaseGL.js VS_T) @param {number} [dim] how light at a, of what it is at b */
+  const wood = (a, b, ra, rb, foot = false, dim = 1) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
     // two directions square to it
     let px = -dy, py = dx, pz = 0; const pl = Math.hypot(px, py) || 1; if (pl < 1e-3) { px = 1; py = 0; } else { px /= pl; py /= pl; }
@@ -780,8 +780,8 @@ export function treeGeometry(trees, sun, bark) {
       const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an);
       const nx = px * ca + qx * sa, ny = py * ca + qy * sa, nz = qz * sa;
       const lit = 0.7 + 0.45 * Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
-      const c = [bark[0] * lit, bark[1] * lit, bark[2] * lit];
-      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, c, 1, 0, 0, foot ? [nx * ra, ny * ra, 0] : UP);
+      const c = [bark[0] * lit, bark[1] * lit, bark[2] * lit], low = dim < 1 ? [c[0] * dim, c[1] * dim, c[2] * dim] : c;
+      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, low, 1, 0, 0, foot ? [nx * ra, ny * ra, 0] : UP);
       vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1, 0, 0, foot ? [nx * rb, ny * rb, 0] : UP);
     }
     for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.three(p, q, p + 1); I.three(q, q + 1, p + 1); }
@@ -821,7 +821,11 @@ export function treeGeometry(trees, sun, bark) {
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
     const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
-    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8, true);
+    if (t.near || t.leafy < 0.5) {
+      wood(P(cx(-0.9), cy(-0.9), -0.9), P(cx(fork), cy(fork), fork), tw, tw * 0.8, true);
+      // (its foot: wider, darker to the ground, and deep enough for the ground's low side on a slope)
+      if (t.near) wood(P(cx(-1.6), cy(-1.6), -1.6), P(cx(0.6), cy(0.6), 0.6), tw * 2.1, tw * 0.98, true, 0.1);
+    }
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
@@ -866,7 +870,7 @@ export function treeGeometry(trees, sun, bark) {
       const top = base + CH * 0.8;
       wood(P(cx(fork), cy(fork), fork), P(cx(top), cy(top), top), tw * 0.8, tw * 0.25, true);
       if (!limbs) boughs(t, k).forEach(([x, y, z], i) => { if (i % 2) return; const z0 = Math.max(fork * 0.8, z - Math.hypot(x, y) * 0.8); wood(P(cx(z0), cy(z0), z0), [t.x + x, t.y + y, t.z + z], tw * 0.36, tw * 0.12); });
-    } else if (t.stem || t.open || base > H * 0.3) spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown as under a low one)
+    } else if (t.stem || t.open || base > H * 0.3) spike(P(t.x, t.y, -0.9), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9))), Math.min(4, 1 / (1 - base / (H * 0.9)))); // (as wide under a high crown as under a low one)
   });
   return { V: V.done(), I: I.done(), L: L.done() };
 }

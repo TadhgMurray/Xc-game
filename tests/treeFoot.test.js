@@ -15,10 +15,11 @@ function foot(/** @type {any} */ t) {
   for (const [a, b] of spans) { gap = Math.max(gap, a - top); top = Math.max(top, b); }
   return { low: spans[0][0], gap, n: I.length / 3 };
 }
+// (well into it: on a slope the ground's low side is under the trunk's middle)
 test('a tree in the open reaches the ground from any distance, high or low its crown', () => {
   for (const near of [true, false]) for (const open of [true, false]) for (const base of [1.2, 2, 4, 7, 9]) for (const h of [5, 14, 28]) for (const leafy of [0.45, 0.8, 0.9]) {
     const q = foot(tree({ near, open, base, h, leafy })), what = JSON.stringify({ near, open, base, h, leafy });
-    assert.ok(q.low <= 0 && q.low > -1, `${what}: its foot at ${q.low.toFixed(1)} m`); assert.ok(q.gap < 0.3, `${what}: a gap of ${q.gap.toFixed(1)} m`);
+    assert.ok(q.low <= -0.8 && q.low > -2, `${what}: its foot at ${q.low.toFixed(1)} m`); assert.ok(q.gap < 0.3, `${what}: a gap of ${q.gap.toFixed(1)} m`);
   }
 });
 test('a far tree costs three sides of trunk at most, and one inside a wood none', () => {

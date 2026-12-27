@@ -549,12 +549,15 @@ export class ChaseView {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
       } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
+      // (over where the fans stand, a low crown starts above their heads: they were legs under a bush. One too small for that is a bush to them)
+      const low = !shrub && edge - Math.max(...r) < 3.8 && base < 2.7;
+      if (low) base = Math.min(2.7, t.h * 0.6);
       const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
         L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
-      if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
+      if ((shrub && bd < 90) || (low && base < 2)) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
     }
     // where the scrub by the course stands, a meter at a time (its height, decimeters): no grass tuft is drawn in it or
     // behind it (the tufts are drawn over the 3D picture: one in a bush showed through it)
