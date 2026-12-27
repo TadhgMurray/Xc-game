@@ -24,10 +24,9 @@ export function drawRunnerFront(ctx, x, y, s, look, kit, o = {}) {
   if (o.coat) kit = { ...kit, primary: o.coat, secondary: o.coat, style: 'hoops' };
   const hip = -0.9, sh = -1.39, hy = -1.592, rx = 0.1, ry = 0.12;
   ctx.save(); ctx.translate(x, y); ctx.scale(px, px); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (look.hairStyle === 'long') { // (behind the neck and the shoulders, in to the neck at its ends)
-    ctx.fillStyle = shade(look.hair, -0.16); ctx.beginPath(); ctx.moveTo(-rx * 0.9, hy - ry * 0.5);
-    ctx.bezierCurveTo(-rx * 1.5, hy + ry * 0.3, -rx * 1.5, hy + ry * 1.1, -rx * 1.15, sh + 0.01); ctx.lineTo(rx * 1.15, sh + 0.01);
-    ctx.bezierCurveTo(rx * 1.5, hy + ry * 1.1, rx * 1.5, hy + ry * 0.3, rx * 0.9, hy - ry * 0.5); ctx.fill();
+  if (look.hairStyle === 'long') { // (behind the ears and the neck, never over the shoulders)
+    ctx.fillStyle = shade(look.hair, -0.16); ctx.beginPath(); ctx.moveTo(-rx * 0.9, hy - ry * 0.3);
+    ctx.quadraticCurveTo(-rx * 1.12, hy + ry * 0.75, -rx * 0.92, sh - 0.035); ctx.lineTo(rx * 0.92, sh - 0.035); ctx.quadraticCurveTo(rx * 1.12, hy + ry * 0.75, rx * 0.9, hy - ry * 0.3); ctx.fill();
   }
   if (look.hairStyle === 'pony' || look.hairStyle === 'braid') ellipses(ctx, shade(look.hair, -0.12), [[rx * 0.95, hy + ry * 1.0, rx * 0.3, ry * 0.95, -0.25]]);
   if (look.hairStyle === 'bun') disc(ctx, look.hair, 0, hy - ry * 1.12, rx * 0.5);
@@ -117,12 +116,12 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
     const L = (/** @type {number} */ a, /** @type {number} */ w) => (d > 0 ? a : -a - w);
     if (dark) R(mix(sk, '#ffffff', 0.62), L(e0 + ew, 1), 0, 1, eh); // (the white of the eye: dark on dark, it could not be seen)
     R(ink, L(e0, ew), 0, ew, eh); R(brow, L(e0, ew + 1), -n(ry * 0.2) - 1, ew + 1, 1);
-    R(mix(sk, '#e2574a', 0.14), L(e0 + ew, 2), eh + n(ry * 0.1), 2, 1);
+    R(mix(sk, '#e2574a', 0.14), L(e0 + ew - 1, 2), eh + n(ry * 0.1), 2, 1);
   }
   R(shade(sk, -0.15), -1, n(ry * 0.3), 2, 1);
   const mw = n(rx * 0.42), my = n(ry * 0.5), lip = dark ? mix('#c46a5e', sk, 0.35) : mix('#8a3a34', sk, 0.25);
   if (smile) { R('#ffffff', 1 - mw, my, mw * 2 - 2, 1); R(lip, -mw, my, 1, 1); R(lip, mw - 1, my, 1, 1); R(lip, 1 - mw, my + 1, mw * 2 - 2, 1); }
-  else { const c = Math.max(1, mw - 1); R(lip, -c, my + 1, c * 2, 1); R(lip, c, my, 1, 1); R(lip, -c - 1, my, 1, 1); } // (closed, its corners up)
+  else { const c = Math.max(1, mw - 2); R(lip, -c, my + 1, c * 2, 1); R(lip, c, my, 1, 1); R(lip, -c - 1, my, 1, 1); } // (closed, its corners up)
   // hair
   ctx.fillStyle = st === 'buzz' ? mix(hair, sk, 0.25) : hair;
   if (st === 'cap') {
@@ -130,13 +129,12 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px) {
     ellipses(ctx, shade(kit.secondary, -0.3), [[hx, hy - ry * 0.32, rx * 1.12, ry * 0.17]]); return;
   }
   if (st === 'curly') { for (let i = 0; i < 9; i++) { const a = Math.PI * (0.98 + i * 0.13); disc(ctx, i % 2 ? hair : shade(hair, 0.06), hx + Math.cos(a) * rx * 0.95, hy - ry * 0.2 + Math.sin(a) * ry * 0.82, rx * 0.36); } return; }
-  if (st === 'long') { // (parted in the middle, off the forehead, and back past the ears)
+  if (st === 'long') { // (parted in the middle, off the forehead and back over the ears' tops: the whole face shows)
     for (const d of [-1, 1]) {
       const X = (/** @type {number} */ v) => hx + d * rx * v, Y = (/** @type {number} */ v) => hy + ry * v;
-      ctx.fillStyle = d < 0 ? hair : shade(hair, -0.07); ctx.beginPath(); ctx.moveTo(X(-0.04), Y(-1.18));
-      ctx.bezierCurveTo(X(0.8), Y(-1.3), X(1.3), Y(-0.7), X(1.26), Y(0.1)); ctx.quadraticCurveTo(X(1.28), Y(0.5), X(1.12), Y(0.75));
-      ctx.quadraticCurveTo(X(0.98), Y(0.3), X(0.98), Y(-0.1)); ctx.quadraticCurveTo(X(0.75), Y(-0.45), X(-0.04), Y(-0.82)); ctx.closePath(); ctx.fill();
-      strokePath(ctx, shade(hair, 0.09), 0.014, [X(0.3), Y(-0.98), X(0.8), Y(-0.72), X(1.08), Y(-0.2)]);
+      ctx.fillStyle = d < 0 ? hair : shade(hair, -0.07); ctx.beginPath(); ctx.moveTo(X(-0.02), Y(-1.12));
+      ctx.bezierCurveTo(X(0.75), Y(-1.26), X(1.24), Y(-0.75), X(1.12), Y(0.02)); ctx.lineTo(X(0.96), Y(0.02));
+      ctx.quadraticCurveTo(X(0.86), Y(-0.45), X(-0.02), Y(-0.8)); ctx.closePath(); ctx.fill();
     }
     return;
   }
