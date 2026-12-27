@@ -68,6 +68,7 @@ export * from './teamRace.js';
 export * from './teamSheets.js';
 import { cleanPast, keepSheets } from './teamPast.js';
 import { cleanSheet, sheetKey, allSheets } from './teamSheets.js';
+import { wasBefore } from '../sim/forecast.js';
 
 // --- the save and what is shared -------------------------------------------------------------------
 // localStorage (harrier.teams) and the rows on the backend: field names are the save format.
@@ -728,7 +729,7 @@ function loadTeam(x) {
   const mp = rec(c.mp);
   c.mp = {
     id: 'T' + code, team: code, rec: int(mp?.rec, -1, 5000, -1), set: int(mp?.set, -1, 5000, -1), cal: calOf(def),
-    fseed: def.seed,
+    fseed: def.seed, was: wasBefore(def.created),
   };
   c.ath.id = 'me';
   const owner = okUid(t.owner) ? t.owner : t.uid;

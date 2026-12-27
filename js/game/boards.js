@@ -4,15 +4,17 @@
 //   x|vcp|1a2b3c|hsB|5000   cross country: the course, its route as it is measured now, the division, the distance
 //   t|o|hsB|1600            a track event, on any outdoor track (i: indoors)
 //   s|x|vcp|1a2b3c|hsB|5000, s|t|o|hsB|1600   the same, everyone with the same runner in the same race (ui/sameRunner.js)
+//   w|rain|x|vcp|1a2b3c|hsB|5000   a course's board of the runs in one kind of weather (they stand on its own board too)
 //   d|20812                 a day's race of the day
 
 import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
+import { cleanWx } from '../sim/forecast.js';
 import { routeVersion } from '../sim/route.js';
 import { hashStr } from '../util.js';
 
 /** A row: who, and by which of their runners, how good a run it was, the time and the day; e: the engine it
- * was run on (sim/engine.js), older ones said to be; no: the player's number. @typedef {{ id: string, n: string, rn: string, r: number | null, t: number, d: string, e: number, no?: number }} Row */
+ * was run on (sim/engine.js), older ones said to be; no: the player's number; w: the weather at the gun, where that is known. @typedef {{ id: string, n: string, rn: string, r: number | null, t: number, d: string, e: number, no?: number, w?: string }} Row */
 /** rows: the best, in order; of: how many; me: your place, if it is on the board; old: the same race on the course's older routes; Ds: distances run here
  * @typedef {{ rows: Row[], of: number, me: number | null, old: Row[][], Ds: number[] }} Board */
 
@@ -42,6 +44,10 @@ export function boardKey(id, div, D) {
 export const trackKey = (indoor, div, ev) => `t|${indoor ? 'i' : 'o'}|${div}|${Math.round(ev)}`;
 /** the board where everyone has the same runner @param {string} key a course's or an event's */
 export const sameKey = (key) => `s|${key}`;
+/** the board of the runs in one kind of weather @param {string} key a course's @param {string} wx */
+export const wxKey = (key, wx) => `w|${wx}|${key}`;
+/** a weather's board without the weather @param {string} key */
+export const plainKey = (key) => (key[0] === 'w' ? key.split('|').slice(2).join('|') : key);
 /** Is there a race for this Same runner board: a distance the course is raced at now, an event the division runs? @param {string} key */
 export function okSame(key) {
   if (key[0] !== 's' || !okKey(key)) return false;
@@ -54,12 +60,13 @@ export const dayKey = (day) => `d|${day}`;
 /** the board a race is for @param {import('../sim/race.js').Race} race */
 export const keyOfRace = (race) => boardKey(race.course.id, race.divKey, race.cfg.distance);
 /** the same race whatever the route: the course's boards, old and new. @param {string} key @returns {string} */
-export const anyRoute = (key) => { if (key[0] === 's') return `s|${anyRoute(key.slice(2))}`; const p = key.split('|'); return p[0] === 'x' ? `x|${p[1]}|${p[3]}|${p[4]}` : key; };
+export const anyRoute = (key) => { if (key[0] === 'w') return wxKey(anyRoute(plainKey(key)), key.split('|')[1]); if (key[0] === 's') return `s|${anyRoute(key.slice(2))}`; const p = key.split('|'); return p[0] === 'x' ? `x|${p[1]}|${p[3]}|${p[4]}` : key; };
 /** @param {unknown} key @returns {key is string} */
 export function okKey(key) {
   if (typeof key !== 'string' || key.length > 60) return false;
   if (key.startsWith('s|')) return /^s\|[xt]\|/.test(key) && okKey(key.slice(2));
   const p = key.split('|');
+  if (p[0] === 'w') return !!cleanWx(p[1]) && p[2] === 'x' && okKey(plainKey(key));
   if (p[0] === 'd') return p.length === 2 && /^\d{5}$/.test(p[1]);
   if (!Object.hasOwn(DIVISIONS, p[p.length - 2] ?? '') || !/^\d{3,5}$/.test(p[p.length - 1])) return false;
   if (p[0] === 't') return p.length === 4 && (p[1] === 'o' || p[1] === 'i');
