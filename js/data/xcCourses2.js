@@ -12420,7 +12420,7 @@ export const XC_COURSES_2 = [
   {
     id: 'harkness', exact: true, name: 'Harkness Memorial State Park', place: 'Waterford, Connecticut', country: 'USA', region: 'Northeast',
     blurb: 'A seaside estate on Long Island Sound. Across the great lawn to the water, up the shore hedge and around the hedgerow, past the carriage house and over the long meadow, then home by the beach road. Open to the wind the whole way.',
-    meets: 'NCAA Division III Mideast Regional 2024 · Connecticut College Invitational',
+    meets: 'NCAA Division III Mideast Regional 2024 · NESCAC Championships 2025 · Connecticut College Invitational',
     // the 8K of the 2024 NCAA Division III Mideast Regional, from Connecticut College's course map (the route on an aerial photo)
     // and its written course description, registered on the NAIP photo to 1 m and traced along the painted line, bent a few meters
     // around trees that the laser scan shows. It is 7884 m as traced, stretched 1.5% to 8 km, and the map's 1, 3 and 4 km marks and
