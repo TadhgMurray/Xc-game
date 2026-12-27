@@ -1,0 +1,289 @@
+short	name	color1	color2	teams	conf	state	city	dreg	sub	mres	wres	acad	src
+AHC	Allan Hancock	#004988	#ffcd00	MF	westernstate	CA	Santa Maria	South	CCCAA	2026:nat20		,34,8052	https://en.wikipedia.org/wiki/Allan_Hancock_College
+ALCM	Allegany	#006400	#0a1f44	MF	mdjuco	MD	Cumberland	Region 20	NJCAA2			,44,1831	https://en.wikipedia.org/wiki/Allegany_College_of_Maryland
+CCAC	Allegheny County	#c8102e	#ffffff	MF	wpac	PA	Pittsburgh	Region 20	NJCAA3			,26,9544	https://en.wikipedia.org/wiki/Community_College_of_Allegheny_County
+ALLEN	Allen (Kan.)			MF	kjccc	KS	Iola	Region 6	NJCAA2	2026:nat16,conf6/12		,34,810	https://en.wikipedia.org/wiki/Allen_Community_College_(Kansas)
+ALPC	Alpena	#9f1d35	#ffffff	M	mccaa	MI	Alpena	Region 12	NJCAA2	2026:reg12/14		,43,732	https://en.wikipedia.org/wiki/Alpena_Community_College
+AMAR	Amarillo	#003da5	#ffffff	MF	wjcac	TX	Amarillo	Region 5	NJCAA1	2026:nat17;2025:nat18	2026:nat15;2025:nat19	,35,7399	https://en.wikipedia.org/wiki/Amarillo_College
+ARC	American River	#c8102e	#ffffff	MF	big8ca	CA	Sacramento	North	CCCAA	2026:nat7,reg2/17	2026:nat7,reg4/9	,39,25621	https://en.wikipedia.org/wiki/American_River_College
+AVC	Antelope Valley	#8b1c40	#f18a20	MF	westernstate	CA	Lancaster	South	CCCAA			,33,11534	https://en.wikipedia.org/wiki/Antelope_Valley_College
+UARM	Arkansas-Rich Mountain			MF	bistate	AR	Mena	Region 2	NJCAA2	2025:nat23		,63,503	https://en.wikipedia.org/wiki/University_of_Arkansas_Rich_Mountain
+ACCC	Atlantic Cape			F	gardenst	NJ	Mays Landing	Region 19	NJCAA3			,27,3755	https://en.wikipedia.org/wiki/Atlantic_Cape_Community_College
+BAKC	Bakersfield College	#c8102e	#ffffff	MF	westernstate	CA	Bakersfield	South	CCCAA	2026:nat15	2026:nat22	,20,17280	https://en.wikipedia.org/wiki/Bakersfield_College
+CCBC	Baltimore County			MF	mdjuco	MD	Baltimore	Region 20	NJCAA2			,22,13872	https://en.wikipedia.org/wiki/Community_College_of_Baltimore_County
+BARTK	Barton CC	#0056b4	#b6985a	MF	kjccc	KS	Great Bend	Region 6	NJCAA1			,41,2455	https://en.wikipedia.org/wiki/Barton_County_Community_College
+BAYC	Bay	#00813b	#ffffff	MF	mccaa	MI	Escanaba	Region 12	NJCAA2	2026:reg10/14	2026:reg10/13	,26,1223	https://en.wikipedia.org/wiki/Bay_de_Noc_Community_College
+BERG	Bergen	#32127a	#f26722	MF	gardenst	NJ	Paramus	Region 19	NJCAA3			,22,10557	https://en.wikipedia.org/wiki/Bergen_Community_College
+BLINN	Blinn	#003da5	#ffffff	MF	swjcc	TX	Brenham	Region 14	NJCAA1	2026:nat15;2025:nat14	2026:nat14;2025:nat18	,12,15535	https://en.wikipedia.org/wiki/Blinn_College
+BPCC	Bossier Parish	#6a1b2d	#ffc72c	F	swjcc	LA	Bossier City	Region 14	NJCAA1			,23,4935	https://en.wikipedia.org/wiki/Bossier_Parish_Community_College
+BRISC	Bristol	#003119	#878b8f	MF	masscc	MA	Fall River	Region 21	NJCAA3			,23,6083	https://en.wikipedia.org/wiki/Bristol_Community_College
+BRKC	Brookdale	#1f3d7d	#ffffff	MF	gardenst	NJ	Lincroft	Region 19	NJCAA3	2025:nat10		,31,7901	https://en.wikipedia.org/wiki/Brookdale_Community_College
+BROOM	Broome	#232323	#eeb310	MF	midstate	NY	Binghamton	Region 3	NJCAA3			,26,3055	https://en.wikipedia.org/wiki/SUNY_Broome_Community_College
+BUCC	Butler (Kan.)	#43215f	#a29061	MF	kjccc	KS	El Dorado	Region 6	NJCAA1	2026:nat10,conf2/12;2025:nat3	2026:nat9,conf2/9;2025:nat12	,33,5104	https://en.wikipedia.org/wiki/Butler_Community_College
+BUTTE	Butte	#000000	#ccac00	MF	goldenvalley	CA	Oroville	North	CCCAA	2026:nat17,reg4/17	2026:nat20,reg5/9	,46,8890	https://en.wikipedia.org/wiki/Butte_College
+CALC	Calhoun			MF	acccal	AL	Tanner	Region 22	NJCAA2	2026:nat30;2025:nat29	2026:nat20;2025:nat15	,38,7070	https://en.wikipedia.org/wiki/Calhoun_Community_College
+COC	Canyons	#003da5	#ffc72c	MF	westernstate	CA	Santa Clarita	South	CCCAA	2026:nat11	2026:nat14	,43,15832	https://en.wikipedia.org/wiki/College_of_the_Canyons
+CASC	Carl Albert State	#003da5	#ffffff	MF	bistate	OK	Poteau	Region 2	NJCAA2	2025:nat30	2025:nat32	,36,1308	https://en.wikipedia.org/wiki/Carl_Albert_State_College
+SANDB	Carl Sandburg			MF	arrowhead	IL	Galesburg	Region 4	NJCAA2	2026:nat33,reg2/4	2026:reg5/5	,45,1051	https://en.wikipedia.org/wiki/Carl_Sandburg_College
+CARC	Carroll CC			MF	mdjuco	MD	Westminster	Region 20	NJCAA2	2025:nat38		,44,1990	https://en.wikipedia.org/wiki/Carroll_Community_College
+CAC	Central Arizona	#006400	#ffc72c	MF	accac	AZ	Coolidge	Region 1	NJCAA1	2025:nat5	2025:nat11	,18,4912	https://en.wikipedia.org/wiki/Central_Arizona_College
+CCCNC	Central Carolina			MF	cjcc	NC	Sanford	Region 10	NJCAA2			,45,3237	https://en.wikipedia.org/wiki/Central_Carolina_Community_College
+CCF	Central Florida CC			F	fcsaa	FL	Ocala	Region 8	NJCAA2			,43,5033	https://en.wikipedia.org/wiki/College_of_Central_Florida
+CWC	Central Wyoming			MF	njcaa9	WY	Riverton	Region 9	NJCAA1			,40,1054	https://en.wikipedia.org/wiki/Central_Wyoming_College
+CERR	Cerritos	#002e66	#ffffff	MF	southcoast	CA	Norwalk	South	CCCAA	2026:nat14,conf3/7	2026:nat9,conf2/7	,29,18870	https://en.wikipedia.org/wiki/Cerritos_College
+CCOSO	Cerro Coso			MF	inlandempire	CA	Ridgecrest	South	CCCAA			,31,3171	https://en.wikipedia.org/wiki/Cerro_Coso_Community_College
+CHAB	Chabot			MF	coastca	CA	Hayward	North	CCCAA	2026:reg10/17		,51,11392	https://en.wikipedia.org/wiki/Chabot_College
+CHAF	Chaffey	#c8102e	#000000	MF	inlandempire	CA	Rancho Cucamonga	South	CCCAA			,34,18132	https://en.wikipedia.org/wiki/Chaffey_College
+CHEM	Chemeketa			F	nwacs	OR	Salem	South	NWAC			,19,6610	https://en.wikipedia.org/wiki/Chemeketa_Community_College
+CHIP	Chipola	#002366	#ffc72c	F	fcsaa	FL	Marianna	Region 8	NJCAA1		2026:nat25	,59,1312	https://en.wikipedia.org/wiki/Chipola_College
+CISCO	Cisco	#0047b6	#ffffff	F	ntjcac	TX	Cisco	Region 5	NJCAA1			,37,1620	https://en.wikipedia.org/wiki/Cisco_College
+CITR	Citrus	#004371	#f15a25	MF	westernstate	CA	Glendora	South	CCCAA			,49,8286	https://en.wikipedia.org/wiki/Citrus_College
+CLACK	Clackamas			MF	nwacs	OR	Oregon City	South	NWAC	2026:reg5/6	2026:reg6/7	,25,4963	https://en.wikipedia.org/wiki/Clackamas_Community_College
+CLARC	Clark CC	#003da5	#ffffff	MF	nwacs	WA	Vancouver	South	NWAC	2026:reg4/6	2026:reg5/7	,36,4945	https://en.wikipedia.org/wiki/Clark_College
+CLVCC	Cleveland CC	#003da5	#ffffff	MF	cjcc	NC	Shelby	Region 10	NJCAA2	2026:nat41		,32,1097	https://en.wikipedia.org/wiki/Cleveland_Community_College
+CLINT	Clinton	#003da5	#f26722	MF	mountval	NY	Plattsburgh	Region 3	NJCAA3			,28,400	https://en.wikipedia.org/wiki/Clinton_Community_College_(New_York)
+CLOUD	Cloud County	#000000	#ffd900	MF	kjccc	KS	Concordia	Region 6	NJCAA1	2026:nat18,conf4/12;2025:nat23	2026:nat11,conf3/9;2025:nat13	,56,762	https://en.wikipedia.org/wiki/Cloud_County_Community_College
+CLOV	Clovis CC			MF	centralvalley	CA	Fresno	North	CCCAA	2026:nat5,reg1/17	2026:nat2,reg1/9	,51,7956	https://en.wikipedia.org/wiki/Clovis_Community_College_(California)
+COAL	Coastal Alabama			MF	acccal	AL	Bay Minette	Region 22	NJCAA2	2026:nat40	2026:nat32	,35,4798	https://en.wikipedia.org/wiki/Coastal_Alabama_Community_College
+COCO	Coconino	#00797a	#ffc72c	MF	accac	AZ	Flagstaff	Region 1	NJCAA2	2026:nat7;2025:nat14	2026:nat21;2025:nat13	,24,2426	https://en.wikipedia.org/wiki/Coconino_Community_College
+COFF	Coffeyville	#ff173d	#ffffff	MF	kjccc	KS	Coffeyville	Region 6	NJCAA1	2026:conf10/12		,41,850	https://en.wikipedia.org/wiki/Coffeyville_Community_College
+COLBY	Colby CC	#0038a8	#ffffff	MF	kjccc	KS	Colby	Region 6	NJCAA1	2026:nat14,conf3/12;2025:nat9	2026:nat20,conf7/9;2025:nat24	,55,838	https://en.wikipedia.org/wiki/Colby_Community_College
+CNCC	Colorado Northwestern	#c8102e	#ffffff	M	scenicwest	CO	Rangely	Region 18	NJCAA1	2026:nat22		,32,504	https://en.wikipedia.org/wiki/Colorado_Northwestern_Community_College
+COMP	Compton	#c8102e	#ffffff	MF	southcoast	CA	Compton	South	CCCAA			,28,3142	https://en.wikipedia.org/wiki/Compton_College
+CNRS	Connors State	#f26722	#000000	MF	bistate	OK	Warner	Region 2	NJCAA2			,42,2076	https://en.wikipedia.org/wiki/Connors_State_College
+COWL	Cowley	#000000	#ef5311	MF	kjccc	KS	Arkansas City	Region 6	NJCAA2	2026:conf9/12;2025:nat8	2026:nat4,conf5/9;2025:nat4	,51,1543	https://en.wikipedia.org/wiki/Cowley_County_Community_College
+CRAF	Crafton Hills	#006400	#ffc72c	MF	inlandempire	CA	Yucaipa	South	CCCAA	2026:nat3		,34,5687	https://en.wikipedia.org/wiki/Crafton_Hills_College
+CROW	Crowder			MF	mccac	MO	Neosho	Region 16	NJCAA1	2026:nat11;2025:nat12	2026:nat21;2025:nat8	,49,2570	https://en.wikipedia.org/wiki/Crowder_College
+CUES	Cuesta	#026d4d	#000000	MF	westernstate	CA	San Luis Obispo	South	CCCAA		2026:nat12	,53,7180	https://en.wikipedia.org/wiki/Cuesta_College
+TRIC	Cuyahoga	#008c95	#000000	F	occac	OH	Cleveland	Region 12	NJCAA2		2026:reg11/13	,26,13382	https://en.wikipedia.org/wiki/Cuyahoga_Community_College
+CUYA	Cuyamaca	#131721	#e2e0c1	MF	pcacca	CA	El Cajon	South	CCCAA	2026:nat9		,34,7177	https://en.wikipedia.org/wiki/Cuyamaca_College
+DACC	Danville Area	#006400	#ffc72c	M	njcaa24	IL	Danville	Region 24	NJCAA2			,49,1508	https://en.wikipedia.org/wiki/Danville_Area_Community_College
+DAWS	Dawson	#c8102e	#000000	MF	mondak	MT	Glendive	Region 13	NJCAA2	2026:nat44;2025:nat33		,45,189	https://en.wikipedia.org/wiki/Dawson_Community_College
+DSC	Daytona State	#0079c1	#002f87	MF	fcsaa	FL	Daytona Beach	Region 8	NJCAA2	2026:nat8;2025:nat4,reg1	2026:nat8;2025:nat3,reg1	,40,10176	https://en.wikipedia.org/wiki/Daytona_State_College
+DEANZ	De Anza			MF	coastca	CA	Cupertino	North	CCCAA	2026:reg9/17	2026:nat16,reg7/9	,67,15264	https://en.wikipedia.org/wiki/De_Anza_College
+DTCC	Delaware Tech	#006400	#ffffff	MF	epac	DE	Dover	Region 19	NJCAA2			,26,10867	https://en.wikipedia.org/wiki/Delaware_Technical_Community_College
+DMACC	Des Moines Area	#003da5	#ffffff	MF	iccac	IA	Ankeny	Region 11	NJCAA2	2026:nat2;2025:nat2	2026:nat3;2025:nat8	,41,10446	https://en.wikipedia.org/wiki/Des_Moines_Area_Community_College
+COD	Desert	#cc0000	#ffc423	MF	inlandempire	CA	Palm Desert	South	CCCAA			,33,10207	https://en.wikipedia.org/wiki/College_of_the_Desert
+DVC	Diablo Valley	#006400	#ffffff	MF	big8ca	CA	Pleasant Hill	North	CCCAA			,55,15358	https://en.wikipedia.org/wiki/Diablo_Valley_College
+DC3	Dodge City	#4e2583	#efb30f	MF	kjccc	KS	Dodge City	Region 6	NJCAA1	2026:nat19,conf7/12;2025:nat25	2026:nat18,conf6/9;2025:nat21	,38,1106	https://en.wikipedia.org/wiki/Dodge_City_Community_College
+CODG	DuPage	#228b22	#ffffff	MF	n4c	IL	Glen Ellyn	Region 4	NJCAA3	2026:nat1,reg1/3;2025:nat2	2026:nat3,reg1/3;2025:nat1	,24,16114	https://en.wikipedia.org/wiki/College_of_DuPage
+ECCC	East Central (Miss.)	#000000	#ffc61e	MF	macccms	MS	Decatur	Region 23	NJCAA2			,42,1520	https://en.wikipedia.org/wiki/East_Central_Community_College
+ECCMO	East Central (Mo.)	#1d4ed8	#c5b358	M	mccac	MO	Union	Region 16	NJCAA3	2025:nat14		,47,1639	https://en.wikipedia.org/wiki/East_Central_College
+ELAC	East Los Angeles	#006400	#ffffff	MF	southcoast	CA	Monterey Park	South	CCCAA	2026:conf7/7	2026:conf4/7	,,27753	https://en.wikipedia.org/wiki/East_Los_Angeles_College
+EFSC	Eastern Florida State	#007940	#003c5b	MF	fcsaa	FL	Melbourne	Region 8	NJCAA2	2026:nat17;2025:nat26	2026:nat15;2025:nat16	,46,10490	https://en.wikipedia.org/wiki/Eastern_Florida_State_College
+EICC	Eastern Iowa			MF	iccac	IA	Davenport	Region 11	NJCAA2			,45,3520	https://en.wikipedia.org/wiki/Eastern_Iowa_Community_Colleges
+ENMUR	Eastern New Mexico-Ruidoso			MF	wjcac	NM	Ruidoso	Region 5	NJCAA1			,20,377	https://en.wikipedia.org/wiki/Eastern_New_Mexico_University–Ruidoso
+EDMO	Edmonds			MF	nwacn	WA	Lynnwood	North	NWAC			,23,3656	https://en.wikipedia.org/wiki/Edmonds_College
+ECC	El Camino	#003da5	#8a8d8f	MF	southcoast	CA	Torrance	South	CCCAA	2026:nat23,conf6/7	2026:conf6/7	,40,19210	https://en.wikipedia.org/wiki/El_Camino_College
+EPCC	El Paso CC			MF	wjcac	TX	El Paso	Region 5	NJCAA1	2025:nat22	2026:nat5;2025:nat4	,25,24214	https://en.wikipedia.org/wiki/El_Paso_Community_College
+ESCC	Enterprise State	#006400	#ffffff	MF	acccal	AL	Enterprise	Region 22	NJCAA2	2026:nat45;2025:nat36	2025:nat43	,38,1585	https://en.wikipedia.org/wiki/Enterprise_State_Community_College
+SUNYE	Erie	#c8102e	#000000	MF	wnyac	NY	Buffalo	Region 3	NJCAA3		2025:nat10	,27,6099	https://en.wikipedia.org/wiki/Erie_Community_College
+ESSC	Essex County	#008000	#ffff00	MF	gardenst	NJ	Newark	Region 19	NJCAA2			,18,5855	https://en.wikipedia.org/wiki/Essex_County_College
+EMCC	Estrella Mountain	#642667	#bd893f	MF	accac	AZ	Avondale	Region 1	NJCAA2			,27,4512	https://en.wikipedia.org/wiki/Estrella_Mountain_Community_College
+EVCC	Everett	#c8102e	#ffffff	MF	nwacn	WA	Everett	North	NWAC		2025:nat3	,35,4709	https://en.wikipedia.org/wiki/Everett_Community_College
+FITNY	Fashion Institute			MF	njcaa15	NY	New York	Region 15	NJCAA3		2026:nat2;2025:nat8	60,81,7637	https://en.wikipedia.org/wiki/Fashion_Institute_of_Technology
+FLCC	Finger Lakes	#003da5	#ffffff	MF	midstate	NY	Canandaigua	Region 3	NJCAA3			,31,2980	https://en.wikipedia.org/wiki/Finger_Lakes_Community_College
+FGC	Florida Gateway	#006400	#ffd200	MF	fcsaa	FL	Lake City	Region 8	NJCAA2	2026:nat47;2025:nat44	2026:nat39;2025:nat40	,48,2301	https://en.wikipedia.org/wiki/Florida_Gateway_College
+FSCJ	Florida State-Jacksonville	#005f7f	#231f20	MF	fcsaa	FL	Jacksonville	Region 8	NJCAA2	2025:nat27	2026:nat36;2025:nat39	,38,19648	https://en.wikipedia.org/wiki/Florida_State_College_at_Jacksonville
+FHTN	Fort Hays Tech Northwest	#000000	#f6be00	MF	kjccc	KS	Goodland	Region 6	NJCAA1		2026:nat7,conf1/9	,71,315	https://en.wikipedia.org/wiki/Fort_Hays_Tech_Northwest
+FSCC	Fort Scott	#5b122b	#808080	MF	kjccc	KS	Fort Scott	Region 6	NJCAA1	2026:nat23,conf11/12		,40,693	https://en.wikipedia.org/wiki/Fort_Scott_Community_College
+FCC	Fresno City	#c8102e	#ffffff	MF	centralvalley	CA	Fresno	North	CCCAA	2026:reg17/17		,24,21251	https://en.wikipedia.org/wiki/Fresno_City_College
+FULC	Fullerton College	#00449e	#ffd600	MF	orangeempire	CA	Fullerton	South	CCCAA	2026:conf3/5	2026:nat17,conf2/4	,42,17121	https://en.wikipedia.org/wiki/Fullerton_College
+GSCC	Gadsden State	#ba122b	#000000	MF	acccal	AL	Gadsden	Region 22	NJCAA2	2026:nat38;2025:nat40	2026:nat19;2025:nat37	,31,3548	https://en.wikipedia.org/wiki/Gadsden_State_Community_College
+GCCC	Garden City	#512f2e	#ffc700	MF	kjccc	KS	Garden City	Region 6	NJCAA1	2026:nat20,conf5/12;2025:nat13	2026:nat24,conf9/9;2025:nat14	,51,1474	https://en.wikipedia.org/wiki/Garden_City_Community_College
+GASTC	Gaston	#0e2c59	#f4c300	F	cjcc	NC	Dallas	Region 10	NJCAA2			,60,3518	https://en.wikipedia.org/wiki/Gaston_College
+GHC	Georgia Highlands	#000066	#f26722	F	gcaajc	GA	Rome	Region 17	NJCAA1		2026:nat22	,20,4761	https://en.wikipedia.org/wiki/Georgia_Highlands_College
+GMC	Georgia Military	#c8102e	#000000	MF	gcaajc	GA	Milledgeville	Region 17	NJCAA3		2025:nat7	,35,3992	https://en.wikipedia.org/wiki/Georgia_Military_College
+GCCAZ	Glendale (Ariz.)	#cb333b	#2d2926	MF	accac	AZ	Glendale	Region 1	NJCAA2	2026:nat15		,13,11975	https://en.wikipedia.org/wiki/Glendale_Community_College_(Arizona)
+GLCC	Glendale (Calif.)	#a32035	#ffc629	MF	westernstate	CA	Glendale	South	CCCAA	2026:nat21	2026:nat8	,41,10509	https://en.wikipedia.org/wiki/Glendale_Community_College_(California)
+GWC	Golden West	#ffc72c	#006400	MF	orangeempire	CA	Huntington Beach	South	CCCAA			,51,9034	https://en.wikipedia.org/wiki/Golden_West_College
+GRCC	Grand Rapids	#ffcb05	#003da5	MF	mccaa	MI	Grand Rapids	Region 12	NJCAA2	2026:reg7/14;2025:nat24	2026:nat9,reg2/13;2025:nat7	,20,10698	https://en.wikipedia.org/wiki/Grand_Rapids_Community_College
+GREEN	Green River			MF	nwacn	WA	Auburn	North	NWAC			,41,4965	https://en.wikipedia.org/wiki/Green_River_College
+GCSC	Gulf Coast State	#003da5	#ffc72c	F	fcsaa	FL	Panama City	Region 8	NJCAA2		2026:nat16;2025:nat19	,43,3934	https://en.wikipedia.org/wiki/Gulf_Coast_State_College
+HAGE	Hagerstown			MF	mdjuco	MD	Hagerstown	Region 20	NJCAA1	2025:nat30		,41,2948	https://en.wikipedia.org/wiki/Hagerstown_Community_College
+HARC	Harcum	#800080	#ffffff	MF	epac	PA	Bryn Mawr	Region 19	NJCAA2			,48,876	https://en.wikipedia.org/wiki/Harcum_College
+HARP	Harper	#003da5	#ffffff	MF	n4c	IL	Palatine	Region 4	NJCAA3	2026:nat2,reg2/3;2025:nat1	2026:nat6,reg2/3	,52,9313	https://en.wikipedia.org/wiki/Harper_College
+HACC	Harrisburg Area			MF	epac	PA	Harrisburg	Region 19	NJCAA3			,21,9533	https://en.wikipedia.org/wiki/Harrisburg_Area_Community_College
+HARTN	Hartnell	#9a2a2a	#ffd700	MF	coastca	CA	Salinas	North	CCCAA	2026:nat16,reg5/17	2026:nat4,reg2/9	,39,9453	https://en.wikipedia.org/wiki/Hartnell_College
+HAWK	Hawkeye	#0051a6	#fe6100	MF	iccac	IA	Waterloo	Region 11	NJCAA2	2026:nat39		,50,2626	https://en.wikipedia.org/wiki/Hawkeye_Community_College
+HCCH	Heartland	#003da5	#ffffff	MF	njcaa24	IL	Normal	Region 24	NJCAA2	2026:nat10;2025:nat7	2026:nat12	,53,2997	https://en.wikipedia.org/wiki/Heartland_Community_College
+HERK	Herkimer	#163029	#c99212	MF	mountval	NY	Herkimer	Region 3	NJCAA3			,36,1168	https://en.wikipedia.org/wiki/Herkimer_County_Community_College
+HCCIL	Highland (Ill.)	#ff7f00	#ffffff	MF	arrowhead	IL	Freeport	Region 4	NJCAA2		2026:reg3/5	,49,931	https://en.wikipedia.org/wiki/Highland_Community_College_(Illinois)
+HCCK	Highland (Kan.)	#002855	#ffc72c	MF	kjccc	KS	Highland	Region 6	NJCAA1			,39,1279	https://en.wikipedia.org/wiki/Highland_Community_College_(Kansas)
+HILLC	Hill			MF	ntjcac	TX	Hillsboro	Region 5	NJCAA1	2025:nat19	2025:nat20	,33,2253	https://en.wikipedia.org/wiki/Hill_College
+HOCK	Hocking	#fca311	#0084c9	M	occac	OH	Nelsonville	Region 12	NJCAA3			,32,1311	https://en.wikipedia.org/wiki/Hocking_College
+HOST	Hostos			MF	cunycc	NY	Bronx	Region 15	NJCAA3			,17,4900	https://en.wikipedia.org/wiki/Hostos_Community_College
+HOWC	Howard CC			MF	mdjuco	MD	Columbia	Region 20	NJCAA2			,24,6649	https://en.wikipedia.org/wiki/Howard_Community_College
+HVCC	Hudson Valley	#00492c	#ffffff	MF	mountval	NY	Troy	Region 3	NJCAA3	2026:nat5;2025:nat11	2026:nat9;2025:nat6	,33,6499	https://en.wikipedia.org/wiki/Hudson_Valley_Community_College
+HUTCH	Hutchinson	#d9293e	#ffffff	MF	kjccc	KS	Hutchinson	Region 6	NJCAA1	2026:nat6,conf1/12;2025:nat2	2026:nat16,conf4/9;2025:nat3	,56,3039	https://en.wikipedia.org/wiki/Hutchinson_Community_College
+IVCC	Illinois Valley			MF	arrowhead	IL	Oglesby	Region 4	NJCAA2		2026:reg4/5	,39,2040	https://en.wikipedia.org/wiki/Illinois_Valley_Community_College
+IVCCA	Imperial Valley	#c8102e	#000000	F	pcacca	CA	Imperial	South	CCCAA			,45,7652	https://en.wikipedia.org/wiki/Imperial_Valley_College
+IHCC	Indian Hills	#6a1b2d	#ffc72c	MF	iccac	IA	Ottumwa	Region 11	NJCAA1	2026:nat13	2026:nat13;2025:nat17	,41,1495	https://en.wikipedia.org/wiki/Indian_Hills_Community_College
+ICCC	Iowa Central	#000080	#ffffff	MF	iccac	IA	Fort Dodge	Region 11	NJCAA1	2026:nat12;2025:nat1	2026:nat17;2025:nat16	,41,3103	https://en.wikipedia.org/wiki/Iowa_Central_Community_College
+IWCC	Iowa Western	#1d4ed8	#ffffff	MF	iccac	IA	Council Bluffs	Region 11	NJCAA1	2026:nat2;2025:nat6	2026:nat1;2025:nat2	,44,2916	https://en.wikipedia.org/wiki/Iowa_Western_Community_College
+JACKM	Jackson	#f0a817	#7d0044	MF	mccaa	MI	Jackson	Region 12	NJCAA2			,32,3422	https://en.wikipedia.org/wiki/Jackson_College
+JSCT	Jackson State CC	#006400	#ffc72c	F	tccaa	TN	Jackson	Region 7	NJCAA2		2026:nat34	,29,2511	https://en.wikipedia.org/wiki/Jackson_State_Community_College
+JACKC	Jacksonville College	#5b2c83	#ffc72c	MF	swjcc	TX	Jacksonville	Region 14	NJCAA2	2026:nat23;2025:nat11	2026:nat37;2025:nat30	,37,157	https://en.wikipedia.org/wiki/Jacksonville_College
+JCCNY	Jamestown CC	#006400	#ffc72c	M	wnyac	NY	Jamestown	Region 3	NJCAA3			,42,1739	https://en.wikipedia.org/wiki/Jamestown_Community_College
+JEFC	Jefferson (Mo.)	#c8102e	#001489	MF	mccac	MO	Hillsboro	Region 16	NJCAA3	2026:nat9;2025:nat8	2026:nat7;2025:nat5	,39,2552	https://en.wikipedia.org/wiki/Jefferson_College_(Missouri)
+JSCC	Jefferson State			MF	acccal	AL	Birmingham	Region 22	NJCAA2	2026:nat42;2025:nat46	2026:nat41;2025:nat44	,24,5470	https://en.wikipedia.org/wiki/Jefferson_State_Community_College
+JJC	Joliet	#5b2c83	#ffffff	MF	n4c	IL	Joliet	Region 4	NJCAA3	2026:nat6,reg3/3;2025:nat3	2026:nat8,reg3/3;2025:nat3	,22,9306	https://en.wikipedia.org/wiki/Joliet_Junior_College
+KASK	Kaskaskia	#000080	#ffffff	MF	njcaa24	IL	Centralia	Region 24	NJCAA2	2026:nat31;2025:nat31	2026:nat38;2025:nat38	,58,1920	https://en.wikipedia.org/wiki/Kaskaskia_College
+KELL	Kellogg	#003da5	#8a8d8f	MF	mccaa	MI	Battle Creek	Region 12	NJCAA3	2026:nat4,reg2/2;2025:nat6	2026:nat4,reg1/2;2025:nat4	,26,2971	https://en.wikipedia.org/wiki/Kellogg_Community_College
+KBCC	Kingsborough	#003da5	#f26722	MF	cunycc	NY	Brooklyn	Region 15	NJCAA3			,28,7670	https://en.wikipedia.org/wiki/Kingsborough_Community_College
+KIRT	Kirtland	#2c3e4f	#ffffff	MF	mccaa	MI	Grayling	Region 12	NJCAA2	2026:reg9/14		,32,1023	https://en.wikipedia.org/wiki/Kirtland_Community_College
+KISH	Kishwaukee			MF	arrowhead	IL	Malta	Region 4	NJCAA2			,44,1936	https://en.wikipedia.org/wiki/Kishwaukee_College
+LAGCC	LaGuardia	#c4262e	#ffffff	MF	cunycc	NY	Long Island City	Region 15	NJCAA3			,24,11254	https://en.wikipedia.org/wiki/LaGuardia_Community_College
+LLC	Lake Land	#af0000	#000000	MF	njcaa24	IL	Mattoon	Region 24	NJCAA2	2026:nat5	2026:nat14;2025:nat20	,58,2448	https://en.wikipedia.org/wiki/Lake_Land_College
+LAKMI	Lake Michigan	#c8102e	#ffffff	MF	mccaa	MI	Benton Harbor	Region 12	NJCAA2	2026:reg13/14		,26,2105	https://en.wikipedia.org/wiki/Lake_Michigan_College
+LTCC	Lake Tahoe			MF	goldenvalley	CA	South Lake Tahoe	North	CCCAA	2026:nat18,reg6/17		,56,3660	https://en.wikipedia.org/wiki/Lake_Tahoe_Community_College
+LSSC	Lake-Sumter State	#1251a4	#ffffff	MF	fcsaa	FL	Leesburg	Region 8	NJCAA2	2025:nat21	2026:nat30;2025:nat29	,44,4177	https://en.wikipedia.org/wiki/Lake–Sumter_State_College
+LANEC	Lane CC			MF	nwacs	OR	Eugene	South	NWAC	2026:reg1/6	2026:reg3/7;2025:nat4	,24,6064	https://en.wikipedia.org/wiki/Lane_Community_College
+LANEY	Laney	#228b22	#c0c0c0	F	bayvalley	CA	Oakland	North	CCCAA			,30,6842	https://en.wikipedia.org/wiki/Laney_College
+LANSC	Lansing	#003da5	#8a8d8f	MF	mccaa	MI	Lansing	Region 12	NJCAA2	2026:nat4,reg1/14;2025:nat1	2026:nat24,reg6/13;2025:nat14	,24,8207	https://en.wikipedia.org/wiki/Lansing_Community_College
+LBCC	Long Beach City	#ee2a24	#000000	MF	southcoast	CA	Long Beach	South	CCCAA	2026:nat22,conf4/7	2026:nat13,conf5/7	,31,22427	https://en.wikipedia.org/wiki/Long_Beach_City_College
+LCCC	Lorain County	#0a1f44	#f9cd04	MF	occac	OH	Elyria	Region 12	NJCAA3	2026:nat8,reg1/2;2025:nat7	2026:nat11,reg2/2	,37,5373	https://en.wikipedia.org/wiki/Lorain_County_Community_College
+LAHC	Los Angeles Harbor	#003da5	#ffd200	MF	southcoast	CA	Wilmington	South	CCCAA	2026:nat8,conf2/7	2026:conf7/7	,41,6694	https://en.wikipedia.org/wiki/Los_Angeles_Harbor_College
+LAMC	Los Angeles Mission	#003da5	#b0b7bc	MF	westernstate	CA	Sylmar	South	CCCAA			,24,7999	https://en.wikipedia.org/wiki/Los_Angeles_Mission_College
+LOUC	Louisburg			MF	cjcc	NC	Louisburg	Region 10	NJCAA1	2025:nat29		56,33,402	https://en.wikipedia.org/wiki/Louisburg_College
+LBW	Lurleen B. Wallace	#003da5	#ffffff	MF	acccal	AL	Andalusia	Region 22	NJCAA2			,46,1097	https://en.wikipedia.org/wiki/Lurleen_B._Wallace_Community_College
+LUZ	Luzerne County	#0a1f44	#00797a	F	epac	PA	Nanticoke	Region 19	NJCAA3			,21,3317	https://en.wikipedia.org/wiki/Luzerne_County_Community_College
+MACO	Macomb			MF	mccaa	MI	Warren	Region 12	NJCAA2	2026:nat11,reg3/14;2025:nat9	2026:nat13,reg3/13;2025:nat10	,16,13876	https://en.wikipedia.org/wiki/Macomb_Community_College
+MADC	Madera			MF	centralvalley	CA	Madera	North	CCCAA			,37,4808	https://en.wikipedia.org/wiki/Madera_Community_College
+BMCC	Manhattan CC			MF	cunycc	NY	New York	Region 15	NJCAA3	2025:nat13		,24,18623	https://en.wikipedia.org/wiki/Borough_of_Manhattan_Community_College
+ANCIL	Marian-Ancilla	#ffc72c	#000000	MF	mccaa	IN	Plymouth	Region 12	NJCAA2			92,,226	https://en.wikipedia.org/wiki/Ancilla_College
+MMI	Marion Military	#f26722	#000000	MF	acccal	AL	Marion	Region 22	NJCAA2			97,30,329	https://en.wikipedia.org/wiki/Marion_Military_Institute
+MASSB	MassBay	#000080	#5a8e23	MF	masscc	MA	Wellesley Hills	Region 21	NJCAA3			,26,3837	https://en.wikipedia.org/wiki/Massachusetts_Bay_Community_College
+MENDO	Mendocino	#002666	#bf9900	MF	bayvalley	CA	Ukiah	North	CCCAA			,27,2870	https://en.wikipedia.org/wiki/Mendocino_College
+MCCMS	Meridian	#008000	#ffffff	MF	macccms	MS	Meridian	Region 23	NJCAA1		2026:nat19	,39,2156	https://en.wikipedia.org/wiki/Meridian_Community_College
+MERR	Merritt	#ffc72c	#000000	MF	bayvalley	CA	Oakland	North	CCCAA			,26,5288	https://en.wikipedia.org/wiki/Merritt_College
+MESAC	Mesa CC	#004c97	#ffffff	MF	accac	AZ	Mesa	Region 1	NJCAA2	2026:nat3;2025:nat5	2026:nat1;2025:nat1	,14,14460	https://en.wikipedia.org/wiki/Mesa_Community_College
+MCCKC	Metropolitan (Mo.)	#002366	#ffffff	MF	mccac	MO	Kansas City	Region 16	NJCAA2	2025:nat45		,36,10649	https://en.wikipedia.org/wiki/Metropolitan_Community_College_(Missouri)
+MIDM	Mid Michigan	#003d71	#00aeef	MF	mccaa	MI	Harrison	Region 12	NJCAA2			,27,2098	https://en.wikipedia.org/wiki/Mid_Michigan_College
+MINAC	Mineral Area	#c8102e	#000000	MF	mccac	MO	Park Hills	Region 16	NJCAA3	2026:nat3;2025:nat5	2026:nat1;2025:nat2	,52,1592	https://en.wikipedia.org/wiki/Mineral_Area_College
+MJC	Modesto	#003da5	#ffffff	MF	big8ca	CA	Modesto	North	CCCAA	2026:nat24,reg7/17	2026:nat15,reg8/9	,29,15109	https://en.wikipedia.org/wiki/Modesto_Junior_College
+MVNY	Mohawk Valley	#2e8b57	#000000	MF	mountval	NY	Utica	Region 3	NJCAA3			,38,2950	https://en.wikipedia.org/wiki/Mohawk_Valley_Community_College
+MONRU	Monroe (N.Y.)	#4488dd	#ffcc33	MF	njcaa15	NY	Bronx	Region 15	NJCAA1	2025:nat26	2025:nat26	68,52,5701	https://en.wikipedia.org/wiki/Monroe_University
+MCCNY	Monroe CC	#ffc72c	#000000	MF	wnyac	NY	Rochester	Region 3	NJCAA2			,27,7623	https://en.wikipedia.org/wiki/Monroe_Community_College
+MONTC	Montcalm			MF	mccaa	MI	Sidney	Region 12	NJCAA2	2026:reg11/14	2026:reg12/13;2025:nat22	,44,1122	https://en.wikipedia.org/wiki/Montcalm_Community_College
+MPC	Monterey Peninsula	#850237	#ffffff	MF	coastca	CA	Monterey	North	CCCAA	2026:reg15/17		,42,5624	https://en.wikipedia.org/wiki/Monterey_Peninsula_College
+MOOR	Moorpark	#000000	#9bcbeb	MF	westernstate	CA	Moorpark	South	CCCAA	2026:nat6		,42,12082	https://en.wikipedia.org/wiki/Moorpark_College
+MVCC	Moraine Valley	#006400	#ffffff	MF	skyway	IL	Palos Hills	Region 4	NJCAA2	2026:nat12,reg1/4;2025:nat34	2026:nat31,reg1/5;2025:nat25	,41,7490	https://en.wikipedia.org/wiki/Moraine_Valley_Community_College
+MORT	Morton			MF	skyway	IL	Cicero	Region 4	NJCAA2			,28,2640	https://en.wikipedia.org/wiki/Morton_College
+MOTL	Motlow State	#006400	#ffc72c	M	tccaa	TN	Tullahoma	Region 7	NJCAA2	2026:nat46		,37,3962	https://en.wikipedia.org/wiki/Motlow_State_Community_College
+MOTT	Mott	#000000	#ffcc33	MF	mccaa	MI	Flint	Region 12	NJCAA2		2026:reg8/13;2025:nat12	,29,5251	https://en.wikipedia.org/wiki/Mott_Community_College
+MHCC	Mt. Hood			MF	nwacs	OR	Gresham	South	NWAC		2026:reg7/7	,22,3856	https://en.wikipedia.org/wiki/Mt._Hood_Community_College
+MSAC	Mt. San Antonio	#6a1b2d	#ffffff	MF	southcoast	CA	Walnut	South	CCCAA	2026:nat4,conf1/7	2026:nat1,conf1/7;2025:reg1	,45,26140	https://en.wikipedia.org/wiki/Mt._San_Antonio_College
+MURO	Murray State (Okla.)			MF	bistate	OK	Tishomingo	Region 2	NJCAA2	2026:nat27;2025:nat42	2026:nat33;2025:nat33	,31,1786	https://en.wikipedia.org/wiki/Murray_State_College
+MSKCC	Muskegon	#003da5	#ffc72c	MF	mccaa	MI	Muskegon	Region 12	NJCAA2	2026:nat29,reg6/14;2025:nat25	2026:nat6,reg1/13;2025:nat5	,30,2760	https://en.wikipedia.org/wiki/Muskegon_Community_College
+NPC	National Park			MF	bistate	AR	Hot Springs National Park	Region 2	NJCAA2			,26,1789	https://en.wikipedia.org/wiki/National_Park_College
+NCCC	Neosho County	#000000	#ff7800	MF	kjccc	KS	Chanute	Region 6	NJCAA1	2026:nat21,conf8/12;2025:nat27	2026:nat23,conf8/9	,44,862	https://en.wikipedia.org/wiki/Neosho_County_Community_College
+NMJC	New Mexico JC	#c8102e	#ffc72c	MF	wjcac	NM	Hobbs	Region 5	NJCAA1	2026:nat1;2025:nat7	2026:nat12;2025:nat7	,47,2175	https://en.wikipedia.org/wiki/New_Mexico_Junior_College
+NMMI	New Mexico Military	#c8102e	#000000	F	wjcac	NM	Roswell	Region 5	NJCAA1			53,46,331	https://en.wikipedia.org/wiki/New_Mexico_Military_Institute
+NCMC	North Central Michigan	#003da5	#ffc72c	MF	mccaa	MI	Petoskey	Region 12	NJCAA2	2026:reg8/14	2026:nat26,reg5/13	,35,942	https://en.wikipedia.org/wiki/North_Central_Michigan_College
+NCTC	North Central Texas	#003da5	#ffffff	MF	ntjcac	TX	Gainesville	Region 5	NJCAA1			,36,5863	https://en.wikipedia.org/wiki/North_Central_Texas_College
+NIACC	North Iowa Area	#007fff	#ffc72c	MF	iccac	IA	Mason City	Region 11	NJCAA2	2026:nat28;2025:nat39	2026:nat35;2025:nat27	,62,1320	https://en.wikipedia.org/wiki/North_Iowa_Area_Community_College
+NCCPA	Northampton	#003da5	#f26722	MF	epac	PA	Bethlehem	Region 19	NJCAA3			,19,7667	https://en.wikipedia.org/wiki/Northampton_Community_College
+NACC	Northeast Alabama	#003da5	#ffffff	MF	acccal	AL	Rainsville	Region 22	NJCAA2	2026:nat34;2025:nat17	2026:nat23;2025:nat34	,52,1629	https://en.wikipedia.org/wiki/Northeast_Alabama_Community_College
+NEMCC	Northeast Mississippi	#000000	#ccbb77	MF	macccms	MS	Booneville	Region 23	NJCAA2	2026:nat36	2026:nat28	,45,2698	https://en.wikipedia.org/wiki/Northeast_Mississippi_Community_College
+NETC	Northeastern Tech			M	cjcc	SC	Cheraw	Region 10	NJCAA2			,44,921	https://en.wikipedia.org/wiki/Northeastern_Technical_College
+NECC	Northern Essex			MF	masscc	MA	Haverhill	Region 21	NJCAA3			,28,3685	https://en.wikipedia.org/wiki/Northern_Essex_Community_College
+NWACC	Northwest Arkansas			MF	bistate	AR	Bentonville	Region 2	NJCAA2	2026:nat19;2025:nat19	2026:nat27;2025:nat9	,37,4953	https://en.wikipedia.org/wiki/Northwest_Arkansas_Community_College
+NWSC	Northwest Shoals	#000080	#ff0000	MF	acccal	AL	Muscle Shoals	Region 22	NJCAA2			,38,1969	https://en.wikipedia.org/wiki/Northwest_Shoals_Community_College
+OAKC	Oakland CC	#006400	#ffffff	MF	mccaa	MI	Auburn Hills	Region 12	NJCAA2	2026:nat32,reg5/14;2025:nat37	2026:reg9/13	,21,12748	https://en.wikipedia.org/wiki/Oakland_Community_College
+OAKT	Oakton			M	skyway	IL	Des Plaines	Region 4	NJCAA2	2026:reg4/4		,30,6072	https://en.wikipedia.org/wiki/Oakton_College
+OCEAN	Ocean County			MF	gardenst	NJ	Toms River	Region 19	NJCAA3			,44,5424	https://en.wikipedia.org/wiki/Ocean_County_College
+ODES	Odessa	#003da5	#ffffff	MF	wjcac	TX	Odessa	Region 5	NJCAA1	2026:nat3;2025:nat10	2026:nat4;2025:nat1	,39,4654	https://en.wikipedia.org/wiki/Odessa_College
+OLYC	Olympic	#c8102e	#ffffff	MF	nwacn	WA	Bremerton	North	NWAC			,33,3826	https://en.wikipedia.org/wiki/Olympic_College
+OCCSY	Onondaga	#56a0d3	#ffffff	MF	midstate	NY	Syracuse	Region 3	NJCAA3	2026:nat7;2025:nat9		,29,4456	https://en.wikipedia.org/wiki/Onondaga_Community_College
+OCC	Orange Coast	#f99239	#002d6a	MF	orangeempire	CA	Costa Mesa	South	CCCAA	2026:nat13,conf2/5	2026:conf4/4	,49,16091	https://en.wikipedia.org/wiki/Orange_Coast_College
+OCCNY	Orange County (N.Y.)	#0a1f44	#f26722	MF	njcaa15	NY	Middletown	Region 15	NJCAA2			,24,3989	https://en.wikipedia.org/wiki/Orange_County_Community_College
+OXF	Oxford (Ga.)	#003da5	#ffc72c	MF	gcaajc	GA	Oxford	Region 17	NJCAA3			13,93,967	https://en.wikipedia.org/wiki/Oxford_College_of_Emory_University
+OXN	Oxnard			MF	westernstate	CA	Oxnard	South	CCCAA			,39,6240	https://en.wikipedia.org/wiki/Oxnard_College
+PVCC	Paradise Valley	#003da5	#d9c89e	MF	accac	AZ	Phoenix	Region 1	NJCAA2	2025:nat3	2025:nat2	,16,5117	https://en.wikipedia.org/wiki/Paradise_Valley_Community_College
+PRKLD	Parkland	#00833e	#fed820	F	njcaa24	IL	Champaign	Region 24	NJCAA2		2025:nat24	,36,3348	https://en.wikipedia.org/wiki/Parkland_College_(United_States)
+PCC	Pasadena City	#9a122c	#ffc72c	MF	southcoast	CA	Pasadena	South	CCCAA	2026:conf5/7	2026:nat18,conf3/7	,48,21466	https://en.wikipedia.org/wiki/Pasadena_City_College
+PHSC	Pasco-Hernando State	#000000	#e6bb00	MF	fcsaa	FL	New Port Richey	Region 8	NJCAA2	2026:nat6;2025:nat13	2026:nat11;2025:nat23	,40,6900	https://en.wikipedia.org/wiki/Pasco–Hernando_State_College
+PHCC	Patrick & Henry	#ffc72c	#000000	MF	cjcc	VA	Martinsville	Region 10	NJCAA3			,44,1350	https://en.wikipedia.org/wiki/Patrick_&_Henry_Community_College
+PELL	Pellissippi State	#003da5	#ffd200	MF	tccaa	TN	Knoxville	Region 7	NJCAA2	2026:nat26;2025:nat18	2026:nat17;2025:nat28	,34,6715	https://en.wikipedia.org/wiki/Pellissippi_State_Community_College
+PHIGH	Pennsylvania Highlands			M	wpac	PA	Johnstown	Region 20	NJCAA3			,40,788	https://en.wikipedia.org/wiki/Pennsylvania_Highlands_Community_College
+PSC	Pensacola State	#036a38	#ffffff	F	fcsaa	FL	Pensacola	Region 8	NJCAA2			,38,7538	https://en.wikipedia.org/wiki/Pensacola_State_College
+CCPHI	Philadelphia CC	#000000	#fff200	M	epac	PA	Philadelphia	Region 19	NJCAA3			,23,11948	https://en.wikipedia.org/wiki/Community_College_of_Philadelphia
+PIER	Pierce			F	nwacn	WA	Lakewood	North	NWAC			,32,5313	https://en.wikipedia.org/wiki/Pierce_College_(Washington)
+PIMA	Pima	#f26722	#003da5	MF	accac	AZ	Tucson	Region 1	NJCAA2	2026:nat1;2025:nat24	2026:nat2;2025:nat22	,26,14242	https://en.wikipedia.org/wiki/Pima_Community_College
+PRTV	Porterville	#c8102e	#000000	MF	centralvalley	CA	Porterville	North	CCCAA			,34,2834	https://en.wikipedia.org/wiki/Porterville_College
+PSCWV	Potomac State	#eaaa00	#002855	MF	wpac	WV	Keyser	Region 20	NJCAA2	2026:nat35;2025:nat43	2026:nat22;2025:nat21	,36,853	https://en.wikipedia.org/wiki/Potomac_State_College_of_West_Virginia_University
+PRACC	Pratt CC	#0e4d8e	#ffffff	MF	kjccc	KS	Pratt	Region 6	NJCAA1	2026:conf12/12		,46,579	https://en.wikipedia.org/wiki/Pratt_Community_College
+QCC	Queensborough	#ffb339	#1c3056	MF	cunycc	NY	Bayside	Region 15	NJCAA3			,22,8940	https://en.wikipedia.org/wiki/Queensborough_Community_College
+RANG	Ranger	#5b2c83	#ffffff	MF	ntjcac	TX	Ranger	Region 5	NJCAA1	2026:nat16;2025:nat15	2025:nat9	,30,971	https://en.wikipedia.org/wiki/Ranger_College
+REDL	Redlands CC			MF	bistate	OK	El Reno	Region 2	NJCAA2	2025:nat35		,31,946	https://en.wikipedia.org/wiki/Redlands_Community_College
+CR	Redwoods			MF	goldenvalley	CA	Eureka	North	CCCAA	2026:nat19,reg8/17	2026:reg9/9	,35,3829	https://en.wikipedia.org/wiki/College_of_the_Redwoods
+RBC	Richard Bland	#115740	#ffffff	MF	cjcc	VA	South Prince George	Region 10	NJCAA2			89,34,894	https://en.wikipedia.org/wiki/Richard_Bland_College
+RCC	Riverside City	#f26722	#000000	MF	orangeempire	CA	Riverside	South	CCCAA	2026:nat2,conf1/5;2025:nat3,reg1	2026:nat6,conf1/4	,41,18346	https://en.wikipedia.org/wiki/Riverside_City_College
+RNST	Roane State			MF	tccaa	TN	Harriman	Region 7	NJCAA2	2026:nat25		,40,3250	https://en.wikipedia.org/wiki/Roane_State_Community_College
+RCSJC	Rowan-Cumberland	#29568f	#ffc600	MF	gardenst	NJ	Vineland	Region 19	NJCAA3		2025:nat11	,33,2074	https://en.wikipedia.org/wiki/Rowan_College_of_South_Jersey
+RCSJG	Rowan-Gloucester	#29568f	#ffc600	MF	gardenst	NJ	Sewell	Region 19	NJCAA3	2025:nat12	2026:nat10;2025:nat9	,34,4234	https://en.wikipedia.org/wiki/Rowan_College_of_South_Jersey
+SCC	Sacramento City	#8a0028	#fcce00	MF	big8ca	CA	Sacramento	North	CCCAA	2026:reg16/17		,34,17657	https://en.wikipedia.org/wiki/Sacramento_City_College
+SADD	Saddleback	#b30838	#fdbe57	MF	orangeempire	CA	Mission Viejo	South	CCCAA	2026:conf4/5	2026:nat19,conf3/4	,51,17684	https://en.wikipedia.org/wiki/Saddleback_College
+SLCC	Salt Lake	#1d4ed8	#ffc72c	MF	scenicwest	UT	Taylorsville	Region 18	NJCAA1	2026:nat8;2025:nat11	2026:nat10;2025:nat10	,28,18136	https://en.wikipedia.org/wiki/Salt_Lake_Community_College
+SBVC	San Bernardino Valley	#25347a	#979899	MF	pcacca	CA	San Bernardino	South	CCCAA	2026:nat10	2026:nat11	,32,12234	https://en.wikipedia.org/wiki/San_Bernardino_Valley_College
+SDCC	San Diego City	#c8102e	#ffc72c	MF	pcacca	CA	San Diego	South	CCCAA			,24,10441	https://en.wikipedia.org/wiki/San_Diego_City_College
+SDMC	San Diego Mesa	#0a1f44	#ffc72c	MF	pcacca	CA	San Diego	South	CCCAA	2026:nat1	2026:nat3	,42,16098	https://en.wikipedia.org/wiki/San_Diego_Mesa_College
+SJDC	San Joaquin Delta	#f9c623	#101010	MF	big8ca	CA	Stockton	North	CCCAA	2026:reg11/17		,34,15781	https://en.wikipedia.org/wiki/San_Joaquin_Delta_College
+SJCC	San Jose City	#5b2c83	#ffc72c	MF	coastca	CA	San Jose	North	CCCAA			,38,7105	https://en.wikipedia.org/wiki/San_Jose_City_College
+SANM	San Mateo	#003da5	#ffffff	MF	coastca	CA	San Mateo	North	CCCAA	2026:reg14/17		,53,7977	https://en.wikipedia.org/wiki/College_of_San_Mateo
+SANA	Santa Ana	#e31837	#000000	M	orangeempire	CA	Santa Ana	South	CCCAA	2026:conf5/5		,31,22485	https://en.wikipedia.org/wiki/Santa_Ana_College
+SMON	Santa Monica	#00549e	#ffffff	MF	westernstate	CA	Santa Monica	South	CCCAA			,23,21440	https://en.wikipedia.org/wiki/Santa_Monica_College
+SRJC	Santa Rosa			MF	big8ca	CA	Santa Rosa	North	CCCAA	2026:reg13/17	2026:nat21,reg6/9	,36,15080	https://en.wikipedia.org/wiki/Santa_Rosa_Junior_College
+SCCOL	Santiago Canyon	#003da5	#ffc72c	MF	orangeempire	CA	Orange	South	CCCAA			,48,10579	https://en.wikipedia.org/wiki/Santiago_Canyon_College
+SVCC	Sauk Valley			MF	arrowhead	IL	Dixon	Region 4	NJCAA2		2026:nat40,reg2/5	,52,1158	https://en.wikipedia.org/wiki/Sauk_Valley_Community_College
+SCHO	Schoolcraft	#102753	#ce8e25	MF	mccaa	MI	Livonia	Region 12	NJCAA2			,20,7511	https://en.wikipedia.org/wiki/Schoolcraft_College
+SSCFL	Seminole State (Fla.)	#003087	#f1c400	MF	fcsaa	FL	Sanford	Region 8	NJCAA1	2025:nat28	2025:nat25	,47,12864	https://en.wikipedia.org/wiki/Seminole_State_College_of_Florida
+COS	Sequoias	#24337a	#f05423	MF	centralvalley	CA	Visalia	North	CCCAA	2026:nat12,reg3/17	2026:nat5,reg3/9	,42,11562	https://en.wikipedia.org/wiki/College_of_the_Sequoias
+SHAS	Shasta	#006400	#ffffff	MF	goldenvalley	CA	Redding	North	CCCAA	2026:reg12/17		,24,6128	https://en.wikipedia.org/wiki/Shasta_College
+SSCC	Shelton State	#006400	#50c878	MF	acccal	AL	Tuscaloosa	Region 22	NJCAA2	2026:nat14;2025:nat10	2026:nat18;2025:nat31	,27,3148	https://en.wikipedia.org/wiki/Shelton_State_Community_College
+SIER	Sierra	#af2124	#ffffff	F	big8ca	CA	Rocklin	North	CCCAA			,44,14122	https://en.wikipedia.org/wiki/Sierra_College
+SNOW	Snow	#003da5	#f26722	MF	scenicwest	UT	Ephraim	Region 18	NJCAA1	2026:nat5;2025:nat4	2026:nat3;2025:nat6	,45,3549	https://en.wikipedia.org/wiki/Snow_College
+USCS	South Carolina-Sumter	#73000a	#ffffff	M	cjcc	SC	Sumter	Region 10	NJCAA1			74,39,716	https://en.wikipedia.org/wiki/University_of_South_Carolina_Sumter
+SFSC	South Florida State			F	fcsaa	FL	Avon Park	Region 8	NJCAA2		2025:nat36	,52,2045	https://en.wikipedia.org/wiki/South_Florida_State_College
+SPC	South Plains	#003da5	#f26722	MF	wjcac	TX	Levelland	Region 5	NJCAA1	2025:nat21		,29,6005	https://en.wikipedia.org/wiki/South_Plains_College
+SCCNE	Southeast (Neb.)			MF	njcaa9	NE	Lincoln	Region 9	NJCAA2	2026:nat37;2025:nat28		,40,6773	https://en.wikipedia.org/wiki/Southeast_Community_College
+SECC	Southeastern (Iowa)	#af0000	#000000	MF	iccac	IA	West Burlington	Region 11	NJCAA2	2026:nat20;2025:nat12	2026:nat25;2025:nat17	,54,1699	https://en.wikipedia.org/wiki/Southeastern_Community_College_(Iowa)
+CSID	Southern Idaho	#ffc72c	#000000	MF	scenicwest	ID	Twin Falls	Region 18	NJCAA1	2026:nat9;2025:nat8	2026:nat2;2025:nat5	,31,3810	https://en.wikipedia.org/wiki/College_of_Southern_Idaho
+CSNV	Southern Nevada	#0a1f44	#ffc72c	MF	accac	NV	Las Vegas	Region 1	NJCAA2	2026:nat18;2025:nat17	2026:nat7;2025:nat23	,22,27252	https://en.wikipedia.org/wiki/College_of_Southern_Nevada
+SUSCC	Southern Union			MF	acccal	AL	Wadley	Region 22	NJCAA2	2026:nat24;2025:nat41		,28,4173	https://en.wikipedia.org/wiki/Southern_Union_State_Community_College
+SWCC	Southwestern (Calif.)	#ffc72c	#6a1b2d	MF	pcacca	CA	Chula Vista	South	CCCAA			,39,18614	https://en.wikipedia.org/wiki/Southwestern_College_(California)
+SWIA	Southwestern (Iowa)	#c8102e	#0a1f44	M	iccac	IA	Creston	Region 11	NJCAA2			,66,729	https://en.wikipedia.org/wiki/Southwestern_Community_College_(Iowa)
+SMCMI	Southwestern Michigan			MF	mccaa	MI	Dowagiac	Region 12	NJCAA2	2026:nat13,reg2/14;2025:nat16	2026:reg7/13;2025:nat18	,36,1431	https://en.wikipedia.org/wiki/Southwestern_Michigan_College
+SWOCC	Southwestern Oregon			MF	nwacs	OR	Coos Bay	South	NWAC	2026:reg2/6	2026:reg1/7;2025:nat1	,40,1270	https://en.wikipedia.org/wiki/Southwestern_Oregon_Community_College
+CCSPO	Spokane	#003da5	#ffc72c	MF	nwacn	WA	Spokane	North	NWAC	2025:nat1		,32,3199	https://en.wikipedia.org/wiki/Spokane_Falls_Community_College
+SRC	Spoon River	#1e1850	#639d87	M	njcaa24	IL	Canton	Region 24	NJCAA2	2025:nat32		,43,774	https://en.wikipedia.org/wiki/Spoon_River_College
+STCC	St. Charles	#931638	#919693	MF	mccac	MO	Cottleville	Region 16	NJCAA3		2026:nat5	,32,5017	https://en.wikipedia.org/wiki/St._Charles_Community_College
+SC4	St. Clair County	#003da5	#ffc72c	MF	mccaa	MI	Port Huron	Region 12	NJCAA2	2026:reg4/14	2026:reg4/13;2025:nat11	,38,2138	https://en.wikipedia.org/wiki/St._Clair_County_Community_College
+SCFMS	State College of Florida	#387c2b	#00355f	F	fcsaa	FL	Bradenton	Region 8	NJCAA2			,40,7379	https://en.wikipedia.org/wiki/State_College_of_Florida,_Manatee–Sarasota
+SFCC	State Fair			MF	mccac	MO	Sedalia	Region 16	NJCAA2	2026:nat22;2025:nat20,reg1	2026:nat29;2025:nat26,reg1	,41,2694	https://en.wikipedia.org/wiki/State_Fair_Community_College
+SUFFC	Suffolk County	#000000	#ffffff	MF	njcaa15	NY	Selden	Region 15	NJCAA3	2026:nat11		,28,14218	https://en.wikipedia.org/wiki/Suffolk_County_Community_College
+TALST	Tallahassee State	#005296	#e5b611	F	fcsaa	FL	Tallahassee	Region 8	NJCAA2		2025:nat42	,38,11053	https://en.wikipedia.org/wiki/Tallahassee_State_College
+TERRA	Terra State			MF	occac	OH	Fremont	Region 12	NJCAA3			,45,1028	https://en.wikipedia.org/wiki/Terra_State_Community_College
+TSC	Texas Southmost	#f5831a	#0a4776	MF	swjcc	TX	Brownsville	Region 14	NJCAA2	2026:nat21;2025:nat15	2026:nat10;2025:nat35	,37,3372	https://en.wikipedia.org/wiki/Texas_Southmost_College
+TSCT	Thaddeus Stevens	#990000	#b0b7bc	MF	epac	PA	Lancaster	Region 19	NJCAA3	2026:nat10;2025:nat4		71,63,1446	https://en.wikipedia.org/wiki/Thaddeus_Stevens_College_of_Technology
+TOCC	Tohono O'odham			MF	accac	AZ	Sells	Region 1	NJCAA2			,17,998	https://en.wikipedia.org/wiki/Tohono_Oʼodham_Community_College
+TVCC	Treasure Valley			MF	nwacs	OR	Ontario	South	NWAC	2026:reg3/6	2026:reg2/7	,38,1193	https://en.wikipedia.org/wiki/Treasure_Valley_Community_College
+TSJC	Trinidad State	#003da5	#ffc72c	MF	njcaa9	CO	Trinidad	Region 9	NJCAA1			,53,1188	https://en.wikipedia.org/wiki/Trinidad_State_College
+UMPQ	Umpqua			MF	nwacs	OR	Roseburg	South	NWAC	2026:reg6/6	2026:reg4/7	,36,2219	https://en.wikipedia.org/wiki/Umpqua_Community_College
+UCNJ	Union (N.J.)			MF	gardenst	NJ	Cranford	Region 19	NJCAA2			,33,7939	https://en.wikipedia.org/wiki/Union_College_(New_Jersey)
+VENT	Ventura	#ff6c0e	#030000	MF	westernstate	CA	Ventura	South	CCCAA			,41,10150	https://en.wikipedia.org/wiki/Ventura_College
+VVC	Victor Valley	#6a1b2d	#ffc72c	MF	inlandempire	CA	Victorville	South	CCCAA			,,4210	https://en.wikipedia.org/wiki/Victor_Valley_College
+VICT	Victoria (Tex.)			MF	swjcc	TX	Victoria	Region 14	NJCAA1			,30,2351	https://en.wikipedia.org/wiki/Victoria_College_(Texas)
+VINC	Vincennes	#1e2952	#ffd700	MF	njcaa24	IN	Vincennes	Region 24	NJCAA1	2026:nat4;2025:nat20	2026:nat6;2025:nat15	,38,3657	https://en.wikipedia.org/wiki/Vincennes_University
+WSH	Wallace State			MF	acccal	AL	Hanceville	Region 22	NJCAA2	2026:nat9;2025:nat6	2026:nat5;2025:nat6	,52,4423	https://en.wikipedia.org/wiki/Wallace_State_Community_College
+WCCD	Wallace-Dothan			MF	acccal	AL	Dothan	Region 22	NJCAA2			,36,3017	https://en.wikipedia.org/wiki/Wallace_Community_College
+WALT	Walters State	#d50032	#00244d	MF	tccaa	TN	Morristown	Region 7	NJCAA2	2026:nat43;2025:nat22	2025:nat41	,40,3591	https://en.wikipedia.org/wiki/Walters_State_Community_College
+WAUB	Waubonsee			MF	skyway	IL	Sugar Grove	Region 4	NJCAA2	2026:reg3/4		,44,5721	https://en.wikipedia.org/wiki/Waubonsee_Community_College
+WCCCD	Wayne County			MF	mccaa	MI	Detroit	Region 12	NJCAA2	2026:reg14/14	2026:reg13/13	,24,7423	https://en.wikipedia.org/wiki/Wayne_County_Community_College_District
+WEATH	Weatherford	#000000	#ffc72c	F	ntjcac	TX	Weatherford	Region 5	NJCAA1		2026:nat8	,15,5094	https://en.wikipedia.org/wiki/Weatherford_College
+WLAC	West Los Angeles	#003da5	#ffc72c	MF	westernstate	CA	Culver City	South	CCCAA		2026:nat10	,25,7284	https://en.wikipedia.org/wiki/West_Los_Angeles_College
+WCCNY	Westchester	#062c49	#ceaf0f	MF	njcaa15	NY	Valhalla	Region 15	NJCAA3			,25,8078	https://en.wikipedia.org/wiki/Westchester_Community_College
+WTC	Western Texas	#003da5	#ffffff	MF	wjcac	TX	Snyder	Region 5	NJCAA1	2026:nat7;2025:nat16		,50,599	https://en.wikipedia.org/wiki/Western_Texas_College
+WESTC	Westmoreland	#0083c2	#ffffff	MF	wpac	PA	Youngwood	Region 20	NJCAA2			,27,2441	https://en.wikipedia.org/wiki/Westmoreland_County_Community_College
+WILST	Williston State	#006400	#ffffff	MF	mondak	ND	Williston	Region 13	NJCAA2			,42,651	https://en.wikipedia.org/wiki/Williston_State_College

@@ -22,7 +22,7 @@ import { evMeters } from '../data/events.js';
 import { eventName, courseById } from '../data/courses.js';
 import * as HL from './hsLeague.js';
 import { scoringFor } from './fields.js';
-import { programById, COLLEGE_ROWS } from './programs.js';
+import { programById, COLLEGE_ROWS, yearsAt } from './programs.js';
 import { freshness, isObj } from './training.js';
 import { lookup } from './f2types.js';
 import { divFor } from './career.js';
@@ -732,6 +732,8 @@ export function rivalName(_d, id) {
 
 // --- redshirts (college) --------------------------------------------------------------------
 const NOT_RACED = ['dual', 'opener', 'topen', 'iopen']; // these don't use up a redshirt
+/** A junior college's runners have two years there. @param {Dynasty} d */
+const yearsOf = (d) => yearsAt(d.tier === 'college' ? programById(d.team.id) : null);
 /** @param {Dynasty} d @param {Member} a */
 export const isRedshirt = (d, a) => a.rs === d.season;
 /**
@@ -739,7 +741,7 @@ export const isRedshirt = (d, a) => a.rs === d.season;
  * @param {Dynasty} d @param {Member | undefined} a
  */
 export function canRedshirt(d, a) {
-  if (d.tier !== 'college' || !a || a.rsUsed || a.yr >= 4 || d.phase !== 'season') return false;
+  if (d.tier !== 'college' || !a || a.rsUsed || a.yr >= yearsOf(d) || yearsOf(d) === 2 || d.phase !== 'season') return false;
   return !a.th.some((h) => h.s === d.season && h.place && !h.open && !NOT_RACED.includes(String(h.key)));
 }
 /** @param {Dynasty} d @param {string} id */
@@ -763,7 +765,7 @@ export function portalOut(d, rng) {
   if (d.tier !== 'college') return [];
   const out = [];
   for (const a of [...d.roster]) {
-    if (a.yr >= 4 || out.length >= 2) continue;
+    if (a.yr >= yearsOf(d) || out.length >= 2) continue;
     const racer = a.pers === 'racer' && !d.lineup.includes(a.id) ? 0.08 : 0;
     const p = clamp(0.32 - a.buy * 0.45 + racer + (d.project === a.id ? -0.2 : 0), 0, 0.25);
     if (!rng.chance(p)) continue;
@@ -780,7 +782,7 @@ const REDRAWS = 12;
  * @param {Dynasty} d @param {RNG} rng @param {(yr: number, rng?: RNG) => Member} make
  */
 export function portalIn(d, rng, make) {
-  if (d.tier !== 'college') return [];
+  if (d.tier !== 'college' || yearsOf(d) === 2) return []; // (nobody transfers to a junior college here)
   const pool = COLLEGE_ROWS.filter((x) => (x[8] ?? 'D1') === 'D1' && `c${x[1]}` !== d.team.id && Number(x[d.sex === 'F' ? 5 : 4]) > 0);
   // (this year's freshmen have only just come: the team is who was here before them)
   const slowest = Math.max(0, ...d.roster.filter((a) => a.yr > 1 || a.rsYrs).map(CO.est5k)), again = new RNG(d.seed + d.season * 8527);

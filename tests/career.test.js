@@ -289,8 +289,8 @@ test('college programs are real: every school has a real conference and NCAA reg
   }
   assert.ok(!names.has('Mesa Alta') && !names.has('Cascade State'), 'the fictional schools are gone');
   for (const r of NCAA_REGIONS) assert.ok(PROGRAMS.some((p) => p.region === r), `someone in the ${r} region`);
-  // (a Division II, III or NAIA conference is here with three or four of its members)
-  for (const [k, conf] of Object.entries(CONFERENCES)) if (!k.startsWith('ind-')) assert.ok(conf.members.length >= (programById('c' + conf.members[0]).div === 'D1' ? 5 : 3), `${k} has members`);
+  // (a Division II, III or NAIA conference is here with three or four of its members, a junior college one with a team or more: the region's meet stands in for a small one's)
+  for (const [k, conf] of Object.entries(CONFERENCES)) if (!k.startsWith('ind-')) assert.ok(conf.members.length >= ({ D1: 5, J1: 1, J2: 1, J3: 1, CA: 1, NW: 1 }[programById('c' + conf.members[0]).div] ?? 3), `${k} has members`);
   // every old fictional id maps to a real programme with men's and women's teams
   for (const [old, id] of Object.entries(LEGACY_IDS)) { const p = programById(id); assert.ok(p && hasTeam(p, 'M') && hasTeam(p, 'F'), old); assert.equal(programById(old), p); }
   // the altitude programs

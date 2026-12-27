@@ -7,7 +7,7 @@ import { courseById, eventIn, eventName } from '../data/courses.js';
 import { programsFor, prestigeOf, isLocal, programById, programTeam, conferenceOf, PHILOSOPHY, CULTURE,
   distanceFromHome,
   scholLabel, scholFor, programRoster, projectedSpot, seasonStrengths, coachOf, DIVISIONS, divOf, climateOf,
-  facilitiesLabel, gradeLabel, adjusted, isFirst } from './programs.js';
+  facilitiesLabel, gradeLabel, adjusted, isFirst, isJuco, hasTeam } from './programs.js';
 import { isIndoor } from './indoor.js';
 import { lookup } from './f2types.js';
 
@@ -22,7 +22,8 @@ import { lookup } from './f2types.js';
  * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[] }} Visit
  * @typedef {{ interest: Record<string, number>, offers: Record<string, Offer>, visits: Record<string, Visit>,
  *   letters: Record<string, boolean>, inbox: Msg[], visitsLeft: number, committed: string | null, seq: number,
- *   signed?: string | null, signingDone?: boolean, w?: 2 }} Recruit   w: begun since every college was in the game (radar)
+ *   signed?: string | null, signingDone?: boolean, w?: 2, wrote?: Partial<Record<string, number>> }} Recruit   w: begun since every college
+ *   was in the game (radar); wrote: the colleges you wrote to, and in which season
  */
 
 export const VISITS = 5;
@@ -86,6 +87,13 @@ let LIST = null;
  * @returns {Program[]}
  */
 export function radar(c, when = '') {
+  const list = lookers(c, when);
+  // (and the ones you wrote to)
+  if (!when) for (const id of wroteTo(c)) { const p = programById(id); if (p && !list.includes(p)) list.push(p); }
+  return list;
+}
+/** @param {Career} c @param {string} when @returns {Program[]} */
+function lookers(c, when) {
   const r = ensureRecruit(c), all = programsFor(c.sex, null);
   if (!r.w && !when) return all.filter((p) => isFirst(p.id));
   const k = `${c.seed}:${c.sex}:${c.region}:${c.state}${when}`;
@@ -556,20 +564,95 @@ function collegeBonus(c) {
   let s = 0;
   for (const h of c.history) {
     const f = h.relay ? undefined : lookup(h.track ? COLLEGE_TRACK_PTS : COLLEGE_PTS, h.key);
-    if (h.tier === 'college' && h.place && f && h.s >= c.season - 2) s += f(h.place);
+    if (h.tier === 'college' && h.place && f && h.s >= c.season - 2 && h.s > (c.juco ?? 0)) s += f(h.place);
   }
   return Math.min(10, s);
 }
 
 /**
- * The programs that want you in the transfer portal, best first (six at most).
+ * The programs that want you in the transfer portal, best first (six at most; from a junior college, more).
+ * @param {Career} c @param {number} [season] the season you'd come for
+ * @returns {{ pid: string, schol: import('./career.js').Schol, walkOn?: boolean }[]}
+ */
+export function portalOffers(c, season = c.season) {
+  const juco = isJuco(programById(c.prog)), s = Math.round(ovr(c.ath.a) + (juco ? jucoBonus(c) : collegeBonus(c)));
+  const all = radar(c, `:portal${season}`).sort(byPrestige(c)).flatMap((p) => {
+    const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
+    if (p.id === c.prog || !hasNeed(c, p, 'portal' + season) || m < 0) return [];
+    return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];
+  });
+  if (!juco) return all.slice(0, 6);
+  // the more of them the higher you finished: half the best teams, half the ones that pay most
+  const n = JUCO_CALLS(jucoPlaceAt(c, ['nationals'])), top = all.slice(0, Math.ceil(n / 2));
+  const paid = all.slice(top.length).sort((a, b) => SCHOL_RANK[b.schol] - SCHOL_RANK[a.schol]).slice(0, n - top.length);
+  return all.filter((o) => top.includes(o) || paid.includes(o));
+}
+
+// --- junior college ------------------------------------------------------------------
+/** What a place at nationals (the state meet in California) is worth to a four-year coach. */
+const JUCO_NATS = /** @type {[number, number][]} */ ([[1, 8], [5, 6.5], [15, 5], [40, 3], [998, 1.5]]);
+/** How many of them call, by that place (the last: never there). */
+const JUCO_CALLS = steps([[1, 10], [5, 9], [15, 8], [40, 6], [998, 5], [ALL, 4]]);
+/** The best place at any of these meets, 999 if there's none. @param {Career} c @param {string[]} keys */
+const jucoPlaceAt = (c, keys) => Math.min(999, ...c.history.filter((h) => h.tier === 'college' && !h.relay && keys.includes(h.key) && h.place).map((h) => Number(h.place)));
+/** @param {Career} c */
+function jucoBonus(c) {
+  const at = (/** @type {string[]} */ keys, /** @type {[number, number][]} */ s) => steps([...s, [ALL, 0]])(jucoPlaceAt(c, keys));
+  return at(['nationals'], JUCO_NATS) + at(['conf', 'regional'], [[3, 1], [10, 0.5]]) + at(['tncaa', 'incaa'], [[1, 3], [8, 2], [998, 1]]);
+}
+/** The four-year coaches who write once nationals are run: the ones who'd take you next season. @param {Career} c @returns {string | null} */
+export function jucoLetters(c) {
+  const list = portalOffers(c, c.season + 1).flatMap((o) => programById(o.pid)?.name ?? []), n = list.length;
+  if (!n) return null;
+  return n > 3 ? `${n} four-year coaches wrote, ${list.slice(0, 2).join(' and ')} among them.` : `${n === 1 ? 'A four-year coach' : `${['', '', 'Two', 'Three'][n]} four-year coaches`} wrote: ${stop(list.join(', '))}`;
+}
+/** After two seasons at a junior college: the offers, and somewhere to walk on for a runner short of them. @param {Career} c */
+export function moveOn(c) {
+  const opts = portalOffers(c);
+  if (opts.length < 3) {
+    const small = radar(c, `:portal${c.season}`).sort((a, b) => prestigeOf(a, c.sex) - prestigeOf(b, c.sex)).filter((p) => !opts.some((o) => o.pid === p.id));
+    for (const p of small.slice(0, 3 - opts.length)) opts.push({ pid: p.id, schol: scholFor(p, 'none'), walkOn: true });
+  }
+  return opts;
+}
+/** What a junior college would give you: they take everyone, and the good ones pay for a runner they need. @param {Career} c @param {Program} p
+ * @returns {{ pid: string, schol: import('./career.js').Schol, walkOn: boolean, juco: true }} */
+export const jucoPlace = (c, p) => ({ pid: p.id, schol: scholFor(p, schol(recruitScore(c) - wantScore(c, p) + 2)), walkOn: false, juco: true });
+/**
+ * The junior colleges on signing day: the three nearest home, and up to three good ones with money for you. They always have a place.
  * @param {Career} c
  */
-export function portalOffers(c) {
-  const s = Math.round(ovr(c.ath.a) + collegeBonus(c));
-  return radar(c, `:portal${c.season}`).sort(byPrestige(c)).flatMap((p) => {
-    const m = s - (69 + (prestigeOf(p, c.sex) - 75) * 0.3 - 3);
-    if (p.id === c.prog || !hasNeed(c, p, 'portal' + c.season) || m < 0) return [];
-    return [{ pid: p.id, schol: scholFor(p, schol(m, 6, 2)) }];
-  }).slice(0, 6);
+export function jucoOptions(c) {
+  const all = programsFor(c.sex, 'juco'), draw = (/** @type {Program} */ p) => hashStr(`${c.seed}:juco:${p.id}`);
+  const far = (/** @type {Program} */ p) => (c.state && p.state === c.state ? 0 : { close: 1, drive: 2, far: 3 }[distanceFromHome(c.region, p).k] ?? 3);
+  const near = [...all].sort((a, b) => far(a) - far(b) || draw(a) - draw(b)).slice(0, 3);
+  const pay = [...all].sort(byPrestige(c)).filter((p) => !near.includes(p) && ['full', 'partial'].includes(jucoPlace(c, p).schol) && hasNeed(c, p, 'juco')).slice(0, 3);
+  return [...near, ...pay].map((p) => jucoPlace(c, p));
+}
+
+// --- writing to colleges ---------------------------------------------------------------
+/** How many colleges a runner can write to, as a junior and a senior together. */
+export const WRITES = 10;
+/** @param {Career} c the colleges written to, in order */
+export const wroteTo = (c) => Object.keys(ensureRecruit(c).wrote ?? {});
+/** @param {Career} c */
+export function canWrite(c) { const r = ensureRecruit(c); return c.tier === 'hs' && c.year >= 3 && !r.signed && !r.committed && wroteTo(c).length < WRITES; }
+/**
+ * A letter to a college: its coach looks at you from now on, whether or not they would have, and answers. It never makes the offer.
+ * @param {Career} c @param {string} pid @returns {string | null} the answer
+ */
+export function writeTo(c, pid) {
+  const r = ensureRecruit(c), p = programById(pid);
+  if (!p || isJuco(p) || !hasTeam(p, c.sex) || !canWrite(c) || r.wrote?.[pid]) return null;
+  const tgt = interestTarget(c, p, recruitScore(c)), cur = r.interest[pid] || 0, m = recruitScore(c) - wantScore(c, p);
+  (r.wrote ??= {})[pid] = c.season;
+  if (tgt) r.interest[pid] = +Math.max(cur, Math.min(tgt, cur + 18)).toFixed(2);
+  let say = "You'd have to run a good deal faster first. Keep me posted.";
+  if (lookup(r.offers, pid)) say = 'The offer stands.';
+  else if (tgt && !hasNeed(c, p)) say = "You could run here, but we have few places in your class. We'll keep an eye on you.";
+  else if (m >= 4) say = "You're the kind of runner we look for. We'll follow your season.";
+  else if (m >= -4) say = "You're close to what we look for. Show us a fast race.";
+  if (tgt) r.letters[pid] = true;
+  msg(c, { kind: 'letter', pid, title: `${p.name} answered`, text: `${coachSays(c, p)}: "${say}"` });
+  return say;
 }
