@@ -5,14 +5,22 @@
 #
 # Settings (environment variables): DOMAIN (harrierxc.com), WORKERS (race processes: the
 # cores less two, at least one), REPO, BRANCH, STATS_PASSWORD (to set or change the password of
-# the stats page, /stats; otherwise one is made up the first time and kept).
+# the stats page, /stats; otherwise one is made up the first time and kept), AUTO_UPDATE (1; 0: the site
+# changes only when this is run). All but WORKERS are kept for the next run.
 #
 # What it sets up: Node 22 and Caddy; the game in /srv/harrier, built into dist/; accounts in
 # /var/lib/harrier; three services that start with the machine and come back if they stop
-# (harrier-relay: accounts, harrier-fast: races, caddy: https and the game's files); and a
+# (harrier-relay: accounts, harrier-fast: races, caddy: https and the game's files); a timer that takes
+# what is new from GitHub every five minutes, when nobody is in an online race (harrier-update); and a
 # firewall that lets in only ssh, http and https.
 set -euo pipefail
 
+# what an earlier run was told, unless told otherwise now
+CONF=/etc/harrier/setup.env
+if [ -r "$CONF" ]; then
+  while IFS='=' read -r k v; do case "$k" in DOMAIN|REPO|BRANCH|AUTO_UPDATE) [ -n "${!k:-}" ] || printf -v "$k" '%s' "$v" ;; esac; done < "$CONF"
+fi
+AUTO_UPDATE="${AUTO_UPDATE:-1}"
 DOMAIN="${DOMAIN:-harrierxc.com}"
 REPO="${REPO:-https://github.com/TadhgMurray/Xc-game.git}"
 BRANCH="${BRANCH:-main}"
@@ -60,6 +68,8 @@ fi
 caddy version
 
 say "The game"
+# not while the site is updating itself (update.sh). A copy of this script that carries on as a newer one keeps the lock it has
+if ! { : >&9; } 2>/dev/null; then exec 9>/run/harrier-update.lock; flock 9; fi
 id harrier >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin harrier
 mkdir -p "$DATA"
 # the checkout belongs to the harrier user; root may still update it
@@ -76,7 +86,7 @@ fi
 if [ -z "${HARRIER_SETUP_FRESH:-}" ] && ! cmp -s "$0" "$APP/server/setup.sh"; then
   say "Carrying on with the newest setup.sh"
   case "$0" in *.sh) [ -f "$0" ] && cp "$APP/server/setup.sh" "$0" 2>/dev/null || true ;; esac
-  DOMAIN="$DOMAIN" WORKERS="$WORKERS" REPO="$REPO" BRANCH="$BRANCH" HARRIER_SETUP_FRESH=1 exec bash "$APP/server/setup.sh"
+  DOMAIN="$DOMAIN" WORKERS="$WORKERS" AUTO_UPDATE="$AUTO_UPDATE" REPO="$REPO" BRANCH="$BRANCH" HARRIER_SETUP_FRESH=1 exec bash "$APP/server/setup.sh"
 fi
 # the game's relay address, for this domain
 sed -i "s|^export const RELAY_URL = .*|export const RELAY_URL = 'wss://$DOMAIN/ws';|" "$APP/js/net/config.js"
@@ -182,9 +192,41 @@ mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
 mkdir -p /etc/systemd/system/caddy.service.d
 printf '[Service]\nLimitNOFILE=1048576\n' > /etc/systemd/system/caddy.service.d/files.conf
 
+# the site keeps itself up to date (update.sh says how), from a copy that only root can change
+printf 'DOMAIN=%s\nWORKERS=%s\nREPO=%s\nBRANCH=%s\nAUTO_UPDATE=%s\n' "$DOMAIN" "$WORKERS" "$REPO" "$BRANCH" "$AUTO_UPDATE" > "$CONF"
+chmod 600 "$CONF"
+install -m 755 -o root -g root "$APP/server/update.sh" /usr/local/sbin/harrier-update
+cat > /etc/systemd/system/harrier-update.service <<EOF
+[Unit]
+Description=Harrier takes what is new from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/harrier-update
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+EOF
+cat > /etc/systemd/system/harrier-update.timer <<EOF
+[Unit]
+Description=Look for a new version of Harrier every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+rm -f /var/lib/harrier-update/failed /var/lib/harrier-update/ready
+
 systemctl daemon-reload
 systemctl enable -q harrier-relay harrier-fast caddy
 systemctl restart harrier-relay harrier-fast caddy
+if [ "$AUTO_UPDATE" = 0 ]; then systemctl disable -q --now harrier-update.timer; else systemctl enable -q harrier-update.timer; systemctl restart harrier-update.timer; fi
 
 say "Firewall"
 ufw allow OpenSSH >/dev/null
@@ -203,4 +245,5 @@ echo
 echo "Done. Once $DOMAIN points at this server, https://$DOMAIN is the game (Caddy gets the certificate itself)."
 echo "Stats: https://$DOMAIN/stats  password: $(cat "$PASSFILE")"
 echo "  (change it: sudo STATS_PASSWORD='something' bash setup.sh)"
-echo "To update later, run the same command again."
+if [ "$AUTO_UPDATE" = 0 ]; then echo "To update later, run the same command again."
+else echo "It takes what is new from GitHub by itself, when nobody is in an online race: journalctl -u harrier-update"; fi
