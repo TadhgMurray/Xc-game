@@ -2,7 +2,9 @@
 
 Every piece of `race.mp3` is cut from a recording its maker put in the public domain (Creative Commons CC0 1.0): no credit is owed, and
 they are named here all the same. They were taken from FSD50K (huggingface.co/datasets/Fhrozen/FSD50k), a published set of freesound.org
-recordings, and each one's license is the one that set lists for it. `cut.py` is how they were cut; `race.json` is where each piece is.
+recordings, and each one's license is the one that set lists for it. All of them were held against the set's
+original list (zenodo.org/records/4060432, from the research group behind freesound.org): title, author and license are the same there.
+The sounds' own pages were not opened: the site asks automated visitors to stay out. `cut.py` is how they were cut; `race.json` is where each piece is.
 
 | Recording | By | Page | License | Used for |
 | --- | --- | --- | --- | --- |
