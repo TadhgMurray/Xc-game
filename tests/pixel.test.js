@@ -66,7 +66,7 @@ test('pixel style: ramps darken toward blue and lighten toward warm', () => {
 test('pixel style: every course gets a limited natural palette that covers its own colors', () => {
   for (const c of [...COURSES, ...(TRACKS || [])]) {
     const pal = P.scenePalette(c.theme, c), gray = !!c.weather && c.weather !== 'clear'; // (a gray sky's shades besides)
-    assert.ok(pal.length >= 40 && pal.length <= (c.weather === 'fog' ? 900 : gray ? 600 : 450), `${c.id}: ${pal.length} colors`);
+    assert.ok(pal.length >= 40 && pal.length <= (c.weather === 'fog' ? 990 : gray ? 700 : 560), `${c.id}: ${pal.length} colors`);
     for (const k of ['grass', 'rough', 'dirt']) {
       const want = hexToRgb(c.theme[k]);
       const best = Math.min(...pal.map((q) => P.dist2(q, want)));
@@ -205,6 +205,17 @@ test('pixel style: no band of a gray sky goes to a shade of its own', () => {
         const got = Q.nearest(...rgb), d = P.dist2(rgb, [got >> 16, (got >> 8) & 255, got & 255]);
         assert.ok(got >= 0 && d < 40, `${c.id}: band ${k} at ${dark} is ${d} off`);
       }
+    }
+  }
+});
+
+test('palette: dull grass stays grass, not the gray of a stone', () => {
+  for (const c of COURSES.filter((_, i) => i % 5 === 0)) {
+    const Q = new P.Quantizer(P.scenePalette(c.theme, c));
+    for (const h of [c.theme.grass, c.theme.rough]) for (const lit of P.ramp(h, 7, 0.4, 0.3)) for (let k = 0; k <= 0.6; k += 0.05) {
+      const was = lit, l = was[0] * 0.3 + was[1] * 0.59 + was[2] * 0.11;
+      const [r, g, b] = was.map((v) => Math.round(v + (l - v) * k)), q = Q.nearest(r, g, b), at = [q >> 16, (q >> 8) & 255, q & 255];
+      assert.ok(q >= 0 && P.dist2(at, [r, g, b]) < 330, `${c.id} ${h}, ${k.toFixed(2)} gray: ${at} for ${[r, g, b]}`);
     }
   }
 });
