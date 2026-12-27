@@ -9,6 +9,8 @@ import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
 import { SIDE } from './sceneryShared.js';
 import { VIEW } from './viewOpts.js';
+import { seenBelow } from './wetGround.js';
+import { bareAt, onGround, onRoad } from './xcTracks.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Scene} Scene */
@@ -81,9 +83,24 @@ export function drawRunner(v, F, r, { s }) {
   FIG.s = s; FIG.off = off; FIG.hop = hop; FIG.p = p; FIG.fade = fade; FIG.hurdle = hurdleAmount(jp);
   const gl = roof && /** @type {any} */ (F.ctx).isRec ? /** @type {any} */ (F.ctx).g : null;
   if (gl) gl.light(barnLight(sc.track.features, r.s, off, roof, v.sunIn));
+  const g = /** @type {any} */ (F.ctx).isRec ? /** @type {any} */ (F.ctx).g : null, k = g?.wet > 0 && hop <= 0 && !r.fall && r !== sc.ghost && !roof ? seenBelow(g.wet, hardUnder(v, r, off), p.d) : 0;
+  if (k) { const m = /** @type {any} */ (F.ctx).m, B = g.below; B.k = k; B.y = m[3] * p.y + m[5]; B.level = m[3] * (v.cyS - (v.F * v.sp_) / v.cp_) + m[5]; B.d = p.d; }
   figure(v, F.ctx, r, FIG);
+  if (k) g.below.k = 0;
   if (gl) gl.light(1);
   if (st) { st.add(p.x, p.y, p.k, SHADE[0], SHADE[1]); r._sx = p.x + hx; r._sy = (r._sy ?? 0) + hy; }
+}
+/** the ground each runner was last on, asked again every half a meter @type {WeakMap<Runner, { s: number, terr: string }>} */ const UNDER = new WeakMap();
+/** the ground a runner is on: the course's own, or grass where that is drawn as the land it lies on and no road or path is there @param {View} v
+ * @param {Runner} r @param {number} off */
+function hardUnder(v, r, off) {
+  let u = UNDER.get(r);
+  if (!u) UNDER.set(r, (u = { s: Infinity, terr: '' }));
+  if (Math.abs(r.s - u.s) > 0.5) {
+    u.s = r.s; u.terr = v.sc.track.terr[v.sc.track.idx(r.s)];
+    if (u.terr !== 'track' && bareAt(v, v.lapPos(r.s))) { const [x, y] = v.side(v.at(r.s), off); u.terr = onGround(v, x, y) || onRoad(v, x, y) ? 'paved' : 'grass'; }
+  }
+  return u.terr;
 }
 /** a runner nearer the lens than this isn't drawn, and one out of the picture farther off than NEAR_BY isn't looked out for (m); those
  * nearer are, so many frames on */

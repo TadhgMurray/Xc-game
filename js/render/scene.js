@@ -98,8 +98,13 @@ function lyingOf(race) {
 }
 /** what each team wears @param {SceneRace} race */
 const kitsOf = (race) => Object.values(race.teams).map(kitFor);
-/** a gray sky in it, or fog, or none said (quantizer) @param {SceneRace} race @returns {boolean | 'fog' | undefined} */
-function grayOf({ weather: wx }) { return wx ? (wx.fc.sky === 'fog' && 'fog') || wx.fc.sky !== 'clear' || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0) : undefined; }
+/** a gray sky in it, fog, or none said, and 'wet' if its ground is wet at any time (quantizer) @param {SceneRace} race */
+function grayOf({ weather: wx }) {
+  if (!wx) return undefined;
+  if (wx.fc.sky === 'fog') return 'fog';
+  const rain = wx.fc.rain0 > 0 || wx.events.some((e) => 'rain' in e && (e.rain ?? 0) > 0);
+  return rain ? 'wet' : wx.fc.sky !== 'clear';
+}
 /** What a behind view was made for: a scene says it of its own, and the page of one on a worker (ui/viewHand.js)
  * @typedef {{ race: SceneRace, lying: number, wetAt0?: number, style: string }} MadeFor */
 /** @param {SceneRace} race @returns {MadeFor} */
