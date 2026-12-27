@@ -79,7 +79,8 @@ const clone = (a) => JSON.parse(JSON.stringify(a));
 
 /**
  * @typedef {{course:import('../sim/types.js').Course, divKey:import('../sim/types.js').DivKey, seed:number, form?:number,
- *   pool?: Partial<import('./fields.js').FieldOpts> | null, asIs?:string[]|null, players?:string[]}} RelayOpts
+ *   pool?: Partial<import('./fields.js').FieldOpts> | null, asIs?:string[]|null, players?:string[],
+ *   forecast?:import('../sim/types.js').Forecast}} RelayOpts
  */
 // The relay race: your school (you on your leg, three teammates) against the meet's teams.
 // `form`: your race-day form on top of fresh legs (freshness, the day, a race earlier at the
@@ -87,7 +88,7 @@ const clone = (a) => JSON.parse(JSON.stringify(a));
 // A team career (teamCareer.js) runs its friends on their legs as they are (`asIs`: their ids),
 // with nobody at the controls (`players`).
 /** @param {RelaySquad} c @param {Meet} meet @param {RelayPick} pick @param {RelayOpts} o */
-export function buildCareerRelay(c, meet, pick, { course, divKey, seed, pool = null, form = 0, asIs = null, players = [c.ath.id] }) {
+export function buildCareerRelay(c, meet, pick, { course, divKey, seed, pool = null, form = 0, asIs = null, players = [c.ath.id], forecast }) {
   const R = RL[pick.key], rng = new RNG(seed);
   const tier = c.tier, team = c.team;
   const byId = new Map([c.ath, ...(c.mates ?? [])].map((a) => [a.id, a]));
@@ -104,7 +105,7 @@ export function buildCareerRelay(c, meet, pick, { course, divKey, seed, pool = n
   const f = relayField(rng, { divKey, relay: pick.key, nTeams: Math.max(2, n - 1), level, pool: { ...pool, exclude: [team.id] }, include: [{ team, legs }] });
   const race = new RelayRace({
     course, divKey, distance: R.legs.reduce((x, y) => x + y, 0), entrants: f.entrants, teams: f.teams, relay: pick.key,
-    playerIds: players, meetName: meet.name, raceDay: true, seed,
+    playerIds: players, meetName: meet.name, raceDay: true, seed, forecast,
   });
   // your race-day form on your leg
   const P = race.runners.find((r) => r.teamId === team.id);

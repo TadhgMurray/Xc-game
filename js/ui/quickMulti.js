@@ -142,7 +142,7 @@ export function buildMpRace(setup, humans) {
   /** @type {import('../sim/race.js').RaceConfig} */
   const cfg = { course, divKey: setup.div, distance: D, entrants: field.entrants, teams: field.teams, playerIds: humans.map((_, i) => 'h' + i),
     scoring, meetName: people ? name : `${name} ${f.label}`, raceDay: true, seed: setup.seed,
-    ...(setup.weather === 'settled' ? { weather: false } : setup.wx && !trk ? dayFor(course, setup.seed, setup.wx, hourOfSetup({ course, distance: D, divKey: setup.div, meetName: people ? name : `${name} ${f.label}`, hour: setup.hour, seed: setup.seed })) : {}), ...(setup.hour ? { hour: setup.hour } : {}) };
+    ...(setup.weather === 'settled' ? { weather: false } : setup.wx ? dayFor(course, setup.seed, setup.wx, hourOfSetup({ course, distance: D, divKey: setup.div, meetName: people ? name : `${name} ${f.label}`, hour: setup.hour, seed: setup.seed })) : {}), ...(setup.hour ? { hour: setup.hour } : {}) };
   const race = cutsIn(setup) && field.entrants.length >= LEAST ? new CutRace({ ...cfg, cuts: setup.cuts ?? 'standard' }) : new Race(cfg);
   for (const r of race.runners) {
     if (!r.isPlayer) continue;

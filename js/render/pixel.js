@@ -82,7 +82,7 @@ export function dist2(a, b) {
  * @param {{ id?: string, surface?: string, indoor?: boolean, weather?: string, features?: { type: string }[] }} [course]
  * @param {boolean} [gray] whether the sky is gray at any time in the race
  */
-export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear') {
+export function scenePalette(theme, course = {}, gray = !!course.weather && course.weather !== 'clear', more = /** @type {string[]} */ ([])) {
   /** @type {RGB[]} */
   const P = [];
   /** @param {RGB} rgb @param {number} [near] how close to one already there is too close */
@@ -128,6 +128,7 @@ export function scenePalette(theme, course = {}, gray = !!course.weather && cour
   if (BRICKED.has(course.id ?? '')) for (const h of ['#8f4c3c', '#a65a45', '#b66c56']) add(hexToRgb(h));
   // (a barn the race runs through: its boards and its hay, in shade too, which had only the ground's shades to go to: green)
   if (course.features?.some((f) => f.type === 'barn')) for (const h of BARN) ramp(h, 11, 0.62, 0.3).forEach((c) => add(c, 24));
+  for (const h of more) add(hexToRgb(h), 24);
   if (course.indoor) ramp('#30333a', 7, 0.7, 0.8).forEach((c) => add(c));
   for (const g of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.96]) {
     add([Math.round(20 + g * 230), Math.round(20 + g * 228), Math.round(22 + g * 222)]);
