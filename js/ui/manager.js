@@ -9,7 +9,7 @@ import { meetTimeText } from '../data/hours.js';
 import { HS_TEAMS } from '../data/names.js';
 import { statesLine } from '../game/regions.js';
 import { hsSchool } from '../game/schools.js';
-import { DIVISIONS as SCHOOL_DIVS, programById, facilitiesLabel, gradeLabel, climateOf } from '../game/programs.js';
+import { DIVISIONS as SCHOOL_DIVS, isJuco, programById, facilitiesLabel, gradeLabel, climateOf } from '../game/programs.js';
 import { CONFERENCES, COLLEGE_ROWS } from '../game/programs.js';
 import { freshness, FOCUS, MILES } from '../game/training.js';
 import { REGIONS } from '../game/schedule.js';
@@ -31,6 +31,7 @@ import { wireSeasons } from './seasons.js';
 import * as HL from '../game/hsLeague.js';
 import { digestHtml, fold, foldRow, wireFolds, weekBar, offSight } from './digest.js';
 import { active as tutOn } from '../game/tutorial.js';
+import { schoolPick } from './schoolPick.js';
 import { onPage, ask, q, val, logHtml, segButtons, or, plural, BIG, bandPage, panel, tabBar, tableHtml } from './pageKit.js';
 import { results } from './results.js';
 import { slotPicker, KEPT } from './slots.js';
@@ -184,8 +185,7 @@ function next(app, d, flash, { raced = false, watched = false, st = '' } = {}) {
 const sw = (t, h) => `<span class="swatch" style="width:8px;height:${h}px;background:${t.colors[0]};border-color:${t.colors[1]}"></span>`;
 
 // ---------------------------------------------------------------- setup
-/** @typedef {{ tier: 'hs' | 'college', sex: 'M' | 'F', region: string, school: number, college: number, build: keyof typeof D.BUILDS, coach: string,
- *   div?: import('../game/programs.js').Div }} Setup div: the college division to choose from */
+/** @typedef {{ tier: 'hs' | 'college', sex: 'M' | 'F', region: string, school: number, college: number, build: keyof typeof D.BUILDS, coach: string }} Setup */
 const michigan = () => Math.max(0, COLS.findIndex((c) => c[0] === 'Michigan'));
 /** @param {Setup} st @param {(c: School) => number} cPr */
 function schoolPicker(st, cPr) {
@@ -196,25 +196,16 @@ function schoolPicker(st, cPr) {
       <div class="full"><label class="label" for="m-school">School</label><select id="m-school">${HS[st.region].map((s, i) => `<option value="${i}" ${i === st.school ? 'selected' : ''}>${esc(s[0])}</option>`).join('')}</select>
         <div class="muted" style="font-size:14px;margin-top:6px">Facilities: ${facilitiesLabel(h.facilities).toLowerCase()}${h.facilities >= 3 ? ' (fewer injuries)' : ''}.</div></div>`;
   }
-  const div = st.div ?? 'D1';
-  const opts = COLS.map((c, i) => /** @type {const} */ ([c, i])).filter(([c]) => cPr(c) > 0 && cDiv(c) === div).sort((a, b) => cPr(b[0]) - cPr(a[0]))
-    .map(([c, i]) => `<option value="${i}" ${i === st.college ? 'selected' : ''}>${esc(c[0])}, ${esc(CONFS[c[7]].short)}, ${esc(c[6])}, prestige ${cPr(c)}</option>`).join('');
-  const p = programById(`c${COLS[st.college][1]}`);
-  const about = p ? `Academics ${gradeLabel(p.acad).toLowerCase()} (${p.acad}), campus life ${gradeLabel(p.life).toLowerCase()} (${p.life}), facilities ${facilitiesLabel(p.facilities).toLowerCase()}. ${climateOf(p)}. ${SCHOOL_DIVS[div].aid}.` : '';
-  return `<div class="full"><span class="label">Division</span><div class="seg" data-k="div">${segButtons(Object.entries(SCHOOL_DIVS).map(([k, v]) => [k, v.short]), div)}</div></div>
-    <div class="full"><label class="label" for="m-col">College</label><select id="m-col">${opts}</select>
+  const own = COLS[st.college], p = programById(`c${own[1]}`);
+  const about = p ? `Academics ${gradeLabel(p.acad).toLowerCase()} (${p.acad}), campus life ${gradeLabel(p.life).toLowerCase()} (${p.life}), facilities ${facilitiesLabel(p.facilities).toLowerCase()}. ${climateOf(p)}. ${SCHOOL_DIVS[p.div].aid}.${isJuco(p) ? ' Everyone leaves after two years, so you recruit a new half of the team every year.' : ''}` : '';
+  return `<div class="full"><span class="label">College</span><div class="pk-own"><b>${esc(own[0])}</b><span class="muted">${esc(CONFS[own[7]].short)}, ${esc(p ? SCHOOL_DIVS[p.div].short : '')}, prestige ${cPr(own)}</span><button class="btn small" id="m-find">Change college</button></div>
       <div class="muted" style="font-size:14px;margin-top:6px">${esc(about)}</div></div>`;
 }
 /** @param {App} app @param {Setup} st @param {string} backLabel where the back button goes */
 function setupPage(app, st, backLabel) {
   const isHS = st.tier === 'hs', F = st.sex === 'F';
   const cPr = (/** @type {School} */ c) => c[F ? 5 : 4];
-  if (!cPr(COLS[st.college]) || cDiv(COLS[st.college]) !== (st.div ?? 'D1')) {
-    // the division's best program with a team of this sex
-    const best = COLS.map((c, i) => /** @type {const} */ ([c, i])).filter(([c]) => cPr(c) > 0 && cDiv(c) === (st.div ?? 'D1'))
-      .sort((a, b) => cPr(b[0]) - cPr(a[0]))[0];
-    st.college = (st.div ?? 'D1') === 'D1' && cPr(COLS[michigan()]) ? michigan() : best ? best[1] : michigan();
-  }
+  if (!cPr(COLS[st.college])) st.college = michigan(); // (a school with no team of this sex)
   const pickT = isHS ? HS[st.region][st.school] : COLS[st.college];
   const team = { name: pickT[0], short: pickT[1], colors: [pickT[2], pickT[3]], kitStyle: isHS ? /** @type {const} */ ('sash') : /** @type {const} */ ('stripe') };
   let div = F ? 'colW' : 'colM';
@@ -245,7 +236,7 @@ function setup(app, back) {
   render();
   const sync = () => { st.coach = val('#m-coach').trim() || st.coach; };
   onPage({
-    change: (t) => { sync(); if (t.id === 'm-school') { st.school = +t.value; render(); } if (t.id === 'm-col') { st.college = +t.value; render(); }
+    change: (t) => { sync(); if (t.id === 'm-school') { st.school = +t.value; render(); }
       if (t.id === 'm-region' && Object.hasOwn(HS, t.value)) { st.region = t.value; st.school = 0; render(); } },
     click: (b) => {
       if (b.dataset.nav === 'home') return back ? back() : app.home();
@@ -253,7 +244,8 @@ function setup(app, back) {
       const k = b.closest('[data-k]')?.getAttribute('data-k'), v = b.dataset.v;
       if (k === 'tier' && (v === 'hs' || v === 'college')) { st.tier = v; return render(); }
       if (k === 'sex' && (v === 'M' || v === 'F')) { st.sex = v; return render(); }
-      if (k === 'div' && v && Object.hasOwn(SCHOOL_DIVS, v)) { st.div = /** @type {import('../game/programs.js').Div} */ (v); return render(); }
+      if (b.id === 'm-find') return schoolPick(app, { kind: 'job', title: 'Pick a college', back: 'Your new job', sex: st.sex, bothSexes: true, onBack: render,
+        onPick: (p, sex) => { st.sex = sex; st.college = COLS.findIndex((c) => `c${c[1]}` === p.id); render(); } });
       if (b.dataset.build) { if (D.isBuild(b.dataset.build)) st.build = b.dataset.build; return render(); }
       if (b.id === 'm-go') hub(app, D.newDynasty({ tier: st.tier, sex: st.sex, region: st.region, team: /** @type {import('../game/manager.js').College} */ (/** @type {unknown} */ (st.tier === 'hs' ? HS[st.region][st.school] : COLS[st.college])), build: st.build, coach: st.coach }));
     },
@@ -269,7 +261,7 @@ const tabNames = (d) => /** @type {[string, string][]} */ ([['week', 'This week'
 function hub(app, d, flash) {
   const e = /** @type {Wk} */ (D.current(d)), skipped = D.meetSkipped(d, e), raceWeek = e.type === 'meet' && !skipped;
   const rank = D.poll(d).findIndex((x) => 'me' in x) + 1, track = TM.inTrack(d);
-  const nat = rank ? `${ordinal(rank)} in the country` : 'Unranked', stands = d.tier === 'hs' ? `${ordinal(D.stateRank(d))} in the state, ${rank ? `${ordinal(rank)} nationally` : 'unranked nationally'}` : nat;
+  const nat = rank ? `${ordinal(rank)} ${D.whereNow(d) ?? 'in the country'}` : 'Unranked', stands = d.tier === 'hs' ? `${ordinal(D.stateRank(d))} in the state, ${rank ? `${ordinal(rank)} nationally` : 'unranked nationally'}` : nat;
   const head = `${esc(W.lc(DIVS[D.divOf(d)].label).replace(/^./, (x) => x.toUpperCase()))}, ${esc(d.coach)}. Prestige ${d.prestige}.<br>${stands}.${track ? '' : ` Goal: ${esc(d.goal.text.replace(/^./, (x) => x.toLowerCase()))}`}`;
   let title = D.inSummer(d) ? 'Summer training' : 'Training week';
   const meet = raceWeek ? D.meetOf(e) : null;

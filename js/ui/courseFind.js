@@ -20,10 +20,10 @@ const STATE = Object.fromEntries(('AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,C
 const ALSO = { mt: 'mount', mount: 'mt', st: 'saint', saint: 'st' };
 
 /** the words in s, small letters with no accents @param {string} s @returns {string[]} */
-const words = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const words = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/æ/g, 'ae').match(/[a-z0-9]+/g) ?? [];
 /** @param {string[]} w @returns {string[]} */
-const more = (w) => w.flatMap((x) => (ALSO[x] ? [x, ALSO[x]] : [x]));
+export const more = (w) => w.flatMap((x) => (ALSO[x] ? [x, ALSO[x]] : [x]));
 
 /** @type {Map<string, Entry> | null} */
 let index = null;
