@@ -1510,6 +1510,7 @@ export class GroundGL {
     yield;
     if (!(yield* this.linkSteps())) return; // (the programs, before the first mesh's corners are laid out for them)
     yield* this.firstDraws();
+    this.grass?.begin(); this.fans?.begin();
     const near = yield* this.wait(nearJ);
     this.meshes.push({ ...yield* this.groundMesh(near, [tex.verge, tex.litter, tex.verge, tex.verge]), photo: true });
     yield;

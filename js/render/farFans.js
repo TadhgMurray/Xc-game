@@ -98,25 +98,31 @@ void main(){
 }`;
 
 export class FarFansGL {
-  /** its program begun (asked about when it is first wanted) @param {WebGL2RenderingContext} gl */
+  /** @param {WebGL2RenderingContext} gl */
   constructor(gl) {
     this.gl = gl; this.asked = false; this.ok = true; /** what is on the card @type {Baked | null} */ this.had = null;
-    const p = this.p = /** @type {WebGLProgram} */ (gl.createProgram());
-    for (const [t, s] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]])) {
-      const h = /** @type {WebGLShader} */ (gl.createShader(t)); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h);
-    }
-    gl.linkProgram(p);
+    /** @type {WebGLProgram | null} */ this.p = null;
     this.buf = gl.createBuffer(); this.vao = gl.createVertexArray(); this.tF = gl.createTexture(); this.tC = gl.createTexture();
     /** @type {Record<string, WebGLUniformLocation | null>} */ this.u = {};
     gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); }
     gl.bindVertexArray(null);
   }
+  /** its program begun, after those the ground waits on (asked about when it is first wanted) @returns {WebGLProgram} */
+  begin() {
+    if (this.p) return this.p;
+    const gl = this.gl, p = this.p = /** @type {WebGLProgram} */ (gl.createProgram());
+    for (const [t, s] of /** @type {[number, string][]} */ ([[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]])) {
+      const h = /** @type {WebGLShader} */ (gl.createShader(t)); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h);
+    }
+    gl.linkProgram(p);
+    return p;
+  }
   /** its program, once it's wanted: false if this card won't have it */
   ready() {
     if (this.asked) return this.ok;
     this.asked = true;
-    const gl = this.gl, p = this.p;
+    const gl = this.gl, p = this.begin();
     this.ok = !!gl.getProgramParameter(p, gl.LINK_STATUS) || gl.isContextLost();
     if (!this.ok) { console.warn('far fans', gl.getProgramInfoLog(p), ...(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s))); return false; }
     for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uAt', 'uCell', 'tF', 'tC']) this.u[k] = gl.getUniformLocation(p, k);

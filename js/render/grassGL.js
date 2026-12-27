@@ -176,10 +176,10 @@ function begin(gl, v, f) {
 }
 
 export class GrassGL {
-  /** its programs begun (asked about when they are first wanted) @param {WebGL2RenderingContext} gl */
+  /** @param {WebGL2RenderingContext} gl */
   constructor(gl) {
     this.gl = gl; this.ok = true; this.asked = false;
-    this.p = begin(gl, VS, FS); this.pm = begin(gl, MVS, MFS);
+    /** @type {WebGLProgram | null} */ this.p = null; /** @type {WebGLProgram | null} */ this.pm = null;
     /** @type {Land[]} */ this.lands = [];
     /** this frame's rows, how many, and where each land's start */ this.R = new Float32Array(ROOM * ROW); this.n = 0; this.starts = /** @type {number[]} */ ([]);
     this.cap = 0; this.rows = gl.createBuffer(); this.sbuf = gl.createBuffer(); this.vao = gl.createVertexArray();
@@ -194,17 +194,20 @@ export class GrassGL {
     for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribDivisor(l, 1); }
     gl.bindVertexArray(null);
   }
+  /** its programs begun, after those the ground waits on (asked about when they are first wanted) */
+  begin() { this.p ??= begin(this.gl, VS, FS); this.pm ??= begin(this.gl, MVS, MFS); }
   /** its programs, once they're wanted: false if this card won't have them */
   ready() {
     if (this.asked) return this.ok;
     this.asked = true;
+    this.begin();
     const gl = this.gl;
-    for (const p of [this.p, this.pm]) if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+    for (const p of /** @type {WebGLProgram[]} */ ([this.p, this.pm])) if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
       console.warn('grass', gl.getProgramInfoLog(p), ...(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s))); this.ok = false;
     }
     if (!this.ok) return false;
-    for (const k of ['tZ', 'tM', 'uG', 'uN', 'uMk', 'uHole', 'uCam', 'uRot', 'uLens', 'uSize', 'uTh', 'uFog', 'uUnit', 'uC', 'uSky', 'uSnow']) this.u[k] = gl.getUniformLocation(this.p, k);
-    for (const k of ['uBox', 'uHow', 'tC', 'uA', 'uB']) this.u[`m${k}`] = gl.getUniformLocation(this.pm, k);
+    for (const k of ['tZ', 'tM', 'uG', 'uN', 'uMk', 'uHole', 'uCam', 'uRot', 'uLens', 'uSize', 'uTh', 'uFog', 'uUnit', 'uC', 'uSky', 'uSnow']) this.u[k] = gl.getUniformLocation(/** @type {WebGLProgram} */ (this.p), k);
+    for (const k of ['uBox', 'uHow', 'tC', 'uA', 'uB']) this.u[`m${k}`] = gl.getUniformLocation(/** @type {WebGLProgram} */ (this.pm), k);
     return true;
   }
   /** @param {number} fmt @param {number} w @param {number} h @param {number} f @param {number} t @param {ArrayBufferView | null} D */
