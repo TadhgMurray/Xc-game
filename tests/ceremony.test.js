@@ -9,6 +9,7 @@ const { honorsAt, partHonors } = await import('../js/game/awards.js');
 const { STATE_MEDALS } = await import('../js/data/stateMedals.js');
 const { STATES, schools } = await import('../js/game/hsLeague.js');
 const { onInfield, sent, Stage, stand, unsent } = await import('../js/render/ceremony.js');
+const { DIGITS, drawRunnerFront } = await import('../js/render/frontRunner.js');
 const { RNG } = await import('../js/util.js');
 const { courseFor } = await import('../js/data/courses.js');
 const { Race } = await import('../js/sim/race.js');
@@ -136,5 +137,20 @@ test('ceremony: the last picture has the middle in the middle: the podium\'s fir
       const X = S.spots.map((a) => a[0]).sort((a, b) => a - b), seen = X.filter((a) => a <= 2 * x - X[0] + 1e-9);
       assert.ok(seen.length >= 3 && Math.abs(seen[0] + seen[seen.length - 1] - 2 * x) < 1e-9, `${key} ${W}: as much room on both sides`);
     }
+  }
+});
+test('ceremony: every stroke of every figure on a bib is as wide as the next, on whole pixels, at any size and height', () => {
+  globalThis.Path2D ??= /** @type {any} */ (class { moveTo() {} lineTo() {} quadraticCurveTo() {} closePath() {} });
+  const kit = { primary: '#123456', secondary: '#ffffff', shorts: '#111111', style: 'plain' };
+  for (let s = 16; s < 130; s += 1.75) for (const height of [1.58, 1.7, 1.83, 1.9]) for (const bib of [101, 234, 567, 890, 11, 7]) {
+    /** @type {number[][]} */ const L = []; let k = 1, col = '';
+    const g = new Proxy({}, { set: (_, p, v) => { if (p === 'fillStyle') col = v; return true; }, get: (_, p) => {
+      if (p === 'scale') return (/** @type {number} */ a) => { k *= a; };
+      return p === 'fillRect' ? (/** @type {number[]} */ ...r) => { if (col === '#1c1c22') L.push(r.map((v) => v * k)); } : () => {};
+    } });
+    drawRunnerFront(/** @type {any} */ (g), 0, 0, s, /** @type {any} */ ({ skin: '#e4b08a', hair: '#1a1512', hairStyle: 'short', height }), /** @type {any} */ (kit), { bib });
+    const w = Math.round(L[0][2]), set = new Set(L.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`));
+    for (const r of L) { assert.ok(r.every((v) => Math.abs(v - Math.round(v)) < 1e-6), `${bib} at ${s}: on whole pixels`); assert.ok(Math.abs(r[2] - w) < 1e-6 && Math.abs(r[3] - w) < 1e-6, `${bib} at ${s}: ${r}`); }
+    assert.equal(set.size, [...String(bib)].reduce((n, c) => n + DIGITS[+c].reduce((m, row) => m + [1, 2, 4].filter((b) => row & b).length, 0), 0), 'and none missing');
   }
 });
