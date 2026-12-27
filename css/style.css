@@ -1032,7 +1032,7 @@ table.res td.nw { white-space: nowrap; }
 .res-2, .res-2 > div { display: grid; gap: 22px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .res-2 .res-hero { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .res-2 .res-hero .place { font-size: clamp(84px, 9vw, 132px); } .res-2 .res-hero .time { font-size: clamp(50px, 5vw, 66px); }
-.res-2 .res-hero > .btn-row { grid-column: 1 / -1; } .res-2.barred .res-hero > .btn-row { display: none; } /* (the same button is in the bar below) */
+.res-2 .res-hero > .btn-row { grid-column: 1 / -1; } .res-2.barred .res-hero > .btn-row:not(:has(#res-share)), .res-2.barred .res-hero > .btn-row > :not(#res-share) { display: none; } /* (the same button is in the bar below) */
 .res-own { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: #e4e7f1; }
 .res-2 .report p { margin: 0 0 8px; } .res-2 .report.where p { margin: 0 0 6px; }
 .res-2 .frow .report, .res-2 .frow > .fold-in:has(.splits-fig) { padding: 0 4px; }
