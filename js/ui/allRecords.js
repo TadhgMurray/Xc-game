@@ -4,9 +4,10 @@ import { esc } from '../util.js';
 import { ENGINE } from '../sim/engine.js';
 import { DIVISIONS } from '../data/courses.js';
 import * as R from '../game/records.js';
-import { boardKey, okSame, sameKey, trackKey } from '../game/boards.js';
+import { boardKey, okSame, sameKey, trackKey, wxKey } from '../game/boards.js';
 import { board, clearMarks, hasBoards, keepMine, mine, renameMarks } from '../net/marks.js';
 import { nameIn } from './markOffer.js';
+import { IN_WX } from '../sim/forecast.js';
 import { noTag } from './playerNo.js';
 import { tableHtml } from './pageKit.js';
 
@@ -25,15 +26,16 @@ export function boardTable(rows, o) {
     rows.slice(from - 1, most).map((r, i) => line(r, i + from, o)).join('') + (own ? `<tr class="gap"><td colspan="6">⋯</td></tr>${line(own, o.at ?? 0, o)}` : ''), 'res marks');
 }
 
-/** @param {{ venue: { id: string, name: string }, div: string, D: number, trk: boolean, indoor: boolean, same?: boolean }} v */
+/** @param {{ venue: { id: string, name: string }, div: string, D: number, trk: boolean, indoor: boolean, same?: boolean, wx?: import('../data/climate.js').WxKind | '' }} v wx: in this weather only */
 export function keyOf(v) {
   const k = v.trk ? trackKey(v.indoor, v.div, v.D) : boardKey(v.venue.id, v.div, v.D);
+  if (v.wx && !v.trk && !v.same) return wxKey(k, v.wx);
   return v.same ? sameKey(k) : k;
 }
 /** @param {Board} b @param {Parameters<typeof keyOf>[0]} v */
 export function boardHtml(b, v) {
-  const o = { trk: v.trk, same: v.same, me: mine().id, at: b.me }, top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? oval : v.venue.name}, ${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk).replace(/ /g, '\u00a0')}`;
-  return `<div class="rec-card"><span class="label">${v.trk ? 'All-time best' : 'Course record'}, ${esc(what)}</span>${top
+  const o = { trk: v.trk, same: v.same, me: mine().id, at: b.me }, top = b.rows[0], oval = v.indoor ? 'Indoors' : 'Outdoors', what = `${v.trk ? oval : v.venue.name}, ${DIVISIONS[/** @type {'hsB'} */ (v.div)].short} ${R.distText(v.D, v.trk).replace(/ /g, '\u00a0')}${v.wx ? `, ${IN_WX[v.wx]}` : ''}`;
+  return `<div class="rec-card"><span class="label">${v.trk || v.wx ? 'All-time best' : 'Course record'}, ${esc(what)}</span>${top
     ? `<div class="rec-time num">${R.fmtMark(top.t, v.trk)}</div><div><b>${esc(top.n)}</b>${noTag(top.no)}${top.id === o.me ? ' <span class="tag">You</span>' : ''} <span class="muted">${esc([top.rn, top.r ? `rating ${top.r}` : ''].filter(Boolean).join(', '))}</span></div><div class="muted" style="font-size:14px">${day(top.d)}${top.e !== ENGINE ? ', older version' : ''}</div>`
     : '<p class="muted" style="margin:6px 0 0">No marks yet.</p>'}${v.same && okSame(keyOf(v)) ? '<div class="btn-row" style="margin-top:12px"><button class="btn go" data-run>Race it</button></div>' : ''}</div>
     ${b.rows.length > 1 ? `<div>${boardTable(b.rows, { ...o, from: 2 })}</div>` : ''}

@@ -3,11 +3,12 @@
 
 import { rateRace } from '../sim/rating.js';
 import { fullName } from '../sim/athlete.js';
+import { wxOf } from '../sim/forecast.js';
 import { noteRace, okLog, okRace, raceFrom, rerunSteps } from './runLog.js';
 import { dayKey, keyOfRace, okSame } from './boards.js';
 
 /** What is sent: the run, and its race, or the day whose race it was, or the Same runner board. @typedef {{ o?: import('./runLog.js').RaceNote, day?: number, same?: string, l: import('./runLog.js').RunLog }} Sent */
-/** @typedef {{ key: string, t: number, r: number | null, rn: string }} Checked */
+/** wx: the weather it was run in, where that counts @typedef {{ key: string, t: number, r: number | null, rn: string, wx?: string }} Checked */
 
 /** is it a race and a run at all? @param {any} s @returns {s is Sent} */
 export function okSent(s) {
@@ -39,5 +40,6 @@ function* again(o, s) {
   const P = /** @type {import('../sim/types.js').Runner} */ (race.player);
   /** @type {number | null} */ let r = null;
   try { r = rateRace(race)?.by.get(P.ath.id)?.pts ?? null; } catch { /* no rating for this one */ }
-  return { key: boardOf(s, () => keyOfRace(race)), t: Math.round(t * 100) / 100, r, rn: s.day != null || s.same ? '' : fullName(P.ath) };
+  const wx = s.o ? wxOf(race) : null;
+  return { ...(wx ? { wx } : {}), key: boardOf(s, () => keyOfRace(race)), t: Math.round(t * 100) / 100, r, rn: s.day != null || s.same ? '' : fullName(P.ath) };
 }
