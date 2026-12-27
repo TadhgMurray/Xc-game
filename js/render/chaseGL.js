@@ -2383,7 +2383,7 @@ export class GroundGL {
       yield;
     }
     // (what stands in a castle's rooms: from outside it is through a door that little of it is seen)
-    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
+    for (const { close } of L) if (close) { const { V, I } = meshOf([{ kind: '', name: '', faces: close, ends: [], foot: [] }], true); if (roofs) sheltered(V, I, roofs.V, roofs.I); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, beams: true, near: 70, of: 'in the rooms' }); }
     for (const { sun } of L) if (sun) { const { V, I } = meshOf([{ kind: '', name: '', faces: sun.faces, ends: [], foot: [] }], true); this.meshes.push({ ...yield* this.meshSteps(V, I, [grit, grit, grit, grit], [0, 0]), solid: true, near: 190, sunny: true, of: 'sun in the barn' }); }
   }
 

@@ -9,7 +9,7 @@ import { boxOf, inWater } from './chaseRoads.js';
 const S = 13; // numbers a corner (chaseGL.js)
 /** how far under its banks a lake lies (m) */ const UNDER = 0.3;
 /** how steep the bed goes down from the shore, at least and at most, and how deep at most */ const SLOPE = 0.12, STEEP = 0.5, DEEP = 0.7;
-/** how far under the course beside it a lake lies, and how much lower than it would at most for that (m): else it follows the land */ const BELOW = 0.15, LOWER = 0.3;
+/** how far under the course beside it a lake lies, and how much lower than it would at most for that (m): else it follows the land */ const BELOW = 0.15, LOWER = 0.4;
 /** how far a level lake's rim laps over its sheet (m) */ const LAP = 0.2;
 /** the bank: from this far in from the shore to this far out (m) */ const BANK = [-0.15, 0.45];
 /** how far in from the shore the water knows of it (chaseGL.js FS_W: the far bank mirrored) */ export const REACH = 40;

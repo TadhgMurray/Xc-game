@@ -65,7 +65,7 @@ test('water: a lake whose bed the course beside it lifts is over it all the way 
 test('water: the course beside a lake stays where it is: the lake lies under it, or follows the land where that is too deep', () => {
   // (a course 3 m wide each way along the west shore, 4.5 m from the water, this much lower than the land the lake is in)
   const W = [[1, 4, 0, 0, 160, 0, 160, 90, 0, 90]], n = 90, way = { X: new Float64Array(n).fill(-4.5), Y: Float64Array.from({ length: n }, (_, k) => k), hw: new Float64Array(n).fill(3) };
-  for (const [dip, flat] of [[0, true], [0.3, true], [0.9, false]]) {
+  for (const [dip, flat] of [[0, true], [0.3, true], [0.5, true], [0.9, false]]) {
     const was = land((x) => 3 - (x < 4 ? +dip : 0)), { G, levels } = lakeBeds(was, W, way), L = levels[0];
     assert.equal(L !== null, flat, `a dip of ${dip} m`);
     for (let y = 1; y < 89; y++) for (const x of [-7.5, -4.5, -4]) {

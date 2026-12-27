@@ -16,7 +16,7 @@ import { runAs, isSteeple, evMeters, MILE, TWO_MILE, SC2000, SC3000 } from '../d
 import { pickSpecialists, liftFront, setFront, hurdling } from '../sim/trackEvents.js';
 import { realFront } from './stateField.js';
 import { makeField, BASE_LEVEL, scoringFor, teamPool, teamFromTuple } from './fields.js';
-import { PROGRAMS, programsFor, confMembers, conferenceOf, divOf, divName } from './programs.js';
+import { PROGRAMS, programsFor, conferenceOf, divOf, divName, drawOn, confIn, seasonHas } from './programs.js';
 import { freshness, formLabel, isObj } from './training.js';
 import * as K from './career.js';
 import { UNATTACHED } from './careerMeet.js';
@@ -293,7 +293,7 @@ function stateRounds(c, st, at) {
 function collegeSchedule(c) {
   const prog = K.program(c) ?? PROGRAMS[0];
   const atHayward = prog.short === 'ORE'; // Oregon's home track is Hayward Field itself
-  const members = confMembers(prog, c.sex);
+  const members = confIn(prog, c.sex, seasonHas(/** @type {Parameters<typeof seasonHas>[0]} */ (/** @type {unknown} */ (c))));
   const hostId = members[c.season % Math.max(1, members.length)];
   const host = PROGRAMS.find((p) => p.id === hostId) ?? prog;
   const R = ncaaRegion(prog.region);
@@ -541,7 +541,7 @@ function mySide(c, cur, ev) {
 /**
  * @typedef {K.Include} Include
  * @typedef {{ tier: Tier, sex: K.Sex, meet: TrackMeet, ev: number, include: Include[], myTeam: Team,
- *   region?: string, pool?: Team[] | null, prog?: ReturnType<typeof K.program>, strength?: Partial<Record<string, number>> | null }} FieldOpts
+ *   region?: string, pool?: Team[] | null, prog?: ReturnType<typeof K.program>, strength?: Partial<Record<string, number>> | null, has?: import('./programs.js').Has }} FieldOpts
  */
 /**
  * The same field from a career-like object (the team manager passes its program as one).
@@ -549,13 +549,13 @@ function mySide(c, cur, ev) {
  * @param {TrackMeet} meet @param {number} ev @param {Include[]} include @param {RNG} rng
  */
 export const trackField = (c, meet, ev, include, rng) => trackEntrants(rng, { tier: c.tier, sex: c.sex, meet, ev, include,
-  myTeam: c.team, region: c.region, pool: meetTeams(meet, c.team.id), prog: c.tier === 'college' ? K.program(c) : null, strength: c.col?.str ?? null });
+  myTeam: c.team, region: c.region, pool: meetTeams(meet, c.team.id), prog: c.tier === 'college' ? K.program(c) : null, ...(c.tier === 'college' && c.col ? { strength: K.colStr(/** @type {K.Career} */ (c)), has: K.colHas(/** @type {K.Career} */ (c)) } : {}) });
 /**
  * The field for one event: `include` (the school's runners and the rivals) and the rest, picked
  * for the event. Team careers (teamCareer.js) build the same race on every phone from this.
  * @param {RNG} rng @param {FieldOpts} o
  */
-export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, region, pool = null, prog = null, strength = null }) {
+export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, region, pool = null, prog = null, strength = null, has = null }) {
   const have = include.reduce((s, x) => s + x.athletes.length, 0);
   const need = Math.max(2, fieldSize(meet, ev) - have);
   // a pool of runners, the best of it taken: a seeded section, or a final's qualifiers
@@ -566,7 +566,7 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
     // only a few clubs: a rival's club still fields others
     exclude: meet.clubs ? [myTeam.id] : [myTeam.id, ...include.map((x) => x.team.id)],
     ...(tier === 'hs' && meet.local ? { region, pool } : {}),
-    ...(tier === 'college' ? collegePool(meet, sex, prog, strength) : {}) });
+    ...(tier === 'college' ? collegePool(meet, sex, prog, strength, has) : {}) });
   // the event's specialists: speed for an 800, hurdling for a steeple
   const picked = pickSpecialists(f.entrants, ev, rng, need, tier);
   const real = tier === 'hs' ? realFront(meet, sex === 'F' ? 'hsG' : 'hsB', evMeters(ev)) : null;
@@ -586,12 +586,13 @@ export function trackEntrants(rng, { tier, sex, meet, ev, include, myTeam, regio
 /**
  * College meets draw on the conference, the region or the best.
  * @param {TrackMeet} meet @param {K.Sex} sex @param {FieldOpts['prog']} prog @param {FieldOpts['strength']} strength
+ * @param {import('./programs.js').Has} [has]
  */
-function collegePool(meet, sex, prog, strength) {
+function collegePool(meet, sex, prog, strength, has = null) {
   const div = divOf(prog);
-  /** @type {Pick<import('./fields.js').FieldOpts, 'strength' | 'only' | 'prefer' | 'best' | 'div'>} */
-  const o = strength ? { strength, div } : { div };
-  if (prog && meet.pool === 'conf') o.only = confMembers(prog, sex);
+  /** @type {Pick<import('./fields.js').FieldOpts, 'strength' | 'only' | 'prefer' | 'best' | 'div' | 'cols' | 'among'>} */
+  const o = { ...drawOn(sex, div, has, meet.pool === 'conf' ? null : undefined), ...(strength ? { strength } : {}) };
+  if (prog && meet.pool === 'conf') o.only = confIn(prog, sex, has);
   if (prog && meet.pool === 'region') o.prefer = programsFor(sex, div).filter((p) => ncaaRegion(p.region) === ncaaRegion(prog.region)).map((p) => p.id);
   if (prog && meet.pool === 'home') o.prefer = programsFor(sex, div).filter((p) => p.region === prog.region).map((p) => p.id);
   if (meet.pool === 'best') o.best = !!o.strength;
@@ -601,9 +602,10 @@ function collegePool(meet, sex, prog, strength) {
 /**
  * The schools in a college relay: your division's, your conference's first at its own meet (Ole Miss won a Division II
  * conference's, and Duke its championship). As many as before; a lower division's are slower.
- * @param {TrackMeet} meet @param {K.Sex} sex @param {import('./programs.js').Program | null} prog @returns {Partial<import('./fields.js').FieldOpts>}
+ * @param {TrackMeet} meet @param {K.Sex} sex @param {import('./programs.js').Program | null} prog @param {import('./programs.js').Has} [has]
+ * @returns {Partial<import('./fields.js').FieldOpts>}
  */
-export const relayPool = (meet, sex, prog) => ({ div: divOf(prog), ...(prog && meet.pool === 'conf' ? { prefer: confMembers(prog, sex) } : {}) });
+export const relayPool = (meet, sex, prog, has = null) => ({ ...drawOn(sex, divOf(prog), has), ...(prog && meet.pool === 'conf' ? { prefer: confIn(prog, sex, has) } : {}) });
 /**
  * Your school's relay at the end of the meet: you on your leg, after your own races (which cost
  * about 1%, as the second race of a double does), on your form, hurt or not.

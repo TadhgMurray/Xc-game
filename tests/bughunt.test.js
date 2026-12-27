@@ -40,7 +40,7 @@ test('recruiting: one more letter is "one more program", not "1 more programs"',
   for (const [key, place] of [['state', 1], ['nationals', 2], ['big', 1]]) c.history.push({ s: c.season, tier: 'hs', year: 3, week: 9, meet: key, key, course: 'lavern', dist: 5000, of: 150, place, time: 900 });
   const r = R.ensureRecruit(c);
   // every program but four has written already; the four are about to (interest just under 25)
-  const all = programsFor(c.sex);
+  const all = R.radar(c).filter((p) => p.div === 'D1');
   const four = all.slice(-4).map((p) => p.id);
   for (const p of all) { if (four.includes(p.id)) r.interest[p.id] = 24.99; else r.letters[p.id] = true; }
   const news = R.recruitWeek(c);
