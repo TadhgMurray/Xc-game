@@ -362,10 +362,12 @@ export class PixelPeople {
   tallest() { return this.sc.eyes ? 1.7 : 0.8; }
   /** the size a runner from behind is baked at: your own (or whoever is followed) at the very size they are, where the race goes slowly enough for
    * it to be another only now and then, so none of their pixels is drawn double; the rest in steps @param {DrawnRunner} r @param {number} kArt */
-  sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt) : pband(kArt); }
+  sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt / this.square(kArt)) * this.square(kArt) : pband(kArt); }
+  /** how many pixels wide the squares are that someone k pixels a meter is made of: the scene's (blocks), smaller far off, where they would be too few to be anyone @param {number} k */
+  square(k) { return Math.max(1, Math.min(this.sc.blocks ?? 1, Math.floor(k / 9))); }
   /** supersampling for a bake: 1x for mid/large sprites (which have pixels to spare) so more fit the frame budget @param {number} k */
   ss(k) {
-    const b = this.sc.blocks ?? 1, ss = k / b > 24 ? 1 : 2;
+    const b = this.square(k), ss = k / b > 24 ? 1 : 2;
     return { ss, cover: ss, b };
   }
   /** @param {Iterable<number>} cols */

@@ -45,9 +45,11 @@ const FINEST = 3.8e6;
 /** the same for a picture as sharp as the screen is: a dot of it to a CSS pixel, where there is a graphics card to paint so many (gpuQuant.js); artScale's still says how
  * big people are in the side view @param {number} cssW @param {number} dpr @param {number} cssH */
 export const fineScale = (cssW, dpr, cssH) => Math.max(1, Math.floor(dpr), Math.ceil(dpr * Math.sqrt((cssW * cssH) / FINEST)));
-/** how many of those dots a square of a person is across: people are pixel art still, of about as many squares on every screen
- * @param {number} cssW @param {number} dpr @param {number} cssH @param {number} A fineScale */
-export const peopleBlocks = (cssW, dpr, cssH, A) => Math.max(1, Math.round((Math.max(cssW, cssH * TALL) * dpr) / A / 800));
+/** how many of those dots a square of a person is across: people are pixel art still, in the big dots the whole picture had (artScale), everything else as sharp as it goes
+ * @param {number} bold artScale @param {number} A fineScale */
+export const peopleBlocks = (bold, A) => Math.max(1, Math.round(bold / A));
+/** and how many the side view's near trees' squares are, and the thinnest line: halfway to that @param {number} cssW @param {number} dpr @param {number} cssH @param {number} A fineScale */
+export const thingBlocks = (cssW, dpr, cssH, A) => Math.max(1, Math.round((Math.max(cssW, cssH * TALL) * dpr) / A / 800));
 
 /** @type {RGB} */
 const COOL = [22, 28, 48], WARM = [255, 243, 204];

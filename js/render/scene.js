@@ -14,7 +14,7 @@ import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, fineScale, peopleBlocks, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, fineScale, peopleBlocks, thingBlocks, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { wetShades } from './wetTrack.js';
@@ -216,7 +216,7 @@ export class Scene {
     this.sub = [0, 0];
     /** the side view's far country held still behind the course */ this.far = new FarStill();
     /** the runners held still on the screen */ this.steady = new SteadyPeople();
-    this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; /** what it would be with no graphics card (pixel.js artScale) */ this.boldPx = 1; this.fine = 1; /** @type {number} */ this.blocks = 1; this.basePpm = 0;
+    this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; /** what it would be with no graphics card (pixel.js artScale) */ this.boldPx = 1; this.fine = 1; /** @type {number} */ this.blocks = 1; /** @type {number} */ this.dots = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
     /** @type {HTMLCanvasElement | null} */ this.art = null;
     /** @type {PixelPeople | null} */ this.pp = null;
@@ -393,7 +393,7 @@ export class Scene {
     this.ctx = this.artCtx(art);
     // people are drawn on the same art grid as the world: true pixel art in both views, and a
     // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
-    this.fine = 1; /** and made of squares this many of its pixels wide */ this.blocks = A < bold ? peopleBlocks(w, dpr, h, A) : 1;
+    this.fine = 1; /** and made of squares this many of its pixels wide */ this.blocks = A < bold ? peopleBlocks(bold, A) : 1; /** its near trees in the side view, and its thinnest lines */ this.dots = A < bold ? thingBlocks(w, dpr, h, A) : 1;
     this.pp = new PixelPeople(this);
   }
   /** a canvas of art pixels' context @param {HTMLCanvasElement} c */
@@ -404,7 +404,7 @@ export class Scene {
     // no line thinner than an art pixel: a hairline was blended away to dashes by the palette pass,
     // and the dashes crawled as the view moved (tapes, lane lines, outlines)
     const lw = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'lineWidth');
-    const wide = () => this.blocks;
+    const wide = () => this.dots;
     if (lw?.get && lw.set) {
       const { get, set } = lw;
       Object.defineProperty(ctx, 'lineWidth', {
@@ -705,9 +705,9 @@ export class Scene {
     this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
     return c;
   }
-  /** how many pixels of the picture wide each of a tree's own is, h pixels tall: one, and where people are made of squares (blocks) as wide as theirs in the side view, or its
+  /** how many pixels of the picture wide each of a tree's own is, h pixels tall: one, and in the side view where people are made of squares, squares of its own (dots), or its
    * bark and leaves were a gray noise beside them; and two for one far taller than the picture @param {number} h */
-  treeSize(h) { return Math.max(this.view === 'side' ? this.blocks : 1, h > (this.art?.height ?? 0) * 1.4 ? 2 : 1); }
+  treeSize(h) { return Math.max(this.view === 'side' ? this.dots : 1, h > (this.art?.height ?? 0) * 1.4 ? 2 : 1); }
   /** a tree drawn for size band b, and kept @param {TreeSprite} spr @param {number} b */
   bandTree(spr, b) {
     // all the trees' redrawn sizes together are kept to about 16 million pixels: the ones not seen for longest go first (all of them at once, as it was, went
