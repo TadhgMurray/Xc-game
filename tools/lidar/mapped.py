@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
 from shapely import STRtree, prepare
+from shapely.affinity import translate
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import split, unary_union
 from shapely.validation import make_valid
@@ -64,7 +65,7 @@ class Course:
         s.id = i; F = json.load(open(os.path.join(HERE, 'fits', i + '.json'))); M = np.linalg.inv(np.vstack([np.array(F['A'], float), [0, 0, 1]])); KX = 111320 * math.cos(math.radians(F['lat']))
         s.E = json.load(open(os.path.join(osm, f'osm-{i}.json')))['elements']; P = s.P = np.array(json.load(open(os.path.join(plans, f'plan-{i}.json'))), float)
         s.N = {e['id']: (M @ [(e['lon'] - F['lon']) * KX, (e['lat'] - F['lat']) * 110540, 1])[:2] for e in s.E if e['type'] == 'node'}
-        s.ways = [e for e in s.E if e['type'] == 'way' and e.get('tags')]; s.points = [e for e in s.E if e['type'] == 'node' and e.get('tags')]
+        s.ways = [e for e in s.E if e['type'] == 'way' and e.get('tags')]; s.points = [e for e in s.E if e['type'] == 'node' and e.get('tags')]; s.gear = [e for e in s.points if e['tags'].get('playground')]
         s.trunks = trunks(i); d = np.roll(P[:, :2], -1, 0) - np.roll(P[:, :2], 1, 0); s.T = d / np.maximum(1e-6, np.hypot(*d.T))[:, None]; s.K = cKDTree(P[:, :2])
         s.O = js(f'js/data/osm/{i}.js', 'OSM'); had = [dens(np.array(r[3:], float).reshape(-1, 2), 2) for r in s.O['roads'] if len(r) > 6]; f = os.path.join(ROOT, f'js/data/paved/{i}.js'); hand = []
         if os.path.exists(f):  # (what is laid by hand)
@@ -87,6 +88,11 @@ class Course:
         x0, y0, x1, y1 = p.bounds if not p.is_empty else (1, 1, 0, 0); k = (q[:, 0] > x0) & (q[:, 0] < x1) & (q[:, 1] > y0) & (q[:, 1] < y1); prepare(p)
         for j in np.nonzero(k)[0]: k[j] = p.contains(Point(q[j]))
         return k
+    def photo(s, q):
+        """what the photograph has at a point, a meter and a half about it"""
+        if s.pic is None: return None
+        h, w = s.pic.shape[:2]; x = int((q[0][0] - s.box[0]) / (s.box[2] - s.box[0]) * w); y = int((s.box[3] - q[0][1]) / (s.box[3] - s.box[1]) * h)
+        return s.pic[y - 1:y + 2, x - 1:x + 2].reshape(-1, 3).mean(0) if 1 <= x < w - 1 and 1 <= y < h - 1 else None
     def color(s, q, kind, share=.5):
         """a surface's color: its usual one, halfway to what the photograph shows at these points"""
         c = np.array(BASE[kind], float)
@@ -108,6 +114,7 @@ def surface(t, k):
     return {'service': 'asphalt', 'cycleway': 'asphalt', 'footway': 'paved', 'pedestrian': 'paved', 'steps': 'paved', 'cart': 'paved', 'track': 'gravel' if t.get('tracktype') in ('grade1', 'grade2') else 'dirt'}.get(k, 'dirt')
 
 
+INTO = 9  # (a tree nearer a lot's edge than this grows beside it: the scan has its crown's middle, not its trunk; js/render/mapped.js moves it out)
 STREET = {'residential': 6, 'unclassified': 6, 'tertiary': 7, 'secondary': 8}
 
 
@@ -179,6 +186,16 @@ def corner(p):
     return best and best[1:]
 
 
+def beside(c, p):
+    """a building the course's edge runs over by a few meters (the map and the line are off by as much): the nearest place beside it. None if it's right in the way"""
+    q = dens(np.array(p.exterior.coords), 1)
+    if c.off(q).min() > 1.5: return p
+    for r in np.arange(.5, 5.6, .5):
+        for z in np.arange(16) * math.pi / 8:
+            v = np.array([math.cos(z), math.sin(z)]) * r
+            if c.off(q + v).min() > 1.5:
+                w = translate(p, *v)
+                if not len(c.bldT.query(w, 'intersects') if c.bldT is not None else []): return w
 def areas(c):
     A = []; LN = []; TH = []; n = collections.Counter(); lots = []; TR = []
     def lay(p, f, over=0, share=.5, grow=0):
@@ -197,7 +214,7 @@ def areas(c):
     def islands(p, over):  # (a tree in a lot stands in an island of grass)
         x0, y0, x1, y1 = p.bounds; prepare(p); t = c.trunks
         for q in t[(t[:, 0] > x0) & (t[:, 0] < x1) & (t[:, 1] > y0) & (t[:, 1] < y1)]:
-            if p.contains(Point(q)) and c.off(q[None])[0] > 1.6: A.append([2, c.color(q + np.random.default_rng(2).random((12, 2)) * 3 - 1.5, 'island'), over] + [r1(v) for a in np.arange(8) * math.pi / 4 for v in q + 1.5 * np.array([math.cos(a), math.sin(a)])])
+            if p.contains(Point(q)) and p.exterior.distance(Point(q)) > INTO and c.off(q[None])[0] > 1.6: A.append([2, c.color(q + np.random.default_rng(2).random((12, 2)) * 3 - 1.5, 'island'), over] + [r1(v) for a in np.arange(8) * math.pi / 4 for v in q + 1.5 * np.array([math.cos(a), math.sin(a)])])
     for e in c.ways:
         t = e['tags']; q = c.at(e)
         if t.get('leisure') == 'track' and len(q) > 8 and c.id not in OVALS and t.get('sport', 'running') in ('running', 'athletics', 'running;athletics', 'athletics;running') and c.off(dens(q, 4)).min() < REACH:
@@ -216,7 +233,7 @@ def areas(c):
             continue
         if t.get('building') not in (None, 'no', 'ruins') and c.off(dens(q, 2)).min() < 70:  # (a shed or a roof the buildings haven't got)
             p = max(polys(make_valid(Polygon(q))), key=lambda g: g.area, default=None)
-            if p is not None and 6 < p.area < 420 and c.off(dens(q, 1)).min() > 2.6 and not (c.bldT is not None and len(c.bldT.query(p, 'intersects'))):
+            if p is not None and 6 < p.area < 420 and not (c.bldT is not None and len(c.bldT.query(p, 'intersects'))) and (p := beside(c, p)):
                 h = re.match(r'[\d.]+', t.get('height', '')); r = t['building'] in ('roof', 'carport', 'canopy'); p = p.simplify(.4); n['shed'] += 1
                 TH.append(['G' if r else 'B', round(min(7, float(h[0])), 1) if h else 2.9 if r else 2.6 if p.area < 40 else 3.4] + [r1(v) for v in np.array(p.exterior.coords)[:-1].ravel()])
         am, le, go, sp = t.get('amenity'), t.get('leisure'), t.get('golf'), t.get('sport', '')
@@ -230,7 +247,7 @@ def areas(c):
             f = surface(t, 'service'); f = f or 'dirt'
             # (the race goes right over it, not along its edge: it does so on asphalt)
             L = c.P[c.inside_one(p.buffer(-1.5), c.P[:, :2])]; over = int(len(L) > 5)
-            if lay(p, f, over): lots.append(p.buffer(.5)); islands(p, over); n['parking' if am else 'plaza'] += 1; TH.extend(cars(c, p) if am else [])
+            if lay(p, f, over): lots.append(p.buffer(.5)); islands(p, over); n['parking' if am else 'plaza'] += 1; k = cars(c, p, LN if f in ('asphalt', 'paved') else None, over) if am else []; TH.extend(k)
         elif go in ('green', 'tee'): n[go] += lay(p, go, 0, .55) > 0; 
         elif go == 'bunker' or t.get('natural') == 'sand':
             if p.area > 6000: continue
@@ -238,7 +255,15 @@ def areas(c):
         elif le == 'swimming_pool' or am == 'fountain': n['pool'] += lay(p, 'pool', 0, .25) > 0
         elif le in ('playground', 'fitness_station'):
             core = p if p.area < 900 else Point(p.centroid).buffer(14).intersection(p); n['playground'] += lay(core, 'play', 0, .4) > 0; k = polys(core)
-            if k and c.off(np.array([[k[0].centroid.x, k[0].centroid.y]]))[0] > 5: thing('Y', frame(k[0])[0].sum() % 6.28, [k[0].centroid.x, k[0].centroid.y])
+            seen = [v for v in (STAND.get(c.id) or {}).get('play', []) if p.buffer(1).contains(Point(v[0], v[1]))]
+            for v in seen:
+                rgb = c.photo(np.array([v[:2]])) if v[3] * v[4] > 1.5 else None; hue = max(rgb) - min(rgb) if rgb is not None else 0
+                TH.append(['y', v[2], v[0], v[1], v[3], v[4], v[5], v[6]] + ([int(z) for z in rgb] if hue > 45 else []))
+            if not seen:  # (no scan: what the map says stands there)
+                for e in c.gear:
+                    q = c.N[e['id']]; g = GEAR.get(e['tags']['playground'])
+                    if g and p.buffer(2).contains(Point(q)): seen.append(e); TH.append(['y', round(e['id'] * 37 % 180), r1(q[0]), r1(q[1])] + g)
+            if not seen and k and c.off(np.array([[k[0].centroid.x, k[0].centroid.y]]))[0] > 5: thing('Y', frame(k[0])[0].sum() % 6.28, [k[0].centroid.x, k[0].centroid.y])
         elif le == 'pitch':
             mid, u, hl, hw, full = frame(p); v = np.array([-u[1], u[0]]); on = lambda a, b: mid + u * a + v * b; sp0 = sp.split(';')[0]; ang = math.atan2(u[1], u[0])
             if sp0 in ('tennis', 'basketball', 'pickleball', 'multi', 'paddle_tennis', 'padel', 'netball', 'handball', 'futsal') and t.get('surface') not in ('grass', 'sand', 'clay') and p.area < 9000:
@@ -289,26 +314,60 @@ def areas(c):
     return A, LN, TH, n, lots
 
 
-def cars(c, p):
+def cars(c, p, LN, over=0):
     """the cars of race day: rows of stalls down the lot, most of them full, the nearest to the course first"""
-    mid, u, hl, hw, full = frame(p); v = np.array([-u[1], u[0]]); q = p.buffer(-1.6); L = []; row = 0
+    mid, u, hl, hw, full = frame(p); v = np.array([-u[1], u[0]]); q = p.buffer(-.7); L = []; row = 0; marks = []; laid = None if over else p.difference(c.strip) if c.strip is not None else p
+    if laid is not None: prepare(laid)
     if q.is_empty: return []
-    prepare(q); y = -hw + 3.2
-    while y < hw - 2:
+    prepare(q); y = -hw + 2.9 if hw > 5 else 0
+    while y < hw - 2 or not row:
         for x in np.arange(-hl + 2, hl - 1.5, 2.75):
             m = mid + u * x + v * y; a, b = m - v * 1.9, m + v * 1.9
-            if q.contains(Point(a)) and q.contains(Point(b)): L.append((m, math.atan2(v[1], v[0])))
-        row += 1; y += 5.2 if row % 2 else 11.2  # (two rows nose to nose, then the way between)
+            if q.contains(Point(a)) and q.contains(Point(b)):
+                L.append((m, math.atan2(v[1], v[0])))
+                if over or (laid and laid.contains(Polygon([m + u * j + v * k for j, k in ((-1.4, -2.4), (1.4, -2.4), (1.4, 2.4), (-1.4, 2.4))]).buffer(.2))): marks.append((row, x, m))  # (where the course's grass lies over the lot, no line)
+        row += 1; y += 11.2 if row % 2 else 5  # (a row along the edge, the way between, two nose to nose)
     if not L: return []
+    if LN is not None and len(L) > 3:  # (their painted lines, a run of stalls at a time: how many, from the first one's side, and which way)
+        run = []
+        for j, (r, x, m) in enumerate(marks + [(-1, 0, mid)]):
+            if run and (r != run[-1][0] or x - run[-1][1] > 3):
+                a = run[0][2] - u * 1.375
+                if c.off(np.array([k[2] for k in run])).min() < 90: LN.append([-len(run), '#d3d4cf', r1(a[0]), r1(a[1]), round(math.degrees(math.atan2(u[1], u[0])), 1)])
+                run = []
+            run.append((r, x, m))
     P = np.array([m for m, _ in L]); o = c.off(P); h = np.abs(np.sin(P[:, 0] * 12.9898 + P[:, 1] * 78.233) * 43758.5453) % 1; k = [j for j in np.argsort(o) if 3 < o[j] < 90 and h[j] < .72 and not c.inside(c.bldT, c.blds, P[j:j + 1])[0]][:45]
-    return [['C', round(math.degrees(L[j][1]) + (180 if h[j] < .3 else 0)) % 360, r1(P[j, 0]), r1(P[j, 1])] for j in k]
+    out = [['C', round(math.degrees(L[j][1]) + (180 if h[j] < .3 else 0)) % 360, r1(P[j, 0]), r1(P[j, 1])] for j in k]
+    return out
 
 
+STAND = json.load(open(os.path.join(HERE, 'standing.json'))) if os.path.exists(os.path.join(HERE, 'standing.json')) else {}
+GEAR = {'swing': [2.2, .9, 2.4, .5], 'structure': [2.8, 1.7, 3.7, .7], 'climbingframe': [1.4, 1.3, 2.6, .8], 'climbingwall': [1.4, .4, 2.5, 1], 'slide': [.9, .8, 2.4, 1], 'playhouse': [.9, .9, 2, 1], 'springy': [.4, .3, .9, 1], 'seesaw': [1.7, .3, .9, 1], 'balancebeam': [1.8, .3, .7, 1]}
+USUAL = {'E': 31, 'e': 10, 'l': 5.6, 'm': 17}
+def height(c, k, q, t, line):
+    """a pole's: as the scan has it (standing.py), as the map says, as the others there, or by the line's volts"""
+    v = np.array((STAND.get(c.id) or {}).get('tall') or [1e6, 1e6, 0], float).reshape(-1, 3); d = np.hypot(*(v[:, :2] - q).T)
+    if d.min() < .3: return float(v[d.argmin(), 2])
+    m = re.match(r'[\d.]+', t.get('height', ''))
+    if m and m[0] != '.': return min(75, max(2.5, float(m[0])))
+    lo, hi = {'E': (9, 75), 'e': (5, 24), 'l': (2.6, 14), 'm': (7, 45)}[k]; near = [z for z, w in zip(v[:, 2], d) if w < 400 and lo < z < hi and k in 'Ee']
+    if near: return float(np.median(near))
+    volts = [int(z) for z in re.findall(r'\d+', (line or {}).get('voltage', ''))]
+    return (18 if max(volts) < 1e5 else 26 if max(volts) < 2e5 else 38) if k == 'E' and volts else USUAL[k]
+def rare(i, c, TH):
+    """one car in a lot by the course that you don't see every day (js/render/yard.js odd): the one best seen coming along it, if any is near enough"""
+    C = [t for t in TH if t[0] == 'C']
+    if not C: return
+    P = c.P[::2, :2]; D = np.gradient(P, axis=0); D /= np.maximum(1e-6, np.hypot(*D.T))[:, None]; best = (9, None)
+    for t in C:
+        v = np.array(t[2:4]) - P; a = (v * D).sum(1); b = v[:, 1] * D[:, 0] - v[:, 0] * D[:, 1]; w = np.where((a > 9) & (a < 26), np.abs(np.abs(b / np.maximum(a, 1)) - .45) * 8 + np.abs(a - 14) * .4 + (b < 0), 1e9).min()
+        if w < best[0]: best = (w, t)
+    if best[1]: best[1].append(1 + sorted(f[:-5] for f in os.listdir(os.path.join(HERE, 'fits'))).index(i) % 8)
 POINTS = [('E', 'power', ('tower',)), ('e', 'power', ('pole', 'portal')), ('l', 'highway', ('street_lamp',)), ('u', 'amenity', ('waste_basket', 'waste_disposal', 'recycling')), ('i', 'information', ('board', 'map', 'terminal')), ('q', 'amenity', ('drinking_water',)),
           ('S', 'highway', ('stop',)), ('p', 'golf', ('pin',)), ('Q', 'emergency', ('fire_hydrant',)), ('m', 'man_made', ('mast', 'communications_tower')), ('o', 'barrier', ('bollard',)), ('Y', 'leisure', ('playground',)), ('D', 'sport', ('disc_golf',)), ('J', 'information', ('guidepost',)), ('W', 'highway', ('bus_stop',))]
 def things(c):
     T = []; n = collections.Counter()
-    lines = [(np.array(c.at(e)), e) for e in c.ways if e['tags'].get('power') in ('line', 'minor_line')]
+    lines = [(np.array(c.at(e)), e) for e in c.ways if e['tags'].get('power') in ('line', 'minor_line')]; poles = {}
     for e in c.points:
         t = e['tags']; k = next((k for k, key, vs in POINTS if t.get(key) in vs), None)
         if not k or (k == 'm' and t.get('tower:type') not in (None, 'lighting')): continue
@@ -320,12 +379,14 @@ def things(c):
             if w is not None: j = int(np.hypot(*(w - q).T).argmin()); d = w[min(len(w) - 1, j + 1)] - w[max(0, j - 1)]; a = math.atan2(d[1], d[0])
         if k in 'lS': d_, j_ = c.had.query(q); g = c.had.data[j_] - q; a = math.atan2(g[1], g[0]) if d_ < 25 else a
         if c.inside(c.bldT, c.blds, q[None])[0]: continue
-        T.append([k, round(math.degrees(a)) % 360, r1(q[0]), r1(q[1])]); n[k] += 1
+        z = []
+        if k in USUAL: z = [round(height(c, k, q, t, next((e['tags'] for w, e in lines if len(w) > 1 and np.hypot(*(w - q).T).min() < .5), None)), 1)]; poles[r1(q[0]), r1(q[1])] = z[0]
+        T.append([k, round(math.degrees(a)) % 360, r1(q[0]), r1(q[1])] + z); n[k] += 1
     for w, e in lines:  # (its wires, from one to the next, as far as they are near)
         big = e['tags']['power'] == 'line'; run = []
         for p in list(w) + [None]:
             if p is not None and c.off(p[None])[0] < STANDS['X' if big else 'x']: run.append(p); continue
-            if len(run) > 1: T.append(['X' if big else 'x', 24 if big else 9] + [r1(v) for q in run for v in q]); n['wires'] += 1
+            if len(run) > 1: T.append(['X' if big else 'x', [poles.get((r1(q[0]), r1(q[1]))) or round(height(c, 'E' if big else 'e', q, {}, e['tags']), 1) for q in run]] + [r1(v) for q in run for v in q]); n['wires'] += 1
             run = []
     for e in c.ways:
         if e['tags'].get('leisure') == 'bleachers' and len(c.at(e)) > 3:
@@ -342,7 +403,7 @@ def audit(c, W, A, LN, TH):
     """what the map has within 60 m of the course by kind: how many (or how many m), and how many of them are drawn: anywhere in the game's data"""
     near = 60; R = collections.defaultdict(lambda: [0, 0, []]); P = [np.array(a[4:]).reshape(-1, 2) for a in W] + [np.array(a[3:]).reshape(-1, 2) for a in A]
     got = cKDTree(np.vstack([dens(np.vstack([p, p[:1]]) if k >= len(W) else p, 1.5) for k, p in enumerate(P)] + [[[1e6, 1e6]]])); poly = [Polygon(p).buffer(1) for p in P[len(W):] if len(p) > 2]; pt = STRtree(poly) if poly else None
-    th = cKDTree(np.array([t[2:4] for t in TH if len(t) == 4 or t[0] == 'L'] + [[1e6, 1e6]], float)); ln = cKDTree(np.vstack([dens(np.array(l[2:]).reshape(-1, 2), 2) for l in LN] + [[[1e6, 1e6]]]))
+    th = cKDTree(np.array([t[2:4] for t in TH if t[0] not in 'BGvxXc'] + [[1e6, 1e6]], float)); ln = cKDTree(np.vstack([dens(np.array(l[2:]).reshape(-1, 2), 2) for l in LN if l[0] > 0] + [[[1e6, 1e6]]]))
     f = os.path.join(ROOT, f'js/data/fences/{c.id}.js'); fe = js(f'js/data/fences/{c.id}.js', 'FENCES') if os.path.exists(f) else []; fl = cKDTree(np.vstack([dens(np.array(q[2:], float).reshape(-1, 2), 1.5) for q in fe if len(q) > 3] + [[[1e6, 1e6]]])); bt = c.bldT
     shed = [Polygon(np.array(t[2:]).reshape(-1, 2)).buffer(.5) for t in TH if t[0] in 'BG']
     drawn = lambda q, m: (got.query(q)[0] < m) | (c.had.query(q)[0] < m + 1.5) | c.inside(pt, poly, q)
@@ -410,7 +471,8 @@ def main():
     ids = o.ids or sorted(f[4:-5] for f in os.listdir(o.osm) if f.startswith('osm-') and f.endswith('.json')); total = collections.Counter()
     for i in ids:
         c = Course(i, o.osm, o.plans); A, LN, TH, n, lots = areas(c); W, m = ways(c, (STRtree(lots), lots) if lots else (None, [])); T, k = things(c); n += m; n += k; total += n
-        TH = [t for t in TH + T if len(t) != 4 or t[0] in 'EepmA' or c.off(np.array([t[2:4]], float))[0] < STANDS[t[0]]]
+        TH = [t for t in TH + T if t[0] in 'EepmABGvxXcLy' or c.off(np.array([t[2:4]], float))[0] < STANDS[t[0]]]
+        rare(i, c, TH)
         f = os.path.join(ROOT, 'js/data/mapped', i + '.js'); D = {'WAYS': W, 'AREAS': A, 'LINES': LN, 'THINGS': TH}
         if any(D.values()): open(f, 'w').write(f'// {i}: what the map has by the course besides its streets and buildings (tools/lidar/mapped.py; OpenStreetMap contributors, ODbL)\n' + ''.join(f'/** @type {{any[][]}} */ export const {k} = {json.dumps(v, separators=(",", ":"))};\n' for k, v in D.items()))
         elif os.path.exists(f): os.remove(f)

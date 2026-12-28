@@ -77,13 +77,22 @@ test('what the map has beside a course is drawn there: paths, lots, fields, buil
 });
 
 test('nothing of it stands or is laid where it cannot be', async () => {
-  assert.deepEqual(fs.readdirSync(new URL('../js/data/mapped', import.meta.url)).map((f) => f.slice(0, -3)).sort(), Object.keys(MAPPED_OF).sort());
+  assert.deepEqual(fs.readdirSync(new URL('../js/data/mapped', import.meta.url)).map((f) => f.slice(0, -3)).sort(), Object.keys(MAPPED_OF).sort()); let odds = 0;
   for (const id of Object.keys(MAPPED_OF)) {
-    const M = await MAPPED_OF[id]();
+    const M = await MAPPED_OF[id](); let odd = 0;
     for (const [f, col, w, , ...v] of M.WAYS) assert.ok(f >= 0 && f < 4 && /^#[0-9a-f]{6}$/.test(col) && w > 0.5 && w <= 12 && v.length >= 4 && v.length % 2 === 0 && v.every(Number.isFinite), `${id}: a way`);
     for (const [f, col, , ...v] of M.AREAS) assert.ok(f >= 0 && f < 4 && /^#[0-9a-f]{6}$/.test(col) && v.length >= 6 && v.length % 2 === 0 && v.every(Number.isFinite), `${id}: an area`);
-    for (const [k, ...v] of M.THINGS) assert.ok('CKOHYAEelmuiqSpQoDJWLvxXBGc'.includes(k) && v.every(Number.isFinite), `${id}: a thing (${k})`);
+    for (const [k, h, ...v] of M.THINGS) {
+      assert.ok('CKOHYAEelmuiqSpQoDJWLvxXBGcy'.includes(k) && v.every(Number.isFinite), `${id}: a thing (${k})`);
+      // (wires: how tall the pole at each point is; a pole, how tall it is itself)
+      if (k === 'x' || k === 'X') assert.ok(Array.isArray(h) && h.length * 2 === v.length && h.every((/** @type {number} */ z) => z >= 5 && z <= 75), `${id}: a wire's poles ${h}`); else assert.ok(Number.isFinite(h), `${id}: a thing (${k})`);
+      if ('Eelm'.includes(k)) assert.ok(v[2] >= 2.5 && v[2] <= 75, `${id}: a pole (${k}) ${v[2]} m tall`);
+      if (k === 'C' && v.length > 2) odd++;
+    }
+    for (const [w, , ...v] of M.LINES) assert.ok(v.every(Number.isFinite) && (w > 0 ? v.length >= 4 && v.length % 2 === 0 : Number.isInteger(w) && v.length === 3), `${id}: a line`);
+    assert.ok(odd <= 1, `${id}: ${odd} odd cars`); odds += odd;
   }
+  assert.ok(odds > 40, `${odds} odd cars`);
 });
 
 /** the shortest way from a point to a segment */

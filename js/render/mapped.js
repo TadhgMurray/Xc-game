@@ -77,12 +77,18 @@ export function mappedGround(id, over) {
   return I.length ? { V, I, on } : null;
 }
 
+/** a row of parking stalls' lines: how many (less than 0), color, where the first begins, which way they go @param {any[]} row @returns {any[][]} */
+function stalls([n, color, x, y, deg]) {
+  const a = (deg * Math.PI) / 180, u = [Math.cos(a), Math.sin(a)], out = [];
+  for (let i = 0; i <= -n; i++) { const p = [x + u[0] * i * 2.75, y + u[1] * i * 2.75]; out.push([0.11, color, p[0] + u[1] * 2.4, p[1] - u[0] * 2.4, p[0] - u[1] * 2.4, p[1] + u[0] * 2.4]); }
+  return out;
+}
 /** Its painted lines: as paintMesh's in chaseGL.js (each corner with which way its edge is, and half its width). @param {string} id @returns {{ V: number[], I: number[], on: number[] } | null} */
 export function mappedLines(id) {
   const M = of(id);
   if (!M?.LINES.length) return null;
   /** @type {number[]} */ const V = [], /** @type {number[]} */ I = [];
-  for (const a of M.LINES) {
+  for (const row of M.LINES) for (const a of row[0] < 0 ? stalls(row) : [row]) {
     const P = points(a, 2), S = sides(P), h = a[0] / 2, c = rgbOf(a[1]);
     P.forEach(([x, y], i) => {
       for (const e of [-1, 1]) V.push(x + S[i][0] * e * h, y + S[i][1] * e * h, 0, c[0], c[1], c[2], 0, 0, 0, 0, S[i][0] * e, S[i][1] * e, h);
@@ -140,14 +146,28 @@ function apart(q, i, x, y) {
   const dx = q[i + 2] - q[i], dy = q[i + 3] - q[i + 1], t = Math.max(0, Math.min(1, ((x - q[i]) * dx + (y - q[i + 1]) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(q[i] + dx * t - x, q[i + 1] + dy * t - y);
 }
-/** Where a trunk goes that the scan has in the middle of a path: beside it. @param {string} id @param {number} x @param {number} y @returns {[number, number]} */
+/** how near a lot's edge (m) a tree the scan has in it really grows beside it: the scan has its crown's middle (tools/lidar/mapped.py INTO) */
+const INTO = 9;
+/** Where a trunk goes that the scan has in the middle of a path, or just inside a parking lot or a court: beside it. @param {string} id @param {number} x @param {number} y @returns {[number, number]} */
 export function besidePath(id, x, y) {
   const M = of(id), L = M && squaresOf(M).get(sq(Math.floor(x / SQ), Math.floor(y / SQ)));
-  if (L) for (const q of L) if (q.length === 5) {
+  if (!L) return [x, y];
+  for (const q of L) if (q.length === 5) {
     const d = apart(q, 0, x, y), to = q[4] + 0.45;
     if (d >= to || q[4] > 2.5) continue;
     const l = Math.hypot(q[2] - q[0], q[3] - q[1]) || 1, nx = -(q[3] - q[1]) / l, ny = (q[2] - q[0]) / l, o = (x - q[0]) * nx + (y - q[1]) * ny, k = (o < 0 ? -to : to) - o;
     return [x + nx * k, y + ny * k];
+  }
+  if (L.some((q) => q.length > 5)) for (const a of M.AREAS) {
+    if (a[0] !== 0 || a.length < 9) continue;
+    let inside = false, near = Infinity; const at = [x, y], n = a.length;
+    for (let i = 3, j = n - 2; i + 1 < n; j = i, i += 2) {
+      const ax = a[j], ay = a[j + 1], bx = a[i], by = a[i + 1];
+      if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+      const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), px = ax + dx * t, py = ay + dy * t, d = Math.hypot(px - x, py - y);
+      if (d < near) { near = d; const k = (d + 0.7) / (d || 1); at[0] = x + (px - x) * k; at[1] = y + (py - y) * k; }
+    }
+    if (inside) return near < INTO ? [at[0], at[1]] : [x, y];
   }
   return [x, y];
 }

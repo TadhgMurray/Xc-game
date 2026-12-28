@@ -2,7 +2,7 @@
 // standing on the ground as drawn, open wherever the race goes through.
 
 import { rgbOf } from './solids.js';
-import { bleachers, yardClear, yardLine, yardThing } from './yard.js';
+import { bleachers, yardClear, playPiece, yardLine, yardThing } from './yard.js';
 
 /** @typedef {import('./solids.js').P3} P3 */
 /** a chain-link fence's gray, iron, boards, rails, a wall's and a sound wall's blocks and their caps, a hedge, a guard rail */
@@ -26,8 +26,9 @@ export function* fenceSteps(S, list, land, clear) {
     if (kind === 'P') { solar(S, h, c, land, `solar ${i}`); yield; continue; }
     if (kind === 'L') { const [x, y, l, w] = c; if ([-1, -0.5, 0, 0.5, 1].every((t) => clear(x + Math.cos((h * Math.PI) / 180) * l * t, y + Math.sin((h * Math.PI) / 180) * l * t, w + 0.8))) bleachers(S, (h * Math.PI) / 180, [x, y, 0], l, w, land, i, false); continue; }
     if ('vxXBG'.includes(kind)) { yardLine(S, kind, h, c, land, clear, i); yield; continue; }
-    if (c.length === 2 && kind in YARD) { if (yardClear(kind, (h * Math.PI) / 180, c[0], c[1], clear)) {
-      yardThing(S, kind, (h * Math.PI) / 180, [c[0], c[1], land(c[0], c[1])], i, land);
+    if (kind === 'y') { playPiece(S, h, c, land, clear, i); if (!(++n % 8)) yield; continue; }
+    if (kind in YARD && c.length < 4) { if (yardClear(kind, (h * Math.PI) / 180, c[0], c[1], clear)) {
+      yardThing(S, kind, (h * Math.PI) / 180, [c[0], c[1], land(c[0], c[1])], i, land, c[2]);
       if (LOW.has(kind)) for (const f of S.cur.faces) f.fine = true; // (a few pixels past half a kilometer: drawn no further than the rails are)
     }
       if (!(++n % 24)) yield; continue; }
