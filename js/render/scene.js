@@ -192,6 +192,7 @@ export class Scene {
     /** @type {SceneRunner | null} your own best run, drawn and nothing more (js/game/ghost.js) */ this.ghost = null;
     /** @type {SceneRunner | null} the one to beat, tagged (js/game/raceRival.js) */ this.rival = null;
     /** @type {number | null} */ this.fixedS = null;
+    /** the behind view's lens up over the course, how far along it (race m), before a race: flyCam.js @type {number | null} */ this.fly = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
     /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
@@ -344,7 +345,7 @@ export class Scene {
     this.swapRace(race);
     this.lying = lying; this.wetAt0 = race.track.wet;
     this.ex = 1.5; this.exSnap = false; this.zoom = this.zoomTarget = 1; this.time = this.dtLast = 0; this.frameNo = 0; this.landY = this.landWas = 0;
-    this.gaze = 0; this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = null; this.sunE = null;
+    this.gaze = 0; this.timeScale = 1; this.hideBottom = 0; this.labels = 'auto'; this.fixedS = this.fly = null; this.sunE = null;
     this.tagLo = new WeakMap(); this.steady = new SteadyPeople(); this.far = new FarStill(); this.sub = [0, 0];
     this.treeAt = -1; this.treeMs = 0; this.treeBig = false;
     // (the people's pictures made afresh, and the colors kept for them: left from the race before, more of the land's shades
@@ -1461,6 +1462,7 @@ export class Scene {
   }
   /** the name tags over the runners @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} [dt] */
   drawLabels(ctx, s0, s1, dt = 0.016) {
+    if (this.fly != null) return; // (the course looked over: nobody is racing yet)
     if (this.staged) { this.staged.tag(ctx); return; }
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];

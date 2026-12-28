@@ -6,6 +6,7 @@ import { esc, clamp, fmtTime, ordinal, effPct } from '../util.js';
 import { shortName, wholeReserve, kickWord, kindWord } from '../sim/athlete.js';
 import { DIP_M } from '../sim/race.js';
 import { statusHtml } from './facts.js';
+import { helpWith } from './firstRace.js';
 import { barsOf } from './bars.js';
 import { setHtml, setText } from './patch.js';
 import { steepleCue } from '../sim/trackEvents.js';
@@ -25,7 +26,7 @@ import { $, $$, ctrlOf } from './screenTypes.js';
  * What the status line remembers between frames.
  * @typedef {{ contact: number, startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, speed?: number }} Memo
  */
-/** @typedef {{ race: Race, state: Memo, assist: Assist, ghost?: import('../game/ghost.js').Ghost | null,
+/** @typedef {{ race: Race, state: Memo, assist: Assist, first?: boolean, ghost?: import('../game/ghost.js').Ghost | null,
  *   rival?: import('../game/raceRival.js').Rival | null, targets?: import('../game/targets.js').Targets | null }} Ctx */
 
 // The climb or descent you're on: how steep, and how far to the top or bottom.
@@ -168,8 +169,8 @@ function jumpOrTarget(c, P, st) {
 function trouble(c, P, autoStart) {
   const { state } = c, st = [];
   if (P.fall) st.push('<span class="warn">Down, getting back up</span>');
-  else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push('<span class="warn">Tight in here, find room</span>');
-  if (autoStart && !startOver(c, P)) st.push('<span class="kick">Get out fast</span>');
+  else if (steady(P, 'contact', c.assist !== 'none' && state.contact > 0.12, c.race.t, state.speed)) st.push(`<span class="warn">Tight in here, find room${c.first ? helpWith('steer') : ''}</span>`);
+  if (autoStart && !startOver(c, P)) st.push(`<span class="kick">Get out fast${c.first ? helpWith('push') : ''}</span>`);
   return st;
 }
 
@@ -201,7 +202,7 @@ function closing(c, P, st, autoStart, cs) {
   const { race, assist } = c;
   // (where the race asks the player to kick, its card says so, and once is enough: sim/moments.js; auto pace isn't asked)
   const asked = race.moments && !ctrlOf(P).auto;
-  if (assist === 'full' && !asked && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push('<span class="kick">Kick now</span>');
+  if (assist === 'full' && !asked && race.kickFeasible(P) && race.legEnd(P) - P.s < 900 && !ctrlOf(P).surge && !ctrlOf(P).kick) st.push(`<span class="kick">Kick now${c.first ? helpWith('surge') : ''}</span>`);
   if (assist !== 'none' && race.D - P.s < 30 && P.dipAt == null && race.runners.some((q) => q !== P && Math.abs(q.s - P.s) < 2.5)) {
     st.push('<span class="kick">It\'s close: tap Dip a stride out</span>');
   }
@@ -227,19 +228,19 @@ function ahead(c, P, st) {
   const j = steepleCue(race, P, assist); // steeplechase: the next barrier (one countdown to it: the jump's, once that's up, and none to one just jumped)
   if (j && !tapSaid(race, P, c.state.speed) && (j.cls === 'warn' || !jumpCue(race, P, c.state.speed))) st.unshift(`<span class="${j.cls}">${esc(j.text)}</span>`);
   if (steady(P, 'draft', P.draft, race.t, c.state.speed)) st.push('<span>Drafting</span>');
-  if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push('<span class="warn">Boxed in</span>');
-  if (P.bonk) st.push('<span class="warn">Blown up, ease off</span>');
+  if (steady(P, 'blocked', P.blocked, race.t, c.state.speed)) st.push(`<span class="warn">Boxed in${c.first ? helpWith('steer') : ''}</span>`);
+  if (P.bonk) st.push(`<span class="warn">Blown up, ease off${c.first ? helpWith('ease') : ''}</span>`);
   // on a track every bend is the same, so the reminder stops after the first two laps
   if (assist !== 'none' && P.s > 200 && !(race.course.track && P.s > 2 * race.course.lap)) bend(race, P, st);
   wind(c, P, st);
 }
 /** the wind where you are @param {Ctx} c @param {Runner} P @param {string[]} st */
-function wind({ race, assist, state }, P, st) {
+function wind({ race, assist, state, first }, P, st) {
   const draft = steady(P, 'draft', P.draft, race.t, state.speed);
   const w = /** @type {Float32Array} */ (race.track.head)[race.track.idx(P.s)];
   let tuck = assist !== 'none' ? ', tuck in' : '';
   if (draft) tuck = ', tucked in';
-  if (w > 1.2) st.push(`<span class="${draft ? '' : 'warn'}">Headwind${tuck}</span>`);
+  if (w > 1.2) st.push(`<span class="${draft ? '' : 'warn'}">Headwind${tuck}${first && !draft && tuck ? helpWith('follow') : ''}</span>`);
   else if (w < -1.2) st.push('<span>Tailwind</span>');
 }
 

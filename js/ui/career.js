@@ -213,16 +213,18 @@ const placeOf = ({ name, place = '' }) => (place.startsWith(`${name}, `) ? place
 /** @param {Career} c @param {Week} W */
 function weekHead(c, W) {
   const meet = W.meet, end = W.raceWeek ? PR.lastRace(c, meet, !!W.nextMeet) : '';
-  if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>`;
+  if (!meet) return `<h3>${W.trk && c.wi < 2 ? 'Winter training' : 'Training week'}</h3><p style="margin:4px 0 0" class="muted">${nextMeetLine(c)}</p>${needHtml(c, null)}`;
   const said = end ? `<p class="selline"><b>${end}.</b> ${c.ath.injury > 0 ? '' : esc(PR.whoCame(c))}</p>` : ''; // (nobody comes to a race you miss hurt)
-  if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + said;
+  if (W.trk && W.raceWeek) return trackMeetHead(c, meet, W.ten, W.going) + needHtml(c, meet) + said;
   if (W.raceWeek) {
     const course = courseAt(meet.course), fc = K.meetForecastFor(c, meet), dk = K.divFor(c.tier, c.sex), at = course ? meetTimeText(meet.name, course, meetDistance(meet, course, dk, c.sex), dk) : '';
     return `<h3>${esc(meet.name)}</h3><div class="wk-where">${esc(course?.name ?? courseName(meet.course))}${course?.place ? `, ${esc(placeOf(course))}` : ''}, ${fieldLine(meet)}, ${at && `${at}, `}${fcText(fc, course ?? { temp: 12, weather: 'clear' })}.${inJv(c, meet) ? ' <span class="tag">JV race</span>' : meet.champ ? ' <span class="tag red">Championship</span>' : ''}${c.tier === 'college' ? ` <span class="tag">${meet.open ? 'Open meet' : 'Varsity seven'}</span>` : ''} ${course ? fcMore(fc, course) : ''}</div>${inJv(c, meet) ? '' : wayHtml(wayLine(meet))}` + said;
   }
   const why = whyNotState(c, meet);
-  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${why ? `${esc(why)} This is a training week.` : 'Not qualified. Training week.'}</p>`;
+  return `<h3>${esc(meet.name)}</h3><p style="margin:4px 0 0" class="muted">${why ? `${esc(why)} This is a training week.` : 'Not qualified. Training week.'}</p>${needHtml(c, null)}`;
 }
+/** the time that gets you to nationals, and yours @param {Career} c @param {import('../game/career.js').Meet | null} meet */
+const needHtml = (c, meet) => { const t = c.part === 'track' ? T.needLine(c, meet) : ''; return t ? `<p class="selline need">${esc(t)}</p>` : ''; };
 
 /** @param {Program} prog */
 const coachName = (prog) => prog.coach.split(' ')[1];

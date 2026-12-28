@@ -824,6 +824,30 @@ function updateList(c) {
 /** @param {TCareer} c */
 export const listStatus = (c) => (c.tier === 'college' ? listRows(c, LIST(c)) : []);
 
+/**
+ * The time that gets you to nationals and your best this season, in a line: a college runner's in each race week until they're on the list, a high
+ * schooler's at State, where it counts; and once more in the week after the last chance, with how close it was. '' when there is nothing to say.
+ * @param {TCareer} c @param {TrackMeet | null} meet this week's, if you race in it
+ */
+export function needLine(c, meet) {
+  if (c.part !== 'track' || c.tier === 'pro' || c.ath.injury > 0) return '';
+  const L = c.tier === 'college' ? LIST(c) : null, ind = I.isIndoor(c), key = L ? (ind ? 'iconf' : 'tconf') : ind ? 'istate' : 'tstate';
+  const at = c.sched.findIndex((x) => x.type === 'meet' && x.meet.key === key), end = c.sched[at], over = c.wi === at + 1;
+  if (end?.type !== 'meet' || c.wi > at + 1 || (!meet && !over) || (!L && c.wi < at) || c.qual[L?.key ?? key]) return '';
+  if (over && c.sched[c.wi].type === 'meet' && meet) return '';
+  const to = c.sched.find((x) => x.type === 'meet' && x.meet.needs === key), name = L ? L.name : to?.type === 'meet' ? to.meet.name : '';
+  const S = (ind ? I.INDOOR_STANDARDS : STANDARDS).nats[K.divFor(c.tier, c.sex)], list = L ? listRows(c, L) : [];
+  const rows = (L ? seasonEvents(c) : runsAt(end.meet, seasonEvents(c), c.sex).run).flatMap((ev) => {
+    const std = L ? list.find((x) => x.ev === ev)?.std : S?.[ev];
+    return std ? [{ ev, std, sb: seasonBest(c, ev)?.time ?? null }] : [];
+  });
+  if (!rows.length || !name) return '';
+  const what = (/** @type {number} */ ev) => (rows.length > 1 ? `${eventName(ev)} ` : ''), the = L && !ind ? 'the ' : '';
+  if (over) return `${the ? 'The ' : ''}${name} took ${rows.map((x) => `${what(x.ev)}${fmtMark(x.std)}${x.sb ? `, and your best was ${fmtMark(x.sb)}` : ''}`).join('; ')}.`;
+  const best = rows.map((x) => `${what(x.ev)}under ${fmtMark(x.std)}, ${x.sb ? `your best is ${fmtMark(x.sb)}` : 'no time yet'}`).join('; ');
+  return `${c.wi === at && L ? 'Last chance for' : 'For'} ${the}${name}: ${L ? '' : `top ${end.meet.qualify?.top ?? 3}, or `}${best}.`;
+}
+
 /** After the last race of a meet: qualifying, the meet summary, the diary. @param {TCareer} c @param {TrackMeet} meet */
 export function finishTrackMeet(c, meet) {
   const t = ensureTrack(c);

@@ -591,6 +591,15 @@ export function trackField(rng, ev, tier, opts) {
   return { teams, entrants };
 }
 
+/** the course flown over from the atlas (coursePreview.js), with a few teams on its line @param {string} id @param {number} D */
+async function lookOver(id, D) {
+  const course = courseOf(id); if (!course) return;
+  const { openPreview } = await import('./coursePreview.js'), page = $('#scr-page');
+  if (!$opt('#a-map', page)) return; // (left by now)
+  const f = fieldOf(new RNG(hashStr(id)), { divKey: 'hsB', nTeams: 6, level: BASE_LEVEL.hs });
+  openPreview(page, new Race({ course, divKey: 'hsB', distance: D, entrants: f.entrants, teams: f.teams, playerIds: [], scoring: scoringFor('hs'), meetName: course.name, seed: 1 }), 'Course atlas');
+}
+
 /** @type {Record<string, string>} */
 const SURFACE = { grass: '#6f9a45', dirt: '#b38a5c', woods: '#556b3a', mud: '#5b4330', paved: '#8a8a8a', gravel: '#a39a8a', sand: '#d8c39a', track: '#b5523b' };
 /** @param {App} app @param {string} [sel] */
@@ -625,7 +634,7 @@ export function atlas(app, sel = 'vcp') {
           <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
           <span class="label">Surface</span><div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${SURFACE[k]}"></i>`).join('')}</div>
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
-          <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button></div></div></div>
+          <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button><button class="btn" data-look="${cr.D}">See the course</button></div></div></div>
         <div><span class="label">Elevation, ${race ? `the ${esc(xcDist(cr.D))}` : 'one lap'}</span><div style="background:var(--board);height:190px;position:relative;padding:0"><canvas id="a-prof" style="position:absolute;inset:8px 12px;width:calc(100% - 24px);height:calc(100% - 16px)"></canvas></div></div>
         <div class="a-all">${same ? '' : `<span class="label">All courses</span>${finder(find)}<div class="courses"></div>`}</div>`,
     });
@@ -650,6 +659,7 @@ export function atlas(app, sel = 'vcp') {
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') app.home();
     else if (b.dataset.race) quickRace(app, { course: b.dataset.race });
+    else if (b.dataset.look) lookOver(sel, Number(b.dataset.look));
     else if (b.dataset.dist) { dist = Number(b.dataset.dist); render(); }
     else if (b.dataset.course) { sel = b.dataset.course; dist = 0; render(); window.scrollTo(0, 0); $('#scr-page').scrollTop = 0; }
   }, input: (t) => { if (t.id === 'c-find') sift(find = t.value); }, key: (e, t) => firstFound(e, t, find) });

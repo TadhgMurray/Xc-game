@@ -15,7 +15,7 @@ import { clamp } from '../util.js';
 /** @typedef {{ rain: number, kind: string, snowing: boolean, temp: number, wind: Wind, wet: number, snow: number, fog: number, dark: number }} Sky */
 /** how the page has the scene set, but for what goes with the places
  * @typedef {{ timeScale: number, gaze?: number, eyes?: boolean, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
- *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
+ *   fixedS: number | null, fly?: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish); fly: flyCam.js */
 /** @typedef {import('../sim/relay.js').Figure} Figure */
 /** @typedef {{ ath: SceneRunner['ath'], ph: { cs: number }, phase?: number }} Leg */
 /** a race to draw, as it is sent @typedef {ReturnType<typeof pictureOf>} Picture */
@@ -82,7 +82,7 @@ export const roomFor = (race) => HEAD + race.runners.length * (EACH + ('figures'
 export function pack(A, race, set, dt, look, side = false) {
   const { runners: R, order: O, track: tr } = race, f = set.follow, g = set.ghost, w = race.weather;
   A[0] = race.t; A[1] = dt; A[2] = set.timeScale; A[3] = set.zoomTarget; A[4] = set.insetBottom; A[5] = set.hideBottom;
-  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0) + (set.eyes ? 16 : 0) + (look.still ? 32 : 0); A[8] = tr.wet; A[26] = set.gaze ?? 0;
+  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0) + (set.eyes ? 16 : 0) + (look.still ? 32 : 0) + (set.fly != null ? 64 : 0); A[27] = set.fly ?? 0; A[8] = tr.wet; A[26] = set.gaze ?? 0;
   if (g) { A[9] = g.s; A[10] = g.l; A[11] = g.v; A[12] = g.done ? 1 : 0; }
   if (w) {
     const st = w.state();
@@ -100,7 +100,7 @@ export function pack(A, race, set, dt, look, side = false) {
   }
   if ('figures' in race) o = packLegs(A, race, o);
   // the ground near enough to be seen, as the field has cut it up so far
-  const m = tr.mudness, from = groundFrom(set.fixedS ?? (f ?? race.player ?? race.leader).s, m.length), to = Math.min(m.length, from + BACK + AHEAD), c = tr.lines?.c;
+  const m = tr.mudness, from = groundFrom(set.fly ?? set.fixedS ?? (f ?? race.player ?? race.leader).s, m.length), to = Math.min(m.length, from + BACK + AHEAD), c = tr.lines?.c;
   A[23] = from; A[24] = set.fixedS ?? -1;
   for (let i = from; i < to; i++) A[o++] = m[i];
   if (c) for (let i = from; i < to; i++) { const k = tr.lapAt[i] * BANDS; for (let b = 0; b < BANDS; b++) A[o++] = c[k + b]; }
@@ -151,7 +151,7 @@ const groundFrom = (s, n) => clamp(Math.floor(s) - BACK, 0, Math.max(0, n - BACK
 export function unpack(A, race, set, look) {
   const { runners: R, order: O, track: tr } = race, g = set.ghost, w = race.sky;
   race.t = A[0]; set.timeScale = A[2]; set.zoomTarget = A[3]; set.insetBottom = A[4]; set.hideBottom = A[5]; set.gaze = A[26];
-  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; look.still = (A[7] & 32) > 0; race.done = (A[7] & 8) > 0; set.eyes = (A[7] & 16) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
+  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; look.still = (A[7] & 32) > 0; race.done = (A[7] & 8) > 0; set.eyes = (A[7] & 16) > 0; set.fly = A[7] & 64 ? A[27] : null; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
   if (g) { g.s = A[9]; g.l = g.vl = A[10]; g.v = A[11]; g.done = A[12] > 0; }
   if (w) {
     w.rain = A[13]; w.kind = KINDS[A[14]] ?? 'rain'; w.snowing = A[15] > 0; w.temp = A[16]; w.wind.speed = A[17]; w.wind.to = A[18];

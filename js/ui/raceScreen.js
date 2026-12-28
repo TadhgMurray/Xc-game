@@ -25,6 +25,9 @@ import { $, $opt, $$, $canvas, hit, teamScores } from './screenTypes.js';
 import { playerHud, pressed } from './raceStatus.js';
 import { setRows, setText } from './patch.js';
 import { MomentCard, offersMoments } from './raceMoment.js';
+import { NextChoice } from './nextChoice.js';
+import { Preview } from './coursePreview.js';
+import { firstRace, ranOne } from './firstRace.js';
 import { padsFor } from './padMenu.js';
 import { onePad } from './padRace.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
@@ -130,8 +133,11 @@ const KEYS = {
   KeyT: (v, down) => { if (down) v.callTeam('up'); },
   KeyG: (v, down) => { if (down) v.callTeam('go'); },
   KeyX: (v, down) => { if (down) v.answer(false); },
+  KeyB: (v, down) => { if (down && !v.state.paused) v.nextc?.press(); },
 };
 Object.assign(KEYS, { KeyW: KEYS.ArrowUp, KeyS: KEYS.ArrowDown, Escape: KEYS.KeyP });
+/** the keys that run the race: with one of them pressed it doesn't run on by itself any more (nextChoice.js) */
+const RUNS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'Space', 'KeyD', 'KeyF', 'KeyA', 'KeyJ', 'KeyT', 'KeyG']);
 /** a call to one of your runners @param {string | undefined} o @returns {o is 'push' | 'settle' | 'go'} */
 const isOrder = (o) => o === 'push' || o === 'settle' || o === 'go';
 /** @type {Partial<Record<Cam, string>>} */
@@ -139,7 +145,7 @@ const CAM_TAG = { dir: 'Director', team: 'Your team', leader: 'Leader' };
 
 /** @type {Record<Mode, (v: RaceView) => string>} */
 const MODE_CTRLS = {
-  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(hasJumps(v.race) || hasRolls(v.race), !!v.race.player && hasCalls(v.race, v.race.player)),
+  player: (v) => v.mp?.consoleHtml?.() ?? playerCtrls(hasJumps(v.race) || hasRolls(v.race), !!v.race.player && hasCalls(v.race, v.race.player), offersMoments(v.race, v.mode, v.mp)),
   coach: () => teamCtrls('Call from the side: <b id="calls-left"></b>'),
   manager: (v) => (v.race.onCourse ? coachCtrls(v.race) : teamCtrls('Your runners')),
   watch: (v) => watchCtrls(v.race, v.myTeam),
@@ -173,7 +179,7 @@ export class RaceView {
     if (mode === 'manager' && this.myTeam && !race.onCourse && race.t === 0) setupCoach(race, this.myTeam, store.get(`harrier.coachSpot.${race.course.id}`) ?? undefined);
     /** @type {CoachDesk | null} */
     this.desk = mode === 'manager' && race.onCourse ? new CoachDesk(this) : null;
-    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this))
+    this.root.innerHTML = raceHtml(race, this.unit, MODE_CTRLS[mode](this), offersMoments(race, mode, this.mp))
       + '<div class="race-load" id="race-load" hidden>Loading course\u2026</div>';
     const th = race.course.theme;
     this.root.style.setProperty('--load-sky', th?.sky?.[1] ?? '#24334a');
@@ -216,6 +222,7 @@ export class RaceView {
       mp.between?.(); return () => { mp.drawn?.(); }; // (online: where they are between two ticks, for the picture only)
     };
     this.setupGhost();
+    /** your first race: what it says names the button that helps (firstRace.js) */ this.first = mode === 'player' && !!this.P && !this.mp && firstRace();
     this.tape = !this.mp && offersReplay(race) ? new Tape(race, (r) => this.isMine(r)) : null; // (js/game/replay.js)
     /** you may have a coach out there (js/game/myCoach.js) */ this.coachable = mode === 'player' && !this.mp && race.t === 0 && offersCoach(race);
     /** @type {CourseCoach | null} */ this.myCoach = null;
@@ -233,6 +240,7 @@ export class RaceView {
     /** @type {number | undefined} */
     this._cdTimer = undefined;
     race.moments = offersMoments(race, mode, this.mp); // the race's questions (sim/moments.js)
+    this.nextc = race.moments ? new NextChoice(this) : null; // (run on to the next of them)
     /** your run written down, for all players' records (js/game/runLog.js) */ this.ran = mode === 'player' && !this.mp && race.player && race.humans.length === 1 ? new RunRecorder(race) : null;
     this.over = { over: 0 };
     this.card = new MomentCard(this.root);
@@ -307,7 +315,7 @@ export class RaceView {
   setSpeed = (s, user = true) => {
     this.state.speed = s;
     if (s > TOP_SPEED && this.ctrl?.letgo) this.ctrl.letgo = false;
-    if (user) this.state.userSpeedAt = this.race.t;
+    if (user) { this.state.userSpeedAt = this.race.t; this.nextc?.stop(true); this.state.speed = s; }
     for (const b of $$('#speed [data-sp]', this.root)) b.classList.toggle('on', Number(b.dataset.sp) === s);
     this.scene.zoomTarget = clamp(1 - Math.log2(Math.max(1, s)) * 0.03, 0.85, 1);
   };
@@ -352,7 +360,7 @@ export class RaceView {
   }
   /** a controller, for one player (players 3 and 4 on one screen: multi.js) */
   pad = onePad({
-    effort: (d) => { this.effortBy(d); }, steer: (dir) => { this.steer(dir); }, follow: () => { this.toggle('follow'); }, auto: () => { this.toggle('auto'); },
+    effort: (d) => { this.nextc?.stop(); this.effortBy(d); }, steer: (dir) => { if (dir) this.nextc?.stop(); this.steer(dir); }, follow: () => { this.toggle('follow'); }, auto: () => { this.toggle('auto'); },
     surge: (on) => { if (!this.ctrl) return; if (on) this.touch(); this.ctrl.surge = on; if (on) this.tryDip(); },
     jump: (down) => { this.jump(down); }, call: (kind) => { this.callTeam(kind); }, view: () => { this.flipView(); },
     look: (far) => { this.scene.gaze = far; },
@@ -373,6 +381,7 @@ export class RaceView {
     if (this.mp?.onKey?.(e)) return;
     if (e.repeat && !['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) return;
     const down = e.type === 'keydown', k = KEYS[e.code];
+    if (down && RUNS.has(e.code)) this.nextc?.stop();
     if (k) { if (k(this, down)) e.preventDefault(); }
     else if (down && /^Digit[1-6]$/.test(e.code)) this.setSpeed(SPEEDS[Number(e.code.slice(5)) - 1]);
   };
@@ -382,6 +391,7 @@ export class RaceView {
     const b = hit(e, '[data-act]');
     if (!b) { if (e.pointerType === 'touch' && /** @type {Element} */ (e.target).matches('.race-cv')) this.dragLook(e); return; }
     const a = b.dataset.act;
+    this.nextc?.stop();
     if (a === 'up' || a === 'down') this.hold(() => this.effortBy(a === 'up' ? 0.005 : -0.005));
     else if (a === 'surge' && this.ctrl) { this.touch(); this.ctrl.surge = true; this.tryDip(); capture(b, e); }
     else if (a === 'jump') { this.jump(); capture(b, e); }
@@ -411,6 +421,7 @@ export class RaceView {
     if (this.planner?.click(b, e)) return;
     if (this.desk?.click(b)) { if (d.spot != null && this.race.t === 0) store.set(`harrier.coachSpot.${this.race.course.id}`, Number(d.spot)); return; }
     if (d.sp) { if (this.mp?.askSpeed) this.mp.askSpeed(Number(d.sp)); else this.setSpeed(Number(d.sp)); }
+    if (d.nextc && !this.state.paused) this.nextc?.press();
     if (d.act === 'follow' || d.act === 'auto') this.toggle(d.act);
     if (d.assist) this.pickAssist(b, d.assist);
     if (d.steermode) this.pickSteer(d.steermode);
@@ -682,15 +693,30 @@ export class RaceView {
     if (this.opts.straight) { if (!this.mp?.onGo?.()) this.countdown(); return; } // (run again: you've read the sheet)
     const player = this.mode === 'player';
     const intro = this.overlay(startHtml(this.race, { brief: this.brief(), how: MODE_HOW[this.mode](this), coach: this.coachable ? coachPicker(this.race) : '', plan: this.planner?.html() ?? '', assist: player ? this.assist : null,
-      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player }));
+      steer: player ? this.steerMode : null, showFps: this.showFps, ghost: this.ghostPick(), sim: !player, look: this.canLook() }));
     intro.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o; if (!o) return;
       if (o === 'sim') { this.closeOverlay(); this.finishNow(); return; }
+      if (o === 'look') { this.lookOver(); return; }
       if (!this.mp?.onGo?.()) this.countdown();
     };
     // (Enter starts it; one still held from the page before doesn't)
     intro.onkeydown = (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); };
     $opt('[data-o=go]', intro)?.focus({ preventScroll: true });
+  }
+  /** a course of your own to look over first (coursePreview.js): not one others are waiting at, nor a track, nor the race of the day while it counts (its course is a surprise) */
+  canLook() { return !this.mp && this.opts.day == null && !this.race.course.track && this.race.t === 0; }
+  lookOver() {
+    if (this.flight || !this.canLook()) return;
+    const { scene, root } = this, was = viewOf(scene, true), sheet = $opt('.overlay', root);
+    if (sheet) sheet.hidden = true;
+    root.classList.add('flying');
+    if (was !== 'chase') this.setView('chase');
+    this.flight = new Preview({ race: this.race, root, back: 'Back', fly: (s) => { scene.fly = s; }, closed: () => {
+      this.flight = null; root.classList.remove('flying'); this.fitted = false;
+      if (sheet) sheet.hidden = false;
+      if (was !== 'chase' && !this.state.ended) this.setView(was);
+    } });
   }
   countdown() {
     const { state, root } = this;
@@ -736,6 +762,7 @@ export class RaceView {
   /** its page's parts laid out unseen, one a frame (results.js) @type {ReturnType<typeof rehearseResults> | undefined} */ trial; tried = false;
   /** one more of them: false once they all are */
   rehearse() { return (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))(); }
+  /** the course being looked over, before the race @type {Preview | null} */ flight = null;
   /** the race is being run to its end (finishNow) */ running = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
@@ -743,6 +770,7 @@ export class RaceView {
     this.state.ended = true; this.cleanup(); this.mp?.ended?.();
     const { app, race, mode, myTeam, opts } = this;
     if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
+    if (mode === 'player' && this.P?.done) ranOne();
     opts.onEnd?.(race);
     showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
@@ -768,7 +796,7 @@ export class RaceView {
     window.removeEventListener('resize', this.onResize);
     this.ro?.disconnect(); this.speedLog.dispose();
     root.onpointerdown = root.onpointerup = root.onpointercancel = root.onclick = null;
-    this.release(); this.mp?.cleanup?.();
+    this.release(); this.mp?.cleanup?.(); this.flight?.close();
     const far = this.hand?.leave() ?? null, view = far ?? this.scene;
     // (left on, it held this view and all its runners' pictures, some 30 MB, in the hidden page until the next race)
     for (const k of ['touchmove', 'wheel']) $opt('#board', root)?.removeEventListener(k, this.onBoard);
@@ -919,7 +947,7 @@ export class RaceView {
     }
   }
   /** @param {Runner} P @param {boolean} words */
-  playerHud(P, words) { playerHud(this, P, this.root, words); this.card.update(this.race, P, this.assist, !this.state.spectating);
+  playerHud(P, words) { playerHud(this, P, this.root, words); if (words) this.nextc?.hud(); this.card.update(this.race, P, this.assist, !this.state.spectating);
   }
   /** the answer to the race's question: a tap on its card, or Y / X @param {boolean} yes */
   answer(yes) {
@@ -1099,6 +1127,7 @@ export class RaceView {
       race.step(step);
       this.tape?.note(); this.myCoach?.note(state.speed); this.plan?.note(); this.rival?.note();
       this.targets?.note(this.assist !== 'none');
+      this.nextc?.note();
       if (this.rec?.note() && this.rec.run) keepRun(race, this.rec.run);
     }
     this.ran?.after();
@@ -1109,7 +1138,8 @@ export class RaceView {
     const warmUp = () => (mp?.warmUp ? mp.warmUp() : scene.warmUp());
     // Warm aggressively while the start sheet is up (24 ms/frame) so the course is usually ready
     // before the player clicks "To the line"; stop immediately when waiting on a worker/GPU.
-    const sheet = !!$opt('.sheetc', this.root);
+    const sheet = !!$opt('.sheetc', this.root) && !this.flight;
+    if (this.flight && state.warm) { this.flight.step(dt); this.scene.insetBottom = this.scene.hideBottom = this.flight.foot(); }
     const hand = this.hand?.on ? this.hand : null, ready = this.hand?.ready() ?? false; // (asked in the side view too: it is how the worker hears of the bar)
     if (hand) state.warm = ready;
     else if (this.hand?.gone) this.dropHand();
@@ -1145,6 +1175,7 @@ export class RaceView {
   dropHand() { if (this.hand?.made) { this.hand = null; return; } this.stood = this.hand?.cv ?? null; this.hand = null; this.state.warm = false; this.pump.done = false; }
   playerDone() {
     const { state, race, P, mp } = this;
+    if (P?.done) ranOne();
     state.playerDoneShown = true;
     const ov = this.overlay(mp?.doneHtml?.() ?? (P?.out ? outHtml(P) : doneHtml(race, /** @type {Runner} */ (P))));
     ov.style.background = 'rgba(6,7,6,.25)';

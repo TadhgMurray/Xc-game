@@ -478,6 +478,8 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .status { display: grid; gap: 2px; min-height: 44px; max-height: 50px; overflow: hidden; }
 .status .now { font: 700 16px/1.25 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; border-left: 4px solid #fff; }
 .status .now:only-child { white-space: normal; } /* (nothing under it: a long one, a relay's leg, takes both lines) */
+.status .now kbd.help { display: inline-block; margin-left: 6px; padding: 0 6px; border: 2px solid currentColor; font: 700 13px/1.3 var(--text); color: #fff; }
+.status .more kbd.help { display: none; }
 .status .now.kick { border-left-color: var(--gold); color: var(--gold); }
 .status .now.warn { border-left-color: var(--flag); color: #ff8a80; }
 .status .now.hill { border-left-color: #c8a27a; }
@@ -499,6 +501,9 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .prof { width: 100%; height: 78px; display: block; }
 .mini { width: 128px; height: 112px; display: block; }
 .speed { display: flex; gap: 0; flex-wrap: nowrap; }
+.nextc { white-space: nowrap; } .nextc-p, .nextc[hidden] { display: none; } .speed .nextc { margin-right: 8px; }
+@media (max-width: 760px), (max-height: 520px) { .nextc-d { display: none; } .nextc-p:not([hidden]) { display: block; } .btns.btns .nextc-p.nextc-p { order: 0; } }
+@media (max-height: 520px) { .nextc-p span { display: none; } }
 .speed .cbtn { min-width: 38px; min-height: 34px; padding: 4px 7px 6px; font-size: 14px; margin-left: -2px; }
 .team-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 14px; max-height: 184px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a94b8 var(--board2); }
 /* a scroll bar you can see, so a runner below the edge is not lost */
@@ -571,6 +576,15 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .rp-say b { color: var(--gold); margin-right: 6px; }
 .rp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px 10px calc(14px + env(safe-area-inset-bottom)); background: var(--board); border-top: 3px solid var(--board3); }
 .rp-bar .btn { padding-inline: 14px; white-space: nowrap; }
+/* the course looked over (coursePreview.js) */
+.cprev { position: absolute; inset: 0; z-index: 12; pointer-events: none; } .flying .hud { visibility: hidden; } .overlay[hidden] { display: none; }
+.cp-say { position: absolute; left: 12px; top: 12px; max-width: calc(100% - 24px); background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 14px 9px; }
+.cp-say b { display: block; font: 400 30px/1.1 var(--lcd); } .cp-say span { display: block; font-weight: 600; color: var(--gold); }
+.cp-foot { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: auto; background: var(--board); }
+.cp-foot .cp-bar { position: static; border-top: 0; padding-top: 4px; }
+.cp-prof { position: relative; height: 84px; margin: 8px 12px 0; cursor: pointer; } .cp-prof canvas { width: 100%; height: 100%; }
+.cp-prof i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--flag); pointer-events: none; }
+@media (max-height: 520px) { .cp-prof { height: 44px; margin-top: 4px; } .cp-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .cp-say b { font-size: 22px; } }
 .rp-bar .btn.on { background: var(--flag); color: #fff; }
 .aw-photos { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 16px; } .aw-photos figure { margin: 0; flex: 0 1 340px; } .aw-photos img { display: block; max-width: 100%; max-height: 340px; } .aw-photos figcaption { font-size: 14px; padding-top: 5px; }
 .awards .ca-top { position: absolute; left: 12px; top: 12px; margin: 0; display: grid; gap: 3px; background: rgba(21, 27, 46, .88); color: #fff; padding: 8px 14px 9px; max-width: calc(100% - 24px); z-index: 2; }
@@ -731,7 +745,7 @@ body:has(.screen.on .foot-bar) .toast { bottom: 124px; } /* (over the bar at the
   .st-head::after { height: 20px; -webkit-mask-size: 120px 20px; mask-size: 120px 20px; }
   .st-body { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 4px; }
   .st-foot { padding: 10px 16px 8px; }
-  .st-foot .btn.go { flex: 1; }
+  .st-foot .btn.go { flex: 1; min-width: 9em; }
   .week-card { padding: 14px 14px 18px; --sh: 6px 6px 0 0 var(--ink); }
   .week-card h3 { font-size: 40px; }
   .panel { padding: 12px 12px 14px; }
@@ -1008,6 +1022,7 @@ table.res td.when { white-space: nowrap; font-size: 14px; }
   .calls { display: contents; } .btns.btns.btns:has(.calls .cbtn:not(.off)) + .status { margin-right: 0; }
   .ctrls .btns .cbtn { flex: 1 1 auto; min-width: 40px; padding: 4px 5px; font-size: 14px; font-variation-settings: "wdth" 70; }
   .ctrls .btns .cbtn { white-space: nowrap; }
+  .ctrls .btns:has(.nextc:not([hidden])) .cbtn { min-width: min-content; padding-inline: 3px; font-variation-settings: "wdth" 66; } .ctrls .btns .cbtn:is([data-act=left], [data-act=right]) { min-width: 34px; }
   .speed { display: grid; grid-template-columns: repeat(3, minmax(40px, 1fr)); flex: none; }
   .prof-box .lbl > span:first-child { overflow-wrap: anywhere; }
   .speed .cbtn { min-width: 40px; min-height: 40px; padding: 3px 2px; font-size: 13px; margin: -1px 0 0 -1px; }

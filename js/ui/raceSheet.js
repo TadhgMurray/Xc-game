@@ -1,6 +1,9 @@
 // The race screen's markup (raceScreen.js): the HUD and its consoles, the start sheet with
 // the briefing, the pause sheet, and the card when you're over the line.
 
+import { nextButton } from './nextChoice.js';
+import { firstKeys, firstRace } from './firstRace.js';
+import { onTouch } from './touch.js';
 import { VIEW } from '../render/viewOpts.js';
 import { speedPicker } from './speedReport.js';
 import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
@@ -23,8 +26,8 @@ import { tempoWord } from '../sim/easyRace.js';
 
 export const SPEEDS = [1, 2, 4, 8, 16, 32];
 
-/** @param {Race} race @param {string} unit @param {string} ctrls the console's controls */
-export function raceHtml(race, unit, ctrls) {
+/** @param {Race} race @param {string} unit @param {string} ctrls the console's controls @param {boolean} [next] with a button to run on to the next choice (nextChoice.js) */
+export function raceHtml(race, unit, ctrls, next = false) {
   /** @type {string} */
   const meet = race.meetName;
   return `
@@ -55,7 +58,7 @@ export function raceHtml(race, unit, ctrls) {
         <div class="pl-place"><b id="c-place">—</b><span id="c-of">of ${race.runners.length}</span></div>
         ${ctrls}
         <div class="prof-box">
-          <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
+          <div class="lbl"><span id="c-pace"></span><span class="speed" id="speed">${next ? nextButton('d') : ''}${SPEEDS.map((s) => `<button class="cbtn" data-sp="${s}">${s}×</button>`).join('')}</span></div>
           <canvas class="prof" id="prof"></canvas>
         </div>
         <canvas class="mini" id="mini"></canvas>
@@ -123,14 +126,14 @@ export function watchCtrls(race, mine) {
 
 /** a button's key, and its name on a controller while one is in use @param {string} k @param {string} p */
 const key = (k, p) => `<kbd><i class="k">${k}</i><i class="p">${p}</i></kbd>`;
-/** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) */
-export function playerCtrls(jumps = false, team = false) {
+/** @param {boolean} [jumps] there are jumps to time (raceJump.js) or hills to let go on (raceRoll.js) @param {boolean} [team] and teammates to call (raceCall.js) @param {boolean} [next] nextChoice.js */
+export function playerCtrls(jumps = false, team = false, next = false) {
   return `<div class="ctrls">
     <div class="gauge-row"><span>Effort</span><div class="gauge" title="Your effort"><div class="sus"></div><div class="mk"></div></div><span class="v" id="c-eff">100%</span></div>
     <div class="gauge-row"><span>Reserve</span><div class="tank" title="Reserve, with your kick on the end"><i></i><b hidden></b></div><span class="v" id="c-gas">100%</span></div>
     <div class="btns${team ? ' team' : ''}">
       <button class="cbtn" data-act="down" aria-label="Ease off">− Ease<kbd>↓</kbd></button>
-      <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>
+      <button class="cbtn" data-act="up" aria-label="Push harder">+ Push<kbd>↑</kbd></button>${next ? nextButton('p') : ''}
       <button class="cbtn surge" data-act="surge">Surge${key('Space', 'A')}</button>
       <button class="cbtn" data-act="follow">Follow${key('F', 'X')}</button>
       <button class="cbtn" data-act="auto">Auto${key('A', 'Y')}</button>
@@ -148,8 +151,7 @@ export function padHelp({ jumps = false, rolls = false } = {}, team = false, ask
     ...(team ? [['LB RB', 'Call your team, twice a race: come up to me, or go now']] : []), ...(asks ? [['Y / X', 'Yes / no when the race asks']] : []), ['Right stick', 'Look left or right, from behind and in first person'], ['Back', 'View: behind, side, first person'], ['Start', asks ? 'Pause' : 'Leave the race']];
   return `<div class="keys p">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
 }
-/** a phone or tablet: buttons on the screen, no keys */
-export const onTouch = () => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } };
+export { onTouch };
 /** @param {{ jumps?: boolean, rolls?: boolean }} [ground] there are jumps to time (sim/jumpTiming.js), hills to let go on (sim/downhill.js) @param {boolean} [team] and teammates to call (sim/packCall.js) @param {boolean} [asks] the race has questions, and can be paused */
 export function keysHelp({ jumps = false, rolls = false } = {}, team = false, asks = true) {
   const pad = padHelp({ jumps, rolls }, team, asks);
@@ -171,7 +173,7 @@ export function keysHelp({ jumps = false, rolls = false } = {}, team = false, as
     <kbd>Y / X</kbd><span>Yes / no when the race asks</span>
     <kbd>V</kbd><span>View: behind, side, first person</span>
     <kbd>Q E</kbd><span>Hold to turn your head left or right, from behind and in first person. Press the other one to stop it there. Let go to look ahead</span>
-    <kbd>1–6</kbd><span>Speed</span><kbd>P</kbd><span>Pause</span>
+    <kbd>1–6</kbd><span>Speed</span>${asks ? '<kbd>B</kbd><span>Next choice: on at 8× until the race needs you</span>' : ''}<kbd>P</kbd><span>Pause</span>
   </div>`;
 }
 
@@ -212,19 +214,19 @@ function dayLine(race) {
 }
 /**
  * The start sheet: the race in a header strip, what to know on the left, how to run it on the right.
- * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string }} o coach: the pick of your coach's place; plan: planning the race
+ * @param {Race} race @param {{ brief: string, how: string, assist: string | null, steer?: string | null, showFps?: boolean, ghost?: GhostPick | null, sim: boolean, coach?: string, plan?: string, look?: boolean }} o look: the course can be looked over first (coursePreview.js); coach: the pick of your coach's place; plan: planning the race
  * assist: the assist picker's choice, for a player; steer: the steering setting, for a player
  */
-export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '' }) {
+export function startHtml(race, { brief, how, assist, steer = null, showFps = false, ghost = null, sim, coach = '', plan = '', look = false }) {
   const note = courseNote(race);
   return `<div class="card sheetc">
       <div class="st-head" style="${courseLook(race.course)}"><h3>${esc(race.course.name)}</h3>
         <p class="st-line">${esc(`${race.div.label}, ${distLabel(race)}, ${race.runners.length} starters. ${race.course.place}.`)}<br>${esc(dayLine(race))}.</p></div>
       <div class="st-body">
-        <div>${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
+        <div>${assist && onTouch() && firstRace() ? firstKeys() : ''}${race.cuts ? cutBrief(race) : ''}${brief}${note || (race.forecast && forecastLines(race.forecast).length > 1) ? `<div class="st-sec"><h4>Course</h4><p class="st-note">${[note, race.forecast ? esc(forecastLines(race.forecast).slice(1).join(' ')) : ''].filter(Boolean).join(' ')}</p></div>` : ''}${plan}</div>
         <div>${coach}${yourKick(race)}${how}<div class="st-sec"><h4>Settings</h4>${assist ? assistPicker(assist) : ''}${steer ? steerPicker(steer) : ''}${ghost ? ghostPicker(ghost) : ''}${viewPickers()}${fpsPicker(showFps)}${sound.panel()}${music.panel()}</div></div>
       </div>
-      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
+      <div class="st-foot"><button class="btn go" data-o="go">To the line</button>${look ? '<button class="btn" data-o="look">See the course</button>' : ''}${sim ? '<button class="btn" data-o="sim">Sim result</button>' : ''}</div></div>`;
 }
 
 /** @type {Record<import('../sim/athlete.js').KickKind, string>} */

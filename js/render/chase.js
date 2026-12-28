@@ -26,6 +26,7 @@ import { ropeHex } from './snow.js';
 import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
+import { aimFly } from './flyCam.js';
 import { closeIn, hallIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
 import { castleSite } from './castle.js';
 import { drawPanes } from './panes.js';
@@ -1058,6 +1059,7 @@ export class ChaseView {
     this.yaw -= this.turned || 0; // (the head's turn is on top of the camera's own way)
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
     if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
+    if (sc.fly != null) return aimFly(this, sc.fly); // (the course looked over: ui/coursePreview.js)
     if (this.wasEyes !== sc.eyes) { this.wasEyes = sc.eyes; this.lastF = null; } // (from one lens to the other at once, not through the runner)
     if (sc.eyes) { aimEyes(this, f, dt); this.turnHead(dt, sc.gaze ?? 0); this.yaw += this.turned; return f; }
     const near = closeIn(sc.track.features, f.s), cs = f.s - BACK * (1 - 0.45 * near), latT = this.laneOf(f), g = this.geom;

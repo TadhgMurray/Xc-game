@@ -76,7 +76,7 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  *   tq: Partial<Record<string, boolean>>, relays: Partial<Record<string, string[]>>,
  *   h2h: Partial<Record<string, H2H>>, recs: Partial<Record<string, Rec>>,
  *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],
- *   allEv?: number, preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
+ *   allEv?: number, preRank?: number, natl?: { s: number, id: string }, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
  *   left?: { name: string, ovr: number }[], prospects: Member[] | null, points: number,
  *   hist?: { s: number, trk?: boolean, rank: number, goal: string, met: boolean, team?: string,
  *     rows: { meet: string, place: number | null, of: number }[] }[],
@@ -346,15 +346,20 @@ function inLeague(d) {
 const nowStr = (d, id) => (id === d.team.id ? teamOffset(d) : d.strength[id] ?? -99) + (d.form[id] ?? 0);
 /** The best `n` of these teams. @param {Dynasty} d @param {string[]} ids @param {number} n */
 const bestOf = (d, ids, n) => [...ids].sort((a, b) => nowStr(d, b) - nowStr(d, a)).slice(0, n);
-/** Where the team stands in its state (high school). @param {Dynasty} d */
-export function stateRank(d) {
-  const st = HL.circles(d.team.id, d.region).state, me = nowStr(d, d.team.id);
-  return 1 + st.filter((id) => nowStr(d, id) > me).length;
+/** This season's national champions first, whatever their form says, once that meet is run. @template {{ id: string, r: number }} T
+ * @param {Dynasty} d @param {T[]} rows best first @returns {T[]} */
+function crowned(d, rows) {
+  const i = d.natl?.s === d.season ? rows.findIndex((x) => x.id === d.natl?.id) : -1;
+  if (i > 0) { const [w] = rows.splice(i, 1); w.r = rows[0].r + 0.1; rows.unshift(w); }
+  return rows;
 }
+/** The state's teams, best first @param {Dynasty} d */
+const stateOrder = (d) => crowned(d, [...HL.circles(d.team.id, d.region).state, d.team.id].map((id) => ({ id, r: nowStr(d, id) })).sort((a, b) => b.r - a.r));
+/** Where the team stands in its state (high school). @param {Dynasty} d */
+export const stateRank = (d) => 1 + stateOrder(d).findIndex((x) => x.id === d.team.id);
 /** The state's top teams, the team among them. @param {Dynasty} d @param {number} n */
 export function stateTable(d, n = 20) {
-  const ids = [...HL.circles(d.team.id, d.region).state, d.team.id];
-  return bestOf(d, ids, ids.length).map((id, i) => ({ id, r: nowStr(d, id), me: id === d.team.id, rank: i + 1 }))
+  return stateOrder(d).map(({ id, r }, i) => ({ id, r, me: id === d.team.id, rank: i + 1 }))
     .filter((x) => x.rank <= n || x.me);
 }
 
@@ -596,13 +601,13 @@ export function rosterAth(d, id) {
 /** A week's meet, if it is a race week. @param {Sched} e */
 export const meetOf = (e) => (e.type === 'meet' ? e.meet : null);
 
-/** National poll: persistent strength plus this season's form. @param {Dynasty} d */
+/** National poll: persistent strength plus this season's form; the national champions on top after nationals. @param {Dynasty} d */
 export function poll(d) {
   const mine = teamOffset(d);
   /** @type {{ id: string, r: number, me?: boolean }[]} */
   const all = Object.entries(d.strength).map(([id, s]) => ({ id, r: s + (d.form[id] ?? 0) }));
   all.push({ id: d.team.id, r: mine + (d.form[d.team.id] ?? 0), me: true });
-  return all.sort((a, b) => b.r - a.r).slice(0, 25);
+  return crowned(d, all.sort((a, b) => b.r - a.r)).slice(0, 25);
 }
 /** @param {Dynasty} d @param {string} id @returns {Team | { id: string, name: string, colors: string[], short?: undefined }} */
 export function teamName(d, id) {
@@ -876,7 +881,8 @@ export function recordMeet(d, race, meet) {
   const mine = teams.find((t) => t.teamId === d.team.id);
   const ours = race.results().filter((x) => x.r.teamId === d.team.id);
   const easy = tempoTeams(race); // (a team that ran it as a tempo hasn't lost to anyone)
-  const lines = [teamForm(d, meet, teams, mine, easy)];
+  const lines = [teamForm(d, meet, teams, mine, easy)], won = meet.key === 'nationals' && teams.find((t) => t.place === 1);
+  if (won) d.natl = { s: d.season, id: won.teamId };
   for (const x of ours) {
     const a = byId(d, x.r.ath.id);
     if (a) lines.push(...xcRunner(d, race, meet, a, x));
