@@ -621,10 +621,10 @@ export const logDepth = (d) => Math.log(Math.max(d, NEAR) / NEAR) / Math.log(FAR
 
 /** what has a floor no grass grows on: a tent, a bank or a bridge has none */ const FLOORED = new Set(['building', 'barn floor', 'house', 'stand']);
 
-/** (GroundGL.osmJob, asked for as soon as a course's ground is made: chase.js plantSteps) @param {import('./chase.js').ChaseView} v */
-export function osmJobOf(v) {
+/** (GroundGL.osmJob, asked for as soon as a course's ground is made: chase.js plantSteps) @param {import('./chase.js').ChaseView} v @param {typeof job} [start] */
+export function osmJobOf(v, start = job) {
   const G = /** @type {Ground} */ (v.gnd), osm = lidarOf(v.sc.course.id)?.osm;
-  return osm ? job('osmGeom', [{ ...osm, blds: [], roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.lakes]) : null;
+  return osm ? start('osmGeom', [{ ...osm, blds: [], roads: v.roads ?? osm.roads, water: v.water(), decks: v.planks(), laid: laidAsphalt(v), scraps: SCRAPS[v.sc.course.id] }, { x0: G.x0, y0: G.y0, C: G.C, nx: G.nx, ny: G.ny, Z: G.Z }, wayOf(v), v.lakes]) : null;
 }
 
 export class GroundGL {
@@ -2187,7 +2187,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
 
   /** the roads, water and houses around the course (OpenStreetMap; its houses, those clear of the course) on the ground as
    * drawn: the job (buildJobs.js osmGeom), or null where there are none */
-  osmJob() { return osmJobOf(this.v); }
+  osmJob() { return osmJobOf(this.v, (n, a) => this.job(n, a)); }
   /** and the houses */
   bldJob() {
     const v = this.v, G = /** @type {Ground} */ (v.gnd), L = v.houses ?? lidarOf(v.sc.course.id)?.osm?.blds;

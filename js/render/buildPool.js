@@ -106,6 +106,7 @@ export function cutWork() {
  */
 export function job(name, args) {
   const k = early.findIndex((j) => j.name === name && same(j.args, args));
+  if (k >= 0 && EARLY) return early[k]; // (begun early twice over: kept still for the race)
   if (k >= 0) { const [j] = early.splice(k, 1); j.t0 = performance.now(); return j; }
   /** @type {Job} */ const j = { name, args, done: false, sent: false, t0: performance.now() };
   const o = driving() ? null : worker(); // (wanted at once: made here when waited on)
