@@ -40,6 +40,29 @@ export function placesOf(way, x, y, near, far) {
 /** which of a place's looks goes with one at m: the nearest, if it is the same time by @param {Place[]} P @param {number} m @param {number} most @returns {Place | null} */
 const by = (P, m, most) => { let b = null; for (const p of P) if (Math.abs(p.m - m) <= most && (!b || Math.abs(p.m - m) < Math.abs(b.m - m))) b = p; return b; };
 
+/** A lot or a court cut up where it is by the course, one piece between each two of the course's points: drawn as triangles it was hundreds of slivers.
+ * @param {Step[]} way @param {number[][]} P its outline @param {string} c @param {number} top @returns {{ q: number[], c: string }[]} */
+function cells(way, P, c, top) {
+  const out = [], X = P.map((p) => p[0]), Y = P.map((p) => p[1]), R = top + 8, x0 = Math.min(...X) - R, x1 = Math.max(...X) + R, y0 = Math.min(...Y) - R, y1 = Math.max(...Y) + R;
+  const a0 = way[0], z = way[way.length - 1], on = (/** @type {Step} */ w, /** @type {number} */ d) => ({ ...w, m: w.m + d, x: w.x + w.tx * d, y: w.y + w.ty * d }), W = [on(a0, -40), ...way, on(z, 40)];
+  for (let i = 0; i + 1 < W.length; i++) {
+    const a = W[i], b = W[i + 1];
+    if (a.x < x0 || a.x > x1 || a.y < y0 || a.y > y1 || b.m - a.m < 0.01) continue;
+    // each corner's: past a's line, short of b's, and how far from the near edge
+    let Q = P.map(([x, y]) => { const u = (x - a.x) * a.tx + (y - a.y) * a.ty, v = (b.x - x) * b.tx + (b.y - y) * b.ty; return [u, v, (x - a.x) * a.ty - (y - a.y) * a.tx + a.edge, (x - b.x) * b.ty - (y - b.y) * b.tx + b.edge]; });
+    // (all four are straight across the ground, so a side cut at a line has the same part of each; inside a sharp bend the lines meet: no farther than there)
+    const cut = (/** @type {(q: number[]) => number} */ of) => { const N = []; for (let j = 0, k = Q.length - 1; j < Q.length; k = j++) { const s = of(Q[k]), e = of(Q[j]); if ((s >= 0) !== (e >= 0)) { const t = s / (s - e); N.push(Q[k].map((v, d) => v + (Q[j][d] - v) * t)); } if (e >= 0) N.push(Q[j]); } Q = N; };
+    cut((q) => q[0]); cut((q) => q[1]); cut((q) => q[2] + 16); cut((q) => top - q[2]); cut((q) => q[0] + q[1] - 0.12 * (b.m - a.m));
+    if (Q.length < 3) continue;
+    const q = [], turn = []; for (const [u, v, l0, l1] of Q) { const t = clamp(u / (u + v), 0, 1); q.push(a.m + (b.m - a.m) * t, l0 + (l1 - l0) * t); }
+    let s = 0, lo = Infinity, hi = -Infinity; for (let j = 0, k = q.length - 2; j < q.length; k = j, j += 2) { s += q[k] * q[j + 1] - q[j] * q[k + 1]; lo = Math.min(lo, q[j + 1]); hi = Math.max(hi, q[j + 1]); }
+    if (Math.abs(s) < 0.02 || (lo > 0.2 && hi < Math.min(a.edge, b.edge) * 2 - 0.2)) continue;
+    for (let j = 0; j < q.length; j += 2) { const k = s < 0 ? q.length - 2 - j : j; turn.push(q[k], q[k + 1]); }
+    out.push({ q: turn, c });
+  }
+  return out;
+}
+
 /** Laid out by the course. @param {{ mapped?: import('./mapped.js').Mapped, fences?: any[][] } | null | undefined} osm what the map has there @param {Step[]} way @param {number} top how far off the field's far edge is @returns {Generator<void, Beside>} */
 export function* layBeside(osm, way, top) {
   /** @type {Beside} */ const B = { ground: new Map(), near: new Map(), far: [] };
@@ -48,13 +71,16 @@ export function* layBeside(osm, way, top) {
     for (let k = Math.floor(m0 / BLOCK_M); k <= Math.floor(m1 / BLOCK_M); k++) { const L = G.get(k); if (L) L.push(p); else G.set(k, [p]); }
   };
   const by16 = way.filter((_, i) => !(i % 4)), close = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => by16.some((w) => Math.abs(w.x - x) < r + 34 && Math.abs(w.y - y) < r + 34);
-  for (const { c, P } of groundPieces(osm?.mapped, close)) {
+  for (const { c, P, whole } of groundPieces(osm?.mapped, close)) {
     if (!(++n % 60)) yield;
+    if (whole) { for (const { q, c: k } of cells(way, P, c, top + 3)) { let l = 0; for (let i = 1; i < q.length; i += 2) l += q[i]; const M = q.filter((_, i) => !(i % 2)), m0 = Math.min(...M), m1 = Math.max(...M); put(B.ground, m0, m1, { q, m0, m1, l: (l / q.length) * 2, c: k }); } yield; continue; }
     const at = P.map(([x, y]) => placesOf(way, x, y, 16, top + 9));
     for (const a of at[0]) {
       const q = [a.m, a.l]; let m0 = a.m, m1 = a.m, l = a.l;
       for (let i = 1; i < at.length; i++) { const p = by(at[i], a.m, 14); if (!p) { q.length = 0; break; } q.push(p.m, p.l); m0 = Math.min(m0, p.m); m1 = Math.max(m1, p.m); l += p.l; }
       if (!q.length) continue;
+      let lo = Infinity, hi = -Infinity; for (let i = 1; i < q.length; i += 2) { lo = Math.min(lo, q[i]); hi = Math.max(hi, q[i]); }
+      if (lo > top + 2 || (lo > 0.2 && hi < edgeAt(way, a.m) - 0.2)) continue; // (past the field, or all of it under the course)
       let turn = 0; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) turn += q[j] * q[i + 1] - q[i] * q[j + 1];
       if (turn < 0) { const f = []; for (let i = q.length - 2; i >= 0; i -= 2) f.push(q[i], q[i + 1]); q.splice(0, q.length, ...f); } // (all one way around: two that cross would cancel out where they do)
       put(B.ground, m0, m1, { q, m0, m1, l: l / at.length, c });
@@ -106,15 +132,13 @@ export function drawBesideGround(sc, ctx, B, s0, s1) {
     if (L) L.push(p); else by.set(c, [p]);
   });
   if (!by.size) return;
-  ctx.save(); ctx.beginPath(); // (no farther up than the field goes)
+  // (no farther up than the field goes: kept to that a corner at a time, a clip on all of it cost more than the ground did)
   const f = (/** @type {number} */ s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc.vd(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4)) * sc.dpm, sc.farTreeBase + 2);
-  ctx.moveTo(0, sc.H); for (let s = s0; s <= s1 + 6; s += 6) ctx.lineTo(sc.sx(s), f(s)); ctx.lineTo(sc.W, sc.H); ctx.closePath(); ctx.clip();
   for (const [c, L] of by) {
     ctx.fillStyle = c; ctx.beginPath();
-    for (const { q } of L) { for (let i = 0; i < q.length; i += 2) { const x = sc.sx(q[i]), y = sc.ly(q[i], q[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
+    for (const { q } of L) { for (let i = 0; i < q.length; i += 2) { const x = sc.sx(q[i]), y = Math.max(f(q[i]), sc.ly(q[i], q[i + 1])); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
     ctx.fill();
   }
-  ctx.restore();
 }
 
 /** One panel, its feet at x0, y0 and x1, y1, k px a meter at either end @param {Scene} sc @param {Ctx} ctx @param {Panel} p
@@ -167,4 +191,14 @@ export function onLaid(sc, s, l, m = 0) {
   if (!v?.ready || sc.course.track) return false;
   const on = clamp(s, 0, sc.track.D), [x, y] = v.side(v.at(on), l - sc.track.widthAt(on) / 2);
   return onMapped(sc.course.id, x, y, m);
+}
+/** @type {WeakMap<object, Map<number, boolean>>} */ const LAID = new WeakMap();
+/** onLaid for a thing by its number, asked again each frame it is in view @param {Scene} sc @param {number} no @param {number} s @param {number} l */
+export function laidAt(sc, no, s, l) {
+  if (!sc.chase?.ready || sc.course.track) return false;
+  let K = LAID.get(sc.track);
+  if (!K || K.size > 4000) LAID.set(sc.track, (K = new Map()));
+  let v = K.get(no);
+  if (v === undefined) K.set(no, (v = onLaid(sc, s, l)));
+  return v;
 }

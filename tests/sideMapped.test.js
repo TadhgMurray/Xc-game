@@ -24,7 +24,7 @@ test('a path, a lot and a fence lie where they are by a straight course, and not
   const path = all(B.ground).filter((p) => p.c === '#888888'), lot = all(B.ground).filter((p) => p.c === '#777777');
   assert.ok(path.length > 5 && path.every((p) => p.m0 > 48.5 && p.m1 < 51.5));
   assert.ok(path.some((p) => p.l < 0) && path.some((p) => p.l > 5), 'on both sides of the course');
-  assert.ok(lot.length > 10 && lot.every((p) => p.m0 > 99 && p.m1 < 131 && p.l > 6));
+  assert.ok(lot.length > 6 && lot.every((p) => p.m0 > 99 && p.m1 < 131 && p.l > 6));
   assert.ok(!all(B.ground).some((p) => p.c === '#335577'), 'no water');
   assert.ok(all(B.near).length >= 20 && all(B.near).every((p) => Math.abs(p.l - 8) < 0.1));
   assert.ok(B.far.length === 12 && B.far.every((p) => p.kind === 's'), 'a high wall shows past the field, a low fence far off does not');

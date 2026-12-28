@@ -33,6 +33,7 @@ import { inBarn } from './barn.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround } from './sideAerial.js';
+import { laidAt } from './sideMapped.js';
 import { besideFences, besideGround, farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 import { drawnAs } from '../sim/track.js';
 
@@ -865,6 +866,7 @@ function foreground(sc, ctx, s0, s1) {
     if (sc.onBridge(m, 1) || sc.onRoof(m)) continue; // nothing grows on the parapet or the glass
     for (let j = 0; j < 2; j++) {
       const d = -0.8 - H1(m * 2 + j, 91) * 2.5;
+      if (laidAt(sc, (m * 2 + j) * 4 + 2, m, d)) continue;
       const x = sc.sx(m + H1(m * 2 + j, 92)), y = sc.ly(m, d), hh = (0.15 + H1(m, 93 + j) * 0.25) * ppm;
       ctx.moveTo(x, y); ctx.lineTo(x - hh * 0.3, y - hh); ctx.moveTo(x + 2, y); ctx.lineTo(x + hh * 0.2, y - hh * 0.9);
     }

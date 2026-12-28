@@ -16,7 +16,7 @@ import { makeClusters } from './sideCamp.js';
 import { lidarPending } from './lidar.js';
 import { sideWoods } from './sideWoods.js';
 import { mown } from './sideCourse.js';
-import { onLaid } from './sideMapped.js';
+import { laidAt, onLaid } from './sideMapped.js';
 
 export { sideCourse, drawPuddle, lineAt, lineC } from './sideCourse.js';
 export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
@@ -659,6 +659,7 @@ export function sideNear(sc, ctx, s0, s1) {
   for (let m = Math.floor(s0); m < s1; m++) {
     if (hash(m, 711) > 0.3 || sc.onRoof(m) || !mown(sc, clamp(m, 0, sc.track.D))) continue;
     const x = sc.sx(m + hash(m, 712)), y = sc.ly(m, -1 - hash(m, 713) * 4), r = Math.max(1, ppm * 0.03);
+    if (laidAt(sc, m * 4 + 1, m, -1 - hash(m, 713) * 4)) continue;
     ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
   }
   ctx.fill();
@@ -671,7 +672,7 @@ export function sideNear(sc, ctx, s0, s1) {
 function grassClump(sc, ctx, k, [m, salt]) {
   if (hash(k, 701) > 0.55) return;
   const ppm = sc.ppm, d = -1.2 - hash(k, 702) * 5.5, x = sc.sx(m + hash(k, 703)), y = sc.ly(m, d);
-  if (y > sc.H + 4) return;
+  if (y > sc.H + 4 || laidAt(sc, k * 4, m + hash(k, 703), d)) return;
   const hh = (0.12 + hash(k, 704) * 0.22) * ppm * (1 + (-d - 1) * 0.06);
   for (let b = 0; b < 3; b++) {
     const lean = (b - 1) * 0.22 + (hash(k * 4 + b, 705) - 0.5) * 0.2, bx = x + (b - 1) * ppm * 0.05 + salt;
