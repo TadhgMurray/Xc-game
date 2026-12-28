@@ -323,11 +323,14 @@ export function infieldOf(view) {
     const s = (((p - off) % lap) + lap) % lap;
     curb.push(view.side(view.at(s), -view.hw(Math.max(0, s)) - 0.05));
   }
-  // the frame: center between the middles of the straights, along the straights, across them
-  const hm = at(lap - g.str / 2), bm = at(g.bend + g.str / 2), f = at(0);
-  const cx = (hm.x + bm.x) / 2, cy = (hm.y + bm.y) / 2, nl = Math.hypot(bm.x - hm.x, bm.y - hm.y);
-  const nx = (bm.x - hm.x) / nl, ny = (bm.y - hm.y) / nl, flip = (f.x - cx) * -ny + (f.y - cy) * nx < 0 ? -1 : 1;
-  C.inf = { curb, cx, cy, ux: -ny * flip, uy: nx * flip, nx, ny, Rk: nl / 2 - view.hw(0), sh: g.str / 2, z: view.z(0) };
+  // the frame: the oval's own middle, and along the straights as they are drawn. (By the middles of the straights as measured it lay turned: the line
+  // eases into its bends and so its straights lie some 5 m on, and the long jumps ran out under the lanes.)
+  const n = curb.length, cx = curb.reduce((v, p) => v + p[0], 0) / n, cy = curb.reduce((v, p) => v + p[1], 0) / n;
+  const hd = (/** @type {number} */ p) => { const a = at(p - 1), b = at(p + 1), d = Math.hypot(b.x - a.x, b.y - a.y); return [(b.x - a.x) / d, (b.y - a.y) / d]; };
+  const h = hd(lap - g.str / 2), k = hd(g.bend + g.str / 2), ul = Math.hypot(h[0] - k[0], h[1] - k[1]);
+  const ux = (h[0] - k[0]) / ul, uy = (h[1] - k[1]) / ul, hm = at(lap - g.str / 2), out = (hm.x - cx) * uy - (hm.y - cy) * ux < 0 ? 1 : -1;
+  const nx = uy * out, ny = -ux * out, across = Math.abs((hm.x - cx) * nx + (hm.y - cy) * ny); // (n: from the home straight to the back)
+  C.inf = { curb, cx, cy, ux, uy, nx, ny, Rk: across - view.hw(0), sh: g.str / 2, z: view.z(0) };
   return C.inf;
 }
 /**
@@ -504,7 +507,7 @@ function arenaFloor(G) {
   for (const al of [-sh - 8, sh + 2]) line([al, -3.4, al, 3.4], fog('#ffffff', 30), 0.06, 0.012);
   // pole vault nearest the straights (mats in the bends), long and triple jump inside them
   for (const dir of [-1, 1]) {
-    const cp = dir * (Rk - 4.2), cl = dir * 8;
+    const cp = dir * (Rk - 5.2), cl = dir * 8; // (a mat over a meter from the curb)
     fogP(rectW(I, [-sh - 2, sh + 2, cp - 0.6, cp + 0.6], 0.008), surf);
     const m0 = dir > 0 ? sh + 2 : -sh - 7;
     fogP(rectW(I, [m0, m0 + 5, cp - 2.5, cp + 2.5], 0.55), MAT_BLUE);
