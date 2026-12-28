@@ -237,21 +237,21 @@ test("behind view: at the end of a start line across a slope the camera is raise
   assert.equal(v.lift, 0);
 });
 
-test('behind view: a held key turns the head bit by bit to 45 degrees, stops where it is told to, a stick or finger as far as it is pushed, and let go it is exactly where it was', () => {
+test('behind view: a held key turns the head bit by bit to 90 degrees, stops where it is told to, a stick or finger as far as it is pushed, and let go it is exactly where it was', () => {
   const course = COURSES.find((c) => c.id === 'vcp'), race = raceOn(course, 'hsB'), f = race.runners[0], deg = Math.PI / 180;
   f.s = 900; f.v = 0; f.l = f.vl = race.track.widthAt(900) / 2;
   for (const fps of [20, 60, 144]) {
     const cv = viewOf(race); cv.sc.follow = f;
     const turn = (gaze, t) => { cv.sc.gaze = gaze; for (let i = 0; i < Math.round(t * fps); i++) cv.setCamera(1 / fps); return cv.yaw; };
     const ahead = turn(0, 10), cam = { ...cv.cam }, to = (gaze, t) => angDiff(turn(gaze, t), ahead) / deg;
-    const some = to(-2, 0.5), more = to(-2, 0.5), all = to(-2, 1);
-    assert.ok(some > 8 && some < 15.01 && more > some + 13 && more < 30.01 && Math.abs(all - 45) < 0.1, `${fps}: ${some}, ${more}, ${all}`);
-    assert.ok(Math.abs(to(0, 1)) < 1e-9, 'let go, ahead again');
-    const at = to(2, 0.7), stay = to(3, 1), still = to(3, 3), on = to(2, 1.5);
-    assert.ok(stay < at + 0.01 && stay > at - 4 && Math.abs(still - stay) < 0.01 && Math.abs(on + 45) < 0.1, `${fps}: ${at}, ${stay}, ${still}, ${on}`);
+    const some = to(-2, 0.5), more = to(-2, 0.5), all = to(-2, 2);
+    assert.ok(some > 8 && some < 20 && more > some + 13 && more < 45 && Math.abs(all - 90) < 0.1, `${fps}: ${some}, ${more}, ${all}`);
+    assert.ok(Math.abs(to(0, 2)) < 1e-9, 'let go, ahead again');
+    const at = to(2, 0.7), stay = to(3, 1), still = to(3, 3), on = to(2, 2.5);
+    assert.ok(stay < at + 0.01 && stay > at - 6 && Math.abs(still - stay) < 0.01 && Math.abs(on + 90) < 0.1, `${fps}: ${at}, ${stay}, ${still}, ${on}`);
     // let go and pressed again on its way back: on from there, not back first
-    to(0, 0.1); const part = angDiff(cv.yaw, ahead) / deg, again = to(2, 0.05); assert.ok(again < part + 6, `${fps}: ${part}, ${again}`);
-    assert.ok(Math.abs(to(0.5, 1) + 22.5) < 0.01 && Math.abs(to(-1, 1) - 45) < 0.01);
-    assert.ok(Math.abs(to(0, 1)) < 1e-9 && Math.hypot(cv.cam.x - cam.x, cv.cam.y - cam.y, cv.cam.z - cam.z) < 1e-6, 'and the lens itself stays where it was');
+    to(0, 0.1); const part = angDiff(cv.yaw, ahead) / deg, again = to(2, 0.05); assert.ok(again < part + 9, `${fps}: ${part}, ${again}`);
+    assert.ok(Math.abs(to(0.5, 2) + 45) < 0.01 && Math.abs(to(-1, 2) - 90) < 0.01);
+    assert.ok(Math.abs(to(0, 2)) < 1e-9 && Math.hypot(cv.cam.x - cam.x, cv.cam.y - cam.y, cv.cam.z - cam.z) < 1e-6, 'and the lens itself stays where it was');
   }
 });
