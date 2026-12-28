@@ -5,6 +5,7 @@
 
 import { clamp } from '../util.js';
 import { hideSun } from './sunLight.js';
+import { drawBesideGround, farFences, fieldFences } from './sideMapped.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
 /** @typedef {CanvasRenderingContext2D} Ctx */
@@ -14,10 +15,10 @@ import { hideSun } from './sunLight.js';
 /** One building from one stretch of the course. s: the meter it stands across from; l: how far its front is from the course's near edge;
  * a, b: its ends, m along the course from s; foot: what it stands on; up: how high its own top is over its foot, when painted; before: in front of the first tree line; mark: a landmark; faces: made when it is painted.
  * @typedef {{ name: string, s: number, l: number, a: number, b: number, tall: number, up: number, F: Frame, foot: number[][][], before: boolean, mark: boolean, faces: () => Face[], z: number, cv: HTMLCanvasElement | null,
- *   k: number, ox: number, oy: number, wait: boolean, snow?: Lying | null }} Stood */
+ *   k: number, ox: number, oy: number, wait: boolean, loose?: boolean, snow?: Lying | null }} Stood */
 /** Snow on one's roofs: the part of its picture they are in, which pixels of that, how much snow it takes to cover each (the least first), what they are without and with it;
  * and how many are covered now, with how much lying @typedef {{ box: [number, number, number, number], at: Uint32Array, need: Float32Array, was: Uint32Array, white: Uint32Array, n: number, lies: number }} Lying */
-/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean }} Built real: they are in the picture, all of them */
+/** @typedef {{ list: Stood[], top: number, key: string, work: Generator<void, void> | null, done: boolean, seen: number, real: boolean, ready: boolean, beside: import('./sideMapped.js').Beside | null }} Built real: they are in the picture, all of them; ready: its buildings are painted; beside: the paths, fences and wires by the course */
 
 /** how far off the camera's lens makes a thing half as big, past the field @type {number} */ const FAR = 40;
 
@@ -30,9 +31,9 @@ export function builtOf(sc) {
   const v = sc.chase;
   if (!v?.ready || !sc.track || sc.course.track || sc.course.indoor) return null;
   let B = BUILT.get(v);
-  if (!B) BUILT.set(v, (B = { list: [], top: 0, key: '', work: null, done: false, seen: -9, real: false }));
+  if (!B) BUILT.set(v, (B = { list: [], top: 0, key: '', work: null, done: false, seen: -9, real: false, ready: false, beside: null }));
   const key = `${sc.basePpm}|${sc.dpr}|${sc.H - sc.insetBottom}`;
-  if (B.key !== key) { B.key = key; B.done = false; B.work = null; B.top = Math.max(10, (0.41 * (sc.H - sc.insetBottom)) / (0.42 * sc.basePpm)); }
+  if (B.key !== key) { B.key = key; B.done = B.ready = false; B.work = null; B.top = Math.max(10, (0.41 * (sc.H - sc.insetBottom)) / (0.42 * sc.basePpm)); }
   return B;
 }
 
@@ -87,7 +88,7 @@ function place(sc, ctx, t, size, x, y) {
 function sunBehind(sc, B, foot) {
   if (!(/** @type {any} */ (sc).sun?.clear > 0)) return;
   for (const t of B.list) {
-    if (!t.cv || t.wait) continue;
+    if (!t.cv || t.wait || t.loose) continue;
     const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
     hideSun(sc, x + t.a * r * t.k, x + t.b * r * t.k, y - t.up * r * t.k);
   }
@@ -104,21 +105,29 @@ export function farBuildings(sc, ctx, foot, near, behind) {
   if (!B) return false;
   if (!near) {
     if (!B.done) buildingsReady(sc, (sc.race?.t ?? 0) > 0 ? PACE.race : PACE.line);
-    if (B.done && B.list.length && ((sc.race?.t ?? 0) === 0 || sc.frameNo - B.seen > 2)) B.real = true; // (not with the race on show)
+    if (B.ready && (B.list.length || B.beside) && ((sc.race?.t ?? 0) === 0 || sc.frameNo - B.seen > 2)) B.real = true; // (not with the race on show)
     B.seen = sc.frameNo;
     if (B.real) behind?.();
   }
+  let n = 0; // (the fences past the field, each before what is behind it)
   for (const t of B.list) {
     if (t.l <= B.top) break; // (the farthest come first)
     const p = farScale(t.l), k = p * sc.ppm, x = sc.W / 2 + (t.s - sc.camS) * k;
     if (t.before !== near || !t.cv) continue;
+    if (near && B.real && B.beside) n = farFences(sc, ctx, B.beside, foot, t.l, n);
     // (by its picture: trees and ground reach past its ends)
     const z = k / t.k; if (x + (t.cv.width - t.ox) * z < 0 || x - t.ox * z > sc.W) { t.wait = false; continue; }
     if (!t.wait) place(sc, ctx, t, p, x, foot + 2);
   }
+  if (near && B.real && B.beside) farFences(sc, ctx, B.beside, foot, 0, n);
   if (near) sunBehind(sc, B, foot);
   return B.real;
 }
+
+/** The paths, lots and courts on the field @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 */
+export function besideGround(sc, ctx, s0, s1) { const B = builtOf(sc); if (B?.real && B.beside) drawBesideGround(sc, ctx, B.beside, s0, s1); }
+/** The fences and wires on the field, to be drawn with all else that stands there @param {Scene} sc @param {number} s0 @param {number} s1 @param {import('./sideView.js').BackItem[]} out */
+export function besideFences(sc, s0, s1, out) { const B = builtOf(sc); if (B?.real && B.beside) fieldFences(sc, B.beside, s0, s1, out); }
 
 /** Those on the field beside the course, to be drawn with all else that stands there @param {Scene} sc @returns {import('./sideView.js').BackItem[]} */
 export function fieldBuildings(sc) {

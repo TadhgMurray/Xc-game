@@ -8,6 +8,7 @@ import { groundTop } from './sideScenery.js';
 import { clamp, mix, rgbToHex } from '../util.js';
 import { ramp, posterize } from './pixel.js';
 import { lineAt } from './sideScenery.js';
+import { onLaid } from './sideMapped.js';
 
 /** @typedef {import('./chase.js').Theme} Theme */
 /** @typedef {import('./chase.js').Track} Track */
@@ -337,7 +338,7 @@ function keptMeters(all, sc, max) {
 function fieldAt(sc, K, m, c0, c1) {
   const had = K.get(m);
   if (had && had.lo <= c0 && had.hi >= c1) return had;
-  const tr = sc.track, sm = clamp(m, 0, tr.D), w = tr.widthAt(sm), woods = sc.inWoods(sm), leaves = !!sc.theme.leaves;
+  const tr = sc.track, sm = clamp(m, 0, tr.D), w = tr.widthAt(sm), woods = sc.inWoods(sm), leaves = !!sc.theme.leaves, mapped = !!(/** @type {any} */ (sc).chase?.ready);
   // (some to spare: the camera rises and falls)
   const lo = Math.min(c0 - 6, had?.lo ?? c0), hi = Math.max(c1 + 6, had?.hi ?? c1);
   /** @type {Place[]} */ const L = [];
@@ -345,7 +346,7 @@ function fieldAt(sc, K, m, c0, c1) {
     const l = c / 2;
     if (l > -0.5 && l < w + 0.4) continue;
     const key = m * 4099 + c, r = rnd(key, 1), s = m + rnd(key, 2), ll = l + rnd(key, 3) * 0.5, th = (woods ? 0.7 : 0.6) * thick(s, ll);
-    if (r <= th) L.push({ c, r, s, ll, th, kind: fieldKind(rnd(key, 4), s, ll, woods, leaves, !!sc.theme.dry), u: rnd(key, 5), v: rnd(key, 6) });
+    if (r <= th && !(mapped && onLaid(/** @type {any} */ (sc), s, ll))) L.push({ c, r, s, ll, th, kind: fieldKind(rnd(key, 4), s, ll, woods, leaves, !!sc.theme.dry), u: rnd(key, 5), v: rnd(key, 6) });
   }
   const F = { w, lo, hi, L };
   K.set(m, F);

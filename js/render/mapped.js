@@ -77,6 +77,38 @@ export function mappedGround(id, over) {
   return I.length ? { V, I, on } : null;
 }
 
+/** What of its ground is near a course in pieces a few meters across, those underneath first: for the side view (sideMapped.js), which lays each by the course. No water: it draws its own.
+ * @param {Mapped | null | undefined} M @param {(x: number, y: number, r: number) => boolean} close whether anything within r m of a point is near it @returns {Generator<{ c: string, P: number[][] }, void>} */
+export function* groundPieces(M, close) {
+  if (!M) return;
+  for (const a of M.AREAS) {
+    if (a[0] === 3 || a.length < 9) continue;
+    const P = points(a, 3), T = triangles(P.map(([x, y]) => [x, y, 0]));
+    for (let i = 0; i + 2 < T.length; i += 3) {
+      const todo = [[P[T[i]], P[T[i + 1]], P[T[i + 2]]]];
+      for (let t = todo.pop(); t; t = todo.pop()) {
+        const [p, q, r] = t, d = [[p, q, r], [q, r, p], [r, p, q]].map(([u, v, w]) => ({ u, v, w, l: Math.hypot(u[0] - v[0], u[1] - v[1]) })).sort((g, h) => h.l - g.l)[0];
+        if (!close((d.u[0] + d.v[0]) / 2, (d.u[1] + d.v[1]) / 2, d.l)) continue;
+        if (d.l < 7) { yield { c: a[1], P: t }; continue; }
+        const m = [(d.u[0] + d.v[0]) / 2, (d.u[1] + d.v[1]) / 2]; // (halved across its longest side)
+        todo.push([d.u, m, d.w], [m, d.v, d.w]);
+      }
+    }
+  }
+  const ribbon = (/** @type {number[][]} */ Q, /** @type {number} */ h, /** @type {string} */ c) => {
+    const P = [Q[0]];
+    for (let i = 1; i < Q.length; i++) { const [a, b] = [Q[i - 1], Q[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) || 1; for (let j = 1; j <= n; j++) P.push([a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n]); }
+    const S = sides(P), out = [];
+    for (let i = 1; i < P.length; i++) if (close(P[i][0], P[i][1], 3)) {
+      const e = (/** @type {number} */ k, /** @type {number} */ s) => [P[k][0] + S[k][0] * h * s, P[k][1] + S[k][1] * h * s];
+      out.push({ c, P: [e(i - 1, -1), e(i, -1), e(i, 1), e(i - 1, 1)] });
+    }
+    return out;
+  };
+  for (const a of M.WAYS) if (a[0] !== 3 && a.length > 7) yield* ribbon(rounded(points(a, 4)), a[2] / 2, a[1]);
+  for (const row of M.LINES) for (const a of row[0] < 0 ? stalls(row) : [row]) yield* ribbon(points(a, 2), Math.max(0.12, a[0]) / 2, a[1]);
+}
+
 /** a row of parking stalls' lines: how many (less than 0), color, where the first begins, which way they go @param {any[]} row @returns {any[][]} */
 function stalls([n, color, x, y, deg]) {
   const a = (deg * Math.PI) / 180, u = [Math.cos(a), Math.sin(a)], out = [];

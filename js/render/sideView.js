@@ -33,7 +33,7 @@ import { inBarn } from './barn.js';
 import { sideGates } from './cutGate.js';
 import { mtsacEdge } from './mtsacProps.js';
 import { sideMapGround } from './sideAerial.js';
-import { farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
+import { besideFences, besideGround, farBuildings, inPlace, fieldBuildings } from './sideBuilt.js';
 import { drawnAs } from '../sim/track.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -274,6 +274,7 @@ function ground(sc, ctx, s0, s1) {
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   if (isXc(sc)) sideMapGround(sc, ctx, s0, s1); // a venue with a map: its lawns, parking lots, raised field
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
+  if (isXc(sc)) besideGround(sc, ctx, s0, s1); // the paths, lots and courts by the course
   if (sc.side && sc.pixel) pxFieldSide(sc, ctx, s0, s1); // tufts, clover, bare spots (pixelGround.js)
   if (isXc(sc)) xcTrackGround(sc, ctx, s0, s1);
   const snow = isXc(sc) ? sc.race.weather?.state().snow ?? 0 : 0;
@@ -384,7 +385,7 @@ function backObjects(sc, ctx, s0, s1) {
   /** @type {BackItem[]} */
   const items = [];
   if (isXc(sc)) { items.push(...sideTreeList(sc, s0, s1)); sideCrowd(sc, s0, s1, items); sideFurniture(sc, s0, s1,
-    items); items.push(...fieldBuildings(sc)); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
+    items); items.push(...fieldBuildings(sc)); besideFences(sc, s0, s1, items); sideCoach(sc, s0, s1, items); treesAhead(sc, s1); }
   items.sort((a, b) => b.d - a.d);
   const roof = isXc(sc) ? roofSolid(sc, s0, s1) : null;
   const hung = sc.pixel ? items.filter((it) => 'type' in it && it.type === 'banner') : []; // (in front of the tape they hang from: it ran across their letters)

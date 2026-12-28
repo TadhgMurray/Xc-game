@@ -6,14 +6,14 @@ import { bleachers, yardClear, playPiece, yardLine, yardThing } from './yard.js'
 
 /** @typedef {import('./solids.js').P3} P3 */
 /** a chain-link fence's gray, iron, boards, rails, a wall's and a sound wall's blocks and their caps, a hedge, a guard rail */
-const CHAIN = '#9ca19b', IRON = '#2f3335', BOARD = ['#8a7560', '#7f6c5a', '#937d66'], RAIL = '#8c7a64', WALL = '#b3a68f', BLOCK = '#bcae95', HEDGE = ['#48602f', '#50693a', '#435a2d'], STEEL = '#a7adb0';
+export const CHAIN = '#9ca19b', IRON = '#2f3335', BOARD = ['#8a7560', '#7f6c5a', '#937d66'], RAIL = '#8c7a64', WALL = '#b3a68f', BLOCK = '#bcae95', HEDGE = ['#48602f', '#50693a', '#435a2d'], STEEL = '#a7adb0';
 /** what yard.js makes of the things that stand by themselves */
 const LOW = new Set('CKHYAuiqSQopDJ');
 const YARD = Object.fromEntries([...'CKOHYEelmuiqSpQoDJWA'].map((k) => [k, 1]));
 /** how near the course (m) a fence has its mesh or its bars; past it, its posts and rails */
 const NEAR = 45;
 /** a color a little lighter or darker @param {string} c @param {number} k */
-const shade = (c, k) => '#' + rgbOf(c).map((v) => Math.round(Math.min(1, Math.max(0, v * (1 + k))) * 255).toString(16).padStart(2, '0')).join('');
+export const shade = (c, k) => '#' + rgbOf(c).map((v) => Math.round(Math.min(1, Math.max(0, v * (1 + k))) * 255).toString(16).padStart(2, '0')).join('');
 
 /**
  * @param {import('./solids.js').Solids} S @param {any[][]} list [kind, height, x, y, ...] @param {(x: number, y: number) => number} land

@@ -16,6 +16,7 @@ import { makeClusters } from './sideCamp.js';
 import { lidarPending } from './lidar.js';
 import { sideWoods } from './sideWoods.js';
 import { mown } from './sideCourse.js';
+import { onLaid } from './sideMapped.js';
 
 export { sideCourse, drawPuddle, lineAt, lineC } from './sideCourse.js';
 export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
@@ -357,7 +358,7 @@ function plantAt(sc, m, list) {
   const h = ((woods ? 13 : 6.5 + clump * 6) + hash(n, 14) * 6.5) * (woods && pines(sc) ? 0.74 : 1), spr = pool[one(sc, n, hash(n, 16), pool.length)];
   /** @type {TreeItem} */
   const t = { type: 'tree', s: m + hash(n, 13) * 3, d: depth, h, spr, woods };
-  if (onGround(sc, t, w)) list.push(t);
+  if (!onLaid(sc, t.s, t.d, 0.6) && onGround(sc, t, w)) list.push(t);
   if (woods) woodsRows(sc, [m, sc0, w], list);
 }
 /** a pine wood: lower than another, for its points to show under the roof @param {XcScene} sc */

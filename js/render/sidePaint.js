@@ -9,6 +9,8 @@ import { modeDown } from './pixel.js';
 import { pixelTree } from './pixelArt.js';
 import { pxBank } from './pixelGround.js';
 import { farScale, sizeOf, snowOn } from './sideBuilt.js';
+import { layBeside } from './sideMapped.js';
+import { lidarOf } from './lidar.js';
 import { keeps, needAt, underOwn } from './snow.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -127,13 +129,21 @@ export function tiltOf(t, far) {
 /** whether two looks at one building are the same picture: from as far off, along the same way @param {Stood} p @param {Stood} q */
 export const alike = (p, q) => Math.abs(p.l - q.l) < 0.5 && Math.abs(p.a - q.a) < 0.5 && Math.abs(p.b - q.b) < 0.5 && p.F.tx * q.F.tx + p.F.ty * q.F.ty > 0.9998 && p.before === q.before;
 
+/** the names of what stands by itself (fences.js, yard.js), and how far off the small of it is drawn */ const LOOSE = /^(yard |thing |play|bleachers)/, SMALL = 60;
+/** the ground some faces are over, as a box @param {Face[]} faces @returns {number[][]} */
+function boxOf(faces) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const f of faces) for (const [x, y] of f.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+}
+
 /** all that stands beside the course, each with where it is seen from @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 function* stand(sc, B) {
   const v = /** @type {any} */ (sc.chase), tr = sc.track, land = landOf(v), D = tr.D, scanned = v.aTrees?.size > 0, /** @type {{ m: number, x: number, y: number, tx: number, ty: number }[]} */ way = [];
   for (let m = 0; ; m = Math.min(D, m + 4)) { const a = v.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty }); if (m >= D) break; }
   yield;
   /** @type {Stood[]} */ const list = [];
-  const put = (/** @type {string} */ name, /** @type {number[][][]} */ feet, /** @type {number} */ tall, /** @type {boolean} */ mark, /** @type {() => Face[]} */ faces) => {
+  const put = (/** @type {string} */ name, /** @type {number[][][]} */ feet, /** @type {number} */ tall, /** @type {boolean} */ mark, /** @type {() => Face[]} */ faces, loose = false) => {
     const foot = feet.flat(); let x = 0, y = 0;
     for (const p of foot) { x += p[0] / foot.length; y += p[1] / foot.length; }
     const had = /** @type {number[]} */ ([]);
@@ -143,17 +153,19 @@ function* stand(sc, B) {
       let l = Infinity, u0 = Infinity, u1 = -Infinity;
       for (const p of foot) { const u = (p[0] - F.x) * F.tx + (p[1] - F.y) * F.ty, o = (p[0] - F.x) * F.ty - (p[1] - F.y) * F.tx + F.edge; l = Math.min(l, o); u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
       const apart = 100 / farScale(l) + (u1 - u0), at = shows(l, tall, sc.basePpm, mark, scanned);
-      if (l < F.edge * 2 + 0.3 || !at || had.some((m) => Math.abs(m - c.m) < apart)) continue;
+      if (l < F.edge * 2 + 0.3 || !at || (loose && tall < 4 && l > SMALL) || had.some((m) => Math.abs(m - c.m) < apart)) continue;
       had.push(c.m);
-      list.push({ name, s: on, l, a: u0, b: u1, tall, up: tall, F, foot: feet, before: at === 'before', mark, faces, z: 0, cv: null, k: 0, ox: 0, oy: 0, wait: false });
+      list.push({ name, s: on, l, a: u0, b: u1, tall, up: tall, F, foot: feet, before: at === 'before', mark, faces, z: 0, cv: null, k: 0, ox: 0, oy: 0, wait: false, loose });
     }
   };
   let i = 0;
   for (const s of v.structs) {
-    if (OWN.has(s.kind) || !s.faces.length) continue;
-    const foot = s.foot;
+    const loose = s.kind === 'fence' && LOOSE.test(s.name) && !s.hung; // (what stands by itself: the fences and wires go by the course, sideMapped.js)
+    if ((OWN.has(s.kind) && !loose) || !s.faces.length) continue;
+    let foot = s.foot;
     let z0 = Infinity, z1 = -Infinity;
     for (const f of s.faces) for (const p of f.p) { if (p[2] < z0) z0 = p[2]; if (p[2] > z1) z1 = p[2]; }
+    if (loose) { foot = [boxOf(s.faces)]; put(s.name, foot, z1 - z0 - 0.3, z1 - z0 > 12, () => s.faces, true); if (++i % 60 === 0) yield; continue; }
     if (foot.length) put(s.name, foot, z1 - z0, !(s.kind === 'house' || s.name.startsWith('building ')), () => s.faces);
     if (++i % 8 === 0) yield;
   }
@@ -290,6 +302,7 @@ export function lying({ px, w, h, white }, x, left, up, k) {
 /** Stands and paints them, a few milliseconds' worth a step @param {Scene} sc @param {Built} B @returns {Generator<void, void>} */
 export function* work(sc, B) {
   if (!B.list.length) yield* stand(sc, B);
+  { const tr = sc.track, w = /** @type {any} */ (sc.chase), way = []; for (let m = 0; ; m = Math.min(tr.D, m + 4)) { const a = w.at(m); way.push({ m, x: a.x, y: a.y, tx: a.tx, ty: a.ty, edge: tr.widthAt(m) / 2 }); if (m >= tr.D) break; } B.beside = yield* layBeside(lidarOf(sc.course.id)?.osm, way, B.top); }
   const v = /** @type {any} */ (sc.chase), land = landOf(v), air = hexToRgb(sc.theme.sky[1]), fog = sc.course.weather === 'fog', snowy = !!sc.race.weather?.canSnow, trees = [...(v.aTrees?.values() ?? [])].flat();
   /** @type {Map<string, HTMLCanvasElement>} */ const T = new Map();
   // (each at the size it has at the speed the race is run at)
@@ -299,20 +312,22 @@ export function* work(sc, B) {
   const shapes = (/** @type {any} */ q) => sc.sprites[q.kind] ?? sc.side?.main, before = /** @type {Map<Stood, ReturnType<typeof treesBefore>>} */ (new Map()), look = /** @type {Map<any, { v: number, turned: boolean }>} */ (new Map());
   for (const t of B.list) {
     if (t.l <= B.top) break;
-    t.k = ppm * sizeOf(sc, B, t); before.set(t, treesBefore(trees, t, B.top, B.list.filter((o) => o.l < t.l && o.l > B.top && Math.abs(o.s - t.s) < 60)));
+    t.k = ppm * sizeOf(sc, B, t); before.set(t, t.loose ? [] : treesBefore(trees, t, B.top, B.list.filter((o) => !o.loose && o.l < t.l && o.l > B.top && Math.abs(o.s - t.s) < 60)));
     yield;
   }
   const all = new Map([...before].flatMap(([t, G]) => G.map((g) => [g.t, t.s + g.x / t.k]))), T1 = [...all.keys()];
   for (const [i, q] of unlike(T1.map((q) => ({ x: all.get(q) ?? 0, kind: String(q.kind), shapes: shapes(q)?.length ?? 0, own: q.v }))).entries()) look.set(T1[i], q);
   yield;
-  for (const t of B.list) {
+  // (the buildings first, and they can be shown: then the cars, poles and goals)
+  for (const t of [...B.list.filter((o) => !o.loose), null, ...B.list.filter((o) => o.loose)]) {
+    if (!t) { B.ready = true; continue; }
     // (the course comes by here again, on its next lap: the one picture does for both)
     const seen = had.get(t.name) ?? [], twin = t.l > B.top && seen.find((o) => alike(o, t)), late = () => (sc.race?.t ?? 0) > 0 && sc.frameNo - B.seen < 3; // (with the race on: once it is out of the picture)
     if (twin) { t.cv = twin.cv; t.k = twin.k; t.ox = twin.ox; t.oy = twin.oy; t.z = twin.z; t.up = twin.up; t.snow = twin.snow; if (late()) t.wait = true; continue; }
     had.set(t.name, [...seen, t]);
     const far = t.l > B.top, k = (t.k = ppm * sizeOf(sc, B, t)), deep = far ? 0.3 : 3;
     const haze = Math.min(0.75, (far ? 0.12 + t.l / 900 : 0.15 * clamp((t.l - 6) / (B.top - 6), 0, 1)) * (fog ? 2.2 : 1));
-    const tilt = tiltOf(t, far), own = bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze, snowy });
+    const tilt = tiltOf(t, far), own = t.loose ? (t.z = land((t.foot[0][0][0] + t.foot[0][2][0]) / 2, (t.foot[0][0][1] + t.foot[0][2][1]) / 2), []) : bank(t, land, far ? deep : 0, tilt), p = yield* paintSide([...clearOf(t.faces(), own, t, tilt), ...own], t.F, { k, z: t.z, l: t.l, tilt, deep, fine: k > 3, air, haze, snowy });
     t.cv = null; t.snow = null;
     if (p) {
       yield;
