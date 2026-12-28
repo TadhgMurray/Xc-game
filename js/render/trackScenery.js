@@ -62,16 +62,19 @@ function sideLayout(course) {
       { k: 'sector', p: b + s + b / 2, fr: 0.55, len: 12 },
     ];
   }
+  const H = L - s / 2, B = b + s / 2, T = b + s + b / 2; // (the middles of the straights and of turn two, laid out as the view from behind has them)
   return [
-    { k: 'runway', p0: L - s + 6, p1: L - 30, fr: 0.12, w: 1.22, pit: 9, boards: [11, 2] }, // long and triple jump
-    { k: 'fan', p: b / 2, fr: 0.5, r: 22, rf: 0.5 }, // high jump: the fan of track surface in the D
-    { k: 'mat', p: b / 2 - 3, fr: 0.48, l: 3, wf: 0.24, col: MAT_BLUE, bar: true }, // high jump mat
-    { k: 'runway', p0: 6, p1: 32, fr: 0.2, w: 1.22, mat: 5 }, // pole vault
-    { k: 'runway', p0: b - 6, p1: b - 32, fr: 0.78, w: 4, arc: true }, // javelin
-    { k: 'sector', p: b + s + b * 0.34, fr: 0.6, len: 40 }, // discus and hammer sector
-    { k: 'circle', p: b + s + b * 0.34, fr: 0.6, cage: true },
-    { k: 'circle', p: b + s + b * 0.7, fr: 0.32, board: true }, // shot put
-    { k: 'sector', p: b + s + b * 0.7, fr: 0.32, len: 18 },
+    { k: 'fan', p: b / 2, fr: 0.5, r: 30, rf: 0.4 }, { k: 'fan', p: T, fr: 0.5, r: 30, rf: 0.4 }, // the ends, in track surface
+    ...[H, B].flatMap((m) => /** @type {Item[]} */ ([
+      { k: 'runway', p0: m + 34, p1: m - 12, fr: 0.09, w: 1.22, pit: 9, boards: [11, 2] }, // long and triple jump
+      { k: 'runway', p0: m - 20, p1: m + 24, fr: 0.24, w: 1.22, mat: 6 }, // pole vault
+    ])),
+    { k: 'mat', p: b / 2, fr: 0.5, l: 4, wf: 0.1, col: MAT_BLUE, bar: true }, // high jump
+    { k: 'runway', p0: T + 14, p1: T - 12, fr: 0.5, w: 4, arc: true }, // javelin
+    { k: 'sector', p: T - 18, fr: 0.62, len: 40 }, // discus and hammer sector
+    { k: 'circle', p: T - 18, fr: 0.62, cage: true },
+    { k: 'circle', p: T + 20, fr: 0.36, board: true }, // shot put
+    { k: 'sector', p: T + 20, fr: 0.36, len: 18 },
   ];
 }
 
