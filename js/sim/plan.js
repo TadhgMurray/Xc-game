@@ -171,7 +171,7 @@ export function* planSteps(course, tr) {
   if (course.id === 'mtsac') onRoad(X, Y);
   if (course.id === 'mandria') along(X, Y, 1020, 1431, MANDRIA_HALL);
   if (course.id === 'newhall') along(X, Y, 2070, 2196, MEMORIAL_RING);
-  if (course.id === 'woodward') { along(X, Y, 770, 1934, beside(WOODWARD_TRAIL, 1.5)); along(X, Y, 3520, 4688, beside(WOODWARD_TRAIL.slice(2, -1).reverse(), 1.5)); }
+  if (course.id === 'woodward') { along(X, Y, 700, 1934, beside(WOODWARD_TRAIL, 1.5)); along(X, Y, 3520, 4778, beside(WOODWARD_TRAIL.slice(0, -1).reverse(), 1.5)); }
   const { TX, TY, K } = bends(X, Y, lap, n, open);
   const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
   if (byKey.size > 32) byKey.clear();
@@ -185,10 +185,10 @@ const MANDRIA_HALL = [[594, -205.5], [578, -198], [562, -191.5], [546, -184.5], 
 /** Newhall Park's way through the memorial at the top: in at the gap in the ring of oaks, along the inside of it past the flagpole and out at the far
  * end (the park's paths and the aerial photo; the line from the meet's hand-drawn map ran down the row of trees itself) */
 const MEMORIAL_RING = [[330, -433.6], [337, -435.2], [345, -437.5], [353, -442.5], [361, -448.5], [370, -454.5], [379, -459.5], [388, -464], [396, -468], [403, -472], [410, -477]];
-/** Woodward Park's worn trail, down its middle: up beside the sound wall of Highway 41 (the Roller Coaster hills), over the park road and along the
+/** Woodward Park's worn trail, down its middle: around the Christmas Tree Turn from the lake road, up beside the sound wall of Highway 41 (the Roller Coaster hills), over the park road and along the
  * stream to the ponds. It's run out and back on the one trail (the Clovis Invitational's map; where it is, from the aerial photo: the line from that
  * drawing had run up to 20 m beside it, over the wall and through the picnic ground) */
-const WOODWARD_TRAIL = [[222, -1096], [195, -1094.5], [168, -1090.5], [143, -1085], [122, -1078], [104, -1068.5], [91, -1058], [81.5, -1046], [74, -1033], [67, -1014], [60, -996], [54, -975], [51.5, -950], [51, -920], [49.5, -885], [47.5, -850], [46, -815], [44.5, -780],
+const WOODWARD_TRAIL = [[282, -1062], [276, -1074], [267, -1084], [254, -1091], [239, -1095], [222, -1096], [195, -1094.5], [168, -1090.5], [143, -1085], [122, -1078], [104, -1068.5], [91, -1058], [81.5, -1046], [74, -1033], [67, -1014], [60, -996], [54, -975], [51.5, -950], [51, -920], [49.5, -885], [47.5, -850], [46, -815], [44.5, -780],
   [43, -740], [42, -700], [41, -660], [40, -620], [39.5, -590], [40.5, -573], [45, -562], [55, -560], [68, -565], [85, -576], [105, -588], [128, -599], [150, -606], [168, -615], [184, -629],
   [200, -638], [218, -641], [236, -636], [252, -625], [268, -611], [286, -594], [306, -586], [330, -590], [352, -592], [373, -591], [395, -583], [412, -571], [429, -555], [442, -541], [451, -523], [456.5, -505], [459.5, -487], [460.5, -470]];
 /** that line, this many meters to its right as it's run @param {number[][]} way @param {number} m */
