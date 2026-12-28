@@ -89,8 +89,8 @@ test('a rope or a barrier along the run-in, never both, and no barrier in anyone
     const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id))), r = ropesOf(v);
     assert.ok(v.ropes.bars.length > 80, `${id}: ${v.ropes.bars.length} panels`);
     assert.deepEqual(r.fence, [], id);
-    // (where a rope ends at one, the last meter of it is near)
-    assert.ok(r.both <= 14, `${id}: both along ${r.both} m`);
+    // (where a rope ends at one, the last meter of it is near: along the run-in, and around the pen past the line)
+    assert.ok(r.both <= 18, `${id}: both along ${r.both} m`);
   }
 });
 

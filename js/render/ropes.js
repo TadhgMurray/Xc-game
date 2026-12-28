@@ -6,6 +6,7 @@
 // times as wide, its own rope is put up once the field has gone through (n0, after). Read by race meter alone (at, hw), so it
 // holds for any route.
 import { ownTrack } from './xcTracks.js';
+import { oneSteps } from './oneTrail.js';
 import { mtsacRoped } from './mtsacProps.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
@@ -102,6 +103,7 @@ export function* ropeSteps(v, to) {
   const barns = tr.features.filter((f) => f.type === 'barn');
   /** each length of it: x, y, race meter a point @type {Run[]} */ const runs = [];
   /** the rope up already, by the squares it is in @type {Map<number, number[]>} */ const up = new Map();
+  const one = (v.one ??= yield* oneSteps(v)); // (two legs that are one trail: nothing between them)
   const E = new Float64Array(3 * (Math.floor(D) + 2));
   /** the mouths of other stretches along each side @type {Gate[]} */ const mouths = [], again = passesOf(W);
   for (const side of [-1, 1]) {
@@ -114,6 +116,7 @@ export function* ropeSteps(v, to) {
       const [x, y] = v.side(v.at(s), side * A[i * 6 + 4]);
       E[o] = x; E[o + 1] = y;
       if (ownTrack(v, x, y)) continue;
+      if (one[Math.floor(s) * 2 + (side > 0 ? 1 : 0)]) { E[o + 2] = 98; continue; }
       E[o + 2] = deep(W, x, y, s);
       // (inside a hairpin the edge folds back over the way: straight across the fold, 97)
       if (E[o + 2] <= LANE && deep(W, x, y, s, 5) > LANE) E[o + 2] = 97;
@@ -134,7 +137,7 @@ export function* ropeSteps(v, to) {
       if (long(L) > (late ? 2 : 5)) { runs.push({ L, side, late }); for (let k = 0; k < L.length; k += 3) { const c = key(L[k], L[k + 1]), g = up.get(c); if (g) g.push(L[k], L[k + 1], L[k + 2], +late); else up.set(c, [L[k], L[k + 1], L[k + 2], +late]); } }
       L = [];
     };
-    const which = (/** @type {number} */ s) => { const o = s * 3, e = E[o + 2]; return e <= LANE ? 0 : e < 90 && deep(W, E[o], E[o + 1], s, 0, true) <= LANE && !beside(up, E[o], E[o + 1], s, true) ? 1 : 2; };
+    const which = (/** @type {number} */ s) => { const o = s * 3, e = E[o + 2]; return e <= LANE ? 0 : e < 90 && !retraced(W, E[o], E[o + 1], s) && deep(W, E[o], E[o + 1], s, 0, true) <= LANE && !beside(up, E[o], E[o + 1], s, true) ? 1 : 2; };
     let short = -1;
     for (let s = 0; s <= D; s++) {
       const o = s * 3, e = E[o + 2], n = L.length;
@@ -166,6 +169,17 @@ export function* ropeSteps(v, to) {
   yield;
   const stand = to < D ? cut(W, all, bars) : all;
   return yield* spansOf(v, W, stand, moved, bars, gatesTo(v, mouths, stand));
+}
+
+/** whether (x, y), beside a later lap at meter s, is on the start's ground run over again along it: the start's own wide ropes are that lap's too, with none inside them
+ * @param {Way} W @param {number} x @param {number} y @param {number} s */
+function retraced({ A, at, wide }, x, y, s) {
+  const q = (s + BEHIND) * 6;
+  for (const i of at.get(key(x, y)) ?? []) {
+    const o = i * 6, dx = x - A[o], dy = y - A[o + 1];
+    if (i <= wide && s + BEHIND - i > 60 && Math.abs(A[o + 2] * A[q + 2] + A[o + 3] * A[q + 3]) > 0.8 && Math.abs(dx * A[o + 2] + dy * A[o + 3]) <= 1.5 && Math.abs(dx * A[o + 3] - dy * A[o + 2]) < A[o + 4]) return true;
+  }
+  return false;
 }
 
 /** a rope across the mouth of a stretch that isn't being run yet, or any more: L: its points, as a Run's; use: from which race meter to which each pass comes through it

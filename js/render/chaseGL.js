@@ -9,6 +9,7 @@
 // ground's own grid is the venue's land (aerialTerrain.js) where it has one, and past that the edge of the grid
 // carried on out to the haze.
 
+import { oneSteps } from './oneTrail.js';
 import { GrassGL } from './grassGL.js';
 import { FarFansGL } from './farFans.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
@@ -2316,7 +2317,7 @@ export class GroundGL {
     // of it does, 0 to 1. There the ground's color is taken every couple of meters across, and the course's own light
     // and dark, meter by meter, kept to its worn line: with a wide field's five colors ten meters apart, and each
     // stretch shaded for itself, the narrow one's sides were straight lines across the field.
-    const over = yield* this.overlaps(s0, s1);
+    const over = yield* this.overlaps(s0, s1), one = v.one ??= yield* oneSteps(v);
     let rows = 0, n = 0, prev = 0, was = false;
     for (let s = s0, again = false; ; ) {
       if (rows && !(rows % 120)) yield; // (a couple of hundred meters a step)
@@ -2339,7 +2340,7 @@ export class GroundGL {
       if (inF(water, s + 0.01)) { base = Math.floor(s) % 3 ? '#6c7f86' : '#8ea3a8'; lawnHere = false; } // a ford
       const deck = !!v.decks?.length && inF(v.decks, s); // (a footbridge's planks)
       if (deck) { base = sh(Math.round(s * 2) & 1 ? '#a39277' : '#837359'); lawnHere = false; }
-      const L = deck ? railOut(v, s, -1) + 0.3 : hw, R = deck ? railOut(v, s, 1) + 0.3 : hw; // (its planks go on under the rails)
+      const w1 = one.length && s >= 0 && s <= D && !deck ? Math.floor(s) * 2 : -1, L = deck ? railOut(v, s, -1) + 0.3 : hw + (w1 < 0 ? 0 : one[w1]), R = deck ? railOut(v, s, 1) + 0.3 : hw + (w1 < 0 ? 0 : one[w1 + 1]); // (its planks go on under the rails; beside another leg, on to meet it)
       for (const f of OFF) {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)

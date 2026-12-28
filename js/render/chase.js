@@ -259,6 +259,7 @@ export class ChaseView {
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
+    /** how much wider each meter's way is, to meet the leg beside it (oneTrail.js) @type {Float32Array | undefined} */ this.one = undefined;
     /** which branches are closed (ropeItems) @type {boolean[] | undefined} */ this._gates = undefined;
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;

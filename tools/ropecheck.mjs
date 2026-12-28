@@ -122,6 +122,7 @@ export function ropesOf(v) {
   /** @type {Record<string, number>} */ const why = {};
   for (let s = 0; s < ropeTo - 2; s += 2) for (const side of [-1, 1]) {
     const [x, y] = v.side(v.at(s), side * v.hw(s)), r = roped(x, y) ? 'roped' : tr.terr[tr.idx(s)] === 'track' || ownTrack(v, x, y) ? 'track' : mtsac && !mtsacRoped(tr, s, side) ? 'fence' : onBridge(s) ? 'bridge'
+      : [0, -2, 2].some((d) => v.one?.[Math.max(0, Math.min(D, s + d)) * 2 + (side > 0 ? 1 : 0)]) ? 'one trail with the leg beside it' : s > R.after && passes(W, x, y).some((q) => q.t <= R.after + 2 && lie(s, q.t) !== 'cross') ? 'in the start\'s own ropes'
       : passes(W, x, y, 1).some((q) => other(s, q.t) && (s <= R.after || q.t > R.after || lie(s, q.t) === 'cross')) ? 'another way' : folds(s, side) ? 'inside a hairpin' : s > R.after && passes(W, x, y).some((q) => q.t <= R.after) && start(x, y) ? 'the start\'s rope by it' : '';
     if (r) why[r] = (why[r] ?? 0) + 2; else gaps.push({ s, side, what: 'gap' });
   }
