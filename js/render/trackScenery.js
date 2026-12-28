@@ -71,10 +71,10 @@ function sideLayout(course) {
     ])),
     { k: 'mat', p: b / 2, fr: 0.5, l: 4, wf: 0.1, col: MAT_BLUE, bar: true }, // high jump
     { k: 'runway', p0: T + 14, p1: T - 12, fr: 0.5, w: 4, arc: true }, // javelin
-    { k: 'sector', p: T - 18, fr: 0.62, len: 40 }, // discus and hammer sector
-    { k: 'circle', p: T - 18, fr: 0.62, cage: true },
-    { k: 'circle', p: T + 20, fr: 0.36, board: true }, // shot put
-    { k: 'sector', p: T + 20, fr: 0.36, len: 18 },
+    { k: 'sector', p: T - 20, fr: 0.54, len: 40 }, // discus and hammer sector
+    { k: 'circle', p: T - 20, fr: 0.54, cage: true },
+    { k: 'circle', p: T + 33, fr: 0.54, board: true }, // shot put
+    { k: 'sector', p: T + 33, fr: 0.54, len: 18 },
   ];
 }
 
@@ -437,7 +437,6 @@ function spot(Fd, it, [s, fr]) {
       ctx.ellipse(x, y, it.r * ppm, it.rf * inW * sc.dpm, 0, 0, TAU);
       ctx.fill();
       if (Fd.indoor) { ctx.fillStyle = 'rgba(40,44,52,0.34)'; ctx.fill(); } // laid on the arena floor
-      else { ctx.fillStyle = rgba(sc.theme.grass, 0.18); ctx.fill(); } // weathered into the grass around it
       return;
     case 'mat': return Fd.vis(s - 4, s + 4) ? jumpMat(Fd, it, [s, d]) : undefined;
     case 'sector': {
