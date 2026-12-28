@@ -6,7 +6,7 @@
 
 import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
 import { detourDepth } from '../sim/trackEvents.js';
-import { standPush } from './steeple.js';
+import { pitBarrier, standPush, waterPit } from './steeple.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
@@ -46,7 +46,7 @@ function ovalOfView(view) {
  * The infield's frame: the curb's outline, the center, unit vectors along (u) and across (n) the
  * straights, the radius inside the curb, half a straight and the ground's height.
  * @typedef {{ curb: [number, number][], cx: number, cy: number, ux: number, uy: number, nx: number,
- *   ny: number, Rk: number, sh: number, z: number, stripes?: P3[][] }} Infield
+ *   ny: number, Rk: number, sh: number, z: number, stripes?: P3[][], aprons?: P3[][] }} Infield
  */
 /** What a venue keeps per camera. */
 /**
@@ -333,12 +333,8 @@ export function infieldOf(view) {
   C.inf = { curb, cx, cy, ux, uy, nx, ny, Rk: across - view.hw(0), sh: g.str / 2, z: view.z(0) };
   return C.inf;
 }
-/**
- * Every other 5.5 m stripe across the infield, as polygons cut to the curb.
- * @param {Infield} I @param {number} Lmax @returns {P3[][]}
- */
-function stripesOf(I, Lmax) {
-  if (I.stripes) return I.stripes;
+/** Keeps the part of a polygon where sign * (along - lim) >= 0. @param {Infield} I @returns {(poly: [number, number][], lim: number, sign: number) => [number, number][]} */
+function cutter(I) {
   const alOf = (/** @type {[number, number]} */ [x, y]) => (x - I.cx) * I.ux + (y - I.cy) * I.uy;
   /**
    * keep the part of a polygon where sign * (along - lim) >= 0 @param {[number, number][]} poly @param {number} lim
@@ -357,6 +353,15 @@ function stripesOf(I, Lmax) {
     });
     return out;
   };
+  return cut;
+}
+/**
+ * Every other 5.5 m stripe across the infield, as polygons cut to the curb.
+ * @param {Infield} I @param {number} Lmax @returns {P3[][]}
+ */
+function stripesOf(I, Lmax) {
+  if (I.stripes) return I.stripes;
+  const cut = cutter(I);
   I.stripes = [];
   for (let al = -Lmax, i = 0; al < Lmax; al += 5.5, i++) {
     if (i % 2) continue;
@@ -455,43 +460,88 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
 }
+/** the grass kept between the curb and the ends' track surface, how far past the middle of the infield that begins, m; the pole vault's lines in from the curb */
+const VERGE = 2.2, APRON = 2, VAULT = 10.2;
+/** where the discus cage and the shot put are, past the end of the straights and to the sides, m */ const THROW = { al: 9, ac: 13 };
+/** The ends of the infield, laid with track surface to within VERGE of the curb all round. @param {Infield} I @returns {P3[][]} */
+function apronsOf(I) {
+  if (I.aprons) return I.aprons;
+  const cut = cutter(I), n = I.curb.length;
+  const line = /** @type {[number, number][]} */ (I.curb.map((p, i) => {
+    const a = I.curb[(i + n - 1) % n], b = I.curb[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l;
+    const k = x * (I.cx - p[0]) + y * (I.cy - p[1]) > 0 ? VERGE : -VERGE;
+    return [p[0] + x * k, p[1] + y * k];
+  }));
+  return (I.aprons = [1, -1].map((e) => cut(line, e * (I.sh + APRON), e).map(([x, y]) => [x, y, I.z + 0.0065])));
+}
 /**
- * Outdoors: mown stripes, long and triple jump along both straights, the high jump fan, the
- * javelin and pole vault in turn one's D, discus, hammer and shot put in turn two's.
+ * A block standing on the infield: its sides, far ones first, and its top.
+ * @param {Ground} G @param {[number, number, number, number]} r along a0..a1, across c0..c1 @param {number} h m high @param {string} side @param {string} top
+ */
+function block({ view, I, fogP }, [a0, a1, c0, c1], h, side, top) {
+  const c = /** @type {any} */ (view).cam ?? { x: 0, y: 0 }, Q = /** @type {[number, number][]} */ ([[a0, c0], [a1, c0], [a1, c1], [a0, c1]]);
+  const far = (/** @type {number} */ i) => { const j = (i + 1) % 4, [x, y] = W2(I, (Q[i][0] + Q[j][0]) / 2, (Q[i][1] + Q[j][1]) / 2); return Math.hypot(x - c.x, y - c.y); };
+  for (const i of [0, 1, 2, 3].sort((p, q) => far(q) - far(p))) {
+    const j = (i + 1) % 4;
+    fogP([W3(I, ...Q[i], 0.01), W3(I, ...Q[j], 0.01), W3(I, ...Q[j], h), W3(I, ...Q[i], h)], shade(side, i % 2 ? -0.08 : -0.2));
+  }
+  fogP(Q.map(([a, b]) => W3(I, a, b, h)), top);
+}
+/** A pole, or a bar between two. @param {Ground} G @param {[number, number, number]} p along, across, up @param {[number, number, number]} q @param {string} col @param {number} wid */
+function rod({ view, ctx, I, fog }, p, q, col, wid) {
+  const A = view.proj(...W3(I, ...p)), B = view.proj(...W3(I, ...q));
+  if (!A || !B) return;
+  ctx.strokeStyle = fog(col, A.d); ctx.lineWidth = Math.max(0.8, wid * A.k);
+  ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+}
+/** A landing bed with its two standards and the bar over its front. @param {Ground} G @param {number} al its front, along @param {number} dir which way it is jumped
+ * @param {number} ac @param {[number, number, number, number, number]} m deep, half wide, high, the bar, the standards */
+function landingBed(G, al, dir, ac, [deep, half, h, bar, post]) {
+  block(G, [Math.min(al, al + dir * deep), Math.max(al, al + dir * deep), ac - half, ac + half], h, MAT_BLUE, mix(MAT_BLUE, '#ffffff', 0.16));
+  const f = al - dir * 0.15;
+  for (const e of [-1, 1]) rod(G, [f, ac + e * 2.15, 0], [f, ac + e * 2.15, post], '#e6e7e8', 0.09);
+  rod(G, [f, ac - 2.1, bar], [f, ac + 2.1, bar], '#f4d84a', 0.05);
+}
+/**
+ * Outdoors, laid out as an arena is: mown stripes; beside each straight the long and triple jump and inside it the pole vault, the one the other way
+ * round from the other; both ends in track surface, the high jump in the middle of turn one's, the javelin down the middle of turn two's with
+ * the discus and hammer cage on one side of it, the shot put on the other and the water jump round behind them.
  * @param {Ground} G @param {number} Lmax
  */
 function fieldOutdoors(G, Lmax) {
-  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme;
+  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme, white = (/** @type {number} */ d) => fog('#ffffff', d);
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
-  for (const dir of [-1, 1]) { // long and triple jump along both straights, well clear of the curb
-    const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end;
+  for (const q of apronsOf(I)) view.poly(ctx, q, fog(surf, 40));
+  for (const dir of [-1, 1]) {
+    const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end; // long and triple jump, well clear of the curb
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
-    line([a0, c - 0.61, a1, c - 0.61], fog('#ffffff', 60), 0.05);
-    line([a0, c + 0.61, a1, c + 0.61], fog('#ffffff', 60), 0.05);
-    fogP(rectW(I, [Math.min(a1, ap), Math.max(a1, ap), c - 1.5, c + 1.5], 0.012), shade(SAND, -0.18));
-    fogP(rectW(I, [Math.min(a1, ap) + 0.15, Math.max(a1, ap) - 0.15, c - 1.35, c + 1.35], 0.014), SAND);
-    for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61], 0.016),
-        '#f6f6f0');
+    for (const e of [-0.61, 0.61]) line([a0, c + e, a1, c + e], white(60), 0.05);
+    fogP(rectW(I, [Math.min(a1, ap), Math.max(a1, ap), c - 1.6, c + 1.6], 0.012), '#d9d6cd'); // (the pit's edging)
+    fogP(rectW(I, [Math.min(a1, ap) + 0.12, Math.max(a1, ap) - 0.12, c - 1.48, c + 1.48], 0.014), SAND);
+    for (let i = 1; i < 6; i++) line([a1 + dir * (0.5 + i * 1.35), c - 1.3, a1 + dir * (0.2 + i * 1.35), c + 1.3], shade(SAND, -0.12), 0.1, 0.012); // (raked)
+    for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61], 0.016), '#f6f6f0');
+    const v = dir * (Rk - VAULT), v0 = dir * 20, v1 = -dir * 24; // the pole vault, run the other way
+    fogP(rectW(I, [Math.min(v0, v1), Math.max(v0, v1), v - 0.61, v + 0.61], 0.01), surf);
+    for (const e of [-0.61, 0.61]) line([v0, v + e, v1, v + e], white(60), 0.05);
+    landingBed(G, v1, -dir, v, [6, 3, 0.8, 4.6, 5.4]);
   }
-  // turn one's D: the high jump fan, its mat, and the javelin runway with its arc
-  const d1 = sh + 1;
-  fogP(discW(I, [d1, 0, 15], { a0: -Math.PI / 2, a1: Math.PI / 2, n: 22, z: 0.008 }), surf);
-  fogP(rectW(I, [d1 + 6, d1 + 9, -2.5, 2.5], 0.25), MAT_BLUE);
-  fogP(rectW(I, [d1 + 22, d1 - 4, -9 - 2, -9 + 2], 0.01), surf);
-  lineW(view, ctx, discW(I, [d1 + 4, -9, 8], { a0: Math.PI - 0.253, a1: Math.PI + 0.253, n: 10, z: 0.014 }).slice(1),
-      fog('#ffffff', 40), 0.07);
-  for (const e of [-1, 1]) line([d1 - 4, -9, d1 - 60, -9 + e * 15], rgba('#ffffff', 0.55), 0.05);
-  fogP(rectW(I, [d1 - 14, d1 + 20, 9.4, 10.6], 0.01), surf); // pole vault runway and its landing mat
-  fogP(rectW(I, [d1 + 20, d1 + 25, 7.5, 12.5], 0.6), MAT_BLUE);
-  // turn two's D: the discus and hammer circle with its sector, and the shot put
-  const d2 = -sh - 9;
-  for (const [al, ac, r, ri, reach, spread, alpha] of [[d2, -8, 1.7, 1.25, 55, 17, 0.55],
-      [d2 - 4, 9, 1.5, 1.07, 16, 7, 0.5]]) {
-    fogP(discW(I, [al, ac, r]), '#9c9a94');
-    lineW(view, ctx, discW(I, [al, ac, ri], { n: 16, z: 0.016 }), fog('#ffffff', 50), 0.05);
-    for (const e of [-1, 1]) line([al, ac, d2 + reach, ac + e * spread], rgba('#ffffff', alpha), 0.05);
+  landingBed(G, sh + 21, 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
+  // the javelin: two lines on the surface and the arc it is thrown from
+  const j1 = -sh - 23, j0 = -sh + 3;
+  fogP(rectW(I, [-sh - APRON - 0.1, j0, -2, 2], 0.01), surf);
+  for (const e of [-2, 2]) line([j1, e, j0, e], white(50), 0.06);
+  lineW(view, ctx, discW(I, [j0 - 7.75, 0, 8], { a0: -0.2527, a1: 0.2527, n: 10, z: 0.014 }).slice(1), white(40), 0.09);
+  for (const e of [-1, 1]) line([j0, e * 2, j0 + 56, e * 16], rgba('#ffffff', 0.5), 0.05);
+  // the cage's circle and the shot put's, each with its sector; the shot's is laid with cinders
+  const d2 = -sh - THROW.al, sp = Math.tan(0.3047);
+  fogP([W3(I, d2 + 3, THROW.ac - 3 * sp, 0.009), W3(I, d2 + 21, THROW.ac - 21 * sp, 0.009), W3(I, d2 + 21, THROW.ac + 21 * sp, 0.009), W3(I, d2 + 3, THROW.ac + 3 * sp, 0.009)], '#b9a385');
+  for (const [ac, r, reach] of [[-THROW.ac, 1.25, 58], [THROW.ac, 1.07, 21]]) {
+    fogP(discW(I, [d2, ac, r + 0.35]), '#a5a39c');
+    lineW(view, ctx, discW(I, [d2, ac, r], { n: 16, z: 0.016 }), white(50), 0.06);
+    for (const e of [-1, 1]) line([d2 + r, ac + e * r * sp, d2 + reach, ac + e * reach * sp], rgba('#ffffff', 0.55), 0.05);
   }
+  block(G, [d2 + 1.07, d2 + 1.2, THROW.ac - 0.6, THROW.ac + 0.6], 0.1, '#e8e6df', '#f6f5f0');
 }
 /**
  * The arena floor: the sprint straightaway down the middle, pole vault and long jump runways, a
@@ -549,11 +599,10 @@ function lightPool({ view, ctx, I, z }, al, ac) {
   ctx.drawImage(poolSprite(), p.x - rx, p.y - ry, 2 * rx, 2 * ry);
 }
 /**
- * The steeplechase water jump when the race doesn't use it: the path of track surface off the
- * oval and back, and the pit, deepest under the barrier.
+ * The steeplechase water jump when the race doesn't use it: the path of track surface off the oval and back between its lines, and the pit.
  * @param {Ground} G @param {import('./sceneryShared.js').WaterPlan} S
  */
-function infieldWater({ view, I, surf, fogP }, S) {
+function infieldWater({ view, I, surf, fogP, ctx, fog }, S) {
   const off = view.sc.track.offset, L = view.lap, hw = view.hw(0);
   const Q = (/** @type {number} */ p) => view.at((((p - off) % L) + L) % L);
   /**
@@ -561,19 +610,17 @@ function infieldWater({ view, I, surf, fogP }, S) {
    * @returns {P3}
    */
   const Lp = (a, d, l, h = 0.02) => [...view.side(a, -hw + d + l), I.z + h];
+  /** @type {P3[][]} */ const edges = [[], []];
   for (let p = S.a; p < S.b; p += 2) {
     const p2 = Math.min(S.b, p + 2), qa = Q(p), qb = Q(p2), da = detourDepth(S, p), db = detourDepth(S, p2);
-    fogP([Lp(qa, da, -0.15), Lp(qb, db, -0.15), Lp(qb, db, 3.81), Lp(qa, da, 3.81)], surf);
+    if (!da && !db) continue;
+    fogP([Lp(qa, da, -0.1), Lp(qb, db, -0.1), Lp(qb, db, 3.76), Lp(qa, da, 3.76)], surf);
+    edges[0].push(Lp(qa, da, 0, 0.022)); edges[1].push(Lp(qa, da, 3.66, 0.022));
   }
+  const c = view.proj(...Lp(Q(S.pW), -5, 1.8)), d = c?.d ?? 60;
+  for (const e of edges) lineW(view, ctx, e, fog('#f1eee8', d), 0.05);
   const dd = detourDepth(S, S.pW);
-  for (let i = 0; i < 4; i++) {
-    const qa = Q(S.pW + i * 0.915), qb = Q(S.pW + (i + 1) * 0.915);
-    fogP([Lp(qa, dd, 0.12, 0.025), Lp(qb, dd, 0.12, 0.025), Lp(qb, dd, 3.54, 0.025), Lp(qa, dd, 3.54, 0.025)],
-      mix('#173f52', '#79abb8', i / 3));
-  }
-  const qa = Q(S.pW + 1.2), qb = Q(S.pW + 2.6);
-  fogP([Lp(qa, dd, 0.8, 0.03), Lp(qb, dd, 1.6, 0.03), Lp(qb, dd, 1.9, 0.03), Lp(qa, dd, 1.1, 0.03)],
-    mix('#9fc4cf', view.sc.theme.sky[0], 0.4));
+  waterPit((l, u, h) => Lp(Q(S.pW + u), dd, l, h), (q, col) => fogP(q, col), view.sc.theme.sky[0], 0, 1);
 }
 
 /** the surface as it is today @param {any} sc @param {number} k as wetColor's */
@@ -733,26 +780,12 @@ export function drawInfieldItem(view, ctx, fog, it) {
 function waterBarrier(view, ctx, fog, I) {
   const S = waterJump(view.sc.course);
   if (!S) return;
-  const dd = detourDepth(S, S.pW), L = view.lap, s = (((S.pW - view.sc.track.offset) % L) + L) % L;
-  const a = view.at(s), hw = view.hw(0), h = 0.914;
-  /** @param {number} l @param {number} z @returns {P3} */
-  const P = (l, z) => [...view.side(a, -hw + dd + l), I.z + z];
-  const c = view.proj(...P(1.8, 0));
-  if (!c || c.k < 0.3) return;
-  for (const l of [0.1, 1.83, 3.56]) {
-    const b = view.proj(...P(l, 0)), t = view.proj(...P(l, h));
-    if (!b || !t) continue;
-    ctx.strokeStyle = fog('#d8d4cb', c.d); ctx.lineWidth = Math.max(1, 0.08 * b.k);
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
-  }
-  for (let i = 0; i < 6; i++) {
-    const l0 = (i * 3.66) / 6, l1 = ((i + 1) * 3.66) / 6;
-    view.poly(ctx, [P(l0, h), P(l1, h), P(l1, h - 0.127), P(l0, h - 0.127)], fog(i % 2 ? '#1b1b1b' : '#f4f2ec', c.d));
-  }
+  const dd = detourDepth(S, S.pW), L = view.lap, s = (((S.pW - view.sc.track.offset) % L) + L) % L, a = view.at(s), hw = view.hw(0);
+  pitBarrier(view, ctx, (l, u, z) => [...view.side(u ? view.at(s + u) : a, -hw + dd + l), I.z + z], 0.914, fog);
 }
 /** @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {Infield} I */
 function discusCage(view, ctx, fog, I) {
-  const al = -I.sh - 9, ac = -8, R = 3.5, H = 5.5;
+  const al = -I.sh - THROW.al, ac = -THROW.ac, R = 3.5, H = 5.5;
   const c = view.proj(...W2(I, al, ac), I.z);
   if (!c) return;
   const pts = Array.from({ length: 11 }, (_, i) => {

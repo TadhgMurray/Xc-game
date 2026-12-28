@@ -4,9 +4,9 @@
 // off the oval to it, and the runners' hurdling and water-jump poses. The pit and its path are
 // there on every lap; the barriers only on the laps that are run over them.
 
-import { clamp, mix, smooth } from '../util.js';
+import { clamp, mix, shade, smooth } from '../util.js';
 import { detourDepth, detourAt, jumpPose } from '../sim/trackEvents.js';
-import { fillPath } from './sceneryShared.js';
+import { fillPath, hash } from './sceneryShared.js';
 
 /** @typedef {import('./sceneryShared.js').SceneRace} SceneRace */
 /** @typedef {import('./sceneryShared.js').SideCam} SideCam */
@@ -248,6 +248,42 @@ export function standPush(view, s) {
   return Math.max(0, -hw + pathAt(race, s, false) + PATH_W + 0.6 - (hw + 3.5));
 }
 /**
+ * The pit, 3.66 m square: a pale edging, the water darkest under the barrier where it is half a meter deep and thinning out over the slope up to the
+ * track, with the sky in it. A strip of the course may hold only part of it.
+ * @param {(l: number, u: number, h: number) => P3} at across from the inside, along from the barrier, up @param {(q: P3[], col: string) => void} poly
+ * @param {string} sky @param {number} from @param {number} to shares of its length
+ */
+export function waterPit(at, poly, sky, from, to) {
+  const n = 9, i0 = Math.round(from * n), i1 = Math.max(i0 + 1, Math.round(to * n)), W = PATH_W, u = (/** @type {number} */ i) => i / n * PIT_L;
+  for (const [a, b] of [[-0.18, 0.02], [W - 0.02, W + 0.18]]) poly([at(a, u(i0), 0.03), at(a, u(i1), 0.03), at(b, u(i1), 0.03), at(b, u(i0), 0.03)], '#d3d0c7');
+  for (let i = i0; i < i1; i++) {
+    const t = (i + 0.5) / n, col = t < 0.8 ? mix('#143a4b', '#4d8ba0', t / 0.8) : mix('#4d8ba0', '#8b7f74', (t - 0.8) / 0.3);
+    poly([at(0, u(i), 0.03), at(0, u(i + 1), 0.03), at(W, u(i + 1), 0.03), at(W, u(i), 0.03)], col);
+    const w = 0.5 + hash(i, 7) * 1.1, x = 0.25 + hash(i, 9) * (W - w - 0.5), y = u(i) + 0.12; // (a glint)
+    if (t < 0.85) poly([at(x, y, 0.032), at(x + w * 0.4, y + 0.07, 0.032), at(x + w, y, 0.032), at(x + w * 0.5, y - 0.05, 0.032)], mix(col, sky, 0.55));
+  }
+}
+/**
+ * The barrier over the pit, from behind: fixed, on four posts braced toward the runners, with a striped beam to step on and the pit's front wall under it.
+ * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {(l: number, u: number, z: number) => P3} at across, along, up @param {number} h @param {Fog} fog
+ */
+export function pitBarrier(view, ctx, at, h, fog) {
+  const c = view.proj(...at(PATH_W / 2, 0, 0));
+  if (!c || c.k < 0.3) return;
+  const d = c.d, P = (/** @type {number} */ l, /** @type {number} */ u, /** @type {number} */ z) => view.proj(...at(l, u, z));
+  /** @param {string} col @param {([number, number, number])[]} q */
+  const face = (col, q) => { const v = q.map((p) => P(...p)); if (v.every(Boolean)) fillPath(ctx, fog(col, d), v.flatMap((p) => p ? [p.x, p.y] : [])); };
+  for (const l of [0.06, 1.24, 2.42, 3.6]) {
+    face('#8f928f', [[l - 0.03, -0.55, 0.03], [l + 0.03, -0.55, 0.03], [l + 0.03, 0, h * 0.7], [l - 0.03, 0, h * 0.7]]); // (the brace)
+    face('#c3c5c2', [[l - 0.05, 0, 0.03], [l + 0.05, 0, 0.03], [l + 0.05, 0, h - RAIL], [l - 0.05, 0, h - RAIL]]);
+  }
+  for (let i = 0, n = 6; i < n; i++) {
+    const a = (PATH_W * i) / n, b = (PATH_W * (i + 1)) / n, col = i % 2 ? '#1d1d1f' : '#f4f2ec';
+    face(shade(col, i % 2 ? 0.12 : -0.04), [[a, -0.064, h], [b, -0.064, h], [b, 0.064, h], [a, 0.064, h]]); // (its top)
+    face(col, [[a, -0.064, h], [b, -0.064, h], [b, -0.064, h - RAIL], [a, -0.064, h - RAIL]]);
+  }
+}
+/**
  * The path and the pit, as part of each strip of the course (drawn far to near).
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {StripEnd} a @param {StripEnd} b
  * @param {number} dist @param {Edge} edge @param {Fog} fog
@@ -273,11 +309,9 @@ export function chaseGround(view, ctx, a, b, dist, edge, fog) {
   for (const [, pw] of waters(race, a.s - PIT_L, b.s + 1)) { // the pit
     const lo = Math.max(a.s, pw), hi = Math.min(b.s, pw + PIT_L);
     if (hi <= lo) continue;
-    const q0 = { a: view.at(lo), z: view.z(lo), hw: view.hw(lo) };
-    const q1 = { a: view.at(hi), z: view.z(hi), hw: view.hw(hi) };
-    const d = pathAt(race, pw, false), col = mix('#1f4d63', '#6fa6b6', (lo - pw) / PIT_L);
-    const pts = [L(q0, d, 0, 0.03), L(q1, d, 0, 0.03), L(q1, d, PATH_W, 0.03), L(q0, d, PATH_W, 0.03)];
-    view.poly(ctx, pts, fog(col, dist));
+    const d = pathAt(race, pw, false);
+    waterPit((l, u, h) => { const s = pw + u; return L({ a: view.at(s), z: view.z(s), hw: view.hw(s) }, d, l, h); }, (q, col) => view.poly(ctx, q, fog(col, dist)),
+      /** @type {any} */ (view.sc).theme.sky[0], (lo - pw) / PIT_L, (hi - pw) / PIT_L);
   }
 }
 /**
@@ -300,6 +334,7 @@ export function chaseBarrier(view, ctx, it, fog) {
     const [x, y] = view.side(a, -hw + l);
     return view.proj(x, y, z + dz);
   };
+  if (it.J.water) { pitBarrier(view, ctx, (l, u, dz) => { const q = u ? view.at(s + u) : a; return [...view.side(q, -hw + l0 + l), z + dz]; }, h, fog); return; }
   const p0 = pt(l0, 0);
   if (!p0 || p0.k < 0.4) return;
   const dist = p0.d;

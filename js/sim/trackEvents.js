@@ -85,6 +85,9 @@ function toP(S, x) {
   if (x <= S.a) return x;
   return x >= S.b + S.delta ? x - S.delta : S.a + (x - S.a) * ((S.b - S.a) / (S.b - S.a + S.delta));
 }
+/** the water jump's stretch of the bend and where its line leaves the curb, each side of the middle, radians */ const TURN = 1.12, OFF = 0.8384;
+/** its line: the curb's radius, the arcs' and how far their middles are from the bend's, the straight from there, and to what angle it goes, m */
+const WATER_LINE = (() => { const k = 0.85, R = 36.5 * k, r = 16 * k, c = R - r, x = c * Math.cos(OFF) + r; return { R, r, c, x, half: Math.atan(c * Math.sin(OFF) / x) }; })();
 /**
  * Lateral offset of the path off lane one at lap position p, meters (negative: into the
  * infield). The pit sits at the deepest point.
@@ -92,8 +95,12 @@ function toP(S, x) {
  */
 export function detourDepth(S, p) {
   if (p <= S.a || p >= S.b) return 0;
-  const u = (p - S.a) / (S.b - S.a), k = smooth(clamp(u / 0.4, 0, 1)) * smooth(clamp((1 - u) / 0.4, 0, 1));
-  return (S.out ? 14 : -5.6) * k;
+  const u = (p - S.a) / (S.b - S.a);
+  if (S.out) return 14 * smooth(clamp(u / 0.4, 0, 1)) * smooth(clamp((1 - u) / 0.4, 0, 1));
+  // inside the bend, as they are built: off lane one on an arc of 16 m, straight past the barrier and the pit for 30.2 m, back on another arc
+  // (World Athletics' facilities manual; a little smaller here, as the bends drawn are)
+  const t = Math.abs(u - 0.5) * 2 * TURN;
+  return t >= OFF ? 0 : (t < WATER_LINE.half ? WATER_LINE.x / Math.cos(t) : WATER_LINE.c * Math.cos(OFF - t) + Math.sqrt(WATER_LINE.r ** 2 - (WATER_LINE.c * Math.sin(OFF - t)) ** 2)) - WATER_LINE.R;
 }
 
 // Time and effort over a barrier. Seconds lost by a runner with a hurdling rating of 60,
