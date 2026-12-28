@@ -392,10 +392,13 @@ export function quickRace(app, preset = {}) {
     go.addEventListener('pointerenter', ahead, { once: true }); go.addEventListener('focus', ahead, { once: true });
     // (the race's code once the page has been drawn, and with it the behind view's)
     requestAnimationFrame(() => setTimeout(() => withCode((m) => { if (st.kind !== 'track') m.preloadChase(); }), 0));
-    // (and the course as it stands, the one last raced or just set up, begun once the page has been still a moment)
+    // (and the course as it stands, just set up, begun once the page has been still a moment; the one last raced as soon as the page is drawn:
+    // it is the one most often raced again, and waited for by whoever goes straight on)
     clearTimeout(early);
-    if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, 1200); // (another screen up: not)
+    if (st.kind !== 'track') early = window.setTimeout(() => { if (go.offsetParent) ready(st); }, first ? 30 : 500); // (another screen up: not)
+    first = false;
   };
+  let first = true;
   render();
   onPad('#q-go', () => { readNames(st, page); st.name = typed() || st.name; render(); });
   const page = $('#scr-page'), typed = () => /** @type {HTMLInputElement | null} */ ($opt('#q-name'))?.value ?? '';
@@ -450,9 +453,17 @@ function ready(st) {
       if (m.viewEarly(course)) m.beginRace({ course, D, n }, () => soloSoon(st), () => onSetup() && st.course === id);
       else m.aheadRace({ course, distance: D, n, solo: true, hour, wx: wxAt(course, st.wx) }); // (seen from the side: what it stands on all the same)
     });
-  }, 250 * 2 ** Math.min(3, flicked));
-  flicked = id === last ? flicked : flicked + 1; last = id;
+  }, flicked || (last && id !== last) ? 250 * 2 ** Math.min(3, flicked) : 0);
+  flicked = id === last || !last ? flicked : flicked + 1; last = id;
   clearTimeout(calm); calm = setTimeout(() => { flicked = 0; }, 4000);
+}
+/** From the menu, a hand on the button or somebody who has raced here before: the course the page will open on, made as far as the worker can by itself */
+export function headStart() {
+  const st = quickState(store.get('harrier.quick') ?? {}, {}), course = courseOf(st.course), tier = DIVS[st.div].tier;
+  if (st.kind === 'track' || !course || onSetup()) return;
+  const f = fieldsFor(tier, false, course).find((x) => x.k === st.field) ?? FIELDS[tier][1];
+  const hour = hourOfSetup({ course, distance: meters(course, st), divKey: st.div, meetName: `${course.name} ${f.label}`, hour: st.hour });
+  withCode((m) => { if (!onSetup()) m.aheadRace({ course, distance: meters(course, st), n: f.n * (tier === 'pro' ? 6 : 7), solo: st.role === 'race' && st.players === 1, hour, wx: wxAt(course, st.wx) }); });
 }
 /** @type {ReturnType<typeof setTimeout> | undefined} */ let soon;
 /** courses picked one after another (none for 4 s: begun again): each waits twice as long before anything is made for it, as the last was made for nothing */

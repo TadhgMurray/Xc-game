@@ -16,8 +16,10 @@ const Q = typeof location !== 'undefined' ? location.search : '';
 // (a film: the page is driven a step at a time on its own clock and spins until each piece is made; ?worker films it
 // with one all the same, ?noworker plays without)
 let off = typeof Worker === 'undefined' || /[?&]noworker\b/.test(Q) || (/[?&]film\b/.test(Q) && !/[?&]worker\b/.test(Q));
-/** how many workers at most: two, so the trees and the land are made side by side, where there are cores for them */
-const MAX = Math.max(1, Math.min(2, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2) - 1));
+/** how many workers at most: two, so the trees and the land are made side by side, where there are cores for them; and the roads and the houses too, on a
+ * computer with cores and memory to spare (each has its own copy of what it works on, 50 MB and more: not a phone) */
+const N = typeof navigator !== 'undefined' ? navigator : undefined, CORES = N?.hardwareConcurrency || 2;
+const MAX = Math.max(1, Math.min(CORES >= 6 && (/** @type {any} */ (N)?.deviceMemory ?? 0) >= 8 && !/Mobi|Android/.test(N?.userAgent ?? '') ? 4 : 2, CORES - 1));
 /** how long (ms) a job is waited for before it is made here after all (a worker that never answers) */
 const PATIENCE = 30000;
 /** @type {{ w: Worker, n: number }[]} the workers, and how many jobs each has */ const ws = [];
@@ -131,7 +133,7 @@ export const dropEarly = () => { early.length = 0; };
 /** whether two jobs' arguments are the same, number for number @param {any} a @param {any} b @returns {boolean} */
 export function same(a, b) {
   if (Object.is(a, b)) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.constructor !== b.constructor) return false;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || a.constructor !== b.constructor || (typeof Blob !== 'undefined' && a instanceof Blob)) return false; // (a file's insides aren't looked at)
   if (typeof a.length === 'number') { // (an array, plain or typed)
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if ((a[i] !== b[i] || a[i] === 0) && !same(a[i], b[i])) return false; // (0 is not -0)

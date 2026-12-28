@@ -53,12 +53,12 @@ import { buildFieldSteps, fieldItems, fieldMapSteps } from './aerialFields.js';
 import { cleanVenueOfSteps } from './venueModel.js';
 import { buildTerrainSteps, demOf, drawTerrain, terrainItems, terrainZ } from './aerialTerrain.js';
 import { drive, fitGroundSteps, groundBase, groundZ, meshZ, GROUND_BEND, GROUND_STRETCH } from './ground.js';
-import { goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
+import { ahead, goOn, job, restWorkers, wait, WAIT, waitedSince, waitOff, workerOn } from './buildPool.js';
 import { lampsOf } from './light.js';
 import { mist, misty, mistOn, MIST_AT, MIST_COL, MIST_D } from './mist.js';
 import { takePlanted, takePlanting } from './planted.js';
 import { noteShape } from './picturesAhead.js';
-import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder } from './chaseGL.js';
+import { GroundGL, RecCtx, glWanted, landHi, landOf, occluder, osmJobOf } from './chaseGL.js';
 import { AERIALS } from '../data/aerials.js';
 import { lidarOf, lidarPending, standingTrees } from './lidar.js';
 import { cutsOf, sinkRoads } from './roadCuts.js';
@@ -396,6 +396,9 @@ export class ChaseView {
     if (had) { Object.assign(this, had); return; }
     const begun = course.track ? null : takePlanting(from); // (or part of the way there: the rest of it)
     if (begun) { yield* begun.run; Object.assign(this, begun.made()); return; }
+    // (its photograph's pixels, needed last: decoded while the ground is fitted)
+    const bytes = !course.track && workerOn() && !this.scn?.aerial ? lidarOf(course.id)?.bytes : null;
+    if (bytes) ahead(() => job('photoBytes', [bytes]));
     const clear = this.clearOf();
     /** a point d out to `side` of the course at p @param {number} p @param {number} side @param {number} d */
     const out = (p, side, d) => [X[p] + TY[p] * side * d, Y[p] - TX[p] * side * d];
@@ -422,6 +425,10 @@ export class ChaseView {
       for (let p = 0; p < lap; p++) this.zc[p] = groundZ(G, this.X[p], this.Y[p]);
     }
     yield;
+    // (its roads on the ground are the longest of the workers' jobs, and wait on none of the trees: begun now)
+    const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null, soon = osm && this.gnd && !this.scn?.aerial && workerOn();
+    const roads = soon ? yield* clearRoads(this, osm.roads, landOf(this)) : null, decks = this.decks;
+    if (soon && roads) { this.roads = roads; ahead(() => osmJobOf(this)); this.roads = this.decks = undefined; yield; }
     /** the height of lap point p as drawn (the ground's under it), over EX @param {number} p */
     const elevLap = (p) => (this.gnd ? this.zc[((Math.round(p) % lap) + lap) % lap] / EX : elevRaw(p));
     /** the ground at a map point (cross country), else the course's height at the lap meter nearest @param {number} x
@@ -468,8 +475,10 @@ export class ChaseView {
       // in a slope by the course, no tree on the course or in a building
       yield* cleanVenueOfSteps(this);
     }
-    const osm = !course.track && !course.indoor ? lidarOf(course.id)?.osm : null;
-    if (osm) { this.houses = clearHouses(this, osm.blds); yield; housesTall(this, this.houses, landOf(this)); yield; this.roads = yield* clearRoads(this, osm.roads, landOf(this)); }
+    if (osm) {
+      this.houses = clearHouses(this, osm.blds); yield; housesTall(this, this.houses, landOf(this)); yield;
+      if (roads) { this.roads = roads; this.decks = decks; } else this.roads = yield* clearRoads(this, osm.roads, landOf(this));
+    }
   }
   /** all that is built there (structures.js), once it is planted, if that wasn't done ahead of the race @returns {Generator<unknown, void>} */
   *builtSteps() {

@@ -1067,8 +1067,14 @@ export function lidarTrees(L) {
 /** those of them that are trees: the scan took light poles and pylons for trees too, over 20 m tall, a few meters across and on their own,
  * and each was drawn as a pale tower or a lump on a stem @param {Lidar} L */
 export function standingTrees(L) {
-  const T = lidarTrees(L), tall = T.filter((t) => t.h > 8);
-  return T.filter((t) => t.h < 20 || t.base === 0 || Math.max(...t.r) > t.h / 8 || tall.some((o) => o !== t && Math.abs(o.x - t.x) < 14 && Math.hypot(o.x - t.x, o.y - t.y) < 14));
+  const T = lidarTrees(L), Q = 14, at = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / Q) * 65536 + Math.floor(y / Q);
+  /** @type {Map<number, LTree[]>} the tall ones, by the square they stand in (looked for among all of them, a quarter of a second at Van Cortlandt) */ const tall = new Map();
+  for (const t of T) if (t.h > 8) { const k = at(t.x, t.y), l = tall.get(k); if (l) l.push(t); else tall.set(k, [t]); }
+  const near = (/** @type {LTree} */ t) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (tall.get(at(t.x + i * Q, t.y + j * Q))?.some((o) => o !== t && Math.hypot(o.x - t.x, o.y - t.y) < Q)) return true;
+    return false;
+  };
+  return T.filter((t) => t.h < 20 || t.base === 0 || Math.max(...t.r) > t.h / 8 || near(t));
 }
 
 // ---------------------------------------------------------------- the trees as meshes

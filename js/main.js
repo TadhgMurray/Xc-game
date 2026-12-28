@@ -271,12 +271,16 @@ el('#who').addEventListener('click', (e) => {
   if (b) { loadExtras(); loadProfile().then((m) => m.onWho(app, b, () => renderMenu())).catch(loadFailed); }
 });
 
+for (const ev of ['pointerover', 'pointerdown', 'focusin']) el('#menu').addEventListener(ev, (e) => { // (a hand on its way to it)
+  if (/** @type {Element} */ (e.target).closest('[data-go=quick]')) CODE.quick().then((m) => m.headStart()).catch(() => {});
+}, { passive: true });
+
 /** the code of the page most likely asked for next, fetched once the title has its picture and nothing else to do (not
  * where the visitor's browser is saving data): after the tap it was over half the wait for the page on a phone */
 function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
-    const race = () => CODE.quick().then((m) => m.raceCode()); // (a race's code too, after it: Quick race was dead to a press till it came)
+    const race = () => CODE.quick().then((m) => m.raceCode().then(() => { if (!k && store.get('harrier.quick')) m.headStart(); })); // (a race's code too, after it: Quick race was dead to a press till it came; and where they last raced, its land)
     if (k === 'careerLast') CODE.career().then(race).catch(() => {});
     else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); return race(); }).catch(() => {});
     else race().catch(() => {});
