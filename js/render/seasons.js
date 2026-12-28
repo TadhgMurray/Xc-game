@@ -24,7 +24,8 @@ export function seasonDay(course, fc) { const s = fc && seasonOf(course, fc.mont
 const TURNS = new Set(['autumn', 'bare', 'summer', 'poplar', 'oak']), GRASS = { gold: ['#a39a58', '#8a8150'], rains: ['#6d8d45', '#5d7b3d'] };
 /** a course's colors at a season @param {any} th @param {Season} s @returns {any} */
 export function seasonTheme(th, s) {
-  if (s === 'gold' || s === 'rains') { const k = 0.8, g = GRASS[s]; return { ...th, season: s, dry: s === 'gold' && !!th.dry, grass: mix(th.grass, g[0], k), rough: mix(th.rough, g[1], k), back: mix(th.back ?? th.rough, g[1], s === 'rains' ? 0.4 : 0.2) }; }
+  if (s === 'gold' || s === 'rains') { const g = GRASS[s], k = s === 'gold' && parseInt(th.grass.slice(3, 5), 16) < parseInt(th.grass.slice(1, 3), 16) ? 0.15 : 0.8; // (ground already as dry as its photograph keeps its own color)
+    return { ...th, season: s, dry: s === 'gold' && !!th.dry, grass: mix(th.grass, g[0], k), rough: mix(th.rough, g[1], k), back: mix(th.back ?? th.rough, g[1], s === 'rains' ? 0.4 : 0.2) }; }
   const own = TURNS.has(th.trees), of = (/** @type {string} */ t, /** @type {boolean} */ leaves, /** @type {string} */ tone, /** @type {number} */ k) => ({ ...th, season: s, ...(own ? { trees: t, leaves } : { leaves: leaves && !!th.leaves }), grass: mix(th.grass, tone, k), rough: mix(th.rough, tone, k) });
   if (s === 'green') return of('summer', false, '#5f8a3e', 0.18);
   if (s === 'spring') return of('summer', false, '#6c9c44', 0.3);
