@@ -72,7 +72,7 @@ test('a building looks like what the map says it is', () => {
   const [house, church, works, open] = [0, 4, 7, 8].map((u) => on(u));
   assert.ok(lying(house) > lying(works), 'a works: no rows of windows'); assert.ok(lying(church) > 1);
   assert.equal(lying(open), 0, 'a roof on posts: nothing to put a window in');
-  assert.ok(open.filter((f) => Math.abs(f.n[2]) < 0.1).every((f) => Math.max(...f.p.map((q) => Math.hypot(q[0] - f.p[0][0], q[1] - f.p[0][1]))) < 1 || Math.min(...f.p.map((q) => q[2])) > 4), 'and no walls');
+  assert.ok(open.filter((f) => Math.abs(f.n[2]) < 0.1).every((f) => Math.max(...f.p.map((q) => Math.hypot(q[0] - f.p[0][0], q[1] - f.p[0][1]))) < 1 || Math.min(...f.p.map((q) => q[2])) > 2.4 || Math.max(...f.p.map((q) => q[2])) < 1), 'and no walls: its roof over a head, its slab and tables under a shoulder');
   assert.ok(lying(on(2, 2, 1, 12)) < lying(on(2, 4, 1, 12)), 'its stories as many as mapped');
   assert.ok(top(on(0, 0, 1)) < top(on(0, 0, 2)) + 0.01, 'flat no higher than its ridge');
 });

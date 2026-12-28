@@ -148,7 +148,7 @@ test('weather: a meet\'s temperature follows the time of year at its venue, and 
   assert.deepEqual(meetForecast(belmont, 5, 'k'), meetForecast(belmont, 5, 'k', null));
   // only the temperature moves with the month: the rest of the day is rolled the same
   const a = meetForecast(belmont, 5, 'k', 9.2), b = meetForecast(belmont, 5, 'k', 11.7);
-  assert.deepEqual({ ...a, temp: 0, kind0: 0, pFrozen: 0 }, { ...b, temp: 0, kind0: 0, pFrozen: 0 });
+  assert.deepEqual({ ...a, temp: 0, kind0: 0, pFrozen: 0, month: 0 }, { ...b, temp: 0, kind0: 0, pFrozen: 0, month: 0 });
   // the pros race in winter, college finishes before Thanksgiving
   const pro = S.meetMonth('pro', [{ week: 1, type: 'train' }, { week: 2, type: 'meet', meet: { key: 'a' } }, { week: 10, type: 'meet', meet: { key: 'w' } }], { key: 'w' });
   assert.ok(pro > 3 && pro < 4, `the World Championships in March (${pro})`);

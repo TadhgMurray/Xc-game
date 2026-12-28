@@ -157,7 +157,7 @@ function hollow(F, eyes, land) {
         const a = f.p[f.T[m]], ab = sub(f.p[f.T[m + 1]], a), ac = sub(f.p[f.T[m + 2]], a), n = cross(ab, ac), dn = dot(d, n);
         if (Math.abs(dn) < 1e-9) continue;
         const t = dot(sub(a, e), n) / dn;
-        if (t <= 1e-4 || t >= best) continue;
+        if (t <= 1e-4 || t > best + 1e-7 || (t > best - 1e-7 && !(back && dn < 0))) continue; // (a flat thing's two sides, one on the other: the one that faces it is seen)
         const q = [e[0] + d[0] * t, e[1] + d[1] * t, e[2] + d[2] * t], r = sub(q, a), nn = dot(n, n);
         const u = dot(cross(r, ac), n) / nn, w = dot(cross(ab, r), n) / nn;
         if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue;

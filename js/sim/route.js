@@ -66,11 +66,11 @@ export function* routeSteps(course, D, startWidth) {
 
 /** Laps traced again since the game had them (which tracing it is now): what was run there before went another way.
  * @type {Record<string, number>} */
-const LAP_AGAIN = { panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2, calvin: 2, cinque: 2, mtsac: 2, hopkinton: 2, polegreen: 2, franklin: 2, moesgaard: 2, khp: 2, fukuoka: 2, elgoibar: 2, lubbock: 2,
+const LAP_AGAIN = { crystal: 2, woodward: 2, newhall: 2, bowdoin: 2, deerfield: 2, eagle: 2, getafe: 2, pierce: 2, panorama: 2, tomsawyer: 2, vcp: 2, glendoveer: 2, parliament: 2, cedarville: 2, holmdel: 2, calvin: 2, cinque: 2, mtsac: 3, hopkinton: 2, polegreen: 2, franklin: 3, moesgaard: 2, khp: 2, fukuoka: 2, elgoibar: 2, lubbock: 2,
   italica: 2, griak: 2, harlow: 2, johnhunt: 2, kololo: 2, toro: 2, harkness: 2, mandria: 2 };
 
 /** the same for a race with a route of its own, over a lap traced again since that route was made @type {Record<string, number[]>} */
-const WAY_AGAIN = { harkness: [2], mandria: [2] };
+const WAY_AGAIN = { harkness: [2], mandria: [2], franklin: [2], woodward: [2], newhall: [2], bowdoin: [2], eagle: [2], getafe: [2], pierce: [2] };
 /** whether it goes over any of the part of the lap that was moved, where only a part was (Course.ease: not La Mandria's 5,000 m) @param {Course} c @param {(number | [number, number])[]} run */
 const overMoved = ({ lap, ease }, run) => !ease || run.some((r) => typeof r !== 'number' && [0, lap].some((o) => Math.min(...r) < ease[1] + o && Math.max(...r) > ease[0] + o));
 

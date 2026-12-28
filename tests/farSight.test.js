@@ -54,11 +54,11 @@ test('a lap run three times has one lap\'s people by it, not all three\'s at onc
   const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((q) => q.id === 'wingate')), { teams: 8 })), { was, next } = all(sameGround(v));
   assert.ok(Math.abs(next[500] - 3507) < 12 && Math.abs(was[3507] - 500) < 12 && Math.abs(next[3507] - 6514) < 24 && was[500] === -1, `${next[500]} ${was[3507]} ${next[3507]}`);
   v.sc.fan ??= (/** @type {number} */ m) => ({ h: 1.7, coat: '#c03030', pants: '#223', skin: '#8d5a3b', hat: null, umbrella: null, seed: m, cheer: 0 });
-  const W = all(standSteps(v)), p = v.at(1030);
+  const W = all(standSteps(v)), p = v.at(3140);
   let own = 0, others = 0;
   W.L.forEach((it, i) => {
-    if (it.k !== 'fan' || W.A[i * 2] >= 980 || W.A[i * 2 + 1] < 980 || Math.hypot(W.X[i * 4] - p.x, W.X[i * 4 + 1] - p.y) > 40) return;
-    if (Math.abs(it.s - 1030) < 60) own++; else others++;
+    if (it.k !== 'fan' || W.A[i * 2] >= 3090 || W.A[i * 2 + 1] < 3090 || Math.hypot(W.X[i * 4] - p.x, W.X[i * 4 + 1] - p.y) > 40) return;
+    if (Math.abs(it.s - 3140) < 60) own++; else others++;
   });
   assert.ok(own > 10 && others * 5 < own, `${own} and ${others} of other laps`);
 });

@@ -56,7 +56,7 @@ function piece(S, kind, h, Q, name, clear) {
   if (kind === 's' || kind === 'w') {
     const c = kind === 's' ? BLOCK : WALL, t = kind === 's' ? 0.3 : 0.24;
     foot(0.3); solid(t, h, () => c);
-    for (let i = 0; i <= N; i += kind === 's' ? 1 : 2) S.beam(up(Q[i], -0.3), up(Q[i], h + (kind === 's' ? 0.12 : 0.05)), t + 0.22, t + 0.22, shade(c, -0.08));
+    for (let i = 0; i <= N; i += kind === 's' ? 1 : 2) S.beam(up(Q[i], -0.3), up(Q[i], h + (kind === 's' ? 0.12 : 0.08)), t + 0.22, t + 0.22, shade(c, -0.08));
   } else if (kind === 'h') {
     foot(0.5); solid(1, h, (i) => HEDGE[(i * 7) % 3], -0.3, (i) => (((i * 37) % 11) / 11 - 0.5) * 0.24);
   } else if (kind === 'd') {
@@ -122,7 +122,7 @@ function thing(S, kind, a, [x, y, z], name) {
   } else if (kind === 't') {
     S.beam(at(-0.9, 0, 0.72), at(0.9, 0, 0.72), 0.75, 0.07, '#8b7355');
     for (const d of [-0.68, 0.68]) S.beam(at(-0.9, d, 0.43), at(0.9, d, 0.43), 0.26, 0.06, '#7d674c');
-    for (const r of [-0.6, 0.6]) S.beam(at(r, 0, -0.2), at(r, 0, 0.7), 0.1, 0.5, '#5f5a52');
+    for (const r of [-0.6, 0.6]) { S.beam(at(r, 0, -0.2), at(r, 0, 0.7), 0.1, 0.5, '#5f5a52'); S.beam(at(r, -0.74, 0.37), at(r, 0.74, 0.37), 0.08, 0.08, '#5f5a52'); }
   } else if (kind === 'F') {
     S.beam(at(0, 0, -0.2), at(0, 0, 9), 0.12, 0.12, '#dcdedd', true); S.beam(at(0, 0, -0.2), at(0, 0, 0.15), 1.1, 1.1, '#b7b3a8');
   } else {

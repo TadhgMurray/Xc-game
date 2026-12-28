@@ -351,7 +351,7 @@ function plain(w, [x0, y0, x1, y1]) {
   }
 }
 /** @type {Mesh | null} */ let left = null;
-/** the other hand's: turned over, its triangles the other way round @param {Mesh} m @returns {Mesh} */
+/** the other hand's: turned over, its triangles the other way @param {Mesh} m @returns {Mesh} */
 function mirrored(m) {
   if (left) return left;
   const I = m.I.slice();

@@ -699,9 +699,14 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       return wc.map((v, j) => v + (win[j] - v) * clamp(u, 0, 1));
     };
     if (use === OPEN) { // (a roof on posts, nothing under it: a park's shelter has a pitched one, low, over a slab and its tables)
-      const shed = area < 460 && top && !gabled && look.shape !== 1, z = shed ? zh + clamp(h - rise, 2.5, 3.1) : zt;
+      const shed = area < 460 && top && !gabled && look.shape !== 1;
+      if (shed) { // (its slab over the land all the way across)
+        let mx = 0, my = 0; for (const [x, y] of p) { mx += x / m; my += y / m; }
+        for (const [x, y] of p) for (const k of [0.3, 0.65, 1]) zh = Math.max(zh, hz(x + (mx - x) * k, y + (my - y) * k));
+      }
+      const z = shed ? zh + clamp(h - rise, 2.5, 3.1) : zt;
       if (shed) {
-        S.loft([at(offset(p, 0.7) ?? eave, z - 0.14), at(offset(p, 0.7) ?? eave, z + 0.08), at(top.q, z + Math.min(rise, 2) * top.k)], roof, { cap: roof });
+        S.loft([at(offset(p, 0.5) ?? eave, z - 0.14), at(offset(p, 0.5) ?? eave, z + 0.08), at(top.q, z + Math.min(rise, 2) * top.k)], roof, { cap: roof });
         if (off < 260) { S.prism(p, zl - 0.3, zh + 0.05, '#aaa69b', '#b7b3a8', 0); if (!tiny(0.4)) tables(S, p, zh + 0.05); }
       } else S.prism(p, zt - 0.35, zt, tint(roof), tint(roof), 0);
       if (!tiny(0.3)) for (const [x, y] of offset(p, -0.3) ?? p) S.beam([x, y, hz(x, y) - 0.2], [x, y, z - 0.1], shed ? 0.2 : 0.24, shed ? 0.2 : 0.24, shed ? '#6d5a48' : '#8f8f8b');
@@ -771,7 +776,7 @@ function tables(S, p, z) {
     const a = u0 + (L * (i + 0.5)) / n, P = (/** @type {number} */ q, /** @type {number} */ e, /** @type {number} */ h) => /** @type {[number, number, number]} */ ([(a + q) * u[0] - (w + e) * u[1], (a + q) * u[1] + (w + e) * u[0], z + h]);
     S.beam(P(-0.9, 0, 0.72), P(0.9, 0, 0.72), 0.75, 0.07, '#8b7355');
     for (const e of [-0.68, 0.68]) S.beam(P(-0.9, e, 0.43), P(0.9, e, 0.43), 0.26, 0.06, '#7d674c');
-    for (const q of [-0.6, 0.6]) S.beam(P(q, 0, 0), P(q, 0, 0.7), 0.1, 0.5, '#5f5a52');
+    for (const q of [-0.6, 0.6]) { S.beam(P(q, 0, 0), P(q, 0, 0.7), 0.1, 0.5, '#5f5a52'); S.beam(P(q, -0.74, 0.37), P(q, 0.74, 0.37), 0.08, 0.08, '#5f5a52'); }
   }
 }
 /** The wall of a church (a row of tall windows and its door), of a works (a strip of windows high up, wide doors) or of a greenhouse (its bars)

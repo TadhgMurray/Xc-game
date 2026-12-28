@@ -11,7 +11,7 @@ import { sideMapGround } from '../js/render/sideAerial.js';
 /** @param {string} id */
 function sceneAt(id) {
   const course = /** @type {any} */ (COURSES.find((c) => c.id === id)), track = new Track(course, 8000, { startWidth: 40 }), race = { t: 0, plan: buildPlan(course, track), track };
-  const sc = /** @type {any} */ ({ course, track, race, theme: course.theme, topDepth: 60, ppm: 10, sx: (/** @type {number} */ s) => s * 10, ly: (/** @type {number} */ s, /** @type {number} */ l) => 300 - l * 3 });
+  const sc = /** @type {any} */ ({ course, track, race, theme: course.theme, topDepth: 60, ppm: 10, sx: (/** @type {number} */ s) => s * 10, gy: () => 300, dpm: 3, vd: (/** @type {number} */ _, /** @type {number} */ l) => l, ly: (/** @type {number} */ s, /** @type {number} */ l) => 300 - l * 3 });
   sc.chase = Object.assign(Object.create(ChaseView.prototype), { sc, ready: false, lawn: null, blocks: [], geom: null, open: null });
   return sc;
 }

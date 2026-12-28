@@ -463,7 +463,7 @@ export function chaseInfield(view, ctx, fog, _horizon) {
 /** the grass kept between the curb and the ends' track surface, how far past the middle of the infield that begins, m; the pole vault's lines in from the curb */
 const VERGE = 2.2, APRON = 2, VAULT = 10.2;
 /** where the discus cage and the shot put are, past the end of the straights and to the sides, m */ const THROW = { al: 9, ac: 13 };
-/** The ends of the infield, laid with track surface to within VERGE of the curb all round. @param {Infield} I @returns {P3[][]} */
+/** The ends of the infield, laid with track surface to within 2.2 m of the curb all the way around. @param {Infield} I @returns {P3[][]} */
 function apronsOf(I) {
   if (I.aprons) return I.aprons;
   const cut = cutter(I), n = I.curb.length;
@@ -504,8 +504,8 @@ function landingBed(G, al, dir, ac, [deep, half, h, bar, post]) {
 }
 /**
  * Outdoors, laid out as an arena is: mown stripes; beside each straight the long and triple jump and inside it the pole vault, the one the other way
- * round from the other; both ends in track surface, the high jump in the middle of turn one's, the javelin down the middle of turn two's with
- * the discus and hammer cage on one side of it, the shot put on the other and the water jump round behind them.
+ * around from the other; both ends in track surface, the high jump in the middle of turn one's, the javelin down the middle of turn two's with
+ * the discus and hammer cage on one side of it, the shot put on the other and the water jump around behind them.
  * @param {Ground} G @param {number} Lmax
  */
 function fieldOutdoors(G, Lmax) {

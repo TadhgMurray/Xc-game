@@ -51,8 +51,8 @@ test('a one-person race runs exactly as it did before multiplayer', () => {
   // its Valley Loop and Saddle trails as narrow as they are, its line laid on the 2022 NAIP aerial photo, the stadium flat,
   // the Valley Loop run twice on the one path and the way back up the Airstrip a narrow lane down its side, the start
   // funnelled to the Valley Loop's width by the Airstrip's end, its stadium's track moved 16 m north to where it is,
-  // and its line on the real road by Lot L)
-  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87525.201, pt: 1267.613, pp: 45 });
+  // its line on the real road by Lot L, and the rest of it on the mapped trails)
+  assert.deepEqual(scripted('mtsac', 'hsG', 13), { sum: 87617.948, pt: 1267.465, pp: 45 });
   assert.deepEqual(scripted('balboa', 'colM', 14), { sum: 108928.473, pt: 1562.618, pp: 36 });
 });
 

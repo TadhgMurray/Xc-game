@@ -39,7 +39,8 @@ export function* structureSteps(v, land) {
   for (const [i, b] of (v.blocks ?? []).entries()) { if (!b.own) building(S, b, land, `building ${i}`); if (i % 16 === 15) yield; }
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
-  yield* fenceSteps(S, lidarOf(course.id)?.osm?.fences ?? [], land, v.clearOf());
+  const clear = v.clearOf();
+  yield* fenceSteps(S, lidarOf(course.id)?.osm?.fences ?? [], land, (x, y, m) => clear(x, y, m) && (m > 2 || !trackAt(v, x, y, 0.3))); // (nor over a running track by it)
   if (course.id === 'oaklawn') grandstand(S, land);
   realBuilds(course.id, S, land, v.clearOf());
   if (course.id === 'mandria') castle(S, land);
@@ -784,6 +785,7 @@ function summitTower(S, v, land, s) {
       S.beam(at(k + m % 2, (m - 1) / n), at(k + 1 - m % 2, m / n), 0.07, 0.07, col);
     }
   }
+  for (const k of [0, 1]) S.beam(at(k, 1), at(k + 2, 1), 0.09, 0.09, col); // (what holds the mast, across its top)
   S.beam(P(0, 0, H - 0.2), P(0, 0, H + 3), 0.1, 0.1, col);
   for (const [i, j] of [[0.6, 0], [-0.6, 0], [0, 0.6]]) S.beam(P(i, j, H - 2.6), P(i, j, H - 0.6), 0.28, 0.28, '#e4e6e8');
 }
