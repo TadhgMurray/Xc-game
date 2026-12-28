@@ -156,6 +156,12 @@ const corners = (i, a, b, c, d, e, f, g, h) => { const Q = QUADS, o = i * 8; Q[o
 const direct = (g, v, fog) => !!(g.kept && g.whiteEntry && g.atlasTex && g.sv && g.runs && g.dirty && fog.D && v.sc.pp);
 
 const POLE = hexInt('#ece8de');
+/** a flag's length, its height and how far down its tip is, in whole pixels: k: pixels a meter, t: the time, s: which stake's @param {number} k @param {number} t
+ * @param {number} s @returns {[number, number, number]} */
+export const flagPx = (k, t, s) => {
+  const h = Math.max(2, Math.round(0.18 * k)), step = Math.floor(t * 6 + s * 0.7);
+  return [Math.max(2, Math.round(0.26 * k)), h, h / 2 + Math.round(Math.sin(step * 0.9) * 0.035 * k)];
+};
 /**
  * A stake of the rope's, and its flag, as chaseProps.js stake() draws them: false if it has to. dd: how far off it is sorted
  * @param {GroundGL} g @param {View} v @param {Placed & { side: number }} it @param {number} dd @param {{ D?: number, K?: number }} fog
@@ -181,10 +187,10 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   corners(0, x, yt, x + n, yt, x + n, y1, x, y1); v.sc.steady.rect(x, yt, n, y1 - yt);
   strip(g, 1, hazy(ropeOn(POLE, v.lies ?? 0), d, sky, fog), 1, dd);
   if (A[6] < 0) return true;
-  const t = py - 0.95 * k, fw = 0.26 * k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * k;
-  const ax = M[0] * px + M[2] * t + M[4], ay = M[1] * px + M[3] * t + M[5], bx = px + fw, by = t + 0.08 * k + wave, cy = t + 0.18 * k;
-  const ex = M[0] * px + M[2] * cy + M[4], ey = M[1] * px + M[3] * cy + M[5];
-  corners(0, ax, ay, M[0] * bx + M[2] * by + M[4], M[1] * bx + M[3] * by + M[5], ex, ey, ex, ey);
+  // (in whole pixels from the top of its stake, and its flutter a few times a second: cut out afresh each picture from wherever it fell between
+  // the pixels, it was another shape every time)
+  const [fw, fh, tip] = flagPx(k * (Math.abs(M[0]) || 1), v.sc.time, it.s), ax = x + (it.side < 0 ? 0 : n), bx = ax - fw * it.side;
+  corners(0, ax, yt, bx, yt + tip, bx, yt + tip, ax, yt + fh);
   strip(g, 1, hazy(A[6], d, sky, fog), 1, dd);
   return true;
 }
@@ -212,9 +218,10 @@ export function drawRope(g, v, { P: R, o, st }, c, dd, fog, M) {
   const w = Math.max(1, Math.round(0.016 * k0 * A)), h = w / 2, c0 = h - (w >> 1), col = hazy(c, d0, /** @type {{ sky: number }} */ (g.kept).sky, fog);
   let X0 = 0, Y0 = 0;
   for (let i = 0; i < n; i += 2) {
-    const X1 = Math.round(M[0] * P[i] + M[4]) + c0, Y1 = Math.round(M[3] * P[i + 1] + M[5]) + c0;
+    // (not in whole pixels: its points each put on one, the rope between them had a kink at every one, that crept along it as you ran)
+    const X1 = M[0] * P[i] + M[4] + c0, Y1 = M[3] * P[i + 1] + M[5] + c0;
     if (i) {
-      v.sc.steady.line(X0 - c0, Y0 - c0, X1 - c0, Y1 - c0, w);
+      v.sc.steady.line(Math.round(X0 - c0), Math.round(Y0 - c0), Math.round(X1 - c0), Math.round(Y1 - c0), w);
       const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), ox = flat ? 0 : h, oy = flat ? h : 0;
       const ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
       const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;

@@ -55,6 +55,7 @@ export { PixelImage };
 
 /** how far off (m) a square of land's trees are drawn grown in full, rather than as their crowns' shapes */
 const TREE_NEAR = 100;
+/** how far off a surface's painted lines are drawn, m: till they are too thin to see (uThin fades them into it) */ const LINES = 900;
 const NEAR = 0.35, FAR = 9000, OUT = 6000; // the lens's near and far planes; how far the land is carried past its grid
 /** how far (pixels of the picture) the land drawn coarse far off may stray from the full grid's (groundLod.js) */
 const LOD_TOL = 2.4;
@@ -1847,7 +1848,7 @@ export class GroundGL {
       if (R.road.I.length) this.meshes.push({ ...yield* this.meshSteps(R.road.V, R.road.I, none, [0.002, 0.035]), worn: true, wets: true, how: 0 });
       // (its lines are a few centimeters wide: past a couple of hundred meters under a tenth of a pixel, specks that came
       // and went, and a good part of the triangles drawn; so drawn only nearer than that)
-      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: 260 });
+      if (R.paint.I.length) this.meshes.push({ ...yield* this.meshSteps(R.paint.V, R.paint.I, none, [0.0026, 0.045]), near: LINES });
       if (paint && onRoads) this.meshes.push(paint);
       yield;
       // (each closed, wound outward: its far sides never show; and the bridges the roads are on)
@@ -2335,7 +2336,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     }
     if (!I.length) return null;
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: LINES };
   }
 
   /** What the map has by the course besides its streets (mapped.js), on the land as drawn: what lies under the course, or crosses over it
@@ -2464,7 +2465,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       });
     }
     yield;
-    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]), thin: rgb(trackColor(v) ?? SURF.track), near: 260 };
+    return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.004, 0.08]), thin: rgb(trackColor(v) ?? SURF.track), near: LINES };
   }
 
   /**

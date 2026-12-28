@@ -7,10 +7,11 @@
 //   w|rain|x|vcp|1a2b3c|hsB|5000   a course's board of the runs in one kind of weather (they stand on its own board too)
 //   d|20812                 a day's race of the day
 
-import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
+import { DIVISIONS, TRACK_EVENTS, courseById } from '../data/courses.js';
 import { biggerWins } from '../data/events.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { cleanWx } from '../sim/forecast.js';
+import { distancesOf } from '../sim/distances.js';
 import { routeVersion } from '../sim/route.js';
 import { hashStr } from '../util.js';
 
@@ -54,7 +55,7 @@ export function okSame(key) {
   if (key[0] !== 's' || !okKey(key)) return false;
   const p = key.split('|'), div = /** @type {keyof typeof DIVISIONS} */ (p[p.length - 2]), D = Number(p[p.length - 1]), c = courseById(p[2]);
   if (p[1] === 't') return (p[2] === 'i' ? INDOOR_QUICK : TRACK_EVENTS)[DIVISIONS[div].tier].includes(D);
-  return !!c && p[3] === routeOf(p[2], D) && Math.round(raceDistance(c, div)) === D;
+  return !!c && p[3] === routeOf(p[2], D) && distancesOf(c).some((d) => Math.round(d) === D);
 }
 /** @param {number} day */
 export const dayKey = (day) => `d|${day}`;

@@ -20,7 +20,7 @@ export function nextEight(had) {
   const T = TUNES.filter((t) => !late.includes(t)).map((t) => ({ t, k: when(t) * 100 + since(t) + Math.random() })); T.sort((a, b) => a.k - b.k); return { back, tune: n === 1 ? 't1' : T[0].t };
 }
 /** how loud it is with the race's own sound over it, and by itself */
-export const BESIDE = { race: 0.32, alone: 0.62 };
+export const BESIDE = { race: 0.32, fast: 0.46, alone: 0.62 };
 
 /** @type {Promise<Record<string, Record<string, number>>> | null} how long a bar is */ let bars = null;
 /** @type {Map<string, AudioBuffer | null>} */ const parts = new Map();
@@ -31,7 +31,7 @@ export class Band {
   /** @param {AudioContext} ac @param {AudioNode} dest */
   constructor(ac, dest) {
     this.ac = ac; this.out = ac.createGain(); this.out.gain.value = 0; this.out.connect(dest);
-    /** @type {import('./soundtrack.js').Scene} */ this.scene = 'menu'; this.n = 0; this.song = BAND.songs[0]; this.vol = 0.5; this.playing = false; this.level = 0; this.beside = false; this.low = 1;
+    /** @type {import('./soundtrack.js').Scene} */ this.scene = 'menu'; this.n = 0; this.song = BAND.songs[0]; this.vol = 0.5; this.playing = false; this.level = 0; this.beside = false; this.low = 1; this.fast = false;
     /** @type {(() => void) | null} */ this.onSong = null; /** @type {Record<string, number> | null} */ this.bar = null;
     /** what's playing, and what rings on after it @type {{ part: Part, s: AudioBufferSourceNode, over?: AudioBufferSourceNode, g: GainNode, begun: number, due: number } | null} */ this.now = null;
     /** this race's eights, the last of them the one to come @type {Eight[]} */ this.had = [];
@@ -51,7 +51,7 @@ export class Band {
   }
   /** what isn't wanted any more: a minute of it is some 20 megabytes once it's unpacked */
   tidy() { for (const k of [...packed.keys()]) if (!k.startsWith(`${this.song}-`) || this.scene !== 'race') packed.delete(k); for (const k of [...parts.keys()]) if (parts.get(k) && (!k.startsWith(`${this.song}-`) || (this.scene === 'race' ? k.endsWith('-menu') || (/\d$/.test(k) && !this.had.slice(-2).some((e) => k === `${this.song}-${e.back}` || k === `${this.song}-${e.tune}`)) : this.scene === 'menu' && !k.endsWith('-menu')))) parts.delete(k); }
-  loud() { const v = this.vol * 2 * (this.beside ? BESIDE.race : BESIDE.alone) * this.low; this.out.gain.setTargetAtTime(this.playing ? v : 0, this.ac.currentTime, this.playing ? 0.12 : 0.15); }
+  loud() { const v = this.vol * 2 * (this.beside ? (this.fast ? BESIDE.fast : BESIDE.race) : BESIDE.alone) * this.low; this.out.gain.setTargetAtTime(this.playing ? v : 0, this.ac.currentTime, this.playing ? 0.12 : 0.15); }
   /** @param {number} v 0..1 */
   setVolume(v) { this.vol = v; this.loud(); }
   play() { if (this.playing) return; this.playing = true; this.loud(); this.timer = setInterval(() => this.pump(), 200); this.pump(); }
@@ -68,7 +68,7 @@ export class Band {
     if (scene === this.scene) return; const was = this.scene; this.scene = scene; this.rounds = 0;
     if (scene === 'race') { this.stop(0.35); this.held = 0; this.had = []; if (this.raced && !this.pick) { this.turn(); this.onSong?.(); } this.raced = true; } // (each race its own song)
      else if (was === 'race' || (was === 'results' && this.now?.part === 'end')) { if (this.now?.part !== 'end') this.stop(0.25); this.rest = this.ac.currentTime + 1.2; }
-    this.low = 1; if (scene === 'menu') this.beside = false; this.loud(); this.tidy(); this.pump();
+    this.low = 1; this.fast = false; if (scene === 'menu') this.beside = false; this.loud(); this.tidy(); this.pump();
   }
   /** (the race itself says what plays: race) @param {number} _v */
   intensity(_v) {}
@@ -109,7 +109,7 @@ export class Band {
   again() { const b = parts.get(`${this.song}-last`); return b && this.bar ? Math.max(0, Math.round((b.duration - 4) / this.bar.last) - 16) : 0; }
   /** a race's frame @param {import('../sim/race.js').Race} race @param {import('../sim/race.js').Race['runners'][number]} r who it follows @param {{ paused: boolean, speed: number, beside: boolean }} o beside: the race's own sound is heard too */
   race(race, r, { paused, speed, beside }) {
-    const low = paused ? 0.3 : 1; if (beside !== this.beside || low !== this.low) { this.beside = beside; this.low = low; this.loud(); }
+    const low = paused ? 0.3 : 1, fast = speed >= 3; if (beside !== this.beside || low !== this.low || fast !== this.fast) { this.fast = fast; this.beside = beside; this.low = low; this.loud(); }
     if (!this.playing || ++this.held < 30) return; // (its files wait till the race is drawing)
     const t = this.ac.currentTime, toGo = race.D - r.s, o = this.now, b = (o?.part === 'last' || toGo < Math.max(1200, 250 * speed)) && (this.had.length || toGo < 400) ? this.part('last') : null; if (b) this.part('end');
     if (!o) this.ask();

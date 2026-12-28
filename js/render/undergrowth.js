@@ -12,7 +12,7 @@ import { woodCells } from './woodHide.js';
 /** how many numbers a plant: x, y, how far from the course's edge, height, radius, kind, its own number */ export const PN = 7;
 /** a bush, a sapling, a young tree gone up under the roof, the thicket behind, a fern */
 export const [BUSH, SAPLING, POLE, DARK, FERN] = [0, 1, 2, 3, 4];
-/** how far off each is drawn, m: till it is two or three pixels high */ const FAR = [190, 420, 600, 420, 90];
+/** how far off each is drawn, m: till it is two or three pixels high */ const FAR = [420, 700, 900, 900, 220];
 /** each one's pictures */ const KIND = [ART.bush, ART.sapling, ART.pole, ART.thicket, ART.fern];
 
 /** @typedef {{ x0: number, y0: number, nx: number, ny: number, q: Uint8Array }} Brush q: 0 for no woods, 1 to 15 how thick */
@@ -273,7 +273,7 @@ export function* artSteps() {
  */
 export function* underJob(B, way, T, o) {
   B ??= yield* guessBrush(way, T, o.leafy);
-  const hide = yield* woodCells(T, B);
+  const hide = yield* woodCells(T, B, way);
   const all = yield* plantUnder(B, way, T, o.bare, o.water);
   let n = 0;
   for (let k = 0; k < all.length; k += PN) { // (none in a creek, and it is seen from the path)

@@ -1038,7 +1038,8 @@ export class ChaseScenery {
     const off = edge ? edge * (hw + 0.4 + H1(salt, 801) ** 1.5 * 5.5) : at !== undefined ? at + H1(salt, 801) : (H1(salt, 801) * 2 - 1) * (hw + 6);
     const on = Math.abs(off) < hw, t = on ? onT : 'grass';
     if (onT === 'track' && !on && this.th.dry) return; // a stadium's mown infield and its concrete: no straw on them
-    if (on && t === 'grass' && H1(salt, 806) < 0.6) return; // trampled flat on the line
+    // (where they run it is cut or trampled flat: a short clump now and then, fewer under the trees, where they stood out like little bushes)
+    if (on && (t === 'grass' || t === 'woods') && H1(salt, 806) < (t === 'woods' ? 0.93 : 0.8)) return;
     const g = on ? null : land?.(off) ?? null;
     if (g && (pavedGround(g) || g === 'water' || g === 'sand')) return;
     const cv = this.cv, i = Number(off >= -hw * 0.5) + Number(off > hw * 0.5), dv = H1(salt, 802), s = T.m + dv;
@@ -1058,7 +1059,7 @@ export class ChaseScenery {
       const a = H1(salt, 814) * TAU;
       kind = 4 + rank(H1(salt, 815), LEAVES); size = 0.035 + H1(salt, 813) * 0.04; B[b0] = Math.cos(a); B[b0 + 1] = Math.sin(a); T.nb = b0 + 2;
     } else if (t === 'grass' || t === 'woods' || (t === 'dirt' && !on)) { // three to five blades fanning out
-      kind = rank(h2, BLADES); size = 0.05 + h2 * 0.09;
+      kind = rank(h2, BLADES); size = (0.05 + h2 * 0.09) * (on ? 0.6 : 1);
       nb = 3 + Math.floor(H1(salt, 804) * 3);
       for (let q = 0, e = b0; q < nb; q++, e += 3) {
         B[e] = q / (nb - 1) - 0.5; B[e + 1] = H1(salt + q, 805) - 0.5; B[e + 2] = 0.75 + 0.25 * H1(salt + q, 807);

@@ -23,7 +23,7 @@ import { made } from './raceHerd.js';
 export const REAL = { on: true };
 
 /** how loud each part is. The field around you is what a race sounds like; your own feet sit under it */
-export const MIX = { all: 0.72, air: 0.17, wind: 0.13, rain: 0.42, birds: 0.08, own: 0.6, thin: 0.4, many: 0.44, near: 0.35, breath: 0.05, hard: 0.6, talk: 1.0, cheer: 2.5, claps: 1.15, bell: 2.1, horn: 2.1, gun: 1.0, heart: 1.0, wet: 0.3 };
+export const MIX = { all: 0.72, air: 0.17, wind: 0.13, rain: 0.42, birds: 0.08, own: 0.6, thin: 0.4, many: 0.44, near: 0.35, breath: 0.035, hard: 0.36, talk: 1.0, cheer: 2.5, claps: 1.15, bell: 2.1, horn: 2.1, gun: 1.0, heart: 1.0, wet: 0.3 };
 const RATE = 32000;
 
 // --- the files: decoded once, and kept from race to race ------------------------------------------
@@ -118,7 +118,7 @@ export class RaceReal {
     /** what plays over and over, to stop at the end @type {AudioBufferSourceNode[]} */ this.loops = [];
     /** @type {AudioNode[]} */ this.outs = [];
     /** @type {Pack[]} */ this.packs = []; /** the rest of the field, further off @type {GainNode | null} */ this.rest = null;
-    this.shot = race.t > 0; this.heat = 0.15; this.tired = 0; this.calm = 0; this.hill = 0; this.breathe = 0; this.bird = 4 + Math.random() * 8; this.pulse = 0.4; this.stood = 0; this.count = 0; this.look = 1; this.loud = 0; this.crush = 0; this.ebb = 0; this.flow = 0;
+    this.shot = race.t > 0; this.rush = 0.45; this.heat = 0.15; this.tired = 0; this.calm = 0; this.hill = 0; this.breathe = 0; this.bird = 4 + Math.random() * 8; this.pulse = 0.4; this.stood = 0; this.count = 0; this.look = 1; this.loud = 0; this.crush = 0; this.ebb = 0; this.flow = 0;
     this.half = -1; this.foot = 0; this.nth = 0; this.last = -1; this.wet = false; this.raining = false;
     // (made by build)
     const none = /** @type {any} */ (null); /** @type {GainNode} */ this.own = none; /** @type {GainNode} */ this.out = none; /** @type {GainNode} */ this.mid = none; /** @type {GainNode} */ this.far = none; /** @type {GainNode} */ this.bed = none; /** @type {GainNode} */ this.rainG = none; /** @type {BiquadFilterNode} */ this.lungs = none; /** @type {BiquadFilterNode} */ this.dip = none;
@@ -203,14 +203,15 @@ export class RaceReal {
       if (this.echo && has('race') && this.grounds.every(has)) this.build();
       else { if (failed) return false; if (!files.size) RaceReal.prepare(race); this.waited += dt; return this.waited < 12; } // (quiet till they're in, rather than one sound and then another)
     }
-    const s = f.s, going = race.t > 0, M = MIX, P = /** @type {Record<string, Cut[]>} */ (has('race')), rnd = Math.random, tr = race.track, i = tr.idx(clamp(s, 0, race.D)), slow = speed < 3;
+    const s = f.s, going = race.t > 0, M = MIX, P = /** @type {Record<string, Cut[]>} */ (has('race')), rnd = Math.random, tr = race.track, i = tr.idx(clamp(s, 0, race.D)), slow = speed < 3; this.rush = speed >= 4 ? 0.16 : 0.45; // (sped up, a crowd is by you before a slow change of loudness has got anywhere)
     if (!this.shot && going) { this.shot = true; this.heat = 1; }
     // before the gun: a heart, slow and low while they wait on the line, faster and harder at the count, and the crowd sinking away under
     // it. The gun cuts it off
     let tense = 0;
     if (!this.shot) {
-      this.stood += dt; if (this.count || document.querySelector('.countdown')) this.count += dt; tense = clamp(0.5 * clamp(this.stood / 12, 0, 1) + this.count * 0.35, 0, 1);
-      const v = this.count ? 1 : clamp((50 - this.stood) / 10, 0, 1); // (not for as long as someone leaves it there)
+      const sheet = !!document.querySelector('.sheetc'); if (!sheet) this.stood += dt; // (reading the start sheet isn't standing on the line)
+      if (this.count || document.querySelector('.countdown')) this.count += dt; tense = clamp(0.5 * clamp(this.stood / 12, 0, 1) + this.count * 0.35, 0, 1);
+      const v = this.count ? 1 : sheet ? 0 : clamp((50 - this.stood) / 10, 0, 1); // (not for as long as someone leaves it there)
       if ((this.pulse -= dt) <= 0) { this.pulse = 1.02 - 0.42 * tense; if (v > 0) this.once({ b: this.beat, at: 0, n: this.beat.duration }, M.heart * (0.45 + 0.75 * tense) * v, this.out, 1 + 0.06 * tense); }
     }
     // your own feet: soft, low, enough to know the ground, and on a border sometimes one side of it, sometimes the other
@@ -227,7 +228,7 @@ export class RaceReal {
     const sdt = dt * speed, gr = tr.grade[i], toGo = race.D - s; this.hill = Math.max(0, this.hill + (gr > 0.025 ? f.v * gr * sdt : -this.hill * Math.min(1, sdt / 9)));
     const want = !going ? 0 : f.done ? 0.9 * Math.exp(-(race.t - (f.time ?? race.t)) / 9) : Math.max(clamp((0.2 - f.w / f.ph.dprime) / 0.15, 0, 1), clamp((this.hill - 7) / 8, 0, 1), 0.75 * out, 0.85 * clamp((400 - toGo) / 160, 0, 1));
     this.tired += (want - this.tired) * Math.min(1, sdt / 2.2);
-    if (going && this.tired > 0.12 && (this.breathe -= dt) <= 0 && slow) { const b = this.pick(P.hard), q = 1.06 + rnd() * 0.06; this.breathe = (b.n / q) * (0.86 + 0.25 * (1 - this.tired)); this.once(b, M.hard * this.tired ** 1.2 * (0.8 + 2.9 * this.calm) * (0.85 + rnd() * 0.3), this.lungs, q); }
+    if (going && this.tired > 0.12 && (this.breathe -= dt) <= 0 && slow) { const b = this.pick(P.hard), q = 1.06 + rnd() * 0.06; this.breathe = (b.n / q) * (0.86 + 0.25 * (1 - this.tired)); this.once(b, M.hard * this.tired ** 1.2 * (0.8 + 2 * this.calm) * (0.85 + rnd() * 0.3), this.lungs, q); }
     // a bird now and then: in the woods or out where it's quiet, most of all early; none at night, in the rain, on a track or by a crowd
     if (going && (this.bird -= dt) <= 0) {
       const t = under(race, s), woods = t === 'woods', fits = slow && this.hour !== 'night' && !this.wet && !this.stadium && t !== 'track' && !race.course.indoor && this.loud < 0.04 && (woods || this.crush < 6), often = this.hour === 'morning' ? 1 : this.hour === 'evening' ? 1.6 : 2.2;
@@ -254,21 +255,24 @@ export class RaceReal {
     if (rnd() < 0.05) this.flow = rnd() * 2 - 1; this.ebb += (this.flow - this.ebb) * 0.07;
     let all = 0, rest = 0; for (const p of this.packs) p.want = 0;
     if (going) for (const r of race.runners) { if (r === f || r.v < 0.4) continue; const ds = r.s - s; if (ds > 60 || ds < -40) continue; const k = under(race, r.s), q = ds / (ds > 0 ? 11 : 8), e = Math.min(1.2, r.v / 5) / (1 + q * q); all += e; for (const p of this.packs) if (p.k === k) { p.want += e; break; } }
+    // (sped up, your own steps aren't played one by one: they're among these)
+    if (going && speed >= 3 && !f.done && f.v > 0.5) { const p = this.packs.find((x) => x.k === under(race, s)); if (p) p.want += 1.4; }
     for (const p of this.packs) {
-      const e = p.want, v = (Math.min(e, 60) / 30) ** 0.35 * speed ** -0.25 * 10 ** (this.ebb * 0.15), a = clamp((e - 1.5) / 6, 0, 1), b = clamp((e - 9) / 16, 0, 1); rest = Math.max(rest, 0.4 * b * v);
-      if (p.g.length) { this.to(p.g[0].gain, M.thin * 1.5 * (1 - a) * v, 0.45); this.to(p.g[1].gain, M.many * Math.sqrt(a) * (1 - b) * v, 0.45); this.to(p.g[2].gain, M.many * Math.sqrt(b) * v, 0.45); }
+      const e = p.want, v = (Math.min(e, 60) / 30) ** 0.35 * Math.max(0.8, speed ** -0.08) * 10 ** (this.ebb * 0.15), a = clamp((e - 1.5) / 6, 0, 1), b = clamp((e - 9) / 16, 0, 1); rest = Math.max(rest, 0.4 * b * v);
+      if (p.g.length) { this.to(p.g[0].gain, M.thin * 1.5 * (1 - a) * v, this.rush); this.to(p.g[1].gain, M.many * Math.sqrt(a) * (1 - b) * v, this.rush); this.to(p.g[2].gain, M.many * Math.sqrt(b) * v, this.rush); }
       p.still = e > 0 || !going ? 0 : p.still + el; if (p.src.length && rnd() < 0.08) this.to(p.src[Math.floor(rnd() * p.src.length)].playbackRate, 0.95 + rnd() * 0.1, 1.2);
       if (p.still > 20 && this.packs.length > 2 && under(race, s) !== p.k) { p.still = -1; for (const x of p.src) { x.stop(); this.loops.splice(this.loops.indexOf(x), 1); } for (const g of p.g) g.disconnect(); }
     }
-    this.packs = this.packs.filter((p) => p.still >= 0); if (this.rest) this.to(this.rest.gain, M.many * rest, 0.45); this.crush = all;
+    this.packs = this.packs.filter((p) => p.still >= 0); if (this.rest) this.to(this.rest.gain, M.many * rest, this.rush); this.crush = all;
     // the crowd, as near as the people there are: a few are nearly nothing, three deep on the run-in is a wall of it, not three times as loud
     let duel = false; for (const r of race.runners) if (r !== f && !r.done && Math.abs(r.s - s) < 1.5) { duel = true; break; }
     this.heat += (clamp(0.2 + (toGo < 400 ? 0.55 * (1 - toGo / 400) + 0.15 : 0) + (duel ? 0.1 : 0) + (f.done ? 0.4 * Math.exp(-(race.t - (f.time ?? race.t)) / 30) - 0.1 : 0), 0, 1) - this.heat) * clamp(el / (race.t < 25 ? 6 : 0.8), 0, 1);
     const t = this.ac.currentTime, hush = going ? 1 : 0.55 * (1 - tense) ** 1.5 + 0.02, heat = this.heat, sit = this.F ? 0 : 5 * this.D.dens(s); this.loud = 0; // (it sinks away for the gun)
+    const wide = Math.max(1, speed / 3); // (sped up, people are heard from farther off, or they'd be a blip as you go by)
     for (const q of this.sides) {
-      let e = sit; const F = this.F; if (F) for (let m = Math.max(0, Math.floor(s) - 40); m < s + 90 && m < F.length; m++) for (const [sd, row] of F[m]) if (sd === q.sd) e += 1 / (1 + ((m - s) ** 2 + (3 + row) ** 2) / 60) ** 1.5;
+      let e = sit; const F = this.F; if (F) for (let m = Math.max(0, Math.floor(s - 40 * wide)); m < s + 90 * wide && m < F.length; m++) for (const [sd, row] of F[m]) if (sd === q.sd) e += 1 / (1 + ((m - s) ** 2 / wide ** 2 + (3 + row) ** 2) / 60) ** 1.5 / wide ** 0.8;
       let v = (e / 6) ** 1.35; v /= 1 + 0.7 * v; q.f.frequency.setTargetAtTime(2200 + 5000 * clamp(e / 6, 0, 1), t, 0.5); this.loud += v * heat;
-      this.to(q.t.gain, M.talk * (0.012 + v) * hush, 0.5); this.to(q.c.gain, going ? M.cheer * v * (0.1 + 0.78 * heat) : 0, 0.45); this.to(q.h.gain, going ? M.claps * v * (0.25 + heat) : 0, 0.5);
+      this.to(q.t.gain, M.talk * (0.012 + v) * hush, this.rush); this.to(q.c.gain, going ? M.cheer * v * (0.1 + 0.78 * heat) : 0, this.rush); this.to(q.h.gain, going ? M.claps * v * (0.25 + heat) : 0, this.rush);
     }
     this.to(this.dip.gain, this.D.music() ? -5 : 0, 1);
     const wet = this.D.rain() * 2; // (0.5: rain, a quarter: drizzle)

@@ -3,8 +3,9 @@
 // public), or join one with a code. Then the lobby, for the host and for guests.
 
 import { esc, store } from '../util.js';
-import { COURSES, TRACKS, DIVISIONS, courseById, eventName, raceDistance } from '../data/courses.js';
+import { COURSES, TRACKS, DIVISIONS, courseById, eventName, xcDist } from '../data/courses.js';
 import { evMeters, evShort } from '../data/events.js';
+import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { WEATHERS, wxAt, wxChoices } from '../sim/forecast.js';
 import { HOURS, PICKS, clockText, hourOfSetup, startTime } from '../data/hours.js';
 import { KIT_KEYS } from '../game/multi.js';
@@ -364,7 +365,7 @@ function nameOf(s) {
 }
 /** and when it is run @param {Setup} s */
 function ownTime(s) {
-  const c = courseById(s.place), t = c && startTime({ course: c, meetName: nameOf(s), D: s.kind === 'track' ? evMeters(s.ev) : raceDistance(c, s.div), div: DIVISIONS[s.div] });
+  const c = courseById(s.place), t = c && startTime({ course: c, meetName: nameOf(s), D: s.kind === 'track' ? evMeters(s.ev) : pickedDistance(c, s.div, s.dist), div: DIVISIONS[s.div] });
   return t ? clockText(t.t) : 'Usual';
 }
 /** @param {Setup} s @param {Player[]} pl */
@@ -372,7 +373,7 @@ function setupFacts(s, pl) {
   const rule = cutsIn(s);
   const c = course(s.place), D = DIVISIONS[s.div], trk = s.kind === 'track';
   const fl = onlineFields(D.tier, trk, courseById(s.place)).find((x) => x.k === s.field)?.label ?? '';
-  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : ''}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
+  return factsRow([[trk ? 'Stadium' : 'Course', c.name], ['Race', `${D.label}${trk ? `, ${eventName(s.ev)}` : `, ${xcDist(pickedDistance(courseById(s.place) ?? COURSES[0], s.div, s.dist))}`}`], ['Field', fl], ['Speed', speedFact(s, /** @type {import('./netSpeed.js').Player[]} */ (pl), fieldSize(s, pl))], ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Weather', wxShown(s) === 'settled' ? 'Settled' : wxShown(s) === 'random' ? 'Random' : WEATHERS[/** @type {'rain'} */ (wxShown(s))]])]), ...(c.indoor ? [] : [/** @type {import('./facts.js').Fact} */ (['Start', s.hour === 'random' ? 'Random' : s.hour ? HOURS[s.hour] : ownTime(s)])]),
     rule ? ['Rules', `Guillotine, ${CUT_RULES[rule].label}`] : ['Teams', teamsFact(s)]]) + (rule ? `<p class="mp-rules">${cutsLine(s, pl)}</p>` : '');
 }
 /** @param {Session} S */
@@ -451,6 +452,7 @@ function setupHtml(S) {
     <div><label class="label" for="lb-place">${trk ? 'Stadium' : 'Course'}</label><select id="lb-place">${(trk ? TRACKS : COURSES).map((x) => `<option value="${x.id}" ${x.id === s.place ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${trk ? '' : `<div class="cfind">${findBox('lb-find')}</div><div class="chips small" data-s="place" id="lb-found"></div>`}</div>
     <div><span class="label">Division</span>${seg('div', Object.entries(DIVISIONS).map(([k, d]) => [k, esc(d.short)]), s.div)}</div>
     ${trk ? `<div><span class="label">Event</span>${seg('ev', eventsFor(tier, c).map((d) => [d, evShort(d)]), s.ev)}</div>` : ''}
+    ${!trk && c && distancesOf(c).length > 1 ? `<div><span class="label">Distance</span>${seg('dist', distancesOf(c).map((d) => [d, esc(xcDist(d))]), pickedDistance(c, s.div, s.dist))}</div>` : ''}
     <div><span class="label">Field</span>${seg('field', onlineFields(tier, trk, c).map((f) => [f.k, esc(f.label)]), s.field)}</div>
     ${rulesRows(S, s, seg)}
     ${cutsIn(s) ? '' : teamsBlock(s, tier)}
@@ -466,11 +468,14 @@ function newSetup(cur, k, v) {
   const s = { ...cur };
   if (k === 'kind') { s.kind = v === 'track' ? 'track' : 'xc'; s.place = v === 'track' ? 'hayward' : 'vcp'; }
   else if (k === 'ev') s.ev = +v;
+  else if (k === 'dist') s.dist = +v;
+  else if (k === 'div') { Object.assign(s, { div: v }); delete s.dist; }
   else if (k === 'wx') Object.assign(s, v === 'settled' ? { weather: 'settled', wx: 'random' } : { weather: 'live', wx: v });
   else if (k === 'rules') { if (v === 'cuts') s.cuts = 'standard'; else delete s.cuts; }
   else Object.assign(s, { [k]: v });
-  if (s.kind !== 'track') s.ev = 0;
+  if (s.kind !== 'track') { const c = courseById(s.place); s.ev = 0; if (!c || !s.dist || !distancesOf(c).includes(s.dist)) delete s.dist; }
   else {
+    delete s.dist;
     const evs = eventsFor(DIVISIONS[s.div].tier, courseById(s.place));
     if (!evs.includes(s.ev)) s.ev = evs.includes(1609) ? 1609 : evs[Math.min(1, evs.length - 1)];
   }
@@ -630,10 +635,10 @@ function raced(app, S) { const L = S.live(); if (L instanceof HostSession) L.reo
 function begin(S, s, pl) {
   const c = courseById(s.place);
   if (!c || s.kind === 'track') return;
-  const u = ui(S), n = fieldSize(s, pl), hour = hourOfSetup({ course: c, distance: raceDistance(c, s.div), divKey: s.div, meetName: nameOf(s), hour: s.hour, seed: s.seed }), wx = s.weather === 'settled' ? null : wxAt(c, s.wx), key = [s.place, s.div, n, hour, wx].join();
+  const u = ui(S), n = fieldSize(s, pl), hour = hourOfSetup({ course: c, distance: pickedDistance(c, s.div, s.dist), divKey: s.div, meetName: nameOf(s), hour: s.hour, seed: s.seed }), wx = s.weather === 'settled' ? null : wxAt(c, s.wx), key = [s.place, s.div, n, hour, wx].join();
   if (key === u.begun) return;
   u.begun = key;
-  aheadSoon(() => ({ course: c, distance: raceDistance(c, s.div), n, hour, wx, solo: true }), () => u.begun === key && !!q('#lb-players')?.isConnected);
+  aheadSoon(() => ({ course: c, distance: pickedDistance(c, s.div, s.dist), n, hour, wx, solo: true }), () => u.begun === key && !!q('#lb-players')?.isConnected);
 }
 /** @param {Lobby} L @param {string} pid */
 const inRace = (L, pid) => L.pl.some((p) => p.pid === pid);

@@ -6,7 +6,7 @@
 import { blocksTo } from './farFans.js';
 import { realNear } from './realBuilds.js';
 import { clamp, hexInt, luminance, mix, shade, rgba, fmtTime } from '../util.js';
-import { drawRope, drawStake, placed } from './kept.js';
+import { drawRope, drawStake, flagPx, placed } from './kept.js';
 import { ropeOn, ropeHex } from './snow.js';
 import { standAt, standKind, drawMast, drawBoard, boardInfo } from './stadium.js';
 import { drawSpectatorFront } from './runner.js';
@@ -507,8 +507,14 @@ export function stake(v, ctx, it, fog) {
   } else ctx.fillRect(p.x - w / 2, p.y - 0.95 * p.k, w, 0.95 * p.k);
   const flag = flagOf(it.s);
   if (!flag) return;
-  const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * p.k;
   ctx.fillStyle = fog(flag, d);
+  if (v.sc.pp) { // (kept.js drawStake's)
+    const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A)), [fw, fh, tip] = flagPx(p.k * A, v.sc.time, it.s);
+    const X = Math.round(m.a * p.x + m.e) - (n >> 1) + (it.side < 0 ? 0 : n), Y = Math.round(m.d * (p.y - 0.95 * p.k) + m.f);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - fw * it.side, Y + tip); ctx.lineTo(X, Y + fh); ctx.fill(); ctx.restore();
+    return;
+  }
+  const t = p.y - 0.95 * p.k, fw = 0.26 * p.k * -it.side, wave = Math.sin(v.sc.time * 5 + it.s) * 0.03 * p.k;
   ctx.beginPath(); ctx.moveTo(p.x, t); ctx.lineTo(p.x + fw, t + 0.08 * p.k + wave); ctx.lineTo(p.x, t + 0.18 * p.k);
   ctx.fill();
 }
@@ -659,12 +665,13 @@ export function barrier(v, ctx, b, fog) {
   const p = v.proj(...P(q, o, 0));
   if (!p || p.k < 1) return;
   const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)];
-  v.poly(ctx, panel(0.12, 0.95), fog(ad, p.d));
-  // a stripe, like a printed name
-  if (p.k > 6) v.poly(ctx, panel(0.45, 0.6), fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', p.d));
+  // a stripe, like a printed name: let into the banner, not laid on it (at the very same depth, now one showed and now the other, in shreds)
+  for (const [h0, h1, c] of printed(ad)) v.poly(ctx, panel(h0, h1), fog(c, p.d));
   const a = v.proj(...P(q, o, 1.05)), e = v.proj(...P(q2, o2, 1.05));
   if (!a || !e) return;
-  ctx.strokeStyle = fog('#b8bcc0', p.d); ctx.lineWidth = Math.max(1, 0.04 * p.k);
+  const bar = fog('#b8bcc0', p.d);
+  if (v.sc.pp) { pxLine(ctx, [a.x, a.y, e.x, e.y], bar, 0.04 * p.k); pxLine(ctx, [p.x, p.y, a.x, a.y], bar, 0.04 * p.k); return; } // (never thinner than a pixel: it had gaps)
+  ctx.strokeStyle = bar; ctx.lineWidth = Math.max(1, 0.04 * p.k);
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
 /** its two ends: each its place along the way and how far across it @param {View} v @param {import('./ropes.js').Bar} b @returns {[import('./chase.js').Spot, number, import('./chase.js').Spot, number]} */
@@ -679,37 +686,48 @@ function farBarrier(v, ctx, bar, fog) {
   const band = (a, b, c) => v.poly(ctx, [v.edge(q, o, a), v.edge(q2, o2, a), v.edge(q2, o2, b), v.edge(q, o, b)], c);
   const ad = ADS[Math.floor(H1(Math.round(s / 2.5), 731) * ADS.length)], [x, y] = v.edge(q, o, 0);
   /** @type {any} */ (v).ref = [x, y];
-  band(0.12, 0.95, fog(ad, 0)); band(0.45, 0.6, fog(ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0', 0)); band(1.01, 1.09, fog('#b8bcc0', 0));
+  for (const [h0, h1, c] of printed(ad)) band(h0, h1, fog(c, 0));
+  band(1.01, 1.09, fog('#b8bcc0', 0));
 }
+/** a banner from the ground up: from and to what height (m), and in what color @param {string} ad its own @returns {[number, number, string][]} */
+const printed = (ad) => [[0.12, 0.45, ad], [0.45, 0.6, ad === '#f4f4f0' ? '#1f4f9e' : '#f4f4f0'], [0.6, 0.95, ad]];
 /** what is on the barriers */ const ADS = ['#c8102e', '#1f4f9e', '#f2c230', '#1d6b3c', '#f4f4f0', '#2b2b2b'];
 
-/** the letters of a banner's word, five picture's pixels high: each a stroke's x, y, width and height @type {Record<string, [number, number[][]]>} */
+/** the letters of a banner's word, five of its pixels high: each a stroke's x, y, width and height (they lap over each other where they join, so no edge
+ * between them shows) @type {Record<string, [number, number[][]]>} */
 const LETTERS = {
-  A: [4, [[0, 1, 1, 4], [3, 1, 1, 4], [1, 0, 2, 1], [1, 3, 2, 1]]],
-  F: [4, [[0, 0, 1, 5], [1, 0, 3, 1], [1, 2, 2, 1]]],
-  H: [4, [[0, 0, 1, 5], [3, 0, 1, 5], [1, 2, 2, 1]]],
+  A: [4, [[0, 1, 1, 4], [3, 1, 1, 4], [1, 0, 2, 1], [0, 3, 4, 1]]],
+  F: [4, [[0, 0, 1, 5], [0, 0, 4, 1], [0, 2, 3, 1]]],
+  H: [4, [[0, 0, 1, 5], [3, 0, 1, 5], [0, 2, 4, 1]]],
   I: [1, [[0, 0, 1, 5]]],
-  N: [5, [[0, 0, 1, 5], [4, 0, 1, 5], [1, 1, 1, 1], [2, 2, 1, 1], [3, 3, 1, 1]]],
-  R: [4, [[0, 0, 1, 5], [1, 0, 2, 1], [3, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 2]]],
+  N: [5, [[0, 0, 1, 5], [4, 0, 1, 5], [0, 1, 2, 1], [2, 2, 1, 1], [3, 3, 2, 1]]],
+  R: [4, [[0, 0, 1, 5], [0, 0, 3, 1], [3, 1, 1, 1], [0, 2, 3, 1], [3, 3, 1, 2]]],
   S: [4, [[1, 0, 3, 1], [0, 1, 1, 1], [1, 2, 2, 1], [3, 3, 1, 1], [0, 4, 3, 1]]],
-  T: [5, [[0, 0, 5, 1], [2, 1, 1, 4]]],
+  T: [5, [[0, 0, 5, 1], [2, 0, 1, 5]]],
 };
 /**
- * The word on an arch's banner, in whole pixels of the picture and on its slope, letter by letter: type that small came out
- * as specks that changed with every step, and level type ran off a banner seen at a slant. Where five pixels don't
- * fit, none: a plain band. @param {any} ctx @param {string} text @param {{ x: number, y: number }} A its left end
+ * The word on an arch's banner, on its slope, letter by letter, as large as the banner is: it grows as you come, a little each frame. A pixel of the
+ * picture that a stroke only partly covers is only partly colored: in whole pixels alone the word hopped a size every few strides, and far off each
+ * stroke was now one pixel wide and now two. @param {any} ctx @param {string} text @param {{ x: number, y: number }} A its left end
  * @param {{ x: number, y: number }} B @param {number} bh how high it is @param {string} col
  */
 function bannerWord(ctx, text, A, B, bh, col) { // eslint-disable-line max-params -- one banner's word
   const m = ctx.getTransform(), a = m.a || 1, L = [...text].map((c) => LETTERS[c]), wide = L.reduce((w, l) => w + l[0] + 1, -1);
-  const most = Math.min((bh * a) / 7, (Math.abs(B.x - A.x) * a * 0.8) / wide), n = most < 2 ? most : Math.floor(most); // (far off, smaller than its own pixels: a word still, softened, from as far as the arch is seen)
+  const n = Math.min((bh * a) / 7, (Math.abs(B.x - A.x) * a * 0.8) / wide);
   if (n < 0.3) return;
-  const X0 = Math.round((((A.x + B.x) / 2) * a + m.e) - (wide * n) / 2), at = (/** @type {number} */ X) => ((A.y + ((B.y - A.y) * ((X - m.e) / a - A.x)) / (B.x - A.x || 1)) * a) + m.f;
-  ctx.fillStyle = col;
-  let X = X0;
+  const at = (/** @type {number} */ X) => ((A.y + ((B.y - A.y) * ((X - m.e) / a - A.x)) / (B.x - A.x || 1)) * a) + m.f;
+  /** a stroke's cuts along one way: its whole pixels, and what it has of the one at each end @param {number} p @param {number} q @returns {number[][]} */
+  const cuts = (p, q) => {
+    const P = Math.ceil(p - 1e-3), Q = Math.floor(q + 1e-3); if (P > Q) return [[P - 1, P, q - p]];
+    return [[P - 1, P, P - p], [P, Q, 1], [Q, Q + 1, q - Q]].filter(([u, v, k]) => v > u && k > 0.03);
+  };
+  let X = (((A.x + B.x) / 2) * a + m.e) - (wide * n) / 2;
   for (const [w, strokes] of L) {
-    const Y = Math.round(at(X + (w * n) / 2) - 2.5 * n);
-    for (const [x, y, u, h] of strokes) ctx.fillRect((X + x * n - m.e) / a, (Y + y * n - m.f) / a, (u * n) / a, (h * n) / a);
+    const Y = at(X + (w * n) / 2) - 2.5 * n;
+    for (const [x, y, u, h] of strokes) for (const [x0, x1, i] of cuts(X + x * n, X + (x + u) * n)) for (const [y0, y1, j] of cuts(Y + y * n, Y + (y + h) * n)) {
+      ctx.fillStyle = i * j > 0.97 ? col : rgba(col, Math.round(i * j * 16) / 16);
+      ctx.fillRect((x0 - m.e) / a, (y0 - m.f) / a, (x1 - x0) / a, (y1 - y0) / a);
+    }
     X += (w + 1) * n;
   }
 }
@@ -722,15 +740,18 @@ export function arch(v, ctx, s, [text, col], fog) {
   const q = spot(v, s), hw = v.hw(s - 0.5) + 0.7;
   /** (each leg on the ground where it stands: edge()) @param {number} off @param {number} h */
   const P = (off, h) => v.pt(q, off, h);
-  const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 5.1), R1 = P(hw, 5.1);
+  const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 5.4), R1 = P(hw, 5.4);
   if (!L0 || !R0 || !L1 || !R1) return;
   // (each leg as thick as it is near, and the corners square: as one thick rounded line the top corners looked cut off)
-  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 1.35 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
+  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 2 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
   // the band across, in whole pixels of the picture: its edges step together where it slopes, and it is level where it all but is. Drawn as shapes
   // laid on each other, what showed of the red between edge and banner was less than a pixel, and came and went along it
   const m = ctx.getTransform(), g = m.a || 1, [A, B, wa, wb] = side < 0 ? [R1, L1, -hr, -hl] : [L1, R1, hl, hr], px = (/** @type {number} */ x) => Math.round(x * g + m.e);
   const even = (/** @type {number} */ p, /** @type {number} */ q) => (Math.abs(p - q) < 1.6 ? [(p + q) / 2, (p + q) / 2] : [p, q]);
-  const [ca, cb] = even(A.y * g + m.f, B.y * g + m.f), [ha, hb] = Math.abs(wa - wb) * g < 1.6 ? [(wa + wb) / 2 * g, (wa + wb) / 2 * g] : [wa * g, wb * g], ta = ca - ha, tb = cb - hb, ba = ca + ha, bb = cb + hb;
+  const [ca, cb] = even(A.y * g + m.f, B.y * g + m.f), even2 = Math.abs(wa - wb) * g < 1.6, [ha, hb] = (even2 ? [(wa + wb) / 2, (wa + wb) / 2] : [wa, wb]).map((w) => w * 2 * g), ta = ca - ha, tb = cb - hb, ba = ca + ha, bb = cb + hb;
+  // (level, its height is so many whole pixels wherever it stands: with each edge rounded by itself it was one more, one less, from frame to frame, and far
+  // off the white between its edges blinked)
+  const high = even2 ? Math.max(2, Math.round(2 * ha)) : 0;
   const xa = px(A.x - wa), xb = px(B.x + wb), at = (/** @type {number} */ p, /** @type {number} */ q, /** @type {number} */ X) => Math.round(p + ((q - p) * (X + 0.5 - xa)) / Math.max(1, xb - xa));
   const under = (/** @type {import('./chase.js').Proj} */ P) => ((P === A ? ba : bb) - m.f) / g;
   /** a leg, f of its full thickness about its middle @param {number} f @param {string} c */
@@ -742,19 +763,19 @@ export function arch(v, ctx, s, [text, col], fog) {
       ctx.beginPath(); ctx.moveTo(Q[0], Q[1]); ctx.lineTo(Q[2], Q[3]); ctx.lineTo(Q[4], Q[5]); ctx.lineTo(Q[6], Q[7]); ctx.closePath(); ctx.fill();
     }
   };
-  const dark = fog(shade(col, -0.35), d), red = fog(col, d), rim = Math.max(1, Math.round(0.11 * (wa + wb) * g));
+  const dark = fog(shade(col, -0.35), d), red = fog(col, d), rim = ha + hb < 14 ? 0 : Math.max(1, Math.round(0.11 * (wa + wb) * g)); // (no edges where they'd be half of it)
   legs(1, dark); legs(0.78, red);
   /** columns of the band from x to y, its middle in one color @param {number} x @param {number} y @param {string} c @param {boolean} [foot] an edge along the bottom too */
   const band = (x, y, c, foot = false) => {
     for (let X = x, E; X < y; X = E) {
-      const t = at(ta, tb, X), u = at(ba, bb, X);
-      for (E = X + 1; E < y && at(ta, tb, E) === t && at(ba, bb, E) === u;) E++;
+      const t = at(ta, tb, X), u = high ? t + high : at(ba, bb, X);
+      for (E = X + 1; E < y && at(ta, tb, E) === t && (high || at(ba, bb, E) === u);) E++;
       const box = (/** @type {number} */ Y, /** @type {number} */ Z, /** @type {string} */ k) => { if (Z > Y) { ctx.fillStyle = k; ctx.fillRect((X - m.e) / g, (Y - m.f) / g, (E - X) / g, (Z - Y) / g); } };
       box(t, t + rim, dark); box(t + rim, foot ? u - rim : u, c); if (foot) box(Math.max(t + rim, u - rim), u, dark);
     }
   };
   const ia = px(A.x + wa), ib = px(B.x - wb);
-  band(xa, xa + rim, dark); band(xa + rim, ia, red); band(ia, ib, fog('#f6f4ee', d), true); band(ib, xb - rim, red); band(xb - rim, xb, dark);
+  if (rim) band(xa, xa + rim, dark); band(xa + rim, ia, red); band(ia, ib, fog('#f6f4ee', d), true); band(ib, xb - rim, red); if (rim) band(xb - rim, xb, dark);
   ctx.fillStyle = rgba('#ffffff', 0.25); // the light down each leg and along the top
   for (const [A, B, h] of /** @type {[import('./chase.js').Proj, import('./chase.js').Proj, number][]} */ ([[L0, L1, hl], [R0, R1, hr]])) {
     const w = Math.abs(h);

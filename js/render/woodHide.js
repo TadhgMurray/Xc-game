@@ -5,14 +5,16 @@
 
 const C = 8;
 /** this much woods stops a line of sight (m); and one it stopped, until there is less than this */ const THICK = 104, THIN = 88;
+/** how far past the course's edge its trail is open to see along, m */ const OPEN = 10;
 /** nothing nearer than this is asked about, m */ export const WOOD_NEAR = 80;
 
 /** @typedef {{ x0: number, y0: number, nx: number, ny: number, top: Float32Array, w: Uint8Array }} WoodCells top: how high over the ground
  * its roof is sure to be, over all of a cell (none, or not closed: -1e9); w: how thick a meter of a cell counts */
 
 /** A wood's cells, some a step. @param {Float32Array} T its trees (undergrowth.js treesFlat)
- * @param {{ x0: number, y0: number, nx: number, ny: number, q: Uint8Array } | null} B the brush @returns {Generator<void, WoodCells | null>} */
-export function* woodCells(T, B) {
+ * @param {{ x0: number, y0: number, nx: number, ny: number, q: Uint8Array } | null} B the brush
+ * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hwL: ArrayLike<number>, n: number } | null} [way] the course @returns {Generator<void, WoodCells | null>} */
+export function* woodCells(T, B, way = null) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let o = 0; o < T.length; o += 4) { x0 = Math.min(x0, T[o]); x1 = Math.max(x1, T[o]); y0 = Math.min(y0, T[o + 1]); y1 = Math.max(y1, T[o + 1]); }
   if (!(x1 > x0)) return null;
@@ -36,7 +38,14 @@ export function* woodCells(T, B) {
     top[q] = shut ? h[q] * 0.8 : -1e9;
     const u = B ? Math.floor((x0 + (i + 0.5) * C - B.x0) / 8) : -1, v = B ? Math.floor((y0 + (j + 0.5) * C - B.y0) / 8) : -1;
     const b = B && u >= 0 && v >= 0 && u < B.nx && v < B.ny ? B.q[v * B.nx + u] : 0;
-    w[q] = b ? (b > 3 ? 3 : 2) : 1;
+    // (nothing growing under it: trunks alone, which are seen between from one side of a wood to the other)
+    w[q] = b ? (b > 3 ? 3 : 2) : B ? 0 : 1;
+  }
+  // along the course it is a roof with nothing under it: looking down the trail the woods at the end of it are seen, under any length of it
+  if (way) for (let p = 0; p < way.n; p += 2) {
+    if (!(p % 1000)) yield;
+    const R = (way.hwL[p] + OPEN) / C, x = (way.X[p] - x0) / C - 0.5, y = (way.Y[p] - y0) / C - 0.5;
+    for (let j = Math.max(0, Math.ceil(y - R)); j <= Math.min(ny - 1, Math.floor(y + R)); j++) for (let i = Math.max(0, Math.ceil(x - R)); i <= Math.min(nx - 1, Math.floor(x + R)); i++) w[j * nx + i] = 0;
   }
   return { x0, y0, nx, ny, top, w };
 }

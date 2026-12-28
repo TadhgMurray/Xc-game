@@ -1,5 +1,6 @@
 // Boot, title screen with a live attract-mode race, and simple screen routing.
 
+import { keepPresses } from './ui/press.js';
 import { music } from './music/index.js';
 import { $, $$, esc, RNG, store, clamp } from './util.js';
 import { hasSave, readIndex, byRecent, isSlotKey } from './game/slots.js';
@@ -255,8 +256,12 @@ el('#mus-fab').addEventListener('click', () => GO.music(app));
 el('#menu').addEventListener('click', (e) => {
   const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-go]'));
   const go = b?.dataset.go;
-  if (go && Object.hasOwn(GO, go)) GO[go](app);
+  if (!b || !go || !Object.hasOwn(GO, go) || b.getAttribute('aria-busy')) return;
+  // (it says so at once: a page can take a second to come, and a press that showed nothing was made again)
+  if (b.classList.contains('bib')) { b.setAttribute('aria-busy', 'true'); setTimeout(() => b.removeAttribute('aria-busy'), 6000); }
+  GO[go](app);
 });
+keepPresses();
 // music: started by the first tap or key; back from signing in to Spotify, straight to the Music page
 music.init().then((back) => { if (back) GO.music(app); }).catch((e) => console.warn('music', e));
 // (on the game's own server: "a device has the game open", for the stats page's visitor counts)

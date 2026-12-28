@@ -133,6 +133,8 @@ kbd i { font-style: normal; }
   --bd: transparent; --bw: 0px; --sh: 0 var(--dp) 0 0 #070a14; margin-bottom: var(--dp); }
 .bib:hover { transform: translateY(-2px); --sh: 0 calc(var(--dp) + 2px) 0 0 #070a14; }
 .bib:active { transform: translateY(var(--dp)); --sh: 0 0 transparent; }
+.bib[aria-busy] { transform: translateY(var(--dp)); --sh: 0 0 transparent; cursor: progress; }
+.bib[aria-busy]::after { content: "Loading\2026"; position: absolute; right: 12px; top: 8px; font-size: 13px; color: var(--mute); }
 .bib .lbl { display: block; font: 400 30px/.9 var(--lcd); font-size-adjust: cap-height .74; letter-spacing: .01em; }
 .bib .sub { display: block; font-size: 13px; color: var(--mute); line-height: 1.25; margin-top: 3px; }
 .bib .sub:empty { display: none; }
@@ -247,7 +249,7 @@ input[type=range] { width: 100%; accent-color: var(--flag); height: 28px; }
 .ccard { --bd: var(--quiet); --bw: 2px; appearance: none; text-align: left; border: 0; background: var(--paper); border-radius: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; color: var(--ink); font: inherit; }
 .ccard .thumb { height: 140px; position: relative; background: var(--chalk); image-rendering: pixelated; }
 .ccard .thumb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ccard .meta { padding: 8px 12px 10px; }
+.ccard .meta { padding: 8px 12px 10px; flex: 1 0 auto; }
 .ccard:hover { --bd: var(--ink); }
 .ccard:hover h4 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .ccard.on { --bd: var(--ink); --bw: 3px; --sh: 6px 6px 0 0 var(--flag); }

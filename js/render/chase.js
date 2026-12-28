@@ -126,6 +126,7 @@ const LOW = 0.65; // the least height of the lens: this much under its usual, ov
 // the head turned to a side (Scene.gaze): how far at the most (45 degrees), how long a key is held to turn it that far (s), and how quick it swings
 // back (most of the way in a quarter of a second)
 const LOOK = Math.PI / 4, LOOK_ALL = 1.5, LOOK_QUICK = 22;
+/** how far off the runner the camera may be aimed (it is turned less: setCamera) */ const OFF = 0.6;
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with
 const BEHIND_EASE = 30; // meters behind the start line over which the bend the start is on eases out
@@ -285,6 +286,7 @@ export class ChaseView {
   constructor(scene) {
     /** (made with the view: made at the gun, the browser threw the drawing's fast code away) */ this.lookOn = new LookAhead();
     this.sc = scene; this.ready = false;
+    /** which way the camera would look, but for the limit on how far off its runner it may (setCamera) */ this.aim = -0;
     /** @type {Float64Array | undefined} at()'s table: the meters asked */ this._atK = undefined;
     /** @type {At[] | undefined} and its answers */ this._atV = undefined;
     /** the 3D view's items, kept from frame to frame (made afresh, a thousand a frame, they were much of its garbage):
@@ -1067,17 +1069,19 @@ export class ChaseView {
     const yawT = toF + clamp(angDiff(toLook, toF), -0.22, 0.22);
     this.lift = this.gnd && !sc.course.track ? this.liftOf(f, cx, cy, toF, camZ, up - LOW, jump ? 1 : ease(4)) : 0; // (no measured land: as it was)
     const pitchT = Math.atan2(camZ + this.lift - lz, Math.hypot(lx - cx, ly - cy));
-    if (jump || isNaN(this.yaw)) { this.yaw = yawT; this.pitch = pitchT; } else {
+    if (jump || isNaN(this.yaw)) { this.aim = yawT; this.pitch = pitchT; } else {
       // eased, and no faster than TURN a second: around a hairpin the course behind the runner swings half about in a
       // second or two, and the land whipping past at that rate reads as the background glitching
       const most = TURN * dt * Math.max(1, sc.timeScale || 1);
-      if (most > 0) this.yaw += most * Math.tanh(angDiff(yawT, this.yaw) * ease(5) / most); // eased into the limit
+      if (most > 0) this.aim += most * Math.tanh(angDiff(yawT, this.aim) * ease(5) / most); // eased into the limit
       this.pitch += (pitchT - this.pitch) * ease(4);
-      const off = angDiff(this.yaw, toF); // never let the runner we follow swing out of shot on a bend
-      // (eased into that limit: a hard stop at it turned the camera at a jolt half way around a hairpin)
-      const ao = Math.abs(off);
-      if (ao > 0.1) this.yaw = toF + Math.sign(off) * (0.1 + 0.36 * Math.tanh((ao - 0.1) / 0.36));
     }
+    // never let the runner we follow swing out of shot on a bend (eased into that limit: a hard stop at it turned the camera at a jolt half way
+    // around a hairpin). Worked out from where it is aimed, never from the last picture's own: pulled in again every picture, it crept while all
+    // stood waiting for the gun, and jerked with every frame that took longer than the last
+    const off = angDiff(this.aim, toF), ao = Math.abs(off), room = 0.36 * Math.tanh((Math.min(ao, OFF) - 0.1) / 0.36);
+    if (ao > OFF) this.aim = toF + Math.sign(off) * OFF;
+    this.yaw = ao > 0.1 ? toF + Math.sign(off) * (0.1 + room) : this.aim;
     // roll with the bank: smoothly into and out of each bend
     const bankAt = (/** @type {number} */ s) => (g ? bankAmount(g, this.lapPos(s)) : 0);
     const rollT = g?.bank ?
@@ -1174,7 +1178,7 @@ export class ChaseView {
   /** another race over the same land, from its start (Scene.again): the camera, and what the last race moved
    * @param {boolean} teams its teams others @param {boolean} water more or less water lying on it, or none */
   again(teams, water) {
-    this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.turned = this.turnV = this.lookT = 0; this.snapped = false;
+    this.cs = null; this.lastF = null; this.lat = this.yaw = this.aim = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.turned = this.turnV = this.lookT = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
     this._laid = undefined; this._gates = undefined; this._kmLate = undefined; this._sg = undefined;

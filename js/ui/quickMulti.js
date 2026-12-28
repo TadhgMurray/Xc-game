@@ -3,9 +3,10 @@
 // names and the runners' ratings all come from the seed, so the host only has to send the
 // settings and the player list, not the field.
 
+import { pickedDistance } from '../sim/distances.js';
 import { routeVersion } from '../sim/route.js';
 import { esc, RNG, clamp, hashStr } from '../util.js';
-import { DIVISIONS, TRACK_EVENTS, courseById, raceDistance } from '../data/courses.js';
+import { DIVISIONS, TRACK_EVENTS, courseById } from '../data/courses.js';
 import { INDOOR_QUICK } from '../data/indoor.js';
 import { makeAthlete } from '../sim/athlete.js';
 import { Race } from '../sim/race.js';
@@ -126,7 +127,7 @@ export function buildMpRace(setup, humans) {
   const people = setup.field === 'people';
   const fields = fieldsFor(tier, trk, course);
   const f = (people ? undefined : fields.find((x) => x.k === setup.field)) ?? fields[1];
-  const D = trk ? setup.ev : raceDistance(course, setup.div);
+  const D = trk ? setup.ev : pickedDistance(course, setup.div, setup.dist);
   const lvl = BASE_LEVEL[tier] + f.lvl;
   // the fields' options are typed by their defaults
   const hostTeams = setup.teams ?? [], fill = !people && setup.fill !== false;
@@ -276,7 +277,7 @@ export function localRace(s, seed = (Math.random() * 2 ** 31) | 0) {
   });
   const trk = st.kind === 'track', tier = DIVISIONS[st.div].tier;
   /** @type {Setup} */
-  const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live',
+  const setup = { kind: st.kind, place: trk ? st.track : st.course, div: st.div, ev: trk ? Number(st.ev[tier]) : 0, field: st.field, weather: 'live', ...(!trk && st.dist ? { dist: st.dist } : {}),
     seed, ...(st.hour ? { hour: st.hour } : {}), ...(st.wx ? { wx: st.wx } : {}), ...(st.far ? { far: true } : {}), ...(cutsOn(st) ? { cuts: st.cuts } : {}) };
   return { race: buildMpRace(setup, humans), humans };
 }

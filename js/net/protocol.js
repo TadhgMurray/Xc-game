@@ -20,7 +20,7 @@ import { DEF_SPEED, NET_SPEEDS, cleanSpeed } from './pace.js';
 /** The race's settings. teams: the host's teams (none: teams by uniform, as before). fill: false to leave
  * short teams short and score them on what they have (absent: fill them with computer runners).
  * @typedef {{ kind: 'xc' | 'track', place: string, div: DivKey, ev: number, field: string,
- *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
+ *   weather: 'settled' | 'live', hour?: import('../data/hours.js').Hour | 'random', wx?: import('../data/climate.js').WxKind | 'random', seed: number, dist?: number, teams?: Team[], fill?: false, cuts?: import('../sim/guillotine.js').CutRule,
  *   speed?: number, full?: true, far?: true }} Setup far: pro men run a long track race as they do now (RaceConfig). cuts: a guillotine race. speed: how fast it goes (absent: 2x). full: no slower for the finish */
 /** tm: the player's team (one of setup.teams), tv: how many times it has been set, so the host's move
  * and the player's own pick don't undo each other (the higher wins)
@@ -175,11 +175,12 @@ export function cleanSetup(s, ok) {
   if (!(kind === 'track' ? ok.track(place) : ok.course(place)) || !ok.div(s.div)) return null;
   const div = s.div, ev = kind === 'track' ? int(s.ev, 0, 20000) : 0;
   if (kind === 'track' && !ok.event(div, place, ev)) return null;
+  const dist = kind === 'xc' ? int(s.dist, 0, 20000) : 0; // (one the course isn't run over: the division's own, quickMulti.js)
   const teams = cleanTeams(s.teams), cuts = oneOf(s.cuts, CUT_KEYS, null);
   return {
     kind, place, div, ev, field: oneOf(s.field, FIELD_KEYS, 'inv'),
     weather: s.weather === 'settled' ? 'settled' : 'live', seed: int(s.seed, 0, 2 ** 31 - 1, 1),
-    ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
+    ...(dist ? { dist } : {}), ...(teams.length ? { teams } : {}), ...(s.fill === false ? { fill: false } : {}), ...(cuts ? { cuts } : {}),
     ...hourIn(s), ...wxIn(s), ...(s.far === true ? { far: true } : {}), ...cleanPace(s),
   };
 }
