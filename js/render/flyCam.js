@@ -19,17 +19,24 @@ function around(v, s) {
   }
   return [x / n, y / n, z / n];
 }
+/** where the lens is with its own meter at s: over the middle of the course, and over the land beside it
+ * @param {View} v @param {number} s @returns {[number, number, number]} */
+export function flyWay(v, s) {
+  const [x, y, z] = around(v, s), up = UP + (ROOF - UP) * Math.min(1, 2 * underRoof(v.sc.track.features, s, 14));
+  // (never under it: a cutting, or a bend around the foot of a bank)
+  const L = v.gnd ? v.landFn() : null;
+  return [x, y, Math.max(z + up, L ? L(x, y) + Math.min(up, 3.5) : -1e9)];
+}
+/** what it is there to show: the course under where it looks, and on toward the middle of the picture @param {View} v @param {number} s @returns {number[][]} */
+export const flySight = (v, s) => [0, ON / 2, ON].map((d) => { const [x, y, z] = around(v, Math.min(s + d, v.sc.track.D)); return [x, y, z + 0.8]; });
 /** @type {WeakMap<View, { s: number, l: number, vl: number, v: number }>} */ const who = new WeakMap();
 /** the lens over the course (ChaseView.setCamera) @param {View} v @param {number} s @returns {any} what stands for a runner followed: a place on the course */
 export function aimFly(v, s) {
-  const cs = s - BACK, D = v.sc.track.D, [x, y, z] = around(v, cs), [lx, ly, lz] = around(v, Math.min(s + ON, D + 6));
+  const cs = s - BACK, D = v.sc.track.D, [x, y, cz] = flyWay(v, cs), [lx, ly, lz] = around(v, Math.min(s + ON, D + 6));
   let P = who.get(v); if (!P) who.set(v, (P = { s: 0, l: 0, vl: 0, v: 0 }));
   P.s = clamp(s, 0, D); P.l = P.vl = v.hw(P.s);
   v.lastF = null; v.cs = cs; v.lat = 0; v.lift = 0; v.turned = 0; v.turnV = 0;
   sunInto(v, v.sc.track.features, cs, () => 0);
-  const up = UP + (ROOF - UP) * Math.min(1, 2 * underRoof(v.sc.track.features, cs, 14));
-  // (never under the land beside it: a cutting, or a bend around the foot of a bank)
-  const L = v.gnd ? v.landFn() : null, cz = Math.max(z + up, L ? L(x, y) + Math.min(up, 3.5) : -1e9);
   v.yaw = v.aim = Math.atan2(ly - y, lx - x); v.pitch = Math.atan2(cz - lz - 0.8, Math.hypot(lx - x, ly - y)); v.roll = -0;
   v.cam = { x, y, z: cz };
   return P;

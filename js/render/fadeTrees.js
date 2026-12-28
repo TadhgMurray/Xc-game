@@ -11,6 +11,7 @@ import { BV } from './undergrowth.js';
 /** the lens's way is looked at this often, m */ const STEP = 0.5;
 /** how far before the tree the runner is as it begins to go, and as it is gone, m (some 0.8 s of a race) */ const FROM = 5, GONE = 0.6;
 /** the fewest pictures it goes in, however fast the race is run */ const LEAST = 6;
+/** a stem this near a line of sight is in it, m, and the most trees gone for that at once */ const STEM = 1.6, SIGHTS = 3;
 /** the most that fade at once (uGone's four) */ export const MOST = 4;
 
 /** how near a point is to a triangle of V (its corners at p, q and r), squared
@@ -62,7 +63,7 @@ export function left(d, step) {
   return k * k * (3 - 2 * k);
 }
 
-/** @typedef {{ t: import('./lidar.js').TreeIn, no: number, R: number, V: Float32Array, I: Uint32Array, L: Uint32Array, C: { V: Float32Array, I: Uint32Array }, R5: Float32Array, box: Float32Array, lat: number, up: number, to: number, at: number, a: number, vao: any }} Tried
+/** @typedef {{ t: import('./lidar.js').TreeIn, no: number, R: number, V: Float32Array, I: Uint32Array, L: Uint32Array, C: { V: Float32Array, I: Uint32Array }, R5: Float32Array, box: Float32Array, lat: number, up: number, to: number, at: number, a: number, hid?: boolean, vao: any }} Tried
  * at: the meter of the way the lens meets it, or Infinity; a: how much of it is drawn; lat, up: the lens's own way, when
  * that was worked out; to: how far along it (a number of STEPs) */
 export class FadeTrees {
@@ -89,36 +90,57 @@ export class FadeTrees {
     for (const q of had.values()) if (q.vao) this.drop(q);
   }
   /**
-   * The trees fading or gone in this picture. @param {{ s: number, back: number, lat: number, up: number, cam: { x: number, y: number }, way: (s: number) => number[] }} o
-   * s: the lens's meter; back: how far behind the runner it is; lat, up: how far across the course and over it; way: where the lens is at a meter
+   * The trees fading or gone in this picture. @param {{ s: number, back: number, lat: number, up: number, cam: { x: number, y: number }, way: (s: number) => number[], sight?: number[][] }} o
+   * s: the lens's meter; back: how far behind the runner it is; lat, up: how far across the course and over it; way: where the lens is at a meter;
+   * sight: the places on the course it is there to show, the nearest first (over the course before a race: a tree in front of one goes too)
    * @returns {Tried[]}
    */
-  now({ s, back, lat, up, cam, way }) {
+  now({ s, back, lat, up, cam, way, sight }) {
     const step = this.s === null ? 0 : s - this.s, cut = this.s === null || step < -1 || step > 40;
     const first = Math.ceil(s / STEP), end = Math.ceil((s + back + Math.max(FROM, step * LEAST) + 3) / STEP);
     this.s = s; this.round(cam.x, cam.y);
     /** @type {number[][] | null} */ let pts = null;
     const out = [];
+    if (sight) this.clear(cam, sight, cut);
     const u = way(s), w = way(s + 1), dx = w[0] - u[0], dy = w[1] - u[1];
     for (const q of this.near.values()) {
       const past = (q.t.x - cam.x) * dx + (q.t.y - cam.y) * dy < -q.R; // all of it behind the lens
-      if (past) { q.a = 1; q.at = Infinity; q.lat = NaN; continue; }
+      if (past) { q.a = 1; q.at = Infinity; q.lat = NaN; q.hid = false; continue; }
       if (q.a === 1 || cut) {
         // (from where it was looked at to already; all of it again as the lens moves over, until it begins to go)
         if (cut || !(Math.abs(q.lat - lat) < 0.2 && Math.abs(q.up - up) < 0.2)) { q.lat = lat; q.up = up; q.to = first; q.at = Infinity; }
         if (q.at === Infinity && q.to < end) { this.meet(q, pts ??= Array.from({ length: end - first }, (_, k) => way((first + k) * STEP)), first); q.to = end; }
       }
-      const to = q.at === Infinity ? 1 : left(q.at - s - back, Math.max(0, step));
+      const to = q.hid ? 0 : q.at === Infinity ? 1 : left(q.at - s - back, Math.max(0, step));
       q.a = cut ? to : Math.max(to, q.a - 1 / LEAST); // (never at once)
       if (q.a < 1) out.push(q);
     }
     return out.sort((p, q) => p.a - q.a).slice(0, MOST);
   }
+  /** The trees between the lens and what it is there to show: gone till they are behind it @param {{ x: number, y: number, z?: number }} cam @param {number[][]} sight @param {boolean} cut it has only just come here */
+  clear(cam, sight, cut) {
+    let n = 0; for (const q of this.near.values()) { if (cut) q.hid = false; if (q.hid) n++; }
+    const at = [cam.x, cam.y, cam.z ?? 0], by = [...this.near.values()].map((q) => ({ q, d: Math.hypot(q.t.x - at[0], q.t.y - at[1]) })).sort((a, b) => a.d - b.d);
+    for (const { q, d } of by) {
+      if (n >= SIGHTS) return;
+      if (!q.hid && sight.some((to, k) => {
+        const L = Math.hypot(to[0] - at[0], to[1] - at[1]); if (d > L + q.R || L < 1) return false;
+        const ux = (to[0] - at[0]) / L, uy = (to[1] - at[1]) / L, a = (q.t.x - at[0]) * ux + (q.t.y - at[1]) * uy, off = Math.abs((q.t.x - at[0]) * uy - (q.t.y - at[1]) * ux);
+        if (a > 0.5 && a < L - 1 && off < STEM) return true;
+        if (k || off > q.R) return false; // (leaves: only over the place it is at)
+        this.shape(q);
+        const n = Math.ceil(L), pts = []; for (let i = 1; i < n - 1; i++) pts.push(at.map((v, j) => v + ((to[j] - v) * i) / n));
+        return brushes(q.R5, pts) >= 0;
+      })) { q.hid = true; n++; }
+    }
+  }
+  /** its mesh, once @param {Tried} q */
+  shape(q) { if (!q.box.length) { const g = treeGeometry([q.t], this.sun, this.bark); q.V = g.V; q.I = g.I; q.L = g.L; q.C = crownCards([q.t], treeNo); q.R5 = rounds(q.C.V); q.box = boxOf(g.V, q.R5); } }
   /** Where the lens's way meets a tree, from where it was looked at to: q.at @param {Tried} q @param {number[][]} pts its points @param {number} first the first one's number */
   meet(q, pts, first) {
     const by = pts.map((_, k) => k).filter((k) => first + k >= q.to && Math.hypot(pts[k][0] - q.t.x, pts[k][1] - q.t.y) < q.R);
     if (!by.length) return;
-    if (!q.box.length) { const g = treeGeometry([q.t], this.sun, this.bark); q.V = g.V; q.I = g.I; q.L = g.L; q.C = crownCards([q.t], treeNo); q.R5 = rounds(q.C.V); q.box = boxOf(g.V, q.R5); }
+    this.shape(q);
     const W = by.map((j) => pts[j]), a = meets(q, W), b = brushes(q.R5, W), k = a < 0 ? b : b < 0 ? a : Math.min(a, b);
     if (k >= 0) q.at = (first + by[k]) * STEP;
   }

@@ -16,6 +16,7 @@ import { Pacer } from './pacer.js';
 
 /** meters a second over it, slower into what is worth a look, and the least and most a whole course takes (s) */
 const PACE = 42, SLOW = 0.6, LEAST = 50, MOST = 130;
+/** how fast it can go by, and how fast it does: as last picked */ const SPEEDS = [0.5, 1, 2, 4]; let speed = 1;
 /** a note is up from this far before it starts (m) */ const AHEAD = 45;
 /** a caption stays up this long at the least (s) */ const STAY = 1.6;
 /** where it starts: behind the line, over those standing on it (m) */ const FROM = -14;
@@ -36,24 +37,25 @@ export class Preview {
     el.className = 'cprev'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The course');
     el.innerHTML = `<div class="cp-say"><b></b><span></span></div>
       <div class="cp-foot"><div class="cp-prof" title="Press anywhere to go there"><canvas></canvas><i></i></div>
-        <div class="rp-bar cp-bar"><button class="btn" data-cp="close">← ${esc(back)}</button><button class="btn" data-cp="hold">Pause</button><button class="btn" data-cp="next">Next part</button></div></div>`;
+        <div class="rp-bar cp-bar"><button class="btn" data-cp="close">← ${esc(back)}</button><button class="btn" data-cp="hold">Pause</button><button class="btn" data-cp="next">Next part</button><span class="speed" role="group" aria-label="Speed">${SPEEDS.map((v) => `<button class="cbtn" data-cp-v="${v}">${v === 0.5 ? '½' : v}×</button>`).join('')}</span></div></div>`;
     root.append(el);
     this.b = $('.cp-say b', el); this.t = $('.cp-say span', el); this.mark = $('.cp-prof i', el); this.prof = $canvas('.cp-prof canvas', el);
     el.onclick = (e) => {
-      const to = /** @type {HTMLElement} */ (e.target), k = to.closest('[data-cp]')?.getAttribute('data-cp');
+      const to = /** @type {HTMLElement} */ (e.target), k = to.closest('[data-cp]')?.getAttribute('data-cp'), v = to.closest('[data-cp-v]')?.getAttribute('data-cp-v');
       if (k) this.press(k);
+      else if (v) this.pace(Number(v));
       else if (to.closest('.cp-prof')) { const r = this.prof.getBoundingClientRect(); this.go(((e.clientX - r.left) / r.width) * D); }
     };
     document.addEventListener('keydown', this.onKey, true);
     /** @type {HTMLElement} */ (el.querySelector('[data-cp=next]')).focus({ preventScroll: true });
-    this.draw(); fly(this.s);
+    this.draw(); fly(this.s); this.pace(speed);
   }
   /** how much of the page its foot covers (px) */
   foot() { return $('.cp-foot', this.el).offsetHeight; }
   draw() { drawProfile(this.prof, { track: this.tr, labels: this.prof.clientWidth > 520, surface: true, bg: '#0c0d0c' }); }
   /** @param {KeyboardEvent} e */
   onKey = (e) => {
-    const k = { Escape: 'close', ArrowRight: 'next', KeyP: 'hold' }[e.code];
+    const k = { Escape: 'close', ArrowRight: 'next', KeyP: 'hold', ArrowUp: 'faster', ArrowDown: 'slower' }[e.code];
     if (!k) { if (e.code === 'Tab' || e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); return; }
     e.preventDefault(); e.stopPropagation(); this.press(k);
   };
@@ -61,8 +63,11 @@ export class Preview {
   press(k) {
     if (k === 'close') { this.close(); return; }
     if (k === 'hold') { if (this.s >= this.tr.D) this.go(FROM); else this.run(!this.on); return; }
+    if (k === 'faster' || k === 'slower') { this.pace(SPEEDS[clamp(SPEEDS.indexOf(speed) + (k === 'faster' ? 1 : -1), 0, SPEEDS.length - 1)]); return; }
     const nx = this.tr.nextSection(clamp(this.s + 5, 0, this.tr.D)); this.go(nx ? nx.start - 5 : this.tr.D);
   }
+  /** how fast it goes by @param {number} v */
+  pace(v) { speed = v; for (const b of this.el.querySelectorAll('[data-cp-v]')) { const on = Number(b.getAttribute('data-cp-v')) === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } }
   /** @param {boolean} on */
   run(on) { this.on = on; $('[data-cp=hold]', this.el).textContent = this.s >= this.tr.D ? 'Again' : on ? 'Pause' : 'Play'; }
   /** @param {number} s */
@@ -74,7 +79,7 @@ export class Preview {
     const { D } = this.tr;
     if (this.on && this.s < D) {
       const n = this.near();
-      this.s = Math.min(D, this.s + dt * this.v * (n || this.s < 40 ? SLOW : 1));
+      this.s = Math.min(D, this.s + dt * speed * this.v * (n || this.s < 40 ? SLOW : 1));
       this.fly(this.s);
       if (this.s >= D) this.run(false);
     }

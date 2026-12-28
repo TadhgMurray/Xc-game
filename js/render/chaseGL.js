@@ -11,6 +11,7 @@
 
 import { oneSteps } from './oneTrail.js';
 import { FadeTrees } from './fadeTrees.js';
+import { flyWay, flySight } from './flyCam.js';
 import { GrassGL } from './grassGL.js';
 import { FarFansGL } from './farFans.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
@@ -1420,7 +1421,10 @@ export class GroundGL {
   /** the trees the lens is about to go through, in this picture (fadeTrees.js) @returns {import('./fadeTrees.js').Tried[]} */
   fadingNow() {
     const v = this.v, f = v.lastF, cs = v.cs;
-    if (!this.fades || !f || cs == null) return [];
+    if (!this.fades || cs == null) return [];
+    // (over the course before the race it goes its own way: flyCam.js)
+    if (v.sc.fly != null) return this.fades.now({ s: cs, back: v.sc.fly - cs, lat: 0, up: 0, cam: v.cam, way: (s) => flyWay(v, s), sight: flySight(v, v.sc.fly) });
+    if (!f) return [];
     const back = f.s - cs, up = v.cam.z - Math.max(v.z(cs), v.z(f.s) - 0.4);
     return this.fades.now({ s: cs, back, lat: v.lat, up, cam: v.cam, way: (s) => [...v.side(v.at(s), v.lat), Math.max(v.z(s), v.z(s + back) - 0.4) + up] });
   }
