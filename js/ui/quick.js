@@ -353,7 +353,7 @@ export function quickRace(app, preset = {}) {
     bandPage(app, {
       crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Quick race', keep: same ? '.q-courses' : '',
       pageCls: 'q-page', screen: 'quick',
-      foot: footBar(esc(String(place)), esc(line), '<button class="btn go" id="q-go"><span class="wide">To the start line</span><span class="slim">Start line</span></button>'),
+      foot: footBar(esc(String(place)), esc(line), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
       body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
@@ -465,10 +465,16 @@ function soloSoon(st) {
 function toLine(app, st) {
   if (code) return start(app, st);
   if (going) return;
-  going = true;
-  raceCode().then(() => { going = false; if ($opt('#q-go')?.offsetParent) start(app, st); }, (e) => { going = false; app.loadFailed(e); });
+  going = true; goSays();
+  raceCode().then(() => { going = false; if ($opt('#q-go')?.offsetParent) start(app, st); goSays(); }, (e) => { going = false; goSays(); app.loadFailed(e); });
 }
 let going = false;
+const GO = '<span class="wide">To the start line</span><span class="slim">Start line</span>', WAIT = 'Loading\u2026';
+/** the button says so while the race's code is on its way: a press that showed nothing looked like one that did nothing */
+function goSays() {
+  const b = $opt('#q-go');
+  if (b) { b.innerHTML = going ? WAIT : GO; if (going) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); }
+}
 
 /** @param {App} app @param {QuickState} st */
 function start(app, st) {

@@ -271,9 +271,10 @@ el('#who').addEventListener('click', (e) => {
 function nextPage() {
   if (!el('#scr-title').classList.contains('on') || /** @type {any} */ (navigator).connection?.saveData) return;
   const k = CONTINUE.find((c) => c.has())?.k, get = () => {
-    if (k === 'careerLast') CODE.career().catch(() => {});
-    else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); }).catch(() => {});
-    else CODE.quick().then((m) => m.raceCode()).catch(() => {});
+    const race = () => CODE.quick().then((m) => m.raceCode()); // (a race's code too, after it: Quick race was dead to a press till it came)
+    if (k === 'careerLast') CODE.career().then(race).catch(() => {});
+    else if (k === 'managerLast') CODE.manager().then((m) => { m.readyAhead(); return race(); }).catch(() => {});
+    else race().catch(() => {});
   };
   const idle = globalThis.requestIdleCallback;
   if (typeof idle === 'function') idle(get, { timeout: 1000 }); else get();
