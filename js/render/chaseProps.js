@@ -552,7 +552,7 @@ export function rope(v, ctx, it, fog) {
   // (near the lens, though, a whole pixel at full strength: faded there, the palette pass broke it into a dotted line)
   const px = 0.016 * k0 * (Math.abs(ctx.getTransform().a) || 1), a0 = ctx.globalAlpha;
   if (px < 1) ctx.globalAlpha = a0 * Math.max(0.18, px, clamp((45 - d0) / 25, 0, 1));
-  if (v.sc.pp) pxLine(ctx, pts, fog(ropeHex(ROPE, v.lies ?? 0), d0), 0.016 * k0, v.sc.steady);
+  if (v.sc.pp) pxLine(ctx, pts, fog(ropeHex(ROPE, v.lies ?? 0), d0), 0.016 * k0, v.sc.steady, false);
   else {
     ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);

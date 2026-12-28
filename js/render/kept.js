@@ -190,7 +190,7 @@ export function drawStake(g, v, it, dd, fog, M, flagOf) {
   // (in whole pixels from the top of its stake, and its flutter a few times a second: cut out afresh each picture from wherever it fell between
   // the pixels, it was another shape every time)
   const [fw, fh, tip] = flagPx(k * (Math.abs(M[0]) || 1), v.sc.time, it.s), ax = x + (it.side < 0 ? 0 : n), bx = ax - fw * it.side;
-  corners(0, ax, yt, bx, yt + tip, bx, yt + tip, ax, yt + fh);
+  corners(0, ax, yt, bx, yt + tip, ax, yt + fh, ax, yt + fh);
   strip(g, 1, hazy(A[6], d, sky, fog), 1, dd);
   return true;
 }

@@ -623,9 +623,10 @@ let PXT = new Float64Array(1024);
  * camera moved.
  * @param {CanvasRenderingContext2D} ctx @param {number[]} pts x, y pairs in the context's units @param {string} col
  * @param {number} w the width in the context's units @param {import('./steadyPeople.js').SteadyPeople} [also] told of each piece of it
+ * @param {boolean} [whole] its points each put on a whole pixel (a hanging rope's, in the 3D picture, had a kink at every one, that crept along it as you ran)
  */
 // eslint-disable-next-line max-params -- a line's own, and who else is to know
-export function pxLine(ctx, pts, col, w, also) {
+export function pxLine(ctx, pts, col, w, also, whole = true) {
   const m = ctx.getTransform(), A = Math.abs(m.a) || 1, n = Math.max(1, Math.round(w * A));
   const rec = /** @type {any} */ (ctx).isRec;
   if (rec) { // the stand-in for the canvas that puts it in the 3D picture: a strip n pixels thick a segment, which it
@@ -636,9 +637,9 @@ export function pxLine(ctx, pts, col, w, also) {
     let X0 = 0, Y0 = 0, k = 0;
     for (let i = 0; i < pts.length; i += 2) {
       // (on the same pixels the squares were: a square n wide began n >> 1 left of the point)
-      const X1 = Math.round(m.a * pts[i] + m.e) + c0, Y1 = Math.round(m.d * pts[i + 1] + m.f) + c0;
+      const x1 = m.a * pts[i] + m.e, y1 = m.d * pts[i + 1] + m.f, X1 = (whole ? Math.round(x1) : x1) + c0, Y1 = (whole ? Math.round(y1) : y1) + c0;
       if (i) {
-        also?.line(X0 - c0, Y0 - c0, X1 - c0, Y1 - c0, n);
+        also?.line(Math.round(X0 - c0), Math.round(Y0 - c0), Math.round(X1 - c0), Math.round(Y1 - c0), n);
         const flat = Math.abs(X1 - X0) >= Math.abs(Y1 - Y0), h = n / 2;
         const ox = flat ? 0 : h, oy = flat ? h : 0, ex = flat ? h * Math.sign(X1 - X0 || 1) : 0, ey = flat ? 0 : h * Math.sign(Y1 - Y0 || 1);
         const a0 = X0 - ex, b0 = Y0 - ey, a1 = X1 + ex, b1 = Y1 + ey;
