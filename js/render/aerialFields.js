@@ -196,10 +196,10 @@ function drawTile(v, ctx, t, fog) {
  *   at: (a: number, b: number) => number, top: Quad, outer: Quad, inner: Quad, lane: Quad, stripes: Quad[],
  *   banks: { q: Quad, nx: number, ny: number, mx: number, my: number, n: number }[], fence: [number, number][][] }} Raised
  */
-const TRACK = '#b9714c', LAWN_TOP = '#679a3c', MARGIN = '#7f9450', BANK = '#b9b2a3', COPING = '#d6d0c2';
+const LW = 0.12, TRACK = '#b5523b', LAWN_TOP = '#3f6f4a', MARGIN = '#b3ada0', BANK = '#b9b2a3', COPING = '#d6d0c2';
 
 /**
- * Where a raised field is: the lawn around a map cell, squared off along its long side and kept clear of the course, a small dirt track
+ * Where a raised field is: the lawn around a map cell, squared off along its long side and kept clear of the course, a small track
  * around its infield. @param {View} v @param {import('./aerialWorld.js').AerialWorld} aw
  * @param {Uint8Array} kind @param {number} ci @param {number} cj @param {number} up @param {number} ring
  */
@@ -284,16 +284,17 @@ function raisedField(T, { up, local, world, a0, a1, b0, b1, ac, bc, A, B, ox, oy
   const zt = zTop + 0.05, flat = (/** @type {[number, number][]} */ pts, /** @type {number} */ dz) =>
     /** @type {Quad} */ (pts.map(([a, b]) => world(a, b, zt + dz)));
   const corners = /** @type {[number, number][]} */ ([[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
-  // the infield mown in stripes across its length, cut to the inside of the track
-  const stripes = [], sw = 7;
+  // a football field's lines on it, cut to the inside of the track: its sides, its ends, and one every five yards between the goal lines
+  const stripes = [], YD = 4.572, HALF = 24.4, END = 54.9;
   const hb = (/** @type {number} */ a) => { // the inner stadium's half width at a
     const hA = A - E - TW, hB = B - E - TW, R = Math.min(hA, hB), x = Math.abs(a - ac) - (hA - R);
     return x <= 0 ? hB : x >= R ? 0 : Math.sqrt(R * R - x * x) + (hB - R);
   };
-  for (let a = a0 + E + TW + sw; a < a1 - E - TW - sw; a += sw * 2) {
-    const h0 = hb(a), h1 = hb(a + sw);
-    stripes.push(flat([[a, bc - h0], [a + sw, bc - h1], [a + sw, bc + h1], [a, bc + h0]], 0.03));
+  for (let i = -12; i <= 12; i++) {
+    const a = ac + (Math.abs(i) === 12 ? Math.sign(i) * END : i * YD), h = Math.min(HALF, hb(a) - 0.3);
+    if (Math.abs(i) !== 11 && h > 0) stripes.push(flat([[a, bc - h], [a, bc + h]], 0.03));
   }
+  for (const k of [-HALF, HALF]) stripes.push(flat(/** @type {[number, number][]} */ ([-1, 1].map((e) => { let a = ac + e * END; while (hb(a) < HALF + 0.3 && Math.abs(a - ac) > 5) a -= e; return [a, bc + k]; })), 0.03));
   // the bank: each side one smooth slope, its foot a fixed way out on the land (never above the top)
   const banks = [], OUT = 0.25; // a retaining wall: straight down to the land
   /** a point of the foot @param {number} a @param {number} b */
@@ -382,7 +383,8 @@ function drawTop(v, ctx, f, fog) {
   v.poly(ctx, f.top, fog(MARGIN, d), true);
   v.poly(ctx, f.outer, fog(TRACK, d), true);
   v.poly(ctx, f.inner, fog(LAWN_TOP, d), true);
-  for (const s of f.stripes) v.poly(ctx, s, fog(shade(LAWN_TOP, 0.07), d));
+  ctx.strokeStyle = fog('#e9ebe4', d);
+  for (const [p, q] of f.stripes) v.line(ctx, v.proj(...p), v.proj(...q), LW);
   ctx.beginPath();
   if (v.path(ctx, f.lane)) { // a lane line around the middle of the track
     ctx.strokeStyle = fog('#efe6d6', d); ctx.lineWidth = Math.max(1, (0.12 * v.F) / Math.max(4, d)); ctx.stroke();
