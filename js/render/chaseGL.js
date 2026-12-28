@@ -2585,12 +2585,15 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       const deck = !!v.decks?.length && inF(v.decks, s); // (a footbridge's planks)
       if (deck) { base = sh(Math.round(s * 2) & 1 ? '#a39277' : '#837359'); lawnHere = false; }
       const w1 = one.length && s >= 0 && s <= D && !deck ? Math.floor(s) * 2 : -1, L = deck ? railOut(v, s, -1) + 0.3 : hw + (w1 < 0 ? 0 : one[w1]), R = deck ? railOut(v, s, 1) + 0.3 : hw + (w1 < 0 ? 0 : one[w1 + 1]); // (its planks go on under the rails; beside another leg, on to meet it)
+      const turned = clamp((Math.abs(a.k) - 0.012) * 28, 0, 1);
       for (const f of OFF) {
         // the racing line down the middle: a few meters, however wide the course (by half its width, the wide start
         // field was a pale shape the size of a field, crossed again later, with hard straight sides)
         // (and none at its open ends: the ground it runs on there; its end was a hard straight edge across the field)
         const [x, y] = v.side(a, f * ((f < 0 ? L : R) + (Math.abs(f) === 1 && !deck ? EDGE : 0))), line = clamp(1 - Math.abs(f * hw) / Math.min(hw * 0.5, 2.5), 0, 1) *
           (open ? clamp(Math.min(s - s0, s1 - s) / 25, 0, 1) : 1);
+        // (a turn is cut up right across its inside, not only down the middle)
+        const trod = clamp(line + (f * a.k < 0 ? 1.1 : f ? 0.35 : 0.6) * turned * clamp((16 - Math.abs(f * hw)) / 4, 0, 1), 0, 1.7);
         let col = base;
         /** @type {number[]} */ let w;
         if (deck) w = [0, POROUS, 0, 1];
@@ -2600,7 +2603,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
-          w = [1 - (m * 0.7 + TROD) * line, 0, m * 0.7 * line, 0];
+          w = [1 - m * 0.7 * line - TROD * trod, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
           col = mix(base, mudC, m * 0.5 * line);
           if (th.packed && terr === 'dirt') { // (beaten pale where they run, darker and looser toward its sides, in stretches of its own)

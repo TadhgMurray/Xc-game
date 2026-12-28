@@ -32,7 +32,7 @@ uniform sampler2D tPool;
 float wetMud = 0.0; // (how much of it is mud there: water stands on that sooner)
 vec3 mudOf(vec3 c, inout vec4 w, float in_) {
   float soil = clamp(w.y + w.z, 0.0, 1.0), grass = step(0.2, w.x), lay = textureLod(tPool, vP.xy * 0.015625, 0.0).r, fine = textureLod(tPool, vP.xy * 0.11, 0.0).r;
-  float line = grass > 0.5 ? clamp((1.0 - w.x - soil) / ${TROD.toFixed(2)}, 0.0, 1.0) * 0.62 + 0.3 * min(w.z * 2.0, 1.0) : step(0.2, soil) * smoothstep(0.1, 1.1, in_) * 0.95;
+  float line = grass > 0.5 ? clamp((1.0 - w.x - soil) / ${TROD.toFixed(2)}, 0.0, 1.7) * 0.62 + 0.3 * min(w.z * 2.0, 1.0) : step(0.2, soil) * smoothstep(0.1, 1.1, in_) * 0.95;
   float k = uMud * smoothstep(0.0, 0.16, line * (0.6 + 0.65 * uMud) - (lay * 0.45 + fine * 0.55) * 1.05 + 0.2);
   if (k <= 0.0) return c;
   vec4 t = texture(t2, vec2(vT.x, -vT.y));
