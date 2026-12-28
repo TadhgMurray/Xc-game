@@ -229,7 +229,7 @@ export function* nearField({ X, Y, hwL, lap, wd }, G) {
 /**
  * The roads and water around the course (chaseRoads.js) on the one ground as its mesh is drawn.
  * @param {import('./lidar.js').OsmFeat & { laid?: Float64Array, scraps?: number[][] }} osm laid: xcTracks.js laidAsphalt, scraps: roadScraps.js @param {import('./ground.js').Ground} G @param {ArrayLike<number>} way the course (drape.js wayOf)
- * @param {(number | null)[]} [levels] its waters' (lakes.js)
+ * @param {(number | import('./lakes.js').Flow | null)[]} [levels] its waters' (lakes.js)
  * @returns {Generator<void, { R: Pick<ReturnType<typeof roadGeom>, 'lanes'> & { road: Laid, paint: Laid, held: ReturnType<typeof meshOf> }, W: ReturnType<typeof waterGeom> | null }>}
  *   held: what the bridges are, as a mesh
  */

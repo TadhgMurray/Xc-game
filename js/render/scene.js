@@ -684,7 +684,7 @@ export class Scene {
   pxTree(spr, hArt, band = 0) {
     if (!spr.plan) return spr;
     const b = band || treeBand(hArt), m = (spr.bands ??= new Map()), have = m.get(b);
-    if (have) return have;
+    if (have) { /** @type {any} */ (have).seen = this.frameNo; return have; }
     // the nearest band drawn so far, a bigger one rather than a much smaller one
     let best = spr, bs = 1e9;
     for (const [k, v] of m) {
@@ -705,12 +705,21 @@ export class Scene {
     this.treeMs = Math.max(0, this.treeMs) + performance.now() - t0;
     return c;
   }
+  /** how many pixels of the picture wide each of a tree's own is, h pixels tall: one, and where people are made of squares (blocks) as wide as theirs in the side view, or its
+   * bark and leaves were a gray noise beside them; and two for one far taller than the picture @param {number} h */
+  treeSize(h) { return Math.max(this.view === 'side' ? this.blocks : 1, h > (this.art?.height ?? 0) * 1.4 ? 2 : 1); }
   /** a tree drawn for size band b, and kept @param {TreeSprite} spr @param {number} b */
   bandTree(spr, b) {
-    // all the trees' redrawn sizes together are kept to about 12 million pixels
-    if (this.treePx > 12e6) { for (const o of this.treeMaps) o.clear(); this.treeMaps.clear(); this.treePx = 0; }
+    // all the trees' redrawn sizes together are kept to about 16 million pixels: the ones not seen for longest go first (all of them at once, as it was, went
+    // with those in the picture among them, and on a big screen that was every few frames: each tree went coarse and fine again)
+    if (this.treePx > 16e6) {
+      for (const over of [240, 30]) {
+        if (this.treePx <= 12e6) break;
+        for (const o of this.treeMaps) for (const [k, v] of o) if (this.frameNo - (/** @type {any} */ (v).seen ?? 0) > over) { o.delete(k); this.treePx -= v.width * v.height; }
+      }
+    }
     const m = (spr.bands ??= new Map()), c = pixelTree(/** @type {TreePlan} */ (spr.plan), b, this.sunDir);
-    m.set(b, c); this.treeMaps.add(m); this.treePx += c.width * c.height;
+    m.set(b, c); /** @type {any} */ (c).seen = this.frameNo; this.treeMaps.add(m); this.treePx += c.width * c.height;
     return c;
   }
   /**
@@ -743,7 +752,7 @@ export class Scene {
     // the line between two swapped from one to the other and back frame by frame as the camera bobbed (a patch of
     // the picture flickering), so a tree `who` keeps the one it had until it's well past the line
     /** @type {{ s: number, b: number } | undefined} */ const was = who ? /** @type {any} */ (who).__px : undefined;
-    let s = hD > H * 1.4 ? 2 : 1;
+    let s = this.treeSize(hD);
     if (was && was.s !== s && hD > H * 1.3 && hD < H * 1.5) s = was.s;
     let b = treeBand(hD / s);
     if (was && was.s === s && Math.abs(Math.log((hD / s) / was.b)) < 0.14) b = was.b;
@@ -753,7 +762,7 @@ export class Scene {
     const k = hA / c.height, dw = Math.round(c.width * k), dh = Math.round(c.height * k);
     const left = Math.round(x * a - dw / 2);
     // a trunk that big is drawn again at the art resolution: bark, a lit edge, a shadow side
-    if (s > 1 && P) trunk(left + (P.kind === 'conifer' ? c.width / 2 : (P.cx - 0.5) * c.height + c.width / 2) * k);
+    if (s > 1 && P && hD > H * 1.3) trunk(left + (P.kind === 'conifer' ? c.width / 2 : (P.cx - 0.5) * c.height + c.width / 2) * k);
     return { c, x: left / a, y: (Math.round(yb * a) - dh) / a, w: dw / a, h: dh / a, rects };
   }
   /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss

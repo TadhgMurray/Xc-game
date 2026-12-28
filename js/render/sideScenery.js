@@ -35,7 +35,7 @@ export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
  *   shadow: HTMLCanvasElement[] | null, clusters: import('./sideCamp.js').Cluster[], hills?: HTMLCanvasElement, canopy: HTMLCanvasElement | null,
  *   stand?: { at: Uint8Array, runs: [number, number][] },
  *   canopyPat?: CanvasPattern | null, boughs?: HTMLCanvasElement[] | null, soil: HTMLCanvasElement[], main: HTMLCanvasElement[],
- *   alt: HTMLCanvasElement[] | null, altP: number, low?: Record<'bush' | 'fern' | 'brush' | 'wall', HTMLCanvasElement[]> | null, grown?: Map<number, [TreeItem, number][]>, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
+ *   alt: HTMLCanvasElement[] | null, altP: number, low?: Record<'bush' | 'fern' | 'brush' | 'wall', HTMLCanvasElement[]> | null, grown?: Map<number, [TreeItem, number][] & { set?: boolean }>, stood?: { tr: object, main: HTMLCanvasElement[], ppm: number, W: number, H: number, at: Map<number, TreeItem[]> }, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
  *   fanCache?: Map<number, import('./sideCrowd.js').FanSprite>, fanPpm: number }} SideState
  */
 /** The scene, as the cross country side view uses it: with its side state built. @typedef {import('./scene.js').Scene & { side: SideState }} XcScene */
@@ -329,13 +329,25 @@ export function sideTreeList(sc, s0, s1) {
   if (S.treeFrame === sc.frameNo && S.treeList) return S.treeList;
   /** @type {TreeItem[]} */
   const list = [];
-  for (let m = Math.floor((s0 - 34) / 3) * 3; m < s1 + 14; m += 3) treesAt(sc, m, list);
+  const a = Math.floor((s0 - 34) / 3) * 3;
+  for (let m = a; m < s1 + 14; m += 3) treesAt(sc, m, list);
+  if (S.stood && S.stood.at.size > 400) for (const m of S.stood.at.keys()) if (m < a || m > s1 + 110) S.stood.at.delete(m); // (gone by)
   for (let m = Math.floor((s0 - 4) / 3) * 3; m < s1 + 4; m += 3) underAt(sc, m, list);
   S.treeFrame = sc.frameNo; S.treeList = list;
   return list;
 }
-/** the trees of the three meters from m on @param {XcScene} sc @param {number} m @param {TreeItem[]} list */
+/** The trees of the three meters from m on. Where each stands is settled once, before it comes into the picture, and it is there until it has gone by: looked at again each
+ * frame, one at the far edge of the field slid up the picture as the runners passed it. @param {XcScene} sc @param {number} m @param {TreeItem[]} list */
 function treesAt(sc, m, list) {
+  const S = sc.side, tr = sc.track;
+  let K = S.stood;
+  if (!K || K.tr !== tr || K.main !== S.main || K.ppm !== sc.basePpm || K.W !== sc.W || K.H !== sc.H - sc.insetBottom) K = S.stood = { tr, main: S.main, ppm: sc.basePpm, W: sc.W, H: sc.H - sc.insetBottom, at: new Map() };
+  let L = K.at.get(m);
+  if (!L) { L = []; plantAt(sc, m, L); K.at.set(m, L); }
+  for (const t of L) list.push(t);
+}
+/** @param {XcScene} sc @param {number} m @param {TreeItem[]} list */
+function plantAt(sc, m, list) {
   const S = sc.side, tr = sc.track, D = tr.D, n = tr.placeOf(m, 3), top = sc.topDepth, bare = sc.theme.trees === 'bare' || sc.theme.trees === 'poplar';
   const sc0 = clamp(m, 0, D), woods = sc.inWoods(sc0), clump = vn(n / 41, 501) * 0.7 + vn(n / 13, 502) * 0.3;
   if (hash(n, 11) > treeDensity(woods, bare, clump) || tr.terr[tr.idx(sc0)] === 'track') return; // (none on a track's infield)
@@ -377,7 +389,7 @@ export function treesAhead(sc, s1) {
   for (const end = Math.min(from + 60, m + 24); m < end; m += 3) { treesAt(sc, m, list); underAt(sc, m, list); }
   S.treeNext = m;
   for (const t of list) {
-    const h = treeTall(sc, t) * sc.dpr, b = treeBand(h > H * 1.4 ? h / 2 : h), spr = /** @type {any} */ (t.spr);
+    const h = treeTall(sc, t) * sc.dpr, b = treeBand(h / sc.treeSize(h)), spr = /** @type {any} */ (t.spr);
     if (spr.plan && h <= 3.2 * H && !spr.bands?.has(b)) Q.push([spr, b]);
   }
   if (!Q.length || S.treeIdle) return;
@@ -438,7 +450,8 @@ function underAt(sc, m, list) {
     }
     S.grown.set(m, L);
   }
-  for (const [t, d] of L) { t.d = d; if (sc.vd(t.s, d) <= sc.topDepth + 3 && onGround(sc, t, w)) list.push(t); }
+  if (!L.set) { L.set = true; L.splice(0, L.length, ...L.filter(([t, d]) => sc.vd(t.s, d) <= sc.topDepth + 3 && onGround(sc, t, w))); } // (once, as the trees are: treesAt)
+  for (const [t] of L) list.push(t);
 }
 
 /**
@@ -452,15 +465,19 @@ export const groundTop = (sc, s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc
  * A tree's foot must be on the field. Trees are planted up to a few meters past the far edge of
  * the picture's ground (topDepth), and where the land in view rises above the camera the field's
  * top edge comes nearer still: a tree out there stood in the air. Such a tree is brought forward
- * to the edge of the field, so trees gather along a skyline instead of popping in and out as the
- * camera rises and falls. False if even that would put it in among the tapes, or it is there
+ * to where the field's edge is nearest all the while it is in the picture (the camera at its lowest). False if even that would put it in among the tapes, or it is there
  * already (planted by the width a few meters back, where a start field widens).
  * @param {XcScene} sc @param {{ s: number, d: number }} t @param {number} w
  */
 export function onGround(sc, t, w) {
   w = Math.max(w, sc.track.widthAt(clamp(t.s, 0, sc.track.D)));
   if (t.d < w + 0.5) return false;
-  const v = (sc.gy(t.s) - groundTop(sc, t.s) - 2) / sc.dpm; // the deepest foot the field shows
+  const D = sc.track.D, R = sc.W / 2 / sc.ppm + 4;
+  let low = Infinity;
+  for (let q = t.s - R; q <= t.s + R; q += 4) low = Math.min(low, sc.track.elevAt(clamp(q, 0, D)));
+  const far = Math.min(sc.topDepth, sc.vd(t.s, sc.track.widthAt(clamp(t.s, 0, D)) + 4)); // (groundTop, seen from there)
+  const up = (sc.track.elevAt(clamp(t.s, 0, D)) - low) * sc.ppm, most = Math.max(up, Math.min(up * 2.6, (sc.H * 0.42 * up) / (up + 1))); // (as high over the camera as Scene.camera stretches a hill at the most)
+  const v = Math.max(far, (sc.baseY - most - sc.farTreeBase - 2) / sc.dpm) - 4 / sc.dpm; // the deepest foot the field shows
   if (sc.vd(t.s, t.d) <= v) return true;
   let a = w + 1, b = t.d; // vd grows with depth: find the depth it reaches v at
   if (sc.vd(t.s, a) > v) return false;

@@ -40,8 +40,7 @@ function look(sc, s, W, H, inset) {
   for (let x = s0; x <= s1; x += 4) { const e = tr.elevAt(clamp(x, 0, tr.D)); lo = Math.min(lo, e); hi = Math.max(hi, e); }
   sc.ex = clamp((H * 0.42) / ((hi - lo) * sc.ppm + 1), 1.0, 2.6);
   sc.baseY = Hv * 0.84; sc.horizonY = Hv * 0.37;
-  const lift = clamp((sc.camElev - tr.minE) * sc.ppm * sc.ex * 0.08, 0, Hv * 0.05);
-  sc.farTreeBase = sc.horizonY + Hv * 0.06 + lift * 1.3;
+  sc.farTreeBase = sc.horizonY + Hv * 0.06;
   sc.topDepth = Math.max(10, (sc.baseY - sc.farTreeBase) / sc.dpm);
   sc.frameNo++;
   return [s0, s1];
@@ -60,7 +59,7 @@ test('side view: every tree stands on the field, on the title screen and in a ra
         const [s0, s1] = look(sc, s, W, H, inset);
         for (const t of sideTreeList(sc, s0, s1)) {
           const x = sc.sx(t.s);
-          if (x < -W * 0.2 || x > W * 1.2) continue;
+          if (x < 0 || x > W) continue; // (its foot is not in the picture)
           const y = sc.ly(t.s, t.d), top = groundTop(sc, t.s);
           checked++;
           if (y < top + 4) edge++;
@@ -106,4 +105,18 @@ test('side view: the canopy in the woods is a band along the top, clear of the r
     const r = runs[what], shown = r.filter((k) => k > 0.1).length / r.length;
     assert.ok(shown > 0.4, `${what}: the canopy shows on ${Math.round(shown * 100)}% of the frames in the woods`);
   }
+});
+
+test('side view: a tree stands where it stood all the while the runners go by it', () => {
+  let seen = 0;
+  for (const id of ['vcp', 'griak', 'newhall']) {
+    const sc = sceneFor(/** @type {any} */ (xc.find((c) => c.id === id))), D = sc.track.D, [, W, H, inset] = SCREENS[SCREENS.length - 1];
+    sc.side = { main: [{}], alt: null, altP: 0 };
+    /** @type {Map<string, number>} */ const was = new Map();
+    for (let s = 0; s < D; s += 2) {
+      const [s0, s1] = look(sc, s, W, H, inset);
+      for (const t of sideTreeList(sc, s0, s1)) { const k = `${t.s}|${t.h}`, d = was.get(k); if (d !== undefined) { seen++; assert.equal(t.d, d, `${id}: moved from ${d} to ${t.d} m with the camera at ${s}`); } was.set(k, t.d); }
+    }
+  }
+  assert.ok(seen > 10000, String(seen));
 });

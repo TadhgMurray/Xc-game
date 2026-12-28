@@ -92,16 +92,75 @@ export const lakeLevels = (waters, hz) => waters.map((w) => {
 });
 
 /**
+ * A river's height: down with the land along it, and level from one bank to the other. As it was, each point of it lay on the ground there, and where the banks slope in
+ * the water hung between them like a hammock. at: x, y and the height at places along its middle; R: how far around such places count (m); keep: the ground's squares by
+ * the course, whose land stays as it is and the water on it; x0, y0, C, N: that ground's @typedef {{ at: Float32Array, R: number, keep: Set<number>, x0: number, y0: number, C: number, N: number, by?: Map<number, number[]> }} Flow
+ */
+/** @param {number[]} w @param {Ground} G @param {(x: number, y: number) => number} hz @returns {Flow | null} */
+function flowOf(w, G, hz) {
+  const R = ringsOf(w), T = 5, Q = R[0];
+  /** @type {number[]} */ const at = [], wide = [];
+  /** @type {number[][]} */ const E = [];
+  for (const q of R) for (let k = 0, n = q.length; k < n; k += 2) { const j = (k + 2) % n; E.push([q[k], q[k + 1], q[j], q[j + 1]]); }
+  let a2 = 0, len = 0;
+  for (let k = 0, n = Q.length; k < n; k += 2) { const j = (k + 2) % n; a2 += Q[k] * Q[j + 1] - Q[j] * Q[k + 1]; len += Math.hypot(Q[j] - Q[k], Q[j + 1] - Q[k + 1]); }
+  const step = Math.max(T, len / 1500), sg = a2 > 0 ? 1 : -1;
+  // from every few meters of its shore straight across to the other one: its middle there, and how low the land lies between them
+  for (let k = 0, n = Q.length, to = step / 2, so = 0; k < n; k += 2) {
+    const j = (k + 2) % n, x = Q[k], y = Q[k + 1], l = Math.hypot(Q[j] - x, Q[j + 1] - y);
+    if (!l) continue;
+    const ux = (Q[j] - x) / l, uy = (Q[j + 1] - y) / l, nx = -uy * sg, ny = ux * sg;
+    for (; to <= so + l; to += step) {
+      const px = x + ux * (to - so), py = y + uy * (to - so);
+      let d = Infinity;
+      for (const [ax, ay, bx, by] of E) {
+        const ex = bx - ax, ey = by - ay, den = nx * ey - ny * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((ax - px) * ey - (ay - py) * ex) / den, v = ((ax - px) * ny - (ay - py) * nx) / den;
+        if (t > 0.05 && t < d && v >= 0 && v <= 1) d = t;
+      }
+      if (d > 400) continue;
+      let z = Infinity;
+      for (const f of [0.3, 0.5, 0.7]) z = Math.min(z, hz(px + nx * d * f, py + ny * d * f));
+      at.push(px + nx * d * 0.5, py + ny * d * 0.5, z + 0.12); wide.push(d);
+    }
+    so += l;
+  }
+  if (!wide.length) return null;
+  wide.sort((a, b) => a - b);
+  return { at: Float32Array.from(at), R: clamp(wide[wide.length >> 1] * 1.5 + 8, 14, 120), keep: new Set(), x0: G.x0, y0: G.y0, C: G.C, N: G.nx + 1 };
+}
+/** a river's height at (x, y), or null where no place along its middle is near @param {Flow} F @param {number} x @param {number} y @returns {number | null} */
+function flowZ(F, x, y) {
+  const { at, R } = F, key = (/** @type {number} */ i, /** @type {number} */ j) => (i + 4096) * 8192 + j + 4096;
+  if (!F.by) { F.by = new Map(); for (let k = 0; k < at.length; k += 3) { const o = key(Math.floor(at[k] / R), Math.floor(at[k + 1] / R)), L = F.by.get(o); if (L) L.push(k); else F.by.set(o, [k]); } }
+  const i = Math.floor(x / R), j = Math.floor(y / R);
+  let z = 0, s = 0;
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const k of F.by.get(key(a, b)) ?? []) {
+    const u = 1 - ((at[k] - x) ** 2 + (at[k + 1] - y) ** 2) / (R * R);
+    if (u > 0) { z += at[k + 2] * u * u; s += u * u; }
+  }
+  return s > 1e-6 ? z / s : null;
+}
+/** a river's height as it is drawn at (x, y): by the course, where the land stays as it is, no lower than that @param {Flow} F @param {(x: number, y: number) => number} hz @param {number} x @param {number} y */
+function flowAt(F, hz, x, y) {
+  const z = flowZ(F, x, y);
+  if (z === null) return hz(x, y) + 0.15;
+  const o = Math.floor((y - F.y0) / F.C) * F.N + Math.floor((x - F.x0) / F.C);
+  return F.keep.has(o) ? Math.max(z, hz(x, y) + 0.05) : z;
+}
+
+/**
  * The ground with its still waters' beds let down: a corner in the water under it by how far in it is, and one by it at least as much
  * over it, so that the two meet along the shore. Never so by the course: its land stays as it is, and the lake lies under it, or follows
- * the land like a river (level null) where it would lie too deep for that. A new one: the
+ * the land like a river (Flow) where it would lie too deep for that. A river's as well, each corner by the river's height there. A new one: the
  * measured one is kept as it is. @param {Ground} G @param {number[][]} waters
  * @param {{ X: ArrayLike<number>, Y: ArrayLike<number>, hw: ArrayLike<number> }} [way] the course's middle, and half its width there
- * @returns {{ G: Ground, levels: (number | null)[] }}
+ * @returns {{ G: Ground, levels: (number | Flow | null)[] }}
  */
 export function lakeBeds(G, waters, way) {
-  const levels = lakeLevels(waters, (x, y) => meshZ(G, x, y));
-  if (levels.every((l) => l === null)) return { G, levels };
+  /** @type {(number | Flow | null)[]} */ const levels = lakeLevels(waters, (x, y) => meshZ(G, x, y));
+  if (!waters.length) return { G, levels };
   const Z = G.Z.slice(), N = G.nx + 1, C = G.C, D = new Float32Array(Z.length), far = DEEP / SLOPE;
   // (one the course runs over, on a bridge, lies on the land under it, which stays as it is)
   waters.forEach((w, id) => {
@@ -116,8 +175,8 @@ export function lakeBeds(G, waters, way) {
     for (let j = Math.max(0, Math.ceil(v - r)); j <= Math.min(G.ny, v + r); j++) for (let i = Math.max(0, Math.ceil(u - r)); i <= Math.min(G.nx, u + r); i++) run[j * N + i] = 1;
   }
   waters.forEach((w, id) => {
-    let L = levels[id];
-    if (L === null) return;
+    const still = levels[id], flow = still === null ? flowOf(w, G, (x, y) => meshZ(G, x, y)) : null;
+    if (still === null && !flow) return;
     const R = ringsOf(w), E = edgesOf(R), i0 = (/** @type {number} */ x) => Math.max(0, Math.ceil((x - G.x0) / C)), i1 = (/** @type {number} */ x) => Math.min(G.nx, Math.floor((x - G.x0) / C));
     const j0 = (/** @type {number} */ y) => Math.max(0, Math.ceil((y - G.y0) / C)), j1 = (/** @type {number} */ y) => Math.min(G.ny, Math.floor((y - G.y0) / C));
     // each corner's way to the shore, where it is near
@@ -141,9 +200,20 @@ export function lakeBeds(G, waters, way) {
         inside.push(o); if (by.delete(o)) wet.add(o);
       }
     }
-    let low = Infinity;
+    /** a river's bed, under its own height there; not by the course @param {Flow} F */
+    const bedOf = (F) => {
+      const h = (/** @type {number} */ o) => flowZ(F, G.x0 + (o % N) * C, G.y0 + Math.floor(o / N) * C), held = (/** @type {number} */ o) => { for (const q of [o, o - 1, o - N, o - N - 1]) F.keep.add(q); };
+      for (const o of inside) { const l = h(o); if (run[o] || l === null) held(o); else Z[o] = Math.min(Z[o], l - (wet.has(o) ? Math.min(DEEP, 0.06 + D[o] * STEEP) : DEEP)); }
+      for (const o of by) { if (D[o] >= C * 1.5) continue; const l = h(o); if (run[o]) held(o); else if (l !== null) Z[o] = Math.max(Z[o], l + D[o] * SLOPE * 0.7); }
+    };
+    if (flow) { bedOf(flow); levels[id] = flow; return; }
+    let L = /** @type {number} */ (still), low = Infinity;
     for (const o of by) if (run[o]) low = Math.min(low, Z[o]);
-    if (low - BELOW < L - LOWER) { levels[id] = null; return; } // (a level sheet would lie in a pit there)
+    if (low - BELOW < L - LOWER) { // (a level sheet would lie in a pit there)
+      const f = levels[id] = flowOf(w, G, (x, y) => meshZ(G, x, y));
+      if (f) bedOf(f);
+      return;
+    }
     L = levels[id] = Math.min(L, low - BELOW);
     for (const o of inside) Z[o] = L - (wet.has(o) ? D[o] * SLOPE : DEEP) - 0.02;
     for (const o of by) if (D[o] < C * 1.5 && !run[o]) Z[o] = Math.max(Z[o], L + D[o] * SLOPE * 0.7);
@@ -188,7 +258,7 @@ function rowOf(E, over, a, b) {
  * (chaseGL.js uThin: never under a pixel wide, and paler as it would be). A level lake has none: its shore's last meter is at times behind the
  * lip of its bank, which broke the line into dashes. A corner's color in the sheet is how far in from the shore it is (0 to 1, REACH), for the water's shader.
  * @param {number[][]} waters [rings, points of the shore, x0, y0, ..., points of an island, ...]
- * @param {(x: number, y: number) => number} hz the ground as drawn @param {(number | null)[]} levels lakeLevels
+ * @param {(x: number, y: number) => number} hz the ground as drawn @param {(number | Flow | null)[]} levels lakeLevels, or lakeBeds'
  * @param {number[][]} [decks] the planks of the footbridges the course runs over, x, y, ... around each: no water on top of them
  * @returns {{ V: Float32Array, I: Uint32Array, bank: { V: Float32Array, I: Uint32Array } }}
  */
@@ -199,7 +269,7 @@ export function waterGeom(waters, hz, levels, decks = []) {
   /** @type {number[]} */ const BI = [];
   waters.forEach((w, id) => {
     const R = ringsOf(w).map((q) => metBy(q, decks)), E = edgesOf(R), L = levels[id];
-    const level = (/** @type {number} */ x, /** @type {number} */ y) => L ?? hz(x, y) + 0.15;
+    const level = (/** @type {number} */ x, /** @type {number} */ y) => (typeof L === 'number' ? L : L ? flowAt(L, hz, x, y) : hz(x, y) + 0.15);
     const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ d) => { V.push(x, y, level(x, y), Math.min(1, d / REACH), 0, 1, 0, 0, 0, 0, 0, 0, 1); return V.length / S - 1; };
     const shore = (/** @type {number} */ x, /** @type {number} */ y) => {
       let d = REACH;

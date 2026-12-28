@@ -239,7 +239,7 @@ export class ChaseView {
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
   /** @type {import('./ground.js').Ground | null} cross country: the one ground everything stands on */ gnd = null;
-  /** how high its waters lie (lakes.js) @type {(number | null)[]} */ lakes = [];
+  /** how high its waters lie (lakes.js) @type {(number | import('./lakes.js').Flow | null)[]} */ lakes = [];
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
   /** the same, begun early (glSoon) @type {GroundGL | null | undefined} */ _gl0;

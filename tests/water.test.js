@@ -67,23 +67,30 @@ test('water: the course beside a lake stays where it is: the lake lies under it,
   const W = [[1, 4, 0, 0, 160, 0, 160, 90, 0, 90]], n = 90, way = { X: new Float64Array(n).fill(-4.5), Y: Float64Array.from({ length: n }, (_, k) => k), hw: new Float64Array(n).fill(3) };
   for (const [dip, flat] of [[0, true], [0.3, true], [0.5, true], [0.9, false]]) {
     const was = land((x) => 3 - (x < 4 ? +dip : 0)), { G, levels } = lakeBeds(was, W, way), L = levels[0];
-    assert.equal(L !== null, flat, `a dip of ${dip} m`);
+    assert.equal(typeof L === 'number', flat, `a dip of ${dip} m`);
     for (let y = 1; y < 89; y++) for (const x of [-7.5, -4.5, -4]) {
       assert.ok(Math.abs(meshZ(G, x, y) - meshZ(was, x, y)) < 1e-6, `the course moved by ${meshZ(G, x, y) - meshZ(was, x, y)} m at ${x}, ${y}`);
-      if (L !== null) assert.ok(meshZ(G, x, y) > L + 0.1, 'the course is over the lake');
+      if (typeof L === 'number') assert.ok(meshZ(G, x, y) > L + 0.1, 'the course is over the lake');
     }
   }
 });
-test('water: one the course runs over on a bridge is left on the land as it is', () => {
+test('water: one the course runs over on a bridge leaves the land by the course as it is', () => {
   const W = [[1, 4, 0, 0, 160, 0, 160, 90, 0, 90]], G = land(() => 3), way = { X: Float64Array.of(60, 61, 62), Y: Float64Array.of(40, 40, 40), hw: Float64Array.of(3, 3, 3) }, b = lakeBeds(G, W, way);
-  assert.equal(b.levels[0], null); assert.deepEqual(b.G.Z, G.Z);
+  assert.ok(typeof b.levels[0] === 'object' && b.levels[0]?.keep.size);
+  for (let x = 57; x <= 65; x++) for (let y = 37; y <= 43; y++) assert.equal(meshZ(b.G, x, y), 3, `${x}, ${y}`);
+  const { V } = waterGeom(W, (x, y) => meshZ(b.G, x, y), b.levels); // (and the water over it there)
+  for (let i = 0; i < V.length; i += 13) assert.ok(V[i + 2] > meshZ(b.G, V[i], V[i + 1]) - 0.35, `${V[i]}, ${V[i + 1]}: ${V[i + 2]}`);
 });
-test('water: a river runs down with the land, which is left as it is', () => {
-  const W = [[1, 4, 0, 0, 160, 0, 160, 20, 0, 20]], G = land((x) => 9 - x * 0.03), b = lakeBeds(G, W);
-  assert.equal(b.G, G); assert.equal(b.levels[0], null);
-  const { V, bank } = waterGeom(W, (x, y) => meshZ(G, x, y), b.levels);
-  assert.ok(Math.abs(sheet(bank) - 0.6 * 360) < 20, `its bank, a strip 0.6 m wide: ${sheet(bank)}`);
-  for (let i = 0; i < V.length; i += 13) assert.ok(Math.abs(V[i + 2] - meshZ(G, V[i], V[i + 1]) - 0.15) < 0.15);
+test('water: a river runs down with the land and is level from bank to bank, its bed under it', () => {
+  // (a valley, 1.5 m up from its middle at the shores)
+  const W = [[1, 4, 0, 0, 160, 0, 160, 20, 0, 20]], G = land((x, y) => 9 - x * 0.03 + Math.abs(y - 10) * 0.15), b = lakeBeds(G, W), { V } = waterGeom(W, (x, y) => meshZ(b.G, x, y), b.levels);
+  /** @type {Map<number, number[]>} */ const at = new Map();
+  for (let i = 0; i < V.length; i += 13) { const L = at.get(Math.round(V[i])) ?? []; at.set(Math.round(V[i]), L); L.push(V[i + 2]); }
+  for (const [x, Z] of at) if (x > 5 && x < 155) {
+    assert.ok(Math.max(...Z) - Math.min(...Z) < 0.12, `level across at ${x}: ${Math.min(...Z)} to ${Math.max(...Z)}`); // (it hung 1.5 m lower in its middle)
+    assert.ok(Math.abs(Z[0] - (9 - x * 0.03)) < 0.7, `down with the land at ${x}: ${Z[0]}`);
+  }
+  for (let x = 10; x < 150; x += 3) for (let y = 5; y <= 15; y++) assert.ok(meshZ(b.G, x, y) < 9 - x * 0.03 + 0.1, `under water at ${x}, ${y}`);
 });
 
 /** @type {{ id: string, W: number[][], F: any[][] }[]} */ const wet = [];
