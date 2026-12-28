@@ -136,7 +136,7 @@ export function waterOf(sc) {
   const S = skyStops(sc.theme, { dark, fog: st?.fog ?? 0, cloud: sc.frameNo ? cloudedOver(sc) : 0 }), by = (/** @type {string} */ c, /** @type {number} */ k) => hexToRgb(c).map((v) => v * k * (sc.light.lamps ? 0.7 : 1));
   // (blue as the day is: under a clear sky a strong deep blue, its light stretches the sky's own bright blue; gray under a gray one)
   const blue = clamp(1 - Math.max(sc.frameNo ? cloudedOver(sc) : 0, dark * 1.6, wash, sc.course.weather === 'clear' ? 0 : 0.75), 0, 1);
-  const deep = by(mix(mix('#4a6472', '#0f72ac', blue), S[0][1], 0.22 - 0.1 * blue), 0.94 + 0.06 * blue), sky = by(mix(mix(S[1][1], S[2][1], 0.35), '#66c4f7', blue * 0.78), 0.8 + blue * 0.17), bank = by(mix(mix('#37493f', '#125a63', blue), S[0][1], 0.1), 0.95);
+  const deep = by(mix(mix('#4a6472', '#33637c', blue), S[0][1], 0.22 - 0.1 * blue), 0.94), sky = by(mix(mix(S[1][1], S[2][1], 0.35), '#8db6c8', blue * 0.6), 0.8 + blue * 0.1), bank = by(mix(mix('#37493f', '#2c4a4a', blue), S[0][1], 0.1), 0.95);
   const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${bank}|${deep}|${sky}|${tint.join()}|${wash}`, era = sc.quant?.era ?? null;
   let w = WATER.get(sc);
   if (!w) WATER.set(sc, (w = { key: '', era: null, bank, deep, sky, gold: hexToRgb('#ffd98c'), path }));
