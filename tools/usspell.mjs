@@ -99,7 +99,7 @@ const USAGE = [
   [/\b(running vest|club vest|vests?)\b/i, 'singlet'],
   [/\bautumn(s|'s)?\b/i, 'fall'],
   [/\b(grass |soft )?verges?\b/i, 'edge / shoulder'],
-  [/\b(jumper|trousers|nappy|biscuits?|crisps|queue up|queued up|holidays?|motorway|dual carriageway|lay-by)\b/i, 'American word'],
+  [/\b(trousers|nappy|biscuits?|crisps|queue up|queued up|holidays?|motorway|dual carriageway|lay-by)\b/i, 'American word'],
   [/\bin future\b/i, 'in the future'],
   [/\b(Mr|Mrs|Ms|Dr)\b(?![.]|[a-z])(?= [A-Z])/, 'with a period (Mr., Dr.)'],
   [/\b([0-3]?[0-9])(st|nd|rd|th)? (January|February|March|April|May|June|July|August|September|October|November|December)\b/, 'Month day'],

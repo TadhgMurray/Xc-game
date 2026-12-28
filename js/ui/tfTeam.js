@@ -1,0 +1,335 @@
+// The pages of the sprints, jumps, throws and head coach: the week, the athletes, the assistants, entries, a championship event by
+// event, the end of a year, jobs and recruiting. The rules are in js/game/tfCoach.js; the distance coach has their own (manager.js).
+
+import { once } from './settle.js';
+import { esc, ordinal, clamp, fmtTime } from '../util.js';
+import { fullName } from '../sim/athlete.js';
+import { eventName, eventIn } from '../data/courses.js';
+import { markOf, markText } from '../data/marks.js';
+import * as C from '../game/tfCoach.js';
+import { saveDynasty } from '../game/manager.js';
+import { started } from '../game/coachFall.js';
+import { GROUPS } from '../game/tfGroups.js';
+import { planHtml, planClick, amount } from './tfPlan.js';
+import { digestHtml, foldRow, wireFolds } from './digest.js';
+import { weekCls } from './careerTrack.js';
+import { onPage, bandPage, panel, tableHtml, tabBar, BIG, logHtml, footBar, plural, ask, q } from './pageKit.js';
+
+/** @typedef {import('./pageKit.js').App} App */
+/** @typedef {import('./pageKit.js').Flash} Flash */
+/** @typedef {import('../game/tfCoach.js').TfTeam} TfTeam */
+/** @typedef {import('../game/tfCoach.js').Kid} Kid */
+/** @typedef {import('../game/tfCoach.js').Row} Row */
+/** @typedef {import('../game/career.js').Meet} Meet */
+/** @typedef {import('../game/tfGroups.js').AnyGrp} AnyGrp */
+
+const UI = { tab: 'week', unit: '', grp: '', kid: '' };
+/** @param {TfTeam} d */
+const save = (d) => saveDynasty(/** @type {import('./pageKit.js').Dynasty} */ (/** @type {unknown} */ (d)));
+const RELAY = /** @type {Record<string, string>} */ ({ '4x100': '4×100', '4x200': '4×200', '4x400': '4×400', '4x800': '4×800', dmr: 'Distance medley', smr: 'Sprint medley' });
+/** @param {number | string} ev */
+const evLabel = (ev) => (isNaN(Number(ev)) ? RELAY[String(ev)] ?? String(ev) : eventName(Number(ev)));
+/** A relay's time: under a minute, no 0: before it. @param {number} t */
+const sec = (t) => (t < 59.995 ? t.toFixed(2) : fmtTime(t, 2));
+/** @param {TfTeam} d @param {number | string} ev @param {number | null | undefined} v */
+const mk = (d, ev, v) => { if (v == null) return ''; return isNaN(Number(ev)) ? sec(v) : markText(Number(ev), v, { tier: d.tier }); };
+/** @param {number} n */
+const stars = (n) => `<span class="num" title="${n} of 5" aria-label="${n} of 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>`;
+/** @param {TfTeam} d */
+const people = (d) => { const F = d.sex === 'F'; if (d.tier === 'hs') return F ? 'High school girls' : 'High school boys'; return F ? 'College women' : 'College men'; };
+/** @param {string[]} colors */
+const dot = (colors) => `<span class="swatch" style="background:${esc(colors[0])}"></span>`;
+/** @param {AnyGrp} g */
+const grpName = (g) => GROUPS[g].label;
+/** @param {TfTeam} d */
+const mainName = (d) => (d.tier === 'college' ? 'the conference meet' : 'State');
+
+/** what opens the cross country pages (manager.js gives it, when it loads) @type {(app: App, d: TfTeam) => void} */
+let openFall = () => { /* none yet */ };
+/** @param {typeof openFall} f */
+export const setFall = (f) => { openFall = f; };
+/** The page a coach is on. @param {App} app @param {TfTeam} d @param {Flash | null} [flash] */
+export function tfTeamScreen(app, d, flash = null) {
+  if (d.phase === 'jobs') return jobsPage(app, d, flash);
+  if (d.phase === 'recruit') return recruitPage(app, d, flash);
+  if (d.wi >= d.sched.length && !started(d)) {
+    if (C.nextPart(d) === 'year-end') return yearPage(app, d, flash);
+    C.startPart(d); save(d);
+  }
+  hub(app, d, flash);
+}
+
+// ---------------------------------------------------------------- the week
+/** @param {TfTeam} d */
+function when(d) { return d.part === 'fall' ? `Season ${d.season}, fall` : `Season ${d.season}, ${d.part === 'indoor' ? 'indoors' : 'outdoors'}, week ${C.current(d)?.week ?? ''}`; }
+/** @param {App} app @param {TfTeam} d @param {Flash | null} flash */
+function hub(app, d, flash) {
+  const meet = C.meetNow(d), fall = d.part === 'fall', head = d.job === 'head';
+  const tabs = /** @type {[string, string][]} */ ([['week', 'This week'], ...(head ? [['staff', 'Coaches']] : []), ['kids', 'Athletes'], ['sched', 'Schedule'], ['hist', 'History']]);
+  if (!tabs.some(([k]) => k === UI.tab)) UI.tab = 'week';
+  const body = /** @type {Record<string, () => string>} */ ({ week: () => weekTab(d), staff: () => staffTab(d), kids: () => kidsTab(d), sched: () => schedTab(d), hist: () => histTab(d) })[UI.tab]();
+  const skip = !meet && !fall && d.sched.slice(d.wi + 1).some((e) => e.type === 'meet');
+  let label = skip ? 'Train' : 'Train this week';
+  const xc = C.inXc(d);
+  let go = meet ? 'meet' : 'train';
+  if (xc) go = 'xc';
+  if (xc) label = started(d) ? 'Back to cross country' : 'Start cross country'; else if (meet) label = 'Go to the meet'; else if (fall) label = d.tier === 'hs' ? 'Train the fall' : 'Train four weeks';
+  bandPage(app, {
+    crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">${when(d)}</span>`, title: `<span class="swatch" style="background:${esc(d.team.colors[0])};width:.62em;height:.62em;vertical-align:.02em;margin-right:.25em;border:2px solid #fff"></span>${esc(d.team.name)}`, screen: 'tf-team', style: 'display:grid;gap:22px',
+    head: `<p class="lead">${esc(d.coach)}, ${C.jobWord(d.job)}. ${people(d)}, ${plural(d.roster.length, 'athlete')}.<br>Goal: ${plural(d.goal, 'point')} at ${mainName(d)}.</p>`,
+    body: `${tabBar(tabs, UI.tab)}${flash ? digestHtml(flash) : ''}<div id="tab-body" style="display:grid;gap:18px">${body}</div>`,
+    foot: footBar(fall ? 'Fall' : `Week ${C.current(d)?.week}`, meet ? esc(meet.name) : '', `<button class="btn dark" data-go="${go}" ${BIG}>${label}</button>${skip ? '<button class="btn" data-go="skip">To the meet</button>' : ''}`),
+  });
+  wireFolds(document);
+  const page = () => /** @type {HTMLElement} */ (q('#scr-page')), again = () => { const y = page().scrollTop; hub(app, d, flash); page().scrollTop = y; };
+  onPage({
+    click: (b) => {
+      const x = b.dataset, u = unitNow(d);
+      if (x.nav === 'home') return app.home();
+      if (x.tab) { UI.tab = x.tab; UI.kid = ''; hub(app, d, null); return; }
+      if (x.unit) { UI.unit = x.unit; return again(); }
+      if (x.grp) { UI.grp = UI.grp === x.grp ? '' : x.grp; return again(); }
+      if (x.kid) { UI.kid = UI.kid === x.kid ? '' : x.kid; return again(); }
+      if (x.self) { C.coachSelf(d, /** @type {AnyGrp} */ (x.self)); C.autoPlans(d); save(d); return again(); }
+      if (x.hire) { C.hire(d, /** @type {AnyGrp} */ (UI.grp), Number(x.hire)); UI.grp = ''; save(d); return again(); }
+      if (x.spot) { const [g, by] = x.spot.split(':'); if (C.setSpots(d, /** @type {AnyGrp} */ (g), Number(by))) save(d); return again(); }
+      if (x.x === 'entries' && meet) return entriesPage(app, d, meet, () => hub(app, d, null));
+      const p = u && planClick(d.plans[u.k] ?? C.usual(d, u), b, () => C.usual(d, u));
+      if (p && u) { d.plans[u.k] = p; save(d); return again(); }
+      if (x.go === 'xc') return openFall(app, d);
+      if (x.go === 'meet') return goMeet(app, d);
+      if (x.go) return train(app, d, x.go === 'skip' ? 30 : 1);
+    },
+    input: (t) => {
+      const u = unitNow(d), p = u && d.plans[u.k];
+      if (t.id !== 'tf-vol' || !p) return;
+      d.plans[u.k] = { ...p, vol: Number(t.value), auto: false };
+      const n = q('#tf-n');
+      if (n) n.textContent = amount(/** @type {import('../game/tfGroups.js').Grp} */ (u.g), d.tier, Number(t.value));
+    },
+    change: (t) => { if (t.id === 'tf-vol') { save(d); again(); } },
+  });
+}
+/** @param {TfTeam} d */
+function unitNow(d) { const U = C.myUnits(d); return U.find((u) => u.k === UI.unit) ?? U.at(0); }
+/** @param {TfTeam} d */
+function weekTab(d) {
+  const meet = C.meetNow(d), i = d.sched.findIndex((e, k) => k > d.wi && e.type === 'meet'), nx = d.sched[i], fall = d.part === 'fall';
+  const U = C.myUnits(d), u = unitNow(d), out = d.roster.filter((k) => k.injury), pc = (/** @type {number} */ x) => `${Math.round(clamp(x, 0, 1) * 100)}%`;
+  let title = 'Training week', line = nx?.type === 'meet' ? `Next meet: ${esc(nx.meet.name)}, week ${nx.week}.` : '';
+  if (fall) { title = d.tier === 'hs' ? 'Fall' : `Block ${d.wi + 1} of ${d.sched.length}`; line = d.tier === 'hs' ? 'Ten weeks before the first meet.' : 'Four weeks of training.'; }
+  if (C.inXc(d)) { title = 'Fall'; line = 'Cross country for the distance runners. The others train.'; }
+  if (meet) { title = esc(meet.name); line = [meet.venue?.name, meet.venue?.place].filter(Boolean).map((x) => esc(String(x))).join(', '); }
+  const avg = (/** @type {'fitness' | 'fatigue'} */ k) => (u ? u.kids.reduce((s, x) => s + x[k], 0) / u.kids.length : 0);
+  const plan = u ? `${U.length > 1 ? `<div class="seg" style="margin:12px 0 4px">${U.map((x) => `<button class="${x.k === u.k ? 'on' : ''}" data-unit="${x.k}">${esc(x.label)}, ${x.kids.length}</button>`).join('')}</div>` : ''}
+    ${planHtml({ g: /** @type {import('../game/tfGroups.js').Grp} */ (u.g), plan: d.plans[u.k] ?? C.usual(d, u), evs: [...new Set(u.kids.flatMap((k) => k.evs))].slice(0, 4), tier: d.tier, fall, fit: `<p class="wk-fit">Fit <b>${pc(avg('fitness'))}</b>, tired <b>${pc(avg('fatigue'))}</b>.</p>`, auto: 'Usual plan' })}` : '';
+  const hurt = out.length ? panel('Injured', out.map((k) => `<p style="margin:6px 0 0"><b>${esc(fullName(k))}</b>, ${plural(k.injury, 'week')}.${k.hurt ? ` ${esc(C.hurtText(k.hurt))}` : ''}</p>`).join('')) : '';
+  return `<div class="hub"><div style="display:grid;gap:18px;align-content:start"><div class="week-card"><h3>${title}</h3>${line ? `<p style="margin:4px 0 0" class="muted">${line}</p>` : ''}${meet ? entryPeek(d, meet) : ''}${plan}</div></div>
+    <div style="display:grid;gap:18px;align-content:start">${hurt}${relayPanel(d)}${bests(d)}</div></div>`;
+}
+/** @param {TfTeam} d @param {Meet} meet */
+function entryPeek(d, meet) {
+  const e = C.entriesNow(d, meet), n = new Set(Object.values(e).flat()).size, p = C.scored(meet) ? C.onPaper(d, meet) : null;
+  return `<p style="margin:8px 0 0">${plural(n, 'athlete')} entered.${p ? ` ${plural(p.pts, 'point')} on paper, ${ordinal(p.place)} of ${p.of} as a team.` : ''}</p><div class="btn-row" style="margin-top:10px"><button class="btn small" data-x="entries">Entries</button></div>`;
+}
+/** @param {TfTeam} d */
+function relayPanel(d) {
+  if (!C.groupsOf(d.job).includes('spr')) return '';
+  const ids = C.relayFour(d, '4x100'), rec = d.recs['4x100'], t = C.relayTime(d, '4x100', ids);
+  if (!t) return '';
+  return panel('4×100', `${tableHtml(['Leg', 'Name', ['100', 'class="r"']], ids.map((id, i) => { const k = /** @type {Kid} */ (C.byId(d, id)), pr = markOf(100, k.prs[100] ?? null); return `<tr><td class="pl">${i + 1}</td><td>${esc(fullName(k))}</td><td class="r num">${pr == null ? `<span class="muted">about ${esc(C.legTime(d, k, 100).toFixed(1))}</span>` : esc(mk(d, 100, pr))}</td></tr>`; }).join(''), 'res')}
+    <p style="margin:10px 0 0">About <b class="num">${sec(t)}</b>${rec ? `, best <b class="num">${mk(d, '4x100', rec.time)}</b>` : ''}. The handoffs cost ${C.handoffs(d, ids).toFixed(2)}.</p>`);
+}
+/** The best so far this year; before the first meet, what they came with. @param {TfTeam} d */
+function bests(d) {
+  const now = d.roster.some((k) => Object.keys(k.sb).length > 0), rows = d.roster.flatMap((k) => Object.entries(now ? k.sb : k.prs).flatMap(([ev, b]) => (b ? [{ k, ev, v: markOf(Number(ev), b), l: C.levelIn(k, Number(ev)) }] : []))).sort((a, b) => b.l - a.l).slice(0, 6);
+  return rows.length ? panel(now ? 'Best this year' : 'Best', tableHtml(['Name', 'Event', ['Mark', 'class="r"']], rows.map((r) => `<tr><td>${esc(fullName(r.k))}</td><td>${esc(evLabel(r.ev))}</td><td class="r num">${esc(mk(d, r.ev, r.v))}</td></tr>`).join(''), 'res')) : '';
+}
+
+/** @param {App} app @param {TfTeam} d @param {number} n */
+function train(app, d, n) {
+  /** @type {import('../game/tfCoach.js').Line[]} */
+  const lines = [];
+  let k = 0;
+  const fall = d.part === 'fall', was = d.roster.map(C.kidOvr);
+  for (; k < n && d.wi < d.sched.length; k++) { if (k && C.meetNow(d)) break; lines.push(...C.train(d)); C.nextWeek(d); }
+  const up = d.roster.map((x, i) => ({ x, by: C.kidOvr(x) - was[i] })).filter((x) => x.by > 0).sort((a, b) => b.by - a.by);
+  if (up.length) lines.unshift({ t: `Better: ${up.slice(0, 4).map(({ x, by }) => `${fullName(x)} +${by}`).join(', ')}${up.length > 4 ? ` and ${up.length - 4} more` : ''}.`, k: 'good' });
+  let title = k > 1 ? plural(k, 'week') : 'Last week';
+  if (fall) title = d.tier === 'hs' ? 'Fall' : 'Four weeks';
+  save(d);
+  tfTeamScreen(app, d, { title, lines });
+}
+
+// ---------------------------------------------------------------- the athletes
+/** @param {TfTeam} d */
+function kidsTab(d) {
+  return C.groupsOf(d.job).map((g) => {
+    const L = d.roster.filter((k) => k.g === g).sort((a, b) => C.kidOvr(b) - C.kidOvr(a));
+    if (!L.length) return '';
+    return `<div><h3>${esc(grpName(g))}, ${L.length}</h3>${tableHtml(['Name', 'Events', ['Best', 'class="r"'], ['OVR', 'class="r"']], L.map((k) => kidRow(d, k)).join(''), 'res')}</div>`;
+  }).join('');
+}
+const YR = ['', 'Fr', 'So', 'Jr', 'Sr'];
+/** @param {TfTeam} d @param {Kid} k */
+function kidRow(d, k) {
+  const b = markOf(k.ev, k.prs[k.ev] ?? null), on = UI.kid === k.id;
+  const row = `<tr class="${on ? 'me' : ''}"><td><button class="linkish" data-kid="${k.id}" aria-expanded="${on}">${esc(fullName(k))}</button> <small class="muted">${YR[k.yr] ?? ''}</small>${k.injury ? `<br><small class="bad">${esc(C.hurtText(k.hurt))}, ${plural(k.injury, 'week')}</small>` : ''}</td><td>${esc(k.evs.map(evLabel).join(', '))}</td><td class="r num">${esc(mk(d, k.ev, b))}</td><td class="r"><b>${C.kidOvr(k)}</b></td></tr>`;
+  if (!on) return row;
+  const prs = Object.entries(k.prs).flatMap(([ev, p]) => (p && Number(ev) !== k.ev ? [`${evLabel(ev)} ${mk(d, ev, markOf(Number(ev), p))}`] : []));
+  return `${row}<tr class="me"><td colspan="4"><div class="ratings">${C.ratingsOf(k).map(([l, v]) => `<div class="rating"><span>${esc(l)}</span><span class="bar"><i style="width:${v}%"></i></span><span class="v">${v}</span></div>`).join('')}</div>${prs.length ? `<p style="margin:8px 0 0">${esc(prs.join(', '))}</p>` : ''}</td></tr>`;
+}
+
+// ---------------------------------------------------------------- the assistants
+/** @param {TfTeam} d */
+function staffTab(d) {
+  const G = C.groupsOf('head'), used = C.spotsUsed(d), full = used >= C.spotLimit(d), pick = /** @type {AnyGrp} */ (UI.grp), M = d.market?.[pick] ?? [];
+  const rows = G.map((g) => { const h = d.staff[g], n = d.spots[g] ?? 0, self = d.focus === g;
+    let who = h ? `${esc(h.name)}<br>${stars(h.lvl)}` : 'Nobody';
+    if (self) who = '<b>You</b>';
+    return `<tr><td><b>${esc(grpName(g))}</b><br><small class="muted">${d.roster.filter((k) => k.g === g).length} now</small></td><td>${who}<div class="btn-row" style="margin-top:6px"><button class="btn small ${UI.grp === g ? 'dark' : ''}" data-grp="${g}" aria-expanded="${UI.grp === g}">Hire</button>${g === 'dist' ? '' : `<button class="btn small" data-self="${g}">${self ? 'Hand over' : 'Coach it'}</button>`}</div></td>
+      <td class="r"><span class="stepper"><button class="btn small" data-spot="${g}:-1" aria-label="${esc(grpName(g))}, one place fewer" ${n <= 1 ? 'disabled' : ''}>−</button><b>${n}</b><button class="btn small" data-spot="${g}:1" aria-label="${esc(grpName(g))}, one place more" ${full ? 'disabled' : ''}>+</button></span></td></tr>${UI.grp === g ? `<tr class="me"><td colspan="3">${M.length ? M.map((x, i) => `<div class="btn-row" style="align-items:center;margin:4px 0"><button class="btn small dark" data-hire="${i}">Hire</button><span><b>${esc(x.name)}</b>, ${esc(x.from)} ${stars(x.lvl)}</span></div>`).join('') : 'Nobody else this year.'}</td></tr>` : ''}`; }).join('');
+  return `${tableHtml(['Group', 'Coach', ['Places', 'class="r"']], `${rows}<tr><td><b>Team</b></td><td></td><td class="r"><b>${used}</b> of ${C.spotLimit(d)}</td></tr>`, 'res staff')}`;
+}
+
+// ---------------------------------------------------------------- schedule and history
+/** @param {TfTeam} d */
+function schedTab(d) {
+  const now = C.current(d)?.week ?? 99;
+  const L = d.sched.flatMap((e) => { if (e.type !== 'meet') return []; const m = e.meet, r = d.results[`${d.season}:${m.key}`];
+    return [`<li class="${weekCls(e.week, now)}"><span class="wk">W${e.week}</span><span class="t">${esc(m.name)}${m.needs ? '<small>qualifiers</small>' : ''}</span><span class="rs">${r ? resText(d, r) : ''}</span></li>`]; });
+  return L.length ? `<ul class="sched">${L.join('')}</ul>` : '<p class="muted">No meets in the fall.</p>';
+}
+/** @param {TfTeam} d @param {import('../game/tfCoach.js').Result} r */
+function resText(d, r) {
+  if (r.teamPlace) return `${ordinal(r.teamPlace)}, ${r.score} points${d.job === 'head' || r.own == null ? '' : ` (${r.own} yours)`}`;
+  const w = r.rows.filter((x) => x.place === 1).length;
+  if (w) return plural(w, 'win');
+  return r.top ? esc(`${r.top.name}, ${ordinal(r.top.place)}`) : '';
+}
+/** @param {TfTeam} d */
+function histTab(d) {
+  const years = [...d.hist].reverse().map((h) => `<tr><td class="pl">${h.s}</td><td>${esc(h.team)}</td><td>${esc(h.goal)}</td><td>${h.met ? 'Yes' : 'No'}</td></tr>`).join('');
+  const recs = Object.entries(d.recs).flatMap(([ev, r]) => (r ? [`<tr><td>${esc(evLabel(ev))}</td><td>${esc(r.name)}<br><small class="muted">${esc(r.meet)}, S${r.s}</small></td><td class="r num">${esc(mk(d, ev, r.time ?? r.mark))}</td></tr>`] : [])).join('');
+  const jobs = d.career.map((j, i) => `<tr><td>${dot(j.colors)}${esc(j.name)}</td><td>${C.jobName(j.job)}</td><td class="r">S${j.from}${d.career[i + 1] ? `–${d.career[i + 1].from - 1}` : ' on'}</td></tr>`).join('');
+  const last = d.history.slice(-14).reverse().map((r) => `<tr><td class="pl">S${r.s}</td><td>${esc(r.meet)}</td><td class="r">${resText(d, r)}</td></tr>`).join('');
+  return `<div class="frows">${d.trophies.length ? foldRow('tt-tro', 'Trophies', String(d.trophies.length), `<div class="chips">${d.trophies.slice(-40).reverse().map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`, { force: false }) : ''}
+    ${last ? foldRow('tt-last', 'Meets', '', tableHtml(['', 'Meet', ['', 'class="r"']], last, 'res')) : ''}${recs ? foldRow('tt-recs', 'Team records', '', tableHtml(['Event', 'Name', ['Mark', 'class="r"']], recs, 'res')) : ''}
+    ${years ? foldRow('tt-years', 'Goals', '', tableHtml(['Season', 'Team', 'Goal', 'Met'], years, 'res')) : ''}${foldRow('tt-jobs', 'Jobs', `Reputation ${d.rep}`, tableHtml(['Team', 'Job', ['Seasons', 'class="r"']], jobs, 'res'))}
+    ${d.log.length ? foldRow('tt-log', 'Diary', '', logHtml(d.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : ''}</div>`;
+}
+
+// ---------------------------------------------------------------- entries
+/** @param {App} app @param {TfTeam} d @param {Meet} meet @param {() => void} back @param {string} [say] */
+function entriesPage(app, d, meet, back, say = '') {
+  const now = C.entriesNow(d, meet), evs = C.myEvents(d, meet), pts = C.scored(meet) ? C.onPaper(d, meet) : null;
+  const used = /** @type {Map<string, number>} */ (new Map());
+  for (const ids of Object.values(now)) for (const id of ids) used.set(id, (used.get(id) ?? 0) + 1);
+  const row = (/** @type {number | string} */ ev) => {
+    const leg = ev === '4x100' ? 100 : 400, key = String(ev), ids = now[key] ?? [], lv = (/** @type {Kid} */ k) => C.levelIn(k, C.isRelay(ev) ? leg : Number(ev));
+    const can = C.eligible(d, meet, ev).sort((a, b) => lv(b) - lv(a)), show = can.filter((k, i) => i < 6 || ids.includes(k.id));
+    if (!show.length) return `<div class="ent"><b>${esc(evLabel(ev))}</b><span class="muted">${meet.needs ? 'Nobody through.' : 'Nobody.'}</span></div>`;
+    return `<div class="ent"><b>${esc(evLabel(ev))}</b><div class="chips">${show.map((k) => { const on = ids.includes(k.id), n = used.get(k.id) ?? 0; return `<button class="chip ${on ? 'on' : ''}" data-put="${key}|${k.id}" aria-pressed="${on}">${esc(`${k.first[0]}. ${k.last}`)} ${Math.round(lv(k))}${n > 1 ? `<small>, ${n} events</small>` : ''}</button>`; }).join('')}</div></div>`;
+  };
+  const changed = Object.keys(d.entries).some((k) => k.startsWith(`${meet.key}:`));
+  bandPage(app, {
+    crumbs: `<button class="btn ghost small" data-x="back">← ${esc(d.team.name)}</button><span class="tag">${when(d)}</span>`, title: 'Entries', head: `<p class="lead">${esc(meet.name)}. ${plural(used.size, 'athlete')}.</p>`, screen: 'tf-entries', style: 'display:grid;gap:14px',
+    body: `${say ? `<p class="bad" role="status">${esc(say)}</p>` : ''}${evs.map(row).join('')}${changed ? '<div class="btn-row"><button class="btn small" data-x="auto">Usual entries</button></div>' : ''}`,
+    foot: footBar(pts ? plural(pts.pts, 'point') : esc(meet.name), pts ? `${ordinal(pts.place)} of ${pts.of} on paper` : '', `<button class="btn dark" data-x="back" ${BIG}>Done</button>`),
+  });
+  const again = (/** @type {string} */ m) => { const el = /** @type {HTMLElement} */ (q('#scr-page')), y = el.scrollTop; entriesPage(app, d, meet, back, m); el.scrollTop = m ? 0 : y; };
+  onPage({ click: (b) => {
+    if (b.dataset.x === 'back') return back();
+    if (b.dataset.x === 'auto') { for (const k of Object.keys(d.entries)) if (k.startsWith(`${meet.key}:`)) delete d.entries[k]; save(d); return again(''); }
+    if (b.dataset.put) { const [ev, id] = b.dataset.put.split('|'), no = C.toggle(d, meet, ev, id); save(d); again(no ?? ''); }
+  } });
+}
+
+// ---------------------------------------------------------------- a meet
+/** @param {App} app @param {TfTeam} d */
+function goMeet(app, d) {
+  const lines = C.train(d), { result, lines: got } = C.runMeet(d), board = C.scored(/** @type {Meet} */ (C.meetNow(d))) ? d.board : null;
+  C.nextWeek(d);
+  const evs = board?.events ?? [];
+  if (board) d.board = { ...board, events: [] }; // (each event's list is for now: the save keeps the team scores)
+  save(d);
+  const all = [...got, ...lines], on = () => tfTeamScreen(app, d, { title: result.meet, lines: all });
+  if (board && d.job === 'head') return boardPage(app, d, { ...board, events: evs }, 1, () => resultPage(app, d, result, on));
+  resultPage(app, d, result, on);
+}
+/** A championship event by event, the score as it goes. @param {App} app @param {TfTeam} d @param {NonNullable<TfTeam['board']>} b @param {number} n how many are done @param {() => void} done */
+function boardPage(app, d, b, n, done) {
+  const ev = b.events.at(n - 1), sum = new Map(b.teams.map((t) => [t.id, 0]));
+  if (!ev) return done();
+  for (const e of b.events.slice(0, n)) for (const r of e.rows) if (r.teamId && sum.has(r.teamId)) sum.set(r.teamId, (sum.get(r.teamId) ?? 0) + r.pts);
+  const L = b.teams.map((t) => ({ ...t, pts: sum.get(t.id) ?? 0 })).sort((x, y) => y.pts - x.pts), at = L.findIndex((t) => t.id === d.team.id), nx = b.events.at(n), who = (/** @type {string} */ id) => b.teams.find((t) => t.id === id)?.name ?? '';
+  bandPage(app, {
+    crumbs: `<span class="tag">${n} of ${b.events.length} events</span>`, title: esc(b.meet), screen: 'tf-board', style: 'display:grid;gap:18px',
+    body: `<div class="tf-bd">${panel(esc(evLabel(ev.ev)), tableHtml(['#', 'Name', ['Mark', 'class="r"'], ['Points', 'class="r"']], ev.rows.map((r) => `<tr class="${r.teamId === d.team.id ? 'me' : ''}"><td class="pl">${r.place}</td><td>${esc(r.name)}${who(r.teamId) && who(r.teamId) !== r.name ? `<br><small class="muted">${esc(who(r.teamId))}</small>` : ''}</td><td class="r num">${esc(mk(d, ev.ev, r.time ?? r.mark))}</td><td class="r"><b>${r.pts}</b></td></tr>`).join(''), 'res'))}
+      ${panel('Score', tableHtml(['#', 'Team', ['Points', 'class="r"']], L.filter((_, i) => i < 8 || i === at).map((t) => `<tr class="${t.id === d.team.id ? 'me' : ''}"><td class="pl">${L.indexOf(t) + 1}</td><td>${dot(t.colors)}${esc(t.name)}</td><td class="r"><b>${t.pts}</b></td></tr>`).join(''), 'res'))}</div>`,
+    foot: footBar(nx ? esc(`Next: ${C.isRelay(nx.ev) ? evLabel(nx.ev) : eventIn(Number(nx.ev))}`) : 'Final score', '', nx ? `<button class="btn dark" data-x="next" ${BIG}>Next event</button><button class="btn" data-x="end">To the end</button>` : `<button class="btn dark" data-x="end" ${BIG}>Results</button>`),
+  });
+  onPage({ sel: '[data-x]', click: (x) => { if (x.dataset.x === 'end') done(); else boardPage(app, d, b, n + 1, done); } });
+}
+/** @param {App} app @param {TfTeam} d @param {import('../game/tfCoach.js').Result} r @param {() => void} next */
+function resultPage(app, d, r, next) {
+  const order = [...new Set(r.rows.map((x) => String(x.ev)))], T = r.teamPlace ? d.board?.teams ?? [] : [], at = T.findIndex((t) => t.id === d.team.id);
+  const pts = r.teamPlace != null, name = (/** @type {Row} */ x) => (C.isRelay(x.ev) ? x.id.split('+').map((id) => C.byId(d, id)?.last).filter(Boolean).join(', ') : C.nameOf(d, x.id));
+  const rows = order.flatMap((ev) => r.rows.filter((x) => String(x.ev) === ev).sort((a, b) => a.place - b.place).map((x, i) => `<tr><td>${i ? '' : `<b>${esc(evLabel(x.ev))}</b>`}</td><td>${esc(name(x))}</td><td class="r num">${esc(mk(d, x.ev, x.time ?? x.mark))}${x.pr ? ' <span class="tag green">PR</span>' : ''}</td><td class="r">${ordinal(x.place)}</td>${pts ? `<td class="r"><b>${x.pts ? String(x.pts) : ''}</b></td>` : ''}</tr>`)).join('');
+  const mine = tableHtml(['Event', 'Name', ['Mark', 'class="r"'], ['Place', 'class="r"'], ...(pts ? [/** @type {const} */ (['Pts', 'class="r"'])] : [])], rows, 'res');
+  bandPage(app, {
+    crumbs: `<span class="tag">Season ${r.s}</span>`, title: esc(r.meet), screen: 'tf-result', style: 'display:grid;gap:18px', head: pts ? `<p class="lead">${ordinal(Number(r.teamPlace))} of ${r.of}, ${r.score} points${d.job === 'head' ? '' : `. ${r.own} from your athletes`}.</p>` : '',
+    body: `<div class="tf-bd">${rows ? `<div>${mine}</div>` : '<p>Nobody entered.</p>'}${T.length ? panel('Team', tableHtml(['#', 'Team', ['Points', 'class="r"']], T.filter((_, i) => i < 8 || i === at).map((t) => `<tr class="${t.id === d.team.id ? 'me' : ''}"><td class="pl">${t.place}</td><td>${dot(t.colors)}${esc(t.name)}</td><td class="r"><b>${t.pts}</b></td></tr>`).join(''), 'res')) : ''}</div>`,
+    foot: footBar(esc(r.meet), '', `<button class="btn dark" data-x="next" ${BIG}>Back to training</button>`),
+  });
+  onPage({ sel: '[data-x]', click: once(next) });
+}
+
+// ---------------------------------------------------------------- the end of a year
+/** @param {App} app @param {TfTeam} d @param {Flash | null} flash */
+function yearPage(app, d, flash) {
+  const rev = C.review(d), main = d.history.filter((h) => h.s === d.season && h.teamPlace), tro = d.trophies.filter((t) => t.s === d.season);
+  bandPage(app, {
+    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: `Season ${d.season}`, head: `<p class="lead">${esc(d.team.name)}. ${plural(rev.pts, 'point')} at ${mainName(d)}, the goal was ${rev.goal}.</p>`, screen: 'tf-year', style: 'display:grid;gap:18px',
+    body: `${flash ? digestHtml(flash) : ''}${main.length ? tableHtml(['Meet', ['', 'class="r"']], main.map((r) => `<tr><td>${esc(r.meet)}</td><td class="r">${resText(d, r)}</td></tr>`).join(''), 'res') : ''}${bests(d)}${tro.length ? `<div class="chips">${tro.map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}</span>`).join('')}</div>` : ''}`,
+    foot: footBar(`Season ${d.season}`, '', `<button class="btn dark" data-x="next" ${BIG}>End the season</button>`),
+  });
+  onPage({ click: (b) => { if (b.dataset.nav === 'home') return app.home(); if (b.dataset.x !== 'next') return; const lines = C.endYear(d); save(d); tfTeamScreen(app, d, lines.length ? { title: 'Summer', lines } : null); } });
+}
+/** @param {App} app @param {TfTeam} d @param {Flash | null} flash */
+function jobsPage(app, d, flash) {
+  const L = d.offers ?? [];
+  bandPage(app, {
+    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: L.length > 1 ? 'Job offers' : 'Job offer', head: `<p class="lead">You're ${d.job === 'head' ? '' : 'the '}${C.jobWord(d.job)} at ${esc(d.team.name)}.</p>`, screen: 'tf-jobs', style: 'display:grid;gap:18px',
+    body: `${flash ? digestHtml(flash) : ''}${L.map((o, i) => `<div class="panel"><h3>${dot(o.colors)}${esc(o.name)}</h3><p style="margin:6px 0 10px">${C.jobName(o.job)}. Strength ${o.strength}.</p><button class="btn dark" data-take="${i}">Take the job</button></div>`).join('')}`,
+    foot: footBar(esc(d.team.name), '', `<button class="btn dark" data-take="-1" ${BIG}>Stay</button>`),
+  });
+  onPage({ click: (b) => {
+    if (b.dataset.nav === 'home') return app.home();
+    if (b.dataset.take == null) return;
+    const i = Number(b.dataset.take), go = () => { C.answerJob(d, i); save(d); UI.tab = 'week'; tfTeamScreen(app, d); };
+    if (i < 0) return go();
+    ask(app, `<h3>${esc(L[i].name)}</h3><p>You leave ${esc(d.team.name)}.</p>`, ['Take the job', 'Not yet'], go);
+  } });
+}
+const ANSWER = { signed: '<span class="tag green">Signed</span>', gone: '<span class="tag">Elsewhere</span>' };
+/** @param {App} app @param {TfTeam} d @param {Flash | null} flash */
+function recruitPage(app, d, flash) {
+  const G = C.groupsOf(d.job), left = C.offersLeft(d), P = d.prospects ?? [], mineG = d.job === 'head' && d.focus ? [d.focus] : G;
+  const list = (/** @type {AnyGrp} */ g) => { const L = P.filter((p) => p.g === g), open = C.openIn(d, g); if (!L.length) return '';
+    return `<div><h3>${esc(grpName(g))}, ${open ? `${plural(open, 'place')} open` : 'full'}</h3>${tableHtml(['Name', ['Best', 'class="r"'], ['Coming', 'class="r"'], ''], L.map((p) => `<tr><td><b>${esc(`${p.first} ${p.last}`)}</b><br><small class="muted">${esc(p.ev ? evLabel(p.ev) : '')} </small>${stars(p.stars)}</td><td class="r num">${esc(p.mark ? markText(p.ev, p.mark, { tier: 'hs' }) : '')}</td><td class="r">${p.state === 'open' ? `${p.want}%` : ''}</td><td class="r">${p.state === 'open' ? `<button class="btn small" data-offer="${p.id}" ${open && left > 0 ? '' : 'disabled'}>Offer</button>` : ANSWER[p.state]}</td></tr>`).join(''), 'res')}</div>`; };
+  const hs = d.tier === 'hs';
+  bandPage(app, {
+    crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: hs ? 'Summer' : 'Recruiting', head: `<p class="lead">${esc(d.team.name)}, season ${d.season}.${hs ? '' : ` ${plural(Math.max(0, left), 'offer')} left.`}${d.job === 'head' && !hs ? ' Your coaches fill what you leave.' : ''}</p>`, screen: 'tf-recruit', style: 'display:grid;gap:22px',
+    body: `${flash ? digestHtml(flash) : ''}${hs ? staffIf(d) : `${[...mineG, ...G.filter((g) => !mineG.includes(g))].map(list).join('')}`}`,
+    foot: footBar(`Season ${d.season}`, '', `<button class="btn dark" data-x="next" ${BIG}>Start the season</button>`),
+  });
+  const again = (/** @type {Flash | null} */ f) => { const el = /** @type {HTMLElement} */ (q('#scr-page')), y = el.scrollTop; recruitPage(app, d, f); el.scrollTop = y; };
+  onPage({ click: (b) => {
+    if (b.dataset.nav === 'home') return app.home();
+    if (b.dataset.offer) { C.offer(d, b.dataset.offer); save(d); return again(null); }
+    if (b.dataset.x === 'next') { const lines = C.closeClass(d); save(d); UI.tab = 'week'; tfTeamScreen(app, d, { title: `Season ${d.season}`, lines }); }
+  } });
+}
+/** @param {TfTeam} d */
+const staffIf = (d) => tableHtml(['Group', ['Coming back', 'class="r"'], ['New', 'class="r"']], C.groupsOf(d.job).map((g) => `<tr><td>${esc(grpName(g))}</td><td class="r">${d.roster.filter((k) => k.g === g).length}</td><td class="r">${C.openIn(d, g)}</td></tr>`).join(''), 'res');

@@ -32,8 +32,11 @@ test('a session\'s target starts with a capital', () => {
   assert.match(read('ui/training.js'), /class="tgt">\$\{esc\(t\[0\]\.toUpperCase\(\)/);
 });
 
-test('nobody is warned about losing a scholarship they don\'t have', () => {
-  assert.match(read('ui/recruiting.js'), /spot <= 5 \|\| c\.schol === 'need' \|\| c\.schol === 'none'/);
+test('nobody is warned about losing a scholarship they don\'t have', async () => {
+  assert.match(read('ui/recruiting.js'), /spot <= TF\.safeSpot\(c\) \|\| c\.schol === 'need' \|\| c\.schol === 'none'/);
+  await import('../js/game/career.js');
+  const { safeSpot } = await import('../js/game/tfCareer.js');
+  assert.equal(safeSpot(/** @type {any} */ ({})), 5); // (a distance runner: the first five, as ever)
 });
 
 test('hurt, nobody runs a long run or goes to altitude', async () => {

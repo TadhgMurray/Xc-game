@@ -4,6 +4,9 @@ import { fullName } from '../sim/athlete.js';
 import { keep } from './pastCareers.js';
 import { keepCareer } from './pastRunners.js';
 import { honorText, recordList } from './managerTrack.js';
+import { isJob } from './tfCoach.js';
+import { eventName } from '../data/courses.js';
+import { markText } from '../data/marks.js';
 
 /** @typedef {import('./manager.js').Dynasty} Dynasty @typedef {import('./manager.js').Result} Result */
 /** @typedef {import('./pastCareers.js').PastCoach} PastCoach @typedef {import('./pastCareers.js').MeetRow} MeetRow */
@@ -21,9 +24,15 @@ export function pastCoach(d, now = Date.now()) {
     v: 1, kind: 'coach', id: `d${hashStr(`${d.seed}:${d.coach}`).toString(36)}`, at: now, name: d.coach, path: [...new Set([...(d.career ?? []).map((s) => s.name), d.team.name])], color: d.team.colors[0],
     seasons: new Set(d.history.map((h) => h.s)).size, wins: d.history.filter((h) => h.teamPlace === 1).length, titles: team.filter((t) => t.place === 1).length, hist,
     honors: (d.honours ?? []).map((h) => [h.s, Math.max(0, PARTS.indexOf(h.part)), honorText(h)]), trophies: (d.trophies ?? []).map((t) => [t.label, t.place, t.s]),
-    recs: recordList(d).map((r) => [r.label, cut2(r.time), r.name, r.s, r.meet, r.part === 'xc' ? 1 : 2]), people: [], meets, res: d.history.map((h) => meetRow(h, meets)),
+    recs: isJob(d) ? [...jobRecords(d), ...(d.xc ? xcRecords(d.xc) : [])] : recordRows(d), people: [], meets, res: d.history.map((h) => meetRow(h, meets)),
   };
 }
+/** @param {Dynasty} d @returns {PastCoach['recs']} */
+const recordRows = (d) => recordList(d).map((r) => [r.label, cut2(r.time), r.name, r.s, r.meet, r.part === 'xc' ? 1 : 2]);
+/** @param {Dynasty} d */
+const xcRecords = (d) => recordRows(d).filter((r) => r[5] === 1);
+/** The records of a team in every event (tfCoach.js): the running ones have a time, the others go by their mark. @param {import('./tfCoach.js').TfTeam} d @returns {PastCoach['recs']} */
+const jobRecords = (d) => Object.entries(d.recs).flatMap(([ev, r]) => (r ? [/** @type {PastCoach['recs'][number]} */ ([isNaN(Number(ev)) ? ev.replace('x', '×') : eventName(Number(ev)), r.time != null ? cut2(r.time) : markText(Number(ev), r.mark ?? 0, { tier: d.tier }), r.name, r.s, r.meet, 2])] : []));
 /** @param {Result} h @param {string[]} meets @returns {MeetRow} */
 function meetRow(h, meets) {
   const best = h.relay && (!h.top || h.relay.place < h.top.place) ? /** @type {const} */ (['', h.relay.place, h.relay.key]) : /** @type {const} */ ([h.top?.name ?? '', h.top?.place ?? 0, h.top?.ev ?? 0]);

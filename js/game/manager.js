@@ -28,6 +28,7 @@ import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
 import { awardFor } from './ceremony.js';
+import * as TC from './tfCoach.js';
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -73,7 +74,7 @@ import { awardFor } from './ceremony.js';
  *   tq: Partial<Record<string, boolean>>, relays: Partial<Record<string, string[]>>,
  *   h2h: Partial<Record<string, H2H>>, recs: Partial<Record<string, Rec>>,
  *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],
- *   preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
+ *   allEv?: number, preRank?: number, goal: { key: string, place: number, text: string }, grads?: { name: string, ovr: number }[],
  *   left?: { name: string, ovr: number }[], prospects: Member[] | null, points: number,
  *   hist?: { s: number, trk?: boolean, rank: number, goal: string, met: boolean, team?: string,
  *     rows: { meet: string, place: number | null, of: number }[] }[],
@@ -83,7 +84,8 @@ import { awardFor } from './ceremony.js';
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
- *   school?: SchoolAdj, schoolNews?: string[], schoolTold?: number }} Dynasty
+ *   within?: boolean, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number }} Dynasty
+ *   within: the cross country season of a coach with other groups too (coachFall.js)
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
  *   school has changed under this coach (facilities, academics, campus life; prestige is d.prestige), reset
@@ -91,7 +93,7 @@ import { awardFor } from './ceremony.js';
  * @typedef {{ id: string, name: string, colors: string[], tier: DTier, sex: 'M'|'F', from: number, to?: number,
  *   why?: string }} Stint a spell in one job, seasons from..to (to unset: the job now)
  * @typedef {{ id: string, tier: DTier, region: string, idx: number, name: string, colors: string[], prestige: number,
- *   level: number, conf?: string, div?: import('./programs.js').Div }} Offer a job offer from another program (idx: in HS_TEAMS[region]; a college goes by its id)
+ *   level: number, conf?: string, div?: import('./programs.js').Div, job?: 'head' }} Offer job: head coach of the whole track team (tfCoach.js); a job offer from another program (idx: in HS_TEAMS[region]; a college goes by its id)
  * @typedef {{ offers: Offer[], fired: boolean, delta: number, was: number }} Jobs the off-season's job market
  * @typedef {{ teamId: string, place: number, score: number }} TeamScore
  * @typedef {[string, string, string, string, number, number, string, string, import('./programs.js').Div?, string?]} College
@@ -129,29 +131,47 @@ function slotSummary(d) {
   if (!isObj(team) || !Array.isArray(d?.roster)) return null;
   const hs = d.tier === 'hs', F = d.sex === 'F';
   const who = hs ? ['boys', 'girls'] : ['men', 'women'];
-  return { name: String(team.name), line: `${hs ? 'High school' : 'College'} ${who[F ? 1 : 0]}`,
+  return { name: String(team.name), line: `${hs ? 'High school' : 'College'} ${who[F ? 1 : 0]}${TC.isJob(d) ? `, ${TC.jobName(d.job).toLowerCase()}` : ''}`,
     more: `${String(d.coach)}, season ${Number(d.season) || 1}`, color: team.colors[0], prof: d.profile ?? null };
 }
+/** A save of another coach's job goes the way of the distance coach's: the slots, the menu and the past coaches know it as one. @param {TC.TfTeam | null} d @returns {Dynasty | null} */
+const asDynasty = (d) => /** @type {Dynasty | null} */ (/** @type {unknown} */ (d));
 /** the player's coaching saves: up to five, one at a time under KEY (slots.js) */
 export const dynastySlots = slotsFor(KEY, slotSummary);
 
 /** the coaching save being played (it knows its slot, so it saves back there) @returns {Dynasty | null} */
 export function loadDynasty() {
   const d = migrateDynasty(dynastySlots.mark(/** @type {unknown} */ (store.get(KEY))));
+  if (TC.isJob(d)) {
+    const h = /** @type {TC.TfTeam} */ (d);
+    if (h.xc) { h.xc = ready(h.xc) ?? undefined; keepIn(h); }
+    return d;
+  }
+  return ready(d);
+}
+/** Read back, what the coach's pages need filled in. @param {Dynasty | null} d @returns {Dynasty | null} */
+function ready(d) {
   const m = d && /** @type {Dynasty | null} */ (CO.ensureCoaching(d));
   const out = m ? ensureCareer(TM.ensureTeam(ensureLeague(m), teamOffset(m))) : null;
   // saves from before season goals: one set now (the season's end and the hub both read it)
   if (out && !out.goal) { try { seasonGoal(out); } catch (e) { console.error('dynasty goal', e); } }
   return out;
 }
+/** the team a cross country season is part of, for a coach with other groups too: saving the one saves the other @type {WeakMap<Dynasty, TC.TfTeam>} */
+const HOSTS = new WeakMap();
 /** @param {Dynasty} d */
-export const saveDynasty = (d) => dynastySlots.save(d, () => packDynasty(d));
+export const hostOf = (d) => HOSTS.get(d);
+/** @param {TC.TfTeam} h */
+export function keepIn(h) { if (h.xc) HOSTS.set(h.xc, h); }
+/** @param {Dynasty} d */
+export function saveDynasty(d) { const all = asDynasty(hostOf(d) ?? null) ?? d; return dynastySlots.save(all, () => packDynasty(all)); }
 /**
  * The save as written: `results` point into `history`, and the runners' race times are to the
  * hundredth (savePack.js); migrateDynasty reads it back. The dynasty itself is left alone.
  * @param {Dynasty} d @returns {Dynasty}
  */
 export function packDynasty(d) {
+  if (TC.isJob(d)) { const h = TC.pack(d); return /** @type {Dynasty} */ (asDynasty(h.xc ? { ...h, xc: packDynasty(h.xc) } : h)); }
   if (!isObj(d.results) || !Array.isArray(d.history) || !Array.isArray(d.roster)) return d;
   const roster = d.roster.map((a) => (isObj(a) && Array.isArray(a.th) ? { ...a, th: a.th.map(packRow) } : a));
   return { ...d, roster, results: /** @type {Dynasty['results']} */ (packResults(d.results, d.history, (r) => r)) };
@@ -212,7 +232,7 @@ export function indivOf(d, meet) {
 }
 
 /** The strength offset of a team in makeField terms, from the top seven. @param {Dynasty} d */
-function teamOffset(d) {
+export function teamOffset(d) {
   const top = d.roster.filter((a) => !a.injury).map((a) => ovr(a.a)).sort((x, y) => y - x).slice(0, 7);
   while (top.length < 7) top.push(30);
   return top.reduce((s, x) => s + x, 0) / 7 - BASE_LEVEL[d.tier] + 7.5;
@@ -224,7 +244,7 @@ function teamOffset(d) {
  * @param {Rng} rng @param {Dynasty} d @param {number} yr @param {number} off @param {Member[]} avoid
  * @returns {Member}
  */
-function freshAthlete(rng, d, yr, off, avoid = []) {
+export function freshAthlete(rng, d, yr, off, avoid = []) {
   const base = BASE_LEVEL[d.tier] + off - 8.5;
   const age = (d.tier === 'hs' ? 13 : 17) + yr;
   const [mi, q] = priorTraining(rng, d.tier, yr);
@@ -269,7 +289,7 @@ function collegeTeam(team, sex) {
     ...(team[8] && team[8] !== 'D1' ? { div: team[8] } : {}) };
 }
 /** @param {Rng} rng @param {Dynasty} d */
-function leaguePool(rng, d, div = divNow(d)) {
+export function leaguePool(rng, d, div = divNow(d)) {
   const side = d.sex === 'F' ? 5 : 4;
   if (d.tier !== 'hs') {
     const level = (/** @type {College} */ x) => (x[side] - 75) * 0.25;
@@ -379,6 +399,12 @@ export function bestRating(d, a) {
  * @param {unknown} raw @returns {Dynasty | null}
  */
 export function migrateDynasty(raw) {
+  if (TC.isJob(raw)) { // (another coach's job: tfCoach.js)
+    const h = TC.mend(raw);
+    if (h?.xc) h.xc = migrateDynasty(h.xc) ?? undefined;
+    return asDynasty(h);
+  }
+  if (isObj(raw) && /** @type {Dynasty} */ (raw).allEv == null) /** @type {Dynasty} */ (raw).allEv = (Number(/** @type {Dynasty} */ (raw).season) || 1) + 1; // (a save from before the other events: its track teams are scored from all of them next season)
   if (!isObj(raw) || !raw.team || !Array.isArray(raw.roster)) return null;
   const d = /** @type {Dynasty} */ (raw);
   if (!Array.isArray(d.log)) d.log = []; // (lists a damaged save could lack, read on every page)
@@ -466,7 +492,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
     season: 1, wi: 0, prestige: tier === 'college' ? prestige : 60 + BUILDS[build].off * 4,
     roster: [], lineup: [], packLeader: null,
     plan: { focus: 'base', miles: MILES[tier].def },
-    sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season', school: {},
+    sched: null, results: {}, qual: {}, history: [], trophies: [], log: [], form: {}, strength: {}, phase: 'season', school: {}, allEv: 1,
   }));
   const n = tier === 'hs' ? 16 : ROSTER_MAX[tier] - 1;
   for (let i = 0; i < n; i++) d.roster.push(freshAthlete(rng, d, (i % yearsOf(d)) + 1, off));
@@ -493,7 +519,7 @@ export function newDynasty({ tier, sex, region, team, build, coach }) {
 const GOALS = [[3, 1], [8, 4], [15, 10]];
 export const SUMMER = 10; // weeks of summer training before cross country
 /** @param {Dynasty} d */
-function startSeason(d) {
+export function startSeason(d) {
   joinColleges(d);
   Object.assign(d, { wi: 0, qual: {}, qi: {}, adv: {}, phase: 'season', form: {}, part: 'xc', tm: null, rest: null, tq: {} });
   for (const a of d.roster) { TM.ensureRunner(d, a); a.tq = {}; }
@@ -503,7 +529,7 @@ function startSeason(d) {
   d.sched = [...summer, ...xcSchedule(d.tier, d.region, d.season, prog ? collegeSchedOpts(d) : { teamMode: true })];
   autoLineup(d);
   CO.ensureCoaching(d); CO.applyTeamAuto(d);
-  if (d.tier === 'college') { // next year's class, recruited through the season
+  if (d.tier === 'college' && !d.within) { // next year's class, recruited through the season
     d.prospects = makeProspects(d, new RNG(d.seed + d.season * 6143), false);
     d.points = RP_WEEK; d.visits = VISITS;
   }
@@ -707,6 +733,8 @@ function benchInjured(d) {
 /** @param {Dynasty} d */
 export function nextWeek(d) {
   d.wi++;
+  const h = hostOf(d);
+  if (h) TC.alongside(h, d); // (the rest of the team has its fall too)
   if (d.wi >= d.sched.length) return 'season-end';
   CO.applyTeamAuto(d);
   const e = current(d), m = e.type === 'meet' && !meetSkipped(d, e) && !indivOf(d, e.meet).length ? e.meet : null;
@@ -1059,7 +1087,7 @@ function schoolAfter(d, was, goalMet) {
   return lines;
 }
 /** @param {Dynasty} d @param {boolean} met @param {number} rank */
-function prestigeAfter(d, met, rank) {
+export function prestigeAfter(d, met, rank) {
   // a program's standing follows its results over years: a point or two a good season (a title, a
   // top-five finish), so a contender takes the best part of a decade to become a powerhouse
   if (d.tier !== 'college') return clamp(Math.round(d.prestige + (met ? 2 : -2)), 30, 99);
@@ -1265,7 +1293,7 @@ const stintOf = (d, from) => ({ id: d.team.id, name: d.team.name, colors: [...d.
  * career so far is one job. Never throws.
  * @param {Dynasty} d
  */
-function ensureCareer(d) {
+export function ensureCareer(d) {
   if (typeof d.rep !== 'number' || !Number.isFinite(d.rep)) d.rep = clamp(Math.round(levelNow(d)), 20, 95);
   if (!Array.isArray(d.career) || !d.career.length) d.career = [stintOf(d, 1)];
   const jobs = /** @type {unknown} */ (d.jobs);
@@ -1350,6 +1378,9 @@ export function jobMarket(d, rev, rng) {
     offers.push(pick);
     pool = pool.filter((o) => o.id !== pick.id);
   }
+  const head = fired ? null : TC.headOffer(d, rng);
+  const h = head && all.find((o) => o.id === head);
+  if (h) offers.push({ ...h, job: 'head' });
   return { offers: offers.sort((a, b) => b.level - a.level), fired, delta, was };
 }
 /** Turn the offers down and stay on (not after a sacking). @param {Dynasty} d */
@@ -1372,6 +1403,14 @@ function jobTeam(d, o) {
   let build = 'contender';
   if (off > 2.5) build = 'power'; else if (off < -2) build = 'rebuild';
   return { t, off, build };
+}
+/** Take a head coach's job: the whole team from here on, in this same save (tfCoach.js). @param {Dynasty} d @param {number} i */
+export function takeHead(d, i) {
+  const o = d.phase === 'jobs' ? d.jobs?.offers[i] : undefined;
+  if (o?.job !== 'head') return null;
+  const t = TC.fromDistance(d, o.id);
+  if (t) saveDynasty(/** @type {Dynasty} */ (asDynasty(t)));
+  return t;
 }
 /**
  * Take a job: a new program, its roster and its league, at its level (a high school coach can go
