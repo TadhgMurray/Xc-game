@@ -11,8 +11,8 @@ import { BV } from './undergrowth.js';
 /** the lens's way is looked at this often, m */ const STEP = 0.5;
 /** how far before the tree the runner is as it begins to go, and as it is gone, m (some 0.8 s of a race) */ const FROM = 5, GONE = 0.6;
 /** the fewest pictures it goes in, however fast the race is run */ const LEAST = 6;
-/** a stem this near a line of sight is in it, m, and the most trees gone for that at once */ const STEM = 1.6, SIGHTS = 3;
-/** the most that fade at once (uGone's four) */ export const MOST = 4;
+/** a stem this near a line of sight is in it, m, and the most trees gone for that at once */ const STEM = 1.6, SIGHTS = 6;
+/** the most that fade at once in a race, and in all (uGone's, uGone2's four each) */ export const MOST = 4, MOST2 = 8;
 
 /** how near a point is to a triangle of V (its corners at p, q and r), squared
  * @param {ArrayLike<number>} V @param {number} p @param {number} q @param {number} r @param {number[]} at */
@@ -115,7 +115,7 @@ export class FadeTrees {
       q.a = cut ? to : Math.max(to, q.a - 1 / LEAST); // (never at once)
       if (q.a < 1) out.push(q);
     }
-    return out.sort((p, q) => p.a - q.a).slice(0, MOST);
+    return out.sort((p, q) => p.a - q.a).slice(0, sight ? MOST2 : MOST);
   }
   /** The trees between the lens and what it is there to show: gone till they are behind it @param {{ x: number, y: number, z?: number }} cam @param {number[][]} sight @param {boolean} cut it has only just come here */
   clear(cam, sight, cut) {
@@ -127,7 +127,7 @@ export class FadeTrees {
         const L = Math.hypot(to[0] - at[0], to[1] - at[1]); if (d > L + q.R || L < 1) return false;
         const ux = (to[0] - at[0]) / L, uy = (to[1] - at[1]) / L, a = (q.t.x - at[0]) * ux + (q.t.y - at[1]) * uy, off = Math.abs((q.t.x - at[0]) * uy - (q.t.y - at[1]) * ux);
         if (a > 0.5 && a < L - 1 && off < STEM) return true;
-        if (k || off > q.R) return false; // (leaves: only over the place it is at)
+        if (k > 1 || off > q.R) return false; // (leaves: only over the stretch it is at)
         this.shape(q);
         const n = Math.ceil(L), pts = []; for (let i = 1; i < n - 1; i++) pts.push(at.map((v, j) => v + ((to[j] - v) * i) / n));
         return brushes(q.R5, pts) >= 0;

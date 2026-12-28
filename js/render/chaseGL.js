@@ -135,11 +135,11 @@ uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; un
 uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0); or beams (2: solids.js)
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
 #ifdef GONE
-uniform vec4 uGone; // the numbers of the trees left out (fadeTrees.js)
+uniform vec4 uGone, uGone2; // the numbers of the trees left out (fadeTrees.js)
 #endif
 void main() {
 #ifdef GONE
-  if (aW.w > 0.0 && any(equal(vec4(aW.w), uGone))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (aW.w > 0.0 && (any(equal(vec4(aW.w), uGone)) || any(equal(vec4(aW.w), uGone2)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
   vec3 P = aP, C = aC, N = aN;
   if (uThin.w > 1.5) {
@@ -370,11 +370,11 @@ layout(location = 1) in vec4 aC;
 layout(location = 2) in vec2 aW;
 layout(location = 3) in vec4 aN; // (cm: how far to the side and up, its middle, how high all of it is)
 layout(location = 4) in float aNo;
-uniform vec4 uGone; // (fadeTrees.js)
+uniform vec4 uGone, uGone2; // (fadeTrees.js)
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec4 uFog;
 flat out vec3 vC; out vec2 vT; flat out vec3 vK; // (vK: a bare tree's wood its own color; how far into the haze; a crown beside its tree's own, with no trunk)
 void main() {
-  if (aNo > 0.0 && any(equal(vec4(aNo), uGone))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (aNo > 0.0 && (any(equal(vec4(aNo), uGone)) || any(equal(vec4(aNo), uGone2)))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 d = aP - uCam;
   float end = floor(aC.w * 255.0 + 0.5), crown = step(205.0, end), bare = step(240.5, end), far = length(d.xy);
   // (a crown is put where its trunk comes into it: put by its middle it stood beside its trunk toward the picture's sides, where what is upright leans)
@@ -1433,7 +1433,7 @@ export class GroundGL {
   drawFading() {
     const gl = this.gl, U = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uF), t = this.common;
     const B = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uB);
-    gl.useProgram(this.progB); t?.(B); gl.uniform4f(B.uGone, -1, -1, -1, -1); gl.uniform1i(B.tB, 8);
+    gl.useProgram(this.progB); t?.(B); gl.uniform4f(B.uGone, -1, -1, -1, -1); gl.uniform4f(B.uGone2, -1, -1, -1, -1); gl.uniform1i(B.tB, 8);
     gl.useProgram(this.progF); t?.(U); gl.uniform1i(U.tN, 8);
     gl.uniform2f(U.uBias, 0, 0); gl.uniform3f(U.uRope, 0, 0, 0);
     gl.activeTexture(gl.TEXTURE8);
@@ -1568,7 +1568,7 @@ export class GroundGL {
     if (kind === 'lace' || kind === 'fade') {
       /** @type {Record<string, WebGLUniformLocation | null>} */ const U = {};
       if (kind === 'lace') this.uL = U; else this.uF = U;
-      for (const k of ['uGone', 'uLeft', 'uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
+      for (const k of ['uGone', 'uGone2', 'uLeft', 'uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
         U[k] = gl.getUniformLocation(p, k);
       }
       return;
@@ -1581,7 +1581,7 @@ export class GroundGL {
     if (kind === 'tree' || kind === 'car' || kind === 'brush') {
       /** @type {Record<string, WebGLUniformLocation | null>} */ const U = {};
       if (kind === 'tree') this.uT = U; else if (kind === 'car') this.uCar = U; else this.uB = U;
-      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uSky', 'uFog', 'uSun', 'uSnowC', 'tB', 'uGone', 'uLeft']) {
+      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uSky', 'uFog', 'uSun', 'uSnowC', 'tB', 'uGone', 'uGone2', 'uLeft']) {
         U[k] = gl.getUniformLocation(p, k);
       }
       return;
@@ -2997,7 +2997,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
         if (!laceInit) {
           laceInit = true;
           setCommon(uL);
-          gl.uniform4f(uL.uGone, gone[0] ?? -1, gone[1] ?? -1, gone[2] ?? -1, gone[3] ?? -1);
+          gl.uniform4f(uL.uGone, gone[0] ?? -1, gone[1] ?? -1, gone[2] ?? -1, gone[3] ?? -1); gl.uniform4f(uL.uGone2, gone[4] ?? -1, gone[5] ?? -1, gone[6] ?? -1, gone[7] ?? -1);
           gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.uniform1i(uL.tN, 8);
         }
       }
@@ -3016,7 +3016,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       curP = this.progB; gl.useProgram(curP);
       const U = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uB);
       setCommon(U); gl.uniform1f(U.uLeft, 1);
-      gl.uniform4f(U.uGone, gone[0] ?? -1, gone[1] ?? -1, gone[2] ?? -1, gone[3] ?? -1);
+      gl.uniform4f(U.uGone, gone[0] ?? -1, gone[1] ?? -1, gone[2] ?? -1, gone[3] ?? -1); gl.uniform4f(U.uGone2, gone[4] ?? -1, gone[5] ?? -1, gone[6] ?? -1, gone[7] ?? -1);
       gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.brushT); gl.uniform1i(U.tB, 8);
       laceInit = false; // (its noise is looked up there too)
     };
