@@ -24,19 +24,19 @@ function draw(pp, r, { k, t, a = 0, fr = 0, bonk = 0 }) {
 }
 const runner = (id = 1) => ({ id, phase: 0 });
 
-test('how a runner is turned: a third each way, and not at all when small', () => {
-  assert.deepEqual([-0.6, -0.2, 0, 0.2, 0.24, 2].map((a) => turnOf(a, 40) + 0), [-1, 0, 0, 0, 1, 1]);
+test('how a runner is turned: a third each way, then side on, and not at all when small', () => {
+  assert.deepEqual([-0.6, -0.2, 0, 0.2, 0.24, 2].map((a) => turnOf(a, 40) + 0), [1, 0, 0, 0, -1, -2]); // (well around: seen from the side)
   assert.equal(turnOf(2, 23.9), 0);
 });
 
 test('coming round a bend: asked for turned before they are, and the rest of the stride once they are', () => {
   const pp = people(), r = runner(), first = [];
   for (let i = 0, a = 0; i < 14; i++, a += 0.012) first.push(...draw(pp, r, { k: 40, t: 40, a }));
-  assert.ok(turnOf(0.012 * 13, 40) === 0 && first.includes('b1|40|0|1') && first.includes('b1|40|1|1'), 'turned, while still straight');
+  assert.ok(turnOf(0.012 * 13, 40) === 0 && first.includes('b1|40|0|-1') && first.includes('b1|40|1|-1'), 'turned, while still straight');
   const s = people(), q = runner(2);
   draw(s, q, { k: 40, t: 40, a: 0 });
   assert.deepEqual(draw(s, q, { k: 40, t: 40, a: 0 }), [], 'nothing new: nothing asked');
-  assert.ok(draw(s, q, { k: 40, t: 40, a: 1 }).includes('b2|40|1|1'), 'a turn all at once is planned from, too');
+  assert.ok(draw(s, q, { k: 40, t: 40, a: 1 }).includes('b2|40|1|-2'), 'a turn all at once is planned from, too');
 });
 
 test('no room at the worker: asked for again the next frame, not taken as asked', () => {
