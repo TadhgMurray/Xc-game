@@ -679,6 +679,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     p.forEach(([x, y], k) => { // (and along its walls: a dip between two corners showed under it)
       const q = p[(k + 1) % m], c = Math.ceil(Math.hypot(q[0] - x, q[1] - y) / 5);
       for (let j = 1; j < c; j++) { const z = hz(x + ((q[0] - x) * j) / c, y + ((q[1] - y) * j) / c); zl = Math.min(zl, z); zh = Math.max(zh, z); }
+      for (let j = 1, e = c * 4; j < e; j++) zl = Math.min(zl, hz(x + ((q[0] - x) * j) / e, y + ((q[1] - y) * j) / e)); // (its foot closer: a river's bank falls away in a meter or two)
     });
     // the roof: hipped up to its middle on a house, flat on a block; a house's height is to its ridge, so its walls are
     // that less the roof
