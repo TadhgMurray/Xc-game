@@ -38,16 +38,11 @@ export function lettersOf(text) {
     const L = { x, w, ink }; x += w + 1; return L;
   });
 }
-/** its words: where each begins and how wide it is @param {string} text of plain's @returns {{ x: number, w: number }[]} */
-export function wordsOf(text) {
-  let x = 0;
-  return text.split(' ').map((q) => { const w = across(q), W = { x, w }; x += w + 1 + wide(' ') + 1; return W; });
-}
 /** @type {Map<string, HTMLCanvasElement>} */ const SIGNS = new Map();
 /**
- * A text on whole art pixels, from x on, a word at a time (on a slope a letter lower than the next looked broken). @param {CanvasRenderingContext2D} ctx in CSS pixels
- * @param {string} text of plain's @param {{ x: number, top: (word: number) => number, col: string, dpr: number, k: number }} o x: its first art pixel;
- * top: the art pixel a word's top is at; dpr: art pixels to a CSS one; k: art pixels to one of a letter's
+ * A text on whole art pixels, from x on, a letter at a time. @param {CanvasRenderingContext2D} ctx in CSS pixels
+ * @param {string} text of plain's @param {{ x: number, top: (letter: number) => number, col: string, dpr: number, k: number }} o x: its first art pixel;
+ * top: the art pixel a letter's top is at; dpr: art pixels to a CSS one; k: art pixels to one of a letter's
  */
 export function drawLetters(ctx, text, { x, top, col, dpr, k }) {
   const key = `${text}|${col}|${k}`, h = TALL * k;
@@ -61,6 +56,6 @@ export function drawLetters(ctx, text, { x, top, col, dpr, k }) {
   }
   const sm = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  for (const [i, q] of wordsOf(text).entries()) ctx.drawImage(cv, q.x * k, 0, q.w * k, h, (x + q.x * k) / dpr, top(i) / dpr, (q.w * k) / dpr, h / dpr);
+  for (const [i, q] of lettersOf(text).entries()) ctx.drawImage(cv, q.x * k, 0, q.w * k, h, (x + q.x * k) / dpr, top(i) / dpr, (q.w * k) / dpr, h / dpr);
   ctx.imageSmoothingEnabled = sm;
 }

@@ -8,6 +8,7 @@
 import { clamp } from './util.js';
 import { hourOf } from './data/hours.js';
 import { crowdBy } from './render/sceneryShared.js';
+import { crowdHere } from './sim/crowd.js';
 import { H1 } from './render/sideView.js';
 import { Near } from './raceNear.js';
 import { made } from './raceHerd.js';
@@ -65,9 +66,10 @@ export function fansOf(race) {
   for (let m = 0; m < D + 25; m++) {
     const i = tr.idx(clamp(m, 0, D - 1)), woods = tr.terr[i] === 'woods', steep = tr.grade[i] > 0.04; const at = /** @type {[number, number][]} */ ([]); F.push(at);
     if (tr.terr[i] === 'track') continue;
-    if (H1(m, 21) < c * 0.24 * (m < 150 || D - m < 350 ? 3 : 1) * (steep ? 2.2 : 1) * (woods ? 0.35 : 1) * crowdBy(th, tr.lapPos(m))) at.push([H1(m, 31) < 0.5 ? -1 : 1, 0]);
+    if (H1(m, 21) < c * 0.24 * crowdHere(race, m, { busy: m < 150 || D - m < 350, steep, woods }) * crowdBy(th, tr.lapPos(m))) at.push([H1(m, 31) < 0.5 ? -1 : 1, 0]);
     const fin = D - m < 320; if (woods || !(m < 140 || fin || steep)) continue;
-    for (let r = 1; r < (fin ? 3 + Number(D - m < 150) : 2); r++) { const k = m * 5 + r; if (H1(k, 721) <= c * (fin ? 0.45 : 0.19)) at.push([H1(k, 723) < 0.5 ? -1 : 1, r]); }
+    const here = crowdHere(race, m, { busy: false, steep: false, woods: false });
+    for (let r = 1; r < (fin ? 3 + Number(D - m < 150) : 2); r++) { const k = m * 5 + r; if (H1(k, 721) <= c * (fin ? 0.45 : 0.19) * here) at.push([H1(k, 723) < 0.5 ? -1 : 1, r]); }
   }
   return F;
 }

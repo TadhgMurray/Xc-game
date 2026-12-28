@@ -44,5 +44,5 @@ export async function offerMark(el, { race, o, l, day, same }) {
   const form = /** @type {HTMLFormElement} */ (el.querySelector('form')), box = /** @type {HTMLInputElement} */ (el.querySelector('input'));
   box.oninput = () => box.setCustomValidity('');
   form.onsubmit = (e) => { e.preventDefault(); const name = nameIn(box); if (name) { keepMine({ on: true, name }); void send(); } };
-  el.onclick = (e) => { e.stopPropagation(); if (hit(e, '[data-no]')) { keepMine({ on: false }); el.hidden = true; } };
+  el.onclick = (e) => { e.stopPropagation(); if (hit(e, '[data-no]')) { keepMine({ on: false }); el.replaceChildren(); el.hidden = true; } };
 }

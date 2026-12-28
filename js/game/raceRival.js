@@ -58,9 +58,9 @@ export class Rival {
     const won = P.time < r.time, nm = shortName(r.ath), d = Math.abs(P.time - r.time), k = won ? 'good' : '';
     const from = this.from(won), who = won ? 'You' : nm;
     // (a career rival's line, with your record, is there already: only where it turned is new)
-    if (race.watch?.some((x) => x.id === r.ath.id)) return from ? [{ k, t: `${who} got in front of ${won ? nm : 'you'} for good at ${from}.` }] : [];
-    const by = `${fmtGap(d)}${d < 59.95 ? ' s' : ''}${from ? `, in front for good from ${from}` : ''}`;
-    return [{ k, t: won ? `You beat your rival, ${nm}, by ${by}.` : `Your rival, ${nm}, beat you by ${by}.` }];
+    if (race.watch?.some((x) => x.id === r.ath.id)) return from ? [{ k, t: `${who} passed ${won ? nm : 'you'} at ${from}.` }] : [];
+    const by = `${fmtGap(d)}${d < 59.95 ? ' s' : ''}`, pass = won ? 'You passed them' : 'They passed you';
+    return [{ k, t: `${won ? `You beat your rival ${nm} by ${by}.` : `Your rival ${nm} beat you by ${by}.`}${from ? ` ${pass} at ${from}.` : ''}` }];
   }
   /** Where the winner of the two got in front for good: '' if from the start, or not seen (simulated). @param {boolean} won */
   from(won) {

@@ -6,7 +6,7 @@ import { bldSolids } from '../js/render/chaseRoads.js';
 import { acrossFrom, alike, bank, clearOf, paintSide, shows, tiltOf, treesBefore, unlike } from '../js/render/sidePaint.js';
 import { builtOf, farBuildings, farScale, fieldBuildings, inPlace } from '../js/render/sideBuilt.js';
 import { pxBank } from '../js/render/pixelGround.js';
-import { TALL, across, drawLetters, fitting, lettersOf, plain, wordsOf } from '../js/render/pixelLetters.js';
+import { TALL, across, drawLetters, fitting, lettersOf, plain } from '../js/render/pixelLetters.js';
 
 /** a course along x, so its far side is toward y below 0 */ const F = { x: 0, y: 0, tx: 1, ty: 0, edge: 2 };
 /** @param {import('../js/render/solids.js').Face[]} faces @param {object} [o] */
@@ -158,14 +158,13 @@ test('a sign has its letters on whole pixels, and as many of its words as fit', 
   assert.equal(fitting('Hopkinton', 10), '');
 });
 
-test('and each word of a sloping sign lands on whole pixels, level and once', () => {
+test('and each letter of a sloping sign lands on whole pixels, once', () => {
   const g = globalThis, had = /** @type {any} */ (g).document, /** @type {number[][]} */ put = [];
   /** @type {any} */ (g).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ fillRect() {} }) }) };
   try {
-    const ctx = /** @type {any} */ ({ imageSmoothingEnabled: true, drawImage: (/** @type {any[]} */ ...a) => put.push(a.slice(-4)) }), W = wordsOf('MT. SAC');
-    assert.deepEqual(W, [{ x: 0, w: across('MT.') }, { x: across('MT. S') - across('S'), w: across('SAC') }]);
+    const ctx = /** @type {any} */ ({ imageSmoothingEnabled: true, drawImage: (/** @type {any[]} */ ...a) => put.push(a.slice(-4)) });
     drawLetters(ctx, 'MT. SAC', { x: 40, top: (i) => 20 - i, col: '#ffffff', dpr: 1.5, k: 2 });
-    assert.equal(put.length, 2); assert.ok(put.flat().every((v) => Math.abs(v * 1.5 - Math.round(v * 1.5)) < 1e-9));
+    assert.equal(put.length, 7); assert.ok(put.flat().every((v) => Math.abs(v * 1.5 - Math.round(v * 1.5)) < 1e-9));
     assert.ok(put[0][1] > put[1][1] && put[1][0] >= put[0][0] + put[0][2]); assert.equal(ctx.imageSmoothingEnabled, true);
   } finally { /** @type {any} */ (g).document = had; }
 });

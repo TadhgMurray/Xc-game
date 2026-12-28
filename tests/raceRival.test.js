@@ -42,7 +42,7 @@ test('a rival changes nothing in the race: the same seed, the same results', () 
   const plain = run(makeRace(5)), race = makeRace(5), R = new Rival(race, pickRival(race));
   assert.equal(run(race, R), plain);
   const [line] = R.lines(), won = race.player.time < R.r.time;
-  assert.match(line.t, won ? /^You beat your rival, .+ by [\d.:]+/ : /^Your rival, .+, beat you by [\d.:]+/);
+  assert.match(line.t, won ? /^You beat your rival .+ by [\d.:]+/ : /^Your rival .+ beat you by [\d.:]+/);
   assert.equal(R.settled, true);
   assert.equal(R.ahead, won);
 });

@@ -3,9 +3,10 @@
 // the team flags behind the start boxes. All are items the scene sorts with the runners.
 
 import { clamp, mix } from '../util.js';
-import { TALL, across, drawLetters, fitting, wordsOf } from './pixelLetters.js';
+import { TALL, across, drawLetters, fitting, lettersOf } from './pixelLetters.js';
 import { drawSpectator, drawSpectatorFront } from './spectators.js';
 import { TAU, hash, roundRect, boxes, fillPath, strokePath, crowdBy } from './sceneryShared.js';
+import { crowdHere, crowdLevel } from '../sim/crowd.js';
 
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
 /** @typedef {import('./sideScenery.js').SideState} SideState */
@@ -48,9 +49,10 @@ export function sideCrowd(sc, s0, s1, items) {
   for (let m = Math.floor(s0) - 2; m < s1 + 2; m++) {
     if (m < -30 || m > D + 40 || sc.onBridge(m, 3)) continue;
     const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
-    const hot = (m < 150 || D - m < 350 ? 1 : 0) + (tr.grade[tr.idx(s0m)] > 0.04 ? 0.8 : 0);
+    const steep = tr.grade[tr.idx(s0m)] > 0.04, hot = (m < 150 || D - m < 350 ? 1 : 0) + (steep ? 0.8 * crowdLevel(sc.race) : 0);
+    const here = crowdHere(sc.race, tr.placeOf(Math.round(s0m)), { busy: false, steep: false, woods });
     for (let r = 0; r < 3; r++) {
-      const p = rowDensity(sc.theme.crowd * crowdBy(sc.theme, tr.ownPos(s0m)), r, hot, woods);
+      const p = rowDensity(sc.theme.crowd * here * crowdBy(sc.theme, tr.ownPos(s0m)), r, hot);
       if (p <= 0) break;
       for (let j = 0; j < 2; j++) {
         const fan = fanAt(sc, { m, r, j, p, hot, w: tr.widthAt(s0m), s0m, raining }, nearest);
@@ -77,11 +79,11 @@ function nearestRunner(sc, s0, s1) {
 }
 /**
  * The chance of a fan in a slot of crowd row r: thin along the course, deep where it is hot.
- * @param {number} crowd @param {number} r @param {number} hot @param {boolean} woods
+ * @param {number} crowd @param {number} r @param {number} hot
  */
-function rowDensity(crowd, r, hot, woods) {
-  if (r === 0) return crowd * 0.11 * (1 + 2 * hot) * (woods ? 0.35 : 1);
-  return crowd * 0.11 * hot * 1.7 * (1 - r * 0.15) * (woods ? 0.2 : 1);
+function rowDensity(crowd, r, hot) {
+  if (r === 0) return crowd * 0.11 * (1 + 2 * hot);
+  return crowd * 0.11 * hot * 1.7 * (1 - r * 0.15);
 }
 /**
  * The fan in one crowd slot, if there is one: one of a few dozen, drawn once and cached, children
@@ -303,28 +305,27 @@ function drawBanner(sc, ctx, _x, _y, _dsc, it) {
 }
 
 /**
- * A banner in the pixel style, on whole art pixels: it goes up and down with the ground, but is level under each word, so a word is never bent
- * and none of a letter is lost at the cloth's edge. @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number[][]} G its foot from end to
- * end: x, y and how many css pixels a meter is there @param {boolean} dark @param {string} says
+ * A banner in the pixel style, on whole art pixels: pulled straight between its two posts, so it slopes evenly, a pixel at a time, and each letter goes with the
+ * cloth under it. @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number[][]} G its foot from end to end: x, y and how many css pixels a
+ * meter is there @param {boolean} dark @param {string} says
  */
 // eslint-disable-next-line max-params -- a banner, where it hangs and what is on it
 function pxBanner(sc, ctx, G, dark, says) {
   const a = sc.dpr, n = G.length - 1, X0 = Math.round(G[0][0] * a), X1 = Math.round(G[n][0] * a), kk = Math.min(G[0][2], G[n][2]) * a;
   const lo = Math.round(0.12 * kk), hi = Math.round(0.88 * kk), band = Math.max(1, Math.round(0.1 * kk)), room = hi - lo - band, k = Math.floor((room - 1) / TALL);
   const wide = (X1 - X0) * 0.94, text = k > 0 ? fitting(says, wide / k) || fitting('CROSS COUNTRY', wide / k) : '';
-  const foot = (/** @type {number} */ X) => { const f = clamp(((X - X0) / (X1 - X0)) * n, 0, n - 0.001), [, y0] = G[f | 0], [, y1] = G[(f | 0) + 1]; return Math.round((y0 + (y1 - y0) * (f % 1)) * a); };
-  const x = Math.round((X0 + X1 - across(text) * k) / 2), W = text ? wordsOf(text).map((q) => ({ a: x + (q.x - 1) * k, b: x + (q.x + q.w + 1) * k, y: foot(x + (q.x + q.w / 2) * k) })) : [];
+  const Y0 = Math.round(G[0][1] * a), rise = Math.round(G[n][1] * a) - Y0, foot = (/** @type {number} */ X) => Y0 + Math.round((rise * (X - X0)) / (X1 - X0));
   const cloth = dark ? '#16305a' : '#f3f1ea', edge = dark ? '#c8102e' : '#16305a', hem = Math.max(1, Math.round(0.06 * kk));
   for (let X = X0; X < X1;) {
-    const w = W.find((q) => X >= q.a && X < q.b), y = w ? w.y : foot(X);
-    let e = w ? Math.min(X1, w.b) : X + 1;
-    while (!w && e < X1 && foot(e) === y && !W.some((q) => e >= q.a && e < q.b)) e++;
+    const y = foot(X); let e = X + 1;
+    while (e < X1 && foot(e) === y) e++;
     boxes(ctx, cloth, [X / a, (y - hi) / a, (e - X) / a, room / a]);
     boxes(ctx, mix(cloth, '#000000', 0.12), [X / a, (y - hi) / a, (e - X) / a, hem / a]);
     boxes(ctx, edge, [X / a, (y - lo - band) / a, (e - X) / a, band / a]);
     X = e;
   }
-  if (text) drawLetters(ctx, text, { x, top: (i) => W[i].y - lo - band - ((room - TALL * k) >> 1) - TALL * k, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
+  const x = Math.round((X0 + X1 - across(text) * k) / 2), L = text ? lettersOf(text) : [];
+  if (text) drawLetters(ctx, text, { x, top: (i) => foot(x + (L[i].x + L[i].w / 2) * k) - lo - band - ((room - TALL * k) >> 1) - TALL * k, col: dark ? '#ffffff' : '#c8102e', dpr: a, k });
 }
 
 /**

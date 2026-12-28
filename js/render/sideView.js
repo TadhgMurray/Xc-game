@@ -15,9 +15,10 @@ import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './
 import { placeLandmarks } from './landmarks.js';
 import { misty, mistOn } from './mist.js';
 import { drawSun } from './sunLight.js';
+import { crowdHere } from '../sim/crowd.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
-  drawPuddle, drawSideMid, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
+  drawPuddle, drawSideMid, groundTop, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
   sideCourseItems, sideNear, isXc, treeTall, treesAhead,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
@@ -266,7 +267,7 @@ function ground(sc, ctx, s0, s1) {
   if (sc.course.track) { sideTrackGround(sc, ctx, s0, s1); return; } // the infield and the apron
   const { W, H, theme } = sc, step = 6 / sc.ppm * 4, top = sc.topDepth, base = sc.farTreeBase;
   /** @param {number} s */
-  const topY = (s) => Math.min(sc.gy(s) - top * sc.dpm, base + 2);
+  const topY = (s) => groundTop(sc, s);
   ctx.fillStyle = landRamp(sc, ctx, 'land', [[base, theme.rough, 1], [H, shade(theme.rough, -0.25), 1]]);
   ctx.beginPath(); ctx.moveTo(0, H);
   for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
@@ -877,7 +878,7 @@ function nearItems(sc, s0, s1) {
   for (let m = Math.floor(s0 / 5) * 5; m < s1 + 5; m += 5) {
     const c = clamp(m, 0, D), hot = m < 120 || D - m < 260 || tr.grade[tr.idx(c)] > 0.05;
     if (sc.course.track || sc.inWoods(c) || sc.onBridge(m, 4) || sc.onRoof(m) || !hot ||
-        H1(m, 98) >= 0.32 * sc.theme.crowd) continue;
+        H1(m, 98) >= 0.32 * sc.theme.crowd * crowdHere(sc.race, c, { busy: false, steep: false, woods: false })) continue;
     items.push({ k: 'fan', s: m + H1(m, 99) * 5, d: -1.6 - H1(m, 100) * 1.6, sp: sc.fan(m + 5000) });
   }
   return items.sort((a, b) => b.d - a.d);

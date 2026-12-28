@@ -93,3 +93,24 @@ test('a rope or a barrier along the run-in, never both, and no barrier in anyone
     assert.ok(r.both <= 14, `${id}: both along ${r.both} m`);
   }
 });
+
+test('a branch not being run is closed with a rope, and open while anyone comes through it', async () => {
+  const { gateUp } = await import('../js/render/ropes.js'), { passes, pathOf } = await import('../tools/ropecheck.mjs');
+  for (const id of ['hopkinton', 'haywardhs', 'holmdel']) {
+    const v = await viewOf(/** @type {any} */ (OPEN.find((c) => c.id === id)));
+    ropesOf(v);
+    const R = v.ropes, W = pathOf(v), Q = PTS + 1;
+    assert.ok(R.gates.length >= 3, `${id}: ${R.gates.length} branches`);
+    for (const { from, to, use } of R.gates) for (let i = from; i < to; i++) for (let q = 0; q < Q; q++) {
+      const o = (i * Q + q) * 3, s = R.S[i * 2];
+      // whoever runs through it does so while it is open: a field from the leader to 200 m behind, each of them right there
+      for (const { t, deep } of passes(W, R.P[o], R.P[o + 1])) {
+        if (deep < 0.6) continue;
+        assert.ok(Math.abs(t - s) < 40 || use.some((/** @type {number} */ a, /** @type {number} */ k) => k % 2 === 0 && t >= a - 3 && t <= use[k + 1] + 3), `${id}: at ${s} m, in the way at ${t} m`);
+        for (const back of [0, 200]) if (Math.abs(t - s) >= 40) for (const was of [true, false]) assert.equal(gateUp(use, was, t + back, t, true), false);
+      }
+    }
+    // closed while the race goes by it, on at least one of the times it does
+    for (const { from, use } of R.gates) assert.ok(passes(W, R.P[from * Q * 3 + 18], R.P[from * Q * 3 + 19], 2).some(({ t }) => gateUp(use, undefined, t, t, false)), `${id} ${R.S[from * 2]} m: never closed`);
+  }
+});

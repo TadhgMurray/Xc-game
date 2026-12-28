@@ -7,6 +7,7 @@ import { onRoad } from '../js/render/xcTracks.js';
 test('no fan on a mapped road, and as many as without the roads', async () => {
   for (const id of ['vcp', 'calvin', 'hershey']) {
     const v = /** @type {any} */ (await viewOf(/** @type {any} */ (OPEN.find((/** @type {any} */ c) => c.id === id)), { teams: 8 })), roads = v.roads;
+    v.sc.race.crowd = 1; // (a championship's crowd)
     assert.ok(roads.length, `${id} has roads`);
     const fans = (/** @type {any[][]} */ r) => {
       v.roads = r; v._fanM = undefined;

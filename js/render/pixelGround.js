@@ -4,6 +4,7 @@
 // seeded by where it lies on the course, so it stays put as the ground goes by. Big areas stay
 // flat color: the patches and mown stripes come from sideScenery.js and chaseScenery.js.
 
+import { groundTop } from './sideScenery.js';
 import { clamp, mix, rgbToHex } from '../util.js';
 import { ramp, posterize } from './pixel.js';
 import { lineAt } from './sideScenery.js';
@@ -360,7 +361,7 @@ export function pxFieldSide(sc, ctx, s0, s1) {
   const K = keptMeters(FIELD, sc, Math.max(260, (s1 - s0) * 2));
   B.begin(ctx, a, sc.W * a, sc.H * a);
   for (let m = Math.floor(s0); m < s1; m++) {
-    const yTop = Math.min(sc.gy(m) - top * sc.dpm, sc.farTreeBase + 2) * a;
+    const yTop = groundTop(/** @type {any} */ (sc), m) * a;
     const c0 = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2, { w, L } = fieldAt(sc, K, m, c0, Math.ceil(top * 2));
     for (const p of L) {
       const { c, r, s, ll, th } = p;

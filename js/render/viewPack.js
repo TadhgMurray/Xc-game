@@ -2,6 +2,7 @@
 // draw, as much of one as the drawing reads and no more; then each picture's places, in one array of numbers handed back
 // and forth, so nothing is made for it.
 
+import { crowdLevel } from '../sim/crowd.js';
 import { hourOf } from '../data/hours.js';
 import { BANDS } from '../sim/mudLines.js';
 import { figuresOf } from '../sim/relay.js';
@@ -41,7 +42,7 @@ const skyOf = (st) => ({ ...st, wind: { speed: st.wind.speed, to: st.wind.to } }
 export function pictureOf(race) {
   return {
     steeple: race.steeple ?? null, cuts: race.cuts?.map(({ k, s }) => ({ k, s })) ?? null, t: race.t, D: race.D, hour: hourOf(race), seed: race.cfg.seed ?? 0, course: race.course, track: { ...race.track }, plan: race.plan, teams: race.teams,
-    player: race.player?.idx ?? -1, oil: race.oil ?? null, live: race.weather ? { fc: race.weather.fc, events: race.weather.events, lain: race.weather.lain, canSnow: race.weather.canSnow, sky: skyOf(race.weather.state()) } : null,
+    player: race.player?.idx ?? -1, oil: race.oil ?? null, crowd: crowdLevel(race), live: race.weather ? { fc: race.weather.fc, events: race.weather.events, lain: race.weather.lain, canSnow: race.weather.canSnow, sky: skyOf(race.weather.state()) } : null,
     runners: race.runners.map((r) => ({ ...drawnOf(r), ath: r.ath, team: r.team, tag: r.tag, isPlayer: r.isPlayer })),
     // (a relay: each team's runners, in the order they run, and its baton's color)
     legs: 'figures' in race ? race.runners.map((r) => ({ baton: r.baton ?? r.relay?.fumble?.col, by: (r.relay?.legs ?? []).map((l) => ({ ath: l.ath, ph: { cs: l.ph.cs } })) })) : null,
@@ -63,7 +64,7 @@ export function raceFrom(q) {
   }))));
   /** @type {Sky} */ const sky = q.live ? skyOf(q.live.sky) /* (as it is when it is begun: in the rain the wet ground's shader is made ready before the race) */ : { rain: 0, kind: 'rain', snowing: false, temp: 0, wind: { speed: 0, to: 0 }, wet: 0, snow: 0, fog: 0, dark: 0 };
   const race = { t: q.t || -0, /* (a fraction from the start: a whole 0 before the gun, unpack lost its fast code at it) */ D: q.D, hour: q.hour, cfg: { seed: q.seed }, course: q.course, track, plan: q.plan, teams: q.teams, runners, order: [...runners],
-    player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), oil: q.oil, weather: q.live ? { ...q.live, state: () => sky } : null, sky,
+    player: runners[q.player] ?? null, humans: runners.filter((r) => r.isPlayer), oil: q.oil, crowd: q.crowd, weather: q.live ? { ...q.live, state: () => sky } : null, sky,
     done: false, steeple: q.steeple, cuts: q.cuts, onCourse: null,
     get leader() { return this.order.find((r) => !r.done || r.place === 1) ?? this.order[0]; } };
   if (q.legs) {

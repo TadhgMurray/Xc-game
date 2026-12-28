@@ -668,7 +668,7 @@ export function barrier(v, ctx, b, fog) {
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(e.x, e.y); ctx.moveTo(p.x, p.y); ctx.lineTo(a.x, a.y); ctx.stroke();
 }
 /** its two ends: each its place along the way and how far across it @param {View} v @param {import('./ropes.js').Bar} b @returns {[import('./chase.js').Spot, number, import('./chase.js').Spot, number]} */
-const barrierEnds = (v, { m, side, o, o2 }) => [spot(v, m), side * o, spot(v, m + 2.4), side * (o + (o2 - o) * 0.96)];
+const barrierEnds = (v, { m, side, o, o2, over }) => [spot(v, m), side * o, spot(v, over ? m : m + 2.4), side * (o + (o2 - o) * 0.96)];
 
 /** whether what is drawn is being kept (kept.js) @param {View} v */
 const keeping = (v) => !!(/** @type {any} */ (v).keeps);
@@ -702,8 +702,8 @@ const LETTERS = {
  */
 function bannerWord(ctx, text, A, B, bh, col) { // eslint-disable-line max-params -- one banner's word
   const m = ctx.getTransform(), a = m.a || 1, L = [...text].map((c) => LETTERS[c]), wide = L.reduce((w, l) => w + l[0] + 1, -1);
-  const n = Math.floor(Math.min((bh * a) / 5.8, (Math.abs(B.x - A.x) * a * 0.8) / wide));
-  if (n < 1) return;
+  const most = Math.min((bh * a) / 7, (Math.abs(B.x - A.x) * a * 0.8) / wide), n = most < 2 ? most : Math.floor(most); // (far off, smaller than its own pixels: a word still, softened, from as far as the arch is seen)
+  if (n < 0.3) return;
   const X0 = Math.round((((A.x + B.x) / 2) * a + m.e) - (wide * n) / 2), at = (/** @type {number} */ X) => ((A.y + ((B.y - A.y) * ((X - m.e) / a - A.x)) / (B.x - A.x || 1)) * a) + m.f;
   ctx.fillStyle = col;
   let X = X0;
@@ -722,10 +722,10 @@ export function arch(v, ctx, s, [text, col], fog) {
   const q = spot(v, s), hw = v.hw(s - 0.5) + 0.7;
   /** (each leg on the ground where it stands: edge()) @param {number} off @param {number} h */
   const P = (off, h) => v.pt(q, off, h);
-  const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 4.6), R1 = P(hw, 4.6);
+  const L0 = P(-hw, 0), R0 = P(hw, 0), L1 = P(-hw, 5.1), R1 = P(hw, 5.1);
   if (!L0 || !R0 || !L1 || !R1) return;
   // (each leg as thick as it is near, and the corners square: as one thick rounded line the top corners looked cut off)
-  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 0.75 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
+  const k = (L0.k + R0.k) / 2, d = L0.d, bh = 1.35 * k, side = R1.x < L1.x ? -1 : 1, hl = (side * L0.k) / 2, hr = (side * R0.k) / 2;
   // the band across, in whole pixels of the picture: its edges step together where it slopes, and it is level where it all but is. Drawn as shapes
   // laid on each other, what showed of the red between edge and banner was less than a pixel, and came and went along it
   const m = ctx.getTransform(), g = m.a || 1, [A, B, wa, wb] = side < 0 ? [R1, L1, -hr, -hl] : [L1, R1, hl, hr], px = (/** @type {number} */ x) => Math.round(x * g + m.e);

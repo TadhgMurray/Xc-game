@@ -12,9 +12,10 @@ import { mtsacRoped } from './mtsacProps.js';
 /**
  * The rope between two stakes, about 6 m of it: x0, y0, z0 .. of 13 points along it (P, 39 numbers a span), the ground under its middle
  * (M, x, y, z), the course's meter at each end (S) and which side of the way it is on.
- * @typedef {{ n: number, n0: number, after: number, P: Float32Array, M: Float32Array, S: Float32Array, side: Int8Array, last: Uint8Array,
+ * @typedef {{ n: number, n0: number, after: number, gates: { from: number, to: number, use: number[] }[], P: Float32Array, M: Float32Array, S: Float32Array, side: Int8Array, last: Uint8Array,
  *   bars: Bar[], within: (x: number, y: number) => boolean, inWay: (x: number, y: number, s: number) => boolean, clear: (x: number, y: number, late: boolean) => number }} Ropes
  * n0: how many of them stand from the start (first in the lists); the rest are put up once everyone is past race meter `after`.
+ * gates: past those (from, to: which spans), a rope across each stretch where it leaves or crosses another: up but while a pass comes through it (use: from which race meter to which), see gateUp;
  * bars: the run-in's barriers (barsOf);
  * within: whether someone standing at (x, y), back from the edge of the way, is on the wrong side of a rope moved out from it (even), in it, or in a wall;
  * inWay: whether something at (x, y), by the way at race meter s, stands in another stretch's; clear: how far outside them all it is (negative: inside), late: once the field has gone from the start
@@ -102,6 +103,7 @@ export function* ropeSteps(v, to) {
   /** each length of it: x, y, race meter a point @type {Run[]} */ const runs = [];
   /** the rope up already, by the squares it is in @type {Map<number, number[]>} */ const up = new Map();
   const E = new Float64Array(3 * (Math.floor(D) + 2));
+  /** the mouths of other stretches along each side @type {Gate[]} */ const mouths = [], again = passesOf(W);
   for (const side of [-1, 1]) {
     // how deep each meter's edge is in another stretch (99: none is wanted there)
     for (let s = 0; s <= D; s++) {
@@ -123,6 +125,7 @@ export function* ropeSteps(v, to) {
       while (s + step >= 0 && s + step <= D && E[(s + step) * 3 + 2] > LANE && E[(s + step) * 3 + 2] < 90) s += step;
       for (let n = 0; n < 3 && s + step >= 0 && s + step <= D && E[(s + step) * 3 + 2] > 0.05 && E[(s + step) * 3 + 2] < 90; n++) { s += step; E[s * 3 + 2] = LANE + 0.001; }
     }
+    mouths.push(...mouthsOf(W, E, D, side, again));
     /** @type {number[]} */ let L = [];
     let fold = 0, cur = 2; // (cur: 0 a rope that stands from the start, 1 one put up later, 2 none)
     const done = () => {
@@ -161,12 +164,67 @@ export function* ropeSteps(v, to) {
   meet(W, all);
   const moved = even(v, W, all), bars = to < D ? barsOf(v, W, to, all) : [];
   yield;
-  return yield* spansOf(v, W, to < D ? cut(W, all, bars) : all, moved, bars);
+  const stand = to < D ? cut(W, all, bars) : all;
+  return yield* spansOf(v, W, stand, moved, bars, gatesTo(v, mouths, stand));
+}
+
+/** a rope across the mouth of a stretch that isn't being run yet, or any more: L: its points, as a Run's; use: from which race meter to which each pass comes through it
+ * @typedef {{ L: number[], side: number, late: boolean, use: number[] }} Gate */
+/** a mouth wider than this along the way (m) isn't one: two stretches side by side; how long before it is run through a pass counts as another time */ const MOUTH = 60, APART = 150;
+/** every race meter run over each meter's ground (a later lap over the same) @param {Way} W @returns {Map<number, number[]>} */
+function passesOf({ first, n }) {
+  /** @type {Map<number, number[]>} */ const M = new Map();
+  for (let i = 0; i < n; i++) if (first[i] !== i) { const g = M.get(first[i]); if (g) g.push(i); else M.set(first[i], [i]); }
+  return M;
+}
+/** the stretches of one side's edge that lie across another's way: where no rope can stand all race @param {Way} W @param {Float64Array} E @param {number} D @param {number} side
+ * @param {Map<number, number[]>} again @returns {Gate[]} */
+function mouthsOf(W, E, D, side, again) {
+  /** @type {Gate[]} */ const out = [];
+  for (let s = 1; s < D; s++) {
+    if (!(E[s * 3 + 2] > LANE && E[s * 3 + 2] < 90)) continue;
+    const a = s;
+    while (s < D && E[s * 3 + 2] > LANE && E[s * 3 + 2] < 90) s++;
+    if (s >= D || s - a > MOUTH || s - a < 2 || E[(a - 1) * 3 + 2] >= 99 || E[s * 3 + 2] >= 99) continue;
+    /** @type {number[]} */ const L = [], /** @type {Set<number>} */ by = new Set();
+    for (let m = a - 1; m <= s; m++) {
+      const x = E[m * 3], y = E[m * 3 + 1];
+      L.push(x, y, m);
+      for (const i of W.at.get(key(x, y)) ?? []) {
+        const o = i * 6, dx = x - W.A[o], dy = y - W.A[o + 1], u = Math.abs(dx * W.A[o + 3] - dy * W.A[o + 2]);
+        if (Math.abs(i - BEHIND - m) > 5 && W.A[o + 4] - u > 0.05 && Math.abs(dx * W.A[o + 2] + dy * W.A[o + 3]) <= 0.8 + 0.6 * u * W.A[o + 5]) { by.add(i - BEHIND); for (const j of again.get(i) ?? []) by.add(j - BEHIND); }
+      }
+    }
+    // (whoever runs along this edge themselves isn't coming through it)
+    const own = [a, ...(again.get(a + BEHIND) ?? []).map((j) => j - BEHIND)], M = [...by].filter((m) => !own.some((o) => Math.abs(m - o) < 5)).sort((p, q) => p - q), /** @type {number[]} */ use = [];
+    for (const m of M) { if (use.length && m - use[use.length - 1] < 30) use[use.length - 1] = m; else use.push(m, m); }
+    const clear = (/** @type {number} */ o) => { for (let k = 0; k < use.length; k += 2) if (use[k] < o + APART && use[k + 1] > o - APART) return false; return true; };
+    let runs = use.length > 0;
+    for (let k = 0; k < use.length; k += 2) if (use[k + 1] - use[k] > MOUTH) runs = false; // (along it, not through it)
+    if (runs && own.some(clear)) out.push({ L, side, late: false, use });
+  }
+  return out;
+}
+/** each tied to the ropes that end beside it; none that has a building or a barrier in it @param {View} v @param {Gate[]} gates @param {Run[]} runs @returns {Gate[]} */
+function gatesTo(v, gates, runs) {
+  /** @type {number[]} */ const ends = [];
+  for (const { L, late } of runs) if (!late) ends.push(L[0], L[1], L[L.length - 3], L[L.length - 2]);
+  return gates.filter(({ L }) => {
+    for (const k of [0, L.length - 3]) {
+      let d = 5 * 5, to = -1;
+      for (let q = 0; q < ends.length; q += 2) { const r = (ends[q] - L[k]) ** 2 + (ends[q + 1] - L[k + 1]) ** 2; if (r < d) { d = r; to = q; } }
+      if (to < 0) return false; // (nothing to close: no rope there either)
+      if (k) L.push(ends[to], ends[to + 1], L[k + 2]); else L.unshift(ends[to], ends[to + 1], L[2]);
+    }
+    for (let k = 0; k < L.length; k += 3) if (byWall(v, L[k], L[k + 1], 0.3)) return false;
+    return long(L) > 3;
+  });
 }
 
 /** a panel of the run-in's barriers: the race meter it starts at, its side, how far from the way's middle its ends are, where they stand (x, y, x, y);
- * late: put up with the late ropes @typedef {{ m: number, side: number, o: number, o2: number, at: number[], late: boolean }} Bar */
+ * late: put up with the late ropes @typedef {{ m: number, side: number, o: number, o2: number, at: number[], late: boolean, over?: boolean }} Bar over: across the way, not along it */
 /** from one barrier's start to the next's, how far outside its own edge one may stand (m), and a rope this near one gives way to it */ const PANEL = 2.5, OUT = 10, BY = 2;
+/** past the line it opens out into a pen where everyone stops: how long (m), and the gap they leave it by */ const PEN = 46, EXIT = 4;
 /**
  * The barriers along the run-in. Like the rope they stand all race on the outside of all the ground it uses, so where laps share the run-in they are
  * out at the edge of the widest; none stands across another stretch, which is left open, but over the start's ground, once the field has gone.
@@ -186,13 +244,13 @@ function barsOf(v, W, from, runs) {
       return none;
     };
     /** @type {number[][]} */ const F = [];
-    for (let k = first; k * PANEL < D + 25 + PANEL; k++) F.push([foot(k * PANEL, false), foot(k * PANEL, true)]);
+    for (let k = first; k * PANEL < D + PEN + PANEL; k++) F.push([foot(k * PANEL, false), foot(k * PANEL, true)]);
     for (let k = 0; k + 1 < F.length; k++) {
       const m = (first + k) * PANEL;
-      if (m >= D + 25 || tr.terr[tr.idx(Math.max(0, Math.min(D - 1, m)))] === 'track') continue;
+      if (m >= D + PEN || tr.terr[tr.idx(Math.max(0, Math.min(D - 1, m)))] === 'track') continue;
       for (const late of [false, true]) {
         const o = F[k][+late], o2 = F[k + 1][+late];
-        if (!(Math.abs(o2 - o) < 2)) continue;
+        if (!(Math.abs(o2 - o) < (m >= D ? 3 : 2))) continue;
         const [x0, y0] = v.side(v.at(m), side * o), [x1, y1] = v.side(v.at(m + PANEL), side * o2);
         if ([0.25, 0.5, 0.75].some((f) => into(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, m, late) > LANE)) continue;
         const b = { m, side, o, o2, at: [x0, y0, x1, y1], late };
@@ -203,9 +261,15 @@ function barsOf(v, W, from, runs) {
       }
     }
   }
+  // across its far end, from one side's last to near the other's: they walk out at the corner
+  const m = Math.ceil((D + PEN) / PANEL) * PANEL, a = v.at(m), sides = [-1, 1].map((side) => out.find((b) => b.side === side && Math.abs(b.m + PANEL - m) < 0.1));
+  if (sides[0] && sides[1]) for (let o = -sides[0].o2, n = Math.max(1, Math.round((sides[0].o2 + sides[1].o2 - EXIT) / PANEL)), w = (sides[0].o2 + sides[1].o2 - EXIT) / n, k = 0; k < n; k++, o += w) {
+    const [x0, y0] = v.side(a, o), [x1, y1] = v.side(a, o + w), late = [false, true].find((l) => ![0, 0.5, 1].some((f) => into(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, m, l) > LANE));
+    if (late !== undefined) out.push({ m, side: 1, o, o2: o + w, at: [x0, y0, x1, y1], late, over: true });
+  }
   // (no one or two of them alone)
   const at = new Set(out.map((b) => b.side * (b.m + 9)));
-  return out.filter((b) => { let n = 1; for (const d of [-PANEL, PANEL]) for (let m = b.m + 9 + d; n < 3 && at.has(b.side * m); m += d) n++; return n > 2; });
+  return out.filter((b) => { if (b.over) return true; let n = 1; for (const d of [-PANEL, PANEL]) for (let m = b.m + 9 + d; n < 3 && at.has(b.side * m); m += d) n++; return n > 2; });
 }
 /** whether a line comes within r of one of them @param {number[]} L @param {Bar[]} bars @param {number} r */
 const near = (L, bars, r) => { for (let k = 0; k < L.length; k += 3) if (nearest(bars, L[k], L[k + 1], r)) return true; return false; };
@@ -476,12 +540,13 @@ function pull(v, W, P, own, a, b, late, moved) {
   }
 }
 
-/** the ropes set on their stakes: one at each end and every 6 m or so between @param {View} v @param {Way} W @param {Run[]} runs
- * @param {number[]} moved @param {Bar[]} bars @returns {Generator<void, Ropes>} */
-function* spansOf(v, W, runs, moved, bars) {
-  const counts = runs.map(({ L }) => Math.max(1, Math.round(long(L) / STAKES))), n = counts.reduce((a, b) => a + b, 0), Q = (PTS + 1) * 3;
+/** the ropes set on their stakes: one at each end and every 6 m or so between @param {View} v @param {Way} W @param {Run[]} stand
+ * @param {number[]} moved @param {Bar[]} bars @param {Gate[]} gates @returns {Generator<void, Ropes>} */
+// eslint-disable-next-line max-params -- all that stands along the way
+function* spansOf(v, W, stand, moved, bars, gates) {
+  const runs = [...stand, ...gates], counts = runs.map(({ L }) => Math.max(1, Math.round(long(L) / STAKES))), all = counts.reduce((a, b) => a + b, 0), n = counts.slice(0, stand.length).reduce((a, b) => a + b, 0), Q = (PTS + 1) * 3;
   /** @type {Ropes} */
-  const R = { n, n0: counts.reduce((a, b, r) => a + (runs[r].late ? 0 : b), 0), after: W.wide - BEHIND, P: new Float32Array(n * Q), M: new Float32Array(n * 3), S: new Float32Array(n * 2), side: new Int8Array(n), last: new Uint8Array(n), bars,
+  const R = { n, n0: stand.reduce((a, r, i) => a + (r.late ? 0 : counts[i]), 0), gates: [], after: W.wide - BEHIND, P: new Float32Array(all * Q), M: new Float32Array(all * 3), S: new Float32Array(all * 2), side: new Int8Array(all), last: new Uint8Array(all), bars,
     within: (x, y) => {
       if (byWall(v, x, y, 0.3)) return true;
       for (let k = 0; k < moved.length; k += 5) {
@@ -508,6 +573,7 @@ function* spansOf(v, W, runs, moved, bars) {
     }
     for (let q = 0; q < counts[r]; q++) R.side[i + q] = side;
     R.last[i + counts[r] - 1] = 1;
+    if (r >= stand.length) R.gates.push({ from: i, to: i + counts[r], use: gates[r - stand.length].use });
     i += counts[r];
     if (r % 6 === 5) yield;
   }
@@ -521,4 +587,23 @@ function put(R, i, c, x, y, z, s) {
   if (c === PTS / 2) { R.M[i * 3] = x; R.M[i * 3 + 1] = y; R.M[i * 3 + 2] = z; }
   if (c === 0) R.S[i * 2] = s;
   if (c === PTS) R.S[i * 2 + 1] = s;
+}
+
+/** a branch is opened by when the leader is this near it (m), and from how far when nobody sees it done */ const OPENS = [90, 260];
+/**
+ * Whether the rope across a mouth is up. Down while anyone is coming through it: from before the leader gets there until the last of them is past. Taken down and put up
+ * out of the picture where it can be. @param {number[]} use @param {boolean | undefined} was @param {number} lead the race meter of whoever is furthest on @param {number} tail of the last still running
+ * @param {boolean} seen
+ */
+// eslint-disable-next-line max-params -- where the field is, and what stands
+export function gateUp(use, was, lead, tail, seen) {
+  let near = false, now = false;
+  for (let k = 0; k < use.length; k += 2) {
+    if (tail > use[k + 1] + 5) continue;
+    if (lead > use[k] - OPENS[0]) now = true;
+    if (lead > use[k] - OPENS[1]) near = true;
+  }
+  if (now) return false;
+  if (was === undefined) return !near;
+  return seen ? was : !near;
 }

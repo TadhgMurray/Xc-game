@@ -327,10 +327,11 @@ function woodsRows(sc, [m, sc0, w], list) {
 }
 
 /**
- * The top edge of the field at s, as Scene.drawGround draws it: above it are the tree lines and the sky.
+ * The top edge of the field at s, as Scene.drawGround draws it: above it are the tree lines and the sky. It stays level: it went up and down with the
+ * course's own hills, and all the country behind seemed to. Only where the course itself comes up near it does the ground just beyond the ropes stand over it.
  * @param {import('./scene.js').Scene} sc @param {number} s
  */
-export const groundTop = (sc, s) => Math.min(sc.gy(s) - sc.topDepth * sc.dpm, sc.farTreeBase + 2);
+export const groundTop = (sc, s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc.vd(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4)) * sc.dpm, sc.farTreeBase + 2);
 
 /**
  * A tree's foot must be on the field. Trees are planted up to a few meters past the far edge of
@@ -363,7 +364,7 @@ export function onGround(sc, t, w) {
  */
 export function sideField(sc, ctx, s0, s1) {
   const S = sc.side, top = sc.topDepth, step = 6;
-  const far = (/** @type {number} */ s) => Math.min(sc.gy(s) - top * sc.dpm, sc.farTreeBase + 2);
+  const far = (/** @type {number} */ s) => groundTop(sc, s);
   const edge = (/** @type {CanvasRenderingContext2D} */ x) => {
     x.beginPath(); x.moveTo(0, sc.H);
     for (let s = s0; s <= s1 + step; s += step) x.lineTo(sc.sx(s), far(s));

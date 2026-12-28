@@ -940,6 +940,7 @@ table.few th, table.few td { padding: 7px 10px; } table.few { font-size: 15px; }
 .copy-line { width: 100%; margin-top: 12px; padding: 8px; border: 3px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 16px/1.35 var(--text); user-select: text; -webkit-user-select: text; }
 @media (max-width: 1000px) { .daily { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); } .daily-run { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 4px 12px; padding: 8px 14px; } .daily-run b { font-size: 48px; } }
 @media (max-width: 560px) { .daily { grid-template-columns: minmax(0, 1fr); } .daily-map { order: 1; } .daily-run { order: 2; } .daily-log li { grid-template-columns: 52px minmax(0, 1fr); } .daily-log b { grid-column: 2; } }
+.rec-lines[hidden] { display: none; }
 .rec-lines { display: grid; gap: 0; padding: 0; background: var(--paper); --bw: 2px; }
 .rec-lines p { margin: 0; font-size: 16px; padding: 8px 12px; border-bottom: 1px dashed #cbbf9e; }
 .rec-lines p:last-child { border-bottom: 0; }

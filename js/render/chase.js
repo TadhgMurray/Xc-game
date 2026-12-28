@@ -8,7 +8,7 @@ import { bakeFar, farSteps, standItems, standSteps, standsNow } from './standers
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
 import { drawKept, keep, placed } from './kept.js';
-import { clamp, hexInt, mix, shade, RNG } from '../util.js';
+import { smooth, clamp, hexInt, mix, shade, RNG } from '../util.js';
 import { angDiff } from '../sim/plan.js';
 import { figuresOf } from '../sim/relay.js';
 import { drawnAs, elevAtLap } from '../sim/track.js';
@@ -32,6 +32,7 @@ import { aimEyes, ownArms } from './firstPerson.js';
 import { armModel } from './ownArms.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
+import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
 import { groundKey, keptGround } from './groundStore.js';
@@ -40,7 +41,7 @@ import { GROUND_COL, aerialWorld } from './aerialWorld.js';
 import { puddles, standsBelow, trackWet, wetColor, wetSky } from './wetTrack.js';
 import { ownTrack, railOut, trackAt, trackColor } from './xcTracks.js';
 import { fanPlace } from './dayPlaces.js';
-import { PTS, ropeSteps } from './ropes.js';
+import { PTS, gateUp, ropeSteps } from './ropes.js';
 import { signReady } from './spectators.js';
 import { wetNear } from './chaseRoads.js';
 import { START_WATER } from '../data/startWater.js';
@@ -258,6 +259,7 @@ export class ChaseView {
     /** each meter's fan (null: none there), for this theme @type {(Item | null | undefined)[]} */ this._fanI = [];
     /** how much snow lies @type {number} */ this.lies = 0;
     /** the rope's lengths and stakes, five a span @type {(Item | undefined)[]} */ this._ropeI = [];
+    /** which branches are closed (ropeItems) @type {boolean[] | undefined} */ this._gates = undefined;
     /** whether those over the start's ground are up (ropesUp) @type {boolean | undefined} */ this._laid = undefined;
     /** the meters of the distance boards put up with them @type {number[] | undefined} */ this._kmLate = undefined;
     /** the ground they were set on @type {unknown} */ this._ropeG = undefined; /** @type {unknown} */ this._ropeT = undefined;
@@ -963,7 +965,7 @@ export class ChaseView {
         y1 - y0 };
   }
   /** @param {number} s */
-  hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? tr.chute / 2 : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
+  hw(s) { const tr = this.sc.track; return s > tr.D + 2 ? (tr.chute / 2) * (1 + 0.9 * smooth(clamp((s - tr.D - 2) / 8, 0, 1))) : tr.widthAt(clamp(s, 0, tr.D)) / 2; }
   /** where a runner is drawn across the course @param {Drawn} r */
   laneOf(r) {
     const hw = this.hw(r.s), race = this.sc.race;
@@ -1106,7 +1108,7 @@ export class ChaseView {
     this.cs = null; this.lastF = null; this.lat = this.yaw = this.pitch = this.roll = this.yawS = this.pitchS = 0; this.lift = 0; this.turned = this.turnV = this.lookT = 0; this.snapped = false;
     this.cam = { x: 0, y: 0, z: 0 }; this.span = null; this.focusP = null; this.glowE = undefined;
     this.seen = new WeakMap(); this._runI = new WeakMap();
-    this._laid = undefined; this._kmLate = undefined; this._sg = undefined;
+    this._laid = undefined; this._gates = undefined; this._kmLate = undefined; this._sg = undefined;
     if (teams) { this.scn?.newTeams(); newTents(this, landOf(this)); }
     this.glv?.again(water, teams);
     if (teams || water) { this.glWarm = undefined; this.glPre = undefined; }
@@ -2272,12 +2274,28 @@ export class ChaseView {
    * runners so it passes behind and in front of them properly. @param {Item[]} items
    */
   ropeItems(items) {
-    const R = this.ropes, gl = this.glv, { x: cx, y: cy } = this.cam, S = this._S;
+    const R = this.ropes, gl = this.glv, { x: cx, y: cy } = this.cam;
     if (!R) return;
     const n = this.ropesUp(R) ? R.n : R.n0;
     if (this._ropeG !== this.gnd || this._ropeT !== this.terrain) { this._ropeG = this.gnd; this._ropeT = this.terrain; this._ropeI = []; }
-    const { M, last } = R, L = this._ropeI;
-    for (let i = 0, o = 0; i < n; i++, o += 3) {
+    this.ropeSpans(items, R, 0, n, gl);
+    if (!R.gates.length) return;
+    // (each branch the race isn't taking now, closed)
+    let lead = 0, tail = Infinity;
+    for (const r of this.sc.race.runners) { if (r.s > lead) lead = r.s; if (!r.done && !r.out && r.s < tail) tail = r.s; }
+    const up = (this._gates ??= []);
+    for (let g = 0; g < R.gates.length; g++) {
+      const { from, to, use } = R.gates[g], o = ((from + to) >> 1) * 3, x = R.M[o], y = R.M[o + 1], r = (to - from) * 3 + 4;
+      if (Math.hypot(x - cx, y - cy) > ROPE_NEAR + r) { up[g] = gateUp(use, undefined, lead, tail, false); continue; }
+      up[g] = gateUp(use, up[g], lead, tail, gl ? !gl.out(x, y, R.M[o + 2], r) : (x - cx) * this.cy_ + (y - cy) * this.sy_ > -r);
+      if (up[g]) this.ropeSpans(items, R, from, to, gl);
+    }
+  }
+  /** spans i0 to i1 of it, those in the picture @param {Item[]} items @param {import('./ropes.js').Ropes} R @param {number} i0 @param {number} i1 @param {ChaseView['glv']} gl */
+  // eslint-disable-next-line max-params -- which of them, called for every frame
+  ropeSpans(items, R, i0, i1, gl) {
+    const { x: cx, y: cy } = this.cam, S = this._S, { M, last } = R, L = /** @type {Item[]} */ (this._ropeI);
+    for (let i = i0, o = i0 * 3; i < i1; i++, o += 3) {
       const dx = M[o] - cx, dy = M[o + 1] - cy, d2 = dx * dx + dy * dy;
       if (d2 > ROPE_NEAR * ROPE_NEAR) continue;
       if (gl ? gl.out(M[o], M[o + 1], M[o + 2], 5) : dx * this.cy_ + dy * this.sy_ < -4) continue;
@@ -2384,8 +2402,7 @@ export class ChaseView {
     const R = sc.course.route, g = tr.placeOf(mm), turned = R && R.back[mm] !== R.back[g];
     let busy = mm < 150 || D - mm < 350;
     if (R) for (let q = g; q >= 0 && !busy; q = R.again[q]) busy = q < 150 || D - q < 350;
-    const dens = sc.theme.crowd * 0.24 * (busy ? 3 : 1) * ((turned ? -tr.grade[i] : tr.grade[i]) > 0.04 ? 2.2 : 1) *
-        (tr.terr[i] === 'woods' ? 0.35 : 1) * crowdBy(sc.theme, tr.ownPos(mm));
+    const dens = sc.theme.crowd * 0.24 * crowdHere(sc.race, g, { busy, steep: (turned ? -tr.grade[i] : tr.grade[i]) > 0.04, woods: tr.terr[i] === 'woods' }) * crowdBy(sc.theme, tr.ownPos(mm));
     if (H1(g, 21) >= dens || inF(bridges, mm, 4)) return;
     const side = (H1(g, 31) < 0.5 ? -1 : 1) * (turned ? -1 : 1), at = fanPlace(this, mm + H1(g, 23) * (turned ? -1 : 1), side, 1.1 + H1(g, 22) * 2.2); // (a little back from the rope, not on it)
     if (at) items.push({ s: at[0], k: 'fan', m: g, side, off: at[1] });

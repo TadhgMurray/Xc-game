@@ -12,6 +12,7 @@
 // All detail is seeded from its place on the course (no flicker); what is the same every frame
 // is drawn once (chaseBaked.js).
 
+import { crowdHere } from '../sim/crowd.js';
 import { inSight } from './standers.js';
 import { FIELDS, onGround, onRoad, trackAt } from './xcTracks.js';
 import { fanPlace, onGrass } from './dayPlaces.js';
@@ -844,10 +845,10 @@ export class ChaseScenery {
     const tr = this.sc.track, D = tr.D, i = tr.idx(clamp(mm, 0, D - 1)), fin = D - mm < 320, hot = mm < 140 || fin || tr.grade[i] > 0.04;
     if (!hot || tr.terr[i] === 'woods' || tr.terr[i] === 'track') return [];
     const rows = fin ? 3 + Number(D - mm < 150) : 2;
-    /** @type {Item[]} */ const L = [];
+    /** @type {Item[]} */ const L = [], here = crowdHere(this.sc.race, mm, { busy: false, steep: false, woods: false });
     for (let r = 1; r < rows; r++) {
       const salt = mm * 5 + r;
-      if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19)) continue;
+      if (H1(salt, 721) > this.th.crowd * (fin ? 0.45 : 0.19) * here) continue;
       const side = H1(salt, 723) < 0.5 ? -1 : 1, at = fanPlace(this.cv, mm + H1(salt, 722), side, 1.2 + r * 0.8 + H1(salt, 724) * 0.5);
       if (at) L.push({ s: at[0], k: 'fan', m: mm * 7 + r * 3, side, off: at[1], ...(this.cv.glv ? { kept: true } : {}) });
     }

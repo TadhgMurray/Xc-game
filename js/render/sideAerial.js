@@ -3,6 +3,7 @@
 // track, a roof's concrete edge) and a raised field up on its bank. (The buildings: sideBuilt.js.)
 // Without it the side view's background was the same dry field everywhere, whatever stood there.
 
+import { groundTop } from './sideScenery.js';
 import { clamp, shade, mix } from '../util.js';
 import { GROUND_COL } from './aerialWorld.js';
 
@@ -33,11 +34,12 @@ export function sideMapGround(sc, ctx, s0, s1) {
   const runs = new Map();
   const at = [];
   for (let m = m0; m <= m1; m++) at.push(cv.at(clamp(m, 0, D)));
+  const tops = at.map((_, i) => groundTop(sc, m0 + i));
   for (let l = -12; l < top; l += DL) {
     /** @type {{ m: number, l: number, n: number, up: number, col: string } | null} */ let run = null;
     for (let m = m0; m <= m1; m++) {
       const w = tr.widthAt(clamp(m, 0, D));
-      if (l > -0.6 && l < w + 0.4) { run = null; continue; } // the course itself
+      if ((l > -0.6 && l < w + 0.4) || (l > w && sc.ly(m, l + DL) < tops[m - m0])) { run = null; continue; } // the course itself, or past the field's far edge
       const off = far * (l + DL / 2 - w / 2), [x, y] = cv.side(at[m - m0], off), q = aw.index(x, y);
       let col = null, up = 0;
       if (q >= 0) {

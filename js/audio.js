@@ -1,6 +1,7 @@
 // Race sound, synthesized with the Web Audio API: no audio files, nothing fetched.
 // The AudioContext is created on the first user gesture after a race opens, and every
-// entry point is a no-op when audio isn't available, so node tests can import this file.
+// entry point is a no-op when audio isn't available, so node tests can
+// import this file.
 //
 // - Ambience beds (filtered noise): the crowd, rain and wind. The crowd follows how many
 //   spectators are near the camera and roars on the run-in and when the player kicks.
@@ -13,6 +14,7 @@
 // All but the bell and the finish are played from recordings now (raceReal.js); what's made here is for when their files can't be had.
 
 import { store, clamp } from './util.js';
+import { crowdHere } from './sim/crowd.js';
 import { music } from './music/index.js';
 import { REAL, RaceReal } from './raceReal.js';
 import { crowdSamples, VOICE_RATE } from './voices.js';
@@ -468,7 +470,7 @@ function stepped(S, focus, dt, speed) {
 function density(race, s, crowd) {
   const tr = race.track, D = race.D, i = tr.idx(s);
   if (race.course.track) return clamp(crowd / 2.2, 0.3, 1) * 0.7 + (D - s < 400 ? 0.2 : 0);
-  const near = (s < 150 || D - s < 350 ? 3 : 1) * (tr.grade[i] > 0.04 ? 2.2 : 1) * (tr.terr[i] === 'woods' ? 0.35 : 1);
+  const near = crowdHere(race, s, { busy: s < 150 || D - s < 350, steep: tr.grade[i] > 0.04, woods: tr.terr[i] === 'woods' });
   return clamp((crowd * near) / 2.6, 0.04, 1);
 }
 /** the crowd's roar: the run-in, the player kicking, a finish
