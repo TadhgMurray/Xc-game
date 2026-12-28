@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { COURSES } from '../js/data/courses.js';
 import { FENCES_OF } from '../js/data/fences.js';
+import { MAPPED_OF } from '../js/data/mapped.js';
 import { Track } from '../js/sim/track.js';
 import { buildPlan } from '../js/sim/plan.js';
 
@@ -44,6 +45,44 @@ test('every course has been looked at: its photograph measured, the fences round
   for (const c of OUTSIDE) {
     if (fs.existsSync(new URL(`../img/${c.id}-aerial.jpg`, import.meta.url))) assert.ok(PHOTO[c.id], `${c.id}: run tools/lidar/photocolors.py`);
     assert.notEqual(c.id in FENCES_OF, NO_FENCES.has(c.id), `${c.id}: run tools/lidar/around.py`);
+  }
+});
+
+/** @type {Record<string, any>} */
+const NEAR = JSON.parse(fs.readFileSync(new URL('./mapNear.json', import.meta.url), 'utf8')); // (tools/lidar/mapped.py --audit: of each kind within 60 m, how many or how many m the map has, how many the game draws, and where not)
+
+/** kinds that are known not to be drawn, and why; anything else the map has and the game has not is a fault */
+const LEFT = /** @type {Record<string, string>} */ ({
+  'pitch ': 'no sport given: mown grass', 'pitch athletics': 'throwing fields: grass', 'pitch cricket': 'grass', 'pitch equestrian': 'grass', 'pitch bmx': 'mounds, not on the map', 'pitch running': 'grass',
+  'pitch archery': 'grass', 'pitch polo': 'grass', 'pitch climbing': 'a rock, no shape on the map', 'pitch Bocce Ball': 'no size', 'running track': 'laid by hand, or grass',
+});
+
+/** made by hand, not from the map's outlines */
+const HAND = new Set(['mtsac building']); // (the stadium's stands)
+
+test('what the map has beside a course is drawn there: paths, lots, fields, buildings, poles', async () => {
+  for (const c of OUTSIDE) {
+    const N = NEAR[c.id], M = c.id in MAPPED_OF ? await MAPPED_OF[c.id]() : null;
+    assert.ok(N, `${c.id}: never held against the map: run tools/lidar/mapped.py, then with --audit`);
+    assert.deepEqual(N.has, M ? [M.WAYS.length, M.AREAS.length, M.THINGS.length] : [0, 0, 0], `${c.id}: js/data/mapped/${c.id}.js has changed since: run tools/lidar/mapped.py --audit`);
+    for (const [kind, v] of Object.entries(N)) {
+      if (kind === 'has' || kind in LEFT || HAND.has(`${c.id} ${kind}`)) continue;
+      const [has, drawn, where] = v, count = /^(pitch|building|bunker|tee|mast|pond|pool|parking|playground|sand)/.test(kind);
+      assert.ok(has - drawn <= (count ? Math.max(3, has * 0.12) : Math.max(260, has * 0.12)), `${c.id}: ${has - drawn} of ${has} ${count ? '' : 'm of '}${kind} not drawn, at ${JSON.stringify(where)}`);
+    }
+  }
+  /** @type {Record<string, [number, number]>} */ const all = {};
+  for (const N of Object.values(NEAR)) for (const [k, v] of Object.entries(N)) if (k !== 'has' && !(k in LEFT)) { const a = all[k] ??= [0, 0]; a[0] += /** @type {any} */ (v)[0]; a[1] += /** @type {any} */ (v)[1]; }
+  for (const [k, [has, drawn]] of Object.entries(all)) if (has > 60) assert.ok(drawn / has > 0.94, `${k}: ${drawn} of ${has} drawn on all courses`);
+});
+
+test('nothing of it stands or is laid where it cannot be', async () => {
+  assert.deepEqual(fs.readdirSync(new URL('../js/data/mapped', import.meta.url)).map((f) => f.slice(0, -3)).sort(), Object.keys(MAPPED_OF).sort());
+  for (const id of Object.keys(MAPPED_OF)) {
+    const M = await MAPPED_OF[id]();
+    for (const [f, col, w, , ...v] of M.WAYS) assert.ok(f >= 0 && f < 4 && /^#[0-9a-f]{6}$/.test(col) && w > 0.5 && w <= 12 && v.length >= 4 && v.length % 2 === 0 && v.every(Number.isFinite), `${id}: a way`);
+    for (const [f, col, , ...v] of M.AREAS) assert.ok(f >= 0 && f < 4 && /^#[0-9a-f]{6}$/.test(col) && v.length >= 6 && v.length % 2 === 0 && v.every(Number.isFinite), `${id}: an area`);
+    for (const [k, ...v] of M.THINGS) assert.ok('CKOHYAEelmuiqSpQoDJWLvxXBGc'.includes(k) && v.every(Number.isFinite), `${id}: a thing (${k})`);
   }
 });
 

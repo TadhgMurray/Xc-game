@@ -2,10 +2,14 @@
 // standing on the ground as drawn, open wherever the race goes through.
 
 import { rgbOf } from './solids.js';
+import { bleachers, yardClear, yardLine, yardThing } from './yard.js';
 
 /** @typedef {import('./solids.js').P3} P3 */
 /** a chain-link fence's gray, iron, boards, rails, a wall's and a sound wall's blocks and their caps, a hedge, a guard rail */
 const CHAIN = '#9ca19b', IRON = '#2f3335', BOARD = ['#8a7560', '#7f6c5a', '#937d66'], RAIL = '#8c7a64', WALL = '#b3a68f', BLOCK = '#bcae95', HEDGE = ['#48602f', '#50693a', '#435a2d'], STEEL = '#a7adb0';
+/** what yard.js makes of the things that stand by themselves */
+const LOW = new Set('CKHYAuiqSQopDJ');
+const YARD = Object.fromEntries([...'CKOHYEelmuiqSpQoDJWA'].map((k) => [k, 1]));
 /** how near the course (m) a fence has its mesh or its bars; past it, its posts and rails */
 const NEAR = 45;
 /** a color a little lighter or darker @param {string} c @param {number} k */
@@ -20,6 +24,13 @@ export function* fenceSteps(S, list, land, clear) {
   let n = 0;
   for (const [i, [kind, h, ...c]] of list.entries()) {
     if (kind === 'P') { solar(S, h, c, land, `solar ${i}`); yield; continue; }
+    if (kind === 'L') { const [x, y, l, w] = c; if ([-1, -0.5, 0, 0.5, 1].every((t) => clear(x + Math.cos((h * Math.PI) / 180) * l * t, y + Math.sin((h * Math.PI) / 180) * l * t, w + 0.8))) bleachers(S, (h * Math.PI) / 180, [x, y, 0], l, w, land, i, false); continue; }
+    if ('vxXBG'.includes(kind)) { yardLine(S, kind, h, c, land, clear, i); yield; continue; }
+    if (c.length === 2 && kind in YARD) { if (yardClear(kind, (h * Math.PI) / 180, c[0], c[1], clear)) {
+      yardThing(S, kind, (h * Math.PI) / 180, [c[0], c[1], land(c[0], c[1])], i, land);
+      if (LOW.has(kind)) for (const f of S.cur.faces) f.fine = true; // (a few pixels past half a kilometer: drawn no further than the rails are)
+    }
+      if (!(++n % 24)) yield; continue; }
     if (c.length === 2) { if (clear(c[0], c[1], 1)) thing(S, kind, (h * Math.PI) / 180, [c[0], c[1], land(c[0], c[1])], `thing ${i}`); continue; }
     const step = kind === 's' ? 5 : kind === 'h' ? 1.6 : kind === 'c' || kind === 'b' ? 3 : 2.4;
     /** @type {{ x: number, y: number, z: number }[]} */ let run = [];

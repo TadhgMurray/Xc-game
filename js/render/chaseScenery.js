@@ -24,6 +24,7 @@ import { underTent, barrier, inF } from './chaseProps.js';
 import { PROJ, SIDE, courseClearGrid } from './sceneryShared.js';
 import { behindTallAt, tallNear } from './structures.js';
 import { PAVED } from '../data/paved.js';
+import { onMapped } from './mapped.js';
 import { aerialWorld, pavedGround } from './aerialWorld.js';
 /** @type {WeakMap<object, Vec3[] & { z?: number, cv?: object }>} a tree's shade on the ground */
 const SHADE = new WeakMap();
@@ -1072,7 +1073,7 @@ export class ChaseScenery {
     const x = SPOT[0], y = SPOT[1], z = SPOT[2];
     // (nor on the rest of a running track, nor on a mapped road beside the course: over one it crosses, its own ground lies on top)
     // (nor on a bridge's planks, in the water, or on its bank)
-    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || (!on && onRoad(cv, x, y)) || (on && inF(cv.bridgesOf(), s)) || cv.wetAt(x, y, WET)) { T.nb = b0; return; }
+    if (trackAt(cv, x, y) === 'track' || onGround(cv, x, y) || onMapped(cv.sc.course.id, x, y) || (!on && onRoad(cv, x, y)) || (on && inF(cv.bridgesOf(), s)) || cv.wetAt(x, y, WET)) { T.nb = b0; return; }
     const V = T.V, o = T.n++ * TUFT;
     V[o] = keep; V[o + 1] = minK; V[o + 2] = x; V[o + 3] = y; V[o + 4] = z; V[o + 5] = kind; V[o + 6] = size; V[o + 7] = tall;
     V[o + 8] = scrub && this.scrubNear(x, y) ? scrub : 0; V[o + 9] = dv; V[o + 10] = i; V[o + 11] = cv.z(s); V[o + 12] = off; V[o + 13] = b0; V[o + 14] = nb;

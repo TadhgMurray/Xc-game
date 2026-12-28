@@ -40,6 +40,7 @@ import { WATER_STEPS, waterOf } from './skyFill.js';
 import { joined, meshOf, meshOfSteps, triangles } from './solids.js';
 import { LastLand, POROUS, WET_UNIFORMS, wetness, wetShader } from './wetGround.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
+import { besidePath, mappedGround, mappedLines, onMapped } from './mapped.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
 import { GroundHide, sideOf } from './groundHide.js';
 import { letGo } from './corners.js';
@@ -1819,16 +1820,20 @@ export class GroundGL {
     yield;
     // (its grass in the ground's own grain: in the trampled grass's, lighter, the course was a fifth brighter than the
     // field around it, a pale band with hard edges)
-    const lay = [tex.verge, tex.dirt, tex.mud, tex.grit], under = yield* this.layMesh(false, lay);
+    const lay = [tex.verge, tex.dirt, tex.mud, tex.grit], mapped = yield* this.mappedMesh(false, lay), under = yield* this.layMesh(false, lay);
+    if (mapped) this.meshes.push({ ...mapped, how: 1, wets: true });
     if (under) this.meshes.push({ ...under, how: 1, wets: true });
     this.meshes.push({ ...yield* this.courseMesh(lay), of: 'course', how: 2, wets: true });
-    const over = yield* this.layMesh(true, lay);
+    const across = yield* this.mappedMesh(true, lay), over = yield* this.layMesh(true, lay);
+    if (across) this.meshes.push({ ...across, how: 1, wets: true });
     if (over) this.meshes.push({ ...over, how: 1, wets: true });
     for (const o of tracksOf(v)) this.meshes.push({ ...yield* this.ovalMesh(o, [tex.verge, tex.dirt, tex.mud, tex.grit]), how: 1, wets: true }); // (over the course, which ends at its edge)
     yield;
     const trails = mtsacTrails(v);
     if (trails.length) this.meshes.push(yield* this.trailMesh(trails, [tex.trample, tex.dirt, tex.mud, tex.grit]));
     yield;
+    const lines = yield* this.mappedPaint([tex.trample, tex.dirt, tex.mud, tex.grit]);
+    if (lines) this.meshes.push(lines);
     const paint = yield* this.paintMesh([tex.trample, tex.dirt, tex.mud, tex.grit]);
     const onRoads = roadPaint(v).length > 0; // (on the mapped roads: over them)
     if (paint && !onRoads) this.meshes.push(paint);
@@ -2078,7 +2083,7 @@ export class GroundGL {
     if (this._pix === undefined) this._pix = yield* this.photoPixOf();
     const ph = this._pix;
     /** @type {import('./lidar.js').TreeIn[]} */ const trees = [];
-    const one = (/** @type {any} */ t, /** @type {number} */ i) => treeOf(v.sc.course, th, ph, t, i, this.land(t.x, t.y));
+    const one = (/** @type {any} */ t, /** @type {number} */ i) => { const [x, y] = besidePath(v.sc.course.id, t.x, t.y); return treeOf(v.sc.course, th, ph, x === t.x && y === t.y ? t : { ...t, x, y }, i, this.land(x, y)); };
     // (500 a step: 1500 were a long task; none standing on a road or a path of paved.js's)
     for (let i = 0; i < list.length; i++) { if (!onGround(v, list[i].x, list[i].y, 0.5)) trees.push(one(list[i], treeNo(list[i].x, list[i].y))); if (!((i + 1) % 500)) yield; }
     // the trees by the course grown in full (limbs, branches, twigs) only in the squares of land near the lens, their
@@ -2149,7 +2154,7 @@ export class GroundGL {
     for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
     this.shadeT = { t, x0: M.x0, y0: M.y0, w: M.nx * M.C, h: M.ny * M.C };
     yield;
-    yield* setDown(g, this.land, (x, y) => onGround(v, x, y, 0.8) || !!v.builtAt?.(x, y));
+    yield* setDown(g, this.land, (x, y) => onGround(v, x, y, 0.8) || onMapped(v.sc.course.id, x, y, 0.5) || !!v.builtAt?.(x, y));
 const o = yield* this.vaoOf(g.V, g.I, null, true);
     return [{ vao: o.vao, vb: o.vb, eb: o.eb, n: g.I.length, tex: [], bias: [0, 0], parts: g.P, use: new Uint8Array(g.P.length / 8), lace: true, brush: true, near: 9999, nears: g.near }];
   }
@@ -2331,6 +2336,24 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     if (!I.length) return null;
     yield;
     return { ...yield* this.meshSteps(Float32Array.from(V), Uint32Array.from(I), tex, [0.03, 0.3]), thin: rgb(roadPaint(v).length ? ROAD.asphalt : SURF.paved), near: 260 };
+  }
+
+  /** What the map has by the course besides its streets (mapped.js), on the land as drawn: what lies under the course, or crosses over it
+   * @param {boolean} over @param {WebGLTexture[]} tex */
+  *mappedMesh(over, tex) {
+    const v = this.v, M = mappedGround(v.sc.course.id, over);
+    if (!M) return null;
+    yield;
+    const laid = yield* drapeSteps(M.V, M.I, /** @type {any} */ (v.gnd), liftBy(wayOf(v), 0.03), M.on);
+    // (past this a path is under a pixel deep, and the photo the land is colored from has it anyway)
+    return { ...yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]), worn: true, near: 360 };
+  }
+  /** its painted lines @param {WebGLTexture[]} tex */
+  *mappedPaint(tex) {
+    const v = this.v, M = mappedLines(v.sc.course.id);
+    if (!M) return null;
+    const laid = yield* drapeSteps(M.V, M.I, /** @type {any} */ (v.gnd), liftBy(wayOf(v), 0.03), M.on);
+    return { ...yield* this.meshSteps(laid.V, laid.I, tex, [0.03, 0.3]), thin: rgb('#7f9168'), near: 200 };
   }
 
   /** The venue's other ground (data/paved.js: a road or a path past where the course leaves it, a speedway), what lies under

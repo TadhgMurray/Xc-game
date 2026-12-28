@@ -98,7 +98,7 @@ export function check(st, { land, lane, eyes }) {
   }
   const low = new Map();
   F.forEach((f, i) => { const r = root(i); let m = low.get(r) ?? Infinity; for (const q of f.p) m = Math.min(m, q[2] - land(q[0], q[1])); low.set(r, m); });
-  for (const m of low.values()) out.float = Math.max(out.float, m);
+  if (!st.hung) for (const m of low.values()) out.float = Math.max(out.float, m);
   // the land up through its top; into the course's way
   for (const f of big) {
     for (let m = 0; m < f.T.length; m += 3) {

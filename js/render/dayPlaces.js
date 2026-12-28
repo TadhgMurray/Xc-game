@@ -4,6 +4,8 @@
 // running track stands a little farther out or along the rope. Nobody is left out for it. Worked out once.
 import { onRoad, ownTrack, standsOn } from './xcTracks.js';
 import { PAVED } from '../data/paved.js';
+import { lidarOf } from './lidar.js';
+import { onMapped } from './mapped.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chaseScenery.js').Thing} Thing */
@@ -15,8 +17,9 @@ const NOT = new Set(['asphalt', 'concrete', 'roof', 'water', 'track', 'tree']);
  * @param {View} v @param {Thing[]} things @param {(x: number, y: number, m: number) => boolean} built whether one of the
  *   venue's buildings is within m @returns {Thing[]} */
 export function onGrass(v, things, built) {
-  if (!PAVED[v.sc.course.id]) return things;
-  const wide = (/** @type {Thing} */ t) => (t.kind === 'bus' ? 6 : 3), off = things.map((t) => standsOn(v, t.x, t.y, wide(t)));
+  const id = v.sc.course.id;
+  if (!PAVED[id] && !lidarOf(id)?.osm?.mapped) return things;
+  const wide = (/** @type {Thing} */ t) => (t.kind === 'bus' ? 6 : 3), off = things.map((t) => standsOn(v, t.x, t.y, wide(t)) || (t.kind === 'tent' && onMapped(id, t.x, t.y, 2.5)));
   if (!off.includes(true)) return things;
   const clear = v.clearOf(), aerial = v.scn?.aerial, down = things.filter((_, i) => !off[i]);
   const tree = (/** @type {number} */ x, /** @type {number} */ y) => {
@@ -31,7 +34,7 @@ export function onGrass(v, things, built) {
   };
   const free = (/** @type {Thing} */ t, /** @type {number} */ x, /** @type {number} */ y) => {
     const w = wide(t);
-    return clear(x, y, w + 1) && !standsOn(v, x, y, w) && !v.wetAt(x, y, w + 1) && !NOT.has(aerial?.kind(x, y) ?? 'dry') && !down.some((o) => Math.hypot(o.x - x, o.y - y) < (wide(o) + w) * 0.7)
+    return clear(x, y, w + 1) && !standsOn(v, x, y, w) && !onMapped(id, x, y, 3) && !v.wetAt(x, y, w + 1) && !NOT.has(aerial?.kind(x, y) ?? 'dry') && !down.some((o) => Math.hypot(o.x - x, o.y - y) < (wide(o) + w) * 0.7)
       && !tree(x, y) && !built(x, y, w) && !v.builtAt?.(x, y) && level(x, y, w);
   };
   return things.map((t, i) => {
