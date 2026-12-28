@@ -2,7 +2,7 @@
 // steps, each going over into the next in a wide dither, so no edge shows anywhere across it; gray as it clouds over, in
 // rain and in fog. And which colors a sky can come out in (skyCells): over the horizon the palette pass leaves those as
 // they are. Snapped to the palette it fell apart into a few broad bands.
-import { clamp, hexToRgb, mix } from '../util.js';
+import { clamp, hashStr, hexToRgb, mix } from '../util.js';
 import { sunIn } from './skyEase.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -33,6 +33,13 @@ function along(C, S, t, out) {
   while (i < S.length - 2 && t > S[i + 1][0]) i++;
   const f = clamp((t - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1);
   for (let k = 0; k < 3; k++) out[k] = C[i][k] + (C[i + 1][k] - C[i][k]) * f;
+}
+/** a clear day is one of the really fine ones this often: 1 in */ const LOVELY = 3;
+/** whether a race has one of those, its lakes bluer and the sun strong on them: settled by its own forecast, so it is the same for everybody @param {Scene} sc */
+export function fineDay(sc) {
+  const fc = /** @type {any} */ (sc.race.weather)?.fc;
+  if (!fc || fc.sky !== 'clear' || (fc.type ?? 'clear') !== 'clear' || sc.light.lamps) return false;
+  return fc.sun === 'bright' || hashStr(`fine ${sc.course.id} ${fc.wind.to} ${fc.ground} ${fc.temp}`) % LOVELY === 0;
 }
 /** how clouded over it is now: all of it where the day is overcast (its forecast, or the course's usual sky), and as rain comes @param {Scene} sc */
 export function cloudedOver(sc) {
@@ -134,15 +141,17 @@ export function waterOf(sc) {
   const wash = Math.round((st?.fog ?? 0) * 20) / 20, most = Math.ceil(wash * 38);
   // (at night less of it: the lamps' light doesn't lie on it as on grass, and it shone, paler than the sky over it)
   const S = skyStops(sc.theme, { dark, fog: st?.fog ?? 0, cloud: sc.frameNo ? cloudedOver(sc) : 0 }), by = (/** @type {string} */ c, /** @type {number} */ k) => hexToRgb(c).map((v) => v * k * (sc.light.lamps ? 0.7 : 1));
-  // (blue as the day is: under a clear sky a strong deep blue, its light stretches the sky's own bright blue; gray under a gray one)
+  // (blue as the day is: under a clear sky blue, quietly, as the grass and the trees around it are; on a really fine day a strong bright one; gray under a gray sky)
   const blue = clamp(1 - Math.max(sc.frameNo ? cloudedOver(sc) : 0, dark * 1.6, wash, sc.course.weather === 'clear' ? 0 : 0.75), 0, 1);
-  const deep = by(mix(mix('#4a6472', '#33637c', blue), S[0][1], 0.22 - 0.1 * blue), 0.94), sky = by(mix(mix(S[1][1], S[2][1], 0.35), '#8db6c8', blue * 0.6), 0.8 + blue * 0.1), bank = by(mix(mix('#37493f', '#2c4a4a', blue), S[0][1], 0.1), 0.95);
-  const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : 0, key = `${bank}|${deep}|${sky}|${tint.join()}|${wash}`, era = sc.quant?.era ?? null;
+  const fine = sc.frameNo && fineDay(sc) ? blue : 0;
+  const deep = by(mix(mix('#4a6472', mix('#33637c', '#0f72ac', fine), blue), S[0][1], 0.22 - 0.1 * blue), 0.94), sky = by(mix(mix(S[1][1], S[2][1], 0.35), mix('#8db6c8', '#66c4f7', fine), blue * (0.6 + 0.18 * fine)), 0.8 + blue * 0.1 + fine * 0.07), bank = by(mix(mix('#37493f', mix('#2c4a4a', '#125a63', fine), blue), S[0][1], 0.1), 0.95);
+  // (gold in the path of a low sun, and white by day where the sun is out)
+  const path = low ? Math.min(1, sc.sun.p) * sc.sun.clear : sc.light.lamps ? 0 : blue * (fine ? 0.85 : 0.5), gold = hexToRgb(low ? '#ffd98c' : '#fff6de'), key = `${bank}|${deep}|${sky}|${tint.join()}|${wash}`, era = sc.quant?.era ?? null;
   let w = WATER.get(sc);
-  if (!w) WATER.set(sc, (w = { key: '', era: null, bank, deep, sky, gold: hexToRgb('#ffd98c'), path }));
+  if (!w) WATER.set(sc, (w = { key: '', era: null, bank, deep, sky, gold, path }));
   w.path = path;
   if (w.key === key && w.era === era) return w;
-  Object.assign(w, { key, era, bank, deep, sky });
+  Object.assign(w, { key, era, bank, deep, sky, gold });
   const at = [bank, deep, sky, w.gold], ends = [0, OWN, WATER_STEPS, WATER_STEPS * 1.5];
   for (let i = 0; sc.quant && i <= ends[3]; i++) {
     const k = Number(i >= OWN) + Number(i >= WATER_STEPS), f = (i - ends[k]) / (ends[k + 1] - ends[k]);

@@ -308,7 +308,11 @@ void main() {
   t = max(t, smoothstep(0.62, 0.74, gl) * (0.9 - 0.35 * smoothstep(40.0, 160.0, D)));
   vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
   float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
-  t += on * (0.2 + 0.7 * smoothstep(0.24 - on * 0.3, 0.42 - on * 0.3, n));
+  if (on > 0.0) { // (it breaks up on small waves over the big ones, or it lay there in one milky sheet)
+    vec2 b = vP.xy * vec2(1.0, 1.15) / a, v = uTime * vec2(0.5, 0.8);
+    float m = mix(swell(b * 2.0 - v + 7.0 * k), swell(b - v + 7.0 * (k + 1.0)), fract(c)) - 0.5, s = n * 0.45 + m * 0.75;
+    t += on * (0.12 + 0.2 * smoothstep(-0.1, 0.3, n) + 0.95 * smoothstep(0.24 - on * 0.19, 0.34 - on * 0.19, s));
+  }
   t = floor(clamp(t, 0.0, 1.5) * ${WATER_STEPS.toFixed(1)} + 0.5) / ${WATER_STEPS.toFixed(1)}; // (not dithered: the dots stood still on the picture as the water went by under them)
   o = vec4(t < 0.375 ? mix(uBank, uDeep, t / 0.375) : t < 1.0 ? mix(uDeep, uLow, (t - 0.375) / 0.625) : mix(uLow, uGold, min(1.0, (t - 1.0) * 2.0)), 1.0);
 }`;
