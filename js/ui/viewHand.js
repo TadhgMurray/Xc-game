@@ -92,9 +92,9 @@ export function dropAhead() { takeAhead()?.terminate(); }
  * worker's own; here is what it was made for. What the page asks of a Scene it keeps, it asks of this */
 export class FarView {
   /** @param {Scene['race']} race @param {{ W: number, H: number, bar?: number, early?: boolean, land?: boolean,
-   *   view?: Scene['view'], clouds?: ImageData | null }} o the picture's size and the height of the
+   *   view?: Scene['view'], eyes?: boolean, clouds?: ImageData | null }} o the picture's size and the height of the
    * bar below it; early: before its race (land: only the land and the sky as yet); clouds: the side view's (pageClouds) */
-  constructor(race, { W, H, bar = -1, early = false, land = false, view = 'chase', clouds = null }) {
+  constructor(race, { W, H, bar = -1, early = false, land = false, view = 'chase', eyes = false, clouds = null }) {
     /** @type {import('../render/scene.js').MadeFor} */ this.made = madeFor(race);
     /** it is ready to draw, as far as it was asked for */ this.warm = false;
     /** it failed, or was let go of */ this.gone = false;
@@ -109,7 +109,7 @@ export class FarView {
     this.w = takeAhead() ?? open();
     this.w.onmessage = (e) => { this.hear(e.data); };
     this.w.onerror = (e) => { this.fail(e.message); };
-    try { this.w.postMessage({ k: 'start', n: 1, kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: this.dpr, cv: off, W, H, bar: Math.max(0, bar), early, land, view, clouds, q: pictureOf(race) }, [off]); } catch (e) { this.w.terminate(); throw e; }
+    try { this.w.postMessage({ k: 'start', n: 1, kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr: this.dpr, cv: off, W, H, bar: Math.max(0, bar), early, land, view, eyes, clouds, q: pictureOf(race) }, [off]); } catch (e) { this.w.terminate(); throw e; }
     letAheadGo();
   }
   get race() { return this.made.race; }
@@ -129,7 +129,7 @@ export class FarView {
   take(hand) {
     const { scene } = hand, { W, H } = scene;
     this.hand = hand; this.awards = null; this.warm = false; this.W = W; this.H = H; this.dpr = window.devicePixelRatio;
-    this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, clouds: pageClouds(scene) });
+    this.w.postMessage({ k: 'on', n: ++this.n, W, H, dpr: this.dpr, view: scene.view, eyes: scene.eyes, clouds: pageClouds(scene) });
   }
   /** (not a track's: it is ready in no time, and is made afresh on the page too) */
   canRest() { return this.warm && !this.gone && !this.race.course.track; }
@@ -193,7 +193,7 @@ export class ViewHand {
     /** @type {unknown[]} what it was last told */ this.told = [];
     /** @type {number[][] | null} */ this.covers = null;
     this.W = scene.W; this.H = scene.H; this.dpr = window.devicePixelRatio;
-    this.far = far ?? new FarView(scene.race, { W: scene.W, H: scene.H, view: scene.view, clouds: pageClouds(scene) });
+    this.far = far ?? new FarView(scene.race, { W: scene.W, H: scene.H, view: scene.view, eyes: scene.eyes, clouds: pageClouds(scene) });
     if (far) far.take(this); else this.far.hand = this;
     this.w = this.far.w; this.cv = this.far.cv;
     scene.cv.after(this.cv);
@@ -279,7 +279,7 @@ export class SplitHand {
     w.onerror = (e) => { this.fail(e.message); };
     try {
       w.postMessage({ k: 'split', kept: keptNow(KEPT), win: [window.innerWidth, window.innerHeight], dpr, q: pictureOf(race),
-        views: scenes.map((s, i) => ({ cv: offs[i], W: s.W, H: s.H, bar: s.insetBottom, view: s.view, art: artW(), clouds: pageClouds(s), res: s.opts.res, reach: s.opts.reach, near: s.opts.near })) }, offs);
+        views: scenes.map((s, i) => ({ cv: offs[i], W: s.W, H: s.H, bar: s.insetBottom, view: s.view, eyes: s.eyes, art: artW(), clouds: pageClouds(s), res: s.opts.res, reach: s.opts.reach, near: s.opts.near })) }, offs);
     } catch (e) { w.terminate(); throw e; }
     letAheadGo();
   }

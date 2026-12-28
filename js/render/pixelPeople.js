@@ -32,7 +32,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
  * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
- *   art: { width: number, height: number } | null, quant?: { keep(c: number): void, has(c: number): boolean } | null,
+ *   art: { width: number, height: number } | null, eyes?: boolean, quant?: { keep(c: number): void, has(c: number): boolean } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
 /**
@@ -357,7 +357,9 @@ export class PixelPeople {
   fresher() { this.n = 0; this.bt = 0; this.mem.bt = 0; this.big = 0; this.wait = 0; this.layer?.reset(); }
   room() { return this.n < 1 || (this.bt < this.most && !((this.mem.bt ?? 0) > 2.4)); }
   /** a figure taller than the view (right by the lens) is left to the plain drawing @param {number} kArt */
-  tooBig(kArt) { return kArt > this.art.height * 0.8; }
+  tooBig(kArt) { return kArt > this.art.height * this.tallest(); }
+  /** that size, as a share of the view's height: through a runner's own eyes another goes by an arm's length off, and is drawn as fine as the rest */
+  tallest() { return this.sc.eyes ? 1.7 : 0.8; }
   /** the size a runner from behind is baked at: your own (or whoever is followed) at the very size they are, where the race goes slowly enough for
    * it to be another only now and then, so none of their pixels is drawn double; the rest in steps @param {DrawnRunner} r @param {number} kArt */
   sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt) : pband(kArt); }
@@ -776,7 +778,7 @@ export class PixelPeople {
     const f = this.f, fast = this.sc.timeScale >= 8, crew = this.toWorker();
     if (fast && crew) this.most = 0; // (the workers make them: here one a frame at most)
     const kTrue = kpx * this.sc.dpr * f; // fine pixels per meter
-    const k = (this.tooBig(kTrue / f) ? pband(this.art.height * 0.78) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
+    const k = (this.tooBig(kTrue / f) ? pband(this.art.height * (this.tallest() - 0.02)) : pband(kTrue / f)) * f; // huge: baked smaller, scaled up
     const odd = !!(o.down || o.dip || o.jp), rawFr = frameOf(o.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr;
     const w = besideOf(r, o, k, this.sc.race?.t ?? 0), lean = leanStep(o.lean), key = nameAt(w, fr, lean);
     // (there already, as most are: nothing to be made ready for making one)
@@ -969,7 +971,7 @@ export class PixelPeople {
     // jumps as the camera comes up on them; never left to the plain drawing, which looks different
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 2) return false; // under two pixels tall: a dot either way
-    const big = this.tooBig(kArt), k = (big ? pband(this.art.height * 0.78) : pband(kArt)) * f, cold = !!o.cold;
+    const big = this.tooBig(kArt), k = (big ? pband(this.art.height * (this.tallest() - 0.02)) : pband(kArt)) * f, cold = !!o.cold;
     const fr = this.cheerAt(sp, t);
     let q = this.fanQ.get(sp);
     if (!q) this.fanQ.set(sp, (q = { k: 0, at: 0, cold, key: '', z: 0, no: -2, last: 0, dir: 0, code: -1, touched: -1 }));
@@ -1085,7 +1087,7 @@ export class PixelPeople {
   crowd(ctx, [x, y, s], { sp, t, key }) {
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 3) return false;
-    const k = (this.tooBig(kArt) ? pband(this.art.height * 0.78) : pband(kArt)) * f;
+    const k = (this.tooBig(kArt) ? pband(this.art.height * (this.tallest() - 0.02)) : pband(kArt)) * f;
     const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}`;
     let last = this.crowds.get(key);
     if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined;
@@ -1109,7 +1111,7 @@ export class PixelPeople {
   back(ctx, r, x, y, s, o, ang = 0) {
     const f = this.f, w = behindOf(r, o), kTrue = s * this.sc.dpr * f, big = this.tooBig(kTrue / f);
     // right by the lens: baked at the biggest size that fits and scaled up, so still pixel art
-    const k = (big ? pband(this.art.height * 0.78) : this.sizeFor(r, kTrue / f)) * f;
+    const k = (big ? pband(this.art.height * (this.tallest() - 0.02)) : this.sizeFor(r, kTrue / f)) * f;
     const rawFr = frameOf(r.phase), fr = this.sc.timeScale >= 16 ? (rawFr & ~1) : rawFr, odd = !!o.hurdle, turn = o.turn ?? 0;
     if (odd) this.forget(w.now);
     w.seen = this.frameNo;

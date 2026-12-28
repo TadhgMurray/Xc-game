@@ -363,8 +363,8 @@ function keysHtml(L) {
   if (L.locals.some((P) => hasCalls(L.race, P))) rows.push(['Team', L.touchMode ? 'Team up and Team go call your teammates, twice a race.' : 'Call your teammates, twice a race: P1 , up to you and L go now; P2 T and G; controllers LB and RB.']);
   if (L.n > 2) rows.push(['P3 P4', pads]);
   if (L.split) rows.push(['V',
-    'Every view from the side or from behind. Each view\'s own button turns just that one.']);
-  else rows.push(['C', 'Camera: whoever of you is in front, or one of you.'], ['V', 'Side view or behind.']);
+    'Every view from behind, from the side or first person. Each view\'s own button turns just that one.']);
+  else rows.push(['C', 'Camera: whoever of you is in front, or one of you.'], ['V', 'View: from behind, from the side or first person.']);
   rows.push(['P', 'Pause.']);
   return `<div class="keys">${rows.map(([k, t]) => `<kbd>${k}</kbd><span>${t}</span>`).join('')}</div>`;
 }

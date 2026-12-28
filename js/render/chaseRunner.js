@@ -13,6 +13,7 @@ import { VIEW } from './viewOpts.js';
 import { seenBelow } from './wetGround.js';
 import { trackWet } from './wetTrack.js';
 import { bareAt, onGround, onRoad } from './xcTracks.js';
+import { EYES_NEAR } from './firstPerson.js';
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** @typedef {import('./chase.js').Scene} Scene */
@@ -45,6 +46,7 @@ const OVAL = { sun: -1, col: '' };
  */
 export function drawRunner(v, F, r, { s }) {
   const sc = v.sc, q = SPOT, off = v.laneOf(r);
+  if (sc.eyes && r === v.lastF) return; // (it is through their eyes)
   q.a = v.at(s); q.z = v.zOn(s); q.s = s;
   const jp = sc.race.steeple ? jumpPose(sc.race, r) : null;
   const hop = jp ? Math.max(-0.15, jp.h) : hayHop(sc.hays, r.s), p = v.ptTo(q, off, hop, FOOT);
@@ -59,7 +61,7 @@ export function drawRunner(v, F, r, { s }) {
   if (p.x < -p.k || p.x > sc.W + p.k) { coming(v, r, p, q.a); return; } // off screen
   // kept until it leaves the picture, but for one right at the lens (dropped at 3.6 m, or once half the view tall, a
   // runner went in plain sight at its side)
-  if (!focus && p.d < LENS_D) { coming(v, r, p, q.a); return; }
+  if (!focus && p.d < (sc.eyes ? EYES_NEAR : LENS_D)) { coming(v, r, p, q.a); return; }
   // (where their head is, all the same, for their name)
   if (!focus && r !== sc.ghost && unseen(v, F, r, p)) { r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * p.k; return; }
   let fade = focus ? 1 : fadeFor(v.focusP, p);

@@ -29,11 +29,11 @@ test('the race to draw is where the race is, picture after picture', () => {
     for (let i = 0; i < 500; i++) race.step(0.1);
     if (k === 2) race.runners[3].fall = { t0: race.t, dur: 2.5, side: -1 };
     if (k === 4) race.runners[3].fall = null;
-    a.fixedS = k > 3 ? 1200 : null;
-    pack(A, race, a, 0.016, { see: k % 2 > 0, high: k > 2 }, k % 2 > 0);
+    a.fixedS = k > 3 ? 1200 : null; a.eyes = k % 3 === 1;
+    pack(A, race, a, 0.016, { see: k % 2 > 0, high: k > 2, still: k < 2 }, k % 2 > 0);
     const look = { see: false, high: false };
-    assert.equal(unpack(A, far, b, look), k % 2 ? 'side' : 'chase'); assert.equal(b.fixedS, a.fixedS);
-    assert.equal(far.t, race.t); assert.deepEqual(look, { see: k % 2 > 0, high: k > 2 });
+    assert.equal(unpack(A, far, b, look), k % 2 ? 'side' : 'chase'); assert.equal(b.fixedS, a.fixedS); assert.equal(b.eyes, a.eyes);
+    assert.equal(far.t, race.t); assert.deepEqual(look, { see: k % 2 > 0, high: k > 2, still: k < 2 });
     assert.deepEqual([b.timeScale, b.zoomTarget, b.insetBottom, b.hideBottom, b.follow?.idx], [1, 1.2, 170, 160, 7]);
     assert.deepEqual(far.order.map((r) => r.idx), race.order.map((/** @type {any} */ r) => r.idx));
     assert.equal(far.leader.idx, race.leader.idx);

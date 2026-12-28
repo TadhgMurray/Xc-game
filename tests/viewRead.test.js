@@ -88,10 +88,10 @@ async function reads(o) {
   far.cuts?.forEach((/** @type {any} */ c, /** @type {number} */ i) => { watch(c, () => race.cuts[i], 'race.cuts'); });
   if (far.weather) { watch(far.weather, () => race.weather, 'race.weather'); watch(far.sky, () => race.weather.state(), 'race.weather.state()'); }
   const s = new Scene(cv, { hardClip: true }), A = new Float64Array(pk.roomFor(race)), look = { see: false, high: false };
-  s.view = o.view; s.follow = race.runners[5]; on = true; s.setRace(far);
+  s.view = o.view; s.eyes = !!o.eyes; s.follow = race.runners[5]; on = true; s.setRace(far);
   for (let i = 0; i < 6000 && !s.warmUp(); i++) await nap();
   let frames = 0;
-  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null };
+  const page = { timeScale: 1, zoomTarget: 1, insetBottom: 60, hideBottom: 0, follow: race.runners[5], ghost: null, fixedS: null, eyes: !!o.eyes };
   for (const at of o.at ?? [0, 20, 400, 900, Infinity]) {
     on = false;
     while (race.t < at && !race.done) race.step(0.1);
@@ -121,12 +121,16 @@ const DAYS = [
 ];
 
 test('the drawing reads nothing of a race that the worker is not sent', { skip: !chromium && 'no browser here', timeout: 400000 }, async () => {
-  for (const view of ['chase', 'side']) for (const [day, o] of DAYS) {
+  // (through the runner's eyes: a course, a track, one with jumps and a relay)
+  const EYES = DAYS.filter(([d]) => ['a dry day', 'a track race', 'a steeplechase', 'a relay'].includes(/** @type {string} */ (d))).map(([d, o]) => [`${d}, first person`, { .../** @type {any} */ (o), eyes: true }]);
+  for (const view of ['chase', 'side']) for (const [day, o] of view === 'chase' ? [...DAYS, ...EYES] : DAYS) {
     const name = `${day}, ${view}`;
     await onPage('', async (pg) => {
       await pg.evaluate(`globalThis.setUp = ${setUp}`);
       const r = await pg.evaluate(reads, { ...o, view });
-      assert.deepEqual(r.bad, [], `${name}: to be sent in js/render/viewPack.js`);
+      // (a relay's runner first seen after a handover, as from the eyes one behind them is: where their stride begins is the drawing's own, and the handover set the page's)
+      const own = o.relay && /** @type {any} */ (o).eyes ? ['runner.phase has changed since it was sent'] : [];
+      assert.deepEqual(r.bad.filter((/** @type {string} */ q) => !own.includes(q)), [], `${name}: to be sent in js/render/viewPack.js`);
       if (r.drawable) { assert.equal(r.frames, 30); assert.equal(r.ground, view === 'chase' && !r.track, `${name}: from behind, drawn on the 3D ground`); }
     });
   }

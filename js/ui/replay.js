@@ -3,6 +3,7 @@
 
 import { esc } from '../util.js';
 import { Scene } from '../render/scene.js';
+import { NEXT_VIEW, VIEW_NAME, showView, viewOf } from '../render/viewOpts.js';
 import { dropRested } from './aheadView.js';
 import { Replay, decidedText } from '../game/replay.js';
 import { holdAhead } from './aheadMeet.js';
@@ -39,7 +40,7 @@ class ReplayView {
       this.scene.setRace(this.rp.race);
     } catch (e) { this.root.remove(); this.resume(); throw e; }
     for (const x of this.under) x.inert = true;
-    this.scene.view = 'chase'; this.scene.follow = this.rp.F; this.scene.highlightTeam = team;
+    showView(this.scene, 'chase'); this.scene.follow = this.rp.F; this.scene.highlightTeam = team;
     this.scene.insetBottom = $('.rp-bar', this.root).offsetHeight;
     this.root.onclick = (e) => this.press(/** @type {HTMLElement} */ (e.target).closest('[data-rp]')?.getAttribute('data-rp'));
     document.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize);
@@ -57,10 +58,10 @@ class ReplayView {
       if (this.t >= this.rp.t1) this.start();
     }
     if (k === 'view') {
-      const chase = this.scene.view === 'chase';
-      this.scene.view = chase ? 'side' : 'chase'; this.warm = false;
-      $('[data-rp=view]', this.root).textContent = chase ? 'Behind' : 'Side view';
-      if (chase) this.scene.snapCamera();
+      const to = NEXT_VIEW[viewOf(this.scene)];
+      showView(this.scene, to); this.warm = false;
+      $('[data-rp=view]', this.root).textContent = VIEW_NAME[NEXT_VIEW[to]];
+      if (to === 'side') this.scene.snapCamera();
     }
   }
   start() { this.t = this.rp.t0; this.rp.to(this.t); for (const r of this.rp.race.runners) r.vl = r.l; this.scene.snapCamera(); }

@@ -1,6 +1,6 @@
 // The speed report (the pause sheet's settings, beside the FPS counter): the last ten seconds of the race as plain text, for
 // the player to copy and paste to whoever is making the game faster. Nothing is sent anywhere.
-import { VIEW } from '../render/viewOpts.js';
+import { VIEW, viewOf } from '../render/viewOpts.js';
 import { COPY_TEST } from '../render/copyTest.js';
 import { ONE_GL } from '../render/oneGL.js';
 import { crewSize } from '../render/spriteCrew.js';
@@ -94,7 +94,7 @@ function rendererOf(gl) {
 export function factsOf(v) {
   const { race, scene, state } = v, n = /** @type {any} */ (navigator), u = n.userAgentData, scenes = v.scenes();
   const s0 = scenes[0] ?? scene, g = s0.chase?.glv, off = /** @type {any} */ (globalThis);
-  const views = scenes.map((s) => (s.view === 'chase' ? 'behind' : 'side')).join(', ');
+  const views = scenes.map((s) => ({ chase: 'behind', side: 'side', eyes: 'first person' })[viewOf(s)]).join(', ');
   let soft = s0.view === 'chase' ? 'no 3D picture (WebGL 2 missing or lost)' : 'no 3D picture in this view';
   if (g) soft = g.softGL ? 'ON for the 3D picture' : 'off';
   return [

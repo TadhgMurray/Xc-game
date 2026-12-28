@@ -31,7 +31,7 @@ import {
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
  * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
- *   staged?: unknown }, vergeW: (q: any) => number,
+ *   eyes?: boolean, staged?: unknown }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -404,7 +404,12 @@ function lineW(view, ctx, pts, col, wid) {
     let prev = view.proj(...A);
     for (let j = 1; j <= n; j++) {
       const t = j / n, q = view.proj(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
-      if (q && prev) {
+      if (q && prev && view.sc.eyes && q.d < 25) { // (through a runner's own eyes: a stroke as thick as its far end is there was a slab)
+        const a = Math.max(0.3, (wid * prev.k) / 2), b = Math.max(0.3, (wid * q.k) / 2), flat = Math.abs(q.x - prev.x) >= Math.abs(q.y - prev.y) ? 1 : 0, up = 1 - flat;
+        ctx.fillStyle = col; ctx.beginPath();
+        ctx.moveTo(prev.x - a * up, prev.y - a * flat); ctx.lineTo(q.x - b * up, q.y - b * flat); ctx.lineTo(q.x + b * up, q.y + b * flat); ctx.lineTo(prev.x + a * up, prev.y + a * flat);
+        ctx.fill();
+      } else if (q && prev) {
         ctx.lineWidth = Math.max(0.6, wid * q.k);
         ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(q.x, q.y); ctx.stroke();
       }
@@ -594,7 +599,7 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
   // lane lines, stroked together; lane 1's inside line is the curb: white, raised, with a shadow inside it
   const kOf = (/** @type {number} */ k) => view.proj(...edge(a, -a.hw + k * lwA, 0.03))?.k ?? 1e6, k0 = kOf(1), k1 = kOf(nl);
   // (the head turned, or on a bend, those near the lens are seen across: as strips on the ground, for a stroke as thick as they are near came out as slabs)
-  const flat = d < 25 && (!!(/** @type {{ turned?: number }} */ (view).turned) || Math.max(k0, k1) > 1.5 * Math.min(k0, k1));
+  const flat = d < 25 && (!!(/** @type {{ turned?: number }} */ (view).turned) || !!sc.eyes || Math.max(k0, k1) > 1.5 * Math.min(k0, k1));
   ctx.beginPath();
   let kk = 0;
   for (let k = 1; k <= nl; k++) {

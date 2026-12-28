@@ -181,6 +181,7 @@ export class Scene {
     /** the head turned to a side (the behind view): -1 all the way left to 1 all the way right, -2 or 2 while a key turns it, -3 or 3 told to stay as far as it is */ this.gaze = 0;
     this.timeScale = 1; this.insetBottom = 0; this.hideBottom = 0;
     this.labels = 'auto';
+    /** the behind view through the eyes of the runner followed (firstPerson.js) */ this.eyes = false;
     /** @type {'side' | 'chase'} */ this.view = 'side'; // or 'chase': behind the followed runner
     /** @type {Particle[]} */ this.parts = [];
     /** @type {Drop[]} */ this.rain = [];
@@ -1381,6 +1382,7 @@ export class Scene {
     const show = [];
     for (const r of race.runners) {
       if (r._sx == null || r.s < s0 || r.s > s1) continue;
+      if (this.eyes && this.view === 'chase' && r === (this.follow ?? race.player ?? race.leader)) continue; // (it is through their eyes)
       if (r.isPlayer && (!many || rank.has(r))) show.push([r, 'player']);
       else if (r === this.rival) show.push([r, 'rival']);
       else if (this.highlightTeam && r.teamId === this.highlightTeam) show.push([r, 'team']);

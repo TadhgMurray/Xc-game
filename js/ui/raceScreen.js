@@ -1,7 +1,7 @@
 // The race view: canvas scene + broadcast HUD + controls for the player,
 // coaching calls for the manager, or a plain broadcast to watch.
 
-import { setView } from '../render/viewOpts.js';
+import { NEXT_VIEW, VIEW_NAME, cleanView, setView, showView, viewOf } from '../render/viewOpts.js';
 import { leaveMeet } from './aheadMeet.js';
 import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
@@ -56,12 +56,12 @@ import { SPEEDS, raceHtml, teamCtrls, watchCtrls, playerCtrls, keysHelp, doneHtm
 /** @typedef {Scene & { hideBottom?: number, fixedS?: number | null }} RaceScene */
 /** @typedef {'player' | 'watch' | 'coach' | 'manager'} Mode */
 /** @typedef {'dir' | 'finish' | 'leader' | 'team' | 'manual' | 'next' | 'prev'} Cam */
-/** @typedef {'chase' | 'side'} ViewKind */
+/** @typedef {import('../render/viewOpts.js').ViewPick} ViewKind */
 /** @typedef {'full' | 'hints' | 'none'} Assist */
 /**
  * @typedef {{ cam: Cam | null, camT: number, pickT: number, spectating: boolean, speed: number, paused: boolean, acc: number,
  *   lastEv: number, raf: number, ended: boolean, autoSlowed: boolean, backTo: number, boardT: number, panel: number, wordT: number, pressed: number, tab: string, playerDoneShown: boolean,
- *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: string, wxText?: string, ch?: number,
+ *   userSpeedAt: number, countdown: number, pendingCountdown?: boolean, contact: number, viewBefore?: ViewKind, wxText?: string, ch?: number,
  *   startOver?: boolean, roomT?: number | null, lasting?: Partial<Record<string, number>>, warm?: boolean, drawn?: boolean, raceMade?: boolean, warmMarked?: boolean, doneAt?: number,
  *   turnPaused?: boolean }} State
  * @typedef {{ app: App, race: Race, root: HTMLElement, scene: RaceScene, state: State, overlay: (html: string) => HTMLElement,
@@ -189,7 +189,7 @@ export class RaceView {
     this.scene = /** @type {RaceScene} */ (ahead ?? new Scene(cv));
     if (ahead) ahead.resize(); else this.scene.setRace(race);
     sound.begin(race);
-    this.setView(store.get('harrier.viewPick') === 'side' ? 'side' : 'chase');
+    this.setView(cleanView(store.get('harrier.viewPick')));
     this.coachR = this.followMine();
     this.state = initState(mode, opts.speed);
     this.lastFrame = performance.now();
@@ -295,14 +295,14 @@ export class RaceView {
   }
   /** @param {ViewKind} v @param {boolean} [pick] */
   setView(v, pick = false) {
-    if (pick && !FILM) this.scene.turnTo(v); else { this.scene.turning = 0; this.scene.view = v; }
+    showView(this.scene, v, pick && !FILM);
     if (pick) store.set('harrier.viewPick', v);
     const b = $('#h-view', this.root);
-    b.textContent = v === 'chase' ? 'Side view' : 'Behind';
-    b.classList.toggle('on', v === 'chase');
+    b.textContent = VIEW_NAME[NEXT_VIEW[v]]; // (what a press brings)
+    b.classList.toggle('on', v !== 'side');
     this.mp?.onView?.(v);
   }
-  flipView() { this.setView(this.scene.viewNext === 'chase' ? 'side' : 'chase', true); }
+  flipView() { this.setView(NEXT_VIEW[viewOf(this.scene, true)], true); }
   /** @param {number} s @param {boolean} [user] */
   setSpeed = (s, user = true) => {
     this.state.speed = s;
@@ -549,12 +549,12 @@ export class RaceView {
   finishCam(on, wasOn) {
     const { scene, state } = this;
     if (on) {
-      if (!wasOn) state.viewBefore = scene.view;
+      if (!wasOn) state.viewBefore = viewOf(scene);
       if (scene.view === 'chase') this.setView('side');
       scene.fixedS = this.race.D - 4;
     } else {
       scene.fixedS = null;
-      if (wasOn && state.viewBefore === 'chase') this.setView('chase');
+      if (wasOn && state.viewBefore && state.viewBefore !== 'side') this.setView(state.viewBefore);
     }
   }
   /** @param {Runner} r */
@@ -665,7 +665,7 @@ export class RaceView {
     ov.onclick = (e) => {
       const o = hit(e, '[data-o]')?.dataset.o;
       if (o === 'resume') this.togglePause();
-      else if (o === 'report') openReport({ screen: 'race', mode, course: race.course.id, div: race.div.short, t: Math.round(race.t), view: scene.view, style: scene.style });
+      else if (o === 'report') openReport({ screen: 'race', mode, course: race.course.id, div: race.div.short, t: Math.round(race.t), view: viewOf(scene), style: scene.style });
       else if (o === 'sim') { this.closeOverlay(); this.finishNow(); }
       else if (o === 'quit') { this.cleanup(); autoRest(race); if (this.opts.onQuit) this.opts.onQuit(); else this.app.home(); }
     };

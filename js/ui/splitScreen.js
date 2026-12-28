@@ -14,9 +14,12 @@
 import { esc, store, ordinal, fmtGap, fmtTime } from '../util.js';
 import { $, $opt, $canvas } from './screenTypes.js';
 import { Scene } from '../render/scene.js';
+import { NEXT_VIEW, cleanView, showView, viewOf } from '../render/viewOpts.js';
 import { drawMap } from '../render/overview.js';
 import { shortName } from '../sim/athlete.js';
 import { splitHand } from './viewHand.js';
+
+/** each view's own button says what it shows, short */ const SHORT = { chase: 'Behind', side: 'Side', eyes: '1st person' };
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Runner} Runner */
@@ -89,7 +92,7 @@ function splitBox(locals, panel, touch) {
   box.className = `split n${n}`;
   box.innerHTML = locals.map((P, i) => `<div class="sv" data-pi="${i}" style="--tag:${P.tag}"><canvas class="sv-cv"></canvas>
       <div class="sv-foot">${touch ? `<div class="sv-who"><b class="mp-tag">P${i + 1}</b><span class="sv-place num"></span></div>` : panel(P, i)}
-      <button class="cbtn sv-view" data-sview="${i}" title="This view: from behind or from the side"></button></div></div>`).join('')
+      <button class="cbtn sv-view" data-sview="${i}" title="This view: from behind, from the side or first person"></button></div></div>`).join('')
     + (n === 3 ? '<div class="sv sv-info"><canvas class="sv-map"></canvas><div class="sv-rows"></div></div>' : '');
   return box;
 }
@@ -102,7 +105,7 @@ function splitBox(locals, panel, touch) {
 function readySolo({ race, locals, views, main, box, root }, tick) {
   const P = lastIn(race, locals), v = P && views.find((x) => x.P === P);
   if (!v) return null;
-  main.view = v.sc.view; main.follow = P;
+  showView(main, viewOf(v.sc)); main.follow = P;
   if (tick % 3 || !main.warmUp()) return null;
   box.classList.add('solo'); root.classList.add('mp-solo'); v.cell.classList.add('on');
   return v;
@@ -154,7 +157,7 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
     /** @type {Scene & { hideBottom?: number }} */
     const sc = new Scene($canvas('canvas', cell), opts);
     sc.setRace(race);
-    sc.view = pick === 'side' || pick === 'chase' ? pick : main.view;
+    showView(sc, pick ? cleanView(pick) : viewOf(main));
     sc.follow = P; sc.zoom = sc.zoomTarget = main.zoomTarget;
     return { P, cell, foot: $('.sv-foot', cell), btn: $('.sv-view', cell), sc };
   });
@@ -174,11 +177,11 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
   };
   layout();
 
-  const label = () => views.forEach((v) => { const k = v.sc.view === 'side' ? 'Side' : 'Behind'; if (v.btn.textContent !== k) v.btn.textContent = k; });
+  const label = () => views.forEach((v) => { const k = SHORT[viewOf(v.sc)]; if (v.btn.textContent !== k) v.btn.textContent = k; });
   label();
 
   // what a view needs is made when it's first drawn
-  const remember = () => { if (solo) main.view = solo.sc.view; store.set('harrier.splitViews', views.map((v) => v.sc.view)); label(); };
+  const remember = () => { if (solo) showView(main, viewOf(solo.sc)); store.set('harrier.splitViews', views.map((v) => viewOf(v.sc))); label(); };
 
   return {
     /** each player's view */ get scenes() { return solo ? [main] : views.map((v) => v.sc); },
@@ -215,12 +218,12 @@ export function splitScreen({ race, root, scene: main }, locals, { panel, touch 
     /** @param {number} i */
     toggle(i) {
       const sc = views.at(i)?.sc; if (!sc) return;
-      sc.view = sc.view === 'chase' ? 'side' : 'chase';
+      showView(sc, NEXT_VIEW[viewOf(sc)]);
       remember();
     },
     // V (or the camera button): every view
     /** @param {View} view */
-    setAll(view) { for (const v of views) v.sc.view = view; remember(); },
+    setAll(view) { for (const v of views) showView(v.sc, view); remember(); },
     resize: layout,
     remove() {
       hand?.leave();

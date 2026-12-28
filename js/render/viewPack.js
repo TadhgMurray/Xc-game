@@ -13,7 +13,7 @@ import { clamp } from '../util.js';
 /** @typedef {import('../sim/types.js').Wind} Wind */
 /** @typedef {{ rain: number, kind: string, snowing: boolean, temp: number, wind: Wind, wet: number, snow: number, fog: number, dark: number }} Sky */
 /** how the page has the scene set, but for what goes with the places
- * @typedef {{ timeScale: number, gaze?: number, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
+ * @typedef {{ timeScale: number, gaze?: number, eyes?: boolean, zoomTarget: number, insetBottom: number, hideBottom: number, follow: SceneRunner | null, ghost: SceneRunner | null,
  *   fixedS: number | null }} Sets fixedS: where the side view stands still (raceScreen.js: at the finish) */
 /** @typedef {import('../sim/relay.js').Figure} Figure */
 /** @typedef {{ ath: SceneRunner['ath'], ph: { cs: number }, phase?: number }} Leg */
@@ -77,11 +77,11 @@ export function raceFrom(q) {
 export const roomFor = (race) => HEAD + race.runners.length * (EACH + ('figures' in race ? LEG + FIG * FIGS : 0)) + (BACK + AHEAD) * (race.track.lines ? BANDS + 1 : 1);
 
 /** The places now, into A. @param {Float64Array} A @param {SceneRace} race @param {Sets} set @param {number} dt how long since the last picture (s)
- * @param {{ see: boolean, high: boolean }} look viewOpts.js @param {boolean} [side] the side view, not the one from behind */
+ * @param {{ see: boolean, high: boolean, still?: boolean }} look viewOpts.js @param {boolean} [side] the side view, not the one from behind */
 export function pack(A, race, set, dt, look, side = false) {
   const { runners: R, order: O, track: tr } = race, f = set.follow, g = set.ghost, w = race.weather;
   A[0] = race.t; A[1] = dt; A[2] = set.timeScale; A[3] = set.zoomTarget; A[4] = set.insetBottom; A[5] = set.hideBottom;
-  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0); A[8] = tr.wet; A[26] = set.gaze ?? 0;
+  A[6] = f ? f.idx : -1; A[7] = (look.see ? 1 : 0) + (look.high ? 2 : 0) + (side ? 4 : 0) + (race.done ? 8 : 0) + (set.eyes ? 16 : 0) + (look.still ? 32 : 0); A[8] = tr.wet; A[26] = set.gaze ?? 0;
   if (g) { A[9] = g.s; A[10] = g.l; A[11] = g.v; A[12] = g.done ? 1 : 0; }
   if (w) {
     const st = w.state();
@@ -146,11 +146,11 @@ function unpackLegs(A, race, o) {
 const groundFrom = (s, n) => clamp(Math.floor(s) - BACK, 0, Math.max(0, n - BACK - AHEAD));
 
 /** Those places put on the race to draw and its scene. @param {Float64Array} A @param {SceneRace & { sky?: Sky }} race @param {Sets} set
- * @param {{ see: boolean, high: boolean }} look @returns {'side' | 'chase'} the view asked for */
+ * @param {{ see: boolean, high: boolean, still?: boolean }} look @returns {'side' | 'chase'} the view asked for */
 export function unpack(A, race, set, look) {
   const { runners: R, order: O, track: tr } = race, g = set.ghost, w = race.sky;
   race.t = A[0]; set.timeScale = A[2]; set.zoomTarget = A[3]; set.insetBottom = A[4]; set.hideBottom = A[5]; set.gaze = A[26];
-  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; race.done = (A[7] & 8) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
+  set.follow = R[A[6]] ?? null; look.see = (A[7] & 1) > 0; look.high = (A[7] & 2) > 0; look.still = (A[7] & 32) > 0; race.done = (A[7] & 8) > 0; set.eyes = (A[7] & 16) > 0; tr.wet = A[8]; set.fixedS = A[24] < 0 ? null : A[24];
   if (g) { g.s = A[9]; g.l = g.vl = A[10]; g.v = A[11]; g.done = A[12] > 0; }
   if (w) {
     w.rain = A[13]; w.kind = KINDS[A[14]] ?? 'rain'; w.snowing = A[15] > 0; w.temp = A[16]; w.wind.speed = A[17]; w.wind.to = A[18];

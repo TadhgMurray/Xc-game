@@ -28,6 +28,8 @@ import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
 import { closeIn, hallIn, hallNear, underRoof, inBarn, sunInto } from './barn.js';
 import { castleSite } from './castle.js';
 import { drawPanes } from './panes.js';
+import { aimEyes, ownArms } from './firstPerson.js';
+import { armModel } from './ownArms.js';
 import { VIEW } from './viewOpts.js';
 import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { coachFan, coachAt } from './coachFigure.js';
@@ -197,7 +199,7 @@ export class ChaseView {
   /** where each lamp stands, by its race meter (lampPlace) @type {Map<number, [number, number] | null> | undefined} */ _lampX;
   /** where each distance board stands: side, meters past the edge @type {Map<number, [number, number]> | undefined} */ _kmX;
   /** the camera's own yaw and pitch while a frame is drawn from art-grid copies of them */
-  yawS = 0; lift = 0; /** the head turned to a side: how far (radians, left more), how fast it turns, how far a held key has it going (0 to 1) */ turned = 0; turnV = 0; lookT = 0; pitchS = 0; snapped = false;
+  yawS = 0; lift = 0; /** how high the ground is under the eyes, eased (firstPerson.js; NaN: not yet) */ eyeZ = NaN; /** which lens the last frame was through */ wasEyes = false; /** the head turned to a side: how far (radians, left more), how fast it turns, how far a held key has it going (0 to 1) */ turned = 0; turnV = 0; lookT = 0; pitchS = 0; snapped = false;
   /** @type {boolean | null} openEnd's answer */ open = null;
   /** @type {[number, number] | null} the stretch of course in view this frame, from behind the camera to sMax */ span = null;
   lap = 1;
@@ -974,6 +976,8 @@ export class ChaseView {
     this.yaw -= this.turned || 0; // (the head's turn is on top of the camera's own way)
     const sc = this.sc, f = sc.follow ?? sc.race.player ?? sc.race.leader;
     if (sc.staged) return sc.staged.aim(this); // (the award ceremony: its own camera)
+    if (this.wasEyes !== sc.eyes) { this.wasEyes = sc.eyes; this.lastF = null; } // (from one lens to the other at once, not through the runner)
+    if (sc.eyes) { aimEyes(this, f, dt); this.turnHead(dt, sc.gaze ?? 0); this.yaw += this.turned; return f; }
     const near = closeIn(sc.track.features, f.s), cs = f.s - BACK * (1 - 0.45 * near), latT = this.laneOf(f), g = this.geom;
     const jump = this.lastF !== f || this.cs == null || Math.abs(cs - this.cs) > 40;
     this.lastF = f; this.cs = cs;
@@ -1074,6 +1078,7 @@ export class ChaseView {
     // a film: nothing is waited for there)
     if (this.glPre === undefined) { this.glPre = performance.now(); this.preDraw(); return false; }
     // (and meanwhile all that stands in it made ready, a few milliseconds a call)
+    if (this.sc.eyes && !armModel(Math.min(cap, 4))) return false;
     if (!this.rehearsed) { this.rehearsed = this.rehearse(performance.now(), Math.min(cap, 16)); return false; }
     // (and, with no graphics card, where that is the longest wait and nothing was rehearsed, who stands along the way)
     const stood = !this.glv?.softGL || !workerOn() || this.standSoon(performance.now(), Math.min(cap, 4));
@@ -1738,6 +1743,7 @@ export class ChaseView {
     if (mst) lay();
     ctx.globalAlpha = 1;
     if (rolled) this.unroll(ctx);
+    if (sc.eyes) ownArms(this, ctx, f, Hv, dt);
     this.s0 = cs; this.s1 = sMax;
   }
   /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had); lazy: its meshes are made
@@ -1901,6 +1907,7 @@ export class ChaseView {
     if (mst) lay();
     if (this.panes === undefined) { const L = this.structs.flatMap((s) => s.panes ?? []); this.panes = L.length ? L : null; }
     if (this.panes) drawPanes(this, rec, this.panes, F.fog);
+    if (sc.eyes && f) ownArms(this, rec, f, Hv, F.dt);
     gl.flush(ctx, true, sc.oneGo());
     ctx.globalAlpha = 1;
   }

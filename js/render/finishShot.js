@@ -16,7 +16,7 @@ const TURN = 0.3, STEP = 0.0002;
  */
 export function shootFinish(scene, r, bar) {
   const { race, cv } = scene, track = !!scene.course.track, was = { follow: scene.follow, rival: scene.rival, ghost: scene.ghost, team: scene.highlightTeam, tagged: scene.tagged, player: r.isPlayer, inset: scene.insetBottom };
-  scene.view = 'chase'; scene.follow = r; scene.rival = null; scene.ghost = null; scene.highlightTeam = null; scene.tagged = () => []; scene.insetBottom = bar; scene.hideBottom = 0; scene.timeScale = 1;
+  scene.view = 'chase'; scene.eyes = false; scene.follow = r; scene.rival = null; scene.ghost = null; scene.highlightTeam = null; scene.tagged = () => []; scene.insetBottom = bar; scene.hideBottom = 0; scene.timeScale = 1;
   r.isPlayer = false;
   for (const x of race.runners) x.vl = x.l;
   const ch = scene.chase, { snap, unsnap } = ch ?? {};

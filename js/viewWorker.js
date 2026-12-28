@@ -65,7 +65,7 @@ const DO = {
     const [{ preloadChase }, , , , , { loadLidar }, , , { warmWorkers }] = await code;
     loadLidar(id); preloadChase(); warmWorkers();
   },
-  /** @param {{ n: number, bar: number, early: boolean, land: boolean, view: Scene['view'], clouds: ImageData | null, kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement,
+  /** @param {{ n: number, bar: number, early: boolean, land: boolean, view: Scene['view'], eyes: boolean, clouds: ImageData | null, kept: Record<string, string | null>, win: number[], dpr: number, cv: HTMLCanvasElement,
    *   W: number, H: number, q: Picture }} m */
   async start(m) {
     const [{ Scene }, pk, { VIEW }, , { stopAhead }, , , { dropBaked, lookedAt }] = await code;
@@ -77,23 +77,23 @@ const DO = {
     sized(m.cv, m.W, m.H);
     // (it makes the other view's pieces before the gun as the page would: their colors are kept from the palette, and the ground shows it)
     scene = new Scene(m.cv, { hardClip: true, clouds: m.clouds });
-    scene.view = m.view;
+    scene.view = m.view; scene.eyes = m.eyes;
     scene.insetBottom = bar; scene.landOnly = m.land;
     race = P.raceFrom(m.q);
     if (early) lookedAt(race.course.id, () => scene.setRace(race)); else scene.setRace(race);
     await ready(m.n);
   },
   /** a split screen's race @param {{ kept: Record<string, string | null>, win: number[], dpr: number, q: Picture,
-   *   views: { cv: HTMLCanvasElement, W: number, H: number, bar: number, view: Scene['view'], art: number, clouds: ImageData | null, res?: number, reach?: number, near?: number }[] }} m */
+   *   views: { cv: HTMLCanvasElement, W: number, H: number, bar: number, view: Scene['view'], eyes: boolean, art: number, clouds: ImageData | null, res?: number, reach?: number, near?: number }[] }} m */
   async split(m) {
     const [{ Scene }, pk, { VIEW }] = await code;
     P = pk; look = VIEW; settle(m.kept);
     Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
     race = P.raceFrom(m.q);
-    views = m.views.map(({ cv, W, H, bar: b, view, art, clouds, ...o }) => {
+    views = m.views.map(({ cv, W, H, bar: b, view, eyes, art, clouds, ...o }) => {
       sized(cv, W, H);
       const s = /** @type {Scene} */ (new Scene(cv, { ...o, hardClip: true, clouds, shared, artW: () => art }));
-      s.view = view; s.insetBottom = b; s.setRace(race);
+      s.view = view; s.eyes = eyes; s.insetBottom = b; s.setRace(race);
       return s;
     });
     scene = views[0];
@@ -126,11 +126,11 @@ const DO = {
     }
     return ready(m.n);
   },
-  /** its race is on @param {{ n: number, W: number, H: number, dpr: number, view: Scene['view'], clouds: ImageData | null }} m */
+  /** its race is on @param {{ n: number, W: number, H: number, dpr: number, view: Scene['view'], eyes: boolean, clouds: ImageData | null }} m */
   async on(m) {
     const [, , , , { stopAhead }, , , { raced }] = await code;
     stopAhead(); early = false; scene.landOnly = false; raced(race.course.id);
-    scene.view = m.view; scene.opts.clouds = m.clouds;
+    scene.view = m.view; scene.eyes = m.eyes; scene.opts.clouds = m.clouds;
     if (scene.W !== m.W || scene.H !== m.H || devicePixelRatio !== m.dpr) DO.size(m);
     return ready(m.n);
   },

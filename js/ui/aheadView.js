@@ -10,6 +10,7 @@ import { dropBaked, lookedAt, raced } from '../render/bakeCache.js';
 import { cutWork, dropEarly, workerOn } from '../render/buildPool.js';
 import { dropPlanted } from '../render/planted.js';
 import { Scene } from '../render/scene.js';
+import { showView } from '../render/viewOpts.js';
 import { raceDay, ratingSteps } from '../sim/rating.js';
 import { routeSteps } from '../sim/route.js';
 import { startOf } from '../sim/startWidth.js';
@@ -118,16 +119,18 @@ export function beginRace({ course, D, n }, make, still, mode) {
   setTimeout(on, 0);
 }
 /** the last begun @type {number} */ let turn = 0;
+/** first person picked: its arms are made then too */
+const eyesOn = () => store.get('harrier.viewPick') === 'eyes';
 /** @param {Race} race @param {() => boolean} still @param {string} mode */
 function start(race, still, mode) {
   if (mode === 'player' && farAble(race)) {
-    try { keep(new FarView(race, { W: window.innerWidth, H: window.innerHeight, bar: barFor(race, mode), early: true, land: small() }), still); return; } catch (e) { console.warn('view worker unavailable', e); }
+    try { keep(new FarView(race, { W: window.innerWidth, H: window.innerHeight, bar: barFor(race, mode), early: true, land: small(), eyes: eyesOn() }), still); return; } catch (e) { console.warn('view worker unavailable', e); }
   }
   const cv = document.createElement('canvas'), W = window.innerWidth, H = window.innerHeight;
   cv.className = 'race-cv';
   sized(cv, W, H);
   const scene = new Scene(cv);
-  scene.view = 'chase'; scene.landOnly = small();
+  showView(scene, eyesOn() ? 'eyes' : 'chase'); scene.landOnly = small();
   scene.insetBottom = barFor(race, mode);
   lookedAt(race.course.id, () => { scene.setRace(/** @type {any} */ (race)); });
   keep(scene, still);

@@ -199,6 +199,7 @@ export function drawRope(g, v, { P: R, o, st }, c, dd, fog, M) {
   if (!direct(g, v, fog)) return false;
   if (g.out(R[o + 2 * st], R[o + 2 * st + 1], R[o + 2 * st + 2], st)) return true;
   const { cam, F, cy_: cy, sy_: sy, cp_: cp, sp_: sp } = v, P = ROPE_PX;
+  if (v.sc.eyes) return nearRope(g, v, { P: R, o, st }, c, dd, fog, M);
   let n = 0, k0 = 0, d0 = 0;
   for (let i = o, e = o + 5 * st; i < e; i += st) {
     const dx = R[i] - cam.x, dy = R[i + 1] - cam.y, dz = R[i + 2] - cam.z, fwd = dx * cy + dy * sy, d = fwd * cp - dz * sp;
@@ -222,6 +223,33 @@ export function drawRope(g, v, { P: R, o, st }, c, dd, fog, M) {
     X0 = X1; Y0 = Y1;
   }
   strip(g, n / 2 - 1, col, a, dd);
+  return true;
+}
+/**
+ * A length of rope seen through a runner's own eyes, an arm's length off: as thick at each of its points as it is there (one thickness a length
+ * was a step at every join), and cut at the lens where it goes by. drawRope's own otherwise.
+ * @param {GroundGL} g @param {View} v @param {{ P: ArrayLike<number>, o: number, st: number }} it @param {number} c @param {number} dd @param {any} fog @param {ArrayLike<number>} M
+ */
+// eslint-disable-next-line max-params -- drawRope's
+function nearRope(g, v, { P: R, o, st }, c, dd, fog, M) {
+  const { cam, F, cy_: cy, sy_: sy, cp_: cp, sp_: sp } = v, A = Math.abs(M[0]) || 1;
+  let m = 0, d0 = 0, r0 = 0, u0 = 0, had = false, a = 1, at = 0;
+  for (let i = o, e = o + 5 * st; i < e; i += st) {
+    const dx = R[i] - cam.x, dy = R[i + 1] - cam.y, dz = R[i + 2] - cam.z, fwd = dx * cy + dy * sy, d = fwd * cp - dz * sp, r = dx * sy - dy * cy, u = fwd * sp + dz * cp;
+    if (had && (d >= NEAR || d0 >= NEAR)) {
+      const t0 = d0 < NEAR ? (NEAR - d0) / (d - d0) : 0, t1 = d < NEAR ? (NEAR - d0) / (d - d0) : 1, da = d0 + (d - d0) * t0, db = d0 + (d - d0) * t1;
+      const xa = M[0] * (v.cx + ((r0 + (r - r0) * t0) * F) / da) + M[4], ya = M[3] * (v.cyS - ((u0 + (u - u0) * t0) * F) / da) + M[5];
+      const xb = M[0] * (v.cx + ((r0 + (r - r0) * t1) * F) / db) + M[4], yb = M[3] * (v.cyS - ((u0 + (u - u0) * t1) * F) / db) + M[5];
+      const wa = Math.max(1, (0.016 * F * A) / da) / 2, wb = Math.max(1, (0.016 * F * A) / db) / 2;
+      if (!m) { at = da; const px = (0.016 * F * A) / da; a = px < 1 ? Math.max(0.18, px, clamp((45 - da) / 25, 0, 1)) : 1; }
+      v.sc.steady.line(Math.round(xa), Math.round(ya), Math.round(xb), Math.round(yb), Math.max(1, Math.round(wa * 2)));
+      if (Math.abs(xb - xa) >= Math.abs(yb - ya)) corners(m, xa, ya - wa, xb, yb - wb, xb, yb + wb, xa, ya + wa);
+      else corners(m, xa - wa, ya, xb - wb, yb, xb + wb, yb, xa + wa, ya);
+      m++;
+    }
+    d0 = d; r0 = r; u0 = u; had = true;
+  }
+  if (m) strip(g, m, hazy(c, at, /** @type {{ sky: number }} */ (g.kept).sky, fog), a, dd);
   return true;
 }
 /** a rope's points on the picture */ const ROPE_PX = new Float64Array(10);
