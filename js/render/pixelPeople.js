@@ -31,7 +31,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /** @typedef {{ cache: Lately<string, Sprite>, px: number, store: PixelStore, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
- * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
+ * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, blocks?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
  *   art: { width: number, height: number } | null, eyes?: boolean, quant?: { keep(c: number): void, has(c: number): boolean } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
@@ -365,8 +365,8 @@ export class PixelPeople {
   sizeFor(r, kArt) { return kArt >= 12 && this.sc.timeScale <= 4 && (r.isPlayer || r === this.sc.follow) ? Math.round(kArt) : pband(kArt); }
   /** supersampling for a bake: 1x for mid/large sprites (which have pixels to spare) so more fit the frame budget @param {number} k */
   ss(k) {
-    const ss = k > 24 ? 1 : 2;
-    return { ss, cover: ss };
+    const b = this.sc.blocks ?? 1, ss = k / b > 24 ? 1 : 2;
+    return { ss, cover: ss, b };
   }
   /** @param {Iterable<number>} cols */
   keep(cols) { const q = this.sc.quant; if (q) for (const c of cols) q.keep(c); }

@@ -9,7 +9,8 @@ import { bakedKey, groundTiles } from './chaseScenery.js';
 import { lineSteps, skyPanoSteps, treeSpriteSteps } from './chaseBaked.js';
 import { themeIn } from './light.js';
 import { dayCourse } from './dayLook.js';
-import { artScale, styleFrom } from './pixel.js';
+import { artScale, fineScale, styleFrom } from './pixel.js';
+import { sharpOk } from './gpuQuant.js';
 import { treeKindsOf } from './backdrop.js';
 import { Scene } from './scene.js';
 
@@ -34,7 +35,7 @@ export function* picturesAhead(course, hour = 'day', wx = null) {
   // (as Scene.resize has it, for a race across the whole window)
   const W = at?.W ?? win[0], dpr = Math.min(win[2], 2), { id } = course, theme = themeIn(course.theme, hour);
   const sc = Object.assign(Object.create(Scene.prototype), { course, theme, style: styleFrom(store.get('harrier.gfx')), gfx: 'real', pixel: true,
-    dpr: dpr / artScale(W, dpr, win[1]), seed: hashStr(id), sunDir: theme.sun[0] < 0.5 ? -1 : 1, ctx: document.createElement('canvas').getContext('2d') });
+    dpr: dpr / Math.min(artScale(W, dpr, win[1]), sharpOk() ? fineScale(W, dpr, win[1]) : Infinity), seed: hashStr(id), sunDir: theme.sun[0] < 0.5 ? -1 : 1, ctx: document.createElement('canvas').getContext('2d') });
   const bk = bakedKey(sc), scn = /** @type {any} */ ({ sc, th: theme, real: true, seed: sc.seed, bk });
   const kinds = treeKindsOf(theme);
   yield* bakeAhead(`tiles|${bk}`, id, groundTiles(sc));

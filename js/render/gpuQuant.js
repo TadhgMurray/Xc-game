@@ -123,6 +123,9 @@ export function gpuQuantOk() {
   return ok;
 }
 
+/** whether the picture is as sharp as the screen (pixel.js fineScale); ?sharp: so without a graphics card too (tools/film.cjs) */
+export const sharpOk = () => gpuQuantOk() || (typeof location !== 'undefined' && /[?&]sharp\b/.test(location.search));
+
 /** the table index of color 0xRRGGBB @param {number} rgb */
 const cellOf = (rgb) => {
   const r = (rgb >>> 18) & 63, g = (rgb >>> 10) & 63, b = (rgb >>> 2) & 63;

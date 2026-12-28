@@ -40,6 +40,15 @@ export function artScale(cssW, dpr = 1, cssH = 0) {
   return Math.min(was, Math.max(near, Math.ceil(dpr * Math.sqrt((cssW * cssH) / MOST))));
 }
 
+/** the most dots a picture on a graphics card is drawn with (a 2560 px screen's own; a 4K one's go in fours) */
+const FINEST = 3.8e6;
+/** the same for a picture as sharp as the screen is: a dot of it to a CSS pixel, where there is a graphics card to paint so many (gpuQuant.js); artScale's still says how
+ * big people are in the side view @param {number} cssW @param {number} dpr @param {number} cssH */
+export const fineScale = (cssW, dpr, cssH) => Math.max(1, Math.floor(dpr), Math.ceil(dpr * Math.sqrt((cssW * cssH) / FINEST)));
+/** how many of those dots a square of a person is across: people are pixel art still, of about as many squares on every screen
+ * @param {number} cssW @param {number} dpr @param {number} cssH @param {number} A fineScale */
+export const peopleBlocks = (cssW, dpr, cssH, A) => Math.max(1, Math.round((Math.max(cssW, cssH * TALL) * dpr) / A / 800));
+
 /** @type {RGB} */
 const COOL = [22, 28, 48], WARM = [255, 243, 204];
 /**

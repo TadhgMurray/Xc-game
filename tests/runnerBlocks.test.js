@@ -2,7 +2,7 @@
 // pixelPeople.js sizeFor): by the width alone somebody just ahead was 57 of them tall in one window, 71 in another and 52 on a phone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { artScale } from '../js/render/pixel.js';
+import { artScale, fineScale, peopleBlocks } from '../js/render/pixel.js';
 const { PixelPeople } = await import('../js/render/pixelPeople.js');
 
 /** how many art pixels tall the runner just ahead comes out (ChaseView.lens; an upright phone's panel covers nearly half of its height)
@@ -34,4 +34,11 @@ test('your own runner is baked at the size they are, so close to it that none of
   assert.ok(steps > 100);
   sc.follow = them; assert.equal(pp.sizeFor(them, 41.2), 41); sc.follow = null;
   sc.timeScale = 8; assert.equal(pp.sizeFor(you, 41.2), pp.sizeFor(them, 41.2));
+});
+
+test('on a graphics card the picture is as sharp as the screen, and people are squares of about as many to a screen still', () => {
+  for (const [W, H, dpr, A, b] of [[1920, 1080, 1, 1, 2], [2560, 1440, 1, 1, 3], [3840, 2160, 1, 2, 2], [1440, 900, 2, 2, 2], [1366, 768, 1, 1, 2], [390, 844, 3, 3, 1]]) {
+    assert.equal(fineScale(W, dpr, H), A, `${W} at ${dpr}`); assert.equal(peopleBlocks(W, dpr, H, A), b, `${W} at ${dpr}`);
+    assert.ok(fineScale(W, dpr, H) <= artScale(W, dpr, H));
+  }
 });

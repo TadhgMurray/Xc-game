@@ -19,6 +19,8 @@ export function wetness(weather, still) {
   if (peak > 0) PEAK.set(weather, peak);
   return (1 - Math.exp(-4.2 * Math.max(rain, peak * 0.75))) * (1 - clamp(w.snow * 3, 0, 1));
 }
+/** how far the ground is soaked through (Weather.wet), 0 to 1: a long hard rain's work @param {any} weather */
+export const soaked = (weather) => clamp(((weather?.state().wet ?? 0) - 0.45) / 0.4, 0, 1);
 /** the ground runners are seen in */ const HARD = new Set(['paved', 'track']);
 /** how clearly a runner is seen in the ground they run on, 0 to 1 @param {number} wet @param {string} terr @param {number} d how far off (m) */
 export const seenBelow = (wet, terr, d) => (wet > 0.05 && d < 28 && HARD.has(terr) ? 0.5 * wet * clamp((28 - d) / 10, 0, 1) : 0);
@@ -27,13 +29,16 @@ export const seenBelow = (wet, terr, d) => (wet > 0.05 && d < 28 && HARD.has(ter
 /** the share of its own tile the course's grass is short of on its line, which tells the wet's program where they run */ export const TROD = 0.08;
 
 const SHINE = `
-uniform float uMud; // (the course only: how far the rain has turned what is run on to mud)
+uniform float uMud; // (the course only: how far the rain has turned what is run on to mud; over 1, how far the ground is soaked through as well)
 uniform sampler2D tPool;
 float wetMud = 0.0; // (how much of it is mud there: water stands on that sooner)
 vec3 mudOf(vec3 c, inout vec4 w, float in_) {
   float soil = clamp(w.y + w.z, 0.0, 1.0), grass = step(0.2, w.x), lay = textureLod(tPool, vP.xy * 0.015625, 0.0).r, fine = textureLod(tPool, vP.xy * 0.11, 0.0).r;
-  float line = grass > 0.5 ? clamp((1.0 - w.x - soil) / ${TROD.toFixed(2)}, 0.0, 1.7) * 0.62 + 0.3 * min(w.z * 2.0, 1.0) : step(0.2, soil) * smoothstep(0.1, 1.1, in_) * 0.95;
-  float k = uMud * smoothstep(0.0, 0.16, line * (0.6 + 0.65 * uMud) - (lay * 0.45 + fine * 0.55) * 1.05 + 0.2);
+  float line = grass > 0.5 ? clamp((1.0 - w.x - soil) / ${TROD.toFixed(2)}, 0.0, 1.7) * 0.62 + 0.3 * min(w.z * 2.0, 1.0) : step(0.2, soil) * smoothstep(0.1, 2.6, in_) * 0.95;
+  // (the way that is run the most goes first; the rest of the course only once it has rained hard for a long while)
+  float mud = min(uMud, 1.0), soaked = clamp(uMud - 1.0, 0.0, 1.0), most = grass > 0.5 ? smoothstep(0.62, 0.95, line) : smoothstep(0.55, 0.9, line);
+  line *= mix(0.42 + 0.58 * most, 1.0, soaked);
+  float k = mud * smoothstep(0.0, 0.16, line * (0.6 + 0.65 * mud) - (lay * 0.45 + fine * 0.55) * 1.05 + 0.2);
   if (k <= 0.0) return c;
   vec4 t = texture(t2, vec2(vT.x, -vT.y));
   float near = 1.0 - smoothstep(25.0, 90.0, vD);

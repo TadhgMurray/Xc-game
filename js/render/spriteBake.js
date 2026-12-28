@@ -50,19 +50,34 @@ function boxOf(px, w, h) {
   return true;
 }
 
+/** the same made of squares b pixels wide, where the picture around it is drawn finer than people are (pixel.js peopleBlocks)
+ * @param {number[]} box @param {number} b @param {DrawFine} draw @param {{ ss: number, cover: number, b?: number }} o @param {number} sunDir @param {import('./pixelStore.js').PixelStore} [store]
+ * @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }} */
+// eslint-disable-next-line max-params -- as spritePixels
+function inBlocks([w, h, ox, oy], b, draw, o, sunDir, store) {
+  const small = [Math.ceil(w / b), Math.ceil(h / b), Math.floor(ox / b), Math.floor(oy / b)];
+  const at = spritePixels(small, 1, (x, X, Y, f) => { x.save(); x.scale(1 / b, 1 / b); draw(x, X * b, Y * b, f); x.restore(); }, { ss: o.ss, cover: o.cover }, sunDir);
+  const [x0, y0, x1, y1] = at.cut ?? [0, 0, 0, 0], sw = x1 - x0, dx = ox - small[2] * b, dy = oy - small[3] * b;
+  const cut = [Math.min(w, x0 * b + dx), Math.min(h, y0 * b + dy), Math.min(w, x1 * b + dx), Math.min(h, y1 * b + dy)], W = cut[2] - cut[0], H = cut[3] - cut[1];
+  const px = store ? store.take(W * H).fill(0) : new Uint32Array(W * H);
+  for (let y = 0; y < H; y++) { const q = Math.floor(y / b) * sw, z = y * W; for (let x = 0; x < W; x++) px[z + x] = at.px[q + Math.floor(x / b)]; }
+  return { px, pp: px, cut };
+}
 /** a sprite's shaded pixels before their outline, kept from bake to bake */
 let SHADED = new Uint32Array(4096);
 /**
  * A sprite's pixels (fine) and its proxy's (art pixels): drawn, shaded and outlined, the first two in scratch arrays
  * kept bake to bake, only the outlined pixels kept. box [w, h, ox, oy] art pixels, f fine pixels to one.
- * @param {number[]} box @param {number} f @param {DrawFine} draw @param {{ ss: number, cover: number }} o
+ * @param {number[]} box @param {number} f @param {DrawFine} draw @param {{ ss: number, cover: number, b?: number }} o
  * At f 1 the two are one array, of only the box cut [x0, y0, x1, y1) of the picture, the rest being empty: over half of a
  * runner's or a fan's is, and thousands are kept.
  * @param {number} sunDir @param {import('./pixelStore.js').PixelStore} [store] where that array is had from (f 1), else a new one
  * @returns {{ px: Uint32Array, pp: Uint32Array, cut?: number[] }}
  */
 // eslint-disable-next-line max-params -- the page's own, and where to put it
-export function spritePixels([wc, hc, ox, oy], f, draw, o, sunDir, store) {
+export function spritePixels(box, f, draw, o, sunDir, store) {
+  if (o.b && o.b > 1 && f === 1) return inBlocks(box, o.b, draw, o, sunDir, store);
+  const [wc, hc, ox, oy] = box;
   const w = wc * f, h = hc * f;
   const { px: raw, own } = bakeTemp(w, h, (/** @type {CanvasRenderingContext2D} */ x) => draw(x, ox * f, oy * f, f), o);
   if (SHADED.length < w * h) SHADED = new Uint32Array(Math.max(w * h, SHADED.length * 2));

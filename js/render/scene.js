@@ -8,13 +8,13 @@ import { lightClouds, soften, lightLeak } from './realism.js';
 import { kitFor, roundRect } from './runner.js';
 import { same, waitOff } from './buildPool.js';
 import { shortName } from '../sim/athlete.js';
-import { GpuQuant, gpuQuantOk } from './gpuQuant.js';
+import { GpuQuant, gpuQuantOk, sharpOk } from './gpuQuant.js';
 import { ONE_GL, OneGL } from './oneGL.js';
 import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, fineScale, peopleBlocks, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { wetShades } from './wetTrack.js';
@@ -216,7 +216,7 @@ export class Scene {
     this.sub = [0, 0];
     /** the side view's far country held still behind the course */ this.far = new FarStill();
     /** the runners held still on the screen */ this.steady = new SteadyPeople();
-    this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; this.fine = 1; this.basePpm = 0;
+    this.W = 0; this.H = 0; this.dpr = 1; this.devDpr = 1; this.artPx = 1; /** what it would be with no graphics card (pixel.js artScale) */ this.boldPx = 1; this.fine = 1; /** @type {number} */ this.blocks = 1; this.basePpm = 0;
     this.baseY = 0; this.horizonY = 0; this.farTreeBase = 0; this.topDepth = 0; this.skyFor = -1;
     /** @type {HTMLCanvasElement | null} */ this.art = null;
     /** @type {PixelPeople | null} */ this.pp = null;
@@ -379,19 +379,21 @@ export class Scene {
     this.out = ctx2d(this.cv);
     if (this.pixel) this.artCanvas(dpr);
     else { this.ctx = this.out; this.art = null; this.pp = null; }
-    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H, this.artPx / dpr) * (this.opts.near ?? 1);
+    this.basePpm = basePpm(this.hasRace && !!this.course.track, this.pixel, W, H, this.boldPx / dpr) * (this.opts.near ?? 1);
     if (this.hasRace) this.buildLayers();
   }
   /** the pixel style's canvas of art pixels @param {number} dpr */
   artCanvas(dpr) {
-    const A = (this.artPx = this.opts.artW ? artScale(this.opts.artW(), dpr) : artScale(this.W, dpr, this.H)),
+    // (as sharp as the screen where there is a graphics card; in the dots it had, big ones, where the page has to paint them itself)
+    const whole = this.opts.artW?.(), w = whole ?? this.W, h = whole ? whole * 0.56 : this.H, bold = (this.boldPx = whole ? artScale(whole, dpr) : artScale(w, dpr, h));
+    const A = (this.artPx = sharpOk() ? Math.min(bold, fineScale(w, dpr, h)) : bold),
       art = (this.art ??= document.createElement('canvas'));
     this.dpr = dpr / A;
     art.width = Math.ceil(this.cv.width / A); art.height = Math.ceil(this.cv.height / A);
     this.ctx = this.artCtx(art);
     // people are drawn on the same art grid as the world: true pixel art in both views, and a
     // sprite costs a ninth of a finer grid's to bake and put down (fineFactor stays for tools)
-    this.fine = 1;
+    this.fine = 1; /** and made of squares this many of its pixels wide */ this.blocks = A < bold ? peopleBlocks(w, dpr, h, A) : 1;
     this.pp = new PixelPeople(this);
   }
   /** a canvas of art pixels' context @param {HTMLCanvasElement} c */
@@ -402,13 +404,14 @@ export class Scene {
     // no line thinner than an art pixel: a hairline was blended away to dashes by the palette pass,
     // and the dashes crawled as the view moved (tapes, lane lines, outlines)
     const lw = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'lineWidth');
+    const wide = () => this.blocks;
     if (lw?.get && lw.set) {
       const { get, set } = lw;
       Object.defineProperty(ctx, 'lineWidth', {
         configurable: true,
         get() { return get.call(this); },
         // (a line 2 px or more wide is never under an art pixel at the scales drawn: no matrix made for it)
-        set(v) { set.call(this, v >= 2 ? v : Math.max(v, 1 / (Math.abs(this.getTransform().a) || 1))); },
+        set(v) { set.call(this, v >= 2 ? v : Math.max(v, wide() / (Math.abs(this.getTransform().a) || 1))); },
       });
     }
     return ctx;

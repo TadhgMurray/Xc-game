@@ -42,15 +42,16 @@ const srv = http.createServer((q, s) => {
   // --worker 1: the sprites from their workers, as players have them, the answers let in all together after each frame filmed, so that each comes at
   // the same step in every run; --lag n: n steps to each frame filmed, so they come up to n steps late. Two builds filmed so can be compared pixel by
   // pixel (with --detclock 1 --noticker 1), a build being the same as itself
+  // --sharp 1: the picture as sharp as on a computer with a graphics card
   // --noworker 1: everything worked out on the page, in its turn (a worker's answer comes a frame sooner or later from run to run)
   if (opt('noworker', '')) await pg.addInitScript(() => { delete (/** @type {any} */ (globalThis)).Worker; });
   if (opt('detclock', '')) await pg.addInitScript(() => { let c = 0; performance.now = () => (c += 0.02); });
   const errs = [];
   pg.on('pageerror', (e) => errs.push(e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(`http://127.0.0.1:${port}/?film${opt('worker', '') ? '&worker' : ''}`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
+  await pg.goto(`http://127.0.0.1:${port}/?film${opt('worker', '') ? '&worker' : ''}${opt('sharp', '') ? '&sharp' : ''}`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
-  if (opt('wx', '')) await pg.evaluate(([c, wx]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, wx, hour: 'midday' })), [course, opt('wx', '')]); // --wx heavy: the weather picked
+  if (opt('wx', '')) await pg.evaluate(([c, wx, hour]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, wx, hour })), [course, opt('wx', ''), opt('hour', 'midday')]); // --wx heavy: the weather picked, --hour night: and the hour with it
   if (opt('field', '') === '200' || opt('div', '')) await pg.evaluate(([c, div]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div, field: 'champ' })), [course, opt('div', 'colM')]);
   await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)

@@ -39,7 +39,7 @@ import { Traffic, BOX, ROAD } from './chaseRoads.js';
 import { TROD } from './wetGround.js';
 import { WATER_STEPS, waterOf } from './skyFill.js';
 import { joined, meshOf, meshOfSteps, triangles } from './solids.js';
-import { LastLand, POROUS, WET_UNIFORMS, wetness, wetShader } from './wetGround.js';
+import { LastLand, POROUS, WET_UNIFORMS, soaked, wetness, wetShader } from './wetGround.js';
 import { drapeSteps, liftBy, wayOf } from './drape.js';
 import { besidePath, mappedGround, mappedLines, onMapped } from './mapped.js';
 import { gridLodPick, GridIndex } from './groundLod.js';
@@ -302,10 +302,10 @@ void main() {
   // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
   float t = 0.34 + 0.6 * g * g * g * g;
   t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + r * 0.25)));
-  t = mix(t + r * 0.5, 1.0, haze);
+  t = mix(t + r * 0.62, 1.0, haze);
   // (light caught on the ripples, here and there and gone again; never finer than the picture has pixels)
   float q = exp2(floor(log2(max(0.25, 3.0 * px)))), gl = swell(vP.xy * vec2(1.0, 1.0) / q + uTime * vec2(0.9, 0.5)) * swell(vP.yx / (q * 1.7) - uTime * 0.6);
-  t = max(t, smoothstep(0.62, 0.74, gl) * (0.95 - 0.35 * smoothstep(40.0, 160.0, D)));
+  t = max(t, smoothstep(0.58, 0.7, gl) * (1.0 - 0.35 * smoothstep(40.0, 160.0, D)));
   vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
   float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
   t += on * (0.2 + 0.7 * smoothstep(0.24 - on * 0.3, 0.42 - on * 0.3, n));
@@ -3074,7 +3074,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       if (W) gl.uniform1f(W.uEdge, m.thin ? 1 : 0);
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.uniform1f(q.uWorn, m.worn ? 1 : 0);
-      if (wetP && m.wets) gl.uniform1f(q.uMud, m.of === 'course' ? clamp((wet - 0.3) * 1.6, 0, 1) : 0);
+      if (wetP && m.wets) gl.uniform1f(q.uMud, m.of === 'course' ? clamp((wet - 0.3) * 1.6, 0, 1) * (1 + soaked(v.sc.race.weather)) : 0);
       if (m.worn) {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);
