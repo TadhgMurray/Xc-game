@@ -83,7 +83,7 @@ function piece(S, kind, h, Q, name, clear) {
           let t0 = j / m, t1 = (j + e) / m, z0 = 0.06, z1 = h;
           if (t0 < 0) { z0 += (h - z0) * (-t0 / (t1 - t0)); t0 = 0; }
           if (t1 > 1) { z1 = z0 + (z1 - z0) * ((1 - t0) / (t1 - t0)); t1 = 1; }
-          if (t1 - t0 > 0.01) S.beam(at(d > 0 ? t0 : 1 - t0, z0), at(d > 0 ? t1 : 1 - t1, z1), 0.012, 0.012, c, true, 0.35);
+          if (t1 - t0 > 0.01) S.wire(at(d > 0 ? t0 : 1 - t0, z0), at(d > 0 ? t1 : 1 - t1, z1), 0.012, c, 0.35);
         }
       }
     }

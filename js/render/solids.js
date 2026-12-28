@@ -144,6 +144,15 @@ export class Solids {
     });
     this.loft([ring(a), ring(b)], col, { fine });
   }
+  /** a wire of an upright fence from a to b, w wide: flat in the fence, seen from both its sides, a third of what a beam takes to draw
+   * @param {P3} a @param {P3} b @param {number} w @param {string} col @param {number} gap */
+  wire(a, b, w, col, gap) {
+    const [dx, dy, dz] = sub(b, a), f = Math.hypot(dx, dy), l = Math.hypot(f, dz); if (l < 1e-4) return;
+    const x = f > 1e-4 * l ? (-dx * dz) / f / l * w / 2 : w / 2, y = f > 1e-4 * l ? (-dy * dz) / f / l * w / 2 : 0, z = (f / l) * w / 2;
+    const at = (/** @type {P3} */ q, /** @type {number} */ k) => /** @type {P3} */ (/** @type {unknown} */ ([q[0] + x * k, q[1] + y * k, q[2] + z * k, x * k, y * k, z * k, gap]));
+    const q = [at(a, -1), at(b, -1), at(b, 1), at(a, 1)];
+    this.face(q, col, true, false); this.face(q.slice().reverse(), col, true, false);
+  }
 }
 /** @param {P3} a @param {P3} b @returns {P3} */
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
