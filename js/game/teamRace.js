@@ -23,6 +23,7 @@ import {
   schoolOf, mpOf, PART_NAME,
 } from './teamCareer.js';
 import { at, ATTR } from './netCheck.js';
+import { easyFor } from './easyMeets.js';
 
 /**
  * @typedef {import('./career.js').Career} Career
@@ -198,7 +199,7 @@ export function newInputs(def, rows, g, div, {
     const ents = raceEntries(def, rows, g, div, sheets);
     if (!ents) return null;
     const seed = (def.seed ^ hashStr(`${def.code}:${g}:${div}`)) >>> 0;
-    return { v: 1, g, div, seed, ents, players: players.filter((u) => at(ents, u)?.out === 0), live, at: now, by };
+    return { v: 1, g, div, seed, ez: 1, ents, players: players.filter((u) => at(ents, u)?.out === 0), live, at: now, by };
   }
   const tr = trackEntries(def, rows, g, div, ev);
   if (!tr) return null;
@@ -207,7 +208,7 @@ export function newInputs(def, rows, g, div, {
     const legs = tr.legs ? { legs: tr.legs } : {};
     return { v: 2, g, div, ev, ...legs, seed, ents, players: [], live: false, at: now, by };
   }
-  return { v: 2, g, div, ev, seed, ents, players: players.filter((u) => at(ents, u)?.out === 0), live, at: now, by };
+  return { v: 2, g, div, ev, seed, ez: 1, ents, players: players.filter((u) => at(ents, u)?.out === 0), live, at: now, by };
 }
 
 // --- the race -------------------------------------------------------------------------------------------
@@ -254,7 +255,7 @@ export function teamSetup(def, inp) {
     entrants: field.entrants, teams: field.teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, award: awardHere(def, pos.season, tier, meet, team.id), forecast: meetForecast(course, def.seed + pos.season * 7919, `${meet.key}:${meet.name}`,
       meetMonth(tier, teamSchedule(def, pos.season, sex, pos.part), meet), wasBefore(def.created)),
-    seed: inp.seed,
+    seed: inp.seed, ...(inp.ez ? easyFor(meet, null, [inp.seed], team.id) : {}),
   } };
 }
 // the team: its members (those unattached on their own), then the computer's teammates
@@ -368,6 +369,7 @@ function buildTrackRace(def, inp, ev, pos, meet) {
   const race = new Race({
     course, divKey: div, distance: ev, entrants, teams, playerIds: humanIds(inp, uids), scoring: scoringFor(tier),
     meetName: meet.name, award: awardHere(def, pos.season, tier, meet, team.id), seed: inp.seed,
+    ...(inp.ez ? easyFor(meet, ev, [inp.seed], team.id) : {}),
   });
   return Object.assign(race, { teamMeet });
 }

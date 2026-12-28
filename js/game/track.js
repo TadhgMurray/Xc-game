@@ -32,6 +32,8 @@ import { teamAt } from './tfCareer.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
+import { easyFor } from './easyMeets.js';
+import { isTempo } from '../sim/easyRace.js';
 
 export { estimate, hurdling };
 
@@ -533,7 +535,7 @@ export function buildTrackRace(c, meet, ev0) {
   const me = c.ath;
   const { entrants, teams } = trackField(c, meet, Number(ev), include, rng);
   return RV.tagRace(c, new Race({ course: venueCourse(meet), divKey: K.divFor(c.tier, c.sex), distance: Number(ev), entrants,
-    teams, playerIds: runs ? [me.id] : [], scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
+    teams, playerIds: runs ? [me.id] : [], ...easyFor(meet, Number(ev), [c.seed, c.season, c.wi], c.team.id), scoring: scoringFor(c.tier), meetName: meet.name, award: awardFor('c', c, meet), forecast: trackForecastFor(c, meet, venueCourse(meet)), far: true }));
 }
 /** You, on your form (a double's second race costs a little), for your team. @param {TCareer} c @param {MeetState} cur @param {Ev} ev @returns {Include} */
 function mySide(c, cur, ev) {
@@ -701,7 +703,7 @@ function raced(c, { race, meet, ev, P, entry, out: o, t, cur }) {
  */
 export function applyTrackRaceEffects(a, race, ev, place) {
   const mine = trackRating(a.a);
-  const exp = 1 + race.runners.filter((r) => r.ath.id !== a.id && trackRating(r.ath.a) > mine).length;
+  const exp = 1 + race.runners.filter((r) => r.ath.id !== a.id && trackRating(r.ath.a) > mine && !isTempo(race, r)).length;
   a.morale = clamp(a.morale + clamp((exp - place) / Math.max(4, exp), -0.6, 0.6) * 0.15, 0.1, 1);
   a.a.iq = clamp(a.a.iq + 0.2 * clamp((a.pot + 4 - a.a.iq) / 25, 0, 1), 1, 99);
   a.fatigue = clamp(a.fatigue + 0.08, 0, 1.6);

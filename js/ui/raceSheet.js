@@ -16,6 +16,7 @@ import { music } from '../music/index.js';
 import { forecastLines, forecastShort } from '../sim/weather.js';
 import { courseLook } from './look.js';
 import { cutBrief } from './cutHud.js';
+import { tempoWord } from '../sim/easyRace.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
 /** @typedef {import('./screenTypes.js').Runner} Runner */
@@ -242,7 +243,7 @@ const STYLE = { front: 'front-runner', pack: 'pack runner', even: 'even pace', k
 /** a runner to look for, always on one line; a rival in red, with your record against them if there is one @param {Race} race @param {Runner} r @param {boolean} [riv] your rival for this race */
 function lookRow(race, r, riv = false) {
   const x = race.watch?.find((w) => w.id === r.ath.id), rec = x && x.w + x.l ? `<b>${x.w}–${x.l}</b> ` : '';
-  const what = `${x ? x.style.split(',')[0].toLowerCase() : best(r.ath.a)}, ${STYLE[r.tactic] ?? 'own race'}`;
+  const what = `${x ? x.style.split(',')[0].toLowerCase() : best(r.ath.a)}, ${tempoWord(race, r) || (STYLE[r.tactic] ?? 'own race')}`;
   return `<tr${riv || x ? ` class="riv" title="${esc(['Your rival', x?.last].filter(Boolean).join('. '))}"` : ''}><td>${esc(shortName(r.ath))}</td><td class="tm">${esc(r.team?.short ?? '')}</td><td class="wh">${rec}${esc(what)}</td></tr>`;
 }
 /** Who to look for, your rivals first, and what one of them has said under it @param {Race} race @param {Runner[]} rivals @param {Runner[]} rest */

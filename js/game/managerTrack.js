@@ -37,6 +37,8 @@ import * as CO from './coaching.js';
 import { stateOf } from './tfMeets.js';
 import { teamMeet, champEvents, evGroup, TEAM_MEETS } from './tfTeam.js';
 import { teamsIn } from './tfCareer.js';
+import { easyFor } from './easyMeets.js';
+import { tempoTeams } from '../sim/easyRace.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -335,7 +337,7 @@ export function buildRace(d, meet, k) {
     .filter((x) => x.athletes.length);
   const { entrants, teams } = T.trackField(teamView(d), meet, ev, include, rng);
   const race = new Race({ course: T.venueCourse(meet), divKey: divOf(d), distance: ev, entrants, teams, playerIds: [],
-    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)) });
+    ...easyFor(meet, ev, [d.seed, d.season, d.wi, d.part ?? ''], d.team.id), scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: trackForecastFor(d, meet, T.venueCourse(meet)) });
   return Object.assign(race, { mgrKey: k });
 }
 /**
@@ -690,9 +692,10 @@ export function recordXC(d, race, meet) {
     if (broke) lines.push(good(`${fullName(a)} set a program record for the course.`));
   }
   const teams = race.teamScores(), mine = teams.find((t) => t.teamId === d.team.id);
+  const easy = tempoTeams(race);
   for (const rv of mine ? d.rivals : []) {
     const t = teams.find((x) => x.teamId === rv.id);
-    if (t && mine) h2hAdd(d, rv.id, t.place > mine.place, meet.name, lines);
+    if (t && mine && !easy.has(rv.id)) h2hAdd(d, rv.id, t.place > mine.place, meet.name, lines);
   }
   return lines;
 }

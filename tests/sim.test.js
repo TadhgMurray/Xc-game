@@ -349,3 +349,5 @@ await import('./sheetSoon.test.js');
 await import('./racetrack.test.js');
 // what search engines and link previews are told, and the course pages (scripts/site.mjs)
 await import('./site.test.js');
+// races not run flat out by everyone (sim/easyRace.js, game/easyMeets.js)
+await import('./easyRace.test.js');
