@@ -41,7 +41,9 @@ test('water has the sky in it: gray under a gray one, and every shade of it kept
   }
   // (and darker than the sky over it, by a tenth at least, or it looks like ice)
   const over = hexToRgb(skyStops(TH, { dark: 0, fog: 0, cloud: 0 })[1][1]);
-  for (let k = 0; k < 3; k++) assert.ok(A.sky[k] < over[k] * 0.9 && A.deep[k] < A.sky[k] && A.bank[k] < A.deep[k]);
+  const light = (/** @type {number[]} */ c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; // (as light as it looks: it may be bluer than the sky)
+  assert.ok(light(A.sky) < light(over) * 0.9);
+  for (let k = 0; k < 3; k++) assert.ok(A.deep[k] < A.sky[k] && A.bank[k] < A.deep[k]);
   assert.equal(waterOf(a), A);
   // (and with the fog over it, from none at one's feet to all of it at the horizon)
   const f = sc('fog', 0); f.race.weather.state = () => ({ dark: 0, fog: 1, rain: 0 });
