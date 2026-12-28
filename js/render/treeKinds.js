@@ -34,9 +34,9 @@ export function treeOf(course, th, ph, t, i, z) {
   const own = woodLeaf(kind, H(i, 7));
   if (EVER.has(kind)) return { ...at, base: L.b0, kind, grown, leafy: 0.9, col: own ?? leafAt('pine', H(i, 7), 2) };
   // its leaves on the ground: some of them by November, all but an oak's here and there in winter
-  const oak = bareDay && H(i, 1) < 0.1, bare = (bareDay && !oak) || (th.season === 'late' && H(i, 11) < 0.34);
+  const oak = bareDay && H(i, 1) < 0.1, bare = (bareDay && !oak) || (th.season === 'late' && H(i, 11) < 0.34) || (th.season === 'dusk' && H(i, 11) < 0.12);
   if (bare || oak) return { ...at, kind: kin, grown: false, leafy: oak ? 0.8 : 0.45, oak, col: oak ? OAKS[Math.floor(H(i, 2) * 3)] : TWIGS[Math.floor(H(i, 2) * 4)] };
-  const of = th.season === 'spring' || th.season === 'late' ? th.season : th.season === 'turn' ? (H(i, 12) < 0.3 ? 'fall' : 'green') : th.trees === 'autumn' || th.leaves ? 'fall' : 'green';
+  const of = th.season === 'dusk' ? (H(i, 12) < 0.45 ? 'late' : 'green') : th.season === 'spring' || th.season === 'late' ? th.season : th.season === 'turn' ? (H(i, 12) < 0.3 ? 'fall' : 'green') : th.trees === 'autumn' || th.leaves ? 'fall' : 'green';
   const tone = kind === KIND.field ? 1 : kind === KIND.birch ? 3 : H(i, 6) < 0.34 ? 1 : H(i, 6) < 0.6 ? kin : H(i, 6) < 0.82 ? 0 : 3;
   return { ...at, base: L.b0, kind, grown, leafy: 0.9, col: (of === 'fall' || of === 'late' ? null : own) ?? leafAt(of, H(i, 7), tone) };
 }

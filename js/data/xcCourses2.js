@@ -492,7 +492,7 @@ export const XC_COURSES_2 = [
       [39.3, 61.2], [39.4, 59.4], [39.5, 58]],
     source: { map: 'Clovis Invitational course map and the Woodward Park 5K course breakdown, traced on NAIP', elev: 'USGS 3DEP LiDAR' },
     theme: { sky: ['#78a6d8', '#ece3cc'], sun: [0.35, 0.22, '#fff4d6'], backdrop: 'plains', back: '#a39a78',
-      trees: 'oak', grass: '#a8987b', rough: '#a7977b', dirt: '#b7a688', crowd: 1, heat: true },
+      trees: 'oak', grass: '#ab9c85', rough: '#a89983', dirt: '#cbbba6', packed: true, crowd: 1, heat: true },
   },
   {
     id: 'detweiller', exact: true, name: 'Detweiller Park', place: 'Peoria, Illinois', country: 'USA', region: 'Midwest',

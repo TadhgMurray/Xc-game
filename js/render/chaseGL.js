@@ -2596,6 +2596,10 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
           w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
           col = mix(base, mudC, m * 0.5 * line);
+          if (th.packed && terr === 'dirt') { // (beaten pale where they run, darker and looser toward its sides, in stretches of its own)
+            const q = H1(Math.round(x / 3), Math.round(y / 3)) - 0.5, far = clamp((Math.abs(f * hw) - 1.2) / 2.5, 0, 1);
+            col = shade(col, 0.03 * (1 - far) - 0.09 * far + q * 0.09);
+          }
           w = [0, 1 - m * line, m * line, 0];
         } else if (terr === 'mud') w = [0, 0, 1, 0];
         else w = [0, terr === 'paved' || terr === 'track' ? 0 : POROUS, 0, 1];

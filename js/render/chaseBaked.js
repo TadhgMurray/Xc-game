@@ -191,6 +191,7 @@ export function* tileSteps(th, real, seed) {
       blades(B, g, [by(260, 80), 0.02, 0.05, 0.4, 1.1]);
     }),
     dirt: yield* T((B) => { // a packed earth trail: grit and small stones
+      if (th.packed) worn(B, th.dirt);
       dots(B, [rgba(shade(th.dirt, -0.3), 0.4), rgba(mix(th.dirt, '#fff4dc', 0.35), 0.35)],
           [by(900, 300), 0.004, 0.014, 0.8]);
       stones(B, th.dirt, by(40, 18));
@@ -203,6 +204,23 @@ export function* tileSteps(th, real, seed) {
     }),
     grit: yield* T((B) => dots(B, ['rgba(40,40,40,0.25)', 'rgba(255,255,255,0.25)'], [by(1400, 400), 0.004, 0.012, 0.9])),
   };
+}
+/** what many feet leave on dry packed ground: scuffed paler and darker patches, shoe prints one over another both ways, loose pebbles
+ * @param {Brush} B @param {string} b */
+function worn(B, b) {
+  const { x, R, wrap } = B;
+  mottle(B, [rgba(shade(b, -0.16), 0.3), rgba(mix(b, '#fffaf0', 0.45), 0.3), rgba(mix(shade(b, -0.12), '#8d7a66', 0.3), 0.28)], [26, 0.07, 0.26]);
+  for (let i = 0; i < 30; i++) {
+    const px = R.next() * TS, py = R.next() * TS, a = (R.next() - 0.5) * 1.1 + (R.next() < 0.3 ? Math.PI : 0), dark = 0.16 + R.next() * 0.2;
+    wrap(px, py, 20, (qx, qy) => {
+      x.save(); x.translate(qx, qy); x.rotate(a);
+      x.fillStyle = rgba(shade(b, -0.42), dark);
+      x.beginPath(); x.ellipse(0, -5.5, 5, 8, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(0, 9, 4, 4.5, 0, 0, TAU); x.fill();
+      x.fillStyle = rgba(mix(b, '#fffaf0', 0.5), dark); x.fillRect(-4.5, 13, 9, 1.6);
+      x.restore();
+    });
+  }
+  stones(B, shade(b, -0.12), 34);
 }
 /** small stones, each with its shadow @param {Brush} B @param {string} b @param {number} n */
 function stones({ x, R, wrap }, b, n) {

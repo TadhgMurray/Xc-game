@@ -1,31 +1,35 @@
 // The time of year a race is run at, as its course looks then: green early, the leaves turning, at their brightest in October, thin and brown in
 // November, bare in winter, light green in spring; where the summers are dry, gold hills until the winter's rain. By the race's own date (the forecast's
-// month); a race with none looks as its course always has.
+// month); a race with none (a quick one, the race of the day), by the month its course's own big meet is run in.
 import { regionOf } from '../data/regions.js';
+import { SEASON } from '../sim/weather.js';
 import { mix } from '../util.js';
 
-/** @typedef {'green' | 'turn' | 'peak' | 'late' | 'bare' | 'spring' | 'gold' | 'rains'} Season */
+/** @typedef {'green' | 'turn' | 'peak' | 'late' | 'bare' | 'spring' | 'gold' | 'dusk' | 'rains'} Season dusk: gold hills still, but what drops its leaves there has turned */
 /** when each begins, in months (1: New Year), where the leaves turn neither early nor late @type {[number, Season][]} */
 const YEAR = [[4.2, 'spring'], [5.7, 'green'], [9.55, 'turn'], [10.1, 'peak'], [10.98, 'late'], [11.75, 'bare']];
 /** @param {any} course @param {number | null | undefined} month 1 to 13 @returns {Season | null} */
 export function seasonOf(course, month) {
   if (month == null || !Number.isFinite(month) || course.track || course.indoor) return null;
   const r = regionOf(course); let m = ((month - 1 + (r.south ? 6 : 0)) % 12) + 1;
-  if (r.sun) return m >= 1.6 && m < 5.4 ? 'rains' : 'gold';
+  if (r.sun) return m >= 1.6 && m < 5.4 ? 'rains' : m >= 11.3 || m < 1.6 ? 'dusk' : 'gold';
   if (r.mix.every(([k]) => k === 'live' || k === 'palm' || k === 'gum')) return null; // (no seasons there to see)
   m -= m > 7 ? r.late : 0;
   let s = /** @type {Season} */ ('bare');
   for (const [from, k] of YEAR) if (m >= from) s = k;
-  return s;
+  return s === 'late' && course.theme.trees === 'bare' && month >= (SEASON[course.id]?.[1] ?? 0) - 0.1 ? 'bare' : s; // (its own late meet's trees are known to be bare)
 }
 /** what is said of a race's day to those who make its course ahead: its kind of weather, and its season @param {any} course @param {{ type?: any, month?: number | null } | null | undefined} fc @returns {any} */
-export function seasonDay(course, fc) { const s = fc && seasonOf(course, fc.month); return s ? `${fc.type ?? ''}@${s}` : fc?.type; }
+export function seasonDay(course, fc) { const s = seasonOf(course, fc?.month ?? SEASON[course.id]?.[1]); return s ? `${fc?.type ?? ''}@${s}` : fc?.type; }
 
+/** a course's grass at a season its own: where the winters are mild and wet it is green all through them @param {any} course @param {Season} s */
+export const mildGrass = (course, s) => (s === 'bare' || s === 'late') && !!regionOf(course).mild;
 const TURNS = new Set(['autumn', 'bare', 'summer', 'poplar', 'oak']), GRASS = { gold: ['#a39a58', '#8a8150'], rains: ['#6d8d45', '#5d7b3d'] };
-/** a course's colors at a season @param {any} th @param {Season} s @returns {any} */
-export function seasonTheme(th, s) {
-  if (s === 'gold' || s === 'rains') { const g = GRASS[s], k = s === 'gold' && parseInt(th.grass.slice(3, 5), 16) < parseInt(th.grass.slice(1, 3), 16) ? 0.15 : 0.8; // (ground already as dry as its photograph keeps its own color)
-    return { ...th, season: s, dry: s === 'gold' && !!th.dry, grass: mix(th.grass, g[0], k), rough: mix(th.rough, g[1], k), back: mix(th.back ?? th.rough, g[1], s === 'rains' ? 0.4 : 0.2) }; }
+/** a course's colors at a season @param {any} th @param {Season} s @param {boolean} [mild] mildGrass() @returns {any} */
+export function seasonTheme(th, s, mild = false) {
+  if (mild) { const { grass, rough, back } = th; return { ...seasonTheme(th, s), grass, rough, back }; }
+  if (s === 'gold' || s === 'dusk' || s === 'rains') { const g = GRASS[s === 'rains' ? s : 'gold'], k = s !== 'rains' && parseInt(th.grass.slice(3, 5), 16) < parseInt(th.grass.slice(1, 3), 16) ? 0.15 : 0.8; // (ground already as dry as its photograph keeps its own color)
+    return { ...th, season: s, dry: s !== 'rains' && !!th.dry, grass: mix(th.grass, g[0], k), rough: mix(th.rough, g[1], k), back: mix(th.back ?? th.rough, g[1], s === 'rains' ? 0.4 : 0.2) }; }
   const own = TURNS.has(th.trees), of = (/** @type {string} */ t, /** @type {boolean} */ leaves, /** @type {string} */ tone, /** @type {number} */ k) => ({ ...th, season: s, ...(own ? { trees: t, leaves } : { leaves: leaves && !!th.leaves }), grass: mix(th.grass, tone, k), rough: mix(th.rough, tone, k) });
   if (s === 'green') return of('summer', false, '#5f8a3e', 0.18);
   if (s === 'spring') return of('summer', false, '#6c9c44', 0.3);

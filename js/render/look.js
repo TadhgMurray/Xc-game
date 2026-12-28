@@ -47,7 +47,7 @@ export function leafAt(of, u, kind) {
 /** every color they have, in each light: the palette's (pixel.js), and their wood's. A tree is the same colors from first sight to the moment it is passed
  * @param {any} [course] the kinds it has, and the shade inside their crowns @param {string} [season] seasons.js @returns {[number, number, number][]} */
 export function lookShades(course = null, season = '') {
-  const W = course ? woodsOf(course) : null, on = season === 'late' ? SET.late : season === 'spring' ? SET.spring : [], own = W ? [...new Set([...W.mix.map((m) => m[0]), ...(W.low ? [W.low[1]] : [])])].flatMap((k) => OWNS[KIND[k]] ?? []) : [];
+  const W = course ? woodsOf(course) : null, on = season === 'late' || season === 'dusk' ? SET.late : season === 'spring' ? SET.spring : [], own = W ? [...new Set([...W.mix.map((m) => m[0]), ...(W.low ? [W.low[1]] : [])])].flatMap((k) => OWNS[KIND[k]] ?? []) : [];
   const P = /** @type {[number, number, number][]} */ ([]);
   for (const [L, K] of /** @type {[string[], number[]][]} */ ([[[...SET.fall, ...SET.green, ...SET.pine], OWN], [SET.under, [1]], [own, [1, 0.66]], [W ? [...SET.fall, ...SET.green] : [], [0.66]], [on, [...OWN, 0.66]]])) for (const h of L) for (const l of LIGHT) for (const k of K) {
     const c = /** @type {[number, number, number]} */ (hexToRgb(h).map((v) => Math.round(Math.min(255, v * l * k))));
