@@ -36,6 +36,7 @@ import { AH, AW } from './brushArt.js';
 import { artReady, artSoon } from './brushAhead.js';
 import { BV, setDown, treesFlat } from './undergrowth.js';
 import { Traffic, BOX, ROAD } from './chaseRoads.js';
+import { TROD } from './wetGround.js';
 import { WATER_STEPS, waterOf } from './skyFill.js';
 import { joined, meshOf, meshOfSteps, triangles } from './solids.js';
 import { LastLand, POROUS, WET_UNIFORMS, wetness, wetShader } from './wetGround.js';
@@ -2599,7 +2600,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
             col = ov ? mix(sh(g), g, ov * (1 - line)) : sh(g);
           }
           col = mix(mix(col, '#e6dca0', 0.12 * line), mudC, m * 0.6 * line);
-          w = [1 - m * 0.7 * line, 0, m * 0.7 * line, 0];
+          w = [1 - (m * 0.7 + TROD) * line, 0, m * 0.7 * line, 0];
         } else if (terr === 'woods' || terr === 'dirt') {
           col = mix(base, mudC, m * 0.5 * line);
           if (th.packed && terr === 'dirt') { // (beaten pale where they run, darker and looser toward its sides, in stretches of its own)
@@ -3070,6 +3071,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
       if (W) gl.uniform1f(W.uEdge, m.thin ? 1 : 0);
       if (m.solid) gl.enable(gl.CULL_FACE); else gl.disable(gl.CULL_FACE);
       gl.uniform1f(q.uWorn, m.worn ? 1 : 0);
+      if (wetP && m.wets) gl.uniform1f(q.uMud, m.of === 'course' ? clamp((wet - 0.3) * 1.6, 0, 1) : 0);
       if (m.worn) {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         this.drawParts(m, 0);

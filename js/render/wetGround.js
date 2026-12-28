@@ -24,8 +24,26 @@ export function wetness(weather, still) {
 export const seenBelow = (wet, terr, d) => (wet > 0.05 && d < 28 && HARD.has(terr) ? 0.5 * wet * clamp((28 - d) / 10, 0, 1) : 0);
 /** a surface that lets the wet in (gravel, sand, planks): its second share of the course's textures, too small to be drawn */ export const POROUS = 0.003;
 
+/** the share of its own tile the course's grass is short of on its line, which tells the wet's program where they run */ export const TROD = 0.08;
+
 const SHINE = `
-uniform float uWet; uniform vec3 uCam; uniform vec3 uTop; uniform sampler2D tM; uniform sampler2D tPool;
+uniform float uMud; // (the course only: how far the rain has turned what is run on to mud)
+uniform sampler2D tPool;
+float wetMud = 0.0; // (how much of it is mud there: water stands on that sooner)
+vec3 mudOf(vec3 c, inout vec4 w, float in_) {
+  float soil = clamp(w.y + w.z, 0.0, 1.0), grass = step(0.2, w.x), lay = textureLod(tPool, vP.xy * 0.015625, 0.0).r, fine = textureLod(tPool, vP.xy * 0.11, 0.0).r;
+  float line = grass > 0.5 ? clamp((1.0 - w.x - soil) / ${TROD.toFixed(2)}, 0.0, 1.0) * 0.62 + 0.3 * min(w.z * 2.0, 1.0) : step(0.2, soil) * smoothstep(0.1, 1.1, in_) * 0.95;
+  float k = uMud * smoothstep(0.0, 0.16, line * (0.6 + 0.65 * uMud) - (lay * 0.45 + fine * 0.55) * 1.05 + 0.2);
+  if (k <= 0.0) return c;
+  vec4 t = texture(t2, vec2(vT.x, -vT.y));
+  float near = 1.0 - smoothstep(25.0, 90.0, vD);
+  vec3 m = mix(vec3(0.24, 0.165, 0.105), vec3(0.42, 0.315, 0.215), smoothstep(0.3, 0.7, fine)) * (0.82 + 0.36 * dot(c, vec3(0.33)) / 0.35 * 0.5);
+  m = mix(m, m * (1.0 - t.a * 0.6) + t.rgb * 0.55, near);
+  w = mix(w, vec4(0.0, 0.2, 0.8, 0.0), k); // (water stands on it, as on any soil)
+  wetMud = k;
+  return mix(c, m, 0.94 * k);
+}
+uniform float uWet; uniform vec3 uCam; uniform vec3 uTop; uniform sampler2D tM;
 uniform vec4 uRotM; uniform vec4 uLensM; uniform vec2 uSizeM; // (the lens tM was seen through)
 vec3 above(vec3 r) { // what is seen that way: the last frame's land, else the sky
   vec3 sky = mix(uSky, uTop, clamp(r.z * 0.9, 0.0, 0.6));
@@ -40,7 +58,7 @@ vec3 wetOf(vec3 c, vec4 w, vec3 N) {
   soil *= 1.0 - step(0.2, w.x);
   if (hard + soil < 0.05 || vD > 220.0) return c * (1.0 - uWet * (hard * 0.2 + soil * 0.12));
   float red = clamp((max(c.r, c.b) - min(c.g, c.b)) * 4.0 - 0.6, 0.0, 1.0) * hard; // (a red track stays red and shines evenly: it is laid to drain, so nothing stands on it)
-  float at = mix(0.68 - 0.08 * uWet, 0.56, hard), any = max(hard, soil);
+  float at = mix(0.68 - 0.08 * uWet - 0.04 * wetMud, 0.56, hard), any = max(hard, soil);
   vec2 lay = textureLod(tPool, vP.xy * 0.015625, 0.0).rg; // (how soon water stands there, and a grain)
   float deep = lay.x - at, damp = clamp(deep * 8.0 + 1.0, 0.0, 1.0) * (1.0 - red); // (darker around it, before the water starts)
   float lies = clamp(deep * 7.7, 0.0, 1.0); lies *= lies * (3.0 - 2.0 * lies) * clamp((N.z * N.z / dot(N, N) - 0.865) * 9.0, 0.0, 1.0) * any * min(uWet * 2.0, 1.0) * (1.0 - min(red * 1.6, 1.0));
@@ -59,9 +77,9 @@ vec3 wetOf(vec3 c, vec4 w, vec3 N) {
 /** the ground's fragment shader for those surfaces in the wet @param {string} fs its dry one */
 export function wetShader(fs) {
   const end = '#ifdef SNOW\n  if (';
-  return fs.replace('void main() {', `${SHINE}void main() {`).replace(end, `  c = wetOf(c, gW, gN);\n${end}`);
+  return fs.replace('void main() {', `${SHINE}void main() {`).replace(end, `  if (uMud > 0.0) c = mudOf(c, gW, ed);\n  c = wetOf(c, gW, gN);\n${end}`);
 }
-export const WET_UNIFORMS = ['uWet', 'uTop', 'tM', 'tPool', 'uRotM', 'uLensM', 'uSizeM'];
+export const WET_UNIFORMS = ['uMud', 'uWet', 'uTop', 'tM', 'tPool', 'uRotM', 'uLensM', 'uSizeM'];
 
 /** Where water stands: 64 m of ground a side that meets itself, four texels a meter, the higher the sooner under it, and a grain. (Looked up: worked out for each
  * pixel, it was most of what wet ground cost.) */

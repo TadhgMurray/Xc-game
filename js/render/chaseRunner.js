@@ -8,6 +8,7 @@ import { wearOf } from './clothes.js';
 import { drawRunnerBack, kitFor, fallAmount, turnOf } from './runner.js';
 import { STEADY_K } from './steadyPeople.js';
 import { jumpPose, hurdleAmount, hayHop } from './steeple.js';
+import { flecks, softness } from './mudFlecks.js';
 import { SIDE } from './sceneryShared.js';
 import { VIEW } from './viewOpts.js';
 import { seenBelow } from './wetGround.js';
@@ -328,6 +329,7 @@ function figure(v, ctx, r, { s, q, off, hop, p, fade, hurdle }) {
   }
   if (xform) ctx.restore();
   if (ctx.globalAlpha !== 1) ctx.globalAlpha = 1;
+  if (!down && !hop && r !== sc.ghost && p.k >= 9) flecks(ctx, sc.dpr, r, sc.race.runners.indexOf(/** @type {any} */ (r)), p, softness(sc, sc.track.idx(s)));
   r._sx = p.x; r._sy = p.y - (r.ath.look.height + 0.2) * (1 - down * 0.7) * p.k;
 }
 /**
