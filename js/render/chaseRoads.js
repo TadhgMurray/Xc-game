@@ -26,7 +26,7 @@ const REAL = ['#33373e', '#4b4e51', '#5a5d60', '#6d6660', '#686c71', '#7a736d', 
   '#e5e4e6', '#344556', '#4e6475', '#70664c', '#876d5c', '#927b67', '#6a8996', '#ae7666', '#9c8572', '#a68e7c', '#bf8e7b', '#b09989', '#c1aa9a', '#d9aa91', '#dac4b3'];
 const MADE = ['#9a5f4e', '#e2dfd6', '#a9a8a2', '#b8aa8f', '#80634c', '#8a3f35', '#a3b1b8'];
 /** what a building is, where OpenStreetMap says (tools/lidar/looks.py); 0: not known, drawn as a house or a block by its size */
-const BARN = 1, FLATS = 2, SCHOOL = 3, CHURCH = 4, SHOP = 5, OFFICE = 6, WORKS = 7, OPEN = 8, GLASSHOUSE = 9;
+const BARN = 1, FLATS = 2, SCHOOL = 3, CHURCH = 4, SHOP = 5, OFFICE = 6, WORKS = 7, OPEN = 8, GLASSHOUSE = 9, RESTROOM = 10;
 /** what is known of how a building looks, the last of a row that has it: its roof's color and its walls' (0: not known), what it is, how many stories,
  * and its roof's shape (1 flat, 2 gabled, 3 hipped)
  * @param {{ length: number, [k: number]: number }} b */
@@ -663,7 +663,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
   blds.forEach((b, i) => {
     const off = way && H ? wayOff(b, way) : 0;
     if (off > BLD_NEAR + 10) return;
-    const n = first + i, h = b[0], /** @type {number[][]} */ p = [];
+    const n = first + i, h = lookOf(b).use === RESTROOM ? Math.min(b[0], 4.2) : b[0], /** @type {number[][]} */ p = [];
     for (let k = 1; k + 1 < b.length; k += 2) { const q = p[p.length - 1]; if (!q || Math.hypot(b[k] - q[0], b[k + 1] - q[1]) > 0.05) p.push([b[k], b[k + 1]]); }
     if (p.length > 1 && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 0.05) p.pop();
     const s = S.begin('house', `house ${n}`), m = p.length;
@@ -683,7 +683,7 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     // the roof: hipped up to its middle on a house, flat on a block; a house's height is to its ridge, so its walls are
     // that less the roof
     const look = lookOf(b), { use } = look, gabled = m === 4 && (look.shape === 2 || (!look.shape && (use === CHURCH || use === GLASSHOUSE)));
-    const flat = look.shape > 1 || gabled ? m > 12 : look.shape === 1 || area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, 3.2);
+    const flat = look.shape > 1 || gabled ? m > 12 : look.shape === 1 || area > 700 || h > 9 || m > 12, rise = flat ? 0 : clamp(Math.sqrt(area) * 0.22, 1.2, use === RESTROOM ? 1.6 : 3.2);
     const zb = zl - 0.4, zt = Math.max(zh + Math.max(2.6, h - rise) * (zh - zl > 3 ? 0.8 : 1), under(p, hz) + 0.4);
     const wall = use === GLASSHOUSE ? '#b4c6c2' : MADE[look.wall - 1] ?? WALLS[Math.floor(H1(n, 71) * WALLS.length)], roof = use === GLASSHOUSE ? '#c3d2ce' : REAL[look.roof - 1] ?? ROOFS[Math.floor(H1(n, 72) * ROOFS.length)], wc = rgb(wall);
     const eave = flat ? null : offset(p, 0.4), at = (/** @type {number[][]} */ q, /** @type {number} */ z) => q.map(([x, y]) => /** @type {[number, number, number]} */ ([x, y, z]));
@@ -694,13 +694,17 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     /** a wall's color with its windows' in it, by their share of it @param {number} k */
     const glazed = (k) => {
       const a = p[k], b = p[(k + 1) % m], d = Math.hypot(b[0] - a[0], b[1] - a[1]), zf = Math.max(zs[k], zs[(k + 1) % m]);
-      if (use === BARN || use > OFFICE || d < 2.4 || zt - zf <= 2.2) return wc;
+      if (use === BARN || use === RESTROOM || use > OFFICE || d < 2.4 || zt - zf <= 2.2) return wc;
       const u = (Math.min(fl, Math.floor((zt - 0.3 - 2.2 - zf) / sh) + 1) * 1.2 * (d - 2 * Math.min(0.6, d * 0.14))) / (d * (zt - (zs[k] + zs[(k + 1) % m]) / 2));
       return wc.map((v, j) => v + (win[j] - v) * clamp(u, 0, 1));
     };
-    if (use === OPEN) { // (a roof on posts, nothing under it)
-      S.prism(p, zt - 0.35, zt, tint(roof), tint(roof), 0);
-      if (!tiny(0.3)) for (const [x, y] of offset(p, -0.3) ?? p) S.beam([x, y, hz(x, y) - 0.2], [x, y, zt - 0.3], 0.24, 0.24, '#8f8f8b');
+    if (use === OPEN) { // (a roof on posts, nothing under it: a park's shelter has a pitched one, low, over a slab and its tables)
+      const shed = area < 460 && top && !gabled && look.shape !== 1, z = shed ? zh + clamp(h - rise, 2.5, 3.1) : zt;
+      if (shed) {
+        S.loft([at(offset(p, 0.7) ?? eave, z - 0.14), at(offset(p, 0.7) ?? eave, z + 0.08), at(top.q, z + Math.min(rise, 2) * top.k)], roof, { cap: roof });
+        if (off < 260) { S.prism(p, zl - 0.3, zh + 0.05, '#aaa69b', '#b7b3a8', 0); if (!tiny(0.4)) tables(S, p, zh + 0.05); }
+      } else S.prism(p, zt - 0.35, zt, tint(roof), tint(roof), 0);
+      if (!tiny(0.3)) for (const [x, y] of offset(p, -0.3) ?? p) S.beam([x, y, hz(x, y) - 0.2], [x, y, z - 0.1], shed ? 0.2 : 0.24, shed ? 0.2 : 0.24, shed ? '#6d5a48' : '#8f8f8b');
       return;
     }
     const see = p.map((q, k) => !H || faces(q, p[(k + 1) % m], H));
@@ -735,6 +739,11 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
       if (flat && near && use !== GLASSHOUSE) quad(0, d, zt - 0.4, zt, wc.map((v) => Math.min(1, v * 1.1 + 0.04))); // (a flat roof's edge)
       if (d < 2.4 || zt - zf <= 2.2 || tiny(1.2)) continue;
       if (use === CHURCH || use === WORKS || use === GLASSHOUSE) { ownWall(quad, use, { d, zf, zt, wc, win, front: k === front, near }); continue; }
+      if (use === RESTROOM) { // (blank walls, a strip of vents under its eaves, and its two doors)
+        quad(0.3, d - 0.3, zt - 0.5, zt - 0.22, wc.map((v) => v * 0.45));
+        if (k === front) for (const a of [d * 0.25, d * 0.75]) quad(a - 0.5, a + 0.5, zf, zf + 2.05, rgb('#4d5a50'));
+        continue;
+      }
       if (use === BARN) { const w = Math.min(1.7, d * 0.3); if (k === front) quad(d / 2 - w, d / 2 + w, zf, zf + Math.min(2.8, zt - zf - 0.3), wc.map((v) => v * 0.7)); continue; }
       const pad = Math.min(0.6, d * 0.14);
       for (let f = 0; f < fl; f++) {
@@ -752,6 +761,18 @@ export function bldSolids(blds, hz, first = 0, way = null, px = Infinity) {
     }
   });
   return S.list;
+}
+/** the tables under a shelter, a row down its length @param {Solids} S @param {number[][]} p @param {number} z the slab's top */
+function tables(S, p, z) {
+  let l = 0, u = [1, 0];
+  p.forEach((a, i) => { const b = p[(i + 1) % p.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > l) { l = d; u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; } });
+  const U = p.map(([x, y]) => x * u[0] + y * u[1]), W = p.map(([x, y]) => -x * u[1] + y * u[0]), u0 = Math.min(...U), L = Math.max(...U) - u0, w = (Math.min(...W) + Math.max(...W)) / 2, n = clamp(Math.floor((L - 1.5) / 3), 1, 5);
+  for (let i = 0; i < n; i++) {
+    const a = u0 + (L * (i + 0.5)) / n, P = (/** @type {number} */ q, /** @type {number} */ e, /** @type {number} */ h) => /** @type {[number, number, number]} */ ([(a + q) * u[0] - (w + e) * u[1], (a + q) * u[1] + (w + e) * u[0], z + h]);
+    S.beam(P(-0.9, 0, 0.72), P(0.9, 0, 0.72), 0.75, 0.07, '#8b7355');
+    for (const e of [-0.68, 0.68]) S.beam(P(-0.9, e, 0.43), P(0.9, e, 0.43), 0.26, 0.06, '#7d674c');
+    for (const q of [-0.6, 0.6]) S.beam(P(q, 0, 0), P(q, 0, 0.7), 0.1, 0.5, '#5f5a52');
+  }
 }
 /** The wall of a church (a row of tall windows and its door), of a works (a strip of windows high up, wide doors) or of a greenhouse (its bars)
  * @param {(a0: number, a1: number, z0: number, z1: number, c: number[]) => void} quad what lies on it, from a0 to a1 along it @param {number} use

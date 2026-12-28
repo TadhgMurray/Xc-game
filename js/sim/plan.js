@@ -9,6 +9,7 @@
 import { clamp, RNG, hashStr } from '../util.js';
 import { coursePath, pointAt } from '../render/overview.js';
 import { ovalOf, ovalPoint } from '../data/oval.js';
+import { TRAILS } from '../data/trails.js';
 import { Track } from './track.js';
 
 /** @typedef {import('./types.js').Course} Course */
@@ -166,8 +167,11 @@ export function* planSteps(course, tr) {
   if (!course.track && !exact) amp = open ? openBlur(ampRaw, n, () => 30, false) : loopBlur(ampRaw, n, lap, () => 30);
   yield;
   const [X, Y] = wiggle(course.id, [cx, cy], amp, { lap, n, open });
+  if (!course.oval) for (const t of TRAILS[course.id] ?? []) laid(X, Y, t);
   if (course.id === 'mtsac') onRoad(X, Y);
   if (course.id === 'mandria') along(X, Y, 1020, 1431, MANDRIA_HALL);
+  if (course.id === 'newhall') along(X, Y, 2070, 2196, MEMORIAL_RING);
+  if (course.id === 'woodward') { along(X, Y, 770, 1934, beside(WOODWARD_TRAIL, 1.5)); along(X, Y, 3520, 4688, beside(WOODWARD_TRAIL.slice(2, -1).reverse(), 1.5)); }
   const { TX, TY, K } = bends(X, Y, lap, n, open);
   const plan = { lap, n, open, X, Y, TX, TY, K, hwL, terrL, mk, placed, ovals, src: course.s };
   if (byKey.size > 32) byKey.clear();
@@ -178,6 +182,20 @@ export function* planSteps(course, tr) {
 /** La Mandria's way up to the castle, through it and down again: in at the south end of its front wing, along inside it and out at the main door in the
  * middle of its front, as the 2022 championships' map draws it. (That map has the castle too small: its line, laid on the ground, turned back 40 m short of it) */
 const MANDRIA_HALL = [[594, -205.5], [578, -198], [562, -191.5], [546, -184.5], [531, -176], [517, -166], [504, -155], [493, -144.5], [482.5, -133], [475, -122.5], [471.8, -114.5], [473.6, -106.8], [475.9, -102.4], [478.2, -97.9], [480.5, -93.5], [482.8, -89.0], [485.0, -84.6], [487.3, -80.2], [489.6, -75.7], [491.9, -71.3], [494.2, -66.8], [496.5, -62.4], [498.8, -58.0], [499.8, -56.0], [500.6, -55.0], [501.5, -54.2], [502.7, -53.6], [503.9, -53.4], [505.1, -53.5], [506.3, -54.0], [508.2, -54.9], [510.8, -56.3], [514.5, -58.0], [519.8, -59.6], [526, -68.5], [538, -78.5], [550, -91], [561, -104], [571, -117], [581, -130], [592, -142], [604.5, -152], [618.5, -160], [632.5, -168], [645, -178.5], [654.5, -191]];
+/** Newhall Park's way through the memorial at the top: in at the gap in the ring of oaks, along the inside of it past the flagpole and out at the far
+ * end (the park's paths and the aerial photo; the line from the meet's hand-drawn map ran down the row of trees itself) */
+const MEMORIAL_RING = [[330, -433.6], [337, -435.2], [345, -437.5], [353, -442.5], [361, -448.5], [370, -454.5], [379, -459.5], [388, -464], [396, -468], [403, -472], [410, -477]];
+/** Woodward Park's worn trail, down its middle: up beside the sound wall of Highway 41 (the Roller Coaster hills), over the park road and along the
+ * stream to the ponds. It's run out and back on the one trail (the Clovis Invitational's map; where it is, from the aerial photo: the line from that
+ * drawing had run up to 20 m beside it, over the wall and through the picnic ground) */
+const WOODWARD_TRAIL = [[222, -1096], [195, -1094.5], [168, -1090.5], [143, -1085], [122, -1078], [104, -1068.5], [91, -1058], [81.5, -1046], [74, -1033], [67, -1014], [60, -996], [54, -975], [51.5, -950], [51, -920], [49.5, -885], [47.5, -850], [46, -815], [44.5, -780],
+  [43, -740], [42, -700], [41, -660], [40, -620], [39.5, -590], [40.5, -573], [45, -562], [55, -560], [68, -565], [85, -576], [105, -588], [128, -599], [150, -606], [168, -615], [184, -629],
+  [200, -638], [218, -641], [236, -636], [252, -625], [268, -611], [286, -594], [306, -586], [330, -590], [352, -592], [373, -591], [395, -583], [412, -571], [429, -555], [442, -541], [451, -523], [456.5, -505], [459.5, -487], [460.5, -470]];
+/** that line, this many meters to its right as it's run @param {number[][]} way @param {number} m */
+const beside = (way, m) => way.map(([x, y], i) => {
+  const a = way[Math.max(0, i - 1)], b = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  return [x + ((b[1] - a[1]) / l) * m, y - ((b[0] - a[0]) / l) * m];
+});
 /** Mt. SAC's road behind the trees, down its middle: from where it comes in past the training track's fence, under the footbridge
  * and out onto the Airstrip (the 2026 aerial, and the college's race map: mile 2) */
 const MTSAC_ROAD = [[460, -326.6], [453, -330], [446.7, -333], [439.7, -336.4], [431.8, -341], [421.7, -346.5], [413.7, -350.9], [405.8, -355.9], [397.8, -361], [389.8, -366.2], [381.8, -371.1], [371.9, -377], [361.8, -382.7], [353.8, -387.2], [345.8, -391.8], [338.5, -396], [333, -400.6], [330.6, -407], [332.2, -414]];
@@ -186,6 +204,19 @@ const MTSAC_ROAD = [[460, -326.6], [453, -330], [446.7, -333], [439.7, -336.4], 
  * is 192 m there and the lap still counts 202, so nothing after it moves. @param {Float32Array} X @param {Float32Array} Y
  */
 function onRoad(X, Y) { along(X, Y, 2448, 2650, MTSAC_ROAD); }
+/** A stretch of a lap on its real trail (data/trails.js): a smooth line through its points, which are evenly spaced
+ * @param {Float32Array} X @param {Float32Array} Y @param {number[]} t */
+function laid(X, Y, t) {
+  const [A, B] = t, k = t.length / 2 - 2, at = (/** @type {number} */ i, /** @type {number} */ j) => t[2 + 2 * clamp(i, 0, k) + j];
+  for (let s = A; s <= B; s++) {
+    const f = ((s - A) / (B - A)) * k, i = Math.min(k - 1, f | 0), u = f - i;
+    const on = (/** @type {number} */ j) => {
+      const a = at(i - 1, j), b = at(i, j), c = at(i + 1, j), d = at(i + 2, j);
+      return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+    };
+    X[s] = on(0); Y[s] = on(1);
+  }
+}
 /** Meters A to B of a lap on another line, through these points, laid evenly along it; the rest stays where it is
  * @param {Float32Array} X @param {Float32Array} Y @param {number} A @param {number} B @param {number[][]} way */
 // eslint-disable-next-line max-params -- a line and where it goes

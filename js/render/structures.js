@@ -6,6 +6,8 @@
 // them, and any new course's, to being whole.
 
 import { clamp, shade } from '../util.js';
+import { lidarOf } from './lidar.js';
+import { fenceSteps } from './fences.js';
 import { Solids, lit } from './solids.js';
 import { rnd as H1 } from './pixelGround.js';
 import { kitFor } from './runner.js';
@@ -37,6 +39,7 @@ export function* structureSteps(v, land) {
   for (const [i, b] of (v.blocks ?? []).entries()) { if (!b.own) building(S, b, land, `building ${i}`); if (i % 16 === 15) yield; }
   yield;
   if (course.id === 'mtsac') yield* mtsac(S, v, land);
+  yield* fenceSteps(S, lidarOf(course.id)?.osm?.fences ?? [], land, v.clearOf());
   if (course.id === 'oaklawn') grandstand(S, land);
   realBuilds(course.id, S, land, v.clearOf());
   if (course.id === 'mandria') castle(S, land);

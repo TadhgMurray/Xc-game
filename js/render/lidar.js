@@ -6,9 +6,10 @@
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
 import { moreGround } from '../data/paved.js';
+import { FENCES_OF } from '../data/fences.js';
 import { Corners, Indices } from './corners.js';
 
-/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
+/** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][], fences?: any[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
  *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
@@ -851,7 +852,9 @@ export function loadLidar(id) {
     }
     return Promise.resolve(null);
   };
-  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : !BUILT_HAS[id] ? fetchOsm() : Promise.all([fetchOsm(), fetchBuilt()]).then(([O, B]) => O && { ...O, blds: [...O.blds, ...B] });
+  const fences = FENCES_OF[id] ? FENCES_OF[id]().then((m) => m.FENCES).catch(() => undefined) : undefined; // (without them the course is drawn all the same)
+  const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : Promise.all([fetchOsm(), BUILT_HAS[id] ? fetchBuilt() : [], fences])
+    .then(([O, B, W]) => O && { ...O, blds: B.length ? [...O.blds, ...B] : O.blds, ...(W ? { fences: W } : null) });
   const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm]).then(async ([dec, O]) => {
     if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O }); return; }
     const m = await h();

@@ -24,7 +24,7 @@ import { keeps, needAt, underOwn } from './snow.js';
 /** what stands for ground in a picture, until it is painted (pxBank), and how far past a building's ends its own goes on (m) */ const GROUND = 0xff030201, PAST = 9;
 /** snow, as it lies on the ground (snow.js) */ const SNOW = [237, 241, 246];
 /** the course's own things, which the side view draws as it goes by (sideFeatures.js, mtsacSide), or that stand on the near edge of the field */
-const OWN = new Set(['course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
+const OWN = new Set(['fence', 'course bridge', 'mill', 'tent', 'berm', 'wall', 'rail', 'bus', 'car', 'deck']);
 
 /**
  * Faces seen from the course's left, square on and a little from above, the nearest at every point.
