@@ -164,6 +164,7 @@ await import('./chaseScenery.test.js');
 await import('./chaseTrees.test.js');
 await import('./chaseCamera.test.js');
 await import('./firstPerson.test.js');
+await import('./fadeTrees.test.js');
 // trees in the side view stand on the field; the woods' canopy stays a band clear of the runners
 await import('./sideTrees.test.js');
 // the stadiums' scenery: marks on the oval, crowds, seat colors, the water jump

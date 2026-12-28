@@ -1098,9 +1098,10 @@ export const treeNo = (x, y) => {
 export function treeGeometry(trees, sun, bark) {
   const V = new Corners(Math.max(256, trees.length * 12));
   const I = new Indices(Math.max(256, trees.length * 24)), L = new Indices(256);
+  let no = 0; // (whose corner it is: the tree's number, so it can be left out: fadeTrees.js; none for scrub)
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
-    leaf = 0, f = 0, n = UP, seam = 0) => {
-    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, seam, n[0], n[1], n[2]);
+    leaf = 0, f = 0, n = UP) => {
+    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, no, n[0], n[1], n[2]);
     return V.length / 13 - 1;
   };
   const twig = [bark[0] * 1.25, bark[1] * 1.22, bark[2] * 1.2];
@@ -1140,6 +1141,7 @@ export function treeGeometry(trees, sun, bark) {
     if (!t.h) return; // (a pole the laser took for a tree)
     bark = t.kind === 3 ? PALE : BARK0;
     const k = treeNo(t.x, t.y);
+    no = t.shrub ? 0 : k + 1;
     let ctr = 0; const R = () => hh(ctr++, k);
     if (t.shrub) return; // (all leaves: crowns.js)
     const H = Math.max(t.h, 3), base = footOf(t), CH = H - base, leafed = !(t.leafy < 0.6 && !t.oak);

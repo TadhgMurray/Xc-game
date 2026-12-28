@@ -10,6 +10,7 @@
 // carried on out to the haze.
 
 import { oneSteps } from './oneTrail.js';
+import { FadeTrees } from './fadeTrees.js';
 import { GrassGL } from './grassGL.js';
 import { FarFansGL } from './farFans.js';
 import { ALL0, ALL1, ROWS, SPR, corner } from './spriteCorner.js';
@@ -138,7 +139,13 @@ layout(location = 3) in vec3 aN;
 uniform vec3 uCam; uniform vec4 uRot; uniform vec4 uLens; uniform vec2 uSize; uniform vec2 uBias;
 uniform vec4 uThin; // thin lines on a surface (paintMesh): the surface's color, and on (1) or off (0); or beams (2: solids.js)
 out vec3 vC; out vec4 vW; out vec2 vT; out float vD; out vec3 vN; out vec3 vP;
+#ifdef GONE
+uniform vec4 uGone; // the numbers of the trees left out (fadeTrees.js)
+#endif
 void main() {
+#ifdef GONE
+  if (aW.w > 0.0 && any(equal(vec4(aW.w), uGone))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#endif
   vec3 P = aP, C = aC, N = aN;
   if (uThin.w > 1.5) {
     // a rail or a bar (aW: this corner from the middle of it, and how far apart those like it stand): under a pixel wide it was
@@ -315,6 +322,7 @@ const TRUNK = `  // (a trunk standing in the open never under a pixel or so wide
   // the foot have which way they are from its middle, and how far,
   // and how much thinner it gets by its crown: it ran out in the air under a high one)
   if (aW.y < 0.5 && aN.z < 0.5) d.xy += normalize(aN.xy) * clamp(max(1.6, 7.0 * aN.z) * length(d.xy) / (uLens.z * uLens.w) - length(aN.xy), 0.0, 1.2);`;
+/** the woods' own: a trunk never too thin to see */ const LACE = VS.replace('vec3 d = P - uCam;', `vec3 d = P - uCam;\n${TRUNK}`);
 const VS_T = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aP;
@@ -461,6 +469,9 @@ precision highp float;
 in vec3 vC; in vec4 vW; in vec2 vT; in float vD; in vec3 vN; in vec3 vP;
 uniform sampler2D tN;
 uniform vec3 uSky; uniform vec4 uFog; uniform vec3 uSun; uniform vec3 uSnowC; uniform vec3 uRope; uniform vec3 uCam;
+#ifdef FADE
+uniform float uLeft; // how much of this one tree there is
+#endif
 out vec4 o;
 float hash3(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -479,18 +490,21 @@ void main() {
     o = vec4(mix(vC, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
     return;
   }
+  float all = 1.0;
+#ifdef FADE
+  all = uLeft;
+#endif
   if (vW.y > 0.5) { // a crown in leaf: clumps of leaves, lit in a few steps, their edges ruffled
     vec3 n = normalize(vN), e = normalize(uCam - vP);
     float far = smoothstep(50.0, 145.0, vD);
+#ifndef FADE
     // (thinned out close to the lens, and its far side seen from inside, a leaf at a time: by blocks half a meter wide
     // it broke into shards as the lens went through it)
     if (dot(n, e) < 0.0 && hash3(floor(vP * 6.0) + 3.1) > smoothstep(8.0, 20.0, vD)) discard;
     if (vD < 5.0 && hash3(floor(vP * 14.0)) > smoothstep(2.0, 5.0, vD)) discard;
+#endif
     float near = 1.0 - smoothstep(12.0, 38.0, vD);
     float rim = 1.0 - abs(dot(n, e));
-    // (vW.w: the seam around a crown drawn up from the course, and how its faces really lie there: seen edge on, leaves on one were
-    // a thin straight line. Farther off only those, but for a crown all but flat (2 more): broken up all around, the sky was seen through it in a slit)
-    if (vW.w > 0.0) { float lie = abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), e)); rim = max(rim, max(vW.w > 1.5 ? vW.w - 2.0 : vW.w * (1.0 - smoothstep(0.2, 0.5, lie) * smoothstep(12.0, 26.0, vD)), 1.0 - 2.5 * lie)); }
     float thr = smoothstep(0.38 - 0.12 * near, 1.0, rim) * (1.0 - far) * 0.95 + (1.0 - vW.x) * 0.35;
     float fillBonus = (1.0 - vW.x) * 0.9;
     float lf = 0.5, lf2 = 0.5, lf3 = 0.5, leaf = 0.5;
@@ -509,20 +523,22 @@ void main() {
 #ifdef SNOW
     if (uFog.z > 0.0) tc = mix(tc, uSnowC, 0.9 * smoothstep(-0.04, 0.04, n.z + (leaf - 0.5) * 1.3 - mix(1.3, 0.1, uFog.z)));
 #endif
-    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+    o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0) * all;
     return;
   }
   // a tree's crown: leaves and twigs with gaps between (vW.x of it filled), solid far off
   vec3 q = floor(vP * 2.2);
   float h = hash3(q);
   if (h > mix(vW.x, 1.0, smoothstep(35.0, 140.0, vD))) discard;
+#ifndef FADE
   if (vD < 2.8 && hash3(floor(vP * 56.0) + 3.1) > smoothstep(1.4, 2.8, vD)) discard; // (no farther off: a hole or two in a whole trunk were white dots on it)
+#endif
 #ifdef SNOW
   vec3 tc = mix(vC, uSnowC, uFog.z * (vN.z < 0.5 ? 0.12 : 0.6)); // (as VS_T)
 #else
   vec3 tc = vC;
 #endif
-  o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0);
+  o = vec4(mix(tc, uSky, clamp(vD / uFog.x, 0.0, 1.0) * uFog.y), 1.0) * all;
 }`;
 
 // things standing on the ground, drawn as pictures facing the lens at their own distance: hidden pixel by pixel by
@@ -615,6 +631,9 @@ export class GroundGL {
   /** what the ground hides this frame @type {GroundHide | null} */ hide = null;
   // the sprites' atlas (sprites)
   /** copies of its picture onto the 2D canvas, and flushes, since it was made (js/ui/speedLog.js) */ copies = 0; flushes = 0;
+  /** the trees by the course that may fade (treeJob) @type {FadeTrees | null} */ fades = null;
+  /** those fading in this picture @type {import('./fadeTrees.js').Tried[]} */ fading = [];
+  /** tells a program what they all are told of this picture @type {((U: Record<string, WebGLUniformLocation | null>) => void) | null} */ common = null;
   /** the ground drawn and not yet copied over (only in a test: copyTest.js) */ owed = false;
   /** what stands still drawn from its faces, worked out once (kept.js; null: drawn afresh, to compare) sky: the haze's color
    * (hexInt), this frame's @type {{ sky: number } | null} */ kept = { sky: 0 };
@@ -663,7 +682,8 @@ export class GroundGL {
     // (with no word of snow in them on a day it can't lie: what was asked of each pixel for it cost a millisecond a frame)
     const day = (/** @type {string} */ src) => (v.sc.race.weather?.canSnow ? src.replace('\n', '\n#define SNOW\n') : src);
     this.prog = this.program(VS_S, day(FS), 'solid');
-    this.progL = this.program(VS.replace('vec3 d = P - uCam;', `vec3 d = P - uCam;\n${TRUNK}`), day(FS_LACE), 'lace');
+    this.progL = this.program(LACE.replace('\n', '\n#define GONE\n'), day(FS_LACE), 'lace');
+    this.progF = this.program(LACE, day(FS_LACE).replace('\n', '\n#define FADE\n'), 'fade');
     this.progT = this.program(day(VS_T), FS_T, 'tree');
     this.progC = this.program(VS_CAR, day(FS_CAR), 'car');
     this.progB = this.program(VS_B, FS_B, 'brush');
@@ -750,7 +770,7 @@ export class GroundGL {
     /** @type {[WebGLProgram, WebGLVertexArrayObject, number, boolean, boolean, boolean][]} what, its corners, how, its depth kept, its far sides left out, mixed in */ const ways = [
       [this.prog, a.vao, gl.TRIANGLES, true, false, false], [this.prog, a.vao, gl.TRIANGLES, false, false, false], [this.prog, a.vao, gl.TRIANGLES, true, true, false],
       [this.prog, a.vao, gl.TRIANGLES, false, false, true], [this.progL, a.vao, gl.TRIANGLES, true, false, false], [this.progL, a.vao, gl.LINES, false, false, false],
-      [this.progT, a.vao, gl.TRIANGLES, true, true, false], [this.progB, b.vao, gl.TRIANGLES, true, false, false]];
+      [this.progT, a.vao, gl.TRIANGLES, true, true, false], [this.progB, b.vao, gl.TRIANGLES, true, false, false], [this.progF, a.vao, gl.TRIANGLES, true, false, true]];
     if (this.progW) ways.push([this.progW, a.vao, gl.TRIANGLES, true, false, false]);
     if (this.progWet && this.uWets) ways.push([this.progWet, a.vao, gl.TRIANGLES, false, false, false], [this.progWet, a.vao, gl.TRIANGLES, false, false, true]);
     for (const [p, vao, how, deep, cull, mix] of ways) {
@@ -1338,11 +1358,34 @@ export class GroundGL {
    * @param {boolean} [here] they stay here, for the palette pass done here too (oneGL.js) */
   flush(ctx, skipClear = false, here = false) {
     if (here && this.one) this.one.owed = true;
-    if (!this.sn) { if (this.owed) this.whole(ctx, skipClear); return; }
+    const fade = skipClear && this.fading.some((q) => q.a > 0);
+    if (!this.sn && !fade) { if (this.owed) this.whole(ctx, skipClear); return; }
     this.flushes++;
     const gl = this.gl, W = this.cv.width, H = this.cv.height;
     gl.viewport(0, 0, W, H);
     if (this.fresh) { gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.fresh = false; }
+    if (this.sn) this.drawSprites(W, H);
+    if (fade) this.drawFading();
+    // only the part drawn on goes over (the GL picture's rows run bottom up)
+    if (this.owed) { this.dirty = [0, 0, W, H]; this.owed = false; }
+    const D = /** @type {number[]} */ (this.dirty), x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
+    const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
+    if (x1 > x0 && y1 > y0) {
+      if (here && this.one) this.one.keep(x0, y0, x1, y1); else this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
+      if (skipClear) {
+        this.fresh = true;
+      } else {
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
+        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.disable(gl.SCISSOR_TEST);
+      }
+    }
+    this.sn = 0; this.rn = 1; (/** @type {[WebGLTexture, number, number][]} */ (this.runs)).length = 0; this.noBoxes();
+    const D0 = /** @type {number[]} */ (this.dirty); D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
+  }
+  /** the sprites waiting drawn into the picture @param {number} W @param {number} H its size */
+  drawSprites(W, H) {
+    const gl = this.gl;
     gl.useProgram(/** @type {WebGLProgram} */ (this.sprog));
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1363,23 +1406,51 @@ export class GroundGL {
     }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
-    // only the part drawn on goes over (the GL picture's rows run bottom up)
-    if (this.owed) { this.dirty = [0, 0, W, H]; this.owed = false; }
-    const D = /** @type {number[]} */ (this.dirty), x0 = Math.max(0, Math.floor(D[0])), y0 = Math.max(0, Math.floor(D[1]));
-    const x1 = Math.min(W, Math.ceil(D[2])), y1 = Math.min(H, Math.ceil(D[3]));
-    if (x1 > x0 && y1 > y0) {
-      if (here && this.one) this.one.keep(x0, y0, x1, y1); else this.blitGL(ctx, x0, y0, x1 - x0, y1 - y0);
-      if (skipClear) {
-        this.fresh = true;
-      } else {
-        gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, H - y1, x1 - x0, y1 - y0);
-        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.disable(gl.SCISSOR_TEST);
+  }
+  /** the trees the lens is about to go through, in this picture (fadeTrees.js) @returns {import('./fadeTrees.js').Tried[]} */
+  fadingNow() {
+    const v = this.v, f = v.lastF, cs = v.cs;
+    if (!this.fades || !f || cs == null) return [];
+    const back = f.s - cs, up = v.cam.z - Math.max(v.z(cs), v.z(f.s) - 0.4);
+    return this.fades.now({ s: cs, back, lat: v.lat, up, cam: v.cam, way: (s) => [...v.side(v.at(s), v.lat), Math.max(v.z(s), v.z(s + back) - 0.4) + up] });
+  }
+  /** Those trees, over everything else: each one's depth first, then its nearest leaves and boughs alone, all of them as much there
+   * as each other (drawn straight, the clumps behind showed through the ones in front) */
+  drawFading() {
+    const gl = this.gl, U = /** @type {Record<string, WebGLUniformLocation | null>} */ (this.uF), t = this.common;
+    gl.useProgram(this.progF); t?.(U);
+    gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.uniform1i(U.tN, 8);
+    gl.uniform2f(U.uBias, 0, 0); gl.uniform3f(U.uRope, 0, 0, 0);
+    gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const q of this.fading) {
+      if (!(q.a > 0) || !q.I.length) continue;
+      const m = q.vao ??= this.fadeMesh(q);
+      this.touch(q.box); gl.bindVertexArray(m.vao); gl.uniform1f(U.uLeft, q.a);
+      for (const color of [false, true]) {
+        gl.colorMask(color, color, color, color); if (color) gl.enable(gl.BLEND); else gl.disable(gl.BLEND);
+        gl.drawElements(gl.TRIANGLES, q.I.length, gl.UNSIGNED_INT, 0);
+        if (q.L.length) gl.drawElements(gl.LINES, q.L.length, gl.UNSIGNED_INT, q.I.length * 4);
       }
     }
-    this.sn = 0; this.rn = 1; (/** @type {[WebGLTexture, number, number][]} */ (this.runs)).length = 0; this.noBoxes();
-    const D0 = /** @type {number[]} */ (this.dirty); D0[0] = Infinity; D0[1] = Infinity; D0[2] = -Infinity; D0[3] = -Infinity;
+    gl.bindVertexArray(null); gl.disable(gl.BLEND);
   }
+  /** what of the picture has a tree in it is drawn on (dirty) @param {Float32Array} B its box: least x, y, z, most x, y, z */
+  touch(B) {
+    const v = this.v, c = v.cam, k = this.dpr, D = /** @type {number[]} */ (this.dirty);
+    for (let i = 0; i < 8; i++) {
+      const x = B[i & 1 ? 3 : 0] - c.x, y = B[i & 2 ? 4 : 1] - c.y, z = B[i & 4 ? 5 : 2] - c.z, f = x * v.cy_ + y * v.sy_, d = f * v.cp_ - z * v.sp_;
+      if (d < NEAR) { D[0] = 0; D[1] = 0; D[2] = this.cv.width; D[3] = this.cv.height; return; }
+      const X = (v.cx + v.F * (x * v.sy_ - y * v.cy_) / d) * k, Y = (v.cyS - v.F * (f * v.sp_ + z * v.cp_) / d) * k;
+      D[0] = Math.min(D[0], X - 2); D[1] = Math.min(D[1], Y - 2); D[2] = Math.max(D[2], X + 2); D[3] = Math.max(D[3], Y + 2);
+    }
+  }
+  /** one tree's mesh by itself @param {import('./fadeTrees.js').Tried} q */
+  fadeMesh(q) {
+    const I = new Uint32Array(q.I.length + q.L.length); I.set(q.I); I.set(q.L, q.I.length);
+    return drive(this.vaoOf(q.V, I));
+  }
+  /** @param {import('./fadeTrees.js').Tried} q */
+  dropFade(q) { const gl = this.gl; gl.deleteVertexArray(q.vao.vao); gl.deleteBuffer(q.vao.vb); gl.deleteBuffer(q.vao.eb); q.vao = null; }
   /** the ground copied over with no sprites on it (copyTest.js) @param {CanvasRenderingContext2D} ctx @param {boolean} last */
   whole(ctx, last) {
     const gl = this.gl;
@@ -1462,19 +1533,20 @@ export class GroundGL {
   }
   /** whether a program begun by link is done compiling and linking (always, where that can't be asked) @param {WebGLProgram} p */
   done(p) { return !this.par || !!this.gl.getProgramParameter(p, this.par.COMPLETION_STATUS_KHR); }
-  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'tree' | 'car' | 'brush' | 'water'} [kind] */
+  /** @param {string} vs @param {string} fs @param {'solid' | 'lace' | 'fade' | 'tree' | 'car' | 'brush' | 'water'} [kind] */
   program(vs, fs, kind = 'solid') {
     const p = this.link(vs, fs);
     if (!this.par) this.uniforms(this.linked(p), kind); // (else once it's done: linkSteps)
     return p;
   }
-  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'tree' | 'car' | 'brush' | 'water' | 'wet'} [kind] */
+  /** the ground's program's uniforms, once it's linked @param {WebGLProgram} p @param {'solid' | 'lace' | 'fade' | 'tree' | 'car' | 'brush' | 'water' | 'wet'} [kind] */
   uniforms(p, kind = 'solid') {
     const gl = this.gl;
-    if (kind === 'lace') {
-      /** @type {Record<string, WebGLUniformLocation | null>} */ this.uL = {};
-      for (const k of ['uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
-        this.uL[k] = gl.getUniformLocation(p, k);
+    if (kind === 'lace' || kind === 'fade') {
+      /** @type {Record<string, WebGLUniformLocation | null>} */ const U = {};
+      if (kind === 'lace') this.uL = U; else this.uF = U;
+      for (const k of ['uGone', 'uLeft', 'uCam', 'uRot', 'uLens', 'uSize', 'uBias', 'uSky', 'uFog', 'uSun', 'uSnowC', 'uRope', 'tN']) {
+        U[k] = gl.getUniformLocation(p, k);
       }
       return;
     }
@@ -1535,11 +1607,12 @@ export class GroundGL {
    */
   *linkSteps() {
     if (!this.par) return true;
-    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progC) || !this.done(this.progB) || (this.progW && !this.done(this.progW))) yield WAIT;
+    while (!this.done(this.prog) || !this.done(this.progL) || !this.done(this.progT) || !this.done(this.progF) || !this.done(this.progC) || !this.done(this.progB) || (this.progW && !this.done(this.progW))) yield WAIT;
     try {
       this.uniforms(this.linked(this.prog), 'solid');
       this.uniforms(this.linked(this.progL), 'lace');
       this.uniforms(this.linked(this.progT), 'tree');
+      this.uniforms(this.linked(this.progF), 'fade');
       this.uniforms(this.linked(this.progC), 'car');
       this.uniforms(this.linked(this.progB), 'brush');
       if (this.progW) this.uniforms(this.linked(this.progW), 'water');
@@ -2029,6 +2102,7 @@ export class GroundGL {
     const far = trees.filter((t) => !t.near), near = trees.filter((t) => t.near);
     /** @type {import('./buildPool.js').Job[]} */ const js = [];
     if (far.length) js.push(this.job('treeMeshes', [far, sun, bark, O, 1]));
+    this.fades = new FadeTrees(near, sun, bark); this.fades.drop = (q) => this.dropFade(q);
     if (near.length) js.push(this.job('treeMeshes', [near, sun, bark, O, 2]));
     this.crownJ = this.job('crowns', [trees]);
     return js;
@@ -2856,6 +2930,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
     setCommon(u);
     if (sn > 0) this.underRoofs(u);
     let laceInit = false, treeInit = false;
+    const fading = this.fading = this.fadingNow(), gone = fading.map((q) => q.no); this.common = setCommon;
     // (hard ground in the wet: wetGround.js)
     const wxs = sc.race?.weather?.state(), wet = this.wet = sn > 0 ? 0 : wetness(sc.race?.weather, sc.course.weather), wetP = wet > 0 ? this.wetProg() : null;
     if (wetP && !this.lastLand) this.lastLand = new LastLand(gl);
@@ -2877,6 +2952,7 @@ const o = yield* this.vaoOf(g.V, g.I, null, true);
         if (!laceInit) {
           laceInit = true;
           setCommon(uL);
+          gl.uniform4f(uL.uGone, gone[0] ?? -1, gone[1] ?? -1, gone[2] ?? -1, gone[3] ?? -1);
           gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.noiseTex); gl.uniform1i(uL.tN, 8);
         }
       }
