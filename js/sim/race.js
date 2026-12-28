@@ -72,8 +72,9 @@ export function meetForecast(course, seed, key = '', month = null, was = false) 
   if (!course) return null;
   if (course.track) return course.indoor || was ? null : rollForecast(course, new RNG((seed + hashStr(String(key))) >>> 0));
   const at = (seed + hashStr(String(key))) >>> 0;
-  return (was ? null : rollForecast(course, new RNG(at), { month })) ?? makeForecast(course, new RNG(at),
+  const fc = (was ? null : rollForecast(course, new RNG(at), { month })) ?? makeForecast(course, new RNG(at),
       { typicalWind: VENUE_WIND[course.id] ?? 2, month });
+  return month == null ? fc : { ...fc, month }; // (for how the course looks then: render/seasons.js)
 }
 // Falls. Every shoulder-to-shoulder contact and every clipped heel carries a small chance
 // of going down, per second of contact. Calibrated so a big championship field loses a

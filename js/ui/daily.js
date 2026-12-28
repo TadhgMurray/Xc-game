@@ -1,5 +1,6 @@
 // The race of the day (game/daily.js): its page, the counted try, and the line to send.
 
+import { seasonDay } from '../render/seasons.js';
 import { RNG, esc, store } from '../util.js';
 import { raceDistance, xcDist } from '../data/courses.js';
 import { hourOf, hourText } from '../data/hours.js';
@@ -62,7 +63,7 @@ export function dailyPage(app, { today, d, race } = dailyReady()) {
   const c = courseOf(d.course);
   if (!c || !race) { app.home(); return; }
   const mine = tryOn(today), run = streak(today), { days, best } = tries(), before = days.filter((x) => x[0] !== today).slice(0, 7);
-  aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), wx: race.forecast?.type, solo: true }); // (its ground begun while you read)
+  aheadRace({ course: c, distance: race.D, n: race.runners.length, hour: hourOf(race), wx: seasonDay(c, race.forecast), solo: true }); // (its ground begun while you read)
   const fc = race.forecast;
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: 'Race of the day', screen: 'daily', style: 'display:grid;gap:30px', bandStyle: courseLook(c),

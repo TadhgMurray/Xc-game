@@ -5,6 +5,7 @@
 
 import { RNG, clamp, hexToRgb } from '../util.js';
 import { ramp } from './pixel.js';
+import { leavesNow } from './leafFile.js';
 import { ART, AW, CROWNS, SH, SW, brushSteps, halfArt } from './brushArt.js';
 import { TAU, hash } from './sceneryShared.js';
 import { LIGHT, SET } from './look.js';
@@ -326,6 +327,8 @@ export function leafStep() {
   return !!r.done;
 }
 function* leafSteps() {
+  const made = leavesNow(); // (their file here: nothing to paint)
+  if (made) return made.slice(0, 4).map((a, k) => codes(a.subarray(0, (AW >> k) * (CROWNS * SH >> k) * 4)));
   const art = [(yield* brushSteps(false)).subarray(0, AW * CROWNS * SH * 4)];
   for (let k = 0, w = AW, h = CROWNS * SH; k < 3; k++, w >>= 1, h >>= 1) { yield; art.push(halfArt(art[k], w, h, k)); }
   yield;

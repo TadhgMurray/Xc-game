@@ -284,6 +284,7 @@
  * A race-day forecast: plain data, made before the race exists. Its chances are the ones the
  * race uses. pHeavier and pEase are set when it is raining at the start, pRain when not.
  * @typedef {object} Forecast
+ * @property {number} [month] when in the year, 1 to 13, where its date is known
  * @property {number} v
  * @property {string} course
  * @property {number} temp

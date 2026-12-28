@@ -3,6 +3,7 @@
 // gets the array back once it is drawn (ui/viewHand.js).
 
 import { loadFonts, standIn } from './render/standIn.js';
+import { leavesSoon } from './render/leafFile.js';
 
 /** @typedef {import('./render/scene.js').Scene} Scene */
 /** @typedef {import('./render/viewPack.js').Picture} Picture */
@@ -50,6 +51,7 @@ const DO = {
   /** the drawing's code and fonts, whether for a race or for one to come @param {{ page: import('./render/standIn.js').PageFacts }} m */
   open(m) {
     standIn(m.page, (url) => new Promise((r) => { asked.set(url, r); post({ k: 'shrink', url }); }));
+    void leavesSoon();
     code = Promise.all([import('./render/scene.js'), import('./render/viewPack.js'), import('./render/viewOpts.js'), import('./ui/warmPump.js'),
       import('./render/ahead.js'), import('./render/lidar.js'), loadFonts(m.page), import('./render/bakeCache.js'), import('./render/buildPool.js'), import('./render/planted.js')]);
   },

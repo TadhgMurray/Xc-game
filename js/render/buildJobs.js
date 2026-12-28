@@ -16,7 +16,7 @@ import { waterGeom } from './lakes.js';
 import { meshOf } from './solids.js';
 import { bakeSteps } from './farFans.js';
 import { landSteps } from './grassLand.js';
-import { underJob } from './undergrowth.js';
+import { artSteps, underJob } from './undergrowth.js';
 
 const S = 13; // numbers a corner (chaseGL.js)
 
@@ -276,12 +276,12 @@ export async function photoPixels(src) {
 
 /** the jobs, by name: each a generator of the numbers asked for */
 export const JOBS = /** @type {Record<string, (...a: any[]) => Generator<unknown, any>>} */ ({
-  parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, grassLand: landSteps, solveGround, agree: agreeSteps, photoBytes, under: underJob, crowns: crownJob,
+  parts, treeMeshes, gridJob, nearField, osmGeom, houses, farFans: bakeSteps, grassLand: landSteps, solveGround, agree: agreeSteps, photoBytes, under: underJob, brushArt: artSteps, crowns: crownJob,
 });
 /** those the worker makes its own way (async) */
 export const ASYNC = /** @type {Record<string, (...a: any[]) => Promise<any>>} */ ({ photoBytes: photoPixels });
 
-const TN = 21; // numbers a tree (packTrees)
+const TN = 29; // numbers a tree (packTrees)
 /** @param {import('./lidar.js').TreeIn[]} ts */
 function packTrees(ts) {
   const a = new Float64Array(ts.length * TN);
@@ -290,7 +290,7 @@ function packTrees(ts) {
     a[o] = t.x; a[o + 1] = t.y; a[o + 2] = t.z; a[o + 3] = t.h; a[o + 4] = t.base;
     a[o + 5] = t.r[0]; a[o + 6] = t.r[1]; a[o + 7] = t.r[2]; a[o + 8] = t.r[3];
     a[o + 9] = t.near ? 1 : 0; a[o + 10] = t.open ? 1 : 0; a[o + 11] = t.shrub ? 1 : 0; a[o + 12] = t.oak ? 1 : 0;
-    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0; a[o + 18] = t.over ? 1 : 0; a[o + 19] = t.kind ?? 0; a[o + 20] = t.pruned ? 1 : 0;
+    a[o + 13] = t.leafy; a[o + 14] = t.col[0]; a[o + 15] = t.col[1]; a[o + 16] = t.col[2]; a[o + 17] = t.stem ? 1 : 0; a[o + 18] = t.over ? 1 : 0; a[o + 19] = t.kind ?? 0; a[o + 20] = t.grown ? 1 : 0; a[o + 21] = t.way ? 1 : 0; for (let i = 0; i < 7; i++) a[o + 22 + i] = t.way?.[i] ?? 0;
     o += TN;
   }
   return a;
@@ -300,7 +300,7 @@ function unpackTrees(a) {
   const ts = [];
   for (let o = 0; o < a.length; o += TN) {
     ts.push({ x: a[o], y: a[o + 1], z: a[o + 2], h: a[o + 3], base: a[o + 4], r: /** @type {[number, number, number, number]} */ ([a[o + 5], a[o + 6], a[o + 7], a[o + 8]]),
-      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], over: !!a[o + 18], shrub: !!a[o + 11], oak: !!a[o + 12], kind: a[o + 19], pruned: !!a[o + 20], leafy: a[o + 13],
+      near: !!a[o + 9], open: !!a[o + 10], stem: !!a[o + 17], over: !!a[o + 18], shrub: !!a[o + 11], oak: !!a[o + 12], kind: a[o + 19], grown: !!a[o + 20], way: a[o + 21] ? Array.from(a.subarray(o + 22, o + 29)) : null, leafy: a[o + 13],
       col: /** @type {[number, number, number]} */ ([a[o + 14], a[o + 15], a[o + 16]]) });
   }
   return ts;

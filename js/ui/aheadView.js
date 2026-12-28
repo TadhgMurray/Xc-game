@@ -3,6 +3,7 @@
 // far as it has got (raceScreen.js). One is kept, for one race; another begun, or the page left, lets it go.
 // A race's own Scene is kept the same way once it is over, for the same race run again or the next over that land (rest).
 
+import { seasonDay } from '../render/seasons.js';
 import { WarmPump } from './warmPump.js';
 import { hourOf } from '../data/hours.js';
 import { stopAhead } from '../render/ahead.js';
@@ -215,7 +216,7 @@ export function dropView(more) {
  * @param {import('../data/hours.js').Hour} [hour] the light it is run in @param {import('../data/climate.js').WxKind | null} [wx] and the weather, where it is known */
 export function restsOver(course, D, n, hour = 'day', wx = null) {
   const was = resting?.scene.race;
-  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour && (was.weather?.fc.type ?? null) === wx;
+  return !!was && was.course === course && was.D === D && startOf(was.runners.length) === startOf(n) && hourOf(was) === hour && (seasonDay(course, was.weather?.fc) ?? null) === wx;
 }
 /** the view on the worker, made or kept, if there is one */
 export const farNow = () => { const v = kept?.scene ?? resting?.scene; return v instanceof FarView && !v.gone ? v : null; };

@@ -7,6 +7,7 @@
 
 import { footOf, leanOf, stemOf } from './crowns.js';
 import { GRAIN, WOOD } from './look.js';
+import { BARK, GROWN, HEADS, KIND, clearOf, grow, woodOver } from './treeShapes.js';
 import { moreGround } from '../data/paved.js';
 import { FENCES_OF } from '../data/fences.js';
 import { Corners, Indices } from './corners.js';
@@ -1074,8 +1075,9 @@ const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 22
 
 /**
  * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, over?: boolean, leafy: number,
- *   col: [number, number, number], oak?: boolean, shrub?: boolean, kind?: number, pruned?: boolean }} TreeIn kind: 0 round (maple, ash), 1 broad (oak), 2 a pine or spruce; near: beside the course, grown in full;
- *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off; pruned: by the course (pruned.js): no leaf under base, none farther out than r
+ *   col: [number, number, number], oak?: boolean, shrub?: boolean, kind?: number, grown?: boolean, way?: number[] | null }} TreeIn grown: of several pictures (treeShapes.js); way: to the course's middle, across it: x, y, how far, half how
+ *   wide the course is, how high the leaves over it begin, how far around it is clear, how high over its foot the runners' heads are (chase.js roomOf); kind: 4 and up: treeShapes.js KIND, 0 round (maple, ash), 1 broad (oak), 2 a pine or spruce; near: beside the course, grown in full;
+ *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
  */
 const UP = [0, 0, 1];
 /** A tree's own number, by where it stands (to 10 cm): its shape and its shade hang on this, not on its place in a list, so a building that
@@ -1124,6 +1126,17 @@ export function treeGeometry(trees, sun, bark) {
     }
     for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.three(p, q, p + 1); I.three(q, q + 1, p + 1); }
   };
+  /** a trunk in one piece, five sides, its roots uneven around it @param {{ x: number, y: number, z: number }} t @param {number[][]} T x, y, z, how thick, from its foot up @param {number} k its number */
+  const bole = (t, T, k, slim = false, bough = 1e9) => { // (bough: where its leaves begin: over that it is as thin as it is, however far off)
+    const o = V.length / 13, a0 = hh(77, k) * 6.2832;
+    T.forEach(([x, y, z, r], j) => {
+      for (let s = 0; s < 5; s++) {
+        const an = a0 + (s / 5) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), lit = (0.7 + 0.45 * Math.max(0, ca * sun[0] + sa * sun[1])) * (z < 0.1 ? 0.62 : z < 0.3 ? 0.84 : 1), q = j < 3 ? r * (0.86 + 0.34 * hh(80 + s, k)) : r;
+        vtx(t.x + x + ca * q, t.y + y + sa * q, t.z + z, [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1, 0, 0, z > bough ? UP : [ca * q, sa * q, slim ? -0.4 : 0]);
+      }
+      if (j) for (let s = 0; s < 5; s++) { const p = o + (j - 1) * 5 + s, q = o + (j - 1) * 5 + ((s + 1) % 5); I.three(p, q, p + 5); I.three(q, q + 5, p + 5); }
+    });
+  };
   /** a far tree's trunk: three sides to a point up in its crown (a crown on nothing hung in the sky over a hilltop) @param {number[]} a @param {number[]} b @param {number} r */
   const spike = (a, b, r, up = 1) => { // (up: how many times as wide it is at its foot as where the crown starts)
     const o = V.length / 13;
@@ -1135,13 +1148,22 @@ export function treeGeometry(trees, sun, bark) {
     for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), top); // (wound outward: far off, backs are passed over)
   };
   /** a twig, a pixel wide @param {number[]} a @param {number[]} b */
-  const line = (a, b) => { L.two(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
+  const line = (a, b) => { // (none in the runners' faces)
+    if (now?.way) { const T = now, q = (/** @type {number[]} */ p) => /** @type {[number, number, number]} */ ([p[0] - T.x, p[1] - T.y, p[2] - T.z]), M = woodOver(T, q(a), q(b), 0); if (M.length > 2) return; [a, b] = M.map((p) => [p[0] + T.x, p[1] + T.y, p[2] + T.z]); }
+    L.two(vtx(a[0], a[1], a[2], twig, 1), vtx(b[0], b[1], b[2], twig, 1)); };
 
+  /** @type {TreeIn | null} the tree they are of */ let now = null;
   trees.forEach((t) => {
     if (!t.h) return; // (a pole the laser took for a tree)
-    bark = t.kind === 3 ? PALE : BARK0;
+    bark = t.kind === 3 ? PALE : BARK[t.kind ?? 0] ?? BARK0;
     const k = treeNo(t.x, t.y);
-    no = t.shrub ? 0 : k + 1;
+    no = t.shrub ? 0 : k + 1; now = t;
+    if ((t.grown || t.kind === KIND.palm) && GROWN.has(t.kind ?? 0)) {
+      const { trunk, limbs, pads } = grow(t, k), slim = t.kind === KIND.palm || t.kind === KIND.birch; bole(t, trunk, k, slim, slim ? 1e9 : Math.min(...pads.map((p) => p.z0)) + 0.5);
+      const by = t.way && t.way[2] - t.way[3] < 6; // (a tree further in has its thick limbs alone: the thin ones are less than a pixel from the course)
+      for (const { a, b, ra, rb } of limbs) if ((t.near && by) || ra > 0.11) wood([t.x + a[0], t.y + a[1], t.z + a[2]], [t.x + b[0], t.y + b[1], t.z + b[2]], ra, rb); // (a thin limb is less than a pixel, far off)
+      return;
+    }
     let ctr = 0; const R = () => hh(ctr++, k);
     if (t.shrub) return; // (all leaves: crowns.js)
     const H = Math.max(t.h, 3), base = footOf(t), CH = H - base, leafed = !(t.leafy < 0.6 && !t.oak);
@@ -1158,14 +1180,14 @@ export function treeGeometry(trees, sun, bark) {
     if (leafed) { const q = leanOf(k, t); lean[0] = q[0] * H; lean[1] = q[1] * H; }
     const cx = (/** @type {number} */ z) => t.x + lean[0] * (z / H), cy = (/** @type {number} */ z) => t.y + lean[1] * (z / H);
     const own = Math.min(0.5, 0.1 + H * 0.011), stem = leafed ? stemOf(t) : own * 0.8, tw = leafed ? Math.max(stem * 1.36, own * 0.85) : own; // (stem: half how thick it is where its crown starts. Three sides look a fifth thinner than what is round)
-    const P = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, y, t.z + z];
+    const P = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, y, t.z + z], room = t.way && !clearOf(t, 0, 0, tw * 2.1) ? Math.max(0.08, t.way[5] - 0.05 * HEADS(t)) : 9;
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
     const limbs = t.near && !leafed, fork = base + CH * (limbs && !leafed ? 0.08 : leafed ? 0.12 : 0.3); // (in leaf the rest of it is in its crown's picture, which it stands behind)
     if (t.near || t.leafy < 0.5) {
-      wood(P(cx(-0.9), cy(-0.9), -0.9), P(cx(fork), cy(fork), fork), tw, leafed ? stem * 1.18 : stem, true);
+      wood(P(cx(-0.9), cy(-0.9), -0.9), P(cx(fork), cy(fork), fork), Math.min(tw, room), leafed ? stem * 1.18 : stem, true);
       // (its foot: wider, darker to the ground, and deep enough for the ground's low side on a slope)
-      if (t.near) wood(P(cx(-1.6), cy(-1.6), -1.6), P(cx(0.6), cy(0.6), 0.6), tw * 2.1, tw * 0.98, true, 0.1);
+      if (t.near) wood(P(cx(-1.6), cy(-1.6), -1.6), P(cx(0.6), cy(0.6), 0.6), Math.min(tw * 2.1, room), Math.min(tw * 0.98, room), true, 0.1);
     }
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
@@ -1184,6 +1206,7 @@ export function treeGeometry(trees, sun, bark) {
         const kz = z0 + (z1 - z0) * 0.35, kr = r1 * 0.55;
         const kn = P(cx(kz) + Math.cos(az) * kr, cy(kz) + Math.sin(az) * kr, kz);
         const lr = tw * (0.42 - i * 0.03);
+        for (const q of [kn, e]) if (q[2] - t.z < HEADS(t) + 0.4 && !clearOf(t, q[0] - t.x, q[1] - t.y, 0.3)) q[2] = t.z + HEADS(t) + 0.4;
         wood(s0, kn, lr, lr * 0.6); wood(kn, e, lr * 0.6, Math.max(THIN, lr * 0.25));
         // its branches: from the bend and the end, toward the crown's edge round about
         for (const [from, w] of /** @type {[number[], number][]} */ ([[kn, 0.5], [e, 1]])) {
@@ -1207,7 +1230,7 @@ export function treeGeometry(trees, sun, bark) {
       }
     }
     if (t.leafy < 0.5 && !t.oak) return; // (bare, and far off: its picture has its trunk)
-    if (!t.near && (t.stem || t.open || base > H * 0.3)) spike(P(t.x, t.y, -0.9), P(cx(base + CH * 0.3), cy(base + CH * 0.3), base + CH * 0.3), tw * Math.min(2.2, 0.95 / (1 - base / (base + CH * 0.3))), Math.min(4, 1 / (1 - base / (base + CH * 0.3)))); // (as wide under a high crown as under a low one)
+    if (!t.near && (t.stem || t.open || base > H * 0.3)) spike(P(t.x, t.y, -0.9), P(cx(base + CH * 0.3), cy(base + CH * 0.3), base + CH * 0.3), tw * (t.kind === KIND.birch ? 0.5 : 1) * Math.min(2.2, 0.95 / (1 - base / (base + CH * 0.3))), Math.min(4, 1 / (1 - base / (base + CH * 0.3)))); // (as wide under a high crown as under a low one)
   });
   return { V: V.done(), I: I.done(), L: L.done() };
 }

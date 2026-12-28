@@ -2,10 +2,12 @@
 // race is set up on does. How wide the start is depends on how many run. A meet's field says it in a career: it is picked
 // on a copy of the career (1 to 2 ms), and thrown away once counted.
 
+import { seasonDay } from '../render/seasons.js';
 import { beginRace, dropRested, farNow, restsOver, viewEarly } from './aheadView.js';
 import { aheadOf, stopAhead } from '../render/ahead.js';
 import { hourOfSetup } from '../data/hours.js';
 import { warmWorkers } from '../render/buildPool.js';
+import { leavesSoon } from '../render/leafFile.js';
 import { loadLidar } from '../render/lidar.js';
 import { preloadChase } from '../render/scene.js';
 import { Race } from '../sim/race.js';
@@ -24,11 +26,11 @@ import { dropAhead, viewAhead, viewLoad } from './viewHand.js';
 const onPage = () => { const page = document.querySelector('.screen.on')?.firstElementChild; return () => !!page?.isConnected; };
 
 /** @param {{ course: Coming['course'], distance: number, entrants: unknown[], divKey?: string, meetName?: string, hour?: Coming['hour'] | 'random', seed?: number, forecast?: import('../sim/types.js').Forecast | null }} o a race all but built @returns {Coming} */
-export const coming = (o) => ({ course: o.course, distance: o.distance, n: o.entrants.length, hour: hourOfSetup(o), wx: o.forecast?.type });
+export const coming = (o) => ({ course: o.course, distance: o.distance, n: o.entrants.length, hour: hourOfSetup(o), wx: seasonDay(o.course, o.forecast) });
 /** What any race over a course needs, on its way. @param {{ id: string }} course @param {boolean} [solo] yours alone: fetched where it'll be drawn */
 export function aheadLoad(course, solo) {
   if (solo && viewLoad(course.id, onPage(), farNow())) return;
-  loadLidar(course.id); preloadChase(); warmWorkers();
+  loadLidar(course.id); preloadChase(); warmWorkers(); void leavesSoon();
 }
 /** Begin on a race's course now, if it is over country: a track is ready in no time. @param {Coming} o @param {() => boolean} [still] whether it is still to come */
 export function aheadRace({ course, distance, n, solo, hour, wx }, still = onPage()) {

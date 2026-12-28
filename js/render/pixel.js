@@ -184,9 +184,9 @@ export function laidGrays(theme) {
 const LEAF_NEAR = 220;
 /**
  * The leaves' colors in the light and the shade, as chaseGL.js FS_B draws them. Apart from the palette, for what is nearly that shade only:
- * among its colors they took red flags too. @returns {RGB[]}
+ * among its colors they took red flags too. @param {any} theme @param {any} [course] @returns {RGB[]}
  */
-export function leafShades() { return lookShades(); }
+export function leafShades(theme = null, course = null) { return lookShades(course, theme?.season); }
 
 /** as far off (dist2) as a color may be from the palette's and still be made one of them */
 const FAR = 9 * 34 * 34;
@@ -204,6 +204,9 @@ export class Quantizer {
      * @type {(RGB[] | undefined)[]} */ this.laid = [];
     const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
     for (const q of laid) for (let g = Math.max(0, q[1] - reach); g <= Math.min(255, q[1] + reach); g++) (this.laid[g] ??= []).push(q);
+    /** the leaves' shades by green, as the grays are @type {(RGB[] | undefined)[]} */ this.leafG = [];
+    const far = Math.floor(Math.sqrt(LEAF_NEAR / 4));
+    for (const q of leaf) for (let g = Math.max(0, q[1] - far); g <= Math.min(255, q[1] + far); g++) (this.leafG[g] ??= []).push(q);
     const n = pal.length;
     this.palR = new Uint8Array(n);
     this.palG = new Uint8Array(n);
@@ -263,9 +266,11 @@ export class Quantizer {
   }
   /** the leaves' shade this is, where that is nearer than the palette's color q @param {number} r @param {number} g @param {number} b @param {number} q */
   leafShade(r, g, b, q) {
+    const near = this.leafG[g];
+    if (!near) return q;
     let bd = r > g ? LEAF_NEAR : 45;
     if (q >= 0) { const dr = r - (q >> 16), dg = g - ((q >> 8) & 255), db = b - (q & 255); const own = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (own < 110) return q; bd = Math.min(bd, own); } // (what the palette has is left: the ground's shades)
-    for (const c of this.leaf) {
+    for (const c of near) {
       const dr = r - c[0], dg = g - c[1], db = b - c[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
       if (d < bd) { bd = d; q = (c[0] << 16) | (c[1] << 8) | c[2]; }
     }

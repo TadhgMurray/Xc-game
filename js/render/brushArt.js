@@ -6,7 +6,9 @@
 export const AW = 1024, AH = 1024, SW = 64, SH = 64;
 /** where each kind's pictures are: the first's column, its row (of SH), how many there are, how many rows high, how many columns wide */
 export const ART = { bush: [0, 0, 8, 1], fern: [8, 0, 4, 1], thicket: [12, 0, 4, 1], sapling: [0, 1, 8, 2], pole: [8, 1, 8, 2],
-  twigs: [0, 3, 8, 1], clump: [0, 4, 8, 1], needles: [8, 4, 8, 1], bare: [8, 6, 8, 2], round: [0, 8, 4, 2, 2], wide: [8, 8, 4, 2, 2], birch: [0, 10, 4, 2, 2], pine: [0, 12, 8, 4, 2] };
+  twigs: [0, 3, 8, 1], clump: [0, 4, 8, 1], needles: [8, 4, 8, 1], bare: [8, 6, 8, 2], round: [0, 8, 4, 2, 2], wide: [8, 8, 4, 2, 2], birch: [0, 10, 4, 2, 2], pine: [0, 12, 8, 4, 2],
+  pad: [8, 10, 4, 1], spray: [12, 10, 4, 1], tuft: [8, 11, 4, 1], frond: [12, 11, 4, 1],
+  palm: [0, 5, 4, 1], shelf: [4, 5, 4, 1], fine: [8, 5, 4, 1], curtain: [0, 6, 4, 2] };
 /** the first row (of SH) of the whole crowns: each twice as fine as the rest, for a tree is the one picture from far off to right by the lens */ export const CROWNS = 8;
 
 /** @typedef {(x: number, y: number, tone: number, wood?: boolean) => void} Dot tone 0 (deep in it) to 4 (in the light) */
@@ -126,7 +128,8 @@ export function* brushSteps(whole = true) {
     for (let i = 0; i < 8; i++) { const f = 1 - i / 8, y = 76 + f * 40, w = 14 * Math.sin(((y - 68) / 58) * Math.PI); clump(dot, R, lean * y / 118 + (R() - 0.5) * 2 * w, y, 8, 6, 1.4 + f * 0.7); }
   });
   yield* boughs(R, each);
-  if (whole) yield* trees(R, each);
+  yield* more(each);
+  if (whole) { yield* trees(R, each); yield* leaves(R, each); }
   return A;
 }
 
@@ -244,6 +247,67 @@ function* trees(R, each) {
     for (let y = H - 14; y > (open ? 36 : 30); y -= step * (0.8 + R() * 0.4)) { // (from its point down, each layer before the one over it)
       const f = y / H, w = open ? 50 * Math.min(1, (1 - f) * 2 + 0.16) * (0.75 + R() * 0.3) : 54 * (1 - f) ** 0.9 + 4, x = lean * f, m = w > 26 ? 3 : w > 14 ? 2 : 1;
       for (const i of m > 2 ? [0, 2, 1] : m > 1 ? [0, 1] : [0]) { const u = m > 1 ? (i / (m - 1)) * 2 - 1 : 0, r = m > 1 ? w * (m > 2 ? 0.46 : 0.6) : Math.max(7, w); const most = 55 - r * 1.1; clump(dot, R, Math.max(-most, Math.min(most, x + u * (w - r) + (open ? (R() - 0.5) * 12 : 0))), y - Math.abs(u) * w * 0.16, r * 1.1, Math.max(7, step * 0.62), 1.6 + f * 0.5 - (m === 3 && i === 1 ? -0.25 : 0), FINE_N); }
+    }
+  });
+}
+
+/** the same for a palm, a white pine, a birch and a willow, numbers of their own (added, they changed none of the others) @param {Each} each @returns {Generator<void, void>} */
+function* more(each) {
+  let q = 4099;
+  const R = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  yield* each(ART.palm, (dot) => { // a palm's whole head: fronds out of one place, up and over and down, their leaflets hanging, light on the upper ones
+    const n = 17, order = [0, 16, 1, 15, 2, 14, 3, 13, 4, 12, 5, 11, 6, 10, 7, 9, 8];
+    for (const o of order) {
+      const a = -0.75 + (o / (n - 1)) * (Math.PI + 1.5) + (R() - 0.5) * 0.16, L = 27 + R() * 4, up = Math.sin(a), out = Math.cos(a), tone = 1 + Math.max(-0.4, up) * 1.7 + (o & 1 ? 0.45 : -0.35);
+      for (let t = 0.05; t <= 1; t += 0.03) {
+        const x = out * L * t, y = 33 + up * L * 0.95 * t - (0.25 + Math.abs(out) * 0.75) * 15 * t * t, w = 5.5 * Math.sin(Math.min(1, t * 0.85 + 0.12) * Math.PI) ** 0.6 + 0.8;
+        for (let d = 0; d <= w; d += 0.7) { dot(x + (up > 0.8 ? d : out * d * 0.4), y - d * (up > 0.8 ? 0.5 : 1), tone - (d > w * 0.55 ? 0.8 : 0)); if (up > 0.8 || d < w * 0.35) dot(x - (up > 0.8 ? d : out * d * 0.4), y + d * (up > 0.8 ? -0.5 : 1), tone + 0.5); }
+      }
+    }
+  });
+  yield* each(ART.shelf, (dot0, k) => { // a white pine's: a soft flat plume, wide and thin, turned up at its end
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t));
+    for (const [x, y, w, h] of [[-19, 24, 10, 7], [19, 30, 10, 7], [-5, 24, 13, 8], [8, 27, 13, 8], [-12, 36, 11, 7], [13, 41, 11, 7], [0, 43, 12, 8]]) clump(dot, R, x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, w, h, 1.45 + (y - 30) * 0.03, [5, 0.9, -0.9]);
+  });
+  yield* each(ART.fine, (dot0, k) => { // a birch's: small light leaves in loose hanging rounds, the sky between
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t));
+    for (const [x, y, w, h] of [[-17, 38, 9, 8], [15, 42, 10, 8], [-1, 50, 11, 8], [0, 32, 11, 9], [-15, 20, 8, 8], [14, 23, 9, 9], [1, 13, 8, 7]]) {
+      const X = x + (R() - 0.5) * 5, Y = y + (R() - 0.5) * 4; clump(dot, R, X, Y, w, h, 1.7 + (y - 30) * 0.03, SMALL);
+      for (let i = 0; i < 7; i++) leaf(dot, X + (R() - 0.5) * 2.4 * w, Y + (R() - 0.75) * 2.4 * h, R() * 3, 2, 1.1, 1.3 + R() * 1.4);
+    }
+  });
+  yield* each(ART.curtain, (dot0, k) => { // a willow's: strands hanging from a rounded top to all lengths, thin leaves down each
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t));
+    for (let i = 0; i < 26; i++) { // (the back ones first, darker)
+      const f = i / 25, x = ((i * 0.618) % 1 - 0.5) * 50, e = Math.abs(x) / 25, top = 112 - e * e * 26 - R() * 6, end = 4 + (i % 3 ? 20 : 0) + R() * (i % 3 ? 48 : 22) + e * 12, tone = 0.4 + f * 1.1 + (R() - 0.5) * 1.5;
+      for (let y = top; y > end; y -= 2.8) { const X = x * (1 + 0.1 * Math.min(1, (top - y) / 40)) + Math.sin(y * 0.05 + i) * 1.6, s = Math.round(y / 2.8) & 1 ? 1 : -1; leaf(dot, X + s * 1.1, y, -1.57 + s * 0.4, 4, y < end + 16 ? 0.8 : 1.5, tone + (y > top - 18 ? 0.9 : y < end + 12 ? -0.4 : 0)); }
+    }
+    for (const [x, y, w, h] of [[-13, 103, 11, 8], [13, 104, 11, 8], [0, 113, 14, 9]]) clump(dot, R, x, y, w, h, 2.1, [4.2, 1, 0.9]);
+  });
+}
+
+/** what a tree of several pictures is hung with (treeShapes.js), each a bough's leaves @param {() => number} R @param {Each} each @returns {Generator<void, void>} */
+function* leaves(R, each) {
+  yield* each(ART.pad, (dot0, k) => { // a broad bough from the side: rounds on top, a ragged level foot, a little sky through it
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t)), s = k > 1 ? 1 : 0;
+    for (const [x, y, w, h] of [[-15, 22, 12, 10], [15, 21, 12, 10], [-4 + s * 6, 41, 14, 12], [-17, 34, 11, 10], [16, 35, 11, 10], [1, 24, 14, 11], [-9, 14, 10, 7], [9 + s * 3, 13, 10, 7]]) clump(dot, R, x + (R() - 0.5) * 4, y + (R() - 0.5) * 4, w, h, 1.35 + (y - 26) * 0.036, [3.2, 1.5, 0.35]);
+  });
+  yield* each(ART.spray, (dot0, k) => { // a gum's: long leaves hanging in bunches, ragged below, gaps
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t, w) => dot0(x * m, y, t, w)), HANG = /** @type {Kind} */ ([5, 1.1, 1.5]);
+    for (const [x, y, w, h] of [[0, 46, 15, 11], [-14, 37, 11, 11], [14, 35, 11, 12], [-3, 28, 12, 12], [-14, 20, 8, 10], [12, 18, 8, 10]]) {
+      const X = x + (R() - 0.5) * 5, Y = y + (R() - 0.5) * 4; clump(dot, R, X, Y, w, h, 1.45 + (y - 30) * 0.03, HANG);
+      for (let i = 0; i < 9; i++) leaf(dot, X + (R() - 0.5) * 1.8 * w, Y - h * (0.7 + R() * 0.5), -1.57 + (R() - 0.5) * 0.5, 5.5, 1.1, 1 + R());
+    }
+  });
+  yield* each(ART.tuft, (dot0, k) => { // a pine's or a cypress's: flat, needles up and out all around, the light on top
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t));
+    for (const [x, y, w, h] of [[-16, 22, 11, 8], [15, 24, 12, 9], [0, 20, 14, 8], [-9, 35, 12, 10], [9, 38, 12, 10], [0, 46, 9, 8]]) clump(dot, R, x + (R() - 0.5) * 4, y + (R() - 0.5) * 3, w, h, 1.3 + (y - 26) * 0.036, [4.6, 0.9, -0.5]);
+  });
+  yield* each(ART.frond, (dot0, k) => { // a fir's: a bough falling away to both sides, its needles hanging, longer here and shorter there
+    const m = k & 1 ? -1 : 1, dot = /** @type {Dot} */ ((x, y, t) => dot0(x * m, y, t)), HANG = /** @type {Kind} */ ([5, 1, 1.3]);
+    for (const [x, y, w, h] of [[-21, 15, 8, 6], [21, 17, 8, 6], [-13, 24, 10, 7], [14, 26, 10, 7], [1, 21, 12, 8], [-6, 35, 10, 8], [7, 38, 9, 7], [0, 48, 7, 7]]) {
+      const X = x + (R() - 0.5) * 5, Y = y + (R() - 0.5) * 4; clump(dot, R, X, Y, w, h, 1.4 + (y - 28) * 0.032, HANG);
+      for (let i = 0; i < 6; i++) leaf(dot, X + (R() - 0.5) * 1.9 * w, Y - h * (0.8 + R() * 0.6), -1.57 + (x / 30) * 0.7 + (R() - 0.5) * 0.4, 5, 0.9, 0.9 + R() * 0.8);
     }
   });
 }

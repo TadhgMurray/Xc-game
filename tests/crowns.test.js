@@ -11,7 +11,7 @@ const tree = (/** @type {object} */ o) => /** @type {any} */ ({ x: 100, y: -50, 
 /** each corner of its pictures: how high over the ground, how far to the side */
 function corners(/** @type {any} */ t) {
   const { V, I } = crownCards([t], treeNo), S = new Int16Array(V.buffer), out = [];
-  for (let i = 0; i < V.length; i += 7) out.push([V[i + 2] - t.z + S[i * 2 + 11] / 100, Math.hypot(V[i] - t.x, V[i + 1] - t.y) + Math.abs(S[i * 2 + 10]) / 100]);
+  for (let i = 0; i < V.length; i += 8) out.push([V[i + 2] - t.z + S[i * 2 + 11] / 100, Math.hypot(V[i] - t.x, V[i + 1] - t.y) + Math.abs(S[i * 2 + 10]) / 100]);
   return { out, n: I.length / 6 };
 }
 /** how many columns wide a kind's pictures are @param {string} name @returns {number} */
@@ -49,8 +49,8 @@ test('no picture is drawn out wide: a flat broad crown is several side by side, 
   for (const kind of [0, 1]) for (const [w, base, h] of [[10, 4.4, 7.3], [10.9, 1, 4.2], [8, 3, 12], [3, 5, 16]]) for (const shrub of [false, true]) {
     const { V } = crownCards([tree({ near: false, kind, shrub, h, base: shrub ? 0 : base, r: [w, w, w * 0.9, w * 0.8] })], treeNo), S = new Int16Array(V.buffer), what = JSON.stringify({ kind, w, h, shrub });
     let out = 0;
-    for (let i = 0; i < V.length; i += 28) {
-      const q = [0, 7, 14, 21].map((k) => [S[(i + k) * 2 + 10], S[(i + k) * 2 + 11]]), X = q.map((v) => v[0]), Y = q.map((v) => v[1]);
+    for (let i = 0; i < V.length; i += 32) {
+      const q = [0, 8, 16, 24].map((k) => [S[(i + k) * 2 + 10], S[(i + k) * 2 + 11]]), X = q.map((v) => v[0]), Y = q.map((v) => v[1]);
       assert.ok(Math.max(...X) - Math.min(...X) < 1.6 * (Math.max(...Y) - Math.min(...Y)), what);
       out = Math.max(out, Math.hypot(V[i] - 100, V[i + 1] + 50) + Math.max(...X) / 100);
     }
@@ -99,8 +99,8 @@ test('no crown or bough is cut off straight at the edge of its picture', () => {
 });
 
 test('a trunk goes up into its crown: as wide as the one in its picture where they meet, and right under it', () => {
-  for (const kind of [0, 1, 2, 3]) for (const pruned of [false, true]) for (const h of [8, 16, 28]) {
-    const t = tree({ kind, h, base: h * 0.5, pruned }), { V } = treeGeometry([t], [0.6, 0.3, 0.74], [0.3, 0.27, 0.25]), C = crownCards([t], treeNo).V, what = JSON.stringify({ kind, pruned, h });
+  for (const kind of [0, 1, 2, 3]) for (const h of [8, 16, 28]) {
+    const t = tree({ kind, h, base: h * 0.5 }), { V } = treeGeometry([t], [0.6, 0.3, 0.74], [0.3, 0.27, 0.25]), C = crownCards([t], treeNo).V, what = JSON.stringify({ kind, h });
     let top = -Infinity, x = 0, y = 0, n = 0, wide = 0;
     for (let i = 0; i < V.length; i += 13) top = Math.max(top, V[i + 2]);
     for (let i = 0; i < V.length; i += 13) if (V[i + 2] > top - 0.2) { x += V[i]; y += V[i + 1]; n++; }
@@ -108,14 +108,7 @@ test('a trunk goes up into its crown: as wide as the one in its picture where th
     assert.ok(top - t.z > footOf(t), `${what}: it stops short of its crown`);
     // (seen from all round, three sides are on average about 0.81 as wide as what is round)
     assert.ok(wide > 0.04 && Math.abs((wide * 0.81) / stemOf(t) - 1) < 0.06, `${what}: ${(wide * 0.81).toFixed(2)} m, its picture's ${stemOf(t).toFixed(2)}`);
-    let near = Infinity; for (let i = 0; i < C.length; i += 7) near = Math.min(near, Math.hypot(C[i] - x / n, C[i + 1] - y / n));
+    let near = Infinity; for (let i = 0; i < C.length; i += 8) near = Math.min(near, Math.hypot(C[i] - x / n, C[i + 1] - y / n));
     assert.ok(near < h * 0.02 + 0.05, `${what}: its crown is ${near.toFixed(2)} m to the side`);
-  }
-});
-test('a tree cut back beside the course has no leaf under its crown\'s foot, and none farther out than it was cut to', () => {
-  for (const kind of [0, 1, 2, 3]) for (const base of [5, 9, 12]) for (const w of [2, 3, 6]) {
-    const t = tree({ kind, base, r: [w, w, w, w], pruned: true }), { out } = corners(t), what = JSON.stringify({ kind, base, w });
-    assert.ok(Math.min(...out.map((q) => q[0])) >= base - 0.02, what);
-    if (kind !== 2) assert.ok(Math.max(...out.map((q) => q[1])) <= w + 0.02, `${what}: ${Math.max(...out.map((q) => q[1]))}`);
   }
 });

@@ -1,11 +1,13 @@
 // A tree the lens itself is about to go through fades out, the whole of it evenly, just before the runner gets to it,
 // and is there again once it is behind. One it only passes under, or beside, stays as it is: what counts is where the
-// tree's own leaves and boughs are, as drawn (its triangles), against the way the lens will go. The others' mesh leaves it
+// tree's own leaves and boughs are, as drawn (its wood's triangles, its leaves' pictures), against the way the lens will go. The others' mesh leaves it
 // out meanwhile (chaseGL.js uGone, by the number each tree's corners carry), and it is drawn by itself after everything
 // else, so what stands behind it shows through.
+import { crownCards } from './crowns.js';
 import { treeGeometry, treeNo } from './lidar.js';
+import { BV } from './undergrowth.js';
 
-/** a leaf or bough this near the lens is in its way, m */ const TOUCH = 0.6;
+/** a leaf or bough this near the lens is in its way, m */ const TOUCH = 0.35;
 /** the lens's way is looked at this often, m */ const STEP = 0.5;
 /** how far before the tree the runner is as it begins to go, and as it is gone, m (some 0.8 s of a race) */ const FROM = 5, GONE = 0.6;
 /** the fewest pictures it goes in, however fast the race is run */ const LEAST = 6;
@@ -29,10 +31,29 @@ export function triDist2(V, p, q, r, at) {
 }
 
 /** Where a way first comes within TOUCH of a tree as drawn: which of its points, or -1
- * @param {{ V: ArrayLike<number>, I: ArrayLike<number> }} g @param {number[][]} way points x, y, z in order, TOUCH apart or less */
+ * @param {{ V: ArrayLike<number>, I: ArrayLike<number> }} g @param {number[][]} way points x, y, z in order, STEP apart */
 export function meets({ V, I }, way) {
   for (const [k, at] of way.entries()) for (let i = 0; i < I.length; i += 3) if (triDist2(V, I[i] * 13, I[i + 1] * 13, I[i + 2] * 13, at) < TOUCH * TOUCH) return k;
   return -1;
+}
+
+/** The same for its leaves, each picture of them a round of leaves as wide as it is and as high (crowns.js) @param {ArrayLike<number>} R five each: its middle, half its width, half its height @param {number[][]} way */
+export function brushes(R, way) {
+  for (const [k, at] of way.entries()) for (let i = 0; i < R.length; i += 5) {
+    const w = R[i + 3], h = R[i + 4], d = Math.hypot((at[0] - R[i]) / w, (at[1] - R[i + 1]) / w, (at[2] - R[i + 2]) / h);
+    if ((d - 0.92) * Math.min(w, h) < TOUCH) return k;
+  }
+  return -1;
+}
+/** @param {Float32Array} V crowns.js corners, four to a picture */
+function rounds(V) {
+  const S = new Int16Array(V.buffer), R = new Float32Array((V.length / BV / 4) * 5);
+  for (let o = 0, i = 0; o < V.length; o += BV * 4, i += 5) {
+    let w = 0, z0 = Infinity, z1 = -Infinity;
+    for (let q = 0; q < 4; q++) { const e = (o + q * BV) * 2, z = S[e + 11] / 100; w = Math.max(w, Math.abs(S[e + 10]) / 100); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    R.set([V[o], V[o + 1], V[o + 2] + (z0 + z1) / 2, Math.max(w, 0.05), Math.max((z1 - z0) / 2, 0.05)], i);
+  }
+  return R;
 }
 
 /** how much of a tree is left, 1 to 0, with the runner so far before it @param {number} d m @param {number} step how far a picture takes them, m */
@@ -41,7 +62,7 @@ export function left(d, step) {
   return k * k * (3 - 2 * k);
 }
 
-/** @typedef {{ t: import('./lidar.js').TreeIn, no: number, R: number, V: Float32Array, I: Uint32Array, L: Uint32Array, box: Float32Array, lat: number, up: number, to: number, at: number, a: number, vao: any }} Tried
+/** @typedef {{ t: import('./lidar.js').TreeIn, no: number, R: number, V: Float32Array, I: Uint32Array, L: Uint32Array, C: { V: Float32Array, I: Uint32Array }, R5: Float32Array, box: Float32Array, lat: number, up: number, to: number, at: number, a: number, vao: any }} Tried
  * at: the meter of the way the lens meets it, or Infinity; a: how much of it is drawn; lat, up: the lens's own way, when
  * that was worked out; to: how far along it (a number of STEPs) */
 export class FadeTrees {
@@ -59,11 +80,11 @@ export class FadeTrees {
     this.x = x; this.y = y;
     const had = this.near; this.near = new Map();
     for (const t of this.trees) {
-      const R = Math.max(...t.r) * 1.35 + 0.05 * t.h + 0.5;
+      const R = Math.max(...t.r) * 1.35 + 0.05 * t.h + 0.5 + (t.grown ? 0.12 * t.h : 0);
       if (Math.abs(t.x - x) > 45 + R || Math.abs(t.y - y) > 45 + R) continue;
       const no = treeNo(t.x, t.y) + 1, q = had.get(no);
       had.delete(no);
-      this.near.set(no, q ?? /** @type {Tried} */ ({ t, no, R, V: EMPTY, I: NONE, L: NONE, box: EMPTY, lat: NaN, up: NaN, to: 0, at: Infinity, a: 1, vao: null }));
+      this.near.set(no, q ?? /** @type {Tried} */ ({ t, no, R, V: EMPTY, I: NONE, L: NONE, C: { V: EMPTY, I: NONE }, R5: EMPTY, box: EMPTY, lat: NaN, up: NaN, to: 0, at: Infinity, a: 1, vao: null }));
     }
     for (const q of had.values()) if (q.vao) this.drop(q);
   }
@@ -97,15 +118,16 @@ export class FadeTrees {
   meet(q, pts, first) {
     const by = pts.map((_, k) => k).filter((k) => first + k >= q.to && Math.hypot(pts[k][0] - q.t.x, pts[k][1] - q.t.y) < q.R);
     if (!by.length) return;
-    if (!q.V.length) { const g = treeGeometry([q.t], this.sun, this.bark); q.V = g.V; q.I = g.I; q.L = g.L; q.box = boxOf(g.V); }
-    const k = meets(q, by.map((j) => pts[j]));
+    if (!q.box.length) { const g = treeGeometry([q.t], this.sun, this.bark); q.V = g.V; q.I = g.I; q.L = g.L; q.C = crownCards([q.t], treeNo); q.R5 = rounds(q.C.V); q.box = boxOf(g.V, q.R5); }
+    const W = by.map((j) => pts[j]), a = meets(q, W), b = brushes(q.R5, W), k = a < 0 ? b : b < 0 ? a : Math.min(a, b);
     if (k >= 0) q.at = (first + by[k]) * STEP;
   }
 }
-/** @param {Float32Array} V */
-function boxOf(V) {
+/** @param {Float32Array} V @param {Float32Array} R */
+function boxOf(V, R) {
   const B = new Float32Array([Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
   for (let i = 0; i < V.length; i += 13) for (let k = 0; k < 3; k++) { B[k] = Math.min(B[k], V[i + k]); B[k + 3] = Math.max(B[k + 3], V[i + k]); }
+  for (let i = 0; i < R.length; i += 5) for (let k = 0; k < 3; k++) { const w = R[i + (k < 2 ? 3 : 4)]; B[k] = Math.min(B[k], R[i + k] - w); B[k + 3] = Math.max(B[k + 3], R[i + k] + w); }
   return B;
 }
 const EMPTY = new Float32Array(0), NONE = new Uint32Array(0);

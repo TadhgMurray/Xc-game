@@ -19,6 +19,7 @@ import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { wetShades } from './wetTrack.js';
 import { dayCourse } from './dayLook.js';
+import { seasonDay } from './seasons.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
@@ -89,7 +90,7 @@ const BUILD_FRAMES = 300;
 const SIDE_STATE = ['zoom', 'ppm', 'dpm', 'camS', 'ex', 'exSnap', 'camElev', 'landY', 'landWas', 'sub', 'baseY', 'horizonY', 'sunE', 'dtLast', 'farTreeBase', 'topDepth'];
 /** water lying in the hollows (setRace) @param {SceneRace} race */
 function lyingOf(race) {
-  const c = dayCourse(race.course, race.weather?.fc.type), wet = c.weather === 'rain' || c.weather === 'drizzle';
+  const c = dayCourse(race.course, seasonDay(race.course, race.weather?.fc)), wet = c.weather === 'rain' || c.weather === 'drizzle';
   if (c.track) return 0;
   const rs = (/** @type {{ cfg?: { seed?: number } }} */ (race).cfg?.seed ?? hashStr(c.id)) >>> 0;
   const u = (/** @type {number} */ k) => (Math.imul(rs ^ k, 2654435761) >>> 0) / 4294967296;
@@ -114,7 +115,7 @@ export const madeFor = (race) => ({ race, lying: lyingOf(race), wetAt0: race.tra
 /** whether another race is run over the same land, all but its teams, its sky and the water lying there the same @param {MadeFor} v @param {SceneRace} race */
 export function sameLand({ race: was, style }, race) {
   const T = was.track, t = race.track;
-  return dayCourse(race.course, race.weather?.fc.type) === dayCourse(was.course, was.weather?.fc.type) && race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
+  return dayCourse(race.course, seasonDay(race.course, race.weather?.fc)) === dayCourse(was.course, seasonDay(was.course, was.weather?.fc)) && race.course === was.course && hourOf(race) === hourOf(was) && race.plan === was.plan && T.D === t.D && T.lap === t.lap && T.offset === t.offset &&
     same(T.width, t.width) && same(T.elev, t.elev) && same(T.features, t.features) &&
     !race.weather === !was.weather && !Object.keys(race.teams).length === !Object.keys(was.teams).length && style === styleFrom(store.get('harrier.gfx'));
 }
@@ -280,7 +281,7 @@ export class Scene {
   /** made only as far as needs nothing of the GPU's memory (a phone, its race still being set up: ui/aheadView.js) */ landOnly = false;
   /** @param {SceneRace} race */
   setRace(race) {
-    this.race = race; this.track = race.track; this.course = dayCourse(race.course, race.weather?.fc.type);
+    this.race = race; this.track = race.track; this.course = dayCourse(race.course, seasonDay(race.course, race.weather?.fc));
     const hour = hourOf(race);
     this.light = lightOf(this.course, race.weather, hour);
     this.theme = themeIn(this.course.theme, hour);
@@ -535,7 +536,7 @@ export class Scene {
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
     const newQ = () => {
-      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme), leafShades());
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme), leafShades(this.theme, this.course));
       if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };

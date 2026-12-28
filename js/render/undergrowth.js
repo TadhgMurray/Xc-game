@@ -64,13 +64,13 @@ export function* guessBrush({ X, Y, n }, T, leafy) {
 export function* plantUnder(B, way, T, bare, water = []) {
   const { X, Y, hwL, n } = way, C = 2, nx = B.nx * 4, ny = B.ny * 4, { x0, y0 } = B;
   // how far each 2 m of ground is from the course's edge, by the course (NIGH), and each 4 m of it farther out
-  const E = new Float32Array(nx * ny).fill(1e9), roof = new Uint8Array(nx * ny), C4 = 4, mx = B.nx * 2, my = B.ny * 2, E4 = new Float32Array(mx * my).fill(1e9);
+  const E = new Float32Array(nx * ny).fill(1e9), by = new Int32Array(nx * ny).fill(-1), roof = new Uint8Array(nx * ny), C4 = 4, mx = B.nx * 2, my = B.ny * 2, E4 = new Float32Array(mx * my).fill(1e9);
   /** @param {Float32Array} D @param {number} w @param {number} h @param {number} c @param {number} p @param {number} out */
   const stamp = (D, w, h, c, p, out) => {
     const x = (X[p] - x0) / c, y = (Y[p] - y0) / c, half = hwL[p], R = (out + half) / c, i0 = Math.max(0, Math.floor(x - R)), i1 = Math.min(w - 1, Math.floor(x + R)), j1 = Math.min(h - 1, Math.floor(y + R));
     for (let j = Math.max(0, Math.floor(y - R)); j <= j1; j++) {
       const dy = (j + 0.5 - y) * c;
-      for (let i = i0, k = j * w + i0; i <= i1; i++, k++) { const dx = (i + 0.5 - x) * c, d = Math.sqrt(dx * dx + dy * dy) - half; if (d < D[k]) D[k] = d; }
+      for (let i = i0, k = j * w + i0; i <= i1; i++, k++) { const dx = (i + 0.5 - x) * c, d = Math.sqrt(dx * dx + dy * dy) - half; if (d < D[k]) { D[k] = d; if (D === E) by[k] = p; } }
     }
   };
   for (let p = 0; p < n; p += 3) {
@@ -117,7 +117,16 @@ export function* plantUnder(B, way, T, bare, water = []) {
   }
   yield;
   /** @type {number[]} */ const out = [];
-  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ kind, /** @type {number} */ id, /** @type {number} */ e) => { out.push(x, y, e, h, r, kind, id); };
+  const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ h, /** @type {number} */ r, /** @type {number} */ kind, /** @type {number} */ id, /** @type {number} */ e) => {
+    // (as wide as there is room for beside those who run by: the course's edge by every meter of it, not by every third from 2 m of ground's middle)
+    const wide = kind === BUSH || kind === FERN ? r * 1.25 : h * (kind === DARK ? 0.67 : 0.27);
+    if (e < 9 && e - wide < 3.4) {
+      const c = Math.floor((y - y0) / C) * nx + Math.floor((x - x0) / C); let d = 1e9;
+      for (const k of [c, c - 1, c + 1, c - nx, c + nx]) if (by[k] >= 0) for (let p = Math.max(0, by[k] - 4); p <= Math.min(n - 1, by[k] + 4); p++) d = Math.min(d, Math.hypot(X[p] - x, Y[p] - y) - hwL[p]);
+      const k = (d - 0.55) / wide; if (k < 1) { if (k < 0.2) return; h *= k; r *= k; }
+    }
+    out.push(x, y, e, h, r, kind, id);
+  };
   for (let j = 0; j < ny; j++) {
     if (!(j % 40)) yield;
     for (let i = 0; i < nx; i++) {
@@ -178,14 +187,14 @@ function hasNear(B, ci, cj) {
 
 /** a piece of its mesh is this wide, m */ const SQ = 24;
 /** what its corners' last byte is (crowns.js has the crowns') */ const PLANT = 200;
-/** how many 4-byte numbers a corner of it is */ export const BV = 7;
+/** how many 4-byte numbers a corner of it is */ export const BV = 8; // (the last: whose leaves it is, treeNo and one, so it can be left out: fadeTrees.js; 0 for a plant)
 /**
  * Its mesh: each plant one of brushArt.js's pictures, standing on the ground and turned to the lens (VS_B): corners of BV numbers (its foot;
  * its color and how far off it is drawn, bytes: gone into the ground by there; where in the texture, how far to the side and up and how tall
  * it is, two bytes each, those in cm), two triangles. The ground's heights are put in after (setDown). @param {Float32Array} P plantUnder's @param {number[][]} leaves the colors its leaves are, 0 to 1
  * @param {number[]} to how far off each kind is drawn @param {ReturnType<typeof boundsOf>} full what of its cell each picture fills
  */
-export function underGeometry(P, leaves, to, full) {
+export function underGeometry(P, leaves, to, full, bare = false) {
   const cell = (/** @type {number} */ o) => { const [col, row, n] = KIND[P[o + 5]]; return row * (AW / SW) + col + Math.floor(hh(P[o + 6], 93) * n); };
   const boxes = (/** @type {number} */ o) => /** @type {import('./brushArt.js').Box[]} */ (full.get(cell(o)));
   let N = 0;
@@ -203,7 +212,7 @@ export function underGeometry(P, leaves, to, full) {
     for (const o of c) {
       const x = P[o], y = P[o + 1], kind = P[o + 5], id = P[o + 6], tall = KIND[kind][3], at = cell(o), col = at % (AW / SW), row = Math.floor(at / (AW / SW)), H = tall * SH;
       const h = kind === BUSH || kind === FERN ? P[o + 4] * 2.5 : P[o + 3] * 1.06, w = (h / tall / 2) * (hh(id, 94) < 0.5 ? -1 : 1) * (kind === DARK ? 1.25 : 1), W = Math.abs(w);
-      const k = (kind === DARK ? 0.85 : 1.02) * (0.86 + 0.28 * hh(id, 91)), a = leaves[Math.floor(hh(id, 92) * leaves.length)];
+      const k = (kind === DARK ? 0.85 : 1.02) * (0.86 + 0.28 * hh(id, 91)), a = leaves[bare && (kind === POLE || kind === SAPLING) ? leaves.length - 1 : Math.floor(hh(id, 92) * leaves.length)]; // (in winter what still has leaves up there is an evergreen: brown, it was a dead fir)
       for (const [left, right, top, foot] of boxes(o)) {
         for (let q = 0; q < 4; q++) {
           const px = q & 1 ? right : left, py = q >> 1 ? top : foot, e = (v + q) * BV;
@@ -250,18 +259,21 @@ export function* setDown({ V, P }, land, no) {
   }
 }
 
+/** the pictures, the trees' leaves in them too, at each size, and what of its cell each fills (brushAhead.js) @returns {Generator<void, { art: Uint8Array[], full: ReturnType<typeof boundsOf> }>} */
+export function* artSteps() {
+  const art = [yield* brushSteps()];
+  for (let k = 0, w = AW, h = AH; k < 5; k++, w >>= 1, h >>= 1) { yield; art.push(halfArt(art[k], w, h, k)); }
+  return { art, full: boundsOf(art[0]) };
+}
 /**
- * All of it that is numbers alone, for a worker (buildJobs.js): the plants' mesh, their pictures at each size, the shade under the
+ * All of it that is numbers alone, for a worker (buildJobs.js): the plants' mesh, the shade under the
  * trees, and what of the woods hides what is behind them.
  * @param {Brush | null} B @param {{ X: Float32Array, Y: Float32Array, hwL: Float32Array, n: number }} way @param {Float32Array} T treesFlat
- * @param {{ az: number, bare: boolean, leafy: boolean, leaves: number[][], water: number[][] }} o az: where the sun is
+ * @param {{ az: number, bare: boolean, leafy: boolean, leaves: number[][], water: number[][], full: ReturnType<typeof boundsOf> }} o az: where the sun is; full: artSteps'
  */
 export function* underJob(B, way, T, o) {
   B ??= yield* guessBrush(way, T, o.leafy);
   const hide = yield* woodCells(T, B);
-  /** (the trees' leaves are in it too) */ const art = [yield* brushSteps()];
-  for (let k = 0, w = AW, h = AH; k < 5; k++, w >>= 1, h >>= 1) art.push(halfArt(art[k], w, h, k));
-  yield;
   const all = yield* plantUnder(B, way, T, o.bare, o.water);
   let n = 0;
   for (let k = 0; k < all.length; k += PN) { // (none in a creek, and it is seen from the path)
@@ -271,8 +283,8 @@ export function* underJob(B, way, T, o) {
     n += PN;
   }
   yield;
-  const g = underGeometry(all.subarray(0, n), o.leaves, FAR, boundsOf(art[0]));
+  const g = underGeometry(all.subarray(0, n), o.leaves, FAR, o.full, o.bare);
   yield;
   const shade = shadeMap(B, T, o.az, o.bare);
-  return { hide, g, shade, art };
+  return { hide, g, shade };
 }

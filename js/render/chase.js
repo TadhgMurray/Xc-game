@@ -4,6 +4,7 @@
 // the way old road-racing games did it. Cross country scenery is in chaseScenery.js, things that
 // stand by the course in chaseProps.js, the track's scenery in trackScenery.js.
 
+import { woodsOf } from './look.js';
 import { bakeFar, farSteps, standItems, standSteps, standsNow } from './standers.js';
 import { LookAhead } from './lookAhead.js';
 import { COPY_TEST } from './copyTest.js';
@@ -89,7 +90,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
- *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean, pruned?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
+ *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean, b0?: number, grown?: boolean, way?: number[] | null } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
  * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
@@ -168,6 +169,29 @@ export function fullCrown(kind, h, base, r, i) {
   return { base, r };
 }
 
+/** how high over the course nothing hangs, and how far past its rope @type {[number, number]} */ export const HEADROOM = [2.7, 0.5];
+/**
+ * How a tree stands to the width the course is run over, whichever parts of it are by it: the way to it (x, y), how far that way it is to the nearest of
+ * it, how far it is any way. null: farther than it could reach.
+ * @param {{ X: Arr, Y: Arr, hwL: Arr, n: number }} plan @param {{ x: number, y: number }} t @param {{ x: number, y: number, c: number[] }[]} near
+ * the squares about it, G meters, and the lap meters in each @param {{ reach: number, widest: number, G: number }} o
+ */
+function roomOf({ X, Y, hwL, n }, t, near, { reach, widest, G }) {
+  const M = HEADROOM[1] + 0.05, most = reach + widest + M; let free = Infinity, at = -1;
+  /** @type {number[]} */ const by = [];
+  for (const { x, y, c } of near) {
+    if (Math.hypot(gapTo(t.x, x, G), gapTo(t.y, y, G)) > most) continue;
+    for (const c0 of c) for (let p = c0; p < Math.min(n, c0 + 2); p++) {
+      const d = Math.hypot(X[p] - t.x, Y[p] - t.y) - hwL[p] - M;
+      if (d < reach) { by.push(p); if (d < free) { free = d; at = p; } }
+    }
+  }
+  if (at < 0) return null;
+  const dx = X[at] - t.x, dy = Y[at] - t.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let to = Infinity;
+  for (const p of by) to = Math.min(to, (X[p] - t.x) * ux + (Y[p] - t.y) * uy - hwL[p] - M);
+  return { ux, uy, free, to, by };
+}
+
 /** a tree this far from the course at its nearest is one round crown: its clumps can't be made out, m */
 const SHAPED = 100;
 
@@ -217,6 +241,7 @@ export class ChaseView {
   /** how high its waters lie (lakes.js) @type {(number | null)[]} */ lakes = [];
   /** @type {Float32Array} the ground's height under the center of each lap meter */ zc = F0;
   /** @type {GroundGL | null | undefined} cross country: the ground drawn in 3D (null: not available here) */ glv;
+  /** the same, begun early (glSoon) @type {GroundGL | null | undefined} */ _gl0;
   yaw = 0; pitch = 0; roll = 0; lat = 0; F = 1; cx = 0; cyS = 0; cy_ = 1; sy_ = 0; cp_ = 1; sp_ = 0;
   /** @type {number | null} */ cs = null;
   /** @type {Runner | null} */ lastF = null;
@@ -534,6 +559,7 @@ export class ChaseView {
     for (const w of hwL) widest = Math.max(widest, w);
     yield;
     const all = this.sc.course.id === 'mtsac' ? mtsacBed(standingTrees(L), X, Y) : standingTrees(L), bare = this.sc.theme.trees === 'bare';
+    const wood = woodsOf(this.sc.course);
     /** @type {number[]} the scrub by the course: x, y, radius, height */ const scrub = [];
     // how many trees stand in each 12 m square: one in the open or at a wood's edge (a square beside it with none) is
     // seen whole, one inside a wood is a piece of its roof
@@ -606,9 +632,27 @@ export class ChaseView {
       // (over where the fans stand, a low crown starts above their heads: they were legs under a bush. One too small for that is a bush to them)
       const low = !shrub && edge - Math.max(...r) < 3.8 && base < 2.7;
       if (low) base = Math.min(2.7, t.h * 0.6);
+      let room2 = edge < 26 ? roomOf({ X, Y, hwL, n: lap }, t, near, { reach: Math.min(26, 2 + 1.7 * Math.max(...t.r, t.h * 0.36)), widest, G }) : null;
+      if (room2) { // as near the rope as the laser puts it, its roots (or a bush) were over it: a step back from it
+        const need = shrub ? Math.max(...r) * 1.3 : Math.min(1.3, (0.1 + 0.014 * t.h) * 1.9), step = Math.min(1.3, need - room2.free);
+        if (step > 0.02) {
+          const by = { ...t, x: t.x - room2.ux * step, y: t.y - room2.uy * step }, q = roomOf({ X, Y, hwL, n: lap }, by, near, { reach: 26, widest, G });
+          if (q && q.free > room2.free && !this.wetAt(by.x, by.y, 0) && !trackAt(this, by.x, by.y, 1.5)) { t = by; room2 = q; }
+        }
+      }
       const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
+      /** @type {number[] | null} */ let way = null;
+      if (best >= 0 && (room2 || (!shrub && bd < 28))) {
+        const dx = X[best] - t.x, dy = Y[best] - t.y, d = Math.hypot(dx, dy) || 1, m = (/** @type {number} */ q) => parseInt(wood.air?.[q] ?? '0', 36) / 5, q = Math.floor(best / 10), air = [m(q), m(q - 1), m(q + 1)].filter((v) => v > 0);
+        // (never lower than the lens; and over the path's own ground: many a tree stands well below it, or above)
+        const up = this.gnd ? Math.max(...[-4, 0, 4].map((k) => { const i = Math.max(0, Math.min(X.length - 1, best + k)); return this.landZ(X[i], Y[i]); })) - this.landZ(t.x, t.y) : 0;
+        const here = this.gnd ? this.landZ(t.x, t.y) : 0; let hi = 0; // (the course's ground over the tree's own)
+        if (room2) { hi = -Infinity; for (const p of room2.by) hi = Math.max(hi, this.gnd ? this.landZ(X[p], Y[p]) : 0); hi -= here; }
+        way = [...(room2 ? [room2.ux, room2.uy, room2.to + hwL[best]] : [dx / d, dy / d, d]), hwL[best], Math.max(2.9, air.length ? Math.min(...air) : Math.min(t.base, 6)) + up, room2 ? Math.max(0.1, room2.free) : 99, HEADROOM[0] + 0.12 + hi];
+        if (!shrub) r = over ? t.r : t.r.map((v) => Math.min(v, Math.max(0.8, room)));
+      }
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low } }; // (stem: with woods on three sides, its crown is the wood's edge)
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low, b0: t.base, way, grown: bd < 28 } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
       if ((shrub && bd < 90) || (low && base < 2)) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
@@ -1069,7 +1113,7 @@ export class ChaseView {
     return to || l > 0.002 ? l : 0;
   }
   /** done with: its WebGL context let go of, and what outside it still held it */
-  dispose() { this.glv?.dispose(); dropSun(); }
+  dispose() { this.glv?.dispose(); this._gl0?.dispose(); dropSun(); }
   /** the labels' sizes of type made ready, a piece each (Scene.prewarm) */
   labelSizes() { return labelSizes(); }
   /** Scene.warmUp: one piece of what the first frame needs a call; true once done */
@@ -1083,7 +1127,7 @@ export class ChaseView {
         const r = g.next();
         if (r.done) { this._bs = undefined; break; }
         // (waiting on the worker: the sky and the tree lines meanwhile, which don't need what it makes)
-        if (r.value === WAIT) { if (this.scn && !this.warmScn(t0, Math.min(cap, 16))) goOn(); break; } // (and on with them till they are made)
+        if (r.value === WAIT) { if (this.glSoon()) { goOn(); break; } if (this.scn && !this.warmScn(t0, Math.min(cap, 16))) goOn(); break; } // (and on with them till they are made)
       }
       return false;
     }
@@ -1775,11 +1819,21 @@ export class ChaseView {
   }
   /** the 3D ground, made the first time it's wanted (null where WebGL 2 isn't to be had); lazy: its meshes are made
    * later, a piece at a time (warmUp), else any still to make are made now @param {boolean} [lazy] */
+  /** the 3D view begun while the ground is still being worked out: its programs (chaseGL.js soon) @returns {boolean} whether there is more to do now */
+  glSoon() {
+    if (this._gl0 === undefined) {
+      this._gl0 = null;
+      if (this.sc.landOnly || this.glv !== undefined || this.sc.course.track || this.indoor || !glWanted()) return false;
+      try { this._gl0 = new GroundGL(this, true); } catch { /* (glOn says so) */ }
+      return true;
+    }
+    return !!this._gl0 && !this._gl0.lost && this._gl0.soon();
+  }
   glOn(lazy = false) {
     if (this.glv === undefined) {
       this.glv = null;
       if (this.gnd && !this.sc.course.track && !this.indoor && typeof document !== 'undefined' && glWanted()) {
-        try { this.glv = new GroundGL(this, lazy); } catch (e) { console.warn('3D ground unavailable', e); }
+        try { this.glv = this._gl0 ?? new GroundGL(this, lazy); this._gl0 = null; } catch (e) { console.warn('3D ground unavailable', e); }
       }
     }
     if (!lazy) this.glv?.finish();

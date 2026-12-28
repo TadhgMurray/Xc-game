@@ -1,0 +1,16 @@
+// What grows by each course, and where that is known from. mix: the kinds of trees (js/render/treeShapes.js KIND) and how many of each in a
+// hundred; low: what those under so many meters are instead; src: what says so; sure: 1 (seen at the course) to 3 (a guess from
+// the region). air: how high the leaves over the path really begin, each 10 m of the lap, by the laser scan (tools/lidar/air.py): in fifths of a meter, base 36; 0: open sky.
+/** @typedef {{ mix: [string, number][], low?: [number, string], src: string, sure: 1 | 2 | 3, air?: string }} Wood */
+/** @type {Record<string, Wood>} */
+export const WOODS = {
+  crystal: { mix: [['live', 100]], sure: 2, src: 'iNaturalist: coast live oak, bay laurel, buckeye and toyon recorded within 1.5 km; the scan: low broad crowns with air under them',
+    air: '000000000000000000000000000000000000000000000000000000000aa000000000000000000000000000000000000000000000000000000000000000000000aa00000000000000000000000000000000000000000000000000000000000000000000000000000baaac000000000000a00000000000000000000000000000000000000000000000aac0000000000000000ggeecffaaaaabc0000000000000f00000000000000000000000a000000ge00000000000000000000000000000000000000aa000b00a00000fo00aaaa00000000000a0aaa0000b0b0000000000000b000000000000b00000000000000' },
+  flagstaff: { mix: [['tallpine', 100]], low: [7, 'youngpine'], sure: 1, src: 'iNaturalist: ponderosa pine photographed at Buffalo Park, young ones cones to the ground, old ones bare below; the scan' },
+  mciver: { mix: [['fir', 66], ['tall', 34]], low: [8, 'tall'], sure: 2, src: 'iNaturalist: Douglas fir, western redcedar, bigleaf maple and cottonwood recorded in the park; which is which: tall and slim is a fir' },
+  ggp: { mix: [['cypress', 42], ['gum', 40], ['live', 18]], low: [9, 'live'], sure: 2, src: 'iNaturalist: Monterey cypress, blue gum, Monterey pine and coast live oak are the most recorded trees by the course; which stands where: in groups, a guess',
+    air: '00000000000000000000000000000000cc0000000000000000000000000zzz00zzc0000nm0000000zz00000zzzz000000zzzz0xzzzzt000hi0zz0000000zzz0000zz000zzzz000000000000000zzz000zzz0zz0000000000000000zzzgmzhdgcehxgfb0ezzzz0h0000gg000zz000000000zzwu0000jqb000noij0000zzzrdzzz0z0z000zg0000000effcadehbc00zg0zz0zzzszzzzskgzzmh0zz0z000fefc0c00fdfdinizzz000000000000000000000000000bf0zzzzzzzzzzzzzzzzzzzfz0000z0szzzzzzzhzzzzz000000zzz0000zzz0000000mn0000dzz00zzzz00000000000000000000000000000000000000' },
+  franklin: { mix: [['whitepine', 10], ['tall', 70], ['field', 16], ['birch', 4]], sure: 2,
+    src: 'iNaturalist, within 800 m: red oak the most recorded native tree (43), then cherry, white pine (13), locust, beech; pines and hemlocks are about 10 in a hundred of the trees recorded, birches 4; which stand where: in groups, a guess; the scan: crowns that start high',
+    air: '000000000000000000000000o0puimgceop0hhkg00uzzzz000zz0z0000000000zyq000000zz000000000000zyzv000y0000xzzwikjrb000cl000zv0u0000sz0000000000000000000000ztzwv0k00000v0000o0ajpi00irfa0yzzzzz00zzzz0000000000zz0000000z0000000z0zzzzzzx0zzzzzzzzrjzsrppqutojezkokneuzzz0zzzzzlzzzzszzz0000f0emzwls000zyz00000r0000000000000000zy00zyoyzuzzzpzzzzzzzzzzyzwz0zzzzzzzzzzuuyzzzzzzzzzzzzzzzzgzzpzzzvlqdzzggtdzwyzzzzzz0zzzzzzzzzzt0zzw0zzzzz00000vzz00000000juy0ki000iyz000000000n000000mj0sv000zz000000wz0x000s00000000000000' },
+};
