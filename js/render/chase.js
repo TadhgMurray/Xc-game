@@ -89,7 +89,7 @@ const VERGE_BANDS = [[0, 4], [4, 10], [10, 20], [20, 35], [35, 70], [70, 110], [
 /** @typedef {import('./scene.js').Scene} Scene the scene the view draws for */
 /** @typedef {ReturnType<import('../sim/weather.js').LiveWeather['state']>} Weather the live weather */
 /** @typedef {{ p: number, x: number, y: number, z: number, h: number, kind: string, v: number,
- *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
+ *   L?: { base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, shrub?: boolean, pruned?: boolean } }} Tree L: measured (lidar.js), drawn in 3D */
 /**
  * kept: the 3D view's, the same one every frame (its d is worked out again each time)
  * @typedef {{ kept?: boolean, ax?: number, ay?: number, az?: number, s: number, at?: number, clipS?: number, noClip?: boolean, land?: boolean, flat?: boolean, d?: number, z?: number, wx?: number, wy?: number }} Place
@@ -189,6 +189,15 @@ function edgeOf({ X, Y, hwL }, t, near, edge, { widest, G }) {
   return edge;
 }
 
+/** a tree whose stem is on the course as drawn, stood beside it, on the side it is on @param {{ X: Arr, Y: Arr, hwL: Arr }} plan
+ * @param {import('./lidar.js').LTree} t @param {number} p the lap meter it is nearest @param {number} u 0 to 1: how far out */
+function besideOf({ X, Y, hwL }, t, p, u) {
+  const dx = t.x - X[p], dy = t.y - Y[p], d = Math.hypot(dx, dy);
+  if (d < 0.05) return null;
+  const k = (hwL[p] + 3.5 + u * 1.2) / d, more = Math.min(3, (k - 1) * d * 0.5); // (behind the fans; its crown still out over the path)
+  return { ...t, x: X[p] + dx * k, y: Y[p] + dy * k, r: /** @type {[number, number, number, number]} */ (t.r.map((v) => v + more)) };
+}
+
 export class ChaseView {
   /** @type {Arr} */ X = F0; /** @type {Arr} */ Y = F0; /** @type {Arr} */ TX = F0; /** @type {Arr} */ TY = F0;
   /** @type {Arr} */ K = F0; /** @type {Arr} */ hwL = F0;
@@ -220,6 +229,7 @@ export class ChaseView {
   /** @type {import('./aerialBuildings.js').Block[]} */ blocks = [];
   /** @type {import('./aerialTerrain.js').Terrain | null} */ terrain = null;
   /** @type {{ x0: number, y0: number, nx: number, ny: number, H: Uint8Array } | null} where the scrub stands (plantLidar) */ scrub = null;
+  /** @type {Float32Array | null} what grows under the trees (undergrowth.js plantUnder) */ under = null;
   /** @type {import('./aerialFields.js').Tile[]} */ fields = [];
   /** @type {Float32Array | null} each map cell's lift (a raised field), by aerialFields.js */ fieldLift = null;
   /** @type {import('./aerialWorld.js').AerialWorld | null} the venue's map, once the side view has its lawns (lawnSteps) */ lawn = null;
@@ -536,7 +546,7 @@ export class ChaseView {
     /** @type {Map<number, { x: number, y: number, c: number[] }[]>} */ const round = new Map();
     for (let i = 0; i < all.length; i++) {
       if (!(i % 50)) yield;
-      const t = all[i]; if (this.wetAt(t.x, t.y, 0) && !this.ashore(t)) continue;
+      let t = all[i]; if (this.wetAt(t.x, t.y, 0) && !this.ashore(t)) continue;
       const gx = Math.floor(t.x / G), gy = Math.floor(t.y / G);
       let best = -1, bd = 1e9;
       // the nearest meter of it within four squares: the squares near a tree's own with any of the course in them are found
@@ -565,8 +575,14 @@ export class ChaseView {
         }
       }
       let edge = best < 0 ? 1e9 : bd - hwL[best];
-      if (bd < widest + 12) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
-      if (edge < 1) continue; // its stem on the course
+      if (bd < widest + Math.max(12, ...t.r)) edge = edgeOf({ X, Y, hwL }, t, near, edge, { widest, G });
+      if (edge < 1) { // its stem on the course: beside it, if it is one of a wood's (left out, the woods had no roof over the path)
+        const by = t.h > 7 && edge > -7 && t.base !== 0 && open(t) < 3 ? besideOf({ X, Y, hwL }, t, best, H1(i, 913)) : null;
+        if (!by || this.wetAt(by.x, by.y, 0)) continue;
+        edge = edgeOf({ X, Y, hwL }, by, near, 1e9, { widest, G });
+        if (edge < 1) continue;
+        t = by;
+      }
       if (trackAt(this, t.x, t.y, 1.5)) continue; // or on the running track it goes onto, or the field inside
       // more than 120 m into a wood, fewer (each a little wider): seen that far off and that low, the wood is one roof of leaves
       // either way, and every crown in a forest was millions of triangles
@@ -575,19 +591,27 @@ export class ChaseView {
       const shrub = t.base === 0, far = best < 0 ? 0.4 : shrub && bd > 90 ? 0.5 : 1; // (past the search's 120 m)
       if (far < 1 && H1(i, 911) > far) continue;
       let r = far < 1 ? t.r.map((v) => v * (shrub ? 1.25 : 1.15)) : t.r, base = t.base;
+      // (no crown is wider than one and a half times its tree's height: several low trees measured as one were a slab in the air)
+      if (!shrub && Math.max(...r) > t.h * 0.75) r = r.map((v) => Math.min(v, t.h * 0.75));
       // a crown out over the course: the runners go under it, so it starts above their heads (low, the lens was in
       // it and the runners behind it); a bush stops at the course's edge
-      const room = edge - 0.3;
+      const room = edge - 0.3, over = !shrub && room < Math.max(...r);
       if (room < Math.max(...r)) {
         if (shrub) r = r.map((v) => Math.min(v, Math.max(0.6, room)));
         else if (base < 5) base = Math.min(Math.max(base, 5), t.h * 0.6);
-      } else if (!shrub) ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
+      } else if (!shrub) {
+        ({ base, r } = fullCrown(this.sc.theme.trees, t.h, base, r, i));
+        if (Math.max(...r) > room) r = r.map((v) => Math.min(v, room)); // (made fuller, still not over the course: that low, it was in their faces)
+      }
+      // (over where the fans stand, a low crown starts above their heads: they were legs under a bush. One too small for that is a bush to them)
+      const low = !shrub && edge - Math.max(...r) < 3.8 && base < 2.7;
+      if (low) base = Math.min(2.7, t.h * 0.6);
       const p = best >= 0 ? of(best) : 0, z = this.gnd ? this.landZ(t.x, t.y) : 0, sides = shrub ? 0 : open(t);
       const tree = { p, x: t.x, y: t.y, z, h: t.h, kind: this.sc.treeKinds[i % this.sc.treeKinds.length], v: i % 6,
-        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub } }; // (stem: with woods on three sides, its crown is the wood's edge)
+        L: { base, r, near: bd < (shrub ? 35 : bare ? 120 : 70), open: sides > 0 && best >= 0 && bd < SHAPED, stem: sides > 1, shrub, over: over || low } }; // (stem: with woods on three sides, its crown is the wood's edge)
       const key = this.aKey(t.x, t.y);
       let cell = this.aTrees.get(key); if (!cell) this.aTrees.set(key, (cell = [])); cell.push(tree);
-      if (shrub && bd < 90) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
+      if ((shrub && bd < 90) || (low && base < 2)) scrub.push(t.x, t.y, Math.max(...r) * 0.85, t.h);
     }
     // where the scrub by the course stands, a meter at a time (its height, decimeters): no grass tuft is drawn in it or
     // behind it (the tufts are drawn over the 3D picture: one in a bush showed through it)

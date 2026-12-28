@@ -14,7 +14,7 @@ import { standKind, trackProps, makeStandTile } from './stadium.js';
 import { AERIALS } from '../data/aerials.js';
 import { ovalOf, bankLift, acrossOn, trackWidth } from '../data/oval.js';
 import { buildSide, sideSteps } from './sideScenery.js';
-import { styleFrom, artScale, scenePalette, laidGrays, Quantizer, snapEdges } from './pixel.js';
+import { styleFrom, artScale, scenePalette, laidGrays, leafShades, Quantizer, snapEdges } from './pixel.js';
 import { FarStill } from './farStill.js';
 import { lightOf, themeIn } from './light.js';
 import { wetShades } from './wetTrack.js';
@@ -28,7 +28,7 @@ import { PixelPeople } from './pixelPeople.js';
 // (pixelFine.js: people on a finer grid than the art, no longer used here)
 import { cached, cachedSteps, lookKey } from './bakeCache.js';
 import { skyline } from './horizon.js';
-import { treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
+import { leafStep, treePlan, pixelTree, treeBand, trunkRects } from './pixelArt.js';
 import { flattenScene, flattenFar, flattenSide, flattenSideSteps, PxBatch } from './pixelGround.js';
 import { AUTUMN, treeKindsOf, makeBackdrop, makeClouds, makeFarTrees, farTreeSteps, cartoonTree } from './backdrop.js';
 import { drawSide, sideDrawn, H1, TAU } from './sideView.js';
@@ -535,7 +535,7 @@ export class Scene {
     // (gray today, or once it rains: a course's usual sky can be clear)
     const gray = grayOf(this.race);
     const newQ = () => {
-      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme));
+      const q = new Quantizer(scenePalette(this.theme, this.course, gray, gray ? wetShades(this) : []), laidGrays(this.theme), leafShades());
       if (!this.course.indoor) q.sky = skyCells(this.theme, !!gray || this.course.weather === 'fog');
       return q;
     };
@@ -625,14 +625,14 @@ export class Scene {
         if (this.gfx === 'real' && this.cloudTile) lightClouds(this.cloudTile);
         if (this.pixel) flattenFar(this);
       },
-      () => { this.farLayers(); this.sprites = {}; }];
+      () => { this.farLayers(); this.sprites = {}; }, () => this.sideDone || !this.pixel || leafStep()];
     for (const k of this.treeKinds) for (let i = 0; i < 6; i++) P.push(() => {
       if (!this.sideDone) (this.sprites[k] ??= []).push(this.makeTree(k, new RNG(this.seed + i * 17), hPx));
     });
     // the side view's layers, a piece a frame (sideSteps), started once the trees are made
     /** @type {(() => void | boolean)[] | null} */ let steps = null;
     const step = () => { if (steps?.[0]?.() === false) return false; steps?.shift(); return true; };
-    for (let i = 0; i < 11; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
+    for (let i = 0; i < 16; i++) P.push(() => { if (this.sideDone) return true; steps ??= sideSteps(/** @type {any} */ (this)); return step(); });
     P.push(() => { if (!this.sideDone) while (steps?.length) step(); });
     // where the venue's map has lawns: in the first picture, not seconds into the race (sideAerial.js)
     /** @type {Generator<void, void> | null | undefined} */ let lawn; const t0 = performance.now();
@@ -665,7 +665,7 @@ export class Scene {
   /** @param {TreeKind} kind @param {RNG} R @param {number} hPx @returns {TreeSprite} */
   makeTree(kind, R, hPx) {
     if (this.pixel) {
-      const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves);
+      const P = treePlan(kind, R.int(0, 1e9), kind === 'autumn' || !!this.theme.leaves, this.theme.trees === 'bare' || this.theme.trees === 'poplar');
       return Object.assign(pixelTree(P, Math.min(hPx, 160), this.sunDir),
         { plan: P });
     }
@@ -753,13 +753,16 @@ export class Scene {
     return { c, x: left / a, y: (Math.round(yb * a) - dh) / a, w: dw / a, h: dh / a, rects };
   }
   /** @param {Ctx} ctx @param {TreeSprite} spr @param {number} x @param {number} yb @param {number} hCss
-   * @param {object | null} [who] the tree, for it to keep its drawing */
-  drawPxTree(ctx, spr, x, yb, hCss, who = null) {
+   * @param {object | null} [who] the tree, for it to keep its drawing @param {number} [top] nothing of it above this shows */
+  drawPxTree(ctx, spr, x, yb, hCss, who = null, top = -Infinity) {
     const o = this.pxTreeOps(spr, x, yb, hCss, who);
     if (!o) return;
     if (this.treeSink) { this.treeSink(o, ctx.globalAlpha); return; } // (the behind view's 3D trees)
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-    if (o.c) ctx.drawImage(o.c, o.x, o.y, o.w, o.h);
+    if (o.c && o.y < top) {
+      const n = Math.floor((top - o.y) * this.dpr) / this.dpr, k = o.c.height / o.h;
+      if (n < o.h) ctx.drawImage(o.c, 0, n * k, o.c.width, (o.h - n) * k, o.x, o.y + n, o.w, o.h - n);
+    } else if (o.c) ctx.drawImage(o.c, o.x, o.y, o.w, o.h);
     for (const [rx, ry, rw, rh, col] of o.rects) {
       if (ctx.fillStyle !== col) ctx.fillStyle = col;
       ctx.fillRect(rx, ry, rw, rh);
@@ -1164,7 +1167,7 @@ export class Scene {
   }
 
   /** @param {number} s */
-  inWoods(s) { return this.track.terr[this.track.idx(s)] === 'woods'; }
+  inWoods(s) { const i = this.track.idx(s), W = this.side?.stand; return W ? W.at[i] === 1 : this.track.terr[i] === 'woods'; }
   /** on a bridge, or in a barn: no tape, fan or grass beside the way there @param {number} s @param {number} [pad] */
   onBridge(s, pad = 0) {
     return this.track.features.some((f) => (f.type === 'bridge' ? Math.abs(s - f.at) < (f.len ?? 0) / 2 + pad : f.type === 'barn' && s > f.at - pad && s < f.at + (f.len ?? 0) + pad));

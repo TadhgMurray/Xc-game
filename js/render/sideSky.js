@@ -3,6 +3,7 @@
 // drawn into a canvas, seeded from the course, so nothing changes from frame to frame.
 
 import { clamp, lerp, mix, shade, rgba, RNG } from '../util.js';
+import { leafRoof } from './pixelArt.js';
 import { TAU, AUTUMN, vn, ellipses, fillPath, canvas, wrapX as wrap } from './sceneryShared.js';
 
 /** @typedef {import('./sideScenery.js').XcScene} XcScene */
@@ -282,6 +283,8 @@ function crown({ x, air, sun, real, R }, [cx, cy, rx, ry], col) {
 }
 
 // ------------------------------------------------------------------ the canopy in the woods
+/** what the roof's leaves are drawn from (pixelArt.js) @param {XcScene} sc */
+export const roofOf = (sc) => ({ seed: sc.seed + 123, trees: sc.theme.trees, autumn: !!sc.theme.leaves, ppm: sc.basePpm * sc.dpr });
 /**
  * The canopy overhead in the woods, seen from underneath and from the side: masses of leaf
  * clusters, dark below and lit at the top, with sky showing through; bare branches in winter.
@@ -289,12 +292,13 @@ function crown({ x, air, sun, real, R }, [cx, cy, rx, ry], col) {
  * @param {XcScene} sc @param {SideState} S
  */
 export function makeCanopy(sc, S) {
-  const th = sc.theme, ppm = sc.basePpm, w = Math.round(28 * ppm), h = Math.round(sc.H * 0.3);
+  const th = sc.theme, ppm = sc.basePpm, w = Math.round(28 * ppm), h = Math.round(sc.H * (sc.pixel && th.trees === 'conifer' ? 0.17 : 0.3)); // (thin over pines: their points show)
   const [c, x] = sc.canvas(w, h), R = new RNG(sc.seed + 123);
   if (th.trees === 'bare' || th.trees === 'poplar') {
     winterLimbs(x, [w, h, ppm], R);
     return c;
   }
+  if (sc.pixel) { leafRoof(c, roofOf(sc)); return c; }
   const pal = canopyPalette(th);
   // the canopy's lower edge: hangs lower in clumps (periodic, so the tile repeats cleanly)
   const f1 = R.range(0, TAU), f2 = R.range(0, TAU), f3 = R.range(0, TAU);

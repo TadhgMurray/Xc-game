@@ -26,7 +26,7 @@ test('no shader of the ground, the trees or the ropes is first drawn with once t
       /** @type {Set<string>} */ const early = new Set(), late = new Set();
       const G = WebGL2RenderingContext.prototype, draw = G.drawElements;
       G.drawElements = function (how, n, type, at) {
-        const g = s.chase?.glv, k = g?.gl === this ? ['prog', 'progL', 'progT'].find((q) => g[q] === this.getParameter(this.CURRENT_PROGRAM)) : null;
+        const g = s.chase?.glv, k = g?.gl === this ? ['prog', 'progL', 'progT', 'progB'].find((q) => g[q] === this.getParameter(this.CURRENT_PROGRAM)) : null;
         const on = (/** @type {number} */ q) => (this.getParameter(q) ? 1 : 0);
         if (k) (g.meshes.length ? late : early).add(`${k} ${how === this.LINES ? 'lines' : 'faces'} depth ${on(this.DEPTH_WRITEMASK)} cull ${on(this.CULL_FACE)} blend ${on(this.BLEND)}`);
         draw.call(this, how, n, type, at);

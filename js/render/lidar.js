@@ -5,6 +5,8 @@
 // In the behind view the trees are 3D crowns in the one depth-tested picture with the ground (chaseGL.js treeMesh),
 // so a crown is never cut by a sprite's edge and hides, and is hidden by, the land and other crowns pixel by pixel.
 
+import { footOf, leanOf, stemOf } from './crowns.js';
+import { GRAIN, WOOD } from './look.js';
 import { moreGround } from '../data/paved.js';
 import { FENCES_OF } from '../data/fences.js';
 import { Corners, Indices } from './corners.js';
@@ -12,7 +14,8 @@ import { Corners, Indices } from './corners.js';
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][], fences?: any[][] }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
  *   T: Int16Array, nt: number, photo: HTMLCanvasElement | HTMLImageElement | null, bytes: Blob | null,
- *   box: [number, number, number, number], osm: OsmFeat | null }} Lidar
+ *   box: [number, number, number, number], osm: OsmFeat | null,
+ *   brush: import('./undergrowth.js').Brush | null }} Lidar brush: how thick it is under the trees, where that was measured
  *   box: the photo's ground, x0 y0 x1 y1; osm: its roads and buildings, where they've been gathered; bytes: the photo's
  *   file as it came, for the worker to decode its pixels from (chaseGL.js photoOf) without fetching it again */
 
@@ -593,6 +596,142 @@ const BUILT_HAS = /** @type {Record<string, () => Promise<{ BUILT: number[][] }>
   youthtowne: () => import('../data/built/youthtowne.js'),
   zimmer: () => import('../data/built/zimmer.js'),
 });
+/** the venues whose brush was measured under their trees (tools/lidar/brush.py), each its data module @typedef {{ x0: number, y0: number, nx: number, ny: number, q: string }} BrushText */
+const BRUSH_HAS = /** @type {Record<string, () => Promise<{ BRUSH: BrushText }>>} */ ({
+  agripark: () => import('../data/brush/agripark.js'),
+  amend: () => import('../data/brush/amend.js'),
+  ames: () => import('../data/brush/ames.js'),
+  angelmounds: () => import('../data/brush/angelmounds.js'),
+  apalachee: () => import('../data/brush/apalachee.js'),
+  arcade: () => import('../data/brush/arcade.js'),
+  ashton: () => import('../data/brush/ashton.js'),
+  balboa: () => import('../data/brush/balboa.js'),
+  bartlett: () => import('../data/brush/bartlett.js'),
+  belfast: () => import('../data/brush/belfast.js'),
+  belmont: () => import('../data/brush/belmont.js'),
+  bethpage: () => import('../data/brush/bethpage.js'),
+  bigspring: () => import('../data/brush/bigspring.js'),
+  blueriver: () => import('../data/brush/blueriver.js'),
+  bluesky: () => import('../data/brush/bluesky.js'),
+  bostick: () => import('../data/brush/bostick.js'),
+  bourbon: () => import('../data/brush/bourbon.js'),
+  bowdoin: () => import('../data/brush/bowdoin.js'),
+  brookside: () => import('../data/brush/brookside.js'),
+  bucknell: () => import('../data/brush/bucknell.js'),
+  cabell: () => import('../data/brush/cabell.js'),
+  calvin: () => import('../data/brush/calvin.js'),
+  carleton: () => import('../data/brush/carleton.js'),
+  casper: () => import('../data/brush/casper.js'),
+  cave: () => import('../data/brush/cave.js'),
+  cedarville: () => import('../data/brush/cedarville.js'),
+  chamberscreek: () => import('../data/brush/chamberscreek.js'),
+  choctaw: () => import('../data/brush/choctaw.js'),
+  colfax: () => import('../data/brush/colfax.js'),
+  cottonwood: () => import('../data/brush/cottonwood.js'),
+  crystal: () => import('../data/brush/crystal.js'),
+  dannehl: () => import('../data/brush/dannehl.js'),
+  deerfield: () => import('../data/brush/deerfield.js'),
+  detweiller: () => import('../data/brush/detweiller.js'),
+  devens: () => import('../data/brush/devens.js'),
+  dreampark: () => import('../data/brush/dreampark.js'),
+  flagstaff: () => import('../data/brush/flagstaff.js'),
+  forestakers: () => import('../data/brush/forestakers.js'),
+  fortdodge: () => import('../data/brush/fortdodge.js'),
+  franklin: () => import('../data/brush/franklin.js'),
+  fredonia: () => import('../data/brush/fredonia.js'),
+  galway: () => import('../data/brush/galway.js'),
+  ganscreek: () => import('../data/brush/ganscreek.js'),
+  gardner: () => import('../data/brush/gardner.js'),
+  gcsu: () => import('../data/brush/gcsu.js'),
+  genesee: () => import('../data/brush/genesee.js'),
+  ggp: () => import('../data/brush/ggp.js'),
+  goddard: () => import('../data/brush/goddard.js'),
+  grahamcreek: () => import('../data/brush/grahamcreek.js'),
+  griak: () => import('../data/brush/griak.js'),
+  harkness: () => import('../data/brush/harkness.js'),
+  harlow: () => import('../data/brush/harlow.js'),
+  haywardhs: () => import('../data/brush/haywardhs.js'),
+  hershey: () => import('../data/brush/hershey.js'),
+  highland: () => import('../data/brush/highland.js'),
+  holmdel: () => import('../data/brush/holmdel.js'),
+  hopkinton: () => import('../data/brush/hopkinton.js'),
+  houghton: () => import('../data/brush/houghton.js'),
+  hpa: () => import('../data/brush/hpa.js'),
+  iveyredmon: () => import('../data/brush/iveyredmon.js'),
+  johnhunt: () => import('../data/brush/johnhunt.js'),
+  kearney: () => import('../data/brush/kearney.js'),
+  kenyon: () => import('../data/brush/kenyon.js'),
+  khp: () => import('../data/brush/khp.js'),
+  killens: () => import('../data/brush/killens.js'),
+  lehigh: () => import('../data/brush/lehigh.js'),
+  liu: () => import('../data/brush/liu.js'),
+  lockhaven: () => import('../data/brush/lockhaven.js'),
+  lubbock: () => import('../data/brush/lubbock.js'),
+  masterson: () => import('../data/brush/masterson.js'),
+  mcalpine: () => import('../data/brush/mcalpine.js'),
+  milliken: () => import('../data/brush/milliken.js'),
+  mis: () => import('../data/brush/mis.js'),
+  monu: () => import('../data/brush/monu.js'),
+  natchitoches: () => import('../data/brush/natchitoches.js'),
+  newhall: () => import('../data/brush/newhall.js'),
+  oahu: () => import('../data/brush/oahu.js'),
+  oaklawn: () => import('../data/brush/oaklawn.js'),
+  oakville: () => import('../data/brush/oakville.js'),
+  oatlands: () => import('../data/brush/oatlands.js'),
+  obetz: () => import('../data/brush/obetz.js'),
+  ohiontr: () => import('../data/brush/ohiontr.js'),
+  oldsettlers: () => import('../data/brush/oldsettlers.js'),
+  osage: () => import('../data/brush/osage.js'),
+  osu: () => import('../data/brush/osu.js'),
+  panorama: () => import('../data/brush/panorama.js'),
+  parkhurst: () => import('../data/brush/parkhurst.js'),
+  pennstate: () => import('../data/brush/pennstate.js'),
+  penrose: () => import('../data/brush/penrose.js'),
+  pierce: () => import('../data/brush/pierce.js'),
+  pocatello: () => import('../data/brush/pocatello.js'),
+  polegreen: () => import('../data/brush/polegreen.js'),
+  pomona: () => import('../data/brush/pomona.js'),
+  ponaganset: () => import('../data/brush/ponaganset.js'),
+  principia: () => import('../data/brush/principia.js'),
+  queensbury: () => import('../data/brush/queensbury.js'),
+  reno: () => import('../data/brush/reno.js'),
+  ridges: () => import('../data/brush/ridges.js'),
+  rimrock: () => import('../data/brush/rimrock.js'),
+  riverside: () => import('../data/brush/riverside.js'),
+  rutledge: () => import('../data/brush/rutledge.js'),
+  rvxc: () => import('../data/brush/rvxc.js'),
+  salem: () => import('../data/brush/salem.js'),
+  sandersferry: () => import('../data/brush/sandersferry.js'),
+  saukie: () => import('../data/brush/saukie.js'),
+  shelby: () => import('../data/brush/shelby.js'),
+  silvercreek: () => import('../data/brush/silvercreek.js'),
+  slcrac: () => import('../data/brush/slcrac.js'),
+  spokane: () => import('../data/brush/spokane.js'),
+  stanfordgc: () => import('../data/brush/stanfordgc.js'),
+  stjames: () => import('../data/brush/stjames.js'),
+  stlawrence: () => import('../data/brush/stlawrence.js'),
+  stolaf: () => import('../data/brush/stolaf.js'),
+  sunkenmeadow: () => import('../data/brush/sunkenmeadow.js'),
+  thetford: () => import('../data/brush/thetford.js'),
+  timpanogos: () => import('../data/brush/timpanogos.js'),
+  toka: () => import('../data/brush/toka.js'),
+  tomsawyer: () => import('../data/brush/tomsawyer.js'),
+  toro: () => import('../data/brush/toro.js'),
+  ungxc: () => import('../data/brush/ungxc.js'),
+  unm: () => import('../data/brush/unm.js'),
+  vcp: () => import('../data/brush/vcp.js'),
+  wartburg: () => import('../data/brush/wartburg.js'),
+  watts: () => import('../data/brush/watts.js'),
+  westwindsor: () => import('../data/brush/westwindsor.js'),
+  whitetail: () => import('../data/brush/whitetail.js'),
+  wickham: () => import('../data/brush/wickham.js'),
+  wingate: () => import('../data/brush/wingate.js'),
+  wood: () => import('../data/brush/wood.js'),
+  woodward: () => import('../data/brush/woodward.js'),
+  yankton: () => import('../data/brush/yankton.js'),
+  youthtowne: () => import('../data/brush/youthtowne.js'),
+  zimmer: () => import('../data/brush/zimmer.js'),
+});
 /** whether a venue's buildings are partly those (for its credit) @param {string} id */
 export const hasBuilt = (id) => !!BUILT_HAS[id];
 /** whose outlines js/data/built has, where they aren't Microsoft's (outlines.json's 'outlines'; two in Spain are drawn on the photo) */
@@ -660,15 +799,15 @@ const NO_PHOTO = new Set(['abbotstown', 'belgrade', 'holyrood', 'kololo', 'moesg
 /** Each venue loaded, compact (its heights as stored, two bytes a cell; its trees): the module's own copy, base64 text,
  * is let go once read. DONE, the venue unpacked with its photograph (tens of MB), is kept for the last few venues
  * only, and unpacked again from here if one comes back (a career visits dozens of courses).
- * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }>} */
+ * @type {Map<string, { L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null, B: import('./undergrowth.js').Brush | null }>} */
 const RAW = new Map();
 const KEEP = 4;
 
 /** @param {string} id @param {HTMLImageElement | null} ph @param {Blob | null} [bytes] */
 function unpack(id, ph, bytes = null) {
-  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
+  const r = /** @type {{ L: any, D: Uint16Array, T: Int16Array, O: OsmFeat | null, B: import('./undergrowth.js').Brush | null }} */ (RAW.get(id)), { L, D } = r, H = new Float32Array(D.length);
   for (let k = 0; k < D.length; k++) H[k] = L.z0 + D[k] / 20;
-  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, bytes, box: L.box ?? OLDBOX[id], osm: r.O });
+  DONE.set(id, { x0: L.x0, y0: L.y0, z0: L.z0, step: L.step, nx: L.nx, ny: L.ny, H, T: r.T, nt: L.nt, photo: ph, bytes, box: L.box ?? OLDBOX[id], osm: r.O, brush: r.B });
   for (const k of DONE.keys()) { if (DONE.size <= KEEP) break; if (k !== id) DONE.delete(k); }
 }
 
@@ -723,6 +862,19 @@ function decodeLidarBin(u) {
     }
   }
   return { L, D, T };
+}
+/** @param {BrushText} B @returns {import('./undergrowth.js').Brush} */
+export function brushOf(B) {
+  const s = atob(B.q), q = new Uint8Array(B.nx * B.ny);
+  for (let i = 0; i < q.length; i++) { const c = s.charCodeAt(i >> 1); q[i] = i & 1 ? c >> 4 : c & 15; }
+  return { x0: B.x0, y0: B.y0, nx: B.nx, ny: B.ny, q };
+}
+/** what grows under the trees, as packed (tools/lidar/pack.mjs packBrush) @param {Uint8Array} u @returns {import('./undergrowth.js').Brush} */
+export function decodeBrushBin(u) {
+  if (u[0] !== 66 || u[1] !== 82 || u[2] !== 83 || u[3] !== 49) throw new Error('bad brush magic');
+  const d = new DataView(u.buffer, u.byteOffset, u.byteLength), nx = d.getUint16(8, true), ny = d.getUint16(10, true), q = new Uint8Array(nx * ny);
+  for (let i = 0; i < q.length; i++) { const c = u[12 + (i >> 1)]; q[i] = i & 1 ? c >> 4 : c & 15; }
+  return { x0: d.getInt16(4, true), y0: d.getInt16(6, true), nx, ny, q };
 }
 /** Decode OSM1 binary road/building/rail payload @param {Uint8Array} u @returns {OsmFeat} */
 export function decodeOsmBin(u) {
@@ -843,6 +995,12 @@ export function loadLidar(id) {
     if (!canBin()) return mod();
     try { return fetch(new URL(`data/built/${id}.bin.gz`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then((b) => decodeOsmBin(b).blds) : mod())).catch(mod); } catch { return mod(); }
   };
+  /** @returns {Promise<import('./undergrowth.js').Brush | null>} */
+  const fetchBrush = () => {
+    const mod = () => BRUSH_HAS[id]().then((m) => brushOf(m.BRUSH)).catch(() => null);
+    if (!canBin()) return mod();
+    try { return fetch(new URL(`data/brush/${id}.bin.gz`, document.baseURI).href).then((r) => (r.ok ? r.arrayBuffer().then(gunzip).then(decodeBrushBin) : mod())).catch(mod); } catch { return mod(); }
+  };
   const fetchLidar = () => {
     if (canBin()) {
       try {
@@ -855,12 +1013,12 @@ export function loadLidar(id) {
   const fences = FENCES_OF[id] ? FENCES_OF[id]().then((m) => m.FENCES).catch(() => undefined) : undefined; // (without them the course is drawn all the same)
   const osm = RAW.has(id) || !OSM_HAS[id] ? Promise.resolve(null) : Promise.all([fetchOsm(), BUILT_HAS[id] ? fetchBuilt() : [], fences])
     .then(([O, B, W]) => O && { ...O, blds: B.length ? [...O.blds, ...B] : O.blds, ...(W ? { fences: W } : null) });
-  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm]).then(async ([dec, O]) => {
-    if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O }); return; }
+  const data = RAW.has(id) ? Promise.resolve(null) : Promise.all([fetchLidar(), osm, RAW.has(id) || !BRUSH_HAS[id] ? null : fetchBrush()]).then(async ([dec, O, B]) => {
+    if (dec) { RAW.set(id, { L: dec.L, D: dec.D, T: dec.T, O, B }); return; }
     const m = await h();
     const L = m.LIDAR, bin = (/** @type {string} */ s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
     if (typeof L.dem !== 'string') throw new Error('LiDAR module already read');
-    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O });
+    RAW.set(id, { L: { ...L, dem: null, trees: null }, D: new Uint16Array(bin(L.dem)), T: new Int16Array(bin(L.trees)), O, B });
     L.dem = null; L.trees = null; // (the text, a third bigger than what it holds)
   });
   const ground = moreGround(id).catch(() => {}); // (without it the course is drawn all the same)
@@ -915,36 +1073,11 @@ export function standingTrees(L) {
 const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 2246822519) >>> 0) / 4294967296;
 
 /**
- * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, leafy: number,
- *   col: [number, number, number], oak?: boolean, shrub?: boolean }} TreeIn near: beside the course, grown in full;
- *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off
+ * @typedef {{ x: number, y: number, z: number, h: number, base: number, r: number[], near: boolean, open?: boolean, stem?: boolean, over?: boolean, leafy: number,
+ *   col: [number, number, number], oak?: boolean, shrub?: boolean, kind?: number, pruned?: boolean }} TreeIn kind: 0 round (maple, ash), 1 broad (oak), 2 a pine or spruce; near: beside the course, grown in full;
+ *   open: in the open or at a wood's edge, so its crown's shape is seen; stem: so its trunk is, however far off; pruned: by the course (pruned.js): no leaf under base, none farther out than r
  */
 const UP = [0, 0, 1];
-// an icosahedron: a clump of leaves' ball
-const ICO = (() => {
-  const g = (1 + Math.sqrt(5)) / 2, v = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g],
-    [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]];
-  return v.map(([x, y, z]) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; });
-})();
-const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-/** its two lowest corners; and its faces but the two that lie flattest underneath */
-const ICO_LOW = [6, 7], ICO_UP = ICO_F.filter((f) => f.reduce((z, i) => z + ICO[i][2], 0) > -2.2);
-/** the icosahedron once subdivided (42 corners): a near clump of scrub, round rather than faceted */
-const ICO2 = (() => {
-  const v = ICO.map((p) => [...p]), F = [], mid = new Map();
-  const m = (/** @type {number} */ a, /** @type {number} */ b) => {
-    const k = a < b ? a * 64 + b : b * 64 + a;
-    let i = mid.get(k);
-    if (i === undefined) {
-      const x = v[a][0] + v[b][0], y = v[a][1] + v[b][1], z = v[a][2] + v[b][2], l = Math.hypot(x, y, z);
-      i = v.length; v.push([x / l, y / l, z / l]); mid.set(k, i);
-    }
-    return i;
-  };
-  for (const [a, b, c] of ICO_F) { const ab = m(a, b), bc = m(b, c), ca = m(c, a); F.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
-  return { v, F };
-})();
 /** A tree's own number, by where it stands (to 10 cm): its shape and its shade hang on this, not on its place in a list, so a building that
  * takes the trees off its ground leaves the others as they were. @param {number} x @param {number} y */
 export const treeNo = (x, y) => {
@@ -966,34 +1099,36 @@ export function treeGeometry(trees, sun, bark) {
   const V = new Corners(Math.max(256, trees.length * 12));
   const I = new Indices(Math.max(256, trees.length * 24)), L = new Indices(256);
   const vtx = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, /** @type {number[]} */ c, /** @type {number} */ fill,
-    leaf = 0, f = 0, n = UP) => {
-    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, 0, n[0], n[1], n[2]);
+    leaf = 0, f = 0, n = UP, seam = 0) => {
+    V.push(x, y, z, c[0], c[1], c[2], fill, leaf, f, seam, n[0], n[1], n[2]);
     return V.length / 13 - 1;
   };
   const twig = [bark[0] * 1.25, bark[1] * 1.22, bark[2] * 1.2];
-  /** a length of wood from a to b, ra to rb thick: three sides @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb */
-  const wood = (a, b, ra, rb) => {
+  const BARK0 = bark, PALE = /** @type {[number, number, number]} */ (WOOD[1]);
+  /** a length of wood from a to b, ra to rb thick: three sides @param {number[]} a @param {number[]} b @param {number} ra @param {number} rb
+   * @param {boolean} [foot] a trunk: its corners' normals are from its middle (chaseGL.js VS_T) @param {number} [dim] how light at a, of what it is at b */
+  const wood = (a, b, ra, rb, foot = false, dim = 1) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
     // two directions square to it
-    let px = -dy, py = dx, pz = 0; const pl = Math.hypot(px, py) || 1; if (pl < 1e-3) { px = 1; py = 0; } else { px /= pl; py /= pl; }
+    let px = -dy, py = dx, pz = 0; const pl = Math.hypot(px, py); if (pl < 1e-3) { px = 1; py = 0; } else { px /= pl; py /= pl; }
     const qx = (dy * pz - dz * py) / l, qy = (dz * px - dx * pz) / l, qz = (dx * py - dy * px) / l;
     const o = V.length / 13;
     for (let s = 0; s < 3; s++) {
       const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an);
       const nx = px * ca + qx * sa, ny = py * ca + qy * sa, nz = qz * sa;
-      const lit = 0.7 + 0.45 * Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
-      const c = [bark[0] * lit, bark[1] * lit, bark[2] * lit];
-      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, c, 1);
-      vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1);
+      const q = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]), lit = foot ? GRAIN[q > 0.55 ? 2 : q > 0.15 ? 1 : 0] : 0.7 + 0.45 * q; // (a trunk in the tones of the wood in its crown's picture)
+      const c = [bark[0] * lit, bark[1] * lit, bark[2] * lit], low = dim < 1 ? [c[0] * dim, c[1] * dim, c[2] * dim] : c;
+      vtx(a[0] + nx * ra, a[1] + ny * ra, a[2] + nz * ra, low, 1, 0, 0, foot ? [nx * ra, ny * ra, 0] : UP);
+      vtx(b[0] + nx * rb, b[1] + ny * rb, b[2] + nz * rb, c, 1, 0, 0, foot ? [nx * rb, ny * rb, 0] : UP);
     }
     for (let s = 0; s < 3; s++) { const p = o + s * 2, q = o + ((s + 1) % 3) * 2; I.three(p, q, p + 1); I.three(q, q + 1, p + 1); }
   };
   /** a far tree's trunk: three sides to a point up in its crown (a crown on nothing hung in the sky over a hilltop) @param {number[]} a @param {number[]} b @param {number} r */
-  const spike = (a, b, r) => {
+  const spike = (a, b, r, up = 1) => { // (up: how many times as wide it is at its foot as where the crown starts)
     const o = V.length / 13;
     for (let s = 0; s < 3; s++) {
-      const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), lit = 0.7 + 0.45 * Math.max(0, ca * sun[0] + sa * sun[1]);
-      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1);
+      const an = (s / 3) * Math.PI * 2, ca = Math.cos(an), sa = Math.sin(an), q = ca * sun[0] + sa * sun[1], lit = GRAIN[q > 0.55 ? 2 : q > 0.15 ? 1 : 0];
+      vtx(a[0] + ca * r, a[1] + sa * r, a[2], [bark[0] * lit, bark[1] * lit, bark[2] * lit], 1, 0, 0, [ca * r, sa * r, 0.1 * up]); // (its normal: from its middle, for VS_T)
     }
     const top = vtx(b[0], b[1], b[2], bark, 1);
     for (let s = 0; s < 3; s++) I.three(o + s, o + ((s + 1) % 3), top); // (wound outward: far off, backs are passed over)
@@ -1003,33 +1138,11 @@ export function treeGeometry(trees, sun, bark) {
 
   trees.forEach((t) => {
     if (!t.h) return; // (a pole the laser took for a tree)
+    bark = t.kind === 3 ? PALE : BARK0;
     const k = treeNo(t.x, t.y);
     let ctr = 0; const R = () => hh(ctr++, k);
-    if (t.shrub) {
-      // scrub: a few low rounded clumps sitting on the ground, no stem, in leaf whatever the season (coyote brush,
-      // gorse, bramble, chaparral)
-      // (near: a few round clumps, each its own shade; far: one octahedron)
-      // (a wide one is several mounds, not one flat cake)
-      const rr = Math.max(...t.r, 0.6), H = Math.max(t.h, 0.6), n = t.near ? 1 + Math.min(2, Math.floor(rr / 1.2)) : 1;
-      for (let c = 0; c < n; c++) {
-        const shape = t.near ? (c ? { v: ICO, F: ICO_F } : ICO2) : { v: ICO, F: ICO_F };
-        const a = (c / Math.max(1, n - 1)) * Math.PI * 2 + R() * 1.2, d = c ? rr * (0.4 + R() * 0.3) : 0;
-        const rc = n > 1 ? rr * (c ? 0.45 + R() * 0.2 : 0.6) : rr * 0.78;
-        const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d;
-        const hz = Math.max(Math.min(H * (c ? 0.8 : 1), rc * 1.7) * 0.55, Math.min(rc * 0.5, H * 0.75));
-        const tone = 0.88 + R() * 0.24, col = [t.col[0] * tone, t.col[1] * tone, t.col[2] * tone];
-        const o = V.length / 13;
-        for (const [ux, uy, uz] of shape.v) {
-          const j = 0.9 + 0.2 * R(), px = ux * rc * j, py = uy * rc * j, pz = Math.max(uz * hz * j, -0.1);
-          const nl = Math.hypot(ux, uy, uz * 1.4) || 1;
-          // (sunk a little into the ground: no gap of light under it on a slope)
-          vtx(x + px, y + py, t.z + hz * 0.8 + pz - 0.12, col, 0.97, 1, clampN(0.5 + uz * 0.5, 0, 1), [ux / nl, uy / nl, uz * 1.4 / nl]);
-        }
-        for (const [p, q, r] of shape.F) I.three(o + p, o + q, o + r);
-      }
-      return;
-    }
-    const H = Math.max(t.h, 3), base = clampN(t.base, 1.2, H * 0.6), CH = H - base;
+    if (t.shrub) return; // (all leaves: crowns.js)
+    const H = Math.max(t.h, 3), base = footOf(t), CH = H - base, leafed = !(t.leafy < 0.6 && !t.oak);
     /** the crown's radius at height z over the ground (0 at the top), from the four measured @param {number} z */
     const env = (z) => {
       const f = (z - base) / CH, r = t.r, q = f * 4 - 0.5;
@@ -1040,19 +1153,24 @@ export function treeGeometry(trees, sun, bark) {
       return r[i] * (1 - u) + r[i + 1] * u;
     };
     const lean = [(R() - 0.5) * 0.1 * H, (R() - 0.5) * 0.1 * H];
+    if (leafed) { const q = leanOf(k, t); lean[0] = q[0] * H; lean[1] = q[1] * H; }
     const cx = (/** @type {number} */ z) => t.x + lean[0] * (z / H), cy = (/** @type {number} */ z) => t.y + lean[1] * (z / H);
-    const tw = Math.min(0.5, 0.1 + H * 0.011);
+    const own = Math.min(0.5, 0.1 + H * 0.011), stem = leafed ? stemOf(t) : own * 0.8, tw = leafed ? Math.max(stem * 1.36, own * 0.85) : own; // (stem: half how thick it is where its crown starts. Three sides look a fifth thinner than what is round)
     const P = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z) => [x, y, t.z + z];
     // the trunk, up into the crown
     // (in leaf, a crown hides its limbs: only a bare one, or a thin oak, has them drawn)
-    const limbs = t.near && t.leafy < 0.85, fork = base + CH * (limbs ? 0.08 : 0.3);
-    if (t.near || t.leafy < 0.5) wood(P(t.x, t.y, -0.3), P(cx(fork), cy(fork), fork), tw, tw * 0.8);
+    const limbs = t.near && !leafed, fork = base + CH * (limbs && !leafed ? 0.08 : leafed ? 0.12 : 0.3); // (in leaf the rest of it is in its crown's picture, which it stands behind)
+    if (t.near || t.leafy < 0.5) {
+      wood(P(cx(-0.9), cy(-0.9), -0.9), P(cx(fork), cy(fork), fork), tw, leafed ? stem * 1.18 : stem, true);
+      // (its foot: wider, darker to the ground, and deep enough for the ground's low side on a slope)
+      if (t.near) wood(P(cx(-1.6), cy(-1.6), -1.6), P(cx(0.6), cy(0.6), 0.6), tw * 2.1, tw * 0.98, true, 0.1);
+    }
     if (limbs) {
       // the leader on up, and the limbs off it to the crown's edge, their branches, and the twigs at their tips
       const top = H * 0.94, mid = fork + (top - fork) * 0.55;
       const wig = [(R() - 0.5) * tw * 3, (R() - 0.5) * tw * 3];
       wood(P(cx(fork), cy(fork), fork), P(cx(mid) + wig[0], cy(mid) + wig[1], mid), tw * 0.8, tw * 0.5);
-      wood(P(cx(mid) + wig[0], cy(mid) + wig[1], mid), P(cx(top), cy(top), top), tw * 0.5, 0.04);
+      wood(P(cx(mid) + wig[0], cy(mid) + wig[1], mid), P(cx(top), cy(top), top), tw * 0.5, THIN);
       /** @type {number[][]} */ const tips = [];
       const n = 4 + Math.floor(R() * 3), a0 = R() * Math.PI * 2;
       for (let i = 0; i < n; i++) {
@@ -1064,7 +1182,7 @@ export function treeGeometry(trees, sun, bark) {
         const kz = z0 + (z1 - z0) * 0.35, kr = r1 * 0.55;
         const kn = P(cx(kz) + Math.cos(az) * kr, cy(kz) + Math.sin(az) * kr, kz);
         const lr = tw * (0.42 - i * 0.03);
-        wood(s0, kn, lr, lr * 0.6); wood(kn, e, lr * 0.6, lr * 0.25);
+        wood(s0, kn, lr, lr * 0.6); wood(kn, e, lr * 0.6, Math.max(THIN, lr * 0.25));
         // its branches: from the bend and the end, toward the crown's edge round about
         for (const [from, w] of /** @type {[number[], number][]} */ ([[kn, 0.5], [e, 1]])) {
           for (let j = 0; j < 2; j++) {
@@ -1086,82 +1204,11 @@ export function treeGeometry(trees, sun, bark) {
         }
       }
     }
-    const fill = t.near && t.leafy < 0.6 ? 0.1 : t.near && t.oak ? 0.55 : t.leafy;
-    if (fill >= 0.5) {
-      // in leaf: the crown a heap of rounded clumps of leaves inside its measured shape, each shaded as a ball and
-      // the whole as one (the shader steps the light into a few tones, and ruffles the clumps' edges into leaves)
-      const rMax = Math.max(...t.r, 0.6), few = t.open ? 3 : 1, n = t.near ? 4 : few;
-      // (in a wood past the near ones, one ball, rounder: a clump's rough edges on a whole crown made it a cut stone)
-      const rough = n === 1 ? 0.07 : 0.14;
-      const mz = base + CH * 0.5, top = H;
-      /** @type {number[][]} */ const cl = [];
-      // the top clump, then the rest around and down the crown
-      const tz = n === 1 ? base + CH * 0.52 : base + CH * 0.74;
-      const tr = n === 1 ? Math.max(CH * 0.48, rMax * 0.92) : Math.max(CH * 0.26, env(tz) * 0.8);
-      cl.push([cx(tz), cy(tz), tz, Math.min(tr, rMax * 1.05)]);
-      const a0 = R() * Math.PI * 2;
-      // (three are the near tree's four without its last: a tree by the course keeps its shape as the lens leaves it)
-      for (let i = 1; i < n; i++) {
-        const u = (i - 0.5) / 3, z = base + CH * (0.18 + 0.5 * (1 - u) * (0.7 + R() * 0.5));
-        const er = env(Math.min(z, top - 0.3)), rc = Math.max(0.5, er * (0.55 + R() * 0.22), CH * 0.18);
-        const az = a0 + i * 2.39996 + (R() - 0.5) * 0.6, off = Math.max(0, er - rc * 0.85);
-        cl.push([cx(z) + Math.cos(az) * off, cy(z) + Math.sin(az) * off, z, rc]);
-      }
-      const sqs = cl.map(() => 0), starts = /** @type {number[]} */ ([]);
-      for (const [q0, [x, y, z, rc]] of cl.entries()) {
-        const o = V.length / 13, sq = sqs[q0] = n === 1 ? Math.max(0.85, (CH * 0.52) / Math.max(0.5, rc)) : 0.85 + R() * 0.15;
-        for (const [ux, uy, uz] of ICO) {
-          const j = 1 - rough + 2 * rough * R(), px = ux * rc * j, py = uy * rc * j, pz = uz * rc * j * sq;
-          // the normal: the ball's, leaned to the whole crown's (one light side, one shade side to the tree)
-          let nx = ux + (x + px - cx(z)) / rMax * 0.8, ny = uy + (y + py - cy(z)) / rMax * 0.8, nz = uz + (z + pz - mz) / CH * 1.2;
-          const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-          const f = clampN((z + pz - base) / CH, 0, 1);
-          vtx(x + px, y + py, t.z + z + pz, t.col, fill, 1, f, [nx, ny, nz]);
-        }
-        starts.push(o);
-      }
-      if (!t.near && t.stem) {
-        // (standing in the open, its trunk; only a crown all but on the ground comes down to it, or it was a wedge of leaves)
-        let [k, lo] = [0, Infinity];
-        cl.forEach(([, , z, rc], q) => { const b = z - rc * sqs[q] * 0.85; if (b < lo) { lo = b; k = q; } });
-        if (lo < 0.6) for (const i of ICO_LOW) V.a[(starts[k] + i) * 13 + 2] = t.z - 0.2;
-        else spike(P(t.x, t.y, -0.4), P(cx(H * 0.9), cy(H * 0.9), H * 0.9), tw * Math.min(2.2, 0.95 / (1 - base / (H * 0.9)))); // (as wide under a high crown)
-      }
-      // (a far crown's faces deep in another of its clumps are left out: never seen, and they pay for the trunks)
-      // (nor, inside a wood, a crown's underside, over the ones below it)
-      for (const [k0, o] of starts.entries()) for (const [p, q, r] of (t.near || t.stem) ? ICO_F : ICO_UP) {
-        if (!t.near && n > 1 && cl.some(([x, y, z, rc], k1) => k1 !== k0 && [p, q, r].every((i) => within(V.a, (o + i) * 13, x, y, t.z + z, rc * DEEP, sqs[k1])))) continue;
-        I.three(o + p, o + q, o + r);
-      }
-      return;
-    }
-    // bare: the crown's shape, the haze of fine twigs
-    const seg = limbs ? 8 : t.near ? 7 : 5, rings = limbs ? 5 : t.near ? 4 : 2;
-    const c0 = V.length / 13;
-    for (let j = 0; j <= rings; j++) {
-      const f = j / rings, z = base + CH * f, Rr = j === rings ? 0 : env(z);
-      for (let s = 0; s < seg; s++) {
-        const a = ((s + (j & 1) * 0.5) / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-        const lump = j === rings ? 1 : 0.8 + 0.4 * hh(k * 31 + j, s);
-        const nz = (f - 0.45) * 1.6, nn = Math.hypot(ca, sa, nz), dot = (ca * sun[0] + sa * sun[1] + nz * sun[2]) / nn;
-        const lit = 0.66 + 0.4 * Math.max(-0.3, dot) + 0.16 * f + (hh(k * 7 + j, s * 3) - 0.5) * 0.14;
-        vtx(cx(z) + ca * Rr * lump, cy(z) + sa * Rr * lump, t.z + z + (j === rings ? 0 : (hh(k + j, s * 5) - 0.5) * CH * 0.08),
-          [t.col[0] * lit, t.col[1] * lit, t.col[2] * lit], fill);
-      }
-    }
-    const midv = vtx(cx(base), cy(base), t.z + base + CH * 0.06, [t.col[0] * 0.55, t.col[1] * 0.55, t.col[2] * 0.55], fill);
-    for (let s = 0; s < seg; s++) I.three(midv, c0 + ((s + 1) % seg), c0 + s);
-    for (let j = 0; j < rings; j++) for (let s = 0; s < seg; s++) {
-      const a = c0 + j * seg + s, b = c0 + j * seg + ((s + 1) % seg), c = a + seg, d = b + seg;
-      I.three(a, b, c); I.three(b, d, c);
-    }
+    if (t.leafy < 0.5 && !t.oak) return; // (bare, and far off: its picture has its trunk)
+    if (!t.near && (t.stem || t.open || base > H * 0.3)) spike(P(t.x, t.y, -0.9), P(cx(base + CH * 0.3), cy(base + CH * 0.3), base + CH * 0.3), tw * Math.min(2.2, 0.95 / (1 - base / (base + CH * 0.3))), Math.min(4, 1 / (1 - base / (base + CH * 0.3)))); // (as wide under a high crown as under a low one)
   });
   return { V: V.done(), I: I.done(), L: L.done() };
 }
-/** how much of a clump's radius is solid whatever its roughness: a many-sided ball's flats are at 0.79 of it, its corners pulled in to 0.86 */
-const DEEP = 0.68;
-/** whether the corner at V[o] is in a ball r wide at (x, y, z), sq as tall as wide @param {Float32Array} V @param {number} o
- * @param {number} x @param {number} y @param {number} z @param {number} r @param {number} sq */
-function within(V, o, x, y, z, r, sq) { return (V[o] - x) ** 2 + (V[o + 1] - y) ** 2 + ((V[o + 2] - z) / sq) ** 2 < r * r; } // eslint-disable-line max-params -- a corner and a ball
+/** no limb thinner than this at its end, m: half a pixel off at 50 m, where a finer one is drawn as dots in the air */ const THIN = 0.06;
 /** @param {number} v @param {number} a @param {number} b */
 function clampN(v, a, b) { return v < a ? a : v > b ? b : v; }

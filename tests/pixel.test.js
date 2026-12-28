@@ -209,6 +209,14 @@ test('pixel style: no band of a gray sky goes to a shade of its own', () => {
   }
 });
 
+test("fall's leaves keep their reds from light to shade, and nothing else is made one of them", () => {
+  const c = /** @type {any} */ (COURSES.find((q) => q.theme.trees === 'autumn')), leaf = P.leafShades(), pal = P.scenePalette(c.theme, c);
+  const Q = new P.Quantizer(pal, [], leaf), old = new P.Quantizer(pal), hex = (/** @type {number[]} */ q) => (q[0] << 16) | (q[1] << 8) | q[2];
+  assert.ok(leaf.length > 12);
+  for (const q of leaf) assert.ok([hex(q), old.nearest(q[0], q[1], q[2])].includes(Q.nearest(q[0], q[1], q[2])));
+  for (const [r, g, b] of [[226, 35, 26], [213, 35, 27], [90, 120, 60], [120, 96, 70], [245, 196, 0], [31, 95, 191]]) assert.equal(Q.nearest(r, g, b), old.nearest(r, g, b), `${r}, ${g}, ${b}`);
+});
+
 test('palette: dull grass stays grass, not the gray of a stone', () => {
   for (const c of COURSES.filter((_, i) => i % 5 === 0)) {
     const Q = new P.Quantizer(P.scenePalette(c.theme, c));

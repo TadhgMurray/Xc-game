@@ -5,6 +5,7 @@
 // it, with a darker outline. Sprite colors are left alone by the palette pass, so every team
 // keeps its own uniform. Name tags are drawn afterward at full resolution (scene.js).
 
+import { lookShades } from './look.js';
 import { hexToRgb, mix } from '../util.js';
 import { letGo } from './corners.js';
 
@@ -179,6 +180,14 @@ export function laidGrays(theme) {
   return P;
 }
 
+/** how close (dist2) a color has to be to one of leafShades to be made that */
+const LEAF_NEAR = 220;
+/**
+ * The leaves' colors in the light and the shade, as chaseGL.js FS_B draws them. Apart from the palette, for what is nearly that shade only:
+ * among its colors they took red flags too. @returns {RGB[]}
+ */
+export function leafShades() { return lookShades(); }
+
 /** as far off (dist2) as a color may be from the palette's and still be made one of them */
 const FAR = 9 * 34 * 34;
 /** a cell of the table with a kept color in it (Quantizer.lut) */ const KEPT = -3;
@@ -188,9 +197,9 @@ const FAR = 9 * 34 * 34;
  * are left as they are; colors marked with keep() (the sprites'), and those as good as them, are never touched.
  */
 export class Quantizer {
-  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) */
-  constructor(pal, laid = []) {
-    this.pal = pal;
+  /** @param {RGB[]} pal @param {RGB[]} [laid] the roads' grays (laidGrays) @param {RGB[]} [leaf] fall's leaves (leafShades) */
+  constructor(pal, laid = [], leaf = []) {
+    this.pal = pal; this.leaf = leaf;
     /** the roads' grays by green: those near enough for each, as they come (all of them for each color was slow)
      * @type {(RGB[] | undefined)[]} */ this.laid = [];
     const reach = Math.floor(Math.sqrt(LAID_NEAR / 4));
@@ -249,6 +258,21 @@ export class Quantizer {
   nearest(r, g, b) {
     const own = this.laidGray(r, g, b);
     if (own >= 0) return own;
+    const q = this.inPal(r, g, b);
+    return this.leaf.length && (r > b || g > b) ? this.leafShade(r, g, b, q) : q;
+  }
+  /** the leaves' shade this is, where that is nearer than the palette's color q @param {number} r @param {number} g @param {number} b @param {number} q */
+  leafShade(r, g, b, q) {
+    let bd = r > g ? LEAF_NEAR : 45;
+    if (q >= 0) { const dr = r - (q >> 16), dg = g - ((q >> 8) & 255), db = b - (q & 255); const own = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (own < 110) return q; bd = Math.min(bd, own); } // (what the palette has is left: the ground's shades)
+    for (const c of this.leaf) {
+      const dr = r - c[0], dg = g - c[1], db = b - c[2], d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bd) { bd = d; q = (c[0] << 16) | (c[1] << 8) | c[2]; }
+    }
+    return q;
+  }
+  /** @param {number} r @param {number} g @param {number} b */
+  inPal(r, g, b) {
     if (g === this.rowG && b === this.rowB) return this.inRow(r);
     this.rowG = g; this.rowB = b; this.rowN = -1;
     let best = -2, bd = FAR;
@@ -260,7 +284,7 @@ export class Quantizer {
     }
     return best;
   }
-  /** nearest(), for the green and blue it was last asked for (the palette's table asks for 64 reds of each: gpuQuant.js
+  /** inPal(), for the green and blue it was last asked for (the palette's table asks for 64 reds of each: gpuQuant.js
    * buildStep): the colors too far off in those two alone left out, the rest in the palette's order, so the answer is the
    * same one @param {number} r */
   inRow(r) {
@@ -312,8 +336,8 @@ export class Quantizer {
 }
 
 let snapBuf = new Uint8ClampedArray(0);
-let snapBuf32 = new Uint32Array(snapBuf.buffer);
-const SNAP_MIN_L = 0.0225 * 65025;
+let snapBuf32 = new Int32Array(snapBuf.buffer);
+const SNAP_MIN_L = Math.floor(0.0225 * 65025);
 const SNAP_MAX_R2 = 0.0036 * 65025;
 
 /**
@@ -326,51 +350,41 @@ export function snapEdges(img) {
   const W = img.width, H = img.height, d = img.data, nBytes = W * H * 4;
   if (snapBuf.length < nBytes) {
     snapBuf = new Uint8ClampedArray(nBytes);
-    snapBuf32 = new Uint32Array(snapBuf.buffer);
+    snapBuf32 = new Int32Array(snapBuf.buffer);
   }
   const src32 = snapBuf32;
-  const dst32 = new Uint32Array(d.buffer, d.byteOffset, W * H);
+  const dst32 = new Int32Array(d.buffer, d.byteOffset, W * H);
   src32.set(dst32);
   for (let y = 1; y < H - 1; y++) {
-    let p = y * W + 1;
+    let p = y * W + 1, cv = src32[p - 1], rv = src32[p];
     for (let x = 1; x < W - 1; x++, p++) {
-      const cv = src32[p];
-      const lv = src32[p - 1], rv = src32[p + 1];
+      const lv = cv; cv = rv; rv = src32[p + 1];
       const uv = src32[p - W], dv = src32[p + W];
-      const hOk = lv !== rv && cv !== lv && cv !== rv;
-      const vOk = uv !== dv && cv !== uv && cv !== dv;
-      if (!hOk && !vOk) continue;
       const c0 = cv & 255, c1 = (cv >>> 8) & 255, c2 = (cv >>> 16) & 255;
-      let best = SNAP_MIN_L, pick = -1;
-      if (hOk) {
+      let best = SNAP_MIN_L, pick = cv;
+      // (between the two: from 0.08 to 0.92 of the way from one to the other, and no farther off that line than SNAP_MAX_R2. In whole
+      // numbers, with no division: over leaves, where every pixel is unlike the next, this is most of the pass)
+      if (cv !== lv && cv !== rv && lv !== rv) {
         const a0 = lv & 255, a1 = (lv >>> 8) & 255, a2 = (lv >>> 16) & 255;
         const er = (rv & 255) - a0, eg = ((rv >>> 8) & 255) - a1, eb = ((rv >>> 16) & 255) - a2;
-        const L = er * er + eg * eg + eb * eb;
+        const L = (er * er + eg * eg + eb * eb) | 0;
         if (L > best) {
-          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const dot = cr * er + cg * eg + cb * eb;
-          if (dot >= 0.08 * L && dot <= 0.92 * L) {
-            const t = dot / L;
-            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { best = L; pick = dot + dot < L ? lv : rv; }
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2, dot = (cr * er + cg * eg + cb * eb) | 0;
+          if (dot * 25 >= 2 * L && dot * 25 <= 23 * L && (cr * cr + cg * cg + cb * cb - SNAP_MAX_R2) * L <= dot * dot) {
+            best = L; pick = dot + dot < L ? lv : rv;
           }
         }
       }
-      if (vOk) {
+      if (cv !== uv && cv !== dv && uv !== dv) {
         const a0 = uv & 255, a1 = (uv >>> 8) & 255, a2 = (uv >>> 16) & 255;
         const er = (dv & 255) - a0, eg = ((dv >>> 8) & 255) - a1, eb = ((dv >>> 16) & 255) - a2;
-        const L = er * er + eg * eg + eb * eb;
+        const L = (er * er + eg * eg + eb * eb) | 0;
         if (L > best) {
-          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2;
-          const dot = cr * er + cg * eg + cb * eb;
-          if (dot >= 0.08 * L && dot <= 0.92 * L) {
-            const t = dot / L;
-            const rr = cr - t * er, rg = cg - t * eg, rb = cb - t * eb;
-            if (rr * rr + rg * rg + rb * rb <= SNAP_MAX_R2) { pick = dot + dot < L ? uv : dv; }
-          }
+          const cr = c0 - a0, cg = c1 - a1, cb = c2 - a2, dot = (cr * er + cg * eg + cb * eb) | 0;
+          if (dot * 25 >= 2 * L && dot * 25 <= 23 * L && (cr * cr + cg * cg + cb * cb - SNAP_MAX_R2) * L <= dot * dot) pick = dot + dot < L ? uv : dv;
         }
       }
-      if (pick !== -1) dst32[p] = (cv & 0xff000000) | (pick & 0x00ffffff);
+      if (pick !== cv) dst32[p] = (cv & 0xff000000) | (pick & 0x00ffffff);
     }
   }
 }

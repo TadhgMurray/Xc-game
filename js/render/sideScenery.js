@@ -9,10 +9,12 @@
 import { clamp, mix, shade, rgba, RNG } from '../util.js';
 import { cut } from './softClip.js';
 import { TAU, canvas, hash, vn } from './sceneryShared.js';
-import { treeBand } from './pixelArt.js';
-import { hazeCopy, makeClouds, midTreeSteps, makeCanopy, makeBlobs, makeShadow, makeLitter,
+import { ROOF_SOLID, hungBough, treeBand } from './pixelArt.js';
+import { hazeCopy, makeClouds, midTreeSteps, makeCanopy, roofOf, makeBlobs, makeShadow, makeLitter,
     softBlob } from './sideSky.js';
 import { makeClusters } from './sideCamp.js';
+import { lidarPending } from './lidar.js';
+import { sideWoods } from './sideWoods.js';
 import { mown } from './sideCourse.js';
 
 export { sideCourse, drawPuddle, lineAt, lineC } from './sideCourse.js';
@@ -22,7 +24,7 @@ export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
 /** @typedef {import('./sceneryShared.js').TeamLook} TeamLook */
 /** @typedef {import('./sceneryShared.js').Fan} Fan */
 /** @typedef {'clear' | 'overcast' | 'rain' | 'fog'} SkyKind */
-/** @typedef {{ type: 'tree', s: number, d: number, h: number, spr: HTMLCanvasElement, woods: boolean }} TreeItem */
+/** @typedef {{ type: 'tree', s: number, d: number, h: number, spr: HTMLCanvasElement, woods: boolean, low?: boolean }} TreeItem low: a plant under the trees */
 /**
  * The side view's own state (Scene.side): its textures, made once per layout, and what it keeps
  * between frames. scene.js and pixelGround.js read clouds, far, mid, canopy, blobs, litter,
@@ -31,8 +33,9 @@ export { sideCrowd, sideFurniture, sideCourseItems } from './sideCrowd.js';
  *   clouds: HTMLCanvasElement, far: HTMLCanvasElement, mid: HTMLCanvasElement,
  *   blobs: Record<import('./sideSky.js').BlobKind, HTMLCanvasElement[]>, litter: HTMLCanvasElement[] | null,
  *   shadow: HTMLCanvasElement[] | null, clusters: import('./sideCamp.js').Cluster[], hills?: HTMLCanvasElement, canopy: HTMLCanvasElement | null,
- *   canopyPat?: CanvasPattern | null, soil: HTMLCanvasElement[], main: HTMLCanvasElement[],
- *   alt: HTMLCanvasElement[] | null, altP: number, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
+ *   stand?: { at: Uint8Array, runs: [number, number][] },
+ *   canopyPat?: CanvasPattern | null, boughs?: HTMLCanvasElement[] | null, soil: HTMLCanvasElement[], main: HTMLCanvasElement[],
+ *   alt: HTMLCanvasElement[] | null, altP: number, low?: Record<'bush' | 'fern' | 'brush' | 'wall', HTMLCanvasElement[]> | null, grown?: Map<number, [TreeItem, number][]>, treeNext?: number, treeQ?: [HTMLCanvasElement, number][], treeIdle?: boolean, treeFrame?: number, treeList?: TreeItem[], protos?: Fan[],
  *   fanCache?: Map<number, import('./sideCrowd.js').FanSprite>, fanPpm: number }} SideState
  */
 /** The scene, as the cross country side view uses it: with its side state built. @typedef {import('./scene.js').Scene & { side: SideState }} XcScene */
@@ -98,6 +101,7 @@ export function sideSteps(sc) {
   const kinds = sc.treeKinds, hPx = Math.round(sc.basePpm * 13 * sc.dpr);
   /** @type {Generator<void, HTMLCanvasElement> | null} */ let mid = null;
   const alt = th.trees === 'conifer' || th.trees === 'poplar' ? 'bare' : null;
+  const t0 = performance.now();
   return [
     () => { const z = sc.opts?.sideOnly ? clamp(1 - sc.insetBottom / H, 0.3, 1) : 1; S.clouds = givenClouds(xc) ?? makeClouds(xc, S, cloudSize(H * z), z); },
     () => { S.far = hazeCopy(sc.farTreeTile, cool, sky === 'fog' ? 0.35 : 0.2); },
@@ -110,7 +114,13 @@ export function sideSteps(sc) {
     () => { S.litter = th.leaves ? [0, 1, 2].map((i) => makeLitter(xc, i)) : null; },
     () => { S.shadow = sky === 'clear' ? [0, 1].map((i) => makeShadow(xc, S, i)) : null; },
     () => { S.clusters = makeClusters(xc, S); },
-    () => { S.canopy = sc.track.sections.some((x) => x.terrain === 'woods') ? makeCanopy(xc, S) : null; },
+    () => { // (its measured trees on their way: waited for, not longer than that)
+      if (lidarPending(course.id) && !sc.atOnce && performance.now() - t0 < 3000) return false;
+      S.stand = sideWoods(sc);
+      return true;
+    },
+    () => { S.canopy = S.stand?.runs.length ? makeCanopy(xc, S) : null; },
+    () => { S.boughs = S.canopy && leafy(xc) ? [0, 1, 2].map((i) => hungBough(roofOf(xc), i, Math.round(H * 0.3 * sc.dpr))) : null; },
     () => {
       S.soil = [mix(th.dirt, '#e2d6bc', 0.3), shade(th.dirt, -0.3), mix(th.dirt, '#3b3a2a', 0.35)]
         .map((col, i) => softBlob(S, col, real ? 0.2 : 0.26, sc.seed + 90 + i, real ? 3 : 2));
@@ -119,14 +129,24 @@ export function sideSteps(sc) {
     () => {
       S.main = kinds.flatMap((k) => sc.sprites[k]);
       for (let i = 0; i < 3; i++) S.main.push(sc.makeTree(kinds[0], new RNG(sc.seed + 900 + i * 31), hPx));
+      if (leafKind(sc)) S.main = ['maple', 'broad', 'birch'].flatMap((k, j) => Array.from({ length: k === 'birch' ? 2 : 4 }, (_, i) => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1500 + j * 97 + i * 31), hPx)));
+      const lum = (/** @type {any} */ c) => parseInt((c.plan?.col ?? '#000000').slice(3, 5), 16); // (how much green)
+      if (th.trees === 'conifer') S.main.sort((a, b) => lum(a) - lum(b)); // (one)
     },
     () => {
       S.altP = ALT_P[th.trees] ?? 0;
       S.alt = alt ? [0, 1, 2].map((i) => sc.makeTree(alt, new RNG(sc.seed + 950 + i * 37), hPx)) : null;
     },
+    () => { // what grows under the trees (not in a palm's or a eucalyptus's shade)
+      const some = (/** @type {'bush' | 'fern' | 'brush' | 'wall'} */ k, /** @type {number} */ n) => Array.from({ length: n }, (_, i) => sc.makeTree(/** @type {any} */ (k), new RNG(sc.seed + 1200 + i * 29), 60));
+      S.low = sc.pixel && !th.dry && th.trees !== 'palm' && th.trees !== 'eucalyptus' && S.stand?.runs.length ?
+        { bush: some('bush', 5), fern: some('fern', 2), brush: some('brush', 7), wall: some('wall', 7) } : null;
+      S.grown = new Map();
+    },
     // snow that lay when the race began: on the trees, near and far, and the hills behind
     ...((sc.race.weather?.lain ?? 0) > 0 ? [() => {
       S.main = S.main.map((c, i) => snowOn(c, 0.05, 0.75, i)); S.alt = S.alt?.map((c, i) => snowOn(c, 0.04, 0.75, i + 9)) ?? null;
+      if (S.low) for (const L of Object.values(S.low)) L.forEach((c, i) => { L[i] = snowOn(c, 0.05, 0.75, i + 40); });
       S.far = snowOn(S.far, 0.12, 0.8, 21, 0.3); S.mid = snowOn(S.mid, 0.06, 0.85, 22, 0.12);
       S.hills = snowOn(sc.backTile, 0, 0, 23, 0.6);
       for (const c of S.clusters) c.spr = snowOn(c.spr, 0.07, 0.8, 24);
@@ -180,10 +200,12 @@ export function drawSideMid(sc, ctx) {
  * One fill under the full canopy; at each edge of the woods, 2 m strips that slide up out of the
  * frame.
  * @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0 @param {number} s1
+ * @param {number[]} [up] where trunks by the lens go up into it, across the frame: it hangs lower there, over their tops
  */
-export function sideCanopy(sc, ctx, s0, s1) {
+export function sideCanopy(sc, ctx, s0, s1, up = []) {
   const S = sc.side;
   if (!S.canopy) return;
+  if (leafy(sc)) { leafCanopy(sc, ctx, s0, s1, up); return; }
   const pat = (S.canopyPat ??= ctx.createPattern(S.canopy, 'repeat-x'));
   if (!pat) return;
   const ramp = 25, z = sc.ppm / sc.basePpm, k0 = z / sc.dpr, x0 = sc.sx(0);
@@ -201,10 +223,10 @@ export function sideCanopy(sc, ctx, s0, s1) {
     pat.setTransform(new DOMMatrix([k0, 0, 0, k0 * ky, x0, y]));
     ctx.fillRect(xa, Math.max(0, y), xb - xa + 0.5, y + hh - Math.max(0, y));
   };
-  for (const sec of sc.track.sections) {
-    if (sec.terrain !== 'woods' || sec.end + ramp < s0 - 10 || sec.start - ramp > s1 + 10) continue;
-    strip(Math.max(sec.start, s0 - 2), Math.min(sec.end, s1 + 2), 0);
-    for (const [e, dir] of [[sec.start, -1], [sec.end, 1]]) {
+  for (const [start, end] of S.stand?.runs ?? []) {
+    if (end + ramp < s0 - 10 || start - ramp > s1 + 10) continue;
+    strip(Math.max(start, s0 - 2), Math.min(end, s1 + 2), 0);
+    for (const [e, dir] of [[start, -1], [end, 1]]) {
       for (let m = 0; m < ramp; m += 2) {
         const a = dir > 0 ? e + m : e - m - 2;
         if (a + 2 < s0 - 2 || a > s1 + 2) continue;
@@ -214,6 +236,65 @@ export function sideCanopy(sc, ctx, s0, s1) {
     }
   }
   ctx.globalAlpha = ga;
+}
+/**
+ * The same for a roof of leaves: its tile put down as it is, art pixel on art pixel, slid up where the picture has less room for it (drawn to
+ * each frame's height as a pattern, it cost more than the trees). @param {XcScene} sc @param {CanvasRenderingContext2D} ctx @param {number} s0
+ * @param {number} s1 @param {number[]} up
+ */
+function leafCanopy(sc, ctx, s0, s1, up) {
+  const S = sc.side, C = /** @type {HTMLCanvasElement} */ (S.canopy), hh = roofDepth(sc, s0, s1), a = sc.dpr, k = sc.ppm / sc.basePpm;
+  if (!hh) return;
+  const w = C.width * k, h = Math.round(C.height * k), top = Math.round(hh * a) - h, x0 = sc.sx(0) * a + 0.01, sm = ctx.imageSmoothingEnabled;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  /** the tile's part between two places across the frame, its top at y @param {number} xa @param {number} xb @param {number} y */
+  const put = (xa, xb, y) => {
+    xa = Math.max(0, Math.round(xa)); xb = Math.min(Math.ceil(sc.W * a), Math.round(xb));
+    if (y + h <= 0) return;
+    const skip = Math.max(0, -y) / k; // (what is over the frame's top)
+    for (let i = Math.floor((xa - x0) / w); xa < xb; i++) {
+      const at = Math.round(x0 + i * w), end = Math.min(xb, Math.round(x0 + (i + 1) * w));
+      if (end > xa) ctx.drawImage(C, (xa - at) / k, skip, (end - xa) / k, C.height - skip, xa, Math.max(0, y), end - xa, y + h - Math.max(0, y));
+      xa = Math.max(xa, end);
+    }
+  };
+  for (const [start, end] of S.stand?.runs ?? []) {
+    if (end + RAMP < s0 - 10 || start - RAMP > s1 + 10) continue;
+    put(sc.sx(Math.max(start, s0 - 2)) * a, sc.sx(Math.min(end, s1 + 2)) * a, top);
+    for (const [e, dir] of [[start, -1], [end, 1]]) for (let m = 0; m < RAMP; m += 2) {
+      const s = dir > 0 ? e + m : e - m - 2, q = 1 - (m + 1) / RAMP;
+      if (s + 2 >= s0 - 2 && s <= s1 + 2) put(sc.sx(s) * a, sc.sx(s + 2) * a, top - Math.round((1 - q * q * (3 - 2 * q)) * hh * a * 0.95));
+    }
+  }
+  if (S.boughs) for (const x of up) {
+    const B = S.boughs[Math.abs(Math.floor((sc.camS + (x - sc.W / 2) / sc.ppm) / 9)) % S.boughs.length], bw = Math.round(B.width * k);
+    ctx.drawImage(B, Math.round(x * a - bw / 2), top, bw, Math.round(B.height * k));
+  }
+  ctx.restore(); ctx.imageSmoothingEnabled = sm;
+}
+/** over how many meters the roof slides up out of the frame past the woods */ const RAMP = 25;
+/** how deep a roof of leaves hangs in this frame (CSS pixels), 0 where there is none to draw: squeezed to a sliver it reads as a smear along the
+ * top @param {XcScene} sc @param {number} s0 @param {number} s1 */
+export function roofDepth(sc, s0, s1) {
+  if (!leafy(sc) || !sc.side.canopy || !sc.side.stand?.runs.some(([a, b]) => b + RAMP > s0 && a - RAMP < s1)) return 0;
+  const hh = canopyDepth(sc, s0, s1);
+  return hh > (sc.H - sc.insetBottom) * 0.07 ? hh : 0;
+}
+
+/** woods of broad leaves @param {any} sc */
+const leafKind = (sc) => sc.pixel && ['autumn', 'oak', 'summer'].includes(sc.theme.trees);
+/** whether the roof is leaves, not bare limbs (makeCanopy) @param {XcScene} sc */
+const leafy = (sc) => sc.pixel && sc.theme.trees !== 'bare' && sc.theme.trees !== 'poplar';
+
+/**
+ * How far down the frame the leaves overhead leave nothing to see behind them (CSS pixels), over all of the woods that begin and end at
+ * the race meters given with it: a tree's top is not drawn there. @param {XcScene} sc @param {number} s0 @param {number} s1
+ */
+export function roofSolid(sc, s0, s1) {
+  const runs = sc.side.stand?.runs, C = sc.side.canopy;
+  if (!C || !runs?.some(([a, b]) => b > s0 && a < s1)) return null;
+  const hh = roofDepth(sc, s0, s1), y = Math.floor(hh - (C.height / sc.dpr) * (sc.ppm / sc.basePpm) * (1 - ROOF_SOLID)) - 1 / sc.dpr;
+  return hh && y > 0 ? { y, runs } : null;
 }
 
 /**
@@ -227,9 +308,11 @@ export function sideCanopy(sc, ctx, s0, s1) {
 export function canopyDepth(sc, s0, s1) {
   const S = sc.side, tr = sc.track, Hv = sc.H - sc.insetBottom;
   let hh = Math.min(((S.canopy?.height ?? 0) / sc.dpr) * (sc.ppm / sc.basePpm), Hv * 0.3);
-  for (let s = s0; s <= s1 + 1; s += 1) {
+  // (at the frame's two ends and at whole meters between: at meters from its near end, the top of a rise was now hit, now missed, and the leaves shook)
+  for (let s = s0; ; s = Math.min(s1, Math.floor(s) + 1)) {
     const w = tr.widthAt(clamp(s, 0, tr.D));
     hh = Math.min(hh, sc.ly(s, w) - 2.3 * sc.ppm * sc.depthScale(sc.vd(s, w)) - Hv * 0.02);
+    if (s >= s1) break;
   }
   return Math.max(0, hh);
 }
@@ -247,6 +330,7 @@ export function sideTreeList(sc, s0, s1) {
   /** @type {TreeItem[]} */
   const list = [];
   for (let m = Math.floor((s0 - 34) / 3) * 3; m < s1 + 14; m += 3) treesAt(sc, m, list);
+  for (let m = Math.floor((s0 - 4) / 3) * 3; m < s1 + 4; m += 3) underAt(sc, m, list);
   S.treeFrame = sc.frameNo; S.treeList = list;
   return list;
 }
@@ -258,12 +342,17 @@ function treesAt(sc, m, list) {
   const w = tr.widthAt(sc0), depth = woods ? w + 1.2 + hash(n, 12) * 4 : w + 3 + hash(n, 12) * 10;
   if (sc.vd(sc0, depth) > top + 6) return;
   const pool = S.alt && !woods && hash(n, 15) < S.altP ? S.alt : S.main;
-  const h = (woods ? 13 : 6.5 + clump * 6) + hash(n, 14) * 6.5, spr = pool[Math.floor(hash(n, 16) * pool.length)];
+  const h = ((woods ? 13 : 6.5 + clump * 6) + hash(n, 14) * 6.5) * (woods && pines(sc) ? 0.74 : 1), spr = pool[one(sc, n, hash(n, 16), pool.length)];
   /** @type {TreeItem} */
   const t = { type: 'tree', s: m + hash(n, 13) * 3, d: depth, h, spr, woods };
   if (onGround(sc, t, w)) list.push(t);
   if (woods) woodsRows(sc, [m, sc0, w], list);
 }
+/** a pine wood: lower than another, for its points to show under the roof @param {XcScene} sc */
+const pines = (sc) => sc.pixel && sc.theme.trees === 'conifer';
+/** which of k trees stands at a place: any, but a pine wood's by turns from its darker half and its lighter, or they ran together into one wall
+ * @param {XcScene} sc @param {number} n @param {number} u any number from 0 to 1 @param {number} k */
+const one = (sc, n, u, k) => leafKind(sc) ? Math.floor(clamp((vn(n / 23, 611) - 0.5) * 1.5 + 0.5 + (u - 0.5) * 0.4, 0, 0.999) * k) : (pines(sc) && k > 3 ? Math.floor((u + (n & 1)) * k / 2) : Math.floor(u * k));
 /** how tall a tree is drawn (CSS pixels) @param {import('./scene.js').Scene} sc @param {{ s: number, d: number, h: number, woods: boolean }} t */
 export function treeTall(sc, t) {
   const h = t.h * sc.ppm * sc.depthScale(sc.vd(t.s, t.d));
@@ -285,7 +374,7 @@ export function treesAhead(sc, s1) {
   let m = S.treeNext ?? from;
   if (m < from || m > from + 90) m = from; // (the camera cut to somewhere else)
   /** @type {TreeItem[]} */ const list = [];
-  for (const end = Math.min(from + 60, m + 24); m < end; m += 3) treesAt(sc, m, list);
+  for (const end = Math.min(from + 60, m + 24); m < end; m += 3) { treesAt(sc, m, list); underAt(sc, m, list); }
   S.treeNext = m;
   for (const t of list) {
     const h = treeTall(sc, t) * sc.dpr, b = treeBand(h > H * 1.4 ? h / 2 : h), spr = /** @type {any} */ (t.spr);
@@ -316,14 +405,40 @@ function treeDensity(woods, bare, clump) {
  */
 function woodsRows(sc, [m, sc0, w], list) {
   const main = sc.side.main;
-  for (let row = 0; row < 2; row++) {
+  for (let row = 0; row < (sc.side.low ? 1 : 2); row++) { // (a thicket stands where the last row would be: underAt)
     const n = sc.track.placeOf(m, 3) * 3 + row, d2 = w + 6 + row * 7 + hash(n, 18) * 6;
     if (hash(n, 17) >= 0.75 || sc.vd(sc0, d2) > sc.topDepth + 6) continue;
-    const spr = main[Math.floor(hash(n, 21) * main.length)];
+    const spr = main[one(sc, n, hash(n, 21), main.length)];
     /** @type {TreeItem} */
-    const t = { type: 'tree', s: m + 1 + hash(n, 19) * 2, d: d2, h: 14 + hash(n, 20) * 8, spr, woods: true };
+    const t = { type: 'tree', s: m + 1 + hash(n, 19) * 2, d: d2, h: (14 + hash(n, 20) * 8) * (pines(sc) ? 0.74 : 1), spr, woods: true };
     if (onGround(sc, t, w)) list.push(t);
   }
+}
+/** rows of what grows under the woods, front to back: how far past the course's edge, how likely each three meters, how tall and how much more */
+const UNDER = /** @type {['bush' | 'fern' | 'brush' | 'wall', number, number, number, number][]} */ ([['fern', 3.6, 0.5, 0.5, 0.35], ['bush', 4.2, 0.7, 0.8, 0.9], ['brush', 5.8, 0.85, 1.4, 0.7],
+  ['brush', 7.8, 0.95, 1.6, 0.9], ['wall', 10, 0.9, 4.2, 1.6], ['wall', 12.5, 1, 5, 1.6]]);
+/**
+ * What grows under the woods in the three meters from m: bushes, ferns, young trees, and a dark thicket behind them all. Behind where the
+ * people stand. Kept as it was made, place by place. @param {XcScene} sc @param {number} m @param {TreeItem[]} list
+ */
+function underAt(sc, m, list) {
+  const S = sc.side, tr = sc.track, low = S.low, sc0 = clamp(m, 0, tr.D);
+  if (!low || !S.grown || !sc.inWoods(sc0)) return;
+  const w = tr.widthAt(sc0);
+  let L = S.grown.get(m);
+  if (!L) {
+    L = [];
+    if (S.grown.size > 600) S.grown.clear();
+    const p = tr.placeOf(m, 3);
+    for (let i = 0; i < UNDER.length; i++) {
+      const [kind, out, often, tall, more] = UNDER[i], n = p * 31 + i;
+      if (hash(n, 41) > often * (0.7 + 0.8 * vn(p / 5 + i * 7, 503))) continue;
+      const d = w + out + hash(n, 42) * 2, pool = low[kind];
+      L.push([{ type: 'tree', s: m + hash(n, 43) * 3, d, h: tall + hash(n, 44) * more, spr: pool[Math.floor(hash(n, 45) * pool.length)], woods: true, low: true }, d]);
+    }
+    S.grown.set(m, L);
+  }
+  for (const [t, d] of L) { t.d = d; if (sc.vd(t.s, d) <= sc.topDepth + 3 && onGround(sc, t, w)) list.push(t); }
 }
 
 /**
@@ -452,6 +567,7 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
     lay(litter[((v % 3) + 3) % 3], sc.sx(s) - (lw * k) / 2, sc.ly(s, l) - (lh * k) / 2, lw * k, lh * k);
   };
   for (const t of sideTreeList(sc, s0, s1)) {
+    if (t.low) continue;
     const n = Math.round(t.s * 10);
     for (let j = 0; j < (t.woods ? 1 : 3); j++) stamp(t.s + (hash(n * 4 + j, 311) - 0.5) * 6,
         t.d + (hash(n * 4 + j, 312) - 0.7) * 4, n + j);
@@ -466,11 +582,11 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
 /** An oval lying on the land, added to the path: every point of its edge is set down on the ground under it, so on a slope it leans
  * with the slope, reaches the field's far edge and never hangs over it, and none of it is nearer than lo or farther than hi (meters across).
  * @param {import('./scene.js').Scene} sc @param {CanvasRenderingContext2D} ctx @param {[number, number]} at along and across the course
- * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim */
-export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi]) {
+ * @param {[number, number]} r its reach each way, meters @param {[number, number]} lim @param {number} [n] how many points its edge is of */
+export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi], n = 24) {
   if (d + rd <= lo || d - rd >= hi) return;
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
     if (i) ctx.lineTo(sc.sx(m), y); else ctx.moveTo(sc.sx(m), y);
   }
   ctx.closePath();

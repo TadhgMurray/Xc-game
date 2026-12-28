@@ -1,7 +1,7 @@
 // The binary copies the browser loads, from the modules build.py and osmfeat.py write:
 //   js/data/lidar/<id>.js -> data/lidar/<id>.bin.gz (LDR2)    js/data/osm/<id>.js -> data/osm/<id>.bin.gz (OSM1)
-//   js/data/built/<id>.js -> data/built/<id>.bin.gz (OSM1, with buildings alone)
-// (js/render/lidar.js decodeLidarBin and decodeOsmBin read them; the module itself is the fallback, and Node's copy.)
+//   js/data/built/<id>.js -> data/built/<id>.bin.gz (OSM1, with buildings alone)    js/data/brush/<id>.js -> data/brush/<id>.bin.gz (BRS1)
+// (js/render/lidar.js decodeLidarBin, decodeOsmBin and decodeBrushBin read them; the module itself is the fallback, and Node's copy.)
 //   node tools/lidar/pack.mjs <id>... [--out dir]    --check: compare with the files there now instead of writing
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -58,7 +58,13 @@ export function packOsm(O) {
   }
   return Buffer.concat([Buffer.from('OSM1', 'latin1'), Buffer.from(b)]);
 }
-for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm], ['built', 'BUILT', (/** @type {number[][]} */ blds) => packOsm({ roads: [], blds })]])) {
+/** @param {{ x0: number, y0: number, nx: number, ny: number, q: string }} B */
+export function packBrush({ x0, y0, nx, ny, q }) {
+  const h = Buffer.alloc(12);
+  h.write('BRS1', 0, 'latin1'); h.writeInt16LE(x0, 4); h.writeInt16LE(y0, 6); h.writeUInt16LE(nx, 8); h.writeUInt16LE(ny, 10);
+  return Buffer.concat([h, Buffer.from(q, 'base64')]);
+}
+for (const id of args.filter((a) => !a.startsWith('--'))) for (const [dir, key, pack] of /** @type {const} */ ([['brush', 'BRUSH', packBrush], ['lidar', 'LIDAR', packLidar], ['osm', 'OSM', packOsm], ['built', 'BUILT', (/** @type {number[][]} */ blds) => packOsm({ roads: [], blds })]])) {
   const src = `${ROOT}js/data/${dir}/${id}.js`;
   if (!fs.existsSync(src)) continue;
   const raw = pack((await import(src))[key]), f = `${OUT}/${dir}/${id}.bin.gz`;
