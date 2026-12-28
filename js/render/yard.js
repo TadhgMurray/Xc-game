@@ -73,7 +73,7 @@ export function yardThing(S, kind, a, o, n, land) {
 function car(S, on, c, tall, s) {
   // (stands on its four wheels: a plane through where they touch)
   const W = [[-0.8, -1.35], [0.8, -1.35], [0.8, 1.35], [-0.8, 1.35]].map(([r, d]) => on(r, d, 0)[2]), z0 = (W[0] + W[1] + W[2] + W[3]) / 4, zr = (W[1] + W[2] - W[0] - W[3]) / 3.2, zd = (W[2] + W[3] - W[0] - W[1]) / 5.4;
-  if (Math.hypot(zr, zd) > 0.17 || Math.abs(W[0] - W[1] + W[2] - W[3]) > 0.24) return; // (nobody parks on that)
+  if (Math.hypot(zr, zd) > 0.36 || Math.abs(W[0] - W[1] + W[2] - W[3]) > 0.6) return; // (nobody parks on that)
   const at = (/** @type {number} */ r, /** @type {number} */ d, /** @type {number} */ h) => { const p = on(r, d, 0); p[2] = z0 + r * zr + d * zd + h; return p; };
   const ring = (/** @type {number} */ w, /** @type {number} */ d0, /** @type {number} */ d1, /** @type {number} */ h) => [at(-w, d0, h), at(w, d0, h), at(w, d1, h), at(-w, d1, h)];
   const H = tall ? 0.18 : 0, roof = tall ? 1.72 : 1.42;

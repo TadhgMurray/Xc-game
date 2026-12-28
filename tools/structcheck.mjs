@@ -145,10 +145,8 @@ function turned(F, out) {
 /** rays from the lenses to the middles of its faces that meet the back of a face first, above the ground */
 function hollow(F, eyes, land) {
   let bad = 0;
-  const step = Math.max(1, Math.floor(F.length / 60));
-  for (const e of eyes) for (let i = 0; i < F.length; i += step) {
-    const T0 = F[i], c = [0, 1, 2].map((k) => (T0.p[T0.T[0]][k] + T0.p[T0.T[1]][k] + T0.p[T0.T[2]][k]) / 3), d = sub(c, e);
-    if (c[2] < land(c[0], c[1])) continue;
+  /** what a ray meets first: how far along it, and whether it is the back of it @param {number[]} e @param {number[]} d */
+  const first = (e, d) => {
     let best = Infinity, back = false;
     for (const f of F) {
       const ray = boxHit(f.b, e, d);
@@ -164,6 +162,15 @@ function hollow(F, eyes, land) {
         best = t; back = dn > 0;
       }
     }
+    return { best, back };
+  };
+  const step = Math.max(1, Math.floor(F.length / 60));
+  for (const e of eyes) for (let i = 0; i < F.length; i += step) {
+    const T0 = F[i], c = [0, 1, 2].map((k) => (T0.p[T0.T[0]][k] + T0.p[T0.T[1]][k] + T0.p[T0.T[2]][k]) / 3), d = sub(c, e);
+    if (c[2] < land(c[0], c[1])) continue;
+    const { best, back } = first(e, d);
+    // (and just beside it too: a ray along the very edge of a face can miss it by a rounding)
+    if (back && best < 1.001 && !first(e, [d[0] + 0.006, d[1] - 0.006, d[2] + 0.004]).back) continue;
     if (back && best < 1.001) {
       const q = [0, 1, 2].map((k) => e[k] + d[k] * best);
       if (q[2] <= land(q[0], q[1]) + 0.05) continue;
