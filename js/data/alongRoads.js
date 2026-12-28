@@ -1,7 +1,7 @@
 // Where a course runs along a real road, a drive or a lot, by the map (OpenStreetMap) and the aerial photograph both, on stretches whose footing is another:
-// drawn as what is there, not as dirt or grass laid over it with the tarmac showing past its sides. The traced lap's meters [from, to, drawn as].
+// drawn as what is there, not as dirt or grass laid over it with the asphalt showing past its sides. The traced lap's meters [from, to, drawn as].
 /** @type {Record<string, [number, number, 'paved' | 'gravel'][]>} */
-export const TARMAC = {
+export const ALONG_ROADS = {
   ashcreek: [[2492, 2539, 'gravel'], [5972, 6018, 'gravel'], [7779, 7825, 'gravel']],
   belmont: [[693, 718, 'paved'], [4179, 4205, 'paved'], [5296, 5312, 'paved']],
   bydgoszcz: [[1695, 1715, 'gravel']],

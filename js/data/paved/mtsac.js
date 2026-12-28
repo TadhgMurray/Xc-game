@@ -1,6 +1,6 @@
 // the Airstrip, the campus road it is, from the avenue down to where the trail leaves it, curb to curb; the lot that opens off it
 // at its foot, and on by the road that comes in there behind the trees; and the lot across the lawn. The race's start is far wider than
-// the road: the strips either side of it, a grass verge and a planted one, are paved here for the length of it, so all of the line
+// the road: the strips either side of it, one of grass and a planted one, are paved here for the length of it, so all of the line
 // stands on the Airstrip
 /** @type {import('../paved.js').Ground[]} */
 export const GROUND = [
@@ -52,7 +52,7 @@ export const GROUND = [
   { surf: 'paved', col: '#b3ada0', over: true, band: [
     [[340, -190], [358, -186], [374, -184], [384, -182], [398, -180], [412, -190], [424, -198], [440, -202], [457, -199], [469, -191], [490, -188]],
     [[340, -213], [358, -204], [373, -199], [379.5, -208], [398, -203], [411, -207], [422, -211], [440, -212.5], [457, -212], [472, -210], [494, -206]]] },
-  // (the start's left side, past the end of the planted verge, up to where it has narrowed to the road)
+  // (the start's left side, past the end of the planted strip, up to where it has narrowed to the road)
   { surf: 'paved', over: true, band: [
     [[314, -363], [323, -380], [333.8, -400], [343, -418]],
     [[331, -361], [338, -376], [343.5, -392], [347, -410]]] },

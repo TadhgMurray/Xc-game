@@ -4,7 +4,7 @@
 
 import { TERRAIN } from '../data/courses.js';
 import { clamp, lerp, smooth } from '../util.js';
-import { TARMAC } from '../data/tarmac.js';
+import { ALONG_ROADS } from '../data/alongRoads.js';
 import { ovalOf, turnCost } from '../data/oval.js';
 import { wayAt } from './plan.js';
 import { initLines, churnStrip, mudAtO, going } from './mudLines.js';
@@ -491,9 +491,9 @@ export class Track {
   }
 }
 
-/** the real road a race runs along at meter i (data/tarmac.js), if it does @param {Track} tr @param {number} i @returns {Terrain | undefined} */
+/** the real road a race runs along at meter i (data/alongRoads.js), if it does @param {Track} tr @param {number} i @returns {Terrain | undefined} */
 function roadAt(tr, i) {
-  const L = TARMAC[tr.course.id];
+  const L = ALONG_ROADS[tr.course.id];
   if (!L || tr.linkAt(i) >= 0) return undefined;
   const p = tr.ownPos(i);
   return L.find(([a, b]) => p >= a && p <= b)?.[2];
