@@ -10,6 +10,7 @@ import { drawMap, drawProfile, mapNear, preloadThumbs } from '../render/overview
 import { RELAYS, RELAY_FIELDS, isRelay, relayShort, relayTeamCount, quickRelay, relayEventsFor } from '../sim/relay.js';
 import { courseParts, secText, REF5K } from '../sim/rating.js';
 import { ratingShown, ratingShownSteps } from '../sim/courseRated.js';
+import { recordFor } from '../data/courseRecords.js';
 import { routed, routedSteps, isRouted, realRace } from '../sim/route.js';
 import { distancesOf, pickedDistance } from '../sim/distances.js';
 import { routeNote, untraced, hasRoutes } from './routeNote.js';
@@ -616,6 +617,7 @@ export function atlas(app, sel = 'vcp') {
     const cr = (real && (rates.find((x) => x.D === dist) ?? traced.at(-1))) || rates[0], c = routed(lap, cr.D), st = courseStats(c), race = c !== lap;
     const noMap = real ? '' : untraced(lap, rates.map((x) => x.D));
     const parts = courseParts(cr);
+    /** the real records at this distance */ const recs = /** @type {[DivKey, string][]} */ ([['hsB', 'boys'], ['hsG', 'girls'], ['colM', 'men'], ['colW', 'women']]).flatMap(([k, l]) => { const r = recordFor(c.id, k, cr.D); return r ? [/** @type {[string, typeof r]} */ ([l, r])] : []; });
     /** @type {Record<string, number>} */
     const surf = {};
     for (const s of c.s) surf[s[3]] = (surf[s[3]] || 0) + (s[1] - s[0]);
@@ -632,6 +634,7 @@ export function atlas(app, sel = 'vcp') {
           <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="meter"><span class="label">Lap</span><div class="v">${(lap.lap / 1000).toFixed(2)} km</div></div><div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div><div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div><div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div></div>
           <p class="rate-parts">A ${fmtTime(REF5K, 0)} track runner runs <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> here. ${parts.length ? `${esc(parts.join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''}</p>
           <p class="rate-parts muted">${rates.map((x) => `${esc(x.l)} ${esc(xcDist(x.D))}: ${secText(x.sec5k)}`).join('; ')}</p>
+          ${recs.length ? `<p class="rate-parts">Course record, ${esc(xcDist(cr.D))}: ${recs.map(([l, r]) => `${l} <b>${fmtTime(r.t)}</b> ${esc(r.who)}, ${r.year}`).join('; ')}. Race it with Ghost, in the race's settings.</p>` : ''}
           <span class="label">Surface</span><div style="display:flex;height:14px;overflow:hidden;margin-bottom:6px">${Object.entries(surf).map(([k, v]) => `<i style="flex:${v};background:${SURFACE[k]}"></i>`).join('')}</div>
           <div class="muted" style="font-size:14px">${Object.entries(surf).map(([k, v]) => `${/** @type {Record<string, { label: string }>} */ (TERRAIN)[k].label} ${Math.round((v / c.lap) * 100)}%`).join(', ')}</div>
           <div class="btn-row" style="margin-top:18px"><button class="btn go" data-race="${c.id}">Race here</button><button class="btn" data-look="${cr.D}">See the course</button></div></div></div>

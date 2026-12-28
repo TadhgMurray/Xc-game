@@ -7,6 +7,7 @@ import { onTouch } from './touch.js';
 import { VIEW } from '../render/viewOpts.js';
 import { speedPicker } from './speedReport.js';
 import { esc, closeGap, fmtGap, fmtTime, ordinal } from '../util.js';
+import { recordText } from '../data/courseRecords.js';
 import { teamScores } from './screenTypes.js';
 import { shortName } from '../sim/athlete.js';
 import { raceDiv } from '../data/courses.js';
@@ -192,9 +193,10 @@ export const fpsPicker = (on) => chips('FPS counter', 'fps', [['off', 'Off', 'Hi
 export const viewPickers = () => chips('Runners in front', 'front', [['solid', 'Solid', 'As they are'], ['see', 'See-through', 'Those hiding you, from behind']], VIEW.see ? 'see' : 'solid')
   + chips('Camera', 'camheight', [['normal', 'Normal', 'Just over the pack'], ['high', 'High', 'Looks down on it, from behind']], VIEW.high ? 'high' : 'normal');
 
-/** Your best run here (or your last, on Run it again), to race (js/game/ghost.js). @typedef {{ on: boolean, best: number | null, last?: boolean }} GhostPick @param {GhostPick} g */
-export const ghostPicker = ({ on, best, last = false }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
-  ['on', 'On', best == null ? 'Finish here once to set it' : `Race your ${last ? 'last run' : 'best here'}, ${fmtTime(best)}`]], on ? 'on' : 'off');
+/** Your best run here (or your last, on Run it again), to race (js/game/ghost.js). @typedef {{ on: import('../game/ghost.js').GhostKind, best: number | null, last?: boolean, record?: import('../data/courseRecords.js').CourseRecord | null }} GhostPick @param {GhostPick} g */
+export const ghostPicker = ({ on, best, last = false, record = null }) => chips('Ghost', 'ghost', [['off', 'Off', 'Not shown'],
+  ['on', last ? 'Last run' : 'Your best', best == null ? 'Finish here once to set it' : fmtTime(best)],
+  ...(record ? [['record', 'Course record', recordText(record)]] : [])], on);
 
 /** @param {number} s */
 const behindBy = (s) => (s <= 0.09 ? `${closeGap(s)} s` : fmtTime(s));

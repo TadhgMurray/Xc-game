@@ -32,7 +32,7 @@ import { padsFor } from './padMenu.js';
 import { onePad } from './padRace.js';
 import { CoachDesk, coachCtrls, coachHow } from './raceCoach.js';
 import { setupCoach } from '../sim/coachSpot.js';
-import { Ghost, Recorder, bestRun, ghostLine, ghostOn, keepRun, offersGhost, setGhost } from '../game/ghost.js';
+import { Ghost, Recorder, bestRun, ghostLine, ghostSet, keepRun, offersGhost, recordRun, setGhost } from '../game/ghost.js';
 import { Tape, offersReplay } from '../game/replay.js';
 import { CourseCoach, coachPick, offersCoach, setCoachPick } from '../game/myCoach.js';
 import { CoachCall, coachPicker } from './myCoach.js';
@@ -470,6 +470,7 @@ export class RaceView {
     this.rec = on ? new Recorder(race) : null;
     /** @type {LastRun | null} run again: your last run is the ghost */ this.last = on ? this.opts.last ?? null : null;
     this.best = this.last?.run ?? (on ? bestRun(race) : null);
+    /** the course's record, where one is published */ this.record = on ? recordRun(race) : null;
     this.applyGhost();
   }
   /** your coach put where you picked, or nobody there */
@@ -479,18 +480,21 @@ export class RaceView {
     this.myCoach = at ? new CourseCoach(this.race, at) : null;
   }
   applyGhost() {
-    this.ghost = this.rec && this.best && this.ghostWanted() ? new Ghost(this.race, this.best, this.last ? 'LAST RUN' : undefined) : null;
+    const w = this.ghostWanted(), run = w === 'record' ? this.record : w === 'on' ? this.best : null;
+    this.ghost = this.rec && run ? new Ghost(this.race, run, this.last && w === 'on' ? 'LAST RUN' : undefined) : null;
     this.scene.ghost = this.ghost?.to(this.race.t) ?? null;
   }
-  /** (run again: on till you turn it off for these runs, whatever the setting) */
-  ghostWanted() { return this.last ? this.last.on : ghostOn(); }
+  /** (run again: on till you turn it off for these runs, whatever the setting)
+   * @returns {import('../game/ghost.js').GhostKind} */
+  ghostWanted() { const v = ghostSet(); return v === 'record' && this.record ? v : (this.last ? this.last.on : v !== 'off') ? 'on' : 'off'; }
   /** @param {string} v */
   pickGhost(v) {
-    if (this.last) this.last = { ...this.last, on: v === 'on' }; else setGhost(v === 'on');
+    if (this.last) this.last = { ...this.last, on: v === 'on' };
+    if (!this.last || v === 'record' || ghostSet() === 'record') setGhost(v === 'record' || v === 'on' ? v : 'off');
     this.applyGhost();
     for (const x of $$('[data-ghost]', this.root)) x.classList.toggle('on', x.dataset.ghost === v);
   }
-  ghostPick() { return this.rec ? { on: this.ghostWanted(), best: this.best?.T ?? null, last: !!this.last } : null; }
+  ghostPick() { return this.rec ? { on: this.ghostWanted(), best: this.best?.T ?? null, last: !!this.last, record: this.record?.of ?? null } : null; }
   applyFps() {
     const n = $opt('#h-fps', this.root);
     if (n) { n.hidden = !this.showFps; if (!this.showFps) n.textContent = ''; }
@@ -781,7 +785,7 @@ export class RaceView {
   /** lines of this screen's own for the results */
   notes() {
     const run = this.rec?.run;
-    return [...(this.plan?.lines() ?? []), ...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last)] : [])];
+    return [...(this.plan?.lines() ?? []), ...(this.rival?.lines() ?? []), ...(this.targets?.lines() ?? []), ...(run && this.ghost ? [ghostLine(this.ghost.run, run.T, !!this.last && !this.ghost.run.of)] : [])];
   }
   /** the board scrolled by hand */
   onBoard = () => { this.boardHeld = performance.now(); };
