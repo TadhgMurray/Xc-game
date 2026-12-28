@@ -4,12 +4,13 @@
 
 /** @typedef {import('./chase.js').ChaseView} View */
 /** the most ground between two legs of one trail (m); how nearly side by side they run; how long for; how far along the race the other leg is, at least */ const GAP = 2.5, ALONG = 0.95, LEAST = 24, OTHER = 60, CELL = 24;
+/** where they draw apart a little and come together again: the most ground between them there (m), and how long for */ const BULGE = 5, BRIEF = 100;
 
 /** How much wider each meter's way is on its left (2s) and its right (2s + 1), to meet the leg beside it: 0 for nearly all; none on a track. @param {View} v @returns {Generator<void, Float32Array>} */
 export function* oneSteps(v) {
   const D = v.sc.track.D, n = Math.floor(D) + 1;
   if (v.sc.course.track) return new Float32Array(0);
-  const W = new Float32Array(n * 2), A = new Float32Array(n * 5), at = new Map();
+  const W = new Float32Array(n * 2), F = new Float32Array(n * 2), A = new Float32Array(n * 5), at = new Map();
   const key = (/** @type {number} */ x, /** @type {number} */ y) => Math.floor(x / CELL) * 100003 + Math.floor(y / CELL);
   for (let s = 0; s < n; s++) {
     if (s % 1000 === 999) yield;
@@ -29,7 +30,14 @@ export function* oneSteps(v) {
       if (Math.abs(dx * A[o + 2] + dy * A[o + 3]) > 1.2) continue;
       const off = dx * A[o + 3] - dy * A[o + 2], gap = Math.abs(off) - h - A[p + 4], k = s * 2 + (off > 0 ? 1 : 0);
       if (gap > -0.6 && gap <= GAP) W[k] = Math.max(W[k], gap / 2 + 0.9);
+      else if (gap > GAP && gap <= BULGE) F[k] = Math.max(F[k], gap / 2 + 0.9);
     }
+  }
+  for (const k of [0, 1]) for (let s = 1; s < n; s++) {
+    if (W[s * 2 + k] || !F[s * 2 + k] || !W[s * 2 - 2 + k]) continue;
+    let e = s; while (e < n && !W[e * 2 + k] && F[e * 2 + k]) e++;
+    if (e < n && W[e * 2 + k] && e - s <= BRIEF) for (let m = s; m < e; m++) W[m * 2 + k] = F[m * 2 + k];
+    s = e;
   }
   // (not where they only pass each other)
   for (const k of [0, 1]) for (let s = 0; s < n; s++) {
