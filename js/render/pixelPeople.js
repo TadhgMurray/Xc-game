@@ -186,7 +186,7 @@ function newBehind(r, o, kit) {
   const w = { o, seen: -99, look: r.ath.look, kit, flags: 0, run: -1, baton: '', wear: null, names, teamKey: '', primary: '', secondary: '',
     // at: the stride frame, kk: the size, tn: how they're turned
     keyAt: (at, kk, tn) => {
-      const c = (kk * 8 + at) * 3 + tn + 1;
+      const c = (kk * 8 + at) * 5 + tn + 2;
       let key = names.get(c);
       if (key === undefined) {
         if (names.size >= 64) names.clear();
@@ -618,7 +618,7 @@ export class PixelPeople {
       const e = L[i];
       if (k / e.k > 1.6 || e.k / k > SHRINK * 2) continue; // (shrunk further than a stand-in of theirs is: there is nothing else but the plain drawing)
       if (!this.ahead.has(e.key) && !this.cache.has(e.key)) { L.splice(i, 1); continue; }
-      const p = Math.abs(((e.at - fr + 12) & 7) - 4), d = Math.abs(Math.log(e.k / k)) * 4 + p * 0.5 + (e.tn === turn ? 0 : 1);
+      const p = Math.abs(((e.at - fr + 12) & 7) - 4), d = Math.abs(Math.log(e.k / k)) * 4 + p * 0.5 + Math.abs(e.tn - turn);
       if (d < least) { least = d; best = e; }
     }
     return best;
@@ -879,7 +879,7 @@ export class PixelPeople {
     const soon = sizeOn(kTrue, v, SOON) / f, k2 = soon < 1 || this.tooBig(soon) ? k : this.sizeFor(r, soon) * f, t2 = turnOf(a + da * SOON, sizeOn(kTrue, v, SOON) / cssK);
     // (planned already from this frame of the stride at these sizes: five names made and looked up a runner, every
     // frame, were most of a millisecond in a slow one)
-    const code = (((k * 8192 + k2) * 16 + fr + (by - 1) * 8) * 9 + (turn + 1) * 3 + t2 + 1) * 2 + bonk;
+    const code = (((k * 8192 + k2) * 16 + fr + (by - 1) * 8) * 25 + (turn + 2) * 5 + t2 + 2) * 2 + bonk;
     if (was.code === code) return;
     was.code = code;
     this.planThese(r, [n1, n2, fr], [k, k2], [turn, t2], was, keyAt, specAt);

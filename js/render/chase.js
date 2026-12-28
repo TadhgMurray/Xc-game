@@ -123,9 +123,9 @@ const CLOSEST = 6.8, KNEE = 0.6;
 const standOff = (gap) => (gap >= CLOSEST + KNEE ? gap : CLOSEST + Math.max(0, gap - CLOSEST + KNEE) ** 2 / (4 * KNEE));
 const HIGH = 3.8, HIGH_DIP = 1.25; // the camera set to high (viewOpts.js): how far up, and how much lower it looks, so your runner stays in the picture
 const LOW = 0.65; // the least height of the lens: this much under its usual, over the land by it and over the runner's own
-// the head turned to a side (Scene.gaze): how far at the most (45 degrees), how long a key is held to turn it that far (s), and how quick it swings
+// the head turned to a side (Scene.gaze): how far at the most (90 degrees), how long a key is held to turn it that far (s), and how quick it swings
 // back (most of the way in a quarter of a second)
-const LOOK = Math.PI / 4, LOOK_ALL = 1.5, LOOK_QUICK = 22;
+const LOOK = Math.PI / 2, LOOK_ALL = 2.4, LOOK_QUICK = 22;
 /** how far off the runner the camera may be aimed (it is turned less: setCamera) */ const OFF = 0.6;
 const TURN = 1.1; // the most the camera turns a second (radians, race time)
 const ROLL_FOLLOW = 0.35; // the share of a banked bend's bank (as drawn) the camera rolls with

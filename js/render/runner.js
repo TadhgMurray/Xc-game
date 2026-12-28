@@ -383,9 +383,9 @@ function sideGlasses(ctx, [x, y, r], kind, px) {
 /** a leg from behind: hip, knee and ankle, how far the toe hangs under the ankle (tip: 1, the sole all to us), how far on the ankle is (z)
  * @typedef {{ hx: number, kneeY: number, kx: number, ax: number, ay: number, tip: number, z: number, side: number }} BackLeg */
 
-/** which way a runner from behind is drawn turned (-1, 0, 1): ang how far they face from the lens's line (radians), k their
+/** which way a runner from behind is drawn turned (-1, 0, 1; 2 either way: right across the picture, from the side): ang how far they face to the left of the lens's line (radians: less than 0, to its right), k their
  * size (CSS pixels a meter); too small to tell, none @param {number} ang @param {number} k */
-export const turnOf = (ang, k) => (k < 24 ? 0 : Math.round(clamp(ang / 0.45, -1, 1)));
+export const turnOf = (ang, k) => (k < 24 ? 0 : Math.abs(ang) < 0.8 ? Math.round(clamp(-ang / 0.45, -1, 1)) + 0 : -2 * Math.sign(ang));
 
 /**
  * Runner seen from behind, for the chase camera. x, y = point on the ground between the feet;
@@ -398,6 +398,13 @@ export function drawRunnerBack(ctx, x, y, s, phase, look, kit, o = {}) {
   const px = s * ((look.height || 1.75) / 1.75);
   if (px < 9) { backBlocks(ctx, [x, y, px, phase], o.wear?.tights ? { ...look, skin: o.wear.tights } : look, kit); return; }
   ctx.save();
+  if (Math.abs(o.turn ?? 0) === 2) { // (across the picture: the figure of the side view, facing the way they run)
+    ctx.translate(x, y); ctx.scale(s * Math.sign(o.turn ?? 1), -s);
+    const run = o.run ?? (o.bonk ? 0.2 : RACE);
+    drawRunnerFigure(ctx, computePose(phase, { height: look.height, gait: look.gait, arm: look.arm ?? 1, intensity: 1, run, lean: 0.14, bonk: o.bonk }), look, kit,
+        { wear: o.wear, phase, noBib: s < 14, baton: o.baton, head: o.head ?? 1, px: o.px ?? 1 / s, headband: o.headband });
+    ctx.restore(); return;
+  }
   ctx.translate(x, y); ctx.scale(px, px);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // o.turn: the runner heading off to the right of the camera (positive) or the left. The body
