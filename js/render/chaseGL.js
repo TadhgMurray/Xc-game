@@ -301,7 +301,10 @@ void main() {
   // from its own color at one's feet to the sky's low over it; the far bank's trees stand dark in it, the longer the nearer to them
   float t = 0.34 + 0.6 * g * g * g * g;
   t = mix(t, 0.06, 0.85 * smoothstep(12.0, 45.0, D) * (1.0 - smoothstep(0.05, 0.8, vC.r + r * 0.25)));
-  t = mix(t + r * 0.3, 1.0, haze);
+  t = mix(t + r * 0.5, 1.0, haze);
+  // (light caught on the ripples, here and there and gone again; never finer than the picture has pixels)
+  float q = exp2(floor(log2(max(0.25, 3.0 * px)))), gl = swell(vP.xy * vec2(1.0, 1.0) / q + uTime * vec2(0.9, 0.5)) * swell(vP.yx / (q * 1.7) - uTime * 0.6);
+  t = max(t, smoothstep(0.62, 0.74, gl) * (0.95 - 0.35 * smoothstep(40.0, 160.0, D)));
   vec2 e = d.xy / D; // (the sun's light in glints, closer together toward the middle of its path)
   float aside = e.x * uPath.y - e.y * uPath.x, on = uPath.z * smoothstep(0.24, 0.0, abs(aside)) * step(0.0, dot(e, uPath.xy));
   t += on * (0.2 + 0.7 * smoothstep(0.24 - on * 0.3, 0.42 - on * 0.3, n));

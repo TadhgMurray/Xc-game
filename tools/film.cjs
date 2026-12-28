@@ -50,6 +50,7 @@ const srv = http.createServer((q, s) => {
   pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.goto(`http://127.0.0.1:${port}/?film${opt('worker', '') ? '&worker' : ''}`); await pg.waitForSelector('[data-go=quick]'); await pg.waitForTimeout(500);
   await pg.evaluate((v) => { localStorage.setItem('harrier.viewPick', JSON.stringify(v)); localStorage.setItem('harrier.view', JSON.stringify(v)); localStorage.removeItem('harrier.quick'); }, view);
+  if (opt('wx', '')) await pg.evaluate(([c, wx]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, wx, hour: 'midday' })), [course, opt('wx', '')]); // --wx heavy: the weather picked
   if (opt('field', '') === '200' || opt('div', '')) await pg.evaluate(([c, div]) => localStorage.setItem('harrier.quick', JSON.stringify({ kind: 'xc', course: c, div, field: 'champ' })), [course, opt('div', 'colM')]);
   await pg.click('[data-go=quick]'); await find(pg, course); await pg.waitForTimeout(300);
   // (a track: the menu's Track tab, then the venue)
