@@ -1,7 +1,8 @@
 // A runner standing and facing you, medal and number on, and a team's trophy: the award ceremony's people (ceremony.js).
 
 import { shade, mix } from '../util.js';
-import { disc, ellipses, fillPath, limb, strokePath } from './sceneryShared.js';
+import { TAU, disc, ellipses, fillPath, limb, strokePath } from './sceneryShared.js';
+import { capTurned } from './runner.js';
 
 /** @typedef {CanvasRenderingContext2D} Ctx */
 /** @typedef {Omit<import('./sceneryShared.js').Look, 'gait' | 'arm'>} Look */
@@ -141,11 +142,11 @@ function head(ctx, look, kit, [hx, hy, rx, ry], smile, px, glasses = null) {
   // hair
   ctx.fillStyle = st === 'buzz' ? mix(hair, sk, 0.25) : hair;
   if (st === 'cap') {
-    ctx.fillStyle = kit.secondary; ctx.beginPath(); ctx.moveTo(hx - rx * 1.08, hy - ry * 0.3); ctx.bezierCurveTo(hx - rx * 1.1, hy - ry * 1.5, hx + rx * 1.1, hy - ry * 1.5, hx + rx * 1.08, hy - ry * 0.3); ctx.fill();
-    ctx.strokeStyle = shade(kit.secondary, -0.2); ctx.lineWidth = Math.max(rx * 0.1, 0.8 / px); ctx.beginPath(); ctx.moveTo(hx, hy - ry * 1.18); ctx.lineTo(hx, hy - ry * 0.5);
-    for (const d of [-1, 1]) { ctx.moveTo(hx + d * rx * 0.1, hy - ry * 1.15); ctx.quadraticCurveTo(hx + d * rx * 0.7, hy - ry * 0.9, hx + d * rx * 0.72, hy - ry * 0.4); }
-    ctx.stroke();
-    ellipses(ctx, shade(kit.secondary, -0.45), [[hx, hy - ry * 0.27, rx * 1.02, ry * 0.15]]); ellipses(ctx, shade(kit.secondary, -0.18), [[hx, hy - ry * 0.36, rx * 1.12, ry * 0.15]]); return; // (the peak, and under it)
+    const cap = kit.secondary, Y = (/** @type {number} */ v) => hy + ry * v;
+    ctx.fillStyle = cap; ctx.beginPath(); ctx.moveTo(hx - rx * 1.07, Y(-0.36)); ctx.bezierCurveTo(hx - rx * 1.1, Y(-1.06), hx - rx * 0.82, Y(-1.34), hx, Y(-1.36)); ctx.bezierCurveTo(hx + rx * 0.82, Y(-1.34), hx + rx * 1.1, Y(-1.06), hx + rx * 1.07, Y(-0.36)); ctx.fill();
+    ellipses(ctx, shade(cap, -0.32), [[hx, Y(-1.36), rx * 0.15, ry * 0.07]]); // the button
+    if (capTurned(look)) { ellipses(ctx, hair, [[hx, Y(-0.44), rx * 0.42, ry * 0.36, 0, Math.PI, TAU]]); ctx.fillStyle = shade(cap, -0.32); ctx.fillRect(hx - rx * 1.07, Y(-0.5), rx * 2.14, Math.max(ry * 0.16, 1 / px)); return; } // (back to front: the strap)
+    ellipses(ctx, shade(cap, -0.5), [[hx, Y(-0.28), rx * 0.98, ry * 0.17]]); ellipses(ctx, shade(cap, 0.07), [[hx, Y(-0.4), rx * 1.08, ry * 0.18]]); return; // (the peak, and under it)
   }
   if (st === 'curly') { for (let i = 0; i < 9; i++) { const a = Math.PI * (0.98 + i * 0.13); disc(ctx, i % 2 ? hair : shade(hair, 0.06), hx + Math.cos(a) * rx * 0.95, hy - ry * 0.2 + Math.sin(a) * ry * 0.82, rx * 0.36); } return; }
   if (st === 'long') { // (parted in the middle, off the forehead and back over the ears' tops: the whole face shows)

@@ -329,7 +329,7 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
       break;
     case 'cap':
       cap(look.hair, [-0.06, 0.02, 1.02, Math.PI * 0.72, Math.PI * 1.16]); // the hair at the back, under it and out of its gap
-      sideCap(ctx, [x, y, r], kit.secondary);
+      sideCap(ctx, [x, y, r], kit.secondary, look.hair, capTurned(look));
       break;
     case 'bun':
       cap(look.hair, [-0.05, 0.1, 1.04, Math.PI * 0.08 + hl, Math.PI * 1.05]);
@@ -351,17 +351,21 @@ function drawHead(ctx, [x, y, r], look, kit, opts) {
 
 /** oil on bare skin: a narrow light down each limb, a pixel wide at least @param {CanvasRenderingContext2D} ctx @param {string} skin @param {number} u meters a pixel @param {...Seg} L */
 function shine(ctx, skin, u, ...L) { const w = Math.max(0.026, u * 0.8); for (const s of L) limb(ctx, s, [w, w * 0.8], shade(skin, 0.42)); }
-/** A running cap from the side: its crown in panels, a button on top, the band and the strap around the back with a gap over it, the peak out in front and a little
- * down. @param {CanvasRenderingContext2D} ctx @param {number[]} at [x, y, r], y up @param {string} col */
-function sideCap(ctx, [x, y, r], col) {
-  const X = (/** @type {number} */ a) => x + r * a, Y = (/** @type {number} */ b) => y + r * b, dark = shade(col, -0.3);
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X(0.98), Y(0.2));
-  ctx.bezierCurveTo(X(0.98), Y(0.95), X(0.5), Y(1.2), X(-0.05), Y(1.2)); ctx.bezierCurveTo(X(-0.62), Y(1.2), X(-1.02), Y(0.92), X(-1.08), Y(0.5));
-  ctx.lineTo(X(-0.72), Y(0.42)); ctx.lineTo(X(-0.66), Y(0.12)); ctx.closePath(); ctx.fill();
-  fillPath(ctx, dark, [X(-1.1), Y(0.2), X(-0.6), Y(0.1), X(-0.6), Y(0.26), X(-1.1), Y(0.36)]); // the strap
-  ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = r * 0.12; ctx.lineCap = 'butt';
-  ctx.beginPath(); ctx.moveTo(X(-0.02), Y(1.16)); ctx.quadraticCurveTo(X(0.32), Y(0.75), X(0.28), Y(0.24)); ctx.moveTo(X(-0.08), Y(1.16)); ctx.quadraticCurveTo(X(-0.5), Y(0.8), X(-0.52), Y(0.3)); ctx.stroke(); ctx.lineCap = 'round';
-  fillPath(ctx, dark, [X(0.5), Y(0.34), X(1.02), Y(0.34), X(1.82), Y(0.06), X(1.74), Y(-0.08), X(0.95), Y(0.1), X(0.5), Y(0.12)]); // the peak
+/** Whether this runner has the cap on back to front, as about one in three do: always the same for the same runner. @param {{ height: number }} look */
+export const capTurned = (look) => Math.floor(look.height * 9973) % 3 === 0;
+/** A running cap from the side: a crown that stands up in front, one seam, the button, and a long flat peak a little down; turned, the peak is over the neck.
+ * @param {CanvasRenderingContext2D} ctx @param {number[]} at [x, y, r], y up @param {string} col @param {string} hair @param {boolean} back */
+function sideCap(ctx, [x, y, r], col, hair, back) {
+  const f = back ? -1 : 1, X = (/** @type {number} */ a) => x + r * (a * f - (back ? 0.06 : 0)), Y = (/** @type {number} */ b) => y + r * b, dark = shade(col, -0.32);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X(1.02), Y(0.24)); // (the front panel: nearly upright)
+  ctx.bezierCurveTo(X(1.04), Y(0.86), X(0.82), Y(1.16), X(0.12), Y(1.2)); ctx.bezierCurveTo(X(-0.62), Y(1.2), X(-1.06), Y(0.86), X(-1.08), Y(0.24)); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = shade(col, -0.1); ctx.beginPath(); ctx.moveTo(X(-0.12), Y(1.2)); ctx.bezierCurveTo(X(-0.68), Y(1.16), X(-1.06), Y(0.86), X(-1.08), Y(0.24)); // (the back of it, away from the light)
+  ctx.lineTo(X(-0.3), Y(0.24)); ctx.quadraticCurveTo(X(-0.36), Y(0.8), X(-0.12), Y(1.2)); ctx.fill();
+  ellipses(ctx, dark, [[X(0.05), Y(1.2), r * 0.14, r * 0.08]]); // the button
+  ellipses(ctx, back ? hair : shade(hair, -0.1), [[X(-0.9), Y(0.34), r * 0.15, r * 0.2]]); // the gap over the strap
+  fillPath(ctx, dark, [X(-1.12), Y(0.14), X(1.02), Y(0.14), X(1.02), Y(0.28), X(-1.12), Y(0.28)]); // the band
+  fillPath(ctx, shade(col, back ? -0.14 : 0.06), [X(0.72), Y(0.36), X(1.06), Y(0.36), X(1.98), Y(0.1), X(2.04), Y(0), X(0.72), Y(0.2)]); // the peak
+  fillPath(ctx, shade(col, -0.5), [X(0.8), Y(0.2), X(2.04), Y(0), X(1.94), Y(-0.06), X(0.9), Y(0.08)]); // (its underside)
 }
 /** Glasses from the side: a lens and the arm back to the ear. @param {CanvasRenderingContext2D} ctx @param {number[]} at [x, y, r], y up @param {'clear' | 'sun'} kind @param {number} px meters a pixel */
 function sideGlasses(ctx, [x, y, r], kind, px) {
@@ -634,20 +638,34 @@ function backHead(B, [hx, hy, rx, ry], phase) {
   strokePath(ctx, o.baton, 0.05, [bx - 0.01, by - 0.08, bx + 0.025, by + 0.1]);
   disc(ctx, look.skin, bx, by - 0.01, 0.04); // the fist around it
 }
-/** The same cap from behind: panels to the button on top, the gap over the strap with the hair showing in it, and turned the peak's end past the head.
- * @param {CanvasRenderingContext2D} ctx @param {number[]} head [x, y, rx, ry], y down @param {string} col @param {string} hair @param {number} turn @param {number} px */
+/** The same cap from behind: the crown with its button, the small gap and the strap across it with the hair under; turned back to front, the peak down over the neck.
+ * @param {CanvasRenderingContext2D} ctx @param {number[]} head [x, y, rx, ry], y down @param {string} col @param {string} hair @param {number} turn @param {number} px @param {boolean} back */
 // eslint-disable-next-line max-params
-function backCap(ctx, [hx, hy, rx, ry], col, hair, turn, px) {
-  const X = (/** @type {number} */ a) => hx + rx * a, Y = (/** @type {number} */ b) => hy + ry * b, dark = shade(col, -0.3), low = 0.06;
-  if (turn) fillPath(ctx, dark, [X(turn * 0.8), Y(-0.24), X(turn * 1.62), Y(-0.02), X(turn * 1.58), Y(0.1), X(turn * 0.8), Y(low)]);
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X(-1.07), Y(low)); ctx.bezierCurveTo(X(-1.14), Y(-0.72), X(-0.62), Y(-1.1), X(0), Y(-1.1));
-  ctx.bezierCurveTo(X(0.62), Y(-1.1), X(1.14), Y(-0.72), X(1.07), Y(low)); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = rx * 0.11; ctx.lineCap = 'butt';
-  ctx.beginPath(); ctx.moveTo(X(0), Y(-1.08)); ctx.lineTo(X(0), Y(-0.4));
-  for (const d of [-1, 1]) { ctx.moveTo(X(d * 0.06), Y(-1.05)); ctx.quadraticCurveTo(X(d * 0.66), Y(-0.78), X(d * 0.68), Y(low)); }
-  ctx.stroke(); ctx.lineCap = 'round';
-  ellipses(ctx, hair, [[X(0), Y(low), rx * 0.44, ry * 0.46, 0, Math.PI, TAU]]); // the gap
-  ctx.fillStyle = dark; ctx.fillRect(X(-1.07), Y(low - 0.04), rx * 2.14, Math.max(ry * 0.15, 1.2 / px)); // the band, and the strap
+function backCap(ctx, [hx, hy, rx, ry], col, hair, turn, px, back) {
+  const X = (/** @type {number} */ a) => hx + rx * a, Y = (/** @type {number} */ b) => hy + ry * b, dark = shade(col, -0.32), low = -0.12;
+  if (turn && !back) { // (the peak, past the head as it turns)
+    const d = Math.sign(turn), tip = 1.1 + Math.min(0.8, Math.abs(turn) * 1.2);
+    fillPath(ctx, shade(col, -0.5), [X(d * 0.8), Y(-0.16), X(d * tip), Y(0.08), X(d * (tip - 0.08)), Y(0.17), X(d * 0.8), Y(0.02)]);
+    fillPath(ctx, shade(col, 0.06), [X(d * 0.8), Y(-0.32), X(d * 1.12), Y(-0.26), X(d * (tip + 0.04)), Y(0), X(d * tip), Y(0.09), X(d * 0.8), Y(-0.12)]);
+  }
+  const crown = () => { ctx.beginPath(); ctx.moveTo(X(-1.07), Y(low)); ctx.bezierCurveTo(X(-1.1), Y(-0.86), X(-0.82), Y(-1.16), X(0), Y(-1.18));
+    ctx.bezierCurveTo(X(0.82), Y(-1.16), X(1.1), Y(-0.86), X(1.07), Y(low)); ctx.closePath(); };
+  ctx.fillStyle = col; crown(); ctx.fill();
+  ctx.fillStyle = shade(col, -0.13); ctx.beginPath(); ctx.moveTo(X(0.3), Y(-1.16)); ctx.bezierCurveTo(X(0.86), Y(-1.08), X(1.1), Y(-0.8), X(1.07), Y(low)); ctx.lineTo(X(0.62), Y(low)); ctx.quadraticCurveTo(X(0.72), Y(-0.8), X(0.3), Y(-1.16)); ctx.fill(); // (its shaded side)
+  ellipses(ctx, dark, [[X(0), Y(-1.18), rx * 0.15, ry * 0.07]]); // the button
+  const band = Math.max(ry * 0.13, 1.1 / px);
+  if (back) {
+    ctx.fillStyle = dark; ctx.fillRect(X(-1.07), Y(low) - band, rx * 2.14, band);
+    const m = clamp(-turn * 0.5, -0.4, 0.4); // (it goes to the other side as the head turns)
+    const peak = (/** @type {string} */ c, /** @type {number} */ d) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(X(-0.84), Y(low)); ctx.bezierCurveTo(X(m - 0.98), Y(0.2 + d), X(m - 0.74), Y(0.34 + d), X(m - 0.42), Y(0.36 + d)); ctx.quadraticCurveTo(X(m), Y(0.46 + d), X(m + 0.42), Y(0.36 + d)); ctx.bezierCurveTo(X(m + 0.74), Y(0.34 + d), X(m + 0.98), Y(0.2 + d), X(0.84), Y(low)); ctx.fill(); };
+    peak(shade(col, -0.55), 0.11); peak(shade(col, -0.06), 0);
+    ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = Math.max(rx * 0.05, 0.6 / px); ctx.beginPath(); ctx.moveTo(X(-0.66), Y(0.02)); ctx.quadraticCurveTo(X(m), Y(0.26), X(0.66), Y(0.02)); ctx.stroke(); // (stitched)
+    return;
+  }
+  ctx.strokeStyle = shade(col, -0.2); ctx.lineWidth = Math.max(rx * 0.06, 0.7 / px); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(X(0), Y(-1.12)); ctx.lineTo(X(0), Y(-0.5)); ctx.stroke(); ctx.lineCap = 'round';
+  ellipses(ctx, hair, [[X(0), Y(low), rx * 0.36, ry * 0.36, 0, Math.PI, TAU]]); // the gap
+  ctx.fillStyle = dark; ctx.fillRect(X(-1.07), Y(low) - band, rx * 2.14, band); // the band, and the strap
+  ctx.fillStyle = shade(col, 0.35); ctx.fillRect(X(0) - Math.max(rx * 0.09, 0.5 / px), Y(low) - band, Math.max(rx * 0.18, 1 / px), band); // (its buckle)
 }
 /**
  * The hair over the head from behind, a headband, a cheek when turned, a ponytail, braid or bun.
@@ -657,7 +675,7 @@ function backHair({ ctx, look, kit, o, px, at, tsd }, [hx, hy, rx, ry], swing) {
   const hair = look.hair, st = look.hairStyle;
   ctx.fillStyle = hair;
   if (st === 'cap') {
-    backCap(ctx, [hx, hy, rx, ry], kit.secondary, hair, tsd * at, px);
+    backCap(ctx, [hx, hy, rx, ry], kit.secondary, hair, tsd * at, px, capTurned(look));
   } else if (st === 'curly') {
     for (let i = 0; i < 8; i++) {
       const a = Math.PI * (0.9 + i * 0.172);

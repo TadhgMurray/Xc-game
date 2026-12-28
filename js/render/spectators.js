@@ -321,9 +321,9 @@ function fanHair({ ctx, sp, R, hair, style, hc, rx, ry }) {
       const cc = FAN_SCARF[Math.floor(R(9) * FAN_SCARF.length)][0];
       ctx.beginPath();
       ctx.moveTo(-rx * 1.1, hc - ry * 0.3);
-      ctx.bezierCurveTo(-rx * 1.1, hc - ry * 1.45, rx * 1.1, hc - ry * 1.45, rx * 1.1, hc - ry * 0.3);
+      ctx.bezierCurveTo(-rx * 1.12, hc - ry * 1.5, rx * 1.12, hc - ry * 1.5, rx * 1.1, hc - ry * 0.3);
       ctx.closePath(); ctx.fillStyle = cc; ctx.fill();
-      ellipses(ctx, shade(cc, -0.3), [[0, hc - ry * 0.3, rx * 1.2, ry * 0.2, 0, 0, Math.PI]]);
+      ellipses(ctx, shade(cc, -0.45), [[0, hc - ry * 0.24, rx * 1.02, ry * 0.2]]); ellipses(ctx, shade(cc, 0.08), [[0, hc - ry * 0.36, rx * 1.14, ry * 0.2]]); // (the peak, and under it)
       break;
     }
     case 'beanie': {
