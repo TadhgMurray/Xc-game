@@ -4,6 +4,7 @@
 
 import { TERRAIN } from '../data/courses.js';
 import { clamp, lerp, smooth } from '../util.js';
+import { TARMAC } from '../data/tarmac.js';
 import { ovalOf, turnCost } from '../data/oval.js';
 import { wayAt } from './plan.js';
 import { initLines, churnStrip, mudAtO, going } from './mudLines.js';
@@ -490,5 +491,12 @@ export class Track {
   }
 }
 
-/** the ground at meter i as it is drawn: its own, unless the course says what a stretch of it looks like (`drawn`) @param {Track} tr @param {number} i @returns {Terrain} */
-export const drawnAs = (tr, i) => tr.course.drawn?.[tr.course.s[tr.sec[i]]?.[2]] ?? tr.terr[i];
+/** the real road a race runs along at meter i (data/tarmac.js), if it does @param {Track} tr @param {number} i @returns {Terrain | undefined} */
+function roadAt(tr, i) {
+  const L = TARMAC[tr.course.id];
+  if (!L || tr.linkAt(i) >= 0) return undefined;
+  const p = tr.ownPos(i);
+  return L.find(([a, b]) => p >= a && p <= b)?.[2];
+}
+/** the ground at meter i as it is drawn: its own, unless it's along a real road there, or the course says what a stretch of it looks like (`drawn`) @param {Track} tr @param {number} i @returns {Terrain} */
+export const drawnAs = (tr, i) => tr.course.drawn?.[tr.course.s[tr.sec[i]]?.[2]] ?? roadAt(tr, i) ?? tr.terr[i];
