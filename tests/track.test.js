@@ -2,6 +2,7 @@
 // doubles, PRs, qualifying, recruiting and old saves. Imported by sim.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { outOf } from '../js/game/scratches.js';
 
 globalThis.localStorage ??= { s: {}, getItem(k) { return this.s[k] ?? null; }, setItem(k, v) { this.s[k] = String(v); }, removeItem(k) { delete this.s[k]; } };
 
@@ -75,6 +76,7 @@ test('track: a full high school track season after cross country', () => {
 
 test('track: qualifying by place or by time', () => {
   const c = make();
+  while (outOf(c, 'tsect', 1600) || outOf(c, 'tsect', 3200)) c.seed++; // (a season nobody scratches in: see scratches.test.js)
   c.wi = c.sched.length;
   T.startTrack(c, [1600, 3200]);
   const sect = c.sched.findIndex((e) => e.meet?.key === 'tsect');
