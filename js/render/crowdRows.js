@@ -8,6 +8,12 @@ import { texOf } from './planeLayer.js';
 /** @typedef {import('./planeLayer.js').Tex} Tex */
 /** a strip's pixels a meter, how long it is and how high, m */ export const ROW = { pxm: 32, len: 40, high: 2 };
 /** how many different rows there are */ export const KINDS = 7;
+/** whether some in a row are on their feet @param {number} kind */ const stands = (kind) => kind > 4;
+/**
+ * How much of a row there is to see, from and to, m above its seats: nothing below where those in front hide it, nor above the heads.
+ * @param {boolean} sit @param {number} kind @param {number} lv @param {boolean} front whether nobody is before it @returns {[number, number]}
+ */
+export const seenOf = (sit, kind, lv, front) => [front ? 0 : sit ? (lv ? 0 : 0.44) : 0.75, sit && !stands(kind) ? 1.44 : 2];
 /** what a crowd wears: mostly dark, as in any photograph of one */
 const WEAR = ['#20232b', '#2b2e36', '#1f2a44', '#3a3e48', '#23262e', '#4a4f5a', '#8b8f98', '#26334f', '#c9c6bd', '#e6e2d8', '#5a1f28', '#a32632', '#2f4a78', '#5b6470', '#34503f', '#c8102e', '#6b5a48', '#17191f', '#7d93ad', '#b98a3a'];
 const LEGS = ['#23262c', '#2b3550', '#3a4560', '#1c1e23', '#5a5648'], SKINS = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#e5b48f', '#5a3624', '#f1c9a5'];
@@ -32,9 +38,9 @@ export function rowTex(sit, kind, lv, mip, [each, wide], own, wide1 = 1) {
       const m = at[i];
       const s = kind * 977 + i + (sit ? 0 : 5000), r = (/** @type {number} */ n) => hash(s, n);
       if (each && m % each < wide + 0.3 || r(2) > full) continue;
-      const up = !sit || r(3) < 0.07, h = 1.58 + r(4) * 0.28, cap = r(5) < 0.16, coat = r(6) < 0.14 ? own : WEAR[Math.floor(r(7) * WEAR.length)], pants = LEGS[Math.floor(r(8) * LEGS.length)], turn = r(9);
+      const up = !sit || (stands(kind) && r(3) < 0.25), h = 1.58 + r(4) * 0.28, cap = r(5) < 0.16, coat = r(6) < 0.14 ? own : WEAR[Math.floor(r(7) * WEAR.length)], pants = LEGS[Math.floor(r(8) * LEGS.length)], turn = r(9);
       const X = m * ROW.pxm, foot = H - 1 + (up ? 0 : 0.56 * ROW.pxm);
-      /** @type {any} */ const sp = { h, coat, pants, skin: SKINS[Math.floor(r(10) * SKINS.length)], hat: cap ? WEAR[Math.floor(r(11) * WEAR.length)] : null, umbrella: null, cheer: r(12) < 0.08 ? 0.7 : 0.1, seed: s, build: [0.9, 1, 1.08][Math.floor(r(13) * 3)], flag: null,
+      /** @type {any} */ const sp = { h, coat, pants, skin: SKINS[Math.floor(r(10) * SKINS.length)], hat: cap ? WEAR[Math.floor(r(11) * WEAR.length)] : null, umbrella: null, cheer: r(12) < 0.08 && (!sit || stands(kind)) ? 0.7 : 0.1, seed: s, build: [0.9, 1, 1.08][Math.floor(r(13) * 3)], flag: null,
         close: true, turn: wide1 > 1 ? turn < 0.8 ? 'left' : undefined : turn < 0.2 ? 'left' : turn < 0.4 ? 'right' : undefined };
       x.save(); x.translate(X, 0); x.scale(wide1 > 1 ? wide1 * 0.86 : 1, 1); x.translate(-X, 0);
       drawSpectatorFront(x, X, foot, ROW.pxm, sp, r(14) * 6, {});

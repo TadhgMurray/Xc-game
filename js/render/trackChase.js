@@ -11,7 +11,7 @@ import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { standSize, venueLook } from './venueLook.js';
-import { rowTex, hull, ROW, KINDS } from './crowdRows.js';
+import { rowTex, seenOf, hull, ROW, KINDS } from './crowdRows.js';
 import { inField, runsOf } from './infields.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
@@ -129,10 +129,10 @@ export function chaseStands(view, ctx, S, depth, edge) {
           if (up) { // near enough to be told apart: in rows, the farthest first
             const berm = kind === 'berm', n = berm ? 6 : clamp(Math.round(st[2] / 0.85), 6, 40), pts = [...K.Q];
             for (let i = n - 1; i >= 0; i--) {
-              const f = (i + 0.12) / n, R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + ROW.high, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + ROW.high], push);
+              const f = (i + 0.12) / n, kd = i * 3 % KINDS, [lo, hi] = seenOf(true, kd, berm ? 2 : lv, !i), R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + lo, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + hi, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + hi], push);
               if (!R) continue;
-              const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(true, i * 3 % KINDS, berm ? 2 : lv, w, berm ? flat : [stairsOf(kind), 1.1], own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
-              layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h, 0], w: R.w, cut: true });
+              const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(true, kd, berm ? 2 : lv, w, berm ? flat : [stairsOf(kind), 1.1], own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
+              layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h * (1 - lo / ROW.high), row.h * (1 - hi / ROW.high)], w: R.w, cut: true });
               if (!i || i === n - 1) pts.push(...R.Q);
             }
             P.seats.set(a, hull(pts));
@@ -142,10 +142,10 @@ export function chaseStands(view, ctx, S, depth, edge) {
     } else if (sc.theme.rail && d < 150) { // no stand here: they stand along the rail, three deep
       const pts = [];
       for (const [o, h, n] of [[1.75, 0.3, 4], [1.1, 0.15, 1], [0.45, 0, 2]]) {
-        const R = cornersOf(view, edge, a, b, [o0 + o, h, o0 + o, h + ROW.high], push);
+        const [lo, hi] = seenOf(false, n, 0, o < 1), R = cornersOf(view, edge, a, b, [o0 + o, h + lo, o0 + o, h + hi], push);
         if (!R) continue;
         const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(false, n, o < 1 ? 0 : 1, w, flat, own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
-        layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h, 0], w: R.w, cut: true });
+        layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h * (1 - lo / ROW.high), row.h * (1 - hi / ROW.high)], w: R.w, cut: true });
         pts.push(...R.Q);
       }
       if (pts.length) P.seats.set(a, hull(pts));
