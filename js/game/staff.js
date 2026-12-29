@@ -7,11 +7,12 @@
 
 import { RNG, clamp, hashStr } from '../util.js';
 import { coachName } from '../sim/naming.js';
+import { forJob, nameOf } from './alumni.js';
 
 /** @typedef {import('./manager.js').Dynasty} Team @typedef {import('./manager.js').Member} Member */
 /** @typedef {'assistant' | 'trainer' | 'recruiter'} Role */
 /** @typedef {keyof typeof STRENGTHS} Strength */
-/** @typedef {{ name: string, role: Role, lvl: number, str: Strength[], wage: number, yrs: number }} Hire wage: a year, in thousands */
+/** @typedef {{ name: string, role: Role, lvl: number, str: Strength[], wage: number, yrs: number, ran?: string }} Hire wage: a year, in thousands; ran: they ran for you (alumni.js) */
 /** @typedef {Partial<Record<Role, Hire>>} Staff */
 /** @typedef {{ dev: number, risk: number, rest: number, mood: number }} Mods */
 
@@ -57,11 +58,18 @@ export function shortList(d, role) {
   const can = /** @type {Strength[]} */ (Object.keys(STRENGTHS)).filter((k) => { const S = STRENGTHS[k]; return S.role === role && (!('at' in S) || S.at.split(' ').includes(d.tier)); });
   // one new to it, one who knows it, and a third by how much of a name the program has
   const third = rng.chance(clamp((d.prestige - 45) / 70, 0.15, 0.8)) ? 3 : rng.int(1, 2);
-  return [1, 2, third].map((lvl, i) => {
+  const L = [1, 2, third].map((lvl, i) => {
     const name = coachName(rng, rng.chance(0.5) ? 'F' : 'M', { region: d.region }), [a, b] = rng.shuffle([...can]), base = PAY[d.tier][role][lvl - 1];
     const wage = Math.max(0.5, Math.round(base * rng.range(0.9, 1.12) * (d.tier === 'hs' ? 2 : 1)) / (d.tier === 'hs' ? 2 : 1));
     return { name, role, lvl, str: b ? [a, b] : [a], wage, yrs: 0, i };
-  }).filter((h) => !had.has(h.name)).map(({ i: _, ...h }) => h);
+  }).map(({ i: _, ...h }) => /** @type {Hire} */ (h));
+  const own = role === 'trainer' ? null : forJob(d, role), back = own && ranHere(d, role, own, rng.shuffle([...can])); // (one of your own, now and then)
+  return [...L, ...(back ? [back] : [])].filter((h) => !had.has(h.name));
+}
+/** One of your own who wants the job: they know it a little from the start, and ask for less. @param {Team} d @param {Role} role @param {import('./alumni.js').Alum} x @param {Strength[]} S @returns {Hire} */
+function ranHere(d, role, x, S) {
+  const lvl = x.n >= 7 || x.pers === 'leader' ? 2 : 1;
+  return { name: nameOf(x), role, lvl, str: S.slice(0, 2), wage: Math.max(0.5, Math.round(PAY[d.tier][role][lvl - 1] * 0.7 * 2) / 2), yrs: 0, ran: x.id };
 }
 /** Hire one: a year's pay now, and again each year. @param {Team} d @param {Role} role @param {number} i @param {{ cash: number }} f the money @returns {Hire | null} */
 export function hire(d, role, i, f) {
@@ -69,6 +77,7 @@ export function hire(d, role, i, f) {
   if (!h || f.cash < h.wage || staffOf(d)[role]) return null;
   f.cash = tidy(f.cash - h.wage);
   d.staff = { ...staffOf(d), [role]: h };
+  if (h.ran) for (const x of d.alum ?? []) if (x.id === h.ran) x.hired = true;
   d.staffOff = { s: d.season, names: [...(d.staffOff?.s === d.season ? d.staffOff.names : []), h.name] }; // (nobody comes back the year they go)
   return h;
 }

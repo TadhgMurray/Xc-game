@@ -24,6 +24,8 @@ import * as CE from '../game/coachEvents.js';
 import { answerRide } from '../game/busHome.js';
 import { busCard } from './busHome.js';
 import { didScene, onProgram, programBody, sceneCard, teamTab } from './program.js';
+import { hallPanel } from './hall.js';
+import { reportOf } from '../game/raceReport.js';
 import { didMail, eventCard, inbox, mailCard, waiting } from './office.js';
 import { hasBudget } from '../game/upgrades.js';
 import { bestEver, jobCard, onJob, runnerPage } from './coachJob.js';
@@ -485,7 +487,7 @@ function runMeet(app, d, act, meet) {
   leaveMeet();
   const rep = D.advanceWeek(d), race = oilRace(d, D.buildMeet(d, meet), d.roster.map((a) => a.id));
   const rec = once(() => {
-    const lines = [...D.recordMeet(d, race, meet), ...talkLine(d, race), ...(oilOn(d) ? [{ t: 'The bus home smelled of olive oil.' }] : []), ...weekLines(rep, d)];
+    const said = reportOf(race, d.team.id)?.finds[0], lines = [...D.recordMeet(d, race, meet), ...(said ? [{ t: `${said.t} ${said.to}`, k: said.k }] : []), ...talkLine(d, race), ...(oilOn(d) ? [{ t: 'The bus home smelled of olive oil.' }] : []), ...weekLines(rep, d)];
     const st = D.nextWeek(d); D.saveDynasty(d);
     return { lines, st };
   });
@@ -857,5 +859,5 @@ const seasonLine = (h) => `${h.team ? `${esc(h.team)}, ` : ''}${ranked(h)}`;
 function bestPanel(d) { const h = bestEver(d); return h && panel('Best ever here', `<div class="frows cj-tops">${h}</div>`); }
 /** @param {Dynasty} d */
 function historyTab(d) {
-  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${MT.recordsPanel(d)}${bestPanel(d)}${MT.seasonsPanel(d, seasonLine)}</div>${d.within ? '' : '<div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>'}`;
+  return `<div class="grid2" style="align-items:start">${careerPanel(d)}${ranPanel(d)}${MT.schoolPanel(d, true)}${d.trophies.length ? panel('Trophy case', `<div class="chips">${d.trophies.map(trophy).join('')}</div>`) : ''}${MT.honorsPanel(d)}${hallPanel(d)}${MT.recordsPanel(d)}${bestPanel(d)}${MT.seasonsPanel(d, seasonLine)}</div>${d.within ? '' : '<div class="btn-row" style="margin-top:20px"><button class="btn small ghost" data-act="quit">Retire from coaching</button></div>'}`;
 }

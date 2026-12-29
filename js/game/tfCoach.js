@@ -23,6 +23,8 @@ import { outOf } from './scratches.js';
 import { guess } from './seen.js';
 import * as ST from './seasonStats.js';
 import { keepSnaps } from './progress.js';
+import * as SC from './tfScout.js';
+import { leave } from './alumni.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {import('./career.js').Meet} Meet */
@@ -46,7 +48,7 @@ import { keepSnaps } from './progress.js';
  * @typedef {{ ev: number | string, id: string, place: number, of: number, time?: number, mark?: number, pr?: boolean, pts?: number, names?: string }} Row
  * @typedef {{ s: number, week: number, meet: string, key: string, course: string, track: true, part: string, teamPlace: number | null, of: number, score: number | null, own: number | null,
  *   top: { name: string, place: number, ev: number } | null, rows: Row[] }} Result own: your group's points
- * @typedef {{ id: string, first: string, last: string, g: AnyGrp, type: string, ev: number, mark: number, level: number, stars: number, want: number, pot: number, state: 'open' | 'signed' | 'gone' }} Prospect
+ * @typedef {{ id: string, first: string, last: string, g: AnyGrp, type: string, ev: number, mark: number, level: number, stars: number, want: number, pot: number, state: 'open' | 'signed' | 'gone', seen?: boolean, hid?: boolean }} Prospect seen: you've been to watch them; hid: nobody else lists them
  * @typedef {{ job: Job, tier: 'hs' | 'college', id: string, name: string, colors: string[], strength: number, region: string, st?: string }} JobOffer
  */
 /**
@@ -56,7 +58,7 @@ import { keepSnaps } from './progress.js';
  *   pts: { indoor: number | null, outdoor: number | null }, results: Record<string, Result>, history: Result[], hist: { s: number, team: string, goal: string, met: boolean, rank: number, trk?: true }[],
  *   trophies: { s: number, label: string, place: number, title: string, track?: true, indiv?: boolean }[], log: { s: number, w: number, text: string, kind: string }[], recs: Partial<Record<string, Best & { name: string }>>,
  *   prospects?: Prospect[], offers?: JobOffer[], career: { id: string, name: string, colors: string[], tier: string, sex: string, from: number, job: Job | 'dist' }[], xc?: import('./manager.js').Dynasty, honours?: import('./manager.js').Honor[], fallNews?: Line[], board?: { meet: string, teams: TeamRow[], events: EvSummary[] } | null, slot?: string, profile?: string | null,
- *   rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top }} TfTeam
+ *   rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top, looked?: { s: number, n: number }, alum?: import('./alumni.js').Alum[], hofS?: number }} TfTeam
  *   xc: the cross country season of a job with the distance runners in it (coachFall.js); fallNews: what the others did meanwhile
  */
 /** @typedef {{ t: string, k?: 'good' | 'bad' | '' }} Line */
@@ -600,6 +602,7 @@ export function endYear(d) {
   d.hist.push({ s: d.season, team: d.team.name, goal: `${d.goal} points`, met: rev.met, rank: 0, trk: true });
   const last = yearsOf(d), gone = d.roster.filter((k) => k.yr >= last);
   d.roster = d.roster.filter((k) => k.yr < last);
+  leave(d, gone);
   for (const k of d.roster) {
     if (k.g === 'dist') { offseasonGrowth(/** @type {any} */ (k), rng, true); } else { growTf(/** @type {any} */ (k), rng, modOf(k.g, k.type), k.g); k.age++; }
     k.yr++; k.injury = 0; k.hurt = null; k.fatigue = 0.2; k.fitness = 0.5; k.vols = [];
@@ -682,16 +685,20 @@ export function setSpots(d, g, by) {
 }
 /** High school seniors who'd come, or might. @param {TfTeam} d @param {RNG} rng @returns {Prospect[]} */
 function prospects(d, rng) {
-  const book = new NameBook(), hs = /** @type {TfTeam} */ ({ ...d, tier: 'hs' });
-  return groupsOf(d.job).flatMap((g) => {
-    const L = groupLevel(d, g) - 6 + newer(d), pull = coachMul(d, g);
-    return Array.from({ length: Math.max(5, openIn(d, g) * 3) }, (_, i) => {
-      const level = clamp(L + rng.normal(0, 5), 25, 90), k = newKid(rng, hs, { g, yr: 4, level, book, n: i, id: `p${d.season}-${g}-${i}` }), ev = k.ev;
-      const pot = clamp(Math.round(level + rng.range(4, 20)), 40, 97);
-      return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level, 'hs') : M.markAt(ev, d.sex, level, 'hs'), level, stars: clamp(Math.round((level + pot * 0.4 - 75) / 4.5), 1, 5), pot,
-        want: clamp(Math.round(55 + (L - level) * 5 + (pull - 1) * 60 + d.rep * 0.25 + rng.normal(0, 10)), 3, 97), state: 'open' });
-    }).sort((a, b) => b.level - a.level);
-  });
+  const book = new NameBook();
+  return groupsOf(d.job).flatMap((g) => Array.from({ length: Math.max(5, openIn(d, g) * 3) }, (_, i) => prospect(d, rng, g, book, i, `p${d.season}-${g}-${i}`)).sort((a, b) => b.level - a.level));
+}
+/** @param {TfTeam} d @param {RNG} rng @param {AnyGrp} g @param {NameBook} book @param {number} i @param {string} id @returns {Prospect} */
+function prospect(d, rng, g, book, i, id) {
+  const hs = /** @type {TfTeam} */ ({ ...d, tier: 'hs' }), L = groupLevel(d, g) - 6 + newer(d), pull = coachMul(d, g);
+  const level = clamp(L + rng.normal(0, 5), 25, 90), k = newKid(rng, hs, { g, yr: 4, level, book, n: i, id }), ev = k.ev, pot = clamp(Math.round(level + rng.range(4, 20)), 40, 97);
+  return /** @type {Prospect} */ ({ id: k.id, first: k.first, last: k.last, g, type: k.type, ev, mark: g === 'dist' ? timeAt(ev, d.sex, level, 'hs') : M.markAt(ev, d.sex, level, 'hs'), level, stars: SC.starsFrom(level, pot), pot,
+    want: clamp(Math.round(55 + (L - level) * 5 + (pull - 1) * 60 + d.rep * 0.25 + rng.normal(0, 10)), 3, 97), state: 'open' });
+}
+/** A look goes on a small meet (tfScout.js), for the group with the most room. @param {TfTeam} d */
+export function smallMeet(d) {
+  const G = groupsOf(d.job), g = d.job === 'head' && d.focus ? d.focus : [...G].sort((a, b) => openIn(d, b) - openIn(d, a))[0];
+  return SC.smallMeet(d, (rng, id) => prospect(d, rng, g, new NameBook(), 0, id));
 }
 /** How many offers there are to make: a few more than there are places. @param {TfTeam} d */
 export const offersLeft = (d) => groupsOf(d.job).reduce((s, g) => s + openIn(d, g), 0) + 4 - (d.prospects ?? []).filter((p) => p.state !== 'open').length;

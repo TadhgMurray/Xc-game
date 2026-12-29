@@ -44,6 +44,6 @@ export const turnout = (d) => ({ n: d.tier === 'hs' ? Math.round(SF.worth(d, 'cr
 /** A coach they believe in stays through a bad year, and one they don't is gone after another. @param {Team} d @param {boolean} fired @param {boolean} met */
 export const sacked = (d, fired, met) => (fired && !DR.shielded(d)) || DR.fedUp(d, met);
 /** Moving on: what stays behind. */
-export const LEFT = { staff: undefined, staffOff: undefined, year: undefined, boss: undefined, inbox: undefined };
+export const LEFT = { staff: undefined, staffOff: undefined, year: undefined, boss: undefined, inbox: undefined, sc: undefined, rc: undefined };
 /** @param {Team} d @param {string} salt */
 export const luck = (d, salt) => new RNG(hashStr(`${d.seed}:${d.season}:${d.part ?? 'xc'}:${d.wi}:${salt}`));

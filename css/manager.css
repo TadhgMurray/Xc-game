@@ -80,3 +80,11 @@ table .sst { font-family: var(--text); }
 @media (max-width: 560px) { .cj-tops .frow > summary { grid-template-columns: minmax(0, 1fr) 14px; gap: 2px 12px; } .cj-tops .frow > summary b { white-space: normal; font-size: 22px; } .cj-tops .frow > summary span { grid-column: 1; grid-row: 2; } .cj-tops .frow > summary::after { grid-column: 2; grid-row: 1 / 3; } }
 .mt-trial { margin-top: 14px; display: grid; gap: 8px; }
 .tshout .label, .tshout > span:first-child, .tshout b { color: #aeb6d0; }
+/* scouting (ui/scouting.js), the hall of fame (ui/hall.js) and the race report (ui/raceReport.js) */
+.scout .dopts { margin-top: 10px; } .scout .plan small { display: block; margin-top: 6px; font-size: 14px; line-height: 1.3; }
+.known { margin-top: 4px; font-weight: 400; } .known > summary { cursor: pointer; font-size: 14px; color: var(--mute); padding: 6px 0; } .known p { margin: 2px 0; font-size: 14px; line-height: 1.35; } .known p.good { color: var(--good); } .known p.bad { color: var(--flag); }
+td .known { max-width: 300px; white-space: normal; font-family: var(--text); } @media (min-width: 901px) { td .known[open] { width: 205px; } }
+.sched.hof li { grid-template-columns: minmax(0, 1fr) auto; } .sched.hof .t small { display: block; } .facing p { margin: 6px 0 0; font-size: 15px; }
+.rr-f { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; } .rr-f li { border-left: 6px solid var(--quiet); padding: 2px 0 2px 10px; } .rr-f li.good { border-color: var(--good); } .rr-f li.bad { border-color: var(--flag); } .rr-f p { margin: 0; font-size: 17px; line-height: 1.35; } .rr-f small { display: block; font-size: 15px; color: var(--mute); margin-top: 2px; }
+.rr-t { width: 100%; border-collapse: collapse; } .rr-t th { font-size: 14px; text-align: left; font-weight: 600; padding: 4px 6px; border-bottom: 2px solid var(--ink); } .rr-t .r { text-align: right; } .rr-t td { padding: 5px 6px; border-bottom: 1px dashed #cbbf9e; font-variant-numeric: tabular-nums; } .rr-t td small { display: block; font-size: 13px; color: var(--mute); }
+.rr-t td.up { background: #d5e6c8; } .rr-t td.down { background: #f2d3c9; } @media (max-width: 560px) { .rr-t th, .rr-t td { padding: 5px 4px; font-size: 15px; } }

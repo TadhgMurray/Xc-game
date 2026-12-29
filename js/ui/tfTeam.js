@@ -25,6 +25,9 @@ import { venueName } from '../game/track.js';
 import { factsRow } from './facts.js';
 import { planHtml, planClick, amount } from './tfPlan.js';
 import { digestHtml, foldRow, wireFolds } from './digest.js';
+import { ballotHtml, hallBody, onHall } from './hall.js';
+import { look, looksLeft, noteOf, starsSeen } from '../game/tfScout.js';
+import * as AL from '../game/alumni.js';
 import { weekCls } from './careerTrack.js';
 import { onPage, bandPage, panel, tableHtml, tabBar, BIG, logHtml, footBar, plural, ask, q } from './pageKit.js';
 
@@ -230,7 +233,8 @@ function histTab(d) {
   const best = bestEver(d);
   const jobs = d.career.map((j, i) => `<tr><td>${dot(j.colors)}${esc(j.name)}</td><td>${C.jobName(j.job)}</td><td class="r">S${j.from}${d.career[i + 1] ? `–${d.career[i + 1].from - 1}` : ' on'}</td></tr>`).join('');
   const last = d.history.slice(-14).reverse().map((r) => `<tr><td class="pl">S${r.s}</td><td>${esc(r.meet)}</td><td class="r">${resText(d, r)}</td></tr>`).join('');
-  return `<div class="frows">${d.trophies.length ? foldRow('tt-tro', 'Trophies', String(d.trophies.length), `<div class="chips">${d.trophies.slice(-40).reverse().map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`, { force: false }) : ''}
+  const hall = hallBody(d);
+  return `<div class="frows">${hall ? foldRow('tt-hall', 'Hall of fame', String(AL.hall(d).length || ''), hall) : ''}${d.trophies.length ? foldRow('tt-tro', 'Trophies', String(d.trophies.length), `<div class="chips">${d.trophies.slice(-40).reverse().map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`, { force: false }) : ''}
     ${last ? foldRow('tt-last', 'Meets', '', tableHtml(['', 'Meet', ['', 'class="r"']], last, 'res')) : ''}${recs ? foldRow('tt-recs', 'Team records', '', tableHtml(['Event', 'Name', ['Mark', 'class="r"']], recs, 'res')) : ''}${best ? foldRow('tt-best', 'Best ever here', '', `<div class="frows cj-tops">${best}</div>`) : ''}
     ${years ? foldRow('tt-years', 'Goals', '', tableHtml(['Season', 'Team', 'Goal', 'Met'], years, 'res')) : ''}${foldRow('tt-jobs', 'Jobs', `Reputation ${d.rep}`, tableHtml(['Team', 'Job', ['Seasons', 'class="r"']], jobs, 'res'))}
     ${d.log.length ? foldRow('tt-log', 'Diary', '', logHtml(d.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : ''}</div>`;
@@ -373,17 +377,20 @@ const ANSWER = { signed: '<span class="tag green">Signed</span>', gone: '<span c
 function recruitPage(app, d, flash) {
   const G = C.groupsOf(d.job), left = C.offersLeft(d), P = d.prospects ?? [], mineG = d.job === 'head' && d.focus ? [d.focus] : G;
   const list = (/** @type {AnyGrp} */ g) => { const L = P.filter((p) => p.g === g), open = C.openIn(d, g); if (!L.length) return '';
-    return `<div><h3>${esc(grpName(g))}, ${open ? `${plural(open, 'place')} open` : 'full'}</h3>${tableHtml(['Name', ['Best', 'class="r"'], ['Coming', 'class="r"'], ''], L.map((p) => `<tr><td><b>${esc(`${p.first} ${p.last}`)}</b><br><small class="muted">${esc(p.ev ? evLabel(p.ev) : '')} </small>${stars(p.stars)}</td><td class="r num">${esc(p.mark ? markText(p.ev, p.mark, { tier: 'hs' }) : '')}</td><td class="r">${p.state === 'open' ? `${p.want}%` : ''}</td><td class="r">${p.state === 'open' ? `<button class="btn small" data-offer="${p.id}" ${open && left > 0 ? '' : 'disabled'}>Offer</button>` : ANSWER[p.state]}</td></tr>`).join(''), 'res')}</div>`; };
+    return `<div><h3>${esc(grpName(g))}, ${open ? `${plural(open, 'place')} open` : 'full'}</h3>${tableHtml(['Name', ['Best', 'class="r"'], ['Coming', 'class="r"'], ''], L.map((p) => `<tr><td><b>${esc(`${p.first} ${p.last}`)}</b><br><small class="muted">${esc(p.ev ? evLabel(p.ev) : '')} </small>${stars(starsSeen(p))}${p.seen ? `<br><small>${esc(noteOf(p))}</small>` : ''}</td><td class="r num">${esc(p.mark ? markText(p.ev, p.mark, { tier: 'hs' }) : '')}</td><td class="r">${p.state === 'open' ? `${p.want}%` : ''}</td><td class="r">${p.state === 'open' && !p.seen && looksLeft(d) ? `<button class="btn small" data-look="${p.id}">Watch</button> ` : ''}${p.state === 'open' ? `<button class="btn small" data-offer="${p.id}" ${open && left > 0 ? '' : 'disabled'}>Offer</button>` : ANSWER[p.state]}</td></tr>`).join(''), 'res')}</div>`; };
   const hs = d.tier === 'hs';
   bandPage(app, {
     crumbs: '<button class="btn ghost small" data-nav="home">← Menu</button>', title: hs ? 'Summer' : 'Recruiting', head: `<p class="lead">${esc(d.team.name)}, season ${d.season}.${hs ? '' : ` ${plural(Math.max(0, left), 'offer')} left.`}${d.job === 'head' && !hs ? ' Your coaches fill what you leave.' : ''}</p>`, screen: 'tf-recruit', style: 'display:grid;gap:22px',
-    body: `${flash ? digestHtml(flash) : ''}${hs ? staffIf(d) : `${[...mineG, ...G.filter((g) => !mineG.includes(g))].map(list).join('')}`}`,
+    body: `${flash ? digestHtml(flash) : ''}${ballotHtml(d) ? `<div class="panel"><h3>Hall of fame</h3>${ballotHtml(d)}</div>` : ''}${hs ? staffIf(d) : `${looksLeft(d) ? `<div class="chips" style="align-items:center"><span class="tag">${plural(looksLeft(d), 'look')} left</span><button class="btn small" data-x="small">Go to a small meet</button></div><p class="muted" style="margin:0">Their marks are what they are now. Watch one to see how much is left.</p>` : ''}`}${hs ? '' : `${[...mineG, ...G.filter((g) => !mineG.includes(g))].map(list).join('')}`}`,
     foot: footBar(`Season ${d.season}`, '', `<button class="btn dark" data-x="next" ${BIG}>Start the season</button>`),
   });
   const again = (/** @type {Flash | null} */ f) => { const el = /** @type {HTMLElement} */ (q('#scr-page')), y = el.scrollTop; recruitPage(app, d, f); el.scrollTop = y; };
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') return app.home();
     if (b.dataset.offer) { C.offer(d, b.dataset.offer); save(d); return again(null); }
+    if (b.dataset.look) { look(d, b.dataset.look); save(d); return again(null); }
+    if (b.dataset.x === 'small') { const p = C.smallMeet(d); save(d); app.toast(p ? `${p.first} ${p.last}, ${evLabel(p.ev)}. Nobody else was there.` : 'Nobody new worth an offer.'); return again(null); }
+    if (b.dataset.hof) { const t = onHall(d, b); if (t) { C.note(d, t, 'good'); app.toast(t); } save(d); return again(null); }
     if (b.dataset.x === 'next') { const lines = C.closeClass(d); save(d); UI.tab = 'week'; tfTeamScreen(app, d, { title: `Season ${d.season}`, lines }); }
   } });
 }

@@ -33,6 +33,9 @@ import { staffOf } from './staff.js';
 import * as OF from './office.js'; // the staff, the year's budget, the director and the inbox
 import { afterAway } from './budget.js';
 import { devFor, worth } from './staff.js';
+import * as SC from './scout.js'; // trips to watch recruits run
+import * as RC from './rivalCoach.js'; // the coaches of your rivals
+import { leave } from './alumni.js';
 import * as PC from './proClub.js'; // coaching a pro club: contracts, the sponsor, the clubs' season
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honors
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
@@ -70,11 +73,12 @@ setEye((d) => { if (!d.lineup) return null; const h = staffOf(d).assistant; retu
  *   th: HistEntry[], hrd: number, tactic: import('../sim/types.js').Tactic, rs?: number, rsUsed?: boolean,
  *   rsYrs?: number, buy: number, pers: import('./coaching.js').Pers, est: number, walk?: boolean,
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
- *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
+ *   offered?: boolean, scouted?: boolean, sct?: number, sctTop?: number, slow?: number, hid?: boolean, rv?: string, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
  *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number, t?: number }, est1?: number,
  *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean, nil?: number, deal?: PC.Deal, talks?: PC.Talks,
  *   nr?: number, tried?: number, snap?: import('./progress.js').Snap[], ys?: import('./seasonStats.js').YearRow[], wl?: import('./seasonStats.js').Work[] }} Member a runner on the roster (or a prospect); coaching.js
- *   fills in pers, buy, sore and est when a runner joins
+ *   fills in pers, buy, sore and est when a runner joins. sct: how often they've been watched, sctTop: what they could be, slow: seconds their listed time is off,
+ *   hid: nobody else lists them (scout.js); rv: the rival coach after them (rivalCoach.js)
  * @typedef {{ t: string, k?: string }} Line
  * @typedef {{ s: number, label: string, place: number, indiv?: boolean }} Trophy
  * @typedef {{ time: number, name: string, s: number, meet: string }} Rec
@@ -108,7 +112,9 @@ setEye((d) => { if (!d.lineup) return null; const h = staffOf(d).assistant; retu
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
  *   tac?: import('./tactics.js').Tac | null, rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top,
  *   within?: boolean, chem?: CH.Chem, funds?: UP.Funds, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number,
- *   staff?: import('./staff.js').Staff, staffOff?: { s: number, names: string[] }, year?: import('./budget.js').Year, boss?: import('./director.js').Boss, inbox?: import('./inbox.js').Box }} Dynasty
+ *   staff?: import('./staff.js').Staff, staffOff?: { s: number, names: string[] }, year?: import('./budget.js').Year, boss?: import('./director.js').Boss, inbox?: import('./inbox.js').Box,
+ *   sc?: import('./scout.js').Scouting, rc?: Record<string, import('./rivalCoach.js').Book>, alum?: import('./alumni.js').Alum[], hofS?: number }} Dynasty
+ *   sc: this year's scouting trips; rc: the record against each rival coach in recruiting; alum, hofS: who ran for you, and when the last hall of fame place was given
  *   staff, year, boss, inbox: who works for the coach, the year's big choices, what the director wants, and the messages (office.js)
  *   within: the cross country season of a coach with other groups too (coachFall.js)
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
@@ -842,7 +848,7 @@ export function meetSetup(d, meet) {
   if (us) { let n = 6 - seven.length; field.entrants = field.entrants.filter((e) => e.teamId !== 'nUSA' || n-- > 0); }
   return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], ...easyFor(meet, null, [d.seed, d.season, d.wi], d.team.id),
     scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined,
-    ...(solo.length ? {} : planned(d, field.entrants, field.teams, dist)) };
+    ...(solo.length ? {} : planned(d, field.entrants, field.teams, dist)), ...(solo.length || us ? {} : { rivalPlans: RC.plansFor(d, field.teams) }) };
 }
 /** How the coach wants it raced (tactics.js). @param {Dynasty} d @param {import('./tactics.js').Field['entrants']} entrants @param {import('./tactics.js').Field['teams']} teams @param {number} distance */
 const planned = (d, entrants, teams, distance) => { return { plan: tacPlan(d, { entrants, teams, distance }) ?? { teamId: d.team.id, k: /** @type {const} */ ('own'), live: true } }; };
@@ -1108,9 +1114,10 @@ export function beginOffseason(d) {
   d.phase = 'recruit';
   d.grads = grads.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
   d.left = left.map((a) => ({ name: fullName(a), ovr: ovr(a.a) }));
+  leave(d, ends ? grads.filter((a) => !a.deal?.to) : grads);
   const joined = d.tier === 'college' ? joinCommits(d) : [];
   const left0 = (d.prospects ?? []).filter((p) => !p.gone && !p.committed && !joined.includes(p));
-  d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : ends ? PC.market(d, rng, ends.up) : makeProspects(d, rng);
+  d.prospects = d.tier === 'college' ? [...left0, ...makeProspects(d, rng, true, true)] : SC.applySeen(d, ends ? PC.market(d, rng, ends.up) : makeProspects(d, rng), newFace(d));
   d.points = d.tier === 'college' ? 6 : 4;
   if (joined.length) note(d, `${joined.map(fullName).join(', ')} ${joined.length > 1 ? 'join' : 'joins'} the team.`, 'good');
   d.hist ??= [];
@@ -1209,6 +1216,20 @@ function makeProspects(d, rng, portalToo = true, portalOnly = false) {
   }
   return out.sort((a, b) => ovr(b.a) - ovr(a.a));
 }
+/** One more prospect, for a scouting trip to turn up (scout.js). @param {Dynasty} d @returns {(rng: Rng, up: number) => Member} */
+const newFace = (d) => (rng, up) => {
+  const all = [...d.prospects ?? []];
+  if (d.tier === 'pro') return PC.senior(rng, d, up, all);
+  const p = freshAthlete(rng, d, 1, (d.tier === 'college' ? (d.prestige - 75) * 0.2 - (yearsOf(d) === 2 ? JUCO_CLASS.off : 4) : (d.prestige - 60) * 0.15 - 5.5) + up, all);
+  p.from = d.region; p.interest = d.tier === 'hs' ? 1 : interest(d, p, rng);
+  return p;
+};
+/** A trip to watch them run. @param {Dynasty} d @param {number} i which of this week's meets */
+export function scoutTrip(d, i) {
+  const r = SC.go(d, i, newFace(d));
+  if (r) for (const l of r.lines.slice(0, 1)) note(d, l.t, l.k);
+  return r;
+}
 /** How keen a prospect is on the program. @param {Dynasty} d @param {Member} p @param {Rng} rng */
 function interest(d, p, rng) {
   // a big name draws everyone; the best prospects have the most choice
@@ -1251,7 +1272,7 @@ export function call(d, id) {
   const p = prospect(d, id);
   if (!p || d.points < 1 || p.called === weekKeyOf(d)) return false;
   d.points--; p.called = weekKeyOf(d);
-  p.interest = clamp((p.interest ?? 0) + 0.05 / (1 + 0.5 * (p.calls ?? 0)), 0, 0.97);
+  p.interest = clamp((p.interest ?? 0) + (SC.fits(d, p) ? 0.08 : 0.05) / (1 + 0.5 * (p.calls ?? 0)), 0, 0.97);
   p.calls = (p.calls ?? 0) + 1;
   return true;
 }
@@ -1273,18 +1294,21 @@ function recruitWeek(d, rng) {
     // a commit needs an offer, real interest, and a place still open next year
     if (p.offered && openNext(d) > 0 && (p.interest ?? 0) > 0.62 && rng.chance(((p.interest ?? 0) - 0.55) * 0.22)) {
       p.committed = true;
-      out.push({ t: `${fullName(p)} has committed to ${stop(d.team.name)}`, k: 'good' });
+      const over = RC.beat(d, p);
+      out.push({ t: `${fullName(p)} has committed to ${over ? `${d.team.name}${over}` : stop(d.team.name)}`, k: 'good' });
       note(d, `${fullName(p)} committed.`, 'good');
       continue;
     }
     // the best are recruited hardest, and go soonest
     const hot = clamp((ovr(p.a) - BASE_LEVEL.college + 14) / 14, 0, 1);
-    if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1))) {
+    if (rng.chance((0.01 + 0.04 * hot) * (1.15 - (p.interest ?? 0)) * (p.offered ? 0.7 : 1) * (p.hid ? 0.35 : 1))) {
       const t = rng.pick(others);
-      p.gone = t ? t[0] : 'another program';
+      p.gone = RC.taker(d, p) ?? (t ? t[0] : 'another program');
       if (p.offered || (p.interest ?? 0) > 0.45) out.push({ t: `${fullName(p)} committed to ${stop(p.gone)}`, k: 'bad' });
     }
   }
+  const x = RC.week(d);
+  if (x) out.push(x.line);
   UP.backFrom(d);
   return out;
 }
@@ -1297,6 +1321,7 @@ function joinCommits(d) {
 /** A prospect joins the roster. @param {Dynasty} d @param {Member} p */
 function signOn(d, p) {
   for (const k of /** @type {const} */ (['offered', 'interest', 'from', 'committed', 'called', 'calls', 'visited', 'gone'])) delete p[k];
+  SC.forget(p);
   p.scout = p.pot;
   d.roster.push(p);
 }
@@ -1311,7 +1336,7 @@ export function visit(d, id) {
   if (!p || p.visited || d.points < cost || d.tier === 'hs' || (inSeason && (d.visits ?? 0) <= 0)) return false;
   d.points -= cost; p.visited = true;
   if (inSeason) d.visits = (d.visits ?? 0) - 1;
-  p.interest = clamp((p.interest ?? 0) + 0.18, 0, 0.97);
+  p.interest = clamp((p.interest ?? 0) + (SC.fits(d, p) ? 0.24 : 0.18), 0, 0.97);
   return true;
 }
 /** Make or withdraw an offer; at most three more than the spots open. @param {Dynasty} d @param {string} id */

@@ -3,6 +3,9 @@
 // seasons, and the panels for honors, program records, rival programs and the lists.
 
 import { cashLine, nilButton, onProgram, programBody } from './program.js';
+import { scoutPanel, notesHtml } from './scouting.js';
+import { ballotHtml, coachLine } from './hall.js';
+import { listed } from '../game/scout.js';
 import { hasBudget } from '../game/upgrades.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { eventName, courseById } from '../data/courses.js';
@@ -327,7 +330,7 @@ export function rivalsPanel(d) {
   const row = (/** @type {{ id: string, kind: string }} */ r) => {
     const h = h2h[r.id] ?? { w: 0, l: 0 }, t = /** @type {{ colors?: string[] }} */ (D.teamName(d, r.id));
     const last = h.last ? `, last: ${h.last.won ? 'ahead' : 'behind'} at the ${esc(h.last.meet)}` : '';
-    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small></span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
+    return `<li><span class="wk"><span class="swatch" style="background:${t.colors?.[0] ?? '#888'};width:10px;height:18px"></span></span><span class="t">${esc(TM.rivalName(d, r.id))}<small>${esc(TM.rivalKind(d, r.kind) ?? '')}${last}</small>${coachLine(d, r.id)}</span><span class="rs"><b>${h.w}–${h.l}</b></span></li>`;
   };
   return panel(d.tier === 'pro' ? 'Rival clubs' : 'Rival programs', `<ul class="sched">${rv.map(row).join('')}</ul>`);
 }
@@ -356,7 +359,7 @@ export function athleteTrack(d, a) {
 export const potStars = (n) => '★'.repeat(n) + '<span style="opacity:.25">' + '★'.repeat(5 - n) + '</span>';
 let SORT = 'ovr';
 /** @type {Record<string, (a: Ath, b: Ath) => number>} */
-const RSORTS = { mpw: (a, b) => CO.mpw(b) - CO.mpw(a), fast: (a, b) => CO.est5k(a) - CO.est5k(b), int: (a, b) => (b.interest ?? 0) - (a.interest ?? 0) };
+const RSORTS = { mpw: (a, b) => CO.mpw(b) - CO.mpw(a), fast: (a, b) => CO.est5k(a) + (a.slow ?? 0) - CO.est5k(b) - (b.slow ?? 0), int: (a, b) => (b.interest ?? 0) - (a.interest ?? 0) };
 /** @param {number} n */
 const fresh = (n) => `${n} ${n === 1 ? 'freshman' : 'freshmen'}`;
 /** @param {number} i */
@@ -387,9 +390,9 @@ export function prospectTable(d, list) {
     if (isC) return prospectStatus(d, p);
     return pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : '';
   };
-  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under ? `<div>${seenHtml(d, p)}</div>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td>${under ? '' : `<td>${seenHtml(d, p)}</td>`}${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td>${partHtml(d, p, p.a[x.k], x.k)}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under ? `<div>${seenHtml(d, p)}</div>` : ''}${notesHtml(d, p)}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${interestBar(p, under)}</td>` : ''}<td class="r num">${listed(p)}</td>${under ? '' : `<td>${seenHtml(d, p)}</td>`}${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td>${partHtml(d, p, p.a[x.k], x.k)}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
   /** @type {(string | [string, string])[]} */
-  const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ...(under ? [] : [/** @type {[string, string]} */ (['Looks', 'title="Dark stars now, gray ones what they could be. A call or a visit makes it surer"'])]), ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, `title="${esc(x.label)}"`])), ...(under ? [] : [''])];
+  const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ...(under ? [] : [/** @type {[string, string]} */ (['Looks', 'title="Dark stars now, gray ones what they could be. The gray ones come when you have seen them race"'])]), ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, `title="${esc(x.label)}"`])), ...(under ? [] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
   const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => looks(d, b) - looks(d, a)));
   return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}`;
@@ -415,7 +418,7 @@ export function onProspectClick(app, d, b, again) {
 export function recruitTab(d) {
   const pros = d.prospects ?? [], live = pros.filter(D.live), com = pros.filter((p) => p.committed);
   const tag = 'class="tag" style="font-size:16px;padding:6px 10px"';
-  return `<div style="display:grid;gap:14px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, 'point')}</span><span ${tag}>${plural(d.visits ?? 0, 'visit')} left</span><span ${tag}>${com.length} committed, ${plural(D.openNext(d), 'spot')} still open next year</span></div>
+  return `<div style="display:grid;gap:14px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span ${tag}>${plural(d.points, 'point')}</span><span ${tag}>${plural(d.visits ?? 0, 'visit')} left</span><span ${tag}>${com.length} committed, ${plural(D.openNext(d), 'spot')} still open next year</span></div>${scoutPanel(d)}
     <p class="muted" style="margin:0;font-size:14px">5 points a week, 12 at most. A call is 1, once a week. A visit is 3, five a year.</p>
     ${prospectTable(d, [...live, ...com, ...pros.filter((p) => p.gone)])}</div>`;
 }
@@ -459,7 +462,7 @@ export function recruiting(app, d, grads, signed) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasBudget(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasBudget(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {

@@ -241,6 +241,14 @@ export function market(d, rng, up = []) {
   for (let i = 0; i < 5; i++) { const p = proRunner(rng, d, { level: BASE_LEVEL.pro + off * 0.8 + rng.normal(0, 3), age: rng.int(25, 31), avoid: out }); p.from = 'Between clubs'; put(p, {}); }
   return out.sort((a, b) => Number(!!b.talks?.mine) - Number(!!a.talks?.mine) || looks(d, b) - looks(d, a));
 }
+/** A senior from a small college nobody else has called, for a trip to turn up (scout.js). @param {import('../util.js').RNG} rng @param {Team} d @param {number} up @param {Member[]} avoid @returns {Member} */
+export function senior(rng, d, up, avoid) {
+  const p = proRunner(rng, d, { level: BASE_LEVEL.pro - 1 + offOf(d.prestige) * 0.6 + up, age: 22, avoid }), ask = Math.max(5, Math.round(worthOf(p) * 0.6));
+  p.from = String(rng.pick(COLLEGE_ROWS.filter((c) => ['D2', 'D3', 'NAIA'].includes(String(c[8]))))[0]);
+  p.talks = { ask, bid: ask, yrs: 2, clubs: [], senior: true };
+  p.interest = clamp(0.6 + (d.prestige - 70) / 110 + rng.normal(0, 0.07), 0.05, 0.95);
+  return p;
+}
 /** @param {Team} d */
 export const promised = (d) => (d.prospects ?? []).reduce((n, p) => n + (p.offered && !p.gone ? p.talks?.bid ?? 0 : 0), 0);
 /** Change what's on the table. @param {Team} d @param {string} id @param {'offer' | 'more' | 'less' | 'years'} what @returns {string} why not ('' when it's done) */
@@ -279,7 +287,7 @@ export function signAll(d, rng) {
   return { signed, lost, walk };
 }
 /** @param {Member} p */
-const clean = (p) => { for (const k of /** @type {(keyof Member)[]} */ (['talks', 'offered', 'interest', 'visited', 'scouted', 'committed', 'gone', 'from'])) if (k !== 'from') delete p[k]; };
+const clean = (p) => { for (const k of /** @type {(keyof Member)[]} */ (['talks', 'offered', 'interest', 'visited', 'scouted', 'committed', 'gone', 'from', 'sct', 'sctTop', 'slow', 'hid'])) if (k !== 'from') delete p[k]; };
 /** Another club is after one of yours. @param {Team} d @param {{ id: string }} a */
 const wooer = (d, a) => { const L = Object.keys(d.strength).sort(); return L[hashStr(`${d.seed}:${d.season}:${a.id}`) % L.length]; };
 /** A new contract in the middle of one: more money from next year, and a year longer. @param {Member} a @param {number} [by] */

@@ -52,6 +52,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {string} [relay]
  * @property {import('./guillotine.js').CutRule} [cuts] a guillotine race (CutRace): its rules
  * @property {import('./easyRace.js').EasyPlan} [easy] not run flat out by everyone (easyRace.js)
+ * @property {import('./teamPlan.js').TeamPlan[]} [rivalPlans] what other coaches told theirs (game/rivalCoach.js)
  * @property {import('./teamPlan.js').TeamPlan | null} [plan] a coach's plan for their runners (teamPlan.js)
  * @property {Wind|null} [wind]
  * @property {false} [weather] keep the weather fixed
@@ -270,6 +271,7 @@ export class Race {
     /** @type {boolean|undefined} */ this._prof = undefined;
     /** @type {string|undefined} */ this._uid = undefined;
     /** @type {import('./teamPlan.js').PlanState | null} the coach's plan, under way */ this.teamPlan = cfg.plan ? setPlan(this, cfg.plan) : null;
+    /** @type {import('./teamPlan.js').PlanState[]} the other coaches' */ this.rivalPlans = (cfg.rivalPlans ?? []).flatMap((p) => setPlan(this, p) ?? []);
     if (cfg.easy) easyOf(this); // (now, before a mode changes anyone's day: the same on every device)
     this.gridStart();
     this.log(introText(this), 'info');
@@ -674,6 +676,7 @@ export class Race {
     this.t += dt;
     if (this.onCourse) coachStep(this);
     if (this.teamPlan) planStep(this);
+    for (const st of this.rivalPlans) planStep(this, st);
     // settle finish order by exact time
     if (this._pendingFin > 0) {
       const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));

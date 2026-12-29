@@ -14,6 +14,8 @@ import { CLUB_GROUPS } from '../data/clubUps.js';
 import { contractsPanel, onContract } from './proClub.js';
 import { panel } from './pageKit.js';
 import { officePanels, onOffice } from './office.js';
+import { scoutPanel, onScout, onProgramPage } from './scouting.js';
+import { onHall } from './hall.js';
 
 /** @typedef {import('./pageKit.js').App} App @typedef {import('../game/manager.js').Dynasty} Dynasty @typedef {import('../game/manager.js').Member} Member */
 /** @typedef {import('../game/upgrades.js').UpKey} UpKey */
@@ -56,7 +58,8 @@ export function teamTab(d) {
 export function programBody(d) {
   const f = UP.funds(d), s = D.schoolNow(d);
   const from = f.in ? `<p class="muted" style="margin:6px 0 0">Last year: ${f.in.why.map(([t, n]) => `${esc(t)} ${money(n)}`).join(', ')}.</p>` : d.tier === 'pro' ? `<p class="muted" style="margin:6px 0 0">Your sponsor puts in ${money(sponsorSum(d))} at the end of the year, and the contracts come out of it.</p>` : '<p class="muted" style="margin:6px 0 0">More comes at the end of each year. Win and it\'s a lot more.</p>';
-  if (!UP.hasFunds(d)) return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div></div>`;
+  const look = onProgramPage(d) ? scoutPanel(d) : '';
+  if (!UP.hasFunds(d)) return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}${look}<div class="cols">${officePanels(d)}</div></div>`;
   const groups = Object.entries(d.tier === 'pro' ? CLUB_GROUPS : GROUPS).map(([g, label]) => {
     const rows = /** @type {[UpKey, { g: string, label: string, sub: string, is: string[] }][]} */ (Object.entries(UP.upsOf(d))).filter(([, u]) => u.g === g).map(([k, u]) => {
       const x = UP.nextLevel(d, k), n = UP.levelOf(d, k);
@@ -66,7 +69,7 @@ export function programBody(d) {
     const now = g === 'academics' ? ` <small>${s.acad}</small>` : g === 'campus' ? ` <small>${s.life}</small>` : '';
     return panel(`${label}${now}`, `<ul class="sched">${rows}</ul>`);
   }).join('');
-  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div><div class="cols">${d.tier === 'pro' ? contractsPanel(d) : ''}${groups}${nilPanel(d)}</div></div>`;
+  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}${look}<div class="cols">${officePanels(d)}</div><div class="cols">${d.tier === 'pro' ? contractsPanel(d) : ''}${groups}${nilPanel(d)}</div></div>`;
 }
 /** @param {Dynasty} d */
 function nilPanel(d) {
@@ -79,7 +82,8 @@ function nilPanel(d) {
 }
 /** A click on either page. @param {App} app @param {Dynasty} d @param {HTMLElement} b @param {() => void} [again] draw the page once more @returns {boolean} whether it was one */
 export function onProgram(app, d, b, again = () => {}) {
-  if (onOffice(app, d, b, again) || onContract(app, d, b)) return true;
+  if (onOffice(app, d, b, again) || onContract(app, d, b) || onScout(app, d, b)) return true;
+  if (b.dataset.hof) { const t = onHall(d, b); if (t) { D.note(d, t, 'good'); app.toast(t); } return true; }
   const { cap, up, nil, nilp } = b.dataset;
   if (cap) { const t = CH.nameCaptain(d, cap); if (t) D.note(d, t, ''); return true; }
   if (up) { const t = UP.buy(d, up); if (t) { D.note(d, `${t}. Paid for.`, 'good'); app.toast(t); } return true; }

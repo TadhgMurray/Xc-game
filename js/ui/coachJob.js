@@ -17,6 +17,7 @@ import { topOf, evOf } from '../game/seasonStats.js';
 import { eventsOf, isRedshirt } from '../game/managerTrack.js';
 import { seenHtml, starRow } from './seen.js';
 import { bandPage, footBar, onPage, panel, plural, q, tableHtml, BIG } from './pageKit.js';
+import { facingHtml } from './hall.js';
 import { foldRow, wireFolds } from './digest.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -124,9 +125,10 @@ function planPage(app, d, meet, f, way) {
   const jobs = `<ol class="cj-rows jobs">${seven.map((a) => `<li><button class="linkish" data-cj="who" data-id="${a.id}">${esc(shortName(a))}</button><span class="st">${starRow(S.starsOf(d, a).now)}</span><small>${esc(PERS[/** @type {keyof typeof PERS} */ (a.pers)]?.label ?? '')}</small>${pickJob(a)}</li>`).join('')}</ol>`;
   const rival = marks && rv ? `<label class="cj-l">Who to go with <select data-rival="1">${O.slice(0, 12).map((x) => `<option value="${esc(x.id)}" ${x.id === rv.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '';
   const sh = t.shout, shout = `<p style="margin:0 0 10px">One shout to all of them. They hear it if they're near your third runner, and it only goes out if you're behind where you should be. If you coach the race yourself, you can shout first.</p><div class="chips"><button class="chip ${sh ? '' : 'on'}" data-cj="sh" data-k="">Nothing</button>${TC.SHOUT_KINDS.map((x) => `<button class="chip ${sh?.k === x.k ? 'on' : ''}" data-cj="sh" data-k="${x.k}" aria-pressed="${sh?.k === x.k}">${esc(x.label)}</button>`).join('')}</div>${sh ? `<label class="cj-l" style="margin-top:12px">When <select data-at="1">${TC.SHOUT_AT.map((x) => `<option value="${x}" ${Math.abs(x - sh.at) < 0.05 ? 'selected' : ''}>${((x * D) / 1000).toFixed(1)} km</option>`).join('')}</select></label>` : ''}`;
+  const facing = facingHtml(d, f.teams);
   bandPage(app, {
     crumbs: `${backBtn(d)}<span class="tag">${esc(meet.name)}</span>`, title: 'How you race it', head: `<p class="lead">${esc(courseFor(meet.course).name)}. ${esc(lead)}.${O.length ? ` ${esc(O[0].name)} looks like the best team.` : ''}</p>`, screen: 'cj-plan', style: 'display:grid;gap:18px',
-    body: `<div class="cj-cols">${panel('The team', `<div class="dopts cj-plans">${plans}</div>${rival}`)}<div class="cj-side">${panel('Their own jobs', jobs)}${panel('If it goes wrong', shout)}</div></div>`,
+    body: `<div class="cj-cols">${panel('The team', `<div class="dopts cj-plans">${plans}</div>${rival}`)}<div class="cj-side">${panel('Their own jobs', jobs)}${panel('If it goes wrong', shout)}${facing ? panel('Coaches you know', facing) : ''}</div></div>`,
     foot: footBar(esc(TC.PLANS.find((p) => p.k === t.k)?.label ?? ''), Object.keys(t.jobs).length ? `${plural(Object.keys(t.jobs).length, 'job')}` : '', `<button class="btn dark" data-cj="back" ${BIG}>Done</button><button class="btn" data-cj="bell">${esc(theirs(d, 'plan'))}</button>`),
   });
   const again = () => { way.save(); stay(() => planPage(app, d, meet, f, way)); };

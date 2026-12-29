@@ -14,6 +14,8 @@ import * as UP from '../game/upgrades.js';
 import { bandPage, ask, onPage, panel, plural, BIG } from './pageKit.js';
 import { foldRow } from './digest.js';
 import { onProgram, programBody, cashLine } from './program.js';
+import { notesHtml } from './scouting.js';
+import { ballotHtml } from './hall.js';
 
 /** @typedef {import('./pageKit.js').App} App @typedef {import('./pageKit.js').Flash} Flash @typedef {import('../game/manager.js').Dynasty} Dynasty @typedef {import('../game/manager.js').Member} Member */
 const { money } = UP;
@@ -70,7 +72,7 @@ function manRow(d, p) {
   const t = p.talks;
   if (!t) return '';
   const k = PC.keen(p), id = p.id, from = t.senior ? `${esc(p.from ?? '')}. ` : '', others = t.clubs.map((c) => esc(clubById(c)?.short ?? '')).filter(Boolean);
-  return `<li class="deal${p.offered ? ' on' : ''}"><div class="t"><b>${esc(fullName(p))}</b> ${seenHtml(d, p)}<small>${from}Age ${p.age}. ${esc(does(p))}</small><small>Wants about ${money(t.ask)}. ${others.length ? `${others.length > 1 ? 'Clubs' : 'Club'} calling: ${list(others)}` : 'Nobody else is calling'}</small></div>
+  return `<li class="deal${p.offered ? ' on' : ''}"><div class="t"><b>${esc(fullName(p))}</b> ${seenHtml(d, p)}<small>${from}Age ${p.age}. ${esc(does(p))}</small><small>Wants about ${money(t.ask)}. ${others.length ? `${others.length > 1 ? 'Clubs' : 'Club'} calling: ${list(others)}` : 'Nobody else is calling'}</small>${notesHtml(d, p)}</div>
     <div class="bid"><button class="btn small" data-deal="less" data-id="${id}" aria-label="Less">−</button><b class="num">${money(t.bid)}</b><button class="btn small" data-deal="more" data-id="${id}" aria-label="More">+</button><button class="btn small" data-deal="years" data-id="${id}" title="How long">${plural(t.yrs, 'year')}</button></div>
     <div class="bid"><span class="bar" role="img" aria-label="${Math.round(k * 100)}%"><i style="width:${Math.round(k * 100)}%"></i></span><small>${odds(k)}</small>${p.visited ? '' : `<button class="btn small" data-visit="${id}" ${d.points < 1 ? 'disabled' : ''}>Show around</button>`}<button class="btn small ${p.offered ? 'dark' : 'go'}" data-deal="offer" data-id="${id}">${p.offered ? 'Offered' : 'Offer'}</button></div></li>`;
 }
@@ -82,7 +84,7 @@ export function market(app, d, signed) {
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`, title: 'Contracts',
     head: `<p class="lead">${plural(room, 'place')} open. The runners who stay are paid already.</p>`, style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${left && d.schoolTold !== d.season ? foldRow('mgr-school', 'The club', esc(left), clubPanel(d, true)) : ''}${foldRow('mgr-program', 'Staff and spending', cashLine(d), programBody(d))}
+    body: `${left && d.schoolTold !== d.season ? foldRow('mgr-school', 'The club', esc(left), clubPanel(d, true)) : ''}${foldRow('mgr-program', 'Staff and spending', cashLine(d), programBody(d))}${ballotHtml(d) ? foldRow('mgr-hof', 'Hall of fame', 'One place this year', ballotHtml(d)) : ''}
       <div class="chips" style="font-size:16px"><span class="tag">${money(cash)} to spend</span><span class="tag">${money(out)} offered</span><span class="tag">${plural(P.filter((p) => p.offered).length, 'offer')}</span><span class="tag">${plural(d.points, 'visit')} left</span></div>
       <div class="market">${part('Yours, out of contract', P.filter((p) => p.talks?.mine))}${part('Seniors out of college', P.filter((p) => p.talks?.senior))}${part('Between clubs', P.filter((p) => !p.talks?.mine && !p.talks?.senior))}</div>
       <div class="btn-row"><button class="btn go" id="sign" ${BIG}>Signing day</button></div>`,

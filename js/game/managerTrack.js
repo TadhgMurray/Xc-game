@@ -46,6 +46,7 @@ import { isOut, setOut, movesUp } from './scratches.js';
 import { timetable, startOf, runsFirst, tired } from './meetClock.js';
 import { guess } from './seen.js';
 import * as ST from './seasonStats.js';
+import { met } from './rivalCoach.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -779,6 +780,7 @@ function h2hAdd(d, id, won, meet, lines) {
   if (!kind) return;
   const vs = `${rivalName(d, id)} (${kind.toLowerCase()})`;
   lines.push({ t: `${won ? 'Ahead of' : 'Behind'} ${vs}. ${h.w}–${h.l} against them now.`, k: won ? 'good' : '' });
+  met(d, id, won, lines);
 }
 /** @param {Dynasty} _d @param {string} id @returns {string} */
 export function rivalName(_d, id) {

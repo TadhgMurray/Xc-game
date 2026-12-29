@@ -34,7 +34,7 @@ test('every message has four to six answers, reads right, and every answer to it
     IN.mailWeek(d, { on: true, summer: seed % 3 === 0, busy: false, meet: seed % 4 ? 'The Harvest Classic' : null, mid: seed % 6 === 0 });
     const ctx = D.officeOf(d);
     for (const m of IN.mailOf(d)) {
-      const key = d.inbox.list.find((/** @type {any} */ x) => x.id === m.id).k; if (met.has(key)) continue; met.add(key);
+      const key = d.inbox.list.find((/** @type {any} */ x) => x.id === m.id).k; if (met.has(key) || !here.includes(key)) continue; met.add(key);
       text(m.text); text(m.label); text(m.from); assert.ok(m.from, key); assert.match(O.inbox(d), /data-mail/);
       for (const o of m.opts) { text(o.say); text(o.sub); for (let j = 0; j < 4; j++) { const e = structuredClone(d); e.seed += j; const l = IN.answerMail(e, m.id, o.i, ctx); assert.ok(l, `${key} ${o.i}`); text(l.t); assert.ok(e.funds.cash >= 0); assert.equal(IN.answerMail(e, m.id, o.i, ctx), null, 'once'); } }
     }

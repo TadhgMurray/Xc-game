@@ -73,6 +73,7 @@ test('the trials pick the US team, and those runners race Worlds for the country
   }
   assert.ok(ran);
 });
+const MORE = await import('../js/data/moreMail.js').then((m) => ({ ...m.RIVAL_MAIL, ...m.ALUM_MAIL })); // (tests/clubhouse.test.js)
 test('every club message has four to six answers that all do what they say', () => {
   for (const k of CLUB_TOO) assert.ok(MAIL[k] && !MAIL[k].at, k);
   const all = [...Object.keys(CLUB_MAIL), ...CLUB_TOO], met = new Set(), base = club('PDC', 9);
@@ -84,7 +85,7 @@ test('every club message has four to six answers that all do what they say', () 
     if (seed % 3 === 0) d.part = 'outdoor'; if (seed % 7 === 0) IN.yearLetter(d);
     IN.mailWeek(d, { on: true, summer: seed % 5 === 0, busy: false, meet: seed % 4 ? 'Mayor\'s Cup' : null, mid: seed % 6 === 0 });
     for (const m of IN.mailOf(d)) {
-      const k = d.inbox.list.find((/** @type {any} */ x) => x.id === m.id).k; assert.ok(all.includes(k), k); if (met.has(k)) continue; met.add(k); text(m.text); assert.ok(m.from, k);
+      const k = d.inbox.list.find((/** @type {any} */ x) => x.id === m.id).k; if (k in MORE) continue; assert.ok(all.includes(k), k); if (met.has(k)) continue; met.add(k); text(m.text); assert.ok(m.from, k);
       for (const o of m.opts) { text(o.say); text(o.sub); for (let j = 0; j < 4; j++) { const e = structuredClone(d); e.seed += j; const l = IN.answerMail(e, m.id, o.i, D.officeOf(e)); assert.ok(l, k); text(l.t); assert.ok(e.funds.cash >= 0); assert.ok(e.roster.length >= d.roster.length - 1); } }
     }
   }

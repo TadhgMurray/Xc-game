@@ -33,7 +33,7 @@ export function assistant(d, a) {
 /** How often an athlete has been watched, in races: a week of training is worth a tenth of one. @param {Seen} a */
 export function watched(a) {
   const races = a.nr ?? a.th?.length ?? (a.prs ? Object.keys(a.prs).length : 0);
-  return races + (a.wks ?? 0) * 0.1 + (a.visited ? 2 : 0) + (a.calls ?? 0) * 0.5 + (a.tried ?? 0) * 1.5;
+  return races + (a.wks ?? 0) * 0.1 + (a.visited ? 2 : 0) + (a.calls ?? 0) * 0.5 + (a.tried ?? 0) * 1.5 + (/** @type {any} */ (a).sct ?? 0) * 4;
 }
 /** How far off a guess usually is, in rating points. @param {Seen} a @param {number} eye */
 const off = (a, eye) => (6.6 / Math.sqrt(1 + watched(a) * 0.8) + 0.5) * (1.16 - 0.08 * eye);
@@ -55,9 +55,12 @@ const SCALE = { hs: [26, 70], college: [44, 84], pro: [68, 95] };
 export function toStars(tier, v) { const [lo, hi] = SCALE[tier] ?? SCALE.college; return clamp(Math.round((0.5 + (4.5 * (v - lo)) / (hi - lo)) * 2) / 2, 0.5, 5); }
 /** Two an average guess is this close to can't be told apart. @param {Seen} a @param {number} [eye] @returns {0 | 1 | 2} */
 export function sureOf(a, eye = EYE) { const x = off(a, eye); return x > 4.2 ? 0 : x > 2.6 ? 1 : 2; }
+/** A recruit nobody from the program has watched: what they could be isn't known (scout.js). @param {any} a */
+const unseen = (a) => a.interest !== undefined && !a.sct && !a.tr && (!a.talks || !!a.talks.senior);
 /** @param {Of} d @param {Seen} a @param {{ real?: number, what?: string } & How} [o] real: another number than how good a runner they are @returns {Stars} */
 export function starsOf(d, a, { real, what = 'ovr', eye = eyeOf(d, a) } = {}) {
   const now = toStars(d.tier, guess(d, a, real ?? ovr(a.a), what, { eye }));
-  return { now, pot: Math.max(now, toStars(d.tier, guess(d, a, Math.max(a.pot, real ?? 0), 'pot', { eye }))), sure: sureOf(a, eye) };
+  if (unseen(a)) return { now, pot: now, sure: 0 };
+  return { now, pot: Math.max(now, toStars(d.tier, guess(d, a, Math.max(/** @type {any} */ (a).sctTop ?? a.pot, real ?? 0), 'pot', { eye }))), sure: sureOf(a, eye) };
 }
 export const SURE = /** @type {const} */ (['a guess so far', 'a fair idea', 'sure of it']);

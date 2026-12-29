@@ -10,7 +10,7 @@ import { shortName } from './athlete.js';
 /** @typedef {'plan' | 'own' | 'front' | 'with' | 'mark' | 'pull' | 'late'} JobKey plan: as the team; pull: set the pace for the others */
 /** @typedef {'up' | 'calm' | 'group' | 'go'} ShoutKey */
 /** who: a teammate's id (with), or which of the other team's runners, 1 to 7 (mark) @typedef {{ k: JobKey, who?: string | number }} Job */
-/** @typedef {{ teamId: string, k: PlanKey, rival?: string | null, jobs?: Record<string, Job>, shout?: { k: ShoutKey, at: number, always?: boolean } | null, live?: boolean }} TeamPlan at: m; live: a coach is there who may still shout */
+/** @typedef {{ teamId: string, k: PlanKey, rival?: string | null, jobs?: Record<string, Job>, shout?: { k: ShoutKey, at: number, always?: boolean } | null, live?: boolean, even?: number }} TeamPlan at: m; even: added to how it suits them all, so another coach's plan comes out about even over a season (game/rivalCoach.js); live: a coach is there who may still shout */
 /**
  * A runner's part in it. on: they do as told; f: how hard, against the even pace that would empty the tank at the line; fol: who they go
  * by; wait: they hold back for them too; to: until here, m; cap, low: the most and the least of an even pace it's worth; like: how it
@@ -63,6 +63,7 @@ export function setPlan(race, plan) {
     const job = jobs[r.ath.id], k = job && job.k !== 'plan' ? job.k : plan.k, p = part(k);
     r.job = p;
     if (k !== 'own' || job) p.like = (LIKES[k]?.[persOf(r)] ?? 0) * SUITS;
+    p.like += plan.even ?? 0;
     if (k !== 'own' && !rng.chance(heeds(told(r)))) { p.on = false; p.like = 0; st.deaf.push(r.ath.id); continue; }
     switch (k) {
       case 'own': break;
@@ -110,9 +111,8 @@ export function partPace(race, r, tgt, sus) {
   }
   return t;
 }
-/** Twice a second: who has company, where the front is, and the shout. @param {Race} race */
-export function planStep(race) {
-  const st = /** @type {PlanState} */ (race.teamPlan);
+/** Twice a second: who has company, where the front is, and the shout. @param {Race} race @param {PlanState} [st] another team's, by its own coach (game/rivalCoach.js) */
+export function planStep(race, st = /** @type {PlanState} */ (race.teamPlan)) {
   if (race.t < st.next) return;
   st.next = race.t + 0.5;
   const { ours } = st;

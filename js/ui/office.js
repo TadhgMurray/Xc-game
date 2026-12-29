@@ -74,7 +74,7 @@ export function yearPanel(d) {
 /** which job's short list is open @type {SF.Role | ''} */
 let HIRING = '';
 /** @param {SF.Hire} h */
-const about = (h) => `${small(SF.LEVEL[h.lvl])}${small(SF.goodAt(h).map(esc).join('. '))}`;
+const about = (h) => `${h.ran ? small('Ran for you') : ''}${small(SF.LEVEL[h.lvl])}${small(SF.goodAt(h).map(esc).join('. '))}`;
 /** Who works for you, and who could. @param {Dynasty} d */
 export function staffPanel(d) {
   const S = SF.staffOf(d), cash = funds(d).cash, w = SF.wages(d);
