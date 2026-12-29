@@ -93,7 +93,7 @@ export const TRACKS = [
     elev: [[0, 250], [400, 250]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
     stands: [[315.6, 400, 26, 16, 'open'], [115.6, 200, 26, 16, 'open']],
     theme: { sky: ['#9aa6b2', '#d9d8d0'], sun: [0.6, 0.3, '#ece6d6'], backdrop: 'stadium', back: '#9aa394',
-      trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.6, lights: true, board: 58 },
+      trees: 'summer', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.6, lights: true, board: 58 },
   },
   {
     id: 'hilmer', name: 'Hilmer Lodge Stadium', place: 'Walnut, California', country: 'USA', region: 'West',
@@ -116,7 +116,7 @@ export const TRACKS = [
     elev: [[0, 12], [400, 12]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
     stands: [[315.6, 400, 40, 26, 'open'], [0, 115.6, 36, 24, 'open'], [115.6, 200, 40, 26, 'open']],
     theme: { sky: ['#8c9cb0', '#d8d6cc'], sun: [0.6, 0.28, '#efe8d8'], backdrop: 'city', back: '#9aa3ab',
-      trees: 'poplar', grass: '#5f8a3f', rough: '#567f38', dirt: '#6d5846', crowd: 2.2, board: 258 },
+      trees: 'summer', grass: '#5f8a3f', rough: '#567f38', dirt: '#6d5846', crowd: 2.2, board: 258 },
   },
   {
     id: 'myers', name: 'Mike A. Myers Stadium', place: 'Austin, Texas', country: 'USA', region: 'South', track: true,
@@ -127,7 +127,7 @@ export const TRACKS = [
     elev: [[0, 178], [400, 178]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
     stands: [[315.6, 400, 30, 18, 'open'], [115.6, 200, 22, 12, 'open']],
     theme: { sky: ['#6fa2d8', '#efe4cc'], sun: [0.4, 0.24, '#fff3d4'], backdrop: 'citysmall', back: '#a9a68c',
-      trees: 'poplar', grass: '#6a8c3c', rough: '#7c8546', dirt: '#8a6a44', crowd: 1.4, heat: true, lights: true,
+      trees: 'summer', grass: '#6a8c3c', rough: '#7c8546', dirt: '#8a6a44', crowd: 1.4, heat: true, lights: true,
       board: 58 },
   },
   {
@@ -161,7 +161,7 @@ export const TRACKS = [
     elev: [[0, 3], [400, 3]], s: trackSections(9.76), features: [], landmarks: [], map: OVAL,
     stands: [[315.6, 400, 20, 12, 'grand']],
     theme: { sky: ['#6f9fd3', '#ece2cc'], sun: [0.7, 0.26, '#fff2d2'], backdrop: 'city', back: '#9aa7b4',
-      trees: 'poplar', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.0, heat: true, lights: true,
+      trees: 'summer', grass: '#5d8a3e', rough: '#557f38', dirt: '#6d5846', crowd: 1.0, heat: true, lights: true,
       board: 58 },
   },
   {
@@ -174,7 +174,7 @@ export const TRACKS = [
     stands: [[315.6, 400, 26, 18, 'grand'], [0, 115.6, 16, 11, 'open'], [115.6, 200, 26, 18, 'grand'],
       [200, 315.6, 16, 11, 'open']],
     theme: { sky: ['#8c9cae', '#dcd9cf'], sun: [0.65, 0.22, '#f2ecdc'], backdrop: 'citysmall', back: '#9ea39c',
-      trees: 'poplar', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, board: 258 },
+      trees: 'summer', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, board: 258 },
   },
   {
     id: 'louis2', name: 'Stade Louis II', place: 'Fontvieille, Monaco', country: 'MON', region: 'Europe', track: true,
@@ -199,7 +199,7 @@ export const TRACKS = [
     stands: [[315.6, 400, 32, 22, 'grand'], [0, 115.6, 20, 14, 'grand'], [115.6, 200, 24, 17, 'grand'],
       [200, 315.6, 20, 14, 'grand']],
     theme: { sky: ['#7fa5cf', '#e6e0d0'], sun: [0.4, 0.28, '#fff1d0'], backdrop: 'citysmall', back: '#98a296',
-      trees: 'poplar', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, lights: true, board: 258 },
+      trees: 'summer', grass: '#4f8a3c', rough: '#4a7f37', dirt: '#6d5846', crowd: 2.2, lights: true, board: 258 },
   },
 ];
 

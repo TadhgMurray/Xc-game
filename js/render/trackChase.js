@@ -7,12 +7,13 @@
 import { RNG, mix, shade, rgba, clamp, hashStr } from '../util.js';
 import { detourDepth } from '../sim/trackEvents.js';
 import { pitBarrier, standPush, waterPit } from './steeple.js';
+import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 import {
-  seatsFor, crowdAt, paintStand, paintAds, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, AD_COLS, SAND, MAT_BLUE,
+  seatsFor, crowdAt, paintStand, paintAds, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, adCols, SAND, MAT_BLUE,
   MAT_RED, SURFACE,
 } from './trackPaint.js';
 
@@ -31,7 +32,7 @@ import {
 /**
  * The camera behind, with what a track adds: the oval, the venue's look, an indoor hall's walls.
  * @typedef {ChaseCam0 & { sc: ChaseCam0['sc'] & { theme: Theme, gfx: string, W: number, pixel?: boolean,
- *   eyes?: boolean, staged?: unknown }, vergeW: (q: any) => number,
+ *   eyes?: boolean, staged?: unknown, dpr?: number }, laid?: boolean, cam?: { x: number, y: number }, vergeW: (q: any) => number,
  *   path?: (ctx: CanvasRenderingContext2D, pts: P3[]) => boolean,
  *   geom: Oval | null, indoor: boolean, hall?: { h: number, long: boolean, x0: number, x1: number, y0: number,
  *   y1: number } }} ChaseCam
@@ -50,8 +51,8 @@ function ovalOfView(view) {
  */
 /** What a venue keeps per camera. */
 /**
- * @typedef {{ stex: Map<string, StandTex>, ads?: Tex, planes?: Planes, inf?: Infield, marks?: Mark[],
- *   nums?: HTMLCanvasElement }} ViewCache
+ * @typedef {{ stex: Map<string, StandTex>, ads?: Tex[], planes?: Planes, inf?: Infield, marks?: Mark[],
+ *   nums?: HTMLCanvasElement, above?: HTMLCanvasElement, far?: import('./trackGround.js').Far }} ViewCache
  */
 /** @type {WeakMap<object, ViewCache>} */
 const CACHES = new WeakMap();
@@ -115,7 +116,7 @@ export function chaseStands(view, ctx, S, depth, edge) {
     if (st) {
       const kind = standKind(st), [o, h, near] = SEATS[kind], K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + st[2], st[3]], push) : null;
       if (K) {
-        const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.7 ? 0 : r > 0.35 ? 1 : 2;
+        const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.95 ? 0 : r > 0.48 ? 1 : r > 0.24 ? 2 : 3;
         // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
         const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6), tex = t.at(thin < 0.25 ? 0 : thin < 0.72 ? 1 : 2, mip), k = 1 / (1 << mip);
         if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [u0 * k, (u0 + len * PXM) * k], v: [tex.h, 0], w: K.w })) P.seats.set(a, K.Q);
@@ -123,7 +124,10 @@ export function chaseStands(view, ctx, S, depth, edge) {
     }
     const K = d < 150 ? cornersOf(view, edge, a, b, [o0, 0, o0, 1], push) : null;
     // (the boards read left to right as seen from the track)
-    if (K && layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex: adsTex(view), u: [TEXW - u0, TEXW - u0 - len * PXM], v: [48, 0], w: K.w })) P.wall.set(a, K.Q);
+    if (K) {
+      const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip);
+      if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [(TEXW - u0) * k, (TEXW - u0 - len * PXM) * k], v: [tex.h, 0], w: K.w })) P.wall.set(a, K.Q);
+    }
   }
   layer.end(ctx);
 }
@@ -147,7 +151,7 @@ function standTex(view, st) {
   /** @type {Map<number, Tex>} */ const made = new Map();
   /** @param {number} lv how empty @param {number} mip how much smaller */
   const at = (lv, mip) => {
-    const k = lv * 3 + mip, was = made.get(k);
+    const k = lv * 4 + mip, was = made.get(k);
     if (was) return was;
     const f = 1 / (1 << mip), [c, x] = canvas(Math.round(TEXW * f), Math.max(4, Math.round(hpx * f)));
     x.imageSmoothingQuality = 'high';
@@ -199,13 +203,16 @@ function bermTex(bx, ox, g, seed) {
     if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
   }
 }
-/** The padded wall's ad boards. @param {ChaseCam} view */
-function adsTex(view) {
-  const C = cacheOf(view);
-  if (C.ads) return C.ads;
+/** The padded wall's ad boards. @param {ChaseCam} view @param {number} mip how much smaller */
+function adsTex(view, mip) {
+  const C = cacheOf(view), L = (C.ads ??= []), was = L[mip];
+  if (was) return was;
   const [c, x] = canvas(TEXW, 48);
   paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
-  return (C.ads = texOf(c, x));
+  if (!mip) return (L[0] = texOf(c, x));
+  const [d, y] = canvas(TEXW >> mip, 48 >> mip);
+  y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, d.width, d.height);
+  return (L[mip] = texOf(d, y));
 }
 
 // ------------------------------------------------------------------ trackside
@@ -259,7 +266,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
   // the padded wall with ad boards, all the way around
-  if (wall) { if (!seats) P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(AD_COLS[Math.floor(lp / 5.5) % AD_COLS.length], d));
+  if (wall) { if (!seats) P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
   quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
 }
 /**
@@ -439,6 +446,7 @@ function lineW(view, ctx, pts, col, wid) {
  * @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @param {unknown} [_horizon] (unused)
  */
 export function chaseInfield(view, ctx, fog, _horizon) {
+  if (view.laid) { bedsOf(groundFor(view, ctx, fog)); infieldPit(groundFor(view, ctx, fog)); return; }
   const sc = view.sc, I = infieldOf(view), th = sc.theme, z = I.z + 0.005;
   // the curb's outline, projected and clipped at the near plane
   /** @type {P3[]} */
@@ -459,6 +467,36 @@ export function chaseInfield(view, ctx, fog, _horizon) {
   // the steeplechase water jump inside the second bend, when this race doesn't use it
   const S = !view.indoor && !sc.race.steeple ? waterJump(sc.course) : null;
   if (S && !S.out) infieldWater(G, S);
+}
+/** what the painters below share, for what stands on a ground already laid @param {ChaseCam} view @param {CanvasRenderingContext2D} ctx @param {Fog} fog @returns {Ground} */
+function groundFor(view, ctx, fog) {
+  const I = infieldOf(view);
+  return { view, ctx, I, fog, z: I.z + 0.005, surf: surfaceNow(view.sc, 0.6), fogP: (q, col) => { const c = view.proj(...q[0]); view.poly(ctx, q, c ? fog(col, c.d) : col); },
+    line: ([a0, c0, a1, c1], col, wid, dz = 0.01) => lineW(view, ctx, [[...W2(I, a0, c0), I.z + 0.005 + dz], [...W2(I, a1, c1), I.z + 0.005 + dz]], col, wid) };
+}
+/** @param {Ground} G */
+function infieldPit(G) { const { sc } = G.view, S = !sc.race.steeple ? waterJump(sc.course) : null; if (S && !S.out) waterPitOf(G, S); }
+/** The infield from straight above, all that is laid flat on its grass: what drawGround looks up. @param {ChaseCam} view @returns {{ field: HTMLCanvasElement, half: [number, number], far: import('./trackGround.js').Far }} */
+export function fieldFromAbove(view) {
+  const C = cacheOf(view), I = infieldOf(view), half = /** @type {[number, number]} */ ([I.sh + I.Rk + 1, I.Rk + 1]);
+  const fine = [];
+  if (!C.far) for (let p = 0; p < view.lap; p++) { const s = (((p - view.sc.track.offset) % view.lap) + view.lap) % view.lap; fine.push(view.side(view.at(s), -view.hw(Math.max(0, s)))); }
+  const far = (C.far ??= farFrom(I, fine));
+  if (C.above) return { field: C.above, half, far };
+  const w = view.sc.W * (view.sc.dpr || 1) > 1000 ? 4096 : 2048, h = Math.round((w * half[1]) / half[0]), [c, x] = canvas(w, h), k = w / (2 * half[0]);
+  /** @type {ChaseCam} */ const flat = /** @type {ChaseCam} */ (/** @type {unknown} */ ({ sc: view.sc, geom: view.geom, lap: view.lap, cam: { x: 0, y: 0 }, at: view.at.bind(view), side: view.side.bind(view), hw: view.hw.bind(view), z: view.z.bind(view), indoor: false,
+    proj: (/** @type {number} */ X, /** @type {number} */ Y) => { const dx = X - I.cx, dy = Y - I.cy; return { x: w / 2 + (dx * I.ux + dy * I.uy) * k, y: h / 2 + (dx * I.nx + dy * I.ny) * k, d: 1, k }; },
+    /** @param {CanvasRenderingContext2D} g @param {P3[]} pts @param {string} col */
+    poly(g, pts, col) { g.beginPath(); pts.forEach((p, i) => { const q = /** @type {Proj} */ (flat.proj(...p)); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); g.fillStyle = col; g.fill(); return true; } }));
+  const G = groundFor(view, x, (col) => col);
+  G.view = flat; G.surf = view.sc.course.surface ?? SURFACE;
+  G.fogP = (q, col) => { flat.poly(x, q, col); };
+  G.line = ([a0, c0, a1, c1], col, wid) => { x.strokeStyle = col; x.lineWidth = wid * k; x.beginPath(); x.moveTo(w / 2 + a0 * k, h / 2 + c0 * k); x.lineTo(w / 2 + a1 * k, h / 2 + c1 * k); x.stroke(); };
+  fieldFlat(G);
+  const S = !view.sc.race.steeple ? waterJump(view.sc.course) : null;
+  if (S && !S.out) waterPath(G, S);
+  C.above = c;
+  return { field: c, half, far };
 }
 /** the grass kept between the curb and the ends' track surface, how far past the middle of the infield that begins, m; the pole vault's lines in from the curb */
 const VERGE = 2.2, APRON = 2, VAULT = 10.2;
@@ -509,24 +547,34 @@ function landingBed(G, al, dir, ac, [deep, half, h, bar, post]) {
  * @param {Ground} G @param {number} Lmax
  */
 function fieldOutdoors(G, Lmax) {
-  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, th = view.sc.theme, white = (/** @type {number} */ d) => fog('#ffffff', d);
+  const { view, I, fogP } = G, th = view.sc.theme;
   const light = mix(th.grass, '#f6f1c4', 0.1); // the lighter stripes over the darker grass
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
+  fieldFlat(G); bedsOf(G);
+}
+/** What stands on it: the pole vaults' beds, the high jump's and the shot's stop board. @param {Ground} G */
+function bedsOf(G) {
+  const { I } = G, sh = I.sh, d2 = -sh - THROW.al;
+  for (const dir of [-1, 1]) landingBed(G, -dir * 24, -dir, dir * (I.Rk - VAULT), [6, 3, 0.8, 4.6, 5.4]);
+  landingBed(G, sh + 21, 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
+  block(G, [d2 + 1.07, d2 + 1.2, THROW.ac - 0.6, THROW.ac + 0.6], 0.1, '#e8e6df', '#f6f5f0');
+}
+/** What is laid flat on it. @param {Ground} G */
+function fieldFlat(G) {
+  const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, white = (/** @type {number} */ d) => fog('#ffffff', d);
   for (const q of apronsOf(I)) view.poly(ctx, q, fog(surf, 40));
   for (const dir of [-1, 1]) {
     const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end; // long and triple jump, well clear of the curb
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
-    for (const e of [-0.61, 0.61]) line([a0, c + e, a1, c + e], white(60), 0.05);
+    for (const e of [-0.61, 0.61]) line([a0, c + e, a1, c + e], white(60), view.laid === undefined ? 0.13 : 0.05);
     fogP(rectW(I, [Math.min(a1, ap), Math.max(a1, ap), c - 1.6, c + 1.6], 0.012), '#d9d6cd'); // (the pit's edging)
     fogP(rectW(I, [Math.min(a1, ap) + 0.12, Math.max(a1, ap) - 0.12, c - 1.48, c + 1.48], 0.014), SAND);
     for (let i = 1; i < 6; i++) line([a1 + dir * (0.5 + i * 1.35), c - 1.3, a1 + dir * (0.2 + i * 1.35), c + 1.3], shade(SAND, -0.12), 0.1, 0.012); // (raked)
     for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61], 0.016), '#f6f6f0');
     const v = dir * (Rk - VAULT), v0 = dir * 20, v1 = -dir * 24; // the pole vault, run the other way
     fogP(rectW(I, [Math.min(v0, v1), Math.max(v0, v1), v - 0.61, v + 0.61], 0.01), surf);
-    for (const e of [-0.61, 0.61]) line([v0, v + e, v1, v + e], white(60), 0.05);
-    landingBed(G, v1, -dir, v, [6, 3, 0.8, 4.6, 5.4]);
+    for (const e of [-0.61, 0.61]) line([v0, v + e, v1, v + e], white(60), view.laid === undefined ? 0.13 : 0.05);
   }
-  landingBed(G, sh + 21, 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
   // the javelin: two lines on the surface and the arc it is thrown from
   const j1 = -sh - 23, j0 = -sh + 3;
   fogP(rectW(I, [-sh - APRON - 0.1, j0, -2, 2], 0.01), surf);
@@ -541,7 +589,6 @@ function fieldOutdoors(G, Lmax) {
     lineW(view, ctx, discW(I, [d2, ac, r], { n: 16, z: 0.016 }), white(50), 0.06);
     for (const e of [-1, 1]) line([d2 + r, ac + e * r * sp, d2 + reach, ac + e * reach * sp], rgba('#ffffff', 0.55), 0.05);
   }
-  block(G, [d2 + 1.07, d2 + 1.2, THROW.ac - 0.6, THROW.ac + 0.6], 0.1, '#e8e6df', '#f6f5f0');
 }
 /**
  * The arena floor: the sprint straightaway down the middle, pole vault and long jump runways, a
@@ -602,7 +649,9 @@ function lightPool({ view, ctx, I, z }, al, ac) {
  * The steeplechase water jump when the race doesn't use it: the path of track surface off the oval and back between its lines, and the pit.
  * @param {Ground} G @param {import('./sceneryShared.js').WaterPlan} S
  */
-function infieldWater({ view, I, surf, fogP, ctx, fog }, S) {
+function infieldWater(G, S) { waterPath(G, S); waterPitOf(G, S); }
+/** along the lap and across from the curb, where the path off the oval goes @param {Ground} G */
+function waterPlace({ view, I }) {
   const off = view.sc.track.offset, L = view.lap, hw = view.hw(0);
   const Q = (/** @type {number} */ p) => view.at((((p - off) % L) + L) % L);
   /**
@@ -610,6 +659,11 @@ function infieldWater({ view, I, surf, fogP, ctx, fog }, S) {
    * @returns {P3}
    */
   const Lp = (a, d, l, h = 0.02) => [...view.side(a, -hw + d + l), I.z + h];
+  return { Q, Lp };
+}
+/** @param {Ground} G @param {import('./sceneryShared.js').WaterPlan} S */
+function waterPath(G, S) {
+  const { view, surf, fogP, ctx, fog } = G, { Q, Lp } = waterPlace(G);
   /** @type {P3[][]} */ const edges = [[], []];
   for (let p = S.a; p < S.b; p += 2) {
     const p2 = Math.min(S.b, p + 2), qa = Q(p), qb = Q(p2), da = detourDepth(S, p), db = detourDepth(S, p2);
@@ -619,7 +673,10 @@ function infieldWater({ view, I, surf, fogP, ctx, fog }, S) {
   }
   const c = view.proj(...Lp(Q(S.pW), -5, 1.8)), d = c?.d ?? 60;
   for (const e of edges) lineW(view, ctx, e, fog('#f1eee8', d), 0.05);
-  const dd = detourDepth(S, S.pW);
+}
+/** @param {Ground} G @param {import('./sceneryShared.js').WaterPlan} S */
+function waterPitOf(G, S) {
+  const { view, fogP } = G, { Q, Lp } = waterPlace(G), dd = detourDepth(S, S.pW);
   waterPit((l, u, h) => Lp(Q(S.pW + u), dd, l, h), (q, col) => fogP(q, col), view.sc.theme.sky[0], 0, 1);
 }
 
@@ -638,7 +695,7 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
   /** @param {number} l0 @param {number} l1 @param {string} col */
   const strip = (l0, l1, col) => view.poly(ctx, [edge(a, -a.hw + l0 * lwA, 0.025), edge(b, -b.hw + l0 * lwB, 0.025),
     edge(b, -b.hw + l1 * lwB, 0.025), edge(a, -a.hw + l1 * lwA, 0.025)], col);
-  if (d < 160) strip(0.12, 0.88, fog(shade(surfaceNow(sc, d / 70), -0.08), d));
+  if (d < 160 && !view.laid) strip(0.12, 0.88, fog(shade(surfaceNow(sc, d / 70), -0.08), d));
   const L = view.lap, pa = view.lapPos(a.s), len = b.s - a.s;
   const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // meters from a to lap position p
   if (d < 220) laneMarks(view, ctx, { a, b, d, edge, fog, lw: [lwA, lwB], ahead });
@@ -646,6 +703,7 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
     const u = ahead(pN);
     if (u < len && d <= 90) laneNumbers(view, ctx, edge, [a, a.s + u, lwA]);
   }
+  if (view.laid) return;
   // lane lines, stroked together; lane 1's inside line is the curb: white, raised, with a shadow inside it
   const kOf = (/** @type {number} */ k) => view.proj(...edge(a, -a.hw + k * lwA, 0.03))?.k ?? 1e6, k0 = kOf(1), k1 = kOf(nl);
   // (the head turned, or on a bend, those near the lens are seen across: as strips on the ground, for a stroke as thick as they are near came out as slabs)
@@ -744,6 +802,35 @@ export function chaseTrackGrain(view, ctx, cs) {
 }
 
 // ------------------------------------------------------------------ standing in the infield
+/** what the athletes keep warm in */ const SWEATS = ['#c8102e', '#2f6fc4', '#e0a520', '#2e8b57', '#8b8f98', '#e86a1c', '#6a4fa3'];
+/** who is on the infield @typedef {{ x: number, y: number, z: number, who: import('./sceneryShared.js').Fan }} Person */
+/** @type {WeakMap<object, { sc: unknown, wet: unknown, cold: unknown, L: Person[] }>} */ const PEOPLE = new WeakMap();
+/**
+ * The officials at the field events and the athletes waiting their turn, all well inside the curb. @param {ChaseCam} view @returns {Person[]}
+ */
+export function infieldPeople(view) {
+  const sc = /** @type {any} */ (view.sc), had = PEOPLE.get(view);
+  if (had && had.sc === sc.race && had.wet === sc.wet && had.cold === sc.cold) return had.L;
+  const I = infieldOf(view), seed = hashStr(sc.course.id), L = /** @type {Person[]} */ ([]);
+  /** @param {number} al @param {number} ac @param {boolean} official */
+  const put = (al, ac, official) => {
+    const m = seed % 9973 + L.length * 131, r = (/** @type {number} */ k) => hash(m, k), [x, y] = W2(I, al + r(1) - 0.5, ac + (r(2) - 0.5) * 0.8);
+    const kit = SWEATS[L.length % SWEATS.length];
+    L.push({ x, y, z: I.z, who: { ...sc.fan(m), sign: undefined, flag: null, cheer: 0, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && r(4) < 0.7 ? '#f4f1e8' : null } });
+  };
+  for (const dir of [-1, 1]) {
+    const c = dir * (I.Rk - JUMP.in), v = dir * (I.Rk - VAULT);
+    for (const [al, out] of [[JUMP.end - 6, 2.6], [13, 2.2]]) put(dir * al, c - dir * out, true); // at the sand
+    for (let i = 0; i < 5; i++) put(-dir * (29 + i * 2.6), c - dir * (2.4 + i % 2 * 1.3), false); // by the end of the runway
+    put(-dir * 21, v - dir * 3.4, true);
+    for (let i = 0; i < 4; i++) put(dir * (14 + i * 2.8), v - dir * (2.4 + i % 2 * 1.2), false);
+  }
+  const t = -I.sh - THROW.al;
+  put(t + 1, THROW.ac - 4, true); put(t + 14, THROW.ac - 7, true); put(t + 17, THROW.ac - 7.6, true);
+  for (let i = 0; i < 4; i++) put(t - 2 - i * 0.3, THROW.ac - 4 + i * 1.5, false);
+  PEOPLE.set(view, { sc: sc.race, wet: sc.wet, cold: sc.cold, L });
+  return L;
+}
 /** @typedef {{ s: number, k: 'cage' | 'wbar', noClip: true }} InfieldItem */
 /**
  * Things standing in the infield, sorted with the runners: the discus cage, and the water jump's

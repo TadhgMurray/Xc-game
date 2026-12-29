@@ -24,7 +24,7 @@ import { backdrop } from './chaseBaked.js';
 import { rnd as H1, pxLine } from './pixelGround.js';
 import { gateItems } from './cutGate.js';
 import { ropeHex } from './snow.js';
-import { drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
+import { spectator, drawHall, hay, mill, trackFinish, prop, fan, stake, rope, kmPost, kmBox, lamp, arch, ROPE, EX, inF, dropAt, underBridge,
   railings, labelSizes, edgeQuick } from './chaseProps.js';
 import { drawRunner, dropSun, sunClear } from './chaseRunner.js';
 import { aimFly } from './flyCam.js';
@@ -38,6 +38,8 @@ import { PROJ, SIDE, courseClearGrid, crowdBy } from './sceneryShared.js';
 import { crowdHere } from '../sim/crowd.js';
 import { coachFan, coachAt } from './coachFigure.js';
 import { chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems } from './trackScenery.js';
+import { infieldPeople, fieldFromAbove, infieldOf } from './trackChase.js';
+import { drawGround, groundOn } from './trackGround.js';
 import { groundKey, keptGround } from './groundStore.js';
 import { mtsacBed, mtsacTreeTries, mtsacFenced, xcSpecialVerge, xcSpecialSurface, mtsacItems, readyBeyond, worldFences } from './mtsacProps.js';
 import { GROUND_COL, aerialWorld } from './aerialWorld.js';
@@ -251,6 +253,7 @@ export class ChaseView {
   cam = { x: 0, y: 0, z: 0 };
   /** @type {ReturnType<typeof ovalOf> | null} */ geom = null;
   indoor = false;
+  /** whether a stadium's ground was put down at once this frame (layGround) */ laid = false;
   /** @type {ChaseScenery | null} */ scn = null;
   /** @type {Tree[][]} */ buckets = [];
   /** @type {Map<number, Tree[]>} a venue with a map: its trees, in cells of A_CELL meters (aKey) */ aTrees = new Map();
@@ -2160,6 +2163,7 @@ export class ChaseView {
       } else this.verge(F, S[j], S[j + 1]);
     }
     this.scn?.flushFar(ctx, 'field');
+    this.laid = trk && this.layGround(F);
     // mown stripes and the field-event areas; indoors the arena floor
     if (trk) chaseInfield(this, ctx, F.fog, F.horizon);
     for (let j = S.length - 2; j >= 0; j--) {
@@ -2228,11 +2232,19 @@ export class ChaseView {
           this.vedge(a, sd * (a.hw + u1), 0)], F.fog(shade(c, this.gradeShade(a.g)), d), true);
     }
   }
+  /** A stadium's whole ground at once, on the graphics card (trackGround.js). @param {Frame} F @returns {boolean} false: in strips, as indoors */
+  layGround(F) {
+    const { sc } = this, g = this.geom;
+    if (!g || g.bank || this.indoor || Math.abs(this.roll) > 1e-4 || !groundOn()) return false;
+    const { field, half, far } = fieldFromAbove(this), th = sc.theme, { fogD, fogK } = this.haze();
+    return drawGround(F.ctx, { I: infieldOf(this), cam: this.cam, rot: [this.cy_, this.sy_, this.cp_, this.sp_], F: this.F, c: [this.cx, this.cyS], lanes: g.lanes, laneW: g.laneW, horizon: F.horizon, bottom: F.H,
+      surf: sc.course.surface ?? SURF.track, grass: th.grass, sky: th.sky[1], wetSky: wetSky(sc), wet: trackWet(sc), fogD, fogK, field, half, far });
+  }
   /** One strip of a track. @param {Frame} F @param {Sample} a @param {Sample} b */
   trackStrip(F, a, b) {
     const ctx = F.ctx, d = depthOf(a, b), D = this.sc.track.D, race = this.sc.race;
     const wet = trackWet(this.sc), col = wet ? wetColor(this.sc.course.surface ?? SURF.track, wet, wetSky(this.sc), d / 70) : this.sc.course.surface ?? '';
-    this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(col, this.gradeShade(a.g)), d),
+    if (!this.laid) this.poly(ctx, this.band(a, b, 0, 0.02), F.fog(shade(col, this.gradeShade(a.g)), d),
         true);
     for (const s0 of [0, D]) if (a.s <= s0 && b.s > s0) this.whiteLine(F, s0, this.hw(s0 - 0.5), '#f4f1e8');
     // the finish line comes around every lap
@@ -2300,6 +2312,10 @@ export class ChaseView {
             { s, k: /** @type {'mast' | 'board'} */ (pr.k), p: pr.p });
       }
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
+      if (this._S?.length && !this.indoor && !this.sc.staged) for (const q of infieldPeople(this)) { // the officials and those waiting their turn
+        const f = this.ahead(q.x, q.y, 1);
+        if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (p && p.k > 1.2 && p.d > 2.5) spectator(this, ctx, p, q.who); } });
+      }
     } else this.courseItems(items, cs, sMax);
     if (race.sprint) items.push(...(sprintArt.ahead?.(this, cs, sMax) ?? []));
     if (race.steeple) items.push(...chaseItems(this, cs, sMax));

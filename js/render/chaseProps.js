@@ -485,7 +485,7 @@ const COLD = { cold: true }, WARM = { cold: false };
  * a spectator facing the course at p @param {View} v @param {Ctx} ctx @param {import('./chase.js').Proj} p @param
  * {import('./sceneryShared.js').Fan} who
  */
-function spectator(v, ctx, p, who) {
+export function spectator(v, ctx, p, who) {
   const sc = v.sc, o = sc.cold ? COLD : WARM;
   if (!sc.pp?.fan(ctx, p.x, p.y, p.k, who, sc.time, o)) drawSpectatorFront(ctx, p.x, p.y, p.k, who, sc.time, o);
 }

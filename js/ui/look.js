@@ -20,7 +20,7 @@ import { shownCareer } from '../game/records.js';
 
 // trees in the strip, by the course's tree type: the color the race draws them in, roughly
 /** @type {Record<string, string>} */
-const TREE = { autumn: '#9a5a2c', bare: '#6b5a4a', conifer: '#2f5a3a', eucalyptus: '#6f8466', palm: '#4f7a3a', poplar: '#4c7a34' };
+const TREE = { autumn: '#9a5a2c', bare: '#6b5a4a', conifer: '#2f5a3a', eucalyptus: '#6f8466', palm: '#4f7a3a', poplar: '#4c7a34', summer: '#4f7a34' };
 
 /**
  * CSS custom properties for a course's strip, as a style attribute value (escaped for HTML).

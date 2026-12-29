@@ -4,7 +4,7 @@
 // around the lap, and the soft light sprites under an indoor roof. Everything is seeded, so
 // nothing shimmers.
 
-import { RNG, clamp, hashStr } from '../util.js';
+import { RNG, clamp, hashStr, mix, shade } from '../util.js';
 import { ovalOf } from '../data/oval.js';
 import { eventPlan } from '../sim/trackEvents.js';
 import { SC3000 } from '../data/events.js';
@@ -23,6 +23,8 @@ export const SHIRTS = ['#2a2f3a', '#1e2230', '#3b3f47', '#55606e', '#e6e2d8', '#
   '#f2c230', '#4f86c0'];
 export const SKIN = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#5a3624', '#e5b48f'];
 export const AD_COLS = ['#1d3f8a', '#c8102e', '#f2f2f2', '#14532d', '#111111', '#f2c230', '#0f6e8c', '#e86a1c'];
+/** a venue's boards: its own three colors and white, in turn @param {number} seed */
+export const adCols = (seed) => { const n = Math.abs(seed | 0), D = ['#1d3f8a', '#14532d', '#111111', '#0f6e8c', '#2a2f3a'], B = ['#c8102e', '#1d3f8a', '#e86a1c', '#0f6e8c', '#7a1f2b']; return [D[n % 5], '#f2f2f2', D[n % 5], B[(n >> 3) % 5]]; };
 // made-up sponsor wordmarks: nothing real
 const WORDS = ['HARRIER', 'ATHLETICS', 'RUN CLUB', 'SPIKES', 'TRACK', 'TIMING', 'WATER', 'SPORT', 'STRIDE', 'PACE',
   'CITY BANK', 'RADIO'];
@@ -115,7 +117,7 @@ export function paintStand(x, o, ov = null) {
   }
   if (aw) { // stairs between the sections, with a handrail down the middle
     for (let sx = x0; sx < x0 + w; sx += secW) {
-      boxes(x, o.stair ?? '#9aa1a8', [sx, y0, aw, h]);
+      boxes(x, o.stair ?? '#7f868d', [sx, y0, aw, h]);
       x.fillStyle = 'rgba(0,0,0,0.22)';
       for (let r = 0; r < rows; r++) x.fillRect(sx, y0 + r * rh + rh * 0.8, aw, Math.max(0.6, rh * 0.2));
       if (aw > 3) boxes(x, 'rgba(235,238,240,0.7)', [sx + aw / 2 - 0.4, y0, 0.8, h]);
@@ -174,21 +176,23 @@ function crowdRow(x, ov, G, [R, r]) {
     const inAisle = aw && inSec < aw;
     const inVom = conc > 0 && r > conc && r <= conc + 3 && Math.abs(inSec - secW * 0.55) < 1.4 * pxm;
     if (inAisle || inVom || u > dens * (0.78 + 0.22 * hash(si + (G.seed | 0), 7))) continue;
-    person(x, [px, y, bw, rh], [u, dr, cs, ck], seatW >= 7);
+    person(x, [px, y, bw, rh], [u, dr, cs, ck], seatW >= 7, seats);
     if (ov && dr < drop) {
       boxes(ov, G.riserC, [px - 0.3, y + rh * 0.02, bw + 0.6, rh * 0.28]);
       boxes(ov, G.mosaic ? seats[0] : seats[si % seats.length], [px - 0.3, y + rh * 0.28, bw + 0.6, rh * 0.6]);
     }
   }
 }
+/** what someone wears, a third in the home colors and all of it less loud than a shirt in the hand: from across a stadium @param {string} c @param {string} home @param {number} r */
+const quiet = (c, home, r) => (r < 0.36 ? mix(shade(home, r < 0.18 ? 0.22 : -0.12), '#d8d4ca', r < 0.06 ? 0.7 : 0.06) : mix(c, '#4a4e57', 0.32));
 /**
  * Someone in a seat at (px, y), bw wide in a row rh tall, drawn by their random draws: big
  * enough to draw, shoulders, a head, some with a cap or dark hair; else two blocks.
  * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} at
- * @param {[number, number, number, number]} draws @param {boolean} big
+ * @param {[number, number, number, number]} draws @param {boolean} big @param {string[]} seats
  */
-function person(x, [px, y, bw, rh], [u, dr, cs, ck], big) {
-  const shirt = SHIRTS[Math.floor(cs * SHIRTS.length)], skin = SKIN[Math.floor(ck * SKIN.length)];
+function person(x, [px, y, bw, rh], [u, dr, cs, ck], big, seats) {
+  const shirt = quiet(SHIRTS[Math.floor(cs * SHIRTS.length)], seats[0], cs * 97 % 1), skin = SKIN[Math.floor(ck * SKIN.length)];
   if (!big) {
     boxes(x, shirt, [px, y + rh * 0.32, bw, rh * 0.56]);
     boxes(x, skin, [px + bw * 0.2, y + rh * 0.04, bw * 0.6, rh * 0.3]);
@@ -235,11 +239,12 @@ function standLight(c, G) {
  */
 export function paintAds(x, [x0, y0, w, h], { pxm, seed, hz = (c) => c, boardM = 6 }) {
   const R = new RNG(seed | 0);
-  let px = x0, i = Math.floor(R.range(0, AD_COLS.length));
+  const cols = adCols(seed);
+  let px = x0, i = Math.floor(R.range(0, cols.length));
   x.save(); x.beginPath(); x.rect(x0, y0, w, h); x.clip();
   while (px < x0 + w) {
     const bw = Math.max(30, boardM * pxm * R.range(0.85, 1.2));
-    const col = AD_COLS[i % AD_COLS.length], light = col === '#f2f2f2' || col === '#f2c230';
+    const col = cols[i % cols.length], light = col === '#f2f2f2' || col === '#f2c230';
     boxes(x, hz(col), [px, y0, bw - 1, h]);
     boxes(x, 'rgba(0,0,0,0.35)', [px + bw - 1, y0, 1, h]);
     boxes(x, 'rgba(255,255,255,0.14)', [px, y0, bw - 1, Math.max(1, h * 0.12)]);
@@ -249,7 +254,7 @@ export function paintAds(x, [x0, y0, w, h], { pxm, seed, hz = (c) => c, boardM =
       return R.next() < 0.25 ? '#f2c230' : '#ffffff';
     }, hz);
     else boxes(x, hz(light ? '#16243b' : '#ffffff'), [px + bw * 0.25, y0 + h * 0.4, bw * 0.5, Math.max(1, h * 0.22)]);
-    px += bw; i += 1 + Math.floor(R.range(0, 3));
+    px += bw; i += 1;
   }
   x.restore();
 }
@@ -260,7 +265,7 @@ export function paintAds(x, [x0, y0, w, h], { pxm, seed, hz = (c) => c, boardM =
  * @param {string} word @param {() => string} ink @param {(col: string) => string} hz
  */
 function adWord(x, [px, y0, bw, h], word, ink, hz) {
-  let fs = h * 0.62;
+  let fs = h * 0.8;
   x.font = `800 ${fs}px "Barlow Condensed", sans-serif`;
   const tw = x.measureText(word).width;
   if (tw > bw * 0.82) {

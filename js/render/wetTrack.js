@@ -2,10 +2,10 @@
 // A stadium's track in the rain, on the canvas (a track or a road within a cross country course is drawn in 3D: wetGround.js, and this is to
 // look as that does): the rubber goes darker and shines with the sky the flatter it is looked along, with the boards, the stands and the
 // runners in it and a few small puddles. No mud, and nothing on a dry day or under a roof.
-import { clamp, mix, shade } from '../util.js';
+import { clamp, hashStr, mix, shade } from '../util.js';
 import { hash } from './sceneryShared.js';
 import { standAt, standKind } from './stadium.js';
-import { AD_COLS } from './trackPaint.js';
+import { adCols } from './trackPaint.js';
 import { wetness } from './wetGround.js';
 
 /** @typedef {import('./scene.js').Scene} Scene */
@@ -47,6 +47,7 @@ const STAND = { berm: '#6b7f55', bleach: '#9aa1a8', open: '#6a6f78', grand: '#4a
 export function standsBelow(v, F) {
   const { sc } = v, wet = trackWet(sc), { ctx, S, edge } = F;
   if (wet < 0.05) return;
+  const boards = adCols(hashStr(sc.course.id) + 3);
   // (only on the track and its apron)
   const clip = new Path2D();
   let any = false;
@@ -73,7 +74,7 @@ export function standsBelow(v, F) {
     const lp = v.lapPos(a.s), st = standAt(sc.course, lp), kind = st ? standKind(st) : 'none';
     // (clearest at its foot: a third of it three times over, the next twice; one path each, or they'd be one shape)
     if (st) for (let i = 1; i <= 3; i++) put(`${i}${STAND[/** @type {'open'} */ (kind)] ?? STAND.open}`, a, b, 3.5, 1, 3.5 + (st[2] * i) / 3, 1 + ((st[3] - 1 + (kind === 'grand' ? 5 : 0)) * i) / 3);
-    for (let i = 1; i <= 3; i++) put(`${i}${AD_COLS[Math.floor(lp / 5.5) % AD_COLS.length]}`, a, b, 3.5, 0, 3.5, 1);
+    for (let i = 1; i <= 3; i++) put(`${i}${boards[Math.floor(lp / 5.5) % 4]}`, a, b, 3.5, 0, 3.5, 1);
   }
   ctx.globalAlpha = LAYER * wet;
   for (const [col, P] of by) { ctx.fillStyle = col.slice(1); ctx.fill(P); }
