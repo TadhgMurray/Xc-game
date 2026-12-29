@@ -62,7 +62,7 @@ test('a US team or a podium on the track brings a contract, once, and no more th
     return c;
   };
   const a = at(0, 0); ran(a, { key: 'tbislett', meet: 'Bislett Games', event: 1500, time: 212, place: 3 }); K.endPart(a);
-  assert.equal(a.pro?.end?.lvl, 1); assert.match(trackEndHtml(a), /3rd in the 1500 m at the Bislett Games.*offers you \$15,000/s);
+  assert.equal(a.pro?.end?.lvl, 1); assert.match(trackEndHtml(a), /3rd in the 1500 m at the Bislett Games.*counts the same.*clubs want you/s);
   const b = at(2, 1); b.trophies.push(/** @type {any} */ ({ s: b.season, tier: 'pro', track: true, title: 'US Championships', place: 1, label: 'US team, the 1500 m' })); K.endPart(b);
   assert.equal(b.pro?.end?.lvl, 3); assert.match(String(b.pro?.end?.track), /^You made the US team in the /);
   const c = at(1, 2); ran(c, { key: 'tpre', meet: 'Prefontaine Classic', event: 1500, time: 212, place: 1 }); K.endPart(c); K.endPart(c);

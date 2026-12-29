@@ -349,8 +349,10 @@ function teamCoach(d, g) {
   const tired = group.length ? group.reduce((s, a) => s + a.fatigue, 0) / group.length : 0;
   let focus = opts[(e.week + 1) % opts.length];
   if (g === 'jv' && ph !== 'base') focus = e.week % 2 ? 'base' : 'threshold';
+  const rest = opts.includes('track') && W.easeNow(d, group);
+  if (rest) focus = 'base';
   if (tired > 1.1) focus = 'recovery';
-  const miles = Math.round((M.def * (g === 'jv' ? 0.85 : PHASE_MILES[ph])) / 5) * 5;
+  const miles = Math.round((M.def * (g === 'jv' ? 0.85 : PHASE_MILES[ph]) * (rest ? W.EASE : 1)) / 5) * 5;
   const mi = focus === 'recovery' ? Math.round((miles * 0.7) / 5) * 5 : miles;
   return { focus, miles: clamp(mi, M.min, M.max), swaps: {},
     doubles: miles >= M.ref * 0.95, through: e.type === 'meet' && !e.meet.champ && ph === 'base' && g === 'v' };

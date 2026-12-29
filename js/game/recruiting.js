@@ -20,14 +20,21 @@ import { tfScore, groupSpot, groupCard } from './tfCareer.js';
  * @typedef {{ id: number, s: number, w: number, read: boolean, kind: MsgKind, pid: string | null, title: string,
  *   text: string, in?: 'indoor' | 'track' }} Msg   `in`: whose weeks `w` counts, if not cross country's (0: after the season)
  * @typedef {{ schol: import('./career.js').Schol, s: number, year: number, late?: boolean }} Offer
- * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[] }} Visit
+ * @typedef {{ s: number, spot: number, of: number, upgraded: boolean, offered: boolean, lines?: string[],
+ *   know?: import('../data/visitScenes.js').Know[], liked?: number, cut?: boolean }} Visit   know: what you found out (visit.js; a visit without it told you everything)
  * @typedef {{ interest: Record<string, number>, offers: Record<string, Offer>, visits: Record<string, Visit>,
  *   letters: Record<string, boolean>, inbox: Msg[], visitsLeft: number, committed: string | null, seq: number,
- *   signed?: string | null, signingDone?: boolean, w?: 2, wrote?: Partial<Record<string, number>> }} Recruit   w: begun since every college
- *   was in the game (radar); wrote: the colleges you wrote to, and in which season
+ *   signed?: string | null, signingDone?: boolean, w?: 2, wrote?: Partial<Record<string, number>>,
+ *   came?: { k: string, ids: string[] }, eyes?: { pid: string, key: string, s: number }, liked?: Partial<Record<string, number>>,
+ *   trip?: import('./visit.js').Trip, away?: string, scenes?: string[] }} Recruit   w: begun since every college
+ *   was in the game (radar); wrote: the colleges you wrote to, and in which season; eyes: whose coach is at your next race, and which
+ *   (coachSaw.js); came: who has come this part of the season; liked: what a coach thinks of you besides your running, from what they saw and from your visit;
+ *   trip: the visit you're on; away: the last weekend you were on one; scenes: what has come up on them (visit.js)
  */
 
 export const VISITS = 5;
+/** what visit.js adds @type {{ week?: (c: Career) => unknown }} */
+export const hooks = {};
 /** @type {Record<string, number>} */
 const SCHOL_RANK = { full: 3, need: 2.5, partial: 2, none: 1 };
 /** Best program first, for your sex. @param {Career} c @returns {(a: Program, b: Program) => number} */
@@ -108,8 +115,8 @@ function lookers(c, when) {
   return [...list];
 }
 
-/** @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
-function msg(c, m) {
+/** Something new in the inbox. @param {Career} c @param {Partial<Msg> & { title: string, text: string }} m */
+export function post(c, m) {
   const r = ensureRecruit(c);
   const w = c.sched.at(c.wi)?.week ?? 0;
   r.inbox.unshift({ id: ++r.seq, s: c.season, w, ...(w && c.part === 'track' ? { in: isIndoor(c) ? 'indoor' : 'track' } : {}), read: false,
@@ -229,7 +236,7 @@ export const recruitStars = (s) => 1 + [55, 66, 77, 88].filter((x) => s >= x).le
 // The score a program needs to see before it recruits you (each recruits for its own men's or
 // women's team; schools close to home have a small edge).
 /** @param {Career} c @param {Program} p */
-const wantScore = (c, p) => prestigeOf(p, c.sex) - 10 - (isLocal(c.region, p.region) ? 2 : 0);
+export const wantScore = (c, p) => prestigeOf(p, c.sex) - 10 - (isLocal(c.region, p.region) ? 2 : 0);
 // not every program has a spot for your class
 /** @param {Career} c @param {Program} p */
 const hasNeed = (c, p, salt = 'class') => hashStr(`${c.seed}:${p.id}:${salt}`) % 100 < 55;
@@ -244,8 +251,17 @@ function interestTarget(c, p, s) {
   // Division II, III and NAIA coaches recruit the runners Division I passes over, and don't waste
   // letters on the ones they know they can't get
   if (p.div !== 'D1' && m > 22) return Math.max(0, 100 - (m - 22) * 12);
-  const t = clamp(38 + m * 5.5, 0, 100);
+  const t = clamp(38 + m * 5.5 + (ensureRecruit(c).liked?.[p.id] ?? 0), 0, 100);
   return hasNeed(c, p) ? t : Math.min(t, 45);
+}
+
+/** the most a coach's opinion of you moves their interest */
+const LIKED = 15;
+/** A coach thinks more of you, or less: their interest moves now, and stays moved. @param {Career} c @param {string} pid @param {number} d */
+export function moved(c, pid, d) {
+  const r = ensureRecruit(c), was = r.liked?.[pid] ?? 0;
+  (r.liked ??= {})[pid] = +clamp(was + d, -LIKED, LIKED).toFixed(1);
+  r.interest[pid] = +clamp((r.interest[pid] || 0) + d, 0, 100).toFixed(2);
 }
 
 /** The scholarship a margin over what a program wants earns. @param {number} m @returns {'full'|'partial'|'none'} */
@@ -283,7 +299,7 @@ function pitch(c, entry) {
 }
 
 /** @param {Career} c @param {Program} p */
-const coachSays = (c, p) => `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`;
+export const coachSays = (c, p) => `Coach ${coachOf(c, p).split(' ').slice(1).join(' ')}`;
 
 /**
  * Called once a week in high school (sophomore year on). Returns news lines.
@@ -294,6 +310,7 @@ export function recruitWeek(c, entry = null) {
   if (c.tier !== 'hs' || c.year < 2) return [];
   const r = ensureRecruit(c);
   if (r.signed) return [];
+  hooks.week?.(c); // (a visit you never finished is over)
   const s = recruitScore(c);
   const news = letters(c, r, s, entry);
   if (c.year >= 3 && !r.committed) news.push(...watchCall(c, r));
@@ -309,10 +326,15 @@ function watchCall(c, r) {
   const e = c.sched.at(c.wi + 1);
   if (e?.type !== 'meet' || !(e.meet.champ || e.meet.big)) return [];
   if (e.meet.needs && !c.qual[e.meet.needs]) return []; // (they said they'd watch you at a Nationals you'd missed)
-  const p = radar(c).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id))
+  // (your own career: a coach comes once in a part of the season, and two of them at most)
+  const own = !c.mp && !c.coached, now = `${c.season}:${c.part ?? 'xc'}${isIndoor(c) ? ':in' : ''}`, came = r.came?.k === now ? r.came.ids : [];
+  if (own && came.length >= (isIndoor(c) ? 1 : 2)) return [];
+  const p = radar(c).filter((q) => (r.interest[q.id] || 0) >= 45 && !lookup(r.offers, q.id) && !(own && came.includes(q.id)))
     .sort(byPrestige(c)).at(0);
   if (!p) return [];
-  msg(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`,
+  r.eyes = { pid: p.id, key: e.meet.key, s: c.season };
+  if (own) r.came = { k: now, ids: [...came, p.id] };
+  post(c, { kind: 'call', pid: p.id, title: `${p.name} will be watching`,
     text: `${coachSays(c, p)} will be at the ${e.meet.name}.` });
   return [`${p.name} will watch you at the ${e.meet.name}.`];
 }
@@ -336,14 +358,14 @@ function letters(c, r, s, entry) {
   fresh.sort(byPrestige(c));
   const say = pitch(c, entry);
   const news = fresh.slice(0, 3).map((p) => {
-    msg(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`,
+    post(c, { kind: 'letter', pid: p.id, title: `${p.name} is interested`,
       text: `${coachSays(c, p)} sent a recruiting questionnaire: "${say}"` });
     return `${p.name} sent you a recruiting letter.`;
   });
   const rest = fresh.slice(3).map((p) => p.name);
   if (rest.length) {
     const more = rest.length === 1 ? 'one more program' : `${rest.length} more programs`;
-    msg(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${stop(rest.join(', '))}` });
+    post(c, { kind: 'letter', title: `${more[0].toUpperCase()}${more.slice(1)} wrote`, text: `${rest.length === 1 ? 'A letter' : 'Letters'} from ${stop(rest.join(', '))}` });
     news.push(`${rest.length === 1 ? 'A letter' : 'Letters'} from ${more}.`);
   }
   return news;
@@ -359,9 +381,9 @@ function makeOffers(c, s, threshold, late = false) {
     // once a recruit has plenty of offers, only programs better than all of them still offer
     const have = Object.keys(r.offers).flatMap((id) => programById(id) ?? []);
     if (have.length >= offerCap(s) && have.some((q) => prestigeOf(q, c.sex) >= prestigeOf(p, c.sex))) continue;
-    const kind = scholFor(p, schol(s - wantScore(c, p)));
+    const kind = scholFor(p, schol(s - wantScore(c, p) + (r.liked?.[p.id] ?? 0) / 4));
     r.offers[p.id] = { schol: kind, s: c.season, year: c.year, late };
-    msg(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`,
+    post(c, { kind: 'offer', pid: p.id, title: `Offer: ${p.name}`,
       text: `${scholLabel(kind)}. ${c.grp ? '' : `${PHILOSOPHY[p.phil].label}, `}${conferenceOf(p).name}${p.div !== 'D1' ? ` (${DIVISIONS[p.div].label})` : ''}.` });
     out.push(`${p.name} offered you a spot, ${scholLabel(kind).toLowerCase()}.`);
   }
@@ -413,7 +435,7 @@ function rivalCommits(c) {
       .sort(byPrestige(c)).slice(0, 4);
     const p = pool.length ? rng.pick(pool) : all[rng.int(0, all.length - 1)];
     rv.commit = p.id;
-    msg(c, { kind: 'news', pid: p.id, title: 'Rival commits',
+    post(c, { kind: 'news', pid: p.id, title: 'Rival commits',
       text: `Your rival ${fullName(rv.ath)} has committed to ${stop(p.name)}` });
     return `Your rival ${fullName(rv.ath)} committed to ${stop(p.name)}`;
   });
@@ -448,7 +470,7 @@ export function takeVisit(c, pid) {
   const now = scholLabel(lookup(r.offers, pid)?.schol).toLowerCase();
   if (rep.upgraded) lines.push(`They improved the offer to ${now}.`);
   if (rep.offered) lines.push(`They offered ${now}.`);
-  msg(c, { kind: 'visit', pid, title: `Official visit: ${p.name}`, text: lines.join(' '), read: true });
+  post(c, { kind: 'visit', pid, title: `Official visit: ${p.name}`, text: lines.join(' '), read: true });
   rep.lines = lines;
   return rep;
 }
@@ -458,7 +480,7 @@ export function takeVisit(c, pid) {
  * @param {Career} c @param {Program} p @param {number} m how far you are over what they want @param {RNG} rng
  *   @param {Visit} rep
  */
-function visitOffer(c, p, m, rng, rep) {
+export function visitOffer(c, p, m, rng, rep) {
   const r = c.recruit, o = lookup(r.offers, p.id);
   if (o && o.schol !== 'full' && o.schol !== 'need' && m + rng.range(0, 5) >= (o.schol === 'none' ? 4 : 10)) {
     o.schol = o.schol === 'none' ? 'partial' : 'full';
@@ -474,7 +496,7 @@ export function commit(c, pid) {
   const r = ensureRecruit(c), p = programById(pid);
   if (!p || !lookup(r.offers, pid) || r.signed) return false;
   r.committed = pid;
-  msg(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: 'Verbal commitment given.', read: true });
+  post(c, { kind: 'commit', pid, title: `Committed to ${p.name}`, text: 'Verbal commitment given.', read: true });
   return true;
 }
 
@@ -486,7 +508,7 @@ export function decommit(c) {
   r.committed = null;
   delete r.offers[pid];
   r.interest[pid] = Math.max(0, (r.interest[pid] || 0) - 40);
-  msg(c, { kind: 'news', pid, title: `Decommitted from ${programById(pid)?.name}`, text: 'The offer is gone.',
+  post(c, { kind: 'news', pid, title: `Decommitted from ${programById(pid)?.name}`, text: 'The offer is gone.',
     read: true });
   return true;
 }
@@ -535,7 +557,8 @@ export function programCard(c, pid, { season = c.season + 1, visited = null } = 
     rank: mine === undefined ? 0 : ahead.length + 1, div: DIVISIONS[divOf(p)], attrs: schoolAttrs(p),
     dist: distanceFromHome(c.region, p), phil: PHILOSOPHY[p.phil], culture: CULTURE[p.culture],
     offer: lookup(r.offers, pid) ?? null, interest: Math.round(r.interest[pid] || 0), visit: v,
-    spot, of: tf ? groupSpot(c, p).of : roster.length + 1, roster: v ? roster : null, tf, home: courseById(p.home), depth: depthWord(spot),
+    knows: (/** @type {import('../data/visitScenes.js').Know} */ k) => !!v && (!v.know || v.know.includes(k)),
+    spot, of: tf ? groupSpot(c, p).of : roster.length + 1, roster: v && (!v.know || v.know.includes('rank')) ? roster : null, tf, home: courseById(p.home), depth: depthWord(spot),
   };
 }
 
@@ -659,6 +682,6 @@ export function writeTo(c, pid) {
   else if (m >= 4) say = "You're the kind of runner we look for. We'll follow your season.";
   else if (m >= -4) say = "You're close to what we look for. Show us a fast race.";
   if (tgt) r.letters[pid] = true;
-  msg(c, { kind: 'letter', pid, title: `${p.name} answered`, text: `${coachSays(c, p)}: "${say}"` });
+  post(c, { kind: 'letter', pid, title: `${p.name} answered`, text: `${coachSays(c, p)}: "${say}"` });
   return say;
 }

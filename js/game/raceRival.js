@@ -20,7 +20,7 @@ export function pickRival(race) {
   const P = race.player;
   if (!P) return null;
   const all = race.runners.filter((r) => r !== P && !isTempo(race, r)), away = all.filter((r) => r.teamId !== P.teamId);
-  const ids = new Set((race.watch ?? []).map((x) => x.id));
+  const ids = new Set((race.watch ?? []).filter((x) => x.near !== false).map((x) => x.id)); // (your closest rival there: rivals.js)
   const known = all.filter((r) => ids.has(r.ath.id)), from = [known, away, all].find((x) => x.length) ?? [];
   // (a touch better than you: someone to reach for, not to look back at)
   const off = (/** @type {Runner} */ r) => Math.abs(r.ph.cs / P.ph.cs - 1.003);

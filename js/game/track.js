@@ -28,6 +28,7 @@ import { awardFor } from './ceremony.js';
 import { localIndoor } from '../data/indoor.js';
 import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
+import { coachSaw } from './coachSaw.js';
 import { teamAt } from './tfCareer.js';
 import { noteFinish } from './followers.js';
 import { setSummer, needTime, ENTRY } from './diamond.js';
@@ -790,7 +791,7 @@ function raced(c, { race, meet, ev, P, entry, out: o, t, cur }) {
   o.lines.push(...ratingLines(c, entry));
   if (c.raceForm) formLine(c, race.D, `${meet.name} ${eventName(ev)}`, entry, o);
   applyTrackRaceEffects(c.ath, race, ev, P.place);
-  o.lines.push(...RV.afterRace(c, race, meet, ev)); // rivals and the head-to-head
+  o.lines.push(...RV.afterRace(c, race, meet, ev), ...coachSaw(c, race, meet)); // rivals and the head-to-head; a college coach who came
   trackTrophy(c, meet, ev, at);
   const tone = P.place <= 3 || entry.pr ? 'good' : '';
   K.note(c, `${meet.name}, ${eventName(ev)}: ${ordinal(P.place)} of ${entry.of} in ${fmtMark(P.time)}${entry.pr ? ' (PR)' : ''}.`, tone);

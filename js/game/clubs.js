@@ -26,6 +26,11 @@ export function clubFor(c, lvl) {
   const all = PRO_CLUBS.filter((t) => pays(t, lvl)), free = all.filter((t) => !taken.has('p' + t[1])), from = free.length ? free : all;
   return team(from[hashStr(`${c.seed}|club|${c.pro?.s ?? 0}|${lvl}`) % from.length]);
 }
+/** Every club with a contract of that step, in an order of its own for each `key`: those with a rival of yours last. @param {Career} c @param {number} lvl @param {string} key @param {boolean} [small] the smallest clubs first @returns {string[]} */
+export function clubsFor(c, lvl, key, small = false) {
+  const taken = new Set((c.rivals ?? []).filter((rv) => !rv.gone).map((rv) => rv.team?.id)), h = (/** @type {string} */ id) => hashStr(`${c.seed}|${key}|${id}`);
+  return PRO_CLUBS.filter((t) => pays(t, lvl)).map((t) => 'p' + t[1]).sort((a, b) => +taken.has(a) - +taken.has(b) || (small ? Number(club(a)?.[4]) - Number(club(b)?.[4]) : 0) || h(a) - h(b));
+}
 /** @param {string} id @returns {Team | null} */
 export const clubById = (id) => { const t = club(id); return t ? team(t) : null; };
 

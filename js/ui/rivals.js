@@ -45,7 +45,18 @@ function rivalRow(c, rv) {
   </div>`;
 }
 
-/** The hub's panel: your rivals with your record, the last meeting and their PRs @param {Career} c */
+/** Your closest rival in a line, for the hub. @param {Career} c */
+export function rivalPeek(c) {
+  const rv = RV.closest(c), h = rv && c.h2h[rv.ath.id];
+  if (!rv) return 'No rival yet';
+  return `${fullName(rv.ath)}, ${h && h.w + h.l ? `you're ${wl(h)}` : 'not raced yet'}`;
+}
+/** And opened: that one, and the way to the rest. @param {Career} c */
+export function rivalPanel(c) {
+  const rv = RV.closest(c);
+  return `<div class="panel rivals-panel"><div class="fc-h"><h3>Your rival</h3>${H2H_BTN}</div>${rv ? rivalRow(c, rv) : '<p class="muted">No rivals on file.</p>'}</div>`;
+}
+/** Every rival with your record, the last meeting and their PRs @param {Career} c */
 export function rivalsPanel(c, head = H2H_BTN) {
   const act = RV.active(c), ex = (c.exRivals ?? []).flatMap((rv) => { const h = c.h2h[rv.ath.id]; return h ? [{ rv, h }] : []; });
   /** @param {{ rv: Rival, h: { w: number, l: number } }} x */
@@ -56,15 +67,14 @@ export function rivalsPanel(c, head = H2H_BTN) {
   </div>`;
 }
 
-/** The rivals expected at this meet, for the hub's race-week card @param {Career} c @param {import('../game/career.js').Meet} meet */
+/** Your closest rival at this meet, for the hub's race-week card @param {Career} c @param {import('../game/career.js').Meet} meet */
 export function rivalsHere(c, meet) {
   /** @type {Rival[]} */
   let list = [];
   try { list = RV.attending(c, meet); } catch (e) { console.warn('rivals', e); }
-  if (!list.length) return '';
-  /** @param {Rival} rv */
-  const one = (rv) => { const h = c.h2h[rv.ath.id]; return `<b>${esc(fullName(rv.ath))}</b> (${h && h.w + h.l ? `you're ${wl(h)}` : 'first meeting'})`; };
-  return `<p class="selline">Rivals here: ${list.map(one).join(', ')}.</p>`;
+  const rv = RV.closest(c, list), h = rv && c.h2h[rv.ath.id];
+  if (!rv) return '';
+  return `<p class="selline">Your rival here: <b>${esc(fullName(rv.ath))}</b>, ${h && h.w + h.l ? `you're ${wl(h)}` : 'first meeting'}.</p>`;
 }
 
 /**

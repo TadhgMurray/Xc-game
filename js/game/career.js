@@ -28,6 +28,7 @@ import { goodbyes } from './goal.js';
 import { workEnd } from './yearWork.js';
 import { settle, settleTrack } from './proLife.js';
 import { fameDays, mendFame } from './followers.js';
+import * as OF from './offers.js';
 import { partHonors, honorText } from './awards.js';
 import { markNew as markTour } from './tutorial.js';
 import { endInjury, calmBody, trainMode } from './careerWeek.js';
@@ -212,6 +213,7 @@ export * from './careerMeet.js';
  * @property {import('./trial.js').Trial} [trial] the season's race for the last places on the team
  * @property {import('./followers.js').Fame} [fame] followers, deals and the money from them: only your own career
  * @property {import('./proLife.js').Winter} [pro] a pro's winter: races, contract and money
+ * @property {Partial<import('./offers.js').Deal> & { job?: import('./offers.js').Job }} [signed] what you signed as you turned pro, until the first winter starts
  * @property {{ s: number, by: Record<string, number[]> }} [ran] the college season's last three cross country races, as places on the team
  * @property {import('./goal.js').SeasonGoal} [goal] your own goal for the season
  * @property {{ s: number, list: import('./goal.js').Bye[] }} [byes] the seniors who left before season s
@@ -661,7 +663,7 @@ export function thisWeek(c, plan = c.plan) {
   });
   if (plan !== c.plan) return wk;
   W.weekDecision(c, wk, () => racingNext(c));
-  return fameDays(c, W.decidedWeek(c, wk));
+  return OF.jobDays(c, fameDays(c, W.decidedWeek(c, wk)));
 }
 /** Who races with you this week or next, whichever comes first. @param {Career} c @returns {string[]} */
 function racingNext(c) {
@@ -670,7 +672,7 @@ function racingNext(c) {
 }
 // Follow the coach's plan this week, if you've chosen to (`plan.auto`).
 /** @param {Career} c */
-export function autoPlan(c) { return W.applyAuto(c, program(c) ? coachPlanFor(c) : null); }
+export function autoPlan(c) { const on = W.applyAuto(c, program(c) ? coachPlanFor(c) : null); c.plan.miles = Math.min(c.plan.miles, OF.mostMiles(c)); return on; }
 
 // seconds a form number is worth over a race of this length, roughly
 const MIN_PER_KM = { hs: 3.2, college: 3.15, pro: 3.0 };
@@ -1010,15 +1012,18 @@ export function returnFromPortal(c) {
 }
 
 // --- the senior ranks ---------------------------------------------------------
-/** @param {Career} c @param {{ team?: Team }} [o] `team`: the club (a team career's own; otherwise one is drawn) */
-export function turnPro(c, { team } = {}) {
+/** @param {Career} c @param {{ team?: Team, deal?: import('./offers.js').Deal, job?: import('./offers.js').Job }} [o] `team`: the club (a team career's own; otherwise one is drawn).
+ * `deal`: the offer you took (offers.js; the best paid otherwise), `job`: how you live without one */
+export function turnPro(c, { team, deal, job } = {}) {
   const rng = new RNG(c.seed + 9001);
-  const { sponsored, club: drawn } = proOffer(c), hs = c.tier === 'hs';
+  const { sponsored, club: drawn } = proOffer(c), hs = c.tier === 'hs', took = OF.own(c) ? deal ?? OF.offers(c)[0] : undefined;
+  const signed = took ?? (OF.own(c) ? { job: job ?? (OF.canSemi(c) ? 'part' : 'full') } : null);
   if (hs) { keepSchool(c); c.early = { s: c.season }; }
   c.tier = 'pro'; c.year = 1; c.season++;
   c.redshirt = false;
   rng.next(); // (the club was drawn here once: the runners after it are as they were)
-  c.team = team ?? drawn;
+  c.team = team ?? (took ? OF.clubOf(took) : drawn);
+  if (signed) c.signed = signed;
   c.mates = makeMates(rng, c, 7);
   c.plan.miles = hs ? W.rampTo(c.ath, MILES.pro.def, MILES.pro) : MILES.pro.def;
   const rvNews = RV.toPro(c, hs); // some college rivals stop; runners from abroad join the cast
@@ -1039,6 +1044,7 @@ export function joinClub(c, team) {
 /** What waits after college: a club, and its contract. @param {Career} c */
 export function proOffer(c) {
   if (TF.isTf(c)) { const pay = TF.payFor(c), step = pay ? 1 : 0; return { sponsored: !!pay, best: 99, trackBest: 99, o: Math.round(TF.tfOvr(c)), step, club: clubFor(c, step) }; }
+  if (c.tier !== 'pro' && OF.own(c)) { const l = OF.offers(c), step = l[0]?.lvl ?? 0; return { sponsored: !!l.length, best: 99, trackBest: 99, o: ovr(c.ath.a), step, club: l[0] ? OF.clubOf(l[0]) : clubFor(c, 0) }; }
   const o = ovr(c.ath.a);
   /** @param {string} key the best college place at a national final */
   const bestAt = (key) => {

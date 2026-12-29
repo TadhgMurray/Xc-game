@@ -168,7 +168,7 @@ test("a record that beats the holder's own says so, and the season page and the 
   if (had) globalThis.localStorage = had; else delete globalThis.localStorage;
   const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
   for (const f of ['ui/careerTrack.js', 'ui/coach.js']) assert.doesNotMatch(read(f), /replace\(' m', ''\)/); // ("2 mile" read as "2ile")
-  assert.match(read('ui/recruiting.js'), /visitsLeft > 0\) return 'Make your visits/);
+  assert.match(read('ui/recruiting.js'), /visitsLeft > 0\) return visitLead/);
 });
 
 test('the last indoor meet isn\'t the last track meet, and a meet named for its course says it once', async () => {

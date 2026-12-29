@@ -14,6 +14,7 @@ import { confIn, asIn, programById, NATIONALS, throughTo, firstHome, drawOn, dra
 import * as T from './track.js';
 import { ratingOf, ratingLines } from './bests.js';
 import * as RV from './rivals.js';
+import { coachSaw } from './coachSaw.js';
 import { jucoLetters } from './recruiting.js';
 import { meetTeams, missedState } from './homeState.js';
 import { stateField } from './stateField.js';
@@ -271,7 +272,7 @@ export function recordMeet(c, race, meet) {
   if (P) {
     ranRace(c, race, meet, P, { entry, out });
     afterRace(c, race, P, tRes, out);
-    out.lines.push(...rvLines, ...raced(c, meet, race.D));
+    out.lines.push(...rvLines, ...coachSaw(c, race, meet), ...raced(c, meet, race.D));
     if (meet.champ && !c.raceJv) champLines(c, meet, P.place);
   } else {
     entry.place = null; entry.why = c.raceWhy ?? 'injured';

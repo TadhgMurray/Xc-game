@@ -198,7 +198,7 @@ test('the money: therapy, your family, the team camp and a flight, and no rating
   assert.equal(b.fame.cash, 250, 'paid back when you never got there');
 }));
 
-test('turning pro: $7,500 at most, once, $2,000 more with 25,000, and the contracts are as they were', () => {
+test('turning pro: $7,500 at most, once, $2,000 more with 25,000, and the rest is the contract', () => {
   const pro = (cash, n, good = 90) => {
     const c = start(); c.year = 4; college(c);
     for (const k of ['end', 'spd', 'hil', 'mud', 'kck', 'iq', 'con']) c.ath.a[k] = good;
@@ -209,7 +209,7 @@ test('turning pro: $7,500 at most, once, $2,000 more with 25,000, and the contra
     const c = pro(cash, n);
     assert.ok(c.pro.lvl > 0); assert.equal(c.pro.saved, saved); assert.equal(c.fame.cash, 0);
     assert.equal(c.fame.deals.length, 0, 'the shoe deal is over');
-    assert.equal(P.toSpend(c), saved + P.CONTRACTS[c.pro.lvl].pay - P.LIVING);
+    assert.equal(P.toSpend(c), saved + P.payOf(c.pro) - P.LIVING);
     P.newWinter(c); assert.equal(c.pro.saved, saved);
     c.season++; P.newWinter(c); assert.equal(c.pro.saved, saved, 'not again the winter after');
     const f = c.fame; f.cash = 5000; assert.equal(F.toPro(c, 2, true), 0);

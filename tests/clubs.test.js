@@ -32,14 +32,14 @@ test('the club on the offer is the one you join, and it has contracts like yours
 });
 test('a bigger contract than your club has comes from another club: you move, or stay', () => {
   const at = (id, lvl, met) => {
-    const c = pro(3); c.team = C.clubById(id); P.newWinter(c); c.pro.lvl = lvl; P.startWinter(c);
+    const c = pro(3); c.team = C.clubById(id); P.newWinter(c); delete c.pro.pay; delete c.pro.kind; c.pro.lvl = lvl; P.startWinter(c);
     if (met) c.qual.trials = true;
     P.settle(c); return c;
   };
   const next = (c) => { c.wi = 0; c.season++; P.newWinter(c); return c; };
   const up = at('pHBD', 2, true), to = P.nextClub(up), mates = up.mates.map((m) => m.id).join();
   assert.equal(up.pro.end.lvl, 3); assert.equal(size(to.id), 3);
-  assert.match(proEndHtml(up), new RegExp(`<b>${to.name}</b> offers more`)); assert.match(proEndHtml(up), /Stay with Hansons-Brooks Distance Project on \$35,000/);
+  assert.match(proEndHtml(up), new RegExp(`aria-pressed="true"><b>${to.name}, \\$`)); assert.match(proEndHtml(up), /Stay with Hansons-Brooks Distance Project on \$35,000/);
   const stay = structuredClone(up); P.answerOffer(stay, 'stay'); next(stay);
   assert.equal(stay.team.id, 'pHBD'); assert.equal(stay.pro.lvl, 2);
   next(up);

@@ -14,6 +14,7 @@ import { lifeWeek, therapyCost, pay } from './proLife.js';
 import { fameWeek, followWeek } from './followers.js';
 import { chaseWeek } from './stillToDo.js';
 import { ivyWeek } from './ivy.js';
+import { stepUp } from './rivals.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
   note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart, meetSkipped,
@@ -178,7 +179,7 @@ export function nextWeek(c) {
   const done = meet ? chaseWeek(c) : '';
   if (done) { c.news.push(done); note(c, done, 'good'); }
   if (meet) raceLoad(c, meet);
-  c.news.push(...followWeek(c), ...itching(c));
+  c.news.push(...followWeek(c), ...itching(c), ...stepUp(c));
   c.wi++;
   c.weeks = (c.weeks ?? 0) + 1; // weeks played, all told (a shared career uses it to tell when a turn is over)
   if (c.wi >= c.sched.length) { endPart(c); return 'season-end'; }

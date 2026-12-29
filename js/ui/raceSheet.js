@@ -260,11 +260,11 @@ function lookFor(race, rivals, rest) {
 /** Your one rival for this race (js/game/raceRival.js), where nobody else is listed @param {Race} race @param {Runner} r */
 export const rivalBrief = (race, r) => lookFor(race, [r], []);
 
-// Career race preview: your rivals in the field with your record against each (race.watch,
-// from js/game/rivals.js), then the strongest of the rest
+// Career race preview: your closest rival in the field with your record against them (race.watch, from js/game/rivals.js), any
+// other who has said something to you, then the strongest of the rest
 /** @param {Race} race @param {Runner} P the player @param {Runner | null} [rival] first in the list */
 export function watchBrief(race, P, rival) {
-  const ids = new Map((race.watch ?? []).map((x) => [x.id, x]));
+  const ids = new Map((race.watch ?? []).filter((x) => x.near !== false || x.said).map((x) => [x.id, x]));
   const riv = race.runners.filter((/** @type {Runner} */ r) => ids.has(r.ath.id) && r !== rival);
   const rest = race.runners.filter((/** @type {Runner} */ r) => r.teamId !== P.teamId && r !== P && r !== rival && !ids.has(r.ath.id))
     .sort((/** @type {Runner} */ a, /** @type {Runner} */ b) => b.ph.cs - a.ph.cs).slice(0, Math.max(1, 4 - riv.length));

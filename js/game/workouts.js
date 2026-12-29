@@ -300,6 +300,19 @@ export function sharpenWeek(a, week) {
   return was >= 0.25 && stale < was ? { t: 'Legs feel fresh again.', k: 'good' } : null;
 }
 
+/** the miles of the easier week on the track, against the usual */
+export const EASE = 0.9;
+/**
+ * On the track: is it time for an easier week? After four race-pace weeks, before the fifth that would leave the legs flat. Not in the
+ * week of a championship: one that falls on the fifth has its easier week the week before.
+ * @param {{ wi: number, sched: SchedEntry[] }} c @param {{ sharpRun?: number }[]} who most of them
+ */
+export function easeNow(c, who) {
+  const champ = (/** @type {number} */ i) => { const e = c.sched[i]; return e?.type === 'meet' && !!e.meet.champ; };
+  const runs = who.map((a) => a.sharpRun ?? 0).sort((x, y) => x - y), run = runs[runs.length >> 1] ?? 0;
+  return !champ(c.wi) && (run >= 4 || (run === 3 && champ(c.wi + 1)));
+}
+
 // --- season plan & coach ----------------------------------------------------------------
 export const PHASES = {
   base: { label: 'Base', what: 'Miles and hills.' },
@@ -408,6 +421,7 @@ export function coachWeek(c) {
   if (!c.sched.slice(c.wi).some((x) => x.type === 'meet' && (reachable(c, x) || !qualDecided(c, x)))) {
     [focus, miles, why] = ['base', baseMiles(c), 'No more races this season, so it\'s easy mileage.'];
   }
+  if (c.part === 'track' && focus !== 'base' && easeNow(c, [a])) [focus, miles, why] = ['base', to5(miles * EASE), 'An easier week after the race-pace ones, so your legs don\'t go flat.'];
   if ((a.stale ?? 0) >= 0.25 && ph !== 'taper') [focus, why] = ['base', 'You\'ve gone stale, so this week is easy.'];
   if (a.fatigue > 1.05) [focus, miles, why] = ['recovery', to5(miles * 0.7), 'You\'re too tired for anything but a recovery week.'];
   miles = focus === 'recovery' ? easeTo(a, miles, M) : rampTo(a, miles, M);

@@ -12,6 +12,9 @@ import * as TF from '../game/tfCareer.js';
 import { markOf, markText } from '../data/marks.js';
 import { programById, programRoster, projectedSpot, scholLabel, PHILOSOPHY, conferenceOf, distanceFromHome, prestigeOf, coachOf, DIVISIONS, isJuco } from '../game/programs.js';
 import { schoolPick } from './schoolPick.js';
+import * as V from '../game/visit.js';
+import { offers } from '../game/offers.js';
+import { visitSchool, weekend } from './visit.js';
 import { onPage, ask, q, stars, logHtml, or, bandPage, panel, plural } from './pageKit.js';
 
 /** @typedef {import('./pageKit.js').App} App */
@@ -49,18 +52,19 @@ function offerTag(walkOn, sc) {
 /** @param {Career} c @param {string} pid @param {CardOpts} [o] */
 function pcard(c, pid, { schol, walkOn = false, actions = '', spotOf = null, season } = {}) {
   const v = R.programCard(c, pid, { season }), p = v.p, sc = schol ?? v.offer?.schol, visited = !!v.visit;
-  const a = v.attrs;
+  const a = v.attrs, found = v.visit?.know?.filter((k) => k !== 'team' && k !== 'rank').map((k) => V.fact(c, p, k)) ?? [];
   const facts = [
     ['Conference', `${esc(v.conf.name)}${p.div !== 'D1' ? `, <b>${esc(v.div.label)}</b>` : ''}`],
     ['Program', v.tf ? esc(v.tf.line) : `${stars(clamp(Math.round((v.prestige - 40) / 11), 1, 5))} prestige ${v.prestige}, ${ordinal(v.rank)} in the ${p.div === 'D1' ? '' : `${esc(v.div.short)} `}preseason poll`],
     ['School', `Academics ${esc(a.academics)}, campus life ${esc(a.life)}, facilities ${esc(a.facilities)}<br><span class="muted">${esc(a.climate)}. ${esc(a.aid)}.</span>`],
     ...(v.tf ? [] : [['Coach', `${esc(coachOf(c, p))}, <b>${esc(v.phil.label)}</b><br><span class="muted">${esc(v.phil.sub)}</span>`]]),
     ['Where', `${esc(p.region)} region, ${esc(v.dist.label.toLowerCase())}${v.tf ? '' : `, home course ${esc(v.home?.name)}`}`],
-    ['Roster', visited || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
-    ...(visited && !v.tf ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
+    ['Roster', v.knows('rank') || spotOf != null ? `<b>#${spotOf ?? v.spot} of ${v.of}</b>` : esc(v.depth)],
+    ...(v.knows('team') && !v.tf ? [['Team', `${esc(v.culture.label)}: ${esc(v.culture.sub)}${p.altitude ? ', trains at altitude' : ''}`]] : []),
+    ...(found.length ? [['Your visit', esc(found.join(' '))]] : []),
   ];
   const roommates = v.tf ? null : v.roster, me = { me: true, a: c.ath.a, first: c.ath.first, last: c.ath.last, yr: 0 };
-  const roster = visited && roommates ? `<details class="roster-peek"><summary>Roster next season</summary><ol>${[...roommates, me].sort((x, y) => ovr(y.a) - ovr(x.a)).map((/** @type {{ me?: boolean, a: K.Attrs, first: string, last: string, yr?: number }} */ m) => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.first)} ${esc(m.last)}${m.me ? ' (you)' : ` <small class="muted">${YEAR[Math.min(4, Math.max(1, m.yr ?? 0))]}</small>`}</span><b>${ovr(m.a)}</b></li>`).join('')}</ol></details>` : '';
+  const roster = roommates ? `<details class="roster-peek"><summary>Roster next season</summary><ol>${[...roommates, me].sort((x, y) => ovr(y.a) - ovr(x.a)).map((/** @type {{ me?: boolean, a: K.Attrs, first: string, last: string, yr?: number }} */ m) => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.first)} ${esc(m.last)}${m.me ? ' (you)' : ` <small class="muted">${YEAR[Math.min(4, Math.max(1, m.yr ?? 0))]}</small>`}</span><b>${ovr(m.a)}</b></li>`).join('')}</ol></details>` : '';
   return `<article class="pcard" data-pid="${pid}"><span class="cl" style="background:${p.colors[0]}"></span><div class="pc-body">
     <div class="pc-h"><h4>${esc(p.name)}</h4>${offerTag(walkOn, sc)}${R.ensureRecruit(c).committed === pid && c.tier === 'hs' ? '<span class="tag green">Committed</span>' : ''}${visited ? '<span class="tag">Visited</span>' : ''}</div>
     <dl class="facts">${facts.map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>${roster}${actions ? `<div class="btn-row pc-act">${actions}</div>` : ''}</div></article>`;
@@ -99,10 +103,18 @@ function leadLine(c, signing, opts) {
   if (signing) return opts.some((o) => !o.walkOn) ? `Pick where you ${c.grp ? 'compete' : 'run'} in college.` : 'Nobody offered a scholarship, but you can walk on, or start at a junior college.';
   if (c.year < 2) return 'Coaches start watching sophomore year.';
   if (c.year < 4) return Object.values(r.interest).some((v) => Number(v) >= 20) ? 'Coaches are watching.' : 'No coaches are watching yet.';
-  if (r.visitsLeft > 0) return 'Make your visits, then commit.';
+  if (r.visitsLeft > 0) return visitLead(c);
   return Object.keys(r.offers).length ? 'Your visits are done, so commit when you\'re ready.' : 'Your visits are done, but offers can still come if you race well.';
 }
 
+/** Whether you can go this weekend, and how many are left. @param {Career} c */
+function visitLead(c) {
+  if (!V.plays(c)) return 'Make your visits, then commit.';
+  const why = V.busy(c), n = V.freeWeekends(c);
+  return `Make your visits, then commit. ${why ?? 'You\'re free this weekend.'}${n ? ` ${plural(n, 'free weekend')} left this ${c.part === 'track' ? 'season' : 'fall'}.` : ''}`;
+}
+/** @param {Career} c */
+const proWants = (c) => { const n = offers(c).length; return n > 1 ? `${n} pro clubs want` : `${K.proOffer(c).club.name} wants`; };
 /** @type {Record<string, string>} */
 const PAYS = { full: 'Full ride', partial: 'Partial', need: 'Need-based', none: 'No money' };
 /** A school on signing day: a row that opens its full card (made only when it's opened). @param {Career} c @param {Option} o @param {boolean} open @param {string} card */
@@ -110,7 +122,7 @@ export function schoolRow(c, o, open, card) {
   const v = R.programCard(c, o.pid), p = v.p, mine = R.ensureRecruit(c).committed === o.pid;
   return `<details class="srow" data-pid="${o.pid}" ${open ? 'open' : ''}><summary><span class="cl" style="background:${p.colors[0]}"></span>
     <span class="sr-n"><b>${esc(p.name)}</b><small>${mine ? 'Committed, ' : ''}${esc(v.div.short)}, ${esc(v.tf ? v.tf.short : v.phil.label.toLowerCase())}</small></span>
-    <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.visit ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
+    <span class="sr-o"><b>${o.walkOn ? 'Walk-on' : PAYS[o.schol ?? 'none']}</b><small>${v.knows('rank') ? `#${v.spot} of ${v.of}` : esc(v.depth)}</small></span></summary><div class="sr-card">${card}</div></details>`;
 }
 
 /** The colleges you wrote to, and the way to write to one more. @param {Career} c */
@@ -139,14 +151,16 @@ function writePage(app, c, back) {
 /** @param {App} app @param {Career} c @param {{ signing?: boolean, back?: () => void, onSign?: () => void, onPro?: () => void, open?: string, juco?: string }} [o] `open`: the school whose card is showing. juco: a junior college you looked up. onPro: read the contract of a high schooler good enough for one */
 export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, open, juco } = {}) {
   const r = R.ensureRecruit(c);
+  if (V.trip(c)) return weekend(app, c, (pid) => recruitingBoard(app, c, { signing, back, onSign, onPro, open: pid, juco })); // (left halfway)
   /** @type {Option[]} */
   const opts = signing ? R.signingOptions(c) : Object.entries(r.offers).map(([pid, o]) => ({ pid, schol: o.schol })).sort((a, b) => +(b.pid === r.committed) - +(a.pid === r.committed) || prestigeOf(prog(b.pid), c.sex) - prestigeOf(prog(a.pid), c.sex));
   const near = signing ? R.jucoOptions(c) : [], found = juco && !near.some((o) => o.pid === juco) ? [R.jucoPlace(c, prog(juco))] : [];
   /** @type {Option[]} */ const jucos = [...found, ...near];
   const watching = Object.entries(r.interest).filter(([pid, v]) => v >= 20 && !r.offers[pid] && programById(pid)).sort((a, b) => b[1] - a[1]);
+  const plays = V.plays(c), off = plays && V.busy(c) ? ` disabled title="${esc(V.busy(c))}"` : '';
   const actFor = (/** @type {Option} */ o) => [
     signing ? `<button class="btn go" data-sign="${o.pid}">${o.walkOn ? 'Walk on here' : 'Sign'}</button>` : '',
-    R.canVisit(c, o.pid) ? `<button class="btn dark" data-visit="${o.pid}">Official visit</button>` : '',
+    R.canVisit(c, o.pid) ? `<button class="btn dark" data-visit="${o.pid}"${off}>Official visit</button>` : '',
     !signing && !r.committed && r.offers[o.pid] ? `<button class="btn" data-commit="${o.pid}">Commit</button>` : '',
     !signing && r.committed === o.pid ? '<button class="btn small ghost" data-decommit="1">Decommit</button>' : '',
   ].join('');
@@ -154,7 +168,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
   const watchRow = (/** @type {[string, number]} */ [pid, v]) => {
     const p = prog(pid);
     let heat = 'Curious'; if (v >= 60) heat = 'Hot'; else if (v >= 40) heat = 'Warm';
-    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}${c.grp ? '' : `, ${esc(PHIL[p.phil].label)}`}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}">Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
+    return `<div class="wrow"><span class="swatch" style="background:${p.colors[0]}"></span><span class="wn"><b>${esc(p.name)}</b><small class="muted">${esc(conferenceOf(p).short)}${p.div !== 'D1' ? ` (${esc(DIVISIONS[p.div].short)})` : ''}${c.grp ? '' : `, ${esc(PHIL[p.phil].label)}`}</small></span><span class="ibar"><i style="width:${Math.round(v)}%"></i></span>${R.canVisit(c, pid) ? `<button class="btn small" data-visit="${pid}"${off}>Visit</button>` : `<span class="muted wv">${heat}</span>`}</div>`;
   };
   const rows = (/** @type {Option[]} */ l) => `<div>${l.map((o) => schoolRow(c, o, o.pid === open, o.pid === open ? cardOf(o) : '')).join('')}</div>`;
   const list = signing ? rows(opts) : opts.map(cardOf).join('');
@@ -165,7 +179,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
     crumbs: `${back ? '<button class="btn ghost small" data-x="back">← Back to training</button>' : ''}<span class="tag">${signing ? 'Signing day' : K.classLabel(c)}</span><span style="opacity:.85">${esc(fullName(c.ath))}, ${esc(c.team.name)}</span>`,
     title: signing ? 'Signing day' : 'Recruiting', head: lead ? `<p class="lead">${esc(lead)}</p>` : '',
     pageCls: 'rgrid', screen: signing ? 'career-signing' : 'career-recruit',
-    body: `<div class="rcol">${signing && onPro ? panel('Turn pro', `<p><b>${esc(K.proOffer(c).club.name)} wants you now, without college.</b></p><button class="btn dark" data-x="pro">See the contract</button>`) : ''}<section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
+    body: `<div class="rcol">${signing && onPro ? panel('Turn pro', `<p><b>${esc(proWants(c))} you now, without college.</b></p><button class="btn dark" data-x="pro">See the contract</button>`) : ''}<section><h3 class="sec-h">${signing ? 'Your options' : 'Offers'} <span class="muted">${signing ? opts.length : opts.filter((o) => !o.walkOn).length}</span></h3>${opts.length ? list : '<p class="muted">No offers yet.</p>'}</section>
       ${signing ? '' : writeHtml(c)}${!signing && watching.length ? `<section><h3 class="sec-h">Programs watching you <span class="muted">${watching.length}</span></h3><div class="watch">${watching.map(watchRow).join('')}</div></section>` : ''}${jucoHtml}</div>
       <div class="rcol">${profileHtml(c)}${panel('Inbox', inboxHtml(c))}</div>`,
   });
@@ -177,6 +191,7 @@ export function recruitingBoard(app, c, { signing = false, back, onSign, onPro, 
     if (d.x === 'write') return writePage(app, c, () => again());
     if (d.x === 'juco') return schoolPick(app, { kind: 'juco', title: 'Pick a junior college', back: 'Signing day', sex: c.sex, divs: 'juco', onBack: () => again(),
       onPick: (p) => { recruitingBoard(app, c, { signing, back, onSign, onPro, open: p.id, juco: p.id }); q(`.srow[data-pid="${p.id}"]`)?.scrollIntoView({ block: 'center' }); } });
+    if (d.visit && plays) return visitSchool(app, c, d.visit, again);
     if (d.visit) {
       const rep = R.takeVisit(c, d.visit); K.saveCareer(c);
       if (!rep) return again(d.visit);

@@ -347,7 +347,7 @@ function resultRow(S, rivals, { place, r }, more = '') {
 }
 /** @param {Sheet} S */
 function fullTable(S) {
-  const rivals = new Set((S.race.watch ?? []).map((x) => x.id));
+  const rivals = new Set((S.race.watch ?? []).filter((x) => x.near !== false).map((x) => x.id));
   /** @type {(string | [string, string])[]} */
   const cols = ['Pl', 'Athlete', 'Team', ['Time', 'class="r"'], ['Gap', 'class="r opt"'],
     ...(S.rr ? [/** @type {[string, string]} */ (['Rating', 'class="r" title="The time with course and weather taken out, in World Athletics points"'])] : []),

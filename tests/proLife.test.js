@@ -15,8 +15,8 @@ const pro = (s) => {
   c.tier = 'college'; K.turnPro(c);
   return c;
 };
-/** a winter under way at a step @param {number} s @param {number} lvl @param {Partial<P.Winter>} [o] */
-const at = (s, lvl, o = {}) => { const c = pro(s); assert.ok(P.newWinter(c)); Object.assign(c.pro, { lvl, ...o }); return c; };
+/** a winter under way at a step, on the step's own terms (the clubs' are in careerRoads.test.js) @param {number} s @param {number} lvl @param {Partial<P.Winter>} [o] */
+const at = (s, lvl, o = {}) => { const c = pro(s); assert.ok(P.newWinter(c)); for (const k of ['pay', 'kind', 'till', 'free', 'job', 'show']) delete c.pro[k]; Object.assign(c.pro, { lvl, buy: [], picks: { 2: 'strong', 4: 'strong' }, ...o }); return c; };
 /** a race run, without running it @param {any} c @param {string} key @param {number} place */
 const ran = (c, key, place) => {
   const e = c.sched.find((x) => x.meet?.key === key);

@@ -38,7 +38,8 @@ import { isTempo } from '../sim/easyRace.js';
  *   commit?: string, gone?: { s: number, why: string }, best?: { pts: number, s: number, meet: string } }} Rival
  * @typedef {{ s: number, m: string, won: boolean, d: number, me: number, th: number, ev?: number, t?: 1 }} LastMeeting
  * @typedef {{ w: number, l: number, nm?: string, tm?: string, k?: 'rival' | 'former' | 'mate', last?: LastMeeting,
- *   best?: { d: number, s: number, m: string, t?: 1 }, said?: import('./chute.js').Said }} H2H said: in the finish chute, last time
+ *   best?: { d: number, s: number, m: string, t?: 1 }, said?: import('./chute.js').Said, run?: number }} H2H said: in the finish chute, last time.
+ *   run: how many times running you've beaten them, up to now
  */
 
 export const CAST = 5;
@@ -95,6 +96,18 @@ const hash01 = (...k) => (hashStr(k.join(':')) % 10000) / 10000;
 export const active = (c) => (Array.isArray(c.rivals) ? c.rivals : []);
 /** @param {Career} c @param {Rival} rv */
 const meetings = (c, rv) => { const h = c.h2h[rv.ath.id]; return h ? h.w + h.l : 0; };
+
+/** how much a meeting counts for who your closest rival is, in percent of speed, and how many count */
+const KNOWN = 0.3, KNOWN_MOST = 8;
+/**
+ * Your closest rival, of these or of all of them: near your own speed, and someone you've raced before.
+ * @param {Career} c @param {Rival[]} [list] @returns {Rival | null}
+ */
+export function closest(c, list = active(c)) {
+  if (list.length < 2) return list[0] ?? null;
+  const me = K.flat5k(c.ath), off = (/** @type {Rival} */ rv) => Math.abs(K.flat5k(rv.ath) / me - 1) * 100 - KNOWN * Math.min(KNOWN_MOST, meetings(c, rv));
+  return list.reduce((/** @type {Rival | null} */ a, rv) => (!a || off(rv) < off(a) ? rv : a), null);
+}
 
 // --- making rivals -------------------------------------------------------------------
 /** @param {import('./f2types.js').Ratings} a @returns {Style} */
@@ -191,6 +204,31 @@ export function fillCast(c, rng) {
     out.push(rv);
   }
   return out;
+}
+
+/** beaten this many times running, a rival makes way for a new one */
+export const BEATEN = 5;
+/** where the next one comes from: a step wider than the last @type {Record<Scope, Scope>} */
+const WIDER = { league: 'region', region: 'national', national: 'national', conf: 'region', usa: 'usa', intl: 'intl' };
+/** how much more endurance than yours a new one has, from and to */
+const STEP_UP = /** @type {const} */ ([1.5, 3]);
+/**
+ * The week is over: a rival you've now beaten five times running is a former one, and someone a little faster than you takes
+ * their place. Your own career only. @param {Career} c @returns {string[]} news
+ */
+export function stepUp(c) {
+  if (c.mp || c.coached) return [];
+  return active(c).filter((rv) => (c.h2h[rv.ath.id]?.run ?? 0) >= BEATEN).flatMap((old) => {
+    const rng = new RNG(hashStr(`${c.seed}:next:${old.ath.id}`)), rv = makeRival(c, rng, WIDER[scopeOf(c, old)]), off = +rng.range(...STEP_UP).toFixed(1);
+    // (as fast as the one before at least, and as good a runner as you can become)
+    rv.off = off; rv.ath.a.end = clamp(Math.max(c.ath.a.end + off, old.ath.a.end + 0.5), 20, 99);
+    rv.ath.pot = Math.round(clamp(Math.max(rv.ath.pot, c.ath.pot, rv.ath.a.end), 70, 98));
+    for (let i = 0; i < 12 && K.flat5k(rv.ath) > K.flat5k(c.ath) * 0.997; i++) for (const k of /** @type {const} */ (['end', 'con', 'spd'])) rv.ath.a[k] = clamp(rv.ath.a[k] + 0.5, 15, 99);
+    retire(c, old, `beaten ${BEATEN} times in a row`);
+    c.rivals.push(rv);
+    const by = Math.round(K.flat5k(c.ath) - K.flat5k(rv.ath));
+    return [`You've beaten ${fullName(old.ath)} five times in a row. Your new rival is ${fullName(rv.ath)} of ${rv.team.name}${by > 0 ? `, about ${by} s faster than you over 5K` : ''}.`];
+  });
 }
 
 /**
@@ -532,16 +570,18 @@ export function xcRivals(c, meet) {
  */
 export function tagRace(c, race) {
   const ids = new Map(active(c).map((rv) => [rv.ath.id, rv]));
+  const near = closest(c, race.runners.flatMap((r) => ids.get(r.ath.id) ?? []));
   const watch = race.runners.flatMap((r) => {
     const rv = ids.get(r.ath.id), h = c.h2h[r.ath.id];
     if (!rv) return [];
-    return [{ id: r.ath.id, nm: fullName(r.ath), sex: c.sex, style: styleText(rv), w: h?.w ?? 0, l: h?.l ?? 0,
+    return [{ id: r.ath.id, near: rv === near, nm: fullName(r.ath), sex: c.sex, style: styleText(rv), w: h?.w ?? 0, l: h?.l ?? 0,
       last: h?.last ? lastText(c, h, true) : null, said: saidText(c, r.ath.id, h?.said) }];
   });
   return Object.assign(race, { watch });
 }
 /**
- * @typedef {{ id: string, nm: string, sex: string, style: string, w: number, l: number, last: string | null, said?: string }} Watch
+ * @typedef {{ id: string, near?: boolean, nm: string, sex: string, style: string, w: number, l: number, last: string | null, said?: string }} Watch
+ * near: the closest of them, the one the results talk about
  */
 
 /**
@@ -568,7 +608,7 @@ export function watchLines(race) {
   const P = race.runners.find((r) => r.ath.id === 'me');
   if (!P?.time || !race.watch?.length) return [];
   const track = !!race.course.track, me = P.time;
-  return race.watch.flatMap((x) => {
+  return race.watch.filter((x) => x.near !== false).flatMap((x) => {
     const R = race.runners.find((r) => r.ath.id === x.id);
     if (!R?.time) return [];
     if (isTempo(race, R)) return [{ won: false, t: tempoLine(x.nm) }];
@@ -594,7 +634,7 @@ export const bestText = (h) => (h.best ? `${gap(h.best.d, h.best.t)} at the ${h.
 
 /**
  * After any race in your career: rivals' places (for qualifying), their PRs and best ratings, and the head-to-head with
- * every rival and teammate in it. Returns result lines.
+ * every rival and teammate in it. Returns the line about your closest rival there.
  * @param {Career} c @param {Race} race @param {Meet} meet @param {number | null} [ev] the track event, if it was one
  */
 export function afterRace(c, race, meet, ev = null) {
@@ -629,14 +669,14 @@ function noteRival(c, rv, race, meet, { R, time, ev, tp }) {
 function h2hAfter(c, race, meet, ev, { P, time, byId }) {
   const mates = new Set(c.mates.map((m) => m.id)), track = ev != null;
   /** @type {string[]} */
-  const lines = [];
+  const lines = [], near = closest(c, race.runners.flatMap((R) => (R.time ? byId.get(R.ath.id) ?? [] : [])));
   for (const R of race.runners) {
     const rv = byId.get(R.ath.id);
     if (R === P || !R.time || (!rv && !mates.has(R.ath.id))) continue;
-    if (isTempo(race, R)) { if (rv) lines.push(tempoLine(fullName(R.ath))); continue; }
+    if (isTempo(race, R)) { if (rv && rv === near) lines.push(tempoLine(fullName(R.ath))); continue; }
     const won = P.place < R.place, d = Math.abs(R.time - time);
     const h = countMeeting(c, R.ath, rv, { won, d, me: P.place, th: R.place, ev, m: meet.name });
-    if (rv) lines.push(h2hLine({ nm: fullName(R.ath), sex: c.sex, won, d, place: R.place, w: h.w, l: h.l, track }));
+    if (rv && rv === near) lines.push(h2hLine({ nm: fullName(R.ath), sex: c.sex, won, d, place: R.place, w: h.w, l: h.l, track }));
   }
   return lines;
 }
@@ -652,6 +692,7 @@ function countMeeting(c, ath, rv, { won, d, me, th, ev, m }) {
   h.nm = fullName(ath); h.tm = (rv ? rv.team : c.team).name;
   if (h.k !== 'former') h.k = rv ? 'rival' : 'mate';
   if (won) h.w++; else h.l++;
+  h.run = won ? (h.run ?? 0) + 1 : 0;
   delete h.said; // (you've met again: what was said has been answered)
   h.last = { s: c.season, m, won, d: +d.toFixed(2), me, th, ...(ev == null ? {} : { ev, ...t }) };
   if (won && d > (h.best?.d ?? -Infinity)) h.best = { d: +d.toFixed(2), s: c.season, m, ...t };

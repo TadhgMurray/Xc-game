@@ -29,7 +29,7 @@ import { minutesPanel } from './minutes.js';
 import { inJv } from '../game/varsity.js';
 import { canSkip, canStudy } from '../game/early.js';
 import { careerSeason, careerSeasons, wireSeasons, xcTable } from './seasons.js';
-import { winterPages, proPanel, proEndHtml, trackEndHtml, proPage } from './proLife.js';
+import { winterPages, proPanel, proEndHtml, trackEndHtml, proPage, mark, signing } from './proLife.js';
 import * as PL from '../game/proLife.js';
 import * as PR from '../game/pastRunners.js';
 import { endPanels, lastPanel, wirePast } from './pastRunners.js';
@@ -37,11 +37,12 @@ import { todoPage, todoPanel } from './stillToDo.js';
 import { askNow } from '../game/stillToDo.js';
 import { workPage } from './yearWork.js';
 import { askWork } from '../game/yearWork.js';
+import { mostMiles } from '../game/offers.js';
 import { fansPage, famePeek } from './followers.js';
 import { startFame, fame, postDue } from '../game/followers.js';
 import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
-import { rivalsPanel, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
+import { rivalPanel, rivalPeek, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { active as tutOn } from '../game/tutorial.js';
 import { setCareerOwner } from '../game/profiles.js';
@@ -359,7 +360,7 @@ function sideHtml(c, { prog, trk, e }) {
     ${c.tier === 'hs' ? foldRow('recruit', 'Recruiting', recruitPeek(c), recruitPanel(c)) : ''}
     ${prog ? foldRow('program', 'Program', K.standing(c), `${programPanel(c, prog)}${trk ? '' : pollPanel(c)}`) : ''}
     ${open ? '' : foldRow('ratings', 'Ratings', 'Speed, hills, kick', ratings)}
-    ${foldRow('rivals', 'Rivals', 'Your records against them', rivalsPanel(c))}
+    ${foldRow('rivals', 'Rivals', esc(rivalPeek(c)), rivalPanel(c))}
     ${open ? '' : schedule}
     ${fame(c) ? `<button type="button" class="frow-go" data-act="fans"><b>Followers</b><span${postDue(c) ? ' class="warn"' : ''}>${esc(famePeek(c))}</span></button>` : ''}
     ${foldRow('book', 'Record book', 'PRs, records, honors', book)}
@@ -395,7 +396,7 @@ function wireHub(app, c, W, mp) {
   onPage({
     input: (t) => {
       if (t.id !== 'miles') return;
-      c.plan.miles = Number(t.value); c.plan.auto = false;
+      c.plan.miles = Math.min(Number(t.value), mostMiles(c)); c.plan.auto = false; t.value = String(c.plan.miles);
       $('#mi-v').textContent = c.plan.miles + ' mi';
       $('#risk').textContent = riskLine(K.weekRisk(c));
       $('#formbox').innerHTML = formGuide(c, W.e, W.raceWeek);
@@ -676,7 +677,7 @@ function askAbandon(app, c) {
 /** @param {App} app @param {Career} c */
 function proDecision(app, c) {
   bandPage(app, proPage(c));
-  onPage({ sel: '[data-x]', click: (b) => { if (b.dataset.x === 'pro') { K.turnPro(c); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else if (b.dataset.x === 'college') signingDay(app, c); else askRetire(app, c, () => summary(app, c)); } });
+  onPage({ sel: '[data-x],[data-deal],[data-job]', click: (b) => { if (mark(b)) proDecision(app, c); else if (b.dataset.x === 'pro') { K.turnPro(c, signing(c)); PL.newWinter(c); K.saveCareer(c); careerScreen(app, c); } else if (b.dataset.x === 'college') signingDay(app, c); else askRetire(app, c, () => summary(app, c)); } });
 }
 
 /** The end: the save goes, and the career's page stays (game/pastRunners.js). @param {App} app @param {Career} c */
