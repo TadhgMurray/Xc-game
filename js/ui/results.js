@@ -28,6 +28,7 @@ import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
 import { planLines } from '../sim/teamPlan.js';
+import { reportHtml } from './raceReport.js';
 import { onStretch } from '../sim/commentary.js';
 import { openShare, toShare } from './share.js';
 import { chuteHtml, chuteClicks } from './chute.js';
@@ -397,7 +398,9 @@ export function whereHtml({ race, P, myTeam }) {
   }
   const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
   const sh = [...(race.teamPlan?.plan.teamId === myTeam ? planLines(race) : []), ...(race.onCourse?.teamId === myTeam ? shoutLines(race) : [])]; // on the course (sim/coachSpot.js)
-  return (mine.length ? secHead('Your runners', `<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '')
+  const rep = mine.length ? reportHtml(race, myTeam) : '';
+  const each = (/** @type {string} */ t) => (rep ? `<details class="known"><summary>Your runners, one by one</summary>${t}</details>` : secHead('Your runners', t));
+  return (rep ? secHead('For next week', rep) : '') + (mine.length ? each(`<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '')
     + (sh.length ? secHead('On the course', `<div class="report where">${sh.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '');
 }
 
