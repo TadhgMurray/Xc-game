@@ -118,17 +118,15 @@ test('interviews: with followers, what you say brings some the week after, a jok
   assert.ok(got.every((n) => n > 0)); assert.equal(Math.max(...got), got[I.TONES.indexOf('funny')]);
 });
 
-test('interviews: off in the game until the look is chosen', () => { assert.equal(I.INTERVIEWS, false); });
-
 test('interviews: the picture is in whole pixels, one size for all, with both of them in it, on any screen', async () => {
   const { frameFor } = await import('../js/render/interviewStage.js');
-  for (const [W, H, dpr, panel] of [[1280, 800, 1, 200], [390, 844, 2, 330], [390, 844, 3, 330], [360, 640, 3, 330], [844, 390, 3, 230], [2560, 1440, 1, 220], [768, 1024, 2, 240]]) for (const look of /** @type {const} */ (['wide', 'close'])) {
-    const f = frameFor(look, { W, H, dpr, panel });
-    for (const k of ['z', 'w', 'h', 'low']) assert.ok(Number.isInteger(f[k]) && f[k] > 0, `${look} ${W}: ${k} ${f[k]}`);
+  for (const [W, H, dpr, panel] of [[1280, 800, 1, 200], [390, 844, 2, 330], [390, 844, 3, 330], [360, 640, 3, 330], [844, 390, 3, 230], [2560, 1440, 1, 220], [768, 1024, 2, 240]]) {
+    const f = frameFor({ W, H, dpr, panel });
+    for (const k of ['z', 'w', 'h', 'low']) assert.ok(Number.isInteger(f[k]) && f[k] > 0, `${W}: ${k} ${f[k]}`);
     assert.ok(f.w * f.z >= W * dpr && f.h * f.z >= H * dpr, 'it covers the screen');
-    const half = f.w / f.ppm / 2, you = look === 'wide' ? 6.1 : 5.8;
-    assert.ok(you - 0.5 > f.at - half && you + 1.13 + 0.5 < f.at + half, `${look} ${W}x${H}: you and the reporter`);
-    assert.ok((f.h - f.low) * (1 - f.foot) > f.ppm * 1.9, `${look} ${W}x${H}: heads and all`);
+    const half = f.w / f.ppm / 2, you = 5.8;
+    assert.ok(you - 0.5 > f.at - half && you + 1.13 + 0.5 < f.at + half, `${W}x${H}: you and the reporter`);
+    assert.ok((f.h - f.low) * (1 - f.foot) > f.ppm * 1.9, `${W}x${H}: heads and all`);
   }
 });
 test('interviews: feet on the ground, hands on the end of arms, the microphone at the mouth it is held to', async () => {

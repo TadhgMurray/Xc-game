@@ -1,15 +1,13 @@
 // An interview at the finish, in the side view of the race just run (sideView.js): the same course, crowd, clock, light and weather,
-// with the camera standing still past the line. You are there in what you raced in, a reporter holds a microphone out to you, someone
-// films it, and those who finished around you stand about or are still coming in behind. Every person is the side view's own figure
+// with the camera standing still past the line, up at the rope. You are there in what you raced in, a reporter holds a microphone out to
+// you, someone films it, and those who finished around you stand about, the crowd or the far stand behind. Every person is the side view's own figure
 // (pressPeople.js) in the same pixels as the land: the whole picture is drawn small and shown a whole number of times bigger.
-//
-// Two ways to look at it: 'wide', the finish with its arch and clock, and 'close', the same people at the same size in pixels, each
-// of them bigger, up at the rope with the crowd behind.
 
 import { hashStr, shade } from '../util.js';
 import { headAt, headband } from './pixelPeople.js';
 import { wearOf } from './clothes.js';
-import { computePose, drawRunnerFigure, kitFor } from './runner.js';
+import { kitFor } from './runner.js';
+import { TALL as LETTER, across, drawLetters, fitting } from './pixelLetters.js';
 import { drawStanding } from './pressPeople.js';
 import { METAL } from './frontRunner.js';
 
@@ -18,7 +16,6 @@ import { METAL } from './frontRunner.js';
 /** @typedef {import('./sceneTypes.js').SceneRunner} Runner */
 /** @typedef {import('./pressPeople.js').Who} Who */
 /** @typedef {import('./pressPeople.js').Stance} Stance */
-/** @typedef {'wide' | 'close'} Look */
 /** What the picture is drawn at: z: how many of the screen's pixels one of its own is across; w, h: its size; low: how much of its foot the panel covers; ppm: its pixels a meter;
  * at: what is in the middle, m past the line; foot: how high up the open part of the picture their feet are, 0 its foot
  * @typedef {{ z: number, w: number, h: number, low: number, ppm: number, at: number, foot: number }} Frame */
@@ -28,7 +25,7 @@ import { METAL } from './frontRunner.js';
 /** a runner's height in the picture's own pixels, near enough what it is in the race's */
 const TALL = 45;
 /** where you stand past the line, m, and how far off the reporter is and the camera behind them */
-const YOU = { wide: 6.1, close: 5.8 }, REPORTER = 1.13, CAMERA = 2.45;
+const YOU = 5.8, REPORTER = 1.13, CAMERA = 2.45;
 const SKIN = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#e5b48f', '#5a3624'], HAIR = ['#2b1d14', '#3b2a1e', '#5a3b22', '#161616', '#8a5a2b', '#a8552c'];
 const COATS = ['#d8c49a', '#c9ced6', '#e0d2b8', '#9db7cf', '#c79a3a'];
 /** a stage's bits of chance, by the race @param {string} k */
@@ -37,38 +34,33 @@ const roll = (k) => (Math.imul(hashStr(k) ^ 0x5bd1e995, 0x2c1b3c6d) >>> 0) / 429
 const one = (L, k) => L[Math.floor(roll(k) * L.length)];
 
 /**
- * The picture for a screen of W by H CSS pixels with a panel over the lowest `panel` of it.
- * @param {Look} look @param {{ W: number, H: number, dpr: number, panel: number }} o @returns {Frame}
+ * The picture for a screen of W by H CSS pixels with a panel over the lowest `panel` of it: you, the reporter, and the camera where there's room.
+ * @param {{ W: number, H: number, dpr: number, panel: number }} o @returns {Frame}
  */
-export function frameFor(look, { W, H, dpr, panel: over }) {
-  const panel = Math.min(over, H * 0.7); // (a small screen on its side: some of it is under the panel)
-  const wide = look === 'wide', open = H - panel, narrow = W < 640;
-  // (as many of them as leave this many meters across, and them no more than so much of what is open)
-  const across = [narrow ? 10.2 : 16.2, narrow ? 4.5 : 8.4][+!wide], most = wide ? 0.4 : 0.56, ppm = TALL / 1.75;
-  const z = Math.max(1, Math.min(Math.round((W * dpr) / (across * ppm)), Math.floor((open * most * dpr) / TALL)));
-  const w = Math.ceil((W * dpr) / z), h = Math.ceil((H * dpr) / z), y = YOU[look], m = w / ppm;
-  // (wide: from just before the arch; close: the two of them, and the camera where there's room)
-  const at = wide ? Math.max(m / 2 - (narrow ? 1.1 : 3.3), y + CAMERA + 0.75 - m / 2) : y + (m > 6 ? 0.9 : 0.62);
-  return { z, w, h, low: Math.round((panel * dpr) / z), ppm, at, foot: wide ? 0.2 : 0.13 };
+export function frameFor({ W, H, dpr, panel: over }) {
+  const panel = Math.min(over, H * 0.7), open = H - panel; // (a small screen on its side: some of it is under the panel)
+  // (as many of its pixels as leave this many meters across, and them no more than so much of what is open)
+  const across = W < 640 ? 4.5 : 8.4, ppm = TALL / 1.75, z = Math.max(1, Math.min(Math.round((W * dpr) / (across * ppm)), Math.floor((open * 0.56 * dpr) / TALL)));
+  const w = Math.ceil((W * dpr) / z), h = Math.ceil((H * dpr) / z);
+  return { z, w, h, low: Math.round((panel * dpr) / z), ppm, at: YOU + (w / ppm > 6 ? 0.9 : 0.62), foot: 0.13 };
 }
 
 export class InterviewStage {
   /**
    * @param {Scene} scene in the side view, its race over @param {Runner} you
-   * @param {{ look: Look, mood?: 'good' | 'bad' | 'plain', medal?: number | null, frame: Frame }} o medal: the place it is for
+   * @param {{ mood?: 'good' | 'bad' | 'plain', medal?: number | null, frame: Frame }} o medal: the place it is for
    */
-  constructor(scene, you, { look, mood = 'plain', medal = null, frame }) {
-    this.sc = scene; this.you = you; this.look = look; this.mood = mood; this.medal = medal; this.frame = frame;
+  constructor(scene, you, { mood = 'plain', medal = null, frame }) {
+    this.sc = scene; this.you = you; this.mood = mood; this.medal = medal; this.frame = frame;
     this.t = 0; /** who is talking @type {'ask' | 'answer' | 'wait'} */ this.talk = 'ask';
-    /** more of a crowd by the rope (sideCrowd.js) */ this.crowd = look === 'close' ? 2.5 : 0.6;
+    /** more of a crowd by the rope (sideCrowd.js) */ this.crowd = 2.5;
     this.key = `${scene.race.cfg?.seed ?? 0}|${you.ath.last}`;
     /** the sprites made @type {Map<string, any>} */ this.made = new Map(); /** @type {unknown} */ this.pp = null;
     this.still = typeof window !== 'undefined' && 'matchMedia' in window && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.people = this.cast();
-    this.runners = this.coming();
   }
   /** they stand on the course by the rope, or, on a track, on the grass inside it */
-  get dep() { const { sc } = this, w = sc.track.widthAt(sc.track.D - 1); if (sc.course.track) return w + (this.look === 'close' ? 1.4 : 2.2); return this.look === 'close' ? w - 1.1 : Math.min(2.2, w * 0.4); }
+  get dep() { const { sc } = this, w = sc.track.widthAt(sc.track.D - 1); return sc.course.track ? w + 1.4 : w - 1.1; }
 
   /** @param {Runner} r @returns {Who} */
   dress(r) { return { look: r.ath.look, kit: kitFor(r.team), wear: wearOf(this.sc.race, r), headband: headband(/** @type {any} */ (r)) }; }
@@ -81,7 +73,7 @@ export class InterviewStage {
   }
   /** everyone who stands there @returns {Person[]} */
   cast() {
-    const { sc, you, key, look, dep } = this, w = sc.track.widthAt(sc.track.D - 1), at = YOU[look], trk = !!sc.course.track, wet = !!sc.wet, m = METAL[this.medal ?? 0];
+    const { sc, you, key, dep } = this, w = sc.track.widthAt(sc.track.D - 1), at = YOU, trk = !!sc.course.track, wet = !!sc.wet, m = METAL[this.medal ?? 0];
     const woman = roll(key + 'w') < 0.5, coat = wet ? '#d9a521' : one(COATS, key + 'c');
     /** @type {Person[]} */
     const L = [
@@ -92,9 +84,8 @@ export class InterviewStage {
     // those who finished near you, a teammate first: behind you all, never in front, and nobody right behind the microphone
     const res = sc.race.results?.().map((/** @type {{ r: Runner }} */ x) => x.r).filter((/** @type {Runner} */ r) => r !== you && r.time != null) ?? [], i = Number(you.place) - 1;
     const near = [...res].sort((a, b) => Math.abs(Number(a.place) - 1 - i) - Math.abs(Number(b.place) - 1 - i)), mates = near.filter((r) => r.teamId === you.teamId), rest = near.filter((r) => r.teamId !== you.teamId);
-    const order = [mates[0], rest[0], rest[1], mates[1], rest[2], rest[3], rest[4], rest[5]].filter(Boolean);
-    const spots = look === 'close' ? [[-1.75, 0.15, 'knees'], [3.75, -0.1, 'hips'], [4.7, 0.2, 'knees'], [5.6, -0.2, 'tall'], [-3, 0.1, 'hips']]
-      : [[-1.35, 0.7, 'knees'], [3.9, 1.6, 'hips'], [4.7, 2.6, 'knees'], [-0.75, 3, 'hips'], [5.5, 1.2, 'tall'], [2, 3.4, 'tall'], [6.3, 2.4, 'hips'], [3.2, 3.6, 'knees']];
+    const order = [mates[0], rest[0], rest[1], mates[1], rest[2]].filter(Boolean);
+    const spots = [[-1.75, 0.15, 'knees'], [3.75, -0.1, 'hips'], [4.7, 0.2, 'knees'], [5.6, -0.2, 'tall'], [-3, 0.1, 'hips']];
     spots.forEach(([s, d, stance], j) => {
       const r = order[j]; if (!r) return;
       const deep = trk ? dep + Number(d) : Math.min(w - 0.6, dep + Number(d));
@@ -102,16 +93,8 @@ export class InterviewStage {
     });
     return L;
   }
-  /** and those still running in, one after another: who came home after you did. None in the close picture, where they'd be behind the lens, nor on a track, where they'd walk past in
-   * front of you @returns {{ r: Runner, dep: number, from: number }[]} */
-  coming() {
-    const { sc, you } = this, w = sc.track.widthAt(sc.track.D - 1);
-    if (this.look === 'close' || sc.course.track) return [];
-    const after = (sc.race.results?.() ?? []).map((/** @type {{ r: Runner }} */ x) => x.r).filter((/** @type {Runner} */ r) => Number(r.place) > Number(you.place) + 6 && r.time != null).slice(0, 5);
-    return after.map((/** @type {Runner} */ r, /** @type {number} */ i) => ({ r, dep: Math.min(w - 0.7, this.dep + 2.2 + ((i * 1.7) % 3)), from: 1.2 + i * 3.4 }));
-  }
-  /** whether the crowd leaves a gap here, m along the course: behind the microphone, or it was lost in their coats @param {number} s */
-  gap(s) { const x = s - this.sc.track.D - YOU[this.look]; return x > 0.1 && x < REPORTER - 0.1; }
+  /** whether the crowd leaves a gap here, m along the course: behind you and the microphone, or it was lost in their coats @param {number} s */
+  gap(s) { const x = s - this.sc.track.D - YOU; return x > -0.4 && x < REPORTER - 0.1; }
 
   // ---------------------------------------------------------------- the picture
   /** the scene looking at it: before its first frame, and after each change of size */
@@ -121,7 +104,7 @@ export class InterviewStage {
     sc.fixedS = Math.round((sc.track.D + f.at) * f.ppm) / f.ppm;
     sc.snapCamera();
     // (how far up the picture they stand goes by how much of it is open, and the side view squeezes a wide course to fit: found in a few goes)
-    const feet = (f.h - f.low) * (1 - f.foot), s = sc.track.D + YOU[this.look]; let open = f.h - f.low;
+    const feet = (f.h - f.low) * (1 - f.foot), s = sc.track.D + YOU; let open = f.h - f.low;
     const t = this.t; sc.exSnap = true;
     for (let i = 0; i < 8; i++) {
       sc.insetBottom = Math.round(f.h - open); sc.frame(0);
@@ -130,8 +113,34 @@ export class InterviewStage {
     }
     this.t = t;
   }
-  /** what `near` a scene is made with for these pixels a meter @param {number} base its own */
-  static near(base, /** @type {Frame} */ f) { return f.ppm / base; }
+  /** at a track's night meet: the floodlights are on them and the grass */
+  get lit() { return !!(this.sc.course.track && this.sc.light?.lamps); }
+  /** where the far side of a track is, down the picture: its boards behind their heads and the stand over them (sideView.js) */
+  get far() { const { frame: f } = this; return (f.h - f.low) * (1 - f.foot) - TALL * 0.9; }
+  /** how high that stand is at least: over their heads */
+  get stand() { return TALL * 0.95; }
+  /** and from where on down it is as bright as the lights make it, of the whole page (lightOver.js) @returns {[number, number]} */
+  get bright() { const { frame: f, far } = this; return [(far - TALL * 0.3) / f.h, (far - TALL * 0.17) / f.h]; }
+  /** the stand and the sky past the lights, before anyone is drawn: they'd be as bright as who is in front of them @param {Ctx} ctx */
+  dusk(ctx) {
+    const { sc, far } = this, top = far - 6; sc.shining.masts.length = 0;
+    ctx.fillStyle = 'rgba(16,20,44,0.5)'; ctx.fillRect(0, far - TALL * 0.3, sc.W, top - (far - TALL * 0.3));
+  }
+  /** the boards along the far side, lettered to be read this near @param {Ctx} ctx */
+  boards(ctx) {
+    const { sc } = this, y = Math.round(this.far) - 6, h = LETTER + 6, name = sc.course.name, says = [name, 'TRACK & FIELD', 'SPIKES', name, 'RADIO', 'PACE'], cols = ['#1f4e8c', '#b3202c', '#23262d'];
+    for (let i = 0, x = -Math.floor(roll(this.key + 'x') * 30); x < sc.W; i++) {
+      const col = cols[i % 3], text = fitting(says[i % says.length], 74), w = across(text) + 18;
+      ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.fillStyle = shade(col, 0.25); ctx.fillRect(x, y, w, 1); ctx.fillStyle = shade(col, -0.35); ctx.fillRect(x + w - 1, y, 1, h);
+      drawLetters(ctx, text, { x: x + 9, top: () => y + 3, col: '#f2f0e8', dpr: 1, k: 1 }); x += w;
+    }
+  }
+  /** a leaf coming down: two of the picture's pixels, turning over @param {Ctx} ctx @param {number} x @param {number} y @param {{ c: string, l: number, h: number }} p */
+  leaf(ctx, x, y, p) {
+    const X = Math.round(x), Y = Math.round(y), way = p.h < 0.05 ? 0 : Math.floor(this.t * 3 + p.l * 5) % 4; ctx.fillStyle = p.c;
+    if (way % 2 === 0) { ctx.fillRect(X, Y, 2, 1); return; }
+    ctx.fillRect(X, Y, 1, 1); ctx.fillRect(X + 1, Y + (way === 1 ? 1 : -1), 1, 1);
+  }
   /** a figure's sprite, kept @param {string} key @param {number} k its pixels a meter @param {(g: Ctx, k: number) => void} draw */
   sprite(key, k, draw) {
     /** @type {any} */ const pp = this.sc.pp; if (!pp) return null;
@@ -155,18 +164,13 @@ export class InterviewStage {
   draw(ctx, dt) {
     this.t += dt;
     const { sc } = this, { D } = sc.track;
+    if (this.lit) this.dusk(ctx);
+    if (sc.course.track) this.boards(ctx);
     /** @type {{ dep: number, go: () => void }[]} */ const L = [];
     for (const p of this.people) L.push({ dep: p.dep, go: () => {
       const { stance, now } = this.now(p), k = sc.ppm * sc.depthScale(sc.vd(D, p.dep)), s = D + p.s;
       this.put(ctx, [sc.sx(s), sc.ly(s, p.dep), k], this.sprite(`${p.id}|${stance}|${now.breath}${stance === 'talk' ? now.hand : ''}${now.low ? 'l' : ''}`, k * sc.dpr, (g, q) => { g.scale(p.face, 1); drawStanding(g, { ...p.who, head: headAt(q) }, stance, now, 1 / q); }), p.stance === 'knees' ? 0.24 * p.face : 0.02);
     } });
-    for (const c of this.still ? [] : this.runners) {
-      const at = this.along(c.from); if (!at) continue;
-      L.push({ dep: c.dep, go: () => {
-        const k = sc.ppm * sc.depthScale(sc.vd(D, c.dep)), s = D + at.s, fr = Math.floor(at.phase * 8) % 8, { look } = c.r.ath, wear = wearOf(sc.race, c.r);
-        this.put(ctx, [sc.sx(s), sc.ly(s, c.dep), k], this.sprite(`c${c.r.idx ?? c.from}|${at.walk}|${fr}`, k * sc.dpr, (g, q) => drawRunnerFigure(g, computePose(((fr + 0.5) / 8) * Math.PI * 2, { height: look.height, gait: look.gait, arm: look.arm, intensity: 1, lean: at.walk ? 0.05 : 0.14, bonk: false, walk: at.walk }), look, kitFor(c.r.team), { wear, phase: 0, head: headAt(q), px: 1 / q, headband: headband(/** @type {any} */ (c.r)) })), 0);
-      } });
-    }
     L.sort((a, b) => b.dep - a.dep);
     for (const x of L) x.go();
   }
@@ -176,12 +180,5 @@ export class InterviewStage {
     ctx.fillStyle = `rgba(15,20,10,${sc.course.weather === 'clear' && !sc.wet ? 0.26 : 0.14})`; ctx.beginPath();
     ctx.ellipse(x + (over - sc.sunDir * 0.22) * k, y, 0.46 * k, 0.09 * k, 0, 0, Math.PI * 2); ctx.fill();
     if (spr) sc.pp?.put(ctx, spr, x, y);
-  }
-  /** where someone who comes in `from` seconds in is by now, m past the line: over it at a run, then walking on out of the picture; again after a while @param {number} from */
-  along(from) {
-    const { w, ppm, at } = this.frame, left = at - w / ppm / 2 - 1, right = at + w / ppm / 2 + 1, run = 4.6, walk = 1.5, t = (this.t - from) % 26; if (t < 0) return null;
-    const stop = 3.5, t1 = (stop - left) / run;
-    if (t < t1) return { s: left + run * t, phase: (t * (0.55 + run * 0.18)) % 1, walk: false };
-    const s = stop + walk * (t - t1); return s > right ? null : { s, phase: (t * 0.9) % 1, walk: true };
   }
 }

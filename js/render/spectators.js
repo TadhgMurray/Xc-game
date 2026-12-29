@@ -65,7 +65,7 @@ const HAIR_ODDS = [[0.36, 'short'], [0.56, 'long'], [0.64, 'bald'], [0.8, 'cap']
  * A spectator facing the camera, for the chase view. x, y = feet, s = px per meter. Hair or a
  * hat, a hint of a face, arms that clap, cheer or hold an umbrella, now and then a club scarf.
  * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y @param {number} s
- * @param {Fan} sp @param {number} t @param {{ cold?: boolean }} [o]
+ * @param {Fan} sp @param {number} t @param {{ cold?: boolean, close?: boolean }} [o] close: at an interview
  */
 // eslint-disable-next-line max-params -- the call shape chase.js and chaseScenery.js use
 export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
@@ -89,8 +89,9 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // body type: the body is drawn wider or narrower, the head as it is
   ctx.save(); ctx.scale(sp.build ?? 1, 1);
-  fanBody(F);
-  fanArms(F);
+  if (o.close) closeLegs(F);
+  fanBody(F, o.close);
+  if (o.close) closeArms(F); else fanArms(F);
   ctx.restore();
   fanFlag(F);
   fanFace(F);
@@ -186,14 +187,16 @@ export function fanBlocks(ctx, sp, s, x, y) {
 }
 
 /** long hair behind, legs and shoes, the coat, the neck and a collar or scarf @param {FrontFan} F */
-function fanBody({ ctx, sp, R, hair, style, cold, hc, rx, ry, sh, hip }) {
+function fanBody({ ctx, sp, R, hair, style, cold, hc, rx, ry, sh, hip }, close = false) {
   const coat = sp.coat, coatD = shade(coat, -0.22);
   if (style === 'long') fillPath(ctx, hair,
       [-rx * 1.15, hc - ry * 0.2, rx * 1.15, hc - ry * 0.2, rx * 1.35, sh + 0.12, -rx * 1.35, sh + 0.12]);
-  fillPath(ctx, sp.pants,
-      [-0.15, hip, 0.15, hip, 0.14, -0.06, 0.025, -0.06, 0, hip + 0.12, -0.025, -0.06, -0.14, -0.06]);
-  ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(0.05, hip, 0.09, -hip - 0.06);
-  ellipses(ctx, '#1e1e20', [[-0.085, -0.03, 0.075, 0.04], [0.085, -0.03, 0.075, 0.04]]);
+  if (!close) {
+    fillPath(ctx, sp.pants,
+        [-0.15, hip, 0.15, hip, 0.14, -0.06, 0.025, -0.06, 0, hip + 0.12, -0.025, -0.06, -0.14, -0.06]);
+    ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(0.05, hip, 0.09, -hip - 0.06);
+    ellipses(ctx, '#1e1e20', [[-0.085, -0.03, 0.075, 0.04], [0.085, -0.03, 0.075, 0.04]]);
+  }
   // coat: rounded shoulders, light from the left, a zip and pockets
   ctx.fillStyle = coat;
   ctx.beginPath();
@@ -256,6 +259,37 @@ function fanArms({ ctx, sp, R, mode, cold, sh, hip, ph, s }) {
       break;
     }
   }
+}
+
+/** Up close, at an interview (interviewStage.js), one fan is a third of the picture: two legs with light between them, the far one darker, in shoes with a sole.
+ * @param {FrontFan} F */
+function closeLegs({ ctx, sp, R, hip }) {
+  const wide = 0.05 + R(21) * 0.02, dark = shade(sp.pants, -0.3), lit = shade(sp.pants, 0.12), shoe = ['#e8e6df', '#8a5a38', '#c9ced6', '#7a2f2f', '#4b5a70'][Math.floor(R(22) * 5)];
+  for (const d of [1, -1]) {
+    const a = d * 0.03, b = d * 0.155, c = d * (0.03 + wide), e = d * (0.125 + wide), x0 = Math.min(c, e);
+    fillPath(ctx, d > 0 ? dark : sp.pants, [a, hip, b, hip, e, -0.07, c, -0.07]);
+    if (d < 0) fillPath(ctx, lit, [b, hip, b + 0.04, hip, e + 0.04, -0.07, e, -0.07]);
+    ctx.fillStyle = shade(shoe, d > 0 ? -0.2 : 0); ctx.fillRect(x0 - 0.015, -0.09, 0.135, 0.09);
+    ctx.fillStyle = '#1e1e20'; ctx.fillRect(x0 - 0.015, -0.03, 0.135, 0.03);
+  }
+  fillPath(ctx, sp.pants, [-0.155, hip - 0.01, 0.155, hip - 0.01, 0.15, hip + 0.1, -0.15, hip + 0.1]);
+}
+/** and their arms, with a dark edge against the coat and hands that show @param {FrontFan} F */
+function closeArms({ ctx, sp, R, mode, cold, sh, hip, ph }) {
+  const edge = shade(sp.coat, -0.5), hand = cold ? '#3a3a40' : sp.skin, w = Math.sin(ph) * 0.06, lift = Math.max(0, Math.sin(ph * 0.5)) * 0.05, open = Math.abs(Math.sin(ph * 1.3)) * 0.07, how = R(7);
+  /** @param {number} d @param {number[]} p elbow and hand */
+  const arm = (d, [ex, ey, hx, hy]) => {
+    const x0 = d * 0.175, y0 = sh + 0.06, col = shade(sp.coat, d < 0 ? 0.14 : -0.16);
+    limb(ctx, [x0, y0, ex, ey], [0.145, 0.15], edge); limb(ctx, [ex, ey, hx, hy], [0.15, 0.14], edge);
+    limb(ctx, [x0, y0, ex, ey], [0.105, 0.09], col); limb(ctx, [ex, ey, hx, hy], [0.09, 0.08], col);
+    disc(ctx, hand, hx, hy, 0.055);
+  };
+  if (mode === 'cheer') { arm(1, [0.32, sh - 0.14, 0.31 + w, sh - 0.4 - lift]); arm(-1, R(6) < 0.35 ? [-0.29, sh + 0.26, -0.27, hip + 0.03] : [-0.32, sh - 0.14, -0.31 - w, sh - 0.4 - lift]); }
+  else if (mode === 'clap') { arm(-1, [-0.29, sh + 0.25, -0.035 - open, sh + 0.17]); arm(1, [0.29, sh + 0.25, 0.035 + open, sh + 0.17]); }
+  else if (mode === 'brolly') { arm(-1, [-0.29, sh + 0.26, -0.27, hip + 0.03]); arm(1, [0.29, sh + 0.24, 0.12, sh + 0.08]); }
+  else if (how < 0.3) { arm(1, [0.24, sh + 0.25, -0.1, sh + 0.24]); arm(-1, [-0.24, sh + 0.26, 0.1, sh + 0.29]); } // folded
+  else if (how < 0.5) { arm(-1, [-0.36, sh + 0.24, -0.19, hip - 0.03]); arm(1, [0.36, sh + 0.24, 0.19, hip - 0.03]); } // on the hips
+  else { arm(-1, [-0.245, sh + 0.26, -0.25, hip + 0.04]); arm(1, [0.245, sh + 0.26, 0.25, hip + 0.04]); }
 }
 
 /** a small flag in club colors, waved in a raised hand @param {FrontFan} F */

@@ -157,6 +157,7 @@ function tiles(sc, ctx, img, scroll, [y, h = img.height / sc.dpr]) {
 function farSide(sc, minBase) {
   const Hv = sc.H - sc.insetBottom, w = sc.track.widthAt(clamp(sc.camS, 0, sc.track.D));
   sc.farTreeBase = Math.max(Hv * minBase, sc.gy(sc.camS) - (w + 16) * sc.dpm);
+  if (sc.press) sc.farTreeBase = sc.press.far;
   sc.topDepth = (sc.baseY - sc.farTreeBase) / sc.dpm;
   const opp = across(sc.lapAt(sc.camS), sc.course), st = standAt(sc.course, opp), kind = standKind(st);
   const ease = Math.min(1, (sc.dtLast || 0.016) * 2), kw = sc.kindW;
@@ -197,7 +198,7 @@ function stadium(sc, ctx) {
   const { opp, st, ease, Hv, tileH } = farSide(sc, 0.3), base = sc.farTreeBase, haze = sc.theme.sky[1];
   const hT = st ? st[3] : 10;
   const was = sc.standH ?? hT, standH = (sc.standH = was + (hT - was) * ease);
-  const bh = sc.backTile.height / sc.dpr, sh = tileH * clamp(standH / 22, 0.55, 1) * 0.78;
+  const bh = sc.backTile.height / sc.dpr, sh = Math.max(tileH * clamp(standH / 22, 0.55, 1) * 0.78, sc.press?.stand ?? 0);
   tiles(sc, ctx, sc.backTile, sc.camS * sc.ppm * 0.05, [base + 2 - bh]);
   // floodlight masts and the scoreboard stand behind the stands, across the infield
   for (const pr of sc.props) {

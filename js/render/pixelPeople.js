@@ -32,7 +32,7 @@ import { crewLook, crewMake, crewOn, crewRoom } from './spriteCrew.js';
 /** @typedef {{ cache: Lately<string, Sprite>, px: number, store: PixelStore, bt?: number, btTick?: number }} Shared */
 /**
  * What of the scene the people need; opts.shared is a split screen's shared store.
- * @typedef {{ timeScale: number, race?: { t: number } | null, fine?: number, blocks?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
+ * @typedef {{ timeScale: number, press?: unknown, race?: { t: number } | null, fine?: number, blocks?: number, dpr: number, steady?: import('./steadyPeople.js').SteadyPeople, sunDir?: number, cold?: boolean, follow?: unknown,
  *   art: { width: number, height: number } | null, eyes?: boolean, quant?: { keep(c: number): void, has(c: number): boolean } | null,
  *   opts?: { shared?: { tick?: number, people?: Record<number, Shared> }, sideOnly?: boolean } }} PeopleScene
  */
@@ -1092,12 +1092,12 @@ export class PixelPeople {
     const f = this.f, kTrue = s * this.sc.dpr * f, kArt = kTrue / f;
     if (kArt * sp.h < 3) return false;
     const k = (this.tooBig(kArt) ? pband(this.art.height * (this.tallest() - 0.02)) : pband(kArt)) * f;
-    const front = sp.h * s >= 20, cold = !!this.sc.cold, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}`;
+    const front = sp.h * s >= 20, cold = !!this.sc.cold, close = !!this.sc.press, ck = `c${key}|${k}|${front ? 1 : 0}|${cold ? 1 : 0}${close ? 'p' : ''}`;
     let last = this.crowds.get(key);
     if (last && Math.abs((last.k ?? 0) / k - 1) > 0.3) last = undefined;
     const had = this.cache.has(ck), canBake = this.bt < 2.5;
     let spr = had || canBake ? this.get(ck, () => this.sprite(boxFor(k, f, 1.5, sp.h + 0.75), (x, X, Y) => {
-      if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold });
+      if (front) drawSpectatorFront(x, X, Y, k, sp, t, { cold, close });
       else drawSpectator(x, X, Y, k, sp, t);
     }, this.ss(k)), canBake) : null;
     if (spr) { spr.k = k; this.crowds.set(key, this.instead(this.crowds.get(key), spr)); this.fanFor(k, spr); } else spr = last ?? this.fanAt.get(k) ?? null;

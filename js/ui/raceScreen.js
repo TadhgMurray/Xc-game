@@ -754,7 +754,7 @@ export class RaceView {
     this.state.pendingCountdown = false;
     this.state.paused = true; autoRest(this.race);
     this.mp?.hold?.(); // (online: the others are told of it as it stands until the results are in)
-    this.running = true;
+    this.running = true; this.skipped = !this.P?.done;
     cancelAnimationFrame(this.state.raf); // (the picture stays: drawing it over and over took most of the time)
     const { tape } = this;
     // (then the move that decided it, and the page's parts, before the card goes: all in the frame the results opened in, they stopped it)
@@ -767,7 +767,7 @@ export class RaceView {
   /** one more of them: false once they all are */
   rehearse() { return (this.trial ??= rehearseResults(this.race, { mode: this.mode, myTeam: this.myTeam, focusId: this.coachR?.ath.id }))(); }
   /** the course being looked over, before the race @type {Preview | null} */ flight = null;
-  /** the race is being run to its end (finishNow) */ running = false;
+  /** the race is being run to its end (finishNow) */ running = false; /** and you weren't home yet: nobody asks about a race you didn't run */ skipped = false;
   /** it made ready between the frames */ pump = new WarmPump();
   end = () => {
     if (this.state.ended) return;
@@ -776,7 +776,7 @@ export class RaceView {
     if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     if (mode === 'player' && this.P?.done) ranOne();
     opts.onEnd?.(race);
-    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), press: opts.press?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
+    showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), press: this.skipped ? null : opts.press?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };
   /** your run of this race for Run it again's ghost (the one before, when this wasn't run to the line) @returns {LastRun | null} */
   lastRun() { const run = this.rec?.run ?? this.last?.run; return run ? { run, on: this.last?.on ?? true } : null; }

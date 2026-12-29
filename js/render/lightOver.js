@@ -123,7 +123,7 @@ function night(sc, { A, w, h, full, Hv, hz }) {
   const tr = !!sc.course.track, on = sc.shining, m = MAP?.width === w && MAP.height === h ? MAP : (MAP = new ImageData(w, h)), at = clamp(hz / sc.H, 0.05, 0.95), [a, b, c, d] = tr ? DARK.track : DARK.land;
   const wood = tr ? 0 : Math.max(sc.light.park, woodsBy(sc, sc.view === 'chase' ? sc.chase?.cs ?? 0 : sc.camS));
   // (a stadium is lit from its masts: even over the track, fading into the stands)
-  const y0 = (hz - Hv * 0.2) / sc.H, y1 = (hz + Hv * 0.12) / sc.H;
+  const [y0, y1] = sc.press?.bright ?? [(hz - Hv * 0.2) / sc.H, (hz + Hv * 0.12) / sc.H];
   rows(h, full, [[0, a], [at * 0.85, b], [at, mixed(c, WOODS, wood * 0.6)], [1, mixed(d, WOODS, wood)]], tr ? (t) => clamp((t - y0) / (y1 - y0), 0, 1) : null);
   if (LIT.length < w * h) LIT = new Float32Array(w * h); else LIT.fill(0);
   if (!tr && sc.view === 'chase' && sc.chase) lampsAhead(sc.chase, A, w, h); else if (!tr) lampsBeside(sc, A, w, h);

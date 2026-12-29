@@ -1275,6 +1275,7 @@ export class Scene {
       if (fly) p.vh -= 9.8 * sdt;
       if (p.h < 0 && fly) return false;
       const x = this.sx(p.s), y = this.ly(p.s, p.l) - p.h * ppm * this.depthScale(p.l);
+      if (this.press && p.k === 'leaf') { this.press.leaf(ctx, x, y, p); return true; }
       ctx.fillStyle = fly ? p.c : `${p.c}${p.life * 0.35})`;
       ctx.beginPath(); ctx.arc(x, y, fly ? Math.max(1, p.r * ppm) : (p.r + (1 - p.life) * 0.18) * ppm, 0, TAU);
       ctx.fill();

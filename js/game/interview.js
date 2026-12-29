@@ -24,8 +24,6 @@ import { talked } from './followers.js';
 /** A question and its four answers, in the order of TONES. NAME, HE, HIS, HIM: the runner it's about; X: what is filled in. @typedef {[string, string, string, string, string]} Lines */
 
 export const TONES = /** @type {Tone[]} */ (['humble', 'confident', 'funny', 'honest']);
-/** whether careers have them: not yet, the look is being chosen (ui/interview.js) */
-export const INTERVIEWS = false;
 /** what each way of answering does to your morale, after a good day and after a bad one @type {Record<Tone, [number, number]>} */
 const MOOD = { humble: [0.01, 0.02], confident: [0.015, 0.005], funny: [0.01, 0.01], honest: [0.01, 0.03] };
 /** at most this many a season, and this many of the smaller reasons */
@@ -92,7 +90,7 @@ export const FACTS = {
 export const NEXT = [
   ["What's next?", 'Back to work with my team on Monday.', 'More of this.', 'Pancakes.', "Rest. I've been more tired than I've said."],
   ['What would you tell someone starting out?', 'Find good people to run with.', "Believe you'll win, and then do the work.", 'Double knot your shoes.', 'It gets hard. It still does for me.'],
-  ['What did your coach say before the start?', 'To look after each other out there.', 'Nothing, because we both knew.', '"Go left at the big tree."', 'To calm down, and I needed to hear it.'],
+  ['What did your coach say before the start?', 'To look after each other out there.', 'Nothing, because we both knew.', 'Go left at the big tree.', 'To calm down, and I needed to hear it.'],
 ];
 /** the facts worth most first */
 const ORDER = ['fell', 'close', 'closeLost', 'sent', 'hillGood', 'went', 'faded', 'late', 'hillBad', 'letGo', 'rain', 'hot', 'cold', 'windy'];

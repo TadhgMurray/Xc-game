@@ -450,8 +450,8 @@ export function showResults(app, race, o = {}) {
   const up = o.next?.(), awards = ceremonyOf(/** @type {any} */ (race)), yoursIs = { me: S.P?.ath.id ?? null, team: S.myTeam, coach: o.mode === 'coach' };
   const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
-    ${o.press ? pressHtml(o.press) : ''}
     ${awards ? `<div class="rp-offer"><p><b>Awards</b> ${esc(awardsLine(awards))}</p><button class="btn" id="res-awards">Watch them</button></div>` : ''}
+    ${o.press ? pressHtml(o.press) : ''}
     ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
     ${told.length ? `<div class="rec-lines">${told.map((x) => `<p class="${x.k === 'good' ? 'good' : ''}">${esc(x.t)}</p>`).join('')}</div>` : ''}
