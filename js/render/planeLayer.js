@@ -5,7 +5,7 @@
 /** @typedef {import('./sceneryShared.js').Proj} Proj */
 /** a texture's own pixels @typedef {{ px: Uint32Array, w: number, h: number }} Tex */
 /** what lies over one plane: the texture, the texture's columns at its ends and rows at its foot and top, and how long it is (m) along its foot and top
- * @typedef {{ tex: Tex, u: [number, number], v: [number, number], w: [number, number] }} Lay */
+ * @typedef {{ tex: Tex, u: [number, number], v: [number, number], w: [number, number], cut?: boolean }} Lay cut: it has gaps, and what is behind it shows through them */
 
 /** a canvas's pixels, for looking up @param {HTMLCanvasElement} c @param {CanvasRenderingContext2D} x @returns {Tex} */
 export const texOf = (c, x) => ({ px: new Uint32Array(x.getImageData(0, 0, c.width, c.height).data.buffer), w: c.width, h: c.height });
@@ -24,7 +24,7 @@ export class PlaneLayer {
   buf = new Uint32Array(0); lo = new Float64Array(0); hi = new Float64Array(0);
   /** the canvas's transform */ m = [1, 0, 0, 1, 0, 0];
   /** what was drawn in this frame: x0, y0, x1, y1 */ box = [0, 0, 0, 0];
-  /** the corners on the canvas */ X = new Float64Array(4); Y = new Float64Array(4);
+  /** the corners on the canvas */ X = new Float64Array(16); Y = new Float64Array(16);
 
   /** a frame begins @param {CanvasRenderingContext2D} ctx */
   begin(ctx) {
@@ -37,13 +37,14 @@ export class PlaneLayer {
       this.img = this.x.createImageData(w, h); this.buf = new Uint32Array(this.img.data.buffer);
       this.lo = new Float64Array(h); this.hi = new Float64Array(h);
     }
+    if (this.box[3] > this.box[1]) this.buf.fill(0, this.box[1] * w, Math.min(h, this.box[3]) * w); // (nothing of the frame before between those with gaps)
     this.box = [w, h, 0, 0]; this.pat = null;
   }
   /**
    * One plane, over what is there: its foot from A0 to B0, its top from A1 to B1 (along a bend the top is the longer; both run the same way).
    * @param {Proj} A0 @param {Proj} B0 @param {Proj} A1 @param {Proj} B1 @param {Lay} lay @returns {boolean} false: seen edge on
    */
-  plane(A0, B0, A1, B1, { tex, u: [u0, u1], v: [v0, v1], w: [w0, w1] }) {
+  plane(A0, B0, A1, B1, { tex, u: [u0, u1], v: [v0, v1], w: [w0, w1], cut }) {
     const { m, X, Y, w: W, h: H, lo, hi, buf } = this, Q = [A0, B0, B1, A1];
     for (let i = 0; i < 4; i++) { X[i] = m[0] * Q[i].x + m[2] * Q[i].y + m[4]; Y[i] = m[1] * Q[i].x + m[3] * Q[i].y + m[5]; }
     const ax = X[1] - X[0], ay = Y[1] - Y[0], bx = X[3] - X[0], by = Y[3] - Y[0], det = ax * by - bx * ay;
@@ -82,7 +83,16 @@ export class PlaneLayer {
       for (let o = y * W + x0, e = y * W + x1; o < e;) {
         const n = Math.min(SPAN, e - o); d += dx * n; v += vx * n; t += tx * n; q = w0 * d + ww * v; k = 1 / (q * d);
         const c2 = um + du * t * d * k, r2 = v0 + dv * v * q * k, cs = (c2 - c) / n, rs = (r2 - r) / n;
-        for (const z = o + n; o < z; o++) {
+        if (cut) {
+          for (const z = o + n; o < z; o++) {
+            const p = r < 0 || r >= th ? 0 : px[(r | 0) * tw + ((c < uLo ? uLo : c > uHi ? uHi : c) | 0)], al = p >>> 24; c += cs; r += rs;
+            if (al > 150) buf[o] = p | 0xff000000;
+            else if (al > 24 && buf[o]) { // (glass, and the edges of far-off figures)
+              const q = buf[o], i = 255 - al;
+              buf[o] = 0xff000000 | (((p >> 16 & 255) * al + (q >> 16 & 255) * i) / 255 & 255) << 16 | (((p >> 8 & 255) * al + (q >> 8 & 255) * i) / 255 & 255) << 8 | (((p & 255) * al + (q & 255) * i) / 255 & 255);
+            } else if (al > 90) buf[o] = p | 0xff000000;
+          }
+        } else for (const z = o + n; o < z; o++) {
           // (a pixel past its edge: what is at the edge)
           buf[o] = px[((r < 0 ? 0 : r > vHi ? vHi : r) | 0) * tw + ((c < uLo ? uLo : c > uHi ? uHi : c) | 0)]; c += cs; r += rs;
         }
@@ -104,7 +114,7 @@ export class PlaneLayer {
     this.pat = ctx.createPattern(this.c, 'no-repeat');
     this.pat?.setTransform(new DOMMatrix([1, 0, 0, 1, 0, y0]));
   }
-  /** some of them put down, at once: none in front of another @param {CanvasRenderingContext2D} ctx @param {(Proj[] | undefined)[]} Qs the corners of each, in turn */
+  /** some of them put down, at once: none in front of another @param {CanvasRenderingContext2D} ctx @param {({ x: number, y: number }[] | undefined)[]} Qs the corners of each, in turn */
   fill(ctx, ...Qs) {
     if (!this.pat) return;
     // (on the canvas's own pixels, so that they are copied as they are)
@@ -112,9 +122,9 @@ export class PlaneLayer {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = this.pat; ctx.beginPath();
     for (const Q of Qs) {
       if (!Q) continue;
-      for (let i = 0; i < 4; i++) { const { x, y } = Q[i]; X[i] = m[0] * x + m[2] * y + m[4]; Y[i] = m[1] * x + m[3] * y + m[5]; }
-      const cx = (X[0] + X[1] + X[2] + X[3]) / 4, cy = (Y[0] + Y[1] + Y[2] + Y[3]) / 4;
-      for (let i = 0; i < 4; i++) {
+      const n = Q.length; let cx = 0, cy = 0;
+      for (let i = 0; i < n; i++) { const { x, y } = Q[i]; X[i] = m[0] * x + m[2] * y + m[4]; Y[i] = m[1] * x + m[3] * y + m[5]; cx += X[i] / n; cy += Y[i] / n; }
+      for (let i = 0; i < n; i++) {
         const dx = X[i] - cx, dy = Y[i] - cy, l = Math.hypot(dx, dy) || 1, x = X[i] + (dx / l) * grow, y = Y[i] + (dy / l) * grow;
         if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       }

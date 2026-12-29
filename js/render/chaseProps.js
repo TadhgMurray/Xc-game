@@ -231,18 +231,21 @@ export function drawHall(v, ctx, W, horizon, hl) {
       const a = i / n, b = (i + 1) / n, g = 0.1 / n;
       poly([Q(a, 0), Q(b, 0), Q(b, gable ? top(b) : H), Q(a, gable ? top(a) : H)], look.wall[i % 2], true);
       poly([Q(a, 0), Q(b, 0), Q(b, H * 0.045), Q(a, H * 0.045)], shade(look.wall[0], -0.35));
-      for (const [lo, hi, c] of look.windows ?? []) {
+      for (const [lo, hi, c, band] of look.windows ?? []) {
+        if (band) { for (let j = 0; j < 3; j++) poly([Q(a + (j ? 0 : g * 0.6) + (b - a) * j / 3, H * lo), Q(a + (b - a) * (j + 0.94) / 3, H * lo), Q(a + (b - a) * (j + 0.94) / 3, H * hi), Q(a + (j ? 0 : g * 0.6) + (b - a) * j / 3, H * hi)], mix(c, '#cfd9de', (i * 7 + j * 3) % 4 * 0.12)); continue; }
         if (i % 4 === 3) continue;
         poly([Q(a + g, H * lo), Q(b - g, H * lo), Q(b - g, H * hi), Q(a + g, H * hi)], shade(look.wall[0], -0.22));
         const k = hi - lo > 0.4 ? 4 : 2;
         for (let j = 0; j < k; j++) { const h0 = lo + ((hi - lo) * (j + 0.07)) / k, h1 = lo + ((hi - lo) * (j + 0.93)) / k; poly([Q(a + g * 2, H * h0), Q(b - g * 2, H * h0), Q(b - g * 2, H * h1), Q(a + g * 2, H * h1)], mix(c, '#ffffff', j / k * 0.3)); }
       }
+      if (look.row) { const m = (a + b) / 2, s = 0.21 / n, y0 = H * 0.36, y1 = H * 0.56; poly([Q(m - s, y0), Q(m + s, y0), Q(m + s, y1), Q(m - s, y1)], look.row); for (const [p, q] of [[0.72, 0.86], [0.3, 0.38], [0.16, 0.24]]) poly([Q(m - s * 0.72, y0 + (y1 - y0) * p), Q(m + s * 0.72, y0 + (y1 - y0) * p), Q(m + s * 0.72, y0 + (y1 - y0) * q), Q(m - s * 0.72, y0 + (y1 - y0) * q)], '#f1e9e6'); }
+      if (look.frame && i % 2) { const w = 0.09 / n, T = gable ? top(a) : H; poly([Q(a - w, 0), Q(a + w, 0), Q(a + w * 2.4, T), Q(a - w * 2.4, T)], look.frame); poly([Q(a + w, 0), Q(a + w * 1.7, 0), Q(a + w * 3.2, T), Q(a + w * 2.4, T)], shade(look.frame, -0.28)); }
       if (look.strut && i % 2) for (const s of [-1, 1]) { const m = 0.07 / n; poly([Q(a + s * 0.9 / n - m, H), Q(a + s * 0.9 / n + m, H), Q(a + m * 0.8, 0), Q(a - m * 0.8, 0)], look.strut); } // (in Vs)
     }
   };
   wall((t, h) => P(u0 + (u1 - u0) * t, 0, h), 18, false); wall((t, h) => P(u0 + (u1 - u0) * t, 1, h), 18, false);
   wall((t, h) => P(u0, t, h), 10, true); wall((t, h) => P(u1, t, h), 10, true);
-  hallBanners(v, ctx, z0); // banners hung along the walls (trackChase.js)
+  if (!look.row) hallBanners(v, ctx, z0); // banners hung along the walls (trackChase.js)
   // the trusses, far to near, with the lamps under them
   ctx.lineCap = 'butt';
   const own = hl.long ? v.cam.x : v.cam.y, rows = [];
@@ -263,7 +266,7 @@ export function drawHall(v, ctx, W, horizon, hl) {
     }
   }
   if (look.duct) for (let u = u0; u < u1 - 1; u += 6) { // the big air duct down one side
-    const t = 0.24, y = top(t) - 3.4, r = 1, m = r / wide, e = Math.min(u1, u + 6);
+    const t = 0.24, y = Math.min(top(t) - 3.4, 10.4), r = 1, m = r / wide, e = Math.min(u1, u + 6);
     for (const [a, b, c] of [[-1, -0.35, -0.3], [-0.35, 0.35, -0.12], [0.35, 1, 0.12]]) {
       const A = Math.sqrt(1 - a * a) * r, B = Math.sqrt(1 - b * b) * r;
       poly([P(u, t + a * m, y - A), P(e, t + a * m, y - A), P(e, t + b * m, y - B), P(u, t + b * m, y - B)], shade(look.duct, c));
@@ -271,7 +274,7 @@ export function drawHall(v, ctx, W, horizon, hl) {
     poly([P(u, t - m * 0.3, y - r - 0.02), P(u + 0.12, t - m * 0.3, y - r - 0.02), P(u + 0.12, t + m * 0.9, y - r * 0.5), P(u, t + m * 0.9, y - r * 0.5)], shade(look.duct, -0.4));
   }
   if (look.net) { // the curtain around the infield, gathered up under the roof in swags
-    const n = 56, hu = (u1 - u0) / 2 - 17, hw = wide / 2 - 17, cu = (u0 + u1) / 2, R = hw, S = Math.max(0, hu - R), up = H - 0.6, per = 4 * S + 2 * Math.PI * R;
+    const n = 56, hu = (u1 - u0) / 2 - 17, hw = wide / 2 - 17, cu = (u0 + u1) / 2, R = hw, S = Math.max(0, hu - R), up = Math.min(H - 0.6, 9.2), per = 4 * S + 2 * Math.PI * R;
     const ring = (/** @type {number} */ q) => { // (along the oval)
       let d = ((q % 1) + 1) % 1 * per;
       if (d < 2 * S) return [cu - S + d, -R]; d -= 2 * S;
@@ -280,7 +283,7 @@ export function drawHall(v, ctx, W, horizon, hl) {
       return [cu - S - Math.sin(d / R) * R, Math.cos(d / R) * R];
     };
     for (let i = 0; i < n * 3; i++) {
-      const [a, b] = [ring(i / n / 3), ring((i + 1) / n / 3)], hang = (/** @type {number} */ k) => 2.5 + 0.75 * Math.sin((k % 3) / 3 * Math.PI), at = (/** @type {number[]} */ q, /** @type {number} */ h) => P(q[0], 0.5 + q[1] / wide, h);
+      const [a, b] = [ring(i / n / 3), ring((i + 1) / n / 3)], hang = (/** @type {number} */ k) => 3.1 + 0.9 * Math.sin((k % 3) / 3 * Math.PI), at = (/** @type {number[]} */ q, /** @type {number} */ h) => P(q[0], 0.5 + q[1] / wide, h);
       poly([at(a, up), at(b, up), at(b, up - hang(i + 1 === (Math.floor(i / 3) + 1) * 3 ? 0 : i + 1)), at(a, up - hang(i))], rgba(shade(look.net, i % 3 === 1 ? 0.05 : -0.08), 0.82));
       poly([at(a, up - hang(i) + 0.55), at(b, up - hang(i + 1) + 0.55), at(b, up - hang(i + 1)), at(a, up - hang(i))], rgba(shade(look.net, -0.28), 0.9));
     }

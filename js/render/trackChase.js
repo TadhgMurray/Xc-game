@@ -11,6 +11,8 @@ import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
 import { standSize, venueLook } from './venueLook.js';
+import { rowTex, hull, ROW, KINDS } from './crowdRows.js';
+import { inField, runsOf } from './infields.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 import {
@@ -70,7 +72,7 @@ const PXM = 24, TEXM = 40, TEXW = PXM * TEXM;
  * drawn: which strips have them, by their near end. */
 class Planes {
   layer = new PlaneLayer();
-  /** @type {Map<StripEnd, Proj[]>} */ seats = new Map();
+  /** @type {Map<StripEnd, { x: number, y: number }[]>} */ seats = new Map();
   /** @type {Map<StripEnd, Proj[]>} */ wall = new Map();
 }
 /**
@@ -111,6 +113,7 @@ export function trackStep(view, s, far) {
 export function chaseStands(view, ctx, S, depth, edge) {
   const C = cacheOf(view), P = (C.planes ??= new Planes()), { sc } = view, steeple = !!sc.race.steeple, { layer } = P;
   P.seats.clear(); P.wall.clear(); layer.begin(ctx);
+  const look = venueLook(sc.course), own = seatsFor(sc.course).c[0], big = Math.abs(ctx.getTransform().a) || 1, flat = /** @type {[number, number]} */ ([0, 0]);
   for (let j = S.length - 2; j >= 0; j--) {
     const a = S[j], b = S[j + 1], d = depth[j], lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL, len = b.s - a.s, u0 = tileAt(view, a.s);
     /** @type {[number, number]} */ const push = steeple ? [standPush(view, a.s), standPush(view, b.s)] : [0, 0];
@@ -120,20 +123,46 @@ export function chaseStands(view, ctx, S, depth, edge) {
       if (K) {
         const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.95 ? 0 : r > 0.48 ? 1 : r > 0.24 ? 2 : 3;
         // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
-        const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6), tex = t.at(thin < 0.25 ? 0 : thin < 0.72 ? 1 : 2, mip), k = 1 / (1 << mip);
-        if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [u0 * k, (u0 + len * PXM) * k], v: [tex.h, 0], w: K.w })) P.seats.set(a, K.Q);
+        const thin = Math.min(0.95, (1 - crowdAt(sc.course, Math.floor(lp / TEXM) * TEXM + TEXM / 2)) * 1.6), lv = sc.theme.packed || thin < 0.25 ? 0 : thin < 0.72 ? 1 : 2, up = K.Q[0].k * big > 5 && kind !== 'none', tex = t.at(up ? 3 : lv, mip), k = 1 / (1 << mip);
+        if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [u0 * k, (u0 + len * PXM) * k], v: [tex.h, 0], w: K.w })) {
+          P.seats.set(a, K.Q);
+          if (up) { // near enough to be told apart: in rows, the farthest first
+            const berm = kind === 'berm', n = berm ? 6 : clamp(Math.round(st[2] / 0.85), 6, 40), pts = [...K.Q];
+            for (let i = n - 1; i >= 0; i--) {
+              const f = (i + 0.12) / n, R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + ROW.high, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + ROW.high], push);
+              if (!R) continue;
+              const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(true, i * 3 % KINDS, berm ? 2 : lv, w, berm ? flat : [stairsOf(kind), 1.1], own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
+              layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h, 0], w: R.w, cut: true });
+              if (!i || i === n - 1) pts.push(...R.Q);
+            }
+            P.seats.set(a, hull(pts));
+          }
+        }
       }
+    } else if (sc.theme.rail && d < 150) { // no stand here: they stand along the rail, three deep
+      const pts = [];
+      for (const [o, h, n] of [[1.75, 0.3, 4], [1.1, 0.15, 1], [0.45, 0, 2]]) {
+        const R = cornersOf(view, edge, a, b, [o0 + o, h, o0 + o, h + ROW.high], push);
+        if (!R) continue;
+        const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(false, n, o < 1 ? 0 : 1, w, flat, own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
+        layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h, 0], w: R.w, cut: true });
+        pts.push(...R.Q);
+      }
+      if (pts.length) P.seats.set(a, hull(pts));
     }
     const K = d < 150 ? cornersOf(view, edge, a, b, [o0, 0, o0, 1], push) : null;
     // (the boards read left to right as seen from the track)
     if (K) {
-      const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip);
-      if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [(TEXW - u0) * k, (TEXW - u0 - len * PXM) * k], v: [tex.h, 0], w: K.w })) P.wall.set(a, K.Q);
+      const r = sizeOf(K.Q, 48, len), mip = r > 0.8 ? 0 : r > 0.4 ? 1 : r > 0.2 ? 2 : 3, k = 1 / (1 << mip), tex = adsTex(view, mip), cut = look.front === 'rail';
+      if (layer.plane(K.Q[0], K.Q[1], K.Q[3], K.Q[2], { tex, u: [(TEXW - u0) * k, (TEXW - u0 - len * PXM) * k], v: [tex.h, 0], w: K.w, cut })) P.wall.set(a, K.Q);
     }
   }
   layer.end(ctx);
 }
 
+/** how many times as wide those in a row are drawn, by how nearly end on it is seen @param {Proj[]} Q @param {number} len */
+const wideOf = ([A, B], len) => { const q = Math.hypot(B.x - A.x, B.y - A.y) / len / Math.max(0.01, (A.k + B.k) / 2); return q > 0.62 ? 1 : q > 0.31 ? 2 : 4; };
+/** how far apart the stairs in a stand are, m (standLook's sections) @param {StandKind} kind */ const stairsOf = (kind) => (kind === 'arena' ? 10 : 13);
 /**
  * The stand textures for the camera behind: one per kind and size of stand at a venue. Three fills
  * of the stand (full, half empty, mostly empty), each at three sizes for near, middle and far,
@@ -150,6 +179,13 @@ function standTex(view, st) {
   if (kind === 'berm') bermTex(bx, ox, grass, seed);
   else paintStand(bx, { ...standLook(kind, rows, seatsFor(course)), x0: 0, y0: 0, w: TEXW, h: hpx, pxm: PXM, rows,
       seed }, ox);
+  /** @type {HTMLCanvasElement | null} */ let bare = null;
+  const empty = () => {
+    if (bare) return bare;
+    const [c, x] = canvas(TEXW, hpx);
+    if (kind === 'berm') boxes(x, shade(grass, -0.05), [0, 0, TEXW, hpx]); else paintStand(x, { ...standLook(kind, rows, seatsFor(course)), density: 0, x0: 0, y0: 0, w: TEXW, h: hpx, pxm: PXM, rows, seed });
+    return (bare = c);
+  };
   /** @type {Map<number, Tex>} */ const made = new Map();
   /** @param {number} lv how empty @param {number} mip how much smaller */
   const at = (lv, mip) => {
@@ -157,8 +193,9 @@ function standTex(view, st) {
     if (was) return was;
     const f = 1 / (1 << mip), [c, x] = canvas(Math.round(TEXW * f), Math.max(4, Math.round(hpx * f)));
     x.imageSmoothingQuality = 'high';
-    x.drawImage(base, 0, 0, c.width, c.height);
-    if (lv) { x.globalAlpha = lv === 1 ? 0.5 : 0.95; x.drawImage(ov, 0, 0, c.width, c.height); }
+    x.drawImage(lv === 3 ? empty() : base, 0, 0, c.width, c.height);
+    if (lv && lv < 3) { x.globalAlpha = lv === 1 ? 0.5 : 0.95; // (3: the seats alone)
+      x.drawImage(ov, 0, 0, c.width, c.height); }
     const t = texOf(c, x);
     made.set(k, t);
     return t;
@@ -205,12 +242,28 @@ function bermTex(bx, ox, g, seed) {
     if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
   }
 }
+/** What is along the track where it isn't boards: a metal rail with glass under it, or cloth or a wall of one color. @param {CanvasRenderingContext2D} x @param {string} front */
+function paintFront(x, front) {
+  const post = 1.5 * PXM;
+  if (front !== 'rail') {
+    x.fillStyle = front; x.fillRect(0, 0, TEXW, 48);
+    for (let m = 0; m < TEXW; m += post * 1.6667) { x.fillStyle = shade(front, -0.3); x.fillRect(m, 0, 1.5, 48); x.fillStyle = shade(front, 0.14); x.fillRect(m + 1.5, 0, 1.5, 48); }
+    x.fillStyle = shade(front, 0.25); x.fillRect(0, 0, TEXW, 3); x.fillStyle = shade(front, -0.3); x.fillRect(0, 43, TEXW, 5);
+    return;
+  }
+  x.clearRect(0, 0, TEXW, 48);
+  x.fillStyle = 'rgba(178,200,206,.34)'; x.fillRect(0, 8, TEXW, 30);
+  x.fillStyle = '#d9dcdd'; x.fillRect(0, 38, TEXW, 10); x.fillStyle = '#9ea4a7'; x.fillRect(0, 46, TEXW, 2);
+  for (let m = 0; m < TEXW; m += post) { x.fillStyle = '#c3c8cb'; x.fillRect(m, 2, 2.6, 38); x.fillStyle = '#7e868b'; x.fillRect(m + 2.6, 4, 1, 36); }
+  x.fillStyle = '#e4e7e8'; x.fillRect(0, 0, TEXW, 3.4); x.fillStyle = '#8c9498'; x.fillRect(0, 3.4, TEXW, 1.2); x.fillStyle = '#c3c8cb'; x.fillRect(0, 18, TEXW, 1.8);
+}
 /** The padded wall's ad boards. @param {ChaseCam} view @param {number} mip how much smaller */
 function adsTex(view, mip) {
   const C = cacheOf(view), L = (C.ads ??= []), was = L[mip];
   if (was) return was;
-  const [c, x] = canvas(TEXW, 48);
-  paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
+  const [c, x] = canvas(TEXW, 48), front = venueLook(view.sc.course).front;
+  if (front) paintFront(x, front);
+  else paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
   if (!mip) return (L[0] = texOf(c, x));
   const [d, y] = canvas(TEXW >> mip, 48 >> mip);
   y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, d.width, d.height);
@@ -273,6 +326,7 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       const slopes = [SEATS[standKind(st)], [st[2], st[3]], [next[2], next[3]], SEATS[standKind(next)]];
       view.poly(ctx, slopes.map(([o, h]) => edge(b, o0 + o + pB, h)), fog(standTex(view, st).avg, d), true);
     }
+    if (S.look.front === 'rail' && standKind(st) !== 'berm') { const [o, h0] = SEATS[standKind(st)], h = S.look.foot ?? h0; quad(o0 - 0.6, 0.015, o0 + o, 0.015, fog('#8d9194', d)); quad(o0 + o, 0, o0 + o, h, fog(shade(S.look.wall, -0.12), d)); } // (what is under the rail)
     standSide(S, standKind(st), st, standTex(view, st));
     // where it begins and where it ends, what is seen of it end on
     const before = standAt(sc.course, view.lapPos(a.s - 0.05)), I = infieldOf(view), cam = /** @type {{ x: number, y: number } | undefined} */ (view.cam);
@@ -284,13 +338,14 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       if (other && !roofed) continue;
       standEnd({ view, ctx, fog, d, look: S.look, I, P: (o, h) => at(e, p, z, o0 + o, h) }, standKind(st), st, !other);
     }
-  } else { // a chain-link fence behind the wall, and whatever the venue has beyond it
+  } else if (seats) { quad(o0 - 0.6, 0.015, o0 + 2.4, 0.015, fog('#8d9194', d)); P?.layer.fill(ctx, seats); } // (those along the rail)
+  else { // a chain-link fence behind the wall, and whatever the venue has beyond it
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
   }
   // the padded wall with ad boards, all the way around
-  if (wall) { if (!seats) P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
-  quad(o0, 0.95, o0, 1.05, fog('#f4f4f2', d));
+  if (wall) { if (!seats || !st || S.look.front === 'rail') P?.layer.fill(ctx, wall); if (d > 90) quad(o0, 0, o0, 1.0, hazeCol); } else quad(o0, 0, o0, 1.0, fog(S.look.front ? S.look.front === 'rail' ? '#b9bfc1' : S.look.front : adCols(hashStr(sc.course.id) + 3)[Math.floor(lp / 5.5) % 4], d));
+  if (S.look.front !== 'rail') quad(o0, 0.95, o0, 1.05, fog(S.look.front ? shade(S.look.front, 0.3) : '#f4f4f2', d));
 }
 /**
  * One kind of stand along a strip, from the camera behind: its seating as a textured plane near
@@ -656,12 +711,63 @@ function fieldOutdoors(G, Lmax) {
   for (const q of stripesOf(I, Lmax)) fogP(q, light);
   fieldFlat(G); bedsOf(G);
 }
+/** The frame turned a quarter: along it is across the oval. @param {Infield} I @returns {Infield} */
+const turned = (I) => ({ ...I, ux: I.nx, uy: I.ny, nx: -I.ux, ny: -I.uy });
+/** @param {ChaseCam} view */ const planOf = (view) => { const F = inField(view.sc.course), I = infieldOf(view); return F ? { F, runs: runsOf(F, I.Rk) } : null; };
+/** where the high jump's pad begins @param {Infield} I @param {ReturnType<typeof planOf>} plan */ const highAt = (I, plan) => (plan?.F.jumps === 'ends' ? I.sh + 28.5 : I.sh + 21);
 /** What stands on it: the pole vaults' beds, the high jump's and the shot's stop board. @param {Ground} G */
 function bedsOf(G) {
-  const { I } = G, sh = I.sh, d2 = -sh - THROW.al;
-  for (const dir of [-1, 1]) landingBed(G, -dir * 24, -dir, dir * (I.Rk - VAULT), [6, 3, 0.8, 4.6, 5.4]);
-  landingBed(G, sh + 21, 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
+  const { I } = G, sh = I.sh, d2 = -sh - THROW.al, plan = planOf(G.view);
+  if (plan) { for (const r of plan.runs) for (const [at, dir] of r.beds) landingBed(r.turn ? { ...G, I: turned(I) } : G, at, dir, r.c, [6, 3, 0.8, 4.6, 5.4]); } else for (const dir of [-1, 1]) landingBed(G, -dir * 24, -dir, dir * (I.Rk - VAULT), [6, 3, 0.8, 4.6, 5.4]);
+  landingBed(G, highAt(I, plan), 1, 0, [4, 3, 0.7, 2, 2.4]); // the high jump, run at from the middle of the infield
   block(G, [d2 + 1.07, d2 + 1.2, THROW.ac - 0.6, THROW.ac + 0.6], 0.1, '#e8e6df', '#f6f5f0');
+  // benches by the ends, with bags under them
+  for (const [al, ac] of /** @type {[number, number][]} */ ([[sh + 17, -11], [sh + 17, 11], [d2 - 5, 3], [d2 + 3, -19]])) { block(G, [al, al + 0.4, ac - 1.2, ac + 1.2], 0.45, '#aab0b5', '#d5d9dc'); block(G, [al + 0.7, al + 1.1, ac - 0.9, ac - 0.3], 0.3, '#23262e', '#33373f'); block(G, [al + 0.8, al + 1.15, ac + 0.2, ac + 0.8], 0.32, '#7a1f2b', '#96303c'); }
+}
+/** A field of a track's own (infields.js): what is laid around it, the turf and its lines, and the run-ups. @param {Ground} G @param {NonNullable<ReturnType<typeof planOf>>} plan */
+function ownField(G, { F, runs }) {
+  const { view, ctx, I, fog, surf, fogP } = G, [hl, hw] = F.half, th = view.sc.theme, turf = F.turf ?? th.grass, round = F.round ?? surf, white = '#eef0ec', fl = G.flat;
+  const curb = I.curb.map(([x, y]) => /** @type {P3} */ ([x, y, I.z + 0.006]));
+  view.poly(ctx, curb, fog(round, 40));
+  if (F.round && F.jumps === 'sides') fogP(rectW(I, [-hl - 3, hl + 3, -hw - 3.4, hw + 3.4], 0.007), shade(turf, -0.06)); // (turf a little past the lines)
+  if (F.pitch === 'football') fogP(rectW(I, [-hl - 1.6, hl + 1.6, -hw - 1.6, hw + 1.6], 0.008), white);
+  fogP(rectW(I, [-hl, hl, -hw, hw], 0.009), turf);
+  if (fl) { // mown a shade lighter and darker in turn
+    for (let a = -hl, i = 0; a < hl - 0.1; a += hl / 10, i++) if (i % 2) fogP(rectW(I, [a, a + hl / 10, -hw, hw]), mix(turf, '#f6f1c4', 0.07));
+  }
+  const bar = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {number} */ c0, /** @type {number} */ c1) => fogP(rectW(I, [a0, a1, c0, c1], 0.011), white);
+  if (F.pitch === 'football') {
+    const goal = hl - 9.14;
+    if (F.ends) for (const e of [-1, 1]) fogP(rectW(I, [Math.min(e * goal, e * hl), Math.max(e * goal, e * hl), -hw, hw], 0.01), F.ends);
+    for (let i = 0; i <= 20; i++) { const a = -goal + (goal / 10) * i; bar(a - 0.06, a + 0.06, -hw, hw); }
+    for (const e of [-1, 1]) if (!F.ends) bar(e * hl - 0.1, e * hl + 0.1, -hw, hw);
+    if (fl) {
+      const { x, k, w, h } = fl, put = (/** @type {string} */ t, /** @type {number} */ al, /** @type {number} */ ac, /** @type {number} */ turn, /** @type {number} */ size, /** @type {string} */ col, wide = 99) => { x.save(); x.translate(w / 2 + al * k, h / 2 + ac * k); x.rotate(turn); x.font = `900 ${size * k}px Archivo, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(t, 0, 0, wide * k); x.restore(); };
+      x.fillStyle = white;
+      for (let y = 1; y < 100; y++) if (y % 5) for (const c of [-hw + 0.3, -3, 3, hw - 1.1]) x.fillRect(w / 2 + (-goal + y * 0.9144) * k, h / 2 + c * k, Math.max(1, 0.1 * k), 0.8 * k); // (hash marks)
+      for (let i = 1; i < 10; i++) for (const e of [-1, 1]) put(String(i > 5 ? 100 - i * 10 : i * 10).split('').join(' '), -goal + i * 9.144, e * (hw - 7.3), e > 0 ? 0 : Math.PI, 2.3, white);
+      (F.words ?? []).forEach((t, i) => put(t, (i ? 1 : -1) * (hl - 4.57), 0, i ? Math.PI / 2 : -Math.PI / 2, 7.4, F.ink ?? white, 40));
+      if (F.mid) { x.fillStyle = F.ends ?? '#7d1f2c'; if (!F.ends) put(F.mid, 0, 0, 0, 12, '#a02c3a'); else { put(F.mid, 0, 0, 0, 11.4, white); put(F.mid, 0, 0, 0, 10, F.ink ?? white); } }
+    }
+  } else if (F.pitch === 'soccer') {
+    for (const a of [-hl, 0, hl]) bar(a - 0.07, a + 0.07, -hw, hw);
+    for (const c of [-hw, hw]) bar(-hl, hl, c - 0.07, c + 0.07);
+    for (const e of [-1, 1]) for (const [dp, wd] of [[16.5, 20.16], [5.5, 9.16]]) { const a = e * (hl - dp); bar(a - 0.07, a + 0.07, -wd, wd); for (const c of [-wd, wd]) bar(Math.min(a, e * hl), Math.max(a, e * hl), c - 0.07, c + 0.07); }
+    const ring = discW(I, [0, 0, 9.15], { n: 40, z: 0.011 }); lineW(view, ctx, [...ring, ring[0]], fog(white, 40), 0.14);
+  }
+  // the run-ups, and what they land in
+  for (const r of runs) {
+    const T = r.turn ? { ...G, I: turned(I) } : G, rub = F.round ? surf : mix(surf, '#2a0f0a', 0.16);
+    fogP(rectW(T.I, [r.a[0], r.a[1], r.c - 0.61, r.c + 0.61], 0.012), rub);
+    for (const c of [r.c - 0.61, r.c + 0.61]) fogP(rectW(T.I, [r.a[0], r.a[1], c - 0.03, c + 0.03], 0.013), white);
+    for (const b of r.boards) fogP(rectW(T.I, [b - 0.1, b + 0.1, r.c - 0.61, r.c + 0.61], 0.014), '#f6f6f0');
+    for (const [a0, a1] of r.sand) {
+      if (!fl) { fogP(rectW(T.I, [Math.min(a0, a1), Math.max(a0, a1), r.c - 1.45, r.c + 1.45], 0.014), SAND); continue; }
+      const { x, w, h } = fl;
+      x.save(); if (r.turn) { x.translate(w / 2, h / 2); x.rotate(Math.PI / 2); x.translate(-w / 2, -h / 2); }
+      sandPit(G, a0, a1, r.c); x.restore();
+    }
+  }
 }
 /**
  * A jumping pit from above: raked sand in a sunk box with a rubber lip, dug up where they land. @param {Ground} G @param {number} a0 its end by the board @param {number} a1 @param {number} c its middle, across
@@ -698,7 +804,7 @@ export function infieldLines(view) {
     for (let i = 0; i <= n; i++) L.push([-sh - 12, sh + 8, (i - n / 2) * lw]);
     for (const dir of [-1, 1]) { two(-sh - 2, sh + 2, dir * (Rk - 5.2), 0.61); two(-sh + 2, sh - 2, dir * ARENA_JUMP, 0.61); }
   } else {
-    for (const dir of [-1, 1]) { two(-dir * 34, dir * 12, dir * (Rk - JUMP.in), 0.61); two(dir * 20, -dir * 24, dir * (Rk - VAULT), 0.61); }
+    if (!inField(view.sc.course)) for (const dir of [-1, 1]) { two(-dir * 34, dir * 12, dir * (Rk - JUMP.in), 0.61); two(dir * 20, -dir * 24, dir * (Rk - VAULT), 0.61); }
     two(-sh - 23, -sh + 3, 0, 2);
   }
   return (C.lines = L);
@@ -730,8 +836,9 @@ function arenaBeds(G) {
 /** What is laid flat on it. @param {Ground} G */
 function fieldFlat(G) {
   const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, white = (/** @type {number} */ d) => fog('#ffffff', d);
-  for (const q of apronsOf(I)) view.poly(ctx, q, fog(venueLook(view.sc.course).apron ?? surf, 40));
-  for (const dir of [-1, 1]) {
+  const plan = planOf(view);
+  if (plan) ownField(G, plan); else for (const q of apronsOf(I)) view.poly(ctx, q, fog(surf, 40));
+  for (const dir of plan ? [] : [-1, 1]) {
     const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end; // long and triple jump, well clear of the curb
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
     if (G.flat) { sandPit(G, a1, ap, c); for (const bd of [2, 11]) fogP(rectW(I, [a1 - dir * bd - 0.1, a1 - dir * bd + 0.1, c - 0.61, c + 0.61]), '#f6f6f0'); } else {
@@ -750,14 +857,14 @@ function fieldFlat(G) {
   fogP(rectW(I, [-sh - APRON - 0.1, j0, -2, 2], 0.01), surf);
   if (!G.flat) for (const e of [-2, 2]) line([j1, e, j0, e], white(50), 0.06);
   lineW(view, ctx, discW(I, [j0 - 7.75, 0, 8], { a0: -0.2527, a1: 0.2527, n: 10, z: 0.014 }).slice(1), white(40), 0.09);
-  for (const e of [-1, 1]) line([j0, e * 2, j0 + 56, e * 16], rgba('#ffffff', 0.5), 0.05);
+  if (!plan || plan.F.pitch === 'plain') for (const e of [-1, 1]) line([j0, e * 2, j0 + 56, e * 16], rgba('#ffffff', 0.5), 0.05);
   // the cage's circle and the shot put's, each with its sector; the shot's is laid with cinders
   const d2 = -sh - THROW.al, sp = Math.tan(0.3047);
-  fogP([W3(I, d2 + 3, THROW.ac - 3 * sp, 0.009), W3(I, d2 + 21, THROW.ac - 21 * sp, 0.009), W3(I, d2 + 21, THROW.ac + 21 * sp, 0.009), W3(I, d2 + 3, THROW.ac + 3 * sp, 0.009)], '#b9a385');
+  if (!plan) fogP([W3(I, d2 + 3, THROW.ac - 3 * sp, 0.009), W3(I, d2 + 21, THROW.ac - 21 * sp, 0.009), W3(I, d2 + 21, THROW.ac + 21 * sp, 0.009), W3(I, d2 + 3, THROW.ac + 3 * sp, 0.009)], '#b9a385');
   for (const [ac, r, reach] of [[-THROW.ac, 1.25, 58], [THROW.ac, 1.07, 21]]) {
     fogP(discW(I, [d2, ac, r + 0.35]), '#a5a39c');
     lineW(view, ctx, discW(I, [d2, ac, r], { n: 16, z: 0.016 }), white(50), 0.06);
-    for (const e of [-1, 1]) line([d2 + r, ac + e * r * sp, d2 + reach, ac + e * reach * sp], rgba('#ffffff', 0.55), 0.05);
+    if (!plan || plan.F.pitch === 'plain') for (const e of [-1, 1]) line([d2 + r, ac + e * r * sp, d2 + reach, ac + e * reach * sp], rgba('#ffffff', 0.55), 0.05);
   }
 }
 /**
@@ -976,7 +1083,7 @@ export function chaseTrackGrain(view, ctx, cs) {
 }
 
 // ------------------------------------------------------------------ standing in the infield
-/** what the athletes keep warm in */ const SWEATS = ['#c8102e', '#2f6fc4', '#e0a520', '#2e8b57', '#8b8f98', '#e86a1c', '#6a4fa3'];
+/** what the athletes keep warm in */ const SWEATS = ['#23262e', '#22304f', '#8b8f98', '#c8102e', '#2b2d33', '#3f68ac', '#5a1f28', '#dedbd2', '#2e5f48', '#17191f', '#d08a24', '#3b3f48', '#6a1f3a', '#26334f'];
 /** who is on the infield @typedef {{ x: number, y: number, z: number, who: import('./sceneryShared.js').Fan }} Person */
 /** @type {WeakMap<object, { sc: unknown, wet: unknown, cold: unknown, L: Person[] }>} */ const PEOPLE = new WeakMap();
 /**
@@ -1006,7 +1113,12 @@ export function infieldPeople(view) {
     L.push({ x, y, z: I.z, who: { ...sc.fan(seed % 9973 + L.length % 28 * 131), sign: undefined, flag: null, cheer: 0, close: true, turn: how < 0.3 ? 'back' : how < 0.52 ? 'left' : how < 0.74 ? 'right' : undefined, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && L.length % 28 < 20 ? '#f4f1e8' : null } });
   };
   if (view.indoor) floorPeople(I, sc.theme.floor ?? 22, seed, put);
-  else for (const dir of [-1, 1]) {
+  else if (planOf(view)) for (const r of planOf(view)?.runs ?? []) {
+    const at = (/** @type {number} */ al, /** @type {number} */ ac, /** @type {boolean} */ o) => (r.turn ? put(-ac, al, o) : put(al, ac, o)), inw = Math.sign(-r.c);
+    for (const [b] of r.sand) { at(b + Math.sign(b) * 3, r.c + inw * 2.3, true); at(b - Math.sign(b) * 3, r.c + inw * 1.7, true); }
+    for (const [b] of r.beds) at(b - Math.sign(b) * 2, r.c + inw * 3.3, true);
+    for (let i = 0; i < 9; i++) at(-16 + i * 3.7, r.c + inw * (1.7 + i % 3 * 0.9), false);
+  } else for (const dir of [-1, 1]) {
     const c = dir * (I.Rk - JUMP.in), v = dir * (I.Rk - VAULT);
     for (const [al, out] of [[JUMP.end - 6, 2.6], [13, 2.2]]) put(dir * al, c - dir * out, true); // at the sand
     for (let i = 0; i < 5; i++) put(-dir * (35.5 + i * 1.9), c - dir * (2.4 + i % 2 * 1.3), false); // by the end of the runway
@@ -1017,13 +1129,6 @@ export function infieldPeople(view) {
   if (!view.indoor) {
   put(t + 1, THROW.ac - 4, true); put(t + 14, THROW.ac - 7, true); put(t + 17, THROW.ac - 7.6, true);
   for (let i = 0; i < 4; i++) put(t - 2 - i * 0.3, THROW.ac - 4 + i * 1.5, false);
-  }
-  // and where they stand along the rail around a hall, behind the boards
-  for (let i = 0, n = view.indoor ? sc.theme.rail ?? 0 : 0; i < n; i++) {
-    const p = ((i + hash(seed, i, 5) * 0.8) / n) * view.lap, s = (((p - sc.track.offset) % view.lap) + view.lap) % view.lap, near = standAt(sc.course, p);
-    if (near) continue;
-    const back = hash(seed, i, 6) < 0.35 ? 1.1 : 0.3, q = view.at(s), [x, y] = view.side(q, view.hw(s) + WALL + back), up = /** @type {any} */ (view).edge({ a: q, s, z: view.z(s) }, view.hw(s) + WALL + back)[2], o = Math.floor(hash(seed, i, 9) * 20), m = seed % 9973 + 5000 + o * 131; // (twenty looks between them, so few pictures need making)
-    L.push({ x, y, z: up + (back > 1 ? 0.12 : 0), who: { ...sc.fan(m), sign: undefined, flag: null, close: true, rail: true, cheer: o < 4 ? 0.7 : 0.1, coat: SWEATS[o % SWEATS.length] } });
   }
   PEOPLE.set(view, { sc: sc.race, wet: sc.wet, cold: sc.cold, L });
   return L;

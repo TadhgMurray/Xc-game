@@ -77,9 +77,9 @@ export const INDOOR_TRACKS = [
     blurb: 'Maybe the fastest indoor track anywhere. 52 sub-4 miles in one day in 2023.',
     meets: 'David Hemery Valentine Invitational · Terrier DMR Challenge',
     alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 },
-    stands: [[164.6, 200, 8, 6, 'arena'], [64.6, 100, 6, 4, 'arena']],
-    theme: ARENA({ grass: '#3f7a56', roof: 'flat', crowd: 1.9, board: 82, sprint: 8, mat: '#c8202c', floor: 90, rail: 150,
-      hall: { roof: ['#84888c', '#b3b7b9'], wall: ['#c3c7c8', '#bcc0c2'], truss: '#dfe2e3', banners: ['#b81d2a', '#e9e7e2', '#b81d2a', '#b81d2a', '#e9e7e2'], windows: [[0.08, 0.3, '#8fb4cc'], [0.42, 0.6, '#dbe6ec']], net: '#d9d6cb', duct: '#7d7a80' } }),
+    stands: [[100, 164.6, 11, 7, 'arena'], [164.6, 200, 13, 8, 'arena']],
+    theme: ARENA({ grass: '#3f7a56', roof: 'flat', crowd: 1.9, board: 82, sprint: 8, mat: '#c8202c', sprintCol: '#3f7a56', floor: 90, rail: 150, packed: true,
+      hall: { roof: ['#84888c', '#b3b7b9'], wall: ['#c3c7c8', '#bcc0c2'], truss: '#dfe2e3', banners: ['#b81d2a', '#e9e7e2', '#b81d2a', '#b81d2a', '#e9e7e2'], windows: [[0.62, 0.9, '#e6edf0', true], [0.06, 0.2, '#9cbccf']], row: '#c01f2e', frame: '#eceeef', net: '#e2dfd5', duct: '#8b888e' } }),
   }),
   venue({
     id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central',
