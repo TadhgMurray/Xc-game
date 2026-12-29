@@ -207,7 +207,7 @@ export const TRACKS = [
 TRACKS.push(...INDOOR_TRACKS);
 
 /** The player's own courses (js/game/ownStore.js puts them here): known by id wherever a course is asked for by its id, and in none of
- * the game's lists or counts. @type {{ get: (id: string) => Course | undefined, list: () => Course[] }} */
+ * the game's lists or counts. @type {{ get: (id: string) => Course | undefined, list: () => Course[], picture?: (id: string) => HTMLCanvasElement | null }} picture: its land from above (js/render/ownPicture.js) */
 export const OWN = { get: () => undefined, list: () => [] };
 /** the id times are kept under: a course of the player's own stays the same one when only its trees or its name change @param {string} id */
 export const timesId = (id) => (id?.startsWith('own_') ? id.split('_').slice(0, 2).join('_') : id);

@@ -3,6 +3,7 @@
 import { clamp, mix } from '../util.js';
 import { ovalOf, mapOval, ovalPoint, trackWidth, ovalSections } from '../data/oval.js';
 import { PHOTO_MAPS } from '../data/photoMaps.js';
+import { OWN } from '../data/courses.js';
 
 const AERIAL_IDS = new Set(['mtsac', 'lavern']);
 /** @type {typeof import('../data/aerials.js') | null} */
@@ -606,9 +607,11 @@ function aerialCanvas(id) {
 /** @type {Map<string, Set<() => void>>} */ const photoWait = new Map();
 /** @type {WeakSet<HTMLImageElement>} the photographs decoded (or that couldn't be): ready to draw */ const decoded = new WeakSet();
 /** whether the venue is drawn from the air (its photograph, or Mt. SAC's art) @param {string} id */
-const fromAir = (id) => AERIAL_IDS.has(id) || !!PHOTO_MAPS[id];
-/** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] @param {boolean} [prio] */
+const fromAir = (id) => AERIAL_IDS.has(id) || !!PHOTO_MAPS[id] || (id.startsWith('own_') && !!OWN.picture);
+/** a player's own land is a picture as wide as its map (render/ownPicture.js) */ const OWN_MAP = [100, 0, 0, 100, 0, 0];
+/** the photograph, if it has come (starting it if not) @param {string} id @param {() => void} [again] @param {boolean} [prio] @returns {HTMLImageElement | HTMLCanvasElement | null} */
 function photoOf(id, again, prio = false) {
+  if (id.startsWith('own_')) return OWN.picture?.(id) ?? null;
   if (!PHOTO_MAPS[id] || typeof Image === 'undefined') return null;
   const im = photos.get(id);
   if (im && decoded.has(im) && im.complete && im.naturalWidth) return im;
@@ -652,11 +655,11 @@ export function preloadThumbs(ids, live) {
 }
 /** venues whose card picture is a map drawn from their LiDAR (land shaded, contours, each tree), no photo being free */
 const RELIEF = new Set(['abbotstown', 'belgrade', 'fukuoka', 'holyrood', 'kololo', 'moesgaard', 'parliament']);
-/** the photograph under the course @param {Sheet} m @param {HTMLImageElement} im */
+/** the photograph under the course @param {Sheet} m @param {HTMLImageElement | HTMLCanvasElement} im */
 function paintPhoto({ ctx, course, sc, ox, oy, W, H }, im) {
-  ctx.fillStyle = RELIEF.has(course.id) ? '#d6deb2' : '#6f7a52'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = PHOTO_MAPS[course.id] ? (RELIEF.has(course.id) ? '#d6deb2' : '#6f7a52') : course.theme.grass; ctx.fillRect(0, 0, W, H);
   ctx.save();
-  ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(PHOTO_MAPS[course.id])));
+  ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([sc, 0, 0, sc, ox, oy])).multiply(new DOMMatrix(PHOTO_MAPS[course.id] ?? OWN_MAP)));
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(im, 0, 0, 1, 1);
   ctx.restore();
@@ -704,7 +707,7 @@ function paintBase(ctx, W, H, course, opts) {
   const sc = Math.min((W - pad * 2) / Math.max(1, bx1 - bx0), (H - pad * 2) / Math.max(1, by1 - by0)) * (tight ? 0.92 : 1);
   let ox = W / 2 - ((bx0 + bx1) / 2) * sc, oy = H / 2 - ((by0 + by1) / 2) * sc;
   if (tight) { // moved so the photo's own edge isn't in the picture, as far as the course stays in it
-    const [a, , , d, e, f] = PHOTO_MAPS[course.id];
+    const [a, , , d, e, f] = PHOTO_MAPS[course.id] ?? OWN_MAP;
     ox = overPhoto(ox, sc, [e, a], W, [bx0, bx1, pad]); oy = overPhoto(oy, sc, [f, d], H, [by0, by1, pad]);
   }
   /** @param {Pt} p @returns {Pt} */

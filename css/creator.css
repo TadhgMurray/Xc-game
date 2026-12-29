@@ -1,0 +1,36 @@
+/* The course creator (js/ui/creator.js): the map with its tools beside it, or under it on a phone. */
+.cr-start { display: flex; flex-wrap: wrap; gap: 12px 14px; margin-bottom: 26px; }
+.cr-home .label { margin: 0 0 10px; } .cr-home .courses { margin-bottom: 30px; }
+.cr-card { cursor: default; } .cr-card:hover h4 { text-decoration: none; } .cr-card .thumb { appearance: none; border: 0; padding: 0; width: 100%; cursor: pointer; }
+.cr-about { margin: 8px 0 12px; font-size: 15px; line-height: 1.35; } .cr-no { color: var(--flag2); font-weight: 600; } p.cr-no:empty { display: none; }
+.cr-code { width: 100%; font: 500 13px/1.4 var(--mono); word-break: break-all; resize: vertical; margin-bottom: 12px; }
+.cr-sent { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; align-items: start; } .cr-pic { position: relative; aspect-ratio: 1 / .8; background: var(--chalk); } .cr-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cr-big { font: 400 32px/1 var(--lcd); margin: 0 0 10px; }
+
+/* (the page's head on one line: the map wants the room) */
+#scr-page:has(.cr-page) .band { padding-top: 10px; padding-bottom: 34px; } #scr-page:has(.cr-page) .band-in { display: flex; align-items: center; gap: 18px; max-width: 1400px; } #scr-page:has(.cr-page) .band .crumbs { margin: 0; } #scr-page:has(.cr-page) .band h2 { font-size: clamp(28px, 4vw, 42px); margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-in.cr-page { max-width: 1400px; min-height: calc(100vh - 240px); } .page:has(> .cr-page) { padding-top: 18px; }
+.cr { display: grid; grid-template-columns: minmax(0, 1fr) 350px; grid-template-areas: "map side" "low side"; gap: 14px 22px; align-items: start; }
+.cr-map { grid-area: map; position: relative; height: clamp(280px, calc(100vh - 385px), 760px); border: 3px solid var(--ink); background: var(--board); }
+.cr-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline-offset: 3px; image-rendering: pixelated; }
+.cr-do, .cr-zoom { position: absolute; top: 8px; display: flex; gap: 6px; } .cr-do { left: 8px; } .cr-zoom { right: 8px; }
+.cr-map button { appearance: none; width: 42px; height: 42px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 21px/1 var(--text); cursor: pointer; padding: 0; }
+.cr-map button:hover { background: #fff1bd; } .cr-map button[disabled] { opacity: .5; cursor: default; }
+.cr-hint { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 130px); margin: 0; padding: 6px 10px 7px; background: var(--board); color: #fff; font-size: 14px; line-height: 1.3; pointer-events: none; } .cr-hint:empty { display: none; }
+.cr-side { grid-area: side; } .cr-low { grid-area: low; display: grid; gap: 12px; }
+.cr-tools { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 3px 3px 0; margin-bottom: 18px; }
+.cr-tools button { appearance: none; border: 3px solid var(--ink); margin: 0 -3px -3px 0; background: var(--paper); color: var(--ink); min-height: 46px; padding: 4px; font: 700 16px/1 var(--text); cursor: pointer; }
+.cr-tools button:hover { background: #fff1bd; } .cr-tools button.on { background: var(--sel); color: #fff; box-shadow: inset 0 4px 0 0 rgba(0, 0, 0, .28); position: relative; }
+.cr-panel { display: grid; gap: 16px; } .cr-panel p { margin: 0; font-size: 15px; } .cr-panel .btn-row:empty { display: none; }
+.cr-panel .chip i { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--ink); margin-right: 7px; vertical-align: -2px; }
+.cr-panel .seg button { padding-left: 11px; padding-right: 11px; }
+.cr-slide .label { display: flex; justify-content: space-between; } .cr-step { display: flex; align-items: center; gap: 14px; font-size: 18px; } .cr-step b { min-width: 74px; text-align: center; } .cr-step .btn { min-width: 46px; }
+.cr-prof { position: relative; height: 104px; background: var(--board); } .cr-prof canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+.cr-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; margin-bottom: 8px; background: var(--paper); border-left: 6px solid var(--flag); } .cr-trouble.tip { border-color: var(--gold); } .cr-trouble p { margin: 0; flex: 1 1 200px; font-size: 15px; font-weight: 600; }
+.cr-good { margin: 0; font-weight: 700; color: var(--good); }
+@media (max-width: 860px) {
+  .cr { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "prof" "side" "bad"; gap: 10px; } .page:has(> .cr-page) { padding-top: 0; }
+  .cr-map { margin: 0 calc(50% - 50vw); border-width: 0 0 3px; height: clamp(240px, 43vh, 460px); }
+  .cr-tools { grid-template-columns: repeat(6, 1fr); margin-bottom: 12px; } .cr-tools button { font-size: 14px; min-height: 44px; border-width: 2px; margin: 0 -2px -2px 0; }
+  .cr-low { display: contents; } .cr-prof { grid-area: prof; height: 66px; } #cr-bad { grid-area: bad; } .cr-panel { gap: 12px; } .cr-sent { grid-template-columns: minmax(0, 1fr); }
+}

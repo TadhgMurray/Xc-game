@@ -142,6 +142,7 @@ function renderMenu() {
     ${cont ? bib(cont.k, cont.t, esc(cont.sub?.() ?? ''), 'bib cont') : ''}
     ${bib('daily', 'Race of the day', '&nbsp;', 'bib day')}
     ${menu.map(([k, t, sub]) => bib(k, t, sub)).join('\n    ')}
+    ${bib('creator', 'Course creator', 'Draw your own and race it', 'bib wide')}
     ${(store.raw('harrier.past')?.length ?? 0) > 2 ? bib('past', 'Past careers', '', 'bib wide') : ''}
     <p class="foot-links"><button class="report-link" data-go="share">Share Harrier</button><button class="report-link" data-go="report">Report a problem</button></p>`;
   dailySub();
@@ -196,6 +197,7 @@ const GO = {
   quick: (a) => { CODE.quick().then((m) => m.quickRace(a)).catch(loadFailed); },
   daily: (a) => { import('./ui/daily.js').then((m) => { const r = m.dailyReady(); setTimeout(() => { m.dailyPage(a, r); }, 0); }).catch(loadFailed); },
   atlas: (a) => { CODE.quick().then((m) => m.atlas(a)).catch(loadFailed); },
+  creator: (a) => { import('./ui/creator.js').then((m) => m.creatorHome(a)).catch(loadFailed); },
   multi: (a) => { import('./ui/lobby.js').then((m) => m.multiEntry(a)).catch(loadFailed); },
   career: (a) => { CODE.career().then((m) => m.careerEntry(a)).catch(saveBroke('harrier.career', 'career')); },
   past: (a) => { import('./ui/pastCareers.js').then((m) => m.pastPage(a)).catch(loadFailed); },
@@ -487,6 +489,9 @@ try {
     // the race someone shared (/api/r/ID: server/share.mjs). Once: a reload is the menu again
     const race = params.get('race');
     if (race) { try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } (params.has('report') ? import('./ui/report.js').then((m) => { m.openReport({ screen: 'shared race', link: race.slice(0, 20) }); }) : import('./ui/sharedRace.js').then((m) => m.sharedRace(app, race))).catch(loadFailed); }
+    // a course somebody made (its whole self is after the #, which no server is sent: js/game/ownCode.js). Once, too; and a link opened in a page already here
+    const own = () => { const h = location.hash; if (!h.startsWith('#own=')) return; try { history.replaceState(history.state, '', location.pathname); } catch { /* sandboxed */ } import('./ui/creator.js').then((m) => m.openShared(app, h)).catch(loadFailed); };
+    own(); window.addEventListener('hashchange', own);
     if (params.has('join')) import('./ui/lobby.js').then((m) => m.joinFromLink(app)).catch((e) => console.error(e));
   };
   if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

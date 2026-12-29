@@ -31,6 +31,7 @@ import { bandPage, footBar, onPage, segButtons } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox, findCourses, foundLine } from './courseFind.js';
 import { ownCourses } from '../game/ownStore.js';
+import '../render/ownPicture.js';
 
 /** @typedef {typeof import('./raceCode.js')} RaceCode */
 /** @type {RaceCode | null} the code only a race needs, once it is here */ let code = null;
@@ -277,7 +278,7 @@ function makeMe(rng, st, L, tier) {
 }
 
 /** a course picked before, or another if the game no longer has it (the page never opened) @param {string | undefined} id @param {string} or */
-const kept = (id, or) => (id && courseOf(id) ? id : or);
+const kept = (id, or) => (id && courseOf(id)?.id) || or;
 /** @param {Partial<QuickState>} s @param {{ course?: string, track?: string }} preset @returns {QuickState} */
 export function quickState(s, preset) {
   let kind = preset.track ? 'track' : (s.kind ?? 'xc');
@@ -366,7 +367,7 @@ export function quickRace(app, preset = {}) {
       pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : `${finder(find)}<div class="btn-row q-own"><button class="btn small" data-nav="creator">${ownCourses().length ? 'Your courses' : 'Make your own course'}</button></div>`}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
+      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : `${finder(find)}<div class="btn-row q-own"><button class="btn small" data-nav="creator">Make your own course</button></div>`}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -630,7 +631,7 @@ export function atlas(app, sel = 'vcp') {
       style: 'display:grid;gap:30px', screen: 'atlas', bandStyle: courseLook(c),
       body: `<div class="grid2" style="align-items:start">
         <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
-        <div><h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3><div class="muted" style="font-size:18px">${esc(c.place)}, ${esc(c.region)}</div>
+        <div><h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3><div class="muted" style="font-size:18px">${esc(c.place)}${c.own ? '' : `, ${esc(c.region)}`}</div>
           <p style="font-size:17px">${esc(c.blurb)}</p>${c.own ? '' : `<p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p><p class="muted" style="font-size:13px">${src}</p>`}
           ${real ? `<span class="label">Race</span><div class="seg" data-k="dist" style="margin-bottom:8px">${rates.map((x) => `<button data-dist="${x.D}" class="${x === cr ? 'on' : ''}">${esc(xcDist(x.D))}</button>`).join('')}</div>` : ''}${real ? routeLine(lap, cr.D) : noMap && `<p class="about muted">${esc(noMap)}</p>`}
           <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="meter"><span class="label">Lap</span><div class="v">${(lap.lap / 1000).toFixed(2)} km</div></div><div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div><div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div><div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div></div>
