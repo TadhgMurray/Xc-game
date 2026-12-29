@@ -193,6 +193,7 @@
  * @property {{ type: 'push'|'settle'|'go', until: number, k?: number }|null} order a coach's call (k: how hard, when not the usual)
  * @property {{ until: number }|null} [tuck] told to tuck in behind the runner ahead (coachSpot.js)
  * @property {Runner|null} [tuckOn] who they're tucked in behind
+ * @property {import('./teamPlan.js').Part|null} job their part in a coach's plan (teamPlan.js)
  * @property {{ k: number, until: number }|null} [lift] a lift from the coach's voice: critical speed up by k (coachSpot.js)
  * @property {{ to: number, k: number }|null} [hillAtk] attacking a climb, to this meter (moments.js)
  * @property {import('./moments.js').Moment|null} [moment] a question the race is asking the player (moments.js)

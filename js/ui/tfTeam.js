@@ -6,10 +6,18 @@ import { esc, ordinal, clamp, fmtTime } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventName, eventIn } from '../data/courses.js';
 import { markOf, markText } from '../data/marks.js';
+import { isMulti } from '../data/events.js';
 import * as C from '../game/tfCoach.js';
 import { saveDynasty } from '../game/manager.js';
 import { started } from '../game/coachFall.js';
 import { GROUPS } from '../game/tfGroups.js';
+import { bestEver, jobCard, onJob, runnerPage, setReal } from './coachJob.js';
+import { runTrial, trialNow } from '../game/timeTrial.js';
+import * as MW from '../game/meetTalk.js';
+import { PERS } from '../game/coaching.js';
+import { persOf } from '../game/runnerTalk.js';
+import { starsOf } from '../game/seen.js';
+import { partHtml, seenHtml, starRow } from './seen.js';
 import { watchEvent } from './meetWatch.js';
 import { program } from '../game/tfWatch.js';
 import { clockAt } from '../game/meetClock.js';
@@ -28,6 +36,7 @@ import { onPage, bandPage, panel, tableHtml, tabBar, BIG, logHtml, footBar, plur
 /** @typedef {import('../game/career.js').Meet} Meet */
 /** @typedef {import('../game/tfGroups.js').AnyGrp} AnyGrp */
 
+setReal((k) => C.levelIn(k, k.ev));
 const UI = { tab: 'week', unit: '', grp: '', kid: '' };
 /** @param {TfTeam} d */
 const save = (d) => saveDynasty(/** @type {import('./pageKit.js').Dynasty} */ (/** @type {unknown} */ (d)));
@@ -98,6 +107,8 @@ function hub(app, d, flash) {
       if (x.self) { C.coachSelf(d, /** @type {AnyGrp} */ (x.self)); C.autoPlans(d); save(d); return again(); }
       if (x.hire) { C.hire(d, /** @type {AnyGrp} */ (UI.grp), Number(x.hire)); UI.grp = ''; save(d); return again(); }
       if (x.spot) { const [g, by] = x.spot.split(':'); if (C.setSpots(d, /** @type {AnyGrp} */ (g), Number(by))) save(d); return again(); }
+      if (x.cj && onJob(app, d, b, null, () => /** @type {any} */ (null), { back: () => hub(app, d, null), save: () => save(d) })) return;
+      if (x.page) { const k = C.byId(d, x.page); if (k) runnerPage(app, d, k, { back: () => hub(app, d, null), save: () => save(d) }); return; }
       if (x.x === 'entries' && meet) return entriesPage(app, d, meet, () => hub(app, d, null));
       const p = u && planClick(d.plans[u.k] ?? C.usual(d, u), b, () => C.usual(d, u));
       if (p && u) { d.plans[u.k] = p; save(d); return again(); }
@@ -129,7 +140,7 @@ function weekTab(d) {
   const plan = u ? `${U.length > 1 ? `<div class="seg" style="margin:12px 0 4px">${U.map((x) => `<button class="${x.k === u.k ? 'on' : ''}" data-unit="${x.k}">${esc(x.label)}, ${x.kids.length}</button>`).join('')}</div>` : ''}
     ${planHtml({ g: /** @type {import('../game/tfGroups.js').Grp} */ (u.g), plan: d.plans[u.k] ?? C.usual(d, u), evs: [...new Set(u.kids.flatMap((k) => k.evs))].slice(0, 4), tier: d.tier, fall, fit: `<p class="wk-fit">Fit <b>${pc(avg('fitness'))}</b>, tired <b>${pc(avg('fatigue'))}</b>.</p>`, auto: 'Usual plan' })}` : '';
   const hurt = out.length ? panel('Injured', out.map((k) => `<p style="margin:6px 0 0"><b>${esc(fullName(k))}</b>, ${plural(k.injury, 'week')}.${k.hurt ? ` ${esc(C.hurtText(k.hurt))}` : ''}</p>`).join('')) : '';
-  return `<div class="hub"><div style="display:grid;gap:18px;align-content:start"><div class="week-card"><h3>${title}</h3>${line ? `<p style="margin:4px 0 0" class="muted">${line}</p>` : ''}${meet ? entryPeek(d, meet) : ''}${plan}</div></div>
+  return `<div class="hub"><div style="display:grid;gap:18px;align-content:start"><div class="week-card"><h3>${title}</h3>${line ? `<p style="margin:4px 0 0" class="muted">${line}</p>` : ''}${meet ? entryPeek(d, meet) : ''}${fall && C.inXc(d) ? '' : jobCard(d)}${plan}</div></div>
     <div style="display:grid;gap:18px;align-content:start">${hurt}${relayPanel(d)}${bests(d)}</div></div>`;
 }
 /** @param {TfTeam} d @param {Meet} meet */
@@ -140,14 +151,14 @@ function entryPeek(d, meet) {
 /** @param {TfTeam} d */
 function relayPanel(d) {
   if (!C.groupsOf(d.job).includes('spr')) return '';
-  const ids = C.relayFour(d, '4x100'), rec = d.recs['4x100'], t = C.relayTime(d, '4x100', ids);
+  const ids = C.relayFour(d, '4x100'), rec = d.recs['4x100'], as = C.asSeen(d), t = C.relayTime(as, '4x100', ids);
   if (!t) return '';
-  return panel('4×100', `${tableHtml(['Leg', 'Name', ['100', 'class="r"']], ids.map((id, i) => { const k = /** @type {Kid} */ (C.byId(d, id)), pr = markOf(100, k.prs[100] ?? null); return `<tr><td class="pl">${i + 1}</td><td>${esc(fullName(k))}</td><td class="r num">${pr == null ? `<span class="muted">about ${esc(C.legTime(d, k, 100).toFixed(1))}</span>` : esc(mk(d, 100, pr))}</td></tr>`; }).join(''), 'res')}
+  return panel('4×100', `${tableHtml(['Leg', 'Name', ['100', 'class="r"']], ids.map((id, i) => { const k = /** @type {Kid} */ (C.byId(d, id)), pr = markOf(100, k.prs[100] ?? null); return `<tr><td class="pl">${i + 1}</td><td>${esc(fullName(k))}</td><td class="r num">${pr == null ? `<span class="muted">about ${esc(C.legTime(d, C.byId(as, id) ?? k, 100).toFixed(1))}</span>` : esc(mk(d, 100, pr))}</td></tr>`; }).join(''), 'res')}
     <p style="margin:10px 0 0">About <b class="num">${sec(t)}</b>${rec ? `, best <b class="num">${mk(d, '4x100', rec.time)}</b>` : ''}. The handoffs cost ${C.handoffs(d, ids).toFixed(2)}.</p>`);
 }
 /** The best so far this year; before the first meet, what they came with. @param {TfTeam} d */
 function bests(d) {
-  const now = d.roster.some((k) => Object.keys(k.sb).length > 0), rows = d.roster.flatMap((k) => Object.entries(now ? k.sb : k.prs).flatMap(([ev, b]) => (b ? [{ k, ev, v: markOf(Number(ev), b), l: C.levelIn(k, Number(ev)) }] : []))).sort((a, b) => b.l - a.l).slice(0, 6);
+  const now = d.roster.some((k) => Object.keys(k.sb).length > 0), rows = d.roster.flatMap((k) => Object.entries(now ? k.sb : k.prs).flatMap(([ev, b]) => (b ? [{ k, ev, v: markOf(Number(ev), b), l: C.seenLevel(d, k, Number(ev)) }] : []))).sort((a, b) => b.l - a.l).slice(0, 6);
   return rows.length ? panel(now ? 'Best this year' : 'Best', tableHtml(['Name', 'Event', ['Mark', 'class="r"']], rows.map((r) => `<tr><td>${esc(fullName(r.k))}</td><td>${esc(evLabel(r.ev))}</td><td class="r num">${esc(mk(d, r.ev, r.v))}</td></tr>`).join(''), 'res')) : '';
 }
 
@@ -159,7 +170,7 @@ function train(app, d, n) {
   const fall = d.part === 'fall', was = d.roster.map(C.kidOvr);
   for (; k < n && d.wi < d.sched.length; k++) { if (k && C.meetNow(d)) break; lines.push(...C.train(d)); C.nextWeek(d); }
   const up = d.roster.map((x, i) => ({ x, by: C.kidOvr(x) - was[i] })).filter((x) => x.by > 0).sort((a, b) => b.by - a.by);
-  if (up.length) lines.unshift({ t: `Better: ${up.slice(0, 4).map(({ x, by }) => `${fullName(x)} +${by}`).join(', ')}${up.length > 4 ? ` and ${up.length - 4} more` : ''}.`, k: 'good' });
+  if (up.length) lines.unshift({ t: `Better: ${up.slice(0, 4).map(({ x }) => fullName(x)).join(', ')}${up.length > 4 ? ` and ${up.length - 4} more` : ''}.`, k: 'good' });
   let title = k > 1 ? plural(k, 'week') : 'Last week';
   if (fall) title = d.tier === 'hs' ? 'Fall' : 'Four weeks';
   save(d);
@@ -170,19 +181,19 @@ function train(app, d, n) {
 /** @param {TfTeam} d */
 function kidsTab(d) {
   return C.groupsOf(d.job).map((g) => {
-    const L = d.roster.filter((k) => k.g === g).sort((a, b) => C.kidOvr(b) - C.kidOvr(a));
+    const L = d.roster.filter((k) => k.g === g).sort((a, b) => C.seenLevel(d, b, b.ev) - C.seenLevel(d, a, a.ev));
     if (!L.length) return '';
-    return `<div><h3>${esc(grpName(g))}, ${L.length}</h3>${tableHtml(['Name', 'Events', ['Best', 'class="r"'], ['OVR', 'class="r"']], L.map((k) => kidRow(d, k)).join(''), 'res')}</div>`;
+    return `<div><h3>${esc(grpName(g))}, ${L.length}</h3>${tableHtml(['Name', 'Events', ['Best', 'class="r"'], ['Looks', 'title="Dark stars now, gray ones what they could be"']], L.map((k) => kidRow(d, k)).join(''), 'res')}</div>`;
   }).join('');
 }
 const YR = ['', 'Fr', 'So', 'Jr', 'Sr'];
 /** @param {TfTeam} d @param {Kid} k */
 function kidRow(d, k) {
   const b = markOf(k.ev, k.prs[k.ev] ?? null), on = UI.kid === k.id;
-  const row = `<tr class="${on ? 'me' : ''}"><td><button class="linkish" data-kid="${k.id}" aria-expanded="${on}">${esc(fullName(k))}</button> <small class="muted">${YR[k.yr] ?? ''}</small>${k.injury ? `<br><small class="bad">${esc(C.hurtText(k.hurt))}, ${plural(k.injury, 'week')}</small>` : ''}</td><td>${esc(k.evs.map(evLabel).join(', '))}</td><td class="r num">${esc(mk(d, k.ev, b))}</td><td class="r"><b>${C.kidOvr(k)}</b></td></tr>`;
+  const row = `<tr class="${on ? 'me' : ''}"><td><button class="linkish" data-kid="${k.id}" aria-expanded="${on}">${esc(fullName(k))}</button> <small class="muted">${YR[k.yr] ?? ''}</small>${k.injury ? `<br><small class="bad">${esc(C.hurtText(k.hurt))}, ${plural(k.injury, 'week')}</small>` : ''}</td><td>${esc(k.evs.map(evLabel).join(', '))}</td><td class="r num">${esc(mk(d, k.ev, b))}</td><td>${seenHtml(d, k, { real: C.levelIn(k, k.ev) })}</td></tr>`;
   if (!on) return row;
   const prs = Object.entries(k.prs).flatMap(([ev, p]) => (p && Number(ev) !== k.ev ? [`${evLabel(ev)} ${mk(d, ev, markOf(Number(ev), p))}`] : []));
-  return `${row}<tr class="me"><td colspan="4"><div class="ratings">${C.ratingsOf(k).map(([l, v]) => `<div class="rating"><span>${esc(l)}</span><span class="bar"><i style="width:${v}%"></i></span><span class="v">${v}</span></div>`).join('')}</div>${prs.length ? `<p style="margin:8px 0 0">${esc(prs.join(', '))}</p>` : ''}</td></tr>`;
+  return `${row}<tr class="me"><td colspan="4"><div class="sees">${C.ratingsOf(k).map(([l, v]) => `<div><span>${esc(l)}</span>${partHtml(d, k, v, l)}</div>`).join('')}</div>${prs.length ? `<p style="margin:8px 0 0">${esc(prs.join(', '))}</p>` : ''}<div class="btn-row" style="margin-top:10px"><button class="btn small dark" data-page="${k.id}">How ${k.sex === 'F' ? 'she' : 'he'}'s doing</button></div></td></tr>`;
 }
 
 // ---------------------------------------------------------------- the assistants
@@ -216,10 +227,11 @@ function resText(d, r) {
 function histTab(d) {
   const years = [...d.hist].reverse().map((h) => `<tr><td class="pl">${h.s}</td><td>${esc(h.team)}</td><td>${esc(h.goal)}</td><td>${h.met ? 'Yes' : 'No'}</td></tr>`).join('');
   const recs = Object.entries(d.recs).flatMap(([ev, r]) => (r ? [`<tr><td>${esc(evLabel(ev))}</td><td>${esc(r.name)}<br><small class="muted">${esc(r.meet)}, S${r.s}</small></td><td class="r num">${esc(mk(d, ev, r.time ?? r.mark))}</td></tr>`] : [])).join('');
+  const best = bestEver(d);
   const jobs = d.career.map((j, i) => `<tr><td>${dot(j.colors)}${esc(j.name)}</td><td>${C.jobName(j.job)}</td><td class="r">S${j.from}${d.career[i + 1] ? `–${d.career[i + 1].from - 1}` : ' on'}</td></tr>`).join('');
   const last = d.history.slice(-14).reverse().map((r) => `<tr><td class="pl">S${r.s}</td><td>${esc(r.meet)}</td><td class="r">${resText(d, r)}</td></tr>`).join('');
   return `<div class="frows">${d.trophies.length ? foldRow('tt-tro', 'Trophies', String(d.trophies.length), `<div class="chips">${d.trophies.slice(-40).reverse().map((t) => `<span class="trophy gold"><i></i>${esc(t.label)}, S${t.s}</span>`).join('')}</div>`, { force: false }) : ''}
-    ${last ? foldRow('tt-last', 'Meets', '', tableHtml(['', 'Meet', ['', 'class="r"']], last, 'res')) : ''}${recs ? foldRow('tt-recs', 'Team records', '', tableHtml(['Event', 'Name', ['Mark', 'class="r"']], recs, 'res')) : ''}
+    ${last ? foldRow('tt-last', 'Meets', '', tableHtml(['', 'Meet', ['', 'class="r"']], last, 'res')) : ''}${recs ? foldRow('tt-recs', 'Team records', '', tableHtml(['Event', 'Name', ['Mark', 'class="r"']], recs, 'res')) : ''}${best ? foldRow('tt-best', 'Best ever here', '', `<div class="frows cj-tops">${best}</div>`) : ''}
     ${years ? foldRow('tt-years', 'Goals', '', tableHtml(['Season', 'Team', 'Goal', 'Met'], years, 'res')) : ''}${foldRow('tt-jobs', 'Jobs', `Reputation ${d.rep}`, tableHtml(['Team', 'Job', ['Seasons', 'class="r"']], jobs, 'res'))}
     ${d.log.length ? foldRow('tt-log', 'Diary', '', logHtml(d.log.slice(0, 14).map((l) => ({ t: l.text, k: /** @type {any} */ (l.kind) })))) : ''}</div>`;
 }
@@ -231,21 +243,24 @@ function entriesPage(app, d, meet, back, say = '') {
   const used = /** @type {Map<string, number>} */ (new Map());
   for (const ids of Object.values(now)) for (const id of ids) used.set(id, (used.get(id) ?? 0) + 1);
   const row = (/** @type {number | string} */ ev) => {
-    const leg = ev === '4x100' ? 100 : 400, key = String(ev), ids = now[key] ?? [], lv = (/** @type {Kid} */ k) => C.levelIn(k, C.isRelay(ev) ? leg : Number(ev));
-    const can = C.eligible(d, meet, ev).sort((a, b) => lv(b) - lv(a)), show = can.filter((k, i) => i < 6 || ids.includes(k.id));
+    const leg = ev === '4x100' ? 100 : 400, key = String(ev), ids = now[key] ?? [], at = C.isRelay(ev) ? leg : Number(ev), sl = (/** @type {Kid} */ k) => C.seenLevel(d, k, at);
+    const can = C.eligible(d, meet, ev).sort((a, b) => sl(b) - sl(a)), show = can.filter((k, i) => i < 6 || ids.includes(k.id));
     if (!show.length) return `<div class="ent"><b>${esc(evLabel(ev))}</b><span class="muted">${meet.needs ? 'Nobody through.' : 'Nobody.'}</span></div>`;
-    return `<div class="ent"><b>${esc(evLabel(ev))}</b><div class="chips">${show.map((k) => { const on = ids.includes(k.id), n = used.get(k.id) ?? 0; return `<button class="chip ${on ? 'on' : ''}" data-put="${key}|${k.id}" aria-pressed="${on}">${esc(`${k.first[0]}. ${k.last}`)} ${Math.round(lv(k))}${n > 1 ? `<small>, ${n} events</small>` : ''}</button>`; }).join('')}</div></div>`;
+    const tr = trialNow(d), ran = tr && String(tr.ev) === key ? `<small class="ent-t">Wednesday: ${tr.rows.map((r) => `${esc(C.byId(d, r.id)?.last ?? '')} ${esc(mk(d, ev, r.v))}`).join(', ')}</small>` : '';
+    const n0 = can.filter((k) => ids.includes(k.id) || can.indexOf(k) < ids.length + 2).slice(0, 5), test = !tr && !C.isRelay(ev) && !isMulti(Number(ev)) && n0.length > ids.length && ids.length ? `<button class="btn small ghost" data-trial="${key}|${n0.map((k) => k.id).join('+')}|${ids.length}">Try them on Wednesday</button>` : '';
+    return `<div class="ent"><b>${esc(evLabel(ev))}</b><div class="chips">${show.map((k) => { const on = ids.includes(k.id), n = used.get(k.id) ?? 0; return `<button class="chip ${on ? 'on' : ''}" data-put="${key}|${k.id}" aria-pressed="${on}">${esc(`${k.first[0]}. ${k.last}`)} ${starRow(starsOf(d, k, { real: C.levelIn(k, at) }).now)}${n > 1 ? `<small>, ${n} events</small>` : ''}</button>`; }).join('')}</div>${ran}${test}</div>`;
   };
   const changed = Object.keys(d.entries).some((k) => k.startsWith(`${meet.key}:`));
   bandPage(app, {
     crumbs: `<button class="btn ghost small" data-x="back">← ${esc(d.team.name)}</button><span class="tag">${when(d)}</span>`, title: 'Entries', head: `<p class="lead">${esc(meet.name)}. ${plural(used.size, 'athlete')}.</p>`, screen: 'tf-entries', style: 'display:grid;gap:14px',
-    body: `${say ? `<p class="bad" role="status">${esc(say)}</p>` : ''}${evs.map(row).join('')}${changed ? '<div class="btn-row"><button class="btn small" data-x="auto">Usual entries</button></div>' : ''}`,
+    body: `${say ? `<p class="${say.endsWith('Wednesday.') ? '' : 'bad'}" role="status">${esc(say)}</p>` : ''}${evs.map(row).join('')}${changed ? '<div class="btn-row"><button class="btn small" data-x="auto">Usual entries</button></div>' : ''}`,
     foot: footBar(pts ? plural(pts.pts, 'point') : esc(meet.name), pts ? `${ordinal(pts.place)} of ${pts.of} on paper` : '', `<button class="btn dark" data-x="back" ${BIG}>Done</button>`),
   });
   const again = (/** @type {string} */ m) => { const el = /** @type {HTMLElement} */ (q('#scr-page')), y = el.scrollTop; entriesPage(app, d, meet, back, m); el.scrollTop = m ? 0 : y; };
   onPage({ click: (b) => {
     if (b.dataset.x === 'back') return back();
     if (b.dataset.x === 'auto') { for (const k of Object.keys(d.entries)) if (k.startsWith(`${meet.key}:`)) delete d.entries[k]; save(d); return again(''); }
+    if (b.dataset.trial) { const [ev, ids, n] = b.dataset.trial.split('|'), t = runTrial(/** @type {any} */ (d), ids.split('+'), Number(ev), Number(n)); save(d); return again(t ? `${C.nameOf(d, t.rows[0].id)} was best on Wednesday.` : ''); }
     if (b.dataset.put) { const [ev, id] = b.dataset.put.split('|'), no = C.toggle(d, meet, ev, id); save(d); again(no ?? ''); }
   } });
 }
@@ -263,10 +278,17 @@ function goMeet(app, d) {
   if (!L.some((x) => x.kept)) return all1();
   meetPage(app, d, meet, L, new Set(), after, all1);
 }
+/** A word with one of those who were in the last event (game/meetTalk.js). @param {TfTeam} d @param {MW.Words} w */
+function wordCard(d, w) {
+  const x = MW.wordNow(d, w);
+  if (!x) return '';
+  const others = x.list.length > 1 ? `<div class="chips small tk-who">${x.list.map((y) => `<button class="chip ${y.i === x.i ? 'on' : ''}" data-tkwho="${y.i}" aria-pressed="${y.i === x.i}">${esc(`${y.k.first[0]}. ${y.k.last}`)}</button>`).join('')}</div>` : '';
+  return `<div class="decide tk" id="talk"><span class="label">A word with</span>${others}<p><b>${esc(fullName(x.k))}</b> <span class="muted">${esc([PERS[/** @type {keyof typeof PERS} */ (persOf(x.k))]?.label.toLowerCase(), evLabel(x.one.ev), x.one.did].filter(Boolean).join(', '))}</span></p><p class="bus-q">"${esc(x.one.q)}"</p><div class="dopts cj-says">${x.says.map((s) => `<button class="plan" data-tk="${s.k}"><b>${esc(s.say)}</b><span>${esc(s.sub)}</span></button>`).join('')}</div></div>`;
+}
 /** Meet day: your events by the clock, each watched or simulated. (It has been worked out: what isn't seen yet isn't told.)
- * @param {App} app @param {TfTeam} d @param {Meet} meet @param {import('../game/tfWatch.js').Item[]} L @param {Set<number>} seen @param {() => void} done @param {() => void} skipped nothing was watched */
-function meetPage(app, d, meet, L, seen, done, skipped) {
-  const up = L.findIndex((_, i) => !seen.has(i)), again = () => meetPage(app, d, meet, L, seen, done, skipped);
+ * @param {App} app @param {TfTeam} d @param {Meet} meet @param {import('../game/tfWatch.js').Item[]} L @param {Set<number>} seen @param {() => void} done @param {() => void} skipped nothing was watched @param {MW.Words} [w] @param {string} [say] */
+function meetPage(app, d, meet, L, seen, done, skipped, w = MW.newWords(), say = '') {
+  const up = L.findIndex((_, i) => !seen.has(i)), again = () => meetPage(app, d, meet, L, seen, done, skipped, w);
   const card = (/** @type {import('../game/tfWatch.js').Item} */ x, /** @type {number} */ i) => {
     const dn = seen.has(i), relay = C.isRelay(x.ev), ids = relay ? x.rows.flatMap((r) => r.id.split('+')) : [...x.rows.map((r) => r.id), ...x.out].sort();
     const how = x.rows.map((r) => `${relay ? '' : `${esc(C.byId(d, r.id)?.last ?? '')} `}${ordinal(r.place)}, ${esc(mk(d, x.ev, r.time ?? r.mark))}${r.pr ? ' <b class="pr">PR</b>' : ''}`), out = x.out.map((id) => `${esc(C.byId(d, id)?.last ?? '')}: no mark`);
@@ -275,15 +297,18 @@ function meetPage(app, d, meet, L, seen, done, skipped) {
   };
   bandPage(app, {
     crumbs: `<span class="tag">Meet day</span><span>${esc(d.team.name)}</span>`, title: esc(meet.name), head: factsRow([['Venue', venueName(meet)], ['Events', `${seen.size} of ${L.length} done`]]), style: 'display:grid;gap:18px;max-width:900px', screen: 'tf-meet',
-    body: `<ul class="sched mt-races">${L.map(card).join('')}</ul><div class="btn-row">${up >= 0 ? '<button class="btn" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`}</div>`,
+    body: `${say ? `<p role="status" style="margin:0"><b>${esc(say)}</b></p>` : ''}${wordCard(d, w)}<ul class="sched mt-races">${L.map(card).join('')}</ul><div class="btn-row">${up >= 0 ? '<button class="btn" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`}</div>`,
   });
   onPage({ click: (b) => {
     const k = b.dataset.watch ?? b.dataset.sim, x = k === undefined ? undefined : L[Number(k)];
     if (x) {
-      const told = () => { seen.add(Number(k)); again(); };
+      const told = () => { seen.add(Number(k)); MW.afterEvent(d, w, x, meet.key); again(); };
       if (b.dataset.watch === undefined || !x.kept) return told();
       return watchEvent(app, d, meet, x.kept, told);
     }
+    if (b.dataset.tkwho && w.now) { w.now.i = Number(b.dataset.tkwho); return again(); }
+    if (b.dataset.tk) { const t = MW.sayIt(d, w, b.dataset.tk); save(d); return meetPage(app, d, meet, L, seen, done, skipped, w, t ?? ''); }
+    w.now = null;
     if (b.dataset.x === 'rest') { if (!seen.size) return skipped(); L.forEach((_, i) => seen.add(i)); again(); }
     if (b.dataset.x === 'finish') done();
   } });

@@ -3,6 +3,7 @@
 // other clubs, then the pros' own indoor and outdoor calendars (indoor.js, track.js). The training, the races, the staff, the
 // year's choices and the inbox are the ones every coach has. The sums are the game's own.
 
+import { looks } from './seen.js';
 import { RNG, clamp, hashStr } from '../util.js';
 import { makeAthlete, fullName, ovr } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
@@ -238,7 +239,7 @@ export function market(d, rng, up = []) {
     p.from = String(rng.pick(colleges)[0]); put(p, { senior: true });
   }
   for (let i = 0; i < 5; i++) { const p = proRunner(rng, d, { level: BASE_LEVEL.pro + off * 0.8 + rng.normal(0, 3), age: rng.int(25, 31), avoid: out }); p.from = 'Between clubs'; put(p, {}); }
-  return out.sort((a, b) => Number(!!b.talks?.mine) - Number(!!a.talks?.mine) || ovr(b.a) - ovr(a.a));
+  return out.sort((a, b) => Number(!!b.talks?.mine) - Number(!!a.talks?.mine) || looks(d, b) - looks(d, a));
 }
 /** @param {Team} d */
 export const promised = (d) => (d.prospects ?? []).reduce((n, p) => n + (p.offered && !p.gone ? p.talks?.bid ?? 0 : 0), 0);

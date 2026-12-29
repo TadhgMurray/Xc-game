@@ -39,6 +39,8 @@ export function bond(d, a, b) {
   const like = u * 0.8 + 0.12 + (a.yr === b.yr ? 0.12 : 0) + (a.pers === b.pers && a.pers !== 'racer' ? 0.08 : 0) - (a.pers === 'racer' && b.pers === 'racer' ? 0.15 : 0);
   return clamp(like * Math.min(1, Math.min(a.wks ?? 0, b.wks ?? 0) / WEEKS) + (d.chem?.moved[k] ?? 0), -1, 1);
 }
+/** Bring two of them closer, or push them apart. @param {Team} d @param {string} a @param {string} b @param {number} by */
+export function nudge(d, a, b, by) { const c = chemOf(d), k = pair(a, b); c.moved[k] = +clamp((c.moved[k] ?? 0) + by, -1, 1).toFixed(3); }
 /** every two of some runners @param {Member[]} R @returns {[Member, Member][]} */
 const pairs = (R) => R.flatMap((a, i) => R.slice(i + 1).map((b) => /** @type {[Member, Member]} */ ([a, b])));
 const FRIENDS = 0.5, COLD = -0.3;

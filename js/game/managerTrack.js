@@ -44,6 +44,8 @@ import { easyFor } from './easyMeets.js';
 import { tempoTeams } from '../sim/easyRace.js';
 import { isOut, setOut, movesUp } from './scratches.js';
 import { timetable, startOf, runsFirst, tired } from './meetClock.js';
+import { guess } from './seen.js';
+import * as ST from './seasonStats.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -254,7 +256,7 @@ export function meetEntries(d, meet) {
   /** @type {Slot[]} */
   const races = [];
   for (const [ev, as] of [...cand].sort(([x], [y]) => runsFirst(meet, d.tier, x, y))) {
-    as.sort((x, y) => eventFit(y, ev) - eventFit(x, ev));
+    as.sort((x, y) => guess(d, y, eventFit(y, ev), 'ovr') - guess(d, x, eventFit(x, ev), 'ovr'));
     const n = ev <= 1000 ? Math.min(per, 3) : per; // the short races have small fields
     for (const a of as.slice(n)) why[a.id] ??= 'full';
     races.push({ k: String(ev), ev, ids: as.slice(0, n).map((a) => a.id) });
@@ -444,9 +446,10 @@ function relayRecord(d, meet, key, ids, time) {
 }
 /**
  * Keeps a program record: true if one was broken (not just set).
- * @param {Dynasty} d @param {string} rk @param {import('./manager.js').Rec} mark
+ * @param {Dynasty} d @param {string} rk @param {import('./manager.js').Rec} mark @param {string} [id] whose
  */
-function programRecord(d, rk, mark) {
+function programRecord(d, rk, mark, id = mark.name) {
+  ST.forList(d, rk, mark.time, { id, name: mark.name }); // (the best-ever lists)
   const rec = d.recs[rk];
   if (rec && mark.time >= rec.time) return false;
   d.recs[rk] = mark;
@@ -487,7 +490,9 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   if (rt && (!a.bestRt || rt.pts > a.bestRt.pts)) a.bestRt = bestRt(rt, meet, ev, d.season);
   T.applyTrackRaceEffects(a, race, ev, place);
   const rk = `${d.part === 'indoor' ? 'i' : 'o'}:${ev}`;
-  const broke = programRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
+  const broke = programRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name }, a.id), last = ST.lastOf(race, r);
+  if (last.ll) /** @type {{ ll?: number }} */ (h).ll = +last.ll.toFixed(2);
+  ST.raced(a, d.season, { place, ev, mark: time, ...last });
   rows.push({ id: a.id, place, time, pr: !!h.pr, ...(prev ? {} : { first: true }) });
   const at = isRedshirt(d, a) ? place : T.confPlace(race, ownConf(d, meet), place);
   if (at !== place) h.cp = at;
@@ -718,7 +723,8 @@ export function recordXC(d, race, meet) {
       dist: race.D, place: x.place, time: x.r.time, of: res.length,
       ...(rt ? { rating: { pts: rt.pts, flat: rt.flat, ev: rt.ev } } : {}) });
     const mark = { time: x.r.time, name: fullName(a), s: d.season, meet: meet.name };
-    const broke = programRecord(d, `xc:${meet.course}:${race.D}`, mark);
+    const broke = programRecord(d, `xc:${meet.course}:${race.D}`, mark, a.id);
+    ST.raced(a, d.season, { place: x.place, ...ST.lastOf(race, x.r) });
     if (broke) lines.push(good(`${fullName(a)} set a program record for the course.`));
   }
   const teams = race.teamScores(), mine = teams.find((t) => t.teamId === d.team.id);

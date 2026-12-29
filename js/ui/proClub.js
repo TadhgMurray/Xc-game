@@ -2,7 +2,9 @@
 // to start at, and a club's words on the pages every coach has.
 
 import { esc, fmtTime, list } from '../util.js';
-import { fullName, ovr } from '../sim/athlete.js';
+import { fullName } from '../sim/athlete.js';
+import { seenHtml } from './seen.js';
+import { looks } from '../game/seen.js';
 import { eventName } from '../data/courses.js';
 import { PRO_CLUBS } from '../data/names.js';
 import { clubById, clubPlace } from '../game/clubs.js';
@@ -23,11 +25,11 @@ const SIZE = (n) => ['', 'A small club', 'A good club', 'One of the big clubs'][
 // --- under contract --------------------------------------------------------------------------------
 /** @param {Dynasty} d */
 export function contractsPanel(d) {
-  const R = [...d.roster].sort((a, b) => ovr(b.a) - ovr(a.a)), open = PC.ROOM - R.length;
+  const R = [...d.roster].sort((a, b) => looks(d, b) - looks(d, a)), open = PC.ROOM - R.length;
   const rows = R.map((a) => {
     const D1 = a.deal, to = D1?.to && clubById(D1.to)?.name;
     const end = to ? '<span class="tag red">Leaving</span>' : PC.canRenew(d, a) ? `<button class="btn small" data-renew="${a.id}" title="Two more years">${money(PC.renewPay(a))}</button>` : '';
-    return `<li><span class="t"><b><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button></b><small>${esc(eventName(a.trk.events[0]))}, age ${a.age}, ${ovr(a.a)}</small><small>${esc(PC.dealText(a))}${to ? `, then ${esc(to)}` : ''}</small></span>${end}</li>`;
+    return `<li><span class="t"><b><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button></b><small>${esc(eventName(a.trk.events[0]))}, age ${a.age}</small><small>${seenHtml(d, a)}</small><small>${esc(PC.dealText(a))}${to ? `, then ${esc(to)}` : ''}</small></span>${end}</li>`;
   }).join('');
   const any = R.some((a) => PC.canRenew(d, a));
   return panel('Under contract', `<ul class="sched">${rows}</ul><p class="muted" style="margin:8px 0 0">${money(PC.payroll(d))} a year in all. ${open ? `${plural(open, 'place')} open.` : 'The club is full.'}${any ? ' The price is what two more years would cost, each year. You can ask once a season.' : ''}</p>`);
@@ -68,7 +70,7 @@ function manRow(d, p) {
   const t = p.talks;
   if (!t) return '';
   const k = PC.keen(p), id = p.id, from = t.senior ? `${esc(p.from ?? '')}. ` : '', others = t.clubs.map((c) => esc(clubById(c)?.short ?? '')).filter(Boolean);
-  return `<li class="deal${p.offered ? ' on' : ''}"><div class="t"><b>${esc(fullName(p))}</b> <span class="num">${ovr(p.a)}</span><small>${from}Age ${p.age}. ${esc(does(p))}</small><small>Wants about ${money(t.ask)}. ${others.length ? `${others.length > 1 ? 'Clubs' : 'Club'} calling: ${list(others)}` : 'Nobody else is calling'}</small></div>
+  return `<li class="deal${p.offered ? ' on' : ''}"><div class="t"><b>${esc(fullName(p))}</b> ${seenHtml(d, p)}<small>${from}Age ${p.age}. ${esc(does(p))}</small><small>Wants about ${money(t.ask)}. ${others.length ? `${others.length > 1 ? 'Clubs' : 'Club'} calling: ${list(others)}` : 'Nobody else is calling'}</small></div>
     <div class="bid"><button class="btn small" data-deal="less" data-id="${id}" aria-label="Less">−</button><b class="num">${money(t.bid)}</b><button class="btn small" data-deal="more" data-id="${id}" aria-label="More">+</button><button class="btn small" data-deal="years" data-id="${id}" title="How long">${plural(t.yrs, 'year')}</button></div>
     <div class="bid"><span class="bar" role="img" aria-label="${Math.round(k * 100)}%"><i style="width:${Math.round(k * 100)}%"></i></span><small>${odds(k)}</small>${p.visited ? '' : `<button class="btn small" data-visit="${id}" ${d.points < 1 ? 'disabled' : ''}>Show around</button>`}<button class="btn small ${p.offered ? 'dark' : 'go'}" data-deal="offer" data-id="${id}">${p.offered ? 'Offered' : 'Offer'}</button></div></li>`;
 }

@@ -20,6 +20,7 @@ import { talkState, commentary, introText, onStretch } from './commentary.js';
 import { scoreTeams } from './scoring.js';
 import { tapStep } from './jumpTiming.js';
 import { letGoStep } from './downhill.js';
+import { setPlan, planStep, partPace, startK } from './teamPlan.js';
 import { nextMoment, holdPlayerCover, tallyStep, newTally, hillPace, HILL_BURN } from './moments.js';
 import { coachStep } from './coachSpot.js';
 import { easyOf, easyPace, easyCall } from './easyRace.js';
@@ -51,6 +52,7 @@ export { Track, gradeFactor, VENUE_WIND, scoreTeams };
  * @property {string} [relay]
  * @property {import('./guillotine.js').CutRule} [cuts] a guillotine race (CutRace): its rules
  * @property {import('./easyRace.js').EasyPlan} [easy] not run flat out by everyone (easyRace.js)
+ * @property {import('./teamPlan.js').TeamPlan | null} [plan] a coach's plan for their runners (teamPlan.js)
  * @property {Wind|null} [wind]
  * @property {false} [weather] keep the weather fixed
  * @property {boolean} [far] on the track the pro men keep more of their speed over a long race (trackPhysiology): every new race, none from before
@@ -267,6 +269,7 @@ export class Race {
     /** @type {import('../game/records.js').Recorded|undefined} */ this._records = undefined;
     /** @type {boolean|undefined} */ this._prof = undefined;
     /** @type {string|undefined} */ this._uid = undefined;
+    /** @type {import('./teamPlan.js').PlanState | null} the coach's plan, under way */ this.teamPlan = cfg.plan ? setPlan(this, cfg.plan) : null;
     if (cfg.easy) easyOf(this); // (now, before a mode changes anyone's day: the same on every device)
     this.gridStart();
     this.log(introText(this), 'info');
@@ -315,7 +318,7 @@ export class Race {
       fall: null, fallT0: undefined, falls: undefined, fallAt: undefined, hurt: undefined,
       csPen: undefined, bonks: undefined, dipAt: undefined, dipLate: undefined, dive: undefined,
       finL: undefined, photo: undefined, moveSaid: undefined, ref800: undefined, accK: undefined,
-      moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null,
+      moment: null, kickNo: undefined, tally: isPlayer ? newTally() : undefined, tuck: null, tuckOn: null, hillAtk: null, lift: null, job: null,
       // what the pictures keep on them. (Named here, not added as each was first drawn: with one or another missing they were four
       // kinds of thing to the browser, none of them the kind the race's code was made fast for before the gun, raceWarm.js)
       vl: undefined, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
@@ -394,7 +397,7 @@ export class Race {
    */
   csNow(r) {
     const lift = r.lift && this.t < r.lift.until ? 1 + r.lift.k : 1; // the coach's voice (coachSpot.js)
-    return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen ?? 0)) * lift;
+    return r.ph.cs * (1 - r.ph.drift * (this.t / 60)) * (1 - (r.csPen ?? 0)) * lift * (r.job === null ? 1 : 1 + r.job.lift);
   }
   // Relay hooks (RelayRace overrides these): where this runner's own race starts and ends. In
   // an individual race that is the gun and the finish line; on a relay leg it is the leg's
@@ -428,7 +431,7 @@ export class Race {
   decide(r) {
     const ph = r.ph, cs = this.csNow(r), dRem = this.legEnd(r) - r.s; // relay hook: to the end of the leg
     let tgt;
-    if (r.s - this.legStart(r) < 180 + ph.startBoost * 40) tgt = cs * ph.startBoost * START_PUSH[r.tactic];
+    if (r.s - this.legStart(r) < 180 + ph.startBoost * 40) tgt = cs * ph.startBoost * START_PUSH[r.tactic] * (r.job === null ? 1 : startK(r));
     else if (dRem < 900 && this.kickFeasible(r)) tgt = ph.vmax;
     else if (r.order?.type === 'go' && dRem < GO_M) tgt = ph.vmax; // the coach says go: all of it, whatever's left
     else tgt = this.cruise(r, dRem);
@@ -474,7 +477,8 @@ export class Race {
     tgt = this.packWith(r, tgt, sus);
     tgt = this.tuckIn(r, tgt, sus); // the coach said tuck in (coachSpot.js)
     // a move from just ahead: go with it, or let it go
-    tgt = this.cover(r, tgt, dRem);
+    if (r.job === null || !r.job.on || r.s >= r.job.to) tgt = this.cover(r, tgt, dRem);
+    else tgt = partPace(this, r, tgt, sus); // (or do what the coach said before the race: teamPlan.js)
     // strong climbers press on the hills, with reserve to spare
     const g = this.track.grade[this.track.idx(r.s)];
     if (g > 0.03 && ph.hill > 62 && r.w > ph.dprime * (0.3 + 0.4 * this.legFrac(r))) tgt *= 1 + (ph.hill - 62) * 0.0012;
@@ -669,6 +673,7 @@ export class Race {
     this._in = false;
     this.t += dt;
     if (this.onCourse) coachStep(this);
+    if (this.teamPlan) planStep(this);
     // settle finish order by exact time
     if (this._pendingFin > 0) {
       const pending = this.finishers.filter((f) => !f.place).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));

@@ -8,6 +8,8 @@
 import { esc, clamp, store } from '../util.js';
 import { shortName } from '../sim/athlete.js';
 import { nearCoach, shout, shoutsFor, moveCoach, walkTime, readRunner, SHOUTS, EAR_BEFORE } from '../sim/coachSpot.js';
+import { hears, shoutAll, SHOUTS_ALL } from '../sim/teamPlan.js';
+import { PLANS } from '../game/tactics.js';
 import { $, $opt } from './screenTypes.js';
 
 /** @typedef {import('./screenTypes.js').Race} Race */
@@ -45,9 +47,17 @@ export function spotChips(race) {
 }
 /** The console of a coach on the course. @param {Race} race */
 export const coachCtrls = (race) => `<div class="ctrls coach-ctrls"><div class="label cc-top"><span>Stand at</span><button class="pass" data-pass="1" title="${PASS[passMode()].title}">At a pass: <b>${PASS[passMode()].label}</b></button></div>
-  <div class="spots" id="spots">${spotChips(race)}</div><div class="team-list" id="team-list"></div></div>`;
+  <div class="spots" id="spots">${spotChips(race)}</div>${race.teamPlan ? `<div class="tshout" id="tshout">${teamShout(race)}</div>` : ''}<div class="team-list" id="team-list"></div></div>`;
+/** The one shout to all of them (sim/teamPlan.js), or what came of it. @param {Race} race */
+function teamShout(race) {
+  const st = race.teamPlan;
+  if (!st) return '';
+  if (st.done) return `<span class="label">You shouted "${esc(SHOUTS_ALL[st.done.k].label)}"</span><small>${st.done.yes.length} of ${st.done.yes.length + st.done.no.length} listened</small>`;
+  const n = hears(race).length;
+  return `<span class="label">All of them, once</span>${Object.entries(SHOUTS_ALL).map(([k, x]) => `<button class="cbtn" data-tshout="${k}" title="${esc(x.sub)}" ${n ? '' : 'disabled'}>${esc(x.label)}</button>`).join('')}<small>${n ? `${n} would hear it` : 'Too early or too late'}</small>`;
+}
 /** The start sheet: how it works, and where to stand at the gun. @param {Race} race */
-export const coachHow = (race) => `<div class="st-sec"><h4>On the course</h4><p style="margin:0 0 8px">Shout one thing to each runner as they come past your spot: <b>Move up</b>, <b>Tuck in</b> behind the runner ahead or <b>Hold</b> (save it), and in the last 1200 m <b>Go</b>. Personality and buy-in decide who listens, and a call that fits how they're running gives them a lift. Jogging to another spot takes race time.</p>
+export const coachHow = (race) => `${race.teamPlan ? `<div class="st-sec"><h4>The plan</h4><p style="margin:0"><b>${esc(PLANS.find((p) => p.k === race.teamPlan?.plan.k)?.label ?? '')}.</b>${race.teamPlan.plan.shout ? ` If it goes wrong: ${esc(SHOUTS_ALL[race.teamPlan.plan.shout.k].label.toLowerCase())}, at ${(race.teamPlan.plan.shout.at / 1000).toFixed(1)} km.` : ''} You also have one shout to all of them.</p></div>` : ''}<div class="st-sec"><h4>On the course</h4><p style="margin:0 0 8px">Shout one thing to each runner as they come past your spot: <b>Move up</b>, <b>Tuck in</b> behind the runner ahead or <b>Hold</b> (save it), and in the last 1200 m <b>Go</b>. Personality and buy-in decide who listens, and a call that fits how they're running gives them a lift. Jogging to another spot takes race time.</p>
   <div class="spots st-spots">${spotChips(race)}</div><p class="muted" style="margin:6px 0 0;font-size:13px">${esc(race.onCourse?.spots[race.onCourse.at ?? 0]?.name ?? '')}</p></div>`;
 
 /** ms: the longest a press holds the pass card as it is */
@@ -63,7 +73,7 @@ export class CoachDesk {
     this.prev = 0; this.slowAt = -1;
     /** pause mode: holding the race at a pass; the passes already stopped for */
     this.hold = false; /** @type {Set<string>} */ this.stopped = new Set();
-    this.chips = '';
+    this.chips = ''; this.all = '';
     /** a press on the card: until when it stays as it is, so the button is still there on release */
     this.pressTo = 0;
   }
@@ -78,6 +88,7 @@ export class CoachDesk {
       this.html = ''; this.pressTo = 0; this.update(0);
       return true;
     }
+    if (d.tshout) { shoutAll(race, /** @type {import('../sim/teamPlan.js').ShoutKey} */ (d.tshout)); this.refreshAll(); return true; }
     if (d.pass) {
       store.set(PASS_KEY, PASS[passMode()].next);
       b.innerHTML = `At a pass: <b>${PASS[passMode()].label}</b>`; b.title = PASS[passMode()].title;
@@ -98,11 +109,16 @@ export class CoachDesk {
     const nm = $opt('.st-spots + p', this.v.root), c = this.race.onCourse;
     if (nm && c) nm.textContent = c.spots[c.move?.to ?? c.at ?? 0]?.name ?? '';
   }
+  /** the shout to all of them */
+  refreshAll() {
+    const el = $opt('#tshout', this.v.root), html = el ? teamShout(this.race) : '';
+    if (el && html !== this.all) { this.all = html; el.innerHTML = html; }
+  }
   /** Each frame (the HUD): the spots, the pass card, and the race's speed at a pass. @param {number} _dt */
   update(_dt) {
     const race = this.race, c = race.onCourse;
     if (!c) return;
-    this.refreshSpots();
+    this.refreshSpots(); this.refreshAll();
     const near = race.done ? [] : nearCoach(race);
     this.pace(near);
     const recent = c.shouts.filter((x) => race.t - x.t < 4).slice(-3);

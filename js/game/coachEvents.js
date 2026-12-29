@@ -83,7 +83,7 @@ export function eventCard(d, ev) {
   switch (ev.k) {
     case 'raceUp': // (gone once the seven changed under it: the asker's in, or the one to sit out is out)
       if (!a || !out || !d.lineup.includes(out.id) || d.lineup.includes(a.id)) return null;
-      return { label: 'A runner asks', text: `${fullName(a)} (JV, ${ovr(a.a)}) wants a place in the seven at the ${ev.meet ?? 'meet'}. ${shortName(out)} (${ovr(out.a)}) would sit out.`,
+      return { label: 'A runner asks', text: `${fullName(a)} (JV) wants a place in the seven at the ${ev.meet ?? 'meet'}. ${shortName(out)} would sit out.`,
         yes: ['Give them the race', `In for ${shortName(out)}. Big buy-in lift; ${shortName(out)} won't love it`], no: ['Not this time', a.pers === 'racer' ? 'A racer takes that hard' : 'A little disappointed'],
         more: [['trial', 'Race for it on Tuesday', 'The faster one goes. Both will be tired'], ['next', 'The next one is yours', 'They\'ll hold you to it']] };
     case 'flat':

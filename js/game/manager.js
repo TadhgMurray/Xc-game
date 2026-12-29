@@ -28,12 +28,18 @@ import * as CE from './coachEvents.js'; // now and then, something to decide bet
 import { markNew as markTour } from './tutorial.js';
 import * as CH from './chemistry.js'; // who gets along, the captain, promises
 import * as UP from './upgrades.js'; // what a college coach builds and pays for
+import { setEye } from './seen.js';
+import { staffOf } from './staff.js';
 import * as OF from './office.js'; // the staff, the year's budget, the director and the inbox
 import { afterAway } from './budget.js';
 import { devFor, worth } from './staff.js';
 import * as PC from './proClub.js'; // coaching a pro club: contracts, the sponsor, the clubs' season
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honors
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
+import { looks } from './seen.js'; // how good they look: stars, never the number
+import { planOf as tacPlan } from './tactics.js'; // the team's plan for a race
+import { worked } from './seasonStats.js'; // each runner's year
+import { keepSnaps } from './progress.js';
 import { packRow, packResults, unpackResults } from './savePack.js';
 import { slotsFor } from './slots.js';
 import { shape5k } from './workouts.js';
@@ -41,6 +47,9 @@ import { awardFor } from './ceremony.js';
 import * as TC from './tfCoach.js';
 import { easyFor } from './easyMeets.js';
 import { isTempo, tempoTeams } from '../sim/easyRace.js';
+
+// the assistant you hired helps you see how good they are; with none you're on your own
+setEye((d) => { if (!d.lineup) return null; const h = staffOf(d).assistant; return h ? { lvl: h.lvl + 1.5, name: h.name } : { lvl: 1.5 }; });
 
 /**
  * @typedef {import('./track.js').TrackMeet} TrackMeet
@@ -63,7 +72,8 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  *   bestRt?: BestRt | null, sore: string | null, tr?: boolean, from?: string, interest?: number,
  *   offered?: boolean, scouted?: boolean, tal: number, resp?: number, mcap?: number, qr?: number, grit?: number, dur?: number, base?: number, peak?: number, qual?: number, fed?: number, qHist?: number[], fHist?: string[], wks?: number,
  *   plan?: import('./coaching.js').OwnPlan, est0?: { s: number, v: number, t?: number }, est1?: number,
- *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean, nil?: number, deal?: PC.Deal, talks?: PC.Talks }} Member a runner on the roster (or a prospect); coaching.js
+ *   committed?: boolean, gone?: string, called?: number, calls?: number, visited?: boolean, nil?: number, deal?: PC.Deal, talks?: PC.Talks,
+ *   nr?: number, tried?: number, snap?: import('./progress.js').Snap[], ys?: import('./seasonStats.js').YearRow[], wl?: import('./seasonStats.js').Work[] }} Member a runner on the roster (or a prospect); coaching.js
  *   fills in pers, buy, sore and est when a runner joins
  * @typedef {{ t: string, k?: string }} Line
  * @typedef {{ s: number, label: string, place: number, indiv?: boolean }} Trophy
@@ -96,6 +106,7 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
+ *   tac?: import('./tactics.js').Tac | null, rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top,
  *   within?: boolean, chem?: CH.Chem, funds?: UP.Funds, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number,
  *   staff?: import('./staff.js').Staff, staffOff?: { s: number, names: string[] }, year?: import('./budget.js').Year, boss?: import('./director.js').Boss, inbox?: import('./inbox.js').Box }} Dynasty
  *   staff, year, boss, inbox: who works for the coach, the year's big choices, what the director wants, and the messages (office.js)
@@ -600,15 +611,17 @@ function hsGoal(d, rk) {
   return { key: 'conf', place: 4, text: 'Top four at the conference championship.' };
 }
 
-/** @param {Dynasty} d */
+/** The best first, as far as you and your assistant can tell (seen.js). @param {Dynasty} d @returns {(x: Member, y: Member) => number} */
+const byLooks = (d) => (x, y) => looks(d, y) - looks(d, x);
+/** The assistant's seven. @param {Dynasty} d */
 export function autoLineup(d) {
-  const ok = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a)).sort((x, y) => ovr(y.a) - ovr(x.a));
+  const ok = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a)).sort(byLooks(d));
   d.lineup = ok.slice(0, 7).map((a) => a.id);
   if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup.at(2) ?? null;
 }
 /** The seven topped up from the best of the rest (after someone leaves). @param {Dynasty} d */
 function autoFill(d) {
-  const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id)).sort((x, y) => ovr(y.a) - ovr(x.a));
+  const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id)).sort(byLooks(d));
   while (d.lineup.length < 7 && spare.length) d.lineup.push(/** @type {Member} */ (spare.shift()).id);
   if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup.at(2) ?? null;
 }
@@ -703,6 +716,7 @@ export function advanceWeek(d) {
   CH.chemWeek(d);
   for (const l of CH.promisesNow(d, milesOf(d), { races: !TM.inTrack(d) })) note(d, l.t, l.k);
   rep.tw = CO.teamWorkouts(d, rng, weeks);
+  worked(d); keepSnaps(d);
   rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
   rep.news.push(...OF.week(d, rep), ...itching(d, d.wi, d.wi + 1 >= d.sched.length));
   const sh = shapeLine(d, shape);
@@ -767,8 +781,7 @@ function shapeLine(d, before) {
 function benchInjured(d) {
   const hurt = (/** @type {string} */ id) => !!byId(d, id)?.injury;
   if (!d.lineup.some(hurt)) return;
-  const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id))
-    .sort((x, y) => ovr(y.a) - ovr(x.a));
+  const spare = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a) && !d.lineup.includes(a.id)).sort(byLooks(d));
   d.lineup = d.lineup.map((id) => (hurt(id) ? spare.shift()?.id ?? id : id));
   if (!d.packLeader || !d.lineup.includes(d.packLeader)) d.packLeader = d.lineup.at(2) ?? null;
 }
@@ -828,8 +841,11 @@ export function meetSetup(d, meet) {
   const field = makeField(rng, cfg);
   if (us) { let n = 6 - seven.length; field.entrants = field.entrants.filter((e) => e.teamId !== 'nUSA' || n-- > 0); }
   return { course, divKey, distance: dist, entrants: field.entrants, teams: field.teams, playerIds: [], ...easyFor(meet, null, [d.seed, d.season, d.wi], d.team.id),
-    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined };
+    scoring: scoringFor(d.tier), meetName: meet.name, award: awardFor('d', d, meet), forecast: meetForecastFor(d, meet) ?? undefined,
+    ...(solo.length ? {} : planned(d, field.entrants, field.teams, dist)) };
 }
+/** How the coach wants it raced (tactics.js). @param {Dynasty} d @param {import('./tactics.js').Field['entrants']} entrants @param {import('./tactics.js').Field['teams']} teams @param {number} distance */
+const planned = (d, entrants, teams, distance) => { return { plan: tacPlan(d, { entrants, teams, distance }) ?? { teamId: d.team.id, k: /** @type {const} */ ('own'), live: true } }; };
 /**
  * High school: who's at the meet. The early meets draw on the state and the region; the
  * post-season on the conference, the sectional, and the teams that came through each round
@@ -1503,7 +1519,7 @@ export function takeJob(d, i) {
     tier: o.tier, region: t.region ?? d.region, team: t, prestige: o.prestige, build,
     roster: [], lineup: [], packLeader: null, project: null, tw: null, talk: null,
     form: {}, qual: {}, strength: {}, lbase: {}, h2h: {}, rivals: [], relays: {}, tq: {}, closed: {}, tm: null, rest: null,
-    part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [], chem: undefined, funds: undefined, ...OF.LEFT,
+    part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [], chem: undefined, funds: undefined, tac: undefined, rt: undefined, tt: undefined, top: {}, ...OF.LEFT,
   });
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
   delete raw.plan; delete raw.jv; // ensureCoaching makes plans for the new level

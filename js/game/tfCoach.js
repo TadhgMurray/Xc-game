@@ -20,6 +20,9 @@ import * as M from './tfMeets.js';
 import { keepRace } from './tfShown.js';
 import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js';
 import { outOf } from './scratches.js';
+import { guess } from './seen.js';
+import * as ST from './seasonStats.js';
+import { keepSnaps } from './progress.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {import('./career.js').Meet} Meet */
@@ -38,7 +41,7 @@ import { outOf } from './scratches.js';
 /**
  * @typedef {{ id: string, first: string, last: string, sex: 'M' | 'F', g: AnyGrp, type: string, yr: number, age: number, pot: number, a: import('../sim/types.js').Ratings, tf: Tf,
  *   ev: number, evs: number[], fitness: number, fatigue: number, injury: number, morale: number, vols?: number[], hurt?: string | null,
- *   prs: Partial<Record<string, Best>>, sb: Partial<Record<string, Best>> }} Kid ev: the main event; evs: what else they do
+ *   prs: Partial<Record<string, Best>>, sb: Partial<Record<string, Best>>, buy?: number, wks?: number, nr?: number, tried?: number, snap?: import('./progress.js').Snap[], ys?: import('./seasonStats.js').YearRow[] }} Kid ev: the main event; evs: what else they do
  * @typedef {{ name: string, lvl: number, from: string }} Helper an assistant: 1 to 5 stars
  * @typedef {{ ev: number | string, id: string, place: number, of: number, time?: number, mark?: number, pr?: boolean, pts?: number, names?: string }} Row
  * @typedef {{ s: number, week: number, meet: string, key: string, course: string, track: true, part: string, teamPlace: number | null, of: number, score: number | null, own: number | null,
@@ -52,7 +55,8 @@ import { outOf } from './scratches.js';
  *   entries: Record<string, string[]>, sched: SchedEntry[], qual: Record<string, boolean>, phase: 'season' | 'review' | 'jobs' | 'recruit', rep: number, goal: number, level?: Partial<Record<AnyGrp, number>>,
  *   pts: { indoor: number | null, outdoor: number | null }, results: Record<string, Result>, history: Result[], hist: { s: number, team: string, goal: string, met: boolean, rank: number, trk?: true }[],
  *   trophies: { s: number, label: string, place: number, title: string, track?: true, indiv?: boolean }[], log: { s: number, w: number, text: string, kind: string }[], recs: Partial<Record<string, Best & { name: string }>>,
- *   prospects?: Prospect[], offers?: JobOffer[], career: { id: string, name: string, colors: string[], tier: string, sex: string, from: number, job: Job | 'dist' }[], xc?: import('./manager.js').Dynasty, honours?: import('./manager.js').Honor[], fallNews?: Line[], board?: { meet: string, teams: TeamRow[], events: EvSummary[] } | null, slot?: string, profile?: string | null }} TfTeam
+ *   prospects?: Prospect[], offers?: JobOffer[], career: { id: string, name: string, colors: string[], tier: string, sex: string, from: number, job: Job | 'dist' }[], xc?: import('./manager.js').Dynasty, honours?: import('./manager.js').Honor[], fallNews?: Line[], board?: { meet: string, teams: TeamRow[], events: EvSummary[] } | null, slot?: string, profile?: string | null,
+ *   rt?: import('./runnerTalk.js').Talks, tt?: import('./timeTrial.js').Trial | null, top?: import('./seasonStats.js').Top }} TfTeam
  *   xc: the cross country season of a job with the distance runners in it (coachFall.js); fallNews: what the others did meanwhile
  */
 /** @typedef {{ t: string, k?: 'good' | 'bad' | '' }} Line */
@@ -100,11 +104,22 @@ export function asCareer(d) {
     year: 2, part: 'track', grp: d.job === 'head' ? 'spr' : groupsOf(d.job).find((g) => g !== 'dist'), ath: { first: d.coach, last: '' }, wi: d.wi, qual: {}, history: [], schools: {} }));
 }
 /** @param {Kid} k @returns {Entrant} */
-export const inField = (k) => ({ id: k.id, first: k.first, last: k.last, sex: k.sex, tf: k.tf, a: k.a });
+export const inField = (k) => ({ id: k.id, first: k.first, last: k.last, sex: k.sex, tf: moodTf(k), a: k.a });
+/** Up or down with their morale: a level or so either way (at the usual 0.7, as they are). @param {Kid} k */
+export const mood = (k) => (k.morale === 0.7 || !(k.morale >= 0) ? 0 : clamp((k.morale - 0.7) * 3, -1.5, 0.9));
+/** @param {Kid} k @returns {Tf} */
+function moodTf(k) {
+  const by = mood(k);
+  if (!by || !k.tf) return k.tf;
+  const up = (/** @type {any} */ o) => Object.fromEntries(Object.entries(o).map(([x, v]) => [x, typeof v === 'number' ? clamp(v + by, 1, 99) : v]));
+  return /** @type {Tf} */ ({ ...up(k.tf), tec: up(k.tf.tec) });
+}
 /** @param {Kid} k @param {number} ev */
-export const levelIn = (k, ev) => (k.g === 'dist' ? ovr(k.a) + (ev === k.ev ? 0 : -3) : M.evLevel(inField(k), ev));
+export const levelIn = (k, ev) => (k.g === 'dist' ? ovr(k.a) + mood(k) + (ev === k.ev ? 0 : -3) : M.evLevel(inField(k), ev));
 /** How good they are at their own event. @param {Kid} k */
 export const kidOvr = (k) => Math.round(levelIn(k, k.ev));
+/** How good they look in an event, to you and the assistant (seen.js). @param {TfTeam} d @param {Kid} k @param {number} ev */
+export const seenLevel = (d, k, ev) => guess(d, k, levelIn(k, ev), 'ovr');
 /** @param {TfTeam} d @param {string} id */
 export const byId = (d, id) => d.roster.find((k) => k.id === id);
 /** @param {TfTeam} d */
@@ -167,7 +182,7 @@ const newer = (d) => (yearsOf(d) === 2 ? 5 : 0);
 function takeOver(d) {
   const rng = new RNG(d.seed + d.season * 97), book = new NameBook(), years = yearsOf(d);
   delete d.xc; delete d.fallNews;
-  d.roster = []; d.level = {}; d.staff = {}; d.market = {}; d.plans = {}; d.entries = {}; d.results = {}; d.recs = {};
+  d.roster = []; d.level = {}; d.staff = {}; d.market = {}; d.plans = {}; d.entries = {}; d.results = {}; d.recs = {}; d.top = {}; d.rt = {}; d.tt = null;
   for (const g of groupsOf(d.job)) {
     d.level[g] = d.tier === 'college' ? M.strengthLevel(strengthOf(d, g)) : (g === 'dist' ? 46 : 52) + (hashStr(`${d.team.id}:${g}`) % 1000) / 1000 * 7;
     const n = SIZE[d.tier][g], L = Number(d.level[g]);
@@ -280,15 +295,20 @@ export function train(d) {
     const mul = coachMul(d, u.g) * (0.94 + facil * 0.03);
     for (const k of u.kids) for (let w = 0; w < n; w++) {
       if (u.g === 'dist') { lines.push(...ownDist(d, u, k, { mul, rng, block: n > 1 })); continue; }
-      const tired = n > 1 && k.fatigue > 0.5, plan = tired ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u), r = trainTf(/** @type {import('./tfTrain.js').TfAthlete} */ (k), { g: /** @type {Grp} */ (u.g), plan, evs: [k.ev, ...k.evs.filter((e) => e !== k.ev)], rng, mod: modOf(/** @type {Grp} */ (u.g), k.type), devMul: mul, race: meet });
+      const mul1 = mul * keen(k), tired = n > 1 && k.fatigue > 0.5, plan = tired ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u), r = trainTf(/** @type {import('./tfTrain.js').TfAthlete} */ (k), { g: /** @type {Grp} */ (u.g), plan, evs: [k.ev, ...k.evs.filter((e) => e !== k.ev)], rng, mod: modOf(/** @type {Grp} */ (u.g), k.type), devMul: mul1, race: meet });
       if (r.hurt) { k.hurt = r.hurt.what; lines.push({ t: `${fullName(k)} is out ${r.hurt.weeks} week${r.hurt.weeks > 1 ? 's' : ''}. ${hurtText(r.hurt.what)}.`, k: 'bad' }); }
       else if (!k.injury) k.hurt = null;
     }
   }
+  // how they feel wears off, and shows in the work meanwhile (above)
+  for (const k of d.roster) { k.wks = Math.min(200, (k.wks ?? 0) + n); if (k.morale !== 0.7) k.morale = Math.abs(k.morale - 0.7) < 0.01 ? 0.7 : +(k.morale + (0.7 - k.morale) * (1 - 0.88 ** n)).toFixed(3); }
+  keepSnaps(d);
   // (a block ends with some easy days)
   if (n > 1) for (const k of d.roster) k.fatigue = Math.min(k.fatigue, 0.35);
   return lines;
 }
+/** What their mood and how much they believe in you do to the work: 1 for the usual. @param {Kid} k */
+const keen = (k) => clamp(1 + (k.morale - 0.7) * 0.3 + ((k.buy ?? 0.6) - 0.6) * 0.3, 0.8, 1.15) || 1;
 /** The distance runners, whose coach has their own mode: a week that makes them a little better. @param {Kid} k @param {number} mul @param {RNG} rng */
 function trainDist(k, mul, rng) {
   if (k.injury) { k.injury--; return; }
@@ -298,6 +318,7 @@ function trainDist(k, mul, rng) {
 
 /** A distance runner's week: a head coach's go by themselves, others by the plan you set. @param {TfTeam} d @param {{ k: string, g: AnyGrp, kids: Kid[] }} u @param {Kid} k @param {{ mul: number, rng: RNG, block: boolean }} o @returns {Line[]} */
 function ownDist(d, u, k, { mul, rng, block }) {
+  mul *= keen(k);
   if (d.job === 'head') { trainDist(k, mul, rng); return []; }
   const plan = block && k.fatigue > 0.5 ? { ...usual(d, u), preset: 'rest', vol: 0.7 } : d.plans[u.k] ?? usual(d, u);
   const hurt = trainRun(k, { plan, rng, devMul: mul, race: !!meetNow(d) });
@@ -346,7 +367,7 @@ export function autoEntries(d, meet, paper = false) {
   const evs = myEvents(d, meet), many = meet.champ ? 4 : 3;
   /** @type {{ ev: number, k: Kid, v: number }[]} */
   const all = [];
-  for (const ev of evs) if (!isRelay(ev)) for (const k of paper ? d.roster.filter((x) => canDo(x, Number(ev))) : eligible(d, meet, ev)) all.push({ ev: Number(ev), k, v: levelIn(k, Number(ev)) });
+  for (const ev of evs) if (!isRelay(ev)) for (const k of paper ? d.roster.filter((x) => canDo(x, Number(ev))) : eligible(d, meet, ev)) all.push({ ev: Number(ev), k, v: paper ? levelIn(k, Number(ev)) : seenLevel(d, k, Number(ev)) });
   all.sort((a, b) => b.v - a.v);
   /** @type {Record<string, string[]>} */
   const out = Object.fromEntries(evs.map((ev) => [String(ev), []]));
@@ -354,7 +375,7 @@ export function autoEntries(d, meet, paper = false) {
   const n = new Map();
   for (const { ev, k, v } of all) {
     const has = n.get(k.id) ?? 0, L = out[String(ev)];
-    if (L.length >= many || has >= (isMulti(ev) ? 1 : 2) || (isMulti(ev) && k.g !== 'mul') || v < Math.max(kidOvr(k) - 9, 38)) continue;
+    if (L.length >= many || has >= (isMulti(ev) ? 1 : 2) || (isMulti(ev) && k.g !== 'mul') || v < Math.max((paper ? kidOvr(k) : seenLevel(d, k, k.ev)) - 9, 38)) continue;
     if (k.g === 'mul' && has && Object.entries(out).some(([e, l]) => isMulti(e) && l.includes(k.id))) continue;
     L.push(k.id); n.set(k.id, has + (isMulti(ev) ? 9 : 1));
   }
@@ -364,8 +385,8 @@ export function autoEntries(d, meet, paper = false) {
 /** Four for a relay: the best starter first, the fastest last. @param {TfTeam} d @param {string} key @param {boolean} [paper] */
 export function relayFour(d, key, paper = false) {
   const leg = /** @type {Partial<Record<string, number>>} */ ({ '4x100': 100, '4x200': 400, '4x400': 400 })[key];
-  if (!leg) return d.roster.filter((k) => k.g === 'dist' && (paper || !k.injury)).sort((a, b) => ovr(b.a) - ovr(a.a)).slice(0, 4).map((k) => k.id);
-  const four = d.roster.filter((k) => k.g !== 'dist' && k.g !== 'thr' && (paper || !k.injury)).map((k) => ({ k, v: levelIn(k, leg) })).sort((a, b) => b.v - a.v).slice(0, 4);
+  if (!leg) return d.roster.filter((k) => k.g === 'dist' && (paper || !k.injury)).sort((a, b) => (paper ? ovr(b.a) - ovr(a.a) : seenLevel(d, b, 800) - seenLevel(d, a, 800))).slice(0, 4).map((k) => k.id);
+  const four = d.roster.filter((k) => k.g !== 'dist' && k.g !== 'thr' && (paper || !k.injury)).map((k) => ({ k, v: paper ? levelIn(k, leg) : seenLevel(d, k, leg) })).sort((a, b) => b.v - a.v).slice(0, 4);
   if (four.length < 4) return [];
   const lead = leg === 100 ? [...four].sort((a, b) => b.k.tf.tec.start - a.k.tf.tec.start)[0] : four[2], rest = four.filter((x) => x !== lead);
   return [lead, rest[1], rest[2], rest[0]].filter((x) => !!x).map((x) => x.k.id);
@@ -412,16 +433,24 @@ function simulate(d, meet, entries, salt, keep) {
       if (ks.length < 4) { mine[ev] = []; continue; }
       const leg = ev === '4x100' ? 100 : 400, dist = ev === '4x800' || ev === 'dmr';
       mine[ev] = [{ ath: { ...inField(ks[0]), id: ids.join('+') }, level: ks.reduce((s, k) => s + (dist ? ovr(k.a) : levelIn(k, leg)), 0) / 4 + (ev === '4x100' ? 1 - handoffs(d, ids) * 4 : 0) }];
-    } else mine[ev] = ks.map((k) => ({ ath: { ...inField(k), tf: k.tf }, level: k.g === 'dist' ? levelIn(k, Number(ev)) + rng.normal(0, 1) : undefined }));
+    } else mine[ev] = ks.map((k) => ({ ath: inField(k), level: k.g === 'dist' ? levelIn(k, Number(ev)) + rng.normal(0, 1) : undefined }));
   }
   const teams = teamsFor(d, meet);
   return teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: M.stateOf(d, meet), teams, seed: hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`), divKey: divKey(d), myTeam: d.team.id, mine, keep });
 }
+/** The team as good as they look: what paper can go by. @param {TfTeam} d @returns {TfTeam} */
+export function asSeen(d) {
+  const roster = d.roster.map((k) => {
+    const by = guess(d, k, 0, 'ovr'), up = (/** @type {any} */ o) => Object.fromEntries(Object.entries(o).map(([x, v]) => [x, typeof v === 'number' ? clamp(v + by, 1, 99) : v]));
+    return /** @type {Kid} */ ({ ...k, a: up(k.a), tf: k.tf ? { ...up(k.tf), tec: up(k.tf.tec) } : k.tf });
+  });
+  return { ...d, roster };
+}
 /** What your entries should score, on paper. @param {TfTeam} d @param {Meet} meet @returns {{ pts: number, place: number, of: number }} pts: your own group's; place: the team's */
 export function onPaper(d, meet) {
-  const e = entriesNow(d, meet), N = 4;
+  const e = entriesNow(d, meet), N = 4, as = asSeen(d);
   let pts = 0, place = 0, of = 0;
-  for (let i = 0; i < N; i++) { const { teams } = simulate(d, meet, e, 2000 + i); pts += ownPoints(d, teams); place += teams.find((t) => t.id === d.team.id)?.place ?? teams.length; of = teams.length; }
+  for (let i = 0; i < N; i++) { const { teams } = simulate(as, meet, e, 2000 + i); pts += ownPoints(d, teams); place += teams.find((t) => t.id === d.team.id)?.place ?? teams.length; of = teams.length; }
   return { pts: Math.round(pts / N), place: Math.round(place / N), of };
 }
 /** @param {TfTeam} d */
@@ -515,9 +544,11 @@ function keepMarks(d, meet, rows) {
     const v = markOf(r.ev, r), wind = /** @type {{ w?: number }} */ (r).w;
     if (v == null) continue;
     const row = /** @type {Best} */ ({ ...asMark(r.ev, v), s: d.season, meet: meet.name }), key = String(r.ev);
+    if (!isWindy(wind)) ST.forList(d, key, v, { id: isRelay(r.ev) ? `${d.season}:${key}` : r.id, name: isRelay(r.ev) ? `Season ${d.season}` : nameOf(d, r.id) });
     const rec = d.recs[key];
     if (!isWindy(wind) && isBetter(r.ev, v, markOf(r.ev, rec ?? null))) { if (rec && meet.big) out.push({ t: `${nameOf(d, r.id)} has the team record now.`, k: 'good' }); d.recs[key] = { ...row, name: nameOf(d, r.id) }; }
     const k = byId(d, r.id);
+    if (r.id && !isRelay(r.ev) && k) ST.raced(k, d.season, { place: r.place, ev: r.ev, mark: isWindy(wind) ? null : v });
     if (!k || isWindy(wind)) continue;
     if (isBetter(r.ev, v, markOf(r.ev, k.sb[key] ?? null))) k.sb[key] = row;
     if (isBetter(r.ev, v, markOf(r.ev, k.prs[key] ?? null))) { if (k.prs[key]) { r.pr = true; prs++; } k.prs[key] = row; }

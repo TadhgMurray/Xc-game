@@ -27,6 +27,7 @@ import { bandPage, tableHtml, footBar } from './pageKit.js';
 import { foldRow, wireFolds } from './digest.js';
 import { breakdown, debrief } from '../sim/moments.js';
 import { shoutLines } from '../sim/coachSpot.js';
+import { planLines } from '../sim/teamPlan.js';
 import { onStretch } from '../sim/commentary.js';
 import { openShare, toShare } from './share.js';
 import { chuteHtml, chuteClicks } from './chute.js';
@@ -395,7 +396,7 @@ export function whereHtml({ race, P, myTeam }) {
     return L.length ? `<div class="report where">${L.map((x) => `<p class="${x.k}">${esc(noKeys ? x.t.replace(' (F)', '') : x.t)}</p>`).join('')}</div>` : '';
   }
   const mine = myTeam ? race.results().filter((x) => x.r.teamId === myTeam && x.r.tally).map((x) => x.r) : [];
-  const sh = race.onCourse?.teamId === myTeam ? shoutLines(race) : []; // on the course (sim/coachSpot.js)
+  const sh = [...(race.teamPlan?.plan.teamId === myTeam ? planLines(race) : []), ...(race.onCourse?.teamId === myTeam ? shoutLines(race) : [])]; // on the course (sim/coachSpot.js)
   return (mine.length ? secHead('Your runners', `<div class="report where">${mine.map((r) => `<p>${esc(debrief(race, r))}</p>`).join('')}</div>`) : '')
     + (sh.length ? secHead('On the course', `<div class="report where">${sh.map((x) => `<p class="${x.k}">${esc(x.t)}</p>`).join('')}</div>`) : '');
 }

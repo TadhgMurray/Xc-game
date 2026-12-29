@@ -15,6 +15,9 @@ import * as T from '../game/track.js';
 import { restText } from '../game/meetClock.js';
 import * as TK from '../game/trackTalk.js';
 import { slower } from './careerTrack.js';
+import { looks } from '../game/seen.js';
+import { runTrial, trialNow } from '../game/timeTrial.js';
+import { partHtml, seenHtml } from './seen.js';
 import * as CR from '../game/careerRelay.js';
 import * as CO from '../game/coaching.js';
 import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } from '../game/programs.js';
@@ -37,7 +40,7 @@ import { seasonRows } from './seasons.js';
 /** @typedef {import('../game/managerTrack.js').MeetDay} MeetNow */
 /** @typedef {import('../game/manager.js').Result} Hist */
 
-const { ovr, fullName, shortName } = D;
+const { fullName, shortName } = D;
 const EV = /** @type {Record<string, { short: string } | undefined>} */ (EVENTS);
 const WHY = /** @type {Record<string, string | undefined>} */ (TM.WHY);
 const PART_NAME = /** @type {Record<string, string | undefined>} */ (TM.PART_NAME);
@@ -95,21 +98,34 @@ const runnerRow = (d, meet, en) => (/** @type {Ath} */ a) => {
   const P = meet ? TM.runnerDay(d, meet, en, a.id) : [], clock = meet ? T.clockOf(d, meet, en.races.map((r) => r.relay ?? r.ev ?? 0)) : String, day = meet && P.length > 1 ? `<small class="muted mt-day">${P.map((x) => `${esc(evShort(x.ev))} ${clock(x.at)}${x.gap == null ? '' : `, ${restText(x.gap)} later, ${slower(x.cost)}`}`).join('. ')}.</small>` : '';
   const rest = meet && !(a.injury > 0) && !TM.isRedshirt(d, a) ? `<button class="btn small ghost mt-rest" data-trest="${a.id}">${TM.resting(d, a) ? 'Race them' : 'Rest'}</button>` : '';
   const chips = TM.eventChoices(d).map((/** @type {number} */ ev) => { const i = mine.indexOf(ev); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-tev="${a.id}:${ev}" aria-pressed="${i >= 0}">${esc(evShort(ev))}${i === 0 && mine.length > 1 ? ' ★' : ''}</button>`; }).join('');
-  return `<li><div class="mt-r-h"><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button><small>${esc(TM.yrText(d, a, D.yrLabel))}, ${ovr(a.a)}</small>${st}${rest}</div><div class="chips small">${chips}</div>${day}</li>`;
+  return `<li><div class="mt-r-h"><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button><small>${esc(TM.yrText(d, a, D.yrLabel))} ${seenHtml(d, a)}</small>${st}${rest}</div><div class="chips small">${chips}</div>${day}</li>`;
 };
 /** @param {Dynasty} d */
 export function entriesPanel(d) {
   const meet = entryMeet(d), en = /** @type {Entries} */ (meet ? TM.meetEntries(d, meet) : { races: [], why: {} });
   let rule = 'three per team in an event';
   if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'everyone who qualified can run' : `${n === 3 ? 'three' : 'four'} per team in an event, best suited first`; }
-  const all = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a)), row = runnerRow(d, meet, en);
+  const all = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => looks(d, y) - looks(d, x)), row = runnerRow(d, meet, en);
   // (at a meet you have to qualify for, those who did come first and the rest are behind a row)
   const not = meet?.needs ? all.filter((/** @type {Ath} */ a) => en.why[a.id] === 'dnq') : [], rows = all.filter((/** @type {Ath} */ a) => !not.includes(a));
   const rel = meet ? relayPickers(d, meet, en) : [], relOut = rel.filter((r) => r.out), dnq = [...(not.length ? [plural(not.length, 'runner')] : []), ...(relOut.length ? [plural(relOut.length, 'relay')] : [])].join(', ');
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">${d.tier === 'hs' ? 'Up to four events each. ' : ''}${meet && !meet.double && !meet.needs ? 'A second event here takes the time for it. ' : ''}The closer together two races are, the slower the second. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
+  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">${d.tier === 'hs' ? 'Up to four events each. ' : ''}${meet && !meet.double && !meet.needs ? 'A second event here takes the time for it. ' : ''}The closer together two races are, the slower the second. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${meet && !meet.needs ? trialHtml(d) : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
+}
+/** A time trial on Wednesday, for the events more of them run than can go: the first five. @param {Dynasty} d */
+function trialHtml(d) {
+  const t = trialNow(d), name = (/** @type {string} */ id) => D.byId(d, id)?.last ?? '';
+  if (t) return t.ev === 'xc' ? '' : `<p class="muted" style="margin:12px 0 0">Wednesday's ${esc(eventName(t.ev))}: ${t.rows.map((r) => `${esc(name(r.id))} ${fmtTime(r.v, 2)}`).join(', ')}.</p>`;
+  const evs = trialEvents(d);
+  return evs.length ? `<div class="mt-trial"><span class="label">Time trial on Wednesday</span><div class="chips">${evs.map((e) => `<button class="chip" data-ttr="${e.ev}">${esc(eventName(e.ev))}</button>`).join('')}</div></div>` : '';
+}
+/** @param {Dynasty} d */
+function trialEvents(d) {
+  const on = d.roster.filter((a) => !a.injury && !TM.isRedshirt(d, a)), evs = [...new Set(on.flatMap((a) => TM.eventsOf(d, a)))].sort((x, y) => x - y);
+  return evs.map((ev) => ({ ev, ids: on.filter((a) => TM.eventsOf(d, a).includes(ev)).sort((x, y) => looks(d, y) - looks(d, x)).slice(0, 5).map((a) => a.id) })).filter((e) => e.ids.length > 3).slice(0, 5);
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 export function onEntryClick(d, b) {
+  if (b.dataset.ttr) { const e = trialEvents(d).find((x) => String(x.ev) === b.dataset.ttr); if (e) runTrial(/** @type {any} */ (d), e.ids, e.ev, 3); return true; }
   const { tev, trest, tscr } = b.dataset;
   if (tscr) { const [id, ev] = tscr.split(':'); TM.toggleScratch(d, id, +ev); return true; }
   if (tev) { const [id, ev] = tev.split(':'), a = D.byId(d, id); if (a) TM.toggleEvent(d, a, +ev); return true; }
@@ -371,11 +387,11 @@ export function prospectTable(d, list) {
     if (isC) return prospectStatus(d, p);
     return pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : '';
   };
-  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r">${ovr(p.a)}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td>${seenHtml(d, p)}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td>${partHtml(d, p, p.a[x.k], x.k)}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
   /** @type {(string | [string, string])[]} */
-  const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ['OVR', 'class="r"'], ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(under ? [] : [''])];
+  const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ['Looks', 'title="Dark stars now, gray ones what they could be. A call or a visit makes it surer"'], ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, `title="${esc(x.label)}"`])), ...(under ? [] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
-  const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
+  const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => looks(d, b) - looks(d, a)));
   return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}`;
 }
 /**

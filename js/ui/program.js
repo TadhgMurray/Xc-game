@@ -4,6 +4,7 @@
 import { esc } from '../util.js';
 import { fullName, ovr } from '../sim/athlete.js';
 import * as D from '../game/manager.js';
+import { looks } from '../game/seen.js';
 import * as CH from '../game/chemistry.js';
 import { sponsorSum } from '../game/proClub.js';
 import * as TM from '../game/managerTrack.js';
@@ -37,7 +38,7 @@ export function didScene(d, i) { const l = CH.answerScene(d, +i, D.milesOf(d)); 
 export function teamTab(d) {
   const n = CH.teamChem(d), cap = CH.captain(d), { friends, cold } = CH.ties(d), c = CH.chemOf(d);
   const two = (/** @type {{ a: Member, b: Member }} */ x) => `<li><span class="t"><b>${esc(fullName(x.a))} and ${esc(fullName(x.b))}</b></span></li>`;
-  const best = [...d.roster].sort((a, b) => CH.leadOf(b) - CH.leadOf(a) || ovr(b.a) - ovr(a.a)).slice(0, 6);
+  const best = [...d.roster].sort((a, b) => CH.leadOf(b) - CH.leadOf(a) || looks(d, b) - looks(d, a)).slice(0, 6);
   const list = cap && !best.includes(cap) ? [cap, ...best.slice(0, 5)] : best;
   const caps = list.map((a) => row(esc(fullName(a)), `${TM.yrText(d, a, D.yrLabel)}. ${CH.leadWord(a)}`, a === cap ? '<span class="tag green">Captain</span>' : `<button class="btn small" data-cap="${a.id}">Pick</button>`)).join('');
   const proms = c.proms.flatMap((p) => { const a = D.byId(d, p.id); return a ? [row(esc(fullName(a)), esc(CH.promiseText(p)), '')] : []; }).join('');
@@ -70,7 +71,7 @@ export function programBody(d) {
 /** @param {Dynasty} d */
 function nilPanel(d) {
   if (!UP.paysNil(d)) return '';
-  const f = UP.funds(d), R = [...d.roster].sort((a, b) => UP.nilOf(d, b.id) - UP.nilOf(d, a.id) || ovr(b.a) - ovr(a.a)).slice(0, 9);
+  const f = UP.funds(d), R = [...d.roster].sort((a, b) => UP.nilOf(d, b.id) - UP.nilOf(d, a.id) || looks(d, b) - looks(d, a)).slice(0, 9);
   const out = d.roster.filter((a) => UP.leftOut(d, a, (x) => ovr(x.a)));
   const rows = R.map((a) => { const n = UP.nilOf(d, a.id); return row(esc(fullName(a)), n ? `${money(n)} this year` : 'Nothing yet', `<button class="btn small" data-nil="${a.id}" ${f.cash < 5 || n >= 40 ? 'disabled' : ''}>+$5K</button>`); }).join('');
   const sad = out.length ? `<p style="margin:0 0 8px" class="warn">${out.slice(0, 3).map((a) => esc(fullName(a))).join(', ')} ${out.length > 1 ? 'think they\'re' : 'thinks they\'re'} worth more than that.</p>` : '';

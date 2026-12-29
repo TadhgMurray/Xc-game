@@ -149,6 +149,7 @@ export const CLUB_MAIL = {
 export const NOT_CLUB = ['roommates', 'homesick', 'tables', 'late', 'worse', 'miles', 'rule', 'newkid', 'test', 'parent', 'job', 'mail', 'big', 'food', 'quit', 'van'];
 /** @type {[RegExp, string][]} */
 const SAYS = [[/home from the school/g, 'home'], [/Half the JV/g, 'Half of group B'], [/There are kids on the JV/g, 'There are people in group B'], [/with the freshmen/g, 'with the new ones'], [/Good for freshmen/g, 'Good for the new ones'],
-  [/The seniors ask/g, 'The older ones ask'], [/\(JV, /g, '(group B, '], [/on the JV/g, 'in group B'], [/The JV/g, 'Group B'], [/the JV/g, 'group B']];
+  [/The seniors ask/g, 'The older ones ask'], [/\(JV, /g, '(group B, '], [/on the JV/g, 'in group B'], [/The JV/g, 'Group B'], [/the JV/g, 'group B'], [/\(JV\)/g, '(group B)'],
+  [/everybody at school knows/g, 'everybody in town knows'], [/asleep in history/g, 'asleep at lunch'], [/on the bus/g, 'in the van']];
 /** What everyone says to a school's team, said to a club. @param {string} t */
 export const clubSay = (t) => SAYS.reduce((s, [a, b]) => s.replace(a, b), t);
