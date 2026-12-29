@@ -157,7 +157,7 @@ const DL = 'tpre tbislett tnyc tmonaco tzurich';
 /** What a sponsor could ask of this club, by its best runner and where it's ranked. @param {Team} d @param {import('../util.js').RNG} rng @returns {{ main: Aim, rest: Aim[] }} */
 export function aims(d, rng) {
   const best = [...d.roster].map((a) => ovr(a.a)).sort((a, b) => b - a), b = ((best[0] ?? 75) + (best[1] ?? 75)) / 2, mine = offset(d), rank = 1 + Object.values(d.strength).filter((s) => s > mine).length;
-  const n = b >= 86.5 ? 1 : b >= 82.5 ? 2 : b >= 78 ? 3 : b >= 74 ? 5 : 7, team = rank <= 2 ? 1 : clamp(rank - 1, 2, 9);
+  const n = b >= 85 ? 1 : b >= 80.5 ? 2 : b >= 76 ? 3 : b >= 72 ? 5 : 7, team = rank <= 2 ? 1 : clamp(rank - 1, 2, 9);
   const f = (/** @type {Aim['k']} */ k, /** @type {string} */ key, /** @type {number} */ x) => /** @type {Aim} */ ({ k, key, n: x, text: say(k, key, x) });
   const well = Math.max(2, Math.round(d.roster.length * 0.3));
   /** @type {Aim[]} */
