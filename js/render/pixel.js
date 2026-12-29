@@ -8,6 +8,7 @@
 import { lookShades } from './look.js';
 import { hexToRgb, mix } from '../util.js';
 import { letGo } from './corners.js';
+import { venueLook } from './venueLook.js';
 
 /** @typedef {'pixel'} Style */
 /** @typedef {import('../util.js').RGB} RGB [r, g, b] */
@@ -111,6 +112,8 @@ export function scenePalette(theme, course = {}, gray = course.weather === 'fog'
   if (course.surface) { // (a track: its pads' reds and blues and its sand too, or they went to the brown nearest them)
     ground.push(course.surface, mix(course.surface, theme.grass, 0.5));
     for (const h of [theme.mat ?? '#b8322e', '#2b5fa8', '#d9c08e', ...(theme.hall ? [theme.hall.wall[0]] : [])]) ramp(h, 15, 0.6, 0.6).forEach((c) => add(c, 30));
+    const ends = venueLook(course).apron;
+    if (ends) ramp(ends, 9, 0.5, 0.5).forEach((c) => add(c, 30));
   }
   for (const h of ground) ramp(h, 33).forEach((c) => add(c, 14));
   // (and its grass paler and grayer, as the aerial photograph has it beside a road or in a dry field: with only the full greens

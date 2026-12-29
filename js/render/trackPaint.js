@@ -8,7 +8,7 @@ import { RNG, clamp, hashStr, mix, shade } from '../util.js';
 import { ovalOf } from '../data/oval.js';
 import { eventPlan } from '../sim/trackEvents.js';
 import { SC3000 } from '../data/events.js';
-import { TAU, hash, boxes, canvas } from './sceneryShared.js';
+import { hash, boxes, canvas } from './sceneryShared.js';
 
 /** @typedef {import('./sceneryShared.js').SceneCourse} SceneCourse */
 /** @typedef {import('./sceneryShared.js').WaterPlan} WaterPlan */
@@ -31,25 +31,25 @@ const WORDS = ['HARRIER', 'ATHLETICS', 'RUN CLUB', 'SPIKES', 'TRACK', 'TIMING', 
 export const SAND = '#d9c08e', MAT_BLUE = '#2b5fa8', MAT_RED = '#b8322e', SURFACE = '#b5523b';
 
 // Seat colors by venue: two colors that alternate by section, or a mosaic of them.
-// These are a look for each stadium, not a record of its real seats.
+// From photographs for Hayward, Icahn, Monaco, Letzigrund, Stanford, the Armory and New Balance; a look for each of the rest.
 /** @type {Record<string, Seats>} */
 const SEATS = {
-  hayward: { c: ['#2c4a35', '#3a5d43'] },
+  hayward: { c: ['#2f7a3c', '#27692f'] },
   drake: { c: ['#2d4c7a', '#3a5c8e'] },
   hilmer: { c: ['#545b63', '#646b73'] },
   franklinfield: { c: ['#6e2a31', '#2d466e'], mosaic: true },
   myers: { c: ['#8a4a22', '#9c5a2c'] },
-  stanford: { c: ['#6f2430', '#7d2c38'] },
+  stanford: { c: ['#c9b48f', '#bda780'] },
   arcadia: { c: ['#b9bec4', '#a7aeb5'] },
-  icahn: { c: ['#2a4f80', '#355f94'] },
+  icahn: { c: ['#2456a8', '#2c63ba'] },
   bislett: { c: ['#4f565e', '#5e666f'] },
-  louis2: { c: ['#a3302c', '#cfcfcc'], mosaic: true },
-  letzigrund: { c: ['#3a4048', '#2e5a7a'] },
-  armory: { c: ['#6e2230', '#7f2a38'] },
+  louis2: { c: ['#e0b81e', '#d2a715'] },
+  letzigrund: { c: ['#8e4030', '#7c382b'] },
+  armory: { c: ['#2257a8', '#1c4a92'] },
   bu: { c: ['#7a2228', '#3b3e45'] },
   tyson: { c: ['#6d1d2b', '#7d2433'] },
   abq: { c: ['#2f4f7a', '#3f4a56'] },
-  tracknb: { c: ['#3b4048', '#8c2b2b'] },
+  tracknb: { c: ['#8f9498', '#b3272d'], mosaic: true },
 };
 const SEAT_SETS = [['#2f4f6f', '#3a5f82'], ['#33483a', '#41594a'], ['#6a2a31', '#7c343b'], ['#4a5058', '#5a616a']];
 /** @param {{ id: string }} course @returns {Seats} */
@@ -178,7 +178,7 @@ function crowdRow(x, ov, G, [R, r]) {
     if (inAisle || inVom || u > dens * (0.78 + 0.22 * hash(si + (G.seed | 0), 7))) continue;
     person(x, [px, y, bw, rh], [u, dr, cs, ck], seatW >= 7, seats);
     if (ov && dr < drop) {
-      boxes(ov, G.riserC, [px - 0.3, y + rh * 0.02, bw + 0.6, rh * 0.28]);
+      boxes(ov, G.riserC, [px - 0.3, y + rh * 0.02 - (seatW >= 7 ? rh * 0.5 : 0), bw + 0.6, rh * (seatW >= 7 ? 0.78 : 0.28)]);
       boxes(ov, G.mosaic ? seats[0] : seats[si % seats.length], [px - 0.3, y + rh * 0.28, bw + 0.6, rh * 0.6]);
     }
   }
@@ -198,13 +198,15 @@ function person(x, [px, y, bw, rh], [u, dr, cs, ck], big, seats) {
     boxes(x, skin, [px + bw * 0.2, y + rh * 0.04, bw * 0.6, rh * 0.3]);
     return;
   }
-  boxes(x, shirt, [px, y + rh * 0.4, bw, rh * 0.48], [px + bw * 0.12, y + rh * 0.34, bw * 0.76, rh * 0.08]);
-  x.fillStyle = skin;
-  x.beginPath(); x.arc(px + bw / 2, y + rh * 0.22, Math.min(bw * 0.27, rh * 0.16), 0, TAU); x.fill();
-  if (dr > 0.7) {
-    const hat = dr > 0.85 ? SHIRTS[Math.floor(u * 97) % SHIRTS.length] : '#2a2420';
-    boxes(x, hat, [px + bw * 0.24, y + rh * 0.06, bw * 0.52, rh * 0.09]);
-  }
+  // (taller than the row, over the knees of whoever sits behind; lit from the left, a dark gap to the next, legs in front)
+  const up = -rh * (0.22 + 0.2 * (u * 13 % 1)), lean = (dr * 7 % 1 - 0.5) * bw * 0.16, cx = px + bw / 2 + lean, hw = Math.min(bw * 0.3, rh * 0.2), hy = y + rh * 0.12 + up;
+  boxes(x, 'rgba(10,12,18,0.5)', [px + bw * 0.86, y + rh * 0.3 + up, bw * 0.3, rh * 0.62 - up]);
+  boxes(x, shirt, [px, y + rh * 0.42 + up, bw, rh * 0.42 - up], [px + bw * 0.12, y + rh * 0.34 + up, bw * 0.76, rh * 0.1]);
+  boxes(x, shade(shirt, 0.2), [px, y + rh * 0.42 + up, bw * 0.26, rh * 0.36 - up]); boxes(x, shade(shirt, -0.28), [px + bw * 0.72, y + rh * 0.42 + up, bw * 0.28, rh * 0.42 - up]);
+  boxes(x, dr * 11 % 1 < 0.6 ? '#23262e' : '#4a5a74', [px + bw * 0.08, y + rh * 0.8, bw * 0.84, rh * 0.2]);
+  if (cs * 31 % 1 < 0.22) boxes(x, skin, [px + bw * 0.16, y + rh * 0.62, bw * 0.68, rh * 0.12]); // (hands in the lap)
+  boxes(x, skin, [cx - hw, hy - hw, hw * 2, hw * 2.2]); boxes(x, shade(skin, -0.22), [cx + hw * 0.4, hy - hw, hw * 0.6, hw * 2.2]);
+  boxes(x, dr > 0.8 ? SHIRTS[Math.floor(u * 97) % SHIRTS.length] : ['#2a2420', '#4a3020', '#1a1816', '#8a6238', '#6b6660'][Math.floor(ck * 53 % 1 * 5)], [cx - hw * 1.08, hy - hw * 1.3, hw * 2.16, hw * 0.95]);
 }
 /**
  * The roof's shadow (a hard-edged band over the upper rows) and, indoors, the gloom of the back

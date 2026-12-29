@@ -204,6 +204,8 @@ export function railings(v, F, a, b) {
   }
 }
 
+/** a hall nothing is known of @type {import('../sim/types.js').Hall} */
+const DARK = { roof: ['#121418', '#2b2e35'], wall: ['#2f3239', '#2c2f36'], truss: '#5b606a', banners: [] };
 /**
  * An indoor hall seen from the camera, in place of the sky: walls, the trusses across the roof
  * and the banks of lights hung from them.
@@ -211,41 +213,76 @@ export function railings(v, F, a, b) {
  * @param {{ x0: number, x1: number, y0: number, y1: number, h: number, long: boolean }} hl
  */
 export function drawHall(v, ctx, W, horizon, hl) {
-  const z0 = v.cam.z - 2.35, H = hl.h, g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
-  const look = v.sc.theme.hall;
-  g.addColorStop(0, look?.roof[0] ?? '#121418'); g.addColorStop(1, look?.roof[1] ?? '#2b2e35');
-  ctx.fillStyle = g; ctx.fillRect(-W * 0.3, -W * 0.3, W * 1.6, Math.max(0, horizon + 2 + W * 0.3));
-  // past the edges, for a rolled camera
-  /** @param {number[]} a @param {number[]} b @param {number} n */
-  const seg = (a, b, n) =>
-      Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
-  const corners = [[hl.x0, hl.y0], [hl.x1, hl.y0], [hl.x1, hl.y1], [hl.x0, hl.y1]];
-  for (let w = 0; w < 4; w++) { // the walls, in strips so the near plane clips them cleanly
-    const pts = seg(corners[w], corners[(w + 1) % 4], 12);
-    for (let i = 0; i < 12; i++) {
-      const [a, b] = [pts[i], pts[i + 1]];
-      v.poly(ctx, [[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z0 + H], [a[0], a[1], z0 + H]], i % 2 ?
-          look?.wall[0] ?? '#2f3239' : look?.wall[1] ?? '#2c2f36');
-    }
+  const look = v.sc.theme.hall ?? DARK, barrel = v.sc.theme.roof === 'barrel', z0 = v.cam.z - 2.35, H = hl.h, rise = barrel ? 6.5 : 3.2;
+  ctx.fillStyle = look.roof[1]; ctx.fillRect(-W * 0.3, -W * 0.3, W * 1.6, Math.max(0, horizon + 2 + W * 0.3)); // past the edges, for a rolled camera
+  const [u0, u1] = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1], [w0, w1] = hl.long ? [hl.y0, hl.y1] : [hl.x0, hl.x1], wide = w1 - w0;
+  /** @param {number} u along the hall @param {number} t across it, 0 to 1 @param {number} h @returns {[number, number, number]} */
+  const P = (u, t, h) => { const w = w0 + wide * t; return hl.long ? [u, w, z0 + h] : [w, u, z0 + h]; };
+  /** how high the roof is, across it @param {number} t */ const top = (t) => H + rise * (barrel ? Math.sin(Math.PI * t) : 1 - Math.abs(2 * t - 1));
+  const poly = (/** @type {[number, number, number][]} */ q, /** @type {string} */ c, seam = false) => v.poly(ctx, q, c, seam), N = 10;
+  // the roof, in sheets between the trusses, darker away from the lamps
+  for (let u = u0; u < u1 - 0.1; u += 9) for (let i = 0; i < N; i++) {
+    const e = Math.min(u1, u + 9), a = i / N, b = (i + 1) / N;
+    poly([P(u, a, top(a)), P(e, a, top(a)), P(e, b, top(b)), P(u, b, top(b))], mix(look.roof[0], look.roof[1], (i % 2 ? 0.45 : 0.6) + (Math.round(u / 9) % 2 ? 0.1 : 0)), true);
   }
-  hallBanners(v, ctx, z0); // banners hung along the walls (trackScenery.js)
-  // trusses across the short way of the hall every 9 m, and lights hanging under them
-  const along = hl.long ? [hl.x0, hl.x1] : [hl.y0, hl.y1];
-  ctx.lineCap = 'butt';
-  for (let u = along[0] + 6; u < along[1] - 3; u += 9) {
-    const P = seg(hl.long ? [u, hl.y0] : [hl.x0, u], hl.long ? [u, hl.y1] : [hl.x1, u], 10);
-    ctx.strokeStyle = look?.truss ?? '#5b606a';
-    for (const [zz, lw] of [[H - 0.3, 0.25], [H - 2.0, 0.18]]) {
-      for (let i = 0; i < 10; i++) v.line(ctx, v.proj(P[i][0], P[i][1], z0 + zz),
-          v.proj(P[i + 1][0], P[i + 1][1], z0 + zz), lw);
+  // the walls: a skirting, windows, and joints between the panels
+  const wall = (/** @type {(t: number, h: number) => [number, number, number]} */ Q, /** @type {number} */ n, /** @type {boolean} */ gable) => {
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n, g = 0.1 / n;
+      poly([Q(a, 0), Q(b, 0), Q(b, gable ? top(b) : H), Q(a, gable ? top(a) : H)], look.wall[i % 2], true);
+      poly([Q(a, 0), Q(b, 0), Q(b, H * 0.045), Q(a, H * 0.045)], shade(look.wall[0], -0.35));
+      for (const [lo, hi, c] of look.windows ?? []) {
+        if (i % 4 === 3) continue;
+        poly([Q(a + g, H * lo), Q(b - g, H * lo), Q(b - g, H * hi), Q(a + g, H * hi)], shade(look.wall[0], -0.22));
+        const k = hi - lo > 0.4 ? 4 : 2;
+        for (let j = 0; j < k; j++) { const h0 = lo + ((hi - lo) * (j + 0.07)) / k, h1 = lo + ((hi - lo) * (j + 0.93)) / k; poly([Q(a + g * 2, H * h0), Q(b - g * 2, H * h0), Q(b - g * 2, H * h1), Q(a + g * 2, H * h1)], mix(c, '#ffffff', j / k * 0.3)); }
+      }
+      if (look.strut && i % 2) for (const s of [-1, 1]) { const m = 0.07 / n; poly([Q(a + s * 0.9 / n - m, H), Q(a + s * 0.9 / n + m, H), Q(a + m * 0.8, 0), Q(a - m * 0.8, 0)], look.strut); } // (in Vs)
     }
-    for (let i = 1; i < 10; i++) {
-      const p = v.proj(P[i][0], P[i][1], z0 + H - 2.6);
+  };
+  wall((t, h) => P(u0 + (u1 - u0) * t, 0, h), 18, false); wall((t, h) => P(u0 + (u1 - u0) * t, 1, h), 18, false);
+  wall((t, h) => P(u0, t, h), 10, true); wall((t, h) => P(u1, t, h), 10, true);
+  hallBanners(v, ctx, z0); // banners hung along the walls (trackChase.js)
+  // the trusses, far to near, with the lamps under them
+  ctx.lineCap = 'butt';
+  const own = hl.long ? v.cam.x : v.cam.y, rows = [];
+  for (let u = u0 + 6; u < u1 - 3; u += 9) rows.push(u);
+  rows.sort((a, b) => Math.abs(b - own) - Math.abs(a - own));
+  for (const u of rows) {
+    const drop = barrel ? 1.3 : 1.7, pt = (/** @type {number} */ t, /** @type {number} */ d) => v.proj(...P(u, t, top(t) - 0.15 - d));
+    for (const [c, d, w] of /** @type {[string, number, number][]} */ ([[shade(look.truss, -0.22), 0, 0.22], [look.truss, drop, 0.26]])) { ctx.strokeStyle = c; for (let i = 0; i < N; i++) v.line(ctx, pt(i / N, d), pt((i + 1) / N, d), w); }
+    ctx.strokeStyle = shade(look.truss, -0.1);
+    for (let i = 0; i < N; i++) { v.line(ctx, pt(i / N, 0), pt((i + 0.5) / N, drop), 0.09); v.line(ctx, pt((i + 0.5) / N, drop), pt((i + 1) / N, 0), 0.09); }
+    for (let i = 1; i < N; i += 1) {
+      const p = v.proj(...P(u, i / N, top(i / N) - drop - 0.9));
       if (!p || p.k < 0.4) continue;
-      const lw = 1.6 * p.k, lh = Math.max(1.5, 0.4 * p.k);
+      const lw = 1.3 * p.k, lh = Math.max(1.5, 0.35 * p.k);
       ctx.drawImage(lampGlow(), p.x - lw * 1.6, p.y + lh - lw * 0.8, lw * 3.2, lw * 2.4);
       ctx.fillStyle = '#4a4e56'; ctx.fillRect(p.x - lw / 2, p.y, lw, lh);
-      ctx.fillStyle = '#fff8e0'; ctx.fillRect(p.x - lw / 2, p.y + lh * 0.6, lw, lh * 0.4);
+      ctx.fillStyle = '#fffbea'; ctx.fillRect(p.x - lw / 2, p.y + lh * 0.45, lw, lh * 0.55);
+    }
+  }
+  if (look.duct) for (let u = u0; u < u1 - 1; u += 6) { // the big air duct down one side
+    const t = 0.24, y = top(t) - 3.4, r = 1, m = r / wide, e = Math.min(u1, u + 6);
+    for (const [a, b, c] of [[-1, -0.35, -0.3], [-0.35, 0.35, -0.12], [0.35, 1, 0.12]]) {
+      const A = Math.sqrt(1 - a * a) * r, B = Math.sqrt(1 - b * b) * r;
+      poly([P(u, t + a * m, y - A), P(e, t + a * m, y - A), P(e, t + b * m, y - B), P(u, t + b * m, y - B)], shade(look.duct, c));
+    }
+    poly([P(u, t - m * 0.3, y - r - 0.02), P(u + 0.12, t - m * 0.3, y - r - 0.02), P(u + 0.12, t + m * 0.9, y - r * 0.5), P(u, t + m * 0.9, y - r * 0.5)], shade(look.duct, -0.4));
+  }
+  if (look.net) { // the curtain around the infield, gathered up under the roof in swags
+    const n = 56, hu = (u1 - u0) / 2 - 17, hw = wide / 2 - 17, cu = (u0 + u1) / 2, R = hw, S = Math.max(0, hu - R), up = H - 0.6, per = 4 * S + 2 * Math.PI * R;
+    const ring = (/** @type {number} */ q) => { // (along the oval)
+      let d = ((q % 1) + 1) % 1 * per;
+      if (d < 2 * S) return [cu - S + d, -R]; d -= 2 * S;
+      if (d < Math.PI * R) return [cu + S + Math.sin(d / R) * R, -Math.cos(d / R) * R]; d -= Math.PI * R;
+      if (d < 2 * S) return [cu + S - d, R]; d -= 2 * S;
+      return [cu - S - Math.sin(d / R) * R, Math.cos(d / R) * R];
+    };
+    for (let i = 0; i < n * 3; i++) {
+      const [a, b] = [ring(i / n / 3), ring((i + 1) / n / 3)], hang = (/** @type {number} */ k) => 2.5 + 0.75 * Math.sin((k % 3) / 3 * Math.PI), at = (/** @type {number[]} */ q, /** @type {number} */ h) => P(q[0], 0.5 + q[1] / wide, h);
+      poly([at(a, up), at(b, up), at(b, up - hang(i + 1 === (Math.floor(i / 3) + 1) * 3 ? 0 : i + 1)), at(a, up - hang(i))], rgba(shade(look.net, i % 3 === 1 ? 0.05 : -0.08), 0.82));
+      poly([at(a, up - hang(i) + 0.55), at(b, up - hang(i + 1) + 0.55), at(b, up - hang(i + 1)), at(a, up - hang(i))], rgba(shade(look.net, -0.28), 0.9));
     }
   }
 }

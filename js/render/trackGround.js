@@ -148,8 +148,8 @@ function farTexture({ gl, tex }, far) {
   }
   gl.activeTexture(gl.TEXTURE0);
 }
-/** whether the ground can be drawn so here */
-export const groundOn = () => !(/** @type {any} */ (globalThis).__trackStrips) && !!card();
+/** whether the ground can be drawn so here: not by a computer with no graphics card, for which every pixel is work (__trackCard: even so, to film it) */
+export const groundOn = () => { const C = card(); return !!C && (!C.soft || !!(/** @type {any} */ (globalThis).__trackCard)); };
 
 /** @param {string} hex @returns {[number, number, number]} */
 const rgb = (hex) => { const [r, g, b] = hexToRgb(hex); return [r / 255, g / 255, b / 255]; };

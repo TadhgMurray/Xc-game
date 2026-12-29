@@ -74,7 +74,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * SideLayers */
 /**
  * A spectator (runner.js draws them).
- * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null, umbrella: string | null,
+ * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null, close?: boolean, turn?: string, rail?: boolean, umbrella: string | null,
  *   cheer: number, seed: number, build: number, flag: string[] | null, sign?: boolean }} Fan
  */
 /** @typedef {{ k: 'mud' | 'splash' | 'breath' | 'leaf', s: number, l: number, h: number, vs: number, vl: number,

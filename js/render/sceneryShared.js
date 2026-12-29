@@ -184,7 +184,7 @@ export function roundRect(ctx, x, y, w, h, r) {
 /**
  * A spectator (Scene.fan): h their height in meters, cheer 0..1.
  * @typedef {{ h: number, coat: string, pants: string, skin: string, hat: string | null,
- *   umbrella: string | null, cheer: number, seed: number, build?: number,
+ *   umbrella: string | null, cheer: number, seed: number, close?: boolean, turn?: string, rail?: boolean, build?: number,
  *   flag?: string[] | null, sign?: boolean }} Fan
  */
 /** @typedef {{ t0: number, dur: number }} Fall */

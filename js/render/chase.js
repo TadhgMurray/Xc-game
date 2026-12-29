@@ -2314,7 +2314,7 @@ export class ChaseView {
       items.push(...chaseInfieldItems(this, cs, sMax)); // the discus cage
       if (this._S?.length && !this.sc.staged) for (const q of infieldPeople(this)) { // the officials and those waiting their turn
         const f = this.ahead(q.x, q.y, 1);
-        if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (p && p.k > 1.2 && p.d > 2.5) spectator(this, ctx, p, q.who); } });
+        if (f && f < 260) items.push({ s: this.sAtDepth(this._S, f), d: f, k: 'scn', noClip: true, draw: (ctx) => { const p = this.proj(q.x, q.y, q.z); if (!p || p.k <= 1.2 || p.d <= 2.5) return; if (!q.who.rail) { ctx.fillStyle = 'rgba(12,16,24,.3)'; ctx.beginPath(); ctx.ellipse(p.x + 0.1 * p.k, p.y, 0.36 * p.k, Math.max(1, 0.085 * p.k), 0, 0, 7); ctx.fill(); } spectator(this, ctx, p, q.who); } });
       }
     } else this.courseItems(items, cs, sMax);
     if (race.sprint) items.push(...(sprintArt.ahead?.(this, cs, sMax) ?? []));

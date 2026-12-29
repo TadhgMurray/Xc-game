@@ -229,6 +229,15 @@ function arena(sc, ctx) {
   drawArenaRoof(ctx, W, roofY + 4, sc.camS * sc.ppm * 0.12, sc.theme.roof, sc.theme.hall);
   // the hall's back wall where there is no stand, then the stands over it
   ctx.fillStyle = sc.theme.hall?.wall[0] ?? '#2a2d33'; ctx.fillRect(0, roofY, W, base - roofY + 2);
+  if (sc.theme.hall) { // its panels, windows and banners
+    const L = sc.theme.hall, hh = base - roofY, wide = Math.max(60, hh * 0.9), sh = sc.camS * sc.ppm * 0.3, i0 = Math.floor(sh / wide);
+    for (let i = i0; i * wide - sh < W; i++) {
+      const x = i * wide - sh;
+      ctx.fillStyle = shade(L.wall[1], -0.12); ctx.fillRect(x, roofY, 2, hh);
+      for (const [lo, hi, c] of L.windows ?? []) for (const h of [0, 1]) { ctx.fillStyle = shade(c, -0.12); ctx.fillRect(x + wide * (0.08 + h * 0.44), base - hh * hi, wide * 0.4, hh * (hi - lo)); ctx.fillStyle = c; ctx.fillRect(x + wide * (0.1 + h * 0.44), base - hh * hi + 2, wide * 0.36, hh * (hi - lo) - 4); }
+      if (((i % 3) + 3) % 3 === 1 && L.banners.length) { const c = L.banners[((i % L.banners.length) + L.banners.length) % L.banners.length]; ctx.fillStyle = c; ctx.fillRect(x + wide * 0.86, base - hh * 0.95, wide * 0.24, hh * 0.3); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(x + wide * 0.9, base - hh * 0.86, wide * 0.16, hh * 0.05); }
+    }
+  }
   stands(sc, ctx, opp, (k) => kindH({ arena: base - roofY, none: tileH * 0.55 }, k));
   for (const pr of sc.props) {
     const x = propX(sc, opp, pr.p);

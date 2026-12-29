@@ -12,6 +12,7 @@ import { detourDepth } from '../sim/trackEvents.js';
 import { sideGround } from './steeple.js';
 import { sideBankFace, sideBankShade, sideFarTrack, sideFarBoards } from './bank.js';
 import { TAU, hash, boxes, strokePath, canvas } from './sceneryShared.js';
+import { drawSpectator } from './spectators.js';
 import { trackMarks, waterJump, paintAds, poolSprite, SAND, MAT_BLUE, MAT_RED, SURFACE } from './trackPaint.js';
 
 export { seatsFor, crowdAt, thinAt, paintStand, paintAds, trackMarks, waterJump, lampGlow } from './trackPaint.js';
@@ -53,23 +54,25 @@ export {
 function sideLayout(course) {
   const g = ovalOf(course), L = g.lap, b = g.bend, s = g.str;
   if (g.indoor) {
+    const pad = course.theme.mat ?? MAT_BLUE;
     return [
       { k: 'straight', p0: L - s - 14, p1: L + 6, fr0: 0.36, fr1: 0.7, lanes: 6 }, // the sprint straightaway
       { k: 'runway', p0: b + 2, p1: b + s + 8, fr: 0.16, w: 1.22, mat: 5 }, // pole vault, its mat in the bend
       { k: 'runway', p0: L - s - 4, p1: L - 8, fr: 0.12, w: 1.22, pit: 7, boards: [9, 1] }, // long jump
-      { k: 'mat', p: b / 2 - 2, fr: 0.5, l: 5, dm: 2, apron: 9, col: MAT_BLUE, bar: true }, // high jump, on track
+      { k: 'mat', p: b / 2 - 2, fr: 0.5, l: 5, dm: 2, apron: 9, col: pad, bar: true }, // high jump, on track
       { k: 'circle', p: b + s + b / 2, fr: 0.55, board: true }, // shot put
       { k: 'sector', p: b + s + b / 2, fr: 0.55, len: 12 },
     ];
   }
   const H = L - s / 2, B = b + s / 2, T = b + s + b / 2; // (the middles of the straights and of turn two, laid out as the view from behind has them)
+  const pad = course.theme.mat ?? MAT_BLUE;
   return [
     { k: 'fan', p: b / 2, fr: 0.5, r: 30, rf: 0.4 }, { k: 'fan', p: T, fr: 0.5, r: 30, rf: 0.4 }, // the ends, in track surface
     ...[H, B].flatMap((m) => /** @type {Item[]} */ ([
       { k: 'runway', p0: m + 34, p1: m - 12, fr: 0.09, w: 1.22, pit: 9, boards: [11, 2] }, // long and triple jump
       { k: 'runway', p0: m - 20, p1: m + 24, fr: 0.24, w: 1.22, mat: 6 }, // pole vault
     ])),
-    { k: 'mat', p: b / 2, fr: 0.5, l: 4, wf: 0.1, col: MAT_BLUE, bar: true }, // high jump
+    { k: 'mat', p: b / 2, fr: 0.5, l: 4, wf: 0.1, col: pad, bar: true }, // high jump
     { k: 'runway', p0: T + 14, p1: T - 12, fr: 0.5, w: 4, arc: true }, // javelin
     { k: 'sector', p: T - 20, fr: 0.54, len: 40 }, // discus and hammer sector
     { k: 'circle', p: T - 20, fr: 0.54, cage: true },
@@ -288,6 +291,32 @@ function sideInfield(sc, ctx, C, [a, b, w]) {
     if (it.k === 'circle' && it.cage) for (const M of mirrors(it, g)) sideCage(Fd, it, M);
   }
   sideFar(Fd, C, [f0, f1]);
+  sideFolk(Fd);
+}
+/** what they keep warm in, and an official's coat */ const KIT = ['#c8102e', '#2f6fc4', '#e0a520', '#2e8b57', '#8b8f98', '#e86a1c', '#e9e6dc'];
+/** @type {WeakMap<object, { p: number, fr: number, sp: import('./sceneryShared.js').Fan }[]>} */ const FOLK = new WeakMap();
+/** Those on the infield, warming up and waiting their turn, farthest first. @param {Field} Fd */
+function sideFolk(Fd) {
+  const { sc, ctx, indoor, L } = Fd, own = /** @type {any} */ (sc);
+  if (!own.fan) return;
+  let all = FOLK.get(sc.course);
+  if (!all) {
+    const n = indoor ? sc.theme.floor ?? 22 : 26, seed = hashStr(sc.course.id);
+    all = [];
+    for (let i = 0; i < n; i++) {
+      const p = hash(seed % 9973 + i, 3) * L, fr = indoor ? [0.23, 0.29, 0.8, 0.88][i % 4] + hash(i, 4) * 0.05 : [0.16, 0.34, 0.66, 0.84][i % 4] + hash(i, 4) * 0.04;
+      all.push({ p, fr, sp: { ...own.fan(seed % 9973 + i * 131), sign: undefined, flag: null, cheer: 0, close: true, turn: [undefined, 'left', 'right', 'back'][Math.floor(hash(i, 9) * 4)], umbrella: null, coat: KIT[i % KIT.length], pants: i % KIT.length === 6 ? '#b9a988' : '#23262c' } });
+    }
+    all.sort((a, b) => b.fr - a.fr); FOLK.set(sc.course, all);
+  }
+  all.forEach(({ p, fr, sp }, i) => {
+    for (let s = Fd.sOf(p); s < Fd.b + 3; s += L) {
+      if (!Fd.vis(s - 1, s + 1)) continue;
+      const d = Fd.dOf(fr), k = 0.74 * sc.ppm * sc.depthScale(sc.vd(s, d)), x = sc.sx(s), y = sc.ly(s, d);
+      ctx.fillStyle = 'rgba(12,16,24,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 0.34 * k, Math.max(1, 0.08 * k), 0, 0, TAU); ctx.fill();
+      if (!own.pp?.crowd(ctx, [x, y, k], { sp, t: 0, key: 910000 + i })) drawSpectator(ctx, x, y, k, sp, 0);
+    }
+  });
 }
 /**
  * The item as seen from the near side, and mirrored as seen from the far side if it is off the
@@ -359,7 +388,7 @@ function straightaway(Fd, it, { P, F }) {
     const sA = s, sB = s + it.p1 - it.p0;
     if (!Fd.vis(sA, sB)) continue;
     const d0 = Fd.dOf(Math.min(F(it.fr0), F(it.fr1))), d1 = Fd.dOf(Math.max(F(it.fr0), F(it.fr1)));
-    rect(Fd, [sA, sB, d0, d1], Fd.surf); laid(Fd, [sA, sB, d0, d1]);
+    rect(Fd, [sA, sB, d0, d1], Fd.sc.theme.sprintCol ?? Fd.surf); laid(Fd, [sA, sB, d0, d1]);
     for (let k = 0; k <= it.lanes; k++) {
       const dd = d0 + ((d1 - d0) * k) / it.lanes;
       boxes(ctx, 'rgba(255,255,255,0.8)', [sc.sx(sA), sc.ly(sA, dd) - 0.5, sc.sx(sB) - sc.sx(sA), 1]);
@@ -378,7 +407,7 @@ function runway(Fd, it, { P, F }) {
   for (let s = Fd.sOf(pA); s < Fd.b + 60; s += Fd.L) {
     const sB = s + dir * Math.abs(it.p1 - it.p0), d = Fd.dOf(F(it.fr)), half = it.w * 0.5 * kz;
     if (!Fd.vis(s, sB + dir * (it.pit ?? it.mat ?? (it.arc ? 1 : 0)))) continue;
-    const rw = Fd.indoor ? surf : mix(surf, sc.theme.grass, 0.18); // outdoors weathered toward the grass beside it
+    const rw = Fd.indoor ? sc.theme.sprintCol ?? surf : mix(surf, sc.theme.grass, 0.18); // outdoors weathered toward the grass beside it
     rect(Fd, [Math.min(s, sB), Math.max(s, sB), d - half, d + half], it.arc ? mix(rw, '#c9c2b4', 0.15) : rw);
     laid(Fd, [s, sB, d - half, d + half]);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -390,7 +419,7 @@ function runway(Fd, it, { P, F }) {
       const dMax = Fd.w + 0.3 + Fd.inW;
       const m0 = Math.max(Fd.w + 0.35, d - 2.5 * kz), m1 = Math.min(dMax, Math.max(m0 + 0.4, d + 2.5 * kz));
       mat(Fd, [Math.min(sB, s2), Math.max(sB, s2), m0, m1], hpx,
-          [MAT_BLUE, shade(MAT_BLUE, -0.25), MAT_RED]);
+          [sc.theme.mat ?? MAT_BLUE, shade(sc.theme.mat ?? MAT_BLUE, -0.25), sc.theme.mat ? mix(sc.theme.mat, '#ffffff', 0.4) : MAT_RED]);
       for (const e of [-1.6 * kz, 1.6 * kz]) { // the standards either side
         boxes(ctx, '#d8d8d2', [sc.sx(sB) - 1, sc.ly(sB, clamp(d + e, Fd.w + 0.35, dMax)) - 4.8 * sc.ppm * 0.5, 2, 4.8 * sc.ppm * 0.5]);
       }

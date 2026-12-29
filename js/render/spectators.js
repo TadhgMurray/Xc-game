@@ -85,17 +85,24 @@ export function drawSpectatorFront(ctx, x, y, s, sp, t, o = {}) {
   const F = { ctx, sp, R, hair, style, mode, cold, hc: -h * 0.925, rx: HEAD_X, ry: HEAD_Y, sh: -h * 0.8, hip: -h * 0.47,
       ph: t * 7 + seed, s };
   if (sp.sign) { signGuy(F, x, y); return; }
+  const close = o.close || sp.close, side = sp.turn === 'left' ? -1 : sp.turn === 'right' ? 1 : 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (sp.rail) { ctx.beginPath(); ctx.rect(-1.2, -h - 1, 2.4, h + 1 - 1.02); ctx.clip(); } // (behind the boards: from the waist up)
   // body type: the body is drawn wider or narrower, the head as it is
-  ctx.save(); ctx.scale(sp.build ?? 1, 1);
-  if (o.close) closeLegs(F);
-  fanBody(F, o.close);
-  if (o.close) closeArms(F); else fanArms(F);
+  ctx.save(); ctx.scale((sp.build ?? 1) * (side ? 0.8 : 1), 1);
+  if (close) closeLegs(F);
+  fanBody(F, close);
+  if (sp.close) roundOff(F, sp.turn);
+  if (close) closeArms(F); else fanArms(F);
   ctx.restore();
   fanFlag(F);
-  fanFace(F);
-  fanHair(F);
+  if (sp.turn === 'back') headBehind(F);
+  else {
+    if (side) { ctx.save(); ctx.translate(side * 0.012, 0); }
+    fanFace(F, side); fanHair(F);
+    if (side) ctx.restore();
+  }
   fanBrolly(F);
   ctx.restore();
 }
@@ -292,6 +299,26 @@ function closeArms({ ctx, sp, R, mode, cold, sh, hip, ph }) {
   else { arm(-1, [-0.245, sh + 0.26, -0.25, hip + 0.04]); arm(1, [0.245, sh + 0.26, 0.25, hip + 0.04]); }
 }
 
+/** The body rounded: dark down the side the light doesn't reach and under the arms, light on the other shoulder; and from behind, a back. @param {FrontFan} F @param {string} [turn] */
+function roundOff({ ctx, sp, sh, hip }, turn) {
+  const c = sp.coat, d = turn === 'left' ? -1 : 1, len = hip - sh + 0.07;
+  ctx.fillStyle = shade(c, -0.3); ctx.fillRect(d > 0 ? 0.105 : -0.195, sh + 0.05, 0.09, len - 0.05);
+  ctx.fillStyle = shade(c, -0.14); ctx.fillRect(d > 0 ? 0.045 : -0.105, sh, 0.06, len);
+  ctx.fillStyle = shade(c, 0.2); ctx.fillRect(d > 0 ? -0.18 : 0.1, sh - 0.01, 0.08, len * 0.62);
+  ctx.fillStyle = shade(c, 0.32); ctx.fillRect(d > 0 ? -0.16 : 0.08, sh - 0.025, 0.08, 0.05);
+  ctx.fillStyle = shade(c, -0.36); ctx.fillRect(-0.19, hip + 0.02, 0.38, 0.045); // (the hem)
+  if (turn === 'back') { ctx.fillStyle = shade(c, -0.05); ctx.fillRect(-0.05, sh, 0.1, len - 0.05); ctx.fillStyle = shade(c, 0.55); ctx.fillRect(-0.1, sh + 0.09, 0.2, 0.05); }
+}
+/** a head from behind: all hair, or its cap @param {FrontFan} F */
+function headBehind({ ctx, sp, R, hair, style, hc, rx, ry, sh }) {
+  const cap = style === 'cap' || sp.hat, top = sp.hat ?? (style === 'cap' ? FAN_SCARF[Math.floor(R(9) * FAN_SCARF.length)][0] : style === 'bald' ? sp.skin : hair);
+  ellipses(ctx, shade(sp.skin, -0.1), [[0, hc, rx, ry]]);
+  ctx.fillStyle = style === 'bald' ? shade(sp.skin, -0.04) : hair; ctx.fillRect(-rx, hc - ry * 0.5, rx * 2, ry * 0.95);
+  ellipses(ctx, top, [[0, hc - ry * 0.3, rx * 1.06, ry * 0.85]]);
+  ctx.fillStyle = shade(top, -0.28); ctx.fillRect(rx * 0.35, hc - ry * 0.8, rx * 0.65, ry * 1.1);
+  if (cap) { ctx.fillStyle = shade(top, -0.4); ctx.fillRect(-rx * 0.4, hc + ry * 0.12, rx * 0.8, ry * 0.16); }
+  if (style === 'long') { ctx.fillStyle = hair; ctx.fillRect(-rx * 0.8, hc, rx * 1.6, sh - hc + 0.1); ctx.fillStyle = shade(hair, -0.25); ctx.fillRect(rx * 0.2, hc, rx * 0.6, sh - hc + 0.1); }
+}
 /** a small flag in club colors, waved in a raised hand @param {FrontFan} F */
 function fanFlag({ ctx, sp, mode, sh, ph }) {
   if (!sp.flag || mode !== 'cheer') return;
@@ -303,13 +330,18 @@ function fanFlag({ ctx, sp, mode, sh, ph }) {
 }
 
 /** ears, the face and, big enough, eyes, brows, a nose and a mouth @param {FrontFan} F */
-function fanFace({ ctx, sp, R, hair, style, mode, hc, rx, ry, ph, s }) {
+function fanFace({ ctx, sp, R, hair, style, mode, hc, rx, ry, ph, s }, side = 0) {
   const sk = sp.skin;
   ellipses(ctx, shade(sk, -0.08),
       [[-rx, hc + ry * 0.08, rx * 0.2, ry * 0.26], [rx, hc + ry * 0.08, rx * 0.2, ry * 0.26]]);
   ellipses(ctx, sk, [[0, hc, rx, ry]]);
   ellipses(ctx, 'rgba(0,0,0,0.1)', [[rx * 0.55, hc + ry * 0.1, rx * 0.45, ry * 0.85]]);
   const facePx = ry * s, ink = shade(sk, -0.62);
+  if (side) { // (half turned: the hair comes down the side of the head away from it)
+    ctx.fillStyle = style === 'bald' ? shade(sk, -0.12) : hair; ctx.fillRect(side > 0 ? -rx * 1.05 : rx * 0.35, hc - ry * 0.6, rx * 0.7, ry * 0.95);
+    if (facePx > 3.5) { ctx.fillStyle = ink; ctx.fillRect(side * rx * 0.45 - rx * 0.1, hc - ry * 0.05, rx * 0.22, ry * 0.18); ctx.fillStyle = shade(sk, -0.1); ctx.fillRect(side * rx * 0.95 - rx * 0.1, hc + ry * 0.1, rx * 0.25, ry * 0.25); }
+    return;
+  }
   if (facePx <= 3.5) return;
   ellipses(ctx, ink, [[-rx * 0.38, hc + ry * 0.02, rx * 0.11, ry * 0.08],
       [rx * 0.38, hc + ry * 0.02, rx * 0.11, ry * 0.08]]);

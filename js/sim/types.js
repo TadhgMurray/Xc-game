@@ -30,8 +30,11 @@
  * @typedef {{ sky: [string, string], sun: [number, number, string], backdrop: string, back: string,
  *   trees: TreeKind, grass: string, rough: string, dirt: string, crowd: number, leaves?: boolean,
  *   heat?: boolean, packed?: boolean, clouds?: number, dry?: boolean, oaks?: boolean, pines?: boolean, breath?: boolean, board?: number, lights?: boolean, roof?: 'barrel'|'flat',
- *   crowdBy?: number[][], hall?: { roof: [string, string], wall: [string, string], truss: string, banners: string[] }, mat?: string, sprint?: number, floor?: number }} Theme
- * hall: what is around an indoor track. mat: its landing pads. sprint: how many sprint lanes are painted on the floor. floor: how many people are on it
+ *   crowdBy?: number[][], hall?: Hall, mat?: string, sprint?: number, floor?: number, sprintCol?: string, lanes2?: string, rail?: number }} Theme
+ * hall: what is around an indoor track. mat: its landing pads. sprint: how many sprint lanes are painted on the floor. floor: how many people are on it. sprintCol: the sprint lanes and runways. lanes2: every other lane.
+ * rail: how many stand around the outside.
+ * @typedef {{ roof: [string, string], wall: [string, string], truss: string, banners: string[], windows?: [number, number, string][], net?: string, duct?: string, strut?: string }} Hall windows: from and to how high up the wall,
+ * as shares of it, and their color. net: a curtain gathered up around the infield. strut: columns along the walls
  */
 
 /** An indoor oval: straight length, lanes, lane width (m), banking (degrees). */

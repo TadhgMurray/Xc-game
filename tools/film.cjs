@@ -35,6 +35,7 @@ const srv = http.createServer((q, s) => {
   await pg.addInitScript((seed) => { let a = seed >>> 0; globalThis.__reseed = (n) => { a = n >>> 0; }; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +opt('seed', 1));
   await pg.addInitScript(() => { try { localStorage.setItem("harrier.steer", JSON.stringify("assist")); } catch { /* */ } }); // films: the steering assist, as before the setting
+  if (!opt('strips', '')) await pg.addInitScript(() => { globalThis.__trackCard = 1; }); // --strips 1: a track's ground as a computer with no graphics card draws it
   if (opt('nophoto', '')) await pg.addInitScript(() => { globalThis.__noPhoto = 1; });
   // --detclock 1: the page's clock counts its own reads (a fiftieth of a microsecond each), not time: whatever is done
   // within a time budget (sprites baked a frame, the view made a few milliseconds at a time) is then the same every run,

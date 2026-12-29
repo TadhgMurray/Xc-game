@@ -10,6 +10,7 @@ import { pitBarrier, standPush, waterPit } from './steeple.js';
 import { farFrom } from './trackGround.js';
 import { PlaneLayer, texOf } from './planeLayer.js';
 import { standAt, standKind } from './stadium.js';
+import { standSize, venueLook } from './venueLook.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 import {
@@ -74,11 +75,11 @@ class Planes {
 }
 /**
  * A strip of plane from one line beside the course to another (the offset and height of each), its corners in turn if all of it is before the lens.
- * @param {ChaseCam} view @param {Edge} edge @param {StripEnd} a @param {StripEnd} b @param {[number, number, number, number]} lines @param {[number, number]} push how far
+ * @param {ChaseCam} view @param {Edge} edge @param {StripEnd} a @param {StripEnd} b @param {number[]} lines (the second's at the far end too, if it is another there) @param {[number, number]} push how far
  * an outside water jump pushes it back at each end @returns {{ Q: Proj[], w: [number, number] } | null} w: how long it is along each line
  */
-function cornersOf(view, edge, a, b, [o1, h1, o2, h2], [pA, pB]) {
-  const P = [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], Q = [];
+function cornersOf(view, edge, a, b, [o1, h1, o2, h2, o3 = o2, h3 = h2], [pA, pB]) {
+  const P = [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o3 + pB, h3), edge(a, o2 + pA, h2)], Q = [];
   for (const p of P) { const q = view.proj(...p); if (!q) return null; Q.push(q); }
   const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.max(0.01, Math.hypot(q[0] - p[0], q[1] - p[1]));
   return { Q, w: [far(P[0], P[1]), far(P[3], P[2])] };
@@ -114,7 +115,8 @@ export function chaseStands(view, ctx, S, depth, edge) {
     const a = S[j], b = S[j + 1], d = depth[j], lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL, len = b.s - a.s, u0 = tileAt(view, a.s);
     /** @type {[number, number]} */ const push = steeple ? [standPush(view, a.s), standPush(view, b.s)] : [0, 0];
     if (st) {
-      const kind = standKind(st), [o, h, near] = SEATS[kind], K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + st[2], st[3]], push) : null;
+      const kind = standKind(st), [o, h0, near] = SEATS[kind], h = venueLook(sc.course).foot ?? h0, za = standSize(sc.course, st, lp), zb = standSize(sc.course, st, lp + len - 2 * CUT);
+      const K = d < near ? cornersOf(view, edge, a, b, [o0 + o, h, o0 + za[0], za[1], o0 + zb[0], zb[1]], push) : null;
       if (K) {
         const t = standTex(view, st), r = sizeOf(K.Q, t.h, len), mip = r > 0.95 ? 0 : r > 0.48 ? 1 : r > 0.24 ? 2 : 3;
         // how full this stretch of stand is, by the 40 m tile it is in (the tiles join at a stair)
@@ -143,7 +145,7 @@ function standTex(view, st) {
   const had = C.stex.get(key);
   if (had) return had;
   const seed = hashStr(course.id + key), grass = course.theme.grass;
-  const rows = kind === 'berm' ? 12 : clamp(Math.round(st[2] / 0.85), 6, 40), hpx = rows * 12;
+  const rows = kind === 'berm' ? 12 : clamp(Math.round(st[2] / 0.85), 6, 40), hpx = rows * (kind === 'berm' ? 12 : 16);
   const [base, bx] = canvas(TEXW, hpx), [ov, ox] = canvas(TEXW, hpx);
   if (kind === 'berm') bermTex(bx, ox, grass, seed);
   else paintStand(bx, { ...standLook(kind, rows, seatsFor(course)), x0: 0, y0: 0, w: TEXW, h: hpx, pxm: PXM, rows,
@@ -222,7 +224,7 @@ function adsTex(view, mip) {
  * far away, and its seats (tex: chaseStands), false if it has none to be seen one by one.
  * @typedef
  *   {{ d: number, lp: number, o0: number, quad: (o1: number, h1: number, o2: number, h2: number, col: string) => void,
- *   haze: (o1: number, h1: number, o2: number, h2: number) => void, tex: () => boolean, fog: Fog }} Side
+ *   haze: (o1: number, h1: number, o2: number, h2: number) => void, tex: () => boolean, fog: Fog, look: import('./venueLook.js').VenueLook, rib: (pts: [number, number][], col: string, wid: number) => void }} Side
  */
 /**
  * Outside the track along one segment: the apron, then the stand (or a fence), with the padded
@@ -242,14 +244,25 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
   const apron = [edge(a, a.hw, 0.01), edge(b, b.hw, 0.01), edge(b, b.hw + 3 + pB, 0.01), edge(a, a.hw + 3 + pA, 0.01)];
   view.poly(ctx, apron, fog(shade(surfaceNow(sc, d / 70), -0.08), d), true); // (its joins closed: no grass between)
   const lp = view.lapPos(a.s + CUT), st = standAt(sc.course, lp), o0 = a.hw + WALL;
-  /** @type {Side['quad']} */
-  const quad = (o1, h1, o2, h2, col) => {
-    view.poly(ctx, [edge(a, o1 + pA, h1), edge(b, o1 + pB, h1), edge(b, o2 + pB, h2), edge(a, o2 + pA, h2)], col);
+  /** @type {Side['quad']} */ let quad;
+  const za = st ? standSize(sc.course, st, lp) : null, zb = st ? standSize(sc.course, st, lp + b.s - a.s - 2 * CUT) : null, off = o0, ft = st ? venueLook(sc.course).foot ?? SEATS[standKind(st)][1] : 0;
+  // (a point of the stand as if it were as big all the way along, put where it is at that end)
+  const at = (/** @type {StripEnd} */ e, /** @type {number} */ p, /** @type {[number, number] | null} */ z, /** @type {number} */ o, /** @type {number} */ h) =>
+    (st && z ? edge(e, off + (o - off) * z[0] / st[2] + p, h <= ft ? h : h <= st[3] ? ft + (h - ft) * (z[1] - ft) / (st[3] - ft) : z[1] + h - st[3]) : edge(e, o + p, h));
+  quad = (o1, h1, o2, h2, col) => {
+    view.poly(ctx, [at(a, pA, za, o1, h1), at(b, pB, zb, o1, h1), at(b, pB, zb, o2, h2), at(a, pA, za, o2, h2)], col);
   };
   const hazeCol = rgba(th.sky[1], clamp((d - 60) / 400, 0, 0.6));
   /** @type {Side} */
   const S = {
-    d, lp, o0, quad, fog,
+    d, lp, o0, quad, fog, look: venueLook(sc.course),
+    rib: (pts, col, wid) => { // (a beam at each fifth meter of the lap)
+      const len = b.s - a.s;
+      for (let m = Math.ceil(lp / 5 - 1e-3) * 5; m < lp + len; m += 5) {
+        const t = clamp((m - lp) / len, 0, 1);
+        lineW(view, ctx, pts.map(([o, h]) => { const A = at(a, pA, za, o0 + o, h), B = at(b, pB, zb, o0 + o, h); return /** @type {P3} */ ([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]); }), fog(col, d), wid);
+      }
+    },
     haze: (o1, h1, o2, h2) => { if (d > 90) quad(o1, h1, o2, h2, hazeCol); },
     tex: () => { if (seats) P?.layer.fill(ctx, seats, wall); return !!seats; }, // (and the boards below them)
   };
@@ -261,6 +274,16 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
       view.poly(ctx, slopes.map(([o, h]) => edge(b, o0 + o + pB, h)), fog(standTex(view, st).avg, d), true);
     }
     standSide(S, standKind(st), st, standTex(view, st));
+    // where it begins and where it ends, what is seen of it end on
+    const before = standAt(sc.course, view.lapPos(a.s - 0.05)), I = infieldOf(view), cam = /** @type {{ x: number, y: number } | undefined} */ (view.cam);
+    for (const [e, p, z, other, way] of /** @type {[StripEnd, number, [number, number] | null, Stand | null, number][]} */ ([[a, pA, za, before, -1], [b, pB, zb, next, 1]])) {
+      if (other === st || !cam) continue;
+      const A = edge(e, 0, 0), B = edge(e, 10, 0), tx = -(B[1] - A[1]) / 10, ty = (B[0] - A[0]) / 10, on = edge(way < 0 ? b : a, 0, 0), s = Math.sign((A[0] - on[0]) * tx + (A[1] - on[1]) * ty) || 1;
+      if (((cam.x - A[0]) * tx + (cam.y - A[1]) * ty) * s <= 0) continue; // (from behind it)
+      const roofed = standKind(st) === 'grand' && (!other || standKind(other) !== 'grand');
+      if (other && !roofed) continue;
+      standEnd({ view, ctx, fog, d, look: S.look, I, P: (o, h) => at(e, p, z, o0 + o, h) }, standKind(st), st, !other);
+    }
   } else { // a chain-link fence behind the wall, and whatever the venue has beyond it
     quad(o0 + 1.5, 0, o0 + 1.5, 2.3, rgba('#46505a', 0.28));
     quad(o0 + 1.5, 2.25, o0 + 1.5, 2.4, fog('#6c757e', d));
@@ -274,9 +297,9 @@ export function chaseTrackside(view, ctx, a, b, d, edge, fog) {
  * the camera (a flat color far off), and what it has around it.
  * @param {Side} S @param {StandKind} kind @param {Stand} st @param {StandTex} t
  */
-function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
+function standSide({ d, lp, o0, quad, haze, tex, fog, look, rib }, kind, st, t) {
   const [, , dep, ht] = st;
-  const [o, h] = SEATS[kind], seats = (/** @type {string} */ col = t.avg) => { if (!tex()) quad(o0 + o, h, o0 + dep, ht, fog(col, d)); };
+  const [o, h0] = SEATS[kind], h = look.foot ?? h0, seats = (/** @type {string} */ col = t.avg) => { if (!tex()) quad(o0 + o, h, o0 + dep, ht, fog(col, d)); };
   switch (kind) {
     case 'berm':
       seats();
@@ -288,28 +311,85 @@ function standSide({ d, lp, o0, quad, haze, tex, fog }, kind, st, t) {
       quad(o0 + dep - 0.2, ht + 0.9, o0 + dep, ht + 1.05, fog('#c3c8cd', d));
       haze(o0 + 0.6, 0.7, o0 + dep, ht);
       return;
-    case 'arena': { // steep seats up to the hall's back wall, a lit ribbon board on the balcony
+    case 'arena': { // steep seats, a rail along the top; on a balcony, what holds it up and a lit ribbon board along its front
+      if (h > 2) {
+        quad(o0 + dep * 0.6, 0, o0 + dep * 0.6, h, fog(shade(look.wall, -0.45), d));
+        quad(o0 + o, h - 0.25, o0 + dep * 0.6, h - 0.25, fog(shade(look.wall, -0.6), d));
+        rib([[0.8, 0], [0.8, h - 0.2]], look.post, 0.5);
+      }
       seats();
+      if (h > 2) { quad(o0 + o, h - 0.7, o0 + o, h + 0.1, fog('#23262b', d)); quad(o0 + o, h + 0.1, o0 + o, h + 0.55, fog(look.back, d)); quad(o0 + o, h + 0.95, o0 + o, h + 1.02, fog('#c9ced2', d)); }
+      quad(o0 + dep, ht, o0 + dep, ht + 0.7, fog(shade(look.wall, -0.1), d)); quad(o0 + dep, ht + 1.02, o0 + dep, ht + 1.1, fog('#c9ced2', d));
+      if (dep < 10 || h > 2) return;
       const m = o0 + dep * 0.5;
       quad(m, ht * 0.5, m, ht * 0.5 + 0.55, fog('#15171b', d));
-      const rib = ['#d8262e', '#f2c230', '#3d7ee0', '#e8e8e8'][Math.floor(lp / 21) % 4];
-      if (Math.floor(lp / 7) % 3 !== 1) quad(m, ht * 0.5 + 0.08, m, ht * 0.5 + 0.47, fog(rib, d * 0.5));
-      quad(o0 + dep, ht, o0 + dep, ht + 3, fog('#2a2d33', d));
+      const lit = ['#d8262e', '#f2c230', '#3d7ee0', '#e8e8e8'][Math.floor(lp / 21) % 4];
+      if (Math.floor(lp / 7) % 3 !== 1) quad(m, ht * 0.5 + 0.08, m, ht * 0.5 + 0.47, fog(lit, d * 0.5));
       return;
     }
-    case 'grand': case 'open': case 'none':
+    case 'none': return;
+    case 'grand': case 'open':
       seats();
       haze(o0 + 0.5, 1.0, o0 + dep, ht);
       if (kind !== 'grand') {
-        quad(o0 + dep, ht, o0 + dep, ht + 1.1, fog('#b9bfc5', d)); // the rail along the top
+        quad(o0 + dep, ht, o0 + dep, ht + 0.5, fog(look.wall, d)); quad(o0 + dep, ht + 1.02, o0 + dep, ht + 1.12, fog('#b9bfc5', d)); // the parapet and the rail along the top
         return;
       }
       // the back wall, then the roof: its dark underside, lit along the front, and the fascia
-      quad(o0 + dep, ht, o0 + dep, ht + 4.6, fog('#2f353c', d));
-      quad(o0 + dep * 0.28, ht + 4.4, o0 + dep + 1, ht + 5.0, fog('#5d646c', d));
-      quad(o0 + dep * 0.28, ht + 4.35, o0 + dep * 0.28, ht + 5.1, fog('#e9ecef', d));
+      quad(o0 + dep, ht, o0 + dep, ht + 4.6, fog(look.back, d));
+      quad(o0 + dep * 0.28, ht + 4.4, o0 + dep + 1, ht + 5.0, fog(look.under, d));
+      if (d < 170) rib([[dep, ht + 0.2], [dep * 0.86, ht + 3.3], [dep * 0.28, ht + 4.42]], look.rib, 0.5);
+      quad(o0 + dep * 0.28, ht + 4.35, o0 + dep * 0.28, ht + 5.1, fog(look.edge, d));
       quad(o0 + dep * 0.28 + 0.6, ht + 4.42, o0 + dep * 0.28 + 1.6, ht + 4.5, fog('#fff6d8', d * 0.6));
   }
+}
+
+/**
+ * A stand seen end on: the steps the seats stand on, what holds them up with the dark between, the rail up the side, and the roof's end.
+ * @param {{ view: ChaseCam, ctx: CanvasRenderingContext2D, fog: Fog, d: number, look: import('./venueLook.js').VenueLook, I: Infield, P: (o: number, h: number) => P3 }} E P: a point of it, how far back and how high
+ * @param {StandKind} kind @param {Stand} st @param {boolean} open nothing goes on from it: the whole end is seen
+ */
+function standEnd({ view, ctx, fog, d, look, P }, kind, st, open) {
+  const [, , dep, ht] = st, [o, h0] = SEATS[kind], h = kind === 'berm' ? 0 : look.foot ?? h0, poly = (/** @type {[number, number][]} */ q, /** @type {string} */ col) => view.poly(ctx, q.map(([x, y]) => P(x, y)), fog(col, d), true);
+  const line = (/** @type {[number, number][]} */ q, /** @type {string} */ col, /** @type {number} */ w) => lineW(view, ctx, q.map(([x, y]) => P(x, y)), fog(col, d), w);
+  const slope = (/** @type {number} */ x) => h + (ht - h) * clamp((x - o) / (dep - o), 0, 1);
+  if (kind === 'berm') { poly([[0.5, 0], [dep, ht], [dep + 6, 0]], shade(view.sc.theme.grass, -0.16)); return; }
+  if (open) {
+    const n = clamp(Math.round(dep / (d > 70 ? 2.4 : 0.85)), 3, 34), wall = look.wall, steps = /** @type {[number, number][]} */ ([]);
+    for (let i = 0; i < n; i++) { const y = h + ((ht - h) * (i + 1)) / n; steps.push([o + ((dep - o) * i) / n, y], [o + ((dep - o) * (i + 1)) / n, y]); }
+    if (kind === 'bleach') { // planks on a steel frame
+      poly([[o, 0], [o, h], [dep, ht], [dep, 0]], '#3b4147');
+      const m = Math.max(2, Math.round(dep / 2.2));
+      for (let i = 0; i <= m; i++) {
+        const x = o + ((dep - o) * i) / m, x2 = o + ((dep - o) * Math.min(m, i + 1)) / m;
+        line([[x, 0], [x, slope(x)]], '#c3c8cd', 0.1); line([[x, 0], [x2, slope(x2)]], '#99a1a8', 0.07);
+      }
+      line([[o, h], [dep, ht]], '#d5d9dc', 0.16);
+      for (let i = 1; i < steps.length; i += 2) line([[steps[i][0] - 0.5, steps[i][1]], steps[i]], '#e3e6e8', 0.1);
+    } else {
+      const low = h > 2 ? h - 0.7 : 0;
+      poly([[o, low], ...(h > 0 ? /** @type {[number, number][]} */ ([[o, h]]) : []), ...steps, [dep + 0.35, ht], [dep + 0.35, low]], shade(wall, -0.06));
+      line([[o, h], ...steps], shade(wall, 0.22), 0.09); // (the light along each step)
+      if (h > 2) for (const x of [o + 0.4, dep * 0.6]) line([[x, 0], [x, low]], look.post, 0.5);
+      // the bays under the seats, between columns
+      const bay = clamp(dep / 5, 1.8, 4.2), head = 1.5;
+      for (let x = o + 1.2; x + bay * 0.72 < dep; x += bay) {
+        const x2 = x + bay * 0.72, y1 = slope(x) - head, y2 = slope(x2) - head;
+        if (y1 < low + 1.6) continue;
+        poly([[x, low + 0.02], [x, y1], [x2, y2], [x2, low + 0.02]], shade(wall, -0.62)); poly([[x, low + 0.02], [x, y1], [x + bay * 0.13, y1 + 0.1], [x + bay * 0.13, low + 0.02]], shade(wall, -0.32)); // (and how thick they are)
+      }
+    }
+    if (d < 130) { // the rail up the side
+      const m = Math.max(3, Math.round(dep / 1.8)), up = /** @type {[number, number][]} */ ([]);
+      for (let i = 0; i <= m; i++) { const x = o + ((dep - o) * i) / m, y = slope(x) + 0.45; up.push([x, y + 0.95]); line([[x, y - 0.4], [x, y + 0.95]], '#c9ced2', 0.05); }
+      line(up, '#dfe3e5', 0.07); line(up.map(([x, y]) => [x, y - 0.45]), '#c9ced2', 0.04);
+    }
+  }
+  if (kind !== 'grand') return;
+  // the wall behind the last row, and the roof's end: thick at the back, thin in front
+  poly([[dep, ht], [dep, ht + 4.6], [dep + 0.6, ht + 4.8], [dep + 0.6, 0], [dep, 0]], shade(look.back, -0.12));
+  poly([[dep * 0.28, ht + 4.4], [dep * 0.28, ht + 5.1], [dep + 1.2, ht + 6], [dep + 1.2, ht + 4.1]], look.roof);
+  line([[dep * 0.28, ht + 4.42], [dep + 1.2, ht + 4.12]], look.edge, 0.14); line([[dep, ht * 0.96], [dep * 0.7, ht + 4.3]], look.rib, 0.42);
 }
 
 // ------------------------------------------------------------------ the infield
@@ -626,7 +706,7 @@ export function infieldLines(view) {
 /** how far across the long jump is under a roof, m */ const ARENA_JUMP = 8;
 /** A hall's floor from above. @param {Ground} G */
 function arenaFlat(G) {
-  const { view, I, fogP, line, surf } = G, { sh, Rk } = I, th = view.sc.theme, n = th.sprint ?? 6, lw = 1.13, hw = n / 2 * lw, own = th.sprint ? shade(th.grass, -0.03) : surf;
+  const { view, I, fogP, line, surf } = G, { sh, Rk } = I, th = view.sc.theme, n = th.sprint ?? 6, lw = 1.13, hw = n / 2 * lw, own = th.sprintCol ?? surf, run = th.sprintCol ?? surf;
   fogP(rectW(I, [-sh - 12, sh + 8, -hw, hw]), own);
   for (const al of [-sh - 8, sh + 2]) line([al, -hw, al, hw], '#f4f4ee', 0.1);
   for (const [a, col] of /** @type {[number, string][]} */ ([[-sh - 6.5, '#e8c93a'], [-sh - 5, '#e8c93a']])) for (let i = 0; i < n; i++) line([a, (i - n / 2) * lw + 0.3, a, (i - n / 2) * lw + 0.8], col, 0.08);
@@ -635,7 +715,7 @@ function arenaFlat(G) {
   for (const al of [-sh - 9.4, sh + 4]) for (let i = 0; i < n; i++) { x.save(); x.translate(w / 2 + al * k, h / 2 + (i - n / 2 + 0.5) * lw * k); x.rotate(Math.PI / 2); x.fillText(String(i + 1), 0, 0); x.restore(); }
   for (const dir of [-1, 1]) {
     const cp = dir * (Rk - 5.2), cl = dir * ARENA_JUMP, p0 = dir > 0 ? -sh - 6 : sh - 2;
-    fogP(rectW(I, [-sh - 2, sh + 2, cp - 0.61, cp + 0.61]), surf); fogP(rectW(I, [-sh + 2, sh - 2, cl - 0.61, cl + 0.61]), surf);
+    fogP(rectW(I, [-sh - 2, sh + 2, cp - 0.61, cp + 0.61]), run); fogP(rectW(I, [-sh + 2, sh - 2, cl - 0.61, cl + 0.61]), run);
     sandPit(G, dir > 0 ? p0 + 8 : p0, dir > 0 ? p0 : p0 + 8, cl);
     fogP(rectW(I, [dir > 0 ? -sh + 4 : sh - 4.2, dir > 0 ? -sh + 4.2 : sh - 4, cl - 0.61, cl + 0.61]), '#f6f6f0');
   }
@@ -650,7 +730,7 @@ function arenaBeds(G) {
 /** What is laid flat on it. @param {Ground} G */
 function fieldFlat(G) {
   const { view, ctx, I, fog, surf, fogP, line } = G, sh = I.sh, Rk = I.Rk, white = (/** @type {number} */ d) => fog('#ffffff', d);
-  for (const q of apronsOf(I)) view.poly(ctx, q, fog(surf, 40));
+  for (const q of apronsOf(I)) view.poly(ctx, q, fog(venueLook(view.sc.course).apron ?? surf, 40));
   for (const dir of [-1, 1]) {
     const c = dir * (Rk - JUMP.in), a0 = -dir * 34, a1 = dir * 12, ap = dir * JUMP.end; // long and triple jump, well clear of the curb
     fogP(rectW(I, [Math.min(a0, a1), Math.max(a0, a1), c - 0.61, c + 0.61], 0.01), surf);
@@ -785,6 +865,7 @@ export function chaseLanes(view, ctx, a, b, d, edge, fog) {
   /** @param {number} l0 @param {number} l1 @param {string} col */
   const strip = (l0, l1, col) => view.poly(ctx, [edge(a, -a.hw + l0 * lwA, 0.025), edge(b, -b.hw + l0 * lwB, 0.025),
     edge(b, -b.hw + l1 * lwB, 0.025), edge(a, -a.hw + l1 * lwA, 0.025)], col);
+  if (sc.theme.lanes2) for (let k = 1; k < nl; k += 2) strip(k, k + 1, fog(sc.theme.lanes2, d));
   if (d < 160 && !view.laid) strip(0.12, 0.88, fog(shade(surfaceNow(sc, d / 70), -0.08), d));
   const L = view.lap, pa = view.lapPos(a.s), len = b.s - a.s;
   const ahead = (/** @type {number} */ p) => (p - pa < 0 ? p - pa + L : p - pa); // meters from a to lap position p
@@ -919,9 +1000,10 @@ export function infieldPeople(view) {
   const I = infieldOf(view), seed = hashStr(sc.course.id), L = /** @type {Person[]} */ ([]);
   /** @param {number} al @param {number} ac @param {boolean} official */
   const put = (al, ac, official) => {
+    const how = hash(seed % 997 + L.length % 28 * 7, 12); // (which way they stand: to the lens, half turned, or with their back to it)
     const m = seed % 9973 + L.length * 131, r = (/** @type {number} */ k) => hash(m, k), [x, y] = W2(I, al + r(1) - 0.5, ac + (r(2) - 0.5) * 0.8);
     const kit = SWEATS[L.length % SWEATS.length];
-    L.push({ x, y, z: I.z, who: { ...sc.fan(m), sign: undefined, flag: null, cheer: 0, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && r(4) < 0.7 ? '#f4f1e8' : null } });
+    L.push({ x, y, z: I.z, who: { ...sc.fan(seed % 9973 + L.length % 28 * 131), sign: undefined, flag: null, cheer: 0, close: true, turn: how < 0.3 ? 'back' : how < 0.52 ? 'left' : how < 0.74 ? 'right' : undefined, coat: official ? '#e9e6dc' : kit, pants: official ? '#b9a988' : '#23262c', hat: official && L.length % 28 < 20 ? '#f4f1e8' : null } });
   };
   if (view.indoor) floorPeople(I, sc.theme.floor ?? 22, seed, put);
   else for (const dir of [-1, 1]) {
@@ -935,6 +1017,13 @@ export function infieldPeople(view) {
   if (!view.indoor) {
   put(t + 1, THROW.ac - 4, true); put(t + 14, THROW.ac - 7, true); put(t + 17, THROW.ac - 7.6, true);
   for (let i = 0; i < 4; i++) put(t - 2 - i * 0.3, THROW.ac - 4 + i * 1.5, false);
+  }
+  // and where they stand along the rail around a hall, behind the boards
+  for (let i = 0, n = view.indoor ? sc.theme.rail ?? 0 : 0; i < n; i++) {
+    const p = ((i + hash(seed, i, 5) * 0.8) / n) * view.lap, s = (((p - sc.track.offset) % view.lap) + view.lap) % view.lap, near = standAt(sc.course, p);
+    if (near) continue;
+    const back = hash(seed, i, 6) < 0.35 ? 1.1 : 0.3, q = view.at(s), [x, y] = view.side(q, view.hw(s) + WALL + back), up = /** @type {any} */ (view).edge({ a: q, s, z: view.z(s) }, view.hw(s) + WALL + back)[2], o = Math.floor(hash(seed, i, 9) * 20), m = seed % 9973 + 5000 + o * 131; // (twenty looks between them, so few pictures need making)
+    L.push({ x, y, z: up + (back > 1 ? 0.12 : 0), who: { ...sc.fan(m), sign: undefined, flag: null, close: true, rail: true, cheer: o < 4 ? 0.7 : 0.1, coat: SWEATS[o % SWEATS.length] } });
   }
   PEOPLE.set(view, { sc: sc.race, wet: sc.wet, cold: sc.cold, L });
   return L;

@@ -210,7 +210,7 @@ function newBehind(r, o, kit) {
  * umbrella. (Each had a picture made for every moment of it, six the same.) @param {Fan} sp @param {number} k */
 export const fanMoves = (sp, k) => sp.cheer > 0.4 && !sp.umbrella && k * sp.h >= 10;
 /** the name a fan's picture goes under @param {Fan} sp @param {number} k @param {number} at @param {boolean} cold */
-const fanKey = (sp, k, at, cold) => `f${sp.seed}|${k}|${at}|${cold ? 1 : 0}|${sp.umbrella}|${sp.hat}|${sp.coat}`;
+const fanKey = (sp, k, at, cold) => `f${sp.seed}|${k}|${at}|${cold ? 1 : 0}|${sp.umbrella}|${sp.hat}|${sp.coat}${sp.close ? `|${sp.turn ?? ''}${sp.rail ? 'r' : ''}` : ''}`;
 /** what a fan's picture is made from @param {Fan} sp @param {number} k @param {number} at @param {boolean} cold @returns {Spec} */
 const fanSpec = (sp, k, at, cold) => ({ kind: 'f', k, sp, tf: (((at + 0.5) / 6) * Math.PI * 2 - sp.seed) / 7, o: { cold } });
 /** for a sprite known to be there: never called @returns {never} */

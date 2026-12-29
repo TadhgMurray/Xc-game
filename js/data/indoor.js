@@ -19,8 +19,8 @@
 //   The TRACK at New Balance: a hydraulically banked 200 m track in Brighton, Boston; New
 //     Balance Nationals Indoor and the 2024 NCAA Indoor Championships.
 // Bank angles other than Albuquerque's are World Athletics' standard 10 degrees; lane widths
-// are 36 inches (0.915 m) except Albuquerque's 42 inches. Track colors are not claimed, but
-// BU's, from its own photos of February 2023: the track, the green floor, the pads and the hall.
+// are 36 inches (0.915 m) except Albuquerque's 42 inches. Colors and halls are from photographs for
+// BU (its own, February 2023), the Armory (its blue track of 2024), Randal Tyson (red and gray lanes) and New Balance; Albuquerque's are not claimed.
 
 import { ovalOf, ovalSections, ovalMapPts } from './oval.js';
 import { MILE, TWO_MILE } from './events.js';
@@ -41,6 +41,8 @@ const ARENA = (o) => ({
   grass: '#4f6a8c', rough: '#3a3e45', dirt: '#6d5846', crowd: 2, ...o,
 });
 
+/** a college's hall: a plain light shed @type {Theme['hall']} */
+const FIELDHOUSE = { roof: ['#8b8f92', '#b9bcbc'], wall: ['#c9c9c4', '#c1c1bb'], truss: '#dcdedd', banners: ['#33506e', '#e9e7e2'], windows: [[0.6, 0.78, '#d6e2e8']] };
 /**
  * An indoor venue: its oval sets its sections, map, flat elevation and where its stands fall.
  * @param {Omit<Course, 'track'|'indoor'|'lap'|'mud'|'temp'|'weather'|'features'|'landmarks'|'s'|'map'|'elev'>} c
@@ -67,7 +69,8 @@ export const INDOOR_TRACKS = [
     blurb: 'A banked oval on the third floor, the crowd on the rail. Home of Millrose.',
     meets: 'Millrose Games · Nike Indoor Nationals · New York high school meets',
     alt: 40, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
-    theme: ARENA({ grass: '#666a71', roof: 'barrel', crowd: 2.2, board: 132 }),
+    theme: ARENA({ grass: '#3668a6', roof: 'barrel', crowd: 2.2, board: 132, sprint: 8, sprintCol: '#c4553a', mat: '#1f4f9e', floor: 34, rail: 60,
+      hall: { roof: ['#b9b3a4', '#ddd8ca'], wall: ['#d9d3c4', '#d2ccbc'], truss: '#b8402c', banners: ['#1d4fa0', '#eceae4', '#1d4fa0'], windows: [[0.66, 0.9, '#dfeaf0']], strut: '#b8412c' } }),
   }),
   venue({
     id: 'bu', name: 'BU Track & Tennis Center', place: 'Boston, Massachusetts', region: 'Northeast', surface: '#a04a42',
@@ -75,8 +78,8 @@ export const INDOOR_TRACKS = [
     meets: 'David Hemery Valentine Invitational · Terrier DMR Challenge',
     alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 },
     stands: [[164.6, 200, 8, 6, 'arena'], [64.6, 100, 6, 4, 'arena']],
-    theme: ARENA({ grass: '#3f7a56', roof: 'flat', crowd: 1.9, board: 82, sprint: 8, mat: '#c8202c', floor: 60,
-      hall: { roof: ['#84888c', '#b3b7b9'], wall: ['#c3c7c8', '#bcc0c2'], truss: '#dfe2e3', banners: ['#b81d2a', '#e9e7e2', '#b81d2a', '#b81d2a', '#e9e7e2'] } }),
+    theme: ARENA({ grass: '#3f7a56', roof: 'flat', crowd: 1.9, board: 82, sprint: 8, mat: '#c8202c', floor: 90, rail: 150,
+      hall: { roof: ['#84888c', '#b3b7b9'], wall: ['#c3c7c8', '#bcc0c2'], truss: '#dfe2e3', banners: ['#b81d2a', '#e9e7e2', '#b81d2a', '#b81d2a', '#e9e7e2'], windows: [[0.08, 0.3, '#8fb4cc'], [0.42, 0.6, '#dbe6ec']], net: '#d9d6cb', duct: '#7d7a80' } }),
   }),
   venue({
     id: 'tyson', name: 'Randal Tyson Track Center', place: 'Fayetteville, Arkansas', region: 'South Central',
@@ -84,7 +87,8 @@ export const INDOOR_TRACKS = [
     blurb: 'Arkansas\'s banked oval, where NCAA Indoors has been held again and again.',
     meets: 'NCAA Indoor Championships · Tyson Invitational',
     alt: 380, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
-    theme: ARENA({ grass: '#6b5c55', roof: 'barrel', crowd: 2.2, board: 132 }),
+    theme: ARENA({ grass: '#a19e99', roof: 'flat', crowd: 2.2, board: 132, sprint: 8, sprintCol: '#b04a44', lanes2: '#aaa59f', mat: '#b8202a', floor: 40, rail: 50,
+      hall: { roof: ['#aaa595', '#d8d2c2'], wall: ['#d6d0c0', '#cec8b8'], truss: '#ece8dc', banners: ['#9d2235', '#e9e4d8'] } }),
   }),
   venue({
     id: 'abq', name: 'Albuquerque Convention Center', place: 'Albuquerque, New Mexico', region: 'Mountain',
@@ -93,15 +97,17 @@ export const INDOOR_TRACKS = [
     meets: 'US Indoor Championships · 2023 NCAA Indoor Championships',
     alt: 1510, oval: { str: 34.027, lanes: 6, laneW: 1.067, bank: 12 },
     stands: [[164.6, 200, 12, 8, 'arena'], [64.6, 100, 12, 8, 'arena']],
-    theme: ARENA({ grass: '#7a7466', rough: '#45433f', roof: 'flat', crowd: 1.6, board: 132 }),
+    theme: ARENA({ grass: '#7a7466', rough: '#45433f', roof: 'flat', crowd: 1.6, board: 132, sprint: 8, floor: 30, rail: 40,
+      hall: { roof: ['#26282c', '#3a3d42'], wall: ['#2b2d32', '#303338'], truss: '#6a6f77', banners: ['#1f3a68', '#c8102e', '#e9e7e2'] } }),
   }),
   venue({
     id: 'tracknb', name: 'The TRACK at New Balance', place: 'Brighton, Boston, Massachusetts', region: 'Northeast',
-    surface: '#b8402f',
+    surface: '#b0342f',
     blurb: 'A hydraulic banked track with high school nationals every March.',
     meets: 'New Balance Nationals Indoor · New Balance Indoor Grand Prix · 2024 NCAA Indoor Championships',
     alt: 10, oval: { str: 35.368, lanes: 6, laneW: 0.915, bank: 10 }, stands: SEAT,
-    theme: ARENA({ grass: '#5e6670', roof: 'barrel', crowd: 2, board: 132 }),
+    theme: ARENA({ grass: '#9ba1a4', roof: 'flat', crowd: 2, board: 132, sprint: 8, sprintCol: '#b0342f', mat: '#2a2c30', floor: 34, rail: 50,
+      hall: { roof: ['#b3b2ac', '#dcdad2'], wall: ['#d5d5d0', '#cdcdc8'], truss: '#efeee8', banners: ['#b3272d', '#e9e7e2', '#33363b'], windows: [[0.05, 0.82, '#a9bcc4']], net: '#24262a', strut: '#b3272d' } }),
   }),
 ];
 
@@ -116,7 +122,7 @@ export function localIndoor(base, { name, place, banked = false } = {}) {
   /** @type {Course} */
   const c = {
     ...base, name: name ?? base.name, place: place ?? base.place, blurb: '', meets: '', oval, local: true,
-    theme: { ...base.theme, crowd: Math.min(0.9, base.theme.crowd), roof: 'flat' },
+    theme: { ...base.theme, crowd: Math.min(0.9, base.theme.crowd), roof: 'flat', lanes2: undefined, sprintCol: undefined, floor: 24, rail: 24, hall: FIELDHOUSE },
   };
   const g = ovalOf(c);
   c.s = ovalSections(g); c.map = ovalMapPts(g.str, g.R);
