@@ -72,7 +72,7 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  *   qauto?: string, qi?: Partial<Record<string, string[]>>, adv?: Partial<Record<string, string[]>>,
  *   trophies: Trophy[], log: { s: number, w: number, text: string, kind: string }[],
  *   form: Partial<Record<string, number>>, strength: Record<string, number>, lbase?: Partial<Record<string, number>>,
- *   phase: 'season'|'recruit'|'jobs', part?: Part, tm: MeetDay | null, rest: { k: string, ids: string[] } | null,
+ *   phase: 'season'|'recruit'|'jobs', part?: Part, tm: MeetDay | null, rest: { k: string, ids: string[] } | null, scr?: import('./scratches.js').Scratched | null,
  *   tq: Partial<Record<string, boolean>>, relays: Partial<Record<string, string[]>>,
  *   h2h: Partial<Record<string, H2H>>, recs: Partial<Record<string, Rec>>,
  *   closed: Partial<Record<string, { n: number } | true>>, honours: Honor[], rivals: { id: string, kind: string }[],

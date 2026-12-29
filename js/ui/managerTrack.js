@@ -15,7 +15,8 @@ import { DIVISIONS as SCHOOL_DIVS, CONFERENCES, facilitiesLabel, gradeLabel } fr
 import { UPGRADE } from '../game/schools.js';
 import { factsRow } from './facts.js';
 import { runRace } from './raceScreen.js';
-import { onPage, q, flashHtml, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
+import { onPage, q, logHtml, or, plural, BIG, bandPage, panel, tableHtml } from './pageKit.js';
+import { digestHtml, foldRow } from './digest.js';
 import { results } from './results.js';
 import { runOut, runOutAll } from './runOut.js';
 import { seasonRows } from './seasons.js';
@@ -76,14 +77,16 @@ function relayPickers(d, meet, en) {
   return (meet.relays ?? []).map((/** @type {string} */ key) => {
     const r = en.races.find((x) => x.relay === key), legs = TM.relayLegs(key), cur = r?.ids ?? TM.relaySquad(d, key) ?? [];
     const leg = (/** @type {number} */ m, /** @type {number} */ i) => `<label><span>Leg ${i + 1}, ${m} m</span><select data-rleg="${key}:${i}" aria-label="${esc(CR.relayShort(key))} leg ${i + 1}">${pool.map((/** @type {Ath} */ a) => `<option value="${a.id}" ${cur[i] === a.id ? 'selected' : ''}>${esc(shortName(a))}</option>`).join('')}</select></label>`;
-    return `<div class="mt-relay"><span class="label">${esc(CR.relayName(key))}${!r && meet.needs ? ', not qualified' : ''}</span><div class="mt-legs">${legs.map(leg).join('')}</div></div>`;
-  }).join('');
+    return { out: !r && !!meet.needs, html: `<div class="mt-relay"><span class="label">${esc(CR.relayName(key))}${!r && meet.needs ? ', not qualified' : ''}</span><div class="mt-legs">${legs.map(leg).join('')}</div></div>` };
+  });
 }
 /** @param {Dynasty} d @param {Meet | null} meet @param {Entries} en */
 const runnerRow = (d, meet, en) => (/** @type {Ath} */ a) => {
-  const mine = TM.eventsOf(d, a), ins = en.races.flatMap((r) => (r.relay === undefined && r.ids.includes(a.id) ? [evShort(r.ev)] : [])), why = en.why[a.id];
+  const mine = TM.eventsOf(d, a), ins = en.races.flatMap((r) => (r.relay === undefined && r.ids.includes(a.id) ? [Number(r.ev)] : [])), why = en.why[a.id];
   let st = '';
-  if (ins.length) st = `<span class="tag green">${esc(ins.join(', '))}</span>`; else if (why) st = `<span class="tag">${esc(WHY[why] ?? 'Out')}</span>`;
+  const outs = meet ? mine.filter((/** @type {number} */ ev) => TM.scratched(d, a.id, ev)) : [];
+  const mark = (/** @type {number} */ ev, /** @type {boolean} */ out) => `<button class="tag mt-in${out ? '' : ' green'}" data-tscr="${a.id}:${ev}" title="${out ? 'Put them back in' : 'Scratch them from'} the ${esc(evShort(ev))}">${esc(evShort(ev))}${out ? ' scratched' : ' ×'}</button>`;
+  if (ins.length || outs.length) st = [...ins.map((ev) => mark(ev, false)), ...outs.map((/** @type {number} */ ev) => mark(ev, true))].join(' '); else if (why) st = `<span class="tag">${esc(WHY[why] ?? 'Out')}</span>`;
   const rest = meet && !(a.injury > 0) && !TM.isRedshirt(d, a) ? `<button class="btn small ghost mt-rest" data-trest="${a.id}">${TM.resting(d, a) ? 'Race them' : 'Rest'}</button>` : '';
   const chips = TM.eventChoices(d).map((/** @type {number} */ ev) => { const i = mine.indexOf(ev); return `<button class="chip ${i >= 0 ? 'on' : ''}" data-tev="${a.id}:${ev}" aria-pressed="${i >= 0}">${esc(evShort(ev))}${i === 0 && mine.length > 1 ? ' ★' : ''}</button>`; }).join('');
   return `<li><div class="mt-r-h"><button class="linkish" data-ath="${a.id}">${esc(fullName(a))}</button><small>${esc(TM.yrText(d, a, D.yrLabel))}, ${ovr(a.a)}</small>${st}${rest}</div><div class="chips small">${chips}</div></li>`;
@@ -93,12 +96,16 @@ export function entriesPanel(d) {
   const meet = entryMeet(d), en = /** @type {Entries} */ (meet ? TM.meetEntries(d, meet) : { races: [], why: {} });
   let rule = 'three per team in an event';
   if (meet) { const n = TM.perEvent(d, meet); rule = n >= 99 ? 'everyone who qualified can run' : `${n === 3 ? 'three' : 'four'} per team in an event, best suited first`; }
-  const rows = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a));
-  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each, or one if the meet allows no double. ${rule.replace(/^./, (x) => x.toUpperCase())}.</p><ul class="mt-runners">${rows.map(runnerRow(d, meet, en)).join('')}</ul>${meet ? relayPickers(d, meet, en) : ''}</div>`;
+  const all = [...d.roster].sort((/** @type {Ath} */ x, /** @type {Ath} */ y) => ovr(y.a) - ovr(x.a)), row = runnerRow(d, meet, en);
+  // (at a meet you have to qualify for, those who did come first and the rest are behind a row)
+  const not = meet?.needs ? all.filter((/** @type {Ath} */ a) => en.why[a.id] === 'dnq') : [], rows = all.filter((/** @type {Ath} */ a) => !not.includes(a));
+  const rel = meet ? relayPickers(d, meet, en) : [], relOut = rel.filter((r) => r.out), dnq = [...(not.length ? [plural(not.length, 'runner')] : []), ...(relOut.length ? [plural(relOut.length, 'relay')] : [])].join(', ');
+  return `<div class="panel mt-entries"><div class="fc-h"><h3>Events and entries</h3>${meet ? `<span class="muted" style="font-size:14px">${esc(meet.name)}</span>` : ''}</div><p class="muted mt-rule">Up to two events each, or one if the meet allows no double. ${rule.replace(/^./, (x) => x.toUpperCase())}.${meet ? ' Tap a green tag to scratch them from that race.' : ''}</p>${rows.length ? `<ul class="mt-runners">${rows.map(row).join('')}</ul>` : ''}${rel.filter((r) => !r.out).map((r) => r.html).join('')}${dnq ? foldRow('mt-dnq', 'Not qualified', dnq, `<ul class="mt-runners">${not.map(row).join('')}</ul>${relOut.map((r) => r.html).join('')}`) : ''}</div>`;
 }
 /** @param {Dynasty} d @param {HTMLElement} b */
 export function onEntryClick(d, b) {
-  const { tev, trest } = b.dataset;
+  const { tev, trest, tscr } = b.dataset;
+  if (tscr) { const [id, ev] = tscr.split(':'); TM.toggleScratch(d, id, +ev); return true; }
   if (tev) { const [id, ev] = tev.split(':'), a = D.byId(d, id); if (a) TM.toggleEvent(d, a, +ev); return true; }
   if (trest) { TM.setResting(d, trest, !TM.resting(d, D.rosterAth(d, trest))); return true; }
   return false;
@@ -227,7 +234,7 @@ export function partEnd(app, d, flash, { offseason, start }) {
     title: canOut ? 'Indoor season over' : 'Track season over',
     head: `<p class="lead">${plural(rows.length, 'meet')}, ${plural(prs, 'PR')}${recs.length ? `, ${plural(recs.length, 'program record')}` : ''}.</p>`,
     style: 'display:grid;gap:22px', screen: 'mgr-partend',
-    body: `${flash ? flashHtml(flash) : ''}${tbl}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>Graduation and recruiting</button></div>`,
+    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}<div class="grid2" style="align-items:start">${honorsHtml(hon)}${panel('Program records', recsHtml(recs))}</div><div class="btn-row">${canOut ? `<button class="btn go" data-x="outdoor" ${BIG}>Outdoor season</button>` : ''}<button class="btn ${canOut ? '' : 'go'}" data-x="off" ${canOut ? '' : BIG}>Graduation and recruiting</button></div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   onPage({ sel: '[data-x]', click: (b) => (b.dataset.x === 'outdoor' ? start('outdoor') : offseason()) });
@@ -257,7 +264,7 @@ export function xcEnd(app, d, flash, { offseason, start }) {
     title: rev.met ? 'Goal met' : 'Goal missed',
     head: `<p class="lead">Goal: ${esc(rev.goal.text)} ${goalPlace(rev)} ${rankLine(rev, d.tier, D.whereNow(d))}</p>`,
     style: 'display:grid;gap:22px',
-    body: `${flash ? flashHtml(flash) : ''}${tbl}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
+    body: `${tbl}${flash ? digestHtml(flash, 'Everything from this meet') : ''}${honorsHtml(TM.honorsFor(d, d.season, 'xc'))}<div class="btn-row">${xcEndButtons(d)}</div>`,
   });
   /** @type {HTMLElement} */ (q('#m-menu')).onclick = (e) => { e.stopPropagation(); app.home(); };
   const off = q('#m-off');
@@ -320,8 +327,8 @@ const RSORTS = { mpw: (a, b) => CO.mpw(b) - CO.mpw(a), fast: (a, b) => CO.est5k(
 const fresh = (n) => `${n} ${n === 1 ? 'freshman' : 'freshmen'}`;
 /** @param {number} i */
 function interestColor(i) { if (i > 0.6) return 'var(--turf)'; return i > 0.35 ? 'var(--gold)' : 'var(--flag)'; }
-/** @param {Ath} p */
-const interestBar = (p) => `<span class="bar" style="display:inline-block;width:70px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColor(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
+/** @param {Ath} p @param {boolean} [small] on a phone */
+const interestBar = (p, small = false) => `<span class="bar" style="display:inline-block;width:${small ? 36 : 70}px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColor(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
 /** @param {Dynasty} d @param {Ath} p */
 function prospectStatus(d, p) {
   if (p.committed) return '<span class="tag green">Committed</span>';
@@ -346,9 +353,9 @@ export function prospectTable(d, list) {
     if (isC) return prospectStatus(d, p);
     return pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : '';
   };
-  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r num"><b>${CO.mpw(p)}</b></td><td class="r">${ovr(p.a)}</td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${isC ? `<td>${interestBar(p)}</td>` : ''}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td class="nowrap">${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r">${ovr(p.a)}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
   /** @type {(string | [string, string])[]} */
-  const cols = ['Name', ...(isC ? ['From'] : []), ['5K now', 'class="r"'], ['MPW', 'class="r" title="Miles a week this summer"'], ['OVR', 'class="r"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(isC ? ['Interest'] : []), ...(under ? [] : [''])];
+  const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ['OVR', 'class="r"'], ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(under ? [] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
   const sorted = [...list].sort(RSORTS[SORT] ?? ((a, b) => ovr(b.a) - ovr(a.a)));
   return `<span class="seg" data-sort>${sorts.map(([k, l]) => `<button data-sort="${k}" class="${SORT === k ? 'on' : ''}">${l}</button>`).join('')}</span>${tableHtml(cols, sorted.map(row).join(''), 'res')}`;
@@ -400,6 +407,8 @@ export function schoolPanel(d, news = false) {
   return panel('The school', `<div style="display:grid;gap:4px">${rows.map(([k, v]) => `<div><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}</div>${lines}`,
     ' data-school');
 }
+/** The off-season's news of the school in a few words: its prestige. @param {string[]} news */
+const schoolPeek = (news) => { const m = /prestige ((?:rose|slipped) from \d+ to \d+|holds at \d+)/.exec(news[0]); return m ? `Prestige ${m[1]}` : ''; };
 /** @param {App} app @param {Dynasty} d @param {Ath[] | undefined} grads @param {(flash: Flash) => void} signed */
 export function recruiting(app, d, grads, signed) {
   const isC = d.tier === 'college', pros = (d.prospects ?? []).filter(D.live), slots = D.slots(d);
@@ -414,7 +423,7 @@ export function recruiting(app, d, grads, signed) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? schoolPanel(d, true) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {

@@ -56,7 +56,7 @@ import {
   selectionLine, recruitPanel, programPanel, pollPanel, riskLine, nextMeetLine, gainLines, healthMeter, hurtLine,
   niggleCard, rehabCard, bodyPanel, bodyPeek, recruitPeek, formLine, bodySeasonPanel, bodyHist,
 } from './careerPanels.js';
-import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls } from './careerTrack.js';
+import { fcText, fcMore, wayHtml, trackMeetHead, eventsPanel, trackSchedPanel, trackRecordsPanel, trackTable, eventPicker, trackMeet, weekCls, scratchRow } from './careerTrack.js';
 import { runOut } from './runOut.js';
 import { tfScreen, movePage } from './tfHub.js';
 import * as TF from '../game/tfCareer.js';
@@ -273,18 +273,18 @@ function weekCard(c, W, flash, mp) {
   const collegeCoach = cp && prog ? { why: '' } : null;
   const coachHtml = cp && prog ? `<div class="coachplan ${onPlan ? 'on' : ''}"><span>Coach ${esc(coachName(prog))}'s plan: <b>${esc(FOCI[cp.focus].label)}, ${cp.miles} mi</b>${onPlan ? ' <span class="tag green">Following</span>' : ''}<small class="muted">${onPlan ? '' : esc(PHIL[prog.phil].label)}</small></span>${onPlan ? '' : '<button class="btn small" data-act="coach">Use this plan</button>'}</div>` : '';
   const facts = `<div class="meters">${meter('Fitness', a.fitness, 1.1)}${meter('Fatigue', a.fatigue, 1.4, a.fatigue > 0.9)}${meter('Readiness now', ready + 0.045, 0.075, ready < 0, sgn(ready))}${meter('Morale', a.morale, 1)}${meter('Health', hs.v, 1, hs.warn, hs.txt)}</div>`;
-  const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
+  const form = `<div id="formbox">${formGuide(c, W.e, raceWeek)}</div>`, scr = trk && raceWeek && meet ? scratchRow(c, meet) : { html: '', shown: false }, risk = K.weekRisk(c), mine = cp ? !onPlan : !c.plan.auto, whose = cp && prog ? `Coach ${coachName(prog)}'s plan` : "Coach's plan";
   // (what needs you comes first: a sore leg, an injury, the week's question; how the week is made up is behind a button)
   return `${mp?.head ?? ''}${flash ? digestHtml(flash) : ''}
     <div class="week-card">
       ${weekHead(c, W)}${mp?.atMeet ?? ''}
-      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
+      ${sq && meet && !trk ? selectionLine(c, sq, meet) : ''}${scr.shown ? scr.html : ''}${rehabCard(c)}${niggleCard(c)}${raceWeek && meet && !a.body.flare && (trk ? W.tRuns : sq?.runs) ? hurtLine(c, meet) : ''}
       ${trialCard(c)}${TR.decisionCard(c, wk)}${raceWeek && meet ? rivalsHere(c, meet) : ''}
       <p class="wk-plan">${esc(TR.planLine(c.plan))} <span class="muted">${esc(mine ? 'Your own plan' : whose)}.</span></p>
       ${TR.weekGrid(wk)}${W.iRace && !trk && !c.mp && !mp ? bottleHtml(c, meet, temp) : ''}
       <p class="wk-fit">Fit <b>${pct(a.fitness, 1.1)}</b>, tired <b${a.fatigue > 0.9 ? ' class="warn"' : ''}>${pct(a.fatigue, 1.4)}</b>, <span${hs.warn ? ' class="warn"' : ''}>${esc(hs.txt[0].toLowerCase() + hs.txt.slice(1))}</span>.${risky(risk) ? ` <span class="warn">${esc(riskLine(risk))}</span>` : ''}${raceWeek ? ` <span id="form-line">${formLine(c, W.e)}</span>` : ''} ${TUT.link('career')}</p>
       ${W.iRace && temp !== null ? foldRow('warm', 'Warm-up', TR.warmupPeek(c), TR.warmupCard(c, temp)) : ''}
-      ${foldRow('plan', 'Change the week', '', `${facts}${form}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
+      ${foldRow('plan', 'Change the week', '', `${facts}${form}${scr.shown ? '' : scr.html}${coachHtml}${planCard(c, wk, { raceWeek, champ: !!meet?.champ, injured: a.injury > 0, collegeCoach })}
       <div class="muted" style="font-size:14px" id="risk">${riskLine(risk)}</div>`, { force: tutOn(c) })}
     </div>`;
 }
@@ -404,6 +404,7 @@ function wireHub(app, c, W, mp) {
       if (b.dataset.to) return void $opt(b.dataset.to)?.scrollIntoView({ block: 'center' });
       if (TR.onClick(app, ctx, b, () => hub(app, c), { save })) return;
       const { niggle, rehab, act } = b.dataset;
+      if (b.dataset.scratch && W.meet) { const ev = Number(b.dataset.scratch); T.scratch(c, W.meet, ev, !T.entered(c, W.meet).find((x) => x.ev === ev)?.out); save(); return hub(app, c); }
       if (niggle) { if (isNiggleMode(niggle)) K.setNiggleMode(c, niggle); return hub(app, c); }
       if (rehab) { if (isRehab(rehab)) K.setRehab(c, rehab); return hub(app, c); }
       if (mp?.onAct?.(act)) return;

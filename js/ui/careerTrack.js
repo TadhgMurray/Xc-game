@@ -41,7 +41,7 @@ import { runOut } from './runOut.js';
 /** @param {number | null | undefined} t */
 export const markT = (t) => fmtTime(t, 2);
 /** @type {Partial<Record<string, string>>} */
-const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held', notset: 'Not entered' };
+const WHY_TRACK = { injured: 'Injured', resting: 'Rested', redshirt: 'Redshirt', dnq: 'DNQ', notinvited: 'Not invited', none: 'Not held', notset: 'Not entered', scratched: 'Scratched' };
 const whyTrack = (/** @type {string | undefined} */ why) => (why ? WHY_TRACK[why] : undefined) ?? 'DNS';
 
 /** @param {import('../sim/types.js').Forecast | null | undefined} fc @param {{ temp: number, weather: string }} course */
@@ -74,6 +74,12 @@ export function trackMeetHead(c, meet, en, going) {
     .map(([ev, t], _, all) => (all.length > 1 ? `${eventName(ev)}: ${t}` : t)).join(' '))}${line ? `<p class="selline ${evs.length ? '' : 'out'}">${esc(line)}</p>` : ''}`;
 }
 
+/** What you're down for at a meet, to scratch from or go back to: '' in a shared career, and once a meet has begun. @param {Career} c @param {TrackMeet} meet */
+export function scratchRow(c, meet) {
+  if (c.mp || T.meetInProgress(c, meet)) return { html: '', shown: false };
+  const L = T.entered(c, meet);
+  return { shown: L.length > 1 || L.some((x) => x.out), html: L.length ? `<div class="btn-row wk-scr">${L.map((x) => `<button class="btn small ghost" data-scratch="${x.ev}" aria-pressed="${x.out}">${x.out ? `Run the ${esc(eventIn(String(x.ev)))} after all` : `Scratch the ${esc(eventIn(String(x.ev)))}`}</button>`).join('')}</div>` : '' };
+}
 /** Who goes on from a real state's meet. @param {string} t */
 export const wayHtml = (t) => (t ? `<p class="muted" style="margin:4px 0 0">${esc(t)}</p>` : '');
 
@@ -189,7 +195,7 @@ export function eventPicker(app, c, { modal = false, onDone, indoor = T.isIndoor
 }
 
 /** @param {string} t */
-function finishK(t) { if (/through to|made the US team|^That gets you into|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
+function finishK(t) { if (/through to|made the US team|scratched, so you're|^That gets you into|^Under the .* standard/.test(t)) return 'good'; return /^No season best|Not enough/.test(t) ? 'bad' : ''; }
 /** @param {string} t @param {{ form?: { sec: number } | null }} out */
 function raceK(t, out) { if (/^PR|^Season best|^You beat|fastest split on that leg/.test(t)) return 'good'; if (!/^Race-day form/.test(t)) return ''; return (out.form?.sec ?? -1) >= 0 ? 'good' : 'bad'; }
 
@@ -253,7 +259,10 @@ function between(app, meet, c, lines, run) {
     title: esc(isRelayKey(ev) ? `Next: the ${evShort(ev)}` : `Next: the ${eventIn(String(ev))}`),
     head: `<p class="lead">${esc(isRelayKey(ev) ? `You run ${relayLine(cur?.relay)}.` : "Your second race of the meet, so your legs won't be quite fresh.")}</p>`,
     style: 'display:grid;gap:18px', screen: 'career-double',
-    body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button></div>`,
+    body: `${panel('So far', logHtml(lines))}<div class="btn-row"><button class="btn go" data-x="race" ${BIG}>Race it</button><button class="btn" data-x="sim">Simulate it</button>${c.mp || isRelayKey(ev) ? '' : '<button class="btn ghost" data-x="out">Scratch it</button>'}</div>`,
   });
-  onPage({ sel: '[data-x]', click: (b) => run(b.dataset.x === 'race') });
+  onPage({ sel: '[data-x]', click: (b) => {
+    if (b.dataset.x === 'out') { T.scratch(c, meet, Number(ev), true); K.saveCareer(c); lines.push({ t: `You scratched the ${eventIn(String(ev))}.` }); }
+    run(b.dataset.x === 'race');
+  } });
 }

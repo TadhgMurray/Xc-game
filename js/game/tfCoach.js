@@ -18,6 +18,7 @@ import { trainTf, trainRun, growTf, coachTf } from './tfTrain.js';
 import { startsAs, modOf, listMark, HURT } from './tfCareer.js';
 import * as M from './tfMeets.js';
 import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js';
+import { outOf } from './scratches.js';
 
 /** @typedef {import('./career.js').Career} Career */
 /** @typedef {import('./career.js').Meet} Meet */
@@ -519,7 +520,7 @@ function moveOn(d, meet, rows) {
   if (!meet.qualify) return [];
   const q = meet.qualify.top, top = TOP[meet.key] ?? (typeof q === 'number' ? q : 4), next = d.sched.map((e) => (e.type === 'meet' ? e.meet : null)).find((m) => m?.needs === meet.key);
   let n = 0;
-  for (const r of rows) if (r.place <= top && !isRelay(r.ev)) { d.qual[`${meet.key}:${r.ev}:${r.id}`] = true; n++; }
+  for (const r of rows) if (!isRelay(r.ev) && r.place <= top + outOf(d, meet.key, r.ev)) { d.qual[`${meet.key}:${r.ev}:${r.id}`] = true; n++; }
   if (n) d.qual[meet.key] = true;
   return next ? [{ t: n ? `${n} through to the ${next.name}.` : `Nobody through to the ${next.name}.`, k: n ? 'good' : '' }] : [];
 }

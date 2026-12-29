@@ -30,6 +30,7 @@ import * as CR from './careerRelay.js';
 import * as RV from './rivals.js';
 import { teamAt } from './tfCareer.js';
 import { setSummer, needTime } from './diamond.js';
+import { movesUp, alternate, outOf, notEntered, isOut, setOut } from './scratches.js';
 import { estimate } from './trackEstimate.js';
 import { meetTeams, stateTeams, trackPath, wayLine } from './homeState.js';
 import { stateName } from './hsLeague.js';
@@ -52,7 +53,7 @@ export { estimate, hurdling };
  *   why: K.TrackWhy | null, unattached: boolean, relay: RelayPick | null, done: Partial<Record<Ev, Done>>,
  *   dayForm: number }} MeetState
  * @typedef {{ prs: Partial<Record<number, PR>>, events: number[], ievents: number[], chosen?: boolean,
- *   season?: string, cur?: MeetState | null, dl?: number }} TrackState (dl: the season whose Diamond League meets ask for a time)
+ *   season?: string, cur?: MeetState | null, dl?: number, scr?: import('./scratches.js').Scratched | null }} TrackState (dl: the season whose Diamond League meets ask for a time)
  * @typedef {import('./career.js').Team} Team
  * @typedef {import('./workouts.js').Ath & { id: string, hrd?: number }} Ath
  * @typedef {K.Result} HistEntry
@@ -439,9 +440,28 @@ export function trackEntry(c, meet, { injured = c.weekInjured ?? c.ath.injury > 
   const evs = needs ? seasonEvents(c, t).filter((ev) => c.qual[`${needs}:${ev}`]) : [...seasonEvents(c, t)];
   const { run, from } = runsAt(meet, evs, c.sex);
   if (!run.length) return notRunning(evs.length ? 'none' : 'dnq');
+  const left = run.filter((ev) => !isOut(t, weekKey(c), String(ev)));
+  if (!left.length) return notRunning('scratched');
   const unattached = c.tier === 'college' && !!c.redshirt;
-  return { runs: true, events: run.sort(evOrder), from, unattached,
+  return { runs: true, events: left.sort(evOrder), from, unattached,
     relay: unattached ? null : CR.pickRelay(c, meet, seasonEvents(c, t)[0]) };
+}
+
+/** @param {TCareer} c */
+const weekKey = (c) => `${c.season}:${I.isIndoor(c) ? 'i' : 'o'}:${c.wi}`;
+/** The races you are down for at a meet, and which you've scratched from. @param {TCareer} c @param {TrackMeet} meet @returns {{ ev: number, out: boolean }[]} */
+export function entered(c, meet) {
+  if (whyNot(c, meet, !!(c.weekInjured ?? c.ath.injury > 0))) return [];
+  const t = ensureTrack(c), k = weekKey(c), evs = meet.needs ? seasonEvents(c, t).filter((ev) => c.qual[`${meet.needs}:${ev}`]) : [...seasonEvents(c, t)];
+  return runsAt(meet, evs, c.sex).run.sort(evOrder).map((ev) => ({ ev, out: isOut(t, k, String(ev)) }));
+}
+/** Scratch from a race this week, or go back in: before it is run. @param {TCareer} c @param {TrackMeet} meet @param {number} ev @param {boolean} on */
+export function scratch(c, meet, ev, on) {
+  const cur = meetInProgress(c, meet);
+  if (cur ? !on || !!cur.done[ev] || !cur.events.includes(ev) : !entered(c, meet).some((x) => x.ev === ev)) return false;
+  setOut(ensureTrack(c), weekKey(c), String(ev), on);
+  if (cur) cur.events = cur.events.filter((x) => x !== ev);
+  return true;
 }
 
 /** @param {TCareer} c @param {TrackMeet | null} [meet] @returns {MeetState | null} */
@@ -667,7 +687,7 @@ export const trackRating = (a) => 0.55 * a.end + 0.2 * a.spd + 0.15 * a.kck + 0.
 
 /** @type {Partial<Record<string, string>>} */
 const WHY_LINE = { injured: 'Injured.', resting: 'Rested a niggle.', redshirt: 'Redshirting.', dnq: 'Not qualified.',
-  notinvited: 'Not invited.', none: 'This meet doesn\'t hold your event.', notset: 'Not entered. The week was set without you.' };
+  notinvited: 'Not invited.', none: 'This meet doesn\'t hold your event.', scratched: 'You scratched.', notset: 'Not entered. The week was set without you.' };
 
 /** The history row's common fields. @param {TCareer} c @param {TrackMeet} meet */
 const rowBase = (c, meet) => ({ s: c.season, tier: c.tier, year: c.year, week: K.current(c)?.week ?? 0, meet: meet.name,
@@ -851,6 +871,21 @@ function updateList(c) {
   c.qual[L.key] = any;
   return lines;
 }
+/** How far a list goes once those who don't enter are off it: the last place that got in. @param {TCareer} c @param {number} ev @param {import('./scratches.js').Save} [save] a team's runners go by the team's */
+export const listEnds = (c, ev, save = /** @type {import('./scratches.js').Save} */ (c)) => { const L = LIST(c); return L.n + (c.mp ? 0 : notEntered(save, L.key, ev, L.n)); };
+/** The list is closed: a few on it don't enter, and the next ones get in. @param {TCareer} c @returns {string[]} */
+function listScratches(c) {
+  const L = LIST(c), lines = [], mine = seasonEvents(c);
+  for (const { ev, on, rank } of listRows(c, L)) {
+    const end = listEnds(c, ev);
+    if (on || !rank || end === L.n || !mine.includes(ev)) continue;
+    if (rank <= end) {
+      c.qual[`${L.key}:${ev}`] = c.qual[L.key] = true;
+      lines.push(`You were ${ordinal(rank)} on the ${L.name} list in the ${eventIn(ev)}. ${end - L.n > 1 ? `${end - L.n} on it` : 'One on it'} scratched, so you're in.`);
+    } else if (rank <= end + L.n / 2) lines.push(`The ${L.name} list in the ${eventIn(ev)} went to ${ordinal(end)} after scratches. You were ${ordinal(rank)}.`);
+  }
+  return lines;
+}
 /** @param {TCareer} c */
 export const listStatus = (c) => (c.tier === 'college' ? listRows(c, LIST(c)) : []);
 
@@ -893,6 +928,7 @@ export function finishTrackMeet(c, meet) {
   if (meet.qualify) out.lines.push(...qualify(c, meet, meet.qualify, cur));
   if (c.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) {
     out.lines.push(...updateList(c));
+    if (meet.key === (I.isIndoor(c) ? 'iconf' : 'tconf')) out.lines.push(...listScratches(c));
     if (meet.key === 'tconf' && !c.qual.tlist) out.lines.push(`You didn't get under the ${listName(c, false)} standard, so your season is over.`);
     if (meet.key === 'iconf' && !c.qual.ilist) out.lines.push(`You didn't get under the ${listName(c, true)} standard, so your season is over.`);
   }
@@ -933,7 +969,7 @@ function qualify(c, meet, q, cur) {
   for (const ev of evs) {
     const ran = cur.done[ev], sb = q.best ? seasonBest(c, ev)?.time : null;
     const d = sb && sb < (ran?.time ?? Infinity) ? { ...ran, time: sb } : ran;
-    const how = qualifiedBy(d, q, ev, stds[ev]);
+    const by = qualifiedBy(d, q, ev, stds[ev]), how = by ?? (!c.mp && movesUp(c, meet, q, ev, d) ? 'scratch' : null);
     for (const ch of new Set([ev, ...cur.from?.[ev] ?? []])) Object.assign(c.qual, { [`${meet.key}:${ch}`]: !!how, [`${meet.key}:${ch}How`]: how });
     any ||= !!how;
     if (!d?.place) {
@@ -941,13 +977,17 @@ function qualify(c, meet, q, cur) {
       continue;
     }
     const head = `${ordinal(d.place)} in the ${eventIn(ev)}`;
-    if (next?.type === 'meet') lines.push(meet.st && !q.std ? stateLine(meet, how, head, next.meet.name, ev) : throughLine(meet, q, how, head, next.meet.name));
+    if (how === 'scratch') lines.push(`${head}. ${scratchText(outOf(c, meet.key, ev))}, so you're ${next?.type === 'meet' ? `through to the ${next.meet.name}` : 'in'}.`);
+    if (next?.type === 'meet' && how !== 'scratch') lines.push(meet.st && !q.std ? stateLine(meet, how, head, next.meet.name, ev) : throughLine(meet, q, how, head, next.meet.name));
     else if (how) lines.push(...nationalTeam(c, meet, ev));
+    if (!how && !c.mp && alternate(q, ev, d.place)) lines.push('You were the first alternate, but nobody scratched.');
   }
   c.qual[meet.key] = any;
   if (meet.st && !any && !q.std && meet.key !== 'tstate') c.qual[`${meet.key}Miss`] = `You didn't make State. ${lines.length ? `At the ${meet.name}: ${lines.join(' ')}` : `You didn't run the ${meet.name}.`}`;
   return lines;
 }
+/** @param {number} n */
+const scratchText = (n) => (n > 1 ? `${n} runners ahead of you scratched` : 'A runner ahead of you scratched');
 /** Does a place and time at a meet get anyone to the next one? @param {TrackMeet} meet @param {import('../sim/types.js').DivKey} div @param {number} ev @param {{ place: number, time: number }} d */
 export function getsThrough(meet, div, ev, d) {
   /** @type {Partial<Record<string, Partial<Record<string, Partial<Record<number, number>>>>>>} */

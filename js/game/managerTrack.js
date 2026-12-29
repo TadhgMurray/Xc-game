@@ -39,6 +39,7 @@ import { teamMeet, champEvents, evGroup, TEAM_MEETS } from './tfTeam.js';
 import { teamsIn } from './tfCareer.js';
 import { easyFor } from './easyMeets.js';
 import { tempoTeams } from '../sim/easyRace.js';
+import { isOut, setOut, movesUp } from './scratches.js';
 
 export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js';
 
@@ -232,6 +233,10 @@ export function setResting(d, id, on = true) {
   const ids = (d.rest?.k === restKey(d) ? d.rest.ids : []).filter((x) => x !== id);
   d.rest = { k: restKey(d), ids: on ? [...ids, id] : ids };
 }
+/** @param {Dynasty} d @param {string} id @param {number} ev */
+export const scratched = (d, id, ev) => isOut(d, restKey(d), `${id}:${ev}`);
+/** Scratch a runner from one race this week, or put them back: the next best takes the place. @param {Dynasty} d @param {string} id @param {number} ev */
+export function toggleScratch(d, id, ev) { setOut(d, restKey(d), `${id}:${ev}`, !scratched(d, id, ev)); }
 /** How many a team may enter in an event. @param {Dynasty} d @param {TrackMeet} meet */
 export const perEvent = (d, meet) => (meet.needs ? 99 : 3 + Number(d.tier === 'college' && !meet.champ));
 
@@ -266,13 +271,13 @@ function candidates(d, meet) {
     if (resting(d, a)) { why[a.id] = 'rest'; continue; }
     const en = T.trackEntry(runnerView(d, a), meet, { injured: a.injury > 0 });
     if (!en.runs) { why[a.id] = en.why; continue; }
-    for (const ev of en.events.map(Number)) cand.set(ev, [...cand.get(ev) ?? [], a]);
+    for (const ev of en.events.map(Number)) if (scratched(d, a.id, ev)) why[a.id] = 'scratched'; else cand.set(ev, [...cand.get(ev) ?? [], a]);
   }
   return { cand, why };
 }
 /** @param {Dynasty} d @param {TrackMeet} meet */
 export const hasEntries = (d, meet) => meetEntries(d, meet).races.length > 0;
-export const WHY = { rest: 'Resting', injured: 'Injured', redshirt: 'Redshirting', dnq: 'Not qualified',
+export const WHY = { rest: 'Resting', scratched: 'Scratched', injured: 'Injured', redshirt: 'Redshirting', dnq: 'Not qualified',
   notinvited: 'Not invited', none: 'Event not held', full: 'Event full', resting: 'Resting' };
 
 /**
@@ -531,7 +536,7 @@ export function finishMeet(d, meet) {
   /** @type {Line[]} */
   const lines = [];
   if (meet.qualify) lines.push(...qualifyTeam(d, meet, meet.qualify, tm));
-  if (d.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) lines.push(...collegeList(d));
+  if (d.tier === 'college' && !['tregional', 'tncaa', 'incaa'].includes(meet.key)) lines.push(...collegeList(d, meet));
   const pts = meet.champ && Object.keys(tm.pts).length ? distancePoints(d, meet, tm, lines) : null;
   if (whole(d, meet)) lines.unshift(teamTitle(d, meet, tm));
   const { entry, n } = meetResult(d, meet, tm, pts);
@@ -593,6 +598,7 @@ function throughLine(d, meet, through) {
   if (!through.length) return [{ t: `Nobody made it through to the ${next.meet.name}.`, k: 'bad' }];
   return [{ t: `Through to the ${next.meet.name}: ${through.join(', ')}.`, k: 'good' }];
 }
+const HOW = /** @type {Partial<Record<string, string>>} */ ({ time: ', on time', scratch: ', after a scratch' });
 /**
  * One runner's qualifying, event by event (and the events it qualifies them for); true if through in any.
  * @param {Dynasty} d @param {TrackMeet} meet @param {Member} a
@@ -604,9 +610,9 @@ function qualifyRunner(d, meet, a, { q, tm, S, through }) {
   for (const r of tm.races) {
     if (r.relay != null || !r.ids.includes(a.id)) continue;
     const row = tm.done[r.k]?.rows?.find((x) => x.id === a.id);
-    const how = T.qualifiedBy(row, q, r.ev, S[r.ev]);
+    const how = T.qualifiedBy(row, q, r.ev, S[r.ev]) ?? (movesUp(d, meet, q, r.ev, row) ? 'scratch' : null);
     for (const ch of new Set([r.ev, ...(en.runs ? en.from[r.ev] ?? [] : [])])) a.tq[`${meet.key}:${ch}`] = !!how;
-    if (how) { anyQ = true; through.push(`${shortName(a)} (${eventName(r.ev)}${how === 'time' ? ', on time' : ''})`); }
+    if (how) { anyQ = true; through.push(`${shortName(a)} (${eventName(r.ev)}${HOW[how] ?? ''})`); }
   }
   return anyQ;
 }
@@ -614,20 +620,22 @@ function qualifyRunner(d, meet, a, { q, tm, S, through }) {
  * College: the national (indoors) or regional (outdoors) list, from season bests.
  * @param {Dynasty} d @returns {Line[]}
  */
-function collegeList(d) {
-  const indoor = d.part === 'indoor', key = indoor ? 'ilist' : 'tlist', on = [];
+function collegeList(d, meet) {
+  const indoor = d.part === 'indoor', key = indoor ? 'ilist' : 'tlist', on = [], late = [], closing = meet.key === (indoor ? 'iconf' : 'tconf');
   for (const a of d.roster) {
     let any = false;
     for (const r of T.listStatus(runnerView(d, a))) {
       const tag = `${key}:${r.ev}`;
       if (r.on && !a.tq[tag]) on.push(`${shortName(a)} (${eventName(r.ev)}, about ${ordinal(r.rank ?? 0)})`);
-      a.tq[tag] = r.on;
-      any ||= r.on;
+      const up = !r.on && closing && r.rank != null && r.rank <= T.listEnds(runnerView(d, a), r.ev, d) && eventsOf(d, a).includes(r.ev);
+      if (up) late.push(`${shortName(a)} (${eventName(r.ev)}, ${ordinal(r.rank ?? 0)})`);
+      a.tq[tag] = r.on || up;
+      any ||= a.tq[tag];
     }
     a.tq[key] = any;
   }
   d.qual[key] = d.roster.some((a) => a.tq[key]) || !!d.tq['relay:dmr'];
-  return on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : [];
+  return [...(on.length ? [good(`On the ${T.listName(runnerView(d, d.roster[0]), indoor)} list now: ${on.join(', ')}.`)] : []), ...(late.length ? [good(`In after scratches: ${late.join(', ')}.`)] : [])];
 }
 /** Is it a meet with a team title from every event? @param {Dynasty} d @param {TrackMeet} meet */
 const whole = (d, meet) => TEAM_MEETS.includes(meet.key) && d.season >= (d.allEv ?? 1);

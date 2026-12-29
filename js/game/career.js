@@ -161,7 +161,7 @@ export * from './careerMeet.js';
  *   of:number, place?:number|null, cp?:number, rating?:Rating|null, fell?:number, hurt?:number, unattached?:boolean,
  *   form?:number, open?:boolean, jv?:boolean, firsts?:string}} ResultBase
  *   jv: run in the JV race; firsts: what it was the first of, a line each, said on the results (varsity.js)
- * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'} TrackWhy why you didn't race a track meet
+ * @typedef {'injured'|'resting'|'redshirt'|'notinvited'|'none'|'dnq'|'notset'|'scratched'} TrackWhy why you didn't race a track meet
  * @typedef {ResultBase & {time?:number, teamPlace?:number|null, teamScore?:number|null, teams?:number,
  *   win?:number|null, why?:RaceWhy, track?:undefined, indoor?:undefined,
  *   event?:undefined, venue?:undefined, relay?:undefined, pr?:undefined, sb?:undefined, split?:undefined}} XcResult

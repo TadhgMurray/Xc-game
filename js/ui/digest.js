@@ -57,12 +57,12 @@ export function digest(lines) {
   return rest.length === 1 && !lines.some((l) => l.brief) ? { top: [...lines], rest: [] } : { top, rest };
 }
 
-/** The flash panel of a week's page. @param {{ title: string, lines: Line[] }} f */
-export function digestHtml(f) {
+/** The flash panel of a week's page. @param {{ title: string, lines: Line[] }} f @param {string} [more] the button for the rest */
+export function digestHtml(f, more = 'Everything from last week') {
   if (!f.lines.length) return '';
   const { top, rest } = digest(f.lines);
   return `<div class="panel wk-rep" id="flash"><h3>${esc(f.title)}</h3>${top.length ? `<div class="log">${top.map(lineHtml).join('')}</div>` : ''}
-    ${rest.length ? `<details class="fold"><summary class="btn small">Everything from last week</summary>${logHtml(rest)}</details>` : ''}</div>`;
+    ${rest.length ? `<details class="fold"><summary class="btn small">${more}</summary>${logHtml(rest)}</details>` : ''}</div>`;
 }
 
 /** Folds that stay as you left them while you play (the week's plan). @type {Map<string, boolean>} */
