@@ -17,6 +17,7 @@ import { BODY4, TECS, TYPES, GROUPS, TF_LABEL, groupEvents, getTf, hurdlesOf, te
 import { trainTf, trainRun, growTf, coachTf } from './tfTrain.js';
 import { startsAs, modOf, listMark, HURT } from './tfCareer.js';
 import * as M from './tfMeets.js';
+import { keepRace } from './tfShown.js';
 import { teamMeet, champEvents, evGroup, timeAt, TEAM_MEETS } from './tfTeam.js';
 import { outOf } from './scratches.js';
 
@@ -456,9 +457,9 @@ export function runMeet(d) {
     for (const [key, ids] of Object.entries(entries)) {
       const ks = ids.flatMap((id) => byId(d, id) ?? []);
       if (!ks.length) continue;
-      if (isNaN(Number(key))) { const r = relayAt(d, meet, key, ids); if (r) rows.push(r); continue; }
+      if (isNaN(Number(key))) { const r = relayAt(d, meet, key, ids, kept); if (r) rows.push(r); continue; }
       const ev = Number(key);
-      if (ks[0].g === 'dist' && evGroup(ev) === 'dist') { rows.push(...distAt(d, meet, ev, ks)); continue; }
+      if (ks[0].g === 'dist' && evGroup(ev) === 'dist') { rows.push(...distAt(d, meet, ev, ks, kept)); continue; }
       const field = [...ks.map(inField), ...M.fieldFor({ ...c, grp: /** @type {Grp} */ (evGroup(ev) === 'dist' ? 'spr' : evGroup(ev)) }, meet, ev).slice(0, Math.max(6, M.fieldSize(meet, ev) - ks.length))];
       const res = M.runEvent({ ...c, wi: d.wi }, meet, ev, { me: null, others: field, keep: kept });
       for (const r of res.rows) { const k = ks[r.i]; if (r.i < ks.length && r.place) rows.push({ ev, id: k.id, place: r.place, of: res.rows.length, ...(r.time != null ? { time: r.time } : {}), ...(r.mark != null ? { mark: r.mark } : {}), .../** @type {any} */ (r.wind != null ? { w: r.wind } : {}) }); }
@@ -482,18 +483,27 @@ export function runMeet(d) {
 }
 /** @param {TfTeam} d @param {string} id */
 export const nameOf = (d, id) => { if (id.includes('+')) return d.team.name; const k = byId(d, id); return k ? fullName(k) : 'Graduated'; };
-/** A relay at an invitational. @param {TfTeam} d @param {Meet} meet @param {string} key @param {string[]} ids @returns {Row | null} */
-function relayAt(d, meet, key, ids) {
+/** A relay at an invitational. @param {TfTeam} d @param {Meet} meet @param {string} key @param {string[]} ids @param {M.Kept[]} [keep] @returns {Row | null} */
+function relayAt(d, meet, key, ids, keep) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${meet.key}:${key}`)), t = relayTime(d, key, ids, rng.normal(0, 0.15));
   if (!t) return null;
   const { mid, sd } = M.fieldLevel(d.tier, meet), others = Array.from({ length: 11 }, () => timeAt(key, d.sex, mid + rng.normal(0, sd * 0.8), d.tier));
+  const lead = byId(d, ids[0]);
+  if (lead) shown(d, meet, key, [{ time: t, ath: { ...inField(lead), id: ids.join('+') } }], others.map((time) => ({ time })), keep);
   return { ev: key, id: ids.join('+'), place: 1 + others.filter((x) => x < t).length, of: 12, time: t };
 }
-/** The distance runners at an invitational: by how good they are. @param {TfTeam} d @param {Meet} meet @param {number} ev @param {Kid[]} ks @returns {Row[]} */
-function distAt(d, meet, ev, ks) {
+/** A race at an invitational kept to be watched: yours, and the others from the teams there. @param {TfTeam} d @param {Meet} meet @param {number | string} ev @param {import('./tfShown.js').Ran[]} own @param {import('./tfShown.js').Ran[]} others @param {M.Kept[]} [keep] */
+function shown(d, meet, ev, own, others, keep) {
+  if (!keep) return;
+  const seed = hashStr(`${d.seed}:${d.season}:${meet.key}:${ev}:s`), rng = new RNG(seed), teams = rng.shuffle(M.teamsAt(asCareer(d), meet).filter((t) => t.id !== d.team.id));
+  keepRace(keep, { ev, seed, indoor: !!meet.indoor, sex: d.sex, tier: d.tier, divKey: divKey(d), ran: [...own, ...others.map((o, i) => ({ ...o, team: teams.length ? teams[i % teams.length] : undefined }))] });
+}
+/** The distance runners at an invitational: by how good they are. @param {TfTeam} d @param {Meet} meet @param {number} ev @param {Kid[]} ks @param {M.Kept[]} [keep] @returns {Row[]} */
+function distAt(d, meet, ev, ks, keep) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${meet.key}:${ev}`)), { mid, sd } = M.fieldLevel(d.tier, meet), n = 14;
   const others = Array.from({ length: n }, () => mid + rng.normal(0, sd));
   const own = ks.map((k) => ({ k, v: levelIn(k, ev) + rng.normal(0, 2) }));
+  shown(d, meet, ev, own.map(({ k, v }) => ({ time: timeAt(ev, d.sex, v, d.tier), by: v, ath: inField(k) })), others.map((by) => ({ time: timeAt(ev, d.sex, by, d.tier), by })), keep);
   return own.map(({ k, v }) => ({ ev, id: k.id, place: 1 + others.filter((x) => x > v).length + own.filter((x) => x.v > v).length, of: n + ks.length, time: timeAt(ev, d.sex, v, d.tier) }));
 }
 /** @param {TfTeam} d @param {Meet} meet @param {Row[]} rows @returns {Line[]} */

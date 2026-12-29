@@ -7,6 +7,7 @@ import { fullName } from '../sim/athlete.js';
 import { quickEvent } from '../sim/meetEvent.js';
 import { evMeters, groupOf, HEP, DEC, PEN, HEPI, MILE, SC3000 } from '../data/events.js';
 import { timeFor } from './stateField.js';
+import { keepRace } from './tfShown.js';
 import { allEvents, entrant, markAt, asEntrant } from './tfMeets.js';
 
 /** @typedef {import('./career.js').Tier} Tier */
@@ -67,7 +68,7 @@ export function teamMeet({ tier, sex, indoor, state = null, teams, seed, divKey,
     const g = evGroup(ev), rng = new RNG(hashStr(`${seed}:${ev}`)), own = mine[String(ev)];
     /** @type {EvSummary['rows']} */
     let rows;
-    if (g === 'dist' || typeof ev === 'string') rows = byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay: typeof ev === 'string', perTeam });
+    if (g === 'dist' || typeof ev === 'string') rows = byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay: typeof ev === 'string', perTeam }, { keep, seed, indoor, divKey });
     else rows = byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam, keep });
     rows.forEach((r, i) => {
       r.pts = PTS[i] ?? 0;
@@ -89,8 +90,9 @@ export const TEAM_MEETS = ['tconf', 'tncaa', 'iconf', 'incaa', 'tstate', 'istate
 /** How many a team has in an event good enough to be there, and how good: the first is the group's best, the next some way back. @param {RNG} rng @param {number} level @param {number} n */
 const depth = (rng, level, n) => Array.from({ length: n }, (_, i) => level - i * 4 + rng.normal(0, 4.5));
 
-/** Distance races and relays: by level. @param {RNG} rng @param {{ ev: number | string, sex: Sex, tier: Tier, teams: TeamIn[], g: AnyGrp, own: { ath: Entrant, given?: Partial<EvRow> | null, level?: number }[] | undefined, myTeam: string, relay: boolean, perTeam: number }} o */
-function byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay, perTeam }) {
+/** Distance races and relays: by level. @param {RNG} rng @param {{ ev: number | string, sex: Sex, tier: Tier, teams: TeamIn[], g: AnyGrp, own: { ath: Entrant, given?: Partial<EvRow> | null, level?: number }[] | undefined, myTeam: string, relay: boolean, perTeam: number }} o
+ * @param {{ keep?: import('./tfMeets.js').Kept[], seed: number, indoor: boolean, divKey: import('../sim/types.js').DivKey }} k */
+function byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay, perTeam }, { keep, ...set }) {
   /** @type {{ x: number, name: string, teamId: string, id: string | null }[]} */
   const all = [];
   for (const { team, level } of teams) {
@@ -100,7 +102,9 @@ function byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay, perTeam }) 
   all.sort((a, b) => b.x - a.x);
   const book = new NameBook();
   // (only those in the points are seen, so only they need a name)
-  return all.map((r, i) => ({ place: i + 1, name: r.name || i > 7 ? r.name : fullName(pickName(rng, { sex, tier, book })), teamId: r.teamId, id: r.id, pts: 0, time: timeAt(ev, sex, r.x, tier) }));
+  const out = all.map((r, i) => ({ place: i + 1, name: r.name || i > 7 ? r.name : fullName(pickName(rng, { sex, tier, book })), teamId: r.teamId, id: r.id, pts: 0, time: timeAt(ev, sex, r.x, tier) }));
+  keepRace(keep, { ...set, ev, sex, tier, ran: out.map((r) => ({ time: r.time, name: r.name, team: teams.find((t) => t.team.id === r.teamId)?.team, ath: r.id ? own?.find((o) => o.ath.id === r.id)?.ath : undefined })) });
+  return out;
 }
 /** @param {RNG} rng @param {{ teams: TeamIn[], g: AnyGrp, ev: number, own: { ath: Entrant, given?: Partial<EvRow> | null }[] | undefined, myTeam: string, tier: Tier, sex: Sex, indoor: boolean, state: string | null, divKey: import('../sim/types.js').DivKey, perTeam: number, keep?: import('./tfMeets.js').Kept[] }} o */
 function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam, keep }) {

@@ -1,4 +1,4 @@
-// A coach's sprints, jumps and throws watched at the meet (js/game/tfWatch.js): what is seen is what was recorded.
+// A coach's events watched at the meet (js/game/tfWatch.js): what is seen is what was recorded.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 };
@@ -11,7 +11,7 @@ const make = (tier, sex) => (tier === 'hs' ? C.newJob({ job: 'head', tier, sex, 
   : C.newJob({ job: 'head', tier, sex, region: programById('cMICH').region, team: programTeam(programById('cMICH'), sex), coach: 'Coach Reyes', seed: 5 }));
 
 for (const [tier, sex] of [['hs', 'M'], ['college', 'F']]) test(`${tier}: a year of meets seen as they were recorded`, () => {
-  const d = make(tier, sex), seen = new Set();
+  const d = make(tier, sex), seen = new Set(), ran = {};
   do {
     for (; d.wi < d.sched.length; C.nextWeek(d)) {
       C.train(d);
@@ -22,8 +22,20 @@ for (const [tier, sex] of [['hs', 'M'], ['college', 'F']]) test(`${tier}: a year
       for (const { ev, kept, rows } of L) {
         if (!kept) continue;
         seen.add(ev);
-        const who = W.peopleIn(d, kept);
+        const who = W.peopleIn(d, kept), as = W.seenAs(ev);
         for (const r of rows) { const x = kept.f.rows.find((y) => who[y.i].ath.id === r.id); assert.equal(x.place, r.place); assert.equal(x.time ?? x.mark, r.time ?? r.mark); }
+        if (as === 'multi') { assert.deepEqual(W.standing(kept, W.partsToSee(kept)), kept.f.rows); continue; }
+        if (as === 'race') {
+          if ((ran[ev] = (ran[ev] ?? 0) + 1) > 1) continue;
+          for (const h of W.heatsOf(kept, who)) {
+            const race = W.longRaceOf(d, meet, kept, who, h);
+            for (let i = 0; i < 60000 && !race.done; i++) race.step(0.1);
+            assert.ok(race.done, `${ev} ended`);
+            const res = race.results();
+            h.rows.forEach((r, i) => { assert.ok(Math.abs(res[i].r.time - r.time) < 0.001, `${ev} ${h.name} ${i + 1}`); assert.equal(res[i].r.place, i + 1); });
+          }
+          continue;
+        }
         if (isField(ev)) { const F = W.againOf(kept); while (F.work()); assert.deepEqual(F.result().rows, kept.f.rows); continue; }
         for (const h of W.heatsOf(kept, who)) {
           const race = runSprintOut(W.raceOf(d, meet, kept, who, h)), got = new Map(race.rows().map((r) => [race.ids[r.i], r.time]));
@@ -32,7 +44,7 @@ for (const [tier, sex] of [['hs', 'M'], ['college', 'F']]) test(`${tier}: a year
       }
     }
   } while (C.startPart(d));
-  assert.ok(seen.size >= 12, `${seen.size} events seen`);
+  assert.ok(['4x100', '4x400', 800].every((e) => seen.has(e)) && seen.size >= 16, `${seen.size} events seen`);
 });
 
 test('a try seen again comes to what it came to', () => {

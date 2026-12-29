@@ -38,6 +38,8 @@ class SprintWatch {
     this.listen(); this.dressed();
     this.raf = requestAnimationFrame(this.frame);
   }
+  /** who a row is about: a runner, or a relay's team @param {import('../game/tfWatch.js').Seen} w */
+  called(w) { return this.k.ev === '4x100' ? w.team.name : shortName(w.ath); }
   get heat() { return this.heats[this.no]; }
   /** the heat, and the page about it @returns {SprintShow} */
   make() {
@@ -136,7 +138,7 @@ class SprintWatch {
   /** the lanes before the gun, then the race as it stands: press one to follow them */
   board() {
     const { race } = this, on = this.state === 'race', L = on ? race.order : [...race.runners].sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0));
-    const html = L.map((r, i) => { const w = this.who[race.ids[r.idx]]; return `<button class="brow ${w.own ? 'me' : ''}${r === this.scene?.follow ? ' eye' : ''}" data-run="${r.idx}"><span class="p">${on ? i + 1 : (r.lane ?? 0) + 1}</span><span class="sw" style="background:${esc(w.team.colors[0])}"></span><span class="nm">${esc(shortName(r.ath))}<small>${esc(w.team.short)}</small></span><span class="g">${r.done ? secs(Number(r.time)) : ''}</span></button>`; }).join('');
+    const html = L.map((r, i) => { const w = this.who[race.ids[r.idx]]; return `<button class="brow ${w.own ? 'me' : ''}${r === this.scene?.follow ? ' eye' : ''}" data-run="${r.idx}"><span class="p">${on ? i + 1 : (r.lane ?? 0) + 1}</span><span class="sw" style="background:${esc(w.team.colors[0])}"></span><span class="nm">${esc(this.called(w))}<small>${esc(w.team.short)}</small></span><span class="g">${r.done ? secs(Number(r.time)) : ''}</span></button>`; }).join('');
     const el = $('#board-rows', this.root); if (this.drawn !== html) { el.innerHTML = html; this.drawn = html; }
   }
   /** the times */
@@ -145,7 +147,7 @@ class SprintWatch {
     const { heat, k } = this, more = this.no + 1 < this.heats.length, on = k.f.rounds.find((R) => R.groups.some((g) => g.rows === heat.rows))?.through ?? [], ov = document.createElement('div');
     ov.className = 'overlay';
     ov.innerHTML = `<div class="card sheetc sp-card"><div class="st-head"><h3>${esc(labelOf(k.ev))}, ${esc(heat.name.toLowerCase())}</h3><p class="st-line">${windText(heat.wind)}</p></div>
-      <div class="st-body" style="display:block"><table class="res sp-lanes"><tbody>${heat.rows.map((r) => { const w = this.who[r.i]; return `<tr class="${w.own ? 'me' : ''}"><td class="num">${r.place && r.time != null ? r.place : ''}</td><td>${esc(shortName(w.ath))} <small class="muted">${esc(w.team.short)}</small></td><td class="r num">${r.time == null ? 'Out' : secs(r.time)}${on.includes(r.i) ? ' <span class="tag green">Through</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="st-body" style="display:block"><table class="res sp-lanes"><tbody>${heat.rows.map((r) => { const w = this.who[r.i]; return `<tr class="${w.own ? 'me' : ''}"><td class="num">${r.place && r.time != null ? r.place : ''}</td><td>${esc(this.called(w))} <small class="muted">${esc(w.team.short)}</small></td><td class="r num">${r.time == null ? 'Out' : secs(r.time)}${on.includes(r.i) ? ' <span class="tag green">Through</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="st-foot">${more ? `<button class="btn go" data-o="next">${esc(this.heats[this.no + 1].name)}</button>` : '<button class="btn go" data-o="done">Back to the meet</button>'}<button class="btn ghost" data-o="again">Watch it again</button>${more ? '<button class="btn ghost" data-o="done">Back to the meet</button>' : ''}</div></div>`;
     this.root.append(ov); $opt('.btn.go', ov)?.focus({ preventScroll: true });
   }

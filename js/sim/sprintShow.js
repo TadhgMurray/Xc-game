@@ -26,11 +26,11 @@ export function roomFor(course, n) {
 }
 
 export class SprintShow extends SprintRace {
-  /** @param {Omit<SprintConfig, 'entrants' | 'way'> & { entrants: Ran[] }} o @param {{ pace: number[], luck: number[] } | null} [known] how fast each one's clock goes, and which hands they have: none, and they are worked out */
+  /** @param {Omit<SprintConfig, 'entrants' | 'way'> & { entrants: Ran[] }} o @param {{ pace: number[], luck: number[], ease: number[] } | null} [known] how fast each one's clock goes, which hands they have, and a relay's legs' worth against what they were given: none, and they are worked out */
   constructor(o, known = null) {
-    super({ ...o, way: 'tap', playerIds: [], entrants: o.entrants.map((e) => ({ ...e, worth: e.time })) });
-    this.given = o.entrants.map((e) => e.time);
     const set = known ?? tuned(o);
+    super({ ...o, way: 'tap', playerIds: [], entrants: o.entrants.map((e, i) => ({ ...e, worth: e.time, ...(e.legs ? { legs: e.legs.map((l) => ({ ...l, worth: l.worth * set.ease[i] })) } : {}) })) });
+    this.given = o.entrants.map((e) => e.time);
     this.pace = set.pace;
     /** @type {Hands[]} */ this.minds = this.runners.map((_, i) => handsOf(this, i, set.luck[i]));
     /** what is left of each one's own clock, s */ this.due = this.runners.map(() => 0);
@@ -41,8 +41,9 @@ export class SprintShow extends SprintRace {
       const R = this.R[i], mind = this.minds[i];
       if (!mind || R.out) continue;
       for (this.due[i] += DT * this.pace[i]; this.due[i] >= DT; this.due[i] -= DT) {
-        const hits = R.hits.length;
+        const hits = R.hits.length, was = R.leg;
         step(this.S, R, mind(R));
+        if (R.leg !== was) this.handed(this.runners[i], R);
         if (R.hits.length > hits) this.knocks[i][R.hits[hits]] = this.t;
       }
       if (R.time !== null && !this.runners[i].done) { R.time = this.given[i]; this.home(this.runners[i], R); }
@@ -66,16 +67,16 @@ function handsOf(race, i, luck) {
 }
 /** run once with nobody watching: how far off each one's time is; those who went early or fell get other hands @param {ConstructorParameters<typeof SprintShow>[0]} o */
 function tuned(o) {
-  const luck = o.entrants.map(() => 0), pace = o.entrants.map(() => 1);
+  const luck = o.entrants.map(() => 0), pace = o.entrants.map(() => 1), ease = o.entrants.map(() => 1), relay = o.ev === '4x100';
   let left = o.entrants.map((_, i) => i);
   for (let n = 0; n < 8 && left.length; n++) {
-    const race = new SprintShow(o, { pace: pace.map(() => 1), luck });
+    const race = new SprintShow(o, { pace: pace.map(() => 1), luck, ease: [...ease] });
     race.home = (r) => { r.done = true; }; race.given = race.given.map(() => 0);
     /** @type {(number | null)[]} */
     const T = race.runners.map(() => null), home = race.home;
     race.home = (r, R) => { T[r.idx] = R.t; home(r, R); };
     runSprintOut(race);
-    left = left.filter((i) => { const t = T[i], k = t === null ? 0 : t / o.entrants[i].time; if (Math.abs(k - 1) > 0.06 && n < 7) { luck[i]++; return true; } pace[i] = k || 1; return false; });
+    left = left.filter((i) => { const t = T[i], k = t === null ? 0 : t / o.entrants[i].time; if (Math.abs(k - 1) > (relay ? 0.015 : 0.06) && n < 7) { if (relay && k) ease[i] /= k; else luck[i]++; return true; } pace[i] = k || 1; return false; });
   }
-  return { luck, pace };
+  return { luck, pace, ease };
 }

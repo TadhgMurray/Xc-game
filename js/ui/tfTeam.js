@@ -5,12 +5,12 @@ import { once } from './settle.js';
 import { esc, ordinal, clamp, fmtTime } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventName, eventIn } from '../data/courses.js';
-import { isField } from '../data/events.js';
 import { markOf, markText } from '../data/marks.js';
 import * as C from '../game/tfCoach.js';
 import { saveDynasty } from '../game/manager.js';
 import { started } from '../game/coachFall.js';
 import { GROUPS } from '../game/tfGroups.js';
+import { watchEvent } from './meetWatch.js';
 import { program } from '../game/tfWatch.js';
 import { clockAt } from '../game/meetClock.js';
 import { venueName } from '../game/track.js';
@@ -282,9 +282,7 @@ function meetPage(app, d, meet, L, seen, done, skipped) {
     if (x) {
       const told = () => { seen.add(Number(k)); again(); };
       if (b.dataset.watch === undefined || !x.kept) return told();
-      const { kept } = x;
-      if (isField(x.ev)) void import('./fieldWatch.js').then((m) => m.watchField(app, d, meet, kept, told)); else void import('./sprintWatch.js').then((m) => m.watchSprint(app, d, meet, kept, told));
-      return;
+      return watchEvent(app, d, meet, x.kept, told);
     }
     if (b.dataset.x === 'rest') { if (!seen.size) return skipped(); L.forEach((_, i) => seen.add(i)); again(); }
     if (b.dataset.x === 'finish') done();

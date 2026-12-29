@@ -446,14 +446,13 @@ const offOf = (r) => (r.jumpoff ? r.jumpoff.length * 2 + (r.jumpoff.at(-1)?.[1] 
 // --- multis ----------------------------------------------------------------------------------------------------
 /** The parts of a multi, in order, for a meet. @param {Setup} o @returns {number[]} */
 export const partsOf = (o) => (setupRules({ ...o, indoor: o.ev === PEN || o.ev === HEPI }).parts ?? []).flat();
+/** A part of a multi as an event of its own: what quickPart runs. @param {Setup} o the multi's @param {number} p which part, from 0 @param {Record<number, Row|undefined>} [given] @returns {Setup} */
+export const partSetup = (o, p, given = {}) => ({ ...o, ev: partsOf(o)[p], entrants: o.entrants.map((e) => ({ ...e, seedMark: null })), seed: hashStr(`${o.seed}:${o.ev}:${p}`), rounds: 1, multi: true, given });
 /**
  * One part of a multi for its whole field, a finished event of its own.
  * @param {Setup} o the multi's @param {number} p which part, from 0 @param {Record<number, Row|undefined>} [given] rows already done
  */
-export function quickPart(o, p, given = {}) {
-  const ev = partsOf(o)[p], entrants = o.entrants.map((e) => ({ ...e, seedMark: null }));
-  return quickEvent({ ...o, ev, entrants, seed: hashStr(`${o.seed}:${o.ev}:${p}`), rounds: 1, multi: true, given });
-}
+export const quickPart = (o, p, given = {}) => quickEvent(partSetup(o, p, given));
 /** A multi's standings from its parts so far, each a finished event. @param {Setup} o @param {Finished[]} done @returns {Finished} */
 export function multiResult(o, done) {
   const sex = divOf(o.divKey).sex;

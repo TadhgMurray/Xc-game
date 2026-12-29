@@ -237,7 +237,7 @@ export function fieldFor(c, meet, ev, foes = []) {
   return out;
 }
 
-/** An event as it was worked out: enough to see it again just as it went (game/tfWatch.js). @typedef {{ ev: number, setup: import('../sim/meetEvent.js').Setup, f: import('../sim/meetEvent.js').Finished, who: Entrant[] }} Kept */
+/** An event as it was worked out: enough to see it again just as it went (game/tfWatch.js). @typedef {{ ev: number | string, setup: import('../sim/meetEvent.js').Setup, f: import('../sim/meetEvent.js').Finished, who: Entrant[] }} Kept */
 /** As the event's engine takes them. @param {Entrant} ath */
 export const asEntrant = (ath) => ({ ath, teamId: ath.team?.id ?? null });
 /**
