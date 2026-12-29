@@ -87,6 +87,30 @@ function cornersOf(view, edge, a, b, [o1, h1, o2, h2, o3 = o2, h3 = h2], [pA, pB
   const far = (/** @type {number[]} */ p, /** @type {number[]} */ q) => Math.max(0.01, Math.hypot(q[0] - p[0], q[1] - p[1]));
   return { Q, w: [far(P[0], P[1]), far(P[3], P[2])] };
 }
+/**
+ * Every row of a strip of stand from its corners alone: the rows go evenly from the first to the last, so where each is on the screen follows from those two
+ * (over the distance), with eight points to work out and not eight a row.
+ * @param {ChaseCam} view @param {Edge} edge @param {StripEnd} a @param {StripEnd} b @param {[number, number, number]} from the boards, the seats' foot behind them and its height
+ * @param {[number, number]} za @param {[number, number]} zb how deep and high it is at each end @param {[number, number]} push @param {[number, number]} lift
+ * @returns {(f: number, lo: number, hi: number) => { Q: Proj[], w: [number, number] } | null} how far back, from 0 to 1, and from and to what height over its seats
+ */
+// eslint-disable-next-line max-params -- a strip's two ends, each with its size, push and lift
+function rowsAt(view, edge, a, b, [o0, o, h], za, zb, push, lift) {
+  const T = 2, ends = [[a, za, push[0], lift[0]], [b, zb, push[1], lift[1]]].map((e) => {
+    const [q, z, p, l] = /** @type {[StripEnd, [number, number], number, number]} */ (e);
+    return [[o, 0], [o, T], [z[0], 0], [z[0], T]].map(([off, up]) => { const P = edge(q, o0 + off + p, (off === o ? h : z[1]) + l + up), s = view.proj(...P); return s && { x: P[0], y: P[1], d: s.d, sx: s.x * s.d, sy: s.y * s.d, kd: s.k * s.d }; });
+  });
+  if (ends.some((e) => e.some((p) => !p))) return (f, lo, hi) => cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + lo, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + hi, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + hi], push, lift);
+  const E = /** @type {{ x: number, y: number, d: number, sx: number, sy: number, kd: number }[][]} */ (ends);
+  const pt = (/** @type {number} */ e, /** @type {number} */ f, /** @type {number} */ up) => {
+    const [A, B, C, D] = E[e], u = up / T, wa = (1 - f) * (1 - u), wb = (1 - f) * u, wc = f * (1 - u), wd = f * u, d = A.d * wa + B.d * wb + C.d * wc + D.d * wd;
+    return { x: (A.sx * wa + B.sx * wb + C.sx * wc + D.sx * wd) / d, y: (A.sy * wa + B.sy * wb + C.sy * wc + D.sy * wd) / d, d, k: A.kd / d };
+  };
+  return (f, lo, hi) => {
+    const [A, , C] = E[0], [B, , D] = E[1], w = Math.max(0.01, Math.hypot((B.x - A.x) * (1 - f) + (D.x - C.x) * f, (B.y - A.y) * (1 - f) + (D.y - C.y) * f));
+    return { Q: [pt(0, f, lo), pt(1, f, lo), pt(1, f, hi), pt(0, f, hi)], w: [w, w] };
+  };
+}
 /** how many screen pixels one of a texture's covers there @param {Proj[]} Q @param {number} rows @param {number} len */
 const sizeOf = ([A0, B0, , A1], rows, len) => Math.max(Math.hypot(A1.x - A0.x, A1.y - A0.y) / rows, Math.hypot(B0.x - A0.x, B0.y - A0.y) / (len * PXM));
 /** the seats' foot by the kind of stand: how far behind the wall, how high, and how near they are drawn one by one (m) @type {Record<StandKind, [number, number, number]>} */
@@ -133,10 +157,11 @@ export function chaseStands(view, ctx, S, depth, edge) {
           P.seats.set(a, K.Q);
           if (up) { // near enough to be told apart: in rows, the farthest first
             const berm = kind === 'berm', n = berm ? 6 : clamp(Math.round(st[2] / 0.85), 6, 40), pts = [...K.Q];
+            const big1 = (/** @type {number} */ k) => Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (k * big)) + 0.35))), stairs = berm ? flat : /** @type {[number, number]} */ ([stairsOf(kind), 1.1]), at = rowsAt(view, edge, a, b, [o0, o, h], za, zb, push, lift);
             for (let i = n - 1; i >= 0; i--) {
-              const f = (i + 0.12) / n, kd = i * 3 % KINDS, [lo, hi] = seenOf(true, kd, berm ? 2 : lv, !i), R = cornersOf(view, edge, a, b, [o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + lo, o0 + o + (za[0] - o) * f, h + (za[1] - h) * f + hi, o0 + o + (zb[0] - o) * f, h + (zb[1] - h) * f + hi], push, lift);
+              const kd = i * 3 % KINDS, [lo, hi] = seenOf(true, kd, berm ? 2 : lv, !i), R = at((i + 0.12) / n, lo, hi);
               if (!R) continue;
-              const w = Math.max(0, Math.min(3, Math.floor(Math.log2(ROW.pxm / (R.Q[0].k * big)) + 0.35))), row = rowTex(true, kd, berm ? 2 : lv, w, berm ? flat : [stairsOf(kind), 1.1], own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
+              const w = big1(R.Q[0].k), row = rowTex(true, kd, berm ? 2 : lv, w, stairs, own, wideOf(R.Q, len)), m = 1 / (1 << w), v0 = (u0 / PXM) * ROW.pxm;
               layer.plane(R.Q[0], R.Q[1], R.Q[3], R.Q[2], { tex: row, u: [v0 * m, (v0 + len * ROW.pxm) * m], v: [row.h * (1 - lo / ROW.high), row.h * (1 - hi / ROW.high)], w: R.w, cut: true });
               if (!i || i === n - 1) pts.push(...R.Q);
             }

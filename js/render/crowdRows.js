@@ -18,6 +18,7 @@ export const seenOf = (sit, kind, lv, front) => [front ? 0 : sit ? (lv ? 0 : 0.4
 const WEAR = ['#20232b', '#2b2e36', '#1f2a44', '#3a3e48', '#23262e', '#4a4f5a', '#8b8f98', '#26334f', '#c9c6bd', '#e6e2d8', '#5a1f28', '#a32632', '#2f4a78', '#5b6470', '#34503f', '#c8102e', '#6b5a48', '#17191f', '#7d93ad', '#b98a3a'];
 const LEGS = ['#23262c', '#2b3550', '#3a4560', '#1c1e23', '#5a5648'], SKINS = ['#f1c9a5', '#d19a6e', '#8d5a3b', '#e5b48f', '#5a3624', '#f1c9a5'];
 /** @type {Map<string, Tex>} */ const MADE = new Map();
+/** the last venue's, by number */ const LAST = { own: '', each: -1, T: /** @type {Tex[]} */ ([]) };
 /** @type {Map<string, HTMLCanvasElement>} */ const FULL = new Map();
 /**
  * One row. @param {boolean} sit in seats, or on their feet at a rail @param {number} kind @param {number} lv how empty: 0 to 2
@@ -26,8 +27,11 @@ const LEGS = ['#23262c', '#2b3550', '#3a4560', '#1c1e23', '#5a5648'], SKINS = ['
  * @param {number} wide1 how many times as wide each is drawn: along a stand a row is seen nearly end on, and people, who are not flat, stand there one half behind another @returns {Tex}
  */
 export function rowTex(sit, kind, lv, mip, [each, wide], own, wide1 = 1) {
+  // (asked for hundreds of times a frame: by number first, and by name only for one not made yet)
+  const quick = ((((sit ? 1 : 0) * KINDS + kind) * 3 + lv) * 4 + mip) * 5 + wide1; if (LAST.own !== own || LAST.each !== each) { LAST.own = own; LAST.each = each; LAST.T.length = 0; }
+  const near = LAST.T[quick]; if (near) return near;
   const key = `${sit}|${kind}|${lv}|${each}|${own}|${wide1}`, k = `${key}|${mip}`, was = MADE.get(k);
-  if (was) return was;
+  if (was) return (LAST.T[quick] = was);
   let c = FULL.get(key);
   const W = ROW.pxm * ROW.len, H = ROW.pxm * ROW.high;
   if (!c) {
@@ -59,7 +63,7 @@ export function rowTex(sit, kind, lv, mip, [each, wide], own, wide1 = 1) {
   }
   const [e, y] = canvas(W >> mip, H >> mip); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, e.width, e.height);
   const t = texOf(e, y);
-  MADE.set(k, t);
+  MADE.set(k, t); LAST.T[quick] = t;
   return t;
 }
 /** The outline around some points on the screen. @param {{ x: number, y: number }[]} P */

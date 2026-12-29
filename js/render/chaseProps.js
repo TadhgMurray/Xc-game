@@ -219,7 +219,13 @@ export function drawHall(v, ctx, W, horizon, hl) {
   /** @param {number} u along the hall @param {number} t across it, 0 to 1 @param {number} h @returns {[number, number, number]} */
   const P = (u, t, h) => { const w = w0 + wide * t; return hl.long ? [u, w, z0 + h] : [w, u, z0 + h]; };
   /** how high the roof is, across it @param {number} t */ const top = (t) => H + rise * (barrel ? Math.sin(Math.PI * t) : 1 - Math.abs(2 * t - 1));
-  const poly = (/** @type {[number, number, number][]} */ q, /** @type {string} */ c, seam = false) => v.poly(ctx, q, c, seam), N = 10;
+  const poly = (/** @type {[number, number, number][]} */ q, /** @type {string} */ c, seam = false) => {
+    // (most of a hall is above the picture or to its sides: not drawn, a good way past its edges, for a rolled camera)
+    let l = 0, r = 0, t = 0;
+    for (const p of q) { const s = v.proj(...p); if (!s) { l = -9; break; } if (s.x < -W * 0.3) l++; else if (s.x > W * 1.3) r++; if (s.y < -W * 0.3) t++; }
+    if (l === q.length || r === q.length || t === q.length) return;
+    v.poly(ctx, q, c, seam);
+  }, N = 10;
   // the roof, in sheets between the trusses, darker away from the lamps
   for (let u = u0; u < u1 - 0.1; u += 9) for (let i = 0; i < N; i++) {
     const e = Math.min(u1, u + 9), a = i / N, b = (i + 1) / N;
