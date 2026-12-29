@@ -280,6 +280,7 @@ export const PRO_CLUBS = [
   ['New York Athletic Club', 'NYAC', '#ffffff', '#c8102e', 2, 'New York City'], ['Peninsula Distance Club', 'PDC', '#4f9a47', '#ffffff', 1, 'Redwood City, California'],
   ['GRC Tracksmith', 'GRC', '#0b4db3', '#ffffff', 1, 'Washington, D.C.'], ['Garden State Track Club', 'GSTC', '#1a1a1a', '#f2ea1c', 1, 'New Jersey'],
   ['Driftless Distance Project', 'DDP', '#1a1a1a', '#e84fa8', 1, 'Southwest Wisconsin'], ['HOKA Aggies Running Club', 'ARC', '#22307a', '#ffffff', 1, 'Northern California'],
+  ['New Balance Boston', 'NBB', '#c8102e', '#e9ecef', 3, 'Boston, Massachusetts'], ['Saucony', 'SAUC', '#ffffff', '#e8562a', 2, 'All over the United States'], // (Saucony's runners each live and train where they like)
 ];
 
 // English clubs that race the National at Parliament Hill: each had a full senior team, men and women, at the 2026 one. Names,

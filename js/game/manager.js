@@ -2,6 +2,7 @@
 // season. Roster, lineup, training, meets, rankings, graduation and recruiting, and between
 // seasons job offers from other programs: a coach can move schools, or up to college.
 
+import { ivyRace, ivyWeek } from './ivy.js';
 import { RNG, hashStr, clamp, store, fmtTime, ordinal, stop, list } from '../util.js';
 import { makeAthlete, ovr, dayFormRoll, fullName, shortName } from '../sim/athlete.js';
 import { NameBook } from '../sim/naming.js';
@@ -637,6 +638,12 @@ export function weekRisk(d) {
 const RISK_RUNS = 4;
 
 // --- the week ----------------------------------------------------------------
+/** a rash from a flooded meet (ivy.js), in the week's lines and the notebook @param {Dynasty} d @param {number} wi @param {boolean} last @returns {Line[]} */
+function itching(d, wi, last) {
+  const L = ivyWeek(d, { wi, last, coach: true, tired: (id) => { const a = byId(d, id); if (a) a.fatigue = Math.min(1.6, a.fatigue + 0.05); } });
+  if (L[0]) note(d, L[0], '');
+  return L.map((t) => ({ t }));
+}
 const SORE_SITES = ['calf', 'shin', 'Achilles', 'hamstring', 'foot', 'hip'];
 /** @param {Dynasty} d */
 export function advanceWeek(d) {
@@ -670,6 +677,7 @@ export function advanceWeek(d) {
   }
   rep.tw = CO.teamWorkouts(d, rng, weeks);
   rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
+  rep.news.push(...itching(d, d.wi, d.wi + 1 >= d.sched.length));
   const sh = shapeLine(d, shape);
   if (sh) rep.news.unshift(sh);
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
@@ -895,6 +903,8 @@ export function recordMeet(d, race, meet) {
   if (meet.qualify) lines.push(...xcQualify(d, race, meet, teams, mine));
   xcEntry(d, meet, teams.length, mine, lead);
   busHome(d, race, meet, ours);
+  const itch = ivyRace(d, race, meet, d.team.id);
+  if (itch) lines.push({ t: itch }, ...(d.wi + 1 >= d.sched.length ? itching(d, d.wi + 1, true) : []));
   saveDynasty(d);
   return lines;
 }

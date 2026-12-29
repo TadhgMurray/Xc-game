@@ -27,6 +27,7 @@ import { awardFor } from './ceremony.js';
 export { meetForecastFor };
 import { raced } from './proLife.js';
 import { noteFinish } from './followers.js';
+import { ivyRace } from './ivy.js';
 import { JV_FIELD, inJv, jvTeam, madeSeven, minuteLine, raceName } from './varsity.js';
 import { easyFor } from './easyMeets.js';
 import { isTempo, tempoTeams } from '../sim/easyRace.js';
@@ -297,6 +298,8 @@ export function recordMeet(c, race, meet) {
   c.results[c.season + ':' + meet.key] = entry;
   afterFall(c, meet, how, out.lines);
   noteMeet(c, meet, P, tRes, entry);
+  const itch = ivyRace(c, race, meet, myTeamForRace(c, meet).id);
+  if (itch) out.lines.push(itch);
   saveCareer(c);
   return out;
 }

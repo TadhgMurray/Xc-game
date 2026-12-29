@@ -13,6 +13,7 @@ import { meetKey } from './schedule.js';
 import { lifeWeek, therapyCost, pay } from './proLife.js';
 import { fameWeek, followWeek } from './followers.js';
 import { chaseWeek } from './stillToDo.js';
+import { ivyWeek } from './ivy.js';
 import { CULTURE, distanceFromHome, lifeMorale } from './programs.js';
 import {
   note, saveCareer, current, program, progMods, thisWeek, coachPlanFor, autoPlan, copyAth, proOffer, endPart, meetSkipped,
@@ -161,6 +162,13 @@ function collegeLife(c, cp, report) {
   if (cp?.focus === c.plan.focus && Math.abs(cp.miles - c.plan.miles) <= 5) { a.morale += 0.012; report.coach = true; }
 }
 
+/** a rash from a flooded meet (ivy.js), in the news and the log @param {Career} c */
+function itching(c) {
+  const last = c.wi + 1 >= c.sched.length, say = (/** @type {number} */ wi) => ivyWeek(c, { wi, last, tired: (id) => { if (id === 'me') c.ath.fatigue += 0.05; } }), at = c.ivy?.at === c.wi;
+  const L = at && !last ? [] : say(at ? c.wi + 1 : c.wi);
+  if (L[0]) note(c, L[0]);
+  return L;
+}
 /** @param {Career} c @returns {'ok'|'season-end'} */
 export function nextWeek(c) {
   // coaches read the results every week
@@ -170,7 +178,7 @@ export function nextWeek(c) {
   const done = meet ? chaseWeek(c) : '';
   if (done) { c.news.push(done); note(c, done, 'good'); }
   if (meet) raceLoad(c, meet);
-  c.news.push(...followWeek(c));
+  c.news.push(...followWeek(c), ...itching(c));
   c.wi++;
   c.weeks = (c.weeks ?? 0) + 1; // weeks played, all told (a shared career uses it to tell when a turn is over)
   if (c.wi >= c.sched.length) { endPart(c); return 'season-end'; }
