@@ -385,7 +385,7 @@ function careerProfile(race, st) {
 /** The PR key, place and name of a race. @param {import('./f2types.js').Race} race */
 function raceInfo(race) {
   const trk = !!race.course.track, D = trk ? race.ev ?? race.D : race.D;
-  return { key: race.relay ? null : pbKey(race.course.id, D, trk, wayKey(race.course, D)), where: race.course.name,
+  return { key: race.relay || race.course.own ? null : pbKey(race.course.id, D, trk, wayKey(race.course, D)), where: race.course.name,
     what: race.meetName || `${race.div.short} ${trk ? eventName(D) : xcDist(D)}`.trim() };
 }
 /** @param {import('./f2types.js').Race} race @param {string} mode */

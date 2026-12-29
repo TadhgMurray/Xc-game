@@ -12,6 +12,7 @@ import { fullName } from '../sim/athlete.js';
 import { rateRace, rate, usualDay } from '../sim/rating.js';
 import { wayKey } from '../sim/route.js';
 import { IN_WX, wxOf } from '../sim/forecast.js';
+import { recordOwn } from './ownTimes.js';
 
 /** @typedef {import('./f2types.js').Race} Race */
 /** @typedef {import('./f2types.js').Runner} Runner */
@@ -566,6 +567,7 @@ export function recordRace(race, opts = {}) {
   const out = { lines: [] };
   race._records = out;
   if (race.relay || race.cuts) return out; // (a guillotine race: its own list, game/cutBook.js)
+  if (race.course.own) return Object.assign(out, recordOwn(race, opts.now)); // (a player's own course: its own list)
   const res = race.results().filter((x) => x.r.time != null && isFinite(x.r.time));
   if (!res.length) return out;
   const book = loadBook();

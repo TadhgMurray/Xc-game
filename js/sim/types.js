@@ -87,6 +87,7 @@
  * @property {boolean} [indoor]
  * @property {OvalSpec} [oval] an indoor 200 m oval
  * @property {boolean} [local] a local indoor venue (localIndoor)
+ * @property {import('../game/ownCourse.js').OwnDoc} [own] a player's own course: what it is made from
  * @property {'in'|'out'} [water] which side of the second bend the steeple's water jump is
  */
 

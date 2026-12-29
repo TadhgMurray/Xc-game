@@ -28,7 +28,7 @@ const R1 = (x) => (Math.abs(x) > 0.02 ? Math.round(x * 100) : 0);
 
 /** The races of those that no map was traced for, in one line. @param {Course} c @param {number[]} Ds */
 export function untraced(c, Ds) {
-  const L = c.track ? [] : Ds.filter((D) => !realRace(c, D) && !isLap(c, D)), names = L.map((D) => xcDist(D));
+  const L = c.track || c.own ? [] : Ds.filter((D) => !realRace(c, D) && !isLap(c, D)), names = L.map((D) => xcDist(D));
   if (!L.length) return '';
   const all = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0], past = L.some((D) => D > c.lap), short = L.some((D) => D <= c.lap);
   const way = past && short ? 'laps, or the end of one, up to the finish' : past ? 'laps up to the finish' : 'the end of the lap';

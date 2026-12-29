@@ -21,6 +21,8 @@ const PLACES = {
   Alabama: PIEDMONT, Mississippi: PIEDMONT, Louisiana: GULF, Florida: GULF, Texas: TEXAS, California: COAST_CA, Oregon: RAIN_NW, Washington: RAIN_NW, Idaho: DRY_NW, Montana: DRY_NW, Wyoming: ROCKIES, Colorado: ROCKIES, Utah: ROCKIES, Nevada: DRY_NW,
   'New Mexico': PLAINS, Arizona: DESERT, Hawaii: R('live 80, palm 20', 0), Alaska: R('fir 50, birch 50', -0.8, { low: [6, 'birch'] }), GBR: NORTH_EUROPE, IRL: NORTH_EUROPE, BEL: NORTH_EUROPE, DEN: NORTH_EUROPE, FRA: NORTH_EUROPE,
   POL: R('tall 45, tallpine 30, birch 15, field 10', 0, { low: LOW }), SRB: PO, ITA: PO, ESP: IBERIA, Portugal: IBERIA, AUS: R('gum 100', 0, { south: true, sun: true }), NZL: R('field 42, tall 28, tallpine 18, cypress 12', 0.3, { south: true, low: LOW, mild: true }),
+  // (a player's own course says no more than this: js/game/ownLooks.js)
+  'New England': NEW_ENGLAND, 'The Midwest': LAKES, 'The Plains': PLAINS, 'The South': PIEDMONT, 'The Northwest': RAIN_NW, 'The Rockies': ROCKIES, 'The Desert': DESERT,
   JPN: R('live 45, tallpine 30, tall 25', 0.8, { low: LOW }), UGA: R('live 85, palm 15', 0), CAN: LAKES,
 };
 /** where a course's own corner of it is another country @type {Record<string, Region>} */

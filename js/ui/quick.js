@@ -30,6 +30,7 @@ import { $, $$, $opt, courseOf, DIVS, newAthlete } from './screenTypes.js';
 import { bandPage, footBar, onPage, segButtons } from './pageKit.js';
 import { courseFolds, foldsHtml, foldsOf } from './courseFold.js';
 import { findBox, findCourses, foundLine } from './courseFind.js';
+import { ownCourses } from '../game/ownStore.js';
 
 /** @typedef {typeof import('./raceCode.js')} RaceCode */
 /** @type {RaceCode | null} the code only a race needs, once it is here */ let code = null;
@@ -90,14 +91,14 @@ const courseCard = (c, sel, divKey) => `<button class="ccard ${c.id === sel ? 'o
 const finder = (find) => `<div class="cfind">${findBox('c-find', esc(find))}<span class="muted" id="c-found" role="status"></span></div>`;
 /** only the cards that fit what's typed @param {string} find */
 function sift(find) {
-  const found = findCourses(find), say = $opt('#c-found');
+  const own = ownCourses().length, found = findCourses(find, own > 0), say = $opt('#c-found');
   for (const b of $$('.ccard[data-course]')) {
     const was = b.hidden, cv = b.querySelector('canvas');
     b.hidden = !!found && !found.has(String(b.dataset.course));
     // (its turn to be painted came while it was put away, which leaves it blank: painted now)
     if (was && !b.hidden && cv && !cv.width) { delete cv.dataset.painted; thumbObs?.observe(cv); }
   }
-  if (say) say.textContent = foundLine(find, found);
+  if (say) say.textContent = foundLine(find, found, own);
 }
 /** Enter in the search takes the first course found @param {KeyboardEvent} e @param {HTMLElement} t @param {string} find */
 function firstFound(e, t, find) {
@@ -133,7 +134,7 @@ const paintCourseThumbs = () => {
     const t0 = performance.now();
     while ((rating || rateQueue.length) && performance.now() - t0 < 8) {
       if (!rating) {
-        const el = rateQueue.shift(), c = COURSES.find((x) => x.id === el?.dataset.crate);
+        const el = rateQueue.shift(), c = courseOf(el?.dataset.crate ?? '');
         if (!el?.isConnected || el.innerHTML || !c) continue;
         rating = { el, g: cardRatingSteps(c, Number(el.dataset.d)) };
       }
@@ -355,7 +356,7 @@ export function quickRace(app, preset = {}) {
     const seg = (/** @type {string} */ k, /** @type {string} */ label, /** @type {[string | number, string][]} */ opts) => `<div><span class="label">${label}</span><div class="seg" data-k="${k}">${opts.map(([v, txt]) => `<button data-v="${v}" class="${String(v) === String(st[/** @type {keyof QuickState} */ (k)]) ? 'on' : ''}">${txt}</button>`).join('')}</div></div>`;
     const evBtns = (/** @type {(string | number)[]} */ xs, /** @type {(x: any) => string} */ txt, /** @type {(x: any) => string} */ title) => xs.map((d) => `<button data-v="${d}" class="${ev === String(d) ? 'on' : ''}"${title(d)}>${txt(d)}</button>`).join('');
     // (another course picked, or a setting that says nothing on the cards: the same cards, their maps drawn already)
-    const cards = trk ? 'track' : `xc ${st.div}`, same = cards === cardsOf && app.pageKey === 'quick' && !!$opt('#scr-page.on .q-courses'), rows = foldsOf(trk);
+    const cards = trk ? 'track' : `xc ${st.div}`, same = cards === cardsOf && app.pageKey === 'quick' && !!$opt('#scr-page.on .q-courses'), rows = foldsOf(trk, trk ? [] : ownCourses());
     if (cards.slice(0, 2) !== cardsOf.slice(0, 2)) { open.clear(); find = ''; }
     cardsOf = cards;
     const strs = Object.entries(STRENGTHS).filter(([, t]) => trk || !t.track);
@@ -365,7 +366,7 @@ export function quickRace(app, preset = {}) {
       pageCls: 'q-page', screen: 'quick',
       foot: footBar(esc(String(place)), esc(line), `<button class="btn go" id="q-go"${going ? ' aria-busy="true"' : ''}>${going ? WAIT : GO}</button>`),
       bandStyle: courseLook(courseOf(trk ? st.track : st.course)),
-      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : finder(find)}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
+      body: `<div class="q-courses">${same ? '' : `<div class="seg" data-k="kind"><button data-v="xc" class="${trk ? '' : 'on'}">Cross country</button><button data-v="track" class="${trk ? 'on' : ''}">Track</button></div><span class="label">${trk ? 'Your stadium' : 'Your course'}</span><div class="q-picked"></div><span class="label q-more">Pick another</span>${trk ? '' : `${finder(find)}<div class="btn-row q-own"><button class="btn small" data-nav="creator">${ownCourses().length ? 'Your courses' : 'Make your own course'}</button></div>`}${foldsHtml(rows, trk ? 'track' : 'course')}`}</div>
         <div class="q-set">
           <div style="display:grid;gap:18px;align-content:start">${seg('div', 'Division', Object.entries(DIVS).map(([k, d]) => [k, esc(d.short)]))}
             ${trk ? `<div><span class="label">Event</span><div class="seg" data-k="event">${evBtns(evs, evShort, (d) => ` title="${eventName(d)}"`)}</div></div><div><span class="label">Relays</span><div class="seg" data-k="event">${evBtns(rels, relayShort, () => '')}</div></div>` : ''}
@@ -406,6 +407,7 @@ export function quickRace(app, preset = {}) {
   onPage({ click: (b) => {
     const { nav, course, track, v, fold } = b.dataset, grp = b.closest('[data-k]');
     if (nav === 'home') return app.home();
+    if (nav === 'creator') { clearTimeout(early); void import('./creator.js').then((m) => m.creatorHome(app)).catch((e) => app.toast(`The creator couldn't be opened. ${e?.message ?? ''}`)); return; }
     if (fold) return folds?.toggle(fold);
     if (course || track) {
       readNames(st, page); st.name = typed().trim() || st.name;
@@ -629,7 +631,7 @@ export function atlas(app, sel = 'vcp') {
       body: `<div class="grid2" style="align-items:start">
         <div style="background:${c.theme.grass};position:relative;aspect-ratio:1/0.86"><canvas id="a-map" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>
         <div><h3 style="font-size:clamp(36px,4.6vw,52px);font-weight:800;margin:0 0 2px">${esc(c.name)}</h3><div class="muted" style="font-size:18px">${esc(c.place)}, ${esc(c.region)}</div>
-          <p style="font-size:17px">${esc(c.blurb)}</p><p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p><p class="muted" style="font-size:13px">${src}</p>
+          <p style="font-size:17px">${esc(c.blurb)}</p>${c.own ? '' : `<p class="muted" style="font-size:15px">Known for: ${esc(c.meets)}</p><p class="muted" style="font-size:13px">${src}</p>`}
           ${real ? `<span class="label">Race</span><div class="seg" data-k="dist" style="margin-bottom:8px">${rates.map((x) => `<button data-dist="${x.D}" class="${x === cr ? 'on' : ''}">${esc(xcDist(x.D))}</button>`).join('')}</div>` : ''}${real ? routeLine(lap, cr.D) : noMap && `<p class="about muted">${esc(noMap)}</p>`}
           <div class="meters" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="meter"><span class="label">Lap</span><div class="v">${(lap.lap / 1000).toFixed(2)} km</div></div><div class="meter"><span class="label">Climb</span><div class="v">${st.gain} m</div></div><div class="meter" title="How much slower than a flat 400 m track, for a 15:00 5K runner"><span class="label">Rating</span><div class="v">${secText(cr.sec5k)}<small style="font-size:14px"> /5K</small></div></div><div class="meter"><span class="label">Race day</span><div class="v">${c.temp}°C</div></div></div>
           <p class="rate-parts">A ${fmtTime(REF5K, 0)} track runner runs <b>${fmtTime(REF5K + cr.sec5k, 0)}</b> here. ${parts.length ? `${esc(parts.join(', ').replace(/^./, (m) => m.toUpperCase()))}.` : ''}</p>
@@ -648,15 +650,15 @@ export function atlas(app, sel = 'vcp') {
       if (prof) drawProfile(prof, { course: c, labels: true, axis: true, surface: true, bg: '#0c0d0c' });
     });
     if (same) { for (const b of $$('.a-all .ccard')) b.classList.toggle('on', b.dataset.course === sel); return; }
-    const el = $('.a-all .courses');
+    const el = $('.a-all .courses'), all = [...ownCourses(), ...COURSES];
     const cards = (/** @type {number} */ n) => {
       if (!el.isConnected) return;
       const at = el.childElementCount;
-      el.insertAdjacentHTML('beforeend', COURSES.slice(at, at + n).map((c) => courseCard(c, sel, 'hsB')).join(''));
-      if (at + n < COURSES.length) setTimeout(cards, 0, n); else { paintCourseThumbs(); sift(find); }
+      el.insertAdjacentHTML('beforeend', all.slice(at, at + n).map((c) => courseCard(c, sel, 'hsB')).join(''));
+      if (at + n < all.length) setTimeout(cards, 0, n); else { paintCourseThumbs(); sift(find); }
     };
     // (178 cards, further down than the page shows: once its first picture is up, a few rows at a time, as they were a third of the wait for it)
-    if ($('.a-all').getBoundingClientRect().top < window.innerHeight) cards(COURSES.length); else requestAnimationFrame(() => { setTimeout(cards, 0, 30); });
+    if ($('.a-all').getBoundingClientRect().top < window.innerHeight) cards(all.length); else requestAnimationFrame(() => { setTimeout(cards, 0, 30); });
   };
   render();
   onPage({ click: (b) => {

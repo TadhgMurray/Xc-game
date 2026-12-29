@@ -44,6 +44,13 @@ async function ready(n) {
   };
   go();
 }
+/** the player's own courses sent with their races, by id @type {Map<string, any>} */ const OWNS = new Map();
+/** one known here by its id too: its land is made here (render/ownLand.js) @param {any} c */
+async function own(c) {
+  if (!c?.own) return;
+  const [{ OWN }, { known }] = await Promise.all([import('./data/courses.js'), import('./game/ownCourse.js')]);
+  known(c); OWNS.set(c.id, c); OWN.get = (id) => OWNS.get(id);
+}
 const settle = (/** @type {Record<string, string | null>} */ kept) => { for (const [k, v] of Object.entries(kept)) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
 
 /** what the page asks, one after another (some wait for code) @type {Record<string, (m: any) => unknown>} */
@@ -59,6 +66,7 @@ const DO = {
    * @param {{ course: any, D: number, n: number, hour: import('./data/hours.js').Hour, wx?: import('./data/climate.js').WxKind | null }} m */
   async ahead({ course, D, n, hour, wx }) {
     const [{ preloadChase }, , , , { aheadOf }, { loadLidar }] = await code;
+    await own(course);
     if (scene) return;
     loadLidar(course.id); preloadChase(); aheadOf(course, D, n, hour, wx);
   },
@@ -72,6 +80,7 @@ const DO = {
   async start(m) {
     const [{ Scene }, pk, { VIEW }, , { stopAhead }, , , { dropBaked, lookedAt }] = await code;
     P = pk; look = VIEW;
+    await own(m.q.course);
     stopAhead(); settle(m.kept);
     early = m.early; bar = m.bar || bar;
     if (early) dropBaked(m.q.course.id);
@@ -90,6 +99,7 @@ const DO = {
   async split(m) {
     const [{ Scene }, pk, { VIEW }] = await code;
     P = pk; look = VIEW; settle(m.kept);
+    await own(m.q.course);
     Object.assign(globalThis, { devicePixelRatio: m.dpr, innerWidth: m.win[0], innerHeight: m.win[1] });
     race = P.raceFrom(m.q);
     views = m.views.map(({ cv, W, H, bar: b, view, eyes, art, clouds, ...o }) => {

@@ -12,7 +12,7 @@ export function gameChecks({ courseById, DIVISIONS, eventsFor }) {
   /** @param {unknown} k @returns {k is DivKey} */
   const isDiv = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(DIVISIONS, k);
   return {
-    course: (id) => { const c = courseById(id); return !!c && !c.track; },
+    course: (id) => { const c = courseById(id); return !!c && !c.track && !c.own; },
     track: (id) => !!courseById(id)?.track,
     div: isDiv,
     event: (div, place, D) => eventsFor(DIVISIONS[div].tier, courseById(place)).includes(D),

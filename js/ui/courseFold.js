@@ -13,8 +13,8 @@ import { plural } from './pageKit.js';
 const ROWS = [['Northeast', ['Northeast']], ['South', ['South', 'Southeast', 'Southwest']], ['Midwest', ['Midwest']], ['West', ['West', 'Northwest', 'Mountain']], ['Canada', ['Canada']],
   ['Europe', ['Europe']], ['Africa, Asia, Pacific', ['Africa', 'Asia', 'Pacific']]];
 
-/** @param {boolean} trk @returns {Fold[]} */
-export function foldsOf(trk) {
+/** @param {boolean} trk @param {Course[]} [own] those of the player's own @returns {Fold[]} */
+export function foldsOf(trk, own = /** @type {Course[]} */ ([])) {
   if (trk) {
     const all = /** @type {Course[]} */ (TRACKS), out = all.filter((c) => !c.indoor), usa = out.filter((c) => c.country === 'USA');
     return [{ k: 'us', label: 'Outdoors, United States', list: usa }, { k: 'abroad', label: 'Outdoors, Europe', list: out.filter((c) => !usa.includes(c)) }, { k: 'in', label: 'Indoors', list: all.filter((c) => c.indoor) }].filter((f) => f.list.length);
@@ -23,7 +23,7 @@ export function foldsOf(trk) {
   // (a region added since, which no row has: one of its own, so no course can go missing)
   const rest = COURSES.filter((c) => !ROWS.some(([, rs]) => rs.includes(c.region ?? '')));
   for (const r of new Set(rest.map((c) => c.region ?? 'Elsewhere'))) rows.push({ k: r.toLowerCase(), label: r, list: rest.filter((c) => (c.region ?? 'Elsewhere') === r) });
-  return rows.filter((f) => f.list.length);
+  return [{ k: 'own', label: 'Your courses', list: own }, ...rows].filter((f) => f.list.length);
 }
 
 /** a row's own line: the first of its courses @param {Fold} f */
@@ -61,8 +61,8 @@ export function courseFolds(root, { folds, open, sel, card, shown }) {
     },
     /** what's typed: its finds in place of the rows, and the rows shut again once it's cleared @param {string} find */
     sift(find) {
-      const hits = findCourses(find), say = root.querySelector('#c-found');
-      if (say) say.textContent = foundLine(find, hits);
+      const own = folds.find((f) => f.k === 'own')?.list.length ?? 0, hits = findCourses(find, own > 0), say = root.querySelector('#c-found');
+      if (say) say.textContent = foundLine(find, hits, own);
       if (hits && open.size) { for (const f of folds) if (open.has(f.k)) set(f, false); open.clear(); }
       found.hidden = !hits; rows.hidden = !!hits;
       found.replaceChildren(...(hits ? folds.flatMap((f) => f.list).filter((c) => hits.has(c.id)).map(cardOf) : []));

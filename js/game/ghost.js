@@ -7,6 +7,7 @@
 
 import { store, clamp, fmtTime, gapS } from '../util.js';
 import { activeProfile } from './profiles.js';
+import { timesId } from '../data/courses.js';
 import { wayKey } from '../sim/route.js';
 import { recordFor, recordText } from '../data/courseRecords.js';
 
@@ -33,7 +34,7 @@ export const ghostOn = () => ghostSet() !== 'off';
 export const setGhost = (v) => store.set('harrier.ghost', v);
 
 /** whose run, on which course, in which division and event @param {Race} race */
-const keyOf = (race) => [activeProfile().id, race.course.id, race.divKey, race.ev ?? Math.round(race.D)].join('|') + wayKey(race.course, race.D); // (on a real route: not the old one's)
+const keyOf = (race) => [activeProfile().id, timesId(race.course.id), race.divKey, race.ev ?? Math.round(race.D)].join('|') + wayKey(race.course, race.D); // (on a real route: not the old one's)
 /** @param {unknown} a @returns {a is number[]} */
 const nums = (a) => Array.isArray(a) && a.length === N && a.every((x) => Number.isFinite(x));
 /** @param {any} g @returns {g is Run} */

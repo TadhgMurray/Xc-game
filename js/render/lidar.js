@@ -12,6 +12,7 @@ import { moreGround } from '../data/paved.js';
 import { FENCES_OF } from '../data/fences.js';
 import { MAPPED_OF } from '../data/mapped.js';
 import { Corners, Indices } from './corners.js';
+import { OWN } from '../data/courses.js';
 
 /** @typedef {{ roads: any[][], blds: number[][], rails?: number[][], water?: number[][], decks?: number[][], fences?: any[][], mapped?: { WAYS: any[][], AREAS: any[][], LINES: any[][], THINGS: any[][] } }} OsmFeat the roads, buildings, railroads and open water around a venue, and the planks over it (chase.js planks) (js/data/osm, tools/lidar/osmfeat.py) */
 /** @typedef {{ x0: number, y0: number, z0: number, step: number, nx: number, ny: number, H: Float32Array,
@@ -953,8 +954,16 @@ export function decodeOsmBin(u) {
 }
 const canBin = () => typeof fetch === 'function' && typeof DecompressionStream === 'function' && typeof document !== 'undefined';
 
+/** the same for a player's own course: its land is made from what they drew (ownLand.js) @param {string} id */
+function loadOwn(id) {
+  if (PEND.has(id) || !OWN.get(id)) return;
+  if (DONE.has(id)) { const v = DONE.get(id); DONE.delete(id); DONE.set(id, /** @type {Lidar | null} */ (v)); return; }
+  PEND.set(id, import('./ownLand.js').then(({ landOf }) => { if (!RAW.has(id)) RAW.set(id, landOf(/** @type {import('../sim/types.js').Course} */ (OWN.get(id)))); unpack(id, null); })
+    .catch((e) => { console.warn('own land', e); DONE.set(id, null); }).finally(() => PEND.delete(id)));
+}
 /** start loading a venue's LiDAR (no-op without one) @param {string} id */
 export function loadLidar(id) {
+  if (id?.startsWith('own_')) { loadOwn(id); return; }
   const h = HAS[id];
   if (!h || PEND.has(id)) return;
   if (DONE.has(id)) { const v = DONE.get(id); DONE.delete(id); DONE.set(id, /** @type {Lidar | null} */ (v)); return; } // (now the most recent)

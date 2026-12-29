@@ -29,7 +29,7 @@ const markOf = (lines, won) => MARKS.find((m) => (m === 'PR' || won) && lines.so
  */
 export function toShare(race, { myTeam = null, focus = null, lines = [], title, tape = null, note = null }) {
   const div = race.divKey, res = race.results(), what = whatOf(title, race.course.name), H = race.humans.filter((r) => r.time != null), of = race.runners.length;
-  if (!Object.hasOwn(DIVISIONS, div) || !res.length) return null;
+  if (!Object.hasOwn(DIVISIONS, div) || !res.length || race.course.own) return null; // (a course of the player's own: its page has a link to it)
   const base = { c: race.course.id, div, D: race.ev && typeof race.ev === 'number' ? race.ev : race.D, what };
   const mine = race.online ? yours(race) : [...H].sort((a, b) => a.place - b.place)[0] ?? focus, teams = teamScores(race);
   if (race.relay) {

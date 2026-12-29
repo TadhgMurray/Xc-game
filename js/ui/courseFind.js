@@ -1,6 +1,6 @@
 // Finding a course by what's typed: its name, its place, or the meets held there. (Quick race, the atlas, online races.)
 
-import { COURSES } from '../data/courses.js';
+import { COURSES, OWN } from '../data/courses.js';
 
 /** @typedef {{ names: string[], whole: string, all: string[] }} Entry a course's words: its name and place's, its name run
  * together, and those and its meets' */
@@ -42,20 +42,21 @@ function entries() {
 /**
  * The courses that q finds, or null where nothing is typed (all of them). Every word typed has to begin one of a course's.
  * Names and places come first: a meet is looked for only where no name or place fits.
- * @param {string} q @returns {Set<string> | null}
+ * @param {string} q @param {boolean} [own] the player's own too @returns {Set<string> | null}
  */
-export function findCourses(q) {
+export function findCourses(q, own = false) {
   const typed = words(q.replace(/united states( of america)?/i, 'usa')), run = typed.join('');
   if (!typed.length) return null;
   const has = (/** @type {string[]} */ ws) => typed.every((t) => ws.some((w) => w.startsWith(t) || (t.length > 3 && t.endsWith('s') && w === t.slice(0, -1))));
-  const all = [...entries()], named = all.filter(([, e]) => has(e.names) || (run.length > 2 && e.whole.startsWith(run)));
+  const mine = (own ? OWN.list() : []).map((c) => { const names = more(words(`${c.name} ${c.place} my own your courses`)); return /** @type {[string, Entry]} */ ([c.id, { names, whole: words(c.name).join(''), all: names }]); });
+  const all = [...mine, ...entries()], named = all.filter(([, e]) => has(e.names) || (run.length > 2 && e.whole.startsWith(run)));
   return new Set((named.length ? named : all.filter(([, e]) => has(e.all))).map(([id]) => id));
 }
-/** how the search came out, said beside it @param {string} q @param {Set<string> | null} found */
-export function foundLine(q, found) {
+/** how the search came out, said beside it @param {string} q @param {Set<string> | null} found @param {number} [own] how many of the player's own were looked through too */
+export function foundLine(q, found, own = 0) {
   if (!found) return `${COURSES.length} courses`;
   if (!found.size) return `No course fits “${q.trim()}”. Try a state, a country or a meet.`;
-  return `${found.size} of ${COURSES.length} courses`;
+  return `${found.size} of ${COURSES.length + own} courses`;
 }
 /** the box itself @param {string} id @param {string} q what's in it, made safe */
 export const findBox = (id, q = '') => `<input type="search" id="${id}" value="${q}" placeholder="Search by name, state or meet" aria-label="Search for a course" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">`;
