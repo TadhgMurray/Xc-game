@@ -45,6 +45,7 @@ const o={mode:'runner',vp:'phone',sex:'M',talent:'prospect',max:'900',out:'out',
   const flash=await text('#flash');if(flash)log.write('FLASH '+flash.replace(/\n+/g,'\n  ')+'\n');
   const dec=await pg.evaluate(()=>[...document.querySelectorAll('.decide:not(.warm)')].map(x=>x.innerText.replace(/\n+/g,' / ')));
   if(dec.length)log.write('DECIDE '+dec.join('\n  ')+'\n');
+  await pg.waitForFunction(()=>!document.querySelector('[data-lock]'),null,{timeout:60000}).catch(()=>{}); // (a race being run out: nothing behind its card can be pressed)
   const modal=await pg.evaluate(()=>{const m=document.querySelector('#modal');return m&&!m.hidden?m.innerText:'';});
   if(modal){log.write('MODAL '+modal+'\n');}
   const kind=k.replace(/[0-9]+/g,'#').slice(0,60);

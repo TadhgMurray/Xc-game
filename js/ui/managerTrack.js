@@ -328,7 +328,7 @@ const fresh = (n) => `${n} ${n === 1 ? 'freshman' : 'freshmen'}`;
 /** @param {number} i */
 function interestColor(i) { if (i > 0.6) return 'var(--turf)'; return i > 0.35 ? 'var(--gold)' : 'var(--flag)'; }
 /** @param {Ath} p @param {boolean} [small] on a phone */
-const interestBar = (p, small = false) => `<span class="bar" style="display:inline-block;width:${small ? 36 : 70}px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColor(p.interest ?? 0)}"></i></span> ${Math.round((p.interest ?? 0) * 100)}%`;
+const interestBar = (p, small = false) => `<span class="bar" style="display:inline-block;width:${small ? 36 : 70}px;height:8px;background:var(--chalk);overflow:hidden;vertical-align:middle"><i style="display:block;height:100%;width:${(p.interest ?? 0) * 100}%;background:${interestColor(p.interest ?? 0)}"></i></span>${small ? '<br>' : ' '}${Math.round((p.interest ?? 0) * 100)}%`;
 /** @param {Dynasty} d @param {Ath} p */
 function prospectStatus(d, p) {
   if (p.committed) return '<span class="tag green">Committed</span>';
@@ -353,7 +353,7 @@ export function prospectTable(d, list) {
     if (isC) return prospectStatus(d, p);
     return pick ? `<button class="btn small ${p.offered ? 'dark' : ''}" data-offer="${p.id}">${p.offered ? 'Keeping' : 'Keep'}</button>` : '';
   };
-  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td class="nowrap">${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r">${ovr(p.a)}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
+  const row = (/** @type {Ath} */ p) => `<tr class="${p.offered || p.committed ? 'mine' : ''}${p.gone ? ' muted' : ''}"><td><b>${esc(fullName(p))}</b>${p.tr ? ` <span class="tag" title="In the transfer portal">Transfer, ${D.yrLabel(p.yr)}</span>` : ''}${under && act(p) ? `<div class="act-in">${act(p)}</div>` : ''}</td>${isC ? `<td>${interestBar(p, under)}</td>` : ''}<td class="r num">${CO.shapeText(p)}</td><td class="r">${ovr(p.a)}</td>${isC ? `<td>${esc(p.from ?? '')}</td>` : ''}<td class="r num"><b>${CO.mpw(p)}</b></td>${ATTRS.slice(0, 4).map((x) => `<td class="r">${Math.round(p.a[x.k])}</td>`).join('')}${under ? '' : `<td style="white-space:nowrap">${act(p)}</td>`}</tr>`;
   /** @type {(string | [string, string])[]} */
   const cols = ['Name', ...(isC ? ['Interest'] : []), ['5K now', 'class="r"'], ['OVR', 'class="r"'], ...(isC ? ['From'] : []), ['MPW', 'class="r" title="Miles a week this summer"'], ...ATTRS.slice(0, 4).map((x) => /** @type {[string, string]} */ ([x.short, 'class="r"'])), ...(under ? [] : [''])];
   const sorts = [['ovr', 'Ready now'], ['fast', '5K'], ['mpw', 'Miles'], ...(isC ? [['int', 'Interest']] : [])];
