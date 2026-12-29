@@ -367,3 +367,4 @@ await import('./office.test.js');
 await import('./proClub.test.js');
 await import('./coachJob.test.js');
 await import('./careerRoads.test.js');
+await import('./clubhouse.test.js');
