@@ -189,6 +189,7 @@ test('track: the big meets are in their real stadiums', () => {
   K.goToCollege(c, K.collegeOffers(c)[0]);
   c.wi = c.sched.length; c.colSeasons = 3; K.endSeason(c);
   K.turnPro(c);
+  c.history.push(/** @type {any} */ ({ s: c.season, tier: 'pro', track: true, event: 5000, time: 785, place: 3 })); // (the Diamond League asks for a time)
   c.wi = c.sched.length; T.startTrack(c, [5000]);
   const pro = c.sched.filter((e) => e.type === 'meet').map((e) => e.meet.course);
   for (const id of ['stanford', 'icahn', 'bislett', 'louis2', 'letzigrund']) assert.ok(pro.includes(id), id);
