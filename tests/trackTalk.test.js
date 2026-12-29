@@ -9,8 +9,8 @@ const { HS_TEAMS } = await import('../js/data/names.js'), { RNG } = await import
 function atMeet(seed) {
   const r = new RNG(seed), keep = Math.random; Math.random = () => r.next();
   const d = /** @type {any} */ (M.newDynasty(/** @type {any} */ ({ tier: 'hs', sex: 'F', region: 'Midwest', team: HS_TEAMS.Midwest[0], build: 'contender', coach: 'C' }))); Math.random = keep;
-  TM.startPart(d, 'outdoor');
-  for (let i = 0; i < 20; i++) { const e = M.current(d); M.advanceWeek(d); if (e?.type === 'meet' && TM.hasEntries(d, /** @type {any} */ (e.meet))) return { d, meet: e.meet }; M.nextWeek(d); }
+  while (d.phase !== 'season') M.nextWeek(d); d.wi = d.sched.length; assert.ok(TM.startPart(d, 'outdoor'));
+  for (let i = 0; i < 20; i++) { const e = M.current(d); M.advanceWeek(d); if (e?.type === 'meet' && e.meet.track && TM.hasEntries(d, /** @type {any} */ (e.meet))) return { d, meet: e.meet }; M.nextWeek(d); }
   throw new Error('no meet');
 }
 const plain = (/** @type {string} */ t) => assert.doesNotMatch(t, /undefined|NaN|null|[\u2013\u2014{}]/, t);
@@ -38,5 +38,5 @@ test('a race close by wants legs kept moving, one later wants them up', () => {
 });
 test('there are words for every way a race can go', () => {
   for (const k of /** @type {(keyof typeof OFF)[]} */ (Object.keys(OFF))) { assert.ok(OFF[k].length >= 5 && TOLD[k].length >= 2); [...OFF[k], ...TOLD[k]].forEach(plain); }
-  for (const W of [BACK.good, BACK.bad]) for (const L of Object.values(W)) assert.ok(new Set(L).size >= 4);
+  for (const W of [BACK.good, BACK.ok, BACK.bad]) for (const L of Object.values(W)) assert.ok(new Set(L).size >= 4);
 });

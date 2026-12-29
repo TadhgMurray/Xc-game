@@ -60,7 +60,7 @@ export function afterRace(d, meet, race) {
   const list = race.results().flatMap((x) => {
     const a = d.roster.find((m) => m.id === x.r.ath.id);
     if (!a || !slot.ids.includes(a.id) || x.r.time == null || tm.spoke?.includes(a.id)) return [];
-    const how = howOf(x, !!tm.done[slot.k]?.rows?.find((r) => r.id === a.id)?.pr, race, a), W = BACK[GOOD.has(how) ? 'good' : 'bad'];
+    const row = tm.done[slot.k]?.rows?.find((r) => r.id === a.id), how = howOf(x, !!row?.pr && !row.first, race, a), W = BACK[how === 'ok' ? 'ok' : GOOD.has(how) ? 'good' : 'bad'];
     const nx = tm.races.filter((r) => !tm.done[r.k] && r.ids.includes(a.id)).map((r) => ({ ev: r.relay ?? r.ev ?? 0, gap: startOf(meet, d.tier, r.relay ?? r.ev ?? 0) - at })).filter((r) => r.gap > 0 && r.gap < 600).sort((p, q) => p.gap - q.gap)[0] ?? null;
     /** @type {[Kind, string[]][]} */
     const L = [['lift', W.lift], ['push', W.push], ['ask', W.ask], ...(/** @type {[Kind, string[]][]} */ (nx ? [['jog', BACK.jog], ['sit', BACK.sit]] : [['cool', BACK.cool]])), ['none', BACK.none]];

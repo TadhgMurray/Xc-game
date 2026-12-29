@@ -56,7 +56,7 @@ export { partHonors, closePart, honorsFor, honorText } from './managerHonours.js
  * @typedef {import('./manager.js').DMeet} DMeet
  * @typedef {{ k: string, ev: number, ids: string[], relay?: undefined }
  *   | { k: string, relay: string, ids: string[], ev?: undefined }} Slot a race of the meet: an event or a relay
- * @typedef {{ id: string, place: number, time: number, pr: boolean }} DoneRow
+ * @typedef {{ id: string, place: number, time: number, pr: boolean, first?: boolean }} DoneRow `first`: their first race at it
  * @typedef {{ rows?: DoneRow[], place?: number | null, time?: number | null, of?: number }} SlotDone
  * @typedef {{ s: number, wi: number, part: Part | undefined, key: string, races: Slot[],
  *   why: Partial<Record<string, string>>, form: Partial<Record<string, number>>,
@@ -483,7 +483,7 @@ function recordRunner(d, meet, race, a, { ev, place, time, of, r, rows }) {
   T.applyTrackRaceEffects(a, race, ev, place);
   const rk = `${d.part === 'indoor' ? 'i' : 'o'}:${ev}`;
   const broke = programRecord(d, rk, { time, name: nm, s: d.season, meet: meet.name });
-  rows.push({ id: a.id, place, time, pr: !!h.pr });
+  rows.push({ id: a.id, place, time, pr: !!h.pr, ...(prev ? {} : { first: true }) });
   const at = isRedshirt(d, a) ? place : T.confPlace(race, ownConf(d, meet), place);
   if (at !== place) h.cp = at;
   if (meet.champ && at === 1) title(d, `${meet.name}: ${nm}, ${eventName(ev)}`);
