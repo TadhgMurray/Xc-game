@@ -249,6 +249,7 @@ export class Race {
     this.passT = new Float32Array(Math.ceil(this.D / 5) + 3).fill(-1);
     this.splitAt = splitPoints(course, this.track);
     this.bellRung = false;
+    /** @type {import('./sprintRace.js').SprintRace|null} a sprint: itself (sprintRace.js) */ this.sprint = null;
     // set by the modes that run a race, after it is made
     /** @type {boolean|undefined} a quick multiplayer race (ui/quickMulti.js) */ this.multi = undefined;
     /** @type {boolean|undefined} an online race (ui/lobby.js) */ this.online = undefined;
@@ -319,7 +320,7 @@ export class Race {
       // kinds of thing to the browser, none of them the kind the race's code was made fast for before the gun, raceWarm.js)
       vl: undefined, dep: undefined, _ord: undefined, _sx: undefined, _sy: undefined, _stT: undefined,
       // your steering and your way down a hill; a guillotine race's and a steeplechase's
-      steerT: undefined, roll: undefined, out: undefined, nj: undefined, jmp: undefined, jumps: undefined, wet: undefined, blindJump: undefined, blindLogT: undefined, jumpFalls: undefined, tap: undefined, taps: undefined,
+      steerT: undefined, roll: undefined, out: undefined, nj: undefined, tp: undefined, lane: undefined, jmp: undefined, jumps: undefined, wet: undefined, blindJump: undefined, blindLogT: undefined, jumpFalls: undefined, tap: undefined, taps: undefined,
     };
   }
 

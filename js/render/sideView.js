@@ -4,6 +4,7 @@
 
 import { sideSnow, ropeHex } from './snow.js';
 import { underRoof } from './barn.js';
+import { sprintArt } from './sprintArt.js';
 import { trackColor } from './xcTracks.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { sideCoach } from './coachFigure.js';
@@ -764,6 +765,7 @@ function balesIn(sc, s0, s1) {
       bales.push({ s: f.at + (H1(i, 152 + f.at) - 0.5) * 0.25, dep: l, k: Math.round(l * 7 + f.at) });
     }
   }
+  if (race.sprint) bales.push(...(sprintArt.beside?.(sc, s0, s1) ?? []));
   if (race.steeple) bales.push(...sideItems(sc, s0, s1)); // steeplechase barriers, sorted the same way
   if (isXc(sc)) bales.push(...sideCourseItems(sc, s0, s1)); // the team flags behind the start boxes
   return bales.sort((a, b) => b.dep - a.dep);

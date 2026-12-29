@@ -400,8 +400,8 @@ export function handoffs(d, ids) {
 }
 
 // --- a meet ----------------------------------------------------------------------------------
-/** @param {TfTeam} d @param {Meet} meet @param {Record<string, string[]>} entries @param {number} salt */
-function simulate(d, meet, entries, salt) {
+/** @param {TfTeam} d @param {Meet} meet @param {Record<string, string[]>} entries @param {number} salt @param {M.Kept[]} [keep] */
+function simulate(d, meet, entries, salt, keep) {
   const rng = new RNG(hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`));
   /** @type {Parameters<typeof teamMeet>[0]['mine']} */
   const mine = {};
@@ -414,7 +414,7 @@ function simulate(d, meet, entries, salt) {
     } else mine[ev] = ks.map((k) => ({ ath: { ...inField(k), tf: k.tf }, level: k.g === 'dist' ? levelIn(k, Number(ev)) + rng.normal(0, 1) : undefined }));
   }
   const teams = teamsFor(d, meet);
-  return teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: M.stateOf(d, meet), teams, seed: hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`), divKey: divKey(d), myTeam: d.team.id, mine });
+  return teamMeet({ tier: d.tier, sex: d.sex, indoor: !!meet.indoor, state: M.stateOf(d, meet), teams, seed: hashStr(`${d.seed}:${d.season}:${meet.key}:${salt}`), divKey: divKey(d), myTeam: d.team.id, mine, keep });
 }
 /** What your entries should score, on paper. @param {TfTeam} d @param {Meet} meet @returns {{ pts: number, place: number, of: number }} pts: your own group's; place: the team's */
 export function onPaper(d, meet) {
@@ -438,17 +438,19 @@ function teamsFor(d, meet) {
 /** Is it a meet scored as a team? @param {Meet} meet */
 export const scored = (meet) => TEAM_MEETS.includes(meet.key);
 
-/** The whole meet at once, with your entries. @param {TfTeam} d @returns {{ result: Result, lines: Line[] }} */
+/** The whole meet at once, with your entries. kept: each event as it went, to be watched (tfWatch.js). @param {TfTeam} d @returns {{ result: Result, lines: Line[], entries: Record<string, string[]>, kept: M.Kept[] }} */
 export function runMeet(d) {
   const meet = meetNow(d);
   if (!meet) throw new Error('no meet this week');
   const entries = entriesNow(d, meet), c = asCareer(d);
   /** @type {Row[]} */
   const rows = [];
+  /** @type {M.Kept[]} */
+  const kept = [];
   /** @type {ReturnType<typeof teamMeet> | null} */
   let team = null;
   if (scored(meet)) {
-    team = simulate(d, meet, entries, 0);
+    team = simulate(d, meet, entries, 0, kept);
     for (const { ev, own } of team.events) for (const r of own) rows.push({ ev, id: String(r.id), place: r.place, of: r.of, pts: r.pts, ...(r.time != null ? { time: r.time } : {}), ...(r.mark != null ? { mark: r.mark } : {}) });
   } else {
     for (const [key, ids] of Object.entries(entries)) {
@@ -458,7 +460,7 @@ export function runMeet(d) {
       const ev = Number(key);
       if (ks[0].g === 'dist' && evGroup(ev) === 'dist') { rows.push(...distAt(d, meet, ev, ks)); continue; }
       const field = [...ks.map(inField), ...M.fieldFor({ ...c, grp: /** @type {Grp} */ (evGroup(ev) === 'dist' ? 'spr' : evGroup(ev)) }, meet, ev).slice(0, Math.max(6, M.fieldSize(meet, ev) - ks.length))];
-      const res = M.runEvent({ ...c, wi: d.wi }, meet, ev, { me: null, others: field });
+      const res = M.runEvent({ ...c, wi: d.wi }, meet, ev, { me: null, others: field, keep: kept });
       for (const r of res.rows) { const k = ks[r.i]; if (r.i < ks.length && r.place) rows.push({ ev, id: k.id, place: r.place, of: res.rows.length, ...(r.time != null ? { time: r.time } : {}), ...(r.mark != null ? { mark: r.mark } : {}), .../** @type {any} */ (r.wind != null ? { w: r.wind } : {}) }); }
     }
   }
@@ -476,7 +478,7 @@ export function runMeet(d) {
     for (const r of rows) if (r.place === 1 && (meet.champ || meet.key.endsWith('state'))) d.trophies.push({ s: d.season, label: `${nameOf(d, r.id)}, ${meet.name}`, place: 1, title: meet.name, track: true, indiv: true });
   }
   d.history.push(result); d.results[`${d.season}:${meet.key}`] = result;
-  return { result, lines };
+  return { result, lines, entries, kept };
 }
 /** @param {TfTeam} d @param {string} id */
 export const nameOf = (d, id) => { if (id.includes('+')) return d.team.name; const k = byId(d, id); return k ? fullName(k) : 'Graduated'; };

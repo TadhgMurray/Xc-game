@@ -10,7 +10,7 @@
 // Birdsey and others 2026), about 1% with two hours' rest, 2% with one, over 3% with half an hour. The numbers under
 // two hours are the game's own: no study of it was found.
 
-import { MILE, TWO_MILE, SC2000, SC3000, H55, H60, H100, H110, H300, H400, evMeters } from '../data/events.js';
+import { DT, HJ, HT, JT, LJ, PV, SP, TJ, WT, isField, isMulti, MILE, TWO_MILE, SC2000, SC3000, H55, H60, H100, H110, H300, H400, evMeters } from '../data/events.js';
 
 /** @typedef {number | string} Ev an event in meters, or a relay key */
 /** @typedef {{ ev: Ev, at: number }} Slot at: minutes from the first race of the meet's first day (a day is 1440) */
@@ -54,6 +54,9 @@ const IN_COL = [[5000, 165], ['dmr', 215], [1600, D1 + 10], [1500, D1 + 10], [60
 /** @type {Order} */
 const IN_DAY = [[5000, 0], [60, 20], [H60, 35], [400, 50], [1000, 65], [800, 65], [200, 80], [1600, 95], [1500, 95], [3000, 125], [3200, 125], ['dmr', 150], ['4x800', 150], ['4x400', 175]];
 
+/** The jumps and throws, from the first race of the day with the most of them: two or three go on at once, while the races do. @type {Order} */
+const FIELD = [[SP, 5], [WT, 5], [LJ, 10], [PV, 15], [HT, 15], [HJ, 40], [JT, 60], [DT, 75], [TJ, 100]];
+
 /** the mile stands where the 1600 does, and so on @type {Record<number, number>} */
 const LIKE = { [MILE]: 1600, [TWO_MILE]: 3200 };
 /** @type {Record<string, Order>} */
@@ -74,6 +77,7 @@ const paceOf = (meet, tier) => (tier === 'hs' && !BY_KEY[meet.key ?? ''] ? Math.
 /** When an event goes off, in minutes from the meet's first race (null: this meet has no place for it). @param {ClockMeet} meet @param {string} tier @param {Ev} ev */
 export function startOf(meet, tier, ev) {
   const O = orderOf(meet, tier), find = (/** @type {Ev} */ e) => O.find(([x]) => x === e)?.[1];
+  if (typeof ev === 'number' && (isField(ev) || isMulti(ev))) { const day = Math.floor(O.reduce((m, [, t]) => Math.max(m, t), 0) / DAY) * DAY; return O.reduce((m, [, t]) => (t >= day ? Math.min(m, t) : m), Infinity) + (FIELD.find(([e]) => e === ev)?.[1] ?? 0); }
   let at = find(ev) ?? (typeof ev === 'number' ? find(LIKE[ev]) ?? near(O, ev) : undefined);
   if (at === undefined) at = O.reduce((m, [, t]) => Math.max(m, t), 0) + 15; // (a relay the order doesn't have: at the end)
   const d = Math.floor(at / DAY) * DAY;

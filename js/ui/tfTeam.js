@@ -5,11 +5,16 @@ import { once } from './settle.js';
 import { esc, ordinal, clamp, fmtTime } from '../util.js';
 import { fullName } from '../sim/athlete.js';
 import { eventName, eventIn } from '../data/courses.js';
+import { isField } from '../data/events.js';
 import { markOf, markText } from '../data/marks.js';
 import * as C from '../game/tfCoach.js';
 import { saveDynasty } from '../game/manager.js';
 import { started } from '../game/coachFall.js';
 import { GROUPS } from '../game/tfGroups.js';
+import { program } from '../game/tfWatch.js';
+import { clockAt } from '../game/meetClock.js';
+import { venueName } from '../game/track.js';
+import { factsRow } from './facts.js';
 import { planHtml, planClick, amount } from './tfPlan.js';
 import { digestHtml, foldRow, wireFolds } from './digest.js';
 import { weekCls } from './careerTrack.js';
@@ -248,14 +253,42 @@ function entriesPage(app, d, meet, back, say = '') {
 // ---------------------------------------------------------------- a meet
 /** @param {App} app @param {TfTeam} d */
 function goMeet(app, d) {
-  const lines = C.train(d), { result, lines: got } = C.runMeet(d), board = C.scored(/** @type {Meet} */ (C.meetNow(d))) ? d.board : null;
+  const meet = /** @type {Meet} */ (C.meetNow(d)), lines = C.train(d), { result, lines: got, entries, kept } = C.runMeet(d), board = C.scored(/** @type {Meet} */ (C.meetNow(d))) ? d.board : null;
   C.nextWeek(d);
   const evs = board?.events ?? [];
   if (board) d.board = { ...board, events: [] }; // (each event's list is for now: the save keeps the team scores)
   save(d);
   const all = [...got, ...lines], on = () => tfTeamScreen(app, d, { title: result.meet, lines: all });
-  if (board && d.job === 'head') return boardPage(app, d, { ...board, events: evs }, 1, () => resultPage(app, d, result, on));
-  resultPage(app, d, result, on);
+  const L = program(d, meet, kept, result.rows, entries), after = () => resultPage(app, d, result, on), all1 = () => (board && d.job === 'head' ? boardPage(app, d, { ...board, events: evs }, 1, after) : after());
+  if (!L.some((x) => x.kept)) return all1();
+  meetPage(app, d, meet, L, new Set(), after, all1);
+}
+/** Meet day: your events by the clock, each watched or simulated. (It has been worked out: what isn't seen yet isn't told.)
+ * @param {App} app @param {TfTeam} d @param {Meet} meet @param {import('../game/tfWatch.js').Item[]} L @param {Set<number>} seen @param {() => void} done @param {() => void} skipped nothing was watched */
+function meetPage(app, d, meet, L, seen, done, skipped) {
+  const up = L.findIndex((_, i) => !seen.has(i)), again = () => meetPage(app, d, meet, L, seen, done, skipped);
+  const card = (/** @type {import('../game/tfWatch.js').Item} */ x, /** @type {number} */ i) => {
+    const dn = seen.has(i), relay = C.isRelay(x.ev), ids = relay ? x.rows.flatMap((r) => r.id.split('+')) : [...x.rows.map((r) => r.id), ...x.out].sort();
+    const how = x.rows.map((r) => `${relay ? '' : `${esc(C.byId(d, r.id)?.last ?? '')} `}${ordinal(r.place)}, ${esc(mk(d, x.ev, r.time ?? r.mark))}${r.pr ? ' <b class="pr">PR</b>' : ''}`), out = x.out.map((id) => `${esc(C.byId(d, id)?.last ?? '')}: no mark`);
+    const btns = i === up ? `${x.kept ? `<button class="btn go" data-watch="${i}">Watch</button> ` : ''}<button class="btn" data-sim="${i}">${x.kept ? 'Simulate' : 'Result'}</button>` : '';
+    return `<li class="${dn ? 'done' : i === up ? 'up' : ''}"><span class="wk">${esc(clockAt(meet, d.tier, x.at))}</span><span class="t"><b>${esc(evLabel(x.ev))}</b><small>${ids.map((id) => esc(C.nameOf(d, id))).join(', ')}</small></span><span class="rs">${dn ? [...how, ...out].join('<br>') : btns}</span></li>`;
+  };
+  bandPage(app, {
+    crumbs: `<span class="tag">Meet day</span><span>${esc(d.team.name)}</span>`, title: esc(meet.name), head: factsRow([['Venue', venueName(meet)], ['Events', `${seen.size} of ${L.length} done`]]), style: 'display:grid;gap:18px;max-width:900px', screen: 'tf-meet',
+    body: `<ul class="sched mt-races">${L.map(card).join('')}</ul><div class="btn-row">${up >= 0 ? '<button class="btn" data-x="rest">Simulate the rest</button>' : `<button class="btn go" data-x="finish" ${BIG}>Finish the meet</button>`}</div>`,
+  });
+  onPage({ click: (b) => {
+    const k = b.dataset.watch ?? b.dataset.sim, x = k === undefined ? undefined : L[Number(k)];
+    if (x) {
+      const told = () => { seen.add(Number(k)); again(); };
+      if (b.dataset.watch === undefined || !x.kept) return told();
+      const { kept } = x;
+      if (isField(x.ev)) void import('./fieldWatch.js').then((m) => m.watchField(app, d, meet, kept, told)); else void import('./sprintWatch.js').then((m) => m.watchSprint(app, d, meet, kept, told));
+      return;
+    }
+    if (b.dataset.x === 'rest') { if (!seen.size) return skipped(); L.forEach((_, i) => seen.add(i)); again(); }
+    if (b.dataset.x === 'finish') done();
+  } });
 }
 /** A championship event by event, the score as it goes. @param {App} app @param {TfTeam} d @param {NonNullable<TfTeam['board']>} b @param {number} n how many are done @param {() => void} done */
 function boardPage(app, d, b, n, done) {

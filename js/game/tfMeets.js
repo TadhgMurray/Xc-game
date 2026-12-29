@@ -237,18 +237,21 @@ export function fieldFor(c, meet, ev, foes = []) {
   return out;
 }
 
+/** An event as it was worked out: enough to see it again just as it went (game/tfWatch.js). @typedef {{ ev: number, setup: import('../sim/meetEvent.js').Setup, f: import('../sim/meetEvent.js').Finished, who: Entrant[] }} Kept */
 /** As the event's engine takes them. @param {Entrant} ath */
 export const asEntrant = (ath) => ({ ath, teamId: ath.team?.id ?? null });
 /**
  * An event at a meet, at once: you with `day` (form, as a share of your mark) or with a mark you made yourself, and the rest.
  * @param {Career} c @param {Meet} meet @param {number} ev
- * @param {{ me: Entrant | null, day?: number, others: Entrant[], given?: Given | null }} o @returns {EvResult}
+ * @param {{ me: Entrant | null, day?: number, others: Entrant[], given?: Given | null, keep?: Kept[] }} o keep: what to put it in, to be watched @returns {EvResult}
  */
-export function runEvent(c, meet, ev, { me, day = 0, others, given = null }) {
+export function runEvent(c, meet, ev, { me, day = 0, others, given = null, keep }) {
   const who = me ? [me, ...others] : others, seed = hashStr(`${c.seed}:${c.season}:${c.wi}:${meet.key}:${ev}:r`);
   const mine = me ? { ...me, tf: shifted(me, ev, day) } : null, { rest = {}, ...own } = given ?? {};
-  const r = quickEvent({ ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), ...(ev === 800 ? { multi: true } : {}), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
-    ...(given && me ? { given: { ...rest, 0: { ...own, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) });
+  /** @type {import('../sim/meetEvent.js').Setup} */
+  const setup = { ev, divKey: K.divFor(c.tier, c.sex), indoor: !!meet.indoor, state: stateOf(c, meet), ...(ev === 800 ? { multi: true } : {}), entrants: (mine ? [mine, ...others] : others).map(asEntrant), seed,
+    ...(given && me ? { given: { ...rest, 0: { ...own, i: 0, place: null, out: /** @type {import('../sim/meetEvent.js').Out | undefined} */ (given.out), wind: given.wind ?? undefined } } } : {}) }, r = quickEvent(setup);
+  keep?.push({ ev, setup, f: r, who });
   return { ev, rows: /** @type {EvRow[]} */ (r.rows), who };
 }
 /** Your ratings on a good or a bad day: a day worth 1% is worth 1% of the mark. @param {Entrant} me @param {number} ev @param {number} day @returns {Tf} */

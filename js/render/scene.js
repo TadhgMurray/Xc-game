@@ -59,7 +59,7 @@ export const preloadChase = () => { void loadChaseMod().catch(() => {}); };
  * what moves runners on screen moves them once a frame, and people are baked once for all. sideOnly: the view is
  * never the behind one (the title's race), so a venue's land, trees and photo from the air (lidar.js), which only the
  * behind view draws, are never fetched for it.
- * @typedef {{ res?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
+ * @typedef {{ res?: number, dpr?: number, artW?: () => number, near?: number, reach?: number, shared?: Shared, noPrewarm?: boolean,
  *   sideOnly?: boolean, hardClip?: boolean, clouds?: ImageData | null, away?: boolean }} SceneOpts hardClip: a clip's edge isn't soft here (a worker's
  *   canvas); clouds: the side view's, made on a page (sideScenery.js pageClouds); away: both views are drawn elsewhere (ui/viewHand.js), so there is
  *   nothing to make here
@@ -371,7 +371,7 @@ export class Scene {
 
   /** @param {boolean} [force] */
   resize(force) {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.pixel ? 2 : 1.5) * (this.pixel ? 1 : this.opts.res ?? 1);
+    const dpr = Math.min(this.opts.dpr ?? (window.devicePixelRatio || 1), this.pixel ? 2 : 1.5) * (this.pixel ? 1 : this.opts.res ?? 1);
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 450;
     if (!force && W === this.W && H === this.H && dpr === this.devDpr) return;
     this.W = W; this.H = H; this.dpr = this.devDpr = dpr;
@@ -1029,7 +1029,7 @@ export class Scene {
     const { W, H, track } = this, f = this.follow ?? this.race.player ?? this.race.leader;
     this.zoom += (this.zoomTarget - this.zoom) * Math.min(1, dt * 2.5);
     const ppm = (this.ppm = this.basePpm * this.zoom);
-    this.dpm = ppm * (this.course.track ? 0.3 : 0.42); // a flatter look across a flat track
+    this.dpm = ppm * (this.course.track ? this.race.sprint ? 0.54 : 0.3 : 0.42); // a flatter look across a flat track
     const tgt = this.fixedS ?? f.s + (W * 0.12) / ppm;
     // the camera eases in race time, so at 16x it trails the runner by the same meters as at 1x
     const k = 1 - Math.exp(-dt * (Math.abs(tgt - this.camS) > 120 ? 30 : 5) * Math.max(1, this.timeScale));
@@ -1243,7 +1243,7 @@ export class Scene {
   stride(r, d) {
     const sh = this.opts.shared;
     if (sh) { if (r._stT === sh.tick) return; r._stT = sh.tick; }
-    r.phase += d;
+    if (!('tp' in r && r.tp)) r.phase += d; // (a sprinter's is their own: sim/sprintRace.js)
   }
 
   // ---------------------------------------------------------------- particles and weather

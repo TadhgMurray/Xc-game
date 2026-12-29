@@ -1,0 +1,14 @@
+/* a sprint or a hurdles race, watched (js/ui/sprintWatch.js) */
+#scr-race.sp { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#scr-race.sp .overlay, #scr-race.sp .board { touch-action: auto; }
+.sp-console { grid-template-columns: auto minmax(0, 1fr) auto; }
+.sp-console .status { min-height: 26px; }
+.sp-say { position: absolute; left: 12px; right: 12px; top: 15%; text-align: center; pointer-events: none; font: 400 clamp(38px, 7vw, 72px)/1 var(--lcd); color: #fff; text-shadow: 0 3px 0 #070a14, 3px 0 0 #070a14, -3px 0 0 #070a14, 0 -3px 0 #070a14; }
+.sp-lanes { width: 100%; } .sp-lanes th { text-align: left; font: 700 13px var(--text); color: var(--mute); }
+.sp-lanes .r, .sp-lanes th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.sp-lanes td { vertical-align: middle; }
+.sp-lanes td.num:first-child { font: 400 20px/1.2 var(--lcd); width: 42px; }
+.sp-lanes tr.me td { background: var(--hi); font-weight: 700; }
+button.brow { appearance: none; border: 0; background: none; color: #fff; width: 100%; font: inherit; text-align: left; cursor: pointer; } button.brow.me { background: var(--flag); } button.brow.eye { outline: 2px solid var(--led); outline-offset: -2px; }
+@media (max-width: 760px) { .sp-say { top: 24%; } }
+@media (max-height: 520px) { .sp-say { top: 18%; font-size: 40px; } }

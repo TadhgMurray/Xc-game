@@ -56,10 +56,10 @@ const luck = (rng, relay) => rng.normal(0, relay ? 1.3 : 2.6);
  * out is filled from your team's level like anyone's. `known`: events already run (the distance coach's own races) and the points each
  * team has from them.
  * @param {{ tier: Tier, sex: Sex, indoor: boolean, state?: string | null, teams: TeamIn[], seed: number, divKey: import('../sim/types.js').DivKey, myTeam: string,
- *   mine?: Partial<Record<string, { ath: Entrant, given?: Partial<EvRow> | null, level?: number }[]>>, perTeam?: number, known?: { evs: (number | string)[], pts: Partial<Record<string, number>> } | null }} o
+ *   mine?: Partial<Record<string, { ath: Entrant, given?: Partial<EvRow> | null, level?: number }[]>>, perTeam?: number, known?: { evs: (number | string)[], pts: Partial<Record<string, number>> } | null, keep?: import('./tfMeets.js').Kept[] }} o
  * @returns {{ teams: TeamRow[], events: EvSummary[] }}
  */
-export function teamMeet({ tier, sex, indoor, state = null, teams, seed, divKey, myTeam, mine = {}, perTeam = 2, known = null }) {
+export function teamMeet({ tier, sex, indoor, state = null, teams, seed, divKey, myTeam, mine = {}, perTeam = 2, known = null, keep }) {
   /** @type {Map<string, TeamRow>} */
   const by = new Map(teams.map(({ team }) => [team.id, { id: team.id, name: team.name, colors: team.colors, pts: 0, by: {}, place: 0 }]));
   for (const [id, p] of Object.entries(known?.pts ?? {})) { const t = by.get(id); if (t && p) { t.pts += p; t.by.dist = (t.by.dist ?? 0) + p; } }
@@ -68,7 +68,7 @@ export function teamMeet({ tier, sex, indoor, state = null, teams, seed, divKey,
     /** @type {EvSummary['rows']} */
     let rows;
     if (g === 'dist' || typeof ev === 'string') rows = byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay: typeof ev === 'string', perTeam });
-    else rows = byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam });
+    else rows = byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam, keep });
     rows.forEach((r, i) => {
       r.pts = PTS[i] ?? 0;
       const t = by.get(r.teamId);
@@ -102,8 +102,8 @@ function byLevel(rng, { ev, sex, tier, teams, g, own, myTeam, relay, perTeam }) 
   // (only those in the points are seen, so only they need a name)
   return all.map((r, i) => ({ place: i + 1, name: r.name || i > 7 ? r.name : fullName(pickName(rng, { sex, tier, book })), teamId: r.teamId, id: r.id, pts: 0, time: timeAt(ev, sex, r.x, tier) }));
 }
-/** @param {RNG} rng @param {{ teams: TeamIn[], g: AnyGrp, ev: number, own: { ath: Entrant, given?: Partial<EvRow> | null }[] | undefined, myTeam: string, tier: Tier, sex: Sex, indoor: boolean, state: string | null, divKey: import('../sim/types.js').DivKey, perTeam: number }} o */
-function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam }) {
+/** @param {RNG} rng @param {{ teams: TeamIn[], g: AnyGrp, ev: number, own: { ath: Entrant, given?: Partial<EvRow> | null }[] | undefined, myTeam: string, tier: Tier, sex: Sex, indoor: boolean, state: string | null, divKey: import('../sim/types.js').DivKey, perTeam: number, keep?: import('./tfMeets.js').Kept[] }} o */
+function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divKey, perTeam, keep }) {
   /** @type {{ level: number, team: Team }[]} */
   const want = [];
   for (const { team, level } of teams) if (team.id !== myTeam || !own) for (const x of depth(rng, level[g], perTeam)) want.push({ level: x, team });
@@ -114,7 +114,9 @@ function byMark(rng, { teams, g, ev, own, myTeam, tier, sex, indoor, state, divK
   /** @type {Record<number, any>} */
   const given = {};
   (own ?? []).forEach((o, i) => { if (o.given) given[i] = o.given; });
-  const r = quickEvent({ ev, divKey, indoor, state, entrants: entrants.map(asEntrant), seed: hashStr(`${rng.seed}:q`), given });
+  /** @type {import('../sim/meetEvent.js').Setup} */
+  const setup = { ev, divKey, indoor, state, entrants: entrants.map(asEntrant), seed: hashStr(`${rng.seed}:q`), given }, r = quickEvent(setup);
+  keep?.push({ ev, setup, f: r, who: entrants });
   return /** @type {EvRow[]} */ (r.rows).filter((x) => x.place).map((x) => {
     const e = entrants[x.i], mineIt = x.i < me.length;
     return { place: Number(x.place), name: `${e.first} ${e.last}`, teamId: mineIt ? myTeam : e.team?.id ?? '', id: mineIt ? e.id : null, pts: 0,
