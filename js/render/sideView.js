@@ -14,11 +14,11 @@ import { GHOST_A } from './chaseRunner.js';
 import { sideItems, runnerShift, jumpPose, jumpLegs, splashFx, hayHop } from './steeple.js';
 import { placeLandmarks } from './landmarks.js';
 import { misty, mistOn } from './mist.js';
-import { drawSun } from './sunLight.js';
+import { drawSun, sunSky } from './sunLight.js';
 import { crowdHere } from '../sim/crowd.js';
 import { standAt, standKind, across, drawMast, drawBoard, boardInfo, drawArenaRoof } from './stadium.js';
 import {
-  drawPuddle, drawSideMid, groundTop, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
+  drawPuddle, drawSideMid, groundTop, topX, sideCanopy, sideField, sideCourse, sideShadows, landOval, sideTreeList, sideCrowd, sideFurniture,
   sideCourseItems, sideNear, isXc, treeTall, treesAhead, roofDepth, roofSolid,
 } from './sideScenery.js';
 import { sideTrackGround, sideTrack, thinAt } from './trackScenery.js';
@@ -123,6 +123,7 @@ function sky(sc, ctx) {
     g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
+  if (lowSun) sunSky(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, clear: 1 - ov });
   if (lowSun) drawSun(sc, ctx, { x: sunX, hz: sc.horizonY + Hv * 0.06, f: Hv * 1.6, ahead: false, clear: 1 - ov });
   else if (ov < 1) disc(ctx, sunX, sunY, H * 0.03, rgba('#fffdf4', 0.95 * (1 - ov)));
   const clouds = sc.side?.clouds ?? sc.cloudTile;
@@ -135,7 +136,7 @@ function sky(sc, ctx) {
   sc.farTreeBase = foot;
   sc.topDepth = Math.max(10, (sc.baseY - foot) / sc.dpm);
   const farT = sc.side?.far ?? sc.farTreeTile;
-  tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.22, [foot - farT.height / sc.dpr]);
+  tiles(sc, ctx, farT, sc.camS * sc.ppm * 0.3, [foot - farT.height / sc.dpr]);
   const real = farBuildings(sc, ctx, foot, false, () => landmarks(sc, ctx, foot, true)); // (the drawn ones behind what really stands there)
   if (isXc(sc)) drawSideMid(sc, ctx); // a nearer tree line, then tents and buses at the field's edge
   if (!real) landmarks(sc, ctx, foot, true);
@@ -271,7 +272,8 @@ function ground(sc, ctx, s0, s1) {
   const topY = (s) => groundTop(sc, s);
   ctx.fillStyle = landRamp(sc, ctx, 'land', [[base, theme.rough, 1], [H, shade(theme.rough, -0.25), 1]]);
   ctx.beginPath(); ctx.moveTo(0, H);
-  for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
+  const a0 = s0 - sc.wide, a1 = s1 + step + sc.wide, topAt = (/** @type {number} */ s) => (isXc(sc) ? topX(sc, s) : sc.sx(s));
+  for (let s = a0; s <= a1; s += step) ctx.lineTo(topAt(s), topY(s));
   ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   if (isXc(sc)) sideMapGround(sc, ctx, s0, s1); // a venue with a map: its lawns, parking lots, raised field
   if (isXc(sc)) sideField(sc, ctx, s0, s1); // patches, mown stripes, fallen leaves
@@ -286,8 +288,8 @@ function ground(sc, ctx, s0, s1) {
   const hz = top * sc.dpm * 0.35, air = theme.sky[1];
   ctx.fillStyle = landRamp(sc, ctx, 'haze', [[base - 2, air, 0.5], [base - 2 + (hz + 2) * 0.45, air, 0.24], [base + hz, air, 0]]);
   ctx.beginPath();
-  for (let s = s0; s <= s1 + step; s += step) ctx.lineTo(sc.sx(s), topY(s));
-  for (let s = s1 + step; s >= s0; s -= step) ctx.lineTo(sc.sx(s), topY(s) + hz);
+  for (let s = a0; s <= a1; s += step) ctx.lineTo(topAt(s), topY(s));
+  for (let s = a1; s >= a0; s -= step) ctx.lineTo(topAt(s), topY(s) + hz);
   ctx.fill();
   if (!sc.pixel) grass(sc, ctx, s0, s1); // (the pixel style has its own tufts)
 }
@@ -394,14 +396,14 @@ function backObjects(sc, ctx, s0, s1) {
   ctx.fillStyle = 'rgba(20,25,15,0.12)'; ctx.beginPath();
   for (const it of items) {
     if (!('spr' in it) || 'low' in it || !it.woods) continue;
-    const hpx = treeTall(sc, it), wpx = hpx * it.spr.width / it.spr.height, x = sc.sx(it.s);
+    const hpx = treeTall(sc, it), wpx = hpx * it.spr.width / it.spr.height, x = sc.px(it.s, it.d);
     if (x + wpx < 0 || x - wpx > sc.W) continue;
     landOval(sc, ctx, [it.s - sc.sunDir * hpx * 0.02 / sc.ppm, it.d], [wpx * 0.3 / sc.ppm, Math.max(2, wpx * 0.04) / sc.dpm], [-20, Infinity], 10);
   }
   ctx.fill();
   for (const it of items) {
     if (hung.includes(it)) continue;
-    const x = sc.sx(it.s), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
+    const x = sc.px(it.s, it.d), y = sc.ly(it.s, it.d), dsc = sc.depthScale(sc.vd(it.s, it.d));
     if ('draw' in it) { if (x > -sc.W * 0.3 && x < sc.W * 1.3) it.draw(sc, ctx, x, y, dsc, it); continue; }
     const spr = it.spr, hpx = treeTall(sc, it), wpx = hpx * spr.width / spr.height;
     if (x + wpx < 0 || x - wpx > sc.W) continue;

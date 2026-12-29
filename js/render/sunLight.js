@@ -95,6 +95,14 @@ export function drawSun(sc, ctx, { x, hz, f, ahead, clear }) {
     ctx.beginPath(); ctx.arc(cx, cy, r * by * a, 0, 7); ctx.fill();
   }
 }
+/** The gold of it in the side view's sky, before anything that stands there. @param {Scene} sc @param {CanvasRenderingContext2D} ctx @param {{ x: number, hz: number, f: number, clear: number }} o as drawSun's */
+export function sunSky(sc, ctx, { x, hz, f, clear }) {
+  const p = sunPower(sc), hour = /** @type {'morning' | 'evening'} */ (sc.light.hour), [, , k, reach] = at(KIND, p);
+  if (!p || clear < 0.02) return;
+  const y = hz - UP[hour] * f, r = reach * (sc.H - sc.insetBottom), g = ctx.createRadialGradient(x, y, 0, x, y, r), was = ctx.globalCompositeOperation;
+  for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgb(${GOLD[hour].map((v) => Math.round(v * k * clear * (1 - i / 8) ** 2)).join()})`);
+  ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(0, 0, sc.W, hz + 4); ctx.globalCompositeOperation = was;
+}
 /** This frame's light (null: none, by day or indoors). @param {Scene} sc @param {number} hz the horizon, down the page @returns {Look | null} */
 export function lookOf(sc, hz) {
   const hour = sc.light.hour, S = sc.sun;
@@ -103,6 +111,9 @@ export function lookOf(sc, hz) {
   if (sc.course.indoor || (hour !== 'morning' && hour !== 'evening')) return null;
   const { s, h } = GRADE[hour], D = DULL[hour], L = LOOK, d = sc.dpr, H = (sc.H - sc.insetBottom) * d, [, , k, reach] = at(KIND, S.p), ov = 1 - S.clear;
   for (let i = 0; i < 3; i++) { L.s[i] = s[i] + (D[i] - s[i]) * ov; L.h[i] = h[i] + (D[i] - h[i]) * ov; L.k[i] = (GOLD[hour][i] / 255) * k * S.clear * (1 - (S.hid ?? 0)); }
+  // (from the side the sun stands still and the country goes by it: its gold on the trees and hills was a patch of the screen, and each changed color going
+  // through it. There it is in the sky alone: sunSky)
+  if (sc.view !== 'chase') L.k[0] = L.k[1] = L.k[2] = 0;
   L.x = S.x * d; L.y = S.y * d; L.r = reach * H; L.hz = hz * d; L.end = (0.16 - 0.06 * clamp(S.p - SUN.clear, 0, 1)) * H; // (the bright one's sooner: not over the runners)
   return L;
 }

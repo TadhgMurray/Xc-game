@@ -16,7 +16,7 @@ import { onLaid } from './sideMapped.js';
 /** @typedef {import('./chaseScenery.js').ChaseScenery} ChaseScenery */
 /**
  * The side view, as far as its ground needs it (scene.js).
- * @typedef {{ theme: Theme, dpr: number, track: Track, topDepth: number, W: number, H: number, dpm: number,
+ * @typedef {{ theme: Theme, dpr: number, track: Track, topDepth: number, wide: number, px: (s: number, l: number) => number, W: number, H: number, dpm: number,
  *   farTreeBase: number, wet?: boolean, race: { weather?: { state(): { snow: number, rain: number } } | null },
  *   inWoods(s: number): boolean, gy(s: number): number, sx(s: number): number, ly(s: number, l: number): number }}
  *   SideScene
@@ -359,9 +359,9 @@ function fieldAt(sc, K, m, c0, c1) {
  */
 export function pxFieldSide(sc, ctx, s0, s1) {
   const a = sc.dpr, top = sc.topDepth, B = STAMPS, snow = clamp(sc.race.weather?.state().snow ?? 0, 0, 1);
-  const K = keptMeters(FIELD, sc, Math.max(260, (s1 - s0) * 2));
+  const K = keptMeters(FIELD, sc, Math.max(260, (s1 - s0) * 3));
   B.begin(ctx, a, sc.W * a, sc.H * a);
-  for (let m = Math.floor(s0); m < s1; m++) {
+  for (let m = Math.floor(s0 - sc.wide); m < s1 + sc.wide; m++) {
     const yTop = groundTop(/** @type {any} */ (sc), m) * a;
     const c0 = (-Math.ceil((sc.H - sc.gy(m)) / sc.dpm) - 1) * 2, { w, L } = fieldAt(sc, K, m, c0, Math.ceil(top * 2));
     for (const p of L) {
@@ -372,8 +372,8 @@ export function pxFieldSide(sc, ctx, s0, s1) {
       if (r > th * (1 - far * 0.75) * (1 - snow * 0.8)) continue;
       const Y = Math.round(sc.ly(s, ll) * a);
       if (Y < yTop + 1) continue;
-      if (far < 0.45) B.put((p.near ??= shapeOf(sc.theme, p.kind, p, true)), Math.round(sc.sx(s) * a), Y);
-      else B.put((p.far ??= shapeOf(sc.theme, p.kind, p, false)), Math.round(sc.sx(s) * a), Y);
+      if (far < 0.45) B.put((p.near ??= shapeOf(sc.theme, p.kind, p, true)), Math.round(sc.px(s, ll) * a), Y);
+      else B.put((p.far ??= shapeOf(sc.theme, p.kind, p, false)), Math.round(sc.px(s, ll) * a), Y);
     }
   }
   B.end(ctx, a);

@@ -15,8 +15,8 @@ const ONE = /** @type {Record<number, number>} */ ({ [KIND.live]: 1, [KIND.tallp
   [KIND.whitepine]: 2, [KIND.redwood]: 2, [KIND.willow]: 3, [KIND.birch]: 3 });
 
 /** what each kind's pictures fill of their cells: first column, last, first row, last (tests/crowns.test.js) */
-export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [1, 63, 0, 64], twigs: [0, 64, 0, 64], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],
-  round: [0, 128, 0, 128], birch: [10, 118, 0, 128], wide: [0, 128, 0, 128], pine: [4, 124, 0, 256], bare: [0, 64, 0, 128],
+export const FILLS = /** @type {Record<string, [number, number, number, number]>} */ ({ bush: [1, 63, 0, 64], clump: [0, 64, 4, 60], needles: [0, 64, 0, 64],
+  round: [0, 128, 0, 128], birch: [10, 118, 0, 128], wide: [0, 128, 0, 128], pine: [4, 124, 0, 256], bare: [0, 128, 0, 128], slim: [0, 64, 0, 128],
   pad: [0, 64, 0, 64], spray: [0, 64, 0, 64], tuft: [0, 64, 0, 64], frond: [0, 64, 0, 64], palm: [0, 64, 0, 64], shelf: [0, 64, 0, 64], fine: [0, 64, 0, 64], curtain: [0, 64, 0, 128] });
 
 /** by cell: how many rows high and columns wide its picture is, and what of it that fills @type {number[][]} */ const CELLS = [];
@@ -29,9 +29,11 @@ const hh = (a, b) => (Math.imul((a * 374761393 + b * 668265263) ^ 0x5bd1e995, 22
 export const footOf = (t) => { const H = Math.max(t.h, 3); return under(t, Math.min(Math.max(t.base, 1.2), H * 0.6), Math.max(...t.r, 0.6) * 1.08); };
 /** a crown's foot over the runners' heads where it reaches out over the course, if there is enough of it above them @param {import('./lidar.js').TreeIn} t @param {number} base @param {number} w */
 const under = (t, base, w) => { const up = HEADS(t) + 0.02; return base < up && !clearOf(t, 0, 0, w) && t.h > up + 1.2 ? up : base; };
+/** no leaves on it @param {import('./lidar.js').TreeIn} t */ export const isBare = (t) => t.leafy < 0.6 && !t.oak;
+/** where its crown is drawn from @param {import('./lidar.js').TreeIn} t */ export const drawnFrom = (t) => (isBare(t) ? shape(t)[0] : footOf(t));
 /** the most a tree leans, twice over */ const LEAN = 0.09;
-/** how far a tree leans, to the side for every meter up: its crown is over its trunk's top @param {number} k its number (lidar.js treeNo) @param {import('./lidar.js').TreeIn} t @returns {[number, number]} */
-export const leanOf = (k, t) => { const m = t.leafy < 0.6 && !t.oak ? 0 : LEAN; return [(hh(k, 11) - 0.5) * m, (hh(k, 12) - 0.5) * m]; };
+/** how far a tree leans, to the side for every meter up: its crown is over its trunk's top @param {number} k its number (lidar.js treeNo) @returns {[number, number]} */
+export const leanOf = (k) => [(hh(k, 11) - 0.5) * LEAN, (hh(k, 12) - 0.5) * LEAN];
 /** a tree's crown as it is drawn: where it starts, how high it is, how wide half of it @param {import('./lidar.js').TreeIn} t @returns {[number, number, number]} */
 function shape(t) {
   const s = shapeOf(t), b = under(t, s[0], s[2]); // (over the course: from over their heads up)
@@ -40,6 +42,7 @@ function shape(t) {
 /** (anywhere else) @param {import('./lidar.js').TreeIn} t @returns {[number, number, number]} */
 function shapeOf(t) {
   const H = Math.max(t.h, 3), base = footOf(t), CH = H - base, r = Math.max(...t.r, 0.6);
+  if (isBare(t)) { const b = under(t, Math.min(base, H * 0.24), Math.min(r, H * 0.36)), C = H - b; return [b, C, Math.min(Math.max(r * 1.08, C * 0.3), C * 0.56)]; } // (a tree with no leaves on is higher than wide, whatever the laser made of it)
   // (never much slimmer than it is tall: the laser cuts a wood's crowns up where they meet)
   if (t.kind === KIND.fir || t.kind === KIND.youngpine) { const b = t.kind === KIND.fir ? Math.min(Math.max(t.base, 0.3), H * 0.32) : 0.2; return [b, H - b, Math.min(Math.max(r, H * 0.17), H * (t.kind === KIND.fir ? 0.23 : 0.33)) * 1.1]; }
   if (t.kind === KIND.redwood) { const b = Math.max(H * 0.22, Math.min(t.base, H * 0.5)); return [b, H - b, Math.min(Math.max(r, H * 0.1), H * 0.15) * 1.1]; }
@@ -51,7 +54,9 @@ function shapeOf(t) {
 const widest = (CH, own) => (CH * own * 1.25) / 2;
 /** half how thick a tree in leaf is where its crown starts: as thick as the trunk in its picture (brushArt.js trees) @param {import('./lidar.js').TreeIn} t */
 export function stemOf(t) {
-  const [, CH, w] = shape(t), one = ONE[t.kind ?? 0] ?? t.kind, pine = one === 2, most = widest(CH, pine ? 0.47 : 1);
+  const [, CH, w] = shape(t);
+  if (isBare(t)) return Math.max(0.07, w < CH * 0.36 ? (w * 4) / 64 : (w * 7) / 128);
+  const one = ONE[t.kind ?? 0] ?? t.kind, pine = one === 2, most = widest(CH, pine ? 0.47 : 1);
   return Math.max(0.07, (w <= most ? w : Math.max(most * 0.92, w * 0.06)) * (pine ? 4 : one === 3 ? 5 : one === 1 ? 9 : 7) / 128);
 }
 /**
@@ -102,15 +107,14 @@ export function crownCards(trees, no) {
       continue;
     }
     const [base, CH, w] = shape(t), one = ONE[t.kind ?? 0] ?? t.kind, cone = t.kind === KIND.fir || t.kind === KIND.youngpine || t.kind === KIND.redwood ? 0 : t.kind === KIND.tallpine || t.kind === KIND.whitepine ? 1 : -1;
-    if (t.leafy < 0.6 && !t.oak) { // bare: its limbs, or near a few sprays of twigs on those drawn (lidar.js)
-      const wide = 2 * w > 0.75 * (base + CH) || !clearOf(t, 0, 0, w); // (a broad one: sprays of limbs on the trunk lidar.js gives it)
-      if (wide) abreast(k, w, base * 0.4 + CH, 1).forEach(([x, y, s], j) => put(t, BARE, k + j, x, y, t.z, s, base * 0.6, base + CH, cellOf(ART.twigs, u(21 + j))));
-      else put(t, BARE, k, 0, 0, t.z, Math.max(w, 1), 0, base + CH, cellOf(ART.bare, u(21)));
+    if (isBare(t)) { // bare: the whole of it one picture, limbs and twigs (rings of sprays on limbs drawn apart were a scrub of twigs held up flat)
+      const [lx, ly] = leanOf(k);
+      put(t, BARE, k, lx * base, ly * base, t.z, w, base - (t.over ? 0 : CH * 0.03), base + CH, cellOf(w < CH * 0.36 ? ART.slim : ART.bare, u(21)));
       continue;
     }
     const pine = one === 2, art = pine ? ART.pine : one === 3 ? ART.birch : one === 1 ? ART.wide : ART.round;
     if (cone >= 0) { put(t, CROWN, k, 0, 0, t.z, w, base, base + CH, art[1] * (AW / SW) + (Math.floor(u(21) * 4) * 2 + cone) * 2, 1); continue; }
-    const [lx, ly] = leanOf(k, t);
+    const [lx, ly] = leanOf(k);
     abreast(k, w, CH, pine ? 0.47 : 1).forEach(([x, y, s, q], j) => {
       put(t, x || y ? SIDE : CROWN, k + j, x + lx * base, y + ly * base, t.z, s, base - (t.over ? 0 : CH * 0.03), base + CH * q, cellOf(art, u(21 + j)), 1);
     });

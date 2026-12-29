@@ -402,7 +402,7 @@ void main() {
   // (0.61: a crown 97 pixels high was just on 0.6, and came out of two sizes of it by turns)
   float m = max(px.x, px.y), lod = clamp(floor(log2(m) + 0.61), 0.0, 5.0), row = floor(at.y / 64.0), e = 0.5 * exp2(lod);
   // (never a leaf of the picture beside it. Some are two rows high, the whole crowns two or four, and two columns wide)
-  vec2 cell = row > 11.5 ? vec2(128.0, 256.0) : row > 9.5 && at.x > 512.0 ? vec2(64.0) : row > 7.5 ? vec2(128.0) : row > 5.5 || (row > 0.5 && row < 2.5) ? vec2(64.0, 128.0) : vec2(64.0);
+  vec2 cell = row > 11.5 ? vec2(128.0, 256.0) : row > 9.5 && at.x > 512.0 ? vec2(64.0) : row > 7.5 ? vec2(128.0) : row > 5.5 && at.x > 512.0 ? vec2(128.0) : row > 5.5 || (row > 0.5 && row < 2.5) ? vec2(64.0, 128.0) : vec2(64.0);
   float top = row > 11.5 ? 768.0 : row > 7.5 ? 512.0 : row > 5.5 ? 384.0 : row > 0.5 && row < 2.5 ? 64.0 : 0.0;
   vec2 c0 = vec2(floor(at.x / cell.x) * cell.x, top + floor((at.y - top) / cell.y) * cell.y);
   vec4 a = textureLod(tB, clamp(at, c0 + e, c0 + cell - e) / T, lod);
@@ -410,7 +410,7 @@ void main() {
   a.rg /= a.a;
   if (vK.z > 0.5 && a.g > 0.5) { if (at.y > c0.y + cell.y * 0.8) discard; a = vec4(0.0); }
   float t = a.r * 4.25; // 0 deep in it, 4 in the light
-  vec3 c = a.g > 0.5 ? (vK.x > 0.5 ? vC * 0.8 : row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
+  vec3 c = a.g > 0.5 ? (vK.x > 0.5 ? vC * 0.8 : row > 9.5 && row < 11.5 ? vec3(${WOOD[1].join(', ')}) : row > 7.5 ? vec3(${WOOD[0].join(', ')}) : vec3(0.31, 0.25, 0.20)) * (row > 7.5 || vK.x > 0.5 ? (t > 2.6 ? ${GRAIN[2]} : t > 1.2 ? ${GRAIN[1]} : ${GRAIN[0]}) : 0.7 + t * 0.14) :
     vC * (t > 3.2 ? ${LIGHT[4].toFixed(3)} : t > 2.3 ? ${LIGHT[3].toFixed(3)} : t > 1.3 ? ${LIGHT[2].toFixed(3)} : t > 0.5 ? ${LIGHT[1].toFixed(3)} : ${LIGHT[0].toFixed(3)});
   c = mix(c, uSnowC, uFog.z * 0.6 * step(2.3, t));
   o = vec4(mix(c, uSky, vK.y), 1.0) * uLeft;

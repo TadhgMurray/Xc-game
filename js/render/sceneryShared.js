@@ -4,6 +4,7 @@
 
 import { clamp, shade } from '../util.js';
 
+/** how fast the far edge of the field goes by in the side view, to the course */ export const FAR_PACE = 0.58;
 export const TAU = Math.PI * 2;
 /** where a point across the course is (ChaseView.sideTo): x, y */ export const SIDE = new Float64Array(2);
 /** where a world point is on the picture (ChaseView.projTo): x, y, how far off, pixels a meter */ export const PROJ = new Float64Array(4);

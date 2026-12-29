@@ -27,7 +27,7 @@ export function sideMapGround(sc, ctx, s0, s1) {
   const M = mapOf(sc);
   if (!M) return;
   const { cv, aw } = M, tr = sc.track, D = tr.D, top = sc.topDepth, lift = cv.fieldLift, fk = cv.fieldKind;
-  const m0 = Math.floor(s0) - 1, m1 = Math.ceil(s1) + 1;
+  const m0 = Math.floor(s0 - sc.wide) - 1, m1 = Math.ceil(s1 + sc.wide) + 1;
   // which side the far field is on: the side view looks across the course from its left
   const far = 1;
   /** @type {Map<string, { m: number, l: number, n: number, up: number }[]>} */
@@ -61,12 +61,12 @@ export function sideMapGround(sc, ctx, s0, s1) {
   all.sort((a, b) => b.l - a.l);
   const yAt = (/** @type {number} */ s, /** @type {number} */ l, /** @type {number} */ up) => sc.ly(s, l) - up * sc.ppm * 0.55;
   for (const r of all) {
-    const x0 = sc.sx(r.m) - 0.5, x1 = sc.sx(r.m + r.n) + 0.5;
+    const x0 = sc.px(r.m, r.l) - 0.5, x1 = sc.px(r.m + r.n, r.l) + 0.5, X0 = sc.px(r.m, r.l + DL) - 0.5, X1 = sc.px(r.m + r.n, r.l + DL) + 0.5;
     const hz = clamp((r.l - 6) / (top - 6), 0, 1) * 0.3; // the haze the far field gets
     ctx.fillStyle = mix(r.col, sc.theme.sky[1], hz);
     ctx.beginPath();
     ctx.moveTo(x0, yAt(r.m, r.l, r.up)); ctx.lineTo(x1, yAt(r.m + r.n, r.l, r.up));
-    ctx.lineTo(x1, yAt(r.m + r.n, r.l + DL, r.up) - 0.5); ctx.lineTo(x0, yAt(r.m, r.l + DL, r.up) - 0.5);
+    ctx.lineTo(X1, yAt(r.m + r.n, r.l + DL, r.up) - 0.5); ctx.lineTo(X0, yAt(r.m, r.l + DL, r.up) - 0.5);
     ctx.closePath(); ctx.fill();
     // a raised field's bank, where the row in front of it is lower
     if (r.up > 0) {

@@ -23,6 +23,7 @@ import { seasonDay } from './seasons.js';
 import { glows } from './lightOver.js';
 import { skyCells } from './skyFill.js';
 import { lookOf, lookOver } from './sunLight.js';
+import { FAR_PACE } from './sceneryShared.js';
 import { hourOf } from '../data/hours.js';
 import { SteadyPeople } from './steadyPeople.js';
 import { PixelPeople } from './pixelPeople.js';
@@ -1157,6 +1158,16 @@ export class Scene {
   }
   /** @param {number} s @param {number} l */
   ly(s, l) { return this.gy(s) - this.vd(s, l) * this.dpm - (this.geom?.bank ? this.bankY(s, l) : 0); }
+  /** Across the picture, of a place beyond the course: the farther back the slower it goes by, down to the field's far edge, which keeps
+   * pace with what stands there (it all went by as fast as the course, and slid along under the trees behind it). @param {number} s @param {number} l */
+  px(s, l) {
+    if (this.course.track) return this.sx(s);
+    const a = this.vd(s, this.track.widthAt(clamp(s, 0, this.track.D))) + 0.5, d = this.vd(s, l), room = this.topDepth - a;
+    if (d <= a) return this.sx(s);
+    return this.W / 2 + (s - this.camS) * this.ppm * (1 - (1 - FAR_PACE) * Math.min(1, room / 6) * Math.min(1.2, (d - a) / Math.max(1, room)));
+  }
+  /** and how much farther each way that shows of the course's length, m */
+  get wide() { return this.course.track ? 0 : this.W / 2 / this.ppm * (1 / FAR_PACE - 1) + 2; }
   /** @param {number} l */
   depthScale(l) { return clamp(1 - l * 0.009, 0.6, 1.12); }
   /** where on the lap race position s is @param {number} s */

@@ -89,7 +89,7 @@ function sunBehind(sc, B, foot) {
   if (!(/** @type {any} */ (sc).sun?.clear > 0)) return;
   for (const t of B.list) {
     if (!t.cv || t.wait || t.loose) continue;
-    const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.sx(t.s), y = far ? foot + 2 : sc.ly(t.s, t.l);
+    const far = t.l > B.top, r = (sc.ppm * sizeOf(sc, B, t) * sc.dpr) / t.k / sc.dpr, x = far ? sc.W / 2 + (t.s - sc.camS) * farScale(t.l) * sc.ppm : sc.px(t.s, t.l), y = far ? foot + 2 : sc.ly(t.s, t.l);
     hideSun(sc, x + t.a * r * t.k, x + t.b * r * t.k, y - t.up * r * t.k);
   }
 }
@@ -134,7 +134,7 @@ export function fieldBuildings(sc) {
   const B = builtOf(sc), /** @type {import('./sideView.js').BackItem[]} */ out = [];
   if (!B) return out;
   for (let i = B.list.length - 1; i >= 0 && B.list[i].l <= B.top; i--) {
-    const t = B.list[i], x0 = sc.sx(t.s + t.a), x1 = sc.sx(t.s + t.b);
+    const t = B.list[i], x0 = sc.px(t.s, t.l) + t.a * sc.ppm, x1 = sc.px(t.s, t.l) + t.b * sc.ppm;
     if (!t.cv) continue;
     if (x1 < -4 || x0 > sc.W + 4) { t.wait = false; continue; }
     if (t.wait) continue;
@@ -142,11 +142,11 @@ export function fieldBuildings(sc) {
       // its foot along the ground, halfway between where that is highest and lowest, and nothing of it under the ground
       const size = sizeOf(S, B, t), G = [];
       let y = Infinity, low = -Infinity;
-      for (let j = 0, n = 6; j <= n; j++) { const s = t.s + t.a - 0.5 + ((t.b - t.a + 1) * j) / n, q = S.ly(s, t.l); G.push([S.sx(s), q]); y = Math.min(y, q); low = Math.max(low, q); }
+      for (let j = 0, n = 6; j <= n; j++) { const s = t.s + t.a - 0.5 + ((t.b - t.a + 1) * j) / n, q = S.ly(s, t.l); G.push([S.px(t.s, t.l) + (s - t.s) * S.ppm, q]); y = Math.min(y, q); low = Math.max(low, q); }
       ctx.save(); ctx.beginPath(); ctx.moveTo(G[0][0] - 9, 0);
       for (const [gx, gy] of G) ctx.lineTo(gx, gy + 0.5);
       ctx.lineTo(G[G.length - 1][0] + 9, 0); ctx.closePath(); ctx.clip();
-      place(S, ctx, t, size, S.sx(t.s), (y + low) / 2);
+      place(S, ctx, t, size, S.px(t.s, t.l), (y + low) / 2);
       ctx.restore();
     } });
   }

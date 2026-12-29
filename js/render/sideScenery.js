@@ -46,7 +46,7 @@ export const isXc = (sc) => sc.side !== null;
 
 /** @type {Partial<Record<string, number>>} how often the second tree kind comes up, by the main one */
 const ALT_P = { conifer: 0.2, poplar: 0.3 };
-const PAR_FIELD = 0.45; // parallax of the far edge of the field (tents, buses)
+const PAR_FIELD = 0.54; // parallax of the far edge of the field (tents, buses)
 
 /**
  * What the sky is doing today.
@@ -185,7 +185,7 @@ function snowOn(c, up, k, salt, all = 0) {
  */
 export function drawSideMid(sc, ctx) {
   const S = sc.side, { W } = sc, mw = S.mid.width / sc.dpr, mh = S.mid.height / sc.dpr, base = sc.farTreeBase + 2;
-  for (let x = -((sc.camS * sc.ppm * 0.34) % mw) - mw; x < W; x += mw) ctx.drawImage(S.mid, x, base - mh, mw, mh);
+  for (let x = -((sc.camS * sc.ppm * 0.42) % mw) - mw; x < W; x += mw) ctx.drawImage(S.mid, x, base - mh, mw, mh);
   const tr = sc.track, lap = tr.lap, off = tr.offset || 0, k = sc.ppm / sc.basePpm;
   for (const cl of S.clusters) {
     let s = cl.p - off;
@@ -330,10 +330,10 @@ export function sideTreeList(sc, s0, s1) {
   if (S.treeFrame === sc.frameNo && S.treeList) return S.treeList;
   /** @type {TreeItem[]} */
   const list = [];
-  const a = Math.floor((s0 - 34) / 3) * 3;
-  for (let m = a; m < s1 + 14; m += 3) treesAt(sc, m, list);
-  if (S.stood && S.stood.at.size > 400) for (const m of S.stood.at.keys()) if (m < a || m > s1 + 110) S.stood.at.delete(m); // (gone by)
-  for (let m = Math.floor((s0 - 4) / 3) * 3; m < s1 + 4; m += 3) underAt(sc, m, list);
+  const E = sc.wide, a = Math.floor((s0 - 34 - E) / 3) * 3;
+  for (let m = a; m < s1 + 14 + E; m += 3) treesAt(sc, m, list);
+  if (S.stood && S.stood.at.size > 400) for (const m of S.stood.at.keys()) if (m < a || m > s1 + 110 + E) S.stood.at.delete(m); // (gone by)
+  for (let m = Math.floor((s0 - 4 - E) / 3) * 3; m < s1 + 4 + E; m += 3) underAt(sc, m, list);
   S.treeFrame = sc.frameNo; S.treeList = list;
   return list;
 }
@@ -382,7 +382,7 @@ export function treeTall(sc, t) {
  * @param {XcScene} sc @param {number} s1 the far end of the view
  */
 export function treesAhead(sc, s1) {
-  const S = sc.side, H = sc.art?.height ?? 0, from = Math.floor((s1 + 14) / 3) * 3, Q = (S.treeQ ??= []);
+  const S = sc.side, H = sc.art?.height ?? 0, from = Math.floor((s1 + 14 + sc.wide) / 3) * 3, Q = (S.treeQ ??= []);
   if (!sc.pixel || !H || !globalThis.requestIdleCallback) return;
   let m = S.treeNext ?? from;
   if (m < from || m > from + 90) m = from; // (the camera cut to somewhere else)
@@ -461,6 +461,8 @@ function underAt(sc, m, list) {
  * @param {import('./scene.js').Scene} sc @param {number} s
  */
 export const groundTop = (sc, s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc.vd(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4)) * sc.dpm, sc.farTreeBase + 2);
+/** where that is across the picture @param {import('./scene.js').Scene} sc @param {number} s */
+export const topX = (sc, s) => sc.px(s, sc.vd(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4) < sc.topDepth ? sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4 : sc.topDepth);
 
 /**
  * A tree's foot must be on the field. Trees are planted up to a few meters past the far edge of
@@ -473,7 +475,7 @@ export const groundTop = (sc, s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc
 export function onGround(sc, t, w) {
   w = Math.max(w, sc.track.widthAt(clamp(t.s, 0, sc.track.D)));
   if (t.d < w + 0.5) return false;
-  const D = sc.track.D, R = sc.W / 2 / sc.ppm + 4;
+  const D = sc.track.D, R = sc.W / 2 / sc.ppm + 4 + sc.wide;
   let low = Infinity;
   for (let q = t.s - R; q <= t.s + R; q += 4) low = Math.min(low, sc.track.elevAt(clamp(q, 0, D)));
   const far = Math.min(sc.topDepth, sc.vd(t.s, sc.track.widthAt(clamp(t.s, 0, D)) + 4)); // (groundTop, seen from there)
@@ -500,7 +502,7 @@ export function sideField(sc, ctx, s0, s1) {
   const far = (/** @type {number} */ s) => groundTop(sc, s);
   const edge = (/** @type {CanvasRenderingContext2D} */ x) => {
     x.beginPath(); x.moveTo(0, sc.H);
-    for (let s = s0; s <= s1 + step; s += step) x.lineTo(sc.sx(s), far(s));
+    for (let s = s0 - sc.wide; s <= s1 + step + sc.wide; s += step) x.lineTo(topX(sc, s), far(s));
     x.lineTo(sc.W, sc.H); x.closePath();
   };
   const at = (/** @type {number} */ x) => sc.camS + (x - sc.W / 2) / sc.ppm; // (sx, the other way)
@@ -547,7 +549,7 @@ export function sideField(sc, ctx, s0, s1) {
  */
 function fieldPatches(sc, lay, s0, s1) {
   const tr = sc.track, D = tr.D, CS = 5, CL = 2.4, top = sc.topDepth;
-  for (let cs = Math.floor((s0 - 8) / CS); cs * CS < s1 + 8; cs++) {
+  for (let cs = Math.floor((s0 - 8 - sc.wide) / CS); cs * CS < s1 + 8 + sc.wide; cs++) {
     for (let cl = -4; cl * CL < top + 3; cl++) {
       const key = cs * 977 + cl * 13;
       if (hash(key, 301) > 0.45) continue;
@@ -556,7 +558,7 @@ function fieldPatches(sc, lay, s0, s1) {
       const kind = patchKind(hash(key, 304), sc.inWoods(clamp(s, 0, D)), sc.cold, !!sc.theme.dry);
       const spr = sc.side.blobs[kind][hash(key, 305) < 0.5 ? 0 : 1];
       const sw = (3 + hash(key, 306) * 6) * sc.ppm, sh = (1.1 + hash(key, 307) * 1.8) * sc.dpm;
-      lay(spr, sc.sx(s) - sw / 2, sc.ly(s, l) - sh / 2, sw, sh);
+      lay(spr, sc.px(s, l) - sw / 2, sc.ly(s, l) - sh / 2, sw, sh);
     }
   }
 }
@@ -582,7 +584,7 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
   /** @param {number} s @param {number} l @param {number} v */
   const stamp = (s, l, v) => {
     const k = 0.6 + hash(v, 317) * 0.6;
-    lay(litter[((v % 3) + 3) % 3], sc.sx(s) - (lw * k) / 2, sc.ly(s, l) - (lh * k) / 2, lw * k, lh * k);
+    lay(litter[((v % 3) + 3) % 3], sc.px(s, l) - (lw * k) / 2, sc.ly(s, l) - (lh * k) / 2, lw * k, lh * k);
   };
   for (const t of sideTreeList(sc, s0, s1)) {
     if (t.low) continue;
@@ -604,8 +606,8 @@ function fieldLeaves(sc, lay, [s0, s1], litter) {
 export function landOval(sc, ctx, [s, d], [rs, rd], [lo, hi], n = 24) {
   if (d + rd <= lo || d - rd >= hi) return;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, m = s + Math.cos(a) * rs, y = Math.max(groundTop(sc, m), sc.ly(m, clamp(d + Math.sin(a) * rd, lo, hi)));
-    if (i) ctx.lineTo(sc.sx(m), y); else ctx.moveTo(sc.sx(m), y);
+    const a = (i / n) * Math.PI * 2, m = s + Math.cos(a) * rs, q = clamp(d + Math.sin(a) * rd, lo, hi), y = Math.max(groundTop(sc, m), sc.ly(m, q));
+    if (i) ctx.lineTo(sc.px(m, q), y); else ctx.moveTo(sc.px(m, q), y);
   }
   ctx.closePath();
 }
@@ -629,10 +631,11 @@ export function sideShadows(sc, ctx, s0, s1, course) {
   ctx.beginPath();
   for (const t of sideTreeList(sc, s0, s1)) {
     if (t.woods) continue;
-    const L = Math.min(4, t.h * 0.3), cw = Math.min(3, t.h * 0.22), x0 = sc.sx(t.s);
-    if (x0 + (cw + L) * sc.ppm < 0 || x0 - (cw + L) * sc.ppm > sc.W) continue;
+    // (as wide as its crown is drawn, and thin: seen from this low down, a round one stood out in front of the tree as a disc of its own)
+    const cw = treeTall(sc, t) * (t.spr.width / t.spr.height) * 0.36 / sc.ppm, L = cw * lean * 0.4, x0 = sc.px(t.s, t.d);
+    if (x0 + cw * 1.5 * sc.ppm < 0 || x0 - cw * 1.5 * sc.ppm > sc.W) continue;
     const w = sc.track.widthAt(clamp(t.s, 0, sc.track.D));
-    landOval(sc, ctx, [t.s - lean * L * 0.25, t.d - L * 0.15], [cw, cw], course ? [-1, w] : [w, Infinity]);
+    landOval(sc, ctx, [t.s - L, t.d - 0.1], [cw, Math.min(0.9, cw * 0.4)], course ? [-1, w] : [w, Infinity]);
   }
   ctx.fill('nonzero');
 }

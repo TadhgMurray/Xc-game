@@ -126,7 +126,7 @@ function inView(G, s0, s1, each) {
 /** Its ground, on the field @param {Scene} sc @param {Ctx} ctx @param {Beside} B @param {number} s0 @param {number} s1 */
 export function drawBesideGround(sc, ctx, B, s0, s1) {
   /** @type {Map<string, Piece[]>} */ const by = new Map();
-  inView(B.ground, s0 - 2, s1 + 2, (p) => {
+  inView(B.ground, s0 - 2 - sc.wide, s1 + 2 + sc.wide, (p) => {
     const w = sc.track.widthAt(clamp(p.m0, 0, sc.track.D)), far = Math.round(clamp((p.l - w) / Math.max(1, sc.topDepth - w), 0, 1) * 3) / 3;
     const c = far ? mix(p.c, sc.theme.sky[1], far * 0.2) : p.c, L = by.get(c);
     if (L) L.push(p); else by.set(c, [p]);
@@ -136,7 +136,7 @@ export function drawBesideGround(sc, ctx, B, s0, s1) {
   const f = (/** @type {number} */ s) => Math.min(sc.gy(s) - Math.min(sc.topDepth, sc.vd(s, sc.track.widthAt(clamp(s, 0, sc.track.D)) + 4)) * sc.dpm, sc.farTreeBase + 2);
   for (const [c, L] of by) {
     ctx.fillStyle = c; ctx.beginPath();
-    for (const { q } of L) { for (let i = 0; i < q.length; i += 2) { const x = sc.sx(q[i]), y = Math.max(f(q[i]), sc.ly(q[i], q[i + 1])); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
+    for (const { q } of L) { for (let i = 0; i < q.length; i += 2) { const x = sc.px(q[i], q[i + 1]), y = Math.max(f(q[i]), sc.ly(q[i], q[i + 1])); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
     ctx.fill();
   }
 }
@@ -165,11 +165,11 @@ function panel(sc, ctx, p, [x0, y0, k0, x1, y1, k1], haze) {
 
 /** Those on the field, to be drawn with all else that stands there @param {Scene} sc @param {Beside} B @param {number} s0 @param {number} s1 @param {import('./sideView.js').BackItem[]} out */
 export function fieldFences(sc, B, s0, s1, out) {
-  inView(B.near, s0 - BLOCK_M, s1 + 2, (p) => {
-    if (p.m1 < s0 || (sc.course.id === 'mtsac' && p.l < sc.track.widthAt(clamp(p.m0, 0, sc.track.D)) + 1.5)) return; // (its own along the course: sideFences)
+  inView(B.near, s0 - BLOCK_M - sc.wide, s1 + 2 + sc.wide, (p) => {
+    if (p.m1 < s0 - sc.wide || (sc.course.id === 'mtsac' && p.l < sc.track.widthAt(clamp(p.m0, 0, sc.track.D)) + 1.5)) return; // (its own along the course: sideFences)
     out.push({ s: clamp(sc.camS, p.m0, p.m1), d: p.l, draw: (/** @type {Scene} */ S, /** @type {Ctx} */ ctx) => {
       const k = (/** @type {number} */ s, /** @type {number} */ l) => S.ppm * S.depthScale(S.vd(s, l));
-      panel(S, ctx, p, [S.sx(p.m0), S.ly(p.m0, p.l0), k(p.m0, p.l0), S.sx(p.m1), S.ly(p.m1, p.l1), k(p.m1, p.l1)], 0);
+      panel(S, ctx, p, [S.px(p.m0, p.l0), S.ly(p.m0, p.l0), k(p.m0, p.l0), S.px(p.m1, p.l1), S.ly(p.m1, p.l1), k(p.m1, p.l1)], 0);
     } });
   });
 }
