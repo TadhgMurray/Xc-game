@@ -7,7 +7,7 @@ import { hexToRgb } from '../js/util.js';
 const AHEAD = { n: 4, TX: Float32Array.of(1, 1, 0, 0), TY: Float32Array.of(0, 0, 1, 1) }, AWAY = { n: 4, TX: Float32Array.of(-1, -1, 0, 0), TY: Float32Array.of(0, 0, 1, 1) };
 /** @param {any} [o] */
 const scene = ({ hour = 'evening', sky = 'clear', type = undefined, sun = undefined, low = 0, temp = 12, plan = AHEAD } = {}) => /** @type {any} */ ({
-  light: { hour, fog: { low } }, theme: { sun: [0, 0.6, '#ffffff'] }, course: { id: 'vcp', weather: 'clear' }, dpr: 1, W: 400, H: 240, insetBottom: 0, dtLast: 0.1,
+  view: 'chase', light: { hour, fog: { low } }, theme: { sun: [0, 0.6, '#ffffff'] }, course: { id: 'vcp', weather: 'clear' }, dpr: 1, W: 400, H: 240, insetBottom: 0, dtLast: 0.1,
   race: { plan, weather: { fc: { sky, type, sun, temp, ground: 0.1, wind: { to: 40, speed: 1 } } } }, sun: { x: 0, y: 0, p: 1, clear: 0, long: 0 },
 });
 const ctx = /** @type {any} */ ({ beginPath() {}, arc() {}, fill() {} });
@@ -79,4 +79,8 @@ test('a sky meant for that light comes out in the color meant', () => {
     const [s, k] = S[hour];
     hexToRgb(before(hour, hex)).forEach((v, i) => assert.ok(Math.abs(v * (s[i] + (k[i] - s[i]) * v / 255) - hexToRgb(hex)[i]) < 1.5));
   }
+});
+test('from the side its gold is in the sky alone: what goes by it keeps its color', () => {
+  const sc = scene(); sc.view = 'side'; sc.sun = { x: 200, y: 60, p: 1, clear: 1, long: 0 };
+  assert.deepEqual(/** @type {any} */ (lookOf(sc, 100)).k, [0, 0, 0]);
 });

@@ -85,7 +85,7 @@ test('a building passed again on the next lap is the one picture', () => {
 });
 
 test('one ready with the race on comes in once it is out of the picture', () => {
-  const v = { ready: true }, sc = /** @type {any} */ ({ chase: v, track: {}, course: {}, basePpm: 10, dpr: 1, H: 600, W: 400, insetBottom: 0, camS: 100, sx: (/** @type {number} */ s) => 200 + (s - sc.camS) * 10 });
+  const v = { ready: true }, sc = /** @type {any} */ ({ chase: v, track: {}, course: {}, basePpm: 10, dpr: 1, H: 600, W: 400, insetBottom: 0, camS: 100, ppm: 10, px: (/** @type {number} */ s) => sc.sx(s), sx: (/** @type {number} */ s) => 200 + (s - sc.camS) * 10 });
   const B = /** @type {import('../js/render/sideBuilt.js').Built} */ (builtOf(sc)), t = { name: '', s: 100, l: 12, a: -5, b: 5, tall: 6, up: 6, F, foot: [], before: true, mark: false, faces: () => [], z: 0, cv: /** @type {any} */ ({}), k: 8, ox: 0, oy: 0, wait: true };
   B.list = [t];
   assert.equal(fieldBuildings(sc).length, 0, 'in the picture: not yet');

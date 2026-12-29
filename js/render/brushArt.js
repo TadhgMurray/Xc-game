@@ -244,7 +244,7 @@ function* trees(R, each) {
   });
 }
 
-/** a tree with no leaves on: from where its trunk comes into its crown, up through it, limbs off it all the way round and up, theirs off them, and
+/** a tree with no leaves on: from where its trunk comes into its crown, up through it, limbs off it all the way around and up, theirs off them, and
  * twigs at the ends of all, each bending up toward the light. Numbers of their own @param {Each} each @returns {Generator<void, void>} */
 function* bareTrees(each) {
   let q = 6011;
