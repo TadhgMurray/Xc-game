@@ -3,7 +3,7 @@
 // ways to answer (ui/interview.js, drawn by render/interviewStage.js). What you say goes in the diary, moves your morale a little and,
 // with followers, brings some of them and some aura the week after (followers.js); no race or rating looks at it.
 
-import { clamp, hashStr, fmtTime, ordinal } from '../util.js';
+import { clamp, hashStr, ordinal } from '../util.js';
 import { ovr, shortName } from '../sim/athlete.js';
 import { note } from './career.js';
 import { tookRecord } from './records.js';
@@ -189,9 +189,4 @@ export function answered(c, x, said) {
   let fans = 0; for (const l of lines) fans += talked(c, l.k, l.t, bad);
   const was = c.ath.morale; c.ath.morale = clamp(was + lines.reduce((t, l) => t + MOOD[l.k][+bad], 0), 0, 1);
   return { fans, mood: c.ath.morale - was };
-}
-/** The race in a line, over the questions: 1st, 15:12.4, State championship. @param {Race} race @param {Meet} meet */
-export function headline(race, meet) {
-  const P = race.runners.find((r) => r.ath.id === 'me');
-  return P?.time ? { place: ordinal(P.place), line: `${fmtTime(P.time)}, ${meet.name}` } : null;
 }

@@ -104,7 +104,6 @@ test('interviews: a race really run gives one too', () => {
   K.recordMeet(c, race, meet); K.nextWeek(c);
   const P = race.runners.find((r) => r.ath.id === 'me'), x = I.interviewAfter(c, race, meet);
   if (P.place === 1 || P.place > 5) assert.ok(x); else assert.equal(x, null);
-  assert.match(I.headline(race, meet).line, /State championship/);
 });
 
 test('interviews: with followers, what you say brings some the week after, a joke the most', () => {
