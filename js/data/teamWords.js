@@ -6,8 +6,10 @@
 /** @typedef {{ say: string[], sub: string, p?: number, lead?: number, ok: End, no?: End }} Choice */
 /** @typedef {{ who: 'cold' | 'warm' | 'rivals' | 'fresh' | 'one' | 'out' | 'worked' | 'front' | 'team' | 'captain', hs?: boolean, col?: boolean, race?: boolean, label: string, open: string[], opts: Choice[] }} Scene */
 
+import { ALSO, MORE } from './teamScenes.js';
+
 /** @type {Record<string, Scene>} */
-export const SCENES = {
+const FIRST = {
   fallout: { who: 'cold', label: 'Two runners', open: [
     '{a} and {b} haven\'t talked since Tuesday. Everyone else has started picking sides.',
     '{a} moved seats on the bus to get away from {b}. Nobody will tell you why.',
@@ -16,7 +18,7 @@ export const SCENES = {
   ], opts: [
     { say: ['Sit them both down', 'Get them in one room'], sub: 'Could clear it up. Could be loud', p: 0.6, ok: { t: ['{a} and {b} talked for an hour. They left together.', 'It was about something from August. {a} said sorry first.'], ab: 0.35 }, no: { t: ['It got loud, and {b} walked out.', 'Neither of them gave an inch.'], ab: -0.2, a: -0.02, b: -0.02 } },
     { say: ['Ask {c} to deal with it', 'Leave it to {c}'], sub: 'Depends on your captain', p: 0.3, lead: 0.6, ok: { t: ['{c} took them both for a long run. It\'s fine now.', '{c} fixed it by dinner. You never heard how.'], ab: 0.3, all: 0.01 }, no: { t: ['{c} tried. Now they\'re both mad at {c}.', '{c} didn\'t know what to say, and said it badly.'], ab: -0.1, all: -0.01 } },
-    { say: ['Put them in different groups', 'Keep them apart for a while'], sub: 'Quiet, and nothing gets fixed', ok: { t: ['It\'s quieter. They still don\'t talk.'], ab: -0.05 } },
+    { say: ['Put them in different groups', 'Keep them apart for a while'], sub: 'Quiet, and nothing gets fixed', ok: { t: ['It\'s quieter, but they still don\'t talk.'], ab: -0.05 } },
     { say: ['Pair them up on Thursday', 'Make them partners in the workout'], sub: 'They may push each other. They may race it', p: 0.5, ok: { t: ['{a} and {b} ran every rep side by side. Something shifted.'], ab: 0.25, a: 0.02, b: 0.02 }, no: { t: ['They raced the whole workout and neither can walk today.'], ab: -0.1, tired: 0.08 } },
   ] },
   roommates: { who: 'warm', label: 'Rooming for {m}', race: true, open: [
@@ -75,7 +77,7 @@ export const SCENES = {
     '{a} says it was the alarm. It was the alarm last week too.',
   ], opts: [
     { say: ['Leave without {a} next time', 'The van leaves at six'], sub: 'Fair, and it stings', p: 0.65, ok: { t: ['{a} was the first one there on Monday.'], a: -0.01, all: 0.025 }, no: { t: ['{a} missed the van and took it personally.'], a: -0.07 } },
-    { say: ['Ask what\'s going on', 'Find out why'], sub: 'There may be a reason', p: 0.6, ok: { t: ['{a} has been closing at a pizza place four nights a week. You worked out new practice times.', '{a} drives a little brother to school. You moved practice by ten minutes.'], a: 0.08 }, no: { t: ['There isn\'t a reason. {a} just sleeps in.'], a: 0.01, all: -0.01 } },
+    { say: ['Ask what\'s going on', 'Find out why'], sub: 'There may be a reason', p: 0.6, ok: { t: ['{a} has been closing at a pizza place four nights a week. You worked out new practice times.', '{a} drives a little brother to school. You moved practice by ten minutes.'], a: 0.08 }, no: { t: ['There isn\'t a reason, {a} just sleeps in.'], a: 0.01, all: -0.01 } },
     { say: ['Have {a} carry the water for a week', 'Water jugs, one week'], sub: 'Everyone knows the rule', ok: { t: ['{a} carried the jugs all week and named them.'], all: 0.015, a: -0.01 } },
   ] },
   shoes: { who: 'cold', label: 'Missing spikes', open: [
@@ -123,7 +125,7 @@ export const SCENES = {
   ], opts: [
     { say: ['Back {c}', 'You heard {c}'], sub: 'Depends on your captain', p: 0.4, lead: 0.55, ok: { t: ['There was some moaning, then it was just what the team does.', 'It was {c}\'s idea and it worked. They look at {c} differently now.'], all: 0.04 }, no: { t: ['Nobody listened, and {c} looks smaller for it.'], all: -0.02 } },
     { say: ['Put it to a vote', 'Let them vote'], sub: 'Fair', p: 0.6, ok: { t: ['It passed by two votes, and both of them were freshmen.'], all: 0.025 }, no: { t: ['It lost. {c} is being very quiet about it.'], all: 0.005 } },
-    { say: ['Tell {c} no, in private', 'Not this one'], sub: '{c} won\'t love it', ok: { t: ['{c} said fine. It was not fine.'], all: -0.005 } },
+    { say: ['Tell {c} no, in private', 'Not this one'], sub: '{c} won\'t love it', ok: { t: ['{c} said it was fine, and it was not fine.'], all: -0.005 } },
   ] },
   out: { who: 'team', col: true, label: 'Thursday night', open: [
     'Four of them were out until two on Thursday. The workout on Friday looked like it.',
@@ -162,6 +164,9 @@ export const SCENES = {
     { say: ['Let {a} call the workout', '{a} picks Wednesday\'s workout'], sub: 'Anything could happen', p: 0.6, ok: { t: ['{a} picked a harder one. Nobody could believe it.'], a: 0.06, all: 0.01 }, no: { t: ['{a} picked ultimate frisbee. Two people are sore in new places.'], a: 0.05, mood: 0.03, tired: 0.03 } },
   ] },
 };
+
+/** all of them, the first ones with their further answers @type {Record<string, Scene>} */
+export const SCENES = { ...Object.fromEntries(Object.entries(FIRST).map(([k, S]) => [k, { ...S, opts: [...S.opts, ...(ALSO[k] ?? [])] }])), ...MORE };
 
 /** what a captain is like, from worst to best */
 export const LEADS = ['People don\'t follow them yet', 'Some people follow them', 'Most people follow them', 'Everybody follows them'];

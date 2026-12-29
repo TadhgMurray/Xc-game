@@ -22,7 +22,7 @@ const D0 = (/** @type {number} */ seed) => Object.assign(structuredClone(COL), {
 
 test('every scene, however it is told, reads right and every answer to it does something you can read', () => {
   const met = new Set();
-  for (let seed = 1; seed < 900 && met.size < Object.keys(SCENES).length; seed++) {
+  for (let seed = 1; seed < 3000 && met.size < Object.keys(SCENES).length; seed++) {
     const d = seed % 3 ? D0(seed) : H0(seed);
     if (seed % 4) CH.nameCaptain(d, d.roster[seed % d.roster.length].id);
     const ids = d.roster.map((/** @type {any} */ a) => a.id);
@@ -30,7 +30,7 @@ test('every scene, however it is told, reads right and every answer to it does s
     d.roster[4].fatigue = 1; d.wi += seed % 5;
     const now = CH.rollScene(d, { on: true, meet: seed % 2 ? 'The Harvest Classic' : null, milesOf: D.milesOf(d) }); if (!now) continue;
     met.add(now.k);
-    const x = CH.sceneOf(d); assert.ok(x && x.opts.length >= 2, now.k); text(x.text); text(x.label); assert.match(P.sceneCard(d), /data-scene/);
+    const x = CH.sceneOf(d); assert.ok(x && x.opts.length >= 4, now.k); text(x.text); text(x.label); assert.match(P.sceneCard(d), /data-scene/);
     for (const o of x.opts) {
       text(o.say); text(o.sub);
       const e = structuredClone(d), l = CH.answerScene(e, o.i, D.milesOf(e)); assert.ok(l, `${now.k} ${o.i}`); text(l.t);

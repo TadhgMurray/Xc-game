@@ -116,6 +116,6 @@ export const SAY = {
     faded: ['You let them all go. Next time pick one and stay with them.', 'You lost it in the middle, so that\'s what we\'ll work on.', 'It\'s supposed to get hard. You still have to race.', 'I need you to fight for the next one. Can you do that?'],
     flat: ['You weren\'t racing today. You were just out there.', 'You\'re better than that and you know it. Show me.', 'Tell me your plan before the next one, and then run it.', 'There are kids on the JV who want your spot.'],
   },
-  ask: ['Tell me about it. Start at the gun.', 'What do you think it was?', 'When did you know?', 'What would you do different?', 'How\'s the training feel? Be honest.', 'What are you not telling me?', 'If you were me, what would you change?', 'Go on. I\'m listening.'],
+  ask: ['Tell me about it, from the gun.', 'What do you think it was?', 'When did you know?', 'What would you do different?', 'How\'s the training feel, honestly?', 'What are you not telling me?', 'If you were me, what would you change?', 'Go on. I\'m listening.'],
   rest: ['Take it easy till Wednesday. You\'re tired, that\'s all it is.', 'Leave the watch at home this week and just go and run.', 'Your legs are shot, so take two days easy.', 'Eat, sleep, and skip the strides this week.', 'Go jog with the freshmen Monday. Talk about anything else.', 'You\'re done until Tuesday, so go be a person for a while.'],
 };

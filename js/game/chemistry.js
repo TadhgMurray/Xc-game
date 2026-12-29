@@ -16,7 +16,7 @@ import { houseLift } from './upgrades.js';
 /** @typedef {{ cap: string | null, moved: Partial<Record<string, number>>, proms: Promised[], trust: number, now?: Now | null, used: string[], last?: string }} Chem
  *   moved: what has happened between two, on top of how they are; trust: promises kept and broken; used: scenes and wordings had lately */
 
-const CHANCE = 0.4, USED = 40, WEEKS = 14;
+const CHANCE = 0.5, USED = 90, WEEKS = 14;
 /** how much a team's chemistry is worth on race day, of speed, at the very best or worst */
 const RACE = 0.003;
 
@@ -162,7 +162,7 @@ export function rollScene(d, { on, meet, milesOf }) {
   if (!on || d.roster.length < 7) return null;
   const rng = new RNG((d.seed + d.season * 1237 + d.wi * 97 + hashStr(d.part ?? 'xc') % 991 + 5) >>> 0);
   if (!rng.chance(CHANCE)) return null;
-  const hs = d.tier === 'hs', late = c.used.slice(-9), cap = captain(d);
+  const hs = d.tier === 'hs', late = c.used.slice(-50), cap = captain(d);
   for (const k of rng.shuffle(Object.keys(SCENES))) {
     const S = SCENES[k];
     if (late.includes(k) || (S.col && hs) || (S.hs && !hs) || (S.race && !meet)) continue;
