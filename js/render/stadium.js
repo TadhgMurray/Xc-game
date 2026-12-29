@@ -10,7 +10,8 @@
 
 import { RNG, mix, shade, fmtTime } from '../util.js';
 import { ovalOf, lapOf, acrossOn } from '../data/oval.js';
-import { paintStand, paintAds, seatsFor } from './trackScenery.js';
+import { venueLook } from './venueLook.js';
+import { paintStand, paintAds, paintFront, seatsFor } from './trackScenery.js';
 import { TAU, boxes, fillPath, strokePath } from './sceneryShared.js';
 
 /** @typedef {import('./sceneryShared.js').Stand} Stand */
@@ -191,7 +192,9 @@ export function makeStandTile(canvasFn, w, h, kind, theme, seed, opt = {}) {
   const seatC = seats.c.map((s) => hz(s, 0.1));
   TILES[kind]({ x, ov, w, h, wallH, pxm, seats, seatC, seed, R: new RNG(seed), theme, hz });
   // the padded wall with ad boards along the front of everything
-  paintAds(x, [0, h - wallH, w, wallH], { pxm, seed: seed + 5, hz: (col) => hz(col, kind === 'arena' ? 0 : 0.1) });
+  const front = opt.course && venueLook(opt.course).front;
+  if (front) { x.save(); x.translate(0, h - wallH); if (front === 'rail') boxes(x, '#6f767b', [0, 0, w, wallH]); paintFront(x, front, [w, wallH], pxm); x.restore(); }
+  else paintAds(x, [0, h - wallH, w, wallH], { pxm, seed: seed + 5, hz: (col) => hz(col, kind === 'arena' ? 0 : 0.1) });
   c.thin = ovc;
   return c;
 }

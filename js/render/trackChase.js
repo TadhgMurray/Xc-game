@@ -16,7 +16,7 @@ import { inField, runsOf } from './infields.js';
 import { trackWet, wetColor, wetSky } from './wetTrack.js';
 import { TAU, hash, boxes, canvas } from './sceneryShared.js';
 import {
-  seatsFor, crowdAt, paintStand, paintAds, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, adCols, SAND, MAT_BLUE,
+  seatsFor, crowdAt, paintStand, paintAds, paintFront, trackMarks, waterJump, poolSprite, SHIRTS, SKIN, adCols, SAND, MAT_BLUE,
   MAT_RED, SURFACE,
 } from './trackPaint.js';
 
@@ -242,27 +242,12 @@ function bermTex(bx, ox, g, seed) {
     if (gone < 0.5) boxes(ox, shade(g, -0.05), [px - 0.5, py - 4.5, 5, 10]);
   }
 }
-/** What is along the track where it isn't boards: a metal rail with glass under it, or cloth or a wall of one color. @param {CanvasRenderingContext2D} x @param {string} front */
-function paintFront(x, front) {
-  const post = 1.5 * PXM;
-  if (front !== 'rail') {
-    x.fillStyle = front; x.fillRect(0, 0, TEXW, 48);
-    for (let m = 0; m < TEXW; m += post * 1.6667) { x.fillStyle = shade(front, -0.3); x.fillRect(m, 0, 1.5, 48); x.fillStyle = shade(front, 0.14); x.fillRect(m + 1.5, 0, 1.5, 48); }
-    x.fillStyle = shade(front, 0.25); x.fillRect(0, 0, TEXW, 3); x.fillStyle = shade(front, -0.3); x.fillRect(0, 43, TEXW, 5);
-    return;
-  }
-  x.clearRect(0, 0, TEXW, 48);
-  x.fillStyle = 'rgba(178,200,206,.34)'; x.fillRect(0, 8, TEXW, 30);
-  x.fillStyle = '#d9dcdd'; x.fillRect(0, 38, TEXW, 10); x.fillStyle = '#9ea4a7'; x.fillRect(0, 46, TEXW, 2);
-  for (let m = 0; m < TEXW; m += post) { x.fillStyle = '#c3c8cb'; x.fillRect(m, 2, 2.6, 38); x.fillStyle = '#7e868b'; x.fillRect(m + 2.6, 4, 1, 36); }
-  x.fillStyle = '#e4e7e8'; x.fillRect(0, 0, TEXW, 3.4); x.fillStyle = '#8c9498'; x.fillRect(0, 3.4, TEXW, 1.2); x.fillStyle = '#c3c8cb'; x.fillRect(0, 18, TEXW, 1.8);
-}
 /** The padded wall's ad boards. @param {ChaseCam} view @param {number} mip how much smaller */
 function adsTex(view, mip) {
   const C = cacheOf(view), L = (C.ads ??= []), was = L[mip];
   if (was) return was;
   const [c, x] = canvas(TEXW, 48), front = venueLook(view.sc.course).front;
-  if (front) paintFront(x, front);
+  if (front) paintFront(x, front, [TEXW, 48], PXM);
   else paintAds(x, [0, 0, TEXW, 48], { pxm: PXM, seed: hashStr(view.sc.course.id) + 3, boardM: 5.5 });
   if (!mip) return (L[0] = texOf(c, x));
   const [d, y] = canvas(TEXW >> mip, 48 >> mip);

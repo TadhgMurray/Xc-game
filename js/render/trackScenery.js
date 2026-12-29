@@ -13,9 +13,11 @@ import { sideGround } from './steeple.js';
 import { sideBankFace, sideBankShade, sideFarTrack, sideFarBoards } from './bank.js';
 import { TAU, hash, boxes, strokePath, canvas } from './sceneryShared.js';
 import { drawSpectator } from './spectators.js';
-import { trackMarks, waterJump, paintAds, poolSprite, SAND, MAT_BLUE, MAT_RED, SURFACE } from './trackPaint.js';
+import { venueLook } from './venueLook.js';
+import { inField } from './infields.js';
+import { trackMarks, waterJump, paintAds, paintFront, poolSprite, SAND, MAT_BLUE, MAT_RED, SURFACE } from './trackPaint.js';
 
-export { seatsFor, crowdAt, thinAt, paintStand, paintAds, trackMarks, waterJump, lampGlow } from './trackPaint.js';
+export { seatsFor, crowdAt, thinAt, paintStand, paintAds, paintFront, trackMarks, waterJump, lampGlow } from './trackPaint.js';
 export {
   chaseTrackside, chaseStands, trackStep, chaseInfield, chaseLanes, chaseTrackGrain, chaseInfieldItems, drawInfieldItem, hallBanners,
 } from './trackChase.js';
@@ -65,7 +67,13 @@ function sideLayout(course) {
     ];
   }
   const H = L - s / 2, B = b + s / 2, T = b + s + b / 2; // (the middles of the straights and of turn two, laid out as the view from behind has them)
-  const pad = course.theme.mat ?? MAT_BLUE;
+  const pad = course.theme.mat ?? MAT_BLUE, F = inField(course);
+  if (F) { // (its own field: the ends are laid with what is around it, sideField)
+    const runs = F.jumps === 'sides' ? [
+      { k: 'runway', p0: H + 28, p1: H - 28, fr: 0.07, w: 1.22, mat: 6 }, { k: 'runway', p0: B + 28, p1: B - 28, fr: 0.07, w: 1.22, pit: 9, boards: [11, 2] },
+    ] : [{ k: 'mat', p: b / 2 + 16, fr: 0.5, l: 5, wf: 0.1, col: pad, bar: true }];
+    return /** @type {Item[]} */ ([...runs, { k: 'mat', p: b / 2, fr: 0.5, l: 4, wf: 0.1, col: pad, bar: true }, { k: 'circle', p: T - 20, fr: 0.54, cage: true }, { k: 'circle', p: T + 33, fr: 0.54, board: true }]);
+  }
   return [
     { k: 'fan', p: b / 2, fr: 0.5, r: 30, rf: 0.4 }, { k: 'fan', p: T, fr: 0.5, r: 30, rf: 0.4 }, // the ends, in track surface
     ...[H, B].flatMap((m) => /** @type {Item[]} */ ([
@@ -134,7 +142,8 @@ export function sideTrackGround(sc, ctx, s0, s1) {
   } else if (sc.pixel) {
     // the pixel style: the infield in flat grass with tufts, no stripes or haze gradient, which
     // the palette pass turned into hard light and dark slabs
-    pxInfield(sc, ctx, [s0, s1], [yF, yK]);
+    const F = inField(sc.course);
+    if (F) sideField(sc, ctx, F, [s0, s1], [yF, yK]); else pxInfield(sc, ctx, [s0, s1], [yF, yK]);
   } else {
     for (let s = Math.floor(s0 / 5) * 5; s < s1 + 5; s += 5) { // mown stripes, five meters wide, fixed to the ground
       const x0 = sc.sx(s), x1 = sc.sx(s + 5);
@@ -592,7 +601,8 @@ function sideFar(Fd, C, [f0, f1]) {
   if (C.ads?.h !== Math.round(hh) || C.ads.ppm !== Math.round(ppm)) {
     const hpx = Math.max(8, Math.round(hh * sc.dpr)), [cv, x] = canvas(Math.min(8000, Math.round(40 * ppm * sc.dpr)), hpx);
     x.scale(cv.width / 320, sc.dpr);
-    paintAds(x, [0, 0, 320, hpx / sc.dpr], { pxm: 8, seed: hashStr(sc.course.id) + 9 });
+    const front = venueLook(sc.course).front;
+    if (front) paintFront(x, front, [320, hpx / sc.dpr], 8); else paintAds(x, [0, 0, 320, hpx / sc.dpr], { pxm: 8, seed: hashStr(sc.course.id) + 9 });
     C.ads = { cv, h: Math.round(hh), ppm: Math.round(ppm) };
   }
   const cv = C.ads.cv, tw = 40 * ppm, ax = -(((a * ppm) % tw) + tw) % tw;
@@ -601,6 +611,31 @@ function sideFar(Fd, C, [f0, f1]) {
   boxes(ctx, 'rgba(0,0,0,0.25)', [x0s, yb, x1s - x0s, Math.max(1, hh * 0.12)]);
 }
 
+/**
+ * A track's own field (infields.js) from the side: what is laid around it, the turf, mown in stripes, and its lines.
+ * @param {SideScene} sc @param {CanvasRenderingContext2D} ctx @param {import('./infields.js').InField} F @param {[number, number]} s01 @param {[number, number]} y01
+ */
+function sideField(sc, ctx, F, [s0, s1], [yF, yK]) {
+  const g = /** @type {import('./sceneryShared.js').Oval} */ (sc.geom), L = g.lap, turf = F.turf ?? sc.theme.grass, [hl, hw] = F.half, Y = (/** @type {number} */ fr) => yK + (yF - yK) * fr;
+  const mid = 0.5, wide = Math.min(0.46, hw / (2 * g.R)), top = Y(mid + wide), bot = Y(mid - wide), white = 'rgba(240,242,236,.85)', px = 1 / (sc.dpr || 1);
+  boxes(ctx, F.round ?? shade(wetSurface(sc, 0.4), -0.04), [sc.sx(s0), yF, sc.sx(s1 + 2) - sc.sx(s0), yK - yF]);
+  for (const m of [L - g.str / 2, g.bend + g.str / 2]) {
+    for (let c = nextAt(sc, m - hl, s0 - 2 * hl - 4) + hl; c - hl < s1; c += L) {
+      const box = (/** @type {number} */ a0, /** @type {number} */ a1, /** @type {string} */ col, y0 = top, y1 = bot) => { const x0 = sc.sx(c + a0), x1 = sc.sx(c + a1); boxes(ctx, col, [x0, y0, Math.max(px, x1 - x0), Math.max(px, y1 - y0)]); };
+      const bar = (/** @type {number} */ a) => box(a - 0.06, a + 0.06, white);
+      if (F.round) box(-hl - 2, hl + 2, shade(turf, -0.06), Y(mid + wide + 0.03), Y(mid - wide - 0.03));
+      box(-hl, hl, turf);
+      for (let a = -hl, i = 0; a < hl - 0.1; a += hl / 10, i++) if (i % 2) box(a, a + hl / 10, mix(turf, '#f6f1c4', 0.07));
+      if (F.pitch === 'plain') continue;
+      if (F.pitch === 'football') {
+        const goal = hl - 9.14;
+        if (F.ends) { box(-hl, -goal, F.ends); box(goal, hl, F.ends); } else { bar(-hl); bar(hl); }
+        for (let i = 0; i <= 20; i++) bar(-goal + (goal / 10) * i);
+      } else for (const a of [-hl, -hl + 16.5, 0, hl - 16.5, hl]) bar(a);
+      box(-hl, hl, white, top, top + px); box(-hl, hl, white, bot - 2 * px, bot);
+    }
+  }
+}
 /**
  * The pixel style's infield: flat grass with a scatter of darker and lighter tufts fixed to the
  * ground, thinning into the distance, so it has texture without slabs.

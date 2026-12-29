@@ -233,6 +233,24 @@ function standLight(c, G) {
   }
 }
 
+/** What is along the track where it isn't boards: a metal rail with glass under it, or cloth or a wall of one color. @param {CanvasRenderingContext2D} x @param {string} front
+ * @param {[number, number]} size of what is painted @param {number} pxm pixels a meter along it */
+export function paintFront(x, front, [W, H], pxm) {
+  x.save(); x.scale(1, H / 48);
+  const post = 1.5 * pxm;
+  if (front !== 'rail') {
+    x.fillStyle = front; x.fillRect(0, 0, W, 48);
+    for (let m = 0; m < W; m += post * 1.6667) { x.fillStyle = shade(front, -0.3); x.fillRect(m, 0, 1.5, 48); x.fillStyle = shade(front, 0.14); x.fillRect(m + 1.5, 0, 1.5, 48); }
+    x.fillStyle = shade(front, 0.25); x.fillRect(0, 0, W, 3); x.fillStyle = shade(front, -0.3); x.fillRect(0, 43, W, 5);
+    x.restore(); return;
+  }
+  x.clearRect(0, 0, W, 48);
+  x.fillStyle = 'rgba(178,200,206,.34)'; x.fillRect(0, 8, W, 30);
+  x.fillStyle = '#d9dcdd'; x.fillRect(0, 38, W, 10); x.fillStyle = '#9ea4a7'; x.fillRect(0, 46, W, 2);
+  for (let m = 0; m < W; m += post) { x.fillStyle = '#c3c8cb'; x.fillRect(m, 2, 2.6, 38); x.fillStyle = '#7e868b'; x.fillRect(m + 2.6, 4, 1, 36); }
+  x.fillStyle = '#e4e7e8'; x.fillRect(0, 0, W, 3.4); x.fillStyle = '#8c9498'; x.fillRect(0, 3.4, W, 1.2); x.fillStyle = '#c3c8cb'; x.fillRect(0, 18, W, 1.8);
+  x.restore();
+}
 /**
  * Advertising boards along the edge of the track: panels of color with a wordmark.
  * @param {CanvasRenderingContext2D} x @param {[number, number, number, number]} rect x0, y0, w, h
