@@ -25,6 +25,9 @@ import * as CE from './coachEvents.js'; // now and then, something to decide bet
 import { markNew as markTour } from './tutorial.js';
 import * as CH from './chemistry.js'; // who gets along, the captain, promises
 import * as UP from './upgrades.js'; // what a college coach builds and pays for
+import * as OF from './office.js'; // the staff, the year's budget, the director and the inbox
+import { afterAway } from './budget.js';
+import { devFor, worth } from './staff.js';
 import * as TM from './managerTrack.js'; // indoor and outdoor track, redshirts, transfers, rivals, honors
 import * as HL from './hsLeague.js'; // the high-school league: states, conferences, sectionals
 import { packRow, packResults, unpackResults } from './savePack.js';
@@ -40,7 +43,7 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  * @typedef {import('./track.js').Team} Team
  * @typedef {import('./track.js').HistEntry} HistEntry
  * @typedef {import('../util.js').RNG} Rng
- * @typedef {'hs'|'college'} DTier
+ * @typedef {'hs'|'college'|'pro'} DTier pro: a club (proClub.js)
  * @typedef {'xc'|'indoor'|'outdoor'} Part
  * @typedef {'easy'|'normal'|'push'} Load
  * @typedef {TrackMeet & { relays?: string[], relayLvl?: number, nTeams: number, champDist?: boolean, dists?: Partial<Record<string, number>>,
@@ -89,7 +92,9 @@ import { isTempo, tempoTeams } from '../sim/easyRace.js';
  *     | null, talk?: { key: string, k: import('./coaching.js').TalkKey } | null,
  *   ev?: import('./coachEvents.js').CoachEvent | null, evAt?: string, slot?: string, profile?: string | null,
  *   bus?: import('./busHome.js').Bus, summer?: { s: number, k: import('./coaching.js').SummerKey }, ran?: { name: string, seasons: number, races: number, wins: number, titles: number, peak: number, best: string[] },
- *   within?: boolean, chem?: CH.Chem, funds?: UP.Funds, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number }} Dynasty
+ *   within?: boolean, chem?: CH.Chem, funds?: UP.Funds, school?: SchoolAdj, schoolNews?: string[], schoolTold?: number,
+ *   staff?: import('./staff.js').Staff, staffOff?: { s: number, names: string[] }, year?: import('./budget.js').Year, boss?: import('./director.js').Boss, inbox?: import('./inbox.js').Box }} Dynasty
+ *   staff, year, boss, inbox: who works for the coach, the year's big choices, what the director wants, and the messages (office.js)
  *   within: the cross country season of a coach with other groups too (coachFall.js)
  *   summer: the one picked, and for which season (coaching.js); ran: the coach's own running career, if they had one (oldSchool.js)
  *   ev: this week's question (coachEvents.js); slot: the save slot it lives in (slots.js); school: how the
@@ -195,7 +200,7 @@ export const isBuild = (k) => Object.hasOwn(BUILDS, k);
 export const LOADS = {
   easy: { label: 'Easy', k: 0.75 }, normal: { label: 'Normal', k: 1 }, push: { label: 'Push', k: 1.15 },
 };
-const ROSTER_MAX = { hs: 18, college: 15 };
+const ROSTER_MAX = { hs: 18, college: 15, pro: 12 };
 /** High school turnout: everyone who comes out makes the team, a tryout keeps the best, or the coach picks. */
 export const TURNOUT = {
   open: { label: 'No cuts', sub: 'Everyone who turns out runs' },
@@ -544,7 +549,14 @@ export function startSeason(d) {
     d.points = RP_WEEK; d.visits = VISITS + UP.moreVisits(d);
   }
   const rk = seasonGoal(d);
+  OF.yearStart(d, officeOf(d));
   note(d, `Season ${d.season}, ${rk ? `ranked ${ordinal(rk)}` : 'unranked'}. Goal: ${d.goal.text}`);
+}
+/** What the office pages and the director go by: the rank in its conference and the country, and the places open next year. @param {Dynasty} d */
+export function officeOf(d) {
+  const prog = d.tier === 'college' ? progNow(d) : null, me = teamOffset(d);
+  const ids = prog ? confIn(prog, d.sex, inLeague(d)) : d.tier === 'hs' ? HL.circles(d.team.id, d.region).conf : [];
+  return { conf: 1 + ids.filter((id) => id !== d.team.id && (d.strength[id] ?? -99) > me).length, open: openNext(d), rank: poll(d).findIndex((x) => x.id === d.team.id) + 1 };
 }
 /** The season's goal, from where the team is ranked; that rank. @param {Dynasty} d */
 function seasonGoal(d) {
@@ -670,7 +682,7 @@ export function advanceWeek(d) {
     const was = a.injury, before = ovr(a.a), sore = a.sore;
     // each runner trains on their group's week (varsity or JV), scaled by their load
     /** @type {{ r: { injured?: number }, wk: unknown, g: string }} */
-    const { r, wk, g } = CO.runnerWeek(d, a, { rng, raceWeek, rep, ...mods });
+    const { r, wk, g } = CO.runnerWeek(d, a, { rng, raceWeek, rep, ...mods, dev: devFor(d, a, mods.dev) });
     weeks[g] ??= wk;
     if (r.injured) {
       rep.injuries.push(a);
@@ -684,7 +696,7 @@ export function advanceWeek(d) {
   for (const l of CH.promisesNow(d, milesOf(d), { races: !TM.inTrack(d) })) note(d, l.t, l.k);
   rep.tw = CO.teamWorkouts(d, rng, weeks);
   rep.news = d.tier === 'college' && d.phase === 'season' ? recruitWeek(d, new RNG(d.seed + weekKeyOf(d) * 31 + 5)) : []; // its own draws
-  rep.news.push(...itching(d, d.wi, d.wi + 1 >= d.sched.length));
+  rep.news.push(...OF.week(d, rep), ...itching(d, d.wi, d.wi + 1 >= d.sched.length));
   const sh = shapeLine(d, shape);
   if (sh) rep.news.unshift(sh);
   for (const a of rep.sore) note(d, `${fullName(a)} has a sore ${a.sore}.`, 'bad');
@@ -763,6 +775,7 @@ export function nextWeek(d) {
   CE.rollEvent(d, { season: d.phase === 'season' && !TM.inTrack(d) && !inSummer(d) && !rideOf(d), meet: m, // (one to answer at a time)
     jv: d.roster.filter((a) => !d.lineup.includes(a.id) && !TM.isRedshirt(d, a)) });
   CH.rollScene(d, { on: d.phase === 'season' && !inSummer(d) && !rideOf(d) && !CE.eventOf(d), meet: TM.inTrack(d) ? null : m?.name ?? null, milesOf: milesOf(d) });
+  for (const l of OF.newWeek(d, { summer: inSummer(d), busy: !!rideOf(d) || !!CE.eventOf(d) || !!CH.sceneOf(d), meet: m?.name ?? null })) note(d, l.t, l.k);
   return 'ok';
 }
 
@@ -831,6 +844,11 @@ function hsField(d, meet, rng, solo) {
     case 'big': { // the region's best and a crowd of others
       const top = bestOf(d, C.region, 12);
       ids = [...top, ...rng.shuffle(C.region.filter((id) => !top.includes(id))).slice(0, meet.nTeams - 13)];
+      break;
+    }
+    case 'away': { // (booked by the coach, budget.js: some of the best in the country, and the rest of those who came)
+      const all = Object.keys(d.strength), top = bestOf(d, all, 30);
+      ids = [...rng.shuffle(top).slice(0, 8), ...rng.shuffle(all.filter((id) => !top.includes(id))).slice(0, meet.nTeams - 9)];
       break;
     }
     case 'conf': ids = C.conf; break;
@@ -912,6 +930,7 @@ export function recordMeet(d, race, meet) {
   xcEntry(d, meet, teams.length, mine, lead);
   for (const l of CH.promisesAfter(d, meet.name, ours.map((x) => String(x.r.ath.id)))) { lines.push(l); note(d, l.t, l.k); }
   busHome(d, race, meet, ours);
+  lines.push(...afterAway(d, meet.key, mine?.place ?? null));
   const itch = ivyRace(d, race, meet, d.team.id);
   if (itch) lines.push({ t: itch }, ...(d.wi + 1 >= d.sched.length ? itching(d, d.wi + 1, true) : []));
   saveDynasty(d);
@@ -1040,6 +1059,7 @@ export function beginOffseason(d) {
   d.schoolNews = schoolAfter(d, was, rev.met);
   for (const t of d.schoolNews.map(diaryLine).filter(Boolean)) note(d, t, /slipped|fell/.test(t) ? 'bad' : 'good');
   TM.closePart(d); // the honors of the part just finished
+  for (const l of OF.yearEnd(d, rev)) note(d, l.t, l.k);
   const years = yearsOf(d), grads = d.roster.filter((a) => a.yr >= years);
   d.roster = d.roster.filter((a) => a.yr < years);
   const left = TM.portalOut(d, rng); // college: a few unhappy runners transfer out
@@ -1134,11 +1154,11 @@ const JUCO_CLASS = { n: 22, off: -1, pull: 0.15 };
  * @param {Dynasty} d @param {Rng} rng @param {boolean} [portalToo] @param {boolean} [portalOnly]
  */
 function makeProspects(d, rng, portalToo = true, portalOnly = false) {
-  let n = d.tier === 'college' ? (yearsOf(d) === 2 ? JUCO_CLASS.n : 16) : rng.int(7, 10) + Math.round((d.prestige - 50) / 6);
+  let n = d.tier === 'college' ? (yearsOf(d) === 2 ? JUCO_CLASS.n : 16) : rng.int(7, 10) + Math.round((d.prestige - 50) / 6) + OF.turnout(d).n;
   if (portalOnly) n = 0;
   /** @type {Member[]} */
   const out = [];
-  const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - (yearsOf(d) === 2 ? JUCO_CLASS.off : 4) : (d.prestige - 60) * 0.15 - 5.5;
+  const base = d.tier === 'college' ? (d.prestige - 75) * 0.2 - (yearsOf(d) === 2 ? JUCO_CLASS.off : 4) : (d.prestige - 60) * 0.15 - 5.5 + OF.turnout(d).up;
   const off = () => base + rng.normal(0, 3);
   const portal = portalToo ? TM.portalIn(d, rng, (yr, r = rng) => freshAthlete(r, d, yr, base + r.normal(0, 3) - 1, out)) : [];
   for (let i = 0; i < n + portal.length; i++) {
@@ -1210,7 +1230,7 @@ export function call(d, id) {
  * @param {Dynasty} d @param {Rng} rng @returns {Line[]}
  */
 function recruitWeek(d, rng) {
-  d.points = Math.min(RP_CAP, (d.points ?? 0) + RP_WEEK);
+  d.points = Math.min(RP_CAP, (d.points ?? 0) + RP_WEEK + worth(d, 'phone'));
   const mood = clamp(d.form[d.team.id] ?? 0, -1.5, 1.5);
   /** @type {Line[]} */
   const out = [];
@@ -1319,7 +1339,7 @@ export function signingDay(d) {
 /** About how many colleges have a job open in a year, and junior colleges. */
 const JOBS_OPEN = 140, JUCO_JOBS = 30;
 /** A job's level on the one scale reputation is measured on: colleges sit above most high schools. */
-const JOB_LEVEL = { hs: -10, college: -8 };
+const JOB_LEVEL = { hs: -10, college: -8, pro: 0 };
 /** The level of the coach's job now. @param {Dynasty} d */
 const levelNow = (d) => d.prestige + JOB_LEVEL[d.tier];
 /** A stint for the job the coach holds. @param {Dynasty} d @param {number} from @returns {Stint} */
@@ -1384,7 +1404,7 @@ function judgeSeason(d, rev) {
   const poor = !rev.met && rk > 15;
   const flop = poor && !!d.preRank && d.preRank <= 8;
   const again = !!prev && !prev.met && (prev.team ?? d.team.name) === d.team.name;
-  return { delta: clamp(Math.round(delta), -6, 6), fired: poor && (flop || again) };
+  return { delta: clamp(Math.round(delta), -6, 6), fired: OF.sacked(d, poor && (flop || again), rev.met) };
 }
 /** Final national ranking → reputation. */
 const RANK_REP = [[1, 12], [3, 9], [8, 6], [15, 3]];
@@ -1466,7 +1486,7 @@ export function takeJob(d, i) {
     tier: o.tier, region: t.region, team: t, prestige: o.prestige, build,
     roster: [], lineup: [], packLeader: null, project: null, tw: null, talk: null,
     form: {}, qual: {}, strength: {}, lbase: {}, h2h: {}, rivals: [], relays: {}, tq: {}, closed: {}, tm: null, rest: null,
-    part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [], chem: undefined, funds: undefined,
+    part: 'xc', grads: [], left: [], jobs: null, school: {}, schoolNews: [], chem: undefined, funds: undefined, ...OF.LEFT,
   });
   const raw = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (d));
   delete raw.plan; delete raw.jv; // ensureCoaching makes plans for the new level

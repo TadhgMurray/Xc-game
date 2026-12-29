@@ -8,11 +8,12 @@ import * as CH from '../game/chemistry.js';
 import * as UP from '../game/upgrades.js';
 import { GROUPS, UPGRADES } from '../data/upgrades.js';
 import { panel } from './pageKit.js';
+import { officePanels, onOffice } from './office.js';
 
 /** @typedef {import('./pageKit.js').App} App @typedef {import('../game/manager.js').Dynasty} Dynasty @typedef {import('../game/manager.js').Member} Member */
 /** @typedef {import('../data/upgrades.js').UpKey} UpKey */
 
-const money = (/** @type {number} */ k) => (k >= 1000 ? `$${(k / 1000).toFixed(2).replace(/0$/, '')}M` : `$${k}K`);
+const { money } = UP;
 /** a bar of so many of so many @param {number} n @param {number} of @param {number} [from] the first ones, which it came with */
 const pips = (n, of, from = 0) => `<span class="pips" role="img" aria-label="Level ${n} of ${of}">${Array.from({ length: of }, (_, i) => `<i class="${i < from ? 'was' : i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 /** @param {string} t @param {string} sub @param {string} end */
@@ -50,6 +51,7 @@ export function teamTab(d) {
 export function programBody(d) {
   const f = UP.funds(d), s = D.schoolNow(d);
   const from = f.in ? `<p class="muted" style="margin:6px 0 0">Last year: ${f.in.why.map(([t, n]) => `${esc(t)} ${money(n)}`).join(', ')}.</p>` : '<p class="muted" style="margin:6px 0 0">More comes at the end of each year. Win and it\'s a lot more.</p>';
+  if (!UP.hasFunds(d)) return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div></div>`;
   const groups = Object.entries(GROUPS).map(([g, label]) => {
     const rows = /** @type {[UpKey, typeof UPGRADES[UpKey]][]} */ (Object.entries(UPGRADES)).filter(([, u]) => u.g === g).map(([k, u]) => {
       const x = UP.nextLevel(d, k), n = UP.levelOf(d, k);
@@ -59,7 +61,7 @@ export function programBody(d) {
     const now = g === 'academics' ? ` <small>${s.acad}</small>` : g === 'campus' ? ` <small>${s.life}</small>` : '';
     return panel(`${label}${now}`, `<ul class="sched">${rows}</ul>`);
   }).join('');
-  return `<div class="hub prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${groups}${nilPanel(d)}</div></div>`;
+  return `<div class="prog">${panel('To spend', `<p class="big">${money(f.cash)}</p>${from}`)}<div class="cols">${officePanels(d)}</div><div class="cols">${groups}${nilPanel(d)}</div></div>`;
 }
 /** @param {Dynasty} d */
 function nilPanel(d) {
@@ -70,8 +72,9 @@ function nilPanel(d) {
   const sad = out.length ? `<p style="margin:0 0 8px" class="warn">${out.slice(0, 3).map((a) => esc(fullName(a))).join(', ')} ${out.length > 1 ? 'think they\'re' : 'thinks they\'re'} worth more than that.</p>` : '';
   return panel('NIL', `<p class="muted" style="margin:0 0 8px">Paid runners are less likely to transfer. Everyone finds out who gets what. It starts over each year.</p>${sad}<ul class="sched">${rows}</ul>`);
 }
-/** A click on either page. @param {App} app @param {Dynasty} d @param {HTMLElement} b @returns {boolean} whether it was one */
-export function onProgram(app, d, b) {
+/** A click on either page. @param {App} app @param {Dynasty} d @param {HTMLElement} b @param {() => void} [again] draw the page once more @returns {boolean} whether it was one */
+export function onProgram(app, d, b, again = () => {}) {
+  if (onOffice(app, d, b, again)) return true;
   const { cap, up, nil, nilp } = b.dataset;
   if (cap) { const t = CH.nameCaptain(d, cap); if (t) D.note(d, t, ''); return true; }
   if (up) { const t = UP.buy(d, up); if (t) { D.note(d, `${t}. Paid for.`, 'good'); app.toast(t); } return true; }

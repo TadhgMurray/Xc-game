@@ -3,7 +3,7 @@
 // seasons, and the panels for honors, program records, rival programs and the lists.
 
 import { cashLine, nilButton, onProgram, programBody } from './program.js';
-import { hasFunds } from '../game/upgrades.js';
+import { hasBudget } from '../game/upgrades.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { eventName, courseById } from '../data/courses.js';
 import { EVENTS } from '../data/events.js';
@@ -379,14 +379,14 @@ export function prospectTable(d, list) {
 }
 /**
  * A click on the prospects' table. @param {App} app @param {Dynasty} d @param {HTMLElement} b
- * @returns {boolean} whether it was one
+ * @param {() => void} [again] draw the page once more @returns {boolean} whether it was one
  */
-export function onProspectClick(app, d, b) {
+export function onProspectClick(app, d, b, again) {
   const { sort, call, visit, offer } = b.dataset;
   if (sort) { SORT = sort; return true; }
   if (call) return D.call(d, call) || true;
   if (visit) return D.visit(d, visit) || true;
-  if (onProgram(app, d, b)) return true;
+  if (onProgram(app, d, b, again)) return true;
   if (offer) {
     const r = D.offer(d, offer);
     if (r === 'full') app.toast(d.tier === 'college' ? 'You can have three more offers out than spots open. Take one back first.' : 'No roster spots left.');
@@ -440,13 +440,13 @@ export function recruiting(app, d, grads, signed) {
     crumbs: `<button class="btn ghost small" data-nav="home">← Menu</button><span class="tag">Off-season ${d.season}</span>`,
     title: isC ? 'Late signing' : 'Turnout', head: `<p class="lead">${head}</p>`,
     style: 'display:grid;gap:16px', screen: 'mgr-recruit',
-    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasFunds(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
+    body: `${d.schoolNews?.length && d.schoolTold !== d.season ? foldRow('mgr-school', 'The school', esc(schoolPeek(d.schoolNews)), schoolPanel(d, true)) : ''}${hasBudget(d) ? foldRow('mgr-program', 'The program', cashLine(d), programBody(d)) : ''}${policy}<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">${isC ? `<span ${tag}>${plural(d.points, 'visit point')}</span>` : ''}${isC || pol === 'pick' ? `<span ${tag}>${plural(offers, isC ? 'offer' : 'pick')}, ${plural(slots, 'spot')}</span>` : ''}</div>${prospectTable(d, pros)}<div class="btn-row"><button class="btn go" id="sign" ${BIG}>${isC ? 'Signing day' : 'Set the roster'}</button></div>`,
   });
   const again = () => recruiting(app, d, grads, signed);
   onPage({ click: (b) => {
     if (b.dataset.nav === 'home') return app.home();
     if (b.dataset.pol) { d.turnout = /** @type {keyof typeof D.TURNOUT} */ (b.dataset.pol); D.saveDynasty(d); return again(); }
-    if (onProspectClick(app, d, b)) { D.saveDynasty(d); return again(); }
+    if (onProspectClick(app, d, b, again)) { D.saveDynasty(d); return again(); }
     if (b.id !== 'sign') return;
     const r = /** @type {{ signed: Ath[], lost: Ath[], walk: Ath[] }} */ (D.signingDay(d));
     const cut = r.lost.length ? [{ t: `${fresh(r.lost.length)} didn't make the team.` }] : [];

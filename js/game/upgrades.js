@@ -7,6 +7,8 @@
 import { clamp } from '../util.js';
 import { UPGRADES } from '../data/upgrades.js';
 import { programById } from './programs.js';
+import * as SF from './staff.js'; // who works for the coach, paid from the same money
+import { yearMods } from './budget.js'; // the year's camp and trips
 
 /** @typedef {import('../data/upgrades.js').UpKey} UpKey */
 /** @typedef {import('./manager.js').Dynasty} Team @typedef {import('./manager.js').Member} Member */
@@ -25,10 +27,15 @@ const NIL_STEP = 5, NIL_MOST = 40;
 const KEYS = /** @type {UpKey[]} */ (Object.keys(UPGRADES));
 /** @param {Team} d */
 export const hasFunds = (d) => d.tier === 'college' && !d.within;
+/** Money of any size to spend: a high school has a little, for staff and a trip (budget.js). @param {Team} d */
+export const hasBudget = (d) => !d.within;
+/** @param {number} k thousands */
+export const money = (k) => (k >= 1000 ? `$${(k / 1000).toFixed(2).replace(/0$/, '')}M` : k && Math.abs(k) < 1 ? `$${Math.round(k * 1000)}` : `$${Math.round(k * 10) / 10}K`);
 /** The program's money, and what it has bought. @param {Team} d @returns {Funds} */
 export function funds(d) {
   const f = d.funds;
   if (f && typeof f === 'object' && Number.isFinite(f.cash)) { f.up ??= {}; f.nil ??= {}; return f; }
+  if (d.tier === 'hs') return (d.funds = { cash: SF.tidy(3 + clamp(d.prestige - 40, 0, 50) * 0.06), up: {}, nil: {} });
   const bank = Number(d.school?.bank) || 0;
   return (d.funds = { cash: Math.round(FIRST + bank * BANKED), up: {}, nil: {} });
 }
@@ -67,16 +74,19 @@ export function buy(d, key) {
 }
 
 /** What the levels bought do to a week (coaching.js runnerWeek). @param {Team} d @param {boolean} summer */
-export const weekMods = (d, summer) => ({ dev: 1 + PER.track * bought(d, 'track') + (summer ? PER.altitude * bought(d, 'altitude') : 0), rest: PER.recovery * bought(d, 'recovery'),
-  risk: 1 - PER.medical * bought(d, 'medical'), mood: PER.dining * bought(d, 'dining') });
+export function weekMods(d, summer) {
+  const S = SF.teamMods(d), Y = yearMods(d);
+  return { dev: 1 + PER.track * bought(d, 'track') + (summer ? PER.altitude * bought(d, 'altitude') : 0) + S.dev + Y.dev, rest: PER.recovery * bought(d, 'recovery') + S.rest,
+    risk: (1 - PER.medical * bought(d, 'medical')) * S.risk, mood: PER.dining * bought(d, 'dining') + S.mood + Y.mood };
+}
 /** @param {Team} d how much likelier a recruit is to say yes */
-export const lockerPull = (d) => PER.locker * bought(d, 'locker');
+export const lockerPull = (d) => PER.locker * bought(d, 'locker') + SF.worth(d, 'home');
 /** @param {Team} d */
 export const houseLift = (d) => PER.house * bought(d, 'house');
 /** @param {Team} d how far off a first guess at a recruit is */
-export const scoutMiss = (d) => Math.max(1, 6 - PER.scouts * bought(d, 'scouts'));
+export const scoutMiss = (d) => Math.max(1, 6 - PER.scouts * bought(d, 'scouts') - SF.worth(d, 'eye'));
 /** @param {Team} d */
-export const moreVisits = (d) => bought(d, 'trips');
+export const moreVisits = (d) => bought(d, 'trips') + Math.round(SF.worth(d, 'trips'));
 
 /**
  * The year's money, with where it came from.

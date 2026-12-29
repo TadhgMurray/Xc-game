@@ -274,3 +274,10 @@ table.h2h td small { font-size: 13px; }
 .prog .big { font: 400 46px/1 var(--lcd); margin: 0 0 8px; } .prog .sched li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .prog h3 small { font: 400 24px/1 var(--lcd); margin-left: 6px; }
 .prog .up .pips { margin: 5px 0; } .pips { display: flex; gap: 3px; } .pips i { width: 18px; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .pips i.on { background: #2a6b2c; } .pips i.was { background: #8a8568; }
 .prog .warn { color: var(--flag); }
+.inbox { margin: 14px 0; border-top: 3px solid var(--ink); background: var(--hi2); padding: 10px 12px; } .inbox > .label { margin-bottom: 4px; }
+.mail { border-top: 1px dashed #cbbf9e; } .mail > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0; cursor: pointer; list-style: none; }
+.mail > summary::-webkit-details-marker { display: none; } .mail .t b { display: block; } .mail .t small { font-size: 14px; color: var(--mute); }
+.mail .decide:not(.bus-then) { border: 0; background: none; padding: 0 0 12px; margin: 0; } .mail .decide:not(.bus) > .label { display: none; } .mail .decide p { font-size: 16px; }
+.dopts .plan:disabled { opacity: .5; }
+.prog .mood { display: grid; gap: 6px; margin: 0 0 6px; } .prog .mood .bar { display: block; height: 10px; border: 2px solid var(--ink); background: #e4dcc0; } .prog .mood .bar i { display: block; height: 100%; background: #2a6b2c; }
+.prog .sched li.hiring { background: var(--hi); }
