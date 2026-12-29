@@ -4,8 +4,10 @@
 // Counts only: no names, ids or room codes.
 //
 // Visits: POST /api/visit { id } from every open copy of the game, when it loads and each minute while it's in view
-// (js/net/visit.js). The id is a random one the device made for itself, nothing about the person: from them, who is on
-// the site now, how many devices in the last day and week, and ever. Kept in DATA/visits.json.
+// (js/net/visit.js). The id is a random one the device made for itself: from them, who is on
+// the site now, how many devices in the last day and week, and ever. With it come the device's kind, browser and system, its time zone, the site
+// it came from, and the races run (visit.js), kept by that id, and added up by the day for DAYS days. No address is kept: one is used, in memory, for
+// a minute, against floods. Kept in DATA/visits.json. A device not seen for a month is let go of, with all that was kept of it.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,6 +15,20 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const EVERY = 30e3, KEEP = 2880; // a day of samples
+/** how many days are kept, added up */ const DAYS = 90;
+/** what each thing said of a device may be: anything else isn't kept @type {Record<string, RegExp>} */
+const MAY = {
+  kind: /^(Phone|Tablet|Computer)$/, os: /^(iOS|Android|ChromeOS|Windows|Mac|Linux|Other)$/, web: /^(Edge|Opera|Samsung|Firefox|In an app|Chrome|Safari|Other)$/,
+  zone: /^[A-Za-z]{2,14}(\/[A-Za-z0-9_+-]{1,30}){0,2}$/, from: /^[a-z0-9-]{1,30}(\.[a-z0-9-]{1,30}){1,4}$/, app: /^(Home screen|Browser)$/,
+};
+const DID = /^(race|done|how-(quick|day|career|online|together|watch)|on-[a-z0-9-]{1,30})$/;
+/**
+ * A device: when first and last seen (seconds), how many days it came, minutes it was in view, races begun, and what is said of it.
+ * @typedef {{ f: number, l: number, d: number, m: number, r: number, a: Record<string, string> }} Seen
+ * A day, all devices together: how many came, how many of them new, minutes, minutes by the hour (UTC), and what was run.
+ * @typedef {{ v: number, n: number, m: number, h: number[], did: Record<string, number> }} Day
+ */
+/** @param {number} t seconds */ const dayOf = (t) => Math.floor(t / 86400);
 
 /**
  * @param {{ core: { stats(): Record<string, number> }, workerPorts?: number[], dir?: string | null,
@@ -59,45 +75,89 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   try { if (file) keep = { ...keep, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* first run */ }
   const started = Date.now();
 
-  // ---- visits: each device's random id, when first and last seen (seconds)
+  // ---- visits: each device's random id, and what is kept by it
   const vfile = dir ? path.join(dir, 'visits.json') : null;
-  /** @type {Map<string, [number, number]>} */ const seen = new Map();
+  /** @type {Map<string, Seen>} */ const seen = new Map();
+  /** @type {Map<number, Day>} */ const days = new Map();
   let gone = 0; // devices not seen for a month, let go of (still counted in "ever")
   try {
-    if (vfile) { const v = JSON.parse(fs.readFileSync(vfile, 'utf8')); for (const [id, f, l] of v.ids ?? []) seen.set(id, [f, l]); gone = +v.gone || 0; }
+    if (vfile) { const v = JSON.parse(fs.readFileSync(vfile, 'utf8')); for (const [id, f, l, d, m, r, a] of v.ids ?? []) seen.set(id, { f, l, d: d ?? 1, m: m ?? 0, r: r ?? 0, a: a ?? {} }); gone = +v.gone || 0; for (const k in v.days ?? {}) days.set(+k, v.days[k]); }
   } catch { /* first run */ }
   let newThisMin = 0, minAt = 0, vDirty = false;
   const prune = () => {
     const t = Date.now() / 1000;
-    for (const [id, [, l]] of seen) if (t - l > 30 * 86400) { seen.delete(id); gone++; vDirty = true; }
+    for (const [id, { l }] of seen) if (t - l > 30 * 86400) { seen.delete(id); gone++; vDirty = true; }
+    for (const k of days.keys()) if (k < dayOf(t) - DAYS) { days.delete(k); vDirty = true; }
   };
   const ID = /^[a-z0-9]{12,32}$/;
-  /** @param {string} id @param {string} ip */
-  const visit = (id, ip) => {
+  /** @param {number} t @returns {Day} */
+  const today = (t) => { const k = dayOf(t); let d = days.get(k); if (!d) days.set(k, (d = { v: 0, n: 0, m: 0, h: new Array(24).fill(0), did: {} })); return d; };
+  /** what one says of itself and has run, as far as it is one of the things kept @param {Seen} e @param {any} said @param {Day} D */
+  const heard = (e, said, D) => {
+    for (const k in MAY) { const v = said?.about?.[k]; if (typeof v === 'string' && MAY[k].test(v) && (k !== 'from' || !e.a.from)) e.a[k] = v; }
+    let n = 0;
+    for (const k of Object.keys(said?.did ?? {})) {
+      const c = Math.min(20, Math.floor(+said.did[k]) || 0);
+      if (c < 1 || ++n > 24 || !DID.test(k) || (!Object.hasOwn(D.did, k) && Object.keys(D.did).length > 400)) continue;
+      D.did[k] = (D.did[k] ?? 0) + c; vDirty = true;
+      if (k === 'race') e.r += c;
+    }
+  };
+  /** @param {string} id @param {string} ip @param {any} said */
+  const visit = (id, ip, said) => {
     const t = Math.round(Date.now() / 1000), e = seen.get(id);
-    if (e) { if (t - e[1] >= 15) { e[1] = t; vDirty = true; } return; }
+    const D = today(t);
+    if (e) {
+      const since = t - e.l;
+      if (since < 15 && !said?.did) return;
+      if (over(`v ${id}`, 12)) return; // (a page says so once a minute and on coming back to it)
+      if (dayOf(e.l) !== dayOf(t)) { e.d++; D.v++; }
+      if (since <= 100) { e.m += since / 60; D.m += since / 60; D.h[new Date(t * 1000).getUTCHours()] += since / 60; } // (in view since the last)
+      e.l = t; vDirty = true; heard(e, said, D);
+      return;
+    }
     // (new devices: at most 600 a minute, so a flood of made-up ids can't fill the file)
     if (t - minAt >= 60) { minAt = t; newThisMin = 0; }
     // (and at most 20 a minute from one address)
     if (newThisMin >= 600 || seen.size >= 2e6 || over('id ' + ip, 20)) return;
     newThisMin++;
-    seen.set(id, [t, t]); vDirty = true;
+    const s = { f: t, l: t, d: 1, m: 0, r: 0, a: {} };
+    seen.set(id, s); D.v++; D.n++; vDirty = true; heard(s, said, D);
   };
   const visitCounts = () => {
     const t = Date.now() / 1000;
-    let now = 0, day = 0, week = 0, newDay = 0;
-    for (const [f, l] of seen.values()) {
+    let now = 0, day = 0, week = 0, newDay = 0, back = 0;
+    for (const { f, l, d } of seen.values()) {
+      if (d > 1) back++;
       if (t - l <= 90) now++;
       if (t - l <= 86400) day++;
       if (t - l <= 7 * 86400) week++;
       if (t - f <= 86400) newDay++;
     }
-    return { now, day, week, newDay, ever: seen.size + gone };
+    return { now, day, week, newDay, ever: seen.size + gone, month: seen.size, back };
+  };
+  /** Who they are and what they do: those seen in the last month by each thing said of them, and the days, added up. */
+  const who = () => {
+    /** @type {Record<string, Record<string, number>>} */ const by = { kind: {}, os: {}, web: {}, zone: {}, from: {}, app: {}, days: {}, mins: {}, races: {} };
+    const add = (/** @type {string} */ k, /** @type {string} */ v) => { by[k][v] = (by[k][v] ?? 0) + 1; };
+    for (const { d, m, r, a } of seen.values()) {
+      for (const k in MAY) if (a[k]) add(k, a[k]); else if (k === 'from' && a.kind) add(k, 'Straight here');
+      add('days', d > 9 ? '10 or more' : d > 4 ? '5 to 9' : d > 1 ? '2 to 4' : '1');
+      if (!a.kind) continue; // (last here before these were counted)
+      add('mins', m >= 60 ? 'Over an hour' : m >= 20 ? '20 to 60 min' : m >= 5 ? '5 to 20 min' : m >= 1 ? '1 to 5 min' : 'Under a minute');
+      add('races', r > 19 ? '20 or more' : r > 4 ? '5 to 19' : r ? '1 to 4' : 'None');
+    }
+    for (const k of ['zone', 'from']) by[k] = Object.fromEntries(Object.entries(by[k]).sort((a, b) => b[1] - a[1]).slice(0, 40));
+    const t0 = dayOf(Date.now() / 1000), did = /** @type {Record<string, number>} */ ({}), hours = new Array(24).fill(0);
+    for (const [k, d] of days) if (k > t0 - 30) { for (const w in d.did) did[w] = (did[w] ?? 0) + d.did[w]; d.h.forEach((m, i) => { hours[i] += m; }); }
+    const called = /** @type {Record<string, string>} */ ({}); // (what the courses are called)
+    for (const k in did) if (k.startsWith('on-')) { const c = byId?.(k.slice(3)); if (c) called[k.slice(3)] = c.name; }
+    return { by, did, names: called, hours: hours.map(Math.round), days: [...days].sort((a, b) => a[0] - b[0]).map(([k, d]) => [k * 86400, d.v, d.n, Math.round(d.m), d.did.race ?? 0]) };
   };
   const saveVisits = () => {
     if (!vfile || !vDirty) return;
     vDirty = false;
-    try { writeAtomic(vfile, JSON.stringify({ ids: [...seen].map(([id, [f, l]]) => [id, f, l]), gone })); }
+    try { writeAtomic(vfile, JSON.stringify({ ids: [...seen].map(([id, { f, l, d, m, r, a }]) => [id, f, l, d, Math.round(m * 10) / 10, r, a]), gone, days: Object.fromEntries(days) })); }
     catch (e) { log('visits save', /** @type {Error} */ (e).message); }
   };
   let lastCpu = os.cpus().map((c) => c.times), cpuPct = 0;
@@ -149,9 +209,11 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
   const timer = setInterval(sample, EVERY);
   timer.unref?.();
 
+  /** the game's own list, read when the page is first asked for @type {((id: string) => { name: string } | null | undefined) | null} */ let byId = null;
   let cache = { at: 0, body: '' };
   const body = async () => {
     if (Date.now() - cache.at < 2000) return cache.body;
+    byId ??= (await import('../js/data/courses.js').catch(() => null))?.courseById ?? (() => null);
     const g = await gather(), t = Date.now(), dayAgo = t / 1000 - 86400;
     const today = keep.hist.filter((h) => h[0] >= dayAgo);
     const out = {
@@ -159,7 +221,7 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       peak: Math.max(keep.peak, g.online), peakAt: g.online > keep.peak ? t : keep.peakAt,
       peakDay: Math.max(g.online, ...today.map((h) => h[1])),
       accounts: counts?.() ?? null,
-      visits: visitCounts(),
+      visits: visitCounts(), who: who(),
       server: {
         cpu: Math.round(cpuPct), cores: os.cpus().length, load: os.loadavg().map((x) => Math.round(x * 100) / 100),
         memUsed: os.totalmem() - os.freemem(), memTotal: os.totalmem(), up: Math.round(os.uptime()),
@@ -191,9 +253,9 @@ export function statsApi({ core, workerPorts = [], dir = null, counts = null, lo
       if (origins && o && !origins.includes(String(o))) { res.writeHead(403); res.end(); return true; }
       const ip = ipOf(req);
       let b = '';
-      req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+      req.on('data', (d) => { b += d; if (b.length > 2000) req.destroy(); });
       req.on('end', () => {
-        try { const id = JSON.parse(b)?.id; if (typeof id === 'string' && ID.test(id)) visit(id, ip); } catch { /* not ours */ }
+        try { const said = JSON.parse(b), id = said?.id; if (typeof id === 'string' && ID.test(id)) visit(id, ip, said); } catch { /* not ours */ }
         res.writeHead(204, { 'cache-control': 'no-store' }); res.end();
       });
       return true;

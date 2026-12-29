@@ -7,6 +7,7 @@ import { Lows } from './lows.js';
 import { SpeedLog } from './speedLog.js';
 import { Pacer } from './pacer.js';
 import { copyReport, factsOf, reportText } from './speedReport.js';
+import { noted } from '../net/visit.js';
 import { esc, clamp, fmtGap, fmtTime, fmtPace, ordinal, store } from '../util.js';
 import { Scene } from '../render/scene.js';
 import { noteBar, takeView, dropView, dropRested, restView } from './aheadView.js';
@@ -95,6 +96,8 @@ export function runRace(app, opts) {
   leaveMeet();
   const v = new RaceView(app, opts);
   dropView(); // (one made for another race)
+  const { race, multi } = opts, c = race.course; // (for the stats page's counts)
+  noted('race', opts.mode === 'watch' ? 'watch' : /** @type {{ online?: boolean }} */ (race).online ? 'online' : multi ? 'together' : opts.day != null ? 'day' : opts.onEnd ? 'career' : 'quick', c.local ? undefined : c.id);
   return { scene: v.scene, cleanup: v.cleanup };
 }
 
@@ -775,6 +778,7 @@ export class RaceView {
     const { app, race, mode, myTeam, opts } = this;
     if (race.done) this.sheet?.(Infinity); // (what is left of it: slow frames may not have got through)
     if (mode === 'player' && this.P?.done) ranOne();
+    if (race.done) noted('done');
     opts.onEnd?.(race);
     showResults(app, race, { mode, myTeam, focusId: this.coachR?.ath.id, notes: this.notes(), ran: this.sent(), note: this.ran?.note ?? null, tape: this.tape, chute: opts.chute?.(), press: this.skipped ? null : opts.press?.(), next: opts.next, onContinue: opts.onDone, continueLabel: opts.continueLabel, again: opts.again && againButtons(opts.again, this.lastRun()) });
   };

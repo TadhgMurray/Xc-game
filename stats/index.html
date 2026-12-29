@@ -42,6 +42,16 @@
   th { color: var(--ink2); font-weight: 500; }
   .st { font-weight: 600; }
   .st.up { color: var(--good); } .st.down { color: var(--bad); }
+  .bar { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 14px; }
+  .bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 2px; }
+  .bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cols { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--grid); }
+  .cols span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+  .cols i { display: block; width: 100%; background: var(--s1); border-radius: 3px 3px 0 0; }
+  .cols span:hover i { opacity: .7; }
+  .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); margin-top: 4px; }
+  .cap { font-size: 13px; color: var(--ink2); min-height: 20px; }
   details { margin-top: 8px; font-size: 13px; }
   .err { color: var(--bad); }
   #login { display: none; margin: 18px 0; }
@@ -72,8 +82,18 @@
     <div class="tile"><div class="v" id="v-newday">–</div><div class="l">new visitors, last 24 h</div></div>
     <div class="tile"><div class="v" id="v-week">–</div><div class="l">visitors, last 7 days</div></div>
     <div class="tile"><div class="v" id="v-ever">–</div><div class="l">visitors ever</div></div>
+    <div class="tile"><div class="v" id="v-back">–</div><div class="l" id="v-back-l">came back another day</div></div>
+    <div class="tile"><div class="v" id="v-mins">–</div><div class="l">minutes a visitor a day, last 7 days</div></div>
+    <div class="tile"><div class="v" id="v-races">–</div><div class="l">races begun, last 7 days</div></div>
   </section>
   <p class="muted after" style="margin-top:-4px">A visitor is a device (each browser on it counts on its own) with the game open; counted from when this was added. <span id="me"></span></p>
+
+  <section class="card">
+    <h2>Visitors each day</h2>
+    <div class="cap" id="dayCap"></div><div class="cols" id="dayCols"></div><div class="ends" id="dayEnds"></div>
+  </section>
+  <h2 style="margin-top:22px">The last 30 days</h2>
+  <div class="grid2" id="who"></div>
 
   <section class="tiles" aria-label="Online play now">
     <div class="tile"><div class="v" id="t-online">–</div><div class="l">in online play now</div></div>
@@ -105,7 +125,7 @@
     <h2>Race relay workers</h2>
     <table id="wk"><thead><tr><th>Worker</th><th>Status</th><th>Connected</th><th>Memory</th></tr></thead><tbody></tbody></table>
   </section>
-  <p class="muted after">Counts only: no names or race codes. Updates every 5 seconds. <a href="/">Back to the game</a></p>
+  <p class="muted after">No names, addresses or race codes are kept. Where someone is comes from their clock's time zone, so it is a rough guess. Updates every 5 seconds. <a href="/">Back to the game</a></p>
 </main>
 <script>
 (() => {
@@ -181,6 +201,43 @@
     hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; for (const n of [cross, d1, d2, d3]) n.setAttribute('visibility', 'hidden'); });
   }
 
+  // ---- who comes and what they do
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const US = { New_York: 'US, Eastern', Detroit: 'US, Eastern', Chicago: 'US, Central', Denver: 'US, Mountain', Boise: 'US, Mountain', Phoenix: 'US, Arizona', Los_Angeles: 'US, Pacific', Anchorage: 'US, Alaska', Honolulu: 'US, Hawaii', Toronto: 'Canada, Eastern', Vancouver: 'Canada, Pacific', Edmonton: 'Canada, Mountain', Winnipeg: 'Canada, Central', Halifax: 'Canada, Atlantic' };
+  const place = (z) => { const p = z.split('/'), city = p[p.length - 1]; return US[city] ?? (/^America\/(Indiana|Kentucky)/.test(z) ? 'US, Eastern' : p.length > 1 ? `${city.replace(/_/g, ' ')} (${p[0]})` : z); };
+  const HOW = { quick: 'Quick race', day: 'Race of the day', career: 'A career', online: 'Online', together: 'Together on one screen', watch: 'Watching' };
+  let last = '';
+  const bars = (title, list, note = '') => {
+    const top = Math.max(1, ...list.map((r) => r[1])), sum = list.reduce((a, r) => a + r[1], 0);
+    return `<section class="card"><h2>${title}</h2>${list.length ? list.map(([n, v]) => `<div class="bar"><span title="${esc(n)}">${esc(n)}</span><i style="width:${(v / top) * 100}%"></i><b title="${Math.round((v / sum) * 100)}%">${num(v)}</b></div>`).join('') : '<p class="muted">Nothing yet.</p>'}${note ? `<p class="muted" style="margin:8px 0 0">${note}</p>` : ''}</section>`;
+  };
+  const most = (o, n = 8, say = (k) => k) => { const m = {}; for (const k in o ?? {}) m[say(k)] = (m[say(k)] ?? 0) + o[k]; const l = Object.entries(m).sort((a, b) => b[1] - a[1]); const rest = l.slice(n).reduce((a, r) => a + r[1], 0); return rest ? [...l.slice(0, n), ['Others', rest]] : l; };
+  const inTurn = (o, keys) => keys.filter((k) => o?.[k]).map((k) => [k, o[k]]);
+  const cols = (el, list, cap, say) => {
+    const top = Math.max(1, ...list), rest = () => { cap.textContent = `Most: ${num(Math.max(0, ...list))}`; };
+    el.innerHTML = list.map((v) => `<span><i style="height:${v ? Math.max(1.5, (v / top) * 100) : 0}%"></i></span>`).join(''); rest();
+    [...el.children].forEach((c, i) => { c.onpointerenter = () => { cap.textContent = say(i); }; c.onpointerleave = rest; });
+  };
+  function who(s) {
+    const w = s.who, v = s.visits ?? {}; if (!w) return;
+    const wk = w.days.filter((d) => d[0] > s.at / 1000 - 7 * 86400), sum = (i) => wk.reduce((a, d) => a + d[i], 0);
+    $('v-back').textContent = v.month ? Math.round((v.back / v.month) * 100) + '%' : '–';
+    $('v-mins').textContent = sum(1) ? num(Math.round((sum(3) / sum(1)) * 10) / 10) : '–'; $('v-races').textContent = num(sum(4));
+    const names = w.names ?? {}, now = JSON.stringify(w); if (now === last) return; last = now; // (drawn again only when changed)
+    const date = (t) => new Date(t * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    cols($('dayCols'), w.days.map((d) => d[1]), $('dayCap'), (i) => { const d = w.days[i]; return `${date(d[0])}: ${num(d[1])} visitors, ${num(d[2])} new, ${num(d[4])} races`; });
+    $('dayEnds').innerHTML = w.days.length ? `<span>${date(w.days[0][0])}</span><span>${date(w.days[w.days.length - 1][0])}</span>` : '';
+    const part = (p) => Object.fromEntries(Object.entries(w.did).filter(([k]) => k.startsWith(p)).map(([k, n]) => [k.slice(p.length), n]));
+    const off = Math.round(-new Date().getTimezoneOffset() / 60), hours = Array.from({ length: 24 }, (_, h) => w.hours[(h - off + 48) % 24]), race = w.did.race ?? 0;
+    $('who').innerHTML = bars('Where they are', most(w.by.zone, 10, place)) + bars('How they found it', most(w.by.from, 10))
+      + bars('What they use', most(w.by.kind)) + bars('System', most(w.by.os)) + bars('Browser', most(w.by.web)) + bars('Opened from', most(w.by.app))
+      + bars('Days they came', inTurn(w.by.days, ['1', '2 to 4', '5 to 9', '10 or more'])) + bars('Time in the game', inTurn(w.by.mins, ['Under a minute', '1 to 5 min', '5 to 20 min', '20 to 60 min', 'Over an hour']))
+      + bars('Races each', inTurn(w.by.races, ['None', '1 to 4', '5 to 19', '20 or more'])) + bars('What they run', most(part('how-'), 8, (k) => HOW[k] ?? k), race ? `${Math.round(((w.did.done ?? 0) / race) * 100)}% of races begun were finished.` : '')
+      + bars('Courses', most(part('on-'), 12, (k) => names[k] ?? k))
+      + '<section class="card"><h2>Busiest hours</h2><div class="cap" id="hrCap"></div><div class="cols" id="hrCols"></div><div class="ends"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>11 pm</span></div><p class="muted" style="margin:8px 0 0">Minutes played, by your clock.</p></section>';
+    cols($('hrCols'), hours, $('hrCap'), (i) => `${i % 12 || 12} ${i < 12 ? 'am' : 'pm'}: ${num(hours[i])} minutes`);
+  }
+
   let forgot = false;
   async function load(tried) {
     if (document.body.classList.contains('locked') && !tried) return;
@@ -202,6 +259,7 @@
       $('t-peak-l').textContent = s.peakAt ? `most in online play ever (${new Date(s.peakAt).toLocaleDateString()})` : 'most in online play ever';
       const vs = s.visits ?? {};
       for (const k of ['now', 'day', 'newDay', 'week', 'ever']) $('v-' + k.toLowerCase()).textContent = num(vs[k]);
+      who(s);
       hist = s.hist ?? []; draw();
       $('histTable').querySelector('tbody').innerHTML = hist.filter((_, i) => i % 20 === 0 || i === hist.length - 1).reverse()
         .map((h) => `<tr><td>${hm(h[0])}</td><td>${num(h[3] ?? 0)}</td><td>${num(h[1])}</td><td>${num(h[2])}</td></tr>`).join('');
