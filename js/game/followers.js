@@ -43,6 +43,7 @@ import { note, program, meetSkipped } from './career.js';
  *   (first or second only), and the places won or lost since the last kilometer
  * @property {number} [aura] 0 to 100
  * @property {Change[]} [aur] what moved it last week
+ * @property {(Change & { a: number })[]} [talk] what you said in an interview, counted at the week's end; a: what it does to the aura
  * @property {string} [help] what this week's free afternoon goes on ('' or one of HELP)
  * @property {number[]} [helped] the weeks it went on something
  * @property {string | null} [said] the meet you said you'd win, as `season:key`
@@ -183,6 +184,16 @@ function fromRaces(c, f) {
   }
   f.close = null;
   return out;
+}
+/** what a line you said to a reporter brings, by how you said it: a share of who follows you, and aura after a good day and a bad one
+ * @type {Record<'humble' | 'confident' | 'funny' | 'honest', [number, number, number]>} */
+const TALK = { funny: [0.02, 1, 1], confident: [0.015, 2, -2], honest: [0.01, 0, 1], humble: [0.008, 0, 0] };
+/** People talk about what you said: counted with the week that follows. @param {Career} c @param {keyof typeof TALK} k @param {string} line @param {boolean} bad @returns {number} how many more follow you for it */
+export function talked(c, k, line, bad) {
+  const f = fame(c); if (!f) return 0;
+  const [share, up, down] = TALK[k], d = Math.max(5, Math.round(f.n * share));
+  (f.talk ??= []).push({ t: `"${line}"`, d, a: bad ? down : up });
+  return d;
 }
 /** Say you'll win a meet. @param {Career} c @param {string} key */
 export function sayWin(c, key) { const f = fame(c); if (f) f.said = `${c.season}:${key}`; }
@@ -400,7 +411,9 @@ export function followWeek(c) {
   if (!f) return [];
   turned(c, f);
   const part = partOf(c), e = c.sched[c.wi], raced = c.history.length > f.seen;
-  let list = [...fromRaces(c, f), ...posted(c, f), ...helped(c, f), ...kept(c, f)];
+  let list = [...fromRaces(c, f), ...(f.talk ?? []).map(({ t, d }) => ({ t, d })), ...posted(c, f), ...helped(c, f), ...kept(c, f)];
+  for (const { t, a } of f.talk ?? []) if (a) (f.aur ??= []).push({ t, d: a });
+  delete f.talk;
   if (!list.length && !raced && !(e?.type === 'meet' && !meetSkipped(c, e))) list = [{ t: 'A quiet week', d: -Math.round(f.n * TUNE.quiet) }];
   f.n = Math.max(0, f.n + list.reduce((s, x) => s + x.d, 0));
   f.last = list.filter((x) => x.d);
@@ -441,6 +454,7 @@ export function mendFame(c) {
   if (!Array.isArray(f.last)) f.last = [];
   if (!Array.isArray(f.aur)) f.aur = [];
   if (!Array.isArray(f.helped)) f.helped = [];
+  if (!Array.isArray(f.talk)) delete f.talk;
   f.aura = Number.isFinite(f.aura) ? Number(f.aura) : TUNE.aura;
   f.deals = (Array.isArray(f.deals) ? f.deals : []).filter((d) => d && Object.hasOwn(DEALS, d.id) && Array.isArray(d.asks));
   f.offers = (Array.isArray(f.offers) ? f.offers : []).filter((o) => o && Object.hasOwn(DEALS, o.id));

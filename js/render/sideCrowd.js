@@ -49,14 +49,14 @@ export function sideCrowd(sc, s0, s1, items) {
   for (let m = Math.floor(s0) - 2; m < s1 + 2; m++) {
     if (m < -30 || m > D + 40 || sc.onBridge(m, 3)) continue;
     const s0m = clamp(m, 0, D), woods = sc.inWoods(s0m);
-    const steep = tr.grade[tr.idx(s0m)] > 0.04, hot = (m < 150 || D - m < 350 ? 1 : 0) + (steep ? 0.8 * crowdLevel(sc.race) : 0);
+    const steep = tr.grade[tr.idx(s0m)] > 0.04, hot = (m < 150 || D - m < 350 ? 1 : 0) + (steep ? 0.8 * crowdLevel(sc.race) : 0) + (sc.press?.crowd ?? 0);
     const here = crowdHere(sc.race, tr.placeOf(Math.round(s0m)), { busy: false, steep: false, woods });
     for (let r = 0; r < 3; r++) {
       const p = rowDensity(sc.theme.crowd * here * crowdBy(sc.theme, tr.ownPos(s0m)), r, hot);
       if (p <= 0) break;
       for (let j = 0; j < 2; j++) {
         const fan = fanAt(sc, { m, r, j, p, hot, w: tr.widthAt(s0m), s0m, raining }, nearest);
-        if (fan) items.push(fan);
+        if (fan && !sc.press?.gap(fan.s)) items.push(fan);
       }
     }
   }

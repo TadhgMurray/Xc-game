@@ -121,7 +121,7 @@ const besides = new WeakMap();
 /** a lean, as sprites have them: in steps @param {number} l */
 const leanStep = (l) => Math.round(l / 0.07) * 0.07;
 /** how big heads are at a size: a little bigger far off @param {number} k */
-const headAt = (k) => 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
+export const headAt = (k) => 1.12 + Math.max(0, Math.min(0.13, (40 - k) / 150));
 /** @param {DrawnRunner} r @param {SideOpts} o @param {number} k @param {number} t race time @returns {Beside} */
 // eslint-disable-next-line max-params -- side's own
 function besideOf(r, o, k, t) {

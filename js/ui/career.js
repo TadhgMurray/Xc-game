@@ -42,6 +42,7 @@ import { fansPage, famePeek } from './followers.js';
 import { startFame, fame, postDue } from '../game/followers.js';
 import { digestHtml, foldRow, wide, wireFolds, weekBar, offSight } from './digest.js';
 import { wordAfter } from './chute.js';
+import { talkAfter } from './interview.js';
 import { rivalPanel, rivalPeek, rivalsHere, partHonorsPanel, honorsPanel, rivalsPage } from './rivals.js';
 import * as TUT from './tutorial.js';
 import { active as tutOn } from '../game/tutorial.js';
@@ -561,7 +562,7 @@ function raceMeet(app, c, meet, live) {
   // (only simulated: made once the card that says so is up, not before)
   if (!live) { void runOut(app, () => sim(make())).then(shows); return; }
   const { player } = make(), wi = c.wi;
-  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), next, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
+  if (player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next, onDone: after, continueLabel: 'Back to the team', onQuit: () => { void runOut(app, race).then(after); } }); return; }
   void runOut(app, sim(race)).then(shows);
 }
 

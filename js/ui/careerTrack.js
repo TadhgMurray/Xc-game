@@ -2,6 +2,7 @@
 // qualifying lists, the schedule and records, picking events, and racing a meet's events.
 
 import { wordAfter } from './chute.js';
+import { talkAfter } from './interview.js';
 import { once } from './settle.js';
 import { esc, fmtTime, ordinal } from '../util.js';
 import { fullName } from '../sim/athlete.js';
@@ -251,7 +252,7 @@ function raceEvent(app, c, meet, { ev, live, lines, up, next }) {
     K.saveCareer(c);
   });
   const done = () => { rec(); next(); };
-  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), next: up, onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
+  if (live && race.player) { runRace(app, { race, mode: 'player', myTeam, onEnd: rec, chute: () => wordAfter(c, race, meet, wi), press: () => talkAfter(c, race, meet), next: up, onDone: done, continueLabel: label, onQuit: () => { void runOut(app, race).then(done); } }); return; }
   if (race.player?.ctrl) race.player.ctrl.auto = true;
   void runOut(app, race).then(() => { rec(); showResults(app, race, { mode: 'player', myTeam, next: up, onContinue: done, continueLabel: label }); });
 }

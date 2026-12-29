@@ -245,6 +245,7 @@ await import('./again.test.js');
 await import('./daily.test.js');
 await import('./replay.test.js');
 await import('./ceremony.test.js');
+await import('./interview.test.js');
 await import('./chute.test.js');
 await import('./careerRisk.test.js');
 await import('./signing.test.js');

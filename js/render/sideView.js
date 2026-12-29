@@ -735,6 +735,7 @@ function lines(sc, ctx, s0, s1) {
   * is in front is in front. @param {Scene} sc @param {Ctx} ctx @param {number} s0 @param {number} s1 @param {number} dt
   * */
 function* runnersOn(sc, ctx, s0, s1, dt) {
+  if (sc.press) { sc.press.draw(ctx, dt); return; } // (an interview at the finish: its own people, interviewStage.js)
   const race = sc.race, tr = sc.track;
   // relays: + runners waiting in the exchange zone
   const vis = [...race.runners, ...figuresOf(race), ...(sc.ghost && !sc.ghost.done ? [sc.ghost] : [])].filter((r) => r.s > s0 - 2 && r.s < s1 + 2);

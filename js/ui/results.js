@@ -32,6 +32,7 @@ import { reportHtml } from './raceReport.js';
 import { onStretch } from '../sim/commentary.js';
 import { openShare, toShare } from './share.js';
 import { chuteHtml, chuteClicks } from './chute.js';
+import { pressHtml, pressClicks } from './interview.js';
 import { ceremonyOf, isYours } from '../game/ceremony.js';
 import { decidedOnce, decidedText } from '../game/replay.js';
 import { teamStandings, TRACK_POINTS } from '../game/multi.js';
@@ -47,7 +48,7 @@ import { easyLine } from '../sim/easyRace.js';
  * @typedef {{ title: string, line: string, more?: string, label?: string, go: () => void,
  *   ask?: string, pick?: (b: HTMLElement) => void } | null} NextUp the next race, for the bar at the foot (game/carryOn.js offer); ask: a question to answer first, its card over the bar
  * @typedef {{ next?: () => NextUp, mode?: string, myTeam?: string | null, focusId?: string | null, onContinue?: (race: Race) => void,
- *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, note?: import('../game/runLog.js').RaceNote | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null }} ResultsOpts notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
+ *   continueLabel?: string, notes?: Line[], again?: Again, ran?: import('./markOffer.js').Ran | null, note?: import('../game/runLog.js').RaceNote | null, tape?: import('../game/replay.js').Tape | null, chute?: import('./chute.js').Word | null, press?: import('./interview.js').Talk | null }} ResultsOpts press: a reporter who wants a word; notes: the race screen's own lines (your ghost); tape: the end of it, to replay; chute: a word with a rival
  * @typedef {{ same: () => void, fresh?: () => void, share?: () => import('./share.js').ToShare | null, note?: () => string, ghost: boolean }} Again the same race again (ghost: your
  * last run in it), or a new one like it; the race of the day shares your counted try (share) and says what counted (note) instead
  */
@@ -449,6 +450,7 @@ export function showResults(app, race, o = {}) {
   const up = o.next?.(), awards = ceremonyOf(/** @type {any} */ (race)), yoursIs = { me: S.P?.ath.id ?? null, team: S.myTeam, coach: o.mode === 'coach' };
   const left = `${hero(S)}
     ${o.chute ? chuteHtml(o.chute) : ''}
+    ${o.press ? pressHtml(o.press) : ''}
     ${awards ? `<div class="rp-offer"><p><b>Awards</b> ${esc(awardsLine(awards))}</p><button class="btn" id="res-awards">Watch them</button></div>` : ''}
     ${tape && move ? `<div class="rp-offer"><p><b>${move.won + move.lost ? 'The move that decided it' : 'The finish'}</b> ${esc(decidedText(tape, move))}</p><button class="btn" id="res-replay">Watch it</button></div>` : ''}
     ${photo ? `<div class="photo-finish"><h3 style="font-size:26px;margin-bottom:10px">Photo finish</h3><canvas id="photo"></canvas><p class="muted">${esc(photoCaption(photo))}</p></div>` : ''}
@@ -465,6 +467,7 @@ export function showResults(app, race, o = {}) {
   for (const b of $$('#scr-page .all-rows')) b.onclick = () => { b.parentElement?.querySelector('table')?.classList.remove('short'); b.closest('.full-res')?.classList.add('all'); b.remove(); };
   if (up) nextClicks(up, o, S.label);
   if (o.chute) chuteClicks(o.chute);
+  if (o.press) pressClicks(race, o.press);
   const { ran } = o;
   if (ran) setTimeout(() => { void import('./markOffer.js').then((m) => { const el = $opt('#res-mark'); return el && m.offerMark(el, ran); }).catch(() => {}); }, 400); // (once the page is up)
   if (tape && move) $('#res-replay').onclick = () => { void import('./replay.js').then((m) => { $opt('#res-awards')?.classList.remove('go'); m.openReplay($('#scr-page'), tape, move, S.myTeam); }); };

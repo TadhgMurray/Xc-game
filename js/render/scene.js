@@ -196,6 +196,7 @@ export class Scene {
     /** the behind view's lens up over the course, how far along it (race m), before a race: flyCam.js @type {number | null} */ this.fly = null;
     /** @type {import('./chase.js').ChaseView | null} */ this.chase = null;
     /** the award ceremony standing in it, with its own camera @type {import('./ceremony.js').Stage | null} */ this.staged = null;
+    /** an interview at the finish, in the side view (interviewStage.js) @type {import('./interviewStage.js').InterviewStage | null} */ this.press = null;
     /** @type {import('./sideScenery.js').SideState | null} */ this.side = null;
     /** @type {Record<string, number>} */ this.kindW = {};
     /** @type {number | null} */ this.sunE = null;
@@ -1475,6 +1476,7 @@ export class Scene {
   drawLabels(ctx, s0, s1, dt = 0.016) {
     if (this.fly != null) return; // (the course looked over: nobody is racing yet)
     if (this.staged) { this.staged.tag(ctx); return; }
+    if (this.press) return;
     const race = this.race, many = race.humans.length > 4,
       leader = race.order.some((r) => r.done) ? null : race.order[0];
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';

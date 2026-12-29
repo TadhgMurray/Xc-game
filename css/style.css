@@ -565,6 +565,15 @@ canvas.sprite { display: block; image-rendering: pixelated; width: auto; height:
 .chute p { margin: 6px 0 12px; }
 .chute p:last-child { margin-bottom: 0; }
 .chute .says { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+/* an interview at the finish (interview.js): the picture, and under it the question and the answers */
+.press { overflow: hidden; } .iv-pic canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; }
+.iv-top { position: absolute; left: 12px; top: 12px; margin: 0; display: grid; gap: 2px; background: rgba(21, 27, 46, .88); color: #fff; padding: 7px 14px 8px; max-width: calc(100% - 130px); }
+.iv-top span { font-weight: 600; font-size: 14px; color: var(--dim); } .iv-top b { font: 400 26px/1 var(--lcd); color: var(--led); }
+.press .iv-skip { position: absolute; right: 12px; top: 12px; } .press kbd { font: 600 13px/1 var(--text); opacity: .55; margin-left: 9px; } @media (pointer: coarse) { .press kbd { display: none; } }
+.iv-say { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 14px max(18px, calc(50% - 480px)) calc(16px + env(safe-area-inset-bottom)); border-left: 0; border-top: 6px solid var(--gold); }
+.iv-say h3 { font-size: 17px; color: var(--gold); } .iv-say p { font-size: 21px; font-weight: 700; line-height: 1.25; margin: 4px 0 12px; } .iv-say .iv-did { font-size: 16px; font-weight: 500; color: var(--dim); }
+.iv-say .says { display: grid; grid-template-columns: 1fr 1fr; } .iv-say [data-say] { text-align: left; line-height: 1.15; justify-content: flex-start; } .iv-say .go { justify-self: start; min-width: 150px; }
+@media (max-width: 640px) { .iv-say .says { grid-template-columns: 1fr; gap: 6px; } .iv-say p { font-size: 19px; margin-bottom: 10px; } .iv-say [data-say] { font-size: 16px; } }
 .brief .said { margin: 8px 0 0; font-size: 15px; font-style: italic; } .brief .said b { font-style: normal; }
 .st-line { margin: 8px 0 0; font-size: 16px; line-height: 1.4; color: #e4e7f1; }
 .st-note { margin: 0; font-size: 15px; line-height: 1.45; }
